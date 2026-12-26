@@ -1,0 +1,40 @@
+name: Something doesn't work
+description: Flawtrail does something else than you expect
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **A security hole? Please don't write it here.** Use *Report a vulnerability* under the Security tab.
+
+        Leave out real findings, names, addresses and tokens, in screenshots too.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we see it ourselves?
+      description: Steps with the example data (docs/DEMO.md) help the most.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Under your name in the sidebar, choose About Flawtrail.
+    validations:
+      required: true
+  - type: input
+    id: setup
+    attributes:
+      label: Where it runs
+      placeholder: Docker on Ubuntu 24.04, Firefox 140
+  - type: textarea
+    id: logs
+    attributes:
+      label: Messages from the browser's console or the server
+      render: text

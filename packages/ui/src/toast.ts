@@ -1,0 +1,29 @@
+import { createToaster } from "@ark-ui/vue/toast";
+
+// One app-wide toaster. Every mutating action reports through it.
+export const toaster = createToaster({ placement: "bottom-end", overlap: true, gap: 10, max: 4 });
+
+type Opts = { description?: string; duration?: number; action?: { label: string; onClick: () => void }; id?: string };
+
+function create(type: "success" | "error" | "info" | "loading" | "warning", title: string, opts: Opts = {}) {
+  // Only keys that are set: an explicit `id: undefined` replaces the generated id.
+  return toaster.create({
+    ...(opts.id ? { id: opts.id } : {}),
+    ...(opts.description ? { description: opts.description } : {}),
+    ...(opts.action ? { action: opts.action } : {}),
+    title,
+    type,
+    duration: opts.duration ?? (type === "error" ? 8000 : type === "loading" ? Infinity : 4000),
+  });
+}
+
+export const toast = {
+  success: (title: string, opts?: Opts) => create("success", title, opts),
+  error: (title: string, opts?: Opts) => create("error", title, opts),
+  info: (title: string, opts?: Opts) => create("info", title, opts),
+  warning: (title: string, opts?: Opts) => create("warning", title, opts),
+  loading: (title: string, opts?: Opts) => create("loading", title, opts),
+  update: (id: string, patch: { title?: string; description?: string; type?: "success" | "error" | "info" | "loading"; duration?: number; action?: Opts["action"] }) =>
+    toaster.update(id, { ...Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined)), duration: patch.duration ?? (patch.type === "loading" ? Infinity : 5000) }),
+  dismiss: (id?: string) => toaster.dismiss(id),
+};

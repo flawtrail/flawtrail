@@ -1,0 +1,75 @@
+{{- if .Values.networkPolicy.enabled }}
+{{- $pods := include "flawtrail.instance" . | fromYaml }}
+# The closed networks of docker-compose.yml.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  {{- include "flawtrail.metadata" (dict "root" $ "name" "shut-in") | nindent 2 }}
+spec:
+  # They answer web, and can't start anything themselves.
+  podSelector:
+    matchLabels: {{- toYaml $pods | nindent 6 }}
+    matchExpressions:
+      - { key: app.kubernetes.io/component, operator: In, values: [plugin-host, languagetool] }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "flawtrail.selector" (dict "root" $ "name" "web") | nindent 14 }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  {{- include "flawtrail.metadata" (dict "root" $ "name" "chromium") | nindent 2 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "flawtrail.selector" (dict "root" $ "name" "chromium") | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: {{- toYaml $pods | nindent 14 }}
+            matchExpressions:
+              - { key: app.kubernetes.io/component, operator: In, values: [web, worker] }
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              {{- include "flawtrail.selector" (dict "root" $ "name" "web") | nindent 14 }}
+      ports: [{ port: 3000, protocol: TCP }]
+    - to:
+        {{- toYaml .Values.networkPolicy.dns | nindent 8 }}
+      ports: [{ port: 53, protocol: UDP }, { port: 53, protocol: TCP }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  {{- include "flawtrail.metadata" (dict "root" $ "name" "worker") | nindent 2 }}
+spec:
+  # Nobody has to reach these.
+  podSelector:
+    matchLabels: {{- toYaml $pods | nindent 6 }}
+    matchExpressions:
+      - { key: app.kubernetes.io/component, operator: In, values: [worker, tools] }
+  policyTypes: [Ingress]
+{{- if .Values.postgresql.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  {{- include "flawtrail.metadata" (dict "root" $ "name" "postgresql") | nindent 2 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "flawtrail.selector" (dict "root" $ "name" "postgresql") | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: {{- toYaml $pods | nindent 14 }}
+            matchExpressions:
+              - { key: app.kubernetes.io/component, operator: In, values: [web, worker, tools] }
+{{- end }}
+{{- end }}

@@ -1,0 +1,21 @@
+{
+  "name": "@flawtrail/plugins",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The official plugins, shipped with Flawtrail.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "node build.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@flawtrail/plugin-kit": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.1",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  }
+}

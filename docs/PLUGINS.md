@@ -1,0 +1,234 @@
+# Plugins
+
+Plugins connect Flawtrail to other systems and add scanner formats, exports and
+tools. They are managed under **Settings → Plugins** by people whose role has
+the permission to install plugins. To write one, see
+[PLUGIN-DEVELOPMENT.md](PLUGIN-DEVELOPMENT.md).
+
+Flawtrail works without any. Nothing is installed from the start, and nothing
+installs or updates itself.
+
+## The official ones
+
+They come with Flawtrail, so they can be installed without a catalogue or the
+internet. Each has a page of its own on how to set it up.
+
+| Plugin | What it does | Contacts |
+|---|---|---|
+| [Jira](../plugins/jira/README.md) | Creates tickets for released findings and keeps the two in step | Your Jira |
+| [GitHub Issues](../plugins/github-issues/README.md) | The same with GitHub issues. Refuses public repositories unless you allow them | GitHub.com or your own server |
+| [GitHub](../plugins/github/README.md) | Links findings to source code and to the pull request that fixes them | GitHub.com or your own server; it gets nothing about findings |
+| [Slack](../plugins/slack/README.md) | Posts releases, retests and deadlines in a channel | Slack |
+| [Microsoft Teams](../plugins/teams/README.md) | The same as Slack, in a Teams channel | Microsoft Teams |
+| [HackerOne](../plugins/hackerone/README.md) | Brings accepted bug bounty reports to the inbox or an engagement, and shows on the finding where they stand | HackerOne |
+| [Bugcrowd](../plugins/bugcrowd/README.md) | The same for submissions on Bugcrowd | Bugcrowd |
+| [Bug bounty](../plugins/bounty/README.md) | For hunters: follows your own reports on HackerOne and Bugcrowd, and helps you and your agents hand in the next one | HackerOne, Bugcrowd |
+| [CVE lookup](../plugins/cve-lookup/README.md) | Severity, likelihood of attacks and known attacks for the CVEs in a finding | NVD, FIRST, CISA; they get only the CVE numbers |
+| [More scanners](../plugins/scanners/README.md) | Imports Nmap, testssl.sh and OpenVAS / Greenbone | Nothing |
+| [BloodHound](../plugins/bloodhound/README.md) | Turns BloodHound data into findings and attack paths | Nothing |
+| [Planning](../plugins/planner/README.md) | Who tests what and when, with a warning when somebody is booked twice, and a button to assign testers | Nothing |
+| [Markdown export](../plugins/markdown-export/README.md) | Downloads an engagement as Markdown files | Nothing |
+| [Toolbox](../plugins/toolbox/README.md) | Names hashes, decodes text, reads JWTs, all in the browser | Nothing |
+| [Example](../plugins/example/README.md) | Every way to extend Flawtrail, once. For people who write plugins | An address you choose, or nothing |
+
+## Installing
+
+1. Open **Browse** and choose **Look at it**.
+2. Read what it may do and which systems it contacts. Flawtrail enforces both
+   lists: the plugin can't go beyond them.
+3. **Allow and install.** If it needs settings, such as an address and a token,
+   it stays off until they are filled in.
+
+When a newer version is there, **Get …** shows the same page again. What the
+new version asks for on top is marked as new. The last ten versions you used
+are kept, so you can go back.
+
+## Trust
+
+Trust belongs to one exact version and its file, not to a name. Version 1.3
+isn't trusted because 1.2 was.
+
+| Level | Means |
+|---|---|
+| Official | Made by the Flawtrail project |
+| Reviewed | Somebody else's, and a maintainer read this exact version |
+| Unreviewed | Passed the automatic checks only |
+| From a file | Your own, from a file or the server's folder. Nobody checked it for you |
+| **Untrusted** | From a git repository someone added. Nobody checked it: not Flawtrail, not a maintainer |
+
+Under **Rules** you choose what may be installed: official only, official and
+reviewed (the default), or everything on the list. Your own plugins and
+untrusted repositories each have a switch, and both start off.
+
+Trust gives no extra freedom. Official plugins run with the same limits as the
+rest.
+
+## Where plugins come from
+
+**Settings → Plugins → Sources** shows every place this Flawtrail gets plugins
+from.
+
+| Source | Set up by | Trust |
+|---|---|---|
+| With Flawtrail | Nobody, they are always there | Official |
+| The signed list | The operator, `PLUGIN_CATALOG_URL` | As the list says |
+| Your own folder | The operator, `PLUGIN_FOLDER` | From a file |
+| A single file | An administrator, **Install from a file** | From a file |
+| Untrusted git repositories | An administrator, **Add repository** | Untrusted |
+
+### Your own folder
+
+Put plugin files (`*.flawtrail-plugin.json`) in the folder. They show up under
+**Browse** at once, and so does a file that was built again. Flawtrail looks
+three folders deep, skips links, and says which files it can't use. Someone
+still has to approve each plugin before it runs.
+
+### Untrusted git repositories
+
+**Nobody checks what is in a repository.** Whoever controls it, or breaks into
+it, decides what its plugins do. A plugin can send away everything you let it
+read, such as findings that aren't fixed yet. Its name, icon, publisher and
+pictures are only what the author chose. If you make the plugins yourself, the folder
+above is safer.
+
+1. Turn on **Allow untrusted git repositories** under **Rules**.
+2. Under **Sources**, choose **Add repository** and fill in its address. It has
+   to be public and use https, on GitHub, GitLab, Codeberg or another git
+   server.
+3. Its plugins are now under **Browse**, in a red section of their own.
+   Installing one takes another tick, and so does every new version.
+
+What Flawtrail does about the risk:
+
+- It only reads the plugin files at the newest commit. It never builds or runs
+  anything in the repository.
+- It installs the exact file you looked at. If the repository changed in the
+  meantime, it stops and says so.
+- Nothing updates by itself. Flawtrail looks for new versions every six hours and
+  when you ask, and waits for your yes.
+- A plugin belongs to its repository. It can't use the id of a plugin that
+  comes with Flawtrail, is on the list, or is installed from somewhere else, so
+  it can't take over that one's settings or tokens.
+- The red **Untrusted** mark stays on its page, its screens, its panels and its widgets, for
+  everyone who sees them.
+- Adding and removing repositories is in the audit log.
+
+Removing a repository keeps what you installed from it. Turning the rule off
+stops new installs, and Flawtrail no longer contacts the repositories. To stop a
+plugin that is installed, switch it off or remove it.
+
+A repository on your own network works when its host is in
+`PLUGIN_ALLOWED_HOSTS`. Plugins can then contact that host too, if you approve
+it.
+
+## What a plugin can reach
+
+- **Data:** only through Flawtrail, with the permissions you approved. When a
+  person starts it, it can do no more than that person can.
+- **Other systems:** only the hosts you approved. Requests go through Flawtrail,
+  which refuses addresses on your private network unless the operator allows
+  them (below).
+- **Tokens and passwords:** Flawtrail stores them encrypted and adds them to the
+  request itself. The plugin never sees them.
+- **Screens:** shown in a closed frame. It has no cookies, can't get at the page
+  around it, and can't load or fetch anything from another site.
+
+A plugin that may read findings and may contact a host can send findings to
+that host. That is the decision you make when you approve it.
+
+The same goes for a plugin that may read and has a screen, even if it names no
+host. A screen's script runs in people's browsers, and a browser looks up the
+name of any address a page asks for, also when it then refuses to load it. A
+dishonest script can hide a few words of what it knows in such a name. Flawtrail
+says so where you approve the plugin. So give one from somebody you don't trust
+nothing to read, or keep it out of the engagements that matter.
+
+### Keeping an engagement out
+
+**Keep plugins out of this engagement** under the engagement's settings
+closes it to all plugins: they can't read or change it, and they don't hear
+that anything happened in it.
+
+## When something goes wrong
+
+- **Latest runs** on the plugin's page shows what it did, what it logged and
+  why it failed.
+- The switch turns one plugin off. **Turn all off** stops every one at once.
+- A plugin that fails never holds up a page, QA or a delivery.
+- **It was made for another version of Flawtrail:** the file you installed is
+  still the one you approved, but this Flawtrail can't read it. Install the
+  version its page names. The settings stay. Tokens and passwords have to be
+  filled in again, because Flawtrail can't tell any more where they were meant to
+  go.
+- When a version turns out to be harmful, the catalogue withdraws it. Flawtrail
+  then stops that version by itself and says why.
+- **Remove** deletes the plugin's settings, secrets and stored data. Comments,
+  notes, findings and delivered reports stay.
+
+Installing, changing, turning on and off, and removing are in the audit log,
+and so is every change a plugin makes.
+
+## For operators
+
+Plugins run in a process of their own, `apps/plugin-host`. `pnpm dev` and
+Docker Compose start it. In Compose it has no internet, no database, a
+read-only disk and a network it shares with the web app only. Without it Flawtrail
+works, but plugins don't run.
+
+| Variable | For |
+|---|---|
+| `PLUGIN_HOST_TOKEN` | Needed in production, 32 or more characters, the same for the web app and the plugin host: `openssl rand -hex 32` |
+| `PLUGIN_HOST_URL` | Where the web app finds the plugin host. Compose sets it. |
+| `PLUGIN_HOST_CONCURRENCY` | How many plugins run at the same time (4) |
+| `PLUGIN_ALLOWED_HOSTS` | Systems on your own network that plugins may contact, such as `jira.internal,gitlab.internal:8443`. Each still has to be approved. |
+| `PLUGIN_FOLDER` | A folder with plugins of your own. A relative path starts at Flawtrail's folder. Compose mounts it read-only; there it has to start with `./` or `/`. |
+| `PLUGIN_CATALOG_URL` | A signed list of plugins and [report themes](THEMES.md) to add |
+| `PLUGIN_CATALOG_KEYS` | Public keys that may sign it (base64, separated by commas) |
+
+Without a catalogue, **Browse** shows the plugins that come with Flawtrail. For a
+network without internet, copy the catalogue's files to a server of your own
+and point `PLUGIN_CATALOG_URL` there. The signature still has to be right.
+
+## Running a catalogue
+
+A catalogue is a folder of plugins and report themes, a list with their
+hashes, and a signature. Any web server or Git host that serves files can carry it.
+
+```sh
+pnpm plugin catalog keygen signing.pem                                  # once; keep the file secret and offline
+pnpm plugin build my-plugin --out catalogue/plugins
+pnpm plugin catalog add catalogue/catalog.json catalogue/plugins/my-plugin-1.0.0.flawtrail-plugin.json --trust reviewed --notes "First version"
+pnpm plugin catalog add catalogue/catalog.json catalogue/themes/my-theme-1.0.0.report-theme.json --trust reviewed   # a theme is listed the same way
+pnpm plugin catalog sign catalogue/catalog.json --key signing.pem
+```
+
+`packages/plugin-kit/catalog-template` is a ready-made repository for one: a
+README for contributors, and checks on pull requests. `pnpm plugin catalog
+verify` makes sure the list fits its files and that nothing people already
+approved has changed. `pnpm theme:check` makes sure each theme works, and says
+which company, fonts, pictures and addresses are in it.
+
+`catalog add` copies the plugin's own icon to the list, so people see it before
+Flawtrail fetches the file.
+
+Publish `catalog.json`, `catalog.json.sig` and the files together. `keygen`
+prints the public key for `PLUGIN_CATALOG_KEYS`.
+
+- Flawtrail refuses a list that isn't signed with a key it knows, that is older
+  than one it has seen, or that has run out. A list is good for 90 days
+  (`--days`), so sign it again before then.
+- An id belongs to whoever made it, because everyone who has it is offered its
+  new versions. `catalog add` refuses a file by someone else; add
+  `--new-publisher` when it was handed over.
+- A version is one file for good. Changed code needs a new version.
+- To pull a harmful version back:
+  `pnpm plugin catalog withdraw catalogue/catalog.json my-plugin 1.0.0 --reason "Sends data to the wrong host"`,
+  then sign and publish. For a theme, add `--theme`: Flawtrail tells the people
+  who use it and stops offering it.
+- To change the key, list the old and the new one in `PLUGIN_CATALOG_KEYS`
+  until everyone has the new one.
+
+Before you mark a plugin as reviewed: build it from its source yourself and
+compare the hash, read the bundled code in the file, and check that it asks
+for no more than it uses. For a theme: look at every page, and check that no
+real company is in it and that its fonts and pictures may be passed on.

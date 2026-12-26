@@ -1,0 +1,62 @@
+import type { H3Event } from "h3";
+import { access as rules, type Engagement, type Finding } from "@flawtrail/db";
+import type { SessionUser } from "./auth";
+
+// Who sees what, for a request. The rules themselves are in
+// packages/db/src/access.ts, shared with the worker; here they get this app's
+// database and turn into a 404 or a 403.
+
+export type EngagementAccess = rules.EngagementAccess;
+export type FindingAccess = rules.FindingAccess;
+
+export const managesAll = (user: SessionUser) => rules.managesAll(user);
+export const managesEngagement = (user: SessionUser, status: string, role: string | null | undefined) => rules.managesEngagement(user, status, role);
+export const planScope = (user: SessionUser) => rules.planScope(user);
+export const peopleScope = (user: SessionUser) => rules.peopleScope(user);
+export const peopleNear = (user: SessionUser) => rules.peopleNear(user);
+export const contactScope = (user: SessionUser) => rules.contactScope(user);
+export const looksUp = (user: SessionUser) => rules.looksUp(user);
+export const ownedSystemIds = (user: SessionUser) => rules.ownedSystemIds(prisma, user);
+export const engagementAccessFor = (user: SessionUser, engagement: Engagement) => rules.engagementAccessFor(prisma, user, engagement);
+export const findingAccessFor = (user: SessionUser, finding: Finding) => rules.findingAccessFor(prisma, user, finding);
+export const teamScope = (user: SessionUser) => rules.teamScope(user);
+export const fullScope = (user: SessionUser) => rules.fullScope(user);
+export const engagementScope = (user: SessionUser) => rules.engagementScope(user);
+export const writeScope = (user: SessionUser) => rules.writeScope(user);
+export const editScope = (user: SessionUser) => rules.editScope(user);
+export const remediateScope = (user: SessionUser) => rules.remediateScope(user);
+export const findingScope = (user: SessionUser) => rules.findingScope(user);
+export const fixScope = (user: SessionUser) => rules.fixScope(user);
+export const customerScope = (user: SessionUser) => rules.customerScope(user);
+export const themeScope = (user: SessionUser) => rules.themeScope(user);
+export const { aiMayRead, letIn, wall, staffFor, peopleFor, isContact, contactsAt } = rules;
+export const systemScope = (user: SessionUser) => rules.systemScope(user);
+export const inboxScope = (user: SessionUser) => rules.inboxScope(user);
+
+/**
+ * The engagement, or 404 when it doesn't exist or this person can't see it. `what` is what they asked for,
+ * when that is something in it: the answer is then the same as when that doesn't exist.
+ */
+export async function requireEngagement(event: H3Event, id: string, need?: "full" | "write" | "manage" | "review" | "deliver", what = "That engagement"): Promise<EngagementAccess & { user: SessionUser }> {
+  const user = await requireUser(event);
+  const e = await prisma.engagement.findUnique({ where: { id } });
+  const access = e ? await engagementAccessFor(user, e) : null;
+  if (!access || (need && access.view !== "full")) notFound(what);
+  if (need === "write" && !access.canWrite) deny(rules.isClosedEngagement(access.engagement.status) ? "This engagement is closed. Reopen it to make changes." : "Only the engagement's testers can change this.");
+  if (need === "manage" && !access.canManage) deny("Only the engagement lead or a security lead can change this.");
+  if (need === "review" && !access.canReview) deny("Only the engagement's QA reviewers can do this.");
+  if (need === "deliver" && !access.canDeliver) deny("Only the engagement lead or reviewer with delivery rights can deliver the report.");
+  return { ...access, user };
+}
+
+export async function requireFinding(event: H3Event, id: string, what = "That finding"): Promise<FindingAccess & { user: SessionUser }> {
+  const user = await requireUser(event);
+  const f = await prisma.finding.findUnique({ where: { id } });
+  const access = f ? await findingAccessFor(user, f) : null;
+  if (!access) notFound(what);
+  return { ...access, user };
+}
+
+export function deny(message: string): never {
+  throw createError({ statusCode: 403, statusMessage: message });
+}

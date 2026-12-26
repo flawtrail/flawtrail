@@ -1,0 +1,32 @@
+# Everything outside the cluster: database, uploads and backups, with an Ingress,
+# telemetry, certificates of your own authority, and several of what can be several.
+secrets: { existingSecret: flawtrail }
+image: { registry: local }
+origin: https://pentest.example.com
+trustProxy: 2
+timezone: Europe/Oslo
+ingress:
+  enabled: true
+  className: traefik
+  host: pentest.example.com
+  annotations: { cert-manager.io/cluster-issuer: letsencrypt }
+  tls: { secretName: pentest-tls }
+postgresql: { enabled: false }
+uploads:
+  type: s3
+  s3: { endpoint: "https://s3.eu-north-1.amazonaws.com", region: eu-north-1, bucket: pentest-uploads, prefix: a/b, virtualHosted: true }
+backup:
+  type: s3
+  time: "03:30"
+  s3: { endpoint: "https://s3.eu-west-1.amazonaws.com", region: eu-west-1, bucket: pentest-backups }
+caBundle: { configMap: our-authority }
+telemetry:
+  endpoint: http://alloy.monitoring:4318
+  headersFrom: { name: telemetry, key: headers }
+  resourceAttributes: { deployment.environment.name: production, team: security }
+  traceRatio: 0.1
+  dashboard: { enabled: true }
+extraEnv:
+  - { name: WEBHOOK_ALLOWED_HOSTS, value: "chat.internal,siem.internal:8443" }
+web: { replicas: 3, strategy: RollingUpdate }
+worker: { replicas: 3 }

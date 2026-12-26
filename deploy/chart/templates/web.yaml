@@ -1,0 +1,120 @@
+{{- $part := dict "root" $ "name" "web" "values" .Values.web "user" 1000 "data" true }}
+{{- $name := include "flawtrail.fullname" . }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  {{- include "flawtrail.metadata" $part | nindent 2 }}
+spec:
+  replicas: {{ .Values.web.replicas }}
+  {{- if eq .Values.web.strategy "RollingUpdate" }}
+  strategy: { type: RollingUpdate, rollingUpdate: { maxSurge: 1, maxUnavailable: 0 } }
+  {{- else }}
+  # The version before doesn't go on working in a database that was updated.
+  strategy: { type: Recreate }
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "flawtrail.selector" $part | nindent 6 }}
+  template:
+    metadata:
+      {{- include "flawtrail.podMetadata" $part | nindent 6 }}
+    spec:
+      {{- include "flawtrail.pod" $part | nindent 6 }}
+      {{- with include "flawtrail.spread" $part }}{{ . | nindent 6 }}{{ end }}
+      # It saves what people are writing before it stops.
+      terminationGracePeriodSeconds: 30
+      initContainers:
+        {{- if .Values.postgresql.enabled }}
+        - name: wait-for-database
+          image: {{ .Values.postgresql.image }}
+          command: [sh, -c, "until pg_isready -h {{ $name }}-postgresql -U flawtrail; do sleep 2; done"]
+          {{- include "flawtrail.locked" . | nindent 10 }}
+          resources:
+            {{- toYaml .Values.tools.resources | nindent 12 }}
+        {{- end }}
+        # Brings the database up to date. In an empty one it makes the first
+        # administrator, whose password is in its log.
+        - name: setup
+          {{- include "flawtrail.image" (dict "root" $ "image" "tools") | nindent 10 }}
+          args: ["db:setup"]
+          env:
+            {{- include "flawtrail.dataEnv" $part | trim | nindent 12 }}
+            {{- with include "flawtrail.toolsEnv" $part | trim }}{{ . | nindent 12 }}{{ end }}
+          {{- include "flawtrail.locked" . | nindent 10 }}
+          resources:
+            {{- toYaml .Values.tools.resources | nindent 12 }}
+          volumeMounts:
+            {{- include "flawtrail.mounts" $part | nindent 12 }}
+      containers:
+        - name: web
+          {{- include "flawtrail.image" (dict "root" $ "image" "web") | nindent 10 }}
+          env:
+            {{- include "flawtrail.dataEnv" $part | trim | nindent 12 }}
+            {{- include "flawtrail.secretEnv" (dict "root" $ "keys" (list "NUXT_APP_SECRET")) | trim | nindent 12 }}
+            {{- if .Values.pluginHost.enabled }}
+            {{- include "flawtrail.secretEnv" (dict "root" $ "keys" (list "PLUGIN_HOST_TOKEN")) | trim | nindent 12 }}
+            - name: PLUGIN_HOST_URL
+              value: http://{{ $name }}-plugin-host:3010
+            {{- end }}
+            {{- if .Values.languagetool.enabled }}
+            - name: LANGUAGETOOL_URL
+              value: http://{{ $name }}-languagetool:8010
+            {{- end }}
+            {{- include "flawtrail.secretEnv" (dict "root" $ "optional" true "keys" (list "NUXT_OAUTH_MICROSOFT_CLIENT_SECRET" "NUXT_OAUTH_OIDC_CLIENT_SECRET" "ANTHROPIC_API_KEY" "OPENAI_API_KEY" "AZURE_OPENAI_API_KEY")) | trim | nindent 12 }}
+            {{- with .Values.trustProxy }}
+            - name: TRUST_PROXY
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with include "flawtrail.appEnv" . | trim }}{{ . | nindent 12 }}{{ end }}
+          ports:
+            - { name: http, containerPort: 3000 }
+          {{- if or (gt (int .Values.web.replicas) 1) (eq .Values.web.strategy "RollingUpdate") }}
+          # Until every node knows that new visitors go to another one.
+          lifecycle:
+            preStop: { exec: { command: [sleep, "5"] } }
+          {{- end }}
+          # The icon needs no database. Starting again doesn't bring one back.
+          startupProbe:
+            httpGet: { path: /favicon.svg, port: http }
+            periodSeconds: 2
+            timeoutSeconds: 2
+            failureThreshold: 60
+          livenessProbe:
+            httpGet: { path: /favicon.svg, port: http }
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 4
+          readinessProbe:
+            httpGet: { path: /api/health, port: http }
+            periodSeconds: 5
+            timeoutSeconds: 3
+          {{- include "flawtrail.locked" . | nindent 10 }}
+          resources:
+            {{- toYaml .Values.web.resources | nindent 12 }}
+          volumeMounts:
+            {{- include "flawtrail.mounts" $part | nindent 12 }}
+      volumes:
+        {{- include "flawtrail.volumes" $part | nindent 8 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  {{- include "flawtrail.metadata" $part | nindent 2 }}
+spec:
+  selector:
+    {{- include "flawtrail.selector" $part | nindent 4 }}
+  ports:
+    - { name: http, port: 3000, targetPort: http }
+{{- /* Not on one node: there, the second one would wait for a node that is being emptied, and keep it from getting empty. */}}
+{{- if and (gt (int .Values.web.replicas) 1) (not (include "flawtrail.tied" $part)) }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  {{- include "flawtrail.metadata" $part | nindent 2 }}
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      {{- include "flawtrail.selector" $part | nindent 6 }}
+{{- end }}

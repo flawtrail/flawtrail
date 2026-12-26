@@ -1,0 +1,36 @@
+{{- if .Values.tools.enabled }}
+{{- $part := dict "root" $ "name" "tools" "values" .Values.tools "user" 1000 "data" true "backups" true }}
+# Waits for somebody to run a command in it (docs/KUBERNETES.md). It goes on
+# while web and worker are stopped, which a restore needs.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  {{- include "flawtrail.metadata" $part | nindent 2 }}
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels:
+      {{- include "flawtrail.selector" $part | nindent 6 }}
+  template:
+    metadata:
+      {{- include "flawtrail.podMetadata" $part | nindent 6 }}
+    spec:
+      {{- include "flawtrail.pod" $part | nindent 6 }}
+      terminationGracePeriodSeconds: 5
+      containers:
+        - name: tools
+          {{- include "flawtrail.image" (dict "root" $ "image" "tools") | nindent 10 }}
+          command: [sleep, infinity]
+          env:
+            {{- include "flawtrail.dataEnv" $part | trim | nindent 12 }}
+            {{- with include "flawtrail.toolsEnv" $part | trim }}{{ . | nindent 12 }}{{ end }}
+            {{- with include "flawtrail.backupEnv" $part | trim }}{{ . | nindent 12 }}{{ end }}
+          {{- include "flawtrail.locked" . | nindent 10 }}
+          resources:
+            {{- toYaml .Values.tools.resources | nindent 12 }}
+          volumeMounts:
+            {{- include "flawtrail.mounts" $part | nindent 12 }}
+      volumes:
+        {{- include "flawtrail.volumes" $part | nindent 8 }}
+{{- end }}

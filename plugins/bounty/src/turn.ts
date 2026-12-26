@@ -1,0 +1,157 @@
+import type { Check, Kept, Report, Row, TodoRow } from "./kept.ts";
+import { isOpen, placed, placeOf } from "./platform.ts";
+import { ago, days, daysBetween, quote } from "./words.ts";
+
+// Whose turn it is, and what to do about it. Only thinking: everything it needs
+// is given to it, so it can be read and tested by itself.
+
+export type Tone = "neutral" | "info" | "success" | "warning" | "danger";
+export type Kind = "send" | "answer" | "broken" | "fix" | "handIn" | "read" | "ask" | "remove" | "check";
+
+/** One thing that waits for somebody here. */
+export interface Item {
+  id: string;
+  kind: Kind;
+  title: string;
+  text: string;
+  finding: string | null;
+  engagement: string;
+  /** What the button says, and what it opens: a tool's window, what an agent asked for, or nothing but "done". */
+  button: string;
+  opens: { tool: string } | { request: string } | null;
+  /** For one that can also be put away. */
+  putAway?: string;
+}
+
+export interface Choice {
+  /** Days after which an open report has to be tried again. */
+  checkAfter: number;
+  now: string;
+}
+/** How long the platform gets to show an answer that was sent from here. */
+const ARRIVES_MS = 2 * 3_600_000;
+/** A fix that nobody checked for this long isn't asked about any more. */
+const FIX_DAYS = 90;
+export const DAYS_BETWEEN_CHECKS = 14;
+
+const names = (r: Row) => r.programme.name;
+const lastCheck = (r: Pick<Row, "checks">): Check | undefined => r.checks[0];
+/** Somebody saw it work after they closed it as fixed. */
+export const brokenFix = (r: Pick<Row, "report" | "checks">): Check | null => {
+  const check = lastCheck(r);
+  return r.report?.stand === "resolved" && check?.works && check.at > r.report.closed ? check : null;
+};
+/** An answer from here counts until the platform has had time to show it. From then on the platform knows best, where it can. */
+function answeredAt(r: Row, now: string): string {
+  const { answered = "" } = r.ours;
+  const fresh = r.programme.platform === "other" || Date.parse(now) - Date.parse(answered) < ARRIVES_MS;
+  return [r.report?.ours ?? "", fresh ? answered : ""].sort().at(-1)!;
+}
+export const answered = (r: Row, now: string): boolean => answeredAt(r, now) > (r.report?.theirs?.at ?? "") && !!answeredAt(r, now);
+const waitsForAnswer = (r: Row, now: string) => r.report?.stand === "asked" && !answered(r, now);
+const unread = (r: Row, now: string) => {
+  const theirs = r.report?.theirs;
+  return !!theirs && theirs.at > r.report!.since && theirs.at > (r.ours.seen ?? "") && !answered(r, now) ? theirs : null;
+};
+/** Ready to go: QA said so, or its form is complete. */
+const isReady = (r: Row) => !r.report && (r.finding.state === "ready" || (!!r.form && !r.form.missing.length));
+const sinceCheck = (r: Row, now: string) => daysBetween(lastCheck(r)?.at ?? r.report!.handedIn.at, now);
+
+function itemsOf(r: Row, { now, checkAfter }: Choice): Item[] {
+  const { finding: f, report } = r;
+  const base = { finding: f.id, engagement: f.engagement.id };
+  const title = quote(f.title, 90);
+  const items: Item[] = [];
+  for (const a of r.asked) {
+    if (a.tool === "hand_in" && !report) items.push({ ...base, id: a.id, kind: "send", title: `Hand in ${title}`, text: `Ready for ${placed(r.programme)}. ${a.askedBy} filled in their form.`, button: "Read and hand in", opens: { request: a.id } });
+    if (a.tool === "reply") items.push({ ...base, id: a.id, kind: "send", title: `Answer ${names(r)}`, text: `${report?.theirs ? `They wrote ${quote(report.theirs.text)} ` : `About ${title}. `}${a.askedBy} wrote an answer, and it goes out when you say so.`, button: "Read and send", opens: { request: a.id } });
+  }
+  const written = r.asked.some((a) => a.tool === "reply");
+  const wrote = unread(r, now);
+  const broken = brokenFix(r);
+  if (!report) {
+    if (isReady(r) && !r.asked.some((a) => a.tool === "hand_in")) items.push({ ...base, id: `handIn:${f.id}`, kind: "handIn", title: `Hand in ${title}`, text: `Ready for ${placed(r.programme)}.${r.form?.missing.length ? ` Still missing: ${r.form.missing[0]}` : ""}`, button: "Read and hand in", opens: { tool: "hand_in" } });
+    return items;
+  }
+  if (waitsForAnswer(r, now)) {
+    if (!written) items.push({ ...base, id: `answer:${f.id}`, kind: "answer", title: `Answer ${names(r)}`, text: `About ${title}. ${report.theirs ? `They wrote ${quote(report.theirs.text)}` : `They wait for something from you. Read it on ${placeOf(r.programme)}.`}`, button: "Write an answer", opens: { tool: "reply" } });
+  } else if (broken && !written && answeredAt(r, now) < broken.at) {
+    items.push({ ...base, id: `broken:${f.id}`, kind: "broken", title: `Tell ${names(r)} that the fix doesn’t hold`, text: `${title} still worked ${ago(broken.at, now)}, after they closed it as resolved.`, button: "Write to them", opens: { tool: "reply" } });
+  } else if (wrote && !written) {
+    items.push({ ...base, id: `read:${f.id}`, kind: "read", title: `Read what ${names(r)} wrote`, text: `About ${title}: ${quote(wrote.text)}`, button: "Write an answer", opens: { tool: "reply" }, putAway: "Nothing to answer" });
+  }
+  const fixChecked = (lastCheck(r)?.at ?? "") > (report.closed || report.theirs?.at || report.handedIn.at);
+  if (report.stand === "retest" && !fixChecked) items.push({ ...base, id: `fix:${f.id}`, kind: "fix", title: `Check the fix of ${title}`, text: `${names(r)} asks you to.`, button: "Record a check", opens: { tool: "record_check" } });
+  else if (report.stand === "resolved" && report.closed && !fixChecked && daysBetween(report.closed, now) <= FIX_DAYS) items.push({ ...base, id: `fix:${f.id}`, kind: "fix", title: `Check the fix of ${title}`, text: `${names(r)} closed it as resolved ${ago(report.closed, now)}.`, button: "Record a check", opens: { tool: "record_check" } });
+  else if (isOpen(report.stand) && sinceCheck(r, now) >= checkAfter && lastCheck(r)?.works !== false) {
+    const check = lastCheck(r);
+    const seen = check ? `Last seen working ${ago(check.at, now)}` : `Handed in ${ago(report.handedIn.at, now)} and not tried again since`;
+    items.push({ ...base, id: `check:${f.id}`, kind: "check", title: `Check ${title} again`, text: `${seen}${report.stand === "new" ? `, and ${names(r)} hasn’t decided about it yet` : ""}.`, button: "Record a check", opens: { tool: "record_check" } });
+  }
+  return items;
+}
+
+const met = ({ until, report }: TodoRow): boolean => !until || until === "now" || (!!report && (until === "seen" ? report.stand !== "new" : !isOpen(report.stand)));
+/** What was left behind waits until they have seen it, or fixed it. */
+function itemOf(t: TodoRow): Item | null {
+  if (!met(t)) return null;
+  const base = { id: `todo:${t.id}`, finding: t.finding, engagement: t.engagement, opens: null };
+  const name = t.programme.name;
+  if (t.until) return { ...base, kind: "remove", title: `Remove ${t.what} at ${name}`, text: t.until === "seen" ? "It was left there until they had seen it. They have now." : t.until === "fixed" ? "It was left there until they were done with it. They are now." : t.why || "It was left there while testing.", button: "It’s removed" };
+  return { ...base, kind: "ask", title: t.what, text: [t.why, t.by && `${t.by} asks for this, for ${name}.`].filter(Boolean).join(" "), button: "It’s done" };
+}
+
+const ORDER: Kind[] = ["send", "answer", "broken", "fix", "handIn", "read", "ask", "remove", "check"];
+
+/** Everything that waits, the most pressing first. */
+export function turn(kept: Pick<Kept, "rows" | "todos">, choice: Choice): Item[] {
+  const items = [...kept.rows.flatMap((r) => itemsOf(r, choice)), ...kept.todos.flatMap((t) => itemOf(t) ?? [])];
+  return items.map((item, i) => ({ item, i })).sort((a, b) => ORDER.indexOf(a.item.kind) - ORDER.indexOf(b.item.kind) || a.i - b.i).map(({ item }) => item);
+}
+
+/** More than this many flaws to check again would push away everything else. */
+const CHECKS = 3;
+/** For people: many checks become one line, with the rest in it. */
+export function fold(items: Item[]): (Item & { rest?: Item[] })[] {
+  const checks = items.filter((i) => i.kind === "check");
+  if (checks.length <= CHECKS) return items;
+  return [...items.filter((i) => i.kind !== "check"), { ...checks[0]!, id: "checks", title: `Check ${checks.length} reports again`, text: "Nobody has tried them for a while. A report that still works when they look at it is worth more.", finding: null, engagement: "", button: "Show them", opens: null, rest: checks }];
+}
+
+/** A finding that isn't handed in yet, by where it is in Flawtrail. */
+const DRAFTS: Record<string, string> = { triage: "In triage", in_review: "In review", changes_requested: "Changes asked for" };
+
+/** Where a report stands, and the line under it. */
+export function standing(r: Row, choice: Choice): { word: string; tone: Tone; line: string; lineTone: Tone; mine: boolean } {
+  const { report } = r;
+  const { now } = choice;
+  if (!report) return isReady(r) ? { word: "Ready", tone: "info", line: "Your turn", lineTone: "warning", mine: true } : { word: DRAFTS[r.finding.state ?? ""] ?? "Draft", tone: "neutral", line: "Not handed in", lineTone: "neutral", mine: false };
+  const { word, stand } = report;
+  const at = (tone: Tone, line: string, lineTone: Tone = "neutral", mine = false) => ({ word, tone, line, lineTone, mine });
+  if (waitsForAnswer(r, now)) return at("warning", "Your turn", "warning", true);
+  if (brokenFix(r)) return at("danger", "The fix doesn’t hold", "danger", true);
+  if (stand === "resolved") {
+    const check = lastCheck(r);
+    if (check && check.at > report.closed) return at("success", "The fix holds", "success");
+    return report.closed && daysBetween(report.closed, now) <= FIX_DAYS ? at("success", "Fix not checked", "warning", true) : at("success", "Closed");
+  }
+  if (stand === "closed") return at("neutral", "Closed");
+  if (stand === "retest") return at("warning", "Your turn", "warning", true);
+  const since = theirTurnSince(report, r.ours.answered);
+  return at(stand === "accepted" ? "success" : "info", since ? `Their turn, ${days(daysBetween(since, now))}`.replace(", 0 days", " since today") : "Their turn");
+}
+/** Since we last did something. */
+const theirTurnSince = (report: Report, answered = ""): string => [report.handedIn.at, report.ours, answered].sort().at(-1) ?? "";
+
+/** What the last check showed, and whether that needs a look. */
+export function checked(r: Row, choice: Choice): { text: string; tone: Tone } {
+  const check = lastCheck(r);
+  if (!check) return { text: "", tone: "neutral" };
+  const when = ago(check.at, choice.now);
+  if (!check.works) return { text: `Gone, ${when}`, tone: r.report && isOpen(r.report.stand) ? "warning" : "success" };
+  const old = !!r.report && isOpen(r.report.stand) && sinceCheck(r, choice.now) >= choice.checkAfter;
+  return { text: `Still works, ${when}`, tone: brokenFix(r) ? "danger" : old ? "warning" : "neutral" };
+}
+
+/** Their rating, when it says something we don't: another severity, or another scale. */
+export const theySay = (r: Row): string => (r.report?.rating && (r.report.rating.severity !== r.finding.severity || r.programme.platform === "bugcrowd") ? `They say ${r.report.rating.word}` : "");

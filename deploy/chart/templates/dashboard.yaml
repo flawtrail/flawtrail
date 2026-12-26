@@ -1,0 +1,13 @@
+{{- if .Values.telemetry.dashboard.enabled }}
+{{- with .Files.Get "dashboards/flawtrail.json" }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  {{- include "flawtrail.metadata" (dict "root" $ "name" "dashboard") | nindent 2 }}
+    # What the sidecar in the Helm chart of Grafana looks for.
+    grafana_dashboard: "1"
+data:
+  flawtrail.json: |-
+    {{- . | nindent 4 }}
+{{- end }}
+{{- end }}

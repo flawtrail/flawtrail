@@ -1,0 +1,178 @@
+<script setup lang="ts">
+import { AWAY_KEPT_DAYS, SEVERITIES, SEVERITY_META, type Severity, type SlaDays } from "@flawtrail/core";
+
+useHead({ title: "Organisation and SLAs" });
+
+interface Org {
+  orgName: string;
+  defaultLanguage: "en" | "nb";
+  passwordLogin: boolean;
+  slaDays: SlaDays;
+  defaultSlaDays: SlaDays;
+  riskAcceptanceMaxDays: number;
+  timeAway: boolean;
+  customerLetter: boolean;
+}
+const { data, refresh } = await useFetch<Org>("/api/settings");
+
+// The SLA form keeps "no deadline" apart from the number, so switching a
+// severity off and on again brings its old number back.
+interface Form {
+  orgName: string;
+  defaultLanguage: "en" | "nb";
+  days: Record<Severity, number>;
+  off: Record<Severity, boolean>;
+  riskAcceptanceMaxDays: number;
+  timeAway: boolean;
+  customerLetter: boolean;
+}
+function toForm(o: Org): Form {
+  const days = {} as Record<Severity, number>;
+  const off = {} as Record<Severity, boolean>;
+  for (const s of SEVERITIES) {
+    days[s] = o.slaDays[s] ?? o.defaultSlaDays[s] ?? 365;
+    off[s] = o.slaDays[s] === null;
+  }
+  return { orgName: o.orgName, defaultLanguage: o.defaultLanguage, days, off, riskAcceptanceMaxDays: o.riskAcceptanceMaxDays, timeAway: o.timeAway, customerLetter: o.customerLetter };
+}
+const form = reactive<Form>(toForm(data.value!));
+watch(data, (d) => d && Object.assign(form, toForm(d)));
+
+const sla = computed<SlaDays>(() => Object.fromEntries(SEVERITIES.map((s) => [s, form.off[s] ? null : Math.round(form.days[s] || 0)])) as SlaDays);
+const slaChanged = computed(() => !!data.value && SEVERITIES.some((s) => sla.value[s] !== data.value!.slaDays[s]));
+const isDefault = computed(() => !!data.value && SEVERITIES.every((s) => sla.value[s] === data.value!.defaultSlaDays[s]));
+const slaErrors = computed(() =>
+  Object.fromEntries(SEVERITIES.map((s) => [s, !form.off[s] && !(form.days[s] >= 1 && form.days[s] <= 3650) ? "Between 1 and 3650 days." : null])) as Record<Severity, string | null>,
+);
+// A more severe finding should never get longer to be fixed than a lesser one.
+const orderWarning = computed(() => {
+  const set = SEVERITIES.filter((s) => sla.value[s] !== null);
+  for (let i = 1; i < set.length; i++) {
+    const hi = set[i - 1]!;
+    const lo = set[i]!;
+    if ((sla.value[hi] ?? 0) > (sla.value[lo] ?? 0)) return `${SEVERITY_META[hi].label} findings get longer than ${SEVERITY_META[lo].label.toLowerCase()} ones. Is that intended?`;
+  }
+  return null;
+});
+const riskError = computed(() => (!(form.riskAcceptanceMaxDays >= 1 && form.riskAcceptanceMaxDays <= 1825) ? "Between 1 and 1825 days (five years)." : null));
+
+const dirty = computed(
+  () =>
+    !!data.value &&
+    (form.orgName.trim() !== data.value.orgName || form.defaultLanguage !== data.value.defaultLanguage || slaChanged.value || form.riskAcceptanceMaxDays !== data.value.riskAcceptanceMaxDays || form.timeAway !== data.value.timeAway || form.customerLetter !== data.value.customerLetter),
+);
+const valid = computed(() => !!form.orgName.trim() && !riskError.value && SEVERITIES.every((s) => !slaErrors.value[s]));
+const saving = ref(false);
+const { refresh: refreshMe } = useMe();
+const { load } = useWorkspace();
+
+async function save() {
+  if (!valid.value) return;
+  saving.value = true;
+  try {
+    const d = data.value!;
+    const body: Record<string, unknown> = {};
+    if (form.orgName.trim() !== d.orgName) body.orgName = form.orgName.trim();
+    if (form.defaultLanguage !== d.defaultLanguage) body.defaultLanguage = form.defaultLanguage;
+    if (slaChanged.value) body.slaDays = sla.value;
+    if (form.riskAcceptanceMaxDays !== d.riskAcceptanceMaxDays) body.riskAcceptanceMaxDays = Math.round(form.riskAcceptanceMaxDays);
+    if (form.timeAway !== d.timeAway) body.timeAway = form.timeAway;
+    if (form.customerLetter !== d.customerLetter) body.customerLetter = form.customerLetter;
+    await api("/api/settings", { method: "PATCH", body });
+    await Promise.all([refresh(), refreshMe(), load(true)]);
+    toast.success("Settings saved", { description: body.slaDays ? "New deadlines apply to findings released from now on." : undefined });
+  } finally {
+    saving.value = false;
+  }
+}
+function resetSla() {
+  for (const s of SEVERITIES) {
+    const v = data.value!.defaultSlaDays[s];
+    form.off[s] = v === null;
+    if (v !== null) form.days[s] = v;
+  }
+}
+const example = computed(() => {
+  const days = sla.value.high;
+  if (days === null) return null;
+  const released = new Date();
+  const due = new Date(released.getTime() + days * 86_400_000);
+  return `A high finding released today is due ${formatDate(due, { day: "numeric", month: "long", year: "numeric" })}.`;
+});
+</script>
+
+<template>
+  <PageBody width="md">
+    <PageHeader title="Organisation and SLAs" description="Settings that apply to everyone: your name, the default report language, how long owners have to fix findings, how long a risk may be accepted, the customer letter, and whether people can add when they are away." />
+    <form @submit.prevent="save">
+      <SettingsSection title="Name" description="Shown in the workspace header, on the sign-in page and in notifications. Report themes carry their own company name.">
+        <TextField v-model="form.orgName" label="Organisation name" :error="form.orgName.trim() ? null : 'Enter a name.'" />
+      </SettingsSection>
+
+      <SettingsSection title="Report language" description="New engagements write their reports in this language. The engagement lead can change it; headings, dates and hyphenation follow it.">
+        <Segmented
+          v-model="form.defaultLanguage"
+          :options="[
+            { label: 'English', value: 'en' },
+            { label: 'Norsk bokmål', value: 'nb' },
+          ]"
+        />
+      </SettingsSection>
+
+      <SettingsSection title="Fix deadlines" description="Days from release to fix, by severity. When a report is delivered, each released finding gets a due date; owners see it, and overdue findings stand out everywhere. Changes apply to findings released from now on.">
+        <div class="@container">
+          <table class="sk-table @max-sm:table-fixed @max-sm:[&_:is(th,td)]:px-1">
+            <thead>
+              <tr>
+                <th class="@max-sm:w-[6.5rem]">Severity</th>
+                <th class="@sm:w-44">Days to fix</th>
+                <th class="w-11 text-right @[19rem]:w-16 @sm:w-20">
+                  <span class="@max-[19rem]:sr-only">Deadline</span>
+                  <span aria-hidden="true" class="@[19rem]:hidden">On</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="s in SEVERITIES" :key="s">
+                <td><SeverityBadge :severity="s" /></td>
+                <td class="py-1.5">
+                  <NumberField v-if="!form.off[s]" v-model="form.days[s]" class="w-full max-w-36 @max-[19rem]:[&_.sk-input>span]:hidden" :min="1" :max="3650" unit="days" :aria-label="`Days to fix ${SEVERITY_META[s].label.toLowerCase()} findings`" />
+                  <span v-else class="text-sm text-muted">No deadline</span>
+                  <p v-if="slaErrors[s]" class="text-xs text-danger">{{ slaErrors[s] }}</p>
+                </td>
+                <td class="text-right">
+                  <Switch :model-value="!form.off[s]" :aria-label="`Deadline for ${SEVERITY_META[s].label.toLowerCase()} findings`" class="inline-flex min-h-11" @update:model-value="(v: boolean) => (form.off[s] = !v)" />
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p v-if="orderWarning" class="flex items-start gap-1.5 text-xs text-warning"><Icon name="triangle-alert" :size="13" class="mt-px shrink-0" />{{ orderWarning }}</p>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <p class="text-xs text-muted">{{ example ?? "High findings have no deadline." }}</p>
+          <Button size="xs" variant="ghost" :disabled="isDefault" @click="resetSla">Use the defaults ({{ SEVERITIES.map((s) => data!.defaultSlaDays[s] ?? "none").join(", ") }})</Button>
+        </div>
+      </SettingsSection>
+
+      <SettingsSection title="Risk acceptance" description="A system owner can accept the risk of a finding instead of fixing it, with a reason and an end date. When it ends, the finding opens again and its owner is asked to decide anew.">
+        <NumberField v-model="form.riskAcceptanceMaxDays" label="Longest acceptance" :min="1" :max="1825" unit="days" help="Owners choose an end date up to this many days ahead." />
+        <p v-if="riskError" class="-mt-2 text-xs text-danger">{{ riskError }}</p>
+      </SettingsSection>
+
+      <SettingsSection title="Customer letter" description="Off unless you turn it on. Whoever delivers a report can then make a letter to go with it: what was tested, when, and how many findings are fixed. It has none of the details, so the customer can show it to others who ask for a pentest.">
+        <Switch v-model="form.customerLetter" label="Reports can have a customer letter" />
+        <p class="text-xs text-muted">It is under the three dots on the Report tab, once the report is delivered.</p>
+      </SettingsSection>
+
+      <SettingsSection title="Time away" description="Off unless you turn it on. Everybody who tests can then add their holidays, conferences and training, from the menu under their name, or a plugin brings it from your HR system. Whoever plans tests sees it in the calendar.">
+        <Switch v-model="form.timeAway" label="People can add when they are away" />
+        <p class="text-xs text-muted">It is deleted {{ AWAY_KEPT_DAYS }} days after it ends. There is no place for a reason, and it isn't for sick leave: in many countries that is health information with rules of its own.</p>
+      </SettingsSection>
+
+      <div class="sticky bottom-0 flex items-center justify-end gap-3 border-t border-line bg-bg/95 py-4 backdrop-blur">
+        <span v-if="dirty" class="text-xs text-muted">Unsaved changes</span>
+        <Button type="submit" variant="primary" :disabled="!dirty || !valid" :loading="saving">Save changes</Button>
+      </div>
+    </form>
+  </PageBody>
+</template>

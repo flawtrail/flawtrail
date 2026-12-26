@@ -1,0 +1,345 @@
+import { createHmac } from "node:crypto";
+import type { AwayRecord, EngagementDetail, EvidenceItem, FindingDetail, InboxReport, PersonRecord, SystemRecord, TimeAway, ToolRequest } from "./api.ts";
+import { buildPlugin } from "./build.ts";
+import { readPackage } from "./package.ts";
+import { isPluginMethod, missingPermissions } from "./permissions.ts";
+import { actionResult, inboxInput, PLUGIN_RESULTS, type PluginIssue, type PluginReport, type PluginRunKind } from "./results.ts";
+import { RUN_LIMITS, Sandbox } from "./sandbox/index.ts";
+import { hostAllowed, isSecret, readSettings, secretHosts, type SettingValues } from "./settings.ts";
+import { refusedAt, toolInputSchema, toolPlace, type ToolInput, type ToolLevel } from "./tools.ts";
+
+// Tests a plugin the way Flawtrail runs it: built, in the real sandbox, with the
+// permissions and hosts from its manifest enforced. Only Flawtrail's data and
+// the internet are made up, by the test.
+
+export interface FakeRequest {
+  url: string;
+  method: string;
+  headers: Record<string, string>;
+  body: string | null;
+  /** The secrets Flawtrail would have filled in. */
+  secrets: string[];
+}
+export interface FakeResponse {
+  status?: number;
+  headers?: Record<string, string>;
+  /** Text, or anything else to answer as JSON. */
+  body?: unknown;
+}
+
+export interface TestOptions {
+  settings?: Record<string, unknown>;
+  secrets?: Record<string, string>;
+  /** Who started it; null for Flawtrail itself (the default), which starts events, schedules and incoming calls in any case. */
+  person?: { id: string; name: string; agent?: boolean; canPlan?: boolean } | null;
+  findings?: (Partial<FindingDetail> & { id: string })[];
+  engagements?: (Partial<EngagementDetail> & { id: string })[];
+  people?: (Partial<PersonRecord> & { id: string })[];
+  away?: AwayRecord[];
+  systems?: (Partial<SystemRecord> & { id: string })[];
+  evidence?: Record<string, (Partial<EvidenceItem> & { id: string })[]>;
+  reports?: Record<string, { title: string; subtitle?: string; sections: { title: string; markdown: string }[] }>;
+  /** Stands in for the internet. Without it every request fails. */
+  fetch?: (request: FakeRequest) => FakeResponse | Promise<FakeResponse>;
+}
+
+const finding = (f: Partial<FindingDetail> & { id: string }): FindingDetail => ({
+  ref: "PT-26-001-F01", title: "A finding", severity: "medium", cvss: null, cwe: "", owasp: "", tags: [], state: "ready", released: true, releasedAt: "2026-01-02T09:00:00.000Z", status: "open", dueAt: null, ticket: "", affected: [],
+  engagement: { id: "e1", code: "PT-26-001", title: "Customer portal" }, system: null, updatedAt: "2026-01-02T09:00:00.000Z", url: `https://flawtrail.test/findings/${f.id}`, description: "", impact: "", steps: "", recommendation: "", references: [], fixer: null, riskReason: "", riskUntil: null, canEdit: false, canRemediate: false,
+  ...f,
+});
+const engagement = (e: Partial<EngagementDetail> & { id: string }): EngagementDetail => ({
+  code: "PT-26-001", title: "Customer portal", type: "web_app", status: "active", customer: null, startDate: null, endDate: null, deliveredAt: null, updatedAt: "2026-01-02T09:00:00.000Z", url: `https://flawtrail.test/engagements/${e.id}`, summary: "", language: "en", scope: [], systems: [], team: [], canManage: false,
+  ...e,
+});
+const human = (p: Partial<PersonRecord> & { id: string }): PersonRecord => ({ name: "Ada", role: "Pentester", vendor: null, canTest: true, canPlan: false, ...p });
+const system = (s: Partial<SystemRecord> & { id: string }): SystemRecord => ({ key: "PORTAL", name: "Portal", description: "", kind: "web_app", criticality: "medium", environment: "production", url: "", tags: [], owners: [], ...s });
+const evidence = (e: Partial<EvidenceItem> & { id: string }): EvidenceItem => ({ kind: "text", caption: "", request: "", response: "", text: "", fileName: null, internal: false, createdAt: "2026-01-02T09:00:00.000Z", ...e });
+
+/** Nobody is behind these. */
+const OWN_RUNS = new Set<PluginRunKind>(["event", "schedule", "hook"]);
+
+const refuse = (message: string, code: string) => Object.assign(new Error(message), { code });
+const sandboxes = new Set<Sandbox>();
+/** Call it in afterAll, so the test process can end. */
+export const closeSandboxes = () => Promise.all([...sandboxes].map((s) => s.close()));
+
+export async function testPlugin(folder: string, options: TestOptions = {}) {
+  const { text } = await buildPlugin(folder);
+  const { package: pkg } = readPackage(text);
+  const { manifest } = pkg;
+  const sandbox = new Sandbox({ spare: 1, max: 2 });
+  sandboxes.add(sandbox);
+  const settings: SettingValues = readSettings(manifest, options.settings ?? {});
+  const secrets = options.secrets ?? {};
+
+  /** Everything the plugin did, for the test to look at. */
+  const seen = {
+    requests: [] as FakeRequest[],
+    logs: [] as string[],
+    updates: [] as { id: string; ticket?: string; status?: string }[],
+    retests: [] as { id: string; note: string }[],
+    comments: [] as { findingId: string; text: string; visibility: string; thread?: string; key?: string; from?: string; at?: string }[],
+    /** What agents asked for. The test can put one here, or decide about one. */
+    asked: [] as ToolRequest[],
+    /** Schedules it wants to run now. The test runs them itself, with `schedule`. */
+    started: [] as string[],
+    notes: [] as { engagementId: string; text: string }[],
+    triage: [] as { engagementId: string; issues: Record<string, unknown>[]; source: string }[],
+    templates: [] as Record<string, unknown>[],
+    /** The plugin's reports in the shared inbox. Change `state` and `finding` to sort one. */
+    inbox: [] as (InboxReport & { report: PluginReport })[],
+    /** By email address, as the last sync left them. */
+    away: new Map<string, TimeAway[]>(),
+    storage: new Map<string, { value: unknown; finding: string | null; engagement: string | null; key: string; until: number }>(),
+    slept: 0,
+  };
+  /** What is being imported right now. */
+  let imported = new Map<string, string>();
+  const findings = new Map((options.findings ?? []).map((f) => [f.id, finding(f)]));
+  const engagements = new Map((options.engagements ?? []).map((e) => [e.id, engagement(e)]));
+  const systems = new Map((options.systems ?? []).map((s) => [s.id, system(s)]));
+  const one = <T>(map: Map<string, T>, id: unknown, what: string): T => {
+    const v = map.get(String(id));
+    if (v === undefined) throw refuse(`${what} doesn't exist or was deleted.`, "not_found");
+    return v;
+  };
+  const page = <T>(all: T[], o: { limit?: number; after?: string } = {}) => {
+    const from = Number(o.after ?? 0);
+    const to = from + Math.min(o.limit ?? 50, 200);
+    return { items: all.slice(from, to), next: to < all.length ? String(to) : null };
+  };
+  /** Without what has run out by now. */
+  const stored = (at: string) => {
+    const s = seen.storage.get(at);
+    return s && s.until > Date.now() ? s : undefined;
+  };
+  const store = (key: string, value: unknown, o: { finding?: string; engagement?: string; ttl?: number } = {}) =>
+    void seen.storage.set(place(key, o), { key, value, finding: o.finding ?? null, engagement: o.engagement ?? null, until: o.ttl ? Date.now() + o.ttl * 1000 : Infinity });
+  const place = (key: unknown, s: { finding?: string; engagement?: string } = {}) => `${s.finding ?? ""}|${s.engagement ?? ""}|${String(key)}`;
+  const isReadable = (f: FindingDetail) => f.released || manifest.permissions.includes("read:drafts");
+  const mayRead = (f: FindingDetail) => {
+    if (!isReadable(f)) throw refuse("That finding doesn't exist or was deleted.", "not_found");
+    return f;
+  };
+  /** The id, when the plugin can read that finding. */
+  const shown = (id: string | null) => {
+    const f = id && manifest.permissions.includes("read:findings") ? findings.get(id) : undefined;
+    return f && isReadable(f) ? f.id : null;
+  };
+  const sameIssue = (a: { rule: string; group?: string }, b: { rule: string; group?: string }) => a.rule === b.rule && (a.group ?? "") === (b.group ?? "");
+  /** What was put in triage, by the finding it became. */
+  const triaged: { id: string; engagementId: string; issue: PluginIssue }[] = [];
+  const secret = (key: string) => {
+    if (!manifest.settings.some((s) => s.key === key && isSecret(s))) throw refuse(`The plugin has no secret "${key}".`, "invalid");
+    if (!secrets[key]) throw refuse(`The secret "${key}" isn't filled in.`, "invalid");
+    return secrets[key];
+  };
+
+  async function http(target: string | { secret: string }, o: { method?: string; headers?: Record<string, string>; body?: string | null; json?: boolean; auth?: { bearer?: string; basic?: [string, string]; header?: [string, string, string?] } }) {
+    const url = new URL(typeof target === "string" ? target : secret(target.secret));
+    if (!hostAllowed(manifest.hosts, settings, url)) throw refuse(`The plugin may not contact ${url.host}. Add it to "hosts" in plugin.json.`, "forbidden");
+    const used = [typeof target === "object" ? target.secret : null, o.auth?.bearer, o.auth?.basic?.[1], o.auth?.header?.[1]].filter((k): k is string => !!k);
+    for (const k of used) {
+      secret(k);
+      if (!hostAllowed(secretHosts(manifest, k), settings, url)) throw refuse(`The secret "${k}" may not be sent to ${url.host}.`, "forbidden");
+    }
+    const headers = Object.fromEntries(Object.entries(o.headers ?? {}).map(([k, v]) => [k.toLowerCase(), v]));
+    if (o.json) headers["content-type"] ??= "application/json";
+    const request: FakeRequest = { url: url.href, method: o.method ?? "GET", headers, body: o.body ?? null, secrets: used };
+    seen.requests.push(request);
+    if (!options.fetch) throw refuse("The host couldn't be found.", "network");
+    const r = await options.fetch(request);
+    return { status: r.status ?? 200, headers: r.headers ?? {}, text: typeof r.body === "string" ? r.body : r.body === undefined ? "" : JSON.stringify(r.body) };
+  }
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const methods = (person: TestOptions["person"]): Record<string, (...args: any[]) => unknown> => ({
+    sleep: (ms: number) => void (seen.slept += ms),
+    "http.fetch": http,
+    "engagements.list": (o = {}) => page([...engagements.values()].filter((e) => !o.status || o.status.includes(e.status)).map(({ team, canManage, summary: _s, language: _l, scope: _c, systems: _y, ...e }) => (o.team ? { ...e, team, canManage } : e)), o),
+    "engagements.get": (id) => one(engagements, id, "That engagement"),
+    "people.list": (o) => page((options.people ?? []).map(human), o),
+    "people.away": (o) => page(options.away ?? [], o),
+    "people.syncAway": (people: { email: string; away: TimeAway[] }[]) => {
+      if (!people.length || people.length > 200) throw refuse("Give 1 to 200 people at a time.", "invalid");
+      if (new Set(people.map((p) => p.email.trim().toLowerCase())).size < people.length) throw refuse("Someone is on the list twice.", "invalid");
+      // Like Flawtrail: another kind or a reason isn't left out quietly, it is refused.
+      const wrong = (a: TimeAway) => !["holiday", "conference", "training"].includes(a.kind) || (a.kind === "holiday" && !!a.name) || a.endDate < a.startDate || Object.keys(a).some((k) => !["kind", "name", "startDate", "endDate"].includes(k));
+      if (people.some((p) => p.away.some(wrong))) throw refuse("Time away has a kind (holiday, conference or training), a startDate and an endDate, and a name when it isn't a holiday.", "invalid");
+      const changed = people.filter((p) => JSON.stringify(seen.away.get(p.email) ?? []) !== JSON.stringify(p.away));
+      for (const p of changed) seen.away.set(p.email, p.away);
+      return { changed: changed.length, skipped: [] };
+    },
+    "systems.list": (o) => page([...systems.values()], o),
+    "systems.get": (id) => one(systems, id, "That system"),
+    "findings.list": (o = {}) =>
+      page(
+        [...findings.values()].filter((f) => (f.released || manifest.permissions.includes("read:drafts")) && (!o.engagementId || f.engagement.id === o.engagementId) && (!o.status || o.status.includes(f.status)) && (o.ticket === undefined || !!f.ticket === o.ticket) && (!o.updatedAfter || f.updatedAt > o.updatedAfter)),
+        o,
+      ),
+    "findings.get": (id) => mayRead(one(findings, id, "That finding")),
+    "findings.update": (id, change) => {
+      const f = mayRead(one(findings, id, "That finding"));
+      if (!f.released) throw refuse("The finding isn't released yet.", "conflict");
+      seen.updates.push({ id, ...change });
+      Object.assign(f, change);
+    },
+    "findings.requestRetest": (id, note = "") => {
+      const f = mayRead(one(findings, id, "That finding"));
+      if (f.status === "ready_for_retest") throw refuse("A retest is already waiting.", "conflict");
+      seen.retests.push({ id, note });
+      f.status = "ready_for_retest";
+    },
+    "evidence.list": (id) => (mayRead(one(findings, id, "That finding")), (options.evidence?.[id] ?? []).map(evidence).filter((e) => !e.internal || manifest.permissions.includes("read:drafts"))),
+    "report.get": (id) => ({ subtitle: "", ...one(new Map(Object.entries(options.reports ?? {})), id, "That report") }),
+    "comments.add": (findingId, message, { visibility = "internal", ...o }: { visibility?: string; thread?: string; key?: string; from?: string; at?: string } = {}) => {
+      mayRead(one(findings, findingId, "That finding"));
+      const known = o.key ? seen.comments.find((c) => c.findingId === findingId && c.key === o.key && c.thread === o.thread) : undefined;
+      if (known) known.text = message;
+      else seen.comments.push({ findingId, text: message, visibility, ...o });
+      return { added: !known };
+    },
+    "requests.list": (o = {}) => seen.asked.filter((r) => (!o.finding || r.finding === o.finding) && (!o.state || o.state.includes(r.state))),
+    "schedules.start": (id) => {
+      if (!manifest.schedules.some((s) => s.id === id)) throw refuse(`plugin.json has no schedule "${id}".`, "invalid");
+      seen.started.push(id);
+      return { started: true };
+    },
+    "notes.add": (engagementId, message) => (one(engagements, engagementId, "That engagement"), void seen.notes.push({ engagementId, text: message })),
+    "triage.add": (engagementId, issues: PluginIssue[], o = {}) => {
+      const { code, title } = one(engagements, engagementId, "That engagement");
+      seen.triage.push({ engagementId, issues, source: o.source ?? manifest.name });
+      const before = triaged.length;
+      const ids = issues.map((issue) => {
+        const known = triaged.find((t) => t.engagementId === engagementId && sameIssue(t.issue, issue));
+        if (known) return known.id;
+        const f = finding({ id: `triage-${triaged.length + 1}`, ref: null, title: issue.title, severity: issue.severity, affected: issue.affected ?? [], description: issue.description ?? "", state: "triage", released: false, releasedAt: null, status: null, engagement: { id: engagementId, code, title } });
+        findings.set(f.id, f);
+        triaged.push({ id: f.id, engagementId, issue });
+        return f.id;
+      });
+      const created = triaged.length - before;
+      return { created, updated: 0, unchanged: issues.length - created, findings: ids.map(shown) };
+    },
+    "inbox.add": (given) => {
+      const read = inboxInput.safeParse(given);
+      if (!read.success) throw refuse(read.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join(" "), "invalid");
+      const reports: PluginReport[] = read.data;
+      const fresh = reports.filter((r, i) => !seen.inbox.some((x) => sameIssue(x, r)) && reports.findIndex((x) => sameIssue(x, r)) === i);
+      if (fresh.length + seen.inbox.filter((r) => r.state === "waiting").length > 200) throw refuse("200 of its reports are already waiting in the inbox.", "limit");
+      for (const report of fresh) seen.inbox.push({ id: `report-${seen.inbox.length + 1}`, rule: report.rule, group: report.group ?? "", state: "waiting", finding: null, report });
+      return { added: fresh.length, known: reports.length - fresh.length };
+    },
+    "inbox.list": (o = {}) => page(seen.inbox.map(({ report: _report, ...r }) => ({ ...r, finding: shown(r.finding) })).filter((r) => !o.finding || r.finding === o.finding), o),
+    "templates.add": (list) => (seen.templates.push(...list), { created: list.length, skipped: 0 }),
+    "storage.get": (key, scope) => stored(place(key, scope))?.value ?? null,
+    "storage.set": store,
+    "storage.add": (key, value, o) => {
+      if (stored(place(key, o))) return false;
+      store(key, value, o);
+      return true;
+    },
+    "storage.delete": (key, scope) => void seen.storage.delete(place(key, scope)),
+    "storage.list": (prefix, scope) => {
+      const { finding, engagement } = scope ?? {};
+      const theirs = (s: { finding: string | null; engagement: string | null }) => !person || (s.finding ? !!shown(s.finding) : !!s.engagement);
+      return [...seen.storage.values()]
+        .filter(theirs)
+        .filter((s) => s.key.startsWith(prefix ?? "") && s.until > Date.now() && (!finding || s.finding === finding) && (finding || !engagement || s.engagement === engagement)).map(({ until: _until, ...s }) => s).reverse();
+    },
+    "secrets.has": (key) => !!secrets[key],
+    "secrets.sign": (key, message) => createHmac("sha256", secret(key)).update(message).digest("hex"),
+    "secrets.verify": (key, message, given) => createHmac("sha256", secret(key)).update(message).digest("hex") === given.replace(/^sha256=/, ""),
+    "files.part": (name) => ({ text: one(imported, name, "That file"), next: null }),
+  });
+
+  async function answer(person: TestOptions["person"], level: ToolLevel | undefined, method: string, args: string): Promise<string> {
+    try {
+      if (method !== "sleep") {
+        if (!isPluginMethod(method)) throw refuse(`There is no ${method}.`, "invalid");
+        const missing = missingPermissions(method, manifest.permissions);
+        if (missing.length) throw refuse(`This needs the permission ${missing.join(" and ")} in plugin.json.`, "forbidden");
+        const refused = refusedAt(level, method, JSON.parse(args));
+        if (refused) throw refuse(refused, "forbidden");
+      }
+      return JSON.stringify({ value: (await methods(person)[method]!(...(JSON.parse(args) as unknown[]).map((a) => a ?? undefined))) ?? null });
+    } catch (e) {
+      return JSON.stringify({ error: { message: (e as Error).message, code: (e as { code?: string }).code ?? "failed" } });
+    }
+  }
+
+  /** Runs a handler and returns its checked answer. Throws when it fails, as Flawtrail would report it. */
+  async function run<K extends PluginRunKind>(kind: K, name: string, input: unknown, level?: ToolLevel): Promise<unknown> {
+    const given = OWN_RUNS.has(kind) ? null : options.person;
+    const person = given ? { agent: level === "read" || level === "write", canPlan: false, ...given } : null;
+    const outcome = await sandbox.run(
+      { code: pkg.server, kind, name, input: JSON.stringify(input), limits: RUN_LIMITS[kind]!, context: { plugin: { id: manifest.id, version: manifest.version }, settings, person, organisation: "Nordlys", origin: "https://flawtrail.test" } },
+      { answer: (method, args) => answer(person, level, method, args), log: (level, message) => seen.logs.push(`${level}: ${message}`) },
+    );
+    if (!outcome.ok) throw new Error(outcome.stack ? `${outcome.message}\n${outcome.stack}` : outcome.message);
+    return PLUGIN_RESULTS[kind].parse(JSON.parse(outcome.result));
+  }
+
+  function toolCall(id: string, input: ToolInput, asked = false) {
+    const tool = manifest.tools.find((t) => t.id === id);
+    if (!tool) throw new Error(`plugin.json has no tool "${id}".`);
+    const read = toolInputSchema(tool, asked).parse(input) as ToolInput;
+    const place = toolPlace(tool, read);
+    if (place.findingId) mayRead(one(findings, place.findingId, "That finding"));
+    if (place.engagementId) one(engagements, place.engagementId, "That engagement");
+    return { tool, read };
+  }
+  const review = (id: string, input: ToolInput) =>
+    run("review", id, input, "read").catch((e: Error) => {
+      // A tool without one just asks.
+      if (e.message.startsWith("The plugin has no review ")) return null;
+      throw e;
+    }) as Result<"review">;
+  type Result<K extends PluginRunKind> = Promise<ReturnType<(typeof PLUGIN_RESULTS)[K]["parse"]>>;
+  const at = (p: { findingId?: string; engagementId?: string } = {}) => ({ findingId: p.findingId ?? null, engagementId: p.engagementId ?? (p.findingId ? (findings.get(p.findingId)?.engagement.id ?? null) : null) });
+  return {
+    manifest,
+    /** The records as the plugin left them. */
+    findings,
+    seen,
+    event: (event: string, e: { findingId?: string; engagementId?: string; systemId?: string; details?: Record<string, string | number> } = {}) =>
+      run("event", event, { id: "a1", event, time: "2026-01-02T09:00:00.000Z", actor: { name: "Ada", kind: "human" }, systemId: e.systemId ?? null, details: e.details ?? {}, ...at(e) }),
+    schedule: (id: string, last: string | null = null) => run("schedule", id, { last }),
+    action: (id: string, p?: { findingId?: string; engagementId?: string }) => run("action", id, at(p)) as Result<"action">,
+    panel: (id: string, p?: { findingId?: string; engagementId?: string }) => run("panel", id, at(p)) as Result<"panel">,
+    widget: (id: string) => run("widget", id, {}) as Result<"widget">,
+    /**
+     * Uses a tool as an agent would. One that asks first makes a request
+     * (seen.asked); `approve` then runs it, as after a person's yes.
+     */
+    async tool(id: string, input: ToolInput = {}) {
+      const { tool, read: given } = toolCall(id, input, true);
+      if (tool.level !== "ask") return run("tool", id, given, tool.level);
+      const { read } = toolCall(id, { ...given, ...(await review(id, given))?.input });
+      const place = toolPlace(tool, read);
+      const request: ToolRequest = { id: `request-${seen.asked.length + 1}`, tool: id, input: read, state: "waiting", askedBy: options.person?.name ?? "Scout", askedAt: "2026-01-02T09:00:00.000Z", answer: "", finding: place.findingId, engagement: place.engagementId };
+      seen.asked.push(request);
+      return request;
+    },
+    /** What people see before they say yes. Fields can be missing, as when they start it themselves. */
+    review: (id: string, input: ToolInput = {}) => review(id, input),
+    /** A person says yes, to what an agent asked for or to what they filled in themselves. */
+    async approve(id: string, input: ToolInput = {}) {
+      const { tool, read } = toolCall(id, input);
+      return actionResult.parse(await run("tool", id, read, tool.level));
+    },
+    call: (name: string, input?: unknown, p?: { findingId?: string; engagementId?: string }) => run("call", name, { input: input ?? null, ...at(p) }),
+    check: (id: string, p: { engagementId: string; findingId?: string }) => run("check", id, at(p)) as Result<"check">,
+    /** `content`: the file, or for an importer with `archive` also the files of a ZIP by name. */
+    import: (id: string, fileName: string, content: string | Record<string, string>, includeInformational = false) => {
+      const archive = manifest.importers.find((i) => i.id === id)?.archive;
+      if (!archive && typeof content !== "string") throw new Error(`The importer "${id}" doesn't take several files. Set "archive": true in plugin.json.`);
+      imported = new Map(typeof content === "string" ? [[fileName, content]] : Object.entries(content));
+      const files = archive ? [...imported].map(([name, text]) => ({ name, size: Buffer.byteLength(text) })) : [];
+      return run("importer", id, { fileName, text: archive ? "" : content, files, includeInformational }) as Result<"importer">;
+    },
+    export: (id: string, engagementId: string) => run("exporter", id, { engagementId }) as Result<"exporter">,
+    hook: (id: string, r: { method?: string; query?: Record<string, string>; headers?: Record<string, string>; body?: string } = {}) => run("hook", id, { method: "POST", query: {}, headers: {}, body: "", ...r }) as Result<"hook">,
+  };
+}

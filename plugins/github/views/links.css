@@ -1,0 +1,30 @@
+.stack { gap: 12px; }
+#links { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+#links > li { min-width: 0; }
+.head { display: flex; align-items: baseline; gap: 8px; }
+.name { flex: 1 1 auto; min-width: 0; padding: 0; min-height: 0; justify-content: flex-start; color: var(--sk-accent); background: none; border: 0; text-align: left; overflow-wrap: anywhere; }
+.name:hover { background: none; text-decoration: underline; }
+.name.file { font-family: "JetBrains Mono Variable", ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 12px; }
+.state { flex: none; padding: 1px 7px; font-size: 11.5px; font-weight: 500; border-radius: 999px; color: var(--sk-muted); background: var(--sk-sunken); }
+.state.merged { color: var(--sk-success); background: var(--sk-success-soft); }
+.state.open { color: var(--sk-info); background: var(--sk-info-soft); }
+.detail { margin: 0; overflow-wrap: anywhere; }
+.does { gap: 4px 12px; margin-top: 2px; }
+.does button { min-height: 0; padding: 2px 0; font-size: 12px; color: var(--sk-muted); background: none; border: 0; }
+.does button:hover { color: var(--sk-ink); text-decoration: underline; }
+
+.code { margin: 6px 0; padding: 8px 0; max-height: 320px; overflow: auto; background: var(--sk-sunken); border-radius: 6px; font: 12px/1.55 "JetBrains Mono Variable", ui-monospace, "Cascadia Code", Consolas, monospace; tab-size: 4; }
+.code ol { display: grid; grid-template-columns: max-content max-content; margin: 0; padding: 0; list-style: none; }
+.code li { display: contents; }
+/* Out of the way of selecting and copying, and still there when the code is moved sideways. */
+.code .number { position: sticky; left: 0; padding: 0 8px 0 10px; color: var(--sk-faint); background: var(--sk-sunken); text-align: right; user-select: none; }
+.code .number::before { content: attr(data-number); }
+.code .text { padding-right: 12px; white-space: pre; }
+
+#paste .row { flex-wrap: nowrap; }
+#address { flex: 1 1 auto; min-width: 0; }
+summary { color: var(--sk-muted); font-size: 12px; cursor: pointer; }
+summary:hover { color: var(--sk-ink); }
+.fields { display: grid; gap: 10px; margin-top: 10px; }
+.fields button { justify-self: start; }
+@media (pointer: coarse) { .does button { min-height: 32px; } summary { padding: 8px 0; } }

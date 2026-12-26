@@ -1,0 +1,43 @@
+{
+  "name": "@flawtrail/renderer",
+  "version": "0.1.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "exports": {
+    ".": "./src/index.ts",
+    "./custom": "./src/custom/index.ts",
+    "./docx": "./src/docx/index.ts",
+    "./styles.css": "./src/styles/document.css",
+    "./lowlight": "./src/lowlight.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "theme:check": "tsx scripts/theme-check.ts",
+    "typecheck": "vue-tsc --noEmit && vue-tsc --noEmit -p scripts"
+  },
+  "dependencies": {
+    "@flawtrail/core": "workspace:*",
+    "@vue/compiler-dom": "^3.5.48",
+    "docx": "^9.20.0",
+    "lowlight": "^3.3.0"
+  },
+  "peerDependencies": {
+    "vue": "^3.5.0"
+  },
+  "devDependencies": {
+    "@flawtrail/plugin-kit": "workspace:*",
+    "@vitejs/plugin-vue": "^6.1.2",
+    "happy-dom": "^21.0.4",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2",
+    "vue": "^3.5.48",
+    "vue-tsc": "^3.4.4",
+    "@types/hast": "^3.0.4",
+    "@types/node": "^24.10.1"
+  }
+}

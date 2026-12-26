@@ -1,0 +1,153 @@
+[
+         {
+              "id"           : "service",
+              "ip"           : "www.example.com/192.0.2.10",
+              "port"         : "443",
+              "severity"     : "INFO",
+              "finding"      : "HTTP"
+          }
+,         {
+              "id"           : "SSLv2",
+              "ip"           : "www.example.com/192.0.2.10",
+              "port"         : "443",
+              "severity"     : "OK",
+              "finding"      : "not offered"
+          }
+,         {
+              "id"           : "SSLv3",
+              "ip"           : "www.example.com/192.0.2.10",
+              "port"         : "443",
+              "severity"     : "HIGH",
+              "finding"      : "offered"
+          }
+,         {
+              "id"           : "TLS1",
+              "ip"           : "www.example.com/192.0.2.10",
+              "port"         : "443",
+              "severity"     : "LOW",
+              "finding"      : "offered (deprecated)"
+          }
+,         {
+              "id"           : "TLS1_2",
+              "ip"           : "www.example.com/192.0.2.10",
+              "port"         : "443",
+              "severity"     : "OK",
+              "finding"      : "offered"
+          }
+,         {
+              "id"           : "cipherlist_3DES_IDEA",
+              "ip"           : "www.example.com/192.0.2.10",
+              "port"         : "443",
+              "severity"     : "MEDIUM",
+              "cwe"          : "CWE-310",
+              "finding"      : "offered"
+          }
+,         {
+              "id"           : "cipher-tls1_x0a",
+              "ip"           : "www.example.com/192.0.2.10",
+              "port"         : "443",
+              "severity"     : "MEDIUM",
+              "finding"      : "TLSv1   x0a     DES-CBC3-SHA    RSA    3DES    168    TLS_RSA_WITH_3DES_EDE_CBC_SHA"
+          }
+,         {
+              "id"           : "FS_KEMs",
+              "ip"           : "www.example.com/192.0.2.10",
+              "port"         : "443",
+              "severity"     : "MEDIUM",
+              "finding"      : "No KEMs offered, no PQ safe key exchange"
+          }
+,         {
+              "id"           : "cert <hostCert#1>",
+              "ip"           : "www.example.com/192.0.2.10",
+              "port"         : "443",
+              "severity"     : "INFO",
+              "finding"      : "-----BEGIN CERTIFICATE-----\nMIIBexample\n-----END CERTIFICATE-----"
+          }
+,         {
+              "id"           : "cert_chain_of_trust <hostCert#1>",
+              "ip"           : "www.example.com/192.0.2.10",
+              "port"         : "443",
+              "severity"     : "CRITICAL",
+              "finding"      : "failed (self signed)."
+          }
+,         {
+              "id"           : "cert_expirationStatus <hostCert#1>",
+              "ip"           : "www.example.com/192.0.2.10",
+              "port"         : "443",
+              "severity"     : "HIGH",
+              "finding"      : "expires < 30 days (12)"
+          }
+,         {
+              "id"           : "HSTS",
+              "ip"           : "www.example.com/192.0.2.10",
+              "port"         : "443",
+              "severity"     : "LOW",
+              "finding"      : "not offered"
+          }
+,         {
+              "id"           : "heartbleed",
+              "ip"           : "www.example.com/192.0.2.10",
+              "port"         : "443",
+              "severity"     : "CRITICAL",
+              "cve"          : "CVE-2014-0160",
+              "cwe"          : "CWE-119",
+              "finding"      : "VULNERABLE"
+          }
+,         {
+              "id"           : "ROBOT",
+              "ip"           : "www.example.com/192.0.2.10",
+              "port"         : "443",
+              "severity"     : "OK",
+              "cve"          : "CVE-2017-17382 CVE-2017-17427",
+              "cwe"          : "CWE-203",
+              "finding"      : "not vulnerable, no RSA key transport cipher"
+          }
+,         {
+              "id"           : "ticketbleed",
+              "ip"           : "www.example.com/192.0.2.10",
+              "port"         : "443",
+              "severity"     : "WARN",
+              "cve"          : "CVE-2016-9244",
+              "cwe"          : "CWE-200",
+              "finding"      : "check failed, connect problem"
+          }
+,         {
+              "id"           : "SWEET32",
+              "ip"           : "www.example.com/192.0.2.10",
+              "port"         : "443",
+              "severity"     : "LOW",
+              "cve"          : "CVE-2016-2183 CVE-2016-6329",
+              "cwe"          : "CWE-327",
+              "finding"      : "uses 64 bit block ciphers"
+          }
+,         {
+              "id"           : "LUCKY13",
+              "ip"           : "www.example.com/192.0.2.10",
+              "port"         : "443",
+              "severity"     : "LOW",
+              "cve"          : "CVE-2013-0169",
+              "cwe"          : "CWE-310",
+              "finding"      : "potentially vulnerable, uses TLS CBC ciphers"
+          }
+,         {
+              "id"           : "overall_grade",
+              "ip"           : "www.example.com/192.0.2.10",
+              "port"         : "443",
+              "severity"     : "CRITICAL",
+              "finding"      : "T"
+          }
+,         {
+              "id"           : "TLS1",
+              "ip"           : "mail.example.com/192.0.2.25",
+              "port"         : "465",
+              "severity"     : "LOW",
+              "finding"      : "offered (deprecated)"
+          }
+,         {
+              "id"           : "scanTime",
+              "ip"           : "mail.example.com/192.0.2.25",
+              "port"         : "465",
+              "severity"     : "INFO",
+              "finding"      : "161"
+          }
+]

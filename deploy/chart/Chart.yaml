@@ -1,0 +1,32 @@
+apiVersion: v2
+name: flawtrail
+description: Open source pentest reporting, self-hosted. Findings with evidence, triage of scanner results, retests, and penetration testing reports as PDF.
+type: application
+# A release fills in both, and OWNER/REPOSITORY below (.github/workflows/release.yml).
+version: 0.0.0
+appVersion: "0.0.0"
+kubeVersion: ">=1.25.0-0"
+home: https://github.com/OWNER/REPOSITORY
+sources:
+  - https://github.com/OWNER/REPOSITORY
+icon: https://raw.githubusercontent.com/OWNER/REPOSITORY/main/apps/web/public/favicon.svg
+keywords:
+  - pentest
+  - pentest reporting
+  - pentest report
+  - penetration testing
+  - penetration testing report
+  - security testing
+  - vulnerability management
+  - red team
+  - reporting
+annotations:
+  artifacthub.io/category: security
+  artifacthub.io/license: AGPL-3.0-only
+  artifacthub.io/links: |
+    - name: Website
+      url: https://flawtrail.com
+    - name: Guide for Kubernetes
+      url: https://flawtrail.com/docs/kubernetes
+    - name: Report a vulnerability
+      url: https://flawtrail.com/docs/security

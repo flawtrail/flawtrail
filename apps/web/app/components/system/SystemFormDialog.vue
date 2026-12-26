@@ -1,0 +1,151 @@
+<script setup lang="ts">
+import { Button, Dialog, Select, TextArea, TextField, toast } from "@flawtrail/ui";
+import { CRITICALITIES, CRITICALITY_META, SYSTEM_KEY_PATTERN, SYSTEM_KINDS, SYSTEM_KIND_META } from "@flawtrail/core";
+import type { SelectOption } from "@flawtrail/ui";
+import type { PickedOwner } from "./SystemOwnerPicker.vue";
+
+// Create a system, or edit one. The key prefixes references (PAY, PORTAL), so
+// it's checked as you type; owners are set in the same step.
+
+interface SystemValues {
+  id: string;
+  key: string;
+  name: string;
+  description: string;
+  kind: string;
+  criticality: string;
+  dataLabel: string;
+  environment: string;
+  url: string;
+  tags: string[];
+  customer: { id: string; name: string } | null;
+  owners: { id: string; name: string; title?: string; role: string }[];
+}
+
+const props = defineProps<{ system?: SystemValues | null; /** Whose it is, when that is known. */ customer?: string }>();
+const open = defineModel<boolean>("open", { default: false });
+const emit = defineEmits<{ saved: [id: string] }>();
+
+const blank = () => ({ key: "", name: "", description: "", kind: "web_app", criticality: "medium", dataLabel: "internal", environment: "production", url: "", tags: "" });
+const form = reactive(blank());
+const { any: anyCustomer, choices: customerChoices, start: startCustomer } = useCustomers();
+const { load } = useWorkspace();
+const customer = ref("");
+// Owners work where the system belongs.
+function chooseCustomer(v: string | null | undefined) {
+  if (!v || v === customer.value) return;
+  customer.value = v;
+  owners.value = [];
+}
+const owners = ref<PickedOwner[]>([]);
+const saving = ref(false);
+const keyTouched = ref(false);
+const error = ref("");
+
+watch(open, async (o) => {
+  if (!o) return;
+  const s = props.system;
+  customer.value = s ? (s.customer?.id ?? OWN_CUSTOMER) : (props.customer ?? "");
+  Object.assign(form, s ? { key: s.key, name: s.name, description: s.description, kind: s.kind, criticality: s.criticality, dataLabel: s.dataLabel, environment: s.environment, url: s.url, tags: s.tags.join(", ") } : blank());
+  owners.value = s ? s.owners.map((o) => ({ id: o.id, name: o.name, title: o.title, role: o.role === "owner" ? "owner" : "technical" })) : [];
+  keyTouched.value = !!s;
+  error.value = "";
+  if (customer.value || !anyCustomer.value) return;
+  await load();
+  customer.value ||= startCustomer.value;
+});
+
+// Suggest a key from the name until someone types their own.
+watch(
+  () => form.name,
+  (n) => {
+    if (keyTouched.value) return;
+    const words = n.toUpperCase().replace(/[^A-Z0-9 ]/g, "").split(/\s+/).filter(Boolean);
+    form.key = (words.length > 1 ? words.map((w) => w[0]).join("") : (words[0] ?? "")).slice(0, 10);
+  },
+);
+const keyError = computed(() => (form.key && !SYSTEM_KEY_PATTERN.test(form.key.trim().toUpperCase()) ? "Use 2–10 capital letters or digits, starting with a letter, like PAY or CRM2." : null));
+
+const kindOptions: SelectOption[] = SYSTEM_KINDS.map((k) => ({ label: SYSTEM_KIND_META[k].label, value: k, icon: SYSTEM_KIND_META[k].icon }));
+const criticalityOptions: SelectOption[] = CRITICALITIES.map((c) => ({ label: CRITICALITY_META[c].label, value: c, description: CRITICALITY_META[c].description }));
+const labelOptions: SelectOption[] = [
+  { label: "Public", value: "public" },
+  { label: "Internal", value: "internal" },
+  { label: "Confidential", value: "confidential" },
+  { label: "Strictly confidential", value: "strictly-confidential" },
+];
+
+async function save() {
+  error.value = "";
+  if (!form.name.trim()) return void (error.value = "Give the system a name.");
+  if (!props.system && anyCustomer.value && !customer.value) return void (error.value = "Choose whose system it is.");
+  if (!form.key || keyError.value) return void (error.value = keyError.value ?? "Give the system a short key, like PAY.");
+  saving.value = true;
+  const body = {
+    key: form.key.trim().toUpperCase(),
+    name: form.name.trim(),
+    description: form.description.trim(),
+    kind: form.kind,
+    criticality: form.criticality,
+    dataLabel: form.dataLabel,
+    environment: form.environment.trim(),
+    url: form.url.trim(),
+    tags: form.tags.split(",").map((t) => t.trim()).filter(Boolean),
+  };
+  const ownerBody = owners.value.map((o) => ({ userId: o.id, role: o.role }));
+  try {
+    let id: string;
+    if (props.system) {
+      id = props.system.id;
+      await api(`/api/systems/${id}`, { method: "PATCH", body, quiet: true });
+      const before = props.system.owners.map((o) => `${o.id}:${o.role}`).sort().join();
+      const after = ownerBody.map((o) => `${o.userId}:${o.role}`).sort().join();
+      if (before !== after) await api(`/api/systems/${id}/owners`, { method: "PUT", body: { owners: ownerBody }, quiet: true });
+      toast.success(`Saved ${body.key}.`);
+    } else {
+      id = (await api<{ id: string }>("/api/systems", { method: "POST", body: { ...body, customerId: customerId(customer.value), owners: ownerBody }, quiet: true })).id;
+      toast.success(`Added ${body.key} ${body.name}.`);
+    }
+    open.value = false;
+    emit("saved", id);
+  } catch (e) {
+    error.value = errorMessage(e);
+  } finally {
+    saving.value = false;
+  }
+}
+</script>
+
+<template>
+  <Dialog v-model:open="open" :title="system ? `Edit ${system.key}` : 'New system'" :description="system ? undefined : 'Something that gets tested: an application, an API, a network.'" size="lg">
+    <form id="system-form" class="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1fr)_9rem]" @submit.prevent="save">
+      <TextField v-model="form.name" label="Name" placeholder="Customer portal" autofocus required />
+      <TextField
+        v-model="form.key"
+        label="Key"
+        placeholder="PORTAL"
+        input-class="font-mono uppercase"
+        :error="keyError"
+        help="Prefixes references"
+        @update:model-value="keyTouched = true"
+      />
+      <div v-if="anyCustomer && !system" class="sm:col-span-2"><Select :model-value="customer" label="Belongs to" :options="customerChoices" placeholder="Choose a customer" @update:model-value="chooseCustomer" /></div>
+      <Select v-model="form.kind" label="Kind" :options="kindOptions" />
+      <Select v-model="form.criticality" label="Criticality" :options="criticalityOptions" content-class="w-80" />
+      <TextField v-model="form.environment" label="Environment" placeholder="production" />
+      <Select v-model="form.dataLabel" label="Data" :options="labelOptions" />
+      <div class="sm:col-span-2"><TextField v-model="form.url" label="Address" placeholder="https://portal.example.com" /></div>
+      <div class="sm:col-span-2"><TextArea v-model="form.description" label="Description" :rows="3" placeholder="What it does, who uses it, and anything a tester should know." autosize /></div>
+      <div class="sm:col-span-2"><TextField v-model="form.tags" label="Tags" placeholder="customer-facing, pci" help="Separate tags with commas." /></div>
+      <div class="flex flex-col gap-1.5 sm:col-span-2">
+        <span class="sk-label">Owners</span>
+        <SystemOwnerPicker v-model="owners" :customer="customer || undefined" />
+      </div>
+      <p v-if="error" class="text-sm text-danger sm:col-span-2" role="alert">{{ error }}</p>
+    </form>
+    <template #footer>
+      <Button variant="ghost" @click="open = false">Cancel</Button>
+      <Button variant="primary" type="submit" form="system-form" :loading="saving">{{ system ? "Save changes" : "Add system" }}</Button>
+    </template>
+  </Dialog>
+</template>

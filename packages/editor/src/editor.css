@@ -1,0 +1,680 @@
+/*
+ * Flawtrail editor. The editable surface is the document itself (.sk-doc +
+ * .sk-prose from the renderer), so typing happens in the typography that will
+ * print. Everything here is editing chrome: selection, handles, menus,
+ * carets, comments — set in the app's UI type, never the document's.
+ */
+
+.sk-ed {
+  --ed-ui: "Schibsted Grotesk Variable", ui-sans-serif, system-ui, sans-serif;
+  position: relative;
+  width: var(--d-page-w);
+  max-width: 100%;
+  margin: 0 auto;
+  background: var(--d-bg);
+  min-height: 100%;
+}
+
+.sk-ed .sk-ed-content {
+  width: var(--d-content-w);
+  max-width: calc(100% - 40px);
+  margin: 0 auto;
+  padding: var(--d-m-top) 0 45vh;
+  outline: none;
+  caret-color: var(--d-primary);
+}
+
+@media (max-width: 720px) {
+  .sk-ed .sk-ed-content {
+    padding-top: 24px;
+  }
+}
+
+.sk-ed[data-compact] {
+  min-height: 0;
+}
+.sk-ed[data-compact] .sk-ed-content {
+  padding: 28px 0 40px;
+  min-height: 128px;
+}
+
+.sk-ed .ProseMirror ::selection {
+  background: color-mix(in srgb, var(--d-primary) 22%, transparent);
+}
+
+/* Placeholder ------------------------------------------------------------- */
+.sk-ed .sk-ed-content .is-empty::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+  color: color-mix(in srgb, var(--d-muted) 70%, transparent);
+  font-weight: inherit;
+}
+.sk-ed .sk-ed-content p.is-empty::before {
+  font-family: var(--ed-ui);
+  font-size: 0.92em;
+}
+
+/* Marginalia: section numbers in the left margin ------------------------------ */
+.sk-ed .sk-ed-content > :is(h1, h2, h3)[data-num] {
+  position: relative;
+}
+.sk-ed .sk-ed-content > :is(h1, h2, h3)[data-num]::after {
+  content: attr(data-num);
+  position: absolute;
+  right: calc(100% + 17.6px);
+  top: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  font-family: var(--ed-ui);
+  font-size: 11.5px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+  color: color-mix(in srgb, var(--d-muted) 75%, transparent);
+  white-space: nowrap;
+  pointer-events: none;
+}
+@media (max-width: 880px) {
+  .sk-ed .sk-ed-content > :is(h1, h2, h3)[data-num]::after {
+    display: none;
+  }
+}
+/* The print numbers live in the margin while editing. */
+.sk-ed .sk-hnum {
+  display: none;
+}
+
+/* Selected atoms ---------------------------------------------------------------- */
+.sk-ed [data-selected] {
+  outline: 2px solid var(--sk-accent, #1f5a6e);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+.sk-ed .ProseMirror-selectednode:not([data-selected]) {
+  outline: 2px solid var(--sk-accent, #1f5a6e);
+  outline-offset: 2px;
+}
+
+/* Components -------------------------------------------------------------------- */
+.sk-ed .sk-ed-cmp {
+  position: relative;
+}
+.sk-ed .sk-ed-cmp::before {
+  content: "";
+  position: absolute;
+  inset: -6px -8px;
+  border-radius: 4px;
+  pointer-events: none;
+  transition: background-color 120ms ease;
+}
+.sk-ed[data-editable] .sk-ed-cmp:hover::before {
+  background: color-mix(in srgb, var(--d-primary) 4%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--d-primary) 14%, transparent);
+}
+.sk-ed .sk-ed-cmp[data-selected]::before {
+  background: color-mix(in srgb, var(--d-primary) 5%, transparent);
+}
+.sk-ed .sk-ed-cmp[data-selected] {
+  outline: none;
+}
+.sk-ed .sk-ed-cmp[data-selected]::before {
+  box-shadow: inset 0 0 0 2px var(--sk-accent, #1f5a6e);
+}
+/* A tab on the block's top-right corner: it never covers the text above. */
+.sk-ed .sk-ed-cmp-label {
+  position: absolute;
+  right: -1px;
+  top: -1px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 0 3px 0 4px;
+  font: 500 11px/1 var(--ed-ui);
+  color: var(--sk-muted, #5e676d);
+  background: transparent;
+  cursor: grab;
+  opacity: 0;
+  transition: opacity 120ms ease;
+  user-select: none;
+}
+.sk-ed[data-editable] .sk-ed-cmp:hover .sk-ed-cmp-label,
+.sk-ed .sk-ed-cmp[data-selected] .sk-ed-cmp-label {
+  opacity: 1;
+}
+.sk-ed .sk-ed-cmp[data-selected] .sk-ed-cmp-label {
+  color: var(--sk-accent-ink, #fff);
+  background: var(--sk-accent, #1f5a6e);
+}
+.sk-ed .sk-ed-cmp-body {
+  position: relative;
+  cursor: default;
+}
+
+.sk-ed .sk-ed-cmp-inline {
+  border-radius: 3px;
+  cursor: pointer;
+}
+.sk-ed[data-editable] .sk-ed-cmp-inline:hover {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--d-primary) 18%, transparent);
+}
+.sk-ed .sk-ed-cmp-inline[data-selected] {
+  outline-offset: 1px;
+}
+
+/* Figures ----------------------------------------------------------------------- */
+.sk-ed .sk-ed-figure {
+  position: relative;
+}
+.sk-ed .sk-ed-figure-media {
+  position: relative;
+}
+.sk-ed .sk-ed-figure-empty {
+  display: flex;
+  width: 100%;
+  min-height: 144px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1.5px dashed color-mix(in srgb, var(--d-muted) 40%, transparent);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--d-muted) 4%, transparent);
+  color: var(--d-muted);
+  font: 500 12.5px/1.3 var(--ed-ui);
+  cursor: pointer;
+}
+.sk-ed .sk-ed-figure-empty:hover:not(:disabled) {
+  border-color: var(--sk-accent, #1f5a6e);
+  color: var(--sk-accent, #1f5a6e);
+}
+.sk-ed .sk-ed-handle {
+  position: absolute;
+  top: 50%;
+  width: 6px;
+  height: min(56px, 40%);
+  translate: 0 -50%;
+  border-radius: 3px;
+  background: var(--sk-raised, #fff);
+  box-shadow: 0 0 0 1px rgb(16 24 28 / 0.18), 0 1px 3px rgb(16 24 28 / 0.2);
+  cursor: ew-resize;
+  opacity: 0;
+  transition: opacity 120ms ease;
+  touch-action: none;
+}
+.sk-ed .sk-ed-handle[data-side="left"] {
+  left: 6px;
+}
+.sk-ed .sk-ed-handle[data-side="right"] {
+  right: 6px;
+}
+.sk-ed .sk-ed-figure:hover .sk-ed-handle,
+.sk-ed .sk-ed-figure[data-selected] .sk-ed-handle,
+.sk-ed .sk-ed-figure[data-resizing] .sk-ed-handle {
+  opacity: 1;
+}
+.sk-ed .sk-ed-figure-width {
+  position: absolute;
+  right: 18px;
+  bottom: 10px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgb(14 19 22 / 0.75);
+  color: #fff;
+  font: 500 11px/1.4 var(--ed-ui);
+  font-variant-numeric: tabular-nums;
+}
+.sk-ed .sk-ed-figure-bar {
+  position: absolute;
+  left: 50%;
+  top: 8px;
+  translate: -50% 0;
+  z-index: 3;
+}
+.sk-ed .sk-ed-figure figcaption {
+  min-height: 1.4em;
+}
+.sk-ed .sk-ed-caption {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  text-align: inherit;
+}
+.sk-ed .sk-ed-caption::placeholder {
+  color: color-mix(in srgb, var(--d-muted) 55%, transparent);
+}
+/* An empty caption is not numbered while editing either. */
+.sk-ed .sk-figure figcaption[data-empty]::before {
+  content: none !important;
+}
+
+/* Callouts --------------------------------------------------------------------- */
+.sk-ed .sk-ed-callout {
+  position: relative;
+}
+.sk-ed .sk-ed-gutter-btn {
+  position: absolute;
+  left: -36px;
+  top: 5.6px;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+.sk-ed .sk-ed-callout:hover .sk-ed-gutter-btn,
+.sk-ed .sk-ed-gutter-btn:focus-within {
+  opacity: 1;
+}
+
+/* Page breaks ------------------------------------------------------------------- */
+.sk-ed .sk-ed-pagebreak {
+  position: relative;
+  height: 22.4px;
+  margin: 6.4px 0 var(--d-para);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.sk-ed .sk-ed-pagebreak::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: 50%;
+  border-top: 1px dashed color-mix(in srgb, var(--d-muted) 55%, transparent);
+}
+.sk-ed .sk-ed-pagebreak span {
+  position: relative;
+  padding: 0 9.6px;
+  background: var(--d-bg);
+  font: 500 11px/1 var(--ed-ui);
+  color: var(--d-muted);
+}
+
+/* Code ------------------------------------------------------------------------- */
+.sk-ed .sk-ed-code {
+  position: relative;
+}
+.sk-ed .sk-ed-code-lang {
+  position: absolute;
+  top: 6.4px;
+  right: 6.4px;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--d-muted);
+  font: 500 11px/1.3 var(--ed-ui);
+  opacity: 0;
+  cursor: pointer;
+}
+.sk-ed .sk-ed-code:hover .sk-ed-code-lang,
+.sk-ed .sk-ed-code-lang:focus {
+  opacity: 1;
+  background: color-mix(in srgb, var(--d-muted) 10%, transparent);
+}
+
+/* Tables ------------------------------------------------------------------------ */
+.sk-ed .tableWrapper {
+  overflow-x: auto;
+  margin: 0 0 var(--d-para);
+}
+.sk-ed .tableWrapper table {
+  margin-bottom: 0;
+}
+.sk-ed table td,
+.sk-ed table th {
+  position: relative;
+}
+.sk-ed table .selectedCell::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--sk-accent, #1f5a6e) 14%, transparent);
+  pointer-events: none;
+}
+.sk-ed table .column-resize-handle {
+  position: absolute;
+  right: -2px;
+  top: 0;
+  bottom: -2px;
+  width: 4px;
+  background: var(--sk-accent, #1f5a6e);
+  pointer-events: none;
+}
+.sk-ed.resize-cursor,
+.sk-ed .resize-cursor {
+  cursor: col-resize;
+}
+
+/* Comments ------------------------------------------------------------------------ */
+.sk-ed .sk-comment {
+  background: color-mix(in srgb, var(--sk-attention, #e2a33b) 22%, transparent);
+  border-bottom: 1.5px solid color-mix(in srgb, var(--sk-attention, #e2a33b) 80%, transparent);
+  cursor: pointer;
+}
+.sk-ed[data-comments="hidden"] .sk-comment {
+  background: none;
+  border-bottom: 0;
+}
+.sk-ed .sk-comment[data-active],
+.sk-ed .sk-comment.is-active {
+  background: color-mix(in srgb, var(--sk-attention, #e2a33b) 42%, transparent);
+}
+
+/* Spelling and grammar: wavy for spelling, dotted for the rest. Some of the
+   text colour is mixed in, so the marks also show on white paper in dark mode. */
+.sk-ed .sk-ed-issue {
+  text-decoration: underline wavy color-mix(in srgb, var(--sk-danger, #bf334e) 70%, var(--d-text)) 1px;
+  text-decoration-skip-ink: none;
+  text-underline-offset: 3px;
+}
+.sk-ed .sk-ed-issue:not([data-kind="spelling"]) {
+  text-decoration: underline dotted color-mix(in srgb, var(--sk-info, #2a61b8) 70%, var(--d-text)) 2px;
+}
+
+/* Collaboration carets -------------------------------------------------------------- */
+.sk-ed .collaboration-carets__caret {
+  position: relative;
+  margin-inline: -1px;
+  border-inline: 1px solid;
+  word-break: normal;
+  pointer-events: none;
+}
+.sk-ed .collaboration-carets__label {
+  position: absolute;
+  left: -1px;
+  top: -1.45em;
+  padding: 2px 5px;
+  border-radius: 3px 3px 3px 0;
+  color: #fff;
+  font: 600 10.5px/1.2 var(--ed-ui);
+  white-space: nowrap;
+  user-select: none;
+  font-style: normal;
+  text-decoration: none;
+}
+.sk-ed .collaboration-carets__selection {
+  opacity: 0.35;
+}
+
+/* Floating toolbars ------------------------------------------------------------------- */
+.sk-ed-float {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  padding: 3px;
+  border-radius: var(--sk-radius-md, 8px);
+  background: var(--sk-raised, #fff);
+  box-shadow: var(--sk-shadow-float, 0 8px 24px -6px rgb(16 24 28 / 0.2));
+  color: var(--sk-ink, #172026);
+  font: 500 12.5px/1 var(--ed-ui, "Schibsted Grotesk Variable", system-ui, sans-serif);
+  white-space: nowrap;
+}
+.sk-ed-tb {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--sk-radius-sm, 5px);
+  background: transparent;
+  color: var(--sk-ink-2, #3b454c);
+  font: inherit;
+  cursor: pointer;
+}
+.sk-ed-tb:hover:not(:disabled) {
+  background: var(--sk-hover);
+  color: var(--sk-ink);
+}
+.sk-ed-tb[aria-pressed="true"] {
+  background: var(--sk-accent-soft);
+  color: var(--sk-accent);
+}
+.sk-ed-tb:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.sk-ed-tb:focus-visible {
+  outline: 2px solid var(--sk-focus);
+  outline-offset: 0;
+}
+.sk-ed-tb-text {
+  padding: 0 8px;
+}
+.sk-ed-tb-sep {
+  width: 1px;
+  height: 18px;
+  margin: 0 3px;
+  background: var(--sk-line);
+}
+.sk-ed-link-form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-left: 8px;
+}
+.sk-ed-link-form input {
+  width: 15rem;
+  height: 28px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--sk-ink);
+  font: 400 13px/1 var(--ed-ui, system-ui);
+}
+
+/* Suggestion menus ("/" and "{{") ------------------------------------------------------ */
+.sk-ed-suggest {
+  z-index: 60;
+  display: flex;
+  width: 19.5rem;
+  max-height: min(22rem, 60vh);
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: var(--sk-radius-md, 10px);
+  background: var(--sk-raised, #fff);
+  box-shadow: var(--sk-shadow-float);
+  color: var(--sk-ink);
+  font: 400 13px/1.3 "Schibsted Grotesk Variable", system-ui, sans-serif;
+  animation: sk-ed-pop 120ms ease-out;
+}
+@keyframes sk-ed-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-3px) scale(0.985);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sk-ed-suggest {
+    animation: none;
+  }
+}
+.sk-ed-suggest-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px 7px;
+  border-bottom: 1px solid var(--sk-line);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--sk-muted);
+}
+.sk-ed-suggest-query {
+  font-weight: 500;
+  color: var(--sk-ink);
+}
+.sk-ed-suggest-list {
+  overflow-y: auto;
+  padding: 4px;
+  overscroll-behavior: contain;
+}
+.sk-ed-suggest-group {
+  padding: 9px 8px 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--sk-faint);
+}
+.sk-ed-suggest-item {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: var(--sk-radius-sm, 6px);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.sk-ed-suggest-item[aria-selected="true"] {
+  background: var(--sk-active);
+}
+.sk-ed-suggest-icon {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  place-items: center;
+  border-radius: var(--sk-radius-sm, 6px);
+  box-shadow: inset 0 0 0 1px var(--sk-line);
+  background: var(--sk-panel);
+  color: var(--sk-ink-2);
+}
+.sk-ed-suggest-label {
+  display: block;
+  font-weight: 500;
+}
+.sk-ed-suggest-desc {
+  display: block;
+  margin-top: 1px;
+  overflow: hidden;
+  font-size: 11.5px;
+  color: var(--sk-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sk-ed-suggest-empty {
+  padding: 14px 10px;
+  color: var(--sk-muted);
+  text-align: center;
+}
+
+/* Rows editor (properties panel) ------------------------------------------------------- */
+.sk-rows {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--sk-line);
+  border-radius: var(--sk-radius-sm, 6px);
+  overflow: hidden;
+  background: var(--sk-panel);
+}
+.sk-rows-head,
+.sk-rows-row {
+  display: grid;
+  align-items: stretch;
+}
+.sk-rows-head {
+  padding: 5px 0;
+  border-bottom: 1px solid var(--sk-line);
+  background: var(--sk-sunken);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--sk-muted);
+}
+.sk-rows-head > span {
+  padding: 0 7px;
+}
+.sk-rows-row + .sk-rows-row {
+  border-top: 1px solid var(--sk-line);
+}
+.sk-rows-cell {
+  min-width: 0;
+  height: 30px;
+  padding: 0 7px;
+  border: 0;
+  border-right: 1px solid var(--sk-line);
+  outline: none;
+  background: transparent;
+  color: var(--sk-ink);
+  font: 400 12.5px/1 inherit;
+}
+.sk-rows-cell:focus {
+  background: var(--sk-accent-soft);
+}
+.sk-rows-cell[type="color"] {
+  padding: 4px;
+}
+.sk-rows-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  opacity: 0.35;
+}
+.sk-rows-row:hover .sk-rows-actions,
+.sk-rows-row:focus-within .sk-rows-actions {
+  opacity: 1;
+}
+.sk-rows-actions button {
+  display: grid;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--sk-muted);
+  cursor: pointer;
+}
+.sk-rows-actions button:hover:not(:disabled) {
+  background: var(--sk-hover);
+  color: var(--sk-ink);
+}
+.sk-rows-actions button:disabled {
+  opacity: 0.3;
+}
+.sk-rows-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 4px 4px 2px;
+  border-top: 1px solid var(--sk-line);
+}
+.sk-rows-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--sk-radius-sm, 5px);
+  background: transparent;
+  color: var(--sk-ink-2);
+  font: 500 12px/1 inherit;
+  cursor: pointer;
+}
+.sk-rows-add:hover {
+  background: var(--sk-hover);
+}
+.sk-rows-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding-right: 6px;
+  font-size: 11px;
+  color: var(--sk-faint);
+}

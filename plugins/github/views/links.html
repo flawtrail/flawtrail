@@ -1,0 +1,37 @@
+<main class="stack">
+  <ul id="links" aria-live="polite"><li class="muted">Reading the links…</li></ul>
+  <section id="add" class="stack" hidden>
+    <div id="paste">
+      <label for="address">Link code or a pull request</label>
+      <div class="row">
+        <input id="address" placeholder="Paste a GitHub address" maxlength="2000" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url">
+        <button id="link">Link</button>
+      </div>
+    </div>
+    <details id="pick" hidden>
+      <summary>Or choose a file</summary>
+      <div class="fields">
+        <div>
+          <label for="repository">Repository</label>
+          <select id="repository"></select>
+        </div>
+        <div>
+          <label for="branch">Branch, tag or commit</label>
+          <input id="branch" list="branches" maxlength="250" autocomplete="off" autocapitalize="off" spellcheck="false">
+          <datalist id="branches"></datalist>
+        </div>
+        <div>
+          <label for="path">File</label>
+          <input id="path" list="paths" placeholder="src/search.ts" maxlength="1000" autocomplete="off" autocapitalize="off" spellcheck="false">
+          <datalist id="paths"></datalist>
+        </div>
+        <div>
+          <label for="lines">Lines</label>
+          <input id="lines" placeholder="40-52" maxlength="20" autocomplete="off">
+        </div>
+        <button id="choose">Link this file</button>
+      </div>
+    </details>
+  </section>
+  <p class="error" id="error" role="alert" hidden></p>
+</main>

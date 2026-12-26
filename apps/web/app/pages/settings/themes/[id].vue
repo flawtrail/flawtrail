@@ -1,0 +1,621 @@
+<script setup lang="ts">
+import { toast } from "@flawtrail/ui";
+import { SAMPLE_DOCUMENT, SAMPLE_META, STANDARD_THEME_CODE, parseThemeTokens, sampleReport, type DocNode, type DocumentMeta, type ReportData, type ThemeCode, type ThemeSection, type ThemeTokens } from "@flawtrail/core";
+import { PagedDocument, checkThemeCode, createRenderContext, type PaginateResult, type ThemeIssue } from "@flawtrail/renderer";
+import { useEventListener, useResizeObserver, watchDebounced, onKeyStroke } from "@vueuse/core";
+
+// The theme designer: sections on the left, their controls beside them and
+// a report on real pages filling the rest (a sample pentest report, or a real
+// engagement's). Edits save to the draft as you go; publishing makes them the
+// version reports use until they are delivered.
+//
+// A theme can also be written as code. Then its settings.json decides which
+// sections and fields show under Settings, and Code edits its files.
+
+definePageMeta({ fullBleed: true });
+
+interface ThemeDetail {
+  id: string;
+  name: string;
+  description: string;
+  isDefault: boolean;
+  archived: boolean;
+  version: { number: number; date: string } | null;
+  unpublished: boolean;
+  engagements: number;
+  draft: ThemeTokens;
+  published: ThemeTokens | null;
+  versions: { number: number; note: string; date: string; author: string; current: boolean; pinnedBy: number }[];
+  /** For a theme someone else shared: who, what is new, and what is left to fill in. */
+  origin: { name: string; publisher: string; version: string } | null;
+  update: { version: string } | null;
+  withdrawn: string;
+  todo: string[];
+  undoable: boolean;
+  kept: string[];
+}
+
+const route = useRoute();
+const id = String(route.params.id);
+const { data, refresh, error } = await useFetch<ThemeDetail>(`/api/themes/${id}`);
+if (error.value) throw createError({ statusCode: error.value.statusCode ?? 404, statusMessage: error.value.statusMessage ?? "That theme doesn't exist.", fatal: true });
+useHead({ title: () => `${data.value?.name ?? "Theme"} · Report themes` });
+
+const { data: ws, load } = useWorkspace();
+const registry = useComponentRegistry();
+await load();
+// Engagement fields are the ones a report cover, header or footer can show.
+const fields = computed(() => (ws.value?.fields ?? []).filter((f) => f.entity === "engagement").map((f) => ({ key: f.key, label: f.label })));
+
+// ── Draft and autosave ──────────────────────────────────────────────
+const tokens = ref<ThemeTokens>(structuredClone(toRaw(data.value!.draft)));
+const name = ref(data.value!.name);
+const description = ref(data.value!.description);
+let savedJson = JSON.stringify(tokens.value);
+const save = ref<"saved" | "saving" | "error">("saved");
+const unpublished = ref(data.value!.unpublished);
+
+/** Saves the draft. False when that failed: what comes next would then use an older one. */
+async function persist(): Promise<boolean> {
+  const json = JSON.stringify(tokens.value);
+  if (json === savedJson) return true;
+  save.value = "saving";
+  try {
+    const r = await $fetch<{ unpublished: boolean; todo: string[] }>(`/api/themes/${id}`, { method: "PATCH", body: { draft: tokens.value } });
+    savedJson = json;
+    unpublished.value = r.unpublished;
+    data.value = { ...data.value!, todo: r.todo };
+    save.value = "saved";
+    return true;
+  } catch (e) {
+    save.value = "error";
+    toast.error(errorMessage(e, "The theme couldn't be saved."));
+    return false;
+  }
+}
+watchDebounced(tokens, persist, { deep: true, debounce: 500, maxWait: 3000 });
+// A settings.json that isn't valid yet lives only in the editor.
+const confirmLeave = ref(false);
+let leaveTo = "";
+let leaving = false;
+onBeforeRouteLeave(async (to) => {
+  if (leaving) return true;
+  if ((await persist()) && !settingsBroken.value) return true;
+  leaveTo = to.fullPath;
+  confirmLeave.value = true;
+  return false;
+});
+function leave() {
+  leaving = true;
+  confirmLeave.value = false;
+  void navigateTo(leaveTo);
+}
+useEventListener("beforeunload", (e: BeforeUnloadEvent) => {
+  if (settingsBroken.value) e.preventDefault();
+});
+
+async function saveName() {
+  const n = name.value.trim();
+  if (!n) {
+    name.value = data.value!.name;
+    return;
+  }
+  if (n === data.value!.name && description.value === data.value!.description) return;
+  await api(`/api/themes/${id}`, { method: "PATCH", body: { name: n, description: description.value } });
+  data.value!.name = n;
+  data.value!.description = description.value;
+}
+
+// ── Sections ────────────────────────────────────────────────────────
+const SECTIONS: { key: ThemeSection; label: string; icon: string; focus: string }[] = [
+  { key: "brand", label: "Brand", icon: "stamp", focus: "cover" },
+  { key: "colors", label: "Colours", icon: "droplet", focus: "body" },
+  { key: "type", label: "Typography", icon: "type", focus: "body" },
+  { key: "page", label: "Page", icon: "panel-top", focus: "body" },
+  { key: "cover", label: "Cover", icon: "book-open", focus: "cover" },
+  { key: "toc", label: "Contents", icon: "list-ordered", focus: "toc" },
+  { key: "chrome", label: "Header and footer", icon: "panel-bottom", focus: "body" },
+  { key: "tables", label: "Tables", icon: "table", focus: "table" },
+  { key: "severity", label: "Severity", icon: "shield-alert", focus: "severity" },
+  { key: "components", label: "Callouts and figures", icon: "shapes", focus: "callout" },
+  { key: "watermark", label: "Watermark", icon: "droplets", focus: "body" },
+  { key: "labels", label: "Classification", icon: "tag", focus: "cover" },
+  { key: "findings", label: "Fields on findings", icon: "list-plus", focus: "finding" },
+];
+const cookieOpts = { maxAge: 60 * 60 * 24 * 365, sameSite: "lax" as const };
+const section = useCookie<string>("sk-theme-section", { default: () => "brand", ...cookieOpts });
+const nav = computed(() => themeNav(tokens.value.code, SECTIONS));
+const current = computed(() => nav.value.find((s) => s.key === section.value) ?? nav.value[0]!);
+const focus = computed(() => SECTIONS.find((s) => s.key === current.value.key)?.focus);
+
+// ── Code ────────────────────────────────────────────────────────────
+const mode = ref<"settings" | "code">("settings");
+const coding = computed(() => mode.value === "code" && !!tokens.value.code);
+const file = ref("document");
+const pane = ref<"preview" | "reference">("preview");
+// As typed: a settings.json with mistakes isn't in the draft yet.
+const settingsSource = ref(settingsText(tokens.value.code?.settings ?? { groups: [] }));
+const settingsBroken = computed(() => !!tokens.value.code && !parseSettingsText(settingsSource.value).ok);
+const componentNames = computed(() => registry.value.map((c) => c.name));
+const issues = shallowRef<ThemeIssue[]>([]);
+// The preview keeps showing the last code that worked.
+const workingCode = shallowRef<ThemeCode | null>(null);
+function check() {
+  issues.value = checkThemeCode(parseThemeTokens(tokens.value), componentNames.value);
+  if (!issues.value.length) workingCode.value = tokens.value.code ? structuredClone(toRaw(tokens.value.code)) : null;
+}
+check();
+watchDebounced(() => [JSON.stringify(tokens.value.code), componentNames.value], check, { debounce: 200, maxWait: 1000 });
+const codeProblems = computed(() => issues.value.length + (settingsBroken.value ? 1 : 0));
+
+/** A whole other draft: a version, a proposal, with or without code. */
+function replaceDraft(next: ThemeTokens) {
+  tokens.value = structuredClone(toRaw(next));
+  settingsSource.value = settingsText(next.code?.settings ?? { groups: [] });
+  check();
+}
+function writeAsCode() {
+  replaceDraft({ ...toRaw(tokens.value), code: STANDARD_THEME_CODE });
+  file.value = "document";
+  mode.value = "code";
+}
+const removingCode = ref(false);
+function removeCode() {
+  replaceDraft({ ...toRaw(tokens.value), code: null, settings: {} });
+  removingCode.value = false;
+  mode.value = "settings";
+}
+
+// ── Assistant ───────────────────────────────────────────────────────
+const { me, can } = useMe();
+const canAsk = computed(() => can("ai.use") && !!me.value?.ai?.enabled && !data.value?.archived);
+const asking = ref(false);
+const designing = ref(false);
+// Shown in the preview only; keeping it makes it the draft.
+const proposal = shallowRef<ThemeTokens | null>(null);
+function propose(t: unknown) {
+  proposal.value = t as ThemeTokens;
+  pane.value = "preview";
+}
+function keepProposal() {
+  if (proposal.value) replaceDraft(proposal.value);
+  proposal.value = null;
+}
+
+// ── Undo ────────────────────────────────────────────────────────────
+const work = ref<HTMLElement | null>(null);
+const { undo, redo, canUndo, canRedo, forget } = useUndo(
+  () => ({ code: { settings: settingsSource.value }, tokens: tokens.value }),
+  (v) => {
+    tokens.value = v.tokens;
+    settingsSource.value = v.code.settings;
+  },
+);
+/** One change back or forth, and to where it was made. */
+function step(move: typeof undo) {
+  if (designing.value) return;
+  const path = move();
+  if (!path) return;
+  view.value = "draft";
+  check();
+  const place = placeOf(path[0] === "tokens" ? path.slice(1) : path, nav.value);
+  if (!place) return;
+  if ("section" in place) {
+    mode.value = "settings";
+    section.value = place.section;
+  } else if (tokens.value.code) {
+    mode.value = "code";
+    if (!(place.file in tokens.value.code.templates) && !place.file.includes(".")) return;
+    file.value = place.file;
+  }
+}
+// A field keeps its own undo for what isn't in the theme yet, such as half a colour code.
+const isField = (el: unknown): el is HTMLInputElement => el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement;
+let settled = "";
+const settle = () => nextTick(() => (settled = isField(document.activeElement) ? document.activeElement.value : ""));
+useEventListener(work, "focusin", settle);
+watch(tokens, settle, { deep: true, flush: "post" });
+useEventListener(
+  "keydown",
+  (e: KeyboardEvent) => {
+    const key = e.key.toLowerCase();
+    if (!mod(e) || e.altKey || (key !== "z" && !(key === "y" && e.ctrlKey))) return;
+    const el = e.target as HTMLElement;
+    if (isField(el) ? !work.value?.contains(el) || el.value !== settled : el.isContentEditable && !work.value?.contains(el)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    step(key === "y" || e.shiftKey ? redo : undo);
+  },
+  // Before the code editor, which would only undo in the open file.
+  { capture: true },
+);
+
+// ── Preview ─────────────────────────────────────────────────────────
+const view = ref<"draft" | "published">("draft");
+const previewTokens = computed(() => (proposal.value ? proposal.value : view.value === "published" && data.value?.published ? data.value.published : tokens.value));
+// Preview the sample report, or a real engagement's report as it stands
+// (findings still in QA included, so a theme can be tried before delivery).
+const docChoice = ref("sample");
+const realDoc = ref<{ content: DocNode; meta: DocumentMeta; data: ReportData } | null>(null);
+const { data: engagementList } = await useFetch<{ items: { id: string; code: string; title: string; status: string }[] }>("/api/engagements", { default: () => ({ items: [] }) });
+const engagementOptions = computed(() => engagementList.value.items.slice(0, 40).map((e) => ({ label: `${e.code} ${e.title}`, value: e.id })));
+const loadingDoc = ref(false);
+watch(docChoice, async (v) => {
+  if (v === "sample") {
+    realDoc.value = null;
+    return;
+  }
+  loadingDoc.value = true;
+  try {
+    const d = await api<{ content: DocNode; meta: DocumentMeta; data: ReportData }>(`/api/engagements/${v}/report`, { query: { drafts: "1" } });
+    if (docChoice.value === v) realDoc.value = { content: d.content, meta: d.meta, data: d.data };
+  } catch (e) {
+    toast.error(errorMessage(e, "That report couldn't be loaded."));
+    docChoice.value = "sample";
+  } finally {
+    loadingDoc.value = false;
+  }
+});
+const previewDoc = computed(() => realDoc.value?.content ?? SAMPLE_DOCUMENT);
+const previewCtx = computed(() => {
+  const shown = parseThemeTokens(!proposal.value && view.value === "draft" && issues.value.length && workingCode.value ? { ...previewTokens.value, code: workingCode.value } : previewTokens.value);
+  return createRenderContext({
+    tokens: shown,
+    meta: realDoc.value ? { ...realDoc.value.meta, status: "draft" } : { ...SAMPLE_META, fields: sampleFields.value },
+    report: realDoc.value?.data ?? sampleReport(shown),
+    fieldDefs: (ws.value?.fields ?? []).filter((f) => f.entity === "engagement"),
+    components: registry.value,
+    mode: "preview",
+  });
+});
+// Sample values for engagement fields, so fields chosen for the cover show up.
+const sampleFields = computed(() =>
+  Object.fromEntries(
+    (ws.value?.fields ?? []).filter((f) => f.entity === "engagement").map((f) => [f.key, f.type === "number" ? 42 : f.type === "date" ? "2026-12-14" : f.type === "boolean" ? true : f.type === "select" ? (f.options[0] ?? "") : f.label]),
+  ),
+);
+
+const pageCount = ref(0);
+const renderMs = ref(0);
+const host = ref<HTMLElement | null>(null);
+const scroller = ref<HTMLElement | null>(null);
+const zoom = useCookie<"fit" | "0.5" | "0.75" | "1">("sk-theme-zoom", { default: () => "fit", ...cookieOpts });
+const fitScale = ref(0.6);
+useResizeObserver(host, (entries) => {
+  const w = entries[0]?.contentRect.width ?? 600;
+  const pageMm = tokens.value.page.orientation === "landscape" ? 297 : tokens.value.page.size === "A5" ? 148 : 210;
+  fitScale.value = Math.min(1, Math.max(0.25, (w - 64) / ((pageMm / 25.4) * 96)));
+});
+const scale = computed(() => (zoom.value === "fit" ? fitScale.value : Number(zoom.value)));
+
+function onPaginated(r: PaginateResult & { ms: number }) {
+  pageCount.value = r.pages.length;
+  renderMs.value = r.ms;
+}
+// Bring the part of the document a section changes into view.
+function focusPreview() {
+  const root = scroller.value;
+  if (!root || !focus.value) return;
+  const pages = Array.from(root.querySelectorAll<HTMLElement>(".sk-page"));
+  const f = focus.value;
+  const target =
+    f === "cover" ? pages.find((p) => p.dataset.kind === "cover")
+    : f === "toc" ? pages.find((p) => p.dataset.kind === "toc")
+    : f === "table" ? pages.find((p) => p.querySelector("table"))
+    : f === "callout" ? pages.find((p) => p.querySelector(".sk-callout, figure"))
+    : f === "finding" ? pages.find((p) => p.querySelector("[data-sev][class$='-finding']"))
+    : f === "severity" ? pages.find((p) => p.querySelector(".sk-sev"))
+    : pages.find((p) => p.dataset.kind === "body");
+  if (target) root.scrollTo({ top: target.offsetTop - 24, behavior: "smooth" });
+}
+watch(section, () => nextTick(focusPreview));
+
+// ── Publish, versions, other actions ────────────────────────────────
+const publishing = ref(false);
+const publishNote = ref("");
+async function publish() {
+  if (!(await persist())) return;
+  await api(`/api/themes/${id}/publish`, { method: "POST", body: { note: publishNote.value } });
+  publishing.value = false;
+  publishNote.value = "";
+  await refresh();
+  unpublished.value = false;
+  toast.success(`Published version ${data.value?.version?.number}`, { description: "Reports not yet delivered use it from now on." });
+}
+/** The draft as the server has it now. */
+async function reload() {
+  const from = data.value!.origin?.version;
+  await refresh();
+  replaceDraft(data.value!.draft);
+  savedJson = JSON.stringify(tokens.value);
+  unpublished.value = data.value!.unpublished;
+  if (data.value!.origin?.version !== from) forget();
+}
+async function restoreVersion(n: number) {
+  await api(`/api/themes/${id}/versions/${n}/restore`, { method: "POST" });
+  await reload();
+  toast.success(`Version ${n} copied to the draft`, { description: "Publish to make it current." });
+}
+async function discardDraft() {
+  if (!data.value?.published) return;
+  // An update that isn't published goes too, and with it which version this is.
+  if (data.value.undoable) return restoreVersion(data.value.version!.number);
+  replaceDraft(data.value.published);
+  if (!(await persist())) return;
+  toast.success("Draft reset to the published version", { description: "Undo brings your changes back." });
+}
+async function makeDefault() {
+  await api(`/api/themes/${id}/default`, { method: "POST" });
+  await refresh();
+  toast.success(`${data.value?.name} is now the default theme`);
+}
+async function duplicate() {
+  if (!(await persist())) return;
+  const copy = await api<{ id: string; name: string }>(`/api/themes/${id}/duplicate`, { method: "POST" });
+  toast.success(`Created ${copy.name}`);
+  await navigateTo(`/settings/themes/${copy.id}`);
+}
+async function exportFile() {
+  if (await persist()) downloadFile(`/api/themes/${id}/export`);
+}
+
+// ── Shared themes ───────────────────────────────────────────────────
+const sharing = ref<{ id: string; name: string } | null>(null);
+async function share() {
+  if (!(await persist())) return;
+  sharing.value = { id, name: data.value!.name };
+}
+const updating = ref(false);
+async function updated(r: { version: string }) {
+  await reload();
+  toast.success(`Version ${r.version} is in the draft`, { description: "Look it over, then publish." });
+}
+async function undoUpdate() {
+  await api(`/api/themes/${id}/update`, { method: "DELETE" });
+  await reload();
+  toast.success("The draft is as it was before the update");
+}
+async function leaveTodo() {
+  await api(`/api/themes/${id}`, { method: "PATCH", body: { settled: true } });
+  data.value = { ...data.value!, todo: [] };
+}
+
+const showVersions = ref(false);
+const editingName = ref(false);
+
+const menu = computed(() => [
+  { label: "Versions", icon: "history", onSelect: () => (showVersions.value = true) },
+  { label: "Rename and describe", icon: "pencil-line", onSelect: () => (editingName.value = true) },
+  tokens.value.code
+    ? { label: "Go back to the built-in layout", icon: "undo-2", onSelect: () => (removingCode.value = true) }
+    : { label: "Write as code", icon: "code", onSelect: writeAsCode },
+  { label: "Duplicate", icon: "copy", onSelect: duplicate },
+  { label: "Export file", icon: "download", onSelect: exportFile },
+  { label: "Share this theme", icon: "share-2", disabled: !!codeProblems.value || data.value?.archived, onSelect: share },
+  { label: "Make default", icon: "star", disabled: data.value?.isDefault, onSelect: makeDefault },
+  { separator: true as const },
+  { label: "Discard unpublished changes", icon: "undo-2", disabled: !unpublished.value || !data.value?.published, onSelect: discardDraft },
+]);
+
+const mod = (e: KeyboardEvent) => e.ctrlKey || e.metaKey;
+onKeyStroke((e) => mod(e) && e.key.toLowerCase() === "s", (e) => {
+  e.preventDefault();
+  void persist();
+});
+</script>
+
+<template>
+  <div class="flex h-full min-h-0 flex-col">
+    <!-- Bar -->
+    <header class="grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 border-b border-line bg-panel px-4 pt-1 pb-2 md:flex md:h-12 md:bg-transparent md:px-3 md:py-0">
+      <LinkButton variant="ghost" size="sm" icon="chevron-left" to="/settings/themes" class="justify-self-start max-md:-ml-3 max-md:h-10">Themes</LinkButton>
+      <span class="hidden text-faint md:inline">/</span>
+      <div class="row-start-2 flex min-w-0 items-center gap-x-2 gap-y-1 max-md:flex-wrap">
+        <button
+          type="button"
+          class="min-w-0 rounded-md px-1.5 py-1 text-left text-ink hover:bg-hover max-md:-ml-1.5 max-md:font-display max-md:text-lg max-md:leading-tight max-md:font-bold max-md:tracking-tight max-md:[overflow-wrap:anywhere] md:truncate md:text-sm md:font-medium"
+          :title="data!.name"
+          @click="editingName = true"
+        >{{ data!.name }}</button>
+        <Badge v-if="data!.isDefault" tone="accent">Default</Badge>
+        <Segmented v-if="tokens.code" v-model="mode" size="xs" aria-label="Edit" :options="[{ label: 'Settings', value: 'settings' }, { label: 'Code', value: 'code' }]" />
+      </div>
+      <span class="col-start-2 row-start-1 flex shrink-0 items-center justify-self-end gap-1.5 text-xs whitespace-nowrap text-muted md:ml-1">
+        <template v-if="save === 'saving'"><Spinner :size="11" />Saving</template>
+        <template v-else-if="save === 'error'"><Icon name="circle-alert" :size="13" class="text-danger" />Not saved</template>
+        <template v-else-if="codeProblems"><Icon name="circle-alert" :size="13" class="text-danger" />{{ plural(codeProblems, "problem") }} in the code</template>
+        <template v-else-if="unpublished"><span class="size-1.5 rounded-full bg-warning" />Unpublished changes</template>
+        <template v-else><Icon name="check" :size="13" />{{ data!.version ? `Version ${data!.version.number} published` : "Published" }}</template>
+      </span>
+      <div class="ml-auto flex shrink-0 items-center gap-1">
+        <!-- They leave the focus where it is, so the code shows what changed. -->
+        <Tooltip content="Undo" shortcut="Mod+Z">
+          <Button variant="ghost" size="sm" square icon="undo-2" aria-label="Undo" class="max-md:size-10" :disabled="!canUndo || designing" @mousedown.prevent @click="step(undo)" />
+        </Tooltip>
+        <Tooltip content="Redo" shortcut="Mod+Shift+Z">
+          <Button variant="ghost" size="sm" square icon="redo-2" aria-label="Redo" class="max-md:size-10" :disabled="!canRedo || designing" @mousedown.prevent @click="step(redo)" />
+        </Tooltip>
+        <Button v-if="canAsk" variant="ghost" size="sm" icon="sparkles" class="max-md:hidden" :pressed="asking" :disabled="settingsBroken" @click="asking = !asking">Describe</Button>
+        <Button variant="ghost" size="sm" icon="history" class="max-md:hidden" @click="showVersions = true">Versions</Button>
+        <Menu :items="menu" placement="bottom-end">
+          <Button variant="ghost" size="sm" square icon="ellipsis" aria-label="More" class="max-md:size-10" />
+        </Menu>
+        <Button variant="primary" size="sm" class="max-md:h-10" :disabled="!unpublished || data!.archived || !!codeProblems || designing" @click="publishing = true">Publish</Button>
+      </div>
+    </header>
+
+    <!-- A theme someone else shared: what there is to know or do about that. -->
+    <template v-if="data!.origin && !data!.archived">
+      <ThemeNotice v-if="data!.withdrawn" tone="danger" icon="shield-alert">Version {{ data!.origin.version }} was withdrawn: {{ data!.withdrawn }} Delivered reports stay as they are.
+        <template v-if="data!.update" #action><Button size="xs" variant="secondary" @click="updating = true">See version {{ data!.update.version }}</Button></template>
+      </ThemeNotice>
+      <ThemeNotice v-if="data!.undoable" icon="circle-arrow-up">The draft has version {{ data!.origin.version }} of {{ data!.origin.name }}.<template v-if="data!.kept.length"> Both of you changed {{ listed(data!.kept) }}, and yours stayed.</template> Reports use it once you publish.
+        <template #action><Button size="xs" variant="secondary" :disabled="designing" @click="undoUpdate">Undo the update</Button></template>
+      </ThemeNotice>
+      <ThemeNotice v-else-if="data!.update && !data!.withdrawn" icon="circle-arrow-up">{{ data!.origin.publisher }} made version {{ data!.update.version }}. You have {{ data!.origin.version }}.
+        <template #action><Button size="xs" variant="secondary" :disabled="designing" @click="updating = true">See what's new</Button></template>
+      </ThemeNotice>
+      <ThemeNotice v-if="data!.todo.length" icon="pencil-line">Left for you to fill in: {{ listed(data!.todo) }}.
+        <template #action><Button size="xs" variant="ghost" @click="leaveTodo">Leave as is</Button></template>
+      </ThemeNotice>
+    </template>
+
+    <!-- A kept proposal replaces the draft, so the controls wait while one is being made or shown.
+         The assistant is beside the pages. Where that gets narrow, it takes the room of the controls. -->
+    <div class="@container/designer flex min-h-0 flex-1">
+      <div ref="work" class="flex min-h-0 min-w-0 flex-1">
+        <!-- Section rail -->
+        <ThemeCodeEditor v-if="tokens.code" v-show="coding" :inert="designing" v-model="tokens" v-model:file="file" v-model:settings-source="settingsSource" :issues="issues" :component-names="componentNames" :readonly="data!.archived" :class="['border-r border-line', asking && '@max-[1500px]/designer:hidden']" />
+        <template v-if="!coding">
+        <nav :inert="designing" :class="['sk-scroll hidden w-48 shrink-0 overflow-y-auto border-r border-line p-2', asking ? '@min-[1340px]/designer:block' : 'lg:block']" aria-label="Theme sections">
+          <button
+            v-for="s in nav"
+            :key="s.key"
+            type="button"
+            :class="['flex h-8 w-full items-center gap-2.5 rounded-sm px-2 text-left text-sm transition-colors', current.key === s.key ? 'bg-active font-medium text-ink' : 'text-ink-2 hover:bg-hover hover:text-ink']"
+            @click="section = s.key"
+          >
+            <Icon :name="s.icon" :size="15" :class="current.key === s.key ? 'text-ink' : 'text-muted'" />
+            {{ s.label }}
+          </button>
+        </nav>
+
+        <!-- Controls -->
+        <aside :inert="designing" :class="['flex w-full shrink-0 flex-col border-r border-line md:w-[340px]', designing && 'opacity-60', asking && 'md:@max-[1100px]/designer:hidden']">
+          <div :class="['border-b border-line px-5 py-2', asking ? '@min-[1340px]/designer:hidden' : 'lg:hidden']">
+            <Select :model-value="current.key" aria-label="Section" @update:model-value="(v) => v && (section = v)" :options="nav.map((s) => ({ label: s.label, value: s.key, icon: s.icon }))" size="sm" />
+          </div>
+          <div :class="['hidden h-10 shrink-0 items-center border-b border-line px-5', asking ? '@min-[1340px]/designer:flex' : 'lg:flex']">
+            <h2 class="text-sm font-semibold text-ink">{{ current.label }}</h2>
+          </div>
+          <div class="sk-scroll min-h-0 flex-1 overflow-y-auto">
+            <ThemeOwnSettings v-if="'groups' in current" :key="current.key" v-model="tokens" :groups="current.groups" :fields="fields" />
+            <ThemeControls v-else v-model="tokens" :section="current.builtin" :fields="fields" />
+          </div>
+        </aside>
+        </template>
+
+        <!-- Preview -->
+        <section ref="host" class="sk-preview relative hidden min-w-0 flex-1 flex-col md:flex" aria-label="Preview">
+          <div class="flex h-10 shrink-0 items-center gap-2 border-b border-line bg-panel px-3 text-xs text-muted">
+            <Segmented v-if="coding" v-model="pane" size="xs" aria-label="Beside the code" :options="[{ label: 'Preview', value: 'preview' }, { label: 'Reference', value: 'reference' }]" />
+            <Select
+              v-model="docChoice"
+              size="xs"
+              variant="quiet"
+              :options="[{ label: 'Sample report', value: 'sample' }, ...engagementOptions]"
+              class="max-w-[260px]"
+              aria-label="Report to preview"
+            />
+            <Spinner v-if="loadingDoc" :size="11" />
+            <Segmented v-if="data!.published && unpublished" v-model="view" size="xs" :options="[{ label: 'Draft', value: 'draft' }, { label: 'Published', value: 'published' }]" />
+            <span class="ml-auto tabular-nums">{{ pageCount ? plural(pageCount, "page") : "" }}</span>
+            <Select
+              v-model="zoom"
+              size="xs"
+              variant="quiet"
+              :options="[
+                { label: 'Fit', value: 'fit' },
+                { label: '50 %', value: '0.5' },
+                { label: '75 %', value: '0.75' },
+                { label: '100 %', value: '1' },
+              ]"
+            />
+          </div>
+          <div v-if="coding && pane === 'reference'" class="sk-scroll min-h-0 flex-1 overflow-y-auto bg-panel"><ThemeCodeReference :file="file" /></div>
+          <p v-if="!proposal && issues.length && view === 'draft'" role="status" class="shrink-0 border-b border-line bg-warning-soft px-4 py-2 text-xs text-ink-2">{{ workingCode ? "Showing the last version of the code that worked." : "The code has mistakes. Fix them to see the pages as they'll print." }}</p>
+          <div v-show="!coding || pane === 'preview'" ref="scroller" class="sk-scroll min-h-0 flex-1 overflow-auto">
+            <div class="sk-preview-pages py-6" :style="{ '--sk-preview-scale': scale }">
+              <ClientOnly>
+                <PagedDocument :doc="previewDoc" :ctx="previewCtx" :debounce="250" @paginated="onPaginated" />
+              </ClientOnly>
+            </div>
+          </div>
+        </section>
+      </div>
+      <DesignAssistant
+        v-if="asking && canAsk"
+        :url="`/api/themes/${id}/generate`"
+        v-model:active="designing"
+        :before="persist"
+        class="w-[340px] border-l border-line max-md:hidden"
+        placeholder="e.g. A dark cover with a thin gold line, and finding titles in small capitals"
+        files-hint="Your logo as SVG or PNG, or a screenshot or PDF of a document it should look like."
+        sends="This theme's code and settings, and the files you add, go to the AI provider. Nothing else does."
+        @propose="propose"
+        @keep="keepProposal"
+        @discard="proposal = null"
+        @close="asking = false"
+      />
+    </div>
+
+    <ThemeShare v-model:theme="sharing" />
+    <ThemeUpdate :id="id" v-model:open="updating" :name="data!.origin?.name ?? data!.name" :before="persist" @updated="updated" />
+
+    <!-- Publish -->
+    <Dialog v-model:open="publishing" title="Publish theme" size="sm">
+      <div class="flex flex-col gap-4">
+        <p class="text-sm text-ink-2">
+          Version {{ (data!.version?.number ?? 0) + 1 }} becomes the one reports use until they're delivered.
+          <template v-if="data!.engagements">Delivered reports keep the version they were delivered with.</template>
+        </p>
+        <TextField v-model="publishNote" label="What changed" placeholder="e.g. New logo and warmer accent" size="sm" autofocus @keydown.enter="publish" />
+      </div>
+      <template #footer>
+        <Button variant="ghost" @click="publishing = false">Cancel</Button>
+        <Button variant="primary" @click="publish">Publish version {{ (data!.version?.number ?? 0) + 1 }}</Button>
+      </template>
+    </Dialog>
+
+    <!-- Back to the built-in layout -->
+    <Dialog v-model:open="removingCode" title="Go back to the built-in layout?" size="sm">
+      <p class="text-sm text-ink-2">The theme's templates, CSS and own settings are removed from the draft. Colours, typography and the other built-in values stay. Published versions keep their code, and you can copy one back from Versions.</p>
+      <template #footer>
+        <Button variant="ghost" @click="removingCode = false">Cancel</Button>
+        <Button variant="danger" @click="removeCode">Remove the code</Button>
+      </template>
+    </Dialog>
+
+    <!-- Leaving with something that isn't saved -->
+    <Dialog v-model:open="confirmLeave" :title="save === 'error' ? 'Leave without your latest changes?' : 'Leave without the settings.json changes?'" size="sm">
+      <p class="text-sm text-ink-2">{{ save === "error" ? "They couldn't be saved. Stay, and Flawtrail tries again when you change something or press Ctrl+S." : "settings.json has mistakes, so your latest changes to it aren't saved. Everything else is." }}</p>
+      <template #footer>
+        <Button variant="ghost" @click="leave">Leave</Button>
+        <Button variant="primary" @click="confirmLeave = false">Keep editing</Button>
+      </template>
+    </Dialog>
+
+    <!-- Name -->
+    <Dialog v-model:open="editingName" title="Theme name" size="sm">
+      <form class="flex flex-col gap-4" @submit.prevent="saveName().then(() => (editingName = false))">
+        <TextField v-model="name" label="Name" size="sm" autofocus />
+        <TextArea v-model="description" label="Description" :rows="2" placeholder="Where this theme is used" />
+      </form>
+      <template #footer>
+        <Button variant="ghost" @click="editingName = false">Cancel</Button>
+        <Button variant="primary" @click="saveName().then(() => (editingName = false))">Save</Button>
+      </template>
+    </Dialog>
+
+    <!-- Versions -->
+    <Sheet v-model:open="showVersions" side="right" title="Versions" width-class="w-[min(92vw,400px)]">
+      <div class="px-5 py-4">
+      <p class="mb-4 text-sm text-muted">Each published version is kept. A report delivered with a version keeps using it.</p>
+      <ol class="flex flex-col">
+        <li v-for="v in data!.versions" :key="v.number" class="flex gap-3 border-b border-line py-3 last:border-b-0">
+          <span class="w-7 shrink-0 pt-0.5 text-sm font-medium tabular-nums text-muted">{{ v.number }}</span>
+          <div class="min-w-0 flex-1">
+            <p class="flex items-center gap-2 text-sm text-ink">
+              <span class="truncate">{{ v.note || "No note" }}</span>
+              <Badge v-if="v.current" tone="success">Current</Badge>
+            </p>
+            <p class="text-xs text-muted">{{ fullDate(v.date) }}{{ v.author ? ` by ${v.author}` : "" }}</p>
+            <p v-if="v.pinnedBy" class="text-xs text-muted">Used by {{ plural(v.pinnedBy, "delivered report") }}</p>
+          </div>
+          <Button size="xs" variant="ghost" :disabled="v.current && !unpublished" @click="restoreVersion(v.number)">Copy to draft</Button>
+        </li>
+      </ol>
+      </div>
+    </Sheet>
+  </div>
+</template>

@@ -1,0 +1,60 @@
+# Installs what was published, in an empty folder, the way people do. A release runs it
+# before it makes its draft. By hand: Actions > A published version > Run workflow.
+name: A published version
+on:
+  workflow_call:
+    inputs:
+      tag: { type: string, required: true }
+  workflow_dispatch:
+    inputs:
+      tag: { type: string, required: true, description: "Such as v0.2.0" }
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  install:
+    name: Installed on ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: amd64, runner: ubuntu-24.04 }
+          - { arch: arm64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    env:
+      TAG: ${{ inputs.tag }}
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false, ref: "${{ inputs.tag }}" }
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Install it
+        run: |
+          images="ghcr.io/${GITHUB_REPOSITORY,,}" VERSION="${TAG#v}"
+          mkdir /tmp/install
+          node scripts/release-compose.mjs "$images" "$VERSION" > /tmp/install/compose.yaml
+          cd /tmp/install
+          docker run --rm -v "$PWD:/here" "$images/tools:$VERSION" setup:env
+          docker compose up -d --wait --wait-timeout 300
+          curl -fsS http://localhost:3000/api/health
+          docker compose logs tools | grep -q "Password  "
+          test "$(docker image inspect --format '{{.Architecture}}' "$images/web:$VERSION")" = "$ARCH"
+      - name: A PDF, and a backup that comes back
+        run: |
+          cd /tmp/install
+          docker compose run --rm tools db:seed > /dev/null
+          docker compose exec -T postgres psql -U flawtrail -qc "insert into \"Job\" (id, type, payload) select 'pdf', 'pdf', json_build_object('engagementId', id) from \"Engagement\" limit 1"
+          timeout 120 sh -c 'until docker compose logs worker | grep "pdf rendered"; do sleep 2; done'
+          mkdir backups && sudo chown 1000 backups
+          echo "BACKUP_DIR=/tmp/install/backups" >> .env
+          docker compose up -d --wait --wait-timeout 300
+          docker compose run --rm tools backup
+          docker compose run --rm tools backup:check latest
+      - if: failure()
+        run: cd /tmp/install && docker compose logs --no-color

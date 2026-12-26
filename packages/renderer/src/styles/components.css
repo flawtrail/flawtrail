@@ -1,0 +1,650 @@
+/*
+ * Built-in components. They are set like typeset matter: hairlines, type
+ * hierarchy and the theme palette, never card chrome.
+ */
+
+.sk-doc .sk-c-empty {
+  color: var(--d-muted);
+  font-style: italic;
+  font-size: 0.9em;
+  margin: 0;
+}
+.sk-doc .sk-c-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.sk-doc .sk-c-block-title {
+  font-family: var(--d-font-heading);
+  font-weight: 650;
+  font-size: 0.95em;
+  color: var(--d-heading);
+  margin-bottom: 2mm;
+  display: flex;
+  align-items: baseline;
+  gap: 2mm;
+}
+.sk-doc .sk-c-chart-unit {
+  font-weight: 450;
+  color: var(--d-muted);
+  font-size: 0.88em;
+}
+
+.sk-doc .sk-c-delta[data-good="good"] {
+  color: var(--d-success);
+}
+.sk-doc .sk-c-delta[data-good="bad"] {
+  color: var(--d-danger);
+}
+.sk-doc .sk-c-delta[data-good="neutral"] {
+  color: var(--d-muted);
+}
+.sk-doc .sk-c-delta-arrow {
+  font-size: 0.62em;
+  margin-right: 0.35em;
+  vertical-align: 0.15em;
+}
+
+/* Metric ------------------------------------------------------------------ */
+.sk-doc .sk-c-metric,
+.sk-doc .sk-c-metrics {
+  font-family: var(--d-font-heading);
+}
+.sk-doc .sk-c-metric {
+  padding-top: 2.5mm;
+  border-top: 0.75pt solid var(--d-heading);
+}
+.sk-doc .sk-c-metric-label {
+  font-size: 0.82em;
+  color: var(--d-muted);
+  font-weight: 500;
+  line-height: 1.3;
+}
+.sk-doc .sk-c-metric-value {
+  font-size: 2.3em;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  color: var(--d-heading);
+  font-variant-numeric: lining-nums proportional-nums;
+  margin-top: 1mm;
+}
+.sk-doc .sk-c-metric[data-size="lg"] .sk-c-metric-value {
+  font-size: 3.4em;
+}
+.sk-doc .sk-c-metric-unit {
+  font-size: 0.45em;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--d-muted);
+  white-space: pre;
+}
+.sk-doc .sk-c-metric-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1mm 4mm;
+  margin-top: 1.2mm;
+  font-size: 0.82em;
+  font-weight: 550;
+}
+.sk-doc .sk-c-metric-note {
+  color: var(--d-muted);
+  font-weight: 400;
+}
+
+.sk-doc .sk-c-metrics {
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  border-top: 0.75pt solid var(--d-heading);
+}
+.sk-doc .sk-c-metrics-cell {
+  padding: 2.5mm 4mm 0.5mm;
+  border-left: 0.6pt solid var(--d-border);
+}
+.sk-doc .sk-c-metrics-cell:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+.sk-doc .sk-c-metrics .sk-c-metric-value {
+  font-size: 1.9em;
+}
+
+/* Status (inline) ----------------------------------------------------------- */
+.sk-doc .sk-c-status {
+  --tone: var(--d-success);
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.35em;
+  font-family: var(--d-font-heading);
+  font-size: 0.92em;
+  font-weight: 550;
+  white-space: nowrap;
+  color: var(--d-heading);
+}
+.sk-doc .sk-c-status[data-tone="warning"] {
+  --tone: var(--d-warning);
+}
+.sk-doc .sk-c-status[data-tone="danger"] {
+  --tone: var(--d-danger);
+}
+.sk-doc .sk-c-status[data-tone="primary"] {
+  --tone: var(--d-primary);
+}
+.sk-doc .sk-c-status[data-tone="muted"] {
+  --tone: var(--d-muted);
+}
+.sk-doc .sk-c-status-dot {
+  width: 0.62em;
+  height: 0.62em;
+  border-radius: 50%;
+  background: var(--tone);
+  flex: none;
+  transform: translateY(-0.02em);
+}
+.sk-doc .sk-c-status[data-variant="pill"] {
+  padding: 0.05em 0.55em 0.08em 0.45em;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--tone) 13%, transparent);
+  color: color-mix(in srgb, var(--tone) 70%, var(--d-heading));
+}
+
+/* Progress ------------------------------------------------------------------ */
+.sk-doc .sk-c-progress {
+  --tone: var(--d-primary);
+  font-family: var(--d-font-heading);
+}
+.sk-doc .sk-c-progress[data-tone="success"] {
+  --tone: var(--d-success);
+}
+.sk-doc .sk-c-progress[data-tone="warning"] {
+  --tone: var(--d-warning);
+}
+.sk-doc .sk-c-progress[data-tone="danger"] {
+  --tone: var(--d-danger);
+}
+.sk-doc .sk-c-progress-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 4mm;
+  font-size: 0.88em;
+  margin-bottom: 1.4mm;
+}
+.sk-doc .sk-c-progress-label {
+  font-weight: 550;
+  color: var(--d-heading);
+}
+.sk-doc .sk-c-progress-value {
+  color: var(--d-muted);
+}
+.sk-doc .sk-c-progress-track {
+  position: relative;
+  height: 1.6mm;
+  background: color-mix(in srgb, var(--d-border) 70%, transparent);
+  border-radius: 99px;
+}
+.sk-doc .sk-c-progress-fill {
+  height: 100%;
+  background: var(--tone);
+  border-radius: 99px;
+}
+.sk-doc .sk-c-progress-target {
+  position: absolute;
+  top: -1mm;
+  bottom: -1mm;
+  width: 0.9pt;
+  background: var(--d-heading);
+}
+.sk-doc .sk-c-progress-note {
+  margin-top: 1.4mm;
+  font-size: 0.8em;
+  color: var(--d-muted);
+}
+
+/* Chart --------------------------------------------------------------------- */
+.sk-doc .sk-c-chart {
+  margin: 0;
+  font-family: var(--d-font-heading);
+}
+.sk-doc .sk-c-chart-title {
+  font-weight: 650;
+  font-size: 0.95em;
+  color: var(--d-heading);
+  margin-bottom: 2.5mm;
+  display: flex;
+  align-items: baseline;
+  gap: 2mm;
+}
+.sk-doc .sk-c-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.sk-doc .sk-c-svg text {
+  font-family: var(--d-font-heading);
+}
+.sk-doc .sk-c-grid line {
+  stroke: var(--d-border);
+  stroke-width: 0.7;
+}
+.sk-doc .sk-c-grid line.sk-c-zero {
+  stroke: var(--d-muted);
+  stroke-width: 0.9;
+}
+.sk-doc .sk-c-axis {
+  font-size: 10.5px;
+  fill: var(--d-muted);
+}
+.sk-doc .sk-c-cat {
+  fill: var(--d-text);
+}
+.sk-doc .sk-c-val {
+  font-size: 10.5px;
+  font-weight: 600;
+  fill: var(--d-heading);
+}
+.sk-doc .sk-c-label {
+  font-size: 11px;
+  fill: var(--d-text);
+}
+.sk-doc .sk-c-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1mm 5mm;
+  font-size: 0.8em;
+  color: var(--d-muted);
+  margin: -1mm 0 2mm;
+}
+.sk-doc .sk-c-legend i,
+.sk-doc .sk-c-donut-legend i {
+  display: inline-block;
+  width: 2.4mm;
+  height: 2.4mm;
+  border-radius: 1px;
+  margin-right: 1.6mm;
+  vertical-align: -0.1em;
+}
+.sk-doc .sk-c-chart-caption {
+  margin: 2mm 0 0;
+  font-size: 0.78em;
+  color: var(--d-muted);
+}
+/* The legend sits beside the ring on a page and drops below it in a narrow column. */
+.sk-doc .sk-c-donut {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4mm 8mm;
+}
+.sk-doc .sk-c-donut svg {
+  flex: none;
+  height: auto;
+}
+.sk-doc .sk-c-donut-total {
+  font-size: 22px;
+  font-weight: 650;
+  fill: var(--d-heading);
+}
+.sk-doc .sk-c-donut-legend {
+  flex: 1 1 60mm;
+  border-collapse: collapse;
+  font-size: 0.88em;
+}
+.sk-doc .sk-c-donut-legend td {
+  padding: 1mm 0;
+  border-bottom: 0.5pt solid var(--d-border);
+}
+.sk-doc .sk-c-donut-legend td + td {
+  padding-left: 3mm;
+}
+.sk-doc .sk-c-donut-name {
+  width: 100%;
+}
+.sk-doc .sk-c-pct {
+  color: var(--d-muted);
+}
+
+/* Timeline -------------------------------------------------------------------- */
+.sk-doc .sk-c-timeline,
+.sk-doc .sk-c-takeaways ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-family: var(--d-font-heading);
+}
+.sk-doc .sk-c-timeline > li {
+  display: grid;
+  grid-template-columns: 34mm 5mm 1fr;
+  align-items: start;
+  position: relative;
+  padding-bottom: 3.5mm;
+  break-inside: avoid;
+}
+.sk-doc .sk-c-timeline > li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  left: calc(34mm + 2.5mm - 0.4pt);
+  top: 2.6mm;
+  bottom: -0.6mm;
+  width: 0.8pt;
+  background: var(--d-border);
+}
+.sk-doc .sk-c-timeline-date {
+  font-size: 0.84em;
+  color: var(--d-muted);
+  padding-top: 0.05em;
+}
+.sk-doc .sk-c-timeline-mark {
+  justify-self: center;
+  width: 2.6mm;
+  height: 2.6mm;
+  margin-top: 0.3em;
+  border-radius: 50%;
+  border: 1.2pt solid var(--d-muted);
+  background: var(--d-bg);
+  position: relative;
+  z-index: 1;
+}
+.sk-doc .sk-c-timeline > li[data-state="done"] .sk-c-timeline-mark {
+  background: var(--d-primary);
+  border-color: var(--d-primary);
+}
+.sk-doc .sk-c-timeline > li[data-state="current"] .sk-c-timeline-mark {
+  border-color: var(--d-accent);
+  box-shadow: inset 0 0 0 0.6mm var(--d-bg), inset 0 0 0 2mm var(--d-accent);
+}
+.sk-doc .sk-c-timeline-body {
+  padding-left: 2mm;
+}
+.sk-doc .sk-c-timeline-title {
+  font-weight: 600;
+  color: var(--d-heading);
+  font-size: 0.95em;
+}
+.sk-doc .sk-c-timeline > li[data-state="planned"] .sk-c-timeline-title {
+  font-weight: 500;
+}
+.sk-doc .sk-c-timeline-detail {
+  font-family: var(--d-font-body);
+  font-size: 0.9em;
+  color: var(--d-text);
+  margin-top: 0.6mm;
+}
+
+/* People ---------------------------------------------------------------------- */
+.sk-doc .sk-c-people {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4mm 8mm;
+  font-family: var(--d-font-heading);
+}
+.sk-doc .sk-c-people[data-cols="1"] {
+  grid-template-columns: 1fr;
+}
+.sk-doc .sk-c-people[data-cols="3"] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.sk-doc .sk-c-person {
+  display: flex;
+  gap: 3mm;
+  align-items: flex-start;
+  break-inside: avoid;
+}
+.sk-doc .sk-c-initials {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 8.5mm;
+  height: 8.5mm;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--d-primary) 12%, var(--d-bg));
+  color: var(--d-primary);
+  font-size: 0.78em;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+}
+.sk-doc .sk-c-person-name {
+  font-weight: 600;
+  color: var(--d-heading);
+  font-size: 0.95em;
+}
+.sk-doc .sk-c-person-role,
+.sk-doc .sk-c-person-contact {
+  font-size: 0.84em;
+  color: var(--d-muted);
+  line-height: 1.35;
+}
+
+/* Risk matrix ------------------------------------------------------------------ */
+.sk-doc .sk-c-risk {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8mm;
+  align-items: start;
+  font-family: var(--d-font-heading);
+}
+.sk-doc .sk-c-risk[data-list="false"] {
+  grid-template-columns: auto;
+}
+.sk-doc .sk-c-risk-grid-wrap {
+  display: grid;
+  grid-template-columns: 5mm auto;
+  grid-template-rows: auto auto;
+  align-items: center;
+}
+.sk-doc .sk-c-risk-ylabel {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  font-size: 0.78em;
+  color: var(--d-muted);
+  text-align: center;
+}
+.sk-doc .sk-c-risk-xlabel {
+  grid-column: 2;
+  text-align: center;
+  font-size: 0.78em;
+  color: var(--d-muted);
+  padding-left: 5mm;
+  margin-top: 1mm;
+}
+.sk-doc .sk-c-risk-grid {
+  display: grid;
+  grid-template-columns: 5mm repeat(5, 12mm);
+  grid-auto-rows: 12mm;
+  gap: 0.6mm;
+}
+.sk-doc .sk-c-risk-grid > div:nth-last-child(-n + 6) {
+  height: 5mm;
+}
+.sk-doc .sk-c-risk-axis {
+  display: grid;
+  place-items: center;
+  font-size: 0.75em;
+  color: var(--d-muted);
+}
+.sk-doc .sk-c-risk-cell {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  justify-content: center;
+  gap: 0.6mm;
+  padding: 0.6mm;
+}
+.sk-doc .sk-c-risk-cell[data-zone="low"],
+.sk-doc .sk-c-risk-list-id[data-zone="low"] {
+  background: color-mix(in srgb, var(--d-success) 16%, var(--d-bg));
+}
+.sk-doc .sk-c-risk-cell[data-zone="medium"],
+.sk-doc .sk-c-risk-list-id[data-zone="medium"] {
+  background: color-mix(in srgb, var(--d-warning) 24%, var(--d-bg));
+}
+.sk-doc .sk-c-risk-cell[data-zone="high"],
+.sk-doc .sk-c-risk-list-id[data-zone="high"] {
+  background: color-mix(in srgb, var(--d-danger) 26%, var(--d-bg));
+}
+.sk-doc .sk-c-risk-id {
+  font-size: 0.72em;
+  font-weight: 650;
+  color: var(--d-heading);
+  background: var(--d-bg);
+  border-radius: 1.5px;
+  padding: 0 0.3em;
+  line-height: 1.5;
+}
+.sk-doc .sk-c-risk-list {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.86em;
+}
+.sk-doc .sk-c-risk-list td {
+  padding: 1.3mm 0;
+  border-bottom: 0.5pt solid var(--d-border);
+  vertical-align: top;
+}
+.sk-doc .sk-c-risk-list td + td {
+  padding-left: 3mm;
+}
+.sk-doc .sk-c-risk-list-id {
+  width: 9mm;
+  white-space: nowrap;
+  text-align: center;
+  font-weight: 650;
+  color: var(--d-heading);
+}
+.sk-doc .sk-c-risk-owner {
+  display: block;
+  font-size: 0.9em;
+  color: var(--d-muted);
+}
+
+/* Shared table look for component tables ------------------------------------- */
+.sk-doc .sk-c-revisions table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--d-font-heading);
+  font-size: var(--d-table-size);
+  table-layout: auto;
+}
+.sk-doc .sk-c-revisions th {
+  text-align: left;
+  font-weight: 600;
+  color: var(--d-muted);
+  padding: 1.4mm 2mm 1.4mm 0;
+  border-bottom: 0.75pt solid var(--d-heading);
+  background: none;
+}
+.sk-doc .sk-c-revisions td {
+  padding: 1.8mm 2mm 1.8mm 0;
+  border-bottom: 0.5pt solid var(--d-border);
+  vertical-align: top;
+  background: none;
+}
+
+/* Doc info --------------------------------------------------------------------- */
+.sk-doc .sk-c-docinfo {
+  margin: 0;
+  font-family: var(--d-font-heading);
+  font-size: 0.92em;
+  border-top: 0.75pt solid var(--d-heading);
+}
+.sk-doc .sk-c-docinfo > div {
+  display: grid;
+  grid-template-columns: 40mm 1fr;
+  gap: 4mm;
+  padding: 1.6mm 0;
+  border-bottom: 0.5pt solid var(--d-border);
+}
+.sk-doc .sk-c-docinfo dt {
+  color: var(--d-muted);
+}
+.sk-doc .sk-c-docinfo dd {
+  margin: 0;
+  color: var(--d-heading);
+  font-weight: 500;
+}
+
+/* Takeaways --------------------------------------------------------------------- */
+.sk-doc .sk-c-takeaways {
+  padding: 3.5mm 0 1mm;
+  border-top: 0.75pt solid var(--d-heading);
+  border-bottom: 0.5pt solid var(--d-border);
+}
+.sk-doc .sk-c-takeaways ol {
+  list-style: none;
+  counter-reset: sk-take;
+  margin: 0;
+  padding: 0;
+}
+.sk-doc .sk-c-takeaways li {
+  counter-increment: sk-take;
+  display: grid;
+  grid-template-columns: 7mm 1fr;
+  margin-bottom: 2.4mm;
+}
+.sk-doc .sk-c-takeaways li::before {
+  content: counter(sk-take);
+  font-family: var(--d-font-heading);
+  font-weight: 700;
+  color: var(--d-accent);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Quote ------------------------------------------------------------------------- */
+.sk-doc .sk-c-quote {
+  margin: 2mm 0;
+  padding: 0 0 0 8mm;
+  position: relative;
+}
+.sk-doc .sk-c-quote::before {
+  content: "“";
+  position: absolute;
+  left: -1mm;
+  top: -3mm;
+  font-family: var(--d-font-body);
+  font-size: 3.6em;
+  line-height: 1;
+  color: var(--d-accent);
+}
+.sk-doc .sk-c-quote blockquote {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-family: var(--d-font-body);
+  font-size: 1.35em;
+  line-height: 1.35;
+  font-style: normal;
+  color: var(--d-heading);
+  text-wrap: pretty;
+}
+.sk-doc .sk-c-quote figcaption {
+  margin-top: 3mm;
+  font-family: var(--d-font-heading);
+  font-size: 0.86em;
+}
+.sk-doc .sk-c-quote-name {
+  font-weight: 600;
+  color: var(--d-heading);
+}
+.sk-doc .sk-c-quote-role {
+  color: var(--d-muted);
+}
+.sk-doc .sk-c-quote-role::before {
+  content: ", ";
+}
+
+/* Inline field and date ---------------------------------------------------------- */
+.sk-doc .sk-c-field[data-empty] {
+  color: var(--d-muted);
+  background: color-mix(in srgb, var(--d-accent) 12%, transparent);
+  padding: 0 0.2em;
+  border-radius: 2px;
+}
+
+.sk-doc .sk-c-timeline > li,
+.sk-doc .sk-c-takeaways li {
+  padding-left: 0;
+}
+.sk-doc .sk-c-timeline > li::marker,
+.sk-doc .sk-c-takeaways li::marker {
+  content: none;
+}

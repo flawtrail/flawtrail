@@ -1,0 +1,171 @@
+# Publishes a version: push a tag such as v1.2.3 (docs/RELEASING.md). Builds the
+# images for Intel and ARM and the Helm chart, and makes a draft release with the
+# file people install from. Nothing is announced until someone publishes the draft.
+name: Release
+on:
+  push:
+    tags: ["v*.*.*"]
+permissions:
+  contents: read
+env:
+  # ghcr.io takes lower case only; set in each job from this.
+  REPOSITORY: ${{ github.repository }}
+  VERSION: ${{ github.ref_name }}
+
+jobs:
+  version:
+    name: The version is written down
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: node scripts/release-notes.mjs "${VERSION#v}" > /dev/null
+
+  checks:
+    needs: version
+    uses: ./.github/workflows/checks.yml
+
+  images:
+    name: Images (${{ matrix.arch }})
+    needs: checks
+    strategy:
+      matrix:
+        include:
+          - { arch: amd64, runner: ubuntu-24.04 }
+          - { arch: arm64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      # With a list of everything in each image, and how it was built.
+      - run: |
+          export IMAGES="ghcr.io/${REPOSITORY,,}" VERSION="${VERSION#v}"
+          docker buildx bake -f docker-bake.hcl --push --provenance=mode=max --sbom=true
+        env:
+          SUFFIX: -${{ matrix.arch }}
+          SOURCE: https://github.com/${{ github.repository }}
+          REVISION: ${{ github.sha }}
+
+  publish:
+    name: One name for both (${{ matrix.image }})
+    needs: images
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+      # Signs where the images come from: gh attestation verify
+      id-token: write
+      attestations: write
+    strategy:
+      matrix:
+        image: [web, worker, plugin-host, tools]
+    steps:
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: image
+        env:
+          IMAGE: ${{ matrix.image }}
+        run: |
+          name="ghcr.io/${REPOSITORY,,}/$IMAGE" version="${VERSION#v}"
+          tags=(-t "$name:$version")
+          # "latest" is never a version that is still being tried out.
+          [[ "$version" == *-* ]] || tags+=(-t "$name:latest")
+          docker buildx imagetools create "${tags[@]}" "$name:$version-amd64" "$name:$version-arm64"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "digest=$(docker buildx imagetools inspect "$name:$version" --format '{{.Manifest.Digest}}')" >> "$GITHUB_OUTPUT"
+      # GitHub signs for public repositories only, unless the owner pays for Enterprise.
+      - if: ${{ !github.event.repository.private }}
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ steps.image.outputs.name }}
+          subject-digest: ${{ steps.image.outputs.digest }}
+          push-to-registry: true
+
+  chart:
+    name: The Helm chart
+    needs: publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      # Helm uses the same login.
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      # Its guide goes along, as the page people see on Artifact Hub.
+      - id: chart
+        shell: bash
+        run: |
+          version="${VERSION#v}" images="ghcr.io/${REPOSITORY,,}" charts="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/charts"
+          sed -E "s#\]\(([A-Z-]+\.md)#](https://github.com/$REPOSITORY/blob/$VERSION/docs/\1#g; s#ghcr\.io/flawtrail/charts#$charts#g; s/\bVERSION\b/$version/g" docs/KUBERNETES.md > deploy/chart/README.md
+          sed -i "s#ghcr\.io/OWNER/REPOSITORY#$images#g; s#OWNER/REPOSITORY#$REPOSITORY#g" deploy/chart/{Chart.yaml,values.yaml}
+          helm package deploy/chart --version "$version" --app-version "$version"
+          helm template x "flawtrail-$version.tgz" --set secrets.existingSecret=x | grep -F "image: $images/web:$version"
+          helm push "flawtrail-$version.tgz" "oci://$charts" 2>&1 | tee pushed
+          echo "name=$charts/flawtrail" >> "$GITHUB_OUTPUT"
+          echo "digest=$(grep -oE 'sha256:[0-9a-f]{64}' pushed)" >> "$GITHUB_OUTPUT"
+      # Artifact Hub then shows that the chart is published by whoever has this repository.
+      - if: github.repository == 'flawtrail/flawtrail'
+        uses: oras-project/setup-oras@7aaaa39a92a58d993bf61fb110ec1fe52ce4b965 # v2.0.5
+      - if: github.repository == 'flawtrail/flawtrail'
+        working-directory: deploy
+        env:
+          CHART: ${{ steps.chart.outputs.name }}
+        run: oras push "$CHART:artifacthub.io" --config /dev/null:application/vnd.cncf.artifacthub.config.v1+yaml artifacthub-repo.yml:application/vnd.cncf.artifacthub.repository-metadata.layer.v1.tar+gzip
+      - if: ${{ !github.event.repository.private }}
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ steps.chart.outputs.name }}
+          subject-digest: ${{ steps.chart.outputs.digest }}
+          push-to-registry: true
+
+  installed:
+    needs: publish
+    permissions:
+      contents: read
+      packages: read
+    uses: ./.github/workflows/published.yml
+    with:
+      tag: ${{ github.ref_name }}
+
+  draft:
+    name: The draft
+    needs: [installed, chart]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${VERSION#v}"
+          node scripts/release-compose.mjs "ghcr.io/${REPOSITORY,,}" "$version" > compose.yaml
+          node scripts/release-notes.mjs "$version" > notes.md
+          [[ "$version" == *-* ]] && pre=(--prerelease) || pre=()
+          gh release create "$VERSION" compose.yaml --draft --verify-tag --title "$version" --notes-file notes.md "${pre[@]}"

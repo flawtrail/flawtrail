@@ -1,0 +1,34 @@
+{
+  "id": "planner",
+  "name": "Planning",
+  "version": "1.7.0",
+  "api": 1,
+  "description": "Shows who tests what and when on a time line, warns when somebody is booked twice or away, and assigns testers.",
+  "publisher": "Flawtrail",
+  "license": "MIT",
+  "source": "https://github.com/flawtrail/flawtrail/tree/main/plugins/planner",
+  "icon": "calendar-days",
+  "category": "tools",
+  "permissions": ["read:engagements", "read:people", "read:away"],
+  "widgets": [{ "id": "attention", "title": "Needs planning", "about": "Who is booked twice or while away, and tests without a tester or dates.", "icon": "calendar-days" }],
+  "views": [{ "id": "planning", "title": "Planning", "icon": "calendar-days", "place": "sidebar" }],
+  "calls": ["plan", "remember"],
+  "tools": [
+    {
+      "id": "who_is_booked",
+      "title": "See who is booked",
+      "description": "Lists the people who lead or do tests in the engagements you are on, with the ones they have in a period, from the first day to the last one. Engagements that are over aren't in it. It doesn't know their other engagements, or when they are away. So don't call somebody without a test here free: say that you see nothing planned for them.",
+      "level": "read",
+      "input": [
+        { "key": "from", "label": "First day", "type": "date", "description": "Like 2027-01-04." },
+        { "key": "to", "label": "Last day", "type": "date", "description": "At most a year later." }
+      ]
+    },
+    {
+      "id": "needs_planning",
+      "title": "See what needs planning",
+      "description": "Lists what somebody who plans should look at in the engagements you are on: people who are booked for two of them at once, tests without a lead or tester, tests that are past their last day, and tests without dates. An empty list means that there is nothing. You can't change the plan. Tell a person what you found.",
+      "level": "read"
+    }
+  ]
+}

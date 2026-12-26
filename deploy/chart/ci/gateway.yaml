@@ -1,0 +1,27 @@
+# A Gateway in front, no network policies and none of the parts that can be left
+# out, backups to a volume, and pods that are told where to run.
+secrets: { existingSecret: flawtrail }
+image:
+  registry: local
+  digests: { web: "sha256:0000000000000000000000000000000000000000000000000000000000000000" }
+imagePullSecrets: [{ name: registry }]
+httpRoute:
+  enabled: true
+  parentRefs: [{ name: gateway, namespace: gateways }]
+  hostnames: [pentest.example.com]
+networkPolicy: { enabled: false }
+languagetool: { enabled: false }
+pluginHost: { enabled: false }
+tools: { enabled: false }
+uploads: { type: volume, volume: { existingClaim: evidence, accessMode: ReadWriteMany } }
+backup: { type: volume, volume: { storageClass: nfs, size: 1Ti } }
+nodeSelector: { pool: security }
+tolerations: [{ key: dedicated, value: security, effect: NoSchedule }]
+podAnnotations: { example.com/note: "yes" }
+podSecurityContext: { seLinuxOptions: { level: "s0:c12,c34" } }
+worker:
+  podLabels: { example.com/part: worker }
+  affinity:
+    podAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        - { topologyKey: topology.kubernetes.io/zone, labelSelector: { matchLabels: { app: storage } } }

@@ -1,0 +1,283 @@
+# Connect an AI agent
+
+An AI agent can test beside your people, and hand in what it finds. It works over
+[MCP](https://modelcontextprotocol.io), which most agent tools speak, or over a REST
+API. What it sends waits in triage until a person has accepted it. It never writes in a
+report, and never reaches a system owner.
+
+There are two ways in. A person who uses a tool such as Claude Code signs in from it. A
+script, a scanner or a pipeline gets an agent with a token.
+
+## Sign in from your tool
+
+In Claude Code:
+
+```sh
+claude mcp add --transport http flawtrail https://pentest.example.com/api/mcp
+```
+
+Then type `/mcp`, choose *flawtrail* and *Authenticate*, or run `claude mcp login flawtrail`.
+Your browser opens. Sign in as you always do, choose which engagements the tool may
+reach, whether it may submit or only read, and for how long, and press **Allow**. There is
+no token to copy.
+
+### With the plugin for Claude Code
+
+It brings the same connection and three skills: one for testing in an engagement, so that it
+reads the scope first, asks before it touches a target and writes findings you can use, one
+for hunting with the plugin [Bug bounty](../plugins/bounty/README.md), and one for
+[writing plugins](PLUGIN-DEVELOPMENT.md).
+
+```sh
+claude plugin marketplace add flawtrail/flawtrail
+claude plugin install flawtrail@flawtrail
+```
+
+It asks for your address once: copy it from **Your account → Connected apps**. The skills
+are `/flawtrail:pentest`, `/flawtrail:bug-bounty` and `/flawtrail:write-plugin`, and Claude also
+uses them by itself.
+They are plain text in [`ai/flawtrail`](../ai/flawtrail/README.md), for you to read and for
+other tools that know Agent Skills.
+
+### In Codex
+
+Add this to `~/.codex/config.toml`. The command line, the app and the extension for editors
+all read it:
+
+```toml
+[mcp_servers.flawtrail]
+url = "https://pentest.example.com/api/mcp"
+```
+
+Then run `codex mcp login flawtrail`.
+
+### In ChatGPT
+
+On the web, open [chatgpt.com/plugins](https://chatgpt.com/plugins), press **+** and choose
+*Add custom MCP server*. Give it a name and the address, choose *OAuth*, and press *Create as
+a plugin*. Install that plugin, and sign in when it asks. In a workspace, an administrator may
+have to allow it first.
+
+### In Cursor
+
+Add this to `~/.cursor/mcp.json`, or to `.cursor/mcp.json` in one project. Then open Cursor's
+settings for MCP and sign in to *flawtrail* there:
+
+```json
+{
+  "mcpServers": {
+    "flawtrail": { "url": "https://pentest.example.com/api/mcp" }
+  }
+}
+```
+
+### In VS Code
+
+Run **MCP: Add Server** from the Command Palette, choose *HTTP*, and give it the address and
+the name `flawtrail`. The browser opens the first time it connects.
+
+### In Gemini CLI
+
+```sh
+gemini mcp add --transport http -s user flawtrail https://pentest.example.com/api/mcp
+```
+
+Then type `/mcp auth flawtrail` in Gemini. It needs a browser on the same computer.
+
+### In Zed
+
+Add this to the settings file. Zed asks you to sign in when it connects:
+
+```json
+{
+  "context_servers": {
+    "flawtrail": { "url": "https://pentest.example.com/api/mcp" }
+  }
+}
+```
+
+### In Claude on the web and on the desktop
+
+Open [claude.ai/customize/connectors](https://claude.ai/customize/connectors), press **+ Add**,
+choose *Add custom connector* and give it the address. In a Team or Enterprise plan, an owner
+adds it for everybody under the organisation's settings, and each person presses *Connect*.
+
+### In anything else that speaks MCP
+
+It needs the address, `https://pentest.example.com/api/mcp`, and the transport, *Streamable
+HTTP*. The tool introduces itself to Flawtrail, so there is no client ID to make. These tools
+change often: when a name here isn't what you see, their own guide has the new one.
+
+**ChatGPT and Claude on the web connect from their own servers.** They only reach a Flawtrail
+that is on the internet with HTTPS, and Claude only on port 443. The other tools connect from
+your computer, so a Flawtrail inside your network works.
+
+### Before you press Allow
+
+- **The tool never becomes you.** It gets an agent of its own, called for example
+  *Claude Code, for Aisha Rahman*, and can do what agents can: read, and hand in for
+  triage.
+- **It never reaches more than you.** Only the engagements you chose count, and only as
+  long as you can write in them yourself. When you leave one, or your account is
+  switched off, the tool loses it at once. An engagement that is kept away from AI, by
+  its lead or by its classification, can't be chosen at all.
+- **What it reads leaves Flawtrail.** Findings that aren't fixed go to whoever runs the
+  tool and the model behind it. Ask first whether your organisation, and the customer,
+  agreed to that.
+- **Nobody checks the name of a tool.** Flawtrail shows what it calls itself and where the
+  answer goes. Press Allow only when you just started it yourself.
+- **It has to be you.** When you signed in more than ten minutes ago, Allow takes your
+  password too, or a new sign-in.
+
+**Your account → Connected apps** shows what you connected, what each app reaches and when
+it was last used. **End** stops it at once. So does an old token that is used a second
+time, because then somebody may have copied it: the app has to be connected again. All
+your apps end when your password changes, and when an administrator signs you out everywhere.
+
+### Who may connect one
+
+People who manage agents always can. For everybody else who writes findings it is off
+until somebody turns it on, under **Settings → Agents and tokens → Connected apps**. The
+same page shows the apps of everybody, and can end them. Turning the setting off stops the
+apps of all who don't manage agents. People at a customer can never connect one.
+
+It needs `NUXT_PUBLIC_ORIGIN`, the address people open Flawtrail at. A proxy in front has
+to pass on `/.well-known/` and `/oauth/` like everything else.
+
+## Make an agent with a token
+
+1. **Settings → Agents and tokens → New agent.** Give it a name that says what it does,
+   and somebody who looks after it. The name is on everything it submits.
+2. Add it to the team of an engagement, under the engagement's **Settings**. It sees
+   that engagement and no other. *Keep AI out of this engagement* doesn't stop it: you
+   put it on the team yourself.
+3. Open the agent and press **Issue token**. The token is shown once. Choose
+   *Read only* for one that should just look, and an end date.
+
+Make an agent for each tool, rather than one for all. You then see in the audit log who
+did what, and can switch one off without the others.
+
+## Over MCP
+
+The address is `https://<your address>/api/mcp`, and the token goes in the header
+`Authorization: Bearer <token>`. The transport is Streamable HTTP.
+
+In Claude Code, for a run that nobody sits beside:
+
+```sh
+claude mcp add --transport http flawtrail https://pentest.example.com/api/mcp \
+  --header "Authorization: Bearer $FLAWTRAIL_TOKEN"
+```
+
+In Codex, the settings file has the name of the variable that holds the token, and not the
+token:
+
+```toml
+[mcp_servers.flawtrail]
+url = "https://pentest.example.com/api/mcp"
+bearer_token_env_var = "FLAWTRAIL_TOKEN"
+```
+
+In Cursor, and in most tools with a settings file like it:
+
+```json
+{
+  "mcpServers": {
+    "flawtrail": {
+      "url": "https://pentest.example.com/api/mcp",
+      "headers": { "Authorization": "Bearer ${env:FLAWTRAIL_TOKEN}" }
+    }
+  }
+}
+```
+
+Copilot in VS Code writes the variable as `${FLAWTRAIL_TOKEN}` and wants `"type": "http"`
+beside the address, in `~/.copilot/mcp-config.json`. A tool that doesn't know variables needs
+the token itself in the file. Keep that file out of Git.
+
+In a program of your own, OpenAI's Responses API connects for the model. It does so from
+OpenAI's servers, so Flawtrail has to be on the internet:
+
+```python
+import os
+from openai import OpenAI
+
+answer = OpenAI().responses.create(
+    model="<model>",
+    input="Which findings are open in PT-26-014?",
+    tools=[{
+        "type": "mcp",
+        "server_label": "flawtrail",
+        "server_url": "https://pentest.example.com/api/mcp",
+        "authorization": os.environ["FLAWTRAIL_TOKEN"],
+    }],
+)
+```
+
+Either way in, it has these tools:
+
+| Tool | What it does |
+|---|---|
+| `list_engagements` | The tests the agent is on |
+| `get_engagement` | Scope, systems, test period, templates, the extra fields its findings have and what is known already |
+| `list_findings` | The findings of an engagement and how far they are |
+| `submit_finding` | Hands in a finding, with evidence |
+| `add_evidence` | Adds proof or more targets to a finding in triage |
+| `log_note` | Writes in the journal what was tested, or ruled out |
+| `import_scan` | Hands in a scanner's export |
+| `report_to_inbox` | For something it can't place: the shared inbox |
+| `list_my_reports` | What came of its reports to the inbox, and why one was dismissed |
+| `list_my_requests` | What came of what it asked people for (below) |
+
+`get_engagement` tells the agent to test only what is in scope. That is an
+instruction, not a fence: Flawtrail can't stop an agent from reaching a host. Do that
+where the agent runs.
+
+### Tools of plugins
+
+A plugin can add tools of its own. An agent sees them in the same list, with the plugin's name
+in front: `bounty_next`. They reach what the agent reaches, and no more. Each has one of three
+levels, which you see when you install the plugin:
+
+- **Read** changes nothing.
+- **Write** changes things in Flawtrail, never anywhere else.
+- **Ask first** sends something out of Flawtrail, or does what can't be undone. Using one does
+  nothing yet. It waits under **Requests**, on your home page and with the finding, until
+  somebody who may edit the finding has read it. You can change the text, say yes, or say no
+  and why. The agent reads the answer with `list_my_requests`.
+
+An agent or app that may only read gets the tools that only read. To keep agents from a plugin
+altogether, turn off *Agents may use this plugin* on its page under **Settings → Plugins**.
+
+## Over REST
+
+The same, under `/api/v1`:
+
+```sh
+curl -X POST https://pentest.example.com/api/v1/engagements/<id>/findings \
+  -H "Authorization: Bearer $FLAWTRAIL_TOKEN" \
+  -H "content-type: application/json" \
+  -d '{
+    "title": "Any customer can read the orders of others",
+    "severity": "high",
+    "cwe": "CWE-639",
+    "affected": ["GET /api/orders/{id}"],
+    "description": "The endpoint checks that you are signed in, not whose order it is.",
+    "fingerprint": "idor:orders"
+  }'
+```
+
+**Settings → API reference** lists every call with its fields and an example, the tools of
+your plugins too, and has the same as an OpenAPI file.
+
+## Good to know
+
+- **Send a `fingerprint`** that stays the same for the same problem. The second time, the
+  new targets are added to the finding there is, instead of making another.
+- **Real passwords and tokens** don't belong in a finding. Tell the agent to leave them
+  out. Pictures can be blacked out afterwards.
+- **What it reads is written by people**, and what it sends may quote what an attacker
+  wrote. Read a submission as you would read a stranger's.
+- Every call is in the audit log, under the agent's name and the token or app it used.
+- A token works only for `/api/v1`, `/api/mcp` and the OpenAPI file, never for the rest
+  of the app. What an app gets when you sign in works only for `/api/mcp`.

@@ -1,0 +1,23 @@
+# Never send local state or secrets into an image.
+.env
+.env.*
+!.env.example
+.data
+backup*
+*.dump
+my-plugins
+uploads
+**/node_modules
+**/.nuxt
+**/.output
+**/.turbo
+**/dist
+**/storybook-static
+**/test-results
+apps/video/takes
+apps/video/out
+apps/video/.remotion
+**/playwright-report
+apps/web/e2e/.auth
+packages/db/src/generated
+.git

@@ -1,0 +1,331 @@
+# What every change has to pass, and what only a release has to: the browser tests
+# take most of an hour. Start those by hand under Actions > Checks > Run workflow.
+# Nothing here has secrets or can write to the repository, so it is safe for pull
+# requests from anyone.
+name: Checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+  # Before a release (release.yml).
+  workflow_call:
+    inputs:
+      browser: { type: boolean, default: true }
+  workflow_dispatch:
+    inputs:
+      browser: { type: boolean, default: true, description: The browser tests too }
+permissions:
+  contents: read
+concurrency:
+  group: checks-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  PUPPETEER_SKIP_DOWNLOAD: 1
+
+jobs:
+  code:
+    name: Types, tests and dependencies
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      # The worker's tests share a real queue.
+      postgres:
+        image: postgres:19-alpine
+        env: { POSTGRES_USER: flawtrail, POSTGRES_PASSWORD: flawtrail, POSTGRES_DB: flawtrail }
+        ports: ["5442:5432"]
+        options: --health-cmd "pg_isready -U flawtrail" --health-interval 5s --health-timeout 3s --health-retries 20
+    env:
+      DATABASE_URL: postgresql://flawtrail:flawtrail@localhost:5442/flawtrail
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: corepack enable
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      # What passed before with the same files isn't run again; turbo.json says which files
+      # count. A release starts from nothing.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: github.ref_type != 'tag'
+        with:
+          path: .turbo/cache
+          key: turbo-${{ runner.os }}-${{ github.sha }}
+          restore-keys: turbo-${{ runner.os }}-
+      - run: pnpm typecheck
+      - run: pnpm db:setup > /dev/null
+      - name: The migrations make what the schema describes
+        run: pnpm db:check
+      # Two at a time, as many as the machine has processors, and each test may take
+      # longer than the five seconds that are plenty on a desk.
+      - run: pnpm test --concurrency=2 -- --testTimeout=30000
+      - name: The website builds, and every link in it leads somewhere
+        run: pnpm --filter @flawtrail/website build
+      - name: Known security holes in dependencies
+        run: pnpm audit
+
+  # One after the other they take most of an hour, so four machines share them.
+  browser:
+    name: Browser tests, ${{ matrix.part }} of 4
+    if: inputs.browser
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix: { part: [1, 2, 3, 4] }
+    services:
+      postgres:
+        image: postgres:19-alpine
+        env: { POSTGRES_USER: flawtrail, POSTGRES_PASSWORD: flawtrail, POSTGRES_DB: flawtrail }
+        ports: ["5442:5432"]
+        options: --health-cmd "pg_isready -U flawtrail" --health-interval 5s --health-timeout 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: corepack enable
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      # The tests stand in for other systems on ports 3066 and 3067, and for a
+      # signed list of themes on 3068. The last line of a name is the one that counts.
+      - name: Settings
+        run: |
+          pnpm setup:env
+          mkdir -p /tmp/flawtrail-plugins
+          cat >> .env <<END
+          DATABASE_URL=postgresql://flawtrail:flawtrail@localhost:5442/flawtrail
+          SEED_ADMIN_EMAIL=admin@flawtrail.local
+          SEED_ADMIN_PASSWORD=$(openssl rand -hex 16)
+          PLUGIN_ALLOWED_HOSTS=localhost:3066,localhost:3067,localhost:3068
+          PLUGIN_CATALOG_URL=http://localhost:3068/catalog.json
+          PLUGIN_CATALOG_KEYS=$(node apps/web/e2e/catalog.ts)
+          PLUGIN_FOLDER=/tmp/flawtrail-plugins
+          PUPPETEER_EXECUTABLE_PATH=/usr/bin/google-chrome
+          END
+      - run: pnpm db:seed
+      - name: Start Flawtrail
+        run: |
+          pnpm dev > flawtrail.log 2>&1 &
+          timeout 180 sh -c 'until curl -fs http://localhost:3000/api/health; do sleep 2; done'
+      - run: pnpm test:e2e --shard=${{ matrix.part }}/4
+        env: { E2E_CHANNEL: chrome }
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: what-went-wrong-${{ matrix.part }}
+          path: |
+            flawtrail.log
+            apps/web/test-results
+          retention-days: 7
+
+  windows:
+    name: The finished app starts on Windows
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: corepack enable
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: node scripts/setup-env.mjs
+      # Built every time: a finished app on Windows has links that Turborepo won't restore.
+      - run: pnpm exec turbo run build --filter=@flawtrail/web
+      # The icon needs no database, only a server that got through its start.
+      - name: It answers
+        shell: bash
+        run: |
+          pnpm --filter @flawtrail/web start &
+          curl -fsS --retry 30 --retry-delay 1 --retry-connrefused -o icon.svg http://127.0.0.1:3000/favicon.svg
+
+  docker:
+    name: A new installation in Docker
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: node scripts/setup-env.mjs
+      - run: docker compose --profile app up -d --build --wait --wait-timeout 300
+      - name: It answers, and made one administrator
+        run: |
+          curl -fsS http://localhost:3000/api/health
+          curl -fsSo /dev/null http://localhost:3000/_pdf/openjpeg.wasm
+          test "$(docker compose exec -T postgres psql -U flawtrail -Atc 'select count(*) from "User" where "passwordOnce"')" = 1
+      - name: Starting again changes nothing
+        run: |
+          docker compose --profile app up -d --wait --wait-timeout 300
+          test "$(docker compose exec -T postgres psql -U flawtrail -Atc 'select count(*) from "User"')" = 1
+      - if: failure()
+        run: docker compose --profile app logs --no-color web worker plugin-host chromium
+      # The way someone installs a release: in an empty folder, without the source.
+      - name: The file of a release does the same
+        run: |
+          docker compose --profile app down -v
+          IMAGES=local VERSION=0.0.0 docker buildx bake -f docker-bake.hcl --load
+          mkdir /tmp/install
+          node scripts/release-compose.mjs local 0.0.0 > /tmp/install/compose.yaml
+          cd /tmp/install
+          docker run --rm -v "$PWD:/here" local/tools:0.0.0 setup:env
+          docker compose up -d --wait --wait-timeout 300
+          curl -fsS http://localhost:3000/api/health
+          docker compose run --rm tools admin:password > /dev/null
+      # In what we make, and in what others made for it.
+      - name: Known security holes in the images
+        run: |
+          docker builder prune -af > /dev/null # or the disk is full
+          node scripts/scan-images.mjs local 0.0.0
+          df -h /
+      - name: A backup goes out and comes back
+        run: |
+          cd /tmp/install
+          people() { docker compose exec -T postgres psql -U flawtrail -Atc 'select count(*) from "User"'; }
+          mkdir backups && sudo chown 1000 backups
+          echo "BACKUP_DIR=/tmp/install/backups" >> .env
+          docker compose up -d --wait --wait-timeout 300
+          docker compose run --rm tools backup
+          docker compose run --rm tools backup:check latest
+          docker compose stop web worker
+          docker compose exec -T postgres psql -U flawtrail -qc 'delete from "User"'
+          test "$(people)" = 0
+          docker compose run --rm tools backup:restore latest --replace
+          test "$(people)" = 1
+          docker compose up -d --wait --wait-timeout 300
+          curl -fsS http://localhost:3000/api/health
+      # With the browser it is installed with, under the name the app has there.
+      - name: A PDF
+        run: |
+          cd /tmp/install
+          docker compose run --rm tools db:seed > /dev/null
+          docker compose exec -T postgres psql -U flawtrail -qc "insert into \"Job\" (id, type, payload) select 'pdf', 'pdf', json_build_object('engagementId', id) from \"Engagement\" limit 1"
+          timeout 120 sh -c 'until docker compose logs worker | grep "pdf rendered"; do sleep 2; done'
+      - if: failure()
+        run: cd /tmp/install && docker compose logs --no-color web worker plugin-host chromium
+
+  chart:
+    name: The Helm chart
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Every way to set it up
+        run: |
+          for values in deploy/chart/ci/*.yaml; do
+            helm lint --strict deploy/chart -f "$values"
+            helm template flawtrail deploy/chart -f "$values" > /dev/null
+          done
+      - name: It says what is wrong
+        run: |
+          refuses() {
+            if helm template x deploy/chart "${@:2}" > /dev/null 2> said; then echo "It took ${*:2}"; exit 1; fi
+            grep -F "$1" said
+          }
+          refuses "Make a Secret" --set image.registry=local
+          refuses orgin --set image.registry=local --set secrets.existingSecret=x --set orgin=https://example.com
+          refuses "Set image.registry" --set secrets.existingSecret=x
+      - name: It runs the images of docker-compose.yml, each one pinned
+        run: |
+          ! sed -n 's/^ *image: //p' docker-compose.yml docker-compose.monitoring.yml | grep -v @sha256: || exit 1
+          sed -n 's/^ *image: //p' docker-compose.yml | while read -r image; do
+            grep -qF "$image" deploy/chart/values.yaml || { echo "deploy/chart/values.yaml has another version of $image"; exit 1; }
+          done
+
+  kubernetes:
+    name: A new installation in Kubernetes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: IMAGES=local VERSION=0.0.0 docker buildx bake -f docker-bake.hcl --load
+      # Its network enforces NetworkPolicies.
+      - name: A cluster with the images in it
+        run: |
+          kind create cluster --wait 120s
+          images=(local/{web,worker,plugin-host,tools}:0.0.0)
+          kind load docker-image "${images[@]}"
+          # They are in the cluster now, and the runner's disk is nearly full.
+          docker image rm "${images[@]}"
+          docker builder prune --all --force > /dev/null
+          df -h /
+      # As in docs/KUBERNETES.md, where only pods with the fewest rights may run.
+      - name: Install it
+        run: |
+          kubectl create namespace pentest
+          kubectl label namespace pentest pod-security.kubernetes.io/enforce=restricted
+          kubectl config set-context --current --namespace=pentest
+          args=()
+          for key in NUXT_APP_SECRET SECRETS_KEY BROWSERLESS_TOKEN PLUGIN_HOST_TOKEN POSTGRES_PASSWORD; do args+=("--from-literal=$key=$(openssl rand -hex 32)"); done
+          kubectl create secret generic flawtrail "${args[@]}"
+          helm install flawtrail deploy/chart -f deploy/chart/ci/default.yaml --wait --timeout 15m
+          helm test flawtrail
+          kubectl logs deploy/flawtrail-web -c setup | grep -q "Password  "
+      - name: What has to be shut in is
+        run: |
+          reaches() { kubectl exec "deploy/flawtrail-$1" -- timeout 10 sh -c "$2" > /dev/null 2>&1; }
+          with_node() { echo "node -e 'fetch(\"$1\").then(() => process.exit(0), () => process.exit(1))'"; }
+          app=http://flawtrail-web:3000/favicon.svg outside=https://github.com
+          reaches worker "$(with_node $outside)"
+          reaches worker "$(with_node $app)"
+          reaches chromium "wget -qO- $app"
+          for refused in "chromium|wget -qO- $outside" "languagetool|wget -qO- $app" "plugin-host|$(with_node $app)" "plugin-host|$(with_node $outside)" "plugin-host|$(with_node http://flawtrail-chromium:3000)"; do
+            if reaches "${refused%%|*}" "${refused#*|}"; then echo "It got through: $refused"; exit 1; fi
+          done
+      - name: Two web servers, and nobody notices that they start again
+        run: |
+          helm upgrade flawtrail deploy/chart -f deploy/chart/ci/default.yaml --set web.replicas=2 --set web.strategy=RollingUpdate --wait --timeout 10m
+          # Helm is done while the server from before still stops. With one server there is
+          # nobody to take over, so that one doesn't wait until the others are known.
+          timeout 120 sh -c 'until [ "$(kubectl get pods -l app.kubernetes.io/component=web -o name | wc -l)" = 2 ]; do sleep 1; done'
+          # Somebody new comes five times a second.
+          kubectl exec deploy/flawtrail-worker -- node -e '
+            const { get } = require("node:http"), { existsSync } = require("node:fs");
+            const ask = () => new Promise((done) => {
+              const r = get({ host: "flawtrail-web", port: 3000, path: "/api/health", agent: false, timeout: 5000 }, (a) => done(a.resume().statusCode === 200 ? "" : `status ${a.statusCode}`));
+              r.on("error", (e) => done(e.code ?? e.message)).on("timeout", () => r.destroy(new Error("no answer in 5 seconds")));
+            });
+            (async () => {
+              let asked = 0, failed = 0;
+              for (; !existsSync("/tmp/enough") && asked < 1500; asked++) {
+                const from = new Date().toISOString(), wrong = await ask();
+                if (wrong) console.log(`${from} ${wrong}`, ++failed);
+                await new Promise((r) => setTimeout(r, 200));
+              }
+              console.log(`${failed} of ${asked} failed`);
+              process.exit(failed || asked < 20 ? 1 : 0);
+            })();' &
+          asking=$!
+          kubectl rollout restart deploy/flawtrail-web
+          kubectl rollout status deploy/flawtrail-web --timeout=5m
+          kubectl exec deploy/flawtrail-worker -- touch /tmp/enough
+          wait "$asking"
+      - name: A PDF, and a backup that goes out and comes back
+        run: |
+          tools() { kubectl exec deploy/flawtrail-tools -- node scripts/tools.mjs "$@"; }
+          sql() { kubectl exec statefulset/flawtrail-postgresql -- psql -U flawtrail -Atc "$1"; }
+          tools db:seed > /dev/null
+          sql "insert into \"Job\" (id, type, payload) select 'pdf', 'pdf', json_build_object('engagementId', id) from \"Engagement\" limit 1"
+          timeout 120 sh -c 'until kubectl logs deploy/flawtrail-worker | grep "pdf rendered"; do sleep 2; done'
+          tools backup
+          tools backup:check latest
+          before="$(sql 'select count(*) from "User"')"
+          kubectl scale deploy/flawtrail-web deploy/flawtrail-worker --replicas=0
+          kubectl wait --for=delete pod -l 'app.kubernetes.io/component in (web, worker)' --timeout=60s || true
+          sql 'delete from "User"'
+          tools backup:restore latest --replace
+          test "$(sql 'select count(*) from "User"')" = "$before"
+          kubectl scale deploy/flawtrail-web deploy/flawtrail-worker --replicas=1
+          kubectl rollout status deploy/flawtrail-worker --timeout=5m
+      - name: An update, and the other ways to set it up
+        run: |
+          helm upgrade flawtrail deploy/chart -f deploy/chart/ci/default.yaml --set podAnnotations.updated=yes --wait --timeout 10m
+          helm test flawtrail
+          for values in deploy/chart/ci/*.yaml; do
+            helm template other deploy/chart -f "$values" --set httpRoute.enabled=false | kubectl apply --dry-run=server -f -
+          done
+      - if: failure()
+        run: |
+          kubectl get pods,pvc,events
+          kubectl describe pods
+          for part in web worker chromium plugin-host languagetool; do kubectl logs "deploy/flawtrail-$part" --all-containers --tail=100; done

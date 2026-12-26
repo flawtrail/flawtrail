@@ -1,0 +1,188 @@
+import {
+  DEFAULT_SLA_DAYS,
+  ENGAGEMENT_TYPE_META,
+  MEMBER_ROLE_META,
+  bySeverity,
+  defaultMeta,
+  findingRef,
+  isSeverity,
+  reportFields,
+  type CvssVersion,
+  type DocNode,
+  type DocumentMeta,
+  type EngagementType,
+  type MemberRole,
+  type RemediationStatus,
+  type ReportData,
+  type ReportFinding,
+  type ReportSectionInput,
+  type ScopeKind,
+  type Severity,
+  type SlaDays,
+} from "@flawtrail/core";
+import { findingFieldsFor } from "./finding-fields";
+import type { Prisma, PrismaClient } from "./generated/client";
+
+// Builds what the renderer needs for an engagement's report — sections, the
+// data the report components read, and the cover/header metadata — straight
+// from the database. Shared by the web app (preview, print route), the PDF
+// worker and the seed, so a report looks the same wherever it is produced.
+
+export interface ReportSource {
+  sections: ReportSectionInput[];
+  data: ReportData;
+  meta: DocumentMeta;
+  themeId: string | null;
+}
+
+export interface LoadReportOptions {
+  /** Include findings that haven't passed QA yet (live preview while writing). */
+  includeUnapproved?: boolean;
+  /** Date to print on the cover (defaults to the delivery date or today). */
+  date?: Date;
+  /** Render as the final, delivered report (no draft watermark). */
+  final?: boolean;
+}
+
+export const isoDate = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10) : "");
+
+export function parseSla(value: unknown): SlaDays {
+  const out = { ...DEFAULT_SLA_DAYS };
+  if (value && typeof value === "object") {
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (isSeverity(k)) out[k] = typeof v === "number" && v > 0 ? Math.round(v) : null;
+    }
+  }
+  return out;
+}
+
+const asDoc = (v: unknown): DocNode | null => (v && typeof v === "object" && (v as DocNode).type === "doc" ? (v as DocNode) : null);
+
+export async function loadReportSource(prisma: PrismaClient | Prisma.TransactionClient, engagementId: string, opts: LoadReportOptions = {}): Promise<ReportSource | null> {
+  const [e, settings] = await Promise.all([
+    prisma.engagement.findUnique({
+      where: { id: engagementId },
+      include: {
+        vendor: true,
+        customer: { select: { name: true } },
+        members: { include: { user: { include: { vendor: true } } }, orderBy: { addedAt: "asc" } },
+        systems: { include: { system: { include: { owners: { include: { user: true } } } } } },
+        scope: { include: { system: true }, orderBy: [{ inScope: "desc" }, { order: "asc" }, { createdAt: "asc" }] },
+        sections: { orderBy: { order: "asc" } },
+        paths: { where: { inReport: true }, orderBy: [{ order: "asc" }, { createdAt: "asc" }], include: { steps: { orderBy: { order: "asc" } } } },
+        findings: {
+          where: opts.includeUnapproved ? { state: { in: ["draft", "in_review", "changes_requested", "ready"] }, number: { not: null } } : { state: "ready", number: { not: null } },
+          include: {
+            system: true,
+            evidence: { where: { internal: false, retestId: null }, orderBy: [{ order: "asc" }, { createdAt: "asc" }] },
+            retests: { where: { result: { in: ["passed", "failed"] } }, orderBy: { performedAt: "desc" }, take: 1, include: { tester: true } },
+          },
+        },
+      },
+    }),
+    prisma.orgSettings.findUnique({ where: { id: "org" } }),
+  ]);
+  if (!e) return null;
+
+  const { fields: defs } = await findingFieldsFor(prisma, e.themeId);
+  const language = e.language === "nb" ? "nb" : "en";
+
+  const orgName = settings?.orgName ?? "";
+  const lead = e.members.find((m) => m.role === "lead")?.user;
+  const typeLabel = ENGAGEMENT_TYPE_META[e.type as EngagementType]?.label ?? e.type;
+
+  const findings: ReportFinding[] = e.findings
+    .map((f) => {
+      const r = f.retests[0];
+      const cvss = f.cvssVector && f.cvssScore != null ? { version: (f.cvssVector.startsWith("CVSS:4.0/") ? "4.0" : "3.1") as CvssVersion, vector: f.cvssVector, score: f.cvssScore } : null;
+      return {
+        id: f.id,
+        ref: findingRef(f.number!),
+        number: f.number!,
+        title: f.title,
+        severity: (isSeverity(f.severity) ? f.severity : "info") as Severity,
+        cvss,
+        cwe: f.cwe,
+        owasp: f.owasp,
+        system: f.system?.name ?? "",
+        affected: f.affected,
+        description: asDoc(f.description),
+        impact: asDoc(f.impact),
+        steps: asDoc(f.steps),
+        recommendation: asDoc(f.recommendation),
+        references: f.references,
+        fields: reportFields(defs, f.fields, language),
+        evidence: f.evidence.map((x) => ({
+          id: x.id,
+          kind: x.kind as ReportFinding["evidence"][number]["kind"],
+          caption: x.caption,
+          assetId: x.assetId,
+          request: x.request,
+          response: x.response,
+          body: x.body,
+        })),
+        status: (f.releasedAt ? f.status : null) as RemediationStatus | null,
+        retest: r ? { result: r.result as "passed" | "failed", date: isoDate(r.performedAt), note: r.resultNote ? { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: r.resultNote }] }] } : null, tester: r.tester?.name ?? "" } : null,
+      } satisfies ReportFinding;
+    })
+    .sort((a, b) => bySeverity(a, b) || a.number - b.number);
+
+  // A step whose finding isn't in the report keeps its own words, and never
+  // says which finding it was.
+  const inReport = new Set(findings.map((f) => f.id));
+  const attackPaths = e.paths
+    .map((a) => ({
+      id: a.id,
+      title: a.title,
+      severity: (isSeverity(a.severity) ? a.severity : "info") as Severity,
+      outcome: a.outcome,
+      steps: a.steps.map((s) => ({ title: s.title, text: s.text, findingId: s.findingId && inReport.has(s.findingId) ? s.findingId : null })).filter((s) => s.title || s.findingId),
+    }))
+    .filter((a) => a.steps.length);
+
+  const data: ReportData = {
+    engagement: {
+      code: e.code,
+      title: e.title,
+      type: typeLabel,
+      startDate: isoDate(e.startDate),
+      endDate: isoDate(e.endDate),
+      vendor: e.vendor?.name ?? "",
+      customer: e.customer?.name ?? "",
+      lead: lead?.name ?? "",
+    },
+    team: e.members.map((m) => ({
+      name: m.user.name,
+      role: MEMBER_ROLE_META[m.role as MemberRole]?.label ?? m.role,
+      organisation: m.user.vendor?.name ?? orgName,
+    })),
+    systems: e.systems.map(({ system: s }) => ({
+      key: s.key,
+      name: s.name,
+      criticality: s.criticality,
+      owner: s.owners.find((o) => o.role === "owner")?.user.name ?? s.owners[0]?.user.name ?? "",
+    })),
+    scope: e.scope.map((s) => ({ kind: s.kind as ScopeKind, value: s.value, notes: s.notes, inScope: s.inScope, system: s.system?.name ?? "" })),
+    findings,
+    attackPaths,
+    sla: parseSla(settings?.slaDays),
+  };
+
+  const final = opts.final ?? false;
+  const meta = defaultMeta({
+    title: e.title,
+    subtitle: e.subtitle || `${typeLabel} penetration test`,
+    reference: e.code,
+    versionLabel: e.versionLabel,
+    customer: e.customer?.name ?? "",
+    author: e.vendor?.name || lead?.name || orgName,
+    date: isoDate(opts.date ?? e.deliveredAt ?? new Date()),
+    label: e.label,
+    language,
+    status: final ? "final" : "draft",
+    fields: (e.fields ?? {}) as Record<string, unknown>,
+  });
+
+  const sections: ReportSectionInput[] = e.sections.map((s) => ({ id: s.id, title: s.title, content: asDoc(s.content) }));
+  return { sections, data, meta, themeId: e.themeId };
+}

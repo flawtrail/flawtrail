@@ -1,0 +1,26 @@
+{{- $part := dict "root" $ "name" "test" "values" (dict) "user" 1000 }}
+# helm test: web answers through its Service, and reaches the database.
+apiVersion: v1
+kind: Pod
+metadata:
+  {{- include "flawtrail.metadata" $part | nindent 2 }}
+  annotations:
+    helm.sh/hook: test
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  {{- include "flawtrail.pod" $part | nindent 2 }}
+  restartPolicy: Never
+  containers:
+    - name: health
+      {{- include "flawtrail.image" (dict "root" $ "image" "web") | nindent 6 }}
+      command:
+        - node
+        - --input-type=module
+        - -e
+        - |
+          const r = await fetch("http://{{ include "flawtrail.fullname" . }}-web:3000/api/health");
+          console.log(r.status, await r.text());
+          process.exit(r.ok ? 0 : 1);
+      {{- include "flawtrail.locked" . | nindent 6 }}
+      resources:
+        {{- toYaml .Values.tools.resources | nindent 8 }}

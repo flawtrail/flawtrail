@@ -1,0 +1,36 @@
+import { z } from "zod";
+import { BUILTIN_ROLES, PLUGIN_ROLE, isPermission } from "@flawtrail/core";
+
+const body = z.object({
+  name: z.string().trim().min(1).max(60).optional(),
+  description: z.string().max(300).optional(),
+  permissions: z.array(z.string()).max(40).optional(),
+});
+
+export default defineEventHandler(async (event) => {
+  const actor = await requirePermission(event, "users.manage");
+  const role = await prisma.role.findUnique({ where: { id: param(event) } });
+  if (!role || role.key === PLUGIN_ROLE) notFound("That role");
+  assertWithinReach(actor, role.permissions, "That role may do more than you, so an administrator has to change it.");
+  const b = await readValid(event, body);
+  // Agents act through tokens capped to AGENT_PERMISSIONS; their role can't promise more.
+  const agentRole = BUILTIN_ROLES.some((r) => r.agent && r.key === role.key);
+  const permissions = b.permissions?.filter(isPermission).filter((p) => !agentRole || (AGENT_PERMISSIONS as readonly string[]).includes(p));
+  if (permissions) assertWithinReach(actor, permissions, "You can't give a role more than you may do yourself.");
+  if (permissions) await assertAdminRemains({ rolePermissions: { roleId: role.id, permissions } });
+  await prisma.role.update({ where: { id: role.id }, data: { name: b.name, description: b.description, permissions } });
+  // Permissions are read on every request, so people with this role get the change at once. A live editor that is open asks here.
+  if (permissions) await collabRooms.recheck();
+  await recordActivity(event, {
+    actor,
+    action: "updated_role",
+    entityType: "role",
+    entityId: role.id,
+    metadata: {
+      name: b.name ?? role.name,
+      added: permissions?.filter((p) => !role.permissions.includes(p)) ?? [],
+      removed: permissions ? role.permissions.filter((p) => !permissions.includes(p as never)) : [],
+    },
+  });
+  return { ok: true };
+});

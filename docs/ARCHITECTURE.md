@@ -1,0 +1,784 @@
+# Flawtrail: architecture and UX
+
+*Flawtrail* is a company-independent penetration testing platform for an
+in-house security team. The product name, organisation name, logos and every
+identity setting are configuration; nothing company-specific lives in code.
+
+This document records the decisions behind it and how the system fits
+together as built.
+
+---
+
+## 1. The decisions that shaped it
+
+| Decision | How it works |
+|---|---|
+| The finding is the unit of work, not the document | A finding is its own record with a QA state, a remediation status, CVSS 3.1/4.0, CWE, OWASP, affected targets, evidence, versions and discussion. The report is composed from findings, not the other way round. |
+| Everyone works in the same system | System owners, consultants and agents have scoped access of their own (section 3), instead of getting a PDF. |
+| Narrative is structured content, not Markdown or HTML | ProseMirror JSON plus a Yjs state. HTML only exists as render output. |
+| Report components are blocks in the text | First-class ProseMirror nodes (`componentBlock`, `componentInline`) whose props live in node attributes. The preview is the real Vue component, the same one the PDF uses. Report components (severity summary, findings table, finding details, scope table, severity scale) read the engagement's data. |
+| Administrators can make components, and none of that code is trusted | A safe Vue-template interpreter (`@flawtrail/renderer/custom`): AST parse, allowlist, its own expression evaluator, budgets. It gets a report scope (`report.findings`, `report.counts`, `report.scope` …) and nothing else. |
+| Themes are settings first, code second | Structured, Zod-validated theme tokens edited in a visual designer. A theme can add a code package (`docs/THEME-CODE.md`) run by the same safe interpreter as components, and its settings schema decides what the designer shows. |
+| Report sections have an editor each | Findings are written on their own pages, and the finding-details section is generated from the findings that passed QA. |
+| Sessions live on the server | They can be revoked, and end when idle or too old. Agents authenticate with hashed bearer tokens instead. |
+| Sign-in through the organisation's own provider | Microsoft Entra ID with PKCE + state, nOAuth-safe linking and a pinned tenant, plus a generic OIDC provider. Config in env or Settings, secrets encrypted. |
+| Live editing in rooms | Yjs over a Nitro websocket with ticket auth, an awareness heartbeat and reconnects with backoff. A room is `finding:<id>` (a fragment per narrative field) or `report:<engagementId>` (a fragment per section). |
+| Several web servers need PostgreSQL and nothing else | They tell each other over `LISTEN` and `NOTIFY`, and count and keep tickets in the database. No Redis to run, secure and back up for that. |
+| PDFs come from a browser that can't reach the network | Puppeteer, own origin only, in a separate worker process fed by a PostgreSQL job queue. |
+| AI is optional and tied to no provider | Pentest-specific actions (draft impact, draft recommendation, executive summary from findings), proposals as diffs. |
+| Every change is in the activity log | Enforced by a test. Agent calls carry the token that made them. |
+
+## 2. Workspace layout
+
+pnpm workspaces + Turborepo. The boundaries are real: the worker must not
+load Nuxt, the server must not load Vue node views, Storybook must load the
+UI and renderer without the app.
+
+```
+apps/
+  web/         Nuxt 4 app: UI, Nitro API, agent API (/api/v1) and MCP (/api/mcp),
+               collaboration websocket, /print route
+  worker/      Node process: PostgreSQL job queue → reports as PDF (Puppeteer) and Word;
+               sends webhooks and email; expires risk acceptances
+  plugin-host/ Node process: runs plugin code in QuickJS; no database, no secrets
+  storybook/   Storybook for @flawtrail/ui and @flawtrail/renderer
+  website/     Nuxt: the public website, finished pages and an MCP server for the guides;
+               app components with made-up data
+  video/       Remotion: the product film, recorded in the app itself
+packages/
+  core/        Zod schemas + types: security vocabulary (severity, CVSS, CWE, OWASP,
+               finding states and transitions, remediation, SLA), scanner parsers
+               (@flawtrail/core/imports), report composition, theme tokens, component
+               args, permissions, activity vocabulary, custom fields, AI actions
+  db/          Prisma 7 schema, client (adapter-pg), access rules, storage, seed
+  ui/          Design system: Tailwind v4 tokens + Ark UI behaviour + Lucide icons
+  editor/      Tiptap schema (server-safe entry), Vue node views, menus,
+               collaboration helpers (@flawtrail/editor/collab)
+  renderer/    Vue report renderer: theme → CSS, node renderer, report components,
+               cover/TOC/header/footer layouts, paginator, safe custom components
+  plugin-kit/  The plugin contract: manifest, permissions, API types, results,
+               sandbox, package and catalogue formats, test harness, command line
+  telemetry/   Traces and metrics over OpenTelemetry; off without an address
+plugins/       The official plugins; their built files ship with the web app
+```
+
+Packages ship TypeScript/Vue source (no build step); Vite, Nitro and tsx
+compile them. Server code imports only server-safe entries.
+
+## 3. The domain
+
+### Records
+- **System**: something that gets tested (key, name, kind, criticality) with
+  **owners** (who decide and accept risk) and **technical contacts** (who fix).
+- **Customer**: a company the organisation tests for, with its key, contact, notes
+  and usual report theme. Systems and engagements belong to one, or to nobody else
+  than the organisation, and people can work at one.
+- **Engagement**: a test of one or more systems: code (`PT-26-014`), type,
+  status (planned → testing → reporting → delivered → closed, or cancelled),
+  test window, team, scope items (in and out of scope), checklists, journal,
+  report sections, delivered report versions.
+- **Finding**: belongs to an engagement and usually a system. Two state
+  machines:
+  - **QA** (team only): triage → draft → in review → ready, with changes
+    requested and dismissed. Triage holds agent and scanner results; a finding
+    gets its number (`F-07`) when it leaves triage. Transitions live in
+    `STATE_TRANSITIONS` in core and are checked on the server.
+  - **Remediation** (after release): open → in progress → ready for retest →
+    resolved, or risk accepted (with reason and end date) or false positive.
+- **Inbox item**: a report nobody has placed yet, from a person or an agent.
+  It is not a finding: lists, statistics, reports and plugins don't see it.
+  Accepting it makes a draft in an open engagement, with the next number and in
+  the name of whoever reported it, or adds its targets and evidence to a finding
+  that isn't released. The engagement is required, because numbering, QA,
+  the report and the release all belong to one; the system can wait. Without a
+  system no owner gets the finding, so delivery warns about it.
+- **Evidence**: HTTP request/response, tool output, screenshots, files. Texts are
+  typed into where they stand (`FindingEvidenceText.vue`) and saved when the focus
+  leaves. `stripHttp` (`core/src/http-message.ts`) takes cookies and needless headers
+  out of a pasted message in the browser, before anything is sent. It leaves a header
+  that carries an attack, and the flags of a cookie that is set.
+  Evidence can be internal (never shown to owners or printed). A picture can be
+  replaced by one with parts blacked out (see *Blacking out a picture*).
+- **Retest**: requested by an owner, performed by a tester, who saves the
+  result and its proof (screenshots, requests, tool output) in one go; passed resolves the
+  finding, failed reopens it.
+- **Threads**: on a finding (internal or shared with owners) or on a report
+  section.
+- **Finding versions**: snapshots taken on QA transitions, every hour of live
+  editing and on request; any can be restored.
+
+### Release
+Delivering a report releases every finding that is *ready*: it gets
+`releasedAt`, a remediation status of open and a deadline (`dueAt`) from the
+organisation's days per severity. Delivery is refused while findings wait in
+QA unless the lead confirms. A ReportVersion pins the theme version and gets
+its PDF from the worker, so later theme changes never alter what was
+delivered.
+
+The **customer letter** (`packages/core/src/letter.ts`) is made from what
+`loadLetter` counts. No finding's title or address is in that, so none can end up in
+a letter. The browser's preview and the worker's file come from the same function.
+`OrgSettings.customerLetter` turns it on, and only whoever may deliver gets it.
+
+### Access (`packages/db/src/access.ts`)
+Every engagement and finding request goes through one function that answers
+*what may this person do here*. The web app asks it for each request
+(`apps/web/server/utils/access.ts`) and the worker before each email:
+
+| Who | View | May |
+|---|---|---|
+| Engagement member (lead, tester, reviewer, agent, observer) | Full | By member role: write, review, manage, deliver |
+| `engagements.view_all` (security lead, admin) | Full | By permission |
+| Owner or technical contact of a system with released findings | Released | Remediate; owners also accept risk |
+| Assigned fixer | Released, that finding | Remediate |
+
+Around all of that are the walls between **customers**. A system and an engagement
+belong to one customer, or to the organisation itself, and always to the same one as
+each other. `Viewer.customers` says which ones somebody is let in to: null for a
+colleague who isn't limited, some for one who is, and one for people who work at a
+customer. `letIn` and `wall` ask it first, so neither membership, ownership nor a
+right to see everything reaches past it. `viewerOf` also cuts a role down to what
+it may mean there: `CUSTOMER_PERMISSIONS` for people at a customer, and nothing of
+`EVERYWHERE_PERMISSIONS` for a limited colleague. `e2e/customers.spec.ts` walks
+every address of the API with another customer's ids, and expects the same answer as
+for ids that don't exist.
+
+Consultants and agents see only engagements they are members of, and a connected
+app only those where the person who connected it can still write. Closed and
+cancelled engagements are read-only. A released view never contains the QA
+state, triage, internal evidence, internal threads, assignees or the source
+of a finding, and never mentions unreleased findings, also not in activity
+feeds or search.
+
+The inbox (`server/utils/inbox.ts`) belongs to no engagement, so it has a
+permission of its own: `inbox.triage` sorts it, and only into open engagements
+that person sees in full. Everyone else sees only what they reported
+themselves, the reason when it was dismissed, and the finding it became if they
+can open that. The suggestion of where a report belongs (`matchPlaces` in core)
+compares its addresses and words with systems and scopes, and is shown only to
+people who sort.
+
+Files follow the same rules. Evidence is readable by whoever may read its
+finding (internal evidence only by the team), and by whoever may open a
+delivered report that shows it, also after the finding got another picture.
+Browsers ask again each time before they show their own copy of it, so what was
+deleted or taken away stops opening. Images placed in report
+sections or finding text are stored with their engagement and readable only
+by people who can open that engagement, or by the PDF worker's print token
+for it, so a link to one doesn't leak outside the engagement.
+
+### Blacking out a picture
+`PictureEditor` in `packages/ui` covers parts of a screenshot, adds boxes and
+arrows, or crops it. Everything happens in the browser, and the result is a new
+flat picture drawn from pixels: no layers, none of the metadata, and nothing of
+what a crop left out.
+- **Black out** is the first tool. It paints whole pixels, so no half
+  transparent edge is left.
+- **Blur** is not a real blur, which can be undone or matched against likely
+  passwords. The area becomes at most 4 × 4 averages, each over 96 pixels or
+  more unless the area is smaller, rounded to 16 steps, and only those are
+  smoothed (`picture/blur.ts`). The rough colour is left, so bold and thin
+  writing can still differ. The editor says to use black out for passwords.
+- **Before an upload**: a screenshot for a finding, a retest or the inbox, or
+  one on its way into a text, can be blacked out first. Then the original never
+  leaves the browser. Several screenshots dropped on a finding at once are
+  uploaded as they are.
+- **On a finding**, the new picture takes the place of the original on every
+  finding and inbox report where that person may change it, and the original is
+  deleted (`POST /api/evidence/:id/picture`). Whoever saves is told first where
+  it stays: a delivered version is frozen and keeps it, with its PDF. A PDF or
+  Word file of the unfinished report, an export, a backup, or a copy somebody saved isn't
+  changed either.
+- A picture that is already in a text can't be blacked out there. Earlier
+  versions of the text would still show the original. Remove it and insert it
+  again, and treat the secret in it as known.
+
+### Found before
+`similarity` in core compares a finding with earlier ones: the words of the title
+(with the organisation's synonyms as one word), CWE, system and template. The query
+starts from `fullScope`, so nobody is told of an engagement they can't open, and an
+owner never sees any of it. Description, impact and recommendation can be used again.
+Steps, addresses, rating, evidence, comments and pictures stay with the test they
+belong to. The activity feed says that an earlier text was used, not which one.
+
+### Agents and imports
+- An agent is a `User` with `kind: "agent"`, an owner, and bearer tokens
+  (`sk_` + 32 random bytes; only a SHA-256 hash is stored). Tokens work only
+  on `/api/v1/**` and `/api/mcp`, carry a read or write scope and an optional
+  expiry, are rate limited, and their permissions are capped to
+  `agent.submit` and `imports.run` whatever role the agent has.
+- Agent findings always arrive in triage; the agent never decides severity
+  for the report. `log_note` writes to the engagement journal.
+- What an agent can't place goes to the shared inbox. The answer never says
+  whether the system it named exists, so reporting can't be used to look up
+  systems. One agent can have 200 reports waiting.
+- Scanner parsers (Burp XML, Nessus, Nuclei JSONL, ZAP, SARIF) are pure
+  functions in core. Instances of the same rule are grouped into one issue
+  (per host, or across hosts where that reads better) with a fingerprint of
+  tool, rule and group; an import adds new targets to an existing finding
+  with the same fingerprint instead of duplicating it, and skips
+  informational issues unless asked.
+- Findings people wrote elsewhere don't go through triage: whoever brings them
+  in has read them, and they become drafts of theirs. Every format has a reader
+  in core: `readFindings` for Markdown, `finding-tools/` for the exports of
+  SysReptor and Ghostwriter. They only gather what is written; `composeFinding`
+  makes the finding of it, so the preview, the pictures and the import are the
+  same for all. `writeFinding` does the opposite, for the download. The browser
+  opens the archives, within limits, and shows the result; the server gets
+  findings or templates like any others and never unpacks anything.
+- The MCP endpoint speaks JSON-RPC over HTTP (`initialize`, `tools/list`,
+  `tools/call`) with the same tool schemas the REST API validates.
+- Plugins add tools to both (`utils/plugins/tools.ts`). A tool runs with the agent's
+  rights and within its level: one that reads can't write, and neither that nor one
+  that writes can send anything but a `GET` elsewhere (`refusedAt` in the plugin kit,
+  asked for every call). One that asks first makes a `PluginRequest`
+  (`utils/plugins/requests.ts`). Whoever may edit the finding approves exactly the text
+  they were shown: the approval names its version, and only one can claim it. The tool
+  then runs as that person. A run that was cut off is put back with a warning, because
+  what it sent may have arrived.
+
+### Connected apps: signing in from an MCP client
+The MCP authorization specification: OAuth 2.1 with public clients, the code flow and
+PKCE. `server/utils/oauth.ts` has the protocol, without a database, and
+`server/utils/connections.ts` what is stored. The page is `pages/oauth/authorize.vue`.
+- **An app finds it by itself.** `/api/mcp` answers `401` with the address of
+  `/.well-known/oauth-protected-resource/api/mcp`, which leads to
+  `/.well-known/oauth-authorization-server`. All addresses come from
+  `NUXT_PUBLIC_ORIGIN`; without it there is only the way with a token.
+- **Clients aren't stored.** Anybody may register, so the `client_id` is what the
+  app said about itself, signed with a key made from `SECRETS_KEY`. Changing that key
+  makes apps register again. The server doesn't read client descriptions from
+  addresses (Client ID Metadata Documents): it would have to fetch what strangers
+  name, and clients that see the feature don't fall back to registering on a closed
+  network.
+- **It acts as an agent, with the limit of a person.** `AgentConnection` joins an
+  agent account, made for that app and that person, and the person. The caller
+  carries the person along (`actsFor`), and `teamScope` in
+  `packages/db/src/access.ts` lets it reach an engagement only when it was chosen on
+  the page, the agent is on the team, and the person may write there now. Nothing has
+  to be cleaned up when they leave. Their account, their right to connect apps and
+  the agent are looked up at every request too. Such an agent can't get `sk_` tokens,
+  which wouldn't have that limit.
+- **Tokens** are random, stored as SHA-256 hashes, and work only at `/api/mcp`: a code
+  for a minute, an access token for an hour, a refresh token once. A code or refresh
+  token that comes back ends the connection. Losing the right to connect only
+  stops it, so nothing is used up and it goes on when the right comes back.
+- **An app outlives the session**, so an open session isn't enough to let one in:
+  more than ten minutes after signing in it takes the password, or a new sign-in
+  (`confirmUnlessRecent`). A new password, and signing somebody out everywhere, end all
+  their connections (`endConnectionsOf`).
+- **The page can't be talked into anything.** It isn't shown in a frame, chooses
+  nothing beforehand, and only a `POST` from our own origin with a session counts. The
+  whole request is read again then. A request that is wrong never sends the
+  browser on by itself, because anybody can register an address to be sent to:
+  the person sees what is wrong, and a link.
+- The page asks for `resource`, the address the token is for. Without it, somebody
+  else's MCP server could name this one as its sign-in and be handed the token.
+- Registering, tokens and `/api/mcp` look at no cookie, so programs in a browser may call
+  them from any site (`middleware/01.security.ts`).
+- Connections aren't in backups. A restored one could bring back what was ended.
+
+## 4. Key decisions
+
+### UI foundation — no Reka UI, no Nuxt UI
+Nuxt UI is built on Reka UI, so both are out. Behaviour comes from **Ark UI**
+(Zag.js state machines — accessible, maintained, with the primitives this
+product needs: Combobox, Menu, Popover, Dialog, Tooltip, Tabs, Select,
+Splitter, ColorPicker, NumberInput, SegmentGroup, FileUpload, Toast). The look
+is ours: `@flawtrail/ui` wraps Ark in styled components built with Tailwind v4
+and Lucide icons, documented in Storybook.
+
+### Narrative model
+- Narrative is ProseMirror JSON (Tiptap schema from `@flawtrail/editor/schema`).
+- A finding's four narrative fields (description, impact, steps to reproduce,
+  recommendation) are four `XmlFragment`s in one Yjs document, so one socket
+  serves the whole finding and several editors share one awareness. A report
+  is one Yjs document with a fragment per section.
+- What isn't in the document (facts, state, evidence, comments, section names)
+  is saved through the API. `recordActivity` then sends the rooms of that
+  finding and engagement one "changed" message, and open pages fetch again.
+- The server persists the Yjs update plus a JSON projection per field or
+  section, which search, rendering, AI and versions read.
+- Components are nodes (`componentBlock` / `componentInline`, attrs
+  `{ name, props }`), props typed by the component's arg schema.
+
+### Several web servers
+Any request can go to any of them. What they have to agree on is in the database.
+- **A text that is open on two servers** has a room on each (`server/utils/collab.ts`).
+  They send each other edits and cursors, a few times a second at most
+  (`collab-servers.ts`, over the channel in `packages/db/src/channel.ts`). Messages are
+  numbered: whoever missed one compares what both have, and asks for the rest.
+- **None of them is in charge.** Whoever saves locks the row, puts what is in the
+  database together with what it has, and writes that (`collab-store.ts`). Two that save
+  at the same moment both end up in it, and when one dies the others save what it told
+  them.
+- **The JSON gets into a document once.** When it is newer than the Yjs state, after a
+  write from the API for example, the server that saves turns it into edits, and uses them
+  itself only when they are in the database. Two servers that did this by themselves would
+  have every paragraph twice.
+- **When they can't hear each other,** each looks in the database every three seconds.
+- `Counter` (rate limits), `LiveTicket` (the way into a room) and `LiveMessage` (what is
+  too long for `NOTIFY`) live for minutes. They are `UNLOGGED`: fast, empty after a crash,
+  and in no backup. One statement counts an attempt and decides about it, so attempts at
+  the same moment can't get past a limit together.
+
+### One renderer, Vue all the way
+`@flawtrail/renderer` renders a composed report (sections + generated finding
+details + engagement data + theme version) with Vue: cover → table of
+contents → body → per-page header, footer and watermark.
+- `composeReport` in core turns sections and findings into one document; the
+  report components read `ctx.report` (findings, counts by severity, scope,
+  team, dates, attack paths). A step of an attack path loses its finding when
+  that finding isn't in the report, so a report never names one it leaves out.
+- **Live preview** runs the paginator in the browser on the live sections.
+- **PDF**: the worker opens `/print/<engagementId>` (authorised by a
+  short-lived signed token that also unlocks that engagement's evidence
+  images) in Chromium, which runs the same paginator, then `page.pdf()`.
+- **Word** (`packages/renderer/src/docx`): the worker asks `/api/print/<engagementId>`
+  with the same token, so what may be in a report is decided once for both. It builds
+  the file from the content with the `docx` package, not from the PDF or its HTML. The
+  built-in components have their logic in `components/views.ts`; the `.vue` files and
+  `docx/components.ts` each draw that. Custom components and theme code are rendered to
+  Vue nodes, which `docx/nodes.ts` walks. Everything in a report counts as hostile: text
+  is only ever text, the only fields are ours, links go to http, https and mailto, and
+  pictures come from uploads. Chromium draws the ones Word can't show again as PNG or JPEG.
+
+### Pagination (own implementation)
+Paged.js is unmaintained, so Flawtrail has a small block-level paginator: blocks
+are appended to fixed-size pages until the content box overflows, then split
+by type — paragraphs at word boundaries, tables by rows with repeated
+headers, lists by items, code by lines, callouts by child blocks. Figures and
+components are atomic. Headings keep with the next block. The TOC is laid out
+first with fixed-width number slots, then filled in, so it never shifts.
+
+### Themes and immutability
+A theme has a draft (what the designer edits) and immutable numbered
+versions. Live reports render with the theme's latest version; a delivered
+ReportVersion pins the version it was delivered with. Themes import and
+export as JSON with assets embedded. How the app itself looks and the report
+theme are independent.
+
+A theme can ask for more on each finding (`findingFields` in its tokens). Which
+fields a finding has is worked out in one place, `findingFieldsFor` in
+`packages/db/src/finding-fields.ts`: the organisation's own first, then what the
+published version of the engagement's theme asks for. The values are all in
+`Finding.fields`, by key, so another theme loses none. Only what the theme asks
+for goes into a report's data; the organisation's own fields stay out.
+
+### How the app looks
+`packages/core/src/look.ts` turns the organisation's choices (colour, greys,
+menu, corners, typeface) into CSS variables, and `app.vue` puts what differs
+from the usual look in the head. A value is always one of a fixed set, or made
+from a checked colour, so nothing a person typed becomes CSS. Text is moved
+lighter or darker until it reads at least as well as in the usual look; the
+tests go through every tone and a range of colours. The usual values stand in
+`packages/ui/src/styles/index.css` too, and a test keeps the two the same.
+
+What each person chose (text size, spacing, contrast) is an attribute on
+`<html>` from the server's first byte, and the style sheet does the rest. Text
+and spacing are therefore in `rem`, corners are `--sk-radius-*`, and a new
+component should use those rather than pixels. A report is the exception: its
+sheet in the editor, the preview and `/print` follow the theme only.
+
+Light or dark belongs to the device. The organisation decides what people start
+with; `useAppearance` remembers whether someone chose for themselves.
+
+A shared theme (`packages/plugin-kit/src/theme.ts`) is one JSON file on the
+same signed list as plugins. `packages/core/src/theme-share.ts` puts an
+invented company in and notes which values those are. Adding the theme puts the
+organisation's own there and keeps what came in as `Theme.origin`. An update
+compares three ways, came in, new and now: what someone here changed wins, and
+the result goes into the draft. Trust is shown but nothing is refused for it,
+because a theme can't run or send anything. See `docs/THEMES.md`.
+
+A theme can be written as code: templates, CSS and a settings schema stored
+in its tokens, so all of the above applies to them. `packages/renderer/src/theme`
+interprets them and hands the paginator the same marked-up parts
+(`data-sheet`, `data-flow-src`) as the built-in layout. `program.ts` has no
+Vue components in it, so the server runs the designer's full check before
+publishing. The built-in layout also exists as templates; tests hold the two
+to identical output. See `docs/THEME-CODE.md`.
+
+### Uploads
+`packages/db/src/storage.ts` is the only way to a file, for the web app and the
+worker. An `Asset` row describes the original (type read from the bytes, size,
+SHA-256), and its path is `kind/ab/<sha256>.<ending>`, so the same file is kept
+once. `files/seal.ts` encrypts it with AES-256-GCM before it goes anywhere: a key
+derived from `SECRETS_KEY` for files alone, a random nonce, the path as
+authenticated data, and in front a marker, a format version and which key it was.
+`files/places.ts` is where it goes: the folder `UPLOADS_DIR`, or an S3 bucket
+(`files/s3.ts`, signed with `aws4fetch`). With a bucket, a file that isn't there
+is looked for in the folder. Nobody gets an address in the bucket: downloads go
+through `/api/assets/[id]` and its checks.
+
+A file that isn't encrypted is refused, so nobody can put one in by way of the
+storage. `pnpm files:move` (`files/move.ts`) moves what is still in the folder to the
+bucket. A file is deleted under a lock on its path, because somebody else may upload
+the same one at that moment. A PDF or Word file whose pictures couldn't be read fails
+and is tried again, rather than coming out without them. Only whoever asked for a Word
+file can fetch it, as long as their role has `reports.word`, and it is deleted
+after a day. What this doesn't protect is in
+`docs/OPERATIONS.md`.
+
+### Backups
+`packages/db/src/backup/`, run by the worker and by `setup/backup.ts` on the
+command line. The web app only asks for one and shows how they went: it doesn't
+get the settings, and learns from the `BackupPlan` row what the worker is set up
+to do.
+
+```
+daily|weekly|before-restore/<when>/data.0001 …   the rows, compressed, in parts
+daily|weekly|before-restore/<when>/contents      what is in it, written last
+uploads/<which key>/<path>                       each upload once, for all backups
+```
+
+The rows come from `COPY … TO STDOUT` for every table in one read-only
+transaction, so they are of one moment, and nothing but PostgreSQL itself is
+needed. Everything is sealed with `files/seal.ts`, under a key derived for backups
+alone, with its own place as authenticated data: a part can't be swapped with
+another. Without `contents` a backup was never finished. After it is written it is
+read back, and only then does it count.
+
+A restore reads all of it before it changes anything. Then, in one transaction,
+it drops our tables, runs the migrations the backup knew, fills them and puts the
+foreign keys back; newer migrations come after that. So a backup holds data and
+no commands that would be run. `LEFT_OUT` in `make.ts` names the tables that aren't
+in one, with the reason; a test fails when a new table is in neither.
+
+### Background processing
+A `Job` table consumed with `SELECT … FOR UPDATE SKIP LOCKED`, no Redis
+(`apps/worker/src/queue.ts`). Workers claim job types they know, heartbeat
+while busy, retry with a growing delay, and take over jobs whose worker died.
+On `SIGTERM` a worker hands its job back. Chromium runs with network access
+limited to the app's own origin. A timer in the worker reopens findings whose
+risk acceptance has ended and records it in the audit log.
+
+Webhooks (`packages/db/src/webhooks.ts`, `docs/WEBHOOKS.md`) hang off the
+audit log: whoever writes an `ActivityEvent` queues it for the webhooks that
+want it, and the worker delivers in lanes of their own, so a slow receiver
+never delays a PDF. The payload is built field by field and leaves finding
+titles and text out. `packages/db/src/outbound.ts` decides where requests may
+go: public addresses only, unless the operator allows a host, checked on the
+same DNS answer the connection uses.
+
+Email (`packages/db/src/email.ts`) hangs off the audit log too. Whoever writes
+an event adds a row to `Email` for each person something now waits for: a kind
+and ids, never text. Deadlines have no event, so the worker looks for them every
+five minutes, and a unique key makes each one told once. Two minutes after a
+person's first row, one job per person gathers them all, so a delivery with
+twenty findings is one email. `apps/worker/src/email.ts` then asks again whether
+the person is active, wants this kind, may still open the finding and still has
+something to do there; the rest is skipped. A row is marked as being sent before
+the message is handed over. If the connection or the worker dies after that,
+nobody knows whether it arrived, and it is closed as failed instead of being
+sent twice. `composeEmail` in core writes the text. It gets a finding's title
+only when the organisation allows it, and nothing people wrote can become a link.
+
+### Plugins
+What they are for and where the line with core goes is in
+`docs/CORE-OR-PLUGIN.md`; how to run and write them in `docs/PLUGINS.md` and
+`docs/PLUGIN-DEVELOPMENT.md`.
+
+- **One file, approved by its hash.** A plugin is a JSON file with the
+  manifest, the bundled code, screens and report components. An administrator
+  approves exactly the permissions and hosts in it (`utils/plugins/manage.ts`).
+  Its SHA-256 is checked each time it is read from the database.
+- **Code runs elsewhere.** The web app opens a connection to `apps/plugin-host`
+  and sends the code and the input; the plugin's calls come back on that same
+  connection (`utils/plugins/host.ts`). So the host needs no address of, key to
+  or route to Flawtrail, and a break-out lands in a container with nothing in it.
+  Inside, every run gets a fresh QuickJS context in a worker thread, with
+  limits on code time, total time, memory and calls
+  (`packages/plugin-kit/src/sandbox`).
+- **Three checks on every call** (`utils/plugins/calls.ts`): the plugin's
+  permission, the rights of the person who started it (through `access.ts`, as
+  everywhere), and that the engagement isn't kept away from plugins. Without
+  `read:drafts` a plugin sees only released findings.
+- **A plugin's findings wait for a person**, in triage or in the shared inbox
+  (`utils/plugins/inbox.ts`). Each is kept with the plugin's own name for it, so
+  it comes once, whatever people did with it since.
+- **Secrets stay in Flawtrail.** A plugin names a secret; the web app adds it to
+  the request, only for the hosts it is bound to, and removes it from the
+  answer. Requests use the same `outbound.ts` rules as webhooks.
+- **Events and schedules** hang off the audit log and the `Job` table like
+  webhooks. The worker takes the job and asks the web app to run it, so there
+  is one place that runs plugins. A plugin doesn't hear about what it did.
+- **Screens** are frames without an origin: `sandbox="allow-scripts"` and a
+  content policy that allows one script, by hash, and loads nothing. Flawtrail's
+  part and the plugin's are that one script, so the plugin's can't run without
+  the lock-down in front of it. They talk to the page over a message channel
+  (`components/plugin/PluginView.vue`). Panels, widgets, buttons and settings
+  forms are drawn by Flawtrail from data.
+- **The record outlives the plugin.** Report versions keep a copy of the
+  components they use, and what a plugin wrote stays under its account when it
+  is removed.
+- **The catalogue** is a list signed with Ed25519. Trust is given to one hash.
+  Older lists than the newest one seen are refused, and withdrawn versions stop
+  by themselves (`utils/plugins/catalog.ts`).
+- **Untrusted repositories** are read with a small git client of our own
+  (`utils/plugins/git.ts`): one commit, the plugin files in it, limits on every
+  size, no git program and nothing on disk. A plugin belongs to the repository
+  it came from. That is part of who it is, so a new version has to come from
+  the same place, and no other source can take over its settings.
+
+### Auth and permissions
+nuxt-auth-utils sealed cookie + server-side `UserSession` rows (revocable,
+idle and absolute timeouts, role always read from the database). Sign-in:
+email/password, passkeys, Microsoft Entra ID, generic OIDC. The sign-in form works
+before JavaScript loads (a real `POST`), so credentials never end up in a
+URL. Sign-in is rate limited. Roles are permission sets (built in: admin,
+security lead, pentester, consultant, system owner, agent, viewer).
+State-changing browser requests must come from the app's own origin; bearer
+tokens are accepted only on the agent API. Where somebody was going when they were
+asked to sign in is kept over every way of doing it, as a path in this app
+(`safePath`); at another provider it waits in a cookie (`rememberNext`).
+
+`users.manage` reaches as far as the person who has it (`assertWithinReach` in
+`server/utils/admin.ts`): they can't give a role or make one that may do something
+they may not. An account they can change (`assertPersonWithinReach`) also works on
+nothing they can't see: no engagement, system or fix. How to reach somebody
+(`api/people/[id].get.ts`) is for who shares work with them (`contactScope` in
+`access.ts`): an email address isn't shown to everybody who sees a name. The page
+about them lists only the engagements, findings and systems that whoever looks can
+open (`api/people/[id]/work.get.ts`). `settings.manage` and
+`plugins.manage` are as powerful as an administrator, because settings and plugins
+decide what the server does. Give them to few people.
+
+Limits per address use `clientIp` (`server/utils/client-ip.ts`), which believes
+`X-Forwarded-For` only as far as `TRUST_PROXY` says. `middleware/02.body-size.ts`
+refuses bodies that are too large before a route reads them.
+
+Passkeys (`server/utils/passkeys.ts`) work without a username and with password
+sign-in turned off. They belong to the host in `NUXT_PUBLIC_ORIGIN`, never to a
+request's `Host` header; only development falls back to localhost. Challenges are
+stored on the server, tied to one browser, purpose and (when adding) person,
+last five minutes and are deleted before the answer is checked. Adding a
+passkey asks for the password again, or a sign-in within the last ten minutes
+for people without one; setting a first password has the same rule. Changing a
+password leaves passkeys alone. Deactivating someone blocks their passkeys, and
+reactivating them brings the passkeys back; administrators can remove them
+under People. Nobody can remove their own last way to sign in. Settings → Sign-in
+turns passkeys off for everyone: they are kept, but the server refuses to use or
+add them.
+
+A **second step** (`server/utils/second-step.ts`, `totp.ts`) follows the password,
+never a passkey or single sign-on: a code from an authenticator app (RFC 6238,
+SHA-1, six digits, 30 seconds, one step of drift each way) or one of ten recovery
+codes. People turn it on themselves; Settings → Sign-in can ask everyone who signs
+in with a password.
+
+- After the password, the session row says what is left (`UserSession.waitsFor`).
+  `sessions.ts` treats such a session as signed out, so every route does, the
+  ones for live editing, streams and plugins too. Only the routes under
+  `api/auth/` that finish a sign-in ask for it (`unfinishedSignIn`). It lasts 10
+  minutes for a code and 30 for setting one up, and is replaced by a session with
+  a new secret. `signed_in` is recorded only then.
+- What is left comes in a fixed order: the code, then a password of their own
+  after a one-time one, then setting up a second step. A session that began with
+  a password alone never counts for someone with a second step, however old it is.
+- A time step and a recovery code each work once. A conditional update in the
+  database decides between two requests at the same moment.
+- Guesses count per address and per person: 10 in half an hour and 50 a day.
+  Giving the password again doesn't reset them. Recovery codes have a count of their
+  own, so somebody guessing codes doesn't lock the owner out. The counts are in
+  the database, like the other rate limits.
+- The secret is encrypted with `SECRETS_KEY` and shown only while setting up, a
+  new one each time. Recovery codes are kept as sha256: with 79 random bits they
+  need no slow hash.
+- Turning it on, off or making new codes asks for the password again. Turning it
+  on or off ends every other session, and ending sessions closes their live editing.
+- Only an administrator who has given a code, or signs in without a password, can
+  ask everyone for one. It proves that codes work on this server (its clock is
+  right), so nobody can lock everybody out.
+
+What it doesn't cover: a fake sign-in page can ask for the code too and use it at
+once; only passkeys stop that. Until someone has set theirs up, whoever knows their
+password can do it in their place. It protects signing in, not a session that is
+already open on a stolen computer. Agents use tokens and have no second step. And
+whoever has `users.manage` can remove it for people within their reach, which is
+recorded.
+
+Every request that changes something writes an `ActivityEvent`;
+`apps/web/test/audit.test.ts` fails when a new route doesn't.
+
+### AI (optional)
+Providers: Anthropic (official SDK, `claude-opus-5-5` by default, with
+server-side refusal fallback unless a private gateway is configured),
+OpenAI-compatible and Azure OpenAI. Organisation settings gate it (enabled,
+provider, whether nearby text may be sent, classifications that never
+leave); engagements can be excluded. The server enforces these rules. Text is
+sent inside tags with an instruction to treat it as data. Proposals stream
+in and are shown as a diff; accepting applies one transaction, so one undo
+reverts it. The audit log records that the assistant was used, never the
+text.
+
+A finding from proof (`core/src/ai-finding.ts`, `findings/draft.post.ts`): the
+proof goes out in tags with a random ending, so text captured from a target
+can't close them, and `maskSecrets` shortens credentials first. The answer is
+cleaned up before anyone sees it: the CVSS vector must be complete and decides
+the severity, OWASP ids come from the catalogue, and the only link is
+one we build from the CWE. Nothing is stored until the tester creates the
+finding, with source `ai`.
+
+The facts of a finding that exists (`core/src/ai-facts.ts`, `ai/facts.post.ts`)
+work the same way, from its text and evidence. Internal evidence and that of
+retests stay here, and `stripHttp` takes the cookies out of requests. What
+doesn't check out is dropped: a vector that isn't complete or of another
+version than the finding's, a CWE or OWASP id that isn't in our lists, a target
+that isn't in what was sent. Links come from our own list
+(`security/catalog.ts`). The route stores nothing: what the tester ticks goes
+through `findings/[id]/index.patch.ts`, like a fact they set by hand.
+
+Theme and component code (`server/utils/ai/code.ts`): the model answers with
+whole files and exact edits in tags, which works the same with every
+provider. They are applied to a copy and go through `checkThemeCode` or
+`compileCustomTemplate`; mistakes go back to the model at most twice, and code
+that still fails is thrown away. What comes out is a proposal in the browser.
+It can do no more than code a person writes, because templates are
+interpreted (see `docs/THEME-CODE.md`).
+
+### Search synonyms
+`SynonymGroup` rows hold terms that mean the same. `searchVariants` in core
+turns a search into at most 12 variants; the server and the lists filtered in
+the browser use the same function. Stored text never changes. The web app adds
+the usual security terms once, the first time it starts.
+
+### Status and API reference
+The web app checks the database, storage and spelling once a minute and the
+worker checks itself, its browser and, while email is on, the mail server
+(`ServiceCheck`, kept for 30 days). For storage it writes, reads and deletes a
+tiny file; in a bucket, where requests cost something, every ten minutes, with
+one read a minute in between. A
+service without a reading for three minutes counts as not reporting, so a
+dead worker shows. Errors are stored in our own words, never the raw message.
+`server/utils/api-reference.ts` describes `/api/v1` from the schemas the
+routes validate with; a test fails when a route is missing.
+
+### Monitoring (optional)
+`packages/telemetry` sends traces and metrics over OpenTelemetry, and only runs
+what it is given until an address is set: the packages that do the work are
+imported then. Code names what it does with `step`, `timed`, `outgoing` or `set`,
+never with OpenTelemetry itself, so there is one place that decides what leaves.
+What leaves goes to a system more people can see, so there is no way to hand it an
+error message, a title or a full address, and a test sends secrets through it and
+looks for them. `server/plugins/01.telemetry.ts` wraps every request and names it
+after its route, which for a page only the router knows
+(`app/plugins/page-name.server.ts`). OpenTelemetry's automatic instrumentation isn't
+used: it sends addresses as they are, and works by changing modules as they load,
+which a bundled server doesn't do. [Monitoring](MONITORING.md) is the guide.
+
+### Spelling and grammar (optional)
+The editor sends changed text blocks to `/api/spelling`, which asks the
+operator's LanguageTool server (`LANGUAGETOOL_URL`) and returns a small,
+validated list of issues. The browser never chooses or sees that address, and
+the text is never logged. `packages/editor/src/spelling-text.ts` blanks out
+code, links, addresses, component output and identifiers before anything is
+sent. The marks are ProseMirror decorations, so they never enter the document
+or the Yjs state; results are kept per block text, because a remote edit
+replaces the whole document. Security terms that a dictionary doesn't know are
+listed in `apps/web/server/utils/pentest-vocabulary.ts`. English is checked as
+en-GB, which also accepts "-ize". LanguageTool has no Norwegian: those texts,
+and all text while the server is down, keep the browser's own spell checker.
+
+### Rendering on the server and in the browser
+Pages render on the server and hydrate in the browser, and both must produce
+the same markup: dates use one shared clock (`plugins/clock.ts`) until
+hydration; width-dependent layout uses a cookie with the last known width;
+ids come from `useId`; `<html data-hydrated>` marks the interactive moment
+for the e2e tests.
+
+## 5. UX direction
+
+**Feel**: a fast, calm work tool for security people. Dense where people
+scan (finding lists, triage, scope), roomy where they write (the finding).
+Severity is the one strong colour system (critical, high, medium, low, info,
+in light and dark); everything else is quiet: one accent (deep fjord blue), hairline borders instead of cards,
+4–8 px radii, shadows only on floating surfaces, 120–200 ms motion that
+respects `prefers-reduced-motion`. Severity is never colour alone: every mark
+also carries its name or letter.
+
+Each severity has five tokens (`--sk-sev-<name>` plus `-soft`, `-ink`,
+`-solid` and `-on`, as Tailwind `sev-<name>…` colours): the base colour for
+marks (bars, dots, chart columns), a tint for backgrounds, a text colour that
+keeps 4.5:1 contrast on the tint and the page, and the fill and label of a
+solid badge. That fill is deeper than the mark, so its label can be white;
+only medium keeps a dark one. The four hues were checked for colour-vision deficiency
+separation and contrast in both modes; medium (amber) is the one mark below
+3:1 on white, which is why every mark is labelled. Report themes start from
+the same base colours, and the renderer picks a light or dark label for each
+solid severity colour a theme chooses (`labelOn`).
+
+**Type**: UI in *Schibsted Grotesk*. *JetBrains Mono* only for identifiers
+and technical text: finding and engagement references, hosts and URLs, CVSS
+vectors, HTTP evidence.
+
+**Where people work**
+- **Home** is an inbox by role: reviews waiting, changes requested, retests
+  to do for testers; open findings by deadline and expiring risk acceptances
+  for owners.
+- **The engagement** is one header (code, title, status, the next step) with
+  tabs: overview, findings, triage, report, attack paths, scope, checklists,
+  journal, settings. Owners get overview, findings and report. One button on a
+  screen is filled: on the overview and the report that is the engagement's next
+  step, on the other tabs what one does there (New finding, Send to QA, Accept).
+- **The finding** is a writing column (the four narrative fields, live, then
+  evidence) and a rail of facts and workflow (severity and CVSS calculator,
+  CWE, OWASP, system, targets, assignee, QA actions; after release the
+  remediation panel), with discussion and history beside it.
+- **Triage** is a list and a preview with single-key actions (accept,
+  dismiss, merge).
+- **The report** is sections on the left, the section editors in the middle
+  and the live paged preview on the right. The text and the preview share the
+  room: a divider between them moves it, the preview can be hidden, and the
+  browser remembers both (`apps/web/app/utils/report-layout.ts`). Delivering
+  opens a dialog that says exactly what will be released.
+- `Ctrl+K` searches findings, engagements, systems and templates and runs
+  commands; `G` then a letter jumps between areas; `?` lists the shortcuts.
+
+## 6. Deployment
+
+- `Dockerfile` builds four images: `web` (the Nuxt output only), `worker` (the
+  worker, bundled into one file by `scripts/bundle.mjs`), `plugin-host` (its
+  sources and the plugin kit, run by Node itself) and `tools` (the commands for
+  an administrator, bundled the same way, with Prisma for the migrations). The
+  first two and `tools` carry `THIRD-PARTY-LICENSES.txt`.
+- They are built on Debian and run on Alpine, without npm. `scripts/scan-images.mjs`
+  stops a release when an update would fix a known hole in one of them, and
+  `holes.yml` looks again every week.
+- The build installs dependencies with pnpm's hoisted layout: Nitro's server
+  bundle must find every package by its plain name. `@ark-ui/vue` is bundled
+  into the server build for the same reason.
+- `docker-compose.yml` orders startup through health checks: PostgreSQL →
+  `tools` (`db:setup`, then exits) → `web` (`/api/health` checks the database) and
+  `chromium` → `worker`.
+- The database follows Prisma migrations, each one transaction. `db:setup`
+  (`packages/db/src/setup`) applies them, one setup at a time. It forgets a step
+  that failed, since nothing of it is left, so the version before can start again.
+- An empty installation gets its first administrator from `db:setup`, with a
+  random password that is printed once. `User.passwordOnce` marks it: a session
+  opened with it counts as signed out everywhere except where people choose
+  their own (`leftToDo` in `server/utils/sessions.ts`).
+- PDFs render in `chromium`, a pinned browserless container. A report or theme
+  that breaks out of Chrome lands where there is no database, no uploads, no
+  secrets and no internet: it shares one internal network with `web` and
+  `worker` only, needs a token, and has no Linux capabilities. Each PDF gets a
+  browser session of its own. In production the worker refuses to start without
+  it, unless `PUPPETEER_EXECUTABLE_PATH` names a local Chrome.
+- `languagetool` reads report text, so it is closed off the same way, on an
+  internal network with `web` only. Nothing depends on it to start.
+- `plugin-host` runs other people's code, so it gets the least: no `env_file`,
+  no internet, a read-only disk, no capabilities, limits on memory and
+  processes, and a network with `web` only. Nothing depends on it either.
+
+## 7. Verification
+
+- Unit tests (Vitest) in core (CVSS, transitions, scanner parsers, report
+  composition), editor, renderer, web (access rules, agent tools, the audit
+  rule, plugin trust) and worker (the queue, against PostgreSQL). The plugin kit
+  is tested with hostile code, and each official plugin in the real sandbox.
+- Playwright end-to-end tests on a desktop and a phone profile. Any console
+  error, Vue warning or hydration mismatch fails a test, as does sideways
+  overflow on a phone.
+- Visual checks in light and dark mode, on desktop and phone widths.
+
+Next steps are listed in the README under *Known limitations*.

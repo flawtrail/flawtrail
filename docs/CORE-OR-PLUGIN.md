@@ -1,0 +1,76 @@
+# Core or plugin?
+
+Every new feature belongs in one of two places. This page is how we decide.
+
+## The rule
+
+**Core** is what a team needs to plan, test, write, check, deliver, fix and
+retest, with every plugin turned off. Anything that decides who may see or do
+what is core too.
+
+**A plugin** is what only some teams need, or what depends on somebody else's
+product or format.
+
+Ask in this order and stop at the first yes:
+
+1. Does it decide access, trust, sign-in, releases or what goes into a
+   report's record? **Core.**
+2. Would the work from scope to retest stop without it? **Core.**
+3. Does it talk to one named product, or read or write one product's format?
+   **Plugin.**
+4. Would many teams turn it off? **Plugin.**
+5. Can the plugin API do it today? **Plugin.** If not, ask whether the API
+   should grow before putting it in core.
+
+A feature that starts as a plugin can move to core later. The other way round
+takes something away from people, so when in doubt start with a plugin.
+
+## Where things are
+
+| Core | Why |
+|---|---|
+| Engagements, scope, checklists, journal, systems | The work itself |
+| Findings, triage, QA, evidence, discussion | The work itself |
+| Remediation, deadlines, risk acceptance, retests | Owners need it on day one |
+| Attack paths: how findings work together | Part of what the report says. Importers can propose them |
+| Telling administrators that a new version is out | Security updates have to reach people with every plugin off |
+| Reports, themes, components, PDF, versions | The result, and it can't change afterwards |
+| Report themes to share and add | A theme can't run anything, so it needs no permissions. It uses the plugins' signed list, not the plugin system |
+| How the app looks: the organisation's colours, menu, corners, typeface, name and logo; each person's text size and contrast | Settings. They have to be right on the first paint and on the sign-in page, where no plugin runs |
+| People, roles, access, sign-in, passkeys, audit log | Decides who may see what |
+| When people are away, for whoever turns it on | About people, so the core decides who sees it, what can't be in it, and when it is deleted |
+| Agent API and MCP, agents' tokens | A way in for other systems, with its own access rules |
+| What agents ask a person for | Plugins bring the tools. Who may say yes, and that nothing leaves before, is the core's |
+| Webhooks | General: any system, no product named |
+| AI assistant | Reads drafts and writes into findings; the provider is a setting |
+| Spelling and grammar, search, live editing | Part of writing |
+| CSV export, insights | Works with no other product |
+| Burp, Nessus, Nuclei, ZAP and SARIF imports | Nearly every team has one of them |
+| Findings in and out as Markdown files | A team's own findings, drafts too. Nobody should be stuck with them, in Flawtrail or outside it |
+| Email about what waits for someone | Deadlines have to reach people without a plugin, and only the core knows who may still see what |
+| The plugin system: install, approve, trust, limits | Decides what plugins may do |
+
+| Plugin | Why |
+|---|---|
+| Tickets in Jira, GitHub, GitLab, ServiceNow, Azure DevOps | One product each |
+| Source code and pull requests on GitHub | One product. Apart from the issues, because it needs other rights: many want tickets without letting Flawtrail read their code |
+| Slack and Teams messages | One product each. Webhooks cover the rest. |
+| HackerOne and Bugcrowd reports | One product each. The inbox they arrive in is core |
+| Bug bounty for hunters | Only some hunt. The engagement, the findings and the discussion are core, the way to the platforms isn't |
+| CVE lookup | Contacts outside services; many teams are not allowed to |
+| Nmap, OpenVAS, testssl.sh, BloodHound and other scanners | One format each |
+| A planning view over all engagements | Many teams plan somewhere else. The dates, the team and the window to change them are core, the picture of them isn't |
+| Time away from an HR system or a calendar | One product each. The dates end up in the core |
+| Markdown and other export formats | A format, and not everyone wants findings to leave |
+| Hash identifier, decoder, JWT reader | Handy, not needed |
+| DefectDojo, ATT&CK mapping, calendars | One product or method each |
+| Moving from another reporting tool | Used once |
+
+## What follows from it
+
+- Core never depends on a plugin. All tests of core pass with plugins off.
+- A plugin never gets a private way in. The official ones use the same API,
+  the same limits and the same approval as everybody else's. When one of them
+  needs more, the API grows for all.
+- Removing a plugin never damages the record: comments, tickets, findings and
+  delivered reports stay as they are.

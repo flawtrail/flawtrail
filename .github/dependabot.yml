@@ -1,0 +1,40 @@
+# Security fixes come at once. The rest comes together once a week, after new
+# versions have been out for a few days.
+version: 2
+# Every image in one pull request: what the Dockerfile starts from, what docker-compose.yml
+# and the monitoring run, and the chart, which has to name the same ones (checks.yml).
+multi-ecosystem-groups:
+  images:
+    schedule: { interval: weekly }
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: weekly }
+    cooldown: { default-days: 5 }
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+  - package-ecosystem: docker-compose
+    directory: /
+    patterns: ["*"]
+    multi-ecosystem-group: images
+    cooldown: { default-days: 5 }
+    # A new major version of PostgreSQL can't read the files of the old one, and one of
+    # Node.js is a change to the app. Those are ours to plan, here and below.
+    ignore:
+      - { dependency-name: postgres, update-types: ["version-update:semver-major"] }
+  - package-ecosystem: docker
+    directories: [/, /deploy/chart]
+    patterns: ["*"]
+    multi-ecosystem-group: images
+    cooldown: { default-days: 5 }
+    ignore:
+      - { dependency-name: postgres, update-types: ["version-update:semver-major"] }
+      - { dependency-name: node, update-types: ["version-update:semver-major"] }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    cooldown: { default-days: 5 }
+    groups:
+      actions: { patterns: ["*"] }

@@ -1,0 +1,29 @@
+<script setup lang="ts">
+import { Switch } from "@ark-ui/vue/switch";
+
+withDefaults(defineProps<{ label?: string; /** Its name for screen readers, when there is no label to see. */ ariaLabel?: string; help?: string; disabled?: boolean; size?: "sm" | "md" }>(), { size: "sm" });
+const model = defineModel<boolean>({ default: false });
+</script>
+
+<template>
+  <Switch.Root v-model:checked="model" :disabled="disabled" class="group relative flex items-center justify-between gap-3 data-[disabled]:opacity-50">
+    <span v-if="label || help" class="min-w-0">
+      <Switch.Label class="block text-sm text-ink">{{ label }}</Switch.Label>
+      <span v-if="help" class="block text-xs text-muted">{{ help }}</span>
+    </span>
+    <Switch.Control
+      :class="[
+        'relative inline-flex shrink-0 items-center rounded-full bg-line-strong transition-colors duration-150 data-[state=checked]:bg-accent',
+        size === 'md' ? 'h-5 w-9' : 'h-[18px] w-8',
+      ]"
+    >
+      <Switch.Thumb
+        :class="[
+          'block rounded-full bg-white shadow-[0_1px_2px_rgb(0_0_0/0.25)] transition-transform duration-150 ease-[var(--ease-out-quint)]',
+          size === 'md' ? 'size-4 translate-x-0.5 data-[state=checked]:translate-x-[18px]' : 'size-3.5 translate-x-0.5 data-[state=checked]:translate-x-[16px]',
+        ]"
+      />
+    </Switch.Control>
+    <Switch.HiddenInput :aria-label="label ? undefined : ariaLabel" />
+  </Switch.Root>
+</template>

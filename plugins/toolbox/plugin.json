@@ -1,0 +1,13 @@
+{
+  "id": "toolbox",
+  "name": "Toolbox",
+  "version": "1.0.3",
+  "api": 1,
+  "description": "Names hashes, decodes text step by step and reads JWTs. Everything stays in the browser.",
+  "publisher": "Flawtrail",
+  "license": "MIT",
+  "source": "https://github.com/flawtrail/flawtrail/tree/main/plugins/toolbox",
+  "icon": "wrench",
+  "category": "tools",
+  "views": [{ "id": "toolbox", "title": "Toolbox", "icon": "wrench", "place": "sidebar" }]
+}

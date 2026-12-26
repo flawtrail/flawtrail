@@ -1,0 +1,27 @@
+<main aria-busy="true">
+  <p class="error" id="error" role="alert" hidden></p>
+  <section id="turn" aria-labelledby="turn-title">
+    <div class="head">
+      <h2 id="turn-title">Your turn</h2>
+      <p class="fetched"><span id="fetched" role="status"></span> <button class="small" id="fetch" hidden>Fetch now</button></p>
+    </div>
+    <p class="problem" id="problems" hidden></p>
+    <ul class="card" id="items"><li class="muted">Reading your reports…</li></ul>
+  </section>
+  <section id="reports" aria-labelledby="reports-title" hidden>
+    <div class="head">
+      <h2 id="reports-title">Reports</h2>
+      <div class="switch" id="which" role="group" aria-label="Which reports">
+        <button data-value="open">Open</button>
+        <button data-value="closed">Closed</button>
+        <button data-value="all">All</button>
+      </div>
+      <p id="counts"></p>
+    </div>
+    <div class="card" id="table"></div>
+  </section>
+  <section id="outside" aria-labelledby="outside-title" hidden>
+    <div class="head"><h2 id="outside-title">Not in Flawtrail yet</h2></div>
+    <ul class="card" id="missing"></ul>
+  </section>
+</main>

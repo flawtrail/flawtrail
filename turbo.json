@@ -1,0 +1,78 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "ui": "stream",
+  "globalDependencies": ["tsconfig.base.json"],
+  "globalEnv": ["DATABASE_URL", "NODE_ENV"],
+  "cacheMaxSize": "1GB",
+  "tasks": {
+    // Runs nothing. A task that depends on a package's "transit" runs again when anything
+    // in that package, or in what it depends on, has changed. Name one here for every
+    // package that a task reads without having it in its package.json, or the cache
+    // says "passed" about code that nobody tested.
+    "transit": {
+      "dependsOn": ["^transit"]
+    },
+    "build": {
+      "dependsOn": ["^build"],
+      "outputs": [".output/**", "dist/**", "storybook-static/**"]
+    },
+    "dev": {
+      "cache": false,
+      "persistent": true
+    },
+    "start": {
+      "dependsOn": ["build"],
+      "cache": false,
+      "persistent": true
+    },
+    "@flawtrail/web#build": {
+      "dependsOn": ["^build", "@flawtrail/plugins#build"],
+      "outputs": [".output/**"]
+    },
+    "@flawtrail/web#dev": {
+      "dependsOn": ["@flawtrail/plugins#build"],
+      "cache": false,
+      "persistent": true
+    },
+    "typecheck": {
+      "dependsOn": ["^typecheck"]
+    },
+    "@flawtrail/plugins#typecheck": {
+      "dependsOn": ["^typecheck", "@flawtrail/core#transit"]
+    },
+    "@flawtrail/video#typecheck": {
+      "dependsOn": ["^typecheck", "@flawtrail/website#transit", "@flawtrail/web#transit"]
+    },
+    "@flawtrail/website#typecheck": {
+      "dependsOn": ["^typecheck", "@flawtrail/web#transit", "@flawtrail/video#transit", "@flawtrail/plugins#transit"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/ai/**"]
+    },
+    "@flawtrail/worker#typecheck": {
+      "dependsOn": ["^typecheck"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/apps/web/package.json"]
+    },
+    "test": {
+      "dependsOn": ["transit"],
+      "outputs": []
+    },
+    "@flawtrail/plugin-kit#test": {
+      "dependsOn": ["transit"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/docs/**"],
+      "outputs": []
+    },
+    "@flawtrail/plugins#test": {
+      "dependsOn": ["transit", "@flawtrail/core#transit"],
+      "outputs": []
+    },
+    "@flawtrail/web#test": {
+      "dependsOn": ["transit", "@flawtrail/plugins#transit", "@flawtrail/plugin-host#transit", "@flawtrail/storybook#transit", "@flawtrail/worker#transit"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/docs/**", "$TURBO_ROOT$/ai/**", "$TURBO_ROOT$/.claude-plugin/**"],
+      "outputs": []
+    },
+    "@flawtrail/website#test": {
+      "dependsOn": ["transit", "@flawtrail/plugins#transit"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/docs/**", "$TURBO_ROOT$/ai/**", "$TURBO_ROOT$/*.md"],
+      "outputs": []
+    }
+  }
+}

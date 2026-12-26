@@ -1,0 +1,59 @@
+{
+  "id": "github",
+  "name": "GitHub",
+  "version": "1.1.0",
+  "api": 1,
+  "description": "Links findings to source code and to the pull request that fixes them. For GitHub.com and GitHub Enterprise Server.",
+  "publisher": "Flawtrail",
+  "license": "MIT",
+  "source": "https://github.com/flawtrail/flawtrail/tree/main/plugins/github",
+  "icon": "git-merge",
+  "category": "tools",
+  "permissions": ["read:findings", "read:drafts", "write:remediation"],
+  "hosts": ["api.github.com", "{server}"],
+  "settings": [
+    { "key": "server", "label": "Address of your own server", "type": "url", "placeholder": "https://github.example.com", "help": "Only for GitHub Enterprise Server. Leave it empty for GitHub.com." },
+    { "key": "token", "label": "Token", "type": "secret", "required": true, "hosts": ["api.github.com", "{server}"], "help": "A fine-grained personal access token for the repositories below, with “Contents: Read-only” and “Pull requests: Read-only”, and nothing more." },
+    {
+      "key": "repositories",
+      "label": "Repositories",
+      "type": "textarea",
+      "required": true,
+      "placeholder": "PORTAL = acme/portal",
+      "help": "One on each line. “PORTAL = acme/portal” is only for findings on the system with the key PORTAL. “acme/api” is for all findings, and “acme/*” stands for every repository of acme that has no line of its own. Nothing else can be linked or shown."
+    },
+    { "key": "showCode", "label": "Show code to system owners too", "type": "boolean", "default": false, "help": "Off: only people who can open the engagement in full see the code under a finding. Owners see the link, and GitHub decides whether they may follow it." },
+    { "key": "retest", "label": "Ask for a retest when the fix is merged", "type": "boolean", "default": false, "help": "Once every linked pull request is merged or closed. Without this, the finding offers a button. Merged isn't always deployed, so choose what fits the way you release." },
+    { "key": "hookSecret", "label": "Webhook secret", "type": "secret", "hosts": [], "help": "Only for the webhook. The same long, random text as in GitHub. Without a webhook, Flawtrail looks every 15 minutes." }
+  ],
+  "events": ["retest_failed"],
+  "schedules": [{ "id": "follow", "label": "Look at the pull requests of open findings", "every": "15m" }],
+  "hooks": [{ "id": "changed", "label": "Webhook for GitHub", "help": "Paste it as the payload URL of a webhook in the repository or the organisation, with the content type application/json and only the event “Pull requests”." }],
+  "actions": [
+    { "id": "askRetest", "label": "Ask for a retest", "icon": "repeat", "who": "remediate", "confirm": "The testers get the finding back to verify the fix, with a note that says which pull request was merged." },
+    { "id": "test", "label": "Try the connection to GitHub", "icon": "plug", "places": ["palette"], "who": "edit" }
+  ],
+  "tools": [
+    {
+      "id": "find_links",
+      "title": "Look up linked code and pull requests",
+      "description": "Lists what is linked to a finding on GitHub: the lines of code where it is, commits, and the pull requests that fix it, each with its address. A pull request has a state: open, draft, merged or closed. Use it to find the place in the code before you write or check a fix, and to see whether a fix is merged before you test it again. Merged doesn't always mean deployed. The code itself doesn't come along. With \"problem\", GitHub didn't answer and the states are the last ones known.",
+      "level": "read",
+      "input": [{ "key": "finding", "label": "Finding", "type": "finding", "description": "Whose links to look up." }]
+    },
+    {
+      "id": "link",
+      "title": "Link code or a pull request",
+      "description": "Links a file, a pull request or a commit on GitHub to a finding. Use it when you found the lines that cause the finding, or made a pull request that fixes it. People then see it beside the finding, and are offered a retest when the pull request is merged. Only repositories in the plugin's settings can be linked. It changes nothing on GitHub.",
+      "level": "ask",
+      "button": "Link",
+      "input": [
+        { "key": "finding", "label": "Finding", "type": "finding", "description": "What to link it to." },
+        { "key": "address", "label": "Address on GitHub", "type": "text", "max": 2000, "description": "The full address of a file with its lines (https://github.com/acme/portal/blob/main/src/search.ts#L40-L52), a pull request or a commit." }
+      ]
+    }
+  ],
+  "panels": [{ "id": "merged", "title": "Merged on GitHub", "icon": "git-merge", "place": "finding", "audience": "everyone" }],
+  "views": [{ "id": "links", "title": "GitHub", "icon": "git-merge", "place": "finding", "audience": "everyone" }],
+  "calls": ["links", "code", "add", "remove", "browse"]
+}

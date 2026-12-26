@@ -1,0 +1,193 @@
+{
+  "id": "bounty",
+  "name": "Bug bounty",
+  "version": "1.0.0",
+  "api": 1,
+  "description": "Your reports to HackerOne and Bugcrowd in one place: where each stands, whose turn it is, and what it paid.",
+  "publisher": "Flawtrail",
+  "license": "MIT",
+  "source": "https://github.com/flawtrail/flawtrail/tree/main/plugins/bounty",
+  "icon": "target",
+  "category": "bounty",
+  "permissions": ["read:engagements", "read:findings", "read:drafts", "read:evidence", "write:comments", "write:triage"],
+  "hosts": ["api.hackerone.com", "hacker-api.bugcrowd.com"],
+  "settings": [
+    { "key": "hackeroneUser", "label": "HackerOne username", "type": "text", "placeholder": "aisha", "help": "Yours, as a hacker. Leave both empty if you don't use HackerOne." },
+    { "key": "hackeroneToken", "label": "HackerOne API token", "type": "secret", "hosts": ["api.hackerone.com"], "help": "Make one on HackerOne under User settings, API token." },
+    { "key": "bugcrowdToken", "label": "Bugcrowd API token", "type": "secret", "hosts": ["hacker-api.bugcrowd.com"], "help": "Make one on Bugcrowd under Settings, API credentials. Both parts, with the colon between them." },
+    { "key": "checkAfter", "label": "Days between checks", "type": "number", "default": 14, "min": 1, "max": 365, "help": "An open report that nobody has tried again for this long shows up under Your turn." },
+    { "key": "comments", "label": "Bring what they write into the discussion", "type": "boolean", "default": true, "help": "As internal comments on the finding. Bugcrowd only tells that somebody wrote, and not what." }
+  ],
+  "events": ["created_engagement"],
+  "schedules": [{ "id": "fetch", "label": "Fetch where reports stand", "every": "15m" }],
+  "actions": [
+    { "id": "fetch", "label": "Fetch bug bounty reports", "icon": "refresh-cw", "places": ["palette"], "who": "edit" },
+    { "id": "connect", "label": "Bug bounty programme", "icon": "target", "places": ["engagement"], "who": "edit" },
+    { "id": "bring", "label": "Bring them in", "icon": "download", "who": "edit" },
+    { "id": "handIn", "label": "Hand it in", "icon": "send", "who": "edit" },
+    { "id": "answer", "label": "Write to them", "icon": "message-square", "who": "edit" },
+    { "id": "check", "label": "Record a check", "icon": "circle-check", "who": "edit" },
+    { "id": "record", "label": "It is handed in already", "icon": "link", "who": "edit" },
+    { "id": "update", "label": "Update", "icon": "pencil-line", "who": "edit" }
+  ],
+  "panels": [
+    { "id": "report", "title": "Bug bounty", "icon": "target", "place": "finding", "audience": "team" },
+    { "id": "programme", "title": "Bug bounty", "icon": "target", "place": "engagement", "audience": "team" }
+  ],
+  "widgets": [{ "id": "turn", "title": "Your turn in bug bounty", "about": "Questions to answer, reports to hand in and flaws to check again.", "icon": "target", "column": "main" }],
+  "views": [{ "id": "reports", "title": "Bug bounty", "icon": "target", "place": "sidebar", "about": "What you handed in to which programme, where it stands, and whose turn it is.", "count": "count" }],
+  "calls": ["overview", "count", "fetchNow", "settle"],
+  "tools": [
+    {
+      "id": "next",
+      "title": "See what waits, and for whom",
+      "description": "What has to be done about the bug bounty reports now, the most pressing first: questions from programmes, fixes that don't hold, flaws to check again, findings that are ready to hand in, and things only a person can do. Each one says which tool to use for it. Start here.",
+      "level": "read"
+    },
+    {
+      "id": "list_reports",
+      "title": "See what is handed in, and where it stands",
+      "description": "Findings of the engagements that belong to a bug bounty programme: whether each one is handed in, where it stands there, their rating, the last check of whether it still works, and what it paid.",
+      "level": "read",
+      "input": [
+        { "key": "engagement", "label": "Engagement", "description": "Only this one.", "type": "engagement", "optional": true },
+        { "key": "which", "label": "Which", "description": "Only those. Leave it out for all.", "type": "choice", "options": ["Open", "Closed", "Not handed in"], "optional": true }
+      ]
+    },
+    {
+      "id": "read_report",
+      "title": "Read a report and its conversation",
+      "description": "Everything known about the report of one finding: what the programme wrote (from HackerOne; Bugcrowd's API only tells that somebody wrote), every check, what was prepared, and what is missing. Read it before you write an answer.",
+      "level": "read",
+      "input": [{ "key": "finding", "label": "Finding", "description": "The finding the report is about.", "type": "finding" }]
+    },
+    {
+      "id": "programme",
+      "title": "Read the rules of a programme",
+      "description": "What is in scope and out of scope, what the programme doesn't want, its rewards and its latest news. Read this before you test anything, and stay inside it.",
+      "level": "read",
+      "input": [{ "key": "engagement", "label": "Engagement", "description": "The engagement for the programme.", "type": "engagement" }]
+    },
+    {
+      "id": "connect_programme",
+      "title": "Say which programme an engagement is for",
+      "description": "Ties an engagement to a programme, so that its findings can be handed in there and its reports are followed. Use it once for each engagement. An engagement of the type bug bounty with the programme's own name is tied to it by itself.",
+      "level": "write",
+      "button": "Save",
+      "input": [
+        { "key": "engagement", "label": "Engagement", "description": "The engagement for the programme.", "type": "engagement" },
+        { "key": "platform", "label": "Where it is", "description": "The platform, or \"None\" when the engagement belongs to no programme.", "type": "choice", "options": ["HackerOne", "Bugcrowd", "Somewhere else", "None"] },
+        { "key": "programme", "label": "Programme", "description": "Its handle or the address of its page. For one somewhere else, its name.", "type": "text", "max": 300, "optional": true },
+        { "key": "address", "label": "Address, for one somewhere else", "description": "The page where reports are handed in, for a programme that isn't on HackerOne or Bugcrowd.", "type": "text", "max": 500, "optional": true }
+      ]
+    },
+    {
+      "id": "prepare",
+      "title": "Fill in the platform's form",
+      "description": "Gets a finding ready to be handed in, and says what is still missing. The text is put together from the finding and its evidence, so give one only when the programme needs something else. Fix what is missing in the finding itself, then use this again. Nothing is sent.",
+      "level": "write",
+      "input": [
+        { "key": "finding", "label": "Finding", "description": "The finding to hand in.", "type": "finding" },
+        { "key": "title", "label": "Title", "description": "Leave it out to use the finding's.", "type": "text", "max": 250, "optional": true },
+        { "key": "text", "label": "Text", "description": "Markdown. Leave it out to have it put together from the finding. An empty text goes back to that.", "type": "text", "long": true, "max": 60000, "optional": true },
+        { "key": "impact", "label": "Impact", "description": "What somebody could do with it. HackerOne has a field of its own for this.", "type": "text", "long": true, "max": 20000, "optional": true },
+        { "key": "severity", "label": "Severity", "description": "Leave it out to use the finding's.", "type": "choice", "options": ["Critical", "High", "Medium", "Low", "Info"], "optional": true },
+        { "key": "weakness", "label": "Weakness", "description": "One of the programme's own, by its name.", "type": "text", "max": 200, "optional": true },
+        { "key": "asset", "label": "Asset", "description": "One of the programme's own, by its name.", "type": "text", "max": 500, "optional": true }
+      ]
+    },
+    {
+      "id": "record_check",
+      "title": "Record a check",
+      "description": "Notes that you tried it again just now, and whether it still works. Do it before a report is handed in, every now and then while it is open, and once they say it is fixed. Try it for real first. Add the request and its answer to the finding as evidence.",
+      "level": "write",
+      "button": "Save",
+      "input": [
+        { "key": "finding", "label": "Finding", "description": "The finding you tried again.", "type": "finding" },
+        { "key": "result", "label": "Result", "description": "What you saw.", "type": "choice", "options": ["It still works", "It doesn't work any more"] },
+        { "key": "note", "label": "Note", "description": "What you did and saw, in a sentence or two.", "type": "text", "long": true, "max": 1000, "optional": true }
+      ]
+    },
+    {
+      "id": "left_behind",
+      "title": "Note test data to remove later",
+      "description": "Remembers something that testing left behind at the programme, such as an account, an order or a file, so that it is removed when they are done with it.",
+      "level": "write",
+      "input": [
+        { "key": "engagement", "label": "Engagement", "description": "The engagement for the programme.", "type": "engagement" },
+        { "key": "what", "label": "What", "description": "What to remove, so that it follows \"Remove\": test order 88121.", "type": "text", "max": 150 },
+        { "key": "where", "label": "Where", "description": "Where it is, and how to remove it.", "type": "text", "max": 500, "optional": true },
+        { "key": "finding", "label": "Finding", "description": "The finding it shows. Needed to know when they have seen or fixed it.", "type": "finding", "optional": true },
+        { "key": "until", "label": "When to remove it", "description": "What it waits for.", "type": "choice", "options": ["Now", "When they have seen it", "When it is fixed"] }
+      ]
+    },
+    {
+      "id": "ask_person",
+      "title": "Ask a person for what an agent can't do",
+      "description": "Puts something on the list of whoever looks after the programme: a login, a phone number, a purchase, a decision. Say what you need and why. Carry on with something else meanwhile.",
+      "level": "write",
+      "input": [
+        { "key": "engagement", "label": "Engagement", "description": "The engagement for the programme.", "type": "engagement" },
+        { "key": "what", "label": "What", "description": "What they have to do, as a short sentence that starts with a verb.", "type": "text", "max": 150 },
+        { "key": "why", "label": "Why", "description": "What you need it for.", "type": "text", "max": 500, "optional": true },
+        { "key": "finding", "label": "Finding", "description": "The finding it is about.", "type": "finding", "optional": true }
+      ]
+    },
+    {
+      "id": "done",
+      "title": "Say that something on the list is done",
+      "description": "Takes something off the list of \"next\": what was left behind and is removed now, what a person was asked for, or a message that needs no answer.",
+      "level": "write",
+      "input": [{ "key": "id", "label": "Which", "description": "Its id, from \"next\". Those that start with todo: or read: can be taken off.", "type": "text", "max": 120 }]
+    },
+    {
+      "id": "record_report",
+      "title": "Note what is known about a report",
+      "description": "For a finding that was handed in outside Flawtrail, and for what the platform doesn't tell by itself, such as what Bugcrowd paid. With a number on HackerOne or Bugcrowd the rest is fetched.",
+      "level": "write",
+      "button": "Save",
+      "input": [
+        { "key": "finding", "label": "Finding", "description": "The finding the report is about.", "type": "finding" },
+        { "key": "report", "label": "Number or address of the report", "description": "As the platform shows it.", "type": "text", "max": 500, "optional": true },
+        { "key": "stands", "label": "Where it stands", "description": "Only for a platform that isn't fetched.", "type": "choice", "options": ["New", "Asked for more", "Accepted", "Resolved", "Closed"], "optional": true },
+        { "key": "paid", "label": "Paid in all", "description": "Everything they paid for it so far.", "type": "number", "min": 0, "max": 10000000, "optional": true },
+        { "key": "currency", "label": "Currency", "description": "Three letters, like USD.", "type": "text", "max": 3, "optional": true }
+      ]
+    },
+    {
+      "id": "bring_in",
+      "title": "Bring in reports without a finding",
+      "description": "Makes a finding in triage out of each report on the platform that Flawtrail has none for, 25 at a time. For what was handed in before Flawtrail was used.",
+      "level": "write",
+      "button": "Bring them in",
+      "input": [{ "key": "engagement", "label": "Engagement", "description": "The engagement for the programme.", "type": "engagement" }]
+    },
+    {
+      "id": "hand_in",
+      "title": "Hand in a report",
+      "description": "Asks a person to hand a finding in to its programme. Use prepare first, and record_check: this refuses while something is missing.",
+      "level": "ask",
+      "button": "Hand it in",
+      "input": [
+        { "key": "finding", "label": "Finding", "description": "The finding to hand in.", "type": "finding" },
+        { "key": "title", "label": "Title", "description": "The title of the report.", "type": "text", "max": 250, "filled": true },
+        { "key": "text", "label": "Text", "description": "The report itself, in Markdown.", "type": "text", "long": true, "max": 60000, "filled": true },
+        { "key": "impact", "label": "Impact", "description": "What somebody could do with it.", "type": "text", "long": true, "max": 20000, "optional": true },
+        { "key": "severity", "label": "Severity", "description": "How bad it is.", "type": "choice", "options": ["Critical", "High", "Medium", "Low", "Info"], "filled": true },
+        { "key": "weakness", "label": "Weakness", "description": "One of the programme's own.", "type": "text", "max": 200, "optional": true },
+        { "key": "asset", "label": "Asset", "description": "One of the programme's own.", "type": "text", "max": 500, "optional": true }
+      ]
+    },
+    {
+      "id": "reply",
+      "title": "Write to a programme",
+      "description": "Asks a person to send an answer about a report that is handed in. Read the conversation with read_report first. Answer what they asked, briefly and politely, and never promise anything for the person.",
+      "level": "ask",
+      "button": "Copy and open the report",
+      "input": [
+        { "key": "finding", "label": "Finding", "description": "The finding the report is about.", "type": "finding" },
+        { "key": "text", "label": "Answer", "description": "What to write, in Markdown. The programme reads it.", "type": "text", "long": true, "max": 20000, "filled": true }
+      ]
+    }
+  ]
+}

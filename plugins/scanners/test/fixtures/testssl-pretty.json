@@ -1,0 +1,61 @@
+{
+          "clientProblem1" : [
+                            {
+                                "id"           : "engine_problem",
+                                "severity"     : "WARN",
+                                "finding"      : "No engine or GOST support via engine with your ./bin/openssl.Linux.x86_64"
+                           }
+          ],
+          "Invocation"  : "testssl.sh --jsonfile-pretty scan.json www.example.com",
+          "at"          : "scanner:./bin/openssl.Linux.x86_64",
+          "version"     : "3.2.2 ",
+          "openssl"     : "OpenSSL 1.0.2-bad from Sep  1 14:03:44 2022",
+          "startTime"   : "1772438400",
+          "scanResult"  : [
+          {
+                    "targetHost"      : "www.example.com",
+                    "ip"              : "192.0.2.10",
+                    "port"            : "443",
+                    "rDNS"            : "host-10.example.net.",
+                    "service"         : "HTTP",
+                    "pretest"           : [
+                            {
+                                "id"           : "pre_128cipher",
+                                "severity"     : "INFO",
+                                "finding"      : "No 128 cipher limit bug"
+                           }
+                    ],
+                    "protocols"         : [
+                            {
+                                "id"           : "TLS1_1",
+                                "severity"     : "LOW",
+                                "finding"      : "offered (deprecated)"
+                           },{
+                                "id"           : "TLS1_3",
+                                "severity"     : "OK",
+                                "finding"      : "offered with final"
+                           }
+                    ],
+                    "vulnerabilities"   : [
+                            {
+                                "id"           : "ROBOT",
+                                "severity"     : "HIGH",
+                                "cve"          : "CVE-2017-17382 CVE-2017-17427",
+                                "cwe"          : "CWE-203",
+                                "finding"      : "VULNERABLE"
+                           },{
+                                "id"           : "brandnewattack",
+                                "severity"     : "MEDIUM",
+                                "cwe"          : "CWE-999",
+                                "finding"      : "VULNERABLE"
+                           }
+                    ]
+          },
+          {
+                    "id"           : "scanProblem",
+                    "severity"     : "FATAL",
+                    "finding"      : "Can't connect to '198.51.100.7:443' Make sure a firewall is not between you and your scanning target!"
+          }
+          ],
+                    "scanTime"  : 84
+}

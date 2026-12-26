@@ -1,0 +1,81 @@
+@import "tailwindcss";
+@import "@flawtrail/ui/styles.css";
+
+@source "../../web/app/components/app/FjordLandscape.vue";
+@source "../../../packages/ui/src/components/ProductMark.vue";
+@source "./";
+
+/* A picture is taken of every frame. Whatever moves by itself would be somewhere else each time. */
+.film,
+.film *,
+.film *::before,
+.film *::after {
+  transition: none !important;
+  animation: none !important;
+}
+
+.film {
+  --sk-font-sans: "Inter Variable", sans-serif;
+  --sk-font-display: "Manrope Variable", sans-serif;
+  font-family: var(--sk-font-sans);
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--sk-bg);
+  color: var(--sk-ink);
+  caret-color: transparent;
+}
+.film-big {
+  font-family: var(--sk-font-display);
+  font-weight: 800;
+  letter-spacing: -0.045em;
+  line-height: 1.04;
+}
+
+/* The arrow of this computer, a little larger, because the film is often seen on a phone. */
+.film-hand {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: visible;
+  transform-origin: 1px 1px;
+  filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.35));
+}
+.film-card {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  padding: 0 80px;
+  text-align: center;
+  text-wrap: balance;
+}
+
+/* The pictures for links and networks. */
+.film-end {
+  background: #eeedff;
+}
+.film-shore {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 70%;
+  height: 100%;
+  mask-image: linear-gradient(to right, transparent, rgb(0 0 0 / 0.1) 22%, rgb(0 0 0 / 0.5) 48%, black 80%);
+}
+
+.film-night {
+  background: #1c1d38;
+}
+/* With the words in the middle, or above it: the land is under them, and never behind the name. */
+.film-shore-wide {
+  width: 100%;
+  translate: 0 13%;
+  mask-image: linear-gradient(to bottom, transparent 18%, rgb(0 0 0 / 0.16) 45%, rgb(0 0 0 / 0.75));
+}
+.film-shore-low {
+  width: 100%;
+  height: 47%;
+  mask-image: linear-gradient(to bottom, transparent, black 55%);
+}

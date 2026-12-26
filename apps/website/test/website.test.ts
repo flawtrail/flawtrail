@@ -1,0 +1,288 @@
+import { existsSync, globSync, readFileSync, statSync } from "node:fs";
+import { posix } from "node:path";
+import { fileURLToPath } from "node:url";
+import { THEME_PRESETS, scoreCvss } from "@flawtrail/core";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { AI_TOOLS } from "../app/utils/ai-tools";
+import { type Contributor, type Contributors, saysOf } from "../app/utils/contributors";
+import { IN_NORWEGIAN, isNorwegian, twinOf } from "../app/utils/languages";
+import { DOCS_MCP, askAgent, pageToCopy } from "../app/utils/page-copy";
+import { OWN_SHEETS, PAPER_THEMES, SHEETS } from "../app/utils/paper";
+import { inkOn, mixed, squares, stripes } from "../app/utils/cover-ideas";
+import { DOES, WHEN, wishOf } from "../app/utils/plugin-wish";
+import { search, type Section } from "../app/utils/search";
+import { PLUGIN_IDS, linkFrom } from "../content";
+import { CHANGELOG, GUIDES, pathOf } from "../guides";
+import { NoAnswer, addUp, isPerson, kindOf, plainName, readPeople } from "../scripts/contributors";
+import { securityTxt } from "../server/utils/security-txt";
+import { CHART, COMPANY, HELPERS, LEFT_OUT, REPOSITORIES, SITE } from "../site";
+
+// What the website says about the product, held against the product.
+const here = (path: string) => fileURLToPath(new URL(`../${path}`, import.meta.url));
+const pages = globSync("app/pages/**/*.vue", { cwd: here("") }).map((f) => f.replaceAll("\\", "/"));
+const text = (file: string) => readFileSync(here(file), "utf8");
+const written = [...GUIDES.flatMap((g) => g.guides.map((d) => d.file)), CHANGELOG, ...PLUGIN_IDS.map((id) => `plugins/${id}/README.md`)];
+
+describe("the website", () => {
+  it("tells search engines what it is, on every page, within what they show", () => {
+    expect(SITE.description).toMatch(/^Open source pentest reporting/);
+    expect(SITE.description.length).toBeLessThan(180);
+    // On the page itself, or in what it shows in two languages.
+    for (const f of pages) expect(text(f) + (/^ {2}<(\w+Page) :t=/m.test(text(f)) ? text(`app/components/${/<(\w+Page) :t=/.exec(text(f))![1]}.vue`) : ""), f).toContain("usePage({");
+  });
+
+  it("takes the name of the project from one place", () => {
+    for (const f of globSync("app/**/*.{vue,ts}", { cwd: here("") })) {
+      const said = text(f).replaceAll(/@flawtrail\/[\w-]+/g, "");
+      expect(said, f).not.toMatch(new RegExp(`\\b${SITE.name}\\b`));
+    }
+  });
+
+  it("has every guide the repository has, with a page of its own", () => {
+    const docs = globSync("docs/*.md", { cwd: here("../..") }).map((f) => f.replaceAll("\\", "/"));
+    expect(docs.filter((f) => !written.includes(f))).toEqual([]);
+    for (const f of written) expect(existsSync(here(`../../${f}`)), f).toBe(true);
+    const paths = written.map((f) => pathOf(f));
+    expect(new Set(paths).size).toBe(written.length);
+  });
+
+  it("hands over a page without what only search engines read", () => {
+    const file = '---\ntitle: "Webhooks"\n---\n\n> Index of every page on this site: [llms.txt](x)\n\n[Source code](x)\n\n# Webhooks\n\nA text.\n\n```json\n{"event":"finding.created"}\n```\n\n## Limits\n\nMore.\n\n```json\n{"@context":"https://schema.org"}\n```\n\n## Sitemap\n\nSee the full sitemap.\n';
+    expect(pageToCopy(file, "/docs/webhooks")).toBe(`# Webhooks\n\nA text.\n\n\`\`\`json\n{"event":"finding.created"}\n\`\`\`\n\n## Limits\n\nMore.\n\nFrom ${SITE.url}/docs/webhooks\n`);
+    expect(askAgent("/docs/webhooks", "Webhooks")).toContain(`${SITE.url}/docs/webhooks.md`);
+    expect(DOCS_MCP).toBe(`${SITE.url}/mcp`);
+  });
+
+  it("follows the links in the texts to where they are here, or to the repository", () => {
+    expect(linkFrom("docs/DEMO.md", "OPERATIONS.md#back-up")).toBe("/docs/operations#back-up");
+    expect(linkFrom("SECURITY.md", "docs/PLUGIN-DEVELOPMENT.md")).toBe("/docs/plugin-development");
+    expect(linkFrom("docs/PLUGINS.md", "../plugins/jira/README.md")).toBe("/plugins/jira");
+    expect(linkFrom("docs/PLUGINS.md", "../docker-compose.yml")).toBe(`${SITE.repository}/blob/main/docker-compose.yml`);
+    expect(linkFrom("docs/PLUGINS.md", "#trust")).toBe("#trust");
+    // As Nuxt Content hands them over, without the .md.
+    expect(linkFrom("docs/DEMO.md", "OPERATIONS#back-up")).toBe("/docs/operations#back-up");
+    expect(linkFrom("docs/RELEASING.md", "../CLA")).toBe(`${SITE.repository}/blob/main/CLA.md`);
+    expect(() => linkFrom("docs/DEMO.md", "NOWHERE.md")).toThrow("isn't there");
+    expect(linkFrom("docs/PLUGINS.md", "https://example.com/a.md")).toBe("https://example.com/a.md");
+    // GitHub shows the same files, and there a link needs the file.
+    for (const f of written)
+      for (const [, to] of readFileSync(here(`../../${f}`), "utf8").replaceAll(/```[\s\S]*?```|`[^`\n]*`/g, "").matchAll(/\]\(([^)\s#]+)[^)]*\)/g))
+        if (!/^\w+:/.test(to!)) expect(existsSync(here(`../../${posix.join(posix.dirname(f), to!)}`)), `${f}: ${to}`).toBe(true);
+  });
+
+  it("connects each AI tool as the guide says", () => {
+    const guide = readFileSync(here("../../docs/AGENTS.md"), "utf8").replaceAll("\r\n", "\n");
+    const headings = [...guide.matchAll(/^#+ (.+)$/gm)].map((m) => m[1]!.toLowerCase().replaceAll(" ", "-"));
+    for (const t of AI_TOOLS) {
+      expect(guide, t.name).toContain(t.code);
+      expect(headings, t.name).toContain(t.at);
+    }
+  });
+
+  it("installs the chart from where it is published", () => {
+    expect(readFileSync(here("../../docs/KUBERNETES.md"), "utf8")).toContain(`helm install flawtrail ${CHART} \\`);
+  });
+
+  it("finds sections with every word, headings first", () => {
+    const at = (title: string, text: string): Section => ({ to: `/docs/a#${title}`, title, guide: "Install", text });
+    const all = [at("Update", "Make a backup first."), at("Back up", "Where a backup goes, such as a bucket."), at("A bucket", "It keeps every backup.")];
+    expect(search(all, "bucket").map((f) => f.title)).toEqual(["A bucket", "Back up"]);
+    expect(search(all, "  BACKUP first ").map((f) => f.title)).toEqual(["Update"]);
+    expect(search(all, "install update")[0]!.title).toBe("Update");
+    expect(search(all, "nowhere")).toEqual([]);
+    expect(search(all, " ")).toEqual([]);
+    const long = search([at("Long", `${"word ".repeat(60)}needle ${"word ".repeat(60)}`)], "needle")[0]!.around;
+    expect(long).toMatch(/^\u2026.*needle.*\u2026$/);
+  });
+
+  it("says of a plugin made to order what the official ones ask for to do the same", () => {
+    const asks = (id: string) => JSON.parse(readFileSync(here(`../../plugins/${id}/plugin.json`), "utf8")).permissions as string[];
+    for (const { id: when } of WHEN)
+      for (const [does, like] of [["ticket", "jira"], ["message", "slack"]] as const)
+        for (const need of wishOf({ when, does, where: "" }).needs) expect([...asks(like), ...(when === "delivered" ? asks("slack") : [])], `${when} ${does}: ${need}`).toContain(need);
+    expect(wishOf({ when: "released", does: "ticket", where: " TOPdesk " }).sentence).toBe("When a finding is released, make a ticket in TOPdesk.");
+    for (const d of DOES) expect(wishOf({ when: "released", does: d.id, where: "  " }).place, d.id).toBe(d.where);
+  });
+
+  it("draws a cover for every name and colour", () => {
+    const all = stripes();
+    expect(all[0]!.x).toBe(0);
+    expect(all.at(-1)!.x + all.at(-1)!.width).toBeCloseTo(210);
+    for (const name of ["K", "Nordlys", "Kelpie Security", "Ærlig & Sønner Østfold AS"]) {
+      const { across, cell, letters, dots } = squares(name);
+      expect(across * cell, name).toBeCloseTo(210);
+      expect(dots, name).toHaveLength(7);
+      const places = [...letters, ...dots].map((s) => `${s.x} ${s.y}`);
+      expect(new Set(places).size, name).toBe(places.length);
+      for (const s of [...letters, ...dots]) expect(Math.max(s.x, s.y), name).toBeLessThan(209);
+    }
+    expect(squares("Nordlys").letters.map((l) => l.letter).join("")).toBe("NORDLYS");
+    expect([inkOn("#1b2a5e"), inkOn("#f5c518"), inkOn("#ffffff"), inkOn("#000000")]).toEqual(["#ffffff", "#14141a", "#14141a", "#ffffff"]);
+    expect(mixed("#000000", "#ffffff", 0.5)).toBe("#808080");
+  });
+
+  it("describes the report themes as the app does", () => {
+    for (const t of PAPER_THEMES) expect(t.says, t.key).toBe(THEME_PRESETS.find((p) => p.key === t.key)?.description);
+  });
+
+  it("has every picture it shows", () => {
+    for (const t of PAPER_THEMES) for (const s of SHEETS) expect(existsSync(here(`public/pictures/paper-${t.key}-${s.key}.webp`)), `${t.key} ${s.key}`).toBe(true);
+    for (const s of OWN_SHEETS) expect(existsSync(here(`public/pictures/paper-${s.of}-${s.key}.webp`)), `${s.of} ${s.key}`).toBe(true);
+    for (const f of globSync("app/**/*.vue", { cwd: here("") }))
+      for (const [, name] of text(f).matchAll(/<AppPicture[^>]*\bname="([\w-]+)"/g)) for (const look of ["light", "dark"]) expect(existsSync(here(`public/pictures/${name}-${look}.webp`)), `${name} ${look}`).toBe(true);
+    // A film that takes longer to fetch than to watch helps nobody.
+    expect(statSync(here("public/film/film.mp4")).size).toBeLessThan(8 * 1024 * 1024);
+    for (const f of ["public/film/film.webp", "public/social.png"]) expect(existsSync(here(f)), f).toBe(true);
+  });
+
+  it("says who is behind it on every page, and where somebody finds the agreements", () => {
+    const frame = text("app/layouts/default.vue");
+    for (const part of ["COMPANY.name", "COMPANY.number", '"/privacy"', '"/terms"', '"/data-processing"', '"/about"']) expect(frame, part).toContain(part);
+    expect(COMPANY.number.replaceAll(" ", "")).toMatch(/^\d{9}$/);
+    for (const page of ["terms", "data-processing"]) expect(text(`app/pages/${page}.vue`), page).toMatch(/<PlainPage [^>]*\bagreement>/);
+    expect(HELPERS.every((h) => /Norway|EEA/.test(h.where))).toBe(true);
+  });
+
+  it("has the pages it says are in Norwegian, and says the same there as in English", () => {
+    const file = (path: string) => `app/pages${path.replace(/^\/$|^\/no$/, "$&/index").replace("//", "/")}.vue`;
+    expect(pages.filter((f) => f.startsWith("app/pages/no/")).sort()).toEqual(Object.values(IN_NORWEGIAN).map(file).sort());
+    for (const [english, norwegian] of Object.entries(IN_NORWEGIAN)) {
+      expect(pages, english).toContain(file(english));
+      expect([twinOf(english), twinOf(norwegian)]).toEqual([norwegian, english]);
+    }
+    expect([isNorwegian("/no"), isNorwegian("/no/priser"), isNorwegian("/nothing"), isNorwegian("/")]).toEqual([true, true, false, false]);
+    const [privacy, personvern] = ["/privacy", "/no/personvern"].map((p) => text(file(p)));
+    for (const part of [/<h2 /g, /<p\b/g, /<li>/g, /<strong>/g, /writeTo\(/g, /<NuxtLink /g]) expect(personvern!.match(part)?.length, String(part)).toBe(privacy!.match(part)?.length);
+  });
+
+  it("has every heading its agreements promise in their lists", () => {
+    for (const page of ["privacy", "no/personvern", "terms", "data-processing"]) {
+      const said = text(`app/pages/${page}.vue`);
+      const listed = [...said.matchAll(/\{ id: "([\w-]+)", text: "([^"]+)" \}/g)].map((m) => [m[1], m[2]]);
+      expect([...said.matchAll(/<h2 id="([\w-]+)">([^<]+)<\/h2>/g)].map((m) => [m[1], m[2]]), page).toEqual(listed);
+      expect(listed.length, page).toBeGreaterThan(5);
+    }
+  });
+
+  it("says where to report a security hole, for less than a year", () => {
+    const now = new Date("2027-01-31T10:00:00.123Z");
+    const lines = securityTxt(now).trimEnd().split("\n");
+    const of = (name: string) => lines.filter((l) => l.startsWith(`${name}: `)).map((l) => l.slice(name.length + 2));
+    expect(of("Contact")).toEqual([`${SITE.repository}/security/advisories/new`, `mailto:${SITE.mail}`]);
+    const [expires] = of("Expires");
+    expect(expires).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/);
+    const days = (Date.parse(expires!) - now.getTime()) / 86_400_000;
+    expect(days).toBeGreaterThan(300);
+    expect(days).toBeLessThan(365);
+  });
+
+  it("gives its example finding the score its vector has", async () => {
+    const { findingFor } = await import("../app/demo/story");
+    const { cvss, severity } = findingFor("owner");
+    expect(scoreCvss(cvss!.vector)).toMatchObject({ score: cvss!.score });
+    expect(severity).toBe("critical");
+  });
+});
+
+describe("everybody who helped", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+  const APP = "example/app", MORE = "example/more";
+  const WHERE = [{ name: APP, parts: { app: ["src"], guides: ["docs"] } }, { name: MORE, parts: { themes: ["themes"] } }];
+  const account = (id: number, login: string, type = "User") => ({ id, login, type, node_id: `N${id}` });
+  const [kari, ola, dependabot] = [account(1, "kari"), account(2, "ola-n"), account(3, "dependabot[bot]", "Bot")];
+  /** GitHub, as far as the script asks: by the start of the path. A number is an error. */
+  function github(answers: Record<string, unknown>, headers = {}) {
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", async (url: string) => {
+      const path = url.replace("https://api.github.com", "");
+      asked.push(path);
+      const answer = Object.entries(answers).find(([start]) => path.startsWith(start))?.[1] ?? [];
+      return typeof answer === "number" ? new Response("{}", { status: answer, headers }) : Response.json(answer);
+    });
+    return asked;
+  }
+  const known: Contributor = { id: 2, login: "ola", name: "Ola Nordmann", picture: "2.png", work: { [MORE]: { commits: 4, bugs: 1, parts: ["themes"] } } };
+
+  it("adds up what one person did in all repositories, and leaves tools out", async () => {
+    vi.stubEnv("GITHUB_TOKEN", "a-token");
+    const asked = github({
+      [`/repos/${APP}/contributors`]: [{ ...dependabot, contributions: 90 }, { ...ola, contributions: 3 }, { ...kari, contributions: 2 }],
+      [`/repos/${MORE}/contributors`]: [{ ...kari, contributions: 5 }],
+      [`/repos/${APP}/issues`]: [{ user: ola, state_reason: "completed" }, { user: ola, state_reason: "not_planned" }, { user: kari, state_reason: null, pull_request: {} }, { user: account(4, "per"), state_reason: "completed" }, { user: null, state_reason: "completed" }],
+      [`/repos/${APP}/commits?path=src`]: [{ author: kari }, { author: null }, { author: {} }, { author: dependabot }],
+      [`/repos/${APP}/commits?path=docs`]: [{ author: ola }, { author: kari }],
+      [`/repos/${MORE}/commits?path=themes`]: [{ author: kari }],
+      "/graphql": { data: { nodes: [{ databaseId: 1, name: "Kari Nordmann" }, { databaseId: 2, name: "ola@example.com" }, null] } },
+    });
+    const people = await readPeople(WHERE, []);
+    expect(people.map((p) => [p.login, p.name, saysOf(p)])).toEqual([
+      ["kari", "Kari Nordmann", "7 commits to the app, report themes and the guides"],
+      ["ola-n", undefined, "3 commits to the guides, and 1 solved bug report"],
+      ["per", undefined, "1 solved bug report"],
+    ]);
+    // However many people there are.
+    expect(asked.length).toBeLessThan(10);
+  });
+
+  it("counts nobody who isn't a person, or whose login could be something else", () => {
+    expect(isPerson(kari)).toBe(true);
+    for (const login of ["renovate[bot]", "../../etc", "a/b", "<img src=x>", "javascript:alert(1)", "a b", 'a"b', "", "x".repeat(40), LEFT_OUT[0]!, LEFT_OUT[0]!.toUpperCase()]) expect(isPerson(account(9, login)), login).toBe(false);
+    for (const type of ["Bot", "Organization", "Mannequin"]) expect(isPerson(account(9, "somebody", type)), type).toBe(false);
+    // Pictures are named after it.
+    for (const id of ["1/../../x", 1.5, -1, undefined]) expect(isPerson({ ...kari, id } as never), String(id)).toBe(false);
+    expect(LEFT_OUT).toEqual(LEFT_OUT.map((l) => l.toLowerCase()));
+  });
+
+  it("keeps a name on one line, and never an email address", () => {
+    expect(plainName("  Kari\n\u202eNordmann ")).toBe("Kari Nordmann");
+    expect(plainName("kari@example.com")).toBeUndefined();
+    expect(plainName(" ")).toBeUndefined();
+    expect(plainName(null)).toBeUndefined();
+    expect(plainName("a".repeat(500))).toHaveLength(60);
+  });
+
+  it("keeps what it knows of a repository it can't read", async () => {
+    vi.stubEnv("GITHUB_TOKEN", "");
+    github({ [`/repos/${APP}/contributors`]: [{ ...ola, contributions: 3 }], [`/repos/${MORE}`]: 404 });
+    vi.spyOn(console, "warn").mockImplementationOnce(() => {});
+    const [person, ...others] = await readPeople(WHERE, [known]);
+    expect(others).toEqual([]);
+    // The same account with a new login is the same person.
+    expect(person).toMatchObject({ login: "ola-n", name: "Ola Nordmann", picture: "2.png", work: { [MORE]: known.work[MORE] } });
+    expect(saysOf(person!)).toBe("7 commits to report themes, and 1 solved bug report");
+    // Somebody who asked to be taken off isn't kept.
+    expect(addUp({ [MORE]: undefined }, [{ ...known, login: LEFT_OUT[0]! }])).toEqual([]);
+  });
+
+  it("changes nothing when GitHub doesn't answer", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    for (const [status, headers] of [[500, {}], [403, { "x-ratelimit-remaining": "0" }], [429, {}], [404, {}], [401, {}]] as const) {
+      github({ "/": status }, headers);
+      await expect(readPeople(WHERE, [known]), String(status)).rejects.toThrow(NoAnswer);
+    }
+    vi.stubGlobal("fetch", async () => { throw new TypeError("fetch failed"); });
+    await expect(readPeople(WHERE, [known])).rejects.toThrow(NoAnswer);
+    // Only what it was called, an HTML page.
+    expect(kindOf(Buffer.from("<html>"))).toBeUndefined();
+    vi.restoreAllMocks();
+  });
+
+  it("has a list that fits the page", () => {
+    const { read, people } = JSON.parse(text("contributors.json")) as Contributors;
+    expect(read).toMatch(/^\d{4}-\d\d-\d\d$/);
+    expect(people.length).toBeGreaterThan(0);
+    expect(text("contributors.json")).not.toMatch(/@/);
+    const folders = REPOSITORIES.flatMap((r) => (`https://github.com/${r.name}` === SITE.repository ? Object.values(r.parts).flat() : []));
+    for (const f of folders) expect(existsSync(here(`../../${f}`)), f).toBe(true);
+    for (const p of people) {
+      expect(isPerson({ ...p, type: "User" }), p.login).toBe(true);
+      if (p.picture) {
+        expect(p.picture).toMatch(new RegExp(`^${p.id}\\.(png|jpg|webp)$`));
+        expect(existsSync(here(`public/pictures/contributors/${p.picture}`)), p.picture).toBe(true);
+      }
+    }
+  });
+});

@@ -1,0 +1,67 @@
+{{- $part := dict "root" $ "name" "chromium" "values" .Values.chromium "user" 999 }}
+# Whatever a report or a theme does to Chrome happens in here: no database, no
+# uploads, one secret, and no way out but to web (networkpolicies.yaml).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  {{- include "flawtrail.metadata" $part | nindent 2 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "flawtrail.selector" $part | nindent 6 }}
+  template:
+    metadata:
+      {{- include "flawtrail.podMetadata" $part | nindent 6 }}
+    spec:
+      {{- include "flawtrail.pod" $part | nindent 6 }}
+      containers:
+        - name: chromium
+          image: {{ .Values.chromium.image }}
+          env:
+            - name: TOKEN
+              valueFrom: { secretKeyRef: { name: {{ .Values.secrets.existingSecret }}, key: BROWSERLESS_TOKEN } }
+            - { name: TZ, value: {{ .Values.timezone | quote }} }
+            - { name: CONCURRENT, value: "5" }
+            - { name: QUEUED, value: "20" }
+            - { name: TIMEOUT, value: "240000" }
+            # Chrome doesn't start when it can't write there.
+            - { name: HOME, value: /tmp }
+          ports:
+            - { name: http, containerPort: 3000 }
+          # Also fails when the token is empty: then anyone who can reach it could drive it.
+          startupProbe:
+            exec: &active
+              command: [sh, -c, 'test -n "$TOKEN" && wget -q --spider "http://127.0.0.1:3000/active?token=$TOKEN"']
+            periodSeconds: 3
+            timeoutSeconds: 5
+            failureThreshold: 40
+          readinessProbe:
+            exec: *active
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            exec: *active
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 6
+          {{- include "flawtrail.locked" . | nindent 10 }}
+          resources:
+            {{- toYaml .Values.chromium.resources | nindent 12 }}
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+            - { name: shm, mountPath: /dev/shm }
+      volumes:
+        - { name: tmp, emptyDir: { sizeLimit: 1Gi } }
+        - { name: shm, emptyDir: { medium: Memory, sizeLimit: 512Mi } }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  {{- include "flawtrail.metadata" $part | nindent 2 }}
+spec:
+  selector:
+    {{- include "flawtrail.selector" $part | nindent 4 }}
+  ports:
+    - { name: http, port: 3000, targetPort: http }

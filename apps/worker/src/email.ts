@@ -1,0 +1,227 @@
+import { composeEmail, findingRef, formatDocDate, isEmailKind, isSeverity, type EmailItem, type EmailKind } from "@flawtrail/core";
+import { CheckError, EMAIL_PAUSES, MailError, access, canGetEmail, emailLook, emailProblem, latestBackups, openMail, recordCheck, type Email, type Job, type Prisma, type PrismaClient } from "@flawtrail/db";
+import { log } from "./log";
+import type { Pause } from "./queue";
+
+// Sends one person everything that waits for them in one email. Who hears about
+// what is decided when it happens (packages/db/src/email.ts); here it is asked
+// again, because minutes or hours later somebody may have left, lost a system, or
+// done what the email was about.
+
+export const emailPause: Pause = (attempt) => EMAIL_PAUSES[attempt - 1] ?? EMAIL_PAUSES.at(-1)!;
+
+/** More than anybody reads in one email; the rest comes in the next. */
+const ROWS_MAX = 500;
+/** How often the status page's check signs in to the mail server. */
+const PROBE_EVERY_MS = 10 * 60_000;
+
+const personInclude = { role: access.VIEWER.role, worksFor: access.VIEWER.worksFor } satisfies Prisma.UserInclude;
+type Person = Prisma.UserGetPayload<{ include: typeof personInclude }>;
+
+export async function sendEmails(prisma: PrismaClient, job: Job): Promise<object> {
+  const { userId } = job.payload as { userId: string };
+  const person = await prisma.user.findUnique({ where: { id: userId }, include: personInclude });
+  const rows = await prisma.email.findMany({ where: { userId, status: "queued" }, orderBy: { createdAt: "asc" }, take: ROWS_MAX });
+  if (!person || !rows.length) return { sent: 0 };
+
+  const org = await prisma.orgSettings.findUnique({ where: { id: "org" } });
+  if (!org?.emailEnabled) {
+    // Without its key, a deadline that still counts is told about once email is on again.
+    await prisma.email.updateMany({ where: among(rows, "queued"), data: { status: "skipped", key: null } });
+    return { sent: 0 };
+  }
+
+  let told: Email[] = [];
+  try {
+    const problem = emailProblem(org);
+    if (problem) throw new MailError(problem);
+    const { items, rows: still, moot } = await whatWaits(prisma, person, rows, org.emailDetails);
+    if (moot.length) await prisma.email.updateMany({ where: among(moot, "queued"), data: { status: "skipped", error: null } });
+    if (!items.length) return { sent: 0 };
+
+    const look = emailLook(org);
+    const connection = await openMail(org, look.app);
+    try {
+      await claim(prisma, still);
+      told = still;
+      await connection.send(person.email, composeEmail(items, look));
+    } finally {
+      connection.close();
+    }
+  } catch (e) {
+    const error = e instanceof MailError ? e : new MailError("Something went wrong while preparing it. The worker's log has the details.");
+    if (error !== e) log.error("email error", { job: job.id, error: (e as Error).message });
+    await settle(prisma, job, rows, told, error);
+    if (error.outcome !== "retry") return { sent: 0, failed: told.length };
+    throw error;
+  }
+  await prisma.email.updateMany({ where: among(told, "sending"), data: { status: "sent", error: null } });
+  log.info("email sent", { job: job.id, about: told.length });
+  return { sent: told.length };
+}
+
+const among = (rows: Email[], status: string): Prisma.EmailWhereInput => ({ id: { in: rows.map((r) => r.id) }, status });
+
+/** From here on the rows are never sent again unless the mail server clearly said no. All or none, so two workers can't both send. */
+async function claim(prisma: PrismaClient, rows: Email[]): Promise<void> {
+  await prisma.$transaction(async (tx) => {
+    const { count } = await tx.email.updateMany({ where: among(rows, "queued"), data: { status: "sending", sentAt: new Date() } });
+    if (count !== rows.length) throw new Error("Another worker took these.");
+  });
+}
+
+/** After a failure: given up, or back to waiting. The last attempt gives up on what was there when the attempts began; what came later gets its own. */
+async function settle(prisma: PrismaClient, job: Job, rows: Email[], told: Email[], error: MailError): Promise<void> {
+  if (error.outcome !== "retry") {
+    await prisma.email.updateMany({ where: among(told, "sending"), data: { status: "failed", error: error.message } });
+    return;
+  }
+  const last = job.attempts >= job.maxAttempts;
+  const over = last ? rows.filter((r) => r.createdAt <= job.createdAt) : [];
+  // Only what this worker claimed goes back: what another one is sending right now would be sent twice.
+  await prisma.email.updateMany({ where: { OR: [among(rows, "queued"), among(told, "sending")] }, data: { status: "queued", sentAt: null, error: error.message } });
+  if (over.length) await prisma.email.updateMany({ where: among(over, "queued"), data: { status: "failed" } });
+}
+
+// ── What still waits, and what may be said about it ──
+
+const findingInclude = { engagement: { select: { id: true, code: true } }, system: { select: { id: true, name: true } } } satisfies Prisma.FindingInclude;
+type FindingRow = Prisma.FindingGetPayload<{ include: typeof findingInclude }>;
+interface Seen {
+  finding: FindingRow;
+  may: access.FindingAccess;
+}
+
+const BEING_FIXED = ["open", "in_progress"];
+const date = (d: Date) => formatDocDate(d, "en");
+
+export async function whatWaits(prisma: PrismaClient, person: Person, rows: Email[], details: boolean): Promise<{ items: EmailItem[]; rows: Email[]; moot: Email[] }> {
+  const viewer = access.viewerOf(person);
+  const seen = new Map<string, Seen | null>();
+  async function see(id: string): Promise<Seen | null> {
+    if (!seen.has(id)) {
+      const finding = await prisma.finding.findUnique({ where: { id }, include: findingInclude });
+      const may = finding && (await access.findingAccessFor(prisma, viewer, finding));
+      seen.set(id, may ? { finding, may } : null);
+    }
+    return seen.get(id)!;
+  }
+
+  // Five comments on one finding are one thing to look at.
+  const items = new Map<string, EmailItem>();
+  const still: Email[] = [];
+  const moot: Email[] = [];
+  for (const row of rows) {
+    const { kind } = row;
+    let item: EmailItem | null = null;
+    if (isEmailKind(kind) && canGetEmail(person, kind) && !person.emailOff.includes(kind)) {
+      const data = row.data as { item?: string; thread?: string; due?: string };
+      if (kind === "inbox") item = await reportItem(prisma, viewer, data.item, details);
+      else if (kind === "backup") item = await backupItem(prisma);
+      else {
+        const s = row.findingId ? await see(row.findingId) : null;
+        if (s && stillWaits(kind, s, person.id, data.due) && (kind !== "comment" || (await mayReadThread(prisma, data.thread, s)))) item = findingItem(kind, s, details);
+      }
+    }
+    if (item) {
+      items.set(`${kind} ${item.late ?? false} ${item.path}`, item);
+      still.push(row);
+    } else moot.push(row);
+  }
+  return { items: [...items.values()], rows: still, moot };
+}
+
+function stillWaits(kind: EmailKind, { finding: f, may }: Seen, userId: string, due?: string): boolean {
+  const beingFixed = may.canRemediate && BEING_FIXED.includes(f.status ?? "");
+  switch (kind) {
+    case "released":
+      return beingFixed;
+    case "assigned":
+      return beingFixed && f.fixAssigneeId === userId;
+    case "deadline":
+      return beingFixed && !!f.dueAt && f.dueAt.toISOString() === due;
+    case "retest_result":
+      return may.canRemediate;
+    case "retest_request":
+      return may.canRetest && f.status === "ready_for_retest";
+    case "changes":
+      return may.canEdit && f.state === "changes_requested" && (f.assigneeId ?? f.createdById) === userId;
+    case "review":
+      return may.canReview && f.state === "in_review";
+    case "comment":
+      return may.canComment;
+    case "inbox":
+    case "backup":
+      return false;
+  }
+}
+
+async function mayReadThread(prisma: PrismaClient, id: string | undefined, { finding, may }: Seen): Promise<boolean> {
+  const thread = id ? await prisma.commentThread.findUnique({ where: { id }, select: { findingId: true, visibility: true } }) : null;
+  return thread?.findingId === finding.id && (thread.visibility === "shared" || may.canSeeInternal);
+}
+
+function findingItem(kind: EmailKind, { finding: f, may }: Seen, details: boolean): EmailItem {
+  // People who fix think in systems, people who test in engagements.
+  const testing = kind === "retest_request" || kind === "changes" || kind === "review" || (kind === "comment" && may.view === "full");
+  const inSystem = !testing && !!f.system;
+  const late = kind === "deadline" && f.dueAt! < new Date();
+  const list = new URLSearchParams(inSystem ? { system: f.system!.id } : { engagement: f.engagement.id });
+  if (kind === "changes" || kind === "review") list.set("state", f.state);
+  else if (kind === "comment" || kind === "retest_result") list.set("status", "any");
+  if (kind === "assigned") list.set("scope", "mine");
+  if (late) list.set("overdue", "1");
+
+  let note = "";
+  if (kind === "retest_result") note = f.status === "resolved" ? "Fixed" : "Not fixed yet";
+  else if (f.dueAt && !testing && kind !== "comment") note = late ? `Was due ${date(f.dueAt)}` : `Fix by ${date(f.dueAt)}`;
+  return {
+    kind,
+    late,
+    place: inSystem ? f.system!.name : f.engagement.code,
+    path: `/findings/${f.id}`,
+    allPath: kind === "retest_request" ? "/retests" : `/findings?${list}`,
+    ...(details && isSeverity(f.severity) ? { finding: { ref: f.number ? findingRef(f.number, f.engagement.code) : "", title: f.title, severity: f.severity, note } } : {}),
+  };
+}
+
+async function reportItem(prisma: PrismaClient, viewer: access.Viewer, id: string | undefined, details: boolean): Promise<EmailItem | null> {
+  const r = id ? await prisma.inboxItem.findFirst({ where: { AND: [{ id }, access.inboxScope(viewer)] }, select: { id: true, title: true, severity: true, state: true } }) : null;
+  if (r?.state !== "waiting") return null;
+  return {
+    kind: "inbox",
+    place: "",
+    path: `/inbox?item=${r.id}`,
+    allPath: "/inbox",
+    ...(details && isSeverity(r.severity) ? { finding: { ref: "", title: r.title, severity: r.severity, note: "" } } : {}),
+  };
+}
+
+/** Only while it is so: the next one may have worked. */
+async function backupItem(prisma: PrismaClient): Promise<EmailItem | null> {
+  const { last } = await latestBackups(prisma);
+  return last && (last.status === "failed" || last.missing) ? { kind: "backup", place: "", path: "/settings/backups", allPath: "/settings/backups" } : null;
+}
+
+// ── For the status page ──
+
+let probe = { settings: "", at: 0, error: "" };
+
+/** Whether the mail server lets us in. It is asked now and then, and at once after the settings changed. No reading while email is off. */
+export async function checkEmail(prisma: PrismaClient): Promise<void> {
+  const org = await prisma.orgSettings.findUnique({ where: { id: "org" } });
+  if (!org?.emailEnabled) return;
+  await recordCheck(prisma, "email", async () => {
+    const problem = emailProblem(org);
+    if (problem) throw new CheckError(problem);
+    const settings = JSON.stringify([org.smtpHost, org.smtpPort, org.smtpSecurity, org.smtpUser, org.smtpPassword]);
+    if (probe.settings !== settings || Date.now() - probe.at > PROBE_EVERY_MS) {
+      const error = await openMail(org, "").then(
+        (c) => (c.close(), ""),
+        (e) => (e instanceof MailError ? e.message : "It didn't answer."),
+      );
+      probe = { settings, at: Date.now(), error };
+    }
+    if (probe.error) throw new CheckError(probe.error);
+  });
+}

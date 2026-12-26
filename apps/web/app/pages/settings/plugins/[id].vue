@@ -1,0 +1,196 @@
+<script setup lang="ts">
+import { Button, Dialog, Notice, StatusMark, Switch, toast } from "@flawtrail/ui";
+
+// One installed plugin: its settings, what it may do, what it did lately and
+// its versions.
+
+const route = useRoute();
+const id = computed(() => String(route.params.id));
+const { data, error, refresh } = await useFetch<PluginDetail>(() => `/api/plugins/${id.value}`);
+if (error.value) throw createError({ statusCode: error.value.statusCode ?? 404, statusMessage: error.value.statusMessage ?? "That plugin isn't installed." });
+const p = computed(() => data.value!);
+useHead(() => ({ title: `${p.value.name} · Plugins` }));
+const { load: loadUi } = usePlugins();
+const reload = () => Promise.all([refresh(), loadUi(true)]);
+const state = computed(() => pluginState(p.value));
+
+async function setEnabled(enabled: boolean) {
+  await api(`/api/plugins/${p.value.id}`, { method: "PATCH", body: { enabled } }).then(() => toast.success(`${p.value.name} is ${enabled ? "on" : "off"}`)).catch(() => undefined);
+  await reload();
+}
+async function setAgentTools(agentTools: boolean) {
+  await api(`/api/plugins/${p.value.id}`, { method: "PATCH", body: { agentTools } }).then(() => toast.success(agentTools ? "AI agents can use it" : "AI agents can't use it any more")).catch(() => undefined);
+  await reload();
+}
+async function copyAddress(address: string) {
+  try {
+    await navigator.clipboard.writeText(address);
+    toast.success("Address copied");
+  } catch {
+    toast.error("Couldn't copy", { description: "Select the text and copy it by hand." });
+  }
+}
+
+const busy = ref(false);
+const renewing = ref(false);
+async function renewAddress() {
+  busy.value = true;
+  try {
+    await api(`/api/plugins/${p.value.id}/address`, { method: "POST" });
+    await refresh();
+    renewing.value = false;
+    toast.success("New addresses made");
+  } finally {
+    busy.value = false;
+  }
+}
+
+// ── Versions ──
+const goingBack = ref<PluginDetail["versions"][number] | null>(null);
+const backAbout = ref<PluginAbout | null>(null);
+async function look(v: PluginDetail["versions"][number]) {
+  backAbout.value = await api(`/api/plugins/${p.value.id}/versions/${v.id}`);
+  goingBack.value = v;
+}
+async function goBack() {
+  busy.value = true;
+  try {
+    const a = backAbout.value!;
+    await api(`/api/plugins/${p.value.id}/version`, { method: "POST", body: { versionId: goingBack.value!.id, approved: { permissions: a.permissions.map((x) => x.key), hosts: a.hosts, tools: a.tools.map((t) => t.key) } } });
+    toast.success(`${p.value.name} is now version ${goingBack.value!.version}`);
+    goingBack.value = null;
+    await reload();
+  } finally {
+    busy.value = false;
+  }
+}
+
+// ── Remove ──
+const removing = ref(false);
+async function remove() {
+  busy.value = true;
+  try {
+    await api(`/api/plugins/${p.value.id}`, { method: "DELETE" });
+    toast.success(`Removed ${p.value.name}`);
+    await loadUi(true);
+    await navigateTo("/settings/plugins");
+  } finally {
+    busy.value = false;
+  }
+}
+</script>
+
+<template>
+  <PageBody v-if="data" width="xl">
+    <LinkButton to="/settings/plugins" variant="ghost" size="sm" icon="chevron-left" class="-ml-3 mb-2">Plugins</LinkButton>
+    <header class="mb-6 flex flex-wrap items-start gap-4">
+      <PluginIcon :plugin="p" :size="48" />
+      <div class="min-w-0 flex-1">
+        <h1 class="font-display text-[1.625rem] font-extrabold leading-tight tracking-[-0.04em] text-ink">{{ p.name }}</h1>
+        <p class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">Version {{ p.version }}<template v-if="p.publisher">, {{ p.repository ? "says it's by" : "by" }} {{ p.publisher }}</template> <PluginTrust :trust="p.trust" /></p>
+        <p class="mt-2 max-w-3xl text-sm leading-relaxed text-ink-2">{{ p.description }}</p>
+      </div>
+      <div class="flex items-center gap-3 pt-1">
+        <StatusMark :tone="state.tone" :label="state.label" />
+        <Switch :model-value="p.enabled" :disabled="!!p.missing.length" size="md" :aria-label="`${p.name} on`" @update:model-value="setEnabled" />
+      </div>
+    </header>
+
+    <Notice v-if="p.stopped || p.missing.length" :tone="p.stopped ? 'danger' : 'warning'" icon="circle-alert" size="md" class="mb-5" role="status">
+      {{ p.stopped || `Fill in ${p.missing.join(", ")} to turn it on.` }}
+      <template v-if="p.stopped && p.update">
+        <!-- Without the old file nobody can tell where its secrets were meant to go, so those aren't kept. -->
+        <NuxtLink :to="{ path: '/settings/plugins', query: { get: p.id } }" class="font-medium text-accent hover:underline">Install version {{ p.update.version }}</NuxtLink>{{ p.about ? "." : ". Its settings stay, but its tokens and other secrets have to be filled in again." }}
+      </template>
+    </Notice>
+
+    <PluginUntrusted v-if="p.repository" title="Untrusted: nobody checked this plugin" class="mb-5">
+      <p>It comes from <strong class="font-semibold text-ink">{{ shortAddress(p.repository) }}</strong>. Whoever controls that repository decides what each new version does, and you get one only when you allow it. Turn the plugin off if you no longer know who that is.</p>
+    </PluginUntrusted>
+
+    <div class="grid items-start gap-x-5 @4xl/page:grid-cols-[minmax(0,1fr)_21rem]">
+      <div class="min-w-0">
+        <SettingsSection v-if="p.fields.length" title="Settings" description="Used by the plugin for everyone here.">
+          <PluginFields :plugin="p" @saved="reload" />
+        </SettingsSection>
+
+        <SettingsSection v-if="p.hooks.length" title="Incoming calls" description="Addresses for another system to call. Whoever knows one can call it, so treat it as a secret.">
+          <div v-for="h in p.hooks" :key="h.id">
+            <p class="text-sm font-medium text-ink">{{ h.label }}</p>
+            <p v-if="h.help" class="text-xs text-muted">{{ h.help }}</p>
+            <div class="mt-1.5 flex items-center gap-1">
+              <code class="sk-input flex min-w-0 flex-1 items-center truncate font-mono text-xs select-all">{{ h.address }}</code>
+              <Button variant="secondary" size="sm" icon="copy" @click="copyAddress(h.address)">Copy</Button>
+            </div>
+          </div>
+          <Button variant="secondary" size="sm" icon="refresh-cw" class="w-fit" @click="renewing = true">Make new addresses</Button>
+        </SettingsSection>
+
+        <SettingsSection v-if="p.about?.readme.trim()" title="From its author" stacked>
+          <PluginReadme :readme="p.about.readme" :images="p.about.images" />
+        </SettingsSection>
+
+        <SettingsSection title="Latest runs" description="For finding out why something didn't happen. Panels and checks are only kept when they fail or say something." stacked>
+          <PluginRuns :plugin-id="p.id" />
+        </SettingsSection>
+      </div>
+
+      <div class="min-w-0">
+        <SettingsSection v-if="p.about" title="What it may do" description="As you allowed it when this version was installed." stacked>
+          <PluginAbout :about="p.about" />
+        </SettingsSection>
+
+        <SettingsSection v-if="p.about?.tools.length" title="AI agents" description="An agent reaches the engagements it is on, with this as without it." stacked>
+          <Switch :model-value="p.agentTools" label="Agents may use this plugin" @update:model-value="setAgentTools" />
+        </SettingsSection>
+
+        <SettingsSection v-if="p.about" title="Details" stacked>
+          <PluginFacts :about="p.about" :repository="p.repository" />
+        </SettingsSection>
+
+        <SettingsSection title="Versions" stacked description="Nothing updates by itself. The last ten versions you used are kept.">
+          <ul class="divide-y divide-line border-y border-line">
+            <li v-for="v in p.versions" :key="v.id" class="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5 text-sm">
+              <span class="font-medium text-ink">{{ v.version }}</span>
+              <PluginTrust :trust="v.trust" />
+              <span class="min-w-0 flex-1 text-xs text-muted">Installed {{ formatDate(v.createdAt, { day: "numeric", month: "short", year: "numeric" }) }}</span>
+              <span v-if="v.current" class="text-xs font-medium text-success">In use</span>
+              <Button v-else size="sm" variant="ghost" @click="look(v)">Use this one</Button>
+            </li>
+          </ul>
+        </SettingsSection>
+
+        <SettingsSection title="Remove" description="Takes away its settings, secrets and everything it stored. What it wrote in findings, comments and notes stays, and so do delivered reports." stacked>
+          <div><Button variant="secondary" icon="trash-2" class="text-danger" @click="removing = true">Remove {{ p.name }}</Button></div>
+        </SettingsSection>
+      </div>
+    </div>
+
+    <Dialog :open="!!goingBack" :title="`Use version ${goingBack?.version}`" size="lg" @update:open="(v) => !v && (goingBack = null)">
+      <div v-if="backAbout" class="flex flex-col gap-5">
+        <PluginUntrusted v-if="backAbout.trust === 'untrusted'" title="Untrusted: nobody checked this version" />
+        <PluginAbout :about="backAbout" :fresh="backAbout.fresh" />
+      </div>
+      <template #footer>
+        <Button variant="ghost" @click="goingBack = null">Cancel</Button>
+        <Button variant="primary" :loading="busy" @click="goBack">Allow and change version</Button>
+      </template>
+    </Dialog>
+
+    <Dialog v-model:open="renewing" title="Make new addresses?" size="sm">
+      <p class="text-sm text-ink-2">The addresses above stop working at once. Give the new ones to every system that calls {{ p.name }}.</p>
+      <template #footer>
+        <Button variant="ghost" @click="renewing = false">Cancel</Button>
+        <Button variant="primary" :loading="busy" @click="renewAddress">Make new addresses</Button>
+      </template>
+    </Dialog>
+
+    <Dialog v-model:open="removing" :title="`Remove ${p.name}?`" size="sm">
+      <p class="text-sm text-ink-2">Its settings, secrets and stored data are deleted. This can't be undone.</p>
+      <template #footer>
+        <Button variant="ghost" @click="removing = false">Keep it</Button>
+        <Button variant="danger" :loading="busy" @click="remove">Remove plugin</Button>
+      </template>
+    </Dialog>
+  </PageBody>
+</template>

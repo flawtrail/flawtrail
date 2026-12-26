@@ -1,0 +1,154 @@
+import { CORE_TOOL_WORDS } from "@flawtrail/plugin-kit";
+import { describe, expect, it, vi } from "vitest";
+import {
+  AgentInputError,
+  JSONRPC,
+  MCP_INPUTS,
+  MCP_PROTOCOL_VERSIONS,
+  MCP_TOOLS,
+  MCP_WRITE_TOOLS,
+  agentFindingSchema,
+  agentNarrative,
+  cleanCwe,
+  decodeAgentImage,
+  handleMcpPayload,
+  httpUrls,
+  importedNarrative,
+  isMcpTool,
+  mcpToolText,
+  mergeAffectedLists,
+  parseMcpBody,
+  unknownTool,
+  type McpContext,
+} from "../server/utils/agent-tools";
+
+// The agent protocol without the database: MCP JSON-RPC dispatch, the input
+// schemas agents see, and the conversions applied to what they send.
+
+const ctx = (over: Partial<McpContext> = {}): McpContext => ({ listTools: async () => MCP_TOOLS, callTool: vi.fn(async (name) => (isMcpTool(name) ? mcpToolText({ ok: true }) : Promise.reject(unknownTool(name)))), ...over });
+const call = (method: string, params?: unknown, id: number | string = 1) => ({ jsonrpc: "2.0", id, method, ...(params === undefined ? {} : { params }) });
+
+describe("MCP dispatch", () => {
+  it("negotiates the protocol version", async () => {
+    const r = (await handleMcpPayload(call("initialize", { protocolVersion: "2025-03-26", capabilities: {}, clientInfo: { name: "t", version: "1" } }), ctx())) as { result: Record<string, unknown> };
+    expect(r.result.protocolVersion).toBe("2025-03-26");
+    expect(r.result.capabilities).toEqual({ tools: { listChanged: false } });
+    expect((r.result.serverInfo as { name: string }).name).toBe("flawtrail");
+    expect(String(r.result.instructions)).toMatch(/scope/);
+
+    const latest = (await handleMcpPayload(call("initialize", { protocolVersion: "1999-01-01" }), ctx())) as { result: { protocolVersion: string } };
+    expect(latest.result.protocolVersion).toBe(MCP_PROTOCOL_VERSIONS[0]);
+  });
+
+  it("lists every tool with an object input schema", async () => {
+    const r = (await handleMcpPayload(call("tools/list"), ctx())) as { result: { tools: typeof MCP_TOOLS } };
+    expect(r.result.tools.map((t) => t.name).sort()).toEqual(["add_evidence", "get_engagement", "import_scan", "list_engagements", "list_findings", "list_my_reports", "list_my_requests", "log_note", "report_to_inbox", "submit_finding"]);
+    for (const t of r.result.tools) {
+      expect(t.inputSchema.type).toBe("object");
+      expect(t.description.length).toBeGreaterThan(40);
+    }
+    const submit = r.result.tools.find((t) => t.name === "submit_finding")!;
+    expect(submit.inputSchema.required).toEqual(expect.arrayContaining(["engagementId", "title"]));
+    expect(Object.keys(submit.inputSchema.properties as object)).toEqual(expect.arrayContaining(["evidence", "fingerprint", "cvssVector", "steps"]));
+    expect(submit.annotations.readOnlyHint).toBe(false);
+    expect(r.result.tools.find((t) => t.name === "get_engagement")!.annotations.readOnlyHint).toBe(true);
+  });
+
+  it("starts every tool with a word that plugins can't start theirs with", () => {
+    expect(MCP_TOOLS.filter((t) => !CORE_TOOL_WORDS.has(t.name.split("_")[0]!)).map((t) => t.name)).toEqual([]);
+  });
+
+  it("marks exactly the writing tools", () => {
+    expect([...MCP_WRITE_TOOLS].sort()).toEqual(["add_evidence", "import_scan", "log_note", "report_to_inbox", "submit_finding"]);
+  });
+
+  it("passes tool calls through with their arguments", async () => {
+    const c = ctx();
+    const r = (await handleMcpPayload(call("tools/call", { name: "get_engagement", arguments: { engagementId: "e1" } }), c)) as { result: { content: { text: string }[] } };
+    expect(c.callTool).toHaveBeenCalledWith("get_engagement", { engagementId: "e1" });
+    expect(JSON.parse(r.result.content[0]!.text)).toEqual({ ok: true });
+  });
+
+  it("answers protocol errors with JSON-RPC codes", async () => {
+    const unknownTool = (await handleMcpPayload(call("tools/call", { name: "rm_rf" }), ctx())) as { error: { code: number } };
+    expect(unknownTool.error.code).toBe(JSONRPC.INVALID_PARAMS);
+    const unknownMethod = (await handleMcpPayload(call("resources/list"), ctx())) as { error: { code: number } };
+    expect(unknownMethod.error.code).toBe(JSONRPC.METHOD_NOT_FOUND);
+    const bad = (await handleMcpPayload({ id: 3, method: "ping" }, ctx())) as { error: { code: number } };
+    expect(bad.error.code).toBe(JSONRPC.INVALID_REQUEST);
+    const parse = parseMcpBody("{nope");
+    expect(parse.ok).toBe(false);
+    expect(!parse.ok && (parse.response as { error: { code: number } }).error.code).toBe(JSONRPC.PARSE);
+  });
+
+  it("doesn't answer notifications and client responses", async () => {
+    expect(await handleMcpPayload({ jsonrpc: "2.0", method: "notifications/initialized" }, ctx())).toBeNull();
+    expect(await handleMcpPayload({ jsonrpc: "2.0", id: 9, result: {} }, ctx())).toBeNull();
+  });
+
+  it("handles batches", async () => {
+    const out = (await handleMcpPayload([{ jsonrpc: "2.0", method: "notifications/initialized" }, call("ping", undefined, "a"), call("ping", undefined, "b")], ctx())) as { id: string }[];
+    expect(out.map((r) => r.id)).toEqual(["a", "b"]);
+    expect(await handleMcpPayload([{ jsonrpc: "2.0", method: "notifications/initialized" }], ctx())).toBeNull();
+    expect(((await handleMcpPayload([], ctx())) as { error: { code: number } }).error.code).toBe(JSONRPC.INVALID_REQUEST);
+  });
+
+  it("turns an unexpected failure into an internal error", async () => {
+    const r = (await handleMcpPayload(call("tools/call", { name: "list_engagements", arguments: {} }), ctx({ callTool: async () => Promise.reject(new Error("db down")) }))) as { error: { code: number; message: string } };
+    expect(r.error.code).toBe(JSONRPC.INTERNAL);
+    expect(r.error.message).not.toMatch(/db down/);
+  });
+});
+
+describe("agent input", () => {
+  it("fills in defaults and caps evidence", () => {
+    const f = agentFindingSchema.parse({ title: "  IDOR on orders  " });
+    expect(f).toMatchObject({ title: "IDOR on orders", affected: [], references: [], evidence: [] });
+    const ev = { kind: "text", body: "x" };
+    expect(agentFindingSchema.safeParse({ title: "x", evidence: Array(11).fill(ev) }).success).toBe(false);
+    expect(agentFindingSchema.safeParse({ title: "" }).success).toBe(false);
+    expect(MCP_INPUTS.submit_finding.safeParse({ title: "x" }).success).toBe(false);
+  });
+
+  it("turns plain text into a document", () => {
+    const d = agentNarrative("First paragraph\nsame paragraph\n\n- one\n- two", "steps")!;
+    expect(d.type).toBe("doc");
+    expect(d.content!.map((n) => n.type)).toEqual(["paragraph", "bulletList"]);
+    expect(agentNarrative("   ", "steps")).toBeNull();
+    expect(agentNarrative(null, "steps")).toBeNull();
+  });
+
+  it("checks documents against the editor schema", () => {
+    const ok = agentNarrative({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Hi" }] }] }, "impact");
+    expect(ok?.content?.[0]?.type).toBe("paragraph");
+    expect(() => agentNarrative({ type: "doc", content: [{ type: "marquee" }] }, "impact")).toThrow(AgentInputError);
+  });
+
+  it("rebuilds scanner documents the editor can't take", () => {
+    const d = importedNarrative({ type: "doc", content: [{ type: "marquee", content: [{ type: "text", text: "Still readable" }] }] });
+    expect(JSON.stringify(d)).toContain("Still readable");
+    expect(importedNarrative(null)).toBeNull();
+  });
+
+  it("merges affected assets without duplicates", () => {
+    expect(mergeAffectedLists(["https://a/x"], [" https://a/x ", "https://a/y", "https://a/y"])).toEqual({ list: ["https://a/x", "https://a/y"], added: 1 });
+    expect(mergeAffectedLists(["a"], ["b", "c", "d"], 2)).toEqual({ list: ["a", "b"], added: 1 });
+    expect(mergeAffectedLists([], ["", "  "])).toEqual({ list: [], added: 0 });
+  });
+
+  it("normalises CWE ids and references", () => {
+    expect(cleanCwe("CWE-639")).toBe("639");
+    expect(cleanCwe(79)).toBe("79");
+    expect(cleanCwe("cwe639")).toBe("639");
+    expect(cleanCwe("XSS")).toBe("");
+    expect(httpUrls(["https://owasp.org/x", "javascript:alert(1)", "not a url", "https://owasp.org/x", "ftp://x"])).toEqual(["https://owasp.org/x"]);
+  });
+
+  it("decodes screenshots and refuses junk", () => {
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
+    expect(decodeAgentImage(`data:image/png;base64,${png.toString("base64")}`)).toEqual(png);
+    expect(decodeAgentImage(png.toString("base64"))).toEqual(png);
+    expect(() => decodeAgentImage("not base64!")).toThrow(AgentInputError);
+    expect(() => decodeAgentImage(Buffer.alloc(9 * 1024 * 1024).toString("base64"))).toThrow(/larger/);
+  });
+});

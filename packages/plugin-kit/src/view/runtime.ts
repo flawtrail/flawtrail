@@ -1,0 +1,70 @@
+// Put into every plugin screen by Flawtrail, before the plugin's own script.
+// Connects the screen to the page around it over a private message channel.
+// Text rather than a file, so every bundler carries it along unchanged.
+export const VIEW_RUNTIME = /* js */ String.raw`(() => {
+  "use strict";
+  // The browser's content policy has no say over these, and they reach other machines.
+  for (const name of ["RTCPeerConnection", "webkitRTCPeerConnection", "mozRTCPeerConnection", "RTCIceTransport", "WebTransport"])
+    Object.defineProperty(globalThis, name, { value: undefined, writable: false, configurable: false });
+  let port;
+  let next = 1;
+  const waiting = new Map();
+  const ask = async (type, data) => {
+    await ready;
+    return new Promise((resolve, reject) => {
+      const id = next++;
+      waiting.set(id, { resolve, reject });
+      port.postMessage({ type, id, ...data });
+    });
+  };
+  const theme = ({ dark, colors }) => {
+    const root = document.documentElement;
+    root.style.colorScheme = dark ? "dark" : "light";
+    root.dataset.theme = dark ? "dark" : "light";
+    for (const [name, value] of Object.entries(colors)) root.style.setProperty(name, value);
+  };
+  // The page hands over its typeface: a screen can't fetch one.
+  const typeface = async (data) => {
+    const face = await new FontFace("Flawtrail", data, { weight: "100 900" }).load();
+    document.fonts.clear();
+    document.fonts.add(face);
+  };
+
+  const ready = new Promise((resolve) => {
+    addEventListener("message", function first(e) {
+      if (e.source !== parent || e.data?.flawtrail !== 1 || !e.ports[0]) return;
+      removeEventListener("message", first);
+      port = e.ports[0];
+      port.onmessage = ({ data }) => {
+        if (data.type === "theme") return theme(data.theme);
+        if (data.type === "typeface") return void typeface(data.data).catch(() => undefined);
+        const w = waiting.get(data.id);
+        if (!w) return;
+        waiting.delete(data.id);
+        if (data.error) w.reject(new Error(data.error));
+        else w.resolve(data.value);
+      };
+      theme(e.data.theme);
+      const height = () => port.postMessage({ type: "height", height: Math.ceil(document.documentElement.getBoundingClientRect().height) });
+      new ResizeObserver(height).observe(document.documentElement);
+      height();
+      resolve(e.data.context);
+    });
+  });
+
+  Object.defineProperty(globalThis, "flawtrail", {
+    value: Object.freeze({
+      ready,
+      call: (name, input) => ask("call", { name, input: input === undefined ? null : JSON.parse(JSON.stringify(input)) }),
+      toast: (message, tone = "success") => void ask("toast", { message: String(message), tone }).catch(() => undefined),
+      open: (href) => void ask("open", { href: String(href) }).catch(() => undefined),
+      assign: ({ engagement = "", person = "" } = {}) => ask("assign", { engagement: String(engagement), person: String(person) }),
+      timeAway: () => ask("timeAway", {}),
+      review: (o) => ask("review", JSON.parse(JSON.stringify(o ?? {}))),
+      changed: () => void ask("changed", {}).catch(() => undefined),
+      copy: (text) => ask("copy", { text: String(text) }),
+      download: (fileName, text) => ask("download", { fileName: String(fileName), text: String(text) }),
+    }),
+  });
+  parent.postMessage({ flawtrail: 1, type: "hello" }, "*");
+})();`;

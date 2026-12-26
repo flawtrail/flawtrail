@@ -1,0 +1,433 @@
+import type { Flawtrail, FlawtrailError, PluginDefinition } from "@flawtrail/plugin-kit";
+import { PlatformError } from "../../shared/src/api.ts";
+import { readable } from "../../shared/src/bounty.ts";
+import { line } from "../../shared/src/text.ts";
+import { blank, connect, type Fetched, ONCE, platformOf, refresh } from "./collect.ts";
+import { type Filled, filesLeft, prepare, type Prepared } from "./form.ts";
+import { addCheck, addTodo, type Form, type Kept, programmeOf, readKept, readRow, type Report, type Row, settle, type Unfiled, type Until, UNTILS } from "./kept.ts";
+import { formOf, isOpen, placed, placeOf, type Platform, type PlatformId, PLATFORMS, type Programme, type Stand } from "./platform.ts";
+import { brokenFix, type Choice, DAYS_BETWEEN_CHECKS, type Kind, standing, turn } from "./turn.ts";
+import { ago, date, quote, SEVERITIES, type Severity, sum } from "./words.ts";
+
+// What agents can use, and what people see before something is sent. Nothing
+// leaves Flawtrail before a person has read it: hand_in and reply only run
+// after their yes.
+
+export const choiceOf = (flawtrail: Flawtrail): Choice => ({ now: new Date().toISOString(), checkAfter: Number(flawtrail.settings.checkAfter) || DAYS_BETWEEN_CHECKS });
+const who = (flawtrail: Flawtrail) => flawtrail.person?.name ?? flawtrail.organisation;
+
+/** For agents: which tool helps with what. */
+const HOW: Record<Kind, string> = {
+  send: "A person has to say yes to this. There is nothing for you to do.",
+  answer: "Read it with bounty_read_report, then use bounty_reply.",
+  broken: "Use bounty_reply.",
+  fix: "Try it again for real, then use bounty_record_check.",
+  handIn: "Use bounty_hand_in.",
+  read: "Read it with bounty_read_report. Use bounty_reply if it needs an answer, or else bounty_done with this id.",
+  ask: "Only a person can do this.",
+  remove: "Remove it there, then use bounty_done with this id.",
+  check: "Try it again for real, then use bounty_record_check.",
+};
+const NEXT = 50;
+/** Messages of a conversation, and how much of each. */
+const TALK = 30;
+const TALK_LONGEST = 4_000;
+const RULES_LONGEST = 20_000;
+const ASSETS = 100;
+const AT_ONCE = 25;
+
+const WHERE: Record<string, PlatformId | null> = { HackerOne: "hackerone", Bugcrowd: "bugcrowd", "Somewhere else": "other", None: null };
+const STANDS: Record<string, { word: string; stand: Stand }> = {
+  New: { word: "New", stand: "new" },
+  "Asked for more": { word: "Asked for more", stand: "asked" },
+  Accepted: { word: "Accepted", stand: "accepted" },
+  Resolved: { word: "Resolved", stand: "resolved" },
+  Closed: { word: "Closed", stand: "closed" },
+};
+const CHECKED = { "It still works": true, "It doesn't work any more": false } as const;
+const levelOf = (word: string | undefined): Severity | undefined => (Object.keys(SEVERITIES) as Severity[]).find((s) => SEVERITIES[s] === word);
+
+async function rowOf(flawtrail: Flawtrail, finding: string) {
+  const row = await readRow(flawtrail, finding);
+  if (!row) throw new Error("Its engagement isn't tied to a bug bounty programme yet. Do that first, with Bug bounty programme on the engagement (bounty_connect_programme).");
+  return row;
+}
+/** The programme's name with its report: "HackerOne 2900104". A long id is shortened, as Bugcrowd does itself. */
+export const nameOfReport = ({ platform, id }: Pick<Report, "platform" | "id">): string => {
+  const where = platform === "other" ? "Report" : PLATFORMS[platform];
+  return id ? `${where} ${id.length > 20 ? id.slice(0, 8) : id}` : where;
+};
+
+const tell = (r: Row, choice: Choice) => {
+  const { word, line } = standing(r, choice);
+  const check = r.checks[0];
+  return {
+    finding: r.finding.id,
+    title: r.finding.title,
+    severity: r.finding.severity,
+    engagement: r.finding.engagement.code,
+    programme: placed(r.programme),
+    stands: word,
+    turn: line,
+    ...(r.report && { report: nameOfReport(r.report), link: r.report.href || undefined, handedIn: r.report.handedIn.at.slice(0, 10), theySay: r.report.rating?.word, paid: sum(r.report.paid) || undefined }),
+    ...(!r.report && r.form?.missing.length && { missing: r.form.missing }),
+    lastCheck: check ? { at: check.at, works: check.works } : null,
+  };
+};
+
+// ── Handing in ──
+
+async function readyFor(flawtrail: Flawtrail, finding: string, given: Partial<Record<keyof Filled, string>> = {}) {
+  const row = await rowOf(flawtrail, finding);
+  if (row.report) throw new Error(`This is handed in already, as ${nameOfReport(row.report)}.`);
+  const { now, checkAfter } = choiceOf(flawtrail);
+  const [detail, platform, unsure] = await Promise.all([flawtrail.findings.get(finding), platformOf(flawtrail, row.programme.platform), flawtrail.storage.get<{ at: string }>("unsure", { finding })]);
+  if (unsure) throw new Error(`${placeOf(row.programme)} didn't answer when this was sent, ${ago(unsure.at, now)}. Flawtrail looks whether it arrived the next time it fetches, so that it isn't handed in twice. Try again in a quarter of an hour.`);
+  const prepared = await prepare(flawtrail, { finding: detail, programme: row.programme, form: row.form, checks: row.checks, platform, given, checkAfter, now });
+  return { row, platform, prepared };
+}
+/** For a tool: only what was given. */
+const given = ({ title, text, impact, severity, weakness, asset }: Record<string, string | undefined>): Partial<Record<keyof Filled, string>> =>
+  Object.fromEntries(Object.entries({ title, text, impact, severity: levelOf(severity), weakness, asset }).filter(([, v]) => v !== undefined));
+
+async function handIn(flawtrail: Flawtrail, input: Record<string, string | undefined> & { finding: string }) {
+  const { finding } = input;
+  const { row, platform, prepared } = await readyFor(flawtrail, finding, given(input));
+  const { form, chosen, files } = prepared;
+  const { programme } = row;
+  const at = { finding };
+  const handedIn = { at: new Date().toISOString(), by: who(flawtrail) };
+  // Their list may have the title from here, so it is found again by that.
+  const remember = async (report: Partial<Report>) => {
+    await flawtrail.storage.set("sent", form.title, at);
+    await flawtrail.storage.set("report", { ...blank(programme.platform), handedIn, since: handedIn.at, ...report } satisfies Report, at);
+  };
+
+  if (!platform?.handIn) {
+    await remember({ href: programme.platform === "other" ? programme.href : "" });
+    return { message: programme.platform === "bugcrowd" && platform ? "Noted. Flawtrail finds it on Bugcrowd within 15 minutes and follows it from then on." : "Noted. Record what they answer here, too." };
+  }
+  if (input.weakness && !chosen.weakness) throw new Error(`“${line(input.weakness, 80)}” isn't one of their weaknesses. ${prepared.weaknesses.length ? `Some that are: ${prepared.weaknesses.slice(0, 8).join(", ")}.` : "Leave it empty."}`);
+  if (input.asset && !chosen.asset) throw new Error(`“${line(input.asset, 80)}” isn't in their scope. ${prepared.assets.length ? `What is: ${prepared.assets.slice(0, 8).join(", ")}.` : "Leave it empty."}`);
+  // Two people can say yes at the same moment.
+  if (!(await flawtrail.storage.add("sending", handedIn, { ...at, ttl: 300 }))) throw new Error("This is being handed in right now. Look again in a minute.");
+  let sent: { id: string; href: string };
+  try {
+    sent = await platform.handIn({ programme, title: form.title, text: form.text, impact: form.impact, severity: form.severity, ...chosen });
+  } catch (e) {
+    // Without an answer it may have arrived all the same. Sending it again could make two of it.
+    if (!(e instanceof PlatformError ? e.status >= 500 : (e as FlawtrailError).code === "network")) {
+      await flawtrail.storage.delete("sending", at);
+      throw e;
+    }
+    await flawtrail.storage.set("sent", form.title, at);
+    await flawtrail.storage.set("unsure", { at: handedIn.at, platform: programme.platform }, at);
+    await flawtrail.schedules.start("fetch");
+    throw new Error(`${placeOf(programme)} didn't answer, so nobody knows whether it arrived. Flawtrail looks for it the next time it fetches. Don't hand it in again before that.`);
+  }
+  await remember(sent);
+  await flawtrail.storage.delete("sending", at);
+  if (files) await addTodo(flawtrail, { what: `Add ${filesLeft(files)} to ${nameOfReport({ platform: programme.platform, id: sent.id })}`, why: `${placeOf(programme)} takes only text from Flawtrail.`, by: "", at: handedIn.at, until: null }, at);
+  return { message: `Handed in as ${nameOfReport({ platform: programme.platform, id: sent.id })}.${files ? ` Now add ${filesLeft(files)} there.` : ""}`, href: sent.href };
+}
+
+const notesOf = ({ missing, notes, files }: Prepared, programme: Programme, byHand: boolean) =>
+  [
+    ...(missing.length ? [{ tone: "warning" as const, text: missing.join(" ") }] : []),
+    ...notes,
+    ...(files ? [{ tone: "info" as const, text: `Only text goes along. Add ${filesLeft(files)} of the finding on ${placeOf(programme)} yourself.` }] : []),
+    ...(byHand ? [{ tone: "info" as const, text: `${programme.platform === "bugcrowd" ? "Bugcrowd takes no reports from other programs yet, so you" : "You"} hand it in yourself: the button copies the text and opens their form. The title and the rest can be copied one by one.` }] : []),
+  ].slice(0, 5);
+
+// ── Reports that are there already ──
+
+/** The conversation goes on where it is: neither platform takes an answer from a program. */
+async function reply(flawtrail: Flawtrail, { finding, text }: { finding: string; text: string }) {
+  const { report, programme, ours } = await rowOf(flawtrail, finding);
+  if (!report) throw new Error("This isn't handed in yet, so there is nobody to answer.");
+  const now = new Date().toISOString();
+  await flawtrail.storage.set("ours", { ...ours, answered: now }, { finding });
+  // HackerOne shows it with the next fetch. Of the others this is the only copy.
+  if (programme.platform !== "hackerone") await flawtrail.comments.add(finding, readable(text).slice(0, 9_500).toWellFormed(), { visibility: "internal", thread: `${programme.platform}:${report.id || finding}`, key: `answer:${now}`, from: `${who(flawtrail)}, to ${programme.name}`.slice(0, 100), at: now });
+  return { message: `Noted. It's ${programme.name}'s turn now.` };
+}
+
+async function recordReport(flawtrail: Flawtrail, input: { finding: string; report?: string; stands?: string; paid?: number; currency?: string }) {
+  const { finding } = input;
+  const row = await rowOf(flawtrail, finding);
+  const { programme } = row;
+  const now = new Date().toISOString();
+  const report: Report = { ...(row.report ?? { ...blank(programme.platform), since: now, handedIn: { at: now, by: who(flawtrail) } }) };
+  const currency = (input.currency || "USD").toUpperCase();
+  if (!/^[A-Z]{3}$/.test(currency)) throw new Error("Write the currency with three letters, like USD.");
+  if (input.paid !== undefined && input.paid !== report.paid.reduce((all, p) => all + p.amount, 0)) report.paid = input.paid ? [{ amount: input.paid, currency, at: now }] : [];
+
+  const name = (input.report ?? "").trim();
+  const id = name.replace(/[?#].*$/, "").split("/").filter(Boolean).at(-1)?.replace(/^#/, "") ?? "";
+  const platform = await platformOf(flawtrail, programme.platform);
+  if (id && platform) {
+    const found = await platform.get(id);
+    if (!found) throw new Error(`${placeOf(programme)} has no report ${line(id, 60)} that this account handed in.`);
+    if (found.programme.id && found.programme.id !== programme.id) throw new Error(`That report went to ${found.programme.name || "another programme"}, and this engagement is for ${programme.name}.`);
+    const taken = (await flawtrail.storage.list<Report>("report")).find((r) => r.finding !== finding && r.value.platform === programme.platform && r.value.id === found.id);
+    if (taken) throw new Error("Another finding belongs to that report already.");
+    // When it was handed in is for the platform to say.
+    await refresh(flawtrail, platform, { finding, report: { ...report, id: found.id, ...(row.report ? {} : { handedIn: { at: found.sent, by: "" } }) } }, null, { ...ONCE });
+    return { message: `Saved. Flawtrail follows ${nameOfReport({ platform: programme.platform, id: found.id })} from now on.` };
+  }
+  const { word, stand } = STANDS[input.stands ?? ""] ?? report;
+  const href = URL.parse(name)?.protocol === "https:" ? name : report.href;
+  await flawtrail.storage.set("report", { ...report, id: id || report.id, href, word, stand, closed: isOpen(stand) ? "" : report.closed || now } satisfies Report, { finding });
+  return { message: "Saved." };
+}
+
+async function bringIn(flawtrail: Flawtrail, engagement: string) {
+  const unfiled = await flawtrail.storage.get<Unfiled>("unfiled", { engagement });
+  const platform = unfiled && (await platformOf(flawtrail, unfiled.programme.platform));
+  if (!platform || !unfiled.reports.length) throw new Error("Every report that Flawtrail knows of has a finding already.");
+  const room = { ...ONCE };
+  const [now, later] = [unfiled.reports.slice(0, AT_ONCE), unfiled.reports.slice(AT_ONCE)];
+  let added = 0;
+  for (const r of now) {
+    const found = await platform.get(r.id);
+    if (!found) continue;
+    const { description, impact, severity, cwe, cvss, affected } = found.text;
+    const { findings } = await flawtrail.triage.add(
+      engagement,
+      [{ rule: r.id, title: r.title, severity: severity ?? r.rating?.severity ?? "info", cvss: cvss || undefined, cwe: cwe || undefined, affected, description: readable(description) || `Handed in on ${PLATFORMS[platform.id]}, which doesn’t give the text to other programs. Copy it from there: ${r.href}`, impact: readable(impact), references: [r.href] }],
+      { source: PLATFORMS[platform.id] },
+    );
+    if (!findings[0]) continue;
+    await refresh(flawtrail, platform, { finding: findings[0], report: { ...blank(platform.id), id: r.id } }, null, room);
+    added++;
+  }
+  if (later.length) await flawtrail.storage.set("unfiled", { ...unfiled, reports: later } satisfies Unfiled, { engagement });
+  else await flawtrail.storage.delete("unfiled", { engagement });
+  return { message: `${added} ${added === 1 ? "report is" : "reports are"} in triage now.${later.length ? ` ${later.length} more are left.` : ""}`, href: `/engagements/${engagement}/triage` };
+}
+
+/** The programme that people meant, checked where that can be done. */
+async function programmeFor(flawtrail: Flawtrail, platform: PlatformId, { programme = "", address = "" }: { programme?: string; address?: string }): Promise<Programme> {
+  const name = programme.trim() || address.trim();
+  if (!name) throw new Error(platform === "other" ? "Write what the programme is called." : "Write the programme's handle, or paste the address of its page.");
+  if (platform === "other") {
+    const href = address.trim() || (URL.parse(name)?.protocol === "https:" ? name : "");
+    if (href && URL.parse(href)?.protocol !== "https:") throw new Error("The address has to start with https://.");
+    return { platform, id: name.toLowerCase(), name: line(programme.trim() || URL.parse(href)?.hostname || name, 100), href };
+  }
+  const connected = await platformOf(flawtrail, platform);
+  if (!connected) throw new Error(`Flawtrail has no token for ${PLATFORMS[platform]} yet. An administrator adds it in Settings → Plugins → Bug bounty. Without one, choose Somewhere else and paste the address of the form.`);
+  const found = await connected.programme(name);
+  if (!found) throw new Error(`${PLATFORMS[platform]} has no programme “${line(name, 80)}” that your account can see.`);
+  return found;
+}
+
+const talkOf = (messages: { at: string; from: string; ours: boolean; text: string }[]) => messages.slice(-TALK).map(({ at, from, ours, text }) => ({ at, from, ours, text: text.length > TALK_LONGEST ? `${text.slice(0, TALK_LONGEST).toWellFormed()} [cut]` : text || "[not shown by the platform]" }));
+
+const WHICH: Record<string, (r: Row) => boolean> = { Open: (r) => !!r.report && isOpen(r.report.stand), Closed: (r) => !!r.report && !isOpen(r.report.stand), "Not handed in": (r) => !r.report };
+
+export const tools: PluginDefinition["tools"] = {
+  async next(_input, flawtrail) {
+    const [kept, fetched] = await Promise.all([readKept(flawtrail), flawtrail.storage.get<Fetched>("fetched")]);
+    if (!kept.programmes.length) return { waiting: [], note: "No engagement you are on belongs to a bug bounty programme yet. Use bounty_connect_programme." };
+    const choice = choiceOf(flawtrail);
+    const items = turn(kept, choice);
+    return {
+      waiting: items.slice(0, NEXT).map(({ id, kind, title, text, finding, engagement }) => ({ id, what: title, about: text, finding: finding ?? undefined, engagement, how: HOW[kind] })),
+      ...(items.length > NEXT && { more: items.length - NEXT }),
+      notReady: kept.rows.filter((r) => !r.report && r.form?.missing.length).slice(0, NEXT).map((r) => ({ finding: r.finding.id, title: r.finding.title, missing: r.form!.missing })),
+      withoutFinding: kept.unfiled.map(({ engagement, name, count }) => ({ engagement, programme: name, reports: count, how: "bounty_bring_in makes findings out of them." })),
+      fetched: fetched?.at ?? null,
+      ...(fetched?.problems.length && { problems: fetched.problems }),
+    };
+  },
+
+  async list_reports({ engagement, which }: { engagement?: string; which?: string }, flawtrail) {
+    const kept = await readKept(flawtrail, { engagement });
+    const choice = choiceOf(flawtrail);
+    const rows = kept.rows.filter(WHICH[which ?? ""] ?? (() => true));
+    return { reports: rows.slice(0, 200).map((r) => tell(r, choice)), all: rows.length };
+  },
+
+  async read_report({ finding }: { finding: string }, flawtrail) {
+    const row = await rowOf(flawtrail, finding);
+    const { report, programme, checks, form } = row;
+    const platform = report?.id ? await platformOf(flawtrail, programme.platform) : null;
+    const live = platform && (await platform.get(report!.id));
+    return {
+      ...tell(row, choiceOf(flawtrail)),
+      conversation: talkOf(live ? live.messages : report?.theirs ? [{ ...report.theirs, ours: false }] : []),
+      checks: checks.slice(0, 10),
+      waitingForYes: row.asked.map(({ tool, input }) => ({ tool: `bounty_${tool}`, input })),
+      ...(!report && form && { prepared: form }),
+    };
+  },
+
+  async programme({ engagement }: { engagement: string }, flawtrail) {
+    const programme = await programmeOf(flawtrail, engagement);
+    if (!programme) throw new Error("This engagement isn't tied to a programme yet. Use bounty_connect_programme.");
+    const platform = await platformOf(flawtrail, programme.platform);
+    const about = { programme: placed(programme), address: programme.href };
+    if (!platform) return { ...about, note: "Flawtrail can't read the rules of this programme. Read them on its page, or ask a person for them." };
+    const rules = await platform.rules(programme);
+    const short = ({ name, kind, note, pays }: (typeof rules.inside)[number]) => ({ name, kind, ...(note && { note: line(note, 400) }), ...(pays && { pays }) });
+    return {
+      ...about,
+      state: rules.state,
+      inScope: rules.inside.slice(0, ASSETS).map(short),
+      ...(rules.inside.length > ASSETS && { moreInScope: rules.inside.length - ASSETS }),
+      outOfScope: rules.outside.slice(0, ASSETS).map(short),
+      ...(rules.exceptions.length && { notWanted: rules.exceptions.slice(0, ASSETS) }),
+      rules: rules.text.length > RULES_LONGEST ? `${rules.text.slice(0, RULES_LONGEST).toWellFormed()} [cut, the rest is on its page]` : rules.text,
+      ...(rules.news.length && { news: rules.news.map((n) => ({ ...n, text: line(n.text, 1_000) })) }),
+    };
+  },
+
+  async connect_programme({ engagement, platform: where, ...given }: { engagement: string; platform: string; programme?: string; address?: string }, flawtrail) {
+    const at = { engagement };
+    const platform = WHERE[where] ?? null;
+    if (!platform) {
+      await Promise.all([flawtrail.storage.delete("programme", at), flawtrail.storage.delete("unfiled", at), flawtrail.storage.set("apart", true, at)]);
+      return { message: "Saved. This engagement belongs to no programme." };
+    }
+    const programme = await programmeFor(flawtrail, platform, given);
+    await Promise.all([flawtrail.storage.set("programme", programme, at), flawtrail.storage.delete("apart", at)]);
+    if (platform !== "other") await flawtrail.schedules.start("fetch");
+    return { message: `This engagement is for ${placed(programme)} now.` };
+  },
+
+  async prepare({ finding, ...input }: { finding: string } & Record<string, string | undefined>, flawtrail) {
+    const row = await rowOf(flawtrail, finding);
+    const filled = given(input);
+    // An empty one goes back to what the finding says.
+    const form = Object.fromEntries(Object.entries({ ...row.form, ...filled }).filter(([, v]) => v !== "")) as Partial<Form>;
+    const { prepared } = await readyFor(flawtrail, finding, form as Partial<Record<keyof Filled, string>>);
+    const { missing, notes, assets, weaknesses } = prepared;
+    await flawtrail.storage.set("form", { ...form, at: new Date().toISOString(), by: who(flawtrail), missing } satisfies Form, { finding });
+    await flawtrail.storage.set("missing", { missing }, { finding });
+    const { text, ...rest } = prepared.form;
+    return {
+      ready: !missing.length,
+      missing,
+      notes: notes.map((n) => n.text),
+      form: { ...rest, text: form.text ? "As you gave it." : text.length > TALK_LONGEST ? `${text.slice(0, TALK_LONGEST).toWellFormed()} [cut here, but not in the report]` : text },
+      ...(assets.length && { theirAssets: assets }),
+      ...(weaknesses.length && { theirWeaknesses: weaknesses }),
+      next: missing.length ? "Put what is missing into the finding, then use this again." : "Use bounty_hand_in to ask a person.",
+    };
+  },
+
+  async record_check({ finding, result, note = "" }: { finding: string; result: keyof typeof CHECKED; note?: string }, flawtrail) {
+    const row = await rowOf(flawtrail, finding);
+    const check = { at: new Date().toISOString(), by: who(flawtrail), works: CHECKED[result], note };
+    await addCheck(flawtrail, finding, check);
+    const broken = brokenFix({ ...row, checks: [check] });
+    return { message: broken ? `Saved. The fix doesn't hold, so ${row.programme.name} should hear about it.` : "Saved." };
+  },
+
+  async left_behind({ engagement, finding, what, where = "", until }: { engagement: string; finding?: string; what: string; where?: string; until: string }, flawtrail) {
+    const wait = (Object.keys(UNTILS) as Until[]).find((u) => UNTILS[u] === until)!;
+    if (!(await programmeOf(flawtrail, engagement))) throw new Error("This engagement isn't tied to a programme yet. Use bounty_connect_programme.");
+    if (wait !== "now" && !finding) throw new Error("Say which finding it shows, or nobody knows when they have seen it.");
+    await addTodo(flawtrail, { what, why: where, by: who(flawtrail), at: new Date().toISOString(), until: wait }, finding ? { finding } : { engagement });
+    return { message: "Noted. It shows up under Your turn when it can go." };
+  },
+
+  async ask_person({ engagement, finding, what, why = "" }: { engagement: string; finding?: string; what: string; why?: string }, flawtrail) {
+    if (!(await programmeOf(flawtrail, engagement))) throw new Error("This engagement isn't tied to a programme yet. Use bounty_connect_programme.");
+    await addTodo(flawtrail, { what, why, by: who(flawtrail), at: new Date().toISOString(), until: null }, finding ? { finding } : { engagement });
+    return { message: "Asked. It is on their list now." };
+  },
+
+  async done({ id }: { id: string }, flawtrail) {
+    if (!(await settle(flawtrail, id, true))) throw new Error("There is nothing with that id that can be taken off. Get the ids with bounty_next.");
+    return { message: "Taken off the list." };
+  },
+
+  record_report: (input, flawtrail) => recordReport(flawtrail, input),
+  bring_in: ({ engagement }: { engagement: string }, flawtrail) => bringIn(flawtrail, engagement),
+  hand_in: (input, flawtrail) => handIn(flawtrail, input),
+  reply: (input, flawtrail) => reply(flawtrail, input),
+};
+
+export const reviews: PluginDefinition["reviews"] = {
+  async hand_in(input: Record<string, string | undefined> & { finding: string }, flawtrail) {
+    const { row, platform, prepared } = await readyFor(flawtrail, input.finding, given(input));
+    const { form, missing } = prepared;
+    if (missing.length && flawtrail.person?.agent) throw new Error(`Not ready yet. ${missing.join(" ")} Put it into the finding, or use bounty_prepare.`);
+    const { programme } = row;
+    const byHand = !platform?.handIn;
+    return {
+      input: { ...form, finding: input.finding, severity: SEVERITIES[form.severity] },
+      button: byHand ? `Copy and open ${programme.platform === "other" ? "their form" : placeOf(programme)}` : `Send to ${placeOf(programme)}`,
+      notes: notesOf(prepared, programme, byHand),
+      ...(byHand && formOf(programme) && { byHand: { copy: "text", open: formOf(programme) } }),
+    };
+  },
+
+  async reply({ finding, text }: { finding: string; text?: string }, flawtrail) {
+    const row = await rowOf(flawtrail, finding);
+    const { report, programme } = row;
+    if (!report) throw new Error("This isn't handed in yet, so there is nobody to answer.");
+    const { now } = choiceOf(flawtrail);
+    const broken = brokenFix(row);
+    const suggested = broken ? `I tested this again on ${date(broken.at, now)}, and it still works.${broken.note ? ` ${broken.note}` : ""}` : undefined;
+    if (!text && !suggested && flawtrail.person?.agent) throw new Error("Write the answer in text.");
+    const open = report.href || programme.href;
+    return {
+      input: { finding, ...((text ?? suggested) !== undefined && { text: text ?? suggested! }) },
+      button: open ? `Copy and open ${programme.platform === "other" ? "their page" : placeOf(programme)}` : "It's sent",
+      notes: [
+        ...(report.theirs ? [{ tone: "neutral" as const, text: `${report.theirs.from} wrote ${ago(report.theirs.at, now)}: ${quote(report.theirs.text, 900)}` }] : []),
+        ...(open && programme.platform !== "other" ? [{ tone: "info" as const, text: `${placeOf(programme)} takes no answers from other programs. The button copies this and opens the report, and you paste it there.` }] : []),
+      ],
+      ...(open && { byHand: { copy: "text", open } }),
+    };
+  },
+
+  async record_check({ finding }: { finding: string }, flawtrail) {
+    const { checks } = await rowOf(flawtrail, finding);
+    const last = checks[0];
+    return { notes: last ? [{ tone: "neutral", text: `${last.by} saw it ${last.works ? "work" : "gone"} ${ago(last.at, new Date().toISOString())}.${last.note ? ` ${quote(last.note, 400)}` : ""}` }] : [] };
+  },
+
+  async connect_programme(input: { engagement: string; platform?: string; programme?: string; address?: string }, flawtrail) {
+    const [known, { platforms }] = await Promise.all([programmeOf(flawtrail, input.engagement), connect(flawtrail)]);
+    const where = known ? Object.keys(WHERE).find((w) => WHERE[w] === known.platform) : platforms.length === 1 ? PLATFORMS[platforms[0]!.id] : undefined;
+    const filled = known ? { platform: where!, programme: known.platform === "other" ? known.name : known.href, ...(known.platform === "other" && { address: known.href }) } : { ...(where && { platform: where }) };
+    return {
+      input: { ...filled, ...Object.fromEntries(Object.entries(input).filter(([, v]) => v !== undefined)) },
+      notes: platforms.length ? [] : [{ tone: "info", text: "There is no token for HackerOne or Bugcrowd yet, so nothing is fetched. An administrator adds one in Settings → Plugins → Bug bounty." }],
+    };
+  },
+
+  async record_report(input: { finding: string }, flawtrail) {
+    const { report, programme } = await rowOf(flawtrail, input.finding);
+    const followed = !!(await platformOf(flawtrail, programme.platform));
+    const paid = report?.paid.reduce((all, p) => all + p.amount, 0);
+    return {
+      input: { ...(report && { report: report.href || report.id, stands: Object.keys(STANDS).find((s) => STANDS[s]!.stand === report.stand) ?? "New", ...(paid && { paid, currency: report.paid[0]!.currency }) }), ...input },
+      notes: followed ? [{ tone: "info", text: `Flawtrail gets where it stands from ${placeOf(programme)}, once it knows the number.${programme.platform === "bugcrowd" ? " Bugcrowd doesn’t tell what it paid, so fill that in here." : ""}` }] : [],
+    };
+  },
+
+  async bring_in({ engagement }: { engagement: string }, flawtrail) {
+    const unfiled = await flawtrail.storage.get<Unfiled>("unfiled", { engagement });
+    const reports = unfiled?.reports ?? [];
+    if (!reports.length) throw new Error("Every report that Flawtrail knows of has a finding already.");
+    const shown = reports.slice(0, 10).map((r) => quote(r.title, 70));
+    return { input: { engagement }, notes: [{ tone: "neutral", text: `${reports.length === 1 ? "One report" : `${reports.length} reports`} at ${unfiled!.programme.name} without a finding: ${shown.join(", ")}${reports.length > shown.length ? ` and ${reports.length - shown.length} more` : ""}. ${reports.length > AT_ONCE ? `The first ${AT_ONCE} go` : reports.length === 1 ? "It goes" : "They go"} to triage, where you accept each one.` }] };
+  },
+};
+
+/** Numbers for the top of the list. */
+export function counts({ rows }: Pick<Kept, "rows">, now: string) {
+  const reports = rows.flatMap((r) => (r.report ? [r.report] : []));
+  const year = now.slice(0, 4);
+  return {
+    open: reports.filter((r) => isOpen(r.stand)).length,
+    accepted: reports.filter((r) => r.stand === "accepted").length,
+    paid: sum(reports.flatMap((r) => r.paid).filter((p) => p.at.startsWith(year))),
+    paidEver: sum(reports.flatMap((r) => r.paid)),
+  };
+}

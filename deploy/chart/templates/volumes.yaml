@@ -1,0 +1,20 @@
+{{- range $name, $what := dict "uploads" .Values.uploads "backups" .Values.backup }}
+{{- if and (eq $what.type "volume") (not $what.volume.existingClaim) }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  {{- include "flawtrail.metadata" (dict "root" $ "name" $name) | nindent 2 }}
+  annotations:
+    # Uninstalling, or going over to a bucket, doesn't delete evidence. The second
+    # says it to Argo CD.
+    helm.sh/resource-policy: keep
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  accessModes: [{{ $what.volume.accessMode }}]
+  {{- with $what.volume.storageClass }}
+  storageClassName: {{ . }}
+  {{- end }}
+  resources: { requests: { storage: {{ $what.volume.size }} } }
+{{- end }}
+{{- end }}

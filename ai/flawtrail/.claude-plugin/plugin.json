@@ -1,0 +1,21 @@
+{
+  "name": "flawtrail",
+  "displayName": "Flawtrail",
+  "description": "Test in an engagement, hunt for bug bounty programmes, and write plugins for Flawtrail.",
+  "author": { "name": "Flawtrail", "url": "https://github.com/flawtrail" },
+  "homepage": "https://github.com/flawtrail/flawtrail/blob/main/docs/AGENTS.md",
+  "repository": "https://github.com/flawtrail/flawtrail",
+  "license": "MIT",
+  "keywords": ["pentest", "security", "reporting"],
+  "userConfig": {
+    "address": {
+      "type": "string",
+      "title": "Address of your Flawtrail",
+      "description": "Copy it from Flawtrail: Your account, Connected apps. It ends in /api/mcp.",
+      "required": true
+    }
+  },
+  "mcpServers": {
+    "flawtrail": { "type": "http", "url": "${user_config.address}" }
+  }
+}

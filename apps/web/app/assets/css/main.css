@@ -1,0 +1,234 @@
+@import "tailwindcss";
+@import "@flawtrail/ui/styles.css";
+@import "@flawtrail/renderer/styles.css";
+@import "@flawtrail/editor/styles.css";
+@import "./font-fallbacks.css";
+@import "./parts.css";
+
+@source "../../../../../packages/ui/src";
+@source "../../../../../packages/editor/src";
+
+:root {
+  --sk-font-sans: "Inter Variable", "Inter Fallback", ui-sans-serif, system-ui, sans-serif;
+  --sk-font-display: "Manrope Variable", "Manrope Fallback", ui-sans-serif, system-ui, sans-serif;
+}
+
+html,
+body,
+#__nuxt {
+  height: 100%;
+}
+body {
+  background: var(--sk-bg);
+  color: var(--sk-ink);
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* The canvas the document sheet sits on. */
+.sk-canvas {
+  background: var(--sk-sunken);
+}
+.dark .sk-canvas {
+  background: var(--sk-bg);
+}
+
+/* Navigation never waits for the outgoing view to animate. */
+@media (prefers-reduced-motion: no-preference) {
+  .sk-app-page { animation: sk-arrive 230ms var(--ease-out-quint); }
+  @keyframes sk-arrive {
+    from { opacity: .45; translate: 0 4px; }
+  }
+}
+
+/* Paged preview: sheets on the canvas. */
+.sk-preview .sk-paged {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  padding: 24px 0 64px;
+}
+.sk-preview .sk-page {
+  box-shadow: 0 1px 2px rgb(16 24 28 / 0.08), 0 4px 18px -6px rgb(16 24 28 / 0.18);
+  transform-origin: top center;
+}
+.dark .sk-preview .sk-page {
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.05), 0 8px 24px -8px rgb(0 0 0 / 0.7);
+}
+
+/* Data tables in the app (lists, admin). Hairlines, no zebra. */
+/* In the components layer so utilities (text-right, w-20 …) can adjust cells. */
+@layer components {
+  .sk-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.8125rem;
+  }
+  .sk-table th {
+    background: color-mix(in srgb, var(--sk-sunken) 58%, var(--sk-panel));
+    height: var(--sk-head-height, 2.5rem);
+    padding: 0 calc(var(--spacing) * 3);
+    border-bottom: 1px solid var(--sk-line);
+    color: var(--sk-muted);
+    font-size: 0.75rem;
+    font-weight: 580;
+    text-align: left;
+    white-space: nowrap;
+  }
+  .sk-table td {
+    height: var(--sk-row-height, 3.25rem);
+    padding: 0 calc(var(--spacing) * 3);
+    border-bottom: 1px solid var(--sk-line);
+    vertical-align: middle;
+  }
+  .sk-table tbody tr {
+    transition: background-color 140ms ease;
+  }
+  .sk-table tbody tr[data-href]:hover {
+    background: var(--sk-hover);
+    cursor: pointer;
+  }
+  .sk-table tbody tr[data-active="true"] {
+    background: var(--sk-active);
+  }
+  .sk-data-grid .sk-table tbody:last-child tr:last-child td { border-bottom: 0; }
+  /* Keep the column headings in the page scroller on long directories. */
+  .sk-directory {
+    border-collapse: separate;
+    border-spacing: 0;
+    border-radius: var(--sk-radius-lg);
+    background: var(--sk-panel);
+    box-shadow: 0 0 0 1px var(--sk-line);
+  }
+  .sk-directory thead { position: sticky; top: 0; z-index: 1; clip-path: inset(0 round var(--sk-radius-lg) var(--sk-radius-lg) 0 0); }
+  .sk-directory tbody:last-child tr:last-child td { border-bottom: 0; }
+  .sk-directory tr[data-href] { scroll-margin-top: calc(var(--sk-head-height, 2.5rem) + 4px); }
+  .sk-directory tr[data-href]:focus-visible { box-shadow: inset 3px 0 var(--sk-accent); }
+}
+
+/* Live print preview in the workspace: real pages, zoomed to fit. */
+.sk-preview {
+  background: var(--sk-sunken);
+}
+.sk-preview-pages .sk-page {
+  zoom: var(--sk-preview-scale, 0.5);
+}
+.sk-preview-pages .sk-paged {
+  gap: 14px;
+  padding: 0 0 48px;
+}
+
+/* Two pages of a theme beside each other, cut off where the card ends. */
+.sk-theme-brief .sk-paged {
+  flex-direction: row;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 12px;
+  padding: 0;
+}
+
+/* The editor sheet's column. */
+.sk-page-wrap {
+  max-width: 880px;
+}
+.sk-page-skel {
+  max-width: 720px;
+  padding: 72px 64px;
+  background: var(--sk-panel);
+  border-radius: 2px;
+  box-shadow: 0 1px 2px rgb(16 24 28 / 0.06);
+}
+
+/* The live editor stays in place while the surrounding controls hide. */
+.eng-header:has(+ div .sk-report-focus) { display: none; }
+.sk-report-focus .sk-canvas { background: var(--sk-bg); }
+.report-toolbar button[aria-pressed="true"] {
+  color: var(--sk-accent);
+  background: var(--sk-accent-soft);
+}
+@media (max-width: 420px) {
+  .report-toolbar { gap: 0; padding-inline: 4px; }
+  .report-toolbar > div { gap: 0; }
+}
+
+/* Word diffs (assistant proposals, version compare). */
+.sk-diff-add {
+  background: color-mix(in oklab, var(--sk-success) 16%, transparent);
+  color: var(--sk-ink);
+  text-decoration: none;
+  border-radius: 2px;
+}
+.sk-diff-del {
+  background: color-mix(in oklab, var(--sk-danger) 12%, transparent);
+  color: var(--sk-muted);
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in oklab, var(--sk-danger) 60%, transparent);
+  border-radius: 2px;
+}
+/* A replaced word and its replacement shouldn't read as one word. */
+.sk-diff-del + .sk-diff-add,
+.sk-diff-add + .sk-diff-del {
+  margin-inline-start: 0.25em;
+}
+.sk-cmp-add,
+.sk-cmp-del,
+.sk-cmp-chg {
+  padding: 2px 0 2px 12px;
+  margin-left: -14px;
+  border-left: 2px solid;
+}
+.sk-cmp-add {
+  border-color: var(--sk-success);
+}
+.sk-cmp-del {
+  border-color: var(--sk-danger);
+  color: var(--sk-muted);
+  text-decoration: line-through;
+}
+.sk-cmp-chg {
+  border-color: var(--sk-attention);
+}
+
+.sk-kbd {
+  display: inline-flex;
+  min-width: 1.125rem;
+  height: 1.125rem;
+  align-items: center;
+  justify-content: center;
+  padding: 0 4px;
+  border: 1px solid var(--sk-line);
+  border-radius: var(--sk-radius-xs);
+  font-family: var(--sk-font-sans);
+  font-size: 0.6875rem;
+  color: var(--sk-muted);
+  background: var(--sk-panel);
+}
+
+/* Checkerboard behind logo previews, so white and transparent logos show. */
+.sk-checker {
+  background-color: #fff;
+  background-image:
+    linear-gradient(45deg, #eef1f2 25%, transparent 25%),
+    linear-gradient(-45deg, #eef1f2 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #eef1f2 75%),
+    linear-gradient(-45deg, transparent 75%, #eef1f2 75%);
+  background-size: 10px 10px;
+  background-position: 0 0, 0 5px, 5px -5px, -5px 0;
+}
+.sk-checker.bg-\[\#1d2529\] {
+  background-color: #1d2529;
+  background-image: none;
+}
+
+/* Additional data series for Insights. */
+:root {
+  --viz-1: #00809e;
+  --viz-2: #d9731f;
+}
+.dark {
+  --viz-1: #1b9dbd;
+  --viz-2: #df7428;
+}

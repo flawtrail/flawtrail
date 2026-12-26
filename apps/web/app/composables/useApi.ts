@@ -1,0 +1,25 @@
+import { toast } from "@flawtrail/ui";
+
+/** The message an API error carries, for showing to people. */
+export function errorMessage(e: unknown, fallback = "Something went wrong. Try again."): string {
+  const err = e as { data?: { statusMessage?: string; message?: string }; statusMessage?: string; message?: string };
+  return err?.data?.statusMessage || err?.statusMessage || err?.data?.message || fallback;
+}
+
+type FetchOpts = NonNullable<Parameters<typeof $fetch>[1]>;
+
+/** $fetch that shows a toast when the request fails (and still throws). */
+export async function api<T = unknown>(url: string, opts: FetchOpts & { quiet?: boolean; errorTitle?: string } = {}): Promise<T> {
+  const { quiet, errorTitle, ...rest } = opts;
+  try {
+    return (await $fetch(url, rest as never)) as T;
+  } catch (e) {
+    const status = (e as { statusCode?: number; status?: number }).statusCode ?? (e as { status?: number }).status;
+    if (status === 401 && import.meta.client) {
+      await navigateTo(`/login?next=${encodeURIComponent(useRoute().fullPath)}`);
+    } else if (!quiet) {
+      toast.error(errorTitle ?? errorMessage(e), errorTitle ? { description: errorMessage(e) } : undefined);
+    }
+    throw e;
+  }
+}

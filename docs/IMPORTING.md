@@ -1,0 +1,110 @@
+# Moving here from SysReptor or Ghostwriter
+
+Findings from finished projects and your library of finding templates can come
+along, with their pictures. Your own Markdown files can too:
+[Findings as Markdown files](MARKDOWN-FINDINGS.md) says how to write them.
+
+| You have | It goes to | Which file |
+|---|---|---|
+| SysReptor project | An engagement | The export of the project, or of only its findings (`.tar.gz`) |
+| SysReptor finding templates | The library | The export of the templates (`.tar.gz`) |
+| Ghostwriter report | An engagement | The archive of the report (`.zip`), or its JSON |
+| Ghostwriter finding library | The library | The export as CSV |
+
+Flawtrail looks at what is in a file, not at its name, and says what it
+recognised.
+
+**Findings:** make the engagement first, open **Findings** and choose **New
+finding → Import from files**. Everyone who can write findings there can do it.
+They become drafts of whoever imports them and go through QA like any others.
+Each one says where it came from: *Imported from SysReptor, Customer portal
+2025*.
+
+**Templates:** **Library → Finding templates → Import**. That takes the
+permission to maintain the library. Testers can use the templates at once.
+
+In both, you see everything before it is saved: which text went where, what a
+renamed severity was read as, and what is left out. What is already here, going
+by its title, is unticked. An import is all or nothing. The files are opened in
+your browser, and only what you import is sent to the server.
+
+Pictures in a finding open only for people who may open its engagement. Pictures
+in a template belong to no engagement: everyone who is signed in and has the
+address of one can open it. Leave out templates with a customer's screenshots.
+
+## From SysReptor
+
+Export from the list of projects, or of templates: select them and choose
+export. The file can have several projects. You then pick one, since an
+engagement is one project; choose the same file again for the next.
+
+| In SysReptor | Here |
+|---|---|
+| Title, CVSS, severity, CWE, OWASP Top 10, affected components, references | The same. Without a severity it follows from the CVSS score. *n/a* and 0.0 are no score |
+| Summary and description | Description |
+| Impact, steps or proof of concept | Impact, steps to reproduce |
+| Recommendation and short recommendation | Recommendation |
+| **Every other field of your design** | In the description, under the name the design gives it |
+| Pictures in the text | In the text, with their caption and width |
+| Files linked in the text | Evidence |
+| Retest status and notes | Text in the description. The status of the fix here isn't set by it |
+| The order of the findings | The order of their numbers |
+
+Templates come in once for each translation in English or Norwegian. When there
+is neither, the main one is filed under English and says so. What a translation
+leaves to the main language is filled in from there. SysReptor has no
+categories: choose one for all of them, or sort them later under *Imported*.
+
+Left out: the other sections of the report, notes, comments, members and who a
+finding was assigned to, the design, and highlighting in code (the code stays).
+
+## From Ghostwriter
+
+**The archive of a report** has the evidence files next to the JSON, so prefer
+it. The JSON alone has no pictures: Flawtrail lists which are missing, and **Add
+them** takes them by hand. They are matched by their file names.
+
+| In Ghostwriter | Here |
+|---|---|
+| Title, severity, CVSS, affected entities, references, tags | The same. The kind of finding becomes a tag, or the category of a template |
+| Description, impact, replication steps, mitigation | Description, impact, steps to reproduce, recommendation |
+| Host and network detection techniques | In the description, under their names |
+| Finding guidance | Internal evidence, which only the team sees. In a template, below the description |
+| **Extra fields** | In the description, under their names. One called `cwe` or `owasp` goes to its own place |
+| Evidence in the text | Pictures with their caption. Text files as a block of code |
+| Your own severities | By their name, or else by their place in your list. The preview says which became what |
+
+**The finding library** is exported as CSV, by an administrator. Flawtrail asks for
+the language, as the file doesn't say.
+
+Texts there are HTML. They become ordinary text here: headings, lists, tables,
+code, bold, italic and links to `http` and `https` addresses. Of any other link
+only the words stay. Nothing else in the HTML is kept, and none of it is ever
+shown as HTML.
+
+Words that Ghostwriter fills in when it makes a report, such as
+`{{.project_start}}`, stay as they are written, and the preview names them. Only
+`{{.client}}` is filled in, when the file says who that was.
+
+Left out: observations, evidence that no finding shows, and everything else in
+the report. The preview names the first two.
+
+## What doesn't come from either
+
+Accounts, customers, who wrote what, earlier versions, deadlines and the status
+of a fix. An import never makes these up: a finding that was fixed over there is
+a draft here until somebody says otherwise. Report designs don't come along
+either; [themes](THEMES.md) are made here.
+
+## Limits
+
+- 200 findings or 500 templates in one go. Untick the rest, import, and choose
+  the file again: what is here by then is unticked for you.
+- Pictures up to 15 MB and other evidence up to 25 MB, as PNG, JPEG, GIF, WebP or
+  PDF. With more than 240 of them, uploading waits now and then.
+- 1 GB unpacked, 5000 files, 100 MB for a file and 50 MB for the JSON or CSV.
+- One text of a finding up to 300,000 characters. What is longer is cut, and the
+  preview says where.
+
+An archive with a password can't be opened: unpack it and choose the folder.
+Flawtrail doesn't check pictures or files for malware, here or in other uploads.

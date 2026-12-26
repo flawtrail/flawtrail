@@ -1,0 +1,49 @@
+<div class="stack">
+  <p class="muted">Everything happens in this browser tab. Nothing you paste is sent or saved, and it is gone when you leave the page.</p>
+
+  <div class="tabs" role="tablist" aria-label="Tools">
+    <button role="tab" id="hashes-tab" aria-controls="hashes" aria-selected="true">Hashes</button>
+    <button role="tab" id="decoder-tab" aria-controls="decoder" aria-selected="false" tabindex="-1">Decoder</button>
+    <button role="tab" id="jwt-tab" aria-controls="jwt" aria-selected="false" tabindex="-1">JWT</button>
+  </div>
+
+  <section role="tabpanel" id="hashes" aria-labelledby="hashes-tab">
+    <label for="hashes-input">Hashes, one on each line</label>
+    <textarea class="code" id="hashes-input" rows="5" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="hashes-help"></textarea>
+    <p class="muted" id="hashes-help">Lines from shadow, htpasswd and secretsdump work too.</p>
+    <div class="row between">
+      <p id="hashes-status" role="status"></p>
+      <button id="hashes-copy" hidden>Copy the result</button>
+    </div>
+    <div id="hashes-result"></div>
+  </section>
+
+  <section role="tabpanel" id="decoder" aria-labelledby="decoder-tab" hidden>
+    <label for="decoder-input">Text</label>
+    <textarea class="code" id="decoder-input" rows="5" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+    <label for="decoder-step">Step</label>
+    <div class="row">
+      <select id="decoder-step"></select>
+      <button id="decoder-add">Add step</button>
+      <button class="primary" id="decoder-guess">Guess the steps</button>
+      <button id="decoder-clear" hidden>Remove all</button>
+    </div>
+    <p id="decoder-status" role="status"></p>
+    <ol id="decoder-steps"></ol>
+  </section>
+
+  <section role="tabpanel" id="jwt" aria-labelledby="jwt-tab" hidden>
+    <label for="jwt-input">JWT</label>
+    <textarea class="code" id="jwt-input" rows="5" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="jwt-help"></textarea>
+    <p class="muted" id="jwt-help">A JWT is only encoded. Whoever has it can read what is in it.</p>
+    <p id="jwt-status" role="status"></p>
+    <div id="jwt-result"></div>
+    <div id="jwt-check" hidden>
+      <h2>Check the signature</h2>
+      <label for="jwt-secret">Secret</label>
+      <input class="code" id="jwt-secret" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <label class="tick"><input type="checkbox" id="jwt-base64"> The secret is Base64</label>
+      <p id="jwt-verdict" role="status"></p>
+    </div>
+  </section>
+</div>

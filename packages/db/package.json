@@ -1,0 +1,51 @@
+{
+  "name": "@flawtrail/db",
+  "version": "0.1.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./backup": "./src/backup/index.ts",
+    "./demo": "./src/demo/index.ts"
+  },
+  "scripts": {
+    "generate": "prisma generate",
+    "db:setup": "tsx src/setup/index.ts",
+    "db:seed": "tsx src/seed.ts",
+    "db:reset": "prisma migrate reset --force && tsx src/seed.ts",
+    "db:migration": "prisma migrate dev --create-only",
+    "db:check": "prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code",
+    "admin:password": "tsx src/setup/admin-password.ts",
+    "files:move": "tsx src/setup/files-move.ts",
+    "demo:reset": "tsx src/setup/demo-reset.ts",
+    "backup": "tsx src/setup/backup.ts make",
+    "backup:list": "tsx src/setup/backup.ts list",
+    "backup:check": "tsx src/setup/backup.ts check",
+    "backup:restore": "tsx src/setup/backup.ts restore",
+    "db:studio": "prisma studio",
+    "typecheck": "tsc --noEmit",
+    "postinstall": "prisma generate"
+  },
+  "dependencies": {
+    "@prisma/adapter-pg": "^7.10.1",
+    "@prisma/client": "^7.10.1",
+    "@flawtrail/core": "workspace:*",
+    "@flawtrail/telemetry": "workspace:*",
+    "aws4fetch": "^1.0.20",
+    "dotenv": "^17.2.3",
+    "nodemailer": "^11.1.0",
+    "pg": "^8.16.3",
+    "pg-copy-streams": "^7.0.0",
+    "prisma": "^7.10.1"
+  },
+  "devDependencies": {
+    "@flawtrail/renderer": "workspace:*",
+    "@types/node": "^24.10.1",
+    "@types/nodemailer": "^8.0.2",
+    "@types/pg": "^8.15.6",
+    "@types/pg-copy-streams": "^1.2.5",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3"
+  }
+}

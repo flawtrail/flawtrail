@@ -1,0 +1,213 @@
+import type { DocNode, FindingField, NarrativeField } from "@flawtrail/core";
+
+// The finding as GET /api/findings/:id returns it (server/utils/findings.ts
+// serializeFinding). The team sees everything; system owners and fixers get
+// the released view, where the QA state, source and internal evidence are gone.
+
+export interface FindingEvidence {
+  id: string;
+  kind: "image" | "http" | "text" | "file";
+  caption: string;
+  assetId: string | null;
+  /** Of a picture, so that the page keeps room for it. */
+  width: number | null;
+  height: number | null;
+  request: string;
+  response: string;
+  body: string;
+  internal: boolean;
+  retestId: string | null;
+  createdAt: string | null;
+}
+
+export interface FindingRetest {
+  id: string;
+  result: "pending" | "passed" | "failed" | "cancelled";
+  requestNote: string;
+  requestedAt: string | null;
+  requestedBy: { id: string; name: string } | null;
+  resultNote: string;
+  tester: { id: string; name: string } | null;
+  performedAt: string | null;
+}
+
+export interface FindingAccessFlags {
+  view: "full" | "released";
+  canEdit: boolean;
+  canReview: boolean;
+  canRemediate: boolean;
+  canAcceptRisk: boolean;
+  canRetest: boolean;
+  canSeeInternal: boolean;
+  canComment: boolean;
+  transitions: { to: string; label: string }[];
+}
+
+export interface FindingNeighbour {
+  id: string;
+  ref: string | null;
+  title: string;
+}
+
+export interface FindingDetail {
+  id: string;
+  number: number | null;
+  ref: string | null;
+  fullRef: string | null;
+  engagement: { id: string; code: string; title: string; status: string; label: string; language: string; /** Who it is for; null: the organisation itself. Only the team is told. */ customerId: string | null };
+  /** False when the engagement is kept away from plugins. */
+  plugins: boolean;
+  system: { id: string; key: string; name: string; criticality: string; owners: { id: string; name: string; title: string }[] } | null;
+  title: string;
+  severity: string;
+  cvss: { vector: string; score: number; version: string } | null;
+  cwe: string;
+  cweName: string;
+  owasp: string;
+  owaspName: string;
+  affected: string[];
+  references: string[];
+  tags: string[];
+  fields: Record<string, unknown>;
+  /** What can be filled in on it: the organisation's own fields, and what the theme of the report asks for. */
+  fieldDefs: FindingField[];
+  /** The name of that theme. Only the team is told. */
+  theme: string;
+  description: DocNode | null;
+  impact: DocNode | null;
+  steps: DocNode | null;
+  recommendation: DocNode | null;
+  releasedAt: string | null;
+  status: string | null;
+  dueAt: string | null;
+  overdue: boolean;
+  fixAssignee: { id: string; name: string } | null;
+  ticket: string;
+  riskReason: string;
+  riskUntil: string | null;
+  resolvedAt: string | null;
+  statusChangedAt: string | null;
+  lastEditedAt: string | null;
+  createdAt: string | null;
+  evidence: FindingEvidence[];
+  retests: FindingRetest[];
+  access: FindingAccessFlags;
+  state: string | null;
+  source: string | null;
+  sourceDetail: string;
+  assignee: { id: string; name: string } | null;
+  createdBy: { id: string; name: string; kind: string } | null;
+  duplicateOf: { id: string; ref: string | null; title: string } | null;
+  /** The attack paths it is a step of. Empty for system owners. */
+  attackPaths: { id: string; title: string; severity: string; step: number; of: number }[];
+  templateId: string | null;
+  prev: FindingNeighbour | null;
+  next: FindingNeighbour | null;
+  presence: { id: string; name: string }[];
+}
+
+export type FindingPatch = Partial<{
+  title: string;
+  severity: string;
+  cvssVector: string;
+  cwe: string;
+  owasp: string;
+  affected: string[];
+  references: string[];
+  tags: string[];
+  systemId: string | null;
+  assigneeId: string | null;
+  fields: Record<string, unknown>;
+}>;
+
+export interface ThreadComment {
+  id: string;
+  body: string;
+  author: { id: string; name: string; kind: string };
+  /** Who wrote it elsewhere, when a plugin brought it here. */
+  from: string;
+  createdAt: string;
+  editedAt: string | null;
+  mine: boolean;
+}
+
+export interface FindingThread {
+  id: string;
+  findingId: string | null;
+  field: string;
+  quote: string;
+  visibility: "internal" | "shared";
+  resolved: boolean;
+  resolvedAt: string | null;
+  outside: boolean;
+  createdAt: string;
+  createdBy: { id: string; name: string; kind: string };
+  comments: ThreadComment[];
+}
+
+export interface ActivityItem {
+  id: string;
+  action: string;
+  label: string;
+  icon: string;
+  group: string;
+  createdAt: string;
+  actor: { id: string; name: string; kind: string } | null;
+  viaToken: boolean;
+  finding: { id: string; ref: string | null; title: string } | null;
+  metadata: Record<string, unknown> | null;
+}
+
+/** Where a new thread starts from: a passage of one narrative field, or nothing. */
+export interface ThreadDraft {
+  field: NarrativeField | "";
+  quote: string;
+}
+
+export const findingAssetUrl = (id: string) => `/api/assets/${encodeURIComponent(id)}`;
+
+export const NO_UPLOADS = "Files can't be uploaded in the demo.";
+
+/** Upload a screenshot or PDF as finding evidence. Throws an Error with a readable message. */
+export async function uploadEvidence(file: File): Promise<{ id: string; url: string; mime: string; width: number | null; height: number | null; name: string }> {
+  const form = new FormData();
+  form.append("file", file);
+  form.append("kind", "evidence");
+  return $fetch<{ id: string; url: string; mime: string; width: number | null; height: number | null; name: string }>("/api/assets", { method: "POST", body: form }).catch((e) => {
+    throw new Error(errorMessage(e, "The upload failed."));
+  });
+}
+
+/** Delete an upload that was never attached to anything. */
+export function discardUpload(id: string) {
+  void $fetch(`/api/assets/${encodeURIComponent(id)}`, { method: "DELETE" }).catch(() => undefined);
+}
+
+/** A choice in FindingSearchPicker. */
+export interface PickerItem {
+  value: string;
+  label: string;
+  hint?: string;
+  icon?: string;
+  mono?: boolean;
+}
+
+/** A finding of another engagement about the same thing (server/utils/similar.ts). */
+export interface SimilarFinding {
+  id: string;
+  ref: string;
+  title: string;
+  severity: string;
+  status: string | null;
+  engagement: { id: string; code: string; title: string };
+  system: { id: string; name: string } | null;
+  sameSystem: boolean;
+  /** Whose it is, when that is another customer. */
+  customer: string | null;
+  /** What it is written in, when that is another language. */
+  language: string | null;
+  date: string;
+  fixedAt: string | null;
+  /** What of its text can be used again. */
+  parts: NarrativeField[];
+}

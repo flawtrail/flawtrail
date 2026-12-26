@@ -1,0 +1,174 @@
+/* The page scrolls inside the frame, so the end needs some air. */
+body { padding-bottom: 24px; }
+.stack > * { min-width: 0; }
+.icon { flex: none; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.warning { color: var(--sk-warning); }
+ul { margin: 0; padding: 0; list-style: none; }
+button.link { display: inline; min-height: 0; padding: 0; color: var(--sk-ink); background: none; border: 0; text-align: left; overflow-wrap: anywhere; }
+button.link:hover { text-decoration: underline; }
+button.small { min-height: 26px; padding: 0 9px; font-size: 12px; }
+
+/* What to show. */
+.tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.tools h2 { margin: 0 auto 0 4px; }
+#count:empty, .short { display: none; }
+.square { width: 32px; padding: 0; }
+.switch { display: inline-flex; padding: 3px; background: var(--sk-sunken); border: 1px solid var(--sk-line); border-radius: 8px; }
+.switch button { min-height: 26px; padding: 0 10px; color: var(--sk-muted); background: none; border-color: transparent; }
+.switch button:hover { color: var(--sk-ink); }
+.switch button[aria-pressed="true"] { color: var(--sk-accent); background: var(--sk-raised); border-color: var(--sk-line); }
+
+/* Too narrow for one line: what to show goes under it. */
+@media (max-width: 1030px) { .views { order: 1; } }
+
+/* What needs attention. */
+#attention .row { gap: 6px; }
+.matter { min-height: 28px; padding: 0 10px; font-size: 12.5px; font-weight: 400; }
+.matter .icon { color: var(--sk-warning); }
+.matter[aria-expanded="true"] { background: var(--sk-sunken); border-color: var(--sk-ink-2); }
+#attention ul { margin-top: 8px; border-top: 1px solid var(--sk-line); }
+#attention li { display: grid; grid-template-columns: 230px minmax(0, 1fr) auto; align-items: start; gap: 2px 16px; padding: 7px 0; border-bottom: 1px solid var(--sk-line); }
+#attention li div { display: grid; justify-items: start; gap: 2px; }
+#attention .link { font-weight: 400; text-decoration: underline; text-decoration-color: var(--sk-line-strong); text-underline-offset: 3px; }
+#attention .link:hover { text-decoration-color: currentColor; }
+#attention li div span { color: var(--sk-muted); }
+#attention li p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0; }
+
+/* The time line: a table on top of the weekends, months and today. */
+.timeline { --line: 34px; position: relative; overflow: clip; background: var(--sk-panel); border: 1px solid var(--sk-line); border-radius: 8px; }
+.timeline table { position: relative; table-layout: fixed; border-collapse: separate; border-spacing: 0; }
+.timeline tr > :first-child { width: var(--name); }
+.timeline tbody tr:last-child > * { border-bottom: 0; }
+.timeline thead th { position: sticky; top: 0; z-index: 2; height: 50px; padding: 0 12px; background: var(--sk-panel); border-bottom: 1px solid var(--sk-line-strong); vertical-align: middle; }
+.timeline thead th + th { padding: 0; }
+.timeline tbody th { padding: 9px 12px; color: var(--sk-ink); font-size: 13px; line-height: 20px; overflow-wrap: anywhere; }
+.timeline tbody th small { display: block; font-weight: 400; line-height: 16px; }
+/* The button to assign somebody, at the end of the name. */
+.timeline tbody th { position: relative; }
+.timeline tbody th:has(.assign) { padding-right: 44px; }
+.assign { position: absolute; top: 6px; right: 8px; width: 28px; min-height: 28px; color: var(--sk-muted); background: none; border-color: transparent; }
+.assign:hover, .assign:focus-visible { color: var(--sk-ink); background: var(--sk-hover); border-color: var(--sk-line); }
+.timeline td { padding: 0; }
+/* So the keyboard never lands under the days along the top. */
+.timeline tbody button { scroll-margin-top: 60px; }
+
+.axis { position: relative; height: 50px; }
+.axis span { position: absolute; }
+.month { top: 6px; overflow: hidden; padding-left: 6px; color: var(--sk-ink); white-space: nowrap; }
+.day { bottom: 5px; display: flex; justify-content: center; }
+.day b { font-weight: 400; font-variant-numeric: tabular-nums; }
+.now b { padding: 0 5px; color: var(--sk-panel); background: var(--sk-ink); border-radius: 4px; font-weight: 600; }
+
+.back { position: absolute; inset: 0 0 0 var(--name); }
+.back i { position: absolute; top: 0; bottom: 0; }
+.weekend { background: var(--sk-sunken); opacity: 0.6; }
+.first { border-left: 1px solid var(--sk-line); }
+.today::after { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; border-left: 1px solid var(--sk-ink); opacity: 0.45; }
+
+.track { position: relative; padding: 6px 0 9px; }
+.bars { position: relative; height: calc(var(--lanes) * var(--line) - 6px); }
+.none { margin: 0; padding: 10px 6px; color: var(--sk-muted); font-size: 12px; }
+/* A bar with its words above it. They have no box to run out of, and end where the bar does unless it is too short for a code. */
+.bar { position: absolute; top: calc(var(--lane) * var(--line)); display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-end; gap: 2px; height: calc(var(--line) - 6px); min-height: 0; padding: 0; background: none; border: 0; border-radius: 3px; font-size: 12px; font-weight: 400; line-height: 16px; text-align: left; white-space: nowrap; }
+.bar:hover { background: none; }
+.words { flex: none; display: flex; flex-wrap: wrap; column-gap: 5px; max-width: max(100%, var(--least)); height: 16px; overflow: hidden; }
+.words > * { flex: none; font-weight: 600; }
+/* Under 40 pixels there is no word to read, so it goes to the next line, which doesn't show. */
+.words > :last-child { flex: 1 1 0; min-width: 40px; overflow: hidden; font-weight: 400; text-overflow: ellipsis; }
+.words-end { align-items: flex-end; }
+.days, .key { position: relative; background: var(--sk-panel); border: 1px solid var(--sk-muted); border-radius: 4px; }
+.days { flex: none; width: 100%; height: 8px; overflow: hidden; }
+.began .days { border-left: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.goes-on .days { border-right: 0; border-top-right-radius: 0; border-bottom-right-radius: 0; }
+/* Each differs in more than its colour: empty, full, half full, dashed. */
+.active .days, .key.active { background: var(--sk-accent); border-color: var(--sk-accent); }
+.reporting .days, .key.reporting { background: linear-gradient(to top, var(--sk-info) 50%, var(--sk-panel) 50%); border-color: var(--sk-info); }
+.done .days, .key.done { background: var(--sk-line-strong); border-color: var(--sk-line-strong); }
+.along .days, .key.along { background: none; border-style: dashed; }
+.bar.done, .bar.along, .away { color: var(--sk-muted); }
+/* Away: slanted lines without an edge, so it never looks like a test. */
+.away .days, .key.away { background: repeating-linear-gradient(-55deg, var(--sk-faint) 0 1.5px, transparent 1.5px 4px); border-color: transparent; }
+.bar.away .icon, .entry .icon { width: 12px; height: 12px; }
+.away .words { flex-wrap: nowrap; }
+.bar.away .icon { align-self: center; }
+.entry .icon { margin-right: 5px; vertical-align: -1px; }
+.entry.away:hover { text-decoration: none; }
+.bar:hover .days { outline: 1px solid var(--sk-ink-2); }
+
+/* Booked twice: the days on each bar, what is between the bars, and the words under them. */
+.band { position: absolute; background: var(--sk-warning-soft); }
+.twice { position: absolute; top: -1px; bottom: -1px; background: color-mix(in srgb, var(--sk-warning) 55%, var(--sk-warning-soft)); }
+.band { top: -7px; bottom: -5px; border-bottom: 2px solid var(--sk-warning); }
+.clash { display: flex; align-items: center; gap: 5px; margin: 0; color: var(--sk-warning); font-size: 12px; line-height: 18px; }
+.track .clash { margin-left: max(0px, min(var(--start), 100% - var(--letters) * 6.2px - 24px)); }
+.track .bars + .clash { margin-top: 8px; }
+
+.foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 24px; margin-top: 10px; }
+.foot p { margin: 0; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.legend li { display: flex; align-items: center; gap: 6px; }
+.key { width: 18px; height: 11px; border-radius: 3px; }
+
+.tip { position: absolute; z-index: 5; width: max-content; max-width: min(340px, calc(100vw - 16px)); padding: 10px 12px; background: var(--sk-raised); border: 1px solid var(--sk-line-strong); border-radius: 8px; font-size: 12.5px; overflow-wrap: anywhere; }
+.tip dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 6px 0 0; }
+.tip dt { color: var(--sk-muted); }
+.tip dd { margin: 0; }
+.tip p { margin: 6px 0 0; }
+
+.empty { padding: 48px 16px; text-align: center; }
+.empty p { margin: 0 0 4px; }
+
+/* A phone: one under the other. */
+.list section { padding: 12px 0 8px; border-bottom: 1px solid var(--sk-line); }
+.list section:first-child { padding-top: 4px; }
+.list h3, #attention h3 { margin: 0; overflow-wrap: anywhere; }
+.head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.head div { min-width: 0; }
+.head small { display: block; }
+.entry { display: block; width: 100%; padding: 6px 0; background: none; border: 0; font-weight: 400; text-align: left; overflow-wrap: anywhere; }
+.entry:hover { background: none; text-decoration: underline; }
+.entry small { display: block; }
+summary.clash { width: max-content; padding: 6px 0; cursor: pointer; list-style: none; }
+summary .icon:last-child { margin-left: -2px; transition: rotate 0.15s; }
+[open] > summary .icon:last-child { rotate: 90deg; }
+details p { margin: 0 0 6px; padding-left: 19px; color: var(--sk-warning); font-size: 12px; line-height: 18px; }
+@media (max-width: 619px) {
+  /* Earlier, today, later and the button to assign; the days and what needs attention; what to show. */
+  .tools { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .tools h2 { grid-area: 2 / 1; margin: 0; }
+  .moves, .doing { flex-wrap: nowrap; }
+  .doing { grid-area: 1 / 2; }
+  .doing button { padding: 0 10px; }
+  .doing .icon { display: none; }
+  #count { grid-area: 2 / 2; justify-self: end; }
+  .views { grid-area: 3 / 1 / auto / span 2; flex-wrap: nowrap; }
+  .views .switch { flex: auto; }
+  .switch button { flex: auto; padding: 0 8px; }
+  .long { display: none; }
+  .short { display: inline; }
+  #attention h3 + ul { margin-top: 6px; }
+  #attention ul + h3 { margin-top: 16px; }
+  #attention li { grid-template-columns: minmax(0, 1fr); }
+  #attention li div { justify-items: stretch; }
+  #attention li p { flex-wrap: nowrap; align-items: center; justify-content: space-between; }
+  #attention li p button { flex-shrink: 0; }
+  #attention li p .link { flex-shrink: 1; }
+  /* The list has no days to go to. */
+  #attention li > .small { display: none; }
+}
+@media (max-width: 330px) {
+  .views { flex-wrap: wrap; }
+  .moves, .doing { gap: 5px; }
+  .tools .square { flex: none; }
+  #today, .doing button { padding: 0 7px; }
+}
+/* A finger needs more room than a pointer. */
+@media (pointer: coarse) {
+  .timeline { --line: 42px; }
+  .timeline tbody th { padding-top: 14px; }
+  .timeline tbody th:has(.assign) { padding-right: 52px; }
+  .assign { width: 38px; min-height: 38px; }
+  .matter, .switch button, button.small { min-height: 36px; }
+  .list .square { width: 38px; }
+}

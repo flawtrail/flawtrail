@@ -1,0 +1,185 @@
+import { readFile } from "node:fs/promises";
+import type { APIRequestContext, Page } from "@playwright/test";
+import { openZip } from "@flawtrail/core/unzip";
+import { prisma } from "@flawtrail/db";
+import { storageFor } from "./env";
+import { expect, isMobile, test } from "./fixtures";
+import { apiAs, engagementIds } from "./helpers";
+import { paint, upload } from "./picture-helpers";
+
+// The report as a PDF and as a Word file, from the button to what is in the file.
+
+test.afterAll(() => prisma.$disconnect());
+test.setTimeout(120_000);
+
+const WORD = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
+/** Lets system owners have reports as Word, or not, as in Settings → Roles. */
+async function wordForOwners(on: boolean) {
+  const { permissions } = await prisma.role.findUniqueOrThrow({ where: { key: "system_owner" } });
+  await prisma.role.update({ where: { key: "system_owner" }, data: { permissions: [...permissions.filter((p) => p !== "reports.word"), ...(on ? ["reports.word"] : [])] } });
+}
+
+/** What a Word file says, and the pictures in it. */
+async function opened(file: Buffer) {
+  const parts = await openZip(new Blob([new Uint8Array(file)]), "The Word file");
+  const xml = Buffer.from(await parts.find((p) => p.path === "word/document.xml")!.read()).toString("utf8");
+  return {
+    text: xml.replace(/<\/w:p>/g, "\n").replace(/<w:instrText.*?<\/w:instrText>|<[^>]+>/g, "").replace(/&amp;/g, "&"),
+    pictures: parts.map((p) => p.path).filter((p) => p.startsWith("word/media/")),
+  };
+}
+
+/** Presses Download, picks one, and gives back what was saved. */
+async function saved(page: Page, button: string, item: string) {
+  const [file] = await Promise.all([
+    page.waitForEvent("download", { timeout: 90_000 }),
+    (async () => {
+      await page.getByRole("button", { name: button }).click();
+      // All of the menu is on the screen, on a phone too.
+      for (const entry of await page.getByRole("menuitem").all()) await expect(entry).toBeInViewport({ ratio: 0.99 });
+      await page.getByRole("menuitem", { name: item }).click();
+    })(),
+  ]);
+  return { name: file.suggestedFilename(), data: await readFile(await file.path()) };
+}
+
+/** Makes a file through the API, as somebody. */
+async function made(api: APIRequestContext, engagement: string, body: { format: "pdf" | "docx"; version?: number; drafts?: boolean }): Promise<string> {
+  const r = await api.post(`/api/engagements/${engagement}/report/file`, { data: body });
+  expect(r.ok(), await r.text()).toBe(true);
+  const { assetId, jobId } = (await r.json()) as { assetId: string | null; jobId: string | null };
+  if (assetId) return assetId;
+  let job: { status: string; error: string | null; result: { assetId: string } | null } | undefined;
+  await expect.poll(async () => ((job = await (await api.get(`/api/jobs/${jobId}`)).json()), job!.status), { timeout: 60_000 }).toMatch(/done|failed/);
+  expect(job!.error).toBeNull();
+  return job!.result!.assetId;
+}
+
+test("the report as it stands goes out as Word and as PDF", async ({ page, playwright, baseURL }) => {
+  const admin = await apiAs(playwright, baseURL!, "admin");
+  await page.goto(`/engagements/${(await engagementIds(admin))["PT-26-011"]}/report`);
+  const [button, word, pdf] = isMobile(page) ? ["More report actions", "Download as Word", "Download PDF"] : ["Download the report as it stands", "Word", "PDF"];
+
+  const first = await saved(page, button!, word!);
+  await expect(page.getByText("Word file ready")).toBeVisible();
+  expect(first.name).toMatch(/^PT-26-011.*\.docx$/);
+  const { text } = await opened(first.data);
+  for (const s of ["Customer portal", "Executive summary", "Invoices of other customers"]) expect(text).toContain(s);
+
+  const second = await saved(page, button!, pdf!);
+  expect(second.name).toMatch(/^PT-26-011.*\.pdf$/);
+  expect(second.data.subarray(0, 5).toString()).toBe("%PDF-");
+  await admin.dispose();
+});
+
+test("says what to do when the Word file can't be made", async ({ page, playwright, baseURL }) => {
+  const admin = await apiAs(playwright, baseURL!, "admin");
+  const id = (await engagementIds(admin))["PT-26-011"];
+  await admin.dispose();
+  await page.route("**/report/file", (r) => r.fulfill({ json: { assetId: null, jobId: "j1" } }));
+  await page.route("**/api/jobs/j1", (r) => r.fulfill({ json: { status: "failed", result: null, error: "Not every picture in the report could be read" } }));
+  await page.goto(`/engagements/${id}/report`);
+  await page.getByRole("button", { name: isMobile(page) ? "More report actions" : "Download the report as it stands" }).click();
+  await page.getByRole("menuitem", { name: isMobile(page) ? "Download as Word" : "Word" }).click();
+  await expect(page.getByText("Couldn't make the Word file")).toBeVisible();
+  await expect(page.getByText("Not every picture in the report could be read")).toBeVisible();
+  const again = page.waitForRequest("**/report/file");
+  await page.getByRole("button", { name: "Try again" }).click();
+  expect((await again).postDataJSON()).toMatchObject({ format: "docx" });
+});
+
+test("a delivered version stays as it was, and its files are for its readers only", async ({ page, playwright, baseURL }) => {
+  const [admin, owner, tester, consultant] = await Promise.all((["admin", "owner", "tester", "consultant"] as const).map((who) => apiAs(playwright, baseURL!, who)));
+  const { items: systems } = (await (await owner!.get("/api/systems", { params: { mine: "1" } })).json()) as { items: { id: string }[] };
+  const r = await admin!.post("/api/engagements", { data: { title: `Files ${Date.now()}`, type: "web_app", systemIds: [systems[0]!.id] } });
+  expect(r.ok(), await r.text()).toBe(true);
+  const { id: engagement } = (await r.json()) as { id: string };
+  // A kind of picture Word can't show: it is drawn again for it.
+  const picture = await upload(admin!, await paint(page, 640, 360, { type: "image/webp" }), "screen.webp", "image/webp");
+  const add = async (title: string, state?: "ready") => {
+    const f = await admin!.post(`/api/engagements/${engagement}/findings`, { data: { title, systemId: systems[0]!.id, evidence: [{ kind: "image", assetId: picture, caption: "Login" }] } });
+    const { id } = (await f.json()) as { id: string };
+    if (state) await prisma.finding.update({ where: { id }, data: { state } });
+    return id;
+  };
+  try {
+    await prisma.engagement.update({ where: { id: engagement }, data: { status: "reporting" } });
+    const released = await add("As it was written", "ready");
+    await add("Still in QA");
+
+    // The same rule as the PDF for what isn't ready: only when asked for.
+    const read = async (api: APIRequestContext, asset: string) => opened(await (await api.get(`/api/assets/${asset}`)).body());
+    const live = await made(admin!, engagement, { format: "docx" });
+    expect((await read(admin!, live)).text).not.toContain("Still in QA");
+    expect((await read(admin!, await made(admin!, engagement, { format: "docx", drafts: true }))).text).toContain("Still in QA");
+
+    const delivered = await admin!.post(`/api/engagements/${engagement}/deliver`, { data: { versionLabel: "1.0", force: true } });
+    expect(delivered.ok(), await delivered.text()).toBe(true);
+    await prisma.finding.update({ where: { id: released }, data: { title: "Written differently since" } });
+
+    // Word is something to edit, so a role has to have it. A system owner's hasn't.
+    const refused = await owner!.post(`/api/engagements/${engagement}/report/file`, { data: { format: "docx", version: 1 } });
+    expect([refused.status(), ((await refused.json()) as { statusMessage: string }).statusMessage]).toEqual([403, "Your role gets reports as PDF."]);
+    await made(owner!, engagement, { format: "pdf", version: 1 });
+
+    await wordForOwners(true);
+    const version = await made(owner!, engagement, { format: "docx", version: 1 });
+    const { text, pictures } = await read(owner!, version);
+    expect(text).toContain("As it was written");
+    expect(text).not.toMatch(/Written differently since|Still in QA/);
+    expect(pictures).toEqual([expect.stringMatching(/\.(png|jpg)$/)]);
+
+    const answer = await owner!.get(`/api/assets/${version}`);
+    expect(answer.headers()).toMatchObject({ "content-type": WORD, "x-content-type-options": "nosniff" });
+    expect(answer.headers()["content-disposition"]).toMatch(/^attachment; filename="[\x20-\x7e]+\.docx"/);
+
+    // A system owner has the versions, never the report being written. Others have nothing.
+    const status = async (api: APIRequestContext | undefined, data: object) => (await api!.post(`/api/engagements/${engagement}/report/file`, { data })).status();
+    expect(await status(owner, { format: "docx" })).toBe(404);
+    expect(await status(owner, { format: "docx", version: 7 })).toBe(404);
+    expect(await status(owner, { format: "exe", version: 1 })).toBe(400);
+    expect(await status(consultant, { format: "docx", version: 1 })).toBe(404);
+    // And a file is only for whoever asked for it.
+    for (const api of [owner!, tester!, consultant!]) expect((await api.get(`/api/assets/${live}`)).status()).toBe(404);
+    expect((await consultant!.get(`/api/assets/${version}`)).status()).toBe(404);
+    // A file made before the right was taken away is gone with it.
+    await wordForOwners(false);
+    expect((await owner!.get(`/api/assets/${version}`)).status()).toBe(404);
+
+    const log = await prisma.activityEvent.findMany({ where: { engagementId: engagement, action: "exported_word" }, orderBy: { createdAt: "asc" }, select: { metadata: true } });
+    expect(log.map((e) => e.metadata)).toEqual([expect.objectContaining({ version: null, drafts: false }), expect.objectContaining({ version: null, drafts: true }), expect.objectContaining({ version: 1 })]);
+  } finally {
+    await wordForOwners(false);
+    await prisma.job.deleteMany({ where: { type: { in: ["pdf", "docx"] }, payload: { path: ["engagementId"], equals: engagement } } });
+    await prisma.engagement.deleteMany({ where: { id: engagement } });
+    await Promise.all([admin, owner, tester, consultant].map((a) => a!.dispose()));
+  }
+});
+
+test.describe("as a system owner", () => {
+  test.use({ storageState: storageFor("owner") });
+
+  test("the delivered report is a PDF, and Word for whose role has it", async ({ page, playwright, baseURL }) => {
+    const owner = await apiAs(playwright, baseURL!, "owner");
+    const report = `/engagements/${(await engagementIds(owner))["PT-26-011"]}/report`;
+    await owner.dispose();
+    await page.goto(report);
+    const pdf = page.waitForEvent("download", { timeout: 90_000 });
+    await page.getByRole("button", { name: "Download PDF" }).click();
+    expect((await pdf).suggestedFilename()).toMatch(/\.pdf$/);
+
+    await wordForOwners(true);
+    await page.reload();
+    const download = page.waitForEvent("download", { timeout: 90_000 });
+    await page.getByRole("button", { name: "Download", exact: true }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("menuitem", { name: "PDF" })).toBeVisible();
+    await page.keyboard.press("w");
+    await page.keyboard.press("Enter");
+    const file = await download;
+    expect(file.suggestedFilename()).toMatch(/\.docx$/);
+    expect((await opened(await readFile(await file.path()))).text).toContain("Invoices of other customers");
+  });
+  test.afterAll(() => wordForOwners(false));
+});

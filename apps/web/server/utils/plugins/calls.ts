@@ -1,0 +1,664 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
+import type { H3Event } from "h3";
+import { AWAY_KEPT_DAYS, AWAY_KIND_KEYS, AWAY_MAX, AWAY_NAME_MAX, NARRATIVE_KEYS, awayProblem, docToMarkdown, findingRef, isPlannerRole, isSeverity, isTesterRole, joinAway, markdownToDoc, type DocNode, type Severity } from "@flawtrail/core";
+import { ImportError, issueFingerprint, issuesToImport } from "@flawtrail/core/imports";
+import { OutboundError, queuePluginSchedules, requestOutbound, type Engagement, type Finding, type Prisma } from "@flawtrail/db";
+import { hostAllowed, isPluginMethod, isSecret, inboxInput, missingPermissions, refusedAt, secretHosts, triageInput, type AwayRecord, type EngagementDetail, type EngagementSummary, type EvidenceItem, type FindingDetail, type FindingSummary, type InboxReport, type PersonRecord, type PluginMethod, type SystemRecord, type TeamMember, type ToolInput, type ToolLevel, type ToolRequest } from "@flawtrail/plugin-kit";
+import { z } from "zod";
+import type { EngagementAccess, FindingAccess } from "../access";
+import type { SessionUser } from "../auth";
+import { webLink } from "../validate";
+import type { ActivePlugin } from "./active";
+import { issueOf, reportFromPlugin } from "./inbox";
+import type { ScanFiles } from "./scan-files";
+
+// Everything a plugin can ask Flawtrail for. Each call has to pass three checks:
+//
+// 1. the plugin was given the permission (the kit's PLUGIN_METHODS);
+// 2. whoever started it may do it: the person behind a button never reaches
+//    more through a plugin than without one. Runs that Flawtrail starts itself
+//    (events, schedules, incoming calls) have only the plugin's permissions;
+// 3. the engagement isn't one that is kept away from plugins.
+//
+// A tool for agents is also held to its level: one that reads changes nothing.
+//
+// Without read:drafts a plugin sees released findings only, whoever asks.
+
+export interface CallScope {
+  plugin: ActivePlugin;
+  /** Who started the run; null for Flawtrail itself. */
+  person: SessionUser | null;
+  event: H3Event | null;
+  /** An agent uses one of the plugin's tools: how far that goes. */
+  level?: ToolLevel;
+  fetches: number;
+  /** What the person is importing, for an importer that reads its files itself. */
+  files?: ScanFiles;
+}
+
+const MAX_FETCHES = 200;
+const MAX_RESPONSE = 5 * 1024 * 1024;
+const MAX_VALUE = 64 * 1024;
+const MAX_VALUES = 20_000;
+
+class Refusal extends Error {
+  constructor(
+    readonly code: "forbidden" | "not_found" | "invalid" | "conflict" | "limit" | "network",
+    message: string,
+  ) {
+    super(message);
+  }
+}
+const CODES: Record<number, Refusal["code"]> = { 400: "invalid", 403: "forbidden", 404: "not_found", 409: "conflict", 429: "limit" };
+
+/** The address in links that leave Flawtrail. */
+export const publicOrigin = () => URL.parse(String(useRuntimeConfig().public.origin || ""))?.origin ?? "http://localhost:3000";
+const link = (path: string) => publicOrigin() + path;
+const iso = (d: Date | null | undefined) => d?.toISOString() ?? null;
+const dayOf = (d: Date) => d.toISOString().slice(0, 10);
+
+// ── What may be seen ──
+
+const drafts = (s: CallScope) => s.plugin.package.manifest.permissions.includes("read:drafts");
+const NOT_EXCLUDED = { pluginsExcluded: false } as const;
+
+/** The engagement and, for a person, what they may do in it. */
+async function engagementOf(s: CallScope, id: string): Promise<{ engagement: Engagement; access: EngagementAccess | null }> {
+  const engagement = await prisma.engagement.findUnique({ where: { id, ...NOT_EXCLUDED } });
+  const access = engagement && s.person ? await engagementAccessFor(s.person, engagement) : null;
+  if (!engagement || (s.person && !access)) throw new Refusal("not_found", "That engagement doesn't exist, or can't be reached from here.");
+  return { engagement, access };
+}
+
+async function findingOf(s: CallScope, id: string): Promise<{ finding: Finding; access: FindingAccess | null; full: boolean }> {
+  const finding = await prisma.finding.findFirst({ where: { id, engagement: NOT_EXCLUDED } });
+  const access = finding && s.person ? await findingAccessFor(s.person, finding) : null;
+  const full = drafts(s) && (!s.person || access?.view === "full");
+  if (!finding || (s.person && !access) || (!finding.releasedAt && !full)) throw new Refusal("not_found", "That finding doesn't exist, or can't be reached from here.");
+  return { finding, access, full };
+}
+
+/** The findings the plugin may read, as far as the person may too. None at all without the permission for released ones. */
+async function readable(s: CallScope): Promise<Prisma.FindingWhereInput> {
+  if (!s.plugin.package.manifest.permissions.includes("read:findings")) return { id: { in: [] } };
+  return { AND: [s.person ? await findingScope(s.person) : {}, drafts(s) ? {} : { releasedAt: { not: null } }, { engagement: NOT_EXCLUDED }] };
+}
+
+/** Records what the plugin changed: by the person who started it, or by the plugin's own account. */
+const record = (s: CallScope, a: Omit<Parameters<typeof recordActivity>[1], "actor">) => recordActivity(s.event, { ...a, actor: s.person ?? s.plugin.accountId, metadata: { ...a.metadata, plugin: s.plugin.id } });
+
+// ── Shapes ──
+
+const findingSelect = {
+  id: true, number: true, title: true, severity: true, cvssVector: true, cvssScore: true, cwe: true, tags: true, state: true, releasedAt: true, status: true, dueAt: true, riskUntil: true, ticket: true, affected: true, updatedAt: true,
+  engagement: { select: { id: true, code: true, title: true } },
+  system: { select: { id: true, key: true, name: true } },
+} satisfies Prisma.FindingSelect;
+
+function findingSummary(f: Prisma.FindingGetPayload<{ select: typeof findingSelect }>, full: boolean): FindingSummary {
+  return {
+    id: f.id,
+    ref: f.number ? findingRef(f.number, f.engagement.code) : null,
+    title: f.title,
+    severity: isSeverity(f.severity) ? f.severity : "info",
+    cvss: f.cvssVector && f.cvssScore !== null ? { vector: f.cvssVector, score: f.cvssScore } : null,
+    cwe: f.cwe,
+    tags: f.tags,
+    state: full ? f.state : null,
+    released: !!f.releasedAt,
+    releasedAt: iso(f.releasedAt),
+    status: f.status as FindingSummary["status"],
+    dueAt: iso(f.dueAt),
+    riskUntil: iso(f.riskUntil),
+    ticket: f.ticket,
+    affected: f.affected,
+    engagement: f.engagement,
+    system: f.system,
+    updatedAt: f.updatedAt.toISOString(),
+    url: link(`/findings/${f.id}`),
+  };
+}
+
+const teamSelect = { orderBy: { addedAt: "asc" }, select: { role: true, user: { select: { id: true, name: true } } } } satisfies Prisma.Engagement$membersArgs;
+const teamOf = (members: Prisma.EngagementMemberGetPayload<typeof teamSelect>[]): TeamMember[] => members.map((m) => ({ id: m.user.id, name: m.user.name, role: m.role }));
+
+/** Flawtrail's own runs have nobody behind them who could change it. */
+const mayManage = (s: CallScope, e: Engagement, role?: string | null) => !!s.person && managesEngagement(s.person, e.status, role);
+
+const forCustomer = { select: { name: true } } as const;
+const engagementSummary = (e: Engagement & { customer: { name: string } | null }): EngagementSummary => ({ id: e.id, code: e.code, title: e.title, type: e.type, status: e.status, customer: e.customer?.name ?? null, startDate: iso(e.startDate), endDate: iso(e.endDate), deliveredAt: iso(e.deliveredAt), updatedAt: e.updatedAt.toISOString(), url: link(`/engagements/${e.id}`) });
+
+/** People who work here. Those who work at a customer are nobody to book for a test. */
+const colleagues = (s: CallScope): Prisma.UserWhereInput => ({ AND: [s.person ? peopleScope(s.person) : { isActive: true, kind: "human" }, { customerId: null }] });
+
+const systemInclude = { owners: { select: { role: true, user: { select: { name: true } } } } } satisfies Prisma.SystemInclude;
+const systemRecord = (s: Prisma.SystemGetPayload<{ include: typeof systemInclude }>): SystemRecord => ({
+  id: s.id, key: s.key, name: s.name, description: s.description, kind: s.kind, criticality: s.criticality, environment: s.environment, url: s.url, tags: s.tags,
+  owners: s.owners.map((o) => ({ name: o.user.name, role: o.role === "technical" ? "technical" : "owner" })),
+});
+
+const markdown = (v: unknown) => docToMarkdown(v as DocNode | null);
+
+// ── Paging: by id, so a page stays a page while records change ──
+
+const id = z.string().min(1).max(64);
+const paging = { limit: z.number().int().min(1).max(200).default(50), after: id.nullish() };
+const options = <T extends z.ZodRawShape>(shape: T) => z.object(shape).nullish().transform((v) => v ?? z.object(shape).parse({}));
+const page = async <T extends { id: string }, R>(o: { limit: number }, rows: Promise<T[]>, show: (row: T) => R) => {
+  const all = await rows;
+  const items = all.slice(0, o.limit);
+  return { items: items.map(show), next: all.length > o.limit ? items.at(-1)!.id : null };
+};
+const from = (o: { after?: string | null; limit: number }) => ({ orderBy: { id: "asc" as const }, take: o.limit + 1, idAfter: o.after ? { id: { gt: o.after } } : {} });
+
+// ── Storage ──
+
+const storageScope = z.object({ finding: id.optional(), engagement: id.optional() }).nullish();
+async function place(s: CallScope, scope: { finding?: string; engagement?: string } | null | undefined) {
+  if (scope?.finding) {
+    const { finding } = await findingOf(s, scope.finding);
+    return { scope: `finding:${finding.id}`, findingId: finding.id };
+  }
+  if (scope?.engagement) {
+    const { engagement } = await engagementOf(s, scope.engagement);
+    return { scope: `engagement:${engagement.id}`, engagementId: engagement.id };
+  }
+  return { scope: "" };
+}
+const storageKey = z.string().min(1).max(200);
+const toStore = z.tuple([storageKey, z.json(), z.object({ finding: id.optional(), engagement: id.optional(), ttl: z.number().min(1).max(10 * 365 * 86_400).optional() }).nullish()]);
+async function storing(s: CallScope, value: unknown, o: { finding?: string; engagement?: string; ttl?: number } | null | undefined) {
+  if (JSON.stringify(value).length > MAX_VALUE) throw new Refusal("limit", "A stored value can be at most 64 kB.");
+  return { at: await place(s, o), data: { value: value as Prisma.InputJsonValue, expiresAt: o?.ttl ? new Date(Date.now() + o.ttl * 1000) : null } };
+}
+async function roomToStore(pluginId: string) {
+  if ((await prisma.pluginStore.count({ where: { pluginId } })) >= MAX_VALUES) throw new Refusal("limit", `A plugin can store ${MAX_VALUES} values.`);
+}
+const alive = () => ({ OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] });
+
+// ── Secrets and requests ──
+
+function secretOf(s: CallScope, key: string, kind?: "secret" | "secretUrl"): string {
+  const setting = s.plugin.package.manifest.settings.find((x) => x.key === key);
+  if (!setting || !isSecret(setting) || (kind && setting.type !== kind)) throw new Refusal("invalid", `The plugin has no secret "${key}".`);
+  const stored = s.plugin.secrets[key];
+  if (!stored) throw new Refusal("invalid", `${setting.label} isn't filled in. An administrator does that in Settings → Plugins.`);
+  try {
+    return decryptSecret(stored);
+  } catch {
+    throw new Refusal("invalid", `${setting.label} can't be read any more. An administrator has to fill it in again.`);
+  }
+}
+
+const headerName = z.string().regex(/^[A-Za-z0-9-]{1,60}$/, "That isn't a header name.");
+const headerValue = z.string().max(4000).regex(/^[\t\x20-\x7e\x80-\xff]*$/, "A header can't have line breaks.");
+/** What the connection itself needs, or what would say more about Flawtrail than the plugin was given. */
+const OWN_HEADERS = new Set(["host", "content-length", "connection", "transfer-encoding", "upgrade", "te", "trailer", "expect", "cookie", "proxy-authorization", "accept-encoding"]);
+const fetchInput = z.tuple([
+  z.union([z.string().max(4000), z.object({ secret: z.string().max(40) })]),
+  z.object({
+    method: z.enum(["GET", "POST", "PUT", "PATCH", "DELETE"]).default("GET"),
+    headers: z.record(headerName, headerValue).default({}),
+    body: z.string().max(MAX_RESPONSE).nullish(),
+    json: z.boolean().default(false),
+    auth: z.union([z.object({ bearer: z.string().max(40) }), z.object({ basic: z.tuple([z.string().max(300), z.string().max(40)]) }), z.object({ header: z.tuple([headerName.refine((name) => !OWN_HEADERS.has(name.toLowerCase()), "Flawtrail sets that header itself."), z.string().max(40), headerValue.optional()]) })]).optional(),
+    timeout: z.number().min(1).max(30).default(15),
+  }),
+]);
+
+async function httpFetch(s: CallScope, [target, o]: z.infer<typeof fetchInput>) {
+  if (++s.fetches > MAX_FETCHES) throw new Refusal("limit", `A plugin can send ${MAX_FETCHES} requests in one run.`);
+  const { manifest } = s.plugin.package;
+  const used: string[] = [];
+  /** A secret, for this host only. */
+  const secretFor = (key: string, url: URL, kind: "secret" | "secretUrl") => {
+    const value = secretOf(s, key, kind);
+    if (!hostAllowed(secretHosts(manifest, key), s.plugin.settings, url)) throw new Refusal("forbidden", `The secret "${key}" may not be sent to ${url.host}.`);
+    used.push(value);
+    return value;
+  };
+
+  let url: URL | null;
+  if (typeof target === "string") url = URL.parse(target);
+  else {
+    url = URL.parse(secretOf(s, target.secret, "secretUrl"));
+    if (url) secretFor(target.secret, url, "secretUrl");
+  }
+  if (!url) throw new Refusal("invalid", "That isn't a full address.");
+  if (!hostAllowed(manifest.hosts, s.plugin.settings, url)) throw new Refusal("forbidden", `The plugin may not contact ${url.host}.`);
+
+  const headers: Record<string, string> = { "user-agent": "Flawtrail-Plugin/1" };
+  for (const [k, v] of Object.entries(o.headers)) if (!OWN_HEADERS.has(k.toLowerCase())) headers[k.toLowerCase()] = v;
+  if (o.json) headers["content-type"] ??= "application/json";
+  if (o.auth) {
+    if ("bearer" in o.auth) headers.authorization = `Bearer ${secretFor(o.auth.bearer, url, "secret")}`;
+    else if ("header" in o.auth) headers[o.auth.header[0].toLowerCase()] = (o.auth.header[2] ?? "") + secretFor(o.auth.header[1], url, "secret");
+    else {
+      const encoded = Buffer.from(`${o.auth.basic[0]}:${secretFor(o.auth.basic[1], url, "secret")}`).toString("base64");
+      used.push(encoded);
+      headers.authorization = `Basic ${encoded}`;
+    }
+  }
+  const r = await requestOutbound(url.href, { method: o.method, headers, body: o.method === "GET" ? null : (o.body ?? null), timeoutMs: o.timeout * 1000, maxBytes: MAX_RESPONSE, allowed: process.env.PLUGIN_ALLOWED_HOSTS ?? "", setting: "PLUGIN_ALLOWED_HOSTS" });
+  // An echo service would otherwise hand the plugin what it isn't given.
+  const hide = (text: string) => used.reduce((t, secret) => (secret.length > 3 ? t.replaceAll(secret, "[secret]") : t), text);
+  return { status: r.status, headers: Object.fromEntries(Object.entries(r.headers).filter(([k]) => k !== "set-cookie").map(([k, v]) => [k, hide(v)])), text: hide(r.body.toString("utf8")) };
+}
+
+// ── The calls ──
+
+const call = <S extends z.ZodType>(input: S, work: (s: CallScope, args: z.infer<S>) => Promise<unknown>) => ({ input, work });
+const text = (max: number) => z.string().trim().min(1).max(max);
+const CLOSED = new Set(["closed", "cancelled"]);
+const outsideName = z.string().trim().min(1).max(200);
+const commentOptions = z.object({ visibility: z.enum(["internal", "shared"]).default("internal"), thread: outsideName.optional(), key: outsideName.optional(), from: z.string().trim().max(120).transform((v) => v.replace(/\s+/g, " ")).optional(), at: z.iso.datetime({ offset: true }).optional() }).nullish();
+
+const CALLS: Record<PluginMethod, { input: z.ZodType; work: (s: CallScope, args: never) => Promise<unknown> }> = {
+  "engagements.list": call(z.tuple([options({ ...paging, status: z.array(z.string().max(40)).max(10).optional(), updatedAfter: z.iso.datetime().optional(), team: z.boolean().optional() })]), async (s, [o]) => {
+    const { idAfter, ...rest } = from(o);
+    const where: Prisma.EngagementWhereInput = { AND: [s.person ? await engagementScope(s.person) : {}, NOT_EXCLUDED, idAfter, { status: o.status && { in: o.status }, updatedAt: o.updatedAfter ? { gt: new Date(o.updatedAfter) } : undefined }] };
+    if (o.team) return page(o, prisma.engagement.findMany({ where, include: { members: teamSelect, customer: forCustomer }, ...rest }), (e) => ({ ...engagementSummary(e), team: teamOf(e.members), canManage: mayManage(s, e, e.members.find((m) => m.user.id === s.person?.id)?.role) }));
+    return page(o, prisma.engagement.findMany({ where, include: { customer: forCustomer }, ...rest }), engagementSummary);
+  }),
+
+  "engagements.get": call(z.tuple([id]), async (s, [engagementId]): Promise<EngagementDetail> => {
+    const { engagement: e, access } = await engagementOf(s, engagementId);
+    const [customer, scope, systems, members] = await Promise.all([
+      e.customerId ? prisma.customer.findUnique({ where: { id: e.customerId }, ...forCustomer }) : null,
+      prisma.scopeItem.findMany({ where: { engagementId }, orderBy: [{ order: "asc" }, { createdAt: "asc" }] }),
+      prisma.engagementSystem.findMany({ where: { engagementId, ...(access?.systemIds && { systemId: { in: access.systemIds } }) }, select: { system: { select: { id: true, key: true, name: true } } } }),
+      prisma.engagementMember.findMany({ where: { engagementId }, ...teamSelect }),
+    ]);
+    return {
+      ...engagementSummary({ ...e, customer }),
+      summary: e.summary,
+      language: e.language,
+      scope: scope.map((x) => ({ kind: x.kind, value: x.value, notes: x.notes, inScope: x.inScope })),
+      systems: systems.map((x) => x.system),
+      team: teamOf(members),
+      canManage: mayManage(s, e, access?.role),
+    };
+  }),
+
+  "people.list": call(z.tuple([options(paging)]), async (s, [o]) => {
+    const { idAfter, ...rest } = from(o);
+    return page(
+      o,
+      prisma.user.findMany({ where: { AND: [colleagues(s), idAfter] }, select: { id: true, name: true, role: { select: { name: true, permissions: true } }, vendor: { select: { name: true } } }, ...rest }),
+      (u): PersonRecord => ({ id: u.id, name: u.name, role: u.role.name, vendor: u.vendor?.name ?? null, canTest: isTesterRole(u.role), canPlan: isPlannerRole(u.role) }),
+    );
+  }),
+
+  "people.away": call(z.tuple([options(paging)]), async (s, [o]) => {
+    if (!(await orgSettings()).timeAway) return { items: [], next: null };
+    const { idAfter, ...rest } = from(o);
+    return page(o, prisma.timeAway.findMany({ where: { AND: [{ user: colleagues(s) }, idAfter] }, ...rest }), (a): AwayRecord => ({ id: a.id, personId: a.userId, kind: a.kind as AwayRecord["kind"], name: a.name, startDate: dayOf(a.startDate), endDate: dayOf(a.endDate) }));
+  }),
+  "people.syncAway": call(
+    z.tuple([
+      z
+        .array(
+          z.strictObject({
+            email: z.string().trim().toLowerCase().min(1).max(320),
+            // Strict, so a plugin that passes on another kind or a reason hears that there is no place for it.
+            away: z.array(z.strictObject({ kind: z.enum(AWAY_KIND_KEYS), name: z.string().trim().max(AWAY_NAME_MAX).default(""), startDate: z.iso.date(), endDate: z.iso.date() })).max(AWAY_MAX),
+          }),
+        )
+        .min(1)
+        .max(200),
+    ]),
+    async (s, [given]) => {
+      if (s.person && !can(s.person, "users.manage")) throw new Refusal("forbidden", "Your role doesn't allow changing when other people are away.");
+      if (!(await orgSettings()).timeAway) throw new Refusal("conflict", "Time away is turned off. An administrator can turn it on under Organisation in Settings.");
+      const oldest = dayOf(new Date(Date.now() - AWAY_KEPT_DAYS * 86_400_000));
+      const byEmail = new Map(
+        given.map((p) => {
+          const away = p.away.map(({ startDate, endDate, ...a }) => ({ ...a, start: startDate, end: endDate }));
+          const problem = away.map(awayProblem).find(Boolean);
+          if (problem) throw new Refusal("invalid", problem);
+          return [p.email, joinAway(away).filter((a) => a.end >= oldest)] as const;
+        }),
+      );
+      if (byEmail.size < given.length) throw new Refusal("invalid", "Someone is on the list twice.");
+      const found = await prisma.user.findMany({ where: { email: { in: [...byEmail.keys()] }, isActive: true, kind: "human", customerId: null }, select: { id: true, email: true, role: { select: { permissions: true } } } });
+      const people = found.filter((p) => isTesterRole(p.role));
+      const pluginId = s.plugin.id;
+      const changed = await prisma.$transaction(async (tx) => {
+        const before = await tx.timeAway.findMany({ where: { pluginId, userId: { in: people.map((p) => p.id) } } });
+        const key = (a: { userId: string; kind: string; name: string; startDate: Date; endDate: Date }) => JSON.stringify([a.userId, a.kind, a.name, dayOf(a.startDate), dayOf(a.endDate)]);
+        const wanted = new Map(
+          people.flatMap((p) => byEmail.get(p.email)!.map((a) => ({ userId: p.id, pluginId, kind: a.kind, name: a.name, startDate: new Date(a.start), endDate: new Date(a.end) }))).map((a) => [key(a), a]),
+        );
+        const gone = before.filter((a) => !wanted.delete(key(a)));
+        await tx.timeAway.deleteMany({ where: { id: { in: gone.map((a) => a.id) } } });
+        await tx.timeAway.createMany({ data: [...wanted.values()], skipDuplicates: true });
+        return new Set([...gone, ...wanted.values()].map((a) => a.userId)).size;
+      });
+      if (changed) await record(s, { action: "synced_time_away", entityType: "plugin", entityId: pluginId, metadata: { name: s.plugin.package.manifest.name, people: changed } });
+      const known = new Set(people.map((p) => p.email));
+      return { changed, skipped: [...byEmail.keys()].filter((email) => !known.has(email)) };
+    },
+  ),
+
+  "systems.list": call(z.tuple([options(paging)]), async (s, [o]) => {
+    const { idAfter, ...rest } = from(o);
+    return page(o, prisma.system.findMany({ where: { AND: [s.person ? systemScope(s.person) : {}, { archived: false }, idAfter] }, include: systemInclude, ...rest }), systemRecord);
+  }),
+  "systems.get": call(z.tuple([id]), async (s, [systemId]) => {
+    const row = await prisma.system.findFirst({ where: { AND: [s.person ? systemScope(s.person) : {}, { id: systemId }] }, include: systemInclude });
+    if (!row) throw new Refusal("not_found", "That system doesn't exist, or can't be reached from here.");
+    return systemRecord(row);
+  }),
+
+  "findings.list": call(
+    z.tuple([options({ ...paging, engagementId: id.optional(), status: z.array(z.string().max(40)).max(10).optional(), updatedAfter: z.iso.datetime().optional(), ticket: z.boolean().optional() })]),
+    async (s, [o]) => {
+      const { idAfter, ...rest } = from(o);
+      const where: Prisma.FindingWhereInput = {
+        AND: [
+          await readable(s),
+          drafts(s) ? { state: { not: "dismissed" } } : {},
+          idAfter,
+          { engagementId: o.engagementId, status: o.status && { in: o.status }, updatedAt: o.updatedAfter ? { gt: new Date(o.updatedAfter) } : undefined, ticket: o.ticket === undefined ? undefined : o.ticket ? { not: "" } : "" },
+        ],
+      };
+      const team = !s.person || can(s.person, "engagements.view_all");
+      const mine = team ? null : new Set((await prisma.engagementMember.findMany({ where: { userId: s.person!.id }, select: { engagementId: true } })).map((m) => m.engagementId));
+      return page(o, prisma.finding.findMany({ where, select: findingSelect, ...rest }), (f) => findingSummary(f, drafts(s) && (!mine || mine.has(f.engagement.id))));
+    },
+  ),
+  "findings.get": call(z.tuple([id]), async (s, [findingId]): Promise<FindingDetail> => {
+    const { finding: f, access, full } = await findingOf(s, findingId);
+    // Someone may be typing in it right now.
+    if (full) await collabRooms.flush(`finding:${findingId}`);
+    const row = await prisma.finding.findUniqueOrThrow({ where: { id: findingId }, select: { ...findingSelect, description: true, impact: true, steps: true, recommendation: true, references: true, owasp: true, fixAssignee: { select: { name: true } } } });
+    return {
+      ...findingSummary(row, full),
+      description: markdown(row.description),
+      impact: markdown(row.impact),
+      steps: markdown(row.steps),
+      recommendation: markdown(row.recommendation),
+      references: row.references,
+      owasp: row.owasp,
+      fixer: row.fixAssignee?.name ?? null,
+      riskReason: f.riskReason,
+      canEdit: !!access?.canEdit,
+      canRemediate: !!access?.canRemediate,
+    };
+  }),
+  "findings.update": call(z.tuple([id, z.object({ ticket: z.string().trim().max(300).optional(), status: z.enum(["open", "in_progress"]).optional() })]), async (s, [findingId, change]) => {
+    const f = await remediable(s, findingId);
+    const ticket = change.ticket !== undefined && change.ticket !== f.ticket ? change.ticket : undefined;
+    const status = change.status && change.status !== f.status ? change.status : undefined;
+    // Accepting a risk was a person's decision; only a person ends it early.
+    if (status && f.status === "risk_accepted") throw new Refusal("conflict", "The risk of this finding is accepted.");
+    if (ticket === undefined && !status) return null;
+    for (const a of await changeRemediation(f, { ticket, status }, s.person?.id ?? s.plugin.accountId)) await record(s, a);
+    return null;
+  }),
+  "findings.requestRetest": call(z.tuple([id, z.string().trim().max(4000).nullish()]), async (s, [findingId, note]) => {
+    const f = await remediable(s, findingId);
+    const { audit } = await requestRetest(f, note ?? "", s.person?.id ?? s.plugin.accountId);
+    await record(s, audit);
+    return null;
+  }),
+
+  "evidence.list": call(z.tuple([id]), async (s, [findingId]): Promise<EvidenceItem[]> => {
+    const { full } = await findingOf(s, findingId);
+    const rows = await prisma.evidence.findMany({ where: { findingId, ...(!full && { internal: false }) }, orderBy: [{ order: "asc" }, { createdAt: "asc" }], include: { asset: { select: { mime: true } } } });
+    return rows.map((e, i) => ({
+      id: e.id,
+      kind: e.kind as EvidenceItem["kind"],
+      caption: e.caption,
+      request: e.request,
+      response: e.response,
+      text: e.body,
+      fileName: e.asset ? `evidence-${i + 1}${EVIDENCE_ENDINGS[e.asset.mime] ?? ""}` : null,
+      internal: e.internal,
+      createdAt: e.createdAt.toISOString(),
+    }));
+  }),
+
+  "report.get": call(z.tuple([id]), async (s, [engagementId]) => {
+    const { access } = await engagementOf(s, engagementId);
+    let report: { content: DocNode; meta: { title: string; subtitle: string } };
+    if (drafts(s) && (!s.person || access?.view === "full")) report = await liveReport(engagementId);
+    else {
+      const v = await prisma.reportVersion.findFirst({ where: { engagementId, kind: "delivery" }, orderBy: { number: "desc" } });
+      if (!v) throw new Refusal("not_found", "The report isn't delivered yet.");
+      report = { content: v.content as unknown as DocNode, meta: v.meta as { title: string; subtitle: string } };
+    }
+    // One section for every main heading.
+    const sections: { title: string; blocks: DocNode[] }[] = [];
+    for (const block of report.content.content ?? []) {
+      if (block.type === "heading" && Number(block.attrs?.level ?? 1) === 1) sections.push({ title: docToMarkdown({ type: "doc", content: [block] }).replace(/^#\s+/, ""), blocks: [] });
+      else {
+        if (!sections.length) sections.push({ title: "", blocks: [] });
+        sections.at(-1)!.blocks.push(block);
+      }
+    }
+    return { title: report.meta.title, subtitle: report.meta.subtitle, sections: sections.map((x) => ({ title: x.title, markdown: docToMarkdown({ type: "doc", content: x.blocks }) })) };
+  }),
+
+  "comments.add": call(z.tuple([id, text(10_000), commentOptions]), async (s, [findingId, body, o]) => {
+    const { finding: f, access } = await findingOf(s, findingId);
+    const visibility = o?.visibility ?? "internal";
+    if (s.person?.kind === "agent") {
+      await agentEngagement(s.person, f.engagementId, true);
+      if (visibility === "shared") throw new Refusal("forbidden", "An agent can't write to the owners. Only the team sees what it leaves.");
+    } else if (access && !access.canComment) throw new Refusal("forbidden", "You can't comment on this finding.");
+    if (visibility === "shared" && !f.releasedAt) throw new Refusal("conflict", "Shared comments open when the finding is released.");
+    const { thread, added } = await saveComment(s, f, body, { ...o, visibility });
+    // What is brought along from a while ago isn't news.
+    if (added && !(o?.at && Date.parse(o.at) < Date.now() - 86_400_000)) await record(s, { action: "commented", entityType: "finding", entityId: findingId, engagementId: f.engagementId, findingId, systemId: f.systemId, metadata: { number: f.number, title: f.title, visibility, thread } });
+    return { added };
+  }),
+  "requests.list": call(z.tuple([options({ finding: id.optional(), state: z.array(z.enum(["waiting", "done", "refused"])).max(3).optional() })]), async (s, [o]): Promise<ToolRequest[]> => {
+    const theirs: Prisma.PluginRequestWhereInput = s.person ? { OR: [{ engagement: { is: fullScope(s.person) } }, { askedById: s.person.id }, { engagementId: null, askedBy: { ownerId: s.person.id } }] } : {};
+    const rows = await prisma.pluginRequest.findMany({
+      where: { AND: [{ pluginId: s.plugin.id, findingId: o.finding, ...(o.state && { state: { in: o.state.flatMap((x) => (x === "waiting" ? ["waiting", "running"] : [x])) } }) }, theirs, { OR: [{ engagementId: null }, { engagement: NOT_EXCLUDED }] }, drafts(s) ? {} : { OR: [{ findingId: null }, { finding: { releasedAt: { not: null } } }] }] },
+      orderBy: { createdAt: "desc" },
+      take: 200,
+      include: { askedBy: { select: { name: true } } },
+    });
+    return rows.map((r) => ({ id: r.id, tool: r.tool, input: r.input as ToolInput, state: r.state === "running" ? "waiting" : (r.state as ToolRequest["state"]), askedBy: r.askedBy.name, askedAt: r.createdAt.toISOString(), answer: r.answer, finding: r.findingId, engagement: r.engagementId }));
+  }),
+  "schedules.start": call(z.tuple([z.string().max(40)]), async (s, [name]) => {
+    if (!s.plugin.package.manifest.schedules.some((x) => x.id === name)) throw new Refusal("invalid", `plugin.json has no schedule "${name}".`);
+    return { started: (await queuePluginSchedules(prisma, { pluginId: s.plugin.id, name })) > 0 };
+  }),
+  "notes.add": call(z.tuple([id, text(20_000)]), async (s, [engagementId, body]) => {
+    const { engagement } = await writable(s, engagementId);
+    await prisma.engagementNote.create({ data: { engagementId: engagement.id, authorId: s.plugin.accountId, kind: "note", body } });
+    await record(s, { action: "added_note", entityType: "engagement", entityId: engagementId, engagementId, metadata: { chars: body.length } });
+    return null;
+  }),
+  "triage.add": call(z.tuple([id, z.array(z.unknown()), z.object({ source: z.string().max(80).optional() }).nullish()]), async (s, [engagementId, issues, o]) => {
+    await writable(s, engagementId);
+    if (s.person && !can(s.person, "imports.run")) throw new Refusal("forbidden", "Your role doesn't allow importing.");
+    const input = triageInput.parse({ engagementId, issues, source: o?.source });
+    const { manifest } = s.plugin.package;
+    const r = await saveImport({ ...issuesToImport(s.plugin.id, input.issues), engagementId, userId: s.person?.id ?? s.plugin.accountId, toolLabel: input.source || manifest.name, fileName: "" });
+    if (r.batchId) await record(s, r.audit);
+    const marks = input.issues.map((i) => issueFingerprint(s.plugin.id, i.rule, i.group));
+    const rows = await prisma.finding.findMany({ where: { AND: [{ engagementId, fingerprint: { in: marks } }, await readable(s)] }, orderBy: { createdAt: "asc" }, select: { id: true, fingerprint: true } });
+    // The newest, when an earlier one was dismissed or released.
+    const at = new Map(rows.map((f) => [f.fingerprint, f.id]));
+    return { created: r.created, updated: r.updated, unchanged: r.unchanged, findings: marks.map((m) => at.get(m) ?? null) };
+  }),
+  "inbox.add": call(z.tuple([inboxInput]), async (s, [reports]) => {
+    if (s.person && !mayReport(s.person)) throw new Refusal("forbidden", "Your role doesn't allow reporting findings.");
+    const { added, known, room } = await reportFromPlugin(s.plugin, reports);
+    if (!room) throw new Refusal("limit", `${INBOX_WAITING_MAX} of the plugin's reports are already waiting in the inbox. Sort some of them first.`);
+    for (const r of added) await record(s, { action: "reported_finding", entityType: "inbox", entityId: r.id, metadata: { title: r.title, severity: r.severity } });
+    return { added: added.length, known };
+  }),
+  "inbox.list": call(z.tuple([options({ ...paging, finding: id.optional() })]), async (s, [o]) => {
+    const { idAfter, ...rest } = from(o);
+    const mayRead = await readable(s);
+    // What waits is for those who sort the inbox. Anyone else learns only about findings they can open.
+    const some: Prisma.InboxItemWhereInput = o.finding ? { finding: { AND: [{ id: o.finding }, mayRead] } } : s.person && !maySortInbox(s.person) ? { finding: mayRead } : {};
+    const { items, next } = await page(o, prisma.inboxItem.findMany({ where: { AND: [{ reporterId: s.plugin.accountId, source: "plugin" }, some, idAfter] }, ...rest }), (r) => r);
+    const open = new Set((await prisma.finding.findMany({ where: { AND: [{ id: { in: items.flatMap((r) => r.findingId ?? []) } }, mayRead] }, select: { id: true } })).map((f) => f.id));
+    return { items: items.map((r): InboxReport => ({ id: r.id, ...issueOf(r.fingerprint!), state: r.state as InboxReport["state"], finding: r.findingId && open.has(r.findingId) ? r.findingId : null })), next };
+  }),
+  "templates.add": call(
+    z.tuple([
+      z
+        .array(
+          z.object({
+            title: text(300),
+            category: text(60).default("Web"),
+            severity: z.string().refine(isSeverity, "Not a severity.").default("medium"),
+            cvss: z.string().max(200).default(""),
+            cwe: z.string().regex(/^(CWE-)?\d{0,6}$/i, "Use a CWE number like 639.").default(""),
+            references: z.array(webLink).max(50).default([]),
+            tags: z.array(text(40)).max(30).default([]),
+            language: z.enum(["en", "nb"]).default("en"),
+            ...(Object.fromEntries(NARRATIVE_KEYS.map((k) => [k, z.string().max(60_000).default("")])) as Record<(typeof NARRATIVE_KEYS)[number], z.ZodDefault<z.ZodString>>),
+          }),
+        )
+        .min(1)
+        .max(200),
+    ]),
+    async (s, [templates]) => {
+      if (s.person && !can(s.person, "library.manage")) throw new Refusal("forbidden", "Your role doesn't allow changing the library.");
+      const known = new Set((await prisma.findingTemplate.findMany({ where: { title: { in: templates.map((t) => t.title) } }, select: { title: true, language: true } })).map((t) => `${t.language} ${t.title}`));
+      const fresh = templates.filter((t) => !known.has(`${t.language} ${t.title}`) && known.add(`${t.language} ${t.title}`));
+      for (const t of fresh) {
+        const row = await prisma.findingTemplate.create({
+          data: {
+            title: t.title, category: t.category, severity: t.severity as Severity, cvssVector: validCvss(t.cvss) ?? "", cwe: t.cwe.replace(/^CWE-/i, ""), references: httpUrls(t.references), tags: t.tags.map((x) => x.toLowerCase()), language: t.language,
+            ...(narrativeData(Object.fromEntries(NARRATIVE_KEYS.filter((k) => t[k].trim()).map((k) => [k, markdownToDoc(t[k])]))) as Record<string, object>),
+            createdById: s.person?.id ?? null,
+          },
+        });
+        await record(s, { action: "created_template", entityType: "template", entityId: row.id, metadata: { title: row.title, severity: row.severity } });
+      }
+      return { created: fresh.length, skipped: templates.length - fresh.length };
+    },
+  ),
+
+  "storage.get": call(z.tuple([storageKey, storageScope]), async (s, [key, at]) => {
+    const { scope } = await place(s, at);
+    return (await prisma.pluginStore.findFirst({ where: { pluginId: s.plugin.id, scope, key, ...alive() } }))?.value ?? null;
+  }),
+  "storage.set": call(toStore, async (s, [key, value, o]) => {
+    const { at, data } = await storing(s, value, o);
+    const pluginId = s.plugin.id;
+    const where = { pluginId_scope_key: { pluginId, scope: at.scope, key } };
+    // Reading something that isn't there gives null too.
+    if (value === null) return void (await prisma.pluginStore.deleteMany({ where: { pluginId, scope: at.scope, key } }));
+    if (!(await prisma.pluginStore.findUnique({ where, select: { id: true } }))) await roomToStore(pluginId);
+    await prisma.pluginStore.upsert({ where, update: data, create: { pluginId, key, ...at, ...data } });
+    return null;
+  }),
+  "storage.add": call(toStore, async (s, [key, value, o]) => {
+    if (value === null) throw new Refusal("invalid", "Null can't be stored.");
+    const { at, data } = await storing(s, value, o);
+    const pluginId = s.plugin.id;
+    await prisma.pluginStore.deleteMany({ where: { pluginId, scope: at.scope, key, expiresAt: { lte: new Date() } } });
+    await roomToStore(pluginId);
+    // The database lets one of them through, however many try at once.
+    return (await prisma.pluginStore.createMany({ data: { pluginId, key, ...at, ...data }, skipDuplicates: true })).count === 1;
+  }),
+  "storage.delete": call(z.tuple([storageKey, storageScope]), async (s, [key, at]) => {
+    const { scope } = await place(s, at);
+    await prisma.pluginStore.deleteMany({ where: { pluginId: s.plugin.id, scope, key } });
+    return null;
+  }),
+  "storage.list": call(z.tuple([z.string().max(200).nullish(), storageScope]), async (s, [prefix, at]) => {
+    const { scope } = await place(s, at);
+    // Somebody gets what is about the findings and engagements they can open, and nothing that is about neither.
+    const theirs: Prisma.PluginStoreWhereInput = s.person && !scope ? { OR: [{ finding: { is: await readable(s) } }, { engagement: { is: await engagementScope(s.person) } }] } : {};
+    const rows = await prisma.pluginStore.findMany({ where: { AND: [{ pluginId: s.plugin.id, scope: scope || undefined, key: { startsWith: prefix ?? "" } }, theirs, alive(), { OR: [{ findingId: null }, { finding: { engagement: NOT_EXCLUDED } }] }, { OR: [{ engagementId: null }, { engagement: NOT_EXCLUDED }] }] }, orderBy: { id: "desc" }, take: 5000 });
+    return rows.map((r) => ({ key: r.key, value: r.value, finding: r.findingId, engagement: r.engagementId }));
+  }),
+
+  "secrets.has": call(z.tuple([z.string().max(40)]), async (s, [key]) => !!s.plugin.secrets[key]),
+  "secrets.sign": call(z.tuple([z.string().max(40), z.string().max(MAX_RESPONSE)]), async (s, [key, message]) => createHmac("sha256", secretOf(s, key, "secret")).update(message).digest("hex")),
+  "secrets.verify": call(z.tuple([z.string().max(40), z.string().max(MAX_RESPONSE), z.string().max(200)]), async (s, [key, message, given]) => {
+    const expected = createHmac("sha256", secretOf(s, key, "secret")).update(message).digest();
+    const got = Buffer.from(given.replace(/^sha256=/, ""), "hex");
+    return got.length === expected.length && timingSafeEqual(got, expected);
+  }),
+
+  // What flawtrail.files.text() is put together from.
+  "files.part": call(z.tuple([z.string().max(1000), z.int().min(0)]), async (s, [name, from]) => {
+    const part = await s.files?.part(name, from).catch((e: Error) => Promise.reject(e instanceof ImportError ? new Refusal("invalid", e.message) : e));
+    if (!part) throw new Refusal("not_found", "There is no such file in what is being imported.");
+    return part;
+  }),
+
+  "http.fetch": call(fetchInput, httpFetch),
+};
+
+/** A comment always stands under the plugin's name, also when somebody else wrote it elsewhere. One with a key comes in once. */
+async function saveComment(s: CallScope, f: Finding, body: string, o: { visibility: string; thread?: string; key?: string; from?: string; at?: string }): Promise<{ thread: string; added: boolean }> {
+  const by = s.plugin.accountId;
+  const outsideKey = o.thread ?? o.key ?? null;
+  const row = { authorId: by, body, from: o.from ?? "", outsideKey: o.key ?? null, ...(o.at && { createdAt: new Date(Math.min(Date.parse(o.at), Date.now())) }) };
+  if (!outsideKey) return { thread: (await prisma.commentThread.create({ data: { engagementId: f.engagementId, findingId: f.id, visibility: o.visibility, createdById: by, comments: { create: row } } })).id, added: true };
+  return prisma.$transaction(async (tx) => {
+    const where = { findingId_createdById_outsideKey: { findingId: f.id, createdById: by, outsideKey } };
+    // Two runs can bring the same one at the same time: the second waits here.
+    const t = await tx.commentThread.upsert({ where, update: { updatedAt: new Date() }, create: { engagementId: f.engagementId, findingId: f.id, visibility: o.visibility, createdById: by, outsideKey } });
+    const known = o.key ? await tx.comment.findUnique({ where: { threadId_outsideKey: { threadId: t.id, outsideKey: o.key } } }) : null;
+    if (known) {
+      if (known.body !== body) await tx.comment.update({ where: { id: known.id }, data: { body, editedAt: new Date() } });
+      return { thread: t.id, added: false };
+    }
+    await tx.comment.create({ data: { ...row, threadId: t.id } });
+    // Something new in a discussion that was finished.
+    if (t.resolved) await tx.commentThread.update({ where: { id: t.id }, data: { resolved: false, resolvedAt: null, resolvedById: null } });
+    return { thread: t.id, added: true };
+  });
+}
+
+const EVIDENCE_ENDINGS: Record<string, string> = { "image/png": ".png", "image/jpeg": ".jpg", "image/gif": ".gif", "image/webp": ".webp" };
+
+async function remediable(s: CallScope, findingId: string): Promise<Finding> {
+  const { finding, access } = await findingOf(s, findingId);
+  if (!finding.releasedAt) throw new Refusal("conflict", "The finding isn't released yet.");
+  if (access && !access.canRemediate) throw new Refusal("forbidden", "Only the system's owners can change this.");
+  return finding;
+}
+
+async function writable(s: CallScope, engagementId: string) {
+  const e = await engagementOf(s, engagementId);
+  if (CLOSED.has(e.engagement.status)) throw new Refusal("conflict", "This engagement is closed.");
+  if (s.person?.kind === "agent") await agentEngagement(s.person, engagementId, true);
+  else if (e.access && !e.access.canWrite) throw new Refusal("forbidden", "Only the engagement's testers can change this.");
+  return e;
+}
+
+/** Answers one call, as the JSON the sandbox reads: { value } or { error }. */
+export async function answerCall(s: CallScope, method: string, args: string): Promise<string> {
+  try {
+    if (method === "sleep") {
+      const [ms] = z.tuple([z.number().min(0).max(10_000)]).parse(JSON.parse(args));
+      await new Promise((r) => setTimeout(r, ms));
+      return '{"value":null}';
+    }
+    if (!isPluginMethod(method)) throw new Refusal("invalid", `Flawtrail has no ${method.slice(0, 40)}.`);
+    const missing = missingPermissions(method, s.plugin.package.manifest.permissions);
+    if (missing.length) throw new Refusal("forbidden", `The plugin doesn't have the permission ${missing.join(" and ")}.`);
+    const given: unknown = JSON.parse(args);
+    const refused = refusedAt(s.level, method, given);
+    if (refused) throw new Refusal("forbidden", refused);
+    const { input, work } = CALLS[method];
+    return JSON.stringify({ value: (await work(s, input.parse(given) as never)) ?? null });
+  } catch (e) {
+    return JSON.stringify({ error: explain(e, `${s.plugin.id} ${method}`) });
+  }
+}
+
+function explain(e: unknown, what: string): { message: string; code: string } {
+  if (e instanceof Refusal) return { message: e.message, code: e.code };
+  if (e instanceof OutboundError) return { message: e.message, code: "network" };
+  if (e instanceof z.ZodError) return { message: `${e.issues[0]?.path.slice(1).join(".") || "The input"}: ${e.issues[0]?.message ?? "isn't right"}`, code: "invalid" };
+  const { statusCode, statusMessage } = e as { statusCode?: number; statusMessage?: string };
+  if (statusCode && statusCode < 500) return { message: statusMessage ?? "Refused.", code: CODES[statusCode] ?? "failed" };
+  console.error("[plugins]", what, e);
+  return { message: "Something went wrong in Flawtrail. Its log has the details.", code: "failed" };
+}

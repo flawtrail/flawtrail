@@ -1,0 +1,89 @@
+{
+  "id": "jira",
+  "name": "Jira",
+  "version": "1.2.0",
+  "api": 1,
+  "description": "Creates Jira tickets for released findings and keeps the two in step. For Jira Cloud and Jira Data Center.",
+  "publisher": "Flawtrail",
+  "license": "MIT",
+  "source": "https://github.com/flawtrail/flawtrail/tree/main/plugins/jira",
+  "icon": "square-kanban",
+  "category": "tickets",
+  "permissions": ["read:findings", "write:remediation"],
+  "hosts": ["{site}"],
+  "settings": [
+    { "key": "site", "label": "Site address", "type": "url", "required": true, "placeholder": "https://your-site.atlassian.net", "help": "Where you open Jira in the browser." },
+    {
+      "key": "kind",
+      "label": "Kind of Jira",
+      "type": "select",
+      "options": [
+        { "value": "cloud", "label": "Cloud (atlassian.net)" },
+        { "value": "datacenter", "label": "Data Center (your own server)" }
+      ],
+      "default": "cloud"
+    },
+    { "key": "email", "label": "Account e-mail", "type": "text", "placeholder": "flawtrail@example.com", "help": "Cloud only: the account the API token belongs to." },
+    { "key": "token", "label": "Token", "type": "secret", "required": true, "hosts": ["{site}"], "help": "Cloud: an API token without scopes. Data Center: a personal access token." },
+    { "key": "project", "label": "Project key", "type": "text", "required": true, "placeholder": "SEC", "help": "The letters before the number in a ticket: SEC in SEC-12." },
+    { "key": "type", "label": "Issue type", "type": "text", "required": true, "default": "Task", "help": "Exactly as the project calls it, such as Task or Bug." },
+    { "key": "labels", "label": "Labels", "type": "text", "placeholder": "security, pentest", "help": "Put on every ticket, with a comma or space between them." },
+    {
+      "key": "content",
+      "label": "What a ticket says",
+      "type": "select",
+      "options": [
+        { "value": "short", "label": "Title, severity, targets and a link" },
+        { "value": "full", "label": "The full write-up as well" }
+      ],
+      "default": "short",
+      "help": "The write-up says how to exploit the hole. Choose the full text only when everyone who can read the Jira project may know that."
+    },
+    { "key": "onRelease", "label": "Create a ticket when a finding is released", "type": "boolean", "default": false, "help": "Without this, people press “Create Jira ticket” on the finding." },
+    { "key": "retest", "label": "Ask for a retest when the ticket is done", "type": "boolean", "default": true, "help": "Flawtrail looks at the tickets every 15 minutes." }
+  ],
+  "events": ["released_finding", "changed_remediation", "requested_retest", "retest_passed", "retest_failed", "accepted_risk", "risk_acceptance_expired", "marked_false_positive"],
+  "schedules": [{ "id": "follow", "label": "Look at the tickets of open findings", "every": "15m" }],
+  "actions": [
+    {
+      "id": "createTicket",
+      "label": "Create Jira ticket",
+      "icon": "square-kanban",
+      "places": ["finding"],
+      "who": "remediate",
+      "confirm": "This sends the finding's title, severity, CVSS, targets and a link to Jira, and the write-up if an administrator chose that. Everyone who can read the Jira project can read the ticket."
+    }
+  ],
+  "tools": [
+    {
+      "id": "find_ticket",
+      "title": "Look up the Jira ticket",
+      "description": "Says which Jira ticket follows a finding and where it stands: its key and address, its status, whether the work is to do, in progress or done, and who has it. Use it before you say that nobody works on a finding, and before you ask for a ticket. A ticket that is done doesn't mean that the hole is gone; only a retest shows that. When there is no ticket in Jira to look at, \"why\" says so.",
+      "level": "read",
+      "input": [{ "key": "finding", "label": "Finding", "type": "finding", "description": "Whose ticket to look up." }]
+    },
+    {
+      "id": "create_ticket",
+      "title": "Create a Jira ticket",
+      "description": "Makes a Jira ticket for a released finding and saves its key on the finding. Use it when a finding has to be fixed and has no ticket yet. The ticket is written from the finding, so there is nothing to fill in: title, severity, targets and a link, and the write-up if an administrator chose that. A finding gets one ticket.",
+      "level": "ask",
+      "button": "Create ticket",
+      "who": "remediate",
+      "input": [{ "key": "finding", "label": "Finding", "type": "finding", "description": "What the ticket is for." }]
+    },
+    {
+      "id": "comment",
+      "title": "Comment on the Jira ticket",
+      "description": "Writes on the Jira ticket of a finding, for the people who fix it: where the cause is, what a fix has to cover, a question. A link to the finding is added. Flawtrail already writes there by itself when the status changes and when a retest is asked for, passes or fails, so don't repeat that.",
+      "level": "ask",
+      "button": "Send to Jira",
+      "who": "remediate",
+      "input": [
+        { "key": "finding", "label": "Finding", "type": "finding", "description": "Whose ticket to write on." },
+        { "key": "text", "label": "Comment", "type": "text", "long": true, "max": 5000, "description": "What to write, as Markdown. Leave out passwords, tokens and anything about other findings." }
+      ]
+    }
+  ],
+  "panels": [{ "id": "ticket", "title": "Jira", "icon": "square-kanban", "place": "finding", "audience": "everyone" }],
+  "widgets": [{ "id": "tickets", "title": "Jira tickets", "about": "Open findings without a ticket, and those whose ticket is done.", "icon": "square-kanban", "audience": "everyone" }]
+}

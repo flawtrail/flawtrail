@@ -1,0 +1,18 @@
+import { letterChoicesSchema } from "@flawtrail/core";
+import { z } from "zod";
+
+// The customer letter as a file. The choices are kept for the next time, and the
+// worker reads them there: it opens the same print view as for a report.
+const body = letterChoicesSchema.extend({ format: z.enum(["pdf", "docx"]) });
+
+export default defineEventHandler(async (event) => {
+  const id = param(event);
+  const { user } = await requireLetter(event, id);
+  const { format, ...choices } = await readValid(event, body);
+  if (format === "docx" && !can(user, "reports.word")) deny("Your role gets reports as PDF.");
+  await throttle(event, `report-file:${user.id}`, { limit: 20, windowMs: 60_000, lockMs: 60_000 });
+  await prisma.engagement.update({ where: { id }, data: { letter: choices } });
+  const job = await enqueueJob(format, { engagementId: id, letter: true }, user.id);
+  await recordActivity(event, { actor: user, action: "made_letter", entityType: "engagement", entityId: id, engagementId: id, metadata: { format } });
+  return { assetId: null, jobId: job.id };
+});

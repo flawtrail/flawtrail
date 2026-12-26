@@ -1,0 +1,4 @@
+# What a new installation has, with backups to a volume.
+secrets: { existingSecret: flawtrail }
+image: { registry: local }
+backup: { type: volume, volume: { size: 5Gi } }

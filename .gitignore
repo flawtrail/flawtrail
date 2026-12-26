@@ -1,0 +1,25 @@
+node_modules
+.nuxt
+.output
+.data
+my-plugins
+dist
+storybook-static
+.turbo
+.env
+.env.*
+!.env.example
+# Backups made with docs/OPERATIONS.md hold everything the testers found.
+/backup*/
+*.dump
+*.log
+coverage
+test-results
+playwright-report
+# What is filmed in the app, and what Remotion makes of it. The finished film is in apps/website/public.
+apps/video/takes
+apps/video/out
+apps/video/.remotion
+packages/db/src/generated
+uploads
+apps/web/e2e/.auth

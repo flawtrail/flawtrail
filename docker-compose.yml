@@ -1,0 +1,236 @@
+# Flawtrail — local services.
+#
+#   docker compose up -d postgres                  # database only (pnpm dev runs the apps)
+#   docker compose --profile app up -d --build     # everything: postgres, setup, web, worker, plugins
+#   docker compose logs tools                      # the first administrator's password
+#   docker compose run --rm tools db:seed          # example data, for a demo
+#   docker compose down                            # stop (data stays in the volumes)
+#   docker compose down -v                         # stop and wipe the database and uploads
+#
+# "app" needs the secrets in .env: node scripts/setup-env.mjs writes them.
+# Updating and backing up: docs/OPERATIONS.md
+#
+# Ports are published on localhost only: put a reverse proxy (TLS) in front,
+# or set WEB_BIND=0.0.0.0. WEB_PORT and POSTGRES_PORT change the host ports.
+name: flawtrail
+
+services:
+  postgres:
+    # Pinned by digest, like the other images below: upgrades are deliberate.
+    image: postgres:19-alpine@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: flawtrail
+      # Set when the volume is empty. A new one later has to be set in the database too.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?isn't in .env. Run "node scripts/setup-env.mjs" for a new .env}
+      POSTGRES_DB: flawtrail
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5442}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql
+    user: postgres
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [default, database]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U flawtrail -d flawtrail"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # Brings the database up to date, makes the first administrator in an empty
+  # one, then exits.
+  tools:
+    profiles: ["app"]
+    build:
+      context: .
+      target: tools
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://flawtrail:${POSTGRES_PASSWORD}@postgres:5432/flawtrail
+      UPLOADS_DIR: /data/uploads
+      # Where the folder below is inside the container; empty when there is none.
+      BACKUP_DIR: ${BACKUP_DIR:+/data/backups}
+      BACKUP_DIR_ON_HOST: ${BACKUP_DIR:-}
+    user: node
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [default, database]
+    volumes:
+      - uploads:/data/uploads
+      - ${BACKUP_DIR:-backups}:/data/backups
+
+  web:
+    profiles: ["app"]
+    build:
+      context: .
+      target: web
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      tools:
+        condition: service_completed_successfully
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://flawtrail:${POSTGRES_PASSWORD}@postgres:5432/flawtrail
+      UPLOADS_DIR: /data/uploads
+      LANGUAGETOOL_URL: http://languagetool:8010
+      PLUGIN_HOST_URL: http://plugin-host:3010
+      # Where the folder below is inside the container; empty when there is none.
+      PLUGIN_FOLDER: ${PLUGIN_FOLDER:+/plugins}
+      # Only the worker makes backups. What people can reach doesn't get the key.
+      BACKUP_S3_ACCESS_KEY_ID: ""
+      BACKUP_S3_SECRET_ACCESS_KEY: ""
+      NODE_ENV: production
+    # It saves what people are writing before it stops. Docker gives it 10 seconds otherwise.
+    stop_grace_period: 30s
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks:
+      default:
+      database:
+      # Chrome never opens "web" over http, because .web is an ending on the internet.
+      browser: { aliases: [flawtrail-web] }
+      spelling:
+      plugins:
+    ports:
+      - "${WEB_BIND:-127.0.0.1}:${WEB_PORT:-3000}:3000"
+    volumes:
+      - uploads:/data/uploads
+      - ${PLUGIN_FOLDER:-plugins}:/plugins:ro
+
+  worker:
+    profiles: ["app"]
+    build:
+      context: .
+      target: worker
+    restart: unless-stopped
+    depends_on:
+      web:
+        condition: service_healthy
+      chromium:
+        condition: service_healthy
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [default, database, browser]
+    env_file: .env
+    # It finishes what it is doing for 20 seconds, and then hands the job back.
+    stop_grace_period: 30s
+    environment:
+      DATABASE_URL: postgresql://flawtrail:${POSTGRES_PASSWORD}@postgres:5432/flawtrail
+      UPLOADS_DIR: /data/uploads
+      RENDER_ORIGIN: http://flawtrail-web:3000
+      PUPPETEER_BROWSER_WS_ENDPOINT: ws://chromium:3000?token=${BROWSERLESS_TOKEN:-}
+      BACKUP_DIR: ${BACKUP_DIR:+/data/backups}
+      BACKUP_DIR_ON_HOST: ${BACKUP_DIR:-}
+      NODE_ENV: production
+    volumes:
+      - uploads:/data/uploads
+      - ${BACKUP_DIR:-backups}:/data/backups
+
+  # Renders the PDFs. Whatever a report or theme does to Chrome happens in
+  # here: no database, no uploads, no secrets, and a network without internet
+  # that only the web app and the worker share with it.
+  chromium:
+    profiles: ["app"]
+    # Pinned by digest: this container sees report contents, so upgrades are
+    # deliberate (change tag and digest together).
+    image: ghcr.io/browserless/chromium:v2.68.0@sha256:73ac8ef8dad161361ca3c4f1087db845670690b593861e7147f0d9b8ab02ceb4
+    restart: unless-stopped
+    environment:
+      TOKEN: ${BROWSERLESS_TOKEN:-}
+      # Dates in PDFs are written in this zone.
+      TZ: ${TZ:-UTC}
+      CONCURRENT: "5"
+      QUEUED: "20"
+      TIMEOUT: "240000"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 2g
+    pids_limit: 1024
+    shm_size: 512m
+    networks: [browser]
+    healthcheck:
+      # Also fails when the token is empty: then anyone who can reach the
+      # container could drive it.
+      test: ["CMD-SHELL", "test -n \"$$TOKEN\" && wget -q --spider \"http://127.0.0.1:3000/active?token=$$TOKEN\""]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+
+  # Checks spelling and grammar in the editors. It reads report text, so it has
+  # no internet and shares a network with the web app only. Nothing waits for
+  # it: without it, editors use the browser's own spell checker.
+  languagetool:
+    profiles: ["app"]
+    # Pinned by digest for the same reason as chromium.
+    image: meyay/languagetool:6.8-16@sha256:2db61fd2c2258f9c7e8702edec81ee9faaa9bf314452cfa865cb28868dcbc08b
+    restart: unless-stopped
+    environment:
+      LISTEN_PORT: "8010"
+      JAVA_XMS: 256m
+      JAVA_XMX: 768m
+      JAVA_GC: SerialGC
+      # For guessing the language, which the app always says.
+      DISABLE_FASTTEXT: "true"
+      # The same limits as the app: characters per request, and time to answer.
+      langtool_maxTextLength: "20000"
+      langtool_maxCheckTimeMillis: "10000"
+    user: "783:783"
+    read_only: true
+    tmpfs: ["/tmp:exec"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1280m
+    pids_limit: 256
+    networks: [spelling]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8010/v2/languages"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+
+  # Runs the code of plugins. It has no internet, no database and no secrets of
+  # Flawtrail: everything a plugin asks for goes back over the connection the web
+  # app opened, which checks it. No env_file here, on purpose.
+  plugin-host:
+    profiles: ["app"]
+    build:
+      context: .
+      target: plugin-host
+    restart: unless-stopped
+    environment:
+      PLUGIN_HOST_TOKEN: ${PLUGIN_HOST_TOKEN:-}
+      PLUGIN_HOST_CONCURRENCY: ${PLUGIN_HOST_CONCURRENCY:-4}
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1g
+    pids_limit: 256
+    networks: [plugins]
+
+# "internal": no internet from there.
+networks:
+  database:
+    internal: true
+  browser:
+    internal: true
+  plugins:
+    internal: true
+  spelling:
+    internal: true
+
+volumes:
+  pgdata:
+  # Encrypted uploads. The optional S3_ settings in .env put them in a bucket instead.
+  uploads:
+  # These stay empty: they stand in for PLUGIN_FOLDER and BACKUP_DIR when those
+  # aren't set.
+  plugins:
+  backups:

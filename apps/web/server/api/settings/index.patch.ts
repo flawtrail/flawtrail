@@ -1,0 +1,50 @@
+import { z } from "zod";
+import { slaDaysSchema, updateChannelSchema } from "@flawtrail/core";
+import { parseSla } from "@flawtrail/db";
+
+const body = z.object({
+  orgName: z.string().trim().min(1).max(120).optional(),
+  ...appearanceBody,
+  defaultLanguage: z.enum(["en", "nb"]).optional(),
+  passwordLogin: z.boolean().optional(),
+  passkeyLogin: z.boolean().optional(),
+  twoFactorRequired: z.boolean().optional(),
+  slaDays: slaDaysSchema.optional(),
+  riskAcceptanceMaxDays: z.number().int().min(1).max(1825).optional(),
+  updateCheck: z.boolean().optional(),
+  updateChannel: updateChannelSchema.optional(),
+  timeAway: z.boolean().optional(),
+  customerLetter: z.boolean().optional(),
+});
+
+// SLA changes apply to findings released from now on; due dates already set
+// stay as they were promised.
+export default defineEventHandler(async (event) => {
+  const user = await requirePermission(event, "settings.manage");
+  const b = await readValid(event, body);
+  if (b.passkeyLogin === false && !(await canSignInWithoutPasskey(user.id))) {
+    throw createError({ statusCode: 409, statusMessage: "A passkey is your only way to sign in. Set a password or link another sign-in first." });
+  }
+  // If codes never matched here, for example because the server's clock is
+  // wrong, everyone would be stuck at setting one up. So whoever asks for it
+  // has given a code themselves, or gets in without a password.
+  if (b.twoFactorRequired && currentSignInMethod(event) === "password") {
+    throw createError({ statusCode: 409, statusMessage: "Set up your own second step first, under Your account. That shows codes work on this server." });
+  }
+  await checkPictures(b);
+  const before = await orgSettings();
+  const data = { ...b, slaDays: b.slaDays as object | undefined };
+  const o = await prisma.$transaction(async (tx) => {
+    const saved = await tx.orgSettings.update({ where: { id: "org" }, data });
+    if (b.passwordLogin === false && !(await loadAuthProviders(tx)).some((p) => p.enabled && p.ready)) throw createError({ statusCode: 409, statusMessage: "Set up another way to sign in before turning off passwords." });
+    return saved;
+  });
+  await recordActivity(event, {
+    actor: user,
+    action: "updated_settings",
+    entityType: "settings",
+    entityId: "org",
+    metadata: { changed: Object.keys(b), ...(b.slaDays ? { slaBefore: parseSla(before.slaDays), slaAfter: b.slaDays } : {}) },
+  });
+  return { orgName: o.orgName, ...appearanceSettings(o), defaultLanguage: o.defaultLanguage, passwordLogin: o.passwordLogin, passkeyLogin: o.passkeyLogin, twoFactorRequired: o.twoFactorRequired, slaDays: parseSla(o.slaDays), riskAcceptanceMaxDays: o.riskAcceptanceMaxDays, updateCheck: o.updateCheck, updateChannel: o.updateChannel, timeAway: o.timeAway, customerLetter: o.customerLetter };
+});

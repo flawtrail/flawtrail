@@ -1,0 +1,455 @@
+import { fileURLToPath } from "node:url";
+import { afterAll, describe, expect, it } from "vitest";
+import { closeSandboxes, testPlugin, type TestOptions } from "@flawtrail/plugin-kit/testing";
+import type { Report } from "../src/kept.ts";
+import type { Overview } from "../src/server.ts";
+import { BRINEFOX, bugcrowd, daysAgo, hackerone } from "./platforms.ts";
+
+const folder = fileURLToPath(new URL("..", import.meta.url));
+afterAll(closeSandboxes);
+
+const AISHA = { id: "u1", name: "Aisha R.", agent: false, canPlan: true };
+const AGENT = { id: "a1", name: "Claude Code", agent: true };
+const KELPIE = { platform: "hackerone", id: "kelpie-pay", name: "Kelpie Pay", href: "https://hackerone.com/kelpie-pay" };
+const BRINE = { platform: "bugcrowd", id: BRINEFOX, name: "Brinefox", href: "https://bugcrowd.com/engagements/brinefox-mbb" };
+const FERN = { platform: "other", id: "fernlight", name: "Fernlight", href: "https://fernlight.example/security" };
+
+const at = (engagement: string, code: string, title: string) => ({ engagement: { id: engagement, code, title } });
+const PAYOUTS = { id: "f1", title: "Any shop can read the payouts of other shops", severity: "high" as const, state: "draft", released: false, cwe: "639", affected: ["https://api.kelpie.example/payouts"], description: "The list of payouts takes any shop.", impact: "Every payout of every shop.", steps: "1. Sign in to shop A\n2. Ask for the payouts of shop B", recommendation: "Check who asks.", references: ["https://owasp.org/API1"], ...at("k", "PT-27-001", "Kelpie Pay") };
+const INVITE = { id: "f2", title: "An invitation accepts any role", severity: "high" as const, state: "ready", released: false, cwe: "285", affected: ["https://app.brinefox.example/invite"], steps: "1. Invite somebody", impact: "Anybody becomes an owner.", ...at("b", "PT-27-002", "Brinefox") };
+const PROOF = [{ id: "ev1", kind: "http" as const, caption: "Shop A asks for shop B", request: "GET /payouts?shop=B HTTP/1.1\nHost: api.kelpie.example", response: "HTTP/1.1 200 OK\n\n[…]" }];
+
+/** Both platforms, an engagement for each, and a finding in each. */
+async function set(o: TestOptions = {}, given: Record<string, unknown> = {}) {
+  const one = hackerone();
+  const crowd = bugcrowd();
+  const p = await testPlugin(folder, {
+    secrets: { hackeroneToken: "h", bugcrowdToken: "i:s" },
+    fetch: (r) => (r.url.startsWith("https://api.hackerone.com") ? one.fetch(r) : crowd.fetch(r)),
+    engagements: [{ id: "k", code: "PT-27-001", title: "Kelpie Pay", type: "bug_bounty" }, { id: "b", code: "PT-27-002", title: "Brinefox", type: "bug_bounty" }, { id: "n", code: "PT-27-003", title: "Fernlight", type: "bug_bounty" }],
+    findings: [PAYOUTS, INVITE],
+    evidence: { f1: PROOF, f2: PROOF },
+    person: AISHA,
+    ...o,
+    settings: { hackeroneUser: "aisha", ...o.settings },
+  });
+  const keep = (key: string, value: unknown, where: { finding?: string; engagement?: string }) => p.seen.storage.set(`${where.finding ?? ""}|${where.engagement ?? ""}|${key}`, { key, value, finding: where.finding ?? null, engagement: where.engagement ?? null, until: Infinity });
+  const kept = <T>(key: string, where: { finding?: string; engagement?: string }) => (p.seen.storage.get(`${where.finding ?? ""}|${where.engagement ?? ""}|${key}`)?.value ?? null) as T | null;
+  keep("programme", KELPIE, { engagement: "k" });
+  keep("programme", BRINE, { engagement: "b" });
+  for (const [key, value] of Object.entries(given)) keep(key.split("@")[0]!, value, { finding: key.split("@")[1] });
+  const overview = () => p.call("overview") as Promise<Overview>;
+  const check = async (finding: string, result = "It still works") => p.approve("record_check", { finding, result });
+  return { p, one, crowd, keep, kept, overview, check };
+}
+/** One that is handed in on HackerOne already, and known here. */
+async function handedIn(o: TestOptions = {}) {
+  const s = await set(o);
+  const report = s.one.add({ title: PAYOUTS.title, sent: daysAgo(12), severity: { rating: "medium", author_type: "Team" } });
+  await s.p.schedule("fetch");
+  return { ...s, report };
+}
+const titles = (o: Overview) => o.items.map((i) => i.title);
+
+describe("fetching", () => {
+  it("finds the report of a finding by its title, and keeps where it stands", async () => {
+    const { kept, overview, p } = await handedIn();
+    expect(kept<Report>("report", { finding: "f1" })).toMatchObject({ platform: "hackerone", id: "2900100", href: "https://hackerone.com/reports/2900100", word: "New", stand: "new", rating: { word: "Medium" }, handedIn: { by: "" } });
+    const { rows, fetched, counts } = await overview();
+    expect(rows.find((r) => r.finding === "f1")).toMatchObject({ where: "Kelpie Pay, HackerOne 2900100", word: "New", line: "Their turn, 12 days", theySay: "They say Medium", rating: "High", open: true });
+    expect(fetched).toMatchObject({ problems: [] });
+    expect(counts).toEqual({ open: 1, accepted: 0, paid: "", paidEver: "" });
+    // The token only goes where it belongs.
+    for (const r of p.seen.requests) expect(r.secrets).toEqual([r.url.includes("hackerone") ? "hackeroneToken" : "bugcrowdToken"]);
+  });
+
+  it("brings what was written into the discussion, once, and changes what changed", async () => {
+    const { p, one, report, kept } = await handedIn();
+    one.say(report, "Which of the shops is yours?");
+    one.say(report, "Only for us", "kelpie-anna", { internal: true });
+    report.state = "needs-more-info";
+    await p.schedule("fetch");
+    await p.schedule("fetch");
+    expect(p.seen.comments).toMatchObject([{ findingId: "f1", text: "Which of the shops is yours?", visibility: "internal", thread: "hackerone:2900100", from: "kelpie-anna, on HackerOne" }]);
+    expect(kept<Report>("report", { finding: "f1" })).toMatchObject({ stand: "asked", theirs: { from: "kelpie-anna", text: "Which of the shops is yours?" } });
+  });
+
+  it("says in the discussion what they did without a word", async () => {
+    const { p, one, report } = await handedIn();
+    one.say(report, "", "kelpie-anna", { type: "activity-bug-triaged" });
+    one.say(report, "Nice find!", "kelpie-anna", { type: "activity-bounty-awarded", bounty_amount: "850.00" });
+    report.state = "triaged";
+    report.bounties.push({ awarded_amount: "850.00", awarded_currency: "USD", at: new Date().toISOString() });
+    await p.schedule("fetch");
+    expect(p.seen.comments.map((c) => c.text)).toEqual(["Accepted it.", "Paid $850.\n\nNice find!"]);
+    expect((await p.call("overview") as Overview).counts).toMatchObject({ accepted: 1, paid: "$850" });
+  });
+
+  it("leaves the discussion alone when the setting is off", async () => {
+    const { p, one, report } = await handedIn({ settings: { comments: false } });
+    one.say(report, "Hello?");
+    await p.schedule("fetch");
+    expect(p.seen.comments).toEqual([]);
+  });
+
+  it("reads only what has changed since the last time", async () => {
+    const { p, one, report } = await handedIn();
+    const details = () => p.seen.requests.filter((r) => /\/reports\/\d+$/.test(r.url)).length;
+    const before = details();
+    await p.schedule("fetch");
+    expect(details()).toBe(before);
+    one.say(report, "Thanks");
+    await p.schedule("fetch");
+    expect(details()).toBe(before + 1);
+  });
+
+  it("follows Bugcrowd too, and says that it doesn't tell what was written", async () => {
+    const { p, crowd, kept, overview } = await set();
+    const s = crowd.add({ title: INVITE.title, severity: "p2_high", state: "triaged", sent: daysAgo(8) });
+    s.activities.unshift({ id: "x1", key: "submission.created", by: "self", at: daysAgo(8) }, { id: "x2", key: "comment.created", by: "customer", at: daysAgo(1) });
+    await p.schedule("fetch");
+    expect(kept<Report>("report", { finding: "f2" })).toMatchObject({ id: s.id, href: `https://bugcrowd.com/submissions/${s.id}`, word: "Triaged", stand: "accepted", rating: { word: "P2" } });
+    expect(p.seen.comments).toMatchObject([{ findingId: "f2", from: "The programme, on Bugcrowd", text: expect.stringContaining("read it there") }]);
+    // Their scale is another one, so it is said also when it means the same.
+    expect((await overview()).rows.find((r) => r.finding === "f2")).toMatchObject({ theySay: "They say P2", where: "Brinefox, Bugcrowd 7c1e04a2" });
+  });
+
+  it("one platform that doesn't answer doesn't hold up the other", async () => {
+    const { p, one, crowd, kept, overview } = await set();
+    crowd.instead = () => ({ status: 401, body: { errors: [{ detail: "Bad token" }] } });
+    one.add({ title: PAYOUTS.title });
+    await expect(p.schedule("fetch")).rejects.toThrow("Bugcrowd doesn't accept the token");
+    expect(kept("report", { finding: "f1" })).toBeTruthy();
+    expect((await overview()).fetched?.problems).toEqual([expect.stringContaining("Bugcrowd doesn't accept the token")]);
+  });
+
+  it("does nothing without a token, and says when only half of it is there", async () => {
+    const none = await set({ secrets: {}, settings: { hackeroneUser: "" } });
+    await none.p.schedule("fetch");
+    expect(none.p.seen.requests).toEqual([]);
+    await expect(none.p.action("fetch")).rejects.toThrow("There is no token for HackerOne or Bugcrowd yet");
+    const half = await set({ secrets: {} });
+    await expect(half.p.action("fetch")).rejects.toThrow("needs both your username and the token");
+  });
+
+  it("goes through long lists", async () => {
+    const { p, one, overview } = await set();
+    for (let i = 0; i < 230; i++) one.add();
+    await p.schedule("fetch");
+    expect((await overview()).unfiled).toEqual([{ engagement: "k", name: "Kelpie Pay", count: 200 }]);
+  });
+});
+
+describe("programmes", () => {
+  it("an engagement for bug bounty that is called like one belongs to it", async () => {
+    const { p, one, kept, overview } = await set({ engagements: [{ id: "k", code: "PT-27-001", title: "Kelpie Pay", type: "bug_bounty" }, { id: "b", code: "PT-27-002", title: "Brinefox", type: "bug_bounty" }, { id: "m", code: "PT-27-004", title: "Shops, winter", customer: "MOSSGATE", type: "bug_bounty" }, { id: "w", code: "PT-27-005", title: "Mossgate", type: "web_app" }] });
+    one.add({ handle: "mossgate" });
+    await p.schedule("fetch");
+    expect(kept("programme", { engagement: "m" })).toEqual({ platform: "hackerone", id: "mossgate", name: "Mossgate", href: "https://hackerone.com/mossgate" });
+    expect(kept("programme", { engagement: "w" })).toBeNull();
+    // Somebody who says that it doesn't belong there is right.
+    await p.approve("connect_programme", { engagement: "m", platform: "None" });
+    await p.schedule("fetch");
+    expect(kept("programme", { engagement: "m" })).toBeNull();
+    expect((await overview()).loose).toEqual([{ name: "Mossgate", platform: "HackerOne", reports: 1 }]);
+  });
+
+  it("only people who can make an engagement see programmes without one", async () => {
+    const { p, one, overview } = await set({ person: { id: "u2", name: "Ola", agent: false } });
+    one.add({ handle: "mossgate" });
+    await p.schedule("fetch");
+    expect((await overview()).loose).toEqual([]);
+  });
+
+  it("are tied by their address, and checked first", async () => {
+    const { p, kept } = await set();
+    expect(await p.approve("connect_programme", { engagement: "n", platform: "HackerOne", programme: "https://hackerone.com/mossgate?type=team" })).toMatchObject({ message: "This engagement is for Mossgate on HackerOne now." });
+    expect(p.seen.started).toEqual(["fetch"]);
+    await p.approve("connect_programme", { engagement: "n", platform: "Bugcrowd", programme: "https://bugcrowd.com/engagements/brinefox-mbb" });
+    expect(kept("programme", { engagement: "n" })).toEqual(BRINE);
+    await expect(p.approve("connect_programme", { engagement: "n", platform: "HackerOne", programme: "nobody" })).rejects.toThrow("HackerOne has no programme “nobody” that your account can see.");
+    await p.approve("connect_programme", { engagement: "n", platform: "Somewhere else", programme: "Fernlight", address: "https://fernlight.example/security" });
+    expect(kept("programme", { engagement: "n" })).toEqual(FERN);
+    await expect(p.approve("connect_programme", { engagement: "n", platform: "Somewhere else", programme: "Fernlight", address: "javascript:alert(1)" })).rejects.toThrow("has to start with https://");
+  });
+
+  it("tell their rules to agents", async () => {
+    const { p } = await set({ person: AGENT });
+    expect(await p.tool("programme", { engagement: "k" })).toMatchObject({ programme: "Kelpie Pay on HackerOne", state: "open", rules: "Test only with your own shops.", inScope: [{ name: "*.kelpie.example", kind: "wildcard" }], outOfScope: [{ name: "blog.kelpie-news.example", pays: "No bounty" }] });
+    expect(await p.tool("programme", { engagement: "b" })).toMatchObject({ inScope: [{ name: "https://app.brinefox.example", pays: "P1 $4,000 to $7,000" }], notWanted: ["Out of scope: server_security_misconfiguration.no_rate_limiting_on_form. Known"], news: [{ title: "New app" }] });
+  });
+
+  it("a new engagement is looked at right away", async () => {
+    const { p } = await set();
+    await p.event("created_engagement", { engagementId: "n" });
+    expect(p.seen.started).toEqual(["fetch"]);
+  });
+});
+
+describe("handing in", () => {
+  it("says what is missing before an agent bothers anybody", async () => {
+    const { p } = await set({ person: AGENT, findings: [{ ...PAYOUTS, steps: "", impact: "", cwe: "1", affected: ["https://blog.kelpie-news.example/"] }], evidence: {} });
+    const answer = (await p.tool("prepare", { finding: "f1" })) as { ready: boolean; missing: string[]; theirAssets: string[]; theirWeaknesses: string[] };
+    expect(answer.ready).toBe(false);
+    expect(answer.missing).toEqual([
+      "The steps to do it again are empty.",
+      "Nobody has written what somebody could do with it (impact).",
+      "There is no proof with the finding: a request with its answer, a picture or the output of a tool.",
+      "blog.kelpie-news.example is out of scope. They say: Run by somebody else",
+      "Choose one of their weaknesses.",
+    ]);
+    expect(answer.theirAssets).toEqual(["*.kelpie.example"]);
+    expect(answer.theirWeaknesses).toContain("Improper Authorization");
+    await expect(p.tool("hand_in", { finding: "f1" })).rejects.toThrow("Not ready yet. The steps");
+    expect(p.seen.asked).toEqual([]);
+  });
+
+  it("puts the report together from the finding", async () => {
+    const { p, check } = await set({ person: AGENT });
+    await check("f1");
+    expect(await p.tool("prepare", { finding: "f1" })).toMatchObject({ ready: true, missing: [], notes: [], form: { title: PAYOUTS.title, severity: "high", weakness: "Insecure Direct Object Reference (IDOR)", asset: "*.kelpie.example" } });
+    const { input } = (await p.tool("hand_in", { finding: "f1" })) as { input: Record<string, string> };
+    expect(input).toMatchObject({ title: PAYOUTS.title, severity: "High", impact: "Every payout of every shop." });
+    expect(input.text).toBe(
+      ["## Summary\n\nThe list of payouts takes any shop.", "## Steps to reproduce\n\n1. Sign in to shop A\n2. Ask for the payouts of shop B", `## Requests and answers\n\n**Shop A asks for shop B**\n\n\`\`\`http\n${PROOF[0]!.request}\n\`\`\`\n\n\`\`\`http\n${PROOF[0]!.response}\n\`\`\``, "## How to fix it\n\nCheck who asks.", "## References\n\n- https://owasp.org/API1"].join("\n\n"),
+    );
+  });
+
+  it("goes to HackerOne only after a yes, and only once", async () => {
+    const { p, one, kept, overview, check } = await set();
+    await check("f1");
+    const review = await p.review("hand_in", { finding: "f1" });
+    expect(review).toMatchObject({ button: "Send to HackerOne", notes: [] });
+    expect(one.received).toEqual([]);
+    expect(await p.approve("hand_in", { finding: "f1", ...review!.input } as never)).toMatchObject({ message: "Handed in as HackerOne 2900100.", href: "https://hackerone.com/reports/2900100" });
+    expect(one.received).toEqual([expect.objectContaining({ team_handle: "kelpie-pay", title: PAYOUTS.title, severity_rating: "high", weakness_id: 60, structured_scope_id: 10, impact: "Every payout of every shop." })]);
+    expect(kept<Report>("report", { finding: "f1" })).toMatchObject({ id: "2900100", handedIn: { by: "Aisha R." }, stand: "new" });
+    await expect(p.approve("hand_in", { finding: "f1", ...review!.input } as never)).rejects.toThrow("handed in already, as HackerOne 2900100");
+    expect((await overview()).rows.find((r) => r.finding === "f1")).toMatchObject({ line: "Their turn since today" });
+  });
+
+  it("isn't sent twice when HackerOne doesn't answer", async () => {
+    const { p, one, kept, overview, check } = await set();
+    await check("f1");
+    const { input } = (await p.review("hand_in", { finding: "f1" }))!;
+    one.instead = (r) => (r.method === "POST" ? (one.add({ title: PAYOUTS.title }), { status: 502, body: "" }) : undefined);
+    await expect(p.approve("hand_in", input as never)).rejects.toThrow("nobody knows whether it arrived");
+    await expect(p.approve("hand_in", input as never)).rejects.toThrow("so that it isn't handed in twice");
+    expect(p.seen.requests.filter((r) => r.method === "POST")).toHaveLength(1);
+    expect(p.seen.started).toEqual(["fetch"]);
+    await p.schedule("fetch");
+    expect(kept<Report>("report", { finding: "f1" })).toMatchObject({ id: "2900100" });
+    expect(kept("unsure", { finding: "f1" })).toBeNull();
+    expect((await overview()).unfiled).toEqual([]);
+  });
+
+  it("can be tried again when it never arrived, or was refused", async () => {
+    const { p, one, check } = await set();
+    await check("f1");
+    const { input } = (await p.review("hand_in", { finding: "f1" }))!;
+    one.instead = (r) => (r.method === "POST" ? { status: 422, body: { errors: [{ detail: "Severity rating is required" }] } } : undefined);
+    await expect(p.approve("hand_in", input as never)).rejects.toThrow("Severity rating is required");
+    one.instead = (r) => (r.method === "POST" ? { status: 500, body: "" } : undefined);
+    await expect(p.approve("hand_in", input as never)).rejects.toThrow("nobody knows");
+    one.instead = () => undefined;
+    await p.schedule("fetch");
+    p.seen.storage.delete("f1||sending");
+    expect(await p.approve("hand_in", input as never)).toMatchObject({ message: "Handed in as HackerOne 2900100." });
+  });
+
+  it("refuses a weakness that isn't on their list", async () => {
+    const { p } = await set();
+    const { input } = (await p.review("hand_in", { finding: "f1" }))!;
+    await expect(p.approve("hand_in", { ...input, weakness: "Bad code" } as never)).rejects.toThrow("“Bad code” isn't one of their weaknesses");
+  });
+
+  it("asks people to add the pictures, and warns about what a request gives away", async () => {
+    const secret = [{ id: "e", kind: "http" as const, request: "GET / HTTP/1.1\nCookie: session=abc", response: "HTTP/1.1 200 OK" }, { id: "i", kind: "image" as const }, { id: "j", kind: "image" as const, internal: true }];
+    const { p, overview, check } = await set({ evidence: { f1: secret } });
+    await check("f1");
+    const { input, notes } = (await p.review("hand_in", { finding: "f1" }))!;
+    expect(notes.map((n) => n.text)).toEqual([expect.stringContaining("has a cookie, a token or a key in it"), "Only text goes along. Add the picture or file of the finding on HackerOne yourself."]);
+    expect(await p.approve("hand_in", input as never)).toMatchObject({ message: "Handed in as HackerOne 2900100. Now add the picture or file there." });
+    expect(titles(await overview())).toContain("Add the picture or file to HackerOne 2900100");
+  });
+
+  it("is copied by hand for Bugcrowd, and found there afterwards", async () => {
+    const { p, crowd, kept, overview, check } = await set();
+    await check("f2");
+    const review = await p.review("hand_in", { finding: "f2" });
+    expect(review).toMatchObject({ button: "Copy and open Bugcrowd", byHand: { copy: "text", open: "https://bugcrowd.com/engagements/brinefox-mbb/submissions/new" } });
+    // Bugcrowd has one field for everything.
+    expect(review!.input!.text).toContain("## Impact\n\nAnybody becomes an owner.");
+    // Bugcrowd's API has no list to choose from.
+    expect(review!.input!.weakness).toBe("CWE-285");
+    await p.approve("hand_in", { ...review!.input, title: "Invitations accept any role" } as never);
+    expect(p.seen.requests.every((r) => r.method === "GET")).toBe(true);
+    expect(kept<Report>("report", { finding: "f2" })).toMatchObject({ id: "", handedIn: { by: "Aisha R." } });
+    const s = crowd.add({ title: "Invitations accept any role", sent: new Date().toISOString() });
+    await p.schedule("fetch");
+    expect(kept<Report>("report", { finding: "f2" })).toMatchObject({ id: s.id, handedIn: { by: "Aisha R." } });
+    expect((await overview()).unfiled).toEqual([]);
+  });
+
+  it("needs a programme first", async () => {
+    const { p } = await set({ findings: [{ ...PAYOUTS, engagement: { id: "n", code: "PT-27-003", title: "Fernlight" } }], person: AGENT });
+    await expect(p.tool("hand_in", { finding: "f1" })).rejects.toThrow("isn't tied to a bug bounty programme yet");
+  });
+});
+
+describe("answering", () => {
+  it("is copied by hand, shows what they wrote, and counts at once", async () => {
+    const { p, one, report, overview, kept } = await handedIn();
+    one.say(report, "Which of the shops is yours?", "kelpie-anna", { at: daysAgo(0, 5) });
+    report.state = "needs-more-info";
+    await p.schedule("fetch");
+    const [first] = (await overview()).items;
+    expect(first).toMatchObject({ kind: "answer", title: "Answer Kelpie Pay", button: "Write an answer", opens: { tool: "reply" } });
+    expect(first!.text).toContain("“Which of the shops is yours?”");
+    expect(await p.review("reply", { finding: "f1" })).toMatchObject({ button: "Copy and open HackerOne", byHand: { copy: "text", open: "https://hackerone.com/reports/2900100" }, notes: [{ text: "kelpie-anna wrote today: “Which of the shops is yours?”" }, expect.anything()] });
+    await p.approve("reply", { finding: "f1", text: "Shop A." });
+    expect(kept("ours", { finding: "f1" })).toEqual({ answered: expect.any(String) });
+    expect((await overview()).items).toEqual([expect.objectContaining({ kind: "handIn" })]);
+    // HackerOne shows it itself, and then it is in the discussion.
+    expect(p.seen.comments).toHaveLength(1);
+    one.say(report, "Shop A.", "aisha");
+    await p.schedule("fetch");
+    expect(p.seen.comments.map((c) => c.from)).toEqual(["kelpie-anna, on HackerOne", "aisha, on HackerOne"]);
+  });
+
+  it("waits for a yes when an agent writes it", async () => {
+    const { p, one, report, overview } = await handedIn();
+    one.say(report, "Which of the shops is yours?");
+    report.state = "needs-more-info";
+    await p.schedule("fetch");
+    p.seen.asked.push({ id: "r1", tool: "reply", input: { finding: "f1", text: "Shop A." }, state: "waiting", askedBy: "Claude Code", askedAt: daysAgo(0), answer: "", finding: "f1", engagement: "k" });
+    const { items } = await overview();
+    expect(items[0]).toMatchObject({ title: "Answer Kelpie Pay", text: "They wrote “Which of the shops is yours?” Claude Code wrote an answer, and it goes out when you say so.", button: "Read and send", opens: { request: "r1" } });
+    expect(items.filter((i) => i.finding === "f1")).toHaveLength(1);
+  });
+
+  it("keeps the only copy for Bugcrowd", async () => {
+    const { p, crowd } = await set();
+    crowd.add({ title: INVITE.title });
+    await p.schedule("fetch");
+    await p.approve("reply", { finding: "f2", text: "It still works." });
+    expect(p.seen.comments).toMatchObject([{ findingId: "f2", text: "It still works.", from: "Aisha R., to Brinefox", visibility: "internal" }]);
+  });
+
+  it("tells them when a fix doesn't hold", async () => {
+    const { p, report, overview, check } = await handedIn();
+    report.state = "resolved";
+    report.closed = daysAgo(3);
+    await p.schedule("fetch");
+    expect((await overview()).items[0]).toMatchObject({ kind: "fix", title: "Check the fix of “Any shop can read the payouts of other shops”", text: "Kelpie Pay closed it as resolved 3 days ago." });
+    expect(await check("f1")).toMatchObject({ message: "Saved. The fix doesn't hold, so Kelpie Pay should hear about it." });
+    const { items, rows } = await overview();
+    expect(items[0]).toMatchObject({ kind: "broken", title: "Tell Kelpie Pay that the fix doesn’t hold" });
+    expect(rows[0]).toMatchObject({ word: "Resolved", line: "The fix doesn’t hold", lineTone: "danger", open: true });
+    expect((await p.review("reply", { finding: "f1" }))!.input).toMatchObject({ text: expect.stringMatching(/^I tested this again on \d+ \p{L}+, and it still works\.$/u) });
+    await p.approve("reply", { finding: "f1", text: "It still works." });
+    expect(titles(await overview())).not.toContain("Tell Kelpie Pay that the fix doesn’t hold");
+  });
+
+  it("can be put away when there is nothing to answer, and brought back", async () => {
+    const { p, one, report, overview } = await handedIn();
+    // A little later than the first fetch, however the clocks are set.
+    one.say(report, "Thanks, we'll look at it.", "kelpie-anna", { at: daysAgo(0, -1) });
+    await p.schedule("fetch");
+    expect((await overview()).items).toContainEqual(expect.objectContaining({ id: "read:f1", kind: "read", title: "Read what Kelpie Pay wrote", putAway: "Nothing to answer" }));
+    await p.call("settle", { id: "read:f1" });
+    expect((await overview()).items.some((i) => i.id === "read:f1")).toBe(false);
+    await p.call("settle", { id: "read:f1", done: false });
+    expect((await overview()).items.some((i) => i.id === "read:f1")).toBe(true);
+  });
+});
+
+describe("reports that were there before", () => {
+  it("become findings in triage, with their report", async () => {
+    const { p, one, kept, overview } = await set();
+    one.add({ title: "The reset link works twice", text: "## Summary\nIt does.", impact: "Somebody else's account.", severity: { rating: "medium", author_type: "User" }, state: "triaged" });
+    await p.schedule("fetch");
+    expect((await overview()).unfiled).toEqual([{ engagement: "k", name: "Kelpie Pay", count: 1 }]);
+    expect((await p.review("bring_in", { engagement: "k" }))!.notes[0]!.text).toBe("One report at Kelpie Pay without a finding: “The reset link works twice”. It goes to triage, where you accept each one.");
+    expect(await p.approve("bring_in", { engagement: "k" })).toMatchObject({ message: "1 report is in triage now.", href: "/engagements/k/triage" });
+    expect(p.seen.triage).toMatchObject([{ engagementId: "k", source: "HackerOne", issues: [{ rule: "2900100", title: "The reset link works twice", severity: "medium", description: "**Summary**\n\nIt does.", impact: "Somebody else's account." }] }]);
+    expect(kept<Report>("report", { finding: "triage-1" })).toMatchObject({ id: "2900100", stand: "accepted" });
+    await p.schedule("fetch");
+    const { unfiled, rows } = await overview();
+    expect(unfiled).toEqual([]);
+    expect(rows).toContainEqual(expect.objectContaining({ title: "The reset link works twice", word: "Accepted" }));
+  });
+
+  it("can be tied to a finding with another title by their number", async () => {
+    const { p, one, kept } = await set();
+    const mine = one.add({ title: "Payouts of other shops", sent: daysAgo(40) });
+    const other = one.add({ handle: "mossgate" });
+    expect(await p.approve("record_report", { finding: "f1", report: `https://hackerone.com/reports/${mine.id}` })).toMatchObject({ message: "Saved. Flawtrail follows HackerOne 2900100 from now on." });
+    expect(kept<Report>("report", { finding: "f1" })).toMatchObject({ id: mine.id, handedIn: { at: mine.sent, by: "" } });
+    await expect(p.approve("record_report", { finding: "f1", report: other.id })).rejects.toThrow("That report went to Mossgate, and this engagement is for Kelpie Pay.");
+    await expect(p.approve("record_report", { finding: "f1", report: "12" })).rejects.toThrow("HackerOne has no report 12");
+  });
+
+  it("can be kept by hand where nothing is fetched", async () => {
+    const { p, keep, kept, overview } = await set({ findings: [{ ...PAYOUTS, engagement: { id: "n", code: "PT-27-003", title: "Fernlight" } }] });
+    keep("programme", FERN, { engagement: "n" });
+    await p.approve("record_report", { finding: "f1", report: "https://fernlight.example/r/12", stands: "Accepted", paid: 300, currency: "eur" });
+    expect(kept<Report>("report", { finding: "f1" })).toMatchObject({ id: "12", href: "https://fernlight.example/r/12", stand: "accepted", paid: [{ amount: 300, currency: "EUR" }] });
+    expect((await overview()).counts).toMatchObject({ accepted: 1, paid: "300 EUR" });
+    expect((await p.review("record_report", { finding: "f1" }))!.input).toEqual({ finding: "f1", report: "https://fernlight.example/r/12", stands: "Accepted", paid: 300, currency: "EUR" });
+    await p.approve("record_report", { finding: "f1", stands: "Resolved", paid: 300, currency: "EUR" });
+    expect(kept<Report>("report", { finding: "f1" })).toMatchObject({ id: "12", stand: "resolved", closed: expect.any(String) });
+  });
+});
+
+describe("what is left to do", () => {
+  it("test data waits until they have seen it", async () => {
+    const { p, report, overview } = await handedIn();
+    await p.tool("left_behind", { engagement: "k", finding: "f1", what: "test order 88121", where: "In shop A", until: "When they have seen it" });
+    expect(titles(await overview())).not.toContain("Remove test order 88121 at Kelpie Pay");
+    report.state = "triaged";
+    await p.schedule("fetch");
+    const item = (await overview()).items.find((i) => i.kind === "remove")!;
+    expect(item).toMatchObject({ title: "Remove test order 88121 at Kelpie Pay", text: "It was left there until they had seen it. They have now.", button: "It’s removed", opens: null });
+    await p.call("settle", { id: item.id });
+    expect(titles(await overview())).not.toContain(item.title);
+    await p.call("settle", { id: item.id, done: false });
+    expect(titles(await overview())).toContain(item.title);
+    await expect(p.tool("left_behind", { engagement: "k", what: "x", until: "When it is fixed" })).rejects.toThrow("Say which finding it shows");
+  });
+
+  it("agents ask people, see what waits, and take things off", async () => {
+    const { p } = await handedIn({ person: AGENT });
+    await p.tool("ask_person", { engagement: "k", what: "Make a second shop", why: "To show that it reads another one." });
+    const { waiting } = (await p.tool("next")) as { waiting: { id: string; what: string; about: string; how: string }[] };
+    const asked = waiting.find((w) => w.what === "Make a second shop")!;
+    expect(asked).toMatchObject({ about: "To show that it reads another one. Claude Code asks for this, for Kelpie Pay.", how: "Only a person can do this." });
+    await p.tool("done", { id: asked.id });
+    expect(((await p.tool("next")) as { waiting: { what: string }[] }).waiting.map((w) => w.what)).not.toContain("Make a second shop");
+    await expect(p.tool("done", { id: "check:f1" })).rejects.toThrow("There is nothing with that id");
+  });
+
+  it("the page, the widget, the panel and the number in the menu agree", async () => {
+    const { p, report, one } = await handedIn();
+    one.say(report, "Which of the shops is yours?");
+    report.state = "needs-more-info";
+    await p.schedule("fetch");
+    expect(await p.call("count")).toBe(2);
+    expect(await p.widget("turn")).toMatchObject({ href: "/plugins/bounty/reports", blocks: [{ type: "list", items: [{ text: "Answer Kelpie Pay", href: "/findings/f1" }, { text: "Hand in “An invitation accepts any role”" }] }] });
+    const facts = (await p.panel("report", { findingId: "f1" }))!;
+    expect(facts.actions).toEqual(["answer", "check"]);
+    expect(facts.blocks[0]).toMatchObject({ type: "facts", items: [{ label: "Report", value: "HackerOne 2900100", href: "https://hackerone.com/reports/2900100" }, { label: "Stands at", value: "Asked for more, your turn", tone: "warning" }, { label: "They say", value: "Medium. You rated it High" }, { label: "Handed in" }, { label: "Paid", value: "Nothing yet" }] });
+    expect((await p.panel("programme", { engagementId: "k" }))!.blocks[0]).toMatchObject({ items: [{ value: "Kelpie Pay on HackerOne" }, { value: "1 handed in, 1 open, 0 accepted" }, { value: "Nothing yet" }] });
+    expect((await p.panel("programme", { engagementId: "n" }))!.actions).toEqual(["connect"]);
+    expect(await p.action("handIn", { findingId: "f2" })).toEqual({ review: { tool: "hand_in", input: { finding: "f2" } } });
+  });
+
+  it("an agent reads the whole conversation", async () => {
+    const { p, one, report } = await handedIn({ person: AGENT });
+    one.say(report, "Which of the shops is yours?");
+    await p.tool("record_check", { finding: "f1", result: "It still works", note: "Asked for shop B again." });
+    expect(await p.tool("read_report", { finding: "f1" })).toMatchObject({ programme: "Kelpie Pay on HackerOne", report: "HackerOne 2900100", conversation: [{ from: "kelpie-anna", ours: false, text: "Which of the shops is yours?" }], checks: [{ by: "Claude Code", works: true, note: "Asked for shop B again." }] });
+    expect(await p.tool("list_reports", { which: "Not handed in" })).toMatchObject({ all: 1, reports: [{ finding: "f2", stands: "Ready" }] });
+    expect(await p.tool("list_reports", { which: "Open", engagement: "k" })).toMatchObject({ all: 1, reports: [{ finding: "f1", theySay: "Medium", lastCheck: { works: true } }] });
+  });
+});

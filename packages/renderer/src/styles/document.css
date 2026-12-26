@@ -1,0 +1,980 @@
+/*
+ * Flawtrail document stylesheet.
+ *
+ * One stylesheet styles a document everywhere it appears: the editor canvas,
+ * the live print preview and the PDF. It reads theme values only through the
+ * --d-* custom properties that themeVars() sets on .sk-doc, so switching
+ * theme never needs different markup.
+ *
+ * Units are print units (pt, mm). Screens map them 1:1 to CSS px ratios, so
+ * the editor shows the same proportions the PDF will have.
+ */
+
+@import "./components.css";
+@import "./report.css";
+
+.sk-doc {
+  --d-figure-label: "Figure";
+  --d-table-label: "Table";
+  color: var(--d-text);
+  font-family: var(--d-font-body);
+  font-size: var(--d-size);
+  line-height: var(--d-lh);
+  font-kerning: normal;
+  font-variant-ligatures: common-ligatures;
+  font-optical-sizing: auto;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+  counter-reset: sk-figure sk-table;
+}
+
+/* What a document draws stays with it, whatever the CSS of its theme or of a component
+ * says: on a screen it could lie over the app's buttons. Neither gets at this element.
+ * Its own height, so that a negative margin can't move it, and room around it as wide
+ * as a page margin. Pages can be wider than what is around them, which scrolls. */
+@media screen {
+  .sk-hold:not(:has(> .sk-paged-root)) {
+    display: flow-root;
+    clip-path: inset(-25mm);
+  }
+  /* The menus over a text that somebody writes in lie over the text after it. */
+  .sk-hold:focus-within {
+    position: relative;
+    z-index: 1;
+  }
+}
+
+.sk-doc *,
+.sk-doc *::before,
+.sk-doc *::after {
+  box-sizing: border-box;
+}
+
+/* ---------------------------------------------------------------------------
+ * Prose — the document body. The editor's ProseMirror root carries .sk-prose
+ * too, so typing happens in the exact typography that will print.
+ */
+
+.sk-prose {
+  overflow-wrap: break-word;
+  orphans: 2;
+  widows: 2;
+}
+.sk-doc[data-hyphenate="true"] .sk-prose {
+  hyphens: auto;
+  -webkit-hyphens: auto;
+}
+.sk-doc[data-justify="true"] .sk-prose > p,
+.sk-doc[data-justify="true"] .sk-prose li > p,
+.sk-doc[data-justify="true"] .sk-prose blockquote > p {
+  text-align: justify;
+}
+
+.sk-prose p {
+  margin: 0 0 var(--d-para);
+}
+.sk-prose p:empty::after {
+  content: "\00a0";
+}
+
+.sk-prose > :first-child {
+  margin-top: 0 !important;
+}
+
+.sk-prose h1,
+.sk-prose h2,
+.sk-prose h3,
+.sk-prose h4 {
+  line-height: 1.2;
+  text-wrap: balance;
+  break-after: avoid;
+  break-inside: avoid;
+  scroll-margin-top: 80px;
+}
+.sk-prose h1 {
+  font-family: var(--d-h1-font);
+  font-size: var(--d-h1-size);
+  font-weight: var(--d-h1-weight);
+  color: var(--d-h1-color);
+  text-transform: var(--d-h1-transform);
+  font-variant-caps: var(--d-h1-variant);
+  letter-spacing: var(--d-h1-ls);
+  margin: var(--d-h1-before) 0 var(--d-h1-after);
+}
+.sk-prose h2 {
+  font-family: var(--d-h2-font);
+  font-size: var(--d-h2-size);
+  font-weight: var(--d-h2-weight);
+  color: var(--d-h2-color);
+  text-transform: var(--d-h2-transform);
+  font-variant-caps: var(--d-h2-variant);
+  letter-spacing: var(--d-h2-ls);
+  margin: var(--d-h2-before) 0 var(--d-h2-after);
+}
+.sk-prose h3 {
+  font-family: var(--d-h3-font);
+  font-size: var(--d-h3-size);
+  font-weight: var(--d-h3-weight);
+  color: var(--d-h3-color);
+  text-transform: var(--d-h3-transform);
+  font-variant-caps: var(--d-h3-variant);
+  letter-spacing: var(--d-h3-ls);
+  margin: var(--d-h3-before) 0 var(--d-h3-after);
+}
+.sk-prose h4 {
+  font-family: var(--d-h4-font);
+  font-size: var(--d-h4-size);
+  font-weight: var(--d-h4-weight);
+  color: var(--d-h4-color);
+  text-transform: var(--d-h4-transform);
+  font-variant-caps: var(--d-h4-variant);
+  letter-spacing: var(--d-h4-ls);
+  margin: var(--d-h4-before) 0 var(--d-h4-after);
+}
+
+/* Section numbers in rendered output (the editor shows them in the margin). */
+.sk-hnum {
+  display: inline-block;
+  min-width: 1.9em;
+  margin-right: 0.35em;
+  font-variant-numeric: lining-nums proportional-nums;
+  color: var(--d-muted);
+  font-weight: inherit;
+}
+.sk-prose h1 .sk-hnum {
+  min-width: 1.4em;
+}
+
+.sk-prose a {
+  color: var(--d-link);
+  text-decoration: underline;
+  text-decoration-thickness: 0.06em;
+  text-underline-offset: 0.18em;
+}
+
+.sk-prose strong {
+  font-weight: 650;
+}
+
+.sk-prose mark {
+  background: color-mix(in srgb, var(--d-accent) 26%, transparent);
+  color: inherit;
+  padding: 0 0.08em;
+  border-radius: 1px;
+}
+.sk-prose mark[data-color] {
+  background: var(--mark-color);
+}
+
+.sk-prose sub,
+.sk-prose sup {
+  font-size: 0.72em;
+  line-height: 0;
+}
+
+.sk-prose code {
+  font-family: var(--d-font-mono);
+  font-size: 0.86em;
+  background: var(--d-surface);
+  border: 1px solid color-mix(in srgb, var(--d-border) 70%, transparent);
+  padding: 0.05em 0.3em;
+  border-radius: min(var(--d-radius), 3px);
+}
+
+/* Lists */
+.sk-prose ul,
+.sk-prose ol {
+  margin: 0 0 var(--d-para);
+  padding-left: 1.35em;
+  list-style-type: disc;
+}
+.sk-prose ol {
+  list-style-type: decimal;
+}
+.sk-prose li {
+  padding-left: 0.2em;
+}
+.sk-prose li > p {
+  margin: 0 0 calc(var(--d-para) * 0.35);
+}
+.sk-prose li > ul,
+.sk-prose li > ol {
+  margin-bottom: calc(var(--d-para) * 0.35);
+}
+.sk-prose ul > li::marker {
+  color: var(--d-muted);
+}
+.sk-prose ol > li::marker {
+  color: var(--d-muted);
+  font-variant-numeric: tabular-nums;
+}
+.sk-prose ul ul {
+  list-style-type: "–  ";
+}
+
+.sk-prose ul[data-type="taskList"] {
+  list-style: none;
+  padding-left: 0.1em;
+}
+.sk-prose ul[data-type="taskList"] > li {
+  display: flex;
+  gap: 0.55em;
+  align-items: flex-start;
+  padding-left: 0;
+}
+.sk-prose ul[data-type="taskList"] > li > label {
+  flex: none;
+  margin-top: 0.28em;
+  user-select: none;
+}
+.sk-prose ul[data-type="taskList"] > li > div {
+  flex: 1;
+  min-width: 0;
+}
+.sk-prose ul[data-type="taskList"] input[type="checkbox"],
+.sk-task-box {
+  appearance: none;
+  display: inline-grid;
+  place-items: center;
+  width: 0.95em;
+  height: 0.95em;
+  margin: 0;
+  border: 1.2px solid var(--d-muted);
+  border-radius: 2px;
+  background: transparent;
+}
+.sk-prose ul[data-type="taskList"] input[type="checkbox"]:checked,
+.sk-task-box[data-checked="true"] {
+  background: var(--d-primary);
+  border-color: var(--d-primary);
+}
+.sk-prose ul[data-type="taskList"] input[type="checkbox"]:checked::after,
+.sk-task-box[data-checked="true"]::after {
+  content: "";
+  width: 0.28em;
+  height: 0.5em;
+  border: solid #fff;
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-0.06em) rotate(45deg);
+}
+.sk-prose ul[data-type="taskList"] > li[data-checked="true"] > div {
+  color: var(--d-muted);
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--d-muted) 60%, transparent);
+}
+
+/* Quote */
+.sk-prose blockquote {
+  margin: 0 0 var(--d-para);
+  padding: 0.1em 0 0.1em 1.1em;
+  border-left: 2px solid var(--d-accent);
+  color: var(--d-text);
+  font-style: italic;
+}
+.sk-prose blockquote > :last-child {
+  margin-bottom: 0;
+}
+
+.sk-prose hr {
+  border: 0;
+  border-top: 1px solid var(--d-border);
+  margin: calc(var(--d-para) * 2.2) 0;
+}
+
+/* Code blocks */
+.sk-prose pre {
+  margin: 0 0 var(--d-para);
+  padding: 3.2mm 4mm;
+  background: var(--d-surface);
+  border: 1px solid color-mix(in srgb, var(--d-border) 75%, transparent);
+  border-radius: var(--d-radius);
+  font-family: var(--d-font-mono);
+  font-size: 0.82em;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  tab-size: 2;
+  hyphens: none;
+}
+.sk-prose pre code {
+  font-size: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+}
+/* Syntax colours. Mixed with the theme's text colour, so they keep their
+   contrast on a dark page too. The app sets its own (--sk-code-…) for code
+   outside a document. */
+.sk-doc {
+  --d-code-tag: color-mix(in srgb, #7c2fb5 88%, var(--d-text));
+  --d-code-name: color-mix(in srgb, #1a5ca8 88%, var(--d-text));
+  --d-code-string: color-mix(in srgb, #1b7046 88%, var(--d-text));
+  --d-code-number: color-mix(in srgb, #a84a0c 88%, var(--d-text));
+  --d-code-quiet: var(--d-muted);
+}
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-name,
+.hljs-type,
+.hljs-section,
+.hljs-template-tag {
+  color: var(--d-code-tag, var(--sk-code-tag));
+}
+.hljs-attr,
+.hljs-attribute,
+.hljs-property,
+.hljs-title,
+.hljs-built_in,
+.hljs-variable,
+.hljs-selector-class,
+.hljs-selector-id {
+  color: var(--d-code-name, var(--sk-code-name));
+}
+.hljs-string,
+.hljs-regexp,
+.hljs-addition {
+  color: var(--d-code-string, var(--sk-code-string));
+}
+.hljs-number,
+.hljs-literal,
+.hljs-symbol,
+.hljs-bullet {
+  color: var(--d-code-number, var(--sk-code-number));
+}
+.hljs-comment,
+.hljs-quote,
+.hljs-meta,
+.hljs-punctuation {
+  color: var(--d-code-quiet, var(--sk-code-quiet));
+}
+.hljs-deletion {
+  color: var(--d-danger, var(--sk-danger));
+}
+
+/* ---------------------------------------------------------------------------
+ * Tables
+ */
+.sk-prose .tableWrapper,
+.sk-prose .sk-table-wrap {
+  margin: 0 0 var(--d-para);
+  overflow-x: auto;
+}
+.sk-prose table:not(.sk-c-table) {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: var(--d-table-size);
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+  hyphens: manual;
+}
+.sk-prose .tableWrapper table,
+.sk-prose .sk-table-wrap table:not(.sk-c-table) {
+  margin: 0;
+}
+.sk-prose table:not(.sk-c-table) th,
+.sk-prose table:not(.sk-c-table) td {
+  padding: var(--d-table-pad) calc(var(--d-table-pad) * 1.5);
+  vertical-align: top;
+  text-align: left;
+  border-bottom: 1px solid var(--d-table-border);
+  position: relative;
+}
+.sk-prose table:not(.sk-c-table) th {
+  background: var(--d-table-head-bg);
+  color: var(--d-table-head-ink);
+  font-family: var(--d-font-heading);
+  font-weight: 600;
+  text-transform: var(--d-table-transform);
+  letter-spacing: 0.005em;
+}
+.sk-prose table:not(.sk-c-table) th p,
+.sk-prose table:not(.sk-c-table) td p {
+  margin: 0;
+}
+.sk-prose table:not(.sk-c-table) th p + p,
+.sk-prose table:not(.sk-c-table) td p + p {
+  margin-top: 0.35em;
+}
+.sk-prose tr {
+  break-inside: avoid;
+}
+.sk-prose thead {
+  display: table-header-group;
+}
+
+.sk-doc[data-table-style="lines"] .sk-prose table:not(.sk-c-table) tr:first-child > th {
+  border-bottom: 1.25px solid var(--d-heading);
+}
+.sk-doc[data-table-style="grid"] .sk-prose table:not(.sk-c-table) th,
+.sk-doc[data-table-style="grid"] .sk-prose table:not(.sk-c-table) td {
+  border: 1px solid var(--d-table-border);
+}
+.sk-doc[data-table-style="minimal"] .sk-prose table:not(.sk-c-table) th {
+  background: transparent;
+  color: var(--d-muted);
+  font-weight: 550;
+  border-bottom: 1px solid var(--d-heading);
+}
+.sk-doc[data-table-style="minimal"] .sk-prose table:not(.sk-c-table) td {
+  border-bottom-color: color-mix(in srgb, var(--d-table-border) 60%, transparent);
+}
+.sk-doc[data-table-style="striped"] .sk-prose table:not(.sk-c-table) td {
+  border-bottom: 0;
+}
+.sk-doc[data-table-style="striped"] .sk-prose table:not(.sk-c-table) tr:nth-child(even) > td {
+  background: var(--d-table-stripe);
+}
+
+/* ---------------------------------------------------------------------------
+ * Figures
+ */
+.sk-prose .sk-figure {
+  margin: 0 0 var(--d-para);
+  break-inside: avoid;
+  max-width: 100%;
+}
+.sk-prose .sk-figure[data-align="center"] {
+  margin-inline: auto;
+}
+.sk-prose .sk-figure[data-align="right"] {
+  margin-left: auto;
+}
+.sk-prose .sk-figure img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: min(var(--d-radius), 2px);
+}
+.sk-prose .sk-figure figcaption {
+  margin-top: 2mm;
+  font-family: var(--d-font-heading);
+  font-size: 0.82em;
+  line-height: 1.4;
+  color: var(--d-muted);
+  text-align: var(--d-caption-align);
+}
+.sk-doc[data-caption-numbering="true"] .sk-prose .sk-figure figcaption:not(:empty):not([data-empty]) {
+  counter-increment: sk-figure;
+}
+.sk-doc[data-caption-numbering="true"] .sk-prose .sk-figure figcaption:not(:empty):not([data-empty])::before {
+  content: var(--d-figure-label) " " counter(sk-figure) "  ";
+  color: var(--d-heading);
+  font-weight: 600;
+  white-space: pre;
+}
+
+/* ---------------------------------------------------------------------------
+ * Callouts
+ */
+.sk-prose .sk-callout {
+  --tone: var(--d-info);
+  margin: 0 0 var(--d-para);
+  padding: 2.8mm 4mm;
+  border-radius: var(--d-radius);
+  break-inside: avoid;
+}
+.sk-prose .sk-callout[data-tone="success"] {
+  --tone: var(--d-success);
+}
+.sk-prose .sk-callout[data-tone="warning"] {
+  --tone: var(--d-warning);
+}
+.sk-prose .sk-callout[data-tone="danger"] {
+  --tone: var(--d-danger);
+}
+.sk-prose .sk-callout[data-tone="note"] {
+  --tone: var(--d-muted);
+}
+.sk-prose .sk-callout > :last-child {
+  margin-bottom: 0;
+}
+.sk-doc[data-callout-style="bar"] .sk-prose .sk-callout {
+  border-left: 2.5px solid var(--tone);
+  border-radius: 0 var(--d-radius) var(--d-radius) 0;
+  background: color-mix(in srgb, var(--tone) 6%, transparent);
+}
+.sk-doc[data-callout-style="tinted"] .sk-prose .sk-callout {
+  background: color-mix(in srgb, var(--tone) 11%, var(--d-bg));
+}
+.sk-doc[data-callout-style="outline"] .sk-prose .sk-callout {
+  border: 1px solid color-mix(in srgb, var(--tone) 45%, transparent);
+}
+.sk-prose .sk-callout > p:first-child > strong:first-child {
+  color: color-mix(in srgb, var(--tone) 75%, var(--d-heading));
+}
+
+/* ---------------------------------------------------------------------------
+ * Components (built-in and custom). They print like typeset matter —
+ * no boxed card chrome.
+ */
+.sk-prose .sk-cmp {
+  margin: 0 0 var(--d-para);
+  break-inside: avoid;
+}
+.sk-prose .sk-cmp-inline {
+  display: inline;
+}
+.sk-cmp-error {
+  display: inline-block;
+  padding: 0.1em 0.4em;
+  font-family: var(--d-font-mono);
+  font-size: 0.8em;
+  color: var(--d-danger);
+  background: color-mix(in srgb, var(--d-danger) 8%, transparent);
+  border-radius: 2px;
+}
+
+.sk-pagebreak {
+  display: none;
+}
+
+/* ---------------------------------------------------------------------------
+ * Pages
+ */
+.sk-page {
+  position: relative;
+  width: var(--d-page-w);
+  height: var(--d-page-h);
+  background: var(--d-bg);
+  overflow: hidden;
+  contain: layout paint;
+}
+.sk-page-body {
+  position: absolute;
+  top: var(--d-m-top);
+  right: var(--d-m-right);
+  bottom: var(--d-m-bottom);
+  left: var(--d-m-left);
+}
+
+/* Blocks the paginator split across pages. */
+.sk-doc[data-justify="true"] .sk-prose p[data-split="head"] {
+  text-align-last: justify;
+}
+.sk-prose li[data-split="tail"] {
+  list-style-type: none;
+}
+.sk-prose li[data-split="tail"]::marker {
+  content: "";
+}
+.sk-prose .sk-callout[data-split="head"],
+.sk-prose blockquote[data-split="head"] {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.sk-prose .sk-callout[data-split="tail"],
+.sk-prose blockquote[data-split="tail"] {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+.sk-chrome {
+  position: absolute;
+  left: var(--d-m-left);
+  right: var(--d-m-right);
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 6mm;
+  font-family: var(--d-font-heading);
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.sk-chrome > * {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sk-chrome-left {
+  text-align: left;
+}
+.sk-chrome-center {
+  text-align: center;
+}
+.sk-chrome-right {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.sk-chrome-logo {
+  height: calc(var(--d-logo-h) * 0.55);
+  width: auto;
+  vertical-align: middle;
+}
+.sk-page-header {
+  top: 0;
+  height: var(--d-m-top);
+  padding-bottom: calc(var(--d-m-top) * 0.32);
+  align-items: end;
+  font-size: var(--d-header-size);
+  color: var(--d-header-ink);
+}
+.sk-page-header[data-divider="true"] {
+  padding-bottom: 2.5mm;
+  height: calc(var(--d-m-top) * 0.68);
+  border-bottom: 0.6pt solid var(--d-border);
+}
+.sk-page-footer {
+  bottom: 0;
+  height: var(--d-m-bottom);
+  padding-top: calc(var(--d-m-bottom) * 0.3);
+  align-items: start;
+  font-size: var(--d-footer-size);
+  color: var(--d-footer-ink);
+}
+.sk-page-footer[data-divider="true"] {
+  padding-top: 2.5mm;
+  top: calc(var(--d-page-h) - var(--d-m-bottom) * 0.72);
+  height: auto;
+  border-top: 0.6pt solid var(--d-border);
+}
+
+.sk-watermark {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 0;
+}
+.sk-watermark span {
+  transform: rotate(var(--d-wm-angle));
+  font-family: var(--d-font-heading);
+  font-size: calc(var(--d-page-w) * 0.16);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--d-wm-color);
+  opacity: var(--d-wm-opacity);
+  white-space: nowrap;
+}
+
+.sk-label-chip {
+  display: inline-block;
+  padding: 0.25em 0.6em;
+  border-radius: 2px;
+  font-family: var(--d-font-heading);
+  font-size: 0.78em;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+/* ---------------------------------------------------------------------------
+ * Table of contents
+ */
+.sk-toc-title {
+  font-family: var(--d-h1-font);
+  font-size: var(--d-h1-size);
+  font-weight: var(--d-h1-weight);
+  color: var(--d-h1-color);
+  letter-spacing: var(--d-h1-ls);
+  margin: 0 0 calc(var(--d-h1-after) * 1.4);
+  line-height: 1.2;
+}
+/* Beats the prose list rules: the contents flow is laid out inside .sk-prose. */
+.sk-doc .sk-toc-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-family: var(--d-font-heading);
+}
+.sk-toc-entry a {
+  display: flex;
+  align-items: baseline;
+  gap: 0;
+  color: var(--d-text);
+  text-decoration: none;
+}
+.sk-doc .sk-toc-entry {
+  padding-left: 0;
+}
+.sk-toc-entry[data-level="1"] {
+  font-weight: 600;
+  color: var(--d-heading);
+  margin-top: 3.2mm;
+}
+.sk-toc-entry[data-level="1"]:first-child {
+  margin-top: 0;
+}
+.sk-toc-entry[data-level="2"],
+.sk-toc-entry[data-level="3"],
+.sk-toc-entry[data-level="4"] {
+  margin-top: 1.4mm;
+  font-size: 0.94em;
+}
+.sk-toc-entry[data-level="2"] a {
+  padding-left: 8mm;
+}
+.sk-toc-entry[data-level="3"] a {
+  padding-left: 16mm;
+}
+.sk-toc-entry[data-level="4"] a {
+  padding-left: 24mm;
+}
+.sk-toc-num {
+  flex: none;
+  min-width: 8mm;
+  font-variant-numeric: lining-nums proportional-nums;
+  color: var(--d-muted);
+  font-weight: 500;
+}
+.sk-toc-entry[data-level="1"] .sk-toc-num {
+  color: var(--d-heading);
+  font-weight: 600;
+}
+.sk-toc-text {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.sk-toc-leader {
+  flex: 1 1 auto;
+  min-width: 6mm;
+  margin: 0 2mm;
+  align-self: baseline;
+  height: 0.6em;
+}
+.sk-doc[data-toc-leaders="dots"] .sk-toc-leader {
+  border-bottom: 1.2px dotted color-mix(in srgb, var(--d-muted) 70%, transparent);
+}
+.sk-doc[data-toc-leaders="line"] .sk-toc-leader {
+  border-bottom: 0.6pt solid var(--d-border);
+}
+.sk-toc-page {
+  flex: none;
+  min-width: 7mm;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+
+/* ---------------------------------------------------------------------------
+ * Cover pages. One container, five layouts.
+ */
+.sk-cover {
+  background: var(--d-cover-bg);
+  color: var(--d-cover-ink);
+  font-family: var(--d-font-heading);
+}
+.sk-cover-inner {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding: var(--d-m-top) var(--d-m-right) var(--d-m-bottom) var(--d-m-left);
+  z-index: 1;
+}
+.sk-cover-logo {
+  height: var(--d-logo-h);
+  width: auto;
+  max-width: 70mm;
+  object-fit: contain;
+  object-position: left center;
+}
+.sk-cover-logo-row {
+  display: flex;
+  align-items: center;
+  min-height: var(--d-logo-h);
+}
+.sk-cover-logo-row[data-pos$="right"] {
+  justify-content: flex-end;
+}
+.sk-cover-company {
+  font-size: 11pt;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+}
+.sk-cover-title {
+  font-size: var(--d-cover-title);
+  font-weight: var(--d-h1-weight);
+  line-height: 1.06;
+  letter-spacing: -0.012em;
+  text-wrap: balance;
+  margin: 0;
+}
+.sk-cover-subtitle {
+  margin: 5mm 0 0;
+  font-family: var(--d-font-body);
+  font-size: calc(var(--d-cover-title) * 0.42);
+  line-height: 1.3;
+  opacity: 0.82;
+  max-width: 140mm;
+  text-wrap: pretty;
+}
+.sk-cover-rule {
+  width: 16mm;
+  height: 2.5pt;
+  background: var(--d-cover-accent);
+  margin-bottom: 7mm;
+}
+.sk-cover-meta {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(36mm, 1fr));
+  gap: 5mm 8mm;
+  font-size: 9pt;
+  line-height: 1.35;
+}
+.sk-cover-meta dt {
+  opacity: 0.62;
+  margin-bottom: 0.8mm;
+}
+.sk-cover-meta dd {
+  margin: 0;
+  font-weight: 550;
+}
+.sk-cover-footer {
+  font-size: 8pt;
+  opacity: 0.7;
+  margin-top: 6mm;
+  white-space: pre-line;
+}
+.sk-cover-image {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  opacity: var(--d-cover-image-opacity);
+}
+.sk-cover-overlay {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  opacity: var(--d-cover-overlay);
+}
+
+/* minimal */
+.sk-cover[data-layout="minimal"] .sk-cover-body {
+  margin-top: auto;
+  margin-bottom: 26mm;
+}
+.sk-cover[data-layout="minimal"] .sk-cover-meta {
+  padding-top: 5mm;
+  border-top: 0.6pt solid color-mix(in srgb, currentColor 22%, transparent);
+}
+
+/* band */
+.sk-cover[data-layout="band"] .sk-cover-band {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 52%;
+  background: var(--d-cover-accent);
+  overflow: hidden;
+}
+.sk-cover[data-layout="band"] .sk-cover-band .sk-cover-image {
+  mix-blend-mode: luminosity;
+}
+.sk-cover[data-layout="band"] .sk-cover-body {
+  position: absolute;
+  left: var(--d-m-left);
+  right: var(--d-m-right);
+  bottom: calc(48% + 11mm);
+  color: #fff;
+}
+.sk-cover[data-layout="band"] .sk-cover-logo-row {
+  color: #fff;
+}
+.sk-cover[data-layout="band"] .sk-cover-meta {
+  margin-top: auto;
+}
+
+/* full bleed */
+.sk-cover[data-layout="fullBleed"] {
+  color: #fff;
+  background: var(--d-cover-accent);
+}
+.sk-cover[data-layout="fullBleed"] .sk-cover-body {
+  margin-top: auto;
+  margin-bottom: 14mm;
+}
+.sk-cover[data-layout="fullBleed"] .sk-cover-rule {
+  background: currentColor;
+}
+
+/* split */
+.sk-cover[data-layout="split"] .sk-cover-side {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 36%;
+  background: var(--d-cover-accent);
+  overflow: hidden;
+}
+.sk-cover[data-layout="split"] .sk-cover-inner {
+  padding-left: calc(var(--d-page-w) * 0.36 + 12mm);
+}
+.sk-cover[data-layout="split"] .sk-cover-side-logo {
+  position: absolute;
+  left: var(--d-m-left);
+  top: var(--d-m-top);
+  right: 10mm;
+  z-index: 1;
+}
+.sk-cover[data-layout="split"] .sk-cover-body {
+  margin-top: 46mm;
+}
+.sk-cover[data-layout="split"] .sk-cover-meta {
+  margin-top: auto;
+  grid-template-columns: 1fr 1fr;
+}
+
+/* typographic */
+.sk-cover[data-layout="typographic"] .sk-cover-body {
+  margin-top: 30mm;
+}
+.sk-cover[data-layout="typographic"] .sk-cover-title {
+  font-family: var(--d-font-heading);
+  letter-spacing: -0.025em;
+  line-height: 0.98;
+}
+.sk-cover[data-layout="typographic"] .sk-cover-meta {
+  margin-top: auto;
+  grid-template-columns: 1fr;
+  gap: 0;
+}
+.sk-cover[data-layout="typographic"] .sk-cover-meta > div {
+  display: grid;
+  grid-template-columns: 36mm 1fr;
+  padding: 2.2mm 0;
+  border-top: 0.6pt solid color-mix(in srgb, currentColor 18%, transparent);
+}
+.sk-cover[data-layout="typographic"] .sk-cover-meta dt {
+  margin: 0;
+}
+
+/* ---------------------------------------------------------------------------
+ * Continuous sheet (editor canvas, unpaginated preview)
+ */
+.sk-sheet {
+  position: relative;
+  width: var(--d-page-w);
+  max-width: 100%;
+  min-height: var(--d-page-h);
+  margin: 0 auto;
+  padding: var(--d-m-top) var(--d-m-right) var(--d-m-bottom) var(--d-m-left);
+  background: var(--d-bg);
+}
+
+/* ---------------------------------------------------------------------------
+ * Print
+ */
+@media print {
+  .sk-paged {
+    gap: 0 !important;
+    padding: 0 !important;
+    background: none !important;
+  }
+  .sk-paged .sk-page {
+    box-shadow: none !important;
+    break-after: page;
+    contain: none;
+  }
+  .sk-paged .sk-page:last-child {
+    break-after: auto;
+  }
+}

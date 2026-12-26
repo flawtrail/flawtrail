@@ -1,0 +1,43 @@
+{
+  "name": "flawtrail",
+  "description": "Open source pentest reporting you host yourself: findings, evidence, reports and retests in one place.",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "packageManager": "pnpm@11.5.1",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "turbo run dev --filter=@flawtrail/web --filter=@flawtrail/worker --filter=@flawtrail/plugin-host",
+    "build": "turbo run build",
+    "start": "turbo run start --filter=@flawtrail/web --filter=@flawtrail/worker --filter=@flawtrail/plugin-host",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "test:e2e": "pnpm --filter @flawtrail/web test:e2e",
+    "storybook": "pnpm --filter @flawtrail/storybook dev",
+    "db:up": "docker compose up -d postgres",
+    "setup:env": "node scripts/setup-env.mjs",
+    "db:setup": "pnpm --silent --filter @flawtrail/db db:setup",
+    "db:seed": "pnpm --silent --filter @flawtrail/db db:seed",
+    "db:reset": "pnpm --filter @flawtrail/db db:reset",
+    "db:studio": "pnpm --filter @flawtrail/db db:studio",
+    "db:migration": "pnpm --filter @flawtrail/db db:migration",
+    "db:check": "pnpm --filter @flawtrail/db db:check",
+    "admin:password": "pnpm --silent --filter @flawtrail/db admin:password",
+    "files:move": "pnpm --silent --filter @flawtrail/db files:move",
+    "backup": "pnpm --silent --filter @flawtrail/db run backup",
+    "backup:list": "pnpm --silent --filter @flawtrail/db backup:list",
+    "backup:check": "pnpm --silent --filter @flawtrail/db backup:check",
+    "backup:restore": "pnpm --silent --filter @flawtrail/db backup:restore",
+    "plugin": "node packages/plugin-kit/src/cli.ts",
+    "theme:check": "pnpm --silent --filter @flawtrail/renderer theme:check",
+    "demo:reset": "pnpm --silent --filter @flawtrail/db demo:reset",
+    "demo:stop": "node scripts/stop-demo.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "turbo": "^2.11.17",
+    "typescript": "^5.9.3"
+  }
+}

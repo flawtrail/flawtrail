@@ -1,0 +1,115 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { inboxInput } from "../src/results.ts";
+import { closeSandboxes, testPlugin, type TestOptions } from "../src/testing.ts";
+
+// Findings a plugin brings from another system: to the shared inbox or to
+// triage, and how it finds out what became of them.
+
+const folder = mkdtempSync(join(import.meta.dirname, "tmp-inbox-"));
+const permissions = ["read:findings", "read:drafts", "write:inbox", "write:triage"];
+const write = (allowed = permissions) =>
+  writeFileSync(join(folder, "plugin.json"), JSON.stringify({ id: "bounty", name: "Bounty", version: "1.0.0", api: 1, description: "Brings reports.", publisher: "Someone", license: "MIT", permissions: allowed, hosts: ["api.example.com"], settings: [{ key: "token", label: "Token", type: "secret" }], calls: ["ask"] }));
+beforeAll(() => {
+  mkdirSync(join(folder, "src"));
+  // It does whatever a test says: the call's name and what goes with it.
+  writeFileSync(join(folder, "src/server.ts"), `import { definePlugin } from "@flawtrail/plugin-kit";
+export default definePlugin({ calls: { async ask({ input: [name, ...args] }, flawtrail) {
+  const [group, call] = name.split(".");
+  try { return (call ? await flawtrail[group][call](...args) : (await flawtrail[group](...args)).status) ?? null; } catch (e) { return e.code; }
+} } });`);
+  write();
+});
+afterAll(async () => {
+  rmSync(folder, { recursive: true, force: true });
+  await closeSandboxes();
+});
+
+const report = (rule: string, more: object = {}) => ({ rule, title: `Report ${rule}`, severity: "high" as const, ...more });
+async function bounty(options: TestOptions = {}) {
+  const p = await testPlugin(folder, options);
+  return { ...p, ask: (name: string, ...args: unknown[]) => p.call("ask", [name, ...args]) };
+}
+
+describe("the shared inbox", () => {
+  it.each<[unknown[], string]>([
+    [[], "none at all"],
+    [Array.from({ length: 101 }, (_, i) => report(String(i))), "more than 100"],
+    [[report("")], "no name"],
+    [[{ title: "A", severity: "high" }], "no name at all"],
+    [[report("a", { severity: "urgent" })], "a severity there isn't"],
+    [[report("a", { hint: "x".repeat(501) })], "a long hint"],
+    [[report("a", { description: "x".repeat(60_001) })], "a long text"],
+  ])("refuses %#: %s", async (reports) => {
+    expect(inboxInput.safeParse(reports).success).toBe(false);
+    const p = await bounty();
+    expect(await p.ask("inbox.add", reports)).toBe("invalid");
+    expect(p.seen.inbox).toEqual([]);
+  });
+
+  it("takes each report once, also after somebody dismissed it", async () => {
+    const p = await bounty();
+    expect(await p.ask("inbox.add", [report("1"), report("2", { hint: "From the web shop." }), report("1"), report("1", { group: "b" })])).toEqual({ added: 3, known: 1 });
+    p.seen.inbox[0]!.state = "dismissed";
+    expect(await p.ask("inbox.add", [report("1"), report("3")])).toEqual({ added: 1, known: 1 });
+    expect(await p.ask("inbox.list")).toMatchObject({ items: [{ rule: "1", group: "", state: "dismissed", finding: null }, { rule: "2" }, { rule: "1", group: "b" }, { rule: "3", state: "waiting" }], next: null });
+  });
+
+  it("takes all of them or none when it gets full", async () => {
+    const p = await bounty();
+    const many = (from: number, n: number) => Array.from({ length: n }, (_, i) => report(String(from + i)));
+    await p.ask("inbox.add", many(0, 100));
+    await p.ask("inbox.add", many(100, 99));
+    expect(await p.ask("inbox.add", many(199, 2))).toBe("limit");
+    expect(await p.ask("inbox.add", many(199, 1))).toEqual({ added: 1, known: 0 });
+    // What it has already needs no room.
+    expect(await p.ask("inbox.add", many(0, 50))).toEqual({ added: 0, known: 50 });
+  });
+
+  it("says which finding a report became, if the plugin may read that", async () => {
+    const accepted = async (allowed: string[], released: boolean) => {
+      write(allowed);
+      const p = await bounty({ findings: [{ id: "f1", released }, { id: "f2" }] });
+      await p.ask("inbox.add", [report("1"), report("2")]);
+      Object.assign(p.seen.inbox[0]!, { state: "accepted", finding: "f1" });
+      const { items } = (await p.ask("inbox.list")) as { items: { finding: string | null }[] };
+      const { items: behind } = (await p.ask("inbox.list", { finding: "f1" })) as { items: { rule: string }[] };
+      return [items[0]!.finding, behind.map((r) => r.rule)];
+    };
+    expect(await accepted(permissions, false)).toEqual(["f1", ["1"]]);
+    expect(await accepted(["read:findings", "write:inbox"], true)).toEqual(["f1", ["1"]]);
+    expect(await accepted(["read:findings", "write:inbox"], false)).toEqual([null, []]);
+    expect(await accepted(["write:inbox"], true)).toEqual([null, []]);
+    write(["read:findings"]);
+    expect(await (await bounty()).ask("inbox.list")).toBe("forbidden");
+    write();
+  });
+});
+
+it("triage says which finding each issue became", async () => {
+  const p = await bounty({ engagements: [{ id: "e1" }] });
+  expect(await p.ask("triage.add", "e1", [report("1"), report("2")])).toEqual({ created: 2, updated: 0, unchanged: 0, findings: ["triage-1", "triage-2"] });
+  expect(await p.ask("triage.add", "e1", [report("2"), report("3")])).toMatchObject({ created: 1, unchanged: 1, findings: ["triage-2", "triage-3"] });
+  expect(p.findings.get("triage-1")).toMatchObject({ title: "Report 1", released: false, state: "triage" });
+  write(["write:triage"]);
+  expect(await (await bounty({ engagements: [{ id: "e1" }] })).ask("triage.add", "e1", [report("1")])).toMatchObject({ created: 1, findings: [null] });
+  write();
+});
+
+it("a person can list what is stored with one finding or all of theirs, but not what belongs to none", async () => {
+  const p = await bounty({ person: { id: "u1", name: "Ada" }, findings: [{ id: "f1" }, { id: "f2" }] });
+  await p.ask("storage.set", "report:1", 1, { finding: "f1" });
+  await p.ask("storage.set", "report:2", 2, { finding: "f1" });
+  await p.ask("storage.set", "other", 3, { finding: "f1" });
+  await p.ask("storage.set", "report:4", 4, { finding: "f2" });
+  expect(await p.ask("storage.list", "report:", { finding: "f1" })).toMatchObject([{ value: 2 }, { value: 1 }]);
+  await p.ask("storage.set", "report:for-everyone", 5);
+  expect(await p.ask("storage.list", "report:")).toMatchObject([{ value: 4, finding: "f2" }, { value: 2 }, { value: 1 }]);
+});
+
+it("a secret can have text in front of it", async () => {
+  const p = await bounty({ secrets: { token: "s3cret" }, fetch: () => ({ status: 204 }) });
+  expect(await p.ask("fetch", "https://api.example.com/", { auth: { header: ["Authorization", "token", "Token flawtrail:"] } })).toBe(204);
+  expect(p.seen.requests).toMatchObject([{ secrets: ["token"] }]);
+});

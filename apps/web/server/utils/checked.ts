@@ -1,0 +1,9 @@
+import { pluginHost } from "./plugins/host";
+
+// What is only checked while it is used (plugins/service-checks.ts), and has no state on
+// the status page otherwise.
+
+export const spellingServer = () => process.env.LANGUAGETOOL_URL?.trim().replace(/\/+$/, "");
+
+/** Without a plugin that is on, nobody needs the host. */
+export const checksPlugins = async () => !!pluginHost() && (await prisma.plugin.count({ where: { enabled: true } })) > 0;

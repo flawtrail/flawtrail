@@ -1,0 +1,1632 @@
+// Flawtrail data model: a penetration testing platform for one organisation, and for those it tests for.
+// Its security team, hired consultancies, AI agents and system owners work in
+// the same place. Prisma 7: the connection URL lives in prisma.config.ts.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------------------------------------------------------------------------
+// People, agents, access
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  name          String
+  /// human | agent | plugin. Agents never sign in; they use API tokens. A
+  /// plugin's account is only a name for what it did.
+  kind          String    @default("human")
+  /// scrypt hash (nuxt-auth-utils). Null for SSO-only accounts and agents.
+  passwordHash  String?
+  /// The password was made for them (setup, pnpm admin:password). Signing in
+  /// with it only lets them choose their own.
+  passwordOnce  Boolean   @default(false)
+  roleId        String
+  role          Role      @relation(fields: [roleId], references: [id])
+  /// The consultancy a consultant works for (null: the organisation's own staff).
+  vendorId      String?
+  vendor        Vendor?   @relation(fields: [vendorId], references: [id], onDelete: SetNull)
+  /// Somebody who works at a customer. They see what was released to that
+  /// customer and nothing else (null: one of the organisation's own).
+  customerId    String?
+  customer      Customer? @relation("CustomerPeople", fields: [customerId], references: [id], onDelete: Restrict)
+  /// One of the organisation's own who works for some customers only: those in
+  /// worksFor. With none there they reach nothing.
+  someCustomers Boolean   @default(false)
+  isActive      Boolean   @default(true)
+  title         String    @default("")
+  /// For the people they work with. They write it themselves.
+  phone         String    @default("")
+  /// Agents: what it does and which model or tool runs it.
+  description   String    @default("")
+  /// Agents: the person accountable for what the agent submits.
+  ownerId       String?
+  owner         User?     @relation("AgentOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  agents        User[]    @relation("AgentOwner")
+  /// Not used yet: for when the app itself speaks more languages.
+  locale        String    @default("en")
+  /// How Flawtrail looks for this person: small | standard | large | larger
+  textSize      String    @default("standard")
+  /// comfortable | compact
+  density       String    @default("comfortable")
+  /// standard | high
+  contrast      String    @default("standard")
+  /// The second step of a password sign-in. The secret is encrypted, and there
+  /// from the moment they start setting it up; it counts once totpSince is set.
+  totpSecret    String    @default("")
+  totpSince     DateTime?
+  /// The time step of the last code used: a code works once.
+  totpStep      Int?
+  /// Kinds of email they don't want (EMAIL_KINDS in @flawtrail/core).
+  emailOff      String[]  @default([])
+  lastLoginAt   DateTime?
+  lastSeenAt    DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  identities       OAuthIdentity[]
+  sessions         UserSession[]
+  passkeys         Passkey[]
+  recoveryCodes    RecoveryCode[]
+  emails           Email[]
+  tokens           ApiToken[]         @relation("TokenUser")
+  /// People: the apps they connected. Agents: the connections that act as it.
+  connectedApps    AgentConnection[]  @relation("ConnectionPerson")
+  connections      AgentConnection[]  @relation("ConnectionAgent")
+  worksFor         CustomerStaff[]
+  memberships      EngagementMember[]
+  ownedSystems     SystemOwner[]
+  findingsCreated  Finding[]          @relation("FindingCreator")
+  findingsAssigned Finding[]          @relation("FindingAssignee")
+  fixesAssigned    Finding[]          @relation("FixAssignee")
+  comments         Comment[]
+  threads          CommentThread[]
+  activity         ActivityEvent[]
+  notes            EngagementNote[]
+  views            EngagementView[]
+  retestsRequested Retest[]           @relation("RetestRequester")
+  retestsPerformed Retest[]           @relation("RetestTester")
+  reportsCreated   ReportVersion[]    @relation("ReportCreator")
+  inboxReported    InboxItem[]        @relation("InboxReporter")
+  inboxDecided     InboxItem[]        @relation("InboxDecider")
+  plugin           Plugin?
+  away             TimeAway[]
+  dashboard        Dashboard?
+  pluginAsked      PluginRequest[]    @relation("PluginRequestAsked")
+  pluginDecided    PluginRequest[]    @relation("PluginRequestDecided")
+}
+
+/// The home page somebody made for themselves. Without a row, or without a
+/// layout in it, they see the standard one.
+model Dashboard {
+  userId    String   @id
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// DashboardLayout in @flawtrail/core: which widgets, in what order.
+  layout    Json?
+  /// What they wrote in the note widget. Nobody else can read it.
+  note      String   @default("")
+  updatedAt DateTime @updatedAt
+}
+
+/// When somebody can't be booked for a test. There is no kind for sick leave
+/// and no place for a reason: both would be about their health.
+model TimeAway {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// holiday | conference | training (AWAY_KINDS).
+  kind      String
+  /// Which conference or training; a holiday has none.
+  name      String   @default("")
+  startDate DateTime @db.Date
+  /// The last day of it.
+  endDate   DateTime @db.Date
+  /// The plugin that brings it from another system and keeps it up to date;
+  /// null when a person added it. Without the plugin it would go stale, so it
+  /// goes with it.
+  pluginId  String?
+  plugin    Plugin?  @relation(fields: [pluginId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, pluginId, kind, name, startDate, endDate])
+  @@index([endDate])
+}
+
+/// A named permission set. Built-in roles are seeded and cannot be deleted.
+model Role {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  name        String
+  description String   @default("")
+  permissions String[]
+  builtIn     Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  users       User[]
+}
+
+/// Somebody the organisation tests for: a consultancy's client, or a company in
+/// a group. What belongs to one never shows up at another (src/access.ts).
+/// Without any, everything is the organisation's own.
+model Customer {
+  id           String   @id @default(cuid())
+  /// Short uppercase key. The codes of its engagements begin with it: NORD-26-001.
+  key          String   @unique
+  name         String   @unique
+  contactName  String   @default("")
+  contactEmail String   @default("")
+  notes        String   @default("")
+  /// What its new reports look like (null: the default theme).
+  themeId      String?
+  theme        Theme?   @relation(fields: [themeId], references: [id], onDelete: SetNull)
+  archived     Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  systems     System[]
+  engagements Engagement[]
+  /// Who works there.
+  people      User[]          @relation("CustomerPeople")
+  /// Who works for them, of those who don't work for everyone.
+  staff       CustomerStaff[]
+}
+
+model CustomerStaff {
+  customerId String
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+
+  @@id([customerId, userId])
+  @@index([userId])
+}
+
+/// A consultancy the organisation hires. Its people only see the engagements they're on.
+model Vendor {
+  id           String       @id @default(cuid())
+  name         String       @unique
+  contactName  String       @default("")
+  contactEmail String       @default("")
+  notes        String       @default("")
+  archived     Boolean      @default(false)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+  users        User[]
+  engagements  Engagement[]
+}
+
+/// Bearer token for agents and scripts. Only the sha256 is stored; the secret is shown once.
+model ApiToken {
+  id          String    @id @default(cuid())
+  name        String
+  /// First characters of the secret, to recognise it in lists.
+  prefix      String
+  tokenHash   String    @unique
+  userId      String
+  user        User      @relation("TokenUser", fields: [userId], references: [id], onDelete: Cascade)
+  /// read | write
+  scope       String    @default("write")
+  lastUsedAt  DateTime?
+  lastUsedIp  String?
+  expiresAt   DateTime?
+  revokedAt   DateTime?
+  createdById String?
+  createdAt   DateTime  @default(now())
+
+  @@index([userId])
+}
+
+/// An app that somebody connected by signing in (MCP over OAuth), instead of
+/// with a token. It acts as an agent, never as that person, and reaches at most
+/// what they can still reach themselves.
+model AgentConnection {
+  id            String                 @id @default(cuid())
+  agentId       String
+  agent         User                   @relation("ConnectionAgent", fields: [agentId], references: [id], onDelete: Cascade)
+  /// Who connected it.
+  userId        String
+  user          User                   @relation("ConnectionPerson", fields: [userId], references: [id], onDelete: Cascade)
+  /// What the app calls itself. Nobody checked it.
+  clientName    String
+  /// sha256 of its client_id: only that client can use the code and the tokens.
+  clientHash    String
+  /// Where the browser went back to, with the code.
+  redirectUri   String
+  /// The PKCE challenge, S256.
+  codeChallenge String
+  /// read | write
+  scope         String
+  /// The engagements they chose for it. No relation: one that is gone matches nothing.
+  engagementIds String[]
+  /// When the app picked up its first tokens. Null: allowed, but never finished.
+  startedAt     DateTime?
+  lastUsedAt    DateTime?
+  lastUsedIp    String?
+  /// Null: until somebody ends it.
+  expiresAt     DateTime?
+  endedAt       DateTime?
+  /// Who ended it: person | admin | app | reuse (a spent token was used again)
+  endedBy       String                 @default("")
+  createdAt     DateTime               @default(now())
+  tokens        AgentConnectionToken[]
+
+  @@index([userId])
+  @@index([agentId])
+}
+
+/// What a connection was handed. Only the sha256 is stored. Spent codes and
+/// refresh tokens stay as long as the connection, to know them when they come back.
+model AgentConnectionToken {
+  id           String          @id @default(cuid())
+  connectionId String
+  connection   AgentConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  /// code | access | refresh
+  kind         String
+  tokenHash    String          @unique
+  expiresAt    DateTime?
+  usedAt       DateTime?
+  createdAt    DateTime        @default(now())
+
+  @@index([connectionId])
+}
+
+/// Links a user to an external identity (Entra ID object id, OIDC sub).
+model OAuthIdentity {
+  id         String   @id @default(cuid())
+  provider   String
+  /// Whose subject it is: the address of the sign-in service. Another service can use the same one for somebody else.
+  issuer     String   @default("")
+  subject    String
+  email      String?
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+  lastUsedAt DateTime @default(now())
+
+  @@unique([provider, issuer, subject])
+  @@index([userId])
+}
+
+/// Server-side session. The cookie holds only a random secret; its sha256 is the key here.
+model UserSession {
+  id              String       @id @default(cuid())
+  tokenHash       String       @unique
+  userId          String
+  user            User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  method          String
+  /// What is left before it counts as signed in: "" | code (their second step)
+  /// | setup (they have none yet, and the organisation asks for one).
+  waitsFor        String       @default("")
+  ip              String?
+  userAgent       String?
+  authenticatedAt DateTime     @default(now())
+  lastSeenAt      DateTime     @default(now())
+  expiresAt       DateTime
+  tickets         LiveTicket[]
+
+  @@index([userId])
+}
+
+/// A way in when the phone with the codes is gone. Each works once, and only its sha256 is stored.
+model RecoveryCode {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeHash  String
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@unique([userId, codeHash])
+}
+
+/// A WebAuthn credential. Only the public key is stored.
+model Passkey {
+  id           String    @id @default(cuid())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// base64url, as the browser sends it.
+  credentialId String    @unique
+  publicKey    Bytes
+  counter      BigInt    @default(0)
+  transports   String[]
+  /// Synced between the person's devices (backup eligible).
+  synced       Boolean   @default(false)
+  name         String
+  createdAt    DateTime  @default(now())
+  lastUsedAt   DateTime?
+
+  @@index([userId])
+}
+
+/// A WebAuthn challenge waiting for its answer. Deleted when used, whatever the outcome.
+model PasskeyChallenge {
+  id        String   @id @default(cuid())
+  challenge String
+  /// register | sign_in
+  purpose   String
+  /// Registration: the person adding the passkey.
+  userId    String?
+  expiresAt DateTime
+
+  @@index([expiresAt])
+}
+
+/// Sign-in providers configured in Settings. Environment variables override rows.
+model AuthProvider {
+  id             String   @id // "microsoft" | "oidc"
+  type           String // "microsoft" | "oidc"
+  label          String
+  enabled        Boolean  @default(false)
+  clientId       String   @default("")
+  /// Encrypted with SECRETS_KEY ("enc:v1:…").
+  clientSecret   String   @default("")
+  /// Entra tenant id / domain ("common" accepts any directory).
+  tenant         String   @default("")
+  /// OIDC issuer URL (discovery at /.well-known/openid-configuration).
+  issuer         String   @default("")
+  scopes         String   @default("")
+  autoProvision  Boolean  @default(false)
+  defaultRoleKey String   @default("system_owner")
+  /// Comma-separated email domains allowed to auto-provision.
+  allowedDomains String   @default("")
+  updatedAt      DateTime @updatedAt
+}
+
+/// Organisation-wide settings (singleton id = "org").
+model OrgSettings {
+  id                    String   @id @default("org")
+  orgName               String   @default("Flawtrail")
+  /// The colour of buttons and links ("#1f5a6e"); "" for the usual one.
+  accentColor           String   @default("")
+  /// Shown in the menu and on the sign-in page (Asset ids), in the light and the dark appearance.
+  logoId                String?
+  logoDarkId            String?
+  /// What the platform is called here, in the menu and browser tabs; "" for its own name.
+  appTitle              String   @default("")
+  /// The picture in the browser tab (Asset id, kind logo).
+  tabIconId             String?
+  /// The greys: cool | neutral | warm | tinted (with accentColor)
+  tone                  String   @default("cool")
+  /// The menu on the left: light | dark | colour
+  menuStyle             String   @default("light")
+  /// sharp | standard | round
+  corners               String   @default("standard")
+  /// A built-in font family, or "" for the usual ones.
+  typeface              String   @default("")
+  /// What people see until they choose for themselves: system | light | dark
+  colorMode             String   @default("system")
+  /// Behind the sign-in card (Asset id, kind logo), and a line under its heading.
+  signInImageId         String?
+  signInText            String   @default("")
+  passwordLogin         Boolean  @default(true)
+  passkeyLogin          Boolean  @default(true)
+  /// Whoever signs in with a password needs a second step too.
+  twoFactorRequired     Boolean  @default(false)
+  defaultLanguage       String   @default("en")
+  /// Days to fix by severity: { critical: 7, high: 30, … }, null = no deadline.
+  slaDays               Json     @default("{\"critical\":7,\"high\":30,\"medium\":90,\"low\":180,\"info\":null}")
+  /// Longest a risk acceptance may run before it has to be renewed.
+  riskAcceptanceMaxDays Int      @default(365)
+  aiEnabled             Boolean  @default(false)
+  aiProvider            String   @default("anthropic")
+  aiModel               String   @default("")
+  aiBaseUrl             String   @default("")
+  /// Encrypted.
+  aiApiKey              String   @default("")
+  aiAzureDeployment     String   @default("")
+  aiAzureApiVersion     String   @default("2024-10-21")
+  /// Tell administrators in Settings when a new version is out.
+  updateCheck           Boolean  @default(true)
+  /// About which ones: stable | beta | alpha. Each takes those before it along.
+  updateChannel         String   @default("stable")
+  /// People can add when they are away, and whoever plans tests sees it.
+  timeAway              Boolean  @default(false)
+  /// Whoever delivers a report can make a letter about it that the customer can show to others.
+  customerLetter        Boolean  @default(false)
+  /// Everybody who writes findings can connect an app of their own as an agent.
+  /// Otherwise only those who manage agents.
+  connectApps           Boolean  @default(false)
+  /// The master switch for plugins.
+  pluginsEnabled        Boolean  @default(true)
+  /// The least trusted a catalogue plugin may be: official | reviewed | unreviewed.
+  pluginTrust           String   @default("reviewed")
+  /// Whether administrators may install a plugin from a file or the server's folder.
+  pluginFiles           Boolean  @default(false)
+  /// Whether they may add git repositories, which nobody checks.
+  pluginRepositories    Boolean  @default(false)
+  /// When false the assistant only sees the selected passage, never the rest of the finding.
+  aiSendContext         Boolean  @default(true)
+  /// Classification labels whose engagements never go to the AI provider.
+  aiBlockedLabels       String[] @default(["strictly-confidential"])
+  aiNotice              String   @default("")
+  emailEnabled          Boolean  @default(false)
+  smtpHost              String   @default("")
+  smtpPort              Int      @default(587)
+  /// starttls (required, never optional) | tls | none
+  smtpSecurity          String   @default("starttls")
+  smtpUser              String   @default("")
+  /// Encrypted.
+  smtpPassword          String   @default("")
+  emailFrom             String   @default("")
+  /// Whether an email may name the finding. Otherwise it only says that there is something, with a link.
+  emailDetails          Boolean  @default(false)
+  updatedAt             DateTime @updatedAt
+}
+
+// ---------------------------------------------------------------------------
+// Systems (the organisation's inventory)
+
+model System {
+  id          String             @id @default(cuid())
+  /// Short uppercase key: PAY, PORTAL.
+  key         String             @unique
+  name        String
+  description String             @default("")
+  /// web_app | api | mobile_app | infrastructure | saas | ot | identity | other
+  kind        String             @default("web_app")
+  /// critical | high | medium | low
+  criticality String             @default("medium")
+  /// Classification label key of the data it holds.
+  dataLabel   String             @default("internal")
+  environment String             @default("production")
+  url         String             @default("")
+  tags        String[]           @default([])
+  fields      Json               @default("{}")
+  archived    Boolean            @default(false)
+  /// Whose it is (null: the organisation's own).
+  customerId  String?
+  customer    Customer?          @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+  owners      SystemOwner[]
+  engagements EngagementSystem[]
+  findings    Finding[]
+  inbox       InboxItem[]
+  scopeItems  ScopeItem[]
+  activity    ActivityEvent[]
+
+  @@index([customerId])
+}
+
+model SystemOwner {
+  systemId  String
+  system    System   @relation(fields: [systemId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// owner | technical
+  role      String   @default("owner")
+  createdAt DateTime @default(now())
+
+  @@id([systemId, userId])
+  @@index([userId])
+}
+
+// ---------------------------------------------------------------------------
+// Engagements
+
+model Engagement {
+  id              String    @id @default(cuid())
+  /// PT-26-014
+  code            String    @unique
+  title           String
+  /// web_app | api | mobile_app | external_network | internal_network | cloud | ot | code_review | red_team | bug_bounty | retest
+  type            String
+  /// planned | active | reporting | delivered | closed | cancelled
+  status          String    @default("planned")
+  /// One-paragraph description for lists and the overview.
+  summary         String    @default("")
+  /// Test window.
+  startDate       DateTime?
+  endDate         DateTime?
+  /// Who it is for (null: the organisation itself). Its systems are theirs too.
+  customerId      String?
+  customer        Customer? @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  /// The consultancy doing the work (null: the security team itself).
+  vendorId        String?
+  vendor          Vendor?   @relation(fields: [vendorId], references: [id], onDelete: SetNull)
+  /// Report presentation.
+  subtitle        String    @default("")
+  versionLabel    String    @default("1.0")
+  label           String    @default("confidential")
+  language        String    @default("en")
+  themeId         String?
+  theme           Theme?    @relation(fields: [themeId], references: [id], onDelete: SetNull)
+  fields          Json      @default("{}")
+  /// Excluded from the AI assistant regardless of label.
+  aiExcluded      Boolean   @default(false)
+  /// Plugins never see it.
+  pluginsExcluded Boolean   @default(false)
+  /// Yjs state of the report sections (one fragment per section id).
+  reportYjs       Bytes?
+  /// What was chosen for the customer letter the last time (letterChoicesSchema).
+  letter          Json?
+  /// Next finding number.
+  findingSeq      Int       @default(1)
+  deliveredAt     DateTime?
+  closedAt        DateTime?
+  createdById     String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  members        EngagementMember[]
+  systems        EngagementSystem[]
+  scope          ScopeItem[]
+  assets         Asset[]
+  sections       ReportSection[]
+  paths          AttackPath[]
+  findings       Finding[]
+  checklists     EngagementChecklist[]
+  notes          EngagementNote[]
+  imports        ImportBatch[]
+  reports        ReportVersion[]
+  threads        CommentThread[]
+  activity       ActivityEvent[]
+  views          EngagementView[]
+  retests        Retest[]
+  pluginData     PluginStore[]
+  pluginRequests PluginRequest[]
+
+  @@index([status])
+  @@index([updatedAt])
+  @@index([customerId])
+}
+
+model EngagementMember {
+  engagementId String
+  engagement   Engagement @relation(fields: [engagementId], references: [id], onDelete: Cascade)
+  userId       String
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// lead | tester | reviewer | agent | observer
+  role         String     @default("tester")
+  addedAt      DateTime   @default(now())
+
+  @@id([engagementId, userId])
+  @@index([userId])
+}
+
+model EngagementSystem {
+  engagementId String
+  engagement   Engagement @relation(fields: [engagementId], references: [id], onDelete: Cascade)
+  systemId     String
+  system       System     @relation(fields: [systemId], references: [id], onDelete: Cascade)
+
+  @@id([engagementId, systemId])
+  @@index([systemId])
+}
+
+model ScopeItem {
+  id           String     @id @default(cuid())
+  engagementId String
+  engagement   Engagement @relation(fields: [engagementId], references: [id], onDelete: Cascade)
+  /// url | domain | host | ip_range | api | mobile_app | repository | cloud_account | other
+  kind         String
+  value        String
+  notes        String     @default("")
+  inScope      Boolean    @default(true)
+  systemId     String?
+  system       System?    @relation(fields: [systemId], references: [id], onDelete: SetNull)
+  order        Int        @default(0)
+  createdAt    DateTime   @default(now())
+
+  @@index([engagementId])
+}
+
+/// A narrative part of the report (executive summary, methodology …). The
+/// generated parts are report components inside the content.
+model ReportSection {
+  id           String     @id @default(cuid())
+  engagementId String
+  engagement   Engagement @relation(fields: [engagementId], references: [id], onDelete: Cascade)
+  title        String
+  /// ProseMirror JSON projection of the section's Yjs fragment.
+  content      Json
+  order        Int        @default(0)
+  updatedAt    DateTime   @updatedAt
+  createdAt    DateTime   @default(now())
+
+  @@index([engagementId, order])
+}
+
+/// How findings together lead somewhere worse than each of them alone.
+model AttackPath {
+  id           String       @id @default(cuid())
+  engagementId String
+  engagement   Engagement   @relation(fields: [engagementId], references: [id], onDelete: Cascade)
+  title        String
+  /// critical | high | medium | low | info: the path as a whole, not its worst step
+  severity     String       @default("high")
+  /// What someone has at the end of it.
+  outcome      String       @default("")
+  inReport     Boolean      @default(true)
+  order        Int          @default(0)
+  /// What proposed it, for paths that came with an import.
+  source       String       @default("")
+  /// Dedupe key for imports.
+  fingerprint  String?
+  createdById  String?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+  steps        AttackStep[]
+
+  @@unique([engagementId, fingerprint])
+  @@index([engagementId, order])
+}
+
+model AttackStep {
+  id        String     @id @default(cuid())
+  pathId    String
+  path      AttackPath @relation(fields: [pathId], references: [id], onDelete: Cascade)
+  order     Int        @default(0)
+  /// The weakness that made the step possible. Not every step has one.
+  findingId String?
+  finding   Finding?   @relation(fields: [findingId], references: [id], onDelete: SetNull)
+  /// Empty: the finding's title.
+  title     String     @default("")
+  text      String     @default("")
+
+  @@index([pathId, order])
+  @@index([findingId])
+}
+
+/// Recently opened engagements per user (home, palette, pins).
+model EngagementView {
+  userId       String
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  engagementId String
+  engagement   Engagement @relation(fields: [engagementId], references: [id], onDelete: Cascade)
+  openedAt     DateTime   @default(now())
+  pinned       Boolean    @default(false)
+
+  @@id([userId, engagementId])
+  @@index([userId, openedAt])
+}
+
+/// The testing journal: what was tried when, by people and agents.
+model EngagementNote {
+  id           String     @id @default(cuid())
+  engagementId String
+  engagement   Engagement @relation(fields: [engagementId], references: [id], onDelete: Cascade)
+  authorId     String?
+  author       User?      @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  /// note | agent_log | import
+  kind         String     @default("note")
+  body         String
+  findingId    String?
+  finding      Finding?   @relation(fields: [findingId], references: [id], onDelete: SetNull)
+  createdAt    DateTime   @default(now())
+
+  @@index([engagementId, createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// Findings
+
+model Finding {
+  id             String     @id @default(cuid())
+  engagementId   String
+  engagement     Engagement @relation(fields: [engagementId], references: [id], onDelete: Cascade)
+  /// Per-engagement number (F-07), given when the finding leaves triage. Never reused.
+  number         Int?
+  systemId       String?
+  system         System?    @relation(fields: [systemId], references: [id], onDelete: SetNull)
+  title          String
+  /// critical | high | medium | low | info
+  severity       String     @default("medium")
+  cvssVector     String     @default("")
+  cvssScore      Float?
+  cwe            String     @default("")
+  owasp          String     @default("")
+  /// Affected URLs, endpoints, hosts, components.
+  affected       String[]   @default([])
+  /// Narrative parts (ProseMirror JSON), projected from the Yjs fragments of the same name.
+  description    Json?
+  impact         Json?
+  steps          Json?
+  recommendation Json?
+  references     String[]   @default([])
+  tags           String[]   @default([])
+  fields         Json       @default("{}")
+  /// Yjs state: fragments description, impact, steps, recommendation.
+  yjsState       Bytes?
+  plainText      String     @default("")
+
+  // QA
+  /// triage | draft | in_review | changes_requested | ready | dismissed
+  state          String           @default("draft")
+  /// manual | ai (a person had the assistant draft it) | template | agent | import
+  source         String           @default("manual")
+  /// Tool, rule or agent that produced it ("nuclei: CVE-2024-…").
+  sourceDetail   String           @default("")
+  /// Dedupe key for imports and agents.
+  fingerprint    String?
+  templateId     String?
+  template       FindingTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  duplicateOfId  String?
+  duplicateOf    Finding?         @relation("Duplicates", fields: [duplicateOfId], references: [id], onDelete: SetNull)
+  duplicates     Finding[]        @relation("Duplicates")
+  createdById    String?
+  createdBy      User?            @relation("FindingCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  /// The tester writing it.
+  assigneeId     String?
+  assignee       User?            @relation("FindingAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  lastEditedById String?
+  lastEditedAt   DateTime         @default(now())
+
+  // Remediation (after release)
+  releasedAt       DateTime?
+  releasedById     String?
+  /// open | in_progress | ready_for_retest | resolved | risk_accepted | false_positive (null before release)
+  status           String?
+  dueAt            DateTime?
+  /// Who on the owner side fixes it.
+  fixAssigneeId    String?
+  fixAssignee      User?     @relation("FixAssignee", fields: [fixAssigneeId], references: [id], onDelete: SetNull)
+  /// External ticket (Jira key, ServiceNow number …).
+  ticket           String    @default("")
+  riskReason       String    @default("")
+  riskUntil        DateTime?
+  riskAcceptedById String?
+  resolvedAt       DateTime?
+  statusChangedAt  DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  evidence       Evidence[]
+  versions       FindingVersion[]
+  threads        CommentThread[]
+  retests        Retest[]
+  checklistItems ChecklistItem[]
+  notes          EngagementNote[]
+  activity       ActivityEvent[]
+  pluginData     PluginStore[]
+  pluginRequests PluginRequest[]
+  /// The reports in the shared inbox it came from.
+  inbox          InboxItem[]
+  attackSteps    AttackStep[]
+
+  @@unique([engagementId, number])
+  @@index([engagementId, state])
+  @@index([systemId, status])
+  @@index([status, dueAt])
+  @@index([fingerprint])
+  @@index([fixAssigneeId])
+}
+
+model Evidence {
+  id          String   @id @default(cuid())
+  findingId   String
+  finding     Finding  @relation(fields: [findingId], references: [id], onDelete: Cascade)
+  /// Evidence of a retest rather than of the original finding.
+  retestId    String?
+  retest      Retest?  @relation(fields: [retestId], references: [id], onDelete: SetNull)
+  /// image | http | text | file
+  kind        String
+  caption     String   @default("")
+  assetId     String?
+  asset       Asset?   @relation(fields: [assetId], references: [id], onDelete: SetNull)
+  /// http: raw request and response.
+  request     String   @default("")
+  response    String   @default("")
+  /// text: tool output; file: description.
+  body        String   @default("")
+  /// Hidden from the report (kept for the team).
+  internal    Boolean  @default(false)
+  order       Int      @default(0)
+  createdById String?
+  createdAt   DateTime @default(now())
+
+  @@index([findingId, order])
+  @@index([assetId])
+}
+
+/// Immutable snapshot of a finding (auto, on QA moves, on release, on restore).
+model FindingVersion {
+  id          String   @id @default(cuid())
+  findingId   String
+  finding     Finding  @relation(fields: [findingId], references: [id], onDelete: Cascade)
+  number      Int
+  /// auto | manual | review | release | restore
+  kind        String
+  snapshot    Json
+  createdById String?
+  createdAt   DateTime @default(now())
+
+  @@unique([findingId, number])
+  @@index([findingId, createdAt])
+}
+
+/// The shared inbox: something a person, agent or plugin found without knowing which
+/// engagement or system it belongs to. It is not a finding, and nothing that
+/// reads findings sees it, until someone accepts it: then it becomes a finding
+/// in an engagement, or adds to one. The item stays, so whoever reported it can
+/// see what came of it.
+model InboxItem {
+  id             String    @id @default(cuid())
+  title          String
+  /// critical | high | medium | low | info
+  severity       String    @default("medium")
+  cvssVector     String    @default("")
+  cvssScore      Float?
+  cwe            String    @default("")
+  owasp          String    @default("")
+  affected       String[]  @default([])
+  references     String[]  @default([])
+  /// Narrative parts (ProseMirror JSON), as in Finding.
+  description    Json?
+  impact         Json?
+  steps          Json?
+  recommendation Json?
+  /// What whoever reported it knows about where it belongs.
+  hint           String    @default("")
+  /// The system they think it is.
+  systemId       String?
+  system         System?   @relation(fields: [systemId], references: [id], onDelete: SetNull)
+  /// manual | agent | plugin
+  source         String    @default("manual")
+  /// Dedupe key from the agent or plugin: it reports the same thing once.
+  fingerprint    String?
+  reporterId     String?
+  reporter       User?     @relation("InboxReporter", fields: [reporterId], references: [id], onDelete: SetNull)
+  /// waiting | accepted | dismissed
+  state          String    @default("waiting")
+  decidedById    String?
+  decidedBy      User?     @relation("InboxDecider", fields: [decidedById], references: [id], onDelete: SetNull)
+  decidedAt      DateTime?
+  /// Why it was dismissed. Whoever reported it can read this.
+  reason         String    @default("")
+  /// The finding it became or was added to.
+  findingId      String?
+  finding        Finding?  @relation(fields: [findingId], references: [id], onDelete: SetNull)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  evidence InboxEvidence[]
+
+  @@unique([reporterId, fingerprint])
+  @@index([state, createdAt])
+  @@index([findingId])
+}
+
+model InboxEvidence {
+  id        String    @id @default(cuid())
+  itemId    String
+  item      InboxItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  /// image | http | text | file
+  kind      String
+  caption   String    @default("")
+  assetId   String?
+  asset     Asset?    @relation(fields: [assetId], references: [id], onDelete: SetNull)
+  request   String    @default("")
+  response  String    @default("")
+  body      String    @default("")
+  internal  Boolean   @default(false)
+  order     Int       @default(0)
+  createdAt DateTime  @default(now())
+
+  @@index([itemId, order])
+  @@index([assetId])
+}
+
+model Retest {
+  id            String      @id @default(cuid())
+  findingId     String
+  finding       Finding     @relation(fields: [findingId], references: [id], onDelete: Cascade)
+  /// The retest engagement it was done in, if any.
+  engagementId  String?
+  engagement    Engagement? @relation(fields: [engagementId], references: [id], onDelete: SetNull)
+  requestedById String?
+  requestedBy   User?       @relation("RetestRequester", fields: [requestedById], references: [id], onDelete: SetNull)
+  requestNote   String      @default("")
+  requestedAt   DateTime    @default(now())
+  /// pending | passed | failed | cancelled
+  result        String      @default("pending")
+  resultNote    String      @default("")
+  testerId      String?
+  tester        User?       @relation("RetestTester", fields: [testerId], references: [id], onDelete: SetNull)
+  performedAt   DateTime?
+  evidence      Evidence[]
+
+  @@index([findingId, requestedAt])
+  @@index([result])
+}
+
+// ---------------------------------------------------------------------------
+// Discussion
+
+/// A discussion on a finding or a report section. Internal threads stay with
+/// the testing team; shared threads are visible to the system's owners.
+model CommentThread {
+  id           String     @id @default(cuid())
+  engagementId String
+  engagement   Engagement @relation(fields: [engagementId], references: [id], onDelete: Cascade)
+  findingId    String?
+  finding      Finding?   @relation(fields: [findingId], references: [id], onDelete: Cascade)
+  /// Narrative field or report section id the thread is anchored in ("" = the finding as a whole).
+  field        String     @default("")
+  /// The text the thread was anchored to when created.
+  quote        String     @default("")
+  /// internal | shared
+  visibility   String     @default("internal")
+  resolved     Boolean    @default(false)
+  resolvedAt   DateTime?
+  resolvedById String?
+  createdById  String
+  createdBy    User       @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  /// A discussion a plugin brings along from somewhere else: its own name for it.
+  outsideKey   String?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  comments     Comment[]
+
+  @@unique([findingId, createdById, outsideKey])
+  @@index([engagementId])
+  @@index([findingId])
+}
+
+model Comment {
+  id         String        @id @default(cuid())
+  threadId   String
+  thread     CommentThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  authorId   String
+  author     User          @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  body       String
+  /// Who wrote it somewhere else, as the plugin that brought it says. "" for one written here.
+  from       String        @default("")
+  /// The plugin's own name for it, so it comes in once.
+  outsideKey String?
+  editedAt   DateTime?
+  createdAt  DateTime      @default(now())
+
+  @@unique([threadId, outsideKey])
+  @@index([threadId])
+}
+
+// ---------------------------------------------------------------------------
+// Library
+
+/// A reusable write-up: start a finding from it instead of a blank page.
+model FindingTemplate {
+  id             String    @id @default(cuid())
+  title          String
+  category       String    @default("Web")
+  severity       String    @default("medium")
+  cvssVector     String    @default("")
+  cwe            String    @default("")
+  owasp          String    @default("")
+  description    Json?
+  impact         Json?
+  steps          Json?
+  recommendation Json?
+  references     String[]  @default([])
+  tags           String[]  @default([])
+  language       String    @default("en")
+  archived       Boolean   @default(false)
+  createdById    String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  findings       Finding[]
+}
+
+/// A test methodology: items to work through on an engagement.
+model ChecklistTemplate {
+  id          String                @id @default(cuid())
+  name        String
+  description String                @default("")
+  /// [{ ref, section, title, guidance }]
+  items       Json
+  archived    Boolean               @default(false)
+  createdById String?
+  createdAt   DateTime              @default(now())
+  updatedAt   DateTime              @updatedAt
+  checklists  EngagementChecklist[]
+}
+
+model EngagementChecklist {
+  id           String             @id @default(cuid())
+  engagementId String
+  engagement   Engagement         @relation(fields: [engagementId], references: [id], onDelete: Cascade)
+  templateId   String?
+  template     ChecklistTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  name         String
+  createdAt    DateTime           @default(now())
+  items        ChecklistItem[]
+
+  @@index([engagementId])
+}
+
+model ChecklistItem {
+  id          String              @id @default(cuid())
+  checklistId String
+  checklist   EngagementChecklist @relation(fields: [checklistId], references: [id], onDelete: Cascade)
+  ref         String              @default("")
+  section     String              @default("")
+  title       String
+  guidance    String              @default("")
+  /// untested | in_progress | pass | fail | na
+  status      String              @default("untested")
+  note        String              @default("")
+  findingId   String?
+  finding     Finding?            @relation(fields: [findingId], references: [id], onDelete: SetNull)
+  order       Int                 @default(0)
+  updatedById String?
+  updatedAt   DateTime            @updatedAt
+
+  @@index([checklistId, order])
+}
+
+model Snippet {
+  id          String   @id @default(cuid())
+  name        String
+  description String   @default("")
+  content     Json
+  tags        String[] @default([])
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+/// Admin-defined component rendered by the safe template interpreter (never compiled to JS).
+model ComponentDefinition {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  label       String
+  description String   @default("")
+  icon        String   @default("puzzle")
+  inline      Boolean  @default(false)
+  template    String   @default("")
+  css         String   @default("")
+  args        Json     @default("[]")
+  enabled     Boolean  @default(true)
+  /// The plugin it came with. People can't edit those.
+  pluginId    String?
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model FieldDefinition {
+  id        String   @id @default(cuid())
+  /// engagement | finding | system
+  entity    String   @default("engagement")
+  key       String
+  label     String
+  type      String   @default("text")
+  options   String[] @default([])
+  required  Boolean  @default(false)
+  help      String   @default("")
+  order     Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([entity, key])
+}
+
+// ---------------------------------------------------------------------------
+// Scanner imports
+
+model ImportBatch {
+  id           String     @id @default(cuid())
+  engagementId String
+  engagement   Engagement @relation(fields: [engagementId], references: [id], onDelete: Cascade)
+  /// burp | nessus | nuclei | zap | sarif, or a plugin's id
+  tool         String
+  /// What a plugin calls the format.
+  toolLabel    String     @default("")
+  fileName     String     @default("")
+  /// { issues, created, duplicates, skipped }
+  stats        Json       @default("{}")
+  createdById  String?
+  createdAt    DateTime   @default(now())
+
+  @@index([engagementId, createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// Reports and themes
+
+/// An issued report: the composed document and its data, frozen, with the PDF.
+model ReportVersion {
+  id             String        @id @default(cuid())
+  engagementId   String
+  engagement     Engagement    @relation(fields: [engagementId], references: [id], onDelete: Cascade)
+  number         Int
+  /// draft | delivery
+  kind           String        @default("delivery")
+  versionLabel   String        @default("")
+  note           String        @default("")
+  /// Composed DocNode.
+  content        Json
+  /// ReportData snapshot (findings as they were).
+  data           Json
+  /// DocumentMeta for the renderer.
+  meta           Json
+  /// The custom components it uses, as they were.
+  components     Json
+  themeVersionId String?
+  themeVersion   ThemeVersion? @relation(fields: [themeVersionId], references: [id], onDelete: Restrict)
+  pdfAssetId     String?
+  pdfAsset       Asset?        @relation(fields: [pdfAssetId], references: [id], onDelete: SetNull)
+  createdById    String?
+  createdBy      User?         @relation("ReportCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt      DateTime      @default(now())
+
+  @@unique([engagementId, number])
+}
+
+model Theme {
+  id              String         @id @default(cuid())
+  name            String
+  description     String         @default("")
+  /// Working copy edited by the designer (ThemeTokens JSON).
+  draft           Json
+  /// Where a theme from elsewhere came from, and its values as they were then:
+  /// an update keeps what people changed since (server/utils/shared-themes.ts).
+  origin          Json?
+  /// What the last file made for sharing said: id, version, publisher, licence.
+  shared          Json?
+  isDefault       Boolean        @default(false)
+  archived        Boolean        @default(false)
+  latestVersionId String?        @unique
+  latestVersion   ThemeVersion?  @relation("LatestThemeVersion", fields: [latestVersionId], references: [id], onDelete: SetNull)
+  createdById     String?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  versions        ThemeVersion[] @relation("ThemeVersions")
+  engagements     Engagement[]
+  customers       Customer[]
+}
+
+/// Immutable published theme. Issued reports pin one of these.
+model ThemeVersion {
+  id          String          @id @default(cuid())
+  themeId     String
+  theme       Theme           @relation("ThemeVersions", fields: [themeId], references: [id], onDelete: Restrict)
+  number      Int
+  tokens      Json
+  note        String          @default("")
+  /// The theme's origin when this was published. Copying it back brings that back too.
+  origin      Json?
+  createdById String?
+  createdAt   DateTime        @default(now())
+  latestOf    Theme?          @relation("LatestThemeVersion")
+  reports     ReportVersion[]
+
+  @@unique([themeId, number])
+}
+
+// ---------------------------------------------------------------------------
+// Files, jobs, audit
+
+model Asset {
+  id           String          @id @default(cuid())
+  /// image | font | logo | pdf | docx | evidence
+  kind         String
+  mime         String
+  size         Int
+  sha256       String
+  /// Path in the file storage (packages/db/src/storage.ts): a folder or an S3 bucket.
+  path         String
+  originalName String          @default("")
+  width        Int?
+  height       Int?
+  createdById  String?
+  /// Images pasted into a finding or report section belong to that engagement:
+  /// only people who can open the engagement (and its print renderer) load them.
+  engagementId String?
+  engagement   Engagement?     @relation(fields: [engagementId], references: [id], onDelete: Cascade)
+  createdAt    DateTime        @default(now())
+  reports      ReportVersion[]
+  evidence     Evidence[]
+  inbox        InboxEvidence[]
+
+  @@index([sha256])
+  @@index([engagementId])
+}
+
+/// Postgres job queue (SELECT … FOR UPDATE SKIP LOCKED). Consumed by apps/worker.
+model Job {
+  id          String    @id @default(cuid())
+  type        String
+  /// queued | running | done | failed
+  status      String    @default("queued")
+  payload     Json
+  result      Json?
+  error       String?
+  attempts    Int       @default(0)
+  maxAttempts Int       @default(2)
+  runAfter    DateTime  @default(now())
+  lockedAt    DateTime?
+  lockedBy    String?
+  createdById String?
+  createdAt   DateTime  @default(now())
+  finishedAt  DateTime?
+
+  @@index([status, runAfter])
+}
+
+model ActivityEvent {
+  id           String      @id @default(cuid())
+  actorId      String?
+  actor        User?       @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  action       String
+  entityType   String
+  entityId     String?
+  engagementId String?
+  engagement   Engagement? @relation(fields: [engagementId], references: [id], onDelete: SetNull)
+  findingId    String?
+  finding      Finding?    @relation(fields: [findingId], references: [id], onDelete: SetNull)
+  systemId     String?
+  system       System?     @relation(fields: [systemId], references: [id], onDelete: SetNull)
+  /// Never secrets, never comment text.
+  metadata     Json        @default("{}")
+  ip           String?
+  /// Agent requests: the API token used, or the connection (AgentConnection).
+  tokenId      String?
+  createdAt    DateTime    @default(now())
+
+  @@index([createdAt])
+  @@index([engagementId, createdAt])
+  @@index([findingId, createdAt])
+  @@index([systemId, createdAt])
+  @@index([actorId, createdAt])
+  @@index([action])
+}
+
+// ---------------------------------------------------------------------------
+// Integrations and operations
+
+/// Sends activity to another system. Delivered by the worker through the job queue.
+model Webhook {
+  id          String            @id @default(cuid())
+  name        String
+  url         String
+  /// Signs each request (HMAC-SHA256). Encrypted.
+  secret      String
+  /// Activity actions to send; empty sends every one.
+  events      String[]
+  enabled     Boolean           @default(true)
+  createdById String?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  deliveries  WebhookDelivery[]
+}
+
+/// One event for one webhook, with the outcome of the latest attempt.
+model WebhookDelivery {
+  id             String    @id @default(cuid())
+  webhookId      String
+  webhook        Webhook   @relation(fields: [webhookId], references: [id], onDelete: Cascade)
+  /// An activity action, or "ping" for a test.
+  event          String
+  payload        Json
+  /// queued | delivered | failed
+  status         String    @default("queued")
+  attempts       Int       @default(0)
+  /// The answer's status code. Its body is never kept.
+  responseStatus Int?
+  error          String?
+  durationMs     Int?
+  createdAt      DateTime  @default(now())
+  finishedAt     DateTime?
+
+  @@index([webhookId, createdAt])
+  @@index([createdAt])
+}
+
+/// An email to one person about something that waits for them. What it says is
+/// written when it is sent, so it follows what they may see by then.
+model Email {
+  id           String    @id @default(cuid())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// One of EMAIL_KINDS in @flawtrail/core.
+  kind         String
+  findingId    String?
+  engagementId String?
+  /// Ids and states only, never text from a finding or a comment.
+  data         Json      @default("{}")
+  /// Set when the same thing is written about only once, such as a deadline.
+  key          String?   @unique
+  /// queued | sending | sent | failed | skipped (they turned it off or may no longer see it)
+  status       String    @default("queued")
+  error        String?
+  createdAt    DateTime  @default(now())
+  sentAt       DateTime?
+
+  @@index([userId, createdAt])
+  @@index([createdAt])
+}
+
+/// Words that mean the same in search ("xss", "cross-site scripting").
+model SynonymGroup {
+  id        String   @id @default(cuid())
+  /// Lower case.
+  terms     String[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/// One row in an installation that is a demo, and none in any other. Without it
+/// nothing is ever emptied (packages/db/src/demo).
+model Demo {
+  id        String    @id @default("demo")
+  /// When it was last filled with the example data. Null while that is going on.
+  filledAt  DateTime?
+  /// When somebody last began with that.
+  startedAt DateTime  @default(now())
+}
+
+/// One reading of a service's health, for the status page.
+model ServiceCheck {
+  id      String   @id @default(cuid())
+  /// database | storage | worker | browser | spelling | plugins | backup | email
+  service String
+  ok      Boolean
+  ms      Int?
+  error   String?
+  at      DateTime @default(now())
+
+  @@index([service, at])
+  @@index([at])
+}
+
+/// One backup, or an attempt at one. The backups themselves are elsewhere
+/// (packages/db/src/backup); this is what the settings page shows.
+model Backup {
+  id          String    @id @default(cuid())
+  /// queued | running | done | failed
+  status      String    @default("queued")
+  /// Where it is in the folder or bucket for backups.
+  path        String    @default("")
+  bytes       BigInt    @default(0)
+  /// Uploads that belong to it, and how many of those were new this time.
+  files       Int       @default(0)
+  newFiles    Int       @default(0)
+  /// Uploads that should be in it, but couldn't be read.
+  missing     Int       @default(0)
+  error       String?
+  /// Who pressed the button; null for the nightly ones.
+  startedById String?
+  createdAt   DateTime  @default(now())
+  finishedAt  DateTime?
+
+  @@index([createdAt])
+}
+
+/// What the worker is set up to do about backups (singleton id = "backup"). The
+/// web app doesn't have those settings.
+model BackupPlan {
+  id     String   @id @default("backup")
+  /// BackupPlan in @flawtrail/core.
+  plan   Json
+  seenAt DateTime
+}
+
+// ---------------------------------------------------------------------------
+// Plugins (docs/PLUGINS.md)
+
+model Plugin {
+  /// The id in its manifest.
+  id            String           @id
+  enabled       Boolean          @default(false)
+  /// The version in use.
+  versionId     String?          @unique
+  version       PluginVersion?   @relation("CurrentVersion", fields: [versionId], references: [id], onDelete: SetNull)
+  /// What an administrator filled in, without secrets.
+  settings      Json             @default("{}")
+  /// Secrets by key, each encrypted.
+  secrets       Json             @default("{}")
+  /// The events it listens to, from its manifest.
+  events        String[]
+  /// The name its own work is recorded under.
+  accountId     String           @unique
+  account       User             @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  /// Part of the address for incoming calls.
+  hookToken     String
+  /// Why Flawtrail turned it off by itself ("" when it didn't).
+  stopped       String           @default("")
+  /// Whether AI agents may use its tools.
+  agentTools    Boolean          @default(true)
+  installedById String?
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+  versions      PluginVersion[]  @relation("PluginVersions")
+  store         PluginStore[]
+  runs          PluginRun[]
+  schedules     PluginSchedule[]
+  requests      PluginRequest[]
+  away          TimeAway[]
+}
+
+/// A plugin file someone approved, byte for byte. Never changed afterwards.
+model PluginVersion {
+  id            String   @id @default(cuid())
+  pluginId      String
+  plugin        Plugin   @relation("PluginVersions", fields: [pluginId], references: [id], onDelete: Cascade)
+  version       String
+  /// Of `file`.
+  sha256        String
+  file          String
+  /// bundled | catalog | file | folder | repository
+  source        String
+  /// The address of the repository it came from.
+  repository    String   @default("")
+  /// official | reviewed | unreviewed | private | untrusted
+  trust         String
+  installedById String?
+  createdAt     DateTime @default(now())
+  currentOf     Plugin?  @relation("CurrentVersion")
+
+  @@unique([pluginId, sha256])
+}
+
+/// What a plugin remembers. Goes away with the finding or engagement it is about.
+model PluginStore {
+  id           String      @id @default(cuid())
+  pluginId     String
+  plugin       Plugin      @relation(fields: [pluginId], references: [id], onDelete: Cascade)
+  /// "", "finding:<id>" or "engagement:<id>".
+  scope        String      @default("")
+  key          String
+  value        Json
+  findingId    String?
+  finding      Finding?    @relation(fields: [findingId], references: [id], onDelete: Cascade)
+  engagementId String?
+  engagement   Engagement? @relation(fields: [engagementId], references: [id], onDelete: Cascade)
+  expiresAt    DateTime?
+  updatedAt    DateTime    @updatedAt
+
+  @@unique([pluginId, scope, key])
+  @@index([findingId])
+  @@index([engagementId])
+  @@index([expiresAt])
+}
+
+/// Something an agent wants one of a plugin's tools to do that asks a person
+/// first. Nothing has happened until somebody says yes.
+model PluginRequest {
+  id           String      @id @default(cuid())
+  pluginId     String
+  plugin       Plugin      @relation(fields: [pluginId], references: [id], onDelete: Cascade)
+  /// Its id in the manifest.
+  tool         String
+  /// What the agent filled in, and after a yes what the person made of it.
+  input        Json
+  /// Who can say yes, from the manifest: edit | remediate
+  who          String      @default("edit")
+  /// waiting | running | done | refused
+  state        String      @default("waiting")
+  askedById    String
+  askedBy      User        @relation("PluginRequestAsked", fields: [askedById], references: [id], onDelete: Cascade)
+  engagementId String?
+  engagement   Engagement? @relation(fields: [engagementId], references: [id], onDelete: Cascade)
+  findingId    String?
+  finding      Finding?    @relation(fields: [findingId], references: [id], onDelete: Cascade)
+  /// waiting: what went wrong the last time. done: what the plugin said. refused: why.
+  answer       String      @default("")
+  decidedById  String?
+  decidedBy    User?       @relation("PluginRequestDecided", fields: [decidedById], references: [id], onDelete: SetNull)
+  decidedAt    DateTime?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  @@index([state, engagementId])
+  @@index([pluginId, createdAt])
+  @@index([askedById])
+  @@index([engagementId])
+  @@index([findingId])
+}
+
+/// One time a plugin ran, for finding out what went wrong. Kept for two weeks.
+model PluginRun {
+  id        String   @id @default(cuid())
+  pluginId  String
+  plugin    Plugin   @relation(fields: [pluginId], references: [id], onDelete: Cascade)
+  /// event | schedule | action | panel | widget | call | check | importer | exporter | hook | tool | review
+  kind      String
+  name      String
+  ok        Boolean
+  error     String   @default("")
+  /// What the plugin wrote: [{ level, message }].
+  log       Json     @default("[]")
+  ms        Int
+  cpuMs     Int      @default(0)
+  calls     Int      @default(0)
+  /// Who started it; null for Flawtrail.
+  personId  String?
+  createdAt DateTime @default(now())
+
+  @@index([pluginId, createdAt])
+  @@index([createdAt])
+}
+
+model PluginSchedule {
+  pluginId  String
+  plugin    Plugin    @relation(fields: [pluginId], references: [id], onDelete: Cascade)
+  name      String
+  everyMs   Int
+  nextRunAt DateTime
+  /// When its last turn was put in the queue.
+  startedAt DateTime?
+  /// When the last turn that is finished began.
+  lastRunAt DateTime?
+
+  @@id([pluginId, name])
+  @@index([nextRunAt])
+}
+
+/// A git repository an administrator added to get plugins from. Nobody checks
+/// what is in it.
+model PluginRepository {
+  id        String    @id @default(cuid())
+  url       String    @unique
+  /// The commit it was at when Flawtrail last looked, and the plugins in it:
+  /// [{ path, id, sha256, manifest }].
+  commit    String    @default("")
+  plugins   Json      @default("[]")
+  /// Files in it that aren't plugins Flawtrail can use, and why.
+  problems  String[]
+  fetchedAt DateTime?
+  /// Why it couldn't be read the last time.
+  error     String    @default("")
+  addedById String?
+  createdAt DateTime  @default(now())
+}
+
+/// The newest signed list of plugins (singleton id = "catalog").
+model PluginCatalog {
+  id        String    @id @default("catalog")
+  url       String
+  /// The list and its signatures, as fetched.
+  text      String    @default("")
+  signature String    @default("")
+  sequence  Int       @default(0)
+  fetchedAt DateTime?
+  /// What went wrong the last time.
+  error     String    @default("")
+}
+
+// ---------------------------------------------------------------------------
+// What several web servers have to agree on. These tables are UNLOGGED, which
+// this file can't say: what is in them counts for minutes.
+
+/// How often something happened lately: wrong passwords, requests, and what is
+/// written down once in a while only. See apps/web/server/utils/rate-limit.ts.
+model Counter {
+  /// sha256 of what is counted and for whom.
+  key         String    @id
+  count       Int
+  until       DateTime
+  lockedUntil DateTime?
+
+  @@index([until])
+}
+
+/// Lets a browser into a text, once and within a minute. The secret is in the
+/// address of the websocket; its sha256 is the key here.
+model LiveTicket {
+  tokenHash String      @id
+  /// finding:<id> or report:<engagementId>
+  room      String
+  sessionId String
+  session   UserSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+
+  @@index([sessionId])
+}
+
+/// A message between web servers that is too long for NOTIFY (packages/db/src/channel.ts).
+/// Gone after a minute.
+model LiveMessage {
+  id        String   @id
+  data      Bytes
+  createdAt DateTime @default(now())
+}

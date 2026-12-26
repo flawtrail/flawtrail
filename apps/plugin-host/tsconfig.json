@@ -1,0 +1,7 @@
+{
+  "extends": "../../tsconfig.base.json",
+  // Node runs the sandbox and the command line straight from these files, so
+  // imports name the real file and only erasable syntax is used.
+  "compilerOptions": { "types": ["node"], "lib": ["ES2024", "DOM", "DOM.Iterable"], "noEmit": true, "allowImportingTsExtensions": true, "erasableSyntaxOnly": true },
+  "include": ["src", "test"]
+}

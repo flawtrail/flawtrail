@@ -1,0 +1,121 @@
+/* Pieces that components of the app are made of. The website uses them too, without the rest of the app. */
+
+@layer components {
+  .sk-card, .sk-data-grid {
+    min-width: 0;
+    background: var(--sk-panel);
+    border: 1px solid var(--sk-line);
+    border-radius: var(--sk-radius-2xl);
+    box-shadow: 0 1px 2px rgb(21 27 60 / 0.035), 0 3px 10px -6px rgb(21 27 60 / 0.055);
+  }
+  .sk-data-grid { overflow: auto; }
+  .sk-card-title {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    color: var(--sk-ink);
+    font: 750 1.03rem/1.4 var(--sk-font-display);
+    letter-spacing: -0.032em;
+  }
+  .sk-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.3rem;
+    min-height: calc(var(--spacing) * 8);
+    white-space: nowrap;
+    color: var(--sk-accent);
+    font-size: 0.78rem;
+    font-weight: 550;
+  }
+  .sk-action:hover { color: var(--sk-accent-hover); text-decoration: underline; }
+  .sk-icon-button {
+    display: grid;
+    place-items: center;
+    width: calc(var(--spacing) * 9);
+    height: calc(var(--spacing) * 9);
+    border-radius: var(--sk-radius-md);
+    color: var(--sk-muted);
+    flex-shrink: 0;
+  }
+  .sk-icon-button:hover { background: var(--sk-hover); color: var(--sk-accent); }
+  .sk-app-page a { transition: color 140ms, background-color 140ms, box-shadow 140ms; }
+  .sk-app-page .sk-input { min-height: calc(var(--spacing) * 9); }
+  @media (pointer: coarse) {
+    .sk-input input, input.sk-input, textarea.sk-input { font-size: max(16px, 0.8125rem); }
+    .sk-icon-button { width: 40px; height: 40px; }
+  }
+}
+
+/* Thin, quiet scrollbars in panels. */
+.sk-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--sk-line-strong) transparent;
+}
+
+/*
+ * A label with its value beside it, in the details of a finding. Whatever the value is, its
+ * first line is as high as --fact-row, so it is level with the label. In a list, each line
+ * is as high as --fact-line.
+ */
+.sk-fact {
+  --fact-row: 1.75rem;
+  --fact-line: 1.5rem;
+  display: grid;
+  grid-template-columns: 5.75rem minmax(0, 1fr);
+  align-items: start;
+  column-gap: 12px;
+}
+.sk-fact > dt {
+  padding-top: calc((var(--fact-row) - 1.125rem) / 2);
+  font-size: var(--text-xs);
+  line-height: 1.125rem;
+  color: var(--sk-muted);
+}
+.sk-fact > dd {
+  min-width: 0;
+  min-height: var(--fact-row);
+}
+.sk-fact-text {
+  padding-block: calc((var(--fact-row) - 1lh) / 2);
+}
+.sk-fact-list {
+  padding-top: calc((var(--fact-row) - var(--fact-line)) / 2);
+}
+.sk-fact-line {
+  display: flex;
+  min-height: var(--fact-line);
+  align-items: flex-start;
+  gap: 6px;
+}
+.sk-fact-line > :first-child {
+  padding-block: calc((var(--fact-line) - 1lh) / 2);
+}
+.sk-fact-btn {
+  display: inline-flex;
+  min-height: var(--fact-row);
+  max-width: calc(100% + 12px);
+  align-items: center;
+  gap: 6px;
+  margin-inline: -6px;
+  padding-inline: 6px;
+  border-radius: var(--sk-radius-sm);
+  font-size: var(--text-sm);
+  line-height: 1.25rem;
+  text-align: left;
+}
+@media (width < 64rem), (pointer: coarse) {
+  .sk-fact { --fact-row: 2.25rem; --fact-line: 2.25rem; }
+}
+@media (width < 64rem) {
+  .sk-fact-btn { flex-wrap: wrap; padding-block: calc((var(--fact-row) - 1.25rem) / 2); }
+  .sk-fact > dd > span, .sk-fact > dd > p { flex-wrap: wrap; }
+}
+.sk-fact-btn:hover,
+.sk-fact-btn[data-state="open"] {
+  background: var(--sk-hover);
+}
+.sk-fact-btn:focus-visible {
+  outline: 2px solid var(--sk-accent);
+  outline-offset: 1px;
+}

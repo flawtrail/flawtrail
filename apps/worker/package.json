@@ -1,0 +1,29 @@
+{
+  "name": "@flawtrail/worker",
+  "version": "0.1.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch --env-file-if-exists=../../.env --import tsx src/main.ts",
+    "start": "node --env-file-if-exists=../../.env --import tsx src/main.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@flawtrail/core": "workspace:*",
+    "@flawtrail/db": "workspace:*",
+    "@flawtrail/renderer": "workspace:*",
+    "@flawtrail/telemetry": "workspace:*",
+    "puppeteer": "^26.3.0",
+    "tsx": "^4.23.16",
+    "vue": "^3.5.48"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.1",
+    "@types/pg": "^8.23.1",
+    "pg": "^8.23.1",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  }
+}

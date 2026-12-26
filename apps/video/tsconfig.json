@@ -1,0 +1,14 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "types": ["node", "vite/client"],
+    "resolveJsonModule": true,
+    "paths": { "~/*": ["../web/app/*"], "#site/*": ["../website/app/*"], "#about": ["../website/site.ts"], "#guides": ["../website/guides.ts"], "#film": ["./film/time.ts"], "#components": ["../website/.nuxt/components"], "#app/*": ["../website/node_modules/nuxt/dist/app/*"] }
+  },
+  // The land on the pictures is a component of the app, written for Nuxt. The website's types say what it adds.
+  "include": ["../website/.nuxt/nuxt.d.ts", "film", "record", "src", "scripts", "vite.config.ts", "remotion.config.ts"]
+}

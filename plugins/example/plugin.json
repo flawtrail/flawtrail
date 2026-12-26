@@ -1,0 +1,75 @@
+{
+  "id": "example",
+  "name": "Example",
+  "version": "1.2.0",
+  "api": 1,
+  "description": "Uses every way a plugin can extend Flawtrail, once. For people who write plugins.",
+  "publisher": "Flawtrail",
+  "license": "MIT",
+  "source": "https://github.com/flawtrail/flawtrail/tree/main/plugins/example",
+  "icon": "blocks",
+  "category": "other",
+  "permissions": ["read:engagements", "read:findings", "write:comments", "write:notes", "write:triage"],
+  "hosts": ["{address}"],
+  "settings": [
+    { "key": "greeting", "label": "Greeting", "type": "text", "default": "Hello" },
+    { "key": "address", "label": "Test address", "type": "url", "help": "“Send to the test address” posts a finding's number here, and a note when an AI agent wrote one. Nothing else is contacted." },
+    { "key": "token", "label": "Token for the test address", "type": "secret", "help": "Sent as a bearer token. The plugin itself never sees it." },
+    { "key": "hookSecret", "label": "Secret for incoming notes", "type": "secret", "help": "Whoever sends notes signs them with this (HMAC-SHA256 of the text)." },
+    { "key": "longest", "label": "Longest title", "type": "number", "default": 80, "min": 20, "max": 300, "help": "Before a report is delivered, longer titles get a warning." }
+  ],
+  "events": ["released_finding"],
+  "schedules": [{ "id": "count", "label": "Count the findings it has seen", "every": "1h" }],
+  "checks": [{ "id": "titles", "label": "Titles fit on a line", "at": "delivery" }],
+  "hooks": [{ "id": "note", "label": "Add a note to an engagement", "help": "POST the text, with ?engagement=<id> and the header x-signature." }],
+  "importers": [
+    {
+      "id": "lines",
+      "label": "Example list",
+      "accepts": "A text file that starts with #flawtrail-example, then one finding per line: severity, target, title",
+      "extensions": [".txt"],
+      "detect": { "contains": ["#flawtrail-example"] }
+    }
+  ],
+  "exporters": [{ "id": "titles", "label": "List of titles", "description": "One line per finding, as text." }],
+  "actions": [
+    { "id": "greet", "label": "Say hello", "icon": "hand", "places": ["finding", "palette"], "who": "view" },
+    { "id": "send", "label": "Send to the test address", "icon": "send", "places": ["finding"], "who": "edit", "confirm": "This sends the finding's number to the test address." }
+  ],
+  "panels": [{ "id": "seen", "title": "Example", "place": "finding" }],
+  "widgets": [{ "id": "severities", "title": "Example", "about": "The findings you see, by severity.", "icon": "chart-bar", "column": "side" }],
+  "views": [{ "id": "playground", "title": "Example", "icon": "blocks", "place": "sidebar" }],
+  "calls": ["overview"],
+  "tools": [
+    {
+      "id": "count_findings",
+      "title": "Count findings",
+      "description": "Says how many released findings you can see, by severity. Give an engagement to count only the findings in it.",
+      "level": "read",
+      "input": [{ "key": "engagement", "label": "Engagement", "type": "engagement", "optional": true, "description": "Leave it out to count them all." }]
+    },
+    {
+      "id": "send_note",
+      "title": "Send a note to the test address",
+      "description": "Sends the number of a released finding and a short note to the test address in the plugin's settings.",
+      "level": "ask",
+      "button": "Send",
+      "input": [
+        { "key": "finding", "label": "Finding", "type": "finding", "description": "What the note is about." },
+        { "key": "text", "label": "Note", "type": "text", "long": true, "max": 500, "description": "Plain text, a sentence or two." }
+      ]
+    }
+  ],
+  "components": [
+    {
+      "name": "example-stamp",
+      "label": "Stamp",
+      "description": "A word in a box, from the example plugin.",
+      "icon": "stamp",
+      "inline": false,
+      "template": "<div class=\"example-stamp\">{{ text }}</div>",
+      "css": ".example-stamp { display: inline-block; padding: 4px 12px; border: 2px solid currentColor; font-weight: 600; }",
+      "args": [{ "key": "text", "label": "Text", "kind": "text", "default": "Checked" }]
+    }
+  ]
+}

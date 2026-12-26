@@ -1,0 +1,25 @@
+<main class="stack">
+  <div class="tools">
+    <div class="row moves">
+      <button class="square" id="earlier" aria-label="Earlier"></button>
+      <button id="today">Today</button>
+      <button class="square" id="later" aria-label="Later"></button>
+    </div>
+    <h2 id="shown" aria-live="polite"></h2>
+    <span id="count"></span>
+    <div class="row views">
+      <div class="switch" id="group" role="group" aria-label="One row for each">
+        <button data-value="people">People</button>
+        <button data-value="engagements">Engagements</button>
+      </div>
+      <div class="switch" id="weeks" role="group" aria-label="How much to show"></div>
+    </div>
+    <div class="row doing">
+      <span id="away" hidden></span>
+      <span id="assign"></span>
+    </div>
+  </div>
+  <section id="attention" aria-label="Needs attention" hidden></section>
+  <p class="error" id="error" role="alert" hidden></p>
+  <div id="plan" aria-busy="true"><p class="muted">Reading the plan…</p></div>
+</main>

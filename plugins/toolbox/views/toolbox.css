@@ -1,0 +1,31 @@
+/* A long hash may not make the page wider. */
+.stack > * { min-width: 0; }
+
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--sk-line); }
+.tabs button { margin-bottom: -1px; color: var(--sk-muted); background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; }
+.tabs button[aria-selected="true"] { color: var(--sk-ink); border-bottom-color: var(--sk-accent); }
+
+section > label, #jwt-check > label { margin-top: 12px; }
+section > label:first-child { margin-top: 0; }
+textarea + .muted { margin-top: 6px; }
+[role="status"] { min-height: 20px; margin: 10px 0; }
+.between { justify-content: space-between; }
+.row select { flex: 1 1 200px; width: auto; max-width: 300px; }
+.tick { display: flex; align-items: center; gap: 8px; min-height: 32px; font-weight: 400; }
+
+/* One result: what it is, and what comes of it. */
+.card { margin-bottom: 12px; padding: 12px; background: var(--sk-panel); border: 1px solid var(--sk-line); border-radius: 8px; }
+.card > :last-child { margin-bottom: 0; }
+.card .cut { display: block; margin-bottom: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card thead th:not(:first-child) { width: 27%; }
+.card td { overflow-wrap: anywhere; }
+.card table + p, .card pre + p { margin-top: 8px; }
+.card pre { max-height: 320px; }
+ol { margin: 0; padding: 0; list-style: none; }
+.head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 8px; margin-bottom: 8px; }
+.head h2, .head h3 { margin: 0; }
+.head .row { gap: 4px; }
+ul { margin: 0; padding: 0; list-style: none; }
+li + li { margin-top: 8px; }
+.warning { color: var(--sk-warning); }
+.success { color: var(--sk-success); }

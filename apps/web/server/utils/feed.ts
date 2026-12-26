@@ -1,0 +1,34 @@
+import { ACTIVITY, OWNER_VISIBLE_ACTIONS, findingRef, type ActivityAction } from "@flawtrail/core";
+import type { Prisma } from "@flawtrail/db";
+import type { SessionUser } from "./auth";
+
+// Activity for one engagement or finding, as the reader may see it: the team
+// sees everything; owners only the remediation story of released findings
+// and shared discussion.
+
+/** Prisma filter: what happened to findings this person still sees. A finding can move to a system of somebody else. */
+export const aboutSeen = async (user: SessionUser): Promise<Prisma.ActivityEventWhereInput> => ({ OR: [{ findingId: null }, { finding: { is: await findingScope(user) } }] });
+
+export async function feed(where: Prisma.ActivityEventWhereInput, { view, user }: { view: "full" | "released"; user: SessionUser }, take = 50) {
+  const rows = await prisma.activityEvent.findMany({
+    where: view === "full" ? where : { AND: [where, { action: { in: [...OWNER_VISIBLE_ACTIONS] } }, await aboutSeen(user)] },
+    orderBy: { createdAt: "desc" },
+    take: view === "full" ? take : take * 2,
+    include: { actor: { select: { id: true, name: true, kind: true } }, finding: { select: { id: true, number: true, title: true, releasedAt: true } } },
+  });
+  return rows
+    .filter((e) => view === "full" || ((!e.finding || e.finding.releasedAt) && (e.action !== "commented" || (e.metadata as { visibility?: string })?.visibility === "shared")))
+    .slice(0, take)
+    .map((e) => ({
+      id: e.id,
+      action: e.action,
+      label: ACTIVITY[e.action as ActivityAction]?.label ?? e.action,
+      icon: ACTIVITY[e.action as ActivityAction]?.icon ?? "activity",
+      group: ACTIVITY[e.action as ActivityAction]?.group ?? "system",
+      createdAt: e.createdAt.toISOString(),
+      actor: e.actor,
+      viaToken: !!e.tokenId,
+      finding: e.finding ? { id: e.finding.id, ref: e.finding.number ? findingRef(e.finding.number) : null, title: e.finding.title } : null,
+      metadata: view === "full" ? activityMetadata(e.metadata) : {},
+    }));
+}

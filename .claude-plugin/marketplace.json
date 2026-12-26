@@ -1,0 +1,14 @@
+{
+  "name": "flawtrail",
+  "description": "Work with Flawtrail, the open source pentest reporting platform, from Claude Code.",
+  "owner": { "name": "Flawtrail", "url": "https://github.com/flawtrail" },
+  "plugins": [
+    {
+      "name": "flawtrail",
+      "source": "./ai/flawtrail",
+      "description": "Test in an engagement, hunt for bug bounty programmes, and write plugins for Flawtrail.",
+      "category": "security",
+      "keywords": ["pentest", "penetration testing", "bug bounty", "security", "reporting", "mcp"]
+    }
+  ]
+}

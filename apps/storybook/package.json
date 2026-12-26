@@ -1,0 +1,29 @@
+{
+  "name": "@flawtrail/storybook",
+  "version": "0.1.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "scripts": {
+    "dev": "storybook dev -p 6106",
+    "build": "storybook build -o storybook-static"
+  },
+  "dependencies": {
+    "@flawtrail/core": "workspace:*",
+    "@flawtrail/editor": "workspace:*",
+    "@flawtrail/renderer": "workspace:*",
+    "@flawtrail/ui": "workspace:*",
+    "vue": "^3.5.48"
+  },
+  "devDependencies": {
+    "@storybook/addon-a11y": "^11.0.7",
+    "@storybook/addon-docs": "^11.0.7",
+    "@storybook/vue3-vite": "^11.0.7",
+    "@tailwindcss/vite": "^4.3.5",
+    "@vitejs/plugin-vue": "^6.1.2",
+    "storybook": "^11.0.7",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.4"
+  }
+}

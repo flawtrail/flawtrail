@@ -1,0 +1,22 @@
+{
+  "id": "bloodhound",
+  "name": "BloodHound",
+  "version": "1.0.2",
+  "api": 1,
+  "description": "Turns BloodHound data about Active Directory into findings in triage, and proposes attack paths.",
+  "publisher": "Flawtrail",
+  "license": "MIT",
+  "source": "https://github.com/flawtrail/flawtrail/tree/main/plugins/bloodhound",
+  "icon": "waypoints",
+  "category": "scanners",
+  "importers": [
+    {
+      "id": "bloodhound",
+      "label": "BloodHound",
+      "accepts": "The ZIP or a JSON file from SharpHound, bloodhound.py or RustHound, or a graph saved with Export in BloodHound",
+      "extensions": [".zip", ".json"],
+      "archive": true,
+      "detect": { "contains": ["\"PrincipalSID\"", "\"ObjectIdentifier\"", "\"meta\":{\"methods\":", "\"isTierZero\"", "\"isOwnedObject\""] }
+    }
+  ]
+}

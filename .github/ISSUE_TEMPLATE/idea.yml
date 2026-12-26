@@ -1,0 +1,20 @@
+name: An idea
+description: Something Flawtrail should be able to do
+labels: [idea]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What do you want to get done?
+      description: The work behind it, and who does it (tester, lead, system owner, agent …).
+    validations:
+      required: true
+  - type: textarea
+    id: now
+    attributes:
+      label: How do you do it today?
+  - type: textarea
+    id: idea
+    attributes:
+      label: What could it look like?
+      description: Could it be a plugin? docs/CORE-OR-PLUGIN.md explains the difference.

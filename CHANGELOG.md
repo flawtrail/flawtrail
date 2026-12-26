@@ -1,0 +1,112 @@
+# Changelog
+
+What changes for people who use or run Flawtrail. Versions follow
+[semantic versioning](https://semver.org); until 1.0, a new minor version can
+need something from you, and says so here.
+
+## 0.1.0-beta.7
+
+- A new report theme, **Flawtrail**. Its cover is the logo with a dot for every finding: red
+  when it is open, amber while somebody fixes it, green when the fix has been tested. Print the
+  report again after a retest and the cover shows what has changed.
+- **Found before** shows the same problem in earlier engagements while you write a finding, and
+  how it ended there. You can start from the text of then. It shows only engagements you may open.
+- A **customer letter** is one page the customer can show to others: what was tested, when, and
+  how much is fixed, without a word about any finding. It is off until you turn it on under
+  **Settings → Organisation and SLAs**.
+- **Crop** a screenshot in *Black out or mark up*. What you leave out isn't in the saved picture.
+- A long address in a report goes on in the next line after a slash or a dot, not in the middle of
+  a word.
+- On a phone, the report page no longer starts with the buttons of a wide screen when it is loaded
+  twice in a row.
+- Gradients and masks in the drawings of a report theme or component show in the preview and in
+  the PDF. They were left out before.
+
+## 0.1.0-beta.6
+
+- [Plugins](docs/PLUGINS.md) can bring widgets for the home page. Planning, Jira, GitHub
+  Issues and CVE lookup do.
+- Plugins can bring [tools for AI agents](docs/AGENTS.md#tools-of-plugins). You see what each
+  may do when you install one. What a tool would send out of Flawtrail waits under
+  **Requests** until somebody has read it and says yes. Jira, GitHub, GitHub Issues, Slack,
+  Teams, HackerOne, Bugcrowd, CVE lookup and Planning have some.
+- The [Bug bounty](plugins/bounty/README.md) plugin is for people who hunt. It follows your
+  reports on HackerOne and Bugcrowd, brings what the programme wrote into the discussion, says
+  whose turn it is, and helps you and your agents hand in the next one. An agent never hands in
+  or answers by itself. The plugin for Claude Code has a skill for it.
+- **Bug bounty** is a type of engagement, with codes like BB-27-001.
+- Everybody has a page that says how to reach them and what they work on.
+- **Time away**, in the menu under your name, is where you add holidays, conferences and
+  training. An administrator turns it on there too. The planner has a button for it.
+- A report theme can ask for [more on each finding](docs/THEMES.md#ask-for-more-on-each-finding),
+  such as the floor in a test of a building. Testers and agents fill it in, the report prints
+  it, and a required one has to be there before QA. A field of your own that is required now
+  says so on the finding too.
+- Where the testers rated a finding above or below its CVSS score, the badge, the finding and
+  the report say so: *High*, raised from CVSS 6.5 Medium.
+- The page preview of a report can be made wider or narrower with the divider beside it, and
+  hidden. Your browser remembers both, and it starts larger.
+- Home starts with **Waiting for you**. If you arranged your own page, it stays as it is.
+- One button on a screen is filled: inside a finding *Approve* or *Send to QA*, while
+  *Deliver report* stays in the header without the colour.
+- *Latest activity* shows people who see everything what happens in the engagements, and not
+  only who signed in. On somebody's page they see all the engagements that person is on.
+- A plugin that lists everything it stored gets, for a person, only what belongs to findings
+  and engagements they can open.
+- Pressing a switch far down a page doesn't push the whole app up any more.
+- Screens of plugins are set in the same typeface as the rest of Flawtrail.
+- Plugins can run one of their schedules at once (`flawtrail.schedules.start`), know whether
+  somebody can make engagements (`person.canPlan`), and use the soft severity colours in
+  their screens. `URL.parse` works in the sandbox.
+
+## 0.1.0-beta.5
+
+The first version of Flawtrail, to try before the finished one. This is what it does.
+
+**Testing**
+
+- Engagements hold the scope, the team, the dates, checklists, a journal and the findings.
+- Findings have CVSS 3.1 or 4.0, CWE, OWASP, HTTP evidence and screenshots, and go through
+  QA before anybody else sees them. Several people can write in one at the same time.
+- With AI switched on, it writes a finding from your proof, or suggests severity, CVSS, CWE
+  and the other facts of one you wrote. You see why, and pick what to use.
+- Pasted requests lose their cookies and needless headers before they leave your browser.
+- Secrets in screenshots can be blacked out. They are gone from the picture, not covered.
+- Attack paths show how small problems became a big one.
+- The inbox takes findings that nobody can place yet.
+- Findings come in from [Markdown files](docs/MARKDOWN-FINDINGS.md),
+  [SysReptor and Ghostwriter](docs/IMPORTING.md), Burp, Nessus, Nuclei, ZAP and SARIF.
+- [AI agents](docs/AGENTS.md) report over MCP or REST, and a person accepts what they find.
+
+**Reports and fixes**
+
+- A report is made from the findings that passed QA, as PDF and as Word. A delivered
+  version stays as it was. Word is a right of its own, so customers can get the PDF only.
+- [Report themes](docs/THEMES.md) can be changed in the app, shared, or
+  [written as code](docs/THEME-CODE.md).
+- System owners assign fixes, follow deadlines, ask for retests and accept risks.
+- [Customers](docs/CUSTOMERS.md) each have systems and people of their own, and see only
+  what was delivered to them.
+- Insights show open risk, deadlines, time to fix and retest results.
+
+**Around it**
+
+- Everybody arranges a home page of their own from widgets that fit their role.
+- A click on somebody's name says how to reach them, to those who work with them.
+- [Plugins](docs/PLUGINS.md) run closed off. There are official ones for Jira, GitHub,
+  Slack, Microsoft Teams, HackerOne, Bugcrowd, BloodHound, planning and more.
+- Email and [webhooks](docs/WEBHOOKS.md) say when something waits for somebody.
+- People sign in with a passkey, a password with a second step, Microsoft Entra ID or
+  OpenID Connect. Roles say who may do what, and the audit log what was done.
+
+**Running it**
+
+- It runs with [Docker](docs/OPERATIONS.md), without it, or on
+  [Kubernetes](docs/KUBERNETES.md), also with several web servers. The database is
+  PostgreSQL 19 in its official image.
+- Its images are looked through for known security holes at every change and every week.
+  [SECURITY.md](SECURITY.md) says what a scanner still finds in what others made.
+- Uploads are encrypted, in a folder or an S3 bucket. The database isn't.
+- [Backups](docs/OPERATIONS.md#back-up) are made every night once you say where to. Without
+  `SECRETS_KEY`, nobody can open an upload or a backup, so keep a copy of it.
+- A status page, and traces and metrics over [OpenTelemetry](docs/MONITORING.md).

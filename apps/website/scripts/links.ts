@@ -1,0 +1,52 @@
+import { existsSync, globSync, readFileSync, statSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { SITE } from "../site.ts";
+
+// After the build: every link and picture on the finished pages leads somewhere,
+// also the ones to a heading, and the ones to a file in the repository. Other links
+// out of the website aren't followed. No page names a folder of the computer that built
+// it. And every page is in the sitemap, with a picture for when somebody shares it.
+
+const out = fileURLToPath(new URL("../.output/public/", import.meta.url));
+const pages = new Map(globSync("**/*.html", { cwd: out }).map((f) => [`/${f.replaceAll("\\", "/").replace(/(^|\/)index\.html$/, "")}`.replace(/(.)\/$/, "$1"), readFileSync(out + f, "utf8")]));
+const ids = new Map([...pages].map(([path, html]) => [path, new Set([...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]))]));
+const isFile = (path: string) => existsSync(out + path) && statSync(out + path).isFile();
+
+const root = fileURLToPath(new URL("../../../", import.meta.url));
+const inRepository = `${SITE.repository}/blob/main/`;
+
+const wrong = new Set<string>();
+let looked = 0;
+for (const [page, html] of pages) {
+  // The one folder in such a path that CSS writes the same on every system.
+  if (html.includes("node_modules")) wrong.add(`${page} has a path of this computer in it`);
+  // The code of a page isn't the page.
+  const seen = html.replaceAll(/<script[\s\S]*?<\/script>/g, "");
+  for (const [, , raw] of seen.matchAll(/\s(href|src)="([^"]*)"/g)) {
+    const to = new URL(raw!.replaceAll("&amp;", "&"), `http://here${page}`);
+    if (to.href.startsWith(inRepository) && !existsSync(root + decodeURIComponent(to.pathname.slice(new URL(inRepository).pathname.length)))) wrong.add(`${page}: ${raw} isn't in the repository`);
+    if (to.host !== "here" || !to.protocol.startsWith("http")) continue;
+    looked++;
+    const path = decodeURIComponent(to.pathname).replace(/(.)\/$/, "$1"), at = decodeURIComponent(to.hash.slice(1));
+    if (!pages.has(path) && !isFile(path)) wrong.add(`${page}: ${raw} isn't there`);
+    else if (at && pages.has(path) && !ids.get(path)!.has(at)) wrong.add(`${page}: ${raw} has no such heading`);
+  }
+}
+for (const file of globSync("**/*.vue", { cwd: fileURLToPath(new URL("../app/pages/", import.meta.url)) })) {
+  const path = `/${file.replaceAll("\\", "/").replace(/\.vue$/, "").replace(/(^|\/)index$/, "")}`;
+  if (!path.includes("[") && !pages.has(path)) wrong.add(`${path} wasn't built. Does any page link to it?`);
+}
+if (SITE.url) {
+  const sitemap = readFileSync(`${out}sitemap.xml`, "utf8");
+  for (const [page, html] of pages) {
+    if (page === "/404.html") continue;
+    if (!sitemap.includes(`<loc>${SITE.url}${page}</loc>`)) wrong.add(`${page} isn't in the sitemap`);
+    const picture = html.match(/<meta property="og:image" content="([^"]+)"/)?.[1];
+    if (!picture?.startsWith(SITE.url) || !isFile(new URL(picture).pathname)) wrong.add(`${page} has no picture for when it is shared`);
+  }
+}
+if (wrong.size) {
+  console.error([...wrong].join("\n"));
+  process.exit(1);
+}
+console.log(`${pages.size} pages, ${looked} links and pictures, all there.`);

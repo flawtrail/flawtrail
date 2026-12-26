@@ -1,0 +1,134 @@
+// Reference data for the component editor's help panel. Dependency-light on
+// purpose (no compiler imports) so the settings bundle stays small.
+import { HELPER_NAMES, METHOD_NAMES } from "./expr";
+import { REPORT_STARTERS } from "./starters";
+
+export const SCOPE_REFERENCE: { name: string; type: string; description: string }[] = [
+  { name: "props / <name>", type: "{ [key]: value }", description: "The component's properties with defaults applied. Typed: numbers are numbers, rows are lists. Each prop is also available by its bare name." },
+  { name: "doc", type: "{ title, subtitle, reference, version, date, author, customer, status, statusLabel, language, label }", description: "The report. date is an ISO string — use formatDate(). customer is who it is made for, empty when that is nobody else. status is draft or final." },
+  { name: "fields", type: "{ [key]: string }", description: "Custom fields, formatted for display." },
+  { name: "fieldValues", type: "{ [key]: value }", description: "Custom fields, raw values." },
+  { name: "theme", type: "{ company, primary, accent, heading, text, muted, surface, border, palette, info, success, warning, danger, severity }", description: "Colours from the report theme (hex strings); severity holds one colour per rating. Prefer the CSS variables var(--d-primary), var(--d-sev-high) etc. in your CSS." },
+  { name: "report", type: "{ engagement, team, systems, scope, sla, findings, attackPaths }", description: "The engagement's data. findings: [{ ref, number, title, severity, cvssScore, cvssVector, cwe, owasp, system, affected, status, retest, fields }] — classification and status only, no write-ups. fields holds what the report theme asks for on each finding, by key. engagement: { code, title, type, startDate, endDate, vendor, lead }. systems: [{ key, name, criticality, owner }]. scope: [{ kind, value, notes, inScope, system }]. attackPaths: [{ title, severity, outcome, steps: [{ title, text, ref, severity }] }], with the finding behind each step. sla: days to fix by severity." },
+  { name: "today", type: "string", description: "Render time (ISO)." },
+  { name: "lang", type: '"en" | "nb"', description: "Report language." },
+];
+
+export const TEMPLATE_REFERENCE = {
+  directives: [
+    { syntax: "{{ expr }}", description: "Escaped text" },
+    { syntax: ':attr="expr" / v-bind:attr', description: "Bound attribute; :class and :style take a string, object or array" },
+    { syntax: "v-if / v-else-if / v-else", description: "Conditional rendering" },
+    { syntax: 'v-for="item in list"', description: "Also (item, i) in list, n in 5, (value, key) in object. At most 1000 iterations" },
+    { syntax: 'v-show="expr"', description: "Adds display:none when false" },
+    { syntax: 'v-text="expr"', description: "Element text content" },
+    { syntax: "<template v-if / v-for>", description: "Group without a wrapper element" },
+    { syntax: '<metric label="Revenue" :value="props.total" />', description: "Other components as tags; static and :bound attributes become their props" },
+  ],
+  helpers: [
+    { syntax: 'formatDate(d, "long" | "short" | "iso")', description: "17 December 2026, 17.12.2026, 2026-12-17 (in the document language)" },
+    { syntax: "formatNumber(n, digits)", description: "Grouped digits in the document language: 1 284,5" },
+    { syntax: "percent(part, whole, digits)", description: "percent(3, 4) is 75 %; percent(0.75) is 75 %" },
+    { syntax: "t(key, fallback)", description: "Document label in the document language, such as t('date')" },
+    { syntax: "upper(s) / lower(s) / string(v)", description: "Text helpers" },
+    { syntax: "count(list, x => …) / sum(list, x => …)", description: "Count matching items, sum values" },
+    { syntax: "round(n, digits) / floor / ceil / abs / min / max", description: "Number helpers" },
+    { syntax: "number(v, fallback) / int(v, fallback) / bool(v)", description: "Convert values" },
+    { syntax: "keys(obj)", description: "Own keys of an object" },
+  ],
+  methods: METHOD_NAMES,
+  helperNames: HELPER_NAMES,
+  notAllowed: [
+    "@event / v-on, v-model, v-slot, v-html, is, unknown directives",
+    "<script>, <style>, <iframe>, <object>, <embed>, <link>, <meta>, <base>, forms and inputs",
+    "on* attributes, javascript: / data: URLs (data:image/ is allowed on <img src>)",
+    "images, fonts and CSS url(…) from other sites (upload the file instead)",
+    "new, assignment, ++ / --, regex literals, this, globals (window, document, …)",
+    "__proto__, prototype, constructor and keys starting with __",
+    "calling anything except the helpers and methods listed",
+  ],
+} as const;
+
+export interface StarterExample {
+  icon: string;
+  id: string;
+  label: string;
+  name: string;
+  description: string;
+  inline: boolean;
+  args: unknown[];
+  template: string;
+  css: string;
+}
+
+export const STARTER_EXAMPLES: StarterExample[] = [
+  {
+    id: "findings-by-system",
+    icon: "table",
+    label: "Findings by system",
+    name: "findings-by-system",
+    description: "One row per system with its findings counted by severity.",
+    inline: false,
+    args: [
+      { key: "title", label: "Title", kind: "text", default: "" },
+      { key: "includeInfo", label: "Count informational findings", kind: "boolean", default: false },
+    ],
+    template: `<section>
+  <h4 v-if="title" class="title">{{ title }}</h4>
+  <table>
+    <thead>
+      <tr>
+        <th>{{ t("system") }}</th>
+        <th v-for="s in (includeInfo ? ['critical', 'high', 'medium', 'low', 'info'] : ['critical', 'high', 'medium', 'low'])" class="num">{{ t(s) }}</th>
+        <th class="num">{{ t("total") }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr v-for="sys in report.systems">
+        <td>{{ sys.name }}</td>
+        <td v-for="s in (includeInfo ? ['critical', 'high', 'medium', 'low', 'info'] : ['critical', 'high', 'medium', 'low'])" class="num" :class="'sev-' + s">
+          {{ count(report.findings, f => f.system === sys.name && f.severity === s) || "–" }}
+        </td>
+        <td class="num total">{{ count(report.findings, f => f.system === sys.name && (includeInfo || f.severity !== "info")) }}</td>
+      </tr>
+    </tbody>
+  </table>
+</section>`,
+    css: `.title { margin: 0 0 2mm; }
+table { width: 100%; border-collapse: collapse; font-family: var(--d-font-heading); font-size: var(--d-table-size); }
+th { text-align: left; font-weight: 600; color: var(--d-muted); padding: 1.4mm 2mm 1.4mm 0; border-bottom: 0.75pt solid var(--d-heading); }
+td { padding: 1.6mm 2mm 1.6mm 0; border-bottom: 0.5pt solid var(--d-border); }
+.num { text-align: right; font-variant-numeric: tabular-nums; width: 14mm; }
+.total { font-weight: 650; color: var(--d-heading); }
+.sev-critical { color: var(--d-sev-critical); font-weight: 650; }
+.sev-high { color: var(--d-sev-high); font-weight: 650; }`,
+  },
+  {
+    id: "finding-count",
+    icon: "hash",
+    label: "Finding count",
+    name: "finding-count",
+    description: "Inline: how many findings of a severity the report has, as a number in the sentence.",
+    inline: true,
+    args: [
+      {
+        key: "severity",
+        label: "Severity",
+        kind: "select",
+        default: "all",
+        options: [
+          { label: "All findings", value: "all" },
+          { label: "Critical", value: "critical" },
+          { label: "High", value: "high" },
+          { label: "Medium", value: "medium" },
+          { label: "Low", value: "low" },
+          { label: "Informational", value: "info" },
+        ],
+      },
+      { key: "openOnly", label: "Only findings still open", kind: "boolean", default: false },
+    ],
+    template: `<span class="n">{{ count(report.findings, f => (severity === "all" || f.severity === severity) && (!openOnly || !["resolved", "risk_accepted", "false_positive"].includes(f.status))) }}</span>`,
+    css: `.n { font-variant-numeric: tabular-nums; }`,
+  },
+  ...REPORT_STARTERS,
+];

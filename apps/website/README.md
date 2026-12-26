@@ -1,0 +1,68 @@
+# The website
+
+Finished pages (Nuxt), and a small server beside them for AI assistants. What the pages
+show of the product is the product: the components come from `apps/web` and
+`packages/ui`, filled with the one finding in `app/demo`.
+
+The guides are the Markdown files of this repository (`docs/`, the README of every
+plugin, the changelog), read with Nuxt Content. Write there, plain as GitHub shows
+it: links between the files become links between the pages.
+
+```sh
+pnpm --filter @flawtrail/website dev        # http://localhost:3200
+pnpm --filter @flawtrail/website build      # .output, and follows every link in it
+pnpm --filter @flawtrail/website preview    # the finished website on http://localhost:3000
+```
+
+After a change to `content.ts`, delete `.data/content`: Nuxt Content keeps the guides
+there as it read them last.
+
+## Where it runs
+
+`node .output/server/index.mjs` serves everything, on `PORT` and `HOST`. It needs nothing
+but Node.js 24: no database and no secrets. Any place that serves files can host
+`.output/public` instead. Then only `/mcp` is missing.
+
+As an image, `docker build --target website .`. GitHub builds it with every release, and by
+hand under *Actions → Website → Run workflow* when only the pages changed. It is published
+as `ghcr.io/flawtrail/flawtrail/website:latest`, for Intel, and runs with a read-only disk.
+
+## For search engines and assistants
+
+[Nuxt SEO](https://nuxtseo.com) makes the sitemap, `robots.txt`, the structured data and the
+picture of each page for when somebody shares it (`app/components/OgImage`). What a page
+says about itself is in its `usePage()`.
+
+Every page is also there as Markdown (`/docs/operations.md`), `/llms.txt` lists them all, and
+`/mcp` is an MCP server that finds and reads the guides:
+
+```sh
+claude mcp add --transport http flawtrail-docs https://flawtrail.com/mcp
+```
+
+`robots.txt` lets assistants use the pages for answers and for training. `contentSignal` in
+`nuxt.config.ts` changes that.
+
+The address, https://flawtrail.com, is in the sitemap, the canonical links and the
+pictures of shared links. `SITE_URL` changes it. For a preview, make it empty
+(`SITE_URL= pnpm --filter @flawtrail/website build`): every page then asks search
+engines to stay away.
+
+## Changing it
+
+| To change | Where |
+|---|---|
+| The name, the description, the address of the code | `site.ts` |
+| Who makes it, who customers make an agreement with, from when the terms hold, and the address of the demo | `site.ts` |
+| What the terms, the privacy page and the data processing agreement say | `app/pages/{terms,privacy,data-processing}.vue`. Have a lawyer read a change |
+| Which guides there are, in what order, and what they are called | `guides.ts` |
+| Who is on `/contributors` | `pnpm --filter @flawtrail/website contributors` asks GitHub, and writes `contributors.json` and the pictures. GitHub does it too before it builds the image. Which repositories count, and who is left out, is in `site.ts` |
+| What costs money, and how much | `app/utils/prices.ts` |
+| The finding on the front page | `app/demo/story.ts` |
+| The pictures of the app and of reports | `pnpm --filter @flawtrail/website pictures`; what it needs is in `scripts/pictures.ts` |
+| The film, and the pictures `public/social.png` and `public/shore.webp` | [`apps/video`](../video/README.md) |
+
+`test/website.test.ts` holds what the pages say against the product: themes, scores, how
+AI tools are connected, that every file in `docs/` has a page, and that the name of the
+project is written in one place. The build fails when a link leads nowhere, or a page
+isn't in the sitemap.

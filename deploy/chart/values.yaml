@@ -1,0 +1,198 @@
+# The guide: docs/KUBERNETES.md. What isn't here is set in the app, or is one of
+# the settings in .env.example, for extraEnv.
+
+secrets:
+  # Required: the name of a Secret you make before installing. Its keys have the
+  # names from .env.example:
+  #   always                NUXT_APP_SECRET, SECRETS_KEY, BROWSERLESS_TOKEN
+  #   with pluginHost       PLUGIN_HOST_TOKEN
+  #   with postgresql       POSTGRES_PASSWORD, only letters and digits
+  #   without postgresql    DATABASE_URL, and DATABASE_DIRECT_URL behind PgBouncer
+  #   uploads in s3         S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY
+  #   backups to s3         BACKUP_S3_ACCESS_KEY_ID, BACKUP_S3_SECRET_ACCESS_KEY
+  #   if you use them       NUXT_OAUTH_MICROSOFT_CLIENT_SECRET, NUXT_OAUTH_OIDC_CLIENT_SECRET,
+  #                         ANTHROPIC_API_KEY, OPENAI_API_KEY, AZURE_OPENAI_API_KEY
+  existingSecret: ""
+
+image:
+  # /web, /worker, /plugin-host and /tools come after it.
+  registry: ghcr.io/OWNER/REPOSITORY
+  # Empty: the version of this chart.
+  tag: ""
+  pullPolicy: IfNotPresent
+  # To pin them: sha256:… for web, worker, plugin-host and tools.
+  digests: {}
+imagePullSecrets: []
+
+# The address people open, such as https://pentest.example.com. Email, passkeys
+# and sign-in providers need it.
+origin: ""
+# true behind one proxy, or how many there are. An Ingress or a Gateway is one.
+trustProxy: false
+
+ingress:
+  enabled: false
+  className: ""
+  host: ""
+  annotations: {}
+  tls:
+    # The Secret with the certificate. Empty when something in front has it.
+    secretName: ""
+
+# The same for the Gateway API.
+httpRoute:
+  enabled: false
+  parentRefs: []
+  hostnames: []
+
+# For dates in PDFs, a visitor's first page and the time of the backup.
+timezone: UTC
+
+# More settings from .env.example, for web and worker: a list of name and value.
+extraEnv: []
+
+# A ConfigMap with certificates of your own authority, for the mail server, S3,
+# sign-in and the database.
+caBundle:
+  configMap: ""
+  key: ca.crt
+
+uploads:
+  # volume or s3
+  type: volume
+  volume:
+    # Empty: a new one is made, and kept when you uninstall. With s3 it is only
+    # for moving files that are still in a volume.
+    existingClaim: ""
+    storageClass: ""
+    size: 20Gi
+    # With ReadWriteOnce, everything that reads it runs on the same node.
+    accessMode: ReadWriteOnce
+  s3:
+    endpoint: ""
+    region: ""
+    bucket: ""
+    prefix: ""
+    virtualHosted: false
+
+# An encrypted copy of the database and the uploads, every night.
+backup:
+  # none, volume or s3
+  type: none
+  time: "02:00"
+  # Only in a volume. In a bucket, its own rules remove old ones.
+  keepDays: 7
+  keepWeeks: 4
+  volume:
+    existingClaim: ""
+    storageClass: ""
+    size: 50Gi
+    accessMode: ReadWriteOnce
+  s3:
+    endpoint: ""
+    region: ""
+    bucket: ""
+    prefix: ""
+    virtualHosted: false
+
+# A demo that anybody may walk into, without a password. It is EMPTIED EVERY NIGHT, so
+# it needs an installation of its own. It refuses to start in one that is in use.
+demo:
+  enabled: false
+  # In the time zone above
+  resetAt: "03:00"
+
+# OpenTelemetry from web and worker, over HTTP. Off without an address, such as
+# http://alloy.monitoring:4318
+telemetry:
+  endpoint: ""
+  # A key in a Secret with name=value,name=value: { name: "", key: "" }
+  headersFrom: {}
+  # deployment.environment.name: production
+  resourceAttributes: {}
+  # From 0 to 1, such as 0.1 for one in ten. null: every trace is kept.
+  traceRatio: null
+  dashboard:
+    # A ConfigMap that the sidecar of Grafana picks up.
+    enabled: false
+
+networkPolicy:
+  enabled: true
+  # Where the DNS of the cluster is. The browser that makes PDFs reaches only
+  # this and web.
+  dns:
+    - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }
+    # NodeLocal DNSCache
+    - ipBlock: { cidr: 169.254.20.10/32 }
+
+# For all pods. Each part below takes these too, and then its own count.
+nodeSelector: {}
+tolerations: []
+affinity: {}
+podAnnotations: {}
+podLabels: {}
+# Added to the security context of every pod.
+podSecurityContext: {}
+
+web:
+  # With two or more, people go on working when one of them fails. What else that
+  # needs: docs/KUBERNETES.md, "When a node fails".
+  replicas: 1
+  # Recreate stops the old ones before it updates the database, which a new version
+  # needs. With RollingUpdate nobody notices a change of settings.
+  strategy: Recreate
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { memory: 1Gi }
+
+worker:
+  replicas: 1
+  resources:
+    requests: { cpu: 100m, memory: 192Mi }
+    limits: { memory: 1Gi }
+
+# Does nothing until you run a command in it: a new password for the
+# administrator, a backup, a restore. Its image also sets up the database.
+tools:
+  enabled: true
+  resources:
+    requests: { cpu: 10m, memory: 32Mi }
+    limits: { memory: 1Gi }
+
+# The images below are the ones in docker-compose.yml, pinned for the same reasons.
+
+# Makes the PDFs.
+chromium:
+  image: ghcr.io/browserless/chromium:v2.68.0@sha256:73ac8ef8dad161361ca3c4f1087db845670690b593861e7147f0d9b8ab02ceb4
+  resources:
+    requests: { cpu: 250m, memory: 512Mi }
+    limits: { memory: 2Gi }
+
+# Spelling and grammar in the editors.
+languagetool:
+  enabled: true
+  image: docker.io/meyay/languagetool:6.8-16@sha256:2db61fd2c2258f9c7e8702edec81ee9faaa9bf314452cfa865cb28868dcbc08b
+  resources:
+    requests: { cpu: 100m, memory: 768Mi }
+    limits: { memory: 1280Mi }
+
+# Runs the code of plugins.
+pluginHost:
+  enabled: true
+  # How many run at the same time.
+  concurrency: 4
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { memory: 1Gi }
+
+# A small database, to try it out. For real work, better one that somebody looks
+# after: turn this off and put DATABASE_URL in the Secret.
+postgresql:
+  enabled: true
+  image: docker.io/library/postgres:19-alpine@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8
+  volume:
+    storageClass: ""
+    size: 10Gi
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { memory: 1Gi }

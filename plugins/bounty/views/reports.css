@@ -1,0 +1,83 @@
+/* The page scrolls inside the frame, so the end needs some air. */
+body { padding-bottom: 24px; }
+main { display: grid; gap: 30px; }
+main > * { min-width: 0; }
+h2, p { margin: 0; }
+ul { margin: 0; padding: 0; list-style: none; }
+.warning { color: var(--sk-warning); }
+.danger { color: var(--sk-danger); }
+.info { color: var(--sk-info); }
+.head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; min-height: 32px; margin-bottom: 10px; }
+.head > p { margin-left: auto; color: var(--sk-muted); }
+.head strong { color: var(--sk-ink); font-weight: 600; }
+.fetched { display: flex; align-items: center; gap: 10px; font-size: 12.5px; }
+.problem { margin-bottom: 10px; padding: 9px 12px; color: var(--sk-warning); background: var(--sk-warning-soft); border-radius: 8px; }
+.card { background: var(--sk-panel); border: 1px solid var(--sk-line); border-radius: 10px; }
+button.small { min-height: 28px; padding: 0 10px; font-size: 12.5px; }
+button.link { display: inline; min-height: 0; padding: 0; color: var(--sk-ink); background: none; border: 0; font-weight: 540; line-height: 1.4; text-align: left; overflow-wrap: anywhere; }
+button.link:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+.switch { display: inline-flex; padding: 3px; background: var(--sk-sunken); border: 1px solid var(--sk-line); border-radius: 8px; }
+.switch button { min-height: 26px; padding: 0 10px; color: var(--sk-muted); background: none; border-color: transparent; }
+.switch button:hover { color: var(--sk-ink); }
+.switch button[aria-pressed="true"] { color: var(--sk-accent); background: var(--sk-raised); border-color: var(--sk-line); }
+
+/* What waits. */
+li { display: flex; align-items: center; gap: 10px 16px; padding: 13px 16px; border-bottom: 1px solid var(--sk-line); }
+li:last-child { border-bottom: 0; }
+li > div:first-child { flex: 1; min-width: 0; }
+li p { color: var(--sk-muted); font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+li b { display: block; color: var(--sk-ink); font-weight: 560; overflow-wrap: anywhere; }
+li .buttons { display: flex; flex: none; flex-wrap: wrap; gap: 8px; }
+li.rest { padding-left: 32px; }
+li.settled { color: var(--sk-muted); }
+
+/* Where every report stands. */
+table { table-layout: fixed; }
+thead th { padding: 10px 16px; }
+th, td { padding: 11px 16px; }
+tbody tr:last-child td { border-bottom: 0; }
+th:nth-child(2) { width: 176px; }
+th:nth-child(3) { width: 142px; }
+th:nth-child(4) { width: 178px; }
+th:nth-child(5) { width: 122px; }
+th:nth-child(5), td.paid { text-align: right; font-variant-numeric: tabular-nums; }
+td small { display: block; font-size: 12px; line-height: 1.5; }
+td small:not([class]) { color: var(--sk-muted); }
+td.check { font-size: 13px; }
+td.check.neutral, td.paid.none { color: var(--sk-muted); }
+small.neutral { color: var(--sk-muted); }
+small.success, td.check.success { color: var(--sk-success); }
+small.warning, td.check.warning { color: var(--sk-warning); }
+small.danger, td.check.danger { color: var(--sk-danger); }
+.stands { display: flex; align-items: baseline; gap: 7px; color: var(--sk-ink); }
+.stands::before { flex: none; width: 8px; height: 8px; background: var(--sk-faint); border-radius: 50%; content: ""; }
+.stands.info::before { background: var(--sk-info); }
+.stands.success::before { background: var(--sk-success); }
+.stands.warning::before { background: var(--sk-warning); }
+.stands.danger::before { background: var(--sk-danger); }
+.severity { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 6px; font-size: 12px; font-weight: 600; }
+.critical { color: var(--sk-sev-critical-ink); background: var(--sk-sev-critical-soft); }
+.high { color: var(--sk-sev-high-ink); background: var(--sk-sev-high-soft); }
+.medium { color: var(--sk-sev-medium-ink); background: var(--sk-sev-medium-soft); }
+.low { color: var(--sk-sev-low-ink); background: var(--sk-sev-low-soft); }
+.severity.info { color: var(--sk-sev-info-ink); background: var(--sk-sev-info-soft); }
+.none-here { padding: 22px 16px; color: var(--sk-muted); }
+
+@media (max-width: 680px) {
+  body { font-size: 14.5px; }
+  li { flex-wrap: wrap; }
+  li > div:first-child { flex-basis: 100%; }
+  li.rest { padding-left: 16px; }
+  li .buttons button { padding: 0 16px; }
+  #counts { margin-left: 0; }
+  /* Every report becomes a small block: what, then where it stands beside how bad it is, then the check beside the money. */
+  thead { display: none; }
+  table, tbody { display: block; }
+  tbody tr { display: grid; grid-template-columns: 1fr auto; gap: 7px 12px; padding: 14px 16px; border-bottom: 1px solid var(--sk-line); }
+  tbody tr:last-child { border-bottom: 0; }
+  td { padding: 0; border: 0; }
+  td:first-child { grid-column: 1 / -1; }
+  td:nth-child(3) { text-align: right; }
+  td.check:empty, td.paid.none { display: none; }
+}

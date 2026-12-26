@@ -1,0 +1,180 @@
+<script setup lang="ts">
+import { toast } from "@flawtrail/ui";
+import { THEME_PRESETS, COVER_LAYOUT_META, type CoverLayout } from "@flawtrail/core";
+
+useHead({ title: "Report themes" });
+
+interface ThemeRow {
+  id: string;
+  name: string;
+  description: string;
+  isDefault: boolean;
+  archived: boolean;
+  updatedAt: string;
+  version: { number: number; date: string } | null;
+  unpublished: boolean;
+  engagements: number;
+  primary: string;
+  coverLayout: CoverLayout;
+  usesCode: boolean;
+  origin: { publisher: string; version: string } | null;
+  update: { version: string } | null;
+  withdrawn: string;
+}
+
+const route = useRoute();
+const tab = computed({ get: () => (route.query.tab === "browse" ? "browse" : "yours"), set: (v) => void navigateTo({ query: v === "yours" ? {} : { tab: v } }, { replace: true }) });
+
+const view = ref<"active" | "archived">("active");
+const showArchived = computed(() => view.value === "archived");
+const { data: themes, refresh, pending } = await useFetch<ThemeRow[]>("/api/themes", { query: computed(() => ({ archived: showArchived.value ? "1" : undefined })), default: () => [] });
+
+const creating = ref(false);
+function startFrom(preset: string) {
+  form.preset = preset;
+  creating.value = true;
+}
+const form = reactive({ name: "", preset: THEME_PRESETS[0]!.key, description: "" });
+async function create() {
+  if (!form.name.trim()) return;
+  const t = await api<ThemeRow>("/api/themes", { method: "POST", body: { ...form } });
+  creating.value = false;
+  toast.success("Theme created");
+  await navigateTo(`/settings/themes/${t.id}`);
+}
+
+async function duplicate(t: ThemeRow) {
+  const copy = await api<ThemeRow>(`/api/themes/${t.id}/duplicate`, { method: "POST" });
+  toast.success(`Created ${copy.name}`);
+  await refresh();
+}
+async function makeDefault(t: ThemeRow) {
+  await api(`/api/themes/${t.id}/default`, { method: "POST" });
+  toast.success(`${t.name} is now the default theme`);
+  await refresh();
+}
+async function setArchived(t: ThemeRow, archived: boolean) {
+  await api(`/api/themes/${t.id}/archive`, { method: "POST", body: { archived } });
+  toast.success(archived ? `Archived ${t.name}` : `Restored ${t.name}`);
+  await refresh();
+}
+function exportTheme(t: ThemeRow) {
+  window.location.href = `/api/themes/${t.id}/export`;
+}
+
+const sharing = ref<{ id: string; name: string } | null>(null);
+const updating = ref<ThemeRow | null>(null);
+const updateOpen = computed({ get: () => !!updating.value, set: (v) => !v && (updating.value = null) });
+
+const fileInput = ref<HTMLInputElement>();
+async function importTheme(e: Event) {
+  const file = (e.target as HTMLInputElement).files?.[0];
+  (e.target as HTMLInputElement).value = "";
+  if (!file) return;
+  let json: unknown;
+  try {
+    json = JSON.parse(await file.text());
+  } catch {
+    toast.error("That file isn't a theme export.");
+    return;
+  }
+  const t = await api<ThemeRow>("/api/themes/import", { method: "POST", body: json as Record<string, unknown> });
+  if (t.version) toast.success(`Imported ${t.name}`);
+  else toast.warning(`Imported ${t.name} as a draft`, { description: "Its code has mistakes here. Open it to fix them, then publish." });
+  await refresh();
+}
+
+function menu(t: ThemeRow) {
+  return [
+    { label: "Open designer", icon: "palette", onSelect: () => navigateTo(`/settings/themes/${t.id}`) },
+    { label: "Duplicate", icon: "copy", onSelect: () => duplicate(t) },
+    { label: "Export file", icon: "download", onSelect: () => exportTheme(t) },
+    ...(t.archived ? [] : [{ label: "Share this theme", icon: "share-2", onSelect: () => (sharing.value = { id: t.id, name: t.name }) }]),
+    ...(t.archived
+      ? [{ label: "Restore", icon: "archive-restore", onSelect: () => setArchived(t, false) }]
+      : [
+          { label: "Make default", icon: "star", disabled: t.isDefault, onSelect: () => makeDefault(t) },
+          { separator: true as const },
+          { label: "Archive", icon: "archive", disabled: t.isDefault, onSelect: () => setArchived(t, true) },
+        ]),
+  ];
+}
+</script>
+
+<template>
+  <PageBody :width="tab === 'browse' ? 'xl' : 'lg'">
+    <PageHeader title="Report themes" description="How reports look on paper and in PDF: branding, severity colours, typography, page layout and covers. Each engagement uses one theme; a delivered report keeps the theme version it was delivered with.">
+      <Button variant="secondary" icon="upload" @click="fileInput?.click()">Import</Button>
+      <input ref="fileInput" type="file" accept=".json,application/json" class="hidden" @change="importTheme" />
+      <Button variant="primary" icon="plus" @click="creating = true">New theme</Button>
+    </PageHeader>
+
+    <Tabs v-model="tab" list-class="px-0!" :tabs="[{ label: 'Your themes', value: 'yours' }, { label: 'Browse', value: 'browse' }]" />
+
+    <ThemeMarket v-if="tab === 'browse'" @start="startFrom" @added="refresh" />
+    <template v-else>
+    <div class="mt-4 mb-3 flex items-center justify-end">
+      <Segmented v-model="view" size="xs" :options="[{ label: 'Active', value: 'active' }, { label: 'Archived', value: 'archived' }]" />
+    </div>
+
+    <ul v-if="themes.length" class="divide-y divide-line border-y border-line">
+      <li v-for="t in themes" :key="t.id" class="group flex items-center gap-4 py-3.5">
+        <NuxtLink :to="`/settings/themes/${t.id}`" class="flex min-w-0 flex-1 items-center gap-4">
+          <ThemeSwatch :primary="t.primary" :layout="t.coverLayout" />
+          <div class="min-w-0">
+            <p class="flex items-center gap-2 font-medium text-ink">
+              <span class="[overflow-wrap:anywhere]">{{ t.name }}</span>
+              <Badge v-if="t.isDefault" tone="accent">Default</Badge>
+              <Badge v-if="t.usesCode" tone="muted">Code</Badge>
+              <Badge v-if="t.unpublished && !t.archived" tone="warning">Unpublished changes</Badge>
+              <Badge v-if="t.withdrawn" tone="danger" :title="t.withdrawn">Withdrawn</Badge>
+            </p>
+            <p class="line-clamp-2 text-xs text-muted [overflow-wrap:anywhere]">
+              {{ t.description || (t.usesCode ? "Laid out by its own templates" : COVER_LAYOUT_META[t.coverLayout]?.label + " cover") }}
+            </p>
+          </div>
+        </NuxtLink>
+        <div class="hidden shrink-0 text-right text-xs text-muted sm:block">
+          <p class="tabular-nums">{{ t.version ? `Version ${t.version.number}` : "Not published" }}</p>
+          <p v-if="t.origin" class="max-w-48 truncate">From {{ t.origin.publisher }}</p>
+          <p>{{ t.engagements ? `Used by ${plural(t.engagements, "engagement")}` : "Not used yet" }}</p>
+        </div>
+        <Button v-if="t.update && !t.archived" size="sm" variant="secondary" :aria-label="`Get version ${t.update.version} of ${t.name}`" @click="updating = t">Get {{ t.update.version }}</Button>
+        <Menu :items="menu(t)" placement="bottom-end">
+          <Button variant="ghost" size="sm" square icon="ellipsis" aria-label="Theme actions" />
+        </Menu>
+      </li>
+    </ul>
+    <EmptyState v-else-if="!pending" icon="palette" :title="showArchived ? 'No archived themes' : 'No themes yet'" :description="showArchived ? 'Archived themes show up here.' : 'Create a theme to brand your reports.'">
+      <Button v-if="!showArchived" variant="primary" icon="plus" @click="creating = true">New theme</Button>
+    </EmptyState>
+    </template>
+
+    <ThemeShare v-model:theme="sharing" />
+    <ThemeUpdate v-if="updating" :id="updating.id" v-model:open="updateOpen" :name="updating.name" @updated="(r) => navigateTo(`/settings/themes/${r.id}`)" />
+
+    <Dialog v-model:open="creating" title="New theme" size="md">
+      <form class="flex flex-col gap-4" @submit.prevent="create">
+        <TextField v-model="form.name" label="Name" placeholder="e.g. External consultancy" autofocus required />
+        <Field label="Start from">
+          <div class="grid grid-cols-2 gap-2">
+            <button
+              v-for="p in THEME_PRESETS"
+              :key="p.key"
+              type="button"
+              :class="['rounded-sm border p-3 text-left transition-colors', form.preset === p.key ? 'border-accent bg-accent/5' : 'border-line hover:border-line-strong']"
+              @click="form.preset = p.key"
+            >
+              <p class="text-sm font-medium text-ink">{{ p.name }}</p>
+              <p class="mt-0.5 text-xs text-muted">{{ p.description }}</p>
+            </button>
+          </div>
+        </Field>
+      </form>
+      <template #footer>
+        <Button variant="ghost" @click="creating = false">Cancel</Button>
+        <Button variant="primary" :disabled="!form.name.trim()" @click="create">Create theme</Button>
+      </template>
+    </Dialog>
+  </PageBody>
+</template>

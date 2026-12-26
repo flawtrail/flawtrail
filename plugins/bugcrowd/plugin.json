@@ -1,0 +1,75 @@
+{
+  "id": "bugcrowd",
+  "name": "Bugcrowd",
+  "version": "1.1.0",
+  "api": 1,
+  "description": "Brings accepted submissions from your Bugcrowd programme, and shows on the finding where the submission stands.",
+  "publisher": "Flawtrail",
+  "license": "MIT",
+  "source": "https://github.com/flawtrail/flawtrail/tree/main/plugins/bugcrowd",
+  "icon": "bug",
+  "category": "bounty",
+  "permissions": ["read:engagements", "read:findings", "read:drafts", "write:inbox", "write:triage"],
+  "hosts": ["api.bugcrowd.com"],
+  "settings": [
+    { "key": "username", "label": "API token username", "type": "text", "required": true, "help": "Bugcrowd shows two parts when you make a token. This is the first, before the colon." },
+    { "key": "token", "label": "API token password", "type": "secret", "required": true, "help": "The second part, after the colon. Bugcrowd shows it once." },
+    { "key": "program", "label": "Programme code", "type": "text", "required": true, "placeholder": "acme", "help": "The last part of its address on Bugcrowd." },
+    {
+      "key": "which",
+      "label": "Which submissions",
+      "type": "select",
+      "options": [
+        { "value": "accepted", "label": "Triaged and unresolved ones" },
+        { "value": "open", "label": "New ones too, before anybody looked at them" }
+      ],
+      "default": "accepted"
+    },
+    { "key": "engagement", "label": "Engagement", "type": "text", "placeholder": "PT-27-003", "help": "With the code of an engagement in Flawtrail, submissions go to its triage. Leave it empty for the shared inbox." },
+    { "key": "hookSecret", "label": "Webhook secret", "type": "secret", "help": "Only for the webhook. Bugcrowd shows it on the webhook's edit page." },
+    { "key": "comment", "label": "Comment on the submission when a retest passed", "type": "boolean", "default": false, "help": "A comment with the finding's number and address, for your own team only. The researcher and Bugcrowd can't read it. AI agents can then ask to write one too." },
+    { "key": "resolve", "label": "Let testers mark a submission as resolved", "type": "boolean", "default": false, "help": "Adds a button under the finding, which asks first. AI agents can then ask for it too." }
+  ],
+  "events": ["retest_passed"],
+  "schedules": [{ "id": "fetch", "label": "Fetch submissions", "every": "15m" }],
+  "hooks": [{ "id": "changed", "label": "Webhook for Bugcrowd", "help": "Paste it as the URL of an outgoing webhook in your programme's settings. Submissions then come at once." }],
+  "actions": [
+    { "id": "fetch", "label": "Fetch submissions from Bugcrowd", "icon": "refresh-cw", "places": ["palette"], "who": "edit" },
+    {
+      "id": "resolve",
+      "label": "Mark resolved on Bugcrowd",
+      "icon": "circle-check",
+      "who": "edit",
+      "confirm": "This moves the finding's submission to Resolved on Bugcrowd, or all of them if it has several. The researcher can see it. It pays nobody. It can't be taken back from here."
+    }
+  ],
+  "tools": [
+    {
+      "id": "find_report",
+      "title": "Find the submission of a finding",
+      "description": "Says which Bugcrowd submission a finding came from and where it stands there now: its status, whether it is still open, when it was sent in, and a link. An empty list means that the finding didn't come from Bugcrowd. Look here before you ask to comment on a submission or to mark it as resolved.",
+      "level": "read",
+      "input": [{ "key": "finding", "label": "Finding", "type": "finding", "description": "The finding to look up." }]
+    },
+    {
+      "id": "comment",
+      "title": "Comment on the submission",
+      "description": "Writes a comment on the Bugcrowd submission of a finding, for the programme's own team. The researcher and Bugcrowd don't see it. Use it to tell them what they need to know about the submission, such as what a test showed or what the fix is. An administrator has to allow comments first.",
+      "level": "ask",
+      "button": "Send to Bugcrowd",
+      "input": [
+        { "key": "finding", "label": "Finding", "type": "finding", "description": "Whose submission to comment on." },
+        { "key": "text", "label": "Comment", "type": "text", "long": true, "max": 5000, "description": "What to write. No passwords, tokens or personal data." }
+      ]
+    },
+    {
+      "id": "resolve",
+      "title": "Mark the submission as resolved",
+      "description": "Marks the Bugcrowd submission of a finding as resolved, or all of them if it has several. The researcher can see that. Use it once the fix was tested and works. An administrator has to allow it first.",
+      "level": "ask",
+      "button": "Mark as resolved",
+      "input": [{ "key": "finding", "label": "Finding", "type": "finding", "description": "Whose submission to mark as resolved." }]
+    }
+  ],
+  "panels": [{ "id": "report", "title": "Bugcrowd", "icon": "bug", "place": "finding", "audience": "team" }]
+}

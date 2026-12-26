@@ -1,0 +1,7 @@
+# A public demo, with a database of its own.
+secrets: { existingSecret: flawtrail }
+image: { registry: local }
+origin: https://demo.example.com
+trustProxy: 1
+timezone: Europe/Oslo
+demo: { enabled: true, resetAt: "04:15" }

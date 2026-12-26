@@ -1,0 +1,20 @@
+{
+  "id": "markdown-export",
+  "name": "Markdown export",
+  "version": "1.0.4",
+  "api": 1,
+  "description": "Downloads an engagement as Markdown: a folder with a file for every finding, or everything in one file.",
+  "publisher": "Flawtrail",
+  "license": "MIT",
+  "source": "https://github.com/flawtrail/flawtrail/tree/main/plugins/markdown-export",
+  "icon": "file-text",
+  "category": "export",
+  "permissions": ["read:engagements", "read:findings", "read:evidence", "read:report"],
+  "settings": [
+    { "key": "evidence", "label": "Include evidence", "type": "boolean", "default": true, "help": "Requests, responses, tool output and screenshots. They can hold passwords and personal data, and Flawtrail can't protect them once the file is downloaded." }
+  ],
+  "exporters": [
+    { "id": "folder", "label": "Export as Markdown", "description": "A ZIP with an overview, a file for every released finding, the evidence and the delivered report.", "icon": "file-archive" },
+    { "id": "single", "label": "Export as one Markdown file", "description": "The overview and every released finding in one file, without screenshots.", "icon": "file-text" }
+  ]
+}

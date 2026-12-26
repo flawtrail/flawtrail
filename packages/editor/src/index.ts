@@ -1,0 +1,15 @@
+export { default as FlawtrailEditor } from "./FlawtrailEditor.vue";
+export { default as ComponentInspector } from "./ui/ComponentInspector.vue";
+export { default as FigureInspector } from "./ui/FigureInspector.vue";
+export { default as ComponentPropsForm } from "./ui/ComponentPropsForm.vue";
+export { default as RowsEditor } from "./ui/RowsEditor.vue";
+export { provideEditorEnv, useEditorEnv, EDITOR_ENV } from "./context";
+export type { EditorEnv, SnippetItem, SpellingEnv, UploadedImage } from "./context";
+export { useSelectedNode, setNodeAttrs } from "./selection";
+export type { SelectedNode } from "./selection";
+export { textBlockItems, componentItems, snippetItems, filterItems, insertComponent } from "./blocks";
+export type { InsertItem } from "./blocks";
+export { schemaExtensions, CALLOUT_TONES } from "./schema";
+export { FRAGMENT } from "./collab";
+export { setHeadingNumbers } from "./extensions/heading-numbers";
+export { selectionMarkdown, surroundingText, applyAiText, insertAiTextAfter } from "./ai";

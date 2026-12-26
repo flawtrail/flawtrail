@@ -1,0 +1,55 @@
+{
+  "id": "slack",
+  "name": "Slack",
+  "version": "1.1.0",
+  "api": 1,
+  "description": "Posts in a Slack channel what happens to findings, with a daily list of deadlines.",
+  "publisher": "Flawtrail",
+  "license": "MIT",
+  "source": "https://github.com/flawtrail/flawtrail/tree/main/plugins/slack",
+  "icon": "hash",
+  "category": "messages",
+  "permissions": ["read:engagements", "read:findings"],
+  "hosts": ["hooks.slack.com"],
+  "settings": [
+    { "key": "webhook", "label": "Webhook", "type": "secretUrl", "hosts": ["hooks.slack.com"], "required": true, "placeholder": "https://hooks.slack.com/services/…", "help": "The address of an incoming webhook of a Slack app." },
+    { "key": "delivered", "label": "A report is delivered", "type": "boolean", "default": true, "help": "One message, with how many findings were released." },
+    { "key": "released", "label": "Findings are released", "type": "boolean", "default": true, "help": "Findings released with a report are listed in one message." },
+    {
+      "key": "releasedFrom",
+      "label": "Name released findings from",
+      "type": "select",
+      "options": [
+        { "value": "critical", "label": "Critical" },
+        { "value": "high", "label": "High" },
+        { "value": "medium", "label": "Medium" },
+        { "value": "low", "label": "Low" },
+        { "value": "info", "label": "Info" }
+      ],
+      "default": "high"
+    },
+    { "key": "retestAsked", "label": "A retest is asked for", "type": "boolean", "default": true },
+    { "key": "retestDone", "label": "A retest passed or failed", "type": "boolean", "default": true },
+    { "key": "risk", "label": "A risk is accepted, or that is about to end", "type": "boolean", "default": true },
+    { "key": "deadlines", "label": "Deadlines, once a day", "type": "boolean", "default": true, "help": "One message with what is overdue or due soon. None when there is nothing." },
+    { "key": "days", "label": "How many days ahead", "type": "number", "required": true, "default": 7, "min": 1, "max": 90 },
+    { "key": "titles", "label": "Say the titles of findings and engagements", "type": "boolean", "default": false, "help": "A title like “SQL injection in search” tells everyone in the channel where the hole is." }
+  ],
+  "events": ["delivered_report", "released_finding", "requested_retest", "retest_passed", "retest_failed", "accepted_risk", "risk_acceptance_expired"],
+  "schedules": [{ "id": "deadlines", "label": "Post deadlines that are close", "every": "1d" }],
+  "actions": [{ "id": "test", "label": "Send a test message to Slack", "icon": "message-square-text", "places": ["palette"], "who": "edit" }],
+  "tools": [
+    {
+      "id": "post_message",
+      "title": "Post a message in Slack",
+      "description": "Posts a short message in the one Slack channel that an administrator chose. Use it when people have to know something now, such as a system that stopped answering or a question that holds up the test. Releases, retests and deadlines are posted already, so don't repeat those. The message says which engagement or finding it is about, with a link. Everyone in the channel can read it: leave out where a hole is and how to exploit it.",
+      "level": "ask",
+      "button": "Post in Slack",
+      "input": [
+        { "key": "engagement", "label": "Engagement", "type": "engagement", "description": "What the message is about." },
+        { "key": "finding", "label": "Finding", "type": "finding", "optional": true, "description": "Only when it is about one released finding of that engagement. Its reference, severity, system and link are added." },
+        { "key": "text", "label": "Message", "type": "text", "long": true, "max": 600, "description": "What to say, as plain text. Links and mentions don't work. Say what people should do; the details stay in Flawtrail." }
+      ]
+    }
+  ]
+}

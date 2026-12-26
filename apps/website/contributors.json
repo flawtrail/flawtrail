@@ -1,0 +1,31 @@
+{
+  "read": "2026-12-25",
+  "people": [
+    {
+      "id": 22559547,
+      "login": "BobTheShoplifter",
+      "name": "Daniel Christensen",
+      "picture": "22559547.png",
+      "work": {
+        "flawtrail/flawtrail": {
+          "commits": 110,
+          "bugs": 0,
+          "parts": [
+            "app",
+            "plugins",
+            "guides",
+            "website"
+          ]
+        },
+        "flawtrail/plugins": {
+          "commits": 1,
+          "bugs": 0,
+          "parts": [
+            "plugins",
+            "themes"
+          ]
+        }
+      }
+    }
+  ]
+}

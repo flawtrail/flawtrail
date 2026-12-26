@@ -1,0 +1,389 @@
+/*
+ * Report components: severity, the findings overview, findings in full,
+ * scope and the rating scale. Tables use the theme's table look (they are
+ * ordinary prose tables, so tables.style applies); severity colours come
+ * from tokens.severity as --d-sev-*.
+ */
+
+/* Severity --------------------------------------------------------------------
+ * --sev is set only by data-sev, so no class rule can outrank it. */
+.sk-doc [data-sev="critical"] {
+  --sev: var(--d-sev-critical);
+  --sev-on: var(--d-sev-critical-on);
+}
+.sk-doc [data-sev="high"] {
+  --sev: var(--d-sev-high);
+  --sev-on: var(--d-sev-high-on);
+}
+.sk-doc [data-sev="medium"] {
+  --sev: var(--d-sev-medium);
+  --sev-on: var(--d-sev-medium-on);
+}
+.sk-doc [data-sev="low"] {
+  --sev: var(--d-sev-low);
+  --sev-on: var(--d-sev-low-on);
+}
+.sk-doc [data-sev="info"] {
+  --sev: var(--d-sev-info);
+  --sev-on: var(--d-sev-info-on);
+}
+
+/* tinted (default): a soft wash of the severity colour, darkened text */
+.sk-doc .sk-sev {
+  display: inline-block;
+  padding: 0.1em 0.55em 0.12em;
+  border-radius: min(var(--d-radius), 3px);
+  background: color-mix(in srgb, var(--sev, var(--d-muted)) 15%, transparent);
+  /* Dark enough for 4.5:1 on the wash, also for amber. */
+  color: color-mix(in srgb, var(--sev, var(--d-muted)) 60%, #000);
+  font-family: var(--d-font-heading);
+  font-size: 0.86em;
+  font-weight: 650;
+  line-height: 1.35;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  font-style: normal;
+}
+.sk-doc[data-severity-style="solid"] .sk-sev {
+  background: var(--sev, var(--d-muted));
+  color: var(--sev-on, #fff);
+}
+.sk-doc[data-severity-style="text"] .sk-sev {
+  padding: 0;
+  background: none;
+  color: color-mix(in srgb, var(--sev, var(--d-muted)) 64%, #000);
+}
+.sk-doc[data-severity-style="text"] .sk-sev::before {
+  content: "";
+  display: inline-block;
+  width: 0.62em;
+  height: 0.62em;
+  margin-right: 0.42em;
+  border-radius: 1px;
+  background: var(--sev, var(--d-muted));
+  vertical-align: 0.02em;
+}
+
+/* Shared --------------------------------------------------------------------- */
+.sk-doc .sk-c-ref {
+  font-family: var(--d-font-heading);
+  font-weight: 600;
+  color: var(--d-heading);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.sk-doc .sk-c-tnum {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.sk-doc .sk-c-mono {
+  font-family: var(--d-font-mono);
+  font-size: 0.88em;
+  overflow-wrap: anywhere;
+  hyphens: none;
+}
+.sk-doc .sk-c-xref {
+  color: inherit;
+  text-decoration: none;
+}
+/* Flow components break across pages; the paginator decides where. */
+.sk-prose .sk-cmp[data-flow] {
+  break-inside: auto;
+}
+.sk-prose .sk-cmp > .sk-table-wrap:last-child,
+.sk-prose .sk-c-finding > :last-child {
+  margin-bottom: 0;
+}
+
+/* Severity summary --------------------------------------------------------------- */
+.sk-doc .sk-c-sevsum {
+  font-family: var(--d-font-heading);
+}
+.sk-doc .sk-c-sevsum-figs {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  column-gap: 3mm;
+}
+.sk-doc .sk-c-sevsum-fig {
+  padding-top: 2mm;
+  border-top: 2pt solid var(--sev, var(--d-muted));
+}
+.sk-doc .sk-c-sevsum-n {
+  font-size: 2.1em;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  color: var(--d-heading);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.sk-doc .sk-c-sevsum-label {
+  margin-top: 0.6mm;
+  font-size: 0.8em;
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--d-muted);
+}
+.sk-doc .sk-c-sevsum-fig[data-zero] {
+  border-top-color: color-mix(in srgb, var(--sev, var(--d-muted)) 30%, transparent);
+}
+.sk-doc .sk-c-sevsum-fig[data-zero] .sk-c-sevsum-n {
+  color: var(--d-muted);
+  font-weight: 400;
+}
+.sk-doc .sk-c-sevsum-total {
+  border-top: 0.75pt solid var(--d-heading);
+  padding-top: calc(2mm + 1.25pt);
+}
+.sk-doc .sk-c-sevsum-total .sk-c-sevsum-n {
+  font-weight: 700;
+}
+.sk-doc .sk-c-sevsum-bar {
+  display: flex;
+  gap: 0.6mm;
+  height: 2.2mm;
+  margin-top: 4mm;
+}
+.sk-doc .sk-c-sevsum-bar > span {
+  flex: 0 1 0;
+  min-width: 1mm;
+  background: var(--sev, var(--d-muted));
+  border-radius: 0.5mm;
+}
+
+/* Finding in full -------------------------------------------------------------------- */
+.sk-doc .sk-c-finding-meta {
+  margin-bottom: calc(var(--d-para) * 1.6);
+}
+.sk-doc .sk-c-finding-meta table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  border-top: 0.75pt solid var(--d-heading);
+  font-family: var(--d-font-heading);
+  font-size: var(--d-table-size);
+  line-height: 1.4;
+}
+.sk-doc .sk-c-finding-meta th,
+.sk-doc .sk-c-finding-meta td {
+  padding: 1.5mm 0;
+  border-bottom: 0.5pt solid var(--d-border);
+  vertical-align: top;
+  text-align: left;
+  background: none;
+}
+.sk-doc .sk-c-finding-meta th {
+  width: 26%;
+  padding-right: 3mm;
+  font-weight: 500;
+  color: var(--d-muted);
+}
+.sk-doc .sk-c-finding-meta td {
+  color: var(--d-heading);
+}
+.sk-doc .sk-c-finding-meta .sk-c-mono {
+  display: block;
+}
+.sk-doc .sk-c-score {
+  margin-right: 2.5mm;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.sk-doc .sk-c-rating-note {
+  margin-left: 1.5mm;
+  color: var(--d-muted);
+}
+.sk-doc .sk-c-vector {
+  font-family: var(--d-font-mono);
+  font-size: 0.84em;
+  color: var(--d-muted);
+  overflow-wrap: anywhere;
+}
+/* Headings written inside a finding's text sit below the part labels. */
+.sk-doc .sk-c-finding h5,
+.sk-doc .sk-c-finding h6 {
+  margin: var(--d-para) 0 calc(var(--d-para) * 0.5);
+  font-family: var(--d-font-heading);
+  font-size: 1em;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--d-heading);
+  break-after: avoid;
+}
+.sk-doc .sk-c-finding h6 {
+  font-weight: 500;
+  font-style: italic;
+}
+
+/* Evidence */
+.sk-doc .sk-c-evidence {
+  margin: 0 0 var(--d-para);
+}
+.sk-doc .sk-c-evidence-caption {
+  margin: 0 0 1.5mm;
+  font-family: var(--d-font-heading);
+  font-size: 0.92em;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--d-heading);
+}
+.sk-doc .sk-c-evidence-label {
+  margin: 2mm 0 0.8mm;
+  font-family: var(--d-font-heading);
+  font-size: 0.78em;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--d-muted);
+}
+.sk-doc .sk-c-evidence-caption + .sk-c-evidence-label {
+  margin-top: 0;
+}
+.sk-doc .sk-prose .sk-c-raw,
+.sk-prose .sk-c-raw {
+  margin-bottom: 2mm;
+  font-size: 0.76em;
+  line-height: 1.45;
+}
+.sk-doc .sk-prose .sk-c-evidence-img img {
+  width: auto;
+  max-width: 100%;
+  max-height: calc(var(--d-content-h) * 0.7);
+  margin-inline: auto;
+  border: 0.5pt solid var(--d-border);
+}
+
+.sk-doc .sk-c-refs {
+  font-size: 0.92em;
+}
+.sk-doc .sk-c-refs a {
+  overflow-wrap: anywhere;
+}
+
+.sk-doc .sk-c-retest strong {
+  font-family: var(--d-font-heading);
+  color: var(--d-success);
+}
+.sk-doc .sk-c-retest[data-result="failed"] strong {
+  color: var(--d-danger);
+}
+
+/* Attack paths ------------------------------------------------------------------------ */
+.sk-doc .sk-c-path-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.sk-doc .sk-c-path-steps > li,
+.sk-doc .sk-c-path-end {
+  position: relative;
+  display: grid;
+  grid-template-columns: 7mm minmax(0, 1fr);
+  column-gap: 4mm;
+  margin: 0;
+  padding: 0 0 5mm;
+  break-inside: avoid;
+}
+.sk-doc .sk-c-path-steps > li::marker {
+  content: none;
+}
+.sk-doc .sk-c-path-end {
+  padding-bottom: 0;
+}
+/* The line on to the next step. The last step has one too: it leads to the outcome. */
+.sk-doc .sk-c-path-steps > li::before {
+  content: "";
+  position: absolute;
+  top: 7mm;
+  bottom: 0;
+  left: calc(3.5mm - 0.5pt);
+  width: 1pt;
+  background: var(--d-border);
+}
+.sk-doc .sk-c-path-n {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 7mm;
+  height: 7mm;
+  border: 1pt solid var(--sev, var(--d-muted));
+  border-radius: 50%;
+  background: var(--d-bg);
+  color: var(--d-heading);
+  font-family: var(--d-font-heading);
+  font-size: 0.84em;
+  font-weight: 650;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.sk-doc .sk-c-path-end .sk-c-path-n {
+  border-color: var(--sev, var(--d-muted));
+  background: var(--sev, var(--d-muted));
+  box-shadow: inset 0 0 0 1.1mm var(--d-bg);
+}
+.sk-doc .sk-c-path-body {
+  padding-top: 1mm;
+}
+.sk-doc .sk-prose .sk-c-path p,
+.sk-prose .sk-c-path p {
+  margin: 0 0 1mm;
+}
+.sk-doc .sk-prose .sk-c-path-title,
+.sk-doc .sk-c-path-title {
+  font-family: var(--d-font-heading);
+  font-weight: 650;
+  line-height: 1.35;
+  color: var(--d-heading);
+}
+.sk-doc .sk-prose .sk-c-path-finding,
+.sk-doc .sk-c-path-finding {
+  font-family: var(--d-font-heading);
+  font-size: 0.86em;
+  line-height: 1.5;
+  color: var(--d-muted);
+}
+.sk-doc .sk-c-path-finding .sk-sev {
+  margin-right: 1.5mm;
+}
+.sk-doc .sk-c-path-finding .sk-c-ref {
+  color: inherit;
+}
+.sk-doc .sk-c-path-text {
+  white-space: pre-line;
+}
+
+/* Finding details (placeholder where it isn't expanded) ------------------------------- */
+.sk-doc .sk-c-finding-details .sk-c-empty {
+  margin-bottom: 2mm;
+}
+.sk-doc .sk-prose .sk-c-finding-details-list,
+.sk-doc .sk-c-finding-details-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-family: var(--d-font-heading);
+  font-size: 0.9em;
+  color: var(--d-muted);
+}
+.sk-doc .sk-c-finding-details-list li {
+  padding: 0.5mm 0;
+}
+.sk-doc .sk-c-finding-details-list li::marker {
+  content: none;
+}
+.sk-doc .sk-c-finding-details-list .sk-c-ref {
+  display: inline-block;
+  min-width: 11mm;
+  font-weight: 500;
+  color: var(--d-muted);
+}
+
+/* Scope ---------------------------------------------------------------------------------- */
+.sk-doc .sk-prose .sk-c-scope table tr.sk-c-group > th {
+  padding-top: calc(var(--d-table-pad) * 2.4);
+  background: none;
+  color: var(--d-heading);
+  font-weight: 650;
+  text-transform: none;
+}
+.sk-doc .sk-c-scope tr[data-out] td {
+  color: var(--d-muted);
+}

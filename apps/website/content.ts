@@ -1,0 +1,63 @@
+import { createHash } from "node:crypto";
+import { readFileSync, readdirSync, existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { posix } from "node:path";
+import { PLUGIN_PERMISSIONS, type PluginPermission } from "@flawtrail/plugin-kit";
+import { pathOf } from "./guides";
+import { inRepository } from "./site";
+
+// What happens to a Markdown file of the repository on its way to the website.
+
+const inRoot = (path: string) => fileURLToPath(new URL(`../../${path}`, import.meta.url));
+
+/** The folders with plugins in them. */
+export const PLUGIN_IDS = readdirSync(inRoot("plugins"), { withFileTypes: true }).filter((d) => d.isDirectory() && existsSync(inRoot(`plugins/${d.name}/README.md`))).map((d) => d.name);
+
+/** What AI tools can learn to do with it (ai/flawtrail), as each file says at its start. */
+export const SKILLS = readdirSync(inRoot("ai/flawtrail/skills")).map((id) => {
+  const file = readFileSync(inRoot(`ai/flawtrail/skills/${id}/SKILL.md`));
+  const said = (key: string) => new RegExp(`^${key}: (.+)$`, "m").exec(file.toString())![1]!.trim();
+  return { source: "external" as const, type: "skill-md" as const, name: said("name"), description: said("description"), url: `/skills/${id}/SKILL.md`, digest: `sha256:${createHash("sha256").update(file).digest("hex")}` as const };
+});
+
+/** A link in a file of the repository, as it should be on the website. */
+export function linkFrom(file: string, href: string): string {
+  if (/^([a-z]+:|#|\/)/i.test(href)) return href;
+  const [to, hash] = href.split("#", 2) as [string, string?];
+  let target = posix.join(posix.dirname(file), to);
+  // Nuxt Content takes the .md away before we see it.
+  if (!existsSync(inRoot(target))) target += ".md";
+  if (!existsSync(inRoot(target))) throw new Error(`${file} links to ${href}, which isn't there.`);
+  return (pathOf(target) ?? inRepository(target)) + (hash ? `#${hash}` : "");
+}
+
+/** So that the page keeps the room before the picture is there. PNG has its size right at the start. */
+function sizeOf(file: string) {
+  const start = readFileSync(inRoot(file)).subarray(16, 24);
+  return { width: start.readUInt32BE(0), height: start.readUInt32BE(4) };
+}
+
+/** The text as Nuxt Content keeps it: words, or [tag, attributes, ...what is in it]. */
+type Node = string | [string, Record<string, unknown>, ...Node[]];
+
+export function adapt(node: Node, file: string) {
+  if (typeof node === "string") return;
+  const [tag, at, ...inside] = node;
+  if (tag === "a" && typeof at.href === "string") at.href = linkFrom(file, at.href);
+  if (tag === "img" && typeof at.src === "string" && !/^[a-z]+:/i.test(at.src)) {
+    const picture = posix.join(posix.dirname(file), at.src);
+    Object.assign(at, { src: linkFrom(file, at.src), loading: "lazy", ...sizeOf(picture) });
+  }
+  for (const n of inside) adapt(n, file);
+}
+
+/** For the hook content:file:afterParse. */
+export function finish(content: Record<string, unknown>) {
+  const file = String(content.id).replace(/^[^/]+\//, "");
+  Object.assign(content, { file, path: pathOf(file) });
+  for (const n of (content.body as { value: Node[] }).value) adapt(n, file);
+  const id = /^plugins\/([\w-]+)\//.exec(file)?.[1];
+  if (!id) return;
+  const { name, description, icon, category, version, source, permissions = [], hosts = [] } = JSON.parse(readFileSync(inRoot(`plugins/${id}/plugin.json`), "utf8"));
+  Object.assign(content, { name, says: description, icon, category, version, source, hosts, asks: permissions.map((p: PluginPermission) => PLUGIN_PERMISSIONS[p]) });
+}

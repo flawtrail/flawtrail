@@ -1,0 +1,63 @@
+{{- if .Values.languagetool.enabled }}
+{{- $part := dict "root" $ "name" "languagetool" "values" .Values.languagetool "user" 783 }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  {{- include "flawtrail.metadata" $part | nindent 2 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "flawtrail.selector" $part | nindent 6 }}
+  template:
+    metadata:
+      {{- include "flawtrail.podMetadata" $part | nindent 6 }}
+    spec:
+      {{- include "flawtrail.pod" $part | nindent 6 }}
+      containers:
+        - name: languagetool
+          image: {{ .Values.languagetool.image }}
+          # As in docker-compose.yml.
+          env:
+            - { name: LISTEN_PORT, value: "8010" }
+            - { name: JAVA_XMS, value: 256m }
+            - { name: JAVA_XMX, value: 768m }
+            - { name: JAVA_GC, value: SerialGC }
+            - { name: DISABLE_FASTTEXT, value: "true" }
+            - { name: langtool_maxTextLength, value: "20000" }
+            - { name: langtool_maxCheckTimeMillis, value: "10000" }
+          ports:
+            - { name: http, containerPort: 8010 }
+          startupProbe:
+            httpGet: &languages { path: /v2/languages, port: http }
+            periodSeconds: 3
+            timeoutSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: *languages
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet: *languages
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 6
+          {{- include "flawtrail.locked" . | nindent 10 }}
+          resources:
+            {{- toYaml .Values.languagetool.resources | nindent 12 }}
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - { name: tmp, emptyDir: {} }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  {{- include "flawtrail.metadata" $part | nindent 2 }}
+spec:
+  selector:
+    {{- include "flawtrail.selector" $part | nindent 4 }}
+  ports:
+    - { name: http, port: 8010, targetPort: http }
+{{- end }}

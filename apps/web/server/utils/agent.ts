@@ -1,0 +1,460 @@
+import { NARRATIVE_KEYS, OPEN_ENGAGEMENTS, emptyFields, findingRef, severityFromScore, type DocNode, type FindingField, type NarrativeField, type Severity } from "@flawtrail/core";
+import { findingFieldsFor, type Engagement, type FindingTemplate, type Prisma } from "@flawtrail/db";
+import type { ActivityInput } from "./activity";
+import type { EngagementAccess } from "./access";
+import type { SessionUser } from "./auth";
+import {
+  AgentInputError,
+  agentNarrative,
+  cleanCwe,
+  decodeAgentImage,
+  httpUrls,
+  mergeAffectedLists,
+  type AgentEvidenceInput,
+  type AgentFindingInput,
+  type AgentReportInput,
+  type agentEvidenceBatchSchema,
+  type agentImportSchema,
+  type agentNoteSchema,
+} from "./agent-tools";
+import type { z } from "zod";
+
+// What agents (and scripts with an API token) can do, shared by the REST API
+// under /api/v1 and the MCP endpoint at /api/mcp. Agents work only inside
+// engagements they are members of. Everything they write lands as a triage
+// item or a journal entry for a human to review; they never touch released
+// findings, the report or remediation. What they can't place goes to the
+// shared inbox (utils/inbox.ts).
+//
+// Writes return `audit` (what to record); the routes call recordActivity, so
+// the record carries the token that was used.
+
+export type AgentAudit = Omit<ActivityInput, "actor">;
+
+const OPEN_STATUSES = new Set<string>(OPEN_ENGAGEMENTS);
+
+function agentError(status: number, message: string): never {
+  throw createError({ statusCode: status, statusMessage: message });
+}
+
+/** Turn an AgentInputError from the pure helpers into a 400. */
+function input<T>(fn: () => T): T {
+  try {
+    return fn();
+  } catch (e) {
+    if (e instanceof AgentInputError) agentError(400, e.message);
+    throw e;
+  }
+}
+
+/** The engagement as this agent sees it; 404 when it can't. `what`: what was asked for, when that is something in it. */
+export async function agentEngagement(agent: SessionUser, id: string, write = false, what = "That engagement"): Promise<EngagementAccess> {
+  const e = await prisma.engagement.findUnique({ where: { id } });
+  const access = e ? await engagementAccessFor(agent, e) : null;
+  if (!e || !access || access.view !== "full") return notFound(what);
+  if (write) assertAgentCanWrite(agent, access, e);
+  return access;
+}
+
+function assertMaySubmit(agent: SessionUser) {
+  if (agent.tokenScope !== "write") agentError(403, "This token is read-only.");
+  if (!can(agent, "agent.submit")) agentError(403, "This account may not submit work. Ask an administrator to give it the agent role.");
+}
+
+function assertAgentCanWrite(agent: SessionUser, access: EngagementAccess, e: Engagement) {
+  assertMaySubmit(agent);
+  if (!access.role) agentError(403, "Only members of the engagement can submit work to it.");
+  if (!OPEN_STATUSES.has(e.status)) agentError(409, `This engagement is ${e.status}: it no longer takes new work.`);
+}
+
+// ---------------------------------------------------------------------------
+// Reads
+
+export async function listEngagementsFor(agent: SessionUser, includeClosed = false) {
+  const where: Prisma.EngagementWhereInput = {
+    ...(can(agent, "engagements.view_all") ? wall(agent) : teamScope(agent)),
+    ...(includeClosed ? {} : { status: { in: [...OPEN_STATUSES] } }),
+  };
+  const rows = await prisma.engagement.findMany({
+    where,
+    orderBy: [{ startDate: "desc" }, { createdAt: "desc" }],
+    take: 200,
+    select: {
+      id: true,
+      code: true,
+      title: true,
+      type: true,
+      status: true,
+      startDate: true,
+      endDate: true,
+      members: { where: { userId: agent.id }, select: { role: true } },
+      systems: { select: { system: { select: { key: true, name: true } } } },
+    },
+  });
+  return rows.map((e) => ({
+    id: e.id,
+    code: e.code,
+    title: e.title,
+    type: e.type,
+    status: e.status,
+    startDate: e.startDate?.toISOString() ?? null,
+    endDate: e.endDate?.toISOString() ?? null,
+    myRole: e.members[0]?.role ?? null,
+    systems: e.systems.map((s) => s.system),
+    acceptsSubmissions: OPEN_STATUSES.has(e.status) && !!e.members[0],
+  }));
+}
+
+export async function engagementBrief(agent: SessionUser, id: string) {
+  const access = await agentEngagement(agent, id);
+  const e = await prisma.engagement.findUniqueOrThrow({
+    where: { id },
+    include: {
+      vendor: { select: { name: true } },
+      scope: { orderBy: [{ order: "asc" }, { createdAt: "asc" }], include: { system: { select: { key: true } } } },
+      systems: { include: { system: { select: { id: true, key: true, name: true, kind: true, url: true, environment: true, criticality: true } } } },
+      members: { include: { user: { select: { name: true, kind: true } } } },
+    },
+  });
+  const [templates, findings, more] = await Promise.all([
+    prisma.findingTemplate.findMany({ where: { archived: false }, orderBy: [{ category: "asc" }, { title: "asc" }], select: { id: true, title: true, category: true, severity: true, cwe: true } }),
+    prisma.finding.findMany({
+      where: { engagementId: id, state: { not: "dismissed" } },
+      orderBy: [{ number: "asc" }, { createdAt: "asc" }],
+      take: 500,
+      select: { id: true, number: true, title: true, severity: true, state: true, source: true, fingerprint: true, affected: true, system: { select: { key: true } } },
+    }),
+    findingFieldsFor(prisma, e.themeId),
+  ]);
+  const scope = (inScope: boolean) => e.scope.filter((s) => s.inScope === inScope).map((s) => ({ kind: s.kind, value: s.value, notes: s.notes, system: s.system?.key ?? null }));
+  return {
+    id: e.id,
+    code: e.code,
+    title: e.title,
+    type: e.type,
+    status: e.status,
+    summary: e.summary,
+    testPeriod: { start: e.startDate?.toISOString() ?? null, end: e.endDate?.toISOString() ?? null },
+    vendor: e.vendor?.name ?? null,
+    myRole: access.role,
+    acceptsSubmissions: OPEN_STATUSES.has(e.status) && !!access.role && can(agent, "agent.submit"),
+    rules: "Test only the in-scope targets, never the out-of-scope ones, and only during the test period. Submitted findings go to triage for a human to review.",
+    scope: { in: scope(true), out: scope(false) },
+    systems: e.systems.map((s) => s.system),
+    team: e.members.map((m) => ({ name: m.user.name, role: m.role, kind: m.user.kind })),
+    templates,
+    findingFields: more.fields.map((f) => ({ key: f.key, label: f.label, type: f.type, ...(f.type === "select" && { options: f.options }), required: f.required, help: f.help })),
+    findings: findings.map((f) => ({
+      id: f.id,
+      ref: f.number ? findingRef(f.number) : null,
+      title: f.title,
+      severity: f.severity,
+      state: f.state,
+      source: f.source,
+      system: f.system?.key ?? null,
+      fingerprint: f.fingerprint,
+      affected: f.affected.slice(0, 20),
+    })),
+  };
+}
+
+export async function agentListFindings(agent: SessionUser, engagementId: string, state?: string) {
+  await agentEngagement(agent, engagementId);
+  const rows = await prisma.finding.findMany({
+    where: { engagementId, ...(state ? { state } : {}) },
+    orderBy: [{ number: "asc" }, { createdAt: "asc" }],
+    take: 1000,
+    select: findingListSelect,
+  });
+  return rows.map((f) => findingListItem(f, "full"));
+}
+
+// ---------------------------------------------------------------------------
+// Writes
+
+/** Evidence rows from agent input; images are stored first (outside any transaction). */
+async function evidenceRows(agent: SessionUser, list: AgentEvidenceInput[], startOrder: number): Promise<Prisma.InboxEvidenceCreateManyItemInput[]> {
+  const rows: Prisma.InboxEvidenceCreateManyItemInput[] = [];
+  for (const [k, ev] of list.entries()) {
+    const base = { caption: ev.caption.trim(), internal: ev.internal, order: startOrder + k };
+    if (ev.kind === "image") {
+      if (!ev.imageBase64) agentError(400, `evidence.${k}.imageBase64: an image needs its data.`);
+      const buf = input(() => decodeAgentImage(ev.imageBase64!));
+      // As evidence: only people who can read the finding get the file.
+      const asset = await storeAsset(buf, { kind: "evidence", originalName: ev.fileName ?? "screenshot", userId: agent.id });
+      rows.push({ ...base, kind: "image", assetId: asset.id });
+    } else if (ev.kind === "http") {
+      if (!ev.request.trim() && !ev.response.trim()) agentError(400, `evidence.${k}: http evidence needs a request or a response.`);
+      rows.push({ ...base, kind: "http", request: ev.request, response: ev.response, body: ev.body });
+    } else {
+      if (!ev.body.trim()) agentError(400, `evidence.${k}.body: text evidence needs a body.`);
+      rows.push({ ...base, kind: "text", body: ev.body });
+    }
+  }
+  return rows;
+}
+
+const by = (agent: SessionUser, rows: Prisma.InboxEvidenceCreateManyItemInput[]): Prisma.EvidenceCreateManyFindingInput[] => rows.map((r) => ({ ...r, createdById: agent.id }));
+
+/** What an agent wrote about a finding, as the columns of one. A template fills in what it left out. */
+function agentWriteUp(body: Omit<AgentFindingInput, "templateId" | "fields">, template: FindingTemplate | null = null) {
+  const cvss = cvssUpdate(body.cvssVector?.trim() || template?.cvssVector || "");
+  const score = "cvssScore" in cvss ? cvss.cvssScore : null;
+  const severity: Severity = body.severity ?? (score != null ? (severityFromScore(score) ?? "medium") : ((template?.severity as Severity | undefined) ?? "medium"));
+  const narrative = Object.fromEntries(NARRATIVE_KEYS.map((k) => [k, input(() => agentNarrative(body[k], k)) ?? (template?.[k] as DocNode | null | undefined) ?? null])) as Record<NarrativeField, DocNode | null>;
+  return {
+    narrative,
+    columns: {
+      ...cvss,
+      ...(Object.fromEntries(NARRATIVE_KEYS.map((k) => [k, narrative[k] ?? undefined])) as Record<NarrativeField, Prisma.InputJsonValue | undefined>),
+      title: body.title,
+      severity,
+      cwe: cleanCwe(body.cwe ?? template?.cwe),
+      owasp: (body.owasp ?? template?.owasp ?? "").trim(),
+      affected: mergeAffectedLists([], body.affected).list,
+      references: httpUrls(body.references.length ? body.references : (template?.references ?? [])),
+    },
+  };
+}
+
+/** The extra fields, by the keys that get_engagement gave. One that doesn't exist is a mistake the agent can fix. */
+function agentFields(defs: FindingField[], sent: AgentFindingInput["fields"] = {}): Record<string, unknown> {
+  const unknown = Object.keys(sent).filter((k) => !defs.some((d) => d.key === k));
+  if (unknown.length) agentError(400, `fields: ${unknown.slice(0, 5).join(", ")} ${unknown.length === 1 ? "isn't a field" : "aren't fields"} of findings here. ${defs.length ? `Use ${defs.map((d) => d.key).join(", ")}.` : "There are none."}`.slice(0, 400));
+  return mergeFields(defs, {}, sent);
+}
+
+async function resolveSystem(engagementId: string, ref: string | undefined): Promise<string | null> {
+  const linked = await prisma.engagementSystem.findMany({ where: { engagementId }, select: { system: { select: { id: true, key: true } } } });
+  if (!ref) return linked.length === 1 ? linked[0]!.system.id : null;
+  const hit = linked.find((l) => l.system.id === ref || l.system.key.toLowerCase() === ref.trim().toLowerCase());
+  if (!hit) agentError(400, `system: "${ref.slice(0, 60)}" isn't part of this engagement. Use one of: ${linked.map((l) => l.system.key).join(", ") || "(none)"}.`);
+  return hit.system.id;
+}
+
+export interface SubmitResult {
+  findingId: string;
+  engagementId: string;
+  merged: boolean;
+  state: string;
+  ref: string | null;
+  addedAffected: number;
+  addedEvidence: number;
+  message: string;
+  audit: AgentAudit;
+}
+
+export async function submitFinding(agent: SessionUser, engagementId: string, body: AgentFindingInput): Promise<SubmitResult> {
+  const access = await agentEngagement(agent, engagementId, true);
+  const e = access.engagement;
+
+  // A repeat sighting: add what's new to the finding that is still being worked on.
+  if (body.fingerprint) {
+    const known = await prisma.finding.findMany({
+      where: { engagementId, fingerprint: body.fingerprint, state: { not: "dismissed" } },
+      orderBy: [{ releasedAt: { sort: "asc", nulls: "first" } }, { createdAt: "asc" }],
+      take: 20,
+      select: { id: true, number: true, state: true, affected: true, releasedAt: true, systemId: true, title: true, _count: { select: { evidence: true } } },
+    });
+    const open = known.find((f) => !f.releasedAt && UNCHECKED_STATES.includes(f.state));
+    const existing = open ?? known[0];
+    if (existing) {
+      const base = { findingId: existing.id, engagementId, merged: true, state: existing.state, ref: existing.number ? findingRef(existing.number) : null };
+      // What a person approved stays as it was when they did.
+      if (!open) {
+        return {
+          ...base,
+          addedAffected: 0,
+          addedEvidence: 0,
+          message: `This issue was already reported and ${existing.releasedAt ? "released to its owners" : "is in review or approved"}; nothing was changed. Log a note if you found it somewhere new.`,
+          audit: { action: "agent_submitted_finding", entityType: "finding", entityId: existing.id, engagementId, findingId: existing.id, systemId: existing.systemId, metadata: { title: existing.title, merged: true, changed: false } },
+        };
+      }
+      const affected = mergeAffectedLists(existing.affected, body.affected);
+      const evidence = await evidenceRows(agent, body.evidence.slice(0, Math.max(0, 50 - existing._count.evidence)), existing._count.evidence);
+      await addToFinding(agent, existing.id, affected.list, evidence);
+      return {
+        ...base,
+        addedAffected: affected.added,
+        addedEvidence: evidence.length,
+        message: `Merged into the existing finding with the same fingerprint: ${affected.added} new affected, ${evidence.length} new evidence.`,
+        audit: { action: "agent_submitted_finding", entityType: "finding", entityId: existing.id, engagementId, findingId: existing.id, systemId: existing.systemId, metadata: { title: existing.title, merged: true, affected: affected.added, evidence: evidence.length } },
+      };
+    }
+  }
+
+  const template = body.templateId ? await prisma.findingTemplate.findFirst({ where: { id: body.templateId, archived: false } }) : null;
+  if (body.templateId && !template) agentError(400, "templateId: no such finding template.");
+
+  const { narrative, columns } = agentWriteUp(body, template);
+  const { severity, affected } = columns;
+  const defs = (await findingFieldsFor(prisma, e.themeId)).fields;
+  const fields = agentFields(defs, body.fields);
+  const empty = emptyFields(defs, fields);
+  const systemId = await resolveSystem(engagementId, body.system);
+  const evidence = await evidenceRows(agent, body.evidence, 0);
+
+  const f = await prisma.finding.create({
+    data: {
+      engagementId,
+      number: null,
+      systemId,
+      ...columns,
+      fields: fields as Prisma.InputJsonObject,
+      plainText: narrativeText(narrative),
+      state: "triage",
+      source: "agent",
+      sourceDetail: agent.name.slice(0, 200),
+      fingerprint: body.fingerprint || null,
+      templateId: template?.id ?? null,
+      createdById: agent.id,
+      lastEditedById: agent.id,
+      ...(evidence.length ? { evidence: { createMany: { data: by(agent, evidence) } } } : {}),
+    },
+    select: { id: true, state: true },
+  });
+  return {
+    findingId: f.id,
+    engagementId,
+    merged: false,
+    state: f.state,
+    ref: null,
+    addedAffected: affected.length,
+    addedEvidence: evidence.length,
+    message: `Submitted to the triage queue of ${e.code}. A tester will review it.${empty.length ? ` Still to be filled in by them: ${empty.map((d) => d.label).join(", ")}. Next time, send it in fields when you know it.` : ""}`,
+    audit: { action: "agent_submitted_finding", entityType: "finding", entityId: f.id, engagementId, findingId: f.id, systemId, metadata: { title: body.title, severity, evidence: evidence.length, affected: affected.length } },
+  };
+}
+
+const CHECKED = "This finding is in review or approved, so nothing can be added. Log a note instead.";
+
+/** Not when a person sent it to review a moment ago. */
+async function addToFinding(agent: SessionUser, id: string, affected: string[], evidence: Prisma.InboxEvidenceCreateManyItemInput[]) {
+  await prisma.$transaction(async (tx) => {
+    const { count } = await tx.finding.updateMany({ where: { id, releasedAt: null, state: { in: UNCHECKED_STATES } }, data: { affected, lastEditedAt: new Date(), lastEditedById: agent.id } });
+    if (!count) agentError(409, CHECKED);
+    if (evidence.length) await tx.evidence.createMany({ data: by(agent, evidence).map((e) => ({ ...e, findingId: id })) });
+  });
+}
+
+export async function addEvidence(agent: SessionUser, findingId: string, body: z.infer<typeof agentEvidenceBatchSchema>) {
+  const f = await prisma.finding.findUnique({ where: { id: findingId }, select: { id: true, engagementId: true, systemId: true, state: true, createdById: true, releasedAt: true, affected: true, title: true, _count: { select: { evidence: true } } } });
+  if (!f) return notFound("That finding");
+  await agentEngagement(agent, f.engagementId, true, "That finding");
+  if (f.releasedAt) agentError(409, "This finding was released to its owners and can't be changed. Log a note instead.");
+  if (f.state === "dismissed") agentError(409, "This finding was dismissed.");
+  if (f.createdById !== agent.id && f.state !== "triage") agentError(403, "You can add evidence only to findings you submitted or ones still in triage.");
+  if (!UNCHECKED_STATES.includes(f.state)) agentError(409, CHECKED);
+  if (f._count.evidence + body.evidence.length > 50) agentError(409, "This finding already has a lot of evidence. Log a note instead.");
+  const affected = mergeAffectedLists(f.affected, body.affected);
+  const evidence = await evidenceRows(agent, body.evidence, f._count.evidence);
+  await addToFinding(agent, f.id, affected.list, evidence);
+  return {
+    findingId: f.id,
+    addedEvidence: evidence.length,
+    addedAffected: affected.added,
+    audit: { action: "agent_added_evidence", entityType: "finding", entityId: f.id, engagementId: f.engagementId, findingId: f.id, systemId: f.systemId, metadata: { title: f.title, evidence: evidence.length, affected: affected.added } } satisfies AgentAudit,
+  };
+}
+
+export async function logNote(agent: SessionUser, engagementId: string, body: z.infer<typeof agentNoteSchema>) {
+  await agentEngagement(agent, engagementId, true);
+  if (body.findingId) {
+    const f = await prisma.finding.findFirst({ where: { id: body.findingId, engagementId }, select: { id: true } });
+    if (!f) agentError(400, "findingId: no such finding in this engagement.");
+  }
+  const note = await prisma.engagementNote.create({ data: { engagementId, authorId: agent.id, kind: "agent_log", body: body.body, findingId: body.findingId ?? null } });
+  return {
+    noteId: note.id,
+    createdAt: note.createdAt.toISOString(),
+    audit: { action: "agent_logged", entityType: "engagement", entityId: engagementId, engagementId, findingId: body.findingId ?? null, metadata: { chars: body.body.length } } satisfies AgentAudit,
+  };
+}
+
+/** Import a scan for an agent: same as the browser upload, after the agent checks. */
+export async function agentImport(agent: SessionUser, engagementId: string, body: z.infer<typeof agentImportSchema>) {
+  await agentEngagement(agent, engagementId, true);
+  if (!can(agent, "imports.run")) agentError(403, "This account may not import scans.");
+  return runImport({ engagementId, user: agent, fileName: body.fileName, text: body.content, tool: body.tool, includeInformational: body.includeInformational });
+}
+
+// ---------------------------------------------------------------------------
+// The shared inbox
+
+export interface ReportResult {
+  reportId: string;
+  merged: boolean;
+  state: string;
+  addedAffected: number;
+  addedEvidence: number;
+  message: string;
+  audit: AgentAudit;
+}
+
+/** Report something without an engagement. The same fingerprint from the same agent is one report. */
+export async function reportToInbox(agent: SessionUser, body: AgentReportInput): Promise<ReportResult> {
+  assertMaySubmit(agent);
+  const { columns } = agentWriteUp(body);
+  const fingerprint = body.fingerprint || null;
+  const audit = (id: string, metadata: Record<string, unknown>): AgentAudit => ({ action: "reported_finding", entityType: "inbox", entityId: id, metadata: { title: body.title, ...metadata } });
+
+  const before = fingerprint ? await prisma.inboxItem.findUnique({ where: { reporterId_fingerprint: { reporterId: agent.id, fingerprint } }, include: { _count: { select: { evidence: true } } } }) : null;
+  if (before) {
+    const same = { reportId: before.id, merged: true, state: before.state };
+    const unchanged = (message: string): ReportResult => ({ ...same, addedAffected: 0, addedEvidence: 0, message, audit: audit(before.id, { merged: true, changed: false }) });
+    if (before.state === "dismissed") return unchanged(`You reported this before and it was dismissed${before.reason ? `: ${before.reason}` : "."} Nothing was changed.`);
+    if (before.state === "accepted") return unchanged("You reported this before and it was accepted. Nothing was changed.");
+    const affected = mergeAffectedLists(before.affected, body.affected);
+    const evidence = await evidenceRows(agent, body.evidence.slice(0, Math.max(0, INBOX_EVIDENCE_MAX - before._count.evidence)), before._count.evidence);
+    const added = await prisma.$transaction(async (tx) => {
+      // Not when somebody sorted it a moment ago: what is added then would be lost.
+      const { count } = await tx.inboxItem.updateMany({ where: { id: before.id, state: "waiting" }, data: { affected: affected.list } });
+      if (count && evidence.length) await tx.inboxEvidence.createMany({ data: evidence.map((e) => ({ ...e, itemId: before.id })) });
+      return count > 0;
+    });
+    if (!added) agentError(409, "Somebody just sorted this report. Send it again to see what came of it.");
+    return { ...same, addedAffected: affected.added, addedEvidence: evidence.length, message: `Added to your report with the same fingerprint: ${affected.added} new affected, ${evidence.length} new evidence.`, audit: audit(before.id, { merged: true, affected: affected.added, evidence: evidence.length }) };
+  }
+
+  await assertRoomInInbox(agent.id);
+  const wanted = body.system?.trim();
+  const system = wanted ? await prisma.system.findFirst({ where: { archived: false, OR: [{ id: wanted }, { key: { equals: wanted, mode: "insensitive" } }, { name: { equals: wanted, mode: "insensitive" } }] }, select: { id: true } }) : null;
+  const evidence = await evidenceRows(agent, body.evidence, 0);
+  const item = await prisma.inboxItem
+    .create({
+      data: {
+        ...columns,
+        // A system nobody knows by that name is still a lead for whoever sorts it.
+        hint: [wanted && !system ? `System: ${wanted}` : "", body.hint ?? ""].filter(Boolean).join("\n"),
+        systemId: system?.id ?? null,
+        source: "agent",
+        fingerprint,
+        reporterId: agent.id,
+        ...(evidence.length ? { evidence: { createMany: { data: evidence } } } : {}),
+      },
+      select: { id: true, state: true },
+    })
+    .catch((e: { code?: string }) => {
+      if (e.code === "P2002") agentError(409, "You are sending the same report twice at once. Send it again to add to it.");
+      throw e;
+    });
+  return {
+    reportId: item.id,
+    merged: false,
+    state: item.state,
+    addedAffected: columns.affected.length,
+    addedEvidence: evidence.length,
+    message: "In the shared inbox. A person will give it an engagement and a system, or dismiss it.",
+    audit: audit(item.id, { severity: columns.severity, evidence: evidence.length, affected: columns.affected.length }),
+  };
+}
+
+export async function listReportsOf(agent: SessionUser, state?: string) {
+  const rows = await prisma.inboxItem.findMany({ where: { reporterId: agent.id, ...(state ? { state } : {}) }, orderBy: { createdAt: "desc" }, take: 500, select: { ...inboxListSelect, fingerprint: true } });
+  // The finding only when the agent is on its engagement.
+  const outcomes = await inboxOutcomes(agent, rows.map((r) => r.findingId));
+  return rows.map((r) => {
+    const { id, title, severity, reason, createdAt, decidedAt, finding } = inboxListItem(r, outcomes);
+    return { id, title, severity, state: r.state, fingerprint: r.fingerprint, reason, createdAt, decidedAt, finding: finding && { id: finding.id, ref: finding.ref, engagementId: finding.engagementId } };
+  });
+}

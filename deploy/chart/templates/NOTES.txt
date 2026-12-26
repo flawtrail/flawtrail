@@ -1,0 +1,43 @@
+{{- $name := include "flawtrail.fullname" . -}}
+{{- $kubectl := printf "kubectl -n %s" .Release.Namespace -}}
+Wait until everything runs. The first time, that takes a few minutes:
+
+  {{ $kubectl }} rollout status deploy/{{ $name }}-worker
+
+The address and one-time password of the first administrator. Sign in right away:
+until then, anyone who can read this log can use it.
+
+  {{ $kubectl }} logs deploy/{{ $name }}-web -c setup
+
+{{ if or .Values.ingress.enabled .Values.httpRoute.enabled -}}
+Then open {{ .Values.origin | default .Values.ingress.host | default (first .Values.httpRoute.hostnames) | default "the app" }}
+{{- else -}}
+Then open http://localhost:3000 while this runs:
+
+  {{ $kubectl }} port-forward service/{{ $name }}-web 3000
+{{- end }}
+
+Keep a copy of SECRETS_KEY somewhere safe. Without it, every upload and every
+backup is lost:
+
+  {{ $kubectl }} get secret {{ .Values.secrets.existingSecret }} -o go-template='{{ "{{.data.SECRETS_KEY | base64decode}}" }}'
+{{- if or .Values.ingress.enabled .Values.httpRoute.enabled }}
+{{- if not .Values.origin }}
+
+origin isn't set. Email, passkeys and sign-in providers don't work without it.
+{{- end }}
+{{- if not .Values.trustProxy }}
+
+trustProxy isn't set. Everyone then looks like one address, and a few wrong
+passwords from anyone keep all of you out for a while.
+{{- end }}
+{{- end }}
+{{- if and (gt (int .Values.web.replicas) 1) (include "flawtrail.tied" (dict "root" $ "data" true)) }}
+
+The uploads are in a volume that only one node can have, so all web servers run
+on that node, and stop with it. See "When a node fails" in the guide.
+{{- end }}
+{{- if eq .Values.backup.type "none" }}
+
+There are no backups yet. See backup in the values.
+{{- end }}

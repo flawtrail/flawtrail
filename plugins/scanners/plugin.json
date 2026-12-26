@@ -1,0 +1,47 @@
+{
+  "id": "scanners",
+  "name": "More scanners",
+  "version": "1.0.3",
+  "api": 1,
+  "description": "Imports results from Nmap, testssl.sh and OpenVAS / Greenbone into triage.",
+  "publisher": "Flawtrail",
+  "license": "MIT",
+  "source": "https://github.com/flawtrail/flawtrail/tree/main/plugins/scanners",
+  "icon": "radar",
+  "category": "scanners",
+  "importers": [
+    {
+      "id": "nmap",
+      "label": "Nmap",
+      "accepts": "Nmap results as XML (-oX scan.xml), best with -sV and scripts",
+      "extensions": [".xml"],
+      "detect": { "root": ["nmaprun"] }
+    },
+    {
+      "id": "testssl",
+      "label": "testssl.sh",
+      "accepts": "testssl.sh results as JSON (--jsonfile or --jsonfile-pretty)",
+      "extensions": [".json"],
+      "detect": {
+        "contains": [
+          "\"id\"           : \"",
+          "\"Invocation\"  : \"",
+          "\"Invocation\": \"testssl",
+          "\"id\": \"SSLv2\"",
+          "\"id\": \"TLS1_2\"",
+          "\"id\": \"cert_",
+          "\"id\":\"SSLv2\"",
+          "\"id\":\"TLS1_2\"",
+          "\"id\":\"cert_"
+        ]
+      }
+    },
+    {
+      "id": "openvas",
+      "label": "OpenVAS / Greenbone",
+      "accepts": "An OpenVAS or Greenbone report as XML, from the web page or from GMP (get_reports)",
+      "extensions": [".xml"],
+      "detect": { "root": ["get_reports_response"], "contains": ["<gmp>", "<scan_run_status>"] }
+    }
+  ]
+}

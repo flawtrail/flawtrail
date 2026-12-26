@@ -1,0 +1,7 @@
+# What scripts/scan-images.mjs passes over in the images of LanguageTool and PostgreSQL,
+# and why. LanguageTool reads text from the app, on a network it shares with nothing else.
+vulnerabilities:
+  - id: CVE-2026-124747
+    statement: BusyBox, when wget resumes a download over FTP. LanguageTool uses wget for its health check, over HTTP, with itself. PostgreSQL never does.
+  - id: CVE-2026-40984
+    statement: Micrometer, when it measures a web server. LanguageTool only counts its own rules with it.

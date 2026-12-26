@@ -1,0 +1,4 @@
+# Prisma keeps a checksum of every migration, so they are the same bytes everywhere.
+packages/db/prisma/migrations/** text eol=lf
+*.sh text eol=lf
+*.png binary

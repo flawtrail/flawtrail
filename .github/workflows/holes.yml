@@ -1,0 +1,22 @@
+# New holes are found in old versions. Once a week this looks at everything again: what
+# an installation runs, built today, and the packages it is made of.
+name: Known holes
+on:
+  schedule: [{ cron: "23 5 * * 1" }]
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  look:
+    name: Images and packages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: corepack enable
+      - run: pnpm audit
+      - run: IMAGES=local VERSION=0.0.0 docker buildx bake -f docker-bake.hcl --load
+      - run: docker builder prune -af > /dev/null # or the disk is full
+      - run: node scripts/scan-images.mjs local 0.0.0 --monitoring

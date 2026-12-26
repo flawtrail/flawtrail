@@ -1,0 +1,44 @@
+{
+  "name": "@flawtrail/plugin-kit",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Build, check and test plugins for Flawtrail.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./package": "./src/package.ts",
+    "./permissions": "./src/permissions.ts",
+    "./icon": "./src/icon.ts",
+    "./levels": "./src/levels.ts",
+    "./theme": "./src/theme.ts",
+    "./catalog": "./src/catalog.ts",
+    "./trust": "./src/trust.ts",
+    "./sandbox": "./src/sandbox/index.ts",
+    "./limits": "./src/sandbox/limits.ts",
+    "./protocol": "./src/sandbox/protocol.ts",
+    "./view": "./src/view/index.ts",
+    "./view/document": "./src/view/document.ts",
+    "./build": "./src/build.ts",
+    "./testing": "./src/testing.ts"
+  },
+  "bin": {
+    "flawtrail-plugin": "./src/cli.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@jitl/quickjs-wasmfile-release-sync": "0.32.0",
+    "esbuild": "^0.28.0",
+    "fast-xml-parser": "^5.12.1",
+    "quickjs-emscripten-core": "0.32.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.1",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  }
+}

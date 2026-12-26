@@ -1,0 +1,69 @@
+{{- if .Values.postgresql.enabled }}
+{{- $part := dict "root" $ "name" "postgresql" "values" .Values.postgresql "user" 70 }}
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  {{- include "flawtrail.metadata" $part | nindent 2 }}
+spec:
+  replicas: 1
+  serviceName: {{ include "flawtrail.fullname" . }}-postgresql
+  selector:
+    matchLabels:
+      {{- include "flawtrail.selector" $part | nindent 6 }}
+  template:
+    metadata:
+      {{- include "flawtrail.podMetadata" $part | nindent 6 }}
+    spec:
+      {{- include "flawtrail.pod" $part | nindent 6 }}
+      terminationGracePeriodSeconds: 60
+      containers:
+        - name: postgresql
+          image: {{ .Values.postgresql.image }}
+          env:
+            - { name: POSTGRES_USER, value: flawtrail }
+            - { name: POSTGRES_DB, value: flawtrail }
+            {{- include "flawtrail.secretEnv" (dict "root" $ "keys" (list "POSTGRES_PASSWORD")) | trim | nindent 12 }}
+          ports:
+            - { name: postgresql, containerPort: 5432 }
+          # Not by its socket: that also answers while it is still being set up.
+          startupProbe:
+            exec: &ready { command: [pg_isready, -h, 127.0.0.1, -U, flawtrail] }
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 120
+          # No livenessProbe: stopping a database that is repairing itself makes it worse.
+          readinessProbe:
+            exec: *ready
+            periodSeconds: 5
+            timeoutSeconds: 3
+          {{- include "flawtrail.locked" . | nindent 10 }}
+          resources:
+            {{- toYaml .Values.postgresql.resources | nindent 12 }}
+          volumeMounts:
+            # Each major version keeps its files in a folder of its own in here.
+            - { name: data, mountPath: /var/lib/postgresql }
+            - { name: run, mountPath: /var/run/postgresql }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - { name: run, emptyDir: {} }
+        - { name: tmp, emptyDir: {} }
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        {{- with .Values.postgresql.volume.storageClass }}
+        storageClassName: {{ . }}
+        {{- end }}
+        resources: { requests: { storage: {{ .Values.postgresql.volume.size }} } }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  {{- include "flawtrail.metadata" $part | nindent 2 }}
+spec:
+  selector:
+    {{- include "flawtrail.selector" $part | nindent 4 }}
+  ports:
+    - { name: postgresql, port: 5432, targetPort: postgresql }
+{{- end }}

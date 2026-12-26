@@ -1,0 +1,75 @@
+# A small Grafana to look at how the app is doing, on this machine only. For trying
+# it out, and for development: it keeps nothing when it is removed, and anyone on
+# this machine is an administrator in it. docs/MONITORING.md
+#
+#   docker compose -f docker-compose.monitoring.yml up -d      # beside pnpm dev
+#   docker compose -f docker-compose.yml -f docker-compose.monitoring.yml --profile app up -d
+#
+# Grafana is on http://localhost:3030, with the dashboard "Flawtrail".
+# In .env, beside pnpm dev:       OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318
+#          when both are Docker:  OTEL_EXPORTER_OTLP_ENDPOINT=http://collector:4318
+
+services:
+  # Takes everything on one address and passes it on.
+  collector:
+    image: grafana/alloy:v1.23.0@sha256:b209f37fad4426ba7ce4bc9911a5b4db3d369502543558845c7d3699fd48fb74
+    command: ["run", "--disable-reporting", "/etc/alloy/config.alloy"]
+    configs: [{ source: collector, target: /etc/alloy/config.alloy }]
+    ports: ["127.0.0.1:${OTLP_PORT:-4318}:4318"]
+
+  prometheus:
+    image: prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--web.enable-otlp-receiver"]
+    configs: [{ source: prometheus, target: /etc/prometheus/prometheus.yml }]
+
+  tempo:
+    image: grafana/tempo:3.1.2@sha256:9864b014568ad47fb5e8aab0a7b177c93fd4c0de73d80b2d7375a17cf0b0a731
+    command: ["-config.file=/etc/tempo.yaml"]
+    configs: [{ source: tempo, target: /etc/tempo.yaml }]
+
+  grafana:
+    image: grafana/grafana:13.4.1@sha256:5733544633c2af3000acf7cb689848aaa9a87f8562d15e3f27b3f0f1341263a7
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /dashboards/flawtrail.json
+    configs:
+      - { source: datasources, target: /etc/grafana/provisioning/datasources/monitoring.yaml }
+      - { source: dashboards, target: /etc/grafana/provisioning/dashboards/monitoring.yaml }
+    volumes: ["./deploy/chart/dashboards:/dashboards:ro"]
+    ports: ["127.0.0.1:${GRAFANA_PORT:-3030}:3000"]
+
+configs:
+  collector:
+    content: |
+      otelcol.receiver.otlp "in" {
+        http { endpoint = "0.0.0.0:4318" }
+        output {
+          metrics = [otelcol.exporter.otlphttp.metrics.input]
+          traces  = [otelcol.exporter.otlphttp.traces.input]
+        }
+      }
+      otelcol.exporter.otlphttp "metrics" { client { endpoint = "http://prometheus:9090/api/v1/otlp" } }
+      otelcol.exporter.otlphttp "traces" { client { endpoint = "http://tempo:4318" } }
+  prometheus:
+    content: |
+      global: { scrape_interval: 60s }
+  tempo:
+    content: |
+      server: { http_listen_port: 3200 }
+      distributor: { receivers: { otlp: { protocols: { http: { endpoint: "0.0.0.0:4318" } } } } }
+      storage: { trace: { backend: local, local: { path: /var/tempo/blocks }, wal: { path: /var/tempo/wal } } }
+  datasources:
+    content: |
+      apiVersion: 1
+      datasources:
+        - { name: Prometheus, uid: prometheus, type: prometheus, url: "http://prometheus:9090", isDefault: true, jsonData: { timeInterval: 60s } }
+        - { name: Tempo, uid: tempo, type: tempo, url: "http://tempo:3200" }
+  dashboards:
+    content: |
+      apiVersion: 1
+      providers:
+        - { name: monitoring, type: file, options: { path: /dashboards } }
