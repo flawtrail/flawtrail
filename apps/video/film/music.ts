@@ -1,4 +1,4 @@
-import { BEAT, BEATS, CLICKS, FPS, PAGES_FROM, beatOf, from } from "./time.ts";
+import { BEAT, BEATS, CLICKS, FPS, PAGES_FROM, PILE, SWEPT, beatOf, from } from "./time.ts";
 
 // The music, written out and played by this file: no recordings, so nobody has to be asked
 // and everybody can change it. It is made for the cut: one beat is exactly BEAT frames, and
@@ -140,7 +140,7 @@ function powerDown(at: number, lasts: number) {
 /* The notes. Four bars that go round: F minor, D flat, A flat, E flat. They begin again with the report, after half a bar of drums. */
 
 const CHORDS = [[41, 56, 60, 65, 68], [37, 56, 61, 65, 68], [44, 56, 60, 63, 68], [39, 55, 58, 63, 67]];
-const chordAt = (beat: number) => CHORDS[Math.floor((beat < from("report") ? beat : beat - from("report")) / 4) % 4]!;
+const chordAt = (beat: number) => CHORDS[Math.floor((beat - from(beat < from("report") ? "agent" : "report")) / 4) % 4]!;
 
 function bass(at: number, note: number, lasts: number, bright: number, gain = 1) {
   const [one, two, f] = [saw(hz(note)), saw(hz(note) * 1.006), filter()];
@@ -189,6 +189,19 @@ function click(at: number, gain = 1) {
   put(drums, at, 0.12, 0.8 * gain, (t) => f(noise(), 3400, 2.5).band * (Math.exp(-t * 900) + (t > 0.055 ? 0.5 * Math.exp(-(t - 0.055) * 900) : 0)));
 }
 
+/** Somebody saves it once more. */
+function saved(at: number, note: number, gain = 1) {
+  click(at, 1.1 * gain);
+  const [a, f] = [saw(hz(note)), filter()];
+  put(synths, at, 0.5, 0.38 * gain, (t) => f(a(), 300 + 3600 * Math.exp(-t * 26), 1.4).low * Math.exp(-t * 11) * Math.min(1, t * 900));
+}
+/** Paper that goes off the table. */
+function whoosh(at: number, lasts: number, gain = 1) {
+  const f = filter();
+  const whole = (lasts * Q) / RATE;
+  put(synths, at, lasts, 0.6 * gain, (t) => f(noise(), 700 + 5200 * (t / whole), 1.1).band * Math.sin(Math.PI * (t / whole) ** 0.6));
+}
+
 /* The piece */
 
 const every = (from: number, to: number, by: number, play: (at: number, n: number) => void) => {
@@ -215,19 +228,28 @@ function roll(from: number, to: number) {
 }
 
 function play() {
-  const [triage, report, owner, retest] = [from("triage"), from("report"), from("owner"), from("retest")];
-  const [fixed, recap, ending] = [from("fixed"), from("recap"), from("ending")];
+  const [agent, triage, report, owner, retest] = [from("agent"), from("triage"), from("report"), from("owner"), from("retest")];
+  const [fixed, recap, nomore, ending] = [from("fixed"), from("recap"), from("nomore"), from("ending")];
+
+  // One file, and one more, and one more: up the scale, and faster. Then off the table.
+  PILE.forEach(([at], i) => saved(at, [65, 68, 70, 72, 75, 77, 80, 82][i]!, 0.8 + i * 0.05));
+  every(0, SWEPT.selected, 1, (at) => kick(at, 0.75));
+  every(0, SWEPT.selected, 0.25, (at, n) => hat(at, [0.5, 0.25, 0.4, 0.25][n % 4]));
+  every(1, SWEPT.selected, 0.25, (at, n) => bass(at, 41, 0.22, 0.25 + n * 0.06, 0.6));
+  roll(2, SWEPT.selected);
+  saved(SWEPT.selected, 89, 1.1);
+  whoosh(SWEPT.gone, 0.45);
 
   // Four doors stay shut, the fifth doesn't, and the power goes.
-  every(0, 4, 1, (at) => { kick(at); denied(at); });
-  every(0, 4, 0.25, (at, n) => hat(at, 0.3 + n * 0.04));
-  every(3.5, 4, 0.125, (at, n) => snare(at, 0.5 + n * 0.12));
+  every(agent, agent + 4, 1, (at) => { kick(at); denied(at); });
+  every(agent, agent + 4, 0.25, (at, n) => hat(at, 0.3 + n * 0.04));
+  every(agent + 3.5, agent + 4, 0.125, (at, n) => snare(at, 0.5 + n * 0.12));
   // What is heard is the power that goes, more than the blow.
-  impact(4, 0.6);
-  crash(4, 0.5);
-  chord(4, [41, 53, 56, 60, 65], 2, 2800, 0.65, 2.6, 0.8);
-  powerDown(4.25, 2.5);
-  riser(5.5, triage);
+  impact(agent + 4, 0.6);
+  crash(agent + 4, 0.5);
+  chord(agent + 4, [41, 53, 56, 60, 65], 2, 2800, 0.65, 2.6, 0.8);
+  powerDown(agent + 4.25, 2.5);
+  riser(agent + 5.5, triage);
   every(triage - 1, triage, 0.25, (at, n) => snare(at, 0.4 + n * 0.15));
 
   // The last two beats before the report are only drums.
@@ -266,11 +288,21 @@ function play() {
 
   // Five lines, each on a beat and higher than the one before.
   crash(recap);
-  groove(recap, ending, { bright: 1.3, claps: true, arp: 0.9 });
+  groove(recap, nomore, { bright: 1.3, claps: true, arp: 0.9 });
   [[41, 53, 56, 60], [44, 56, 60, 63], [46, 58, 61, 65], [48, 60, 63, 68], [51, 63, 67, 70]].forEach((notes, i) => chord(recap + i, notes, i < 4 ? 0.9 : 2, 6000, 1.25, i < 4 ? 5 : 2, 0.6));
   crash(recap + 4, 0.8);
-  every(ending - 2, ending, 0.25, (at, n) => snare(at, 0.3 + n * 0.08));
-  riser(recap + 2, ending);
+  roll(nomore - 1, nomore);
+  riser(recap + 2, nomore);
+
+  // The drums stop for the file that nobody needs, and the line through it.
+  impact(nomore, 0.6);
+  kick(nomore);
+  chord(nomore, [37, 53, 56, 61], 1.4, 2400, 0.8, 2.2, 0.6);
+  saved(nomore + 0.5, 84);
+  kick(nomore + 1, 0.8);
+  whoosh(nomore + 1, 0.3, 0.7);
+  riser(nomore, ending, 0.8);
+  every(ending - 0.5, ending, 0.125, (at, n) => snare(at, 0.5 + n * 0.12));
 
   // The dot of the logo: found, being fixed, fixed.
   impact(ending, 0.8);

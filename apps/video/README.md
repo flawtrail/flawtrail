@@ -1,7 +1,8 @@
 # The product film
 
-One finding in 31 seconds: an agent finds it, a human verifies it, the team reports it, the
-owner fixes it and a tester confirms it. It is filmed in the app itself, with the example data
+One finding in 34 seconds: an agent finds it, a human verifies it, the team reports it, the
+owner fixes it and a tester confirms it. Before that comes a night with a report in Word, as
+most people know it. The rest is filmed in the app itself, with the example data
 anybody gets, so what it shows is what there is. Nobody speaks: the words are on the screen,
 and there is music under it. Here are also the picture people see when they share a link, and
 those for the networks in [`brand/social`](../../brand/README.md).
@@ -50,7 +51,8 @@ instead of blinking.
 | `record/story.ts` | The shots: who does what |
 | `film/time.ts` | What is seen on which beat, and the words. The website reads it too. |
 | `film/Film.vue` | Plays the shots, with the camera, the pointer and the cards |
-| `film/Request.vue` | What the agent tried, the only thing that isn't from the app |
+| `film/Request.vue` | What the agent tried. With the pile of files, the only thing that isn't from the app |
+| `film/DocxFile.vue` | One of the files in the pile |
 | `film/music.ts` | The music, written and played in code |
 | `film/pictures.ts` | The pictures and the size each network wants |
 | `src/` | The bit of React that tells Vue which frame it is: Remotion speaks React. |

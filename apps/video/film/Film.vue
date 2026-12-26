@@ -2,9 +2,10 @@
 import { SITE } from "#about";
 import { ProductMark } from "@flawtrail/ui";
 import { computed, ref, shallowRef } from "vue";
+import DocxFile from "./DocxFile.vue";
 import Request from "./Request.vue";
 import { APP_FPS, VIEW, type Recorded } from "./shot";
-import { ACTS, BEAT, CUTS, PAGES_FROM, STEPS, WIDTH, HEIGHT as WHOLE, endOf, secondAt, type Cut, type ShotName } from "./time";
+import { ACTS, BEAT, CUTS, PAGES_FROM, PILE, STEPS, SWEPT, WIDTH, HEIGHT as WHOLE, endOf, secondAt, type Cut, type ShotName } from "./time";
 
 // Plays what was filmed in the app (record/), with a camera, a pointer and the words.
 // Everything follows from the number of the frame, and is counted in beats.
@@ -37,6 +38,10 @@ const cards = computed(() => ACTS.filter((a) => a.words && beat.value >= a.from 
   return { ...a, height: beat.value < a.from ? WHOLE * up : mix(WHOLE, UNDER, down), docked: down > 0.5, landed: beat.value >= a.from, says: a.words!.findLast(([b]) => beat.value >= b) };
 }));
 const COLOURS = { night: "bg-[#1c1d38] text-white", violet: "bg-[#5a3fd6] text-white", red: "bg-[#cf3a30] text-white", amber: "bg-[#f3b341] text-[#1c1d38]", green: "bg-[#0b7d57] text-white" };
+
+/** Each was put down in a hurry. */
+const TILT = [-0.6, 0.5, -0.4, 0.7, -0.6, 0.4, -0.7, 0.5];
+const swept = (i: number) => part(SWEPT.gone + i * 0.012, 0.22) ** 2;
 
 /* What was filmed */
 
@@ -126,7 +131,14 @@ defineExpose({ prepare, paint });
 
 <template>
   <div ref="film" class="film">
-    <Request v-if="act.name === 'agent'" :beat="beat" />
+    <div v-if="act.name === 'pile'" class="absolute inset-0 grid content-center justify-items-center gap-[22px] bg-[#e4e6f3] text-[#1c1d38]">
+      <div v-for="([b, name, time], i) in PILE" :key="name" class="flex h-[104px] w-[1560px] items-center rounded-[14px] px-[40px] text-[58px]" :class="[beat < b && 'invisible', beat >= SWEPT.selected ? COLOURS.violet : 'bg-white']" :style="{ transform: `translateX(${(i % 2 ? 1 : -1) * 1900 * swept(i)}px) rotate(${TILT[i]}deg) scale(${lands(b, 0.22)})` }">
+        <DocxFile :name="name" />
+        <span class="ml-auto font-medium tabular-nums opacity-65">{{ time }}</span>
+      </div>
+    </div>
+
+    <Request v-if="act.name === 'agent'" :beat="beat - act.from" />
     <canvas v-show="cut" ref="canvas" :width="WIDTH" :height="HEIGHT" class="absolute top-0 left-0" />
     <svg v-if="pointer" width="22" height="26" viewBox="0 0 22 26" class="film-hand" :style="{ transform: `translate(${pointer.x}px, ${pointer.y}px) scale(${pointer.size})` }"><path d="M1 1v19l5-4.6 3.4 8 3.6-1.5-3.4-7.9H17z" fill="#1b1f33" stroke="#fff" stroke-width="1.5" stroke-linejoin="round" /></svg>
 
@@ -147,6 +159,13 @@ defineExpose({ prepare, paint });
         <span class="film-big ml-[72px] origin-left text-[140px] text-white" :style="{ transform: `scale(${lands(act.from + i)})` }">{{ s.title }}.</span>
       </li>
     </ol>
+
+    <div v-if="act.name === 'nomore'" class="absolute inset-0 grid content-center gap-[64px] bg-[#1c1d38] px-[150px] text-white">
+      <p class="film-big origin-left text-[250px]" :style="{ transform: `scale(${lands(act.from)})` }">No more</p>
+      <div class="flex h-[232px] w-[1420px] items-center rounded-[24px] bg-white px-[56px] text-[104px] text-[#1c1d38]" :class="beat < act.from + 0.5 && 'invisible'" :style="{ transform: `scale(${lands(act.from + 0.5)})` }">
+        <DocxFile name="report_final_FINAL.docx"><span class="absolute top-1/2 -left-[2%] h-[16px] origin-left -rotate-2 rounded-full bg-[#e5484d]" :style="{ width: `${104 * dash(part(act.from + 1, 0.3))}%` }" /></DocxFile>
+      </div>
+    </div>
 
     <div v-if="act.name === 'ending'" class="absolute inset-0 text-center">
       <div class="absolute inset-x-0 top-0 grid h-[700px] place-content-center justify-items-center">

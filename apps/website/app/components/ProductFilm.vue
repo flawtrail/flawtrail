@@ -7,7 +7,7 @@ import { FILM_IN_NORWEGIAN } from "#site/texts/film";
 const seconds = Math.floor(FRAMES / FPS);
 const say = useSay();
 const chapters = SCENES.flatMap((s) => {
-  if (!s.title || s.name === "ending") return [];
+  if (!s.title || s.name === "nomore" || s.name === "ending") return [];
   const [title, text] = FILM_IN_NORWEGIAN[s.name];
   return [{ at: s.at, title: say(s.title, title), text: say(s.line, text) }];
 });
