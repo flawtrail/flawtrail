@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Button, Checkbox, ErrorText, Field, Icon, Notice, Segmented, Select, TextField } from "@flawtrail/ui";
-import { useEventListener, useMounted } from "@vueuse/core";
+import { useDocumentVisibility, useEventListener, useMounted, useWindowFocus } from "@vueuse/core";
 
 // An app wants to connect to /api/mcp and sent somebody here. They choose what
 // it reaches and press Allow, and the browser takes the answer back to the app.
@@ -10,8 +10,8 @@ definePageMeta({ layout: "bare" });
 useHead({ title: "Connect an app" });
 
 const route = useRoute();
-const { me, user } = useMe();
-const { data, error } = await useFetch("/api/oauth/authorize", { query: route.query });
+const { me, user, can } = useMe();
+const { data, error, refresh } = await useFetch("/api/oauth/authorize", { query: route.query });
 
 const ask = computed(() => (data.value?.state === "ask" ? data.value : null));
 const app = computed(() => (data.value && data.value.state !== "wrong" ? data.value.app : null));
@@ -43,6 +43,16 @@ const DAYS = [
 // signed in a while ago says again that it is them.
 const needs = ref(ask.value?.needs ?? "");
 const password = ref("");
+
+// In a new installation there is no engagement yet. They make one in another tab, and
+// find it here when they come back.
+const visible = useDocumentVisibility();
+const focused = useWindowFocus();
+watch([visible, focused], async () => {
+  if (visible.value !== "visible" || !ask.value || ask.value.engagements.length) return;
+  await refresh();
+  needs.value = ask.value?.needs ?? "";
+});
 
 const ready = useMounted();
 const busy = ref<"allow" | "refuse" | null>(null);
@@ -119,7 +129,7 @@ async function signInAgain() {
           />
           <p v-if="!shown.length" class="px-3.5 py-3 text-sm text-muted">No engagement matches.</p>
         </div>
-        <p v-if="keptAway" class="mt-1.5 text-xs text-muted">{{ keptAway }}</p>
+        <p class="mt-1.5 text-xs text-muted">{{ keptAway }} To add one later, connect the app again.</p>
       </fieldset>
       <div>
         <Field label="What it can do">
@@ -129,7 +139,7 @@ async function signInAgain() {
           <li class="flex gap-2"><Icon name="eye" :size="15" class="mt-0.5 shrink-0 text-muted" />It reads their scope, team and findings, drafts too. That goes to whoever runs the app.</li>
           <li v-if="scope === 'write'" class="flex gap-2"><Icon name="inbox" :size="15" class="mt-0.5 shrink-0 text-muted" />What it submits waits in triage until a person accepts it. It works as an agent, not as you.</li>
           <li v-if="scope === 'write' && ask.withTools.length" class="flex gap-2"><Icon name="blocks" :size="15" class="mt-0.5 shrink-0 text-muted" />It can also use what {{ listed(ask.withTools) }} {{ ask.withTools.length === 1 ? "has" : "have" }} for agents. What those would send somewhere else waits until a person says yes.</li>
-          <li v-else class="flex gap-2"><Icon name="lock" :size="15" class="mt-0.5 shrink-0 text-muted" />It can't submit or change anything.</li>
+          <li v-if="scope === 'read'" class="flex gap-2"><Icon name="lock" :size="15" class="mt-0.5 shrink-0 text-muted" />It can't submit or change anything.</li>
         </ul>
       </div>
       <Select v-model="days" label="Ends" :options="DAYS" help="Or earlier, when you end it under Your account or can no longer write in the engagement." />
@@ -142,8 +152,16 @@ async function signInAgain() {
       <p v-if="ready && !chosen.length" class="-mt-2 text-center text-xs text-muted">Choose at least one engagement to allow it.</p>
     </form>
     <template v-else>
-      <p class="mt-6 text-sm text-ink-2">There is nothing it could reach. {{ keptAway || "You aren't on an open engagement where you can write." }}</p>
-      <Button as="a" :href="ask.back" variant="secondary" size="md" class="mt-4 h-11 w-full justify-center text-base">Back to the app</Button>
+      <p class="mt-6 text-sm text-ink-2">
+        An app works inside engagements, and there is none it could reach.
+        <template v-if="keptAway">{{ keptAway }}</template>
+        <template v-else-if="can('engagements.manage')">Make one, and come back to this page.</template>
+        <template v-else>Ask the lead of an open one to add you to its team, and come back to this page.</template>
+      </p>
+      <div class="mt-4 flex flex-col gap-2">
+        <Button v-if="!keptAway && can('engagements.manage')" as="a" href="/engagements?new=1" target="_blank" variant="primary" size="md" icon="plus" class="h-11 w-full justify-center text-base">New engagement</Button>
+        <Button as="a" :href="ask.back" variant="secondary" size="md" class="h-11 w-full justify-center text-base">Back to the app</Button>
+      </div>
     </template>
   </SignInFrame>
 

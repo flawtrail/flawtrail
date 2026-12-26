@@ -23,7 +23,8 @@ goes before a new bug.
 ## Before you test
 
 1. `list_engagements`, and the one for this programme. If there is none, ask the user to
-   make it. If it isn't tied to a programme yet, `bounty_connect_programme`.
+   make it, and then to choose *Authenticate* under `/mcp` again and tick it too: you only
+   reach the engagements they ticked. If it isn't tied to a programme yet, `bounty_connect_programme`.
 2. `bounty_programme`: scope, what is out of scope, what they don't want, rewards and news.
    Read all of it, each time you come back after a while. Programmes change their rules.
 3. `list_findings` and `bounty_list_reports`: what is known already.

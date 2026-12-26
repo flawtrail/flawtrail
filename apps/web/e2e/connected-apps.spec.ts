@@ -53,8 +53,8 @@ test.afterEach(async () => {
 
 const letEverybody = (connectApps: boolean) => prisma.orgSettings.update({ where: { id: "org" }, data: { connectApps } });
 
-/** Somebody who tests in the first two of the three engagements. */
-async function newPerson(data: { role?: string; totpSecret?: string } = {}): Promise<Person> {
+/** Somebody who tests in the first two of the three engagements, or in none. */
+async function newPerson(data: { role?: string; totpSecret?: string; nowhere?: boolean } = {}): Promise<Person> {
   const password = randomBytes(18).toString("base64url");
   const role = await prisma.role.findUniqueOrThrow({ where: { key: data.role ?? "pentester" } });
   const user = await prisma.user.create({
@@ -64,7 +64,7 @@ async function newPerson(data: { role?: string; totpSecret?: string } = {}): Pro
       roleId: role.id,
       passwordHash: await hashPassword(password),
       ...(data.totpSecret && { totpSecret: encryptSecret(data.totpSecret), totpSince: new Date() }),
-      memberships: { create: engagements.slice(0, 2).map((e) => ({ engagementId: e.id, role: "tester" })) },
+      memberships: { create: (data.nowhere ? [] : engagements.slice(0, 2)).map((e) => ({ engagementId: e.id, role: "tester" })) },
     },
   });
   people.push(user.id);
@@ -137,6 +137,14 @@ test("connect an app: sign in with a second step, choose, allow, and it works un
   const allow = page.getByRole("button", { name: "Allow", exact: true });
   await expect(allow).toBeDisabled();
   await page.getByText(engagements[0]!.title).click();
+  // What it says fits what is chosen.
+  const waits = page.getByText("What it submits waits in triage"), cannot = page.getByText("It can't submit or change anything.");
+  await page.getByText("Read only", { exact: true }).click();
+  await expect(cannot).toBeVisible();
+  await expect(waits).toHaveCount(0);
+  await page.getByText("Read and submit", { exact: true }).click();
+  await expect(waits).toBeVisible();
+  await expect(cannot).toHaveCount(0);
   await allow.click();
   await page.getByText("You can close this page.").waitFor();
   const answer = await app.answer();
@@ -190,6 +198,55 @@ test("somebody who may not connect apps reads why, and who to ask", async ({ pag
   // Not by leaving out the page either.
   expect((await press(await signedIn(p), app.authorizeUrl())).status()).toBe(403);
   expect(await prisma.agentConnection.count({ where: { userId: p.id } })).toBe(0);
+});
+
+test("without an engagement they make one in another tab, and go on where they were", async ({ page }) => {
+  // As in a new installation, where even who may do everything has none.
+  const role = await prisma.role.create({ data: { key: `e2e-${randomBytes(4).toString("hex")}`, name: "Plans their own", permissions: ["findings.write", "engagements.manage"] } });
+  const title = `First programme (e2e ${Date.now()})`;
+  try {
+    const p = await newPerson({ role: role.key, nowhere: true });
+    await letEverybody(true);
+    const app = await newClient();
+    await page.goto(app.authorizeUrl());
+    await typePassword(page, p);
+    await expect(page.getByText("there is none it could reach. Make one, and come back to this page.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Allow", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Back to the app" })).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+
+    const opened = page.waitForEvent("popup");
+    await page.getByRole("link", { name: "New engagement" }).click();
+    const other = await opened;
+    const dialog = other.getByRole("dialog", { name: "New engagement" });
+    await dialog.getByLabel("Title").fill(title);
+    await dialog.getByRole("button", { name: "Create engagement" }).click();
+    await expect(other.getByRole("heading", { level: 1, name: title })).toBeVisible();
+    await other.close();
+
+    await page.bringToFront();
+    await page.evaluate(() => window.dispatchEvent(new Event("blur"))); // Playwright's pages always think they have the focus.
+    await page.getByText(title).click();
+    await page.getByRole("button", { name: "Allow", exact: true }).click();
+    await page.getByText("You can close this page.").waitFor();
+    await app.keep(await app.redeem((await app.answer()).get("code")!));
+    expect(await listed(app)).toEqual([expect.objectContaining({ acceptsSubmissions: true })]);
+  } finally {
+    await prisma.engagement.deleteMany({ where: { title } });
+    await prisma.user.deleteMany({ where: { OR: [{ roleId: role.id }, { owner: { roleId: role.id } }] } });
+    await prisma.role.delete({ where: { id: role.id } });
+  }
+});
+
+test("who may not make an engagement reads whom to ask for one", async ({ page }) => {
+  const p = await newPerson({ role: "consultant", nowhere: true });
+  await letEverybody(true);
+  const app = await newClient();
+  await page.goto(app.authorizeUrl());
+  await typePassword(page, p);
+  await expect(page.getByText("Ask the lead of an open one to add you to its team")).toBeVisible();
+  await expect(page.getByRole("link", { name: "New engagement" })).toHaveCount(0);
+  expect(app.check((await page.getByRole("link", { name: "Back to the app" }).getAttribute("href"))!).get("error")).toBe("access_denied");
 });
 
 test("administrators let everybody in, see all apps and end one", async ({ page, playwright }) => {

@@ -21,6 +21,9 @@ Your browser opens. Sign in as you always do, choose which engagements the tool 
 reach, whether it may submit or only read, and for how long, and press **Allow**. There is
 no token to copy.
 
+It needs an open engagement to work in, so make your first one before you connect. For one
+you make later, connect again and choose it too.
+
 ### With the plugin for Claude Code
 
 It brings the same connection and three skills: one for testing in an engagement, so that it
