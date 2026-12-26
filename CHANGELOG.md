@@ -4,7 +4,7 @@ What changes for people who use or run Flawtrail. Versions follow
 [semantic versioning](https://semver.org); until 1.0, a new minor version can
 need something from you, and says so here.
 
-## Unreleased
+## 0.1.0-beta.9
 
 - **The discussion of a finding is one line**, by day, through everything that was said. Where some
   comments are for the team and others are shared with the system owners, the internal ones are
