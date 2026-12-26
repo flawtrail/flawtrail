@@ -57,7 +57,7 @@ async function freshCode(p: Person, secret: string): Promise<string> {
   return totpCode(secret, totpStep());
 }
 const wrongCode = (secret: string) => String((Number(totpCode(secret, totpStep())) + 500_000) % 1_000_000).padStart(6, "0");
-const actionsOf = async (p: Person) => (await prisma.activityEvent.findMany({ where: { OR: [{ actorId: p.id }, { entityId: p.id }] }, orderBy: { createdAt: "asc" }, select: { action: true } })).map((e) => e.action);
+const actionsOf = async (p: Person) => (await prisma.activityEvent.findMany({ where: { OR: [{ actorId: p.id }, { entityId: p.id }] }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { action: true } })).map((e) => e.action);
 
 // ── In the browser ──
 
@@ -359,6 +359,8 @@ test.describe("ways around it", () => {
   test.skip(({ isMobile }) => isMobile, "the same on every screen");
 
   test("the password alone opens nothing on the whole server", async () => {
+    // Two requests to each of some 300 addresses, which a slow machine needs more than a minute for.
+    test.setTimeout(180_000);
     const p = await newPerson({ role: "admin" });
     await withSecondStep(p);
     const half = await halfway(p);
