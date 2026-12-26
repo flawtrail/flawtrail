@@ -45,7 +45,7 @@ export interface TestOptions {
 
 const finding = (f: Partial<FindingDetail> & { id: string }): FindingDetail => ({
   ref: "PT-26-001-F01", title: "A finding", severity: "medium", cvss: null, cwe: "", owasp: "", tags: [], state: "ready", released: true, releasedAt: "2026-01-02T09:00:00.000Z", status: "open", dueAt: null, ticket: "", affected: [],
-  engagement: { id: "e1", code: "PT-26-001", title: "Customer portal" }, system: null, updatedAt: "2026-01-02T09:00:00.000Z", url: `https://flawtrail.test/findings/${f.id}`, description: "", impact: "", steps: "", recommendation: "", references: [], fixer: null, riskReason: "", riskUntil: null, canEdit: false, canRemediate: false,
+  engagement: { id: "e1", code: "PT-26-001", title: "Customer portal" }, system: null, updatedAt: "2026-01-02T09:00:00.000Z", url: `https://flawtrail.test/findings/${f.id}`, description: "", impact: "", steps: "", recommendation: "", references: [], fixers: [], riskReason: "", riskUntil: null, canEdit: false, canRemediate: false,
   ...f,
 });
 const engagement = (e: Partial<EngagementDetail> & { id: string }): EngagementDetail => ({

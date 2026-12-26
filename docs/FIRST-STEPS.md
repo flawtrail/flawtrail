@@ -29,12 +29,15 @@ Report themes** has the look of the reports. Both can wait.
 | Pentester | Your own testers |
 | Consultant | Testers you hire. They see only the engagements they are on |
 | System owner | Whoever is responsible for a system, and gets its findings fixed |
+| Developer | Whoever fixes them, when an owner asks |
 | Viewer | Whoever only reads delivered reports and the numbers |
 
 Add the consultancy first, under **Settings → Consultancies**, if you have hired
 one. Choose a first password for each person and tell them yourself: no invitation is
 sent. Or leave it empty and let them sign in with Microsoft or another provider, see
 **Settings → Sign-in**.
+
+People who fix things together can be [a group](GROUPS.md), filled by hand or from Entra ID.
 
 Turn on [email](OPERATIONS.md#email) too. People then hear about deadlines, retests and
 reviews without having to look.
@@ -127,7 +130,7 @@ what to add. It looks like the theme of the report, and comes as PDF or Word.
 
 ## Until it is fixed
 
-The owner opens the finding, says who fixes it, and presses **Ask for a retest** when it
+The owner opens the finding, says who fixes it (people, a group, or both), and presses **Ask for a retest** when it
 is done. Under **Retests** a tester sees what is waiting, tries again, and records what
 happened. If it holds, the finding is resolved. If not, it is open again, and the
 owner sees why.

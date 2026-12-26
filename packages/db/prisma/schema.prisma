@@ -82,9 +82,10 @@ model User {
   worksFor         CustomerStaff[]
   memberships      EngagementMember[]
   ownedSystems     SystemOwner[]
+  groups           GroupMember[]
   findingsCreated  Finding[]          @relation("FindingCreator")
   findingsAssigned Finding[]          @relation("FindingAssignee")
-  fixesAssigned    Finding[]          @relation("FixAssignee")
+  fixes            FindingFixer[]
   comments         Comment[]
   threads          CommentThread[]
   activity         ActivityEvent[]
@@ -175,6 +176,7 @@ model Customer {
   people      User[]          @relation("CustomerPeople")
   /// Who works for them, of those who don't work for everyone.
   staff       CustomerStaff[]
+  groups      Group[]
 }
 
 model CustomerStaff {
@@ -185,6 +187,41 @@ model CustomerStaff {
   createdAt  DateTime @default(now())
 
   @@id([customerId, userId])
+  @@index([userId])
+}
+
+/// People who work together, such as the developers of one product. A group can
+/// look after a system and fix findings, and then everybody in it does.
+model Group {
+  id          String    @id @default(cuid())
+  name        String
+  description String    @default("")
+  /// Whose people they are (null: the organisation's own).
+  customerId  String?
+  customer    Customer? @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  /// Who says who is in it: "" (people are added here) | microsoft | oidc (the
+  /// sign-in service, each time somebody signs in with it).
+  source      String    @default("")
+  /// What that service calls it: the object ID in Entra, a name or an ID elsewhere.
+  externalId  String    @default("")
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  members GroupMember[]
+  systems SystemOwnerGroup[]
+  fixes   FindingFixerGroup[]
+
+  @@index([customerId])
+}
+
+model GroupMember {
+  groupId   String
+  group     Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@id([groupId, userId])
   @@index([userId])
 }
 
@@ -281,16 +318,19 @@ model AgentConnectionToken {
 
 /// Links a user to an external identity (Entra ID object id, OIDC sub).
 model OAuthIdentity {
-  id         String   @id @default(cuid())
+  id         String    @id @default(cuid())
   provider   String
   /// Whose subject it is: the address of the sign-in service. Another service can use the same one for somebody else.
-  issuer     String   @default("")
+  issuer     String    @default("")
   subject    String
   email      String?
   userId     String
-  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  createdAt  DateTime @default(now())
-  lastUsedAt DateTime @default(now())
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt  DateTime  @default(now())
+  lastUsedAt DateTime  @default(now())
+  /// The groups the service said they are in, [{ id, name }], and when it did (AuthProvider.groupSync).
+  groups     Json      @default("[]")
+  groupsAt   DateTime?
 
   @@unique([provider, issuer, subject])
   @@index([userId])
@@ -378,6 +418,10 @@ model AuthProvider {
   defaultRoleKey String   @default("system_owner")
   /// Comma-separated email domains allowed to auto-provision.
   allowedDomains String   @default("")
+  /// Read which groups people are in when they sign in (Group.source).
+  groupSync      Boolean  @default(false)
+  /// OIDC: the claim that lists them.
+  groupsClaim    String   @default("groups")
   updatedAt      DateTime @updatedAt
 }
 
@@ -488,6 +532,7 @@ model System {
   createdAt   DateTime           @default(now())
   updatedAt   DateTime           @updatedAt
   owners      SystemOwner[]
+  ownerGroups SystemOwnerGroup[]
   engagements EngagementSystem[]
   findings    Finding[]
   inbox       InboxItem[]
@@ -508,6 +553,19 @@ model SystemOwner {
 
   @@id([systemId, userId])
   @@index([userId])
+}
+
+/// A group that looks after a system, in the same roles as a person.
+model SystemOwnerGroup {
+  systemId  String
+  system    System   @relation(fields: [systemId], references: [id], onDelete: Cascade)
+  groupId   String
+  group     Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  role      String   @default("technical")
+  createdAt DateTime @default(now())
+
+  @@id([systemId, groupId])
+  @@index([groupId])
 }
 
 // ---------------------------------------------------------------------------
@@ -768,11 +826,11 @@ model Finding {
   status           String?
   dueAt            DateTime?
   /// Who on the owner side fixes it.
-  fixAssigneeId    String?
-  fixAssignee      User?     @relation("FixAssignee", fields: [fixAssigneeId], references: [id], onDelete: SetNull)
+  fixers           FindingFixer[]
+  fixerGroups      FindingFixerGroup[]
   /// External ticket (Jira key, ServiceNow number …).
-  ticket           String    @default("")
-  riskReason       String    @default("")
+  ticket           String              @default("")
+  riskReason       String              @default("")
   riskUntil        DateTime?
   riskAcceptedById String?
   resolvedAt       DateTime?
@@ -799,7 +857,28 @@ model Finding {
   @@index([systemId, status])
   @@index([status, dueAt])
   @@index([fingerprint])
-  @@index([fixAssigneeId])
+}
+
+model FindingFixer {
+  findingId String
+  finding   Finding  @relation(fields: [findingId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@id([findingId, userId])
+  @@index([userId])
+}
+
+model FindingFixerGroup {
+  findingId String
+  finding   Finding  @relation(fields: [findingId], references: [id], onDelete: Cascade)
+  groupId   String
+  group     Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@id([findingId, groupId])
+  @@index([groupId])
 }
 
 model Evidence {

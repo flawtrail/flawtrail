@@ -37,10 +37,11 @@ have it as Word too, give their role *Download reports as Word*.
 |---|---|---|
 | **Customer contact** | Everything delivered to their company | Assign fixes, ask for retests, accept risk, comment |
 | **System owner** | Findings on the systems they own | The same, for those systems |
+| **Developer** | Findings they were asked to fix, and those on systems they work on | Work on the fix, ask for a retest, comment |
 | **Viewer** | Everything delivered to their company | Reads |
 
 A customer can have as many people as it likes, in different roles. They choose who
-fixes what among their own people. Email about new findings and deadlines goes to the
+fixes what among their own people, one by one or [as a group](GROUPS.md). Email about new findings and deadlines goes to the
 owners of the system and to every customer contact.
 
 Whatever their role says, people at a customer never see:
@@ -50,8 +51,8 @@ Whatever their role says, people at a customer never see:
 - the customer's notes, which are for your own people;
 - your library, planner, themes, or anybody who works for another customer.
 
-Did you write an internal comment that they should read after all? **Share with owners**,
-in the menu of your own comment, shares that one, once the finding is released. What was
+Did you write an internal comment that they should read after all? **Share with owners and
+fixers**, in the menu of your own comment, shares that one, once the finding is released. What was
 said around it stays internal: if it answers an internal comment, they are told that it
 does, but not what that says or who wrote it.
 
@@ -83,7 +84,9 @@ installation. A colleague who works for some customers only, and makes a system 
 key that another customer already has, is told that the key is taken, but not by whom.
 
 An engagement and its systems always belong to the same customer. So do a finding,
-its system, and whoever is asked to fix it.
+its system, and whoever is asked to fix it. A group of a customer has only people of that
+customer in it, and yours who work for it. One of your own can work on a customer's system:
+only those in it who may see that customer get anything from it.
 
 ## What customers share
 

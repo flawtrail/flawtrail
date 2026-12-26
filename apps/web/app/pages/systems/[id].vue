@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Avatar, Button, Dialog, EmptyState, Icon, Menu, Segmented, toast, type MenuEntry } from "@flawtrail/ui";
+import { Button, Dialog, EmptyState, Icon, Menu, Segmented, toast, type MenuEntry } from "@flawtrail/ui";
 import { CRITICALITY_META, OWNER_ROLE_META, SYSTEM_KIND_META, type Criticality, type OwnerRole, type SystemKind } from "@flawtrail/core";
 
 // One system: who owns it, what is open on it, and every engagement that
@@ -27,7 +27,7 @@ const moving = ref(false);
 const { any: anyCustomer, manage: managesCustomers } = useCustomers();
 const confirming = ref(false);
 const archiving = ref(false);
-const editValues = computed(() => ({ ...s.value, owners: s.value.owners }));
+const changingOwners = ref(false);
 const moveValues = computed(() => ({ id: s.value.id, key: s.value.key, name: s.value.name, customerId: s.value.customer?.id ?? null }));
 
 async function archive() {
@@ -163,7 +163,7 @@ const window_ = (e: { startDate: string | null; endDate: string | null }) => {
                   <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
                     <span v-if="f.status === 'risk_accepted' && f.riskUntil">Until {{ formatDate(f.riskUntil) }}</span>
                     <DueDate v-else :due-at="f.dueAt" :status="f.status" />
-                    <PersonName v-if="f.fixAssignee" :person="f.fixAssignee" :size="18" />
+                    <PersonNames v-if="f.fixers.length" :people="f.fixers" />
                     <span v-else>Unassigned</span>
                   </div>
                 </NuxtLink>
@@ -176,7 +176,7 @@ const window_ = (e: { startDate: string | null; endDate: string | null }) => {
                   <th>Finding</th>
                   <th class="w-32">Status</th>
                   <th class="w-32">Deadline</th>
-                  <th class="w-36">Fix assignee</th>
+                  <th class="w-36">Fixers</th>
                 </tr>
               </thead>
               <tbody>
@@ -193,7 +193,7 @@ const window_ = (e: { startDate: string | null; endDate: string | null }) => {
                     <span v-if="f.status === 'risk_accepted' && f.riskUntil" class="text-xs whitespace-nowrap text-muted" :title="`Risk accepted until ${fullDate(f.riskUntil)}`">Until {{ formatDate(f.riskUntil) }}</span>
                     <DueDate v-else :due-at="f.dueAt" :status="f.status" />
                   </td>
-                  <td class="max-w-0"><PersonName v-if="f.fixAssignee" :person="f.fixAssignee" :size="18" class="text-sm" /><span v-else class="text-faint">—</span></td>
+                  <td class="max-w-0"><PersonNames :people="f.fixers" class="text-sm" /></td>
                 </tr>
               </tbody>
             </table>
@@ -234,18 +234,18 @@ const window_ = (e: { startDate: string | null; endDate: string | null }) => {
         <section aria-labelledby="h-owners">
           <div class="mb-2 flex items-baseline justify-between">
             <h2 id="h-owners" class="text-sm font-semibold text-ink">Owners</h2>
-            <button v-if="s.access.canManage" type="button" class="text-xs text-muted hover:text-ink" @click="editing = true">Change</button>
+            <button v-if="s.access.canManage || s.access.canAddTechnical" type="button" class="text-xs text-muted hover:text-ink" @click="changingOwners = true">{{ s.access.canManage ? "Change" : "Add somebody" }}</button>
           </div>
           <ul v-if="s.owners.length" class="flex flex-col gap-3">
-            <li v-for="o in s.owners" :key="o.id">
+            <li v-for="o in s.owners" :key="partyKey(o)">
               <PersonCard :person="o" class="flex items-start gap-2.5">
-                <Avatar :name="o.name" :size="28" aria-hidden="true" />
+                <PersonAvatar :person="o" :size="28" aria-hidden="true" />
                 <span class="min-w-0">
                   <span class="flex items-baseline gap-2">
                     <span class="text-sm font-medium text-ink [overflow-wrap:anywhere] group-hover/person:underline">{{ o.name }}</span>
                     <span :class="['shrink-0 text-xs', o.role === 'owner' ? 'text-ink-2' : 'text-muted']" :title="OWNER_ROLE_META[o.role as OwnerRole]?.description">{{ o.role === "owner" ? "Owner" : "Technical" }}</span>
                   </span>
-                  <span v-if="o.title" class="block text-xs text-muted [overflow-wrap:anywhere]">{{ o.title }}</span>
+                  <span v-if="o.title || o.kind === 'group'" class="block text-xs text-muted [overflow-wrap:anywhere]">{{ o.title || "Group" }}</span>
                 </span>
               </PersonCard>
             </li>
@@ -253,7 +253,7 @@ const window_ = (e: { startDate: string | null; endDate: string | null }) => {
           <p v-else-if="atCustomer" class="text-sm text-muted">Nobody in particular.</p>
           <p v-else-if="s.customer" class="text-sm text-muted">Nobody in particular. Whoever follows the fixes at {{ s.customer.name }} gets the findings.</p>
           <p v-else class="text-sm text-warning">Nobody owns this system, so findings on it have nobody to fix them or accept risk.</p>
-          <p v-if="s.access.isOwner" class="mt-3 flex items-center gap-1.5 text-xs text-accent"><Icon name="user-round-check" :size="13" />You're on this system.</p>
+          <p v-if="s.mine" class="mt-3 flex items-center gap-1.5 text-xs text-accent"><Icon name="user-round-check" :size="13" />You're on this system.</p>
         </section>
 
         <section v-if="s.tags.length" aria-labelledby="h-tags">
@@ -267,7 +267,8 @@ const window_ = (e: { startDate: string | null; endDate: string | null }) => {
       </aside>
     </div>
 
-    <SystemFormDialog v-if="s.access.canManage" v-model:open="editing" :system="editValues" @saved="refresh()" />
+    <SystemFormDialog v-if="s.access.canManage" v-model:open="editing" :system="s" @saved="refresh()" />
+    <SystemOwnersDialog v-if="s.access.canManage || s.access.canAddTechnical" v-model:open="changingOwners" :system="s" :all="s.access.canManage" @saved="refresh()" />
     <CustomerMoveDialog v-if="managesCustomers" v-model:open="moving" :system="moveValues" @moved="refresh()" />
 
     <Dialog v-model:open="confirming" :title="hasHistory ? `Archive ${s.key}?` : `Delete ${s.key}?`" size="sm">

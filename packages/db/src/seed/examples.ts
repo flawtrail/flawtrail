@@ -18,7 +18,7 @@ import { loadReportSource, parseSla } from "../report";
 import { addRoles, addStarterLibrary } from "../setup/install";
 import { ENGAGEMENTS, type EngagementSpec, type FindingSpec } from "./engagements";
 import { INBOX } from "./inbox";
-import { AWAY, CUSTOMERS, FIELDS, LABELS, ORG_NAME, PEOPLE, SYSTEMS, VENDOR } from "./org";
+import { AWAY, CUSTOMERS, FIELDS, GROUPS, LABELS, ORG_NAME, PEOPLE, SYSTEMS, VENDOR } from "./org";
 
 const DAY = 86_400_000;
 
@@ -151,6 +151,12 @@ export async function addExamples(prisma: PrismaClient, { passwordHash }: { pass
 
   await prisma.timeAway.createMany({ data: AWAY.map(({ who, start, end, ...a }) => ({ ...a, userId: people[who]!, startDate: day(start), endDate: day(end) })) });
 
+  const groups: Record<string, string> = {};
+  for (const { key, members, created, ...g } of GROUPS) {
+    groups[key] = (await prisma.group.create({ data: { ...g, createdAt: at(created), members: { create: members.map((m) => ({ userId: people[m]!, createdAt: at(created) })) } } })).id;
+  }
+  const nameOf = (key: string) => (GROUPS.find((g) => g.key === key) ?? PEOPLE.find((p) => p.key === key))!.name;
+
   // Agent tokens. The secrets are random and thrown away: these rows only show
   // what issued tokens look like. Real ones are issued in Settings → Agents.
   const tokenIds: Record<string, string> = {};
@@ -187,7 +193,8 @@ export async function addExamples(prisma: PrismaClient, { passwordHash }: { pass
         fields: s.businessUnit ? { business_unit: s.businessUnit } : {},
         customerId: s.customer ? customers[s.customer]! : null,
         createdAt: at(-330),
-        owners: { create: s.owners.map(([p, role]) => ({ userId: people[p]!, role })) },
+        owners: { create: s.owners.map(([p, role], i) => ({ userId: people[p]!, role, createdAt: at(-330 + i) })) },
+        ownerGroups: { create: (s.ownerGroups ?? []).map(([g, role]) => ({ groupId: groups[g]!, role, createdAt: at(-300) })) },
       },
     });
     systems[s.key] = row.id;
@@ -344,6 +351,7 @@ export async function addExamples(prisma: PrismaClient, { passwordHash }: { pass
     const narrative: Record<string, DocNode | undefined> = { description: f.description, impact: f.impact, steps: f.steps, recommendation: f.recommendation };
     const plainText = NARRATIVE_KEYS.map((k) => docPlainText(narrative[k] ?? null)).filter(Boolean).join("\n");
     const rem = f.remediation;
+    const fixers = rem?.fixers ?? [];
     const isReleased = !!released && f.state === "ready";
     const systemId = systems[f.system] ?? null;
     const lead = leadOf(spec);
@@ -384,7 +392,8 @@ export async function addExamples(prisma: PrismaClient, { passwordHash }: { pass
         releasedById: isReleased ? people[lead]! : null,
         status: isReleased ? (rem?.status ?? "open") : null,
         dueAt: isReleased ? dueDate(f.severity as Severity, released!, sla) : null,
-        fixAssigneeId: rem?.fixAssignee ? people[rem.fixAssignee]! : null,
+        fixers: { create: fixers.filter((k) => people[k]).map((k, i) => ({ userId: people[k]!, createdAt: at(rem!.changed + i / 100) })) },
+        fixerGroups: { create: fixers.filter((k) => groups[k]).map((k) => ({ groupId: groups[k]!, createdAt: at(rem!.changed) })) },
         ticket: rem?.ticket ?? "",
         riskReason: rem?.riskReason ?? "",
         riskUntil: rem?.riskUntil !== undefined ? day(rem.riskUntil) : null,
@@ -433,11 +442,11 @@ export async function addExamples(prisma: PrismaClient, { passwordHash }: { pass
     if (isReleased) {
       log({ action: "released_finding", actorId: people[lead]!, ...ctx, metadata: meta, createdAt: released! });
       const owner = SYSTEMS.find((s) => s.key === f.system)?.owners[0]?.[0] ?? "ingrid";
-      if (rem?.fixAssignee) log({ action: "assigned_finding", actorId: people[owner]!, ...ctx, metadata: { ...meta, to: rem.fixAssignee }, createdAt: at(Math.min(spec.delivered! + 1, rem.changed)) });
+      if (rem && fixers.length) log({ action: "assigned_finding", actorId: people[owner]!, ...ctx, metadata: { ...meta, to: fixers.map(nameOf).join(", ") }, createdAt: at(Math.min(spec.delivered! + 1, rem.changed)) });
       if (rem && rem.status !== "open") {
         const action: ActivityAction =
           rem.status === "risk_accepted" ? "accepted_risk" : rem.status === "false_positive" ? "marked_false_positive" : rem.status === "resolved" ? "retest_passed" : "changed_remediation";
-        const actor = rem.riskBy ?? (rem.status === "resolved" || rem.status === "false_positive" ? "jonas" : (rem.fixAssignee ?? owner));
+        const actor = rem.riskBy ?? (rem.status === "resolved" || rem.status === "false_positive" ? "jonas" : (fixers.find((k) => people[k]) ?? owner));
         log({ action, actorId: people[actor]!, ...ctx, metadata: { ...meta, to: rem.status }, createdAt: at(rem.changed) });
       }
     }

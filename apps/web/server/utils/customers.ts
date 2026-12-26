@@ -91,7 +91,7 @@ export async function assertBelongs(b: Belongs, role: { name: string; permission
     if (!(await prisma.customer.count({ where: { id: b.customerId, archived: false } }))) throw createError({ statusCode: 400, statusMessage: "Choose a customer that exists." });
     if (vendorId) throw createError({ statusCode: 400, statusMessage: "Somebody works at a customer or at a consultancy, not both." });
     if (role.permissions.some((p) => isPermission(p) && !CUSTOMER_PERMISSIONS.includes(p))) {
-      throw createError({ statusCode: 400, statusMessage: `The role ${role.name} is for your own people. Somebody at a customer sees what was delivered and works on the fixes: give them Customer contact, System owner or Viewer.` });
+      throw createError({ statusCode: 400, statusMessage: `The role ${role.name} is for your own people. Somebody at a customer sees what was delivered and works on the fixes: give them Customer contact, System owner, Developer or Viewer.` });
     }
   } else if (b.someCustomers) {
     const there = await prisma.customer.count({ where: { id: { in: b.worksFor } } });
@@ -107,7 +107,7 @@ export async function assertNothingLeftBehind(userId: string, b: Belongs) {
   const [teams, owned, fixes] = await Promise.all([
     prisma.engagement.findMany({ where: { AND: [{ members: { some: { userId } }, status: { notIn: ["closed", "cancelled"] } }, b.customerId ? {} : beyond] }, select: { code: true }, orderBy: { code: "asc" } }),
     prisma.system.findMany({ where: { AND: [{ owners: { some: { userId } } }, beyond] }, select: { name: true }, orderBy: { name: "asc" } }),
-    prisma.finding.count({ where: { fixAssigneeId: userId, ...open, engagement: beyond } }),
+    prisma.finding.count({ where: { fixers: { some: { userId } }, ...open, engagement: beyond } }),
   ]);
   const left = [
     ...(teams.length ? [`are on the team of ${names(teams.map((t) => t.code))}`] : []),
@@ -123,7 +123,7 @@ export async function assertNothingLeftBehind(userId: string, b: Belongs) {
 export interface Move {
   systems: { id: string; key: string; name: string }[];
   engagements: { id: string; code: string; title: string; status: string }[];
-  /** People who are part of it and aren't let in to where it goes. */
+  /** People who are part of it and aren't let in to where it goes, and groups of another customer. */
   shutOut: string[];
 }
 
@@ -147,7 +147,7 @@ export async function whatMoves(db: Prisma.TransactionClient, start: { systemIds
   }
   const inSystems = { id: { in: [...systems] } };
   const inEngagements = { id: { in: [...engagements] } };
-  const [s, e, shutOut] = await Promise.all([
+  const [s, e, shutOut, groups] = await Promise.all([
     db.system.findMany({ where: inSystems, orderBy: { name: "asc" }, select: { id: true, key: true, name: true } }),
     db.engagement.findMany({ where: inEngagements, orderBy: { code: "asc" }, select: { id: true, code: true, title: true, status: true } }),
     db.user.findMany({
@@ -155,12 +155,17 @@ export async function whatMoves(db: Prisma.TransactionClient, start: { systemIds
         isActive: true,
         OR: [
           { AND: [{ memberships: { some: { engagement: inEngagements } } }, { NOT: staffFor(to) }] },
-          { AND: [{ OR: [{ ownedSystems: { some: { system: inSystems } } }, { fixesAssigned: { some: { engagement: inEngagements } } }] }, { NOT: peopleFor(to) }] },
+          { AND: [{ OR: [{ ownedSystems: { some: { system: inSystems } } }, { fixes: { some: { finding: { engagement: inEngagements } } } }] }, { NOT: peopleFor(to) }] },
         ],
       },
       orderBy: { name: "asc" },
       select: { name: true },
     }),
+    db.group.findMany({
+      where: { AND: [{ OR: [{ systems: { some: { system: inSystems } } }, { fixes: { some: { finding: { engagement: inEngagements } } } }] }, { NOT: groupsFor(to) }] },
+      orderBy: { name: "asc" },
+      select: { name: true },
+    }),
   ]);
-  return { systems: s, engagements: e, shutOut: shutOut.map((p) => p.name) };
+  return { systems: s, engagements: e, shutOut: [...shutOut, ...groups].map((p) => p.name) };
 }

@@ -27,6 +27,8 @@ interface Side {
   finding: string;
   draft: string;
   ids: Record<string, string>;
+  /** A group of your own that looks after its system. */
+  ours: string;
 }
 let admin: APIRequestContext;
 let alder: Side;
@@ -56,9 +58,14 @@ async function side(name: string, key: string): Promise<Side> {
   const note = await post(`/api/engagements/${engagement}/notes`, { body: `${name} note` });
   const thread = await post(`/api/findings/${released}/threads`, { body: `${name} comment`, visibility: "shared" });
   const report = await post("/api/inbox", { title: `${name} report`, severity: "low", systemId: system });
+  const group = await post("/api/groups", { name: `${name} group ${stamp}`, description: `${name} developers`, customerId: customer });
+  const ours = await post("/api/groups", { name: `Ours ${name === "Zebra" ? "there" : "here"} ${stamp}` });
+  const both = [group, ours].map((g) => ({ kind: "group", id: g.id }));
+  await made(await admin.put(`/api/systems/${system}/owners`, { data: { owners: both.map((g) => ({ ...g, role: "owner" })) } }));
+  await post(`/api/findings/${released}/remediation`, { fixers: { add: both } });
   // Alder's finding is worked on further down, and one that waits for a retest can't be.
   const retest = name === "Zebra" ? await post(`/api/findings/${released}/retests`, { note: `${name} is fixed` }) : { id: "none" };
-  return { customer, system, engagement, finding: released, draft, ids: { assets: picture.id, evidence: evidence.id, retests: retest.id, notes: note.id, threads: thread.id, inbox: report.id } };
+  return { customer, system, engagement, finding: released, draft, ids: { assets: picture.id, evidence: evidence.id, retests: retest.id, notes: note.id, threads: thread.id, inbox: report.id, groups: group.id }, ours: ours.id };
 }
 
 async function person(playwright: Parameters<typeof apiAs>[0], baseURL: string, who: string, role: string, belongs: object) {
@@ -84,9 +91,12 @@ test.beforeAll(async ({ playwright, baseURL }) => {
   await person(playwright, baseURL!, "tester", "pentester", { someCustomers: true, worksFor: [alder.customer] });
   await person(playwright, baseURL!, "lead", "security_lead", { someCustomers: true, worksFor: [alder.customer] });
   await person(playwright, baseURL!, "nobody", "security_lead", { someCustomers: true, worksFor: [] });
+  // They are in the groups of your own as well, whatever customers they work for.
+  for (const s of [alder, zebra]) await made(await admin.patch(`/api/groups/${s.ours}`, { data: { memberIds: ["tester", "lead", "nobody"].map((who) => people[who]!.id) } }));
 });
 
 test.afterAll(async () => {
+  for (const s of [alder, zebra]) for (const id of [s?.ours, s?.ids.groups]) await admin.delete(`/api/groups/${id}`);
   for (const p of Object.values(people)) {
     await admin.patch(`/api/users/${p.id}`, { data: { isActive: false } });
     await p.api.dispose();
@@ -122,7 +132,7 @@ test("nothing of another customer comes back, from any address", async () => {
   expect(gets.length).toBeGreaterThan(80);
   const look = async (who: string) => {
     const { api } = people[who]!;
-    const more = ["/api/search?q=zebra", "/api/findings?scope=all&q=zebra", "/api/engagements?status=all", "/api/systems", "/api/people?q=zebra", `/api/people?customer=${zebra.customer}`, "/api/inbox?state=all", `/api/findings?customer=${zebra.customer}`, `/api/engagements?customer=${zebra.customer}`, `/api/findings?engagement=${zebra.engagement}`, "/api/insights?range=all", "/api/insights/export", `/api/home?widgets=${WIDGET_IDS.join()}`, `/api/findings/${zebra.draft}`];
+    const more = ["/api/search?q=zebra", "/api/findings?scope=all&q=zebra", "/api/engagements?status=all", "/api/systems", "/api/people?q=zebra&groups=1", `/api/people?groups=1&customer=${zebra.customer}`, `/api/groups/${zebra.ours}`, "/api/inbox?state=all", `/api/findings?customer=${zebra.customer}`, `/api/engagements?customer=${zebra.customer}`, `/api/findings?engagement=${zebra.engagement}`, "/api/insights?range=all", "/api/insights/export", `/api/home?widgets=${WIDGET_IDS.join()}`, `/api/findings/${zebra.draft}`];
     for (const url of [...gets.map((g) => g.url).filter((u) => !/auth\/oauth|print\/|logout/.test(u)), ...more]) {
       const res = await api.get(url, { maxRedirects: 0 });
       const text = await res.text();
@@ -131,6 +141,31 @@ test("nothing of another customer comes back, from any address", async () => {
     }
   };
   await Promise.all(["contact", "reader", "owner", "tester", "lead", "nobody"].map(look));
+});
+
+test("a group of your own lets nobody past the walls, and customers see only what works for them", async () => {
+  const near = async (who: string, at = "") => (await json<{ groups: { name: string }[] }>(people[who]!.api, `/api/people?groups=1&q=${stamp}${at && `&customer=${at}`}`)).groups.map((g) => g.name).sort();
+  // They choose who fixes things among their own. People who only read look nobody up.
+  for (const who of ["contact", "owner"]) expect(await near(who), who).toEqual([`Alder group ${stamp}`]);
+  expect((await people.reader!.api.get("/api/people?groups=1")).status()).toBe(403);
+  // Colleagues who hand out work know every group of their own, and nobody else's.
+  const ours = [`Ours here ${stamp}`, `Ours there ${stamp}`];
+  expect(await near("lead", alder.customer)).toEqual([`Alder group ${stamp}`, ...ours]);
+  for (const at of ["", zebra.customer]) expect(await near("lead", at)).toEqual(ours);
+  for (const at of ["", alder.customer, zebra.customer]) expect(await near("nobody", at)).toEqual(ours);
+
+  // All of them are in the group that owns Zebra's system and was asked to fix its finding.
+  for (const who of ["tester", "lead", "nobody"]) {
+    const { api, id } = people[who]!;
+    expect(await admin.get(`/api/groups/${zebra.ours}`).then((r) => r.json()), who).toMatchObject({ members: expect.arrayContaining([expect.objectContaining({ id })]) });
+    for (const url of [`/api/findings/${zebra.finding}`, `/api/systems/${zebra.system}`, `/api/engagements/${zebra.engagement}`]) expect((await api.get(url)).status(), `${who} ${url}`).toBe(404);
+    expect((await json<{ systems: object[] }>(api, `/api/groups/${zebra.ours}`)).systems, who).toEqual([]);
+  }
+  for (const who of ["contact", "reader", "owner"]) expect((await people[who]!.api.get(`/api/groups/${zebra.ours}`)).status(), who).toBe(404);
+  // The one that works on their system has a card, with those in it who are let in there.
+  const card = await json<{ members: { id: string }[]; systems: { id: string }[] }>(people.contact!.api, `/api/groups/${alder.ours}`);
+  expect(card.members.map((m) => m.id).sort()).toEqual([people.tester!.id, people.lead!.id].sort());
+  expect(card.systems.map((s) => s.id)).toEqual([alder.system]);
 });
 
 test("nothing of another customer can be changed, or told from what doesn't exist", async () => {
@@ -177,8 +212,8 @@ test("somebody at a customer sees what was delivered there, all of it and nothin
   // They choose a fixer among their own people, and never see who else is here.
   const { items: colleagues } = await json<{ items: { id: string }[] }>(api, "/api/people");
   expect(colleagues.map((p) => p.id).sort()).toEqual(["contact", "reader", "owner"].map((who) => people[who]!.id).sort());
-  expect((await api.post(`/api/findings/${alder.finding}/remediation`, { data: { fixAssigneeId: people.contact!.id, status: "in_progress" } })).ok()).toBe(true);
-  expect((await api.post(`/api/findings/${alder.finding}/remediation`, { data: { fixAssigneeId: people.lead!.id } })).status()).toBe(400);
+  expect((await api.post(`/api/findings/${alder.finding}/remediation`, { data: { fixers: { add: [{ kind: "person", id: people.contact!.id }] }, status: "in_progress" } })).ok()).toBe(true);
+  expect((await api.post(`/api/findings/${alder.finding}/remediation`, { data: { fixers: { add: [{ kind: "person", id: people.lead!.id }] } } })).status()).toBe(400);
   const workspace = await json<{ themes: unknown[]; people: unknown[]; agents: unknown[]; customers: unknown[]; systems: { id: string }[] }>(api, "/api/workspace");
   expect([workspace.themes, workspace.people, workspace.agents, workspace.customers]).toEqual([[], [], [], []]);
   for (const url of ["/api/customers", "/api/users", "/api/activity", "/api/agents", "/api/planning"]) {
@@ -230,7 +265,7 @@ test("a role at a customer opens only what it is for there", async () => {
   // Only the systems that were given to them.
   const owner = people.owner!.api;
   for (const url of ["/api/findings", "/api/engagements?status=all", "/api/systems"]) expect((await json<{ items: unknown[] }>(owner, url)).items, url).toEqual([]);
-  await made(await admin.put(`/api/systems/${alder.system}/owners`, { data: { owners: [{ userId: people.owner!.id, role: "owner" }] } }));
+  await made(await admin.put(`/api/systems/${alder.system}/owners`, { data: { owners: [{ kind: "person", id: people.owner!.id, role: "owner" }] } }));
   expect((await json<{ items: { id: string }[] }>(owner, "/api/findings")).items.map((f) => f.id)).toEqual([alder.finding]);
   expect((await owner.post(`/api/findings/${alder.finding}/remediation`, { data: { status: "in_progress" } })).ok()).toBe(true);
   await made(await admin.put(`/api/systems/${alder.system}/owners`, { data: { owners: [] } }));
@@ -274,8 +309,12 @@ test("what belongs together stays with one customer", async () => {
   await refused(await admin.post("/api/engagements", { data: { title: "Mixed", type: "api", customerId: alder.customer, systemIds: [zebra.system] } }), /belongs to somebody else/);
   await refused(await admin.patch(`/api/findings/${alder.draft}`, { data: { systemId: zebra.system } }), /belongs to somebody else/);
   await refused(await admin.post(`/api/inbox/${zebra.ids.inbox}/accept`, { data: { engagementId: alder.engagement, systemId: zebra.system } }), /same customer|still open/);
-  await refused(await admin.put(`/api/systems/${alder.system}/owners`, { data: { owners: [{ userId: people.stranger!.id, role: "owner" }] } }), /work at this customer/);
-  await refused(await admin.post(`/api/findings/${alder.finding}/remediation`, { data: { fixAssigneeId: people.stranger!.id } }), /active person/);
+  await refused(await admin.put(`/api/systems/${alder.system}/owners`, { data: { owners: [{ kind: "person", id: people.stranger!.id, role: "owner" }] } }), /people and groups of this customer/);
+  await refused(await admin.put(`/api/systems/${alder.system}/owners`, { data: { owners: [{ kind: "group", id: zebra.ids.groups, role: "owner" }] } }), /people and groups of this customer/);
+  await refused(await admin.post(`/api/findings/${alder.finding}/remediation`, { data: { fixers: { add: [{ kind: "group", id: zebra.ids.groups }] } } }), /people and groups of this customer/);
+  await refused(await admin.patch(`/api/groups/${alder.ids.groups}`, { data: { memberIds: [people.stranger!.id] } }), /people of this customer/);
+  await refused(await admin.patch(`/api/groups/${alder.ours}`, { data: { memberIds: [people.contact!.id] } }), /your own organisation/);
+  await refused(await admin.post(`/api/findings/${alder.finding}/remediation`, { data: { fixers: { add: [{ kind: "person", id: people.stranger!.id }] } } }), /people and groups of this customer/);
   const { team } = await json<{ team: { id: string; role: string }[] }>(admin, `/api/engagements/${zebra.engagement}`);
   const members = team.map((m) => ({ userId: m.id, role: m.role }));
   for (const who of ["contact", "stranger", "tester"]) await refused(await admin.put(`/api/engagements/${zebra.engagement}/team`, { data: { members: [...members, { userId: people[who]!.id, role: "observer" }] } }), /doesn't work for this customer/);
@@ -298,11 +337,16 @@ test("moving takes along what hangs together, and asks first", async () => {
   const what = { to: zebra.customer, systemIds: [alder.system] };
   const move = await post<{ systems: { id: string }[]; engagements: { id: string }[]; shutOut: string[] }>("/api/customers/move", what);
   expect(move.engagements.map((e) => e.id)).toEqual([alder.engagement]);
-  // The contact fixes a finding there.
-  expect(move.shutOut).toEqual([expect.stringContaining("contact")]);
+  // The contact fixes a finding there, and so does a group of theirs. One of your own can go along.
+  const group = { kind: "group", id: alder.ids.groups };
+  expect(move.shutOut).toEqual([expect.stringContaining("contact"), `Alder group ${stamp}`]);
   const confirm = [alder.system, alder.engagement];
   expect((await admin.post("/api/customers/move", { data: { ...what, confirm } })).status()).toBe(409);
-  await post(`/api/findings/${alder.finding}/remediation`, { fixAssigneeId: null });
+  await post(`/api/findings/${alder.finding}/remediation`, { fixers: { remove: [{ kind: "person", id: people.contact!.id }, group] } });
+  const own = async (owners: object[]) => made(await admin.put(`/api/systems/${alder.system}/owners`, { data: { owners } }));
+  await own([{ ...group, role: "technical" }]);
+  expect((await post<{ shutOut: string[] }>("/api/customers/move", what)).shutOut).toEqual([`Alder group ${stamp}`]);
+  await own([{ kind: "group", id: alder.ours, role: "technical" }]);
   expect((await admin.post("/api/customers/move", { data: { ...what, confirm: [alder.system] } })).status()).toBe(409);
   expect((await people.lead!.api.post("/api/customers/move", { data: { ...what, confirm } })).status()).toBe(403);
   await post("/api/customers/move", { ...what, confirm });

@@ -116,12 +116,12 @@ test("an internal comment can be shared later, and what it answers stays with th
     const mine = said(page).nth(1);
     await mine.hover();
     await mine.getByRole("button", { name: "Comment actions" }).click();
-    await page.getByRole("menuitem", { name: "Share with owners" }).click();
-    const dialog = page.getByRole("dialog", { name: "Share this comment with the owners?" });
+    await page.getByRole("menuitem", { name: "Share with owners and fixers" }).click();
+    const dialog = page.getByRole("dialog", { name: "Share this comment with the owners and fixers?" });
     await expect(dialog.getByText("Turn on the check in the gateway first.")).toBeVisible();
     await expect(dialog.getByText("Answers an internal comment", { exact: true })).toBeVisible();
     await expect(dialog.getByText("Kelpie")).toHaveCount(0);
-    await dialog.getByRole("button", { name: "Share with owners" }).click();
+    await dialog.getByRole("button", { name: "Share", exact: true }).click();
     await expect(dialog).toHaveCount(0);
 
     // It stays where it was said, no longer internal, and those around it are.

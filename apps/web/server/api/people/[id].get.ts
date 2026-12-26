@@ -11,10 +11,11 @@ export default defineEventHandler(async (event) => {
       vendor: { select: { name: true } },
       customer: { select: { name: true } },
       owner: { select: { id: true, name: true, email: true, phone: true, isActive: true } },
-      ownedSystems: { where: { system: { AND: [{ archived: false }, systemScope(user)] } }, orderBy: { system: { name: "asc" } }, select: { system: { select: { id: true, key: true, name: true } } } },
+      groups: { where: { group: await groupScope(user) }, orderBy: { group: { name: "asc" } }, select: { group: { select: { id: true, name: true } } } },
     },
   });
   if (!p) notFound("That person");
+  const systems = await prisma.system.findMany({ where: { AND: [{ archived: false }, systemScope(user), lookedAfterBy(p.id)] }, orderBy: { name: "asc" }, select: { id: true, key: true, name: true } });
   const reach = (x: { email: string; phone: string; isActive: boolean }) => (x.isActive ? { email: x.email, phone: x.phone } : null);
   const today = new Date().toISOString().slice(0, 10);
   // When people are away is for whoever plans (utils/away.ts).
@@ -31,6 +32,7 @@ export default defineEventHandler(async (event) => {
     reach: p.kind === "human" ? reach(p) : null,
     answersFor: p.kind === "agent" && p.owner ? { id: p.owner.id, name: p.owner.name, reach: reach(p.owner) } : null,
     awayUntil: away?.end ?? null,
-    systems: p.ownedSystems.map((o) => o.system),
+    systems,
+    groups: p.groups.map((m) => m.group),
   };
 });

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Who did or has something: a person, an agent or a plugin.
+// Who did or has something: a person, an agent, a plugin or a group.
 defineProps<{ person: { name: string; kind?: string | null } | null | undefined; size?: number; muted?: boolean }>();
 </script>
 

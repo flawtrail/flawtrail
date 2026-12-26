@@ -123,6 +123,7 @@ function target(e: Row): { text: string; code?: string; to?: string } | null {
     user: "/settings/people",
     connection: can("agents.manage") ? "/settings/agents" : undefined,
     role: "/settings/roles",
+    group: can("users.manage") ? "/settings/groups" : undefined,
     plugin: id && can("plugins.manage") ? `/settings/plugins/${id}` : undefined,
     system: id ? `/systems/${id}` : undefined,
   };
@@ -148,7 +149,7 @@ function details(e: Row): string[] {
   for (const [k, v] of Object.entries(m)) {
     if (SKIP.has(k) || v === null || v === undefined || v === "") continue;
     let val: string | null = null;
-    if (Array.isArray(v)) val = v.filter((x) => typeof x === "string" || typeof x === "number").map((x) => word(String(x))).join(", ") || null;
+    if (Array.isArray(v)) val = v.filter((x) => (typeof x === "string" && !looksLikeId(x)) || typeof x === "number").map((x) => word(String(x))).join(", ") || null;
     else if (typeof v === "boolean") val = v ? "yes" : "no";
     else if (typeof v === "number") val = v.toLocaleString("en-GB");
     else if (typeof v === "string" && !looksLikeId(v)) val = v.length > 80 ? `${v.slice(0, 80)}…` : word(v);

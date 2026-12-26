@@ -55,6 +55,8 @@ export const PEOPLE: PersonSpec[] = [
   { key: "kari", email: "kari.vik@fjellnett.example", name: "Kari Vik", role: "customer", title: "IT manager", phone: "+47 00 00 00 31", customer: "FJELL" },
   { key: "maria", email: `maria.haugen@${ORG_DOMAIN}`, name: "Maria Haugen", role: "system_owner", title: "Product owner, customer portal and app", phone: "+47 00 00 00 12" },
   { key: "henrik", email: `henrik.moe@${ORG_DOMAIN}`, name: "Henrik Moe", role: "system_owner", title: "Tech lead, customer portal" },
+  { key: "ida", email: `ida.nygaard@${ORG_DOMAIN}`, name: "Ida Nygaard", role: "developer", title: "Developer, customer portal" },
+  { key: "mikkel", email: `mikkel.sand@${ORG_DOMAIN}`, name: "Mikkel Sand", role: "developer", title: "Developer, customer portal" },
   { key: "erik", email: `erik.dahl@${ORG_DOMAIN}`, name: "Erik Dahl", role: "system_owner", title: "Head of payments", phone: "+47 00 00 00 13" },
   { key: "tor", email: `tor.bakken@${ORG_DOMAIN}`, name: "Tor Bakken", role: "system_owner", title: "Platform engineer, payments" },
   { key: "nina", email: `nina.pedersen@${ORG_DOMAIN}`, name: "Nina Pedersen", role: "system_owner", title: "Manager, OT and metering systems", phone: "+47 00 00 00 14" },
@@ -97,7 +99,11 @@ export interface SystemSpec {
   /** Whose it is, when it isn't the organisation's own. */
   customer?: string;
   owners: [person: string, role: "owner" | "technical"][];
+  ownerGroups?: [group: string, role: "owner" | "technical"][];
 }
+
+/** People who fix things together. */
+export const GROUPS = [{ key: "portal-devs", name: "Portal developers", description: "Build and run the customer portal and its API.", members: ["henrik", "ida", "mikkel"], created: -300 }];
 
 export const SYSTEMS: SystemSpec[] = [
   {
@@ -111,6 +117,7 @@ export const SYSTEMS: SystemSpec[] = [
     tags: ["customer-facing", "personal-data"],
     businessUnit: "Retail",
     owners: [["maria", "owner"], ["henrik", "technical"]],
+    ownerGroups: [["portal-devs", "technical"]],
   },
   {
     key: "PAY",

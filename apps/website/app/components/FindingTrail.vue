@@ -70,7 +70,7 @@ onBeforeUnmount(() => {
 
         <dl v-else-if="s.who === 'owner'" class="grid gap-x-8 gap-y-3 rounded-xl border border-line bg-panel p-4 text-sm sm:grid-cols-3 sm:p-5">
           <div><dt class="text-muted">Due</dt><dd class="mt-0.5 font-medium text-ink">{{ day(waiting.dueAt) }}</dd></div>
-          <div><dt class="text-muted">Being fixed by</dt><dd class="mt-0.5 font-medium text-ink">{{ waiting.fixAssignee?.name }}</dd></div>
+          <div><dt class="text-muted">Being fixed by</dt><dd class="mt-0.5 font-medium text-ink">{{ waiting.fixers.map((p) => p.name).join(", ") }}</dd></div>
           <div><dt class="text-muted">Ticket</dt><dd class="mt-0.5 font-medium text-ink">{{ waiting.ticket }}</dd></div>
         </dl>
 

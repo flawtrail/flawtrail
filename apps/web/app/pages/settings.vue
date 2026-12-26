@@ -19,6 +19,7 @@ const sections: { to: string; label: string; icon: string; need?: Permission; wh
   { to: "/settings/backups", label: "Backups", icon: "archive", need: "settings.manage", group: "Organisation" },
   { to: "/settings/status", label: "Status", icon: "heart-pulse", need: "settings.manage", group: "Organisation" },
   { to: "/settings/people", label: "People", icon: "users", need: "users.manage", group: "Access" },
+  { to: "/settings/groups", label: "Groups", icon: "users-round", need: "users.manage", group: "Access" },
   { to: "/settings/vendors", label: "Consultancies", icon: "handshake", need: "users.manage", group: "Access" },
   // Its own page, in the menu once there is one. This is the way in before that.
   { to: "/customers", label: "Customers", icon: "building-2", when: () => managesCustomers.value, group: "Access" },

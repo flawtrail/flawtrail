@@ -137,7 +137,7 @@ function stillWaits(kind: EmailKind, { finding: f, may }: Seen, userId: string, 
     case "released":
       return beingFixed;
     case "assigned":
-      return beingFixed && f.fixAssigneeId === userId;
+      return beingFixed && may.isFixer;
     case "deadline":
       return beingFixed && !!f.dueAt && f.dueAt.toISOString() === due;
     case "retest_result":

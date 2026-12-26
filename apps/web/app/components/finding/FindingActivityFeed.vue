@@ -57,7 +57,7 @@ function phrase(a: ActivityItem): string {
     case "changed_remediation":
       return m.from && m.to && m.from !== m.to ? `changed the status from ${word(m.from)} to ${word(m.to)}` : m.ticket !== undefined ? "updated the ticket" : "updated the remediation";
     case "assigned_finding":
-      return m.to ? `asked ${m.to} to fix it` : typeof m.to === "undefined" ? "assigned the fix" : "removed the fixer";
+      return [m.added && `asked ${m.added} to fix it`, m.removed && `took ${m.removed} off the fix`].filter(Boolean).join(" and ") || (m.to ? `asked ${m.to} to fix it` : "changed who fixes it");
     case "requested_retest":
       return "asked for a retest";
     case "retest_passed":
@@ -71,7 +71,7 @@ function phrase(a: ActivityItem): string {
     case "marked_false_positive":
       return "marked it a false positive";
     case "commented":
-      return m.wasInternal ? "shared an internal comment with the owners" : m.visibility === "shared" ? "commented, shared with the owners" : "commented";
+      return m.wasInternal ? "shared an internal comment with the owners and fixers" : m.visibility === "shared" ? "commented, shared with the owners and fixers" : "commented";
     case "used_plugin":
       return m.used ? `used “${m.used}” from ${m.name}${m.askedBy ? `, as ${m.askedBy} asked` : ""}` : "used a plugin";
     case "asked_plugin":

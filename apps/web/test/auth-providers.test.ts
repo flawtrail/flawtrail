@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Prisma } from "@flawtrail/db";
-import { loadAuthProviders } from "../server/utils/auth-providers";
+import { loadAuthProviders, scopesOf } from "../server/utils/auth-providers";
 
 const empty = { clientId: "", clientSecret: "" };
 const stored = { clientId: "ours", clientSecret: "sealed", tenant: "a-tenant", issuer: "https://typed.example", enabled: true };
@@ -28,5 +28,27 @@ describe("the secret of a sign-in service", () => {
 
   it("goes to Microsoft wherever the rest of it is", async () => {
     expect((await load({ microsoft: { clientSecret: "from-env" } })).microsoft).toMatchObject({ clientSecret: "from-env", tenant: "a-tenant", ready: true });
+  });
+});
+
+describe("which groups people are in", () => {
+  const sync = { ...stored, groupSync: true };
+
+  it("is read only when that is turned on, from the claim that was named", async () => {
+    expect((await load({})).oidc).toMatchObject({ groupSync: false, groupsClaim: "groups" });
+    expect((await load({}, { ...sync, groupsClaim: "realm.groups" })).oidc).toMatchObject({ groupSync: true, groupsClaim: "realm.groups" });
+  });
+
+  it("is never read from Microsoft when every tenant may sign in", async () => {
+    expect((await load({}, sync)).microsoft.groupSync).toBe(true);
+    for (const tenant of ["common", "organizations", "consumers", "Common"]) expect((await load({}, { ...sync, tenant })).microsoft.groupSync, tenant).toBe(false);
+  });
+});
+
+describe("what a sign-in asks for", () => {
+  it("is always enough to know who it is, and what was added", () => {
+    expect(scopesOf({ id: "oidc", scopes: [] })).toEqual(["openid", "email", "profile"]);
+    expect(scopesOf({ id: "oidc", scopes: ["groups", "openid"] })).toEqual(["openid", "email", "profile", "groups"]);
+    expect(scopesOf({ id: "microsoft", scopes: [] })).toContain("User.Read");
   });
 });

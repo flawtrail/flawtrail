@@ -69,7 +69,10 @@ compile them. Server code imports only server-safe entries.
 
 ### Records
 - **System**: something that gets tested (key, name, kind, criticality) with
-  **owners** (who decide and accept risk) and **technical contacts** (who fix).
+  **owners** (who decide and accept risk) and **technical contacts** (who fix). Both
+  can be people or groups.
+- **Group**: people who get systems and fixes together, of the organisation or of one
+  customer. People are added here, or a sign-in service says who is in it.
 - **Customer**: a company the organisation tests for, with its key, contact, notes
   and usual report theme. Systems and engagements belong to one, or to nobody else
   than the organisation, and people can work at one.
@@ -102,7 +105,7 @@ compile them. Server code imports only server-safe entries.
 - **Retest**: requested by an owner, performed by a tester, who saves the
   result and its proof (screenshots, requests, tool output) in one go; passed resolves the
   finding, failed reopens it.
-- **Threads**: on a finding (internal or shared with owners) or on a report
+- **Threads**: on a finding (internal, or shared with owners and fixers) or on a report
   section.
 - **Finding versions**: snapshots taken on QA transitions, every hour of live
   editing and on request; any can be restored.
@@ -129,8 +132,12 @@ Every engagement and finding request goes through one function that answers
 |---|---|---|
 | Engagement member (lead, tester, reviewer, agent, observer) | Full | By member role: write, review, manage, deliver |
 | `engagements.view_all` (security lead, admin) | Full | By permission |
-| Owner or technical contact of a system with released findings | Released | Remediate; owners also accept risk |
-| Assigned fixer | Released, that finding | Remediate |
+| Owner or technical contact of a system with released findings | Released | Remediate; owners also accept risk and add technical contacts |
+| Fixer | Released, that finding | Remediate |
+
+Somebody is one of the last two by name or through a group. Nothing asks a group for its
+members on its own: `lookedAfterBy`, `givenTo`, `ownersOf` and `fixersOf` cover both ways, and
+every wall below holds for the person, not for the group.
 
 Around all of that are the walls between **customers**. A system and an engagement
 belong to one customer, or to the organisation itself, and always to the same one as
@@ -542,16 +549,25 @@ idle and absolute timeouts, role always read from the database). Sign-in:
 email/password, passkeys, Microsoft Entra ID, generic OIDC. The sign-in form works
 before JavaScript loads (a real `POST`), so credentials never end up in a
 URL. Sign-in is rate limited. Roles are permission sets (built in: admin,
-security lead, pentester, consultant, system owner, agent, viewer).
+security lead, pentester, consultant, system owner, developer, customer contact, agent,
+viewer).
 State-changing browser requests must come from the app's own origin; bearer
 tokens are accepted only on the agent API. Where somebody was going when they were
 asked to sign in is kept over every way of doing it, as a path in this app
 (`safePath`); at another provider it waits in a cookie (`rememberNext`).
 
+A group with a `source` follows one at the sign-in service (`server/utils/groups.ts`). What
+the service says is read in `server/utils/remote-groups.ts` when somebody signs in, kept with
+their `OAuthIdentity`, and turned into memberships. A missing or partial answer is `null` and
+changes nothing; only a complete one takes somebody out of a group. Microsoft is asked for one
+fixed tenant only, since in another tenant anybody can make a group with any ID they like to
+claim. [Groups](GROUPS.md) says how to set it up.
+
 `users.manage` reaches as far as the person who has it (`assertWithinReach` in
 `server/utils/admin.ts`): they can't give a role or make one that may do something
 they may not. An account they can change (`assertPersonWithinReach`) also works on
-nothing they can't see: no engagement, system or fix. How to reach somebody
+nothing they can't see: no engagement, system or fix. The same goes for who is in a group
+(`assertGroupWithinReach`). How to reach somebody
 (`api/people/[id].get.ts`) is for who shares work with them (`contactScope` in
 `access.ts`): an email address isn't shown to everybody who sees a name. The page
 about them lists only the engagements, findings and systems that whoever looks can

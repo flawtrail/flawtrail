@@ -35,7 +35,7 @@ export default defineEventHandler(async (event) => {
         ticket: true,
         engagement: { select: { code: true, title: true, customer: { select: { name: true } } } },
         system: { select: { key: true, name: true } },
-        fixAssignee: { select: { name: true } },
+        ...fixersSelect,
       },
     }),
     prisma.engagementMember.findMany({ where: { userId: user.id, engagement: teamScope(user) }, select: { engagementId: true } }),
@@ -45,7 +45,7 @@ export default defineEventHandler(async (event) => {
   const member = new Set(memberships.map((m) => m.engagementId));
   const date = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : "");
   const csv = toCsv(
-    ["Ref", "Engagement", "Engagement title", "System key", "System", "Title", "Severity", "CVSS", "CVSS vector", "CWE", "QA state", "Status", "Released", "Due", "Resolved", "Overdue", "Risk accepted until", "Fix assignee", "Ticket", ...(customers ? ["Customer"] : [])],
+    ["Ref", "Engagement", "Engagement title", "System key", "System", "Title", "Severity", "CVSS", "CVSS vector", "CWE", "QA state", "Status", "Released", "Due", "Resolved", "Overdue", "Risk accepted until", "Fixers", "Ticket", ...(customers ? ["Customer"] : [])],
     rows.map((f) => [
       findingRef(f.number!, f.engagement.code),
       f.engagement.code,
@@ -64,7 +64,7 @@ export default defineEventHandler(async (event) => {
       date(f.resolvedAt),
       isOverdue({ status: f.status ?? "", dueAt: f.dueAt }, now) ? "yes" : "",
       date(f.riskUntil),
-      f.fixAssignee?.name ?? "",
+      partyNames(fixerList(f)),
       f.ticket,
       ...(customers ? [f.engagement.customer?.name ?? ""] : []),
     ]),

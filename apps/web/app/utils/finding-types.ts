@@ -1,4 +1,5 @@
 import type { DocNode, FindingField, NarrativeField } from "@flawtrail/core";
+import type { Party } from "./parties";
 
 // The finding as GET /api/findings/:id returns it (server/utils/findings.ts
 // serializeFinding). The team sees everything; system owners and fixers get
@@ -57,7 +58,7 @@ export interface FindingDetail {
   engagement: { id: string; code: string; title: string; status: string; label: string; language: string; /** Who it is for; null: the organisation itself. Only the team is told. */ customerId: string | null };
   /** False when the engagement is kept away from plugins. */
   plugins: boolean;
-  system: { id: string; key: string; name: string; criticality: string; owners: { id: string; name: string; title: string }[] } | null;
+  system: { id: string; key: string; name: string; criticality: string; owners: Party[] } | null;
   title: string;
   severity: string;
   cvss: { vector: string; score: number; version: string } | null;
@@ -81,7 +82,8 @@ export interface FindingDetail {
   status: string | null;
   dueAt: string | null;
   overdue: boolean;
-  fixAssignee: { id: string; name: string } | null;
+  /** Who was asked to fix it, the first who was asked first. */
+  fixers: Party[];
   ticket: string;
   riskReason: string;
   riskUntil: string | null;

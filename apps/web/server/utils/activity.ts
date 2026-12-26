@@ -26,6 +26,7 @@ export type EntityType =
   | "field"
   | "theme"
   | "user"
+  | "group"
   | "role"
   | "vendor"
   | "token"

@@ -9,10 +9,10 @@ export default defineEventHandler(async (event) => {
       clientId: p.clientId,
       clientSecret: p.clientSecret,
       tenant: p.tenant,
-      scope: p.scopes.length ? p.scopes : ["User.Read", "openid", "email", "profile"],
+      scope: scopesOf(p),
       redirectURL: oauthRedirectUrl(event, "microsoft"),
     },
-    async onSuccess(rev, { user }) {
+    async onSuccess(rev, { user, tokens }) {
       const ev = rev as unknown as H3Event;
       try {
         const u = user as unknown as Record<string, unknown>;
@@ -21,6 +21,7 @@ export default defineEventHandler(async (event) => {
           email: (u.mail as string) || (u.userPrincipalName as string) || null,
           name: (u.displayName as string) || null,
           emailVerified: microsoftEmailVerified(p.tenant),
+          groups: p.groupSync ? await microsoftGroups(tokens.access_token) : null,
         });
         return oauthDone(ev);
       } catch (e) {

@@ -102,6 +102,12 @@ export const BUILTIN_ROLES: BuiltinRole[] = [
     permissions: ["remediation.manage", "risk.accept", "comments.write"],
   },
   {
+    key: "developer",
+    name: "Developer",
+    description: "Fixes findings: sees those they were asked to fix, themselves or in a group, and those on systems they work on. Can't accept a risk.",
+    permissions: ["remediation.manage", "comments.write"],
+  },
+  {
     key: "customer",
     name: "Customer contact",
     description: "Somebody at a customer. Sees everything delivered to their company, tracks the fixes, requests retests and accepts risk.",

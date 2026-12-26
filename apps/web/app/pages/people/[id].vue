@@ -88,6 +88,11 @@ const nothing = computed(() => !lists.value.length && !w.value.fixes.items.lengt
           </ul>
         </section>
 
+        <section v-if="p.groups.length" aria-labelledby="h-groups">
+          <h2 id="h-groups" class="mb-2 text-sm font-semibold text-ink">Groups</h2>
+          <ul class="flex flex-col gap-2 text-sm"><li v-for="g in p.groups" :key="g.id"><PersonCard :person="{ ...g, kind: 'group' }" /></li></ul>
+        </section>
+
         <section v-if="w.agents.length" aria-labelledby="h-agents">
           <h2 id="h-agents" class="mb-2 text-sm font-semibold text-ink">Agents they answer for</h2>
           <ul class="flex flex-col gap-2 text-sm"><li v-for="a in w.agents" :key="a.id"><PersonCard :person="a" /></li></ul>

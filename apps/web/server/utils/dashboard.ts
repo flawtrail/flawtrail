@@ -67,7 +67,7 @@ const load = {
   expiring: ({ queue }: Waiting) => queue("expiring", { riskUntil: "asc" }),
 
   async systems({ user }: Waiting) {
-    const mine = await prisma.system.findMany({ where: { AND: [systemScope(user), { archived: false, owners: { some: { userId: user.id } } }] }, orderBy: { name: "asc" }, select: { id: true, key: true, name: true } });
+    const mine = await prisma.system.findMany({ where: { AND: [systemScope(user), { archived: false }, lookedAfterBy(user.id)] }, orderBy: { name: "asc" }, select: { id: true, key: true, name: true } });
     const risk = await systemRisk(user, mine.map((s) => s.id));
     return mine.map((s) => ({ ...s, risk: risk.get(s.id)! }));
   },

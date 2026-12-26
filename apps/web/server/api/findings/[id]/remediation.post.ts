@@ -1,11 +1,12 @@
 import { z } from "zod";
 
-// The owner side of a released finding: who fixes it, the ticket, and its
+// The owner side of a released finding: who fix it, the ticket, and its
 // status between open and in progress. Retests, risk acceptance and false
 // positives have their own routes (they carry more than a status).
 const body = z.object({
   status: z.enum(["open", "in_progress"]).optional(),
-  fixAssigneeId: z.string().max(64).nullable().optional(),
+  /** People and groups. Only what changes, so that two owners don't undo each other's. */
+  fixers: z.object({ add: z.array(partySchema).max(30).default([]), remove: z.array(partySchema).max(30).default([]) }).optional(),
   ticket: z.string().trim().max(300).optional(),
   note: z.string().trim().max(4000).optional(),
 });
@@ -13,10 +14,10 @@ const body = z.object({
 export default defineEventHandler(async (event) => {
   const a = await requireFinding(event, param(event));
   if (!a.canRemediate) deny("Only the system's owners can change this.");
-  const { fixAssigneeId, ...b } = await readValid(event, body);
-  const fixer = fixAssigneeId && (await prisma.user.findFirst({ where: { AND: [{ id: fixAssigneeId, isActive: true, kind: "human" }, peopleNear(a.user), peopleFor(a.engagement.engagement.customerId)] }, select: { id: true, name: true } }));
-  if (fixAssigneeId && !fixer) throw createError({ statusCode: 400, statusMessage: "Choose an active person to fix it." });
-  const audits = await changeRemediation(a.finding, { ...b, fixer: fixAssigneeId === undefined ? undefined : fixer || null }, a.user.id);
+  const { fixers, ...b } = await readValid(event, body);
+  const { customerId } = a.engagement.engagement;
+  const add = fixers ? await requireParties(a.user, fixers.add, customerId, customerId ? "Choose active people and groups of this customer, or of yours who work for it." : "Choose active people and groups of your own organisation.") : [];
+  const audits = await changeRemediation(a.finding, { ...b, fixers: fixers && { add, remove: fixers.remove } }, a.user.id);
   for (const audit of audits) await recordActivity(event, { actor: a.user, ...audit });
   return { ok: true };
 });

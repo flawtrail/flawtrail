@@ -4,6 +4,25 @@ What changes for people who use or run Flawtrail. Versions follow
 [semantic versioning](https://semver.org); until 1.0, a new minor version can
 need something from you, and says so here.
 
+## Unreleased
+
+- **Groups.** *Settings → Groups* puts people together, such as the developers of a system. A group
+  can own a system, be technical on it, and be asked to fix a finding, and everybody in it sees what
+  it works on. You add the people, or a group follows one in **Microsoft Entra ID** or another
+  OpenID Connect service, and is up to date each time somebody signs in with that.
+  [How it works](docs/GROUPS.md).
+- **Several people and groups can fix one finding.** Only who is asked now gets the email.
+- **Owners add technical people to their own system** themselves, without an administrator. Who owns
+  it stays up to whoever manages the systems.
+- A new role, **Developer**, for people who fix things: they work on what they were asked to fix and
+  ask for a retest, but can't accept a risk.
+- *Share with owners* is now called **Share with owners and fixers**, which it always did.
+- Owners see in the activity of a finding who was asked to fix it.
+- With extra scopes under *Settings → Sign-in*, `openid email profile` are still asked for, as the
+  field says.
+- For plugins: `flawtrail.findings.get` gives `fixers`, a list of people and groups, instead of
+  `fixer`, and the owners of a system can be groups too (`kind`).
+
 ## 0.1.0-beta.9
 
 - **The discussion of a finding is one line**, by day, through everything that was said. Where some

@@ -21,7 +21,7 @@ export default defineEventHandler(async (event) => {
   const row = ({ role, engagement: e }: Prisma.EngagementMemberGetPayload<{ select: typeof select }>) => ({ ...e, role, startDate: e.startDate?.toISOString() ?? null, endDate: e.endDate?.toISOString() ?? null, deliveredAt: e.deliveredAt?.toISOString() ?? null });
 
   const { findings, seen } = await waitingFor(user);
-  const toFix = { releasedAt: { not: null }, status: { in: OPEN_REMEDIATION }, OR: [{ fixAssigneeId: p.id }, { system: { owners: { some: { userId: p.id } } } }] } satisfies Prisma.FindingWhereInput;
+  const toFix = { releasedAt: { not: null }, status: { in: OPEN_REMEDIATION }, OR: [givenTo(p.id), { system: lookedAfterBy(p.id) }] } satisfies Prisma.FindingWhereInput;
 
   const [now, before, countBefore, fixes, countFixes, owned, agents, away] = await Promise.all([
     prisma.engagementMember.findMany({ where: { AND: [theirs, { engagement: { status: { in: OPEN_ENGAGEMENTS } } }] }, select, orderBy: { engagement: { endDate: { sort: "asc", nulls: "last" } } } }),
@@ -29,17 +29,22 @@ export default defineEventHandler(async (event) => {
     prisma.engagementMember.count({ where: past }),
     findings(toFix, { dueAt: { sort: "asc", nulls: "last" } }, FIXES),
     prisma.finding.count({ where: { AND: [seen, toFix] } }),
-    prisma.systemOwner.findMany({ where: { userId: p.id, system: { AND: [{ archived: false }, systemScope(user)] } }, orderBy: { system: { name: "asc" } }, select: { role: true, system: { select: { id: true, key: true, name: true } } } }),
+    prisma.system.findMany({
+      where: { AND: [{ archived: false }, systemScope(user), lookedAfterBy(p.id)] },
+      orderBy: { name: "asc" },
+      select: { id: true, key: true, name: true, owners: { where: { userId: p.id }, select: { role: true } }, ownerGroups: { where: { group: { members: { some: { userId: p.id } } } }, select: { role: true } } },
+    }),
     prisma.user.findMany({ where: { AND: [{ ownerId: p.id, kind: "agent", isActive: true }, near] }, orderBy: { name: "asc" }, select: { id: true, name: true, kind: true } }),
     // For whoever plans, as on the card (utils/away.ts).
     p.isActive && isTesterRole(p.role) ? awayOf({ AND: [{ id: p.id, customerId: null }, peopleScope(user)] }) : [],
   ]);
-  const risk = await systemRisk(user, owned.map((o) => o.system.id));
+  const risk = await systemRisk(user, owned.map((s) => s.id));
   const today = new Date().toISOString().slice(0, 10);
   return {
     engagements: { now: now.map(row), before: before.map(row), more: countBefore - before.length },
     fixes: { items: fixes, total: countFixes },
-    systems: owned.map(({ role, system }) => ({ ...system, role, risk: risk.get(system.id)! })),
+    // An owner by name or through a group is an owner.
+    systems: owned.map(({ owners, ownerGroups, ...s }) => ({ ...s, role: [...owners, ...ownerGroups].some((o) => o.role === "owner") ? "owner" : "technical", risk: risk.get(s.id)! })),
     agents,
     away: joinAway(away).filter((a) => a.end >= today),
   };

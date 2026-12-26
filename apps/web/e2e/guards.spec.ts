@@ -120,11 +120,21 @@ test("whoever may manage people can't make anyone more than themselves", async (
   await team({ userId: other.id, role: "observer" });
   expect(await takeOver()).toEqual([403, 403, 403, 403]);
   await team();
-  const { owners } = await ok<{ owners: { id: string; role: string }[] }>(admin.get(`/api/systems/${systemIds[0]}`));
-  const own = (list: { id: string; role: string }[]) => ok(admin.put(`/api/systems/${systemIds[0]}/owners`, { data: { owners: list.map((o) => ({ userId: o.id, role: o.role })) } }));
+  type Owner = { kind: string; id: string; role: string };
+  const { owners } = await ok<{ owners: Owner[] }>(admin.get(`/api/systems/${systemIds[0]}`));
+  const own = (list: Owner[]) => ok(admin.put(`/api/systems/${systemIds[0]}/owners`, { data: { owners: list.map(({ kind, id, role }) => ({ kind, id, role })) } }));
   later(() => own(owners));
-  await own([...owners, { id: other.id, role: "technical" }]);
+  await own([...owners, { kind: "person", id: other.id, role: "technical" }]);
   expect(await takeOver()).toEqual([403, 403, 403, 403]);
+  await own(owners);
+  // Nor by way of a group: one that works on something they can't open isn't theirs to change.
+  const group = await ok<{ id: string }>(clerk.post("/api/groups", { data: { name: `Theirs ${stamp}`, memberIds: [other.id] } }));
+  later(() => ok(admin.delete(`/api/groups/${group.id}`)));
+  await ok(clerk.patch(`/api/groups/${group.id}`, { data: { description: "Changed" } }));
+  await own([...owners, { kind: "group", id: group.id, role: "technical" }]);
+  expect(await takeOver()).toEqual([403, 403, 403, 403]);
+  expect(await status(clerk.patch(`/api/groups/${group.id}`, { data: { memberIds: [] } }))).toBe(403);
+  expect(await status(clerk.delete(`/api/groups/${group.id}`))).toBe(403);
 });
 
 test("nobody sends more than a sign-in before the server knows who they are", async ({ as }) => {

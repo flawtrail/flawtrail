@@ -83,7 +83,7 @@ const commands = computed<CommandItem[]>(() => {
   list.push(go("go-settings", "Settings", "settings", "/settings"));
   if (can("settings.manage")) list.push(go("go-email", "Email settings", "mail", "/settings/email", ["smtp", "mail server", "notifications"]), go("go-backups", "Backups", "archive", "/settings/backups", ["restore", "copy", "disaster"]));
   if (can("plugins.manage")) list.push(go("go-plugins", "Manage plugins", "blocks", "/settings/plugins", ["marketplace", "extensions", "integrations", "install"]));
-  if (can("users.manage")) list.push(go("go-people", "People and roles", "users", "/settings/people", ["users", "permissions", "agents", "tokens"]));
+  if (can("users.manage")) list.push(go("go-people", "People and roles", "users", "/settings/people", ["users", "permissions", "agents", "tokens"]), go("go-groups", "Groups", "users-round", "/settings/groups", ["team", "developers", "entra", "active directory", "ad"]));
   list.push(
     ...(me.value?.demo
       ? [go("go-person", "Switch person", "users", "/login", ["demo", "role"])]

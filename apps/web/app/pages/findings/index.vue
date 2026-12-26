@@ -276,7 +276,7 @@ const sevLetter = (s: Severity) => SEVERITY_META[s].label;
             <th class="w-[4.5rem]">System</th>
             <th class="w-40">Status</th>
             <th class="w-36">Deadline</th>
-            <th class="hidden w-36 xl:table-cell">Fix assignee</th>
+            <th class="hidden w-36 xl:table-cell">Fixers</th>
             <th class="hidden w-28 2xl:table-cell">Ticket</th>
           </tr>
         </thead>
@@ -294,7 +294,7 @@ const sevLetter = (s: Severity) => SEVERITY_META[s].label;
               <NuxtLink :to="`/findings/${i.id}`" class="block text-base [overflow-wrap:anywhere] font-medium tracking-tight text-ink focus-visible:underline" :title="i.title" @click.stop @focus="active = n">{{ i.title }}</NuxtLink>
               <span class="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted [overflow-wrap:anywhere]">
                 <RefTag v-if="i.fullRef || i.ref" :value="i.fullRef ?? i.ref" muted />
-                <span v-if="i.fixAssignee" class="xl:hidden">{{ i.fixAssignee.name }}</span>
+                <span v-if="i.fixers.length" class="xl:hidden">{{ i.fixers.map((p) => p.name).join(", ") }}</span>
                 <span v-if="i.ticket" class="2xl:hidden">{{ i.ticket }}</span>
               </span>
             </td>
@@ -310,7 +310,7 @@ const sevLetter = (s: Severity) => SEVERITY_META[s].label;
               <span v-if="i.status === 'risk_accepted' && i.riskUntil" class="text-xs whitespace-nowrap text-muted" :title="`Risk accepted until ${fullDate(i.riskUntil)}`">Until {{ formatDate(i.riskUntil) }}</span>
               <DueDate v-else :due-at="i.dueAt" :status="i.status" />
             </td>
-            <td class="hidden xl:table-cell"><PersonName v-if="i.fixAssignee" :person="i.fixAssignee" :size="18" class="text-sm" /><span v-else class="text-faint">—</span></td>
+            <td class="hidden xl:table-cell"><PersonNames :people="i.fixers" class="text-sm" /></td>
             <td class="hidden [overflow-wrap:anywhere] 2xl:table-cell"><span v-if="i.ticket" class="font-mono text-[0.75rem] text-ink-2">{{ i.ticket }}</span><span v-else class="text-faint">—</span></td>
           </tr>
         </tbody>

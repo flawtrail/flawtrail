@@ -19,6 +19,7 @@ import { normalizeDocument } from "@flawtrail/editor/collab";
 import { z } from "zod";
 import type { FindingAccess } from "./access";
 import type { EvidenceInput } from "./evidence";
+import { fixersSelect, ownersSelect } from "./parties";
 import { webLink } from "./validate";
 
 // Findings: numbering, snapshots, release and the shapes the API returns.
@@ -171,9 +172,9 @@ export const narrativeSchema = z.object(Object.fromEntries(NARRATIVE_KEYS.map((k
 
 export const findingInclude = {
   engagement: { select: { id: true, code: true, title: true, status: true, label: true, language: true, aiExcluded: true, pluginsExcluded: true, customerId: true } },
-  system: { select: { id: true, key: true, name: true, criticality: true, owners: { orderBy: { createdAt: "asc" }, select: { user: { select: { id: true, name: true, title: true } } } } } },
+  system: { select: { id: true, key: true, name: true, criticality: true, ...ownersSelect } },
   assignee: { select: { id: true, name: true } },
-  fixAssignee: { select: { id: true, name: true } },
+  ...fixersSelect,
   createdBy: { select: { id: true, name: true, kind: true } },
   duplicateOf: { select: { id: true, number: true, title: true } },
   evidence: { orderBy: [{ order: "asc" }, { createdAt: "asc" }], include: { asset: { select: { width: true, height: true } } } },
@@ -197,7 +198,7 @@ export function serializeFinding(f: FindingWithRelations, access: Pick<FindingAc
     ref: number ? findingRef(number) : null,
     fullRef: number ? findingRef(number, f.engagement.code) : null,
     engagement: { id: f.engagement.id, code: f.engagement.code, title: f.engagement.title, status: f.engagement.status, label: f.engagement.label, language: f.engagement.language, customerId: full ? f.engagement.customerId : null },
-    system: f.system && { ...f.system, owners: f.system.owners.map((o) => o.user) },
+    system: f.system && { id: f.system.id, key: f.system.key, name: f.system.name, criticality: f.system.criticality, owners: ownerList(f.system) },
     title: f.title,
     severity: f.severity,
     cvss: cvssOf(f),
@@ -217,7 +218,7 @@ export function serializeFinding(f: FindingWithRelations, access: Pick<FindingAc
     status: f.status,
     dueAt: iso(f.dueAt),
     overdue: isOverdue({ status: f.status ?? "", dueAt: f.dueAt }),
-    fixAssignee: f.fixAssignee,
+    fixers: fixerList(f),
     ticket: f.ticket,
     riskReason: f.riskReason,
     riskUntil: iso(f.riskUntil),
@@ -288,7 +289,7 @@ export const findingListSelect = {
   engagement: { select: { id: true, code: true, title: true } },
   system: { select: { id: true, key: true, name: true } },
   assignee: { select: { id: true, name: true } },
-  fixAssignee: { select: { id: true, name: true } },
+  ...fixersSelect,
   createdBy: { select: { id: true, name: true, kind: true } },
   affected: true,
   retests: { where: { result: "pending" }, orderBy: { requestedAt: "desc" }, take: 1, select: { requestNote: true, requestedAt: true, requestedBy: { select: { id: true, name: true } } } },
@@ -322,7 +323,7 @@ export function findingListItem(f: FindingListRow, view: "full" | "released") {
     engagement: f.engagement,
     system: f.system,
     assignee: full ? f.assignee : null,
-    fixAssignee: f.fixAssignee,
+    fixers: fixerList(f),
     createdBy: full ? f.createdBy : null,
     evidenceCount: f.evidence.filter((e) => full || !e.internal).length,
     affectedCount: f.affected.length,

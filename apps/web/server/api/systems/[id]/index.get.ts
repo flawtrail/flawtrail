@@ -7,10 +7,10 @@ export default defineEventHandler(async (event) => {
   const user = await requireUser(event);
   const s = await prisma.system.findFirst({
     where: { AND: [{ id }, systemScope(user)] },
-    include: { customer: customerSelect, owners: { include: { user: { select: { id: true, name: true, title: true } } }, orderBy: { createdAt: "asc" } } },
+    include: { customer: customerSelect, ...ownersSelect },
   });
   if (!s) notFound("That system");
-  const [engagements, findings, risk] = await Promise.all([
+  const [engagements, findings, risk, canAddTechnical, role] = await Promise.all([
     prisma.engagement.findMany({
       where: { AND: [{ systems: { some: { systemId: id } } }, await engagementScope(user)] },
       orderBy: [{ startDate: { sort: "desc", nulls: "first" } }],
@@ -18,6 +18,8 @@ export default defineEventHandler(async (event) => {
     }),
     prisma.finding.findMany({ where: { AND: [{ systemId: id, releasedAt: { not: null } }, await findingScope(user)] }, select: findingListSelect, take: 1000 }),
     systemRisk(user, [id]),
+    mayAddTechnical(user, id),
+    ownerRoleOn(user, id),
   ]);
   findings.sort((a, b) => bySeverity(a, b) || (a.dueAt?.getTime() ?? Infinity) - (b.dueAt?.getTime() ?? Infinity));
   const iso = (d: Date | null) => (d ? d.toISOString() : null);
@@ -35,10 +37,12 @@ export default defineEventHandler(async (event) => {
     fields: s.fields,
     archived: s.archived,
     customer: customerOf(user, s.customer),
-    owners: s.owners.map((o) => ({ ...o.user, role: o.role })),
+    owners: ownerList(s),
+    /** Theirs to look after, themselves or in a group. */
+    mine: role !== null,
     risk: risk.get(id)!,
     engagements: engagements.map((e) => ({ ...e, startDate: iso(e.startDate), endDate: iso(e.endDate), deliveredAt: iso(e.deliveredAt) })),
     findings: findings.map((f) => ({ ...findingListItem(f, "released"), fullRef: f.number ? findingRef(f.number, f.engagement.code) : null })),
-    access: { canManage: can(user, "systems.manage"), isOwner: s.owners.some((o) => o.userId === user.id) },
+    access: { canManage: can(user, "systems.manage"), canAddTechnical },
   };
 });

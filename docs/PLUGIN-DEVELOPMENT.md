@@ -505,7 +505,7 @@ HMAC-SHA256 in hex.
 
 | Call | For |
 |---|---|
-| `flawtrail.findings.list / get / update / requestRetest` | Findings. With `get`, `canEdit` and `canRemediate` say whether whoever started the run may change the write-up, or follow the fix |
+| `flawtrail.findings.list / get / update / requestRetest` | Findings. With `get`, `canEdit` and `canRemediate` say whether whoever started the run may change the write-up, or follow the fix, and `fixers` are the people and groups who were asked to fix it |
 | `flawtrail.engagements.list / get`, `flawtrail.systems.list / get` | Engagements and systems. `customer` is the name of the customer an engagement is for, or `null`. `list({ team: true })` brings the people along, and `canManage` says whether whoever started the run may change the team and dates |
 | `flawtrail.people.list` | The people who work here, not those at a customer, and what they can do: `canTest`, `canPlan`. Organisations make roles of their own, so go by these and not by the role's name |
 | `flawtrail.people.away`, `flawtrail.people.syncAway` | When people can't be booked for a test, and keeping that up to date from another system (below) |

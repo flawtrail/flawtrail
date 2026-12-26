@@ -131,7 +131,7 @@ export function findingFor(who: Who): FindingDetail {
     status: closed ? "resolved" : later ? "ready_for_retest" : "in_progress",
     dueAt: at(10),
     overdue: false,
-    fixAssignee: { id: "u-tor", name: "Tor Bakken" },
+    fixers: [{ kind: "person", id: "u-tor", name: "Tor Bakken" }],
     ticket: "PAY-2291",
     riskReason: "",
     riskUntil: null,

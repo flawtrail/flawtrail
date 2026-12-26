@@ -9,6 +9,14 @@ import type { SessionUser } from "./auth";
 /** Prisma filter: what happened to findings this person still sees. A finding can move to a system of somebody else. */
 export const aboutSeen = async (user: SessionUser): Promise<Prisma.ActivityEventWhereInput> => ({ OR: [{ findingId: null }, { finding: { is: await findingScope(user) } }] });
 
+// Who was asked to fix it, which the finding says too. Everything else that an event
+// keeps can be about the testers' own work.
+const forOwners = (e: { action: string; metadata: unknown }) => {
+  if (e.action !== "assigned_finding") return {};
+  const { to, added, removed } = (e.metadata ?? {}) as Record<string, unknown>;
+  return { to, added, removed };
+};
+
 export async function feed(where: Prisma.ActivityEventWhereInput, { view, user }: { view: "full" | "released"; user: SessionUser }, take = 50) {
   const rows = await prisma.activityEvent.findMany({
     where: view === "full" ? where : { AND: [where, { action: { in: [...OWNER_VISIBLE_ACTIONS] } }, await aboutSeen(user)] },
@@ -29,6 +37,6 @@ export async function feed(where: Prisma.ActivityEventWhereInput, { view, user }
       actor: e.actor,
       viaToken: !!e.tokenId,
       finding: e.finding ? { id: e.finding.id, ref: e.finding.number ? findingRef(e.finding.number) : null, title: e.finding.title } : null,
-      metadata: view === "full" ? activityMetadata(e.metadata) : {},
+      metadata: view === "full" ? activityMetadata(e.metadata) : forOwners(e),
     }));
 }

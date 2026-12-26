@@ -1,7 +1,8 @@
-import { CRITICALITIES, SYSTEM_KINDS, SYSTEM_KEY_PATTERN, emptyCounts, isSeverity, type SeverityCounts } from "@flawtrail/core";
+import { CRITICALITIES, OWNER_ROLES, SYSTEM_KINDS, SYSTEM_KEY_PATTERN, emptyCounts, isSeverity, type SeverityCounts } from "@flawtrail/core";
 import type { Prisma } from "@flawtrail/db";
 import { z } from "zod";
 import type { SessionUser } from "./auth";
+import type { PartyRef } from "./parties";
 
 // Systems: what gets tested, who owns it, and its open risk.
 
@@ -33,7 +34,11 @@ export const systemInputSchema = z.object({
   fields: systemFields.fields.default({}),
 });
 
-export const ownersSchema = z.array(z.object({ userId: z.string().max(64), role: z.enum(["owner", "technical"]) })).max(30);
+/** People and groups. */
+export const ownersSchema = z
+  .array(partySchema.extend({ role: z.enum(OWNER_ROLES) }))
+  .max(30)
+  .refine((list) => new Set(list.map((o) => `${o.kind} ${o.id}`)).size === list.length, "Someone is listed twice.");
 
 /** Those of these systems that this person can see and that belong to this customer (null: the organisation itself), as whatever they go into does. */
 export async function visibleSystems(user: SessionUser, ids: (string | null | undefined)[], customerId: string | null): Promise<{ id: string; key: string }[]> {
@@ -78,11 +83,10 @@ export async function systemRisk(user: SessionUser, systemIds: string[]): Promis
   return out;
 }
 
-/** Owners must be active people, who may know of the system's customer (null: the organisation itself). */
-export async function validOwners(owners: z.infer<typeof ownersSchema>, customerId: string | null) {
-  const ids = [...new Set(owners.map((o) => o.userId))];
-  if (ids.length !== owners.length) throw createError({ statusCode: 400, statusMessage: "Someone is listed twice." });
-  const users = await prisma.user.findMany({ where: { AND: [{ id: { in: ids }, isActive: true, kind: "human" }, peopleFor(customerId)] }, select: { id: true, name: true } });
-  if (users.length !== ids.length) throw createError({ statusCode: 400, statusMessage: customerId ? "Owners must be active people who work at this customer or for it." : "Owners must be active people of your own organisation." });
-  return users;
-}
+/** Owners are active people and groups, who may know of the system's customer (null: the organisation itself). */
+export const requireOwners = (user: SessionUser, owners: PartyRef[], customerId: string | null) =>
+  requireParties(user, owners, customerId, customerId ? "Owners are active people and groups of this customer, or of yours who work for it." : "Owners are active people and groups of your own organisation.");
+
+/** Whether this person decides who works on a system: whoever manages systems, its owners, and the contacts at the customer it belongs to. Only the first also decides who owns it. */
+export const mayAddTechnical = async (user: SessionUser, systemId: string): Promise<boolean> =>
+  can(user, "systems.manage") || isContact(user) || (can(user, "remediation.manage") && (await ownerRoleOn(user, systemId)) === "owner");

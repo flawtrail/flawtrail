@@ -1,6 +1,7 @@
 import { safePath } from "@flawtrail/core";
 import type { Prisma } from "@flawtrail/db";
 import type { H3Event } from "h3";
+import type { SeenGroup } from "./groups";
 
 // Sign-in providers: Microsoft Entra ID and any OpenID Connect issuer.
 // Environment variables win over the Settings → Sign-in rows, so a
@@ -23,6 +24,10 @@ export interface ResolvedProvider {
   autoProvision: boolean;
   defaultRoleKey: string;
   allowedDomains: string[];
+  /** Read which groups people are in when they sign in (utils/groups.ts). */
+  groupSync: boolean;
+  /** OIDC: the claim that lists them. */
+  groupsClaim: string;
   fromEnv: boolean;
 }
 
@@ -56,11 +61,17 @@ export async function loadAuthProviders(db: Prisma.TransactionClient = prisma): 
       autoProvision: row?.autoProvision ?? false,
       defaultRoleKey: row?.defaultRoleKey ?? "viewer",
       allowedDomains: (row?.allowedDomains || "").split(/[\s,]+/).map((d) => d.toLowerCase()).filter(Boolean),
+      // With an Entra application that is open to every tenant, another one could call its groups the same.
+      groupSync: !!row?.groupSync && (id === "oidc" || microsoftEmailVerified(tenant)),
+      groupsClaim: row?.groupsClaim || "groups",
       fromEnv,
     });
   }
   return out;
 }
+
+/** What a sign-in asks the service for: always enough to know who it is, and what the settings add. */
+export const scopesOf = (p: Pick<ResolvedProvider, "id" | "scopes">) => [...new Set([...(p.id === "microsoft" ? ["User.Read"] : []), "openid", "email", "profile", ...p.scopes])];
 
 function decryptSecretSafe(v: string | null | undefined): string {
   try {
@@ -85,6 +96,8 @@ export interface RemoteIdentity {
   name: string | null;
   /** The provider vouches for the email (OIDC email_verified, or a pinned Entra tenant). */
   emailVerified: boolean;
+  /** The groups they are in there; null when that wasn't read. */
+  groups: SeenGroup[] | null;
 }
 
 /**
@@ -98,7 +111,7 @@ export async function completeExternalSignIn(event: H3Event, p: ResolvedProvider
   if (!remote.sub) throw createError({ statusCode: 502, statusMessage: "The sign-in service didn't say who you are. Tell your administrator." });
   const email = remote.email?.toLowerCase() ?? null;
   // Microsoft's are unique in all of Microsoft.
-  const key = { provider: p.id, issuer: p.id === "oidc" ? p.issuer.replace(/\/+$/, "") : "", subject: remote.sub };
+  const key = identityKey(p, remote.sub);
   const identity = await prisma.oAuthIdentity.findUnique({ where: { provider_issuer_subject: key }, include: { user: true } });
   let user = identity?.user ?? null;
 
@@ -124,11 +137,13 @@ export async function completeExternalSignIn(event: H3Event, p: ResolvedProvider
   }
   if (!user.isActive) throw createError({ statusCode: 403, statusMessage: "This account is deactivated. Ask an administrator to turn it back on." });
 
+  const seen = remote.groups ? { groups: remote.groups as object[], groupsAt: new Date() } : {};
   await prisma.oAuthIdentity.upsert({
     where: { provider_issuer_subject: key },
-    create: { ...key, email, userId: user.id },
-    update: { lastUsedAt: new Date(), email },
+    create: { ...key, email, userId: user.id, ...seen },
+    update: { lastUsedAt: new Date(), email, ...seen },
   });
+  if (remote.groups) await syncGroups(event, p, user.id, remote.groups);
   await startUserSession(event, user.id, `sso:${p.id}`);
   await recordActivity(event, { actor: user.id, action: "signed_in", entityType: "user", entityId: user.id, metadata: { method: p.id } });
 }

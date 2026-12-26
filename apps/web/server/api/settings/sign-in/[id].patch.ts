@@ -13,6 +13,8 @@ const body = z.object({
   autoProvision: z.boolean().optional(),
   defaultRoleKey: z.string().max(60).optional(),
   allowedDomains: z.string().max(500).optional(),
+  groupSync: z.boolean().optional(),
+  groupsClaim: z.string().trim().max(200).optional(),
 });
 
 export default defineEventHandler(async (event) => {
@@ -42,6 +44,9 @@ export default defineEventHandler(async (event) => {
       const wants = id === "microsoft" ? "the client ID, secret and tenant" : "the issuer, client ID and secret";
       throw createError({ statusCode: 409, statusMessage: b.enabled && !now?.enabled ? `Add ${wants} before turning this on.` : moved && now?.clientSecret ? "The issuer changed, so enter the client secret again." : `This needs ${wants}. Or turn it off first.` });
     }
+    if (b.groupSync && !p.groupSync) throw createError({ statusCode: 409, statusMessage: "Groups can only be read from one tenant. Fill in yours instead of \"common\" first." });
+    // What people were in isn't kept when nobody uses it.
+    if (b.groupSync === false) await tx.oAuthIdentity.updateMany({ where: { provider: id }, data: { groups: [], groupsAt: null } });
     if (!org?.passwordLogin && !providers.some((x) => x.enabled && x.ready)) throw createError({ statusCode: 409, statusMessage: "This is the only way to sign in. Turn on passwords first." });
     return p;
   });

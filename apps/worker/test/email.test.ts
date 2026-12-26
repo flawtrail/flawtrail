@@ -136,12 +136,25 @@ describe.skipIf(!hasDb)("who hears about it", () => {
     expect(await waiting()).toEqual([]);
   });
 
-  it("a fix: who it was given to, and who gets the result", async () => {
-    const f = await finding({ fixAssigneeId: id("fixer") });
-    await happened("assigned_finding", f, "owner");
+  it("a fix: who was asked just now, and who gets the result", async () => {
+    const f = await finding({ fixers: { create: [{ userId: id("fixer") }, { userId: id("otherOwner") }] } });
+    await happened("assigned_finding", f, "owner", { people: [id("fixer")], groups: [] });
     expect(await who()).toEqual(["fixer"]);
     await happened("retest_failed", f, "tester");
-    expect(await who()).toEqual(["fixer", "fixer", "owner", "quiet", "technical"]);
+    expect(await who()).toEqual(["fixer", "fixer", "otherOwner", "owner", "quiet", "technical"]);
+  });
+
+  it("a group: everybody in it who still has an account", async () => {
+    const group = await real.group.create({ data: { name: `${RUN} group`, members: { create: [{ userId: id("fixer") }, { userId: id("gone") }] } } });
+    const f = await finding({ fixerGroups: { create: { groupId: group.id } } });
+    await happened("assigned_finding", f, "owner", { people: [], groups: [group.id] });
+    expect(await who()).toEqual(["fixer"]);
+    // On a system, it hears what any owner hears.
+    await real.email.deleteMany({ where: mine });
+    await real.systemOwnerGroup.create({ data: { systemId: ids.system, groupId: group.id } });
+    await happened("released_finding", await finding(), "technical");
+    expect(await who()).toEqual(["fixer", "owner"]);
+    await real.group.delete({ where: { id: group.id } });
   });
 
   it("a retest and a review: the people of the engagement, or else those who manage them all", async () => {
@@ -210,10 +223,10 @@ describe.skipIf(!hasDb)("deadlines", () => {
   });
 
   it("go to whoever fixes it, unless they can't any more", async () => {
-    const f = await finding({ dueAt: new Date(Date.now() + DAY), fixAssigneeId: id("fixer") });
+    const f = await finding({ dueAt: new Date(Date.now() + DAY), fixers: { create: { userId: id("fixer") } } });
     expect((await sweep()).map((e) => e.userId)).toEqual([id("fixer")]);
     await real.email.deleteMany({ where: mine });
-    await real.finding.update({ where: { id: f.id }, data: { fixAssigneeId: id("gone") } });
+    await real.finding.update({ where: { id: f.id }, data: { fixers: { deleteMany: {}, create: { userId: id("gone") } } } });
     expect((await sweep()).map((e) => e.userId).sort()).toEqual([id("owner"), id("technical")]);
   });
 

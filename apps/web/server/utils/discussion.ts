@@ -2,7 +2,7 @@ import type { H3Event } from "h3";
 import type { Prisma } from "@flawtrail/db";
 import type { SessionUser } from "./auth";
 
-// Comment threads live on a finding (internal or shared with the owners) or
+// Comment threads live on a finding (internal or shared with the owners and fixers) or
 // on the report (a section; always internal).
 
 type ThreadWithComments = Prisma.CommentThreadGetPayload<{

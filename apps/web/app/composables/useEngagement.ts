@@ -1,5 +1,6 @@
 import type { InjectionKey, Ref } from "vue";
 import type { SeverityCounts } from "@flawtrail/core";
+import type { Party } from "~/utils/parties";
 
 // The engagement a workspace page belongs to. The shell (pages/engagements/[id].vue)
 // loads it once and provides it; every tab reads it with useEngagement() and
@@ -31,7 +32,7 @@ export interface EngagementDetail {
   customer: { id: string; key: string; name: string } | null;
   theme: { id: string; name: string } | null;
   team: { id: string; name: string; title: string; kind: string; vendor: string | null; role: string }[];
-  systems: { id: string; key: string; name: string; criticality: string; owners: { id: string; name: string; role: string }[] }[];
+  systems: { id: string; key: string; name: string; criticality: string; owners: Party[] }[];
   scope: { id: string; kind: string; value: string; notes: string; inScope: boolean; system: { id: string; key: string; name: string } | null; order: number }[];
   reports: { id: string; number: number; kind: string; versionLabel: string; note: string; createdAt: string; hasPdf: boolean; author: string }[];
   checklists: { id: string; name: string; total: number; done: number; failed: number }[];

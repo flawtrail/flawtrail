@@ -32,6 +32,7 @@ export default defineEventHandler(async (event) => {
         worksFor: { select: { customerId: true } },
         owner: { select: { id: true, name: true } },
         identities: { select: { provider: true } },
+        groups: { orderBy: { group: { name: "asc" } }, select: { group: { select: { id: true, name: true, _count: { select: { systems: true } } } } } },
         _count: { select: { ownedSystems: true, memberships: true, sessions: { where: { waitsFor: "" } }, tokens: true, passkeys: true, connectedApps: { where: { startedAt: { not: null }, endedAt: null } } } },
       },
     }),
@@ -44,8 +45,9 @@ export default defineEventHandler(async (event) => {
     roles: roles.map(({ permissions, ...r }) => ({ ...r, forCustomers: permissions.every((p) => CUSTOMER_PERMISSIONS.some((c) => c === p)), everywhere: EVERYWHERE_PERMISSIONS.filter((p) => permissions.includes(p)).map((p) => PERMISSIONS[p]) })),
     vendors,
     customers,
-    users: users.map(({ passwordHash, totpSince, identities, worksFor, _count, ...u }) => ({
+    users: users.map(({ passwordHash, totpSince, identities, worksFor, groups, _count, ...u }) => ({
       ...u,
+      groups: groups.map(({ group }) => ({ id: group.id, name: group.name, systems: group._count.systems })),
       worksFor: worksFor.map((w) => w.customerId),
       lastLoginAt: u.lastLoginAt?.toISOString() ?? null,
       lastSeenAt: u.lastSeenAt?.toISOString() ?? null,

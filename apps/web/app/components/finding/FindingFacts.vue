@@ -130,7 +130,7 @@ const setField = (key: string, value: unknown) => emit("patch", { fields: { [key
       <div v-if="f.system?.owners.length" class="sk-fact">
         <dt>{{ f.system.owners.length > 1 ? "Owners" : "Owner" }}</dt>
         <dd class="sk-fact-list">
-          <span v-for="o in f.system.owners" :key="o.id" class="sk-fact-line text-sm"><PersonCard :person="o" :size="18" /></span>
+          <span v-for="o in f.system.owners" :key="partyKey(o)" class="sk-fact-line text-sm"><PersonCard :person="o" :size="18" /></span>
         </dd>
       </div>
       <div class="sk-fact">

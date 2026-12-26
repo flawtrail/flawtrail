@@ -16,10 +16,10 @@ export default defineEventHandler(async (event) => {
       clientId: p.clientId,
       clientSecret: p.clientSecret,
       openidConfig,
-      scope: p.scopes.length ? p.scopes : ["openid", "email", "profile"],
+      scope: scopesOf(p),
       redirectURL: oauthRedirectUrl(event, "oidc"),
     },
-    async onSuccess(rev, { user }) {
+    async onSuccess(rev, { user, tokens }) {
       const ev = rev as unknown as H3Event;
       try {
         const u = user as unknown as Record<string, unknown>;
@@ -28,6 +28,7 @@ export default defineEventHandler(async (event) => {
           email: (u.email as string) || null,
           name: (u.name as string) || (u.preferred_username as string) || null,
           emailVerified: u.email_verified === true,
+          groups: p.groupSync ? claimedGroups(p.groupsClaim, u, tokens.id_token) : null,
         });
         return oauthDone(ev);
       } catch (e) {

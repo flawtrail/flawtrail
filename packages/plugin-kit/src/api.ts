@@ -67,6 +67,11 @@ export interface AwayRecord extends TimeAway {
   /** "" when nobody said which. */
   name: string;
 }
+/** Somebody, or a group of people. */
+export interface Party {
+  kind: "person" | "group";
+  name: string;
+}
 export interface SystemRecord {
   id: string;
   key: string;
@@ -77,7 +82,7 @@ export interface SystemRecord {
   environment: string;
   url: string;
   tags: string[];
-  owners: { name: string; role: "owner" | "technical" }[];
+  owners: (Party & { role: "owner" | "technical" })[];
 }
 export interface FindingSummary {
   id: string;
@@ -112,7 +117,8 @@ export interface FindingDetail extends FindingSummary {
   recommendation: string;
   references: string[];
   owasp: string;
-  fixer: string | null;
+  /** Who was asked to fix it. */
+  fixers: Party[];
   riskReason: string;
   /** Whoever started this may change the write-up. false when Flawtrail started it. */
   canEdit: boolean;

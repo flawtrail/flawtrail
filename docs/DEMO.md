@@ -87,6 +87,7 @@ below uses the same password.**
 | `sofie.lund@fjordsecurity.example` | Consultant | Same engagements as Lars |
 | `maria.haugen@nordlys.example` | System owner | Customer portal and mobile app: released findings, fixes, retests, risk |
 | `erik.dahl@nordlys.example` | System owner | Payments API |
+| `ida.nygaard@nordlys.example` | Developer | In the group *Portal developers*, which fixes the customer portal. Can't accept a risk |
 | `kari.vik@fjellnett.example` | Customer contact | Works at Fjellnett, a customer: only what was delivered there |
 | `emil.aas@fjordsecurity.example` | Consultant | Works for one customer, Kystkraft: nothing of Nordlys Energi or Fjellnett |
 | `ole.strand@nordlys.example` | Viewer (CISO) | Delivered reports and insights only |
@@ -264,11 +265,12 @@ reporting.
 - **Home** and **Findings** show *My findings*: released findings for the
   customer portal and the mobile app only.
 - **A finding:**
-  - assign a fixer;
+  - ask people or a group to fix it;
   - see the deadline set by severity;
   - *Ask for a retest*;
   - *Accept the risk* with a reason and an end date;
   - comment.
+- **Systems → Customer portal → Add somebody** makes a colleague or a group technical there.
 - Owners can't edit the finding text and can't send it to QA.
 - PT-26-011 shows the delivered report with *Download*, as PDF or Word. A system owner or
   a customer gets the PDF only.

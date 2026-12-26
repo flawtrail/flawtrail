@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { DatePicker, Button, Checkbox, Dialog, Icon, Segmented, TextArea } from "@flawtrail/ui";
 import { OWN_CUSTOMER } from "~/utils/customers";
-import type { FindingDetail, PickerItem } from "~/utils/finding-types";
+import type { FindingDetail } from "~/utils/finding-types";
+import type { Party } from "~/utils/parties";
 
 // After release: the owners fix it (or accept the risk), the testers verify.
 // Owners set who fixes it, the ticket and the status, ask for a retest and
@@ -34,10 +35,7 @@ async function remediation(body: Record<string, unknown>, done?: string) {
 function setStatus(s: string) {
   if (s !== status.value) void remediation({ status: s }, s === "in_progress" ? "Marked as in progress." : "Marked as open.");
 }
-async function searchPeople(q: string): Promise<PickerItem[]> {
-  const r = await $fetch<{ items: { id: string; name: string; title: string; vendor: string | null }[] }>("/api/people", { query: { q, customer: f.value.access.view === "full" ? (f.value.engagement.customerId ?? OWN_CUSTOMER) : undefined } }).catch(() => ({ items: [] }));
-  return r.items.map((p) => ({ value: p.id, label: p.name, hint: p.vendor ?? p.title, icon: "user-round" }));
-}
+const setFixer = (p: Party, on: boolean) => remediation({ fixers: { [on ? "add" : "remove"]: [{ kind: p.kind, id: p.id }] } }, on ? `Asked ${p.name} to fix it.` : `${p.name} no longer fixes it.`);
 const ticket = ref(f.value.ticket);
 watch(() => f.value.ticket, (t) => (ticket.value = t));
 function saveTicket() {
@@ -172,16 +170,9 @@ async function cancelRetest() {
         </dd>
       </div>
       <div class="sk-fact">
-        <dt>Fixer</dt>
-        <dd class="flex items-center">
-          <FindingSearchPicker v-if="a.canRemediate" :search="searchPeople" :value="f.fixAssignee?.id" placeholder="Search people" clear-label="Nobody yet" empty="No one by that name." @select="(v) => remediation({ fixAssigneeId: v }, v ? 'Fixer assigned.' : 'Fixer removed.')">
-            <button type="button" class="sk-fact-btn">
-              <PersonName v-if="f.fixAssignee" :person="f.fixAssignee" :size="18" />
-              <span v-else class="text-sm text-muted">Assign someone to fix it</span>
-            </button>
-          </FindingSearchPicker>
-          <PersonCard v-if="a.canRemediate && f.fixAssignee" :person="f.fixAssignee" icon class="ml-auto" />
-          <p v-if="!a.canRemediate" class="sk-fact-text text-sm"><PersonCard v-if="f.fixAssignee" :person="f.fixAssignee" :size="18" /><span v-else class="text-faint">Nobody yet</span></p>
+        <dt>{{ f.fixers.length > 1 ? "Fixers" : "Fixer" }}</dt>
+        <dd class="sk-fact-list">
+          <FindingFixers :fixers="f.fixers" :editable="a.canRemediate" :customer="a.view === 'full' ? (f.engagement.customerId ?? OWN_CUSTOMER) : undefined" @add="setFixer($event, true)" @remove="setFixer($event, false)" />
         </dd>
       </div>
       <div class="sk-fact">

@@ -90,7 +90,8 @@ providers are configuration. Nothing company-specific lives in code.
 | Pentester | Their engagements in full | Writes findings, imports scans, works triage, records retests |
 | Consultant | Only the engagements they are on | Same as a pentester, inside those engagements |
 | AI agent | Only its engagements, through the API | Submits findings (to triage, or to the inbox when it can't place them), evidence and log notes; imports scans |
-| System owner | Released findings for their systems, delivered reports | Assigns fixers, tracks deadlines, requests retests, accepts risk, discusses |
+| System owner | Released findings for their systems, delivered reports | Asks people and groups to fix them, tracks deadlines, requests retests, accepts risk, discusses |
+| Developer | Released findings they were asked to fix, and those on systems they work on | Works on the fixes, requests retests, discusses |
 | Viewer | Delivered reports and insights | Reads |
 
 Roles are permission sets; administrators can edit them or add more. Agent
@@ -258,7 +259,7 @@ that want it in code (see `.env.example`):
 | Report themes, fonts, logos, labels, severity colours | Settings → Report themes. **Browse** has themes others made ([guide](docs/THEMES.md)) |
 | A report layout of your own, as Vue-style templates and CSS | Settings → Report themes → a theme → Write as code ([guide](docs/THEME-CODE.md)) |
 | People, consultancies, agents and their tokens, roles | Settings → People, Consultancies, Agents, Roles |
-| Microsoft Entra ID, OpenID Connect | Settings → Sign-in, or `NUXT_OAUTH_*`. Register `<origin>/api/auth/oauth/microsoft` (or `/oidc`) as the redirect URL; the page shows the exact value. |
+| Microsoft Entra ID, OpenID Connect, and [groups from them](docs/GROUPS.md) | Settings → Sign-in, or `NUXT_OAUTH_*`. Register `<origin>/api/auth/oauth/microsoft` (or `/oidc`) as the redirect URL; the page shows the exact value. |
 | AI provider and privacy | Settings → AI assistant, or `ANTHROPIC_API_KEY`, `OPENAI_*`, `AZURE_OPENAI_*` |
 | Where uploads are kept | In a folder, `UPLOADS_DIR`, unless you choose a bucket with the `S3_` settings ([guide](docs/OPERATIONS.md#where-uploads-are-kept)) |
 | Encrypted backups every night, to a folder or a bucket | `BACKUP_DIR` or the `BACKUP_S3_` settings ([guide](docs/OPERATIONS.md#back-up)); Settings → Backups shows how they went |

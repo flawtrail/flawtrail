@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AvatarStack, Button, EmptyState, Icon, Segmented, Select, Switch, Tag, TextField, Tooltip } from "@flawtrail/ui";
+import { Button, EmptyState, Icon, Segmented, Select, Switch, Tag, TextField, Tooltip } from "@flawtrail/ui";
 import { CRITICALITY_META, SYSTEM_KIND_META, type Criticality, type SystemKind } from "@flawtrail/core";
 
 // The organisation's systems: who owns each one, what is open on it, when it
@@ -74,7 +74,7 @@ const totalOpen = (s: { risk: { open: Record<string, number> } }) => Object.valu
             <div class="flex items-center gap-2">
               <Icon :name="kind(s.kind).icon" :size="17" class="shrink-0 text-accent" />
               <span class="text-base font-semibold [overflow-wrap:anywhere]">{{ s.name }}</span>
-              <Icon v-if="s.mine" name="user-round-check" :size="15" title="You own this system" />
+              <Icon v-if="s.mine" name="user-round-check" :size="15" title="You look after this system" />
               <span v-if="s.archived" class="text-xs text-muted">Archived</span>
               <Icon name="chevron-right" class="ml-auto shrink-0 text-muted md:hidden" :size="16" />
             </div>
@@ -113,7 +113,7 @@ const totalOpen = (s: { risk: { open: Record<string, number> } }) => Object.valu
               <NuxtLink :to="`/systems/${s.id}`" class="flex min-w-0 items-center gap-2 outline-none focus-visible:underline" @click.stop>
                 <span class="w-16 shrink-0 font-mono text-[0.75rem] font-medium text-ink-2 [overflow-wrap:anywhere]">{{ s.key }}</span>
                 <span class="min-w-0"><span class="block font-medium text-ink [overflow-wrap:anywhere]">{{ s.name }}</span><span v-if="s.customer" class="block text-xs text-muted [overflow-wrap:anywhere]">{{ s.customer.name }}</span></span>
-                <Tooltip v-if="s.mine" content="You own this system"><Icon name="user-round-check" :size="14" class="shrink-0 text-accent" /></Tooltip>
+                <Tooltip v-if="s.mine" content="You look after this system"><Icon name="user-round-check" :size="14" class="shrink-0 text-accent" /></Tooltip>
                 <Tag v-if="s.archived" class="shrink-0">Archived</Tag>
               </NuxtLink>
             </td>
@@ -122,9 +122,8 @@ const totalOpen = (s: { risk: { open: Record<string, number> } }) => Object.valu
             </td>
             <td :class="s.criticality === 'critical' || s.criticality === 'high' ? 'font-medium text-ink' : 'text-muted'">{{ crit(s.criticality) }}</td>
             <td>
-              <PersonCard v-if="s.owners.length" :person="mainOwner(s.owners)" class="flex items-center gap-2" @click.stop>
-                <AvatarStack :people="s.owners.map((o) => ({ name: o.name }))" :size="20" :max="3" />
-                <span class="truncate text-xs text-muted group-hover/person:text-ink group-hover/person:underline">{{ mainOwner(s.owners).name }}</span>
+              <PersonCard v-if="s.owners.length" :person="mainOwner(s.owners)" class="flex items-center text-xs" @click.stop>
+                <PersonNames :people="[mainOwner(s.owners), ...s.owners.filter((o) => o !== mainOwner(s.owners))]" :size="20" class="group-hover/person:underline" />
               </PersonCard>
               <span v-else class="text-xs text-warning">No owner</span>
             </td>
@@ -146,8 +145,8 @@ const totalOpen = (s: { risk: { open: Record<string, number> } }) => Object.valu
     <EmptyState
       v-else-if="!pending"
       icon="server"
-      :title="q ? `No systems match “${q}”` : customer !== 'all' ? 'No systems here' : show === 'mine' ? 'You don\'t own any systems' : archived ? 'No archived systems' : 'No systems yet'"
-      :description="q ? 'Try the key, part of the name, or a tag.' : show === 'mine' ? 'A security lead adds you as an owner or technical contact when a system is yours.' : 'Add the applications and networks you test, and who owns them. Findings attach to a system, so owners see them across every engagement.'"
+      :title="q ? `No systems match “${q}”` : customer !== 'all' ? 'No systems here' : show === 'mine' ? 'You don\'t look after any systems' : archived ? 'No archived systems' : 'No systems yet'"
+      :description="q ? 'Try the key, part of the name, or a tag.' : show === 'mine' ? 'A security lead adds you as an owner, or an owner adds you as somebody technical, when a system is yours.' : 'Add the applications and networks you test, and who owns them. Findings attach to a system, so owners see them across every engagement.'"
     >
       <Button v-if="show === 'mine' && !q" size="sm" variant="secondary" @click="show = 'all'">Show all systems</Button>
       <Button v-else-if="canManage && !q && !archived" size="sm" variant="primary" icon="plus" @click="creating = true">New system</Button>

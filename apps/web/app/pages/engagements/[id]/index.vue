@@ -12,7 +12,7 @@ const base = computed(() => `/engagements/${e.value.id}`);
 const full = computed(() => e.value.access.view === "full");
 const findingHref = (fid: string) => (full.value ? `${base.value}/findings/${fid}` : `/findings/${fid}`);
 
-interface ListFinding { id: string; ref: string | null; title: string; severity: string; status: string | null; dueAt: string | null; overdue: boolean; system: { key: string; name: string } | null; fixAssignee: { id: string; name: string } | null }
+interface ListFinding { id: string; ref: string | null; title: string; severity: string; status: string | null; dueAt: string | null; overdue: boolean; system: { key: string; name: string } | null }
 const [{ data: activity }, { data: mine }] = await Promise.all([
   useFetch<{ items: FeedItem[] }>(() => `/api/engagements/${e.value.id}/activity`, { key: `engagement-activity-${e.value.id}`, default: () => ({ items: [] }) }),
   useFetch<{ items: ListFinding[] }>(() => `/api/engagements/${e.value.id}/findings`, {
@@ -199,7 +199,7 @@ const openMine = computed(() => mine.value.items.filter((f) => f.status && !reme
                 <span class="shrink-0 text-xs text-muted" :title="`Criticality: ${CRITICALITY_META[s.criticality as Criticality]?.description ?? s.criticality}`">{{ critLabel(s.criticality) }}</span>
               </div>
               <p class="mt-0.5 text-xs text-muted">
-                <template v-if="s.owners.length">Owned by <template v-for="(o, i) in s.owners" :key="o.id">{{ i ? " and " : "" }}<PersonCard :person="o" class="hover:text-ink hover:underline">{{ o.name }}</PersonCard></template></template>
+                <template v-if="s.owners.length">Owned by <template v-for="(o, i) in s.owners" :key="partyKey(o)">{{ !i ? "" : i === s.owners.length - 1 ? " and " : ", " }}<PersonCard :person="o" class="hover:text-ink hover:underline">{{ o.name }}</PersonCard></template></template>
                 <template v-else>{{ e.customer ? `${e.customer.name} has no owner for it` : "No owner set" }}</template>
               </p>
             </li>

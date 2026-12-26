@@ -19,6 +19,7 @@ export const GUIDES: { title: string; guides: Guide[] }[] = [
     guides: [
       { file: "docs/FIRST-STEPS.md", label: "First steps", icon: "route", says: "From an empty installation to the first report a system owner can act on." },
       { file: "docs/CUSTOMERS.md", label: "Testing for customers", icon: "building-2", says: "Many customers in one place, each behind its own wall, with their own people signed in." },
+      { file: "docs/GROUPS.md", label: "Groups, and who fixes what", icon: "users-round", says: "Ask people or a group to fix a finding, and let Entra ID or OpenID Connect say who is in it." },
       { file: "docs/OPERATIONS.md", label: "Install, update and back up", icon: "server", logo: "simple-icons:docker", colour: "text-[#1d7fd6]", says: "Run it with Docker or without, behind a proxy, with email, backups and safe updates." },
       { file: "docs/KUBERNETES.md", label: "On Kubernetes", icon: "ship", logo: "simple-icons:kubernetes", colour: "text-[#326ce5] dark:text-[#6b98f2]", says: "The Helm chart: secrets, Ingress or Gateway API, storage, a PostgreSQL of your own, Argo CD and Flux." },
       { file: "docs/MONITORING.md", label: "Monitoring", icon: "activity", logo: "simple-icons:grafana", colour: "text-[#e8620c]", says: "Traces and metrics over OpenTelemetry, a Grafana dashboard, and what is worth an alert." },

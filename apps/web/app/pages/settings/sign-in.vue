@@ -15,6 +15,8 @@ interface Provider {
   autoProvision: boolean;
   defaultRoleKey: string;
   allowedDomains: string;
+  groupSync: boolean;
+  groupsClaim: string;
   callbackUrl: string;
 }
 const { data, refresh } = await useFetch<{ passwordLogin: boolean; passkeyLogin: boolean; passkeysReady: boolean; passkeyPeople: number; twoFactorRequired: boolean; mayRequireSecondStep: boolean; passwordPeople: number; secondStepPeople: number; roles: { key: string; name: string }[]; providers: Provider[] }>("/api/settings/sign-in");
@@ -23,7 +25,7 @@ watch(
   data,
   (d) => {
     for (const p of d?.providers ?? []) {
-      forms[p.id] = { label: p.label, enabled: p.enabled, clientId: p.clientId, clientSecret: "", tenant: p.tenant, issuer: p.issuer, scopes: p.scopes, autoProvision: p.autoProvision, defaultRoleKey: p.defaultRoleKey, allowedDomains: p.allowedDomains };
+      forms[p.id] = { label: p.label, enabled: p.enabled, clientId: p.clientId, clientSecret: "", tenant: p.tenant, issuer: p.issuer, scopes: p.scopes, autoProvision: p.autoProvision, defaultRoleKey: p.defaultRoleKey, allowedDomains: p.allowedDomains, groupSync: p.groupSync, groupsClaim: p.groupsClaim };
     }
   },
   { immediate: true },
@@ -140,6 +142,8 @@ async function copy(text: string) {
           <Select v-model="forms[p.id]!.defaultRoleKey" label="Role for new accounts" :options="(data?.roles ?? []).filter((r) => r.key !== 'agent').map((r) => ({ label: r.name, value: r.key }))" help="System owner or viewer is a safe start; give testers their role under People." />
           <TextField v-model="forms[p.id]!.allowedDomains" label="Allowed email domains" placeholder="example.com, example.no" help="Leave empty to allow any account the provider accepts." />
         </template>
+        <Switch v-model="forms[p.id]!.groupSync" label="Read which groups people are in" :help="p.id === 'microsoft' ? 'Each time somebody signs in with it, for the groups under Settings → Groups that follow one in Entra ID. The permission User.Read, which signing in needs anyway, is enough.' : 'Each time somebody signs in with it, for the groups under Settings → Groups that follow one of this service.'" />
+        <TextField v-if="p.id === 'oidc' && forms[p.id]!.groupSync" v-model="forms[p.id]!.groupsClaim" label="Claim with the groups" placeholder="groups" autocomplete="off" input-class="font-mono text-xs" help="Its name, or the path to it, like realm_access.roles. Some services only send it when you ask for an extra scope." />
         <div class="flex justify-end">
           <Button type="submit" variant="primary">Save</Button>
         </div>

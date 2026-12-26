@@ -49,18 +49,22 @@ export default defineEventHandler(async (event) => {
   if (b.isActive === false || b.roleId || !everywhere) await assertAdminRemains({ userId: id, active: b.isActive !== false && everywhere, roleId: b.roleId });
   if (id === actor.id && !everywhere) throw createError({ statusCode: 409, statusMessage: "You can't shut yourself out of the other customers." });
 
-  await prisma.user.update({
-    where: { id },
-    data: {
-      name: b.name,
-      title: b.title,
-      phone: b.phone,
-      roleId: b.roleId,
-      isActive: b.isActive,
-      vendorId: b.vendorId,
-      ...(moved ? { customerId: belongs.customerId, someCustomers: belongs.someCustomers, worksFor: { deleteMany: {}, create: belongs.someCustomers ? [...new Set(belongs.worksFor)].map((customerId) => ({ customerId })) : [] } } : {}),
-      passwordHash: b.password === undefined ? undefined : b.password ? await hashPassword(b.password) : null,
-    },
+  const passwordHash = b.password === undefined ? undefined : b.password ? await hashPassword(b.password) : null;
+  const leftGroups = await prisma.$transaction(async (tx) => {
+    await tx.user.update({
+      where: { id },
+      data: {
+        name: b.name,
+        title: b.title,
+        phone: b.phone,
+        roleId: b.roleId,
+        isActive: b.isActive,
+        vendorId: b.vendorId,
+        ...(moved ? { customerId: belongs.customerId, someCustomers: belongs.someCustomers, worksFor: { deleteMany: {}, create: belongs.someCustomers ? [...new Set(belongs.worksFor)].map((customerId) => ({ customerId })) : [] } } : {}),
+        passwordHash,
+      },
+    });
+    return moved ? leaveOtherGroups(tx, { id, customerId: belongs.customerId, someCustomers: belongs.someCustomers }) : [];
   });
   // Losing access or a password reset ends every open session.
   if (b.isActive === false || b.password !== undefined || (b.roleId && b.roleId !== target.roleId)) await revokeUserSessions(id, id === actor.id ? currentSessionId(event) : null);
@@ -70,6 +74,6 @@ export default defineEventHandler(async (event) => {
   if (moved) await collabRooms.recheck();
 
   const action = b.isActive === false ? "deactivated_user" : "updated_user";
-  await recordActivity(event, { actor, action, entityType: "user", entityId: id, metadata: { name: b.name ?? target.name, changed: Object.keys(b).filter((k) => k !== "password").concat(b.password !== undefined ? ["password"] : []) } });
-  return { ok: true };
+  await recordActivity(event, { actor, action, entityType: "user", entityId: id, metadata: { name: b.name ?? target.name, changed: Object.keys(b).filter((k) => k !== "password").concat(b.password !== undefined ? ["password"] : []), leftGroups: leftGroups.join(", ") } });
+  return { leftGroups };
 });

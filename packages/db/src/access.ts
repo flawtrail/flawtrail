@@ -1,4 +1,4 @@
-import { CUSTOMER_PERMISSIONS, EVERYWHERE_PERMISSIONS, OPEN_ENGAGEMENTS, hasPermission, type MemberRole, type Permission } from "@flawtrail/core";
+import { CUSTOMER_PERMISSIONS, EVERYWHERE_PERMISSIONS, OPEN_ENGAGEMENTS, hasPermission, type MemberRole, type OwnerRole, type Permission } from "@flawtrail/core";
 import type { Engagement, Finding, Prisma, PrismaClient } from "./generated/client";
 
 // Who sees what. Everything that reads or changes an engagement or a finding
@@ -11,7 +11,10 @@ import type { Engagement, Finding, Prisma, PrismaClient } from "./generated/clie
 //   internal comments, the journal.
 // - System owners see only released findings on systems they own, the shared
 //   discussion on them and the delivered report. Never drafts, never internal
-//   threads. systems.view_all widens that to every system.
+//   threads. systems.view_all widens that to every system. Whoever was asked to
+//   fix a finding sees that one too.
+// - A group (Group in the schema) can own a system or fix a finding like a person
+//   does, and then everybody in it does.
 // - Consultants (no view_all) see only engagements they are members of.
 // - Agents see the engagements they are members of, through the API. One that
 //   somebody connected by signing in sees what they chose for it, and only while
@@ -20,7 +23,7 @@ import type { Engagement, Finding, Prisma, PrismaClient } from "./generated/clie
 // Around all of that are the walls between customers. An engagement and a system
 // belong to one customer, or to the organisation itself. Whoever isn't let in
 // there (Viewer.customers) sees none of it, not even when they are on the team,
-// own the system or were asked to fix the finding. And people who work at a
+// own the system or were asked to fix the finding, themselves or in a group. And people who work at a
 // customer are never part of a team: they see what was released to them.
 
 /** Who asks: a person, or an agent with what its token allows. */
@@ -131,20 +134,47 @@ export const isContact = (user: Viewer): boolean => user.outside && can(user, "s
 /** The same as a Prisma filter: whoever follows the fixes at a customer. */
 export const contactsAt = (customerId: string): Prisma.UserWhereInput => ({ isActive: true, customerId, role: { permissions: { hasEvery: ["systems.view_all", "remediation.manage"] } } });
 
+// Somebody is on a system or on a fix by name, or because a group they are in is.
+const theirGroup = (userId: string) => ({ group: { members: { some: { userId } } } });
+/** Prisma filter: the systems somebody looks after. */
+export const lookedAfterBy = (userId: string): Prisma.SystemWhereInput => ({ OR: [{ owners: { some: { userId } } }, { ownerGroups: { some: theirGroup(userId) } }] });
+/** Prisma filter: the findings somebody was asked to fix. */
+export const givenTo = (userId: string): Prisma.FindingWhereInput => ({ OR: [{ fixers: { some: { userId } } }, { fixerGroups: { some: theirGroup(userId) } }] });
+/** Prisma filter: who looks after one of these systems. */
+export const ownersOf = (system: Prisma.SystemWhereInput): Prisma.UserWhereInput => ({ OR: [{ ownedSystems: { some: { system } } }, { groups: { some: { group: { systems: { some: { system } } } } } }] });
+/** Prisma filter: who was asked to fix one of these findings. */
+export const fixersOf = (finding: Prisma.FindingWhereInput): Prisma.UserWhereInput => ({ OR: [{ fixes: { some: { finding } } }, { groups: { some: { group: { fixes: { some: { finding } } } } } }] });
+
+/** What somebody is on a system: an owner, technical, or nothing. */
+export async function ownerRoleOn(prisma: PrismaClient, userId: string, systemId: string): Promise<OwnerRole | null> {
+  const [person, groups] = await Promise.all([
+    prisma.systemOwner.findUnique({ where: { systemId_userId: { systemId, userId } }, select: { role: true } }),
+    prisma.systemOwnerGroup.findMany({ where: { systemId, ...theirGroup(userId) }, select: { role: true } }),
+  ]);
+  const roles = [...(person ? [person] : []), ...groups].map((o) => o.role);
+  return roles.includes("owner") ? "owner" : roles.length ? "technical" : null;
+}
+
 /** Prisma filter: released findings whose fix is this person's to follow. */
 export function fixScope(user: Viewer): Prisma.FindingWhereInput {
   const inside = user.customers ? { engagement: wall(user) } : {};
-  return { releasedAt: { not: null }, ...inside, ...(isContact(user) ? {} : { OR: [{ system: { owners: { some: { userId: user.id } } } }, { fixAssigneeId: user.id }] }) };
+  return { releasedAt: { not: null }, ...inside, ...(isContact(user) ? {} : { OR: [{ system: lookedAfterBy(user.id) }, givenTo(user.id)] }) };
 }
 
-/** Prisma filter: colleagues, and the people of customers this person is let in to. Somebody at a customer: only who works there too. */
-export const peopleNear = (user: Viewer): Prisma.UserWhereInput => (user.outside ? wall(user) : user.customers ? { OR: [{ customerId: null }, wall(user)] } : {});
+/** Prisma filter for people and groups: the organisation's own, and those of customers this person is let in to. Somebody at a customer: only theirs. */
+export const peopleNear = (user: Viewer): { customerId?: { in: string[] }; OR?: { customerId?: { in: string[] } | null }[] } => (user.outside ? wall(user) : user.customers ? { OR: [{ customerId: null }, wall(user)] } : {});
 
 /** Prisma filter: the people this person can look up. The security team sees everyone, others only themselves. */
 export const peopleScope = (user: Viewer): Prisma.UserWhereInput => ({ isActive: true, kind: "human", ...(can(user, "engagements.view_all") || can(user, "engagements.manage") ? peopleNear(user) : { id: user.id }) });
 
 /** Whether they may look colleagues up by name, to give them something to do. */
 export const looksUp = (user: Viewer): boolean => (["remediation.manage", "engagements.manage", "systems.manage", "users.manage"] as const).some((p) => can(user, p));
+
+/** Prisma filters for people and groups: those this person could give something to do. */
+const canAsk = (user: Viewer) =>
+  user.outside
+    ? [wall(user)]
+    : [...(looksUp(user) ? [{ customerId: null }] : []), ...(can(user, "engagements.manage") || can(user, "users.manage") ? [{ AND: [{ customerId: { not: null } }, wall(user)] }] : [])];
 
 /**
  * Prisma filter: the people and agents whose card this person can open, with how
@@ -154,21 +184,30 @@ export const looksUp = (user: Viewer): boolean => (["remediation.manage", "engag
  */
 export async function contactScope(user: Viewer): Promise<Prisma.UserWhereInput> {
   if (user.actsFor) return NONE;
-  const near: Prisma.UserWhereInput[] = user.outside
-    ? [wall(user)]
-    : [
-        ...(looksUp(user) ? [{ customerId: null, kind: "human" }] : []),
-        ...(can(user, "engagements.manage") || can(user, "users.manage") ? [{ AND: [{ customerId: { not: null } }, wall(user)] }] : []),
-      ];
+  // A group of ours can look after a customer's system. Its people see those of them who are let in there.
+  const here = user.outside ? peopleFor(user.customers![0]!) : {};
   return {
     kind: { in: ["human", "agent"] },
     OR: [
       { id: user.id },
-      ...near,
+      ...canAsk(user).map((near) => ({ AND: [{ kind: "human" }, near] })),
       { memberships: { some: { engagement: fullScope(user) } } },
       { memberships: { some: { role: "lead", engagement: await engagementScope(user) } } },
-      { ownedSystems: { some: { system: systemScope(user) } } },
-      { fixesAssigned: { some: await findingScope(user) } },
+      { AND: [here, ownersOf(systemScope(user))] },
+      { AND: [here, fixersOf(await findingScope(user))] },
+    ],
+  };
+}
+
+/** Prisma filter: the groups this person can know of. Their own, those on the systems and fixes they see, and those they could give something to do. */
+export async function groupScope(user: Viewer): Promise<Prisma.GroupWhereInput> {
+  if (user.actsFor) return NONE;
+  return {
+    OR: [
+      { members: { some: { userId: user.id } } },
+      ...canAsk(user),
+      { systems: { some: { system: systemScope(user) } } },
+      { fixes: { some: { finding: await findingScope(user) } } },
     ],
   };
 }
@@ -182,6 +221,15 @@ export const staffFor = (customerId: string | null): Prisma.UserWhereInput => ({
 /** Prisma filter: who can own one of its systems or fix its findings. Those colleagues, and whoever works there. */
 export const peopleFor = (customerId: string | null): Prisma.UserWhereInput => (customerId ? { OR: [staffFor(customerId), { customerId }] } : staffFor(null));
 
+/** Prisma filter: groups that can do the same. A customer's own, or one of ours: there, only those in it who are let in see anything. */
+export const groupsFor = (customerId: string | null): Prisma.GroupWhereInput => ({ OR: [{ customerId: null }, ...(customerId ? [{ customerId }] : [])] });
+
+/** Prisma filter: who can be in a group of this customer (null: of the organisation itself). What they see through it stays behind their own wall. */
+export const membersFor = (customerId: string | null): Prisma.UserWhereInput => ({ kind: "human", ...(customerId ? peopleFor(customerId) : { customerId: null }) });
+/** The same from the other side: the groups somebody can be in. */
+export const groupsWith = (p: { id: string; customerId: string | null; someCustomers: boolean }): Prisma.GroupWhereInput =>
+  p.customerId ? { customerId: p.customerId } : p.someCustomers ? { OR: [{ customerId: null }, { customer: { staff: { some: { userId: p.id } } } }] } : {};
+
 /** Prisma filter: the customers this person can know of. Testers without a view of everything: those they test for. */
 export function customerScope(user: Viewer): Prisma.CustomerWhereInput {
   const among = user.customers ? { id: { in: [...user.customers] } } : {};
@@ -193,8 +241,8 @@ export function customerScope(user: Viewer): Prisma.CustomerWhereInput {
 export const themeScope = (user: Viewer): Prisma.ThemeWhereInput => (user.outside ? { id: { in: [] } } : user.customers ? { OR: [{ customers: { none: {} } }, { customers: { some: { id: { in: [...user.customers] } } } }] } : {});
 
 export async function ownedSystemIds(prisma: PrismaClient, user: Viewer): Promise<string[]> {
-  const rows = await prisma.systemOwner.findMany({ where: { userId: user.id, system: wall(user) }, select: { systemId: true } });
-  return rows.map((r) => r.systemId);
+  const rows = await prisma.system.findMany({ where: { AND: [wall(user), lookedAfterBy(user.id)] }, select: { id: true } });
+  return rows.map((s) => s.id);
 }
 
 export async function engagementAccessFor(prisma: PrismaClient, user: Viewer, engagement: Engagement): Promise<EngagementAccess | null> {
@@ -245,7 +293,7 @@ export async function engagementScope(user: Viewer): Promise<Prisma.EngagementWh
   if (can(user, "engagements.view_all")) return wall(user);
   const or: Prisma.EngagementWhereInput[] = [teamScope(user)];
   if (can(user, "systems.view_all")) or.push({ status: { in: [...RELEASED_STATES] } });
-  else or.push({ status: { in: [...RELEASED_STATES] }, systems: { some: { system: { owners: { some: { userId: user.id } } } } } });
+  else or.push({ status: { in: [...RELEASED_STATES] }, systems: { some: { system: lookedAfterBy(user.id) } } });
   return { ...wall(user), OR: or };
 }
 
@@ -283,7 +331,7 @@ export function systemScope(user: Viewer): Prisma.SystemWhereInput {
   const tested = { engagements: { some: { engagement: teamScope(user) } } };
   if (user.actsFor) return tested;
   if (can(user, "systems.view_all") || can(user, "engagements.view_all")) return wall(user);
-  return { ...wall(user), OR: [{ owners: { some: { userId: user.id } } }, tested] };
+  return { ...wall(user), OR: [lookedAfterBy(user.id), tested] };
 }
 
 /**
@@ -306,12 +354,14 @@ export interface FindingAccess {
   view: View;
   canEdit: boolean;
   canReview: boolean;
-  /** Owner side: status, fixer, ticket, request retest. */
+  /** They were asked to fix it. */
+  isFixer: boolean;
+  /** Owner side: status, fixers, ticket, request retest. */
   canRemediate: boolean;
   canAcceptRisk: boolean;
   /** Tester side: record a retest result, mark false positive. */
   canRetest: boolean;
-  /** Internal threads (team only) and shared threads (with the owners). */
+  /** Internal threads (team only) and shared threads (with the owners and fixers). */
   canSeeInternal: boolean;
   canComment: boolean;
 }
@@ -321,14 +371,14 @@ export async function findingAccessFor(prisma: PrismaClient, user: Viewer, findi
   if (!engagement || !letIn(user, engagement.customerId)) return null;
   const ea = await engagementAccessFor(prisma, user, engagement);
   const isReleased = !!finding.releasedAt;
-  const owner = finding.systemId ? await prisma.systemOwner.findUnique({ where: { systemId_userId: { systemId: finding.systemId, userId: user.id } } }) : null;
+  const owner = finding.systemId ? await ownerRoleOn(prisma, user.id, finding.systemId) : null;
   const all = managesAll(user);
 
-  // The person an owner asked to fix it sees it too, and can move it along.
-  const fixer = isReleased && finding.fixAssigneeId === user.id;
+  // Whoever an owner asked to fix it sees it too, and can move it along.
+  const isFixer = isReleased && (await prisma.finding.count({ where: { AND: [{ id: finding.id }, givenTo(user.id)] } })) > 0;
   let view: View | null = null;
   if (ea?.view === "full") view = "full";
-  else if (isReleased && (owner || fixer || can(user, "systems.view_all"))) view = "released";
+  else if (isReleased && (owner || isFixer || can(user, "systems.view_all"))) view = "released";
   if (!view) return null;
 
   const tester = view === "full" && can(user, "retests.perform") && (ea?.role === "lead" || ea?.role === "tester" || ea?.role === "reviewer" || can(user, "engagements.view_all"));
@@ -338,8 +388,9 @@ export async function findingAccessFor(prisma: PrismaClient, user: Viewer, findi
     view,
     canEdit: view === "full" && !!ea?.canWrite,
     canReview: view === "full" && !!ea?.canReview,
-    canRemediate: isReleased && (((!!owner || fixer) && can(user, "remediation.manage")) || isContact(user) || all),
-    canAcceptRisk: isReleased && (((owner?.role === "owner" || isContact(user)) && can(user, "risk.accept")) || all),
+    isFixer,
+    canRemediate: isReleased && (((!!owner || isFixer) && can(user, "remediation.manage")) || isContact(user) || all),
+    canAcceptRisk: isReleased && (((owner === "owner" || isContact(user)) && can(user, "risk.accept")) || all),
     canRetest: isReleased && tester,
     canSeeInternal: view === "full",
     canComment: can(user, "comments.write") && (view === "full" || isReleased),

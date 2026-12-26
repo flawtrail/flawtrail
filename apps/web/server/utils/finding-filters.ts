@@ -14,7 +14,7 @@ export const findingFilterQuery = z.object({
   system: z.string().max(64).optional(),
   engagement: z.string().max(64).optional(),
   customer: customerFilter,
-  /** mine: assigned to me to fix · owned: on systems I own · retest: waiting for a retest I can do · accepted: risk accepted */
+  /** mine: I was asked to fix it, myself or in a group · owned: on systems I look after · retest: waiting for a retest I can do · accepted: risk accepted */
   scope: z.enum(["all", "mine", "owned", "retest", "accepted"]).default("all"),
   overdue: z.enum(["1"]).optional(),
   released: z.enum(["0", "1"]).optional(),
@@ -39,8 +39,8 @@ export async function findingFilterWhere(user: SessionUser, q: FindingFilters): 
   if (q.overdue) and.push({ dueAt: { lt: new Date() }, status: { in: OPEN } });
   if (q.released === "1") and.push({ releasedAt: { not: null } });
   if (q.released === "0") and.push({ releasedAt: null });
-  if (q.scope === "mine") and.push({ fixAssigneeId: user.id });
-  if (q.scope === "owned") and.push(isContact(user) ? fixScope(user) : { releasedAt: { not: null }, system: { owners: { some: { userId: user.id } } } });
+  if (q.scope === "mine") and.push(givenTo(user.id));
+  if (q.scope === "owned") and.push(isContact(user) ? fixScope(user) : { releasedAt: { not: null }, system: lookedAfterBy(user.id) });
   if (q.scope === "accepted") and.push({ status: "risk_accepted" });
   if (q.scope === "retest") {
     if (!can(user, "retests.perform")) return null;

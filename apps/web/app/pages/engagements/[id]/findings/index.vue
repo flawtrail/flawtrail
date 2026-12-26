@@ -25,7 +25,7 @@ interface Item {
   duplicateOfId: string | null;
   system: { id: string; key: string; name: string } | null;
   assignee: { id: string; name: string } | null;
-  fixAssignee: { id: string; name: string } | null;
+  fixers: Party[];
   createdBy: { id: string; name: string; kind: string } | null;
   evidenceCount: number;
 }
@@ -227,7 +227,7 @@ watch(rows, () => (active.value = Math.min(active.value, visible.value.length - 
             <th class="hidden w-[5.25rem] md:table-cell">System</th>
             <th v-if="full" class="hidden w-[4rem] text-right lg:table-cell">CVSS</th>
             <th v-if="grouping !== 'state'" class="hidden w-[9.375rem] sm:table-cell">{{ full ? "State" : "Status" }}</th>
-            <th class="hidden w-[10rem] @[52rem]/page:table-cell">{{ full ? "Writer" : "Fixer" }}</th>
+            <th class="hidden w-[10rem] @[52rem]/page:table-cell">{{ full ? "Writer" : "Fixers" }}</th>
             <th v-if="!full || released" class="hidden w-[6.25rem] lg:table-cell">Due</th>
             <th class="hidden w-[2.75rem] text-right xl:table-cell"><span class="sr-only">Evidence</span><Icon name="paperclip" :size="13" aria-hidden="true" /></th>
             <th class="hidden w-[6rem] text-right xl:table-cell">Updated</th>
@@ -285,7 +285,8 @@ watch(rows, () => (active.value = Math.min(active.value, visible.value.length - 
               <FindingStateBadge v-else :state="f.state" />
             </td>
             <td class="hidden max-w-[11.25rem] whitespace-nowrap @[52rem]/page:table-cell">
-              <PersonName :person="full ? f.assignee : f.fixAssignee" :size="18" />
+              <PersonName v-if="full" :person="f.assignee" :size="18" />
+              <PersonNames v-else :people="f.fixers" />
             </td>
             <td v-if="!full || released" class="hidden lg:table-cell"><DueDate :due-at="f.dueAt" :status="f.status" compact /></td>
             <td class="hidden text-right text-xs tabular-nums xl:table-cell" :class="f.evidenceCount ? 'text-ink-2' : 'text-faint'">{{ f.evidenceCount || "—" }}</td>

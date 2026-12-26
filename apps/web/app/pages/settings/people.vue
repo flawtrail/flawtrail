@@ -26,6 +26,8 @@ interface Person {
   worksFor: string[];
   signIn: string[];
   systems: number;
+  /** And how many systems each looks after. */
+  groups: { id: string; name: string; systems: number }[];
   engagements: number;
   sessions: number;
   /** Apps they connected. */
@@ -159,7 +161,8 @@ async function saveEdit() {
   if (edit.roleId !== u.role.id) body.roleId = edit.roleId;
   if (!samePlace(edit.place, placeOf(u))) Object.assign(body, placeBody(edit.place));
   if (edit.password) body.password = edit.password;
-  await api(`/api/users/${u.id}`, { method: "PATCH", body });
+  const { leftGroups } = await api<{ leftGroups: string[] }>(`/api/users/${u.id}`, { method: "PATCH", body });
+  if (leftGroups.length) toast.info(`${edit.name} is no longer in ${leftGroups.join(", ")}`, { description: "Those groups are for people who work somewhere else." });
   toast.success(`Saved ${edit.name}`, { description: body.password ? "They were signed out everywhere. Apps they connected have to connect again." : body.roleId ? "They were signed out and sign in again with the change." : undefined });
   editing.value = null;
   await refresh();
@@ -281,6 +284,8 @@ const lastSeen = (u: Person) => u.lastSeenAt ?? u.lastLoginAt;
           <dd class="text-ink-2">{{ editing.engagements ? `Member of ${editing.engagements}` : "None" }}</dd>
           <dt class="text-muted">Systems</dt>
           <dd class="text-ink-2">{{ editing.systems ? `Owns ${plural(editing.systems, "system")}` : "Owns none" }}</dd>
+          <dt class="text-muted">Groups</dt>
+          <dd class="text-ink-2">{{ editing.groups.map((g) => (g.systems ? `${g.name} (${plural(g.systems, "system")})` : g.name)).join(", ") || "None" }}</dd>
           <dt class="text-muted">Signs in with</dt>
           <dd class="text-ink-2">{{ signsInWith(editing) }}</dd>
           <template v-if="editing.signIn.includes('password') || editing.secondStepSince">

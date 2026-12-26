@@ -1,5 +1,5 @@
 import { DEADLINE_NEAR_DAYS, EMAIL_KINDS, isActivityAction, type ActivityAction, type EmailKind, type EmailLook } from "@flawtrail/core";
-import { contactsAt, VIEWER, letIn, viewerOf } from "./access";
+import { contactsAt, fixersOf, letIn, ownersOf, VIEWER, viewerOf } from "./access";
 import type { ActivityEvent, OrgSettings, Prisma, PrismaClient } from "./generated/client";
 import { publicOrigin } from "./origin";
 import { emailProblem } from "./smtp";
@@ -45,9 +45,15 @@ export const canGetEmail = (p: Omit<Person, "emailOff">, kind: EmailKind): boole
 const NOBODY: Prisma.UserWhereInput = { id: { in: [] } };
 const person = (id: string | null): Prisma.UserWhereInput => (id ? { id } : NOBODY);
 /** Who follows the fix: the system's owners, and the customer's own contacts. */
-const ownersOf = (systemId: string | null, customerId: string | null): Prisma.UserWhereInput => ({
-  OR: [systemId ? { ownedSystems: { some: { systemId } } } : NOBODY, customerId ? contactsAt(customerId) : NOBODY],
+const followers = (systemId: string | null, customerId: string | null): Prisma.UserWhereInput => ({
+  OR: [systemId ? ownersOf({ id: systemId }) : NOBODY, customerId ? contactsAt(customerId) : NOBODY],
 });
+const ids = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x) => typeof x === "string") : []);
+/** Whoever was asked just now. The others on the same fix heard about it before. */
+const justAsked = (metadata: unknown): Prisma.UserWhereInput => {
+  const m = (metadata ?? {}) as { people?: unknown; groups?: unknown };
+  return { OR: [{ id: { in: ids(m.people) } }, { groups: { some: { groupId: { in: ids(m.groups) } } } }] };
+};
 const onTeam = (engagementId: string, roles: string[]): Prisma.UserWhereInput => ({ memberships: { some: { engagementId, role: { in: roles } } } });
 /** They may do it everywhere, so they are asked when nobody on the engagement can. */
 const MANAGERS: Prisma.UserWhereInput = { role: { permissions: { hasEvery: ["engagements.manage", "engagements.view_all"] } } };
@@ -101,17 +107,17 @@ async function aboutReport(prisma: PrismaClient, event: Event): Promise<About | 
 
 async function aboutFinding(prisma: PrismaClient, kind: EmailKind, event: Event): Promise<About | null> {
   if (!event.findingId) return null;
-  const f = await prisma.finding.findUnique({ where: { id: event.findingId }, select: { id: true, engagementId: true, systemId: true, createdById: true, assigneeId: true, fixAssigneeId: true, fixAssignee: { select: personSelect }, engagement: { select: { customerId: true } } } });
+  const f = await prisma.finding.findUnique({ where: { id: event.findingId }, select: { id: true, engagementId: true, systemId: true, createdById: true, assigneeId: true, engagement: { select: { customerId: true } } } });
   if (!f) return null;
   const row = { findingId: f.id, engagementId: f.engagementId };
   const { customerId } = f.engagement;
   switch (kind) {
     case "released":
-      return { who: ownersOf(f.systemId, customerId), customerId, row };
+      return { who: followers(f.systemId, customerId), customerId, row };
     case "assigned":
-      return { who: person(f.fixAssigneeId), customerId, row };
+      return { who: justAsked(event.metadata), customerId, row };
     case "retest_result":
-      return { who: { OR: [ownersOf(f.systemId, customerId), person(f.fixAssigneeId)] }, customerId, row };
+      return { who: { OR: [followers(f.systemId, customerId), fixersOf({ id: f.id })] }, customerId, row };
     case "retest_request":
       return { who: onTeam(f.engagementId, ["lead", "tester"]), otherwise: MANAGERS, customerId, row };
     case "review":
@@ -125,13 +131,24 @@ async function aboutFinding(prisma: PrismaClient, kind: EmailKind, event: Event)
       const internal = thread.visibility !== "shared";
       // What was internal once was written by the team, and may still be answered there.
       const tookPart = { comments: { some: { thread: { findingId: f.id }, ...(internal ? { OR: [{ thread: { visibility: { not: "shared" } } }, { sharedAt: { not: null } }] } : {}) } } };
-      const fixes = f.fixAssignee && canGetEmail(f.fixAssignee, "deadline") ? person(f.fixAssignee.id) : ownersOf(f.systemId, customerId);
+      const fixers = internal ? [] : (await prisma.user.findMany({ where: fixersOf({ id: f.id }), select: personSelect })).filter((p) => worksOnIt(p, customerId));
+      const fixes = fixers.length ? { id: { in: fixers.map((p) => p.id) } } : followers(f.systemId, customerId);
       return { who: { OR: [person(f.assigneeId ?? f.createdById), tookPart, ...(internal ? [] : [fixes])] }, customerId, row: { ...row, data: { thread: id! } } };
     }
     default:
       return null;
   }
 }
+
+/** Somebody whose fix it can be. When none of those who were asked can work on it any more, it is the owners' again. */
+const worksOnIt = (p: Person, customerId: string | null) => canGetEmail(p, "deadline") && letIn(viewerOf(p), customerId);
+
+const personOf = { select: { user: { select: personSelect } } } as const;
+const groupOf = { select: { group: { select: { members: personOf } } } } as const;
+/** Everybody who is on something, each of them once: by name, or in a group. */
+const everybody = (people: { user: Person }[], groups: { group: { members: { user: Person }[] } }[]): Person[] => [
+  ...new Map([...people, ...groups.flatMap((g) => g.group.members)].map(({ user }) => [user.id, user])).values(),
+];
 
 /**
  * Deadlines come without an event. Whoever fixes the finding hears about each one
@@ -143,17 +160,18 @@ export async function queueDeadlines(prisma: PrismaClient, now = new Date()): Pr
   if (!org?.emailEnabled || emailProblem(org)) return 0;
   const findings = await prisma.finding.findMany({
     where: { status: { in: ["open", "in_progress"] }, dueAt: { lte: new Date(now.getTime() + DEADLINE_NEAR_DAYS * DAY) }, releasedAt: { lt: new Date(now.getTime() - DAY) } },
-    select: { id: true, engagementId: true, dueAt: true, fixAssignee: { select: personSelect }, system: { select: { owners: { select: { user: { select: personSelect } } } } }, engagement: { select: { customerId: true } } },
+    select: { id: true, engagementId: true, dueAt: true, fixers: personOf, fixerGroups: groupOf, system: { select: { owners: personOf, ownerGroups: groupOf } }, engagement: { select: { customerId: true } } },
   });
   const customers = [...new Set(findings.flatMap((f) => f.engagement.customerId ?? []))];
   const contacts = customers.length ? await prisma.user.findMany({ where: { OR: customers.map(contactsAt) }, select: personSelect }) : [];
   const rows = findings.flatMap((f) => {
     const late = f.dueAt! < now;
     const due = f.dueAt!.toISOString();
-    const fixer = f.fixAssignee && canGetEmail(f.fixAssignee, "deadline") ? [f.fixAssignee] : null;
-    const owners = [...(f.system?.owners.map((o) => o.user) ?? []), ...contacts.filter((p) => p.customerId === f.engagement.customerId)];
-    return (fixer ?? [...new Map(owners.map((p) => [p.id, p])).values()])
-      .filter((p) => canGetEmail(p, "deadline") && letIn(viewerOf(p), f.engagement.customerId) && !p.emailOff.includes("deadline"))
+    const { customerId } = f.engagement;
+    const fixers = everybody(f.fixers, f.fixerGroups).filter((p) => worksOnIt(p, customerId));
+    const owners = everybody([...(f.system?.owners ?? []), ...contacts.filter((p) => p.customerId === customerId).map((user) => ({ user }))], f.system?.ownerGroups ?? []);
+    return (fixers.length ? fixers : owners.filter((p) => worksOnIt(p, customerId)))
+      .filter((p) => !p.emailOff.includes("deadline"))
       .map((p) => ({ userId: p.id, kind: "deadline", findingId: f.id, engagementId: f.engagementId, data: { due, late }, key: `deadline:${late ? "late" : "near"}:${f.id}:${due}:${p.id}` }));
   });
   if (!rows.length) return 0;

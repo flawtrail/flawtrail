@@ -15,7 +15,7 @@ const routes = readdirSync(API, { recursive: true, encoding: "utf8" })
 
 /** Accounts, settings, what runs code, what takes files or reaches other places, and what can't be made again. */
 const CANT = [
-  /^(account|agents|ai|away|components|customers|fields|home|oauth|roles|settings|synonyms|themes|users|v1|vendors|webhooks)\//,
+  /^(account|agents|ai|away|components|customers|fields|groups|home|oauth|roles|settings|synonyms|themes|users|v1|vendors|webhooks)\//,
   /^plugins\/(?!\[id\]\/run\.post$)/,
   /^(checklist-templates|finding-templates|snippets|systems)\//,
   /^mcp\.post$/,

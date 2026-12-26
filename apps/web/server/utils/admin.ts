@@ -29,11 +29,11 @@ export async function engagementsBeyond(user: SessionUser, userId: string): Prom
 
 /** Whether an account gets at something that this person can't see: by its teams, its systems or what it was asked to fix. */
 async function seesMore(user: SessionUser, userId: string): Promise<boolean> {
-  const fixes = { fixAssigneeId: userId, releasedAt: { not: null } };
+  const fixes = { AND: [givenTo(userId), { releasedAt: { not: null } }] };
   const [beyond, systems, seenSystems, toFix, seenToFix] = await Promise.all([
     engagementsBeyond(user, userId),
-    prisma.systemOwner.count({ where: { userId } }),
-    prisma.systemOwner.count({ where: { userId, system: systemScope(user) } }),
+    prisma.system.count({ where: lookedAfterBy(userId) }),
+    prisma.system.count({ where: { AND: [lookedAfterBy(userId), systemScope(user)] } }),
     prisma.finding.count({ where: fixes }),
     prisma.finding.count({ where: { AND: [fixes, await findingScope(user)] } }),
   ]);

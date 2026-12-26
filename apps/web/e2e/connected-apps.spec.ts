@@ -1,8 +1,6 @@
 import { exec } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
-import { createServer, type Server } from "node:http";
-import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { APIRequestContext, Page } from "@playwright/test";
@@ -12,6 +10,7 @@ import { seedAdmin } from "./env";
 import { expect, expectNoHorizontalOverflow, test } from "./fixtures";
 import { apiAs } from "./helpers";
 import { McpClient } from "./mcp-client";
+import { singleSignOn } from "./sign-in-service";
 
 // Connecting an app by signing in, as a real MCP client does it, and everything
 // somebody could try with what goes over the wire. Works with people of its own
@@ -436,34 +435,6 @@ test("another sign-in service can't sign in as somebody by using their number th
 });
 
 const signedInAWhileAgo = (p: Person) => prisma.userSession.updateMany({ where: { userId: p.id }, data: { authenticatedAt: new Date(Date.now() - 11 * 60_000) } });
-
-/** A sign-in service that lets everybody in as one person. */
-async function singleSignOn(p: Person) {
-  const state = { refuse: false, nonce: "" };
-  const server: Server = createServer((req, res) => {
-    const url = new URL(req.url!, "http://localhost");
-    const json = (o: object) => (res.setHeader("content-type", "application/json"), res.end(JSON.stringify(o)));
-    const at = `http://localhost:${(server.address() as AddressInfo).port}`;
-    if (url.pathname.endsWith("/openid-configuration")) return json({ authorization_endpoint: `${at}/authorize`, token_endpoint: `${at}/token`, userinfo_endpoint: `${at}/userinfo` });
-    if (url.pathname === "/token") return json({ access_token: "x", token_type: "Bearer" });
-    if (url.pathname === "/userinfo") return json({ sub: p.id, email: p.email, email_verified: true, name: p.name });
-    const back = new URL(url.searchParams.get("redirect_uri")!);
-    back.searchParams.set("state", url.searchParams.get("state")!);
-    back.searchParams.set(state.refuse ? "error" : "code", state.refuse ? "access_denied" : "abc");
-    res.writeHead(302, { location: back.href }).end();
-  });
-  await new Promise<void>((done) => server.listen(0, "localhost", done));
-  const before = await prisma.authProvider.findUnique({ where: { id: "oidc" } });
-  const data = { type: "oidc", label: "Test sign-on", enabled: true, clientId: "flawtrail", clientSecret: encryptSecret("secret"), issuer: `http://localhost:${(server.address() as AddressInfo).port}` };
-  await prisma.authProvider.upsert({ where: { id: "oidc" }, update: data, create: { id: "oidc", ...data } });
-  return Object.assign(state, {
-    async stop() {
-      server.close();
-      if (before) await prisma.authProvider.update({ where: { id: "oidc" }, data: before });
-      else await prisma.authProvider.delete({ where: { id: "oidc" } });
-    },
-  });
-}
 
 test.describe("what somebody could try", () => {
   test.skip(({ isMobile }) => isMobile, "nothing here depends on the screen");

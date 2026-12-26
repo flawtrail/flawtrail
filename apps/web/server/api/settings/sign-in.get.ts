@@ -32,6 +32,8 @@ export default defineEventHandler(async (event) => {
         autoProvision: p.autoProvision,
         defaultRoleKey: p.defaultRoleKey,
         allowedDomains: p.allowedDomains.join(", "),
+        groupSync: p.groupSync,
+        groupsClaim: p.groupsClaim,
         callbackUrl: oauthRedirectUrl(event, p.id),
       };
     }),

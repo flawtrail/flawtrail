@@ -57,6 +57,12 @@ export function parseSla(value: unknown): SlaDays {
   return out;
 }
 
+/** Whom to name as its owner: a person rather than a group, and an owner rather than somebody technical. */
+function ownerName(s: { owners: { role: string; user: { name: string } }[]; ownerGroups: { role: string; group: { name: string } }[] }): string {
+  const all = [...s.owners.map((o) => ({ role: o.role, name: o.user.name })), ...s.ownerGroups.map((o) => ({ role: o.role, name: o.group.name }))];
+  return (all.find((o) => o.role === "owner") ?? all[0])?.name ?? "";
+}
+
 const asDoc = (v: unknown): DocNode | null => (v && typeof v === "object" && (v as DocNode).type === "doc" ? (v as DocNode) : null);
 
 export async function loadReportSource(prisma: PrismaClient | Prisma.TransactionClient, engagementId: string, opts: LoadReportOptions = {}): Promise<ReportSource | null> {
@@ -67,7 +73,7 @@ export async function loadReportSource(prisma: PrismaClient | Prisma.Transaction
         vendor: true,
         customer: { select: { name: true } },
         members: { include: { user: { include: { vendor: true } } }, orderBy: { addedAt: "asc" } },
-        systems: { include: { system: { include: { owners: { include: { user: true } } } } } },
+        systems: { include: { system: { include: { owners: { include: { user: true } }, ownerGroups: { include: { group: true } } } } } },
         scope: { include: { system: true }, orderBy: [{ inScope: "desc" }, { order: "asc" }, { createdAt: "asc" }] },
         sections: { orderBy: { order: "asc" } },
         paths: { where: { inReport: true }, orderBy: [{ order: "asc" }, { createdAt: "asc" }], include: { steps: { orderBy: { order: "asc" } } } },
@@ -161,7 +167,7 @@ export async function loadReportSource(prisma: PrismaClient | Prisma.Transaction
       key: s.key,
       name: s.name,
       criticality: s.criticality,
-      owner: s.owners.find((o) => o.role === "owner")?.user.name ?? s.owners[0]?.user.name ?? "",
+      owner: ownerName(s),
     })),
     scope: e.scope.map((s) => ({ kind: s.kind as ScopeKind, value: s.value, notes: s.notes, inScope: s.inScope, system: s.system?.name ?? "" })),
     findings,

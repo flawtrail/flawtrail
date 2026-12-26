@@ -11,17 +11,18 @@ export default defineEventHandler(async (event) => {
       systemScope(user),
       { archived: q.archived === "1" },
       q.customer ? ofCustomer(q.customer) : {},
-      q.mine ? { owners: { some: { userId: user.id } } } : {},
+      q.mine ? lookedAfterBy(user.id) : {},
       q.q ? { OR: [{ name: { contains: q.q, mode: "insensitive" } }, { key: { contains: q.q, mode: "insensitive" } }, { tags: { has: q.q } }] } : {},
     ],
   };
+  const myGroups = new Set((await prisma.groupMember.findMany({ where: { userId: user.id }, select: { groupId: true } })).map((m) => m.groupId));
   const rows = await prisma.system.findMany({
     where,
     take: q.take,
     orderBy: [{ name: "asc" }],
     include: {
       customer: customerSelect,
-      owners: { include: { user: { select: { id: true, name: true } } }, orderBy: { createdAt: "asc" } },
+      ...ownersSelect,
       // Not that somebody else is testing it, or tested it.
       engagements: { where: { engagement: await engagementScope(user) }, select: { engagement: { select: { id: true, code: true, status: true, endDate: true, deliveredAt: true } } } },
     },
@@ -43,8 +44,9 @@ export default defineEventHandler(async (event) => {
         tags: s.tags,
         archived: s.archived,
         customer: customerOf(user, s.customer),
-        owners: s.owners.map((o) => ({ ...o.user, role: o.role })),
-        mine: s.owners.some((o) => o.user.id === user.id),
+        owners: ownerList(s),
+        /** Theirs to look after, themselves or in a group. */
+        mine: s.owners.some((o) => o.user.id === user.id) || s.ownerGroups.some((o) => myGroups.has(o.group.id)),
         engagements: s.engagements.length,
         lastTested: tested?.deliveredAt?.toISOString() ?? null,
         lastEngagement: tested ? { id: tested.id, code: tested.code } : null,

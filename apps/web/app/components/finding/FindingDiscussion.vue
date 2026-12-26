@@ -127,7 +127,7 @@ async function share() {
   try {
     await api(`/api/comments/${chosen.value.comment.id}/share`, { method: "POST" });
     asking.value = false;
-    toast.success("Shared with the owners.");
+    toast.success("Shared with the owners and fixers.");
   } finally {
     sharing.value = false;
     emit("changed");
@@ -141,7 +141,7 @@ function commentMenu(s: Said): MenuEntry[] {
     ...(c.mine
       ? [
           { label: "Edit", icon: "pencil-line", onSelect: () => startEdit(c) },
-          ...(t.visibility === "internal" && props.released && props.canComment ? [{ label: "Share with owners", icon: "users", onSelect: () => askToShare(s) }] : []),
+          ...(t.visibility === "internal" && props.released && props.canComment ? [{ label: "Share with owners and fixers", icon: "users", onSelect: () => askToShare(s) }] : []),
           { label: "Delete comment", icon: "trash-2", danger: true, onSelect: () => void deleteComment(c) },
         ]
       : []),
@@ -158,7 +158,7 @@ defineExpose({ start });
 
     <div v-if="resolved.length || (shown.length && !mixed && !ownerView)" class="flex min-h-6 flex-wrap items-center gap-x-4 gap-y-1 text-xs">
       <span v-if="shown.length && !mixed && !ownerView" :class="['inline-flex items-center gap-1.5', shown[0]!.visibility === 'shared' ? 'font-medium text-accent' : 'text-muted']">
-        <Icon :name="shown[0]!.visibility === 'shared' ? 'users' : 'lock'" :size="13" />{{ shown[0]!.visibility === "shared" ? "Shared with system owners" : "Internal: only the team can read this" }}
+        <Icon :name="shown[0]!.visibility === 'shared' ? 'users' : 'lock'" :size="13" />{{ shown[0]!.visibility === "shared" ? "Shared with owners and fixers" : "Internal: only the team can read this" }}
       </span>
       <TextButton v-if="resolved.length" @click="showResolved = !showResolved">{{ showResolved ? "Hide resolved" : `Show ${resolved.length} resolved` }}</TextButton>
     </div>
@@ -187,7 +187,7 @@ defineExpose({ start });
                   <span v-if="s.comment.from" class="text-xs text-muted [overflow-wrap:anywhere]">{{ writer(s.comment).place }}</span>
                   <time class="text-xs text-muted" :datetime="s.comment.createdAt" :title="fullDate(s.comment.createdAt)">{{ formatTime(s.comment.createdAt) }}</time>
                   <span v-if="s.comment.editedAt" class="text-xs text-muted" :title="`Edited ${fullDate(s.comment.editedAt)}`">edited</span>
-                  <span v-if="s.comment.sharedAt" class="text-xs text-muted" :title="`Internal until it was shared with the owners, ${fullDate(s.comment.sharedAt)}`">shared later</span>
+                  <span v-if="s.comment.sharedAt" class="text-xs text-muted" :title="`Internal until it was shared with the owners and fixers, ${fullDate(s.comment.sharedAt)}`">shared later</span>
                   <span v-if="standsOut(s.thread)" class="inline-flex items-center gap-1 self-center text-xs font-medium text-warning"><Icon name="lock" :size="12" />Internal</span>
                   <span v-if="s.first && s.thread.resolved" class="inline-flex items-center gap-1 self-center text-xs font-medium text-success"><Icon name="circle-check" :size="12" />Resolved</span>
                 </p>
@@ -221,7 +221,7 @@ defineExpose({ start });
                     <Button size="xs" variant="primary" type="submit" :disabled="!reply.trim()" shortcut="Mod+Enter">Reply</Button>
                     <Button size="xs" variant="ghost" @click="replying = null">Cancel</Button>
                     <span v-if="s.thread.outside" class="text-xs text-muted">Only seen here, not where this came from.</span>
-                    <span v-else-if="!ownerView && s.thread.visibility === 'shared'" class="inline-flex items-center gap-1 text-xs text-muted"><Icon name="users" :size="12" />System owners see this too.</span>
+                    <span v-else-if="!ownerView && s.thread.visibility === 'shared'" class="inline-flex items-center gap-1 text-xs text-muted"><Icon name="users" :size="12" />Owners and fixers see this too.</span>
                   </div>
                 </form>
                 <p v-else class="mt-1.5 flex gap-4">
@@ -261,11 +261,11 @@ defineExpose({ start });
               size="xs"
               :options="[
                 { label: 'Internal', value: 'internal', icon: 'lock' },
-                { label: 'Shared with owners', value: 'shared', icon: 'users' },
+                { label: 'Owners and fixers', value: 'shared', icon: 'users', title: 'Who looks after the system, whoever was asked to fix this, and the team' },
               ]"
             />
             <span v-else-if="canSeeInternal" class="inline-flex items-center gap-1 text-xs text-muted"><Icon name="lock" :size="12" />Internal to the team until the finding is released.</span>
-            <span v-else class="text-xs text-muted">The testers and the other owners of the system see this.</span>
+            <span v-else class="text-xs text-muted">The testers, and everybody who owns or fixes this, see it.</span>
             <span class="flex-1" />
             <Button size="sm" variant="primary" type="submit" :loading="sending" :disabled="!body.trim()" shortcut="Mod+Enter">Comment</Button>
           </div>
@@ -273,7 +273,7 @@ defineExpose({ start });
       </div>
     </div>
 
-    <Dialog v-model:open="asking" title="Share this comment with the owners?" description="They can read it and answer it from now on. The comments around it stay internal.">
+    <Dialog v-model:open="asking" title="Share this comment with the owners and fixers?" description="They can read it and answer it from now on. The comments around it stay internal.">
       <div v-if="chosen" class="flex max-h-72 flex-col gap-2 overflow-y-auto rounded-md bg-sunken px-3 py-2.5 text-sm leading-relaxed text-ink-2">
         <p v-if="answersInternal" class="text-xs text-muted">Answers an internal comment</p>
         <div v-if="chosen.first && (chosen.thread.field || chosen.thread.quote)" class="text-muted">
@@ -285,7 +285,7 @@ defineExpose({ start });
       <p v-if="answersInternal" class="mt-2.5 text-xs text-muted">They see that it answers something internal, but not what it says or who wrote it.</p>
       <template #footer>
         <Button @click="asking = false">Cancel</Button>
-        <Button variant="primary" icon="users" :loading="sharing" @click="share">Share with owners</Button>
+        <Button variant="primary" icon="users" :loading="sharing" @click="share">Share</Button>
       </template>
     </Dialog>
   </div>

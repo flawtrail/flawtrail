@@ -13,7 +13,7 @@ export default defineEventHandler(async (event) => {
       customer: customerSelect,
       theme: { select: { id: true, name: true } },
       members: { orderBy: { addedAt: "asc" }, include: { user: { select: { id: true, name: true, title: true, kind: true, vendor: { select: { name: true } } } } } },
-      systems: { include: { system: { select: { id: true, key: true, name: true, criticality: true, owners: { select: { role: true, user: { select: { id: true, name: true } } } } } } } },
+      systems: { include: { system: { select: { id: true, key: true, name: true, criticality: true, ...ownersSelect } } } },
       scope: { orderBy: [{ inScope: "desc" }, { order: "asc" }, { createdAt: "asc" }], include: { system: { select: { id: true, key: true, name: true } } } },
       reports: { orderBy: { number: "desc" }, select: { id: true, number: true, kind: true, versionLabel: true, note: true, createdAt: true, pdfAssetId: true, createdBy: { select: { name: true } } } },
       checklists: { include: { items: { select: { status: true } } }, orderBy: { createdAt: "asc" } },
@@ -53,7 +53,7 @@ export default defineEventHandler(async (event) => {
     customer: customerOf(a.user, e.customer),
     theme: e.theme,
     team: e.members.map((m) => ({ id: m.user.id, name: m.user.name, title: m.user.title, kind: m.user.kind, vendor: m.user.vendor?.name ?? null, role: m.role })),
-    systems: systems.map((s) => ({ id: s.id, key: s.key, name: s.name, criticality: s.criticality, owners: s.owners.map((o) => ({ ...o.user, role: o.role })) })),
+    systems: systems.map((s) => ({ id: s.id, key: s.key, name: s.name, criticality: s.criticality, owners: ownerList(s) })),
     scope: e.scope.map((s) => ({ id: s.id, kind: s.kind, value: s.value, notes: s.notes, inScope: s.inScope, system: s.system, order: s.order })),
     reports: e.reports.map((r) => ({ id: r.id, number: r.number, kind: r.kind, versionLabel: r.versionLabel, note: r.note, createdAt: iso(r.createdAt), hasPdf: !!r.pdfAssetId, author: r.createdBy?.name ?? "" })),
     checklists: full

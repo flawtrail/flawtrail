@@ -7,6 +7,7 @@ import { hostAllowed, isPluginMethod, isSecret, inboxInput, missingPermissions, 
 import { z } from "zod";
 import type { EngagementAccess, FindingAccess } from "../access";
 import type { SessionUser } from "../auth";
+import { ownerList, ownersSelect } from "../parties";
 import { webLink } from "../validate";
 import type { ActivePlugin } from "./active";
 import { issueOf, reportFromPlugin } from "./inbox";
@@ -131,10 +132,10 @@ const engagementSummary = (e: Engagement & { customer: { name: string } | null }
 /** People who work here. Those who work at a customer are nobody to book for a test. */
 const colleagues = (s: CallScope): Prisma.UserWhereInput => ({ AND: [s.person ? peopleScope(s.person) : { isActive: true, kind: "human" }, { customerId: null }] });
 
-const systemInclude = { owners: { select: { role: true, user: { select: { name: true } } } } } satisfies Prisma.SystemInclude;
+const systemInclude = ownersSelect satisfies Prisma.SystemInclude;
 const systemRecord = (s: Prisma.SystemGetPayload<{ include: typeof systemInclude }>): SystemRecord => ({
   id: s.id, key: s.key, name: s.name, description: s.description, kind: s.kind, criticality: s.criticality, environment: s.environment, url: s.url, tags: s.tags,
-  owners: s.owners.map((o) => ({ name: o.user.name, role: o.role === "technical" ? "technical" : "owner" })),
+  owners: ownerList(s).map(({ kind, name, role }) => ({ kind, name, role })),
 });
 
 const markdown = (v: unknown) => docToMarkdown(v as DocNode | null);
@@ -372,7 +373,7 @@ const CALLS: Record<PluginMethod, { input: z.ZodType; work: (s: CallScope, args:
     const { finding: f, access, full } = await findingOf(s, findingId);
     // Someone may be typing in it right now.
     if (full) await collabRooms.flush(`finding:${findingId}`);
-    const row = await prisma.finding.findUniqueOrThrow({ where: { id: findingId }, select: { ...findingSelect, description: true, impact: true, steps: true, recommendation: true, references: true, owasp: true, fixAssignee: { select: { name: true } } } });
+    const row = await prisma.finding.findUniqueOrThrow({ where: { id: findingId }, select: { ...findingSelect, description: true, impact: true, steps: true, recommendation: true, references: true, owasp: true, ...fixersSelect } });
     return {
       ...findingSummary(row, full),
       description: markdown(row.description),
@@ -381,7 +382,7 @@ const CALLS: Record<PluginMethod, { input: z.ZodType; work: (s: CallScope, args:
       recommendation: markdown(row.recommendation),
       references: row.references,
       owasp: row.owasp,
-      fixer: row.fixAssignee?.name ?? null,
+      fixers: fixerList(row).map(({ kind, name }) => ({ kind, name })),
       riskReason: f.riskReason,
       canEdit: !!access?.canEdit,
       canRemediate: !!access?.canRemediate,

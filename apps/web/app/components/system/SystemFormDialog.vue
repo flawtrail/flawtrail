@@ -19,7 +19,7 @@ interface SystemValues {
   url: string;
   tags: string[];
   customer: { id: string; name: string } | null;
-  owners: { id: string; name: string; title?: string; role: string }[];
+  owners: PickedOwner[];
 }
 
 const props = defineProps<{ system?: SystemValues | null; /** Whose it is, when that is known. */ customer?: string }>();
@@ -47,7 +47,7 @@ watch(open, async (o) => {
   const s = props.system;
   customer.value = s ? (s.customer?.id ?? OWN_CUSTOMER) : (props.customer ?? "");
   Object.assign(form, s ? { key: s.key, name: s.name, description: s.description, kind: s.kind, criticality: s.criticality, dataLabel: s.dataLabel, environment: s.environment, url: s.url, tags: s.tags.join(", ") } : blank());
-  owners.value = s ? s.owners.map((o) => ({ id: o.id, name: o.name, title: o.title, role: o.role === "owner" ? "owner" : "technical" })) : [];
+  owners.value = s ? [...s.owners] : [];
   keyTouched.value = !!s;
   error.value = "";
   if (customer.value || !anyCustomer.value) return;
@@ -92,15 +92,13 @@ async function save() {
     url: form.url.trim(),
     tags: form.tags.split(",").map((t) => t.trim()).filter(Boolean),
   };
-  const ownerBody = owners.value.map((o) => ({ userId: o.id, role: o.role }));
+  const ownerBody = owners.value.map(({ kind, id, role }) => ({ kind, id, role }));
   try {
     let id: string;
     if (props.system) {
       id = props.system.id;
       await api(`/api/systems/${id}`, { method: "PATCH", body, quiet: true });
-      const before = props.system.owners.map((o) => `${o.id}:${o.role}`).sort().join();
-      const after = ownerBody.map((o) => `${o.userId}:${o.role}`).sort().join();
-      if (before !== after) await api(`/api/systems/${id}/owners`, { method: "PUT", body: { owners: ownerBody }, quiet: true });
+      if (ownersKey(owners.value) !== ownersKey(props.system.owners)) await api(`/api/systems/${id}/owners`, { method: "PUT", body: { owners: ownerBody }, quiet: true });
       toast.success(`Saved ${body.key}.`);
     } else {
       id = (await api<{ id: string }>("/api/systems", { method: "POST", body: { ...body, customerId: customerId(customer.value), owners: ownerBody }, quiet: true })).id;

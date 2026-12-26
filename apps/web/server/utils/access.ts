@@ -29,7 +29,9 @@ export const findingScope = (user: SessionUser) => rules.findingScope(user);
 export const fixScope = (user: SessionUser) => rules.fixScope(user);
 export const customerScope = (user: SessionUser) => rules.customerScope(user);
 export const themeScope = (user: SessionUser) => rules.themeScope(user);
-export const { aiMayRead, letIn, wall, staffFor, peopleFor, isContact, contactsAt } = rules;
+export const groupScope = (user: SessionUser) => rules.groupScope(user);
+export const ownerRoleOn = (user: SessionUser, systemId: string) => rules.ownerRoleOn(prisma, user.id, systemId);
+export const { aiMayRead, letIn, wall, staffFor, peopleFor, groupsFor, groupsWith, membersFor, isContact, contactsAt, lookedAfterBy, givenTo } = rules;
 export const systemScope = (user: SessionUser) => rules.systemScope(user);
 export const inboxScope = (user: SessionUser) => rules.inboxScope(user);
 

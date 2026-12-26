@@ -63,7 +63,8 @@ export interface FindingSpec {
   evidence?: EvidenceSpec[];
   remediation?: {
     status: string;
-    fixAssignee?: Who;
+    /** People, and groups by their key. */
+    fixers?: Who[];
     ticket?: string;
     changed: number;
     riskReason?: string;
@@ -216,7 +217,7 @@ const portal: EngagementSpec = {
           "The JSON endpoint returns the same data",
         ),
       ],
-      remediation: { status: "in_progress", fixAssignee: "henrik", ticket: "PORTAL-412", changed: -20 },
+      remediation: { status: "in_progress", fixers: ["henrik", "ida"], ticket: "PORTAL-412", changed: -20 },
       threads: [
         {
           visibility: "internal",
@@ -274,7 +275,7 @@ const portal: EngagementSpec = {
           "The note is stored unchanged",
         ),
       ],
-      remediation: { status: "open", fixAssignee: "henrik", ticket: "PORTAL-415", changed: -27 },
+      remediation: { status: "open", fixers: ["portal-devs"], ticket: "PORTAL-415", changed: -27 },
     },
     {
       title: "Password reset tokens never expire",
@@ -296,7 +297,7 @@ const portal: EngagementSpec = {
       state: "ready",
       by: "jonas",
       created: -39,
-      remediation: { status: "ready_for_retest", fixAssignee: "henrik", ticket: "PORTAL-416", changed: -7 },
+      remediation: { status: "ready_for_retest", fixers: ["henrik"], ticket: "PORTAL-416", changed: -7 },
       retests: [
         {
           requestedBy: "henrik",
@@ -337,7 +338,7 @@ const portal: EngagementSpec = {
       state: "ready",
       by: "jonas",
       created: -37,
-      remediation: { status: "resolved", fixAssignee: "henrik", ticket: "PORTAL-417", changed: -14, resolved: -14 },
+      remediation: { status: "resolved", fixers: ["henrik"], ticket: "PORTAL-417", changed: -14, resolved: -14 },
       retests: [
         {
           requestedBy: "henrik",
@@ -395,7 +396,7 @@ const portal: EngagementSpec = {
           "The database's message in the answer",
         ),
       ],
-      remediation: { status: "in_progress", fixAssignee: "henrik", ticket: "PORTAL-419", changed: -11 },
+      remediation: { status: "in_progress", fixers: ["mikkel"], ticket: "PORTAL-419", changed: -11 },
       threads: [{ visibility: "internal", resolved: true, comments: [["jonas", "Tried it by hand with customer A: same answer, and no injection. Accepted.", -37]] }],
     },
   ],
@@ -931,7 +932,7 @@ const scada: EngagementSpec = {
       by: "jonas",
       created: -118,
       exploited: true,
-      remediation: { status: "open", fixAssignee: "nina", ticket: "OT-CHG-2219", changed: -104 },
+      remediation: { status: "open", fixers: ["nina"], ticket: "OT-CHG-2219", changed: -104 },
       threads: [
         {
           visibility: "shared",
@@ -957,7 +958,7 @@ const scada: EngagementSpec = {
       state: "ready",
       by: "jonas",
       created: -116,
-      remediation: { status: "in_progress", fixAssignee: "silje", ticket: "OT-CHG-2231", changed: -40 },
+      remediation: { status: "in_progress", fixers: ["silje"], ticket: "OT-CHG-2231", changed: -40 },
     },
     {
       title: "Unencrypted OPC traffic between the historian and its replica",
@@ -992,7 +993,7 @@ const scada: EngagementSpec = {
       state: "ready",
       by: "jonas",
       created: -114,
-      remediation: { status: "resolved", fixAssignee: "silje", changed: -32, resolved: -32 },
+      remediation: { status: "resolved", fixers: ["silje"], changed: -32, resolved: -32 },
       retests: [{ requestedBy: "nina", requestedAt: -40, requestNote: "Disabled by group policy.", result: "passed", resultNote: "SMBv1 negotiation refused.", tester: "jonas", performedAt: -32 }],
     },
   ],
@@ -1041,7 +1042,7 @@ const intranet: EngagementSpec = {
       state: "ready",
       by: "jonas",
       created: -281,
-      remediation: { status: "resolved", fixAssignee: "silje", changed: -240, resolved: -240 },
+      remediation: { status: "resolved", fixers: ["silje"], changed: -240, resolved: -240 },
       retests: [{ requestedBy: "silje", requestedAt: -245, requestNote: "Fixed in the platform update.", result: "passed", resultNote: "Search term is now encoded.", tester: "jonas", performedAt: -240 }],
     },
     {
@@ -1056,7 +1057,7 @@ const intranet: EngagementSpec = {
       state: "ready",
       by: "jonas",
       created: -280,
-      remediation: { status: "resolved", fixAssignee: "silje", changed: -230, resolved: -230 },
+      remediation: { status: "resolved", fixers: ["silje"], changed: -230, resolved: -230 },
       retests: [{ requestedBy: "silje", requestedAt: -235, requestNote: "Header added.", result: "passed", tester: "jonas", performedAt: -230 }],
     },
     {
@@ -1149,7 +1150,7 @@ const fjellnett: EngagementSpec = {
       by: "aisha",
       created: -30,
       exploited: true,
-      remediation: { status: "in_progress", fixAssignee: "kari", ticket: "FN-212", changed: -12 },
+      remediation: { status: "in_progress", fixers: ["kari"], ticket: "FN-212", changed: -12 },
     },
     {
       title: "Sessions stay valid after signing out",
@@ -1178,7 +1179,7 @@ const fjellnett: EngagementSpec = {
       state: "ready",
       by: "ingrid",
       created: -28,
-      remediation: { status: "resolved", fixAssignee: "kari", changed: -9, resolved: -9 },
+      remediation: { status: "resolved", fixers: ["kari"], changed: -9, resolved: -9 },
       retests: [{ requestedBy: "kari", requestedAt: -11, requestNote: "We have our own error page now.", result: "passed", resultNote: "Nothing is told any more.", tester: "aisha", performedAt: -9 }],
     },
   ],
