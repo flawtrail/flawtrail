@@ -1,4 +1,4 @@
-import type { Flawtrail } from "@flawtrail/plugin-kit";
+import type { Flawtrail, FlawtrailError } from "@flawtrail/plugin-kit";
 import { readable } from "../../shared/src/bounty.ts";
 import { findingsOf, inTurn, type Report, type Unfiled } from "./kept.ts";
 import { type Details, isOpen, type Listed, type Platform, type PlatformId, PLATFORMS, type Programme, sameTitle } from "./platform.ts";
@@ -51,12 +51,31 @@ interface Known {
   waiting: Map<string, Report>;
   /** The title a finding was handed in with, when that is another one than its own. */
   sent: Map<string, string>;
+  /** Engagements where new reports come in automatically. */
+  auto: Set<string>;
+  /** "<engagement> <report>" of the ones that were brought in before. */
+  brought: Set<string>;
 }
 const keyOf = (platform: string, id: string) => `${platform}:${id}`;
+/** With an engagement, as "brought:<report>": it was made a finding of. Whoever deletes that finding doesn't get it again. */
+const BROUGHT = "brought:";
 
 async function readKnown(flawtrail: Flawtrail): Promise<Known> {
-  const [programmes, reports, sent] = await Promise.all([flawtrail.storage.list<Programme>("programme"), flawtrail.storage.list<Report>("report"), flawtrail.storage.list<string>("sent")]);
-  const known: Known = { engagements: new Map(), reports: new Map(), waiting: new Map(), sent: new Map(sent.flatMap((s) => (s.finding ? [[s.finding, s.value]] : []))) };
+  const [programmes, reports, sent, auto, brought] = await Promise.all([
+    flawtrail.storage.list<Programme>("programme"),
+    flawtrail.storage.list<Report>("report"),
+    flawtrail.storage.list<string>("sent"),
+    flawtrail.storage.list("auto"),
+    flawtrail.storage.list(BROUGHT),
+  ]);
+  const known: Known = {
+    engagements: new Map(),
+    reports: new Map(),
+    waiting: new Map(),
+    sent: new Map(sent.flatMap((s) => (s.finding ? [[s.finding, s.value]] : []))),
+    auto: new Set(auto.flatMap((a) => a.engagement ?? [])),
+    brought: new Set(brought.map((b) => `${b.engagement} ${b.key.slice(BROUGHT.length)}`)),
+  };
   for (const { value, engagement } of programmes) if (engagement) known.engagements.set(keyOf(value.platform, value.id), [...(known.engagements.get(keyOf(value.platform, value.id)) ?? []), engagement]);
   for (const { value, finding } of reports) {
     if (!finding) continue;
@@ -113,15 +132,28 @@ async function collectFrom(flawtrail: Flawtrail, platform: Platform, known: Know
       continue;
     }
     const left = await linkByTitle(flawtrail, platform, known, engagements, reports);
-    // The newest engagement of a programme gets what has no finding yet.
-    if (left.length) unfiled.set(engagements[0]!, { programme: { platform: platform.id, id, name: reports[0]!.programme.name || id, href: "" }, reports: left.map(({ id, title, word, stand, rating, href }) => ({ id, title, word, stand, rating, href })).slice(0, 200) });
+    // One where they come in automatically gets what has no finding yet, or else the newest of the programme.
+    if (left.length) unfiled.set(engagements.find((e) => known.auto.has(e)) ?? engagements[0]!, { programme: { platform: platform.id, id, name: reports[0]!.programme.name || id, href: "" }, reports: left.map(({ id, title, word, stand, rating, href }) => ({ id, title, word, stand, rating, href })).slice(0, 200) });
+  }
+  let more = false;
+  for (const [engagement, u] of unfiled) {
+    const fresh = known.auto.has(engagement) ? u.reports.filter((r) => !known.brought.has(`${engagement} ${r.id}`)) : [];
+    if (!fresh.length) continue;
+    try {
+      const { left } = await bringIn(flawtrail, platform, engagement, fresh, room);
+      more ||= !!left.length;
+      u.reports = u.reports.filter((r) => left.includes(r) || !fresh.includes(r));
+    } catch (e) {
+      // An engagement that is closed takes nothing new. They stay on its list, where people see them.
+      if (!["conflict", "forbidden", "not_found"].includes((e as FlawtrailError).code)) throw e;
+      flawtrail.log.warn(`New reports of ${u.programme.name} wait: ${(e as Error).message}`);
+    }
   }
   for (const [key, engagements] of known.engagements) if (key.startsWith(`${platform.id}:`)) for (const engagement of engagements) await putUnfiled(flawtrail, engagement, unfiled.get(engagement));
   // Everything that arrived is on the list by now, so what isn't there never did.
   for (const { finding, value } of await flawtrail.storage.list<{ at: string; platform: PlatformId }>("unsure")) if (finding && value.platform === platform.id && value.at < started) await flawtrail.storage.delete("unsure", { finding });
 
   let changed = 0;
-  let more = false;
   for (const r of all) {
     const mine = known.reports.get(keyOf(platform.id, r.id));
     if (!mine || mine.report.stamp === r.stamp) continue;
@@ -135,8 +167,33 @@ async function collectFrom(flawtrail: Flawtrail, platform: Platform, known: Know
 }
 
 async function putUnfiled(flawtrail: Flawtrail, engagement: string, value: Unfiled | undefined) {
-  if (value) await flawtrail.storage.set("unfiled", value, { engagement });
+  if (value?.reports.length) await flawtrail.storage.set("unfiled", value, { engagement });
   else await flawtrail.storage.delete("unfiled", { engagement });
+}
+
+/** Makes a finding in triage out of each of these, as far as there is room, and gives back the rest. */
+export async function bringIn(flawtrail: Flawtrail, platform: Platform, engagement: string, reports: Unfiled["reports"], room: Room): Promise<{ added: number; left: Unfiled["reports"] }> {
+  let added = 0;
+  const left = [...reports];
+  // Each is read twice: for its text, and to follow it from then on.
+  while (left.length && room.details > 1 && room.calls > 0) {
+    const r = left.shift()!;
+    room.details--;
+    const found = await platform.get(r.id);
+    if (!found) continue;
+    const { description, impact, severity, cwe, cvss, affected } = found.text;
+    const { findings } = await flawtrail.triage.add(
+      engagement,
+      [{ rule: r.id, title: r.title, severity: severity ?? r.rating?.severity ?? "info", cvss: cvss || undefined, cwe: cwe || undefined, affected, description: readable(description) || `Handed in on ${PLATFORMS[platform.id]}, which doesn’t give the text to other programs. Copy it from there: ${r.href}`, impact: readable(impact), references: [r.href] }],
+      { source: PLATFORMS[platform.id] },
+    );
+    room.calls -= 2;
+    if (!findings[0]) continue;
+    await flawtrail.storage.set(BROUGHT + r.id, true, { engagement });
+    await refresh(flawtrail, platform, { finding: findings[0], report: { ...blank(platform.id), id: r.id } }, null, room);
+    added++;
+  }
+  return { added, left };
 }
 
 /** An engagement for bug bounty belongs to the programme that it or its customer is called like. */

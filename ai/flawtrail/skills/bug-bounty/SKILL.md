@@ -94,7 +94,8 @@ programme, find its engagement or make one as above, and for each report:
 3. `bounty_left_behind` for test data that is still there.
 
 After that, `bounty_bring_in` makes findings of the reports that are on the platform and
-not in the files. Not before it, or you get some of them twice.
+not in the files. Not before it, or you get some of them twice. Ask the user whether new reports
+should come in automatically from then on, and give `auto` with their answer.
 
 Don't record a check for something you didn't try just now: put the old date in the
 description. Don't hand in or answer anything on the way. Leave the files as they are, and

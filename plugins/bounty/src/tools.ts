@@ -2,9 +2,9 @@ import type { Flawtrail, FlawtrailError, PluginDefinition } from "@flawtrail/plu
 import { PlatformError } from "../../shared/src/api.ts";
 import { readable } from "../../shared/src/bounty.ts";
 import { line } from "../../shared/src/text.ts";
-import { blank, connect, type Fetched, ONCE, platformOf, refresh } from "./collect.ts";
+import { blank, bringIn, connect, type Fetched, ONCE, platformOf, refresh } from "./collect.ts";
 import { type Filled, filesLeft, prepare, type Prepared } from "./form.ts";
-import { addCheck, addTodo, type Form, type Kept, programmeOf, readKept, readRow, type Report, type Row, settle, type Unfiled, type Until, UNTILS } from "./kept.ts";
+import { addCheck, addTodo, autoOf, type Form, type Kept, programmeOf, readKept, readRow, type Report, type Row, settle, type Unfiled, type Until, UNTILS } from "./kept.ts";
 import { formOf, isOpen, placed, placeOf, type Platform, type PlatformId, PLATFORMS, type Programme, type Stand } from "./platform.ts";
 import { brokenFix, type Choice, DAYS_BETWEEN_CHECKS, type Kind, standing, turn } from "./turn.ts";
 import { ago, date, quote, SEVERITIES, type Severity, sum } from "./words.ts";
@@ -181,29 +181,26 @@ async function recordReport(flawtrail: Flawtrail, input: { finding: string; repo
   return { message: "Saved." };
 }
 
-async function bringIn(flawtrail: Flawtrail, engagement: string) {
+/** Whether new reports come in automatically. Left out, it stays as it is. Says so when it is on. */
+async function setAuto(flawtrail: Flawtrail, engagement: string, auto: boolean | undefined): Promise<string> {
+  if (auto) await flawtrail.storage.set("auto", true, { engagement });
+  else if (auto === false) await flawtrail.storage.delete("auto", { engagement });
+  return auto ? " New ones come in automatically from now on." : "";
+}
+
+async function bringThem(flawtrail: Flawtrail, { engagement, auto }: { engagement: string; auto?: boolean }) {
   const unfiled = await flawtrail.storage.get<Unfiled>("unfiled", { engagement });
   const platform = unfiled && (await platformOf(flawtrail, unfiled.programme.platform));
-  if (!platform || !unfiled.reports.length) throw new Error("Every report that Flawtrail knows of has a finding already.");
-  const room = { ...ONCE };
-  const [now, later] = [unfiled.reports.slice(0, AT_ONCE), unfiled.reports.slice(AT_ONCE)];
-  let added = 0;
-  for (const r of now) {
-    const found = await platform.get(r.id);
-    if (!found) continue;
-    const { description, impact, severity, cwe, cvss, affected } = found.text;
-    const { findings } = await flawtrail.triage.add(
-      engagement,
-      [{ rule: r.id, title: r.title, severity: severity ?? r.rating?.severity ?? "info", cvss: cvss || undefined, cwe: cwe || undefined, affected, description: readable(description) || `Handed in on ${PLATFORMS[platform.id]}, which doesn’t give the text to other programs. Copy it from there: ${r.href}`, impact: readable(impact), references: [r.href] }],
-      { source: PLATFORMS[platform.id] },
-    );
-    if (!findings[0]) continue;
-    await refresh(flawtrail, platform, { finding: findings[0], report: { ...blank(platform.id), id: r.id } }, null, room);
-    added++;
+  if (!platform || !unfiled.reports.length) {
+    if (auto === undefined) throw new Error("Every report that Flawtrail knows of has a finding already.");
+    return { message: `Saved.${await setAuto(flawtrail, engagement, auto)}` };
   }
-  if (later.length) await flawtrail.storage.set("unfiled", { ...unfiled, reports: later } satisfies Unfiled, { engagement });
+  const { added, left } = await bringIn(flawtrail, platform, engagement, unfiled.reports.slice(0, AT_ONCE), { ...ONCE, details: 2 * AT_ONCE });
+  const rest = [...left, ...unfiled.reports.slice(AT_ONCE)];
+  if (rest.length) await flawtrail.storage.set("unfiled", { ...unfiled, reports: rest } satisfies Unfiled, { engagement });
   else await flawtrail.storage.delete("unfiled", { engagement });
-  return { message: `${added} ${added === 1 ? "report is" : "reports are"} in triage now.${later.length ? ` ${later.length} more are left.` : ""}`, href: `/engagements/${engagement}/triage` };
+  const said = await setAuto(flawtrail, engagement, auto);
+  return { message: `${added} ${added === 1 ? "report is" : "reports are"} in triage now.${rest.length ? ` ${rest.length} more ${rest.length === 1 ? "is" : "are"} left.` : ""}${said}`, href: `/engagements/${engagement}/triage` };
 }
 
 /** The programme that people meant, checked where that can be done. */
@@ -283,17 +280,22 @@ export const tools: PluginDefinition["tools"] = {
     };
   },
 
-  async connect_programme({ engagement, platform: where, ...given }: { engagement: string; platform: string; programme?: string; address?: string }, flawtrail) {
+  async connect_programme({ engagement, platform: where, name = "", auto, ...given }: { engagement: string; platform: string; programme?: string; address?: string; name?: string; auto?: boolean }, flawtrail) {
     const at = { engagement };
     const platform = WHERE[where] ?? null;
     if (!platform) {
-      await Promise.all([flawtrail.storage.delete("programme", at), flawtrail.storage.delete("unfiled", at), flawtrail.storage.set("apart", true, at)]);
+      await Promise.all([flawtrail.storage.delete("programme", at), flawtrail.storage.delete("unfiled", at), flawtrail.storage.delete("auto", at), flawtrail.storage.set("apart", true, at)]);
       return { message: "Saved. This engagement belongs to no programme." };
     }
-    const programme = await programmeFor(flawtrail, platform, given);
+    const [before, found] = await Promise.all([programmeOf(flawtrail, engagement), programmeFor(flawtrail, platform, given)]);
+    // The window still has the name of the one before when they only changed the programme.
+    const called = before && before.id !== found.id && before.name === name.trim() ? "" : line(name, 100);
+    const programme = { ...found, ...(called && { name: called }) };
     await Promise.all([flawtrail.storage.set("programme", programme, at), flawtrail.storage.delete("apart", at)]);
-    if (platform !== "other") await flawtrail.schedules.start("fetch");
-    return { message: `This engagement is for ${placed(programme)} now.` };
+    if (platform === "other") return { message: `This engagement is for ${placed(programme)} now.` };
+    const said = await setAuto(flawtrail, engagement, auto);
+    await flawtrail.schedules.start("fetch");
+    return { message: `This engagement is for ${placed(programme)} now.${said}` };
   },
 
   async prepare({ finding, ...input }: { finding: string } & Record<string, string | undefined>, flawtrail) {
@@ -345,7 +347,7 @@ export const tools: PluginDefinition["tools"] = {
   },
 
   record_report: (input, flawtrail) => recordReport(flawtrail, input),
-  bring_in: ({ engagement }: { engagement: string }, flawtrail) => bringIn(flawtrail, engagement),
+  bring_in: (input: { engagement: string; auto?: boolean }, flawtrail) => bringThem(flawtrail, input),
   hand_in: (input, flawtrail) => handIn(flawtrail, input),
   reply: (input, flawtrail) => reply(flawtrail, input),
 };
@@ -391,10 +393,10 @@ export const reviews: PluginDefinition["reviews"] = {
     return { notes: last ? [{ tone: "neutral", text: `${last.by} saw it ${last.works ? "work" : "gone"} ${ago(last.at, new Date().toISOString())}.${last.note ? ` ${quote(last.note, 400)}` : ""}` }] : [] };
   },
 
-  async connect_programme(input: { engagement: string; platform?: string; programme?: string; address?: string }, flawtrail) {
-    const [known, { platforms }] = await Promise.all([programmeOf(flawtrail, input.engagement), connect(flawtrail)]);
+  async connect_programme(input: { engagement: string; platform?: string; programme?: string; address?: string; name?: string; auto?: boolean }, flawtrail) {
+    const [known, { platforms }, auto] = await Promise.all([programmeOf(flawtrail, input.engagement), connect(flawtrail), autoOf(flawtrail, input.engagement)]);
     const where = known ? Object.keys(WHERE).find((w) => WHERE[w] === known.platform) : platforms.length === 1 ? PLATFORMS[platforms[0]!.id] : undefined;
-    const filled = known ? { platform: where!, programme: known.platform === "other" ? known.name : known.href, ...(known.platform === "other" && { address: known.href }) } : { ...(where && { platform: where }) };
+    const filled = known ? { platform: where!, ...(known.platform === "other" ? { programme: known.name, address: known.href } : { programme: known.href, name: known.name }), auto } : { ...(where && { platform: where }), auto };
     return {
       input: { ...filled, ...Object.fromEntries(Object.entries(input).filter(([, v]) => v !== undefined)) },
       notes: platforms.length ? [] : [{ tone: "info", text: "There is no token for HackerOne or Bugcrowd yet, so nothing is fetched. An administrator adds one in Settings → Plugins → Bug bounty." }],
@@ -411,12 +413,13 @@ export const reviews: PluginDefinition["reviews"] = {
     };
   },
 
-  async bring_in({ engagement }: { engagement: string }, flawtrail) {
-    const unfiled = await flawtrail.storage.get<Unfiled>("unfiled", { engagement });
+  async bring_in(input: { engagement: string; auto?: boolean }, flawtrail) {
+    const at = { engagement: input.engagement };
+    const [unfiled, programme, auto] = await Promise.all([flawtrail.storage.get<Unfiled>("unfiled", at), programmeOf(flawtrail, input.engagement), autoOf(flawtrail, input.engagement)]);
     const reports = unfiled?.reports ?? [];
     if (!reports.length) throw new Error("Every report that Flawtrail knows of has a finding already.");
     const shown = reports.slice(0, 10).map((r) => quote(r.title, 70));
-    return { input: { engagement }, notes: [{ tone: "neutral", text: `${reports.length === 1 ? "One report" : `${reports.length} reports`} at ${unfiled!.programme.name} without a finding: ${shown.join(", ")}${reports.length > shown.length ? ` and ${reports.length - shown.length} more` : ""}. ${reports.length > AT_ONCE ? `The first ${AT_ONCE} go` : reports.length === 1 ? "It goes" : "They go"} to triage, where you accept each one.` }] };
+    return { input: { auto, ...input }, notes: [{ tone: "neutral", text: `${reports.length === 1 ? "One report" : `${reports.length} reports`} at ${programme?.name ?? unfiled!.programme.name} without a finding: ${shown.join(", ")}${reports.length > shown.length ? ` and ${reports.length - shown.length} more` : ""}. ${reports.length > AT_ONCE ? `The first ${AT_ONCE} go` : reports.length === 1 ? "It goes" : "They go"} to triage, where you accept each one.` }] };
   },
 };
 

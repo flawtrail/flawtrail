@@ -173,6 +173,25 @@ describe("programmes", () => {
     await expect(p.approve("connect_programme", { engagement: "n", platform: "Somewhere else", programme: "Fernlight", address: "javascript:alert(1)" })).rejects.toThrow("has to start with https://");
   });
 
+  it("can have a name of their own, which everything uses", async () => {
+    const { p, one, kept, overview } = await set();
+    const input = { engagement: "k", platform: "HackerOne", programme: KELPIE.href };
+    expect((await p.review("connect_programme", { engagement: "k" }))!.input).toEqual({ ...input, name: "Kelpie Pay", auto: false });
+    expect(await p.approve("connect_programme", { ...input, name: " Kelpie,\nthe shops " })).toMatchObject({ message: "This engagement is for Kelpie, the shops on HackerOne now." });
+    one.add({ title: PAYOUTS.title });
+    one.add({ title: "The reset link works twice" });
+    await p.schedule("fetch");
+    const { rows, unfiled } = await overview();
+    expect(rows.find((r) => r.finding === "f1")!.where).toBe("Kelpie, the shops, HackerOne 2900100");
+    expect(unfiled).toEqual([{ engagement: "k", name: "Kelpie, the shops", count: 1 }]);
+    expect((await p.review("bring_in", { engagement: "k" }))!.notes[0]!.text).toContain("One report at Kelpie, the shops without a finding");
+    // The window still has the old name in it when somebody only changes the programme.
+    await p.approve("connect_programme", { ...input, programme: "mossgate", name: "Kelpie, the shops" });
+    expect(kept("programme", { engagement: "k" })).toMatchObject({ id: "mossgate", name: "Mossgate" });
+    await p.approve("connect_programme", input);
+    expect(kept("programme", { engagement: "k" })).toEqual(KELPIE);
+  });
+
   it("tell their rules to agents", async () => {
     const { p } = await set({ person: AGENT });
     expect(await p.tool("programme", { engagement: "k" })).toMatchObject({ programme: "Kelpie Pay on HackerOne", state: "open", rules: "Test only with your own shops.", inScope: [{ name: "*.kelpie.example", kind: "wildcard" }], outOfScope: [{ name: "blog.kelpie-news.example", pays: "No bounty" }] });
@@ -213,6 +232,14 @@ describe("handing in", () => {
     expect(input.text).toBe(
       ["## Summary\n\nThe list of payouts takes any shop.", "## Steps to reproduce\n\n1. Sign in to shop A\n2. Ask for the payouts of shop B", `## Requests and answers\n\n**Shop A asks for shop B**\n\n\`\`\`http\n${PROOF[0]!.request}\n\`\`\`\n\n\`\`\`http\n${PROOF[0]!.response}\n\`\`\``, "## How to fix it\n\nCheck who asks.", "## References\n\n- https://owasp.org/API1"].join("\n\n"),
     );
+  });
+
+  it("puts what somebody wrote as evidence in as text, and not as code", async () => {
+    const { p } = await set({ evidence: { f1: [...PROOF, { id: "ev2", kind: "note" as const, caption: "", text: "Shop B is mine too.\nIts payouts came at once.\n\nThe app never asks." }, { id: "ev3", kind: "note" as const, internal: true, text: "Ask Ola first." }] } });
+    const { text } = (await p.review("hand_in", { finding: "f1" }))!.input as { text: string };
+    expect(text).toContain("## Evidence\n\n**Shop A asks for shop B**");
+    expect(text).toContain("```\n\nShop B is mine too.  \nIts payouts came at once.\n\nThe app never asks.\n\n## How to fix it");
+    expect(text).not.toContain("Ola");
   });
 
   it("goes to HackerOne only after a yes, and only once", async () => {
@@ -378,6 +405,54 @@ describe("reports that were there before", () => {
     const { unfiled, rows } = await overview();
     expect(unfiled).toEqual([]);
     expect(rows).toContainEqual(expect.objectContaining({ title: "The reset link works twice", word: "Accepted" }));
+  });
+
+  it("come in automatically where somebody wants that, and only there", async () => {
+    const { p, one, crowd, kept, overview } = await set();
+    one.add({ title: "The reset link works twice", state: "triaged" });
+    crowd.add({ title: "Another one" });
+    await p.schedule("fetch");
+    expect((await p.review("bring_in", { engagement: "k" }))!.input).toEqual({ engagement: "k", auto: false });
+    expect(await p.approve("bring_in", { engagement: "k", auto: true })).toMatchObject({ message: "1 report is in triage now. New ones come in automatically from now on." });
+    expect((await p.panel("programme", { engagementId: "k" }))!.blocks[0]).toMatchObject({ items: expect.arrayContaining([{ label: "New reports", value: "Come in automatically" }]) });
+
+    one.add({ title: "Coupons never run out" });
+    await p.schedule("fetch");
+    await p.schedule("fetch");
+    expect(p.seen.triage.flatMap((t) => t.issues.map((i) => [t.engagementId, i.title]))).toEqual([["k", "The reset link works twice"], ["k", "Coupons never run out"]]);
+    // It is followed from the start.
+    expect(kept<Report>("report", { finding: "triage-2" })).toMatchObject({ id: "2900101", stand: "new" });
+    expect((await overview()).unfiled).toEqual([{ engagement: "b", name: "Brinefox", count: 1 }]);
+
+    await p.approve("connect_programme", { engagement: "k", platform: "HackerOne", programme: KELPIE.href, auto: false });
+    one.add({ title: "Refunds go to anybody" });
+    await p.schedule("fetch");
+    expect((await overview()).unfiled).toContainEqual({ engagement: "k", name: "Kelpie Pay", count: 1 });
+  });
+
+  it("don't come back automatically after somebody deleted the finding", async () => {
+    const { p, one, overview } = await set();
+    await p.approve("connect_programme", { engagement: "k", platform: "HackerOne", programme: KELPIE.href, auto: true });
+    one.add({ title: "The reset link works twice" });
+    await p.schedule("fetch");
+    expect(p.seen.triage).toHaveLength(1);
+    // What was stored with it goes too.
+    p.findings.delete("triage-1");
+    p.seen.storage.delete("triage-1||report");
+    await p.schedule("fetch");
+    expect(p.seen.triage).toHaveLength(1);
+    expect((await overview()).unfiled).toEqual([{ engagement: "k", name: "Kelpie Pay", count: 1 }]);
+  });
+
+  it("wait on the list while their engagement is closed, and don't hold up the others", async () => {
+    const { p, one, kept, overview } = await set({ engagements: [{ id: "k", code: "PT-27-001", title: "Kelpie Pay", type: "bug_bounty", status: "closed" }, { id: "b", code: "PT-27-002", title: "Brinefox", type: "bug_bounty" }] });
+    await p.approve("connect_programme", { engagement: "k", platform: "HackerOne", programme: KELPIE.href, auto: true });
+    one.add({ title: PAYOUTS.title });
+    one.add({ title: "The reset link works twice" });
+    await p.schedule("fetch");
+    expect(p.seen.triage).toEqual([]);
+    expect((await overview()).unfiled).toEqual([{ engagement: "k", name: "Kelpie Pay", count: 1 }]);
+    expect(kept<Report>("report", { finding: "f1" })).toMatchObject({ id: "2900100" });
   });
 
   it("can be tied to a finding with another title by their number", async () => {

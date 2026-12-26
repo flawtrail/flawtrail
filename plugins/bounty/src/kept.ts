@@ -111,8 +111,9 @@ export async function inTurn<T, R>(items: T[], run: (item: T) => Promise<R>): Pr
   return out;
 }
 
-/** With an engagement, as "apart": somebody said that it belongs to no programme. */
+/** With an engagement, as "apart": somebody said that it belongs to no programme. As "auto": its new reports come in automatically. */
 export const programmeOf = (flawtrail: Flawtrail, engagement: string) => flawtrail.storage.get<Programme>("programme", { engagement });
+export const autoOf = async (flawtrail: Flawtrail, engagement: string): Promise<boolean> => !!(await flawtrail.storage.get("auto", { engagement }));
 
 /** Everything whoever is looking may see: the engagements that belong to a programme, their findings and what is known about each. */
 export async function readKept(flawtrail: Flawtrail, only: { engagement?: string } = {}): Promise<Kept> {
@@ -151,7 +152,7 @@ export async function readKept(flawtrail: Flawtrail, only: { engagement?: string
       return where && programme ? [{ ...value, id: key.slice("todo:".length), finding, engagement: where, programme, report: row?.report ?? null }] : [];
     }),
     programmes,
-    unfiled: unfiled.flatMap(({ value, engagement }) => (engagement && value.reports.length ? [{ engagement, name: value.programme.name, platform: value.programme.platform, count: value.reports.length }] : [])),
+    unfiled: unfiled.flatMap(({ value, engagement }) => (engagement && value.reports.length ? [{ engagement, name: programmeAt.get(engagement)?.name ?? value.programme.name, platform: value.programme.platform, count: value.reports.length }] : [])),
   };
 }
 

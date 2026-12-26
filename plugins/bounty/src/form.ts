@@ -12,14 +12,16 @@ const PROOF = 6_000;
 const LONGEST = 60_000;
 
 const part = (title: string, text: string) => (text.trim() ? `## ${title}\n\n${text.trim()}` : "");
+const shorten = (text: string) => (text.length > PROOF ? `${text.slice(0, PROOF).toWellFormed()}\n[the rest is left out]` : text);
 /** A fence that the text itself can't close. */
 function fenced(text: string, language = ""): string {
   const marks = "`".repeat(Math.max(3, ...(text.match(/`+/g) ?? []).map((m) => m.length + 1)));
-  const cut = text.length > PROOF ? `${text.slice(0, PROOF).toWellFormed()}\n[the rest is left out]` : text;
-  return `${marks}${language}\n${cut.trimEnd()}\n${marks}`;
+  return `${marks}${language}\n${shorten(text).trimEnd()}\n${marks}`;
 }
+/** Somebody's own words, with the lines where they put them. */
+const words = (text: string) => shorten(text).trim().replace(/(\S)[ \t]*\n(?=[ \t]*\S)/g, "$1  \n");
 const proofOf = (e: EvidenceItem): string => {
-  const shown = e.kind === "http" ? [e.request && fenced(e.request, "http"), e.response && fenced(e.response, "http")] : [e.text && fenced(e.text)];
+  const shown = e.kind === "http" ? [e.request && fenced(e.request, "http"), e.response && fenced(e.response, "http")] : [e.text && (e.kind === "note" ? words(e.text) : fenced(e.text))];
   const texts = shown.filter(Boolean);
   return texts.length ? [e.caption && `**${e.caption}**`, ...texts].filter(Boolean).join("\n\n") : "";
 };
@@ -29,8 +31,10 @@ const outside = (evidence: EvidenceItem[]) => evidence.filter((e) => !e.internal
 
 /** `separate`: the platform has a field of its own for the impact. */
 export function compose(f: FindingDetail, evidence: EvidenceItem[], separate: boolean): string {
-  const proof = outside(evidence).map(proofOf).filter(Boolean).join("\n\n");
-  return [part("Summary", f.description), part("Steps to reproduce", f.steps), part("Requests and answers", proof), separate ? "" : part("Impact", f.impact), part("How to fix it", f.recommendation), part("References", f.references.map((r) => `- ${r}`).join("\n"))].filter(Boolean).join("\n\n").slice(0, LONGEST).toWellFormed();
+  const shown = outside(evidence);
+  const proof = shown.map(proofOf).filter(Boolean).join("\n\n");
+  const name = shown.every((e) => e.kind !== "note") ? "Requests and answers" : "Evidence";
+  return [part("Summary", f.description), part("Steps to reproduce", f.steps), part(name, proof), separate ? "" : part("Impact", f.impact), part("How to fix it", f.recommendation), part("References", f.references.map((r) => `- ${r}`).join("\n"))].filter(Boolean).join("\n\n").slice(0, LONGEST).toWellFormed();
 }
 
 /** What a request in the text may give away. */

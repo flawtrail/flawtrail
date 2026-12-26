@@ -1,7 +1,7 @@
 {
   "id": "bounty",
   "name": "Bug bounty",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "api": 1,
   "description": "Your reports to HackerOne and Bugcrowd in one place: where each stands, whose turn it is, and what it paid.",
   "publisher": "Flawtrail",
@@ -78,7 +78,9 @@
         { "key": "engagement", "label": "Engagement", "description": "The engagement for the programme.", "type": "engagement" },
         { "key": "platform", "label": "Where it is", "description": "The platform, or \"None\" when the engagement belongs to no programme.", "type": "choice", "options": ["HackerOne", "Bugcrowd", "Somewhere else", "None"] },
         { "key": "programme", "label": "Programme", "description": "Its handle or the address of its page. For one somewhere else, its name.", "type": "text", "max": 300, "optional": true },
-        { "key": "address", "label": "Address, for one somewhere else", "description": "The page where reports are handed in, for a programme that isn't on HackerOne or Bugcrowd.", "type": "text", "max": 500, "optional": true }
+        { "key": "address", "label": "Address, for one somewhere else", "description": "The page where reports are handed in, for a programme that isn't on HackerOne or Bugcrowd.", "type": "text", "max": 500, "optional": true },
+        { "key": "name", "label": "What to call it", "description": "A name of your own, for a programme whose name on HackerOne or Bugcrowd says too little. Leave it out to use theirs.", "type": "text", "max": 100, "optional": true },
+        { "key": "auto", "label": "Bring in new reports automatically", "description": "Whether a report that turns up on the platform becomes a finding in triage automatically, within 15 minutes. Leave it out to keep it as it is.", "type": "boolean", "optional": true }
       ]
     },
     {
@@ -157,10 +159,13 @@
     {
       "id": "bring_in",
       "title": "Bring in reports without a finding",
-      "description": "Makes a finding in triage out of each report on the platform that Flawtrail has none for, 25 at a time. For what was handed in before Flawtrail was used.",
+      "description": "Makes a finding in triage out of each report on the platform that Flawtrail has none for, 25 at a time. For what was handed in before Flawtrail was used, or outside of it.",
       "level": "write",
       "button": "Bring them in",
-      "input": [{ "key": "engagement", "label": "Engagement", "description": "The engagement for the programme.", "type": "engagement" }]
+      "input": [
+        { "key": "engagement", "label": "Engagement", "description": "The engagement for the programme.", "type": "engagement" },
+        { "key": "auto", "label": "From now on, bring in new ones automatically", "description": "Whether later reports come in automatically. Leave it out to keep it as it is.", "type": "boolean", "optional": true }
+      ]
     },
     {
       "id": "hand_in",

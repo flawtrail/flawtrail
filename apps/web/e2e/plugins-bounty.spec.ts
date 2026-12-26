@@ -282,6 +282,7 @@ test("a hunter's reports are followed, answered and handed in from one page", as
   const [known, ready] = [`Any shop can read the payouts of others (e2e ${stamp})`, `Receipts can be guessed (e2e ${stamp})`];
   const [one, crowd] = [pretendHackerone(), pretendBugcrowd()];
   const report = one.add({ title: known, sent: daysAgo(9), state: "needs-more-info", severity: { rating: "medium", author_type: "Team" } });
+  one.add({ title: "Coupons never run out", sent: daysAgo(2), text: "A coupon works again and again." });
   one.say(report, "Which of the two shops is yours?", "kelpie-anna", { at: daysAgo(0, 5) });
   const server = createServer(async (req, res) => {
     let body = "";
@@ -340,6 +341,27 @@ test("a hunter's reports are followed, answered and handed in from one page", as
     await expect(answer).toBeHidden();
     await expect(frame.getByText("Nothing waits for you")).toBeVisible();
 
+    // One that was handed in elsewhere comes in, and later ones do so automatically. The programme gets a name of our own.
+    await page.goto(`/engagements/${engagement}`);
+    const about = page.getByRole("region", { name: "Bug bounty" });
+    await about.getByRole("button", { name: "Bring them in" }).click();
+    const bring = page.getByRole("dialog", { name: "Bring in reports without a finding" });
+    await expect(bring).toContainText("One report at Kelpie Pay without a finding: “Coupons never run out”.");
+    await bring.getByText("From now on, bring in new ones automatically").click();
+    await expect(bring.getByRole("checkbox", { name: "From now on, bring in new ones automatically" })).toBeChecked();
+    await expectNoHorizontalOverflow(page);
+    await bring.getByRole("button", { name: "Bring them in" }).click();
+    await expect(page.getByText("1 report is in triage now. New ones come in automatically from now on.")).toBeVisible();
+    await expect(about.getByText("Come in automatically")).toBeVisible();
+    await expect(about.getByRole("button", { name: "Bring them in" })).toHaveCount(0);
+    await about.getByRole("button", { name: "Bug bounty programme" }).click();
+    const which = page.getByRole("dialog", { name: "Say which programme an engagement is for" });
+    await expect(which.getByRole("checkbox", { name: "Bring in new reports automatically" })).toBeChecked();
+    await which.getByRole("textbox", { name: "What to call it (optional)" }).fill("Kelpie, the shops");
+    await expectNoHorizontalOverflow(page);
+    await which.getByRole("button", { name: "Save" }).click();
+    await expect(about.getByRole("link", { name: "Kelpie, the shops on HackerOne" })).toBeVisible();
+
     // An agent is told what is missing, writes it, and asks to hand it in. Nothing leaves before a person has read it.
     const tool = (name: string, args: object = {}) => use(agent.api, `${id}_${name}`, args);
     expect((await tool("hand_in", { finding: second })).error).toMatch(/^Bug bounty: Not ready yet/);
@@ -348,7 +370,7 @@ test("a hunter's reports are followed, answered and handed in from one page", as
     const asked = await tool("hand_in", { finding: second, text, impact: "Everybody's receipts." });
     expect(asked.error).toBeUndefined();
     expect(one.received).toEqual([]);
-    await page.reload();
+    await page.goto(`/plugins/${id}/reports`);
     await expect(frame.getByText("Recon agent filled in their form")).toBeVisible();
     await frame.getByRole("button", { name: "Read and hand in" }).click();
     const form = page.getByRole("dialog", { name: "Hand in a report" });

@@ -104,6 +104,12 @@ export async function testPlugin(folder: string, options: TestOptions = {}) {
     if (v === undefined) throw refuse(`${what} doesn't exist or was deleted.`, "not_found");
     return v;
   };
+  /** Like Flawtrail: nothing is added to an engagement that is over. */
+  const openEngagement = (id: unknown) => {
+    const e = one(engagements, id, "That engagement");
+    if (e.status === "closed" || e.status === "cancelled") throw refuse("This engagement is closed.", "conflict");
+    return e;
+  };
   const page = <T>(all: T[], o: { limit?: number; after?: string } = {}) => {
     const from = Number(o.after ?? 0);
     const to = from + Math.min(o.limit ?? 50, 200);
@@ -206,9 +212,9 @@ export async function testPlugin(folder: string, options: TestOptions = {}) {
       seen.started.push(id);
       return { started: true };
     },
-    "notes.add": (engagementId, message) => (one(engagements, engagementId, "That engagement"), void seen.notes.push({ engagementId, text: message })),
+    "notes.add": (engagementId, message) => (openEngagement(engagementId), void seen.notes.push({ engagementId, text: message })),
     "triage.add": (engagementId, issues: PluginIssue[], o = {}) => {
-      const { code, title } = one(engagements, engagementId, "That engagement");
+      const { code, title } = openEngagement(engagementId);
       seen.triage.push({ engagementId, issues, source: o.source ?? manifest.name });
       const before = triaged.length;
       const ids = issues.map((issue) => {

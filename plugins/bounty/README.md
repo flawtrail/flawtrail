@@ -51,7 +51,7 @@ This plugin is made to be used by agents. One that is on the engagement gets the
 | `next` | What has to be done now, and with which tool |
 | `list_reports`, `read_report` | Where reports stand, and one with its whole conversation |
 | `programme` | What is in scope, what they don't want, rewards and news. To be read before anything is tested |
-| `connect_programme` | Says which programme an engagement is for |
+| `connect_programme` | Says which programme an engagement is for, what to call it, and whether new reports come in automatically |
 | `prepare` | Fills in the form for a finding, and says what is still missing |
 | `record_check` | Notes that it was tried again, and whether it still works |
 | `left_behind` | Remembers test data that has to be removed later |
@@ -104,6 +104,9 @@ You need a token for each platform you use. One is enough. An administrator fill
 1. Make an engagement of the type *Bug bounty* and give it the programme's name. If you have reports there already, it is tied to the programme by itself.
 2. Otherwise open the engagement and choose **Bug bounty programme** in its menu. Paste the address of the programme's page. For one that is on neither platform, choose *Somewhere else*.
 3. Reports from before that have no finding yet are offered in the engagement: **Bring them in** makes a finding in triage of each. A finding with the same title as a report is tied to it.
+4. Do you also hand in reports outside of Flawtrail? Tick *From now on, bring in new ones automatically* there, or *Bring in new reports automatically* under **Bug bounty programme**. Each new report is then in triage within 15 minutes, and followed from the start. That is set for each engagement by itself.
+
+Is the programme's name on the platform of little use to you? Write your own under *What to call it* in the same window. The title of the engagement is yours too: change it under **Settings** in the engagement. Neither has to be the programme's name once they are tied together.
 
 Under **Bug bounty**, *Not in Flawtrail yet* lists programmes you have reports with, but no engagement for.
 
