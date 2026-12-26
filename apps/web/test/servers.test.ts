@@ -156,14 +156,17 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("several web servers and one dat
     });
     it("follow the same rules as before", async () => {
       vi.useFakeTimers({ toFake: ["Date"] });
+      // The database's clock goes on while this one stands still. In steps of seven seconds nothing
+      // is ever tried less than four seconds before a window or a lock ends, however slow this runs.
+      const STEP = 7_000;
       for (let round = 0; round < 6; round++) {
         const key = cuid();
-        const o = { limit: 2 + round, windowMs: 40_000, lockMs: round % 2 ? 90_000 : 15_000 };
+        const o = { limit: 2 + round, windowMs: 40_000, lockMs: round % 2 ? 90_000 : 18_000 };
         const steps: string[] = [];
         for (let i = 0; i < 40; i++) {
           const kind = Math.random();
           if (kind < 0.15) {
-            const ms = Math.round(Math.random() * 60_000) + 500;
+            const ms = STEP * Math.ceil(Math.random() * 9);
             steps.push(`wait ${ms}`);
             vi.advanceTimersByTime(ms);
             await pass(ms);

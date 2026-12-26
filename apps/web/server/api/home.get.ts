@@ -16,7 +16,8 @@ export default defineEventHandler(async (event) => {
     // Only what they may still open.
     const visited = { userId: user.id, engagement: await engagementScope(user) };
     const recent = await prisma.engagementView.findMany({ where: visited, orderBy: { openedAt: "desc" }, take: 5, select: { engagement: { select: { id: true, code: true, title: true, status: true } } } });
-    return { counts: await waiting.counts(), recent: recent.map((r) => r.engagement) };
+    // One that is deleted right now can come back as null, and the menu is on every page.
+    return { counts: await waiting.counts(), recent: recent.flatMap((r) => r.engagement ?? []) };
   }
 
   const reader = await dashboardReader(waiting);
