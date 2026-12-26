@@ -72,7 +72,8 @@ test("unsaved changes aren't lost, and paths can be moved, left out and deleted"
   const names = page.getByRole("article").getByRole("heading");
   const act = async (name: string, item: string) => {
     await page.getByRole("button", { name: `Actions for ${name}` }).click();
-    await page.getByRole("menuitem", { name: item }).click();
+    // The menu before this one may still be fading out.
+    await page.getByRole("menu", { name: `Actions for ${name}` }).getByRole("menuitem", { name: item }).click();
   };
   await act("Second", "Move up");
   await expect(names).toHaveText(["Second", "First"]);
