@@ -55,7 +55,7 @@ What people get wrong most:
 
 - Write tests in `test/` with the test kit (*Tests* in the guide): the normal way, an
   answer that is wrong or empty, a person without the right, and what is sent outside.
-  Run `pnpm exec vitest run plugins/my-plugin`.
+  Run `pnpm --filter @flawtrail/plugins exec vitest run my-plugin`.
 - Run `pnpm plugin check` again. It should ask for nothing that you can't explain.
 - Try it in a running Flawtrail when there is one: *Allow your own plugins* under
   **Settings → Plugins → Rules**, then **Install from a file**. That is a safety setting, so
