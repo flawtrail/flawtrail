@@ -47,6 +47,8 @@ const ticketIsLink = computed(() => /^https?:\/\//i.test(f.value.ticket));
 
 // ── Dialogs ─────────────────────────────────────────────────────────
 const dialog = ref<"retest" | "risk" | "result" | "false_positive" | null>(null);
+/** The one that is open, or was until now: it isn't seen empty while it fades out. */
+const last = computed<typeof dialog.value>((was) => dialog.value ?? was ?? null);
 const note = ref("");
 const result = ref<"passed" | "failed">("passed");
 const until = ref("");
@@ -84,7 +86,7 @@ const dialogOpen = computed({ get: () => !!dialog.value, set: (v) => !v && (dial
 
 async function submit() {
   const id = f.value.id;
-  if (busy.value || (box.value && !box.value.flush())) return;
+  if (!dialog.value || busy.value || (box.value && !box.value.flush())) return;
   await nextTick();
   busy.value = true;
   try {
@@ -230,9 +232,9 @@ async function cancelRetest() {
     </div>
 
     <Dialog v-model:open="dialogOpen" :size="dialog === 'result' ? 'lg' : 'md'" :title="dialog ? TITLES[dialog].title : ''" :description="dialog ? TITLES[dialog].description : ''">
-      <form v-if="dialog" id="sk-remediation-form" class="flex flex-col gap-4" @submit.prevent="dialogValid && submit()" @paste="box?.pasteFiles($event)">
+      <form v-if="last" id="sk-remediation-form" class="flex flex-col gap-4" @submit.prevent="dialogValid && submit()" @paste="box?.pasteFiles($event)">
         <Segmented
-          v-if="dialog === 'result'"
+          v-if="last === 'result'"
           v-model="result"
           full
           :options="[
@@ -244,11 +246,11 @@ async function cancelRetest() {
           v-model="note"
           :rows="4"
           autofocus
-          :label="dialog === 'retest' ? 'What changed' : dialog === 'risk' ? 'Why the risk is acceptable' : dialog === 'result' ? (result === 'failed' ? 'What still fails' : 'Notes (optional)') : 'Why it isn\'t a vulnerability'"
-          :placeholder="dialog === 'retest' ? 'For example: the refund endpoint now checks the merchant of the payment (release 4.12).' : dialog === 'risk' ? 'For example: the service is retired in March and only reachable from the office network until then.' : ''"
-          :help="dialog === 'risk' ? 'At least a sentence. The testers and the security team see it.' : undefined"
+          :label="last === 'retest' ? 'What changed' : last === 'risk' ? 'Why the risk is acceptable' : last === 'result' ? (result === 'failed' ? 'What still fails' : 'Notes (optional)') : 'Why it isn\'t a vulnerability'"
+          :placeholder="last === 'retest' ? 'For example: the refund endpoint now checks the merchant of the payment (release 4.12).' : last === 'risk' ? 'For example: the service is retired in March and only reachable from the office network until then.' : ''"
+          :help="last === 'risk' ? 'At least a sentence. The testers and the security team see it.' : undefined"
         />
-        <template v-if="dialog === 'result'">
+        <template v-if="last === 'result'">
           <FindingProofBox ref="box" v-model="proof" v-model:text="proofText" label="Proof (optional)" :disabled="busy" @error="proofError = $event" />
           <p v-if="proofError" class="text-sm text-danger" role="alert">{{ proofError }}</p>
           <div v-if="proof.length || proofText.trim()" class="flex flex-col gap-2">
@@ -256,12 +258,12 @@ async function cancelRetest() {
             <Checkbox v-model="internal" label="Internal: keep the proof away from the system owner" />
           </div>
         </template>
-        <DatePicker v-if="dialog === 'risk'" v-model="until" label="Accepted until" :min="minUntil" :max="maxUntil" required
+        <DatePicker v-if="last === 'risk'" v-model="until" label="Accepted until" :min="minUntil" :max="maxUntil" required
           :help="`At most ${plural(maxDays, 'day')} from today. The finding opens again after that.`" />
       </form>
       <template #footer>
         <Button variant="ghost" @click="dialog = null">Cancel</Button>
-        <Button variant="primary" type="submit" form="sk-remediation-form" :loading="busy" :disabled="!dialogValid">{{ dialog ? TITLES[dialog].action : "" }}</Button>
+        <Button variant="primary" type="submit" form="sk-remediation-form" :loading="busy" :disabled="!dialogValid">{{ last ? TITLES[last].action : "" }}</Button>
       </template>
     </Dialog>
   </section>

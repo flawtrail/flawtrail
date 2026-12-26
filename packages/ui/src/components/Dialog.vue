@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import { computed } from "vue";
 import { Dialog } from "@ark-ui/vue/dialog";
 import { X } from "@lucide/vue";
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
     title?: string;
     description?: string;
@@ -14,6 +15,8 @@ withDefaults(
 );
 const open = defineModel<boolean>("open", { default: false });
 const widths = { sm: "max-w-sm", md: "max-w-lg", lg: "max-w-2xl", xl: "max-w-4xl", "2xl": "max-w-6xl" } as const;
+/** As it was until it is gone: what it asked about is often forgotten before it has faded out. */
+const head = computed<{ title?: string; description?: string; width: string }>((was) => (open.value || !was ? { title: props.title, description: props.description, width: widths[props.size] } : was));
 </script>
 
 <template>
@@ -24,11 +27,11 @@ const widths = { sm: "max-w-sm", md: "max-w-lg", lg: "max-w-2xl", xl: "max-w-4xl
     <Teleport to="body">
       <Dialog.Backdrop class="sk-fade fixed inset-0 z-[60] bg-[var(--sk-scrim)] backdrop-blur-[1px]" />
       <Dialog.Positioner class="fixed inset-0 z-[61] flex items-start justify-center overflow-y-auto px-2 py-[4dvh] sm:items-center sm:px-4">
-        <Dialog.Content :class="['sk-float sk-dialog relative flex max-h-[92dvh] w-full min-w-0 flex-col outline-none', widths[size]]">
-          <header v-if="title || !hideClose" class="flex shrink-0 items-start gap-3 px-5 pt-4 pb-3">
+        <Dialog.Content :class="['sk-float sk-dialog relative flex max-h-[92dvh] w-full min-w-0 flex-col outline-none', head.width]">
+          <header v-if="head.title || !hideClose" class="flex shrink-0 items-start gap-3 px-5 pt-4 pb-3">
             <div class="min-w-0 flex-1">
-              <Dialog.Title v-if="title" class="text-md font-semibold text-ink">{{ title }}</Dialog.Title>
-              <Dialog.Description v-if="description" class="mt-0.5 text-sm text-muted">{{ description }}</Dialog.Description>
+              <Dialog.Title v-if="head.title" class="text-md font-semibold text-ink">{{ head.title }}</Dialog.Title>
+              <Dialog.Description v-if="head.description" class="mt-0.5 text-sm text-muted">{{ head.description }}</Dialog.Description>
             </div>
             <Dialog.CloseTrigger v-if="!hideClose" class="-mr-1.5 grid size-7 shrink-0 max-sm:size-9 place-items-center rounded-md text-muted hover:bg-hover hover:text-ink" aria-label="Close">
               <X :size="16" />
