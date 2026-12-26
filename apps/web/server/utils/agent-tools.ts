@@ -1,6 +1,6 @@
 import { version } from "../../package.json";
 import { z } from "zod";
-import { SEVERITIES, docPlainText, type DocNode } from "@flawtrail/core";
+import { ENGAGEMENT_TYPES, SCOPE_KINDS, SEVERITIES, docPlainText, type DocNode } from "@flawtrail/core";
 import { IMPORT_LIMITS, IMPORT_TOOLS, textToDoc } from "@flawtrail/core/imports";
 import { normalizeDocument } from "@flawtrail/editor/collab";
 
@@ -34,13 +34,14 @@ const narrative = (what: string) =>
     .describe(`${what} Plain text (blank lines separate paragraphs, lines starting with "- " become a list) or a ProseMirror document.`);
 
 export const agentEvidenceSchema = z.object({
-  kind: z.enum(["http", "text", "image"]).default("text").describe('"http" for a raw request/response pair, "text" for tool output or notes, "image" for a screenshot.'),
+  kind: z.enum(["http", "text", "image", "file"]).default("text").describe('"http" for a raw request/response pair, "text" for tool output or notes, "image" for a screenshot, "file" for a PDF.'),
   caption: z.string().max(300).default("").describe("One line saying what this shows, e.g. \"Order of another customer returned\"."),
   request: z.string().max(AGENT_TEXT_MAX).default("").describe("http: the raw HTTP request. Redact real credentials and tokens."),
   response: z.string().max(AGENT_TEXT_MAX).default("").describe("http: the raw HTTP response (trim large bodies)."),
   body: z.string().max(AGENT_TEXT_MAX).default("").describe("text: tool output, command and result, or a note."),
-  imageBase64: z.string().max(12 * 1024 * 1024).optional().describe("image: PNG, JPEG, GIF or WebP, base64 (a data: URL is fine). At most 8 MB."),
-  fileName: z.string().max(200).optional().describe("image: file name."),
+  fileId: z.string().max(64).optional().describe("image, file: the id you got when you sent the file, see get_upload_address."),
+  imageBase64: z.string().max(12 * 1024 * 1024).optional().describe("image: instead of fileId, for a program that can't send files. PNG, JPEG, GIF or WebP, base64, at most 8 MB. Never write one out yourself."),
+  fileName: z.string().trim().max(200).optional().describe("image, file: what the file is called when somebody downloads it, e.g. refund-as-merchant-b.png."),
   internal: z.boolean().default(false).describe("Keep this evidence out of the report and away from system owners."),
 });
 export type AgentEvidenceInput = z.infer<typeof agentEvidenceSchema>;
@@ -89,17 +90,41 @@ export const agentImportSchema = z.object({
   includeInformational: z.boolean().default(false).describe("Nessus: also import informational items."),
 });
 
+export const agentNewEngagementSchema = z.object({
+  title: z.string().trim().min(1).max(200).describe("What is tested, e.g. \"Customer portal, spring release\". For a bug bounty programme: its name."),
+  type: z.enum(ENGAGEMENT_TYPES).describe("The kind of test."),
+  summary: z.string().trim().max(4000).default("").describe("What is tested and why, in a few sentences."),
+  startDate: z.iso.date().optional().describe("The first day of the test period, YYYY-MM-DD."),
+  endDate: z.iso.date().optional().describe("The last day of the test period, YYYY-MM-DD."),
+  customer: z.string().trim().min(1).max(120).optional().describe('The name or key of the customer it is for, or "own" for the organisation itself. Only needed when the organisation tests for customers.'),
+  scope: z
+    .array(
+      z.object({
+        kind: z.enum(SCOPE_KINDS),
+        value: z.string().trim().min(1).max(500).describe("The target, e.g. https://portal.example.com or *.example.com."),
+        notes: z.string().trim().max(2000).default(""),
+        inScope: z.boolean().default(true).describe("False for what must not be tested."),
+      }),
+    )
+    .max(200)
+    .default([])
+    .describe("Only what the user or the programme's own page says. Never what you think belongs there."),
+});
+export type AgentNewEngagementInput = z.infer<typeof agentNewEngagementSchema>;
+
 const engagementId = z.string().min(1).max(64).describe("The engagement id from list_engagements.");
 
 /** MCP tool inputs: the REST bodies plus the ids REST takes from the URL. */
 export const MCP_INPUTS = {
   list_engagements: z.object({ includeClosed: z.boolean().default(false).describe("Also list delivered and closed engagements.") }),
+  create_engagement: agentNewEngagementSchema,
   get_engagement: z.object({ engagementId }),
   list_findings: z.object({ engagementId, state: z.enum(["triage", "draft", "in_review", "changes_requested", "ready", "dismissed"]).optional().describe("Only findings in this state.") }),
   submit_finding: agentFindingSchema.extend({ engagementId }),
   add_evidence: agentEvidenceBatchSchema.extend({ findingId: z.string().min(1).max(64).describe("The finding id returned by submit_finding or list_findings.") }),
   log_note: agentNoteSchema.extend({ engagementId }),
-  import_scan: agentImportSchema.extend({ engagementId }),
+  import_scan: agentImportSchema.extend({ engagementId, content: agentImportSchema.shape.content.optional().describe("The export's full text. Leave it out for a file: you get a command that sends it.") }),
+  get_upload_address: z.object({}),
   report_to_inbox: agentReportSchema,
   list_my_reports: z.object({ state: z.enum(["waiting", "accepted", "dismissed"]).optional().describe("Only reports in this state.") }),
   list_my_requests: z.object({ state: z.enum(["waiting", "done", "refused"]).optional().describe("Only requests in this state.") }),
@@ -110,7 +135,13 @@ const DESCRIPTIONS: Record<McpToolName, { title: string; description: string; re
   list_engagements: {
     title: "List engagements",
     readOnly: true,
-    description: "The penetration tests you are a member of (planned, active and reporting by default). Start here, then call get_engagement before testing anything.",
+    description: "The penetration tests you were let in to (planned, active and reporting by default). Start here, then call get_engagement before testing anything.",
+  },
+  create_engagement: {
+    title: "Create engagement",
+    readOnly: false,
+    description:
+      "Make a new engagement: one test, or one bug bounty programme. Only when the user asked for it or said yes, and after list_engagements showed that there is none yet. The person who connected you leads it. You can't change it afterwards, they can. Tell them what you put in the scope, and wait for their yes before you test anything.",
   },
   get_engagement: {
     title: "Get engagement",
@@ -143,7 +174,13 @@ const DESCRIPTIONS: Record<McpToolName, { title: string; description: string; re
     title: "Import scan",
     readOnly: false,
     description:
-      "Import a scanner export (Burp Suite XML, Nessus, Nuclei JSON/JSONL, OWASP ZAP, SARIF). Each issue becomes a triage item; repeat issues are merged by fingerprint.",
+      "Import a scanner export (Burp Suite XML, Nessus, Nuclei JSON/JSONL, OWASP ZAP, SARIF). Each issue becomes a triage item; repeat issues are merged by fingerprint. Without content it answers with a command to run: that sends the file from the computer you work on, and says what came of it.",
+  },
+  get_upload_address: {
+    title: "Get upload address",
+    readOnly: false,
+    description:
+      "How to send a screenshot or PDF from the computer you work on, to use as evidence. It answers with a command to run with your file. That gives a fileId, which goes in the evidence of submit_finding, add_evidence or report_to_inbox. The same command works for several files, for ten minutes. In Windows PowerShell write curl.exe. Look at a picture before you send it: no passwords, tokens or personal data.",
   },
   report_to_inbox: {
     title: "Report to the inbox",
@@ -291,7 +328,7 @@ export function agentZodMessage(error: z.ZodError): string {
 export const MCP_PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"] as const;
 
 export const MCP_INSTRUCTIONS =
-  "Flawtrail is the security team's penetration testing platform. You work inside engagements you are a member of. " +
+  "Flawtrail is the security team's penetration testing platform. You work inside the engagements you were let in to. " +
   "Call list_engagements, then get_engagement to read the scope before you test anything: test only in-scope targets during the test period. " +
   "Findings you submit go to a triage queue; a human tester reviews, rates and edits them before they reach the report or the system owners. " +
   "When you can't tell which engagement or system something belongs to, don't guess: use report_to_inbox, and a person puts it in the right place. " +

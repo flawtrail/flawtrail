@@ -69,7 +69,7 @@ function callerOf(c: Connection, { aiBlockedLabels }: Rules): SessionUser {
     permissions: agent.permissions.filter((p) => p !== "imports.run" || can(person, "imports.run")),
     tokenId: c.id,
     tokenScope: c.scope === "write" ? "write" : "read",
-    actsFor: { ...person, engagementIds: c.engagementIds, aiBlockedLabels },
+    actsFor: { ...person, everywhere: c.everywhere, engagementIds: c.engagementIds, aiBlockedLabels },
   };
 }
 
@@ -93,10 +93,19 @@ export async function requireMcpCaller(event: H3Event): Promise<SessionUser> {
   return callerOf(c, rules);
 }
 
+/** Who made an earlier request, by the token or connection it came with, as they are now. Null when that has ended. */
+export async function callerAgain(tokenId: string): Promise<SessionUser | null> {
+  const [c, token, rules] = await Promise.all([prisma.agentConnection.findUnique({ where: { id: tokenId }, include: WITH_ACCOUNTS }), prisma.apiToken.findUnique({ where: { id: tokenId }, include: { user: { select: ACCOUNT } } }), connectionRules()]);
+  if (c) return works(c, rules) ? callerOf(c, rules) : null;
+  return agentOfToken(token);
+}
+
 // ---------------------------------------------------------------------------
 // Allowing one
 
 export interface Allowed {
+  /** All they can write in, also what comes later. Then nothing is chosen. */
+  everywhere: boolean;
   engagementIds: string[];
   scope: "read" | "write";
   /** Null: until somebody ends it. */
@@ -105,7 +114,7 @@ export interface Allowed {
 
 /** Makes the connection and the code for it. Returns the code. */
 export async function allowConnection(event: H3Event, me: SessionUser, request: AuthorizeRequest, allowed: Allowed): Promise<string> {
-  const ids = [...new Set(allowed.engagementIds)];
+  const ids = allowed.everywhere ? [] : [...new Set(allowed.engagementIds)];
   const engagements = await prisma.engagement.findMany({ where: { AND: [{ id: { in: ids } }, await connectScope(me)] }, select: { id: true } });
   if (engagements.length !== ids.length) throw createError({ statusCode: 409, statusMessage: "An app can no longer reach one of these engagements. Reload the page and choose again." });
 
@@ -121,7 +130,7 @@ export async function allowConnection(event: H3Event, me: SessionUser, request: 
     const agent = await tx.user.upsert({
       where: { email },
       update: {},
-      create: { email, kind: "agent", name: `${client.name}, for ${me.name}`.slice(0, 120), title: "Connected app", description: "Made when they connected this app. It reaches only what they chose for it.", passwordHash: null, roleId: role.id, ownerId: me.id },
+      create: { email, kind: "agent", name: `${client.name}, for ${me.name}`.slice(0, 120), title: "Connected app", description: "Made when they connected this app. It reaches only what they let it in to.", passwordHash: null, roleId: role.id, ownerId: me.id },
       select: { id: true, name: true, isActive: true },
     });
     if (!agent.isActive) throw createError({ statusCode: 403, statusMessage: `An administrator switched "${agent.name}" off. Ask them to switch it on again.` });
@@ -138,6 +147,7 @@ export async function allowConnection(event: H3Event, me: SessionUser, request: 
         redirectUri: request.redirectUri,
         codeChallenge: request.codeChallenge,
         scope: allowed.scope,
+        everywhere: allowed.everywhere,
         engagementIds: ids,
         expiresAt: allowed.days ? new Date(Date.now() + allowed.days * 86_400_000) : null,
         tokens: { create: code.row },
@@ -151,7 +161,7 @@ export async function allowConnection(event: H3Event, me: SessionUser, request: 
     action: "connected_app",
     entityType: "connection",
     entityId: connection.id,
-    metadata: { name: client.name, agentId: agent.id, access: allowed.scope === "write" ? "read and submit" : "read only", engagements: ids.length, ends: connection.expiresAt?.toISOString().slice(0, 10) ?? "when somebody ends it", goesBackTo: placeOf(request.redirectUri) },
+    metadata: { name: client.name, agentId: agent.id, access: allowed.scope === "write" ? "read and submit" : "read only", engagements: allowed.everywhere ? "all" : ids.length, ends: connection.expiresAt?.toISOString().slice(0, 10) ?? "when somebody ends it", goesBackTo: placeOf(request.redirectUri) },
   });
   for (const engagementId of added) await recordActivity(event, { actor: me, action: "updated_team", entityType: "engagement", entityId: engagementId, engagementId, metadata: { added: [agent.name] } });
   return code.secret;
@@ -269,6 +279,8 @@ export async function listConnections(where: Prisma.AgentConnectionWhereInput, r
         expiresAt: c.expiresAt?.toISOString() ?? null,
         endedAt: c.endedAt?.toISOString() ?? null,
         works: works(c, rules),
+        /** All the person can write in. Otherwise what was chosen for it. */
+        everywhere: c.everywhere,
         /** What it reaches now, which can be less than what was chosen. */
         engagements,
         /** Others it reaches, which the reader can't open. */

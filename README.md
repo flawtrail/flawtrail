@@ -168,6 +168,8 @@ and issue it a token. The token is shown once.
   `Authorization: Bearer <token>`. Tools: `list_engagements`,
   `get_engagement`, `list_findings`, `submit_finding`, `add_evidence`,
   `log_note`, `import_scan`, `report_to_inbox`, `list_my_reports`.
+  Or sign in from the tool, [without a token](docs/AGENTS.md#sign-in-from-your-tool). One
+  that you let in to all of Flawtrail can make engagements too.
 - **REST**: the same operations under `<origin>/api/v1` (`/me`,
   `/engagements`, `/engagements/:id/findings`, `/findings/:id/evidence`,
   `/engagements/:id/notes`, `/engagements/:id/imports`, `/inbox`).

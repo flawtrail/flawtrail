@@ -12,6 +12,7 @@ import {
   mergeAffectedLists,
   type AgentEvidenceInput,
   type AgentFindingInput,
+  type AgentNewEngagementInput,
   type AgentReportInput,
   type agentEvidenceBatchSchema,
   type agentImportSchema,
@@ -21,7 +22,8 @@ import type { z } from "zod";
 
 // What agents (and scripts with an API token) can do, shared by the REST API
 // under /api/v1 and the MCP endpoint at /api/mcp. Agents work only inside
-// engagements they are members of. Everything they write lands as a triage
+// engagements they are members of, or that the person who connected them let
+// them in to. Everything they write lands as a triage
 // item or a journal entry for a human to review; they never touch released
 // findings, the report or remediation. What they can't place goes to the
 // shared inbox (utils/inbox.ts).
@@ -52,11 +54,20 @@ export async function agentEngagement(agent: SessionUser, id: string, write = fa
   const e = await prisma.engagement.findUnique({ where: { id } });
   const access = e ? await engagementAccessFor(agent, e) : null;
   if (!e || !access || access.view !== "full") return notFound(what);
-  if (write) assertAgentCanWrite(agent, access, e);
+  if (write) {
+    assertAgentCanWrite(agent, access, e);
+    if (agent.actsFor?.everywhere) await joinTeam(agent, id);
+  }
   return access;
 }
 
-function assertMaySubmit(agent: SessionUser) {
+/** An app that was let in everywhere is on the team from the first thing it does there, so that the others see who works with them. */
+async function joinTeam(agent: SessionUser, engagementId: string) {
+  const { count } = await prisma.engagementMember.createMany({ data: { engagementId, userId: agent.id, role: "agent" }, skipDuplicates: true });
+  if (count) await recordActivity(null, { actor: agent, action: "updated_team", entityType: "engagement", entityId: engagementId, engagementId, metadata: { added: [agent.name] } });
+}
+
+export function assertMaySubmit(agent: SessionUser) {
   if (agent.tokenScope !== "write") agentError(403, "This token is read-only.");
   if (!can(agent, "agent.submit")) agentError(403, "This account may not submit work. Ask an administrator to give it the agent role.");
 }
@@ -99,9 +110,9 @@ export async function listEngagementsFor(agent: SessionUser, includeClosed = fal
     status: e.status,
     startDate: e.startDate?.toISOString() ?? null,
     endDate: e.endDate?.toISOString() ?? null,
-    myRole: e.members[0]?.role ?? null,
+    myRole: e.members[0]?.role ?? (agent.actsFor?.everywhere ? "agent" : null),
     systems: e.systems.map((s) => s.system),
-    acceptsSubmissions: OPEN_STATUSES.has(e.status) && !!e.members[0],
+    acceptsSubmissions: OPEN_STATUSES.has(e.status) && (!!e.members[0] || !!agent.actsFor?.everywhere),
   }));
 }
 
@@ -170,6 +181,52 @@ export async function agentListFindings(agent: SessionUser, engagementId: string
 }
 
 // ---------------------------------------------------------------------------
+// Making engagements
+
+/** Why this agent can't make engagements. Null: it can. Only an app that was let in everywhere does, and only for somebody who plans them. */
+export function whyNoNewEngagements(agent: SessionUser): string | null {
+  const person = agent.actsFor;
+  if (!person) return "An agent with a token works in the engagements it is on. Ask a person to make a new one.";
+  if (!person.everywhere) return "You were let in to some engagements only. Ask the user to make it, or to connect you again and choose All of Flawtrail.";
+  if (agent.tokenScope !== "write") return "This connection is read-only. To make engagements, connect again and choose Read and submit.";
+  if (!can(person, "engagements.manage")) return `${person.name} may not make engagements, so you can't either. Ask somebody who plans them.`;
+  return null;
+}
+
+export async function agentCreateEngagement(agent: SessionUser, body: AgentNewEngagementInput) {
+  const no = whyNoNewEngagements(agent);
+  if (no) agentError(403, no);
+  assertMaySubmit(agent);
+  const person = agent.actsFor!;
+  const { scope, customer, startDate, endDate, ...b } = body;
+  const made = await createEngagement(person, { ...newEngagementSchema.parse(b), startDate: startDate ? new Date(startDate) : null, endDate: endDate ? new Date(endDate) : null, customerId: await customerCalled(person, customer) }, { agent, scope });
+  return {
+    engagementId: made.id,
+    code: made.code,
+    title: body.title,
+    status: "planned",
+    lead: person.name,
+    url: `${requireOrigin()}/engagements/${made.id}`,
+    message: `Made ${made.code}. ${scope.length ? "Show the user the scope you gave it" : body.type === "bug_bounty" ? "Read the programme's rules, tell the user what you will test" : "It has no scope yet: ask the user to add it"}, and wait for their yes before you test anything.`,
+    audit: made.audit,
+  };
+}
+
+/** The customer somebody means. As in the app, whoever tests for customers has to say which. */
+async function customerCalled(person: SessionUser, called: string | undefined): Promise<string | null> {
+  if (called?.toLowerCase() === OWN) return null;
+  const theirs: Prisma.CustomerWhereInput = { AND: [{ archived: false }, customerScope(person)] };
+  if (!called) {
+    if (await prisma.customer.count({ where: theirs })) agentError(400, 'customer: say who it is for. Ask the user, and send the name or key of the customer, or "own" for the organisation itself.');
+    return null;
+  }
+  const same = { equals: called, mode: "insensitive" as const };
+  const found = await prisma.customer.findMany({ where: { AND: [theirs, { OR: [{ key: same }, { name: same }] }] }, take: 2, select: { id: true } });
+  if (found.length !== 1) agentError(400, `customer: ${found.length ? "more than one is" : "none is"} called "${called.slice(0, 60)}". Ask the user for its key.`);
+  return found[0]!.id;
+}
+
+// ---------------------------------------------------------------------------
 // Writes
 
 /** Evidence rows from agent input; images are stored first (outside any transaction). */
@@ -177,8 +234,13 @@ async function evidenceRows(agent: SessionUser, list: AgentEvidenceInput[], star
   const rows: Prisma.InboxEvidenceCreateManyItemInput[] = [];
   for (const [k, ev] of list.entries()) {
     const base = { caption: ev.caption.trim(), internal: ev.internal, order: startOrder + k };
-    if (ev.kind === "image") {
-      if (!ev.imageBase64) agentError(400, `evidence.${k}.imageBase64: an image needs its data.`);
+    if ((ev.kind === "image" && ev.fileId) || ev.kind === "file") {
+      if (!ev.fileId) agentError(400, `evidence.${k}.fileId: send the file first, get_upload_address says how.`);
+      await assertEvidence(agent.id, [evidenceSchema.parse({ kind: ev.kind, assetId: ev.fileId })]);
+      if (ev.fileName) await prisma.asset.update({ where: { id: ev.fileId }, data: { originalName: ev.fileName } });
+      rows.push({ ...base, kind: ev.kind, assetId: ev.fileId, body: ev.kind === "file" ? ev.body : "" });
+    } else if (ev.kind === "image") {
+      if (!ev.imageBase64) agentError(400, `evidence.${k}.fileId: send the picture first, get_upload_address says how.`);
       const buf = input(() => decodeAgentImage(ev.imageBase64!));
       // As evidence: only people who can read the finding get the file.
       const asset = await storeAsset(buf, { kind: "evidence", originalName: ev.fileName ?? "screenshot", userId: agent.id });
@@ -371,10 +433,14 @@ export async function logNote(agent: SessionUser, engagementId: string, body: z.
   };
 }
 
-/** Import a scan for an agent: same as the browser upload, after the agent checks. */
-export async function agentImport(agent: SessionUser, engagementId: string, body: z.infer<typeof agentImportSchema>) {
+export async function assertMayImport(agent: SessionUser, engagementId: string) {
   await agentEngagement(agent, engagementId, true);
   if (!can(agent, "imports.run")) agentError(403, "This account may not import scans.");
+}
+
+/** Import a scan for an agent: same as the browser upload, after the agent checks. */
+export async function agentImport(agent: SessionUser, engagementId: string, body: z.infer<typeof agentImportSchema>) {
+  await assertMayImport(agent, engagementId);
   return runImport({ engagementId, user: agent, fileName: body.fileName, text: body.content, tool: body.tool, includeInformational: body.includeInformational });
 }
 

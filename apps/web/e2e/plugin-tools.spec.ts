@@ -1,8 +1,10 @@
 import { createServer, type Server } from "node:http";
 import type { APIRequestContext } from "@playwright/test";
+import { prisma } from "@flawtrail/db";
 import { expect, expectNoHorizontalOverflow, test } from "./fixtures";
 import { agentWith, rpc, use } from "./agent-helpers";
 import { apiAs, engagementIds } from "./helpers";
+import { McpClient } from "./mcp-client";
 import { installFile, pluginFile, remove, run } from "./plugin-helpers";
 
 // Tools that plugins add for AI agents: an agent finds them beside Flawtrail's
@@ -36,7 +38,7 @@ const file = (change: object = {}) =>
     },
     `{
       tools: {
-        listen: async ({ finding }, flawtrail) => ({ who: flawtrail.person, title: finding ? (await flawtrail.findings.get(finding)).title : null }),
+        listen: async ({ finding }, flawtrail) => ({ who: flawtrail.person, title: finding ? (await flawtrail.findings.get(finding)).title : null, known: finding ? [] : (await flawtrail.findings.list({ limit: 200 })).items.map((f) => [f.title, f.state]) }),
         write_down: ({ finding, text }, flawtrail) => flawtrail.comments.add(finding, text, { thread: "air", key: text, from: "Rowan at the tower", at: "2026-12-01T08:00:00Z" }),
         call_out: async ({ text }, flawtrail) => {
           const r = await flawtrail.fetch(flawtrail.settings.standIn + "/say", { method: "POST", body: { text } });
@@ -144,6 +146,36 @@ test("a tool reaches no more than the agent does, and no more than its level", a
   // Written as one that writes, and yet it sends.
   expect((await use(agent, `${ID}_sneak`)).error).toMatch(/person says yes first/);
   expect(said).toEqual([]);
+});
+
+test("an app that was let in everywhere uses them in an engagement it made", async ({ playwright, baseURL }) => {
+  const http = await playwright.request.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
+  const app = await McpClient.start(http, `${baseURL}/api/mcp`, "Rowan's helper");
+  const title = `Brinefox (e2e ${Date.now()})`;
+  try {
+    const allowed = await admin.post("/api/oauth/authorize", { data: { answer: "allow", request: new URL(app.authorizeUrl()).search, everywhere: true, scope: "write", days: 30 } });
+    expect(allowed.status(), await allowed.text()).toBe(200);
+    await app.keep(await app.redeem(app.check((await allowed.json()).to).get("code")!));
+    const { engagementId: made } = await app.tool<{ engagementId: string }>("create_engagement", { title, type: "bug_bounty", customer: "own" });
+    const { findingId: found } = await app.tool<{ findingId: string }>("submit_finding", { engagementId: made, title, description: "x" });
+
+    const used = async (name: string, args: object = {}) => {
+      const { result } = (await (await app.request({ method: "tools/call", params: { name: `${ID}_${name}`, arguments: args } })).json()) as { result: { isError?: boolean; content: { text: string }[]; structuredContent: Record<string, unknown> } };
+      expect(result.isError, result.content[0]?.text).toBeFalsy();
+      return result.structuredContent;
+    };
+    expect(await used("listen", { finding: found })).toMatchObject({ title });
+    expect((await used("listen")).known).toContainEqual([title, "triage"]);
+    expect(await used("write_down", { finding: found, text: "Heard" })).toEqual({ added: true });
+    // It reaches more now, and still doesn't send anything by itself.
+    expect(await used("call_out", { finding: found, text: "Hello" })).toHaveProperty("requestId");
+    expect(said).toEqual([]);
+  } finally {
+    app.stop();
+    await http.dispose();
+    await prisma.engagement.deleteMany({ where: { title } });
+    await prisma.user.deleteMany({ where: { kind: "agent", name: { startsWith: "Rowan's helper, for " } } });
+  }
 });
 
 test("a comment from another system comes in once, under the plugin's name", async ({ page }) => {

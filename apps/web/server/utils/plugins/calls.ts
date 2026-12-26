@@ -362,7 +362,8 @@ const CALLS: Record<PluginMethod, { input: z.ZodType; work: (s: CallScope, args:
           { engagementId: o.engagementId, status: o.status && { in: o.status }, updatedAt: o.updatedAfter ? { gt: new Date(o.updatedAfter) } : undefined, ticket: o.ticket === undefined ? undefined : o.ticket ? { not: "" } : "" },
         ],
       };
-      const team = !s.person || can(s.person, "engagements.view_all");
+      // What a connected app can read at all, it reads in full.
+      const team = !s.person || !!s.person.actsFor || can(s.person, "engagements.view_all");
       const mine = team ? null : new Set((await prisma.engagementMember.findMany({ where: { userId: s.person!.id }, select: { engagementId: true } })).map((m) => m.engagementId));
       return page(o, prisma.finding.findMany({ where, select: findingSelect, ...rest }), (f) => findingSummary(f, drafts(s) && (!mine || mine.has(f.engagement.id))));
     },

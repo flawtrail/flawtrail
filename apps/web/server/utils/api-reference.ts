@@ -106,6 +106,18 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
     example: { findingId: "cm…", addedEvidence: 1, addedAffected: 0 },
   },
   {
+    id: "upload-file",
+    method: "post",
+    path: "/api/v1/uploads",
+    summary: "Send a screenshot or PDF",
+    description: "Answers with a command that sends the file itself, with a pass that works for ten minutes. That gives a fileId for the evidence of a finding or report. PNG, JPEG, GIF, WebP or PDF, at most 25 MB.",
+    scope: "write",
+    params: [],
+    body: null,
+    status: 200,
+    example: { address: "https://pentest.example.com/api/uploads", method: "PUT", header: "Authorization: Bearer …", command: 'curl --upload-file "<file>" -H "Authorization: Bearer …" https://pentest.example.com/api/uploads', worksForMinutes: 10 },
+  },
+  {
     id: "log-note",
     method: "post",
     path: "/api/v1/engagements/{id}/notes",

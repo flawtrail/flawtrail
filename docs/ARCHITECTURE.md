@@ -255,10 +255,18 @@ PKCE. `server/utils/oauth.ts` has the protocol, without a database, and
   agent account, made for that app and that person, and the person. The caller
   carries the person along (`actsFor`), and `teamScope` in
   `packages/db/src/access.ts` lets it reach an engagement only when it was chosen on
-  the page, the agent is on the team, and the person may write there now. Nothing has
-  to be cleaned up when they leave. Their account, their right to connect apps and
+  the page, the agent is on the team, and the person may write there now. One that was
+  let in to everything (`everywhere`) needs only the last of these, and joins a team with
+  the first thing it does there. Nothing has to be cleaned up when they leave. Their account, their right to connect apps and
   the agent are looked up at every request too. Such an agent can't get `sk_` tokens,
   which wouldn't have that limit.
+- **Files** come to `PUT /api/uploads` with a pass from `get_upload_address` or `import_scan`:
+  signed, for ten minutes, good for nothing else. It names the token or connection that asked,
+  which is looked up again when the file comes. A file is the agent's own until it is on a finding.
+- **It makes engagements** (`create_engagement`) only when it was let in to everything, may
+  submit, and the person plans engagements. `createEngagement` runs with the person's rights,
+  and they lead it. The agent can't change it afterwards, and can't pick a classification:
+  when new ones get one that is kept away from AI, it is refused.
 - **Tokens** are random, stored as SHA-256 hashes, and work only at `/api/mcp`: a code
   for a minute, an access token for an hour, a refresh token once. A code or refresh
   token that comes back ends the connection. Losing the right to connect only
@@ -268,7 +276,8 @@ PKCE. `server/utils/oauth.ts` has the protocol, without a database, and
   (`confirmUnlessRecent`). A new password, and signing somebody out everywhere, end all
   their connections (`endConnectionsOf`).
 - **The page can't be talked into anything.** It isn't shown in a frame, chooses
-  nothing beforehand, and only a `POST` from our own origin with a session counts. The
+  no engagement beforehand, and offers everything first only to somebody who has none to
+  choose. Only a `POST` from our own origin with a session counts. The
   whole request is read again then. A request that is wrong never sends the
   browser on by itself, because anybody can register an address to be sent to:
   the person sees what is wrong, and a link.

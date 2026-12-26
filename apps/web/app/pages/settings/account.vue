@@ -115,7 +115,7 @@ const METHOD: Record<string, string> = { password: "Password", "password+code": 
       </ul>
     </SettingsSection>
 
-    <SettingsSection v-if="connected?.mayConnect || connected?.items.length" title="Connected apps" description="Apps you signed in to Flawtrail from, such as Claude Code. Each works as an agent of its own, never as you, and reaches only what you chose for it.">
+    <SettingsSection v-if="connected?.mayConnect || connected?.items.length" title="Connected apps" description="Apps you signed in to Flawtrail from, such as Claude Code. Each works as an agent of its own, never as you, and reaches only what you let it in to.">
       <ConnectedApps :apps="connected.items" :address="connected.mayConnect ? connected.address : null" @changed="refreshConnected()" />
     </SettingsSection>
 

@@ -236,7 +236,7 @@ it("knows the agents that belong to a connected app", () => {
 describe("what a connected app reaches", () => {
   const person = { id: "p", permissions: ["findings.write"], customers: null, outside: false };
   const agent = { id: "a", permissions: ["agent.submit"], customers: null, outside: false };
-  const both = (actsFor: object) => JSON.stringify(access.teamScope({ ...agent, actsFor: { ...person, engagementIds: ["e1"], aiBlockedLabels: ["secret"], ...actsFor } }));
+  const both = (actsFor: object) => JSON.stringify(access.teamScope({ ...agent, actsFor: { ...person, everywhere: false, engagementIds: ["e1"], aiBlockedLabels: ["secret"], ...actsFor } }));
 
   it("is what was chosen, and where its agent and the person both are", async () => {
     const scope = both({});
@@ -245,12 +245,22 @@ describe("what a connected app reaches", () => {
     expect(scope).toContain('{"aiExcluded":false,"label":{"notIn":["secret"]}}');
     expect(scope).toContain('"userId":"p","role":{"in":["lead","tester","reviewer"]}');
     // Findings, engagements and systems all go by the same.
-    const app = { ...agent, actsFor: { ...person, engagementIds: ["e1"], aiBlockedLabels: ["secret"] } };
+    const app = { ...agent, actsFor: { ...person, everywhere: false, engagementIds: ["e1"], aiBlockedLabels: ["secret"] } };
     for (const other of [await access.engagementScope(app), await access.findingScope(app), access.systemScope(app)]) expect(JSON.stringify(other)).toContain(scope);
   });
 
   it("is nothing for somebody who can't write findings any more", () => {
-    expect(both({ permissions: ["engagements.view_all"] })).toContain('{"id":{"in":[]}}');
+    for (const everywhere of [false, true]) expect(both({ everywhere, permissions: ["engagements.view_all"] })).toContain('{"id":{"in":[]}}');
+  });
+
+  it("is everywhere only where the person can write, and never what is kept away from AI", () => {
+    const scope = both({ everywhere: true });
+    expect(scope).not.toContain('"userId":"a"');
+    expect(scope).not.toContain('"e1"');
+    expect(scope).toContain('{"aiExcluded":false,"label":{"notIn":["secret"]}}');
+    expect(scope).toContain('"userId":"p","role":{"in":["lead","tester","reviewer"]}');
+    // Not past the walls between customers either.
+    expect(both({ everywhere: true, customers: ["c1"], permissions: ["findings.write", "engagements.manage", "engagements.view_all"] })).toContain('"customerId":{"in":["c1"]}');
   });
 
   it("is no more for somebody who manages everything", () => {

@@ -7,7 +7,9 @@ const body = z.discriminatedUnion("answer", [
   z.object({
     answer: z.literal("allow"),
     request: z.string().max(8000),
-    engagementIds: z.array(z.string().max(64)).min(1, "Choose at least one engagement.").max(500),
+    /** Everything they can write in, also what comes later. Said in so many words: nothing chosen is never everything. */
+    everywhere: z.boolean().default(false),
+    engagementIds: z.array(z.string().max(64)).max(500).default([]),
     scope: z.enum(["read", "write"]),
     days: z.union([z.literal(30), z.literal(90), z.literal(365)]).nullable(),
     /** When they signed in a while ago: an app stays connected for longer than a session, so an open one isn't enough. */
@@ -31,8 +33,9 @@ export default defineEventHandler(async (event) => {
     await recordActivity(event, { actor: me, action: "refused_app", entityType: "connection", metadata: { name: request.client.name } });
     return { to: request.answer({ error: "access_denied" }) };
   }
+  if (!b.everywhere && !b.engagementIds.length) throw createError({ statusCode: 400, statusMessage: "Choose at least one engagement." });
   if (!(await mayConnect(me))) throw createError({ statusCode: 403, statusMessage: "You may not connect apps. Ask an administrator." });
   await confirmUnlessRecent(event, me, b.password);
-  const code = await allowConnection(event, me, request, { engagementIds: b.engagementIds, scope: request.readOnly ? "read" : b.scope, days: b.days });
+  const code = await allowConnection(event, me, request, { everywhere: b.everywhere, engagementIds: b.engagementIds, scope: request.readOnly ? "read" : b.scope, days: b.days });
   return { to: request.answer({ code }) };
 });

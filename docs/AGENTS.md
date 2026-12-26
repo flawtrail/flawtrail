@@ -17,12 +17,15 @@ claude mcp add --transport http flawtrail https://pentest.example.com/api/mcp
 ```
 
 Then type `/mcp`, choose *flawtrail* and *Authenticate*, or run `claude mcp login flawtrail`.
-Your browser opens. Sign in as you always do, choose which engagements the tool may
-reach, whether it may submit or only read, and for how long, and press **Allow**. There is
-no token to copy.
+Your browser opens. Sign in as you always do, choose what the tool may reach, whether it may
+submit or only read, and for how long, and press **Allow**. There is no token to copy.
 
-It needs an open engagement to work in, so make your first one before you connect. For one
-you make later, connect again and choose it too.
+There are two ways to let it in:
+
+- **All of Flawtrail** is every engagement you can write in, now and later. If you plan
+  engagements, the tool can make new ones too when you ask it to. You lead those, and it can't
+  change them afterwards.
+- **Only what I choose** is the engagements you tick. For one you make later, connect again.
 
 ### With the plugin for Claude Code
 
@@ -120,10 +123,13 @@ your computer, so a Flawtrail inside your network works.
 - **The tool never becomes you.** It gets an agent of its own, called for example
   *Claude Code, for Aisha Rahman*, and can do what agents can: read, and hand in for
   triage.
-- **It never reaches more than you.** Only the engagements you chose count, and only as
-  long as you can write in them yourself. When you leave one, or your account is
-  switched off, the tool loses it at once. An engagement that is kept away from AI, by
-  its lead or by its classification, can't be chosen at all.
+- **It never reaches more than you.** With *All of Flawtrail* too, it is only where you can
+  write yourself. When you leave an engagement, or your account is switched off, the tool
+  loses it at once. An engagement that is kept away from AI, by its lead or by its
+  classification, is out of its reach either way.
+- **The others see it.** The tool is on the team of the engagements you chose. With *All of
+  Flawtrail* it joins a team when it first hands something in there. To keep it out of an
+  engagement for good, turn on *Keep AI out of this engagement* in its settings.
 - **What it reads leaves Flawtrail.** Findings that aren't fixed go to whoever runs the
   tool and the model behind it. Ask first whether your organisation, and the customer,
   agreed to that.
@@ -222,15 +228,21 @@ Either way in, it has these tools:
 | Tool | What it does |
 |---|---|
 | `list_engagements` | The tests the agent is on |
+| `create_engagement` | Makes a new one, with its scope. Only for a tool you let in to *All of Flawtrail*, when you plan engagements yourself |
 | `get_engagement` | Scope, systems, test period, templates, the extra fields its findings have and what is known already |
 | `list_findings` | The findings of an engagement and how far they are |
 | `submit_finding` | Hands in a finding, with evidence |
 | `add_evidence` | Adds proof or more targets to a finding in triage |
 | `log_note` | Writes in the journal what was tested, or ruled out |
+| `get_upload_address` | How it sends a screenshot or PDF from its computer, to use as evidence |
 | `import_scan` | Hands in a scanner's export |
 | `report_to_inbox` | For something it can't place: the shared inbox |
 | `list_my_reports` | What came of its reports to the inbox, and why one was dismissed |
 | `list_my_requests` | What came of what it asked people for (below) |
+
+Screenshots, PDFs and exports go straight from the computer the agent runs on, with `curl`
+and a pass that works for ten minutes. An agent without a command line, such as a chat in a
+browser, can't send them.
 
 `get_engagement` tells the agent to test only what is in scope. That is an
 instruction, not a fence: Flawtrail can't stop an agent from reaching a host. Do that

@@ -243,7 +243,9 @@ model AgentConnection {
   codeChallenge String
   /// read | write
   scope         String
-  /// The engagements they chose for it. No relation: one that is gone matches nothing.
+  /// It reaches all they can write in, also what comes later.
+  everywhere    Boolean                @default(false)
+  /// Otherwise the engagements they chose for it. No relation: one that is gone matches nothing.
   engagementIds String[]
   /// When the app picked up its first tokens. Null: allowed, but never finished.
   startedAt     DateTime?

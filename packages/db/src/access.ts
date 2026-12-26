@@ -14,8 +14,8 @@ import type { Engagement, Finding, Prisma, PrismaClient } from "./generated/clie
 //   threads. systems.view_all widens that to every system.
 // - Consultants (no view_all) see only engagements they are members of.
 // - Agents see the engagements they are members of, through the API. One that
-//   somebody connected by signing in sees fewer: only what they chose for it,
-//   and only while they could still choose it.
+//   somebody connected by signing in sees what they chose for it, and only while
+//   they could still choose it. That can be everything they write in.
 //
 // Around all of that are the walls between customers. An engagement and a system
 // belong to one customer, or to the organisation itself. Whoever isn't let in
@@ -31,8 +31,8 @@ export interface Viewer {
   customers: readonly string[] | null;
   /** They work at a customer, not here. */
   outside: boolean;
-  /** A connected app: the person who connected it, as they are now, the engagements they chose for it, and the classifications kept away from AI. */
-  actsFor?: Viewer & { engagementIds: string[]; aiBlockedLabels: readonly string[] };
+  /** A connected app: the person who connected it, as they are now, what they let it in to (everything, or the engagements they chose), and the classifications kept away from AI. */
+  actsFor?: Viewer & { everywhere: boolean; engagementIds: string[]; aiBlockedLabels: readonly string[] };
 }
 const can = (user: Viewer, p: Permission) => hasPermission(user.permissions, p);
 
@@ -101,15 +101,17 @@ export const aiMayRead = (blockedLabels: readonly string[]): Prisma.EngagementWh
 
 /**
  * Prisma filter: engagements this account is on the team of. For a connected
- * app they must also be among those chosen for it, the person who connected it
- * must still be able to write there, and nobody keeps them away from AI: that
- * is what connects here. So it loses an engagement the moment one of these
- * changes, without anybody having to think of the app.
+ * app they must also be among those chosen for it, unless it was let in
+ * everywhere. Either way the person who connected it must still be able to write
+ * there, and nobody keeps them away from AI. So it loses an engagement the
+ * moment one of these changes, without anybody having to think of the app.
  */
 export function teamScope(user: Viewer): Prisma.EngagementWhereInput {
   if (user.outside) return NONE;
   const member = { ...wall(user), members: { some: { userId: user.id } } };
-  return user.actsFor ? { AND: [member, { id: { in: user.actsFor.engagementIds } }, aiMayRead(user.actsFor.aiBlockedLabels), writerIn(user.actsFor)] } : member;
+  const person = user.actsFor;
+  if (!person) return member;
+  return { AND: [...(person.everywhere ? [wall(user)] : [member, { id: { in: person.engagementIds } }]), aiMayRead(person.aiBlockedLabels), writerIn(person)] };
 }
 
 /** Prisma filter: engagements this person sees all of. The other ones they can open show what was delivered. */
@@ -199,7 +201,8 @@ export async function engagementAccessFor(prisma: PrismaClient, user: Viewer, en
   if (!letIn(user, engagement.customerId)) return null;
   if (user.actsFor && !(await prisma.engagement.count({ where: { AND: [{ id: engagement.id }, teamScope(user)] } }))) return null;
   const member = user.outside ? null : await prisma.engagementMember.findUnique({ where: { engagementId_userId: { engagementId: engagement.id, userId: user.id } } });
-  const role = (member?.role ?? null) as MemberRole | null;
+  // An app that was let in everywhere works there before it is on the team.
+  const role = (member?.role ?? (user.actsFor?.everywhere ? "agent" : null)) as MemberRole | null;
   const all = managesAll(user);
   const open = !isClosedEngagement(engagement.status);
   const delivers = can(user, "reports.deliver") && (role === "lead" || role === "reviewer" || all);

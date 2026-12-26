@@ -1,16 +1,101 @@
-import { ENGAGEMENT_TYPE_META, emptyCounts, isClosed, isSeverity, type EngagementType, type SeverityCounts } from "@flawtrail/core";
+import { ENGAGEMENT_TYPES, ENGAGEMENT_TYPE_META, OPEN_ENGAGEMENTS, defaultReportSections, emptyCounts, isClosed, isSeverity, parseThemeTokens, type EngagementType, type ScopeKind, type SeverityCounts } from "@flawtrail/core";
 import type { Prisma } from "@flawtrail/db";
+import { z } from "zod";
+import type { ActivityInput } from "./activity";
 import type { SessionUser } from "./auth";
 
-// Engagement codes, list rows and finding counts.
+// Making engagements, their codes, list rows and finding counts.
 
 /** Next free code for a type and year: PT-26-017. For a customer NORD-26-001, so that nobody there can tell how many others there are. */
-export async function nextEngagementCode(type: EngagementType, customerKey?: string, at = new Date()): Promise<string> {
+async function nextEngagementCode(db: Prisma.TransactionClient, type: EngagementType, customerKey?: string, at = new Date()): Promise<string> {
   const prefix = customerKey ?? ENGAGEMENT_TYPE_META[type]?.codePrefix ?? "PT";
   const yy = String(at.getUTCFullYear() % 100).padStart(2, "0");
-  const rows = await prisma.engagement.findMany({ where: { code: { startsWith: `${prefix}-${yy}-` } }, select: { code: true } });
+  const rows = await db.engagement.findMany({ where: { code: { startsWith: `${prefix}-${yy}-` } }, select: { code: true } });
   const max = rows.reduce((m, r) => Math.max(m, Number(r.code.split("-")[2]) || 0), 0);
   return `${prefix}-${yy}-${String(max + 1).padStart(3, "0")}`;
+}
+
+export const newEngagementSchema = z.object({
+  title: z.string().trim().min(1).max(200),
+  type: z.enum(ENGAGEMENT_TYPES),
+  summary: z.string().trim().max(4000).default(""),
+  startDate: z.coerce.date().nullable().optional(),
+  endDate: z.coerce.date().nullable().optional(),
+  /** Who it is for (null: the organisation itself). */
+  customerId: z.string().max(64).nullable().default(null),
+  vendorId: z.string().max(64).nullable().optional(),
+  leadId: z.string().max(64).nullable().optional(),
+  systemIds: z.array(z.string().max(64)).max(50).default([]),
+  themeId: z.string().max(64).nullable().optional(),
+  label: z.string().max(60).optional(),
+  language: z.enum(["en", "nb"]).optional(),
+  checklistTemplateIds: z.array(z.string().max(64)).max(10).default([]),
+});
+
+/** An app that makes one for the person who connected it. It is on the team then, and may say what the scope is. */
+export interface MadeByApp {
+  agent: SessionUser;
+  scope: { kind: ScopeKind; value: string; notes: string; inScope: boolean }[];
+}
+
+/** Makes an engagement with the rights of `planner`, who leads it unless they named somebody else. */
+export async function createEngagement(planner: SessionUser, b: z.infer<typeof newEngagementSchema>, app?: MadeByApp): Promise<{ id: string; code: string; audit: Omit<ActivityInput, "actor"> }> {
+  if (b.startDate && b.endDate && b.endDate < b.startDate) throw createError({ statusCode: 400, statusMessage: "The test period ends before it starts." });
+  const customer = await requireCustomer(planner, b.customerId);
+  const themeId = b.themeId === undefined ? customer?.themeId : b.themeId;
+  const [lead, systems, vendor, theme, org, checklists] = await Promise.all([
+    b.leadId ? prisma.user.findFirst({ where: { AND: [{ id: b.leadId, isActive: true, kind: "human" }, staffFor(b.customerId)] } }) : null,
+    requireSystems(planner, b.systemIds, b.customerId),
+    b.vendorId ? prisma.vendor.findFirst({ where: { id: b.vendorId, archived: false } }) : null,
+    (themeId ? await prisma.theme.findFirst({ where: { AND: [{ id: themeId, archived: false }, themeScope(planner)] } }) : null) ?? prisma.theme.findFirst({ where: { isDefault: true, archived: false } }),
+    orgSettings(),
+    prisma.checklistTemplate.findMany({ where: { id: { in: b.checklistTemplateIds }, archived: false } }),
+  ]);
+  if (b.leadId && !lead) throw createError({ statusCode: 400, statusMessage: customer ? `Choose an active person who works for ${customer.name} as lead.` : "Choose an active person as lead." });
+  if (b.vendorId && !vendor) throw createError({ statusCode: 400, statusMessage: "That consultancy doesn't exist." });
+
+  const labels = theme ? parseThemeTokens(theme.draft).labels : [];
+  const label = b.label ?? labels.find((l) => l.key === "confidential")?.key ?? labels[0]?.key ?? "confidential";
+  // It could never open what it made, and it doesn't get to choose a lower classification.
+  if (app?.agent.actsFor?.aiBlockedLabels.includes(label)) throw createError({ statusCode: 409, statusMessage: "New engagements here have a classification that is kept away from AI. Ask the user to make it." });
+
+  const e = await prisma.$transaction(async (tx) => {
+    // One at a time: two at once would get the same code.
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('new engagement'))`;
+    if (app) {
+      const same = await tx.engagement.findFirst({ where: { AND: [teamScope(app.agent), { status: { in: OPEN_ENGAGEMENTS }, type: b.type, customerId: customer?.id ?? null, title: { equals: b.title, mode: "insensitive" } }] }, select: { id: true, code: true } });
+      if (same) throw createError({ statusCode: 409, statusMessage: `There is one already: ${same.code}, with the id ${same.id}. Use that.` });
+    }
+    return tx.engagement.create({
+      data: {
+        code: await nextEngagementCode(tx, b.type, customer?.key),
+        title: b.title,
+        type: b.type,
+        summary: b.summary,
+        startDate: b.startDate ?? null,
+        endDate: b.endDate ?? null,
+        customerId: customer?.id ?? null,
+        vendorId: vendor?.id ?? null,
+        themeId: theme?.id ?? null,
+        label,
+        language: b.language ?? org.defaultLanguage,
+        createdById: (app?.agent ?? planner).id,
+        members: { create: [{ userId: lead?.id ?? planner.id, role: "lead" }, ...(app ? [{ userId: app.agent.id, role: "agent" }] : [])] },
+        systems: { create: systems.map((s) => ({ systemId: s.id })) },
+        scope: { create: app?.scope.map((s, order) => ({ ...s, order })) ?? [] },
+        sections: { create: defaultReportSections().map((s, i) => ({ title: s.title, content: s.content as object, order: i })) },
+        checklists: {
+          create: checklists.map((c) => ({
+            templateId: c.id,
+            name: c.name,
+            items: { create: checklistItems(c.items).map((it, i) => ({ ...it, order: i })) },
+          })),
+        },
+      },
+      select: { id: true, code: true },
+    });
+  });
+  return { ...e, audit: { action: "created_engagement", entityType: "engagement", entityId: e.id, engagementId: e.id, metadata: { code: e.code, title: b.title, type: b.type, ...(customer ? { customer: customer.name } : {}) } } };
 }
 
 export const engagementListSelect = {

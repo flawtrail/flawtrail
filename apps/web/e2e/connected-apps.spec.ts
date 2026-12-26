@@ -1,6 +1,10 @@
+import { exec } from "node:child_process";
 import { randomBytes } from "node:crypto";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { APIRequestContext, Page } from "@playwright/test";
 import { encryptSecret, hashPassword, prisma } from "@flawtrail/db";
 import { newTotpSecret, totpCode, totpStep } from "../server/utils/totp";
@@ -82,6 +86,7 @@ async function newClient(name?: string, redirectUri?: string): Promise<McpClient
 }
 
 const choice = (change: object = {}) => ({ answer: "allow", engagementIds: [engagements[0]!.id], scope: "write", days: 90, ...change });
+const everywhere = (change: object = {}) => choice({ everywhere: true, engagementIds: [], ...change });
 /** Presses Allow without a browser. */
 const press = (me: APIRequestContext, url: string, body: object = choice()) => me.post("/api/oauth/authorize", { data: { ...body, request: new URL(url).search } });
 async function codeFor(me: APIRequestContext, app: McpClient, body?: object): Promise<string> {
@@ -97,6 +102,22 @@ async function connected(body?: object, person?: Person) {
   const app = await newClient();
   await app.keep(await app.redeem(await codeFor(me, app, body)));
   return { p, me, app };
+}
+
+interface Sent {
+  fileId: string;
+  kind: string;
+  width: number | null;
+  height: number | null;
+}
+const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+const PDF = Buffer.from("%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF");
+/** Runs the command an app was given, on a file. What the server said comes back. */
+async function run<T>(command: string, folder: string, name: string, data: Buffer): Promise<T> {
+  const file = join(folder, name);
+  await writeFile(file, data);
+  const said = await new Promise<string>((resolve, reject) => exec(command.replace("<file>", file), (e, out, err) => (e ? reject(new Error(err)) : resolve(out))));
+  return JSON.parse(said) as T;
 }
 const problem = async (res: { json(): Promise<unknown> }) => ((await res.json()) as { error: string }).error;
 const connectionOf = (p: Person) => prisma.agentConnection.findFirstOrThrow({ where: { userId: p.id }, orderBy: { createdAt: "desc" } });
@@ -200,19 +221,64 @@ test("somebody who may not connect apps reads why, and who to ask", async ({ pag
   expect(await prisma.agentConnection.count({ where: { userId: p.id } })).toBe(0);
 });
 
-test("without an engagement they make one in another tab, and go on where they were", async ({ page }) => {
-  // As in a new installation, where even who may do everything has none.
-  const role = await prisma.role.create({ data: { key: `e2e-${randomBytes(4).toString("hex")}`, name: "Plans their own", permissions: ["findings.write", "engagements.manage"] } });
-  const title = `First programme (e2e ${Date.now()})`;
+/** Somebody who plans engagements and is on none, as after a new installation. Takes along what they and their apps made. */
+async function withPlanner(run: (p: Person) => Promise<void>, permissions = ["findings.write", "engagements.manage"]) {
+  const role = await prisma.role.create({ data: { key: `e2e-${randomBytes(4).toString("hex")}`, name: "Plans their own", permissions } });
+  const p = await newPerson({ role: role.key, nowhere: true });
   try {
-    const p = await newPerson({ role: role.key, nowhere: true });
     await letEverybody(true);
+    await run(p);
+  } finally {
+    await prisma.engagement.deleteMany({ where: { members: { some: { userId: p.id } } } });
+    await prisma.user.deleteMany({ where: { ownerId: p.id } });
+    await prisma.user.deleteMany({ where: { id: p.id } });
+    await prisma.role.delete({ where: { id: role.id } });
+  }
+}
+
+test("a new installation: they let the app in to everything, and it makes the first engagement", async ({ page }) => {
+  await withPlanner(async (p) => {
     const app = await newClient();
     await page.goto(app.authorizeUrl());
     await typePassword(page, p);
-    await expect(page.getByText("there is none it could reach. Make one, and come back to this page.")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Allow", exact: true })).toHaveCount(0);
-    await expect(page.getByRole("link", { name: "Back to the app" })).toBeVisible();
+    // There is nothing to choose, so the other one is chosen.
+    await expect(page.getByText("Every engagement you can write in, now and later.")).toBeVisible();
+    await expect(page.getByText("It can make new engagements. You lead them")).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+    await page.getByText("Read only", { exact: true }).click();
+    await expect(page.getByText("It can make new engagements.")).toHaveCount(0);
+    await page.getByText("Read and submit", { exact: true }).click();
+    await page.getByRole("button", { name: "Allow", exact: true }).click();
+    await page.getByText("You can close this page.").waitFor();
+    await app.keep(await app.redeem((await app.answer()).get("code")!));
+
+    expect(await listed(app)).toEqual([]);
+    const title = `Kelpie Pay (e2e ${Date.now()})`;
+    const made = await app.tool<{ engagementId: string; code: string; lead: string; url: string }>("create_engagement", { title, type: "bug_bounty", customer: "own", scope: [{ kind: "domain", value: "*.kelpie.example" }, { kind: "domain", value: "status.kelpie.example", inScope: false }] });
+    expect(made).toMatchObject({ lead: p.name, url: `${baseURL}/engagements/${made.engagementId}` });
+    expect(made.code).toMatch(/^BB-/);
+    expect(await listed(app)).toEqual([expect.objectContaining({ code: made.code, myRole: "agent", acceptsSubmissions: true })]);
+    expect((await app.tool<{ state: string }>("submit_finding", { engagementId: made.engagementId, title: "Open redirect", description: "x" })).state).toBe("triage");
+
+    // They find it, lead it, and see what the app put in the scope.
+    await page.goto(made.url);
+    await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
+    await expect(page.locator("section", { has: page.getByRole("heading", { level: 2, name: "Scope" }) })).toContainText("*.kelpie.example");
+    expect(await prisma.scopeItem.findMany({ where: { engagementId: made.engagementId, inScope: false }, select: { value: true } })).toEqual([{ value: "status.kelpie.example" }]);
+    await page.goto("/settings/account");
+    await expect(page.getByText("Reaches every engagement you can write in, 1 now")).toBeVisible();
+  });
+});
+
+test("only what they choose: the first engagement is made in another tab, and they go on where they were", async ({ page }) => {
+  await withPlanner(async (p) => {
+    const title = `First programme (e2e ${Date.now()})`;
+    const app = await newClient();
+    await page.goto(app.authorizeUrl());
+    await typePassword(page, p);
+    await page.getByText("Only what I choose", { exact: true }).click();
+    await expect(page.getByText("There is no engagement to choose yet. Make one, and come back to this page.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Allow", exact: true })).toBeDisabled();
     await expectNoHorizontalOverflow(page);
 
     const opened = page.waitForEvent("popup");
@@ -231,22 +297,10 @@ test("without an engagement they make one in another tab, and go on where they w
     await page.getByText("You can close this page.").waitFor();
     await app.keep(await app.redeem((await app.answer()).get("code")!));
     expect(await listed(app)).toEqual([expect.objectContaining({ acceptsSubmissions: true })]);
-  } finally {
-    await prisma.engagement.deleteMany({ where: { title } });
-    await prisma.user.deleteMany({ where: { OR: [{ roleId: role.id }, { owner: { roleId: role.id } }] } });
-    await prisma.role.delete({ where: { id: role.id } });
-  }
-});
-
-test("who may not make an engagement reads whom to ask for one", async ({ page }) => {
-  const p = await newPerson({ role: "consultant", nowhere: true });
-  await letEverybody(true);
-  const app = await newClient();
-  await page.goto(app.authorizeUrl());
-  await typePassword(page, p);
-  await expect(page.getByText("Ask the lead of an open one to add you to its team")).toBeVisible();
-  await expect(page.getByRole("link", { name: "New engagement" })).toHaveCount(0);
-  expect(app.check((await page.getByRole("link", { name: "Back to the app" }).getAttribute("href"))!).get("error")).toBe("access_denied");
+    // It reaches that one and makes no others.
+    expect(await app.toolNames()).not.toContain("create_engagement");
+    expect((await app.tool("create_engagement", { title: "Another", type: "api" })).error).toContain("choose All of Flawtrail");
+  });
 });
 
 test("administrators let everybody in, see all apps and end one", async ({ page, playwright }) => {
@@ -526,6 +580,92 @@ test.describe("what somebody could try", () => {
     expect(await codes()).toEqual([]);
   });
 
+  test("everywhere is where the person can write, now and later, and no further", async () => {
+    const { p, me, app } = await connected(everywhere());
+    const codes = async () => (await listed(app)).map((e) => e.code).sort();
+    const [one, two, three] = engagements as [(typeof engagements)[0], (typeof engagements)[0], (typeof engagements)[0]];
+    expect(await codes()).toEqual([one.code, two.code]);
+    // Pentesters see all engagements. Their app sees those they write in.
+    expect((await app.tool("get_engagement", { engagementId: three.id })).error).toContain("doesn't exist");
+    expect((await app.tool("submit_finding", { engagementId: three.id, title: "Not mine", description: "x" })).error).toContain("doesn't exist");
+    await prisma.engagementMember.create({ data: { engagementId: three.id, userId: p.id, role: "tester" } });
+    expect(await codes()).toEqual([one.code, two.code, three.code]);
+
+    // It is on no team until it does something there. Then the others see it, once.
+    const agentId = (await connectionOf(p)).agentId;
+    const teams = () => prisma.engagementMember.count({ where: { userId: agentId } });
+    await app.tool("get_engagement", { engagementId: three.id });
+    expect(await teams()).toBe(0);
+    for (const body of ["First", "Second"]) expect((await app.tool("log_note", { engagementId: three.id, body })).error).toBeUndefined();
+    expect(await teams()).toBe(1);
+    expect(await prisma.activityEvent.count({ where: { actorId: agentId, action: "updated_team", engagementId: three.id } })).toBe(1);
+
+    // Kept away from AI, only looking on, and gone.
+    await prisma.engagement.update({ where: { id: three.id }, data: { aiExcluded: true } });
+    try {
+      expect(await codes()).toEqual([one.code, two.code]);
+    } finally {
+      await prisma.engagement.update({ where: { id: three.id }, data: { aiExcluded: false } });
+    }
+    await prisma.engagementMember.update({ where: { engagementId_userId: { engagementId: three.id, userId: p.id } }, data: { role: "observer" } });
+    expect(await codes()).toEqual([one.code, two.code]);
+    await prisma.engagementMember.deleteMany({ where: { userId: p.id } });
+    expect(await codes()).toEqual([]);
+
+    // A pentester plans no engagements, so neither does their app.
+    expect(await app.toolNames()).not.toContain("create_engagement");
+    expect((await app.tool("create_engagement", { title: "Mine", type: "api" })).error).toContain("may not make engagements");
+    // Nothing chosen is never everything.
+    expect((await press(me, app.authorizeUrl(), choice({ engagementIds: [] }))).status()).toBe(400);
+    expect((await press(me, app.authorizeUrl(), { answer: "allow", scope: "write", days: 90 })).status()).toBe(400);
+  });
+
+  test("it makes engagements for somebody who plans them, and stops when they no longer may", async () => {
+    await withPlanner(async (p) => {
+      const { app } = await connected(everywhere(), p);
+      expect(await app.toolNames()).toContain("create_engagement");
+      const title = `Mossgate (e2e ${Date.now()})`;
+      const make = (change: object = {}) => app.tool<{ engagementId: string; code: string }>("create_engagement", { title, type: "web_app", ...change });
+      // Customers exist in the example data, so it has to say.
+      expect((await make()).error).toContain("say who it is for");
+      expect((await make({ customer: "Nobody of that name" })).error).toContain("none is called");
+      expect((await make({ customer: "own", startDate: "2027-02-10", endDate: "2027-02-01" })).error).toContain("ends before it starts");
+      expect((await make({ customer: "own", type: "party" })).error).toBeTruthy();
+
+      // Ten at once get ten codes, and the same one twice is made once.
+      const many = await Promise.all(Array.from({ length: 10 }, (_, i) => make({ customer: "own", title: `${title} ${i}` })));
+      expect(new Set(many.map((m) => m.code)).size, JSON.stringify(many.map((m) => (m as { error?: string }).error))).toBe(10);
+      const twice = await Promise.all([make({ customer: "own" }), make({ customer: "OWN", title: title.toUpperCase() })]);
+      expect(twice.filter((r) => r.engagementId)).toHaveLength(1);
+      expect(twice.find((r) => r.error)!.error).toContain("There is one already");
+
+      const made = await prisma.engagement.findUniqueOrThrow({ where: { id: twice.find((r) => r.engagementId)!.engagementId }, include: { members: true, scope: true, sections: true } });
+      const agentId = (await connectionOf(p)).agentId;
+      expect(made).toMatchObject({ status: "planned", customerId: null, createdById: agentId, scope: [] });
+      expect(made.sections.length).toBeGreaterThan(0);
+      expect(made.members.map((m) => [m.userId, m.role]).sort()).toEqual([[p.id, "lead"], [agentId, "agent"]].sort());
+
+      // A classification that is kept away from AI: it doesn't pick another.
+      const { aiBlockedLabels } = await prisma.orgSettings.findUniqueOrThrow({ where: { id: "org" } });
+      await prisma.orgSettings.update({ where: { id: "org" }, data: { aiBlockedLabels: [...aiBlockedLabels, made.label] } });
+      try {
+        expect((await make({ customer: "own", title: `${title} secret` })).error).toContain("kept away from AI");
+      } finally {
+        await prisma.orgSettings.update({ where: { id: "org" }, data: { aiBlockedLabels } });
+      }
+
+      // One that may only read neither sees nor uses it.
+      const reader = (await connected(everywhere({ scope: "read" }), p)).app;
+      expect((await listed(reader)).length).toBe(11);
+      expect(await reader.toolNames()).not.toContain("create_engagement");
+      expect((await reader.tool("create_engagement", { title: "No", type: "api", customer: "own" })).error).toContain("read-only");
+
+      const { roleId } = await prisma.user.findUniqueOrThrow({ where: { id: p.id } });
+      await prisma.role.update({ where: { id: roleId }, data: { permissions: ["findings.write"] } });
+      expect((await make({ customer: "own", title: `${title} late` })).error).toContain("may not make engagements");
+    });
+  });
+
   test("what is kept away from AI is kept away from it", async () => {
     // An engagement of its own: other tests use the ones of the example data.
     const kept = await prisma.engagement.create({ data: { code: `AI-${randomBytes(3).toString("hex")}`, title: "Kept away", type: "web_app", status: "active", label: "internal" } });
@@ -618,6 +758,75 @@ test.describe("what somebody could try", () => {
     expect(((await res.json()) as { data: object }).data).toMatchObject({ needs: "password" });
     expect((await press(me, app.authorizeUrl(), choice({ password: "wrong" }))).status()).toBe(400);
     expect((await press(me, app.authorizeUrl(), choice({ password: p.password }))).status()).toBe(200);
+  });
+
+  test("a screenshot, a PDF and a scan go in with the command it is given", async () => {
+    const { p, app } = await connected();
+    const engagementId = engagements[0]!.id;
+    const folder = await mkdtemp(join(tmpdir(), "flawtrail-files-"));
+    try {
+      const { command } = await app.tool<{ command: string }>("get_upload_address");
+      const picture = await run<Sent>(command, folder, "shot of it.png", PNG);
+      expect(picture).toMatchObject({ kind: "image", width: 1, height: 1 });
+      const title = `Files from an app ${Date.now()}`;
+      const { findingId } = await app.tool<{ findingId: string }>("submit_finding", { engagementId, title, description: "x", evidence: [{ kind: "image", fileId: picture.fileId, caption: "What they see" }] });
+      // The same command again, for something else.
+      const pdf = await run<Sent>(command, folder, "answer.pdf", PDF);
+      expect(pdf.kind).toBe("file");
+      expect(await app.tool("add_evidence", { findingId, evidence: [{ kind: "file", fileId: pdf.fileId, fileName: "answer.pdf", caption: "Their answer", body: "Page 1" }] })).toMatchObject({ addedEvidence: 1 });
+
+      const kept = await prisma.evidence.findMany({ where: { findingId }, orderBy: { order: "asc" }, include: { asset: { select: { mime: true, originalName: true, createdById: true } } } });
+      const { agentId } = await connectionOf(p);
+      expect(kept.map((e) => [e.kind, e.caption, e.body, e.asset])).toEqual([
+        ["image", "What they see", "", { mime: "image/png", originalName: "", createdById: agentId }],
+        ["file", "Their answer", "Page 1", { mime: "application/pdf", originalName: "answer.pdf", createdById: agentId }],
+      ]);
+
+      const scan = await app.tool<{ command: string }>("import_scan", { engagementId, fileName: "scan.jsonl", tool: "nuclei" });
+      const issue = { "template-id": `e2e-${Date.now()}`, info: { name: "Directory listing", severity: "low" }, host: "https://files.kelpie.example", "matched-at": "https://files.kelpie.example/a/", type: "http" };
+      expect(await run(scan.command, folder, "scan.jsonl", Buffer.from(JSON.stringify(issue)))).toMatchObject({ tool: "nuclei", created: 1 });
+      expect(await prisma.finding.count({ where: { engagementId, createdById: agentId, title: "Directory listing", state: "triage" } })).toBe(1);
+    } finally {
+      await rm(folder, { recursive: true, force: true });
+    }
+  });
+
+  test("the way in for files opens for the app it was given to, and for files only", async () => {
+    const { me, app } = await connected();
+    const other = await connected();
+    const { address, header } = await app.tool<{ address: string; header: string }>("get_upload_address");
+    const pass = header.slice("Authorization: Bearer ".length);
+    const nobody = await newContext();
+    const send = (data: Buffer, bearer: string | null = pass) => nobody.put(address, { data, headers: { "content-type": "application/octet-stream", ...(bearer && { authorization: `Bearer ${bearer}` }) } });
+
+    const [payload, until, signature] = pass.split(".") as [string, string, string];
+    const theirs = JSON.parse(Buffer.from(payload, "base64url").toString().slice("agent-upload:".length)) as { tokenId: string };
+    const forged = Buffer.from(`agent-upload:${JSON.stringify({ tokenId: `${theirs.tokenId}x` })}`).toString("base64url");
+    for (const bad of [null, "x", app.tokens!.access_token, `${forged}.${until}.${signature}`, `${payload}.${Number(until) + 60_000}.${signature}`]) expect((await send(PNG, bad)).status(), String(bad)).toBe(401);
+    // What it was given is no key to anything else.
+    const holder = await newContext({ extraHTTPHeaders: { authorization: `Bearer ${pass}` } });
+    for (const path of ["/api/v1/me", "/api/findings", `/api/engagements/${engagements[0]!.id}`]) expect((await holder.get(path)).status(), path).toBe(401);
+    expect(await app.status()).toBe(200);
+    expect((await holder.post("/api/mcp", { data: { jsonrpc: "2.0", id: 1, method: "tools/list" } })).status()).toBe(401);
+
+    expect((await send(Buffer.from("<svg xmlns='http://www.w3.org/2000/svg'><script>1</script></svg>"))).status()).toBe(415);
+    expect((await send(Buffer.from("MZ\x90\x00 a program"))).status()).toBe(415);
+    expect((await send(Buffer.alloc(0))).status()).toBe(400);
+    expect((await send(Buffer.alloc(26 * 1024 * 1024))).status()).toBe(413);
+
+    // A file is for whoever sent it, until it is on a finding.
+    const sent = (await (await send(PNG)).json()) as Sent;
+    const evidence = [{ kind: "image", fileId: sent.fileId }];
+    expect((await other.app.tool("submit_finding", { engagementId: engagements[0]!.id, title: "Somebody else's picture", description: "x", evidence })).error).toContain("Upload the file as evidence first");
+    expect([403, 404]).toContain((await other.me.get(`/api/assets/${sent.fileId}`)).status());
+    expect(await app.tool("submit_finding", { engagementId: engagements[0]!.id, title: "Its own picture", description: "x", evidence })).toMatchObject({ addedEvidence: 1 });
+
+    // Read only sends nothing, and it ends with the connection.
+    const reader = await connected(choice({ scope: "read" }));
+    expect((await reader.app.tool("get_upload_address")).error).toContain("read-only");
+    expect((await reader.app.tool("import_scan", { engagementId: engagements[0]!.id, fileName: "a.xml" })).error).toContain("read-only");
+    expect((await me.delete(`/api/account/connections/${theirs.tokenId}`)).ok()).toBe(true);
+    expect((await send(PNG)).status()).toBe(401);
   });
 
   test("read only is read only, whoever asks for more", async () => {

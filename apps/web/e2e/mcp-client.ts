@@ -111,6 +111,11 @@ export class McpClient {
     const { result } = (await res.json()) as { result: { isError?: boolean; content: { text: string }[] } };
     return result.isError ? ({ error: result.content[0]!.text } as T & { error: string }) : (JSON.parse(result.content[0]!.text) as T);
   }
+  /** The tools it is offered. */
+  async toolNames(): Promise<string[]> {
+    const { result } = (await (await this.request({ method: "tools/list" })).json()) as { result: { tools: { name: string }[] } };
+    return result.tools.map((t) => t.name);
+  }
   /** Whether its token still opens the door. */
   async status(): Promise<number> {
     return (await this.request({ method: "tools/list" })).status();

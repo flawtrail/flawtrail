@@ -15,7 +15,7 @@ export const SCOPES = ["read", "submit"] as const;
 /** Every address comes from NUXT_PUBLIC_ORIGIN, never from a request. Without it apps can only connect with a token. */
 export function requireOrigin(): string {
   const origin = publicOrigin();
-  if (!origin) throw createError({ statusCode: 404, statusMessage: "Signing in from an app needs NUXT_PUBLIC_ORIGIN to be set on the server." });
+  if (!origin) throw createError({ statusCode: 404, statusMessage: "Signing in from an app, and files from agents, need NUXT_PUBLIC_ORIGIN to be set on the server." });
   return origin;
 }
 

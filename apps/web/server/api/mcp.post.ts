@@ -8,6 +8,7 @@ import { describeTool, toolsFor, useTool } from "../utils/plugins/tools";
 // it brings an agent's API token: Authorization: Bearer sk_…. The tools mirror
 // /api/v1: read the engagement, submit findings to triage, attach evidence, log
 // work, import scans, and report what has no engagement yet to the shared inbox.
+// An app that was let in everywhere can make engagements too.
 // Plugins add tools of their own (utils/plugins/tools.ts).
 
 const MAX_BODY = 30 * 1024 * 1024;
@@ -44,7 +45,8 @@ export default defineEventHandler(async (event) => {
     async listTools() {
       const added = await toolsFor(me);
       const asks = added.some((t) => t.tool.level === "ask");
-      return [...MCP_TOOLS.filter((t) => asks || t.name !== "list_my_requests"), ...added.map((t) => mcpPluginTool(describeTool(t)))];
+      const hidden = new Set([...(asks ? [] : ["list_my_requests"]), ...(whyNoNewEngagements(me) ? ["create_engagement"] : [])]);
+      return [...MCP_TOOLS.filter((t) => !hidden.has(t.name)), ...added.map((t) => mcpPluginTool(describeTool(t)))];
     },
     async callTool(name, args) {
       try {
@@ -58,6 +60,13 @@ export default defineEventHandler(async (event) => {
           case "list_engagements": {
             const a = parseArgs(MCP_INPUTS.list_engagements, args);
             return mcpToolText({ engagements: await listEngagementsFor(me, a.includeClosed) });
+          }
+          case "create_engagement": {
+            const a = parseArgs(MCP_INPUTS.create_engagement, args);
+            await throttle(event, `new-engagement:${me.id}`, { limit: 60, windowMs: 60 * 60_000, lockMs: 60_000 });
+            const { audit, ...result } = await agentCreateEngagement(me, a);
+            await recordActivity(event, { actor: me, ...audit });
+            return mcpToolText(result);
           }
           case "get_engagement": {
             const a = parseArgs(MCP_INPUTS.get_engagement, args);
@@ -86,11 +95,20 @@ export default defineEventHandler(async (event) => {
             return mcpToolText(result);
           }
           case "import_scan": {
-            const { engagementId, ...a } = parseArgs(MCP_INPUTS.import_scan, args);
-            await throttle(event, `import:${me.id}`, { limit: 20, windowMs: 10 * 60_000, lockMs: 60_000 });
-            const { audit, ...result } = await agentImport(me, engagementId, a).catch(importHttpError);
+            const { engagementId, content, ...a } = parseArgs(MCP_INPUTS.import_scan, args);
+            if (content === undefined) {
+              // Said now rather than after the file was sent.
+              await assertMayImport(me, engagementId);
+              return mcpToolText(uploadPass(me, { ...a, engagementId }));
+            }
+            const { audit, ...result } = await importForAgent(event, me, engagementId, { ...a, content });
             await recordActivity(event, { actor: me, ...audit });
             return mcpToolText(result);
+          }
+          case "get_upload_address": {
+            parseArgs(MCP_INPUTS.get_upload_address, args);
+            assertMaySubmit(me);
+            return mcpToolText(uploadPass(me));
           }
           case "report_to_inbox": {
             const { audit, ...result } = await reportToInbox(me, parseArgs(MCP_INPUTS.report_to_inbox, args));

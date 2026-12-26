@@ -34,6 +34,12 @@ test("an agent's finding lands in triage and a person accepts it", async ({ page
     });
     expect(submitted.status(), await submitted.text()).toBeLessThan(300);
     findingId = ((await submitted.json()) as { findingId: string }).findingId;
+    // A file goes in with a pass of its own, and then on the finding.
+    const way = (await (await agent.post("/api/v1/uploads")).json()) as { address: string; header: string };
+    const sent = await agent.put(way.address, { data: Buffer.from("%PDF-1.4\n%%EOF"), headers: { authorization: way.header.slice("Authorization: ".length) } });
+    const { fileId } = (await sent.json()) as { fileId: string };
+    const added = await agent.post(`/api/v1/findings/${findingId}/evidence`, { data: { evidence: [{ kind: "file", fileId, caption: "The schema, printed" }] } });
+    expect(added.status(), await added.text()).toBe(201);
 
     // The agent can't do what people do: no browser API, no QA.
     expect([401, 403]).toContain((await agent.get(`/api/findings/${findingId}`)).status());

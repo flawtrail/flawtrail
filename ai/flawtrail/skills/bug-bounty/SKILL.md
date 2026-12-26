@@ -22,9 +22,11 @@ goes before a new bug.
 
 ## Before you test
 
-1. `list_engagements`, and the one for this programme. If there is none, ask the user to
-   make it, and then to choose *Authenticate* under `/mcp` again and tick it too: you only
-   reach the engagements they ticked. If it isn't tied to a programme yet, `bounty_connect_programme`.
+1. `list_engagements`, and the one for this programme. If there is none, ask the user, and
+   make it with `create_engagement`: "bug_bounty" as the type, and the programme's name as
+   the title. Don't have that tool? Then they let you in to some engagements only. They can make it
+   themselves, and choose *Authenticate* under `/mcp` again to let you in to it, or to *All of
+   Flawtrail*. If it isn't tied to a programme yet, `bounty_connect_programme`.
 2. `bounty_programme`: scope, what is out of scope, what they don't want, rewards and news.
    Read all of it, each time you come back after a while. Programmes change their rules.
 3. `list_findings` and `bounty_list_reports`: what is known already.
@@ -53,7 +55,8 @@ the user.
 
 1. `submit_finding` with title, description, impact, steps and the request with its answer
    as evidence. Write for a triager who has never seen the system: which account, which
-   request, what comes back. Leave out cookies and tokens.
+   request, what comes back. Leave out cookies and tokens. A screenshot goes in with
+   `get_upload_address`.
 2. Rate what you proved, not the worst you can think of. If the impact is small, say so.
 3. Try it again from the start, by the steps as you wrote them. Then `bounty_record_check`.
 4. `bounty_prepare` puts the report together and says what is missing. Fix that in the
@@ -82,9 +85,9 @@ reason.
 ## Move old notes into Flawtrail
 
 When the user keeps reports in files, read them all before you make anything. Then, for each
-programme, find or ask for its engagement, and for each report:
+programme, find its engagement or make one as above, and for each report:
 
-1. `submit_finding` with what the file says, its proof as evidence, and a `fingerprint` made
+1. `submit_finding` with what the file says, its proof as evidence, pictures too, and a `fingerprint` made
    from the file's name, so that a second run adds nothing twice.
 2. `bounty_record_report` with its number when it was handed in. For what the platform
    doesn't tell, add where it stands and what it paid.

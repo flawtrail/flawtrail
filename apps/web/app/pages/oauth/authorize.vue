@@ -17,6 +17,8 @@ const ask = computed(() => (data.value?.state === "ask" ? data.value : null));
 const app = computed(() => (data.value && data.value.state !== "wrong" ? data.value.app : null));
 const orgName = computed(() => me.value?.org?.name || "Flawtrail");
 
+// The broad one is only chosen for them when there is nothing else to choose.
+const reach = ref<"all" | "some">(ask.value?.engagements.length ? "some" : "all");
 const chosen = ref<string[]>([]);
 const choose = (id: string, on: boolean) => (chosen.value = on ? [...chosen.value, id] : chosen.value.filter((x) => x !== id));
 const find = ref("");
@@ -31,6 +33,7 @@ const keptAway = computed(() => {
 });
 
 const scope = ref<"read" | "write">(ask.value?.readOnly ? "read" : "write");
+const makesNew = computed(() => reach.value === "all" && scope.value === "write" && can("engagements.manage"));
 const days = ref("90");
 const DAYS = [
   { label: "After 30 days", value: "30" },
@@ -44,8 +47,7 @@ const DAYS = [
 const needs = ref(ask.value?.needs ?? "");
 const password = ref("");
 
-// In a new installation there is no engagement yet. They make one in another tab, and
-// find it here when they come back.
+// They can make the first engagement in another tab, and find it here when they come back.
 const visible = useDocumentVisibility();
 const focused = useWindowFocus();
 watch([visible, focused], async () => {
@@ -64,7 +66,7 @@ async function send(answer: "allow" | "refuse") {
   try {
     const { to } = await $fetch("/api/oauth/authorize", {
       method: "POST",
-      body: answer === "allow" ? { answer, request, engagementIds: chosen.value, scope: scope.value, days: days.value === "never" ? null : Number(days.value), password: password.value } : { answer, request },
+      body: answer === "allow" ? { answer, request, everywhere: reach.value === "all", engagementIds: reach.value === "all" ? [] : chosen.value, scope: scope.value, days: days.value === "never" ? null : Number(days.value), password: password.value } : { answer, request },
     });
     window.location.replace(to);
   } catch (e) {
@@ -105,7 +107,7 @@ async function signInAgain() {
       <template v-else>Any program on this computer can ask for this. Only go on if you just started it yourself.</template>
     </Notice>
 
-    <template v-if="ask.engagements.length && needs === 'sign-in'">
+    <template v-if="needs === 'sign-in'">
       <p class="mt-6 text-sm text-ink-2">You signed in a while ago. An app stays connected after you have signed out, so sign in again to confirm it's you.</p>
       <ErrorText v-if="problem" class="mt-3">{{ problem }}</ErrorText>
       <div class="mt-4 flex flex-col gap-2">
@@ -113,11 +115,18 @@ async function signInAgain() {
         <Button variant="secondary" size="md" :loading="busy === 'refuse'" :disabled="!ready || !!busy" class="h-11 w-full justify-center text-base" @click="send('refuse')">Don't allow</Button>
       </div>
     </template>
-    <form v-else-if="ask.engagements.length" class="mt-6 flex flex-col gap-5" method="post" @submit.prevent="send('allow')">
-      <fieldset class="min-w-0">
-        <legend class="sk-label">Engagements it can reach</legend>
-        <TextField v-if="ask.engagements.length > 8" v-model="find" icon="search" placeholder="Find an engagement" aria-label="Find an engagement" class="mt-1.5" />
-        <div class="mt-1.5 max-h-60 overflow-y-auto rounded-xl border border-line">
+    <form v-else class="mt-6 flex flex-col gap-5" method="post" @submit.prevent="send('allow')">
+      <div class="min-w-0">
+        <Field label="What it can reach">
+          <Segmented v-model="reach" full :options="[{ label: 'All of Flawtrail', value: 'all' }, { label: 'Only what I choose', value: 'some' }]" />
+        </Field>
+        <p v-if="reach === 'all'" class="mt-2.5 text-sm text-ink-2">Every engagement you can write in, now and later.</p>
+        <template v-else-if="!ask.engagements.length">
+          <p class="mt-2.5 text-sm text-ink-2">There is no engagement to choose yet. {{ can("engagements.manage") ? "Make one, and come back to this page." : "Ask the lead of an open one to add you to its team." }}</p>
+          <Button v-if="can('engagements.manage')" as="a" href="/engagements?new=1" target="_blank" variant="secondary" size="sm" icon="plus" class="mt-2.5">New engagement</Button>
+        </template>
+        <TextField v-if="reach === 'some' && ask.engagements.length > 8" v-model="find" icon="search" placeholder="Find an engagement" aria-label="Find an engagement" class="mt-2.5" />
+        <div v-if="reach === 'some' && ask.engagements.length" role="group" aria-label="Engagements it can reach" class="mt-2.5 max-h-60 overflow-y-auto rounded-xl border border-line">
           <Checkbox
             v-for="e in shown"
             :key="e.id"
@@ -129,40 +138,29 @@ async function signInAgain() {
           />
           <p v-if="!shown.length" class="px-3.5 py-3 text-sm text-muted">No engagement matches.</p>
         </div>
-        <p class="mt-1.5 text-xs text-muted">{{ keptAway }} To add one later, connect the app again.</p>
-      </fieldset>
+        <p v-if="keptAway || (reach === 'some' && ask.engagements.length)" class="mt-1.5 text-xs text-muted">{{ keptAway }} {{ reach === "some" ? "To add one later, connect the app again." : "" }}</p>
+      </div>
       <div>
         <Field label="What it can do">
           <Segmented v-if="!ask.readOnly" v-model="scope" full :options="[{ label: 'Read and submit', value: 'write' }, { label: 'Read only', value: 'read' }]" />
         </Field>
         <ul class="mt-2.5 flex flex-col gap-1.5 text-sm text-ink-2">
-          <li class="flex gap-2"><Icon name="eye" :size="15" class="mt-0.5 shrink-0 text-muted" />It reads their scope, team and findings, drafts too. That goes to whoever runs the app.</li>
+          <li class="flex gap-2"><Icon name="eye" :size="15" class="mt-0.5 shrink-0 text-muted" />It reads the scope, team and findings there, drafts too. That goes to whoever runs the app.</li>
+          <li v-if="makesNew" class="flex gap-2"><Icon name="folder-plus" :size="15" class="mt-0.5 shrink-0 text-muted" />It can make new engagements. You lead them, and only people can change them afterwards.</li>
           <li v-if="scope === 'write'" class="flex gap-2"><Icon name="inbox" :size="15" class="mt-0.5 shrink-0 text-muted" />What it submits waits in triage until a person accepts it. It works as an agent, not as you.</li>
           <li v-if="scope === 'write' && ask.withTools.length" class="flex gap-2"><Icon name="blocks" :size="15" class="mt-0.5 shrink-0 text-muted" />It can also use what {{ listed(ask.withTools) }} {{ ask.withTools.length === 1 ? "has" : "have" }} for agents. What those would send somewhere else waits until a person says yes.</li>
           <li v-if="scope === 'read'" class="flex gap-2"><Icon name="lock" :size="15" class="mt-0.5 shrink-0 text-muted" />It can't submit or change anything.</li>
         </ul>
       </div>
-      <Select v-model="days" label="Ends" :options="DAYS" help="Or earlier, when you end it under Your account or can no longer write in the engagement." />
+      <Select v-model="days" label="Ends" :options="DAYS" help="Or earlier, when you end it under Your account or can no longer write in an engagement." />
       <TextField v-if="needs === 'password'" v-model="password" label="Your password" type="password" autocomplete="current-password" help="To confirm it's you. You signed in a while ago, and an app stays connected after you have signed out." />
       <ErrorText v-if="problem">{{ problem }}</ErrorText>
       <div class="flex flex-col gap-2">
-        <Button type="submit" variant="primary" size="md" :loading="busy === 'allow'" :disabled="!ready || !chosen.length || (needs === 'password' && !password) || !!busy" class="h-11 w-full justify-center text-base">Allow</Button>
+        <Button type="submit" variant="primary" size="md" :loading="busy === 'allow'" :disabled="!ready || (reach === 'some' && !chosen.length) || (needs === 'password' && !password) || !!busy" class="h-11 w-full justify-center text-base">Allow</Button>
         <Button variant="secondary" size="md" :loading="busy === 'refuse'" :disabled="!ready || !!busy" class="h-11 w-full justify-center text-base" @click="send('refuse')">Don't allow</Button>
       </div>
-      <p v-if="ready && !chosen.length" class="-mt-2 text-center text-xs text-muted">Choose at least one engagement to allow it.</p>
+      <p v-if="ready && reach === 'some' && !chosen.length && ask.engagements.length" class="-mt-2 text-center text-xs text-muted">Choose at least one engagement to allow it.</p>
     </form>
-    <template v-else>
-      <p class="mt-6 text-sm text-ink-2">
-        An app works inside engagements, and there is none it could reach.
-        <template v-if="keptAway">{{ keptAway }}</template>
-        <template v-else-if="can('engagements.manage')">Make one, and come back to this page.</template>
-        <template v-else>Ask the lead of an open one to add you to its team, and come back to this page.</template>
-      </p>
-      <div class="mt-4 flex flex-col gap-2">
-        <Button v-if="!keptAway && can('engagements.manage')" as="a" href="/engagements?new=1" target="_blank" variant="primary" size="md" icon="plus" class="h-11 w-full justify-center text-base">New engagement</Button>
-        <Button as="a" :href="ask.back" variant="secondary" size="md" class="h-11 w-full justify-center text-base">Back to the app</Button>
-      </div>
-    </template>
   </SignInFrame>
 
   <SignInFrame v-else-if="data?.state === 'may-not'" title="You can't connect apps">

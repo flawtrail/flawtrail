@@ -21,6 +21,7 @@ const CANT = [
   /^mcp\.post$/,
   /^auth\/(login|new-password|passkey|second-step)/,
   /^assets\//,
+  /^uploads\.put$/,
   /^evidence\/\[id\]\/picture\.post$/,
   /^engagements\/\[id\]\/(findings\/(draft|import)|imports\/index)\.post$/,
   /^(engagements|findings)\/\[id\]\/index\.delete$/,

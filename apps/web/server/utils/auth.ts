@@ -23,8 +23,8 @@ export interface SessionUser {
   tokenId?: string;
   /** Agent requests: the token's scope. */
   tokenScope?: "read" | "write";
-  /** A connected app: who connected it, and the engagements they chose for it. It never reaches more than they do. */
-  actsFor?: SessionUser & { engagementIds: string[]; aiBlockedLabels: string[] };
+  /** A connected app: who connected it, and what they let it in to: everything, or the engagements they chose. It never reaches more than they do. */
+  actsFor?: SessionUser & { everywhere: boolean; engagementIds: string[]; aiBlockedLabels: string[] };
 }
 
 /** The most an agent can ever do. */
@@ -94,17 +94,19 @@ export async function requireApiToken(event: H3Event, need: "read" | "write" = "
   }
   await throttle(event, "api-token", { limit: 600, windowMs: 60_000, lockMs: 60_000 });
   const hash = createHash("sha256").update(m[1]!).digest("hex");
-  const t = await prisma.apiToken.findUnique({
-    where: { tokenHash: hash },
-    include: { user: { select: ACCOUNT } },
-  });
+  const t = await prisma.apiToken.findUnique({ where: { tokenHash: hash }, include: { user: { select: ACCOUNT } } });
+  const agent = agentOfToken(t);
+  if (!t || !agent) throw createError({ statusCode: 401, statusMessage: "That token is unknown, revoked or expired." });
   const now = new Date();
-  if (!t || t.revokedAt || (t.expiresAt && t.expiresAt < now) || !t.user.isActive) {
-    throw createError({ statusCode: 401, statusMessage: "That token is unknown, revoked or expired." });
-  }
   if (need === "write" && t.scope !== "write") throw createError({ statusCode: 403, statusMessage: "That token is read-only." });
   if (!t.lastUsedAt || now.getTime() - t.lastUsedAt.getTime() > 60_000) {
     prisma.apiToken.update({ where: { id: t.id }, data: { lastUsedAt: now, lastUsedIp: keptIp(event) } }).catch(() => {});
   }
+  return agent;
+}
+
+/** The agent a token belongs to. Null when it doesn't work any more. */
+export function agentOfToken(t: Prisma.ApiTokenGetPayload<{ include: { user: { select: typeof ACCOUNT } } }> | null): SessionUser | null {
+  if (!t || t.revokedAt || (t.expiresAt && t.expiresAt < new Date()) || !t.user.isActive) return null;
   return { ...accountOf(t.user), tokenId: t.id, tokenScope: t.scope === "write" ? "write" : "read" };
 }

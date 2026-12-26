@@ -59,7 +59,8 @@ async function copy() {
         <p v-if="a.endedAt" class="mt-1 text-xs text-danger">Ended {{ timeAgo(a.endedAt) }}, because an old token of it was used again. Somebody may have copied it. Connect the app again if you still use it.</p>
         <p v-else-if="!a.works" class="mt-1 text-xs text-muted">{{ everybody ? "This person may no longer connect apps, or its agent is switched off." : "You may no longer connect apps, or an administrator switched it off." }}</p>
         <p v-else class="mt-1 text-xs text-muted">
-          <template v-if="a.engagements.length">Reaches <template v-for="(e, i) in a.engagements" :key="e.id">{{ i ? ", " : "" }}<NuxtLink :to="`/engagements/${e.id}`" :title="e.title" class="text-ink-2 hover:underline">{{ e.code }}</NuxtLink></template><template v-if="a.beyond"> and {{ a.beyond }} that you can't open</template></template>
+          <template v-if="a.everywhere">Reaches every engagement {{ everybody ? a.person.name : "you" }} can write in, {{ a.engagements.length + a.beyond }} now</template>
+          <template v-else-if="a.engagements.length">Reaches <template v-for="(e, i) in a.engagements" :key="e.id">{{ i ? ", " : "" }}<NuxtLink :to="`/engagements/${e.id}`" :title="e.title" class="text-ink-2 hover:underline">{{ e.code }}</NuxtLink></template><template v-if="a.beyond"> and {{ a.beyond }} that you can't open</template></template>
           <template v-else-if="a.beyond">Reaches {{ plural(a.beyond, "engagement") }} that you can't open</template>
           <template v-else>Reaches no engagement any more</template>
         </p>
