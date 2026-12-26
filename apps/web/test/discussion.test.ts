@@ -5,9 +5,9 @@ import type { FindingThread } from "../app/utils/finding-types";
 const person = (name: string, kind = "human") => ({ id: name, name, kind });
 const thread = (id: string, visibility: "internal" | "shared", said: [time: string, name: string][]): FindingThread => ({
   id, findingId: "f1", field: "", quote: "", visibility, resolved: false, resolvedAt: null, outside: false, createdAt: "", createdBy: person(said[0]![1]),
-  comments: said.map(([time, name], i) => ({ id: `${id}${i + 1}`, body: "Text", author: person(name), from: "", createdAt: `2026-12-23T${time}:00.000Z`, editedAt: null, mine: false })),
+  comments: said.map(([time, name], i) => ({ id: `${id}${i + 1}`, body: "Text", author: person(name), from: "", answersId: null, answersInternal: false, createdAt: `2026-12-23T${time}:00.000Z`, editedAt: null, sharedAt: null, mine: false })),
 });
-const line = (...threads: FindingThread[]) => inOneLine(threads).map((s) => [s.comment.id, s.answers?.id ?? "", s.first ? "first" : "", s.last ? "last" : ""].join(" ").trimEnd());
+const line = (...threads: FindingThread[]) => inOneLine(threads).map((s) => [s.comment.id, s.apart ? s.answers!.id : "", s.first ? "first" : "", s.last ? "last" : ""].join(" ").trimEnd());
 
 describe("one line through all conversations", () => {
   it("is in the order things were said, whoever may read them", () => {
@@ -19,6 +19,14 @@ describe("one line through all conversations", () => {
   });
   it("keeps the order of what was said at once", () => {
     expect(line(thread("a", "internal", [["09:00", "Aisha"], ["09:00", "Jonas"]]))).toEqual(["a1  first", "a2   last"]);
+  });
+  it("follows an answer out of the conversation it was in, also when what it answers isn't shown", () => {
+    const [a, b] = [thread("a", "internal", [["09:00", "Aisha"], ["11:00", "Jonas"]]), thread("b", "shared", [["10:00", "Ingrid"]])];
+    b!.comments[0]!.answersId = "a1";
+    a!.comments[1]!.answersId = "b1";
+    expect(inOneLine([a!, b!]).map((s) => [s.comment.id, s.answers?.id, s.apart])).toEqual([["a1", undefined, false], ["b1", "a1", false], ["a2", "b1", false]]);
+    expect(inOneLine([b!], [a!, b!]).map((s) => [s.answers?.id, s.apart])).toEqual([["a1", true]]);
+    expect(inOneLine([b!]).map((s) => [s.answers, s.apart])).toEqual([[null, false]]);
   });
   it("is empty without anything said", () => {
     expect(inOneLine([])).toEqual([]);

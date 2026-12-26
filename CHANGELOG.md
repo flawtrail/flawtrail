@@ -9,6 +9,9 @@ need something from you, and says so here.
 - **The discussion of a finding is one line**, by day, through everything that was said. Where some
   comments are for the team and others are shared with the system owners, the internal ones are
   highlighted and say so. An answer that comes later says what it answers.
+- **An internal comment can be shared with the owners later**, if you wrote it in the wrong place or
+  had it ready until now: *Share with owners* in its menu. Only that comment is shared. When it
+  answers an internal one, the owners read *Answers an internal comment*, and nothing else about it.
 - The switch between a few choices has the corners and the height of the fields beside it, with its
   text in the middle and in a clear colour.
 - **Wide screens are used.** Lists, the dashboard, insights and the screens of plugins grow with

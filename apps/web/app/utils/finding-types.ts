@@ -126,8 +126,14 @@ export interface ThreadComment {
   author: { id: string; name: string; kind: string };
   /** Who wrote it elsewhere, when a plugin brought it here. */
   from: string;
+  /** What it answers, when that isn't the one before it in its thread. */
+  answersId: string | null;
+  /** It answers something this reader can't see. */
+  answersInternal: boolean;
   createdAt: string;
   editedAt: string | null;
+  /** It was internal until then. Only the team is told. */
+  sharedAt: string | null;
   mine: boolean;
 }
 

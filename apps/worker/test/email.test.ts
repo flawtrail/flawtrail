@@ -172,6 +172,11 @@ describe.skipIf(!hasDb)("who hears about it", () => {
     const shared = await thread("shared", "owner");
     await happened("commented", f, "owner", { thread: shared, visibility: "shared" });
     expect(await who()).toEqual(["lead", "manager", "quiet", "technical", "tester"]);
+    // Their own words are shared now, but what the team answered to them isn't.
+    await real.email.deleteMany({ where: mine });
+    await real.comment.updateMany({ where: { threadId: internal, authorId: id("manager") }, data: { threadId: shared, sharedAt: new Date() } });
+    await happened("commented", f, "lead", { thread: internal, visibility: "internal" });
+    expect(await who()).toEqual(["manager", "tester"]);
     // Text and names of what was said stay where they are.
     expect(JSON.stringify(await waiting())).not.toContain("Secret");
   });

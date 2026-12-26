@@ -9,8 +9,10 @@ type ThreadWithComments = Prisma.CommentThreadGetPayload<{
   include: { createdBy: { select: { id: true; name: true; kind: true } }; comments: { include: { author: { select: { id: true; name: true; kind: true } } } } };
 }>;
 
-export function threadRow(t: ThreadWithComments, me: string) {
-  return {
+/** The threads as their reader may see them. Pass every one of them that this person can read. */
+export function threadRows(threads: ThreadWithComments[], me: string, { internal }: { internal: boolean }) {
+  const read = new Set(threads.flatMap((t) => t.comments.map((c) => c.id)));
+  return threads.map((t) => ({
     id: t.id,
     findingId: t.findingId,
     field: t.field,
@@ -22,14 +24,27 @@ export function threadRow(t: ThreadWithComments, me: string) {
     createdBy: t.createdBy,
     /** A plugin brought it here. What is answered in Flawtrail stays there. */
     outside: !!t.outsideKey,
-    comments: t.comments.map((c) => ({ id: c.id, body: c.body, author: c.author, from: c.from, createdAt: c.createdAt.toISOString(), editedAt: c.editedAt?.toISOString() ?? null, mine: c.author.id === me })),
-  };
+    comments: t.comments.map((c) => ({
+      id: c.id,
+      body: c.body,
+      author: c.author,
+      from: c.from,
+      answersId: c.answersId && read.has(c.answersId) ? c.answersId : null,
+      /** That there is one, and nothing else about it. */
+      answersInternal: !!c.answersId && !read.has(c.answersId),
+      // For the owners it was said when it was shared: above what they have read already, they would miss it.
+      createdAt: (internal ? c.createdAt : (c.sharedAt ?? c.createdAt)).toISOString(),
+      editedAt: c.editedAt && (internal || !c.sharedAt || c.editedAt > c.sharedAt) ? c.editedAt.toISOString() : null,
+      sharedAt: internal ? (c.sharedAt?.toISOString() ?? null) : null,
+      mine: c.author.id === me,
+    })),
+  }));
 }
 
 export interface ThreadAccess {
   user: SessionUser;
   thread: { id: string; engagementId: string; findingId: string | null; visibility: string; createdById: string; resolved: boolean };
-  finding: { id: string; number: number | null; title: string; systemId: string | null } | null;
+  finding: { id: string; number: number | null; title: string; systemId: string | null; releasedAt: Date | null } | null;
   canComment: boolean;
   /** Resolve and delete others' threads. */
   canModerate: boolean;
@@ -49,6 +64,32 @@ export async function requireThread(event: H3Event, id: string, what = "That thr
   const a = await engagementAccessFor(user, e);
   if (!a || a.view !== "full") notFound(what);
   return { user, thread: t, finding: null, canComment: can(user, "comments.write"), canModerate: a.canWrite || a.canManage };
+}
+
+/**
+ * Lets the owners read an internal comment. It moves to a conversation of its own, because an internal one
+ * never becomes anything else: everything around it stays with the team. Null when it isn't there any more.
+ */
+export function shareComment({ id, threadId }: { id: string; threadId: string }): Promise<string | null> {
+  return prisma.$transaction(async (tx) => {
+    // Whoever is answering in it right now is either in the list below, or waits until this is done.
+    await tx.$queryRaw`SELECT 1 FROM "CommentThread" WHERE id = ${threadId} FOR UPDATE`;
+    const from = await tx.commentThread.findUnique({ where: { id: threadId }, include: { comments: { orderBy: { createdAt: "asc" }, select: { id: true, authorId: true, answersId: true } } } });
+    const at = from?.comments.findIndex((c) => c.id === id) ?? -1;
+    if (!from || at < 0) return null;
+    const comment = from.comments[at]!;
+    const before = from.comments[at - 1];
+    const after = from.comments[at + 1];
+    const to = await tx.commentThread.create({
+      data: { engagementId: from.engagementId, findingId: from.findingId, visibility: "shared", createdById: comment.authorId, ...(!before && { field: from.field, quote: from.quote }) },
+    });
+    await tx.comment.update({ where: { id }, data: { threadId: to.id, sharedAt: new Date(), answersId: comment.answersId ?? before?.id ?? null } });
+    if (after && !after.answersId) await tx.comment.update({ where: { id: after.id }, data: { answersId: id } });
+    if (!before && !after) await tx.commentThread.delete({ where: { id: from.id } });
+    // What is left was begun by whoever answered first. A plugin finds its own by who began it.
+    else if (!before) await tx.commentThread.update({ where: { id: from.id }, data: { field: "", quote: "", ...(!from.outsideKey && { createdById: after!.authorId }) } });
+    return to.id;
+  });
 }
 
 /** A note that goes with a remediation step, as a shared comment both sides see. */

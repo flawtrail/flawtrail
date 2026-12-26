@@ -984,11 +984,18 @@ model Comment {
   from       String        @default("")
   /// The plugin's own name for it, so it comes in once.
   outsideKey String?
+  /// What it answers, when that isn't the one before it in its thread.
+  answersId  String?
+  answers    Comment?      @relation("Answers", fields: [answersId], references: [id], onDelete: SetNull)
+  answeredBy Comment[]     @relation("Answers")
+  /// It was internal until then.
+  sharedAt   DateTime?
   editedAt   DateTime?
   createdAt  DateTime      @default(now())
 
   @@unique([threadId, outsideKey])
   @@index([threadId])
+  @@index([answersId])
 }
 
 // ---------------------------------------------------------------------------

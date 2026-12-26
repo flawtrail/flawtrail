@@ -14,6 +14,7 @@ export const DEMO_CAN = [
   "checklist-items/[id].patch",
   "comments/[id]/index.delete",
   "comments/[id]/index.patch",
+  "comments/[id]/share.post",
   "engagements/index.post",
   "engagements/[id]/index.patch",
   "engagements/[id]/attack-paths/index.post",

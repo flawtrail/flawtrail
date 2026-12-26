@@ -150,6 +150,12 @@ state, triage, internal evidence, internal threads, assignees or the source
 of a finding, and never mentions unreleased findings, also not in activity
 feeds or search.
 
+Who may read a comment is up to its thread, and an internal thread never becomes a
+shared one. Sharing an internal comment (`shareComment` in
+`server/utils/discussion.ts`) moves it to a shared thread of its own, so nothing
+else in the old one has to be kept back. `Comment.answersId` remembers what it
+answered. Somebody who can't read that is told that there is one, without its id.
+
 The inbox (`server/utils/inbox.ts`) belongs to no engagement, so it has a
 permission of its own: `inbox.triage` sorts it, and only into open engagements
 that person sees in full. Everyone else sees only what they reported

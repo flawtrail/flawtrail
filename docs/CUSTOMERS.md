@@ -50,6 +50,11 @@ Whatever their role says, people at a customer never see:
 - the customer's notes, which are for your own people;
 - your library, planner, themes, or anybody who works for another customer.
 
+Did you write an internal comment that they should read after all? **Share with owners**,
+in the menu of your own comment, shares that one, once the finding is released. What was
+said around it stays internal: if it answers an internal comment, they are told that it
+does, but not what that says or who wrote it.
+
 Do you let accounts be created on first sign-in, under **Settings → Sign-in**? Such
 an account is a colleague of yours. So list only your own domains there, and add the
 people of a customer under People before they sign in.

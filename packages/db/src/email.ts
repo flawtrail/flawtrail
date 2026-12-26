@@ -123,7 +123,8 @@ async function aboutFinding(prisma: PrismaClient, kind: EmailKind, event: Event)
       const thread = id ? await prisma.commentThread.findUnique({ where: { id }, select: { visibility: true } }) : null;
       if (!thread) return null;
       const internal = thread.visibility !== "shared";
-      const tookPart = { comments: { some: { thread: { findingId: f.id, ...(internal ? { visibility: { not: "shared" } } : {}) } } } };
+      // What was internal once was written by the team, and may still be answered there.
+      const tookPart = { comments: { some: { thread: { findingId: f.id }, ...(internal ? { OR: [{ thread: { visibility: { not: "shared" } } }, { sharedAt: { not: null } }] } : {}) } } };
       const fixes = f.fixAssignee && canGetEmail(f.fixAssignee, "deadline") ? person(f.fixAssignee.id) : ownersOf(f.systemId, customerId);
       return { who: { OR: [person(f.assigneeId ?? f.createdById), tookPart, ...(internal ? [] : [fixes])] }, customerId, row: { ...row, data: { thread: id! } } };
     }

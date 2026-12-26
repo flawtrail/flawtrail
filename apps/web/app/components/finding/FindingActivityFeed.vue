@@ -71,7 +71,7 @@ function phrase(a: ActivityItem): string {
     case "marked_false_positive":
       return "marked it a false positive";
     case "commented":
-      return m.visibility === "shared" ? "commented, shared with the owners" : "commented";
+      return m.wasInternal ? "shared an internal comment with the owners" : m.visibility === "shared" ? "commented, shared with the owners" : "commented";
     case "used_plugin":
       return m.used ? `used “${m.used}” from ${m.name}${m.askedBy ? `, as ${m.askedBy} asked` : ""}` : "used a plugin";
     case "asked_plugin":

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { NARRATIVE_FIELDS } from "@flawtrail/core";
-import { Avatar, Button, Icon, Menu, Segmented, TextArea, TextButton, Tooltip, type MenuEntry } from "@flawtrail/ui";
+import { Avatar, Button, Dialog, Icon, Menu, Segmented, TextArea, TextButton, Tooltip, type MenuEntry } from "@flawtrail/ui";
 import type { Said } from "~/utils/discussion";
 import type { FindingThread, ThreadComment, ThreadDraft } from "~/utils/finding-types";
 
@@ -26,7 +26,7 @@ const showResolved = ref(false);
 const open = computed(() => props.threads.filter((t) => !t.resolved));
 const resolved = computed(() => props.threads.filter((t) => t.resolved));
 const shown = computed(() => (showResolved.value ? props.threads : open.value));
-const line = computed(() => inOneLine(shown.value));
+const line = computed(() => inOneLine(shown.value, props.threads));
 const mixed = computed(() => new Set(shown.value.map((t) => t.visibility)).size > 1);
 /** How what only the team can read looks. A pale tint is lost on a light page, so there it is a line. */
 const INTERNAL = "bg-panel ring-1 ring-inset ring-attention/80 dark:bg-attention-soft/50 dark:ring-0";
@@ -38,7 +38,11 @@ function dayName(iso: string): string {
   const thisYear = dayKey(iso).slice(0, 4) === dayKey(clock().now).slice(0, 4);
   return formatDate(iso, { weekday: "long", day: "numeric", month: "long", ...(!thisYear && { year: "numeric" }) });
 }
-const goTo = (c: ThreadComment) => document.getElementById(`comment-${c.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+async function goTo(c: ThreadComment) {
+  if (!line.value.some((s) => s.comment.id === c.id)) showResolved.value = true;
+  await nextTick();
+  document.getElementById(`comment-${c.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+}
 
 // ── New thread ──────────────────────────────────────────────────────
 const draft = ref<ThreadDraft>({ field: "", quote: "" });
@@ -106,12 +110,38 @@ async function deleteComment(c: ThreadComment) {
   await api(`/api/comments/${c.id}`, { method: "DELETE" });
   emit("changed");
 }
+
+// ── Sharing an internal comment after all ───────────────────────────
+const asking = ref(false);
+const chosen = ref<Said | null>(null);
+/** The owners are told that it answers something, but not what. */
+const answersInternal = computed(() => props.threads.some((t) => t.visibility === "internal" && t.comments.some((c) => c.id === chosen.value?.answers?.id)));
+const sharing = ref(false);
+function askToShare(s: Said) {
+  chosen.value = s;
+  asking.value = true;
+}
+async function share() {
+  if (!chosen.value || sharing.value) return;
+  sharing.value = true;
+  try {
+    await api(`/api/comments/${chosen.value.comment.id}/share`, { method: "POST" });
+    asking.value = false;
+    toast.success("Shared with the owners.");
+  } finally {
+    sharing.value = false;
+    emit("changed");
+  }
+}
+
 const { user } = useMe();
-function commentMenu({ comment: c, thread: t, first }: Said): MenuEntry[] {
+function commentMenu(s: Said): MenuEntry[] {
+  const { comment: c, thread: t, first } = s;
   return [
     ...(c.mine
       ? [
           { label: "Edit", icon: "pencil-line", onSelect: () => startEdit(c) },
+          ...(t.visibility === "internal" && props.released && props.canComment ? [{ label: "Share with owners", icon: "users", onSelect: () => askToShare(s) }] : []),
           { label: "Delete comment", icon: "trash-2", danger: true, onSelect: () => void deleteComment(c) },
         ]
       : []),
@@ -157,6 +187,7 @@ defineExpose({ start });
                   <span v-if="s.comment.from" class="text-xs text-muted [overflow-wrap:anywhere]">{{ writer(s.comment).place }}</span>
                   <time class="text-xs text-muted" :datetime="s.comment.createdAt" :title="fullDate(s.comment.createdAt)">{{ formatTime(s.comment.createdAt) }}</time>
                   <span v-if="s.comment.editedAt" class="text-xs text-muted" :title="`Edited ${fullDate(s.comment.editedAt)}`">edited</span>
+                  <span v-if="s.comment.sharedAt" class="text-xs text-muted" :title="`Internal until it was shared with the owners, ${fullDate(s.comment.sharedAt)}`">shared later</span>
                   <span v-if="standsOut(s.thread)" class="inline-flex items-center gap-1 self-center text-xs font-medium text-warning"><Icon name="lock" :size="12" />Internal</span>
                   <span v-if="s.first && s.thread.resolved" class="inline-flex items-center gap-1 self-center text-xs font-medium text-success"><Icon name="circle-check" :size="12" />Resolved</span>
                 </p>
@@ -165,7 +196,8 @@ defineExpose({ start });
                 </Menu>
               </div>
 
-              <button v-if="s.answers" type="button" class="mt-1 block max-w-full truncate text-xs text-muted hover:text-ink" @click="goTo(s.answers)">Answers {{ writer(s.answers).name }}: “{{ s.answers.body }}”</button>
+              <p v-if="s.comment.answersInternal" class="mt-1 text-xs text-muted">Answers an internal comment</p>
+              <button v-else-if="s.answers && s.apart" type="button" class="mt-1 block max-w-full truncate text-xs text-muted hover:text-ink" @click="goTo(s.answers)">Answers {{ writer(s.answers).name }}: “{{ s.answers.body }}”</button>
               <div v-if="s.first && (s.thread.field || s.thread.quote)" class="mt-1.5 text-sm text-muted">
                 <p v-if="s.thread.field" class="text-xs">On {{ fieldLabel(s.thread.field).toLowerCase() }}</p>
                 <blockquote v-if="s.thread.quote" class="mt-1 border-l-2 border-line-strong pl-3 italic [overflow-wrap:anywhere]">{{ s.thread.quote }}</blockquote>
@@ -240,5 +272,21 @@ defineExpose({ start });
         </form>
       </div>
     </div>
+
+    <Dialog v-model:open="asking" title="Share this comment with the owners?" description="They can read it and answer it from now on. The comments around it stay internal.">
+      <div v-if="chosen" class="flex max-h-72 flex-col gap-2 overflow-y-auto rounded-md bg-sunken px-3 py-2.5 text-sm leading-relaxed text-ink-2">
+        <p v-if="answersInternal" class="text-xs text-muted">Answers an internal comment</p>
+        <div v-if="chosen.first && (chosen.thread.field || chosen.thread.quote)" class="text-muted">
+          <p v-if="chosen.thread.field" class="text-xs">On {{ fieldLabel(chosen.thread.field).toLowerCase() }}</p>
+          <blockquote v-if="chosen.thread.quote" class="mt-1 border-l-2 border-line-strong pl-3 italic [overflow-wrap:anywhere]">{{ chosen.thread.quote }}</blockquote>
+        </div>
+        <p v-for="(text, k) in paragraphs(chosen.comment.body)" :key="k" class="whitespace-pre-wrap [overflow-wrap:anywhere]">{{ text }}</p>
+      </div>
+      <p v-if="answersInternal" class="mt-2.5 text-xs text-muted">They see that it answers something internal, but not what it says or who wrote it.</p>
+      <template #footer>
+        <Button @click="asking = false">Cancel</Button>
+        <Button variant="primary" icon="users" :loading="sharing" @click="share">Share with owners</Button>
+      </template>
+    </Dialog>
   </div>
 </template>
