@@ -216,6 +216,8 @@ describe("theme code", () => {
 
 const [high, medium, low, info] = SAMPLE_REPORT_DATA.findings;
 type Findings = typeof SAMPLE_REPORT_DATA.findings;
+/** Hundreds of findings take 10 to 15 seconds. A busy machine can take twice as long. */
+const LONG = 60_000;
 const many = (n: number) => Array.from({ length: n }, (_, i) => ({ ...[high!, medium!, low!, info!][i % 4]!, id: `f${i}`, number: i + 1, ref: `F-${i + 1}` }));
 /** The pages of a preset for these findings, and the sample's attack path when they have its steps. */
 async function pagesOf(preset: string, findings: Findings, { meta = {}, settings = {}, ...data }: { meta?: object; settings?: object; attackPaths?: typeof SAMPLE_REPORT_DATA.attackPaths } = {}) {
@@ -256,7 +258,7 @@ describe("Fathom", () => {
     expect(lots.dots.length).toBeGreaterThan(40);
     expect(new Set(Array.from(lots.dots, (d) => `${d.getAttribute("cx")},${d.getAttribute("cy")}`)).size).toBe(lots.dots.length);
     expect(lots.box.querySelector(".fa-map-note")!.textContent).toContain("There are more findings than fit on the chart: 400 in all.");
-  });
+  }, LONG);
 
   it("says in words what a score is made of, for CVSS 3.1 and 4.0, in both languages", async () => {
     const says = async (f: object, language: string) => {
@@ -309,7 +311,7 @@ describe("Perimeter", () => {
     const unrated = await pagesOf("perimeter", [{ ...high!, cvss: null }, info!]);
     expect(unrated.querySelector(".pe-plan")).toBeNull();
     expect(Array.from(unrated.querySelectorAll(".pe-tally li"), (li) => li.textContent!.trim())).toEqual(["1 High", "1 Informational"]);
-  });
+  }, LONG);
 
   it("keeps the result off the cover when it's told to", async () => {
     const box = await pagesOf("perimeter", SAMPLE_REPORT_DATA.findings, { settings: { coverFindings: false } });
@@ -396,7 +398,7 @@ describe("Flawtrail", () => {
     expect(lots.note).toContain("There isn’t room for all 400 here.");
     expect(lots.box.querySelectorAll(".fl-list tbody tr")).toHaveLength(10);
     expect(words(lots.box.querySelector(".fl-more"))).toBe("These are the first 10 of 400, the most serious ones. All of them are in the report.");
-  });
+  }, LONG);
 
   it("keeps the result off the cover when it's told to", async () => {
     for (const findings of [SAMPLE_REPORT_DATA.findings, []]) {
