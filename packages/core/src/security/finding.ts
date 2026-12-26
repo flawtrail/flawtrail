@@ -102,13 +102,14 @@ export const NARRATIVE_KEYS = NARRATIVE_FIELDS.map((f) => f.key) as NarrativeFie
 export const FINDING_SOURCES = ["manual", "ai", "template", "agent", "import"] as const;
 export type FindingSource = (typeof FINDING_SOURCES)[number];
 
-export const EVIDENCE_KINDS = ["image", "http", "text", "file"] as const;
+export const EVIDENCE_KINDS = ["image", "http", "text", "note", "file"] as const;
 export type EvidenceKind = (typeof EVIDENCE_KINDS)[number];
 
 export const EVIDENCE_META: Record<EvidenceKind, { label: string; icon: string }> = {
   image: { label: "Screenshot", icon: "image" },
   http: { label: "HTTP request and response", icon: "arrow-left-right" },
   text: { label: "Tool output", icon: "terminal" },
+  note: { label: "Plain text", icon: "text" },
   file: { label: "File", icon: "paperclip" },
 };
 

@@ -330,6 +330,16 @@ describe("a report written by somebody who means harm", () => {
       },
     );
 
+  it("keeps the lines of plain text as evidence, and doesn't set it as code", async () => {
+    const f = SAMPLE_REPORT_DATA.findings![0]!;
+    const evidence = [{ id: "e", kind: "note" as const, caption: "What support said", assetId: null, request: "", response: "", body: "The refund had left.\nNobody was told.\n\nWe stopped there." }];
+    const xml = (await parts(report(doc(cmp("finding", { id: f.id })), { data: { ...SAMPLE_REPORT_DATA, findings: [{ ...f, evidence }] } })))["word/document.xml"]!;
+    expect(words(xml)).toContain("The refund had left. Nobody was told.\nWe stopped there.");
+    const at = xml.split("</w:p>").find((x) => x.includes("Nobody was told."))!;
+    expect(at).toContain("<w:br/>");
+    expect(at).not.toMatch(/w:pStyle w:val="[^"]*[Cc]ode/);
+  });
+
   it.each([{}, { code: ASSURANCE_THEME_CODE }])("stays text, everywhere", async (look) => {
     const all = await parts(everywhere(look), { pictures: async (s) => new Map(s.map((x) => [x, picture])) });
     const xml = Object.entries(all).filter(([k]) => /^word\/(document|header|footer)/.test(k)).map(([, v]) => v).join("");

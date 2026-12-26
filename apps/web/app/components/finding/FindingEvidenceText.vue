@@ -2,7 +2,7 @@
 import { stripHttp } from "@flawtrail/core";
 import { Button, Icon, TextButton, toast } from "@flawtrail/ui";
 
-// The text of a request, a response or tool output. Whoever may change it types
+// The text of a request, a response, tool output or a note. Whoever may change it types
 // straight into it: a text field without a colour of its own lies on top of the
 // coloured text, letter over letter. An HTTP message can lose its cookies and the
 // headers nobody needs, here in the browser.
@@ -12,6 +12,8 @@ const props = defineProps<{
   label: string;
   quiet?: boolean;
   http?: boolean;
+  /** Plain text for people: no code, and its lines wrap. */
+  prose?: boolean;
   editable?: boolean;
   placeholder?: string;
   /** Lines to begin with. */
@@ -83,7 +85,7 @@ defineExpose({ strip, putBack });
     </div>
     <Button v-else-if="text" variant="ghost" size="xs" square icon="copy" :aria-label="`Copy the ${label.toLowerCase()}`" class="absolute right-1 top-1 z-10 bg-sunken opacity-0 group-hover/code:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100" @click="copy" />
 
-    <div :class="['proof-text sk-scroll', folded ? 'max-h-[276px] overflow-y-hidden' : '', quiet && 'pointer-coarse:pt-6']" :style="rows ? { minHeight: `calc(${rows * 1.55}em + 1rem)` } : undefined">
+    <div :class="['proof-text sk-scroll', prose && 'proof-prose', folded ? 'max-h-[276px] overflow-y-hidden' : '', quiet && 'pointer-coarse:pt-6']" :style="rows ? { minHeight: `calc(${rows * 1.55}em + 1rem)` } : undefined">
       <pre :aria-hidden="editable || undefined"><HttpMessage v-if="http" :text="shown" /><code v-else>{{ shown }}</code></pre>
       <textarea
         v-if="editable"
@@ -94,8 +96,8 @@ defineExpose({ strip, putBack });
         maxlength="65536"
         :aria-label="label"
         :placeholder="placeholder"
-        spellcheck="false"
-        autocapitalize="off"
+        :spellcheck="!!prose"
+        :autocapitalize="prose ? 'sentences' : 'off'"
         autocomplete="off"
         @focus="open = true"
         @paste="onPaste"
@@ -153,6 +155,18 @@ defineExpose({ strip, putBack });
 .proof-text > textarea::selection {
   background: color-mix(in srgb, var(--sk-accent) 26%, transparent);
   color: transparent;
+}
+.proof-prose {
+  font-family: inherit;
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+.proof-prose > * {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.proof-prose code {
+  font: inherit;
 }
 @media (width < 40rem) {
   .proof-text > * {

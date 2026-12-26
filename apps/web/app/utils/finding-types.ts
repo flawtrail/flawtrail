@@ -5,9 +5,12 @@ import type { Party } from "./parties";
 // serializeFinding). The team sees everything; system owners and fixers get
 // the released view, where the QA state, source and internal evidence are gone.
 
+/** What the form for new evidence asks for: a file becomes a picture or a document when it is uploaded. */
+export type EvidenceForm = "http" | "text" | "note" | "file";
+
 export interface FindingEvidence {
   id: string;
-  kind: "image" | "http" | "text" | "file";
+  kind: "image" | "http" | "text" | "note" | "file";
   caption: string;
   assetId: string | null;
   /** Of a picture, so that the page keeps room for it. */

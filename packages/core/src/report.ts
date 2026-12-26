@@ -19,7 +19,7 @@ export interface ReportEvidence {
   kind: EvidenceKind;
   caption: string;
   assetId: string | null;
-  /** http: raw request and response; text: tool output. */
+  /** http: raw request and response; text: tool output; note: plain text. */
   request: string;
   response: string;
   body: string;

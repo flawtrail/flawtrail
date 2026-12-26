@@ -1,21 +1,24 @@
 <script setup lang="ts">
+import type { EvidenceKind } from "@flawtrail/core";
 import { Button, Checkbox, Icon, Segmented, TextArea, TextField } from "@flawtrail/ui";
+import type { EvidenceForm } from "~/utils/finding-types";
 import type FindingEvidenceText from "./FindingEvidenceText.vue";
 
-// Add one piece of evidence: an HTTP exchange, tool output, or a screenshot
-// or PDF. Internal evidence stays with the team and never reaches the report.
+// Add one piece of evidence: an HTTP exchange, tool output, plain text, or a
+// screenshot or PDF. Internal evidence stays with the team and never reaches the report.
 
 /** `picked`: a file that was dropped or pasted on the page. */
-const props = defineProps<{ findingId: string; kind?: "http" | "text" | "file"; picked?: File | null; retestId?: string | null; allowInternal?: boolean }>();
+const props = defineProps<{ findingId: string; kind?: EvidenceForm; picked?: File | null; retestId?: string | null; allowInternal?: boolean }>();
 const emit = defineEmits<{ added: []; cancel: [] }>();
 
 const { me } = useMe();
 const kinds = [
   { label: "HTTP exchange", value: "http" as const, icon: "arrow-left-right" },
   { label: "Tool output", value: "text" as const, icon: "terminal" },
+  { label: "Plain text", value: "note" as const, icon: "text" },
   { label: "Screenshot or PDF", value: "file" as const, icon: "image" },
 ];
-const kind = ref<"http" | "text" | "file">(props.kind ?? "http");
+const kind = ref<EvidenceForm>(props.kind ?? "http");
 const caption = ref("");
 const request = ref("");
 const response = ref("");
@@ -28,7 +31,7 @@ const picker = ref<HTMLInputElement | null>(null);
 /** The upload, when it was made but could not be attached. */
 let uploaded: string | null = null;
 
-const ready = computed(() => (kind.value === "http" ? !!(request.value.trim() || response.value.trim()) : kind.value === "text" ? !!body.value.trim() : !!file.value));
+const ready = computed(() => (kind.value === "http" ? !!(request.value.trim() || response.value.trim()) : kind.value === "file" ? !!file.value : !!body.value.trim()));
 const preview = computed(() => (file.value && file.value.type.startsWith("image/") ? URL.createObjectURL(file.value) : null));
 watch(preview, (_n, old) => old && URL.revokeObjectURL(old));
 onBeforeUnmount(() => {
@@ -73,7 +76,7 @@ async function save() {
   busy.value = true;
   try {
     let assetId: string | null = null;
-    let k: "http" | "text" | "image" | "file" = kind.value;
+    let k: EvidenceKind = kind.value;
     if (kind.value === "file" && file.value) {
       const a = await uploadEvidence(file.value);
       assetId = uploaded = a.id;
@@ -81,7 +84,7 @@ async function save() {
     }
     await api(`/api/findings/${props.findingId}/evidence`, {
       method: "POST",
-      body: { kind: k, caption: caption.value.trim(), request: k === "http" ? request.value : "", response: k === "http" ? response.value : "", body: k === "text" ? body.value : "", assetId, internal: internal.value, retestId: props.retestId ?? null },
+      body: { kind: k, caption: caption.value.trim(), request: k === "http" ? request.value : "", response: k === "http" ? response.value : "", body: k === "text" || k === "note" ? body.value : "", assetId, internal: internal.value, retestId: props.retestId ?? null },
     });
     uploaded = null;
     toast.success("Evidence added.");
@@ -110,6 +113,7 @@ async function save() {
       <p class="text-xs text-faint">Other tokens and personal data stay: take them out before you save.</p>
     </template>
     <TextArea v-else-if="kind === 'text'" v-model="body" label="Output" mono :rows="10" placeholder="Paste the relevant part of the tool output." />
+    <TextArea v-else-if="kind === 'note'" v-model="body" label="Text" :rows="6" placeholder="What you saw, what somebody told you, or anything else that shows it." />
     <div
       v-else
       :class="['grid min-h-28 place-items-center rounded-md border border-dashed px-4 py-5 text-center transition-colors', dragging ? 'border-accent bg-accent-soft' : 'border-line-strong']"

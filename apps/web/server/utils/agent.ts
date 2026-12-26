@@ -249,8 +249,8 @@ async function evidenceRows(agent: SessionUser, list: AgentEvidenceInput[], star
       if (!ev.request.trim() && !ev.response.trim()) agentError(400, `evidence.${k}: http evidence needs a request or a response.`);
       rows.push({ ...base, kind: "http", request: ev.request, response: ev.response, body: ev.body });
     } else {
-      if (!ev.body.trim()) agentError(400, `evidence.${k}.body: text evidence needs a body.`);
-      rows.push({ ...base, kind: "text", body: ev.body });
+      if (!ev.body.trim()) agentError(400, `evidence.${k}.body: ${ev.kind} evidence needs a body.`);
+      rows.push({ ...base, kind: ev.kind, body: ev.body });
     }
   }
   return rows;

@@ -34,6 +34,7 @@ export async function assertEvidence(userId: string, items: EvidenceInput[]): Pr
     }
     if (e.kind === "http" && !e.request && !e.response) throw createError({ statusCode: 400, statusMessage: "Paste the request, the response or both." });
     if (e.kind === "text" && !e.body) throw createError({ statusCode: 400, statusMessage: "Paste the output." });
+    if (e.kind === "note" && !e.body.trim()) throw createError({ statusCode: 400, statusMessage: "Write the text first." });
   }
 }
 

@@ -888,7 +888,7 @@ model Evidence {
   /// Evidence of a retest rather than of the original finding.
   retestId    String?
   retest      Retest?  @relation(fields: [retestId], references: [id], onDelete: SetNull)
-  /// image | http | text | file
+  /// image | http | text | note | file
   kind        String
   caption     String   @default("")
   assetId     String?
@@ -896,7 +896,7 @@ model Evidence {
   /// http: raw request and response.
   request     String   @default("")
   response    String   @default("")
-  /// text: tool output; file: description.
+  /// text: tool output; note: plain text; file: description.
   body        String   @default("")
   /// Hidden from the report (kept for the team).
   internal    Boolean  @default(false)
@@ -980,7 +980,7 @@ model InboxEvidence {
   id        String    @id @default(cuid())
   itemId    String
   item      InboxItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
-  /// image | http | text | file
+  /// image | http | text | note | file
   kind      String
   caption   String    @default("")
   assetId   String?

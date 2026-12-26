@@ -107,7 +107,8 @@ stays in the description, with its heading.
   pictures next to it.
 - **Under Evidence,** each block of code, picture and linked PDF becomes a
   piece of evidence. The heading or the line above it is its caption. A
-  request and a response become one piece.
+  request and a response become one piece. Other text becomes evidence in plain
+  text.
 - **Under Internal evidence,** the same, but only for the team. It isn't in
   the report.
 - PNG, JPEG, GIF, WebP and PDF files are kept, up to 25 MB each (15 MB for a

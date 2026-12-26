@@ -66,6 +66,7 @@ export const EngEvidence = show(
     items: [
       { ...PICTURE, id: "e1", kind: "http", caption: "The refund of another merchant goes through", request: 'POST /api/v3/refunds HTTP/1.1\nHost: pay.nordlys-energi.example\nContent-Type: application/json\n\n{"payment":"pay_1042","amount":120000}', response: 'HTTP/1.1 201 Created\nContent-Type: application/json\n\n{"refund":"re_77","merchant":"m_other"}' },
       { ...PICTURE, id: "e2", kind: "text", caption: "", body: Array.from({ length: 24 }, (_, i) => `10.20.0.${i + 1}  443/tcp  open  https`).join("\n"), internal: true },
+      { ...PICTURE, id: "e4", kind: "note", caption: "", body: "Their support confirmed on the phone that the refund had left.\nThe merchant got no notice of it.\n\nWe stopped there, and returned the money the same day." },
       { ...PICTURE, id: "e3", kind: "file", caption: "Everything the scan found", assetId: "a1" },
     ],
   }),

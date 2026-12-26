@@ -422,6 +422,7 @@ function readEvidence(part: Part, pictures: Picture[], internal: boolean): FileE
     const first = out.length;
     let before: string[] = [];
     const push = (e: Partial<FileEvidence>) => {
+      while (before.at(-1) === "") before.pop();
       const near = caption(before.at(-1) ?? "");
       const said = RESPONSE.test(near) || REQUEST.test(near);
       if (said) before.pop();
@@ -439,7 +440,7 @@ function readEvidence(part: Part, pictures: Picture[], internal: boolean): FileE
       const last = out.length > first ? out.at(-1)! : null;
       if (!body) return;
       if (last && !last.caption && body.length <= 300 && !body.includes("\n")) last.caption = caption(body);
-      else out.push(blankEvidence({ body, caption: out.length === first ? title : "", internal }));
+      else out.push(blankEvidence({ kind: "note", body, caption: out.length === first ? title : "", internal }));
     };
     let code: string[] | null = null;
     let language = "";
@@ -456,7 +457,7 @@ function readEvidence(part: Part, pictures: Picture[], internal: boolean): FileE
       const file = /^(?:[-*+]\s+)?\[((?:\\.|[^[\]\\])*)\]\(\s*<?(?!https?:|mailto:|#)([^<>()\n]+?)>?\s*\)$/i.exec(line.trim());
       if (picture) push({ kind: "image", file: pictures[Number(picture[1])]!.src, caption: picture[2] ?? "" });
       else if (file) push({ kind: "file", file: file[2]!, caption: caption(file[1]!) });
-      else if (line.trim()) before.push(line.trim());
+      else if (line.trim() || before.length) before.push(line.trimEnd());
     });
     end();
     note();
@@ -468,7 +469,7 @@ function readEvidence(part: Part, pictures: Picture[], internal: boolean): FileE
       code = null;
       if (!source.trim()) return;
       const p = readProof(source);
-      const response = RESPONSE.test(caption(before.at(-1) ?? ""));
+      const response = RESPONSE.test(caption(before.findLast(Boolean) ?? ""));
       if (p.kind === "http" || language === "http") push({ kind: "http", ...(p.kind === "http" ? { request: p.request, response: p.response } : response ? { response: source } : { request: source }) });
       else push({ body: source });
     }
@@ -590,6 +591,12 @@ function block(source: string, language: string): string {
   return `${fence}${language}\n${source.replace(/\r\n?/g, "\n").replace(/\n$/, "")}\n${fence}`;
 }
 
+/** Plain text stands in the file as it is, unless something in it would be read as Markdown. */
+function written(note: string): string {
+  const again = readFindings(`# A\n\n## Evidence\n\n### A\n\n${note}`, "").findings[0]?.evidence ?? [];
+  return again.length === 1 && again[0]!.kind === "note" && again[0]!.body === note ? note : block(note, "text");
+}
+
 /** Headings inside a section go below it. */
 function lower(doc: DocNode | null): DocNode | null {
   const least = Math.min(...(doc?.content ?? []).filter((n) => n.type === "heading").map((n) => Number(n.attrs?.level) || 1));
@@ -614,7 +621,7 @@ export function writeFinding(f: FindingToWrite, picture: (assetId: string) => st
         ...(e.request ? ["Request:", block(e.request, "http")] : []),
         ...(e.response ? ["Response:", block(e.response, "http")] : []),
         ...(e.file ? [`${e.kind === "image" ? "!" : ""}[${(e.caption || `Evidence ${i + 1}`).replace(/\s+/g, " ").replace(/[[\]\\]/g, "\\$&")}](${e.file})`] : []),
-        ...(e.body ? [block(e.body, "text")] : []),
+        ...(e.body ? [e.kind === "note" ? written(e.body) : block(e.body, "text")] : []),
       ]);
   return `${[
     ["---", ...text("ref", f.ref), ...text("title", f.title), `severity: ${f.severity}`, ...text("cvss", f.cvssVector), ...text("cwe", f.cwe), ...text("owasp", f.owasp), ...text("system", f.system), ...list("affected", f.affected), ...list("references", f.references), ...list("tags", f.tags), "---"].join("\n"),

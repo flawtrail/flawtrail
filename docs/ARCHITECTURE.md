@@ -95,7 +95,7 @@ compile them. Server code imports only server-safe entries.
   that isn't released. The engagement is required, because numbering, QA,
   the report and the release all belong to one; the system can wait. Without a
   system no owner gets the finding, so delivery warns about it.
-- **Evidence**: HTTP request/response, tool output, screenshots, files. Texts are
+- **Evidence**: HTTP request/response, tool output, plain text, screenshots, files. Texts are
   typed into where they stand (`FindingEvidenceText.vue`) and saved when the focus
   leaves. `stripHttp` (`core/src/http-message.ts`) takes cookies and needless headers
   out of a pasted message in the browser, before anything is sent. It leaves a header

@@ -126,6 +126,7 @@ describe("evidence", () => {
       { id: "ev3", kind: "text" as const, text: "PORT   STATE\n443/tcp open" },
       { id: "ev4", kind: "file" as const, caption: "Log", fileName: "../odd name?.txt" },
       { id: "ev5", kind: "image" as const, caption: "Lost" },
+      { id: "ev6", kind: "note" as const, text: "# 1 of 3 shops\n\nThe *owner* said so." },
     ],
   };
 
@@ -135,7 +136,7 @@ describe("evidence", () => {
     expect(page.slice(page.indexOf("## Evidence"))).toBe(
       [
         "## Evidence", "### Someone else's order", "Request:", "```http\nGET /orders/2 HTTP/1.1\nHost: portal.example.com\n\n```", "Response:", "`````http\nHTTP/1.1 200 OK\n\n```\n````js\n␛[2J␀\n`````",
-        "### The \\[page\\]", "![The \\[page\\]](../evidence/PT-26-014-F01-evidence-2.png)", "### Evidence 3", "```text\nPORT   STATE\n443/tcp open\n```", "### Log", "[Log](../evidence/PT-26-014-F01-..-odd-name-.txt)", "### Lost", "This picture is only in Flawtrail.\n",
+        "### The \\[page\\]", "![The \\[page\\]](../evidence/PT-26-014-F01-evidence-2.png)", "### Evidence 3", "```text\nPORT   STATE\n443/tcp open\n```", "### Log", "[Log](../evidence/PT-26-014-F01-..-odd-name-.txt)", "### Lost", "This picture is only in Flawtrail.", "### Evidence 6", "\\# 1 of 3 shops", "The \\*owner\\* said so.\n",
       ].join("\n\n"),
     );
     expect(files.get("evidence/PT-26-014-F01-evidence-2.png")).toBe("evidence ev2");

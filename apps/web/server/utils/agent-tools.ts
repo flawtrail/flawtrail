@@ -34,11 +34,11 @@ const narrative = (what: string) =>
     .describe(`${what} Plain text (blank lines separate paragraphs, lines starting with "- " become a list) or a ProseMirror document.`);
 
 export const agentEvidenceSchema = z.object({
-  kind: z.enum(["http", "text", "image", "file"]).default("text").describe('"http" for a raw request/response pair, "text" for tool output or notes, "image" for a screenshot, "file" for a PDF.'),
+  kind: z.enum(["http", "text", "note", "image", "file"]).default("text").describe('"http" for a raw request/response pair, "text" for tool output (shown as code), "note" for plain text that you wrote, "image" for a screenshot, "file" for a PDF.'),
   caption: z.string().max(300).default("").describe("One line saying what this shows, e.g. \"Order of another customer returned\"."),
   request: z.string().max(AGENT_TEXT_MAX).default("").describe("http: the raw HTTP request. Redact real credentials and tokens."),
   response: z.string().max(AGENT_TEXT_MAX).default("").describe("http: the raw HTTP response (trim large bodies)."),
-  body: z.string().max(AGENT_TEXT_MAX).default("").describe("text: tool output, command and result, or a note."),
+  body: z.string().max(AGENT_TEXT_MAX).default("").describe("text: tool output, or a command and its result. note: what you want to say, as plain text; line breaks are kept, Markdown isn't read."),
   fileId: z.string().max(64).optional().describe("image, file: the id you got when you sent the file, see get_upload_address."),
   imageBase64: z.string().max(12 * 1024 * 1024).optional().describe("image: instead of fileId, for a program that can't send files. PNG, JPEG, GIF or WebP, base64, at most 8 MB. Never write one out yourself."),
   fileName: z.string().trim().max(200).optional().describe("image, file: what the file is called when somebody downloads it, e.g. refund-as-merchant-b.png."),

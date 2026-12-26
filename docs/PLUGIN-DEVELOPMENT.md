@@ -159,7 +159,7 @@ things people want to know.
 | `read:systems` | Systems and their owners' names |
 | `read:findings` | Released findings |
 | `read:drafts` | Also findings in triage or QA. Needs `read:findings`. |
-| `read:evidence` | Requests, responses and tool output; screenshots by name |
+| `read:evidence` | Requests, responses, tool output and plain text; screenshots by name |
 | `read:report` | The text of reports |
 | `write:remediation` | Tickets, open/in progress, asking for a retest |
 | `write:comments` | Comments on findings |

@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { Button, Icon, Menu, Spinner, type MenuEntry } from "@flawtrail/ui";
-import type { FindingEvidence } from "~/utils/finding-types";
+import type { EvidenceForm, FindingEvidence } from "~/utils/finding-types";
 
 // The finding's evidence: what proves it. Testers paste a screenshot
 // anywhere on the page (outside a text field), drop a file here, or add an
-// HTTP exchange or tool output. One file waits in the form, where something in it
+// HTTP exchange, tool output or plain text. One file waits in the form, where something in it
 // can be blacked out before it is uploaded; several are uploaded at once.
 // Retest evidence is shown under its retest.
 
@@ -12,7 +12,7 @@ const props = defineProps<{ findingId: string; evidence: FindingEvidence[]; canE
 const emit = defineEmits<{ changed: [] }>();
 
 const items = computed(() => props.evidence.filter((e) => !e.retestId));
-const adding = ref<"http" | "text" | "file" | null>(null);
+const adding = ref<EvidenceForm | null>(null);
 const picked = shallowRef<File | null>(null);
 const uploading = ref(0);
 const dragging = ref(false);
@@ -21,6 +21,7 @@ const { me } = useMe();
 const addMenu = computed<MenuEntry[]>(() => [
   { label: "HTTP request and response", icon: "arrow-left-right", onSelect: () => (adding.value = "http") },
   { label: "Tool output", icon: "terminal", onSelect: () => (adding.value = "text") },
+  { label: "Plain text", icon: "text", onSelect: () => (adding.value = "note") },
   { label: "Screenshot or PDF", icon: "image", disabled: me.value?.demo, description: me.value?.demo ? NO_UPLOADS : undefined, onSelect: () => (adding.value = "file") },
 ]);
 
@@ -121,7 +122,7 @@ async function move(index: number, dir: -1 | 1) {
       @click="adding = 'http'"
     >
       <Icon name="paperclip" :size="16" class="shrink-0 text-faint" />
-      <span>{{ me?.demo ? "Add an HTTP exchange or the output of a tool. Screenshots can't be uploaded in the demo." : "Paste a screenshot anywhere on this page, drop a file here, or add an HTTP exchange." }}</span>
+      <span>{{ me?.demo ? "Add an HTTP exchange, the output of a tool or plain text. Screenshots can't be uploaded in the demo." : "Paste a screenshot anywhere on this page, drop a file here, or add an HTTP exchange or text." }}</span>
     </button>
     <p v-else-if="!adding" class="py-1 text-sm text-faint">No evidence attached.</p>
   </section>

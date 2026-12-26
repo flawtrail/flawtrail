@@ -20,7 +20,7 @@ const STRIPPED = REQUEST.filter((l) => !/^(User-Agent|Accept-Encoding|Cookie)/.t
 
 let admin: APIRequestContext;
 let base: string, finding: string;
-const evidence = async () => ((await (await admin.get(`/api/findings/${finding}`)).json()) as { evidence: { caption: string; request: string; response: string }[] }).evidence;
+const evidence = async () => ((await (await admin.get(`/api/findings/${finding}`)).json()) as { evidence: { kind: string; caption: string; request: string; response: string; body: string }[] }).evidence;
 
 test.use({ permissions: ["clipboard-read", "clipboard-write"] });
 test.beforeEach(async ({ playwright, baseURL }) => {
@@ -67,6 +67,27 @@ test("a request is changed in its place, without a menu or a dialog", async ({ p
   // The letters somebody types lie exactly on the coloured ones.
   const [under, over] = await region.locator(".proof-text").first().evaluate((el) => [...el.children].map((c) => { const { x, y, width, height } = c.getBoundingClientRect(); return [x, y, width, height].map(Math.round); }));
   expect(over).toEqual(under);
+});
+
+test("what somebody saw goes in as plain text, and is changed in its place", async ({ page }) => {
+  await page.goto(`${base}/${finding}`);
+  const region = page.getByRole("region", { name: "Evidence" });
+  await region.getByRole("button", { name: "Add", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Plain text" }).click();
+  await region.getByRole("textbox", { name: "Text", exact: true }).fill("The refund had left.\n\n  Nobody was told.");
+  await region.getByRole("button", { name: "Add evidence" }).click();
+  await expect.poll(async () => (await evidence()).map(({ kind, body }) => ({ kind, body }))).toEqual([{ kind: "note", body: "The refund had left.\n\n  Nobody was told." }]);
+
+  const text = region.getByRole("textbox", { name: "Text", exact: true });
+  await text.click();
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.type(" Not even the shop.");
+  await region.getByRole("textbox", { name: "Caption" }).click();
+  await expect.poll(async () => (await evidence())[0]!.body).toBe("The refund had left.\n\n  Nobody was told. Not even the shop.");
+
+  const empty = await admin.post(`/api/findings/${finding}/evidence`, { data: { kind: "note", body: "  " } });
+  expect(empty.status()).toBe(400);
+  expect(await empty.text()).toContain("Write the text first.");
 });
 
 test("a pasted request loses its cookies and spare headers, and gets them back", async ({ page }) => {

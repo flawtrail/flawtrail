@@ -219,9 +219,9 @@ password: hunter2
       { kind: "image", caption: "The order as Kim sees it", request: "", response: "", body: "", file: "shots/order.png", internal: false },
       { kind: "http", caption: "Refund", request: "POST /refund HTTP/2", response: "", body: "", file: "", internal: false },
       { kind: "text", caption: "", request: "", response: "", body: '{"ok": true}', file: "", internal: false },
-      expect.objectContaining({ kind: "text", body: expect.stringMatching(/^It took three.*Ask for them\.$/s) }),
+      expect.objectContaining({ kind: "note", body: expect.stringMatching(/^It took three.*Ask for them\.$/s) }),
       expect.objectContaining({ kind: "file", caption: "Full log", file: "files/log.pdf" }),
-      expect.objectContaining({ kind: "text", body: "- [Not a file](https://a.example)" }),
+      expect.objectContaining({ kind: "note", body: "- [Not a file](https://a.example)" }),
       expect.objectContaining({ kind: "text", caption: "Scan", body: "443 open" }),
       expect.objectContaining({ kind: "text", body: "password: hunter2", internal: true }),
     ]);
@@ -249,6 +249,7 @@ describe("a finding written and read again", () => {
     evidence: [
       { kind: "http", caption: "An order", request: "GET /1 HTTP/1.1\nHost: a", response: "HTTP/1.1 200 OK\n\n````", body: "", file: "", internal: false },
       { kind: "image", caption: "A picture", request: "", response: "", body: "", file: "../evidence/x.png", internal: false },
+      { kind: "note", caption: "A note", request: "", response: "", body: "Kim called on Monday.\nThey know about it.\n\n  1. The log is gone after a week,\n  2. so ask today: 3 * 4 = 12", file: "", internal: false },
       { kind: "text", caption: "1. Not a number", request: "", response: "", body: "443 open\n\n# x", file: "", internal: true },
     ],
   };
@@ -265,6 +266,15 @@ describe("a finding written and read again", () => {
     expect(docToMarkdown(f.description)).toBe(docToMarkdown(finding.description).replace("# Impact", "### Impact"));
     expect(docToMarkdown(f.recommendation)).toBe(docToMarkdown(finding.recommendation));
     expect(writeFinding({ ...f, ref: finding.ref, steps: placed }, () => "../evidence/a1.png")).toBe(md);
+  });
+  it("writes plain text as it is, unless that would be read as something else", () => {
+    const note = (body: string) => {
+      const [e] = only(writeFinding({ ...finding, evidence: [{ kind: "note", caption: "A note", request: "", response: "", body, file: "", internal: false }] })).evidence;
+      return [e!.kind, e!.body === body];
+    };
+    for (const body of ["One line.", "Two\nlines", "With an empty\n\nline", "A * star, a _ line and `code`"]) expect(note(body), body).toEqual(["note", true]);
+    // As a block nothing of it is lost.
+    for (const body of ["## Impact\nnone", "**Severity:** low\n\n**Impact**\n\nx", "```\ncode", "![A picture](x.png)", "<!-- gone -->", "Request:\n\nx\n\n---\n\n", "[A file](x.pdf)"]) expect(note(body)[1], body).toBe(!body.endsWith("\n"));
   });
   it("starts with properties other tools can read", () => {
     expect(md.split("\n").slice(0, 9)).toEqual(["---", 'ref: "PT-26-014-F07"', 'title: "3. \\"Quotes\\" & <tags>: a `tick`, #1"', "severity: high", `cvss: "${VECTOR}"`, 'cwe: "639"', 'owasp: "API1:2023"', 'system: "Payments API"', "affected:"]);

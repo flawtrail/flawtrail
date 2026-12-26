@@ -121,6 +121,13 @@ export type Look = Omit<IParagraphOptions, "children" | "text">;
 export const paragraph = (children: Inline[], look: Look = {}): Paragraph => new Paragraph({ ...look, children });
 /** A paragraph of plain text in a style. */
 export const words = (s: unknown, style?: string, run?: Run, look: Look = {}): Paragraph => paragraph([text(s, run)], { ...look, style });
+/** Plain text of several lines: a paragraph after each empty one, and the lines in it below each other. */
+export const lines = (s: unknown): Paragraph[] =>
+  clean(s)
+    .replace(/\r\n?/g, "\n")
+    .trim()
+    .split(/\n\s*\n/)
+    .map((p) => paragraph(p.split("\n").map((line, i) => new TextRun({ text: line.replace(/\t/g, "  "), ...(i > 0 && { break: 1 }) }))));
 export const gap = (look: Look = {}): Paragraph => new Paragraph({ ...look, style: S.gap });
 
 export const ALIGN: Record<Align, (typeof AlignmentType)[keyof typeof AlignmentType]> = {

@@ -18,7 +18,7 @@ findings/PT-26-014-F01.md                 one file for every finding
 evidence/PT-26-014-F01-evidence-2.png     screenshots and files
 ```
 
-Every finding starts with its properties as YAML front matter, so other tools can read them: number, title, severity, CVSS, CWE, status, affected targets, tags and dates. Requests, responses and tool output are in the finding itself.
+Every finding starts with its properties as YAML front matter, so other tools can read them: number, title, severity, CVSS, CWE, status, affected targets, tags and dates. Requests, responses, tool output and plain text are in the finding itself.
 
 Files are named after the number of the finding and not its title. Links, and the history in Git, then survive a new title.
 

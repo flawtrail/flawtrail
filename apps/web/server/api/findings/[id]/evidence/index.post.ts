@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-// Evidence: an HTTP exchange, a text block (tool output) or an uploaded image
+// Evidence: an HTTP exchange, tool output, plain text or an uploaded image
 // or file (upload to /api/assets first). Internal evidence stays with the
 // team and never reaches the report or the owners.
 const body = evidenceSchema.extend({ retestId: z.string().max(64).nullable().optional() });

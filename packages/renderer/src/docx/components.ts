@@ -30,7 +30,7 @@ import { blocks, codeBlock, figure, tablePadding } from "./blocks";
 import { nodeBlocks, nodeInline, themedFinding } from "./nodes";
 import { BULLETS, S, TAKEAWAYS, rule, type Tone } from "./styles";
 import { half, line, mix, mm, px, twip } from "./text";
-import { ALIGN, gap, linkTo, paragraph, severity, table, text, words, type Block, type Cell, type Inline, type Look, type Place, type Run, type Word } from "./word";
+import { ALIGN, gap, lines, linkTo, paragraph, severity, table, text, words, type Block, type Cell, type Inline, type Look, type Place, type Run, type Word } from "./word";
 
 // The built-in components as Word tables and paragraphs. What each one shows
 // comes from ../components/views.ts, the same as on the screen and in the PDF.
@@ -155,7 +155,7 @@ function finding(w: Word, values: Values, place: Place): Block[] {
     if (e.kind === "http") {
       if (e.request) out.push(words(ctx.t("request"), S.small, { bold: true }, { keepNext: true }), codeBlock(w, e.request, "http", place, S.evidence));
       if (e.response) out.push(words(ctx.t("response"), S.small, { bold: true }, { keepNext: true }), codeBlock(w, e.response, "http", place, S.evidence));
-    } else if (e.body) out.push(e.kind === "text" ? codeBlock(w, e.body, "plaintext", place, S.evidence) : words(e.body));
+    } else if (e.body) out.push(...(e.kind === "text" ? [codeBlock(w, e.body, "plaintext", place, S.evidence)] : lines(e.body)));
   }
   if (view.recommendation) out.push(part(ctx.t("recommendation")), ...blocks(w, view.recommendation.content, inner));
   if (view.references.length) {

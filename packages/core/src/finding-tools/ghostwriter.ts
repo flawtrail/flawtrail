@@ -136,7 +136,7 @@ function readFinding(f: Json, c: Context): FileFinding {
   // Advice to the testers on how to use the finding. It isn't for who has to fix it.
   const guidance = text("finding_guidance");
   if (guidance.length && c.template) append(w.others, valueBlocks("Finding guidance", get(f, "finding_guidance"), () => guidance));
-  else if (guidance.length) w.evidence.push(blankEvidence({ caption: "Finding guidance", body: docPlainText({ type: "doc", content: guidance }), internal: true }));
+  else if (guidance.length) w.evidence.push(blankEvidence({ kind: "note", caption: "Finding guidance", body: docPlainText({ type: "doc", content: guidance }), internal: true }));
 
   let extra = get(f, "extra_fields");
   if (typeof extra === "string") {

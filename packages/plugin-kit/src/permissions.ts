@@ -8,7 +8,7 @@ export const PLUGIN_PERMISSIONS = {
   "read:systems": "Read systems",
   "read:findings": "Read released findings",
   "read:drafts": "Read findings that are still in triage or QA",
-  "read:evidence": "Read evidence: requests, responses, tool output and screenshots",
+  "read:evidence": "Read evidence: requests, responses, tool output, plain text and screenshots",
   "read:report": "Read the text of reports",
   "write:remediation": "Set tickets and remediation status, and ask for retests",
   "write:comments": "Comment on findings",

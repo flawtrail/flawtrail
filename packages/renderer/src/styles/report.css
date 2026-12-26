@@ -237,6 +237,10 @@
 .sk-doc .sk-c-evidence-caption + .sk-c-evidence-label {
   margin-top: 0;
 }
+/* Plain text keeps the lines it was written in. */
+.sk-doc .sk-c-evidence > p:not([class]) {
+  white-space: pre-wrap;
+}
 .sk-doc .sk-prose .sk-c-raw,
 .sk-prose .sk-c-raw {
   margin-bottom: 2mm;

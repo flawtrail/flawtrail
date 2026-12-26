@@ -155,7 +155,7 @@ describe("a Ghostwriter report", () => {
   });
 
   it("keeps the guidance for the team", () => {
-    expect(first.evidence).toMatchObject([{ kind: "text", caption: "Finding guidance", body: "Mention the {{ project.start_date }} of the test.", internal: true }]);
+    expect(first.evidence).toMatchObject([{ kind: "note", caption: "Finding guidance", body: "Mention the {{ project.start_date }} of the test.", internal: true }]);
     expect(JSON.stringify(first.description)).not.toContain("Mention the");
   });
 

@@ -3,8 +3,8 @@ import { EVIDENCE_META, type EvidenceKind } from "@flawtrail/core";
 import { Button, Dialog, Icon, Menu, Spinner, Tooltip, toast, type MenuEntry } from "@flawtrail/ui";
 import type { FindingEvidence } from "~/utils/finding-types";
 
-// One piece of evidence. HTTP and tool output read as code (collapsed when
-// long, with a copy button); screenshots open full size. The caption and the
+// One piece of evidence. HTTP and tool output read as code, plain text as text
+// (collapsed when long, with a copy button); screenshots open full size. The caption and the
 // texts are changed where they stand, and saved when the focus leaves them.
 
 const props = defineProps<{ item: FindingEvidence; canEdit: boolean; first?: boolean; last?: boolean }>();
@@ -94,6 +94,7 @@ const menu = computed<MenuEntry[]>(() => [
 
 const blocks = computed<{ key: Text; label: string; placeholder: string }[]>(() => {
   if (props.item.kind === "text") return [{ key: "body", label: "Output", placeholder: "Paste the relevant part of the tool output." }];
+  if (props.item.kind === "note") return [{ key: "body", label: "Text", placeholder: "Write what it shows." }];
   if (props.item.kind !== "http") return [];
   const both = [
     { key: "request" as const, label: "Request", placeholder: "Paste the request" },
@@ -136,7 +137,8 @@ const blocks = computed<{ key: Text; label: string; placeholder: string }[]>(() 
         :key="b.key"
         v-model="text[b.key]"
         :label="b.label"
-        :quiet="item.kind === 'text'"
+        :quiet="item.kind !== 'http'"
+        :prose="item.kind === 'note'"
         :http="item.kind === 'http'"
         :editable="canEdit"
         :placeholder="b.placeholder"

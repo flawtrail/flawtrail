@@ -94,7 +94,7 @@ function evidence(e: NonNullable<Finding["evidence"]>[number], number: number, l
     heading(level, caption),
     e.request && `Request:\n\n${block(e.request, "http")}`,
     e.response && `Response:\n\n${block(e.response, "http")}`,
-    e.text && block(e.text),
+    e.text && (e.kind === "note" ? paragraphs(e.text) : block(e.text)),
     file ? `${e.kind === "image" ? "!" : ""}[${plain(caption)}](${file})` : (e.kind === "image" || e.kind === "file") && `This ${e.kind === "image" ? "picture" : "file"} is only in Flawtrail${e.fileName ? " and in the ZIP" : ""}.`,
   ).trim();
 }

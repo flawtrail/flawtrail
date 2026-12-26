@@ -29,7 +29,7 @@ test("an agent's finding lands in triage and a person accepts it", async ({ page
         system: "METER",
         affected: ["https://meter-api.nordlys.example/graphql"],
         description: "The GraphQL endpoint answers introspection queries without authentication.",
-        evidence: [{ kind: "http", caption: "Introspection query", request: "POST /graphql HTTP/1.1\nHost: meter-api.nordlys.example\n\n{\"query\":\"{__schema{types{name}}}\"}", response: "HTTP/1.1 200 OK\n\n{\"data\":{\"__schema\":{…}}}" }],
+        evidence: [{ kind: "http", caption: "Introspection query", request: "POST /graphql HTTP/1.1\nHost: meter-api.nordlys.example\n\n{\"query\":\"{__schema{types{name}}}\"}", response: "HTTP/1.1 200 OK\n\n{\"data\":{\"__schema\":{…}}}" }, { kind: "note", body: "The schema names 41 types, six of them for staff." }],
       },
     });
     expect(submitted.status(), await submitted.text()).toBeLessThan(300);

@@ -127,7 +127,8 @@ export interface FindingDetail extends FindingSummary {
 }
 export interface EvidenceItem {
   id: string;
-  kind: "image" | "http" | "text" | "file";
+  /** `text` is tool output, `note` is plain text that somebody wrote. */
+  kind: "image" | "http" | "text" | "note" | "file";
   caption: string;
   request: string;
   response: string;
