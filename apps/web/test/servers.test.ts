@@ -258,12 +258,13 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("several web servers and one dat
         if (i % 10 === 5) for (const { pid } of await listeners()) await prisma.$queryRaw`SELECT pg_terminate_backend(${pid}::int)`;
         await wait(20);
       }
-      await until(() => ann.lines().length === 81 && bob.lines().length === 81);
+      // What got lost is noticed at the next sign of life, which can be five seconds away.
+      await until(() => ann.lines().length === 81 && bob.lines().length === 81, 12_000);
       expect(ann.lines()).toEqual(bob.lines());
       await Promise.all([one.flush(room), other.flush(room)]);
       expect(linesOf((await finding()).description)).toEqual(ann.lines());
       error.mockRestore();
-    });
+    }, 20_000);
 
     it("are closed on the other server as soon as somebody is signed out", async () => {
       const [one, other] = await two();

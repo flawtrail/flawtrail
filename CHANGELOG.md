@@ -16,8 +16,18 @@ need something from you, and says so here.
   it stays up to whoever manages the systems.
 - A new role, **Developer**, for people who fix things: they work on what they were asked to fix and
   ask for a retest, but can't accept a risk.
+- **Plain text as evidence.** For what somebody saw, said or tried, when there is no request, output
+  or picture to show. In the report it is set as text, not as code. Agents and Markdown files can
+  add it too.
+- **The Bug bounty plugin can bring in new reports automatically**, for each engagement that you
+  choose: tick it under *Bring them in* or *Bug bounty programme*. They go to triage within 15
+  minutes, where you accept each one. One whose finding you deleted doesn't come back.
+- A programme can have a name of your own in the Bug bounty plugin.
 - *Share with owners* is now called **Share with owners and fixers**, which it always did.
 - Owners see in the activity of a finding who was asked to fix it.
+- Nothing moves on the page of a finding while you read or click: what was found before on the same
+  system comes with the page, and what a plugin shows there has its full height before you scroll
+  to it.
 - With extra scopes under *Settings → Sign-in*, `openid email profile` are still asked for, as the
   field says.
 - For plugins: `flawtrail.findings.get` gives `fixers`, a list of people and groups, instead of

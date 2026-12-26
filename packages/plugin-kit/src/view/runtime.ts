@@ -8,6 +8,7 @@ export const VIEW_RUNTIME = /* js */ String.raw`(() => {
     Object.defineProperty(globalThis, name, { value: undefined, writable: false, configurable: false });
   let port;
   let next = 1;
+  let measure = () => {};
   const waiting = new Map();
   const ask = async (type, data) => {
     await ready;
@@ -35,6 +36,22 @@ export const VIEW_RUNTIME = /* js */ String.raw`(() => {
     const face = await new FontFace("Flawtrail", data, { weight: "100 900" }).load();
     document.fonts.clear();
     document.fonts.add(face);
+    measure();
+  };
+
+  // A screen between other things is as tall as what is in it. The browser doesn't draw a frame that nobody
+  // has scrolled to yet, and a ResizeObserver waits for that: alone, the screen would grow under the pointer.
+  const fit = () => {
+    const root = document.documentElement;
+    let said = 0;
+    measure = () => {
+      const height = Math.ceil(root.getBoundingClientRect().height);
+      if (height !== said) port.postMessage({ type: "height", height: (said = height) });
+    };
+    new ResizeObserver(measure).observe(root);
+    new MutationObserver(measure).observe(root, { subtree: true, childList: true, characterData: true, attributes: true });
+    addEventListener("load", measure, true);
+    measure();
   };
 
   const ready = new Promise((resolve) => {
@@ -54,9 +71,7 @@ export const VIEW_RUNTIME = /* js */ String.raw`(() => {
       };
       theme(e.data.theme);
       page(e.data.page);
-      const height = () => port.postMessage({ type: "height", height: Math.ceil(document.documentElement.getBoundingClientRect().height) });
-      new ResizeObserver(height).observe(document.documentElement);
-      height();
+      if (!e.data.page) fit();
       resolve(e.data.context);
     });
   });

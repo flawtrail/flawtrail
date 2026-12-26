@@ -297,6 +297,9 @@ test("a finding shows its code to the team and its links to the owner, and a mer
     const box = page.frameLocator('iframe[title^="GitHub, from"]');
     const address = box.getByLabel("Link code or a pull request");
     const code = box.getByText("db.query(`SELECT * FROM orders");
+    // As tall as what is in it before anybody scrolls to it: otherwise it grows under the pointer.
+    await expect(address).toBeAttached();
+    await expect.poll(async () => (await page.locator('iframe[title^="GitHub, from"]').boundingBox())!.height).toBeGreaterThan(100);
     await address.fill(`${GITHUB}/acme/portal/blob/main/src/orders.ts#L3-L4`);
     await box.getByRole("button", { name: "Link", exact: true }).click();
     await expect(box.getByRole("button", { name: "src/orders.ts:3-4", exact: true })).toBeVisible();
