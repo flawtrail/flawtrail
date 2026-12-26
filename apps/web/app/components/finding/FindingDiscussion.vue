@@ -28,6 +28,8 @@ const resolved = computed(() => props.threads.filter((t) => t.resolved));
 const shown = computed(() => (showResolved.value ? props.threads : open.value));
 const line = computed(() => inOneLine(shown.value));
 const mixed = computed(() => new Set(shown.value.map((t) => t.visibility)).size > 1);
+/** How what only the team can read looks. A pale tint is lost on a light page, so there it is a line. */
+const INTERNAL = "bg-panel ring-1 ring-inset ring-attention/80 dark:bg-attention-soft/50 dark:ring-0";
 const standsOut = (t: FindingThread) => mixed.value && t.visibility === "internal";
 const newDay = (i: number) => !i || dayKey(line.value[i]!.comment.createdAt) !== dayKey(line.value[i - 1]!.comment.createdAt);
 function dayName(iso: string): string {
@@ -147,7 +149,7 @@ defineExpose({ start });
               </template>
               <PersonAvatar v-else :person="s.comment.author" :size="32" />
             </span>
-            <div :class="['mb-3 min-w-0 flex-1 rounded-lg px-2.5 py-2', standsOut(s.thread) && 'bg-attention-soft/70 dark:bg-attention-soft/50', s.thread.resolved && 'opacity-70']">
+            <div :class="['mb-3 min-w-0 flex-1 rounded-lg px-2.5 py-2', standsOut(s.thread) && INTERNAL, s.thread.resolved && 'opacity-70']">
               <div class="flex items-start gap-2">
                 <p class="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-0.5">
                   <span v-if="s.comment.from" class="text-sm font-semibold text-ink [overflow-wrap:anywhere]">{{ writer(s.comment).name }}</span>
@@ -202,7 +204,7 @@ defineExpose({ start });
 
       <div v-if="canComment" class="relative flex gap-1">
         <span class="relative mt-1 h-fit shrink-0 rounded-full bg-bg ring-4 ring-bg"><PersonAvatar :person="{ name: user?.name ?? '' }" :size="32" /></span>
-        <form :class="['flex min-w-0 flex-1 flex-col gap-2 rounded-lg px-2.5 py-2', writesInternal && 'bg-attention-soft/70 dark:bg-attention-soft/50']" @submit.prevent="send">
+        <form :class="['flex min-w-0 flex-1 flex-col gap-2 rounded-lg px-2.5 py-2', writesInternal && INTERNAL]" @submit.prevent="send">
           <div v-if="draft.quote || draft.field" class="flex items-start gap-2 rounded-md bg-sunken px-2.5 py-1.5 text-xs text-muted">
             <Icon name="quote" :size="13" class="mt-0.5 shrink-0" />
             <span class="min-w-0 flex-1">
