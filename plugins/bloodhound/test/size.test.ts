@@ -46,7 +46,8 @@ it("reads a large domain", { timeout: 100_000 }, async () => {
   const r = await read(files);
   const seconds = (performance.now() - from) / 1000;
   console.info(`${(size / 1e6).toFixed(0)} MB, the largest file ${(largest / 1e6).toFixed(0)} MB, in ${seconds.toFixed(1)} s: ${r.issues.length} findings`);
-  expect(seconds).toBeLessThan(30);
+  // It takes 10 to 18 seconds. A busy machine can take twice as long.
+  expect(seconds).toBeLessThan(45);
 
   expect(byRule(r, "kerberoastable").affected).toHaveLength(USERS / 100);
   expect(byRule(r, "asrep-roastable").affected).toHaveLength(USERS / 1000);
