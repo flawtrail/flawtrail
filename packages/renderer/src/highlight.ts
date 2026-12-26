@@ -1,6 +1,6 @@
 import { h, type VNodeChild } from "vue";
 import type { Element as HastElement, RootContent as HastNode } from "hast";
-import { looksLikeHttp, lowlight } from "./lowlight";
+import { lowlight } from "./lowlight";
 
 // Syntax highlighting as Vue nodes, for reports and for evidence in the app.
 
@@ -19,13 +19,11 @@ function toVNodes(nodes: HastNode[]): VNodeChild[] {
 /** Long dumps stay plain: colouring them costs more than it helps. */
 const MAX_CHARS = 60_000;
 
-/** Code with its syntax coloured. "http" is a raw request or response, also recognised without being named. */
+/** Code with its syntax coloured, as the editor does it: in its language, or else in the one it looks like. "http" is a raw request or response, "plaintext" stays as it is. */
 export function highlightCode(code: string, language: string | null | undefined): VNodeChild[] {
   if (code.length > MAX_CHARS) return [code];
-  const lang = language || (looksLikeHttp(code) ? "http" : "");
-  if (!lang || !lowlight.registered(lang)) return [code];
   try {
-    return toVNodes(lowlight.highlight(lang, code).children);
+    return toVNodes((language && lowlight.registered(language) ? lowlight.highlight(language, code) : lowlight.highlightAuto(code)).children);
   } catch {
     return [code];
   }

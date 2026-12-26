@@ -23,6 +23,13 @@ export const VIEW_RUNTIME = /* js */ String.raw`(() => {
     root.dataset.theme = dark ? "dark" : "light";
     for (const [name, value] of Object.entries(colors)) root.style.setProperty(name, value);
   };
+  // A screen that is a page has its content in the same column as other pages, and its scrollbar at the edge.
+  const page = (p) => {
+    if (!p) return;
+    const root = document.documentElement;
+    root.dataset.frame = "page";
+    for (const name of ["gutter", "width", "top"]) root.style.setProperty("--sk-page-" + name, p[name] + "px");
+  };
   // The page hands over its typeface: a screen can't fetch one.
   const typeface = async (data) => {
     const face = await new FontFace("Flawtrail", data, { weight: "100 900" }).load();
@@ -37,6 +44,7 @@ export const VIEW_RUNTIME = /* js */ String.raw`(() => {
       port = e.ports[0];
       port.onmessage = ({ data }) => {
         if (data.type === "theme") return theme(data.theme);
+        if (data.type === "page") return page(data.page);
         if (data.type === "typeface") return void typeface(data.data).catch(() => undefined);
         const w = waiting.get(data.id);
         if (!w) return;
@@ -45,6 +53,7 @@ export const VIEW_RUNTIME = /* js */ String.raw`(() => {
         else w.resolve(data.value);
       };
       theme(e.data.theme);
+      page(e.data.page);
       const height = () => port.postMessage({ type: "height", height: Math.ceil(document.documentElement.getBoundingClientRect().height) });
       new ResizeObserver(height).observe(document.documentElement);
       height();

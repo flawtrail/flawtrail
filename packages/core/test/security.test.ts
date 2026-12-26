@@ -19,6 +19,7 @@ import {
   fingerprint,
   isOverdue,
   parseCvssVector,
+  reportSubtitle,
   scoreCvss,
   cvssShift,
   severityFromScore,
@@ -120,6 +121,12 @@ describe("roles", () => {
     expect(role("system_owner")).toContain("risk.accept");
     expect(role("agent")).toEqual(expect.arrayContaining(["agent.submit"]));
     expect(role("agent")).not.toContain("findings.write");
+  });
+});
+
+describe("the line under a report's title", () => {
+  it("calls only a pentest a penetration test", () => {
+    expect(["api", "cloud", "code_review", "red_team", "bug_bounty", "retest", "something else"].map(reportSubtitle)).toEqual(["API penetration test", "Cloud configuration penetration test", "Source code review", "Red team", "Bug bounty", "Retest", "something else"]);
   });
 });
 

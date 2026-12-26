@@ -14,7 +14,7 @@ export const THEME_REFERENCE = {
     { name: '<report-flow kind="toc">', description: 'Content split over pages. kind="toc" for the contents; leave it out for the body.' },
     { name: "<report-body />", description: "The report as written. :section=\"sections[0].id\" prints one main section." },
     { name: "<report-rich :content />", description: "Formatted text, such as finding.description." },
-    { name: '<report-code language="http" :content />', description: "Code with its syntax coloured, inside <pre><code class=\"hljs\">. http is a raw request or response; json, xml, bash, sql and the other code block languages work too." },
+    { name: '<report-code language="http" :content />', description: "Code with its syntax coloured, inside <pre><code class=\"hljs\">. http is a raw request or response; json, xml, bash, sql and the other code block languages work too. Left out: the language it looks like. plaintext leaves it as it is." },
     { name: '<span :data-for="entry.id">', description: "Gets the number of the page that heading ends up on." },
   ],
   scope: [

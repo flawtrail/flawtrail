@@ -283,6 +283,11 @@
   margin: calc(var(--d-para) * 2.2) 0;
 }
 
+/* Code is read sign by sign, and copied: no two of them are drawn as one. */
+.sk-doc :is(pre, code, kbd, samp) {
+  font-variant-ligatures: none;
+}
+
 /* Code blocks */
 .sk-prose pre {
   margin: 0 0 var(--d-para);

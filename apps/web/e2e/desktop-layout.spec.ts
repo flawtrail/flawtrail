@@ -25,6 +25,25 @@ for (const width of [1024, 1280, 1440]) {
   });
 }
 
+test("a wide screen is used, and no column is squeezed for it", async ({ page }) => {
+  await page.setViewportSize({ width: 2560, height: 1200 });
+  for (const path of ["engagements", "findings", "systems"]) {
+    await page.goto(`/${path}`);
+    const table = page.locator("main table").first();
+    await expect(table.locator("tr[data-href]").first()).toBeVisible();
+    expect((await table.boundingBox())!.width).toBeGreaterThan(1700);
+  }
+  for (const width of [2560, 1440, 1100]) {
+    await page.setViewportSize({ width, height: 1200 });
+    await page.goto("/engagements");
+    // How far the findings have come is one line: "4 in triage", "Not started".
+    const said = page.locator("main tr[data-href]").getByText(/^(\d+ in (triage|review)|Not started)$/);
+    await expect(said.first()).toBeVisible();
+    for (const box of await said.all().then((all) => Promise.all(all.map((one) => one.boundingBox())))) expect(box!.height).toBeLessThan(24);
+    await expectNoHorizontalOverflow(page);
+  }
+});
+
 test("settings tables reflow as the main sidebar opens and closes", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto("/settings/people");

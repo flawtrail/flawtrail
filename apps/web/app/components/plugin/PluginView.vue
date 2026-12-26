@@ -10,8 +10,10 @@ const props = defineProps<{
   plugin: { id: string; name: string; repository: string };
   view: { id: string; title: string };
   place?: PluginPlace;
-  /** As tall as its content, for a spot between other things. Otherwise it fills the space it is in. */
+  /** As tall as its content, for a spot between other things. Otherwise it fills the space it is in, and scrolls. */
   fit?: boolean;
+  /** The column its content is in, when it is a page. */
+  page?: PluginFrame;
 }>();
 
 const { me, user } = useMe();
@@ -44,7 +46,7 @@ function connect(e: MessageEvent) {
   port.onmessage = ({ data }) => void receive(channel.port1, data);
   const context: ViewContext = { engagementId: props.place?.engagementId ?? null, findingId: props.place?.findingId ?? null, person: { name: user.value?.name ?? "", timeAway: offersAway.value }, language: navigator.language };
   // "*": the frame has no origin to name. The check above made sure it is ours.
-  frame.value.contentWindow.postMessage({ flawtrail: 1, theme: theme(), context }, "*", [channel.port2]);
+  frame.value.contentWindow.postMessage({ flawtrail: 1, theme: theme(), page: props.page, context }, "*", [channel.port2]);
   void sendTypeface();
 }
 
@@ -144,6 +146,7 @@ watch(() => [colorMode.value, look.value, me.value?.display?.contrast], async ()
   port?.postMessage({ type: "theme", theme: theme() });
 });
 watch(() => look.value.typeface, sendTypeface);
+watch(() => props.page, (page) => port?.postMessage({ type: "page", page }));
 </script>
 
 <template>

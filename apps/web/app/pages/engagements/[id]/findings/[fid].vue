@@ -351,9 +351,9 @@ const team = computed(() => engagement.value.team);
       </Menu>
     </div>
 
-    <div class="min-h-0 flex-1 overflow-y-auto lg:grid lg:grid-cols-[minmax(0,1fr)_21.25rem] lg:overflow-hidden">
+    <div class="min-h-0 flex-1 overflow-y-auto lg:grid lg:grid-cols-[minmax(0,1fr)_21.25rem] min-[110rem]:grid-cols-[minmax(0,1fr)_26rem] lg:overflow-hidden">
       <main class="sk-scroll min-w-0 lg:overflow-y-auto">
-        <div class="mx-auto max-w-[50rem] px-5 pb-24 pt-6 sm:px-8 lg:px-6 xl:px-10">
+        <div class="mx-auto max-w-[50rem] min-[110rem]:max-w-[60rem] px-5 pb-24 pt-6 sm:px-8 lg:px-6 xl:px-10">
           <div class="flex flex-wrap items-center gap-2">
             <SeverityBadge :severity="f.severity" variant="solid" :score="f.cvss?.score ?? null" />
             <FindingStateBadge :state="f.state" />

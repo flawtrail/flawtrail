@@ -21,6 +21,11 @@ export const ENGAGEMENT_TYPE_META: Record<EngagementType, { label: string; icon:
   bug_bounty: { label: "Bug bounty", icon: "target", codePrefix: "BB" },
   retest: { label: "Retest", icon: "rotate-ccw", codePrefix: "RE" },
 };
+/** What stands under the title of a report until somebody writes something else. */
+export function reportSubtitle(type: string): string {
+  const meta = ENGAGEMENT_TYPE_META[type as EngagementType];
+  return meta?.codePrefix === "PT" ? `${meta.label} penetration test` : (meta?.label ?? type);
+}
 
 export const ENGAGEMENT_STATUSES = ["planned", "active", "reporting", "delivered", "closed", "cancelled"] as const;
 export type EngagementStatus = (typeof ENGAGEMENT_STATUSES)[number];

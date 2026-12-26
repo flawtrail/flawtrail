@@ -630,7 +630,9 @@ Errors from these calls have a `code`: `forbidden`, `not_found`, `invalid`,
 
 For what panels can't show. `views/<id>.html` is the page's content,
 `<id>.ts` its script and `<id>.css` its style. `place` is `sidebar`,
-`engagement` (a tab) or `finding` (beside the finding).
+`engagement` (a tab) or `finding` (beside the finding). The first two are pages:
+their content is in the same column as on Flawtrail's own pages, up to 1,920
+pixels wide on a large screen, so leave the width and the sides of `body` alone.
 
 Plain HTML already looks like Flawtrail, in light and dark. Use these for the
 rest: `.row`, `.stack`, `.muted`, `.error`, `.success`, `button.primary`, and

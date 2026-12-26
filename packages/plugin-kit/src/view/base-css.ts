@@ -2,8 +2,11 @@
 // any classes. Colours come from the page around the frame, so they follow
 // light and dark. Text rather than a file, so every bundler carries it along.
 export const VIEW_CSS = /* css */ String.raw`*, *::before, *::after { box-sizing: border-box; }
+* { scrollbar-width: thin; scrollbar-color: var(--sk-line-strong) transparent; }
 [hidden] { display: none !important; }
 html { height: auto; background: transparent; }
+@media (pointer: fine) { html[data-frame="page"] { scrollbar-gutter: stable; } }
+html[data-frame="page"] body { max-width: var(--sk-page-width); margin: 0 auto; padding: calc(var(--sk-page-top) + 1px) var(--sk-page-gutter) 48px; }
 body { margin: 0; padding: 1px; background: transparent; color: var(--sk-ink); font: 13.5px/1.55 "Flawtrail", system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; }
 h1, h2, h3 { margin: 0 0 8px; line-height: 1.3; letter-spacing: -0.015em; }
 h1 { font-size: 20px; }

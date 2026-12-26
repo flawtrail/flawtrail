@@ -4,6 +4,20 @@ What changes for people who use or run Flawtrail. Versions follow
 [semantic versioning](https://semver.org); until 1.0, a new minor version can
 need something from you, and says so here.
 
+## Unreleased
+
+- **Wide screens are used.** Lists, the dashboard, insights and the screens of plugins grow with
+  the window, up to 1,920 pixels. Text and forms keep a width that is good to read.
+- **Code in a report is coloured the way it is in the editor**, in the PDF and in Word too, also
+  when nobody chose a language. *Automatic* recognises HTTP, shell commands, JSON, SQL and other
+  common ones, and leaves the output of a scanner alone. *Plain text* turns the colours off.
+- `://` and other signs in code and addresses are drawn as they are written, never joined.
+- The screen of a plugin scrolls at the edge of the window, with the same thin scrollbar as other
+  pages.
+- In the list of engagements, how far the findings have come stays on one line.
+- A report on a code review, a red team, a bug bounty or a retest is no longer called a penetration
+  test on its cover. What you wrote as the subtitle yourself stays.
+
 ## 0.1.0-beta.8
 
 - When you [connect an AI tool](docs/AGENTS.md#sign-in-from-your-tool) by signing in, you can let

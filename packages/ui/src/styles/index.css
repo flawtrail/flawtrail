@@ -310,6 +310,10 @@ html[data-contrast="high"] .sk-input:not(:focus, :focus-within, [aria-invalid="t
     font-size: var(--text-base);
     line-height: var(--text-base--line-height);
   }
+  /* Addresses, ids and code are read sign by sign: no two of them are drawn as one. */
+  :is(code, pre, kbd, samp, .font-mono) {
+    font-variant-ligatures: none;
+  }
   ::selection {
     background: color-mix(in srgb, var(--sk-accent) 22%, transparent);
   }

@@ -104,6 +104,32 @@ test("the example plugin on a finding, in the palette and in the sidebar", async
   }
 });
 
+test("a screen is in the column of the page, and scrolls at the edge of the window", async ({ page, isMobile }) => {
+  const id = "e2e-column";
+  const html = `<table id="long"><tr><td>One</td></tr></table><div style="height: 3000px"></div><p>The end</p>`;
+  await installFile(admin, pluginFile({ id, views: [{ id: "long", title: "Long", icon: "puzzle", place: "sidebar" }] }, "{}", { long: { html, script: "", css: "body { padding-bottom: 5px; }" } }));
+  try {
+    await page.goto(`/plugins/${id}/long`);
+    const screen = page.frameLocator("iframe"), frame = page.locator("iframe");
+    for (const width of isMobile ? [390] : [2560, 1280, 700]) {
+      await page.setViewportSize({ width, height: 800 });
+      await expect(async () => {
+        const [heading, around, inside] = await Promise.all([page.getByRole("heading", { name: "Long", level: 1 }).boundingBox(), frame.boundingBox(), screen.locator("#long").boundingBox()]);
+        expect(Math.abs(inside!.x - heading!.x)).toBeLessThanOrEqual(1.5);
+        expect(inside!.width).toBeGreaterThan(Math.min(around!.width, 1920) - 90);
+        expect(around!.x + around!.width).toBeCloseTo(width, 0);
+      }).toPass({ timeout: 5000 });
+    }
+    await expect(screen.locator("html")).toHaveCSS("scrollbar-width", "thin");
+    await screen.getByText("The end").scrollIntoViewIfNeeded();
+    await expect(screen.getByText("The end")).toBeInViewport();
+    // The heading stays, since only the screen scrolls.
+    await expect(page.getByRole("heading", { name: "Long", level: 1 })).toBeInViewport();
+  } finally {
+    await remove(admin, id);
+  }
+});
+
 test("a screen can't get out of its frame", async ({ page, problems }) => {
   const got: string[] = [];
   const outside = createServer((req, res) => {

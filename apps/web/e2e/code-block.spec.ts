@@ -27,3 +27,32 @@ test("a code block with an HTTP request is coloured", async ({ page, playwright,
     await admin.dispose();
   }
 });
+
+test("code in no language is coloured in the report as it is in the editor", async ({ page, playwright, baseURL, isMobile }) => {
+  const admin = await apiAs(playwright, baseURL!, "admin");
+  const engagementId = (await engagementIds(admin))["PT-26-016"]!;
+  const code = `TOKEN=$(curl -s "https://shop.example/login" | jq -r .token) # ${Date.now()}`;
+  const steps = { type: "doc", content: [{ type: "codeBlock", attrs: { language: null }, content: [{ type: "text", text: code }] }] };
+  const made = await admin.post(`/api/engagements/${engagementId}/findings`, { data: { title: `Code in no language ${Date.now()}`, severity: "low", draft: { cvssVector: "", cwe: "", owasp: "", references: [], checks: [], description: null, impact: null, recommendation: null, steps } } });
+  const { id } = (await made.json()) as { id: string };
+  try {
+    await page.goto(`/engagements/${engagementId}/findings/${id}`);
+    const editor = page.locator('.ProseMirror[aria-label="Steps to reproduce"]');
+    await expect(editor.locator("pre .hljs-string").first()).toHaveText('"https://shop.example/login"');
+    await expect(editor.getByLabel("Language").locator("option:checked")).toHaveText("Automatic");
+    const parts = (els: Element[]) => els.map((e) => [e.className, e.textContent]);
+    const written = await editor.locator("pre [class^=hljs-]").evaluateAll(parts);
+
+    // The pages show beside the editor, which a phone has no room for.
+    if (isMobile) return;
+    await page.goto(`/engagements/${engagementId}/report`);
+    const printed = page.locator(".sk-preview-pages .sk-page:visible pre", { hasText: code });
+    await expect(printed).toHaveCount(1);
+    expect(await printed.locator("[class^=hljs-]").evaluateAll(parts)).toEqual(written);
+    // :// is printed as it was written.
+    await expect(printed.locator("code")).toHaveCSS("font-variant-ligatures", "none");
+  } finally {
+    await admin.delete(`/api/findings/${id}`);
+    await admin.dispose();
+  }
+});

@@ -245,7 +245,7 @@ const lastSeen = (u: Person) => u.lastSeenAt ?? u.lastLoginAt;
             <p v-if="u.someCustomers" class="text-xs text-muted">{{ u.worksFor.length ? `Works for ${plural(u.worksFor.length, "customer")}` : "Works for no customer yet" }}</p>
           </td>
           <td class="hidden text-right tabular-nums text-ink-2 @[44rem]/page:table-cell">{{ u.engagements || "" }}<span v-if="!u.engagements" class="text-faint">—</span></td>
-          <td class="hidden text-right text-xs tabular-nums text-muted @[44rem]/page:table-cell">{{ u.systems ? plural(u.systems, "system") : "" }}<span v-if="!u.systems" class="text-faint">—</span></td>
+          <td class="hidden whitespace-nowrap text-right text-xs tabular-nums text-muted @[44rem]/page:table-cell">{{ u.systems ? plural(u.systems, "system") : "" }}<span v-if="!u.systems" class="text-faint">—</span></td>
           <td class="hidden text-xs text-muted @[56rem]/page:table-cell">{{ signsInWith(u) }}</td>
           <td class="hidden text-right text-xs tabular-nums text-muted @[32rem]/page:table-cell">{{ lastSeen(u) ? timeAgo(lastSeen(u)) : "Never" }}</td>
         </tr>

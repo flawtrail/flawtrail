@@ -10,6 +10,7 @@ import {
   type CvssVersion,
   type DocNode,
   type DocumentMeta,
+  reportSubtitle,
   type EngagementType,
   type MemberRole,
   type RemediationStatus,
@@ -171,7 +172,7 @@ export async function loadReportSource(prisma: PrismaClient | Prisma.Transaction
   const final = opts.final ?? false;
   const meta = defaultMeta({
     title: e.title,
-    subtitle: e.subtitle || `${typeLabel} penetration test`,
+    subtitle: e.subtitle || reportSubtitle(e.type),
     reference: e.code,
     versionLabel: e.versionLabel,
     customer: e.customer?.name ?? "",

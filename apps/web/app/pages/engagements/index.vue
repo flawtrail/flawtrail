@@ -174,7 +174,7 @@ const go = (e: Row) => navigateTo(`/engagements/${e.id}`);
                 <span v-if="e.lead" class="hidden truncate text-xs text-muted 2xl:inline">{{ e.lead.name }}</span>
               </div>
             </td>
-            <td class="hidden sm:table-cell">
+            <td class="hidden whitespace-nowrap sm:table-cell">
               <SeverityBar v-if="e.findings.total" :counts="e.findings.severity" />
               <span v-else class="text-xs text-faint">{{ e.status === "planned" ? "Not started" : "No findings yet" }}</span>
               <p v-if="e.view === 'full' && (e.findings.triage || e.findings.inReview)" class="mt-1.5 flex gap-3 text-xs">

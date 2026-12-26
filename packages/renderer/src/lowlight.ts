@@ -1,5 +1,6 @@
 import type { Element, ElementContent, Root } from "hast";
 import { common, createLowlight } from "lowlight";
+import { detectLanguage } from "./detect";
 
 // One highlighter shared by the editor (CodeBlockLowlight) and the renderer,
 // so code looks the same while typing and in print.
@@ -7,11 +8,6 @@ const base = createLowlight(common);
 
 const span = (cls: string, value: string): Element => ({ type: "element", tagName: "span", properties: { className: [`hljs-${cls}`] }, children: [{ type: "text", value }] });
 const plain = (value: string): ElementContent => ({ type: "text", value });
-
-/** Whether the text starts like a raw HTTP request or response. */
-export function looksLikeHttp(code: string): boolean {
-  return /^(?:[A-Z]{3,10} \S+ HTTP\/\d(?:\.\d)?|HTTP\/\d(?:\.\d)? \d{3}\b)/.test(code.slice(0, 8000).trimStart());
-}
 
 /** The language of a message's body, from its Content-Type or else its first character. */
 function bodyLanguage(head: string, body: string): string | null {
@@ -47,16 +43,20 @@ function highlightHttp(raw: string): Root {
   return { type: "root", children: out };
 }
 
+const highlight: typeof base.highlight = (language, value, options) => (language === "http" ? highlightHttp(value) : base.highlight(language, value, options));
+
 export const lowlight: typeof base = {
   ...base,
-  highlight: (language, value, options) => (language === "http" ? highlightHttp(value) : base.highlight(language, value, options)),
-  highlightAuto: (value, options) => (looksLikeHttp(value) ? highlightHttp(value) : base.highlightAuto(value, options)),
+  highlight,
+  /** The editor and the report both come here for code in no language, or in one that isn't known here. */
+  highlightAuto: (value, options) => highlight(detectLanguage(value) ?? "plaintext", value, options),
   listLanguages: () => [...base.listLanguages(), "http"],
   registered: (name) => name === "http" || base.registered(name),
 };
 
 export const CODE_LANGUAGES: { value: string; label: string }[] = [
-  { value: "", label: "Plain text" },
+  { value: "", label: "Automatic" },
+  { value: "plaintext", label: "Plain text" },
   ...[
     ["bash", "Bash"],
     ["c", "C"],

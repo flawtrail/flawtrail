@@ -72,7 +72,8 @@ There is no JavaScript, `v-html`, event handler or remote URL in a theme.
   prints one main section.
 - `<report-rich :content="finding.description" />` prints formatted text.
 - `<report-code language="http" :content="e.request" />` colours code. Put it in
-  `<pre><code class="hljs">`.
+  `<pre><code class="hljs">`. Leave `language` out and it takes the one the code looks like;
+  `plaintext` leaves it as it is.
 - Any element with `:data-for="entry.id"` receives the number of the page
   that heading ends up on.
 - Report components (`<severity-summary />`, your own components) work too.

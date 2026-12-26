@@ -264,7 +264,7 @@ const cell =
       </article>
     </div>
     <div v-else class="sk-scroll min-h-0 flex-1 overflow-y-auto">
-      <div class="mx-auto max-w-[1120px] px-4 pb-20 pt-5 sm:px-8 sm:pt-7 lg:px-10">
+      <div class="mx-auto max-w-[80rem] px-4 pb-20 pt-5 sm:px-8 sm:pt-7 lg:px-10">
         <div class="mb-6 grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
           <TextField v-model="name" label="Name" :error="name.trim() ? null : 'Give the checklist a name.'" />
           <TextField v-model="description" label="Description" placeholder="What it covers and when to use it" />

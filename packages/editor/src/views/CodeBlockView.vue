@@ -6,7 +6,7 @@ import { CODE_LANGUAGES } from "@flawtrail/renderer/lowlight";
 const props = defineProps(nodeViewProps);
 const lang = computed(() => String(props.node.attrs.language ?? ""));
 // Pasted and imported code often names its language by an alias.
-const ALIASES: Record<string, string> = { html: "xml", svg: "xml", js: "javascript", ts: "typescript", sh: "bash", shell: "bash", py: "python", rb: "ruby", yml: "yaml", md: "markdown", cs: "csharp", "c++": "cpp" };
+const ALIASES: Record<string, string> = { html: "xml", svg: "xml", js: "javascript", ts: "typescript", sh: "bash", shell: "bash", console: "bash", py: "python", rb: "ruby", yml: "yaml", md: "markdown", cs: "csharp", "c++": "cpp", text: "plaintext", txt: "plaintext" };
 const chosen = computed(() => ALIASES[lang.value] ?? lang.value);
 </script>
 
