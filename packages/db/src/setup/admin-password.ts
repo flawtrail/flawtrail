@@ -35,9 +35,9 @@ await run(prisma, async () => {
   // away is a choice of its own: they may have lost only the password.
   const removing = !!person.totpSince && values["remove-second-step"];
   const secondStep = removing
-    ? [`Their second step is gone. ${org?.twoFactorRequired ? "Flawtrail asks them to set up a new one." : "They can set up a new one under Your account."}`]
+    ? [`The second step is gone. ${org?.twoFactorRequired ? "Flawtrail asks you to set up a new one." : "You can set up a new one under Your account."}`]
     : person.totpSince
-      ? ["They also need a code from their authenticator app, or a recovery code.", "Without either, run this again with --remove-second-step."]
+      ? ["You also need a code from your authenticator app, or a recovery code.", "Without either, run this again with --remove-second-step."]
       : [];
   const password = oneTimePassword();
   const passwordHash = await hashPassword(password);
@@ -55,5 +55,5 @@ await run(prisma, async () => {
       : []),
     prisma.activityEvent.create({ data: { action: "made_password", entityType: "user", entityId: person.id, metadata: { name: person.name, server: true, ...(passwordsOff && { passwordLogin: true }) } } }),
   ]);
-  console.log(`\n${boxed([`New one-time password for ${person.email}:`, "", password, "", "It works until they choose their own, right after signing in.", ...secondStep, ...(passwordsOff ? ["Password sign-in is on again (Settings → Sign-in)."] : [])])}\n`);
+  console.log(`\n${boxed([`New one-time password for ${person.email}:`, "", password, "", "It works until you choose your own, right after signing in.", ...secondStep, ...(passwordsOff ? ["Password sign-in is on again (Settings → Sign-in)."] : [])])}\n`);
 });
