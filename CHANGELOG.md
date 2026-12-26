@@ -4,7 +4,7 @@ What changes for people who use or run Flawtrail. Versions follow
 [semantic versioning](https://semver.org); until 1.0, a new minor version can
 need something from you, and says so here.
 
-## Unreleased
+## 0.1.0-beta.10
 
 - **Groups.** *Settings → Groups* puts people together, such as the developers of a system. A group
   can own a system, be technical on it, and be asked to fix a finding, and everybody in it sees what
@@ -21,7 +21,8 @@ need something from you, and says so here.
   add it too.
 - **The Bug bounty plugin can bring in new reports automatically**, for each engagement that you
   choose: tick it under *Bring them in* or *Bug bounty programme*. They go to triage within 15
-  minutes, where you accept each one. One whose finding you deleted doesn't come back.
+  minutes, where you accept each one. One whose finding you deleted doesn't come back. If you have
+  the plugin already, update it under *Settings → Plugins* first.
 - A programme can have a name of your own in the Bug bounty plugin.
 - *Share with owners* is now called **Share with owners and fixers**, which it always did.
 - Owners see in the activity of a finding who was asked to fix it.
