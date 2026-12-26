@@ -89,7 +89,7 @@ const lang = computed(() => (f.value.engagement.language === "nb" ? "nb" : "en")
             v-model="tab"
             list-class="px-0!"
             :tabs="[
-              { label: 'Discussion', value: 'discussion', count: threads.filter((t) => !t.resolved).length },
+              { label: 'Discussion', value: 'discussion', count: inOneLine(threads.filter((t) => !t.resolved)).length },
               { label: 'Activity', value: 'activity' },
             ]"
           />

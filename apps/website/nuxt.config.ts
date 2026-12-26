@@ -40,7 +40,7 @@ export default defineNuxtConfig({
     { path: `${app}/components`, pathPrefix: false, pattern: ["sec/*.vue", "finding/{FindingRemediationPanel,FindingRetestList,FindingDiscussion,FindingContents,FindingProofBox,FindingSearchPicker,FindingEvidenceItem,FindingEvidenceText,FindingEvidenceAdd,HttpMessage}.*", "engagement/{EngTriagePreview,EngEvidence,EngDocText}.vue", "home/HomePosture.vue", "app/{LinkButton,FjordLandscape}.vue"] },
     { path: here("../../packages/ui/src/components"), pathPrefix: false, ignore: ["**/MenuItems.vue"] },
   ],
-  imports: { dirs: [`${app}/composables/{useApi,useBrand,useMe,usePictureEditor,useStripHttp,useWorkspace}.ts`, `${app}/utils/{evidence-picture,finding-types,format,proof,sec,upload}.ts`], presets: [{ from: "@flawtrail/ui", imports: ["toast"] }] },
+  imports: { dirs: [`${app}/composables/{useApi,useBrand,useMe,usePictureEditor,useStripHttp,useWorkspace}.ts`, `${app}/utils/{discussion,evidence-picture,finding-types,format,proof,sec,upload}.ts`], presets: [{ from: "@flawtrail/ui", imports: ["toast"] }] },
   css: [here("./app/assets/css/site.css")],
   build: { transpile: ["@ark-ui/vue"] },
   colorMode: { classSuffix: "", preference: "system", fallback: "light", storageKey: "color-mode" },

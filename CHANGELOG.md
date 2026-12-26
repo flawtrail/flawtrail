@@ -6,6 +6,9 @@ need something from you, and says so here.
 
 ## Unreleased
 
+- **The discussion of a finding is one line**, by day, through everything that was said. Where some
+  comments are for the team and others are shared with the system owners, the internal ones are
+  highlighted and say so. An answer that comes later says what it answers.
 - **Wide screens are used.** Lists, the dashboard, insights and the screens of plugins grow with
   the window, up to 1,920 pixels. Text and forms keep a width that is good to read.
 - **Code in a report is coloured the way it is in the editor**, in the PDF and in Word too, also

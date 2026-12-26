@@ -83,7 +83,7 @@ provideEditorEnv({
 
 // ── Threads and activity ────────────────────────────────────────────
 const threads = computed(() => threadData.value?.items ?? []);
-const openThreads = computed(() => threads.value.filter((t) => !t.resolved).length);
+const openComments = computed(() => inOneLine(threads.value.filter((t) => !t.resolved)).length);
 const threadsOn = (field: string) => threads.value.filter((t) => !t.resolved && t.field === field).length;
 function showThreads(field: string) {
   tab.value = "discussion";
@@ -404,7 +404,7 @@ const team = computed(() => engagement.value.team);
               v-model="tab"
               list-class="px-0!"
               :tabs="[
-                { label: 'Discussion', value: 'discussion', count: openThreads },
+                { label: 'Discussion', value: 'discussion', count: openComments },
                 { label: 'Activity', value: 'activity' },
               ]"
             />

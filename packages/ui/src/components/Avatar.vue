@@ -4,7 +4,9 @@ import { computed } from "vue";
 const props = withDefaults(defineProps<{ name: string; color?: string; size?: number; ring?: boolean }>(), { size: 22 });
 const PALETTE = ["#4270b6", "#30806e", "#a55438", "#7351bd", "#b04266", "#346199", "#86672c", "#575ab9", "#924e90", "#367268"];
 const initials = computed(() => {
-  const parts = props.name.trim().split(/\s+/).filter(Boolean);
+  const words = props.name.trim().split(/\s+/).filter(Boolean);
+  // A user name is one word, often with its parts joined: mira-triage, mira.berg.
+  const parts = words.length > 1 ? words : props.name.split(/[\s._-]+/).filter(Boolean);
   if (!parts.length) return "?";
   return ((parts[0]![0] ?? "") + (parts.length > 1 ? (parts[parts.length - 1]![0] ?? "") : "")).toUpperCase();
 });
