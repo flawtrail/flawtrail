@@ -176,6 +176,7 @@ test.describe("as a system owner", () => {
     await page.keyboard.press("Enter");
     await expect(page.getByRole("menuitem", { name: "PDF" })).toBeVisible();
     await page.keyboard.press("w");
+    await expect(page.getByRole("menuitem", { name: /^Word/ })).toHaveAttribute("data-highlighted");
     await page.keyboard.press("Enter");
     const file = await download;
     expect(file.suggestedFilename()).toMatch(/\.docx$/);

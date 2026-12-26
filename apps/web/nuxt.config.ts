@@ -85,6 +85,8 @@ export default defineNuxtConfig({
     // API are packed by the proxy in front, if at all (docs/OPERATIONS.md).
     compressPublicAssets: { gzip: true, brotli: true },
     rollupConfig: { plugins: [serverAddress] },
+    // Written into the build, so it can't be switched on in a finished app (server/utils/rate-limit.ts).
+    replace: { "process.env.FLAWTRAIL_TEST_BUILD": JSON.stringify(process.env.FLAWTRAIL_TEST_BUILD ?? "") },
     // The official plugins travel with the server (pnpm --filter @flawtrail/plugins build).
     serverAssets: [{ baseName: "plugins", dir: fileURLToPath(new URL("../../plugins/dist", import.meta.url)) }],
     // Read by the PDF reader when a page needs them (app/utils/design-files.ts).

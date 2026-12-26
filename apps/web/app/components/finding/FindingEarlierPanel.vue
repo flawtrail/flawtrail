@@ -9,14 +9,11 @@ import type { FindingDetail, SimilarFinding } from "~/utils/finding-types";
 const props = defineProps<{ finding: FindingDetail }>();
 const emit = defineEmits<{ changed: [] }>();
 
-const items = ref<SimilarFinding[]>([]);
-const load = async () => {
-  const id = props.finding.id;
-  const r = await $fetch<{ items: SimilarFinding[] }>(`/api/findings/${id}/similar`).catch(() => null);
-  if (r && id === props.finding.id) items.value = r.items;
-};
-onMounted(load);
-watchDebounced(() => [props.finding.title, props.finding.cwe, props.finding.system?.id].join("\n"), load, { debounce: 600 });
+// It comes with the page. Fetched afterwards, it pushed what is below it down just
+// as somebody pressed a button there.
+const { data, refresh } = useLazyFetch<{ items: SimilarFinding[] }>(() => `/api/findings/${props.finding.id}/similar`, { key: `finding-similar-${props.finding.id}` });
+const items = computed(() => data.value?.items ?? []);
+watchDebounced(() => [props.finding.title, props.finding.cwe, props.finding.system?.id].join("\n"), () => refresh(), { debounce: 600 });
 
 const written = computed(() => writtenParts(props.finding));
 const fits = (f: SimilarFinding) => props.finding.access.canEdit && f.parts.some((k) => !written.value.includes(k));

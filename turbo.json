@@ -27,6 +27,7 @@
     },
     "@flawtrail/web#build": {
       "dependsOn": ["^build", "@flawtrail/plugins#build"],
+      "env": ["FLAWTRAIL_TEST_BUILD"],
       "outputs": [".output/**"]
     },
     "@flawtrail/web#dev": {

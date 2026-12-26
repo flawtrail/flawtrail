@@ -10,8 +10,10 @@ import type { H3Event } from "h3";
 // database anyway, and a limit that disappears when it is under pressure is none.
 
 // The dev server allows ten times as many attempts, so repeated end-to-end
-// runs don't lock the seeded accounts out. Production limits are unchanged.
-const DEV_FACTOR = import.meta.dev ? 10 : 1;
+// runs don't lock the seeded accounts out. So does an app that was built for
+// the browser tests. That is decided while it is built (nuxt.config.ts): nothing
+// that is set when a finished app starts changes its limits.
+const DEV_FACTOR = import.meta.dev || process.env.FLAWTRAIL_TEST_BUILD === "1" ? 10 : 1;
 const SWEEP_MS = 60_000;
 let lastSweep = 0;
 

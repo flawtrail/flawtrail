@@ -63,7 +63,8 @@ jobs:
       - name: Known security holes in dependencies
         run: pnpm audit
 
-  # One after the other they take most of an hour, so four machines share them.
+  # In the finished app, as people install it: that is twice as fast as the development
+  # server, and as steady as the machine allows. Four machines share them.
   browser:
     name: Browser tests, ${{ matrix.part }} of 4
     if: inputs.browser
@@ -72,6 +73,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix: { part: [1, 2, 3, 4] }
+    # Lets the tests sign in as often as they need to (apps/web/nuxt.config.ts).
+    env: { FLAWTRAIL_TEST_BUILD: 1 }
     services:
       postgres:
         image: postgres:19-alpine
@@ -104,11 +107,20 @@ jobs:
       - run: pnpm db:seed
       - name: Start Flawtrail
         run: |
-          pnpm dev > flawtrail.log 2>&1 &
-          timeout 180 sh -c 'until curl -fs http://localhost:3000/api/health; do sleep 2; done'
+          pnpm start > flawtrail.log 2>&1 &
+          timeout 300 sh -c 'until curl -fs http://localhost:3000/api/health; do sleep 2; done'
       - run: pnpm test:e2e --shard=${{ matrix.part }}/4
         env: { E2E_CHANNEL: chrome }
-      - if: failure()
+      # Also when a test only passed on its second try. Those point at something, too.
+      - id: tripped
+        name: Whether anything went wrong
+        if: always()
+        run: |
+          if ls -d apps/web/test-results/*/ 2> /dev/null; then
+            echo "yes=1" >> "$GITHUB_OUTPUT"
+            echo "::warning title=A browser test went wrong::What the page looked like is in what-went-wrong-${{ matrix.part }}, also when the second try passed."
+          fi
+      - if: always() && steps.tripped.outputs.yes
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: what-went-wrong-${{ matrix.part }}

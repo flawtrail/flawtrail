@@ -67,6 +67,8 @@ test("says when a problem that was fixed is back, and fills only what is empty",
   await page.goto(`/engagements/${ids["PT-26-016"]}/findings/${id}`);
   const before = page.getByRole("region", { name: "Found before" });
   await expect(before).toContainText(/Fixed \d+ \w+ \d{4}, and here again/);
+  // Part of the page from the start, so nothing below it moves while someone reaches for a button.
+  expect(await (await page.request.get(page.url())).text()).toContain("Found before");
   await before.getByRole("listitem").filter({ hasText: earlier.title }).getByRole("button", { name: "Use its text" }).click();
   await expect(page.getByText("Filled in the impact and recommendation")).toBeVisible();
   // In the open editor, without loading the page again.
