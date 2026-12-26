@@ -4,6 +4,21 @@ What changes for people who use or run Flawtrail. Versions follow
 [semantic versioning](https://semver.org); until 1.0, a new minor version can
 need something from you, and says so here.
 
+## 0.1.0-beta.8
+
+- When you [connect an AI tool](docs/AGENTS.md#sign-in-from-your-tool) by signing in, you can let
+  it in to **all of Flawtrail**: every engagement you can write in, now and later. Or only to those
+  you choose, as before. What you have connected already stays as it is.
+- A tool that you let in to all of Flawtrail can **make engagements** when you ask it to, if you
+  plan them yourself. You lead them, and it can't change them afterwards.
+- Agents send **screenshots, PDFs and scanner exports** straight from the computer they run on,
+  with a command that works for ten minutes. Before, a model had to write out the whole picture,
+  and couldn't send a PDF.
+- Connecting a tool to a new installation no longer stops because there is no engagement yet.
+- Engagements that are made at the same moment no longer get the same code.
+- The page for a one-time password speaks to whoever is signing in.
+- A dialog stays whole until it has faded out.
+
 ## 0.1.0-beta.7
 
 - A new report theme, **Flawtrail**. Its cover is the logo with a dot for every finding: red
