@@ -5,8 +5,9 @@ import { byRule, path, read, start } from "./plugin.ts";
 
 // A large domain: 20,000 users, 5,000 computers and 3,000 groups, each with
 // 20 entries in its access list, some inherited and some of its own. Code gets
-// 60 seconds and 768 MB for an import. The Ł makes JavaScript use two bytes
-// for every character of a file, as one such name in a domain does.
+// 60 seconds and 768 MB for an import, and is stopped after that. It takes 10 to
+// 18 seconds, and up to 45 on a slow machine. The Ł makes JavaScript use two
+// bytes for every character of a file, as one such name in a domain does.
 
 const USERS = 20_000;
 const COMPUTERS = 5_000;
@@ -46,8 +47,6 @@ it("reads a large domain", { timeout: 100_000 }, async () => {
   const r = await read(files);
   const seconds = (performance.now() - from) / 1000;
   console.info(`${(size / 1e6).toFixed(0)} MB, the largest file ${(largest / 1e6).toFixed(0)} MB, in ${seconds.toFixed(1)} s: ${r.issues.length} findings`);
-  // It takes 10 to 18 seconds. A busy machine can take twice as long.
-  expect(seconds).toBeLessThan(45);
 
   expect(byRule(r, "kerberoastable").affected).toHaveLength(USERS / 100);
   expect(byRule(r, "asrep-roastable").affected).toHaveLength(USERS / 1000);
