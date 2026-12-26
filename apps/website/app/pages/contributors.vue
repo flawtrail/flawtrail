@@ -20,6 +20,7 @@ usePage({
   title: "Contributors: everybody who helped",
   description: `The people who made ${SITE.name} better, with code, plugins, report themes, guides and bug reports. And what you can do to stand beside them.`,
   name: "Contributors",
+  people,
 });
 </script>
 
