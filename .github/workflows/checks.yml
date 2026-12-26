@@ -111,12 +111,12 @@ jobs:
           timeout 300 sh -c 'until curl -fs http://localhost:3000/api/health; do sleep 2; done'
       - run: pnpm test:e2e --shard=${{ matrix.part }}/4
         env: { E2E_CHANNEL: chrome }
-      # Also when a test only passed on its second try. Those point at something, too.
+      # Also when a test only passed on its second try: a recording is kept of each try that failed.
       - id: tripped
         name: Whether anything went wrong
         if: always()
         run: |
-          if ls -d apps/web/test-results/*/ 2> /dev/null; then
+          if ls apps/web/test-results/*/trace.zip 2> /dev/null; then
             echo "yes=1" >> "$GITHUB_OUTPUT"
             echo "::warning title=A browser test went wrong::What the page looked like is in what-went-wrong-${{ matrix.part }}, also when the second try passed."
           fi
