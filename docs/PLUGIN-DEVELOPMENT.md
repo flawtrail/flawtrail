@@ -460,6 +460,10 @@ Where no program can send it, answer with `byHand: { copy: "text", open: "https:
 button then copies that field and opens the page to paste it on, and Flawtrail asks whether it
 was sent. After a yes the tool runs, to remember that it was.
 
+Pictures and files often have to be added by hand too. Give their ids in `files`, from
+`evidence.list()` of the finding the tool is about, and the window shows each one with *Copy* and
+*Save*. It needs `read:evidence`. A field that holds nothing but those ids isn't shown beside them.
+
 **A button for it.** One that answers `{ review: { tool: "comment",
 input: { finding } } }` opens that window with your text in it, and so does
 `flawtrail.review()` in a screen. `flawtrail.requests.list()` has what agents asked for, and

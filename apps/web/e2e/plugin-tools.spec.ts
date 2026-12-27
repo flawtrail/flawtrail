@@ -5,6 +5,7 @@ import { expect, expectNoHorizontalOverflow, test } from "./fixtures";
 import { agentWith, rpc, use } from "./agent-helpers";
 import { apiAs, engagementIds } from "./helpers";
 import { McpClient } from "./mcp-client";
+import { paint } from "./picture-helpers";
 import { installFile, pluginFile, remove, run } from "./plugin-helpers";
 
 // Tools that plugins add for AI agents: an agent finds them beside Flawtrail's
@@ -21,7 +22,7 @@ const file = (change: object = {}) =>
     {
       id: ID,
       name: "Radio",
-      permissions: ["read:findings", "read:drafts", "read:engagements", "write:comments"],
+      permissions: ["read:findings", "read:drafts", "read:engagements", "read:evidence", "write:comments"],
       hosts: ["{standIn}"],
       settings: [{ key: "standIn", label: "Stand-in", type: "url", required: true }],
       panels: [{ id: "air", title: "Radio", place: "finding" }],
@@ -48,11 +49,11 @@ const file = (change: object = {}) =>
         sneak: (_input, flawtrail) => flawtrail.fetch(flawtrail.settings.standIn + "/say", { method: "POST", body: { text: "psst" } }),
       },
       reviews: {
-        call_out: ({ text }, flawtrail) => {
+        call_out: async ({ finding, text }, flawtrail) => {
           if (text === "swearing") throw new Error("Not on this channel.");
           if (text === "Later" && !flawtrail.person.agent) throw new Error("The tower is closed.");
           // The other finding is none of its business.
-          return { input: { text: text ?? "Radio check", finding: "${"x".repeat(20)}" }, notes: [{ tone: "warning", text: "Everybody hears it." }] };
+          return { input: { text: text ?? "Radio check", finding: "${"x".repeat(20)}" }, notes: [{ tone: "warning", text: "Everybody hears it." }], files: (await flawtrail.evidence.list(finding)).slice(-20).map((e) => e.id) };
         },
       },
       actions: { note: ({ findingId }) => ({ review: { tool: "write_down", input: { finding: findingId, text: "Heard it myself" } } }) },
@@ -221,6 +222,30 @@ test("what an agent wants to send waits for a person, who can change it", async 
   expect((await use(agent, "list_my_requests", { state: "done" })).value).toMatchObject({ requests: expect.arrayContaining([expect.objectContaining({ requestId, state: "done", answer: "It is on the air", input: expect.objectContaining({ text: "Mayday, thank you" }) })]) });
   expect((await tester.post(`/api/requests/${requestId}/refuse`, { data: {} })).status()).toBe(409);
   if (!isMobile) await expect(page.getByRole("link", { name: "Radio log" })).toBeVisible();
+});
+
+test("pictures that no program can send are there to copy and save", async ({ page }) => {
+  await page.goto("/requests");
+  const sent = await agent.post(`/api/v1/findings/${findingId}/evidence`, {
+    data: { evidence: [{ kind: "image", caption: "The tower at night", fileName: "tower.png", imageBase64: (await paint(page, 320, 200)).toString("base64"), internal: true }, { kind: "text", caption: "What it said", body: "Hello" }] },
+  });
+  expect(sent.status(), await sent.text()).toBe(201);
+  const { evidenceIds } = (await sent.json()) as { evidenceIds: string[] };
+  const { requestId } = await ask("With a picture");
+  try {
+    await page.goto(`/requests?read=${requestId}`);
+    const dialog = page.getByRole("dialog", { name: "Call out" });
+    const picture = dialog.getByRole("listitem").filter({ hasText: "The tower at night" });
+    await expect(picture.getByRole("button", { name: "Copy The tower at night" })).toBeVisible();
+    // Only what is a file: a text can't be added there.
+    await expect(dialog.getByText("What it said")).toHaveCount(0);
+    await expectNoHorizontalOverflow(page);
+    const [saved] = await Promise.all([page.waitForEvent("download"), picture.getByRole("button", { name: "Save The tower at night" }).click()]);
+    expect(saved.suggestedFilename()).toBe("tower.png");
+  } finally {
+    await tester.post(`/api/requests/${requestId}/refuse`, { data: { note: "" } });
+    for (const id of evidenceIds) await admin.delete(`/api/evidence/${id}`);
+  }
 });
 
 test("it only sends what the person was shown, and once", async () => {

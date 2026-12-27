@@ -1,1 +1,9 @@
-{}
+{
+  "files": {
+    "addThem_one": "Add this yourself",
+    "addThem_other": "Add these yourself",
+    "open": "Open {{name}}",
+    "copy": "Copy {{name}}",
+    "save": "Save {{name}}"
+  }
+}

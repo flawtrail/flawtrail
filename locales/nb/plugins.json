@@ -1,1 +1,9 @@
-{}
+{
+  "files": {
+    "addThem_one": "Legg til denne selv",
+    "addThem_other": "Legg til disse selv",
+    "open": "Åpne {{name}}",
+    "copy": "Kopier {{name}}",
+    "save": "Lagre {{name}}"
+  }
+}

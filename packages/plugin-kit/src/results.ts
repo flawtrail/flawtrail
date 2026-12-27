@@ -66,6 +66,8 @@ export const reviewResult = z
     notes: z.array(z.object({ tone: tone.default("info"), text: text(1000) })).max(5).default([]),
     /** For what no program can send: the button copies one of the fields and opens the page to paste it on. The handler then runs to remember that it was done. */
     byHand: z.object({ copy: z.string().max(40), open: href }).optional(),
+    /** Ids of evidence that has to go along and that no program can send: pictures and files of the finding it is about. People see each one in the window, to copy or save. Needs read:evidence. */
+    files: z.array(z.string().min(1).max(64)).max(20).optional(),
   })
   .nullish();
 

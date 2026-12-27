@@ -49,8 +49,10 @@ watch(reading, look);
 
 const byHand = computed(() => shown.value?.review?.byHand);
 const yes = computed(() => (byHand.value ? shown.value!.tool.button || "Copy and open their page" : shown.value?.tool.button || "Yes, do this"));
+/** The ids of files that are shown themselves. */
+const isFiles = ({ value }: ToRead["fields"][number]) => Array.isArray(value) && value.length > 0 && value.every((id) => shown.value!.files.some((f) => f.id === id));
 /** For a form somebody fills in on another page, what is empty is nothing to copy. */
-const fields = computed(() => (shown.value?.fields ?? []).filter((f) => !byHand.value || !f.optional || (f.value !== null && f.value !== "")));
+const fields = computed(() => (shown.value?.fields ?? []).filter((f) => !isFiles(f) && (!byHand.value || !f.optional || (f.value !== null && f.value !== ""))));
 const about = computed(() => {
   const s = shown.value;
   if (!s) return null;
@@ -123,6 +125,7 @@ function decided() {
         <Icon :name="n.tone === 'success' ? 'circle-check' : n.tone === 'warning' ? 'triangle-alert' : n.tone === 'danger' ? 'circle-alert' : 'info'" :size="15" class="mt-0.5 shrink-0" />{{ n.text }}
       </p>
       <RequestFields v-model="values" :fields="fields" :wrong="wrong" :disabled="!!busy || refusing || !!shown.blocked" />
+      <RequestFiles v-if="shown.files.length" :files="shown.files" />
       <TextArea v-if="refusing" v-model="note" :label="`Why not? ${shown.askedBy?.name} reads this.`" :rows="2" autofocus />
     </div>
     <ErrorText v-if="error" class="mt-3">{{ error }}</ErrorText>

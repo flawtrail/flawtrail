@@ -143,6 +143,8 @@ export interface ToRead {
   engagement: { id: string; code: string; title: string } | null;
   fields: (ToolField & { value: ToolInput[string] | null })[];
   review: Pick<NonNullable<ReviewResult>, "notes" | "byHand"> | null;
+  /** Evidence that no program can send: they copy or save each one and add it there. */
+  files: { id: string; assetId: string; kind: string; name: string; width: number | null; height: number | null }[];
   /** What went wrong the last time. */
   problem: string;
   /** Why nobody can say yes right now, as the plugin puts it. A no is always possible. */
@@ -179,8 +181,19 @@ async function toRead(event: H3Event, user: SessionUser, plugin: ActivePlugin, t
     engagement: e ? { id: e.id, code: e.code, title: e.title } : null,
     fields: tool.input.filter((x) => !isPlace(x)).map((x) => ({ ...x, value: input[x.key] ?? null })),
     review: review ? { notes: review.notes, byHand: review.byHand } : null,
+    files: await filesToAdd(plugin, place, review?.files ?? []),
     blocked,
   };
+}
+
+/** The files a plugin names, as far as it and whoever reads this may see them, in its order. One that somebody removed meanwhile is left out. */
+async function filesToAdd(plugin: ActivePlugin, { finding }: Place, ids: string[]): Promise<ToRead["files"]> {
+  if (!ids.length || !finding || !plugin.package.manifest.permissions.includes("read:evidence")) return [];
+  const rows = await prisma.evidence.findMany({
+    where: { id: { in: ids }, findingId: finding.finding.id, assetId: { not: null }, ...(!finding.canSeeInternal && { internal: false }) },
+    select: { id: true, kind: true, caption: true, assetId: true, asset: { select: { originalName: true, width: true, height: true } } },
+  });
+  return rows.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)).map((r) => ({ id: r.id, assetId: r.assetId!, kind: r.kind, name: r.caption || r.asset!.originalName || "Without a name", width: r.asset!.width, height: r.asset!.height }));
 }
 
 /** The input with what the person made of it. What it is about stays. */

@@ -140,6 +140,7 @@ describe("what a tool may do", () => {
     expect(button({ request: "request-1" })).toBe(true);
     expect(button({ input: {} })).toBe(false);
     expect(reviewResult.safeParse({ byHand: { copy: "text", open: "javascript:alert(1)" } }).success).toBe(false);
+    expect(reviewResult.safeParse({ files: Array(21).fill("evidence-1") }).success).toBe(false);
   });
 
   it("is filled in by the plugin, and says no before anybody has to read it", async () => {
