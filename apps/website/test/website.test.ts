@@ -427,13 +427,15 @@ describe("everybody who sponsors", () => {
     const some = (n: number): Sponsor[] => Array.from({ length: n }, (_, i) => ({ id: i + 1, login: `person-${i}` }));
     const lit = (svg: string) => svg.split('r="26" fill="url(#lamp)"').length - 1;
     for (const [houses, sponsors, windows] of [[7, 0, 0], [7, 1, 1], [7, 7, 7], [7, 12, 12], [7, 200, 21], [500, 3, 3]] as const) expect(lit(eveningPicture(houses, some(sponsors), {})), `${houses}, ${sponsors}`).toBe(windows);
-    // When the houses are full, there is a cabin in the hills for each of the others.
-    const inTheHills = (svg: string) => svg.split("h3v3h-3z").length - 1;
-    expect([21, 22, 60].map((n) => inTheHills(eveningPicture(7, some(n), {})))).toEqual([0, 1, 39]);
+    // When the houses are full the next nine come by boat, and there is a cabin in the hills for each of the others.
+    const count = (what: string) => (svg: string) => svg.split(what).length - 1;
+    const pictures = [21, 22, 30, 31, 60].map((n) => eveningPicture(7, some(n), {}));
+    expect(pictures.map(count('class="boat"'))).toEqual([0, 1, 9, 9, 9]);
+    expect(pictures.map(count("h3v3h-3z"))).toEqual([0, 0, 0, 1, 30]);
     // There is room for 28 faces in the README, or for 27 and how many more there are.
     expect(eveningPicture(7, some(28), {})).not.toContain(">more<");
     expect(eveningPicture(7, some(46), {})).toMatch(/>\+19<.*>more</);
-    expect([0, 1, 2].map((n) => eveningSays(n).split(". ")[1])).toEqual(["No window is lit yet.", "1 window is lit, one for each sponsor.", "2 windows are lit, one for each sponsor."]);
+    expect([0, 1, 2].map((n) => eveningSays(n).split(". ")[1])).toEqual(["No window is lit yet.", "1 light is on, one for each sponsor.", "2 lights are on, one for each sponsor."]);
     const svg = eveningPicture(7, [{ id: 1, login: "a", name: `<script>alert("1")</script>` }, { id: 2, login: "b" }], { 2: "data:image/png;base64,AAAA" });
     expect(svg).not.toMatch(/<script|(?:href|src)="(?!data:image\/png)|NaN|undefined/);
     expect(eveningPicture(7, some(9), {})).toBe(eveningPicture(7, some(9), {}));

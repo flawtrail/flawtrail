@@ -68,13 +68,31 @@ const cabins = (many: number) => {
   return at.length ? `<g fill="url(#lamp)">${at.map(([x, y]) => `<circle cx="${n(x + 1.5)}" cy="${n(y + 1.5)}" r="9"/>`).join("")}</g><path fill="${LAMP}" d="${at.map(([x, y]) => `M${x} ${y}h3v3h-3z`).join("")}"/>` : "";
 };
 
-/** How many of the windows by the water are lit. The rest of the light is up in the hills. */
-export const byTheWater = (houses: number, lit: number) => Math.min(lit, Math.max(1, Math.min(houses, 12)) * WINDOWS);
+/** Where a boat lies when it is there, and how near it is. The first ones are where a phone shows them too. */
+const BOATS = [[612, 401, 1.2], [398, 392, 1.05], [838, 394, 1.05], [226, 356, 0.8], [972, 350, 0.78], [118, 396, 1.15], [1078, 392, 1.15], [70, 338, 0.6], [1148, 334, 0.6]] as const;
+/** A rowing boat with a lantern on a pole, seen from the side, and its light on the water. */
+const boat = (i: number) => {
+  const [x, y, size] = BOATS[i]!;
+  const hull = WALLS[(i * 3 + 1) % WALLS.length]!;
+  const ripples = [0, 1, 2].map((r) => `<path d="M${n(15 - 4.5 + r + 2 * odd(i * 5 + r))} ${8 + r * 4.6}h${n(9 - r * 1.8)}" opacity="${n(0.8 - r * 0.22)}"/>`).join("");
+  return `<g class="boat" transform="translate(${x} ${y}) scale(${i % 2 ? -size : size} ${size})">
+<path d="M-27 3q27 5 54 0l3 3q-30 5-60 0z" fill="#0d1024" opacity=".5"/><path d="M15-4v-18" stroke="#b98a5c" stroke-width="2"/>
+<path d="M-32-12q4 3 9 4h46q5-1 9-5-2 13-11 17h-41q-9-4-12-16z" fill="${hull}"/><path d="M-32-12q4 3 9 4h46q5-1 9-5" fill="none" stroke="#d9d3e6" stroke-opacity=".6" stroke-width="1.6"/><path d="M-28-4q28 4 57 0" fill="none" stroke="#000" stroke-opacity=".28" stroke-width="1.2"/>
+<path d="M-9-9-25 5" stroke="#8a5a34" stroke-width="2" stroke-linecap="round"/>
+<circle cx="15" cy="-25" r="25" fill="url(#lamp)"/><rect x="11.5" y="-30" width="7" height="9" rx="1.6" fill="${LAMP}" stroke="#fff3da"/><g stroke="${LAMP}" stroke-width="2.2" stroke-linecap="round">${ripples}</g></g>`;
+};
+
+/** Where the light of everybody is: in the windows by the water, then in boats, and then up in the hills. */
+export function placesOf(houses: number, lit: number) {
+  const windows = Math.min(lit, Math.max(1, Math.min(houses, 12)) * WINDOWS);
+  const boats = Math.min(lit - windows, BOATS.length);
+  return { windows, boats, cabins: lit - windows - boats };
+}
 
 /** What is inside the picture. `lit`: how many windows. */
 export function evening(houses: number, lit: number) {
   const shown = Math.max(1, Math.min(houses, 12));
-  const light = byTheWater(houses, lit);
+  const { windows: light, boats, cabins: up } = placesOf(houses, lit);
   const stars = Array.from({ length: 70 }, (_, i) => `<circle cx="${n(odd(i) * WIDE)}" cy="${n(odd(i * 5 + 2) ** 1.3 * 128 + 6)}" r="${i % 9 ? n(0.6 + 0.5 * odd(i + 7)) : 1.5}" opacity="${n(0.35 + 0.6 * odd(i * 2))}"/>`).join("");
   const waves = Array.from({ length: 46 }, (_, i) => `M${n(odd(i * 3) * WIDE)} ${n(SHORE + 16 + odd(i * 11) * 98)}h${n(16 + 46 * odd(i + 20))}`).join("");
   return `<defs>
@@ -85,14 +103,15 @@ export function evening(houses: number, lit: number) {
 <path fill="#6d4a86" opacity=".75" d="m0 214 92-46 60 18 74-52 58 34 48-14 86 52 74-30 60 22 92-62 70 40 64-22 82 56 76-44 74 20 90-58 100 48v124H0Z"/>
 <path fill="#463a73" d="m0 196 70 22 88-46 96 60 84-16 92 36 118 4 130-6 96-34 74 14 92-62 84 44 72-26 104 52v72H0Z"/>
 <path fill="#2b2a59" d="m0 246 130 10 120 22 190 14h330l140-18 130-26 160-20v80H0Z"/>
-${cabins(lit - light)}<path fill="url(#sea)" d="M0 ${SHORE}h${WIDE}v${HIGH - SHORE}H0z"/><path d="${waves}" stroke="#c98fa6" stroke-width="1.4" stroke-linecap="round" opacity=".32"/>
+${cabins(up)}<path fill="url(#sea)" d="M0 ${SHORE}h${WIDE}v${HIGH - SHORE}H0z"/><path d="${waves}" stroke="#c98fa6" stroke-width="1.4" stroke-linecap="round" opacity=".32"/>
 <path fill="#1b1d3d" d="M0 268q150 6 250 26l70 8-60 10H0Zm${WIDE} -14q-170 14-280 40l-60 9 70 9h270Z"/><path fill="#1b1d3d" d="M300 296h600l24 6-24 4H300l-24-4z"/>
 ${firs(24, 0, 250, (x) => 278 + x * 0.09, 1.25, "#121430")}${firs(26, 930, WIDE, (x) => 300 - (x - 930) * 0.1, 1.35, "#121430")}
-${Array.from({ length: shown }, (_, i) => house(i, shown, Math.floor(light / shown) + (i < light % shown ? 1 : 0))).join("\n")}`;
+${Array.from({ length: shown }, (_, i) => house(i, shown, Math.floor(light / shown) + (i < light % shown ? 1 : 0))).join("\n")}
+${Array.from({ length: boats }, (_, i) => i).sort((a, b) => BOATS[a]![1] - BOATS[b]![1]).map(boat).join("\n")}`;
 }
 
 /** How it is said in words, for whoever doesn't see it. */
-export const eveningSays = (lit: number) => `Wooden houses by a fjord at dusk. ${lit ? `${lit} ${lit === 1 ? "window is" : "windows are"} lit, one for each sponsor.` : "No window is lit yet."}`;
+export const eveningSays = (lit: number) => `Wooden houses by a fjord at dusk. ${lit ? `${lit} ${lit === 1 ? "light is" : "lights are"} on, one for each sponsor.` : "No window is lit yet."}`;
 
 const FACE = 72, ROW = 118;
 /** A picture of its own, with who it is. `pictures`: their files as data addresses, by id. */

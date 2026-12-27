@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { SITE, SPONSORING } from "#about";
-import { HIGH, WIDE, byTheWater, evening, eveningSays } from "#site/utils/evening";
+import { HIGH, WIDE, evening, eveningSays, placesOf } from "#site/utils/evening";
 
 const { read, goal, levels, sponsors } = SPONSORS;
 const lit = sponsors.length;
+const at = placesOf(goal, lit);
 /** Then they stand closer together, under the heading instead of beside it. */
 const many = lit > 12;
 
@@ -34,7 +35,7 @@ usePage({
     <figure class="site-wide pb-20 lg:pb-28">
       <!-- Drawn by app/utils/evening.ts, from two numbers. -->
       <svg class="h-60 w-full rounded-2xl sm:h-auto" :viewBox="`0 0 ${WIDE} ${HIGH}`" preserveAspectRatio="xMidYMax slice" role="img" :aria-label="eveningSays(lit)" v-html="evening(goal, lit)" />
-      <figcaption class="mt-4 max-w-[62ch] text-body text-ink-2">Every sponsor lights a window. <template v-if="lit < goal">There is a house for each of the first {{ goal }}<template v-if="!lit">, and nobody has moved in yet</template>.</template><template v-else-if="byTheWater(goal, lit) < lit">The houses by the water are full, so there are lights in the hills now.</template></figcaption>
+      <figcaption class="mt-4 max-w-[62ch] text-body text-ink-2">Every sponsor lights a window. <template v-if="lit < goal">There is a house for each of the first {{ goal }}<template v-if="!lit">, and nobody has moved in yet</template>.</template><template v-else-if="at.boats">The houses are full, so the next ones came by boat<template v-if="at.cabins">, and there are lights in the hills now</template>.</template></figcaption>
     </figure>
 
     <section :class="['site-wide grid gap-x-14 gap-y-10 pb-20 lg:pb-28', !many && 'lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)]']" aria-labelledby="sponsors">
