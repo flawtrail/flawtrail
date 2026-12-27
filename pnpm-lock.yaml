@@ -52,6 +52,9 @@ importers:
       '@flawtrail/editor':
         specifier: workspace:*
         version: link:../../packages/editor
+      '@flawtrail/plugin-kit':
+        specifier: workspace:*
+        version: link:../../packages/plugin-kit
       '@flawtrail/renderer':
         specifier: workspace:*
         version: link:../../packages/renderer
@@ -491,6 +494,9 @@ importers:
         specifier: ^7.10.1
         version: 7.10.1(@types/node@24.19.5)(@types/react@19.3.4)(magicast@0.5.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@5.9.3)
     devDependencies:
+      '@flawtrail/plugin-kit':
+        specifier: workspace:*
+        version: link:../plugin-kit
       '@flawtrail/renderer':
         specifier: workspace:*
         version: link:../renderer

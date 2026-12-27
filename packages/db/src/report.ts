@@ -24,7 +24,7 @@ import {
   type Severity,
   type SlaDays,
 } from "@flawtrail/core";
-import { findingFieldsFor } from "./finding-fields";
+import { findingFieldsFor, type ThemeChoice } from "./finding-fields";
 import type { Prisma, PrismaClient } from "./generated/client";
 
 // Builds what the renderer needs for an engagement's report — sections, the
@@ -36,7 +36,7 @@ export interface ReportSource {
   sections: ReportSectionInput[];
   data: ReportData;
   meta: DocumentMeta;
-  themeId: string | null;
+  theme: ThemeChoice;
 }
 
 export interface LoadReportOptions {
@@ -131,7 +131,7 @@ export async function loadReportSource(prisma: PrismaClient | Prisma.Transaction
   ]);
   if (!e) return null;
 
-  const [{ fields: defs }, fromPlugins] = await Promise.all([findingFieldsFor(prisma, e.themeId), pluginValues(prisma, e)]);
+  const [{ fields: defs }, fromPlugins] = await Promise.all([findingFieldsFor(prisma, e), pluginValues(prisma, e)]);
   const language = e.language === "nb" ? "nb" : "en";
 
   const orgName = settings?.orgName ?? "";
@@ -235,5 +235,5 @@ export async function loadReportSource(prisma: PrismaClient | Prisma.Transaction
     fields: (e.fields ?? {}) as Record<string, unknown>,
   });
 
-  return { sections, data, meta, themeId: e.themeId };
+  return { sections, data, meta, theme: { themeId: e.themeId, themeVersionId: e.themeVersionId } };
 }

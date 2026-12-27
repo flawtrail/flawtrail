@@ -11,6 +11,9 @@ const { me } = useMe();
 const { data: ws, load } = useWorkspace();
 await load();
 useHead({ title: () => `Settings: ${e.value.code}` });
+// The page scrolls inside the app, where the router doesn't look for #theme and #team.
+const { hash } = useRoute();
+onMounted(() => hash && nextTick(() => document.getElementById(hash.slice(1))?.scrollIntoView()));
 const canEdit = computed(() => e.value.access.canManage);
 const colleagues = computed(() => (ws.value?.people ?? []).filter((p) => worksForCustomer(p, e.value.customer?.id ?? null)));
 
@@ -26,6 +29,7 @@ const fromEngagement = () => ({
   label: e.value.label,
   language: e.value.language,
   themeId: e.value.theme?.id ?? "none",
+  keep: !!e.value.keeps,
   vendorId: e.value.vendor?.id ?? "none",
   aiExcluded: e.value.aiExcluded,
   pluginsExcluded: e.value.pluginsExcluded,
@@ -50,8 +54,15 @@ const languageOptions = [
 ];
 const themeOptions = computed(() => [{ value: "none", label: "The default theme" }, ...(ws.value?.themes ?? []).map((t) => ({ value: t.id, label: t.name, description: t.isDefault ? "Default" : undefined }))]);
 
+// Another theme starts with its newest version.
+watch(
+  () => draft.themeId,
+  (id) => (draft.keep = id === (e.value.theme?.id ?? "none") && !!e.value.keeps),
+);
+/** The version the report stays on, as long as nobody changes that here. */
+const pinned = computed(() => (draft.keep ? e.value.keeps : null));
 const themeAsks = computed(() => {
-  const asks = ws.value?.themes.find((t) => (draft.themeId === "none" ? t.isDefault : t.id === draft.themeId))?.asks ?? [];
+  const asks = pinned.value?.asks ?? ws.value?.themes.find((t) => (draft.themeId === "none" ? t.isDefault : t.id === draft.themeId))?.asks ?? [];
   return asks.length ? `Also asks for ${new Intl.ListFormat("en-GB").format(asks)} on every finding.` : undefined;
 });
 
@@ -65,13 +76,21 @@ const vendorOptions = computed(() => [{ value: "none", label: "In-house team" },
 // Classification labels come from the report theme.
 const labelThemeId = computed(() => (draft.themeId !== "none" ? draft.themeId : (ws.value?.themes.find((t) => t.isDefault)?.id ?? "")));
 type ThemeLabels = { key: string; name: string }[];
-const { data: labels } = await useFetch(() => `/api/themes/${labelThemeId.value}`, {
-  transform: (t: { draft: { labels: ThemeLabels }; published: { labels: ThemeLabels } | null }) => (t.published ?? t.draft).labels,
-  default: () => [] as ThemeLabels,
+const { data: theme } = await useFetch(() => `/api/themes/${labelThemeId.value}`, {
+  transform: (t: { id: string; name: string; version: { number: number } | null; draft: { labels: ThemeLabels }; published: { labels: ThemeLabels } | null }) => ({ id: t.id, name: t.name, version: t.version?.number ?? 0, labels: (t.published ?? t.draft).labels }),
+  default: () => null,
   immediate: !!labelThemeId.value,
 });
+const keepHelp = computed(() => {
+  if (pinned.value) {
+    const { name, version, newest } = pinned.value;
+    return `The report stays on version ${version} of ${name}. ${newest > version ? `The newest is version ${newest}: turn this off to get it.` : "Turn this off to get new versions again."}`;
+  }
+  const now = `version ${theme.value?.version} of ${theme.value?.name}`;
+  return draft.keep ? `The report stays on ${now}, whatever is published later.` : `The report has ${now}. It gets each new version when that is published.`;
+});
 const labelOptions = computed(() => {
-  const opts = labels.value.map((l) => ({ value: l.key, label: l.name }));
+  const opts = (pinned.value?.labels ?? theme.value?.labels ?? []).map((l) => ({ value: l.key, label: l.name }));
   if (draft.label && !opts.some((o) => o.value === draft.label)) opts.unshift({ value: draft.label, label: `${draft.label.replace(/-/g, " ")} (not in this theme)` });
   return opts;
 });
@@ -100,6 +119,7 @@ async function saveDetails() {
         label: draft.label,
         language: draft.language,
         themeId: draft.themeId === "none" ? null : draft.themeId,
+        keep: draft.keep === !!e.value.keeps && draft.themeId === (e.value.theme?.id ?? "none") ? undefined : draft.keep && theme.value ? { themeId: theme.value.id, version: theme.value.version } : null,
         vendorId: draft.vendorId === "none" ? null : draft.vendorId,
         aiExcluded: draft.aiExcluded,
         pluginsExcluded: draft.pluginsExcluded,
@@ -181,6 +201,7 @@ async function destroy() {
         <Select v-model="draft.themeId" label="Report theme" :options="themeOptions" :help="themeAsks" :disabled="!canEdit" />
         <Select v-model="draft.label" label="Classification" :options="labelOptions" :disabled="!canEdit" placeholder="Choose a label" />
       </div>
+      <div v-if="pinned || theme?.version" id="theme" class="scroll-mt-24"><Switch v-model="draft.keep" label="Keep this version" :help="keepHelp" :disabled="!canEdit" /></div>
       <Select v-model="draft.language" label="Report language" :options="languageOptions" :disabled="!canEdit" class="sm:w-1/2" />
       <Switch v-model="draft.aiExcluded" label="Keep AI out of this engagement" help="Nothing from here is sent to the AI assistant, whatever the classification, and no app that somebody connected can read it. Agents that you put on the team still can." :disabled="!canEdit" />
       <Switch v-model="draft.pluginsExcluded" label="Keep plugins out of this engagement" help="Plugins can't read or change anything in here, and don't hear about it. Scans can only be imported with the formats Flawtrail reads itself." :disabled="!canEdit" />

@@ -1,0 +1,125 @@
+/* Text stands in a column to the right. What names it hangs in the margin to
+   the left: section numbers, the parts of a finding, the depth gauge. */
+.fa-cover, .fa-back, .fa-glance, .sk-prose { --fa-margin: 42mm; }
+
+/* Cover: a chart with its frame, and what charts print below it. */
+.fa-cover { display: flex; flex-direction: column; padding: 8mm 8mm 9mm; color: var(--d-heading); background: var(--d-bg); }
+.fa-map { position: relative; flex: 1; min-height: 0; border: 0.75pt solid var(--d-primary); padding: 2.6mm; }
+/* The scale around the chart: ten steps along each side, every other one filled. */
+.fa-map::before {
+  content: "";
+  position: absolute;
+  inset: 0.7mm;
+  background:
+    linear-gradient(to right, var(--d-primary) 50%, transparent 50%) top left / 20% 1.2mm repeat-x,
+    linear-gradient(to left, var(--d-primary) 50%, transparent 50%) bottom left / 20% 1.2mm repeat-x,
+    linear-gradient(to bottom, var(--d-primary) 50%, transparent 50%) top left / 1.2mm 20% repeat-y,
+    linear-gradient(to top, var(--d-primary) 50%, transparent 50%) top right / 1.2mm 20% repeat-y;
+}
+.fa-chart { position: relative; display: block; width: 100%; height: 100%; outline: 0.75pt solid var(--d-primary); }
+.fa-map-head { position: absolute; inset: 14mm 14mm auto; }
+.fa-map-head strong { font-family: var(--d-font-body); font-size: 11pt; font-weight: 650; }
+.fa-logo { display: block; height: var(--d-logo-h); max-width: 70mm; object-fit: contain; object-position: left center; }
+.fa-map-head h1 { max-width: 128mm; margin: 11mm 0 0; font-family: var(--d-font-heading); font-weight: 500; line-height: 1.02; letter-spacing: -0.022em; text-wrap: balance; }
+.fa-map-head p { max-width: 90mm; margin: 4mm 0 0; font-family: var(--d-font-heading); font-size: 15pt; font-style: italic; line-height: 1.3; text-wrap: balance; }
+.fa-map-note { margin: 3mm 0 0; font-family: var(--d-font-heading); font-size: 9pt; font-style: italic; line-height: 1.4; color: var(--d-text); text-wrap: balance; }
+.fa-cover-rows { display: grid; grid-template-columns: repeat(auto-fit, minmax(27mm, 1fr)); gap: 3mm 6mm; margin: 6mm 0 0; font-family: var(--d-font-body); font-size: 9.5pt; line-height: 1.35; }
+.fa-cover-rows dt { color: var(--d-muted); }
+.fa-cover-rows dd { margin: 0; font-weight: 600; }
+
+/* At a glance */
+.fa-glance { font-family: var(--d-font-body); color: var(--d-text); }
+.fa-title, .sk-toc-title { margin: 0 0 6mm; font-family: var(--d-font-heading); font-size: var(--d-h1-size); font-weight: var(--d-h1-weight); line-height: 1.1; letter-spacing: -0.015em; color: var(--d-heading); }
+.fa-lead { margin: 0; font-family: var(--d-font-heading); font-size: 17pt; line-height: 1.3; color: var(--d-heading); text-wrap: balance; }
+.fa-reach { margin: 2.5mm 0 0; font-size: 11pt; line-height: 1.45; }
+.fa-reach strong { font-weight: 650; color: var(--d-heading); }
+.fa-profile { display: block; width: 100%; height: auto; margin: 9mm 0 0; }
+.fa-sub { margin: 9mm 0 2.5mm; font-family: var(--d-font-heading); font-size: 14pt; font-weight: 550; line-height: 1.2; color: var(--d-heading); }
+.fa-first { width: 100%; border-collapse: collapse; font-size: 10pt; line-height: 1.35; }
+.fa-first th, .fa-first td { padding: 1.7mm 4mm 1.7mm 0; border-bottom: 0.5pt solid var(--d-border); text-align: left; vertical-align: baseline; white-space: nowrap; }
+.fa-first th { font-weight: 600; color: var(--d-muted); }
+.fa-first .fa-first-title { font-weight: 600; color: var(--d-heading); white-space: normal; }
+.fa-first .fa-first-page { padding-right: 0; text-align: right; color: var(--d-muted); font-variant-numeric: tabular-nums; }
+.fa-voyage { position: absolute; right: 0; bottom: 0; left: 0; display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 8mm; margin: 0; font-size: 9pt; line-height: 1.4; }
+.fa-voyage dt { color: var(--d-muted); }
+.fa-voyage dd { margin: 0; font-weight: 600; color: var(--d-heading); }
+
+/* Contents */
+.sk-toc-title { margin-left: var(--fa-margin); }
+.sk-toc-entry a { position: relative; padding-left: var(--fa-margin); }
+.sk-toc-entry[data-level] a { padding-left: var(--fa-margin); }
+.sk-toc-entry .sk-toc-num { position: absolute; left: 0; font-weight: 400; color: var(--d-muted); }
+.sk-toc-entry[data-level="1"] { margin-top: 6mm; font-family: var(--d-font-heading); font-size: 14pt; font-weight: 500; }
+.sk-toc-entry[data-level="2"] { margin-top: 2mm; font-family: var(--d-font-body); font-size: 10pt; font-weight: 400; line-height: 1.35; }
+.sk-toc-entry .sk-sev { flex: none; margin-left: 3mm; }
+
+/* Body: the column of text. Tables and drawings take the whole width. */
+.sk-prose > :is(h1, h2, h3, h4, p, ul, ol:not(.sk-toc-list), pre, blockquote, hr, .sk-callout), .sk-prose > .sk-cmp > :is(p, .sk-c-path, .sk-callout) { margin-left: var(--fa-margin); }
+.sk-prose > ul, .sk-prose > ol:not(.sk-toc-list), .fa-part > ul, .fa-part > ol { padding-left: 1.2em; }
+.sk-prose > h1, .sk-prose > h2, .sk-prose > h3 { position: relative; }
+.sk-prose > h1 { padding-top: 7mm; }
+/* Every main section starts below a length of the chart's scale. */
+.sk-prose > h1::before { content: ""; position: absolute; top: 0; left: calc(-1 * var(--fa-margin)); width: var(--d-content-w); height: 1.3mm; border: 0.5pt solid var(--d-primary); background: repeating-linear-gradient(to right, var(--d-primary) 0 10%, transparent 10% 20%); }
+.sk-prose > :is(h1, h2, h3) > .sk-hnum { position: absolute; left: calc(-1 * var(--fa-margin)); margin: 0; font-weight: 400; color: var(--d-muted); }
+.sk-prose > h2 { line-height: 1.22; }
+
+/* The serif is for headings and names. In tables and drawings it is the sans. */
+.sk-cmp > :not(.fa-finding), .fa-finding .sk-c-evidence, .sk-sev, .sk-prose table { --d-font-heading: var(--d-font-body); }
+.sk-prose > .sk-cmp { margin-bottom: 5mm; }
+
+/* A finding */
+.fa-finding-head { display: grid; grid-template-columns: calc(var(--fa-margin) - 4mm) minmax(0, 1fr); column-gap: 4mm; margin: 2mm 0 3mm; font-family: var(--d-font-body); }
+.fa-gauge { display: block; width: 38mm; height: 49mm; }
+.fa-vector { display: grid; grid-template-columns: 1fr 1fr; column-gap: 8mm; margin-bottom: 5mm; }
+.fa-vector dl { margin: 0; font-size: 9pt; line-height: 1.3; }
+.fa-vector dl > div { display: grid; grid-template-columns: minmax(0, 1fr) auto 12.5mm; align-items: center; column-gap: 2mm; padding: 1mm 0; border-bottom: 0.5pt solid var(--d-border); }
+.fa-vector dt { color: var(--d-text); }
+.fa-vector dd { margin: 0; font-weight: 600; color: var(--d-heading); }
+.fa-vector .fa-vector-name { display: block; padding: 0 0 1mm; border-color: var(--d-primary); }
+.fa-vector .fa-vector-name dt { font-family: var(--d-font-heading); font-size: 11pt; font-style: italic; color: var(--d-heading); }
+.fa-marks { display: flex; justify-content: flex-end; gap: 0.6mm; }
+.fa-marks i { width: 2.6mm; height: 2.6mm; border: 0.5pt solid var(--d-primary); border-radius: 50%; }
+.fa-marks i[data-on="true"] { background: var(--d-primary); }
+.fa-facts { margin: 0; font-size: 9pt; line-height: 1.4; }
+.fa-facts > div { display: grid; grid-template-columns: 26mm minmax(0, 1fr); column-gap: 3mm; padding: 0.6mm 0; }
+.fa-facts dt { color: var(--d-muted); }
+.fa-facts dd { margin: 0; color: var(--d-heading); overflow-wrap: anywhere; }
+.fa-mono { font-family: var(--d-font-mono); font-size: 7.5pt; line-height: 1.65; }
+
+.fa-part { position: relative; padding-top: 4.5mm; }
+.fa-part[data-split="tail"], .fa-part[data-split="mid"] { padding-top: 0; }
+.fa-part > * { margin-left: var(--fa-margin); }
+.fa-part > :last-child { margin-bottom: 0; }
+/* What a part is called hangs beside it, on the line its text starts on. */
+.fa-part > h4 { position: absolute; left: 0; width: 38mm; margin: 0; font-family: var(--d-font-heading); font-size: 12pt; font-style: italic; font-weight: 500; line-height: 1.3; color: var(--d-heading); }
+/* What to do about it stands on firm ground. */
+.fa-ground { margin-top: 5mm; padding: 4mm 5mm 4mm 0; background: linear-gradient(to right, transparent var(--fa-margin), color-mix(in srgb, {{ s.land }} 62%, var(--d-bg)) var(--fa-margin)); }
+.fa-ground[data-split] { padding: 4mm 5mm 4mm 0; }
+.fa-ground > *:not(h4) { margin-left: calc(var(--fa-margin) + 5mm); }
+
+/* An attack path is drawn as a course. */
+.sk-c-path-steps > li::before { width: 0; background: none; border-left: 1.6pt dashed var(--d-accent); }
+.sk-c-path .sk-c-path-n { border: 1.4pt solid var(--d-accent); background: var(--d-bg); color: var(--d-heading); }
+.sk-c-path .sk-c-path-end .sk-c-path-n { background: var(--d-accent); box-shadow: inset 0 0 0 1.9mm var(--d-accent), inset 0 0 0 4mm var(--d-bg); }
+
+/* The scale along the edge of the pages, with a weight that sinks page by page */
+.fa-ruler { position: absolute; top: 24mm; right: 8mm; bottom: 24mm; width: 1.2mm; border-top: 1pt solid var(--d-primary); background: repeating-linear-gradient(to bottom, color-mix(in srgb, var(--d-primary) 22%, transparent) 0 var(--fa-step), color-mix(in srgb, var(--d-primary) 7%, transparent) var(--fa-step) calc(2 * var(--fa-step))); }
+.fa-ruler::before { content: ""; position: absolute; top: 0; left: calc(50% - 0.4pt); width: 0.8pt; height: var(--fa-here); background: var(--d-primary); }
+.fa-ruler::after { content: ""; position: absolute; top: calc(var(--fa-here) - 1.4mm); left: calc(50% - 1.4mm); box-sizing: border-box; width: 2.8mm; height: 2.8mm; border: 1.6pt solid var(--d-primary); border-radius: 50%; background: var(--d-bg); }
+.fa-header, .fa-footer { font-family: var(--d-font-body); }
+.fa-header > :last-child, .fa-footer > :last-child { text-align: right; }
+.fa-footer > :nth-child(2) { text-align: center; }
+.fa-page { font-weight: 650; color: var(--d-heading); font-variant-numeric: tabular-nums; }
+
+/* The back */
+.fa-back { color: {{ onColor(tokens.severity.critical) }}; background: var(--d-sev-critical); font-family: var(--d-font-body); }
+.fa-back-sea { position: absolute; inset: 0; opacity: 0.32; }
+.fa-back-sea svg { display: block; width: 100%; height: 100%; }
+.fa-back-text { position: absolute; top: 34mm; left: 22mm; width: 124mm; font-size: 11pt; line-height: 1.5; }
+.fa-back-text h1 { margin: 0 0 6mm; font-family: var(--d-font-heading); font-size: 26pt; font-weight: 500; line-height: 1.12; letter-spacing: -0.015em; text-wrap: balance; }
+.fa-back-text p { margin: 0 0 10mm; white-space: pre-line; }
+.fa-back-text table { width: 100%; margin: 0 0 10mm; border-collapse: collapse; font-size: 10pt; line-height: 1.35; }
+.fa-back-text th, .fa-back-text td { padding: 2mm 4mm 2mm 0; border-bottom: 0.5pt solid color-mix(in srgb, currentColor 40%, transparent); text-align: left; vertical-align: baseline; }
+.fa-back-text th { font-weight: 650; }
+.fa-back-text a { color: inherit; }
+.fa-back-company { position: absolute; bottom: 20mm; left: 22mm; font-size: 11pt; font-weight: 650; }

@@ -1,8 +1,12 @@
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { ASSURANCE_THEME_CODE, FATHOM_THEME_CODE, FLAWTRAIL_THEME_CODE, PERIMETER_THEME_CODE, STANDARD_THEME_CODE, THEME_CODE_FORMAT, type ThemeCode } from "@flawtrail/core";
+import { STANDARD_THEME_CODE, THEME_CODE_FORMAT, type ThemeCode } from "@flawtrail/core";
+import { buildThemes } from "@flawtrail/plugin-kit/theme-folder";
 import { addStandardTemplate, parseSettingsText, placeOf, renameTemplate, settingsText, templateOrder, themeNav } from "../app/utils/theme-code";
 
+const OURS = (await buildThemes(join(import.meta.dirname, "../../../themes"))).flatMap(({ theme }) => (theme.tokens.code ? [{ id: theme.id, code: theme.tokens.code as ThemeCode }] : []));
+const ASSURANCE = OURS.find((t) => t.id === "assurance")!.code;
 const SECTIONS = [
   { key: "brand" as const, label: "Brand", icon: "stamp" },
   { key: "severity" as const, label: "Severity", icon: "shield-alert" },
@@ -12,7 +16,7 @@ const empty = (): ThemeCode => ({ format: THEME_CODE_FORMAT, templates: {}, styl
 describe("the settings menu of a theme written as code", () => {
   it("lists what the theme declares, with groups of one section together", () => {
     expect(themeNav(null, SECTIONS).map((e) => e.label)).toEqual(["Brand", "Severity"]);
-    const nav = themeNav(ASSURANCE_THEME_CODE, SECTIONS);
+    const nav = themeNav(ASSURANCE, SECTIONS);
     expect(nav.map((e) => e.label)).toEqual(["Brand", "Cover", "Pages", "Contact page", "Severity"]);
     expect(nav[0]).toMatchObject({ icon: "stamp", groups: [{ title: "Identity" }, { title: "Colours" }] });
     expect(nav[4]).toMatchObject({ key: "severity", builtin: "severity" });
@@ -20,7 +24,7 @@ describe("the settings menu of a theme written as code", () => {
 
   it("always has the fields on findings, which aren't a matter of layout", () => {
     const sections = [...SECTIONS, { key: "findings" as const, label: "Fields on findings", icon: "list-plus" }];
-    expect(themeNav(ASSURANCE_THEME_CODE, sections).at(-1)).toMatchObject({ key: "findings", builtin: "findings" });
+    expect(themeNav(ASSURANCE, sections).at(-1)).toMatchObject({ key: "findings", builtin: "findings" });
     const code = { ...empty(), settings: { groups: [{ builtin: "findings" as const }, { builtin: "brand" as const }] } };
     const nav = themeNav(code, sections);
     expect(nav.map((e) => e.key)).toEqual(["findings", "brand"]);
@@ -30,8 +34,8 @@ describe("the settings menu of a theme written as code", () => {
   it("knows the icons that our own themes ask for", () => {
     // One it doesn't have becomes a puzzle piece, without a word.
     const icons = readFileSync(new URL("../../../packages/ui/src/icons.ts", import.meta.url), "utf8");
-    for (const code of [ASSURANCE_THEME_CODE, FATHOM_THEME_CODE, FLAWTRAIL_THEME_CODE, PERIMETER_THEME_CODE]) {
-      for (const g of code.settings.groups) if ("icon" in g && g.icon) expect(icons, g.icon).toContain(`"${g.icon}":`);
+    for (const { id, code } of OURS) {
+      for (const g of code.settings.groups) if ("icon" in g && g.icon) expect(icons, `${g.icon} in ${id}`).toContain(`"${g.icon}":`);
     }
   });
 });
@@ -61,7 +65,7 @@ describe("settings.json", () => {
     return r.ok ? [] : r.errors.map((e) => `${e.line}: ${e.message}`);
   };
   it("reads what it writes", () => {
-    expect(parseSettingsText(settingsText(ASSURANCE_THEME_CODE.settings))).toEqual({ ok: true, settings: ASSURANCE_THEME_CODE.settings });
+    expect(parseSettingsText(settingsText(ASSURANCE.settings))).toEqual({ ok: true, settings: ASSURANCE.settings });
   });
   it("puts errors on the line they are about", () => {
     const at = (field: string) => `{\n  "groups": [\n    {\n      "title": "Own, \\"quoted\\"",\n      "fields": [\n        { "token": "identity.companyName" },\n        ${field}\n      ]\n    }\n  ]\n}`;

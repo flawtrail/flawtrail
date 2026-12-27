@@ -1,138 +1,66 @@
 import {
-  BUILTIN_COMPONENT_NAMES, DEMO_ASSETS, demoAsset, findMentions, mergeTheme, moveThemeAssets, openTodo, ownFields, parseThemeTokens, prepareForSharing, sameValues, settleTheme, themeAssetIds, themeChanges, themeCodeFiles, themeValueLabel,
-  type CustomComponentInput, type Mention, type ThemeForSharing, type ThemeTokens,
+  BUILTIN_COMPONENT_NAMES, DEMO_ASSETS, demoAsset, findMentions, mergeTheme, moveThemeAssets, openTodo, ownFields, parseThemeTokens, prepareForSharing, sameValues, settledOrigin, settleTheme, themeAssetIds, themeChanges, themeCodeFiles, themeOrigin, themeValueLabel,
+  type CustomComponentInput, type Mention, type ThemeForSharing, type ThemeOrigin, type ThemeTokens,
 } from "@flawtrail/core";
-import { OutboundError, type AssetKind, type Prisma } from "@flawtrail/db";
-import { compareVersions } from "@flawtrail/plugin-kit";
-import { isExpired, type Catalog, type InstalledTrust } from "@flawtrail/plugin-kit/catalog";
-import { PackageError, hashOf } from "@flawtrail/plugin-kit/package";
-import { MAX_THEME_BYTES, assetType, readTheme, writeTheme, type SharedTheme } from "@flawtrail/plugin-kit/theme";
+import type { AssetKind, Prisma } from "@flawtrail/db";
+import { compareVersions, needsWords } from "@flawtrail/plugin-kit";
+import { assetType, writeTheme, type SharedTheme } from "@flawtrail/plugin-kit/theme";
 import { checkSharedTheme, checkThemeCode, renameComponents, usedComponents, type CheckedTheme } from "@flawtrail/renderer/custom";
 import type { SessionUser } from "./auth";
-import { catalogInUse, currentCatalog, fetchListed } from "./plugins/catalog";
+import { catalogInUse } from "./plugins/catalog";
+import { canBeHad, knownThemes, openTheme, themeFile, versionsFor, type KnownTheme } from "./theme-sources";
 
-// Report themes from other organisations, and ours for them. They are on the
-// same signed list as plugins (utils/plugins/catalog.ts). A theme can't run
-// anything: its templates are interpreted and its assets are only drawn. So
-// how far one is trusted is shown, but nothing is refused for it.
+// Report themes that weren't made here: added, updated without losing what was
+// changed here, and ours shared with others. Where they come from is in
+// theme-sources.ts. A theme can't run anything: its templates are interpreted
+// and its assets are only drawn. So how far one is trusted is shown, but
+// nothing is refused for it.
 
 const http = (statusCode: number, statusMessage: string, data?: unknown) => createError({ statusCode, statusMessage: statusMessage.slice(0, 300), data });
 
-/** Where a theme came from. Kept with it, and with each version published since. */
-export interface ThemeOrigin {
-  source: "catalog" | "file";
-  id: string;
-  name: string;
-  version: string;
-  sha256: string;
-  trust: InstalledTrust;
-  publisher: string;
-  license: string;
-  url: string;
-  /** Its values as they were installed. What differs from them was changed here. */
-  base: unknown;
-  /** Values the maker had, and the organisation has to fill in. */
-  todo: string[];
-  /** Everything it asked to be filled in so far. An update doesn't ask for those again. */
-  asked: string[];
-  /** What lets others pass its fonts on, by family. */
-  fonts: Record<string, string>;
-  /** The theme before the last update, until that is published, and what stayed although both sides had changed it. */
-  previous?: { draft: unknown; origin: Omit<ThemeOrigin, "previous">; kept: string[] };
-}
+const json = (v: unknown) => v as Prisma.InputJsonValue;
 const originOf = (v: unknown) => (v ?? null) as ThemeOrigin | null;
-/** The origin once a version is published: the update is accepted, and so is what is still empty. */
-export function settledOrigin(v: unknown): Prisma.InputJsonValue | undefined {
+/** The origin of a theme once it is published, as it is stored. */
+export function publishedOrigin(v: unknown): Prisma.InputJsonValue | undefined {
   const o = originOf(v);
-  if (!o) return undefined;
-  const { previous: _, ...rest } = o;
-  return { ...rest, todo: [] } as unknown as Prisma.InputJsonValue;
+  return o ? json(settledOrigin(o)) : undefined;
 }
 
 export function withoutTodo(v: unknown): Prisma.InputJsonValue | undefined {
   const o = originOf(v);
-  return o ? ({ ...o, todo: [] } as unknown as Prisma.InputJsonValue) : undefined;
+  return o ? json({ ...o, todo: [] }) : undefined;
 }
 
-// ── The list ──
-
-type Entry = Catalog["themes"][number];
-type Version = Entry["versions"][number];
-const newestOf = (e: Entry) => e.versions.filter((v) => !v.withdrawn).sort((a, b) => compareVersions(b.version, a.version))[0];
-
+/** What someone can add: each theme in its newest version. */
 export async function themeOffers() {
-  const catalog = await currentCatalog();
   const installed = await prisma.theme.findMany({ where: { archived: false, origin: { not: null as never } }, select: { id: true, name: true, origin: true } });
-  const expired = !!catalog && isExpired(catalog);
-  return (catalog?.themes ?? []).flatMap((e) => {
-    const v = newestOf(e);
+  return (await knownThemes()).flatMap(({ versions, ...t }) => {
+    const v = versions.find(canBeHad) ?? versions.find((x) => x.source === "catalog" && !x.withdrawn);
     if (!v) return [];
-    const hashes = new Set(e.versions.map((x) => x.sha256));
+    const hashes = new Set(versions.map((x) => x.sha256));
     return {
-      id: e.id, name: e.name, description: e.description, publisher: e.publisher, license: e.license, url: e.source, version: v.version, sha256: v.sha256, trust: v.trust, published: v.published, notes: v.notes, size: v.size,
-      refused: expired ? "The list is out of date." : "",
-      installed: installed.filter((t) => hashes.has(originOf(t.origin)!.sha256)).map((t) => ({ id: t.id, name: t.name })),
+      ...t, version: v.version, sha256: v.sha256, trust: v.trust, published: v.published, notes: v.notes, size: v.size,
+      refused: canBeHad(v) ? "" : v.needs ? needsWords(v.needs) : "The list is out of date.",
+      installed: installed.filter((x) => hashes.has(originOf(x.origin)!.sha256)).map((x) => ({ id: x.id, name: x.name })),
     };
   });
 }
 
-/** What an installed theme's makers have done with it since. Goes by the exact file, so another theme with its id can't take its place. */
-async function listed(origin: ThemeOrigin): Promise<{ entry: Entry; now: Version; next: Version | null } | null> {
-  const catalog = await currentCatalog();
-  const entry = catalog?.themes.find((e) => e.versions.some((v) => v.sha256 === origin.sha256));
-  if (!catalog || !entry) return null;
-  const newest = isExpired(catalog) ? undefined : newestOf(entry);
-  return { entry, now: entry.versions.find((v) => v.sha256 === origin.sha256)!, next: newest && compareVersions(newest.version, origin.version) > 0 ? newest : null };
-}
-
-export async function originSummary(raw: unknown, draft: ThemeTokens) {
+/** Where a theme is from and what there is to do about that. `all`: the themes there are, when more than one is looked up. */
+export async function originSummary(raw: unknown, draft: ThemeTokens, all?: KnownTheme[]) {
   const o = originOf(raw);
-  if (!o) return { origin: null, update: null, withdrawn: "", todo: [], undoable: false, kept: [] };
-  const l = await listed(o);
+  if (!o) return { origin: null, update: null, later: null, withdrawn: "", todo: [], undoable: false, kept: [] };
+  const l = versionsFor(o, all ?? (await knownThemes()));
   return {
     origin: { id: o.id, name: o.name, version: o.version, trust: l?.now.trust ?? o.trust, publisher: o.publisher, license: o.license, url: o.url },
     update: l?.next ? { version: l.next.version, sha256: l.next.sha256 } : null,
-    withdrawn: l?.now.withdrawn?.reason ?? "",
+    /** A newer version still, which waits for a newer Flawtrail. */
+    later: l?.later ? { version: l.later.version, needs: l.later.needs } : null,
+    withdrawn: l?.now.withdrawn ?? "",
     todo: openTodo(draft, o.todo, parseThemeTokens(o.base)).map((p) => themeValueLabel(p, draft.code)),
     undoable: !!o.previous,
     kept: o.previous?.kept ?? [],
   };
-}
-
-// Files are looked at more than once: on a card, in the preview, when installed.
-const read = new Map<string, { theme: SharedTheme; size: number }>();
-const MAX_KEPT = 48 * 1024 * 1024;
-
-/** The file behind an entry of the list, exactly the one that was listed. */
-export async function listedTheme(sha256: string): Promise<{ theme: SharedTheme; version: Version }> {
-  const catalog = await currentCatalog();
-  const entry = catalog?.themes.find((e) => e.versions.some((v) => v.sha256 === sha256));
-  const version = entry?.versions.find((v) => v.sha256 === sha256);
-  if (!entry || !version) throw notFound("That theme");
-  const kept = read.get(sha256);
-  if (kept) return { theme: kept.theme, version };
-  let text: string;
-  try {
-    text = await fetchListed(version.file, MAX_THEME_BYTES);
-  } catch (e) {
-    throw http(502, e instanceof OutboundError ? e.message : "The theme couldn't be fetched.");
-  }
-  if (hashOf(text) !== sha256) throw http(502, "The file isn't the one on the list, so it isn't used.");
-  const { theme } = openTheme(text);
-  if (theme.id !== entry.id || theme.version !== version.version) throw http(502, "The file is another theme than the list says, so it isn't used.");
-  read.set(sha256, { theme, size: text.length });
-  let total = 0;
-  for (const [key, v] of [...read].reverse()) if ((total += v.size) > MAX_KEPT) read.delete(key);
-  return { theme, version };
-}
-
-export function openTheme(text: string) {
-  try {
-    return readTheme(text);
-  } catch (e) {
-    if (e instanceof PackageError) throw http(400, e.message);
-    throw e;
-  }
 }
 
 /** A theme as the browser draws it, before anything of it is stored here. `key` keeps its components apart from other themes' on the same page. */
@@ -235,41 +163,39 @@ async function bringIn(user: SessionUser, file: SharedTheme, from: From, own: Pa
   const { tokens, components } = await placeTheme(user, { ...checked, tokens: { ...settled.tokens, identity: { ...settled.tokens.identity, logo: null, logoInverse: null } } }, file.assets);
   // The organisation's logos are here already.
   tokens.identity = settled.tokens.identity;
-  const origin: ThemeOrigin = { ...from, id: file.id, name: file.name, version: file.version, publisher: file.publisher, license: file.license, url: file.source ?? "", base: tokens, todo: settled.todo, asked: settled.todo, fonts: Object.fromEntries(fontLicenses(file, checked.tokens).map((f) => [f.family, f.license])) };
-  return { tokens, components, origin };
+  return { tokens, components, origin: themeOrigin(file, from, { fonts: checked.tokens.fonts.custom, base: tokens, todo: settled.todo }) };
 }
 
-const json = (v: unknown) => v as Prisma.InputJsonValue;
-
-/** A new theme here from a shared one, published so reports can use it. */
-export async function installTheme(user: SessionUser, file: SharedTheme, from: From) {
+/** A new theme here from a shared one, published so reports can use it. `as`: what somebody here calls it. */
+export async function installTheme(user: SessionUser, file: SharedTheme, from: From, as?: { name: string; description: string }) {
   const org = await orgSettings();
   const ref = (id: string | null) => (id ? { assetId: id } : null);
   const { tokens, components, origin } = await bringIn(user, file, from, { companyName: org.orgName, logo: ref(org.logoId), logoInverse: ref(org.logoDarkId) });
   const taken = new Set((await prisma.theme.findMany({ where: { archived: false }, select: { name: true } })).map((t) => t.name));
-  let name = file.name;
-  for (let n = 2; taken.has(name); n++) name = `${file.name} (${n})`;
-  const theme = await prisma.theme.create({ data: { name, description: file.description, draft: json(tokens), origin: json(origin), isDefault: (await prisma.theme.count({ where: { archived: false } })) === 0, createdById: user.id } });
+  let name = as?.name ?? file.name;
+  if (!as) for (let n = 2; taken.has(name); n++) name = `${file.name} (${n})`;
+  const theme = await prisma.theme.create({ data: { name, description: as ? as.description : file.description, draft: json(tokens), origin: json(origin), isDefault: (await prisma.theme.count({ where: { archived: false } })) === 0, createdById: user.id } });
   await publishThemeVersion(theme.id, `${file.name} ${file.version} by ${file.publisher}`, user.id);
   return { theme, components };
 }
 
 // ── Taking a new version ──
 
-type Row = { id: string; draft: unknown; origin: unknown };
+type Row = { id: string; draft: unknown; origin: unknown; latestVersion?: { tokens: unknown } | null };
 
 /** What a new version is about, and what stays because it was changed here. */
 export async function aboutUpdate(t: Row) {
   const origin = originOf(t.origin);
-  const l = origin && (await listed(origin));
+  const l = origin && versionsFor(origin, await knownThemes());
   if (!origin || !l?.next) throw http(404, "There is no newer version of this theme.");
+  const { next } = l;
   const mine = parseThemeTokens(t.draft);
   return {
     from: origin.version,
-    to: l.next.version,
-    sha256: l.next.sha256,
-    trust: l.next.trust,
-    notes: l.entry.versions.filter((v) => !v.withdrawn && compareVersions(v.version, origin.version) > 0 && v.notes).map((v) => ({ version: v.version, notes: v.notes })),
+    to: next.version,
+    sha256: next.sha256,
+    trust: next.trust,
+    notes: l.theme.versions.filter((v) => !v.withdrawn && v.notes && compareVersions(v.version, origin.version) > 0 && compareVersions(v.version, next.version) <= 0).map((v) => ({ version: v.version, notes: v.notes })),
     changed: labels(themeChanges(parseThemeTokens(origin.base), mine), mine),
   };
 }
@@ -277,16 +203,17 @@ const labels = (paths: string[], t: ThemeTokens) => [...new Set(paths.filter((p)
 
 /**
  * Puts a new version into the draft. Everything changed here stays as it is,
- * and reports see nothing of it until someone publishes.
+ * and reports see nothing of it until someone publishes. `nothingNew`: this
+ * organisation changed all that is new in it, so there is nothing to publish.
  */
-export async function updateTheme(user: SessionUser, t: Row, sha256: string): Promise<{ version: string; kept: string[] }> {
+export async function updateTheme(user: SessionUser, t: Row, sha256: string): Promise<{ version: string; kept: string[]; nothingNew: boolean }> {
   const about = await aboutUpdate(t);
   if (about.sha256 !== sha256) throw http(409, "There is a newer version by now. Look at it again.");
-  const { theme: file, version } = await listedTheme(sha256);
+  const { theme: file, version } = await themeFile(sha256);
   const { previous: _, ...old } = originOf(t.origin)!;
   const mine = parseThemeTokens(t.draft);
   const base = parseThemeTokens(old.base);
-  const { tokens: next, origin } = await bringIn(user, file, { source: "catalog", sha256, trust: version.trust }, base.identity);
+  const { tokens: next, origin } = await bringIn(user, file, { source: version.source, sha256, trust: version.trust }, base.identity);
   let { tokens, kept } = mergeTheme(base, next, mine);
   // Files changed on both sides don't always fit together. Then the code stays as people here wrote it.
   if (mine.code && !sameValues(tokens.code, mine.code) && !sameValues(tokens.code, next.code)) {
@@ -298,8 +225,9 @@ export async function updateTheme(user: SessionUser, t: Row, sha256: string): Pr
   }
   const todo = [...old.todo, ...origin.todo.filter((p) => !old.asked.includes(p))];
   const saved: ThemeOrigin = { ...origin, todo, asked: [...new Set([...old.asked, ...origin.asked])], previous: { draft: t.draft, origin: old, kept: labels(kept, tokens) } };
-  await prisma.theme.update({ where: { id: t.id }, data: { draft: json(tokens), origin: json(saved) } });
-  return { version: file.version, kept: saved.previous!.kept };
+  const nothingNew = !!t.latestVersion && sameTokens(tokens, t.latestVersion.tokens);
+  await prisma.theme.update({ where: { id: t.id }, data: { draft: json(tokens), origin: nothingNew ? publishedOrigin(saved) : json(saved) } });
+  return { version: file.version, kept: saved.previous!.kept, nothingNew };
 }
 
 /** The draft from before the update. */
@@ -384,7 +312,7 @@ export async function shareTheme(t: { id: string; draft: unknown; origin: unknow
     to.set(id, as);
     assets.push({ id: as, name: font ? `${font.family} ${font.weight}${font.style === "italic" ? " italic" : ""}` : as, data: bytes.toString("base64"), ...(font && { license: d.fonts[font.family] }) });
   }
-  const text = writeTheme({ id: d.id, name: d.name, version: d.version, description: d.description, publisher: d.publisher, license: d.license, ...(d.source && { source: d.source }), tokens: moveThemeAssets(ready.tokens, to), demo: ready.demo, components, assets });
+  const text = writeTheme({ id: d.id, name: d.name, version: d.version, description: d.description, publisher: d.publisher, license: d.license, ...(d.source && { source: d.source }), minFlawtrail: origin?.minFlawtrail, tokens: moveThemeAssets(ready.tokens, to), demo: ready.demo, components, assets });
   const { theme: file, hash } = openTheme(text);
   requireWorking(file);
   const code = Object.fromEntries(components.flatMap((c) => [[`${c.name} (component)`, [c.label, c.description, c.template].join("\n")], [`${c.name} (component), CSS`, c.css], [`${c.name} (component), properties`, JSON.stringify(c.args, null, 1)]]));

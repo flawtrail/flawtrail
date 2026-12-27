@@ -7,7 +7,7 @@ export default defineEventHandler(async (event) => {
   const versions = await prisma.themeVersion.findMany({
     where: { themeId: t.id },
     orderBy: { number: "desc" },
-    select: { id: true, number: true, note: true, createdAt: true, createdById: true, _count: { select: { reports: { where: { engagement: wall(user) } } } } },
+    select: { id: true, number: true, note: true, createdAt: true, createdById: true, _count: { select: { reports: { where: { engagement: wall(user) } }, keptBy: { where: wall(user) } } } },
   });
   const authors = await prisma.user.findMany({ where: { id: { in: versions.map((v) => v.createdById).filter((x): x is string => !!x) } }, select: { id: true, name: true } });
   const nameOf = new Map(authors.map((a) => [a.id, a.name]));
@@ -22,6 +22,8 @@ export default defineEventHandler(async (event) => {
       author: v.createdById ? (nameOf.get(v.createdById) ?? "") : "",
       current: v.id === t.latestVersionId,
       pinnedBy: v._count.reports,
+      /** Engagements whose report stays on it. */
+      keptBy: v._count.keptBy,
     })),
   };
 });

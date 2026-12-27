@@ -4,6 +4,6 @@ import { letterTokens } from "@flawtrail/core";
 // together with the choices as somebody makes them.
 export default defineEventHandler(async (event) => {
   const { letter } = await requireLetter(event, param(event));
-  const { tokens } = await themeTokensFor(letter.themeId);
+  const { tokens } = await themeTokensFor(letter.theme);
   return { source: letter.source, choices: letter.choices, tokens: letterTokens(tokens) };
 });

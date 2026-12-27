@@ -25,10 +25,11 @@ interface ThemeDetail {
   engagements: number;
   draft: ThemeTokens;
   published: ThemeTokens | null;
-  versions: { number: number; note: string; date: string; author: string; current: boolean; pinnedBy: number }[];
-  /** For a theme someone else shared: who, what is new, and what is left to fill in. */
+  versions: { number: number; note: string; date: string; author: string; current: boolean; pinnedBy: number; keptBy: number }[];
+  /** For a theme that wasn't made here: by whom, what is new, and what is left to fill in. */
   origin: { name: string; publisher: string; version: string } | null;
   update: { version: string } | null;
+  later: { version: string; needs: string } | null;
   withdrawn: string;
   todo: string[];
   undoable: boolean;
@@ -36,6 +37,7 @@ interface ThemeDetail {
 }
 
 const route = useRoute();
+const appName = useRuntimeConfig().public.appName;
 const id = String(route.params.id);
 const { data, refresh, error } = await useFetch<ThemeDetail>(`/api/themes/${id}`);
 if (error.value) throw createError({ statusCode: error.value.statusCode ?? 404, statusMessage: error.value.statusMessage ?? "That theme doesn't exist.", fatal: true });
@@ -257,9 +259,9 @@ watch(docChoice, async (v) => {
   }
 });
 const previewDoc = computed(() => realDoc.value?.content ?? SAMPLE_DOCUMENT);
-const previewCtx = computed(() => {
-  const shown = parseThemeTokens(!proposal.value && view.value === "draft" && issues.value.length && workingCode.value ? { ...previewTokens.value, code: workingCode.value } : previewTokens.value);
-  return createRenderContext({
+/** The report that is chosen, in this theme. */
+const contextFor = (shown: ThemeTokens) =>
+  createRenderContext({
     tokens: shown,
     meta: realDoc.value ? { ...realDoc.value.meta, status: "draft" } : { ...SAMPLE_META, fields: sampleFields.value },
     report: realDoc.value?.data ?? sampleReport(shown),
@@ -267,7 +269,7 @@ const previewCtx = computed(() => {
     components: registry.value,
     mode: "preview",
   });
-});
+const previewCtx = computed(() => contextFor(parseThemeTokens(!proposal.value && view.value === "draft" && issues.value.length && workingCode.value ? { ...previewTokens.value, code: workingCode.value } : previewTokens.value)));
 // Sample values for engagement fields, so fields chosen for the cover show up.
 const sampleFields = computed(() =>
   Object.fromEntries(
@@ -310,17 +312,40 @@ function focusPreview() {
 }
 watch(section, () => nextTick(focusPreview));
 
+// ── What changes on the pages ───────────────────────────────────────
+const comparable = computed(() => !!data.value?.published && !codeProblems.value && !proposal.value);
+const comparing = computed({
+  get: () => route.query.compare === "1" && comparable.value,
+  set: (v) => void navigateTo({ query: v ? { compare: "1" } : {} }),
+});
+const beforeCtx = computed(() => contextFor(parseThemeTokens(data.value!.published ?? {})));
+const afterCtx = computed(() => contextFor(parseThemeTokens(tokens.value)));
+/** The reports being worked on that get the next version. They are what someone wants to look at first. */
+const affected = ref<ThemeReports["change"]["items"]>([]);
+const compareOptions = computed(() => {
+  const changing = affected.value.map((e) => ({ label: `${e.code} ${e.title}`, value: e.id, description: "Changes when you publish" }));
+  return [...changing, { label: "Sample report", value: "sample" }, ...engagementOptions.value.filter((o) => !affected.value.some((e) => e.id === o.value))];
+});
+watch(
+  comparing,
+  async (v) => {
+    if (!v || import.meta.server) return;
+    affected.value = (await api<ThemeReports>(`/api/themes/${id}/reports`).catch(() => null))?.change.items ?? [];
+    if (docChoice.value === "sample" && affected.value[0]) docChoice.value = affected.value[0].id;
+  },
+  { immediate: true },
+);
+
 // ── Publish, versions, other actions ────────────────────────────────
 const publishing = ref(false);
-const publishNote = ref("");
-async function publish() {
-  if (!(await persist())) return;
-  await api(`/api/themes/${id}/publish`, { method: "POST", body: { note: publishNote.value } });
-  publishing.value = false;
-  publishNote.value = "";
+async function publish(note: string): Promise<boolean> {
+  if (!(await persist())) return false;
+  await api(`/api/themes/${id}/publish`, { method: "POST", body: { note } });
+  if (comparing.value) comparing.value = false;
   await refresh();
   unpublished.value = false;
-  toast.success(`Published version ${data.value?.version?.number}`, { description: "Reports not yet delivered use it from now on." });
+  toast.success(`Published version ${data.value?.version?.number}`, { description: "Reports being worked on have it from now on, except those that stay on another." });
+  return true;
 }
 /** The draft as the server has it now. */
 async function reload() {
@@ -366,9 +391,10 @@ async function share() {
   sharing.value = { id, name: data.value!.name };
 }
 const updating = ref(false);
-async function updated(r: { version: string }) {
+async function updated(r: { version: string; nothingNew: boolean }) {
   await reload();
-  toast.success(`Version ${r.version} is in the draft`, { description: "Look it over, then publish." });
+  if (r.nothingNew) toast.success(`You have version ${r.version}`, { description: "Nothing changes: you had changed all that is new in it." });
+  else toast.success(`Version ${r.version} is in the draft`, { description: "Look at what changes, then publish." });
 }
 async function undoUpdate() {
   await api(`/api/themes/${id}/update`, { method: "DELETE" });
@@ -384,6 +410,7 @@ const showVersions = ref(false);
 const editingName = ref(false);
 
 const menu = computed(() => [
+  { label: "See what changes", icon: "eye", disabled: !unpublished.value || !comparable.value, onSelect: () => (comparing.value = true) },
   { label: "Versions", icon: "history", onSelect: () => (showVersions.value = true) },
   { label: "Rename and describe", icon: "pencil-line", onSelect: () => (editingName.value = true) },
   tokens.value.code
@@ -450,19 +477,29 @@ onKeyStroke((e) => mod(e) && e.key.toLowerCase() === "s", (e) => {
         <template v-if="data!.update" #action><Button size="xs" variant="secondary" @click="updating = true">See version {{ data!.update.version }}</Button></template>
       </ThemeNotice>
       <ThemeNotice v-if="data!.undoable" icon="circle-arrow-up">The draft has version {{ data!.origin.version }} of {{ data!.origin.name }}.<template v-if="data!.kept.length"> Both of you changed {{ listed(data!.kept) }}, and yours stayed.</template> Reports use it once you publish.
-        <template #action><Button size="xs" variant="secondary" :disabled="designing" @click="undoUpdate">Undo the update</Button></template>
+        <template #action>
+          <Button v-if="!comparing" size="xs" variant="secondary" :disabled="designing || !comparable" @click="comparing = true">See what changes</Button>
+          <Button size="xs" variant="ghost" :disabled="designing" @click="undoUpdate">Undo the update</Button>
+        </template>
       </ThemeNotice>
       <ThemeNotice v-else-if="data!.update && !data!.withdrawn" icon="circle-arrow-up">{{ data!.origin.publisher }} made version {{ data!.update.version }}. You have {{ data!.origin.version }}.
         <template #action><Button size="xs" variant="secondary" :disabled="designing" @click="updating = true">See what's new</Button></template>
       </ThemeNotice>
+      <ThemeNotice v-else-if="data!.later" icon="circle-arrow-up">{{ data!.origin.publisher }} made version {{ data!.later.version }}, which needs {{ appName }} {{ data!.later.needs }} or newer. You have {{ data!.origin.version }}.</ThemeNotice>
       <ThemeNotice v-if="data!.todo.length" icon="pencil-line">Left for you to fill in: {{ listed(data!.todo) }}.
         <template #action><Button size="xs" variant="ghost" @click="leaveTodo">Leave as is</Button></template>
       </ThemeNotice>
     </template>
 
+    <ClientOnly v-if="comparing">
+      <ThemeCompare :doc="previewDoc" :before="beforeCtx" :after="afterCtx" :before-label="`Now, version ${data!.version!.number}`" after-label="With the draft" :loading="loadingDoc">
+        <Button size="sm" variant="ghost" icon="chevron-left" @click="comparing = false">Back to the designer</Button>
+        <Select v-model="docChoice" size="sm" :options="compareOptions" class="w-full sm:w-72" aria-label="Report to compare" />
+      </ThemeCompare>
+    </ClientOnly>
     <!-- A kept proposal replaces the draft, so the controls wait while one is being made or shown.
          The assistant is beside the pages. Where that gets narrow, it takes the room of the controls. -->
-    <div class="@container/designer flex min-h-0 flex-1">
+    <div v-show="!comparing" class="@container/designer flex min-h-0 flex-1">
       <div ref="work" class="flex min-h-0 min-w-0 flex-1">
         <!-- Section rail -->
         <ThemeCodeEditor v-if="tokens.code" v-show="coding" :inert="designing" v-model="tokens" v-model:file="file" v-model:settings-source="settingsSource" :issues="issues" :component-names="componentNames" :readonly="data!.archived" :class="['border-r border-line', asking && '@max-[1500px]/designer:hidden']" />
@@ -553,19 +590,15 @@ onKeyStroke((e) => mod(e) && e.key.toLowerCase() === "s", (e) => {
     <ThemeUpdate :id="id" v-model:open="updating" :name="data!.origin?.name ?? data!.name" :before="persist" @updated="updated" />
 
     <!-- Publish -->
-    <Dialog v-model:open="publishing" title="Publish theme" size="sm">
-      <div class="flex flex-col gap-4">
-        <p class="text-sm text-ink-2">
-          Version {{ (data!.version?.number ?? 0) + 1 }} becomes the one reports use until they're delivered.
-          <template v-if="data!.engagements">Delivered reports keep the version they were delivered with.</template>
-        </p>
-        <TextField v-model="publishNote" label="What changed" placeholder="e.g. New logo and warmer accent" size="sm" autofocus @keydown.enter="publish" />
-      </div>
-      <template #footer>
-        <Button variant="ghost" @click="publishing = false">Cancel</Button>
-        <Button variant="primary" @click="publish">Publish version {{ (data!.version?.number ?? 0) + 1 }}</Button>
-      </template>
-    </Dialog>
+    <ThemePublish
+      :id="id"
+      v-model:open="publishing"
+      :next="(data!.version?.number ?? 0) + 1"
+      :suggestion="data!.undoable ? `${data!.origin!.name} ${data!.origin!.version}` : ''"
+      :compare="comparable && !comparing"
+      :publish="publish"
+      @compare="comparing = true"
+    />
 
     <!-- Back to the built-in layout -->
     <Dialog v-model:open="removingCode" title="Go back to the built-in layout?" size="sm">
@@ -611,6 +644,7 @@ onKeyStroke((e) => mod(e) && e.key.toLowerCase() === "s", (e) => {
             </p>
             <p class="text-xs text-muted">{{ fullDate(v.date) }}{{ v.author ? ` by ${v.author}` : "" }}</p>
             <p v-if="v.pinnedBy" class="text-xs text-muted">Used by {{ plural(v.pinnedBy, "delivered report") }}</p>
+            <p v-if="v.keptBy" class="text-xs text-muted">{{ plural(v.keptBy, "engagement") }} {{ v.keptBy === 1 ? "stays" : "stay" }} on it</p>
           </div>
           <Button size="xs" variant="ghost" :disabled="v.current && !unpublished" @click="restoreVersion(v.number)">Copy to draft</Button>
         </li>

@@ -198,6 +198,51 @@ export function prepareForSharing(input: ThemeTokens, choices: ShareChoices): Th
   return { tokens: parseThemeTokens(t), demo: [...demo], changes };
 }
 
+// ── Where a theme came from ──
+
+/** Kept with a theme that wasn't made here, and with each version published since. */
+export interface ThemeOrigin {
+  /** The signed list, the files that come with Flawtrail, or a file somebody added. */
+  source: "catalog" | "bundled" | "file";
+  id: string;
+  name: string;
+  version: string;
+  sha256: string;
+  trust: string;
+  publisher: string;
+  license: string;
+  url: string;
+  /** The oldest Flawtrail it works in, when it says so. */
+  minFlawtrail?: string;
+  /** Its values as they were installed. What differs from them was changed here. */
+  base: unknown;
+  /** Values the maker had, and the organisation has to fill in. */
+  todo: string[];
+  /** Everything it asked to be filled in so far. An update doesn't ask for those again. */
+  asked: string[];
+  /** What lets others pass its fonts on, by family. */
+  fonts: Record<string, string>;
+  /** The theme before the last update, until that is published, and what stayed although both sides had changed it. */
+  previous?: { draft: unknown; origin: Omit<ThemeOrigin, "previous">; kept: string[] };
+}
+
+interface ThemeFile extends Pick<ThemeOrigin, "id" | "name" | "version" | "publisher" | "license"> {
+  source?: string;
+  minFlawtrail?: string;
+  assets: { id: string; license?: string }[];
+}
+/** The origin of a theme from this file. `fonts` are the ones it has there, and `base` is what became of it here. */
+export const themeOrigin = (file: ThemeFile, from: Pick<ThemeOrigin, "source" | "sha256" | "trust">, { fonts, base, todo }: { fonts: ThemeTokens["fonts"]["custom"]; base: ThemeTokens; todo: string[] }): ThemeOrigin => ({
+  ...from, id: file.id, name: file.name, version: file.version, publisher: file.publisher, license: file.license, url: file.source ?? "", ...(file.minFlawtrail && { minFlawtrail: file.minFlawtrail }),
+  base, todo, asked: todo,
+  fonts: Object.fromEntries(fonts.map((f) => [f.family, file.assets.find((a) => a.id === f.assetId)?.license ?? ""])),
+});
+
+/** The origin once a version is published: the update is accepted, and so is what is still empty. */
+export function settledOrigin({ previous: _, ...origin }: ThemeOrigin): ThemeOrigin {
+  return { ...origin, todo: [] };
+}
+
 // ── Installing ──
 
 export interface OwnIdentity {

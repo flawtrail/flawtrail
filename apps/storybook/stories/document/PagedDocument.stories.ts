@@ -1,28 +1,29 @@
 import type { Meta, StoryObj } from "@storybook/vue3-vite";
 import { computed, ref } from "vue";
-import { COVER_LAYOUTS, SAMPLE_DOCUMENT, SAMPLE_META, SAMPLE_REPORT_DATA, SAMPLE_SECTIONS, THEME_PRESETS, composeReport, parseThemeTokens, type DocNode, type ReportData } from "@flawtrail/core";
+import { COVER_LAYOUTS, SAMPLE_DOCUMENT, SAMPLE_META, SAMPLE_REPORT_DATA, SAMPLE_SECTIONS, composeReport, parseThemeTokens, type DocNode, type ReportData } from "@flawtrail/core";
 import { BUILTIN_COMPONENTS, PagedDocument, createRenderContext } from "@flawtrail/renderer";
+import { BUILT_IN_THEMES, tokensOf } from "../builtInThemes";
 import { LONG_REPORT } from "./longFinding";
 
 // The sample pentest report laid out on pages — cover, contents, chrome —
-// under each theme preset. This is the same component as the print preview
+// under each theme that comes with Flawtrail. This is the same component as the print preview
 // and the PDF route.
 const meta: Meta = {
   title: "Document/Paged document",
   parameters: { layout: "fullscreen" },
   argTypes: {
-    preset: { control: "inline-radio", options: THEME_PRESETS.map((p) => p.key) },
+    theme: { control: "inline-radio", options: BUILT_IN_THEMES.map((t) => t.id) },
     cover: { control: "inline-radio", options: [...COVER_LAYOUTS] },
     language: { control: "inline-radio", options: ["en", "nb"] },
     severityStyle: { control: "inline-radio", options: ["theme", "tinted", "solid", "text"], description: "\"theme\" is what the theme itself has" },
     justify: { control: "boolean" },
     draft: { control: "boolean" },
   },
-  args: { preset: "nordic", cover: "minimal", language: "en", severityStyle: "theme", justify: false, draft: true },
+  args: { theme: "nordic", cover: "minimal", language: "en", severityStyle: "theme", justify: false, draft: true },
 };
 export default meta;
 
-type Args = { preset: string; cover: string; language: "en" | "nb"; severityStyle: "theme" | "tinted" | "solid" | "text"; justify: boolean; draft: boolean };
+type Args = { theme: string; cover: string; language: "en" | "nb"; severityStyle: "theme" | "tinted" | "solid" | "text"; justify: boolean; draft: boolean };
 
 function paged(doc: DocNode, report: ReportData): StoryObj<Args> {
   return {
@@ -31,14 +32,14 @@ function paged(doc: DocNode, report: ReportData): StoryObj<Args> {
       setup() {
         const info = ref("");
         const ctx = computed(() => {
-          const byFirm = args.preset === "perimeter";
-          const preset = (THEME_PRESETS.find((p) => p.key === args.preset)?.tokens ?? {}) as Record<"cover" | "typography" | "severity", object | undefined>;
+          const byFirm = args.theme === "perimeter";
+          const theme = tokensOf(args.theme) as Record<"cover" | "typography" | "severity", object | undefined>;
           const tokens = parseThemeTokens({
-            ...preset,
+            ...theme,
             identity: { companyName: byFirm ? "Fjord Security" : "Nordlys Energi" },
-            cover: { ...preset.cover, layout: args.cover },
-            typography: { ...preset.typography, justify: args.justify },
-            severity: { ...preset.severity, ...(args.severityStyle !== "theme" && { style: args.severityStyle }) },
+            cover: { ...theme.cover, layout: args.cover },
+            typography: { ...theme.typography, justify: args.justify },
+            severity: { ...theme.severity, ...(args.severityStyle !== "theme" && { style: args.severityStyle }) },
           });
           return createRenderContext({ tokens, meta: { ...SAMPLE_META, ...(byFirm && { customer: "Nordlys Energi", author: "Fjord Security" }), language: args.language, status: args.draft ? "draft" : "final" }, components: BUILTIN_COMPONENTS, report });
         });
@@ -66,13 +67,13 @@ export const LongFinding = paged(
 );
 
 /** A theme written as code: its own cover, finding blocks, page furniture and last page. */
-export const ThemeAsCode: StoryObj<Args> = { ...paged(SAMPLE_DOCUMENT, SAMPLE_REPORT_DATA), args: { preset: "assurance" } };
+export const ThemeAsCode: StoryObj<Args> = { ...paged(SAMPLE_DOCUMENT, SAMPLE_REPORT_DATA), args: { theme: "assurance" } };
 
 /** How far that goes: every drawing in it is made from the findings by its templates. */
-export const DrawnFromTheFindings: StoryObj<Args> = { ...paged(SAMPLE_DOCUMENT, SAMPLE_REPORT_DATA), args: { preset: "fathom" } };
+export const DrawnFromTheFindings: StoryObj<Args> = { ...paged(SAMPLE_DOCUMENT, SAMPLE_REPORT_DATA), args: { theme: "fathom" } };
 
 /** The report of a firm that tests others: a floor plan, and a page their customer can show. */
-export const FromATestingFirm: StoryObj<Args> = { ...paged(SAMPLE_DOCUMENT, SAMPLE_REPORT_DATA), args: { preset: "perimeter" } };
+export const FromATestingFirm: StoryObj<Args> = { ...paged(SAMPLE_DOCUMENT, SAMPLE_REPORT_DATA), args: { theme: "perimeter" } };
 
 const RETESTED: ReportData = {
   ...SAMPLE_REPORT_DATA,
@@ -83,4 +84,4 @@ const RETESTED: ReportData = {
   })),
 };
 /** The same report again after a retest: every dot has the colour of how far its finding has come. */
-export const AfterTheRetest: StoryObj<Args> = { ...paged(composeReport(SAMPLE_SECTIONS, RETESTED), RETESTED), args: { preset: "flawtrail" } };
+export const AfterTheRetest: StoryObj<Args> = { ...paged(composeReport(SAMPLE_SECTIONS, RETESTED), RETESTED), args: { theme: "flawtrail" } };

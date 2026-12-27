@@ -175,6 +175,9 @@ reporting.
   - Settings shows what the theme declares: Brand, Cover, Pages, Contact page.
   - In *Code*, change `footer.vue` and watch the pages. Type a mistake: the
     preview keeps the last working version and *Publish* is off.
+- **What a change does to reports:** change a colour in a theme, then ⋯ → *See what
+  changes*. Each page is shown before and after, and *Publish* says which reports get it.
+  *Keep this version* in an engagement's Settings leaves its report as it is.
 - **Appearance:** Settings → Appearance. Pick a colour, warm greys, a menu in
   your colour or sharp corners, and see the example follow in light and in
   dark. Severity colours stay as they are. *Back to the usual look* undoes it.

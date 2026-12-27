@@ -100,7 +100,7 @@ async function deliver(force = false) {
         </li>
         <li class="flex gap-2.5">
           <Icon name="file-check-2" :size="16" class="mt-0.5 shrink-0 text-muted" />
-          <span>The report is frozen as version {{ engagement.reports.length + 1 }} with today's theme, and its PDF is rendered. Later edits don't change it.</span>
+          <span>The report is frozen as version {{ engagement.reports.length + 1 }} with {{ engagement.keeps ? `version ${engagement.keeps.version} of the theme ${engagement.keeps.name}, which it stays on` : "today's theme" }}, and its PDF is rendered. Later edits don't change it.</span>
         </li>
         <li class="flex gap-2.5">
           <Icon name="users" :size="16" class="mt-0.5 shrink-0 text-muted" />

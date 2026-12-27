@@ -16,7 +16,7 @@ export default defineEventHandler(async (event) => {
   if (q.letter) {
     const letter = viaToken ? await loadLetter(prisma, id) : (await requireLetter(event, id)).letter;
     if (!letter) notFound("That engagement");
-    const { tokens } = await themeTokensFor(letter.themeId);
+    const { tokens } = await themeTokensFor(letter.theme);
     // Nothing of the report comes along, so that it can't end up in the letter.
     return { ...composeLetter(letter.source, letter.choices), data: emptyReportData(), tokens: letterTokens(tokens), components: [], fields: [], versions: [] };
   }
@@ -28,7 +28,7 @@ export default defineEventHandler(async (event) => {
   if (q.v) {
     const v = await prisma.reportVersion.findUnique({ where: { engagementId_number: { engagementId: id, number: q.v } }, include: { themeVersion: true } });
     if (!v) notFound("That version");
-    const tokens = v.themeVersion ? parseThemeTokens(v.themeVersion.tokens) : (await themeTokensFor(null)).tokens;
+    const tokens = v.themeVersion ? parseThemeTokens(v.themeVersion.tokens) : (await themeTokensFor({ themeId: null, themeVersionId: null })).tokens;
     return { content: v.content as unknown as DocNode, meta: v.meta, data: v.data, tokens, ...lib, components: pinComponents(lib.components, v.components as unknown as LibraryComponent[]), versions: versions.filter((x) => x.number <= v.number) };
   }
   const r = await liveReport(id, { drafts: q.drafts === "1" });

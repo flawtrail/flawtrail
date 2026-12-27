@@ -36,7 +36,7 @@ takes something away from people, so when in doubt start with a plugin.
 | Telling administrators that a new version is out | Security updates have to reach people with every plugin off |
 | Reports, themes, components, PDF, versions | The result, and it can't change afterwards |
 | Passwords on PDFs, a report by link | Decide who can read a report. "Always" has to hold for plugins too |
-| Report themes to share and add | A theme can't run anything, so it needs no permissions. It uses the plugins' signed list, not the plugin system |
+| Report themes to share and add, and those that come with Flawtrail | A theme can't run anything, so it needs no permissions. They use the plugins' signed list, not the plugin system |
 | How the app looks: the organisation's colours, menu, corners, typeface, name and logo; each person's text size and contrast | Settings. They have to be right on the first paint and on the sign-in page, where no plugin runs |
 | People, roles, access, sign-in, passkeys, audit log | Decides who may see what |
 | When people are away, for whoever turns it on | About people, so the core decides who sees it, what can't be in it, and when it is deleted |

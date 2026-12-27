@@ -1,4 +1,6 @@
 {
   "extends": "../../tsconfig.base.json",
+  // The kit for plugins and themes, which the tests use, names its files with their endings.
+  "compilerOptions": { "noEmit": true, "allowImportingTsExtensions": true },
   "include": ["src/**/*.ts", "src/**/*.vue", "test"]
 }

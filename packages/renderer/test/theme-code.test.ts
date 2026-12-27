@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import { createSSRApp, h, type VNodeChild } from "vue";
 import { renderToString } from "vue/server-renderer";
 import {
-  ASSURANCE_THEME_CODE,
   COVER_LAYOUTS,
   SAMPLE_DOCUMENT,
   SAMPLE_META,
@@ -11,7 +10,6 @@ import {
   SAMPLE_SECTIONS,
   STANDARD_THEME_CODE,
   THEME_CODE_FORMAT,
-  THEME_PRESETS,
   THEME_TOKEN_FIELDS,
   composeReport,
   parseThemeTokens,
@@ -24,6 +22,7 @@ import { BUILTIN_COMPONENTS, ComponentHost, ContinuousDocument, CoverPage, Docum
 import { chromeBar } from "../src/layout/chrome";
 import { pageTemplates, renderThemeDocument, themeCodeCss } from "../src/theme/engine";
 import { STARTER_EXAMPLES, buildComponentRegistry } from "../src/custom/index";
+import { codeOf, tokensOf } from "./built-in";
 
 const pack = (p: { templates?: Record<string, string>; styles?: string; groups?: unknown[] }) =>
   ({ format: THEME_CODE_FORMAT, templates: p.templates ?? {}, styles: p.styles ?? "", settings: { groups: p.groups ?? [] } }) as ThemeCode;
@@ -103,8 +102,7 @@ describe("evidence", () => {
 });
 
 describe("theme code", () => {
-  it("ships packages without problems, and every built-in setting it names exists", () => {
-    for (const p of THEME_PRESETS) expect(checkThemeCode(parseThemeTokens(p.tokens), names)).toEqual([]);
+  it("has a standard layout without problems, and every built-in setting it names exists", () => {
     const tokens = parseThemeTokens({ code: STANDARD_THEME_CODE });
     const components = buildComponentRegistry(BUILTIN_COMPONENTS, STARTER_EXAMPLES);
     expect(checkThemeCode(tokens, components.map((c) => c.name))).toEqual([]);
@@ -207,7 +205,7 @@ describe("theme code", () => {
   });
 
   it("lays Assurance out with its cover strip and contact page", async () => {
-    const html = await ssr(() => renderThemeDocument(context({ code: ASSURANCE_THEME_CODE, settings: { contactEmail: "team@example.com" } }), SAMPLE_DOCUMENT));
+    const html = await ssr(() => renderThemeDocument(context({ code: codeOf("assurance"), settings: { contactEmail: "team@example.com" } }), SAMPLE_DOCUMENT));
     expect(html).toContain("as-strip");
     expect(html).toContain('href="mailto:team@example.com"');
     expect(html).toContain("Kari Nordmann");
@@ -219,12 +217,11 @@ type Findings = typeof SAMPLE_REPORT_DATA.findings;
 /** Hundreds of findings take 10 to 15 seconds. A busy machine can take twice as long. */
 const LONG = 60_000;
 const many = (n: number) => Array.from({ length: n }, (_, i) => ({ ...[high!, medium!, low!, info!][i % 4]!, id: `f${i}`, number: i + 1, ref: `F-${i + 1}` }));
-/** The pages of a preset for these findings, and the sample's attack path when they have its steps. */
-async function pagesOf(preset: string, findings: Findings, { meta = {}, settings = {}, ...data }: { meta?: object; settings?: object; attackPaths?: typeof SAMPLE_REPORT_DATA.attackPaths } = {}) {
+/** The pages of a built-in theme for these findings, and the sample's attack path when they have its steps. */
+async function pagesOf(id: string, findings: Findings, { meta = {}, settings = {}, ...data }: { meta?: object; settings?: object; attackPaths?: typeof SAMPLE_REPORT_DATA.attackPaths } = {}) {
   const attackPaths = SAMPLE_REPORT_DATA.attackPaths.filter((p) => p.steps.every((s) => findings.some((f) => f.id === s.findingId)));
   const report = { ...SAMPLE_REPORT_DATA, findings, attackPaths, ...data };
-  const { tokens } = THEME_PRESETS.find((p) => p.key === preset)!;
-  const ctx = createRenderContext({ tokens: parseThemeTokens({ ...(tokens as object), identity: { companyName: "Fjord Security" }, settings }), meta: { ...SAMPLE_META, ...meta }, report, components: BUILTIN_COMPONENTS, mode: "print" });
+  const ctx = createRenderContext({ tokens: parseThemeTokens({ ...tokensOf(id), identity: { companyName: "Fjord Security" }, settings }), meta: { ...SAMPLE_META, ...meta }, report, components: BUILTIN_COMPONENTS, mode: "print" });
   const box = document.createElement("div");
   box.innerHTML = (await ssr(() => renderThemeDocument(ctx, composeReport(SAMPLE_SECTIONS, report)))).replace(/<!--[\s\S]*?-->/g, "");
   return box;

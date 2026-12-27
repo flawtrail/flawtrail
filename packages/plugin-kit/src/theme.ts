@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { explainIssue, PLUGIN_ID, versionSchema } from "./manifest.ts";
+import { explainIssue, needsWords, PLUGIN_ID, versionSchema, worksIn } from "./manifest.ts";
 import { hashOf, imageType, PackageError } from "./package.ts";
 
 // A shared report theme: one JSON file with its values and templates, its
@@ -32,6 +32,8 @@ const themeSchema = z.strictObject({
   /** Of the theme itself. Each font has its own. */
   license: line(60),
   source: z.url({ protocol: /^https$/, error: "Use an address that starts with https://." }).max(300).optional(),
+  /** The oldest Flawtrail it works in, when it needs something that is new there. */
+  minFlawtrail: versionSchema.optional(),
   tokens: z.record(z.string(), z.unknown()),
   assets: z.array(asset).max(40).default([]),
   components: z.array(z.looseObject({ name: z.string().regex(/^[a-z][a-z0-9-]{1,40}$/) })).max(40).default([]),
@@ -57,7 +59,11 @@ export function assetType(b: Uint8Array): string | null {
 /** What a drawing has no use for in a report. Flawtrail never runs it, but then it shouldn't be there either. */
 const ACTIVE_SVG = /<script|<foreignobject|<!entity|\son\w+\s*=|javascript:/i;
 
-export function readTheme(text: string): { theme: SharedTheme; hash: string } {
+/** What the file says it needs. Read before the rest, which a newer Flawtrail may write in a way this one doesn't know. */
+const minimum = (json: unknown) => versionSchema.safeParse((json as { minFlawtrail?: unknown } | null)?.minFlawtrail).data;
+
+/** Reads a theme file. With `flawtrail`, the version that is going to use it, one made for a newer Flawtrail is refused. */
+export function readTheme(text: string, flawtrail?: string): { theme: SharedTheme; hash: string } {
   if (Buffer.byteLength(text, "utf8") > MAX_THEME_BYTES) throw new PackageError(`A theme can be at most ${MAX_THEME_BYTES / 1024 / 1024} MB.`);
   let json: unknown;
   try {
@@ -65,6 +71,8 @@ export function readTheme(text: string): { theme: SharedTheme; hash: string } {
   } catch {
     throw new PackageError("This isn't a theme file: it isn't JSON.");
   }
+  const min = minimum(json);
+  if (flawtrail && min && !worksIn(flawtrail, min)) throw new PackageError(needsWords(min));
   const r = themeSchema.safeParse(json);
   if (!r.success) throw new PackageError(explainIssue(r.error, "The theme").slice(0, 300));
   const t = r.data;
@@ -90,7 +98,7 @@ export function writeTheme(t: Omit<SharedTheme, "format">): string {
   const by = <T>(list: T[], key: (x: T) => string) => [...list].sort((a, b) => (key(a) < key(b) ? -1 : 1));
   return `${JSON.stringify(
     {
-      format: THEME_FORMAT, id: t.id, name: t.name, version: t.version, description: t.description, publisher: t.publisher, license: t.license, ...(t.source && { source: t.source }),
+      format: THEME_FORMAT, id: t.id, name: t.name, version: t.version, description: t.description, publisher: t.publisher, license: t.license, ...(t.source && { source: t.source }), ...(t.minFlawtrail && { minFlawtrail: t.minFlawtrail }),
       demo: [...t.demo].sort(),
       tokens: sorted(t.tokens),
       components: by(t.components, (c) => c.name).map(sorted),

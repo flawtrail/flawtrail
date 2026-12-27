@@ -1,9 +1,10 @@
-import { BUILTIN_ROLES, COMMON_SYNONYMS, FIRST_ADMIN_EMAIL, THEME_PRESETS, parseThemeTokens } from "@flawtrail/core";
+import { BUILTIN_ROLES, COMMON_SYNONYMS, FIRST_ADMIN_EMAIL, type ThemeTokens } from "@flawtrail/core";
 import { STARTER_EXAMPLES } from "@flawtrail/renderer/custom";
 import type { Prisma, PrismaClient } from "../generated/client";
 import { hashPassword } from "../password";
 import { CHECKLISTS, FINDING_TEMPLATES, SNIPPETS } from "./library";
 import { oneTimePassword } from "./password";
+import { addShippedThemes } from "./themes";
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
@@ -18,21 +19,14 @@ export async function addRoles(db: Db): Promise<void> {
 interface StarterOptions {
   createdById: string;
   createdAt?: Date;
-  /** What goes into every theme, such as the organisation's name. */
-  theme?: object;
+  /** What goes into every theme. */
+  theme?: { companyName: string; labels: ThemeTokens["labels"] };
 }
 
 /** Report themes, components, finding templates, checklists, snippets and search synonyms to start from. Kinds that already have something are left alone. */
-export async function addStarterLibrary(db: Db, { createdById, createdAt = new Date(), theme = {} }: StarterOptions): Promise<void> {
+export async function addStarterLibrary(db: Db, { createdById, createdAt = new Date(), theme }: StarterOptions): Promise<void> {
   const made = { createdById, createdAt };
-  if (!(await db.theme.count())) {
-    for (const [i, t] of THEME_PRESETS.entries()) {
-      const tokens = parseThemeTokens({ ...theme, ...(t.tokens as object) });
-      const row = await db.theme.create({ data: { name: t.name, description: t.description, draft: tokens, isDefault: i === 0, ...made } });
-      const version = await db.themeVersion.create({ data: { themeId: row.id, number: 1, tokens, note: "First version", ...made } });
-      await db.theme.update({ where: { id: row.id }, data: { latestVersionId: version.id } });
-    }
-  }
+  if (!(await db.theme.count())) await addShippedThemes(db, { ...made, own: theme });
   if (!(await db.componentDefinition.count())) {
     await db.componentDefinition.createMany({
       data: STARTER_EXAMPLES.map((e) => ({ name: e.name, label: e.label, icon: e.icon, description: e.description, inline: e.inline, template: e.template, css: e.css, args: e.args as object, createdById })),

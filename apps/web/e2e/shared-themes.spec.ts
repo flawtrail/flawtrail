@@ -118,7 +118,9 @@ test("a new version keeps what was changed here, and can be undone", async ({ pa
   await expect(dialog).toContainText("More room in the footer.");
   await expect(dialog).toContainText("Accent and Contact address");
   await dialog.getByRole("button", { name: "Put it in the draft" }).click();
-  await page.waitForURL(`**/settings/themes/${added.id}`);
+  // What changes on the pages is there at once.
+  await page.waitForURL(`**/settings/themes/${added.id}?compare=1`);
+  await expect(page.getByRole("region", { name: "What changes on the pages" })).toBeVisible();
   await expect(page.getByText(`The draft has version 1.1.0 of ${theme.name}.`)).toBeVisible();
   let now = await read();
   expect(now.draft.colors.accent).toBe("#123456");

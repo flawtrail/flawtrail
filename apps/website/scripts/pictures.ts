@@ -116,7 +116,7 @@ async function paper() {
     for (const sheet of [...SHEETS, ...OWN_SHEETS.filter((s) => s.of === theme.key)]) {
       const story = "story" in sheet ? sheet.story : "sample";
       if (story !== open) {
-        await page.goto(`${STORYBOOK}/iframe.html?id=document-paged-document--${story}&viewMode=story&args=preset:${theme.key};cover:${theme.cover};draft:!false`);
+        await page.goto(`${STORYBOOK}/iframe.html?id=document-paged-document--${story}&viewMode=story&args=theme:${theme.key};cover:${theme.cover};draft:!false`);
         await page.getByTestId("paged-info").filter({ hasText: "pages in" }).waitFor();
         open = story;
       }

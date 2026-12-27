@@ -1,0 +1,41 @@
+{
+  "id": "fathom",
+  "name": "Fathom",
+  "version": "1.0.0",
+  "description": "A sea chart of the findings: the deeper, the more serious. Attack paths are drawn as courses, scores are put in words.",
+  "publisher": "Flawtrail",
+  "license": "MIT",
+  "source": "https://github.com/flawtrail/flawtrail/tree/main/themes/fathom",
+  "demo": ["identity.companyName"],
+  "values": {
+    "identity": { "companyName": "Fjellvakt Security" },
+    "colors": {
+      "primary": "#0b2c49",
+      "secondary": "#1f6a8c",
+      "accent": "#c2187a",
+      "heading": "#0b2740",
+      "text": "#22333f",
+      "muted": "#566a77",
+      "link": "#17597a",
+      "surface": "#eef5f7",
+      "border": "#cfdde2",
+      "palette": ["#0b2c49", "#1f6a8c", "#c2187a", "#5fa6bf", "#d9b44a", "#a3cfdd"]
+    },
+    "fonts": { "heading": "Source Serif 4", "body": "Source Sans 3" },
+    "typography": {
+      "baseSize": 10.5,
+      "lineHeight": 1.5,
+      "h1": { "size": 26, "weight": 500, "letterSpacing": -0.015, "spaceBefore": 34, "spaceAfter": 12 },
+      "h2": { "size": 15, "weight": 550, "spaceBefore": 22, "spaceAfter": 7 },
+      "h3": { "size": 12, "weight": 600 }
+    },
+    "page": {
+      "margins": { "top": 24, "right": 20, "bottom": 24, "left": 20 },
+      "h1NewPage": false
+    },
+    "tables": { "style": "minimal", "borderColor": "#cfdde2", "headerBackground": "#eef5f7", "stripe": "#f5f9fa" },
+    "components": { "radius": 0, "calloutStyle": "tinted" },
+    "severity": { "critical": "#0b2c49", "high": "#1f6a8c", "medium": "#5fa6bf", "low": "#a3cfdd", "info": "#d3e8ee", "style": "solid" },
+    "toc": { "leaders": "none" }
+  }
+}

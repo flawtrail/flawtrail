@@ -1,0 +1,30 @@
+{
+  "id": "corporate",
+  "name": "Corporate",
+  "version": "1.0.0",
+  "description": "All-sans, band cover, grid tables. Safe for any brand.",
+  "publisher": "Flawtrail",
+  "license": "MIT",
+  "source": "https://github.com/flawtrail/flawtrail/tree/main/themes/corporate",
+  "demo": ["identity.companyName"],
+  "values": {
+    "identity": { "companyName": "Fjellvakt Security" },
+    "colors": {
+      "primary": "#14365d",
+      "accent": "#e07a2e",
+      "heading": "#14365d",
+      "link": "#14365d",
+      "palette": ["#14365d", "#e07a2e", "#5c8ab8", "#9bb7d4", "#2f7d6d", "#c9a227"]
+    },
+    "fonts": { "heading": "Inter", "body": "Inter" },
+    "typography": {
+      "baseSize": 10,
+      "lineHeight": 1.5,
+      "h1": { "size": 20, "weight": 700, "color": "primary" },
+      "h2": { "size": 14, "weight": 700, "color": "primary" }
+    },
+    "cover": { "layout": "band", "accentColor": "#14365d" },
+    "tables": { "style": "grid", "headerBackground": "#14365d", "headerText": "#ffffff" },
+    "components": { "calloutStyle": "tinted" }
+  }
+}

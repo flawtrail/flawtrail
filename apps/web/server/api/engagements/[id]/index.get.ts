@@ -54,6 +54,8 @@ export default defineEventHandler(async (event) => {
     vendor: e.vendor,
     customer: customerOf(a.user, e.customer),
     theme: e.theme,
+    /** The version of a theme its report stays on; null when it follows its theme. */
+    keeps: full ? await keptTheme(e.themeVersionId) : null,
     team: e.members.map((m) => ({ id: m.user.id, name: m.user.name, title: m.user.title, kind: m.user.kind, vendor: m.user.vendor?.name ?? null, role: m.role })),
     systems: systems.map((s) => ({ id: s.id, key: s.key, name: s.name, criticality: s.criticality, owners: ownerList(s) })),
     scope: e.scope.map((s) => ({ id: s.id, kind: s.kind, value: s.value, notes: s.notes, inScope: s.inScope, system: s.system, order: s.order })),

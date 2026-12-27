@@ -40,6 +40,7 @@
     "prisma": "^7.10.1"
   },
   "devDependencies": {
+    "@flawtrail/plugin-kit": "workspace:*",
     "@flawtrail/renderer": "workspace:*",
     "@types/node": "^24.10.1",
     "@types/nodemailer": "^8.0.2",

@@ -11,6 +11,7 @@
   "dependencies": {
     "@flawtrail/core": "workspace:*",
     "@flawtrail/editor": "workspace:*",
+    "@flawtrail/plugin-kit": "workspace:*",
     "@flawtrail/renderer": "workspace:*",
     "@flawtrail/ui": "workspace:*",
     "vue": "^3.5.48"

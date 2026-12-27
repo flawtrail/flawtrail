@@ -1,7 +1,9 @@
-import { BUILTIN_COMPONENT_NAMES, THEME_PRESETS, parseThemeTokens, safeParseThemeTokens, type ThemeTokens } from "@flawtrail/core";
+import { BUILTIN_COMPONENT_NAMES, parseThemeTokens, safeParseThemeTokens, type ThemeTokens } from "@flawtrail/core";
+import type { Prisma } from "@flawtrail/db";
 import { checkThemeCode, type ThemeIssue } from "@flawtrail/renderer/custom";
 import type { H3Event } from "h3";
 import type { SessionUser } from "./auth";
+import type { KnownTheme } from "./theme-sources";
 
 // Report themes: a mutable draft plus immutable published versions. Report
 // previews render with the latest published version; delivering a report
@@ -14,6 +16,22 @@ export async function getTheme(id: string) {
   return t;
 }
 
+/**
+ * The version of a theme an engagement's report stays on, with what its
+ * settings need of it; null when it follows its theme.
+ */
+export async function keptTheme(versionId: string | null) {
+  const v = versionId ? await prisma.themeVersion.findUnique({ where: { id: versionId }, select: { number: true, tokens: true, theme: { select: { id: true, name: true, latestVersion: { select: { number: true } } } } } }) : null;
+  if (!v) return null;
+  const { labels, findingFields } = parseThemeTokens(v.tokens);
+  return { id: v.theme.id, name: v.theme.name, version: v.number, newest: v.theme.latestVersion?.number ?? v.number, labels: labels.map(({ key, name }) => ({ key, name })), asks: findingFields.map((f) => f.label) };
+}
+
+/** Prisma filter: engagements whose report has this theme. Those that chose none have the default, unless they stay on a version. */
+export const usesTheme = (t: { id: string; isDefault: boolean }): Prisma.EngagementWhereInput => ({
+  OR: [{ themeVersion: { themeId: t.id } }, { themeVersionId: null, themeId: t.id }, ...(t.isDefault ? [{ themeVersionId: null, themeId: null }] : [])],
+});
+
 export function validTokens(input: unknown): ThemeTokens {
   const r = safeParseThemeTokens(input);
   if (!r.success) {
@@ -21,13 +39,6 @@ export function validTokens(input: unknown): ThemeTokens {
     throw createError({ statusCode: 400, statusMessage: `Theme isn't valid: ${first ? `${first.path.join(".")} ${first.message}` : "unknown problem"}` });
   }
   return r.data;
-}
-
-export function presetTokens(key: string | null | undefined, companyName: string): ThemeTokens {
-  const preset = THEME_PRESETS.find((p) => p.key === key) ?? THEME_PRESETS[0]!;
-  const t = parseThemeTokens(preset.tokens);
-  t.identity.companyName = companyName;
-  return t;
 }
 
 /** What's wrong with a theme's code, if it has any. Broken code can be saved as a draft but never published. */
@@ -49,7 +60,7 @@ export async function publishThemeVersion(themeId: string, note: string, userId:
     const theme = await tx.theme.findUniqueOrThrow({ where: { id: themeId } });
     const last = await tx.themeVersion.findFirst({ where: { themeId }, orderBy: { number: "desc" }, select: { number: true } });
     const v = await tx.themeVersion.create({
-      data: { themeId, number: (last?.number ?? 0) + 1, tokens: parseThemeTokens(theme.draft) as object, note: note.slice(0, 300), createdById: userId, origin: settledOrigin(theme.origin) },
+      data: { themeId, number: (last?.number ?? 0) + 1, tokens: parseThemeTokens(theme.draft) as object, note: note.slice(0, 300), createdById: userId, origin: publishedOrigin(theme.origin) },
     });
     await tx.theme.update({ where: { id: themeId }, data: { latestVersionId: v.id } });
     return v;
@@ -60,7 +71,8 @@ export function sameTokens(a: unknown, b: unknown): boolean {
   return JSON.stringify(parseThemeTokens(a)) === JSON.stringify(parseThemeTokens(b));
 }
 
-export async function themeSummary(id: string, reader: SessionUser) {
+/** `all`: the themes there are to have, when more than one is looked up. */
+export async function themeSummary(id: string, reader: SessionUser, all?: KnownTheme[]) {
   const t = await prisma.theme.findUniqueOrThrow({
     where: { id },
     include: {
@@ -79,7 +91,7 @@ export async function themeSummary(id: string, reader: SessionUser) {
     version: t.latestVersion ? { number: t.latestVersion.number, date: t.latestVersion.createdAt.toISOString() } : null,
     unpublished: !t.latestVersion || !sameTokens(t.draft, t.latestVersion.tokens),
     engagements: t._count.engagements,
-    ...(await originSummary(t.origin, draft)),
+    ...(await originSummary(t.origin, draft, all)),
     primary: draft.colors.primary,
     coverLayout: draft.cover.layout,
     usesCode: !!draft.code,

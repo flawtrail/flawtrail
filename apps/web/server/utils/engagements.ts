@@ -47,14 +47,15 @@ export async function createEngagement(planner: SessionUser, b: z.infer<typeof n
     b.leadId ? prisma.user.findFirst({ where: { AND: [{ id: b.leadId, isActive: true, kind: "human" }, staffFor(b.customerId)] } }) : null,
     requireSystems(planner, b.systemIds, b.customerId),
     b.vendorId ? prisma.vendor.findFirst({ where: { id: b.vendorId, archived: false } }) : null,
-    (themeId ? await prisma.theme.findFirst({ where: { AND: [{ id: themeId, archived: false }, themeScope(planner)] } }) : null) ?? prisma.theme.findFirst({ where: { isDefault: true, archived: false } }),
+    (themeId ? await prisma.theme.findFirst({ where: { AND: [{ id: themeId, archived: false }, themeScope(planner)] }, include: { latestVersion: { select: { tokens: true } } } }) : null) ??
+      prisma.theme.findFirst({ where: { isDefault: true, archived: false }, include: { latestVersion: { select: { tokens: true } } } }),
     orgSettings(),
     prisma.checklistTemplate.findMany({ where: { id: { in: b.checklistTemplateIds }, archived: false } }),
   ]);
   if (b.leadId && !lead) throw createError({ statusCode: 400, statusMessage: customer ? `Choose an active person who works for ${customer.name} as lead.` : "Choose an active person as lead." });
   if (b.vendorId && !vendor) throw createError({ statusCode: 400, statusMessage: "That consultancy doesn't exist." });
 
-  const labels = theme ? parseThemeTokens(theme.draft).labels : [];
+  const labels = theme ? parseThemeTokens(theme.latestVersion?.tokens ?? theme.draft).labels : [];
   const label = b.label ?? labels.find((l) => l.key === "confidential")?.key ?? labels[0]?.key ?? "confidential";
   // It could never open what it made, and it doesn't get to choose a lower classification.
   if (app?.agent.actsFor?.aiBlockedLabels.includes(label)) throw createError({ statusCode: 409, statusMessage: "New engagements here have a classification that is kept away from AI. Ask the user to make it." });

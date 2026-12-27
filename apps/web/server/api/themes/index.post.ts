@@ -3,19 +3,18 @@ import { z } from "zod";
 const body = z.object({
   name: z.string().trim().min(1).max(120),
   description: z.string().max(500).default(""),
+  /** The id of a theme that comes with Flawtrail. The first of them without one. */
   preset: z.string().max(40).nullish(),
 });
 
-// A new theme starts from a preset and is published as version 1 at once, so
-// reports can use it straight away.
+// A new theme starts from one that comes with Flawtrail, as that is now, and
+// is published as version 1 at once, so reports can use it straight away. It
+// knows what it started from, and is offered its new versions.
 export default defineEventHandler(async (event) => {
   const user = await requireThemes(event);
   const b = await readValid(event, body);
-  const org = await prisma.orgSettings.findUnique({ where: { id: "org" } });
-  const tokens = presetTokens(b.preset, org?.orgName ?? "Company");
-  const anyTheme = await prisma.theme.count({ where: { archived: false } });
-  const theme = await prisma.theme.create({ data: { name: b.name, description: b.description, draft: tokens as object, isDefault: anyTheme === 0, createdById: user.id } });
-  await publishThemeVersion(theme.id, "First version", user.id);
-  await recordActivity(event, { actor: user.id, action: "created_theme", entityType: "theme", entityId: theme.id, metadata: { name: theme.name, preset: b.preset ?? null } });
+  const { theme: file, version } = await themeToStartFrom(b.preset);
+  const { theme } = await installTheme(user, file, { source: version.source, sha256: version.sha256, trust: version.trust }, { name: b.name, description: b.description });
+  await recordActivity(event, { actor: user.id, action: "created_theme", entityType: "theme", entityId: theme.id, metadata: { name: theme.name, preset: file.id, version: file.version } });
   return themeSummary(theme.id, user);
 });

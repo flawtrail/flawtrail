@@ -1,0 +1,107 @@
+{
+  "groups": [
+    {
+      "section": "Brand",
+      "title": "Identity",
+      "icon": "stamp",
+      "description": "Shown on the cover and in the footer.",
+      "fields": [
+        { "token": "identity.companyName" },
+        { "token": "identity.logo" },
+        { "token": "identity.logoInverse" },
+        { "token": "identity.logoHeight" }
+      ]
+    },
+    {
+      "section": "Brand",
+      "title": "Colours",
+      "fields": [
+        { "token": "colors.primary", "label": "The trail" },
+        { "token": "colors.surface", "label": "Paper of the cover, and boxes" },
+        { "token": "colors.heading" },
+        { "token": "colors.link" }
+      ]
+    },
+    {
+      "section": "Brand",
+      "title": "How far a finding has come",
+      "description": "The colour of its dot. How serious it is has other colours, under Severity.",
+      "fields": [
+        { "key": "found", "label": "Open", "type": "color", "default": "#db4439" },
+        { "key": "fixing", "label": "Being fixed", "type": "color", "default": "#f0a830" },
+        { "key": "fixed", "label": "Fixed", "type": "color", "default": "#0e9a6b" }
+      ]
+    },
+    {
+      "title": "Cover",
+      "icon": "map",
+      "fields": [
+        {
+          "key": "coverTone",
+          "label": "Background",
+          "type": "select",
+          "default": "paper",
+          "options": [
+            { "label": "Paper", "value": "paper" },
+            { "label": "Primary colour", "value": "colour" }
+          ]
+        },
+        {
+          "key": "titleSize",
+          "label": "Title size",
+          "type": "number",
+          "default": 40,
+          "min": 22,
+          "max": 54,
+          "unit": "pt",
+          "help": "Long titles are set smaller by themselves."
+        },
+        {
+          "key": "coverFindings",
+          "label": "Findings on the trail",
+          "type": "boolean",
+          "default": true,
+          "help": "Turn it off when the cover may be seen by people who shouldn't know the result. The logo is there without them."
+        },
+        { "token": "cover.showDate" },
+        { "token": "cover.showVersion" },
+        { "token": "cover.showCustomer" },
+        { "token": "cover.showAuthor" },
+        { "token": "cover.showReference" },
+        { "token": "cover.showLabel" }
+      ]
+    },
+    {
+      "title": "Pages",
+      "icon": "panel-top",
+      "fields": [
+        {
+          "key": "standing",
+          "label": "Where each finding is",
+          "type": "boolean",
+          "default": true,
+          "help": "One page after the cover: every finding, and how far it has come."
+        },
+        { "key": "contents", "label": "Table of contents", "type": "boolean", "default": true },
+        { "token": "page.h1NewPage" }
+      ]
+    },
+    {
+      "title": "Last page",
+      "icon": "mail",
+      "description": "Who to ask, over a fjord.",
+      "fields": [
+        { "key": "back", "label": "Add a last page", "type": "boolean", "default": true },
+        { "key": "backTitle", "label": "Heading", "type": "text", "help": "Empty: “Questions about this report?”, in the report's language." },
+        { "key": "backText", "label": "Text", "type": "textarea", "help": "Empty: that the people below can explain a finding or test again." },
+        { "key": "backEmail", "label": "Email address", "type": "text" }
+      ]
+    },
+    { "builtin": "severity" },
+    { "builtin": "type" },
+    { "builtin": "page" },
+    { "builtin": "tables" },
+    { "builtin": "watermark" },
+    { "builtin": "labels" }
+  ]
+}

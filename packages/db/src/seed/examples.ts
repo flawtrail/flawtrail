@@ -79,7 +79,7 @@ export async function addExamples(prisma: PrismaClient, { passwordHash }: { pass
   }
 
   // The library, and a theme with the organisation's identity built from tokens.
-  await addStarterLibrary(prisma, { createdById: admin.id, createdAt: at(-320), theme: { identity: { companyName: ORG_NAME }, labels: LABELS } });
+  await addStarterLibrary(prisma, { createdById: admin.id, createdAt: at(-320), theme: { companyName: ORG_NAME, labels: LABELS } });
   const brand = {
     name: ORG_NAME,
     description: "Report identity built in the theme designer: navy and green, band cover, sans-serif, grid tables.",

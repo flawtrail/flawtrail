@@ -1,0 +1,106 @@
+/* Cover: the logo as large as the page is wide, and the title in the corner it leaves free. */
+.fl-cover { color: var(--d-heading); background: var(--d-surface); font-family: var(--d-font-body); }
+.fl-cover[data-tone="colour"] { color: {{ onColor(tokens.colors.primary) }}; background: var(--d-primary); }
+.fl-trail { position: absolute; inset: 0 0 auto; display: block; width: 210mm; height: 230mm; }
+.fl-cover-title { position: absolute; right: 20mm; bottom: 73mm; left: 68mm; }
+.fl-cover-title h1 { margin: 0; font-family: var(--d-font-heading); font-weight: 800; line-height: 1.02; letter-spacing: -0.04em; word-spacing: 0.06em; text-wrap: balance; overflow-wrap: break-word; }
+.fl-cover-title p { margin: 4mm 0 0; font-size: 13.5pt; font-weight: 500; line-height: 1.35; text-wrap: balance; }
+.fl-trail-note { position: absolute; right: 20mm; bottom: 53mm; left: 68mm; min-height: 9mm; margin: 0; font-size: 9pt; line-height: 1.45; text-wrap: balance; }
+.fl-cover-foot { position: absolute; right: 20mm; bottom: 16mm; left: 22mm; }
+.fl-cover-foot > strong { display: block; font-family: var(--d-font-heading); font-size: 13pt; font-weight: 800; letter-spacing: -0.02em; }
+.fl-logo { display: block; height: var(--d-logo-h); max-width: 70mm; object-fit: contain; object-position: left center; }
+.fl-cover-foot dl { display: grid; grid-auto-flow: column; grid-auto-columns: auto; justify-content: space-between; gap: 6mm; margin: 5mm 0 0; font-size: 9pt; line-height: 1.4; }
+.fl-cover-foot dt { opacity: 0.78; }
+.fl-cover-foot dd { margin: 0; font-weight: 650; }
+
+/* Where each finding is */
+.fl-standing { font-family: var(--d-font-body); color: var(--d-text); }
+.fl-title, .sk-toc-title { margin: 0 0 4mm; font-family: var(--d-font-heading); font-size: 30pt; font-weight: 800; line-height: 1.05; letter-spacing: -0.035em; word-spacing: 0.06em; color: var(--d-heading); }
+.fl-lead { margin: 0 0 8mm; font-size: 13pt; line-height: 1.4; color: var(--d-heading); }
+.fl-list { width: 100%; border-collapse: collapse; font-size: 9.5pt; line-height: 1.35; }
+.fl-list td, .fl-list th { padding: 2.3mm 4mm 2.3mm 0; border-bottom: 0.5pt solid var(--d-border); text-align: left; vertical-align: middle; }
+.fl-list th { padding-top: 0; padding-bottom: 1.2mm; }
+.fl-list :is(td, th):last-child { padding-right: 0; }
+.fl-list-title { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; color: var(--d-heading); text-decoration: none; text-wrap: pretty; }
+.fl-list strong { font-weight: 650; }
+.fl-list p { margin: 0.4mm 0 0; font-size: 9pt; }
+.fl-disc { display: block; width: 9mm; height: 9mm; }
+.fl-rail { display: block; width: 100%; height: auto; }
+.fl-more { margin: 3mm 0 0; font-size: 9pt; color: var(--d-muted); }
+.fl-about { position: absolute; right: 0; bottom: 0; left: 0; display: flex; justify-content: space-between; gap: 8mm; margin: 0; font-size: 9pt; line-height: 1.4; }
+.fl-about dt { color: var(--d-muted); }
+.fl-about dd { margin: 0; font-weight: 650; color: var(--d-heading); }
+
+/* The trail in the margin: of the contents, and of every finding. */
+.sk-page, .sk-prose, .fl-finding { --fl-line: 1.1mm; --fl-hang: 11mm; }
+.sk-toc-title { margin-bottom: 7mm; }
+.sk-toc-entry a { position: relative; }
+.sk-toc-entry[data-level] a { padding-left: var(--fl-hang); }
+.sk-toc-entry[data-level] { margin: 0; }
+.sk-toc-entry[data-level="1"] { padding: 3mm 0 1.2mm; font-family: var(--d-font-heading); font-size: 13pt; font-weight: 750; letter-spacing: -0.015em; color: var(--d-heading); }
+.sk-toc-entry[data-level="2"] { padding: 0 0 1.4mm; font-size: 10pt; }
+.sk-toc-entry { position: relative; word-spacing: 0.06em; }
+.sk-toc-entry::before { content: ""; position: absolute; top: 0; bottom: 0; left: calc(2mm - var(--fl-line) / 2); width: var(--fl-line); background: var(--d-border); }
+.sk-toc-entry:first-child::before { top: 5.5mm; }
+.sk-toc-entry:last-child::before { bottom: 50%; }
+.fl-stop { position: absolute; top: 0.62em; left: 2mm; width: 4mm; height: 4mm; border-radius: 50%; transform: translate(-50%, -50%); box-sizing: border-box; border: 0.9mm solid var(--d-primary); background: var(--d-bg); }
+.sk-toc-entry[data-level="2"] .fl-stop { width: 2.6mm; height: 2.6mm; border-width: 0; background: var(--d-border); }
+{{#each ["found", "fixing", "fixed"] as state}}
+.sk-toc-entry .fl-stop[data-state="{{ state }}"] { width: 3.2mm; height: 3.2mm; background: {{ s[state] }}; }
+.fl-end[data-state="{{ state }}"] > h4::before { background: {{ s[state] }}; }
+{{/each}}
+.sk-toc-entry .fl-stop[data-state="kept"] { width: 3.2mm; height: 3.2mm; background: #7d8299; }
+
+/* Body */
+.sk-prose > h1 { --fl-number: 15mm; line-height: 1.05; }
+.sk-prose > h2 { --fl-number: 12mm; line-height: 1.2; }
+.sk-prose > :is(h1, h2) { word-spacing: 0.06em; }
+.sk-prose > :is(h1, h2):has(.sk-hnum) { padding-left: var(--fl-number); text-indent: calc(-1 * var(--fl-number)); }
+.sk-prose > :is(h1, h2) > .sk-hnum { display: inline-block; min-width: var(--fl-number); margin: 0; text-indent: 0; color: var(--d-primary); }
+.sk-prose > .sk-cmp { margin-bottom: 5mm; }
+.sk-prose > p + .sk-cmp { margin-top: 5mm; }
+.sk-prose .sk-callout:not([data-tone="success"], [data-tone="warning"], [data-tone="danger"]) { background: var(--d-surface); }
+
+/* A finding */
+.fl-head { display: grid; grid-template-columns: 30mm minmax(0, 1fr); column-gap: 6mm; align-items: start; margin: 4.5mm 0 6mm; font-family: var(--d-font-body); }
+.fl-rings { display: block; width: 30mm; height: 30mm; }
+.fl-head .fl-level { margin: 0 0 1.5mm; font-family: var(--d-font-heading); font-size: 17pt; line-height: 1.1; letter-spacing: -0.025em; color: var(--d-heading); }
+.fl-level strong { font-weight: 800; }
+.fl-facts { margin: 0; font-size: 9pt; line-height: 1.4; }
+.fl-facts > div { display: grid; grid-template-columns: 24mm minmax(0, 1fr); column-gap: 3mm; padding: 0.5mm 0; }
+.fl-facts dt { color: var(--d-muted); }
+.fl-facts dd { margin: 0; color: var(--d-heading); overflow-wrap: anywhere; }
+.fl-mono { font-family: var(--d-font-mono); font-size: 7.5pt; line-height: 1.65; }
+
+.fl-part { position: relative; padding: 0 0 5.5mm var(--fl-hang); }
+.fl-part > :last-child { margin-bottom: 0; }
+.fl-part::before { content: ""; position: absolute; top: 0; bottom: 0; left: calc(2mm - var(--fl-line) / 2); width: var(--fl-line); background: var(--d-border); }
+.fl-head + .fl-part::before { top: 2mm; }
+.fl-part > h4 { position: relative; margin: 0 0 1.5mm; font-family: var(--d-font-heading); font-size: 11.5pt; font-weight: 750; line-height: 1.35; letter-spacing: -0.012em; color: var(--d-heading); }
+.fl-part > h4::before { content: ""; position: absolute; top: 0.68em; left: calc(2mm - var(--fl-hang)); width: 4mm; height: 4mm; box-sizing: border-box; border: 0.9mm solid var(--d-primary); border-radius: 50%; background: var(--d-bg); transform: translate(-50%, -50%); }
+.fl-end { padding-bottom: 2mm; }
+.fl-end::before { bottom: auto; height: 2mm; }
+.fl-end > h4::before { width: 5.4mm; height: 5.4mm; border: 0.7mm solid var(--d-bg); background: #7d8299; }
+.fl-end > h4 { margin-bottom: 0.5mm; }
+
+/* An attack path is a trail too. */
+.sk-c-path-steps > li::before { left: calc(3.5mm - var(--fl-line) / 2); width: var(--fl-line); background: var(--d-border); }
+.sk-c-path .sk-c-path-n { border-width: 0.9mm; border-color: var(--d-primary); }
+.sk-c-path .sk-c-path-end .sk-c-path-n { background: var(--d-primary); }
+
+.fl-header, .fl-footer { font-family: var(--d-font-body); }
+.fl-header strong { font-weight: 650; }
+.fl-header > :last-child, .fl-footer > :last-child { text-align: right; }
+.fl-footer > :nth-child(2) { text-align: center; }
+.fl-page { font-weight: 700; color: var(--d-heading); font-variant-numeric: tabular-nums; }
+
+/* The last page */
+.fl-back { color: #1c1d38; background: #f1f0ff; font-family: var(--d-font-body); }
+.fl-shore { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.fl-back-text { position: absolute; top: 28mm; right: 30mm; left: 22mm; font-size: 11pt; line-height: 1.55; }
+.fl-back-text h1 { margin: 0 0 5mm; font-family: var(--d-font-heading); font-size: 30pt; font-weight: 800; line-height: 1.05; letter-spacing: -0.035em; word-spacing: 0.06em; text-wrap: balance; }
+.fl-back-text p { max-width: 120mm; margin: 0 0 9mm; white-space: pre-line; }
+.fl-back-text table { width: 100%; margin: 0 0 9mm; border-collapse: collapse; font-size: 10pt; line-height: 1.35; }
+.fl-back-text th, .fl-back-text td { padding: 2.2mm 4mm 2.2mm 0; border-bottom: 0.5pt solid rgb(28 29 56 / 0.28); text-align: left; vertical-align: baseline; }
+.fl-back-text th { font-weight: 700; }
+.fl-back-text a { color: inherit; }

@@ -4,8 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { newSigningKey, parseCatalog } from "@flawtrail/plugin-kit/catalog";
-import { emptyCatalog, nextIssue } from "@flawtrail/plugin-kit/listing";
-import { notesFor } from "../../official.ts";
+import { emptyCatalog, nextIssue, notesFor } from "@flawtrail/plugin-kit/listing";
 
 describe("what is new in a version", () => {
   const log = "# Changelog\n\n## 1.10.0\n\n- One point that goes on\n  for two lines.\n- Another.\n\n## 1.1.0\n\nA sentence\nin two lines.\n";
@@ -19,7 +18,7 @@ describe("what is new in a version", () => {
   });
 });
 
-describe("publishing the official plugins", () => {
+describe("publishing the official plugins and themes", () => {
   const script = join(import.meta.dirname, "../../publish.ts");
   let dir = "";
   const publish = (...more: string[]) => spawnSync(process.execPath, [script, dir, ...more], { encoding: "utf8" });
@@ -37,6 +36,9 @@ describe("publishing the official plugins", () => {
     const made = list();
     expect(made.plugins.every((p) => p.versions.length === 1 && p.versions[0]!.trust === "official" && p.versions[0]!.notes)).toBe(true);
     expect(readdirSync(join(dir, "plugins")).sort()).toEqual(made.plugins.map((p) => p.versions[0]!.file.slice("plugins/".length)).sort());
+    expect(made.themes.map((t) => t.id)).toContain("nordic");
+    expect(made.themes.every((t) => t.publisher === "Flawtrail" && t.license === "MIT" && t.versions.length === 1 && t.versions[0]!.trust === "official" && t.versions[0]!.notes)).toBe(true);
+    expect(readdirSync(join(dir, "themes")).sort()).toEqual(made.themes.map((t) => t.versions[0]!.file.slice("themes/".length)).sort());
     execFileSync(process.execPath, [join(import.meta.dirname, "../../../packages/plugin-kit/src/cli.ts"), "catalog", "verify", join(dir, "catalog.json")]);
     expect(publish().stdout).toMatch(/already/);
     expect(list()).toEqual(made);
