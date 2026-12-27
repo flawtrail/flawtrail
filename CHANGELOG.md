@@ -4,7 +4,13 @@ What changes for people who use or run Flawtrail. Versions follow
 [semantic versioning](https://semver.org); until 1.0, a new minor version can
 need something from you, and says so here.
 
-## Unreleased
+## 0.1.0-beta.12
+
+Updating leaves your report themes as they are. Asking for tests, reports by link, passwords on PDFs
+and deleting after a time are off until you turn them on. If you use the plugin Bug bounty, its new
+version asks you to allow two more permissions, under *Settings → Plugins*.
+
+### Testing
 
 - **An activity log** for each engagement, under *Journal → Activity log*: who ran what, from
   where, against what, and when. *Was this us?* takes the time and address of an alert and says
@@ -12,16 +18,17 @@ need something from you, and says so here.
   too. It warns when a command looks like it holds a password. Only the team sees it, unless you
   put the new part *Activity log* in the report. [How it works](docs/ACTIVITY-LOG.md).
 - For agents: the MCP tool `log_activity`. `log_note` is still there for what was found out.
-- **Tools that use the REST API can sign in with the browser**, as AI agents do over MCP, so
-  nobody pastes a token into Burp or a command line. You choose which engagements they reach.
-- Such a tool can ask to **write in your name**: what it sends becomes your own draft, and it adds
-  evidence to findings you may edit. It is off until you tick it, and isn't for AI agents.
-  [How it works](docs/AGENTS.md#in-a-tool-that-uses-the-rest-api).
-- A connected app whose new keys got lost on the way can ask for them again for half a minute, instead
-  of having to be connected again.
-- In the REST API: `GET /api/v1/findings/{id}`, and `/api/v1/engagements/{id}/log` to read and
-  write the activity log. A finding can name its system by name as well as by key, and
-  `Retry-After` says how long to wait after too many requests.
+- **Bug bounty with fewer clicks**, with version 1.2.0 of the plugin. One press makes the engagement
+  for a programme and brings in every report you have there. Each programme has a switch for bringing
+  in new reports and one for skipping triage, on the Bug bounty page and on the engagement.
+- Importing from Burp Suite keeps issues that extensions made apart, instead of putting all of one host
+  into one finding.
+- CSV files in Windows-1252, as Excel often saves them, keep their æ, é and ü when you import them.
+- What looks like a password is also found in `PGPASSWORD=…`, `SSHPASS=…`, and whole when it is in quotes
+  and has spaces in it.
+
+### Asking for tests
+
 - **Ask for a test in Flawtrail.** System owners and customers say what they need tested, and when. The
   security team finds it under *Engagements → Asked for*, asks back, declines it with a reason, or
   plans it, which makes the engagement. Whoever asked sees where it stands and the dates. Off until
@@ -31,6 +38,9 @@ need something from you, and says so here.
   scope, checklists and theme along, and lists the findings that are still open. You can say how
   often systems are tested, for all of them or for one. The owner and the last lead are then
   reminded once when it is time.
+
+### Reports
+
 - **Passwords on PDFs.** *Settings → Organisation and SLAs* says whether PDFs never have one, always
   have one, or each engagement decides. The password is made for you, or you write your own, and
   whoever can open the report can look it up there. It is on the report, every delivered version, the
@@ -39,6 +49,37 @@ need something from you, and says so here.
 - **A report by link**, for somebody without an account. It has a password and an end date, gives
   them the PDF of one delivered version, and you see when it was used and can end it at once. Off
   until you turn it on in the same place. [How it works](docs/FIRST-STEPS.md#a-report-by-link).
+- A PDF says which language it is in, for screen readers. Before, it always said English.
+- In a Word file, a theme's own cover stays on one page when the title is long.
+- A report in another language also has the kind of test and what each person did in that language.
+- PDFs of reports and letters are deleted with their engagement, and open only for people who can
+  still open it.
+
+### Report themes
+
+- **Three new report themes, for any brand.** Everything in them follows from your name and one colour, light or
+  dark. *Stripes* has a stripe for each finding on the cover, as wide as it is serious, and cuts it short
+  when it is fixed. *Monogram* has your initial, as large as the page. *Mosaic* writes your name in squares, with a
+  dot for each finding after it. They are under *Settings → Report themes → New theme*.
+- **Report themes that come with Flawtrail get new versions too**, from the signed list or with a
+  new Flawtrail. The ones you have are recognised, and what you changed in them stays. Updating
+  Flawtrail changes nothing in your reports: a new version waits until you take it and publish it.
+  [How it works](docs/THEMES.md#new-versions).
+- **See what a theme changes on your own pages** before you publish it: a report before and after,
+  page beside page, with those that look different marked. You also see which reports will change.
+- **An engagement can keep the theme version it has.** Untick it when you publish the theme, or turn on
+  *Keep this version* in its settings.
+- **A colour picker of our own**, wherever you choose a colour. It takes `#5b3fd6`, `rgb(…)` and
+  `hsl(…)` as you paste them, shows the colour from before beside the new one, and says whether text
+  can be read on it. In the theme designer it measures against what the colour is seen with, such as
+  the page behind the text. It works with the keyboard and on a phone.
+- In the theme designer, dragging a slider or a colour is one step to undo, also if you stop on the way.
+- Report themes can say which Flawtrail they need, and are offered when you have it.
+- For theme code: `mix`, `readable` and `letters` make shades of a colour, find one that can be read, and take a
+  name apart. [How to use them](docs/THEME-CODE.md#drawing).
+
+### Old engagements
+
 - **Lock old engagements away.** Everything secret about a delivered engagement becomes one encrypted
   file, and is deleted from the database, the uploads and the search. Only the passphrase opens it: you see it
   once, and nobody can get it back, not even whoever runs the server. Open it again to read for a day, or for good.
@@ -48,9 +89,9 @@ need something from you, and says so here.
   it 30 and 7 days before, and can keep one longer.
 - Roles that manage every engagement and deliver reports get a new permission, to lock engagements away. Take
   it away under *Settings → Roles*, or give it to others who lead engagements.
-- **Bug bounty with fewer clicks**, with version 1.2.0 of the plugin. One press makes the engagement
-  for a programme and brings in every report you have there. Each programme has a switch for bringing
-  in new reports and one for skipping triage, on the Bug bounty page and on the engagement.
+
+### Plugins
+
 - **Plugins for Azure DevOps and ServiceNow.** A released finding gets a work item in Azure DevOps, or
   a ticket in ServiceNow's incident table or any other, with a button or automatically. What
   happens to the fix in Flawtrail becomes a comment there, and when the ticket is done, Flawtrail
@@ -69,6 +110,10 @@ need something from you, and says so here.
   techniques, and there is a layer for the ATT&CK Navigator. AI agents can use it too.
   The list is all of ATT&CK for Enterprise, version 20.2.
   [What it does](plugins/attack/README.md).
+- When a plugin's export doesn't work, you read why.
+
+### Languages
+
 - **Flawtrail in your own language.** Everybody chooses one under *Settings → Your account*, an
   administrator chooses the one for those who haven't under *Settings → Organisation and SLAs*, and
   the sign-in page follows the browser. Emails follow too. It starts with Norwegian Bokmål for
@@ -77,40 +122,28 @@ need something from you, and says so here.
 - **People who use Flawtrail translate it.** A language is a folder with text files, for reports, for
   Flawtrail itself or both. [How to add or correct one](docs/TRANSLATING.md). A report can be in a
   language as soon as its fixed texts are translated completely.
-- **A colour picker of our own**, wherever you choose a colour. It takes `#5b3fd6`, `rgb(…)` and
-  `hsl(…)` as you paste them, shows the colour from before beside the new one, and says whether text
-  can be read on it. In the theme designer it measures against what the colour is seen with, such as
-  the page behind the text. It works with the keyboard and on a phone.
-- What looks like a password is also found in `PGPASSWORD=…`, `SSHPASS=…`, and whole when it is in quotes
-  and has spaces in it.
-- Importing from Burp Suite keeps issues that extensions made apart, instead of putting all of one host
-  into one finding.
-- In the theme designer, dragging a slider or a colour is one step to undo, also if you stop on the way.
-- **Report themes that come with Flawtrail get new versions too**, from the signed list or with a
-  new Flawtrail. The ones you have are recognised, and what you changed in them stays. Updating
-  Flawtrail changes nothing in your reports: a new version waits until you take it and publish it.
-  [How it works](docs/THEMES.md#new-versions).
-- **See what a theme changes on your own pages** before you publish it: a report before and after,
-  page beside page, with those that look different marked. You also see which reports will change.
-- **An engagement can keep the theme version it has.** Untick it when you publish the theme, or turn on
-  *Keep this version* in its settings.
-- **Three new report themes, for any brand.** Everything in them follows from your name and one colour, light or
-  dark. *Stripes* has a stripe for each finding on the cover, as wide as it is serious, and cuts it short
-  when it is fixed. *Monogram* has your initial, as large as the page. *Mosaic* writes your name in squares, with a
-  dot for each finding after it. They are under *Settings → Report themes → New theme*.
-- Report themes can say which Flawtrail they need, and are offered when you have it.
-- For theme code: `mix`, `readable` and `letters` make shades of a colour, find one that can be read, and take a
-  name apart. [How to use them](docs/THEME-CODE.md#drawing).
-- A report in another language also has the kind of test and what each person did in that language.
-- In a Word file, a theme's own cover stays on one page when the title is long.
-- PDFs of reports and letters are deleted with their engagement, and open only for people who can
-  still open it.
-- When a plugin's export doesn't work, you read why.
-- An address with nothing behind it, or something you may not open, gets a page that says so and leads home.
-- CSV files in Windows-1252, as Excel often saves them, keep their æ, é and ü when you import them.
 - Spelling and grammar are checked in every language that LanguageTool knows, not only in English.
 - In the AI writer, *Translate* offers every language a report can be in.
-- A PDF says which language it is in, for screen readers. Before, it always said English.
+
+### Your own tools
+
+- **Tools that use the REST API can sign in with the browser**, as AI agents do over MCP, so
+  nobody pastes a token into Burp or a command line. You choose which engagements they reach.
+- Such a tool can ask to **write in your name**: what it sends becomes your own draft, and it adds
+  evidence to findings you may edit. It is off until you tick it, and isn't for AI agents.
+  [How it works](docs/AGENTS.md#in-a-tool-that-uses-the-rest-api).
+- A connected app whose new keys got lost on the way can ask for them again for half a minute, instead
+  of having to be connected again.
+- In the REST API: `GET /api/v1/findings/{id}`, and `/api/v1/engagements/{id}/log` to read and
+  write the activity log. A finding can name its system by name as well as by key, and
+  `Retry-After` says how long to wait after too many requests.
+
+### Everywhere
+
+- An address with nothing behind it, or something you may not open, gets a page that says so and leads home.
+
+### For people who write plugins
+
 - Webhooks and plugins can hear when somebody asks for a test, and when it is planned or declined.
   A webhook for *every event* gets these too.
 - For plugins: `engagements.create`, `triage.accept` and `canWrite`, with the permissions
