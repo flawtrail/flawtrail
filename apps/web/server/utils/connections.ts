@@ -76,7 +76,7 @@ function callerOf(c: Connection, { aiBlockedLabels }: Rules): SessionUser {
     permissions: agent.permissions.filter((p) => p !== "imports.run" || can(person, "imports.run")),
     tokenId: c.id,
     tokenScope: c.scope === "write" ? "write" : "read",
-    actsFor: { ...person, app: c.clientName, everywhere: c.everywhere, engagementIds: c.engagementIds, direct, aiBlockedLabels },
+    actsFor: { ...person, app: c.clientName, everywhere: c.everywhere, engagementIds: c.engagementIds, direct, endsAt: c.expiresAt, aiBlockedLabels },
   };
 }
 
@@ -206,6 +206,8 @@ export interface TokenAnswer {
   scope: string;
 }
 
+/** How long an app can ask again with a token it has spent, in case the answer never reached it. */
+const LOST_MS = 30_000;
 const NOT_GOOD = "That is unknown, spent or expired. Sign in again.";
 
 /** What the tokens of a connection are good for, in the words an app knows. */
@@ -213,6 +215,8 @@ const scopeOf = (c: Connection, rules: Rules): string => ["read", ...(c.scope ==
 
 /**
  * Trades a code or a refresh token for new tokens. Each works once: whoever brings one again may have stolen it, so then everything ends.
+ * Only a refresh token has a moment more, for an answer that got lost on the way. That gives other tokens and spends the first ones. If
+ * somebody does have those, they bring a spent token next, and everything ends after all.
  * The new ones are always for the same address and the same rights as the person allowed, whatever is asked for now.
  */
 async function trade(event: H3Event, kind: "code" | "refresh", secret: string, clientId: string, resource: Resource | undefined, fits: (c: Connection) => boolean = () => true): Promise<TokenAnswer> {
@@ -224,19 +228,21 @@ async function trade(event: H3Event, kind: "code" | "refresh", secret: string, c
 
   const now = new Date();
   const rules = await connectionRules();
-  if (!found.usedAt && ((found.expiresAt && found.expiresAt <= now) || !works(c, rules))) throw new OAuthError("invalid_grant", NOT_GOOD);
-  const answer = found.usedAt
+  const lost = kind === "refresh" && !!found.usedAt && now.getTime() - found.usedAt.getTime() < LOST_MS;
+  if ((!found.usedAt || lost) && ((found.expiresAt && found.expiresAt <= now) || !works(c, rules))) throw new OAuthError("invalid_grant", NOT_GOOD);
+  const answer = found.usedAt && !lost
     ? null
     : await prisma.$transaction(async (tx) => {
         // Two at the same time: only one of them gets a row.
-        const { count } = await tx.agentConnectionToken.updateMany({ where: { id: found.id, usedAt: null }, data: { usedAt: now } });
+        const { count } = await tx.agentConnectionToken.updateMany({ where: lost ? { fromId: found.id, kind: "refresh", usedAt: null } : { id: found.id, usedAt: null }, data: { usedAt: now } });
         if (!count) return null;
+        if (lost) await tx.agentConnectionToken.deleteMany({ where: { fromId: found.id, kind: "access" } });
         await tx.agentConnectionToken.deleteMany({ where: { connectionId: c.id, kind: "access", expiresAt: { lt: now } } });
         if (!c.startedAt) await tx.agentConnection.update({ where: { id: c.id }, data: { startedAt: now } });
         const until = Math.min(now.getTime() + ACCESS_MS, c.expiresAt?.getTime() ?? Infinity);
         const access = newToken("access", new Date(until));
         const refresh = newToken("refresh", null);
-        await tx.agentConnectionToken.createMany({ data: [access.row, refresh.row].map((row) => ({ ...row, connectionId: c.id })) });
+        await tx.agentConnectionToken.createMany({ data: [access.row, refresh.row].map((row) => ({ ...row, connectionId: c.id, fromId: kind === "refresh" ? found.id : null })) });
         return { access_token: access.secret, token_type: "Bearer" as const, expires_in: Math.floor((until - now.getTime()) / 1000), refresh_token: refresh.secret, scope: scopeOf(c, rules) };
       });
   if (answer) return answer;

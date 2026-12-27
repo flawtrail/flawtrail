@@ -120,6 +120,10 @@ describe("full Markdown", () => {
     const md = "[a](https://a.example)\n![b](b.png)\n> c\n~~e~~  \n| d |\n|---|";
     expect(JSON.stringify(markdownToBlocks(md))).not.toMatch(/link|"image"|blockquote|table|strike|hardBreak/);
   });
+  it("puts quotes in quotes together, however many", () => {
+    expect(blocks("> > a\n>> b\n>     c")).toEqual([{ type: "blockquote", content: [{ type: "paragraph", content: [text("a b c")] }] }]);
+    expect(blocks(`${"> \u00a0".repeat(6000)}a`)).toEqual([{ type: "blockquote", content: [{ type: "paragraph", content: [text("a")] }] }]);
+  });
   it("takes no time over a file made to be slow", () => {
     const worked = stopwatch();
     markdownToBlocks(`- a\n${" \n".repeat(100_000)}- b`);

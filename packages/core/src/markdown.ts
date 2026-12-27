@@ -135,7 +135,8 @@ export function markdownToBlocks(md: string, { full = false }: { full?: boolean 
       if (trimmed.startsWith(">")) {
         end();
         const quote: string[] = [];
-        for (; lines[i]?.trim().startsWith(">"); i++) quote.push(lines[i]!.replace(/^\s*(?:>\s?)+/, ""));
+        // A quote in a quote becomes one, so nobody can nest them until the stack is full.
+        for (; lines[i]?.trim().startsWith(">"); i++) quote.push(lines[i]!.replace(/^\s*(?:>\s*(?=>))*>\s?/, ""));
         i--;
         blocks.push({ type: "blockquote", content: markdownToBlocks(quote.join("\n"), { full }) });
         continue;

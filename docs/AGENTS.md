@@ -168,7 +168,8 @@ your computer, so a Flawtrail inside your network works.
 
 **Your account → Connected apps** shows what you connected, what each app reaches and when
 it was last used. **End** stops it at once. So does an old token that is used a second
-time, because then somebody may have copied it: the app has to be connected again. All
+time, because then somebody may have copied it: the app has to be connected again. (For half a
+minute it can ask once more, in case the answer got lost on the way.) All
 your apps end when your password changes, and when an administrator signs you out everywhere.
 
 ### Who may connect one

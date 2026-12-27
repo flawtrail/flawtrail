@@ -50,13 +50,14 @@ const prisma = {
       const t = db.tokens.find((x) => x.tokenHash === where.tokenHash);
       return t ? { ...t, connection: connectionOf(t) } : null;
     },
-    updateMany: async ({ where, data }: { where: { id: string }; data: object }) => {
-      const rows = db.tokens.filter((t) => t.id === where.id && !t.usedAt);
+    updateMany: async ({ where, data }: { where: { id?: string; fromId?: string; kind?: string }; data: object }) => {
+      const rows = db.tokens.filter((t) => (where.id ? t.id === where.id : t.fromId === where.fromId && t.kind === where.kind) && !t.usedAt);
       for (const r of rows) Object.assign(r, data);
       return { count: rows.length };
     },
-    deleteMany: async ({ where }: { where: { connectionId: string; kind?: string } }) => {
-      if (!where.kind) db.tokens = db.tokens.filter((t) => t.connectionId !== where.connectionId);
+    deleteMany: async ({ where }: { where: { connectionId?: string; fromId?: string; kind?: string } }) => {
+      if (where.fromId) db.tokens = db.tokens.filter((t) => t.fromId !== where.fromId || t.kind !== where.kind);
+      else if (!where.kind) db.tokens = db.tokens.filter((t) => t.connectionId !== where.connectionId);
       return { count: 0 };
     },
     createMany: async ({ data }: { data: object[] }) => void db.tokens.push(...data.map((d, i) => ({ usedAt: null, ...d, id: `t${db.tokens.length + i + 1}` }) as unknown as Row)),
@@ -203,10 +204,52 @@ describe("what somebody allowed", () => {
   });
 });
 
+/** As if it was spent that long ago. */
+const spentAgo = (token: string, ms: number) => void (db.tokens.find((x) => x.tokenHash === sha(token))!.usedAt = new Date(Date.now() - ms));
+
+describe("an answer that got lost", () => {
+  it("can be had again, for a moment, and what was in it is dead", async () => {
+    const t = await redeem("v1", "read submit");
+    const lost = await connections.refreshTokens(as(event()), client.id, "v1", t.refresh_token);
+    const next = await connections.refreshTokens(as(event()), client.id, "v1", t.refresh_token);
+    expect((await v1(next.access_token)).id).toBe("a");
+    expect(await problem(v1(lost.access_token))).toBe(401);
+    // And it goes on from there.
+    const after = await connections.refreshTokens(as(event()), client.id, "v1", next.refresh_token);
+    expect((await v1(after.access_token)).id).toBe("a");
+    expect(recorded.at(-1)?.action).not.toBe("app_token_reused");
+  });
+
+  it("ends everything when somebody has it after all", async () => {
+    const t = await redeem("v1", "read submit");
+    const first = await connections.refreshTokens(as(event()), client.id, "v1", t.refresh_token);
+    const second = await connections.refreshTokens(as(event()), client.id, "v1", t.refresh_token);
+    expect(await problem(connections.refreshTokens(as(event()), client.id, "v1", first.refresh_token))).toBe("invalid_grant");
+    expect(await problem(v1(second.access_token))).toBe(401);
+    expect(recorded.at(-1)).toMatchObject({ action: "app_token_reused" });
+  });
+
+  it("wasn't lost when the token in it was used", async () => {
+    const t = await redeem("v1", "read submit");
+    const next = await connections.refreshTokens(as(event()), client.id, "v1", t.refresh_token);
+    const after = await connections.refreshTokens(as(event()), client.id, "v1", next.refresh_token);
+    expect(await problem(connections.refreshTokens(as(event()), client.id, "v1", t.refresh_token))).toBe("invalid_grant");
+    expect(await problem(v1(after.access_token))).toBe(401);
+  });
+
+  it("isn't given to somebody who may connect nothing any more", async () => {
+    const t = await redeem("v1", "read submit");
+    await connections.refreshTokens(as(event()), client.id, "v1", t.refresh_token);
+    db.org.connectApps = false;
+    expect(await problem(connections.refreshTokens(as(event()), client.id, "v1", t.refresh_token))).toBe("invalid_grant");
+  });
+});
+
 describe("a stolen token", () => {
   it("that is used again ends everything", async () => {
     const t = await redeem("v1", "read submit");
     const next = await connections.refreshTokens(as(event()), client.id, "v1", t.refresh_token);
+    spentAgo(t.refresh_token, 31_000);
     expect(await problem(connections.refreshTokens(as(event()), client.id, "v1", t.refresh_token))).toBe("invalid_grant");
     expect(await problem(v1(next.access_token))).toBe(401);
     expect(await problem(connections.refreshTokens(as(event()), client.id, "v1", next.refresh_token))).toBe("invalid_grant");

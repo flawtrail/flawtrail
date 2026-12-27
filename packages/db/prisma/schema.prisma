@@ -327,9 +327,12 @@ model AgentConnectionToken {
   tokenHash    String          @unique
   expiresAt    DateTime?
   usedAt       DateTime?
+  /// The refresh token it was given for. Null for those from the sign-in code.
+  fromId       String?
   createdAt    DateTime        @default(now())
 
   @@index([connectionId])
+  @@index([fromId])
 }
 
 /// Links a user to an external identity (Entra ID object id, OIDC sub).

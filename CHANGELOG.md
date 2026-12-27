@@ -17,6 +17,8 @@ need something from you, and says so here.
 - Such a tool can ask to **write in your name**: what it sends becomes your own draft, and it adds
   evidence to findings you may edit. It is off until you tick it, and isn't for AI agents.
   [How it works](docs/AGENTS.md#in-a-tool-that-uses-the-rest-api).
+- A connected app whose new keys got lost on the way can ask for them again for half a minute, instead
+  of having to be connected again.
 - In the REST API: `GET /api/v1/findings/{id}`, and `/api/v1/engagements/{id}/log` to read and
   write the activity log. A finding can name its system by name as well as by key, and
   `Retry-After` says how long to wait after too many requests.
@@ -79,6 +81,10 @@ need something from you, and says so here.
   `hsl(…)` as you paste them, shows the colour from before beside the new one, and says whether text
   can be read on it. In the theme designer it measures against what the colour is seen with, such as
   the page behind the text. It works with the keyboard and on a phone.
+- What looks like a password is also found in `PGPASSWORD=…`, `SSHPASS=…`, and whole when it is in quotes
+  and has spaces in it.
+- Importing from Burp Suite keeps issues that extensions made apart, instead of putting all of one host
+  into one finding.
 - In the theme designer, dragging a slider or a colour is one step to undo, also if you stop on the way.
 - PDFs of reports and letters are deleted with their engagement, and open only for people who can
   still open it.

@@ -24,7 +24,7 @@ const NOTHING = /^(?:…|\.{3}|\*+|x{3,}|\$.*|%\w+%|\{.*|<.*|\^\w+\^|FUZZ\w*|\[?
 // Tools where -p takes a password. For most others it is a port.
 const LOGS_IN = /(?:^|[\s/\\|;&(])(?:nxc|netexec|crackmapexec|cme|evil-winrm|smbmap|sshpass|mysql|mysqldump|mongo|mongosh|certipy(?:-ad)?|bloodhound(?:-python|\.py)?|bloodyad|kerbrute|wfuzz|medusa|ncrack|hydra|xfreerdp|wmiexec|psql)(?:\.py|\.exe)?(?=\s)/i;
 
-const NAMES = "pass(?:word|wd|phrase)?|pwd|secret|client[_-]?secret|api[_-]?key|access[_-]?key(?:[_-]?id)?|secret[_-]?(?:access[_-]?)?key|private[_-]?key|(?:access|refresh|id|auth|bearer|session|csrf|api)[_-]?token|token|session(?:[_-]?id)?|jsessionid|phpsessid|passord";
+const NAMES = "(?:pg|ssh)?pass(?:word|wd|phrase)?|pwd|secret|client[_-]?secret|api[_-]?key|access[_-]?key(?:[_-]?id)?|secret[_-]?(?:access[_-]?)?key|private[_-]?key|(?:access|refresh|id|auth|bearer|session|csrf|api)[_-]?token|token|session(?:[_-]?id)?|jsessionid|phpsessid|passord";
 const VALUE = String.raw`[^\s"'&;,<>\\]{3,400}`;
 
 const PATTERNS: Pattern[] = [
@@ -42,6 +42,11 @@ const PATTERNS: Pattern[] = [
   { what: "a password hash", re: /(\b)([0-9a-f]{32}:[0-9a-f]{32})(?![0-9a-f])/gi },
   { what: "a password hash", re: /(\$(?:krb5(?:tgs|asrep|pa)|2[aby]|6|5|1|y|argon2\w{0,2}|NT)\$)([\w$*./@+=:,-]{8,8000})/g },
   { what: "a password hash", re: /((?:^|\s)-H\s{0,5}["']?)(:?[0-9a-f]{32})(?![0-9a-f])/gi },
+  // In quotes one can have spaces: --password "…", password="…". A sentence in JSON is no password.
+  ...['"', "'"].flatMap((q): Pattern[] => [
+    { what: "a password", re: new RegExp(String.raw`((?:^|\s)--?(?:[\w-]{1,30}-)?(?:pass(?:word|wd|phrase)?|pwd|secret|token|hashes)(?:=|\s{1,5})${q})([^${q}\r\n]{3,400})(?=${q})`, "gi") },
+    { what: "a password", re: new RegExp(String.raw`((?:^|[^\w-]|_)(?:${NAMES})=${q})([^${q}\r\n]{3,400})(?=${q})`, "gi") },
+  ]),
   // --password=…, --token …, /p:…
   { what: "a password", re: new RegExp(String.raw`((?:^|\s)--?(?:[\w-]{1,30}-)?(?:pass(?:word|wd|phrase)?|pwd|secret|token|api-?key|hashes)(?:=|\s{1,5})["']?)(${VALUE})`, "gi") },
   { what: "a password", re: /((?:^|\s)\/p(?:ass(?:word)?)?:["']?)([^\s"']{1,200})/gi },

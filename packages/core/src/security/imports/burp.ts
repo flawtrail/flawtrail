@@ -13,6 +13,8 @@ import { arr, attr, obj, parseXml, textOf } from "./xml";
 // evidence (or into the description when there is only one).
 
 const SEVERITY: Record<string, Severity> = { high: "high", medium: "medium", low: "low", information: "info", info: "info" };
+/** What Burp calls every issue that an extension made, whatever it is about. */
+const BY_EXTENSION = "134217728";
 const CONFIDENCE: Record<string, ImportConfidence> = { certain: "certain", firm: "firm", tentative: "tentative" };
 
 interface Instance {
@@ -45,7 +47,8 @@ export function parseBurp(text: string, opts: ImportOptions): ImportResult {
     }
     const host = textOf(issue.host).trim();
     const hostKey = host ? hostOf(host) : attr(issue.host, "ip");
-    const type = textOf(issue.type).trim() || name;
+    const typeId = textOf(issue.type).trim();
+    const type = typeId === BY_EXTENSION ? `${typeId} ${name}` : typeId || name;
     const key = `${type}|${hostKey}`;
     let entry = groups.get(key);
     if (!entry) {

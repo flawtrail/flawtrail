@@ -38,6 +38,10 @@ describe("passwords in a command", () => {
     ["xfreerdp /u:svc /p:Winter2026 /v:10.0.4.5", "xfreerdp /u:svc /p:… /v:10.0.4.5", ["a password"]],
     ['{"username":"svc","password":"Winter2026","token":"t-12345"}', '{"username":"svc","password":"…","token":"…"}', ["a password", "a token"]],
     ["export DB_PASSWORD=Winter2026", "export DB_PASSWORD=…", ["a password"]],
+    ["PGPASSWORD=Winter2026 psql -h db.example shop", "PGPASSWORD=… psql -h db.example shop", ["a password"]],
+    ["SSHPASS=Winter2026 sshpass -e ssh svc@10.0.4.5", "SSHPASS=… sshpass -e ssh svc@10.0.4.5", ["a password"]],
+    ["nxc smb 10.0.4.5 --password \"a cold winter\" --shares", "nxc smb 10.0.4.5 --password \"…\" --shares", ["a password"]],
+    ["PGPASSWORD='a cold winter' psql --token='x y'", "PGPASSWORD='…' psql --token='…'", ["a token", "a password"]],
     ["GET /reset?token=8d7f6a&next=/ HTTP/1.1", "GET /reset?token=…&next=/ HTTP/1.1", ["a token"]],
     ["id eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2lnbmF0dXJl ok", "id … ok", ["a token"]],
     ["aws AKIAIOSFODNN7EXAMPLE", "aws …", ["a key"]],
@@ -71,7 +75,7 @@ describe("passwords in a command", () => {
 
   it("don't take long to look for", () => {
     const started = performance.now();
-    for (const s of ["a".repeat(10_000), " ".repeat(10_000), "-p ".repeat(3000), "eyJ".repeat(3000), "://".repeat(3000), "-----BEGIN PRIVATE KEY-----".repeat(350), "cookie:".repeat(1400), "a/b:".repeat(2500)]) withoutSecrets(`nxc ${s}`);
+    for (const s of ["a".repeat(10_000), " ".repeat(10_000), "-p ".repeat(3000), "eyJ".repeat(3000), "://".repeat(3000), "-----BEGIN PRIVATE KEY-----".repeat(350), "cookie:".repeat(1400), "--password \"".repeat(900), "password=\"".repeat(1100), "a/b:".repeat(2500)]) withoutSecrets(`nxc ${s}`);
     expect(performance.now() - started).toBeLessThan(1500);
   });
 });

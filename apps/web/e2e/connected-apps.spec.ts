@@ -495,6 +495,12 @@ test.describe("what somebody could try", () => {
     await app.keep(await app.refresh());
     expect(app.tokens!.refresh_token).not.toBe(first.refresh_token);
     expect(await app.status()).toBe(200);
+    // An answer that got lost can be had again, for a moment. The first one is dead then.
+    const lost = app.tokens!;
+    await app.keep(await app.refresh(first.refresh_token));
+    expect(await app.status()).toBe(200);
+    expect((await app.request({ method: "tools/list" }, lost.access_token)).status()).toBe(401);
+    await prisma.agentConnectionToken.updateMany({ where: { connectionId: (await connectionOf(p)).id, usedAt: { not: null } }, data: { usedAt: new Date(Date.now() - 60_000) } });
     expect(await problem(await app.refresh(first.refresh_token))).toBe("invalid_grant");
     expect(await app.status()).toBe(401);
     expect(await problem(await app.refresh())).toBe("invalid_grant");

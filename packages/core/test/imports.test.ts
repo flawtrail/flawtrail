@@ -280,6 +280,12 @@ describe("Burp Suite", () => {
     expect(sqli.fingerprint).toBe(fingerprint(["burp", "1049088", "https://portal.example.com"]));
   });
 
+  it("keeps the issues of extensions apart, which all have the same type", () => {
+    const issue = (name: string, path: string) => `<issue><type>134217728</type><name>${name}</name><host>https://portal.example.com</host><location>${path}</location><severity>Low</severity><confidence>Firm</confidence></issue>`;
+    const { issues } = parseScan("burp", `<issues>${issue("Old jQuery", "/a")}${issue("Secret in a script", "/b")}${issue("Old jQuery", "/c")}</issues>`);
+    expect(issues.map((i) => [i.title, i.affected.length])).toEqual([["Old jQuery", 2], ["Secret in a script", 1]]);
+  });
+
   it("maps severity, confidence, CWE and references", () => {
     const [sqli, hsts] = r.issues;
     expect(sqli).toMatchObject({ severity: "high", confidence: "certain", cwe: "89", ruleId: "1049088", cvssVector: "" });

@@ -44,7 +44,7 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
     method: "get",
     path: "/api/v1/me",
     summary: "Check the token",
-    description: "Who the token belongs to and what it may do. For an app that somebody connected by signing in, connection says who, and direct whether it writes in their name. Otherwise it is null.",
+    description: "Who the token belongs to and what it may do. For an app that somebody connected by signing in, connection says who, direct whether it writes in their name, and endsAt when it ends by itself, or null. For the token of an agent it is null.",
     scope: "read",
     params: [],
     body: null,

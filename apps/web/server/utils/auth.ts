@@ -24,7 +24,7 @@ export interface SessionUser {
   /** Agent requests: the token's scope. */
   tokenScope?: "read" | "write";
   /** A connected app: what it calls itself, who connected it, and what they let it in to: everything, or the engagements they chose. It never reaches more than they do. `direct`: it writes in their name (writerOf in connections.ts). */
-  actsFor?: SessionUser & { app: string; everywhere: boolean; engagementIds: string[]; direct: boolean; aiBlockedLabels: string[] };
+  actsFor?: SessionUser & { app: string; everywhere: boolean; engagementIds: string[]; direct: boolean; endsAt: Date | null; aiBlockedLabels: string[] };
 }
 
 /** The most an agent can ever do. */

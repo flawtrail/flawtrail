@@ -220,6 +220,7 @@ test("a key for one address doesn't open the other, and one that was used twice 
 
   const old = tool.tokens!.refresh_token;
   await tool.keep(await tool.refresh());
+  await tool.keep(await tool.refresh());
   expect((await tool.refresh(old)).status()).toBe(400);
   expect((await tool.call("GET", "/me")).status()).toBe(401);
   // Signing out from the tool does the same.
