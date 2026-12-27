@@ -1,5 +1,5 @@
 import { NARRATIVE_KEYS, OPEN_ENGAGEMENTS, docToMarkdown, emptyFields, findingRef, isAway, severityFromScore, type DocNode, type FindingField, type NarrativeField, type Severity, type TokenRight } from "@flawtrail/core";
-import { findingFieldsFor, type Engagement, type FindingTemplate, type Prisma } from "@flawtrail/db";
+import { findingFieldsFor, publicOrigin, type Engagement, type FindingTemplate, type Prisma } from "@flawtrail/db";
 import type { ActivityInput } from "./activity";
 import type { EngagementAccess } from "./access";
 import type { SessionUser } from "./auth";
@@ -248,7 +248,8 @@ export async function agentCreateEngagement(agent: SessionUser, body: AgentNewEn
     title: body.title,
     status: "planned",
     lead: person.name,
-    url: `${requireOrigin()}/engagements/${made.id}`,
+    // Without the server's own address it is only the path: it is made by now, and an error would make a second one.
+    url: `${publicOrigin() ?? ""}/engagements/${made.id}`,
     message: `Made ${made.code}. ${scope.length ? `Show ${them} the scope you gave it` : body.type === "bug_bounty" ? `Read the programme's rules, tell ${them} what you will test` : `It has no scope yet: ask ${them} to add it`}, and wait for their yes before you test anything.`,
     audit: { ...made.audit, ...(writerOf(agent) && { actor: writerOf(agent)! }) } satisfies AgentAudit,
   };

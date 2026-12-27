@@ -13,6 +13,8 @@ import { testDatabase } from "../../worker/test/database";
 await testDatabase("_agent_tokens_test");
 const hasDb = !!process.env.TEST_DATABASE_URL;
 
+// As on a server that doesn't know its own address: every token works there too.
+vi.stubEnv("NUXT_PUBLIC_ORIGIN", "");
 vi.stubGlobal("createError", (o: { statusCode: number; statusMessage: string }) => Object.assign(new Error(o.statusMessage), o));
 vi.stubGlobal("defineEventHandler", <T>(fn: T) => fn);
 const UTILS = join(import.meta.dirname, "../server/utils");
@@ -165,6 +167,7 @@ describe.skipIf(!hasDb)("a token of an agent", () => {
       expect(made).toMatchObject({ lead: "Aisha", status: "planned", message: expect.stringContaining("Show Aisha the scope") });
       expect(made.audit).toMatchObject({ action: "created_engagement", engagementId: made.engagementId });
       expect(made.audit).not.toHaveProperty("actor");
+      expect(made.url).toBe(`/engagements/${made.engagementId}`);
       expect(await prisma.engagement.findUnique({ where: { id: made.engagementId }, include: { members: { orderBy: { role: "asc" } }, scope: true } })).toMatchObject({
         createdById: "recon",
         members: [{ userId: "recon", role: "agent" }, { userId: "aisha", role: "lead" }],
