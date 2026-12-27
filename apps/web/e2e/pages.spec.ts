@@ -55,6 +55,19 @@ test("every tab of an engagement loads", async ({ page, playwright, baseURL }) =
   }
 });
 
+test("an address with nothing behind it says so, and leads home", async ({ page }) => {
+  for (const [path, says] of [["/no-such-page", /The address may be wrong/], ["/settings/themes/no-such-theme", "That theme doesn't exist or was deleted."]] as const) {
+    expect((await page.goto(path))!.status()).toBe(404);
+    await expect(page.getByRole("heading", { level: 1, name: "There is nothing here" })).toBeVisible();
+    await expect(page.getByText(says)).toBeVisible();
+    await expect(page).toHaveTitle(/^There is nothing here · /);
+    await expectNoHorizontalOverflow(page);
+  }
+  await page.locator("html[data-hydrated]").waitFor();
+  await page.getByRole("link", { name: "To the home page" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: /^Good / })).toBeVisible();
+});
+
 test("a finding and a system open from their lists", async ({ page, playwright, baseURL }) => {
   const api = await apiAs(playwright, baseURL!, "admin");
   const id = (await engagementIds(api))["PT-26-014"]!;

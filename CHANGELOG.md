@@ -98,6 +98,7 @@ need something from you, and says so here.
 - PDFs of reports and letters are deleted with their engagement, and open only for people who can
   still open it.
 - When a plugin's export doesn't work, you read why.
+- An address with nothing behind it, or something you may not open, gets a page that says so and leads home.
 - CSV files in Windows-1252, as Excel often saves them, keep their æ, é and ü when you import them.
 - Spelling and grammar are checked in every language that LanguageTool knows, not only in English.
 - In the AI writer, *Translate* offers every language a report can be in.

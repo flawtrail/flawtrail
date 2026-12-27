@@ -62,7 +62,7 @@ defineExpose({ onSelect });
       <Icon v-if="e.icon" :name="e.icon" :size="15" :class="e.danger ? 'text-danger' : 'text-muted'" />
       <span class="min-w-0 flex-1">
         <span class="block truncate">{{ e.label }}</span>
-        <span v-if="e.description" class="block truncate text-xs text-muted">{{ e.description }}</span>
+        <span v-if="e.description" class="line-clamp-2 text-xs text-muted">{{ e.description }}</span>
       </span>
       <Check v-if="e.checked" :size="14" class="text-accent" />
       <Kbd v-if="e.shortcut" :shortcut="e.shortcut" />

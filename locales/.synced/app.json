@@ -183,5 +183,20 @@
   "languages": {
     "share": "{{percent}} % translated",
     "partly": "Not every page can be translated yet. What isn't translated is in English."
+  },
+  "error": {
+    "home": "To the home page",
+    "missing": {
+      "title": "There is nothing here",
+      "text": "The address may be wrong, or what was here is deleted. It can also be something that isn't shared with you."
+    },
+    "closed": {
+      "title": "This isn't open to you",
+      "text": "Your role or your place in the team doesn't include it. Ask an administrator if you need it."
+    },
+    "broken": {
+      "title": "This page didn't open",
+      "text": "Something went wrong on the server, and it wasn't you. Try again. If that doesn't help, tell whoever runs it."
+    }
   }
 }

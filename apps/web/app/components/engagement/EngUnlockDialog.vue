@@ -51,7 +51,7 @@ async function unlock() {
         <Segmented v-model="choice" :options="CHOICES" aria-label="How long" />
         <p class="mt-2 text-sm text-ink-2">{{ HELP[choice] }}</p>
       </div>
-      <TextArea v-model="typed" label="Passphrase" :rows="2" mono :error="problem" help="Seven groups of five, as they were shown when it was locked away." />
+      <TextArea v-model="typed" label="Passphrase" autofocus :rows="2" mono :error="problem" help="Seven groups of five, as they were shown when it was locked away." />
       <ErrorText v-if="error">{{ error }}</ErrorText>
     </form>
     <template #footer>
