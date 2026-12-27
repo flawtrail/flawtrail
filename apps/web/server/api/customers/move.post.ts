@@ -24,6 +24,7 @@ export default defineEventHandler(async (event) => {
     if (move.shutOut.length) throw createError({ statusCode: 409, statusMessage: `${move.shutOut.slice(0, 3).join(", ")}${move.shutOut.length > 3 ? ` and ${move.shutOut.length - 3} more` : ""} would lose sight of what they work on. Take them off it first, or let them in to ${customer?.name ?? "your own organisation"}.` });
     await tx.system.updateMany({ where: { id: { in: move.systems.map((s) => s.id) } }, data: { customerId: b.to } });
     await tx.engagement.updateMany({ where: { id: { in: move.engagements.map((e) => e.id) } }, data: { customerId: b.to } });
+    await moveAsks(tx, move.systems.map((s) => s.id), b.to);
     return move;
   });
   await collabRooms.recheck();

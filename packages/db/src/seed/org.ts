@@ -98,6 +98,8 @@ export interface SystemSpec {
   businessUnit?: string;
   /** Whose it is, when it isn't the organisation's own. */
   customer?: string;
+  /** Tested again after so many months, when that isn't what the organisation says. */
+  retestMonths?: number;
   owners: [person: string, role: "owner" | "technical"][];
   ownerGroups?: [group: string, role: "owner" | "technical"][];
 }
@@ -165,6 +167,7 @@ export const SYSTEMS: SystemSpec[] = [
     url: "",
     tags: ["ot", "grid", "nis2"],
     businessUnit: "Production",
+    retestMonths: 3,
     owners: [["nina", "owner"]],
   },
   {

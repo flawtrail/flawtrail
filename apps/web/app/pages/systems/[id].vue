@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Button, Dialog, EmptyState, Icon, Menu, Segmented, toast, type MenuEntry } from "@flawtrail/ui";
-import { CRITICALITY_META, OWNER_ROLE_META, SYSTEM_KIND_META, type Criticality, type OwnerRole, type SystemKind } from "@flawtrail/core";
+import { CRITICALITY_META, OWNER_ROLE_META, SYSTEM_KIND_META, everyMonths, type Criticality, type OwnerRole, type SystemKind } from "@flawtrail/core";
 
 // One system: who owns it, what is open on it, and every engagement that
 // tested it. Owners see released findings only; work in progress stays with
@@ -67,6 +67,17 @@ const dataLabelText = computed(() => {
   const l = s.value.dataLabel.replace(/[-_]/g, " ");
   return l.charAt(0).toUpperCase() + l.slice(1);
 });
+const asking = computed(() => {
+  const last = s.value.tested.last;
+  if (!s.value.access.canAsk || s.value.archived) return null;
+  return last ? { label: "Test again", icon: "rotate-ccw", to: `/ask?again=${last.id}&system=${id.value}` } : { label: "Ask for a test", icon: "clipboard", to: `/ask?system=${id.value}` };
+});
+/** How often it is tested, and the day of the next one. */
+const rhythm = computed(() => {
+  const { months, nextBy } = s.value.tested;
+  if (!months) return "";
+  return nextBy ? `Tested ${everyMonths(months).toLowerCase()}, next by ${formatDate(nextBy, { day: "numeric", month: "long", year: "numeric" })}.` : `Tested ${everyMonths(months).toLowerCase()}.`;
+});
 // Findings of engagements still under way reach this page when the report is delivered.
 const underway = computed(() => s.value.engagements.filter((e) => ["active", "reporting"].includes(e.status)));
 const hasHistory = computed(() => s.value.engagements.length > 0 || s.value.findings.length > 0);
@@ -104,6 +115,7 @@ const window_ = (e: { startDate: string | null; endDate: string | null }) => {
         </dl>
       </div>
       <div class="flex items-center gap-2">
+        <Button v-if="asking" size="sm" :variant="s.tested.again ? 'primary' : 'secondary'" :icon="asking.icon" @click="navigateTo(asking.to)">{{ asking.label }}</Button>
         <Button v-if="s.access.canManage" size="sm" variant="secondary" icon="pencil-line" @click="editing = true">Edit</Button>
         <Menu v-if="menu.length" :items="menu" placement="bottom-end">
           <Button size="sm" variant="ghost" square icon="ellipsis" aria-label="More actions" />
@@ -231,6 +243,14 @@ const window_ = (e: { startDate: string | null; endDate: string | null }) => {
       </div>
 
       <aside class="flex min-w-0 flex-col gap-8">
+        <section aria-labelledby="h-tested">
+          <h2 id="h-tested" class="mb-2 text-sm font-semibold text-ink">Last tested</h2>
+          <p v-if="s.tested.last" class="text-sm text-ink-2">{{ formatDate(s.tested.last.deliveredAt, { day: "numeric", month: "long", year: "numeric" }) }}, <NuxtLink :to="`/engagements/${s.tested.last.id}`" class="text-accent hover:underline">{{ s.tested.last.code }}</NuxtLink></p>
+          <p v-else class="text-sm text-muted">No test of it has been delivered yet.</p>
+          <p v-if="s.tested.again" class="mt-1.5 flex items-start gap-1.5 text-sm text-warning"><Icon name="calendar-clock" :size="14" class="mt-0.5 shrink-0" />{{ againText("It", s.tested.nextBy!, s.tested.again) }}</p>
+          <p v-else-if="rhythm" class="mt-1 text-xs text-muted">{{ rhythm }}</p>
+        </section>
+
         <section aria-labelledby="h-owners">
           <div class="mb-2 flex items-baseline justify-between">
             <h2 id="h-owners" class="text-sm font-semibold text-ink">Owners</h2>

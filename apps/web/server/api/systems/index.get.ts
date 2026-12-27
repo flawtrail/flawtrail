@@ -27,7 +27,7 @@ export default defineEventHandler(async (event) => {
       engagements: { where: { engagement: await engagementScope(user) }, select: { engagement: { select: { id: true, code: true, status: true, endDate: true, deliveredAt: true } } } },
     },
   });
-  const risk = await systemRisk(user, rows.map((s) => s.id));
+  const [risk, rhythm] = await Promise.all([systemRisk(user, rows.map((s) => s.id)), rhythmFor(user, rows)]);
   return {
     canManage: can(user, "systems.manage"),
     total: q.take && rows.length === q.take ? await prisma.system.count({ where }) : rows.length,
@@ -50,6 +50,8 @@ export default defineEventHandler(async (event) => {
         engagements: s.engagements.length,
         lastTested: tested?.deliveredAt?.toISOString() ?? null,
         lastEngagement: tested ? { id: tested.id, code: tested.code } : null,
+        /** It should be tested again: soon, or the day has passed. */
+        testAgain: s.archived ? null : rhythm.get(s.id)!.again,
         risk: risk.get(s.id)!,
       };
     }),

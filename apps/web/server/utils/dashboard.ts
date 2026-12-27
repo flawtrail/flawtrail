@@ -24,9 +24,18 @@ async function worstFirst<T>(take: number, find: (severity: Severity, take: numb
 }
 
 const load = {
-  async queue({ tester, counts, engagements, queue, requests }: Waiting) {
-    const [asked, waiting, mine, review, changes, retests] = await Promise.all([requests(), counts(), engagements(), queue("review", { updatedAt: "asc" }), queue("changes", { updatedAt: "desc" }), queue("retests", { statusChangedAt: "asc" })]);
-    return { counts: waiting, requests: asked, queues: { review, changes, retests }, triage: tester ? mine.filter((e) => e.findings.triage > 0).map((e) => ({ id: e.id, code: e.code, title: e.title, submissions: e.findings.triage })) : [] };
+  async queue({ tester, counts, engagements, queue, requests, asks }: Waiting) {
+    const [asked, tests, waiting, mine, review, changes, retests] = await Promise.all([requests(), asks(), counts(), engagements(), queue("review", { updatedAt: "asc" }), queue("changes", { updatedAt: "desc" }), queue("retests", { statusChangedAt: "asc" })]);
+    return { counts: waiting, requests: asked, asks: tests, queues: { review, changes, retests }, triage: tester ? mine.filter((e) => e.findings.triage > 0).map((e) => ({ id: e.id, code: e.code, title: e.title, submissions: e.findings.triage })) : [] };
+  },
+
+  // What they asked for: a question back first, then what isn't decided, and the days of what is planned.
+  async asked({ user }: Waiting) {
+    const open = { state: { in: ["question", "waiting"] } };
+    const planned = { state: "planned", engagement: { status: { in: OPEN_ENGAGEMENTS } } };
+    const rows = await prisma.testRequest.findMany({ where: { AND: [asksFollowed(user), { OR: [open, planned, { state: "declined", decidedAt: { gt: inDays(-14) } }] }] }, orderBy: { updatedAt: "desc" }, take: 30, select: askSelect });
+    const order = ["question", "waiting", "planned", "declined"];
+    return (await askList(user, rows)).sort((a, b) => order.indexOf(a.state) - order.indexOf(b.state)).slice(0, LIST);
   },
 
   // In triage where they can take it in, and in the inbox when they sort that.
@@ -186,7 +195,7 @@ const load = {
       },
       orderBy: { createdAt: "desc" },
       take: 25,
-      include: { actor: { select: { id: true, name: true, kind: true } }, engagement: { select: { id: true, code: true } }, finding: { select: { id: true, number: true, title: true, releasedAt: true } } },
+      include: { actor: { select: { id: true, name: true, kind: true } }, engagement: { select: { id: true, code: true } }, system: { select: { id: true, name: true } }, finding: { select: { id: true, number: true, title: true, releasedAt: true } } },
     });
     return (
       events
@@ -200,6 +209,7 @@ const load = {
           createdAt: e.createdAt.toISOString(),
           actor: e.actor,
           engagement: e.engagement,
+          system: e.engagement ? null : e.system,
           finding: e.finding ? { id: e.finding.id, ref: e.finding.number ? findingRef(e.finding.number) : null, title: e.finding.title } : null,
         }))
     );

@@ -86,6 +86,8 @@ const openMine = computed(() => mine.value.items.filter((f) => f.status && !reme
           The report was delivered on {{ formatDate(e.deliveredAt, { day: "numeric", month: "long", year: "numeric" }) }}. These are the findings on your systems.
         </p>
 
+        <EngAgain v-if="e.again?.due.length" :engagement-id="e.id" :again="e.again" />
+
         <section aria-labelledby="ov-summary">
           <div class="mb-2 flex items-center justify-between gap-3">
             <h2 id="ov-summary" class="text-sm font-semibold text-ink">Summary</h2>
@@ -101,6 +103,9 @@ const openMine = computed(() => mine.value.items.filter((f) => f.status && !reme
           <p v-else-if="e.summary" class="max-w-prose whitespace-pre-line text-sm leading-relaxed text-ink-2">{{ e.summary }}</p>
           <p v-else class="text-sm text-faint">{{ e.access.canManage ? "No summary yet. Say what's being tested and why." : "No summary." }}</p>
         </section>
+
+        <EngAsked v-if="e.asked" :asked="e.asked" />
+        <EngLastTime v-if="e.lastTime" :last="e.lastTime" />
 
         <!-- The team: QA pipeline and severity -->
         <section v-if="full" aria-labelledby="ov-findings">

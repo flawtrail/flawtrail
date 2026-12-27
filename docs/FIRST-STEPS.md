@@ -62,6 +62,10 @@ too. It is off at first: an administrator turns it on in the same place. Whoever
 who tests then sees those days in red, and the *Planning* plugin draws them on its time line.
 It isn't for sick leave.
 
+**Do people ask you for tests?** They can do that in Flawtrail instead of by email. You ask
+back there, and plan it with one button. An administrator turns it on under **Settings →
+Asking for tests**. [How it works](ASKING.md).
+
 Then fill in the **Scope** tab: what is in, what is out, and the rules. Agents read
 it too. Press **Start testing** when it begins.
 

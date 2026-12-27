@@ -564,7 +564,7 @@ database as a demo and fills it. In one that is in use it stops and changes noth
 without that mark nothing is ever emptied, whatever `DEMO` says.
 
 What visitors can do: write and review findings, work together in the same text, sort
-what agents reported, retest, accept risks, and make the report as PDF, or as Word for
+what agents reported, retest, accept risks, ask for a test and plan it, and make the report as PDF, or as Word for
 the roles that have it. The planner, the toolbox and the Markdown export are installed
 too, when [the plugin host](PLUGINS.md#for-operators) runs: they come with Flawtrail and reach no
 other host. What is off, on the server and not only in the pages:

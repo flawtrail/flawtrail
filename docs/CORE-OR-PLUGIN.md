@@ -39,6 +39,7 @@ takes something away from people, so when in doubt start with a plugin.
 | Report themes to share and add | A theme can't run anything, so it needs no permissions. It uses the plugins' signed list, not the plugin system |
 | How the app looks: the organisation's colours, menu, corners, typeface, name and logo; each person's text size and contrast | Settings. They have to be right on the first paint and on the sign-in page, where no plugin runs |
 | People, roles, access, sign-in, passkeys, audit log | Decides who may see what |
+| Asking for a test, and being reminded to test again | Makes engagements, and decides what customers and owners see of them |
 | When people are away, for whoever turns it on | About people, so the core decides who sees it, what can't be in it, and when it is deleted |
 | Agent API and MCP, agents' tokens | A way in for other systems, with its own access rules |
 | What agents ask a person for | Plugins bring the tools. Who may say yes, and that nothing leaves before, is the core's |

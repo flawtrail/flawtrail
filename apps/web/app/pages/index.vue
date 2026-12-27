@@ -23,6 +23,8 @@ const summary = computed(() => {
   const parts: string[] = [];
   if (c?.inbox) parts.push(`${plural(c.inbox, "report")} in the inbox`);
   if (home.value?.submissions) parts.push(`${plural(home.value.submissions, "submission")} in triage`);
+  if (c?.asks) parts.push(`${plural(c.asks, "test")} asked for`);
+  if (c?.askedBack) parts.push(`${plural(c.askedBack, "question")} about a test you asked for`);
   if (c?.review) parts.push(`${plural(c.review, "finding")} to review`);
   if (c?.changes) parts.push(`${plural(c.changes, "change")} requested`);
   if (c?.retests) parts.push(`${plural(c.retests, "retest")} ready`);

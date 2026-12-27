@@ -1,9 +1,10 @@
 <script setup lang="ts">
+import { askStateMeta } from "@flawtrail/core";
 import { Menu, type MenuEntry } from "@flawtrail/ui";
 
 // What waits for a tester or a reviewer, in one list that can be narrowed down.
 type Queue = WidgetOf<"queue">;
-const props = defineProps<{ queues: Queue["queues"]; counts: Queue["counts"]; triage: Queue["triage"]; requests: Queue["requests"] }>();
+const props = defineProps<{ queues: Queue["queues"]; counts: Queue["counts"]; triage: Queue["triage"]; requests: Queue["requests"]; asks: Queue["asks"] }>();
 const groups = [
   { key: "review", label: "Review", icon: "file-check-2", tone: "bg-info-soft text-info" },
   { key: "changes", label: "Changes requested", icon: "pencil-line", tone: "bg-warning-soft text-warning" },
@@ -11,8 +12,9 @@ const groups = [
 ] as const;
 const filter = ref("all");
 const filters = computed(() => [
-  { key: "all", label: "All tasks", count: props.counts.requests + (props.counts.inbox ? 1 : 0) + props.triage.length + props.counts.review + props.counts.changes + props.counts.retests },
+  { key: "all", label: "All tasks", count: props.counts.requests + props.counts.asks + (props.counts.inbox ? 1 : 0) + props.triage.length + props.counts.review + props.counts.changes + props.counts.retests },
   { key: "requests", label: "Asked by agents", count: props.counts.requests },
+  { key: "asks", label: "Tests asked for", count: props.counts.asks },
   { key: "inbox", label: "Inbox", count: props.counts.inbox ? 1 : 0 },
   { key: "triage", label: "Triage", count: props.triage.length },
   ...groups.map(({ key, label }) => ({ key, label, count: props.counts[key] })),
@@ -52,6 +54,20 @@ const visibleGroups = computed(() => groups.filter((g) => includes(g.key) && pro
           </NuxtLink>
         </li>
         <li v-if="counts.requests > requests.length" class="px-5 py-1 text-right"><NuxtLink class="sk-action" to="/requests">View all requests <Icon name="arrow-right" :size="14" /></NuxtLink></li>
+      </template>
+      <template v-if="includes('asks')">
+        <li v-for="r in asks" :key="r.id">
+          <NuxtLink :to="{ path: '/engagements', query: { status: 'asked', ask: r.id } }" class="task">
+            <span class="task-icon bg-accent-soft text-accent"><Icon name="clipboard" :size="18" /></span>
+            <span class="min-w-0 flex-1">
+              <span class="task-title">{{ r.title }}</span>
+              <span class="task-meta">{{ r.customer ? `${r.askedBy}, ${r.customer.name}, asks for a test` : `${r.askedBy} asks for a test` }} <span>·</span> <time :datetime="r.sentAt ?? undefined">{{ timeAgo(r.sentAt) }}</time></span>
+            </span>
+            <span class="rounded-full bg-accent-soft px-2 py-0.5 text-xs font-medium text-accent">{{ askStateMeta(r.state, "team", r.news).label }}</span>
+            <Icon name="chevron-right" class="task-arrow" :size="16" />
+          </NuxtLink>
+        </li>
+        <li v-if="counts.asks > asks.length" class="px-5 py-1 text-right"><NuxtLink class="sk-action" to="/engagements?status=asked">View all requests <Icon name="arrow-right" :size="14" /></NuxtLink></li>
       </template>
       <li v-if="counts.inbox && includes('inbox')">
         <NuxtLink to="/inbox" class="task">

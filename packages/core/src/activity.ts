@@ -29,6 +29,14 @@ export const ACTIVITY = {
   deleted_note: { label: "deleted a note from", icon: "notebook-pen", group: "engagement" },
   changed_attack_paths: { label: "changed the attack paths of", icon: "route", group: "engagement" },
   updated_checklist: { label: "worked through the checklist of", icon: "list-checks", group: "engagement" },
+  // tests that people ask for
+  asked_for_test: { label: "asked for a test of", icon: "clipboard", group: "asking" },
+  changed_test_request: { label: "changed what they asked for:", icon: "pencil-line", group: "asking" },
+  asked_back: { label: "asked back about a test of", icon: "message-square", group: "asking" },
+  answered_back: { label: "answered about a test of", icon: "message-square-check", group: "asking" },
+  planned_test_request: { label: "planned, as asked for,", icon: "calendar-days", group: "asking" },
+  declined_test_request: { label: "declined to test", icon: "circle-slash", group: "asking" },
+  withdrew_test_request: { label: "no longer asks for a test of", icon: "undo-2", group: "asking" },
   // findings
   created_finding: { label: "created finding", icon: "file-warning", group: "finding" },
   imported_findings: { label: "imported findings into", icon: "file-input", group: "finding" },
@@ -189,6 +197,7 @@ export const ACTIVITY_ACTIONS = Object.keys(ACTIVITY) as ActivityAction[];
 export const ACTIVITY_GROUPS: Record<string, string> = {
   auth: "Sign-in",
   engagement: "Engagements",
+  asking: "Tests people ask for",
   finding: "Findings",
   inbox: "Inbox",
   agent: "Agents and scanners",

@@ -7,7 +7,7 @@ import Icon from "./Icon.vue";
 
 withDefaults(
   defineProps<{
-    options: { label: string; value: T; icon?: string | Component; title?: string }[];
+    options: { label: string; value: T; icon?: string | Component; title?: string; /** How many wait there. */ count?: number }[];
     size?: "xs" | "sm";
     iconOnly?: boolean;
     full?: boolean;
@@ -38,6 +38,7 @@ const model = defineModel<T>();
     >
       <Icon v-if="o.icon" :name="o.icon" :size="size === 'xs' ? 13 : 14" />
       <SegmentGroup.ItemText v-if="!iconOnly">{{ o.label }}</SegmentGroup.ItemText>
+      <span v-if="o.count" class="grid h-4.5 min-w-4.5 place-items-center rounded-full bg-accent px-1 text-2xs font-semibold tabular-nums text-accent-ink">{{ o.count }}</span>
       <SegmentGroup.ItemHiddenInput />
     </SegmentGroup.Item>
   </SegmentGroup.Root>

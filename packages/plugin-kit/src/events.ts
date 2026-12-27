@@ -37,6 +37,10 @@ export const PLUGIN_EVENTS = {
   created_system: { label: "A system is added", needs: "read:systems" },
   updated_system: { label: "A system is changed", needs: "read:systems" },
   updated_owners: { label: "The owners of a system change", needs: "read:systems" },
+  // tests that people ask for
+  asked_for_test: { label: "Somebody asks for a test", needs: "read:systems" },
+  planned_test_request: { label: "A test somebody asked for is planned", needs: "read:engagements" },
+  declined_test_request: { label: "A test somebody asked for is declined", needs: "read:systems" },
 } as const satisfies Record<string, { label: string; needs: PluginPermission }>;
 
 export type PluginEventName = keyof typeof PLUGIN_EVENTS;

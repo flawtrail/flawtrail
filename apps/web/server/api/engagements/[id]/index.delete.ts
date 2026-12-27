@@ -8,8 +8,11 @@ export default defineEventHandler(async (event) => {
   await recordActivity(event, { actor: a.user, action: "deleted_engagement", entityType: "engagement", entityId: id, metadata: { code: a.engagement.code, title: a.engagement.title } });
   const evidence = await prisma.evidence.findMany({ where: { finding: { engagementId: id } }, select: { assetId: true } });
   const pasted = await prisma.asset.findMany({ where: { engagementId: id }, select: { path: true } });
+  const asked = await prisma.testRequest.findUnique({ where: { engagementId: id }, select: { id: true } });
   const { count } = await prisma.engagement.deleteMany({ where: { id, findings: { none: { releasedAt: { not: null } } } } });
   if (!count) throw createError({ statusCode: 409, statusMessage: "A finding from this engagement was just released. Close or cancel the engagement instead." });
+  // Whoever asked for this test still waits for one.
+  if (asked) await prisma.testRequest.updateMany({ where: { id: asked.id, state: "planned", engagementId: null }, data: { state: "waiting", decidedById: null, decidedAt: null } });
   await clearEvidenceFiles(evidence.map((e) => e.assetId), pasted.map((a) => a.path));
   return { ok: true };
 });

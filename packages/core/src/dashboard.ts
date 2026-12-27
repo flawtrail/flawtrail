@@ -47,6 +47,7 @@ const all = {
   agents: { group: "work", label: "Reported by agents", about: "What AI agents and scanners sent in, waiting for a person.", icon: "bot", column: "main", for: (r) => !r.outside && may(r, "findings.write", "inbox.triage") },
   inbox: { group: "work", label: "Shared inbox", about: "Reports that have no engagement yet.", icon: "inbox", column: "main", for: (r) => !r.outside && may(r, "inbox.triage") },
   retests: { group: "work", label: "Retests waiting", about: "Fixes to try again, the longest wait first.", icon: "repeat", column: "main", for: (r) => !r.outside && may(r, "retests.perform") },
+  asked: { group: "work", label: "Tests you asked for", about: "Where they stand, questions back, and the days once they are planned.", icon: "clipboard", column: "main", quiet: true, for: (r) => may(r, "remediation.manage", "engagements.manage") },
   numbers: { group: "work", label: "Your findings in numbers", about: "Open, overdue, due soon, and accepted for a while.", icon: "hash", column: "main", for: fixer },
   deadlines: { group: "work", label: "Your findings by deadline", about: "What is yours to fix, the next deadline first.", icon: "alarm-clock", column: "main", for: fixer },
   released: { group: "work", label: "Released to you", about: "Findings you got in the last 14 days.", icon: "send", column: "main", quiet: true, for: fixer },
@@ -99,7 +100,7 @@ export const widgetsIn = (layout: DashboardLayout): WidgetId[] => [...layout.mai
 export function standardLayout(r: DashboardReader): DashboardLayout {
   const fixes = r.fixes || !may(r, "findings.write");
   // What others wait for comes first. One's own fixes have a deadline that says when.
-  const main: OwnWidgetId[] = ["queue", ...(fixes ? (["numbers", "deadlines", "released", "expiring"] as const) : []), ...(r.demo ? (["agents"] as const) : []), "engagements"];
+  const main: OwnWidgetId[] = ["queue", ...(fixes ? (["asked", "numbers", "deadlines", "released", "expiring"] as const) : []), ...(r.demo ? (["agents"] as const) : []), "engagements"];
   const side: OwnWidgetId[] = ["posture", ...(fixes ? (["systems"] as const) : []), "activity"];
   const placed = (ids: OwnWidgetId[], column: Column): PlacedWidget[] => [...ids.filter((id) => WIDGETS[id].for(r)), ...r.plugins.filter((p) => p.standard && p.column === column).map((p) => p.id)].map((id) => ({ id }));
   const layout = { main: placed(main, "main"), side: placed(side, "side") };

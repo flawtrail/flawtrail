@@ -10,7 +10,8 @@ export default defineEventHandler(async (event) => {
     include: { customer: customerSelect, ...ownersSelect },
   });
   if (!s) notFound("That system");
-  const [engagements, findings, risk, canAddTechnical, role] = await Promise.all([
+  const org = await orgSettings();
+  const [engagements, findings, risk, canAddTechnical, role, rhythm, asks] = await Promise.all([
     prisma.engagement.findMany({
       where: { AND: [{ systems: { some: { systemId: id } } }, await engagementScope(user)] },
       orderBy: [{ startDate: { sort: "desc", nulls: "first" } }],
@@ -20,6 +21,8 @@ export default defineEventHandler(async (event) => {
     systemRisk(user, [id]),
     mayAddTechnical(user, id),
     ownerRoleOn(user, id),
+    rhythmFor(user, [s]),
+    prisma.system.count({ where: { AND: [{ id }, askScope(user, org)] } }),
   ]);
   findings.sort((a, b) => bySeverity(a, b) || (a.dueAt?.getTime() ?? Infinity) - (b.dueAt?.getTime() ?? Infinity));
   const iso = (d: Date | null) => (d ? d.toISOString() : null);
@@ -41,8 +44,11 @@ export default defineEventHandler(async (event) => {
     /** Theirs to look after, themselves or in a group. */
     mine: role !== null,
     risk: risk.get(id)!,
+    /** Tested again after so many months: its own rhythm (0: never, null: the organisation's), and what that comes to. */
+    retestMonths: s.retestMonths,
+    tested: rhythm.get(id)!,
     engagements: engagements.map((e) => ({ ...e, startDate: iso(e.startDate), endDate: iso(e.endDate), deliveredAt: iso(e.deliveredAt) })),
     findings: findings.map((f) => ({ ...findingListItem(f, "released"), fullRef: f.number ? findingRef(f.number, f.engagement.code) : null })),
-    access: { canManage: can(user, "systems.manage"), canAddTechnical },
+    access: { canManage: can(user, "systems.manage"), canAddTechnical, canAsk: asks > 0 },
   };
 });

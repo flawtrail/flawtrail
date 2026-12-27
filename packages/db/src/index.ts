@@ -2,6 +2,7 @@ export * from "./generated/client";
 export { getPrisma, prisma } from "./client";
 export { openChannel, type Channel, type ChannelListener } from "./channel";
 export * as access from "./access";
+export * as asking from "./asking";
 export { hashPassword, verifyPassword, dummyHash, randomGroups } from "./password";
 export { printSubject, printedEngagement, signToken, verifyToken, secretKey } from "./tokens";
 export { sniffMime, imageSize, storeAsset, readAssetFile, removeUnneededFiles, removeUnusedEvidence, tidyWordFiles, ASSET_LIMITS, type AssetKind } from "./storage";

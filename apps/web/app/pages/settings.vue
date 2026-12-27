@@ -13,6 +13,7 @@ const sections: { to: string; label: string; icon: string; need?: Permission; wh
   { to: "/settings", label: "Organisation and SLAs", icon: "building-2", need: "settings.manage", group: "Organisation" },
   { to: "/settings/appearance", label: "Appearance", icon: "paintbrush", need: "settings.manage", group: "Organisation" },
   { to: "/settings/themes", label: "Report themes", icon: "palette", need: "themes.manage", group: "Organisation" },
+  { to: "/settings/asking", label: "Asking for tests", icon: "clipboard", need: "settings.manage", group: "Organisation" },
   { to: "/settings/ai", label: "AI assistant", icon: "sparkles", need: "settings.manage", group: "Organisation" },
   { to: "/settings/email", label: "Email", icon: "mail", need: "settings.manage", group: "Organisation" },
   { to: "/settings/webhooks", label: "Webhooks", icon: "webhook", need: "settings.manage", group: "Organisation" },

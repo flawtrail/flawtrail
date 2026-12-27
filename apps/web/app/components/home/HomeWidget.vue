@@ -15,6 +15,7 @@ const emit = defineEmits<{ note: [note: string] }>();
   <HomeAgents v-else-if="id === 'agents'" :data="data.agents!" />
   <HomeInbox v-else-if="id === 'inbox'" :data="data.inbox!" />
   <HomeFindings v-else-if="id === 'retests'" title="Retests waiting" :about="data.retests!.total ? `${plural(data.retests!.total, 'fix', 'fixes')} to try again.` : undefined" to="/retests" :items="data.retests!.items" meta="due" empty="Nobody has asked for a retest." />
+  <HomeAsked v-else-if="id === 'asked'" :data="data.asked!" />
   <HomeNumbers v-else-if="id === 'numbers'" :data="data.numbers!" />
   <HomeFindings v-else-if="id === 'deadlines'" title="Open findings by deadline" to="/findings?sort=due" :items="data.deadlines!" meta="due" empty="No open findings on your systems. New findings appear here when a report is delivered." />
   <HomeFindings v-else-if="id === 'released'" title="Released to you in the last 14 days" :items="data.released!" meta="released" />

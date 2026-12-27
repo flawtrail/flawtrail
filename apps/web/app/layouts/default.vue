@@ -43,7 +43,7 @@ const shortcuts = useState("shortcuts-open", () => false);
 const area = computed(() => {
   const pages: Record<string, string> = {
     engagements: "Engagements", findings: isOwner.value && !atCustomer.value ? "My findings" : "Findings",
-    inbox: can("inbox.triage") ? "Inbox" : "My reports", systems: "Systems", customers: "Customers", people: "People", retests: "Retests", insights: "Insights", activity: "Audit log",
+    inbox: can("inbox.triage") ? "Inbox" : "My reports", systems: "Systems", ask: route.path === "/ask" ? "Systems" : "Engagements", customers: "Customers", people: "People", retests: "Retests", insights: "Insights", activity: "Audit log",
     library: "Library", settings: "Settings", plugins: "Plugins", requests: "Requests",
   };
   return pages[route.path.split("/")[1] ?? ""] ?? "Home";

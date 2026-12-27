@@ -17,6 +17,8 @@ const systemFields = {
   url: z.string().trim().max(500),
   tags: z.array(z.string().trim().min(1).max(40)).max(30),
   fields: z.record(z.string(), z.unknown()),
+  /** Tested again after so many months; 0: never, null: as often as the organisation says. */
+  retestMonths: z.number().int().min(0).max(120).nullable(),
 };
 
 /** Edits: only what is sent changes (no defaults, which .partial() would keep). */
@@ -32,6 +34,7 @@ export const systemInputSchema = z.object({
   url: systemFields.url.default(""),
   tags: systemFields.tags.default([]),
   fields: systemFields.fields.default({}),
+  retestMonths: systemFields.retestMonths.default(null),
 });
 
 /** People and groups. */

@@ -31,16 +31,22 @@ interface Row {
 useHead({ title: "Engagements" });
 const route = useRoute();
 const router = useRouter();
-const { isTester } = useMe();
+const { me, isTester } = useMe();
+const { counts: waiting } = useWaiting();
 const { several: severalCustomers, choices: customerChoices } = useCustomers();
 const { load } = useWorkspace();
 if (severalCustomers.value) onMounted(() => void load());
 
-type StatusFilter = "open" | "delivered" | "all";
+type StatusFilter = "open" | "delivered" | "all" | "asked";
 const one = (v: unknown) => (Array.isArray(v) ? v[0] : v) as string | undefined;
 // Links may name a single engagement status (Insights does): map it to the filter that shows it.
-const STATUS_FILTER: Record<string, StatusFilter> = { open: "open", planned: "open", active: "open", reporting: "open", delivered: "delivered", closed: "delivered", all: "all", cancelled: "all" };
-const status = ref<StatusFilter>(STATUS_FILTER[one(route.query.status) ?? ""] ?? (isTester.value ? "open" : "all"));
+const STATUS_FILTER: Record<string, StatusFilter> = { open: "open", planned: "open", active: "open", reporting: "open", delivered: "delivered", closed: "delivered", all: "all", cancelled: "all", asked: "asked" };
+// Tests people ask for: whoever plans them sees all, and whoever asked their own.
+const decides = !!me.value?.asking?.decides;
+const asks = decides || !!me.value?.asking?.may;
+const standard = isTester.value ? "open" : "all";
+const linkedStatus = () => STATUS_FILTER[one(route.query.status) ?? ""] ?? standard;
+const status = ref<StatusFilter>(linkedStatus());
 const type = ref<string>(one(route.query.type) ?? "all");
 const customer = ref<string>(one(route.query.customer) ?? "all");
 const customerOptions = computed(() => [{ value: "all", label: "Every customer" }, ...customerChoices.value]);
@@ -52,7 +58,8 @@ const { shown, more, reset, query: shownQuery } = useShown();
 watch([status, type, customer, mine, q], reset);
 watch([status, type, customer, mine, q, shownQuery], () => {
   const next: Record<string, string> = { ...shownQuery.value };
-  if (status.value !== (isTester.value ? "open" : "all")) next.status = status.value;
+  if (status.value !== standard) next.status = status.value;
+  if (status.value === "asked") return void router.replace({ query: { ...next, ...(route.query.ask ? { ask: route.query.ask } : {}) } });
   if (type.value !== "all") next.type = type.value;
   if (customer.value !== "all") next.customer = customer.value;
   if (mine.value) next.mine = "1";
@@ -60,8 +67,11 @@ watch([status, type, customer, mine, q, shownQuery], () => {
   router.replace({ query: next });
 });
 
+// While the tests people ask for are there, the list behind them stays as it was.
+const listed = ref(status.value === "asked" ? standard : status.value);
+watch(status, (s) => s !== "asked" && (listed.value = s));
 const params = computed(() => ({
-  status: status.value === "open" ? "open" : status.value === "delivered" ? "delivered,closed" : undefined,
+  status: listed.value === "open" ? "open" : listed.value === "delivered" ? "delivered,closed" : undefined,
   type: type.value === "all" ? undefined : type.value,
   customer: customer.value === "all" ? undefined : customer.value,
   mine: mine.value ? "1" : undefined,
@@ -76,11 +86,13 @@ const groups = computed(() =>
 );
 const filtered = computed(() => type.value !== "all" || customer.value !== "all" || mine.value || !!q.value.trim());
 
-const statusOptions = [
-  { value: "open" as const, label: "In progress" },
-  { value: "delivered" as const, label: "Delivered" },
+const statusOptions = computed(() => [
+  ...(isTester.value ? [{ value: "open" as const, label: "In progress" }, { value: "delivered" as const, label: "Delivered" }] : []),
   { value: "all" as const, label: "All" },
-];
+  ...(decides ? [{ value: "asked" as const, label: "Asked for", count: waiting.value.asks }] : asks || status.value === "asked" ? [{ value: "asked" as const, label: "Asked for", count: waiting.value.askedBack }] : []),
+]);
+// A link from the home page or an email, while this page is open already.
+watch(() => route.query.status, () => route.path === "/engagements" && linkedStatus() !== status.value && (status.value = linkedStatus()));
 const typeOptions = [{ value: "all", label: "Every type" }, ...ENGAGEMENT_TYPES.map((t) => ({ value: t, label: ENGAGEMENT_TYPE_META[t].label, icon: ENGAGEMENT_TYPE_META[t].icon }))];
 
 const creating = ref(false);
@@ -120,18 +132,22 @@ const go = (e: Row) => navigateTo(`/engagements/${e.id}`);
 <template>
   <PageBody width="xl">
     <PageHeader title="Engagements" :description="isTester ? 'Every test, from planning to the delivered report.' : 'Tests of your systems whose reports were delivered to you.'">
+      <Button v-if="asks && !data.canCreate" variant="primary" icon="plus" @click="navigateTo('/ask')">Ask for a test</Button>
       <Button v-if="data.canCreate" variant="primary" icon="plus" @click="creating = true">New engagement</Button>
     </PageHeader>
 
     <div class="mb-4 flex flex-wrap items-center gap-2">
-      <Segmented v-if="isTester" v-model="status" :options="statusOptions" />
-      <Select v-model="type" :options="typeOptions" class="w-40" aria-label="Type of test" />
-      <Select v-if="severalCustomers" v-model="customer" :options="customerOptions" class="w-48" aria-label="Customer" />
-      <Button v-if="isTester" variant="secondary" size="sm" :pressed="mine" :icon="mine ? 'check' : 'user-round'" :class="mine && 'border-accent text-accent'" @click="mine = !mine">Only mine</Button>
-      <TextField v-model="query" icon="search" placeholder="Search by title or code" class="ml-auto w-full sm:w-52" aria-label="Search engagements" />
+      <Segmented v-if="statusOptions.length > 1" v-model="status" :options="statusOptions" />
+      <template v-if="status !== 'asked'">
+        <Select v-model="type" :options="typeOptions" class="w-40" aria-label="Type of test" />
+        <Select v-if="severalCustomers" v-model="customer" :options="customerOptions" class="w-48" aria-label="Customer" />
+        <Button v-if="isTester" variant="secondary" size="sm" :pressed="mine" :icon="mine ? 'check' : 'user-round'" :class="mine && 'border-accent text-accent'" @click="mine = !mine">Only mine</Button>
+        <TextField v-model="query" icon="search" placeholder="Search by title or code" class="ml-auto w-full sm:w-52" aria-label="Search engagements" />
+      </template>
     </div>
 
-    <div v-if="groups.length" :class="['transition-opacity', pending && 'opacity-60']">
+    <AskList v-if="status === 'asked'" :side="decides ? 'team' : 'asker'" />
+    <div v-else-if="groups.length" :class="['transition-opacity', pending && 'opacity-60']">
       <table class="sk-table sk-directory">
         <thead>
           <tr>

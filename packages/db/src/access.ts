@@ -180,12 +180,15 @@ const canAsk = (user: Viewer) =>
  * Prisma filter: the people and agents whose card this person can open, with how
  * to reach them. That is whoever they share work with: the team of the engagements
  * they see, who led what was delivered to them, who owns the systems they see and
- * who works on those fixes. And whoever they can look up anyway.
+ * who works on those fixes. Around a test that was asked for: the team reaches who
+ * asked and who answers the technical questions, and those two reach the lead. And
+ * whoever they can look up anyway.
  */
 export async function contactScope(user: Viewer): Promise<Prisma.UserWhereInput> {
   if (user.actsFor) return NONE;
   // A group of ours can look after a customer's system. Its people see those of them who are let in there.
   const here = user.outside ? peopleFor(user.customers![0]!) : {};
+  const planned: Prisma.TestRequestWhereInput = { engagementId: { not: null }, engagement: { is: fullScope(user) } };
   return {
     kind: { in: ["human", "agent"] },
     OR: [
@@ -193,6 +196,9 @@ export async function contactScope(user: Viewer): Promise<Prisma.UserWhereInput>
       ...canAsk(user).map((near) => ({ AND: [{ kind: "human" }, near] })),
       { memberships: { some: { engagement: fullScope(user) } } },
       { memberships: { some: { role: "lead", engagement: await engagementScope(user) } } },
+      { testsAsked: { some: planned } },
+      { testContact: { some: planned } },
+      { memberships: { some: { role: "lead", engagement: { askedFor: { is: { ...wall(user), OR: [{ askedById: user.id }, { contactId: user.id }] } } } } } },
       { AND: [here, ownersOf(systemScope(user))] },
       { AND: [here, fixersOf(await findingScope(user))] },
     ],

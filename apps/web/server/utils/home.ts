@@ -46,10 +46,12 @@ export async function waitingFor(user: SessionUser) {
     expiring: remediator && { AND: [fixScope(user), { status: "risk_accepted", riskUntil: { lt: inDays(30) } }] },
   } satisfies Record<string, Prisma.FindingWhereInput | false>;
   type Queue = keyof typeof where;
+  // Tests people ask for, that wait for the security team and not for an answer.
+  const forTeam: Prisma.TestRequestWhereInput = { AND: [asksToDecide(user), { state: "waiting" }] };
 
   const count = (queue: Queue) => (where[queue] ? prisma.finding.count({ where: { AND: [seen, where[queue]] } }) : 0);
   const counts = once(async () => {
-    const [triage, review, changes, retests, open, overdue, expiring, inbox, requests] = await Promise.all([
+    const [triage, review, changes, retests, open, overdue, expiring, inbox, requests, asks, askedBack] = await Promise.all([
       count("triage"),
       count("review"),
       count("changes"),
@@ -59,8 +61,11 @@ export async function waitingFor(user: SessionUser) {
       count("expiring"),
       maySortInbox(user) ? prisma.inboxItem.count({ where: { AND: [inboxScope(user), { state: "waiting" }] } }) : 0,
       countRequests(user),
+      decidesAsks(user) ? prisma.testRequest.count({ where: forTeam }) : 0,
+      // A question back about what they asked for.
+      prisma.testRequest.count({ where: { AND: [asksFollowed(user), { askedById: user.id, state: "question" }] } }),
     ]);
-    return { triage, review, changes, retests, mine: open, overdue, expiring, inbox, requests };
+    return { triage, review, changes, retests, mine: open, overdue, expiring, inbox, requests, asks, askedBack };
   });
 
   /** Findings as a list shows them: in full where they are on the team, and as they were released elsewhere. */
@@ -80,7 +85,10 @@ export async function waitingFor(user: SessionUser) {
   /** What agents want a plugin to do, and only with their yes. */
   const requests = async (take = 8) => ((await counts()).requests ? listRequests(user, { take }) : []);
 
-  return { requests, user, viewAll, tester, reviewer, remediator, myEngagements, seen, counts, count, findings, queue, engagements };
+  /** Tests people ask for, the longest wait first. */
+  const asks = async (take = 8) => ((await counts()).asks ? askList(user, await prisma.testRequest.findMany({ where: forTeam, orderBy: { sentAt: "asc" }, take, select: askSelect })) : []);
+
+  return { requests, asks, user, viewAll, tester, reviewer, remediator, myEngagements, seen, counts, count, findings, queue, engagements };
 }
 export type Waiting = Awaited<ReturnType<typeof waitingFor>>;
 

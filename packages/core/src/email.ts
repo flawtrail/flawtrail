@@ -12,6 +12,8 @@ interface EmailKindMeta {
   help: string;
   /** Only people who may do this get these: for others nothing waits. */
   need: Permission;
+  /** Or this, for what waits for people on both sides. */
+  or?: Permission;
   /** The heading above them in an email. */
   heading: (n: number) => string;
 }
@@ -74,6 +76,26 @@ export const EMAIL_KINDS = {
     need: "reports.deliver",
     heading: (n) => (n === 1 ? "A report you shared by link was downloaded" : `${n} reports you shared by link were downloaded`),
   }),
+  test_asked: kind({
+    label: "Tests people ask for",
+    help: "Somebody asks for a test, changes what they asked for or answers your question.",
+    need: "engagements.manage",
+    heading: (n) => (n === 1 ? "Somebody asks for a test" : `${n} tests people ask for`),
+  }),
+  test_answer: kind({
+    label: "Tests you asked for",
+    help: "The security team asks you something, plans the test or declines it. Also when you answer the technical questions about one.",
+    need: "remediation.manage",
+    or: "engagements.manage",
+    heading: (n) => (n === 1 ? "News about a test you asked for" : `News about ${n} tests you asked for`),
+  }),
+  test_due: kind({
+    label: "Time to test again",
+    help: "A system you own should be tested again soon, or one whose last test you led.",
+    need: "remediation.manage",
+    or: "engagements.manage",
+    heading: (n) => (n === 1 ? "1 system to test again soon" : `${n} systems to test again soon`),
+  }),
   inbox: kind({
     label: "New reports in the shared inbox",
     help: "Something is reported that has no engagement yet.",
@@ -92,9 +114,15 @@ export type EmailKind = keyof typeof EMAIL_KINDS;
 export const EMAIL_KIND_KEYS = Object.keys(EMAIL_KINDS) as EmailKind[];
 export const isEmailKind = (v: string): v is EmailKind => Object.hasOwn(EMAIL_KINDS, v);
 
+/** What somebody has to be allowed to get this kind: one of these is enough. */
+export const emailNeeds = (kind: EmailKind): Permission[] => {
+  const { need, or }: EmailKindMeta = EMAIL_KINDS[kind];
+  return or ? [need, or] : [need];
+};
+
 /** The kinds somebody with these permissions can get. */
 export function emailKindsFor(permissions: readonly string[] | null | undefined): EmailKind[] {
-  return EMAIL_KIND_KEYS.filter((k) => hasPermission(permissions, EMAIL_KINDS[k].need));
+  return EMAIL_KIND_KEYS.filter((k) => emailNeeds(k).some((p) => hasPermission(permissions, p)));
 }
 
 /** How long before a deadline the first email about it goes out. */
