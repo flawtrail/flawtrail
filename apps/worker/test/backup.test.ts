@@ -145,6 +145,13 @@ describe("which ones are kept", () => {
     expect(tooOld([at("before-restore", 0), at("daily", 1), at("weekly", 2)], { days: 1, weeks: 1 }, NOW)).toEqual([]);
   });
 
+  it("lets what a restore replaced go after the same time, as long as there is something newer", () => {
+    const before = [at("before-restore", 20), at("before-restore", 29), at("before-restore", 400)];
+    expect(days(tooOld([at("daily", 0), ...before], { days: 7, weeks: 4 }, NOW))).toEqual([29, 400]);
+    expect(tooOld(before, { days: 7, weeks: 4 }, NOW)).toEqual([]);
+    expect(days(tooOld([at("daily", 10), ...before], { days: 7, weeks: 4 }, NOW + 365 * 86_400_000))).toEqual([400]);
+  });
+
   it("removes one that was cut off, but not one that is being made", () => {
     expect(tooOld([at("daily", 0, 11, false), at("daily", 2, 2, false)], { days: 7, weeks: 4 }, NOW).map((b) => b.finished)).toEqual([false]);
   });

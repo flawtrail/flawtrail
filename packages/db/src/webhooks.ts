@@ -25,11 +25,14 @@ function link(path: string): string | null {
   return origin && origin + path;
 }
 
-/** Only fields on the list, and only when they look like a state or a number. */
+/** A state such as in_review, or a day or moment as it is stored. Never words that somebody wrote. */
+const PLAIN = /^(?:[a-z_]{1,40}|\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z)?)$/;
+
+/** Only fields on the list, and only when they look like a state, a date or a number. */
 export function webhookDetails(action: string, metadata: unknown): WebhookPayload["details"] {
   const fields = isActivityAction(action) ? (WEBHOOK_DETAILS[action] ?? []) : [];
   const given = (metadata ?? {}) as Record<string, unknown>;
-  return Object.fromEntries(fields.map((f) => [f, given[f]] as const).filter((x): x is [string, string | number] => typeof x[1] === "number" || (typeof x[1] === "string" && /^[a-z_]{1,40}$/.test(x[1]))));
+  return Object.fromEntries(fields.map((f) => [f, given[f]] as const).filter((x): x is [string, string | number] => typeof x[1] === "number" || (typeof x[1] === "string" && PLAIN.test(x[1]))));
 }
 
 const eventInclude = {

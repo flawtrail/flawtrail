@@ -356,7 +356,8 @@ Flawtrail now. What was copied before still has all of it:
 - **Backups in a folder:** until the last one from before is removed, after about four weeks unless you
   changed `BACKUP_KEEP_WEEKS`. To be rid of it sooner, make a new backup, check it, and then delete the older
   folders in `daily` and `weekly`. The next backup removes the uploads that none needs any more.
-  What a restore has saved in `before-restore` doesn't go after four weeks: delete it yourself.
+  What a restore has saved in `before-restore` goes after the same time, once there are backups that
+  are that much newer.
 - **Backups in a bucket:** the rows go with your lifecycle rules. The files in `uploads/` stay until you
   start with an empty bucket, see above.
 - **Your own copies:** dumps, snapshots of volumes or of the whole server, and archived logs of PostgreSQL.

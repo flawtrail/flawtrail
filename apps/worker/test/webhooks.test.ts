@@ -56,13 +56,15 @@ describe("payload", () => {
     }
   });
 
-  it("drops details that aren't a plain state or number", () => {
+  it("drops details that aren't a plain state, date or number", () => {
     const details = (action: string, metadata: unknown) => webhookPayload({ ...row, action, metadata }, "").details;
     expect(details("changed_remediation", { from: "open", to: "Fixed by <b>me</b>" })).toEqual({ from: "open" });
     expect(details("changed_remediation", { from: { a: 1 }, to: null })).toEqual({});
     expect(details("delivered_report", { version: 3, versionLabel: "Final" })).toEqual({ version: 3 });
     expect(details("assigned_finding", { to: "Maria Haugen" })).toEqual({});
     expect(details("created_finding", null)).toEqual({});
+    expect(details("announced_clean_up", { due: "2026-09-12T10:00:00.000Z", what: ["evidence"], code: "NORD-26-001" })).toEqual({ due: "2026-09-12T10:00:00.000Z" });
+    expect(details("announced_clean_up", { due: "on 2026-09-12, says Maria" })).toEqual({});
   });
 
   it("leaves links out when no public address is configured", () => {

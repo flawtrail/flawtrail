@@ -1,4 +1,4 @@
-import { UPLOADS, listBackups, madeAt, pathOf, type BackupPlace, type BackupSettings, type Found, type Shelf } from "./place";
+import { UPLOADS, listBackups, madeAt, pathOf, type BackupPlace, type BackupSettings, type Found } from "./place";
 import { readContents } from "./read";
 
 // Removes old backups from a folder, and then the uploads that no backup needs
@@ -6,13 +6,18 @@ import { readContents } from "./read";
 // Counts backups and not days on the calendar, so when no new ones are made, the
 // old ones stay.
 
+const DAY = 86_400_000;
+
 /** The ones to remove, of a list with the newest first. */
 export function tooOld(found: Found[], keep: { days: number; weeks: number }, now = Date.now()): Found[] {
-  const count: Record<Shelf, number> = { daily: keep.days, weekly: keep.weeks, "before-restore": keep.weeks };
-  const kept: Record<Shelf, Set<string>> = { daily: new Set(), weekly: new Set(), "before-restore": new Set() };
+  const count = { daily: keep.days, weekly: keep.weeks };
+  const kept = { daily: new Set<string>(), weekly: new Set<string>() };
+  const newest = found.find((b) => b.finished && b.shelf !== "before-restore");
   return found.filter((b) => {
     // One that was cut off. It could also be one that is being made.
-    if (!b.finished) return now - madeAt(b.name).getTime() > 86_400_000;
+    if (!b.finished) return now - madeAt(b.name).getTime() > DAY;
+    // Restores are rare, so there are never enough of these to count. They go once the backups since then reach as far back as the weekly ones.
+    if (b.shelf === "before-restore") return !!newest && madeAt(newest.name).getTime() - madeAt(b.name).getTime() > keep.weeks * 7 * DAY;
     // All of a day stay together: the last one of a bad day may hold less than the first.
     const day = b.name.slice(0, 10);
     const days = kept[b.shelf];
