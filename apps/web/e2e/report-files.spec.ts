@@ -232,13 +232,15 @@ test("large screenshots are made smaller for the PDF, and wait on the screen unt
     const heights = () => pictures.evaluateAll((all) => all.map((i) => Math.round(i.getBoundingClientRect().height)));
     const before = await heights();
     expect(asked.has(ids.at(-1)!)).toBe(false);
+    // The pages are laid out once more when live editing has connected, also while somebody scrolls.
+    const comeTo = (i: number, seen = i) =>
+      expect(async () => {
+        await pictures.nth(i).scrollIntoViewIfNeeded({ timeout: 2000 });
+        expect(await pictures.nth(seen).getAttribute("src", { timeout: 2000 })).toContain(`/api/assets/${ids[seen]}`);
+      }).toPass({ timeout: 20_000 });
     // The next one is there before somebody comes to it.
-    await pictures.first().scrollIntoViewIfNeeded();
-    await expect.poll(() => pictures.nth(1).evaluate((el) => (el as HTMLImageElement).src)).toContain(`/api/assets/${ids[1]}`);
-    for (let i = 0; i < files.length; i++) {
-      await pictures.nth(i).scrollIntoViewIfNeeded();
-      await expect.poll(() => pictures.nth(i).evaluate((el) => (el as HTMLImageElement).src)).toContain(`/api/assets/${ids[i]}`);
-    }
+    await comeTo(0, 1);
+    for (let i = 0; i < files.length; i++) await comeTo(i);
     await expect.poll(() => pictures.last().evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBe(1600);
     expect(await heights()).toEqual(before);
     expect(asked.has(ids.at(-1)!)).toBe(true);
