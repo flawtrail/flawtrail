@@ -4,7 +4,7 @@ What changes for people who use or run Flawtrail. Versions follow
 [semantic versioning](https://semver.org); until 1.0, a new minor version can
 need something from you, and says so here.
 
-## Unreleased
+## 0.1.0-beta.11
 
 - **New versions of plugins come without a new Flawtrail.** They are on a
   [signed list](https://github.com/flawtrail/plugins), with plugins and report themes that other
