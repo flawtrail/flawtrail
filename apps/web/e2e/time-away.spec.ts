@@ -1,5 +1,5 @@
 import { request as outside, type APIRequestContext } from "@playwright/test";
-import { test, expect } from "./fixtures";
+import { test, expect, writeDays } from "./fixtures";
 import { storageFor } from "./env";
 import { apiAs } from "./helpers";
 import { installBundled, installFile, pluginFile, remove, run } from "./plugin-helpers";
@@ -166,8 +166,7 @@ test("an administrator turns time away on, and adds a conference for somebody", 
   await sheet.getByRole("textbox", { name: "Which one" }).fill("DEF CON");
   await sheet.getByRole("button", { name: /Days away/ }).click();
   const calendar = page.getByRole("dialog", { name: "Days away" });
-  await calendar.getByLabel("Start date").fill(day(5));
-  await calendar.getByLabel("End date").fill(day(9));
+  await writeDays(calendar, day(5), day(9));
   await calendar.getByRole("button", { name: "Apply" }).click();
   await sheet.getByRole("button", { name: "Add", exact: true }).click();
   await expect(sheet.getByRole("list", { name: "When Jonas Berg is away" }).getByRole("listitem")).toContainText("DEF CON");
@@ -198,8 +197,7 @@ test("people find it in the menu under their name, and an administrator turns it
     await expect(dialog.getByText("Nothing added.")).toBeVisible();
     await dialog.getByRole("button", { name: /Days away/ }).click();
     const calendar = page.getByRole("dialog", { name: "Days away" });
-    await calendar.getByLabel("Start date").fill(day(12));
-    await calendar.getByLabel("End date").fill(day(15));
+    await writeDays(calendar, day(12), day(15));
     await calendar.getByRole("button", { name: "Apply" }).click();
     await dialog.getByRole("button", { name: "Add", exact: true }).click();
     await expect(dialog.getByRole("list", { name: "When you are away" }).getByRole("listitem")).toContainText("Holiday");
@@ -267,8 +265,7 @@ test("the plan and the calendar show who is away", async ({ page, isMobile }) =>
     const own = page.getByRole("dialog", { name: "Time away" });
     await own.getByRole("button", { name: /Days away/ }).click();
     const days = page.getByRole("dialog", { name: "Days away" });
-    await days.getByLabel("Start date").fill(day(8));
-    await days.getByLabel("End date").fill(day(9));
+    await writeDays(days, day(8), day(9));
     await days.getByRole("button", { name: "Apply" }).click();
     await own.getByRole("button", { name: "Add", exact: true }).click();
     await expect(own.getByRole("listitem")).toContainText("Holiday");

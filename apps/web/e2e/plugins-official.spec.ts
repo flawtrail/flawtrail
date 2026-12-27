@@ -6,7 +6,7 @@ import * as ad from "../../../plugins/bloodhound/test/build";
 import { github, serve } from "../../../plugins/shared/test/github";
 import { zipOf } from "../test/tool-files";
 import { storageFor } from "./env";
-import { expect, expectNoHorizontalOverflow, test } from "./fixtures";
+import { expect, expectNoHorizontalOverflow, test, writeDays } from "./fixtures";
 import { apiAs, engagementIds } from "./helpers";
 import { installBundled, remove, run } from "./plugin-helpers";
 
@@ -435,7 +435,7 @@ test("whoever plans assigns a tester and sets the dates from the planner, and no
     await dialog.getByRole("combobox", { name: "Engagement" }).click();
     await page.getByRole("option", { name: /Needs dates \(e2e\)/ }).click();
     await dialog.getByRole("button", { name: /Testing window/ }).click();
-    await calendar.getByLabel("Start date").fill(day(4));
+    await writeDays(calendar, day(4));
     await expect(dayOf(4)).toHaveAccessibleName(new RegExp(`Jonas Berg is on ${dated.code}`));
     await expect(calendar.getByRole("listitem").filter({ hasText: `Jonas Berg is on ${dated.code}` })).toBeVisible();
     await expect(calendar.getByText(/^Admin is on/)).toHaveCount(0);
@@ -448,8 +448,7 @@ test("whoever plans assigns a tester and sets the dates from the planner, and no
     await box.getByRole("button", { name: `Set dates: ${undated.code} Needs dates (e2e)` }).click();
     await expect(dialog).toContainText(`${undated.code} Needs dates (e2e)`);
     await dialog.getByRole("button", { name: /Testing window/ }).click();
-    await calendar.getByLabel("Start date").fill(day(4));
-    await calendar.getByLabel("End date").fill(day(6));
+    await writeDays(calendar, day(4), day(6));
     await expect(dayOf(5)).toHaveAccessibleName(new RegExp(`Admin is on ${dated.code}`));
     await calendar.getByRole("button", { name: "Apply" }).click();
     await dialog.getByRole("button", { name: "Save" }).click();

@@ -208,6 +208,7 @@
   "feed": {
     "someone": "Someone",
     "theEngagement": "the engagement",
+    "created": "made the engagement",
     "toStatus": "to {{status}}",
     "results_one": "({{count}} new result)",
     "results_other": "({{count}} new results)",

@@ -1,4 +1,4 @@
-import { test as base, expect, type Page } from "@playwright/test";
+import { test as base, expect, type Locator, type Page } from "@playwright/test";
 
 // - page.goto / page.reload wait until Vue has hydrated the page, so clicks
 //   reach working controls instead of server-rendered HTML.
@@ -67,3 +67,10 @@ export async function expectNoHorizontalOverflow(page: Page) {
 export const hydrated = (page: Page) => page.locator("html[data-hydrated]").waitFor({ state: "attached" });
 
 export const isMobile = (page: Page) => (page.viewportSize()?.width ?? 1440) < 768;
+
+/** Writes the days in a calendar that was just opened. It takes the focus once it has found its place, and what is written before that is lost. */
+export async function writeDays(calendar: Locator, first: string, last?: string) {
+  await expect.poll(() => calendar.evaluate((e) => e.contains(document.activeElement))).toBe(true);
+  await calendar.getByLabel(/^(Date|Start date)/).fill(first);
+  if (last !== undefined) await calendar.getByLabel("End date").fill(last);
+}

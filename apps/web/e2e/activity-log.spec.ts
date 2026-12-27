@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import type { APIRequestContext, APIResponse } from "@playwright/test";
 import { prisma } from "@flawtrail/db";
 import { PEOPLE, seedAdmin, storageFor } from "./env";
-import { expect, expectNoHorizontalOverflow, test } from "./fixtures";
+import { expect, expectNoHorizontalOverflow, test, writeDays } from "./fixtures";
 import { apiAs } from "./helpers";
 
 // The activity log of an engagement: written by hand, by agents and from a file,
@@ -144,7 +144,7 @@ test.describe("in the journal", () => {
     };
     await dialog.getByLabel("Day").click();
     const calendar = page.getByRole("dialog", { name: "Day" });
-    await calendar.getByLabel("Date").fill("2026-12-04");
+    await writeDays(calendar, "2026-12-04");
     await calendar.getByRole("button", { name: "Apply" }).click();
 
     await ask("14:10", "Europe/Oslo", "10.20.3.14");
@@ -166,6 +166,8 @@ test.describe("in the journal", () => {
     await expect(dialog.getByText("Choose a time zone")).toBeVisible();
     // The list finds a city by its name, and only the list closes with Escape.
     const zone = dialog.getByRole("combobox", { name: "Time zone" });
+    await zone.fill("Nowhere");
+    await expect(zone).toHaveAttribute("aria-expanded", "false");
     await zone.fill("new y");
     await page.getByRole("option", { name: "America/New_York" }).click();
     await expect(zone).toHaveValue("America/New_York");

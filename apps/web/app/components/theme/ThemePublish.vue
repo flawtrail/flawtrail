@@ -48,7 +48,7 @@ async function publish() {
       <LoadingText v-if="!reports">Looking for the reports that use it…</LoadingText>
       <template v-else>
         <section v-if="count(reports.change)">
-          <h3 role="status" class="font-semibold text-ink">{{ changing ? `${plural(changing, "report")} being worked on will look like version ${next}` : "No report being worked on will change" }}</h3>
+          <h3 aria-live="polite" class="font-semibold text-ink">{{ changing ? `${plural(changing, "report")} being worked on will look like version ${next}` : "No report being worked on will change" }}</h3>
           <p v-if="choose && reports.change.items.some((e) => e.may)" class="mt-0.5 text-muted">Untick one to leave it as it is. It can come along later.</p>
           <ul class="sk-scroll -mx-1 mt-2 flex max-h-56 flex-col gap-1.5 overflow-y-auto px-1 py-0.5">
             <li v-for="e in reports.change.items" :key="e.id">

@@ -50,7 +50,8 @@ test("the card leads to a page of its own", async ({ page }) => {
   // Rendered on the server, so a link to it can be shared.
   expect(await (await page.request.get(page.url())).text()).toContain(MARIA);
   await page.goto("/people/nobody");
-  await expect(page.getByRole("heading", { name: "That person doesn't exist, or you don't work together on anything." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "There is nothing here" })).toBeVisible();
+  await expect(page.getByText("That person doesn't exist, or you don't work together on anything.")).toBeVisible();
 });
 
 test("somebody's page lists only what the one who looks can open", async ({ playwright, baseURL }) => {

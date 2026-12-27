@@ -37,6 +37,13 @@ const offered = computed(() => {
   return found.sort((a, b) => starts(b) - starts(a)).slice(0, MOST);
 });
 const collection = computed(() => createListCollection({ items: offered.value }));
+/** Asked for, by writing or with a click. It is only open with something in it: one that nobody sees would still take the next Escape. */
+const wanted = ref(false);
+const open = computed(() => wanted.value && !!offered.value.length);
+function opens(e: { open: boolean; reason?: string }) {
+  wanted.value = e.open;
+  if (e.open) writing.value = e.reason === "input-change";
+}
 
 function write(v: string, reason?: string) {
   // The others are the list's own idea of what was chosen, and it only knows what it shows now.
@@ -54,6 +61,7 @@ function write(v: string, reason?: string) {
     :ids="{ input: id }"
     :disabled="disabled"
     :positioning="{ sameWidth: true, gutter: 4 }"
+    :open="open"
     :open-on-key-press="true"
     allow-custom-value
     open-on-click
@@ -62,7 +70,7 @@ function write(v: string, reason?: string) {
     as-child
     @input-value-change="write($event.inputValue, $event.reason)"
     @value-change="model = $event.value[0] ?? model"
-    @open-change="$event.open && (writing = $event.reason === 'input-change')"
+    @open-change="opens"
   >
     <Field ref="root" :label="label" :help="help" :error="error" :for="id">
       <Combobox.Control :class="['sk-input flex items-center gap-2', disabled ? 'opacity-55' : '']" :aria-invalid="error ? 'true' : undefined">
@@ -74,12 +82,12 @@ function write(v: string, reason?: string) {
           :aria-describedby="aboutField(id, error || help)"
           :aria-invalid="error ? 'true' : undefined"
           :class="['h-full min-w-0 flex-1 bg-transparent outline-none', inputClass]"
+          @blur="!open && (wanted = false)"
         />
       </Combobox.Control>
       <Teleport to="body">
         <Combobox.Positioner>
-          <!-- Hidden and not gone: it finds its place when it opens, which can be before there is anything in it. -->
-          <Combobox.Content :class="['sk-float sk-pop z-[75] max-h-[min(16rem,50dvh)] overflow-y-auto p-1 outline-none', !offered.length && 'invisible']">
+          <Combobox.Content class="sk-float sk-pop z-[75] max-h-[min(16rem,50dvh)] overflow-y-auto p-1 outline-none">
             <Combobox.Item v-for="s in offered" :key="s" :item="s" class="sk-item">
               <Combobox.ItemText class="min-w-0 flex-1 truncate">{{ s }}</Combobox.ItemText>
             </Combobox.Item>

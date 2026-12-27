@@ -47,8 +47,8 @@ const CHECKS = ["untested", "in_progress", "pass", "fail", "na"] as const;
 const isCheck = (s: unknown): s is (typeof CHECKS)[number] => (CHECKS as readonly unknown[]).includes(s);
 /** Nobody, when Flawtrail did it by itself. */
 const by = (i: FeedItem) => i.actor?.name ?? (FROM_OUTSIDE.has(i.action) ? $t("activity.feed.someone") : "");
-// Actions that name the engagement itself rather than a finding.
-const selfTarget = (i: FeedItem) => (i.finding ? "" : ["created_engagement", "deleted_engagement"].includes(i.action) ? "" : $t("activity.feed.theEngagement"));
+/** Making it is said without its name: this is its own page. */
+const told = (i: FeedItem) => (i.action === "created_engagement" ? "activity.feed.created" : (`activity.did.${i.action}` as const));
 </script>
 
 <template>
@@ -59,12 +59,12 @@ const selfTarget = (i: FeedItem) => (i.finding ? "" : ["created_engagement", "de
       </span>
       <p :class="['min-w-0 flex-1 text-sm leading-snug text-ink-2', !by(i) && 'first-letter:uppercase']">
         <template v-if="by(i)"><span class="font-medium text-ink">{{ by(i) }}</span>{{ " " }}</template>
-        <TextParts :text="`activity.did.${i.action}`">
+        <TextParts :text="told(i)">
           <template #what>
             <NuxtLink v-if="i.finding" :to="findingHref(i.finding.id)" class="rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-accent">
               <RefTag v-if="i.finding.ref" :value="i.finding.ref" class="mr-1" />{{ i.finding.title }}
             </NuxtLink>
-            <template v-else>{{ selfTarget(i) }}</template>
+            <template v-else>{{ $t("activity.feed.theEngagement") }}</template>
           </template>
         </TextParts>
         <span v-if="detail(i)" class="text-muted">{{ " " }}{{ detail(i) }}</span>

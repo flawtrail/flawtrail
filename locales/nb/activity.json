@@ -208,6 +208,7 @@
   "feed": {
     "someone": "Noen",
     "theEngagement": "oppdraget",
+    "created": "opprettet oppdraget",
     "toStatus": "til «{{status}}»",
     "results_one": "({{count}} nytt resultat)",
     "results_other": "({{count}} nye resultater)",

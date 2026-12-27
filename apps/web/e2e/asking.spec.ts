@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { storageFor } from "./env";
-import { expect, expectNoHorizontalOverflow, hydrated, test } from "./fixtures";
+import { expect, expectNoHorizontalOverflow, hydrated, test, writeDays } from "./fixtures";
 import { apiAs } from "./helpers";
 
 // Somebody who owns a system asks for a test in Flawtrail. The security team asks
@@ -87,8 +87,7 @@ test("somebody asks for a test, the team asks back and plans it, and they see th
     await expectNoHorizontalOverflow(page);
     await detail.getByLabel("Test window").click();
     const calendar = page.getByRole("dialog", { name: "Test window" });
-    await calendar.getByLabel("Start date").fill(day(60));
-    await calendar.getByLabel("End date").fill(day(67));
+    await writeDays(calendar, day(60), day(67));
     await calendar.getByRole("button", { name: "Apply" }).click();
     await detail.getByRole("combobox", { name: "Lead" }).click();
     await page.getByRole("option", { name: /Ingrid Solberg/ }).click();
