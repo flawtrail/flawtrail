@@ -97,12 +97,10 @@ export async function testPlugin(folder: string, options: TestOptions = {}) {
     storage: new Map<string, { value: unknown; finding: string | null; engagement: string | null; key: string; until: number }>(),
     slept: 0,
   };
-  /** What is being imported right now. */
-  let imported = new Map<string, string>();
   const findings = new Map((options.findings ?? []).map((f) => [f.id, finding(f)]));
   const engagements = new Map((options.engagements ?? []).map((e) => [e.id, engagement(e)]));
   const systems = new Map((options.systems ?? []).map((s) => [s.id, system(s)]));
-  const one = <T>(map: Map<string, T>, id: unknown, what: string): T => {
+  const one = <T>(map: ReadonlyMap<string, T>, id: unknown, what: string): T => {
     const v = map.get(String(id));
     if (v === undefined) throw refuse(`${what} doesn't exist or was deleted.`, "not_found");
     return v;
@@ -183,8 +181,9 @@ export async function testPlugin(folder: string, options: TestOptions = {}) {
     return { status: r.status ?? 200, headers: r.headers ?? {}, text: typeof r.body === "string" ? r.body : r.body === undefined ? "" : JSON.stringify(r.body) };
   }
 
+  /** `imported`: the files of this run, by name. */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const methods = (person: TestOptions["person"]): Record<string, (...args: any[]) => unknown> => ({
+  const methods = (person: TestOptions["person"], imported: ReadonlyMap<string, string>): Record<string, (...args: any[]) => unknown> => ({
     sleep: (ms: number) => void (seen.slept += ms),
     "http.fetch": http,
     "engagements.list": (o = {}) => page([...engagements.values()].filter((e) => !o.status || o.status.includes(e.status)).map(({ team, canManage, canWrite, summary: _s, language: _l, scope: _c, systems: _y, ...e }) => (o.team ? { ...e, team, canManage, canWrite } : e)), o),
@@ -310,7 +309,7 @@ export async function testPlugin(folder: string, options: TestOptions = {}) {
     "files.part": (name) => ({ text: one(imported, name, "That file"), next: null }),
   });
 
-  async function answer(person: TestOptions["person"], level: ToolLevel | undefined, method: string, args: string): Promise<string> {
+  async function answer(person: TestOptions["person"], imported: ReadonlyMap<string, string>, level: ToolLevel | undefined, method: string, args: string): Promise<string> {
     try {
       if (method !== "sleep") {
         if (!isPluginMethod(method)) throw refuse(`There is no ${method}.`, "invalid");
@@ -319,19 +318,19 @@ export async function testPlugin(folder: string, options: TestOptions = {}) {
         const refused = refusedAt(level, method, JSON.parse(args), forReports);
         if (refused) throw refuse(refused, "forbidden");
       }
-      return JSON.stringify({ value: (await methods(person)[method]!(...(JSON.parse(args) as unknown[]).map((a) => a ?? undefined))) ?? null });
+      return JSON.stringify({ value: (await methods(person, imported)[method]!(...(JSON.parse(args) as unknown[]).map((a) => a ?? undefined))) ?? null });
     } catch (e) {
       return JSON.stringify({ error: { message: (e as Error).message, code: (e as { code?: string }).code ?? "failed" } });
     }
   }
 
   /** Runs a handler and returns its checked answer. Throws when it fails, as Flawtrail would report it. */
-  async function run<K extends PluginRunKind>(kind: K, name: string, input: unknown, level?: ToolLevel): Promise<unknown> {
+  async function run<K extends PluginRunKind>(kind: K, name: string, input: unknown, level?: ToolLevel, imported: ReadonlyMap<string, string> = new Map()): Promise<unknown> {
     const given = OWN_RUNS.has(kind) ? null : options.person;
     const person = given ? { agent: level === "read" || level === "write", canPlan: false, ...given } : null;
     const outcome = await sandbox.run(
       { code: pkg.server, kind, name, input: JSON.stringify(input), limits: RUN_LIMITS[kind]!, context: { plugin: { id: manifest.id, version: manifest.version }, settings, person, organisation: "Nordlys", origin: "https://flawtrail.test" } },
-      { answer: (method, args) => answer(person, level, method, args), log: (level, message) => seen.logs.push(`${level}: ${message}`) },
+      { answer: (method, args) => answer(person, imported, level, method, args), log: (level, message) => seen.logs.push(`${level}: ${message}`) },
     );
     if (!outcome.ok) throw new Error(outcome.stack ? `${outcome.message}\n${outcome.stack}` : outcome.message);
     return PLUGIN_RESULTS[kind].parse(JSON.parse(outcome.result));
@@ -392,9 +391,9 @@ export async function testPlugin(folder: string, options: TestOptions = {}) {
     import: (id: string, fileName: string, content: string | Record<string, string>, includeInformational = false, format: string | null = null) => {
       const archive = manifest.importers.find((i) => i.id === id)?.archive;
       if (!archive && typeof content !== "string") throw new Error(`The importer "${id}" doesn't take several files. Set "archive": true in plugin.json.`);
-      imported = new Map(typeof content === "string" ? [[fileName, content]] : Object.entries(content));
+      const imported = new Map(typeof content === "string" ? [[fileName, content]] : Object.entries(content));
       const files = archive ? [...imported].map(([name, text]) => ({ name, size: Buffer.byteLength(text) })) : [];
-      return run("importer", id, { fileName, text: archive ? "" : content, files, includeInformational, format }) as Result<"importer">;
+      return run("importer", id, { fileName, text: archive ? "" : content, files, includeInformational, format }, undefined, imported) as Result<"importer">;
     },
     export: (id: string, engagementId: string) => run("exporter", id, { engagementId }) as Result<"exporter">,
     hook: (id: string, r: { method?: string; query?: Record<string, string>; headers?: Record<string, string>; body?: string } = {}) => run("hook", id, { method: "POST", query: {}, headers: {}, body: "", ...r }) as Result<"hook">,

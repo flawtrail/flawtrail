@@ -600,6 +600,11 @@ describe("every format", () => {
     for (const { id } of plugin.manifest.importers) await Promise.all(files.filter(([other]) => other !== id).map(([other, text]) => expect(read(id, text), `${other} as ${id}`).rejects.toThrow(/./)));
   }, 120_000);
 
+  it("keeps two files apart that are read at the same time", async () => {
+    const [prowler, other] = await Promise.allSettled([read("prowler", { "a.ocsf.json": PROWLER.json }), read("prowler", { "a.ocsf.json": "[]" })]);
+    expect([prowler.status, other.status]).toEqual(["fulfilled", "rejected"]);
+  });
+
   it("survives files with the wrong things in them", async () => {
     for (const [id, text] of files.slice(4)) {
       // Every element or value empty, and names that JavaScript has of its own.
