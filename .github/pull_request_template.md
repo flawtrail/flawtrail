@@ -9,4 +9,4 @@ change: what the migration does to data that is there. -->
 
 **Licence**
 
-- [ ] I agree to the [contributor agreement](../blob/main/CLA.md), or this only changes `packages/plugin-kit` or `plugins`
+- [ ] I agree to the [contributor agreement](../blob/main/CLA.md), or this only changes `packages/plugin-kit`, `plugins`, `themes` or `ai/flawtrail`

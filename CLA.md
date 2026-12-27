@@ -13,8 +13,8 @@ the box is in every pull request so nobody has to look it up.
 Everything you send to be part of Flawtrail: code, text, pictures and translations.
 That is your *contribution*.
 
-Not `packages/plugin-kit` and `plugins`. What you send there is under the
-[MIT licence](packages/plugin-kit/LICENSE) and nothing more. And not plugins and
+Not `packages/plugin-kit`, `plugins`, `themes` and `ai/flawtrail`. What you send there is
+under the [MIT licence](packages/plugin-kit/LICENSE) and nothing more. And not plugins and
 report themes you publish yourself: they have the licence you choose.
 
 *The project owner* is the person who started Flawtrail, or the person or company
