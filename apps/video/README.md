@@ -23,7 +23,8 @@ pnpm --filter @flawtrail/video sound                                   # only pu
 The shots change what is in Flawtrail, and each goes on where the one before ended: the
 finding that is accepted in the first is delivered in the third and fixed in the fifth. So
 take an installation of its own with fresh example data ([docs/DEMO.md](../../docs/DEMO.md)),
-and film all of them in one go. That takes two minutes, and Google Chrome. One shot alone
+and film all of them in one go. It has to run on this computer, with `SEED_ADMIN_EMAIL` and
+`SEED_ADMIN_PASSWORD` in `.env`. That takes two minutes, and Google Chrome. One shot alone
 can be taken again as long as nothing after it was filmed.
 
 A shot in `record/story.ts` says what somebody does, and `record/recorder.ts` does it with a

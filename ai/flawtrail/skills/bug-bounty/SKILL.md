@@ -11,8 +11,8 @@ prove and prepare. A person hands in and answers, with one press after reading i
 
 The tools come from the MCP server `flawtrail`. If it isn't there, or answers that you must
 sign in, ask the user to type `/mcp`, choose *flawtrail* and *Authenticate*. If only the
-ones that start with `bounty_` are missing, the plugin *Bug bounty* isn't installed: an
-administrator does that under Settings, Plugins.
+ones that start with `bounty_` are missing, the plugin *Bug bounty* isn't installed, or agents
+may not use it: an administrator sees to both under Settings, Plugins.
 
 ## Start here
 

@@ -29,20 +29,20 @@ takes something away from people, so when in doubt start with a plugin.
 
 | Core | Why |
 |---|---|
-| Engagements, scope, checklists, journal, systems | The work itself |
+| Engagements, scope, checklists, journal and activity log, systems | The work itself |
 | Findings, triage, QA, evidence, discussion | The work itself |
 | Remediation, deadlines, risk acceptance, retests | Owners need it on day one |
 | Attack paths: how findings work together | Part of what the report says. Importers can propose them |
 | Telling administrators that a new version is out | Security updates have to reach people with every plugin off |
-| Reports, themes, components, PDF, versions | The result, and it can't change afterwards |
+| Reports, themes, components, PDF and Word, versions | The result, and it can't change afterwards |
 | Passwords on PDFs, a report by link | Decide who can read a report. "Always" has to hold for plugins too |
 | Locking old engagements away, deleting after a time | Reaches every table and file, also those of plugins, and has to work in the same way years later |
 | Report themes to share and add, and those that come with Flawtrail | A theme can't run anything, so it needs no permissions. They use the plugins' signed list, not the plugin system |
 | How the app looks: the organisation's colours, menu, corners, typeface, name and logo; each person's text size and contrast | Settings. They have to be right on the first paint and on the sign-in page, where no plugin runs |
-| People, roles, access, sign-in, passkeys, audit log | Decides who may see what |
+| People, groups, customers, roles, access, sign-in, passkeys, audit log | Decides who may see what |
 | Asking for a test, and being reminded to test again | Makes engagements, and decides what customers and owners see of them |
 | When people are away, for whoever turns it on | About people, so the core decides who sees it, what can't be in it, and when it is deleted |
-| Agent API and MCP, agents' tokens | A way in for other systems, with its own access rules |
+| Agent API and MCP, agents' tokens, connected apps | A way in for other systems, with its own access rules |
 | What agents ask a person for | Plugins bring the tools. Who may say yes, and that nothing leaves before, is the core's |
 | Webhooks | General: any system, no product named |
 | AI assistant | Reads drafts and writes into findings; the provider is a setting |
@@ -70,6 +70,8 @@ takes something away from people, so when in doubt start with a plugin.
 | MITRE ATT&CK techniques on findings and in the report | One method. Not every test uses it, and the list has its own versions |
 | DefectDojo, calendars | One product each |
 | Moving from another reporting tool | Used once |
+
+Not all of these exist yet: [the official plugins](PLUGINS.md#the-official-ones) are the ones that do.
 
 ## What follows from it
 

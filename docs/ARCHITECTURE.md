@@ -17,7 +17,7 @@ together as built.
 | Everyone works in the same system | System owners, consultants and agents have scoped access of their own (section 3), instead of getting a PDF. |
 | Narrative is structured content, not Markdown or HTML | ProseMirror JSON plus a Yjs state. HTML only exists as render output. |
 | Report components are blocks in the text | First-class ProseMirror nodes (`componentBlock`, `componentInline`) whose props live in node attributes. The preview is the real Vue component, the same one the PDF uses. Report components (severity summary, findings table, finding details, scope table, severity scale) read the engagement's data. |
-| Administrators can make components, and none of that code is trusted | A safe Vue-template interpreter (`@flawtrail/renderer/custom`): AST parse, allowlist, its own expression evaluator, budgets. It gets a report scope (`report.findings`, `report.counts`, `report.scope` …) and nothing else. |
+| Administrators can make components, and none of that code is trusted | A safe Vue-template interpreter (`@flawtrail/renderer/custom`): AST parse, allowlist, its own expression evaluator, budgets. It gets a report scope (`report.findings`, `report.attackPaths`, `report.scope` …) and nothing else. |
 | Themes are settings first, code second | Structured, Zod-validated theme tokens edited in a visual designer. A theme can add a code package (`docs/THEME-CODE.md`) run by the same safe interpreter as components, and its settings schema decides what the designer shows. |
 | Report sections have an editor each | Findings are written on their own pages, and the finding-details section is generated from the findings that passed QA. |
 | Sessions live on the server | They can be revoked, and end when idle or too old. Agents authenticate with hashed bearer tokens instead. |
@@ -26,7 +26,7 @@ together as built.
 | Several web servers need PostgreSQL and nothing else | They tell each other over `LISTEN` and `NOTIFY`, and count and keep tickets in the database. No Redis to run, secure and back up for that. |
 | PDFs come from a browser that can't reach the network | Puppeteer, own origin only, in a separate worker process fed by a PostgreSQL job queue. |
 | AI is optional and tied to no provider | Pentest-specific actions (draft impact, draft recommendation, executive summary from findings), proposals as diffs. |
-| Every change is in the activity log | Enforced by a test. Agent calls carry the token that made them. |
+| Every change is in the audit log | Enforced by a test. Agent calls carry the token that made them. |
 
 ## 2. Workspace layout
 
@@ -39,7 +39,8 @@ apps/
   web/         Nuxt 4 app: UI, Nitro API, agent API (/api/v1) and MCP (/api/mcp),
                collaboration websocket, /print route
   worker/      Node process: PostgreSQL job queue → reports as PDF (Puppeteer) and Word;
-               sends webhooks and email; expires risk acceptances
+               sends webhooks and email; starts plugins; makes backups; locks old
+               engagements away; expires risk acceptances
   plugin-host/ Node process: runs plugin code in QuickJS; no database, no secrets
   storybook/   Storybook for @flawtrail/ui and @flawtrail/renderer
   website/     Nuxt: the public website, finished pages and an MCP server for the guides;
@@ -63,6 +64,9 @@ packages/
                checks and syncs them, and puts them into what is built
 locales/       A folder for each language, a JSON file for each area
 plugins/       The official plugins; their built files ship with the web app
+themes/        The report themes that come with Flawtrail
+ai/            The plugin for Claude Code
+deploy/        The Helm chart for Kubernetes
 ```
 
 Packages ship TypeScript/Vue source (no build step); Vite, Nitro and tsx
@@ -160,7 +164,8 @@ Every engagement and finding request goes through one function that answers
 | Who | View | May |
 |---|---|---|
 | Engagement member (lead, tester, reviewer, agent, observer) | Full | By member role: write, review, manage, deliver |
-| `engagements.view_all` (security lead, admin) | Full | By permission |
+| `engagements.view_all` (pentester, security lead, admin) | Full | By permission |
+| `systems.view_all` (viewer, customer contact) | Released, on every system they can see | Customer contacts remediate and accept risk |
 | Owner or technical contact of a system with released findings | Released | Remediate; owners also accept risk and add technical contacts |
 | Fixer | Released, that finding | Remediate |
 
@@ -331,8 +336,9 @@ database, and `server/utils/connections.ts` what is stored. The page is
   when new ones get one that is kept away from AI, it is refused.
 - **Tokens** are random, stored as SHA-256 hashes, and work only at the address they were
   asked for: a code for a minute, an access token for an hour, a refresh token once. A code or refresh
-  token that comes back ends the connection. Losing the right to connect only
-  stops it, so nothing is used up and it goes on when the right comes back.
+  token that comes back ends the connection. Only a refresh token has half a minute more, for an
+  answer that got lost on the way: that gives other tokens and spends the first ones. Losing the
+  right to connect only stops it, so nothing is used up and it goes on when the right comes back.
 - **An app outlives the session**, so an open session isn't enough to let one in:
   more than ten minutes after signing in it takes the password, or a new sign-in
   (`confirmUnlessRecent`). A new password, and signing somebody out everywhere, end all
@@ -423,9 +429,9 @@ Any request can go to any of them. What they have to agree on is in the database
 details + engagement data + theme version) with Vue: cover → table of
 contents → body → per-page header, footer and watermark.
 - `composeReport` in core turns sections and findings into one document; the
-  report components read `ctx.report` (findings, counts by severity, scope,
-  team, dates, attack paths). A step of an attack path loses its finding when
-  that finding isn't in the report, so a report never names one it leaves out.
+  report components read `ctx.report` (findings, scope, team, dates, attack
+  paths). A step of an attack path loses its finding when that finding
+  isn't in the report, so a report never names one it leaves out.
 - **Live preview** runs the paginator in the browser on the live sections.
 - **PDF**: the worker opens `/print/<engagementId>` (authorised by a
   short-lived signed token that also unlocks that engagement's evidence
@@ -443,9 +449,10 @@ contents → body → per-page header, footer and watermark.
 Paged.js is unmaintained, so Flawtrail has a small block-level paginator: blocks
 are appended to fixed-size pages until the content box overflows, then split
 by type — paragraphs at word boundaries, tables by rows with repeated
-headers, lists by items, code by lines, callouts by child blocks. Figures and
-components are atomic. Headings keep with the next block. The TOC is laid out
-first with fixed-width number slots, then filled in, so it never shifts.
+headers, lists by items, code by lines, callouts by child blocks. Figures are
+atomic, and so are components unless they are marked `data-flow`. Headings keep
+with the next block. The TOC is laid out first with fixed-width number slots,
+then filled in, so it never shifts.
 
 ### Themes and immutability
 A theme has a draft (what the designer edits) and immutable numbered
@@ -832,9 +839,10 @@ the browser use the same function. Stored text never changes. The web app adds
 the usual security terms once, the first time it starts.
 
 ### Status and API reference
-The web app checks the database, storage and spelling once a minute and the
-worker checks itself, its browser and, while email is on, the mail server
-(`ServiceCheck`, kept for 30 days). For storage it writes, reads and deletes a
+The web app checks the database, storage, spelling and, while a plugin is on,
+the plugin host once a minute. The worker checks itself, its browser, the
+backups and, while email is on, the mail server (`ServiceCheck`, kept for 30
+days). For storage it writes, reads and deletes a
 tiny file; in a bucket, where requests cost something, every ten minutes, with
 one read a minute in between. A
 service without a reading for three minutes counts as not reporting, so a
@@ -913,8 +921,8 @@ for the e2e tests.
 **Feel**: a fast, calm work tool for security people. Dense where people
 scan (finding lists, triage, scope), roomy where they write (the finding).
 Severity is the one strong colour system (critical, high, medium, low, info,
-in light and dark); everything else is quiet: one accent (deep fjord blue), hairline borders instead of cards,
-4–8 px radii, shadows only on floating surfaces, 120–200 ms motion that
+in light and dark); everything else is quiet: one accent (violet, or the organisation's own colour), hairline borders instead of cards,
+6–14 px radii, shadows only on floating surfaces, 120–200 ms motion that
 respects `prefers-reduced-motion`. Severity is never colour alone: every mark
 also carries its name or letter.
 
@@ -936,7 +944,9 @@ vectors, HTTP evidence.
 **Where people work**
 - **Home** is an inbox by role: reviews waiting, changes requested, retests
   to do for testers; open findings by deadline and expiring risk acceptances
-  for owners.
+  for owners. It is made of widgets: everybody starts with the standard view of
+  their kind of work (`packages/core/src/dashboard.ts`) and can arrange their
+  own, and plugins can add some.
 - **The engagement** is one header (code, title, status, the next step) with
   tabs: overview, findings, triage, report, attack paths, scope, checklists,
   journal, settings. Owners get overview, findings and report. One button on a
@@ -962,7 +972,8 @@ vectors, HTTP evidence.
   worker, bundled into one file by `scripts/bundle.mjs`), `plugin-host` (its
   sources and the plugin kit, run by Node itself) and `tools` (the commands for
   an administrator, bundled the same way, with Prisma for the migrations). The
-  first two and `tools` carry `THIRD-PARTY-LICENSES.txt`.
+  first two and `tools` carry `THIRD-PARTY-LICENSES.txt`. A fifth, `website`, is
+  flawtrail.com, which nobody needs to run Flawtrail.
 - They are built on Debian and run on Alpine, without npm. `scripts/scan-images.mjs`
   stops a release when an update would fix a known hole in one of them, and
   `holes.yml` looks again every week.
@@ -1002,4 +1013,5 @@ vectors, HTTP evidence.
   overflow on a phone.
 - Visual checks in light and dark mode, on desktop and phone widths.
 
-Next steps are listed in the README under *Known limitations*.
+Next steps are listed in the README under
+[Known limitations and next steps](../README.md#known-limitations-and-next-steps).

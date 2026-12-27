@@ -9,12 +9,14 @@ what you found out and what the next person should know.
 
 ## Who sees it
 
-The team of the engagement, and whoever leads security. System owners and customers never do,
-not even that there is one. Plugins can't read it. It is in a report only when somebody puts it
-there.
+The team of the engagement, and everybody whose role may see every engagement. Unless you
+changed the roles, those are the pentesters, security leads and administrators. An agent on the
+team can read it too, over [REST](AGENTS.md#over-rest). System owners and customers never do, not
+even that there is one. Plugins can't read it. It is in a report only when somebody puts it there.
 
 You change and delete your own entries. Whoever leads the engagement can change those of
-others, and the entry then says who did. Nobody changes anything in a closed engagement.
+others, and so can security leads and administrators. The entry then says who did. Nobody
+changes anything in a closed engagement.
 
 ## Add an entry
 
@@ -74,12 +76,25 @@ the names of the columns, in any order. Separate them with commas, semicolons or
 
 A time looks like `2026-12-04 14:05`. Without an offset it is in the zone that you choose
 before you import. You see what was understood first: how many entries, which columns are left
-out, and which rows have a problem.
+out, and which rows have a problem. If a row looks like it holds a password or a token, you can
+have it taken out.
 
 The same file twice adds nothing. **Take back** in the same place removes what a file added.
 
 **Download as CSV** has what your filters show, in UTC, and the same columns, so it can be
 imported again. A cell that a spreadsheet would read as a formula starts with `'`.
+
+## From your terminal
+
+Put `flawtrail run --` in front of a command, and it is in the log when it is done, with its
+target, its times and how it went:
+
+```sh
+flawtrail run -- nmap -sV 10.20.3.0/24
+```
+
+Passwords are taken out before anything is sent. `flawtrail log at` asks *Was this us?* from the
+terminal too. [How to install it](COMMAND-LINE.md).
 
 ## From agents and tools
 
@@ -117,3 +132,6 @@ turn them on: read them first.
 20,000 entries in an engagement, 5,000 rows and 5 MB in a file, 1,000 entries in a report. A
 command can have 4,000 characters and output 10,000: it is for the lines that matter. A whole
 request belongs on the finding, as evidence.
+
+The log stays until somebody deletes it. It can also
+[go by itself](OLD-ENGAGEMENTS.md#delete-after-a-time) some months after the report is delivered.

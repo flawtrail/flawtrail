@@ -102,7 +102,7 @@ const weeks = RETEST_REMIND_WEEKS.map((n) => ({ value: String(n), label: `${n} w
           <p v-if="questions.length >= ASK_LIMITS.questions" class="mt-2 text-xs text-muted">{{ ASK_LIMITS.questions }} questions are the most there can be.</p>
         </div>
       </AskSection>
-      <AskSection title="Test again" help="Reminds the owner and the security leads.">
+      <AskSection title="Test again" help="Reminds the owner and whoever led the last test.">
         <div class="grid items-start gap-4 sm:grid-cols-2">
           <Select :model-value="String(s.retestMonths)" label="How often systems are tested" help="Each system can have its own." :options="months" @update:model-value="set({ retestMonths: Number($event) })" />
           <Select :model-value="String(s.retestRemindWeeks)" label="Remind them" :options="weeks" @update:model-value="set({ retestRemindWeeks: Number($event) })" />

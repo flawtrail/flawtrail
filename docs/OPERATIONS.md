@@ -155,10 +155,10 @@ without cursors, and a PDF can miss the last words.
 ### Email
 
 **Settings → Email** tells people when something waits for them: new findings,
-deadlines, retests, reviews and comments. It needs a mail server that takes mail
-over SMTP, an address to send from, and `NUXT_PUBLIC_ORIGIN`, because every link
-in an email starts with it. Without a proper address there, email can't be turned
-on. Save, send yourself a test, then turn it on.
+deadlines, retests, reviews, comments, tests people ask for and more. It needs a mail
+server that takes mail over SMTP, an address to send from, and `NUXT_PUBLIC_ORIGIN`,
+because every link in an email starts with it. Without a proper address there, email
+can't be turned on. Save, send yourself a test, then turn it on.
 
 - **Encryption:** STARTTLS (port 587) and TLS (port 465) are both required once
   chosen: without them, or with a certificate that isn't valid for the server's
@@ -170,9 +170,11 @@ on. Save, send yourself a test, then turn it on.
 - **The password** is stored encrypted, never shown, and only used for the
   server, port and encryption it was given for. Changing one of them clears it.
 - **What an email says:** only what kind of thing waits, how many, and for which
-  system or engagement code. *Name the findings* adds number, title, severity and
-  deadline. Think twice: mail is forwarded and kept, and a title often says where
-  the weakness is. The subject never names a finding.
+  system or engagement code. One about
+  [old data that will be deleted](OLD-ENGAGEMENTS.md#delete-after-a-time) also says what
+  goes, and when. *Name the findings* adds number, title, severity and deadline.
+  Think twice: mail is forwarded and kept, and a title often says where the weakness is.
+  The subject never names a finding.
 - **Who gets it:** active people with something to do, never about what they did
   themselves. Everyone chooses under **Settings → Notifications**. Just before
   sending, the worker checks that they may still open what it is about. An email
@@ -292,8 +294,9 @@ A worker that isn't running can't send an email. If somebody has to know that to
 watch Settings → Status, or let your own monitoring look for a new folder in `daily`
 or `weekly` every day.
 
-Left out on purpose: sessions, the apps people connected (they connect them again), the job
-queue and the readings on the status page.
+Left out on purpose: sessions, the apps people connected (they connect them again),
+[reports by link](FIRST-STEPS.md#a-report-by-link) (make new ones), the job queue and the
+readings on the status page.
 
 A picture that was blacked out in Flawtrail, or evidence that was deleted, is still in
 the backups from before. In a folder it is gone when the last of those is. In a
@@ -353,6 +356,7 @@ Flawtrail now. What was copied before still has all of it:
 - **Backups in a folder:** until the last one from before is removed, after about four weeks unless you
   changed `BACKUP_KEEP_WEEKS`. To be rid of it sooner, make a new backup, check it, and then delete the older
   folders in `daily` and `weekly`. The next backup removes the uploads that none needs any more.
+  What a restore has saved in `before-restore` doesn't go after four weeks: delete it yourself.
 - **Backups in a bucket:** the rows go with your lifecycle rules. The files in `uploads/` stay until you
   start with an empty bucket, see above.
 - **Your own copies:** dumps, snapshots of volumes or of the whole server, and archived logs of PostgreSQL.
@@ -515,14 +519,19 @@ twice a day while one of them has Settings open, or again after an hour when it 
 answer, and doesn't say which version it runs. With several web servers, each asks. Without internet access, or when `NUXT_PUBLIC_SOURCE_URL` points
 somewhere other than GitHub, nobody is asked.
 
+Every six hours it also reads the [signed list](PLUGINS.md#the-signed-list) of plugins and report
+themes, from GitHub too, and sends nothing about you. That has a switch of its own under
+Settings → Plugins → Sources, and `PLUGIN_CATALOG_URL=off` in `.env` turns it off for good.
+
 Under Settings → Status you choose which versions you hear about, or turn it off:
 
 - **Finished ones**, for daily work. This is what a new installation has.
 - **Betas too**: nearly finished, to try before everybody gets them.
 - **Alphas too**: early, and not for real findings.
 
-Nothing is installed by itself. The way back from a trial version is the backup you made
-before it.
+Nothing is installed by itself, and new versions of plugins and
+[report themes](THEMES.md#new-versions) wait until you take them. The way back from a trial
+version is the backup you made before it.
 
 1. Read `CHANGELOG.md` for the versions in between.
 2. **Back up:** `docker compose run --rm tools backup`, or as above.
@@ -546,6 +555,8 @@ it again.
 - It adds built-in roles that are missing. Roles you have changed stay as they are.
 - In an empty installation it adds the starter library and the first
   administrator.
+- It recognises report themes that came with Flawtrail, so they can get
+  [new versions](THEMES.md#new-versions). Nothing in them changes.
 - It says when there are uploads that still have to [move to the bucket](#in-an-s3-bucket).
 
 It is safe to run at any time.
@@ -605,7 +616,7 @@ other host. What is off, on the server and not only in the pages:
 - installing, setting up and removing plugins;
 - report themes, components, webhooks, email and AI;
 - accounts, roles, agents, tokens and all settings;
-- locking engagements away, and deleting after a time;
+- reports by link, locking engagements away, and deleting after a time;
 - the API and MCP.
 
 Requests are small and counted per address, so set `TRUST_PROXY`

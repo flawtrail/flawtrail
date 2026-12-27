@@ -44,7 +44,8 @@ claude mcp add --transport http flawtrail-docs https://flawtrail.com/mcp
 `nuxt.config.ts` changes that.
 
 The address, https://flawtrail.com, is in the sitemap, the canonical links and the
-pictures of shared links. `SITE_URL` changes it. For a preview, make it empty
+pictures of shared links. `SITE_URL` changes it, and `SITE_REPOSITORY` the address of the
+code. For a preview, make `SITE_URL` empty
 (`SITE_URL= pnpm --filter @flawtrail/website build`): every page then asks search
 engines to stay away.
 
@@ -54,7 +55,8 @@ engines to stay away.
 |---|---|
 | The name, the description, the address of the code | `site.ts` |
 | Who makes it, who customers make an agreement with, from when the terms hold, and the address of the demo | `site.ts` |
-| What the terms, the privacy page and the data processing agreement say | `app/pages/{terms,privacy,data-processing}.vue`. Have a lawyer read a change |
+| What the terms, the privacy page and the data processing agreement say | `app/pages/{terms,privacy,data-processing}.vue`. Have a lawyer read a change. The privacy page is also in Norwegian, in `app/pages/no/personvern.vue`: change both |
+| The front page, the prices, *About* and the film, in English and Norwegian | `app/texts`. Which pages are in Norwegian too is in `app/utils/languages.ts` |
 | Which guides there are, in what order, and what they are called | `guides.ts` |
 | Who is on `/contributors` | `pnpm --filter @flawtrail/website contributors` asks GitHub, and writes `contributors.json` and the pictures. GitHub does it too before it builds the image. Which repositories count, and who is left out, is in `site.ts` |
 | What costs money, and how much | `app/utils/prices.ts` |

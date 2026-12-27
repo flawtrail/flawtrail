@@ -17,10 +17,9 @@ git push origin v0.2.0
 - stops if the tag, the changelog and the app disagree about the version,
 - runs every check again, and stops when an image has a known hole that an update fixes,
 - builds the four images for Intel and ARM, with a list of what is in them and
-  signed proof of where they were built (once the repository is public), and publishes
-  them on `ghcr.io`,
+  signed proof of where they were built, and publishes them on `ghcr.io`,
 - fills the version into the Helm chart (`deploy/chart`) and publishes it next to them,
-  as `ghcr.io/flawtrail/charts/flawtrail`, with [its guide](KUBERNETES.md),
+  as `ghcr.io/flawtrail/charts/flawtrail`, signed too, with [its guide](KUBERNETES.md),
 - installs what it published in an empty folder, on Intel and on ARM, and makes a PDF
   and a backup there (`published.yml`, which also runs by hand for any version),
 - makes a **draft** release with the changelog and `compose.yaml`.
@@ -32,6 +31,9 @@ Sign in to an installation of it once, and look at a report. Then publish the dr
 
 A version with something after it, such as `v0.3.0-beta.1`, is marked as a
 trial and doesn't become `latest`.
+
+Every Monday, `holes.yml` looks for new holes in the packages and the images as they are on `main`.
+When it fails, fix what it names and release a new version.
 
 ## Publish a new version of a plugin
 

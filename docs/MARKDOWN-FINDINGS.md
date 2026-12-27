@@ -22,6 +22,8 @@ draft of yours with the next number, and goes through QA like any other.
 It is all or nothing: when something goes wrong, no finding is made, and you
 can try again without choosing the files again.
 
+`flawtrail new finding.md` hands in the same file from [your terminal](COMMAND-LINE.md).
+
 The same files can become templates: **Library → Finding templates → Import**.
 What only a finding has, such as targets and evidence, is then left out.
 
@@ -116,7 +118,7 @@ stays in the description, with its heading.
   links.
 
 Up to 200 findings can be imported at a time, from Markdown files of up to 5 MB
-each.
+each. A finding keeps its first 50 pieces of evidence.
 
 ## Taking findings out
 
@@ -128,10 +130,10 @@ evidence/PT-26-014-F01-1.png       its screenshots and files
 ```
 
 It has all findings with a number, drafts and internal evidence too, so only
-the team can download it. Results in triage and dismissed findings are left
-out. **Once downloaded, Flawtrail no longer decides who can read it.** The file
-has no password. Who downloaded it is in the audit log. A download can be up to
-500 MB.
+the team can download it, and people whose role may see every engagement.
+Results in triage and dismissed findings are left out. **Once downloaded,
+Flawtrail no longer decides who can read it.** The file has no password. Who
+downloaded it is in the audit log. A download can be up to 500 MB.
 
 To hand findings to somebody outside the team, use the *Markdown export*
 plugin or the report instead: they have only what was released.

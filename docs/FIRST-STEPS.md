@@ -13,6 +13,8 @@ would rather look at something finished first, there is
 Under **Settings → Organisation and SLAs**:
 
 - the name of your organisation, which goes on reports,
+- the language of new reports, and the one Flawtrail itself is in. Each person can choose
+  another for themselves, under **Settings → Your account**,
 - how many days a finding of each severity may stay open. Every finding you deliver
   gets its deadline from here.
 
@@ -25,9 +27,10 @@ Report themes** has the look of the reports. Both can wait.
 
 | Role | For |
 |---|---|
+| Admin | Whoever runs Flawtrail: people, sign-in, plugins and settings too |
 | Security lead | Whoever plans tests, checks findings and delivers reports |
 | Pentester | Your own testers |
-| Consultant | Testers you hire. They see only the engagements they are on |
+| External consultant | Testers you hire. They see only the engagements they are on |
 | System owner | Whoever is responsible for a system, and gets its findings fixed |
 | Developer | Whoever fixes them, when an owner asks |
 | Viewer | Whoever only reads delivered reports and the numbers |
@@ -46,7 +49,8 @@ reviews without having to look.
 
 **Systems → New system.** A system is what you test: an app, an API, a network. The
 important part is its **owners**. They get the findings once the report is
-delivered, and nobody else outside the test team does.
+delivered. Outside the security team, the only others who see them are those an owner
+asks to fix something, and a *Viewer*.
 
 A system stays when the test is over. The next test of it shows what was found
 before.
@@ -99,7 +103,9 @@ stands, for their email address and phone number. **Open profile** shows what th
 on: their engagements, their systems and the findings open there.
 
 Already have findings somewhere? **Triage → Import scan** reads Burp, Nessus, Nuclei,
-ZAP and SARIF. There is also [Markdown](MARKDOWN-FINDINGS.md), and
+ZAP and SARIF. The plugin [More scanners](../plugins/scanners/README.md) adds Nmap, OpenVAS,
+Qualys and others, and CSV files from any tool. There is also
+[Markdown](MARKDOWN-FINDINGS.md), and
 [SysReptor and Ghostwriter](IMPORTING.md).
 
 ## Have it checked

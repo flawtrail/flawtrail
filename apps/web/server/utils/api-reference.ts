@@ -289,6 +289,7 @@ export const API_ERRORS: { status: number; meaning: string }[] = [
   { status: 403, meaning: "The token is read-only, or the agent may not do this." },
   { status: 404, meaning: "It doesn't exist, or the agent isn't a member of that engagement." },
   { status: 409, meaning: "The engagement or finding no longer takes changes." },
+  { status: 423, meaning: "The engagement is locked away. Nothing in it can be read or changed until somebody opens it again." },
   { status: 429, meaning: "Too many requests. The limit is 600 a minute from one address. Retry-After says how many seconds to wait." },
 ];
 

@@ -80,24 +80,25 @@ below uses the same password.**
 
 | Person | Role | Useful for |
 |---|---|---|
-| `ingrid.solberg@nordlys.example` | Security lead | Everything: QA review, delivery, insights, library, settings |
+| `ingrid.solberg@nordlys.example` | Security lead | QA review, delivery, insights, library, report themes, agents. The other settings are for the administrator |
 | `jonas.berg@nordlys.example` | Pentester | Writing findings; triage in PT-26-016 |
 | `aisha.rahman@nordlys.example` | Pentester | Lead on PT-26-016, the engagement with agents |
-| `lars.eriksen@fjordsecurity.example` | Consultant | Only PT-26-014 and PT-27-001 are visible |
-| `sofie.lund@fjordsecurity.example` | Consultant | Same engagements as Lars |
+| `lars.eriksen@fjordsecurity.example` | External consultant | Only PT-26-014 and PT-27-001 are visible |
+| `sofie.lund@fjordsecurity.example` | External consultant | Same engagements as Lars |
 | `maria.haugen@nordlys.example` | System owner | Customer portal and mobile app: released findings, fixes, retests, risk |
 | `erik.dahl@nordlys.example` | System owner | Payments API |
 | `ida.nygaard@nordlys.example` | Developer | In the group *Portal developers*, which fixes the customer portal. Can't accept a risk |
 | `kari.vik@fjellnett.example` | Customer contact | Works at Fjellnett, a customer: only what was delivered there |
-| `emil.aas@fjordsecurity.example` | Consultant | Works for one customer, Kystkraft: nothing of Nordlys Energi or Fjellnett |
+| `emil.aas@fjordsecurity.example` | External consultant | Works for one customer, Kystkraft: nothing of Nordlys Energi or Fjellnett |
 | `ole.strand@nordlys.example` | Viewer (CISO) | Delivered reports and insights only |
 
 Other system owners in the seed are `henrik.moe`, `tor.bakken`,
 `nina.pedersen` and `silje.nilsen`, all at `@nordlys.example`.
 
-**Sign-in is rate limited:**
-- 10 attempts per 10 minutes from one address;
-- 8 attempts per 15 minutes for one account.
+**Sign-in is rate limited.** Only wrong passwords count, and `pnpm dev` allows ten times
+as many:
+- 20 per 10 minutes from one address;
+- 8 per 15 minutes for one account from one address.
 
 Sign each person in once and reuse the session, for example with
 Playwright's `storageState`, instead of signing in again for every check.
@@ -118,7 +119,7 @@ Nordlys also tests for two smaller companies, its customers *Fjellnett* and
 |---|---|---|
 | PT-26-011 Customer portal | Delivered (v1) | Released findings: fixes in progress, a retest waiting, a risk accepted |
 | PT-26-014 Payments API | Reporting | Tested by the consultancy: findings in QA, a Nuclei import in triage, the report being written |
-| PT-26-016 Smart meter backend and app | Testing | Both agents on the team, with their submissions waiting in triage |
+| PT-26-016 Smart meter backend and mobile app | Testing | Both agents on the team, with their submissions waiting in triage |
 | PT-26-008 SCADA historian | Delivered | An OT assessment in the Flawtrail theme, with a dot on the cover for each finding: one fix in progress, one risk accepted until a vendor upgrade |
 | PT-26-003 Intranet | Closed | Everything fixed and retested |
 | FJELL-26-001 Customer pages | Delivered | For the customer Fjellnett, whose IT manager follows the fixes |
@@ -135,7 +136,7 @@ reporting.
 - **Home** says what is waiting for you: findings in QA, triage submissions,
   retests and deadlines. Each item links to the work itself.
 - **Engagements → PT-26-014 Payments API** has these tabs: Overview,
-  Findings, Triage, Report, Scope, Checklists, Journal and Settings.
+  Findings, Triage, Report, Attack paths, Scope, Checklists, Journal and Settings.
 - **Engagements → Asked for** has three tests that people ask for: a new one, one to test
   again, and one that waits for an answer. Choose days and testers and press *Plan the
   test*. The new engagement lists what is still open from last time. *SCADA historian*
@@ -164,15 +165,17 @@ reporting.
   - *Deliver report…* freezes a numbered version and renders its PDF. This
     needs the worker running.
   - *⋯ → Customer letter…* on a delivered report is one page without details that the
-    customer can show to others. In your own installation it is off until you turn it on
-    under *Settings*. So are [passwords on PDFs](FIRST-STEPS.md#a-password-on-the-pdf) and
-    [reports by link](FIRST-STEPS.md#a-report-by-link), which the demo doesn't have.
+    customer can show to others. It is off until the administrator turns it on under
+    *Settings → Organisation and SLAs*. So are
+    [reports by link](FIRST-STEPS.md#a-report-by-link).
+  - [A password on the PDF](FIRST-STEPS.md#a-password-on-the-pdf) is turned on in the
+    engagement's own *Settings*.
 - **Insights:**
   - The period control changes every figure.
   - A table view is available.
   - CSV exports download.
-- **Library** (templates, checklists, snippets, report components, custom
-  fields), **Settings**, and the **Audit log** under Activity.
+- **Library** (templates, checklists, snippets, search synonyms, report components, custom
+  fields), **Settings**, and the **Audit log**.
 - **Themes as code:** Settings → Report themes → New theme → *Assurance*, or
   *Fathom*, *Perimeter* or *Flawtrail* for ones that draw their pages from the
   findings. *Stripes*, *Monogram* and *Mosaic* do that with your name and one
@@ -183,7 +186,7 @@ reporting.
 - **What a change does to reports:** change a colour in a theme, then ⋯ → *See what
   changes*. Each page is shown before and after, and *Publish* says which reports get it.
   Untick one there, and it stays as it is. *Keep this version* in its Settings does the same.
-- **Appearance:** Settings → Appearance. Pick a colour, warm greys, a menu in
+- **Appearance** (administrator): Settings → Appearance. Pick a colour, warm greys, a menu in
   your colour or sharp corners, and see the example follow in light and in
   dark. Severity colours stay as they are. *Back to the usual look* undoes it.
   Settings → Display has each person's own text size, spacing and contrast.
@@ -291,8 +294,8 @@ reporting.
   where it stands.
 - **Systems → Customer portal → Add somebody** makes a colleague or a group technical there.
 - Owners can't edit the finding text and can't send it to QA.
-- PT-26-011 shows the delivered report with *Download*, as PDF or Word. A system owner or
-  a customer gets the PDF only.
+- PT-26-011 shows the delivered report with *Download PDF*. Only roles that may download
+  Word get to choose between the two.
 - There are no Triage or Journal tabs. Internal comments and internal
   evidence are hidden.
 
@@ -307,6 +310,8 @@ Delivered reports and insights only. Nothing can be edited.
   appear live for both. Reports work the same way.
 - **Dark mode and text size:** *Appearance* in the account menu at the bottom of the
   sidebar, or *Use dark appearance* in the command palette.
+- **Language:** *Settings → Your account → Language*. In Norwegian Bokmål, the menu,
+  the home page, that page and emails change. The other pages are still in English.
 - **Phone widths:** around 400px wide.
 - **Passkeys:** add one under **Account and sessions** in the account menu (it asks for the
   password), sign out, and use *Sign in with a passkey*. An administrator can
@@ -318,8 +323,8 @@ Delivered reports and insights only. Nothing can be edited.
 - **Spelling:** type "aplication" in an English finding. It gets a wavy
   underline; click it or press `F7` for suggestions.
 - **Synonyms:** searching "XSS" also finds "cross-site scripting". The common
-  terms are there from the start; an administrator changes them in
-  **Library → Synonyms**.
+  terms are there from the start; whoever looks after the library
+  changes them in **Library → Search synonyms**.
 - **Email** (administrator): **Settings → Email** needs a mail server. This one
   keeps everything to itself:
   `docker run --rm -p 127.0.0.1:1025:1025 -p 127.0.0.1:8025:8025 axllent/mailpit:v1.27`.
@@ -334,7 +339,7 @@ Delivered reports and insights only. Nothing can be edited.
 - **Plugins** (administrator): **Settings → Plugins → Browse**. Install
   *Example* to see everything a plugin can add: a panel and buttons on
   findings, a widget for the home page, a screen in the sidebar, an import
-  format, an export and a warning before delivery. *Toolbox* and *More scanners* contact nothing, so they are
+  format, an export, a report component, tools for AI agents and a warning before delivery. *Toolbox* and *More scanners* contact nothing, so they are
   safe to try too.
 - **Status and API reference** (administrator): **Settings → Status** and
   **Settings → API reference**. Status says "not reporting" for a service that
@@ -363,7 +368,7 @@ For each problem, give:
 ## 5. Automated tests
 
 ```sh
-pnpm test                                # unit tests in every package (about 580)
+pnpm test                                # unit tests in every package (about 2,000)
 E2E_CHANNEL=chrome pnpm test:e2e         # Playwright, desktop and phone, in your installed Chrome
 ```
 
@@ -374,10 +379,10 @@ In PowerShell, start the end-to-end tests with
   is running there, it starts the web app itself, without the PDF worker.
 - **Data:** the suite needs the seeded example data. Tests that change data
   clean up after themselves, but their activity stays in the audit log.
-- **Sign-ins:** each run signs in four people. That allows about two full
-  runs per 10 minutes before the rate limit refuses sign-ins. The command
-  at the end of *Sign in* clears the counts.
-- **Expected skips:** on the phone project, about 40 tests are skipped. Those
+- **Sign-ins:** each run signs in four people first, and some tests get a password wrong
+  on purpose. If the rate limit ever refuses a run, the command at the end of *Sign in*
+  clears the counts.
+- **Expected skips:** on the phone project, about 100 tests are skipped. Those
   test the API, the keyboard or shared settings and run once, on desktop.
 - **Without `E2E_CHANNEL`:** Playwright uses its own browser build. That needs
   a one-time `pnpm --filter @flawtrail/web exec playwright install chromium`.

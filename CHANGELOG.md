@@ -15,8 +15,8 @@ version asks you to allow two more permissions, under *Settings → Plugins*.
 - **An activity log** for each engagement, under *Journal → Activity log*: who ran what, from
   where, against what, and when. *Was this us?* takes the time and address of an alert and says
   what was going on then. Entries are quick to add by hand, and come from agents and CSV files
-  too. It warns when a command looks like it holds a password. Only the team sees it, unless you
-  put the new part *Activity log* in the report. [How it works](docs/ACTIVITY-LOG.md).
+  too. It warns when a command looks like it holds a password. System owners and customers don't see
+  it, unless you put the new part *Activity log* in the report. [How it works](docs/ACTIVITY-LOG.md).
 - For agents: the MCP tool `log_activity`. `log_note` is still there for what was found out.
 - **Bug bounty with fewer clicks**, with version 1.2.0 of the plugin. One press makes the engagement
   for a programme and brings in every report you have there. Each programme has a switch for bringing

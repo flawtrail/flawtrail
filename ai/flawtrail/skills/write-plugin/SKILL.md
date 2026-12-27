@@ -18,9 +18,10 @@ what its `plugin.json` asks for and an administrator allowed.
 2. Read `docs/PLUGIN-DEVELOPMENT.md` there, all of it. It is the truth about what exists,
    and changes with the version. Don't write from memory.
 3. Read `plugins/example`, which uses every feature once, and the official plugin that is
-   most like yours: `jira`, `github-issues` and `azure-devops` for tickets, `slack` and `teams` for messages, `scanners` for a
+   most like yours: `jira`, `github-issues`, `azure-devops` and `servicenow` for tickets, `slack` and `teams` for messages, `scanners` for a
    scanner format, `bloodhound` for a large import, `hackerone` for something that is fetched
-   regularly, `markdown-export` for an export, `planner` for a screen of its own.
+   regularly, `markdown-export` for an export, `attack` for something that reports show,
+   `planner` for a screen of its own.
 4. Does it belong in a plugin at all? `docs/CORE-OR-PLUGIN.md` says when it doesn't.
 
 Then say in a few lines what it will do, which permissions and hosts it needs and what

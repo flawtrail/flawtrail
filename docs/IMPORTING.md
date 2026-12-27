@@ -102,7 +102,8 @@ either; [themes](THEMES.md) are made here.
   the file again: what is here by then is unticked for you.
 - Pictures up to 15 MB and other evidence up to 25 MB, as PNG, JPEG, GIF, WebP or
   PDF. With more than 240 of them, uploading waits now and then.
-- 1 GB unpacked, 5000 files, 100 MB for a file and 50 MB for the JSON or CSV.
+- 1 GB unpacked, 5000 files, 100 MB for a file and 50 MB for the JSON or CSV. One JSON or
+  CSV can have 2000 findings. If there are more, export a part of them at a time.
 - One text of a finding up to 300,000 characters. What is longer is cut, and the
   preview says where.
 

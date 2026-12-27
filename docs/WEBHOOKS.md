@@ -34,7 +34,8 @@ manage organisation settings). The worker sends them, so it has to be running.
 ```
 
 - `actor` is `null` for what Flawtrail does by itself, such as a risk acceptance
-  running out. `kind` is `human` or `agent`.
+  running out, and when somebody without an account uses a link to a report
+  (`opened_report_link`, `report_link_refused`). `kind` is `human` or `agent`.
 - `subject` is what the event is about. After a deletion it is all that is
   left, because the record is gone.
 - `engagement`, `finding` and `system` are `null` when they don't apply. A
@@ -62,8 +63,8 @@ sent.
 ## Events
 
 *Every event* means everything that happens to engagements, tests people ask for, the inbox,
-findings, reports, remediation, discussion, systems, themes and the library, and what
-agents and the AI assistant do. Sign-ins and administration (people, roles,
+findings, reports, remediation, discussion, systems, customers, themes and the
+library, and what agents, plugins and the AI assistant do. Sign-ins and administration (people, roles,
 tokens, settings, webhooks) say who has access and when they were here, so
 they are sent only by a webhook that names them. So are `logged_activity` and
 `changed_log`, because an agent can write in the activity log many times an hour.
@@ -126,7 +127,8 @@ no answer.
 
 A failed delivery is tried eight times in all, after pauses of 30 seconds, 2,
 10 and 30 minutes, then 2, 6 and 12 hours. Then it is marked failed, and
-someone can send it again from Settings. A test is tried once.
+someone can send it again from Settings. A test is tried once. An
+address that Flawtrail [refuses](#where-webhooks-may-go) isn't tried again.
 
 - A delivery can arrive twice, when the answer got lost. Skip ids you have
   already handled.

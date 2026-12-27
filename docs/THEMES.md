@@ -24,7 +24,9 @@ The theme is yours from then on. What you change stays in your Flawtrail.
 
 The themes **made by Flawtrail** are there too, and under **New theme → Start from**. A new
 Flawtrail has a copy of each. They have versions like any other theme, and a theme that you
-started from one gets its updates.
+started from one gets its updates. *Stripes*, *Monogram* and *Mosaic* came with 0.1.0-beta.12
+and make everything from your name and one colour. If you had Flawtrail before that, start one
+from them yourself: an update adds no themes to yours.
 
 A theme only decides how pages look. It can't run code, read findings that
 aren't in the report, or contact anything ([why](THEME-CODE.md#what-theme-code-cant-do)).

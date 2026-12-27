@@ -7,7 +7,7 @@ texts are in files of their own, and nothing in the code names a language.
 There are two parts, and one is worth doing without the other:
 
 - **The fixed texts in reports**, such as *Contents*, *Severity* and *Recommendation*.
-  About 280 short texts in one file, `reports.json`. With those translated, people can
+  About 330 short texts in one file, `reports.json`. With those translated, people can
   choose your language for their reports.
 - **Flawtrail itself**: menus, pages, errors and emails, in the other files.
 

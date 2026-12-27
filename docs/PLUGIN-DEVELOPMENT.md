@@ -4,7 +4,9 @@ A plugin adds buttons, panels, widgets, screens, scanner formats, exports,
 checks and background work to Flawtrail. It is one file that an administrator installs in
 **Settings → Plugins**, without a rebuild or a restart.
 
-`plugins/example` uses every feature once. Read it next to this page. How
+`plugins/example` uses most features once. Read it next to this page. For
+[values in reports](#what-reports-show) look at `plugins/attack`, and for
+[a screen in Settings](#a-screen-in-settings) at `plugins/scanners`. How
 administrators install and trust plugins is in [PLUGINS.md](PLUGINS.md), and
 what belongs in a plugin rather than in Flawtrail is in
 [CORE-OR-PLUGIN.md](CORE-OR-PLUGIN.md). Claude Code can write one with you: there is
@@ -60,14 +62,15 @@ a version is one file for good.
 
 | Started by | Code time | Total time | Memory | Calls |
 |---|---|---|---|---|
-| Button, panel, widget, screen, agent, incoming call | 3 s | 30 s (panel, widget 15 s) | 64 MB | 200 |
+| Button, panel, widget, screen, agent, form of a tool, incoming call | 3 s | 30 s (panel, widget, form 15 s) | 64 MB | 200 |
 | Check before QA or delivery | 3 s | 10 s | 64 MB | 200 |
 | Event, schedule | 10 s | 2 min | 128 MB | 1,000 |
 | Import, export | 60 s | 2 min | 768 MB | 2,000 |
 
 Code time is the time your code computes, without waiting. A run can send at
-most 200 web requests, and each answer can be 5 MB. A stored value can be
-64 kB, and a plugin can store 20,000 of them. The plugin file can be 4 MB.
+most 200 web requests, and each answer can be 5 MB. A request waits 15 seconds,
+or up to 30 with `timeout`. An incoming call can bring 1 MB. A stored value can
+be 64 kB, and a plugin can store 20,000 of them. The plugin file can be 4 MB.
 
 ## plugin.json
 
@@ -95,7 +98,8 @@ most 200 web requests, and each answer can be 5 MB. A stored value can be
 - `category`: `tickets`, `messages`, `scanners`, `bounty`, `export`,
   `intelligence`, `tools` or `other`.
 - Ids of everything else (buttons, settings, screens) start with a small
-  letter and have only letters and digits: `createTicket`.
+  letter and have only letters and digits: `createTicket`. The ids of tools have
+  small letters, digits and `_`: `find_ticket`.
 - `minFlawtrail`: the oldest Flawtrail it works in, such as `"0.3.0"`. Leave it out
   until you need it, and [raise it](#when-it-needs-a-newer-flawtrail) when you do.
 - `license`: any you like. The kit is under the MIT licence, so it doesn't
@@ -126,6 +130,9 @@ Flawtrail reads *1.4.0 needs Flawtrail 0.3.0*, keeps the version they have, and 
 the newest one that does work. Without the line, they would install it and see it fail.
 
 The line itself is new in 0.1.0-beta.11. Older versions don't know it and refuse the file.
+
+New in 0.1.0-beta.12, besides what this page marks: `engagements.create`, `triage.accept`,
+their permissions, `canWrite`, `secrets.matches`, and the events about tests that people ask for.
 
 ### An icon of its own
 
@@ -180,10 +187,10 @@ things people want to know.
 | `read:systems` | Systems and their owners' names |
 | `read:findings` | Released findings |
 | `read:drafts` | Also findings in triage or QA. Needs `read:findings`. |
-| `read:evidence` | Requests, responses, tool output and plain text; screenshots by name |
-| `read:report` | The text of reports |
-| `write:remediation` | Tickets, open/in progress, asking for a retest |
-| `write:comments` | Comments on findings |
+| `read:evidence` | Requests, responses, tool output and plain text; screenshots by name. Needs `read:findings`. |
+| `read:report` | The text of delivered reports, and with `read:drafts` also before that. Needs `read:engagements`. |
+| `write:remediation` | Tickets, open/in progress, asking for a retest. Needs `read:findings`. |
+| `write:comments` | Comments on findings. Needs `read:findings`. |
 | `write:notes` | The journal of an engagement |
 | `write:engagements` | Making an engagement, for a person who may plan them |
 | `write:triage` | New findings in triage |
@@ -359,7 +366,8 @@ widgets: {
 
 What agents can use over MCP and REST, beside Flawtrail's own tools. An agent calls
 yours by the plugin's id and the tool's: `jira_find_ticket`. So the id of a plugin with
-tools can't start with a word of Flawtrail's own, such as `list` or `submit`.
+tools can't start with a word of Flawtrail's own, such as `list` or `submit`. The whole name
+can have 48 characters.
 
 ```json
 "tools": [
@@ -583,7 +591,7 @@ Lists come in pages of up to 200: pass `next` back as `after` until it is
 `null`.
 
 **Time away from an HR system.** An organisation can turn on time away under
-Settings → Organisation. `syncAway` then takes it from wherever it is kept, for
+**Settings → Organisation and SLAs**. `syncAway` then takes it from wherever it is kept, for
 up to 200 people at a time:
 
 ```ts
@@ -675,6 +683,10 @@ Without a record it reads across all of them. Events, schedules and incoming
 calls get everything; a run that a person started gets only what is stored with
 the findings and engagements they can open, and the formats of your importers.
 Reports can show what is stored there too: see [What reports show](#what-reports-show).
+With `ttl`, a value is gone after that many seconds.
+
+**Comments** are for the team. With `visibility: "shared"` the owners read one too. That works
+once the finding is released, and not for an agent.
 
 **Bringing a discussion along.** A comment that somebody wrote in another system keeps their
 name and the time:
@@ -698,6 +710,8 @@ For what panels can't show. `views/<id>.html` is the page's content,
 [`settings`](#a-screen-in-settings). All but the one on a finding are pages:
 their content is in the same column as on Flawtrail's own pages, up to 1,920
 pixels wide on a large screen, so leave the width and the sides of `body` alone.
+`audience` is the same as for [panels](#panels): without it, system owners don't
+see the screen.
 
 Plain HTML already looks like Flawtrail, in light and dark. Use these for the
 rest: `.row`, `.stack`, `.muted`, `.error`, `.success`, `button.primary`, and

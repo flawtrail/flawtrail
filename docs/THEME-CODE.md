@@ -98,7 +98,7 @@ A template has no variables of its own. Loop over a list of one to keep a value:
 and of the one with two hundred: `slice` what has to fit on a page, and say so.
 
 *Stripes*, *Monogram* and *Mosaic* draw everything from one colour, so they work for any
-brand. Three helpers do that, in templates and in `theme.css`:
+brand. Three helpers do that, in templates and in `styles.css`:
 
 ```html
 <template v-for="ground in [mix(tokens.colors.primary, '#000000', 0.7)]">
@@ -115,7 +115,7 @@ brand. Three helpers do that, in templates and in `theme.css`:
 - `letters(text)` is a list of the letters as people count them. `é` is one, however it is
   written, and so is an emoji.
 
-Give a drawing its colours and a `width` and `height` as attributes, not in `theme.css`: a Word
+Give a drawing its colours and a `width` and `height` as attributes, not in `styles.css`: a Word
 file gets the drawing as a picture, without the stylesheet. Give it `role="img"` and an
 `aria-label` when it says something, and `role="presentation"` when it is only decoration.
 

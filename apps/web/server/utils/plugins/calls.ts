@@ -359,7 +359,7 @@ const CALLS: Record<PluginMethod, { input: z.ZodType; work: (s: CallScope, args:
     ]),
     async (s, [given]) => {
       if (s.person && !can(s.person, "users.manage")) throw new Refusal("forbidden", "Your role doesn't allow changing when other people are away.");
-      if (!(await orgSettings()).timeAway) throw new Refusal("conflict", "Time away is turned off. An administrator can turn it on under Organisation in Settings.");
+      if (!(await orgSettings()).timeAway) throw new Refusal("conflict", "Time away is turned off. An administrator can turn it on under Settings → Organisation and SLAs.");
       const oldest = dayOf(new Date(Date.now() - AWAY_KEPT_DAYS * 86_400_000));
       const byEmail = new Map(
         given.map((p) => {

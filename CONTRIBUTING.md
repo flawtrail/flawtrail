@@ -43,8 +43,8 @@ rather than make a second one.
 
 A new shared component needs a story with its name, in `apps/storybook/stories`.
 Shared means `packages/ui`, the components of the report in `packages/renderer`,
-and `app`, `sec` and `insights` in `apps/web/app/components`. A test says which
-one has no story. A part of a single page doesn't need one, but it is welcome if
+and `app`, `home`, `insights` and `sec` in `apps/web/app/components`. A test says
+which one has no story. A part of a single page doesn't need one, but it is welcome if
 others may want to use it.
 
 ## Check your change
@@ -64,6 +64,9 @@ For the browser tests, set `SEED_ADMIN_EMAIL=admin@flawtrail.local` and a
 ```sh
 E2E_CHANNEL=chrome pnpm test:e2e      # PowerShell: $env:E2E_CHANNEL="chrome"; pnpm test:e2e
 ```
+
+The tests of the plugin list and of theme updates are skipped unless `.env` has the
+`PLUGIN_` settings that `.github/workflows/checks.yml` writes there.
 
 GitHub runs the rest on every pull request, but the browser tests only before a
 release. So run those yourself when you change a page or the API. When you change how
@@ -115,7 +118,7 @@ You keep the copyright. What you send gets the licence of the part it changes:
   use the AGPL. That takes a yes from everyone who wrote a part of it, so please
   read the [contributor agreement](CLA.md), one page, and tick its box in your
   pull request. A change without it won't be merged.
-- **`packages/plugin-kit` and `plugins`:** the
+- **`packages/plugin-kit`, `plugins`, `themes` and `ai/flawtrail`:** the
   [MIT licence](packages/plugin-kit/LICENSE), without the agreement.
 
 Don't paste code whose licence doesn't allow that, and don't add anything from an

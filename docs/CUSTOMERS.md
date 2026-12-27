@@ -11,7 +11,7 @@ If you only test what is your own, you never meet any of this. There is no
 ## The first customer
 
 1. Open **Settings → Customers** and press **New customer**. You need a role that
-   manages both engagements and systems, such as Security lead.
+   sees and manages every engagement, such as Security lead.
 2. Give it a name and a key. The key begins the codes of its engagements:
    `FJELL-26-001`. Each customer has a count of its own, so a code says nothing
    about how many others you have.

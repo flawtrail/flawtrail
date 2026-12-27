@@ -14,7 +14,7 @@ Neither works in a [public demo](OPERATIONS.md#a-public-demo).
 
 Open an engagement whose report is delivered, and choose **Lock away** under its three dots or in
 its **Settings**. Its lead can do this, and whoever manages all engagements, if their role
-has *Lock delivered engagements away*. *Administrator* and *Security lead* have it. An agent
+has *Lock delivered engagements away*. *Admin* and *Security lead* have it. An agent
 or a connected app never can.
 
 1. Read what goes and what stays. Findings that are still open are counted, and you have to say

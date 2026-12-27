@@ -31,10 +31,10 @@ on how to set it up.
 | [MITRE ATT&CK](../plugins/attack/README.md) | Techniques on findings, and what a test covers: on the engagement, in the report and in the ATT&CK Navigator | Nothing |
 | [More scanners](../plugins/scanners/README.md) | Imports Nmap, testssl.sh, OpenVAS / Greenbone, Qualys, InsightVM / Nexpose, Acunetix, Invicti / Netsparker, Nikto, Prowler, ScoutSuite and PingCastle, and [any CSV file](../plugins/scanners/README.md#any-other-csv-file) that you describe | Nothing |
 | [BloodHound](../plugins/bloodhound/README.md) | Turns BloodHound data into findings and attack paths | Nothing |
-| [Planning](../plugins/planner/README.md) | Who tests what and when, with a warning when somebody is booked twice, and a button to assign testers | Nothing |
+| [Planning](../plugins/planner/README.md) | Who tests what and when, with a warning when somebody is booked twice or while they are away, and a button to assign testers | Nothing |
 | [Markdown export](../plugins/markdown-export/README.md) | Downloads an engagement as Markdown files | Nothing |
 | [Toolbox](../plugins/toolbox/README.md) | Names hashes, decodes text, reads JWTs, all in the browser | Nothing |
-| [Example](../plugins/example/README.md) | Every way to extend Flawtrail, once. For people who write plugins | An address you choose, or nothing |
+| [Example](../plugins/example/README.md) | Most ways to extend Flawtrail, once. For people who write plugins | An address you choose, or nothing |
 
 ## Installing
 
@@ -158,6 +158,8 @@ it.
 - **Other systems:** only the hosts you approved. Requests go through Flawtrail,
   which refuses addresses on your private network unless the operator allows
   them (below).
+- **AI agents:** only the tools you approved, and only in the engagements the agent is on.
+  **Agents may use this plugin** on the plugin's page keeps agents away from all of them.
 - **Tokens and passwords:** Flawtrail stores them encrypted and adds them to the
   request itself. The plugin never sees them.
 - **Screens:** shown in a closed frame. It has no cookies, can't get at the page

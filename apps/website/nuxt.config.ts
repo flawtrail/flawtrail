@@ -89,7 +89,7 @@ export default defineNuxtConfig({
       markdown: {
         toc: { depth: 3, searchDepth: 3 },
         remarkPlugins: { "remark-mdc": false, "remark-emoji": false },
-        highlight: { theme: { default: "github-light-default", dark: "github-dark-default" }, langs: ["sh", "yaml", "json", "ts", "js", "css", "html", "http", "python", "md"] },
+        highlight: { theme: { default: "github-light-default", dark: "github-dark-default" }, langs: ["sh", "yaml", "json", "ts", "js", "css", "html", "http", "python", "go", "md"] },
       },
     },
     renderer: { anchorLinks: false },

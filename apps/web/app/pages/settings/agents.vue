@@ -165,7 +165,7 @@ const EXPIRY = [
     <section class="mb-8 grid gap-x-10 gap-y-4 border-y border-line py-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <div class="flex flex-col gap-2 text-sm text-ink-2">
         <p class="flex items-start gap-2"><Icon name="inbox" :size="15" class="mt-0.5 shrink-0 text-muted" />Findings an agent submits arrive in the engagement's triage. A person accepts, merges or dismisses each one before it can reach a report.</p>
-        <p class="flex items-start gap-2"><Icon name="scroll-text" :size="15" class="mt-0.5 shrink-0 text-muted" />Every call is in the audit log under the agent's name and the token or app it used.</p>
+        <p class="flex items-start gap-2"><Icon name="scroll-text" :size="15" class="mt-0.5 shrink-0 text-muted" />What an agent hands in or changes is in the audit log, under its name and the token or app it used.</p>
         <p class="flex items-start gap-2"><Icon name="users" :size="15" class="mt-0.5 shrink-0 text-muted" /><span>An agent reaches an engagement only once it's on the team. Add it under the engagement's settings. What it finds without knowing where it belongs, it can send to the <NuxtLink to="/inbox" class="text-accent hover:underline">inbox</NuxtLink>.</span></p>
       </div>
       <dl class="flex flex-col gap-2 text-sm">

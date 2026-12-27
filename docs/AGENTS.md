@@ -6,7 +6,7 @@ API. What it sends waits in triage until a person has accepted it. It never writ
 report, and never reaches a system owner.
 
 There are two ways in. A person who uses a tool signs in from it. That can be an AI agent,
-or a tool you work in yourself, such as Burp or a command line. A script, a scanner or a
+or a tool you work in yourself, such as Burp or [the command line](COMMAND-LINE.md). A script, a scanner or a
 pipeline gets an agent with a token.
 
 ## Sign in from your tool
@@ -118,19 +118,22 @@ change often: when a name here isn't what you see, their own guide has the new o
 ### In a tool that uses the REST API
 
 A Burp extension or a command line signs in the same way, and nobody has to paste a token.
+[The command line tool](COMMAND-LINE.md) does it with `flawtrail login`, and the libraries for
+Python and Go have it ready for a tool of your own. Without them:
 The address it needs is `https://pentest.example.com`: it finds the rest at
 `/.well-known/oauth-protected-resource/api/v1`, and asks for a key with
 `resource=https://pentest.example.com/api/v1`. A key for the REST API doesn't open MCP, and
 the other way round.
 
-Such a tool may ask to **write in your name**. The page then has that choice, and it is off
-until you tick it:
+Such a tool may ask to **write in your name**, with the scope `direct`. The page then has that
+choice, and it is off until you tick it:
 
 | | Without it | With *Write in my name* |
 |---|---|---|
 | A finding it submits | Waits in triage, from the tool | Is your own draft, and goes through QA like the others you write |
-| Evidence | Only on what is in triage | On findings you may edit |
-| The activity log | Under the tool's name | Under yours |
+| Evidence | On what is in triage, and on what it submitted itself until that goes to QA | On findings you may edit |
+| A scan it imports | Waits in triage | Waits in triage too |
+| The journal and the activity log | Under the tool's name | Under yours |
 | An engagement that is kept away from AI | Out of its reach | In its reach, if you chose it or *All of Flawtrail* |
 
 The history says *with Burp* beside your name. It is for a tool you work in yourself. **Leave
@@ -170,7 +173,8 @@ your computer, so a Flawtrail inside your network works.
 it was last used. **End** stops it at once. So does an old token that is used a second
 time, because then somebody may have copied it: the app has to be connected again. (For half a
 minute it can ask once more, in case the answer got lost on the way.) All
-your apps end when your password changes, and when an administrator signs you out everywhere.
+your apps end when your password changes, and when an administrator signs you out everywhere
+or removes your passkeys or your second step.
 
 ### Who may connect one
 
@@ -261,7 +265,7 @@ Either way in, it has these tools:
 | `get_engagement` | Scope, systems, test period, templates, the extra fields its findings have and what is known already |
 | `list_findings` | The findings of an engagement and how far they are |
 | `submit_finding` | Hands in a finding, with evidence |
-| `add_evidence` | Adds proof or more targets to a finding in triage |
+| `add_evidence` | Adds proof or more targets to a finding in triage, or to one it submitted that hasn't gone to QA |
 | `log_note` | Writes in the journal what was tested, or ruled out |
 | `log_activity` | Logs what it ran, against what and when, in the [activity log](ACTIVITY-LOG.md) |
 | `get_upload_address` | How it sends a screenshot or PDF from its computer, to use as evidence |
@@ -296,7 +300,8 @@ altogether, turn off *Agents may use this plugin* on its page under **Settings â
 
 ## Over REST
 
-The same, under `/api/v1`:
+The same, except making an engagement, under `/api/v1`. For Python, Go and the terminal there is
+[something ready](COMMAND-LINE.md).
 
 ```sh
 curl -X POST https://pentest.example.com/api/v1/engagements/<id>/findings \
@@ -312,9 +317,10 @@ curl -X POST https://pentest.example.com/api/v1/engagements/<id>/findings \
   }'
 ```
 
-Two things are only here: `GET /api/v1/findings/<id>` gives one finding with its text as
-Markdown, and `GET` and `PATCH` on `/api/v1/engagements/<id>/log` read the
-[activity log](ACTIVITY-LOG.md) and finish an entry in it.
+Some things are only here. `GET /api/v1/findings/<id>` gives one finding with its text as
+Markdown. `GET /api/v1/engagements/<id>/log` reads the [activity log](ACTIVITY-LOG.md), and
+`PATCH /api/v1/engagements/<id>/log/<entry id>` finishes an entry in it. `GET /api/v1/me` says
+whether a token works, and what it may do.
 
 **Settings â†’ API reference** lists every call with its fields and an example, the tools of
 your plugins too, and has the same as an OpenAPI file.
@@ -327,7 +333,10 @@ your plugins too, and has the same as an OpenAPI file.
   out. Pictures can be blacked out afterwards.
 - **What it reads is written by people**, and what it sends may quote what an attacker
   wrote. Read a submission as you would read a stranger's.
-- Every call is in the audit log, under the agent's name and the token or app it used.
+- Up to 600 calls a minute can come from one address. After that the answer is 429, and
+  `Retry-After` says how many seconds to wait.
+- Everything it hands in or changes is in the audit log, under the agent's name and the token or
+  app it used. What it only reads isn't.
 - An engagement that is [locked away](OLD-ENGAGEMENTS.md) has `lockedAway` in the list, and everything else
   about it answers 423. An agent can't lock or unlock one: tell it to ask you.
 - A token works only for `/api/v1`, `/api/mcp` and the OpenAPI file, never for the rest

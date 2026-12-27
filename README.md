@@ -15,7 +15,7 @@ findings.
 - Install it with [Docker](docs/OPERATIONS.md) or on [Kubernetes](docs/KUBERNETES.md),
   then follow the [first steps](docs/FIRST-STEPS.md)
 - [Bring your findings](docs/IMPORTING.md) from SysReptor or Ghostwriter, or
-  [connect an AI agent](docs/AGENTS.md)
+  [connect an AI agent](docs/AGENTS.md) or [your terminal](docs/COMMAND-LINE.md)
 - The same guides, with a search, are on [flawtrail.com](https://flawtrail.com/docs)
 
 <picture>
@@ -45,15 +45,21 @@ page:
   where it belongs, and from then on it is a finding like any other.
 - **Agents and scanners** are members with their own identity. Agents submit
   findings, evidence and notes over a REST API or MCP; Burp, Nessus, Nuclei,
-  ZAP and SARIF files can be imported. Everything they produce lands in
-  **triage**, where a person accepts, merges or dismisses it. Every call is in
+  ZAP and SARIF files can be imported, and with the plugin *More scanners* those of
+  Nmap, Qualys, OpenVAS and others, or any CSV file. Everything they produce lands in
+  **triage**, where a person accepts, merges or dismisses it, and what they do is in
   the audit log. An MCP tool such as Claude Code connects by signing in, and there
-  is a plugin for it with skills for testing and for writing plugins
+  is a plugin for it with skills for testing, bug bounties and writing plugins
   ([guide](docs/AGENTS.md)).
+- **Your terminal and your own code:** with `flawtrail run --` in front of a command it is
+  in the activity log. The tool also hands in findings and scans, and there are libraries for
+  Python and Go ([guide](docs/COMMAND-LINE.md)).
 - **The report** is composed from the findings that passed QA, plus the
   sections the team writes (executive summary, scope, methodology). Delivery
   freezes a numbered version with its theme and renders the PDF. It can be
   downloaded as a Word file too, with real headings, tables and a table of contents.
+  The PDF can have [a password](docs/FIRST-STEPS.md#a-password-on-the-pdf), and somebody
+  without an account can get it [by link](docs/FIRST-STEPS.md#a-report-by-link).
 - **System owners** see the findings released for their systems. They assign
   someone to fix each one, track deadlines set by severity, ask for a retest,
   accept a risk with a reason and an end date, and discuss findings with the
@@ -92,12 +98,14 @@ providers are configuration. Nothing company-specific lives in code.
 
 | Role | Sees | Does |
 |---|---|---|
-| Security lead | Everything | Plans engagements, sorts the inbox, reviews findings, delivers reports, manages the library and settings |
-| Pentester | Their engagements in full | Writes findings, imports scans, works triage, records retests |
-| Consultant | Only the engagements they are on | Same as a pentester, inside those engagements |
+| Admin | Everything | Everything, including people, sign-in, plugins and settings |
+| Security lead | Everything | Plans engagements, sorts the inbox, reviews findings, delivers reports, manages the library, report themes and agents |
+| Pentester | Every engagement | Writes findings, imports scans, works triage and records retests in the engagements they are on |
+| External consultant | Only the engagements they are on | Same as a pentester, inside those engagements |
 | AI agent | Only its engagements, through the API | Submits findings (to triage, or to the inbox when it can't place them), evidence and log notes; imports scans |
 | System owner | Released findings for their systems, delivered reports | Asks people and groups to fix them, tracks deadlines, requests retests, accepts risk, discusses |
 | Developer | Released findings they were asked to fix, and those on systems they work on | Works on the fixes, requests retests, discusses |
+| Customer contact | Everything delivered to their company | Asks people and groups to fix findings, requests retests, accepts risk, discusses |
 | Viewer | Delivered reports and insights | Reads |
 
 Roles are permission sets; administrators can edit them or add more. Agent
@@ -121,7 +129,7 @@ pnpm install
 pnpm setup:env           # .env, with random secrets
 pnpm db:up               # PostgreSQL in Docker, on localhost:5442
 pnpm db:seed             # example data; prints the password everyone in it shares
-pnpm dev                 # the app on http://localhost:3000, and the PDF worker
+pnpm dev                 # the app on http://localhost:3000, the PDF worker and the plugin host
 ```
 
 For an empty installation instead, run `pnpm db:setup` in place of `pnpm db:seed`.
@@ -136,7 +144,7 @@ The administrator is `admin@flawtrail.local`. The others:
 |---|---|
 | `ingrid.solberg@nordlys.example` | Security lead |
 | `jonas.berg@nordlys.example`, `aisha.rahman@nordlys.example` | Pentesters |
-| `lars.eriksen@fjordsecurity.example` | Consultant (Fjord Security) |
+| `lars.eriksen@fjordsecurity.example` | External consultant (Fjord Security) |
 | `maria.haugen@nordlys.example` | System owner: customer portal and mobile app |
 | `erik.dahl@nordlys.example` | System owner: payments API |
 | `kari.vik@fjellnett.example` | Customer contact: works at Fjellnett, one of the two customers |
@@ -151,7 +159,7 @@ The eight engagements cover the whole life cycle:
 |---|---|---|
 | PT-26-011 Customer portal | Delivered | Released findings with fixes in progress, a retest waiting, a risk accepted |
 | PT-26-014 Payments API | Reporting | Tested by the consultancy; findings in QA, a Nuclei import in triage, the report being written |
-| PT-26-016 Smart meter backend and app | Testing | Two agents in the team and their findings waiting in triage |
+| PT-26-016 Smart meter backend and mobile app | Testing | Two agents in the team and their findings waiting in triage |
 | PT-26-008 SCADA historian | Delivered | An OT assessment: a fix in progress and a risk accepted until a vendor upgrade |
 | PT-26-003 Intranet | Closed | Everything fixed and retested |
 | FJELL-26-001 Customer pages | Delivered | For a customer, whose own IT manager follows the fixes |
@@ -168,20 +176,26 @@ to sign in as, what to try, the automated tests, and resetting the data.
 
 ## Agents and scanners
 
-Create an agent under **Settings → Agents**, add it to an engagement's team,
-and issue it a token. The token is shown once.
+Create an agent under **Settings → Agents and tokens**, add it to an engagement's
+team, and issue it a token. The token is shown once.
 
 - **MCP**: point an MCP client at `<origin>/api/mcp` with the header
   `Authorization: Bearer <token>`. Tools: `list_engagements`,
   `get_engagement`, `list_findings`, `submit_finding`, `add_evidence`,
-  `log_note`, `log_activity`, `import_scan`, `report_to_inbox`, `list_my_reports`.
+  `log_note`, `log_activity`, `get_upload_address`, `import_scan`, `report_to_inbox`,
+  `list_my_reports`, and [those of plugins](docs/AGENTS.md#tools-of-plugins), with
+  `list_my_requests` for what they ask people first.
   Or sign in from the tool, [without a token](docs/AGENTS.md#sign-in-from-your-tool). One
-  that you let in to all of Flawtrail can make engagements too.
-- **REST**: the same operations under `<origin>/api/v1` (`/me`,
-  `/engagements`, `/engagements/:id/findings`, `/findings/:id`,
-  `/findings/:id/evidence`, `/engagements/:id/notes`, `/engagements/:id/log`,
-  `/engagements/:id/imports`, `/inbox`). A tool you work in, such as Burp, can
+  that you let in to all of Flawtrail can make engagements too, with `create_engagement`,
+  if you plan them yourself.
+- **REST**: the same operations, except making an engagement, under `<origin>/api/v1`
+  (`/me`, `/engagements`, `/engagements/:id`, `/engagements/:id/findings`,
+  `/findings/:id`, `/findings/:id/evidence`, `/engagements/:id/notes`,
+  `/engagements/:id/log`, `/engagements/:id/imports`, `/uploads`, `/inbox`,
+  `/requests`, `/tools`). A tool you work in, such as Burp, can
   [sign in with the browser](docs/AGENTS.md#in-a-tool-that-uses-the-rest-api) too.
+- **On the command line, in Python and in Go**: a [tool and two libraries](docs/COMMAND-LINE.md)
+  that do the REST calls for you.
 
 **Settings → API reference** describes every call with its fields and an
 example, and offers the same as an OpenAPI file (`/api/openapi`, which agents
@@ -259,15 +273,18 @@ that want it in code (see `.env.example`):
 
 | What | Where |
 |---|---|
-| Organisation name, fix deadlines per severity, longest risk acceptance | Settings → Organisation |
+| Organisation name, fix deadlines per severity, longest risk acceptance | Settings → Organisation and SLAs |
+| The language of new reports, and of Flawtrail itself | Settings → Organisation and SLAs; each person's own under Settings → Your account ([guide](docs/TRANSLATING.md)) |
 | How Flawtrail itself looks: colour, greys, menu, corners, typeface, light or dark to start with, its name and logo, the sign-in page | Settings → Appearance |
 | Each person's own text size, spacing and contrast | Settings → Display, for everyone |
 | Customers, their people, and colleagues who work for some of them only | Settings → Customers and Settings → People ([guide](docs/CUSTOMERS.md)) |
 | Who can ask for a test, what they are asked, and how often systems are tested | Settings → Asking for tests; off unless you turn it on ([guide](docs/ASKING.md)) |
-| Whether people can add holidays, conferences and training, so nobody books them for a test | Settings → Organisation; off unless you turn it on. A plugin can bring it from an HR system ([guide](docs/PLUGIN-DEVELOPMENT.md#what-flawtrail-offers)) |
+| Whether people can add holidays, conferences and training, so nobody books them for a test | Settings → Organisation and SLAs; off unless you turn it on. A plugin can bring it from an HR system ([guide](docs/PLUGIN-DEVELOPMENT.md#what-flawtrail-offers)) |
+| Passwords on the PDFs of reports | Settings → Organisation and SLAs, for everybody or for each engagement ([guide](docs/FIRST-STEPS.md#a-password-on-the-pdf)) |
+| Reports by link, and a letter about a test that a customer can show to others | Settings → Organisation and SLAs; off unless you turn them on ([guide](docs/FIRST-STEPS.md#a-letter-the-customer-can-show-to-others)) |
 | Report themes, fonts, logos, labels, severity colours | Settings → Report themes. **Browse** has themes others made ([guide](docs/THEMES.md)) |
 | A report layout of your own, as Vue-style templates and CSS | Settings → Report themes → a theme → Write as code ([guide](docs/THEME-CODE.md)) |
-| People, consultancies, agents and their tokens, roles | Settings → People, Consultancies, Agents, Roles |
+| People, groups, consultancies, agents and their tokens, roles | Settings → People, Groups, Consultancies, Agents and tokens, Roles |
 | Microsoft Entra ID, OpenID Connect, and [groups from them](docs/GROUPS.md) | Settings → Sign-in, or `NUXT_OAUTH_*`. Register `<origin>/api/auth/oauth/microsoft` (or `/oidc`) as the redirect URL; the page shows the exact value. |
 | AI provider and privacy | Settings → AI assistant, or `ANTHROPIC_API_KEY`, `OPENAI_*`, `AZURE_OPENAI_*` |
 | Where uploads are kept | In a folder, `UPLOADS_DIR`, unless you choose a bucket with the `S3_` settings ([guide](docs/OPERATIONS.md#where-uploads-are-kept)) |
@@ -346,7 +363,7 @@ E2E_CHANNEL=chrome pnpm test:e2e         # Playwright, desktop and phone, using 
 apps/web           Nuxt 4: the app, its API (Nitro), the agent API and MCP endpoint,
                    the collaboration socket, /print
 apps/worker        PDF worker and timers: PostgreSQL job queue → Chromium → stored PDF;
-                   expires risk acceptances
+                   sends email and webhooks, makes backups, expires risk acceptances
 apps/plugin-host   Runs plugins, each run in a sandbox of its own
 apps/storybook     Storybook for the design system and the renderer
 apps/website       The website of the project, made of the same components
@@ -361,8 +378,13 @@ packages/renderer  Vue report renderer, paginator, themes, report components,
 packages/plugin-kit  What plugins are: manifest, API, sandbox, packaging, tests,
                    and the `pnpm plugin` command
 packages/telemetry Traces and metrics over OpenTelemetry
+packages/i18n      The texts of the app and of reports in every language
 plugins            The official plugins, built into the web app but off until
                    someone installs them
+themes             The report themes that come with Flawtrail
+locales            A folder for each language, a JSON file for each area
+ai/flawtrail       The plugin for Claude Code, with its skills
+deploy/chart       The Helm chart for Kubernetes
 ```
 
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains how the pieces fit
@@ -400,6 +422,7 @@ Flawtrail is free software under the [GNU Affero General Public License,
 version 3](LICENSE). If you change it and let others use it over a network,
 you have to offer them the source of your version.
 
-The plugin kit (`packages/plugin-kit`) and the official plugins (`plugins`)
-are under the [MIT licence](packages/plugin-kit/LICENSE), so your own plugin
-can have any licence you like.
+The plugin kit (`packages/plugin-kit`), the official plugins (`plugins`), the report
+themes (`themes`) and the plugin for Claude Code (`ai/flawtrail`) are under the
+[MIT licence](packages/plugin-kit/LICENSE), so your own plugin can have any licence
+you like.

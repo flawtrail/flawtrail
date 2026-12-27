@@ -31,7 +31,8 @@ same Compose project.
 
 ### No Grafana yet?
 
-This starts one on your machine, with the dashboard in it:
+This starts one on your machine, with the dashboard in it. You need a copy of the
+repository, because a release doesn't have the file:
 
 ```sh
 docker compose -f docker-compose.monitoring.yml up -d
@@ -40,6 +41,13 @@ docker compose -f docker-compose.monitoring.yml up -d
 Set `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318`, restart, and open
 <http://localhost:3030>. It is for trying things out: it keeps nothing, and everyone
 on the machine is an administrator in it.
+
+That address is for a Flawtrail without Docker. When it runs in Docker too, set
+`http://collector:4318` and start both together:
+
+```sh
+docker compose -f docker-compose.yml -f docker-compose.monitoring.yml --profile app up -d
+```
 
 ## The dashboard
 
