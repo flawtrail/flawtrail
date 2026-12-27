@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<WAS_SCAN_REPORT>
+  <HEADER><NAME><![CDATA[Scan Report]]></NAME><GENERATION_DATETIME>02 Mar 2026 09:00AM GMT</GENERATION_DATETIME></HEADER>
+  <RESULTS>
+    <VULNERABILITY_LIST>
+      <VULNERABILITY>
+        <UNIQUE_ID>11111111-1111-4111-8111-111111111111</UNIQUE_ID>
+        <ID>501</ID>
+        <QID>950001</QID>
+        <URL><![CDATA[https://shop.kelpie.example/search?q=%22%3E%3Cx%3E&page=2]]></URL>
+        <ACCESS_PATH><URL><![CDATA[https://shop.kelpie.example/]]></URL></ACCESS_PATH>
+        <PARAM><![CDATA[q]]></PARAM>
+        <AUTHENTICATION>Not Required</AUTHENTICATION>
+        <STATUS>NEW</STATUS>
+        <PAYLOADS>
+          <PAYLOAD>
+            <NUM>1</NUM>
+            <PAYLOAD><![CDATA["><x>]]></PAYLOAD>
+            <REQUEST>
+              <METHOD>GET</METHOD>
+              <URL><![CDATA[https://shop.kelpie.example/search?q=%22%3E%3Cx%3E&page=2]]></URL>
+              <HEADERS>
+                <HEADER><key>Host</key><value><![CDATA[shop.kelpie.example]]></value></HEADER>
+                <HEADER><key>Cookie</key><value><![CDATA[session=ab12cd34; lang=no]]></value></HEADER>
+              </HEADERS>
+            </REQUEST>
+            <RESPONSE><CONTENTS base64="true">PGgxPlPDuGsgIj48eD48L2gxPg==</CONTENTS></RESPONSE>
+          </PAYLOAD>
+          <PAYLOAD><NUM>2</NUM><PAYLOAD><![CDATA['><y>]]></PAYLOAD><REQUEST/><RESPONSE><CONTENTS base64="true">PHk+</CONTENTS></RESPONSE></PAYLOAD>
+        </PAYLOADS>
+        <IGNORED>false</IGNORED>
+      </VULNERABILITY>
+      <VULNERABILITY><ID>502</ID><QID>950001</QID><URL><![CDATA[https://shop.kelpie.example/help]]></URL><PARAM>topic</PARAM><STATUS>FIXED</STATUS><IGNORED>false</IGNORED></VULNERABILITY>
+      <VULNERABILITY><ID>503</ID><QID>950001</QID><URL><![CDATA[https://shop.kelpie.example/old]]></URL><STATUS>ACTIVE</STATUS><IGNORED>true</IGNORED></VULNERABILITY>
+    </VULNERABILITY_LIST>
+    <SENSITIVE_CONTENT_LIST>
+      <SENSITIVE_CONTENT>
+        <ID>504</ID><QID>950002</QID><URL><![CDATA[https://shop.kelpie.example/export]]></URL><STATUS>NEW</STATUS>
+        <PAYLOADS><PAYLOAD><NUM>1</NUM><PAYLOAD>N/A</PAYLOAD><REQUEST/><RESPONSE><CONTENTS base64="true">Y2FyZCA0MTExMTExMTExMTExMTEx</CONTENTS></RESPONSE></PAYLOAD></PAYLOADS>
+      </SENSITIVE_CONTENT>
+    </SENSITIVE_CONTENT_LIST>
+    <INFORMATION_GATHERED_LIST>
+      <INFORMATION_GATHERED><ID>505</ID><QID>950003</QID><DATA base64="true">TGlua3M6IDM=</DATA></INFORMATION_GATHERED>
+    </INFORMATION_GATHERED_LIST>
+  </RESULTS>
+  <GLOSSARY>
+    <QID_LIST>
+      <QID><QID>950001</QID><CATEGORY>Confirmed Vulnerability</CATEGORY><SEVERITY>5</SEVERITY><TITLE><![CDATA[Reflected Example Scripting]]></TITLE><GROUP>XSS</GROUP><OWASP>A3 Injection</OWASP><WASC>WASC-8</WASC><CWE>CWE-79</CWE><CVSS_BASE>4.3</CVSS_BASE><CVSS3_BASE>6.1 (CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N)</CVSS3_BASE><DESCRIPTION><![CDATA[The page writes what it is given into its HTML.]]></DESCRIPTION><IMPACT><![CDATA[Scripts run in the browser of the visitor.]]></IMPACT><SOLUTION><![CDATA[Encode the value.]]></SOLUTION></QID>
+      <QID><QID>950002</QID><CATEGORY>Sensitive Content</CATEGORY><SEVERITY>4</SEVERITY><TITLE><![CDATA[Card Numbers on a Page]]></TITLE><DESCRIPTION><![CDATA[The page has numbers that look like payment cards.]]></DESCRIPTION></QID>
+      <QID><QID>950003</QID><CATEGORY>Information Gathered</CATEGORY><SEVERITY>1</SEVERITY><TITLE><![CDATA[Links Crawled]]></TITLE></QID>
+    </QID_LIST>
+  </GLOSSARY>
+</WAS_SCAN_REPORT>

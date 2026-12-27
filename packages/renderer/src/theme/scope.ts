@@ -60,6 +60,7 @@ export function findingScope(f: ReportFinding, ctx: RenderContext): Record<strin
     system: f.system,
     affected: [...f.affected],
     ...askedScope(f),
+    plugins: f.plugins ?? {},
     status: f.status,
     statusLabel: statusLabel(ctx, f.status),
     description: rich(f.description),

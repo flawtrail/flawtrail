@@ -1,7 +1,7 @@
 <script setup lang="ts">
 const WAY = [
   { title: "Released", text: "The report is delivered, and the owner of each system gets its findings. Every one has a deadline that follows from its severity." },
-  { title: "Somebody is on it", text: "The owner says who fixes it, and links the ticket. With the plugins for Jira and GitHub Issues the ticket makes itself, and its status comes back. Another one shows the pull request with the fix." },
+  { title: "Somebody is on it", text: "The owner says who fixes it, and links the ticket. With the plugins for Jira, Azure DevOps, ServiceNow and GitHub Issues the ticket makes itself, and its status comes back. Another one shows the pull request with the fix." },
   { title: "Ready to try again", text: "One button asks for a retest. The testers see it in their list, with what the owner says was changed." },
   { title: "Tried", text: "A tester does it again and writes down what happened, with proof. If it held, the finding is resolved. If not, it is open again, and the owner sees why." },
 ];

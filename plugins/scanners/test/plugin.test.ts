@@ -9,6 +9,15 @@ const NMAP = fixture("nmap.xml");
 const TESTSSL = fixture("testssl.json");
 const PRETTY = fixture("testssl-pretty.json");
 const OPENVAS = fixture("openvas.xml");
+const QUALYS = { scan: fixture("qualys-scan.xml"), report: fixture("qualys-report.xml"), csv: fixture("qualys.csv"), was: fixture("qualys-was.xml") };
+const NEXPOSE = fixture("nexpose.xml");
+const ACUNETIX = fixture("acunetix.xml");
+const NETSPARKER = fixture("netsparker.xml");
+const INVICTI = fixture("invicti-enterprise.xml");
+const NIKTO = { xml: fixture("nikto.xml"), json: fixture("nikto.json"), old: fixture("nikto-2.5.json") };
+const PROWLER = { json: fixture("prowler.ocsf.json"), csv: fixture("prowler.csv") };
+const SCOUTSUITE = fixture("scoutsuite_results_aws-123456789012.js");
+const PINGCASTLE = fixture("pingcastle.xml");
 
 let plugin: Awaited<ReturnType<typeof testPlugin>>;
 beforeAll(async () => {
@@ -16,7 +25,7 @@ beforeAll(async () => {
 });
 afterAll(closeSandboxes);
 
-const read = (importer: string, text: string, informational = false) => plugin.import(importer, "scan", text, informational);
+const read = (importer: string, text: string | Record<string, string>, informational = false) => plugin.import(importer, "scan", text, informational);
 const byRule = (r: ImportResultOutput, rule: string) => {
   const issue = r.issues.find((i) => i.rule === rule);
   if (!issue) throw new Error(`No ${rule} in ${r.issues.map((i) => i.rule).join(", ")}`);
@@ -43,6 +52,25 @@ describe("recognising a file", () => {
     ["testssl", JSON.stringify(JSON.parse(PRETTY), null, 2)],
     ["openvas", OPENVAS],
     ["openvas", `<get_reports_response status="200" status_text="OK">${OPENVAS}</get_reports_response>`],
+    ["qualys", QUALYS.scan],
+    ["qualys", QUALYS.report],
+    ["qualys", QUALYS.csv],
+    ["qualys", QUALYS.csv.replaceAll('"', "")],
+    ["qualys", QUALYS.csv.replaceAll('","', '";"')],
+    ["qualys", QUALYS.was],
+    ["nexpose", NEXPOSE],
+    ["acunetix", ACUNETIX],
+    ["invicti", NETSPARKER],
+    ["invicti", INVICTI],
+    ["nikto", NIKTO.xml],
+    ["nikto", NIKTO.json],
+    ["nikto", JSON.stringify(JSON.parse(NIKTO.json))],
+    ["nikto", NIKTO.old],
+    ["prowler", PROWLER.json],
+    ["prowler", JSON.stringify(JSON.parse(PROWLER.json))],
+    ["prowler", PROWLER.csv],
+    ["scoutsuite", SCOUTSUITE],
+    ["pingcastle", PINGCASTLE],
   ])("%s, and nothing else", (id, text) => expect(recognise(text)).toEqual([id]));
 
   it("leaves the files of other scanners alone", () => {
@@ -54,6 +82,12 @@ describe("recognising a file", () => {
       `{"template-id":"tls-version","info":{"name":"TLS version","severity":"info"},"host":"example.com","ip":"192.0.2.1","port":"443"}`,
       `{"version":"2.1.0","runs":[{"tool":{"driver":{"name":"x","rules":[{"id":"js/xss"}]}},"results":[]}]}`,
       `{"@version":"2.16","site":[{"@name":"https://example.com","alerts":[]}]}`,
+      `{"version":"15.0.0","vulnerabilities":[{"id":"1","name":"x","severity":"High"}]}`,
+      `{"SchemaVersion":2,"Results":[{"Target":"x","Vulnerabilities":[{"VulnerabilityID":"CVE-2026-1"}]}]}`,
+      `{"data":[{"ObjectIdentifier":"S-1-5-21-1","Aces":[{"PrincipalSID":"S-1-5-32"}],"Properties":{"name":"x"}}],"meta":{"type":"users"}}`,
+      `{"log":{"entries":[{"request":{"method":"GET","url":"https://example.com/"}}]}}`,
+      `[{"metadata":{"event_code":"x","product":{"name":"Other","vendor_name":"Other"}},"status_code":"FAIL"}]`,
+      `Title,Severity,Host\nSomething,High,192.0.2.1`,
     ])
       expect(recognise(other)).toEqual([]);
   });
@@ -275,8 +309,304 @@ describe("OpenVAS", () => {
   });
 });
 
+describe("Qualys", () => {
+  it("makes a finding of each QID, with the hosts that have it", async () => {
+    const r = await read("qualys", QUALYS.scan);
+    expect(rules(r)).toEqual(["critical qualys:910002", "high qualys:910003", "medium qualys:910001"]);
+    expect(byRule(r, "qualys:910001")).toMatchObject({
+      title: "Server Accepts Example Birthday Ciphers",
+      affected: ["192.0.2.10:443/tcp (portal.nordlys.example)", "192.0.2.11:8443/tcp"],
+      cvss: "CVSS:3.0/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N",
+      description: "The server accepts ciphers with blocks of 64 bits.\n\nIt was asked with each of them:\n- DES\n- 3DES\n\nOur proxy team knows about it.\n\nPublic exploits are known: Example Exploit Archive.",
+      impact: "Someone in between can recover parts of a long session.",
+      recommendation: "Turn the ciphers off.\nSee the guide.",
+      references: ["https://www.cve.org/CVERecord?id=CVE-2016-2183", "https://vendor.example/advisories/birthday", "https://vendor.example/kb?id=7&lang=en"],
+    });
+    expect(byRule(r, "qualys:910001").evidence[0]!.text).toMatch(/^Severity: 3 of 5\nChanged in Qualys, was 2\nCVSS 3: 7\.5 .*\n\nCIPHER\tKEY-EXCHANGE\tGRADE\n/);
+    expect(r).toMatchObject({ skipped: 2, warnings: ["2 results were left out: “Information gathered” in Qualys. Include informational issues to import them."] });
+  });
+
+  it("says which ones are only potential", async () => {
+    for (const text of [QUALYS.scan, QUALYS.report, QUALYS.csv]) {
+      const r = await read("qualys", text);
+      expect(byRule(r, "qualys:910003")).toMatchObject({ confidence: "tentative", evidence: [{ text: expect.stringContaining("isn't sure about this one") }] });
+      expect(byRule(r, "qualys:910001").confidence).toBeUndefined();
+    }
+  });
+
+  it("gives the same rules for a scan, a report and CSV", async () => {
+    const report = await read("qualys", QUALYS.report);
+    expect(rules(report)).toEqual(["high qualys:910003", "medium qualys:910001"]);
+    expect(report.warnings).toEqual([
+      "1 result was left out: “Information gathered” in Qualys. Include informational issues to import them.",
+      "1 result was left out: fixed or ignored in Qualys.",
+      "1 result was left out: its QID, severity or description is missing.",
+    ]);
+    const csv = await read("qualys", QUALYS.csv);
+    expect(rules(csv)).toEqual(rules(report));
+    expect(byRule(csv, "qualys:910001")).toMatchObject({
+      affected: ["192.0.2.10:443/tcp (portal.nordlys.example)", "192.0.2.11:8443/tcp"],
+      cvss: "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N",
+      description: expect.stringContaining('such as "3DES"'),
+      references: ["https://www.cve.org/CVERecord?id=CVE-2016-2183", "https://vendor.example/kb"],
+    });
+    // Without its Results the file still says what and where.
+    expect(rules(await read("qualys", `IP,QID,Title,Type,Severity\n192.0.2.1,1,One,Vuln,5\nIP,QID,Title,Type,Severity\n192.0.2.2,1,One,Vuln,5\n192.0.2.3,x,One,Vuln,5`))).toEqual(["critical qualys:1"]);
+  });
+
+  it("reads web applications, but not the sensitive content in them", async () => {
+    const r = await read("qualys", QUALYS.was);
+    expect(rules(r)).toEqual(["critical qualys:950001", "high qualys:950002"]);
+    expect(byRule(r, "qualys:950001")).toMatchObject({
+      affected: ["https://shop.kelpie.example/search"],
+      cwe: 79,
+      evidence: [{ caption: "https://shop.kelpie.example/search (q)", text: expect.stringContaining('Payload: "><x>'), request: expect.stringContaining("Cookie: session=[left out]"), response: '<h1>Søk "><x></h1>' }],
+    });
+    expect(byRule(r, "qualys:950002").evidence).toEqual([{ caption: "https://shop.kelpie.example/export", text: expect.stringContaining("wasn't imported") }]);
+    expect(r.warnings).toContain("2 results were left out: fixed or ignored in Qualys.");
+    expect(byRule(await read("qualys", QUALYS.was, true), "qualys:950003").evidence[0]!.text).toBe("Links: 3");
+    // The same in a report on applications.
+    const other = QUALYS.was.replaceAll("WAS_SCAN_REPORT", "WAS_WEBAPP_REPORT").replace("<RESULTS>", "<RESULTS><WEB_APPLICATION><URL>https://shop.kelpie.example/</URL>").replace("</RESULTS>", "</WEB_APPLICATION></RESULTS>");
+    expect(rules(await read("qualys", other))).toEqual(rules(r));
+  });
+
+  it("explains files without results", async () => {
+    await expect(read("qualys", `<HOST_LIST_VM_DETECTION_OUTPUT><RESPONSE/></HOST_LIST_VM_DETECTION_OUTPUT>`)).rejects.toThrow(/only numbers/);
+    await expect(read("qualys", `<SCAN value="x"><ERROR number="1">No such scan</ERROR></SCAN>`)).rejects.toThrow(/No such scan/);
+    await expect(read("qualys", "a,b\n1,2")).rejects.toThrow(/no list of results/);
+    expect((await read("qualys", `<SCAN value="x"><HEADER><KEY value="STATUS">CANCELED</KEY></HEADER></SCAN>`)).warnings).toEqual(["The status of the scan is canceled, so it isn't complete.", "There are no results in this file."]);
+  });
+});
+
+describe("InsightVM", () => {
+  it("puts the hosts of a vulnerability together", async () => {
+    const r = await read("nexpose", NEXPOSE);
+    expect(rules(r)).toEqual(["high nexpose:examplehttpd-cve-2026-10001", "low nexpose:generic-tcp-timestamp", "medium nexpose:tls-example-timing"]);
+    expect(byRule(r, "nexpose:examplehttpd-cve-2026-10001")).toMatchObject({
+      title: "Examplehttpd: Path traversal (CVE-2026-10001)",
+      affected: ["192.0.2.20:443/tcp (files.fjord.example)", "192.0.2.21:8443/tcp"],
+      cvss: "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+      references: ["https://www.cve.org/CVERecord?id=CVE-2026-10001", "https://vendor.example/advisories/10001"],
+    });
+    expect(r).toMatchObject({ skipped: 1, warnings: ["1 result was left out: there is an exception for it in InsightVM."] });
+  });
+
+  it("keeps the order of paragraphs, lists, links and commands", async () => {
+    const { description, recommendation, evidence } = byRule(await read("nexpose", NEXPOSE), "nexpose:examplehttpd-cve-2026-10001");
+    expect(description).toBe("A flaw in how paths are cleaned lets a reader leave the folder > of the site.\n\nAffected are:\n- 1.0\n- 1.2\n\nPublic exploits are known: Examplehttpd path traversal.\n\nAdvisories: DSA-0001");
+    expect(recommendation).toBe("Upgrade to 1.3\n\nDownload it from: the vendor (https://vendor.example/download?a=1&b=<2>)\n- Stop the service.\n- Run:\napt-get update\napt-get install examplehttpd");
+    expect(evidence[0]!.text).toContain("It compared versions and didn't use the weakness.\nSeverity: 8 of 10");
+    expect(evidence[1]!.text).toContain("used the weakness to prove it");
+  });
+
+  it("says which ones are only potential, and explains the older format", async () => {
+    expect(byRule(await read("nexpose", NEXPOSE), "nexpose:tls-example-timing")).toMatchObject({ confidence: "tentative", evidence: [{ text: expect.stringContaining("isn't sure") }] });
+    await expect(read("nexpose", NEXPOSE.replace(/<VulnerabilityDefinitions>[\s\S]*<\/VulnerabilityDefinitions>/, ""))).rejects.toThrow(/XML Export 2\.0/);
+  });
+});
+
+describe("Acunetix", () => {
+  it("groups by the name of the problem", async () => {
+    const r = await read("acunetix", ACUNETIX);
+    expect(rules(r)).toEqual(["high acunetix:sql injection", "medium acunetix:vulnerable javascript library"]);
+    expect(byRule(r, "acunetix:sql injection")).toMatchObject({
+      affected: ["https://shop.kelpie.example/product.php", "https://shop.kelpie.example/cart.php"],
+      cwe: 89,
+      cvss: "CVSS:3.0/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:N",
+      impact: "An attacker can read and change the database.",
+      recommendation: 'Use parameters. Never build a query from text such as "<id>".',
+      references: ["https://owasp.org/www-community/attacks/SQL_Injection"],
+    });
+    expect(byRule(r, "acunetix:vulnerable javascript library")).toMatchObject({ affected: ["https://shop.kelpie.example"], cwe: 1395, references: ["https://www.cve.org/CVERecord?id=CVE-2026-10002"], description: expect.stringContaining("Remove the <script> that") });
+    expect(r).toMatchObject({ skipped: 2, warnings: ["1 informational result was left out: include informational issues to import them.", "1 result was left out: marked as false positive in Acunetix."] });
+  });
+
+  it("keeps the request, without what the scanner was signed in with", async () => {
+    const [first] = byRule(await read("acunetix", ACUNETIX), "acunetix:sql injection").evidence;
+    expect(first).toMatchObject({ caption: "https://shop.kelpie.example/product.php (id)", text: expect.stringContaining("Error message found:\nSyntax error\n  near") });
+    expect(first!.request).toBe("GET /product.php?id=1'%22 HTTP/1.1\nHost: shop.kelpie.example\nCookie: PHPSESSID=[left out]; theme=[left out]\nAuthorization: Basic [left out]");
+    expect(first!.response).toContain("Set-Cookie: PHPSESSID=[left out]; path=/; HttpOnly");
+  });
+});
+
+describe("Invicti", () => {
+  it("reads the files of Netsparker and Invicti Standard", async () => {
+    const r = await read("invicti", NETSPARKER);
+    expect(rules(r)).toEqual(["high invicti:xss", "medium invicti:outofdateexampleframework"]);
+    expect(byRule(r, "invicti:xss")).toMatchObject({
+      title: "Cross-site Scripting",
+      affected: ["https://pay.mossgate.example/login"],
+      cwe: 79,
+      cvss: "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+      impact: "An attacker can:\n- Act as the user.\n- Change the page.",
+      references: ["https://owasp.org/www-community/attacks/xss/", "https://cheatsheetseries.owasp.org/"],
+      evidence: [{ text: "Confirmed by Invicti.\nParameter: next (Querystring)\nIdentified Field Name: next", request: expect.stringContaining("username=ada&password=[left out]") }],
+    });
+    expect(byRule(r, "invicti:outofdateexampleframework")).toMatchObject({ confidence: "tentative", references: ["https://www.cve.org/CVERecord?id=CVE-2026-10003"], evidence: [{ text: "Not confirmed by Invicti (90% sure). Check it by hand." }] });
+    expect(r.warnings).toEqual(["1 result was left out: “Best practice” and “Information” in Invicti. Include informational issues to import them."]);
+    expect(rules(await read("invicti", NETSPARKER.replaceAll("netsparker", "invicti")))).toEqual(rules(r));
+  });
+
+  it("reads Invicti Enterprise, with the same rules", async () => {
+    const r = await read("invicti", INVICTI);
+    expect(rules(r)).toEqual(["high invicti:xss"]);
+    expect(r.issues[0]).toMatchObject({ affected: ["https://pay.mossgate.example/login", "https://pay.mossgate.example/c"], cwe: 79, recommendation: "See the remedy.\n\nEncode output.", evidence: [{ request: expect.stringContaining("GET /login"), response: '<a href=""onload">' }, {}] });
+    expect(r.warnings).toEqual(["2 results were left out: fixed, accepted, ignored or a false positive in Invicti."]);
+  });
+});
+
+describe("Nikto", () => {
+  it("puts what is solved together in one finding", async () => {
+    const r = await read("nikto", NIKTO.json);
+    expect(rules(r)).toEqual(["low nikto:cookie-flags", "low nikto:directory-listing", "low nikto:interesting", "low nikto:security-headers"]);
+    expect(byRule(r, "nikto:security-headers")).toMatchObject({ affected: ["www.brinefox.example:443/", "api.brinefox.example:8443/"], evidence: [{ text: "GET /: Suggested security header missing: content-security-policy." }, {}, {}] });
+    expect(byRule(r, "nikto:interesting").affected).toEqual(["www.brinefox.example:443/backup/", "www.brinefox.example:443/test/"]);
+    expect(r).toMatchObject({ skipped: 1, warnings: ["1 result was left out: for information only. Include informational issues to import them."] });
+    expect(byRule(await read("nikto", NIKTO.json, true), "nikto:information").severity).toBe("info");
+  });
+
+  it("reads XML, and never takes the password along", async () => {
+    const r = await read("nikto", NIKTO.xml);
+    expect(rules(r)).toEqual(["high nikto:default-account", "low nikto:000812", "low nikto:outdated:examplehttpd", "low nikto:security-headers"]);
+    expect(byRule(r, "nikto:default-account").evidence[0]!.text).toBe("GET /manage/: Default account found for 'Example Manager' at (ID 'admin', PW [left out]). Example appliance.");
+    expect(byRule(r, "nikto:000812")).toMatchObject({ title: "Example info script shows settings of the server", affected: ["www.brinefox.example:443/old/info.php"], references: ["https://www.cve.org/CVERecord?id=CVE-2026-10004", "https://vendor.example/info"] });
+  });
+
+  it("reads the broken JSON of version 2.5 with two servers", async () => {
+    const r = await read("nikto", NIKTO.old);
+    expect(byRule(r, "nikto:security-headers").affected).toEqual(["www.brinefox.example:443/", "api.brinefox.example:8443/"]);
+    expect(r.warnings).toEqual([]);
+    const half = await read("nikto", `${NIKTO.old}{"host":"x","vulnerabilities":[`);
+    expect(half).toMatchObject({ issues: r.issues, warnings: [expect.stringContaining("stops halfway")] });
+    await expect(read("nikto", "[]")).rejects.toThrow(/no results of Nikto/);
+  });
+});
+
+describe("Prowler", () => {
+  it("groups the resources of a check, and leaves out what passed", async () => {
+    const r = await read("prowler", PROWLER.json);
+    expect(rules(r)).toEqual(["critical prowler:s3_bucket_example_public_access", "medium prowler:iam_example_password_policy"]);
+    expect(byRule(r, "prowler:s3_bucket_example_public_access")).toMatchObject({
+      title: "Check failed: S3 bucket is not public",
+      affected: ["arn:aws:s3:::nordlys-backup", "arn:aws:s3:::nordlys-web"],
+      description: expect.stringMatching(/^Buckets are checked for public access\./),
+      impact: "Anyone on the internet can read the files.",
+      recommendation: "Turn on Block Public Access for the account.",
+      references: ["https://docs.cloud.example/fix", "https://docs.cloud.example/related", "https://docs.cloud.example/more"],
+      evidence: [{ caption: "2 resources", text: "arn:aws:s3:::nordlys-backup: S3 Bucket nordlys-backup is public.\narn:aws:s3:::nordlys-web: S3 Bucket nordlys-web is public." }],
+    });
+    expect(byRule(r, "prowler:iam_example_password_policy").affected).toEqual(["password_policy, us-east-1, account 123456789012"]);
+    expect(r).toMatchObject({
+      skipped: 3,
+      warnings: ["1 result was left out: muted in Prowler.", "1 informational result was left out: include informational issues to import them.", "1 check was left out: Prowler can't do them, so somebody has to do them by hand."],
+    });
+  });
+
+  it("gives the same for CSV, and for a ZIP with both", async () => {
+    const json = await read("prowler", PROWLER.json);
+    expect(await read("prowler", PROWLER.csv)).toEqual(json);
+    expect(await read("prowler", { "output/scan.ocsf.json": PROWLER.json, "output/scan.csv": PROWLER.csv })).toEqual(json);
+    // Version 3 has other names for the resource.
+    expect(await read("prowler", PROWLER.csv.replace("RESOURCE_UID;RESOURCE_NAME", "RESOURCE_ARN;RESOURCE_ID"))).toEqual(json);
+  });
+
+  it("reads what there is of a scan that was stopped, and refuses other files", async () => {
+    const r = await read("prowler", PROWLER.json.slice(0, 7000));
+    expect(rules(r)).toEqual(["critical prowler:s3_bucket_example_public_access"]);
+    expect(r.warnings[0]).toContain("stops halfway");
+    await expect(read("prowler", "PROVIDER;DESCRIPTION;REQUIREMENTS_ID\naws;x;1")).rejects.toThrow(/compliance folder/);
+    await expect(read("prowler", `[{"a":1}]`)).rejects.toThrow(/no results of Prowler/);
+  });
+});
+
+describe("ScoutSuite", () => {
+  it("names the resources that a rule flagged", async () => {
+    const r = await read("scoutsuite", SCOUTSUITE);
+    expect(rules(r)).toEqual(["high scoutsuite:aws:ec2-instance-with-example-secret", "high scoutsuite:aws:ec2-security-group-opens-example-port", "high scoutsuite:aws:iam-password-policy-example-length", "medium scoutsuite:aws:iam-user-example-keys"]);
+    const ports = byRule(r, "scoutsuite:aws:ec2-security-group-opens-example-port");
+    expect(ports).toMatchObject({
+      title: "Security Group Opens Example Port to All",
+      affected: ["arn:aws:ec2:eu-north-1:123456789012:security-group/sg-1", "build (sg-2), eu-north-1, account 123456789012", expect.stringMatching(/^ec2\.regions\.eu-west-1\.vpcs\.vpc-9\.security_groups\.sg-1\./)],
+      description: expect.stringMatching(/^The port is open to the internet\.\n\nSee the guide\./),
+      references: ["https://docs.cloud.example/ports", "https://docs.cloud.example/groups"],
+      evidence: [{ caption: "3 resources", text: expect.stringContaining("security-group/sg-1: rules.ingress.protocols.TCP.ports.22.cidrs.0.CIDR\n") }],
+    });
+    // A name with dots in it, and a rule about the whole service.
+    expect(byRule(r, "scoutsuite:aws:iam-user-example-keys").affected).toEqual(["arn:aws:iam::123456789012:user/anna.berg@nordlys.example"]);
+    expect(byRule(r, "scoutsuite:aws:iam-password-policy-example-length").affected).toEqual(["iam, account 123456789012"]);
+  });
+
+  it("finds the results in a ZIP with the rest of the report", async () => {
+    const r = await read("scoutsuite", { "scoutsuite-results/scoutsuite_exceptions_x.js": "exceptions =\n{}", "scoutsuite-results/scoutsuite_results_x.js": SCOUTSUITE, "inc/helpers.js": "function a() { return {}; }" });
+    expect(r).toEqual(await read("scoutsuite", SCOUTSUITE));
+    await expect(read("scoutsuite", "exceptions =\n{}")).rejects.toThrow(/no results of ScoutSuite/);
+    await expect(read("scoutsuite", SCOUTSUITE.slice(0, 3000))).rejects.toThrow(/stopped halfway/);
+  });
+});
+
+describe("PingCastle", () => {
+  it("makes a finding of each rule, by its points", async () => {
+    const r = await read("pingcastle", PINGCASTLE);
+    expect(rules(r)).toEqual(["high pingcastle:A-Krbtgt", "low pingcastle:S-NoPreAuth", "medium pingcastle:A-PwdGPO", "medium pingcastle:P-BrandNewRule"]);
+    expect(byRule(r, "pingcastle:S-NoPreAuth")).toMatchObject({
+      title: "Accounts can be attacked without signing in (AS-REP roasting)",
+      affected: ["corp.fjord.example"],
+      cwe: 522,
+      evidence: [{ text: "S-NoPreAuth: Number of accounts which do not require kerberos pre-authentication: 2\nPoints: 5 (stale objects)\n\nName: svc_backup Created: 2016-01-01\nName: svc_<print>" }],
+    });
+    expect(byRule(r, "pingcastle:A-Krbtgt").evidence[0]!.text).toContain("Last change of the Kerberos password: 1460 day(s) ago");
+    // One that came after this plugin.
+    expect(byRule(r, "pingcastle:P-BrandNewRule")).toMatchObject({ title: "Something new was found: 3", recommendation: expect.stringContaining("Look up P-BrandNewRule") });
+    expect(r).toMatchObject({ skipped: 1, warnings: ["1 rule was left out: 0 points, for information only. Include informational issues to import them."] });
+  });
+
+  it("says where passwords are, and not which", async () => {
+    const { evidence } = byRule(await read("pingcastle", PINGCASTLE), "pingcastle:A-PwdGPO");
+    expect(evidence).toEqual([{ caption: "corp.fjord.example", text: expect.stringMatching(/They weren't imported\.\n\nPolicy: Local administrator, user: localadmin$/) }]);
+  });
+
+  it("explains a report without rules, or one that is encrypted", async () => {
+    await expect(read("pingcastle", PINGCASTLE.replace(/<RiskRules>[\s\S]*<\/RiskRules>/, ""))).rejects.toThrow(/--level Full/);
+    await expect(read("pingcastle", "<EncryptedData/>")).rejects.toThrow(/decrypted/);
+    expect((await read("pingcastle", PINGCASTLE.replace(/<RiskRules>[\s\S]*<\/RiskRules>/, "<RiskRules/>"))).issues).toEqual([]);
+  });
+});
+
 describe("every format", () => {
-  const files = [["nmap", NMAP], ["testssl", TESTSSL], ["testssl", PRETTY], ["openvas", OPENVAS]] as const;
+  const files = [
+    ["nmap", NMAP], ["testssl", TESTSSL], ["testssl", PRETTY], ["openvas", OPENVAS],
+    ["qualys", QUALYS.scan], ["qualys", QUALYS.report], ["qualys", QUALYS.csv], ["qualys", QUALYS.was],
+    ["nexpose", NEXPOSE], ["acunetix", ACUNETIX], ["invicti", NETSPARKER], ["invicti", INVICTI],
+    ["nikto", NIKTO.xml], ["nikto", NIKTO.json], ["nikto", NIKTO.old],
+    ["prowler", PROWLER.json], ["prowler", PROWLER.csv], ["scoutsuite", SCOUTSUITE], ["pingcastle", PINGCASTLE],
+  ] as const;
+
+  it("never takes passwords, keys and sessions along", async () => {
+    // Every secret in the example files, as a scanner leaves them there.
+    const secrets = /Demo-\d|AKIAIOSFODNN7EXAMPLE|0123456789abcdef|fedcba9876543210|YWRhOmh1bnRlcjI|ab12cd34|4111111|nordl_ab/;
+    for (const [id, text] of files) expect(JSON.stringify(await read(id, text, true)), id).not.toMatch(secrets);
+  });
+
+  it("has rules that say which scanner they are from, for the newer formats", async () => {
+    for (const [id, text] of files.slice(4)) for (const { rule, title, affected } of (await read(id, text)).issues) {
+      expect(rule.startsWith(`${id}:`)).toBe(true);
+      expect(title).toBeTruthy();
+      expect(affected.length).toBeGreaterThan(0);
+    }
+  });
+
+  it("refuses the files of the others", async () => {
+    for (const { id } of plugin.manifest.importers) for (const [other, text] of files) if (other !== id) await expect(read(id, text), `${other} as ${id}`).rejects.toThrow(/./);
+  });
+
+  it("survives files with the wrong things in them", async () => {
+    for (const [id, text] of files.slice(4)) {
+      // Every element or value empty, and names that JavaScript has of its own.
+      const empty = text.startsWith("<") ? text.replace(/>[^<>]+</g, "><").replace(/<!\[CDATA\[[\s\S]*?\]\]>/g, "") : text.replace(/: ?"[^"\n]*"/g, ': "constructor"');
+      const r = await read(id, empty).catch((e: Error) => e.message);
+      if (typeof r === "string") expect(r).not.toMatch(/undefined|not a function|Cannot read/);
+    }
+  });
 
   it("gives the same rules for the same scan, and for a later one", async () => {
     const places = (r: ImportResultOutput) => r.issues.map((i) => [i.rule, i.group, i.affected]);

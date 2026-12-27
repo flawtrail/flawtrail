@@ -45,6 +45,12 @@ describe("the manifest", () => {
     [{ widgets: [{ id: "a", title: "A" }] }, /./],
     [{ widgets: [{ id: "a", title: "A", about: "A" }, { id: "a", title: "B", about: "B" }] }, /used twice/],
     [{ components: [{ name: "callout", label: "X", template: "<div/>" }] }, /start with tickets-/],
+    [{ report: [{ key: "marks", label: "Marks" }, { key: "marks", label: "Again" }] }, /same key/],
+    [{ report: [{ key: "__proto__", label: "Marks" }] }, /small letter/],
+    [{ settingsCalls: ["save"] }, /Only a screen with the place "settings"/],
+    [{ settingsCalls: ["save"], calls: ["save"], views: [{ id: "a", title: "A", place: "settings" }] }, /in calls too/],
+    [{ importers: [{ id: "a", label: "A", accepts: "A", extensions: [".zip"], archive: true, formats: "format" }] }, /takes a ZIP/],
+    [{ importers: [{ id: "a", label: "A", accepts: "A", extensions: [".csv"], formats: "format" }, { id: "b", label: "B", accepts: "B", extensions: [".csv"], formats: "format" }] }, /used twice/],
     [{ hosts: ["a.example", "b.example"], settings: [{ key: "token", label: "Token", type: "secret" }] }, /which of them/],
     [{ hosts: ["a.example"], settings: [{ key: "token", label: "Token", type: "secret", hosts: ["b.example"] }] }, /to the plugin's hosts/],
   ])("refuses %j", (extra, message) => {

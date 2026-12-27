@@ -246,8 +246,8 @@ test("Flawtrail adds secrets itself, to their own host only", async () => {
     await installFile(
       admin,
       pluginFile(
-        { id, hosts: ["{site}", "{other}"], settings: [{ key: "site", label: "Site", type: "url" }, { key: "other", label: "Other", type: "url" }, { key: "token", label: "Token", type: "secret", hosts: ["{site}"] }, { key: "sign", label: "Signing secret", type: "secret", hosts: [] }], calls: ["go", "signs"], ...screen },
-        `{ calls: { go: async ({ input }, s) => (await s.fetch(input, { auth: { bearer: "token" } })).text, signs: (_, s) => s.secrets.has("sign") } }`,
+        { id, hosts: ["{site}", "{other}"], settings: [{ key: "site", label: "Site", type: "url" }, { key: "other", label: "Other", type: "url" }, { key: "token", label: "Token", type: "secret", hosts: ["{site}"] }, { key: "sign", label: "Signing secret", type: "secret", hosts: [] }], calls: ["go", "signs", "is"], ...screen },
+        `{ calls: { go: async ({ input }, s) => (await s.fetch(input, { auth: { bearer: "token" } })).text, signs: (_, s) => s.secrets.has("sign"), is: ({ input }, s) => s.secrets.matches("sign", input) } }`,
         page,
       ),
     );
@@ -255,6 +255,8 @@ test("Flawtrail adds secrets itself, to their own host only", async () => {
     await save({ settings: { site: "http://localhost:3066", other: "http://127.0.0.1:3066" }, secrets: { token: "s3cret-value", sign: "another-value" } });
     expect((await run(admin, id, { name: "go", input: "http://localhost:3066/a" })).body.value).toBe("you sent Bearer [secret]");
     expect(got).toEqual(["Bearer s3cret-value"]);
+    expect((await run(admin, id, { name: "is", input: "another-value" })).body.value).toBe(true);
+    expect((await run(admin, id, { name: "is", input: "another-valu" })).body.value).toBe(false);
     // An allowed host, but not this secret's.
     expect((await run(admin, id, { name: "go", input: "http://127.0.0.1:3066/a" })).status).toBe(422);
     expect(got).toHaveLength(1);
@@ -561,4 +563,60 @@ test("a plugin's report components are read-only, follow its version and leave w
   }
   // Nothing used it, so it went away with the plugin.
   expect((await library()).some((c) => c.name === `${id}-box`)).toBe(false);
+});
+
+test("what a plugin stores for reports is changed by the team only, and stays as it was delivered", async () => {
+  const id = "e2e-marks";
+  const install = (report: { key: string; label: string }[]) =>
+    installFile(admin, pluginFile({ id, version: `1.0.${report.length}`, permissions: ["read:engagements", "read:findings", "read:drafts"], calls: ["keep", "read"], report, ...screen }, `{ calls: {
+      keep: async ({ input: [method, ...args] }, s) => { try { return (await s.storage[method](...args)) ?? null; } catch (e) { return e.code; } },
+      read: ({ input }, s) => s.storage.get("marks", input),
+    } }`, page));
+  const keep = async (api: APIRequestContext, ...input: unknown[]) => (await run(api, id, { name: "keep", input })).body.value;
+  await install([{ key: "marks", label: "Marks" }]);
+  const { items } = (await (await owner.get("/api/findings?limit=200")).json()) as { items: { id: string; engagement: { id: string; code: string } }[] };
+  const { id: engagement } = await (await admin.post("/api/engagements", { data: { title: "Marks (e2e)", type: "web_app", systemIds: [] } })).json();
+  try {
+    // An owner opens the finding, and still can't write in the report.
+    const theirs = { finding: items[0]!.id };
+    for (const call of [["set", "marks", ["A"], theirs], ["add", "marks", ["A"], theirs], ["delete", "marks", theirs]]) expect(await keep(owner, ...call), String(call[0])).toMatch(/^(forbidden|conflict)$/);
+    expect(await keep(owner, "set", "cache", ["A"], theirs)).toBeNull();
+    expect(await keep(admin, "set", "marks", ["A"])).toBe("invalid");
+
+    await admin.post(`/api/engagements/${engagement}/status`, { data: { status: "active" } });
+    const { id: finding } = await (await admin.post(`/api/engagements/${engagement}/findings`, { data: { title: "Marked (e2e)" } })).json();
+    expect(await keep(admin, "set", "marks", "x".repeat(16_400), { finding })).toBe("limit");
+    expect(await keep(admin, "set", "marks", ["A"], { finding })).toBeNull();
+    expect(await keep(admin, "set", "marks", ["A"], { finding })).toBeNull();
+    expect(await keep(admin, "set", "marks", "Both", { engagement })).toBeNull();
+    expect(await keep(admin, "set", "cache", "only ours", { finding })).toBeNull();
+    const report = async () => (await (await admin.get(`/api/engagements/${engagement}/report?drafts=1`)).json()).data as { plugins?: object; findings: { id: string; plugins?: object }[] };
+    const live = await report();
+    expect(live.plugins).toEqual({ [id]: { marks: "Both" } });
+    expect(live.findings.find((f) => f.id === finding)!.plugins).toEqual({ [id]: { marks: ["A"] } });
+
+    // Once for what changed, and not again for the same.
+    const { items: log } = (await (await admin.get(`/api/engagements/${engagement}/activity`)).json()) as { items: { action: string; metadata: Record<string, unknown> }[] };
+    expect(log.filter((a) => a.action === "changed_plugin_report").map((a) => a.metadata)).toEqual([expect.objectContaining({ plugin: id, used: "Marks" }), expect.objectContaining({ plugin: id, used: "Marks", title: "Marked (e2e)" })]);
+
+    // What was delivered keeps what it had.
+    for (const to of ["in_review", "ready"]) expect((await admin.post(`/api/findings/${finding}/transition`, { data: { to } })).ok()).toBe(true);
+    const { version } = await (await admin.post(`/api/engagements/${engagement}/deliver`, { data: { force: true } })).json();
+    expect(await keep(admin, "set", "marks", ["A", "B"], { finding })).toBeNull();
+    const delivered = async () => JSON.stringify((await (await admin.get(`/api/print/${engagement}?v=${version}`)).json()).data);
+    expect(await delivered()).toContain(`"marks":["A"]`);
+
+    // A version that no longer says so has nothing in reports, and an engagement kept away from plugins neither.
+    await admin.patch(`/api/engagements/${engagement}`, { data: { pluginsExcluded: true } });
+    expect((await report()).plugins).toBeUndefined();
+    await admin.patch(`/api/engagements/${engagement}`, { data: { pluginsExcluded: false } });
+    await install([]);
+    expect((await report()).findings.find((f) => f.id === finding)!.plugins).toBeUndefined();
+    await remove(admin, id);
+    expect(await delivered()).toContain(`"marks":["A"]`);
+  } finally {
+    await remove(admin, id);
+    // What was delivered can only be closed.
+    await admin.post(`/api/engagements/${engagement}/status`, { data: { status: "closed" } });
+  }
 });

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<invicti-enterprise generated="02/03/2026 09:00 AM">
+  <target><scan-id>0a0a</scan-id><url>https://pay.mossgate.example/</url><initiated>02/03/2026 08:00 AM</initiated><duration>00:30:00</duration></target>
+  <vulnerabilities>
+    <vulnerability>
+      <LookupId>1b1b</LookupId>
+      <url>https://pay.mossgate.example/login?next=%22onload</url>
+      <type>Xss</type>
+      <name>Cross-site Scripting</name>
+      <severity>High</severity>
+      <certainty>100</certainty>
+      <confirmed>True</confirmed>
+      <state>Present</state>
+      <classification><owasp>A3</owasp><cwe>79</cwe><cvss><score><type>Base</type><value>9.3</value></score><vector>CVSS:3.0/AV:N/AC:L/PR:N/UI:R/S:C/C:H/I:H/A:N</vector></cvss></classification>
+      <http-request><method>GET</method><content><![CDATA[GET /login?next=%22onload HTTP/1.1
+Host: pay.mossgate.example]]></content></http-request>
+      <http-response><status-code>200</status-code><content><![CDATA[<a href=""onload">]]></content></http-response>
+      <extra-information><info name="Identified Field Name" value="next" /></extra-information>
+      <description><![CDATA[<p>Input is written into the page.</p>]]></description>
+      <impact><![CDATA[<p>Act as the user.</p>]]></impact>
+      <remedial-actions><![CDATA[<p>See the remedy.</p>]]></remedial-actions>
+      <remedial-procedure><![CDATA[<p>Encode output.</p>]]></remedial-procedure>
+      <external-references><![CDATA[<a href="https://owasp.org/www-community/attacks/xss/">OWASP</a>]]></external-references>
+    </vulnerability>
+    <vulnerability><url>https://pay.mossgate.example/a</url><type>Xss</type><name>Cross-site Scripting</name><severity>High</severity><confirmed>True</confirmed><state>Fixed (Confirmed)</state></vulnerability>
+    <vulnerability><url>https://pay.mossgate.example/b</url><type>Xss</type><name>Cross-site Scripting</name><severity>High</severity><confirmed>True</confirmed><state>Accepted Risk</state></vulnerability>
+    <vulnerability><url>https://pay.mossgate.example/c</url><type>Xss</type><name>Cross-site Scripting</name><severity>High</severity><confirmed>True</confirmed><state>Fixed (Unconfirmed)</state></vulnerability>
+  </vulnerabilities>
+</invicti-enterprise>

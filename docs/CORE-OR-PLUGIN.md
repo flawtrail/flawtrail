@@ -59,12 +59,14 @@ takes something away from people, so when in doubt start with a plugin.
 | HackerOne and Bugcrowd reports | One product each. The inbox they arrive in is core |
 | Bug bounty for hunters | Only some hunt. The engagement, the findings and the discussion are core, the way to the platforms isn't |
 | CVE lookup | Contacts outside services; many teams are not allowed to |
-| Nmap, OpenVAS, testssl.sh, BloodHound and other scanners | One format each |
+| Nmap, OpenVAS, Qualys, Prowler, PingCastle, BloodHound and other scanners | One format each |
+| CSV files that an organisation describes itself | Their own formats. Recognising them at an import is core, so any plugin can offer it |
 | A planning view over all engagements | Many teams plan somewhere else. The dates, the team and the window to change them are core, the picture of them isn't |
 | Time away from an HR system or a calendar | One product each. The dates end up in the core |
 | Markdown and other export formats | A format, and not everyone wants findings to leave |
 | Hash identifier, decoder, JWT reader | Handy, not needed |
-| DefectDojo, ATT&CK mapping, calendars | One product or method each |
+| MITRE ATT&CK techniques on findings and in the report | One method. Not every test uses it, and the list has its own versions |
+| DefectDojo, calendars | One product each |
 | Moving from another reporting tool | Used once |
 
 ## What follows from it

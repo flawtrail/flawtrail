@@ -11,6 +11,8 @@ const body = z.object({
   name: z.string().max(40),
   engagementId: id,
   findingId: id,
+  /** It comes from one of the plugin's screens in Settings. */
+  settings: z.boolean().optional(),
   /** What the plugin's own screen sends. */
   input: z.json().optional(),
 });
@@ -43,8 +45,9 @@ export default defineEventHandler(async (event) => {
   }
 
   if (b.kind === "call") {
-    const screen = m.views.some((v) => v.place === (where ?? "sidebar") && isFor(v.audience, place));
-    if (!screen || !m.calls.includes(b.name)) notFound("That screen");
+    if (b.settings && !can(user, "plugins.manage")) deny("Your role doesn't allow managing plugins.");
+    const screen = b.settings ? !where && m.views.some((v) => v.place === "settings") : m.views.some((v) => v.place === (where ?? "sidebar") && isFor(v.audience, place));
+    if (!screen || !(m.calls.includes(b.name) || (b.settings && m.settingsCalls.includes(b.name)))) notFound("That screen");
     return { value: (await runPlugin(plugin, { ...start, kind: "call", input: { ...start.input, input: b.input ?? null } }).catch((e) => pluginHttpError(plugin, e))) ?? null };
   }
 

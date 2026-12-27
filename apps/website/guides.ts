@@ -32,6 +32,7 @@ export const GUIDES: { title: string; guides: Guide[] }[] = [
       { file: "docs/AGENTS.md", label: "Connect an AI agent", icon: "bot", logo: "simple-icons:modelcontextprotocol", says: "Let an agent hand in findings over MCP or REST, with a token that can do nothing more." },
       { file: "docs/MARKDOWN-FINDINGS.md", label: "Findings as Markdown", icon: "file-down", logo: "simple-icons:markdown", says: "Write findings as Markdown files with pictures, bring them in, and take them out again." },
       { file: "docs/IMPORTING.md", label: "Move from SysReptor or Ghostwriter", icon: "file-input", says: "Bring findings and finding templates along, with their pictures." },
+      { file: "docs/ACTIVITY-LOG.md", label: "The activity log", icon: "scroll-text", says: "Who ran what, from where and when, and an answer when a customer asks whether an alert was you." },
       { file: "docs/WEBHOOKS.md", label: "Webhooks", icon: "webhook", says: "Signed messages to your own systems when something happens to a finding or a report." },
     ],
   },

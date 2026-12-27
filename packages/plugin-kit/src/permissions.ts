@@ -56,6 +56,7 @@ export const PLUGIN_METHODS = {
   "requests.list": [],
   "schedules.start": [],
   "secrets.has": [],
+  "secrets.matches": [],
   "secrets.sign": [],
   "secrets.verify": [],
   // What the person chose to import, and nothing else.

@@ -1,0 +1,67 @@
+{
+  "id": "attack",
+  "name": "MITRE ATT&CK",
+  "version": "1.0.0",
+  "api": 1,
+  "minFlawtrail": "0.1.0-beta.12",
+  "description": "Puts MITRE ATT&CK techniques on findings and shows what a test covers, in Flawtrail and in the report.",
+  "publisher": "Flawtrail",
+  "license": "MIT",
+  "source": "https://github.com/flawtrail/flawtrail/tree/main/plugins/attack",
+  "icon": "grid-3x3",
+  "category": "intelligence",
+  "permissions": ["read:engagements", "read:findings", "read:drafts"],
+  "panels": [{ "id": "techniques", "title": "ATT&CK techniques", "icon": "grid-3x3", "place": "finding", "audience": "everyone" }],
+  "views": [
+    { "id": "techniques", "title": "ATT&CK techniques", "icon": "grid-3x3", "place": "finding", "audience": "team" },
+    { "id": "matrix", "title": "ATT&CK", "icon": "grid-3x3", "place": "engagement", "audience": "everyone" }
+  ],
+  "calls": ["show", "change", "overview", "layer"],
+  "exporters": [{ "id": "navigator", "label": "Export as ATT&CK Navigator layer", "description": "A JSON file with the techniques and how many findings are behind each, to open in MITRE's Navigator.", "icon": "grid-3x3" }],
+  "report": [{ "key": "techniques", "label": "ATT&CK techniques" }],
+  "components": [
+    {
+      "name": "attack-matrix",
+      "label": "ATT&CK overview",
+      "description": "The tactics that the findings cover, with their techniques and how many findings are behind each.",
+      "icon": "grid-3x3",
+      "args": []
+    },
+    {
+      "name": "attack-techniques",
+      "label": "ATT&CK techniques",
+      "description": "A table of MITRE ATT&CK techniques with their tactics and the findings behind each.",
+      "icon": "table-2",
+      "args": []
+    }
+  ],
+  "tools": [
+    {
+      "id": "read_finding",
+      "title": "Read the ATT&CK techniques of a finding",
+      "description": "The MITRE ATT&CK techniques that a finding has, and suggestions from its CWE and text with what each comes from. A suggestion is a rule of thumb: check that it fits before you use it.",
+      "level": "read",
+      "input": [{ "key": "finding", "label": "Finding", "type": "finding", "description": "The finding to read." }]
+    },
+    {
+      "id": "search_techniques",
+      "title": "Search ATT&CK techniques",
+      "description": "Finds techniques and sub-techniques of MITRE ATT&CK for Enterprise by number, name or words in their description, at most 25. Use it to get the right number: names and numbers change between versions of ATT&CK, so don't write one from memory.",
+      "level": "read",
+      "input": [
+        { "key": "words", "label": "Words", "type": "text", "max": 100, "optional": true, "description": "All of them have to be in the number, the name or the description, such as password spraying or T1110." },
+        { "key": "tactic", "label": "Tactic", "type": "choice", "optional": true, "description": "Only techniques of this tactic.", "options": ["Reconnaissance", "Resource Development", "Initial Access", "Execution", "Persistence", "Privilege Escalation", "Stealth", "Defense Impairment", "Credential Access", "Discovery", "Lateral Movement", "Collection", "Command and Control", "Exfiltration", "Impact"] }
+      ]
+    },
+    {
+      "id": "set_techniques",
+      "title": "Put ATT&CK techniques on a finding",
+      "description": "Sets which MITRE ATT&CK techniques a finding has. The list takes the place of the one it had, so read that first and keep what a person chose. Choose what an attacker would use this very finding for, one to three as a rule, and a sub-technique when it fits better than its parent. It works for findings you submitted and ones in triage, until somebody has checked them. The report shows them.",
+      "level": "write",
+      "input": [
+        { "key": "finding", "label": "Finding", "type": "finding", "description": "The finding to change." },
+        { "key": "techniques", "label": "Techniques", "type": "list", "max": 20, "optional": true, "description": "The numbers, such as T1190 or T1110.003. An empty list takes all of them off." }
+      ]
+    }
+  ]
+}

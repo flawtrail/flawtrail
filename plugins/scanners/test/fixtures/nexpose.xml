@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<NexposeReport version="2.0">
+<scans><scan id="41" name="Fjord office" startTime="20260302T080000000" endTime="20260302T090000000" status="finished"/></scans>
+<nodes>
+<node address="192.0.2.20" status="alive" device-id="7" site-name="Fjord office" risk-score="812.0">
+<names><name>files.fjord.example</name></names>
+<fingerprints><os certainty="1.00" vendor="Example" family="Linux" product="Linux"/></fingerprints>
+<tests>
+<test id="generic-tcp-timestamp" status="vulnerable-exploited" key="" scan-id="41" vulnerable-since="20260101T080000000" pci-compliance-status="pass"><Paragraph><Paragraph>Able to determine system boot time.</Paragraph></Paragraph></test>
+<test id="linuxrpm-example-2026-0001" status="not-vulnerable" scan-id="41"><Paragraph>Not installed.</Paragraph></test>
+</tests>
+<endpoints>
+<endpoint protocol="tcp" port="443" status="open">
+<services><service name="HTTPS">
+<fingerprints><fingerprint certainty="0.90" product="Examplehttpd" version="1.2"/></fingerprints>
+<tests>
+<test id="examplehttpd-cve-2026-10001" key="/opt/examplehttpd" status="vulnerable-version" scan-id="41" vulnerable-since="20260101T080000000" pci-compliance-status="fail">
+<Paragraph>
+<UnorderedList>
+<ListItem>Running HTTPS service</ListItem>
+<ListItem>Product Examplehttpd exists -- Examplehttpd 1.2</ListItem></UnorderedList></Paragraph></test>
+<test id="tls-example-timing" status="vulnerable-potential" scan-id="41"><Paragraph>Answers differ by 3 ms.</Paragraph></test>
+<test id="tls-example-accepted" status="exception-vulnerable-exploited" scan-id="41"><Paragraph>Accepted until June.</Paragraph></test>
+</tests></service></services>
+</endpoint>
+</endpoints>
+</node>
+<node address="192.0.2.21" status="alive" device-id="8" site-name="Fjord office">
+<endpoints><endpoint protocol="tcp" port="8443" status="open"><services><service name="HTTPS"><tests>
+<test id="EXAMPLEHTTPD-cve-2026-10001" status="vulnerable-exploited" scan-id="41"><Paragraph>Ran a harmless command:<Paragraph preformat="true">uid=33(www)
+  gid=33(www)</Paragraph></Paragraph></test>
+</tests></service></services></endpoint></endpoints>
+</node>
+</nodes>
+<VulnerabilityDefinitions>
+<vulnerability id="examplehttpd-cve-2026-10001" title="Examplehttpd: Path traversal (CVE-2026-10001)" severity="8" pciSeverity="4" cvssScore="7.5" cvssVector="(AV:N/AC:L/Au:N/C:P/I:P/A:P)" cvssV3Vector="CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H" published="20260110T000000000" added="20260112T000000000" modified="20260201T000000000" riskScore="640.1">
+<malware></malware>
+<exploits><exploit id="31337" title="Examplehttpd path traversal" type="exploitdb" link="https://exploits.example/31337" skillLevel="Novice"/></exploits>
+<description><ContainerBlockElement><Paragraph>
+  A flaw in how
+  paths are cleaned lets a reader leave the folder &gt; of the site.</Paragraph><Paragraph>Affected are:</Paragraph><UnorderedList><ListItem><Paragraph>1.0</Paragraph></ListItem><ListItem>1.2</ListItem></UnorderedList></ContainerBlockElement></description>
+<references><reference source="CVE">CVE-2026-10001</reference><reference source="URL">https://vendor.example/advisories/10001</reference><reference source="DEBIAN">DSA-0001</reference><reference source="BID">1</reference></references>
+<tags><tag>Web</tag></tags>
+<solution><ContainerBlockElement><Paragraph>Upgrade to 1.3</Paragraph><Paragraph>Download it from: <URLLink LinkURL="https://vendor.example/download?a=1&amp;b=&lt;2>" LinkTitle="the vendor"/></Paragraph><OrderedList><ListItem>Stop the service. </ListItem><ListItem>Run: <Paragraph preformat="true">apt-get update
+apt-get install examplehttpd</Paragraph></ListItem></OrderedList></ContainerBlockElement></solution>
+</vulnerability>
+<vulnerability id="generic-tcp-timestamp" title="TCP timestamp response" severity="1" pciSeverity="1" cvssScore="0.0" cvssVector="(AV:N/AC:L/Au:N/C:N/I:N/A:N)" riskScore="0.0"><description><ContainerBlockElement><Paragraph>The host answers with a timestamp.</Paragraph></ContainerBlockElement></description><references/><solution><ContainerBlockElement><Paragraph>Turn timestamps off.</Paragraph></ContainerBlockElement></solution></vulnerability>
+<vulnerability id="tls-example-timing" title="TLS timing difference" severity="4" cvssScore="4.3" cvssVector="(AV:N/AC:M/Au:N/C:P/I:N/A:N)"><description><ContainerBlockElement><Paragraph>Answers take different time.</Paragraph></ContainerBlockElement></description><solution><ContainerBlockElement><Paragraph>Upgrade.</Paragraph></ContainerBlockElement></solution></vulnerability>
+<vulnerability id="tls-example-accepted" title="Accepted one" severity="10" cvssScore="10.0"><description/><solution/></vulnerability>
+</VulnerabilityDefinitions>
+</NexposeReport>

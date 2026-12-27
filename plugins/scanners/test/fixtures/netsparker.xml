@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<?xml-stylesheet href="vulnerabilities-list.xsl" type="text/xsl" ?>
+<netsparker generated="02/03/2026 09:00:00">
+  <target><url>https://pay.mossgate.example/</url><scantime>1804</scantime></target>
+  <vulnerability confirmed="True">
+    <url>https://pay.mossgate.example/login?next=%22onload</url>
+    <type>Xss</type>
+    <severity>High</severity>
+    <certainty>100</certainty>
+    <vulnerableparametertype>Querystring</vulnerableparametertype>
+    <vulnerableparameter>next</vulnerableparameter>
+    <vulnerableparametervalue>"onload</vulnerableparametervalue>
+    <rawrequest><![CDATA[POST /login?next=%22onload HTTP/1.1
+Host: pay.mossgate.example
+
+username=ada&password=Sommer-Demo-2]]></rawrequest>
+    <rawresponse><![CDATA[HTTP/1.1 200 OK
+
+<a href=""onload">]]></rawresponse>
+    <extrainformation><info name="Identified Field Name"><![CDATA[next]]></info></extrainformation>
+    <classification><OWASP2021>A03</OWASP2021><WASC>8</WASC><CWE>79</CWE><CVSS><vector>CVSS:3.0/AV:N/AC:L/PR:N/UI:R/S:C/C:H/I:H/A:N</vector><score><type>Base</type><value>9.3</value></score></CVSS><CVSS31><vector>CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N/E:H/RL:O/RC:C</vector></CVSS31></classification>
+    <title>Cross-site Scripting</title>
+    <description><![CDATA[<p>Input is written into the page.</p>]]></description>
+    <impact><![CDATA[<div>An attacker can:<ul><li>Act as the user.</li><li>Change the page.</li></ul></div>]]></impact>
+    <actionsToTake><![CDATA[<ol><li>See the remedy.</li></ol>]]></actionsToTake>
+    <remedy><![CDATA[<div>Encode output.</div>]]></remedy>
+    <externalReferences><![CDATA[<div><ul><li><a href='https://owasp.org/www-community/attacks/xss/'>OWASP</a></li></ul></div>]]></externalReferences>
+    <remedyReferences><![CDATA[<a href="https://cheatsheetseries.owasp.org/">Cheat sheets</a>]]></remedyReferences>
+  </vulnerability>
+  <vulnerability confirmed="False">
+    <url>https://pay.mossgate.example/</url>
+    <type>OutOfDateExampleFramework</type>
+    <severity>Medium</severity>
+    <certainty>90</certainty>
+    <title>Out-of-date Version (Example Framework)</title>
+    <description><![CDATA[<p>An old version is in use.</p>]]></description>
+    <knownvulnerabilities><knownvulnerability><severity>High</severity><title><![CDATA[Remote code execution, CVE-2026-10003]]></title><references>CVE-2026-10003</references></knownvulnerability></knownvulnerabilities>
+  </vulnerability>
+  <vulnerability confirmed="True">
+    <url>https://pay.mossgate.example/</url>
+    <type>MissingExampleHeader</type>
+    <severity>Best Practice</severity>
+    <title>Example header missing</title>
+  </vulnerability>
+</netsparker>

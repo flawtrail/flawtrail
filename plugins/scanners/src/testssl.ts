@@ -1,4 +1,5 @@
 import { type About, cveLinks, type Importer, Issues, oneLine, type Severity, were, worst } from "./issues.ts";
+import { isObject, type Json, str } from "./json.ts";
 
 // testssl.sh JSON: the flat list (--jsonfile) and the structured file
 // (--jsonfile-pretty). It reports every single check, so one server easily has
@@ -75,10 +76,6 @@ export const testssl: Importer = ({ text, includeInformational }) => {
 };
 
 // ── Reading ──
-
-type Json = Record<string, unknown>;
-const isObject = (v: unknown): v is Json => !!v && typeof v === "object" && !Array.isArray(v);
-const str = (v: unknown) => (typeof v === "string" ? v : typeof v === "number" ? String(v) : "");
 
 function read(text: string, issues: Issues): { rows: Row[]; broken: number } {
   const rows: Row[] = [];

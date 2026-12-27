@@ -3,6 +3,7 @@
 // can't leak into templates by accident.
 import { REPORT_STATUS_META, type ReportData } from "@flawtrail/core";
 import type { RenderContext } from "../context";
+import { findingAnchor } from "../components/report";
 
 export type TemplateScope = Record<string, unknown>;
 
@@ -30,7 +31,8 @@ function plain(v: unknown, depth = 0): unknown {
 /**
  * The engagement's data for templates. Findings carry their classification
  * and status but not their write-ups or evidence (templates summarise; the
- * built-in finding component prints findings in full).
+ * built-in finding component prints findings in full), and what plugins stored
+ * with them for reports to show.
  */
 export function reportScope(r: ReportData): Record<string, unknown> {
   return plain({
@@ -39,10 +41,12 @@ export function reportScope(r: ReportData): Record<string, unknown> {
     systems: r.systems.map((s) => ({ ...s })),
     scope: r.scope.map((s) => ({ ...s })),
     sla: { ...r.sla },
+    plugins: r.plugins ?? {},
     findings: r.findings.map((f) => ({
       ref: f.ref,
       number: f.number,
       title: f.title,
+      href: `#${findingAnchor(f)}`,
       severity: f.severity,
       cvssScore: f.cvss?.score ?? null,
       cvssVector: f.cvss?.vector ?? "",
@@ -53,6 +57,7 @@ export function reportScope(r: ReportData): Record<string, unknown> {
       status: f.status ?? null,
       retest: f.retest?.result ?? null,
       fields: Object.fromEntries((f.fields ?? []).map((x) => [x.key, x.text])),
+      plugins: f.plugins ?? {},
     })),
     attackPaths: r.attackPaths.map((a) => ({
       title: a.title,

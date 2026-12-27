@@ -97,6 +97,7 @@ export const toolPlace = (tool: Pick<PluginTool, "input">, input: ToolInput): { 
   return { findingId: of("finding"), engagementId: of("engagement") };
 };
 
+const STORES = new Set<PluginMethod>(["storage.set", "storage.add", "storage.delete"]);
 /** Calls that change something in Flawtrail. What a plugin keeps for itself isn't among them. */
 const CHANGES = new Set<PluginMethod>(["engagements.create", "people.syncAway", "findings.update", "findings.requestRetest", "comments.add", "notes.add", "triage.add", "triage.accept", "inbox.add", "templates.add"]);
 
@@ -104,11 +105,12 @@ const CHANGES = new Set<PluginMethod>(["engagements.create", "people.syncAway", 
  * Why a call isn't allowed at this level, or null. A tool that reads changes
  * nothing. One that writes changes only what is in Flawtrail: outside, both can
  * just fetch. A tool that asks first runs once a person has said yes, so
- * nothing is kept from it here.
+ * nothing is kept from it here. `forReports`: the keys in its storage that reports show.
  */
-export function refusedAt(level: ToolLevel | undefined, method: PluginMethod, args: unknown): string | null {
+export function refusedAt(level: ToolLevel | undefined, method: PluginMethod, args: unknown, forReports: readonly string[] = []): string | null {
   if (!level || level === "ask") return null;
-  if (level === "read" && CHANGES.has(method)) return `This tool only reads, so it can't use ${method}. Give it the level "write" in plugin.json.`;
+  const inReport = STORES.has(method) && Array.isArray(args) && forReports.includes(args[0]);
+  if (level === "read" && (CHANGES.has(method) || inReport)) return `This tool only reads, so it can't use ${method}. Give it the level "write" in plugin.json.`;
   if (method !== "http.fetch") return null;
   const how = (Array.isArray(args) ? (args[1] as { method?: unknown } | null)?.method : undefined) ?? "GET";
   return how === "GET" ? null : `This tool may only fetch with GET, so it can't send a ${String(how).slice(0, 10)}. Give it the level "ask" in plugin.json, and a person says yes first.`;

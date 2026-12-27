@@ -71,8 +71,9 @@ page:
   administrator allowed for that exact version ([guide](docs/PLUGINS.md)). With
   the ones for HackerOne and Bugcrowd, accepted bug bounty reports arrive in the
   inbox, and the finding shows where its report stands. If you hunt yourself, the Bug
-  bounty plugin follows your own reports. Jira and GitHub issues keep step with the
-  fix, and a finding can show the code and the pull request it is about.
+  bounty plugin follows your own reports. Tickets in Jira, Azure DevOps, ServiceNow
+  and GitHub keep step with the fix, and a finding can show the code and the pull
+  request it is about, or its MITRE ATT&CK techniques.
 - **Around the work**: spelling and grammar checks while writing, passkeys, a
   second step for passwords, encrypted uploads, email about what waits for you,
   signed webhooks, search that knows synonyms, and a status page.
@@ -368,8 +369,8 @@ belongs in Flawtrail and what in a plugin, and
 
 - A new version stops the app for a moment, also with
   [several web servers](docs/OPERATIONS.md#several-web-servers).
-- Ticket systems: Jira and GitHub Issues, through their plugins. For others the
-  ticket on a finding is a reference typed by the owner.
+- Ticket systems: Jira, Azure DevOps, ServiceNow and GitHub Issues, through their
+  plugins. For others the ticket on a finding is a reference typed by the owner.
 - Uploaded files are encrypted, the database isn't: use an encrypted disk or a
   managed database with encryption. `SECRETS_KEY` can't be changed without losing
   the files.

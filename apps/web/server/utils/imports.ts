@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { scoreCvss } from "@flawtrail/core";
 import { IMPORT_LIMITS, IMPORT_TOOLS, IMPORT_TOOL_META, ImportError, detectImportTool, parseScan, type ImportTool, type ImportedIssue } from "@flawtrail/core/imports";
 import type { Prisma } from "@flawtrail/db";
+import { decodeText } from "@flawtrail/plugin-kit";
 import type { ActivityInput } from "./activity";
 import type { SessionUser } from "./auth";
 import { cleanCwe, httpUrls, importedNarrative, mergeAffectedLists } from "./agent-tools";
@@ -39,12 +40,8 @@ export interface ImportOutcome {
   audit: Omit<ActivityInput, "actor">;
 }
 
-/** Upload bytes as text: UTF-8 (BOM dropped) or UTF-16 with a BOM. */
-export function decodeScanText(buf: Uint8Array): string {
-  if (buf[0] === 0xff && buf[1] === 0xfe) return new TextDecoder("utf-16le").decode(buf.subarray(2));
-  if (buf[0] === 0xfe && buf[1] === 0xff) return new TextDecoder("utf-16be").decode(buf.subarray(2));
-  return new TextDecoder("utf-8").decode(buf).replace(/^﻿/, "");
-}
+/** Upload bytes as text, whatever the program that made them writes. */
+export const decodeScanText = (buf: Uint8Array): string => decodeText(buf);
 
 export function isImportTool(v: unknown): v is ImportTool {
   return typeof v === "string" && (IMPORT_TOOLS as readonly string[]).includes(v);

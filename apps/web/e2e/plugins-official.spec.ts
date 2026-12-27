@@ -24,7 +24,7 @@ test.beforeAll(async ({ playwright }) => {
 });
 test.afterAll(() => admin.dispose());
 
-const ids = ["bloodhound", "bugcrowd", "cve-lookup", "example", "github", "github-issues", "hackerone", "jira", "markdown-export", "planner", "scanners", "slack", "teams", "toolbox"];
+const ids = ["azure-devops", "bloodhound", "bugcrowd", "cve-lookup", "example", "github", "github-issues", "hackerone", "jira", "markdown-export", "planner", "scanners", "servicenow", "slack", "teams", "toolbox"];
 
 test("every official plugin can be looked at and installed", async () => {
   const { available } = await (await admin.get("/api/plugins")).json();
@@ -41,7 +41,7 @@ test("scan files from the scanners plugin land in triage, once", async () => {
   await installBundled(admin, "scanners");
   const made: string[] = [];
   try {
-    for (const [name, tag] of [["nmap.xml", "nmap"], ["testssl.json", "testssl"], ["openvas.xml", "openvas"]] as const) {
+    for (const [name, tag] of [["nmap.xml", "nmap"], ["testssl.json", "testssl"], ["openvas.xml", "openvas"], ["qualys.csv", "qualys"], ["nexpose.xml", "nexpose"], ["acunetix.xml", "acunetix"], ["netsparker.xml", "invicti"], ["nikto.json", "nikto"], ["prowler.ocsf.json", "prowler"], ["scoutsuite_results_aws-123456789012.js", "scoutsuite"], ["pingcastle.xml", "pingcastle"]] as const) {
       const send = async () => {
         const r = await admin.post(`/api/engagements/${engagement}/imports`, { multipart: { file: { name, mimeType: "application/octet-stream", buffer: fixture(name) } } });
         expect(r.ok(), await r.text()).toBe(true);

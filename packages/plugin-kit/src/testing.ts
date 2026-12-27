@@ -1,6 +1,8 @@
 import { createHmac } from "node:crypto";
 import type { AwayRecord, EngagementDetail, EvidenceItem, FindingDetail, InboxReport, PersonRecord, SystemRecord, TimeAway, ToolRequest } from "./api.ts";
 import { buildPlugin } from "./build.ts";
+import { formatKeys, formatProblem, MAX_FORMATS } from "./formats.ts";
+import { REPORT_VALUE_MAX } from "./manifest.ts";
 import { readPackage } from "./package.ts";
 import { isPluginMethod, missingPermissions } from "./permissions.ts";
 import { actionResult, inboxInput, PLUGIN_RESULTS, type PluginIssue, type PluginReport, type PluginRunKind } from "./results.ts";
@@ -31,7 +33,8 @@ export interface TestOptions {
   settings?: Record<string, unknown>;
   secrets?: Record<string, string>;
   /** Who started it; null for Flawtrail itself (the default), which starts events, schedules and incoming calls in any case. */
-  person?: { id: string; name: string; agent?: boolean; canPlan?: boolean } | null;
+  person?: { id: string; name: string; agent?: boolean; canPlan?: boolean; managesPlugins?: boolean } | null;
+  /** `canEdit`: the person may change it, and with it what reports show. */
   findings?: (Partial<FindingDetail> & { id: string })[];
   engagements?: (Partial<EngagementDetail> & { id: string })[];
   people?: (Partial<PersonRecord> & { id: string })[];
@@ -123,6 +126,27 @@ export async function testPlugin(folder: string, options: TestOptions = {}) {
   const store = (key: string, value: unknown, o: { finding?: string; engagement?: string; ttl?: number } = {}) =>
     void seen.storage.set(place(key, o), { key, value, finding: o.finding ?? null, engagement: o.engagement ?? null, until: o.ttl ? Date.now() + o.ttl * 1000 : Infinity });
   const place = (key: unknown, s: { finding?: string; engagement?: string } = {}) => `${s.finding ?? ""}|${s.engagement ?? ""}|${String(key)}`;
+  const forReports = manifest.report.map((r) => r.key);
+  /** Like Flawtrail: only whoever may write there changes what reports show. */
+  const reportable = (person: TestOptions["person"], key: string, value: unknown, o: { finding?: string; engagement?: string } | null = {}) => {
+    if (isFormat(key)) return formatting(person, key, value, o);
+    if (!forReports.includes(key)) return;
+    if (!o?.finding && !o?.engagement) throw refuse(`Reports show "${key}", so store it with a finding or an engagement.`, "invalid");
+    if (JSON.stringify(value).length > REPORT_VALUE_MAX) throw refuse(`What reports show can be at most ${REPORT_VALUE_MAX / 1024} kB.`, "limit");
+    const f = o.finding ? mayRead(one(findings, o.finding, "That finding")) : null;
+    const e = engagements.get(f?.engagement.id ?? o.engagement!);
+    if (e) openEngagement(e.id);
+    if (f && person && !f.canEdit) throw refuse("Only the engagement's testers can change this.", "forbidden");
+  };
+  const isFormat = (key: string) => formatKeys(manifest).some((start) => key.startsWith(start));
+  /** Like Flawtrail: whoever manages plugins changes the formats that everybody imports with. */
+  const formatting = (person: TestOptions["person"], key: string, value: unknown, o: { finding?: string; engagement?: string } | null = {}) => {
+    if (o?.finding || o?.engagement) throw refuse("A format is for everyone, so store it without a finding or an engagement.", "invalid");
+    if (person && !person.managesPlugins) throw refuse("Only people who manage plugins can change this.", "forbidden");
+    const problem = value === null ? "" : formatProblem(key, value);
+    if (problem) throw refuse(problem, "invalid");
+    if (value !== null && !seen.storage.has(place(key)) && [...seen.storage.values()].filter((s) => isFormat(s.key)).length >= MAX_FORMATS) throw refuse(`A plugin can have ${MAX_FORMATS} formats.`, "limit");
+  };
   const isReadable = (f: FindingDetail) => f.released || manifest.permissions.includes("read:drafts");
   const mayRead = (f: FindingDetail) => {
     if (!isReadable(f)) throw refuse("That finding doesn't exist or was deleted.", "not_found");
@@ -256,21 +280,31 @@ export async function testPlugin(folder: string, options: TestOptions = {}) {
     "inbox.list": (o = {}) => page(seen.inbox.map(({ report: _report, ...r }) => ({ ...r, finding: shown(r.finding) })).filter((r) => !o.finding || r.finding === o.finding), o),
     "templates.add": (list) => (seen.templates.push(...list), { created: list.length, skipped: 0 }),
     "storage.get": (key, scope) => stored(place(key, scope))?.value ?? null,
-    "storage.set": store,
+    "storage.set": (key, value, o) => {
+      reportable(person, key, value, o);
+      // Reading something that isn't there gives null too.
+      if (value === null) seen.storage.delete(place(key, o));
+      else store(key, value, o);
+    },
     "storage.add": (key, value, o) => {
+      reportable(person, key, value, o);
       if (stored(place(key, o))) return false;
       store(key, value, o);
       return true;
     },
-    "storage.delete": (key, scope) => void seen.storage.delete(place(key, scope)),
+    "storage.delete": (key, scope) => {
+      reportable(person, key, null, scope);
+      seen.storage.delete(place(key, scope));
+    },
     "storage.list": (prefix, scope) => {
       const { finding, engagement } = scope ?? {};
-      const theirs = (s: { finding: string | null; engagement: string | null }) => !person || (s.finding ? !!shown(s.finding) : !!s.engagement);
+      const theirs = (s: { key: string; finding: string | null; engagement: string | null }) => !person || (s.finding ? !!shown(s.finding) : !!s.engagement || isFormat(s.key));
       return [...seen.storage.values()]
         .filter(theirs)
         .filter((s) => s.key.startsWith(prefix ?? "") && s.until > Date.now() && (!finding || s.finding === finding) && (finding || !engagement || s.engagement === engagement)).map(({ until: _until, ...s }) => s).reverse();
     },
     "secrets.has": (key) => !!secrets[key],
+    "secrets.matches": (key, given) => secret(key) === given,
     "secrets.sign": (key, message) => createHmac("sha256", secret(key)).update(message).digest("hex"),
     "secrets.verify": (key, message, given) => createHmac("sha256", secret(key)).update(message).digest("hex") === given.replace(/^sha256=/, ""),
     "files.part": (name) => ({ text: one(imported, name, "That file"), next: null }),
@@ -282,7 +316,7 @@ export async function testPlugin(folder: string, options: TestOptions = {}) {
         if (!isPluginMethod(method)) throw refuse(`There is no ${method}.`, "invalid");
         const missing = missingPermissions(method, manifest.permissions);
         if (missing.length) throw refuse(`This needs the permission ${missing.join(" and ")} in plugin.json.`, "forbidden");
-        const refused = refusedAt(level, method, JSON.parse(args));
+        const refused = refusedAt(level, method, JSON.parse(args), forReports);
         if (refused) throw refuse(refused, "forbidden");
       }
       return JSON.stringify({ value: (await methods(person)[method]!(...(JSON.parse(args) as unknown[]).map((a) => a ?? undefined))) ?? null });
@@ -354,13 +388,13 @@ export async function testPlugin(folder: string, options: TestOptions = {}) {
     },
     call: (name: string, input?: unknown, p?: { findingId?: string; engagementId?: string }) => run("call", name, { input: input ?? null, ...at(p) }),
     check: (id: string, p: { engagementId: string; findingId?: string }) => run("check", id, at(p)) as Result<"check">,
-    /** `content`: the file, or for an importer with `archive` also the files of a ZIP by name. */
-    import: (id: string, fileName: string, content: string | Record<string, string>, includeInformational = false) => {
+    /** `content`: the file, or for an importer with `archive` also the files of a ZIP by name. `format`: the id of one that people made. */
+    import: (id: string, fileName: string, content: string | Record<string, string>, includeInformational = false, format: string | null = null) => {
       const archive = manifest.importers.find((i) => i.id === id)?.archive;
       if (!archive && typeof content !== "string") throw new Error(`The importer "${id}" doesn't take several files. Set "archive": true in plugin.json.`);
       imported = new Map(typeof content === "string" ? [[fileName, content]] : Object.entries(content));
       const files = archive ? [...imported].map(([name, text]) => ({ name, size: Buffer.byteLength(text) })) : [];
-      return run("importer", id, { fileName, text: archive ? "" : content, files, includeInformational }) as Result<"importer">;
+      return run("importer", id, { fileName, text: archive ? "" : content, files, includeInformational, format }) as Result<"importer">;
     },
     export: (id: string, engagementId: string) => run("exporter", id, { engagementId }) as Result<"exporter">,
     hook: (id: string, r: { method?: string; query?: Record<string, string>; headers?: Record<string, string>; body?: string } = {}) => run("hook", id, { method: "POST", query: {}, headers: {}, body: "", ...r }) as Result<"hook">,

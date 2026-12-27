@@ -1,0 +1,18 @@
+"Scan Results","03/02/2026 at 10:00:00 (GMT+0100)"
+
+"Nordlys Energi","Storgata 1","Oslo","Norway"
+"Ada Demo","nordl_ab","Manager"
+
+"Launch Date","Active Hosts","Total Hosts","Type","Status","Reference","Scan Title"
+"03/02/2026 at 09:00:00","2","3","On-demand","Finished","scan/1767225600.10001","Weekly, all servers"
+
+"IP","DNS","NetBIOS","OS","IP Status","QID","Title","Type","Severity","Port","Protocol","FQDN","SSL","CVE ID","Vendor Reference","Bugtraq ID","CVSS Base","CVSS Temporal","CVSS3 Base","CVSS3 Temporal","Threat","Impact","Solution","Exploitability","Associated Malware","Results","PCI Vuln","Instance","Category"
+"192.0.2.10","portal.nordlys.example","","Linux 5.x","host scanned, found vuln","910001","Server Accepts Example Birthday Ciphers","Vuln","3","443","tcp","","over ssl","CVE-2016-2183","","","5.0","4.1","7.5 (AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N)","6.4 (E:U/RL:O/RC:C)","The server accepts ciphers with blocks of 64 bits, such as ""3DES"".","Someone in between can recover parts of a long session.","Turn the ciphers off.
+Patch:
+Following are links for downloading patches to fix the vulnerabilities:
+<P> <A HREF=""https://vendor.example/kb"" TARGET=""_blank"">Birthday advisory</A>","Source: Example Exploit Archive","","CIPHER	GRADE
+DES-CBC3-SHA	MEDIUM","yes","","General remote services"
+"192.0.2.11","","","","host scanned, found vuln","910001","Server Accepts Example Birthday Ciphers","Vuln","3","8443","tcp","","over ssl","CVE-2016-2183","","","5.0","4.1","7.5 (AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N)","","","","","","","","yes","","General remote services"
+"192.0.2.10","portal.nordlys.example","","Linux 5.x","host scanned, found vuln","910003","Example SSH Server Privilege Problem","Practice","4","22","tcp","","","","","","","","","","The version of the server may have this problem.","","","","","SSH-2.0-ExampleSSH_7.1","no","","General remote services"
+"192.0.2.10","portal.nordlys.example","","Linux 5.x","host scanned, found vuln","82040","ICMP Replies Received","Ig","1","","","","","","","","","","","","The host answers to ICMP.","","","","","Echo","no","","TCP/IP"
+"192.0.2.12","","","","host not alive"

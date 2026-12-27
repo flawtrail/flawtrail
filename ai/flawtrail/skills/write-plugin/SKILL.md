@@ -18,7 +18,7 @@ what its `plugin.json` asks for and an administrator allowed.
 2. Read `docs/PLUGIN-DEVELOPMENT.md` there, all of it. It is the truth about what exists,
    and changes with the version. Don't write from memory.
 3. Read `plugins/example`, which uses every feature once, and the official plugin that is
-   most like yours: `jira` and `github-issues` for tickets, `slack` and `teams` for messages, `scanners` for a
+   most like yours: `jira`, `github-issues` and `azure-devops` for tickets, `slack` and `teams` for messages, `scanners` for a
    scanner format, `bloodhound` for a large import, `hackerone` for something that is fetched
    regularly, `markdown-export` for an export, `planner` for a screen of its own.
 4. Does it belong in a plugin at all? `docs/CORE-OR-PLUGIN.md` says when it doesn't.
@@ -39,6 +39,9 @@ What people get wrong most:
 - **It isn't Node.** No `fs`, `Buffer`, `crypto`, `setTimeout`, `Intl` or global `fetch`.
   Everything goes through `flawtrail`, the second argument of each handler.
 - **Nothing survives between runs.** Keep it in `flawtrail.storage`.
+- **A report runs no code of yours.** It shows what you stored with a finding or an
+  engagement under a key that `report` in `plugin.json` names. Whoever can open the report
+  can read that, so put nothing internal in it (*What reports show* in the guide).
 - **There are limits** for time, memory and calls, and they are short for a button. Work
   through a large input in parts.
 - **Ask for as little as you can.** Each permission and host is read by a person who

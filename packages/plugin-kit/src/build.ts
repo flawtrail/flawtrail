@@ -11,6 +11,7 @@ import { hasBackend, IMAGE_PATH, PackageError, readPackage, writePackage, type P
 //   plugin.json          the manifest
 //   src/server.ts        the backend (definePlugin)
 //   views/<id>.html      a screen, with <id>.ts and <id>.css beside it
+//   components/<name>.html  the template of a report component, with <name>.css
 //   icon.svg             its own icon
 //   README.md            shown to administrators before they install, with the
 //                        pictures it has from this folder
@@ -63,6 +64,18 @@ async function bundle(dir: string, entry: string, globalName?: string): Promise<
 
 const optional = async (path: string) => (existsSync(path) ? (await readFile(path, "utf8")).replaceAll("\r\n", "\n") : "");
 
+/** A report component can have its template and its CSS in files of their own, instead of as one line in plugin.json. */
+async function withFiles(dir: string, json: unknown): Promise<unknown> {
+  const { components } = (json ?? {}) as { components?: unknown };
+  if (!Array.isArray(components)) return json;
+  const read = async (c: { name?: unknown } | null) => {
+    if (typeof c?.name !== "string" || !/^[a-z0-9-]+$/.test(c.name)) return c;
+    const [template, css] = await Promise.all([".html", ".css"].map((ending) => optional(join(dir, "components", `${c.name}${ending}`))));
+    return { ...(template && { template }), ...(css && { css }), ...c };
+  };
+  return { ...(json as object), components: await Promise.all(components.map(read)) };
+}
+
 const FENCED = /^(`{3,}|~{3,})[^\n]*\n[\s\S]*?^\1/gm;
 const PICTURE = /!\[[^[\]\n]*\]\(\s*<?([^\s<>()]+)>?(?:\s+"[^"\n]*")?\s*\)/g;
 
@@ -104,7 +117,7 @@ export async function buildPlugin(folder: string): Promise<BuiltPlugin> {
   } catch (e) {
     throw new PackageError(`plugin.json isn't valid JSON: ${(e as Error).message}`);
   }
-  const checked = manifestSchema.safeParse(json);
+  const checked = manifestSchema.safeParse(await withFiles(dir, json));
   if (!checked.success) throw new PackageError(explainIssue(checked.error, "plugin.json"));
   const manifest = checked.data;
 

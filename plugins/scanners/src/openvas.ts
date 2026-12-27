@@ -1,5 +1,6 @@
 import { xmlAttr, xmlChildren, xmlText, type XmlNode } from "@flawtrail/plugin-kit";
-import { type About, clean, cveLinks, type Importer, Issues, oneLine, place, readXml, type Severity, severityOf, webLinks, were } from "./issues.ts";
+import { type About, clean, cveLinks, type Importer, Issues, oneLine, place, type Severity, severityOf, webLinks, were } from "./issues.ts";
+import { child, readXml, textOf } from "./xml.ts";
 
 // OpenVAS / Greenbone reports in XML: the file from the web page (<report>)
 // and the answer of GMP's get_reports (<get_reports_response>). Grouped by
@@ -58,9 +59,6 @@ export const openvas: Importer = ({ text, includeInformational }, flawtrail) => 
   if (left.broken) issues.warn(`${were(left.broken, "result")} skipped: no test, name or severity could be read.`);
   return issues.result();
 };
-
-const child = (node: XmlNode | undefined, name: string) => xmlChildren(node, name)[0];
-const textOf = (node: XmlNode | undefined, name: string) => xmlText(child(node, name)).trim();
 
 /** The severity before someone changed it in Greenbone, or "". */
 function changedFrom(r: XmlNode): string {

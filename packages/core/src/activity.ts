@@ -98,6 +98,8 @@ export const ACTIVITY = {
   used_plugin: { label: "used a plugin on", icon: "blocks", group: "plugin" },
   asked_plugin: { label: "asked to use a plugin on", icon: "blocks", group: "plugin" },
   refused_plugin: { label: "didn't let an agent use a plugin on", icon: "blocks", group: "plugin" },
+  changed_plugin_report: { label: "changed what a plugin adds to the report about", icon: "blocks", group: "plugin" },
+  changed_plugin_format: { label: "changed an import format of", icon: "blocks", group: "plugin" },
   // systems
   created_system: { label: "added system", icon: "server", group: "system" },
   updated_system: { label: "updated system", icon: "server-cog", group: "system" },

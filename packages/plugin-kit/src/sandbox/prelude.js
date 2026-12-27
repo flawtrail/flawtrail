@@ -57,7 +57,7 @@
     inbox: group("inbox", ["add", "list"]),
     templates: group("templates", ["add"]),
     storage: group("storage", ["get", "set", "add", "delete", "list"]),
-    secrets: group("secrets", ["has", "sign", "verify"]),
+    secrets: group("secrets", ["has", "matches", "sign", "verify"]),
     files: Object.freeze({
       // It comes in parts, so nobody on the way has to hold a large file several times.
       text: async (name) => {

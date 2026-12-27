@@ -487,7 +487,11 @@ async function addToFinding(author: SessionUser, id: string, affected: string[],
   });
 }
 
-export async function addEvidence(agent: SessionUser, findingId: string, body: z.infer<typeof agentEvidenceBatchSchema>) {
+/**
+ * A finding that something can still be added to. For an agent: one it submitted or one in triage, until somebody has checked it.
+ * With `person`, the one it writes in the name of: any that they can edit.
+ */
+export async function agentFinding(agent: SessionUser, findingId: string) {
   const f = await prisma.finding.findUnique({ where: { id: findingId }, include: { _count: { select: { evidence: true } } } });
   if (!f) return notFound("That finding");
   await agentEngagement(agent, f.engagementId, true, "That finding");
@@ -497,9 +501,14 @@ export async function addEvidence(agent: SessionUser, findingId: string, body: z
   } else if (f.releasedAt) agentError(409, "This finding was released to its owners and can't be changed. Log a note instead.");
   if (f.state === "dismissed") agentError(409, "This finding was dismissed.");
   if (!person) {
-    if (f.createdById !== agent.id && f.state !== "triage") agentError(403, "You can add evidence only to findings you submitted or ones still in triage.");
+    if (f.createdById !== agent.id && f.state !== "triage") agentError(403, "You can add only to findings you submitted or ones still in triage.");
     if (!UNCHECKED_STATES.includes(f.state)) agentError(409, CHECKED);
   }
+  return { ...f, person };
+}
+
+export async function addEvidence(agent: SessionUser, findingId: string, body: z.infer<typeof agentEvidenceBatchSchema>) {
+  const { person, ...f } = await agentFinding(agent, findingId);
   if (f._count.evidence + body.evidence.length > 50) agentError(409, "This finding already has a lot of evidence. Log a note instead.");
   const affected = mergeAffectedLists(f.affected, body.affected);
   const evidence = await evidenceRows(agent, body.evidence, f._count.evidence);

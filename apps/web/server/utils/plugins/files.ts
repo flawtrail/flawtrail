@@ -1,5 +1,6 @@
 import { fingerprint } from "@flawtrail/core";
 import { ImportError, detectImportTool, issueFingerprint, issuesToImport, xmlRootOf } from "@flawtrail/core/imports";
+import { fittingFormats, formatKeys, MAX_FORMATS, readFormat, type PluginFormat } from "@flawtrail/plugin-kit";
 import type { H3Event } from "h3";
 import type { SessionUser } from "../auth";
 import { activePlugin, activePlugins, type ActivePlugin } from "./active";
@@ -12,26 +13,66 @@ import { scanFiles } from "./scan-files";
 const HEAD = 64 * 1024;
 const MAX_EXPORT = 500 * 1024 * 1024;
 
-type Importer = { plugin: ActivePlugin; importer: ActivePlugin["package"]["manifest"]["importers"][number] };
+type Importer = {
+  plugin: ActivePlugin;
+  importer: ActivePlugin["package"]["manifest"]["importers"][number];
+  /** One that people here made. */
+  format?: PluginFormat;
+};
 
-/** "plugin:nmap:xml", as the import dialog sends it. */
+/** "plugin:nmap:xml", as the import dialog sends it, with the format when people made it: "plugin:scanners:csv:our-tool". */
 export async function chosenImporter(tool: string): Promise<Importer | null> {
-  const [, id = "", name = ""] = /^plugin:([a-z0-9-]{2,40}):([a-zA-Z0-9]{1,40})$/.exec(tool) ?? [];
+  const [, id = "", name = "", made] = /^plugin:([a-z0-9-]{2,40}):([a-zA-Z0-9]{1,40})(?::([a-z0-9-]{1,40}))?$/.exec(tool) ?? [];
   const plugin = id ? await activePlugin(id) : null;
   const importer = plugin?.package.manifest.importers.find((i) => i.id === name);
-  return plugin && importer ? { plugin, importer } : null;
+  if (!plugin || !importer) return null;
+  if (!importer.formats) return made ? null : { plugin, importer };
+  return (await formatsOf(plugin)).find((f) => f.importer.id === name && f.format!.id === made) ?? null;
 }
 
-/** The plugin that knows this text. Flawtrail's own scanners go first; a file name alone decides only when nobody knows the content. */
-export async function detectImporter(text: string, zipped = false): Promise<Importer | null> {
+/** The formats that people made for a plugin's importers, by name, without the ones they turned off. */
+export async function formatsOf(plugin: ActivePlugin): Promise<Importer[]> {
+  const { importers } = plugin.package.manifest;
+  const keys = formatKeys(plugin.package.manifest);
+  if (!keys.length) return [];
+  const rows = await prisma.pluginStore.findMany({ where: { pluginId: plugin.id, scope: "", AND: [{ OR: keys.map((start) => ({ key: { startsWith: start } })) }, { OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] }] }, select: { key: true, value: true }, orderBy: { id: "asc" }, take: MAX_FORMATS });
+  return rows
+    .flatMap(({ key, value }) => {
+      const importer = importers.find((i) => i.formats && key.startsWith(`${i.formats}:`))!;
+      const format = readFormat(key, value);
+      return format && !format.off ? [{ plugin, importer, format }] : [];
+    })
+    .sort((a, b) => a.format.label.localeCompare(b.format.label, "en"));
+}
+
+const nameOf = ({ importer, format }: Importer) => format?.label ?? importer.label;
+
+/**
+ * The plugin that knows this text. Flawtrail's own scanners go first; a file name alone decides only when nobody knows the content.
+ * When a format that people made fits as well as something else, only they know which one it is.
+ */
+export async function detectImporter(text: string, { fileName = "", zipped = false } = {}): Promise<Importer | null> {
   if (!zipped && detectImportTool("", text)) return null;
   const head = text.slice(0, HEAD);
   const root = xmlRootOf(text);
-  for (const plugin of await activePlugins()) {
+  const plugins = await activePlugins();
+  const known: Importer[] = [];
+  for (const plugin of plugins) {
     const importer = plugin.package.manifest.importers.find((i) => (i.archive || !zipped) && ((root && i.detect.root.includes(root)) || i.detect.contains.some((c) => head.includes(c))));
-    if (importer) return { plugin, importer };
+    if (importer) {
+      known.push({ plugin, importer });
+      break;
+    }
   }
-  return null;
+  if (root || zipped) return known[0] ?? null;
+  const made = (await Promise.all(plugins.map(formatsOf))).flat().map((m) => ({ ...m, columns: m.format!.columns }));
+  known.push(...fittingFormats(head, made));
+  if (known.length > 1) throw new ImportError(`${new Intl.ListFormat("en-GB").format(known.slice(0, 4).map((k) => `“${nameOf(k)}”`))} ${known.length === 2 ? "both" : "all"} fit this file. Choose the right one under Scanner and import it again.`);
+  if (!known.length) {
+    const table = plugins.find((p) => p.package.manifest.importers.some((i) => i.formats && i.extensions.some((x) => fileName.toLowerCase().endsWith(x))));
+    if (table) throw new ImportError(`Flawtrail doesn't know the columns of this file. An administrator can describe them once: in Settings, Plugins, ${table.package.manifest.name}. If a scanner in the list made it, choose that one and import it again.`);
+  }
+  return known[0] ?? null;
 }
 
 /** The files of a ZIP that say which tool made it. A tool's own files are alike, so the first few are enough. */
@@ -43,22 +84,22 @@ export async function detectArchive(fileName: string, data: Buffer<ArrayBuffer>)
   if (!extensions.length) return null;
   const files = await scanFiles(fileName, data, extensions);
   for (const { name } of files.list.slice(0, TELLING)) {
-    const found = await detectImporter((await files.part(name))?.text ?? "", true);
+    const found = await detectImporter((await files.part(name))?.text ?? "", { zipped: true });
     if (found) return found;
   }
   return null;
 }
 
-export async function runPluginImport({ plugin, importer }: Importer, o: { engagementId: string; user: SessionUser; event: H3Event; fileName: string; data: Buffer<ArrayBuffer>; includeInformational: boolean }) {
+export async function runPluginImport({ plugin, importer, format }: Importer, o: { engagementId: string; user: SessionUser; event: H3Event; fileName: string; data: Buffer<ArrayBuffer>; includeInformational: boolean }) {
   const { engagementId, user, event, fileName, data, includeInformational } = o;
   const files = importer.archive ? await scanFiles(fileName, data, importer.extensions) : undefined;
-  const input = { fileName, text: files ? "" : decodeScanText(data), files: files?.list ?? [], includeInformational };
+  const input = { fileName, text: files ? "" : decodeScanText(data), files: files?.list ?? [], includeInformational, format: format?.id ?? null };
   const r = await runPlugin(plugin, { kind: "importer", name: importer.id, input, person: user, event, files }).catch((e) => {
     throw e instanceof PluginError ? new ImportError(e.message) : e;
   });
-  const outcome = await saveImport({ ...issuesToImport(plugin.id, r.issues, r), toolLabel: importer.label, tag: importer.id, engagementId, userId: user.id, fileName });
+  const outcome = await saveImport({ ...issuesToImport(plugin.id, r.issues, r), toolLabel: format?.label ?? importer.label, tag: format?.id ?? importer.id, engagementId, userId: user.id, fileName });
   const attackPaths = await proposeAttackPaths(
-    { engagementId, userId: user.id, source: importer.label },
+    { engagementId, userId: user.id, source: format?.label ?? importer.label },
     (r.attackPaths ?? []).map((p) => ({ ...p, fingerprint: fingerprint([`plugin:${plugin.id}`, p.title, ...p.steps.map((s) => s.title)]), steps: p.steps.map(({ issue, ...s }) => ({ ...s, finding: issue ? issueFingerprint(plugin.id, issue.rule, issue.group) : null })) })),
   );
   return { ...outcome, attackPaths, audit: { ...outcome.audit, metadata: { ...outcome.audit.metadata, attackPaths, plugin: plugin.id } } };

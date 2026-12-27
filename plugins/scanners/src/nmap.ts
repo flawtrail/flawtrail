@@ -1,5 +1,6 @@
 import { xmlAttr, xmlChildren, xmlText, type XmlNode } from "@flawtrail/plugin-kit";
-import { type About, clean, cveLinks, type Importer, Issues, MAX_EVIDENCE, oneLine, place, plural, readXml, type Seen, type Severity, severityOf, webLinks } from "./issues.ts";
+import { type About, clean, cveLinks, type Importer, Issues, oneLine, pages, place, plural, type Seen, type Severity, severityOf, webLinks } from "./issues.ts";
+import { readXml } from "./xml.ts";
 
 // Nmap XML (-oX). A port scan is mostly inventory, so an open port alone is
 // not a finding. Three things are:
@@ -75,7 +76,7 @@ export const nmap: Importer = ({ text, includeInformational }, flawtrail) => {
     }
   }
 
-  for (const [{ rule, ...about }, { where, lines }] of exposed) issues.add(rule, { severity: "low", where, evidence: pages("Open ports", lines, "\n") }, () => about);
+  for (const [{ rule, ...about }, { where, lines }] of exposed) issues.add(rule, { severity: "low", where, evidence: pages("Open ports", lines) }, () => about);
 
   const size = `${plural(inventory.ports, "open port")} on ${plural(inventory.where.length, "host")}`;
   if (includeInformational && inventory.ports)
@@ -109,19 +110,6 @@ function readPort(p: XmlNode): Port {
     encrypted,
     line: `${number.padEnd(9)}  ${oneLine([name || "unknown", encrypted && "over TLS", details, guessed].filter(Boolean).join(" "), 400)}`,
   };
-}
-
-/** A long list as evidence, in pieces that fit. */
-function pages(caption: string, entries: string[], between: string): { caption: string; text: string }[] {
-  const out: string[] = [];
-  let left = 0;
-  for (const e of entries) {
-    if (out.length && out.at(-1)!.length + e.length < 50_000) out[out.length - 1] += between + e;
-    else if (out.length < MAX_EVIDENCE) out.push(e);
-    else left++;
-  }
-  if (left) out[out.length - 1] += `${between}… ${left} more were left out.`;
-  return out.map((text, i) => ({ caption: out.length > 1 ? `${caption} (${i + 1} of ${out.length})` : caption, text }));
 }
 
 // ── Scripts ──

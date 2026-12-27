@@ -91,7 +91,7 @@ usePage({
       <h2 id="scans" class="site-h2">Scans you have already</h2>
       <div class="mt-6 grid gap-x-14 gap-y-6 md:grid-cols-2">
         <p class="max-w-[56ch] text-body text-ink-2">Burp Suite, Nessus, Nuclei, ZAP and anything that writes SARIF are read as they are. Drop the file in triage, look at what is in it, and choose.</p>
-        <p class="max-w-[56ch] text-body text-ink-2">Nmap, testssl.sh and OpenVAS come with <NuxtLink to="/plugins/scanners" class="site-link">a plugin</NuxtLink>, and so does <NuxtLink to="/plugins/bloodhound" class="site-link">BloodHound</NuxtLink>. Reports from a <NuxtLink to="/bug-bounty" class="site-link">bug bounty</NuxtLink> arrive by themselves.</p>
+        <p class="max-w-[56ch] text-body text-ink-2">Nmap, OpenVAS, Qualys, InsightVM, Acunetix, Nikto, Prowler, PingCastle and others come with <NuxtLink to="/plugins/scanners" class="site-link">a plugin</NuxtLink>, and so does <NuxtLink to="/plugins/bloodhound" class="site-link">BloodHound</NuxtLink>. Reports from a <NuxtLink to="/bug-bounty" class="site-link">bug bounty</NuxtLink> arrive by themselves.</p>
       </div>
     </section>
     <FeatureNext />

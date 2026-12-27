@@ -21,6 +21,7 @@ const { offered: offersAway, show: showAway } = useTimeAway();
 const colorMode = useColorMode();
 const { look } = useBrand();
 const { load: loadCounts } = usePluginCounts();
+const { load: loadPlugins } = usePlugins();
 const frame = ref<HTMLIFrameElement | null>(null);
 const height = ref(80);
 // The frame loads after this page listens, so its first message isn't missed.
@@ -89,6 +90,8 @@ async function answer(m: Record<string, unknown>): Promise<unknown> {
       return readFirst(m.request ? { request: text(m.request, 64) } : { plugin: props.plugin.id, tool: text(m.tool, 40), input: (m.input ?? {}) as Record<string, unknown> });
     case "changed":
       void loadCounts();
+      // The formats that people make are in the import window.
+      if (props.place?.settings) void loadPlugins(true);
       return null;
     case "copy":
       needsClick();

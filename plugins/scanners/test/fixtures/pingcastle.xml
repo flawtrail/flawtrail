@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<HealthcheckData xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <EngineVersion>3.3.0.1</EngineVersion>
+  <GenerationDate>2026-03-02T08:00:00</GenerationDate>
+  <Level>Full</Level>
+  <MaturityLevel>1</MaturityLevel>
+  <DomainFQDN>corp.fjord.example</DomainFQDN>
+  <NetBIOSName>FJORD</NetBIOSName>
+  <ForestFQDN>corp.fjord.example</ForestFQDN>
+  <DomainSid>S-1-5-21-1-2-3</DomainSid>
+  <GlobalScore>70</GlobalScore>
+  <GPPPassword>
+    <GPPPassword>
+      <GPOName>Local administrator</GPOName>
+      <GPOId>{11111111-1111-4111-8111-111111111111}</GPOId>
+      <UserName>localadmin</UserName>
+      <Password>Policy-Demo-7</Password>
+      <Changed>2019-01-01T08:00:00</Changed>
+      <Type>groups.xml</Type>
+    </GPPPassword>
+  </GPPPassword>
+  <RiskRules>
+    <HealthcheckRiskRule>
+      <Points>20</Points>
+      <Category>Anomalies</Category>
+      <Model>PassTheCredential</Model>
+      <RiskId>A-PwdGPO</RiskId>
+      <Rationale>Number of passwords found in GPO: 1</Rationale>
+      <Details><string>GPO: Local administrator login: localadmin password: Policy-Demo-7</string></Details>
+    </HealthcheckRiskRule>
+    <HealthcheckRiskRule>
+      <Points>50</Points>
+      <Category>Anomalies</Category>
+      <Model>GoldenTicket</Model>
+      <RiskId>A-Krbtgt</RiskId>
+      <Rationale>Last change of the Kerberos password: 1460 day(s) ago</Rationale>
+    </HealthcheckRiskRule>
+    <HealthcheckRiskRule>
+      <Points>5</Points>
+      <Category>StaleObjects</Category>
+      <Model>ObjectConfig</Model>
+      <RiskId>S-NoPreAuth</RiskId>
+      <Rationale>Number of accounts which do not require kerberos pre-authentication: 2</Rationale>
+      <Details><string>Name: svc_backup Created: 2016-01-01</string><string>Name: svc_&lt;print&gt;</string></Details>
+    </HealthcheckRiskRule>
+    <HealthcheckRiskRule>
+      <Points>15</Points>
+      <Category>PrivilegedAccounts</Category>
+      <Model>ACLCheck</Model>
+      <RiskId>P-BrandNewRule</RiskId>
+      <Rationale>Something new was found: 3</Rationale>
+    </HealthcheckRiskRule>
+    <HealthcheckRiskRule>
+      <Points>0</Points>
+      <Category>Anomalies</Category>
+      <Model>Reconnaissance</Model>
+      <RiskId>A-NoNetSessionHardening</RiskId>
+      <Rationale>No GPO found which modifies the session permissions</Rationale>
+    </HealthcheckRiskRule>
+  </RiskRules>
+</HealthcheckData>

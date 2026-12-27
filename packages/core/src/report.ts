@@ -42,6 +42,9 @@ export interface ReportFindingField {
   text: string;
 }
 
+/** What plugins stored for reports to show: by the plugin's id, then by the key in its storage. */
+export type ReportPluginValues = Record<string, Record<string, unknown>>;
+
 export interface ReportFinding {
   id: string;
   ref: string;
@@ -63,6 +66,7 @@ export interface ReportFinding {
   /** Remediation status at the time of the report (null before release). */
   status: RemediationStatus | null;
   retest: ReportRetest | null;
+  plugins?: ReportPluginValues;
 }
 
 /** How findings together lead somewhere worse than each of them alone. */
@@ -118,6 +122,8 @@ export interface ReportData {
   sla: Partial<Record<Severity, number | null>>;
   /** The activity log, only when a section shows it, and only what that shows. */
   activity?: { entries: ReportLogEntry[]; /** How many more there are. */ more: number };
+  /** What plugins stored with the engagement. */
+  plugins?: ReportPluginValues;
 }
 
 /** What of the values on a finding goes in the report: what the theme asks for, and nothing else the organisation keeps. */
