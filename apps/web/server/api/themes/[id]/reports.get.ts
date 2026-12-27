@@ -8,15 +8,14 @@ export default defineEventHandler(async (event) => {
   const t = await getTheme(param(event));
   const being = { AND: [wall(user), usesTheme(t), { status: { in: OPEN_ENGAGEMENTS } }] };
   const [mine, all, kept] = await Promise.all([
-    prisma.engagement.findMany({ where: { AND: [being, fullScope(user)] }, orderBy: [{ updatedAt: "desc" }], take: 200, select: { id: true, code: true, title: true, status: true, themeVersion: { select: { number: true } } } }),
+    reportsOn(t, user),
     prisma.engagement.count({ where: being }),
     prisma.engagement.count({ where: { AND: [being, { themeVersionId: { not: null } }] } }),
   ]);
-  const stay = mine.filter((e) => e.themeVersion);
-  const change = mine.filter((e) => !e.themeVersion);
-  const row = ({ themeVersion, ...e }: (typeof mine)[number]) => ({ ...e, version: themeVersion?.number ?? null });
+  const stay = mine.filter((e) => e.version);
+  const change = mine.filter((e) => !e.version);
   return {
-    change: { items: change.map(row), more: all - kept - change.length },
-    stay: { items: stay.map(row), more: kept - stay.length },
+    change: { items: change, more: all - kept - change.length },
+    stay: { items: stay, more: kept - stay.length },
   };
 });

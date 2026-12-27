@@ -1,4 +1,4 @@
-import { BUILTIN_COMPONENT_NAMES, parseThemeTokens, safeParseThemeTokens, type ThemeTokens } from "@flawtrail/core";
+import { BUILTIN_COMPONENT_NAMES, OPEN_ENGAGEMENTS, parseThemeTokens, safeParseThemeTokens, type ThemeTokens } from "@flawtrail/core";
 import type { Prisma } from "@flawtrail/db";
 import { checkThemeCode, type ThemeIssue } from "@flawtrail/renderer/custom";
 import type { H3Event } from "h3";
@@ -32,6 +32,17 @@ export const usesTheme = (t: { id: string; isDefault: boolean }): Prisma.Engagem
   OR: [{ themeVersion: { themeId: t.id } }, { themeVersionId: null, themeId: t.id }, ...(t.isDefault ? [{ themeVersionId: null, themeId: null }] : [])],
 });
 
+/** The reports being worked on that have this theme, for one person: `may` says of each whether they can change its settings. */
+export async function reportsOn(t: { id: string; isDefault: boolean }, user: SessionUser, only: Prisma.EngagementWhereInput = {}) {
+  const rows = await prisma.engagement.findMany({
+    where: { AND: [wall(user), usesTheme(t), { status: { in: OPEN_ENGAGEMENTS } }, fullScope(user), only] },
+    orderBy: { updatedAt: "desc" },
+    take: 200,
+    select: { id: true, code: true, title: true, status: true, lock: true, themeVersion: { select: { number: true } }, members: { where: { userId: user.id }, select: { role: true } } },
+  });
+  return rows.map(({ themeVersion, members, lock, ...e }) => ({ ...e, version: themeVersion?.number ?? null, may: !lock && managesEngagement(user, e.status, members[0]?.role) }));
+}
+
 export function validTokens(input: unknown): ThemeTokens {
   const r = safeParseThemeTokens(input);
   if (!r.success) {
@@ -54,14 +65,15 @@ export async function requireWorkingCode(tokens: ThemeTokens) {
   if (first) throw createError({ statusCode: 400, statusMessage: `Fix the theme's code first. ${first.file}, line ${first.line}: ${first.message}`, data: { issues } });
 }
 
-/** Publish the draft as the next version and make it the one reports use. */
-export async function publishThemeVersion(themeId: string, note: string, userId: string | null) {
+/** Publish the draft as the next version and make it the one reports use, apart from the engagements in `keep`: they stay on the one before. */
+export async function publishThemeVersion(themeId: string, note: string, userId: string | null, keep: string[] = []) {
   return prisma.$transaction(async (tx) => {
     const theme = await tx.theme.findUniqueOrThrow({ where: { id: themeId } });
     const last = await tx.themeVersion.findFirst({ where: { themeId }, orderBy: { number: "desc" }, select: { number: true } });
     const v = await tx.themeVersion.create({
       data: { themeId, number: (last?.number ?? 0) + 1, tokens: parseThemeTokens(theme.draft) as object, note: note.slice(0, 300), createdById: userId, origin: publishedOrigin(theme.origin) },
     });
+    if (keep.length) await tx.engagement.updateMany({ where: { id: { in: keep } }, data: { themeVersionId: theme.latestVersionId } });
     await tx.theme.update({ where: { id: themeId }, data: { latestVersionId: v.id } });
     return v;
   });

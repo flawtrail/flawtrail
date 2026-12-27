@@ -117,8 +117,14 @@ test("a new version is seen on the pages before it is published, and one report 
   await page.getByRole("button", { name: "Publish", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Publish version 2?" });
   await expect(dialog.getByRole("heading", { name: "1 report being worked on will look like version 2" })).toBeVisible();
-  await expect(dialog.getByRole("link", { name: `Follows ${stamp}` })).toBeVisible();
-  await expect(dialog.getByRole("heading", { name: "1 stays on the version it has" })).toBeVisible();
+  const gets = dialog.getByRole("checkbox", { name: `Follows ${stamp}` });
+  await expect(gets).toBeChecked();
+  await expect(dialog.getByRole("heading", { name: "1 stays on the version it has already" })).toBeVisible();
+  // Unticked, it would stay as well.
+  await dialog.getByText(`Follows ${stamp}`).click();
+  await expect(dialog.getByRole("heading", { name: "No report being worked on will change" })).toBeVisible();
+  await dialog.getByText(`Follows ${stamp}`).click();
+  await expect(gets).toBeChecked();
   await expect(dialog.getByRole("listitem").filter({ hasText: `Stays ${stamp}` })).toContainText("version 1");
   await expect(dialog.getByLabel("What changed")).toHaveValue("Nordic 9.0.0");
   await dialog.getByRole("button", { name: "Publish version 2" }).click();

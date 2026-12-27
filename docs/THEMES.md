@@ -77,7 +77,8 @@ get them without internet too.
 3. **You see what changes on your pages.** *See what changes* shows a report before and after,
    page beside page, with the pages that look different marked. Choose one of your own reports,
    or the sample report. It works for changes you made yourself too.
-4. **You publish.** Before you do, you see which reports being worked on will change.
+4. **You publish.** Before you do, you see which reports being worked on will change, and untick
+   those that should stay as they are.
 
 Nothing updates automatically, and a delivered report never changes: it keeps the theme version
 it was delivered with. If a version is withdrawn, for example because its font may not be passed
@@ -86,8 +87,8 @@ which.
 
 ### Keep a report on the version it has
 
-A report that is nearly done doesn't have to change with its theme. Turn on **Keep this version**
-in the engagement's **Settings**. The preview, the PDF, the Word file, the customer letter, the
+A report that is nearly done doesn't have to change with its theme. Untick it when you publish the
+theme, or turn on **Keep this version** in the engagement's **Settings**. The preview, the PDF, the Word file, the customer letter, the
 labels and the fields on findings then stay as in that version, and the report is delivered with
 it. The preview says which version it is. Turn it off, and the report has the newest again. An
 engagement that gets another theme starts with the newest version of that one.

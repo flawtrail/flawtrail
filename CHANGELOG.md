@@ -92,7 +92,8 @@ need something from you, and says so here.
   [How it works](docs/THEMES.md#new-versions).
 - **See what a theme changes on your own pages** before you publish it: a report before and after,
   page beside page, with those that look different marked. You also see which reports will change.
-- **An engagement can keep the theme version it has**, under *Keep this version* in its settings.
+- **An engagement can keep the theme version it has.** Untick it when you publish the theme, or turn on
+  *Keep this version* in its settings.
 - Report themes can say which Flawtrail they need, and are offered when you have it.
 - PDFs of reports and letters are deleted with their engagement, and open only for people who can
   still open it.

@@ -441,6 +441,24 @@ describe.skipIf(!hasDb)("in an organisation", () => {
     expect((await ok<Reports>("themes/[id]/reports.get", { id: other.id })).change.items).toHaveLength(1);
   });
 
+  it("a report can be left as it is in the same step, by somebody who can change its settings", async () => {
+    const { id } = await make();
+    const v1 = (await prisma.themeVersion.findFirstOrThrow({ where: { themeId: id } })).id;
+    const [follows, stays, delivered] = [await engagement({ themeId: id }), await engagement(), await engagement({ themeId: id, status: "delivered" })];
+    runs([second, first]);
+    await take(id);
+    const kept = async (e: string) => (await prisma.engagement.findUniqueOrThrow({ where: { id: e } })).themeVersionId;
+    const before = await versions();
+    // Neither one that is finished, nor one of somebody else's.
+    for (const keep of [[delivered.id], [stays.id, "nothing"]]) expect(await ask("themes/[id]/publish.post", { id, body: { keep } })).toMatchObject({ status: 409 });
+    expect(await ask("themes/[id]/publish.post", { id, who: "keeper", body: { keep: [stays.id] } })).toMatchObject({ status: 409 });
+    expect([await versions(), await kept(stays.id)]).toEqual([before, null]);
+
+    await ok("themes/[id]/publish.post", { id, body: { keep: [stays.id] } });
+    expect([await kept(stays.id), await kept(follows.id), await kept(delivered.id)]).toEqual([v1, null, null]);
+    expect(await prisma.activityEvent.findMany({ where: { engagementId: stays.id } })).toMatchObject([{ action: "updated_engagement", metadata: { changed: ["themeVersion"] } }]);
+  });
+
   it("is only for people who manage themes", async () => {
     const { id } = await make();
     const calls = ["themes/[id]/reports.get", "themes/[id]/update.get", "themes/[id]/update.post", "themes/[id]/update.delete", "themes/[id]/publish.post", "themes/index.post", "themes/market/index.get", "themes/market/install.post"];

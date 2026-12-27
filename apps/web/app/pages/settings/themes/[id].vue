@@ -340,9 +340,9 @@ watch(
 
 // ── Publish, versions, other actions ────────────────────────────────
 const publishing = ref(false);
-async function publish(note: string): Promise<boolean> {
+async function publish(note: string, keep: string[]): Promise<boolean> {
   if (!(await persist())) return false;
-  await api(`/api/themes/${id}/publish`, { method: "POST", body: { note } });
+  await api(`/api/themes/${id}/publish`, { method: "POST", body: { note, keep } });
   if (comparing.value) comparing.value = false;
   await refresh();
   unpublished.value = false;
