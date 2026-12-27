@@ -6,6 +6,10 @@ const CHOICES = [
   { title: "Write in my name", text: "Tick this for a tool you work in yourself. A finding is then your own draft, and the activity log says that it was you, with that tool." },
   { title: "Never more than you", text: "It can't approve, release or change settings. When you lose the right to something, the tool loses it at once." },
 ];
+const BURP = [
+  { title: "Community and Professional", text: "Both work, from version 2024.12. Professional can also send what its scanner found." },
+  { title: "Your activity log", text: "If you turn it on, it sums up what Burp sends to targets in scope: when, where and how many." },
+];
 const PROMISES = [
   { title: "Your screen stays yours", text: "Colours, questions and exit codes are as before. What a command writes is sent only if you ask for it." },
   { title: "It works without a network", text: "The command runs, and its entry waits on your computer, encrypted. It goes along with the next one that gets through." },
@@ -13,8 +17,8 @@ const PROMISES = [
 ];
 
 usePage({
-  title: "A command line tool for pentesters, and libraries for Python and Go",
-  description: "Run your tools as always and have them in the activity log. Hand in findings and scans from the terminal, a pipeline, Python or Go. Open source, for Windows, macOS and Linux.",
+  title: "A command line tool, a Burp Suite extension, and libraries for Python and Go",
+  description: "Run your tools as always and have them in the activity log. Hand in findings and scans from the terminal, Burp Suite, a pipeline, Python or Go. Open source, for Windows, macOS and Linux.",
   name: "Your own tools", under: { name: "Features", path: "/features" }, picture: "log",
 });
 </script>
@@ -74,13 +78,25 @@ usePage({
       </div>
     </section>
 
-    <section class="site-wide grid grid-cols-1 items-start gap-x-14 gap-y-8 py-20 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:py-28" aria-labelledby="pipeline">
+    <section class="site-wide grid grid-cols-1 items-center gap-x-14 gap-y-10 py-20 lg:grid-cols-2 lg:py-28" aria-labelledby="burp">
+      <LazyAppPicture hydrate-never name="burp" :room="600" class="max-lg:order-last" alt="The dialog in Burp Suite: a title, a CVSS vector and the request, where the key in the Authorization header is left out" />
       <div>
-        <h2 id="pipeline" class="site-h2">Every night, without you</h2>
-        <p class="mt-4 max-w-[48ch] text-body text-ink-2">In a pipeline it uses the token of an agent. The next run adds to the findings that are there and doesn't make them twice, and what somebody dismissed stays dismissed.</p>
-        <p class="mt-4"><NuxtLink to="/docs/command-line#in-a-pipeline" class="site-link text-body">Set up a pipeline</NuxtLink></p>
+        <h2 id="burp" class="site-h2">From a request in Burp to a finding</h2>
+        <p class="mt-4 max-w-[56ch] text-body text-ink-2">Right-click a request in Burp Suite and send it: as a new finding, or as proof for one that is there. Cookies and keys are left out first, and you see all of it before it goes.</p>
+        <TermList class="mt-7" :items="BURP" />
+        <p class="mt-6 max-w-[56ch] text-body text-ink-2">The extension is new, and nobody has used it in a real pentest yet. <a href="https://github.com/flawtrail/flawtrail-burp" class="site-link">Build it from GitHub</a> and tell us how it goes.</p>
       </div>
-      <GuideCode guide="/docs/command-line" language="yaml" />
+    </section>
+
+    <section class="border-t border-line" aria-labelledby="pipeline">
+      <div class="site-wide grid grid-cols-1 items-start gap-x-14 gap-y-8 py-20 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:py-28">
+        <div>
+          <h2 id="pipeline" class="site-h2">Every night, without you</h2>
+          <p class="mt-4 max-w-[48ch] text-body text-ink-2">In a pipeline it uses the token of an agent. The next run adds to the findings that are there and doesn't make them twice, and what somebody dismissed stays dismissed.</p>
+          <p class="mt-4"><NuxtLink to="/docs/command-line#in-a-pipeline" class="site-link text-body">Set up a pipeline</NuxtLink></p>
+        </div>
+        <GuideCode guide="/docs/command-line" language="yaml" />
+      </div>
     </section>
 
     <section class="border-t border-line bg-panel" aria-labelledby="libraries">

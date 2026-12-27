@@ -5,6 +5,7 @@ Work with Flawtrail without opening it: from your terminal, a pipeline or a prog
 | | Good for | Install it |
 |---|---|---|
 | [The command line tool](https://github.com/flawtrail/flawtrail-go) | Testing in a terminal, and pipelines | `pipx install flawtrail-cli` |
+| [The extension for Burp Suite](https://github.com/flawtrail/flawtrail-burp) | Sending a request as a finding or as proof | Build it from the source: it is new |
 | [The library for Python](https://github.com/flawtrail/flawtrail-python) | Your own scripts and tools | `pip install "flawtrail[sign-in]"` |
 | [The library for Go](https://pkg.go.dev/github.com/flawtrail/flawtrail-go) | The same, in Go | `go get github.com/flawtrail/flawtrail-go` |
 
