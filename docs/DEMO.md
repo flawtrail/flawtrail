@@ -136,6 +136,8 @@ reporting.
   retests and deadlines. Each item links to the work itself.
 - **Engagements → PT-26-014 Payments API** has these tabs: Overview,
   Findings, Triage, Report, Scope, Checklists, Journal and Settings.
+- **Journal → Activity log** in PT-26-014 has what the team ran. Add an entry, search,
+  and press *Was this us?*.
 - **A finding:**
   - Open one, edit its text, and wait for *Saved*. A reload keeps the change.
   - *Send to QA* moves a draft to review. A reviewer marks it *Ready*.

@@ -67,6 +67,8 @@ export const FindingDetails = story("finding-details");
 export const AttackPath = story("attack-path", { id: "a1" });
 export const AttackPaths = story("attack-paths");
 export const ScopeTable = story("scope-table");
+export const ActivityLog = story("activity-log");
+export const ActivityLogWithCommands = story("activity-log", { showCommands: true, zone: "Europe/Oslo" });
 export const SeverityScale = story("severity-scale");
 
 /** The severity in every one of these, in the three styles a theme can choose. */

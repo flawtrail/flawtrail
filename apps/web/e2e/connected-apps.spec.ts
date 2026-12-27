@@ -646,7 +646,7 @@ test.describe("what somebody could try", () => {
       await prisma.engagementMember.create({ data: { engagementId: kept.id, userId: p.id, role: "tester" } });
       const { me, app } = await connected(choice({ engagementIds: [kept.id] }), p);
       const offered = async () => ((await (await me.get(`/api/oauth/authorize${new URL(app.authorizeUrl()).search}`)).json()) as { engagements: { id: string }[] }).engagements.some((e) => e.id === kept.id);
-      const toldWhy = async () => ((await (await me.get(`/api/oauth/authorize${new URL(app.authorizeUrl()).search}`)).json()) as { keptAway: string[] }).keptAway;
+      const toldWhy = async () => ((await (await me.get(`/api/oauth/authorize${new URL(app.authorizeUrl()).search}`)).json()) as { keptAway: { code: string }[] }).keptAway.map((e) => e.code);
       const reaches = async (yes: boolean) => {
         expect((await listed(app)).map((e) => e.code)).toEqual(yes ? [kept.code] : []);
         expect(!(await app.tool("get_engagement", { engagementId: kept.id })).error).toBe(yes);

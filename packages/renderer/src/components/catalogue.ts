@@ -130,6 +130,23 @@ export const BUILTIN_CATALOGUE: Omit<ComponentDef, "component">[] = [
     args: [{ key: "showExcluded", label: "List out-of-scope targets", kind: "boolean", default: true }],
   },
   {
+    name: "activity-log",
+    label: "Activity log",
+    description: "What was run against the targets, day by day. Read it before you deliver.",
+    icon: "scroll-text",
+    category: "Report",
+    inline: false,
+    flow: true,
+    keywords: ["log", "journal", "timeline", "appendix", "audit trail", "what we did"],
+    args: [
+      { key: "zone", label: "Time zone", kind: "text", default: "UTC", help: "Such as Europe/Oslo." },
+      { key: "tag", label: "Only with this tag", kind: "text", default: "", help: "Leave it empty for everything in the log." },
+      { key: "showWho", label: "Who did it", kind: "boolean", default: true },
+      { key: "showSource", label: "Address it came from", kind: "boolean", default: true },
+      { key: "showCommands", label: "Commands", kind: "boolean", default: false, help: "They can hold more than the reader should see. Read them first." },
+    ],
+  },
+  {
     name: "severity-scale",
     label: "Severity ratings",
     description: "What each rating means, its CVSS range and the time the owner has to fix it.",

@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { access } from "@flawtrail/db";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { isConnectedApp } from "../server/utils/connections";
-import { OAuthError, isForPrograms, isThisComputer, opensAnApp, provesChallenge, readAuthorizeRequest, readClient, registerClient, signInChallenge, wellKnown } from "../server/utils/oauth";
+import { OAuthError, askedResource, isForPrograms, isThisComputer, opensAnApp, provesChallenge, readAuthorizeRequest, readClient, registerClient, signInChallenge, wellKnown } from "../server/utils/oauth";
 
 // The parts of signing in from an app that need no database. What needs one is
 // tried against a running server in e2e/connected-apps.spec.ts.
@@ -152,8 +152,10 @@ describe("a request to connect", () => {
     ["no resource", { resource: null }, "invalid_target"],
     ["another resource", { resource: "https://evil.example/api/mcp" }, "invalid_target"],
     ["the site instead of the endpoint", { resource: ORIGIN }, "invalid_target"],
-    ["the other API", { resource: `${ORIGIN}/api/v1` }, "invalid_target"],
+    ["one endpoint of the REST API", { resource: `${ORIGIN}/api/v1/me` }, "invalid_target"],
+    ["another API of ours", { resource: `${ORIGIN}/api/findings` }, "invalid_target"],
     ["the endpoint with more", { resource: `${ORIGIN}/api/mcp?x=1` }, "invalid_target"],
+    ["both at once", { resource: `${ORIGIN}/api/mcp ${ORIGIN}/api/v1` }, "invalid_target"],
   ])("is refused with %s, and the app can be told", (_, change, error) => {
     const r = read(change as Record<string, string | null>);
     if (r.ok || !r.back) throw new Error("not refused");
@@ -163,8 +165,29 @@ describe("a request to connect", () => {
     expect(to.searchParams.has("code")).toBe(false);
   });
 
-  it("takes the address of the endpoint however it is written", () => {
-    for (const resource of ["https://FLAWTRAIL.example/api/mcp", "https://flawtrail.example:443/api/mcp"]) expect(read({ resource }).ok, resource).toBe(true);
+  it("takes the address of the endpoint however it is written, and keeps the two apart", () => {
+    const wants = (resource: string) => {
+      const r = read({ resource });
+      return r.ok && r.request.resource;
+    };
+    for (const resource of ["https://FLAWTRAIL.example/api/mcp", "https://flawtrail.example:443/api/mcp"]) expect(wants(resource), resource).toBe("mcp");
+    for (const resource of [`${ORIGIN}/api/v1`, "https://FLAWTRAIL.example:443/api/v1"]) expect(wants(resource), resource).toBe("v1");
+    expect(readAuthorizeRequest(q() + `&resource=${ORIGIN}/api/v1`, ORIGIN)).toMatchObject({ ok: false, back: null });
+  });
+
+  it.each([
+    ["direct", "v1", true],
+    ["read submit direct", "v1", true],
+    ["read direct", "v1", true],
+    ["read submit", "v1", false],
+    ["Direct", "v1", false],
+    [null, "v1", false],
+    // Whoever connects over MCP is an agent, whatever it asks for.
+    ["read submit direct", "mcp", false],
+  ])("with the scope %j at %s writes in somebody's name: %s", (scope, at, direct) => {
+    const r = read({ scope, resource: `${ORIGIN}/api/${at}` });
+    expect(r.ok && r.request.direct).toBe(direct);
+    if (direct) expect(r.ok && r.request.readOnly).toBe(false);
   });
 
   it("says everything once", () => {
@@ -199,7 +222,8 @@ describe("how an app finds its way", () => {
     const all = wellKnown(ORIGIN);
     const resource = all["/.well-known/oauth-protected-resource/api/mcp"];
     expect(resource).toEqual(all["/.well-known/oauth-protected-resource"]);
-    expect(resource).toMatchObject({ resource: `${ORIGIN}/api/mcp`, authorization_servers: [ORIGIN] });
+    expect(resource).toMatchObject({ resource: `${ORIGIN}/api/mcp`, authorization_servers: [ORIGIN], scopes_supported: ["read", "submit"] });
+    expect(all["/.well-known/oauth-protected-resource/api/v1"]).toMatchObject({ resource: `${ORIGIN}/api/v1`, authorization_servers: [ORIGIN], scopes_supported: ["read", "submit", "direct"] });
     const server = all["/.well-known/oauth-authorization-server"] as Record<string, unknown>;
     expect(server).toMatchObject({ issuer: ORIGIN, code_challenge_methods_supported: ["S256"], token_endpoint_auth_methods_supported: ["none"], authorization_response_iss_parameter_supported: true });
     for (const [k, v] of Object.entries(server)) if (k.endsWith("_endpoint")) expect(v, k).toMatch(/^https:\/\/flawtrail\.example\//);
@@ -209,15 +233,22 @@ describe("how an app finds its way", () => {
 
   it("is told where to begin when it comes without a token", () => {
     vi.stubEnv("NUXT_PUBLIC_ORIGIN", `${ORIGIN}/`);
-    expect(signInChallenge(false)).toBe(`Bearer resource_metadata="${ORIGIN}/.well-known/oauth-protected-resource/api/mcp", scope="read submit"`);
-    expect(signInChallenge(true)).toContain('error="invalid_token"');
+    for (const at of ["mcp", "v1"] as const) expect(signInChallenge(false, at)).toBe(`Bearer resource_metadata="${ORIGIN}/.well-known/oauth-protected-resource/api/${at}", scope="read submit"`);
+    expect(signInChallenge(true, "v1")).toContain('error="invalid_token"');
     vi.stubEnv("NUXT_PUBLIC_ORIGIN", "");
-    expect(signInChallenge(false)).toBe('Bearer realm="flawtrail"');
+    expect(signInChallenge(false, "mcp")).toBe('Bearer realm="flawtrail"');
+  });
+
+  it("may name what its tokens are for, and nothing that isn't here", () => {
+    expect(askedResource("", ORIGIN)).toBeUndefined();
+    expect(askedResource(`${ORIGIN}/api/v1`, ORIGIN)).toBe("v1");
+    expect(askedResource(`${ORIGIN}/api/mcp`, ORIGIN)).toBe("mcp");
+    for (const other of [ORIGIN, "https://evil.example/api/v1", `${ORIGIN}/api/v1/`, `${ORIGIN}/api/v1#x`, "x"]) expect(code(() => askedResource(other, ORIGIN)), other).toBe("invalid_target");
   });
 
   it("may be called from another site only where no cookie counts", () => {
     for (const p of ["/api/mcp", "/api/oauth/register", "/api/oauth/token", "/api/oauth/revoke", "/.well-known/oauth-authorization-server", "/.well-known/oauth-protected-resource/api/mcp"]) expect(isForPrograms(p), p).toBe(true);
-    for (const p of ["/api/oauth/authorize", "/oauth/authorize", "/api/mcp/x", "/api/agents/connections", "/api/auth/login", "/api/oauth/register/../authorize"]) expect(isForPrograms(p), p).toBe(false);
+    for (const p of ["/api/oauth/authorize", "/oauth/authorize", "/api/mcp/x", "/api/v1/me", "/api/v1/findings/x/evidence", "/api/agents/connections", "/api/auth/login", "/api/oauth/register/../authorize"]) expect(isForPrograms(p), p).toBe(false);
   });
 
   it("goes back to this computer or to a site", () => {
@@ -236,7 +267,7 @@ it("knows the agents that belong to a connected app", () => {
 describe("what a connected app reaches", () => {
   const person = { id: "p", permissions: ["findings.write"], customers: null, outside: false };
   const agent = { id: "a", permissions: ["agent.submit"], customers: null, outside: false };
-  const both = (actsFor: object) => JSON.stringify(access.teamScope({ ...agent, actsFor: { ...person, everywhere: false, engagementIds: ["e1"], aiBlockedLabels: ["secret"], ...actsFor } }));
+  const both = (actsFor: object) => JSON.stringify(access.teamScope({ ...agent, actsFor: { ...person, everywhere: false, engagementIds: ["e1"], direct: false, aiBlockedLabels: ["secret"], ...actsFor } }));
 
   it("is what was chosen, and where its agent and the person both are", async () => {
     const scope = both({});
@@ -245,7 +276,7 @@ describe("what a connected app reaches", () => {
     expect(scope).toContain('{"aiExcluded":false,"label":{"notIn":["secret"]}}');
     expect(scope).toContain('"userId":"p","role":{"in":["lead","tester","reviewer"]}');
     // Findings, engagements and systems all go by the same.
-    const app = { ...agent, actsFor: { ...person, everywhere: false, engagementIds: ["e1"], aiBlockedLabels: ["secret"] } };
+    const app = { ...agent, actsFor: { ...person, everywhere: false, engagementIds: ["e1"], direct: false, aiBlockedLabels: ["secret"] } };
     for (const other of [await access.engagementScope(app), await access.findingScope(app), access.systemScope(app)]) expect(JSON.stringify(other)).toContain(scope);
   });
 
@@ -261,6 +292,19 @@ describe("what a connected app reaches", () => {
     expect(scope).toContain('"userId":"p","role":{"in":["lead","tester","reviewer"]}');
     // Not past the walls between customers either.
     expect(both({ everywhere: true, customers: ["c1"], permissions: ["findings.write", "engagements.manage", "engagements.view_all"] })).toContain('"customerId":{"in":["c1"]}');
+  });
+
+  it("takes in what is kept away from AI only for a tool that writes in somebody's name, and nothing else more", () => {
+    for (const everywhere of [false, true]) {
+      const scope = both({ direct: true, everywhere });
+      expect(scope).not.toContain("aiExcluded");
+      expect(JSON.parse(scope)).toEqual({ AND: JSON.parse(both({ everywhere })).AND.filter((x: object) => !("aiExcluded" in x)) });
+      expect(scope).toContain('"userId":"p","role":{"in":["lead","tester","reviewer"]}');
+      expect(both({ direct: true, everywhere, customers: ["c1"], permissions: ["findings.write", "engagements.manage", "engagements.view_all"] })).toContain('"customerId":{"in":["c1"]}');
+      expect(both({ direct: true, everywhere, permissions: ["engagements.view_all"] })).toContain('{"id":{"in":[]}}');
+    }
+    // Somebody at a customer writes nothing, and neither does a tool of theirs.
+    expect(both({ direct: true, outside: true })).toContain('{"id":{"in":[]}}');
   });
 
   it("is no more for somebody who manages everything", () => {

@@ -86,6 +86,10 @@ your browser. **Put back** undoes that, and a tick beside new evidence turns it 
 
 Others can write in the same finding at the same time.
 
+**Keep a log of what you run**, under **Journal → Activity log**. When the customer sees an
+alert and asks whether it was you, **Was this us?** has the answer.
+[How it works](ACTIVITY-LOG.md).
+
 Need to ask somebody? Click the name of an owner, a tester or an agent, wherever it
 stands, for their email address and phone number. **Open profile** shows what they work
 on: their engagements, their systems and the findings open there.

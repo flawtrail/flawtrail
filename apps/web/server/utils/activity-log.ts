@@ -1,0 +1,327 @@
+import { createHash, randomUUID } from "node:crypto";
+import { z } from "zod";
+import { LOG_MAX, LOG_OPEN_HOURS, LOG_TEXTS, addressesIn, answerFrom, cleanEntry, findingRef, isAbout, readLogFile, secretsIn, type LogTexts } from "@flawtrail/core";
+import type { Prisma } from "@flawtrail/db";
+import { whyNotThen, type AgentLogInput, type LogForm, type agentLogPatchSchema, type agentLogQuery } from "./agent-tools";
+import type { AgentAudit } from "./agent";
+import type { UsedToken } from "./audit-log";
+import type { SessionUser } from "./auth";
+
+// The activity log of an engagement: who did what, from where, against what and
+// when. For the team only: the routes ask for the full view of the engagement,
+// which system owners and customers never have, and no plugin gets it.
+
+const include = {
+  author: { select: { id: true, name: true, kind: true } },
+  editedBy: { select: { id: true, name: true } },
+  finding: { select: { id: true, number: true, title: true } },
+} satisfies Prisma.LogEntryInclude;
+type LogEntryRow = Prisma.LogEntryGetPayload<{ include: typeof include }>;
+
+export interface NewLogEntry extends Partial<LogTexts> {
+  startedAt: string | Date;
+  endedAt?: string | Date | null;
+  tags?: string[];
+  findingId?: string | null;
+  /** Who did it, when that isn't who writes it down. */
+  who?: string;
+  key?: string;
+}
+
+const textsOf = (e: Partial<LogTexts>) => Object.fromEntries(LOG_TEXTS.map((k) => [k, e[k] ?? ""])) as LogTexts;
+
+/** Adds entries. Those that were sent before, by their key, stay as they are. `sender`: whose keys they are. */
+export async function addToLog(engagementId: string, author: SessionUser, entries: NewLogEntry[], o: { sender?: string; importId?: string } = {}) {
+  const asked = [...new Set(entries.flatMap((e) => e.findingId ?? []))];
+  if (asked.length && (await prisma.finding.count({ where: { id: { in: asked }, engagementId } })) !== asked.length) throw createError({ statusCode: 400, statusMessage: "findingId: no such finding in this engagement." });
+  if ((await prisma.logEntry.count({ where: { engagementId } })) + entries.length > LOG_MAX) throw createError({ statusCode: 409, statusMessage: `The activity log of an engagement holds ${LOG_MAX.toLocaleString("en")} entries, and this would be more. Log one entry for a whole scan rather than one for each request.` });
+
+  const keyOf = (e: NewLogEntry) => (e.key ? createHash("sha256").update(JSON.stringify([o.sender ?? author.id, e.key])).digest("hex") : null);
+  const rows = entries.map((e) => ({
+    id: randomUUID() as string,
+    engagementId,
+    authorId: author.id,
+    who: e.who || author.name,
+    tokenId: author.tokenId ?? null,
+    key: keyOf(e),
+    importId: o.importId ?? null,
+    startedAt: new Date(e.startedAt),
+    endedAt: e.endedAt ? new Date(e.endedAt) : null,
+    ...textsOf(e),
+    tags: [...new Set(e.tags)],
+    findingId: e.findingId ?? null,
+  }));
+  const { count } = await prisma.logEntry.createMany({ data: rows, skipDuplicates: true });
+  const keys = rows.flatMap((r) => r.key ?? []);
+  const kept = new Map(keys.length ? (await prisma.logEntry.findMany({ where: { engagementId, key: { in: keys } }, select: { id: true, key: true } })).map((r) => [r.key, r.id]) : []);
+  return { added: count, known: rows.length - count, ids: rows.map((r) => (r.key && kept.get(r.key)) || r.id) };
+}
+
+// ---------------------------------------------------------------------------
+// Reading
+
+/** The filters of the page and its export. */
+export const logFilterQuery = z.object({
+  from: z.iso.datetime({ offset: true }).optional(),
+  to: z.iso.datetime({ offset: true }).optional(),
+  q: z.string().trim().max(200).optional(),
+  who: z.string().max(200).optional(),
+  target: z.string().trim().max(300).optional(),
+});
+type LogFilter = z.infer<typeof logFilterQuery>;
+
+const has = (text: string) => ({ contains: text.replace(/[\\%_]/g, "\\$&"), mode: "insensitive" as const });
+
+/** What was going on between two moments, and says this. */
+export async function logWhere(engagementId: string, f: LogFilter): Promise<Prisma.LogEntryWhereInput> {
+  const and: Prisma.LogEntryWhereInput[] = [{ engagementId }];
+  if (f.to) and.push({ startedAt: { lte: new Date(f.to) } });
+  if (f.from) and.push({ OR: [{ startedAt: { gte: new Date(f.from) } }, { endedAt: { gte: new Date(f.from) } }] });
+  if (f.who) and.push({ who: f.who });
+  if (f.q) and.push({ OR: [...LOG_TEXTS.map((k) => ({ [k]: has(f.q!) })), { who: has(f.q) }, { tags: { has: f.q } }] });
+  if (f.target) {
+    // 10.20.3.14 is in 10.20.3.0/24 too, which only we can tell.
+    const wanted = addressesIn(f.target);
+    const fits = wanted.length ? (await prisma.logEntry.groupBy({ by: ["target"], where: { engagementId, target: { not: "" } }, orderBy: { target: "asc" }, take: 10_000 })).map((r) => r.target).filter((t) => isAbout(t, wanted)) : [];
+    and.push({ OR: [{ target: has(f.target) }, { target: { in: fits } }] });
+  }
+  return { AND: and };
+}
+
+/** An entry as the app shows it. `reader` null: nobody who could change it. */
+function logItem(r: LogEntryRow, tokens: Map<string, UsedToken>, reader: { id: string; canWrite: boolean; canManage: boolean } | null) {
+  const used = r.tokenId ? tokens.get(r.tokenId) : null;
+  return {
+    id: r.id,
+    startedAt: r.startedAt.toISOString(),
+    endedAt: r.endedAt?.toISOString() ?? null,
+    who: r.who,
+    author: r.author,
+    /** What a person logged it with. An agent's own name says that already. */
+    app: r.author?.kind === "human" && used ? used.name : null,
+    ...textsOf(r),
+    tags: r.tags,
+    finding: r.finding ? { id: r.finding.id, ref: r.finding.number ? findingRef(r.finding.number) : null, title: r.finding.title } : null,
+    imported: !!r.importId,
+    editedAt: r.editedAt?.toISOString() ?? null,
+    editedBy: r.editedBy?.name ?? null,
+    canChange: !!reader && reader.canWrite && (r.authorId === reader.id || reader.canManage),
+  };
+}
+export type LogItem = ReturnType<typeof logItem>;
+
+type Reader = { user: SessionUser; canWrite: boolean; canManage: boolean };
+const items = async (rows: LogEntryRow[], a: Reader | null) => {
+  const tokens = await tokensFor(rows);
+  return rows.map((r) => logItem(r, tokens, a && { id: a.user.id, canWrite: a.canWrite, canManage: a.canManage }));
+};
+
+const NEWEST = [{ startedAt: "desc" }, { id: "desc" }] satisfies Prisma.LogEntryOrderByWithRelationInput[];
+
+/** One page, the newest first. */
+async function logPage(engagementId: string, f: LogFilter & { after?: string; limit: number }) {
+  const where = await logWhere(engagementId, f);
+  const last = f.after ? decodeCursor(f.after) : null;
+  const rows = await prisma.logEntry.findMany({
+    where: last ? { AND: [where, { OR: [{ startedAt: { lt: last.t } }, { startedAt: last.t, id: { lt: last.id } }] }] } : where,
+    orderBy: NEWEST,
+    take: f.limit + 1,
+    include,
+  });
+  const page = rows.slice(0, f.limit);
+  const end = page.at(-1);
+  return { rows: page, next: rows.length > f.limit && end ? encodeCursor({ createdAt: end.startedAt, id: end.id }) : null };
+}
+
+export async function readLog(engagementId: string, a: Reader, f: LogFilter & { after?: string; limit: number }) {
+  const { rows, next } = await logPage(engagementId, f);
+  return { items: await items(rows, a), next };
+}
+
+/** What the form and the filters offer, and where this person's last entry was from and against. */
+export async function logKnown(engagementId: string, user: SessionUser) {
+  const most = async (by: "who" | "tool" | "source" | "target" | "account", take: number) =>
+    (await prisma.logEntry.groupBy({ by: [by], where: { engagementId, [by]: { not: "" } }, _count: { _all: true }, orderBy: { _count: { [by]: "desc" } }, take })).map((r) => r[by]);
+  const [total, people, tools, sources, targets, accounts, last] = await Promise.all([
+    prisma.logEntry.count({ where: { engagementId } }),
+    most("who", 200),
+    most("tool", 50),
+    most("source", 50),
+    most("target", 100),
+    most("account", 50),
+    prisma.logEntry.findFirst({ where: { engagementId, authorId: user.id, importId: null }, orderBy: { createdAt: "desc" }, select: { tool: true, source: true, target: true, account: true } }),
+  ]);
+  return { total, people: people.sort((x, y) => x.localeCompare(y)), tools, sources, targets, accounts, last };
+}
+
+/** Every entry the filters leave, for a file. */
+export async function allOfLog(engagementId: string, f: LogFilter) {
+  return items(await prisma.logEntry.findMany({ where: await logWhere(engagementId, f), orderBy: [{ startedAt: "asc" }, { id: "asc" }], take: LOG_MAX, include }), null);
+}
+
+// ---------------------------------------------------------------------------
+// "Was this us?"
+
+const AROUND = 100;
+
+/** What was going on around a moment, and whether it was about an address. */
+export async function logAround(engagementId: string, a: Reader, q: { at: string; minutes: number; address: string }) {
+  const at = new Date(q.at).getTime();
+  const [from, to] = [new Date(at - q.minutes * 60_000), new Date(at + q.minutes * 60_000)];
+  const [during, open] = await Promise.all([
+    prisma.logEntry.findMany({ where: { engagementId, startedAt: { lte: to }, OR: [{ startedAt: { gte: from } }, { endedAt: { gte: from } }] }, orderBy: NEWEST, take: 2000, include }),
+    prisma.logEntry.findMany({ where: { engagementId, endedAt: null, startedAt: { lt: from, gte: new Date(from.getTime() - LOG_OPEN_HOURS * 3_600_000) } }, orderBy: NEWEST, take: 2000, include }),
+  ]);
+  const wanted = addressesIn(q.address);
+  // Something that is no address, such as the name of a system.
+  const words = q.address.trim().toLowerCase();
+  const plain = !/[.:/]/.test(words);
+  const about = (r: LogEntryRow) => {
+    const said = [r.target, r.source, r.command];
+    return said.some((s) => isAbout(s, wanted)) || (plain && [...said, r.description].some((s) => s.toLowerCase().includes(words)));
+  };
+  const asked = !!words;
+  const matching = asked ? during.filter(about) : [];
+  const running = asked ? open.filter(about) : open;
+  const others = asked ? during.filter((r) => !matching.includes(r)) : during;
+  const [before, after] = during.length
+    ? [null, null]
+    : await Promise.all([
+        prisma.logEntry.findFirst({ where: { engagementId, startedAt: { lt: from }, id: { notIn: running.map((r) => r.id) } }, orderBy: NEWEST, include }),
+        prisma.logEntry.findFirst({ where: { engagementId, startedAt: { gt: to } }, orderBy: [{ startedAt: "asc" }, { id: "asc" }], include }),
+      ]);
+  const [m, o, r, b, n] = await Promise.all([matching, others, running, before ? [before] : [], after ? [after] : []].map((rows) => items(rows.slice(0, AROUND), a)));
+  return {
+    answer: answerFrom({ during: during.length, matching: asked ? matching.length : null, open: running.length, minutes: q.minutes }),
+    matching: m!,
+    others: o!,
+    open: r!,
+    before: b![0] ?? null,
+    after: n![0] ?? null,
+    /** How many of these aren't shown. */
+    left: [matching, others, running].reduce((sum, rows) => sum + Math.max(0, rows.length - AROUND), 0),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Changing
+
+/** An entry somebody may change: their own, or any for whoever leads the engagement. */
+export async function changeableEntry(event: Parameters<typeof requireEngagement>[0], id: string) {
+  const entry = await prisma.logEntry.findUnique({ where: { id } });
+  if (!entry) return notFound("That entry");
+  const a = await requireEngagement(event, entry.engagementId, "full", "That entry");
+  await requireEngagement(event, entry.engagementId, "write");
+  if (entry.authorId !== a.user.id && !a.canManage) deny("You can only change your own entries.");
+  return { entry, user: a.user };
+}
+
+export async function changeLogEntry(id: string, engagementId: string, user: SessionUser, e: LogForm) {
+  if (e.findingId && !(await prisma.finding.count({ where: { id: e.findingId, engagementId } }))) throw createError({ statusCode: 400, statusMessage: "No such finding in this engagement." });
+  await prisma.logEntry.update({
+    where: { id },
+    data: { ...textsOf(e), startedAt: new Date(e.startedAt), endedAt: e.endedAt ? new Date(e.endedAt) : null, tags: [...new Set(e.tags)], findingId: e.findingId ?? null, editedAt: new Date(), editedById: user.id },
+  });
+}
+
+/** Reads a CSV file into the log. The same file twice adds nothing the second time. */
+export async function importLog(engagementId: string, user: SessionUser, text: string, zone: string, clean = false) {
+  const file = readLogFile(text, zone, new Date());
+  if (!file.rows.length) throw createError({ statusCode: 400, statusMessage: file.problems[0]?.why ?? "There are no rows in this file." });
+  const numbers = new Map((await prisma.finding.findMany({ where: { engagementId, number: { not: null } }, select: { id: true, number: true } })).map((f) => [findingRef(f.number!).toLowerCase(), f.id]));
+  const seen = new Map<string, number>();
+  const importId = randomUUID();
+  const { added, known } = await addToLog(
+    engagementId,
+    user,
+    file.rows.map(({ finding, ...row }) => {
+      const r = clean ? { ...row, ...cleanEntry(row).texts } : row;
+      const same = JSON.stringify([r.startedAt, r.endedAt, r.who, r.tool, r.command, r.source, r.target, r.description]);
+      const nth = (seen.get(same) ?? 0) + 1;
+      seen.set(same, nth);
+      return { ...r, findingId: numbers.get(finding.trim().toLowerCase().replace(/^.*(?=f-\d+$)/, "")) ?? null, key: `${same}${nth}` };
+    }),
+    { sender: "file", importId },
+  );
+  return { importId, added, known, problems: file.problems.length };
+}
+
+/** The files that were imported, the newest first. */
+export async function logImports(engagementId: string, a: Reader) {
+  const rows = await prisma.logEntry.groupBy({ by: ["importId", "authorId"], where: { engagementId, importId: { not: null } }, _count: { _all: true }, _min: { createdAt: true, startedAt: true }, _max: { startedAt: true }, orderBy: { _min: { createdAt: "desc" } }, take: 20 });
+  const people = new Map((await prisma.user.findMany({ where: { id: { in: rows.flatMap((r) => r.authorId ?? []) } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
+  return rows.map((r) => ({
+    id: r.importId!,
+    entries: r._count._all,
+    by: people.get(r.authorId ?? "") ?? null,
+    at: r._min.createdAt!.toISOString(),
+    first: r._min.startedAt!.toISOString(),
+    last: r._max.startedAt!.toISOString(),
+    canRemove: a.canWrite && (r.authorId === a.user.id || a.canManage),
+  }));
+}
+
+// ---------------------------------------------------------------------------
+// Agents and tools
+
+const agentItem = (r: LogItem, agent: SessionUser, own: boolean) => ({
+  id: r.id,
+  startedAt: r.startedAt,
+  endedAt: r.endedAt,
+  who: r.who,
+  kind: r.author?.kind ?? null,
+  app: r.app,
+  ...textsOf(r),
+  tags: r.tags,
+  finding: r.finding,
+  /** Whether you can finish it. */
+  own: own && agent.tokenScope === "write",
+});
+
+/** Whether this agent wrote it, or a person through this same app. */
+const wrote = (agent: SessionUser, r: { authorId: string | null; tokenId: string | null }) => r.authorId === agent.id || (!!agent.actsFor?.direct && r.authorId === agent.actsFor.id && r.tokenId === agent.tokenId);
+
+export async function agentReadLog(agent: SessionUser, engagementId: string, q: z.infer<typeof agentLogQuery>) {
+  await agentEngagement(agent, engagementId);
+  const { rows, next } = await logPage(engagementId, q);
+  const shown = await items(rows, null);
+  return { entries: shown.map((e, i) => agentItem(e, agent, wrote(agent, rows[i]!))), next };
+}
+
+const READABLE = "The whole team can read it. Leave that out next time, and ask a person on the team to take it out in the journal.";
+const warnings = (entries: Partial<LogTexts>[]) =>
+  entries.flatMap((e, i) => {
+    const found = secretsIn(e);
+    return found.length ? [`Entry ${i + 1} looks like it holds ${found.join(" and ")}. ${READABLE}`] : [];
+  });
+
+export async function agentLogActivity(agent: SessionUser, engagementId: string, body: AgentLogInput) {
+  await agentEngagement(agent, engagementId, true);
+  const person = writerOf(agent);
+  const done = await addToLog(engagementId, person ?? agent, body.entries, { sender: agent.id });
+  const warned = warnings(body.entries).slice(0, 20);
+  return {
+    ...done,
+    ...(warned.length && { warnings: warned }),
+    // Sending something again is no news.
+    audit: done.added ? ({ ...(person && { actor: person }), action: "logged_activity", entityType: "engagement", entityId: engagementId, engagementId, metadata: { entries: done.added } } satisfies AgentAudit) : null,
+  };
+}
+
+/** Finishing an entry that was started: when it ended and what came of it. */
+export async function agentFinishEntry(agent: SessionUser, engagementId: string, entryId: string, body: z.infer<typeof agentLogPatchSchema>) {
+  await agentEngagement(agent, engagementId, true);
+  const entry = await prisma.logEntry.findFirst({ where: { id: entryId, engagementId } });
+  if (!entry) return notFound("That entry");
+  if (!wrote(agent, entry)) deny("You can only finish your own entries.");
+  const why = whyNotThen(entry.startedAt, body.endedAt === undefined ? entry.endedAt : body.endedAt ? new Date(body.endedAt) : null);
+  if (why) throw createError({ statusCode: 400, statusMessage: `endedAt: ${why}` });
+  await prisma.logEntry.update({ where: { id: entryId }, data: { ...body, ...(body.endedAt && { endedAt: new Date(body.endedAt) }) } });
+  const person = writerOf(agent);
+  const found = secretsIn(body);
+  return {
+    id: entryId,
+    ...(found.length && { warnings: [`This looks like it holds ${found.join(" and ")}. ${READABLE}`] }),
+    audit: { ...(person && { actor: person }), action: "changed_log", entityType: "engagement", entityId: engagementId, engagementId, metadata: { entry: entryId } } satisfies AgentAudit,
+  };
+}

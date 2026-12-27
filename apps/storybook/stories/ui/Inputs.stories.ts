@@ -37,6 +37,7 @@ export const TextField = show(
     <TextField label="Response time" type="number" suffix="ms" model-value="250" />
     <TextField label="Address" model-value="portal.nordlys" error="Start the address with https://." />
     <TextField label="Reference" model-value="PT-26-014" disabled />
+    <TextField label="Tool" :suggestions="['nmap', 'ffuf', 'Burp Repeater']" help="Offers what was used before while you type." />
     <TextField aria-label="Search systems" size="sm" icon="search" placeholder="Small, without a label" />
   </div>`,
   () => ({ name: ref("Customer portal") }),

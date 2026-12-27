@@ -4,6 +4,7 @@ import { SEVERITIES, resolveProps } from "@flawtrail/core";
 import { findingAnchor, fmtScore, safeUrl, severityLabel, statusLabel } from "../components/report";
 import { fmtNumber, str } from "../components/util";
 import {
+  activityLogView,
   attackPathView,
   chartView,
   dateText,
@@ -216,6 +217,21 @@ function scopeTable(w: Word, values: Values, place: Place): Block[] {
   if (view.outOfScope.length) rows.push(group(ctx.t("outOfScope")), ...view.outOfScope.map((s) => row(s, { color: c.muted })));
   if (rows.length === 1) rows.push([{ ...textCell(ctx.t("noData"), { italics: true, color: c.muted }), span: columns }]);
   return [table({ style: S.table, head: 1, widths: view.cols, rows, padding: tablePadding(w) }, place), gap()];
+}
+
+function activityLog(w: Word, values: Values, place: Place): Block[] {
+  const { ctx, colors: c } = w;
+  const view = activityLogView(values, ctx);
+  const columns = view.cols.length;
+  const small: Run = { color: c.muted };
+  const both = (a: string, b: string, first: Run, second: Run): Cell => ({ content: [words(a, S.tableText, first), ...(b ? [words(b, S.tableText, second)] : [])] });
+  const rows: Cell[][] = [headCells([ctx.t("time"), ...(view.showWho ? [ctx.t("who")] : []), ctx.t("activity"), ctx.t("target"), ctx.t("outcome")])];
+  for (const d of view.days) {
+    rows.push([{ span: columns, fill: c.paper, content: [words(d.day, S.tableText, { font: w.fonts.heading, bold: true, color: c.heading }, { keepNext: true, spacing: { before: mm(1.5) } })] }]);
+    rows.push(...d.rows.map((r) => [textCell(r.time), ...(view.showWho ? [textCell(r.who)] : []), both(r.tool, r.command, {}, { ...mono(w, 0.8), ...small }), both(r.target, r.source, mono(w), small), textCell(r.outcome)]));
+  }
+  if (rows.length === 1) rows.push([{ ...textCell(ctx.t("noData"), { italics: true, color: c.muted }), span: columns }]);
+  return [table({ style: S.table, head: 1, widths: view.cols, rows, padding: tablePadding(w) }, place), ...view.notes.map((n) => words(n, S.small)), gap()];
 }
 
 function severityScale(w: Word, values: Values, place: Place): Block[] {
@@ -490,6 +506,7 @@ const BLOCK: Record<string, (w: Word, values: Values, place: Place) => Block[]> 
   finding,
   "attack-path": attackPath,
   "scope-table": scopeTable,
+  "activity-log": activityLog,
   "severity-scale": severityScale,
   metric,
   "metric-row": metricRow,

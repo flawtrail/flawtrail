@@ -1,6 +1,7 @@
 import { FINDING_STATES } from "@flawtrail/core";
 import { z } from "zod";
-import { MCP_TOOLS, agentEvidenceBatchSchema, agentFindingSchema, agentImportSchema, agentNoteSchema, agentReportSchema } from "./agent-tools";
+import { RESOURCES } from "./oauth";
+import { MCP_TOOLS, agentEvidenceBatchSchema, agentFindingSchema, agentImportSchema, agentLogPatchSchema, agentLogQuery, agentLogSchema, agentNoteSchema, agentReportSchema } from "./agent-tools";
 
 // The agent API (/api/v1) described once, from the same zod schemas its routes
 // validate with. Settings → API reference shows it and /api/openapi serves it
@@ -14,7 +15,7 @@ export interface ApiParam {
 }
 export interface ApiEndpoint {
   id: string;
-  method: "get" | "post";
+  method: "get" | "post" | "patch";
   path: string;
   summary: string;
   description: string;
@@ -31,6 +32,11 @@ function schemaOf(s: z.ZodType): Record<string, unknown> {
   return schema;
 }
 const engagementId: ApiParam = { name: "id", in: "path", description: "The engagement's id, from the list of engagements.", schema: { type: "string" } };
+const findingId: ApiParam = { name: "id", in: "path", description: "The finding's id.", schema: { type: "string" } };
+/** The query of a route, from what it validates with. */
+const queryOf = (s: z.ZodObject): ApiParam[] =>
+  Object.entries(schemaOf(s).properties as Record<string, Record<string, unknown>>).map(([name, { description, ...schema }]) => ({ name, in: "query", description: String(description ?? ""), schema }));
+const LOG_EXAMPLE = { startedAt: "2026-12-04T13:05:10.000Z", endedAt: "2026-12-04T13:20:00.000Z", tool: "nmap", command: "nmap -sV 10.20.3.0/24", source: "10.8.0.4", target: "10.20.3.0/24", account: "", description: "Services on the server network", output: "", outcome: "Two web servers and an open Redis", tags: ["recon"] };
 
 export const API_ENDPOINTS: ApiEndpoint[] = [
   {
@@ -38,12 +44,12 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
     method: "get",
     path: "/api/v1/me",
     summary: "Check the token",
-    description: "Who the token belongs to and what it may do.",
+    description: "Who the token belongs to and what it may do. For an app that somebody connected by signing in, connection says who, and direct whether it writes in their name. Otherwise it is null.",
     scope: "read",
     params: [],
     body: null,
     status: 200,
-    example: { id: "cm…", name: "Recon agent", kind: "agent", role: { key: "agent", name: "AI agent" }, permissions: ["agent.submit", "imports.run"], token: { id: "cm…", scope: "write" } },
+    example: { id: "cm…", name: "Recon agent", kind: "agent", role: { key: "agent", name: "AI agent" }, permissions: ["agent.submit", "imports.run"], token: { id: "cm…", scope: "write" }, connection: null },
   },
   {
     id: "list-engagements",
@@ -86,7 +92,7 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
     method: "post",
     path: "/api/v1/engagements/{id}/findings",
     summary: "Submit a finding",
-    description: "Goes to the triage queue, where a tester reviews it before it reaches the report. Sending the same fingerprint again adds to the existing finding and answers 200 instead of 201.",
+    description: "Goes to the triage queue, where a tester reviews it before it reaches the report. From an app that writes in somebody's name it becomes their own draft instead, with a number. Sending the same fingerprint again adds to the existing finding and answers 200 instead of 201.",
     scope: "write",
     params: [engagementId],
     body: schemaOf(agentFindingSchema),
@@ -94,13 +100,51 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
     example: { findingId: "cm…", engagementId: "cm…", merged: false, state: "triage", ref: null, addedAffected: 1, addedEvidence: 1, message: "Submitted to the triage queue of PT-26-014. A tester will review it." },
   },
   {
+    id: "get-finding",
+    method: "get",
+    path: "/api/v1/findings/{id}",
+    summary: "Read a finding",
+    description: "All of one finding: its fields, its text as Markdown, how far it is, what it affects, and its evidence by name. state says where it is in the review, and status how the owners are doing with it after it was released.",
+    scope: "read",
+    params: [findingId],
+    body: null,
+    status: 200,
+    example: {
+      id: "cm…",
+      engagementId: "cm…",
+      ref: "F-02",
+      title: "Webhook callbacks accepted without signature verification",
+      severity: "high",
+      cvss: { vector: "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:H/A:N", score: 7.5, version: "3.1" },
+      cwe: "347",
+      owasp: "A08:2021",
+      state: "in_review",
+      status: null,
+      system: { key: "PAY", name: "Payment API" },
+      affected: ["POST https://api.example.com/webhooks/payment"],
+      references: [],
+      tags: ["webhooks"],
+      fields: {},
+      description: "The service accepts callbacks **without checking** their signature.",
+      impact: "Anybody can mark an order as paid.",
+      steps: "1. Send a callback with a made-up order.\n2. Read the order.",
+      recommendation: "Verify the signature before the callback is used.",
+      evidence: [{ id: "cm…", kind: "http", caption: "A forged callback is accepted", fileName: null, internal: false, createdAt: "2026-12-04T09:30:00.000Z" }],
+      source: "manual",
+      fingerprint: "webhook-signature",
+      createdBy: { name: "Aisha Rahman", kind: "human" },
+      createdAt: "2026-12-04T09:12:00.000Z",
+      releasedAt: null,
+    },
+  },
+  {
     id: "add-evidence",
     method: "post",
     path: "/api/v1/findings/{id}/evidence",
     summary: "Add evidence",
-    description: "More evidence and affected targets for a finding the agent submitted, or one still in triage. Released findings can't be changed.",
+    description: "More evidence and affected targets for a finding the agent submitted, or one still in triage. Released findings can't be changed. An app that writes in somebody's name can add to every finding they may edit, unless it was dismissed.",
     scope: "write",
-    params: [{ name: "id", in: "path", description: "The finding's id.", schema: { type: "string" } }],
+    params: [findingId],
     body: schemaOf(agentEvidenceBatchSchema),
     status: 201,
     example: { findingId: "cm…", addedEvidence: 1, addedAffected: 0 },
@@ -128,6 +172,42 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
     body: schemaOf(agentNoteSchema),
     status: 201,
     example: { noteId: "cm…", createdAt: "2026-12-04T09:30:00.000Z" },
+  },
+  {
+    id: "read-log",
+    method: "get",
+    path: "/api/v1/engagements/{id}/log",
+    summary: "Read the activity log",
+    description: "Who did what, from where, against what and when: people, agents and tools, the newest first. With from and to you get what was going on between them, so also what started earlier and hadn't ended. next is null on the last page. own says whether you can finish an entry.",
+    scope: "read",
+    params: [engagementId, ...queryOf(agentLogQuery)],
+    body: null,
+    status: 200,
+    example: { entries: [{ id: "cm…", ...LOG_EXAMPLE, who: "Recon agent", kind: "agent", app: null, finding: { id: "cm…", ref: "F-03", title: "Redis without a password" }, own: true }], next: null },
+  },
+  {
+    id: "log-activity",
+    method: "post",
+    path: "/api/v1/engagements/{id}/log",
+    summary: "Write in the activity log",
+    description: "What was run, when, from which address and against what. The team answers from it when the customer asks whether something was them. Give each entry a key of your own, and sending it again adds nothing: known counts those. ids are in the order you sent the entries. The entries are the agent's, or somebody's own from an app that writes in their name. warnings says which ones look like they hold a password or a token: leave those out. An engagement holds 20,000 entries.",
+    scope: "write",
+    params: [engagementId],
+    body: schemaOf(agentLogSchema),
+    status: 201,
+    example: { added: 2, known: 0, ids: ["cm…", "cm…"] },
+  },
+  {
+    id: "finish-log-entry",
+    method: "patch",
+    path: "/api/v1/engagements/{id}/log/{entryId}",
+    summary: "Finish an entry",
+    description: "For something that took time: when it ended and what came of it. Only your own entries, and only these fields.",
+    scope: "write",
+    params: [engagementId, { name: "entryId", in: "path", description: "The entry's id, from ids when you logged it.", schema: { type: "string" } }],
+    body: schemaOf(agentLogPatchSchema),
+    status: 200,
+    example: { id: "cm…" },
   },
   {
     id: "import-scan",
@@ -205,12 +285,19 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
 
 export const API_ERRORS: { status: number; meaning: string }[] = [
   { status: 400, meaning: "Something in the request is wrong. statusMessage says what." },
-  { status: 401, meaning: "The token is missing, unknown, revoked or expired." },
+  { status: 401, meaning: "The token is missing, unknown, revoked, expired or for another address. WWW-Authenticate says where an app signs in." },
   { status: 403, meaning: "The token is read-only, or the agent may not do this." },
   { status: 404, meaning: "It doesn't exist, or the agent isn't a member of that engagement." },
   { status: 409, meaning: "The engagement or finding no longer takes changes." },
   { status: 429, meaning: "Too many requests. The limit is 600 a minute from one address." },
 ];
+
+/** What an app can ask for when somebody signs in from it, in the words of /.well-known/oauth-authorization-server. */
+export const API_SCOPES = {
+  read: "Read the engagements that the person lets it in to, with their findings and activity log.",
+  submit: "Hand in findings, evidence, notes, log entries and scans. They wait in triage.",
+  direct: "Write in the person's name, when they choose that: findings become their own drafts, and evidence can go on findings they may edit.",
+};
 
 export const API_TOOLS = MCP_TOOLS.map(({ name, title, description }) => ({ name, title, description }));
 
@@ -222,6 +309,7 @@ export function openApiDocument(appName: string, origin: string) {
       operationId: e.id,
       summary: e.summary,
       description: `${e.description}\n\nNeeds a token with ${e.scope} access.`,
+      security: [{ token: [] }, { signIn: [e.scope === "write" ? "submit" : "read"] }],
       parameters: e.params.map((p) => ({ ...p, required: p.in === "path" })),
       ...(e.body ? { requestBody: { required: true, content: { "application/json": { schema: e.body } } } } : {}),
       responses: {
@@ -236,8 +324,17 @@ export function openApiDocument(appName: string, origin: string) {
     openapi: "3.1.0",
     info: { title: `${appName} agent API`, version: "1", description: "For AI agents, scanners and scripts. What they submit goes to triage or the shared inbox, where a person reviews it." },
     ...(origin ? { servers: [{ url: origin }] } : {}),
-    security: [{ token: [] }],
-    components: { securitySchemes: { token: { type: "http", scheme: "bearer", description: "An agent's API token (sk_…), issued under Settings → Agents and tokens." } } },
+    security: [{ token: [] }, { signIn: ["read"] }],
+    components: {
+      securitySchemes: {
+        token: { type: "http", scheme: "bearer", description: "An agent's API token (sk_…), issued under Settings → Agents and tokens." },
+        signIn: {
+          type: "oauth2",
+          description: `For a tool that somebody signs in from: the authorization code with PKCE (S256), and resource=${origin}${RESOURCES.v1.path}. An app registers itself at ${origin}/api/oauth/register, and /.well-known/oauth-protected-resource${RESOURCES.v1.path} has all the addresses.`,
+          flows: { authorizationCode: { authorizationUrl: `${origin}/oauth/authorize`, tokenUrl: `${origin}/api/oauth/token`, refreshUrl: `${origin}/api/oauth/token`, scopes: API_SCOPES } },
+        },
+      },
+    },
     paths,
   };
 }

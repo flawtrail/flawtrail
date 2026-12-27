@@ -6,7 +6,7 @@ import { MCP_INPUTS } from "../server/utils/agent-tools";
 // The plugin for Claude Code (ai/flawtrail) speaks of tools, guides and commands
 // that are elsewhere in this repository. It has to keep up with them.
 const root = fileURLToPath(new URL("../../../", import.meta.url));
-const read = (path: string) => readFileSync(root + path, "utf8");
+const read = (path: string) => readFileSync(root + path, "utf8").replaceAll("\r\n", "\n");
 const json = (path: string) => JSON.parse(read(path)) as Record<string, any>;
 const HOME = "ai/flawtrail";
 const skills = readdirSync(`${root}${HOME}/skills`);

@@ -5,8 +5,9 @@ An AI agent can test beside your people, and hand in what it finds. It works ove
 API. What it sends waits in triage until a person has accepted it. It never writes in a
 report, and never reaches a system owner.
 
-There are two ways in. A person who uses a tool such as Claude Code signs in from it. A
-script, a scanner or a pipeline gets an agent with a token.
+There are two ways in. A person who uses a tool signs in from it. That can be an AI agent,
+or a tool you work in yourself, such as Burp or a command line. A script, a scanner or a
+pipeline gets an agent with a token.
 
 ## Sign in from your tool
 
@@ -114,19 +115,46 @@ It needs the address, `https://pentest.example.com/api/mcp`, and the transport, 
 HTTP*. The tool introduces itself to Flawtrail, so there is no client ID to make. These tools
 change often: when a name here isn't what you see, their own guide has the new one.
 
+### In a tool that uses the REST API
+
+A Burp extension or a command line signs in the same way, and nobody has to paste a token.
+The address it needs is `https://pentest.example.com`: it finds the rest at
+`/.well-known/oauth-protected-resource/api/v1`, and asks for a key with
+`resource=https://pentest.example.com/api/v1`. A key for the REST API doesn't open MCP, and
+the other way round.
+
+Such a tool may ask to **write in your name**. The page then has that choice, and it is off
+until you tick it:
+
+| | Without it | With *Write in my name* |
+|---|---|---|
+| A finding it submits | Waits in triage, from the tool | Is your own draft, and goes through QA like the others you write |
+| Evidence | Only on what is in triage | On findings you may edit |
+| The activity log | Under the tool's name | Under yours |
+| An engagement that is kept away from AI | Out of its reach | In its reach, if you chose it or *All of Flawtrail* |
+
+The history says *with Burp* beside your name. It is for a tool you work in yourself. **Leave
+it off for an AI agent**: nobody reads along before the finding is yours, and Flawtrail can't
+see whether an AI is behind a name. That is also why everything without this choice is treated
+as AI.
+
+It needs the right to write findings. If you lose that, or the right to edit one finding, the
+tool loses it at once.
+
 **ChatGPT and Claude on the web connect from their own servers.** They only reach a Flawtrail
 that is on the internet with HTTPS, and Claude only on port 443. The other tools connect from
 your computer, so a Flawtrail inside your network works.
 
 ### Before you press Allow
 
-- **The tool never becomes you.** It gets an agent of its own, called for example
+- **The tool doesn't become you.** It gets an agent of its own, called for example
   *Claude Code, for Aisha Rahman*, and can do what agents can: read, and hand in for
-  triage.
+  triage. Only one that you let *write in your name* also writes findings, evidence and the
+  activity log as you. It never does more than that: no approval, no release, no settings.
 - **It never reaches more than you.** With *All of Flawtrail* too, it is only where you can
   write yourself. When you leave an engagement, or your account is switched off, the tool
   loses it at once. An engagement that is kept away from AI, by its lead or by its
-  classification, is out of its reach either way.
+  classification, is out of its reach either way, unless it writes in your name.
 - **The others see it.** The tool is on the team of the engagements you chose. With *All of
   Flawtrail* it joins a team when it first hands something in there. To keep it out of an
   engagement for good, turn on *Keep AI out of this engagement* in its settings.
@@ -234,6 +262,7 @@ Either way in, it has these tools:
 | `submit_finding` | Hands in a finding, with evidence |
 | `add_evidence` | Adds proof or more targets to a finding in triage |
 | `log_note` | Writes in the journal what was tested, or ruled out |
+| `log_activity` | Logs what it ran, against what and when, in the [activity log](ACTIVITY-LOG.md) |
 | `get_upload_address` | How it sends a screenshot or PDF from its computer, to use as evidence |
 | `import_scan` | Hands in a scanner's export |
 | `report_to_inbox` | For something it can't place: the shared inbox |
@@ -282,6 +311,10 @@ curl -X POST https://pentest.example.com/api/v1/engagements/<id>/findings \
   }'
 ```
 
+Two things are only here: `GET /api/v1/findings/<id>` gives one finding with its text as
+Markdown, and `GET` and `PATCH` on `/api/v1/engagements/<id>/log` read the
+[activity log](ACTIVITY-LOG.md) and finish an entry in it.
+
 **Settings → API reference** lists every call with its fields and an example, the tools of
 your plugins too, and has the same as an OpenAPI file.
 
@@ -295,4 +328,5 @@ your plugins too, and has the same as an OpenAPI file.
   wrote. Read a submission as you would read a stranger's.
 - Every call is in the audit log, under the agent's name and the token or app it used.
 - A token works only for `/api/v1`, `/api/mcp` and the OpenAPI file, never for the rest
-  of the app. What an app gets when you sign in works only for `/api/mcp`.
+  of the app. What an app gets when you sign in works only for the one it asked for:
+  `/api/mcp`, or `/api/v1` with the OpenAPI file.

@@ -18,7 +18,7 @@ interface Schema {
 }
 interface Endpoint {
   id: string;
-  method: "get" | "post";
+  method: "get" | "post" | "patch";
   path: string;
   summary: string;
   description: string;
@@ -28,7 +28,7 @@ interface Endpoint {
   status: number;
   example: unknown;
 }
-const { data } = await useFetch<{ endpoints: Endpoint[]; errors: { status: number; meaning: string }[]; tools: { name: string; title: string; description: string }[] }>("/api/api-reference");
+const { data } = await useFetch<{ endpoints: Endpoint[]; scopes: Record<string, string>; errors: { status: number; meaning: string }[]; tools: { name: string; title: string; description: string }[] }>("/api/api-reference");
 const origin = useRequestURL().origin;
 
 interface Row {
@@ -64,7 +64,7 @@ const SAMPLE: Record<string, unknown> = {
   "import-scan": { fileName: "scan.jsonl", content: "…" },
 };
 function curl(e: Endpoint): string {
-  const lines = [`curl ${e.method === "post" ? "-X POST " : ""}"${origin}${e.path.replace("{id}", "ID")}"`, `-H "Authorization: Bearer $FLAWTRAIL_TOKEN"`];
+  const lines = [`curl ${e.method === "get" ? "" : `-X ${e.method.toUpperCase()} `}"${origin}${e.path.replace(/\{(\w+)\}/g, (_, p: string) => p.replace(/[A-Z]/g, "_$&").toUpperCase())}"`, `-H "Authorization: Bearer $FLAWTRAIL_TOKEN"`];
   if (e.body) lines.push(`-H "Content-Type: application/json"`, `-d '${JSON.stringify(SAMPLE[e.id] ?? {}, null, 2)}'`);
   return lines.join(" \\\n  ");
 }
@@ -104,6 +104,16 @@ async function copy(text: string) {
           </p>
           <CodeSample class="mt-3">Authorization: Bearer sk_…</CodeSample>
           <p class="mt-3 max-w-prose text-sm text-ink-2">An agent sees only the engagements it is a member of. A read-only token can't submit anything.</p>
+          <p class="mt-3 max-w-prose text-sm text-ink-2">
+            A tool that a person works in can let them sign in with the browser instead, so nobody has to copy a token. It uses OAuth with PKCE and asks for <code class="font-mono text-xs [overflow-wrap:anywhere]">resource={{ origin }}/api/v1</code>. The addresses are at
+            <code class="font-mono text-xs [overflow-wrap:anywhere]">/.well-known/oauth-protected-resource/api/v1</code>. These are the scopes:
+          </p>
+          <dl class="mt-3 divide-y divide-line border-y border-line text-sm">
+            <div v-for="(meaning, scope) in data.scopes" :key="scope" class="grid gap-x-4 gap-y-0.5 py-2 sm:grid-cols-[minmax(0,120px)_minmax(0,1fr)]">
+              <dt class="font-mono text-xs leading-5 text-ink">{{ scope }}</dt>
+              <dd class="text-ink-2">{{ meaning }}</dd>
+            </div>
+          </dl>
         </section>
 
         <section v-for="e in data.endpoints" :id="e.id" :key="e.id" class="scroll-mt-6">

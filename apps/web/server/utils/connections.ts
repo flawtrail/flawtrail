@@ -3,14 +3,18 @@ import type { H3Event } from "h3";
 import type { Prisma } from "@flawtrail/db";
 import { aiMayRead, engagementScope, teamScope, writeScope } from "./access";
 import { ACCOUNT, TOKEN_PREFIX, accountOf, type SessionUser } from "./auth";
-import { OAuthError, isThisComputer, provesChallenge, signInChallenge, type AuthorizeRequest } from "./oauth";
+import { OAuthError, RESOURCES, isThisComputer, provesChallenge, signInChallenge, type AuthorizeRequest, type Resource } from "./oauth";
 
-// Connected apps: an MCP client that somebody let in by signing in and pressing
-// Allow (utils/oauth.ts has the protocol). It acts as an agent of its own, made
-// for that app and that person, so it can only propose. And it reaches at most
-// what the person can still write in: `actsFor` in packages/db/src/access.ts.
-// All of it is looked up at every request, so ending a connection, leaving an
-// engagement or being deactivated counts at once.
+// Connected apps: an MCP client, or a tool that uses the REST API, that somebody
+// let in by signing in and pressing Allow (utils/oauth.ts has the protocol). It
+// acts as an agent of its own, made for that app and that person, so it can only
+// propose. And it reaches at most what the person can still write in: `actsFor`
+// in packages/db/src/access.ts. All of it is looked up at every request, so
+// ending a connection, leaving an engagement or being deactivated counts at once.
+//
+// A tool that somebody works in themselves, such as Burp, can ask to write in
+// their name. When they choose that, what it sends is theirs (writerOf): their
+// draft, not something that waits in triage.
 
 const CODE_MS = 60_000;
 const ACCESS_MS = 60 * 60_000;
@@ -28,8 +32,9 @@ function newToken(kind: Kind, expiresAt: Date | null) {
   return { secret, row: { kind, tokenHash: hashSecret(secret), expiresAt } };
 }
 
-const WITH_ACCOUNTS = { agent: { select: ACCOUNT }, user: { select: ACCOUNT } } satisfies Prisma.AgentConnectionInclude;
-type Connection = Prisma.AgentConnectionGetPayload<{ include: typeof WITH_ACCOUNTS }>;
+// Asked for when it is needed: auth.ts uses this file too, and may still be loading.
+const withAccounts = () => ({ agent: { select: ACCOUNT }, user: { select: ACCOUNT } }) satisfies Prisma.AgentConnectionInclude;
+type Connection = Prisma.AgentConnectionGetPayload<{ include: ReturnType<typeof withAccounts> }>;
 
 /** An agent that was made for a connection. It gets no tokens of the other kind: those wouldn't end where the person's own access does. */
 export const isConnectedApp = (email: string): boolean => /^app-[0-9a-f]{32}@agents\.invalid$/.test(email);
@@ -53,8 +58,8 @@ const may = (user: SessionUser, everybody: boolean) => can(user, "agents.manage"
 /** Connecting an app sends findings to whoever runs it, so not everybody decides that for themselves. */
 export const mayConnect = async (user: SessionUser): Promise<boolean> => may(user, (await connectionRules()).everybody);
 
-/** Prisma filter: the engagements somebody can choose for an app. */
-export const connectScope = async (user: SessionUser): Promise<Prisma.EngagementWhereInput> => ({ AND: [writeScope(user), aiMayRead((await connectionRules()).aiBlockedLabels)] });
+/** Prisma filter: the engagements somebody can choose for an app. One that writes in their name also reaches those that are kept away from AI. */
+export const connectScope = async (user: SessionUser, direct = false): Promise<Prisma.EngagementWhereInput> => ({ AND: [writeScope(user), direct ? {} : aiMayRead((await connectionRules()).aiBlockedLabels)] });
 
 /** Whether it works right now. Being deactivated or losing the right stops it, and getting that back starts it again. Ending it is for good. */
 const works = (c: Connection, { everybody }: Rules): boolean =>
@@ -64,29 +69,40 @@ const works = (c: Connection, { everybody }: Rules): boolean =>
 function callerOf(c: Connection, { aiBlockedLabels }: Rules): SessionUser {
   const person = accountOf(c.user);
   const agent = accountOf(c.agent);
+  // Whoever may no longer write findings has no name to write them in.
+  const direct = c.direct && c.resource === "v1" && c.scope === "write" && can(person, "findings.write");
   return {
     ...agent,
     permissions: agent.permissions.filter((p) => p !== "imports.run" || can(person, "imports.run")),
     tokenId: c.id,
     tokenScope: c.scope === "write" ? "write" : "read",
-    actsFor: { ...person, everywhere: c.everywhere, engagementIds: c.engagementIds, aiBlockedLabels },
+    actsFor: { ...person, app: c.clientName, everywhere: c.everywhere, engagementIds: c.engagementIds, direct, aiBlockedLabels },
   };
 }
 
+/** Whose name it writes in, when they chose "Write in my name": theirs, as they are now. What it does is recorded with the app beside it. Null: its own, as an agent. */
+export const writerOf = (agent: SessionUser): SessionUser | null => (agent.actsFor?.direct ? { ...agent.actsFor, tokenId: agent.tokenId } : null);
+
 /** Who calls the MCP endpoint: an agent with a token of its own, or a connected app. */
 export async function requireMcpCaller(event: H3Event): Promise<SessionUser> {
-  const token = /^Bearer\s+(\S+)$/i.exec(getHeader(event, "authorization") ?? "")?.[1];
-  if (token?.startsWith(TOKEN_PREFIX)) return requireApiToken(event);
+  const token = bearerOf(event);
+  return token?.startsWith(TOKEN_PREFIX) ? requireApiToken(event) : requireConnection(event, token, "mcp");
+}
+
+/** A connected app with a token for this address. One for the other address is as good as none. */
+export async function requireConnection(event: H3Event, token: string | undefined, resource: Resource, need: "read" | "write" = "read"): Promise<SessionUser> {
   if (token) await throttle(event, "api-token", { limit: 600, windowMs: 60_000, lockMs: 60_000 });
-  const found = token?.startsWith(PREFIX.access) ? await prisma.agentConnectionToken.findUnique({ where: { tokenHash: hashSecret(token) }, include: { connection: { include: WITH_ACCOUNTS } } }) : null;
+  const found = token?.startsWith(PREFIX.access) ? await prisma.agentConnectionToken.findUnique({ where: { tokenHash: hashSecret(token) }, include: { connection: { include: withAccounts() } } }) : null;
   const now = new Date();
   const c = found?.kind === "access" && found.expiresAt && found.expiresAt > now ? found.connection : null;
   const rules = await connectionRules();
-  if (!c || !works(c, rules)) {
+  if (!c || c.resource !== resource || !works(c, rules)) {
     // This is how an app learns where to sign in.
-    setResponseHeader(event, "WWW-Authenticate", signInChallenge(!!token));
-    throw createError({ statusCode: 401, statusMessage: token ? "This connection ended or has to be renewed. Sign in again from the app." : "Sign in from the app, or send an API token as Authorization: Bearer sk_…" });
+    setResponseHeader(event, "WWW-Authenticate", signInChallenge(!!token, resource));
+    const wrong = c && c.resource !== resource && `This connection is for ${RESOURCES[c.resource as Resource].path}. Sign in again from the app for ${RESOURCES[resource].path}.`;
+    throw createError({ statusCode: 401, statusMessage: wrong || (token ? "This connection ended or has to be renewed. Sign in again from the app." : "Sign in from the app, or send an API token as Authorization: Bearer sk_…") });
   }
+  if (need === "write" && c.scope !== "write") throw createError({ statusCode: 403, statusMessage: "This connection is read-only. To submit, connect again and choose Read and submit." });
   if (!c.lastUsedAt || now.getTime() - c.lastUsedAt.getTime() > 60_000) {
     prisma.agentConnection.update({ where: { id: c.id }, data: { lastUsedAt: now, lastUsedIp: keptIp(event) } }).catch(() => {});
   }
@@ -95,7 +111,7 @@ export async function requireMcpCaller(event: H3Event): Promise<SessionUser> {
 
 /** Who made an earlier request, by the token or connection it came with, as they are now. Null when that has ended. */
 export async function callerAgain(tokenId: string): Promise<SessionUser | null> {
-  const [c, token, rules] = await Promise.all([prisma.agentConnection.findUnique({ where: { id: tokenId }, include: WITH_ACCOUNTS }), prisma.apiToken.findUnique({ where: { id: tokenId }, include: { user: { select: ACCOUNT } } }), connectionRules()]);
+  const [c, token, rules] = await Promise.all([prisma.agentConnection.findUnique({ where: { id: tokenId }, include: withAccounts() }), prisma.apiToken.findUnique({ where: { id: tokenId }, include: { user: { select: ACCOUNT } } }), connectionRules()]);
   if (c) return works(c, rules) ? callerOf(c, rules) : null;
   return agentOfToken(token);
 }
@@ -108,14 +124,22 @@ export interface Allowed {
   everywhere: boolean;
   engagementIds: string[];
   scope: "read" | "write";
+  /** Write in my name. Holds only when the app asked for it. */
+  direct: boolean;
   /** Null: until somebody ends it. */
   days: number | null;
 }
 
+/** Only an app that asks for it can write in somebody's name, and only of people who write findings themselves. */
+export const mayWriteAs = (me: SessionUser, request: AuthorizeRequest): boolean => request.direct && can(me, "findings.write");
+
+const accessOf = (c: { scope: string; direct: boolean }) => (c.direct ? "read, and write in their name" : c.scope === "write" ? "read and submit" : "read only");
+
 /** Makes the connection and the code for it. Returns the code. */
 export async function allowConnection(event: H3Event, me: SessionUser, request: AuthorizeRequest, allowed: Allowed): Promise<string> {
+  const direct = mayWriteAs(me, request) && allowed.scope === "write" && allowed.direct;
   const ids = allowed.everywhere ? [] : [...new Set(allowed.engagementIds)];
-  const engagements = await prisma.engagement.findMany({ where: { AND: [{ id: { in: ids } }, await connectScope(me)] }, select: { id: true } });
+  const engagements = await prisma.engagement.findMany({ where: { AND: [{ id: { in: ids } }, await connectScope(me, direct)] }, select: { id: true } });
   if (engagements.length !== ids.length) throw createError({ statusCode: 409, statusMessage: "An app can no longer reach one of these engagements. Reload the page and choose again." });
 
   const { client } = request;
@@ -146,7 +170,9 @@ export async function allowConnection(event: H3Event, me: SessionUser, request: 
         clientHash,
         redirectUri: request.redirectUri,
         codeChallenge: request.codeChallenge,
+        resource: request.resource,
         scope: allowed.scope,
+        direct,
         everywhere: allowed.everywhere,
         engagementIds: ids,
         expiresAt: allowed.days ? new Date(Date.now() + allowed.days * 86_400_000) : null,
@@ -161,7 +187,7 @@ export async function allowConnection(event: H3Event, me: SessionUser, request: 
     action: "connected_app",
     entityType: "connection",
     entityId: connection.id,
-    metadata: { name: client.name, agentId: agent.id, access: allowed.scope === "write" ? "read and submit" : "read only", engagements: allowed.everywhere ? "all" : ids.length, ends: connection.expiresAt?.toISOString().slice(0, 10) ?? "when somebody ends it", goesBackTo: placeOf(request.redirectUri) },
+    metadata: { name: client.name, agentId: agent.id, access: accessOf({ scope: allowed.scope, direct }), for: RESOURCES[request.resource].path, engagements: allowed.everywhere ? "all" : ids.length, ends: connection.expiresAt?.toISOString().slice(0, 10) ?? "when somebody ends it", goesBackTo: placeOf(request.redirectUri) },
   });
   for (const engagementId of added) await recordActivity(event, { actor: me, action: "updated_team", entityType: "engagement", entityId: engagementId, engagementId, metadata: { added: [agent.name] } });
   return code.secret;
@@ -182,15 +208,23 @@ export interface TokenAnswer {
 
 const NOT_GOOD = "That is unknown, spent or expired. Sign in again.";
 
-/** Trades a code or a refresh token for new tokens. Each works once: whoever brings one again may have stolen it, so then everything ends. */
-async function trade(event: H3Event, kind: "code" | "refresh", secret: string, clientId: string, fits: (c: Connection) => boolean = () => true): Promise<TokenAnswer> {
-  const found = await prisma.agentConnectionToken.findUnique({ where: { tokenHash: hashSecret(secret) }, include: { connection: { include: WITH_ACCOUNTS } } });
+/** What the tokens of a connection are good for, in the words an app knows. */
+const scopeOf = (c: Connection, rules: Rules): string => ["read", ...(c.scope === "write" ? ["submit"] : []), ...(callerOf(c, rules).actsFor?.direct ? ["direct"] : [])].join(" ");
+
+/**
+ * Trades a code or a refresh token for new tokens. Each works once: whoever brings one again may have stolen it, so then everything ends.
+ * The new ones are always for the same address and the same rights as the person allowed, whatever is asked for now.
+ */
+async function trade(event: H3Event, kind: "code" | "refresh", secret: string, clientId: string, resource: Resource | undefined, fits: (c: Connection) => boolean = () => true): Promise<TokenAnswer> {
+  const found = await prisma.agentConnectionToken.findUnique({ where: { tokenHash: hashSecret(secret) }, include: { connection: { include: withAccounts() } } });
   const c = found?.connection;
   if (!found || !c || found.kind !== kind || c.clientHash !== hashSecret(clientId) || !fits(c)) throw new OAuthError("invalid_grant", NOT_GOOD);
+  if (resource && resource !== c.resource) throw new OAuthError("invalid_target", `This connection is for ${RESOURCES[c.resource as Resource].path} only. Sign in again for the other address.`);
   await throttleKey(`oauth-trade:${c.id}`, { limit: 60, windowMs: 10 * 60_000, lockMs: 60_000 });
 
   const now = new Date();
-  if (!found.usedAt && ((found.expiresAt && found.expiresAt <= now) || !works(c, await connectionRules()))) throw new OAuthError("invalid_grant", NOT_GOOD);
+  const rules = await connectionRules();
+  if (!found.usedAt && ((found.expiresAt && found.expiresAt <= now) || !works(c, rules))) throw new OAuthError("invalid_grant", NOT_GOOD);
   const answer = found.usedAt
     ? null
     : await prisma.$transaction(async (tx) => {
@@ -203,17 +237,17 @@ async function trade(event: H3Event, kind: "code" | "refresh", secret: string, c
         const access = newToken("access", new Date(until));
         const refresh = newToken("refresh", null);
         await tx.agentConnectionToken.createMany({ data: [access.row, refresh.row].map((row) => ({ ...row, connectionId: c.id })) });
-        return { access_token: access.secret, token_type: "Bearer" as const, expires_in: Math.floor((until - now.getTime()) / 1000), refresh_token: refresh.secret, scope: c.scope === "write" ? "read submit" : "read" };
+        return { access_token: access.secret, token_type: "Bearer" as const, expires_in: Math.floor((until - now.getTime()) / 1000), refresh_token: refresh.secret, scope: scopeOf(c, rules) };
       });
   if (answer) return answer;
   if (await endConnection(c.id, "reuse")) await recordActivity(event, { actor: accountOf(c.agent), action: "app_token_reused", entityType: "connection", entityId: c.id, metadata: { app: c.clientName, person: c.user.name, token: kind === "code" ? "sign-in code" : "refresh token" } });
   throw new OAuthError("invalid_grant", "That was used before, so this connection has ended. Sign in again.");
 }
 
-export const redeemCode = (event: H3Event, clientId: string, code: string, verifier: string, redirectUri: string) =>
-  trade(event, "code", code, clientId, (c) => provesChallenge(verifier, c.codeChallenge) && (!redirectUri || redirectUri === c.redirectUri));
+export const redeemCode = (event: H3Event, clientId: string, resource: Resource | undefined, code: string, verifier: string, redirectUri: string) =>
+  trade(event, "code", code, clientId, resource, (c) => provesChallenge(verifier, c.codeChallenge) && (!redirectUri || redirectUri === c.redirectUri));
 
-export const refreshTokens = (event: H3Event, clientId: string, token: string) => trade(event, "refresh", token, clientId);
+export const refreshTokens = (event: H3Event, clientId: string, resource: Resource | undefined, token: string) => trade(event, "refresh", token, clientId, resource);
 
 // ---------------------------------------------------------------------------
 // Ending one
@@ -234,7 +268,7 @@ export async function endConnectionsOf(userId: string, by: "person" | "admin"): 
 
 /** The app signs out (RFC 7009). It never hears whether the token was known. */
 export async function revokeToken(event: H3Event, clientId: string, token: string): Promise<void> {
-  const found = await prisma.agentConnectionToken.findUnique({ where: { tokenHash: hashSecret(token) }, include: { connection: { include: WITH_ACCOUNTS } } });
+  const found = await prisma.agentConnectionToken.findUnique({ where: { tokenHash: hashSecret(token) }, include: { connection: { include: withAccounts() } } });
   const c = found?.connection;
   if (!c || found.kind === "code" || c.clientHash !== hashSecret(clientId)) return;
   if (await endConnection(c.id, "app")) await recordActivity(event, { actor: accountOf(c.agent), action: "disconnected_app", entityType: "connection", entityId: c.id, metadata: { app: c.clientName, person: c.user.name } });
@@ -257,12 +291,13 @@ export async function listConnections(where: Prisma.AgentConnectionWhereInput, r
     where: { AND: [where, { startedAt: { not: null } }, { OR: [{ endedAt: null, OR: [{ expiresAt: null }, { expiresAt: { gt: new Date(now) } }] }, { endedBy: "reuse", endedAt: { gt: new Date(now - SHOW_ENDED_MS) } }] }] },
     orderBy: { createdAt: "desc" },
     take: 500,
-    include: WITH_ACCOUNTS,
+    include: withAccounts(),
   });
   const rules = await connectionRules();
   return Promise.all(
     rows.map(async (c) => {
-      const reaches = teamScope(callerOf(c, rules));
+      const caller = callerOf(c, rules);
+      const reaches = teamScope(caller);
       const [engagements, all] = c.endedAt
         ? [[], 0]
         : await Promise.all([prisma.engagement.findMany({ where: { AND: [reaches, await engagementScope(reader)] }, orderBy: { code: "asc" }, select: { id: true, code: true, title: true } }), prisma.engagement.count({ where: reaches })]);
@@ -274,6 +309,10 @@ export async function listConnections(where: Prisma.AgentConnectionWhereInput, r
         agent: { id: c.agent.id, name: c.agent.name },
         person: { id: c.user.id, name: c.user.name },
         scope: c.scope === "write" ? ("write" as const) : ("read" as const),
+        /** What it was connected to: /api/mcp or /api/v1. */
+        path: RESOURCES[c.resource as Resource].path,
+        /** It writes in the person's name, and does so now. */
+        direct: !!caller.actsFor?.direct,
         createdAt: c.createdAt.toISOString(),
         lastUsedAt: c.lastUsedAt?.toISOString() ?? null,
         expiresAt: c.expiresAt?.toISOString() ?? null,

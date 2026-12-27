@@ -391,3 +391,12 @@
 .sk-doc .sk-c-scope tr[data-out] td {
   color: var(--d-muted);
 }
+.sk-doc .sk-c-log-more {
+  display: block;
+  color: var(--d-muted);
+}
+.sk-doc .sk-c-log-note {
+  margin: 2mm 0 0;
+  font-size: 0.85em;
+  color: var(--d-muted);
+}

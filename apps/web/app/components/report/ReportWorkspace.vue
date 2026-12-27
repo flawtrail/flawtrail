@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { commentThreadIds, composeReport, docPlainText, pageDimensions, wordCount, FINDING_DETAILS, type DocNode, type DocumentMeta, type FieldDefinition, type ReportData, type ThemeTokens } from "@flawtrail/core";
+import { activityAsked, commentThreadIds, composeReport, docPlainText, pageDimensions, wordCount, FINDING_DETAILS, type DocNode, type DocumentMeta, type FieldDefinition, type ReportData, type ThemeTokens } from "@flawtrail/core";
 import { PagedDocument, createRenderContext, type PaginateResult, type RenderContext, type VersionEntry } from "@flawtrail/renderer";
 import type { CustomComponentSource } from "@flawtrail/renderer/custom";
 import { ComponentInspector, FigureInspector, provideEditorEnv, useSelectedNode } from "@flawtrail/editor";
 import { AvatarStack, Button, Dialog, EmptyState, Icon, Kbd, Menu, Sheet, Spinner, Tabs, Tooltip, toast, type MenuEntry } from "@flawtrail/ui";
 import type { Editor } from "@tiptap/core";
-import { onKeyStroke, useElementSize, useEventListener, useMediaQuery, useResizeObserver, useSSRWidth } from "@vueuse/core";
+import { onKeyStroke, useElementSize, useEventListener, useMediaQuery, useResizeObserver, useSSRWidth, watchDebounced } from "@vueuse/core";
 import ReportSection from "./ReportSection.vue";
 import type { ReportThread } from "./ReportComments.vue";
 import type { OutlineFinding } from "./ReportOutline.vue";
@@ -149,6 +149,13 @@ const renderCtx = computed<RenderContext>(() =>
   }),
 );
 const previewCtx = computed<RenderContext>(() => ({ ...renderCtx.value, mode: "preview" }));
+
+// The activity log comes along only when a section shows it, and only what that shows.
+watchDebounced(
+  () => JSON.stringify(activityAsked(sectionInputs.value.map((s) => s.content))),
+  () => refresh(),
+  { debounce: 800 },
+);
 
 // The findings the report writes out, with their QA state, for the outline.
 const outlineFindings = ref<OutlineFinding[] | null>(null);

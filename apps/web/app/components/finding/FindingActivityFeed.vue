@@ -97,7 +97,8 @@ function phrase(a: ActivityItem): string {
         <p class="min-w-0 flex-1 text-ink-2">
           <template v-if="a.actor"><span class="font-medium text-ink">{{ a.actor.name }}</span>{{ " " }}{{ phrase(a) }}</template>
           <template v-else>{{ phrase(a).charAt(0).toUpperCase() + phrase(a).slice(1) }}</template>
-          <span v-if="a.viaToken" class="text-xs text-faint"> via the API</span>
+          <span v-if="a.app" class="text-xs text-faint"> with {{ a.app }}</span>
+          <span v-else-if="a.viaToken" class="text-xs text-faint"> via the API</span>
         </p>
         <time class="shrink-0 text-xs text-faint" :datetime="a.createdAt" :title="fullDate(a.createdAt)">{{ timeAgo(a.createdAt) }}</time>
       </li>

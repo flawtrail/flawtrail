@@ -9,7 +9,7 @@ const props = defineProps<{
   apps: App[];
   /** Everybody's: says whose each one is. */
   everybody?: boolean;
-  /** Where apps connect to. Null when the server doesn't know its own address. */
+  /** Where AI agents connect to. Null when the server doesn't know its own address. */
   address: string | null;
 }>();
 const emit = defineEmits<{ changed: [] }>();
@@ -18,6 +18,7 @@ const day = (iso: string) => formatDate(iso, { day: "numeric", month: "short", y
 const facts = (a: App) =>
   [
     a.address ?? "On a computer",
+    a.path === "/api/mcp" ? "over MCP" : "over the REST API",
     `connected ${timeAgo(a.createdAt)}`,
     a.lastUsedAt ? `last used ${timeAgo(a.lastUsedAt)}` : "not used yet",
     !a.endedAt && (a.expiresAt ? `ends ${day(a.expiresAt)}` : "no end date"),
@@ -53,6 +54,7 @@ async function copy() {
           {{ a.name }}<template v-if="everybody">, for {{ a.person.name }}</template>
           <Badge v-if="a.endedAt" tone="danger">Ended</Badge>
           <Badge v-else-if="!a.works" tone="warning">Stopped</Badge>
+          <Badge v-else-if="a.direct" tone="accent">{{ everybody ? "Writes in their name" : "Writes in your name" }}</Badge>
           <Badge v-else :tone="a.scope === 'write' ? 'success' : 'muted'">{{ a.scope === "write" ? "Read and submit" : "Read only" }}</Badge>
         </p>
         <p class="mt-0.5 text-xs text-muted">{{ facts(a) }}</p>
@@ -76,7 +78,8 @@ async function copy() {
       <code class="sk-input flex min-w-0 flex-1 items-center overflow-x-auto whitespace-nowrap font-mono text-xs select-all">{{ command }}</code>
       <Button variant="secondary" size="sm" icon="copy" @click="copy">Copy</Button>
     </div>
-    <p class="mt-1.5 text-xs text-muted">Other apps ask for the address: <code class="font-mono select-all [overflow-wrap:anywhere]">{{ address }}</code></p>
+    <p class="mt-1.5 text-xs text-muted">Other AI agents ask for the address: <code class="font-mono select-all [overflow-wrap:anywhere]">{{ address }}</code></p>
+    <p class="mt-1.5 text-xs text-muted">A tool you work in yourself, such as an extension for Burp, connects to the REST API: <code class="font-mono select-all [overflow-wrap:anywhere]">{{ address.replace(/mcp$/, "v1") }}</code></p>
   </div>
   <p v-else class="text-sm text-muted">Apps can't sign in here yet. An administrator must set NUXT_PUBLIC_ORIGIN to the app's public address.</p>
 

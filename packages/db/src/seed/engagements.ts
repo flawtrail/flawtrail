@@ -78,6 +78,24 @@ export interface FindingSpec {
   duplicateOf?: number;
 }
 
+export interface LogSpec {
+  who: Who;
+  /** Days from now, and the time of day in UTC. Without a time: that many days ago to the minute. */
+  day: number;
+  time?: string;
+  minutes?: number;
+  tool: string;
+  command?: string;
+  source?: string;
+  target?: string;
+  account?: string;
+  description?: string;
+  output?: string;
+  outcome?: string;
+  tags?: string[];
+  finding?: number;
+}
+
 export interface EngagementSpec {
   code: string;
   title: string;
@@ -107,6 +125,8 @@ export interface EngagementSpec {
   paths?: { title: string; severity: string; outcome: string; by: Who; at: number; steps: { title?: string; text?: string; finding?: number }[] }[];
   checklists?: { template: string; results: [ref: string, status: string, note?: string, finding?: number][] }[];
   notes?: [Who, "note" | "agent_log" | "import", string, number][];
+  /** The activity log: what was run against which target. */
+  log?: LogSpec[];
   imports?: { tool: string; fileName: string; by: Who; at: number; stats: Record<string, number> }[];
 }
 
@@ -665,6 +685,12 @@ const payments: EngagementSpec = {
     ["sofie", "note", "Webhook endpoint parses the body before looking at X-Signature, and never compares it. Confirmed in test with a zeroed signature.", -16],
     ["lars", "note", "Refund endpoint: merchant check missing. Captures and cancellations share the lookup, all three affected. Erik informed.", -19],
   ],
+  log: [
+    { who: "lars", day: -22, time: "08:12", minutes: 95, tool: "Nuclei", command: "nuclei -u https://pay-api.nordlys.example -rl 20 -jsonl -o pay-api.jsonl", source: "198.51.100.61", target: "https://pay-api.nordlys.example", description: "Known issues and configuration, 20 requests a second as agreed with Tor.", outcome: "23 results, 3 to look at", tags: ["recon"] },
+    { who: "lars", day: -19, time: "09:40", minutes: 25, tool: "Burp Repeater", command: "POST /v2/payments/pay_7Q2M/refunds HTTP/1.1", source: "198.51.100.61", target: "https://pay-api.nordlys.example/v2/payments", account: "merchant-b (test)", description: "Refund of a payment that belongs to merchant A.", output: "HTTP/1.1 201 Created\n{\"refund\":\"re_55K1\",\"amount\":100,\"currency\":\"NOK\"}", outcome: "Refunded 1 krone across merchants", finding: 1 },
+    { who: "sofie", day: -16, time: "11:05", minutes: 10, tool: "curl", command: "curl -X POST https://pay-api.nordlys.example/webhooks/payment -H 'X-Signature: 0000' -d @callback.json", source: "198.51.100.62", target: "https://pay-api.nordlys.example/webhooks", description: "A callback with a signature of zeros, for an order of our own.", outcome: "Accepted, the order became paid", finding: 2 },
+    { who: "sofie", day: -15, time: "12:30", minutes: 8, tool: "testssl.sh", command: "testssl.sh --protocols --headers pay-api.nordlys.example", source: "198.51.100.62", target: "pay-api.nordlys.example:443", outcome: "TLS 1.0 and 1.1 are on", tags: ["tls"], finding: 5 },
+  ],
 };
 
 // ---------------------------------------------------------------------------
@@ -872,6 +898,19 @@ const meter: EngagementSpec = {
     ["fuzzer", "agent_log", "Fuzzed 37 operations from openapi-v2.json with households A and B (6 400 requests). 2 authorization differences, 1 server error. Proposed 2 findings for triage.", -3],
     ["jonas", "note", "Android: refresh token in plain shared prefs, 180 days. iOS uses the Keychain. Written up as F-02.", -6],
     ["aisha", "note", "Readings endpoint: no ownership check on meterId. Confirmed manually; the fuzzer's array variant is the same bug.", -4],
+  ],
+  log: [
+    { who: "recon", day: -9, time: "01:10", minutes: 12, tool: "httpx", command: "httpx -u https://meter-api.nordlys.example -path /v1/alerts,/v2/alerts,/v3/alerts -status-code", source: "203.0.113.40", target: "https://meter-api.nordlys.example", description: "Older and newer versions of the API.", outcome: "/v1 answers without a token", tags: ["recon"], finding: 3 },
+    { who: "recon", day: -8, time: "01:00", minutes: 42, tool: "subfinder and httpx", command: "subfinder -d meter-api.nordlys.example -silent | httpx -title -status-code -json", source: "203.0.113.40", target: "*.meter-api.nordlys.example", description: "Hosts from certificate transparency and DNS, then one request to each.", output: "https://api.meter-api.nordlys.example [200]\nhttps://staging.meter-api.nordlys.example [200] [Swagger UI]\nhttps://metrics.meter-api.nordlys.example [401]", outcome: "41 names, 3 hosts answer", tags: ["recon"] },
+    { who: "recon", day: -8, time: "01:45", minutes: 65, tool: "nmap", command: "nmap -sV -Pn --top-ports 1000 -iL hosts.txt -oA meter", source: "203.0.113.40", target: "*.meter-api.nordlys.example", outcome: "443 only", tags: ["recon"] },
+    { who: "jonas", day: -8, time: "09:05", minutes: 5, tool: "curl", command: "curl -i https://meter-api.nordlys.example/v1/meters/707057500012345678/status", source: "203.0.113.25", target: "https://meter-api.nordlys.example/v1", description: "What the agent said about version 1, without a token.", outcome: "Answers without a token", finding: 3 },
+    { who: "aisha", day: -7, time: "09:20", minutes: 50, tool: "ffuf", command: "ffuf -u https://meter-api.nordlys.example/v2/FUZZ -w api-words.txt -rate 10", source: "203.0.113.24", target: "https://meter-api.nordlys.example/v2", account: "household-a (test)", description: "Operations that aren't in the OpenAPI document.", outcome: "Nothing new", tags: ["web"] },
+    { who: "jonas", day: -6, time: "10:15", minutes: 130, tool: "adb and jadx", command: "adb shell run-as no.nordlys.app cat shared_prefs/session.xml", target: "no.nordlys.app (Android 5.8.0)", description: "What the app keeps on the phone. Our own phone, nothing was sent to a server.", outcome: "Refresh token in plain text", tags: ["mobile"], finding: 2 },
+    { who: "aisha", day: -4, time: "08:40", minutes: 15, tool: "Burp Repeater", command: "GET /v2/readings?meterId=NO-7055-2214 HTTP/1.1", source: "203.0.113.24", target: "https://meter-api.nordlys.example/v2/readings", account: "household-a (test)", description: "Household B's meter with household A's sign-in.", output: "HTTP/1.1 200 OK\n{\"meterId\":\"NO-7055-2214\",\"readings\":[{\"hour\":\"2026-11-02T00\",\"kwh\":1.42}]}", outcome: "Got household B's readings", finding: 1 },
+    { who: "fuzzer", day: -3, time: "20:00", minutes: 185, tool: "RESTler", command: "restler fuzz-lean --grammar_file grammar.py --time_budget 3 --host meter-api.nordlys.example", source: "203.0.113.41", target: "https://meter-api.nordlys.example/v2", account: "household-a, household-b (test)", description: "37 operations from openapi-v2.json, 6 400 requests, 1 request a second.", outcome: "2 authorization differences, 1 server error", tags: ["fuzzing"] },
+    { who: "jonas", day: -1, time: "12:10", minutes: 20, tool: "Phone call", target: "Nina Pedersen", description: "Told her that the page size test can slow down the readings for a minute, and when.", outcome: "Fine between 13 and 14" },
+    { who: "jonas", day: -1, time: "13:05", minutes: 6, tool: "Burp Intruder", command: "GET /v2/readings?pageSize=§100000§ HTTP/1.1", source: "203.0.113.25", target: "https://meter-api.nordlys.example/v2/readings", account: "household-b (test)", description: "How large a page the API gives.", output: "HTTP/1.1 500 Internal Server Error\n{\"error\":\"OutOfMemoryError\"}", outcome: "Server error from 50 000. Stopped after four requests." },
+    { who: "recon", day: -0.03, tool: "nuclei", command: "nuclei -l hosts.txt -rl 10 -jsonl", source: "203.0.113.40", target: "*.meter-api.nordlys.example", description: "The nightly run, started again after the new release.", tags: ["recon"] },
   ],
 };
 

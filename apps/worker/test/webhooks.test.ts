@@ -2,7 +2,7 @@ import { createHmac } from "node:crypto";
 import { createServer, type IncomingHttpHeaders, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ACTIVITY, WEBHOOK_EVENTS, inEveryEvent, type ActivityAction } from "@flawtrail/core";
+import { ACTIVITY, QUIET_ACTIONS, WEBHOOK_EVENTS, inEveryEvent, type ActivityAction } from "@flawtrail/core";
 import { WEBHOOK_PAUSES, encryptSecret, queueWebhooks, signWebhook, webhookPayload, type Job, type PrismaClient } from "@flawtrail/db";
 import { deliverWebhook, webhookPause } from "../src/webhooks";
 
@@ -106,14 +106,14 @@ describe("queueing", () => {
     });
   });
 
-  it("sends sign-ins and administration only to webhooks that name them", async () => {
+  it("sends sign-ins, administration and the activity log only to webhooks that name them", async () => {
     const wantsAll = async (action: ActivityAction) => {
       const { client, prisma } = db([]);
       await queueWebhooks(prisma, { id: "ev1", action });
       return client.webhook.findMany.mock.calls[0]![0].where.OR.length === 2;
     };
     for (const action of WEBHOOK_EVENTS) {
-      const quiet = ["auth", "admin"].includes(ACTIVITY[action].group);
+      const quiet = ["auth", "admin"].includes(ACTIVITY[action].group) || QUIET_ACTIONS.includes(action);
       expect(inEveryEvent(action), action).toBe(!quiet);
       expect(await wantsAll(action), action).toBe(!quiet);
     }

@@ -5,7 +5,8 @@ import type { APIRequestContext, APIResponse } from "@playwright/test";
 import { expect } from "./fixtures";
 
 // An MCP client as they come: it knows one address, finds out the rest, sends
-// the person to a page and waits for the answer at an address of its own.
+// the person to a page and waits for the answer at an address of its own. A tool
+// that uses the REST API does the same with the address of that.
 
 export interface Tokens {
   access_token: string;
@@ -48,7 +49,7 @@ export class McpClient {
   }
 
   private async discover(name: string) {
-    const refused = await this.http.post(this.mcp, { data: { jsonrpc: "2.0", id: 1, method: "initialize", params: {} } });
+    const refused = this.mcp.endsWith("/api/v1") ? await this.http.get(`${this.mcp}/me`) : await this.http.post(this.mcp, { data: { jsonrpc: "2.0", id: 1, method: "initialize", params: {} } });
     expect(refused.status()).toBe(401);
     const where = /resource_metadata="([^"]+)"/.exec(refused.headers()["www-authenticate"] ?? "")?.[1];
     expect(where).toBeTruthy();
@@ -103,6 +104,10 @@ export class McpClient {
 
   request(body: object, token = this.tokens!.access_token): Promise<APIResponse> {
     return this.http.post(this.mcp, { data: { jsonrpc: "2.0", id: 1, ...body }, headers: { authorization: `Bearer ${token}` } });
+  }
+  /** Calls the REST API, at a path under the address it connected to. */
+  call(method: "GET" | "POST" | "PATCH", path: string, data?: object, token = this.tokens!.access_token): Promise<APIResponse> {
+    return this.http.fetch(`${new URL(this.mcp).origin}/api/v1${path}`, { method, data, headers: { authorization: `Bearer ${token}` } });
   }
   /** Uses a tool and gives what it answered. Its own errors come back as `error`. */
   async tool<T = Record<string, unknown>>(name: string, args: object = {}): Promise<T & { error?: string }> {

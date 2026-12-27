@@ -315,6 +315,11 @@ export async function addExamples(prisma: PrismaClient, { passwordHash }: { pass
       if (kind === "agent_log") log({ action: "agent_logged", actorId: people[who]!, ...ectx, createdAt: at(when), tokenId: tokenIds[who] });
       else if (kind === "note") log({ action: "added_note", actorId: people[who]!, ...ectx, createdAt: at(when) });
     }
+    for (const { day: days, time, minutes, who, finding, ...entry } of spec.log ?? []) {
+      const startedAt = time ? new Date(day(days).getTime() + Date.parse(`1970-01-01T${time}:00Z`)) : at(days);
+      const endedAt = minutes ? new Date(startedAt.getTime() + minutes * 60_000) : null;
+      await prisma.logEntry.create({ data: { ...entry, engagementId: e.id, authorId: people[who]!, who: nameOf(who), tokenId: tokenIds[who], startedAt, endedAt, findingId: finding ? byNumber[finding]! : null, createdAt: endedAt ?? startedAt } });
+    }
     for (const imp of spec.imports ?? []) {
       await prisma.importBatch.create({ data: { engagementId: e.id, tool: imp.tool, fileName: imp.fileName, stats: imp.stats, createdById: people[imp.by]!, createdAt: at(imp.at) } });
       log({ action: "imported_scan", actorId: people[imp.by]!, ...ectx, metadata: { tool: imp.tool, fileName: imp.fileName, ...imp.stats }, createdAt: at(imp.at) });

@@ -241,7 +241,8 @@ belong to. The activity feed says that an earlier text was used, not which one.
   expiry, are rate limited, and their permissions are capped to
   `agent.submit` and `imports.run` whatever role the agent has.
 - Agent findings always arrive in triage; the agent never decides severity
-  for the report. `log_note` writes to the engagement journal.
+  for the report. `log_note` writes to the engagement journal, `log_activity` to its
+  activity log.
 - What an agent can't place goes to the shared inbox. The answer never says
   whether the system it named exists, so reporting can't be used to look up
   systems. One agent can have 200 reports waiting.
@@ -270,14 +271,27 @@ belong to. The activity feed says that an earlier text was used, not which one.
   then runs as that person. A run that was cut off is put back with a warning, because
   what it sent may have arrived.
 
-### Connected apps: signing in from an MCP client
+### Connected apps: signing in from a tool
 The MCP authorization specification: OAuth 2.1 with public clients, the code flow and
-PKCE. `server/utils/oauth.ts` has the protocol, without a database, and
-`server/utils/connections.ts` what is stored. The page is `pages/oauth/authorize.vue`.
-- **An app finds it by itself.** `/api/mcp` answers `401` with the address of
-  `/.well-known/oauth-protected-resource/api/mcp`, which leads to
+PKCE. The REST API uses the same. `server/utils/oauth.ts` has the protocol, without a
+database, and `server/utils/connections.ts` what is stored. The page is
+`pages/oauth/authorize.vue`.
+- **An app finds the way in.** `/api/mcp` answers `401` with the address of
+  `/.well-known/oauth-protected-resource/api/mcp`, and `/api/v1` with its own. Both lead to
   `/.well-known/oauth-authorization-server`. All addresses come from
   `NUXT_PUBLIC_ORIGIN`; without it there is only the way with a token.
+- **A key opens one of the two.** `AgentConnection.resource` says which, and it is checked for
+  the code, at every renewal and at every request. A server that somebody was tricked into
+  using for one can't use what it got at the other.
+- **Writing as the person** (`AgentConnection.direct`) exists only for `/api/v1`, when the app
+  asked for `scope=direct`, the person ticked it and may write findings. The answer to the
+  token request says what was given, and what is asked for at a renewal is never read. At every
+  request `actsFor.direct` is worked out again from what the person may do then. A finding is
+  then written by the same code as in the browser, with the person's rights. The audit log
+  has the person, and the connection beside them.
+- **What keeps AI out keeps every app out**, because the name of an app is what it says about
+  itself. Only a connection that writes as the person gets past `aiMayRead`: they were told so
+  on the page, and it does nothing they can't do themselves.
 - **Clients aren't stored.** Anybody may register, so the `client_id` is what the
   app said about itself, signed with a key made from `SECRETS_KEY`. Changing that key
   makes apps register again. The server doesn't read client descriptions from
@@ -300,8 +314,8 @@ PKCE. `server/utils/oauth.ts` has the protocol, without a database, and
   submit, and the person plans engagements. `createEngagement` runs with the person's rights,
   and they lead it. The agent can't change it afterwards, and can't pick a classification:
   when new ones get one that is kept away from AI, it is refused.
-- **Tokens** are random, stored as SHA-256 hashes, and work only at `/api/mcp`: a code
-  for a minute, an access token for an hour, a refresh token once. A code or refresh
+- **Tokens** are random, stored as SHA-256 hashes, and work only at the address they were
+  asked for: a code for a minute, an access token for an hour, a refresh token once. A code or refresh
   token that comes back ends the connection. Losing the right to connect only
   stops it, so nothing is used up and it goes on when the right comes back.
 - **An app outlives the session**, so an open session isn't enough to let one in:
@@ -317,8 +331,33 @@ PKCE. `server/utils/oauth.ts` has the protocol, without a database, and
 - The page asks for `resource`, the address the token is for. Without it, somebody
   else's MCP server could name this one as its sign-in and be handed the token.
 - Registering, tokens and `/api/mcp` look at no cookie, so programs in a browser may call
-  them from any site (`middleware/01.security.ts`).
+  them from any site (`middleware/01.security.ts`). `/api/v1` isn't open to other sites.
 - Connections aren't in backups. A restored one could bring back what was ended.
+
+### The activity log
+`LogEntry`: what somebody ran, from where, against what and when. The journal's notes
+(`EngagementNote`) say what was found out, the log what was done. [The guide](ACTIVITY-LOG.md).
+- **Who sees it** is who has the full view of the engagement (`scope: "full"`): its team and
+  the people who lead security. Never owners, customers or plugins. An agent reads what the
+  engagement's team can, and changes only its own.
+- `server/utils/activity-log.ts` has everything that reads and writes it, and
+  `packages/core/src/activity-log.ts` what needs no database: cleaning up text, reading a CSV
+  file, and the answer to *Was this us?*. That answer says what the log has and never that it
+  wasn't us, because a log can miss something.
+- **Sending twice is harmless.** An entry can have a `key`. It is stored as a hash of the
+  sender and the key, unique in the engagement. An imported file makes its own keys from what
+  a row says, so the same file adds nothing the second time.
+- **Passwords in a command** are looked for (`withoutSecrets` in core), and people and agents
+  are told. Nothing is taken out before somebody says so, because the log is what they
+  compare with a customer's logs.
+- **It grows fast**, so there are limits: 200 entries in a call, 5,000 rows in a file, 20,000 in
+  an engagement. The list is read a page at a time by `(engagementId, startedAt, id)`.
+- Adding and changing entries is in the audit log, without what they say. It isn't in the news
+  on the overview, nor in a webhook for *Every event* (`QUIET_ACTIONS` in core): an agent can do
+  it a hundred times a day.
+- **In the report** it is a component, `activity-log`. The entries go with the report's data only
+  while a section has it, with only what it shows, so a delivered version holds no commands that
+  weren't printed.
 
 ## 4. Key decisions
 

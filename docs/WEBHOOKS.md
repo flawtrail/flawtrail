@@ -61,8 +61,9 @@ sent.
 findings, reports, remediation, discussion, systems, themes and the library, and what
 agents and the AI assistant do. Sign-ins and administration (people, roles,
 tokens, settings, webhooks) say who has access and when they were here, so
-they are sent only by a webhook that names them. Events added in later
-versions follow the same rule.
+they are sent only by a webhook that names them. So are `logged_activity` and
+`changed_log`, because an agent can write in the activity log many times an hour.
+Events added in later versions follow the same rule.
 
 The names are the keys in `packages/core/src/activity.ts`; Settings lists
 them all. Two are special: `ping` is the test event, and `sent_webhook`

@@ -18,7 +18,6 @@ import { parseSla, type Finding, type Prisma } from "@flawtrail/db";
 import { normalizeDocument } from "@flawtrail/editor/collab";
 import { z } from "zod";
 import type { FindingAccess } from "./access";
-import type { EvidenceInput } from "./evidence";
 import { fixersSelect, ownersSelect } from "./parties";
 import { webLink } from "./validate";
 
@@ -63,7 +62,7 @@ export async function createFindingVersion(findingId: string, kind: "auto" | "ma
 
 type Narrative = Record<NarrativeField, unknown>;
 
-export interface NewFinding extends Pick<Prisma.FindingUncheckedCreateInput, "title" | "severity" | "cvssVector" | "cvssScore" | "cwe" | "owasp" | "systemId" | "templateId" | "sourceDetail"> {
+export interface NewFinding extends Pick<Prisma.FindingUncheckedCreateInput, "title" | "severity" | "cvssVector" | "cvssScore" | "cwe" | "owasp" | "systemId" | "templateId" | "sourceDetail" | "fields"> {
   engagementId: string;
   /** Whose finding it is. */
   userId: string;
@@ -77,7 +76,7 @@ export interface NewFinding extends Pick<Prisma.FindingUncheckedCreateInput, "ti
   tags: string[];
   /** From cleanNarrative. */
   narrative: Narrative;
-  evidence: EvidenceInput[];
+  evidence: Omit<Prisma.EvidenceCreateManyFindingInput, "order" | "createdById">[];
 }
 
 /** A write-up as the editor keeps it. Refuses what isn't a document. */

@@ -165,6 +165,8 @@ export interface ActivityItem {
   createdAt: string;
   actor: { id: string; name: string; kind: string } | null;
   viaToken: boolean;
+  /** The connected app that a person did it with. */
+  app: string | null;
   finding: { id: string; ref: string | null; title: string } | null;
   metadata: Record<string, unknown> | null;
 }

@@ -183,7 +183,7 @@ const EXPIRY = [
             <Button size="xs" variant="ghost" square icon="copy" aria-label="Copy REST endpoint" @click="copy(`${origin}/api/v1`, 'Endpoint')" />
           </dd>
         </div>
-        <p class="text-xs text-muted">Both take <code class="font-mono">Authorization: Bearer &lt;token&gt;</code>. An MCP client can also sign in without one.</p>
+        <p class="text-xs text-muted">Both take <code class="font-mono">Authorization: Bearer &lt;token&gt;</code>. An app can also sign in without one.</p>
       </dl>
     </section>
 
@@ -245,7 +245,7 @@ const EXPIRY = [
         <span class="text-xs tabular-nums text-muted">{{ connected.items.length }}</span>
       </div>
       <div class="flex max-w-3xl flex-col gap-4">
-        <p class="text-sm text-ink-2">An app such as Claude Code can sign in instead of using a token. Whoever connects it chooses the engagements. It works as an agent of its own and never reaches more than they do.</p>
+        <p class="text-sm text-ink-2">An app such as Claude Code can sign in instead of using a token. Whoever connects it chooses the engagements. It works as an agent of its own, unless they let a tool they work in write in their name, and never reaches more than they do.</p>
         <Switch
           :model-value="connected.everybody"
           label="Everybody who writes findings can connect an app"

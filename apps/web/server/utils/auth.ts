@@ -23,8 +23,8 @@ export interface SessionUser {
   tokenId?: string;
   /** Agent requests: the token's scope. */
   tokenScope?: "read" | "write";
-  /** A connected app: who connected it, and what they let it in to: everything, or the engagements they chose. It never reaches more than they do. */
-  actsFor?: SessionUser & { everywhere: boolean; engagementIds: string[]; aiBlockedLabels: string[] };
+  /** A connected app: what it calls itself, who connected it, and what they let it in to: everything, or the engagements they chose. It never reaches more than they do. `direct`: it writes in their name (writerOf in connections.ts). */
+  actsFor?: SessionUser & { app: string; everywhere: boolean; engagementIds: string[]; direct: boolean; aiBlockedLabels: string[] };
 }
 
 /** The most an agent can ever do. */
@@ -81,19 +81,19 @@ export function newApiToken(): { secret: string; prefix: string; hash: string } 
   return { secret, prefix: secret.slice(0, 10), hash: createHash("sha256").update(secret).digest("hex") };
 }
 
+/** What a program brings: Authorization: Bearer …. */
+export const bearerOf = (event: H3Event): string | undefined => /^Bearer\s+(\S+)$/i.exec(getHeader(event, "authorization") ?? "")?.[1];
+
 /**
- * The agent (or script) behind a bearer token. Used only by /api/v1 and the
- * MCP endpoint; the rest of the API accepts only browser sessions.
+ * The agent (or script) behind a bearer token, or an app that somebody let in to
+ * /api/v1 by signing in (utils/connections.ts). Used only by /api/v1 and the MCP
+ * endpoint; the rest of the API accepts only browser sessions.
  */
 export async function requireApiToken(event: H3Event, need: "read" | "write" = "read"): Promise<SessionUser> {
-  const header = getHeader(event, "authorization") ?? "";
-  const m = /^Bearer\s+(\S+)$/i.exec(header);
-  if (!m || !m[1]!.startsWith(TOKEN_PREFIX)) {
-    setResponseHeader(event, "WWW-Authenticate", 'Bearer realm="flawtrail"');
-    throw createError({ statusCode: 401, statusMessage: "Send an API token as Authorization: Bearer sk_…" });
-  }
+  const token = bearerOf(event);
+  if (!token?.startsWith(TOKEN_PREFIX)) return requireConnection(event, token, "v1", need);
   await throttle(event, "api-token", { limit: 600, windowMs: 60_000, lockMs: 60_000 });
-  const hash = createHash("sha256").update(m[1]!).digest("hex");
+  const hash = createHash("sha256").update(token).digest("hex");
   const t = await prisma.apiToken.findUnique({ where: { tokenHash: hash }, include: { user: { select: ACCOUNT } } });
   const agent = agentOfToken(t);
   if (!t || !agent) throw createError({ statusCode: 401, statusMessage: "That token is unknown, revoked or expired." });
