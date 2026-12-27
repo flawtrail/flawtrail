@@ -15,11 +15,10 @@ const { src, dots, sizes, most } = defineProps<{
   most?: number;
   eager?: boolean;
 }>();
-const image = useImage();
-const at = (width: number) => image(src, { format: "webp", quality: 84, width });
-const widths = computed(() => widthsOf(Math.min(dots, most ?? dots)));
+const sizesOf = usePictureSizes();
+const files = computed(() => sizesOf(src, Math.min(dots, most ?? dots)));
 </script>
 
 <template>
-  <img :src="at(widths.at(-1)!)" :srcset="widths.map((w) => `${at(w)} ${w}w`).join(', ')" :sizes="sizes" :alt="alt" :width="width" :height="height" :loading="eager ? undefined : 'lazy'" decoding="async" :data-large="src" />
+  <img :src="files.at(-1)!.to" :srcset="files.map((f) => `${f.to} ${f.width}w`).join(', ')" :sizes="sizes" :alt="alt" :width="width" :height="height" :loading="eager ? undefined : 'lazy'" decoding="async" :data-large="src" />
 </template>

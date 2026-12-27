@@ -1,14 +1,16 @@
 import { existsSync, globSync, readFileSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { LANGUAGES, languageOf } from "../app/utils/languages.ts";
+import { PAPER, PAPER_THEMES, SHEETS } from "../app/utils/paper.ts";
+import { PICTURE_QUALITY, widthsOf } from "../app/utils/pictures.ts";
 import { SITE } from "../site.ts";
 
 // After the build: every link and picture on the finished pages leads somewhere,
 // also the ones to a heading, and the ones to a file in the repository. Other links
 // out of the website aren't followed. No page names a folder of the computer that built
 // it. A page in another language says so, is where the list of languages has it, and shows
-// words and not the names of its texts. And every page is in the sitemap, with a picture for
-// when somebody shares it.
+// words and not the names of its texts. The pictures of every report theme are there. And every
+// page is in the sitemap, with a picture for when somebody shares it.
 
 const out = fileURLToPath(new URL("../.output/public/", import.meta.url));
 const pages = new Map(globSync("**/*.html", { cwd: out }).map((f) => [`/${f.replaceAll("\\", "/").replace(/(^|\/)index\.html$/, "")}`.replace(/(.)\/$/, "$1"), readFileSync(out + f, "utf8")]));
@@ -38,6 +40,13 @@ for (const [page, html] of pages) {
     else if (at && pages.has(path) && !ids.get(path)!.has(at)) wrong.add(`${page}: ${raw} has no such heading`);
   }
 }
+// The report themes that somebody has to choose first are on no page as it was made (PaperThemes.vue).
+for (const { key } of PAPER_THEMES)
+  for (const sheet of SHEETS)
+    for (const width of widthsOf(PAPER.width)) {
+      const picture = `f_webp&q_${PICTURE_QUALITY}&w_${width}/pictures/paper-${key}-${sheet.key}.webp`;
+      if (!globSync("_ipx/*/", { cwd: out }).some((dir) => isFile(`/${dir}/${picture}`))) wrong.add(`${picture} wasn't made`);
+    }
 for (const file of globSync("**/*.vue", { cwd: fileURLToPath(new URL("../app/pages/", import.meta.url)) })) {
   const path = `/${file.replaceAll("\\", "/").replace(/\.vue$/, "").replace(/(^|\/)index$/, "")}`;
   if (!path.includes("[") && !pages.has(path)) wrong.add(`${path} wasn't built. Does any page link to it?`);

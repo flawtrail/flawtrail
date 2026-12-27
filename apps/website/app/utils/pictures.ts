@@ -44,6 +44,7 @@ export const pictureIn = (language: string, name: string) => (IN_OTHERS.includes
 /** How large GitHub is asked for the pictures of people (scripts/github.ts). */
 export const FACE = 256;
 
+export const PICTURE_QUALITY = 84;
 const WIDTHS = [96, 160, 240, 360, 540, 800, 1200, 1700, 2400];
 /** How wide a picture is made, in dots: a few sizes, and the last one is as sharp as it gets. */
 export const widthsOf = (most: number) => [...WIDTHS.filter((w) => w < most * 0.9), Math.round(most)];
