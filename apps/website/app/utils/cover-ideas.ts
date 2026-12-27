@@ -1,6 +1,8 @@
 // The covers on /custom-report-template, drawn while somebody types: their name and
 // their colour, with the findings of an example.
 
+import { inkOn as bestInkOn } from "@flawtrail/core";
+
 export const COLOURS = [
   { name: "Midnight", hex: "#1b2a5e" },
   { name: "Violet", hex: "#5b3fd6" },
@@ -30,12 +32,8 @@ const FOUND = [
 const rgb = (hex: string) => [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16));
 /** `amount` of the way from one colour to the other. */
 export const mixed = (from: string, to: string, amount: number) => `#${rgb(from).map((v, i) => Math.round(v + (rgb(to)[i]! - v) * amount).toString(16).padStart(2, "0")).join("")}`;
-const light = (hex: string) => {
-  const [r, g, b] = rgb(hex).map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
-  return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
-};
 /** Black or white, whichever can be read best on it. */
-export const inkOn = (hex: string) => (1.05 / (light(hex) + 0.05) >= (light(hex) + 0.05) / 0.055 ? "#ffffff" : "#14141a");
+export const inkOn = (hex: string) => bestInkOn(hex, "#14141a");
 
 const WIDE = 210, GAP = 5;
 /** Stripes side by side from edge to edge of the page, in millimetres. */

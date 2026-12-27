@@ -75,8 +75,8 @@ export const RowsEditor: StoryObj = {
   render: () => ({
     components: { Rows },
     setup: () => ({
-      columns: [{ key: "system", label: "System", kind: "text", width: 1.4 }, { key: "open", label: "Open", kind: "number", width: 0.6 }, { key: "date", label: "Tested", kind: "date" }],
-      rows: ref([{ system: "Customer portal", open: 7, date: "2026-11-20" }, { system: "Payments API", open: 5, date: "2026-10-02" }, { system: "SCADA historian", open: null, date: "" }]),
+      columns: [{ key: "system", label: "System", kind: "text", width: 1.4 }, { key: "open", label: "Open", kind: "number", width: 0.6 }, { key: "date", label: "Tested", kind: "date" }, { key: "color", label: "Colour", kind: "color", width: 0.8 }],
+      rows: ref([{ system: "Customer portal", open: 7, date: "2026-11-20", color: "#1f5a6e" }, { system: "Payments API", open: 5, date: "2026-10-02", color: "#d9952f" }, { system: "SCADA historian", open: null, date: "", color: "" }]),
     }),
     template: `<div class="max-w-xl"><Rows v-model="rows" :columns="columns" label="Systems" /></div>`,
   }),

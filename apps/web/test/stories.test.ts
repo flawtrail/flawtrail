@@ -18,6 +18,7 @@ const SHARED = {
 
 const WITHOUT_STORY: Record<string, string> = {
   MenuItems: "The inside of Menu, and seen there.",
+  ColorPickerPanel: "The inside of ColorPicker, and seen there.",
   AboutDialog: "One for the whole app.",
   AddressText: "A part of ScopeTable and Finding, and seen there. In the app it is TechText.",
   AppPalette: "One for the whole app. The look is CommandPalette.",

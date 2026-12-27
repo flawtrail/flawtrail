@@ -48,6 +48,11 @@ need something from you, and says so here.
   techniques, and there is a layer for the ATT&CK Navigator. AI agents can use it too.
   The list is all of ATT&CK for Enterprise, version 20.2.
   [What it does](plugins/attack/README.md).
+- **A colour picker of our own**, wherever you choose a colour. It takes `#5b3fd6`, `rgb(…)` and
+  `hsl(…)` as you paste them, shows the colour from before beside the new one, and says whether text
+  can be read on it. In the theme designer it measures against what the colour is seen with, such as
+  the page behind the text. It works with the keyboard and on a phone.
+- In the theme designer, dragging a slider or a colour is one step to undo, also if you stop on the way.
 - PDFs of reports and letters are deleted with their engagement, and open only for people who can
   still open it.
 - When a plugin's export doesn't work, you read why.

@@ -211,9 +211,11 @@ function step(move: typeof undo) {
 }
 // A field keeps its own undo for what isn't in the theme yet, such as half a colour code.
 const isField = (el: unknown): el is HTMLInputElement => el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement;
+// The colour picker is a part of it, elsewhere in the page.
+const isHere = (el: HTMLElement) => !!work.value?.contains(el) || !!el.closest('[data-scope="color-picker"]');
 let settled = "";
 const settle = () => nextTick(() => (settled = isField(document.activeElement) ? document.activeElement.value : ""));
-useEventListener(work, "focusin", settle);
+useEventListener("focusin", settle);
 watch(tokens, settle, { deep: true, flush: "post" });
 useEventListener(
   "keydown",
@@ -221,7 +223,7 @@ useEventListener(
     const key = e.key.toLowerCase();
     if (!mod(e) || e.altKey || (key !== "z" && !(key === "y" && e.ctrlKey))) return;
     const el = e.target as HTMLElement;
-    if (isField(el) ? !work.value?.contains(el) || el.value !== settled : el.isContentEditable && !work.value?.contains(el)) return;
+    if (isField(el) ? !isHere(el) || el.value !== settled : el.isContentEditable && !isHere(el)) return;
     e.preventDefault();
     e.stopPropagation();
     step(key === "y" || e.shiftKey ? redo : undo);

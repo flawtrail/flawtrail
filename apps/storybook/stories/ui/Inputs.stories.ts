@@ -11,7 +11,7 @@ const FONTS = [
   { label: "Source Serif 4", value: "Source Serif 4", font: "Source Serif 4 Variable" },
   { label: "Inter", value: "Inter", font: "Inter Variable" },
 ];
-const SWATCHES = ["#1f5a6e", "#3e6b52", "#d9952f", "#a8443a", "#172026"];
+const SWATCHES = [{ label: "This theme", colors: ["#1f5a6e", "#3e6b52", "#d9952f", "#a8443a", "#172026"] }];
 
 /** Several in one form, to see that they stand together. */
 export const Form = show(
@@ -122,8 +122,8 @@ export const Segmented = show(
 );
 
 export const ColorField = show(
-  `<div class="grid max-w-xs gap-5"><ColorField v-model="color" label="Primary colour" :swatches="SWATCHES" help="Headings and the cover." /><ColorField v-model="color" label="Compact" compact /></div>`,
-  () => ({ SWATCHES, color: ref("#1f5a6e") }),
+  `<div class="grid max-w-xs gap-5"><ColorField v-model="color" label="Primary colour" :swatches="SWATCHES" help="Headings and the cover." /><ColorField v-model="muted" label="Secondary text" :against="{ is: 'background', color: '#ffffff', label: 'the page' }" /><ColorField v-model="none" label="Nothing chosen" /><ColorField v-model="color" label="Compact" compact /></div>`,
+  () => ({ SWATCHES, color: ref("#1f5a6e"), muted: ref("#a3adb2"), none: ref("") }),
 );
 
 /** The label, the help and the error around something that has none of its own. */

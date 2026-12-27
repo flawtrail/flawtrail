@@ -476,6 +476,11 @@ html[data-contrast="high"] .sk-input:not(:focus, :focus-within, [aria-invalid="t
     opacity: 0.55;
   }
 
+  /* A swatch where no colour is chosen. */
+  .sk-no-color {
+    background: linear-gradient(to top right, transparent calc(50% - 0.75px), var(--sk-danger) 0 calc(50% + 0.75px), transparent 0) var(--sk-panel);
+  }
+
   .sk-label {
     font-size: var(--text-xs);
     line-height: var(--text-xs--line-height);

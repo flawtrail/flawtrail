@@ -614,9 +614,6 @@
 .sk-rows-cell:focus {
   background: var(--sk-accent-soft);
 }
-.sk-rows-cell[type="color"] {
-  padding: 4px;
-}
 .sk-rows-actions {
   display: flex;
   align-items: center;
