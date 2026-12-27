@@ -138,7 +138,6 @@ const composed = computed(() => composeReport(sectionInputs.value, data.value!.d
 const words = computed(() => wordCount(sectionInputs.value.map((s) => docPlainText(s.content)).join(" ")));
 const findingsAt = computed(() => sectionInputs.value.find((s) => s.content?.content?.some((b) => b.type === "componentBlock" && b.attrs?.name === FINDING_DETAILS))?.id ?? null);
 
-const assetUrl = (assetId: string) => `/api/assets/${encodeURIComponent(assetId)}`;
 const renderCtx = computed<RenderContext>(() =>
   createRenderContext({
     tokens: data.value!.tokens,
@@ -147,7 +146,7 @@ const renderCtx = computed<RenderContext>(() =>
     components: registry.value,
     report: data.value!.data,
     versions: data.value!.versions,
-    assetUrl,
+    assetUrl: lightAssetUrl,
     mode: "editor",
   }),
 );
@@ -310,7 +309,7 @@ provideEditorEnv({
   components: registry,
   renderCtx,
   snippets: computed(() => ws.value?.snippets ?? []),
-  assetUrl,
+  assetUrl: lightAssetUrl,
   upload: (file: File) => pictureForText(file, id.value),
   comment: can("comments.write") ? startComment : undefined,
   ai: () => {

@@ -21,7 +21,7 @@ provideEditorEnv({
   components: registry,
   renderCtx,
   snippets: computed(() => ws.value?.snippets ?? []),
-  assetUrl: (id: string) => `/api/assets/${encodeURIComponent(id)}`,
+  assetUrl: lightAssetUrl,
   upload: async (file: File) => {
     const a = await uploadAsset(file, "image");
     return { assetId: a.id, src: a.url, width: a.width, height: a.height };

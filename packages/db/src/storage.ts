@@ -1,6 +1,8 @@
 import { getPrisma } from "./client";
 import type { Prisma } from "./generated/client";
 import { AssetError } from "./files/error";
+import { holdPath } from "./files/hold";
+import { askForLight, removeLight } from "./files/light";
 import { ASSET_PATH, find, places } from "./files/places";
 import { HEAD_BYTES, seal, sealedState, sha256, unseal } from "./files/seal";
 
@@ -109,6 +111,8 @@ export async function storeAsset(buf: Buffer, o: { kind: AssetKind; originalName
     await prisma.asset.delete({ where: { id: asset.id } }).catch(() => undefined);
     throw e;
   }
+  // Somebody is going to look at it. If this fails, the first look asks again.
+  if (o.kind === "evidence" || o.engagementId) await askForLight(asset).catch(() => undefined);
   return asset;
 }
 
@@ -180,6 +184,7 @@ export async function tidyWordFiles(): Promise<void> {
 export async function removeUnneededFile(tx: Prisma.TransactionClient, path: string): Promise<void> {
   await holdPath(tx, path);
   if (await tx.asset.count({ where: { path } })) return;
+  await removeLight(tx, path);
   const { main, before } = places();
   await main.remove(path);
   await before?.remove(path);
@@ -189,6 +194,3 @@ export async function removeUnneededFile(tx: Prisma.TransactionClient, path: str
 export async function removeUnneededFiles(paths: string[]): Promise<void> {
   for (const path of new Set(paths)) await getPrisma().$transaction((tx) => removeUnneededFile(tx, path), { timeout: 60_000 });
 }
-
-/** Until the transaction ends, nobody else adds a record for this file or deletes it. */
-const holdPath = (db: Prisma.TransactionClient, path: string) => db.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${path}))`;

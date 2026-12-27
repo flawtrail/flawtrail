@@ -14,7 +14,7 @@ defineProps<{ files: ToRead["files"] }>();
     <ul class="mt-1.5 divide-y divide-line rounded-sm border border-line">
       <li v-for="f in files" :key="f.id" class="flex items-center gap-3 p-2">
         <a :href="findingAssetUrl(f.assetId)" target="_blank" rel="noopener" :aria-label="$t('plugins.files.open', { name: f.name })" class="grid h-12 w-16 shrink-0 place-items-center overflow-hidden rounded-sm border border-line bg-sunken">
-          <img v-if="f.kind === 'image'" :src="findingAssetUrl(f.assetId)" alt="" loading="lazy" class="size-full object-cover object-top" />
+          <img v-if="f.kind === 'image'" :src="lightAssetUrl(f.assetId)" alt="" loading="lazy" class="size-full object-cover object-top" />
           <Icon v-else name="paperclip" :size="16" class="text-muted" />
         </a>
         <span class="line-clamp-2 min-w-0 flex-1 text-sm text-ink-2 [overflow-wrap:anywhere]">{{ f.name }}</span>

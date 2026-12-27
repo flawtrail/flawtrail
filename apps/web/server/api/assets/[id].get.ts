@@ -1,10 +1,13 @@
+import { LIGHT_WIDTH } from "@flawtrail/core";
+import { canHaveLight, hasLight, sniffMime } from "@flawtrail/db";
 import type { SessionUser } from "../../utils/auth";
 
 // Serve an uploaded file to a signed-in user, or to the PDF renderer
 // holding a valid print token (?pt=). Evidence and images pasted into an
 // engagement are different: only people who can see the finding or
 // engagement get them (internal evidence: the team only), and the renderer
-// only for the engagement it prints.
+// only for the engagement it prints. With ?w=1600 it is the light copy of a
+// large picture, for looking at, once there is one.
 export default defineEventHandler(async (event) => {
   const user = await resolveSessionUser(event);
   const pt = getQuery(event).pt;
@@ -22,25 +25,33 @@ export default defineEventHandler(async (event) => {
   if ((asset.kind === "pdf" || asset.kind === "docx") && !(user && (await mayReadReport(asset, user)))) notFound("That file");
   // The PDF of a report leaves with the engagement's password. With another password it is another file.
   const lock = asset.kind === "pdf" ? await lockFor(asset) : null;
-  const tag = `"${asset.id}${lock ? `-${lock.tag}` : ""}"`;
+  const wantsLight = getQuery(event).w === String(LIGHT_WIDTH) && canHaveLight(asset);
+  const known = wantsLight && (await hasLight(asset));
   // What belongs to an engagement: a browser asks each time before it shows its own
   // copy, also when somebody else sits at it by now. The rest is the look of things.
-  const askFirst = !!asset.engagementId || ["evidence", "pdf", "docx"].includes(asset.kind);
-  const cache = { "Cache-Control": askFirst ? "private, no-cache" : "private, max-age=31536000, immutable", ...(askFirst && { ETag: tag }) };
-  if (askFirst && getHeader(event, "if-none-match") === tag) {
-    setResponseHeaders(event, cache);
+  // So does one that wanted a light copy and got the original: there may be one next time.
+  const cache = (light: boolean) => {
+    const askFirst = !!asset.engagementId || ["evidence", "pdf", "docx"].includes(asset.kind) || (wantsLight && !light);
+    return askFirst ? { "Cache-Control": "private, no-cache", ETag: `"${asset.id}${light ? "-light" : lock ? `-${lock.tag}` : ""}"` } : { "Cache-Control": "private, max-age=31536000, immutable" };
+  };
+  const { ETag: tag } = cache(known);
+  if (tag && getHeader(event, "if-none-match") === tag) {
+    setResponseHeaders(event, cache(known));
     return sendNoContent(event, 304);
   }
   if (lock) await throttle(event, `pdf:${user!.id}`, { limit: 30, windowMs: 60_000, lockMs: 60_000 });
-  const stored = await readAsset(asset.path);
+  const light = known ? await readLightCopy(asset.path) : null;
+  const stored = light ?? (await readAsset(asset.path));
   const buf = lock ? await protectPdf(stored, lock.password) : stored;
+  const mime = light ? sniffMime(light)! : asset.mime;
+  const name = asset.originalName || asset.path.split("/").at(-1)!;
   setResponseHeaders(event, {
-    "Content-Type": asset.mime,
+    "Content-Type": mime,
     "Content-Length": String(buf.length),
-    ...cache,
+    ...cache(!!light),
     // An SVG opened directly must not run script, nor show a form that looks like ours. Browsers show no PDF in a sandbox.
     "Content-Security-Policy": `default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; form-action 'none'; base-uri 'none'; frame-ancestors 'self'${asset.mime === "application/pdf" ? "" : "; sandbox"}`,
-    "Content-Disposition": contentDisposition(asset.originalName || asset.path.split("/").at(-1)!, asset.kind === "docx" || (asset.mime === "application/pdf" && getQuery(event).download) ? "attachment" : "inline"),
+    "Content-Disposition": contentDisposition(light ? `${name.replace(/\.\w+$/, "")}-${LIGHT_WIDTH}.${mime.split("/")[1]}` : name, asset.kind === "docx" || (asset.mime === "application/pdf" && getQuery(event).download) ? "attachment" : "inline"),
   });
   return buf;
 });

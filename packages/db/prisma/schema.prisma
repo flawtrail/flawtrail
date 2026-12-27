@@ -1612,6 +1612,18 @@ model Asset {
   @@index([engagementId])
 }
 
+/// The light copy of a large picture, which is what people look at (packages/db/src/files/light.ts).
+model LightCopy {
+  /// Of the original: Asset.path. Several uploads of the same picture share one.
+  path      String   @id
+  /// waiting | made | none (it wouldn't be clearly smaller, or can't be made)
+  status    String   @default("waiting")
+  tries     Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@index([status, createdAt])
+}
+
 /// Postgres job queue (SELECT … FOR UPDATE SKIP LOCKED). Consumed by apps/worker.
 model Job {
   id          String    @id @default(cuid())
@@ -1885,7 +1897,7 @@ model PluginRequest {
   input        Json
   /// Who can say yes, from the manifest: edit | remediate
   who          String      @default("edit")
-  /// waiting | running | done | refused
+  /// waiting | running | done | refused | cancelled
   state        String      @default("waiting")
   askedById    String
   askedBy      User        @relation("PluginRequestAsked", fields: [askedById], references: [id], onDelete: Cascade)

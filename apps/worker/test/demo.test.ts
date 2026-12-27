@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { Client } from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { BUILTIN_ROLES, DEMO_PEOPLE, DEMO_PERMISSIONS, PERMISSIONS } from "@flawtrail/core";
-import { demoOn, demoResetAt, demoState, getPrisma, storeAsset } from "@flawtrail/db";
+import { demoOn, demoResetAt, demoState, getPrisma, keepLight, storeAsset } from "@flawtrail/db";
 import { endDemo, setUpDemo, startOver, startOverWhenDue } from "@flawtrail/db/demo";
 import { PEOPLE } from "../../../packages/db/src/seed/org";
 import { SetupError } from "../../../packages/db/src/setup/error";
@@ -120,9 +120,10 @@ describe.skipIf(!testDb)("its database", () => {
     const lead = await prisma().user.findUniqueOrThrow({ where: { email: DEMO_PEOPLE[0].email } });
     await prisma().system.create({ data: { key: "RUDE", name: "Something rude" } });
     await prisma().userSession.create({ data: { userId: lead.id, tokenHash: "x", method: "demo", expiresAt: new Date(Date.now() + 1000) } });
-    await storeAsset(Buffer.from("89504e470d0a1a0a0000000d494844520000000100000001", "hex"), { kind: "image", userId: lead.id });
+    const picture = await storeAsset(Buffer.from("89504e470d0a1a0a0000000d494844520000000100000001", "hex"), { kind: "image", userId: lead.id });
     const files = async () => (await readdir(uploads, { recursive: true, withFileTypes: true })).filter((f) => f.isFile()).length;
-    expect(await files()).toBe(1);
+    await keepLight(prisma(), picture.path, Buffer.alloc(10));
+    expect(await files()).toBe(2);
     expect(await startOverWhenDue(prisma())).toBe(false);
 
     await prisma().demo.updateMany({ data: { filledAt: daysAgo(2) } });

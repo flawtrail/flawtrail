@@ -2,7 +2,7 @@ import { hostname } from "node:os";
 import { randomUUID } from "node:crypto";
 import { CHECK_EVERY_MS, reportText } from "@flawtrail/core";
 import { loadTexts } from "@flawtrail/i18n/files";
-import { asking, backupPlan, getPrisma, latestBackups, pruneChecks, queueDeadlines, queueEmailJobs, queuePluginEvents, queuePluginSchedules, queueWebhooks, printSubject, recordCheck, s3Settings, demoOn, demoResetAt, signToken, tidyEmails, tidyPlugins, tidyWordFiles, storeAsset, tidyAway, type Job } from "@flawtrail/db";
+import { asking, backupPlan, getPrisma, latestBackups, pruneChecks, queueDeadlines, queueEmailJobs, queueLightCopies, queuePluginEvents, queuePluginSchedules, queueWebhooks, printSubject, recordCheck, s3Settings, demoOn, demoResetAt, signToken, tidyEmails, tidyPlugins, tidyWordFiles, storeAsset, tidyAway, type Job } from "@flawtrail/db";
 import { startOverWhenDue } from "@flawtrail/db/demo";
 import { lookAfterCleanUps, lookAfterLocks } from "@flawtrail/db/lock";
 import { startTelemetry, stopTelemetry, telemetryWanted, timed, watch } from "@flawtrail/telemetry";
@@ -12,6 +12,7 @@ import { backupPause, lookAfterBackups, runBackup } from "./backup";
 import { renderDocx } from "./docx";
 import { checkBrowser, closeBrowser, remoteBrowser, renderPdf } from "./pdf";
 import { checkEmail, emailPause, sendEmails } from "./email";
+import { makeLightCopies } from "./light";
 import { lockPause, runLock, runUnlock, tell } from "./locks";
 import { log } from "./log";
 import { claimJob, completeJob, failJob, heartbeat, reclaimStaleJobs, releaseJob, type Pause } from "./queue";
@@ -21,8 +22,8 @@ import { deliverWebhook, tidyWebhooks, webhookPause } from "./webhooks";
 // The Flawtrail worker: takes jobs from the Postgres queue (see queue.ts) and
 // renders report PDFs with headless Chrome from the same Vue engine as the
 // live preview, and writes reports as Word files. It also sends webhooks and
-// email, starts plugins, makes the nightly backup, ends expired risk
-// acceptances, and lets a demo start over.
+// email, starts plugins, draws light copies of large pictures, makes the nightly
+// backup, ends expired risk acceptances, and lets a demo start over.
 
 const WORKER_ID = `${hostname()}:${process.pid}:${randomUUID().slice(0, 8)}`;
 const POLL_MS = Number(process.env.WORKER_POLL_MS ?? 1000);
@@ -77,7 +78,7 @@ type Handler = (job: Job) => Promise<object>;
 const webhooks: Record<string, Handler> = { webhook: (job) => deliverWebhook(prisma, job) };
 const plugins: Record<string, Handler> = { plugin: (job) => startPlugin(ORIGIN, job) };
 const email: Record<string, Handler> = { email: (job) => sendEmails(prisma, job) };
-const LANES: Record<string, Handler>[] = [{ pdf: (job) => runReport(job, "pdf") }, { docx: (job) => runReport(job, "docx") }, { backup: (job) => runBackup(prisma, job) }, { lock: (job) => runLock(prisma, job, { version: web.version }), unlock: (job) => runUnlock(prisma, job) }, webhooks, webhooks, webhooks, plugins, plugins, email, email];
+const LANES: Record<string, Handler>[] = [{ pdf: (job) => runReport(job, "pdf") }, { docx: (job) => runReport(job, "docx") }, { backup: (job) => runBackup(prisma, job) }, { lock: (job) => runLock(prisma, job, { version: web.version }), unlock: (job) => runUnlock(prisma, job) }, { pictures: () => makeLightCopies(prisma) }, webhooks, webhooks, webhooks, plugins, plugins, email, email];
 
 // Job types that wait longer between attempts than the queue's own seconds.
 const PAUSES: Record<string, Pause> = { webhook: webhookPause, plugin: pluginPause, email: emailPause, backup: backupPause, lock: lockPause, unlock: lockPause };
@@ -205,6 +206,7 @@ async function start() {
         lastSchedule = Date.now();
         await queuePluginSchedules(prisma);
         await queueEmailJobs(prisma);
+        await queueLightCopies(prisma);
       }
       if (Date.now() - lastCheck > CHECK_EVERY_MS) {
         lastCheck = Date.now();

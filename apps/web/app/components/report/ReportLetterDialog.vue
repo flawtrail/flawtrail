@@ -37,7 +37,7 @@ const ctx = computed(
       tokens: letter.value!.tokens,
       meta: made.value.meta,
       components: buildComponentRegistry(BUILTIN_COMPONENTS, []),
-      assetUrl: (id) => `/api/assets/${encodeURIComponent(id)}`,
+      assetUrl: lightAssetUrl,
       mode: "preview",
     }),
 );

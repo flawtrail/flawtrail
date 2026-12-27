@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import { Client } from "pg";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { backupProblem } from "@flawtrail/core";
-import { Prisma, backupPlan, getPrisma, lastTime, queueBackup, readAssetFile, storeAsset, tidyBackups, type Job } from "@flawtrail/db";
+import { Prisma, backupPlan, getPrisma, keepLight, lastTime, queueBackup, readAssetFile, storeAsset, tidyBackups, type Job } from "@flawtrail/db";
 import { LEFT_OUT, backupSettings, makeBackup, type BackupSettings } from "@flawtrail/db/backup";
 import { cleanUp, tooOld } from "../../../packages/db/src/backup/clean";
 import { answers, inFolder, listBackups, madeAt, newName, pathOf, type Found, type Shelf } from "../../../packages/db/src/backup/place";
@@ -246,6 +246,9 @@ describe.skipIf(!testDb)("a backup", () => {
     const s = settings();
     const data = [picture(), picture(), picture()];
     const assets = await Promise.all(data.map((d) => upload(d)));
+    // Its light copy is no upload: it is made again.
+    await prisma().lightCopy.create({ data: { path: assets[0]!.path } });
+    expect(await keepLight(prisma(), assets[0]!.path, Buffer.alloc(10))).toBe(true);
     const before = await everything();
     const made = await makeBackup(s, { partBytes: 50_000 });
     expect(made).toMatchObject({ files: 3, newFiles: 3, missing: 0 });

@@ -34,6 +34,7 @@ export const LEFT_OUT: Partial<Record<Prisma.ModelName, string>> = {
   LiveMessage: "what servers told each other a moment ago",
   AgentConnection: "people connect their apps again, also those that were ended since",
   AgentConnectionToken: "belongs to those connections",
+  LightCopy: "is made again from the original when somebody looks",
   Job: "what was still to do then has been done since, or belongs to another server",
   ServiceCheck: "readings of a server that may be gone",
   Backup: "says what is in the place for backups, not what is in Flawtrail",

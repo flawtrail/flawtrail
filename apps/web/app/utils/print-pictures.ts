@@ -1,22 +1,21 @@
-// The pictures of a report as they go into its PDF. Chrome keeps every picture in full,
-// so thirty screenshots of large screens made a file too large to keep. Here they are
-// drawn again at the size paper needs. The originals stay as they are in the finding.
+import { drawAgain, fitPictures, type ReportPicture } from "@flawtrail/core";
 
-/** So many pixels stay sharp on paper as wide as the page (about 350 dots per inch for a wide screen). */
-const PIXELS = 3_600_000;
-/** Less than this is hard to read. */
-const FEWEST_PIXELS = 700_000;
+// The pictures of a report as they go into its PDF. A screenshot stays as sharp as it is, or
+// is drawn again without loss at the size paper needs. Which ones, and what happens when all of
+// them wouldn't fit, is in core (report-pictures.ts). The originals stay as they are in the finding.
+
 /** All of them together: a PDF of up to 80 MB can be kept (ASSET_LIMITS in packages/db). */
 export const PICTURES_BYTES = 60 * 1024 * 1024;
-/** A small picture stays exactly as it is while there is room for all of them. */
-const SMALL = { pixels: 1_000_000, bytes: 500_000 };
 const AT_ONCE = 4;
 
-/** Draws a picture with at most so many pixels, small ones only when `all` is set. Null when it stays as it is. */
-export type Draw = (file: Blob, pixels: number, all: boolean) => Promise<Blob | null>;
+/** `file`: drawn again. Without one it is shown from its own address. */
+export type PrintPicture = ReportPicture & { file?: Blob };
 
-/** What a picture takes in the PDF. Chrome writes a JPEG as it is, and the pixels of any other kind, which take more than a PNG. */
-const weight = (file: Blob) => file.size * (file.type === "image/jpeg" ? 1 : 2);
+export interface Painter {
+  /** What it takes in the PDF as it is. Null when it isn't a picture. */
+  look: (file: Blob) => Promise<PrintPicture | null>;
+  draw: (file: Blob, pixels: number, small: boolean) => Promise<PrintPicture | null>;
+}
 
 /** The uploads in a report, whatever part of it they are in. */
 export function picturesIn(...parts: unknown[]): string[] {
@@ -32,27 +31,52 @@ export function picturesIn(...parts: unknown[]): string[] {
   return [...found];
 }
 
-/** Drawn on a canvas as a JPEG, or as a PNG when it can be seen through, like the shadow around a window on a Mac. */
-const draw: Draw = async (file, pixels, all) => {
-  // A drawing is sharp at any size, and a GIF is small.
-  if (!/^image\/(png|jpeg|webp)$/.test(file.type)) return null;
+/**
+ * Chrome writes a JPEG into a PDF as it is, and of any other picture the colours of every pixel,
+ * compressed. That is less than a PNG for plain screens and more for photos, so this compresses
+ * a part of them the same way.
+ */
+async function weigh(picture: ImageBitmap): Promise<number> {
+  const { width, height } = picture;
+  const lines = Math.min(16, height);
+  const bands = Math.min(12, Math.ceil(height / lines));
+  const canvas = new OffscreenCanvas(width, lines * bands);
+  const g = canvas.getContext("2d", { alpha: false })!;
+  for (let i = 0; i < bands; i++) g.drawImage(picture, 0, Math.floor(((height - lines) * (i + 0.5)) / bands), width, lines, 0, i * lines, width, lines);
+  const { data } = g.getImageData(0, 0, width, canvas.height);
+  const colours = new Uint8Array((data.length / 4) * 3);
+  for (let from = 0, to = 0; from < data.length; from += 4) {
+    colours[to++] = data[from]!;
+    colours[to++] = data[from + 1]!;
+    colours[to++] = data[from + 2]!;
+  }
+  const packed = await new Response(new Blob([colours]).stream().pipeThrough(new CompressionStream("deflate"))).arrayBuffer();
+  return Math.round((packed.byteLength * height) / canvas.height);
+}
+
+async function open<T>(file: Blob, work: (picture: ImageBitmap) => Promise<T>): Promise<T> {
   const picture = await createImageBitmap(file);
   try {
-    const { width, height } = picture;
-    if (!all && width * height <= SMALL.pixels && file.size <= SMALL.bytes) return null;
-    const scale = Math.min(1, Math.sqrt(pixels / (width * height)));
-    const [whole, probe] = [[width * scale, height * scale] as const, [64, 64] as const].map(([w, h]) => {
-      const canvas = new OffscreenCanvas(Math.max(1, Math.round(w)), Math.max(1, Math.round(h)));
-      const g = canvas.getContext("2d")!;
-      g.imageSmoothingQuality = "high";
-      g.drawImage(picture, 0, 0, canvas.width, canvas.height);
-      return { canvas, g };
-    });
-    const solid = probe!.g.getImageData(0, 0, 64, 64).data.every((n, i) => i % 4 !== 3 || n === 255);
-    return await whole!.canvas.convertToBlob(solid ? { type: "image/jpeg", quality: 0.86 } : { type: "image/png" });
+    return await work(picture);
   } finally {
     picture.close();
   }
+}
+
+const painter: Painter = {
+  async look(file) {
+    // A drawing is sharp at any size, and a GIF is small.
+    if (!/^image\/(png|jpeg|webp)$/.test(file.type)) return { weight: file.size * 2, pixels: 0, jpeg: false, fixed: true };
+    const jpeg = file.type === "image/jpeg";
+    // A camera writes where it was. As it is, that would go into the PDF too.
+    const camera = jpeg && new TextDecoder("latin1").decode(await file.slice(0, 65_536).arrayBuffer()).includes("Exif\0");
+    return open(file, async (p) => ({ weight: jpeg ? file.size : await weigh(p), pixels: p.width * p.height, jpeg, anew: camera }));
+  },
+  draw: (file, pixels, small) =>
+    open(file, async (p) => {
+      const made = await drawAgain(p, { width: p.width, height: p.height, pixels, small });
+      return open(made, async (now) => ({ weight: made.type === "image/jpeg" ? made.size : await weigh(now), pixels: now.width * now.height, jpeg: made.type === "image/jpeg", file: made }));
+    }),
 };
 
 const written = (file: Blob) =>
@@ -64,39 +88,27 @@ const written = (file: Blob) =>
   });
 
 /**
- * The large pictures among these uploads, written out in place and made smaller. What isn't
- * in the answer is shown from its own address, also when it can't be read here.
+ * The pictures among these uploads that go into the PDF in another way than they are, written
+ * out in place. What isn't in the answer is shown from its own address, also when it can't be
+ * read here.
  */
-export async function smallerPictures(ids: string[], address: (id: string) => string, by: Draw = draw, most = PICTURES_BYTES): Promise<Map<string, string>> {
-  const files = new Map<string, Blob>();
-  const drawn = new Set<string>();
-  const each = async (work: (id: string) => Promise<void>) => {
-    const left = [...ids];
+export async function printPictures(ids: string[], address: (id: string) => string, by: Painter = painter, most = PICTURES_BYTES): Promise<Map<string, string>> {
+  // Each is read again whenever it is needed, so that the large ones are never all in memory.
+  const each = async (which: string[], work: (file: Blob) => Promise<PrintPicture | null>) => {
+    const found = new Map<string, PrintPicture>();
+    const left = [...which];
     const next = async () => {
-      for (let id = left.shift(); id; id = left.shift()) await work(id).catch(() => undefined);
+      for (let id = left.shift(); id; id = left.shift()) {
+        const r = await fetch(address(id)).catch(() => null);
+        const picture = r?.ok ? await r.blob().then(work).catch(() => null) : null;
+        if (picture) found.set(id, picture);
+      }
     };
     await Promise.all(Array.from({ length: AT_ONCE }, next));
+    return found;
   };
-  const drawAgain = async (id: string, pixels: number, all: boolean) => {
-    const file = files.get(id);
-    const made = file && (await by(file, pixels, all));
-    if (!made || weight(made) >= weight(file)) return;
-    files.set(id, made);
-    drawn.add(id);
-  };
-  // One after the other for each of them, so that the large ones are never all in memory.
-  await each(async (id) => {
-    const r = await fetch(address(id));
-    if (!r.ok) return;
-    files.set(id, await r.blob());
-    await drawAgain(id, PIXELS, false);
-  });
-  // Many of them share the room there is.
-  for (let pixels = PIXELS; pixels > FEWEST_PIXELS; ) {
-    const all = [...files.values()].reduce((n, f) => n + weight(f), 0);
-    if (all <= most) break;
-    pixels = Math.max(FEWEST_PIXELS, Math.floor(pixels * (most / all) * 0.95));
-    await each((id) => drawAgain(id, pixels, true));
-  }
-  return new Map(await Promise.all([...drawn].map(async (id) => [id, await written(files.get(id)!)] as const)));
+  const seen = await each(ids, by.look);
+  const pictures = new Map(ids.flatMap((id) => (seen.has(id) ? [[id, seen.get(id)!] as const] : [])));
+  await fitPictures(pictures, most, (which, pixels, small) => each(which, (file) => by.draw(file, pixels, small)));
+  return new Map(await Promise.all([...pictures].flatMap(([id, p]) => (p.file ? [written(p.file).then((url) => [id, url] as const)] : []))));
 }

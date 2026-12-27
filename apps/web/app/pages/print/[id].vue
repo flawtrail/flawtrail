@@ -38,10 +38,10 @@ const { data, error } = await useFetch<PrintData>(`/api/print/${id}`, {
 if (error.value) throw createError({ statusCode: error.value.statusCode ?? 500, statusMessage: error.value.statusMessage, fatal: true });
 await reportTexts(data.value!.meta.language);
 
-// Before the pages are laid out: the real ones would fill the browser and the PDF.
+// Before the pages are laid out: some of them have to be drawn again to fit.
 const address = (assetId: string) => `/api/assets/${encodeURIComponent(assetId)}${pt ? `?pt=${encodeURIComponent(pt)}` : ""}`;
 const pictures = shallowRef<Map<string, string> | null>(null);
-onMounted(async () => (pictures.value = await smallerPictures(picturesIn(data.value!.content, data.value!.data), address)));
+onMounted(async () => (pictures.value = await printPictures(picturesIn(data.value!.content, data.value!.data), address)));
 
 const ctx = computed(() =>
   createRenderContext({

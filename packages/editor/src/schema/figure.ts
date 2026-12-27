@@ -23,6 +23,9 @@ declare module "@tiptap/core" {
   }
 }
 
+/** Copied from a page that shows the light copy of a picture, it is still about the picture itself. */
+const source = (img: Element) => img.getAttribute("src")?.replace(/(\/api\/assets\/[\w-]+)\?w=\d+$/, "$1") ?? null;
+
 export const Figure = Node.create({
   name: "figure",
   group: "block",
@@ -49,13 +52,13 @@ export const Figure = Node.create({
           const img = (el as HTMLElement).querySelector("img");
           if (!img) return false;
           return {
-            src: img.getAttribute("src"),
+            src: source(img),
             alt: img.getAttribute("alt") ?? "",
             caption: (el as HTMLElement).querySelector("figcaption")?.textContent ?? "",
           };
         },
       },
-      { tag: "img[src]", getAttrs: (el) => ({ src: (el as HTMLElement).getAttribute("src"), alt: (el as HTMLElement).getAttribute("alt") ?? "" }) },
+      { tag: "img[src]", getAttrs: (el) => ({ src: source(el as HTMLElement), alt: (el as HTMLElement).getAttribute("alt") ?? "" }) },
     ];
   },
 

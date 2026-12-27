@@ -63,12 +63,12 @@ const aiEnabled = computed(() => {
 });
 const ai = computed(() => (aiEnabled.value ? { findingId: f.value.id, sendsContext: !!aiStatus.value?.sendsContext, notice: aiStatus.value?.notice ?? "" } : null));
 
-const renderCtx = computed(() => createRenderContext({ components: registry.value, fieldDefs: (ws.value?.fields ?? []) as never, mode: "editor", meta: { language: lang.value }, assetUrl: findingAssetUrl }));
+const renderCtx = computed(() => createRenderContext({ components: registry.value, fieldDefs: (ws.value?.fields ?? []) as never, mode: "editor", meta: { language: lang.value }, assetUrl: lightAssetUrl }));
 provideEditorEnv({
   components: registry,
   renderCtx,
   snippets: computed(() => ws.value?.snippets ?? []),
-  assetUrl: findingAssetUrl,
+  assetUrl: lightAssetUrl,
   upload: (file: File) => pictureForText(file, f.value.engagement.id),
   comment: async (quote: string) => {
     tab.value = "discussion";

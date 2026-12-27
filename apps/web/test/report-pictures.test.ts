@@ -1,12 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
 import { emptyPicture } from "../app/composables/useNearPictures";
-import { picturesIn, smallerPictures, type Draw } from "../app/utils/print-pictures";
+import { picturesIn, printPictures, type Painter, type PrintPicture } from "../app/utils/print-pictures";
 
-// What keeps a report with hundreds of screenshots small enough to open, print and send.
+// What goes into the PDF of a report, and an empty picture on the screen. Which pictures lose
+// something when they don't fit is tested in core (report-pictures.test.ts).
 
 const address = (id: string) => `/api/assets/${id}`;
 /** Every upload is a picture of 1000 bytes, and "gone" isn't there. */
-const serve = () => vi.stubGlobal("fetch", async (url: string) => (url.endsWith("gone") ? new Response(null, { status: 404 }) : new Response(new Uint8Array(1000), { headers: { "content-type": "image/png" } })));
+const asked: string[] = [];
+vi.stubGlobal("fetch", async (url: string) => (asked.push(url), url.endsWith("gone") ? new Response(null, { status: 404 }) : new Response(new Uint8Array(1000), { headers: { "content-type": "image/png" } })));
 class Reader {
   result = "";
   onload = () => {};
@@ -24,49 +26,33 @@ describe("the pictures of a PDF", () => {
     expect(picturesIn(content, data, null)).toEqual(["a", "b"]);
   });
 
-  it("get smaller until all of them fit together", async () => {
-    serve();
+  /** A screenshot of 1440p, and a JPEG or a PNG with fewer pixels in its place. */
+  const paint = (weight: number, drawn = weight / 5): Painter & { drawn: number[] } => {
     const asked: number[] = [];
-    // As a real one: half the pixels, half the file.
-    const draw: Draw = async (_file, pixels) => (asked.push(pixels), new Blob([new Uint8Array(Math.round(pixels / 10_000))], { type: "image/jpeg" }));
-    const few = await smallerPictures(["a", "b"], address, draw, 1000);
-    expect(few).toEqual(new Map([["a", "data:image/jpeg;360"], ["b", "data:image/jpeg;360"]]));
-    expect(new Set(asked).size).toBe(1);
+    return {
+      drawn: asked,
+      look: async () => ({ weight, pixels: 3_686_400, jpeg: false }),
+      draw: async (_file, pixels, small): Promise<PrintPicture> => (asked.push(pixels), { weight: drawn, pixels, jpeg: small, file: new Blob([new Uint8Array(drawn)], { type: small ? "image/jpeg" : "image/png" }) }),
+    };
+  };
 
+  it("stay what they are, at their own address, when all of them fit", async () => {
+    const by = paint(1000);
+    expect(await printPictures(["a", "b"], address, by, 2000)).toEqual(new Map());
+    expect(by.drawn).toEqual([]);
+  });
+
+  it("are written out in place when they were drawn again, and read again only for that", async () => {
     asked.length = 0;
-    const many = await smallerPictures(Array.from({ length: 6 }, (_, i) => `p${i}`), address, draw, 1000);
-    const all = [...many.values()].reduce((n, v) => n + Number(v.split(";")[1]), 0);
-    expect(all).toBeLessThanOrEqual(1000);
-    expect(new Set(asked).size).toBe(2);
+    expect(await printPictures(["a", "b"], address, paint(1000), 1800)).toEqual(new Map([["a", "data:image/png;200"]]));
+    expect(asked).toEqual(["/api/assets/a", "/api/assets/b", "/api/assets/a"]);
   });
 
-  it("count a PNG for what it takes in the PDF, and small ones too when there is no room", async () => {
-    serve();
-    // Six PNGs of 1000 bytes take 12,000: all are drawn, though each is small.
-    const seen: boolean[] = [];
-    const draw: Draw = async (_file, _pixels, all) => (seen.push(all), all ? new Blob([new Uint8Array(500)], { type: "image/jpeg" }) : null);
-    const ids = Array.from({ length: 6 }, (_, i) => `p${i}`);
-    expect((await smallerPictures(ids, address, draw, 11_999)).size).toBe(6);
-    expect(seen.filter((all) => all)).toHaveLength(6);
-    expect((await smallerPictures(ids, address, draw, 12_000)).size).toBe(0);
-    // One that would only get larger stays as it is.
-    expect((await smallerPictures(ids, address, async () => new Blob([new Uint8Array(1000)], { type: "image/png" }), 100)).size).toBe(0);
-  });
-
-  it("stop getting smaller where nobody could read them", async () => {
-    serve();
-    const asked: number[] = [];
-    const draw: Draw = async (_file, pixels) => (asked.push(pixels), new Blob([new Uint8Array(900)], { type: "image/jpeg" }));
-    await smallerPictures(["a", "b"], address, draw, 100);
-    expect(Math.min(...asked)).toBe(700_000);
-    expect(asked.length).toBe(4);
-  });
-
-  it("come from their own address when they stay as they are, are missing or can't be drawn", async () => {
-    serve();
-    const draw: Draw = async (_file) => null;
-    expect((await smallerPictures(["a", "gone"], address, draw)).size).toBe(0);
-    expect((await smallerPictures(["a"], address, async () => Promise.reject(new Error("not a picture")))).size).toBe(0);
+  it("come from their own address when they are missing or can't be drawn", async () => {
+    const by = paint(1000);
+    expect((await printPictures(["a", "gone"], address, by, 5000)).size).toBe(0);
+    expect((await printPictures(["a"], address, { ...by, look: async () => Promise.reject(new Error("not a picture")) }, 10)).size).toBe(0);
+    expect((await printPictures(["a"], address, { ...by, draw: async () => null }, 10)).size).toBe(0);
   });
 });
 

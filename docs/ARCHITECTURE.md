@@ -447,10 +447,15 @@ contents → body → per-page header, footer and watermark.
 - **Live preview** runs the paginator in the browser on the live sections.
 - **PDF**: the worker opens `/print/<engagementId>` (authorised by a
   short-lived signed token that also unlocks that engagement's evidence
-  images) in Chromium, which runs the same paginator, then `page.pdf()`. Chromium
-  keeps every picture in full, so the print page first draws the large ones again at the
-  size paper needs (`utils/print-pictures.ts`), and smaller still when together they
-  wouldn't fit in the largest file that can be kept. Word does the same in `worker/src/docx.ts`.
+  images) in Chromium, which runs the same paginator, then `page.pdf()`.
+- **Pictures in a file**: screenshots go in without loss, and only photos as JPEGs. One with
+  more pixels than paper shows is drawn again with fewer, still without loss, when that makes
+  it lighter. If all of them together wouldn't fit in the largest file that can be kept, the
+  largest get fewer pixels first, down to 1920 × 1080, then become JPEGs, and lose more pixels
+  only when that isn't enough (`report-pictures.ts` in core). The print page
+  (`utils/print-pictures.ts`) and the worker for Word (`worker/src/docx.ts`) share that. They
+  differ in what a picture weighs: Chromium writes a JPEG into a PDF as it is, and of any other
+  picture the colours of every pixel, compressed.
 - **On screen** the pages are laid out with empty pictures of the right size, and each
   real one is fetched when it is nearly in view (`composables/useNearPictures.ts`).
 - **Word** (`packages/renderer/src/docx`): the worker asks `/api/print/<engagementId>`
@@ -560,6 +565,16 @@ file can fetch it, as long as their role has `reports.word`, and it is deleted
 after a day. What this doesn't protect is in
 `docs/OPERATIONS.md`.
 
+**Light copies.** People look at a copy of a large picture that is at most 1600 pixels wide,
+without loss (`files/light.ts`). Pages ask for it with `/api/assets/<id>?w=1600`, which has the same checks as the
+original and answers with the original until there is a copy. Opening a picture large, downloading,
+printing, agents and the API never ask for it. The worker draws it in Chromium (`worker/src/light.ts`),
+soon after an upload, or after the first look at a picture that was there before. There is one
+job for all of them, so it draws one at a time however many workers there are. A picture gets no copy when it is
+small, moves, or wouldn't be at least 30 % smaller. The copy lies beside the original as
+`<sha256>.light`, encrypted the same way, and is deleted with it, under the same lock. Backups and locked
+engagements leave it out, because it can be made again. What the worker knows about each is in `LightCopy`.
+
 ### Backups
 `packages/db/src/backup/`, run by the worker and by `setup/backup.ts` on the
 command line. The web app only asks for one and shows how they went: it doesn't
@@ -647,7 +662,8 @@ A `Job` table consumed with `SELECT … FOR UPDATE SKIP LOCKED`, no Redis
 (`apps/worker/src/queue.ts`). Workers claim job types they know, heartbeat
 while busy, retry with a growing delay, and take over jobs whose worker died.
 On `SIGTERM` a worker hands its job back. Chromium runs with network access
-limited to the app's own origin. A timer in the worker reopens findings whose
+limited to the app's own origin. A timer in the worker looks for pictures that wait for
+their light copy, and reopens findings whose
 risk acceptance has ended and records it in the audit log.
 
 Webhooks (`packages/db/src/webhooks.ts`, `docs/WEBHOOKS.md`) hang off the

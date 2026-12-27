@@ -23,7 +23,7 @@ export function useNearPictures(sizes: () => PictureSizes | undefined) {
   let watching: IntersectionObserver | null = null;
 
   function assetUrl(id: string): string {
-    const address = `/api/assets/${encodeURIComponent(id)}`;
+    const address = lightAssetUrl(id);
     const size = sizes()?.[id];
     if (!size) return address;
     const empty = emptyPicture(id, size);

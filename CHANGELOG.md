@@ -6,7 +6,8 @@ need something from you, and says so here.
 
 ## Unreleased
 
-Nothing has to be done when you update.
+Nothing has to be done when you update. The light copies below take some room beside your uploads,
+usually less than half of what the originals do.
 
 ### AI agents
 
@@ -16,6 +17,15 @@ Nothing has to be done when you update.
   what else of theirs waits. Without it, a new request takes the place of the old one, as before.
 - **Bug bounty 1.4.0: the same report isn't sent to HackerOne twice.** Flawtrail looks for one with the
   same title before it sends, and says which one it is. The window also says why files don't go along.
+
+### Pictures
+
+- **Screenshots in PDF and Word reports keep every detail**, so small text has no smudges around it any
+  more. Only photos become JPEGs, and the largest screenshots when a report would otherwise be too large
+  to keep. A report with busy screenshots can be a good deal larger than before.
+- **Findings with many screenshots load much faster.** They show a lighter copy of each large picture,
+  also without loss. Opening, downloading and printing still use the original.
+- Word files with hundreds of screenshots are ready sooner, and their pictures are sharper.
 
 ## 0.1.0-beta.14
 

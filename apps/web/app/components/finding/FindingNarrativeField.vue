@@ -37,7 +37,7 @@ const canType = computed(() => !!props.editable && live.value && props.provider!
 
 const { data: ws } = useWorkspace();
 const registry = useComponentRegistry();
-const ctx = computed(() => createRenderContext({ components: registry.value, fieldDefs: (ws.value?.fields ?? []) as never, mode: "preview", meta: { language: props.lang }, assetUrl: findingAssetUrl }));
+const ctx = computed(() => createRenderContext({ components: registry.value, fieldDefs: (ws.value?.fields ?? []) as never, mode: "preview", meta: { language: props.lang }, assetUrl: lightAssetUrl }));
 const isEmpty = computed(() => !docPlainText(props.doc).trim() && !JSON.stringify(props.doc ?? {}).includes('"figure"'));
 
 const editor = shallowRef<Editor | null>(null);

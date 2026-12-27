@@ -1,4 +1,4 @@
-import type { DocNode, FindingField, NarrativeField } from "@flawtrail/core";
+import { LIGHT_WIDTH, type DocNode, type FindingField, type NarrativeField } from "@flawtrail/core";
 import type { Party } from "./parties";
 
 // The finding as GET /api/findings/:id returns it (server/utils/findings.ts
@@ -180,6 +180,8 @@ export interface ThreadDraft {
 }
 
 export const findingAssetUrl = (id: string) => `/api/assets/${encodeURIComponent(id)}`;
+/** A picture to look at: the light copy of a large one, or the original when there is none. Only for what stays on the screen. */
+export const lightAssetUrl = (id: string) => `${findingAssetUrl(id)}?w=${LIGHT_WIDTH}`;
 
 export const NO_UPLOADS = "Files can't be uploaded in the demo.";
 

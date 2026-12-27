@@ -460,6 +460,12 @@ That can't be turned off. A file that was changed or swapped in the storage isn'
 shown. Never change `SECRETS_KEY`: there is no command yet that encrypts
 everything again with a new one.
 
+The original of every picture is kept exactly as it was uploaded. Findings show a smaller
+copy of a large screenshot, and reports hold screenshots without loss unless there are so
+many that the file would be too large to keep: then the largest become JPEGs.
+Those copies take some room in the same place, usually less than half of what the originals
+do. They are encrypted too, go with their original, and aren't in backups: they are made again when somebody looks.
+
 It protects the files when someone gets hold of a disk, a volume, a bucket or a
 backup. It does **not** protect:
 

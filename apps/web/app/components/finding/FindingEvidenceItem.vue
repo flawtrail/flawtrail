@@ -75,15 +75,7 @@ async function remove() {
 }
 
 const picture = computed(() => props.item.kind === "image" && !!props.item.assetId);
-// Until it is there, the picture has the room it is going to take. Without it the page grows while
-// somebody reads, and forty pictures without a height all look near enough to fetch.
-const shown = useTemplateRef<HTMLImageElement>("shown");
-const there = ref(false);
-onMounted(() => (there.value = !!shown.value?.complete));
-const room = computed(() => {
-  const { width, height } = props.item;
-  return !there.value && width && height ? { width: `min(${width}px, ${((20 * width) / height).toFixed(3)}rem)`, aspectRatio: `auto ${width} / ${height}` } : undefined;
-});
+const { there, room } = usePictureRoom(() => props.item);
 function markUp() {
   zoom.value = false;
   markUpEvidence(props.item, () => emit("changed"));
@@ -165,7 +157,7 @@ const blocks = computed<{ key: Text; label: string; placeholder: string }[]>(() 
     </div>
 
     <button v-else-if="picture" type="button" class="mt-1 block max-w-full overflow-hidden rounded-md border border-line bg-sunken focus-visible:outline-2" :aria-label="`Enlarge ${item.caption || 'screenshot'}`" @click="zoom = true">
-      <img ref="shown" :src="findingAssetUrl(item.assetId!)" :alt="item.caption" :width="item.width ?? undefined" :height="item.height ?? undefined" :style="room" loading="lazy" class="h-auto max-h-80 w-auto max-w-full object-contain" @load="there = true" />
+      <img ref="shown" :src="lightAssetUrl(item.assetId!)" :alt="item.caption" :width="item.width ?? undefined" :height="item.height ?? undefined" :style="room" loading="lazy" class="h-auto max-h-80 w-auto max-w-full object-contain" @load="there = true" />
     </button>
 
     <a v-else-if="item.assetId" :href="findingAssetUrl(item.assetId)" target="_blank" rel="noopener" class="mt-1 inline-flex items-center gap-1.5 rounded-md border border-line px-2.5 py-1.5 text-sm text-ink-2 hover:bg-hover">

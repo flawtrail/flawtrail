@@ -4,11 +4,12 @@ import { Badge, Icon } from "@flawtrail/ui";
 // One piece of evidence, read-only: a screenshot, an HTTP exchange, tool
 // output, plain text or a file.
 const props = defineProps<{
-  item: { id: string; kind: string; caption: string; assetId: string | null; request: string; response: string; body: string; internal: boolean };
+  item: { id: string; kind: string; caption: string; assetId: string | null; width?: number | null; height?: number | null; request: string; response: string; body: string; internal: boolean };
 }>();
 const open = ref(false);
 const lines = computed(() => [props.item.request, props.item.response, props.item.body].filter(Boolean).join("\n").split("\n").length);
 const long = computed(() => lines.value > 18);
+const { there, room } = usePictureRoom(() => props.item);
 </script>
 
 <template>
@@ -18,8 +19,8 @@ const long = computed(() => lines.value > 18);
       <span class="min-w-0 flex-1 truncate text-ink-2">{{ item.caption || (item.kind === "http" ? "HTTP exchange" : item.kind === "image" ? "Screenshot" : item.kind === "note" ? "Plain text" : "Evidence") }}</span>
       <Badge v-if="item.internal" tone="muted" title="Only the testing team sees this">Internal</Badge>
     </figcaption>
-    <a v-if="item.kind === 'image' && item.assetId" :href="`/api/assets/${item.assetId}`" target="_blank" rel="noopener" class="block bg-sunken">
-      <img :src="`/api/assets/${item.assetId}`" :alt="item.caption || 'Screenshot'" loading="lazy" class="mx-auto max-h-80 w-auto object-contain" />
+    <a v-if="item.kind === 'image' && item.assetId" :href="findingAssetUrl(item.assetId)" target="_blank" rel="noopener" class="block bg-sunken">
+      <img ref="shown" :src="lightAssetUrl(item.assetId)" :alt="item.caption || 'Screenshot'" :width="item.width ?? undefined" :height="item.height ?? undefined" :style="room" loading="lazy" class="mx-auto h-auto max-h-80 w-auto max-w-full object-contain" @load="there = true" />
     </a>
     <a v-else-if="item.kind === 'file' && item.assetId" :href="`/api/assets/${item.assetId}?download=1`" class="flex items-center gap-2 px-3 py-2.5 text-sm text-accent hover:underline">
       <Icon name="file-down" :size="15" />Download the file

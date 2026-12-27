@@ -185,7 +185,7 @@ test.describe("as a system owner", () => {
   test.afterAll(() => wordForOwners(false));
 });
 
-test("large screenshots are made smaller for the PDF, and wait on the screen until they are near", async ({ page, playwright, baseURL }) => {
+test("large screenshots stay sharp in the PDF, and wait on the screen until they are near", async ({ page, playwright, baseURL }) => {
   test.skip(isMobile(page), "The pages are the same on a phone");
   const admin = await apiAs(playwright, baseURL!, "admin");
   const { items: systems } = (await (await admin.get("/api/systems")).json()) as { items: { id: string }[] };
@@ -217,15 +217,14 @@ test("large screenshots are made smaller for the PDF, and wait on the screen unt
     await page.waitForFunction(() => "__FLAWTRAIL_READY" in window);
     const shown = await page.locator('.sk-paged .sk-page img[alt^="Screen"]').evaluateAll((all) => (all as HTMLImageElement[]).map((i) => ({ kind: i.src.replace(/^data:([^;,]+).*|^.*(\/api\/assets\/).*/s, "$1$2"), width: i.naturalWidth, height: i.naturalHeight })));
     expect(shown).toHaveLength(files.length);
-    expect(shown[0]!.kind).toBe("image/jpeg");
-    expect(shown[0]!.width).toBeLessThan(2600);
+    expect(shown[0]!.kind).toMatch(/image\/png|\/api\/assets\//);
     expect(shown[0]!.width / shown[0]!.height).toBeCloseTo(16 / 9, 2);
     expect(shown[1]!.kind).toMatch(/image\/png|\/api\/assets\//);
     expect(shown[2]).toEqual({ kind: "/api/assets/", width: 640, height: 360 });
 
     // On the screen: the same pages, before the pictures are there, and the real ones when they are near.
     const asked = new Set<string>();
-    page.on("request", (q) => void (/\/api\/assets\/([\w-]+)$/.test(q.url()) && asked.add(q.url().split("/").at(-1)!)));
+    page.on("request", (q) => void asked.add(/\/api\/assets\/([\w-]+)/.exec(q.url())?.[1] ?? ""));
     await page.goto(`/engagements/${engagement}/report`);
     const pictures = page.locator('.sk-paged .sk-page img[alt^="Screen"]');
     await expect(pictures).toHaveCount(files.length);

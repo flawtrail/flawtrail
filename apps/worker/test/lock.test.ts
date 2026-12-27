@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { Client } from "pg";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { decryptSecret, getPrisma, readAssetFile, storeAsset, type Job } from "@flawtrail/db";
+import { decryptSecret, getPrisma, hasLight, keepLight, readAssetFile, storeAsset, type Job } from "@flawtrail/db";
 import { TABLES, askToUnlock, confirmLock, deleteRemovedFiles, keyOf, lockAgain, lockAway, lookAfterLocks, newLock, unlockAgain, type LockOptions, type Step, type UnlockJob } from "@flawtrail/db/lock";
 import { migrate } from "../../../packages/db/src/setup/migrate";
 import { migrationSql, migrations } from "../../../packages/db/src/setup/migration-files";
@@ -70,7 +70,7 @@ describe.skipIf(!testDb)("an engagement", () => {
 
   /** Every row of every table, apart from what locking itself writes down. */
   async function everything(): Promise<Record<string, unknown[]>> {
-    const own = ["EngagementLock", "LockedFinding", "RemovedFile", "Job", "ReportLink", "_prisma_migrations"];
+    const own = ["EngagementLock", "LockedFinding", "RemovedFile", "LightCopy", "Job", "ReportLink", "_prisma_migrations"];
     const names = (await sql<{ t: string }>(`SELECT tablename AS t FROM pg_tables WHERE schemaname = 'public' ORDER BY 1`)).map((r) => r.t).filter((t) => !own.includes(t));
     const all: Record<string, unknown[]> = {};
     for (const t of names) {
@@ -479,6 +479,19 @@ describe.skipIf(!testDb)("an engagement", () => {
       await p().finding.update({ where: { id: other.finding.id }, data: { duplicateOfId: newer.id } });
       await open(passphrase, false);
       expect(await p().finding.findUniqueOrThrow({ where: { id: other.finding.id } })).toMatchObject({ duplicateOfId: newer.id });
+    });
+
+    it("takes the light copies of its pictures along, and gets new ones", async () => {
+      const large = e.shots[1]!;
+      expect(await keepLight(p(), large.path, picture(1000))).toBe(true);
+      expect(Object.keys(await files()).filter((f) => f.endsWith(".light"))).toHaveLength(1);
+      const passphrase = await prepare();
+      const { contents } = await lockAway(e.id);
+      expect(contents).toMatchObject({ files: 5, missing: 0 });
+      expect([await files(), await p().lightCopy.count()]).toEqual([{}, 0]);
+      await open(passphrase, false);
+      expect(await hasLight(large)).toBe(false);
+      expect(await p().lightCopy.findMany()).toMatchObject([{ path: large.path, status: "waiting" }]);
     });
 
     it("comes back whole after the other engagement with the same picture was deleted", async () => {

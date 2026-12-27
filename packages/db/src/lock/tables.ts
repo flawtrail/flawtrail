@@ -98,6 +98,7 @@ export const TABLES: Record<Prisma.ModelName, Fate> = {
   PluginRun: { fate: "stays", why: "a plugin's own log can't say what it was about; it goes after two weeks" },
   LiveTicket: { fate: "stays", points: ["room"], why: "counts for a minute" },
   LiveMessage: { fate: "stays", why: "what web servers told each other goes after a minute" },
+  LightCopy: { fate: "stays", why: "has the paths of pictures, and goes with their files" },
   RemovedFile: { fate: "stays", why: "has the paths of files that are to be deleted" },
 
   // ── What is about something else ──

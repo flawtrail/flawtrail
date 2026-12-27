@@ -21,7 +21,7 @@ const SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="10"><ima
 
 const FILES: Record<string, Buffer | number> = {
   small: png(40, 20),
-  huge: png(9000, 100),
+  huge: png(9000, 5000, 30_000),
   bomb: png(60_000, 60_000),
   heavy: png(100, 100, 4 * 1024 * 1024),
   photo: jpeg(false),
@@ -86,27 +86,32 @@ describe("its pictures", () => {
     expect([...pictures.values()].map(({ type, width, height }) => [type, width, height])).toEqual([["png", 40, 20], ["jpg", 32, 16], ["png", 7, 8]]);
     expect(drawn).toEqual([]);
   });
-  it("are drawn again when they are large, a drawing, or say where they were taken", async () => {
-    const { drawn } = await load(["/api/assets/huge", "/api/assets/heavy", "/api/assets/camera", "/api/assets/drawing"]);
+  it("are drawn again when they may be a photo or have too many pixels, and always when Word can't show them or they say where they were taken", async () => {
+    const { drawn, pictures } = await load(["/api/assets/huge", "/api/assets/heavy", "/api/assets/camera", "/api/assets/drawing", "/api/assets/small"]);
     expect(drawn.map((d) => d.src.split("/").at(-1))).toEqual(["huge", "heavy", "camera", "drawing"]);
+    expect(pictures.get("/api/assets/small")).toMatchObject({ type: "png", width: 40, height: 20 });
     // An upload in a drawing is written out in it. Anything else stays an address that nothing loads.
     const svg = drawn[3]!.data.toString();
     expect(svg).toContain(`href="data:image/png;base64,${png(40, 20).toString("base64")}"`);
     expect(svg).toContain("https://evil.example/x.png");
   });
+  it("keep what they are when Chrome can't make them smaller, but one that says where it was taken never goes in", async () => {
+    const pictures = await loadPictures(["/api/assets/heavy", "/api/assets/camera"], origin, async () => new Map());
+    expect([...pictures]).toMatchObject([["/api/assets/heavy", { type: "png", width: 100, height: 100, data: FILES.heavy }]]);
+  });
   it("share the room there is, so that a report with many of them can still be kept", async () => {
-    const asked: number[] = [];
-    // As a real one: half as wide is a quarter of the file.
-    const draw: Parameters<typeof loadPictures>[2] = async (list, longest) => (asked.push(longest), new Map(list.map((x) => [x.src, { type: "jpg" as const, data: Buffer.alloc((longest / 100) ** 2), width: longest, height: 10 }])));
+    const asked: { list: number; pixels: number; small: boolean }[] = [];
+    const draw: Parameters<typeof loadPictures>[2] = async (list, pixels, small) => {
+      asked.push({ list: list.length, pixels, small });
+      return new Map(list.map((x) => [x.src, { type: small ? "jpg" : "png", data: small ? Buffer.alloc(100_000) : png(100, 100, 3 * 1024 * 1024), width: 100, height: 100 }] as const));
+    };
     const many = Array.from({ length: 45 }, (_, i) => `/api/assets/heavy?n=${i}`);
-    const pictures = await loadPictures([...many, "/api/assets/small"], origin, draw, 10_000);
-    // Read and drawn in parts, then all of them smaller.
-    expect(asked.slice(0, 3)).toEqual([2400, 2400, 2400]);
-    expect(asked[3]).toBeLessThan(2400);
-    expect(asked[3]).toBeGreaterThanOrEqual(1100);
-    expect([...pictures.values()].reduce((n, p) => n + p.data.length, 0)).toBeLessThanOrEqual(10_000);
+    const pictures = await loadPictures([...many, "/api/assets/small"], origin, draw, 10_000_000);
+    // Read and drawn in parts. Without loss they wouldn't fit, so then as JPEGs.
+    expect(asked.slice(0, 4)).toEqual([...[20, 20, 5].map((list) => ({ list, pixels: 3_700_000, small: false })), { list: 20, pixels: expect.any(Number), small: true }]);
+    expect([...pictures.values()].reduce((n, p) => n + p.data.length, 0)).toBeLessThanOrEqual(10_000_000);
     // They keep their place on the page, and a small one stays what it was.
-    expect(pictures.get(many[0]!)).toMatchObject({ width: 2400, height: 10 });
+    expect(pictures.get(many[0]!)).toMatchObject({ width: 100, height: 100 });
     expect(pictures.get("/api/assets/small")).toMatchObject({ type: "png", width: 40, height: 20 });
   });
   it("are left out when they are missing, too large to open or something else", async () => {

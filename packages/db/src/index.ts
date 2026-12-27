@@ -7,6 +7,7 @@ export { hashPassword, verifyPassword, dummyHash, randomGroups } from "./passwor
 export { printSubject, printedEngagement, signToken, verifyToken, secretKey } from "./tokens";
 export { sniffMime, imageSize, storeAsset, readAssetFile, removeUnneededFiles, removeUnusedEvidence, tidyWordFiles, ASSET_LIMITS, type AssetKind } from "./storage";
 export { AssetError } from "./files/error";
+export { canHaveLight, countTry, hasLight, keepLight, nextLight, queueLightCopies, readLight } from "./files/light";
 export { fromWorkspace } from "./files/places";
 export { s3Settings } from "./files/s3";
 export { checkFiles } from "./files/check";

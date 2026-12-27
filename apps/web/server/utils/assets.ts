@@ -1,4 +1,4 @@
-import { AssetError, readAssetFile, removeUnneededFiles, removeUnusedEvidence, storeAsset as store, type AssetKind } from "@flawtrail/db";
+import { AssetError, readAssetFile, readLight, removeUnneededFiles, removeUnusedEvidence, storeAsset as store, type AssetKind } from "@flawtrail/db";
 
 // Upload storage lives in @flawtrail/db (shared with the PDF worker); these
 // wrappers turn its errors into HTTP errors.
@@ -15,6 +15,9 @@ function asHttp(e: unknown): never {
 export const storeAsset = (buf: Buffer, o: Parameters<typeof store>[1]) => store(buf, o).catch(asHttp);
 
 export const readAsset = (path: string): Promise<Buffer> => readAssetFile(path).catch(asHttp);
+
+/** The light copy of a picture (`hasLight`), or null when it is gone. */
+export const readLightCopy = (path: string): Promise<Buffer | null> => readLight(path).catch(asHttp);
 
 /** False when something still shows it. Fails when the storage doesn't let go of the file: the record stays then. */
 export const deleteUnusedEvidence = (id: string): Promise<boolean> => removeUnusedEvidence(id).catch(asHttp);

@@ -44,6 +44,8 @@ export * from "./backup";
 export * from "./spelling";
 export * from "./security";
 export * from "./report";
+export * from "./report-pictures";
+export * from "./light-copies";
 export * from "./letter";
 export * from "./sharing";
 export * from "./months";

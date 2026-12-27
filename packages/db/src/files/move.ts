@@ -1,6 +1,7 @@
 import type { PrismaClient } from "../generated/client";
 import { removeUnneededFile } from "../storage";
 import { AssetError } from "./error";
+import { isLight, tidyLight } from "./light";
 import { places, type Places } from "./places";
 import { HEAD_BYTES, opened, unseal } from "./seal";
 
@@ -37,7 +38,8 @@ export async function moveFiles(prisma: PrismaClient, at: Places = places(), onP
     if (what === "moved") {
       result.moved++;
       // Deleted meanwhile, perhaps before there was a copy to delete.
-      if (known.has(path) && !recorded) await prisma.$transaction((tx) => removeUnneededFile(tx, path), { timeout: 60_000 });
+      if (isLight(path)) await tidyLight(prisma, path, at.main.remove);
+      else if (known.has(path) && !recorded) await prisma.$transaction((tx) => removeUnneededFile(tx, path), { timeout: 60_000 });
     } else if (recorded) result.missing.push(path);
   }
 
