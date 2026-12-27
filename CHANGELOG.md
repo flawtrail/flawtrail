@@ -4,6 +4,50 @@ What changes for people who use or run Flawtrail. Versions follow
 [semantic versioning](https://semver.org); until 1.0, a new minor version can
 need something from you, and says so here.
 
+## 0.1.0-beta.13
+
+Mostly about working with AI agents. Nothing has to be done when you update.
+
+### AI agents
+
+- **Notes for the team have a place of their own.** An agent gets `add_comment`, and `teamNote` when it
+  hands a finding in. They become comments that only the team reads. Before, agents put such notes
+  in the description, which becomes the text of the report.
+- **An agent can add proof to a finding you have accepted.** Before, only you could. Once the finding has
+  gone to QA, what an agent adds is internal, with its name beside it, until you choose *Include in the
+  report*. After the release it can't add any more.
+- `get_finding` gives an agent one finding with its text, its evidence and all comments on it, also the
+  ones a plugin brought in from somewhere else.
+- The same over the REST API: `POST /api/v1/findings/{id}/comments`, and `teamNote` with a new finding.
+- *Settings → Agents and tokens* has one width all the way down.
+
+### Bug bounty
+
+Version 1.3.0 of the plugin:
+
+- Findings that wait in triage are under *Your turn*, among the reports, and in what agents get.
+- An answer or a report shows the pictures that belong to it, to copy or save, since no program can send
+  them there.
+- What you only began on Bugcrowd is no longer taken for a report, and you can say that a report is a
+  duplicate, which Bugcrowd's API doesn't tell.
+- Agents see the programme's own names for weaknesses, and are told when one was a guess.
+
+### Plugins
+
+- What a person reads before saying yes can have pictures and files with it: `files` beside `byHand`.
+  [For developers](docs/PLUGIN-DEVELOPMENT.md).
+- **Fixed:** a plugin installed from a file could take the id of an official one, and look like it in the
+  list. Now it is refused, as it already was from a repository. Only administrators can install plugins,
+  and only when files are allowed.
+
+### Running it
+
+- **Fixed:** the backups that a restore makes of what it replaces were never cleaned up. Now they go
+  after the same time as the others, once there are newer backups.
+- **Fixed:** the webhook that says evidence will be deleted didn't say when. It has `due` now.
+- What people send to `themes` and `ai/flawtrail` is under MIT, like the rest there. `CLA.md` left them
+  out.
+
 ## 0.1.0-beta.12
 
 Updating leaves your report themes as they are. Asking for tests, reports by link, passwords on PDFs
