@@ -17,6 +17,9 @@ interface Page {
   about?: Record<string, unknown>[];
 }
 
+/** Nuxt SEO says that every page is in English. It says so with a low priority, but of these the last one counts, so this comes after it. */
+export const usePageLanguage = (norwegian: boolean) => useHead({ htmlAttrs: { lang: norwegian ? "nb" : "en" } }, { tagPriority: 1000 });
+
 /** Everything a search engine, an assistant or a shared link shows of a page. Nuxt SEO adds the address and the languages. */
 export function usePage({ title, description, name = title, picture = "", plugin = "", people = [], under, about = [] }: Page) {
   const path = useRoute().path.replace(/\/+$/, "") || "/";
@@ -26,9 +29,9 @@ export function usePage({ title, description, name = title, picture = "", plugin
   useHead({
     title: `${title} | ${SITE.name}`,
     titleTemplate: "%s",
-    htmlAttrs: { lang: norwegian ? "nb" : "en" },
     link: twin && SITE.url ? [...([["en", norwegian ? twin : path], ["nb", norwegian ? path : twin], ["x-default", norwegian ? twin : path]] as const).map(([hreflang, to]) => ({ rel: "alternate" as const, hreflang, href: SITE.url + to }))] : [],
   });
+  usePageLanguage(norwegian);
   useSeoMeta({ description, ogType: "website", ogLocale: norwegian ? "nb_NO" : "en_GB", ogTitle: title, ogDescription: description, twitterCard: "summary_large_image" });
   useRobotsRule(SITE.url ? "index, follow, max-image-preview:large" : "noindex, nofollow");
   defineOgImage("Page.takumi", { title, says: description, picture, plugin, people: people.map((p) => ({ name: nameOf(p), picture: p.picture })), at: url.replace(/^https?:\/\//, "").replace(/\/$/, "") }, { alt: `${title}. ${description}` });
