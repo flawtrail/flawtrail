@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Copy } from "@lucide/vue";
 
-// Code in a guide. The guide itself has no script: DocPage hears the button.
+// Code in a guide. The guide itself has no script: CodeCopier around it hears the button.
 defineProps<{ code?: string; language?: string; filename?: string; highlights?: number[]; meta?: string; class?: string }>();
 </script>
 

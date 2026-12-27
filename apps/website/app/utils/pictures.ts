@@ -16,6 +16,7 @@ export const CUTS = {
   plan: [780, 476],
   waits: [657, 370],
   locked: [860, 690],
+  connect: [412, 468],
 } as const satisfies Record<string, readonly [number, number]>;
 
 export const sizeOf = (name: string) => {

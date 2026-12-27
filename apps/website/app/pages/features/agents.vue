@@ -4,7 +4,7 @@ import { SITE } from "#about";
 const CAN = [
   "Read the scope and the known findings of the engagements it is on",
   "Hand in a finding, with evidence",
-  "Add proof to something that is still in triage",
+  "Add proof to what is in triage, and to its own findings until QA has them",
   "Write in the journal what it tried",
   "Report something it can't place to the shared inbox",
 ];
@@ -21,11 +21,6 @@ const CHOICES = [
   { title: "Which engagements", text: "Only the ones you tick, and only as long as you can write in them yourself. What is kept away from AI can't be ticked." },
   { title: "Read, or read and submit", text: "What it submits waits in triage, under a name of its own. It never becomes you." },
   { title: "For how long", text: "30 days, 90 days, a year, or until you end it. Ending it takes one click and works at once." },
-];
-const IN_YOUR_NAME = [
-  { title: "As it starts", text: "What the tool hands in waits in triage, under the tool's name." },
-  { title: "Write in my name", text: "Tick this for a tool you work in yourself. A finding is then your own draft, and the activity log says that it was you, with that tool." },
-  { title: "Never more than you", text: "It can't approve, release or change settings. When you lose the right to something, the tool loses it at once." },
 ];
 
 usePage({
@@ -49,7 +44,7 @@ usePage({
     <section class="border-y border-line bg-panel" aria-labelledby="token">
       <div class="site-wide py-20 lg:py-28">
         <h2 id="token" class="site-h2">What an agent can reach</h2>
-        <p class="mt-3 max-w-[62ch] text-body text-ink-2">Each agent has a name and somebody who looks after it, and you can shut it out at any time. All it does is in the audit log.</p>
+        <p class="mt-3 max-w-[62ch] text-body text-ink-2">Each agent has a name and somebody who looks after it, and you can shut it out at any time. What it hands in and changes is in the audit log.</p>
         <div class="mt-10 grid gap-x-14 gap-y-10 md:grid-cols-2">
           <div v-for="side in [{ title: 'It can', items: CAN, yes: true }, { title: 'It can\'t', items: CANT, yes: false }]" :key="side.title">
             <h3 class="site-h3">{{ side.title }}</h3>
@@ -84,11 +79,11 @@ usePage({
     <section class="border-y border-line bg-panel" aria-labelledby="tools">
       <div class="site-wide grid gap-x-14 gap-y-8 py-20 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:py-28">
         <div>
-          <h2 id="tools" class="site-h2">So can the tools you write</h2>
-          <p class="mt-4 max-w-[48ch] text-body text-ink-2">A tool of your own that uses the REST API signs in the same way, in the browser. Nobody pastes a token into it.</p>
-          <p class="mt-4"><NuxtLink to="/docs/agents#in-a-tool-that-uses-the-rest-api" class="site-link text-body">Sign in from your own tool</NuxtLink></p>
+          <h2 id="tools" class="site-h2">So does your terminal</h2>
+          <p class="mt-4 max-w-[48ch] text-body text-ink-2">There is a command line tool for the tests you do yourself, and libraries for the tools you write in Python and Go. They sign in the same way, and nobody pastes a token into them.</p>
+          <p class="mt-4"><NuxtLink to="/features/your-own-tools" class="site-link text-body">The command line, Python and Go</NuxtLink></p>
         </div>
-        <TermList :items="IN_YOUR_NAME" />
+        <TerminalLines class="self-start overflow-hidden rounded-xl border border-line" label="A scan that is handed in from the terminal" :steps="SCAN.steps" />
       </div>
     </section>
 
@@ -96,7 +91,7 @@ usePage({
       <div class="grid grid-cols-1 items-start gap-x-14 gap-y-8 py-20 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:py-28">
         <div>
           <h2 id="skills" class="site-h2">It knows how a test works</h2>
-          <p class="mt-4 text-body text-ink-2">The plugin for Claude Code brings two skills. One tests with you: it reads the scope first, asks before it touches a target, proves things with the least harm and writes findings you can use. The other writes plugins for {{ SITE.name }}.</p>
+          <p class="mt-4 text-body text-ink-2">The plugin for Claude Code brings three skills. One tests with you: it reads the scope first, asks before it touches a target, proves things with the least harm and writes findings you can use. One hunts for bug bounty programmes and gets your reports ready for them. One writes plugins for {{ SITE.name }}.</p>
           <p class="mt-4"><a :href="`${SITE.repository}/tree/main/ai/flawtrail`" class="site-link text-body">Read the skills</a></p>
         </div>
         <CommandBlock :code="SKILLS" label="the commands that install the plugin for Claude Code" />

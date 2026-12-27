@@ -178,8 +178,8 @@ export const HOME_EN: HomeText = {
     },
     tools: {
       title: "Or use your own tools",
-      text: "Scripts and tools of your own reach the same findings over a REST API or MCP. People sign in to them with their browser, and signed webhooks tell your systems what happened.",
-      links: [{ label: "Sign in from your own tool", to: "/docs/agents#in-a-tool-that-uses-the-rest-api" }, { label: "Webhooks", to: "/docs/webhooks" }],
+      text: "There is a command line tool for your terminal and your pipelines, and libraries for Python and Go. Everything else reaches the same findings over a REST API or MCP, and signed webhooks tell your systems what happened.",
+      links: [{ label: "The command line, Python and Go", to: "/features/your-own-tools" }, { label: "Webhooks", to: "/docs/webhooks" }],
     },
   },
   hosting: {
@@ -345,8 +345,8 @@ export const HOME_NO: HomeText = {
     },
     tools: {
       title: "Eller bruk dine egne verktøy",
-      text: "Skript og egne verktøy når de samme funnene over et REST-API eller MCP. Folk logger inn i dem med nettleseren, og signerte webhooks forteller systemene dine hva som har skjedd.",
-      links: [{ label: "Logg inn fra ditt eget verktøy", to: "/docs/agents#in-a-tool-that-uses-the-rest-api" }, { label: "Webhooks", to: "/docs/webhooks" }],
+      text: "Det finnes et kommandolinjeverktøy til terminalen og pipelinene dine, og biblioteker for Python og Go. Alt annet når de samme funnene over et REST-API eller MCP, og signerte webhooks forteller systemene dine hva som har skjedd.",
+      links: [{ label: "Kommandolinjen, Python og Go", to: "/features/your-own-tools" }, { label: "Webhooks", to: "/docs/webhooks" }],
     },
   },
   hosting: {

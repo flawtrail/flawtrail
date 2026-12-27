@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { askLog } from "../app/demo/log";
 import { HOME_EN, HOME_NO } from "../app/texts/home";
 import { AI_TOOLS } from "../app/utils/ai-tools";
+import { FIRST_MINUTE, HIDDEN, INSTALLS, LIBRARIES, RELEASES, SESSIONS } from "../app/utils/terminal";
 import { type Contributor, type Contributors, saysOf } from "../app/utils/contributors";
 import { IN_NORWEGIAN, isNorwegian, twinOf } from "../app/utils/languages";
 import { DOCS_MCP, askAgent, pageToCopy } from "../app/utils/page-copy";
@@ -82,6 +83,15 @@ describe("the website", () => {
       expect(guide, t.name).toContain(t.code);
       expect(headings, t.name).toContain(t.at);
     }
+  });
+
+  it("shows the command line and the libraries as the guide does", () => {
+    const guide = readFileSync(here("../../docs/COMMAND-LINE.md"), "utf8").replaceAll("\r\n", "\n");
+    for (const code of [...INSTALLS.map((i) => i.code), ...LIBRARIES.map((l) => l.install), FIRST_MINUTE, RELEASES]) expect(guide, code).toContain(code);
+    // The page takes these out of the guide (GuideCode).
+    for (const language of ["yaml", ...LIBRARIES.map((l) => l.language)]) expect(guide.split(`\`\`\`${language}\n`), language).toHaveLength(2);
+    // What is typed in the pictures of a terminal is something the tool knows.
+    for (const { typed } of [...SESSIONS.flatMap((s) => s.steps), HIDDEN]) expect(typed).toMatch(/^cat |(^|\| )flawtrail (run|new|import|log at) /);
   });
 
   it("installs the chart from where it is published", () => {

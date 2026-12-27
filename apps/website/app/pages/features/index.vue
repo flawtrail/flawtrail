@@ -4,7 +4,7 @@ import { SITE } from "#about";
 type Shown = { to: string; label: string; says: string; picture?: { name: string; alt: string; focus?: string } };
 const page = (to: (typeof FEATURES)[number]["to"], picture?: Shown["picture"]): Shown => ({ ...FEATURES.find((f) => f.to === to)!, picture });
 /** For each part of a test the feature it begins with, and what stands beside or below that. */
-const PARTS: Record<Time, { first: Shown; beside?: Shown; below?: Shown[] }> = {
+const PARTS: Record<Time, { first: Shown; beside?: Shown; below?: Shown[]; /** With a terminal, over the whole width. */ last?: Shown }> = {
   before: {
     first: page("/features/planning", { name: "planner", alt: "The planner: who tests what over the next months, who is away, and a warning that somebody is booked then" }),
     beside: page("/features/asking"),
@@ -15,6 +15,7 @@ const PARTS: Record<Time, { first: Shown; beside?: Shown; below?: Shown[] }> = {
       page("/features/findings", { name: "together", alt: "A finding that two people write in at the same time, with the other one's cursor in the text" }),
       page("/features/activity-log", { name: "asked", alt: "The question “Was this us?” in the app, and the answer that Sofie Lund was running testssl.sh then" }),
     ],
+    last: page("/features/your-own-tools"),
   },
   delivery: {
     first: page("/features/reports", { name: "report", alt: "The report workspace: a list of sections, the text being written, and the printed page beside it" }),
@@ -66,6 +67,9 @@ usePage({
           </template>
         </FeatureSeen>
         <FeatureSeen v-for="f in PARTS[t.key].below" :key="f.to" v-bind="f" class="lg:col-span-6" />
+        <FeatureSeen v-if="PARTS[t.key].last" v-bind="PARTS[t.key].last!" class="md:col-span-2 lg:col-span-12">
+          <TerminalLines class="overflow-hidden rounded-xl border border-line" label="A tool that is run from the terminal, and is in the log" :steps="RUN.steps" />
+        </FeatureSeen>
       </div>
     </section>
 
@@ -84,7 +88,7 @@ usePage({
         <h2 id="yours" class="site-h2">It works with what you have</h2>
         <div class="mt-4 grid gap-x-14 gap-y-3 md:grid-cols-2">
           <p class="max-w-[56ch] text-body text-ink-2">Plugins connect it to your ticket system, your chat, your scanners and your bug bounty platform. Each one says what it wants to read, and gets nothing you haven't allowed.</p>
-          <p class="max-w-[56ch] text-body text-ink-2">Your own systems hear what happened through <NuxtLink to="/docs/webhooks" class="site-link">signed webhooks</NuxtLink>, and hand things in over a <NuxtLink to="/docs/agents" class="site-link">REST API or MCP</NuxtLink>. The app takes on your name, colours and logo.</p>
+          <p class="max-w-[56ch] text-body text-ink-2">Your own systems hear what happened through <NuxtLink to="/docs/webhooks" class="site-link">signed webhooks</NuxtLink>, and hand things in with <NuxtLink to="/features/your-own-tools" class="site-link">a command line tool, Python, Go</NuxtLink> or <NuxtLink to="/docs/agents" class="site-link">REST and MCP</NuxtLink>. The app takes on your name, colours and logo.</p>
         </div>
         <PluginShelf class="mt-10" />
         <p class="mt-9"><NuxtLink to="/plugins" class="site-link text-body">See the plugins</NuxtLink></p>

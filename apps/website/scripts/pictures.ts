@@ -228,6 +228,31 @@ async function app() {
   await Promise.all([admin.dispose(), lead.dispose()]);
 }
 
+/** The page where somebody lets the command line tool in. The app isn't told anything about that tool first: it introduces itself. */
+async function connect() {
+  const headers = { origin: APP };
+  const admin = await request.newContext({ baseURL: APP, storageState: await signIn(SEED_ADMIN_EMAIL), extraHTTPHeaders: headers });
+  await admin.patch("/api/agents/connections", { data: { everybody: true } });
+  const back = "http://127.0.0.1/callback";
+  const { client_id } = await (await admin.post("/api/oauth/register", { data: { client_name: "Flawtrail command line", redirect_uris: [back] } })).json();
+  await admin.dispose();
+  const asked = new URLSearchParams({ response_type: "code", client_id, redirect_uri: back, code_challenge: "A".repeat(43), code_challenge_method: "S256", resource: `${APP}/api/v1`, scope: "read submit direct", state: "picture" });
+  const storageState = await signIn("jonas.berg@nordlys.example");
+  for (const colorScheme of ["light", "dark"] as const) {
+    const context = await browser.newContext({ baseURL: APP, storageState, colorScheme, viewport: { width: 520, height: 1500 }, deviceScaleFactor: SCALE, locale: "en-GB", reducedMotion: "reduce" });
+    const page = await context.newPage();
+    await page.goto(`/oauth/authorize?${asked}`);
+    await page.locator("html[data-hydrated]").waitFor({ state: "attached" });
+    await page.getByRole("group", { name: "Engagements it can reach" }).locator("label").first().click();
+    await page.getByText("Write in my name", { exact: true }).click();
+    await page.mouse.move(0, 0);
+    await page.waitForTimeout(600);
+    const from = (await page.getByText("What it can reach").first().boundingBox())!;
+    await save(context, page, `connect-${colorScheme}`, 80, { x: from.x - 22, y: from.y - 20, width: CUTS.connect[0], height: CUTS.connect[1], scale: 1 });
+    await context.close();
+  }
+}
+
 /** The four in the README, as PNG for GitHub. */
 async function readme() {
   const api = await request.newContext({ baseURL: APP, storageState: await signIn(SEED_ADMIN_EMAIL) });
@@ -297,6 +322,7 @@ const attack = () => resized(new URL("../../../plugins/attack/screenshots/report
 if (themes.length) await paper();
 if (themes.length || wanted("thumbs")) await thumbs();
 if (wanted("attack")) await attack();
+if (wanted("connect")) await connect();
 if (wanted("readme")) await readme();
-if (!only.length || only.some((n) => !["paper", "thumbs", "attack", "readme", ...PAPER_THEMES.map((t) => t.key as string)].includes(n))) await app();
+if (!only.length || only.some((n) => !["paper", "thumbs", "attack", "connect", "readme", ...PAPER_THEMES.map((t) => t.key as string)].includes(n))) await app();
 await browser.close();

@@ -31,9 +31,13 @@ useEventListener("keydown", (e: KeyboardEvent) => {
 const go = (to: string) => () => void navigateTo(to, { external: to.startsWith("http") });
 const PAGES: CommandItem[] = [
   ["/features", "Features", "layers", "What it does, from the first request to the last retest"],
+  ["/features/asking", "Asking for a test", "clipboard", "Whoever has a system asks, and you plan it"],
   ["/features/findings", "Writing findings", "pencil-line", "Together, with proof, scores, attack paths and review"],
   ["/features/agents", "Scanners and AI agents", "bot", "They propose, a person decides"],
+  ["/features/activity-log", "The activity log", "scroll-text", "Who ran what, and an answer to “was that you?”"],
+  ["/features/your-own-tools", "Your own tools", "square-terminal", "Your terminal, a pipeline, Python and Go"],
   ["/features/reports", "Reports", "file-text", "PDF and Word, in your own theme"],
+  ["/features/report-security", "Keeping reports safe", "lock-keyhole", "Passwords, links that end, and old tests locked away"],
   ["/features/retests", "Fixes and retests", "repeat", "Deadlines, accepted risks and tested fixes"],
   ["/features/customers", "Testing for customers", "building-2", "Many in one place, with a wall between them"],
   ["/features/planning", "Planning and numbers", "calendar-days", "Who tests what, and whether it gets better"],
