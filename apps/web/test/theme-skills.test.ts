@@ -367,7 +367,7 @@ describe("packing a theme", () => {
       const again = themeExportSchema.parse(file(run("make-theme/theme-file.mjs", "pack", copy).out.trim()));
       expect({ ...again, exportedAt: "" }, id).toEqual({ ...exported, exportedAt: "" });
     }
-  });
+  }, 60_000); // it starts four programs for each theme
 
   it("keeps the logo, and says what kind of file it is", () => {
     const made = run("make-theme/theme-file.mjs", "pack", folder("logo/mine", { "theme.json": about(), "assets/logo.png": LOGO }));
