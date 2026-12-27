@@ -68,17 +68,17 @@ const here = (to: string) => route.path === to || route.path.startsWith(`${to}/`
   <div class="flex min-h-dvh flex-col">
     <a href="#content" class="sr-only z-50 rounded-md bg-panel px-3 py-2 text-sm text-ink focus:not-sr-only focus:fixed focus:left-4 focus:top-4">{{ say("Skip to the content", "Hopp til innholdet") }}</a>
     <header class="sticky top-0 z-30 border-b border-line bg-bg/90 backdrop-blur-md">
-      <div class="site-wide flex h-14 items-center gap-1 sm:h-16 lg:gap-6">
+      <div class="site-wide flex h-14 items-center gap-1 sm:h-16 lg:gap-5">
         <NuxtLink :to="at('/')" class="flex shrink-0 items-center gap-1.5 rounded-md" :aria-label="say(`${SITE.name}, front page`, `${SITE.name}, forsiden`)">
           <ProductMark :size="34" :dot="dot" drawn />
           <span class="font-display text-xl font-extrabold tracking-[-0.05em] text-ink">{{ SITE.name }}</span>
         </NuxtLink>
         <nav :aria-label="say('Pages', 'Sider')" class="hidden items-center gap-1 lg:flex">
-          <NuxtLink v-for="p in PAGES" :key="p.to" :to="p.to" :class="['whitespace-nowrap rounded-md px-2 py-2 text-sm font-medium xl:px-3 hover:bg-hover hover:text-ink', here(p.to) ? 'text-ink underline decoration-accent decoration-2 underline-offset-8' : 'text-ink-2']">{{ p.label }}</NuxtLink>
+          <NuxtLink v-for="p in PAGES" :key="p.to" :to="p.to" :class="['whitespace-nowrap rounded-md px-2 py-2 text-sm font-medium hover:bg-hover hover:text-ink', here(p.to) ? 'text-ink underline decoration-accent decoration-2 underline-offset-8' : 'text-ink-2']">{{ p.label }}</NuxtLink>
         </nav>
         <span class="flex-1" />
-        <SearchButton class="h-9 w-44 max-xl:hidden" />
-        <GoTo :to="SITE.repository" size="sm" class="max-lg:hidden"><BrandLogo name="simple-icons:github" size="15" aria-hidden="true" />{{ say("Source code", "Kildekode") }}</GoTo>
+        <SearchButton class="h-9 w-40 max-xl:hidden" />
+        <StarButton class="max-lg:hidden" />
         <NuxtLink v-if="twin" :to="twin" :lang="other.lang" :hreflang="other.lang" class="rounded-md px-2 py-2 text-sm font-medium text-ink-2 hover:bg-hover hover:text-ink max-lg:hidden">{{ other.label }}</NuxtLink>
         <button type="button" class="sk-icon-button xl:hidden" :aria-label="say('Search', 'Søk')" @click="search = true"><Search :size="19" aria-hidden="true" /></button>
         <button type="button" class="sk-icon-button" :aria-label="say('Switch between light and dark', 'Bytt mellom lyst og mørkt')" @click="flip">
@@ -94,7 +94,7 @@ const here = (to: string) => route.path === to || route.path.startsWith(`${to}/`
       </div>
       <nav :aria-label="say('Pages', 'Sider')" class="flex flex-col divide-y divide-line border-y border-line">
         <NuxtLink v-for="p in PAGES" :key="p.to" :to="p.to" :class="['py-3.5 text-lead font-semibold', here(p.to) ? 'text-accent' : 'text-ink']">{{ p.label }}</NuxtLink>
-        <NuxtLink :to="SITE.repository" class="flex items-center gap-2.5 py-3.5 text-lead font-semibold text-ink"><BrandLogo name="simple-icons:github" size="19" aria-hidden="true" />{{ say("Source code", "Kildekode") }}</NuxtLink>
+        <NuxtLink :to="SITE.repository" class="flex items-center gap-2.5 py-3.5 text-lead font-semibold text-ink"><BrandLogo name="simple-icons:github" size="19" aria-hidden="true" />{{ say("Star us on GitHub", "Gi oss en stjerne på GitHub") }}<StarCount class="ml-auto text-sm" /></NuxtLink>
         <NuxtLink :to="other.to" :lang="other.lang" :hreflang="other.lang" class="py-3.5 text-lead font-semibold text-ink">{{ other.label }}</NuxtLink>
       </nav>
     </div>

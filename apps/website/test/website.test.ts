@@ -28,6 +28,8 @@ import type { Sponsor, Sponsors } from "../app/utils/sponsors";
 import { addUp, isPerson, readPeople } from "../scripts/contributors";
 import { NoAnswer, kindOf, plainName } from "../scripts/github";
 import { readSponsors } from "../scripts/sponsors";
+import { readStars } from "../scripts/stars";
+import { type Stars, shortNumber } from "../app/utils/stars";
 import { securityTxt } from "../server/utils/security-txt";
 import { CHART, COMPANY, HELPERS, LEFT_OUT, REPOSITORIES, SITE, SPONSORING } from "../site";
 
@@ -367,6 +369,26 @@ describe("everybody who helped", () => {
   });
 });
 
+describe("the stars", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("are those of the repository that the button goes to, short when there are many", async () => {
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", async (url: string) => (asked.push(url), Response.json({ stargazers_count: 12 })));
+    expect(await readStars(SITE.repository)).toBe(12);
+    expect(asked).toEqual([`https://api.github.com/repos/${new URL(SITE.repository).pathname.slice(1)}`]);
+    for (const answer of [{}, { stargazers_count: "12" }, { stargazers_count: -1 }]) {
+      vi.stubGlobal("fetch", async () => Response.json(answer));
+      await expect(readStars(SITE.repository)).rejects.toThrow(NoAnswer);
+    }
+    expect([0, 999, 1000, 1290, 9999, 10_900].map((n) => shortNumber(n))).toEqual(["0", "999", "1k", "1.2k", "9.9k", "10k"]);
+    expect(shortNumber(1290, ",")).toBe("1,2k");
+    const { read, stars } = JSON.parse(text("stars.json")) as Stars;
+    expect(read).toMatch(/^\d{4}-\d\d-\d\d$/);
+    expect(stars).toBeGreaterThanOrEqual(0);
+  });
+});
+
 describe("everybody who sponsors", () => {
   afterEach(() => vi.unstubAllGlobals());
   const before: Sponsors = { read: "2026-12-01", goal: 7, levels: [{ dollars: 2, says: "A coffee" }], sponsors: [{ id: 1, login: "kari", picture: "1.png" }] };
@@ -403,8 +425,14 @@ describe("everybody who sponsors", () => {
 
   it("light a window each, in a picture that needs nothing from elsewhere", () => {
     const some = (n: number): Sponsor[] => Array.from({ length: n }, (_, i) => ({ id: i + 1, login: `person-${i}` }));
-    const lit = (svg: string) => svg.split('fill="url(#lamp)"').length - 1;
+    const lit = (svg: string) => svg.split('r="26" fill="url(#lamp)"').length - 1;
     for (const [houses, sponsors, windows] of [[7, 0, 0], [7, 1, 1], [7, 7, 7], [7, 12, 12], [7, 200, 21], [500, 3, 3]] as const) expect(lit(eveningPicture(houses, some(sponsors), {})), `${houses}, ${sponsors}`).toBe(windows);
+    // When the houses are full, there is a cabin in the hills for each of the others.
+    const inTheHills = (svg: string) => svg.split("h3v3h-3z").length - 1;
+    expect([21, 22, 60].map((n) => inTheHills(eveningPicture(7, some(n), {})))).toEqual([0, 1, 39]);
+    // There is room for 28 faces in the README, or for 27 and how many more there are.
+    expect(eveningPicture(7, some(28), {})).not.toContain(">more<");
+    expect(eveningPicture(7, some(46), {})).toMatch(/>\+19<.*>more</);
     expect([0, 1, 2].map((n) => eveningSays(n).split(". ")[1])).toEqual(["No window is lit yet.", "1 window is lit, one for each sponsor.", "2 windows are lit, one for each sponsor."]);
     const svg = eveningPicture(7, [{ id: 1, login: "a", name: `<script>alert("1")</script>` }, { id: 2, login: "b" }], { 2: "data:image/png;base64,AAAA" });
     expect(svg).not.toMatch(/<script|(?:href|src)="(?!data:image\/png)|NaN|undefined/);

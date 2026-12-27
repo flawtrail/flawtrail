@@ -1,6 +1,7 @@
 # flawtrail.com as an image. Whoever runs the website fetches "latest". It doesn't wait for a
 # version of the app: what changes in its pages goes out as soon as it is on main. So does a
-# published version, for its guides, and every Monday whoever began to help or to sponsor.
+# published version, for its guides, and every morning whoever began to help or to sponsor,
+# and the stars on GitHub.
 # By hand (Actions > Website > Run workflow) everything is as on main, the guides too.
 name: Website
 on:
@@ -11,7 +12,7 @@ on:
   release:
     types: [published]
   schedule:
-    - cron: "23 5 * * 1"
+    - cron: "23 5 * * *"
 permissions:
   contents: read
 concurrency:
@@ -53,9 +54,9 @@ jobs:
           echo "The guides of $version"
         env:
           GH_TOKEN: ${{ github.token }}
-      # Who helped (/contributors) and who sponsors (/sponsors), as of today. When GitHub doesn't
-      # say, the list in the repository stays, and the build goes on.
-      - run: node apps/website/scripts/contributors.ts && node apps/website/scripts/sponsors.ts
+      # Who helped (/contributors), who sponsors (/sponsors) and how many stars there are, as of
+      # today. When GitHub doesn't say, what the repository has stays, and the build goes on.
+      - run: for script in contributors sponsors stars; do node apps/website/scripts/$script.ts; done
         env:
           GITHUB_TOKEN: ${{ github.token }}
       # The build follows every link and stops when one leads nowhere.

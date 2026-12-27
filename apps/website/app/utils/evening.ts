@@ -51,10 +51,30 @@ function house(i: number, of: number, lit: number) {
 <g stroke="${LAMP}" stroke-width="2.4" stroke-linecap="round">${onWater}</g></g>`;
 }
 
+/** The top of the nearest hills, from left to right. */
+const HILLS = [[0, 196], [70, 218], [158, 172], [254, 232], [338, 216], [430, 252], [678, 250], [774, 216], [848, 230], [940, 168], [1024, 212], [1096, 186], [WIDE, 238]] as const;
+function hillAt(x: number) {
+  const i = Math.max(1, HILLS.findIndex(([to]) => to >= x));
+  const [[x0, y0], [x1, y1]] = [HILLS[i - 1]!, HILLS[i]!];
+  return y0 + ((y1 - y0) * (x - x0)) / (x1 - x0);
+}
+/** Cabins in the hills, of which only a window is seen. */
+const cabins = (many: number) => {
+  const at = Array.from({ length: Math.min(many, 300) }, (_, i) => {
+    const x = 14 + ((i * 0.618034 + 0.09) % 1) * (WIDE - 28);
+    const top = hillAt(x) + 16;
+    return [n(x), n(top + odd(i * 9 + 5) * Math.max(6, 276 - top))] as const;
+  });
+  return at.length ? `<g fill="url(#lamp)">${at.map(([x, y]) => `<circle cx="${n(x + 1.5)}" cy="${n(y + 1.5)}" r="9"/>`).join("")}</g><path fill="${LAMP}" d="${at.map(([x, y]) => `M${x} ${y}h3v3h-3z`).join("")}"/>` : "";
+};
+
+/** How many of the windows by the water are lit. The rest of the light is up in the hills. */
+export const byTheWater = (houses: number, lit: number) => Math.min(lit, Math.max(1, Math.min(houses, 12)) * WINDOWS);
+
 /** What is inside the picture. `lit`: how many windows. */
 export function evening(houses: number, lit: number) {
   const shown = Math.max(1, Math.min(houses, 12));
-  const light = Math.min(lit, shown * WINDOWS);
+  const light = byTheWater(houses, lit);
   const stars = Array.from({ length: 70 }, (_, i) => `<circle cx="${n(odd(i) * WIDE)}" cy="${n(odd(i * 5 + 2) ** 1.3 * 128 + 6)}" r="${i % 9 ? n(0.6 + 0.5 * odd(i + 7)) : 1.5}" opacity="${n(0.35 + 0.6 * odd(i * 2))}"/>`).join("");
   const waves = Array.from({ length: 46 }, (_, i) => `M${n(odd(i * 3) * WIDE)} ${n(SHORE + 16 + odd(i * 11) * 98)}h${n(16 + 46 * odd(i + 20))}`).join("");
   return `<defs>
@@ -65,7 +85,7 @@ export function evening(houses: number, lit: number) {
 <path fill="#6d4a86" opacity=".75" d="m0 214 92-46 60 18 74-52 58 34 48-14 86 52 74-30 60 22 92-62 70 40 64-22 82 56 76-44 74 20 90-58 100 48v124H0Z"/>
 <path fill="#463a73" d="m0 196 70 22 88-46 96 60 84-16 92 36 118 4 130-6 96-34 74 14 92-62 84 44 72-26 104 52v72H0Z"/>
 <path fill="#2b2a59" d="m0 246 130 10 120 22 190 14h330l140-18 130-26 160-20v80H0Z"/>
-<path fill="url(#sea)" d="M0 ${SHORE}h${WIDE}v${HIGH - SHORE}H0z"/><path d="${waves}" stroke="#c98fa6" stroke-width="1.4" stroke-linecap="round" opacity=".32"/>
+${cabins(lit - light)}<path fill="url(#sea)" d="M0 ${SHORE}h${WIDE}v${HIGH - SHORE}H0z"/><path d="${waves}" stroke="#c98fa6" stroke-width="1.4" stroke-linecap="round" opacity=".32"/>
 <path fill="#1b1d3d" d="M0 268q150 6 250 26l70 8-60 10H0Zm${WIDE} -14q-170 14-280 40l-60 9 70 9h270Z"/><path fill="#1b1d3d" d="M300 296h600l24 6-24 4H300l-24-4z"/>
 ${firs(24, 0, 250, (x) => 278 + x * 0.09, 1.25, "#121430")}${firs(26, 930, WIDE, (x) => 300 - (x - 930) * 0.1, 1.35, "#121430")}
 ${Array.from({ length: shown }, (_, i) => house(i, shown, Math.floor(light / shown) + (i < light % shown ? 1 : 0))).join("\n")}`;
@@ -78,18 +98,22 @@ const FACE = 72, ROW = 118;
 /** A picture of its own, with who it is. `pictures`: their files as data addresses, by id. */
 export function eveningPicture(houses: number, sponsors: Sponsor[], pictures: Record<number, string>) {
   const each = 150, perRow = 7;
-  const shown = sponsors.slice(0, perRow * 4);
+  const room = perRow * 4;
+  // With more of them than there is room for, the last place says how many.
+  const more = sponsors.length > room ? sponsors.length - room + 1 : 0;
+  const shown: (Sponsor | null)[] = more ? [...sponsors.slice(0, room - 1), null] : sponsors;
   const rows = Math.ceil(shown.length / perRow);
   const high = HIGH + (rows ? rows * ROW + 28 : 0);
   const faces = shown.map((s, i) => {
     const inRow = Math.min(perRow, shown.length - Math.floor(i / perRow) * perRow);
     const x = WIDE / 2 + ((i % perRow) - (inRow - 1) / 2) * each;
     const y = HIGH + 24 + Math.floor(i / perRow) * ROW;
+    if (!s) return `<g transform="translate(${n(x)} ${y})"><circle cy="${FACE / 2}" r="${FACE / 2}" fill="#3a3478"/><text y="45" fill="#fff" font-size="25" font-weight="700">+${more}</text><text y="${FACE + 22}" fill="#dcd8f0" font-size="16">more</text></g>`;
     const round = s.organisation ? 14 : FACE / 2;
     const name = calledOf(s);
     return `<g transform="translate(${n(x)} ${y})"><clipPath id="c${s.id}"><rect x="${-FACE / 2}" width="${FACE}" height="${FACE}" rx="${round}"/></clipPath><rect x="${-FACE / 2}" width="${FACE}" height="${FACE}" rx="${round}" fill="#3a3478"/>${
       pictures[s.id] ? `<image href="${pictures[s.id]}" x="${-FACE / 2}" width="${FACE}" height="${FACE}" clip-path="url(#c${s.id})" preserveAspectRatio="xMidYMid slice"/>` : `<text y="46" fill="#fff" font-size="28" font-weight="700">${words([...name][0]!.toUpperCase())}</text>`
-    }<text y="${FACE + 22}" fill="#dcd8f0" font-size="16">${words([...name].length > 17 ? `${[...name].slice(0, 16).join("")}…` : name)}</text></g>`;
+    }<text y="${FACE + 22}" fill="#dcd8f0" font-size="${[...name].length > 16 ? 14.5 : 16}">${words([...name].length > 19 ? `${[...name].slice(0, 18).join("")}…` : name)}</text></g>`;
   }).join("");
   const says = sponsors.length ? "Every sponsor lights a window" : "Every sponsor lights a window. The first is yours.";
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${WIDE} ${high}" width="${WIDE}" height="${high}" role="img" font-family="Manrope, Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" text-anchor="middle"><title>${words(eveningSays(sponsors.length))}</title><clipPath id="all"><rect width="${WIDE}" height="${high}" rx="24"/></clipPath><g clip-path="url(#all)"><path fill="#15173a" d="M0 ${HIGH - 1}h${WIDE}V${high}H0z"/>${evening(houses, sponsors.length)}<text x="${WIDE / 2}" y="82" fill="#fff" font-size="38" font-weight="800" letter-spacing="-1">${says}</text>${faces}</g></svg>`;

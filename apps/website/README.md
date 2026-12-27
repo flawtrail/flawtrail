@@ -61,6 +61,7 @@ engines to stay away.
 | Which guides there are, in what order, and what they are called | `guides.ts` |
 | Who is on `/sponsors` and in the picture of it that the README shows | `GITHUB_TOKEN=… node scripts/sponsors.ts` asks GitHub, and writes `sponsors.json` and the pictures: only those who chose to be seen, and the amounts as they are on GitHub Sponsors. GitHub does it too before it builds the image. Whose page it is, is in `site.ts`. The houses are drawn in `app/utils/evening.ts` |
 | Who is on `/contributors` | `pnpm --filter @flawtrail/website contributors` asks GitHub, and writes `contributors.json` and the pictures. GitHub does it too before it builds the image. Which repositories count, and who is left out, is in `site.ts` |
+| How many stars the button at the top says | `node scripts/stars.ts` asks GitHub, and writes `stars.json`. GitHub does it too, every morning and before each build |
 | What costs money, and how much | `app/utils/prices.ts` |
 | The finding on the front page | `app/demo/story.ts` |
 | The pictures of the app and of reports | `pnpm --filter @flawtrail/website pictures`; what it needs is in `scripts/pictures.ts`. They are large. `SizedImage.vue` makes the sizes a page needs, as files, when the website is built ([Nuxt Image](https://image.nuxt.com)). Nothing is resized on the server, so it needs no room to keep them in |

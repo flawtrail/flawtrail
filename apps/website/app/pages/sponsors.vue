@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { SITE, SPONSORING } from "#about";
-import { HIGH, WIDE, evening, eveningSays } from "#site/utils/evening";
+import { HIGH, WIDE, byTheWater, evening, eveningSays } from "#site/utils/evening";
 
 const { read, goal, levels, sponsors } = SPONSORS;
 const lit = sponsors.length;
+/** Then they stand closer together, under the heading instead of beside it. */
+const many = lit > 12;
 
 const BUYS = [
   { title: "Fixing what you report", text: "A bug report takes minutes to write, and an evening to understand, fix and test on every system it runs on." },
@@ -13,7 +15,7 @@ const BUYS = [
 
 usePage({
   title: `Sponsor the work on ${SITE.name}`,
-  description: `${SITE.name} is free, with nothing held back for those who pay. Sponsors buy the evenings it is made in. See who they are, and what it costs to be one.`,
+  description: `${SITE.name} is free, with nothing held back for those who pay. Sponsors pay for more hours of work on it. See who they are, and what it costs to be one.`,
   name: "Sponsors",
 });
 </script>
@@ -22,7 +24,7 @@ usePage({
   <div>
     <section class="site-wide pb-10 pt-12 lg:pb-12 lg:pt-20">
       <h1 class="site-h1">Free to use. <br>Not free to make.</h1>
-      <p class="mt-6 max-w-[56ch] text-lead text-ink-2">Everything in {{ SITE.name }} is there for everybody, and nothing is held back for those who pay. It is made in the evenings, and sponsors pay for more of them.</p>
+      <p class="mt-6 max-w-[56ch] text-lead text-ink-2">Everything in {{ SITE.name }} is there for everybody, and nothing is held back for those who pay. It is built in spare time, and sponsors pay for more hours of work on it.</p>
       <div class="mt-8 flex flex-wrap gap-3">
         <GoTo :to="SPONSORING.url" variant="primary">Sponsor on GitHub</GoTo>
         <GoTo to="#levels">What it costs</GoTo>
@@ -32,21 +34,21 @@ usePage({
     <figure class="site-wide pb-20 lg:pb-28">
       <!-- Drawn by app/utils/evening.ts, from two numbers. -->
       <svg class="h-60 w-full rounded-2xl sm:h-auto" :viewBox="`0 0 ${WIDE} ${HIGH}`" preserveAspectRatio="xMidYMax slice" role="img" :aria-label="eveningSays(lit)" v-html="evening(goal, lit)" />
-      <figcaption class="mt-4 max-w-[62ch] text-body text-ink-2">Every sponsor lights a window. <template v-if="lit < goal">There is a house for each of the first {{ goal }}<template v-if="!lit">, and nobody has moved in yet</template>.</template></figcaption>
+      <figcaption class="mt-4 max-w-[62ch] text-body text-ink-2">Every sponsor lights a window. <template v-if="lit < goal">There is a house for each of the first {{ goal }}<template v-if="!lit">, and nobody has moved in yet</template>.</template><template v-else-if="byTheWater(goal, lit) < lit">The houses by the water are full, so there are lights in the hills now.</template></figcaption>
     </figure>
 
-    <section class="site-wide grid gap-x-14 gap-y-10 pb-20 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)] lg:pb-28" aria-labelledby="sponsors">
+    <section :class="['site-wide grid gap-x-14 gap-y-10 pb-20 lg:pb-28', !many && 'lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)]']" aria-labelledby="sponsors">
       <div>
         <h2 id="sponsors" class="site-h2">{{ lit ? (lit === 1 ? "One sponsor" : `${lit} sponsors`) : "Be the first" }}</h2>
         <p class="mt-4 max-w-[44ch] text-body text-ink-2">Sponsors who want to be seen are here, and in the README on GitHub.</p>
         <p class="mt-3 max-w-[44ch] text-body text-muted">As GitHub had it on {{ formatDate(read, { day: "numeric", month: "long", year: "numeric" }) }}. <NuxtLink to="/privacy#contributors" class="underline underline-offset-2 hover:text-ink">What we keep of you</NuxtLink></p>
       </div>
-      <ul v-if="lit" class="grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3">
+      <ul v-if="lit" :class="['grid', many ? 'grid-cols-3 gap-x-4 gap-y-7 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-7' : 'grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3']">
         <li v-for="s in sponsors" :key="s.id">
           <a :href="`https://github.com/${s.login}`" class="group flex flex-col items-start gap-3">
-            <SizedImage v-if="s.picture" :src="`/pictures/sponsors/${s.picture}`" alt="" width="88" height="88" :dots="FACE" sizes="88px" :class="['size-22 bg-sunken object-cover', s.organisation ? 'rounded-xl' : 'rounded-full']" />
-            <Avatar v-else :name="calledOf(s)" :size="88" aria-hidden="true" />
-            <span class="site-h3 group-hover:text-accent group-hover:underline group-hover:decoration-1 group-hover:underline-offset-4 [overflow-wrap:anywhere]">{{ calledOf(s) }}</span>
+            <SizedImage v-if="s.picture" :src="`/pictures/sponsors/${s.picture}`" alt="" width="88" height="88" :dots="FACE" sizes="88px" :class="['bg-sunken object-cover', many ? 'size-16' : 'size-22', s.organisation ? 'rounded-xl' : 'rounded-full']" />
+            <Avatar v-else :name="calledOf(s)" :size="many ? 64 : 88" aria-hidden="true" />
+            <span :class="many ? 'text-sm font-semibold text-ink' : 'site-h3'" class="group-hover:text-accent group-hover:underline group-hover:decoration-1 group-hover:underline-offset-4 [overflow-wrap:anywhere]">{{ calledOf(s) }}</span>
           </a>
         </li>
       </ul>

@@ -97,8 +97,8 @@ providers are configuration. Nothing company-specific lives in code.
 
 ## Sponsors
 
-Flawtrail is free, with nothing held back for those who pay. It is made in the evenings, and
-sponsors pay for more of them. Every sponsor lights a window:
+Flawtrail is free, with nothing held back for those who pay. It is built in spare time, and
+sponsors pay for more hours of work on it. Every sponsor lights a window:
 
 <a href="https://flawtrail.com/sponsors"><img src="https://flawtrail.com/sponsors.svg" alt="The sponsors of Flawtrail, above them houses by a fjord with a lit window for each one"></a>
 
