@@ -66,7 +66,7 @@ const actions = computed(() => [
     </div>
     <div v-if="open" :id="id" class="flex flex-col gap-3 px-2 pt-1 pb-4 @2xl/page:pl-[7.75rem]">
       <Notice v-if="holds.length">
-        This looks like it holds {{ inWords(holds) }}. Everybody on the team can read it.
+        This looks like it holds {{ inWords(holds) }}. Everybody in the security team can read it.
         <TextButton v-if="entry.canChange && !quiet" class="ml-1" @click="emit('clean')">Take that out</TextButton>
       </Notice>
       <p v-if="entry.description" class="whitespace-pre-wrap text-sm text-ink-2 [overflow-wrap:anywhere]">{{ entry.description }}</p>

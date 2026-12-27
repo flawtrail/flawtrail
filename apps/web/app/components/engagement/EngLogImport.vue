@@ -120,7 +120,7 @@ async function takeBack(i: Earlier) {
           <p v-if="file.problems.length > 5" class="mt-1 text-xs text-muted">And {{ file.problems.length - 5 }} more.</p>
         </Notice>
         <Notice v-if="file.secrets">
-          {{ plural(file.secrets, "row looks", "rows look") }} like {{ file.secrets === 1 ? "it holds" : "they hold" }} a password or a token. Everybody on the team can read the log.
+          {{ plural(file.secrets, "row looks", "rows look") }} like {{ file.secrets === 1 ? "it holds" : "they hold" }} a password or a token. Everybody in the security team can read the log.
           <Switch v-model="clean" class="mt-2" label="Take out what looks like passwords and tokens" />
         </Notice>
       </template>

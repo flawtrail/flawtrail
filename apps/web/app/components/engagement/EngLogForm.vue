@@ -130,7 +130,7 @@ defineExpose({ focus: () => tool.value?.focus() });
     </template>
 
     <Notice v-if="holds.length">
-      This looks like it holds {{ inWords(holds) }}. Everybody on the team can read the log, and it goes into backups.
+      This looks like it holds {{ inWords(holds) }}. Everybody in the security team can read the log, and it goes into backups.
       <TextButton class="ml-1" @click="takeOut">Take that out</TextButton>
     </Notice>
     <p v-else-if="takenOut" role="status" class="text-sm text-muted">Took out {{ inWords(taken!.found) }}. <TextButton @click="putBack">Put back</TextButton></p>

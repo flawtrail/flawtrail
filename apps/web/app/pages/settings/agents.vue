@@ -244,10 +244,11 @@ const EXPIRY = [
         <h2 class="text-sm font-semibold text-ink">Connected apps</h2>
         <span class="text-xs tabular-nums text-muted">{{ connected.items.length }}</span>
       </div>
-      <div class="flex max-w-3xl flex-col gap-4">
-        <p class="text-sm text-ink-2">An app such as Claude Code can sign in instead of using a token. Whoever connects it chooses the engagements. It works as an agent of its own, unless they let a tool they work in write in their name, and never reaches more than they do.</p>
+      <div class="flex flex-col gap-4">
+        <p class="max-w-3xl text-sm text-ink-2">An app such as Claude Code can sign in instead of using a token. Whoever connects it chooses the engagements. It works as an agent of its own, unless they let a tool they work in write in their name, and never reaches more than they do.</p>
         <Switch
           :model-value="connected.everybody"
+          class="[&>span]:max-w-3xl"
           label="Everybody who writes findings can connect an app"
           help="Otherwise only people who manage agents. What an app reads goes to whoever runs it. Turning this off stops the apps of everybody else at once."
           @update:model-value="letEverybody"
