@@ -35,6 +35,11 @@ API of the app, see the last point under *Agents and tokens*.
   jumps when you go from *People* to *Groups*. *Customers* opens beside the menu too, and so does
   each of them.
 
+### Running it
+
+- **Several servers can start at once on an empty database.** Before, one of them could stop with an error
+  the first time.
+
 ## 0.1.0-beta.13
 
 Mostly about working with AI agents. Nothing has to be done when you update.

@@ -61,8 +61,10 @@ describe.skipIf(!testDb)("the report themes that come with Flawtrail", () => {
 
   it("are in a new installation with where they are from, and without the internet", async () => {
     vi.stubGlobal("fetch", () => Promise.reject(new Error("no internet")));
-    // Two servers that start together make one set.
-    await Promise.all([install(prisma()), install(prisma())]);
+    // Servers that start together make one set, and one organisation.
+    await prisma().$executeRaw`TRUNCATE "OrgSettings", "Role" CASCADE`;
+    await Promise.all(Array.from({ length: 4 }, () => install(prisma())));
+    expect(await prisma().orgSettings.count()).toBe(1);
     vi.unstubAllGlobals();
     const themes = await all();
     const shipped = await shippedThemes();

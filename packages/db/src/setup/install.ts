@@ -53,7 +53,8 @@ export async function addStarterLibrary(db: Db, { createdById, createdAt = new D
  */
 export async function install(prisma: PrismaClient): Promise<{ email: string; password: string } | null> {
   await addRoles(prisma);
-  await prisma.orgSettings.upsert({ where: { id: "org" }, update: {}, create: { id: "org" } });
+  // Not an upsert: with two servers that start together, both would find nothing and one would fail.
+  await prisma.orgSettings.createMany({ data: { id: "org" }, skipDuplicates: true });
   const password = oneTimePassword();
   const passwordHash = await hashPassword(password);
   const admin = await prisma.$transaction(
