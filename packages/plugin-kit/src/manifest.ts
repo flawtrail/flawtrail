@@ -12,7 +12,7 @@ export const PLUGIN_API = 1;
 
 export const PLUGIN_ID = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 /** Words Flawtrail uses in its own addresses under /api/plugins. */
-const RESERVED = new Set(["catalog", "checks", "hooks", "inspect", "jobs", "new", "policy", "refresh", "repositories", "ui"]);
+const RESERVED = new Set(["catalog", "checks", "hooks", "inspect", "jobs", "new", "policy", "refresh", "repositories", "ui", "updates"]);
 /** What the names of Flawtrail's own tools for agents start with. A plugin's tool can't pass for one of them. */
 export const CORE_TOOL_WORDS: ReadonlySet<string> = new Set(["add", "create", "get", "import", "list", "log", "report", "submit", "flawtrail"]);
 
@@ -53,6 +53,8 @@ export const manifestSchema = z
     name: line(60),
     version: versionSchema,
     api: z.literal(PLUGIN_API, { error: `This version of Flawtrail runs plugins with "api": ${PLUGIN_API}.` }),
+    /** The oldest Flawtrail it works in, when it uses something that came later than the first one. */
+    minFlawtrail: versionSchema.optional(),
     description: line(300),
     publisher: line(80),
     license: line(60),
@@ -225,6 +227,10 @@ export function compareVersions(a: string, b: string): number {
   if (!x.pre || !y.pre) return x.pre ? -1 : y.pre ? 1 : 0;
   return x.pre.localeCompare(y.pre, "en", { numeric: true });
 }
+
+/** Whether a plugin that needs `min` works in this version of Flawtrail. */
+export const worksIn = (flawtrail: string, min: string | undefined) => !min || compareVersions(flawtrail, min) >= 0;
+export const needsWords = (min: string) => `Needs Flawtrail ${min} or newer.`;
 
 /** The first problem, in words that name the place: "settings.0.key: …". */
 export function explainIssue(error: z.ZodError, what: string): string {

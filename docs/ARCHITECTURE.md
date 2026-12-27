@@ -534,7 +534,9 @@ What they are for and where the line with core goes is in
 - **The record outlives the plugin.** Report versions keep a copy of the
   components they use, and what a plugin wrote stays under its account when it
   is removed.
-- **The catalogue** is a list signed with Ed25519. Trust is given to one hash.
+- **The catalogue** is a list signed with Ed25519. Its address and public key are in the code
+  (`PUBLIC_CATALOG`), so new versions of plugins don't wait for a release. Trust is given to
+  one hash, and a version can say which Flawtrail it needs (`minFlawtrail`).
   Older lists than the newest one seen are refused, and withdrawn versions stop
   by themselves (`utils/plugins/catalog.ts`).
 - **Untrusted repositories** are read with a small git client of our own

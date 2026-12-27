@@ -64,7 +64,8 @@ flawtrail-plugin catalog sign catalog.json --key signing.pem
 
 The key never belongs in this repository or in its automation: whoever has it
 decides what every Flawtrail that reads this list may install. A signature is good
-for 90 days, so sign again before then even when nothing changed.
+for 90 days, so sign again before then even when nothing changed. A weekly check in this
+repository fails when 45 days are left, and GitHub writes to you about it.
 
 Something harmful got in, or something nobody may share? Withdraw it, sign and
 push. Every Flawtrail that reads the list stops that version of a plugin by

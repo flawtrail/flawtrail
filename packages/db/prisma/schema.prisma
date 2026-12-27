@@ -483,6 +483,8 @@ model OrgSettings {
   pluginsEnabled        Boolean  @default(true)
   /// The least trusted a catalogue plugin may be: official | reviewed | unreviewed.
   pluginTrust           String   @default("reviewed")
+  /// Read the signed list, for new versions and what others share.
+  pluginCatalog         Boolean  @default(true)
   /// Whether administrators may install a plugin from a file or the server's folder.
   pluginFiles           Boolean  @default(false)
   /// Whether they may add git repositories, which nobody checks.

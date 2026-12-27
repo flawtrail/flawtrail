@@ -49,7 +49,10 @@ What people get wrong most:
 - **Treat every answer from outside as unknown.** Check its shape before you use it, and
   don't put it in a link or a screen unchecked.
 - **A version is one file for good.** Raise `version` after somebody installed it, also when
-  only the README or the icon changed.
+  only the README or the icon changed. An official one also says what is new, under that
+  version in its `CHANGELOG.md`.
+- **People update plugins without updating Flawtrail.** When it uses something that came with
+  a certain version, set `minFlawtrail` in `plugin.json` to that version.
 
 ## Prove that it works
 

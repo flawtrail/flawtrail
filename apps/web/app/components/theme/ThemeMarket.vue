@@ -87,7 +87,7 @@ async function lookAgain() {
     <div class="flex flex-wrap items-center gap-2">
       <TextField v-model="search" icon="search" type="search" placeholder="Search themes" aria-label="Search themes" class="w-full sm:w-72" />
       <span class="flex-1" />
-      <Button v-if="data?.configured" size="sm" variant="ghost" icon="refresh-cw" :loading="refreshing" @click="lookAgain">Check for new themes</Button>
+      <Button v-if="data?.on" size="sm" variant="ghost" icon="refresh-cw" :loading="refreshing" @click="lookAgain">Check for new themes</Button>
     </div>
     <Notice v-if="data?.error" size="md" role="status">{{ data.error }}</Notice>
 
@@ -107,7 +107,7 @@ async function lookAgain() {
       </ul>
     </section>
     <EmptyState v-if="!shared.length && !builtin.length" icon="search" title="No themes match" compact />
-    <p v-if="data && !data.configured" class="text-xs text-muted">Themes from other organisations show here once an operator has set up a signed list (PLUGIN_CATALOG_URL).</p>
+    <p v-if="data && !data.on" class="text-xs text-muted">Themes from other organisations are on the same list as plugins, and that is turned off here. See Settings → Plugins → Sources.</p>
 
     <Dialog v-model:open="open" :title="offer?.name ?? preset?.name" size="2xl" body-class="px-0 flex max-lg:flex-col lg:overflow-hidden!">
       <div class="min-w-0 flex-1 border-line bg-sunken px-4 py-5 sm:px-8 lg:h-[76dvh] lg:overflow-y-auto lg:border-t" tabindex="0" aria-label="A sample report in this theme">

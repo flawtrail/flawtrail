@@ -9,7 +9,7 @@ import { PackageError, hashOf } from "@flawtrail/plugin-kit/package";
 import { MAX_THEME_BYTES, assetType, readTheme, writeTheme, type SharedTheme } from "@flawtrail/plugin-kit/theme";
 import { checkSharedTheme, checkThemeCode, renameComponents, usedComponents, type CheckedTheme } from "@flawtrail/renderer/custom";
 import type { SessionUser } from "./auth";
-import { catalogConfig, currentCatalog, fetchListed } from "./plugins/catalog";
+import { catalogInUse, currentCatalog, fetchListed } from "./plugins/catalog";
 
 // Report themes from other organisations, and ours for them. They are on the
 // same signed list as plugins (utils/plugins/catalog.ts). A theme can't run
@@ -348,13 +348,13 @@ export async function shareForm(t: { id: string; name: string; description: stri
     components: (await themeComponents(tokens)).map((c) => c.label),
     /** Someone else's work: their licence decides. */
     madeBy: origin && { publisher: origin.publisher, license: origin.license, name: origin.name },
-    upload: uploadAddress(),
+    upload: await uploadAddress(),
   };
 }
 
 /** Where to hand a theme in, when the list is kept on GitHub: its page for adding a file, which makes a pull request. */
-export function uploadAddress(): string | null {
-  const m = /^https:\/\/raw\.githubusercontent\.com\/([\w.-]+)\/([\w.-]+)\/(?:refs\/heads\/)?([\w.-]+)\//.exec(catalogConfig()?.url ?? "");
+export async function uploadAddress(): Promise<string | null> {
+  const m = /^https:\/\/raw\.githubusercontent\.com\/([\w.-]+)\/([\w.-]+)\/(?:refs\/heads\/)?([\w.-]+)\//.exec((await catalogInUse())?.url ?? "");
   return m ? `https://github.com/${m[1]}/${m[2]}/upload/${m[3]}/themes` : null;
 }
 

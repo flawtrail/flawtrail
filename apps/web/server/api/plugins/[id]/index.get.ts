@@ -1,6 +1,6 @@
 import { isSecret } from "@flawtrail/plugin-kit";
 import { openVersion } from "../../../utils/plugins/active";
-import { offers, updateFor } from "../../../utils/plugins/catalog";
+import { laterVersion, offers, updateFor } from "../../../utils/plugins/catalog";
 import { describePlugin, findPlugin, hookAddress, installedRow, storedImages } from "../../../utils/plugins/manage";
 
 // One installed plugin: what it is, its settings, versions and addresses.
@@ -12,9 +12,11 @@ export default defineEventHandler(async (event) => {
   const versions = await prisma.pluginVersion.findMany({ where: { pluginId: p.id }, orderBy: { createdAt: "desc" }, select: { id: true, version: true, sha256: true, source: true, trust: true, createdAt: true } });
   const secrets = p.secrets as Record<string, string>;
   const row = installedRow(p);
+  const available = await offers(await orgSettings());
   return {
     ...row,
-    update: updateFor(row, await offers(await orgSettings())),
+    update: updateFor(row, available),
+    waiting: laterVersion(row, available),
     about: pkg ? describePlugin(pkg, p.version!.sha256, storedImages(p.id, p.versionId!, pkg.images)) : null,
     fields: pkg?.manifest.settings ?? [],
     settings: p.settings as Record<string, string | number | boolean | null>,

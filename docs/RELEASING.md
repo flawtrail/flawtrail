@@ -33,6 +33,42 @@ Sign in to an installation of it once, and look at a report. Then publish the dr
 A version with something after it, such as `v0.3.0-beta.1`, is marked as a
 trial and doesn't become `latest`.
 
+## Publish a new version of a plugin
+
+An official plugin doesn't wait for a release. Its new version goes on the signed list in
+[flawtrail/plugins](https://github.com/flawtrail/plugins), and every Flawtrail offers it within
+six hours. It also comes with the next release, for people without internet.
+
+1. Raise `version` in its `plugin.json`, and say what is new under that version in its
+   `CHANGELOG.md`. People read that before they change to it.
+2. Does it use something that the last released Flawtrail doesn't have? Then set
+   [`minFlawtrail`](PLUGIN-DEVELOPMENT.md#when-it-needs-a-newer-flawtrail) to the version that
+   has it, and publish it after that release.
+3. Merge it, and wait for the checks.
+4. On your own computer, with a clone of the list beside this repository:
+
+```sh
+git -C ../plugins pull
+pnpm plugins:publish ../plugins --key <where the signing key is>
+git -C ../plugins add -A && git -C ../plugins commit -m "Bug bounty 1.2.0" && git -C ../plugins push
+```
+
+The script builds every official plugin, lists the versions that aren't there yet, and
+signs the list. A version that is listed already never changes. If its code did, the
+script says so: raise its version.
+
+- **The signature is good for 90 days.** Run the script again before then, also when nothing
+  is new: with `--key` it signs the list anew. A check in that repository fails when there
+  are fewer than 45 days left, so GitHub writes to you.
+- **The key never goes on a server, in a repository or in GitHub's secrets.** Whoever has it
+  decides what every Flawtrail is offered. Keep a copy in a password manager.
+- **Is a version harmful?** `pnpm plugin catalog withdraw ../plugins/catalog.json <id> <version> --reason "…"`,
+  then run the script with `--key` and push. It stops in every Flawtrail that reads the list.
+- **To change the key**, put the new public key beside the old one in `PUBLIC_CATALOG`
+  (`packages/plugin-kit/src/catalog.ts`) and release that. Sign with the new one only when
+  few people run anything older: an older Flawtrail refuses the list from then on. If the
+  key got into the wrong hands, don't wait.
+
 ## Once, before the first release
 
 - **Make the images public.** GitHub keeps new ones private: under *Packages*, open

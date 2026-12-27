@@ -21,7 +21,7 @@ const reaches = computed(() => page.value!.hosts.map((h) => (h.startsWith("{") ?
       <ul v-if="page.asks.length" class="mt-2 list-disc pl-5 text-body text-ink-2 marker:text-line-strong"><li v-for="a in page.asks" :key="a">{{ a }}</li></ul>
       <p v-else class="mt-2 text-body text-ink-2">Nothing. It can't read any of your data.</p>
       <p class="mt-3 text-body text-ink-2">{{ reaches.length ? `It may reach ${reaches.join(", ")}, and nothing else outside.` : "It can't reach anything outside." }}</p>
-      <p class="mt-3 text-sm text-muted">Version {{ page.version }} comes with {{ SITE.name }}. Install it under Settings, Plugins. Its code is open, under the MIT licence: <a :href="page.source" class="site-link">read it on GitHub</a>.</p>
+      <p class="mt-3 text-sm text-muted">Version {{ page.version }} comes with {{ SITE.name }}. Install it under Settings, Plugins, where newer versions show up too. Its code is open, under the MIT licence: <a :href="page.source" class="site-link">read it on GitHub</a>.</p>
     </section>
     <DocEnd :file="page.file" />
   </DocPage>

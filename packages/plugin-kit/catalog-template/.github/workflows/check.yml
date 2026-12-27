@@ -6,6 +6,8 @@ on:
   pull_request:
   push:
     branches: [main]
+  # A signature runs out after 90 days. This fails when there are 45 left, so GitHub writes to you.
+  schedule: [{ cron: "23 5 * * 1" }]
 permissions:
   contents: read
 jobs:
@@ -20,7 +22,7 @@ jobs:
           path: catalogue
           fetch-depth: 0
           persist-credentials: false
-      # Set both: the repository Flawtrail is developed in, and a commit you have looked at.
+      # Set the public key further down, and here a commit of Flawtrail that you have looked at.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: flawtrail/flawtrail
@@ -38,6 +40,11 @@ jobs:
           before=()
           if git show "$BASE:catalog.json" > "$RUNNER_TEMP/before.json" 2>/dev/null; then before=(--before "$RUNNER_TEMP/before.json"); fi
           node ../flawtrail/packages/plugin-kit/src/cli.ts catalog verify catalog.json "${before[@]}"
+      # Not in a pull request: only the keeper can sign, after merging it.
+      - name: Look at the signature
+        if: github.event_name != 'pull_request'
+        working-directory: catalogue
+        run: node ../flawtrail/packages/plugin-kit/src/cli.ts catalog verify catalog.json --signed-by "PUBLIC KEY" --good-for 45
       - name: Draw every theme, and say what is in it
         working-directory: flawtrail
         run: |

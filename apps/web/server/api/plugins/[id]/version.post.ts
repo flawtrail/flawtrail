@@ -14,7 +14,7 @@ export default defineEventHandler(async (event) => {
   if (!p || !v) notFound("That version");
   const pkg = openVersion(v);
   if (!pkg) throw createError({ statusCode: 409, statusMessage: fileProblem(v) });
-  const reason = await withdrawnReason(v.sha256);
+  const reason = await withdrawnReason({ ...v, id });
   if (reason) throw createError({ statusCode: 409, statusMessage: `That version was withdrawn: ${reason}`.slice(0, 300) });
   assertApproved(pkg.manifest, b.approved);
   const { plugin, before, missing } = await installPlugin({ text: v.file, sha256: v.sha256, package: pkg, source: v.source as PluginSource, repository: v.repository, trust: v.trust as InstalledTrust }, user.id);

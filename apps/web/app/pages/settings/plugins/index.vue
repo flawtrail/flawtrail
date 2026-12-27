@@ -8,7 +8,8 @@ useHead({ title: "Plugins" });
 const route = useRoute();
 const { data, refresh } = await useFetch<PluginList>("/api/plugins");
 const { load: loadUi } = usePlugins();
-const reload = () => Promise.all([refresh(), loadUi(true)]);
+const { refresh: refreshCount } = usePluginUpdates();
+const reload = () => Promise.all([refresh(), refreshCount(), loadUi(true)]);
 
 const tab = computed({ get: () => (route.query.tab === "browse" || route.query.tab === "sources" ? route.query.tab : "installed"), set: (v) => void navigateTo({ query: v === "installed" ? {} : { tab: v } }, { replace: true }) });
 const installed = computed(() => data.value?.installed ?? []);
@@ -31,16 +32,16 @@ const offers = computed(() => {
 const checked = computed(() => offers.value.filter((a) => !a.repository));
 const untrusted = computed(() => offers.value.filter((a) => a.repository));
 /** Somewhere Flawtrail asks for new versions. What is in the folder is always current. */
-const canRefresh = computed(() => data.value!.catalog.configured || (policy.value.repositories && data.value!.repositories.length > 0));
+const canRefresh = computed(() => data.value!.catalog.on || (policy.value.repositories && data.value!.repositories.length > 0));
 const refreshing = ref(false);
 async function lookAgain() {
   refreshing.value = true;
   try {
     await api("/api/plugins/refresh", { method: "POST" });
-    await refresh();
+    await Promise.all([refresh(), refreshCount()]);
     const failed = [data.value!.catalog.error && "the signed list", ...(policy.value.repositories ? data.value!.repositories.filter((r) => r.error).map((r) => shortAddress(r.url)) : [])].filter(Boolean);
     if (failed.length) toast.error("Not everything could be read", { description: `See Sources for ${failed.slice(0, 3).join(", ")}.` });
-    else toast.success("Everything is up to date");
+    else toast.success(updates.value ? `${plural(updates.value, "plugin")} ${updates.value === 1 ? "has" : "have"} a newer version` : "Everything is up to date");
   } finally {
     refreshing.value = false;
   }
@@ -132,7 +133,7 @@ async function setAll(enabled: boolean) {
             <th>Plugin</th>
             <th class="hidden w-32 @[40rem]/page:table-cell">Trust</th>
             <th class="hidden w-36 @[31rem]/page:table-cell">State</th>
-            <th class="hidden w-28 @[52rem]/page:table-cell"><span class="sr-only">Update</span></th>
+            <th class="hidden w-28 @[46rem]/page:table-cell"><span class="sr-only">Update</span></th>
             <th class="w-16 text-right">On</th>
           </tr>
         </thead>
@@ -144,13 +145,17 @@ async function setAll(enabled: boolean) {
                 <div class="min-w-0">
                   <p class="truncate font-medium text-ink">{{ p.name }}</p>
                   <p :class="['truncate text-xs', p.repository ? 'text-danger' : 'text-muted']">{{ [p.version, p.repository ? `untrusted, from ${shortAddress(p.repository)}` : p.publisher].filter(Boolean).join(", ") }}</p>
-                  <StatusMark :tone="pluginState(p, !policy.enabled).tone" :label="pluginState(p, !policy.enabled).label" size="xs" class="mt-1 @[31rem]/page:hidden" />
+                  <p v-if="p.waiting" class="text-xs text-muted">{{ p.waiting.version }} needs Flawtrail {{ p.waiting.needs }}</p>
+                  <div :class="['mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-2', p.update ? '@[46rem]/page:hidden' : '@[31rem]/page:hidden']">
+                    <StatusMark :tone="pluginState(p, !policy.enabled).tone" :label="pluginState(p, !policy.enabled).label" size="xs" class="@[31rem]/page:hidden" />
+                    <Button v-if="p.update" size="sm" variant="secondary" @click.stop="update(p)">Get {{ p.update.version }}</Button>
+                  </div>
                 </div>
               </div>
             </td>
             <td class="hidden @[40rem]/page:table-cell"><PluginTrust :trust="p.trust" /></td>
             <td class="hidden @[31rem]/page:table-cell"><StatusMark :tone="pluginState(p, !policy.enabled).tone" :label="pluginState(p, !policy.enabled).label" :title="p.stopped || undefined" /></td>
-            <td class="hidden text-right @[52rem]/page:table-cell" @click.stop><Button v-if="p.update" size="sm" variant="secondary" @click="update(p)">Get {{ p.update.version }}</Button></td>
+            <td class="hidden text-right @[46rem]/page:table-cell" @click.stop><Button v-if="p.update" size="sm" variant="secondary" @click="update(p)">Get {{ p.update.version }}</Button></td>
             <td class="text-right" @click.stop><Switch :model-value="p.enabled" :disabled="!!p.missing.length" :aria-label="`${p.name} on`" class="justify-end" @update:model-value="(v: boolean) => setEnabled(p, v)" /></td>
           </tr>
         </tbody>

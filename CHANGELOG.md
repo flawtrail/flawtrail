@@ -4,6 +4,20 @@ What changes for people who use or run Flawtrail. Versions follow
 [semantic versioning](https://semver.org); until 1.0, a new minor version can
 need something from you, and says so here.
 
+## Unreleased
+
+- **New versions of plugins come without a new Flawtrail.** They are on a
+  [signed list](https://github.com/flawtrail/plugins), with plugins and report themes that other
+  people share. A number beside *Settings* says when one of yours has a newer version, and
+  you get it when you want: nothing updates by itself.
+- Flawtrail reads that list from GitHub every six hours, from this version on. It sends nothing
+  about your installation. Turn it off under *Settings → Plugins → Sources*, or with
+  `PLUGIN_CATALOG_URL=off`. [How it works](docs/PLUGINS.md#the-signed-list).
+- A plugin can say which Flawtrail it needs. If yours is too old for its newest version, you
+  read that, keep the one you have, and get the newest one that works.
+- You can update a plugin from its own page and on a phone, and read what is new before you do.
+- For plugins: `minFlawtrail` in `plugin.json`.
+
 ## 0.1.0-beta.10
 
 - **Groups.** *Settings → Groups* puts people together, such as the developers of a system. A group

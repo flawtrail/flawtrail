@@ -179,7 +179,7 @@ reporting.
 - **Sharing a theme:** Settings → Report themes → a theme → ⋯ → *Share this
   theme*. The pages show Fjellvakt Security, an invented company, instead of
   yours. *Browse* shows the built-in themes, and those of others when
-  `PLUGIN_CATALOG_URL` is set.
+  Settings → Plugins → Sources looks for them.
 - **Command palette:** `Ctrl+K`, or `Cmd+K` on a Mac.
 
 ### Importing findings (Jonas or Aisha, in PT-26-016)

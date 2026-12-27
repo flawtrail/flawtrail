@@ -6,12 +6,14 @@ the permission to install plugins. To write one, see
 [PLUGIN-DEVELOPMENT.md](PLUGIN-DEVELOPMENT.md).
 
 Flawtrail works without any. Nothing is installed from the start, and nothing
-installs or updates itself.
+installs or updates itself. New versions of plugins come without a new version of
+Flawtrail: you see that one is there, and get it when you want.
 
 ## The official ones
 
-They come with Flawtrail, so they can be installed without a catalogue or the
-internet. Each has a page of its own on how to set it up.
+They come with Flawtrail, so they can be installed without the internet, and newer
+versions of them are on [the signed list](#the-signed-list). Each has a page of its own
+on how to set it up.
 
 | Plugin | What it does | Contacts |
 |---|---|---|
@@ -39,9 +41,16 @@ internet. Each has a page of its own on how to set it up.
 3. **Allow and install.** If it needs settings, such as an address and a token,
    it stays off until they are filled in.
 
-When a newer version is there, **Get …** shows the same page again. What the
-new version asks for on top is marked as new. The last ten versions you used
-are kept, so you can go back.
+## New versions
+
+A number beside **Settings** and **Plugins** says how many of your plugins have a newer
+version. **Get …** shows what is new and the same page again. What the new version
+asks for on top is marked as new. The last ten versions you used are kept, so you can
+go back.
+
+Sometimes a version uses something that your Flawtrail doesn't have yet. Then it says
+*1.4.0 needs Flawtrail 0.3.0*, and the version you have keeps working. You get the
+newest one that works, and the rest after you [update Flawtrail](OPERATIONS.md#update).
 
 ## Trust
 
@@ -71,10 +80,28 @@ from.
 | Source | Set up by | Trust |
 |---|---|---|
 | With Flawtrail | Nobody, they are always there | Official |
-| The signed list | The operator, `PLUGIN_CATALOG_URL` | As the list says |
+| [The signed list](#the-signed-list) | Nobody, it is on from the start | As the list says |
 | Your own folder | The operator, `PLUGIN_FOLDER` | From a file |
 | A single file | An administrator, **Install from a file** | From a file |
 | Untrusted git repositories | An administrator, **Add repository** | Untrusted |
+
+### The signed list
+
+[flawtrail/plugins](https://github.com/flawtrail/plugins) has the newer versions of the
+official plugins, and the plugins and [report themes](THEMES.md) that other people share.
+Flawtrail reads the list from there every six hours, and again when you press **Check for
+new versions**.
+
+- It sends nothing about you: not who asks, which plugins you have or which version you
+  run. As with every request, GitHub sees the address it comes from.
+- The list has a signature that is checked every time, and Flawtrail only runs a file
+  that is exactly the one on the list.
+- A version that turned out to be harmful is withdrawn there, and stops by itself in
+  every Flawtrail that reads the list.
+
+To turn it off, switch **Look for new versions** off under **Sources**. You keep what you
+have, and the plugins that come with Flawtrail can still be installed. Whoever runs the
+server can turn it off for good, or choose [another list](#for-operators).
 
 ### Your own folder
 
@@ -160,7 +187,7 @@ that anything happened in it.
   version its page names. The settings stay. Tokens and passwords have to be
   filled in again, because Flawtrail can't tell any more where they were meant to
   go.
-- When a version turns out to be harmful, the catalogue withdraws it. Flawtrail
+- When a version turns out to be harmful, the signed list withdraws it. Flawtrail
   then stops that version by itself and says why.
 - **Remove** deletes the plugin's settings, secrets and stored data. Comments,
   notes, findings and delivered reports stay.
@@ -182,12 +209,13 @@ works, but plugins don't run.
 | `PLUGIN_HOST_CONCURRENCY` | How many plugins run at the same time (4) |
 | `PLUGIN_ALLOWED_HOSTS` | Systems on your own network that plugins may contact, such as `jira.internal,gitlab.internal:8443`. Each still has to be approved. |
 | `PLUGIN_FOLDER` | A folder with plugins of your own. A relative path starts at Flawtrail's folder. Compose mounts it read-only; there it has to start with `./` or `/`. |
-| `PLUGIN_CATALOG_URL` | A signed list of plugins and [report themes](THEMES.md) to add |
-| `PLUGIN_CATALOG_KEYS` | Public keys that may sign it (base64, separated by commas) |
+| `PLUGIN_CATALOG_URL` | `off` for no signed list at all, or the address of another one instead of the public list |
+| `PLUGIN_CATALOG_KEYS` | The public keys that may sign that other list (base64, separated by commas) |
 
-Without a catalogue, **Browse** shows the plugins that come with Flawtrail. For a
-network without internet, copy the catalogue's files to a server of your own
-and point `PLUGIN_CATALOG_URL` there. The signature still has to be right.
+The public list and its files come from `raw.githubusercontent.com`. For a network
+without internet, copy the repository to a server of your own, point `PLUGIN_CATALOG_URL`
+there and set `PLUGIN_CATALOG_KEYS` to the key in its README. The signature still has to be
+right, and a copy is good for as long as the signature is: 90 days at most.
 
 ## Running a catalogue
 

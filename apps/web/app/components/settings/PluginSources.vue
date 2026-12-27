@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Button, Checkbox, Dialog, ErrorText, Icon, TextField, toast } from "@flawtrail/ui";
+import { Button, Checkbox, Dialog, ErrorText, Icon, Switch, TextField, toast } from "@flawtrail/ui";
 
 // Where this organisation gets its plugins: with Flawtrail, from the signed list,
 // from the server's folder and from git repositories nobody checked.
@@ -8,6 +8,13 @@ const emit = defineEmits<{ changed: []; rules: [] }>();
 type Repository = PluginList["repositories"][number];
 
 const shipped = computed(() => props.data.available.filter((a) => a.versions.some((v) => v.source === "bundled")).length);
+
+// ── The list ──
+const readList = computed({ get: () => props.data.policy.catalog, set: (on) => void setList(on) });
+async function setList(catalog: boolean) {
+  await api("/api/plugins/policy", { method: "PATCH", body: { catalog } }).then(() => toast.success(catalog ? "The list is on" : "The list is off", { description: catalog ? undefined : "You keep what you have, and hear of no new versions." })).catch(() => undefined);
+  emit("changed");
+}
 
 // ── Add a repository ──
 const adding = ref(false);
@@ -65,9 +72,14 @@ async function remove() {
         <Icon name="shield-check" :size="18" class="mt-0.5 shrink-0 text-muted" />
         <div class="min-w-0 flex-1 [overflow-wrap:anywhere]">
           <h2 class="text-sm font-semibold text-ink">The signed list</h2>
-          <p v-if="data.catalog.configured" class="mt-0.5 text-sm text-ink-2">{{ data.catalog.name || "A list" }} from {{ data.catalog.host }}<template v-if="data.catalog.fetchedAt">, fetched {{ timeAgo(data.catalog.fetchedAt) }}</template>. Its signature is checked every time.</p>
-          <p v-else class="mt-0.5 text-sm text-muted">Not set up. Whoever runs this server can add one with PLUGIN_CATALOG_URL and PLUGIN_CATALOG_KEYS.</p>
-          <p v-if="data.catalog.error" class="mt-1 text-sm text-danger">{{ data.catalog.error }}</p>
+          <p class="mt-0.5 text-sm text-ink-2">
+            <template v-if="data.catalog.missing">{{ data.catalog.missing }}</template>
+            <template v-else-if="data.catalog.home">New versions of the plugins above, and what other people share. Everybody can <PluginLink :href="data.catalog.home">read it on GitHub</PluginLink>.</template>
+            <template v-else>{{ data.catalog.name || "A list" }} from {{ data.catalog.host }}, which whoever runs this server chose.</template>
+          </p>
+          <p v-if="data.catalog.on && data.catalog.fetchedAt" class="mt-0.5 text-xs text-muted">Read {{ timeAgo(data.catalog.fetchedAt) }}. Its signature is checked every time.</p>
+          <p v-if="data.catalog.on && data.catalog.error" class="mt-1 text-sm text-danger">{{ data.catalog.error }}</p>
+          <Switch v-if="!data.catalog.missing" v-model="readList" label="Look for new versions" :help="`Asks ${data.catalog.home ? 'GitHub' : data.catalog.host} every six hours, and stops a plugin that was withdrawn. Nothing about this installation is sent.`" class="mt-3 max-w-xl" />
         </div>
       </li>
       <li class="flex gap-3 py-4">
@@ -75,7 +87,7 @@ async function remove() {
         <div class="min-w-0 flex-1 [overflow-wrap:anywhere]">
           <h2 class="flex flex-wrap items-center gap-2 text-sm font-semibold text-ink">Your own folder <PluginTrust v-if="data.folder" trust="private" /></h2>
           <template v-if="data.folder">
-            <p class="mt-0.5 text-sm text-ink-2">{{ plural(data.folder.plugins, "plugin") }} in <code class="rounded-xs bg-sunken px-1 py-px font-mono text-xs">{{ data.folder.path }}</code> on this server. New files show up by themselves.</p>
+            <p class="mt-0.5 text-sm text-ink-2">{{ plural(data.folder.plugins, "plugin") }} in <code class="rounded-xs bg-sunken px-1 py-px font-mono text-xs">{{ data.folder.path }}</code> on this server. New files show up automatically.</p>
             <p v-if="!data.policy.files" class="mt-1 text-sm text-warning">They can't be installed until you <button type="button" class="font-medium underline underline-offset-2" @click="emit('rules')">allow your own plugins</button>.</p>
             <ul v-if="data.folder.problems.length" class="mt-1 flex flex-col gap-0.5 text-sm text-danger"><li v-for="x in data.folder.problems" :key="x">{{ x }}</li></ul>
           </template>

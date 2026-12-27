@@ -19,6 +19,7 @@ const { dark, mode, choose } = useAppearance();
 const { counts, recent, load: loadWaiting } = useWaiting();
 const { plugins, views: pluginViews } = usePlugins();
 const { counts: pluginCounts, load: loadPluginCounts } = usePluginCounts();
+const { count: pluginUpdates, label: pluginUpdatesLabel } = usePluginUpdates();
 const { any: anyCustomer } = useCustomers();
 const { offered: offersAway, show: showAway } = useTimeAway();
 
@@ -62,7 +63,7 @@ const screens = computed<NavItem[]>(() => pluginViews("sidebar").map(({ plugin, 
 const org = computed<NavItem[]>(() => [
   ...(can("insights.view") ? [{ to: "/insights", label: "Insights", icon: "chart-column" }] : []),
   ...(can("audit.view") ? [{ to: "/activity", label: "Audit log", icon: "activity" }] : []),
-  { to: "/settings", label: "Settings", icon: "settings" },
+  { to: "/settings", label: "Settings", icon: "settings", count: pluginUpdates.value, countLabel: pluginUpdatesLabel.value },
 ]);
 
 function active(to: string, exact = false) {

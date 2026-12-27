@@ -246,7 +246,7 @@ export async function changePlugin(p: Installed, change: PluginChange): Promise<
   const missing = missingSettings(m, settings, Object.keys(secrets));
   if (change.enabled) {
     if (missing.length) throw http(409, `Fill in ${missing.join(", ")} first.`);
-    const reason = await withdrawnReason(p.version!.sha256);
+    const reason = await withdrawnReason({ ...p.version!, id: p.id });
     if (reason) throw http(409, `This version was withdrawn: ${reason}`);
   }
   const enabled = change.enabled ?? (p.enabled && !missing.length);

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Button, Dialog, Notice, StatusMark, Switch, toast } from "@flawtrail/ui";
+import { Button, Dialog, Icon, Notice, StatusMark, Switch, toast } from "@flawtrail/ui";
 
 // One installed plugin: its settings, what it may do, what it did lately and
 // its versions.
@@ -11,8 +11,10 @@ if (error.value) throw createError({ statusCode: error.value.statusCode ?? 404, 
 const p = computed(() => data.value!);
 useHead(() => ({ title: `${p.value.name} · Plugins` }));
 const { load: loadUi } = usePlugins();
-const reload = () => Promise.all([refresh(), loadUi(true)]);
+const { refresh: refreshCount } = usePluginUpdates();
+const reload = () => Promise.all([refresh(), refreshCount(), loadUi(true)]);
 const state = computed(() => pluginState(p.value));
+const { version: flawtrail } = useRuntimeConfig().public;
 
 async function setEnabled(enabled: boolean) {
   await api(`/api/plugins/${p.value.id}`, { method: "PATCH", body: { enabled } }).then(() => toast.success(`${p.value.name} is ${enabled ? "on" : "off"}`)).catch(() => undefined);
@@ -100,9 +102,29 @@ async function remove() {
       {{ p.stopped || `Fill in ${p.missing.join(", ")} to turn it on.` }}
       <template v-if="p.stopped && p.update">
         <!-- Without the old file nobody can tell where its secrets were meant to go, so those aren't kept. -->
-        <NuxtLink :to="{ path: '/settings/plugins', query: { get: p.id } }" class="font-medium text-accent hover:underline">Install version {{ p.update.version }}</NuxtLink>{{ p.about ? "." : ". Its settings stay, but its tokens and other secrets have to be filled in again." }}
+        <NuxtLink :to="`/settings/plugins?get=${p.id}`" class="font-medium text-accent hover:underline">Install version {{ p.update.version }}</NuxtLink>{{ p.about ? "." : ". Its settings stay, but its tokens and other secrets have to be filled in again." }}
       </template>
     </Notice>
+
+    <section v-if="(p.update && !p.stopped) || p.waiting" class="sk-card mb-5 divide-y divide-line px-5" aria-label="Newer versions">
+      <div v-if="p.update && !p.stopped" class="flex flex-wrap items-center gap-x-4 gap-y-3 py-4">
+        <div class="flex min-w-0 flex-1 basis-64 gap-3">
+          <Icon name="circle-arrow-up" :size="18" class="mt-px shrink-0 text-accent" />
+          <div class="min-w-0">
+            <h2 class="text-sm font-semibold text-ink">Version {{ p.update.version }} is out</h2>
+            <PluginNews :notes="p.update.notes || 'Its maker doesn\'t say what is new.'" class="mt-1 max-w-3xl" />
+          </div>
+        </div>
+        <LinkButton :to="`/settings/plugins?get=${p.id}`" variant="primary" size="sm">Get {{ p.update.version }}</LinkButton>
+      </div>
+      <div v-if="p.waiting" class="flex gap-3 py-4">
+        <Icon name="hourglass" :size="18" class="mt-px shrink-0 text-muted" />
+        <div class="min-w-0">
+          <h2 class="text-sm font-semibold text-ink">Version {{ p.waiting.version }} needs Flawtrail {{ p.waiting.needs }}</h2>
+          <p class="mt-0.5 text-sm text-ink-2">You run {{ flawtrail }}. The version you have keeps working until Flawtrail is updated.</p>
+        </div>
+      </div>
+    </section>
 
     <PluginUntrusted v-if="p.repository" title="Untrusted: nobody checked this plugin" class="mb-5">
       <p>It comes from <strong class="font-semibold text-ink">{{ shortAddress(p.repository) }}</strong>. Whoever controls that repository decides what each new version does, and you get one only when you allow it. Turn the plugin off if you no longer know who that is.</p>

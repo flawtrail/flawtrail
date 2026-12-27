@@ -85,7 +85,10 @@ async function install() {
       <Notice v-else-if="about.trust === 'unreviewed'">No person has read this version, it only passed the automatic checks.</Notice>
       <Notice v-if="asksMore" icon="shield-alert">This version asks for more than version {{ about.replaces }} did. What is new is marked below.</Notice>
       <p v-else-if="update" class="text-sm text-muted">You have version {{ about.replaces }}. This one asks for nothing new.</p>
-      <div v-if="props.notes" class="rounded-md bg-sunken px-3 py-2 text-sm whitespace-pre-line text-ink-2">{{ props.notes }}</div>
+      <section v-if="update && props.notes" class="rounded-md bg-sunken px-4 py-3" aria-labelledby="plugin-news">
+        <h3 id="plugin-news" class="mb-1 text-sm font-semibold text-ink">What is new</h3>
+        <PluginNews :notes="props.notes" />
+      </section>
       <div :class="['grid gap-6', about.readme.trim() && 'lg:grid-cols-[minmax(0,1fr)_20rem]']">
         <div class="flex min-w-0 flex-col gap-5 lg:order-last">
           <PluginAbout :about="about" :fresh="update ? about.fresh : null" />

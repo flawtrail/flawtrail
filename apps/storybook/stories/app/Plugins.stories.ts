@@ -20,6 +20,11 @@ export const PluginTrust = show(`<div class="flex flex-wrap gap-2"><PluginTrust 
 
 export const PluginUntrusted = show(`<div class="max-w-xl"><PluginUntrusted title="Untrusted: nobody checked this plugin"><p>It comes from <strong class="font-semibold text-ink">git.nordlys-energi.example/tools/scanner</strong>. Whoever controls that repository decides what it does.</p><Checkbox label="I know who runs this repository, and I trust them with this" /></PluginUntrusted></div>`);
 
+/** What is new in a version, as its maker wrote it: sentences, points, or both. */
+export const PluginNews = show(`<div class="grid max-w-xl gap-6"><PluginNews v-for="notes in news" :key="notes" :notes="notes" /></div>`, () => ({
+  news: ["- Tickets keep their priority when the severity changes.\n- Works with projects that ask for a component.", "The address can end with a slash.\n\n- Labels with spaces are written with dashes."],
+}));
+
 export const PluginCard = show(
   `<ul class="grid max-w-4xl gap-4 sm:grid-cols-3"><PluginCard v-for="p in plugins" :key="p.id" :plugin="p" /></ul>`,
   () => ({

@@ -51,11 +51,11 @@ usePage({
     <p>For the agreement itself we keep the name, email address and phone number of the people we talk to there, and how many testers there were each month. That is what the bill is made from.</p>
 
     <h2 id="yours">Your own installation</h2>
-    <p>If you run {{ SITE.name }} yourself, nothing in it comes to us. While an administrator has the settings open, it asks GitHub whether there is a newer version. Usually that is twice a day, and it doesn't say who asks. You can turn that off.</p>
+    <p>If you run {{ SITE.name }} yourself, nothing in it comes to us. While an administrator has the settings open, it asks GitHub whether there is a newer version. Usually that is twice a day. Every six hours it also reads the list of plugins from GitHub, to see whether there are newer versions. Neither says who asks, which version you run or which plugins you have, but GitHub sees the IP address the question comes from. You can turn both off.</p>
 
     <h2 id="rights">What you can ask for</h2>
     <p>You can ask us what we have about you, get a copy, have it corrected or deleted, and object to how we use it. Write to <a :href="writeTo('Privacy')">{{ SITE.mail }}</a>. You get an answer within a month, usually sooner.</p>
     <p>If you think that we do this wrong, you can complain to <a href="https://www.datatilsynet.no/en/">Datatilsynet</a>, the data protection authority in Norway, or to the one where you live.</p>
-    <p class="text-muted">Last changed on 25 December 2026.</p>
+    <p class="text-muted">Last changed on 27 December 2026.</p>
   </PlainPage>
 </template>

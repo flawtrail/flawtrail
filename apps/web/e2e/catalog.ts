@@ -2,8 +2,8 @@ import { createHash, createPrivateKey, createPublicKey } from "node:crypto";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { join } from "node:path";
-import { CATALOG_FORMAT, signCatalog, type CatalogThemeVersion } from "@flawtrail/plugin-kit/catalog";
-import { readTheme } from "@flawtrail/plugin-kit/theme";
+import { parseCatalog, signCatalog, type Trust } from "@flawtrail/plugin-kit/catalog";
+import { emptyCatalog, listFile, nextIssue } from "@flawtrail/plugin-kit/listing";
 
 // A signed list of our own, on this machine. The app under test reads it when
 // it is started with
@@ -22,25 +22,24 @@ const seed = createHash("sha256").update("a key for tests only").digest();
 const key = createPrivateKey({ key: Buffer.concat([Buffer.from("302e020100300506032b657004220420", "hex"), seed]), format: "der", type: "pkcs8" });
 
 export interface Listed {
-  /** The theme's file. */
+  /** The file of the plugin or the theme. */
   text: string;
-  trust?: CatalogThemeVersion["trust"];
+  trust?: Trust;
   notes?: string;
   withdrawn?: string;
 }
-/** Puts these on the list, and nothing else. Versions of one theme go newest first. */
-export function publish(themes: Listed[]): void {
+/** Puts these on the list, and nothing else. */
+export function publish(files: Listed[]): void {
   mkdirSync(FOLDER, { recursive: true });
-  const now = new Date().toISOString();
-  const entries = new Map<string, object & { versions: object[] }>();
-  for (const { text, trust = "reviewed", notes = "", withdrawn } of themes) {
-    const { theme: t, hash } = readTheme(text);
-    const file = `${t.id}-${t.version}.report-theme.json`;
+  // Newer than every list before it, also those of an earlier run.
+  const c = { ...emptyCatalog("Test list"), sequence: Math.floor(Date.now() / 1000) };
+  for (const [i, { text, trust = "reviewed", notes, withdrawn }] of files.entries()) {
+    const file = `file-${i}.json`;
     writeFileSync(join(FOLDER, file), text);
-    if (!entries.has(t.id)) entries.set(t.id, { id: t.id, name: t.name, description: t.description, publisher: t.publisher, license: t.license, source: t.source ?? "", versions: [] });
-    entries.get(t.id)!.versions.push({ version: t.version, sha256: hash, size: Buffer.byteLength(text), file, trust, published: now, notes, ...(withdrawn && { withdrawn: { at: now, reason: withdrawn } }) });
+    const { id, version } = listFile(c, text, { file, trust, notes });
+    if (withdrawn) [...c.plugins, ...c.themes].find((x) => x.id === id)!.versions.find((v) => v.version === version)!.withdrawn = { at: new Date().toISOString(), reason: withdrawn };
   }
-  const list = JSON.stringify({ format: CATALOG_FORMAT, name: "Test list", sequence: Math.floor(Date.now() / 1000), issued: now, expires: new Date(Date.now() + 86_400_000).toISOString(), themes: [...entries.values()] });
+  const list = nextIssue(parseCatalog(JSON.stringify(c)), 1);
   writeFileSync(join(FOLDER, "catalog.json"), list);
   writeFileSync(join(FOLDER, "catalog.json.sig"), signCatalog(list, key.export({ type: "pkcs8", format: "pem" }).toString()));
 }

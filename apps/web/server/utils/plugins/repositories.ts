@@ -1,6 +1,7 @@
 import { OutboundError, type PluginRepository } from "@flawtrail/db";
 import { MAX_PACKAGE_BYTES, PACKAGE_ENDING, PackageError, readPackage } from "@flawtrail/plugin-kit/package";
 import type { PluginManifest } from "@flawtrail/plugin-kit";
+import { flawtrailVersion } from "./version";
 import { GitError, readRepository, readRepositoryFile, repositoryAddress } from "./git";
 
 // Plugins from git repositories an administrator added. Nobody checks these,
@@ -36,7 +37,7 @@ async function look(url: string) {
   for (const f of files) {
     try {
       if (f.data.length > MAX_PACKAGE_BYTES) throw new PackageError(`A plugin can be at most ${MAX_PACKAGE_BYTES / 1024 / 1024} MB.`);
-      const { package: { manifest: m, iconSvg }, hash } = readPackage(f.data.toString("utf8"));
+      const { package: { manifest: m, iconSvg }, hash } = readPackage(f.data.toString("utf8"), flawtrailVersion());
       plugins.push({ path: f.path, id: f.id, sha256: hash, manifest: { id: m.id, name: m.name, version: m.version, description: m.description, publisher: m.publisher, icon: m.icon, category: m.category, license: m.license, homepage: m.homepage, source: m.source }, iconSvg });
     } catch (e) {
       if (!(e instanceof PackageError)) throw e;

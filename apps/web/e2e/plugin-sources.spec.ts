@@ -197,7 +197,7 @@ test("an untrusted repository says so at every step", async ({ page, isMobile })
     git.commit("tour", { "plugins/tour.flawtrail-plugin.json": await tour(page, "1.1.0") });
     await page.goto("/settings/plugins?tab=sources");
     await page.getByRole("button", { name: "Check for new versions" }).click();
-    await expect(page.getByText("Everything is up to date")).toBeVisible();
+    await expect(page.getByText("1 plugin has a newer version")).toBeVisible();
     const now = (await list()).installed.find((p: { id: string }) => p.id === "e2e-tour");
     expect([now.version, now.update.version, now.repository, now.trust]).toEqual(["1.0.0", "1.1.0", url, "untrusted"]);
 

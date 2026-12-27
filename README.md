@@ -271,7 +271,8 @@ that want it in code (see `.env.example`):
 | Email: the mail server, the sender, and whether an email names findings | Settings → Email; needs `NUXT_PUBLIC_ORIGIN` |
 | What each person gets email about | Settings → Notifications, for everyone |
 | Webhooks to chat, SIEM or ticketing | Settings → Webhooks ([guide](docs/WEBHOOKS.md)); `WEBHOOK_ALLOWED_HOSTS` for receivers on your own network |
-| Plugins, what each may do, and which ones may be installed | Settings → Plugins ([guide](docs/PLUGINS.md)); `PLUGIN_ALLOWED_HOSTS` for systems on your own network, `PLUGIN_FOLDER` for plugins of your own, `PLUGIN_CATALOG_URL` and `PLUGIN_CATALOG_KEYS` for a signed list of plugins and report themes |
+| Plugins, what each may do, and which ones may be installed | Settings → Plugins ([guide](docs/PLUGINS.md)); `PLUGIN_ALLOWED_HOSTS` for systems on your own network, `PLUGIN_FOLDER` for plugins of your own |
+| Whether it looks for new versions of plugins, and for plugins and report themes that others share | Settings → Plugins → Sources; `PLUGIN_CATALOG_URL` and `PLUGIN_CATALOG_KEYS` for a [list of your own](docs/PLUGINS.md#running-a-catalogue) |
 | The link to the source code under "About Flawtrail" | `NUXT_PUBLIC_SOURCE_URL`. Set it when you run a version you have changed: the [licence](#licence) asks for it. |
 | Spelling and grammar checks in the editors | `LANGUAGETOOL_URL`: a LanguageTool server you run. English only: LanguageTool has no Norwegian, so those texts use the browser's spell checker. Each person can turn it off under "More actions" on a finding or report. |
 

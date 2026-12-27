@@ -95,6 +95,8 @@ most 200 web requests, and each answer can be 5 MB. A stored value can be
   `intelligence`, `tools` or `other`.
 - Ids of everything else (buttons, settings, screens) start with a small
   letter and have only letters and digits: `createTicket`.
+- `minFlawtrail`: the oldest Flawtrail it works in, such as `"0.3.0"`. Leave it out
+  until you need it, and [raise it](#when-it-needs-a-newer-flawtrail) when you do.
 - `license`: any you like. The kit is under the MIT licence, so it doesn't
   decide the licence of your plugin.
 - `icon`: the name of a [Lucide](https://lucide.dev) icon that Flawtrail carries.
@@ -105,6 +107,24 @@ most 200 web requests, and each answer can be 5 MB. A stored value can be
 An administrator approves exactly what is in this file. The code can't go
 beyond it, and an update that asks for more needs a new approval. Ask for as
 little as you can: people read it.
+
+### When it needs a newer Flawtrail
+
+People get new versions of a plugin without a new Flawtrail, so yours can reach a
+Flawtrail that is older than the one you tried it in. When it uses something new, such as
+a permission, a kind of panel, a field in `plugin.json` or a method on `flawtrail`, say
+since when that is there:
+
+```json
+"minFlawtrail": "0.3.0"
+```
+
+The [changelog](../CHANGELOG.md) says which version brought what. A trial version counts as
+older than the finished one: `0.3.0-beta.2` comes before `0.3.0`. Somebody with an older
+Flawtrail reads *1.4.0 needs Flawtrail 0.3.0*, keeps the version they have, and is offered
+the newest one that does work. Without the line, they would install it and see it fail.
+
+The line itself is new in 0.1.0-beta.11. Older versions don't know it and refuse the file.
 
 ### An icon of its own
 
@@ -748,5 +768,7 @@ but not minified, so reviewers can read it. There are three ways to hand it on:
   anything, so the source alone isn't enough. It takes up to 30 plugins from
   one repository. Whoever adds your repository sees it marked as untrusted,
   whatever the README says.
-- **A catalogue.** A maintainer reads each version, and the list is signed. How
-  that works is in [PLUGINS.md](PLUGINS.md#running-a-catalogue).
+- **The signed list.** A maintainer reads each version, and every Flawtrail that looks for
+  new versions offers it. Open a pull request in
+  [flawtrail/plugins](https://github.com/flawtrail/plugins); its README says how. You can also
+  [run a list of your own](PLUGINS.md#running-a-catalogue).

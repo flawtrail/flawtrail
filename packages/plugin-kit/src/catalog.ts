@@ -1,7 +1,7 @@
 import { createHash, createPrivateKey, createPublicKey, generateKeyPairSync, sign, verify, type KeyObject } from "node:crypto";
 import { z } from "zod";
 import { iconProblem } from "./icon.ts";
-import { explainIssue, PLUGIN_ID } from "./manifest.ts";
+import { explainIssue, PLUGIN_ID, versionSchema } from "./manifest.ts";
 import { PackageError, readPackage } from "./package.ts";
 import { readTheme, THEME_ENDING } from "./theme.ts";
 
@@ -12,6 +12,18 @@ import { readTheme, THEME_ENDING } from "./theme.ts";
 
 export const CATALOG_FORMAT = "flawtrail-catalog/1";
 export const MAX_CATALOG_BYTES = 5 * 1024 * 1024;
+
+/**
+ * The list that every Flawtrail reads unless somebody chose another one, or
+ * none. Whoever has the secret half of a key here decides what all of them are
+ * offered, so a key only changes in a release (docs/RELEASING.md).
+ */
+export const PUBLIC_CATALOG = {
+  url: "https://raw.githubusercontent.com/flawtrail/plugins/main/catalog.json",
+  /** Where people can look at it. */
+  home: "https://github.com/flawtrail/plugins",
+  keys: ["MCowBQYDK2VwAyEAFX1J400G7DaKXNApSh07wICBjglIXdPom/ZMxinXre4="],
+};
 
 export { TRUST_LEVELS, trustInfo, type InstalledTrust, type Trust } from "./trust.ts";
 
@@ -33,6 +45,8 @@ const pluginRelease = release.extend({
   permissions: z.array(z.string().max(60)).max(40).default([]),
   hosts: z.array(z.string().max(300)).max(40).default([]),
   api: z.number().int(),
+  /** The oldest Flawtrail it works in. An older one says so, and doesn't fetch the file. */
+  minFlawtrail: versionSchema.optional(),
 });
 const about = z.object({
   id: z.string().max(40).regex(PLUGIN_ID),
@@ -185,6 +199,7 @@ export function catalogProblems(c: Catalog, files: ReadonlyMap<string, string>, 
         if (file.id !== p.id || file.version !== v.version) problems.push(`${name}: the file is ${file.id} ${file.version}.`);
         if (Buffer.byteLength(text) !== v.size) problems.push(`${name}: the size is wrong.`);
         if (file.asks && "permissions" in v && !(same(file.asks.permissions, v.permissions) && same(file.asks.hosts, v.hosts))) problems.push(`${name}: the list shows other permissions or hosts than the file asks for.`);
+        if (file.asks && "api" in v && file.asks.minFlawtrail !== v.minFlawtrail) problems.push(`${name}: the list and the file don't say the same about which Flawtrail it needs.`);
       }
     }
     for (const p of before?.[kind] ?? []) {

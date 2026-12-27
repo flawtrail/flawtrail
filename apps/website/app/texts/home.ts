@@ -62,7 +62,7 @@ export const HOME_EN: HomeText = {
   },
   hosting: {
     title: "A list of your weak spots belongs on your own server",
-    text: "There is no account to make, and it sends nothing home about you. Until you connect it to something, all it asks the outside is whether GitHub has a newer version. You can turn that off too.",
+    text: "There is no account to make, and it sends nothing home about you. Until you connect it to something, all it asks the outside is whether GitHub has a newer version of it or of your plugins. You can turn that off too.",
     points: [
       { title: "Docker or Kubernetes", text: "One compose file or a Helm chart. It needs about 4 GB of memory, on Intel or ARM." },
       { title: "Encrypted", text: "Evidence and reports are encrypted before they are stored, on a disk or in S3. The nightly backups are too." },
@@ -124,7 +124,7 @@ export const HOME_NO: HomeText = {
   },
   hosting: {
     title: "En liste over svakhetene dine hører hjemme på din egen server",
-    text: "Du trenger ingen konto hos oss, og det sender ingenting hjem om deg. Til du kobler det til noe, spør det bare GitHub om det finnes en nyere versjon. Det kan du også slå av.",
+    text: "Du trenger ingen konto hos oss, og det sender ingenting hjem om deg. Til du kobler det til noe, spør det bare GitHub om det finnes en nyere versjon av det eller av pluginene dine. Det kan du også slå av.",
     points: [
       { title: "Docker eller Kubernetes", text: "Én compose-fil eller et Helm chart. Det trenger rundt 4 GB minne, på Intel eller ARM." },
       { title: "Kryptert", text: "Bevis og rapporter krypteres før de lagres, på en disk eller i S3. Det gjør også sikkerhetskopiene hver natt." },

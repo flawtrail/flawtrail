@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { CatalogError, catalogProblems, isExpired, newSigningKey, openCatalog, parseCatalog, signCatalog, unlistedThemes } from "../src/catalog.ts";
-import { compareVersions, everyMs, manifestSchema, type PluginManifestInput } from "../src/manifest.ts";
+import { compareVersions, everyMs, manifestSchema, worksIn, type PluginManifestInput } from "../src/manifest.ts";
 import { buildPlugin } from "../src/build.ts";
 import { hashOf, PackageError, readPackage, writePackage } from "../src/package.ts";
 import { hostAllowed, missingSettings, readSecret, readSettings, secretHosts, SettingError } from "../src/settings.ts";
@@ -27,6 +27,8 @@ describe("the manifest", () => {
     [{ version: "1.0" }, /1\.4\.0/],
     [{ permissions: ["admin"] }, /./],
     [{ unknown: true }, /./],
+    [{ minFlawtrail: "next" }, /./],
+    [{ id: "updates" }, /word Flawtrail uses/],
     [{ hosts: ["*"] }, /host like/],
     [{ hosts: ["localhost"] }, /host like/],
     [{ hosts: ["127.0.0.1"] }, /host like/],
@@ -160,6 +162,26 @@ describe("pictures in the README", () => {
   });
 });
 
+describe("the Flawtrail a plugin needs", () => {
+  const needs = (min: string) => writePackage({ manifest: { ...base, minFlawtrail: min }, server: "", views: {} });
+  it("counts trials of a version as older than the version", () => {
+    expect(worksIn("0.1.0-beta.10", undefined)).toBe(true);
+    expect(worksIn("0.1.0-beta.10", "0.1.0-beta.9")).toBe(true);
+    expect(worksIn("0.1.0-beta.10", "0.1.0-beta.11")).toBe(false);
+    expect(worksIn("0.1.0-beta.11", "0.1.0")).toBe(false);
+    expect(worksIn("0.2.0", "0.1.0")).toBe(true);
+  });
+  it("is said before anything else about a file that this one can't read", () => {
+    expect(readPackage(needs("0.2.0"), "0.2.0").package.manifest.minFlawtrail).toBe("0.2.0");
+    expect(() => readPackage(needs("0.2.0"), "0.1.0")).toThrow(/^Needs Flawtrail 0\.2\.0 or newer\.$/);
+    const later = JSON.stringify({ format: "flawtrail-plugin/2", manifest: { ...base, minFlawtrail: "0.2.0", something: "new" } });
+    expect(() => readPackage(later, "0.1.0")).toThrow(/^Needs Flawtrail 0\.2\.0 or newer\.$/);
+    expect(() => readPackage(later, "0.2.0")).toThrow(/plugin/);
+    // Nobody in particular is going to run it: a keeper checks files for every version.
+    expect(readPackage(needs("9.0.0")).package.manifest.id).toBe("tickets");
+  });
+});
+
 describe("the catalogue", () => {
   const catalog = (sequence = 5) =>
     JSON.stringify({ format: "flawtrail-catalog/1", name: "Flawtrail", sequence, issued: "2026-01-01T00:00:00Z", expires: "2027-01-01T00:00:00Z", plugins: [{ id: "tickets", name: "Tickets", description: "", publisher: "S", versions: [{ version: "1.0.0", sha256: "a".repeat(64), size: 10, file: "t.json", trust: "official", published: "2026-01-01T00:00:00Z", api: 1 }] }] });
@@ -203,6 +225,7 @@ describe("the catalogue", () => {
       ["changed contents", {}, new Map([["files/t.json", file({ description: "Other." })]]), /another SHA-256/],
       ["another plugin's file", {}, new Map([["files/t.json", file({ id: "other" })]]), /the file is other 1\.0\.0/],
       ["more access than the list shows", {}, new Map([["files/t.json", file({ permissions: ["read:findings"] })]]), /other permissions or hosts/],
+      ["a newer Flawtrail that the list doesn't mention", {}, new Map([["files/t.json", file({ minFlawtrail: "0.2.0" })]]), /which Flawtrail it needs/],
       ["something that isn't a plugin", {}, new Map([["files/t.json", "{}"]]), /isn't a Flawtrail plugin/],
       ["a file nobody listed", {}, new Map([...files, ["files/x.json", text]]), /isn't in the list/],
     ])("notices %s", (_what, over, given, message) => {
@@ -216,6 +239,28 @@ describe("the catalogue", () => {
       expect(catalogProblems(list([version()]), files, list([version({ withdrawn })])).join()).toMatch(/can't come back/);
       expect(catalogProblems(list([version()], 1), files, list([version()])).join()).toMatch(/older than the one before/);
     });
+  });
+});
+
+describe("the catalogue from the command line", () => {
+  it("says which Flawtrail a plugin needs, and checks who signed", () => {
+    const dir = mkdtempSync(join(tmpdir(), "catalog-"));
+    const run = (...args: string[]) => execFileSync(process.execPath, [join(import.meta.dirname, "../src/cli.ts"), "catalog", ...args], { cwd: dir, encoding: "utf8", stdio: "pipe" });
+    try {
+      const file = "tickets-1.0.0.flawtrail-plugin.json";
+      writeFileSync(join(dir, file), writePackage({ manifest: { ...base, minFlawtrail: "0.2.0" }, server: "", views: {} }));
+      run("add", "catalog.json", file, "--trust", "official");
+      expect(parseCatalog(readFileSync(join(dir, "catalog.json"), "utf8")).plugins[0]!.versions[0]).toMatchObject({ version: "1.0.0", minFlawtrail: "0.2.0" });
+      const ours = /^MCow\S+$/m.exec(run("keygen", "ours.pem"))![0];
+      expect(() => run("verify", "catalog.json", "--signed-by", ours)).toThrow(/isn't signed/);
+      run("sign", "catalog.json", "--key", "ours.pem");
+      expect(run("verify", "catalog.json", "--signed-by", ours)).toBeTruthy();
+      expect(run("verify", "catalog.json", "--good-for", "45")).toBeTruthy();
+      expect(() => run("verify", "catalog.json", "--good-for", "91")).toThrow(/good for 89 more days\. Sign it again/);
+      expect(() => run("verify", "catalog.json", "--signed-by", newSigningKey().publicKey)).toThrow(/isn't signed/);
+    } finally {
+      rmSync(dir, { recursive: true });
+    }
   });
 });
 

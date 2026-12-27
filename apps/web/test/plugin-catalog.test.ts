@@ -1,24 +1,26 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { newSigningKey, signCatalog } from "@flawtrail/plugin-kit/catalog";
+import { newSigningKey, PUBLIC_CATALOG, signCatalog } from "@flawtrail/plugin-kit/catalog";
 import { hashOf, writePackage } from "@flawtrail/plugin-kit/package";
 
 // The marketplace, against a list and files served by someone who lies.
 
 const files = new Map<string, string>();
+const asked: string[] = [];
 vi.mock("@flawtrail/db", () => ({
+  demoOn: () => process.env.DEMO === "true",
   OutboundError: class extends Error {},
-  requestOutbound: async (url: string) => ({ status: files.has(url) ? 200 : 404, headers: {}, body: Buffer.from(files.get(url) ?? "") }),
+  requestOutbound: async (url: string) => (asked.push(url), { status: files.has(url) ? 200 : 404, headers: {}, body: Buffer.from(files.get(url) ?? "") }),
 }));
 
 const URL_ = "https://plugins.example/catalog.json";
 const key = newSigningKey();
 const plugin = (version: string) => writePackage({ manifest: { id: "tickets", name: "Tickets", version, api: 1, description: "Makes tickets.", publisher: "Someone", license: "MIT" }, server: "", views: {} });
 
-type Entry = { version: string; trust?: string; withdrawn?: { at: string; reason: string }; text?: string };
+type Entry = { version: string; trust?: string; minFlawtrail?: string; withdrawn?: { at: string; reason: string }; text?: string };
 function publish(sequence: number, versions: Entry[], o: { expires?: string; signer?: string } = {}) {
   const text = JSON.stringify({
     format: "flawtrail-catalog/1", name: "Test list", sequence, issued: "2026-01-01T00:00:00Z", expires: o.expires ?? "2099-01-01T00:00:00Z",
-    plugins: [{ id: "tickets", name: "Tickets", description: "Makes tickets.", publisher: "Someone", versions: versions.map((v) => ({ version: v.version, sha256: hashOf(v.text ?? plugin(v.version)), size: 1, file: `files/tickets-${v.version}.json`, trust: v.trust ?? "reviewed", published: "2026-01-01T00:00:00Z", api: 1, withdrawn: v.withdrawn })) }],
+    plugins: [{ id: "tickets", name: "Tickets", description: "Makes tickets.", publisher: "Someone", versions: versions.map((v) => ({ version: v.version, sha256: hashOf(v.text ?? plugin(v.version)), size: 1, file: `files/tickets-${v.version}.json`, trust: v.trust ?? "reviewed", published: "2026-01-01T00:00:00Z", api: 1, minFlawtrail: v.minFlawtrail, withdrawn: v.withdrawn })) }],
   });
   files.set(URL_, text);
   files.set(`${URL_}.sig`, signCatalog(text, o.signer ?? key.privateKey));
@@ -26,9 +28,11 @@ function publish(sequence: number, versions: Entry[], o: { expires?: string; sig
 }
 
 let row: Record<string, unknown> | null = null;
-let installed: { id: string; version: { version: string; sha256: string } }[] = [];
+let installed: { id: string; version: { version: string; sha256: string; source?: string; repository?: string } }[] = [];
 const stopped: { where: { id: string }; data: { stopped: string } }[] = [];
-const org = { pluginTrust: "reviewed", pluginFiles: false, pluginsEnabled: true };
+const org = { pluginTrust: "reviewed", pluginFiles: false, pluginsEnabled: true, pluginCatalog: true };
+/** What comes with Flawtrail. */
+let bundled: Record<string, string> = {};
 /** The version one plugin has in use, as the database has it. */
 let stored = { sha256: "", file: "" };
 
@@ -39,7 +43,8 @@ vi.stubGlobal("prisma", {
   job: { deleteMany: async () => undefined },
   pluginRepository: { findMany: async () => [] },
 });
-vi.stubGlobal("useStorage", () => ({ getItemRaw: async () => null }));
+vi.stubGlobal("useStorage", () => ({ getItemRaw: async (key: string) => bundled[key.split(":").at(-1)!] ?? null }));
+vi.stubGlobal("useRuntimeConfig", () => ({ public: { version: "0.1.0-beta.10" } }));
 vi.stubGlobal("orgSettings", async () => org);
 vi.stubGlobal("recordActivity", async () => undefined);
 vi.stubGlobal("createError", (o: { statusMessage: string }) => Object.assign(new Error(o.statusMessage), o));
@@ -50,7 +55,7 @@ process.env.PLUGIN_CATALOG_URL = URL_;
 process.env.PLUGIN_CATALOG_KEYS = key.publicKey;
 
 const { activePlugin } = await import("../server/utils/plugins/active");
-const { currentCatalog, newest, offers, openChoice, refreshCatalog } = await import("../server/utils/plugins/catalog");
+const { catalogConfig, currentCatalog, laterVersion, newest, offers, openChoice, refreshCatalog, updateFor } = await import("../server/utils/plugins/catalog");
 const choice = (version: string) => ({ source: "catalog" as const, id: "tickets", sha256: hashOf(plugin(version)) });
 const offer = async () => (await offers(org as never)).find((o) => o.id === "tickets")!;
 
@@ -60,6 +65,10 @@ beforeEach(() => {
   installed = [];
   stopped.length = 0;
   org.pluginTrust = "reviewed";
+  org.pluginCatalog = true;
+  process.env.PLUGIN_CATALOG_URL = URL_;
+  process.env.PLUGIN_CATALOG_KEYS = key.publicKey;
+  asked.length = 0;
 });
 
 describe("the list of plugins", () => {
@@ -142,6 +151,105 @@ describe("the list of plugins", () => {
     await refreshCatalog();
     expect(stopped[0]).toMatchObject({ where: { id: "tickets" }, data: { enabled: false, stopped: "Version 1.0.0 was withdrawn: It leaked data." } });
     await expect(openChoice(choice("1.0.0"))).rejects.toThrow(/Withdrawn/);
+  });
+});
+
+describe("which list is read", () => {
+  it("is the public one, unless the operator chose another", () => {
+    delete process.env.PLUGIN_CATALOG_URL;
+    expect(catalogConfig()).toEqual(PUBLIC_CATALOG);
+    expect(PUBLIC_CATALOG.url).toMatch(/^https:\/\//);
+    process.env.PLUGIN_CATALOG_URL = "off";
+    expect(catalogConfig()).toMatchObject({ url: null, why: /Turned off on this server/ });
+    // Somebody's own list is never checked with the public key: that would only hide the mistake.
+    process.env.PLUGIN_CATALOG_URL = URL_;
+    process.env.PLUGIN_CATALOG_KEYS = "";
+    expect(catalogConfig()).toMatchObject({ url: null, why: /PLUGIN_CATALOG_KEYS/ });
+  });
+
+  it("is none in a demo, whatever else is set", () => {
+    process.env.DEMO = "true";
+    try {
+      expect(catalogConfig()).toMatchObject({ url: null, why: /demo/ });
+    } finally {
+      delete process.env.DEMO;
+    }
+  });
+
+  it("asks nobody and offers nothing from it when it is turned off", async () => {
+    publish(1, [{ version: "1.0.0" }]);
+    expect(await refreshCatalog()).toBe(true);
+    asked.length = 0;
+    org.pluginCatalog = false;
+    expect(await refreshCatalog()).toBe(true);
+    expect(await currentCatalog()).toBeNull();
+    expect(await offer()).toBeUndefined();
+    await expect(openChoice(choice("1.0.0"))).rejects.toThrow();
+    expect(asked).toEqual([]);
+  });
+
+  it("is worth another try soon when it couldn't be read", async () => {
+    expect(await refreshCatalog()).toBe(false);
+    publish(1, [{ version: "1.0.0" }]);
+    expect(await refreshCatalog()).toBe(true);
+  });
+});
+
+describe("a version for a newer Flawtrail", () => {
+  const at = (version: string) => ({ id: "tickets", version, sha256: hashOf(plugin(version)) });
+  beforeEach(async () => {
+    installed = [{ id: "tickets", version: { version: "1.0.0", sha256: hashOf(plugin("1.0.0")), source: "catalog", repository: "" } }];
+    publish(1, [{ version: "1.2.0", minFlawtrail: "0.1.0-beta.11" }, { version: "1.1.0", minFlawtrail: "0.1.0-beta.9" }, { version: "1.0.0" }]);
+    await refreshCatalog();
+  });
+  it("waits, and the newest one that works is offered", async () => {
+    const all = await offers(org as never);
+    expect(updateFor(at("1.0.0"), all)?.version).toBe("1.1.0");
+    expect(laterVersion(at("1.0.0"), all)).toEqual({ version: "1.2.0", needs: "0.1.0-beta.11" });
+    expect(updateFor(at("1.1.0"), all)).toBeNull();
+    expect(laterVersion(at("1.1.0"), all)).toEqual({ version: "1.2.0", needs: "0.1.0-beta.11" });
+  });
+  it("can't be installed, and its file isn't fetched", async () => {
+    asked.length = 0;
+    await expect(openChoice(choice("1.2.0"))).rejects.toThrow(/Needs Flawtrail 0\.1\.0-beta\.11 or newer/);
+    expect(asked).toEqual([]);
+  });
+  it("isn't mentioned when a rule is in the way anyway", async () => {
+    org.pluginTrust = "official";
+    expect(laterVersion(at("1.1.0"), await offers(org as never))).toBeNull();
+  });
+});
+
+describe("a plugin that comes with Flawtrail", () => {
+  const own = plugin("1.0.0");
+  // The same version, built by another release of Flawtrail.
+  const listed = plugin("1.0.0").replace("Makes tickets.", "Makes tickets!");
+  const row_ = { id: "tickets", version: { version: "1.0.0", sha256: hashOf(own), source: "bundled", repository: "" } };
+  beforeEach(() => {
+    bundled = { "index.json": JSON.stringify([{ id: "tickets", sha256: hashOf(own), notes: "Faster." }]), "tickets.json": own };
+    installed = [row_];
+    return () => void (bundled = {});
+  });
+  it("gets newer versions from the list, without a new Flawtrail", async () => {
+    publish(1, [{ version: "1.1.0", trust: "official" }, { version: "1.0.0", trust: "official", text: listed }]);
+    await refreshCatalog();
+    const all = await offers(org as never);
+    expect(updateFor({ id: "tickets", ...row_.version }, all)).toMatchObject({ version: "1.1.0", source: "catalog" });
+    expect(all.find((o) => o.id === "tickets")!.versions.at(-1)).toBeDefined();
+    expect(all.find((o) => o.id === "tickets")!.versions.find((v) => v.source === "bundled")?.notes).toBe("Faster.");
+  });
+  it("is withdrawn with its version, though the file on the list is another", async () => {
+    publish(1, [{ version: "1.0.0", trust: "official", text: listed, withdrawn: { at: "2026-02-01T00:00:00Z", reason: "It leaked data." } }]);
+    await refreshCatalog();
+    expect(stopped[0]!.data.stopped).toBe("Version 1.0.0 was withdrawn: It leaked data.");
+    expect(newest(await offer())).toBeNull();
+    await expect(openChoice({ source: "bundled", id: "tickets", sha256: hashOf(own) })).rejects.toThrow(/Withdrawn: It leaked data/);
+  });
+  it("isn't confused with somebody's own file of that name and version", async () => {
+    installed = [{ ...row_, version: { ...row_.version, source: "file" } }];
+    publish(1, [{ version: "1.0.0", trust: "official", text: listed, withdrawn: { at: "2026-02-01T00:00:00Z", reason: "It leaked data." } }]);
+    await refreshCatalog();
+    expect(stopped).toEqual([]);
   });
 });
 

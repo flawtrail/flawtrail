@@ -60,7 +60,7 @@ export async function startOver(prisma: PrismaClient, before: Date): Promise<boo
     await removeUnneededFiles(files.map((f) => f.path));
     await addExamples(prisma, { passwordHash: null });
     // Nobody has a password, and the page that asks for one stays closed.
-    await prisma.orgSettings.update({ where: { id: "org" }, data: { passwordLogin: false, passkeyLogin: false, updateCheck: false, timeAway: true, customerLetter: true } });
+    await prisma.orgSettings.update({ where: { id: "org" }, data: { passwordLogin: false, passkeyLogin: false, updateCheck: false, pluginCatalog: false, timeAway: true, customerLetter: true } });
     await prisma.demo.updateMany({ data: { filledAt: new Date() } });
     return true;
   } catch (e) {

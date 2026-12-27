@@ -7,6 +7,7 @@ import type { Permission } from "@flawtrail/core";
 const route = useRoute();
 const { me, can } = useMe();
 const { manage: managesCustomers } = useCustomers();
+const { count: pluginUpdates, label: pluginUpdatesLabel } = usePluginUpdates();
 
 const sections: { to: string; label: string; icon: string; need?: Permission; when?: () => boolean; group: string }[] = [
   { to: "/settings", label: "Organisation and SLAs", icon: "building-2", need: "settings.manage", group: "Organisation" },
@@ -32,7 +33,7 @@ const sections: { to: string; label: string; icon: string; need?: Permission; wh
   { to: "/settings/notifications", label: "Notifications", icon: "bell", when: () => !me.value?.demo, group: "You" },
   { to: "/settings/display", label: "Display", icon: "monitor", group: "You" },
 ];
-const visible = computed(() => sections.filter((s) => (!s.need || can(s.need)) && (!s.when || s.when())));
+const visible = computed(() => sections.filter((s) => (!s.need || can(s.need)) && (!s.when || s.when())).map((s) => (s.to === "/settings/plugins" ? { ...s, count: pluginUpdates.value, countLabel: pluginUpdatesLabel.value } : s)));
 const groups = computed(() => [...new Set(visible.value.map((s) => s.group))].map((g) => ({ label: g, items: visible.value.filter((s) => s.group === g) })));
 const isActive = (to: string) => (to === "/settings" ? route.path === "/settings" : route.path.startsWith(to));
 
@@ -61,7 +62,7 @@ const fullBleed = computed(() => !!route.meta.fullBleed);
       <div class="grid gap-2 border-b border-line px-4 py-2 sm:px-6 md:hidden">
         <Select
           :model-value="visible.find((s) => isActive(s.to))?.to ?? ''"
-          :options="visible.map((s) => ({ label: s.label, value: s.to }))"
+          :options="visible.map((s) => ({ label: 'count' in s && s.count ? `${s.label} (${plural(s.count, 'update')})` : s.label, value: s.to }))"
           size="sm"
           @update:model-value="(v?: string | null) => v && navigateTo(v)"
         />

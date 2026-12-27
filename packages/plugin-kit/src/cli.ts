@@ -4,12 +4,13 @@ import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { buildPlugin } from "./build.ts";
-import { CATALOG_FORMAT, catalogProblems, newSigningKey, parseCatalog, signCatalog, unlistedThemes, type Catalog, type Trust, TRUST_LEVELS } from "./catalog.ts";
-import { compareVersions, PLUGIN_ID } from "./manifest.ts";
-import { PACKAGE_ENDING, readPackage } from "./package.ts";
+import { catalogProblems, newSigningKey, openCatalog, parseCatalog, signCatalog, unlistedThemes, type Catalog, type Trust, TRUST_LEVELS } from "./catalog.ts";
+import { emptyCatalog, listFile, nextIssue } from "./listing.ts";
+import { needsWords, PLUGIN_ID } from "./manifest.ts";
+import { PACKAGE_ENDING } from "./package.ts";
 import { PLUGIN_PERMISSIONS } from "./permissions.ts";
 import { ALL_TOOL_LEVELS, TOOL_LEVELS, toolName } from "./tools.ts";
-import { readTheme, THEME_ENDING, THEME_FORMAT } from "./theme.ts";
+import { THEME_ENDING } from "./theme.ts";
 
 const HELP = `Flawtrail plugins
 
@@ -25,13 +26,14 @@ For whoever keeps a catalogue of plugins and report themes:
                                              (--new-publisher when it went to someone else)
   flawtrail-plugin catalog withdraw <catalog.json> <id> <version> --reason text [--theme]
   flawtrail-plugin catalog sign <catalog.json> --key <file.pem> [--days 90]
-  flawtrail-plugin catalog verify <catalog.json> [--before <older list>]
-                                             check the list against its files, and what changed
+  flawtrail-plugin catalog verify <catalog.json> [--before <older list>] [--signed-by <public key>] [--good-for <days>]
+                                             check the list against its files, what changed, who signed it, and
+                                             that it doesn't run out too soon
 `;
 
 const { values: o, positionals } = parseArgs({
   allowPositionals: true,
-  options: { out: { type: "string" }, watch: { type: "boolean" }, trust: { type: "string" }, notes: { type: "string" }, reason: { type: "string" }, key: { type: "string" }, days: { type: "string" }, before: { type: "string" }, name: { type: "string" }, theme: { type: "boolean" }, "new-publisher": { type: "boolean" } },
+  options: { out: { type: "string" }, watch: { type: "boolean" }, trust: { type: "string" }, notes: { type: "string" }, reason: { type: "string" }, key: { type: "string" }, days: { type: "string" }, before: { type: "string" }, "signed-by": { type: "string" }, "good-for": { type: "string" }, name: { type: "string" }, theme: { type: "boolean" }, "new-publisher": { type: "boolean" } },
 });
 const say = (s: string) => process.stdout.write(`${s}\n`);
 const need = (v: string | undefined, what: string): string => {
@@ -83,6 +85,7 @@ async function check(folder: string) {
   const { manifest: m, text, hash, remoteImages } = await buildPlugin(folder);
   say(`${m.name} ${m.version} (${m.id}), ${(Buffer.byteLength(text) / 1024).toFixed(0)} kB`);
   say(`SHA-256 ${hash}\n`);
+  if (m.minFlawtrail) say(needsWords(m.minFlawtrail));
   say(m.permissions.length ? `It asks to:\n${m.permissions.map((p) => `  - ${PLUGIN_PERMISSIONS[p]}`).join("\n")}` : "It asks for no access to data.");
   say(m.hosts.length ? `It contacts:\n${m.hosts.map((h) => `  - ${h.startsWith("{") ? `the address in the setting "${h.slice(1, -1)}"` : h}`).join("\n")}` : "It contacts nothing outside Flawtrail.");
   for (const level of ALL_TOOL_LEVELS) {
@@ -113,21 +116,11 @@ async function build(folder: string) {
   });
 }
 
-const DAY = 86_400_000;
-function isTheme(text: string): boolean {
-  try {
-    return (JSON.parse(text) as { format?: unknown } | null)?.format === THEME_FORMAT;
-  } catch {
-    return false;
-  }
-}
 const readCatalog = async (path: string) => parseCatalog(await readFile(path, "utf8"));
-/** Every change makes a newer list, which has to be signed again. */
-const writeCatalog = (path: string, c: Catalog, days = Number(o.days ?? 90)) => {
-  const now = Date.now();
-  const text = `${JSON.stringify({ ...c, sequence: c.sequence + 1, issued: new Date(now).toISOString(), expires: new Date(now + days * DAY).toISOString() }, null, 1)}\n`;
-  parseCatalog(text);
-  return writeFile(path, text).then(() => text);
+const writeCatalog = async (path: string, c: Catalog) => {
+  const text = nextIssue(c, Number(o.days ?? 90));
+  await writeFile(path, text);
+  return text;
 };
 
 async function catalog([what, path, ...rest]: string[]) {
@@ -141,35 +134,8 @@ async function catalog([what, path, ...rest]: string[]) {
     const trust = need(o.trust, "--trust") as Trust;
     if (!Object.hasOwn(TRUST_LEVELS, trust)) throw new Error(`--trust is one of ${Object.keys(TRUST_LEVELS).join(", ")}.`);
     const text = await readFile(from, "utf8");
-    const c: Catalog = existsSync(file) ? await readCatalog(file) : { format: CATALOG_FORMAT, name: o.name ?? "Flawtrail", sequence: 1, issued: new Date().toISOString(), expires: new Date(Date.now() + DAY).toISOString(), plugins: [], themes: [] };
-    /** The entry with this version added. A version is one file for good: people already approved it. */
-    const release = <V extends Catalog["themes"][number]["versions"][number]>(before: { versions: V[] } | undefined, id: string, version: string, sha256: string, extra: Omit<V, keyof Catalog["themes"][number]["versions"][number]>) => {
-      const same = before?.versions.find((v) => v.version === version);
-      if (same && same.sha256 !== sha256) throw new Error(`${id} ${version} is already listed with other contents. Raise the version.`);
-      const v = { version, sha256, size: Buffer.byteLength(text), file: relative(dirname(file), from).replaceAll("\\", "/"), trust, published: same?.published ?? new Date().toISOString(), notes: o.notes ?? same?.notes ?? "", ...extra, ...(same?.withdrawn && { withdrawn: same.withdrawn }) } as V;
-      return [v, ...(before?.versions ?? []).filter((x) => x !== same)].sort((a, b) => compareVersions(b.version, a.version));
-    };
-    /** An id stays with whoever made it: everyone who has it is offered its new versions. */
-    const keepsMaker = (before: { id: string; publisher: string } | undefined, publisher: string) => {
-      if (before && before.publisher !== publisher && !o["new-publisher"]) throw new Error(`"${before.id}" belongs to ${before.publisher}, and this file is by ${publisher}. It needs another id. Did they hand it over? Then add --new-publisher.`);
-    };
-    const put = <T extends { id: string; name: string }>(list: T[], entry: T) => [...list.filter((x) => x.id !== entry.id), entry].sort((a, b) => a.name.localeCompare(b.name));
-    let added: { name: string; version: string };
-    if (isTheme(text)) {
-      const { theme: t, hash } = readTheme(text);
-      const before = c.themes.find((x) => x.id === t.id);
-      keepsMaker(before, t.publisher);
-      const versions = release(before, t.id, t.version, hash, {});
-      c.themes = put(c.themes, { id: t.id, name: t.name, description: t.description, publisher: t.publisher, license: t.license, source: t.source ?? "", versions });
-      added = t;
-    } else {
-      const { package: { manifest: m, iconSvg = "" }, hash } = readPackage(text);
-      const before = c.plugins.find((x) => x.id === m.id);
-      keepsMaker(before, m.publisher);
-      const versions = release(before, m.id, m.version, hash, { permissions: [...m.permissions], hosts: m.hosts, api: m.api });
-      c.plugins = put(c.plugins, { id: m.id, name: m.name, description: m.description, publisher: m.publisher, icon: m.icon, iconSvg, category: m.category, license: m.license, source: m.source ?? "", versions });
-      added = m;
-    }
+    const c = existsSync(file) ? await readCatalog(file) : emptyCatalog(o.name);
+    const added = listFile(c, text, { file: relative(dirname(file), from).replaceAll("\\", "/"), trust, notes: o.notes, newPublisher: o["new-publisher"] });
     await writeCatalog(file, c);
     say(`Listed ${added.name} ${added.version} as ${trust}. Sign the list next.`);
   } else if (what === "withdraw") {
@@ -190,6 +156,9 @@ async function catalog([what, path, ...rest]: string[]) {
     const list = await readCatalog(file);
     const problems = catalogProblems(list, files, o.before ? await readCatalog(resolve(o.before)) : undefined);
     if (problems.length) throw new Error(problems.join("\n"));
+    if (o["signed-by"]) openCatalog(await readFile(file, "utf8"), await readFile(`${file}.sig`, "utf8").catch(() => ""), [o["signed-by"]]);
+    const left = Math.floor((Date.parse(list.expires) - Date.now()) / 86_400_000);
+    if (o["good-for"] && left < Number(o["good-for"])) throw new Error(`${basename(file)} is good for ${Math.max(0, left)} more days. Sign it again: after that, nobody is offered anything from it.`);
     say(`${basename(file)} fits its files (${files.size}).`);
     for (const f of unlistedThemes(list, files)) say(`${f} is fine, and waits to be listed: flawtrail-plugin catalog add ${basename(file)} ${f} --trust reviewed`);
   } else throw new Error(`There is no "catalog ${what ?? ""}".`);

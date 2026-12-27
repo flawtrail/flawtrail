@@ -43,7 +43,7 @@ let admin: APIRequestContext;
 const list = async (...themes: Listed[]) => {
   publish(themes);
   expect((await admin.post("/api/themes/market/refresh")).ok()).toBe(true);
-  expect(await (await admin.get("/api/themes/market")).json()).toMatchObject({ configured: true, error: "" });
+  expect(await (await admin.get("/api/themes/market")).json()).toMatchObject({ on: true, error: "" });
 };
 type Row = { id: string; name: string };
 const rows = async () => (await (await admin.get("/api/themes")).json()) as Row[];
@@ -263,7 +263,7 @@ test("a file that isn't the listed one is never used", async () => {
   const version = `7.0.${Date.now() % 1_000_000}`;
   const file = harbour(version);
   await list({ text: file });
-  writeFileSync(join(FOLDER, `harbour-${version}.report-theme.json`), file.replace("Fjord Studio", "Somebody"));
+  writeFileSync(join(FOLDER, "file-0.json"), file.replace("Fjord Studio", "Somebody"));
   const { hash } = readTheme(file);
   for (const r of [await admin.get(`/api/themes/market/${hash}`), await admin.post("/api/themes/market/install", { data: { sha256: hash } })]) {
     expect(r.status()).toBe(502);

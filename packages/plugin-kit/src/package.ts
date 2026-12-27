@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { iconProblem } from "./icon.ts";
-import { explainIssue, manifestSchema, type PluginManifest } from "./manifest.ts";
+import { explainIssue, manifestSchema, needsWords, versionSchema, worksIn, type PluginManifest } from "./manifest.ts";
 
 // A plugin travels as one JSON file: the manifest, the backend code, its
 // screens, its icon and its README with pictures, readable by anyone who opens
@@ -50,7 +50,11 @@ export function imageType(b: Uint8Array): string | null {
 /** Whether the plugin has code that runs on the server at all. */
 export const hasBackend = (m: PluginManifest) => [m.events, m.schedules, m.checks, m.hooks, m.importers, m.exporters, m.actions, m.panels, m.widgets, m.tools, m.calls].some((l) => l.length > 0);
 
-export function readPackage(text: string): { package: PluginPackage; hash: string } {
+/** What the file says it needs. Read before the rest, which a newer Flawtrail may write in a way this one doesn't know. */
+const minimum = (json: unknown) => versionSchema.safeParse((json as { manifest?: { minFlawtrail?: unknown } } | null)?.manifest?.minFlawtrail).data;
+
+/** Reads a plugin file. With `flawtrail`, the version that is going to run it, one made for a newer Flawtrail is refused. */
+export function readPackage(text: string, flawtrail?: string): { package: PluginPackage; hash: string } {
   if (Buffer.byteLength(text, "utf8") > MAX_PACKAGE_BYTES) throw new PackageError(`A plugin can be at most ${MAX_PACKAGE_BYTES / 1024 / 1024} MB.`);
   let json: unknown;
   try {
@@ -58,6 +62,8 @@ export function readPackage(text: string): { package: PluginPackage; hash: strin
   } catch {
     throw new PackageError("This isn't a plugin file: it isn't JSON.");
   }
+  const min = minimum(json);
+  if (flawtrail && min && !worksIn(flawtrail, min)) throw new PackageError(needsWords(min));
   const r = packageSchema.safeParse(json);
   if (!r.success) throw new PackageError(explainIssue(r.error, "The plugin").replace(/^The plugin manifest\.?/, "The manifest ").replace(/ +/g, " ").slice(0, 300));
   const p = r.data;

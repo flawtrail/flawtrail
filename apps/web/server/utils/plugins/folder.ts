@@ -2,6 +2,7 @@ import { readFile, readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { fromWorkspace } from "@flawtrail/db";
 import { MAX_PACKAGE_BYTES, PACKAGE_ENDING, PackageError, readPackage, type PluginPackage } from "@flawtrail/plugin-kit/package";
+import { flawtrailVersion } from "./version";
 
 // Plugins from a folder on the server (PLUGIN_FOLDER). Whoever runs the
 // server decides what is in it; an administrator still approves each one.
@@ -48,7 +49,7 @@ async function read(root: string, path: string): Promise<FolderPlugin | string> 
     const text = await readFile(file, "utf8");
     let result: FolderPlugin | string;
     try {
-      const { package: pkg, hash } = readPackage(text);
+      const { package: pkg, hash } = readPackage(text, flawtrailVersion());
       result = { path, text, sha256: hash, package: pkg, changedAt: mtimeMs };
     } catch (e) {
       if (!(e instanceof PackageError)) throw e;

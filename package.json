@@ -31,6 +31,7 @@
     "backup:check": "pnpm --silent --filter @flawtrail/db backup:check",
     "backup:restore": "pnpm --silent --filter @flawtrail/db backup:restore",
     "plugin": "node packages/plugin-kit/src/cli.ts",
+    "plugins:publish": "node plugins/publish.ts",
     "theme:check": "pnpm --silent --filter @flawtrail/renderer theme:check",
     "demo:reset": "pnpm --silent --filter @flawtrail/db demo:reset",
     "demo:stop": "node scripts/stop-demo.mjs"

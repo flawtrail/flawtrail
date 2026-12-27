@@ -15,7 +15,7 @@ const bundled: Record<string, string> = { "index.json": JSON.stringify([{ id: "j
 type Row = { id: string; url: string; commit: string; plugins: { id: string; sha256: string; path: string }[]; problems: string[]; error: string };
 let repos: Row[] = [];
 let installed: { id: string; version: { source: string; repository: string } }[] = [];
-const org = { pluginTrust: "reviewed", pluginFiles: true, pluginRepositories: true };
+const org = { pluginTrust: "reviewed", pluginFiles: true, pluginRepositories: true, pluginCatalog: true };
 
 // Real git programs: slow on a busy machine.
 vi.setConfig({ testTimeout: 30_000 });
@@ -33,6 +33,7 @@ vi.stubGlobal("prisma", {
 });
 vi.stubGlobal("useStorage", () => ({ getItemRaw: async (key: string) => { const name = key.split(":").at(-1)!; return bundled[name] ? Buffer.from(bundled[name]) : null; } }));
 vi.stubGlobal("orgSettings", async () => org);
+vi.stubGlobal("useRuntimeConfig", () => ({ public: { version: "0.1.0-beta.10" } }));
 vi.stubGlobal("createError", (o: { statusMessage: string }) => Object.assign(new Error(o.statusMessage), o));
 vi.stubGlobal("notFound", (what: string) => {
   throw new Error(`${what} doesn't exist`);

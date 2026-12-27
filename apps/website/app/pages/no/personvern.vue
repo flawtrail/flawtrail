@@ -52,11 +52,11 @@ usePage({
     <p>Til selve avtalen har vi navn, e-postadresse og telefonnummer til dem vi snakker med der, og hvor mange testere det var hver måned. Det er det regningen lages av.</p>
 
     <h2 id="egen">Din egen installasjon</h2>
-    <p>Kjører du {{ SITE.name }} selv, kommer ingenting i det til oss. Mens en administrator har innstillingene åpne, spør det GitHub om det finnes en nyere versjon. Det skjer som regel to ganger om dagen, og det sier ikke hvem som spør. Du kan slå det av.</p>
+    <p>Kjører du {{ SITE.name }} selv, kommer ingenting i det til oss. Mens en administrator har innstillingene åpne, spør det GitHub om det finnes en nyere versjon. Det skjer som regel to ganger om dagen. Hver sjette time leser det også listen over plugins fra GitHub, for å se om noen av dem har en nyere versjon. Ingen av delene sier hvem som spør, hvilken versjon du kjører eller hvilke plugins du har, men GitHub ser IP-adressen spørsmålet kommer fra. Du kan slå av begge.</p>
 
     <h2 id="rettigheter">Det du kan be om</h2>
     <p>Du kan spørre oss hva vi har om deg, få en kopi, få det rettet eller slettet, og protestere mot hvordan vi bruker det. Skriv til <a :href="writeTo('Personvern')">{{ SITE.mail }}</a>. Du får svar innen en måned, som regel før.</p>
     <p>Mener du at vi gjør dette feil, kan du klage til <a href="https://www.datatilsynet.no/">Datatilsynet</a>.</p>
-    <p class="text-muted">Sist endret 25. desember 2026.</p>
+    <p class="text-muted">Sist endret 27. desember 2026.</p>
   </PlainPage>
 </template>

@@ -96,10 +96,9 @@ Word changes every one of them. Some things are different from the PDF:
 
 ## For operators
 
-Themes are on the same signed list as plugins. Set `PLUGIN_CATALOG_URL` and
-`PLUGIN_CATALOG_KEYS`; see [Plugins](PLUGINS.md#for-operators), which also
-explains how to run a list of your own. Without one, Browse shows the themes
-that come with Flawtrail.
+Themes from others are on [the same signed list as plugins](PLUGINS.md#the-signed-list),
+which is on from the start. That page also says how to turn it off, and how to run a list
+of your own. Without one, Browse shows the themes that come with Flawtrail.
 
 Check files before you list them:
 
