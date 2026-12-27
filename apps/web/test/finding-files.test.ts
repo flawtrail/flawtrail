@@ -5,8 +5,10 @@ import { describe, expect, it } from "vitest";
 import type { Finding } from "../../../plugins/markdown-export/src/gather";
 import { properties, writeUp } from "../../../plugins/markdown-export/src/pages";
 import { unzip, type FoundFile } from "../app/utils/archives";
-import { EXAMPLE_FINDING, chosenFiles, findFindings } from "../app/utils/finding-files";
+import { EXAMPLE_FINDING, chosenFiles, findFindings as readThem } from "../app/utils/finding-files";
 import { zip } from "../server/utils/zip";
+
+const findFindings = (files: Parameters<typeof readThem>[0], into: "engagement" | "library" = "engagement") => readThem(files, into, ["en", "nb"]);
 
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
 const PDF = Buffer.from("%PDF-1.7\n");

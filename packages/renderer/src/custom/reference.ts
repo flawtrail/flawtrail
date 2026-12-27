@@ -11,7 +11,7 @@ export const SCOPE_REFERENCE: { name: string; type: string; description: string 
   { name: "theme", type: "{ company, primary, accent, heading, text, muted, surface, border, palette, info, success, warning, danger, severity }", description: "Colours from the report theme (hex strings); severity holds one colour per rating. Prefer the CSS variables var(--d-primary), var(--d-sev-high) etc. in your CSS." },
   { name: "report", type: "{ engagement, team, systems, scope, sla, findings, attackPaths, plugins }", description: "The engagement's data. findings: [{ ref, number, title, href, severity, cvssScore, cvssVector, cwe, owasp, system, affected, status, retest, fields, plugins }] — classification and status only, no write-ups. href links to the finding in the report. fields holds what the report theme asks for on each finding, by key. plugins, on the report and on each finding, holds what plugins stored for reports: plugins.attack?.techniques, and plugins[\"other-plugin\"]?.key when the id has a dash. engagement: { code, title, type, startDate, endDate, vendor, lead }. systems: [{ key, name, criticality, owner }]. scope: [{ kind, value, notes, inScope, system }]. attackPaths: [{ title, severity, outcome, steps: [{ title, text, ref, severity }] }], with the finding behind each step. sla: days to fix by severity." },
   { name: "today", type: "string", description: "Render time (ISO)." },
-  { name: "lang", type: '"en" | "nb"', description: "Report language." },
+  { name: "lang", type: "string", description: 'The language of the report, as its code: "en", "nb".' },
 ];
 
 export const TEMPLATE_REFERENCE = {
@@ -30,7 +30,7 @@ export const TEMPLATE_REFERENCE = {
     { syntax: 'formatDate(d, "long" | "short" | "iso")', description: "17 December 2026, 17.12.2026, 2026-12-17 (in the document language)" },
     { syntax: "formatNumber(n, digits)", description: "Grouped digits in the document language: 1 284,5" },
     { syntax: "percent(part, whole, digits)", description: "percent(3, 4) is 75 %; percent(0.75) is 75 %" },
-    { syntax: "t(key, fallback)", description: "Document label in the document language, such as t('date')" },
+    { syntax: "t(key, fallback)", description: "Document label in the document language, such as t('date'). With values: t('countFindings', { count: 3 }) is 3 findings" },
     { syntax: "upper(s) / lower(s) / string(v)", description: "Text helpers" },
     { syntax: "count(list, x => …) / sum(list, x => …)", description: "Count matching items, sum values" },
     { syntax: "round(n, digits) / floor / ceil / abs / min / max", description: "Number helpers" },

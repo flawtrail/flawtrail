@@ -132,7 +132,7 @@ export async function loadReportSource(prisma: PrismaClient | Prisma.Transaction
   if (!e) return null;
 
   const [{ fields: defs }, fromPlugins] = await Promise.all([findingFieldsFor(prisma, e.themeId), pluginValues(prisma, e)]);
-  const language = e.language === "nb" ? "nb" : "en";
+  const { language } = e;
 
   const orgName = settings?.orgName ?? "";
   const lead = e.members.find((m) => m.role === "lead")?.user;

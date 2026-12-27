@@ -1,11 +1,12 @@
 import { z } from "zod";
-import { PDF_PASSWORD_MODES, REPORT_LINK_DAYS_MAX, slaDaysSchema, updateChannelSchema } from "@flawtrail/core";
+import { languageSchema, PDF_PASSWORD_MODES, REPORT_LINK_DAYS_MAX, slaDaysSchema, updateChannelSchema } from "@flawtrail/core";
 import { parseSla } from "@flawtrail/db";
 
 const body = z.object({
   orgName: z.string().trim().min(1).max(120).optional(),
   ...appearanceBody,
-  defaultLanguage: z.enum(["en", "nb"]).optional(),
+  defaultLanguage: languageSchema.optional(),
+  appLanguage: languageSchema.optional(),
   passwordLogin: z.boolean().optional(),
   passkeyLogin: z.boolean().optional(),
   twoFactorRequired: z.boolean().optional(),
@@ -36,6 +37,8 @@ export default defineEventHandler(async (event) => {
   }
   await checkPictures(b);
   const before = await orgSettings();
+  if (b.defaultLanguage) checkReportLanguage(b.defaultLanguage, before.defaultLanguage);
+  if (b.appLanguage) checkAppLanguage(b.appLanguage, before.appLanguage);
   const data = { ...b, slaDays: b.slaDays as object | undefined };
   const o = await prisma.$transaction(async (tx) => {
     const saved = await tx.orgSettings.update({ where: { id: "org" }, data });
@@ -49,5 +52,5 @@ export default defineEventHandler(async (event) => {
     entityId: "org",
     metadata: { changed: Object.keys(b), ...(b.pdfPasswords && { pdfPasswords: { from: before.pdfPasswords, to: b.pdfPasswords } }), ...(b.slaDays ? { slaBefore: parseSla(before.slaDays), slaAfter: b.slaDays } : {}) },
   });
-  return { orgName: o.orgName, ...appearanceSettings(o), defaultLanguage: o.defaultLanguage, passwordLogin: o.passwordLogin, passkeyLogin: o.passkeyLogin, twoFactorRequired: o.twoFactorRequired, slaDays: parseSla(o.slaDays), riskAcceptanceMaxDays: o.riskAcceptanceMaxDays, updateCheck: o.updateCheck, updateChannel: o.updateChannel, timeAway: o.timeAway, customerLetter: o.customerLetter, pdfPasswords: o.pdfPasswords, reportLinks: o.reportLinks, reportLinkDays: o.reportLinkDays };
+  return { orgName: o.orgName, ...appearanceSettings(o), defaultLanguage: o.defaultLanguage, appLanguage: o.appLanguage, passwordLogin: o.passwordLogin, passkeyLogin: o.passkeyLogin, twoFactorRequired: o.twoFactorRequired, slaDays: parseSla(o.slaDays), riskAcceptanceMaxDays: o.riskAcceptanceMaxDays, updateCheck: o.updateCheck, updateChannel: o.updateChannel, timeAway: o.timeAway, customerLetter: o.customerLetter, pdfPasswords: o.pdfPasswords, reportLinks: o.reportLinks, reportLinkDays: o.reportLinkDays };
 });

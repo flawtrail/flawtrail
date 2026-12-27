@@ -48,10 +48,21 @@ need something from you, and says so here.
   techniques, and there is a layer for the ATT&CK Navigator. AI agents can use it too.
   The list is all of ATT&CK for Enterprise, version 20.2.
   [What it does](plugins/attack/README.md).
+- **Flawtrail in your own language.** Everybody chooses one under *Settings → Your account*, an
+  administrator chooses the one for those who haven't under *Settings → Organisation and SLAs*, and
+  the sign-in page follows the browser. Emails follow too. It starts with Norwegian Bokmål for
+  signing in, the menu, the home page, *Your account* and emails; the other pages are in English
+  until their texts can be translated.
+- **People who use Flawtrail translate it.** A language is a folder with text files, for reports, for
+  Flawtrail itself or both. [How to add or correct one](docs/TRANSLATING.md). A report can be in a
+  language as soon as its fixed texts are translated completely.
 - PDFs of reports and letters are deleted with their engagement, and open only for people who can
   still open it.
 - When a plugin's export doesn't work, you read why.
 - CSV files in Windows-1252, as Excel often saves them, keep their æ, é and ü when you import them.
+- Spelling and grammar are checked in every language that LanguageTool knows, not only in English.
+- In the AI writer, *Translate* offers every language a report can be in.
+- A PDF says which language it is in, for screen readers. Before, it always said English.
 - For plugins: `engagements.create`, `triage.accept` and `canWrite`, with the permissions
   `write:engagements` and `write:accept`.
 - For plugins: a report can show what a plugin stored with a finding or an engagement. `report` in

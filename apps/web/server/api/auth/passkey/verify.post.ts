@@ -18,7 +18,7 @@ export default defineEventHandler(async (event) => {
   }
   if (!passkey || !ok) {
     await recordActivity(event, { actor: passkey?.userId ?? null, action: "sign_in_failed", entityType: "user", entityId: passkey?.userId ?? null, metadata: { method: "passkey" } });
-    throw createError({ statusCode: 401, statusMessage: "That passkey didn't work. Try again, or sign in another way." });
+    throw sayError(401, "passkeys.failed");
   }
 
   await takeBack();

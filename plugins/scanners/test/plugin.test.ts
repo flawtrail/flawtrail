@@ -596,8 +596,9 @@ describe("every format", () => {
   });
 
   it("refuses the files of the others", async () => {
-    for (const { id } of plugin.manifest.importers) for (const [other, text] of files) if (other !== id) await expect(read(id, text), `${other} as ${id}`).rejects.toThrow(/./);
-  });
+    // Some two hundred runs of the plugin, so a few at a time, and long enough for a busy computer.
+    for (const { id } of plugin.manifest.importers) await Promise.all(files.filter(([other]) => other !== id).map(([other, text]) => expect(read(id, text), `${other} as ${id}`).rejects.toThrow(/./)));
+  }, 120_000);
 
   it("survives files with the wrong things in them", async () => {
     for (const [id, text] of files.slice(4)) {

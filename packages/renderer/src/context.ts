@@ -15,6 +15,7 @@ import {
   type ThemeTokens,
 } from "@flawtrail/core";
 import type { Budget } from "./custom/evaluate";
+import { drawnIn } from "./texts";
 
 /** Props of a component. `depth` and `budget` are for custom components inside each other. */
 export interface DrawProps {
@@ -92,6 +93,7 @@ export const defaultAssetUrl = (id: string) => `/api/assets/${encodeURIComponent
 export function createRenderContext(input: RenderContextInput): RenderContext {
   const meta = defaultMeta(input.meta ?? {});
   const lang = meta.language;
+  drawnIn(lang);
   const fieldDefs = input.fieldDefs ?? [];
   return {
     tokens: input.tokens ?? DEFAULT_THEME_TOKENS,

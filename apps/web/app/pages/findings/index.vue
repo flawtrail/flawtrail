@@ -275,7 +275,7 @@ const sevLetter = (s: Severity) => SEVERITY_META[s].label;
             <th>Finding</th>
             <th class="w-[4.5rem]">System</th>
             <th class="w-40">Status</th>
-            <th class="w-36">Deadline</th>
+            <th class="w-40">Deadline</th>
             <th class="hidden w-36 xl:table-cell">Fixers</th>
             <th class="hidden w-28 2xl:table-cell">Ticket</th>
           </tr>

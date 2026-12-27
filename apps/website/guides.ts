@@ -54,6 +54,7 @@ export const GUIDES: { title: string; guides: Guide[] }[] = [
     title: "The project",
     guides: [
       { file: "CONTRIBUTING.md", label: "Take part", icon: "handshake", says: "Get the source running, change it, and send the change." },
+      { file: "docs/TRANSLATING.md", label: "Translate it", icon: "languages", says: "Add a language for reports or for Flawtrail itself, or put a word right." },
       { file: "docs/ARCHITECTURE.md", label: "How it is built", icon: "layers", says: "The parts, the records, who may see what, and the decisions behind them." },
       { file: "docs/CORE-OR-PLUGIN.md", label: "Core or plugin?", icon: "scale", says: "Where a new feature belongs." },
       { file: "docs/RELEASING.md", label: "Release a version", icon: "tag", says: "What a maintainer does, and what happens by itself." },

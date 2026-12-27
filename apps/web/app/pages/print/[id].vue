@@ -2,6 +2,7 @@
 import { pageDimensions, type DocNode, type DocumentMeta, type FieldDefinition, type ReportData, type ThemeTokens } from "@flawtrail/core";
 import { BUILTIN_COMPONENTS, PagedDocument, createRenderContext, type VersionEntry } from "@flawtrail/renderer";
 import { buildComponentRegistry, type CustomComponentSource } from "@flawtrail/renderer/custom";
+import { reportTexts } from "@flawtrail/renderer/texts";
 
 // The print view: an engagement's report on real pages and nothing else.
 // ?v=<n> is a delivered version exactly as it was delivered; without it, the
@@ -35,6 +36,7 @@ const { data, error } = await useFetch<PrintData>(`/api/print/${id}`, {
   headers,
 });
 if (error.value) throw createError({ statusCode: error.value.statusCode ?? 500, statusMessage: error.value.statusMessage, fatal: true });
+await reportTexts(data.value!.meta.language);
 
 const ctx = computed(() =>
   createRenderContext({
@@ -52,7 +54,7 @@ const ctx = computed(() =>
 const page = computed(() => pageDimensions(data.value!.tokens));
 useHead({
   title: () => [data.value?.meta.reference, data.value?.meta.title].filter(Boolean).join(" ") || "Report",
-  htmlAttrs: { class: "sk-print-root" },
+  htmlAttrs: { class: "sk-print-root", lang: () => data.value!.meta.language },
   style: [{ innerHTML: () => `@page { size: ${page.value.width}mm ${page.value.height}mm; margin: 0; }` }],
 });
 

@@ -22,7 +22,7 @@ export default defineEventHandler(async (event) => {
   const system = req.systemId ? await prisma.engagementSystem.findUnique({ where: { engagementId_systemId: { engagementId: engagement.id, systemId: req.systemId } }, select: { system: { select: { name: true } } } }) : null;
   const prompt = findingDraftPrompt(req, {
     mark: randomBytes(6).toString("hex"),
-    language: engagement.language === "nb" ? "nb" : "en",
+    language: engagement.language,
     // Around the tester's own material, only what the organisation allows.
     engagement: org.aiSendContext ? engagement.title : "",
     system: system?.system.name ?? null,

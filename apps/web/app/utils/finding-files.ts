@@ -112,7 +112,7 @@ function embedded(address: string): File | null {
 }
 
 /** Reads what was chosen, for an engagement or for the library. */
-export async function findFindings(chosen: FoundFile[], into: "engagement" | "library" = "engagement"): Promise<Found> {
+export async function findFindings(chosen: FoundFile[], into: "engagement" | "library", languages: readonly Language[]): Promise<Found> {
   const notes = new Set<string>();
   const all: FoundFile[] = [];
   const exports: FoundFile[] = [];
@@ -137,7 +137,7 @@ export async function findFindings(chosen: FoundFile[], into: "engagement" | "li
   await open(chosen, 0);
   if (budget.tooLarge.length) notes.add(`Larger than 100 MB, so not read: ${some(budget.tooLarge)}.`);
 
-  const tools = await readExports(exports, all, notes);
+  const tools = await readExports(exports, all, notes, languages);
   const wanted = tools.filter(({ read }) => read.kind === (into === "library" ? "templates" : "findings"));
   if (tools.length && !wanted.length) {
     const { read } = tools[0]!;
@@ -215,7 +215,7 @@ function hintFor(tool: ToolFile["tool"] | undefined, all: FoundFile[]): string {
 }
 
 /** The JSON and CSV files that one of the tools made. */
-async function readExports(files: FoundFile[], all: FoundFile[], notes: Set<string>): Promise<{ read: ToolFile; folder: string }[]> {
+async function readExports(files: FoundFile[], all: FoundFile[], notes: Set<string>, languages: readonly Language[]): Promise<{ read: ToolFile; folder: string }[]> {
   const out: { read: ToolFile; folder: string }[] = [];
   if (!files.length) return out;
   // Evidence can be the output of a tool. The reader wants it at once.
@@ -231,7 +231,7 @@ async function readExports(files: FoundFile[], all: FoundFile[], notes: Set<stri
     try {
       if (file.size > EXPORT_MAX) throw new Error("The file is larger than 50 MB. Export fewer findings at a time.");
       const text = decodeText(await file.arrayBuffer());
-      const read = /^\s*[{[]/.test(text) ? readToolJson(text, (address) => findText(address, folder) ?? undefined) : readToolCsv(text);
+      const read = /^\s*[{[]/.test(text) ? readToolJson(text, languages, (address) => findText(address, folder) ?? undefined) : readToolCsv(text);
       if (read) out.push({ read, folder });
       else if (!isText) unknown.push(path);
     } catch (e) {

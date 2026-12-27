@@ -1,6 +1,7 @@
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { textModules, texts, textsLeft } from "@flawtrail/i18n/vite";
 import tailwindcss from "@tailwindcss/vite";
 import { version } from "./package.json";
 
@@ -10,6 +11,9 @@ const oidcRuntime = { clientId: "", clientSecret: "", issuer: "", label: "" };
 
 // Where the package is differs between a checkout and the Docker build.
 const pdfjs = dirname(createRequire(import.meta.url).resolve("pdfjs-dist/package.json"));
+
+// Pages whose texts are still in the page itself, so nobody can translate them yet.
+const inEnglish = new Set(textsLeft("apps/web/texts-left.txt").filter((f) => f.startsWith("apps/web/app/pages/")).map((f) => f.slice("apps/web/app/pages/".length)));
 
 // Nitro tells the files of a built server that they are "file:///_entry.js"
 // until index.mjs has loaded. Windows has no such path, and the database client
@@ -49,7 +53,6 @@ export default defineNuxtConfig({
 
   app: {
     head: {
-      htmlAttrs: { lang: "en" },
       meta: [
         { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
         { name: "color-scheme", content: "light dark" },
@@ -84,9 +87,12 @@ export default defineNuxtConfig({
     // Scripts, styles and icons are packed once, when building. Pages and the
     // API are packed by the proxy in front, if at all (docs/OPERATIONS.md).
     compressPublicAssets: { gzip: true, brotli: true },
-    rollupConfig: { plugins: [serverAddress] },
+    rollupConfig: { plugins: [serverAddress, textModules()] },
     // Written into the build, so it can't be switched on in a finished app (server/utils/rate-limit.ts).
-    replace: { "process.env.FLAWTRAIL_TEST_BUILD": JSON.stringify(process.env.FLAWTRAIL_TEST_BUILD ?? "") },
+    replace: {
+      "process.env.FLAWTRAIL_TEST_BUILD": JSON.stringify(process.env.FLAWTRAIL_TEST_BUILD ?? ""),
+      "process.env.FLAWTRAIL_PAGES_IN_ENGLISH": JSON.stringify(String(inEnglish.size)),
+    },
     // The official plugins travel with the server (pnpm --filter @flawtrail/plugins build).
     serverAssets: [{ baseName: "plugins", dir: fileURLToPath(new URL("../../plugins/dist", import.meta.url)) }],
     // Read by the PDF reader when a page needs them (app/utils/design-files.ts).
@@ -103,7 +109,7 @@ export default defineNuxtConfig({
 
   vite: {
     ...(process.env.FLAWTRAIL_BUILD_DIR && { cacheDir: `${process.env.FLAWTRAIL_BUILD_DIR}/vite` }),
-    plugins: [tailwindcss()],
+    plugins: [...texts("fetched"), tailwindcss()],
     optimizeDeps: {
       include: [
         "@ark-ui/vue",
@@ -145,4 +151,24 @@ export default defineNuxtConfig({
   },
 
   typescript: { strict: true },
+
+  hooks: {
+    // Tells a screen reader which language such a page is in (layouts/default.vue).
+    "pages:extend"(pages) {
+      const mark = (list: typeof pages) =>
+        list.forEach((p) => {
+          if (inEnglish.has((p.file ?? "").replaceAll("\\", "/").split("/app/pages/")[1] ?? "")) p.meta = { ...p.meta, inEnglish: true };
+          mark(p.children ?? []);
+        });
+      mark(pages);
+    },
+    // A page names the texts it used (plugins/00.texts.server.ts), and the browser starts
+    // fetching those with the page. Never the ones of another language.
+    "build:manifest"(manifest) {
+      for (const [id, file] of Object.entries(manifest)) {
+        const name = /texts:(\S+\/\S+)$/.exec(id)?.[1];
+        if (name) manifest[`#texts/${name}`] = Object.assign(file, { prefetch: false });
+      }
+    },
+  },
 });

@@ -56,7 +56,7 @@ export function accountOf(u: AccountRow): SessionUser {
 
 export async function requireUser(event: H3Event): Promise<SessionUser> {
   const u = await resolveSessionUser(event);
-  if (!u) throw createError({ statusCode: 401, statusMessage: "Sign in to continue." });
+  if (!u) throw sayError(401, "signIn.needed");
   return u;
 }
 
@@ -66,7 +66,7 @@ export function can(user: SessionUser | null | undefined, p: Permission): boolea
 
 export async function requirePermission(event: H3Event, p: Permission): Promise<SessionUser> {
   const u = await requireUser(event);
-  if (!can(u, p)) throw createError({ statusCode: 403, statusMessage: "Your role doesn't allow this. Ask an administrator." });
+  if (!can(u, p)) throw sayError(403, "role");
   return u;
 }
 
@@ -96,9 +96,9 @@ export async function requireApiToken(event: H3Event, need: "read" | "write" = "
   const hash = createHash("sha256").update(token).digest("hex");
   const t = await prisma.apiToken.findUnique({ where: { tokenHash: hash }, include: { user: { select: ACCOUNT } } });
   const agent = agentOfToken(t);
-  if (!t || !agent) throw createError({ statusCode: 401, statusMessage: "That token is unknown, revoked or expired." });
+  if (!t || !agent) throw sayError(401, "token.unknown");
   const now = new Date();
-  if (need === "write" && t.scope !== "write") throw createError({ statusCode: 403, statusMessage: "That token is read-only." });
+  if (need === "write" && t.scope !== "write") throw sayError(403, "token.readOnly");
   if (!t.lastUsedAt || now.getTime() - t.lastUsedAt.getTime() > 60_000) {
     prisma.apiToken.update({ where: { id: t.id }, data: { lastUsedAt: now, lastUsedIp: keptIp(event) } }).catch(() => {});
   }

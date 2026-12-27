@@ -4,9 +4,11 @@ import { gzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { ghostwriterLibrary, ghostwriterReport, sysreptorProject, sysreptorTemplate } from "../../../packages/core/test/tool-exports";
 import { kindOf, untar, type FoundFile } from "../app/utils/archives";
-import { findFindings } from "../app/utils/finding-files";
+import { findFindings as readThem } from "../app/utils/finding-files";
 import { findingTemplateSchema } from "../server/utils/library-templates";
 import { PDF, paxLine, png, projectFiles, reportFiles, tar, tarGz, tarHeader, templateFiles, zipOf } from "./tool-files";
+
+const findFindings = (files: Parameters<typeof readThem>[0], into: "engagement" | "library" = "engagement") => readThem(files, into, ["en", "nb"]);
 
 // Exports of SysReptor and Ghostwriter, from the file somebody chooses to what
 // the import dialog shows and sends.

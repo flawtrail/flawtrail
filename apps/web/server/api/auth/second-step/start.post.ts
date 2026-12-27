@@ -2,6 +2,6 @@
 // with the password. Until it is done, that session can do nothing else.
 export default defineEventHandler(async (event) => {
   const who = await unfinishedSignIn(event);
-  if (who?.waitsFor !== "setup") throw createError({ statusCode: 401, statusMessage: "That took too long. Sign in again." });
+  if (who?.waitsFor !== "setup") throw sayError(401, "secondStep.tooLate");
   return startSecondStep(event, who);
 });

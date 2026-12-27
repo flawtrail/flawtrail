@@ -47,7 +47,7 @@ export async function throttleKey(key: string, o: RateLimit): Promise<() => Prom
       "lockedUntil" = CASE WHEN c."until" >= now() AT TIME ZONE 'utc' AND c."count" >= ${limit}::int THEN now() AT TIME ZONE 'utc' + ${o.lockMs}::int * interval '1 millisecond' END
     WHERE c."lockedUntil" IS NULL OR c."lockedUntil" <= now() AT TIME ZONE 'utc'
     RETURNING "until", "lockedUntil" IS NOT NULL AS "locked"`;
-  if (!now || now.locked) throw createError({ statusCode: 429, statusMessage: "Too many attempts. Wait a few minutes and try again." });
+  if (!now || now.locked) throw sayError(429, "tooManyAttempts");
   return async () => {
     // Only in the window it was counted in. When it fails the attempt stays counted, which is the safe side.
     await prisma.counter.updateMany({ where: { key: id, until: now.until, count: { gt: 0 } }, data: { count: { decrement: 1 } } }).catch((e) => console.error("[limits] could not take an attempt back", e));

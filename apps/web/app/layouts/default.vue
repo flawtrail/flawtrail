@@ -42,11 +42,11 @@ const { dark, choose } = useAppearance();
 const shortcuts = useState("shortcuts-open", () => false);
 const area = computed(() => {
   const pages: Record<string, string> = {
-    engagements: "Engagements", findings: isOwner.value && !atCustomer.value ? "My findings" : "Findings",
-    inbox: can("inbox.triage") ? "Inbox" : "My reports", systems: "Systems", customers: "Customers", people: "People", retests: "Retests", insights: "Insights", activity: "Audit log",
-    library: "Library", settings: "Settings", plugins: "Plugins", requests: "Requests",
+    engagements: $t("app.menu.engagements"), findings: isOwner.value && !atCustomer.value ? $t("app.menu.myFindings") : $t("app.menu.findings"),
+    inbox: can("inbox.triage") ? $t("app.menu.inbox") : $t("app.menu.myReports"), systems: $t("app.menu.systems"), customers: $t("app.menu.customers"), people: $t("app.menu.people"), retests: $t("app.menu.retests"), insights: $t("app.menu.insights"), activity: $t("app.menu.auditLog"),
+    library: $t("app.menu.library"), settings: $t("app.menu.settings"), plugins: $t("app.menu.plugins"), requests: $t("app.menu.requests"),
   };
-  return pages[route.path.split("/")[1] ?? ""] ?? "Home";
+  return pages[route.path.split("/")[1] ?? ""] ?? $t("app.menu.home");
 });
 onKeyStroke((e) => (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k" && !e.shiftKey && !e.altKey, (e) => {
   // In the editor with text selected, Mod+K is "link".
@@ -93,17 +93,17 @@ onKeyStroke(true, async (e) => {
 
       <div class="relative flex min-w-0 flex-1 flex-col">
         <header v-if="!fullBleed" class="flex h-14 shrink-0 items-center gap-1 border-b border-line bg-panel px-3 sm:h-16 sm:gap-2 sm:px-6 xl:px-9">
-          <button type="button" class="sk-icon-button -ml-1 lg:hidden" aria-label="Open navigation" @click="mobileOpen = true">
+          <button type="button" class="sk-icon-button -ml-1 lg:hidden" :aria-label="$t('app.menu.openMenu')" @click="mobileOpen = true">
             <Icon name="panel-left" :size="19" />
           </button>
-          <Tooltip v-if="!visible" content="Show sidebar" shortcut="Mod+\">
-            <button type="button" class="sk-icon-button -ml-2 max-lg:hidden" aria-label="Show sidebar" @click="toggle">
+          <Tooltip v-if="!visible" :content="$t('app.menu.show')" shortcut="Mod+\">
+            <button type="button" class="sk-icon-button -ml-2 max-lg:hidden" :aria-label="$t('app.menu.show')" @click="toggle">
               <Icon name="panel-left" :size="18" />
             </button>
           </Tooltip>
           <NuxtLink to="/" class="hidden min-w-0 items-center gap-2 text-sm font-medium text-muted hover:text-ink sm:flex">
             <Icon name="building-2" :size="16" class="shrink-0" />
-            <span class="truncate">{{ me?.org?.name || "Workspace" }}</span>
+            <span class="truncate">{{ me?.org?.name || $t("app.menu.workspace") }}</span>
           </NuxtLink>
           <Icon name="chevron-right" :size="14" class="mx-0.5 hidden shrink-0 text-faint sm:inline" />
           <img :src="appIcon" class="mr-1 size-6 shrink-0 object-contain sm:hidden" alt="" />
@@ -111,27 +111,28 @@ onKeyStroke(true, async (e) => {
           <span class="hidden truncate text-base font-semibold tracking-tight sm:inline">{{ area }}</span>
           <button
             type="button"
-            aria-label="Search workspace"
+            :aria-label="$t('app.search.workspace')"
             class="ml-auto flex h-10 shrink-0 items-center justify-center gap-2 rounded-md px-2.5 text-sm text-muted hover:border-line-strong hover:text-ink sm:mr-2 sm:h-9 sm:w-[14rem] sm:border sm:border-line sm:bg-bg xl:w-[18rem]"
             @click="paletteOpen = true"
           >
             <Icon name="search" :size="17" />
-            <span class="hidden min-w-0 flex-1 truncate text-left sm:block">Search workspace</span>
+            <span class="hidden min-w-0 flex-1 truncate text-left sm:block">{{ $t("app.search.workspace") }}</span>
             <Kbd class="max-sm:hidden" shortcut="Mod+K" />
           </button>
-          <Tooltip content="Keyboard shortcuts" shortcut="?">
-            <button type="button" class="sk-icon-button max-sm:hidden" aria-label="Keyboard shortcuts" @click="shortcuts = true">
+          <Tooltip :content="$t('app.shortcuts.title')" shortcut="?">
+            <button type="button" class="sk-icon-button max-sm:hidden" :aria-label="$t('app.shortcuts.title')" @click="shortcuts = true">
               <Icon name="keyboard" :size="19" />
             </button>
           </Tooltip>
-          <Tooltip content="Toggle light and dark mode">
-            <button type="button" class="sk-icon-button" aria-label="Toggle light and dark mode" @click="choose(dark ? 'light' : 'dark')">
+          <Tooltip :content="$t('app.menu.toggleDark')">
+            <button type="button" class="sk-icon-button" :aria-label="$t('app.menu.toggleDark')" @click="choose(dark ? 'light' : 'dark')">
               <Icon name="moon" :size="18" class="dark:hidden" />
               <Icon name="sun" :size="18" class="hidden dark:block" />
             </button>
           </Tooltip>
         </header>
-        <main class="relative min-h-0 flex-1 overflow-clip">
+        <!-- For screen readers and spell checkers: a page nobody can translate yet is in English. -->
+        <main :lang="route.meta.inEnglish && appLanguage() !== 'en' ? 'en' : undefined" class="relative min-h-0 flex-1 overflow-clip">
           <slot />
         </main>
       </div>

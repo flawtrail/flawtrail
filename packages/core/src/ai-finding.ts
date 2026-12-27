@@ -1,5 +1,6 @@
 import { z } from "zod";
-import type { DocNode } from "./document";
+import { languageToWrite } from "./ai";
+import type { DocNode, Language } from "./document";
 import { markdownToDoc } from "./markdown";
 import { OWASP_CATEGORIES, cweLink } from "./security/catalog";
 import { scoreCvss } from "./security/cvss";
@@ -184,7 +185,7 @@ ${OWASP_CATEGORIES.map((o) => `${o.id} ${o.name}`).join("\n")}`;
  * The material, in tags that carry \`mark\`: a random word, so text inside the
  * proof can't close them.
  */
-export function findingDraftPrompt(r: FindingDraftRequest, o: { mark: string; language: "en" | "nb"; /** Empty where only what the tester chose may be sent. */ engagement: string; system: string | null }): string {
+export function findingDraftPrompt(r: FindingDraftRequest, o: { mark: string; language: Language; /** Empty where only what the tester chose may be sent. */ engagement: string; system: string | null }): string {
   const tag = (name: string, attrs: string, body: string) => `<${name}-${o.mark}${attrs}>\n${body}\n</${name}-${o.mark}>`;
   let image = 0;
   const proof = r.proof.map((p, i) => {
@@ -199,7 +200,7 @@ export function findingDraftPrompt(r: FindingDraftRequest, o: { mark: string; la
     ...(o.engagement ? [tag("engagement", "", [`Test: ${o.engagement}`, o.system && `System: ${o.system}`].filter(Boolean).join("\n"))] : []),
     ...proof,
     tag("tester-summary", "", maskSecrets(r.summary) || "The tester wrote nothing. Work out the finding from the proof, and say in a check that they should confirm it."),
-    `Write the finding in ${o.language === "nb" ? "Norwegian Bokmål" : "British English"}. Keep code, tag names, severity and ids as they are.`,
+    `Write the finding in ${languageToWrite(o.language)}. Keep code, tag names, severity and ids as they are.`,
   ].join("\n\n");
 }
 

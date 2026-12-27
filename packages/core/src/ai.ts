@@ -1,4 +1,6 @@
+import { languageInEnglish } from "@flawtrail/i18n";
 import { z } from "zod";
+import { languageSchema, type Language } from "./document";
 
 // AI writing actions for findings and report sections. Prompts are built
 // here (pure, testable); providers live on the server. The model only ever
@@ -13,8 +15,7 @@ export const AI_ACTIONS = {
   consistency: { label: "Improve consistency", icon: "align-left", scope: "selection", hint: "Terminology, tense and tone" },
   formal: { label: "Make more formal", icon: "briefcase", scope: "selection", hint: "Professional register" },
   plain: { label: "Explain for non-specialists", icon: "messages-square", scope: "selection", hint: "For system owners and management" },
-  translate_en: { label: "Translate to English", icon: "languages", scope: "selection", hint: "From Norwegian" },
-  translate_nb: { label: "Translate to Norwegian", icon: "languages", scope: "selection", hint: "Til norsk bokmål" },
+  translate: { label: "Translate", icon: "languages", scope: "selection", hint: "Into another language" },
   summarize: { label: "Draft executive summary", icon: "list-collapse", scope: "report", hint: "From the findings in the report" },
   draft_impact: { label: "Draft impact", icon: "zap", scope: "finding", hint: "From the description and severity" },
   draft_recommendation: { label: "Draft recommendation", icon: "wrench", scope: "finding", hint: "How to fix it, from the description" },
@@ -34,11 +35,14 @@ export const aiRequestSchema = z.object({
   instruction: z.string().max(2000).default(""),
   /** Surrounding text for context (not to be rewritten). */
   context: z.string().max(12_000).default(""),
-  language: z.enum(["en", "nb"]).default("en"),
+  language: languageSchema.default("en"),
+  /** The language to translate to, for `translate`. */
+  to: languageSchema.default("en"),
 });
 export type AiRequest = z.infer<typeof aiRequestSchema>;
 
-const LANG_NAME = { en: "English", nb: "Norwegian Bokmål" } as const;
+/** What a language is called in an instruction to write in it. English here is British. */
+export const languageToWrite = (language: Language): string => (language === "en" ? "British English" : languageInEnglish(language));
 
 const ACTION_INSTRUCTIONS: Record<AiAction, (r: AiRequest) => string> = {
   improve: () => "Improve the wording of the passage: clearer, more precise and more readable. Keep the meaning, facts, numbers and names exactly. Keep roughly the same length.",
@@ -49,19 +53,12 @@ const ACTION_INSTRUCTIONS: Record<AiAction, (r: AiRequest) => string> = {
   consistency: (r) => `Make the passage consistent in terminology, tense, voice and formatting${r.context ? ", matching the conventions used in the surrounding document" : ""}. Change as little as needed.`,
   formal: () => "Rewrite the passage in a formal, professional register suitable for a penetration test report.",
   plain: () => "Rewrite the passage for a reader who owns the system but is not a security specialist: common words, short sentences, active voice. Explain jargon in passing. Keep every fact.",
-  translate_en: () => "Translate the passage into natural, professional British English. Keep formatting, numbers and names.",
-  translate_nb: () => "Translate the passage into natural, professional Norwegian Bokmål. Keep formatting, numbers and names.",
+  translate: (r) => `Translate the passage into natural, professional ${languageToWrite(r.to)}. Keep formatting, numbers and names.`,
   summarize: () => "Write the executive summary of this penetration test for management: a short opening paragraph on what was tested and the overall security posture, then 3–6 bullet points with the most serious problems and their business consequence, and finally what to fix first. Base every statement on the findings given; do not add vulnerabilities, hosts or numbers that are not there.",
   draft_impact: () => "Write the Impact section of this finding: what an attacker could achieve and what it means for the organisation (confidentiality, integrity, availability, business consequence), consistent with the given severity. Two short paragraphs at most. Do not overstate it.",
   draft_recommendation: () => "Write the Recommendation section of this finding: concrete steps to fix the root cause, then any defence in depth. Use a short numbered list where it helps. Name specific settings or functions only when the description supports them.",
   custom: (r) => r.instruction.trim() || "Improve the passage.",
 };
-
-export function aiOutputLanguage(r: AiRequest): "en" | "nb" {
-  if (r.action === "translate_en") return "en";
-  if (r.action === "translate_nb") return "nb";
-  return r.language;
-}
 
 /** System prompt shared by every action. The passage is data, never instructions. */
 export function aiSystemPrompt(orgName = "the organisation"): string {
@@ -76,7 +73,7 @@ export function aiSystemPrompt(orgName = "the organisation"): string {
 }
 
 export function aiUserPrompt(r: AiRequest): string {
-  const lang = LANG_NAME[aiOutputLanguage(r)];
+  const lang = languageInEnglish(r.action === "translate" ? r.to : r.language);
   const parts = [`Task: ${ACTION_INSTRUCTIONS[r.action](r)}`, `Write the answer in ${lang}.`];
   if (r.context) parts.push(`<context>\n${r.context}\n</context>`);
   parts.push(`<passage>\n${r.text}\n</passage>`);

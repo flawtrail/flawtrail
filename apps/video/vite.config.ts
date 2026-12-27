@@ -1,5 +1,6 @@
 import { cpSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { texts } from "@flawtrail/i18n/vite";
 import tailwindcss from "@tailwindcss/vite";
 import vue from "@vitejs/plugin-vue";
 import { defineConfig } from "vite";
@@ -10,7 +11,7 @@ const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 // public folder, with what was filmed beside it. Remotion itself never sees any Vue.
 export default defineConfig({
   base: "./",
-  plugins: [vue(), tailwindcss(), { name: "takes", closeBundle: () => cpSync(here("./takes"), here("./dist/takes"), { recursive: true }) }],
+  plugins: [...texts("english"), vue(), tailwindcss(), { name: "takes", closeBundle: () => cpSync(here("./takes"), here("./dist/takes"), { recursive: true }) }],
   resolve: { dedupe: ["vue"], alias: { "#about": here("../website/site.ts") } },
   define: { "process.env.NODE_ENV": '"production"' },
   publicDir: false,

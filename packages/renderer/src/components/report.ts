@@ -1,3 +1,4 @@
+import { localeOf } from "@flawtrail/i18n";
 import { SEVERITIES, cvssShift, rank, slugify, type DocLabelKey, type DocNode, type ReportFinding, type Severity } from "@flawtrail/core";
 import type { RenderContext } from "../context";
 
@@ -61,12 +62,10 @@ export function severityMeaning(ctx: RenderContext, s: Severity): string {
   return ctx.t(MEANING_LABEL[s]);
 }
 
-const LOCALES: Record<string, string> = { en: "en-GB", nb: "nb-NO" };
-
 /** CVSS scores always carry one decimal: 9.8, 6,5 (nb). */
 export function fmtScore(score: number | null | undefined, lang: string): string {
   if (score === null || score === undefined || !Number.isFinite(score)) return "";
-  return new Intl.NumberFormat(LOCALES[lang] ?? "en-GB", { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(score);
+  return new Intl.NumberFormat(localeOf(lang), { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(score);
 }
 
 /** Why a finding's severity and its CVSS score don't say the same, or nothing where they do. */

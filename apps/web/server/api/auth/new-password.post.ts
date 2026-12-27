@@ -13,25 +13,25 @@ const body = z.object({
 // this, signing out and /api/auth/me are all that session can reach.
 export default defineEventHandler(async (event) => {
   const me = await unfinishedSignIn(event);
-  if (me?.waitsFor !== "password") throw createError({ statusCode: 401, statusMessage: "Sign in with your one-time password first." });
+  if (me?.waitsFor !== "password") throw sayError(401, "newPassword.signInFirst");
   await requireRecentSignIn(event);
   const b = await readValid(event, body);
-  if (b.next.length < PASSWORD_MIN) throw createError({ statusCode: 400, statusMessage: `Use at least ${PASSWORD_MIN} characters.` });
+  if (b.next.length < PASSWORD_MIN) throw sayError(400, "newPassword.tooShort", { min: PASSWORD_MIN });
   const user = await prisma.user.findUniqueOrThrow({ where: { id: me.id }, select: { passwordHash: true, totpSince: true } });
-  if (await verifyPassword(user.passwordHash, b.next)) throw createError({ statusCode: 400, statusMessage: "Choose another password than the one you were given." });
+  if (await verifyPassword(user.passwordHash, b.next)) throw sayError(400, "newPassword.same");
 
   const first = me.email === FIRST_ADMIN_EMAIL;
   if (first) {
-    if (!b.name) throw createError({ statusCode: 400, statusMessage: "Enter your name." });
-    if (!z.email().safeParse(b.email).success || b.email === FIRST_ADMIN_EMAIL) throw createError({ statusCode: 400, statusMessage: "Enter your own email address." });
-    if (await prisma.user.findUnique({ where: { email: b.email }, select: { id: true } })) throw createError({ statusCode: 409, statusMessage: "Someone already has that email address." });
+    if (!b.name) throw sayError(400, "newPassword.nameNeeded");
+    if (!z.email().safeParse(b.email).success || b.email === FIRST_ADMIN_EMAIL) throw sayError(400, "newPassword.emailNeeded");
+    if (await prisma.user.findUnique({ where: { email: b.email }, select: { id: true } })) throw sayError(409, "newPassword.emailTaken");
   }
   // Of two requests with the same session, only one gets to choose.
   const { count } = await prisma.user.updateMany({
     where: { id: me.id, passwordOnce: true, passwordHash: user.passwordHash },
     data: { passwordHash: await hashPassword(b.next), passwordOnce: false, ...(first && { name: b.name, email: b.email }) },
   });
-  if (!count) throw createError({ statusCode: 409, statusMessage: "This password was just chosen somewhere else. Sign in again." });
+  if (!count) throw sayError(409, "newPassword.chosenElsewhere");
   await revokeUserSessions(me.id);
   await endConnectionsOf(me.id, "person");
   await startUserSession(event, me.id, me.method, me.method === WITH_CODE ? "" : await secondStepFor(user));

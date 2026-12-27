@@ -1,7 +1,7 @@
-import { WIDGETS, isPluginWidget, pluginWidget, type Column, type WidgetId } from "@flawtrail/core";
+import { WIDGETS, isPluginWidget, pluginWidget, type Column, type WidgetGroup, type WidgetId } from "@flawtrail/core";
 
 export interface WidgetAbout {
-  group: string;
+  group: WidgetGroup;
   label: string;
   about: string;
   icon: string;
@@ -17,9 +17,9 @@ export function useWidgets() {
   const fromPlugin = (id: WidgetId) => (isPluginWidget(id) ? theirs.value.get(id) : undefined);
 
   function about(id: WidgetId): WidgetAbout {
-    if (!isPluginWidget(id)) return WIDGETS[id];
+    if (!isPluginWidget(id)) return { ...WIDGETS[id], label: $t(`home.widgets.${id}.label`), about: $t(`home.widgets.${id}.about`) };
     const { plugin, widget } = theirs.value.get(id) ?? {};
-    return { group: "plugins", label: widget?.title ?? "From a plugin", about: widget?.about ?? "", icon: widget?.icon ?? "blocks", column: widget?.column ?? "side", plugin };
+    return { group: "plugins", label: widget?.title ?? $t("home.edit.fromPlugin"), about: widget?.about ?? "", icon: widget?.icon ?? "blocks", column: widget?.column ?? "side", plugin };
   }
   return { about, fromPlugin };
 }

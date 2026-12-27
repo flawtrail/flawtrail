@@ -20,10 +20,10 @@ it("keeps apart what has a day between or is something else", () => {
 });
 it("says what is wrong", () => {
   expect([away("2027-07-05/2027-07-05"), away("2027-01-01/2028-01-01"), away("2027-08-05/2027-08-08", "conference", "DEF CON")].map(awayProblem)).toEqual(["", "", ""]);
-  expect(awayProblem(away("2027-07-05/2027-07-04"))).toBe("It ends before it starts.");
-  expect(awayProblem(away("2027-01-01/2028-01-02"))).toBe("It can be a year at most.");
+  expect(awayProblem(away("2027-07-05/2027-07-04"))).toBe("backwards");
+  expect(awayProblem(away("2027-01-01/2028-01-02"))).toBe("tooLong");
   // A holiday has no name, so nobody can write down a reason with it.
-  expect(awayProblem(away("2027-07-05/2027-07-09", "holiday", "Surgery"))).toBe("Only a conference or training has a name.");
+  expect(awayProblem(away("2027-07-05/2027-07-09", "holiday", "Surgery"))).toBe("noName");
 });
 it("has words for each", () => {
   const all = [away("/"), away("/", "conference", "DEF CON"), away("/", "conference"), away("/", "training"), away("/", "training", "SEC560")];

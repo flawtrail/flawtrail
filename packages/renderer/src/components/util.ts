@@ -1,6 +1,4 @@
-import type { Language } from "@flawtrail/core";
-
-const LOCALES: Record<string, string> = { en: "en-GB", nb: "nb-NO" };
+import { localeOf } from "@flawtrail/i18n";
 
 export function num(v: unknown): number | null {
   if (v === null || v === undefined || v === "") return null;
@@ -8,16 +6,16 @@ export function num(v: unknown): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
-export function fmtNumber(v: unknown, lang: Language | string = "en", digits?: number): string {
+export function fmtNumber(v: unknown, lang = "en", digits?: number): string {
   const n = num(v);
   if (n === null) return typeof v === "string" ? v : "";
   const abs = Math.abs(n);
   const maximumFractionDigits = digits ?? (abs >= 100 ? 0 : abs >= 10 ? 1 : 2);
-  return new Intl.NumberFormat(LOCALES[lang] ?? "en-GB", { maximumFractionDigits }).format(n);
+  return new Intl.NumberFormat(localeOf(lang), { maximumFractionDigits }).format(n);
 }
 
-export function fmtCompact(n: number, lang: Language | string = "en"): string {
-  return new Intl.NumberFormat(LOCALES[lang] ?? "en-GB", { notation: Math.abs(n) >= 10000 ? "compact" : "standard", maximumFractionDigits: 1 }).format(n);
+export function fmtCompact(n: number, lang = "en"): string {
+  return new Intl.NumberFormat(localeOf(lang), { notation: Math.abs(n) >= 10000 ? "compact" : "standard", maximumFractionDigits: 1 }).format(n);
 }
 
 /** Round axis ticks: 0..max split into ~count steps of 1/2/2.5/5 × 10^k. */

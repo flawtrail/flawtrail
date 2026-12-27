@@ -9,9 +9,9 @@ onMounted(() => intro.value?.focus());
 async function copy() {
   try {
     await navigator.clipboard.writeText(props.codes.join("\n"));
-    toast.success("Recovery codes copied");
+    toast.success($t("signin.recovery.copied"));
   } catch {
-    toast.error("Couldn't copy", { description: "Select the codes and copy them by hand, or download them." });
+    toast.error($t("app.common.copyFailed"), { description: $t("signin.recovery.copyByHand") });
   }
 }
 function download() {
@@ -22,13 +22,13 @@ function download() {
 
 <template>
   <div>
-    <p ref="intro" tabindex="-1" class="text-sm text-ink-2 outline-none">If you lose your phone, one of these lets you in instead of a code. Each works once. Keep them where you keep passwords, and not on the phone alone: <strong class="font-semibold text-ink">you can't see them again.</strong></p>
-    <ul class="mt-4 grid grid-cols-[repeat(auto-fit,minmax(10.25rem,1fr))] gap-x-6 gap-y-1.5 rounded-md border border-line bg-sunken p-4 font-mono text-sm text-ink" aria-label="Recovery codes">
+    <p ref="intro" tabindex="-1" class="text-sm text-ink-2 outline-none"><TextParts text="signin.recovery.about"><template #strong="{ text }"><strong class="font-semibold text-ink">{{ text }}</strong></template></TextParts></p>
+    <ul class="mt-4 grid grid-cols-[repeat(auto-fit,minmax(10.25rem,1fr))] gap-x-6 gap-y-1.5 rounded-md border border-line bg-sunken p-4 font-mono text-sm text-ink" :aria-label="$t('signin.recovery.title')">
       <li v-for="c in codes" :key="c" class="whitespace-nowrap text-center">{{ c }}</li>
     </ul>
     <div class="mt-3 flex gap-2">
-      <Button variant="secondary" icon="copy" @click="copy">Copy</Button>
-      <Button variant="secondary" icon="download" @click="download">Download</Button>
+      <Button variant="secondary" icon="copy" @click="copy">{{ $t("app.common.copy") }}</Button>
+      <Button variant="secondary" icon="download" @click="download">{{ $t("app.common.download") }}</Button>
     </div>
   </div>
 </template>

@@ -26,7 +26,7 @@ const said = ref("");
 /** After a move the widget is another element, so its button is focused again. */
 async function show(id: WidgetId, button = "grab") {
   const column = columnOf(layout.value, id);
-  said.value = `${about(id).label}: ${layout.value[column].findIndex((w) => w.id === id) + 1} of ${layout.value[column].length} in the ${column === "main" ? "wide" : "narrow"} column`;
+  said.value = $t(column === "main" ? "home.edit.placeWide" : "home.edit.placeNarrow", { widget: about(id).label, place: layout.value[column].findIndex((w) => w.id === id) + 1, of: layout.value[column].length });
   await nextTick();
   const tile = root.value?.querySelector(`[data-widget="${id}"]`);
   const find = (name: string) => tile?.querySelector<HTMLButtonElement>(`[data-do="${name}"]:not(:disabled)`);
@@ -43,14 +43,14 @@ function remove(id: WidgetId) {
   const next = used.value[used.value.indexOf(id) + 1] ?? used.value[used.value.indexOf(id) - 1];
   layout.value = removeWidget(layout.value, id);
   if (next) void show(next);
-  said.value = `${about(id).label} removed`;
+  said.value = $t("home.edit.removed", { widget: about(id).label });
 }
 
 const gallery = ref(false);
 let added: WidgetId | null = null;
 function add(id: WidgetId) {
   layout.value = placeWidget(layout.value, id, about(id).column);
-  said.value = `${about(id).label} added`;
+  said.value = $t("home.edit.added", { widget: about(id).label });
   added = id;
   void load();
 }
@@ -63,7 +63,7 @@ watch(gallery, (open) => {
 });
 function standard() {
   layout.value = props.home.standard;
-  said.value = "The standard view is back";
+  said.value = $t("home.edit.standardBack");
   void load();
 }
 
@@ -87,13 +87,13 @@ const place = (id: WidgetId, column: Column) => placeWidget(layout.value, id, co
 <template>
   <div ref="root">
     <div class="sticky top-0 z-10 -mx-2 mb-5 flex flex-wrap items-center gap-2 border-b border-line bg-bg px-2 py-3">
-      <h1 class="mr-auto font-display text-lg font-extrabold tracking-[-0.03em] text-ink">Edit your dashboard</h1>
+      <h1 class="mr-auto font-display text-lg font-extrabold tracking-[-0.03em] text-ink">{{ $t("home.edit.title") }}</h1>
       <span class="flex gap-2 max-sm:order-last max-sm:w-full max-sm:*:flex-1">
-        <Button size="md" icon="plus" class="max-sm:min-h-10" @click="gallery = true">Add widgets</Button>
-        <Button size="md" variant="ghost" icon="rotate-ccw" class="max-sm:min-h-10" :disabled="isStandard" @click="standard">Standard view</Button>
+        <Button size="md" icon="plus" class="max-sm:min-h-10" @click="gallery = true">{{ $t("home.edit.add") }}</Button>
+        <Button size="md" variant="ghost" icon="rotate-ccw" class="max-sm:min-h-10" :disabled="isStandard" @click="standard">{{ $t("home.edit.standard") }}</Button>
       </span>
-      <Button size="md" variant="ghost" @click="emit('cancel')">Cancel</Button>
-      <Button size="md" variant="primary" :loading="saving" :disabled="!used.length" @click="done">Done</Button>
+      <Button size="md" variant="ghost" @click="emit('cancel')">{{ $t("app.common.cancel") }}</Button>
+      <Button size="md" variant="primary" :loading="saving" :disabled="!used.length" @click="done">{{ $t("app.common.done") }}</Button>
     </div>
 
     <HomeBoard :layout="layout" :data="data" editing>
@@ -112,7 +112,7 @@ const place = (id: WidgetId, column: Column) => placeWidget(layout.value, id, co
         />
       </template>
       <template #empty="{ column }">
-        <p class="rounded-3xl border border-dashed border-line-strong px-6 py-10 text-center text-sm text-muted">{{ column === "main" ? "The wide column is empty." : "The narrow column is empty. Then the wide one takes the whole page." }} Drag a widget here, or add one.</p>
+        <p class="rounded-3xl border border-dashed border-line-strong px-6 py-10 text-center text-sm text-muted">{{ $t(column === "main" ? "home.edit.emptyWide" : "home.edit.emptyNarrow") }}</p>
       </template>
     </HomeBoard>
 

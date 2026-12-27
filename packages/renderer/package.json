@@ -9,6 +9,7 @@
   ],
   "exports": {
     ".": "./src/index.ts",
+    "./texts": "./src/texts.ts",
     "./custom": "./src/custom/index.ts",
     "./docx": "./src/docx/index.ts",
     "./styles.css": "./src/styles/document.css",
@@ -21,6 +22,7 @@
   },
   "dependencies": {
     "@flawtrail/core": "workspace:*",
+    "@flawtrail/i18n": "workspace:*",
     "@vue/compiler-dom": "^3.5.48",
     "docx": "^9.20.0",
     "lowlight": "^3.3.0"

@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { loadTexts } from "@flawtrail/i18n/files";
 import { describe, expect, it } from "vitest";
 import { createSSRApp, h, type VNodeChild } from "vue";
 import { renderToString } from "vue/server-renderer";
@@ -24,6 +25,8 @@ import { BUILTIN_COMPONENTS, ComponentHost, ContinuousDocument, CoverPage, Docum
 import { chromeBar } from "../src/layout/chrome";
 import { pageTemplates, renderThemeDocument, themeCodeCss } from "../src/theme/engine";
 import { STARTER_EXAMPLES, buildComponentRegistry } from "../src/custom/index";
+
+loadTexts();
 
 const pack = (p: { templates?: Record<string, string>; styles?: string; groups?: unknown[] }) =>
   ({ format: THEME_CODE_FORMAT, templates: p.templates ?? {}, styles: p.styles ?? "", settings: { groups: p.groups ?? [] } }) as ThemeCode;

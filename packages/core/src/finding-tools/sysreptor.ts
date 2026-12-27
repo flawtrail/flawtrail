@@ -1,4 +1,5 @@
-import { LANGUAGE_NAMES, append, type DocNode, type Language } from "../document";
+import { matchLanguage } from "@flawtrail/i18n";
+import { append, type DocNode, type Language } from "../document";
 import { blankEvidence, blankWritten, composeFinding, cutText, severityIn, severityNamed, severityNote, tooLong, type FileFinding, type WrittenFinding } from "../finding-file";
 import { nameOf, readMarkdown, sectionOf } from "../finding-markdown";
 import { NARRATIVE_KEYS, type NarrativeField } from "../security/finding";
@@ -144,7 +145,7 @@ function readData(data: unknown, c: Context): FileFinding {
 // ---------------------------------------------------------------------------
 // Projects and templates
 
-export function readSysreptor(json: Json): ToolFile {
+export function readSysreptor(json: Json, languages: readonly Language[]): ToolFile {
   const format = sysreptorFormat(json);
   const id = textOf(get(json, "id"));
   const design = get(json, "project_type");
@@ -152,7 +153,7 @@ export function readSysreptor(json: Json): ToolFile {
   const file = (o: Partial<ToolFile>): ToolFile => ({ tool: "SysReptor", kind: "findings", label: "SysReptor project export", name: lineOf(get(json, "name"), 200), findings: [], ...o, notes: [...c.notes, ...(o.notes ?? [])].filter(Boolean) });
 
   if (format === "templates") {
-    const read = readTemplate(json, c);
+    const read = readTemplate(json, c, languages);
     return file({ kind: "templates", label: "SysReptor finding templates", name: "", findings: read });
   }
   if (format === "projecttypes") return file({ label: "SysReptor design", notes: ["A design says how a report looks and has no findings."] });
@@ -166,19 +167,16 @@ export function readSysreptor(json: Json): ToolFile {
   return file({ label: format === "findings" ? "SysReptor findings export" : "SysReptor project export", findings, notes: left.length ? [`Only findings are imported. Left out: ${joined(left)}.`] : [] });
 }
 
-/** "nb-NO" → "nb" */
-const LANGUAGE = new Map<string, Language>([["en", "en"], ["nb", "nb"], ["no", "nb"]]);
-const languageOf = (code: string): Language | null => LANGUAGE.get(code.toLowerCase().split(/[-_]/)[0]!) ?? null;
-
 /** Each translation in a language that templates have here, or else the main one. */
-function readTemplate(json: Json, c: Context): ToolFinding[] {
+function readTemplate(json: Json, c: Context, languages: readonly Language[]): ToolFinding[] {
+  const languageOf = (code: string) => matchLanguage(code, languages);
   const translations = listOf(get(json, "translations")).filter(isObject);
   // The first version had one language, in the template itself.
   const all = translations.length ? translations : [json];
   const main = all.find((t) => get(t, "is_main") === true) ?? all[0]!;
   const ours = all.filter((t) => languageOf(textOf(get(t, "language"))));
   const others = ours.length ? all.filter((t) => !ours.includes(t)).map((t) => lineOf(get(t, "language"), 20)).filter(Boolean) : [];
-  for (const code of others) c.notes.add(`Templates here are in English or Norwegian, so translations in ${code} are left out.`);
+  for (const code of others) c.notes.add(`Reports can't be in ${code} here, so those translations are left out.`);
   const tags = listOf(get(json, "tags")).map((t) => lineOf(t, 40));
   return (ours.length ? ours : [main]).map((t) => {
     const own = isObject(get(t, "data")) ? (get(t, "data") as Json) : {};
@@ -198,7 +196,7 @@ function readTemplate(json: Json, c: Context): ToolFinding[] {
       warnings: [
         ...f.warnings,
         ...(texts.length ? [`Not translated in SysReptor, so taken from the main language: ${joined(texts)}.`] : []),
-        ...(code && !language ? [`It is in a language templates can't have here (${code}), so it is filed under ${LANGUAGE_NAMES.en}.`] : []),
+        ...(code && !language ? [`It is in a language templates can't have here (${code}), so it is filed under English.`] : []),
         ...(get(t, "status") === "deprecated" ? ["It was marked as deprecated in SysReptor."] : []),
       ],
     };

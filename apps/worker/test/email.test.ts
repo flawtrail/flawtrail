@@ -303,6 +303,21 @@ describe.skipIf(!hasDb)("sending", () => {
     }
   });
 
+  it("writes in the language somebody chose, and else in that of the organisation", async () => {
+    org.emailDetails = true;
+    org.appLanguage = "nb";
+    const f = await finding({ dueAt: new Date("2027-01-03T12:00:00Z") });
+    await happened("released_finding", f, "lead");
+    await work("owner");
+    expect(server.received[0]!.data).toMatch(/^Subject: =\?|^Subject: 1 nytt funn/m);
+    expect(textOf(server.received[0]!.data)).toContain("Høy · Rettes innen 3. januar 2027");
+    await real.user.update({ where: { id: id("owner") }, data: { locale: "en" } });
+    await happened("released_finding", await finding(), "lead");
+    await work("owner");
+    await real.user.update({ where: { id: id("owner") }, data: { locale: null } });
+    expect(server.received[1]!.data).toMatch(/^Subject: 1 new finding to fix/m);
+  });
+
   it("tells nobody about something they can't open any more", async () => {
     const f = await finding();
     await happened("released_finding", f, "lead");

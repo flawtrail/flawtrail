@@ -18,6 +18,7 @@
 //     (text, JSON, props, class and style) goes through weigh() first, and
 //     operations that multiply text reserve the result before making it.
 import type { DocNode } from "@flawtrail/core";
+import { localeOf } from "@flawtrail/i18n";
 import type { Expr } from "./expr";
 import { isBlockedKey } from "./expr";
 import { MAX_EVAL_STEPS, MAX_LOOP_ITERATIONS, MAX_OUTPUT_CHARS, MAX_RENDERED_NODES, MAX_RENDER_MS } from "./limits";
@@ -68,7 +69,7 @@ export type EvalEnv = {
   budget: Budget;
   /** Document language, for number and date formatting. */
   lang: string;
-  t?: (key: string, fallback?: string) => string;
+  t?: (key: string, values: Record<string, string | number>) => string | null;
   /**
    * Additional helpers callable by name (theme templates: fontStack, cssString,
    * chrome, …). Names must also be passed to parseExpression() as
@@ -340,8 +341,6 @@ function callMethod(recv: unknown, name: string, args: unknown[], env: EvalEnv):
 // ---------------------------------------------------------------------------
 // Helpers (called by name)
 
-const LOCALES: Record<string, string> = { en: "en-GB", nb: "nb-NO" };
-
 function toDate(v: unknown): Date | null {
   if (v === null || v === undefined || v === "") return null;
   const d = typeof v === "number" || typeof v === "string" ? new Date(v) : null;
@@ -352,7 +351,7 @@ function formatDate(v: unknown, style: unknown, env: EvalEnv): string {
   const d = toDate(v);
   if (!d) return "";
   const s = style === undefined ? "long" : str(style, env.budget);
-  const locale = LOCALES[env.lang] ?? "en-GB";
+  const locale = localeOf(env.lang);
   if (s === "iso") return d.toISOString().slice(0, 10);
   if (s === "short") return d.toLocaleDateString(locale, { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" }).replace(/\//g, ".");
   if (s === "long") return d.toLocaleDateString(locale, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
@@ -364,7 +363,7 @@ function formatNumber(v: unknown, digits: unknown, lang: string): string {
   if (!Number.isFinite(n)) return "";
   const d = digits === undefined ? undefined : Math.trunc(toNumber(digits));
   if (d !== undefined && !(d >= 0 && d <= 10)) throw new TemplateRuntimeError("formatNumber() digits must be between 0 and 10");
-  return new Intl.NumberFormat(LOCALES[lang] ?? "en-GB", d === undefined ? { maximumFractionDigits: 2 } : { minimumFractionDigits: d, maximumFractionDigits: d }).format(n);
+  return new Intl.NumberFormat(localeOf(lang), d === undefined ? { maximumFractionDigits: 2 } : { minimumFractionDigits: d, maximumFractionDigits: d }).format(n);
 }
 
 function listOf(v: unknown, what: string): unknown[] {
@@ -384,9 +383,14 @@ const HELPERS: Record<string, Helper> = {
     if (!Number.isFinite(p) || !Number.isFinite(w) || w === 0) return "";
     return `${formatNumber((p / w) * 100, digits ?? 0, env.lang)} %`;
   },
-  t: ([key, fallback], env) => {
-    const k = str(key, env.budget), f = fallback === undefined ? k : str(fallback, env.budget);
-    return env.t ? env.t(k, f) : f;
+  t: ([key, second], env) => {
+    const k = str(key, env.budget);
+    const values: Record<string, string | number> = {};
+    if (second && typeof second === "object" && !Array.isArray(second)) for (const [name, v] of Object.entries(second)) values[name] = typeof v === "number" ? v : str(v, env.budget);
+    else if (second !== undefined) return env.t?.(k, values) ?? str(second, env.budget);
+    const text = env.t?.(k, values) ?? k;
+    env.budget.step(Math.ceil(text.length / 64));
+    return text;
   },
   upper: ([s], env) => str(s, env.budget).toUpperCase(),
   lower: ([s], env) => str(s, env.budget).toLowerCase(),

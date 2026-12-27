@@ -2,6 +2,7 @@
 import { computed } from "vue";
 import { NumberInput } from "@ark-ui/vue/number-input";
 import { ChevronDown, ChevronUp } from "@lucide/vue";
+import { $t } from "@flawtrail/i18n/say";
 import Field from "./Field.vue";
 import { aboutField, uid } from "../utils";
 
@@ -27,8 +28,8 @@ const str = computed({
       <NumberInput.Input :aria-describedby="aboutField(id, help)" class="h-full min-w-0 flex-1 bg-transparent pl-2.5 tabular-nums outline-none" />
       <span v-if="unit" class="text-xs text-faint">{{ unit }}</span>
       <NumberInput.Control class="flex h-full flex-col border-l border-line">
-        <NumberInput.IncrementTrigger class="grid flex-1 place-items-center px-1 text-faint hover:text-ink" aria-label="Increase"><ChevronUp :size="11" /></NumberInput.IncrementTrigger>
-        <NumberInput.DecrementTrigger class="grid flex-1 place-items-center px-1 text-faint hover:text-ink" aria-label="Decrease"><ChevronDown :size="11" /></NumberInput.DecrementTrigger>
+        <NumberInput.IncrementTrigger class="grid flex-1 place-items-center px-1 text-faint hover:text-ink" :aria-label="$t('ui.increase')"><ChevronUp :size="11" /></NumberInput.IncrementTrigger>
+        <NumberInput.DecrementTrigger class="grid flex-1 place-items-center px-1 text-faint hover:text-ink" :aria-label="$t('ui.decrease')"><ChevronDown :size="11" /></NumberInput.DecrementTrigger>
       </NumberInput.Control>
     </NumberInput.Root>
   </Field>

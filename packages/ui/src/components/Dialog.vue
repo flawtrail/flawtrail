@@ -2,6 +2,7 @@
 import { computed } from "vue";
 import { Dialog } from "@ark-ui/vue/dialog";
 import { X } from "@lucide/vue";
+import { $t } from "@flawtrail/i18n/say";
 
 const props = withDefaults(
   defineProps<{
@@ -33,7 +34,7 @@ const head = computed<{ title?: string; description?: string; width: string }>((
               <Dialog.Title v-if="head.title" class="text-md font-semibold text-ink">{{ head.title }}</Dialog.Title>
               <Dialog.Description v-if="head.description" class="mt-0.5 text-sm text-muted">{{ head.description }}</Dialog.Description>
             </div>
-            <Dialog.CloseTrigger v-if="!hideClose" class="-mr-1.5 grid size-7 shrink-0 max-sm:size-9 place-items-center rounded-md text-muted hover:bg-hover hover:text-ink" aria-label="Close">
+            <Dialog.CloseTrigger v-if="!hideClose" class="-mr-1.5 grid size-7 shrink-0 max-sm:size-9 place-items-center rounded-md text-muted hover:bg-hover hover:text-ink" :aria-label="$t('ui.close')">
               <X :size="16" />
             </Dialog.CloseTrigger>
           </header>

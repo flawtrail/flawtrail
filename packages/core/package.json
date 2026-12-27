@@ -15,6 +15,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@flawtrail/i18n": "workspace:*",
     "ae-cvss-calculator": "1.0.13",
     "diff": "^9.0.0",
     "fast-xml-parser": "^5.12.1",

@@ -6,5 +6,5 @@ defineProps<{ value: string | null | undefined; muted?: boolean }>();
 
 <template>
   <span v-if="value" :class="['font-mono text-[0.75rem] font-medium tracking-tight whitespace-nowrap tabular-nums', muted ? 'text-muted' : 'text-ink-2']">{{ value }}</span>
-  <span v-else class="text-xs text-faint" title="Gets a number when it leaves triage">—</span>
+  <span v-else class="text-xs text-faint" :title="$t('terms.noNumberYet')">—</span>
 </template>

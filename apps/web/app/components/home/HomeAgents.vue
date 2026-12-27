@@ -7,14 +7,14 @@ const items = computed(() =>
   props.data.items.map(({ engagement, source, ...i }) => ({
     ...i,
     icon: ICONS[source]!,
-    place: engagement ? `Triage in ${engagement.code}` : "Shared inbox",
+    place: engagement ? $t("home.agents.triageIn", { engagement: engagement.code }) : $t("home.widgets.inbox.label"),
     to: engagement ? `/engagements/${engagement.id}/findings/${i.id}` : `/inbox?item=${i.id}`,
   })),
 );
 </script>
 
 <template>
-  <HomeCard title="Reported by agents" :about="total ? `${plural(total, 'finding')} ${total === 1 ? 'waits' : 'wait'} for a person: ${severityParts(data.bySeverity)}.` : undefined">
-    <HomeReported :items="items" :more="total - items.length" empty="Nothing is waiting. What an AI agent or a scan hands in shows up here until somebody has looked at it." />
+  <HomeCard :title="$t('home.widgets.agents.label')" :about="total ? $t('home.agents.waiting', { count: total, severities: severityParts(data.bySeverity) }) : undefined">
+    <HomeReported :items="items" :more="total - items.length" :empty="$t('home.agents.empty')" />
   </HomeCard>
 </template>

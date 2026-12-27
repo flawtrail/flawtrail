@@ -12,6 +12,7 @@ import {
   type NumberingDefinition,
 } from "docx";
 import { SEVERITIES, builtinFont, pageDimensions, type FontCategory, type OutlineItem, type ThemeTokens } from "@flawtrail/core";
+import { localeOf } from "@flawtrail/i18n";
 import type { RenderContext } from "../context";
 import { labelOn, themeVars } from "../theme-css";
 import { severityLabel } from "../components/report";
@@ -332,7 +333,7 @@ export function styleSheet(ctx: RenderContext, fonts: Fonts, outline: OutlineIte
     styles: {
       default: {
         document: {
-          run: { font: fonts.body, size: half(base), color: c.text, language: { value: ctx.lang === "nb" ? "nb-NO" : "en-GB" } },
+          run: { font: fonts.body, size: half(base), color: c.text, language: { value: localeOf(ctx.lang) } },
           paragraph: { alignment: t.typography.justify ? AlignmentType.JUSTIFIED : AlignmentType.LEFT, spacing: { after: twip(para), ...lines(lineHeight) } },
         },
         title: { run: { font: fonts.heading, size: half(t.cover.titleSize), bold: t.typography.h1.weight >= 600, color: ink.title }, paragraph: { ...tight(0, 1.08), keepLines: true } },

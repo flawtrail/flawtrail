@@ -17,11 +17,11 @@ export const REPORT_STARTERS: StarterExample[] = [
   <h3>{{ heading || report.engagement.title || doc.title }}</h3>
   <div class="facts">
     <div v-if="showLead && report.engagement.lead">
-      <span>{{ lang === "nb" ? "Ansvarlig" : "Lead" }}</span>
+      <span>{{ t("starters.lead") }}</span>
       {{ report.engagement.lead }}
     </div>
     <div v-if="report.engagement.startDate || report.engagement.endDate">
-      <span>{{ lang === "nb" ? "Testperiode" : "Testing window" }}</span>
+      <span>{{ t("starters.window") }}</span>
       {{ report.engagement.startDate ? formatDate(report.engagement.startDate, "short") : "…" }}
       – {{ report.engagement.endDate ? formatDate(report.engagement.endDate, "short") : "…" }}
     </div>
@@ -46,11 +46,11 @@ h3 { color: var(--d-heading); font-size: 1.7em; margin: 1.5mm 0 0; }
       { key: "showNotes", label: "Include reasons", kind: "boolean", default: true },
     ],
     template: `<section class="scope">
-  <h4>{{ lang === "nb" ? "Omfang" : "Scope snapshot" }}</h4>
+  <h4>{{ t("starters.scope") }}</h4>
   <template v-if="report.scope.length">
     <div class="counts">
-      <div><strong>{{ count(report.scope, s => s.inScope) }}</strong>{{ lang === "nb" ? "Inkludert" : "In scope" }}</div>
-      <div><strong>{{ count(report.scope, s => !s.inScope) }}</strong>{{ lang === "nb" ? "Utelatt" : "Excluded" }}</div>
+      <div><strong>{{ count(report.scope, s => s.inScope) }}</strong>{{ t("starters.inScope") }}</div>
+      <div><strong>{{ count(report.scope, s => !s.inScope) }}</strong>{{ t("starters.excluded") }}</div>
     </div>
     <div class="track"><div :style="{ width: (100 * count(report.scope, s => s.inScope) / report.scope.length) + '%' }"></div></div>
     <template v-if="showExclusions">
@@ -60,7 +60,7 @@ h3 { color: var(--d-heading); font-size: 1.7em; margin: 1.5mm 0 0; }
       </div>
     </template>
   </template>
-  <div v-else>{{ lang === "nb" ? "Omfang er ikke angitt." : "No scope items recorded." }}</div>
+  <div v-else>{{ t("starters.noScope") }}</div>
 </section>`,
     css: `.scope { padding: 5mm; border-radius: 2mm; border: 1px solid var(--d-border); font-family: var(--d-font-heading); }
 h4 { margin: 0 0 3mm; }
@@ -87,15 +87,15 @@ strong { font-size: 1.65em; color: var(--d-heading); margin-right: 2mm; }
     ],
     template: `<section class="note" :class="{ done: complete }">
   <div class="state">
-    {{ complete ? (lang === "nb" ? "Fullført" : "Complete") : (lang === "nb" ? "Neste steg" : "Next step") }}
+    {{ complete ? t("starters.complete") : t("starters.next") }}
   </div>
-  <div class="action">{{ action || (lang === "nb" ? "Avtal et oppfølgingsmøte med systemeierne." : "Schedule a follow-up with the system owners.") }}</div>
+  <div class="action">{{ action || t("starters.followUp") }}</div>
   <div class="details">
     <div v-if="owner || report.engagement.lead">
-      {{ lang === "nb" ? "Ansvarlig" : "Owner" }} <strong>{{ owner || report.engagement.lead }}</strong>
+      {{ t("starters.owner") }} <strong>{{ owner || report.engagement.lead }}</strong>
     </div>
     <div v-if="due">
-      {{ lang === "nb" ? "Frist" : "Due" }} <strong>{{ formatDate(due, "long") }}</strong>
+      {{ t("starters.due") }} <strong>{{ formatDate(due, "long") }}</strong>
     </div>
   </div>
 </section>`,

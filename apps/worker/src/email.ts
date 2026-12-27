@@ -1,4 +1,5 @@
 import { composeEmail, findingRef, formatDocDate, isEmailKind, isSeverity, type EmailItem, type EmailKind } from "@flawtrail/core";
+import { SOURCE, text } from "@flawtrail/i18n";
 import { CheckError, EMAIL_PAUSES, MailError, access, canGetEmail, emailLook, emailProblem, latestBackups, openMail, recordCheck, type Email, type Job, type Prisma, type PrismaClient } from "@flawtrail/db";
 import { log } from "./log";
 import type { Pause } from "./queue";
@@ -35,7 +36,8 @@ export async function sendEmails(prisma: PrismaClient, job: Job): Promise<object
   try {
     const problem = emailProblem(org);
     if (problem) throw new MailError(problem);
-    const { items, rows: still, moot } = await whatWaits(prisma, person, rows, org.emailDetails);
+    const language = person.locale ?? org.appLanguage;
+    const { items, rows: still, moot } = await whatWaits(prisma, person, rows, org.emailDetails, language);
     if (moot.length) await prisma.email.updateMany({ where: among(moot, "queued"), data: { status: "skipped", error: null } });
     if (!items.length) return { sent: 0 };
 
@@ -44,7 +46,7 @@ export async function sendEmails(prisma: PrismaClient, job: Job): Promise<object
     try {
       await claim(prisma, still);
       told = still;
-      await connection.send(person.email, composeEmail(items, look));
+      await connection.send(person.email, composeEmail(items, look, language));
     } finally {
       connection.close();
     }
@@ -93,9 +95,8 @@ interface Seen {
 }
 
 const BEING_FIXED = ["open", "in_progress"];
-const date = (d: Date) => formatDocDate(d, "en");
 
-export async function whatWaits(prisma: PrismaClient, person: Person, rows: Email[], details: boolean): Promise<{ items: EmailItem[]; rows: Email[]; moot: Email[] }> {
+export async function whatWaits(prisma: PrismaClient, person: Person, rows: Email[], details: boolean, language = SOURCE): Promise<{ items: EmailItem[]; rows: Email[]; moot: Email[] }> {
   const viewer = access.viewerOf(person);
   const seen = new Map<string, Seen | null>();
   async function see(id: string): Promise<Seen | null> {
@@ -121,7 +122,7 @@ export async function whatWaits(prisma: PrismaClient, person: Person, rows: Emai
       else if (kind === "link_opened") item = await linkItem(prisma, viewer, data.link);
       else {
         const s = row.findingId ? await see(row.findingId) : null;
-        if (s && stillWaits(kind, s, person.id, data.due) && (kind !== "comment" || (await mayReadThread(prisma, data.thread, s)))) item = findingItem(kind, s, details);
+        if (s && stillWaits(kind, s, person.id, data.due) && (kind !== "comment" || (await mayReadThread(prisma, data.thread, s)))) item = findingItem(kind, s, details, language);
       }
     }
     if (item) {
@@ -163,7 +164,7 @@ async function mayReadThread(prisma: PrismaClient, id: string | undefined, { fin
   return thread?.findingId === finding.id && (thread.visibility === "shared" || may.canSeeInternal);
 }
 
-function findingItem(kind: EmailKind, { finding: f, may }: Seen, details: boolean): EmailItem {
+function findingItem(kind: EmailKind, { finding: f, may }: Seen, details: boolean, language: string): EmailItem {
   // People who fix think in systems, people who test in engagements.
   const testing = kind === "retest_request" || kind === "changes" || kind === "review" || (kind === "comment" && may.view === "full");
   const inSystem = !testing && !!f.system;
@@ -175,8 +176,8 @@ function findingItem(kind: EmailKind, { finding: f, may }: Seen, details: boolea
   if (late) list.set("overdue", "1");
 
   let note = "";
-  if (kind === "retest_result") note = f.status === "resolved" ? "Fixed" : "Not fixed yet";
-  else if (f.dueAt && !testing && kind !== "comment") note = late ? `Was due ${date(f.dueAt)}` : `Fix by ${date(f.dueAt)}`;
+  if (kind === "retest_result") note = text(language, f.status === "resolved" ? "emails.fixed" : "emails.notFixed");
+  else if (f.dueAt && !testing && kind !== "comment") note = text(language, late ? "emails.wasDue" : "emails.fixBy", { date: formatDocDate(f.dueAt, language) });
   return {
     kind,
     late,

@@ -49,8 +49,8 @@ model User {
   ownerId       String?
   owner         User?     @relation("AgentOwner", fields: [ownerId], references: [id], onDelete: SetNull)
   agents        User[]    @relation("AgentOwner")
-  /// Not used yet: for when the app itself speaks more languages.
-  locale        String    @default("en")
+  /// The language Flawtrail is in for them. Null: that of the organisation (appLanguage).
+  locale        String?
   /// How Flawtrail looks for this person: small | standard | large | larger
   textSize      String    @default("standard")
   /// comfortable | compact
@@ -462,7 +462,9 @@ model OrgSettings {
   passkeyLogin          Boolean  @default(true)
   /// Whoever signs in with a password needs a second step too.
   twoFactorRequired     Boolean  @default(false)
+  /// The language of new reports, and the one Flawtrail itself is in.
   defaultLanguage       String   @default("en")
+  appLanguage           String   @default("en")
   /// Days to fix by severity: { critical: 7, high: 30, … }, null = no deadline.
   slaDays               Json     @default("{\"critical\":7,\"high\":30,\"medium\":90,\"low\":180,\"info\":null}")
   /// Longest a risk acceptance may run before it has to be renewed.

@@ -19,6 +19,7 @@
   },
   "dependencies": {
     "@flawtrail/core": "workspace:*",
+    "@flawtrail/i18n": "workspace:*",
     "@flawtrail/renderer": "workspace:*",
     "@flawtrail/ui": "workspace:*",
     "@tiptap/core": "^3.35.3",

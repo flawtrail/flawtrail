@@ -60,9 +60,8 @@ const emit = defineEmits<{ ready: [editor: Editor]; update: [doc: DocNode]; sele
 const env = useEditorEnv();
 const editor = shallowRef<Editor | null>(null);
 
-const language = computed(() => (props.lang === "nb" ? "nb" : "en"));
 const spelling = env.spelling;
-const checksSpelling = computed(() => !!spelling && props.editable && spelling.on.value && spelling.languages.value.includes(language.value));
+const checksSpelling = computed(() => !!spelling && props.editable && spelling.on.value && spelling.languages.value.includes(props.lang));
 const spellingPopover = ref<InstanceType<typeof SpellingPopover> | null>(null);
 
 const SlashMenu = SuggestMenu.extend({ name: "slashMenu" });
@@ -129,7 +128,7 @@ function build(): Editor {
       Shortcuts,
       Spelling.configure({
         enabled: () => checksSpelling.value,
-        check: (text, signal) => spelling!.check(text, language.value, signal),
+        check: (text, signal) => spelling!.check(text, props.lang, signal),
         isIgnored: (issue, words) => !!spelling?.ignored.value.has(ignoreKey(issue, words)),
         onOpen: (mark, fromKeyboard) => spellingPopover.value?.show(mark, fromKeyboard),
         onNone: () => toast.info("No marked words in this text."),
@@ -142,7 +141,7 @@ function build(): Editor {
         : []),
     ],
     editorProps: {
-      attributes: { class: "sk-prose sk-ed-content", lang: language.value, "aria-label": props.label ?? "Document body" },
+      attributes: { class: "sk-prose sk-ed-content", lang: props.lang, "aria-label": props.label ?? "Document body" },
     },
   });
 }

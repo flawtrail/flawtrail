@@ -1,10 +1,22 @@
 import type { H3Event } from "h3";
+import { isText, type TextIn } from "@flawtrail/i18n";
 import { z } from "zod";
+
+/** What a schema says when something is wrong, as the name of a text in locales/en/errors.json: `z.string().regex(PHONE, said("validation.phone"))`. */
+export const said = (name: TextIn<"errors">): string => name;
 
 function fail(error: z.ZodError): never {
   const issue = error.issues[0];
-  const where = issue?.path?.length ? `${issue.path.join(".")}: ` : "";
-  throw createError({ statusCode: 400, statusMessage: `${where}${issue?.message ?? "Invalid request"}`.slice(0, 200), data: { issues: error.issues.slice(0, 20) } });
+  const issues = error.issues.slice(0, 20);
+  const message = issue?.message ?? "";
+  if (isText(`errors.${message}`)) throw sayError(400, message as TextIn<"errors">, {}, { issues });
+  const field = issue?.path.join(".") ?? "";
+  // What zod says about a length is about code; anything else it says is for whoever sends the request.
+  if (field && message.startsWith("Too ") && (issue?.code === "too_big" || issue?.code === "too_small") && issue.origin === "string") {
+    if (issue.code === "too_big") throw sayError(400, "validation.tooLong", { field, count: Number(issue.maximum) }, { issues });
+    throw sayError(400, Number(issue.minimum) > 1 ? "validation.tooShort" : "validation.empty", { field, count: Number(issue.minimum) }, { issues });
+  }
+  throw createError({ statusCode: 400, statusMessage: `${field && `${field}: `}${message || "Invalid request"}`.slice(0, 200), data: { issues } });
 }
 
 /** A link people can click: never javascript: or another scheme that does something else. */

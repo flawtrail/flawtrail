@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { BUILTIN_COMPONENT_NAMES, SAMPLE_META, SAMPLE_REPORT_DATA, type ComponentArg, type ThemeTokens } from "@flawtrail/core";
+import { BUILTIN_COMPONENT_NAMES, SAMPLE_META, SAMPLE_REPORT_DATA, reportText, type ComponentArg, type ThemeTokens } from "@flawtrail/core";
+import { languageName, pieces } from "@flawtrail/i18n";
 import { BUILTIN_COMPONENTS, ComponentHost, DocumentRoot, createRenderContext } from "@flawtrail/renderer";
 import { HELPER_NAMES, METHOD_NAMES, SCOPE_REFERENCE, TEMPLATE_REFERENCE, buildComponentRegistry, compileCustomTemplate } from "@flawtrail/renderer/custom";
 import { onKeyStroke, refDebounced, useEventListener } from "@vueuse/core";
@@ -67,7 +68,7 @@ watchEffect(() => {
 const themeId = useCookie<string>("sk-cmp-theme", { default: () => "" });
 const previewThemeId = computed(() => (ws.value?.themes.some((t) => t.id === themeId.value) ? themeId.value : (ws.value?.themes.find((t) => t.isDefault)?.id ?? ws.value?.themes[0]?.id ?? "")));
 const { data: theme } = await useFetch<{ published: ThemeTokens | null; draft: ThemeTokens }>(() => `/api/themes/${previewThemeId.value}`, { immediate: !!previewThemeId.value, watch: [previewThemeId] });
-const lang = ref<"en" | "nb">("en");
+const lang = ref("en");
 const registry = computed(() =>
   buildComponentRegistry(BUILTIN_COMPONENTS, [...otherCustom.value, { ...draft, template: lastGood.value, args: draft.args }]),
 );
@@ -357,7 +358,7 @@ const editorRef = ref<{ insert: (text: string) => void; goTo: (line: number, col
                 aria-label="Theme"
                 @update:model-value="(v) => v && (themeId = v)"
               />
-              <Segmented v-model="lang" size="xs" :options="[{ label: 'EN', value: 'en' }, { label: 'NO', value: 'nb' }]" />
+              <Select v-model="lang" size="xs" variant="quiet" :options="(me?.reportLanguages ?? ['en']).map((l) => ({ label: languageName(l), value: l }))" aria-label="Language of the report" />
             </template>
           </div>
 
@@ -373,13 +374,14 @@ const editorRef = ref<{ insert: (text: string) => void; goTo: (line: number, col
                   <div class="sk-prose" style="padding: clamp(14px, 2vw, 9mm); background: var(--d-bg); overflow-wrap: anywhere">
                     <template v-if="draft.inline">
                       <div style="display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; color: var(--d-primary); font: 600 0.8em var(--d-font-heading); letter-spacing: 0.08em; text-transform: uppercase; border-bottom: 1px solid var(--d-border); padding-bottom: 3mm">
-                        <span>{{ example.engagement.code }}</span><span>{{ lang === "nb" ? "Sammendrag" : "Executive summary" }}</span>
+                        <span>{{ example.engagement.code }}</span><span>{{ reportText(lang, "sample.summary") }}</span>
                       </div>
                       <h3 style="margin: 5mm 0 2mm; font-size: 1.5em">{{ example.engagement.title }}</h3>
                       <p v-if="draft.name === 'finding-count'" style="margin: 0">
-                        {{ lang === "nb" ? "Valgte filtre gir" : "The selected filters match" }}
-                        <strong style="color: var(--d-primary)"><ComponentHost :name="draft.name" :props="tryProps" inline :ctx="ctx" /></strong>
-                        {{ lang === "nb" ? "av" : "of" }} {{ example.findings.length }} {{ lang === "nb" ? "funn." : "findings." }}
+                        <template v-for="(part, i) in pieces(reportText(lang, 'sample.match', { count: example.findings.length }), ['shown'])" :key="i">
+                          <strong v-if="'name' in part" style="color: var(--d-primary)"><ComponentHost :name="draft.name" :props="tryProps" inline :ctx="ctx" /></strong>
+                          <template v-else>{{ part.text }}</template>
+                        </template>
                       </p>
                       <p v-else style="margin: 0">{{ draft.label }} · <ComponentHost :name="draft.name" :props="tryProps" inline :ctx="ctx" /></p>
                     </template>

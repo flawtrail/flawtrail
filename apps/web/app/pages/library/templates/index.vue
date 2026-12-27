@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { SEVERITIES, SEVERITY_META, owaspName, rank, type Severity } from "@flawtrail/core";
+import { languageName } from "@flawtrail/i18n";
 
 // The finding template library: findings the team writes again and again
 // (missing headers, IDOR, weak TLS …), kept once and copied into engagements.
@@ -16,7 +17,7 @@ interface TemplateRow {
   cweName: string;
   owasp: string;
   tags: string[];
-  language: "en" | "nb";
+  language: string;
   archived: boolean;
   updatedAt: string;
   usedBy: number;
@@ -158,8 +159,8 @@ function open(t: TemplateRow) {
           <td class="max-sm:pr-0"><SeverityBadge :severity="t.severity" /></td>
           <td class="py-3 max-sm:max-w-0">
             <p class="font-medium text-ink [overflow-wrap:anywhere]">{{ t.title }}</p>
-            <p v-if="t.tags.length || t.language === 'nb'" class="mt-0.5 flex flex-wrap items-center gap-1">
-              <Tag v-if="t.language === 'nb'">Norsk</Tag>
+            <p v-if="t.tags.length || t.language !== 'en'" class="mt-0.5 flex flex-wrap items-center gap-1">
+              <Tag v-if="t.language !== 'en'">{{ languageName(t.language) }}</Tag>
               <Tag v-for="g2 in t.tags.slice(0, 4)" :key="g2" class="[overflow-wrap:anywhere]">{{ g2 }}</Tag>
             </p>
           </td>

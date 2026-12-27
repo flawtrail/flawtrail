@@ -16,8 +16,6 @@ import { ASKED_VALUE, STANDARD_THEME_CODE } from "./theme-packages";
 // Drawings carry their colours and a size as attributes, not in the stylesheet: a Word
 // file gets them as pictures. The size is the one they have there.
 
-/** A text of the theme's own in the report's language. */
-const say = (en: string, nb: string) => `lang === 'nb' ? '${nb}' : '${en}'`;
 
 const LEVELS = `['info', 'low', 'medium', 'high', 'critical']`;
 /** How far a finding has come. "kept" is for what stays as it is: an accepted risk, or nothing wrong after all. */
@@ -59,7 +57,7 @@ const trail = `<!-- The logo, with a dot for every finding. They stand further a
     <template v-for="scale in [max(0.6, min(1, ${LENGTH} / max(1, sum(rest, (d) => d.r * 2 + 26))))]">
       <template v-for="apart in [max(26 * scale, min(150, (${LENGTH} - sum(rest, (d) => d.r * 2 * scale)) / max(1, rest.length)))]">
         <template v-for="dots in [rest.map((d, i) => ({ number: d.number, state: d.state, r: d.r * scale, at: sum(rest.slice(0, i), (x) => x.r * 2 * scale + apart) + (d.r - rest[0].r) * scale })).filter((d) => d.at <= ${LENGTH})]">
-          <svg class="fl-trail" viewBox="0 0 2100 2300" width="270" height="296" role="img" :aria-label="${say("The logo of Flawtrail, with the findings as dots on it", "Logoen til Flawtrail, med funnene som prikker på den")}">
+          <svg class="fl-trail" viewBox="0 0 2100 2300" width="270" height="296" role="img" :aria-label="t('flawtrail.trail')">
             <path d="M${F.stem} ${F.foot}V${F.top + F.bend}A${F.bend} ${F.bend} 0 0 1 ${F.stem + F.bend} ${F.top}H${F.end}M${F.stem} ${F.foot - 300}a${F.bend} ${F.bend} 0 0 1 ${F.bend} -${F.bend}h50" fill="none" :stroke="s.coverTone === 'colour' ? '#ffffff' : 'var(--d-primary)'" stroke-width="${F.stroke}" stroke-linecap="round" stroke-linejoin="round" />
             <template v-for="d in dots">
               ${dot({ x: `places[round(d.at / 10)][0]`, y: `places[round(d.at / 10)][1]`, r: "d.r", state: "d.state", number: "d.number", ring: 13 })}
@@ -70,7 +68,7 @@ const trail = `<!-- The logo, with a dot for every finding. They stand further a
               ${dot({ x: String(F.dotX), y: String(F.dotY), r: String(F.dotR), state: stateOf("f"), number: "f.number", ring: 0 })}
             </template>
           </svg>
-          <p v-if="props.findings.length" class="fl-trail-note"><theme-legend :findings="props.findings" /><template v-if="props.findings.length > dots.length + 1">{{ " " }}<theme-say :en="'There isn\u2019t room for all ' + props.findings.length + ' here.'" :nb="'Det er ikke plass til alle ' + props.findings.length + ' her.'" /></template></p>
+          <p v-if="props.findings.length" class="fl-trail-note"><theme-legend :findings="props.findings" /><template v-if="props.findings.length > dots.length + 1">{{ " " }}{{ t("flawtrail.noRoom", { count: props.findings.length }) }}</template></p>
         </template>
       </template>
     </template>
@@ -79,9 +77,9 @@ const trail = `<!-- The logo, with a dot for every finding. They stand further a
 `;
 
 /** What the colours mean, those that are there. */
-const legend = `<template v-if="props.findings.length === 1"><theme-say en="The dot is the finding." nb="Prikken viser funnet." /></template><template v-else><theme-say en="Every dot is a finding, and the large one is the most serious." nb="Hver prikk er et funn, og den store er det mest alvorlige." /></template><template v-for="there in [['found', 'fixing', 'fixed', 'kept'].filter((state) => props.findings.some((f) => ${stateOf("f")} === state))]">
-  <template v-if="there.length === 1 && there[0] === 'found'">{{ " " }}<theme-say :en="(props.findings.length === 1 ? 'It turns' : 'They turn') + ' green when the fix has been tested.'" :nb="(props.findings.length === 1 ? 'Den' : 'De') + ' blir grønn' + (props.findings.length === 1 ? '' : 'e') + ' når rettingen er testet.'" /></template>
-  <template v-else>{{ " " + there.map((state, i) => ({ found: ${say("red is open", "rødt er åpent")}, fixing: ${say("amber is being fixed", "gult rettes nå")}, fixed: ${say("green is fixed", "grønt er rettet")}, kept: ${say("grey stays as it is", "grått blir som det er")} })[state]).map((x, i) => i ? x : upper(x.slice(0, 1)) + x.slice(1)).join(", ") }}.</template>
+const legend = `<template v-if="props.findings.length === 1">{{ t("flawtrail.oneDot") }}</template><template v-else>{{ t("flawtrail.dots") }}</template><template v-for="there in [['found', 'fixing', 'fixed', 'kept'].filter((state) => props.findings.some((f) => ${stateOf("f")} === state))]">
+  <template v-if="there.length === 1 && there[0] === 'found'">{{ " " }}{{ t(props.findings.length === 1 ? "flawtrail.itTurns" : "flawtrail.theyTurn") }}</template>
+  <template v-else>{{ " " + there.map((state) => t("flawtrail.colours." + state)).map((x, i) => i ? x : upper(x.slice(0, 1)) + x.slice(1)).join(", ") }}.</template>
 </template>
 `;
 
@@ -138,14 +136,12 @@ const disc = `<svg class="fl-disc" viewBox="0 0 100 100" width="34" height="34" 
 </svg>
 `;
 
-/** What there is of each on the page after the cover, in words: one of them, and several. */
-const IN_WORDS = `{ fixed: [${say("resolved", "løst")}, ${say("resolved", "løst")}], fixing: [${say("being fixed", "under arbeid")}, ${say("being fixed", "under arbeid")}], found: [${say("open", "åpent")}, ${say("open", "åpne")}], kept: [${say("left as it is", "blir som det er")}, ${say("left as they are", "blir som de er")}] }`;
-/** On that page. Each takes two or three lines of it. */
+/** On the page after the cover. Each takes two or three lines of it. */
 const ROWS = 10;
 const standing = `<div class="sk-page-body fl-standing">
-  <h1 class="fl-title"><theme-say en="How far each finding has come" nb="Hvor langt funnene har kommet" /></h1>
+  <h1 class="fl-title">{{ t("flawtrail.howFar") }}</h1>
   <template v-for="there in [['fixed', 'fixing', 'found', 'kept'].map((state) => ({ state: state, n: count(findings, (f) => ${stateOf("f")} === state) })).filter((x) => x.n)]">
-    <p class="fl-lead">{{ findings.length }} {{ findings.length === 1 && lang !== "nb" ? "finding" : lower(t("findings")) }}{{ there.length > 1 ? ": " + there.map((x) => x.n + " " + ${IN_WORDS}[x.state][x.n > 1 ? 1 : 0]).join(", ") : (findings.length > 1 ? (${say(", all ", ", alle ")}) : ", ") + ${IN_WORDS}[there[0].state][findings.length > 1 ? 1 : 0] }}.</p>
+    <p class="fl-lead">{{ there.length > 1 ? t("countFindings", { count: findings.length }) + ": " + there.map((x) => t("flawtrail.some." + x.state, { count: x.n })).join(", ") + "." : t((findings.length > 1 ? "flawtrail.all." : "flawtrail.one.") + there[0].state, { count: findings.length }) }}</p>
   </template>
   <table class="fl-list">
     <colgroup><col style="width: 8%" /><col style="width: 42%" /><col style="width: 50%" /></colgroup>
@@ -160,7 +156,7 @@ const standing = `<div class="sk-page-body fl-standing">
       </tr>
     </tbody>
   </table>
-  <p v-if="findings.length > ${ROWS}" class="fl-more"><theme-say :en="'These are the first ${ROWS} of ' + findings.length + ', the most serious ones. All of them are in the report.'" :nb="'Dette er de ${ROWS} første av ' + findings.length + ', de mest alvorlige. Alle står i rapporten.'" /></p>
+  <p v-if="findings.length > ${ROWS}" class="fl-more">{{ t("flawtrail.first", { shown: ${ROWS}, count: findings.length }) }}</p>
   <dl class="fl-about">
     <div v-if="report.engagement.startDate"><dt>{{ t("testPeriod") }}</dt><dd>{{ formatDate(report.engagement.startDate) }}<template v-if="report.engagement.endDate"> – {{ formatDate(report.engagement.endDate) }}</template></dd></div>
     <div v-if="report.systems.length"><dt>{{ t("system") }}</dt><dd>{{ report.systems.slice(0, 4).map((x) => x.name).join(", ") }}<template v-if="report.systems.length > 4">, +{{ report.systems.length - 4 }}</template></dd></div>
@@ -265,7 +261,6 @@ export const FLAWTRAIL_THEME_CODE: ThemeCode = {
     cover,
     trail,
     legend,
-    say: `{{ lang === "nb" ? props.nb : props.en }}\n`,
     standing,
     "rail-head": railHead,
     rail,
@@ -288,8 +283,8 @@ export const FLAWTRAIL_THEME_CODE: ThemeCode = {
 `,
     back: `<theme-shore />
 <div class="fl-back-text">
-  <h1>{{ s.backTitle || (${say("Questions about this report?", "Spørsmål om rapporten?")}) }}</h1>
-  <p>{{ s.backText || (${say("Ask the people who did the test. They can explain any finding, help plan a fix, or test again when it is done.", "Spør dem som gjorde testen. De kan forklare funnene, hjelpe til med å planlegge rettingen, eller teste på nytt når den er gjort.")}) }}</p>
+  <h1>{{ s.backTitle || t('flawtrail.questions') }}</h1>
+  <p>{{ s.backText || t('flawtrail.ask') }}</p>
   <table v-if="report.team.length">
     <tbody>
       <tr v-for="p in report.team.slice(0, 8)">

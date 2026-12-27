@@ -52,7 +52,7 @@ export async function loadLetter(prisma: PrismaClient | Prisma.TransactionClient
       code: e.code,
       title: e.title,
       type: e.type,
-      language: e.language === "nb" ? "nb" : "en",
+      language: e.language,
       from: e.vendor?.name || orgName,
       // A consultancy tests for the organisation itself when there is no customer.
       customer: e.customer?.name || (e.vendor ? orgName : ""),

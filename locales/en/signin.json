@@ -1,0 +1,73 @@
+{
+  "login": {
+    "title": "Sign in",
+    "failed": "Couldn't sign in. Try again.",
+    "continueTo": "Continue to {{organisation}}.",
+    "continueToWorkspace": "Continue to your workspace.",
+    "with": "Continue with {{provider}}",
+    "withPasskey": "Sign in with a passkey",
+    "orWithEmail": "or with email",
+    "managed": "Access is managed by your administrator."
+  },
+  "newPassword": {
+    "title": "Choose your password",
+    "tooShort": "Use at least 10 characters.",
+    "differs": "The passwords don't match.",
+    "failed": "Couldn't save the password. Try again.",
+    "firstTitle": "Set up your account",
+    "firstAbout": "You are the first administrator. The password you used stops working once you save.",
+    "about": "The one you signed in with was made for you, and works only until you save your own.",
+    "yourName": "Your name",
+    "emailHelp": "You sign in with it from now on.",
+    "length": "At least 10 characters.",
+    "repeat": "Repeat the password",
+    "save": "Save and continue"
+  },
+  "code": {
+    "title": "Enter your code",
+    "codesLeft_one": "{{count}} recovery code left",
+    "codesLeft_other": "{{count}} recovery codes left",
+    "lastCode": "That was your last recovery code",
+    "newPhone": "New phone? Set up your second step again under Your account.",
+    "failed": "Couldn't check the code. Try again.",
+    "recoveryTitle": "Use a recovery code",
+    "recoveryAbout": "One of the codes you saved when you set up your second step. Each works once.",
+    "about": "Your password is right. Now open your authenticator app and type the six digits it shows.",
+    "recoveryCode": "Recovery code",
+    "code": "Code",
+    "useApp": "Use a code from the app",
+    "useRecovery": "Use a recovery code instead",
+    "someoneElse": "Sign in as someone else",
+    "lostCodes": "Lost the codes too? An administrator can remove your second step."
+  },
+  "setup": {
+    "title": "Set up your second step",
+    "saveCodes": "Save your recovery codes",
+    "saved": "I've saved them",
+    "turnOn": "Turn on and continue",
+    "making": "Making a QR code…",
+    "asked": "Your organisation asks for a code from your phone after your password, so a stolen password isn't enough.",
+    "askedBy": "{{organisation}} asks for a code from your phone after your password, so a stolen password isn't enough."
+  },
+  "demo": {
+    "title": "Choose who to be",
+    "about": "Each of them sees something else. There is nothing to sign up for.",
+    "shared": "Everyone shares this demo, and it starts over every night. Don't write anything real in it."
+  },
+  "recovery": {
+    "copied": "Recovery codes copied",
+    "copyByHand": "Select the codes and copy them by hand, or download them.",
+    "about": "If you lose your phone, one of these lets you in instead of a code. Each works once. Keep them where you keep passwords, and not on the phone alone: <strong>you can't see them again.</strong>",
+    "title": "Recovery codes"
+  },
+  "scan": {
+    "copied": "Key copied",
+    "copyByHand": "Select the key and copy it by hand.",
+    "scan": "1. Scan this with an authenticator app",
+    "anyApp": "Any will do, such as the one in your password manager or your phone.",
+    "qrCode": "QR code with the key below",
+    "cantScan": "Can't scan it, or on this device? Type or paste this key in the app:",
+    "copy": "Copy the key",
+    "type": "2. Type the six digits the app shows"
+  }
+}

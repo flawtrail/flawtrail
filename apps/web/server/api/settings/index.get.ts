@@ -8,6 +8,7 @@ export default defineEventHandler(async (event) => {
     orgName: o.orgName,
     ...appearanceSettings(o),
     defaultLanguage: o.defaultLanguage,
+    appLanguage: o.appLanguage,
     passwordLogin: o.passwordLogin,
     /** Days to fix a released finding, per severity (null: no deadline). */
     slaDays: parseSla(o.slaDays),

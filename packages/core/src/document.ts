@@ -20,9 +20,9 @@ export const REPORT_STATUS_META: Record<ReportStatus, { label: string }> = {
   final: { label: "Final" },
 };
 
-export const LANGUAGES = ["en", "nb"] as const;
-export type Language = (typeof LANGUAGES)[number];
-export const LANGUAGE_NAMES: Record<Language, string> = { en: "English", nb: "Norsk bokmål" };
+/** The code of a language: "en", "nb", "pt-BR". Which ones there are, the folders in /locales say. */
+export type Language = string;
+export const languageSchema = z.string().max(20).regex(/^[a-z]{2,3}(-[A-Za-z0-9]{2,8}){0,3}$/, "This isn't the code of a language");
 
 /** Metadata the renderer needs besides the body: cover, header/footer tokens, labels. */
 export const documentMetaSchema = z.object({
@@ -35,7 +35,7 @@ export const documentMetaSchema = z.object({
   customer: z.string().max(200).default(""),
   date: z.string().default(""),
   label: z.string().max(60).default(""),
-  language: z.enum(LANGUAGES).default("en"),
+  language: languageSchema.default("en"),
   status: z.enum(REPORT_STATUSES).default("draft"),
   fields: z.record(z.string(), z.unknown()).default({}),
 });

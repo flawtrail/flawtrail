@@ -5,7 +5,8 @@ useHead({ title: "Organisation and SLAs" });
 
 interface Org {
   orgName: string;
-  defaultLanguage: "en" | "nb";
+  defaultLanguage: string;
+  appLanguage: string;
   passwordLogin: boolean;
   slaDays: SlaDays;
   defaultSlaDays: SlaDays;
@@ -18,12 +19,14 @@ interface Org {
   reportLinkDays: number;
 }
 const { data, refresh } = await useFetch<Org>("/api/settings");
+const { languages, options: languageOptions } = await useLanguages();
 
 // The SLA form keeps "no deadline" apart from the number, so switching a
 // severity off and on again brings its old number back.
 interface Form {
   orgName: string;
-  defaultLanguage: "en" | "nb";
+  defaultLanguage: string;
+  appLanguage: string;
   days: Record<Severity, number>;
   off: Record<Severity, boolean>;
   riskAcceptanceMaxDays: number;
@@ -40,7 +43,7 @@ function toForm(o: Org): Form {
     days[s] = o.slaDays[s] ?? o.defaultSlaDays[s] ?? 365;
     off[s] = o.slaDays[s] === null;
   }
-  return { orgName: o.orgName, defaultLanguage: o.defaultLanguage, days, off, riskAcceptanceMaxDays: o.riskAcceptanceMaxDays, timeAway: o.timeAway, customerLetter: o.customerLetter, pdfPasswords: o.pdfPasswords, reportLinks: o.reportLinks, reportLinkDays: o.reportLinkDays };
+  return { orgName: o.orgName, defaultLanguage: o.defaultLanguage, appLanguage: o.appLanguage, days, off, riskAcceptanceMaxDays: o.riskAcceptanceMaxDays, timeAway: o.timeAway, customerLetter: o.customerLetter, pdfPasswords: o.pdfPasswords, reportLinks: o.reportLinks, reportLinkDays: o.reportLinkDays };
 }
 const form = reactive<Form>(toForm(data.value!));
 watch(data, (d) => d && Object.assign(form, toForm(d)));
@@ -68,7 +71,7 @@ const linkError = computed(() => (!(form.reportLinkDays >= 1 && form.reportLinkD
 const dirty = computed(
   () =>
     !!data.value &&
-    (form.orgName.trim() !== data.value.orgName || form.defaultLanguage !== data.value.defaultLanguage || slaChanged.value || form.riskAcceptanceMaxDays !== data.value.riskAcceptanceMaxDays || form.timeAway !== data.value.timeAway || form.customerLetter !== data.value.customerLetter || form.pdfPasswords !== data.value.pdfPasswords || form.reportLinks !== data.value.reportLinks || form.reportLinkDays !== data.value.reportLinkDays),
+    (form.orgName.trim() !== data.value.orgName || form.defaultLanguage !== data.value.defaultLanguage || form.appLanguage !== data.value.appLanguage || slaChanged.value || form.riskAcceptanceMaxDays !== data.value.riskAcceptanceMaxDays || form.timeAway !== data.value.timeAway || form.customerLetter !== data.value.customerLetter || form.pdfPasswords !== data.value.pdfPasswords || form.reportLinks !== data.value.reportLinks || form.reportLinkDays !== data.value.reportLinkDays),
 );
 const valid = computed(() => !!form.orgName.trim() && !riskError.value && !linkError.value && SEVERITIES.every((s) => !slaErrors.value[s]));
 const saving = ref(false);
@@ -83,6 +86,7 @@ async function save() {
     const body: Record<string, unknown> = {};
     if (form.orgName.trim() !== d.orgName) body.orgName = form.orgName.trim();
     if (form.defaultLanguage !== d.defaultLanguage) body.defaultLanguage = form.defaultLanguage;
+    if (form.appLanguage !== d.appLanguage) body.appLanguage = form.appLanguage;
     if (slaChanged.value) body.slaDays = sla.value;
     if (form.riskAcceptanceMaxDays !== d.riskAcceptanceMaxDays) body.riskAcceptanceMaxDays = Math.round(form.riskAcceptanceMaxDays);
     if (form.timeAway !== d.timeAway) body.timeAway = form.timeAway;
@@ -128,13 +132,12 @@ const example = computed(() => {
       </SettingsSection>
 
       <SettingsSection title="Report language" description="New engagements write their reports in this language. The engagement lead can change it; headings, dates and hyphenation follow it.">
-        <Segmented
-          v-model="form.defaultLanguage"
-          :options="[
-            { label: 'English', value: 'en' },
-            { label: 'Norsk bokmål', value: 'nb' },
-          ]"
-        />
+        <Select v-model="form.defaultLanguage" :options="languageOptions('reports', data!.defaultLanguage)" aria-label="Report language" class="sm:w-1/2" />
+      </SettingsSection>
+
+      <SettingsSection :title="$t('settings.appLanguage.title')" :description="$t('settings.appLanguage.about')">
+        <Select v-model="form.appLanguage" :options="languageOptions('app', data!.appLanguage)" :aria-label="$t('settings.appLanguage.title')" class="sm:w-1/2" />
+        <p v-if="languages?.pagesInEnglish" class="text-xs text-muted">{{ $t("app.languages.partly") }}</p>
       </SettingsSection>
 
       <SettingsSection title="Fix deadlines" description="Days from release to fix, by severity. When a report is delivered, each released finding gets a due date; owners see it, and overdue findings stand out everywhere. Changes apply to findings released from now on.">

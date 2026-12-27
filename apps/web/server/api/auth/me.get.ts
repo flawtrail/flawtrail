@@ -17,6 +17,8 @@ export default defineEventHandler(async (event) => {
   ]);
   return {
     user,
+    /** What Flawtrail is in for them. */
+    language: await languageOf(event),
     demo: demoOn(),
     org: { name: org?.orgName ?? "Flawtrail", defaultLanguage: org?.defaultLanguage ?? "en" },
     display: displayOf(display),
@@ -24,6 +26,8 @@ export default defineEventHandler(async (event) => {
     ai: { enabled: !!org?.aiEnabled && aiConfigured(org), notice: org?.aiNotice ?? "", blockedLabels: org?.aiBlockedLabels ?? [] },
     // Whether there are customers this person works for, and what they have to do with them. Nothing for somebody at one.
     customers: user.outside ? null : { any: !!customer, several: !!customer && (user.customers?.length ?? 2) > 1, manage: !demoOn() && mayManageCustomers(user), everyone: !user.customers },
+    /** What a report can be written in. */
+    reportLanguages: user.outside ? [] : reportLanguages(),
     // What the spelling server can check, for the people who write.
     spelling: { languages: can(user, "findings.write") ? spellingLanguages() : [] },
   };

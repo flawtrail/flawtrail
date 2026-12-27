@@ -52,6 +52,9 @@ importers:
       '@flawtrail/editor':
         specifier: workspace:*
         version: link:../../packages/editor
+      '@flawtrail/i18n':
+        specifier: workspace:*
+        version: link:../../packages/i18n
       '@flawtrail/renderer':
         specifier: workspace:*
         version: link:../../packages/renderer
@@ -92,6 +95,9 @@ importers:
 
   apps/video:
     dependencies:
+      '@flawtrail/i18n':
+        specifier: workspace:*
+        version: link:../../packages/i18n
       '@flawtrail/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -171,6 +177,9 @@ importers:
       '@flawtrail/editor':
         specifier: workspace:*
         version: link:../../packages/editor
+      '@flawtrail/i18n':
+        specifier: workspace:*
+        version: link:../../packages/i18n
       '@flawtrail/plugin-kit':
         specifier: workspace:*
         version: link:../../packages/plugin-kit
@@ -307,6 +316,9 @@ importers:
       '@flawtrail/editor':
         specifier: workspace:*
         version: link:../../packages/editor
+      '@flawtrail/i18n':
+        specifier: workspace:*
+        version: link:../../packages/i18n
       '@flawtrail/plugin-kit':
         specifier: workspace:*
         version: link:../../packages/plugin-kit
@@ -404,6 +416,9 @@ importers:
       '@flawtrail/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@flawtrail/i18n':
+        specifier: workspace:*
+        version: link:../../packages/i18n
       '@flawtrail/renderer':
         specifier: workspace:*
         version: link:../../packages/renderer
@@ -438,6 +453,9 @@ importers:
 
   packages/core:
     dependencies:
+      '@flawtrail/i18n':
+        specifier: workspace:*
+        version: link:../i18n
       ae-cvss-calculator:
         specifier: 1.0.13
         version: 1.0.13
@@ -463,6 +481,9 @@ importers:
       '@flawtrail/core':
         specifier: workspace:*
         version: link:../core
+      '@flawtrail/i18n':
+        specifier: workspace:*
+        version: link:../i18n
       '@flawtrail/telemetry':
         specifier: workspace:*
         version: link:../telemetry
@@ -518,6 +539,9 @@ importers:
       '@flawtrail/core':
         specifier: workspace:*
         version: link:../core
+      '@flawtrail/i18n':
+        specifier: workspace:*
+        version: link:../i18n
       '@flawtrail/renderer':
         specifier: workspace:*
         version: link:../renderer
@@ -610,6 +634,21 @@ importers:
         specifier: ^3.4.4
         version: 3.4.4(typescript@5.9.3)
 
+  packages/i18n:
+    devDependencies:
+      '@types/node':
+        specifier: ^24.10.1
+        version: 24.19.5
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.5)(happy-dom@21.0.4)(vite@8.4.5(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))
+      vue:
+        specifier: ^3.5.48
+        version: 3.5.48(typescript@5.9.3)
+
   packages/plugin-kit:
     dependencies:
       '@jitl/quickjs-wasmfile-release-sync':
@@ -643,6 +682,9 @@ importers:
       '@flawtrail/core':
         specifier: workspace:*
         version: link:../core
+      '@flawtrail/i18n':
+        specifier: workspace:*
+        version: link:../i18n
       '@vue/compiler-dom':
         specifier: ^3.5.48
         version: 3.5.48
@@ -759,6 +801,9 @@ importers:
       '@flawtrail/core':
         specifier: workspace:*
         version: link:../core
+      '@flawtrail/i18n':
+        specifier: workspace:*
+        version: link:../i18n
       '@lezer/highlight':
         specifier: ^1.2.5
         version: 1.2.5

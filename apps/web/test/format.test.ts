@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ref } from "vue";
 import { displayFieldValue, formatDocDate } from "@flawtrail/core";
-import { dayEdge, daysFrom, dayKey, formatDate, formatTime, fullDate, greeting, timeAgo } from "../app/utils/format";
+import { dayEdge, daysFrom, dayKey, formatDate, formatDates, formatTime, fullDate, partOfDay, timeAgo } from "../app/utils/format";
 
 // format.ts reads a clock that Nuxt shares between server and browser
 // (useState). Outside Nuxt there is no app, and the real time applies.
@@ -71,11 +71,16 @@ describe("dates for people", () => {
     vi.unstubAllEnvs();
   });
 
-  it("greets by the reader's local hour", () => {
+  it("writes a stretch of days, and a single one once", () => {
+    expect(formatDates("2026-12-01T00:00:00Z", "2026-12-04T00:00:00Z")).toBe("1 Dec – 4 Dec");
+    expect(formatDates("2026-12-01T00:00:00Z", "2026-12-01T00:00:00Z", { day: "numeric", month: "long" })).toBe("1 December");
+  });
+
+  it("knows the part of the day by the reader's local hour", () => {
     clock = { now: Date.parse("2026-12-17T07:00:00Z"), tz: "Europe/Oslo" };
-    expect(greeting()).toBe("Good morning");
+    expect(partOfDay()).toBe("morning");
     clock = { now: Date.parse("2026-12-17T07:00:00Z"), tz: "America/Los_Angeles" };
-    expect(greeting()).toBe("Good evening");
+    expect(partOfDay()).toBe("evening");
   });
 
   it("falls back to the real time outside the app", () => {

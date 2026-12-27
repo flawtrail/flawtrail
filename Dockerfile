@@ -39,6 +39,7 @@ COPY apps/video/package.json apps/video/
 COPY packages/core/package.json packages/core/
 COPY packages/db/package.json packages/db/
 COPY packages/editor/package.json packages/editor/
+COPY packages/i18n/package.json packages/i18n/
 COPY packages/renderer/package.json packages/renderer/
 COPY packages/ui/package.json packages/ui/
 COPY packages/plugin-kit/package.json packages/plugin-kit/
@@ -93,6 +94,7 @@ RUN mkdir -p /data/uploads && chown node:node /data/uploads
 WORKDIR /app/apps/worker
 COPY --from=bundle /bundle/THIRD-PARTY-LICENSES.txt /app/
 COPY --from=bundle /bundle/apps/worker ./
+COPY locales /app/locales
 USER node
 # Node itself is PID 1, so `docker stop` reaches the worker, which hands its
 # job back to the queue before exiting.
@@ -105,6 +107,7 @@ FROM packages AS tools-deps
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
 COPY packages/core/package.json packages/core/
 COPY packages/db/package.json packages/db/
+COPY packages/i18n/package.json packages/i18n/
 COPY packages/telemetry/package.json packages/telemetry/
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     pnpm install --frozen-lockfile --prod --ignore-scripts --filter @flawtrail/db \
@@ -122,6 +125,7 @@ COPY packages/db/prisma packages/db/prisma
 COPY packages/db/prisma.config.ts packages/db/
 COPY --from=bundle /bundle/THIRD-PARTY-LICENSES.txt ./
 COPY --from=bundle /bundle/packages/db packages/db
+COPY locales locales
 ENTRYPOINT ["node", "/app/scripts/tools.mjs"]
 CMD ["db:setup"]
 

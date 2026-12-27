@@ -16,7 +16,7 @@ async function turnOn() {
     await api("/api/settings", { method: "PATCH", body: { timeAway: true } });
     await refreshMe();
     changes.value++;
-    toast.success("Time away is on", { description: "Everybody who tests can add theirs now." });
+    toast.success($t("account.away.isOn"), { description: $t("account.away.isOnAbout") });
   } finally {
     busy.value = false;
   }
@@ -25,9 +25,9 @@ async function turnOn() {
 
 <template>
   <div v-if="!on" class="flex flex-col items-start gap-3 text-sm text-ink-2">
-    <p>This is off for {{ me?.org?.name || "your organisation" }}. When you turn it on, everybody who tests can add their holidays, conferences and training, and whoever plans tests sees them.</p>
-    <Button variant="primary" :loading="busy" @click="turnOn">Turn it on</Button>
-    <p class="text-xs text-muted">You can turn it off again under <NuxtLink to="/settings" class="text-accent underline underline-offset-2">Organisation and SLAs</NuxtLink>.</p>
+    <p>{{ $t("account.away.isOff", { organisation: me?.org?.name || $t("account.away.yourOrganisation") }) }}</p>
+    <Button variant="primary" :loading="busy" @click="turnOn">{{ $t("account.away.turnOn") }}</Button>
+    <p class="text-xs text-muted"><TextParts text="account.away.turnOffAgain"><template #link="{ text }"><NuxtLink to="/settings" class="text-accent underline underline-offset-2">{{ text }}</NuxtLink></template></TextParts></p>
   </div>
   <AwayList v-else :items="items" @changed="changes++" />
 </template>

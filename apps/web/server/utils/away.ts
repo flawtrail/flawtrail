@@ -13,12 +13,12 @@ const day = (d: Date) => d.toISOString().slice(0, 10);
 /** Whose time away a request is about: one's own, or somebody else's for whoever manages people. `offered` when they can have any. */
 export async function awayPerson(event: H3Event, id?: string) {
   const user = await requireUser(event);
-  if (id && id !== user.id && !can(user, "users.manage")) deny("Only an administrator can see or change when somebody else is away.");
+  if (id && id !== user.id && !can(user, "users.manage")) throw sayError(403, "away.notYours");
   const [person, { timeAway }] = await Promise.all([
     prisma.user.findFirst({ where: { id: id || user.id, kind: "human" }, select: { id: true, name: true, isActive: true, role: { select: { permissions: true } } } }),
     orgSettings(),
   ]);
-  if (!person) notFound("That person");
+  if (!person) throw sayError(404, "missing.person");
   return { user, person, offered: timeAway && person.isActive && isTesterRole(person.role) };
 }
 

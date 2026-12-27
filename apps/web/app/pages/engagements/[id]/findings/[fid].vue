@@ -33,7 +33,7 @@ useFindingIcon(() => f.value.status);
 
 const access = computed(() => f.value.access);
 const released = computed(() => !!f.value.releasedAt);
-const lang = computed(() => (f.value.engagement.language === "nb" ? "nb" : "en"));
+const lang = computed(() => f.value.engagement.language);
 
 // ── Live room ───────────────────────────────────────────────────────
 const room = computed(() => (access.value.canEdit ? `finding:${fid.value}` : null));

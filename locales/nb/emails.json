@@ -1,0 +1,79 @@
+{
+  "waits": "Dette venter på deg:",
+  "open": "Åpne {{app}}",
+  "choose": "Velg hva du vil få",
+  "quoted": "«{{name}}»",
+  "becauseOne": "Du får dette fordi {{kinds}} er slått på for kontoen din.",
+  "becauseMany": "Du får dette fordi {{kinds}} er slått på for kontoen din.",
+  "andMore": "{{first}}, og mer",
+  "andSecond": "{{first}}, {{second}}",
+  "more_one": "og {{count}} til",
+  "more_other": "og {{count}} til",
+  "late_one": "{{count}} frist er gått ut",
+  "late_other": "{{count}} frister er gått ut",
+  "fixBy": "Rettes innen {{date}}",
+  "wasDue": "Fristen var {{date}}",
+  "fixed": "Rettet",
+  "notFixed": "Ikke rettet ennå",
+  "kinds": {
+    "released": {
+      "label": "Nye funn å rette",
+      "heading_one": "{{count}} nytt funn å rette",
+      "heading_other": "{{count}} nye funn å rette"
+    },
+    "assigned": {
+      "label": "Funn du har fått å rette",
+      "heading_one": "Du har fått {{count}} funn å rette",
+      "heading_other": "Du har fått {{count}} funn å rette"
+    },
+    "deadline": {
+      "label": "Frister",
+      "heading_one": "{{count}} frist innen en uke",
+      "heading_other": "{{count}} frister innen en uke"
+    },
+    "retest_result": {
+      "label": "Resultater av retester",
+      "heading_one": "{{count}} resultat av en retest",
+      "heading_other": "{{count}} resultater av retester"
+    },
+    "retest_request": {
+      "label": "Retester å gjøre",
+      "heading_one": "{{count}} rettelse å reteste",
+      "heading_other": "{{count}} rettelser å reteste"
+    },
+    "changes": {
+      "label": "Endringer i funnene dine",
+      "heading_one": "{{count}} av funnene dine må endres",
+      "heading_other": "{{count}} av funnene dine må endres"
+    },
+    "review": {
+      "label": "Funn å kvalitetssikre",
+      "heading_one": "{{count}} funn å kvalitetssikre",
+      "heading_other": "{{count}} funn å kvalitetssikre"
+    },
+    "comment": {
+      "label": "Kommentarer",
+      "heading_one": "Nye kommentarer på {{count}} funn",
+      "heading_other": "Nye kommentarer på {{count}} funn"
+    },
+    "link_opened": {
+      "label": "Rapporter du har delt med lenke",
+      "heading_one": "En rapport du har delt med lenke, ble lastet ned",
+      "heading_other": "{{count}} rapporter du har delt med lenke, ble lastet ned"
+    },
+    "inbox": {
+      "label": "Nye rapporter i den felles innboksen",
+      "heading_one": "{{count}} ny rapport i den felles innboksen",
+      "heading_other": "{{count}} nye rapporter i den felles innboksen"
+    },
+    "backup": {
+      "label": "Sikkerhetskopier som feiler eller mangler filer",
+      "heading": "Noe er galt med den siste sikkerhetskopien"
+    }
+  },
+  "test": {
+    "subject": "E-posten virker",
+    "intro": "Dette er en test. E-posttjeneren tok imot den, og lenken nedenfor skal åpne denne installasjonen.",
+    "because": "Du får dette fordi du sendte en test fra innstillingene for e-post."
+  }
+}

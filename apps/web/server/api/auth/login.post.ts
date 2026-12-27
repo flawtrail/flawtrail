@@ -24,7 +24,7 @@ async function signIn(event: H3Event, fields?: unknown) {
   // Only wrong passwords count: a whole office can share one address.
   const attempts = [await throttle(event, "login", { limit: 20, windowMs: 10 * 60_000, lockMs: 10 * 60_000 })];
   const input = fields === undefined ? await readValid(event, body) : body.safeParse(fields).data;
-  if (!input) throw createError({ statusCode: 400, statusMessage: "Enter your email and password." });
+  if (!input) throw sayError(400, "signIn.bothNeeded");
   const { email, password } = input;
   // Few from one place. More in all, so that nobody can keep someone else out
   // by getting their password wrong, unless they do it from many places.
@@ -32,15 +32,15 @@ async function signIn(event: H3Event, fields?: unknown) {
   attempts.push(await throttleKey(`login-account:${email}`, { limit: 100, windowMs: 15 * 60_000, lockMs: 15 * 60_000 }));
 
   const settings = await prisma.orgSettings.findUnique({ where: { id: "org" } });
-  if (settings && !settings.passwordLogin) throw createError({ statusCode: 403, statusMessage: "Password sign-in is turned off. Use your organisation's sign-in." });
+  if (settings && !settings.passwordLogin) throw sayError(403, "signIn.passwordOff");
 
   const user = await prisma.user.findUnique({ where: { email } });
   const ok = await verifyPassword(user?.passwordHash ?? (await dummyHash()), password);
   if (!user || !ok || !user.passwordHash) {
     await recordActivity(event, { actor: user?.id ?? null, action: "sign_in_failed", entityType: "user", entityId: user?.id ?? null, metadata: { method: "password" } });
-    throw createError({ statusCode: 401, statusMessage: "That email and password don't match an account." });
+    throw sayError(401, "signIn.wrong");
   }
-  if (!user.isActive) throw createError({ statusCode: 403, statusMessage: "This account is deactivated. Ask an administrator to turn it back on." });
+  if (!user.isActive) throw sayError(403, "signIn.deactivated");
 
   await Promise.all(attempts.map((takeBack) => takeBack()));
   const waitsFor = await secondStepFor(user);
@@ -49,7 +49,7 @@ async function signIn(event: H3Event, fields?: unknown) {
   const now = await prisma.user.findUnique({ where: { id: user.id }, select: { passwordHash: true } });
   if (now?.passwordHash !== user.passwordHash) {
     await endUserSession(event);
-    throw createError({ statusCode: 401, statusMessage: "That email and password don't match an account." });
+    throw sayError(401, "signIn.wrong");
   }
   // With something left to do they aren't in yet; it is recorded when they are.
   if (!waitsFor) await recordActivity(event, { actor: user.id, action: "signed_in", entityType: "user", entityId: user.id, metadata: { method: "password" } });

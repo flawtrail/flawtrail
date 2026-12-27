@@ -1,3 +1,4 @@
+import { localeOf, matchLanguage } from "@flawtrail/i18n";
 import { z } from "zod";
 import type { SpellingIssue, SpellingKind } from "@flawtrail/core";
 import { isPentestTerm } from "./pentest-vocabulary";
@@ -8,11 +9,11 @@ import { isPentestTerm } from "./pentest-vocabulary";
 // logged or passed on.
 
 /**
- * Flawtrail's languages in LanguageTool's terms. LanguageTool has no Norwegian,
- * so those texts keep the browser's own spell checker. British English, as in
- * the app itself; it accepts both "organise" and "organize".
+ * What LanguageTool checks. It has no Norwegian, for one: such texts keep the
+ * browser's own spell checker. British English accepts both "organise" and "organize".
  */
-const LANGUAGES: Record<string, string> = { en: "en-GB" };
+const CHECKED = ["ar", "ast-ES", "be-BY", "br-FR", "ca-ES", "da-DK", "de-DE", "de-AT", "de-CH", "el-GR", "en-GB", "en-US", "eo", "es", "fa", "fr", "ga-IE", "gl-ES", "it", "ja-JP", "km-KH", "nl", "pl-PL", "pt-PT", "pt-BR", "ro-RO", "ru-RU", "sk-SK", "sl-SI", "sv", "ta-IN", "tl-PH", "uk-UA", "zh-CN"];
+export const checkedAs = (language: string): string | null => matchLanguage(localeOf(language), CHECKED);
 
 /** Rules that fight how reports are written: "organization" for "organisation", "ID" for "an object id". */
 const NOISE = { disabledCategories: "BRE_STYLE_OXFORD_SPELLING", disabledRules: "ID_CASING" };
@@ -38,7 +39,7 @@ const endpoint = spellingEndpoint(process.env.LANGUAGETOOL_URL);
 
 /** The languages that can be checked here; empty when no server is set up. */
 export function spellingLanguages(): string[] {
-  return endpoint ? Object.keys(LANGUAGES) : [];
+  return endpoint ? languages().map((l) => l.code).filter(checkedAs) : [];
 }
 
 const answerSchema = z.object({
@@ -101,7 +102,7 @@ async function readLimited(res: Response): Promise<string> {
 }
 
 export async function checkSpelling(text: string, language: string): Promise<SpellingIssue[]> {
-  const code = LANGUAGES[language];
+  const code = checkedAs(language);
   if (!endpoint || !code) throw createError({ statusCode: 409, statusMessage: "Spelling checks aren't set up for this language." });
   try {
     const res = await fetch(endpoint, {

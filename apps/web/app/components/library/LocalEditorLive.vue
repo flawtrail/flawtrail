@@ -7,7 +7,7 @@ import type { Editor } from "@tiptap/core";
 // The editor inside LocalEditor, without live collaboration. Selecting a
 // component or an image shows its properties beside the text.
 
-const props = defineProps<{ content: DocNode; lang: "en" | "nb"; numbered: boolean; placeholder?: string; compact?: boolean; label?: string }>();
+const props = defineProps<{ content: DocNode; lang: string; numbered: boolean; placeholder?: string; compact?: boolean; label?: string }>();
 const emit = defineEmits<{ update: [doc: DocNode]; ready: [editor: Editor] }>();
 
 const { data: ws, load } = useWorkspace();

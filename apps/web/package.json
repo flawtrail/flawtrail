@@ -35,6 +35,7 @@
     "@flawtrail/core": "workspace:*",
     "@flawtrail/db": "workspace:*",
     "@flawtrail/editor": "workspace:*",
+    "@flawtrail/i18n": "workspace:*",
     "@flawtrail/plugin-kit": "workspace:*",
     "@flawtrail/renderer": "workspace:*",
     "@flawtrail/telemetry": "workspace:*",

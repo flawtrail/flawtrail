@@ -6,10 +6,10 @@ import { Button, ErrorText, TextField } from "@flawtrail/ui";
 // plain form too, so switching between the two is a link.
 
 definePageMeta({ layout: "bare" });
-useHead({ title: "Enter your code" });
+useHead({ title: $t("signin.code.title") });
 
 const route = useRoute();
-const { refresh } = useMe();
+const { refresh, goOn } = useMe();
 const next = computed(() => safePath(route.query.next));
 const recovery = computed(() => route.query.recovery === "1");
 const code = ref("");
@@ -29,16 +29,15 @@ async function submit() {
   const sent = recovery.value;
   try {
     const r = await $fetch<{ recoveryCodesLeft?: number }>("/api/auth/second-step", { method: "POST", body: { code: code.value } });
-    await refresh();
-    await navigateTo(next.value);
+    await goOn(next.value);
     if (r.recoveryCodesLeft !== undefined) {
-      toast.warning(r.recoveryCodesLeft ? `${plural(r.recoveryCodesLeft, "recovery code")} left` : "That was your last recovery code", {
-        description: "New phone? Set up your second step again under Your account.",
+      toast.warning(r.recoveryCodesLeft ? $t("signin.code.codesLeft", { count: r.recoveryCodesLeft }) : $t("signin.code.lastCode"), {
+        description: $t("signin.code.newPhone"),
         duration: 12_000,
       });
     }
   } catch (e) {
-    error.value = errorMessage(e, "Couldn't check the code. Try again.");
+    error.value = errorMessage(e, $t("signin.code.failed"));
     if ((e as { statusCode?: number }).statusCode === 401) {
       await refresh();
       useState("said").value = error.value;
@@ -56,8 +55,8 @@ async function submit() {
 
 <template>
   <SignInFrame
-    :title="recovery ? 'Use a recovery code' : 'Enter your code'"
-    :description="recovery ? 'One of the codes you saved when you set up your second step. Each works once.' : 'Your password is right. Now open your authenticator app and type the six digits it shows.'"
+    :title="recovery ? $t('signin.code.recoveryTitle') : $t('signin.code.title')"
+    :description="recovery ? $t('signin.code.recoveryAbout') : $t('signin.code.about')"
   >
     <form class="mt-8 flex flex-col gap-4" method="post" action="/api/auth/second-step" @submit.prevent="submit">
       <input type="hidden" name="next" :value="next" />
@@ -67,7 +66,7 @@ async function submit() {
         ref="field"
         v-model="code"
         name="code"
-        :label="recovery ? 'Recovery code' : 'Code'"
+        :label="recovery ? $t('signin.code.recoveryCode') : $t('signin.code.code')"
         :autocomplete="recovery ? 'off' : 'one-time-code'"
         :inputmode="recovery ? 'text' : 'numeric'"
         :placeholder="recovery ? 'xxxx-xxxx-xxxx-xxxx' : undefined"
@@ -77,12 +76,12 @@ async function submit() {
         autofocus
       />
       <ErrorText v-if="error">{{ error }}</ErrorText>
-      <Button type="submit" variant="primary" size="md" :loading="busy" class="mt-2 h-11 w-full justify-center text-base" icon-right="arrow-right">Continue</Button>
+      <Button type="submit" variant="primary" size="md" :loading="busy" class="mt-2 h-11 w-full justify-center text-base" icon-right="arrow-right">{{ $t("app.common.continue") }}</Button>
     </form>
     <div class="mt-5 flex flex-col items-center gap-2 text-sm">
-      <NuxtLink :to="{ path: '/second-step', query: { ...(!recovery && { recovery: '1' }), next } }" replace class="font-medium text-accent hover:underline">{{ recovery ? "Use a code from the app" : "Use a recovery code instead" }}</NuxtLink>
-      <NuxtLink :to="{ path: '/login', query: { next } }" class="text-muted hover:text-ink hover:underline">Sign in as someone else</NuxtLink>
+      <NuxtLink :to="{ path: '/second-step', query: { ...(!recovery && { recovery: '1' }), next } }" replace class="font-medium text-accent hover:underline">{{ recovery ? $t("signin.code.useApp") : $t("signin.code.useRecovery") }}</NuxtLink>
+      <NuxtLink :to="{ path: '/login', query: { next } }" class="text-muted hover:text-ink hover:underline">{{ $t("signin.code.someoneElse") }}</NuxtLink>
     </div>
-    <p v-if="recovery" class="mt-6 text-center text-xs text-muted">Lost the codes too? An administrator can remove your second step.</p>
+    <p v-if="recovery" class="mt-6 text-center text-xs text-muted">{{ $t("signin.code.lostCodes") }}</p>
   </SignInFrame>
 </template>

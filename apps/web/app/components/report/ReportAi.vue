@@ -15,7 +15,7 @@ const props = defineProps<{
   editor: Editor | null;
   sectionTitle: string | null;
   engagementId: string;
-  language: "en" | "nb";
+  language: string;
   blockedReason: string | null;
   sendsContext: boolean;
   notice: string;
@@ -58,13 +58,12 @@ watch(
   },
 );
 
-const selectionActions = computed(() =>
-  (Object.keys(AI_ACTIONS) as AiAction[]).filter(
-    (k) => AI_ACTIONS[k].scope === "selection" && k !== "custom" && !(k === "translate_nb" && props.language === "nb") && !(k === "translate_en" && props.language === "en"),
-  ),
-);
+const { me } = useMe();
+const selectionActions = computed(() => (Object.keys(AI_ACTIONS) as AiAction[]).filter((k) => AI_ACTIONS[k].scope === "selection" && k !== "custom").flatMap((k) => aiChoices(k, props.language, me.value?.reportLanguages)));
+/** For `translate`: the language to translate to. */
+const to = ref<string>();
 
-async function run(a: AiAction) {
+async function run(a: AiAction, into?: string) {
   const ed = props.editor;
   if (!ed || props.blockedReason) return;
   const reportScope = AI_ACTIONS[a].scope === "report";
@@ -76,6 +75,7 @@ async function run(a: AiAction) {
   abort?.abort();
   abort = new AbortController();
   action.value = a;
+  to.value = into;
   target.value = ed;
   range.value = reportScope ? { from: sel.to, to: sel.to, text: "" } : sel;
   output.value = "";
@@ -93,6 +93,7 @@ async function run(a: AiAction) {
         instruction: instruction.value,
         context: props.sendsContext && !reportScope ? surroundingText(ed, sel.from, sel.to) : "",
         language: props.language,
+        to: into,
       }),
     });
     if (!res.ok || !res.body) {
@@ -184,16 +185,16 @@ onBeforeUnmount(() => abort?.abort());
       </div>
       <div class="flex flex-col">
         <button
-          v-for="k in selectionActions"
-          :key="k"
+          v-for="c in selectionActions"
+          :key="c.label"
           type="button"
           class="group flex items-center gap-3 rounded-md px-2 py-[7px] text-left text-sm hover:bg-hover disabled:pointer-events-none disabled:opacity-45 sm:-mx-2"
           :disabled="!selectionText"
-          @click="run(k)"
+          @click="run(c.action, c.to)"
         >
-          <Icon :name="AI_ACTIONS[k].icon" :size="15" class="shrink-0 text-muted group-hover:text-ink" />
-          <span class="flex-1 text-ink-2 group-hover:text-ink">{{ AI_ACTIONS[k].label }}</span>
-          <span class="hidden text-xs text-faint xl:inline">{{ AI_ACTIONS[k].hint }}</span>
+          <Icon :name="c.icon" :size="15" class="shrink-0 text-muted group-hover:text-ink" />
+          <span class="flex-1 text-ink-2 group-hover:text-ink">{{ c.label }}</span>
+          <span class="hidden text-xs text-faint xl:inline">{{ c.hint }}</span>
         </button>
       </div>
       <p class="text-xs leading-relaxed text-faint">
@@ -205,7 +206,7 @@ onBeforeUnmount(() => abort?.abort());
     <template v-else>
       <div class="flex items-center gap-2">
         <Icon :name="action ? AI_ACTIONS[action].icon : 'sparkles'" :size="15" class="text-accent" />
-        <span class="flex-1 text-sm font-medium text-ink">{{ action === "custom" ? instruction : action ? AI_ACTIONS[action].label : "" }}</span>
+        <span class="flex-1 text-sm font-medium text-ink">{{ action === "custom" ? instruction : action ? aiLabel(action, to) : "" }}</span>
         <Spinner v-if="phase === 'running'" :size="14" />
       </div>
 
@@ -223,7 +224,7 @@ onBeforeUnmount(() => abort?.abort());
         <template v-else-if="phase === 'done'">
           <Button v-if="range?.text" size="sm" variant="primary" icon="check" @click="accept('replace')">Replace selection</Button>
           <Button size="sm" :variant="range?.text ? 'secondary' : 'primary'" icon="arrow-down-to-line" @click="accept('below')">{{ range?.text ? "Insert below" : "Insert" }}</Button>
-          <Button size="sm" variant="ghost" icon="refresh-cw" @click="action && run(action)">Try again</Button>
+          <Button size="sm" variant="ghost" icon="refresh-cw" @click="action && run(action, to)">Try again</Button>
           <Button size="sm" variant="ghost" @click="reset">Discard</Button>
         </template>
         <Button v-else size="sm" variant="secondary" @click="reset">Back</Button>

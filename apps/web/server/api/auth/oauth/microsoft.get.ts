@@ -3,7 +3,7 @@ import type { H3Event } from "h3";
 export default defineEventHandler(async (event) => {
   rememberNext(event);
   const p = (await loadAuthProviders()).find((x) => x.id === "microsoft");
-  if (!p?.enabled || !p.ready) return oauthFailure(event, "Microsoft sign-in isn't set up.");
+  if (!p?.enabled || !p.ready) return oauthFailure(event, sayError(409, "signIn.microsoftNotSetUp"));
   return defineOAuthMicrosoftEventHandler({
     config: {
       clientId: p.clientId,
@@ -25,13 +25,13 @@ export default defineEventHandler(async (event) => {
         });
         return oauthDone(ev);
       } catch (e) {
-        return oauthFailure(ev, (e as { statusMessage?: string }).statusMessage ?? "Sign-in failed.");
+        return oauthFailure(ev, e);
       }
     },
     onError(rev, error) {
       const ev = rev as unknown as H3Event;
       console.error("[oauth:microsoft]", error);
-      return oauthFailure(ev, "Microsoft sign-in failed. Try again.");
+      return oauthFailure(ev, sayError(502, "signIn.microsoftFailed"));
     },
   })(event as never);
 });

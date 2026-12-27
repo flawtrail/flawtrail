@@ -31,7 +31,7 @@ const ComponentStyles = () => (componentCss.value ? h("style", { "data-flawtrail
 
 <template>
   <div class="sk-hold">
-    <div class="sk-doc" :style="style" v-bind="{ ...attrs, ...$attrs }" :lang="ctx.lang === 'nb' ? 'nb' : 'en'">
+    <div class="sk-doc" :style="style" v-bind="{ ...attrs, ...$attrs }" :lang="ctx.lang">
       <FontFaces />
       <ThemeStyles />
       <ComponentStyles />

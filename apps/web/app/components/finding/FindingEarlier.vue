@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { LANGUAGE_NAMES, type Language } from "@flawtrail/core";
+import { languageName } from "@flawtrail/i18n";
 import type { SimilarFinding } from "~/utils/finding-types";
 
 // Findings of earlier engagements about the same thing: where it was, and how it
@@ -8,7 +8,7 @@ defineProps<{ items: SimilarFinding[] }>();
 defineSlots<{ default(props: { item: SimilarFinding }): unknown }>();
 
 const day = (d: string) => formatDate(d, { day: "numeric", month: "short", year: "numeric" });
-const where = (f: SimilarFinding) => [f.ref, f.system?.name ?? f.engagement.title, f.customer, f.language && LANGUAGE_NAMES[f.language as Language]].filter(Boolean).join(", ");
+const where = (f: SimilarFinding) => [f.ref, f.system?.name ?? f.engagement.title, f.customer, f.language && languageName(f.language)].filter(Boolean).join(", ");
 const back = (f: SimilarFinding) => f.sameSystem && !!f.fixedAt;
 function ended(f: SimilarFinding) {
   if (f.fixedAt) return back(f) ? `Fixed ${day(f.fixedAt)}, and here again` : `Fixed ${day(f.fixedAt)}`;

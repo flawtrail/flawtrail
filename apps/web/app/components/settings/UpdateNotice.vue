@@ -17,8 +17,8 @@ const newer = computed(() => data.value?.newer ?? null);
   >
     <Icon name="circle-arrow-up" :size="15" class="mt-px shrink-0 text-accent" />
     <span class="min-w-0">
-      <span class="block font-semibold text-ink">Version {{ newer.version }} is out</span>
-      <span class="block">{{ newer.security ? "It fixes security problems." : newer.trial ? "It is there to be tried out." : `You run ${data!.version}.` }} <span class="underline underline-offset-2">See what's new</span></span>
+      <span class="block font-semibold text-ink">{{ $t("settings.update.isOut", { version: newer.version }) }}</span>
+      <span class="block">{{ newer.security ? $t("settings.update.security") : newer.trial ? $t("settings.update.trial") : $t("settings.update.youRun", { version: data!.version }) }} <span class="underline underline-offset-2">{{ $t("settings.update.whatsNew") }}</span></span>
     </span>
   </a>
 </template>

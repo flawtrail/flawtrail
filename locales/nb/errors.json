@@ -1,0 +1,94 @@
+{
+  "signIn": {
+    "needed": "Logg inn for å fortsette.",
+    "nobody": "Innloggingstjenesten sa ikke hvem du er. Si fra til administratoren.",
+    "linkedElsewhere": "Denne kontoen er allerede knyttet til en annen innlogging. Spør en administrator.",
+    "noAccount": "Du har ingen konto ennå. Be en administrator om å invitere deg.",
+    "deactivated": "Denne kontoen er deaktivert. Be en administrator om å slå den på igjen.",
+    "failed": "Innloggingen mislyktes. Prøv igjen.",
+    "microsoftNotSetUp": "Innlogging med Microsoft er ikke satt opp.",
+    "microsoftFailed": "Innloggingen med Microsoft mislyktes. Prøv igjen.",
+    "singleSignOnNotSetUp": "Engangspålogging er ikke satt opp.",
+    "noAnswer": "Innloggingen til organisasjonen svarer ikke. Prøv igjen om litt.",
+    "bothNeeded": "Skriv inn e-post og passord.",
+    "passwordOff": "Innlogging med passord er slått av. Bruk innloggingen til organisasjonen.",
+    "wrong": "E-posten og passordet passer ikke til noen konto."
+  },
+  "role": "Rollen din tillater ikke dette. Spør en administrator.",
+  "token": {
+    "missing": "Send et API-token som Authorization: Bearer sk_…",
+    "unknown": "Tokenet er ukjent, trukket tilbake eller utløpt.",
+    "readOnly": "Tokenet kan bare lese."
+  },
+  "secondStep": {
+    "onAlready": "Totrinnsinnlogging er allerede på.",
+    "startAgain": "Start på nytt for å få en ny QR-kode.",
+    "checkClock": "Koden stemmer ikke. Sjekk at klokken på telefonen går riktig, og prøv neste kode.",
+    "setUpElsewhere": "Dette ble nettopp satt opp et annet sted. Start på nytt.",
+    "cantCheck": "Denne serveren kan ikke sjekke kodene dine lenger. Bruk en gjenopprettingskode, eller spør en administrator.",
+    "wrongCode": "Koden stemmer ikke, eller den er brukt allerede. Prøv den neste.",
+    "wrongRecoveryCode": "Gjenopprettingskoden stemmer ikke, eller den er brukt allerede.",
+    "tooLate": "Det tok for lang tid. Logg inn på nytt.",
+    "codeNeeded": "Skriv inn de seks sifrene fra appen, eller en gjenopprettingskode på 16 bokstaver og tall.",
+    "ended": "Denne innloggingen ble avsluttet. Logg inn på nytt.",
+    "offNow": "Slå på totrinnsinnlogging først.",
+    "noPassword": "Totrinnsinnlogging er for dem som logger inn med passord, og du bruker ikke passord.",
+    "offAlready": "Totrinnsinnlogging er allerede av."
+  },
+  "passkeys": {
+    "off": "Passnøkler er slått av. Logg inn på en annen måte.",
+    "notSetUp": "Passnøkler er ikke satt opp. En administrator må sette NUXT_PUBLIC_ORIGIN til appens offentlige https-adresse.",
+    "failed": "Passnøkkelen virket ikke. Prøv igjen, eller logg inn på en annen måte.",
+    "notAdded": "Passnøkkelen kunne ikke legges til. Start på nytt.",
+    "tooMany": "Du kan ha {{max}} passnøkler. Fjern en først.",
+    "addedAlready": "Passnøkkelen er allerede lagt til.",
+    "onlyWay": "Dette er den eneste måten du kan logge inn på. Legg til en annen passnøkkel før du fjerner den."
+  },
+  "confirm": {
+    "wrongPassword": "Det nåværende passordet stemmer ikke.",
+    "signInFirst": "For å bekrefte at det er deg: Logg ut og inn igjen, og gjør dette innen 10 minutter.",
+    "password": "Skriv inn passordet for å bekrefte at det er deg.",
+    "signIn": "Logg inn igjen for å bekrefte at det er deg."
+  },
+  "tooManyAttempts": "For mange forsøk. Vent noen minutter og prøv igjen.",
+  "newPassword": {
+    "signInFirst": "Logg inn med engangspassordet først.",
+    "tooShort": "Bruk minst {{min}} tegn.",
+    "same": "Velg et annet passord enn det du fikk.",
+    "nameNeeded": "Skriv inn navnet ditt.",
+    "emailNeeded": "Skriv inn din egen e-postadresse.",
+    "emailTaken": "Noen har allerede den e-postadressen.",
+    "chosenElsewhere": "Dette passordet ble nettopp valgt et annet sted. Logg inn på nytt."
+  },
+  "missing": {
+    "passkey": "Passnøkkelen finnes ikke eller er slettet.",
+    "session": "Økten finnes ikke eller er slettet.",
+    "page": "Siden finnes ikke eller er slettet.",
+    "person": "Personen finnes ikke eller er slettet.",
+    "this": "Dette finnes ikke eller er slettet."
+  },
+  "useSignOut": "Bruk Logg ut for å avslutte denne økten.",
+  "away": {
+    "off": "Fravær er slått av her, eller rollen til denne personen er ikke en for testing.",
+    "over": "De dagene er allerede over.",
+    "tooMany": "Det er mer enn Flawtrail lagrer for én person. Fjern noe først.",
+    "thereAlready": "Noen av disse dagene er allerede lagt inn.",
+    "noName": "Bare en konferanse eller et kurs har et navn.",
+    "backwards": "Det slutter før det begynner.",
+    "tooLong": "Det kan ikke være lenger enn et år.",
+    "elsewhere": "Dette kommer fra et annet system og ville kommet tilbake ved neste synkronisering. Endre det der.",
+    "notYours": "Bare en administrator kan se eller endre når andre er borte."
+  },
+  "language": {
+    "notReady": "Bare {{percent}} % er oversatt til {{language}}, så det kan ikke velges ennå.",
+    "unknown": "Flawtrail har ikke det språket."
+  },
+  "validation": {
+    "phone": "Skriv et telefonnummer, som +47 000 00 000.",
+    "tooLong_one": "{{field}}: Bruk høyst {{count}} tegn.",
+    "tooLong_other": "{{field}}: Bruk høyst {{count}} tegn.",
+    "tooShort_one": "{{field}}: Bruk minst {{count}} tegn.",
+    "tooShort_other": "{{field}}: Bruk minst {{count}} tegn.",
+    "empty": "{{field}} kan ikke være tomt."
+  }
+}

@@ -14,7 +14,7 @@ let kept = props.data;
 async function save() {
   const note = text.value;
   if (note === kept) return;
-  if (note.length > NOTE_MAX) return void (error.value = `That is ${plural(note.length - NOTE_MAX, "character")} too long to save.`);
+  if (note.length > NOTE_MAX) return void (error.value = $t("home.note.tooLong", { count: note.length - NOTE_MAX }));
   const before = kept;
   kept = note;
   try {
@@ -22,7 +22,7 @@ async function save() {
     error.value = "";
   } catch (e) {
     kept = before;
-    error.value = `Not saved. ${errorMessage(e)}`;
+    error.value = $t("home.note.notSaved", { reason: errorMessage(e) });
   }
 }
 const soon = useDebounceFn(save, 800);
@@ -34,9 +34,9 @@ onBeforeUnmount(save);
 </script>
 
 <template>
-  <HomeCard title="Note">
+  <HomeCard :title="$t('home.widgets.note.label')">
     <div class="px-5 pb-5" @focusout="save">
-      <TextArea v-model="text" aria-label="Note" placeholder="Write something to remember. Only you can read it." :rows="5" autosize :error="error" />
+      <TextArea v-model="text" :aria-label="$t('home.widgets.note.label')" :placeholder="$t('home.note.placeholder')" :rows="5" autosize :error="error" />
     </div>
   </HomeCard>
 </template>

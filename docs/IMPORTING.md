@@ -50,8 +50,8 @@ engagement is one project; choose the same file again for the next.
 | Retest status and notes | Text in the description. The status of the fix here isn't set by it |
 | The order of the findings | The order of their numbers |
 
-Templates come in once for each translation in English or Norwegian. When there
-is neither, the main one is filed under English and says so. What a translation
+Templates come in once for each translation in a language that reports can have
+here. When there is none, the main one is filed under English and says so. What a translation
 leaves to the main language is filled in from there. SysReptor has no
 categories: choose one for all of them, or sort them later under *Imported*.
 

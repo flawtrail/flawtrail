@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { EVIDENCE_META, FINDING_FILES_MAX, LANGUAGE_NAMES, NARRATIVE_FIELDS, TEMPLATE_FILES_MAX, cweLabel, pictureFiles } from "@flawtrail/core";
+import { EVIDENCE_META, FINDING_FILES_MAX, NARRATIVE_FIELDS, TEMPLATE_FILES_MAX, cweLabel, pictureFiles } from "@flawtrail/core";
+import { languageName } from "@flawtrail/i18n";
 import { Button, Checkbox, Dialog, Icon, Select, Spinner } from "@flawtrail/ui";
 import type { FoundFile } from "~/utils/archives";
 import type { Found, FoundFinding } from "~/utils/finding-files";
@@ -25,6 +26,7 @@ const props = defineProps<{
 }>();
 const open = defineModel<boolean>("open", { default: false });
 
+const { me } = useMe();
 const library = computed(() => props.into === "library");
 const noun = computed(() => (library.value ? "template" : "finding"));
 const max = computed(() => (library.value ? TEMPLATE_FILES_MAX : FINDING_FILES_MAX));
@@ -69,7 +71,7 @@ async function read(files: Promise<FoundFile[]> | FoundFile[]) {
     const list = await files;
     if (mine !== run) return;
     if (!list.length) return void (step.value = "choose");
-    const [r] = await Promise.all([findFindings(list, props.into), props.ready?.()]);
+    const [r] = await Promise.all([findFindings(list, props.into, me.value?.reportLanguages ?? []), props.ready?.()]);
     if (mine !== run) return;
     sources = list;
     found.value = r;
@@ -158,7 +160,7 @@ async function addMissing(e: Event) {
     // A second one with a name takes the place of the first.
     const names = new Set(more.map((f) => f.path.toLowerCase()));
     const list = [...sources.filter((f) => !names.has(f.path.toLowerCase())), ...more];
-    const r = await findFindings(list, props.into);
+    const r = await findFindings(list, props.into, me.value?.reportLanguages ?? []);
     if (mine !== run) return;
     const used = new Set(r.findings.flatMap((f) => [...f.files.values()]));
     const before = missing.value.length;
@@ -319,7 +321,7 @@ async function send() {
               </ul>
               <div v-if="opened.has(f.id)" class="mt-3 flex flex-col gap-4 border-t border-line pt-3 sm:pl-6.5">
                 <dl v-if="f.cvssVector || f.cwe || f.affected.length || f.tags.length || f.language" class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs">
-                  <template v-if="f.language"><dt class="text-muted">Language</dt><dd class="min-w-0 text-ink">{{ LANGUAGE_NAMES[f.language] }}</dd></template>
+                  <template v-if="f.language"><dt class="text-muted">Language</dt><dd class="min-w-0 text-ink">{{ languageName(f.language) }}</dd></template>
                   <template v-if="f.cvssVector"><dt class="text-muted">CVSS</dt><dd class="min-w-0 font-mono text-ink [overflow-wrap:anywhere]">{{ f.cvssVector }}</dd></template>
                   <template v-if="f.cwe"><dt class="text-muted">Weakness</dt><dd class="min-w-0 text-ink">{{ cweLabel(f.cwe) }}</dd></template>
                   <template v-if="f.affected.length"><dt class="text-muted">Affected</dt><dd class="min-w-0"><span v-for="a in f.affected.slice(0, 5)" :key="a" class="block font-mono text-ink [overflow-wrap:anywhere]">{{ a }}</span><span v-if="f.affected.length > 5" class="text-muted">and {{ f.affected.length - 5 }} more</span></dd></template>

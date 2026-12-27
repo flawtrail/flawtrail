@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { texts } from "@flawtrail/i18n/vite";
 import tailwindcss from "@tailwindcss/vite";
 import { PLUGIN_IDS, SKILLS, finish } from "./content";
 import { COMPANY, SITE } from "./site";
@@ -37,10 +38,10 @@ export default defineNuxtConfig({
   components: [
     // Before Nuxt's own, which have 10: NuxtLink is another one here.
     { path: here("./app/components"), pathPrefix: false, priority: 11 },
-    { path: `${app}/components`, pathPrefix: false, pattern: ["sec/*.vue", "finding/{FindingRemediationPanel,FindingFixers,FindingRetestList,FindingDiscussion,FindingContents,FindingProofBox,FindingSearchPicker,FindingEvidenceItem,FindingEvidenceText,FindingEvidenceAdd,HttpMessage}.*", "engagement/{EngTriagePreview,EngEvidence,EngDocText}.vue", "home/HomePosture.vue", "app/{LinkButton,FjordLandscape}.vue"] },
+    { path: `${app}/components`, pathPrefix: false, pattern: ["sec/*.vue", "finding/{FindingRemediationPanel,FindingFixers,FindingRetestList,FindingDiscussion,FindingContents,FindingProofBox,FindingSearchPicker,FindingEvidenceItem,FindingEvidenceText,FindingEvidenceAdd,HttpMessage}.*", "engagement/{EngTriagePreview,EngEvidence,EngDocText}.vue", "home/HomePosture.vue", "app/{LinkButton,FjordLandscape,TextParts}.vue"] },
     { path: here("../../packages/ui/src/components"), pathPrefix: false, ignore: ["**/MenuItems.vue"] },
   ],
-  imports: { dirs: [`${app}/composables/{useApi,useBrand,useMe,usePictureEditor,useStripHttp,useWorkspace}.ts`, `${app}/utils/{discussion,evidence-picture,finding-types,format,parties,proof,sec,upload}.ts`], presets: [{ from: "@flawtrail/ui", imports: ["toast"] }] },
+  imports: { dirs: [`${app}/composables/{useApi,useBrand,useMe,usePictureEditor,useStripHttp,useWorkspace}.ts`, `${app}/utils/{discussion,evidence-picture,finding-types,format,parties,proof,sec,text,upload}.ts`], presets: [{ from: "@flawtrail/ui", imports: ["toast"] }] },
   css: [here("./app/assets/css/site.css")],
   build: { transpile: ["@ark-ui/vue"] },
   colorMode: { classSuffix: "", preference: "system", fallback: "light", storageKey: "color-mode" },
@@ -136,7 +137,8 @@ export default defineNuxtConfig({
     ],
   },
   vite: {
-    plugins: [tailwindcss()],
+    // The parts of the product that are shown here are in English.
+    plugins: [...texts("english"), tailwindcss()],
     // The app colours code in 37 languages. Here there is HTTP with JSON in it.
     resolve: {
       alias: [

@@ -12,6 +12,20 @@
     "transit": {
       "dependsOn": ["^transit"]
     },
+    // The texts are outside every package. Whatever depends on this one depends on them.
+    "@flawtrail/i18n#transit": {
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/locales/**"]
+    },
+    "@flawtrail/i18n#build": {
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/locales/**"]
+    },
+    "@flawtrail/i18n#typecheck": {
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/locales/**"]
+    },
+    "@flawtrail/i18n#test": {
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/locales/**"],
+      "outputs": []
+    },
     "build": {
       "dependsOn": ["^build"],
       "outputs": [".output/**", "dist/**", "storybook-static/**"]

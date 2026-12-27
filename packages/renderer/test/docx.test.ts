@@ -1,3 +1,4 @@
+import { loadTexts } from "@flawtrail/i18n/files";
 import { describe, expect, it } from "vitest";
 import { ASSURANCE_THEME_CODE, COVER_LAYOUTS, FATHOM_THEME_CODE, FLAWTRAIL_THEME_CODE, PERIMETER_THEME_CODE, SAMPLE_DOCUMENT, SAMPLE_META, SAMPLE_REPORT_DATA, STANDARD_THEME_CODE, THEME_PRESETS, build, defaultMeta, parseThemeTokens, type DocNode, type ReportData } from "@flawtrail/core";
 import { openZip } from "@flawtrail/core/unzip";
@@ -5,6 +6,8 @@ import { BUILTIN_CATALOGUE } from "../src/components/catalogue";
 import { STARTER_EXAMPLES, type CustomComponentSource } from "../src/custom";
 import { DRAWN } from "../src/docx/components";
 import { wordFile, type Picture, type PrintedReport, type WordOptions } from "../src/docx";
+
+loadTexts();
 
 const { doc, p, h, cmp } = build;
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");

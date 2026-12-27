@@ -27,7 +27,7 @@ watch(() => route.fullPath, () => (open.value = false));
 </script>
 
 <template>
-  <Dialog v-model:open="open" title="Time away" description="So that nobody books you for a test while you're on holiday, at a conference or in training. Don't add sick leave.">
+  <Dialog v-model:open="open" :title="$t('account.away.title')" :description="$t('account.away.about')">
     <ErrorText v-if="error">{{ error }}</ErrorText>
     <TimeAway v-else-if="items" :items="items" />
     <LoadingText v-else />

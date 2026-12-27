@@ -1,4 +1,4 @@
-import { ENGAGEMENT_TYPES, ENGAGEMENT_TYPE_META, OPEN_ENGAGEMENTS, defaultReportSections, emptyCounts, isClosed, isSeverity, parseThemeTokens, type EngagementType, type ScopeKind, type SeverityCounts } from "@flawtrail/core";
+import { ENGAGEMENT_TYPES, ENGAGEMENT_TYPE_META, OPEN_ENGAGEMENTS, defaultReportSections, emptyCounts, isClosed, isSeverity, languageSchema, parseThemeTokens, type EngagementType, type ScopeKind, type SeverityCounts } from "@flawtrail/core";
 import type { Prisma } from "@flawtrail/db";
 import { z } from "zod";
 import type { ActivityInput } from "./activity";
@@ -28,7 +28,7 @@ export const newEngagementSchema = z.object({
   systemIds: z.array(z.string().max(64)).max(50).default([]),
   themeId: z.string().max(64).nullable().optional(),
   label: z.string().max(60).optional(),
-  language: z.enum(["en", "nb"]).optional(),
+  language: languageSchema.optional(),
   checklistTemplateIds: z.array(z.string().max(64)).max(10).default([]),
 });
 
@@ -41,6 +41,7 @@ export interface MadeByApp {
 /** Makes an engagement with the rights of `planner`, who leads it unless they named somebody else. `status`: active when the work goes on already. */
 export async function createEngagement(planner: SessionUser, b: z.infer<typeof newEngagementSchema>, app?: MadeByApp, status: "planned" | "active" = "planned"): Promise<{ id: string; code: string; audit: Omit<ActivityInput, "actor"> }> {
   if (b.startDate && b.endDate && b.endDate < b.startDate) throw createError({ statusCode: 400, statusMessage: "The test period ends before it starts." });
+  if (b.language) checkReportLanguage(b.language, (await orgSettings()).defaultLanguage);
   const customer = await requireCustomer(planner, b.customerId);
   const themeId = b.themeId === undefined ? customer?.themeId : b.themeId;
   const [lead, systems, vendor, theme, org, checklists] = await Promise.all([

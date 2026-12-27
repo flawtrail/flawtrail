@@ -13,8 +13,6 @@ import { ASKED_VALUE, STANDARD_THEME_CODE } from "./theme-packages";
 // a Word file gets them as pictures.
 
 const LEVELS = `['info', 'low', 'medium', 'high', 'critical']`;
-/** A text of the theme's own in the report's language. */
-const say = (en: string, nb: string) => `lang === 'nb' ? '${nb}' : '${en}'`;
 
 /** What is written on the water: where, and turned how far. TAKEN in scripts/fathom-chart.ts keeps it free. */
 const WRITTEN = `[{ level: 'info', x: 975, y: 715, turn: -7 }, { level: 'low', x: 1500, y: 2130, turn: 0 }, { level: 'medium', x: 1010, y: 2105, turn: -2 }, { level: 'high', x: 1640, y: 1632, turn: -31 }, { level: 'critical', x: 1090, y: 1782, turn: -26 }]`;
@@ -22,7 +20,7 @@ const WRITTEN = `[{ level: 'info', x: 975, y: 715, turn: -7 }, { level: 'low', x
 const chart = `<!-- The sea from above. Every number is a finding: its CVSS score, written as charts write a depth. -->
 <template v-for="found in [${LEVELS}.map((level) => props.findings.filter((f) => f.severity === level).slice(0, ${PER_DEPTH}).map((f, i) => ({ ref: f.ref, level: level, score: f.cvss ? f.cvss.score : null, x: ${SLOTS}[level][i][0], y: ${SLOTS}[level][i][1] })))]">
   <template v-for="marks in [found[0].concat(found[1], found[2], found[3], found[4])]">
-    <svg class="fa-chart" viewBox="0 0 ${CHART.width} ${CHART.height}" width="300" height="345" preserveAspectRatio="xMidYMin slice" role="img" :aria-label="${say("A sea chart with the findings as depths", "Et sjøkart med funnene som dybder")}">
+    <svg class="fa-chart" viewBox="0 0 ${CHART.width} ${CHART.height}" width="300" height="345" preserveAspectRatio="xMidYMin slice" role="img" :aria-label="t('fathom.chart')">
       <rect width="${CHART.width}" height="${CHART.height}" :fill="s.land" />
       <path d="${LAND_LINES}" fill="none" stroke="var(--d-primary)" stroke-opacity="0.11" stroke-width="2" />
 ${(["info", "low", "medium", "high", "critical"] as const).map((level) => `      <path d="${AREAS[level]}" fill="var(--d-sev-${level})" fill-rule="evenodd" stroke="var(--d-primary)" stroke-opacity="0.45" stroke-width="2.5" />`).join("\n")}
@@ -58,7 +56,7 @@ const cover = `<report-page kind="cover" class="fa-cover">
       <p v-if="doc.subtitle">{{ doc.subtitle }}</p>
     </div>
   </div>
-  <p v-if="s.coverFindings && findings.length" class="fa-map-note"><theme-say en="Each number is a finding's CVSS score. The deeper it lies, the more serious it is." nb="Hvert tall er CVSS-poengsummen til et funn. Jo dypere det ligger, desto alvorligere er det." /> <theme-say v-if="report.attackPaths.length" en="The dashed line is an attack path." nb="Den stiplede linjen er en angrepsvei." /> <theme-say v-if="${LEVELS}.some((level) => count(findings, (f) => f.severity === level) > ${PER_DEPTH})" :en="'There are more findings than fit on the chart: ' + findings.length + ' in all.'" :nb="'Det er flere funn enn det er plass til på kartet: ' + findings.length + ' i alt.'" /></p>
+  <p v-if="s.coverFindings && findings.length" class="fa-map-note">{{ t("fathom.depths") }} <template v-if="report.attackPaths.length">{{ t("fathom.path") }}</template> <template v-if="${LEVELS}.some((level) => count(findings, (f) => f.severity === level) > ${PER_DEPTH})">{{ t("fathom.tooMany", { count: findings.length }) }}</template></p>
   <dl class="fa-cover-rows">
     <div v-for="r in cover.rows">
       <dt>{{ r.label }}</dt>
@@ -74,7 +72,7 @@ const profile = `<!-- The same water from the side: a line dropped to every find
 <template v-for="shown in [findings.slice(0, 1000)]">
   <template v-for="wide in [1110 / shown.length]">
     <template v-for="marks in [shown.map((f, i) => ({ ref: f.ref, x: 290 + wide * (i + 0.5), y: 60 + 180 * (${LEVELS}.indexOf(f.severity) + min(0.8, max(0.3, f.cvss ? (f.cvss.score - [0, 0, 4, 7, 9][${LEVELS}.indexOf(f.severity)]) / [1, 4, 3, 2, 1][${LEVELS}.indexOf(f.severity)] : 0.5))) }))]">
-      <svg class="fa-profile" viewBox="0 0 1700 980" width="642" height="370" role="img" :aria-label="${say("The findings by how serious they are", "Funnene etter hvor alvorlige de er")}">
+      <svg class="fa-profile" viewBox="0 0 1700 980" width="642" height="370" role="img" :aria-label="t('fathom.profile')">
         <template v-for="(level, i) in ${LEVELS}">
           <rect x="290" :y="60 + 180 * i" width="1110" height="180" :fill="'var(--d-sev-' + level + ')'" />
           <text x="0" :y="60 + 180 * i + 102" fill="var(--d-heading)" font-family="var(--d-font-heading)" font-style="italic" font-size="42">{{ t(level) }}</text>
@@ -112,13 +110,13 @@ const profile = `<!-- The same water from the side: a line dropped to every find
 `;
 
 const glance = `<div class="sk-page-body fa-glance">
-  <h1 class="fa-title"><theme-say en="At a glance" nb="Kort fortalt" /></h1>
-  <p class="fa-lead">{{ findings.length }} {{ findings.length === 1 && lang !== "nb" ? "finding" : lower(t("findings")) }}<template v-for="grave in [count(findings, (f) => f.severity === 'high' || f.severity === 'critical')]"><template v-if="grave && findings.length > 1">, <theme-say :en="grave + ' of them high or critical'" :nb="'hvorav ' + grave + (grave === 1 ? ' høyt eller kritisk' : ' høye eller kritiske')" /></template></template>.</p>
+  <h1 class="fa-title">{{ t("fathom.glance") }}</h1>
+  <p class="fa-lead">{{ t("countFindings", { count: findings.length }) }}<template v-for="grave in [count(findings, (f) => f.severity === 'high' || f.severity === 'critical')]"><template v-if="grave && findings.length > 1">, {{ t("fathom.grave", { count: grave }) }}</template></template>.</p>
   <template v-for="ends in [report.attackPaths.map((p) => p.outcome).filter((o) => o).slice(0, 2)]">
-    <p v-if="ends.length" class="fa-reach"><theme-say en="Combined, they reach:" nb="Til sammen fører de til:" /> <template v-for="(end, i) in ends">{{ i ? (lang === "nb" ? " og " : " and ") : "" }}<strong>{{ end }}</strong></template></p>
+    <p v-if="ends.length" class="fa-reach">{{ t("fathom.reach") }} <template v-for="(end, i) in ends">{{ i ? " " + t("and") + " " : "" }}<strong>{{ end }}</strong></template></p>
   </template>
   <theme-profile />
-  <h2 class="fa-sub"><theme-say v-if="findings.length === 1" en="What to fix" nb="Dette må rettes" /><theme-say v-else en="Fix these first" nb="Rett disse først" /></h2>
+  <h2 class="fa-sub"><template v-if="findings.length === 1">{{ t("fathom.fixOne") }}</template><template v-else>{{ t("fathom.fixFirst") }}</template></h2>
   <table class="fa-first">
     <colgroup><col style="width: 9%" /><col style="width: 61%" /><col style="width: 19%" /><col style="width: 11%" /></colgroup>
     <tbody>
@@ -167,24 +165,24 @@ const gauge = `<template v-for="deep in [${LEVELS}.indexOf(props.severity)]">
 `;
 
 /** A CVSS metric: what it is called, its values, and how many of the marks each one fills. */
-const metric = (keys: string, en: string, nb: string, of: number, values: Record<string, [en: string, nb: string, marks: number]>) =>
-  `{ keys: [${keys.split(" ").map((k) => `'${k}:'`).join(", ")}], name: ${say(en, nb)}, of: ${of}, values: { ${Object.entries(values).map(([k, [e, n, m]]) => `${k}: { name: ${say(e, n)}, marks: ${m} }`).join(", ")} } }`;
-const harm = (keys: string, en: string, nb: string) => metric(keys, en, nb, 2, { H: ["High", "Høy", 2], L: ["Low", "Lav", 1], N: ["None", "Ingen", 0] });
+const metric = (keys: string, name: string, of: number, values: Record<string, [name: string, marks: number]>) =>
+  `{ keys: [${keys.split(" ").map((k) => `'${k}:'`).join(", ")}], name: t('fathom.vector.${name}'), of: ${of}, values: { ${Object.entries(values).map(([k, [value, marks]]) => `${k}: { name: t('fathom.vector.${value}'), marks: ${marks} }`).join(", ")} } }`;
+const harm = (keys: string, name: string) => metric(keys, name, 2, { H: ["harm.high", 2], L: ["harm.low", 1], N: ["harm.none", 0] });
 
 const vector = `<!-- A CVSS vector in words. More marks: easier to do, or worse when done. -->
 <template v-for="parts in [props.vector.split('/')]">
   <div class="fa-vector">
     <dl v-for="group in [
-      { name: ${say("What it takes", "Hva som skal til")}, metrics: [
-        ${metric("AV", "Attack vector", "Angrepsvektor", 4, { N: ["Network", "Nettverk", 4], A: ["Adjacent", "Nærliggende", 3], L: ["Local", "Lokal", 2], P: ["Physical", "Fysisk", 1] })},
-        ${metric("AC", "Complexity", "Kompleksitet", 2, { L: ["Low", "Lav", 2], H: ["High", "Høy", 1] })},
-        ${metric("AT", "Requirements", "Forutsetninger", 2, { N: ["None", "Ingen", 2], P: ["Present", "Finnes", 1] })},
-        ${metric("PR", "Privileges", "Rettigheter", 3, { N: ["None", "Ingen", 3], L: ["Low", "Lave", 2], H: ["High", "Høye", 1] })},
-        ${metric("UI", "User interaction", "Medvirkning", 2, { N: ["None", "Ingen", 2], P: ["Passive", "Passiv", 1], A: ["Active", "Aktiv", 1], R: ["Required", "Kreves", 1] })}] },
-      { name: ${say("What it harms", "Hva det skader")}, metrics: [
-        ${harm("C VC SC", "Confidentiality", "Konfidensialitet")},
-        ${harm("I VI SI", "Integrity", "Integritet")},
-        ${harm("A VA SA", "Availability", "Tilgjengelighet")}] }]">
+      { name: t('fathom.vector.takes'), metrics: [
+        ${metric("AV", "attackVector.name", 4, { N: ["attackVector.network", 4], A: ["attackVector.adjacent", 3], L: ["attackVector.local", 2], P: ["attackVector.physical", 1] })},
+        ${metric("AC", "complexity.name", 2, { L: ["complexity.low", 2], H: ["complexity.high", 1] })},
+        ${metric("AT", "requirements.name", 2, { N: ["requirements.none", 2], P: ["requirements.present", 1] })},
+        ${metric("PR", "privileges.name", 3, { N: ["privileges.none", 3], L: ["privileges.low", 2], H: ["privileges.high", 1] })},
+        ${metric("UI", "interaction.name", 2, { N: ["interaction.none", 2], P: ["interaction.passive", 1], A: ["interaction.active", 1], R: ["interaction.required", 1] })}] },
+      { name: t('fathom.vector.harms'), metrics: [
+        ${harm("C VC SC", "confidentiality")},
+        ${harm("I VI SI", "integrity")},
+        ${harm("A VA SA", "availability")}] }]">
       <div class="fa-vector-name"><dt>{{ group.name }}</dt></div>
       <template v-for="m in group.metrics">
         <div v-for="v in parts.filter((p) => m.keys.some((k) => p.startsWith(k))).map((p) => m.values[p.split(':')[1]]).filter((v) => v).sort((a, b) => b.marks - a.marks).slice(0, 1)">
@@ -269,7 +267,6 @@ export const FATHOM_THEME_CODE: ThemeCode = {
     cover,
     chart,
     "depth-lines": `<path d="${DEPTH_LINES}" fill="none" stroke="#ffffff" stroke-opacity="0.42" stroke-width="2" />\n`,
-    say: `{{ lang === "nb" ? props.nb : props.en }}\n`,
     glance,
     profile,
     contents,
@@ -296,8 +293,8 @@ export const FATHOM_THEME_CODE: ThemeCode = {
   <svg viewBox="700 900 1240 1330" width="620" height="665" preserveAspectRatio="xMidYMid slice" role="presentation" aria-label=" "><theme-depth-lines /></svg>
 </div>
 <div class="fa-back-text">
-  <h1>{{ s.backTitle || (${say("Questions about this report", "Spørsmål om rapporten")}) }}</h1>
-  <p>{{ s.backText || (${say("The people below did the test. They can explain any finding, help plan a fix, or test again when it is done.", "De som står her, gjorde testen. De kan forklare funnene, hjelpe til med å planlegge utbedringen, eller teste på nytt når den er gjort.")}) }}</p>
+  <h1>{{ s.backTitle || t('fathom.questions') }}</h1>
+  <p>{{ s.backText || t('fathom.ask') }}</p>
   <table v-if="report.team.length">
     <tbody>
       <tr v-for="p in report.team.slice(0, 8)">
