@@ -11,7 +11,7 @@ export default defineEventHandler(async (event) => {
   }
   await requireWorkingCode(validTokens(t.draft));
   const v = await publishThemeVersion(t.id, note, user.id);
-  await prisma.theme.update({ where: { id: t.id }, data: { origin: settledOrigin(t.origin) } });
+  await prisma.theme.update({ where: { id: t.id }, data: { origin: publishedOrigin(t.origin) } });
   await recordActivity(event, { actor: user.id, action: "published_theme", entityType: "theme", entityId: t.id, metadata: { name: t.name, version: v.number } });
   return themeSummary(t.id, user);
 });

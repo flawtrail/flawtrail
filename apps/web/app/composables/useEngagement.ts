@@ -33,6 +33,8 @@ export interface EngagementDetail {
   /** Who it is for; null: the organisation itself, or this person works there. */
   customer: { id: string; key: string; name: string } | null;
   theme: { id: string; name: string } | null;
+  /** The version of a theme its report stays on; null when it follows its theme. */
+  keeps: { id: string; name: string; version: number; newest: number; labels: { key: string; name: string }[]; asks: string[] } | null;
   team: { id: string; name: string; title: string; kind: string; vendor: string | null; role: string }[];
   systems: { id: string; key: string; name: string; criticality: string; owners: Party[] }[];
   scope: { id: string; kind: string; value: string; notes: string; inScope: boolean; system: { id: string; key: string; name: string } | null; order: number }[];

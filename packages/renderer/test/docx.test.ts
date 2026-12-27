@@ -1,11 +1,12 @@
 import { loadTexts } from "@flawtrail/i18n/files";
 import { describe, expect, it } from "vitest";
-import { ASSURANCE_THEME_CODE, COVER_LAYOUTS, FATHOM_THEME_CODE, FLAWTRAIL_THEME_CODE, PERIMETER_THEME_CODE, SAMPLE_DOCUMENT, SAMPLE_META, SAMPLE_REPORT_DATA, STANDARD_THEME_CODE, THEME_PRESETS, build, defaultMeta, parseThemeTokens, type DocNode, type ReportData } from "@flawtrail/core";
+import { COVER_LAYOUTS, SAMPLE_DOCUMENT, SAMPLE_META, SAMPLE_REPORT_DATA, STANDARD_THEME_CODE, build, defaultMeta, parseThemeTokens, type DocNode, type ReportData } from "@flawtrail/core";
 import { openZip } from "@flawtrail/core/unzip";
 import { BUILTIN_CATALOGUE } from "../src/components/catalogue";
 import { STARTER_EXAMPLES, type CustomComponentSource } from "../src/custom";
 import { DRAWN } from "../src/docx/components";
 import { wordFile, type Picture, type PrintedReport, type WordOptions } from "../src/docx";
+import { BUILT_IN, codeOf, tokensOf } from "./built-in";
 
 loadTexts();
 
@@ -62,8 +63,8 @@ const fields = (xml: string) => [...xml.matchAll(/<w:instrText[^>]*>([^<]*)<|w:i
 const outside = (all: Record<string, string>) => Object.values(all).flatMap((x) => [...x.matchAll(/<Relationship [^>]*TargetMode="External"[^>]*>/g)].map((m) => decode(m[0])));
 
 describe("a Word file of the example report", () => {
-  it.each(THEME_PRESETS.map((t) => t.key))("holds the whole report in the %s theme", async (key) => {
-    const all = await parts(report(SAMPLE_DOCUMENT, { look: THEME_PRESETS.find((t) => t.key === key)!.tokens as object }));
+  it.each(BUILT_IN.map((t) => t.id))("holds the whole report in the %s theme", async (id) => {
+    const all = await parts(report(SAMPLE_DOCUMENT, { look: tokensOf(id) }));
     const text = words(all["word/document.xml"]!);
     for (const f of SAMPLE_REPORT_DATA.findings) expect(text).toContain(f.title);
     for (const s of ["Executive summary", "any signed-in customer can download every other customer's invoices", "CWE-639", "https://minside.example.com/api/v3", "GET /api/v3/invoices/88123412/pdf HTTP/1.1", "Set SameSite=Lax on the session cookie.", "7 days", "Rated higher by the testers. CVSS alone gives Medium."]) expect(text).toContain(s);
@@ -218,7 +219,7 @@ describe("components", () => {
   });
 
   it("follows a theme with a layout of its own", async () => {
-    const all = await parts(report(SAMPLE_DOCUMENT, { look: { identity: { companyName: "Nordlys" }, code: ASSURANCE_THEME_CODE } }));
+    const all = await parts(report(SAMPLE_DOCUMENT, { look: { identity: { companyName: "Nordlys" }, code: codeOf("assurance") } }));
     const text = words(all["word/document.xml"]!);
     expect(text).toContain("Questions about this report");
     expect(text).toContain("Look the invoice up through the signed-in customer");
@@ -230,7 +231,7 @@ describe("components", () => {
 });
 
 describe("a theme with a layout of its own", () => {
-  it.each(Object.entries({ STANDARD_THEME_CODE, ASSURANCE_THEME_CODE, FATHOM_THEME_CODE, PERIMETER_THEME_CODE, FLAWTRAIL_THEME_CODE }))("says in %s where a severity isn't the one CVSS gives", async (_, code) => {
+  it.each([["the standard layout", STANDARD_THEME_CODE], ...BUILT_IN.filter((t) => t.tokens.code).map((t) => [t.name, codeOf(t.id)] as const)] as const)("says in %s where a severity isn't the one CVSS gives", async (_, code) => {
     const all = await parts(report(SAMPLE_DOCUMENT, { look: { code } }));
     expect(words(all["word/document.xml"]!).split("Rated higher by the testers. CVSS alone gives Medium.")).toHaveLength(2);
   });
@@ -344,7 +345,7 @@ describe("a report written by somebody who means harm", () => {
     expect(at).not.toMatch(/w:pStyle w:val="[^"]*[Cc]ode/);
   });
 
-  it.each([{}, { code: ASSURANCE_THEME_CODE }])("stays text, everywhere", async (look) => {
+  it.each([{}, { code: codeOf("assurance") }])("stays text, everywhere", async (look) => {
     const all = await parts(everywhere(look), { pictures: async (s) => new Map(s.map((x) => [x, picture])) });
     const xml = Object.entries(all).filter(([k]) => /^word\/(document|header|footer)/.test(k)).map(([, v]) => v).join("");
     // Only fields of our own.

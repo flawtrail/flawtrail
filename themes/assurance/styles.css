@@ -1,0 +1,81 @@
+.as-cover {
+  display: flex;
+  flex-direction: column;
+  padding: 20mm 20mm 18mm;
+  font-family: var(--d-font-heading);
+  color: var(--d-heading);
+  background: var(--d-bg);
+}
+.as-cover[data-tone="colour"] {
+  color: {{ onColor(tokens.colors.primary) }};
+  background: var(--d-primary);
+}
+.as-cover-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10mm;
+  min-height: var(--d-logo-h);
+  font-size: 11pt;
+}
+.as-logo { height: var(--d-logo-h); max-width: 70mm; object-fit: contain; object-position: left center; }
+.as-label { padding: 1mm 2.5mm; border: 0.75pt solid currentColor; font-size: 8.5pt; font-weight: 600; }
+.as-cover-title { margin-top: auto; }
+.as-cover-title h1 {
+  margin: 0;
+  font-size: {{ s.titleSize }}pt;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+.as-cover-title p { margin: 5mm 0 0; font-size: {{ round(s.titleSize * 0.36, 1) }}pt; line-height: 1.3; text-wrap: pretty; }
+
+.as-strip { display: grid; grid-template-columns: repeat(5, 1fr); gap: 1.5mm; margin-top: 14mm; }
+.as-strip > div { display: flex; flex-direction: column; gap: 5mm; padding: 3mm; }
+.as-strip strong { font-size: 22pt; font-weight: 650; line-height: 1; font-variant-numeric: tabular-nums; }
+.as-strip span { font-size: 8.5pt; font-weight: 550; line-height: 1.2; }
+{{#each ["critical", "high", "medium", "low", "info"] as level}}
+.as-strip > [data-sev="{{ level }}"] { background: var(--d-sev-{{ level }}); color: var(--d-sev-{{ level }}-on); }
+.as-finding[data-sev="{{ level }}"] .as-rating { background: var(--d-sev-{{ level }}); color: var(--d-sev-{{ level }}-on); }
+{{/each}}
+.as-strip > [data-none="true"] { background: none; color: inherit; box-shadow: inset 0 0 0 0.75pt currentColor; opacity: 0.55; }
+
+.as-cover-meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(32mm, 1fr)); gap: 5mm 8mm; margin: 12mm 0 0; font-size: 9pt; line-height: 1.35; }
+.as-cover-meta dt { opacity: 0.75; }
+.as-cover-meta dd { margin: 0.6mm 0 0; font-weight: 600; }
+
+.as-footer .as-page { text-align: right; font-weight: 650; color: var(--d-heading); font-variant-numeric: tabular-nums; }
+.as-footer > :nth-child(2) { text-align: center; }
+.as-header > :last-child { text-align: right; }
+
+.as-edge { position: absolute; inset: 0; background: var(--d-accent); }
+.as-edge[data-side="left"] { right: auto; width: 3mm; }
+.as-edge[data-side="right"] { left: auto; width: 3mm; }
+.as-edge[data-side="top"] { bottom: auto; height: 3mm; }
+.as-edge[data-side="bottom"] { top: auto; height: 3mm; }
+
+.as-finding-head {
+  display: grid;
+  grid-template-columns: 26mm 1fr;
+  margin: 0 0 5mm;
+  background: var(--d-surface);
+  font-family: var(--d-font-heading);
+}
+.as-rating { display: flex; flex-direction: column; justify-content: space-between; gap: 3mm; padding: 3mm; }
+.as-rating strong { font-size: 20pt; font-weight: 650; line-height: 1; overflow-wrap: anywhere; }
+.as-rating strong:only-child { font-size: 8.5pt; line-height: 1.2; }
+.as-rating span { font-size: 9pt; font-weight: 600; line-height: 1.2; }
+.as-finding-head dl { display: grid; grid-template-columns: 1fr 1fr; align-content: start; gap: 2.5mm 6mm; margin: 0; padding: 3mm 4mm; font-size: 9pt; line-height: 1.35; }
+.as-finding-head dt { color: var(--d-muted); font-size: 8pt; }
+.as-finding-head dd { margin: 0; color: var(--d-heading); overflow-wrap: anywhere; }
+.as-finding-head .as-wide { grid-column: 1 / -1; }
+.as-mono { font-family: var(--d-font-mono); font-size: 8pt; }
+
+.as-contact { font-family: var(--d-font-heading); color: var(--d-text); }
+.as-contact h1 { margin: 0 0 6mm; font-size: 22pt; font-weight: 700; line-height: 1.15; color: var(--d-heading); }
+.as-contact-text { max-width: 120mm; margin: 0 0 10mm; white-space: pre-line; }
+.as-contact table { width: 100%; border-collapse: collapse; font-size: 9.5pt; }
+.as-contact th, .as-contact td { padding: 2.2mm 4mm 2.2mm 0; border-bottom: 0.5pt solid var(--d-border); text-align: left; vertical-align: top; }
+.as-contact-email { margin: 8mm 0 0; }
+.as-contact-email a { color: var(--d-link); }

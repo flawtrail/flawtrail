@@ -148,7 +148,7 @@ export async function engagementBrief(agent: SessionUser, id: string) {
       take: 500,
       select: { id: true, number: true, title: true, severity: true, state: true, source: true, fingerprint: true, affected: true, system: { select: { key: true } } },
     }),
-    findingFieldsFor(prisma, e.themeId),
+    findingFieldsFor(prisma, e),
   ]);
   const scope = (inScope: boolean) => e.scope.filter((s) => s.inScope === inScope).map((s) => ({ kind: s.kind, value: s.value, notes: s.notes, system: s.system?.key ?? null }));
   return {
@@ -414,7 +414,7 @@ export async function submitFinding(agent: SessionUser, engagementId: string, bo
 
   const { narrative, columns } = agentWriteUp(body, template);
   const { severity, affected } = columns;
-  const defs = (await findingFieldsFor(prisma, e.themeId)).fields;
+  const defs = (await findingFieldsFor(prisma, e)).fields;
   const fields = agentFields(defs, body.fields);
   const empty = emptyFields(defs, fields);
   const systemId = await resolveSystem(engagementId, body.system);

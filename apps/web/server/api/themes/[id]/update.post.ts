@@ -9,5 +9,5 @@ export default defineEventHandler(async (event) => {
   const { sha256 } = await readValid(event, body);
   const r = await updateTheme(user, t, sha256);
   await recordActivity(event, { actor: user.id, action: "upgraded_theme", entityType: "theme", entityId: t.id, metadata: { name: t.name, version: r.version, kept: r.kept } });
-  return themeSummary(t.id, user);
+  return { ...(await themeSummary(t.id, user)), nothingNew: r.nothingNew };
 });

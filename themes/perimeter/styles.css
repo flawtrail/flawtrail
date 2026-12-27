@@ -1,0 +1,122 @@
+/* Walls are thick and black, doors are gaps in them. */
+.pe-cover, .pe-statement, .sk-page, .sk-prose { --pe-wall: 2.4mm; --pe-text: 138mm; }
+
+/* Cover */
+.pe-cover { color: var(--d-primary); background: var(--d-accent); font-family: var(--d-font-body); }
+.pe-cover-top { position: absolute; inset: 14mm 14mm auto; display: flex; align-items: baseline; justify-content: space-between; gap: 10mm; font-size: 10pt; font-weight: 600; line-height: 1.3; }
+.pe-cover-top strong { font-family: var(--d-font-heading); font-size: 15pt; font-weight: 850; letter-spacing: -0.02em; }
+.pe-logo { display: block; height: var(--d-logo-h); max-width: 70mm; object-fit: contain; object-position: left center; }
+.pe-cover-title { position: absolute; inset: 31mm 14mm auto; height: 72mm; overflow: hidden; }
+.pe-cover-title h1 { margin: 0; font-family: var(--d-font-heading); font-weight: 900; line-height: 0.96; letter-spacing: -0.045em; word-spacing: 0.06em; text-wrap: balance; }
+.pe-cover-title p { margin: 4.5mm 0 0; font-size: 16pt; font-weight: 500; line-height: 1.25; letter-spacing: -0.01em; }
+.pe-cover-plan { position: absolute; inset: 104mm 0 auto; }
+.pe-plan { display: block; width: 210mm; height: 150mm; }
+.pe-tally { position: absolute; inset: 122mm 14mm auto; margin: 0; padding: 0; list-style: none; font-family: var(--d-font-heading); font-size: 40pt; font-weight: 900; line-height: 1; letter-spacing: -0.04em; word-spacing: 0.06em; }
+.pe-tally li { display: flex; align-items: baseline; gap: 6mm; margin: 0; padding: 4mm 0 8mm; border-top: 3mm solid var(--d-primary); }
+.pe-tally strong { min-width: 28mm; font-weight: 900; font-variant-numeric: tabular-nums; }
+.pe-plan-note { max-width: 170mm; margin: 0 14mm; font-size: 9pt; font-weight: 500; line-height: 1.4; }
+.pe-cover-rows { position: absolute; inset: auto 14mm 11mm; display: grid; grid-auto-flow: column; grid-auto-columns: auto; justify-content: space-between; gap: 6mm; margin: 0; font-size: 9pt; line-height: 1.35; }
+.pe-cover-rows dd { margin: 0; font-weight: 750; }
+
+/* The page after it */
+.pe-brief { font-family: var(--d-font-body); color: var(--d-text); }
+.pe-title, .sk-toc-title { margin: 0 0 4mm; font-family: var(--d-font-heading); font-size: 34pt; font-weight: 900; line-height: 1; letter-spacing: -0.04em; word-spacing: 0.06em; color: var(--d-heading); }
+.pe-lead { margin: 0; font-size: 14pt; font-weight: 500; line-height: 1.35; color: var(--d-heading); }
+.pe-way { margin: 9mm 0 0; }
+.pe-way h2, .pe-sub { margin: 0 0 3mm; font-family: var(--d-font-heading); font-size: 14pt; font-weight: 800; line-height: 1.2; letter-spacing: -0.015em; color: var(--d-heading); text-wrap: balance; }
+.pe-corridor { display: block; width: 100%; height: auto; }
+.pe-way ol { display: grid; margin: 2.5mm 0 0; padding: 0 0 0 18.5mm; list-style: none; font-size: 10pt; line-height: 1.35; }
+.pe-way li { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 4; margin: 0 5mm 0 0; text-wrap: balance; color: var(--d-heading); }
+.pe-way > p { margin: 2mm 0 0 18.5mm; font-size: 9pt; color: var(--d-muted); }
+.pe-sub { margin-top: 11mm; }
+.pe-first { width: 100%; border-top: var(--pe-wall) solid var(--d-primary); border-collapse: separate; border-spacing: 0; font-size: 9.5pt; line-height: 1.35; }
+.pe-first td { padding: 2.4mm 5mm 2.4mm 0; border-bottom: 0.75pt solid var(--d-primary); vertical-align: top; white-space: nowrap; }
+.pe-quiet { color: var(--d-muted); }
+.pe-first .pe-first-title { white-space: normal; }
+.pe-first-title strong { display: block; text-wrap: balance; font-size: 10.5pt; font-weight: 750; color: var(--d-heading); }
+.pe-first .pe-first-page { padding-right: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.pe-number { display: block; width: 8mm; height: 8mm; }
+
+.pe-people { position: absolute; right: 0; bottom: 0; left: 0; display: flex; justify-content: space-between; gap: 8mm; margin: 0; font-size: 9pt; line-height: 1.4; }
+.pe-people dt { color: var(--d-muted); }
+.pe-people dd { margin: 0; font-weight: 750; color: var(--d-heading); }
+
+/* Contents */
+.sk-toc-title { margin-bottom: 8mm; }
+.sk-toc-entry[data-level="1"] { margin-top: 0; padding: 2.6mm 0 1.6mm; border-top: 0.75pt solid var(--d-primary); font-family: var(--d-font-heading); font-size: 13pt; font-weight: 800; letter-spacing: -0.015em; color: var(--d-heading); }
+.sk-toc-entry[data-level="2"] { margin: 0; padding: 0 0 1.6mm; font-size: 10pt; }
+
+/* Body: a wall runs across the page before every main section, with a gap over its number. */
+.sk-prose > :is(p, ul, ol:not(.sk-toc-list), h2, h3, h4, blockquote) { max-width: var(--pe-text); }
+.sk-prose > h1 { --pe-hang: 15mm; position: relative; padding-top: 7mm; line-height: 1.02; }
+.sk-prose > h1::before { content: ""; position: absolute; top: 0; right: calc(-1 * {{ tokens.page.margins.right }}mm); left: calc(-1 * {{ tokens.page.margins.left }}mm); height: var(--pe-wall); --pe-gap: {{ tokens.page.margins.left }}mm; background: linear-gradient(to right, var(--d-primary) calc(var(--pe-gap) - 1.5mm), transparent 0 calc(var(--pe-gap) + 9mm), var(--d-primary) 0); }
+.sk-prose > h2 { --pe-hang: 13mm; line-height: 1.15; }
+.sk-prose > :is(h1, h2) { word-spacing: 0.05em; }
+.sk-prose > :is(h1, h2):has(.sk-hnum) { padding-left: var(--pe-hang); text-indent: calc(-1 * var(--pe-hang)); }
+.sk-prose > :is(h1, h2) > .sk-hnum { display: inline-block; min-width: var(--pe-hang); margin: 0; text-indent: 0; }
+.sk-prose > h1 > .sk-hnum { color: var(--d-heading); }
+.sk-prose > .sk-cmp { margin-bottom: 5mm; }
+
+.sk-prose .sk-callout:not([data-tone="success"], [data-tone="warning"], [data-tone="danger"]) { background: color-mix(in srgb, var(--d-accent) 26%, var(--d-bg)); }
+
+/* A finding */
+.pe-head { display: grid; grid-template-columns: minmax(0, 1fr) 27mm; gap: 6mm; align-items: start; margin: 4mm 0 5mm; font-family: var(--d-font-body); }
+.pe-head[data-plan="true"] { grid-template-columns: 38mm minmax(0, 1fr) 27mm; }
+.pe-key { display: block; width: 38mm; height: 29mm; }
+.pe-who { margin: -0.8mm 0 3mm; font-size: 12.5pt; font-weight: 700; line-height: 1.28; letter-spacing: -0.012em; color: var(--d-heading); text-wrap: pretty; }
+.pe-facts { margin: 0; font-size: 9pt; line-height: 1.4; }
+.pe-facts > div { display: grid; grid-template-columns: 18mm minmax(0, 1fr); column-gap: 3mm; padding: 0.5mm 0; }
+.pe-facts dt { color: var(--d-muted); }
+.pe-facts dd { margin: 0; color: var(--d-heading); overflow-wrap: anywhere; }
+.pe-mono { font-family: var(--d-font-mono); font-size: 7.5pt; line-height: 1.65; }
+.pe-score { display: flex; flex-direction: column; justify-content: flex-end; box-sizing: border-box; min-height: 29mm; padding: 2.6mm; background: var(--d-sev); color: var(--d-sev-on); }
+.pe-score strong { font-family: var(--d-font-heading); font-size: 36pt; font-weight: 900; line-height: 0.9; letter-spacing: -0.05em; }
+.pe-score span { margin-top: 1.5mm; font-size: 9pt; font-weight: 700; line-height: 1.2; }
+{{#each ["critical", "high", "medium", "low", "info"] as level}}
+.pe-finding[data-sev="{{ level }}"] { --d-sev: var(--d-sev-{{ level }}); --d-sev-on: var(--d-sev-{{ level }}-on); }
+{{/each}}
+.pe-part { padding-top: 4.5mm; }
+.pe-part[data-split="tail"], .pe-part[data-split="mid"] { padding-top: 0; }
+.pe-part > :is(p, ul, ol) { max-width: var(--pe-text); }
+.pe-part > :last-child { margin-bottom: 0; }
+/* What a part is called is marked as with a pen. */
+.pe-part > h4 { width: fit-content; margin: 0 0 2mm; padding: 0.4mm 1.6mm; background: var(--d-accent); font-family: var(--d-font-heading); font-size: 10pt; font-weight: 800; line-height: 1.35; letter-spacing: -0.005em; color: var(--d-primary); }
+/* How to close the door: a room with its name in the wall. */
+.pe-close { position: relative; margin-top: 8mm; padding: 6mm 6mm 5mm; border: var(--pe-wall) solid var(--d-primary); }
+.pe-close[data-split] { padding: 5mm 6mm; }
+.pe-close[data-split="head"] { border-bottom-width: 0; }
+.pe-close[data-split="mid"] { margin-top: 0; border-width: 0 var(--pe-wall); }
+.pe-close[data-split="tail"] { margin-top: 0; border-top-width: 0; }
+.pe-close > h4 { position: absolute; top: calc(-0.5 * var(--pe-wall)); left: 4mm; margin: 0; padding: 0 2mm; background: var(--d-bg); font-size: 12pt; line-height: 1.2; transform: translateY(-50%); }
+
+/* An attack path is the line of the plan. */
+.sk-c-path-steps > li::before { background: var(--d-secondary); }
+.sk-c-path .sk-c-path-n { border-color: var(--d-secondary); background: var(--d-bg); color: var(--d-heading); }
+.sk-c-path .sk-c-path-end .sk-c-path-n { background: var(--d-secondary); }
+
+.pe-header, .pe-footer { font-family: var(--d-font-body); }
+.pe-header strong { font-weight: 800; color: var(--d-heading); }
+.pe-header > :last-child, .pe-footer > :last-child { text-align: right; }
+.pe-footer > :nth-child(2) { text-align: center; }
+.pe-page { justify-self: end; min-width: 7mm; padding: 1mm 1.4mm; box-sizing: border-box; background: var(--d-primary); font-weight: 800; line-height: 1.2; color: {{ onColor(tokens.colors.primary) }}; font-variant-numeric: tabular-nums; }
+.pe-footer > .pe-page { text-align: center; }
+
+/* The statement: one room, with a door at the bottom to sign in. */
+.pe-statement { color: var(--d-text); background: var(--d-bg); font-family: var(--d-font-body); }
+.pe-statement-page { position: absolute; inset: 14mm; box-sizing: border-box; padding: 16mm 16mm 0; border: 3mm solid var(--d-primary); font-size: 10.5pt; line-height: 1.5; }
+.pe-statement-from { font-family: var(--d-font-heading); font-size: 15pt; font-weight: 850; letter-spacing: -0.02em; color: var(--d-heading); }
+.pe-statement-page h1 { margin: 24mm 0 9mm; font-family: var(--d-font-heading); font-size: 32pt; font-weight: 900; line-height: 1; letter-spacing: -0.04em; word-spacing: 0.06em; color: var(--d-heading); text-wrap: balance; }
+.pe-statement-what { margin: 0; font-size: 15pt; line-height: 1.4; color: var(--d-heading); text-wrap: pretty; }
+.pe-statement-what strong { font-weight: 750; }
+.pe-statement-page table { width: 100%; margin: 10mm 0 0; border-collapse: collapse; font-size: 10pt; line-height: 1.35; font-variant-numeric: tabular-nums; }
+.pe-statement-page :is(th, td) { padding: 1.9mm 5mm 1.9mm 0; border-bottom: 0.75pt solid var(--d-border); text-align: left; }
+.pe-statement-page th { border-bottom: 0.75pt solid var(--d-primary); font-weight: 750; color: var(--d-heading); }
+.pe-statement-limits { max-width: 118mm; margin: 9mm 0 0; white-space: pre-line; }
+.pe-sign { position: absolute; right: 16mm; bottom: 12mm; left: 16mm; display: grid; grid-template-columns: 78mm auto; justify-content: space-between; align-items: end; font-size: 9.5pt; line-height: 1.45; }
+.pe-sign-line { display: flex; flex-direction: column; padding-top: 2mm; border-top: 0.75pt solid var(--d-primary); }
+.pe-sign strong { color: var(--d-heading); }
+.pe-sign a { color: inherit; }
+.pe-sign dl { margin: 0; }
+.pe-sign dl > div { display: grid; grid-template-columns: 22mm auto; }
+.pe-sign dt { color: var(--d-muted); }
+.pe-sign dd { margin: 0; font-weight: 600; color: var(--d-heading); }

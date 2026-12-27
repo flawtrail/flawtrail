@@ -2,12 +2,13 @@
 import { describe, expect, it } from "vitest";
 import { createSSRApp, h } from "vue";
 import { renderToString } from "vue/server-renderer";
-import { SAMPLE_DOCUMENT, SAMPLE_META, SAMPLE_REPORT_DATA, STANDARD_THEME_CODE, THEME_PRESETS, build, defaultMeta, parseThemeTokens, type ReportFindingField } from "@flawtrail/core";
+import { SAMPLE_DOCUMENT, SAMPLE_META, SAMPLE_REPORT_DATA, STANDARD_THEME_CODE, build, defaultMeta, parseThemeTokens, type ReportFindingField } from "@flawtrail/core";
 import { openZip } from "@flawtrail/core/unzip";
 import { BUILTIN_COMPONENTS, ComponentHost, checkThemeCode, createRenderContext } from "../src/index";
 import { buildTemplateScope } from "../src/custom/index";
 import { wordFile } from "../src/docx";
 import { renderThemeDocument } from "../src/theme/engine";
+import { BUILT_IN } from "./built-in";
 
 // What a theme asks for on findings is in every layout and in the Word file.
 // Somebody else can have made the theme, and anybody on the team fills it in.
@@ -18,7 +19,7 @@ const filled = [field("floor", `Floor ${EVIL}`, `3 {{ doc.title }} ${EVIL}`), fi
 const data = { ...SAMPLE_REPORT_DATA, findings: SAMPLE_REPORT_DATA.findings.map((f, i) => (i ? f : { ...f, fields: filled })) };
 const first = data.findings[0]!;
 
-const looks: [string, object][] = [...THEME_PRESETS.map((t): [string, object] => [t.key, t.tokens as object]), ["standard code", { code: STANDARD_THEME_CODE }]];
+const looks: [string, object][] = [...BUILT_IN.map((t): [string, object] => [t.id, t.tokens]), ["standard code", { code: STANDARD_THEME_CODE }]];
 const context = (look: object) => createRenderContext({ tokens: parseThemeTokens(look), meta: SAMPLE_META, report: data, components: BUILTIN_COMPONENTS });
 
 describe("what a theme asks for on findings", () => {

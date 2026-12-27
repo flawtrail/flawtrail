@@ -2,11 +2,11 @@
 import type { InternalApi } from "nitropack/types";
 import { Button, Dialog, ErrorText, LoadingText } from "@flawtrail/ui";
 
-// A newer version of a theme from the list: what is new, what stays because
+// A newer version of a theme from elsewhere: what is new, what stays because
 // it was changed here, and how it looks. It goes into the draft only.
 const open = defineModel<boolean>("open", { default: false });
 const props = defineProps<{ id: string; name: string; before?: () => Promise<unknown> }>();
-const emit = defineEmits<{ updated: [r: { id: string; version: string }] }>();
+const emit = defineEmits<{ updated: [r: { id: string; version: string; nothingNew: boolean }] }>();
 
 const about = ref<InternalApi["/api/themes/:id/update"]["get"] | null>(null);
 const problem = ref("");
@@ -28,10 +28,10 @@ async function take() {
   busy.value = true;
   problem.value = "";
   try {
-    const r = { id: props.id, version: about.value!.to };
-    await api(`/api/themes/${props.id}/update`, { method: "POST", body: { sha256: about.value!.sha256 }, quiet: true });
+    const version = about.value!.to;
+    const { nothingNew } = await api<{ nothingNew: boolean }>(`/api/themes/${props.id}/update`, { method: "POST", body: { sha256: about.value!.sha256 }, quiet: true });
     open.value = false;
-    emit("updated", r);
+    emit("updated", { id: props.id, version, nothingNew });
   } catch (e) {
     problem.value = errorMessage(e);
   } finally {
@@ -52,7 +52,7 @@ async function take() {
         <h3 class="font-semibold text-ink">What you changed stays</h3>
         <p class="mt-0.5 text-ink-2">Your name and logos<template v-if="about.changed.length">, and also: {{ listed(about.changed.slice(0, 12)) }}<template v-if="about.changed.length > 12"> and {{ about.changed.length - 12 }} more</template></template>. Everything else becomes as in the new version.</p>
       </section>
-      <p class="text-ink-2">It goes into the draft, so you can look it over and undo it. Reports see it when you publish, and delivered reports never do.</p>
+      <p class="text-ink-2">It goes into the draft, so you can see what changes on your pages, and undo it. Reports being worked on get it when you publish, delivered reports never do.</p>
     </div>
     <ErrorText v-if="problem" class="mt-3">{{ problem }}</ErrorText>
     <template #footer>

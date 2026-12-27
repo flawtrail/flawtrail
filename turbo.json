@@ -39,6 +39,18 @@
       "cache": false,
       "persistent": true
     },
+    // The report themes are built with the plugins. CI refuses one that isn't on record.
+    "@flawtrail/plugins#build": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/themes/**"],
+      "env": ["CI"],
+      "outputs": ["dist/**"]
+    },
+    "@flawtrail/storybook#build": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/themes/**"],
+      "outputs": ["storybook-static/**"]
+    },
     "@flawtrail/web#build": {
       "dependsOn": ["^build", "@flawtrail/plugins#build"],
       "env": ["FLAWTRAIL_TEST_BUILD"],
@@ -77,16 +89,27 @@
     },
     "@flawtrail/plugins#test": {
       "dependsOn": ["transit", "@flawtrail/core#transit"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/themes/**"],
+      "outputs": []
+    },
+    "@flawtrail/renderer#test": {
+      "dependsOn": ["transit"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/themes/**"],
+      "outputs": []
+    },
+    "@flawtrail/worker#test": {
+      "dependsOn": ["transit"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/themes/**"],
       "outputs": []
     },
     "@flawtrail/web#test": {
       "dependsOn": ["transit", "@flawtrail/plugins#transit", "@flawtrail/plugin-host#transit", "@flawtrail/storybook#transit", "@flawtrail/worker#transit"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/docs/**", "$TURBO_ROOT$/ai/**", "$TURBO_ROOT$/.claude-plugin/**"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/docs/**", "$TURBO_ROOT$/ai/**", "$TURBO_ROOT$/.claude-plugin/**", "$TURBO_ROOT$/themes/**"],
       "outputs": []
     },
     "@flawtrail/website#test": {
       "dependsOn": ["transit", "@flawtrail/plugins#transit"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/docs/**", "$TURBO_ROOT$/ai/**", "$TURBO_ROOT$/*.md"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/docs/**", "$TURBO_ROOT$/ai/**", "$TURBO_ROOT$/*.md", "$TURBO_ROOT$/themes/**"],
       "outputs": []
     }
   }

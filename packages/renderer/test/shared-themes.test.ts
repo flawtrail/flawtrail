@@ -1,6 +1,7 @@
 import { STANDARD_THEME_CODE } from "@flawtrail/core";
 import { describe, expect, it } from "vitest";
 import { checkSharedTheme, renameComponents, usedComponents } from "../src/custom";
+import { BUILT_IN } from "./built-in";
 
 const component = (name: string, template: string, over = {}) => ({ name, label: name, description: "", icon: "puzzle", inline: false, template, css: "", args: [], enabled: true, ...over });
 const theme = (over: { footer?: string; tokens?: object; components?: unknown[]; assets?: { id: string }[] } = {}) => ({
@@ -18,6 +19,10 @@ describe("a shared theme", () => {
     expect(problems(theme())).toEqual([]);
     const r = checkSharedTheme(theme({ footer: "<my-stamp />", components: [component("my-stamp", "<my-dot />"), component("my-dot", "<b>.</b>")], tokens: { cover: { image: { assetId: "a" } } }, assets: [{ id: "a" }] }));
     expect(r.ok && r.theme.components.map((c) => c.name)).toEqual(["my-stamp", "my-dot"]);
+  });
+
+  it.each(BUILT_IN.map((t) => [t.name, t] as const))("%s, which comes with Flawtrail, works like one", (_, t) => {
+    expect(problems(t as never)).toEqual([]);
   });
 
   it("is refused with what is wrong", () => {

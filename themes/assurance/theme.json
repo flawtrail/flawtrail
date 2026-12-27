@@ -1,0 +1,30 @@
+{
+  "id": "assurance",
+  "name": "Assurance",
+  "version": "1.0.0",
+  "description": "Its own layout, written as code: findings on the cover, rating blocks, a contact page.",
+  "publisher": "Flawtrail",
+  "license": "MIT",
+  "source": "https://github.com/flawtrail/flawtrail/tree/main/themes/assurance",
+  "demo": ["identity.companyName"],
+  "values": {
+    "identity": { "companyName": "Fjellvakt Security" },
+    "colors": {
+      "primary": "#143c3a",
+      "accent": "#e0a526",
+      "heading": "#122625",
+      "text": "#24302f",
+      "link": "#17605c",
+      "surface": "#eff3f2",
+      "border": "#d3dcda",
+      "palette": ["#143c3a", "#e0a526", "#5b8f8a", "#a3482f", "#8fa9a6", "#6a6f3d"]
+    },
+    "fonts": { "heading": "Hanken Grotesk", "body": "Hanken Grotesk" },
+    "typography": {
+      "baseSize": 10,
+      "lineHeight": 1.5,
+      "h1": { "size": 24, "weight": 700 },
+      "h2": { "size": 15, "weight": 700 }
+    }
+  }
+}

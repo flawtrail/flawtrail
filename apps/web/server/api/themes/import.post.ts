@@ -2,6 +2,7 @@ import { isBuiltinFontName, themeExportSchema } from "@flawtrail/core";
 import { THEME_FORMAT, writeTheme } from "@flawtrail/plugin-kit/theme";
 import { hashOf } from "@flawtrail/plugin-kit/package";
 import { checkSharedTheme } from "@flawtrail/renderer/custom";
+import { flawtrailVersion } from "../../utils/plugins/version";
 
 // A theme from a file: one exported here or in another installation, as it
 // was, or one made for sharing, which then gets this organisation's name and
@@ -12,7 +13,7 @@ export default defineEventHandler(async (event) => {
   const sent = typeof raw === "string" ? parse(raw) : raw;
 
   if ((sent as { format?: unknown } | null)?.format === THEME_FORMAT) {
-    const { theme: file } = openTheme(JSON.stringify(sent));
+    const { theme: file } = openTheme(JSON.stringify(sent), flawtrailVersion());
     // Written again it is the same file, so it is recognised when it is on the list.
     const { theme, components } = await installTheme(user, file, { source: "file", sha256: hashOf(writeTheme(file)), trust: "private" });
     await recordActivity(event, { actor: user.id, action: "imported_theme", entityType: "theme", entityId: theme.id, metadata: { name: theme.name, components } });

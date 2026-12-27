@@ -26,7 +26,7 @@ export default defineEventHandler(async (event) => {
   if ((to === "changes_requested" || to === "dismissed") && !note && from !== "triage") throw createError({ statusCode: 400, statusMessage: to === "dismissed" ? "Say why it's dismissed." : "Say what needs to change." });
 
   if (to === "in_review" || to === "ready") {
-    const { fields } = await findingFieldsFor(prisma, a.engagement.engagement.themeId);
+    const { fields } = await findingFieldsFor(prisma, a.engagement.engagement);
     assertRequiredFields(fields, f, to === "ready" ? "approving it" : "submitting it for review");
   }
 

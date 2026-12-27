@@ -130,6 +130,18 @@ body {
   padding: 0;
 }
 
+/* Two versions of a report. What holds the pages steps aside, so that all of them are in one grid. */
+.sk-compare {
+  display: grid;
+  justify-items: center;
+}
+@media (min-width: 768px) {
+  .sk-compare { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.sk-compare :is(.sk-hold, .sk-doc, .sk-paged) {
+  display: contents;
+}
+
 /* The editor sheet's column. */
 .sk-page-wrap {
   max-width: 880px;

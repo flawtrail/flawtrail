@@ -2,7 +2,7 @@ import type { InternalApi } from "nitropack/types";
 import type { ThemeTokens } from "@flawtrail/core";
 import type { CustomComponentSource } from "@flawtrail/renderer/custom";
 
-// Report themes from other organisations, as the pages under Report themes show them.
+// Report themes, as the pages under Settings → Report themes show them.
 
 export type ThemeMarket = InternalApi["/api/themes/market"]["get"];
 export type ThemeOffer = ThemeMarket["themes"][number];
@@ -18,8 +18,8 @@ export interface ThemeLook {
   fonts: { family: string; license: string }[];
 }
 
-/** One of the themes that come with the app, to look at in the same way. */
-export const presetLook = (tokens: ThemeTokens): ThemeLook => ({ tokens, components: [], includes: [], assets: {}, fonts: [] });
+/** The reports being worked on that a new version of a theme changes, and those that stay as they are. */
+export type ThemeReports = InternalApi["/api/themes/:id/reports"]["get"];
 
 const LICENSES: Record<string, string> = {
   "MIT": "MIT: use and change it freely, keep the notice",

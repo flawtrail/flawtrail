@@ -1,12 +1,13 @@
 import { SEVERITIES, isSeverity, letterChoicesSchema, type LetterChoices, type LetterSource } from "@flawtrail/core";
 import type { Prisma, PrismaClient } from "./generated/client";
+import type { ThemeChoice } from "./finding-fields";
 import { isoDate } from "./report";
 
 export interface Letter {
   source: LetterSource;
   /** What the team chose the last time. */
   choices: LetterChoices;
-  themeId: string | null;
+  theme: ThemeChoice;
 }
 
 /**
@@ -25,6 +26,7 @@ export async function loadLetter(prisma: PrismaClient | Prisma.TransactionClient
         startDate: true,
         endDate: true,
         themeId: true,
+        themeVersionId: true,
         letter: true,
         vendor: { select: { name: true } },
         customer: { select: { name: true } },
@@ -65,6 +67,6 @@ export async function loadLetter(prisma: PrismaClient | Prisma.TransactionClient
       today: isoDate(now),
     },
     choices: letterChoicesSchema.safeParse(e.letter ?? {}).data ?? letterChoicesSchema.parse({}),
-    themeId: e.themeId,
+    theme: { themeId: e.themeId, themeVersionId: e.themeVersionId },
   };
 }

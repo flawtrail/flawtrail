@@ -97,6 +97,8 @@ COPY --from=bundle /bundle/apps/worker ./
 COPY locales /app/locales
 # To unlock an engagement that an older version locked away.
 COPY packages/db/prisma/migrations /app/packages/db/prisma/migrations
+# The report themes a demo starts over with.
+COPY themes /app/themes
 USER node
 # Node itself is PID 1, so `docker stop` reaches the worker, which hands its
 # job back to the queue before exiting.
@@ -128,6 +130,8 @@ COPY packages/db/prisma.config.ts packages/db/
 COPY --from=bundle /bundle/THIRD-PARTY-LICENSES.txt ./
 COPY --from=bundle /bundle/packages/db packages/db
 COPY locales locales
+# The report themes a new installation gets.
+COPY themes themes
 ENTRYPOINT ["node", "/app/scripts/tools.mjs"]
 CMD ["db:setup"]
 

@@ -9,6 +9,12 @@ import { readTheme, THEME_FORMAT } from "./theme.ts";
 const DAY = 86_400_000;
 type ThemeVersion = Catalog["themes"][number]["versions"][number];
 
+/** What CHANGELOG.md says about one version: plain text, with a line for each point. */
+export function notesFor(changelog: string, version: string): string {
+  const [, after = ""] = `\n${changelog.replaceAll("\r\n", "\n")}`.split(`\n## ${version}\n`);
+  return after.split("\n## ")[0]!.trim().replace(/([^\n])\n(?![\n-])/g, "$1 ").replace(/ {2,}/g, " ");
+}
+
 export function isTheme(text: string): boolean {
   try {
     return (JSON.parse(text) as { format?: unknown } | null)?.format === THEME_FORMAT;
@@ -39,10 +45,10 @@ export interface ListAs {
 /** Lists a plugin or theme file, in place. */
 export function listFile(c: Catalog, text: string, as: ListAs): { id: string; name: string; version: string } {
   /** The entry with this version added. A version is one file for good: people already approved it. */
-  const release = <V extends ThemeVersion>(before: { versions: V[] } | undefined, id: string, version: string, sha256: string, extra: Omit<V, keyof ThemeVersion>) => {
+  const release = <V extends ThemeVersion>(before: { versions: V[] } | undefined, id: string, version: string, sha256: string, minFlawtrail: string | undefined, extra: Omit<V, keyof ThemeVersion>) => {
     const same = before?.versions.find((v) => v.version === version);
     if (same && same.sha256 !== sha256) throw new Error(`${id} ${version} is already listed with other contents. Raise the version.`);
-    const v = { version, sha256, size: Buffer.byteLength(text), file: as.file, trust: as.trust, published: same?.published ?? new Date().toISOString(), notes: as.notes ?? same?.notes ?? "", ...extra, ...(same?.withdrawn && { withdrawn: same.withdrawn }) } as V;
+    const v = { version, sha256, size: Buffer.byteLength(text), file: as.file, trust: as.trust, published: same?.published ?? new Date().toISOString(), notes: as.notes ?? same?.notes ?? "", ...(minFlawtrail && { minFlawtrail }), ...extra, ...(same?.withdrawn && { withdrawn: same.withdrawn }) } as V;
     return [v, ...(before?.versions ?? []).filter((x) => x !== same)].sort((a, b) => compareVersions(b.version, a.version));
   };
   /** An id stays with whoever made it: everyone who has it is offered its new versions. */
@@ -54,14 +60,14 @@ export function listFile(c: Catalog, text: string, as: ListAs): { id: string; na
     const { theme: t, hash } = readTheme(text);
     const before = c.themes.find((x) => x.id === t.id);
     keepsMaker(before, t.publisher);
-    const versions = release(before, t.id, t.version, hash, {});
+    const versions = release(before, t.id, t.version, hash, t.minFlawtrail, {});
     c.themes = put(c.themes, { id: t.id, name: t.name, description: t.description, publisher: t.publisher, license: t.license, source: t.source ?? "", versions });
     return { id: t.id, name: t.name, version: t.version };
   }
   const { package: { manifest: m, iconSvg = "" }, hash } = readPackage(text);
   const before = c.plugins.find((x) => x.id === m.id);
   keepsMaker(before, m.publisher);
-  const versions = release(before, m.id, m.version, hash, { permissions: [...m.permissions], hosts: m.hosts, api: m.api, ...(m.minFlawtrail && { minFlawtrail: m.minFlawtrail }) });
+  const versions = release(before, m.id, m.version, hash, m.minFlawtrail, { permissions: [...m.permissions], hosts: m.hosts, api: m.api });
   c.plugins = put(c.plugins, { id: m.id, name: m.name, description: m.description, publisher: m.publisher, icon: m.icon, iconSvg, category: m.category, license: m.license, source: m.source ?? "", versions });
   return { id: m.id, name: m.name, version: m.version };
 }

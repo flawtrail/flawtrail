@@ -1,0 +1,80 @@
+{
+  "groups": [
+    {
+      "section": "Brand",
+      "title": "Identity",
+      "icon": "stamp",
+      "description": "Shown on the cover, in the footer and on the contact page.",
+      "fields": [
+        { "token": "identity.companyName" },
+        { "token": "identity.logo" },
+        { "token": "identity.logoInverse" },
+        { "token": "identity.logoHeight" }
+      ]
+    },
+    {
+      "section": "Brand",
+      "title": "Colours",
+      "fields": [
+        { "token": "colors.primary" },
+        { "token": "colors.accent" },
+        { "token": "colors.heading" },
+        { "token": "colors.link" }
+      ]
+    },
+    {
+      "title": "Cover",
+      "icon": "book-open",
+      "fields": [
+        {
+          "key": "coverTone",
+          "label": "Background",
+          "type": "select",
+          "default": "colour",
+          "options": [
+            { "label": "Primary colour", "value": "colour" },
+            { "label": "Paper", "value": "paper" }
+          ]
+        },
+        { "key": "titleSize", "label": "Title size", "type": "number", "default": 46, "min": 24, "max": 72, "unit": "pt" },
+        {
+          "key": "coverFindings",
+          "label": "Findings by severity on the cover",
+          "type": "boolean",
+          "default": true,
+          "help": "Turn it off when the cover may be seen by people who shouldn't know the result."
+        }
+      ]
+    },
+    {
+      "title": "Pages",
+      "icon": "panel-top",
+      "fields": [
+        { "key": "contents", "label": "Table of contents", "type": "boolean", "default": true },
+        { "key": "edge", "label": "Accent bar", "type": "sides", "default": "left", "help": "Along these edges of every page after the cover." },
+        { "key": "showVector", "label": "CVSS vector on findings", "type": "boolean", "default": true }
+      ]
+    },
+    {
+      "title": "Contact page",
+      "icon": "mail",
+      "description": "The last page of the report.",
+      "fields": [
+        { "key": "contactPage", "label": "Add a contact page", "type": "boolean", "default": true },
+        { "key": "contactTitle", "label": "Heading", "type": "text", "default": "Questions about this report" },
+        {
+          "key": "contactText",
+          "label": "Text",
+          "type": "textarea",
+          "default": "The people below ran the test and can explain any finding, help plan a fix, or arrange a retest."
+        },
+        { "key": "contactEmail", "label": "Email address", "type": "text", "default": "" }
+      ]
+    },
+    { "builtin": "type" },
+    { "builtin": "severity" },
+    { "builtin": "tables" },
+    { "builtin": "watermark" },
+    { "builtin": "labels" }
+  ]
+}

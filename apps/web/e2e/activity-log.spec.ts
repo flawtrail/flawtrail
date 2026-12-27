@@ -275,7 +275,7 @@ test.describe("over the API", () => {
     const news = await ok<{ items: { action: string }[] }>(await admin.get(`/api/engagements/${work.id}/activity`));
     expect(news.items.filter((e) => /log/.test(e.action))).toEqual([]);
     const audit = await prisma.activityEvent.findMany({ where: { engagementId: work.id, action: { in: ["logged_activity", "changed_log"] } }, orderBy: { createdAt: "asc" }, select: { action: true, actorId: true, metadata: true } });
-    expect(audit.map((a) => a.action)).toEqual(["logged_activity", "logged_activity", "changed_log"]);
+    expect(audit.map((a) => a.action)).toEqual(["logged_activity", "logged_activity", "changed_log", "changed_log"]);
     expect(JSON.stringify(audit)).not.toContain("10.20.3");
   });
 

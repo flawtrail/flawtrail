@@ -1,0 +1,92 @@
+{
+  "groups": [
+    {
+      "section": "Brand",
+      "title": "Identity",
+      "icon": "stamp",
+      "description": "Your own firm: on the cover, on every page and on the statement.",
+      "fields": [
+        { "token": "identity.companyName" },
+        { "token": "identity.logo" },
+        { "token": "identity.logoHeight" }
+      ]
+    },
+    {
+      "section": "Brand",
+      "title": "Colours",
+      "fields": [
+        { "token": "colors.accent", "label": "Cover and markings" },
+        { "token": "colors.primary", "label": "Walls" },
+        { "token": "colors.secondary", "label": "The way in" },
+        { "token": "colors.heading" },
+        { "token": "colors.link" }
+      ]
+    },
+    {
+      "title": "Cover",
+      "icon": "map",
+      "fields": [
+        {
+          "key": "titleSize",
+          "label": "Title size",
+          "type": "number",
+          "default": 80,
+          "min": 32,
+          "max": 88,
+          "unit": "pt",
+          "help": "Long titles are set smaller by themselves."
+        },
+        {
+          "key": "coverFindings",
+          "label": "Findings on the plan",
+          "type": "boolean",
+          "default": true,
+          "help": "Turn it off when the cover may be seen by people who shouldn't know the result."
+        },
+        { "token": "cover.showCustomer" },
+        { "token": "cover.showDate" },
+        { "token": "cover.showVersion" },
+        { "token": "cover.showAuthor" },
+        { "token": "cover.showReference" },
+        { "token": "cover.showLabel" }
+      ]
+    },
+    {
+      "title": "Pages",
+      "icon": "panel-top",
+      "fields": [
+        {
+          "key": "brief",
+          "label": "How we got in",
+          "type": "boolean",
+          "default": true,
+          "help": "One page after the cover: the way in, step by step, and what to fix first."
+        },
+        { "key": "contents", "label": "Table of contents", "type": "boolean", "default": true },
+        { "token": "page.h1NewPage" }
+      ]
+    },
+    {
+      "title": "Statement",
+      "icon": "badge-check",
+      "description": "The last page. Your customer can show it to theirs: it says what was tested, without a word about where the flaws are.",
+      "fields": [
+        { "key": "statement", "label": "Add the statement", "type": "boolean", "default": true },
+        { "key": "statementTitle", "label": "Heading", "type": "text", "help": "Empty: “Statement about a security test”, in the report's language." },
+        {
+          "key": "statementText",
+          "label": "Small print",
+          "type": "textarea",
+          "help": "Empty: that it may be shown to others, and that no test can promise a system without flaws."
+        },
+        { "key": "statementEmail", "label": "Email address", "type": "text" }
+      ]
+    },
+    { "builtin": "severity" },
+    { "builtin": "type" },
+    { "builtin": "page" },
+    { "builtin": "tables" },
+    { "builtin": "watermark" },
+    { "builtin": "labels" }
+  ]
+}

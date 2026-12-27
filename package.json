@@ -38,6 +38,7 @@
     "i18n:check": "node packages/i18n/src/cli.ts check",
     "i18n:move": "node packages/i18n/src/cli.ts move",
     "i18n:left": "node packages/i18n/src/cli.ts left",
+    "themes:record": "node plugins/record-themes.ts",
     "theme:check": "pnpm --silent --filter @flawtrail/renderer theme:check",
     "demo:reset": "pnpm --silent --filter @flawtrail/db demo:reset",
     "demo:stop": "node scripts/stop-demo.mjs"

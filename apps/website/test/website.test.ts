@@ -1,7 +1,8 @@
 import { existsSync, globSync, readFileSync, statSync } from "node:fs";
 import { posix } from "node:path";
 import { fileURLToPath } from "node:url";
-import { THEME_PRESETS, scoreCvss } from "@flawtrail/core";
+import { scoreCvss } from "@flawtrail/core";
+import { buildThemes } from "@flawtrail/plugin-kit/theme-folder";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AI_TOOLS } from "../app/utils/ai-tools";
 import { type Contributor, type Contributors, saysOf } from "../app/utils/contributors";
@@ -121,8 +122,9 @@ describe("the website", () => {
     expect(mixed("#000000", "#ffffff", 0.5)).toBe("#808080");
   });
 
-  it("describes the report themes as the app does", () => {
-    for (const t of PAPER_THEMES) expect(t.says, t.key).toBe(THEME_PRESETS.find((p) => p.key === t.key)?.description);
+  it("describes the report themes as the app does", async () => {
+    const themes = await buildThemes(here("../../themes"));
+    for (const t of PAPER_THEMES) expect(t.says, t.key).toBe(themes.find((x) => x.theme.id === t.key)?.theme.description);
   });
 
   it("has every picture it shows", () => {

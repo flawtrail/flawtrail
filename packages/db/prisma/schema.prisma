@@ -620,46 +620,49 @@ model SystemOwnerGroup {
 // Engagements
 
 model Engagement {
-  id              String       @id @default(cuid())
+  id              String        @id @default(cuid())
   /// PT-26-014
-  code            String       @unique
+  code            String        @unique
   title           String
   /// web_app | api | mobile_app | external_network | internal_network | cloud | ot | code_review | red_team | bug_bounty | retest
   type            String
   /// planned | active | reporting | delivered | closed | cancelled
-  status          String       @default("planned")
+  status          String        @default("planned")
   /// One-paragraph description for lists and the overview.
-  summary         String       @default("")
+  summary         String        @default("")
   /// Test window.
   startDate       DateTime?
   endDate         DateTime?
   /// Who it is for (null: the organisation itself). Its systems are theirs too.
   customerId      String?
-  customer        Customer?    @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  customer        Customer?     @relation(fields: [customerId], references: [id], onDelete: Restrict)
   /// The consultancy doing the work (null: the security team itself).
   vendorId        String?
-  vendor          Vendor?      @relation(fields: [vendorId], references: [id], onDelete: SetNull)
+  vendor          Vendor?       @relation(fields: [vendorId], references: [id], onDelete: SetNull)
   /// Report presentation.
-  subtitle        String       @default("")
-  versionLabel    String       @default("1.0")
-  label           String       @default("confidential")
-  language        String       @default("en")
+  subtitle        String        @default("")
+  versionLabel    String        @default("1.0")
+  label           String        @default("confidential")
+  language        String        @default("en")
   themeId         String?
-  theme           Theme?       @relation(fields: [themeId], references: [id], onDelete: SetNull)
-  fields          Json         @default("{}")
+  theme           Theme?        @relation(fields: [themeId], references: [id], onDelete: SetNull)
+  /// The version of a theme its report stays on (null: always the newest of its theme).
+  themeVersionId  String?
+  themeVersion    ThemeVersion? @relation(fields: [themeVersionId], references: [id], onDelete: SetNull)
+  fields          Json          @default("{}")
   /// Excluded from the AI assistant regardless of label.
-  aiExcluded      Boolean      @default(false)
+  aiExcluded      Boolean       @default(false)
   /// Plugins never see it.
-  pluginsExcluded Boolean      @default(false)
+  pluginsExcluded Boolean       @default(false)
   /// Its PDFs have a password, where the organisation leaves that to each engagement.
-  pdfProtected    Boolean      @default(false)
+  pdfProtected    Boolean       @default(false)
   pdfPassword     PdfPassword?
   /// Yjs state of the report sections (one fragment per section id).
   reportYjs       Bytes?
   /// What was chosen for the customer letter the last time (letterChoicesSchema).
   letter          Json?
   /// Next finding number.
-  findingSeq      Int          @default(1)
+  findingSeq      Int           @default(1)
   deliveredAt     DateTime?
   closedAt        DateTime?
   /// "" | locking | locked | unlocking | reading: whether what it holds is locked away
@@ -669,8 +672,8 @@ model Engagement {
   keepUntil       DateTime?
   keepReason      String       @default("")
   createdById     String?
-  createdAt       DateTime     @default(now())
-  updatedAt       DateTime     @updatedAt
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
 
   /// The test before, whose open findings the team looks at first.
   earlierId  String?
@@ -1571,6 +1574,7 @@ model ThemeVersion {
   createdAt   DateTime        @default(now())
   latestOf    Theme?          @relation("LatestThemeVersion")
   reports     ReportVersion[]
+  keptBy      Engagement[]
 
   @@unique([themeId, number])
 }

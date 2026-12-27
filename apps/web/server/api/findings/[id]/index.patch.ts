@@ -9,7 +9,7 @@ export default defineEventHandler(async (event) => {
   const f = a.finding;
   const data: Record<string, unknown> = { ...b, ...cvssUpdate(b.cvssVector) };
   delete data.fields;
-  if (b.fields) data.fields = mergeFields((await findingFieldsFor(prisma, a.engagement.engagement.themeId)).fields, f.fields, b.fields);
+  if (b.fields) data.fields = mergeFields((await findingFieldsFor(prisma, a.engagement.engagement)).fields, f.fields, b.fields);
   if (b.systemId) {
     // The one it has may be a system this person can't see.
     if (b.systemId !== f.systemId) await requireSystems(a.user, [b.systemId], a.engagement.engagement.customerId);

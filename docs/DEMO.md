@@ -179,6 +179,9 @@ reporting.
   - Settings shows what the theme declares: Brand, Cover, Pages, Contact page.
   - In *Code*, change `footer.vue` and watch the pages. Type a mistake: the
     preview keeps the last working version and *Publish* is off.
+- **What a change does to reports:** change a colour in a theme, then ⋯ → *See what
+  changes*. Each page is shown before and after, and *Publish* says which reports get it.
+  *Keep this version* in an engagement's Settings leaves its report as it is.
 - **Appearance:** Settings → Appearance. Pick a colour, warm greys, a menu in
   your colour or sharp corners, and see the example follow in light and in
   dark. Severity colours stay as they are. *Back to the usual look* undoes it.
@@ -190,7 +193,7 @@ reporting.
 - **Locking away:** in PT-26-003 or another delivered engagement, ⋯ → *Lock away…*. Type
   the passphrase back with one letter wrong: it says in which group. Afterwards its
   findings can't be opened or searched for, and old links lead to a page that says so. *Unlock* brings
-  everything back. If you lose the passphrase, only [starting over](#6-reset-the-demo-data) does.
+  everything back. If you lose the passphrase, only starting over does, as in section 6.
   [How it works](OLD-ENGAGEMENTS.md).
 - **Command palette:** `Ctrl+K`, or `Cmd+K` on a Mac.
 

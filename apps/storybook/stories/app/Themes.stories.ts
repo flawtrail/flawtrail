@@ -1,21 +1,22 @@
 import type { Meta } from "@storybook/vue3-vite";
 import { ref } from "vue";
-import { COVER_LAYOUTS, THEME_PRESETS, parseThemeTokens } from "@flawtrail/core";
+import { COVER_LAYOUTS, parseThemeTokens } from "@flawtrail/core";
+import { BUILT_IN_THEMES, tokensOf } from "../builtInThemes";
 import { show } from "../show";
 
 // For choosing and changing how something looks.
 const meta: Meta = { title: "App/Themes" };
 export default meta;
 
-const look = (key: string) => ({ tokens: parseThemeTokens({ ...(THEME_PRESETS.find((p) => p.key === key)!.tokens as object), identity: { companyName: "Fjellvakt Security" } }), components: [], includes: [], assets: {}, fonts: [] });
+const look = (id: string) => ({ tokens: parseThemeTokens(tokensOf(id)), components: [], includes: [], assets: {}, fonts: [] });
 
 /** The cover of a theme, small. */
 export const ThemeSwatch = show(`<div class="flex items-end gap-4"><ThemeSwatch v-for="l in COVER_LAYOUTS" :key="l" :layout="l" primary="#1f5a6e" :title="l" /><ThemeSwatch layout="band" primary="#a8443a" :size="60" /></div>`, () => ({ COVER_LAYOUTS }));
 
 /** Two pages of a sample report in a theme. */
 export const ThemeCard = show(
-  `<ul class="grid max-w-3xl gap-5 sm:grid-cols-2"><ThemeCard v-for="p in presets" :key="p.key" :name="p.name" by="Built in" :description="p.description" :look="() => look(p.key)" :installed="p.key === 'nordic'" /></ul>`,
-  () => ({ presets: THEME_PRESETS.slice(0, 2), look }),
+  `<ul class="grid max-w-3xl gap-5 sm:grid-cols-2"><ThemeCard v-for="t in themes" :key="t.id" :name="t.name" by="Comes with Flawtrail" :description="t.description" :look="() => look(t.id)" :installed="t.id === 'nordic'" /></ul>`,
+  () => ({ themes: BUILT_IN_THEMES.slice(0, 2), look }),
 );
 
 export const ThemePages = show(`<div class="mx-auto max-w-[540px]"><ThemePages :look="look" /></div>`, () => ({ look: look("nordic") }));

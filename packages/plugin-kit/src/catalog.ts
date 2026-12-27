@@ -37,6 +37,8 @@ const release = z.object({
   trust: z.enum(["official", "reviewed", "unreviewed"]),
   published: date,
   notes: z.string().max(5000).default(""),
+  /** The oldest Flawtrail it works in. An older one says so, and doesn't fetch the file. */
+  minFlawtrail: versionSchema.optional(),
   /** Set when the version turned out to be harmful: Flawtrail stops a plugin, and warns about a theme. */
   withdrawn: z.object({ at: date, reason: z.string().min(1).max(500) }).optional(),
 });
@@ -45,8 +47,6 @@ const pluginRelease = release.extend({
   permissions: z.array(z.string().max(60)).max(40).default([]),
   hosts: z.array(z.string().max(300)).max(40).default([]),
   api: z.number().int(),
-  /** The oldest Flawtrail it works in. An older one says so, and doesn't fetch the file. */
-  minFlawtrail: versionSchema.optional(),
 });
 const about = z.object({
   id: z.string().max(40).regex(PLUGIN_ID),
@@ -156,10 +156,10 @@ export const isExpired = (c: Pick<Catalog, "expires">, now = Date.now()) => Date
 function identify(kind: "plugins" | "themes", text: string) {
   if (kind === "themes") {
     const { theme, hash } = readTheme(text);
-    return { id: theme.id, version: theme.version, publisher: theme.publisher, hash, asks: null };
+    return { id: theme.id, version: theme.version, publisher: theme.publisher, minFlawtrail: theme.minFlawtrail, hash, asks: null };
   }
   const { package: p, hash } = readPackage(text);
-  return { id: p.manifest.id, version: p.manifest.version, publisher: p.manifest.publisher, hash, asks: p.manifest };
+  return { id: p.manifest.id, version: p.manifest.version, publisher: p.manifest.publisher, minFlawtrail: p.manifest.minFlawtrail, hash, asks: p.manifest };
 }
 const same = (a: readonly string[], b: readonly string[]) => [...a].sort().join() === [...b].sort().join();
 
@@ -199,7 +199,7 @@ export function catalogProblems(c: Catalog, files: ReadonlyMap<string, string>, 
         if (file.id !== p.id || file.version !== v.version) problems.push(`${name}: the file is ${file.id} ${file.version}.`);
         if (Buffer.byteLength(text) !== v.size) problems.push(`${name}: the size is wrong.`);
         if (file.asks && "permissions" in v && !(same(file.asks.permissions, v.permissions) && same(file.asks.hosts, v.hosts))) problems.push(`${name}: the list shows other permissions or hosts than the file asks for.`);
-        if (file.asks && "api" in v && file.asks.minFlawtrail !== v.minFlawtrail) problems.push(`${name}: the list and the file don't say the same about which Flawtrail it needs.`);
+        if (file.minFlawtrail !== v.minFlawtrail) problems.push(`${name}: the list and the file don't say the same about which Flawtrail it needs.`);
       }
     }
     for (const p of before?.[kind] ?? []) {

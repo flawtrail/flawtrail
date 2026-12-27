@@ -739,6 +739,9 @@ const outlineSections = computed(() => sections.value.map((s) => ({ id: s.id, ti
           <div class="sticky top-0 z-10 flex h-12 items-center gap-2 border-b border-line bg-panel/95 pl-4 pr-1.5 text-xs font-semibold text-muted backdrop-blur">
             <span>Page preview</span>
             <span v-if="pages" class="font-medium tabular-nums @max-[22rem]/pages:hidden">{{ plural(pages, "page") }}</span>
+            <Tooltip v-if="engagement.keeps" :content="`${engagement.keeps.name} is at version ${engagement.keeps.newest}. This report stays on version ${engagement.keeps.version} until somebody changes that in its settings.`">
+              <NuxtLink :to="`/engagements/${engagement.id}/settings#theme`" class="inline-flex min-w-0 items-center gap-1 font-medium text-ink-2 hover:text-ink hover:underline @max-[26rem]/pages:hidden"><Icon name="lock" :size="12" />Theme version {{ engagement.keeps.version }}</NuxtLink>
+            </Tooltip>
             <Tooltip :content="layout.drafts ? 'Findings still in QA are shown. The delivered report leaves them out.' : 'Only findings that passed QA, as the delivered report will have them.'">
               <button
                 type="button"

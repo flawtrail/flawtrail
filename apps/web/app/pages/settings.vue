@@ -39,10 +39,11 @@ const visible = computed(() => sections.filter((s) => (!s.need || can(s.need)) &
 const groups = computed(() => [...new Set(visible.value.map((s) => s.group))].map((g) => ({ label: $t(`settings.menu.${g}`), items: visible.value.filter((s) => s.group === g) })));
 const isActive = (to: string) => (to === "/settings" ? route.path === "/settings" : route.path.startsWith(to));
 
-// /settings for someone who can't manage the organisation: go to the first page they can open.
+/** /settings for someone who can't manage the organisation, or a page that isn't for them: that page isn't even loaded. */
+const elsewhere = computed(() => sections.some((s) => s.when && !s.when() && s.to === route.path) || (route.path === "/settings" && !can("settings.manage")));
+// They go to the first page they can open.
 watchEffect(() => {
-  const hidden = sections.some((s) => s.when && !s.when() && s.to === route.path);
-  if (hidden || (route.path === "/settings" && !can("settings.manage"))) navigateTo(visible.value.find((s) => s.to.startsWith("/settings"))?.to ?? "/settings/display", { replace: true });
+  if (elsewhere.value) navigateTo(visible.value.find((s) => s.to.startsWith("/settings"))?.to ?? "/settings/display", { replace: true });
 });
 const fullBleed = computed(() => !!route.meta.fullBleed);
 </script>
@@ -70,7 +71,7 @@ const fullBleed = computed(() => !!route.meta.fullBleed);
         />
         <UpdateNotice />
       </div>
-      <div class="min-h-0 flex-1"><NuxtPage /></div>
+      <div class="min-h-0 flex-1"><NuxtPage v-if="!elsewhere" /></div>
     </div>
   </div>
 </template>

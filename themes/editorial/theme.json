@@ -1,0 +1,28 @@
+{
+  "id": "editorial",
+  "name": "Editorial",
+  "version": "1.0.0",
+  "description": "Typographic cover, display serif, generous margins.",
+  "publisher": "Flawtrail",
+  "license": "MIT",
+  "source": "https://github.com/flawtrail/flawtrail/tree/main/themes/editorial",
+  "demo": ["identity.companyName"],
+  "values": {
+    "identity": { "companyName": "Fjellvakt Security" },
+    "colors": { "primary": "#22302b", "accent": "#4f6b3a", "heading": "#1b2420", "link": "#3d5a6c", "surface": "#f2f4f1", "border": "#d8ddd6" },
+    "fonts": { "heading": "Fraunces", "body": "Source Serif 4" },
+    "typography": {
+      "baseSize": 11,
+      "lineHeight": 1.6,
+      "justify": true,
+      "numberedHeadings": false,
+      "h1": { "size": 28, "weight": 500 },
+      "h2": { "size": 17, "weight": 600 }
+    },
+    "page": {
+      "margins": { "top": 30, "right": 28, "bottom": 28, "left": 28 }
+    },
+    "cover": { "layout": "typographic", "titleSize": 54 },
+    "tables": { "style": "minimal" }
+  }
+}

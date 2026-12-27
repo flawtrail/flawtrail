@@ -2,11 +2,18 @@ import { existsSync } from "node:fs";
 import { readFile, readdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { buildPlugin, type BuiltPlugin } from "@flawtrail/plugin-kit/build";
+import { notesFor } from "@flawtrail/plugin-kit/listing";
+import { buildThemes, type BuiltTheme } from "@flawtrail/plugin-kit/theme-folder";
 
-/** What CHANGELOG.md says about one version: plain text, with a line for each point. */
-export function notesFor(changelog: string, version: string): string {
-  const [, after = ""] = `\n${changelog.replaceAll("\r\n", "\n")}`.split(`\n## ${version}\n`);
-  return after.split("\n## ")[0]!.trim().replace(/([^\n])\n(?![\n-])/g, "$1 ").replace(/ {2,}/g, " ");
+/** Where the report themes that come with Flawtrail are written. */
+export const THEMES = fileURLToPath(new URL("../themes", import.meta.url));
+
+/** Every one of them, built. What leaves this computer has to be on record. */
+export async function officialThemes(finished = !!process.env.CI): Promise<BuiltTheme[]> {
+  const themes = await buildThemes(THEMES);
+  const fresh = themes.find((t) => t.isNew);
+  if (finished && fresh) throw new Error(`themes/${fresh.theme.id}: version ${fresh.theme.version} isn't in themes/versions.json. Run pnpm themes:record, and commit that file too.`);
+  return themes;
 }
 
 /** Every plugin in this folder, built, with what is new in it. */

@@ -1,0 +1,4 @@
+<template v-if="props.findings.length === 1">{{ t("flawtrail.oneDot") }}</template><template v-else>{{ t("flawtrail.dots") }}</template><template v-for="there in [['found', 'fixing', 'fixed', 'kept'].filter((state) => props.findings.some((f) => (f.status === 'resolved' || (f.retest && f.retest.passed) ? 'fixed' : ['in_progress', 'ready_for_retest'].includes(f.status) ? 'fixing' : ['risk_accepted', 'false_positive'].includes(f.status) ? 'kept' : 'found') === state))]">
+  <template v-if="there.length === 1 && there[0] === 'found'">{{ " " }}{{ t(props.findings.length === 1 ? "flawtrail.itTurns" : "flawtrail.theyTurn") }}</template>
+  <template v-else>{{ " " + there.map((state) => t("flawtrail.colours." + state)).map((x, i) => i ? x : upper(x.slice(0, 1)) + x.slice(1)).join(", ") }}.</template>
+</template>

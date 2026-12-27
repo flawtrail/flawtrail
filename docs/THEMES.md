@@ -22,6 +22,10 @@ for you to fill in.
 
 The theme is yours from then on. What you change stays in your Flawtrail.
 
+The themes **made by Flawtrail** are there too, and under **New theme → Start from**. A new
+Flawtrail has a copy of each. They have versions like any other theme, and a theme that you
+started from one gets its updates.
+
 A theme only decides how pages look. It can't run code, read findings that
 aren't in the report, or contact anything ([why](THEME-CODE.md#what-theme-code-cant-do)).
 If it brings components of its own, they are added to your library. One of
@@ -62,17 +66,44 @@ change back.
 
 ## New versions
 
-When the maker publishes a new version, the theme gets a **Get 1.1.0** button.
+When there is a new version, the theme gets a **Get 1.1.0** button. If several themes have
+one, **See what's new** above them takes all of them, or those you tick. New versions come
+from the signed list, and those of Flawtrail's own themes also with a new Flawtrail, so you
+get them without internet too.
 
-- What you changed stays, and so do your name and logos. The rest becomes as in
-  the new version. You see the list before you say yes.
-- It goes into the draft. Look it over, undo it if you don't like it, and
-  publish when it is right.
-- Reports that are delivered never change. They keep the theme version they
-  were delivered with.
+1. **You say yes.** You see what is new, and what of yours stays: everything you changed, your
+   name and your logos. The rest becomes as in the new version.
+2. **It goes into the draft.** No report looks different yet, and you can undo it.
+3. **You see what changes on your pages.** *See what changes* shows a report before and after,
+   page beside page, with the pages that look different marked. Choose one of your own reports,
+   or the sample report. It works for changes you made yourself too.
+4. **You publish.** Before you do, you see which reports being worked on will change.
 
-Nothing updates by itself. If a version is withdrawn, for example because its
-font may not be passed on, the theme says so and keeps working.
+Nothing updates automatically, and a delivered report never changes: it keeps the theme version
+it was delivered with. If a version is withdrawn, for example because its font may not be passed
+on, the theme says so and keeps working. If a version needs a newer Flawtrail, the theme says
+which.
+
+### Keep a report on the version it has
+
+A report that is nearly done doesn't have to change with its theme. Turn on **Keep this version**
+in the engagement's **Settings**. The preview, the PDF, the Word file, the customer letter, the
+labels and the fields on findings then stay as in that version, and the report is delivered with
+it. The preview says which version it is. Turn it off, and the report has the newest again. An
+engagement that gets another theme starts with the newest version of that one.
+
+Whoever can change the engagement can do this. The versions of a theme, under **⋯ → Versions**,
+say how many engagements stay on each.
+
+### Themes you had before they had versions
+
+Up to 0.1.0-beta.11, the themes that came with Flawtrail didn't say which version they were.
+When you update, Flawtrail recognises the ones it made and notes which version they started from.
+Nothing else changes: no new version, and every report looks as it did. What you changed since
+counts as yours, and stays when you take an update.
+
+It only does this when it is certain. A theme it doesn't recognise is left as it is and gets no
+updates. Start a new theme from the built-in one if you want them.
 
 ## Share a theme
 
@@ -109,7 +140,8 @@ Word changes every one of them. Some things are different from the PDF:
 
 Themes from others are on [the same signed list as plugins](PLUGINS.md#the-signed-list),
 which is on from the start. That page also says how to turn it off, and how to run a list
-of your own. Without one, Browse shows the themes that come with Flawtrail.
+of your own. Without one, Browse shows the themes that come with Flawtrail, and new versions
+of those come when you update Flawtrail.
 
 Check files before you list them:
 

@@ -1,8 +1,7 @@
 <script setup lang="ts">
-import { THEME_PRESETS, parseThemeTokens } from "@flawtrail/core";
 import { Button, Dialog, EmptyState, ErrorText, LoadingText, Notice, TextField, toast } from "@flawtrail/ui";
 
-// Report themes → Browse: the themes that come with the app and those other
+// Report themes → Browse: the themes of Flawtrail itself and those other
 // organisations share, each on real pages before anyone chooses one.
 const emit = defineEmits<{ start: [preset: string]; added: [] }>();
 const appName = useRuntimeConfig().public.appName;
@@ -10,8 +9,14 @@ const appName = useRuntimeConfig().public.appName;
 const { data, refresh } = await useFetch<ThemeMarket>("/api/themes/market");
 const search = ref("");
 const matches = (...text: string[]) => text.some((t) => t.toLowerCase().includes(search.value.trim().toLowerCase()));
-const shared = computed(() => (data.value?.themes ?? []).filter((t) => matches(t.name, t.description, t.publisher)));
-const builtin = computed(() => THEME_PRESETS.filter((p) => matches(p.name, p.description)));
+const found = computed(() => (data.value?.themes ?? []).filter((t) => matches(t.name, t.description, t.publisher)));
+const ours = (t: ThemeOffer) => t.builtIn || t.trust === "official";
+const groups = computed(() =>
+  [
+    { key: "shared-themes", title: "Shared by others", about: "Made for another company, with an invented one in its place. Yours is put in when you add the theme.", themes: found.value.filter((t) => !ours(t)) },
+    { key: "official-themes", title: `Made by ${appName}`, about: "Starting points for a theme of your own.", themes: found.value.filter(ours) },
+  ].filter((g) => g.themes.length),
+);
 
 const looks = new Map<string, Promise<ThemeLook>>();
 /** The address is the hash of the file, so an answer is good for as long as the page is open. */
@@ -23,26 +28,21 @@ function lookOf(sha256: string): Promise<ThemeLook> {
   look.catch(() => looks.delete(sha256));
   return look;
 }
-const presets = new Map(THEME_PRESETS.map((p) => [p.key, presetLook(parseThemeTokens({ ...(p.tokens as object), identity: { companyName: "Fjellvakt Security" } }))]));
 
 // ── One theme ──
-type Choice = { preset: (typeof THEME_PRESETS)[number] } | { offer: ThemeOffer };
-const choice = shallowRef<Choice | null>(null);
-const open = computed({ get: () => !!choice.value, set: (v) => !v && (choice.value = null) });
-const offer = computed(() => (choice.value && "offer" in choice.value ? choice.value.offer : null));
-const preset = computed(() => (choice.value && "preset" in choice.value ? choice.value.preset : null));
+const offer = shallowRef<ThemeOffer | null>(null);
+const open = computed({ get: () => !!offer.value, set: (v) => !v && (offer.value = null) });
 const look = shallowRef<ThemeLook | null>(null);
 const problem = ref("");
-watch(choice, async (c) => {
+watch(offer, async (o) => {
   look.value = null;
   problem.value = "";
-  if (!c) return;
-  if ("preset" in c) return void (look.value = presets.get(c.preset.key)!);
+  if (!o) return;
   try {
-    const l = await lookOf(c.offer.sha256);
-    if (choice.value === c) look.value = l;
+    const l = await lookOf(o.sha256);
+    if (offer.value === o) look.value = l;
   } catch (e) {
-    if (choice.value === c) problem.value = errorMessage(e, "This theme couldn't be fetched.");
+    if (offer.value === o) problem.value = errorMessage(e, "This theme couldn't be fetched.");
   }
 });
 
@@ -52,7 +52,7 @@ async function add() {
   problem.value = "";
   try {
     const t = await api<{ id: string; name: string; todo: string[] }>("/api/themes/market/install", { method: "POST", body: { sha256: offer.value!.sha256 }, quiet: true });
-    choice.value = null;
+    offer.value = null;
     toast.success(`${t.name} is ready to use`, { description: t.todo.length ? "It has your name on it. A few things are left to fill in." : "It has your organisation's name on it." });
     emit("added");
     await navigateTo(`/settings/themes/${t.id}`);
@@ -63,9 +63,9 @@ async function add() {
   }
 }
 function start() {
-  const key = preset.value!.key;
-  choice.value = null;
-  emit("start", key);
+  const { id } = offer.value!;
+  offer.value = null;
+  emit("start", id);
 }
 
 const refreshing = ref(false);
@@ -91,36 +91,28 @@ async function lookAgain() {
     </div>
     <Notice v-if="data?.error" size="md" role="status">{{ data.error }}</Notice>
 
-    <section v-if="shared.length" aria-labelledby="shared-themes">
-      <h2 id="shared-themes" class="text-md font-semibold text-ink">Shared by others</h2>
-      <p class="mt-0.5 mb-3 max-w-2xl text-sm text-muted">Made for another company, with an invented one in its place. Yours is put in when you add the theme.</p>
+    <section v-for="g in groups" :key="g.key" :aria-labelledby="g.key">
+      <h2 :id="g.key" class="text-md font-semibold text-ink">{{ g.title }}</h2>
+      <p class="mt-0.5 mb-3 max-w-2xl text-sm text-muted">{{ g.about }}</p>
       <ul class="grid gap-4 @xl/page:grid-cols-2 @5xl/page:grid-cols-3">
-        <ThemeCard v-for="t in shared" :key="t.sha256" :name="t.name" :by="t.publisher" :description="t.description" :look="() => lookOf(t.sha256)" :installed="!!t.installed.length" @open="choice = { offer: t }"><PluginTrust :trust="t.trust" /></ThemeCard>
+        <ThemeCard v-for="t in g.themes" :key="t.sha256" :name="t.name" :by="t.builtIn ? `Comes with ${appName}` : t.publisher" :description="t.description" :look="() => lookOf(t.sha256)" :installed="!!t.installed.length" @open="offer = t"><PluginTrust v-if="!t.builtIn" :trust="t.trust" /></ThemeCard>
       </ul>
     </section>
-
-    <section v-if="builtin.length" aria-labelledby="builtin-themes">
-      <h2 id="builtin-themes" class="text-md font-semibold text-ink">Comes with {{ appName }}</h2>
-      <p class="mt-0.5 mb-3 max-w-2xl text-sm text-muted">Starting points for a theme of your own.</p>
-      <ul class="grid gap-4 @xl/page:grid-cols-2 @5xl/page:grid-cols-3">
-        <ThemeCard v-for="p in builtin" :key="p.key" :name="p.name" by="Built in" :description="p.description" :look="() => presets.get(p.key)!" @open="choice = { preset: p }" />
-      </ul>
-    </section>
-    <EmptyState v-if="!shared.length && !builtin.length" icon="search" title="No themes match" compact />
+    <EmptyState v-if="!groups.length" icon="search" title="No themes match" compact />
     <p v-if="data && !data.on" class="text-xs text-muted">Themes from other organisations are on the same list as plugins, and that is turned off here. See Settings → Plugins → Sources.</p>
 
-    <Dialog v-model:open="open" :title="offer?.name ?? preset?.name" size="2xl" body-class="px-0 flex max-lg:flex-col lg:overflow-hidden!">
+    <Dialog v-model:open="open" :title="offer?.name" size="2xl" body-class="px-0 flex max-lg:flex-col lg:overflow-hidden!">
       <div class="min-w-0 flex-1 border-line bg-sunken px-4 py-5 sm:px-8 lg:h-[76dvh] lg:overflow-y-auto lg:border-t" tabindex="0" aria-label="A sample report in this theme">
         <LazyThemePages v-if="look" :look="look" class="mx-auto max-w-[540px]" />
         <LoadingText v-else-if="!problem">Fetching the theme…</LoadingText>
       </div>
       <div class="flex shrink-0 flex-col gap-4 border-line px-5 pt-1 pb-5 text-sm max-lg:order-first lg:w-80 lg:overflow-y-auto lg:border-t lg:border-l lg:pt-5">
-        <p class="leading-relaxed text-ink-2 [overflow-wrap:anywhere]">{{ offer?.description ?? preset?.description }}</p>
+        <p class="leading-relaxed text-ink-2 [overflow-wrap:anywhere]">{{ offer?.description }}</p>
         <template v-if="offer">
           <dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 [&>dd]:text-ink [&>dd]:[overflow-wrap:anywhere] [&>dt]:text-muted">
             <dt>Made by</dt><dd>{{ offer.publisher }}</dd>
             <dt>Trust</dt><dd><PluginTrust :trust="offer.trust" /></dd>
-            <dt>Version</dt><dd>{{ offer.version }}, {{ formatDate(offer.published, { day: "numeric", month: "short", year: "numeric" }) }}</dd>
+            <dt>Version</dt><dd>{{ offer.version }}<template v-if="offer.published">, {{ formatDate(offer.published, { day: "numeric", month: "short", year: "numeric" }) }}</template></dd>
             <dt>Licence</dt><dd>{{ offer.license || "Not given" }}</dd>
             <template v-if="look?.fonts.length"><dt>Fonts</dt><dd><p v-for="f in look.fonts" :key="f.family">{{ f.family }}, {{ f.license }}</p></dd></template>
             <template v-if="look?.includes.length"><dt>Components</dt><dd>{{ listed(look.includes) }}</dd></template>
@@ -131,8 +123,8 @@ async function lookAgain() {
           <p v-if="offer.installed.length" class="text-ink-2">You have this as <template v-for="(t, i) in offer.installed" :key="t.id"><template v-if="i">, </template><NuxtLink :to="`/settings/themes/${t.id}`" class="font-medium text-accent hover:underline">{{ t.name }}</NuxtLink></template>.</p>
         </template>
         <ErrorText v-if="problem || offer?.refused">{{ problem || offer?.refused }}</ErrorText>
-        <Button v-if="offer" variant="primary" class="w-full" :loading="busy" :disabled="!look || !!offer.refused" @click="add">{{ offer.installed.length ? "Add another copy" : "Add to your themes" }}</Button>
-        <Button v-else variant="primary" class="w-full" @click="start">Start from this</Button>
+        <Button v-if="offer?.builtIn" variant="primary" class="w-full" :disabled="!!offer.refused" @click="start">Start from this</Button>
+        <Button v-else-if="offer" variant="primary" class="w-full" :loading="busy" :disabled="!look || !!offer.refused" @click="add">{{ offer.installed.length ? "Add another copy" : "Add to your themes" }}</Button>
       </div>
     </Dialog>
   </section>

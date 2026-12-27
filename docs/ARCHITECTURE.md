@@ -454,6 +454,11 @@ ReportVersion pins the version it was delivered with. Themes import and
 export as JSON with assets embedded. How the app itself looks and the report
 theme are independent.
 
+An engagement can stay on a version (`Engagement.themeVersionId`). Everything that draws
+or checks a report asks for its theme with both, `themeId` and `themeVersionId`
+(`ThemeChoice`), so the preview, `/print`, the letter, the labels and the fields on
+findings always agree. A change of theme clears it.
+
 A theme can ask for more on each finding (`findingFields` in its tokens). Which
 fields a finding has is worked out in one place, `findingFieldsFor` in
 `packages/db/src/finding-fields.ts`: the organisation's own first, then what the
@@ -486,6 +491,21 @@ organisation's own there and keeps what came in as `Theme.origin`. An update
 compares three ways, came in, new and now: what someone here changed wins, and
 the result goes into the draft. Trust is shown but nothing is refused for it,
 because a theme can't run or send anything. See `docs/THEMES.md`.
+
+The themes that come with Flawtrail are the same kind of file, built from
+`themes/<id>/` by `plugins/build.ts` into `plugins/dist/themes` and signed onto the
+same list. `themes/versions.json` holds the SHA-256 of every version, so a version
+can't change. `server/utils/theme-sources.ts` puts the list and the files on board
+together: the newest of both is offered, and without a list the ones on board are.
+A new installation adds them from there (`packages/db/src/setup/themes.ts`). The
+same file marks themes from before they had versions, at every start and under the
+set-up's lock: when a theme's first version has exactly the values a release made it
+with, by their hash, it gets that version as its origin. Anything else is left alone.
+
+What changes on the pages is worked out in the browser (`ThemeCompare.vue`): both
+versions are paginated by the usual paginator, pages are matched by their text, and
+two are the same when their boxes, text, colours and pictures are
+(`app/utils/compare-pages.ts`).
 
 A theme can be written as code: templates, CSS and a settings schema stored
 in its tokens, so all of the above applies to them. `packages/renderer/src/theme`

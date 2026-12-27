@@ -1,0 +1,96 @@
+{
+  "groups": [
+    {
+      "section": "Brand",
+      "title": "Identity",
+      "icon": "stamp",
+      "description": "Shown on the chart, in the footer and on the back.",
+      "fields": [
+        { "token": "identity.companyName" },
+        { "token": "identity.logo" },
+        { "token": "identity.logoHeight" }
+      ]
+    },
+    {
+      "section": "Brand",
+      "title": "Colours",
+      "description": "The water has the five severity colours. Change them under Severity, and the whole chart follows.",
+      "fields": [
+        { "token": "colors.primary", "label": "Lines and frames" },
+        { "token": "colors.accent", "label": "Attack paths" },
+        { "key": "land", "label": "Land", "type": "color", "default": "#f3e4b4" },
+        { "token": "colors.heading" },
+        { "token": "colors.link" }
+      ]
+    },
+    {
+      "title": "Cover",
+      "icon": "map",
+      "fields": [
+        {
+          "key": "titleSize",
+          "label": "Title size",
+          "type": "number",
+          "default": 46,
+          "min": 24,
+          "max": 64,
+          "unit": "pt",
+          "help": "Long titles are set smaller by themselves."
+        },
+        {
+          "key": "coverFindings",
+          "label": "Findings and attack paths on the chart",
+          "type": "boolean",
+          "default": true,
+          "help": "Turn it off when the cover may be seen by people who shouldn't know the result."
+        },
+        { "token": "cover.showDate" },
+        { "token": "cover.showVersion" },
+        { "token": "cover.showCustomer" },
+        { "token": "cover.showAuthor" },
+        { "token": "cover.showReference" },
+        { "token": "cover.showLabel" }
+      ]
+    },
+    {
+      "title": "Pages",
+      "icon": "panel-top",
+      "fields": [
+        {
+          "key": "glance",
+          "label": "At a glance",
+          "type": "boolean",
+          "default": true,
+          "help": "One page after the cover: every finding by depth, and what to fix first."
+        },
+        { "key": "contents", "label": "Table of contents", "type": "boolean", "default": true },
+        {
+          "key": "explainScore",
+          "label": "Say what a CVSS score is made of",
+          "type": "boolean",
+          "default": true,
+          "help": "Beside each finding, in words."
+        },
+        { "key": "ruler", "label": "Scale along the edge", "type": "boolean", "default": true, "help": "Shows how far into the report a page is." },
+        { "token": "page.h1NewPage" }
+      ]
+    },
+    {
+      "title": "Back",
+      "icon": "mail",
+      "description": "The last page of the report.",
+      "fields": [
+        { "key": "back", "label": "Add a back page", "type": "boolean", "default": true },
+        { "key": "backTitle", "label": "Heading", "type": "text", "help": "Empty: “Questions about this report”, in the report's language." },
+        { "key": "backText", "label": "Text", "type": "textarea", "help": "Empty: that the people below can explain a finding or test again." },
+        { "key": "backEmail", "label": "Email address", "type": "text" }
+      ]
+    },
+    { "builtin": "severity" },
+    { "builtin": "type" },
+    { "builtin": "page" },
+    { "builtin": "tables" },
+    { "builtin": "watermark" },
+    { "builtin": "labels" }
+  ]
+}

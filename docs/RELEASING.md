@@ -70,6 +70,30 @@ script says so: raise its version.
   few people run anything older: an older Flawtrail refuses the list from then on. If the
   key got into the wrong hands, don't wait.
 
+## Publish a new version of a report theme
+
+The themes that come with Flawtrail are in `themes/`, each in a folder: `theme.json` with what it
+is and its values, its templates, `styles.css` and `settings.json` if it is written as code, its
+components and files, and a `CHANGELOG.md`. People have them in use, so a version never changes:
+`themes/versions.json` has the SHA-256 of each, and the build stops when a theme's contents changed
+and its version didn't.
+
+1. Change the files. Raise `version` in `theme.json`, and say what is new under that version in
+   `CHANGELOG.md`. People read that before they say yes.
+2. Does it use something that the last released Flawtrail doesn't have, such as a new helper for
+   templates? Then set `minFlawtrail` in `theme.json`, as [for a plugin](#publish-a-new-version-of-a-plugin).
+3. `pnpm themes:record` checks all of them and writes the new version in `versions.json`.
+   Commit that file too.
+4. `pnpm plugins:publish` takes the themes along with the plugins. The new version is then offered in
+   every Flawtrail that reads the list, and it comes with the next release for the others.
+
+Before you raise a version, think of who has the theme: what you change is on their pages too. Keep
+the keys of its settings, labels and components, or what people filled in is lost.
+
+**For a new theme**, make a folder with version 1.0.0 and do the same. Its components have to start
+with its id, such as `harbour-stamp`. New installations get a copy of it. Those there already find
+it under *Browse* and *New theme*. A theme can't be taken away again, because people have it.
+
 ## Once, before the first release
 
 - **Make the images public.** GitHub keeps new ones private: under *Packages*, open

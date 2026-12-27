@@ -1,0 +1,41 @@
+{
+  "id": "perimeter",
+  "name": "Perimeter",
+  "version": "1.1.0",
+  "description": "For firms that test others: a floor plan with every finding as an open door, how you got in, and a statement the customer can show.",
+  "publisher": "Flawtrail",
+  "license": "MIT",
+  "minFlawtrail": "0.1.0-beta.12",
+  "source": "https://github.com/flawtrail/flawtrail/tree/main/themes/perimeter",
+  "demo": ["identity.companyName"],
+  "values": {
+    "identity": { "companyName": "Fjellvakt Security" },
+    "colors": {
+      "primary": "#16140f",
+      "secondary": "#2a35d8",
+      "accent": "#ffd21c",
+      "heading": "#16140f",
+      "text": "#2b2922",
+      "muted": "#68645a",
+      "link": "#2a35d8",
+      "surface": "#f6f4ec",
+      "border": "#d9d5c8",
+      "palette": ["#16140f", "#ffd21c", "#2a35d8", "#d9361a", "#8b867a", "#f0922b"]
+    },
+    "fonts": { "heading": "Schibsted Grotesk", "body": "Schibsted Grotesk" },
+    "typography": {
+      "baseSize": 10,
+      "lineHeight": 1.5,
+      "h1": { "size": 28, "weight": 900, "letterSpacing": -0.035, "spaceBefore": 36, "spaceAfter": 12 },
+      "h2": { "size": 16, "weight": 800, "spaceBefore": 22, "spaceAfter": 7 },
+      "h3": { "size": 12, "weight": 750 }
+    },
+    "page": {
+      "margins": { "top": 26, "right": 20, "bottom": 26, "left": 20 },
+      "h1NewPage": false
+    },
+    "tables": { "style": "minimal", "borderColor": "#d9d5c8", "headerBackground": "#f6f4ec", "stripe": "#faf9f4" },
+    "components": { "radius": 0, "calloutStyle": "tinted" },
+    "severity": { "critical": "#7d0d1c", "high": "#d9361a", "medium": "#f0922b", "low": "#4d7f92", "info": "#c2c8ca", "style": "solid" }
+  }
+}

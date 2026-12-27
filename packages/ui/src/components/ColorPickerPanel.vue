@@ -144,7 +144,7 @@ function pressedOutside(e: Outside) {
   e.preventDefault();
   const end = (to: PointerEvent) => Math.hypot(to.clientX - from.clientX, to.clientY - from.clientY) < 6 && (open.value = false);
   // This is heard a moment after the press, when a quick click is already over.
-  if (released && released.timeStamp > from.timeStamp) end(released);
+  if (released && released.timeStamp >= from.timeStamp) end(released);
   else window.addEventListener("pointerup", end, { once: true, capture: true });
 }
 /** Tab goes around in the panel, which is far from its button in the page. Escape leaves it. */

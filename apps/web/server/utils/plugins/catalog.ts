@@ -62,7 +62,8 @@ const http = (statusCode: number, statusMessage: string) => createError({ status
 
 // ── Shipped with Flawtrail ──
 
-async function asset(name: string): Promise<string | null> {
+/** One of the files of plugins/dist, which holds the report themes too (theme-sources.ts). */
+export async function shippedFile(name: string): Promise<string | null> {
   const raw = await useStorage("assets:plugins").getItemRaw(name);
   if (raw === null || raw === undefined) return null;
   return typeof raw === "string" ? raw : Buffer.from(raw as Uint8Array).toString("utf8");
@@ -72,12 +73,12 @@ type Bundled = { package: PluginPackage; sha256: string; text: string; notes: st
 let shipped: { index: string; plugins: Bundled[] } | null = null;
 
 export async function bundledPlugins(): Promise<Bundled[]> {
-  const text = (await asset("index.json")) ?? "[]";
+  const text = (await shippedFile("index.json")) ?? "[]";
   if (shipped?.index === text) return shipped.plugins;
   const index = JSON.parse(text) as { id: string; sha256: string; notes?: string }[];
   const read = await Promise.all(
     index.map(async ({ id, sha256, notes = "" }) => {
-      const text = await asset(`${id}.json`);
+      const text = await shippedFile(`${id}.json`);
       if (!text || hashOf(text) !== sha256) return null;
       return { package: readPackage(text).package, sha256, text, notes };
     }),

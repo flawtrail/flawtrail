@@ -86,6 +86,14 @@ need something from you, and says so here.
 - Importing from Burp Suite keeps issues that extensions made apart, instead of putting all of one host
   into one finding.
 - In the theme designer, dragging a slider or a colour is one step to undo, also if you stop on the way.
+- **Report themes that come with Flawtrail get new versions too**, from the signed list or with a
+  new Flawtrail. The ones you have are recognised, and what you changed in them stays. Updating
+  Flawtrail changes nothing in your reports: a new version waits until you take it and publish it.
+  [How it works](docs/THEMES.md#new-versions).
+- **See what a theme changes on your own pages** before you publish it: a report before and after,
+  page beside page, with those that look different marked. You also see which reports will change.
+- **An engagement can keep the theme version it has**, under *Keep this version* in its settings.
+- Report themes can say which Flawtrail they need, and are offered when you have it.
 - PDFs of reports and letters are deleted with their engagement, and open only for people who can
   still open it.
 - When a plugin's export doesn't work, you read why.

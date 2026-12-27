@@ -1,11 +1,13 @@
 import { composeReport, parseThemeTokens, walk, type DocNode, type ThemeTokens } from "@flawtrail/core";
-import { loadReportSource, type Prisma } from "@flawtrail/db";
+import { loadReportSource, type Prisma, type ThemeChoice } from "@flawtrail/db";
 
 // The report of an engagement: theme, data and composed document, shared by
 // the live preview, the print page (PDF) and delivery.
 
-/** The tokens a report renders with: the theme's latest published version (its draft before the first). */
-export async function themeTokensFor(themeId: string | null): Promise<{ tokens: ThemeTokens; themeVersionId: string | null }> {
+/** The tokens a report renders with: the version it stays on, or else its theme's latest published one (the draft before the first). */
+export async function themeTokensFor({ themeId, themeVersionId }: ThemeChoice): Promise<{ tokens: ThemeTokens; themeVersionId: string | null }> {
+  const kept = themeVersionId ? await prisma.themeVersion.findUnique({ where: { id: themeVersionId }, select: { id: true, tokens: true } }) : null;
+  if (kept) return { tokens: parseThemeTokens(kept.tokens), themeVersionId: kept.id };
   const theme =
     (themeId ? await prisma.theme.findUnique({ where: { id: themeId }, include: { latestVersion: true } }) : null) ??
     (await prisma.theme.findFirst({ where: { isDefault: true, archived: false }, include: { latestVersion: true } }));
@@ -22,7 +24,7 @@ export async function liveReport(engagementId: string, opts: { drafts?: boolean;
   if (!opts.db) await collabRooms.flush(`report:${engagementId}`);
   const src = await loadReportSource(opts.db ?? prisma, engagementId, { includeUnapproved: opts.drafts, final: opts.final });
   if (!src) notFound("That engagement");
-  const { tokens, themeVersionId } = await themeTokensFor(src.themeId);
+  const { tokens, themeVersionId } = await themeTokensFor(src.theme);
   return { ...src, content: composeReport(src.sections, src.data) as DocNode, tokens, themeVersionId };
 }
 

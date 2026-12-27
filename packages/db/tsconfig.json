@@ -1,5 +1,6 @@
 {
   "extends": "../../tsconfig.base.json",
-  "compilerOptions": { "types": ["node"] },
+  // The kit for plugins and themes names its files with their endings.
+  "compilerOptions": { "types": ["node"], "noEmit": true, "allowImportingTsExtensions": true },
   "include": ["src", "prisma.config.ts"]
 }

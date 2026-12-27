@@ -130,15 +130,18 @@ apps/web/app/components/theme/ThemeAssetField.vue
 apps/web/app/components/theme/ThemeCard.vue
 apps/web/app/components/theme/ThemeCodeEditor.vue
 apps/web/app/components/theme/ThemeCodeReference.vue
+apps/web/app/components/theme/ThemeCompare.vue
 apps/web/app/components/theme/ThemeControls.vue
 apps/web/app/components/theme/ThemeFindingFields.vue
 apps/web/app/components/theme/ThemeFontSelect.vue
 apps/web/app/components/theme/ThemeMarket.vue
 apps/web/app/components/theme/ThemeOwnSettings.vue
 apps/web/app/components/theme/ThemePages.vue
+apps/web/app/components/theme/ThemePublish.vue
 apps/web/app/components/theme/ThemeShare.vue
 apps/web/app/components/theme/ThemeSlotField.vue
 apps/web/app/components/theme/ThemeUpdate.vue
+apps/web/app/components/theme/ThemeUpdates.vue
 apps/web/app/composables/collab.ts
 apps/web/app/composables/useCustomers.ts
 apps/web/app/composables/useEngagement.ts
@@ -450,6 +453,7 @@ apps/web/server/utils/shared-themes.ts
 apps/web/server/utils/similar.ts
 apps/web/server/utils/spelling.ts
 apps/web/server/utils/systems.ts
+apps/web/server/utils/theme-sources.ts
 apps/web/server/utils/themes.ts
 apps/web/server/utils/validate.ts
 apps/web/server/utils/vendors.ts

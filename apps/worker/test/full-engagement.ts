@@ -34,7 +34,7 @@ export async function fullEngagement(p: PrismaClient, w: People, o: { code?: str
   const doc = (say = text) => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: say }] }] });
   const e = await p.engagement.create({
     data: {
-      code: o.code ?? "NORD-26-001", title: "Portal test", type: "web_app", status: "delivered", summary: text, subtitle: text, versionLabel: "1.2", startDate: at(1), endDate: at(9), customerId: w.customer.id, themeId: w.theme.id,
+      code: o.code ?? "NORD-26-001", title: "Portal test", type: "web_app", status: "delivered", summary: text, subtitle: text, versionLabel: "1.2", startDate: at(1), endDate: at(9), customerId: w.customer.id, themeId: w.theme.id, themeVersionId: w.themeVersion.id,
       fields: { ticket: text }, pdfProtected: true, reportYjs: randomBytes(300), letter: { note: text }, findingSeq: 4, deliveredAt: at(12), createdById: w.kari.id,
       members: { create: [{ userId: w.kari.id, role: "lead" }, { userId: w.ola.id, role: "tester" }] },
       systems: { create: { systemId: w.system.id } },

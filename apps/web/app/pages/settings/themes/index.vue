@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { toast } from "@flawtrail/ui";
-import { THEME_PRESETS, COVER_LAYOUT_META, type CoverLayout } from "@flawtrail/core";
+import { COVER_LAYOUT_META, type CoverLayout } from "@flawtrail/core";
 
 useHead({ title: "Report themes" });
 
@@ -29,12 +29,15 @@ const view = ref<"active" | "archived">("active");
 const showArchived = computed(() => view.value === "archived");
 const { data: themes, refresh, pending } = await useFetch<ThemeRow[]>("/api/themes", { query: computed(() => ({ archived: showArchived.value ? "1" : undefined })), default: () => [] });
 
+// A new theme starts from one that comes with the app, as it is now.
+const { data: market } = await useFetch<ThemeMarket>("/api/themes/market");
+const starts = computed(() => (market.value?.themes ?? []).filter((t) => t.builtIn && !t.refused));
 const creating = ref(false);
 function startFrom(preset: string) {
   form.preset = preset;
   creating.value = true;
 }
-const form = reactive({ name: "", preset: THEME_PRESETS[0]!.key, description: "" });
+const form = reactive({ name: "", preset: starts.value[0]?.id ?? "", description: "" });
 async function create() {
   if (!form.name.trim()) return;
   const t = await api<ThemeRow>("/api/themes", { method: "POST", body: { ...form } });
@@ -64,6 +67,8 @@ function exportTheme(t: ThemeRow) {
 
 const sharing = ref<{ id: string; name: string } | null>(null);
 const updating = ref<ThemeRow | null>(null);
+const updatable = computed(() => (showArchived.value ? [] : themes.value.filter((t) => t.update)));
+const updatingAll = ref(false);
 const updateOpen = computed({ get: () => !!updating.value, set: (v) => !v && (updating.value = null) });
 
 const fileInput = ref<HTMLInputElement>();
@@ -117,6 +122,12 @@ function menu(t: ThemeRow) {
       <Segmented v-model="view" size="xs" :options="[{ label: 'Active', value: 'active' }, { label: 'Archived', value: 'archived' }]" />
     </div>
 
+    <div v-if="updatable.length > 1" role="status" class="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg bg-accent-soft px-4 py-3 text-sm text-ink-2">
+      <Icon name="circle-arrow-up" :size="16" class="text-accent" />
+      <p class="min-w-0 flex-1">{{ plural(updatable.length, "theme") }} have a new version. Reports stay as they are until you publish it.</p>
+      <Button size="sm" variant="secondary" @click="updatingAll = true">See what's new</Button>
+    </div>
+
     <ul v-if="themes.length" class="divide-y divide-line border-y border-line">
       <li v-for="t in themes" :key="t.id" class="group flex items-center gap-4 py-3.5">
         <NuxtLink :to="`/settings/themes/${t.id}`" class="flex min-w-0 flex-1 items-center gap-4">
@@ -151,7 +162,8 @@ function menu(t: ThemeRow) {
     </template>
 
     <ThemeShare v-model:theme="sharing" />
-    <ThemeUpdate v-if="updating" :id="updating.id" v-model:open="updateOpen" :name="updating.name" @updated="(r) => navigateTo(`/settings/themes/${r.id}`)" />
+    <ThemeUpdate v-if="updating" :id="updating.id" v-model:open="updateOpen" :name="updating.name" @updated="(r) => navigateTo({ path: `/settings/themes/${r.id}`, query: r.nothingNew ? {} : { compare: '1' } })" />
+    <ThemeUpdates v-model:open="updatingAll" :themes="updatable" @updated="refresh" />
 
     <Dialog v-model:open="creating" title="New theme" size="md">
       <form class="flex flex-col gap-4" @submit.prevent="create">
@@ -159,11 +171,12 @@ function menu(t: ThemeRow) {
         <Field label="Start from">
           <div class="grid grid-cols-2 gap-2">
             <button
-              v-for="p in THEME_PRESETS"
-              :key="p.key"
+              v-for="p in starts"
+              :key="p.id"
               type="button"
-              :class="['rounded-sm border p-3 text-left transition-colors', form.preset === p.key ? 'border-accent bg-accent/5' : 'border-line hover:border-line-strong']"
-              @click="form.preset = p.key"
+              :aria-pressed="form.preset === p.id"
+              :class="['rounded-sm border p-3 text-left transition-colors', form.preset === p.id ? 'border-accent bg-accent/5' : 'border-line hover:border-line-strong']"
+              @click="form.preset = p.id"
             >
               <p class="text-sm font-medium text-ink">{{ p.name }}</p>
               <p class="mt-0.5 text-xs text-muted">{{ p.description }}</p>

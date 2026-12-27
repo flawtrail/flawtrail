@@ -212,14 +212,36 @@ An imported theme can come from anywhere, so its code is treated as hostile.
 `packages/renderer/test/security.test.ts` holds the attacks. Add to it when you
 add a tag, a helper or a method.
 
+## How the drawn themes work
+
+Before you change Fathom, Perimeter or Flawtrail, or draw a theme of your own:
+
+- **Drawings carry their colours and a size as attributes**, not in `styles.css`: a Word file gets
+  them as pictures. The size is the one they have there.
+- **Templates have no sine and no loop of their own making.** Curves and places are worked out
+  beforehand and stand in the template as lists of numbers.
+- A drawing has room for a certain number of findings. What doesn't fit is counted in words.
+
+**Fathom** draws how serious something is as how deep it lies: on the cover from above, on the next
+page from the side, and in the gauge of each finding. The chart is 1940 by 2230 tenths of a
+millimetre and has 11 places per severity, kept clear of the names on the water. Its sea floor was
+made by a script, `packages/core/scripts/fathom-chart.ts` in version 0.1.0-beta.11.
+
+**Perimeter** draws a plan of 210 by 150 mm. Rooms are named by who belongs in them, and a finding is
+an open door in the wall that its CVSS vector says it opens: `PR:N` the outer one, `PR:L` the next,
+`PR:H` the inner one. Without vectors no walls are drawn as closed, because that would say nothing
+was found. Doors on the way in stand on the left, all others are spread.
+
+**Flawtrail** draws the logo as a trail with a dot for every finding, at most 60, larger the more
+serious it is. Red, amber and green say how far a finding has come and nothing else. How serious it
+is, is said in shades of purple and by size.
+
 ## In the source
 
 - `packages/core/src/theme-code.ts`: package format, settings schema
-- `packages/core/src/theme-packages.ts`: the standard layout and Assurance
-- `packages/core/src/theme-fathom.ts`: Fathom. `packages/core/scripts/fathom-chart.ts`
-  makes its sea floor
-- `packages/core/src/theme-perimeter.ts`: Perimeter, for firms that test others
-- `packages/core/src/theme-flawtrail.ts`: Flawtrail, where a dot has the colour of how far
-  its finding has come. The shore on its last page is in `theme-flawtrail-shore.ts`
+- `packages/core/src/theme-packages.ts`: the standard layout
+- `themes/`: the themes that come with Flawtrail, each in a folder with its templates and
+  CSS as files. Good to learn from: Assurance is a layout of its own, and Fathom, Perimeter
+  and Flawtrail draw their pages from the findings. [How they get a new version](RELEASING.md#publish-a-new-version-of-a-report-theme)
 - `packages/renderer/src/theme/`: engine, CSS templates, scope, check
 - `apps/web/app/components/theme/`: the designer
