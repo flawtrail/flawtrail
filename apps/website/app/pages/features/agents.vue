@@ -22,6 +22,11 @@ const CHOICES = [
   { title: "Read, or read and submit", text: "What it submits waits in triage, under a name of its own. It never becomes you." },
   { title: "For how long", text: "30 days, 90 days, a year, or until you end it. Ending it takes one click and works at once." },
 ];
+const IN_YOUR_NAME = [
+  { title: "As it starts", text: "What the tool hands in waits in triage, under the tool's name." },
+  { title: "Write in my name", text: "Tick this for a tool you work in yourself. A finding is then your own draft, and the activity log says that it was you, with that tool." },
+  { title: "Never more than you", text: "It can't approve, release or change settings. When you lose the right to something, the tool loses it at once." },
+];
 
 usePage({
   title: "AI pentest agents and scanners, with a person in between",
@@ -37,7 +42,7 @@ usePage({
       <p class="mt-6 max-w-[60ch] text-lead text-ink-2">Scanners and AI agents find more every month, and are wrong often enough. In {{ SITE.name }} they get a place to put what they find, and no way past the person who reads it.</p>
     </section>
     <section class="site-wide pb-20 lg:pb-28">
-      <LazyAppPicture hydrate-never name="triage" focus="70% top" alt="Triage: four results from AI agents, one marked as a repeat of a finding that is there already" />
+      <LazyAppPicture hydrate-never name="triage" alt="Triage: four results from AI agents, one marked as a repeat of a finding that is there already" />
       <p class="mt-6 max-w-[68ch] text-body text-ink-2">Accept, merge or dismiss, with the keyboard if you have many. What you dismissed from a scan doesn't come back with the next one. If a finding is there already, the new targets are added to it.</p>
     </section>
 
@@ -76,8 +81,19 @@ usePage({
       </div>
     </section>
 
-    <section class="border-t border-line bg-panel" aria-labelledby="skills">
-      <div class="site-wide grid grid-cols-1 items-start gap-x-14 gap-y-8 py-20 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:py-28">
+    <section class="border-y border-line bg-panel" aria-labelledby="tools">
+      <div class="site-wide grid gap-x-14 gap-y-8 py-20 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:py-28">
+        <div>
+          <h2 id="tools" class="site-h2">So can the tools you write</h2>
+          <p class="mt-4 max-w-[48ch] text-body text-ink-2">A tool of your own that uses the REST API signs in the same way, in the browser. Nobody pastes a token into it.</p>
+          <p class="mt-4"><NuxtLink to="/docs/agents#in-a-tool-that-uses-the-rest-api" class="site-link text-body">Sign in from your own tool</NuxtLink></p>
+        </div>
+        <TermList :items="IN_YOUR_NAME" />
+      </div>
+    </section>
+
+    <section class="site-wide" aria-labelledby="skills">
+      <div class="grid grid-cols-1 items-start gap-x-14 gap-y-8 py-20 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:py-28">
         <div>
           <h2 id="skills" class="site-h2">It knows how a test works</h2>
           <p class="mt-4 text-body text-ink-2">The plugin for Claude Code brings two skills. One tests with you: it reads the scope first, asks before it touches a target, proves things with the least harm and writes findings you can use. The other writes plugins for {{ SITE.name }}.</p>
@@ -91,7 +107,7 @@ usePage({
       <h2 id="scans" class="site-h2">Scans you have already</h2>
       <div class="mt-6 grid gap-x-14 gap-y-6 md:grid-cols-2">
         <p class="max-w-[56ch] text-body text-ink-2">Burp Suite, Nessus, Nuclei, ZAP and anything that writes SARIF are read as they are. Drop the file in triage, look at what is in it, and choose.</p>
-        <p class="max-w-[56ch] text-body text-ink-2">Nmap, OpenVAS, Qualys, InsightVM, Acunetix, Nikto, Prowler, PingCastle and others come with <NuxtLink to="/plugins/scanners" class="site-link">a plugin</NuxtLink>, and so does <NuxtLink to="/plugins/bloodhound" class="site-link">BloodHound</NuxtLink>. Reports from a <NuxtLink to="/bug-bounty" class="site-link">bug bounty</NuxtLink> arrive by themselves.</p>
+        <p class="max-w-[56ch] text-body text-ink-2">Nmap, OpenVAS, Qualys, InsightVM, Acunetix, Nikto, Prowler, PingCastle and others come with <NuxtLink to="/plugins/scanners" class="site-link">a plugin</NuxtLink>, and so does <NuxtLink to="/plugins/bloodhound" class="site-link">BloodHound</NuxtLink>. Reports from a <NuxtLink to="/bug-bounty" class="site-link">bug bounty</NuxtLink> arrive automatically.</p>
       </div>
     </section>
     <FeatureNext />

@@ -2,6 +2,8 @@ import { createHash } from "node:crypto";
 import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { posix } from "node:path";
+import hljs from "highlight.js/lib/core";
+import typescript from "highlight.js/lib/languages/typescript";
 import { PLUGIN_PERMISSIONS, type PluginPermission } from "@flawtrail/plugin-kit";
 import { pathOf } from "./guides";
 import { inRepository } from "./site";
@@ -51,6 +53,15 @@ export function adapt(node: Node, file: string) {
   for (const n of inside) adapt(n, file);
 }
 
+hljs.registerLanguage("typescript", typescript);
+/** One function of a file, as it is written there, and its lines as HTML with colours. */
+export function functionOf(file: string, name: string) {
+  const source = readFileSync(inRoot(file), "utf8").replaceAll("\r\n", "\n");
+  const code = new RegExp(`^(?:async )?function ${name}\\(.*?^\\}$`, "ms").exec(source)?.[0];
+  if (!code) throw new Error(`${file} has no function ${name}.`);
+  return { code, lines: hljs.highlight(code, { language: "typescript" }).value.split("\n") };
+}
+
 /** For the hook content:file:afterParse. */
 export function finish(content: Record<string, unknown>) {
   const file = String(content.id).replace(/^[^/]+\//, "");
@@ -59,5 +70,5 @@ export function finish(content: Record<string, unknown>) {
   const id = /^plugins\/([\w-]+)\//.exec(file)?.[1];
   if (!id) return;
   const { name, description, icon, category, version, source, permissions = [], hosts = [] } = JSON.parse(readFileSync(inRoot(`plugins/${id}/plugin.json`), "utf8"));
-  Object.assign(content, { name, says: description, icon, category, version, source, hosts, asks: permissions.map((p: PluginPermission) => PLUGIN_PERMISSIONS[p]) });
+  Object.assign(content, { name, says: description, icon, category, version, source, hosts, permissions, asks: permissions.map((p: PluginPermission) => PLUGIN_PERMISSIONS[p]), ...(id === "example" && functionOf("plugins/example/src/server.ts", "send")) });
 }

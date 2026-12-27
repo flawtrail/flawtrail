@@ -1,7 +1,7 @@
 <script setup lang="ts">
 const WAY = [
   { title: "Released", text: "The report is delivered, and the owner of each system gets its findings. Every one has a deadline that follows from its severity." },
-  { title: "Somebody is on it", text: "The owner says who fixes it, and links the ticket. With the plugins for Jira, Azure DevOps, ServiceNow and GitHub Issues the ticket makes itself, and its status comes back. Another one shows the pull request with the fix." },
+  { title: "Somebody is on it", text: "The owner says who fixes it, and links the ticket. With the plugins for Jira, Azure DevOps, ServiceNow and GitHub Issues the ticket is made automatically, and its status comes back. Another one shows the pull request with the fix." },
   { title: "Ready to try again", text: "One button asks for a retest. The testers see it in their list, with what the owner says was changed." },
   { title: "Tried", text: "A tester does it again and writes down what happened, with proof. If it held, the finding is resolved. If not, it is open again, and the owner sees why." },
 ];
@@ -20,7 +20,7 @@ usePage({
       <p class="mt-6 max-w-[60ch] text-lead text-ink-2">Whoever owns a system signs in and sees its findings, what is due, and what the testers said. No attachment, and no spreadsheet to keep up to date.</p>
     </section>
     <section class="site-wide pb-20 lg:pb-28">
-      <LazyAppPicture hydrate-never name="owner" focus="45% top" alt="A system owner's home: open findings with deadlines, their systems and the latest activity" />
+      <LazyAppPicture hydrate-never name="owner" alt="A system owner's home: open findings with deadlines, their systems and the latest activity" />
     </section>
 
     <section class="border-y border-line bg-panel" aria-labelledby="way">
@@ -40,7 +40,7 @@ usePage({
     <section class="site-wide grid gap-x-14 gap-y-12 py-20 lg:grid-cols-2 lg:py-28">
       <div>
         <h2 class="site-h2">Risks that run out</h2>
-        <p class="mt-4 max-w-[54ch] text-body text-ink-2">Sometimes a fix has to wait. Accepting the risk takes a reason and an end date, no later than you allow. After that date the finding is open again, by itself.</p>
+        <p class="mt-4 max-w-[54ch] text-body text-ink-2">Sometimes a fix has to wait. Accepting the risk takes a reason and an end date, no later than you allow. After that date the finding is open again automatically.</p>
       </div>
       <div>
         <h2 class="site-h2">Only their own</h2>
@@ -49,7 +49,7 @@ usePage({
     </section>
 
     <section class="site-wide pb-20 lg:pb-28">
-      <LazyAppPicture hydrate-never name="retests" focus="50% top" alt="The list of retests: findings that owners say are fixed, waiting for a tester" />
+      <LazyAppPicture hydrate-never name="retests" alt="The list of retests: findings that owners say are fixed, waiting for a tester" />
       <p class="mt-6 max-w-[68ch] text-body text-ink-2">Everyone hears about what waits for them by email, if they want to: a deadline that comes closer, a retest, a comment. The email says how many and where. It names the findings only if you allow it.</p>
     </section>
     <FeatureNext />

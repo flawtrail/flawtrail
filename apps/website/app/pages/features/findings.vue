@@ -64,13 +64,13 @@ usePage({
       </div>
     </section>
 
-    <section class="site-wide grid items-center gap-10 pb-20 lg:grid-cols-[minmax(0,5fr)_minmax(0,8fr)] lg:gap-14 lg:pb-28">
+    <section class="site-wide grid items-center gap-10 pb-20 lg:grid-cols-[minmax(0,5fr)_minmax(0,8fr)] lg:gap-14 lg:pb-28" aria-labelledby="paths">
       <div>
-        <h2 class="site-h2">Show how findings work together</h2>
-        <p class="mt-4 text-body text-ink-2">Two medium findings can be one bad day. An attack path puts them in order, says what each step gives the attacker, and goes into the report.</p>
+        <h2 id="paths" class="site-h2">Show how findings work together</h2>
+        <p class="mt-4 text-body text-ink-2">Two medium findings can be one bad day. An attack path puts them in order, says what each step gives the attacker, and goes into the report. With <NuxtLink to="/plugins/attack" class="site-link">MITRE ATT&CK</NuxtLink> on the findings, the report also says which techniques they stand for.</p>
         <p class="mt-4"><NuxtLink to="/plugins/bloodhound" class="site-link text-body">BloodHound can draw them for you</NuxtLink></p>
       </div>
-      <LazyAppPicture hydrate-never name="paths" focus="60% top" alt="An attack path in three steps, from an unpaid order to money in the bank, with the findings it uses" />
+      <LazyAppPicture hydrate-never name="paths" alt="An attack path in three steps, from an unpaid order to money in the bank, with the findings it uses" />
     </section>
     <FeatureNext />
   </div>

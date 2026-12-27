@@ -27,12 +27,7 @@ usePage({
     <section class="border-y border-line bg-panel" aria-labelledby="sees">
       <div class="site-wide grid gap-x-14 gap-y-10 py-20 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)] lg:py-28">
         <h2 id="sees" class="site-h2">Who sees what</h2>
-        <dl class="divide-y divide-line border-y border-line">
-          <div v-for="s in SEES" :key="s.title" class="grid gap-x-8 gap-y-1 py-5 sm:grid-cols-[9rem_1fr]">
-            <dt class="text-body font-semibold text-ink">{{ s.title }}</dt>
-            <dd class="max-w-[62ch] text-body text-ink-2">{{ s.text }}</dd>
-          </div>
-        </dl>
+        <TermList :items="SEES" />
       </div>
     </section>
 
@@ -43,7 +38,7 @@ usePage({
       </div>
       <div>
         <h2 class="site-h2">Small things that give you away</h2>
-        <p class="mt-4 max-w-[54ch] text-body text-ink-2">Engagements are numbered for each customer on its own, so a code doesn't say how many others there are. A planned test stays hidden from the customer until the report is delivered, and so do your notes about them.</p>
+        <p class="mt-4 max-w-[54ch] text-body text-ink-2">Engagements are numbered for each customer on its own, so a code doesn't say how many others there are. A test stays hidden from the customer until its report is delivered, and your notes about them always do. If they <NuxtLink to="/features/asking" class="site-link">asked for it</NuxtLink> themselves, they see the days and who leads it.</p>
       </div>
       <div>
         <h2 class="site-h2">Their name on the report</h2>
