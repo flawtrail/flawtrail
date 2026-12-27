@@ -15,7 +15,8 @@ Mostly about working with AI agents. Nothing has to be done when you update.
   in the description, which becomes the text of the report.
 - **An agent can add proof to a finding you have accepted.** Before, only you could. Once the finding has
   gone to QA, what an agent adds is internal, with its name beside it, until you choose *Include in the
-  report*. After the release it can't add any more.
+  report*. After the release it can't add any more. The rest of a finding that a person wrote is still
+  out of its reach.
 - `get_finding` gives an agent one finding with its text, its evidence and all comments on it, also the
   ones a plugin brought in from somewhere else.
 - The same over the REST API: `POST /api/v1/findings/{id}/comments`, and `teamNote` with a new finding.

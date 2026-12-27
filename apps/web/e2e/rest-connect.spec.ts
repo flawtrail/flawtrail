@@ -158,12 +158,14 @@ test("evidence goes on what the person may edit, and nowhere else", async () => 
   const { tool: agent } = await connected("read submit");
   const [approved, released, dismissed] = [await findingIn("ready", { number: 901 }), await findingIn("ready", { number: 902, releasedAt: new Date() }), await findingIn("dismissed")];
   const add = (t: McpClient, id: string) => t.call("POST", `/findings/${id}/evidence`, PROOF);
-  for (const f of [approved, released]) {
-    expect(await read(await add(tool, f.id), 201)).toMatchObject({ addedEvidence: 1 });
-    expect([403, 409]).toContain((await add(agent, f.id)).status());
-  }
-  expect((await add(tool, dismissed.id)).status()).toBe(409);
-  expect(await prisma.evidence.findMany({ where: { findingId: { in: [approved.id, released.id] } }, select: { createdById: true } })).toEqual([{ createdById: person.id }, { createdById: person.id }]);
+  for (const f of [approved, released]) expect(await read(await add(tool, f.id), 201)).toMatchObject({ addedEvidence: 1 });
+  // Without their name it is for the team until a person takes it in, and nothing after the release.
+  expect(await read(await add(agent, approved.id), 201)).toMatchObject({ addedEvidence: 1, message: expect.stringContaining("internal for now") });
+  expect((await add(agent, released.id)).status()).toBe(409);
+  for (const t of [tool, agent]) expect((await add(t, dismissed.id)).status()).toBe(409);
+  const evidenceOf = (findingId: string) => prisma.evidence.findMany({ where: { findingId }, orderBy: { order: "asc" }, select: { createdById: true, internal: true } });
+  expect(await evidenceOf(approved.id)).toEqual([{ createdById: person.id, internal: false }, { createdById: expect.not.stringMatching(person.id), internal: true }]);
+  expect(await evidenceOf(released.id)).toEqual([{ createdById: person.id, internal: false }]);
 
   // What they log with it is theirs, with the name of the tool, and they can finish it with that tool only.
   const log = `/engagements/${work.id}/log`;

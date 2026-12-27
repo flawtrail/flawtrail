@@ -143,7 +143,7 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
     method: "post",
     path: "/api/v1/findings/{id}/evidence",
     summary: "Add evidence",
-    description: "More evidence and affected targets for a finding. When it is in review or approved, the evidence is internal until a person puts it in the report, message says so, and affected can't be sent. Released findings can't be changed. evidenceIds are in the order you sent it. An app that writes in somebody's name can add to every finding they may edit, unless it was dismissed.",
+    description: "More evidence and affected targets for a finding. When it is in review or approved, the evidence is internal until a person puts it in the report, and message says so. affected can only be sent for findings the token submitted or ones in triage, before review. Released findings can't be changed. evidenceIds are in the order you sent it. An app that writes in somebody's name can add to every finding they may edit, unless it was dismissed.",
     scope: "write",
     params: [findingId],
     body: schemaOf(agentEvidenceBatchSchema),

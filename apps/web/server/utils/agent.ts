@@ -496,6 +496,8 @@ export async function submitFinding(agent: SessionUser, engagementId: string, bo
 
 /** Somebody has read it as it is, or is doing so. */
 const checked = (f: { state: string }) => !UNCHECKED_STATES.includes(f.state);
+/** What an agent may change: what it submitted, and what nobody has accepted yet. */
+const itsOwn = (agent: SessionUser, f: { state: string; createdById: string | null }) => f.createdById === agent.id || f.state === "triage";
 
 /** `where`: only as long as this is so. */
 async function addToFinding(author: SessionUser, id: string, affected: string[] | null, evidence: Prisma.InboxEvidenceCreateManyItemInput[], where: Prisma.FindingWhereInput = {}): Promise<string[]> {
@@ -520,28 +522,32 @@ async function findingAtWork(agent: SessionUser, findingId: string) {
 }
 
 /**
- * A finding that an agent can change something about: until somebody has checked it, or with `checkedToo` until
- * its owners have it. In somebody's name, any that they can edit.
+ * A finding that an agent can change something about: one it submitted or one in triage, until somebody has checked it.
+ * With `forProof`, any in the engagement until its owners have it. In somebody's name, any that they can edit.
  */
-export async function agentFinding(agent: SessionUser, findingId: string, { checkedToo = false } = {}) {
+export async function agentFinding(agent: SessionUser, findingId: string, { forProof = false } = {}) {
   const f = await findingAtWork(agent, findingId);
   if (f.person) {
     if (!(await findingAccessFor(f.person, f))?.canEdit) agentError(403, `${f.person.name} can't change this finding.`);
   } else if (f.releasedAt) agentError(409, "This finding was released to its owners and can't be changed. Write a comment instead.");
   if (f.state === "dismissed") agentError(409, "This finding was dismissed.");
-  if (!f.person && !checkedToo && checked(f)) agentError(409, "This finding is in review or approved, so it can't be changed. Write a comment instead.");
+  if (!f.person && !forProof) {
+    if (!itsOwn(agent, f)) agentError(403, "You can add this only to findings you submitted or ones still in triage. Write a comment instead.");
+    if (checked(f)) agentError(409, "This finding is in review or approved, so it can't be changed. Write a comment instead.");
+  }
   return f;
 }
 
 export async function addEvidence(agent: SessionUser, findingId: string, body: z.infer<typeof agentEvidenceBatchSchema>) {
-  const { person, ...f } = await agentFinding(agent, findingId, { checkedToo: true });
+  const { person, ...f } = await agentFinding(agent, findingId, { forProof: true });
   // What was checked stays as it was: a person decides whether this goes with it.
   const beside = !person && checked(f);
-  if (beside && body.affected.length) agentError(409, "This finding is in review or approved, so what it affects can't be changed. Leave out affected, and say it in a comment.");
+  const proofOnly = beside || (!person && !itsOwn(agent, f));
+  if (proofOnly && body.affected.length) agentError(409, `This finding is ${beside ? "in review or approved" : "somebody else's"}, so what it affects can't be changed. Leave out affected, and say it in a comment.`);
   if (f._count.evidence + body.evidence.length > 50) agentError(409, "This finding already has a lot of evidence. Write a comment instead.");
   const affected = mergeAffectedLists(f.affected, body.affected);
   const rows = await evidenceRows(agent, body.evidence, f._count.evidence);
-  const evidenceIds = await addToFinding(person ?? agent, f.id, beside ? null : affected.list, beside ? rows.map((r) => ({ ...r, internal: true })) : rows, person ? undefined : beside ? { releasedAt: null } : UNCHECKED);
+  const evidenceIds = await addToFinding(person ?? agent, f.id, proofOnly ? null : affected.list, beside ? rows.map((r) => ({ ...r, internal: true })) : rows, person ? undefined : beside ? { releasedAt: null } : UNCHECKED);
   return {
     findingId: f.id,
     addedEvidence: rows.length,

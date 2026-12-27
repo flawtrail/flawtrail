@@ -250,7 +250,7 @@ const DESCRIPTIONS: Record<McpToolName, { title: string; description: string; re
     title: "Add evidence",
     readOnly: false,
     description:
-      "Attach more evidence (and affected assets) to a finding, also one that a person accepted already. Once it is in review or approved, what you add is internal until a person puts it in the report, and what it affects can't be changed. Released findings can't be changed at all: use add_comment.",
+      "Attach more evidence (and affected assets) to a finding, also one that a person accepted already. Once it is in review or approved, what you add is internal until a person puts it in the report. What it affects can be added to only on findings you submitted or ones in triage, before review. Released findings can't be changed at all: use add_comment.",
   },
   add_comment: {
     title: "Add comment",
