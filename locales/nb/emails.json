@@ -15,6 +15,15 @@
   "wasDue": "Fristen var {{date}}",
   "fixed": "Rettet",
   "notFixed": "Ikke rettet ennå",
+  "cleanUp": {
+    "willGo": "{{what}} blir slettet {{date}}",
+    "canLock": "Du kan låse det bort nå",
+    "evidence": "bevis",
+    "comments": "kommentarer, notater og utkast",
+    "log": "aktivitetsloggen",
+    "activity": "detaljer i revisjonsloggen",
+    "engagement": "hele oppdraget"
+  },
   "kinds": {
     "released": {
       "label": "Nye funn å rette",
@@ -84,6 +93,11 @@
     "backup": {
       "label": "Sikkerhetskopier som feiler eller mangler filer",
       "heading": "Noe er galt med den siste sikkerhetskopien"
+    },
+    "clean_up": {
+      "label": "Data som skal slettes",
+      "heading_one": "{{count}} oppdrag er gammelt nok til å ryddes",
+      "heading_other": "{{count}} oppdrag er gamle nok til å ryddes"
     }
   },
   "test": {

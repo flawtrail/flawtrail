@@ -3,6 +3,7 @@ import type { Customer, Prisma } from "@flawtrail/db";
 import type { H3Event } from "h3";
 import { z } from "zod";
 import type { SessionUser } from "./auth";
+import { cleanUpBody } from "./clean-up-schema";
 
 // Customers: those the organisation tests for. A system and an engagement
 // belong to one of them or to the organisation itself (null), and so do people.
@@ -36,7 +37,7 @@ const shape = {
 };
 export const customerSchema = z.object({ ...shape, contactName: shape.contactName.default(""), contactEmail: shape.contactEmail.default(""), notes: shape.notes.default(""), themeId: shape.themeId.default(null) });
 /** No defaults: PATCH changes only what it is sent. */
-export const customerPatchSchema = z.object(shape).partial().extend({ archived: z.boolean().optional() });
+export const customerPatchSchema = z.object(shape).partial().extend({ archived: z.boolean().optional(), ...cleanUpBody(true) });
 
 /** Adding customers and deciding what belongs to them, for those who plan everything there is. */
 export const mayManageCustomers = (user: SessionUser): boolean => managesAll(user) && !user.customers;
@@ -149,7 +150,7 @@ export async function whatMoves(db: Prisma.TransactionClient, start: { systemIds
   const inEngagements = { id: { in: [...engagements] } };
   const [s, e, shutOut, groups] = await Promise.all([
     db.system.findMany({ where: inSystems, orderBy: { name: "asc" }, select: { id: true, key: true, name: true } }),
-    db.engagement.findMany({ where: inEngagements, orderBy: { code: "asc" }, select: { id: true, code: true, title: true, status: true } }),
+    db.engagement.findMany({ where: inEngagements, orderBy: { code: "asc" }, select: { id: true, code: true, title: true, status: true, lock: true } }),
     db.user.findMany({
       where: {
         isActive: true,
@@ -167,5 +168,8 @@ export async function whatMoves(db: Prisma.TransactionClient, start: { systemIds
       select: { name: true },
     }),
   ]);
+  // Who works on the fixes in there can't be seen, so nobody can say whether they may know of it.
+  const away = e.filter((x) => x.lock);
+  if (away.length) throw createError({ statusCode: 409, statusMessage: `${away.slice(0, 3).map((x) => x.code).join(", ")}${away.length > 3 ? ` and ${away.length - 3} more` : ""} ${away.length === 1 ? "is" : "are"} locked away and would move too. Unlock ${away.length === 1 ? "it" : "them"} first.` });
   return { systems: s, engagements: e, shutOut: [...shutOut, ...groups].map((p) => p.name) };
 }

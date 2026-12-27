@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { findingRef } from "@flawtrail/core";
+import { findingRef, isAway } from "@flawtrail/core";
 import { Prisma } from "@flawtrail/db";
 
 const query = z.object({ q: z.string().trim().min(2).max(200) });
@@ -48,16 +48,18 @@ export default defineEventHandler(async (event) => {
   const refWhere: Prisma.FindingWhereInput | null = refMatch
     ? { AND: [scope, { number: Number(refMatch[2]) }, refMatch[1] ? { engagement: { code: refMatch[1].toUpperCase() } } : {}] }
     : null;
+  // The number of a finding that is locked away still leads to where it is.
+  const awayRef: Prisma.EngagementWhereInput[] = refMatch?.[1] ? [{ code: refMatch[1].toUpperCase(), lock: { in: ["locked", "unlocking"] } }] : [];
   const systemWhere: Prisma.SystemWhereInput = { AND: [systemScope(user), { archived: false, OR: [{ key: { contains: q, mode: "insensitive" } }, { name: { contains: q, mode: "insensitive" } }] }] };
 
   const [findings, byRef, engagements, systems, templates, memberships] = await Promise.all([
     prisma.finding.findMany({ where: findingWhere, select: searchFindingSelect }),
     refWhere ? prisma.finding.findMany({ where: refWhere, take: LIMIT, select: searchFindingSelect }) : [],
     prisma.engagement.findMany({
-      where: { AND: [await engagementScope(user), { OR: [{ code: { contains: q, mode: "insensitive" } }, { title: { contains: q, mode: "insensitive" } }] }] },
+      where: { AND: [await engagementScope(user), { OR: [{ code: { contains: q, mode: "insensitive" } }, { title: { contains: q, mode: "insensitive" } }, ...awayRef] }] },
       orderBy: { updatedAt: "desc" },
       take: LIMIT,
-      select: { id: true, code: true, title: true, status: true, type: true },
+      select: { id: true, code: true, title: true, status: true, type: true, lock: true },
     }),
     prisma.system.findMany({ where: systemWhere, orderBy: { name: "asc" }, take: LIMIT, select: { id: true, key: true, name: true, criticality: true } }),
     can(user, "findings.write") || can(user, "library.manage")
@@ -91,7 +93,7 @@ export default defineEventHandler(async (event) => {
         system: f.system,
       };
     }),
-    engagements,
+    engagements: engagements.map(({ lock, ...e }) => ({ ...e, locked: isAway(lock) })),
     systems,
     templates,
   };

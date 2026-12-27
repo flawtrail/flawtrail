@@ -37,7 +37,7 @@ describe("a demo", () => {
   it("keeps back what reaches beyond the work itself", () => {
     // A new permission has to be put on one side or the other.
     expect(Object.keys(PERMISSIONS).filter((p) => !(DEMO_PERMISSIONS as readonly string[]).includes(p)).sort()).toEqual([
-      "agent.submit", "agents.manage", "ai.use", "components.manage", "fields.manage", "imports.run", "library.manage", "plugins.manage", "settings.manage", "systems.manage", "themes.manage", "users.manage",
+      "agent.submit", "agents.manage", "ai.use", "components.manage", "engagements.lock", "fields.manage", "imports.run", "library.manage", "plugins.manage", "settings.manage", "systems.manage", "themes.manage", "users.manage",
     ]);
   });
 });

@@ -87,10 +87,13 @@ describe("the next test of a system", () => {
     return n && [n.by.toISOString().slice(0, 10), n.state];
   };
   it("is the same day some months later, or the last one of a shorter month", () => {
-    expect(monthsAfter(new Date("2026-01-14T15:30:00Z"), 12).toISOString()).toBe("2027-01-14T00:00:00.000Z");
+    expect(monthsAfter(new Date("2026-01-14T15:30:00Z"), 12).toISOString()).toBe("2027-01-14T15:30:00.000Z");
     expect(monthsAfter(day("2026-08-31"), 6).toISOString().slice(0, 10)).toBe("2027-02-28");
     expect(monthsAfter(day("2027-08-31"), 6).toISOString().slice(0, 10)).toBe("2028-02-29");
     expect(monthsAfter(day("2026-11-30"), 3).toISOString().slice(0, 10)).toBe("2027-02-28");
+  });
+  it("counts from the day of the last test, whatever the time was then", () => {
+    expect(nextTest(new Date("2026-01-14T15:30:00Z"), 12, 8)!.by.toISOString()).toBe("2027-01-14T00:00:00.000Z");
   });
   it("comes up when the reminder is due, and is late once the day has passed", () => {
     expect(next("2026-01-14", 12, "2026-11-18")).toEqual(["2027-01-14", "later"]);

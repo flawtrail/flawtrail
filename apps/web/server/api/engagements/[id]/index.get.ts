@@ -1,10 +1,11 @@
-import { ENGAGEMENT_STATUS_META, pdfIsProtected, type EngagementStatus } from "@flawtrail/core";
+import { ENGAGEMENT_STATUS_META, isAway, pdfIsProtected, type EngagementStatus } from "@flawtrail/core";
 
 // One engagement: the workspace header, the team, systems, scope and counts.
 // Owners get the delivered view: what was released to them and nothing else.
 export default defineEventHandler(async (event) => {
   const id = param(event);
-  const a = await requireEngagement(event, id);
+  // Its page also says that it is locked away. What was in it isn't in the database then.
+  const a = await requireEngagementEvenLocked(event, id);
   const full = a.view === "full";
   const e = await prisma.engagement.findUniqueOrThrow({
     where: { id },
@@ -21,7 +22,7 @@ export default defineEventHandler(async (event) => {
     },
   });
   const tally = (await findingTallies([id], full ? {} : { releasedOnly: true, systemIds: a.systemIds })).get(id)!;
-  if (full) {
+  if (full && !isAway(e.lock)) {
     await prisma.engagementView.upsert({ where: { userId_engagementId: { userId: a.user.id, engagementId: id } }, update: { openedAt: new Date() }, create: { userId: a.user.id, engagementId: id } });
   }
   // Whoever follows the fixes at a customer gets those without a system too.
@@ -69,5 +70,7 @@ export default defineEventHandler(async (event) => {
     again,
     findings: followed ? { ...tally, noSystem: 0 } : tally,
     access: { view: a.view, role: a.role, canWrite: a.canWrite, canReview: a.canReview, canManage: a.canManage, canDeliver: a.canDeliver, canShare: a.canSendLetter && org.reportLinks, canImport: a.canWrite && can(a.user, "imports.run") },
+    lock: await lockOf(a),
+    cleanUp: await cleanUpOf(a),
   };
 });

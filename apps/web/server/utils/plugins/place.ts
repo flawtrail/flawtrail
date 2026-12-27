@@ -1,3 +1,4 @@
+import { isAway } from "@flawtrail/core";
 import { toolPlace, type PluginManifest, type PluginTool, type ToolInput } from "@flawtrail/plugin-kit";
 import type { EngagementAccess, FindingAccess } from "../access";
 import type { SessionUser } from "../auth";
@@ -24,13 +25,18 @@ export async function openPlace(user: SessionUser, at: { engagementId?: string |
   if (at.findingId) {
     const row = await prisma.finding.findFirst({ where: { id: at.findingId, engagement: { pluginsExcluded: false } } });
     const finding = row && (await findingAccessFor(user, row));
-    if (!finding) notFound("That finding");
+    if (!finding) {
+      const away = row ? null : await lockedFindingFor(user, at.findingId);
+      if (away && !away.pluginsExcluded) lockedAway(away);
+      notFound("That finding");
+    }
     return { user, finding, engagement: finding.engagement };
   }
   if (at.engagementId) {
     const row = await prisma.engagement.findUnique({ where: { id: at.engagementId, pluginsExcluded: false } });
     const engagement = row && (await engagementAccessFor(user, row));
     if (!engagement) notFound("That engagement");
+    if (isAway(engagement.engagement.lock)) lockedAway(engagement.engagement);
     return { user, engagement, finding: null };
   }
   return { user, engagement: null, finding: null };

@@ -5,6 +5,7 @@ const body = z.object({ body: z.string().trim().min(1).max(10_000), field: z.str
 export default defineEventHandler(async (event) => {
   const id = param(event);
   const a = await requireEngagement(event, id, "full");
+  if (a.engagement.lock) deny(lockWords(a.engagement.lock)!);
   if (!can(a.user, "comments.write")) deny("Your role can't comment.");
   const b = await readValid(event, body);
   if (!(await prisma.reportSection.findFirst({ where: { id: b.field, engagementId: id }, select: { id: true } }))) throw createError({ statusCode: 400, statusMessage: "That section doesn't exist." });

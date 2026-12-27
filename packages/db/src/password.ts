@@ -12,6 +12,17 @@ function scrypt(password: string, salt: Buffer, keylen: number, opts: ScryptOpti
   return new Promise((resolve, reject) => scryptCb(password, salt, keylen, opts, (err, key) => (err ? reject(err) : resolve(key))));
 }
 
+/** How a password is stretched into a key. Written down next to what the key is for. */
+export interface Stretch {
+  salt: string;
+  N: number;
+  r: number;
+  p: number;
+}
+export const newStretch = (): Stretch => ({ salt: randomBytes(16).toString("base64url"), N, r: R, p: P });
+/** A key of 32 bytes, made the same way as the hash of a password. */
+export const stretched = (password: string, s: Stretch): Promise<Buffer> => scrypt(password.normalize("NFKC"), Buffer.from(s.salt, "base64url"), 32, { N: s.N, r: s.r, p: s.p, maxmem: 64 * 1024 * 1024 });
+
 export async function hashPassword(password: string): Promise<string> {
   const salt = randomBytes(16);
   const key = await scrypt(password.normalize("NFKC"), salt, KEYLEN, { N, r: R, p: P, maxmem: 64 * 1024 * 1024 });

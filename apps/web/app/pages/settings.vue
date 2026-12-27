@@ -19,6 +19,7 @@ const sections: { to: string; label: string; icon: string; need?: Permission; wh
   { to: "/settings/webhooks", label: $t("settings.menu.webhooks"), icon: "webhook", need: "settings.manage", group: "organisation" },
   { to: "/settings/plugins", label: $t("app.menu.plugins"), icon: "blocks", need: "plugins.manage", group: "organisation" },
   { to: "/settings/backups", label: $t("settings.menu.backups"), icon: "archive", need: "settings.manage", group: "organisation" },
+  { to: "/settings/old-engagements", label: $t("settings.menu.oldEngagements"), icon: "calendar-clock", need: "settings.manage", group: "organisation" },
   { to: "/settings/status", label: $t("settings.menu.status"), icon: "heart-pulse", need: "settings.manage", group: "organisation" },
   { to: "/settings/people", label: $t("settings.menu.people"), icon: "users", need: "users.manage", group: "access" },
   { to: "/settings/groups", label: $t("settings.menu.groups"), icon: "users-round", need: "users.manage", group: "access" },

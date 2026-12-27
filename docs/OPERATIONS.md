@@ -297,7 +297,8 @@ queue and the readings on the status page.
 
 A picture that was blacked out in Flawtrail, or evidence that was deleted, is still in
 the backups from before. In a folder it is gone when the last of those is. In a
-bucket it stays, see below.
+bucket it stays, see below. The same goes for an engagement that is
+[locked away](#what-is-locked-away-or-deleted).
 
 ### By hand
 
@@ -343,6 +344,37 @@ no right to delete:
 
 Rules count days, also when no new backups come in. After a month without one, the
 last one is gone. So look at that email.
+
+### What is locked away or deleted
+
+[Locking an engagement away](OLD-ENGAGEMENTS.md) and deleting after a time reach what is in
+Flawtrail now. What was copied before still has all of it:
+
+- **Backups in a folder:** until the last one from before is removed, after about four weeks unless you
+  changed `BACKUP_KEEP_WEEKS`. To be rid of it sooner, make a new backup, check it, and then delete the older
+  folders in `daily` and `weekly`. The next backup removes the uploads that none needs any more.
+- **Backups in a bucket:** the rows go with your lifecycle rules. The files in `uploads/` stay until you
+  start with an empty bucket, see above.
+- **Your own copies:** dumps, snapshots of volumes or of the whole server, and archived logs of PostgreSQL.
+- **The disk:** what a database or a file system deletes can be on the disk for a while longer. Encrypt the disk.
+
+The locked file is in the place for uploads, in parts of 32 MB, and is in every backup like other uploads. It is
+encrypted with the passphrase, and then with `SECRETS_KEY` like every upload. So **it takes both to open one**:
+keep `SECRETS_KEY` as long as you have locked engagements. You don't have the passphrase, and there is no
+command that opens a file without it.
+
+- After you restore a backup, an engagement is as it was then: open, if it was locked later.
+  One that was unlocked and locked again since needs the passphrase from before. So keep old
+  passphrases as long as you keep backups.
+- An update never needs you to unlock anything first. A file that an older version made is brought up to
+  date while it is unlocked. An older version can't open a file of a newer one.
+- Locking needs room for the engagement's files once more, until the originals are deleted. The worker
+  does it, one engagement at a time. It tries every file out in a schema of its own in the database before it
+  deletes anything, so the database user must be allowed to make one. It is, unless you took that away.
+- When it is interrupted, by a restart for example, it starts again or goes on. Nothing is deleted before
+  the file was read back and compared.
+
+How the encryption works: [Architecture, Locking away](ARCHITECTURE.md#locking-away).
 
 ### Without Flawtrail's own backup
 
@@ -573,6 +605,7 @@ other host. What is off, on the server and not only in the pages:
 - installing, setting up and removing plugins;
 - report themes, components, webhooks, email and AI;
 - accounts, roles, agents, tokens and all settings;
+- locking engagements away, and deleting after a time;
 - the API and MCP.
 
 Requests are small and counted per address, so set `TRUST_PROXY`

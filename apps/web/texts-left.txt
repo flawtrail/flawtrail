@@ -16,6 +16,7 @@ apps/web/app/components/ask/AskQuestionDialog.vue
 apps/web/app/components/ask/AskQuestions.vue
 apps/web/app/components/ask/AskSystems.vue
 apps/web/app/components/ask/AskTalk.vue
+apps/web/app/components/customer/CustomerCleanUpDialog.vue
 apps/web/app/components/customer/CustomerFormDialog.vue
 apps/web/app/components/customer/CustomerMoveDialog.vue
 apps/web/app/components/customer/PersonPlace.vue
@@ -33,7 +34,11 @@ apps/web/app/components/engagement/EngFilterChip.vue
 apps/web/app/components/engagement/EngFindingPicker.vue
 apps/web/app/components/engagement/EngImportDialog.vue
 apps/web/app/components/engagement/EngImportFindingsDialog.vue
+apps/web/app/components/engagement/EngKeepDialog.vue
 apps/web/app/components/engagement/EngLastTime.vue
+apps/web/app/components/engagement/EngLockBar.vue
+apps/web/app/components/engagement/EngLockDialog.vue
+apps/web/app/components/engagement/EngLockedView.vue
 apps/web/app/components/engagement/EngLogAround.vue
 apps/web/app/components/engagement/EngLogEntry.vue
 apps/web/app/components/engagement/EngLogForm.vue
@@ -46,6 +51,7 @@ apps/web/app/components/engagement/EngReportVersions.vue
 apps/web/app/components/engagement/EngSystemPicker.vue
 apps/web/app/components/engagement/EngTeamEditor.vue
 apps/web/app/components/engagement/EngTriagePreview.vue
+apps/web/app/components/engagement/EngUnlockDialog.vue
 apps/web/app/components/field/FieldFormDialog.vue
 apps/web/app/components/finding/FindingActivityFeed.vue
 apps/web/app/components/finding/FindingAiResult.vue
@@ -101,6 +107,8 @@ apps/web/app/components/report/ReportOutline.vue
 apps/web/app/components/report/ReportSection.vue
 apps/web/app/components/report/ReportVersions.vue
 apps/web/app/components/report/ReportWorkspace.vue
+apps/web/app/components/sec/LockedMark.vue
+apps/web/app/components/settings/CleanUpFields.vue
 apps/web/app/components/settings/GroupEditor.vue
 apps/web/app/components/settings/LookPreview.vue
 apps/web/app/components/settings/PluginAbout.vue
@@ -190,6 +198,7 @@ apps/web/app/pages/settings/email.vue
 apps/web/app/pages/settings/groups.vue
 apps/web/app/pages/settings/index.vue
 apps/web/app/pages/settings/notifications.vue
+apps/web/app/pages/settings/old-engagements.vue
 apps/web/app/pages/settings/people.vue
 apps/web/app/pages/settings/plugins/[id]/[view].vue
 apps/web/app/pages/settings/plugins/[id]/index.vue
@@ -207,6 +216,7 @@ apps/web/app/pages/systems/index.vue
 apps/web/app/utils/ai-actions.ts
 apps/web/app/utils/ai-image.ts
 apps/web/app/utils/archives.ts
+apps/web/app/utils/clean-up.ts
 apps/web/app/utils/clipboard.ts
 apps/web/app/utils/design-files.ts
 apps/web/app/utils/evidence-picture.ts
@@ -264,9 +274,14 @@ apps/web/server/api/engagements/[id]/findings/index.post.ts
 apps/web/server/api/engagements/[id]/imports/index.post.ts
 apps/web/server/api/engagements/[id]/index.delete.ts
 apps/web/server/api/engagements/[id]/index.patch.ts
+apps/web/server/api/engagements/[id]/keep.post.ts
 apps/web/server/api/engagements/[id]/letter.post.ts
 apps/web/server/api/engagements/[id]/links/[link].delete.ts
 apps/web/server/api/engagements/[id]/links/index.post.ts
+apps/web/server/api/engagements/[id]/lock/again.post.ts
+apps/web/server/api/engagements/[id]/lock/confirm.post.ts
+apps/web/server/api/engagements/[id]/lock/index.post.ts
+apps/web/server/api/engagements/[id]/lock/unlock.post.ts
 apps/web/server/api/engagements/[id]/log/imports/[importId].delete.ts
 apps/web/server/api/engagements/[id]/pdf-password/index.put.ts
 apps/web/server/api/engagements/[id]/pdf-password/show.post.ts
@@ -406,6 +421,7 @@ apps/web/server/utils/appearance.ts
 apps/web/server/utils/asking.ts
 apps/web/server/utils/attack-paths.ts
 apps/web/server/utils/audit-log.ts
+apps/web/server/utils/clean-up-schema.ts
 apps/web/server/utils/connections.ts
 apps/web/server/utils/customers.ts
 apps/web/server/utils/engagements.ts
@@ -416,6 +432,7 @@ apps/web/server/utils/inbox.ts
 apps/web/server/utils/letter.ts
 apps/web/server/utils/library-templates.ts
 apps/web/server/utils/library.ts
+apps/web/server/utils/locking.ts
 apps/web/server/utils/oauth.ts
 apps/web/server/utils/pdf-password.ts
 apps/web/server/utils/plugins/catalog.ts

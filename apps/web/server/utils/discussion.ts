@@ -50,6 +50,7 @@ export interface ThreadAccess {
   canModerate: boolean;
 }
 
+/** Everything that comes through here changes something, so it is refused as soon as the engagement is being locked away. */
 export async function requireThread(event: H3Event, id: string, what = "That thread"): Promise<ThreadAccess> {
   const user = await requireUser(event);
   const t = await prisma.commentThread.findUnique({ where: { id } });
@@ -58,11 +59,14 @@ export async function requireThread(event: H3Event, id: string, what = "That thr
     const f = await prisma.finding.findUniqueOrThrow({ where: { id: t.findingId } });
     const a = await findingAccessFor(user, f);
     if (!a || (t.visibility === "internal" && !a.canSeeInternal)) notFound(what);
+    const { lock } = a.engagement.engagement;
+    if (lock) deny(lockWords(lock)!);
     return { user, thread: t, finding: f, canComment: a.canComment, canModerate: a.canEdit || a.canReview || a.engagement.canManage || a.canRemediate };
   }
   const e = await prisma.engagement.findUniqueOrThrow({ where: { id: t.engagementId } });
   const a = await engagementAccessFor(user, e);
   if (!a || a.view !== "full") notFound(what);
+  if (e.lock) deny(lockWords(e.lock)!);
   return { user, thread: t, finding: null, canComment: can(user, "comments.write"), canModerate: a.canWrite || a.canManage };
 }
 

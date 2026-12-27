@@ -1,4 +1,4 @@
-import { ASK_KIND_KEYS, ASK_LIMITS, ASK_PLACE_KEYS, OPEN_ASKS, askAnswersSchema, askQuestionsFor, askTitle, bySeverity, findingRef, isOpenAsk, readAskAnswers, readAskQuestions, takeAnswers, type AskAnswer, type AskMessage } from "@flawtrail/core";
+import { ASK_KIND_KEYS, ASK_LIMITS, ASK_PLACE_KEYS, OPEN_ASKS, askAnswersSchema, askQuestionsFor, askTitle, bySeverity, findingRef, isAway, isOpenAsk, readAskAnswers, readAskQuestions, takeAnswers, type AskAnswer, type AskMessage } from "@flawtrail/core";
 import { asking as rules, type OrgSettings, type Prisma } from "@flawtrail/db";
 import type { H3Event } from "h3";
 import { z } from "zod";
@@ -114,7 +114,12 @@ export async function lastTest(user: SessionUser, id: string, systemIds: string[
     select: { id: true, code: true, type: true, deliveredAt: true, customerId: true, scope: { select: { inScope: true, systemId: true } }, systems: { select: { systemId: true } } },
   });
   if (!e) return null;
-  const findings = await prisma.finding.findMany({ where: { AND: [await findingScope(user), { engagementId: e.id, releasedAt: { not: null }, ...(systemIds.length ? { systemId: { in: systemIds } } : {}) }] }, select: { status: true } });
+  const found = { engagementId: e.id, releasedAt: { not: null }, ...(systemIds.length ? { systemId: { in: systemIds } } : {}) };
+  const [there, away] = await Promise.all([
+    prisma.finding.findMany({ where: { AND: [await findingScope(user), found] }, select: { status: true } }),
+    prisma.lockedFinding.findMany({ where: { AND: [await lockedFindingScope(user), found] }, select: { status: true } }),
+  ]);
+  const findings = [...there, ...away];
   const scope = e.scope.filter((s) => !s.systemId || !systemIds.length || systemIds.includes(s.systemId));
   return {
     id: e.id,
@@ -237,18 +242,20 @@ export async function askDetail(user: SessionUser, r: AskRow, sides: AskSides) {
 export async function testedBefore(user: SessionUser, r: Pick<AskRow, "customerId" | "systemIds" | "earlierId">) {
   const where: Prisma.EngagementWhereInput = { AND: [fullScope(user), { customerId: r.customerId, status: { in: ["delivered", "closed"] }, deliveredAt: { not: null }, systems: { some: { systemId: { in: r.systemIds } } } }] };
   const select = {
-    id: true, code: true, type: true, deliveredAt: true, themeId: true,
+    id: true, code: true, type: true, deliveredAt: true, themeId: true, lock: true,
     theme: { select: { id: true, name: true } },
     scope: { where: { OR: [{ systemId: null }, { systemId: { in: r.systemIds } }] }, orderBy: [{ order: "asc" }, { createdAt: "asc" }], select: { kind: true, value: true, notes: true, inScope: true, systemId: true } },
     checklists: { orderBy: { createdAt: "asc" }, select: { templateId: true, name: true, items: { orderBy: { order: "asc" }, select: { ref: true, section: true, title: true, guidance: true } } } },
   } satisfies Prisma.EngagementSelect;
   const e = (r.earlierId && (await prisma.engagement.findFirst({ where: { AND: [where, { id: r.earlierId }] }, select }))) || (await prisma.engagement.findFirst({ where, orderBy: { deliveredAt: "desc" }, select }));
   if (!e) return null;
-  const [open, theme] = await Promise.all([
-    prisma.finding.count({ where: { engagementId: e.id, systemId: { in: r.systemIds }, releasedAt: { not: null }, status: { in: OPEN_REMEDIATION } } }),
+  const stillOpen = { engagementId: e.id, systemId: { in: r.systemIds }, releasedAt: { not: null }, status: { in: OPEN_REMEDIATION } };
+  const [open, away, theme] = await Promise.all([
+    prisma.finding.count({ where: stillOpen }),
+    prisma.lockedFinding.count({ where: stillOpen }),
     e.themeId ? prisma.theme.count({ where: { AND: [{ id: e.themeId, archived: false }, themeScope(user)] } }) : 0,
   ]);
-  return { id: e.id, code: e.code, type: e.type, deliveredAt: iso(e.deliveredAt)!, open, theme: theme ? e.theme : null, scope: e.scope, checklists: e.checklists };
+  return { id: e.id, code: e.code, type: e.type, deliveredAt: iso(e.deliveredAt)!, locked: isAway(e.lock), open: open + away, theme: theme ? e.theme : null, scope: e.scope, checklists: e.checklists };
 }
 
 // ---------------------------------------------------------------------------
@@ -331,7 +338,7 @@ const FROM_LAST_TIME = 100;
  * somebody can't open are only counted.
  */
 export async function fromLastTime(user: SessionUser, e: { id: string; earlierId: string | null; createdAt: Date }) {
-  const earlier = e.earlierId ? await prisma.engagement.findUnique({ where: { id: e.earlierId }, select: { id: true, code: true, deliveredAt: true } }) : null;
+  const earlier = e.earlierId ? await prisma.engagement.findUnique({ where: { id: e.earlierId }, select: { id: true, code: true, deliveredAt: true, lock: true } }) : null;
   if (!earlier) return null;
   const where: Prisma.FindingWhereInput = {
     engagementId: earlier.id,
@@ -345,7 +352,7 @@ export async function fromLastTime(user: SessionUser, e: { id: string; earlierId
     prisma.finding.count({ where }),
     prisma.engagement.count({ where: { AND: [{ id: earlier.id }, await engagementScope(user)] } }),
   ]);
-  return { id: opens ? earlier.id : null, code: earlier.code, deliveredAt: iso(earlier.deliveredAt), findings: rows.sort(bySeverity).map(({ number, ...f }) => ({ ...f, ref: number ? findingRef(number, earlier.code) : null })), more: total - rows.length };
+  return { id: opens ? earlier.id : null, code: earlier.code, deliveredAt: iso(earlier.deliveredAt), locked: isAway(earlier.lock), findings: rows.sort(bySeverity).map(({ number, ...f }) => ({ ...f, ref: number ? findingRef(number, earlier.code) : null })), more: total - rows.length };
 }
 
 /** Whether the systems of a delivered engagement can be tested again from here, and whether it is time. */

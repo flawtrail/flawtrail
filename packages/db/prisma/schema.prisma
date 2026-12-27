@@ -107,6 +107,7 @@ model User {
   testsAsked       TestRequest[]      @relation("TestRequestAsker")
   testContact      TestRequest[]      @relation("TestRequestContact")
   testsDecided     TestRequest[]      @relation("TestRequestDecider")
+  lockedAway       EngagementLock[]   @relation("LockedBy")
 }
 
 /// The home page somebody made for themselves. Without a row, or without a
@@ -162,19 +163,23 @@ model Role {
 /// a group. What belongs to one never shows up at another (src/access.ts).
 /// Without any, everything is the organisation's own.
 model Customer {
-  id           String   @id @default(cuid())
+  id            String   @id @default(cuid())
   /// Short uppercase key. The codes of its engagements begin with it: NORD-26-001.
-  key          String   @unique
-  name         String   @unique
-  contactName  String   @default("")
-  contactEmail String   @default("")
-  notes        String   @default("")
+  key           String   @unique
+  name          String   @unique
+  contactName   String   @default("")
+  contactEmail  String   @default("")
+  notes         String   @default("")
   /// What its new reports look like (null: the default theme).
-  themeId      String?
-  theme        Theme?   @relation(fields: [themeId], references: [id], onDelete: SetNull)
-  archived     Boolean  @default(false)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  themeId       String?
+  theme         Theme?   @relation(fields: [themeId], references: [id], onDelete: SetNull)
+  archived      Boolean  @default(false)
+  /// Deleting after a time (src/lock/clean-up.ts): months after delivery. null: as the
+  /// organisation has it; 0: never.
+  cleanUpMonths Int?
+  cleanUpWhat   String[] @default([])
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 
   systems     System[]
   engagements Engagement[]
@@ -496,6 +501,10 @@ model OrgSettings {
   reportLinks           Boolean  @default(false)
   /// The longest such a link may work, in days.
   reportLinkDays        Int      @default(90)
+  /// Delete this much of an engagement (CLEAN_UPS in core) so many months after its
+  /// report was delivered. 0: never. A customer can have a time of its own.
+  cleanUpMonths         Int      @default(0)
+  cleanUpWhat           String[] @default([])
   /// Everybody who writes findings can connect an app of their own as an agent.
   /// Otherwise only those who manage agents.
   connectApps           Boolean  @default(false)
@@ -542,34 +551,35 @@ model OrgSettings {
 // Systems (the organisation's inventory)
 
 model System {
-  id          String             @id @default(cuid())
+  id             String             @id @default(cuid())
   /// Short uppercase key: PAY, PORTAL.
-  key         String             @unique
-  name        String
-  description String             @default("")
+  key            String             @unique
+  name           String
+  description    String             @default("")
   /// web_app | api | mobile_app | infrastructure | saas | ot | identity | other
-  kind        String             @default("web_app")
+  kind           String             @default("web_app")
   /// critical | high | medium | low
-  criticality String             @default("medium")
+  criticality    String             @default("medium")
   /// Classification label key of the data it holds.
-  dataLabel   String             @default("internal")
-  environment String             @default("production")
-  url         String             @default("")
-  tags        String[]           @default([])
-  fields      Json               @default("{}")
-  archived    Boolean            @default(false)
+  dataLabel      String             @default("internal")
+  environment    String             @default("production")
+  url            String             @default("")
+  tags           String[]           @default([])
+  fields         Json               @default("{}")
+  archived       Boolean            @default(false)
   /// Whose it is (null: the organisation's own).
-  customerId  String?
-  customer    Customer?          @relation(fields: [customerId], references: [id], onDelete: Restrict)
-  createdAt   DateTime           @default(now())
-  updatedAt   DateTime           @updatedAt
-  owners      SystemOwner[]
-  ownerGroups SystemOwnerGroup[]
-  engagements EngagementSystem[]
-  findings    Finding[]
-  inbox       InboxItem[]
-  scopeItems  ScopeItem[]
-  activity    ActivityEvent[]
+  customerId     String?
+  customer       Customer?          @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+  owners         SystemOwner[]
+  ownerGroups    SystemOwnerGroup[]
+  engagements    EngagementSystem[]
+  findings       Finding[]
+  lockedFindings LockedFinding[]
+  inbox          InboxItem[]
+  scopeItems     ScopeItem[]
+  activity       ActivityEvent[]
 
   /// Tested again after so many months; 0: never. Null: as often as the organisation says.
   retestMonths Int?
@@ -607,51 +617,57 @@ model SystemOwnerGroup {
 // Engagements
 
 model Engagement {
-  id              String    @id @default(cuid())
+  id              String       @id @default(cuid())
   /// PT-26-014
-  code            String    @unique
+  code            String       @unique
   title           String
   /// web_app | api | mobile_app | external_network | internal_network | cloud | ot | code_review | red_team | bug_bounty | retest
   type            String
   /// planned | active | reporting | delivered | closed | cancelled
-  status          String    @default("planned")
+  status          String       @default("planned")
   /// One-paragraph description for lists and the overview.
-  summary         String    @default("")
+  summary         String       @default("")
   /// Test window.
   startDate       DateTime?
   endDate         DateTime?
   /// Who it is for (null: the organisation itself). Its systems are theirs too.
   customerId      String?
-  customer        Customer? @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  customer        Customer?    @relation(fields: [customerId], references: [id], onDelete: Restrict)
   /// The consultancy doing the work (null: the security team itself).
   vendorId        String?
-  vendor          Vendor?   @relation(fields: [vendorId], references: [id], onDelete: SetNull)
+  vendor          Vendor?      @relation(fields: [vendorId], references: [id], onDelete: SetNull)
   /// Report presentation.
-  subtitle        String    @default("")
-  versionLabel    String    @default("1.0")
-  label           String    @default("confidential")
-  language        String    @default("en")
+  subtitle        String       @default("")
+  versionLabel    String       @default("1.0")
+  label           String       @default("confidential")
+  language        String       @default("en")
   themeId         String?
-  theme           Theme?    @relation(fields: [themeId], references: [id], onDelete: SetNull)
-  fields          Json      @default("{}")
+  theme           Theme?       @relation(fields: [themeId], references: [id], onDelete: SetNull)
+  fields          Json         @default("{}")
   /// Excluded from the AI assistant regardless of label.
-  aiExcluded      Boolean   @default(false)
+  aiExcluded      Boolean      @default(false)
   /// Plugins never see it.
-  pluginsExcluded Boolean   @default(false)
+  pluginsExcluded Boolean      @default(false)
   /// Its PDFs have a password, where the organisation leaves that to each engagement.
-  pdfProtected    Boolean   @default(false)
+  pdfProtected    Boolean      @default(false)
   pdfPassword     PdfPassword?
   /// Yjs state of the report sections (one fragment per section id).
   reportYjs       Bytes?
   /// What was chosen for the customer letter the last time (letterChoicesSchema).
   letter          Json?
   /// Next finding number.
-  findingSeq      Int       @default(1)
+  findingSeq      Int          @default(1)
   deliveredAt     DateTime?
   closedAt        DateTime?
+  /// "" | locking | locked | unlocking | reading: whether what it holds is locked away
+  /// (src/lock). Nothing in it can be changed while this isn't "".
+  lock            String       @default("")
+  /// Nothing of it is deleted after a time before this date, and why.
+  keepUntil       DateTime?
+  keepReason      String       @default("")
   createdById     String?
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
 
   /// The test before, whose open findings the team looks at first.
   earlierId  String?
@@ -679,6 +695,9 @@ model Engagement {
   retests        Retest[]
   pluginData     PluginStore[]
   pluginRequests PluginRequest[]
+  locked         EngagementLock?
+  lockedFindings LockedFinding[]
+  cleanUp        EngagementCleanUp?
 
   @@index([status])
   @@index([updatedAt])
@@ -741,6 +760,86 @@ model TestRequest {
   @@index([contactId])
   @@index([customerId])
   @@index([systemIds], type: Gin)
+}
+
+/// The encrypted file with everything secret about an engagement, and what tells the
+/// right passphrase from a wrong one. Neither the passphrase nor a key is anywhere.
+model EngagementLock {
+  engagementId String     @id
+  engagement   Engagement @relation(fields: [engagementId], references: [id], onDelete: Cascade)
+  /// What the passphrase is stretched with (scrypt): { salt, N, r, p }.
+  stretch      Json
+  /// Made from the passphrase. It can lock and not unlock.
+  publicKey    String
+  reason       String     @default("")
+  lockedById   String?
+  lockedBy     User?      @relation("LockedBy", fields: [lockedById], references: [id], onDelete: SetNull)
+  /// When the passphrase was made. Without `confirmedAt` nobody has typed it back yet.
+  madeAt       DateTime   @default(now())
+  confirmedAt  DateTime?
+  lockedAt     DateTime?
+  /// The beginning of the file, with its key in a box that only the passphrase opens.
+  header       Bytes?
+  /// The parts of the file (Asset ids), in their order.
+  parts        String[]   @default([])
+  bytes        BigInt     @default(0)
+  /// How much of what is in it (LockedContents in core).
+  contents     Json       @default("{}")
+  /// Opened for reading until then.
+  readUntil    DateTime?
+  openedById   String?
+  /// Why the last attempt didn't work.
+  error        String     @default("")
+}
+
+/// What is still known of a finding whose engagement is locked away: enough to count it
+/// and to say where an old link leads. Never what it is about. It has the finding's id.
+model LockedFinding {
+  id              String     @id
+  engagementId    String
+  engagement      Engagement @relation(fields: [engagementId], references: [id], onDelete: Cascade)
+  number          Int?
+  severity        String
+  state           String
+  status          String?
+  systemId        String?
+  system          System?    @relation(fields: [systemId], references: [id], onDelete: SetNull)
+  releasedAt      DateTime?
+  dueAt           DateTime?
+  resolvedAt      DateTime?
+  statusChangedAt DateTime?
+  createdAt       DateTime
+  /// Who was asked to fix it: people and groups. Their old links say that it is locked away.
+  fixerIds        String[]   @default([])
+  groupIds        String[]   @default([])
+
+  @@index([engagementId])
+  @@index([systemId])
+}
+
+/// What is going to be deleted of an engagement after its time (src/lock/clean-up.ts).
+/// Nothing is deleted that wasn't in here, and announced, for 30 days.
+model EngagementCleanUp {
+  engagementId String     @id
+  engagement   Engagement @relation(fields: [engagementId], references: [id], onDelete: Cascade)
+  /// What was announced and is still to do, as in CLEAN_UPS in core. Empty when nothing is.
+  what         String[]   @default([])
+  dueAt        DateTime?
+  announcedAt  DateTime?
+  remindedAt   DateTime?
+  /// What was done since the last delivery, and when.
+  done         String[]   @default([])
+  doneAt       DateTime?
+  /// Why it can't be done yet.
+  waits        String     @default("")
+
+  @@index([dueAt])
+}
+
+/// Files whose last record is gone, until the storage has let go of them too.
+model RemovedFile {
+  path      String   @id
+  createdAt DateTime @default(now())
 }
 
 model EngagementMember {
@@ -1478,7 +1577,7 @@ model ThemeVersion {
 
 model Asset {
   id           String          @id @default(cuid())
-  /// image | font | logo | pdf | docx | evidence
+  /// image | font | logo | pdf | docx | evidence | locked (a part of an EngagementLock)
   kind         String
   mime         String
   size         Int

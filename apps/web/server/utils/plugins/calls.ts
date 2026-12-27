@@ -1,13 +1,13 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import type { H3Event } from "h3";
-import { AWAY_KEPT_DAYS, AWAY_KIND_KEYS, AWAY_MAX, AWAY_NAME_MAX, ENGAGEMENT_TYPES, NARRATIVE_KEYS, awayProblem, docToMarkdown, findingRef, isPlannerRole, isSeverity, isTesterRole, joinAway, languageSchema, markdownToDoc, type DocNode, type Severity } from "@flawtrail/core";
+import { AWAY_KEPT_DAYS, AWAY_KIND_KEYS, AWAY_MAX, AWAY_NAME_MAX, ENGAGEMENT_TYPES, NARRATIVE_KEYS, awayProblem, docToMarkdown, findingRef, isAway, isPlannerRole, isSeverity, isTesterRole, joinAway, languageSchema, markdownToDoc, type DocNode, type Severity } from "@flawtrail/core";
 import { ImportError, issueFingerprint, issuesToImport } from "@flawtrail/core/imports";
 import { SOURCE, text as textIn } from "@flawtrail/i18n";
 import { OutboundError, queuePluginSchedules, requestOutbound, type Engagement, type Finding, type Prisma } from "@flawtrail/db";
 import { formatKeys, formatProblem, hostAllowed, isPluginMethod, isSecret, inboxInput, MAX_FORMATS, missingPermissions, readFormat, refusedAt, REPORT_VALUE_MAX, secretHosts, triageInput, type AwayRecord, type EngagementDetail, type EngagementSummary, type EvidenceItem, type FindingDetail, type FindingSummary, type InboxReport, type PersonRecord, type PluginMethod, type SystemRecord, type TeamMember, type ToolInput, type ToolLevel, type ToolRequest } from "@flawtrail/plugin-kit";
 import { z } from "zod";
-import type { EngagementAccess, FindingAccess } from "../access";
+import { lockWords, type EngagementAccess, type FindingAccess } from "../access";
 import type { SessionUser } from "../auth";
 import { ownerList, ownersSelect } from "../parties";
 import { webLink } from "../validate";
@@ -64,18 +64,21 @@ const dayOf = (d: Date) => d.toISOString().slice(0, 10);
 
 const drafts = (s: CallScope) => s.plugin.package.manifest.permissions.includes("read:drafts");
 const NOT_EXCLUDED = { pluginsExcluded: false } as const;
+const LOCKED_AWAY = "This engagement is locked away.";
 
 /** The engagement and, for a person, what they may do in it. */
 async function engagementOf(s: CallScope, id: string): Promise<{ engagement: Engagement; access: EngagementAccess | null }> {
   const engagement = await prisma.engagement.findUnique({ where: { id, ...NOT_EXCLUDED } });
   const access = engagement && s.person ? await engagementAccessFor(s.person, engagement) : null;
   if (!engagement || (s.person && !access)) throw new Refusal("not_found", "That engagement doesn't exist, or can't be reached from here.");
+  if (isAway(engagement.lock)) throw new Refusal("conflict", LOCKED_AWAY);
   return { engagement, access };
 }
 
 async function findingOf(s: CallScope, id: string): Promise<{ finding: Finding; access: FindingAccess | null; full: boolean }> {
   const finding = await prisma.finding.findFirst({ where: { id, engagement: NOT_EXCLUDED } });
   const access = finding && s.person ? await findingAccessFor(s.person, finding) : null;
+  if (!finding && (await prisma.lockedFinding.count({ where: { AND: [{ id, engagement: NOT_EXCLUDED }, s.person ? await lockedFindingScope(s.person) : {}, drafts(s) ? {} : { releasedAt: { not: null } }] } }))) throw new Refusal("conflict", LOCKED_AWAY);
   const full = drafts(s) && (!s.person || access?.view === "full");
   if (!finding || (s.person && !access) || (!finding.releasedAt && !full)) throw new Refusal("not_found", "That finding doesn't exist, or can't be reached from here.");
   return { finding, access, full };
@@ -126,7 +129,7 @@ const teamSelect = { orderBy: { addedAt: "asc" }, select: { role: true, user: { 
 const teamOf = (members: Prisma.EngagementMemberGetPayload<typeof teamSelect>[]): TeamMember[] => members.map((m) => ({ id: m.user.id, name: m.user.name, role: m.role }));
 
 /** Flawtrail's own runs have nobody behind them who could change it. */
-const mayManage = (s: CallScope, e: Engagement, role?: string | null) => !!s.person && managesEngagement(s.person, e.status, role);
+const mayManage = (s: CallScope, e: Engagement, role?: string | null) => !e.lock && !!s.person && managesEngagement(s.person, e.status, role);
 
 const forCustomer = { select: { name: true } } as const;
 const engagementSummary = (e: Engagement & { customer: { name: string } | null }): EngagementSummary => ({ id: e.id, code: e.code, title: e.title, type: e.type, status: e.status, customer: e.customer?.name ?? null, startDate: iso(e.startDate), endDate: iso(e.endDate), deliveredAt: iso(e.deliveredAt), updatedAt: e.updatedAt.toISOString(), url: link(`/engagements/${e.id}`) });
@@ -490,6 +493,7 @@ const CALLS: Record<PluginMethod, { input: z.ZodType; work: (s: CallScope, args:
 
   "comments.add": call(z.tuple([id, text(10_000), commentOptions]), async (s, [findingId, body, o]) => {
     const { finding: f, access } = await findingOf(s, findingId);
+    await stillOpen(f.engagementId);
     const visibility = o?.visibility ?? "internal";
     if (s.person?.kind === "agent") {
       await agentEngagement(s.person, f.engagementId, true);
@@ -696,9 +700,16 @@ async function saveComment(s: CallScope, f: Finding, body: string, o: { visibili
 
 const EVIDENCE_ENDINGS: Record<string, string> = { "image/png": ".png", "image/jpeg": ".jpg", "image/gif": ".gif", "image/webp": ".webp" };
 
+/** Its own runs have no access that says so: nothing changes in one that is on its way out, or open for reading. */
+async function stillOpen(engagementId: string) {
+  const e = await prisma.engagement.findUnique({ where: { id: engagementId }, select: { lock: true } });
+  if (e?.lock) throw new Refusal("conflict", lockWords(e.lock)!);
+}
+
 async function remediable(s: CallScope, findingId: string): Promise<Finding> {
   const { finding, access } = await findingOf(s, findingId);
   if (!finding.releasedAt) throw new Refusal("conflict", "The finding isn't released yet.");
+  await stillOpen(finding.engagementId);
   if (access && !access.canRemediate) throw new Refusal("forbidden", "Only the system's owners can change this.");
   return finding;
 }
@@ -706,6 +717,7 @@ async function remediable(s: CallScope, findingId: string): Promise<Finding> {
 async function writable(s: CallScope, engagementId: string) {
   const e = await engagementOf(s, engagementId);
   if (CLOSED.has(e.engagement.status)) throw new Refusal("conflict", "This engagement is closed.");
+  if (e.engagement.lock) throw new Refusal("conflict", lockWords(e.engagement.lock)!);
   if (s.person?.kind === "agent") await agentEngagement(s.person, engagementId, true);
   else if (e.access && !e.access.canWrite) throw new Refusal("forbidden", "Only the engagement's testers can change this.");
   return e;

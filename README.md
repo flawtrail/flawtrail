@@ -271,6 +271,7 @@ that want it in code (see `.env.example`):
 | Microsoft Entra ID, OpenID Connect, and [groups from them](docs/GROUPS.md) | Settings → Sign-in, or `NUXT_OAUTH_*`. Register `<origin>/api/auth/oauth/microsoft` (or `/oidc`) as the redirect URL; the page shows the exact value. |
 | AI provider and privacy | Settings → AI assistant, or `ANTHROPIC_API_KEY`, `OPENAI_*`, `AZURE_OPENAI_*` |
 | Where uploads are kept | In a folder, `UPLOADS_DIR`, unless you choose a bucket with the `S3_` settings ([guide](docs/OPERATIONS.md#where-uploads-are-kept)) |
+| Old engagements: lock them away with a passphrase, and delete evidence after a time | Settings → Old engagements; off unless you turn it on ([guide](docs/OLD-ENGAGEMENTS.md)) |
 | Encrypted backups every night, to a folder or a bucket | `BACKUP_DIR` or the `BACKUP_S3_` settings ([guide](docs/OPERATIONS.md#back-up)); Settings → Backups shows how they went |
 | A second step after the password, for yourself or for everyone | Settings → Your account; Settings → Sign-in |
 | Finding templates, checklists, snippets, search synonyms, report components, custom fields | Library |

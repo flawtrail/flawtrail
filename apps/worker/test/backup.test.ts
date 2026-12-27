@@ -12,7 +12,8 @@ import { answers, inFolder, listBackups, madeAt, newName, pathOf, type Found, ty
 import { readContents, readRows } from "../../../packages/db/src/backup/read";
 import { badUploads, inUse, mustBeAlone, mustBeEmptyOrOurs, mustBeKnown, restoreDatabase, restoreUploads } from "../../../packages/db/src/backup/restore";
 import { places } from "../../../packages/db/src/files/places";
-import { migrate, migrationSql, migrations } from "../../../packages/db/src/setup/migrate";
+import { migrate } from "../../../packages/db/src/setup/migrate";
+import { migrationSql, migrations } from "../../../packages/db/src/setup/migration-files";
 import { MIGRATIONS_TABLE } from "../../../packages/db/src/backup/restore";
 import { lookAfterBackups, runBackup } from "../src/backup";
 import { startS3, type S3 } from "./s3-server";

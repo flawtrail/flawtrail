@@ -4,6 +4,7 @@ import { CHECK_EVERY_MS, reportText } from "@flawtrail/core";
 import { loadTexts } from "@flawtrail/i18n/files";
 import { asking, backupPlan, getPrisma, latestBackups, pruneChecks, queueDeadlines, queueEmailJobs, queuePluginEvents, queuePluginSchedules, queueWebhooks, printSubject, recordCheck, s3Settings, demoOn, demoResetAt, signToken, tidyEmails, tidyPlugins, tidyWordFiles, storeAsset, tidyAway, type Job } from "@flawtrail/db";
 import { startOverWhenDue } from "@flawtrail/db/demo";
+import { lookAfterCleanUps, lookAfterLocks } from "@flawtrail/db/lock";
 import { startTelemetry, stopTelemetry, telemetryWanted, timed, watch } from "@flawtrail/telemetry";
 // A release has one version, and the web app holds it (docs/RELEASING.md).
 import web from "../../web/package.json" with { type: "json" };
@@ -11,6 +12,7 @@ import { backupPause, lookAfterBackups, runBackup } from "./backup";
 import { renderDocx } from "./docx";
 import { checkBrowser, closeBrowser, remoteBrowser, renderPdf } from "./pdf";
 import { checkEmail, emailPause, sendEmails } from "./email";
+import { lockPause, runLock, runUnlock, tell } from "./locks";
 import { log } from "./log";
 import { claimJob, completeJob, failJob, heartbeat, reclaimStaleJobs, releaseJob, type Pause } from "./queue";
 import { pluginPause, startPlugin } from "./plugins";
@@ -75,10 +77,10 @@ type Handler = (job: Job) => Promise<object>;
 const webhooks: Record<string, Handler> = { webhook: (job) => deliverWebhook(prisma, job) };
 const plugins: Record<string, Handler> = { plugin: (job) => startPlugin(ORIGIN, job) };
 const email: Record<string, Handler> = { email: (job) => sendEmails(prisma, job) };
-const LANES: Record<string, Handler>[] = [{ pdf: (job) => runReport(job, "pdf") }, { docx: (job) => runReport(job, "docx") }, { backup: (job) => runBackup(prisma, job) }, webhooks, webhooks, webhooks, plugins, plugins, email, email];
+const LANES: Record<string, Handler>[] = [{ pdf: (job) => runReport(job, "pdf") }, { docx: (job) => runReport(job, "docx") }, { backup: (job) => runBackup(prisma, job) }, { lock: (job) => runLock(prisma, job, { version: web.version }), unlock: (job) => runUnlock(prisma, job) }, webhooks, webhooks, webhooks, plugins, plugins, email, email];
 
 // Job types that wait longer between attempts than the queue's own seconds.
-const PAUSES: Record<string, Pause> = { webhook: webhookPause, plugin: pluginPause, email: emailPause, backup: backupPause };
+const PAUSES: Record<string, Pause> = { webhook: webhookPause, plugin: pluginPause, email: emailPause, backup: backupPause, lock: lockPause, unlock: lockPause };
 
 // Risk acceptances end on their date: the finding opens again and the owner
 // sees it in their list. Safe to run from several workers at once.
@@ -196,6 +198,8 @@ async function start() {
         await tidyAway(prisma);
         await tidyWordFiles();
         await pruneChecks(prisma);
+        // In a demo everything is made up and starts over anyway.
+        if (!demoOn()) for (const event of await lookAfterCleanUps()) await tell(prisma, event);
       }
       if (Date.now() - lastSchedule > 15_000) {
         lastSchedule = Date.now();
@@ -208,6 +212,7 @@ async function start() {
         await recordCheck(prisma, "browser", checkBrowser);
         await checkEmail(prisma);
         await lookAfterBackups(prisma);
+        await lookAfterLocks();
         if (demoOn() && (await startOverWhenDue(prisma))) log.info("the demo has started over");
       }
     } catch (e) {

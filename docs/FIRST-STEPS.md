@@ -183,7 +183,7 @@ is used, if email is on. A link also stops working:
 - while the report is taken back to be worked on, until it is delivered again;
 - when the account of whoever made it is turned off;
 - while links are turned off for the organisation;
-- when the engagement is deleted.
+- when the engagement is deleted or [locked away](OLD-ENGAGEMENTS.md).
 
 Wrong passwords are counted, and stop the link for a while. Links aren't in backups.
 
@@ -196,6 +196,9 @@ owner sees why.
 
 An owner who can't fix something can **accept the risk**, with a reason and an end
 date. After that date the finding is open again.
+
+Years later all of this is still a description of how to get in. [Old engagements](OLD-ENGAGEMENTS.md)
+can be locked away with a passphrase, or lose their evidence after a time.
 
 ## Make the home page yours
 

@@ -19,9 +19,15 @@ const links = (html: string) => [...html.matchAll(/(?:href|src|url\()\s*=?\s*["'
 const visible = (html: string) => html.replace(/<style>[\s\S]*?<\/style>/g, "").replace(/<[^>]+>/g, "");
 
 describe("who can get which emails", () => {
+  it("says after each engagement what is going to be deleted, and when", () => {
+    const mail = composeEmail([item({ kind: "clean_up", place: "NORD-26-001", note: "Evidence will be deleted on 3 March 2027", path: "/engagements/e1" })], look);
+    expect(mail.subject).toBe("1 engagement is old enough to clean up");
+    expect(mail.text).toContain("NORD-26-001: Evidence will be deleted on 3 March 2027");
+  });
+
   it("offers a role only what can wait for it", () => {
     expect(emailKindsFor(role("system_owner"))).toEqual(["released", "assigned", "deadline", "retest_result", "comment", "test_answer", "test_due"]);
-    expect(emailKindsFor(role("consultant"))).toEqual(["retest_request", "changes", "comment"]);
+    expect(emailKindsFor(role("consultant"))).toEqual(["retest_request", "changes", "comment", "clean_up"]);
     expect(emailKindsFor(role("security_lead"))).toContain("inbox");
     expect(emailKindsFor(role("viewer"))).toEqual([]);
     expect(emailKindsFor(role("agent"))).toEqual([]);

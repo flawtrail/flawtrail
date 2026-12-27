@@ -161,10 +161,11 @@ async function save() {
 
     <fieldset v-if="before">
       <legend class="sk-label mb-2">Bring along from {{ before.code }}</legend>
+      <p v-if="before.locked" class="mb-3 text-xs text-muted">It is locked away, so its scope, checklists and findings can't come along. Somebody with its passphrase can open it first.</p>
       <div class="grid gap-x-6 gap-y-3 @xl:grid-cols-2">
         <Checkbox v-if="before.scope.length" v-model="bring.scope" label="Scope" :help="scopeText" />
         <Checkbox v-if="before.checklists.length" v-model="bring.checklists" label="Checklist" :help="checklistText" />
-        <Checkbox v-if="before.open" v-model="bring.findings" label="Open findings" :help="`${before.open}, to look at first`" />
+        <Checkbox v-if="before.open && !before.locked" v-model="bring.findings" label="Open findings" :help="`${before.open}, to look at first`" />
         <Checkbox v-if="before.theme" v-model="bring.theme" label="Report theme" :help="before.theme.name" />
       </div>
     </fieldset>

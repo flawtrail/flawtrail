@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { monthsAfter } from "./months";
 import type { EngagementType, Tone } from "./security";
 
 // Asking for a test: what somebody fills in, where it stands, what the
@@ -209,14 +210,6 @@ export const everyMonths = (n: number): string => (n === 1 ? "Every month" : `Ev
 /** How often a system is tested: its own rhythm, or else the organisation's. 0: nobody is reminded. */
 export const monthsBetween = (own: number | null | undefined, organisation: number | null | undefined): number => own ?? organisation ?? 0;
 
-/** The same day so many months later, or the last one of a month that is shorter. At midnight UTC, like every day. */
-export function monthsAfter(from: Date, months: number): Date {
-  const first = new Date(Date.UTC(from.getUTCFullYear(), from.getUTCMonth() + months, 1));
-  const days = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
-  first.setUTCDate(Math.min(from.getUTCDate(), days));
-  return first;
-}
-
 export interface NextTest {
   /** The day by which it should be tested again. */
   by: Date;
@@ -227,7 +220,7 @@ export interface NextTest {
 /** When a system should be tested again, counted from its last delivered test. Null without one, or without a rhythm. */
 export function nextTest(last: Date | null | undefined, months: number, remindWeeks: number, now = new Date()): NextTest | null {
   if (!last || months <= 0) return null;
-  const by = monthsAfter(last, months);
+  const by = monthsAfter(new Date(Math.floor(last.getTime() / DAY) * DAY), months);
   const left = by.getTime() - now.getTime();
   return { by, state: left + DAY <= 0 ? "late" : left <= remindWeeks * 7 * DAY ? "soon" : "later" };
 }

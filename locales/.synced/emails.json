@@ -15,6 +15,15 @@
   "wasDue": "Was due {{date}}",
   "fixed": "Fixed",
   "notFixed": "Not fixed yet",
+  "cleanUp": {
+    "willGo": "{{what}} will be deleted on {{date}}",
+    "canLock": "You can lock it away now",
+    "evidence": "evidence",
+    "comments": "comments, notes and drafts",
+    "log": "the activity log",
+    "activity": "details in the audit log",
+    "engagement": "the whole engagement"
+  },
   "kinds": {
     "released": {
       "label": "New findings to fix",
@@ -84,6 +93,11 @@
     "backup": {
       "label": "Backups that fail or miss files",
       "heading": "Something is wrong with the last backup"
+    },
+    "clean_up": {
+      "label": "Data that is going to be deleted",
+      "heading_one": "{{count}} engagement is old enough to clean up",
+      "heading_other": "{{count}} engagements are old enough to clean up"
     }
   },
   "test": {

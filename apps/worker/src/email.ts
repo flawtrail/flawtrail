@@ -1,5 +1,5 @@
-import { askTitle, composeEmail, findingRef, formatDocDate, isEmailKind, isSeverity, type EmailItem, type EmailKind } from "@flawtrail/core";
-import { SOURCE, text } from "@flawtrail/i18n";
+import { CLEAN_UP_KEYS, askTitle, composeEmail, findingRef, formatDocDate, isEmailKind, isSeverity, type EmailItem, type EmailKind } from "@flawtrail/core";
+import { SOURCE, localeOf, text } from "@flawtrail/i18n";
 import { CheckError, EMAIL_PAUSES, MailError, access, asking, canGetEmail, emailLook, emailProblem, latestBackups, openMail, recordCheck, type Email, type Job, type Prisma, type PrismaClient } from "@flawtrail/db";
 import { log } from "./log";
 import type { Pause } from "./queue";
@@ -122,6 +122,7 @@ export async function whatWaits(prisma: PrismaClient, person: Person, rows: Emai
       else if (kind === "link_opened") item = await linkItem(prisma, viewer, data.link);
       else if (kind === "test_asked" || kind === "test_answer") item = await askItem(prisma, viewer, kind, data);
       else if (kind === "test_due") item = await dueItem(prisma, viewer, data.system, row.engagementId);
+      else if (kind === "clean_up") item = await cleanUpItem(prisma, viewer, row.engagementId, language);
       else {
         const s = row.findingId ? await see(row.findingId) : null;
         if (s && stillWaits(kind, s, person.id, data.due) && (kind !== "comment" || (await mayReadThread(prisma, data.thread, s)))) item = findingItem(kind, s, details, language);
@@ -160,6 +161,7 @@ function stillWaits(kind: EmailKind, { finding: f, may }: Seen, userId: string, 
     case "test_asked":
     case "test_answer":
     case "test_due":
+    case "clean_up":
       return false;
   }
 }
@@ -232,6 +234,21 @@ async function dueItem(prisma: PrismaClient, viewer: access.Viewer, id: string |
   if (!asking.isTimeAgain(rhythm) || rhythm!.last!.id !== last) return null;
   const may = (await prisma.system.count({ where: { AND: [{ id: s.id }, asking.askScope(viewer, org)] } })) > 0;
   return { kind: "test_due", place: s.name, path: may ? `/ask?again=${last}&system=${s.id}` : `/systems/${s.id}`, allPath: "/systems" };
+}
+
+/** Only while it is still going to happen, and where it can be stopped. */
+async function cleanUpItem(prisma: PrismaClient, viewer: access.Viewer, id: string | null, language: string): Promise<EmailItem | null> {
+  const engagement = id ? await prisma.engagement.findUnique({ where: { id }, include: { cleanUp: true } }) : null;
+  if (!engagement?.cleanUp) return null;
+  const { cleanUp, ...e } = engagement;
+  const lead = (await access.engagementAccessFor(prisma, viewer, e))?.role === "lead";
+  if (!lead && !viewer.permissions.includes("settings.manage")) return null;
+  const goes = CLEAN_UP_KEYS.flatMap((k) => (k !== "remind" && cleanUp.what.includes(k) ? [text(language, `emails.cleanUp.${k}`)] : []));
+  const what = new Intl.ListFormat(localeOf(language)).format(goes);
+  const note = cleanUp.dueAt && goes.length ? text(language, "emails.cleanUp.willGo", { what: what.charAt(0).toUpperCase() + what.slice(1), date: formatDocDate(cleanUp.dueAt, language) }) : cleanUp.done.includes("remind") && !e.lock ? text(language, "emails.cleanUp.canLock") : null;
+  if (!note) return null;
+  const all = "/settings/old-engagements";
+  return { kind: "clean_up", place: e.code, note, path: lead ? `/engagements/${e.id}` : `${all}#${e.id}`, allPath: all };
 }
 
 /** Only while it is so: the next one may have worked. */

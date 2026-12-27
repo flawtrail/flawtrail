@@ -231,6 +231,7 @@ const window_ = (e: { startDate: string | null; endDate: string | null }) => {
                 </span>
                 <span class="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
                   <EngagementStatusBadge :status="e.status" size="xs" />
+                  <LockedMark v-if="e.locked" />
                   <span>{{ engagementTypeMeta(e.type).label }}</span>
                   <span>{{ window_(e) }}</span>
                   <span v-if="e.deliveredAt">Delivered {{ formatDate(e.deliveredAt, { day: "numeric", month: "short", year: "numeric" }) }}</span>

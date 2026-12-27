@@ -8,7 +8,7 @@ defineProps<{ label: string; value: string; whole?: boolean }>();
 <template>
   <Field :label="label">
     <div class="flex gap-2">
-      <code :class="['sk-input min-w-0 flex-1 select-all font-mono text-ink', whole ? 'flex items-center text-sm' : 'truncate text-xs leading-[2.125rem]']">{{ value }}</code>
+      <code :class="['sk-input min-w-0 flex-1 select-all font-mono text-ink', whole ? 'flex h-auto items-center py-1.5 text-sm' : 'truncate text-xs leading-[2.125rem]']">{{ value }}</code>
       <Button variant="secondary" icon="copy" :aria-label="`Copy: ${label}`" @click="copyText(value)">Copy</Button>
     </div>
   </Field>

@@ -1,5 +1,5 @@
 import type { InjectionKey, Ref } from "vue";
-import type { AskAnswer, PdfPasswordMode, SeverityCounts } from "@flawtrail/core";
+import type { AskAnswer, CleanUp, LockState, LockedContents, PdfPasswordMode, SeverityCounts } from "@flawtrail/core";
 import type { Party } from "~/utils/parties";
 
 // The engagement a workspace page belongs to. The shell (pages/engagements/[id].vue)
@@ -55,9 +55,31 @@ export interface EngagementDetail {
     answers: AskAnswer[];
     messages: { id: string; from: "team" | "asker"; text: string; at: string }[];
   } | null;
-  lastTime: { id: string | null; code: string; deliveredAt: string | null; findings: { id: string; ref: string | null; title: string; severity: string; status: string | null; system: { key: string; name: string } | null }[]; more: number } | null;
+  lastTime: { id: string | null; code: string; deliveredAt: string | null; locked: boolean; findings: { id: string; ref: string | null; title: string; severity: string; status: string | null; system: { key: string; name: string } | null }[]; more: number } | null;
   /** Once it is delivered: whether its systems can be tested again from here, and those it is time for. */
   again: { may: boolean; due: { name: string; by: string; state: "soon" | "late" }[] } | null;
+  /** Locked away, open for reading or on its way. `away`: nothing in it can be read now. */
+  lock: {
+    state: LockState;
+    away: boolean;
+    canLock: boolean;
+    canUnlock: boolean;
+    at: string | null;
+    by: { id: string; name: string } | null;
+    reason: string;
+    readUntil: string | null;
+    error: string;
+    contents: LockedContents | null;
+    bytes: number;
+  };
+  /** What is deleted of it after a time. Null when nothing ever was, is or will be. */
+  cleanUp: {
+    next: { what: CleanUp[]; dueAt: string; announced: boolean; waits: string } | null;
+    done: { what: string[]; at: string } | null;
+    keepUntil: string | null;
+    keepReason: string;
+    canKeep: boolean;
+  } | null;
   access: { view: "full" | "released"; role: string | null; canWrite: boolean; canReview: boolean; canManage: boolean; canDeliver: boolean; canShare: boolean; canImport: boolean };
 }
 

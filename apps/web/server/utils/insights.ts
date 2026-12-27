@@ -20,6 +20,10 @@ import type { SessionUser } from "./auth";
 // the findings the person may see (findingScope), so a viewer with
 // systems.view_all sees the whole organisation and nobody sees drafts of
 // engagements they're not on.
+//
+// Of a finding that is locked away its severity and dates are still there (LockedFinding).
+// So what was found, what was fixed and how fast doesn't change when an engagement is locked.
+// It isn't open or overdue any more, and no risk of a system: nobody can work on it.
 
 export const INSIGHTS_RANGES = ["30d", "90d", "12m", "all"] as const;
 export type InsightsRange = (typeof INSIGHTS_RANGES)[number];
@@ -30,7 +34,7 @@ export const OPEN_REMEDIATION = REMEDIATION_STATUSES.filter((s) => !isClosed(s))
 /** Weight of an open finding when ranking systems by risk. */
 export const RISK_WEIGHT: Record<Severity, number> = { critical: 10, high: 5, medium: 2, low: 1, info: 0 };
 
-export async function rangeBounds(range: InsightsRange, scope: Prisma.FindingWhereInput): Promise<{ since: Date; unit: "week" | "month" }> {
+export async function rangeBounds(range: InsightsRange, scope: Prisma.FindingWhereInput, locked: Prisma.LockedFindingWhereInput = {}): Promise<{ since: Date; unit: "week" | "month" }> {
   const now = Date.now();
   if (range === "30d") return { since: new Date(now - 30 * DAY), unit: "week" };
   if (range === "90d") return { since: new Date(now - 90 * DAY), unit: "week" };
@@ -38,8 +42,12 @@ export async function rangeBounds(range: InsightsRange, scope: Prisma.FindingWhe
     const d = new Date();
     return { since: new Date(Date.UTC(d.getUTCFullYear() - 1, d.getUTCMonth() + 1, 1)), unit: "month" };
   }
-  const first = await prisma.finding.findFirst({ where: { AND: [scope, { releasedAt: { not: null } }] }, orderBy: { releasedAt: "asc" }, select: { releasedAt: true } });
-  const f = first?.releasedAt ?? new Date();
+  const earliest = { orderBy: { releasedAt: "asc" }, select: { releasedAt: true } } as const;
+  const firsts = await Promise.all([
+    prisma.finding.findFirst({ where: { AND: [scope, { releasedAt: { not: null } }] }, ...earliest }),
+    prisma.lockedFinding.findFirst({ where: { AND: [locked, { releasedAt: { not: null } }] }, ...earliest }),
+  ]);
+  const f = new Date(Math.min(now, ...firsts.flatMap((x) => (x?.releasedAt ? [x.releasedAt.getTime()] : []))));
   return { since: new Date(Date.UTC(f.getUTCFullYear(), f.getUTCMonth(), 1)), unit: "month" };
 }
 
@@ -121,35 +129,47 @@ export async function rankSystems(where: Prisma.FindingWhereInput, by: "risk" | 
   return ranked.map(({ id, ...r }) => ({ system: id ? (byId.get(id) ?? { id, key: "", name: "Unknown system", criticality: "medium" }) : null, ...r }));
 }
 
+const DATES = { severity: true, releasedAt: true, resolvedAt: true } as const;
+
+/** Findings released since then, those that are locked away among them. */
+export async function releasedSince(since: Date, seen: Prisma.FindingWhereInput, locked: Prisma.LockedFindingWhereInput) {
+  const when = { releasedAt: { gte: since } };
+  return (await Promise.all([prisma.finding.findMany({ where: { AND: [seen, when] }, select: DATES }), prisma.lockedFinding.findMany({ where: { AND: [locked, when] }, select: DATES })])).flat();
+}
+
+/** Findings fixed since then, those that are locked away among them. */
+export async function fixedSince(since: Date, seen: Prisma.FindingWhereInput, locked: Prisma.LockedFindingWhereInput) {
+  const when = { releasedAt: { not: null }, status: "resolved", resolvedAt: { gte: since } };
+  return (await Promise.all([prisma.finding.findMany({ where: { AND: [seen, when] }, select: DATES }), prisma.lockedFinding.findMany({ where: { AND: [locked, when] }, select: DATES })])).flat();
+}
+
 export async function computeInsights(user: SessionUser, range: InsightsRange, customer?: string) {
   const only = customer ? ofCustomer(customer) : null;
   const scope: Prisma.FindingWhereInput = only ? { AND: [await findingScope(user), { engagement: only }] } : await findingScope(user);
+  const locked: Prisma.LockedFindingWhereInput = { AND: [await lockedFindingScope(user), only ? { engagement: only } : {}] };
   const now = new Date();
-  const { since, unit } = await rangeBounds(range, scope);
+  const { since, unit } = await rangeBounds(range, scope, locked);
   const released: Prisma.FindingWhereInput = { AND: [scope, { releasedAt: { not: null } }] };
   const openWhere: Prisma.FindingWhereInput = { AND: [released, { status: { in: OPEN_REMEDIATION } }] };
   const soon = new Date(now.getTime() + 30 * DAY);
 
-  const [open, overdue, topSystems, foundRows, resolvedRows, slaRows, riskActive, riskExpiring, engagements, sources, retests, retestsPending] = await Promise.all([
+  // The clock stopped, or ran out, in the range.
+  const decided = {
+    dueAt: { not: null },
+    NOT: { status: "false_positive" },
+    OR: [{ resolvedAt: { gte: since } }, { statusChangedAt: { gte: since }, status: { in: ["risk_accepted"] } }, { dueAt: { gte: since, lte: now } }],
+  };
+  const forSla = { severity: true, status: true, dueAt: true, resolvedAt: true, statusChangedAt: true } as const;
+
+  const [open, overdue, topSystems, foundRows, resolvedRows, slaRows, slaLocked, riskActive, riskExpiring, engagements, sources, retests, retestsPending] = await Promise.all([
     prisma.finding.groupBy({ by: ["severity"], where: openWhere, _count: { _all: true } }),
     prisma.finding.groupBy({ by: ["severity"], where: { AND: [openWhere, { dueAt: { lt: now } }] }, _count: { _all: true } }),
     rankSystems(openWhere, "risk", 10),
-    prisma.finding.findMany({ where: { AND: [released, { releasedAt: { gte: since } }] }, select: { severity: true, releasedAt: true } }),
-    prisma.finding.findMany({
-      where: { AND: [released, { status: "resolved" }, { resolvedAt: { gte: since } }] },
-      select: { severity: true, releasedAt: true, resolvedAt: true },
-    }),
-    prisma.finding.findMany({
-      where: {
-        AND: [
-          released,
-          { dueAt: { not: null } },
-          { NOT: { status: "false_positive" } },
-          { OR: [{ resolvedAt: { gte: since } }, { statusChangedAt: { gte: since }, status: { in: ["risk_accepted"] } }, { dueAt: { gte: since, lte: now } }] },
-        ],
-      },
-      select: { severity: true, status: true, dueAt: true, resolvedAt: true, statusChangedAt: true },
-    }),
+    releasedSince(since, scope, locked),
+    fixedSince(since, scope, locked),
+    prisma.finding.findMany({ where: { AND: [released, decided] }, select: forSla }),
+    // Those that were still open when they were locked away aren't late: nobody can fix them.
+    prisma.lockedFinding.findMany({ where: { AND: [locked, { releasedAt: { not: null }, status: { notIn: OPEN_REMEDIATION } }, decided] }, select: forSla }),
     prisma.finding.count({ where: { AND: [released, { status: "risk_accepted" }, { OR: [{ riskUntil: null }, { riskUntil: { gt: now } }] }] } }),
     prisma.finding.findMany({
       where: { AND: [released, { status: "risk_accepted" }, { riskUntil: { gt: now, lte: soon } }] },
@@ -166,7 +186,7 @@ export async function computeInsights(user: SessionUser, range: InsightsRange, c
   // SLA compliance: of the findings whose clock stopped or ran out in the
   // range, the share closed by their due date.
   const sla = Object.fromEntries(SEVERITIES.map((s) => [s, { met: 0, missed: 0, rate: null as number | null }])) as Record<Severity, { met: number; missed: number; rate: number | null }>;
-  for (const f of slaRows) {
+  for (const f of [...slaRows, ...slaLocked]) {
     if (!isSeverity(f.severity) || !f.dueAt) continue;
     const c = closedAt(f);
     const inRange = (c && c >= since) || (f.dueAt >= since && f.dueAt <= now);

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ENGAGEMENT_TYPES, ENGAGEMENT_TYPE_META, MEMBER_ROLES, MEMBER_ROLE_META, type MemberRole } from "@flawtrail/core";
+import { cleanUpWords, ENGAGEMENT_TYPES, ENGAGEMENT_TYPE_META, MEMBER_ROLES, MEMBER_ROLE_META, type MemberRole } from "@flawtrail/core";
 import { Button, DatePicker, Dialog, Icon, Select, Switch, TextField } from "@flawtrail/ui";
 import type { TeamRow } from "~/components/engagement/EngTeamEditor.vue";
 
@@ -139,6 +139,14 @@ async function saveTeam() {
   }
 }
 
+// ── Old engagements ──
+const locking = ref(false);
+const keeping = ref(false);
+const longDay = (iso: string) => formatDate(iso, { day: "numeric", month: "long", year: "numeric" });
+const cleanUp = computed(() => e.value.cleanUp);
+const gone = computed(() => cleanUpWords((cleanUp.value?.done?.what ?? []).filter((w) => w !== "remind")).toLowerCase());
+const kept = computed(() => (cleanUp.value?.keepUntil && daysFrom(cleanUp.value.keepUntil) >= 0 ? cleanUp.value.keepUntil : null));
+
 // ── Delete ──
 const deleteOpen = ref(false);
 const confirmCode = ref("");
@@ -159,7 +167,7 @@ async function destroy() {
 
 <template>
   <PageBody width="lg">
-    <p v-if="!canEdit" class="mb-6 flex items-center gap-2 rounded-md bg-sunken px-3 py-2 text-sm text-muted">
+    <p v-if="!canEdit && !e.lock.state" class="mb-6 flex items-center gap-2 rounded-md bg-sunken px-3 py-2 text-sm text-muted">
       <Icon name="lock" :size="14" />Only the engagement lead or a security lead can change these settings.
     </p>
 
@@ -226,6 +234,21 @@ async function destroy() {
     </SettingsSection>
 
     <EngPdfPassword v-if="e.pdf.mode !== 'never' && !me?.demo" :engagement="e" :can-edit="canEdit" @changed="refresh" />
+
+    <SettingsSection v-if="e.lock.canLock || cleanUp" title="When it is old" description="The report is delivered, and everything that was found is still in here.">
+      <div v-if="e.lock.canLock">
+        <p class="mb-3 text-sm text-ink-2">Lock it away: everything secret becomes one encrypted file, and only a passphrase opens it again.</p>
+        <Button variant="secondary" icon="lock-keyhole" @click="locking = true">Lock away…</Button>
+      </div>
+      <div v-if="cleanUp" class="text-sm text-ink-2" :class="e.lock.canLock && 'border-t border-line pt-4'">
+        <p v-if="cleanUp.next">{{ cleanUpSentence(cleanUp.next, e.deliveredAt) }}</p>
+        <p v-if="cleanUp.done && gone" class="mt-1">Deleted already, on {{ longDay(cleanUp.done.at) }}: {{ gone }}.</p>
+        <p v-if="kept" class="mt-1 [overflow-wrap:anywhere]">Kept until {{ longDay(kept) }}: {{ cleanUp.keepReason }}</p>
+        <Button v-if="cleanUp.canKeep && (cleanUp.next || kept)" variant="secondary" size="sm" class="mt-3" @click="keeping = true">{{ kept ? "Change that" : "Keep it longer" }}</Button>
+      </div>
+    </SettingsSection>
+    <EngLockDialog v-model:open="locking" :engagement="e" @locked="refresh()" />
+    <EngKeepDialog v-model:open="keeping" :engagement="{ id: e.id, code: e.code, keepUntil: cleanUp?.keepUntil ?? null, keepReason: cleanUp?.keepReason ?? '' }" @saved="refresh()" />
 
     <SettingsSection v-if="canEdit" title="Delete engagement" description="For mistakes only. An engagement whose findings were released can't be deleted: close or cancel it instead.">
       <div>

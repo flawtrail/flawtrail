@@ -15,7 +15,7 @@ const plain = (password: string) => password.toLowerCase().replace(/[^a-z0-9]/g,
 
 export const linkRules = (org: Pick<OrgSettings, "reportLinks" | "reportLinkDays">): ReportLinkRules => ({ on: org.reportLinks, days: org.reportLinkDays });
 
-export const LINK_FACTS = { createdBy: { select: { name: true, isActive: true } }, version: { select: { number: true, versionLabel: true, engagementId: true, engagement: { select: { code: true, status: true } }, pdfAsset: { select: { path: true, originalName: true } } } } } satisfies Prisma.ReportLinkInclude;
+export const LINK_FACTS = { createdBy: { select: { name: true, isActive: true } }, version: { select: { number: true, versionLabel: true, engagementId: true, engagement: { select: { code: true, status: true, lock: true } }, pdfAsset: { select: { path: true, originalName: true } } } } } satisfies Prisma.ReportLinkInclude;
 export type LinkRow = Prisma.ReportLinkGetPayload<{ include: typeof LINK_FACTS }>;
 const factsOf = (l: LinkRow): ReportLinkFacts => ({ createdAt: l.createdAt, expiresAt: l.expiresAt, endedAt: l.endedAt, status: l.version.engagement.status, makerActive: !!l.createdBy?.isActive });
 
@@ -24,6 +24,7 @@ export async function requireLinks(event: H3Event, id: string) {
   const a = await requireEngagement(event, id, "full");
   const org = await orgSettings();
   if (!org.reportLinks) throw createError({ statusCode: 404, statusMessage: "Sharing reports by link is turned off in Settings." });
+  if (a.engagement.lock) deny(lockWords(a.engagement.lock)!);
   if (!a.canSendLetter) deny("Only the engagement lead or reviewer with delivery rights can share the report by link.");
   return { ...a, org };
 }
@@ -53,7 +54,7 @@ export async function newLinkSecrets() {
 /** The link behind an address, when it works right now. */
 export async function workingLink(token: string): Promise<LinkRow | null> {
   const [org, link] = await Promise.all([orgSettings(), prisma.reportLink.findUnique({ where: { tokenHash: hashOf(token) }, include: LINK_FACTS })]);
-  return link && reportLinkState(factsOf(link), linkRules(org)) === "open" ? link : null;
+  return link && !link.version.engagement.lock && reportLinkState(factsOf(link), linkRules(org)) === "open" ? link : null;
 }
 
 /** The same for one that has ended and one that never was. */

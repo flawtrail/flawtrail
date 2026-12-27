@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Avatar, Button, Dialog, Icon, Menu, toast, type MenuEntry } from "@flawtrail/ui";
-import type { SeverityCounts } from "@flawtrail/core";
+import { cleanUpWords, type SeverityCounts } from "@flawtrail/core";
 
 // One customer: its engagements and systems, who can sign in from there, and
 // which colleagues work for it.
@@ -12,12 +12,14 @@ const id = computed(() => String(route.params.id));
 interface Person { id: string; name: string; title: string; role: string }
 interface Customer {
   id: string; key: string; name: string; contactName: string; contactEmail: string; notes: string; archived: boolean;
+  /** Null: the organisation's own time counts. */
+  cleanUpMonths: number | null; cleanUpWhat: string[]; cleanUpElsewhere: { months: number; what: string[] };
   theme: { id: string; name: string } | null;
   people: (Person & { isActive: boolean })[];
   staff: Person[];
   access: { canManage: boolean; canPlan: boolean; canAddSystems: boolean; canManagePeople: boolean; canDelete: boolean };
 }
-interface Engagement { id: string; code: string; title: string; type: string; status: string; startDate: string | null; endDate: string | null; deliveredAt: string | null; findings: { severity: SeverityCounts; total: number } }
+interface Engagement { id: string; code: string; title: string; type: string; status: string; startDate: string | null; endDate: string | null; deliveredAt: string | null; locked: boolean; findings: { severity: SeverityCounts; total: number } }
 interface System { id: string; key: string; name: string; kind: string; risk: { open: SeverityCounts; overdue: number } }
 const [{ data, error, refresh }, { data: engagements, refresh: refreshEngagements }, { data: systems, refresh: refreshSystems }] = await Promise.all([
   useFetch<Customer>(() => `/api/customers/${id.value}`, { key: `customer-${id.value}` }),
@@ -27,7 +29,7 @@ const [{ data, error, refresh }, { data: engagements, refresh: refreshEngagement
 if (error.value) throw createError({ statusCode: error.value.statusCode ?? 404, statusMessage: error.value.statusMessage ?? "That customer doesn't exist." });
 const c = computed(() => data.value!);
 useHead(() => ({ title: c.value?.name ?? "Customer" }));
-const { refresh: refreshMe } = useMe();
+const { me, refresh: refreshMe } = useMe();
 const { load } = useWorkspace();
 const again = () => Promise.all([refresh(), refreshEngagements(), refreshSystems()]);
 
@@ -36,6 +38,13 @@ const moving = ref(false);
 const planning = ref(false);
 const adding = ref(false);
 const deleting = ref(false);
+const timing = ref(false);
+/** What is deleted of its old engagements, and after how long. */
+const cleanUp = computed(() => {
+  const { cleanUpMonths, cleanUpWhat, cleanUpElsewhere: org } = c.value;
+  const [months, what] = cleanUpMonths === null ? [org.months, org.what] : [cleanUpMonths, cleanUpWhat];
+  return `${months ? `${plural(months, "month")} after delivery: ${cleanUpWords(what).toLowerCase()}.` : "Nothing is deleted because of its age."}${cleanUpMonths === null && org.months ? " As for every customer." : ""}`;
+});
 
 async function archive(value: boolean) {
   await api(`/api/customers/${id.value}`, { method: "PATCH", body: { archived: value } });
@@ -106,6 +115,7 @@ const when = (e: Engagement) => {
                   <span class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
                     <RefTag :value="e.code" muted />
                     <EngagementStatusBadge :status="e.status" size="xs" />
+                    <LockedMark v-if="e.locked" />
                     <span>{{ when(e) }}</span>
                   </span>
                 </span>
@@ -167,6 +177,14 @@ const when = (e: Engagement) => {
           </template>
         </section>
 
+        <section v-if="c.access.canManage && !me?.demo" aria-labelledby="h-old">
+          <div class="mb-2 flex items-baseline justify-between">
+            <h2 id="h-old" class="text-sm font-semibold text-ink">Old engagements</h2>
+            <button type="button" class="shrink-0 text-xs text-muted hover:text-ink" @click="timing = true">Change</button>
+          </div>
+          <p class="text-sm text-muted">{{ cleanUp }}</p>
+        </section>
+
         <section aria-labelledby="h-staff">
           <h2 id="h-staff" class="mb-2 text-sm font-semibold text-ink">Works for {{ c.name }}</h2>
           <ul v-if="c.staff.length" class="mb-3 flex flex-col gap-3">
@@ -186,6 +204,7 @@ const when = (e: Engagement) => {
     </div>
 
     <CustomerFormDialog v-model:open="editing" :customer="c" @saved="refresh()" />
+    <CustomerCleanUpDialog v-model:open="timing" :customer="c" @saved="refresh()" />
     <CustomerMoveDialog v-model:open="moving" :to="c.id" @moved="again()" />
     <EngNewEngagementDialog v-if="c.access.canPlan" v-model:open="planning" :customer="c.id" />
     <SystemFormDialog v-if="c.access.canAddSystems" v-model:open="adding" :customer="c.id" @saved="refreshSystems()" />

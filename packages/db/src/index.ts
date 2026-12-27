@@ -26,3 +26,7 @@ export { EMAIL_PAUSES, canGetEmail, emailLook, queueEmails, queueDeadlines, queu
 export { MailError, emailProblem, openMail, type MailConnection, type MailSettings } from "./smtp";
 export { PLUGIN_PAUSES, queuePluginEvents, queuePluginSchedules, tidyPlugins, type PluginJob, type PluginEventInput } from "./plugins";
 export { tidyAway } from "./away";
+// What people do with a locked engagement. The work itself is the worker's: @flawtrail/db/lock.
+export { LockError } from "./lock/error";
+export { askToUnlock, confirmLock, lockAgain, newLock } from "./lock/door";
+export { cleanUpSelect, cleanUpSettings, comingUp, forgetAnnounced, wantedFor, type ComingUp } from "./lock/coming-up";

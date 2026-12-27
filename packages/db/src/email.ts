@@ -36,6 +36,7 @@ const EVENTS: Partial<Record<ActivityAction, EmailKind>> = {
   reported_finding: "inbox",
   backup_failed: "backup",
   backup_incomplete: "backup",
+  announced_clean_up: "clean_up",
 };
 
 /** What an email needs to know of the installation. */
@@ -79,7 +80,7 @@ export async function queueEmails(prisma: PrismaClient, event: Event): Promise<v
     const org = await prisma.orgSettings.findUnique({ where: { id: "org" }, select: { emailEnabled: true } });
     if (!org?.emailEnabled) return;
 
-    const about: About | null = kind === "backup" ? { who: {}, row: {} } : kind === "inbox" ? await aboutReport(prisma, event) : kind === "link_opened" ? await aboutLink(prisma, event) : kind === "test_asked" || kind === "test_answer" ? await aboutAsk(prisma, kind, event) : await aboutFinding(prisma, kind, event);
+    const about: About | null = kind === "backup" ? { who: {}, row: {} } : kind === "inbox" ? await aboutReport(prisma, event) : kind === "link_opened" ? await aboutLink(prisma, event) : kind === "test_asked" || kind === "test_answer" ? await aboutAsk(prisma, kind, event) : kind === "clean_up" ? await aboutCleanUp(prisma, event) : await aboutFinding(prisma, kind, event);
     if (!about) return;
     const able = async (who: Prisma.UserWhereInput) => {
       const people = await prisma.user.findMany({
@@ -130,6 +131,13 @@ async function aboutAsk(prisma: PrismaClient, kind: EmailKind, event: Event): Pr
   if (kind === "test_answer") return { ...about, who: event.action === "planned_test_request" ? { id: { in: ids([r.askedById, r.contactId]) } } : person(r.askedById) };
   const asker = event.action === "answered_back" ? (r.messages as unknown as AskMessage[]).findLast((m) => m.from === "team")?.userId : null;
   return asker ? { ...about, who: person(asker), otherwise: {} } : { ...about, who: {} };
+}
+
+/** The lead, and the administrators: they set the time, and can keep an engagement longer. */
+async function aboutCleanUp(prisma: PrismaClient, event: Event): Promise<About | null> {
+  const e = event.entityId ? await prisma.engagement.findUnique({ where: { id: event.entityId }, select: { id: true, customerId: true } }) : null;
+  if (!e) return null;
+  return { who: { OR: [onTeam(e.id, ["lead"]), { role: { permissions: { has: "settings.manage" } } }] }, customerId: e.customerId, row: { engagementId: e.id } };
 }
 
 async function aboutFinding(prisma: PrismaClient, kind: EmailKind, event: Event): Promise<About | null> {

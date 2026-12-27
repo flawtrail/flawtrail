@@ -1,11 +1,11 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Client } from "pg";
 import { directUrl } from "../client";
 import { SetupError } from "./error";
+import { migrationSql } from "./migration-files";
 
 // Brings the database to the schema of this version with the migrations in
 // prisma/migrations. They only run forwards, and each one once. Each is one
@@ -13,7 +13,6 @@ import { SetupError } from "./error";
 // fails leaves nothing behind.
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
-const folder = join(root, "prisma/migrations");
 const cli = join(dirname(createRequire(import.meta.url).resolve("prisma/package.json")), "build/index.js");
 
 function prismaCli(...args: string[]): { code: number; output: string } {
@@ -21,15 +20,6 @@ function prismaCli(...args: string[]): { code: number; output: string } {
   const output = `${r.stdout ?? ""}${r.stderr ?? ""}`.replace(/^(?:Loaded Prisma config|Prisma schema loaded) from .*\n?/gm, "").trim();
   return { code: r.status ?? 1, output };
 }
-
-const sqlOf = (name: string) => join(folder, name, "migration.sql");
-/** Without its own BEGIN and COMMIT, to be part of another transaction. */
-export const migrationSql = (name: string): string => readFileSync(sqlOf(name), "utf8").replace(/^\s*(?:BEGIN|COMMIT);\s*$/gm, "");
-export const migrations = (): string[] =>
-  readdirSync(folder, { withFileTypes: true })
-    .filter((d) => d.isDirectory() && existsSync(sqlOf(d.name)))
-    .map((d) => d.name)
-    .sort();
 
 export async function migrate(): Promise<void> {
   const db = new Client({ connectionString: directUrl(), connectionTimeoutMillis: 5000 });

@@ -21,13 +21,14 @@ export default defineEventHandler(async (event) => {
   const e = await prisma.engagement.findUnique({ where: { id } });
   const access = e ? await engagementAccessFor(user, e) : null;
   if (!e || !access || access.view !== "full") notFound("That engagement");
+  if (e.lock) deny(lockWords(e.lock)!);
   // Closed engagements can only be reopened by security leads.
   if (!(access.canManage || (managesAll(user) && (e.status === "closed" || e.status === "cancelled")))) deny("Only the engagement lead or a security lead can change this.");
   if (!MOVES[e.status]?.includes(status)) {
     throw createError({ statusCode: 409, statusMessage: `A ${ENGAGEMENT_STATUS_META[e.status as EngagementStatus]?.label.toLowerCase() ?? e.status} engagement can't move to ${ENGAGEMENT_STATUS_META[status].label.toLowerCase()}.` });
   }
   if (status === "delivered" && !e.deliveredAt) throw createError({ statusCode: 409, statusMessage: "Deliver the report to mark the engagement delivered." });
-  const { count } = await prisma.engagement.updateMany({ where: { id, status: e.status }, data: { status, closedAt: status === "closed" ? new Date() : status === "delivered" ? null : e.closedAt } });
+  const { count } = await prisma.engagement.updateMany({ where: { id, status: e.status, lock: "" }, data: { status, closedAt: status === "closed" ? new Date() : status === "delivered" ? null : e.closedAt } });
   if (!count) throw createError({ statusCode: 409, statusMessage: "Somebody else moved it at the same moment. Look at it again." });
   // Nobody goes on writing in one that is closed.
   await collabRooms.recheck();

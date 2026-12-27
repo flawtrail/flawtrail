@@ -94,6 +94,12 @@ export const EMAIL_KINDS = {
     help: "Something of what is here now is in one place only.",
     need: "settings.manage",
   }),
+  clean_up: kind({
+    label: "Data that is going to be deleted",
+    help: "An engagement you lead has reached the age at which your organisation deletes parts of it, and once more a week before. Administrators get it for every engagement.",
+    need: "findings.write",
+    or: "settings.manage",
+  }),
 } as const satisfies Record<string, EmailKindMeta>;
 
 export type EmailKind = keyof typeof EMAIL_KINDS;
@@ -134,6 +140,8 @@ export interface EmailItem {
   /** Where to look at this one, and at everything of this kind in the same place. */
   path: string;
   allPath: string;
+  /** What to say after the place, rather than how many. */
+  note?: string;
   /** Only when the organisation lets emails name findings. */
   finding?: { ref: string; title: string; severity: Severity; note: string };
 }
@@ -207,7 +215,7 @@ export function composeEmail(items: EmailItem[], look: EmailLook, language: stri
           const named = group.flatMap((i) => (i.finding ? [{ ...i.finding, url: url(i.path) }] : [])).sort(bySeverity);
           const name = emailLine(place || look.app);
           return {
-            text: places.length > 1 ? `${name}: ${group.length}` : name,
+            text: group[0]!.note ? `${name}: ${group[0]!.note}` : places.length > 1 ? `${name}: ${group.length}` : name,
             url: url(group.length === 1 ? group[0]!.path : group[0]!.allPath),
             findings: named.slice(0, FINDINGS_MAX).map((f) => ({ title: emailLine(f.title), facts: [f.ref, textIn(language, `terms.severity.${f.severity}`), f.note].filter(Boolean).join(" · "), url: f.url })),
             more: Math.max(0, named.length - FINDINGS_MAX),

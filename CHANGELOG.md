@@ -37,6 +37,15 @@ need something from you, and says so here.
 - **A report by link**, for somebody without an account. It has a password and an end date, gives
   them the PDF of one delivered version, and you see when it was used and can end it at once. Off
   until you turn it on in the same place. [How it works](docs/FIRST-STEPS.md#a-report-by-link).
+- **Lock old engagements away.** Everything secret about a delivered engagement becomes one encrypted
+  file, and is deleted from the database, the uploads and the search. Only the passphrase opens it: you see it
+  once, and nobody can get it back, not even whoever runs the server. Open it again to read for a day, or for good.
+  [How it works](docs/OLD-ENGAGEMENTS.md).
+- **Delete evidence after a time**, comments, drafts or whole engagements too, for everybody or for one
+  customer. Off until you turn it on under *Settings → Old engagements*. The lead and the administrators hear of
+  it 30 and 7 days before, and can keep one longer.
+- Roles that manage every engagement and deliver reports get a new permission, to lock engagements away. Take
+  it away under *Settings → Roles*, or give it to others who lead engagements.
 - **Bug bounty with fewer clicks**, with version 1.2.0 of the plugin. One press makes the engagement
   for a programme and brings in every report you have there. Each programme has a switch for bringing
   in new reports and one for skipping triage, on the Bug bounty page and on the engagement.

@@ -9,6 +9,7 @@
 export const PERMISSIONS = {
   "engagements.view_all": "See every engagement, not only the ones you're on",
   "engagements.manage": "Plan engagements: scope, team, dates and status",
+  "engagements.lock": "Lock delivered engagements away with a passphrase and unlock them, where they are the lead or manage every engagement",
   "findings.write": "Write findings, evidence and notes on your engagements",
   "findings.review": "Approve findings in QA",
   "reports.deliver": "Deliver reports and release findings to system owners",
@@ -39,7 +40,7 @@ export type Permission = keyof typeof PERMISSIONS;
 export const ALL_PERMISSIONS = Object.keys(PERMISSIONS) as Permission[];
 
 export const PERMISSION_GROUPS: { label: string; permissions: Permission[] }[] = [
-  { label: "Testing", permissions: ["engagements.view_all", "engagements.manage", "findings.write", "findings.review", "reports.deliver", "reports.word", "retests.perform", "imports.run", "inbox.triage", "agent.submit"] },
+  { label: "Testing", permissions: ["engagements.view_all", "engagements.manage", "engagements.lock", "findings.write", "findings.review", "reports.deliver", "reports.word", "retests.perform", "imports.run", "inbox.triage", "agent.submit"] },
   { label: "Systems and remediation", permissions: ["systems.view_all", "systems.manage", "remediation.manage", "risk.accept", "comments.write"] },
   { label: "Library and design", permissions: ["library.manage", "components.manage", "fields.manage", "themes.manage"] },
   { label: "Assistance and insight", permissions: ["ai.use", "insights.view", "audit.view"] },
@@ -76,7 +77,7 @@ export const BUILTIN_ROLES: BuiltinRole[] = [
     name: "Security lead",
     description: "Plans engagements, runs QA, delivers reports, keeps the library and agents.",
     permissions: [
-      "engagements.view_all", "engagements.manage", "findings.write", "findings.review", "reports.deliver", "reports.word", "retests.perform", "imports.run", "inbox.triage",
+      "engagements.view_all", "engagements.manage", "engagements.lock", "findings.write", "findings.review", "reports.deliver", "reports.word", "retests.perform", "imports.run", "inbox.triage",
       "systems.view_all", "systems.manage", "remediation.manage", "comments.write",
       "library.manage", "components.manage", "fields.manage", "themes.manage", "ai.use", "insights.view", "audit.view", "agents.manage",
     ],

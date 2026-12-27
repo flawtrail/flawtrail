@@ -101,7 +101,7 @@ describe.skipIf(!hasDb)("asking for a test", () => {
     const stub = (all: object) => Object.entries(all).forEach(([name, value]) => vi.stubGlobal(name, value));
     stub(nitro);
     // What others need while they load comes first.
-    for (const file of ["validate", "admin", "client-ip", "rate-limit", "auth", "access", "customers", "parties", "activity", "insights", "systems", "engagements", "findings", "asking"]) stub(await import(`../server/utils/${file}.ts`));
+    for (const file of ["validate", "admin", "client-ip", "rate-limit", "auth", "access", "customers", "parties", "activity", "insights", "systems", "engagements", "findings", "asking", "locking"]) stub(await import(`../server/utils/${file}.ts`));
     const { accountOf, ACCOUNT } = await import("../server/utils/auth");
     const requireUser = async (e: Ev) => (e.who ? accountOf(await prisma.user.findUniqueOrThrow({ where: { id: pid(e.who) }, select: ACCOUNT })) : Promise.reject(refused({ statusCode: 401, statusMessage: "Sign in to continue." })));
     stub({ requireUser });
@@ -425,6 +425,14 @@ describe.skipIf(!hasDb)("asking for a test", () => {
       expect(await last("hired")).toMatchObject({ id: null, findings: [], more: 2 });
       await prisma.finding.updateMany({ where: { engagementId: pid("last"), number: 1 }, data: { status: "resolved", statusChangedAt: new Date(Date.now() + 1000) } });
       expect((await last("lead")).findings.map((f) => [f.title, f.status])).toEqual([["Finding 1", "resolved"], ["Finding 3", "in_progress"]]);
+      // Locked away since: nothing in it can be listed, and it says so.
+      const kept = await prisma.finding.findMany({ where: { engagementId: pid("last") } });
+      await prisma.lockedFinding.createMany({ data: kept.map(({ id, engagementId, number, severity, state, status, systemId, releasedAt, createdAt }) => ({ id, engagementId, number, severity, state, status, systemId, releasedAt, createdAt })) });
+      await prisma.finding.deleteMany({ where: { engagementId: pid("last") } });
+      await prisma.engagement.update({ where: { id: pid("last") }, data: { summary: "", subtitle: "", lock: "locked" } });
+      expect(await last("lead")).toMatchObject({ code: `T-${RUN}-last`, locked: true, findings: [], more: 0 });
+      const next = await send("owner", ["portal"], { earlierId: pid("last") });
+      expect((await ask(ONE, "lead", { id: next })).got).toMatchObject({ before: { locked: true, open: 1 } });
       // What was asked for is on the engagement, for the team.
       expect((await ask("engagements/[id]/index.get", "hired", { id: got.id })).got).toMatchObject({ asked: { id: null, worries: "The new login.", askedBy: { name: "owner" } } });
     });

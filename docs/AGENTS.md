@@ -327,6 +327,8 @@ your plugins too, and has the same as an OpenAPI file.
 - **What it reads is written by people**, and what it sends may quote what an attacker
   wrote. Read a submission as you would read a stranger's.
 - Every call is in the audit log, under the agent's name and the token or app it used.
+- An engagement that is [locked away](OLD-ENGAGEMENTS.md) has `lockedAway` in the list, and everything else
+  about it answers 423. An agent can't lock or unlock one: tell it to ask you.
 - A token works only for `/api/v1`, `/api/mcp` and the OpenAPI file, never for the rest
   of the app. What an app gets when you sign in works only for the one it asked for:
   `/api/mcp`, or `/api/v1` with the OpenAPI file.

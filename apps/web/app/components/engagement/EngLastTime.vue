@@ -8,9 +8,10 @@ defineProps<{ last: NonNullable<EngagementDetail["lastTime"]> }>();
   <section aria-labelledby="ov-last">
     <h2 id="ov-last" class="text-sm font-semibold text-ink">From last time</h2>
     <p class="mt-0.5 mb-2 text-xs text-muted">
-      Still open after <NuxtLink v-if="last.id" :to="`/engagements/${last.id}`" class="text-accent hover:underline">{{ last.code }}</NuxtLink><template v-else>{{ last.code }}</template>, delivered {{ formatDate(last.deliveredAt!, { day: "numeric", month: "long", year: "numeric" }) }}. Look at these first.
+      {{ last.locked ? "After" : "Still open after" }} <NuxtLink v-if="last.id" :to="`/engagements/${last.id}`" class="text-accent hover:underline">{{ last.code }}</NuxtLink><template v-else>{{ last.code }}</template>, delivered {{ formatDate(last.deliveredAt!, { day: "numeric", month: "long", year: "numeric" }) }}.<template v-if="!last.locked"> Look at these first.</template>
     </p>
-    <ul v-if="last.findings.length" class="divide-y divide-line border-y border-line">
+    <p v-if="last.locked" class="text-sm text-muted">{{ last.code }} is locked away, so what was still open in it isn't shown. Whoever has its passphrase can open it.</p>
+    <ul v-else-if="last.findings.length" class="divide-y divide-line border-y border-line">
       <li v-for="f in last.findings" :key="f.id">
         <NuxtLink :to="`/findings/${f.id}`" class="group flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5 text-sm">
           <span class="w-16 shrink-0"><SeverityBadge :severity="f.severity" /></span>

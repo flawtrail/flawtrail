@@ -102,7 +102,7 @@ const commands = computed<CommandItem[]>(() => {
 
 interface SearchResult {
   findings: { id: string; ref: string | null; title: string; severity: string; state: string | null; status: string | null; engagement: { id: string; code: string; title: string }; system: { key: string } | null }[];
-  engagements: { id: string; code: string; title: string; status: string; type: string }[];
+  engagements: { id: string; code: string; title: string; status: string; type: string; locked: boolean }[];
   systems: { id: string; key: string; name: string; criticality: string }[];
   templates: { id: string; title: string; category: string; severity: string }[];
 }
@@ -138,7 +138,7 @@ function onQuery(q: string) {
         ...r.engagements.map((e) => ({
           id: `e:${e.id}`,
           label: `${e.code} ${e.title}`,
-          hint: engagementStatusMeta(e.status).label,
+          hint: e.locked ? "Locked away" : engagementStatusMeta(e.status).label,
           icon: engagementTypeMeta(e.type).icon,
           group: "Engagements",
           run: () => void navigateTo(`/engagements/${e.id}`),

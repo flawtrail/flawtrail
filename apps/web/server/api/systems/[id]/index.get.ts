@@ -1,4 +1,4 @@
-import { findingRef, bySeverity } from "@flawtrail/core";
+import { findingRef, bySeverity, isAway } from "@flawtrail/core";
 
 // A system: owners, its engagements and its open findings. Owners and
 // management see released findings; work in progress stays with the team.
@@ -15,7 +15,7 @@ export default defineEventHandler(async (event) => {
     prisma.engagement.findMany({
       where: { AND: [{ systems: { some: { systemId: id } } }, await engagementScope(user)] },
       orderBy: [{ startDate: { sort: "desc", nulls: "first" } }],
-      select: { id: true, code: true, title: true, type: true, status: true, startDate: true, endDate: true, deliveredAt: true },
+      select: { id: true, code: true, title: true, type: true, status: true, lock: true, startDate: true, endDate: true, deliveredAt: true },
     }),
     prisma.finding.findMany({ where: { AND: [{ systemId: id, releasedAt: { not: null } }, await findingScope(user)] }, select: findingListSelect, take: 1000 }),
     systemRisk(user, [id]),
@@ -47,7 +47,7 @@ export default defineEventHandler(async (event) => {
     /** Tested again after so many months: its own rhythm (0: never, null: the organisation's), and what that comes to. */
     retestMonths: s.retestMonths,
     tested: rhythm.get(id)!,
-    engagements: engagements.map((e) => ({ ...e, startDate: iso(e.startDate), endDate: iso(e.endDate), deliveredAt: iso(e.deliveredAt) })),
+    engagements: engagements.map(({ lock, ...e }) => ({ ...e, locked: isAway(lock), startDate: iso(e.startDate), endDate: iso(e.endDate), deliveredAt: iso(e.deliveredAt) })),
     findings: findings.map((f) => ({ ...findingListItem(f, "released"), fullRef: f.number ? findingRef(f.number, f.engagement.code) : null })),
     access: { canManage: can(user, "systems.manage"), canAddTechnical, canAsk: asks > 0 },
   };

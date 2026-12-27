@@ -1,4 +1,4 @@
-import { NARRATIVE_KEYS, OPEN_ENGAGEMENTS, docToMarkdown, emptyFields, findingRef, severityFromScore, type DocNode, type FindingField, type NarrativeField, type Severity } from "@flawtrail/core";
+import { NARRATIVE_KEYS, OPEN_ENGAGEMENTS, docToMarkdown, emptyFields, findingRef, isAway, severityFromScore, type DocNode, type FindingField, type NarrativeField, type Severity } from "@flawtrail/core";
 import { findingFieldsFor, type Engagement, type FindingTemplate, type Prisma } from "@flawtrail/db";
 import type { ActivityInput } from "./activity";
 import type { EngagementAccess } from "./access";
@@ -60,6 +60,7 @@ export async function agentEngagement(agent: SessionUser, id: string, write = fa
   const e = await prisma.engagement.findUnique({ where: { id } });
   const access = e ? await engagementAccessFor(agent, e) : null;
   if (!e || !access || access.view !== "full") return notFound(what);
+  if (isAway(e.lock)) lockedAway(e);
   if (write) {
     await assertAgentCanWrite(agent, access, e);
     if (agent.actsFor?.everywhere) await joinTeam(agent, id);
@@ -81,6 +82,7 @@ export function assertMaySubmit(agent: SessionUser) {
 async function assertAgentCanWrite(agent: SessionUser, access: EngagementAccess, e: Engagement) {
   assertMaySubmit(agent);
   if (!access.role) agentError(403, "Only members of the engagement can submit work to it.");
+  if (e.lock) agentError(409, lockWords(e.lock)!);
   if (!takesWork(agent, e.status)) agentError(409, `This engagement is ${e.status}: it no longer takes new work.`);
   const person = writerOf(agent);
   if (person && !(await engagementAccessFor(person, e))?.canWrite) agentError(403, `${person.name} can't write in this engagement.`);
@@ -104,6 +106,7 @@ export async function listEngagementsFor(agent: SessionUser, includeClosed = fal
       title: true,
       type: true,
       status: true,
+      lock: true,
       startDate: true,
       endDate: true,
       members: { where: { userId: agent.id }, select: { role: true } },
@@ -116,6 +119,8 @@ export async function listEngagementsFor(agent: SessionUser, includeClosed = fal
     title: e.title,
     type: e.type,
     status: e.status,
+    /** Nothing in it can be read until somebody unlocks it with its passphrase. */
+    lockedAway: isAway(e.lock),
     startDate: e.startDate?.toISOString() ?? null,
     endDate: e.endDate?.toISOString() ?? null,
     myRole: e.members[0]?.role ?? (agent.actsFor?.everywhere ? "agent" : null),
@@ -496,7 +501,11 @@ async function addToFinding(author: SessionUser, id: string, affected: string[],
  */
 export async function agentFinding(agent: SessionUser, findingId: string) {
   const f = await prisma.finding.findUnique({ where: { id: findingId }, include: { _count: { select: { evidence: true } } } });
-  if (!f) return notFound("That finding");
+  if (!f) {
+    const away = await lockedFindingFor(agent, findingId);
+    if (away) lockedAway(away);
+    return notFound("That finding");
+  }
   await agentEngagement(agent, f.engagementId, true, "That finding");
   const person = writerOf(agent);
   if (person) {
