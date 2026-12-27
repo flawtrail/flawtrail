@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import type { RowColumn } from "@flawtrail/core";
-import { DatePicker, Icon, Tooltip } from "@flawtrail/ui";
+import { readColor, type RowColumn } from "@flawtrail/core";
+import { ColorPicker, DatePicker, Icon, Tooltip } from "@flawtrail/ui";
 
 // Edits a list of rows (chart data, scope rows, timelines …) as a compact
 // grid. Pasting tab-separated text from a spreadsheet fills rows.
@@ -50,7 +50,7 @@ function onPaste(e: ClipboardEvent, i: number, ci: number) {
       const col = cols.value[ci + k];
       if (!col) return;
       const n = Number(cell.replace(/\s/g, "").replace(",", "."));
-      row[col.key] = col.kind === "number" && cell.trim() !== "" && !Number.isNaN(n) ? n : cell.trim();
+      row[col.key] = col.kind === "number" && cell.trim() !== "" && !Number.isNaN(n) ? n : col.kind === "color" ? (readColor(cell) ?? "") : cell.trim();
     });
     rows[target] = row;
   });
@@ -81,11 +81,16 @@ function display(v: unknown): string {
         </select>
         <DatePicker v-else-if="c.kind === 'date'" :model-value="display(row[c.key])" :aria-label="`${c.label}, row ${i + 1}`"
           @update:model-value="update(i, c.key, $event ?? '', c.kind)" @paste="onPaste($event, i, ci)" />
+        <ColorPicker v-else-if="c.kind === 'color'" :model-value="display(row[c.key])" :label="`${c.label}, row ${i + 1}`" @update:model-value="update(i, c.key, $event, c.kind)">
+          <button type="button" class="sk-rows-cell flex items-center gap-1.5" @paste="onPaste($event, i, ci)">
+            <span :class="['size-4 shrink-0 rounded-xs ring-1 ring-ink/15 ring-inset', !readColor(display(row[c.key])) && 'sk-no-color']" :style="{ background: readColor(display(row[c.key])) ?? undefined }" />
+            <span class="truncate">{{ display(row[c.key]) || "None" }}</span>
+          </button>
+        </ColorPicker>
         <input
           v-else
           class="sk-rows-cell"
           :class="{ 'text-right tabular-nums': c.kind === 'number' }"
-          :type="c.kind === 'color' ? 'color' : 'text'"
           :inputmode="c.kind === 'number' ? 'decimal' : undefined"
           :value="display(row[c.key])"
           :aria-label="`${c.label}, row ${i + 1}`"

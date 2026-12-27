@@ -45,3 +45,16 @@ export interface VideoChapter {
   /** A sentence about it, where the picture is too small to read. */
   text?: string;
 }
+
+/** Colours that belong together, such as those of a theme. */
+export interface ColorGroup {
+  label: string;
+  colors: string[];
+}
+/** What a colour is seen with: the text on it, or the background behind it. */
+export interface ColorPair {
+  is: "text" | "background";
+  color: string;
+  /** As in "Against the page". */
+  label: string;
+}

@@ -8,7 +8,7 @@ import { COVER_LAYOUTS, COVER_LAYOUT_META, DEFAULT_THEME_TOKENS, SEVERITIES, SEV
 const props = defineProps<{ section: ThemeSection; fields: { key: string; label: string }[] }>();
 const t = defineModel<ThemeTokens>({ required: true });
 
-const swatches = computed(() => [...new Set([t.value.colors.primary, t.value.colors.secondary, t.value.colors.accent, t.value.colors.heading, t.value.colors.text, "#ffffff", ...t.value.colors.palette])]);
+const swatches = computed(() => themeSwatches(t.value));
 const pct = (v: number) => `${Math.round(v * 100)} %`;
 
 // ── Headings ──
@@ -88,16 +88,16 @@ const chromeParts = ["header", "footer"] as const;
           <ColorField v-model="t.colors.primary" label="Primary" :swatches="swatches" />
           <ColorField v-model="t.colors.accent" label="Accent" :swatches="swatches" />
           <ColorField v-model="t.colors.secondary" label="Secondary" :swatches="swatches" />
-          <ColorField v-model="t.colors.link" label="Links" :swatches="swatches" />
+          <ColorField v-model="t.colors.link" label="Links" :swatches="swatches" :against="seenWith(t, 'colors.link')" />
         </div>
       </ThemeGroup>
       <ThemeGroup title="Text and surfaces">
         <div class="grid grid-cols-2 gap-3">
-          <ColorField v-model="t.colors.heading" label="Headings" :swatches="swatches" />
-          <ColorField v-model="t.colors.text" label="Body text" :swatches="swatches" />
-          <ColorField v-model="t.colors.muted" label="Secondary text" :swatches="swatches" />
-          <ColorField v-model="t.colors.background" label="Page" :swatches="swatches" />
-          <ColorField v-model="t.colors.surface" label="Tinted surfaces" :swatches="swatches" />
+          <ColorField v-model="t.colors.heading" label="Headings" :swatches="swatches" :against="seenWith(t, 'colors.heading')" />
+          <ColorField v-model="t.colors.text" label="Body text" :swatches="swatches" :against="seenWith(t, 'colors.text')" />
+          <ColorField v-model="t.colors.muted" label="Secondary text" :swatches="swatches" :against="seenWith(t, 'colors.muted')" />
+          <ColorField v-model="t.colors.background" label="Page" :swatches="swatches" :against="seenWith(t, 'colors.background')" />
+          <ColorField v-model="t.colors.surface" label="Tinted surfaces" :swatches="swatches" :against="seenWith(t, 'colors.surface')" />
           <ColorField v-model="t.colors.border" label="Rules and borders" :swatches="swatches" />
         </div>
       </ThemeGroup>
@@ -105,7 +105,7 @@ const chromeParts = ["header", "footer"] as const;
         <div class="flex flex-col gap-2">
           <div v-for="(_, i) in t.colors.palette" :key="i" class="flex items-end gap-2">
             <span class="w-5 pb-2 text-xs tabular-nums text-faint">{{ i + 1 }}</span>
-            <ColorField v-model="t.colors.palette[i]" :swatches="swatches" class="flex-1" />
+            <ColorField v-model="t.colors.palette[i]" :aria-label="`Series ${i + 1}`" :swatches="swatches" class="flex-1" />
             <Button size="sm" variant="ghost" square icon="x" :disabled="t.colors.palette.length <= 2" aria-label="Remove colour" @click="t.colors.palette.splice(i, 1)" />
           </div>
           <Button v-if="t.colors.palette.length < 10" size="xs" variant="ghost" icon="plus" class="self-start" @click="addPaletteColour">Add colour</Button>
@@ -211,9 +211,9 @@ const chromeParts = ["header", "footer"] as const;
         </ThemeGroup>
         <ThemeGroup title="Colours">
           <div class="grid grid-cols-2 gap-3">
-            <ColorField v-model="t.cover.background" label="Background" :swatches="swatches" />
-            <ColorField v-model="t.cover.textColor" label="Text" :swatches="swatches" />
-            <ColorField v-model="t.cover.accentColor" label="Band and accents" :swatches="swatches" />
+            <ColorField v-model="t.cover.background" label="Background" :swatches="swatches" :against="seenWith(t, 'cover.background')" />
+            <ColorField v-model="t.cover.textColor" label="Text" :swatches="swatches" :against="seenWith(t, 'cover.textColor')" />
+            <ColorField v-model="t.cover.accentColor" label="Band and accents" :swatches="swatches" :against="seenWith(t, 'cover.accentColor')" />
           </div>
         </ThemeGroup>
         <ThemeGroup title="Image">
@@ -277,7 +277,7 @@ const chromeParts = ["header", "footer"] as const;
           <ThemeSlotField v-model="t[part].right" label="Right" :field-keys="fields" />
           <div class="grid grid-cols-2 gap-3">
             <NumberField v-model="t[part].fontSize" label="Size" unit="pt" :min="6" :max="14" :step="0.5" :precision="1" />
-            <ColorField v-model="t[part].color" label="Colour" :swatches="swatches" />
+            <ColorField v-model="t[part].color" label="Colour" :swatches="swatches" :against="seenWith(t, `${part}.color`)" />
           </div>
           <Switch v-model="t[part].divider" label="Rule" />
           <Switch v-model="t[part].showLogo" label="Logo" />
@@ -290,10 +290,10 @@ const chromeParts = ["header", "footer"] as const;
       <ThemeGroup title="Style">
         <Segmented v-model="t.tables.style" size="xs" full :options="[{ label: 'Lines', value: 'lines' }, { label: 'Grid', value: 'grid' }, { label: 'Minimal', value: 'minimal' }, { label: 'Striped', value: 'striped' }]" />
         <div class="grid grid-cols-2 gap-3">
-          <ColorField v-model="t.tables.headerBackground" label="Header row" :swatches="swatches" />
-          <ColorField v-model="t.tables.headerText" label="Header text" :swatches="swatches" />
+          <ColorField v-model="t.tables.headerBackground" label="Header row" :swatches="swatches" :against="seenWith(t, 'tables.headerBackground')" />
+          <ColorField v-model="t.tables.headerText" label="Header text" :swatches="swatches" :against="seenWith(t, 'tables.headerText')" />
           <ColorField v-model="t.tables.borderColor" label="Rules" :swatches="swatches" />
-          <ColorField v-if="t.tables.style === 'striped'" v-model="t.tables.stripe" label="Stripes" :swatches="swatches" />
+          <ColorField v-if="t.tables.style === 'striped'" v-model="t.tables.stripe" label="Stripes" :swatches="swatches" :against="seenWith(t, 'tables.stripe')" />
         </div>
         <Switch v-model="t.tables.headerUppercase" label="Header in capitals" />
       </ThemeGroup>
@@ -309,7 +309,7 @@ const chromeParts = ["header", "footer"] as const;
     <template v-else-if="section === 'severity'">
       <ThemeGroup title="Severity colours" help="Used for ratings in finding headers, the findings overview, charts and the risk matrix. Keep critical and high clearly apart, also in print.">
         <div class="flex flex-col gap-2">
-          <ColorField v-for="s in SEVERITIES" :key="s" v-model="t.severity[s]" :label="SEVERITY_META[s].label" :swatches="[...swatches, DEFAULT_THEME_TOKENS.severity[s]]" />
+          <ColorField v-for="s in SEVERITIES" :key="s" v-model="t.severity[s]" :label="SEVERITY_META[s].label" :swatches="[...swatches, { label: 'Standard', colors: [DEFAULT_THEME_TOKENS.severity[s]] }]" />
         </div>
         <Button size="xs" variant="ghost" icon="undo-2" class="self-start" :disabled="severityDefaults" @click="resetSeverity">Use the standard colours</Button>
       </ThemeGroup>
@@ -390,8 +390,8 @@ const chromeParts = ["header", "footer"] as const;
           <div class="grid grid-cols-2 gap-2">
             <TextField v-model="l.name" label="Name" size="sm" />
             <TextField :model-value="l.key" label="Key" size="sm" input-class="font-mono text-xs" @update:model-value="(v: string | number | null) => (l.key = slug(String(v ?? '')))" />
-            <ColorField v-model="l.background" label="Background" :swatches="swatches" />
-            <ColorField v-model="l.color" label="Text" :swatches="swatches" />
+            <ColorField v-model="l.background" label="Background" :swatches="swatches" :against="{ is: 'text', color: l.color, label: 'the text of the label' }" />
+            <ColorField v-model="l.color" label="Text" :swatches="swatches" :against="{ is: 'background', color: l.background, label: 'its background' }" />
           </div>
         </div>
         <Button v-if="t.labels.length < 12" size="xs" variant="ghost" icon="plus" class="self-start" @click="addLabel">Add label</Button>

@@ -1,9 +1,9 @@
-import { computed, shallowRef, watch, type ShallowRef } from "vue";
+import { computed, onScopeDispose, shallowRef, watch, type ShallowRef } from "vue";
 
 // Undo and redo for something that is edited in many places, such as a theme:
 // its fields, its colours, its code. Every change is a step, wherever it was
-// made. Typing in one field, or dragging one slider, is one step until there
-// is a pause.
+// made. Typing in one field is one step until there is a pause. So is dragging
+// a slider or a colour, until it is let go.
 
 const PAUSE = 800;
 const STEPS = 100;
@@ -29,20 +29,31 @@ export function useUndo<T>(read: () => T, write: (value: T) => void) {
   const past = shallowRef<string[]>([]);
   const future = shallowRef<string[]>([]);
   let now = JSON.stringify(read());
-  let typing = { where: "", at: 0 };
+  let typing = { where: "", at: 0, press: 0 };
+
+  // The press that is held now, or 0. Somebody who drags also stops to look.
+  let presses = 0;
+  let held = 0;
+  if (typeof window !== "undefined") {
+    const listening = new AbortController();
+    const listen = (type: string, then: () => void) => window.addEventListener(type, then, { capture: true, signal: listening.signal });
+    listen("pointerdown", () => (held = ++presses));
+    for (const end of ["pointerup", "pointercancel"]) listen(end, () => (held = 0));
+    onScopeDispose(() => listening.abort());
+  }
 
   function record() {
     const next = JSON.stringify(read());
     if (next === now) return;
     const change = firstChange(JSON.parse(now), JSON.parse(next));
     const where = change?.typed ? change.path.join("\0") : "";
-    const goesOn = !!where && where === typing.where && Date.now() - typing.at < PAUSE;
+    const goesOn = !!where && where === typing.where && ((!!held && held === typing.press) || Date.now() - typing.at < PAUSE);
     // Typed and taken away again: nothing changed.
     const undone = goesOn && past.value.at(-1) === next;
     if (undone) past.value = past.value.slice(0, -1);
     else if (!goesOn) past.value = [...past.value, now].slice(-STEPS);
     future.value = [];
-    typing = undone ? { where: "", at: 0 } : { where, at: Date.now() };
+    typing = undone ? { where: "", at: 0, press: 0 } : { where, at: Date.now(), press: held };
     now = next;
   }
   // After everything else, so what follows from a change is in the same step.
@@ -56,7 +67,7 @@ export function useUndo<T>(read: () => T, write: (value: T) => void) {
     from.value = from.value.slice(0, -1);
     to.value = [...to.value, now];
     now = target;
-    typing = { where: "", at: 0 };
+    typing = { where: "", at: 0, press: 0 };
     write(JSON.parse(target) as T);
     return change?.path ?? [];
   }
@@ -65,7 +76,7 @@ export function useUndo<T>(read: () => T, write: (value: T) => void) {
     past.value = [];
     future.value = [];
     now = JSON.stringify(read());
-    typing = { where: "", at: 0 };
+    typing = { where: "", at: 0, press: 0 };
   }
   return {
     forget,

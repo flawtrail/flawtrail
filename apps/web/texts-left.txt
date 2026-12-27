@@ -230,6 +230,7 @@ apps/web/app/utils/post-events.ts
 apps/web/app/utils/proof.ts
 apps/web/app/utils/shared-themes.ts
 apps/web/app/utils/theme-code.ts
+apps/web/app/utils/theme-colors.ts
 apps/web/app/utils/upload.ts
 apps/web/app/utils/webhook-examples.ts
 apps/web/app/utils/webhook-types.ts
@@ -454,7 +455,7 @@ apps/web/server/utils/validate.ts
 apps/web/server/utils/vendors.ts
 apps/web/server/utils/webhooks.ts
 packages/ui/src/components/CodeEditor.vue
-packages/ui/src/components/ColorField.vue
+packages/ui/src/components/ColorPickerPanel.vue
 packages/ui/src/components/PictureEditor.vue
 packages/ui/src/components/VideoPlayer.vue
 packages/ui/src/picture/canvas.ts

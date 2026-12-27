@@ -36,7 +36,7 @@ const letter = computed(() =>
         <legend class="text-body text-ink-2">And its colour?</legend>
         <div class="mt-3 grid max-w-80 grid-cols-7 gap-2 sm:gap-2.5">
           <label v-for="c in COLOURS" :key="c.hex" class="swatch" :style="{ background: c.hex }" :title="c.name"><input v-model="colour" type="radio" name="colour" :value="c.hex" class="sr-only" /><span class="sr-only">{{ c.name }}</span></label>
-          <label class="swatch other" :class="own && 'on'" :style="own ? { background: colour } : undefined" title="Another colour"><input v-model="colour" type="color" class="absolute inset-0 size-full cursor-pointer opacity-0" /><span class="sr-only">Another colour</span></label>
+          <ColorPicker v-model="colour" label="Another colour" placement="bottom-end"><button type="button" class="swatch other" :class="own && 'on'" :style="own ? { background: colour } : undefined" title="Another colour" /></ColorPicker>
         </div>
       </fieldset>
     </div>
@@ -99,7 +99,7 @@ const letter = computed(() =>
 .name { font-family: var(--sk-font-display); font-size: clamp(1.75rem, 1.2rem + 2.4vw, 3rem); font-weight: 780; line-height: 1.2; letter-spacing: -0.04em; }
 .swatch { position: relative; display: block; min-width: 1.5rem; aspect-ratio: 1; overflow: hidden; border-radius: 50%; border: 1px solid rgb(127 127 150 / 0.35); cursor: pointer; }
 .swatch:has(:checked), .swatch.on { outline: 2px solid var(--sk-ink); outline-offset: 2px; }
-.swatch:has(:focus-visible) { outline: 2px solid var(--sk-focus); outline-offset: 3px; }
+.swatch:has(:focus-visible), .swatch:focus-visible { outline: 2px solid var(--sk-focus); outline-offset: 3px; }
 .other { background: conic-gradient(#e0483e, #e8b429, #3aa564, #2f80d0, #7a4fd6, #e0483e); }
 
 .ideas { display: grid; gap: 2rem 2.25rem; grid-template-columns: repeat(3, minmax(0, 1fr)); }

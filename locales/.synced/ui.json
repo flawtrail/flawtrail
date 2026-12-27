@@ -45,5 +45,38 @@
     "open": "to open",
     "goBack": "to go back",
     "toClose": "to close"
+  },
+  "color": {
+    "color": "Colour",
+    "none": "no colour",
+    "nothing": "No colour chosen",
+    "chooseOne": "Choose one, or paste its code",
+    "seeThrough": "What is behind it shows through",
+    "contrastUnknown": "So its contrast isn't known",
+    "against": "Against {{what}}",
+    "whiteReadsBest": "White text reads best on it",
+    "blackReadsBest": "Black text reads best on it",
+    "enough": {
+      "text": "Contrast {{contrast}}, enough for text",
+      "large": "Contrast {{contrast}}, enough for large text only",
+      "none": "Contrast {{contrast}}, too little for text"
+    },
+    "area": "{{label}}, saturation and brightness",
+    "areaValue": "{{hex}}, saturation {{saturation}} %, brightness {{brightness}} %",
+    "pipette": "Take a colour from the screen",
+    "opacity": "Opacity",
+    "red": "Red",
+    "green": "Green",
+    "blue": "Blue",
+    "hue": "Hue",
+    "saturation": "Saturation",
+    "lightness": "Lightness",
+    "before": "Before: {{color}}",
+    "now": "Now: {{color}}",
+    "backTo": "Back to {{color}}, as it was before",
+    "writtenAs": "Written as",
+    "code": "Colour code",
+    "codeOf": "{{what}}, colour code",
+    "unreadable": "Write it like #5b3fd6, rgb(91 63 214) or hsl(251 65% 54%)."
   }
 }

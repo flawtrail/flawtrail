@@ -32,7 +32,7 @@ function toggleSide(f: ThemeSettingField, side: string, on: boolean) {
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).replace("-", " ");
 const corners = CORNERS.map((c) => ({ label: cap(c), value: c as string }));
 
-const swatches = computed(() => [...new Set([t.value.colors.primary, t.value.colors.secondary, t.value.colors.accent, t.value.colors.heading, t.value.colors.text, "#ffffff", ...t.value.colors.palette])]);
+const swatches = computed(() => themeSwatches(t.value));
 const own = (g: ThemeOwnGroup) => g.fields.filter((f): f is ThemeOwnField => "key" in f);
 const changed = (g: ThemeOwnGroup) => own(g).some((f) => f.key in t.value.settings);
 function reset(g: ThemeOwnGroup) {
@@ -45,7 +45,7 @@ function reset(g: ThemeOwnGroup) {
     <ThemeGroup v-for="g in props.groups" :key="g.title" :title="g.title" :help="g.description">
       <template v-for="f in g.fields" :key="id(f)">
         <template v-for="d in [describe(f)]" :key="d.type">
-          <ColorField v-if="d.type === 'color'" :model-value="text(f)" :label="d.label" :help="d.help" :swatches="swatches" @update:model-value="(v) => set(f, v)" />
+          <ColorField v-if="d.type === 'color'" :model-value="text(f)" :label="d.label" :help="d.help" :swatches="swatches" :against="'token' in f ? seenWith(t, f.token) : undefined" @update:model-value="(v) => set(f, v)" />
           <ThemeFontSelect v-else-if="d.type === 'font'" :model-value="text(f)" :label="d.label" :custom="t.fonts.custom" :filter="id(f) === 'fonts.mono' ? 'mono' : undefined" @update:model-value="(v) => set(f, v)" />
           <NumberField v-else-if="d.type === 'number'" :model-value="Number(get(f))" :label="d.label" :help="d.help" :min="d.min" :max="d.max" :step="d.step" :unit="d.unit" @update:model-value="(v) => v !== null && set(f, v)" />
           <Switch v-else-if="d.type === 'boolean'" :model-value="get(f) === true" :label="d.label" :help="d.help" @update:model-value="(v) => set(f, v)" />

@@ -51,6 +51,30 @@ describe("undo", () => {
     expect(draft.value.name).toBe("Nordic");
   });
 
+  it("makes one drag one step, however long somebody holds still in it", async () => {
+    const page = new EventTarget();
+    vi.stubGlobal("window", page);
+    const own = effectScope();
+    const dragged = own.run(() => useUndo(() => draft.value, (v) => (draft.value = v)))!;
+    const press = () => page.dispatchEvent(new Event("pointerdown"));
+    const release = () => page.dispatchEvent(new Event("pointerup"));
+    press();
+    for (const size of [11, 12, 13]) await change((d) => (d.size = size), 3000);
+    release();
+    press();
+    for (const size of [14, 15]) await change((d) => (d.size = size), 3000);
+    release();
+    await change((d) => (d.size = 16));
+    dragged.undo();
+    expect(draft.value.size).toBe(15);
+    dragged.undo();
+    expect(draft.value.size).toBe(13);
+    dragged.undo();
+    expect(draft.value).toEqual(start());
+    own.stop();
+    vi.unstubAllGlobals();
+  });
+
   it("keeps quick clicks apart", async () => {
     await change((d) => (d.justify = true), 50);
     await change((d) => (d.justify = false), 50);

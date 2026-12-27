@@ -27,6 +27,17 @@ aren't in the report, or contact anything ([why](THEME-CODE.md#what-theme-code-c
 If it brings components of its own, they are added to your library. One of
 yours with the same name is never replaced: the theme's gets another name.
 
+## Choose colours that can be read
+
+Click a colour in the designer to change it. You can also paste one, as `#5b3fd6`,
+`rgb(91 63 214)` or `hsl(251 65% 54%)`. The picker offers the colours of the theme and the
+last few you used, and goes back to the one from before with one click.
+
+Under the colour it says how well text can be read: against the page for text, against
+the header text for the header of a table, and so on. A contrast of 4.5 is enough for
+text, and 3 for large text such as headings. For a colour that is used in many places it says
+whether white or black text reads best on it.
+
 ## Ask for more on each finding
 
 A theme can ask for facts that its kind of report needs: the floor in a test of a

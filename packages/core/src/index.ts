@@ -14,6 +14,7 @@ export * from "./about";
 export * from "./demo";
 export * from "./updates";
 export * from "./accent";
+export * from "./color";
 export * from "./look";
 export * from "./dashboard";
 export * from "./activity";

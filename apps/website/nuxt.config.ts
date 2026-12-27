@@ -97,6 +97,10 @@ export default defineNuxtConfig({
   },
   hooks: {
     "content:file:afterParse": ({ content }) => finish(content),
+    // The inside of the colour picker is only fetched by somebody who goes to open it.
+    "build:manifest": (files) => {
+      for (const file of Object.values(files)) file.dynamicImports = file.dynamicImports?.filter((path) => !path.includes("ColorPickerPanel"));
+    },
     // A file Nuxt Content writes, JavaScript in a .ts. Not ours to check.
     "app:templates": ({ templates }) => {
       const loose = templates.find((t) => t.filename === "content/components.ts");

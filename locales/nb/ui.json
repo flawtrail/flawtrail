@@ -45,5 +45,38 @@
     "open": "for å åpne",
     "goBack": "for å gå tilbake",
     "toClose": "for å lukke"
+  },
+  "color": {
+    "color": "Farge",
+    "none": "ingen farge",
+    "nothing": "Ingen farge er valgt",
+    "chooseOne": "Velg en, eller lim inn koden",
+    "seeThrough": "Det som ligger bak, synes gjennom",
+    "contrastUnknown": "Derfor er kontrasten ukjent",
+    "against": "Mot {{what}}",
+    "whiteReadsBest": "Hvit tekst er lettest å lese på den",
+    "blackReadsBest": "Svart tekst er lettest å lese på den",
+    "enough": {
+      "text": "Kontrast {{contrast}}, nok for tekst",
+      "large": "Kontrast {{contrast}}, bare nok for stor tekst",
+      "none": "Kontrast {{contrast}}, for lite for tekst"
+    },
+    "area": "{{label}}, metning og lysstyrke",
+    "areaValue": "{{hex}}, metning {{saturation}} %, lysstyrke {{brightness}} %",
+    "pipette": "Hent en farge fra skjermen",
+    "opacity": "Dekkevne",
+    "red": "Rød",
+    "green": "Grønn",
+    "blue": "Blå",
+    "hue": "Fargetone",
+    "saturation": "Metning",
+    "lightness": "Lyshet",
+    "before": "Før: {{color}}",
+    "now": "Nå: {{color}}",
+    "backTo": "Tilbake til {{color}}, som det var før",
+    "writtenAs": "Skrevet som",
+    "code": "Fargekode",
+    "codeOf": "{{what}}, fargekode",
+    "unreadable": "Skriv den som #5b3fd6, rgb(91 63 214) eller hsl(251 65% 54%)."
   }
 }

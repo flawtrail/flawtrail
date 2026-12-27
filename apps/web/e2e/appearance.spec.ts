@@ -73,8 +73,8 @@ test("an administrator gives Flawtrail the organisation's colour and logo", asyn
 
 test("a colour too light to read is used a shade darker", async ({ page, request, playwright, baseURL }) => {
   await page.goto("/settings/appearance");
-  await page.getByLabel("Your own hex value").fill("#ffe14d");
-  await page.getByLabel("Your own hex value").press("Enter");
+  await page.getByLabel("Your own, colour code").fill("#ffe14d");
+  await page.getByLabel("Your own, colour code").press("Enter");
   await expect(page.getByText("too light to read as text")).toBeVisible();
   await save(page);
   expect(((await (await request.get("/api/brand")).json()) as { accent: string }).accent).toBe("#ffe14d");

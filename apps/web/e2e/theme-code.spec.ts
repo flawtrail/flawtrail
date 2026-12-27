@@ -167,7 +167,7 @@ test("one change at a time can be undone, wherever it was made", async ({ page }
 
   // Half a colour code isn't in the theme yet: that is the field's own to undo.
   await menu.getByRole("button", { name: "Severity" }).click();
-  const critical = page.getByLabel("Critical hex value");
+  const critical = page.getByLabel("Critical, colour code");
   const colour = await critical.inputValue();
   await critical.click();
   await critical.press("End");
