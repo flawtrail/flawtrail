@@ -71,7 +71,8 @@ The tests of the plugin list and of theme updates are skipped unless `.env` has 
 GitHub runs the rest on every pull request, but the browser tests only before a
 release. So run those yourself when you change a page or the API. When you change how
 people write together, `apps/web/e2e/several-servers.spec.ts` says how to run it with two
-web servers.
+web servers. When you change how pictures, reports or lists are read, `apps/web/e2e/load/run.ts`
+says how to measure a copy with hundreds of engagements and screenshots.
 
 A few things the tests insist on:
 

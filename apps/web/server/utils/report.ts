@@ -1,4 +1,4 @@
-import { composeReport, parseThemeTokens, walk, type DocNode, type ThemeTokens } from "@flawtrail/core";
+import { composeReport, parseThemeTokens, walk, type DocNode, type ReportData, type ThemeTokens } from "@flawtrail/core";
 import { loadReportSource, type Prisma, type ThemeChoice } from "@flawtrail/db";
 
 // The report of an engagement: theme, data and composed document, shared by
@@ -26,6 +26,17 @@ export async function liveReport(engagementId: string, opts: { drafts?: boolean;
   if (!src) notFound("That engagement");
   const { tokens, themeVersionId } = await themeTokensFor(src.theme);
   return { ...src, content: composeReport(src.sections, src.data) as DocNode, tokens, themeVersionId };
+}
+
+/**
+ * How large the screenshots in a report are, by their id, so that its pages can be laid out
+ * before they are there. Not the photos: a camera can write in one that it is to be turned.
+ */
+export async function pictureSizes(data: ReportData): Promise<Record<string, [width: number, height: number]>> {
+  const ids = data.findings.flatMap((f) => f.evidence.flatMap((e) => (e.kind === "image" && e.assetId ? [e.assetId] : [])));
+  if (!ids.length) return {};
+  const rows = await prisma.asset.findMany({ where: { id: { in: ids }, mime: { in: ["image/png", "image/gif"] } }, select: { id: true, width: true, height: true } });
+  return Object.fromEntries(rows.flatMap((a) => (a.width && a.height ? [[a.id, [a.width, a.height]]] : [])));
 }
 
 export async function renderingLibrary() {

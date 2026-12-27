@@ -29,6 +29,7 @@ interface PrintData {
   components: CustomComponentSource[];
   fields: FieldDefinition[];
   versions: VersionEntry[];
+  pictures?: PictureSizes;
 }
 const doc = shallowRef<PrintData | null>(null);
 const loading = ref(false);
@@ -49,6 +50,7 @@ async function load(n: number | undefined) {
 onMounted(() => void load(selected.value?.number));
 watch(() => selected.value?.number, (n, old) => n !== old && void load(n));
 
+const nearPictures = useNearPictures(() => doc.value?.pictures);
 const ctx = computed(() =>
   doc.value
     ? createRenderContext({
@@ -58,6 +60,7 @@ const ctx = computed(() =>
         components: buildComponentRegistry(BUILTIN_COMPONENTS, doc.value.components),
         report: doc.value.data,
         versions: doc.value.versions,
+        assetUrl: nearPictures.assetUrl,
         mode: "preview",
       })
     : null,
@@ -75,6 +78,7 @@ useResizeObserver(host, fit);
 watch(doc, () => nextTick(fit));
 function onPaginated(r: PaginateResult) {
   pages.value = r.pages.length;
+  nearPictures.onPages(r);
 }
 
 const { busy, download } = useReportFiles(() => id.value);

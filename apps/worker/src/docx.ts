@@ -15,6 +15,11 @@ const LONGEST = 2400;
 const LARGE_BYTES = 3 * 1024 * 1024;
 const LARGE_SIDE = 4000;
 const MAX_PIXELS = 100_000_000;
+/** All of them together: a file of up to 80 MB can be kept (ASSET_LIMITS in packages/db). Many share the room there is. */
+const ALL_BYTES = 60 * 1024 * 1024;
+/** Less than this is hard to read. */
+const SHORTEST = 1100;
+const AT_ONCE = 20;
 
 export async function renderDocx(origin: string, engagementId: string, query: URLSearchParams): Promise<{ file: Buffer }> {
   const res = await step("load the report", {}, () => fetch(`${origin}/api/print/${encodeURIComponent(engagementId)}?${query}`, { redirect: "error", signal: AbortSignal.timeout(TIMEOUT_MS) }));
@@ -41,10 +46,15 @@ async function read(src: string, origin: string): Promise<Buffer | null> {
 }
 
 /** The report's pictures as Word can show them. */
-export async function loadPictures(sources: string[], origin: string, draw: typeof redraw = redraw): Promise<Map<string, Picture>> {
+export async function loadPictures(sources: string[], origin: string, draw: typeof redraw = redraw, most = ALL_BYTES): Promise<Map<string, Picture>> {
   const out = new Map<string, Picture>();
   const waiting: { src: string; mime: string; data: Buffer }[] = [];
+  const drawWaiting = async () => {
+    if (waiting.length) for (const [src, picture] of await draw(waiting.splice(0), LONGEST)) out.set(src, picture);
+  };
   for (const src of sources) {
+    // So that the large ones are never all in memory.
+    if (waiting.length >= AT_ONCE) await drawWaiting();
     const data = await read(src, origin);
     const mime = data && sniffMime(data);
     if (!data || !mime?.startsWith("image/")) continue;
@@ -54,7 +64,15 @@ export async function loadPictures(sources: string[], origin: string, draw: type
     else if (asItIs(data, mime, size)) out.set(src, { type: mime === "image/png" ? "png" : "jpg", data, ...size });
     else waiting.push({ src, mime, data });
   }
-  if (waiting.length) for (const [src, picture] of await draw(waiting)) out.set(src, picture);
+  await drawWaiting();
+  for (let longest = LONGEST; longest > SHORTEST; ) {
+    const all = [...out.values()].reduce((n, p) => n + p.data.length, 0);
+    if (all <= most) break;
+    longest = Math.max(SHORTEST, Math.floor(longest * Math.sqrt(most / all) * 0.95));
+    const smaller = await draw([...out].map(([src, p]) => ({ src, mime: p.type === "png" ? "image/png" : "image/jpeg", data: Buffer.from(p.data) })), longest);
+    // On the page it takes the same room as before.
+    for (const [src, { type, data }] of smaller) if (data.length < out.get(src)!.data.length) out.set(src, { ...out.get(src)!, type, data });
+  }
   return out;
 }
 
@@ -74,7 +92,7 @@ async function withItsPictures(svg: Buffer, origin: string): Promise<Buffer> {
 }
 
 /** Pictures drawn again by Chrome, which loads nothing else meanwhile. What it can't read is left out. */
-async function redraw(pictures: { src: string; mime: string; data: Buffer }[]): Promise<Map<string, Picture>> {
+async function redraw(pictures: { src: string; mime: string; data: Buffer }[], longest: number): Promise<Map<string, Picture>> {
   const out = new Map<string, Picture>();
   await withPage(
     () => false,
@@ -109,7 +127,7 @@ async function redraw(pictures: { src: string; mime: string; data: Buffer }[]): 
           `data:${mime};base64,${data.toString("base64")}`,
           mime === "image/svg+xml",
           mime === "image/svg+xml" || mime === "image/gif",
-          LONGEST,
+          longest,
         );
         if (drawn) out.set(src, { type: drawn.url.startsWith("data:image/png") ? "png" : "jpg", data: Buffer.from(drawn.url.split(",")[1]!, "base64"), width: drawn.width, height: drawn.height });
       }

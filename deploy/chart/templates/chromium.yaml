@@ -24,7 +24,7 @@ spec:
             - { name: TZ, value: {{ .Values.timezone | quote }} }
             - { name: CONCURRENT, value: "5" }
             - { name: QUEUED, value: "20" }
-            - { name: TIMEOUT, value: "240000" }
+            - { name: TIMEOUT, value: "360000" }
             # Chrome doesn't start when it can't write there.
             - { name: HOME, value: /tmp }
           ports:

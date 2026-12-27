@@ -20,7 +20,8 @@ export function useReportFiles(engagementId: () => string) {
   const busy = ref<string | null>(null);
 
   async function waitForJob(jobId: string): Promise<string> {
-    for (let i = 0; i < 150; i++) {
+    // Six minutes, as long as the browser that draws it may take (worker/src/pdf.ts).
+    for (let i = 0; i < 240; i++) {
       await new Promise((r) => setTimeout(r, i < 6 ? 700 : 1500));
       const j = await $fetch<JobState>(`/api/jobs/${jobId}`);
       if (j.status === "done" && j.result?.assetId) return j.result.assetId;

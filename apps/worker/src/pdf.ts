@@ -17,8 +17,10 @@ const ARGS = [
   // Docker the app is http://flawtrail-web:3000, which speaks no TLS.
   "--disable-features=HttpsUpgrades,HttpsFirstBalancedMode,HttpsFirstModeIncognito",
 ];
-/** Longer than a render may take (90 s to load, 60 s to lay out, then printing). */
-const SESSION_MS = 240_000;
+/** What a render may take. Hundreds of screenshots are drawn again before the pages are laid out. */
+const LIMITS_MS = { load: 90_000, layOut: 150_000, print: 120_000 };
+/** The browser container has the same number in docker-compose.yml and the Helm chart. */
+const SESSION_MS = LIMITS_MS.load + LIMITS_MS.layOut + LIMITS_MS.print;
 
 /** Whether a page being printed may load this. Compares origins: "https://flawtrail.example.evil.com" starts like ours. */
 export function mayLoad(url: string, origin: string): boolean {
@@ -158,7 +160,7 @@ export function renderPdf(url: string, origin: string): Promise<{ file: Buffer; 
     });
     await page.setViewport({ width: 1240, height: 1754 });
     const res = await step("load the report", {}, () =>
-      page.goto(url, { waitUntil: "load", timeout: 90_000 }).catch((e: unknown) => {
+      page.goto(url, { waitUntil: "load", timeout: LIMITS_MS.load }).catch((e: unknown) => {
         throw whyNotOpened(e, origin);
       }),
     );
@@ -169,13 +171,13 @@ export function renderPdf(url: string, origin: string): Promise<{ file: Buffer; 
           const w = window as unknown as { __FLAWTRAIL_READY?: { pages: number }; __FLAWTRAIL_ERROR?: string };
           return w.__FLAWTRAIL_READY ?? (w.__FLAWTRAIL_ERROR ? { error: w.__FLAWTRAIL_ERROR } : false);
         },
-        { timeout: 60_000, polling: 100 },
+        { timeout: LIMITS_MS.layOut, polling: 100 },
       ),
     );
     const state = (await handle.jsonValue()) as { pages?: number; error?: string };
     if (state.error) throw new Error(`Layout failed: ${state.error}`);
     if (unread) throw new Error(UNREAD_PICTURE);
-    const pdf = await step("print", {}, () => page.pdf({ preferCSSPageSize: true, printBackground: true, displayHeaderFooter: false, tagged: true, outline: true }));
+    const pdf = await step("print", {}, () => page.pdf({ preferCSSPageSize: true, printBackground: true, displayHeaderFooter: false, tagged: true, outline: true, timeout: LIMITS_MS.print }));
     return { file: Buffer.from(pdf), pages: state.pages ?? 0 };
   });
 }

@@ -11,7 +11,8 @@ function makeClient(): PrismaClient {
   if (!connectionString) throw new Error("DATABASE_URL is not set");
   // Explicit timeout: a dead Postgres should fail fast, not hang.
   const adapter = new PrismaPg({ connectionString, connectionTimeoutMillis: 5000, max: Number(process.env.DATABASE_POOL_MAX ?? 10) });
-  return new PrismaClient({ adapter });
+  // Fifty screenshots at once wait for a connection each. Prisma gives up after two seconds.
+  return new PrismaClient({ adapter, transactionOptions: { maxWait: 15_000 } });
 }
 
 /**

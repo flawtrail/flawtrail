@@ -38,6 +38,11 @@ const { data, error } = await useFetch<PrintData>(`/api/print/${id}`, {
 if (error.value) throw createError({ statusCode: error.value.statusCode ?? 500, statusMessage: error.value.statusMessage, fatal: true });
 await reportTexts(data.value!.meta.language);
 
+// Before the pages are laid out: the real ones would fill the browser and the PDF.
+const address = (assetId: string) => `/api/assets/${encodeURIComponent(assetId)}${pt ? `?pt=${encodeURIComponent(pt)}` : ""}`;
+const pictures = shallowRef<Map<string, string> | null>(null);
+onMounted(async () => (pictures.value = await smallerPictures(picturesIn(data.value!.content, data.value!.data), address)));
+
 const ctx = computed(() =>
   createRenderContext({
     tokens: data.value!.tokens,
@@ -47,7 +52,7 @@ const ctx = computed(() =>
     report: data.value!.data,
     versions: data.value!.versions,
     // Evidence images are read with the same token the page was opened with.
-    assetUrl: (assetId) => `/api/assets/${encodeURIComponent(assetId)}${pt ? `?pt=${encodeURIComponent(pt)}` : ""}`,
+    assetUrl: (assetId) => pictures.value?.get(assetId) ?? address(assetId),
     mode: "print",
   }),
 );
@@ -76,7 +81,7 @@ function onError(e: unknown) {
 <template>
   <div class="sk-print">
     <ClientOnly>
-      <PagedDocument :doc="data!.content" :ctx="ctx" :debounce="0" @paginated="onPaginated" @error="onError" />
+      <PagedDocument v-if="pictures" :doc="data!.content" :ctx="ctx" :debounce="0" @paginated="onPaginated" @error="onError" />
     </ClientOnly>
     <p v-if="failed" class="p-8 text-sm text-danger">The report couldn't be laid out: {{ failed }}</p>
   </div>

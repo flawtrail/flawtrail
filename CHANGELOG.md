@@ -35,10 +35,26 @@ API of the app, see the last point under *Agents and tokens*.
   jumps when you go from *People* to *Groups*. *Customers* opens beside the menu too, and so does
   each of them.
 
+### Reports with many screenshots
+
+- **A report with hundreds of large screenshots comes out as PDF and as Word.** Before, about thirty of
+  them could make the PDF fail with *That file is too large*, and a hundred the Word file. The pictures
+  in the file are now made as large as paper needs, and somewhat smaller when there are very many of them.
+  What you uploaded stays as it is.
+- **The report on screen fetches each screenshot when you get near it**, not all of them at once.
+- A finding with many screenshots no longer grows and jumps while you read: each has its room before it is there.
+- Fifty screenshots uploaded at the same time wait for their turn. Before, some of them could fail.
+
+### Search
+
+- The search at the top is several times faster when there are thousands of findings.
+
 ### Running it
 
 - **Several servers can start at once on an empty database.** Before, one of them could stop with an error
   the first time.
+- If you start the PDF browser with settings of your own and not with our `docker-compose.yml` or Helm
+  chart, set its `TIMEOUT` to `360000`. Very large reports may take longer than before.
 
 ## 0.1.0-beta.13
 

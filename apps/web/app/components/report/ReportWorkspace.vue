@@ -104,6 +104,7 @@ interface ReportResponse {
   components: CustomComponentSource[];
   fields: FieldDefinition[];
   versions: VersionEntry[];
+  pictures: PictureSizes;
   access: { canWrite: boolean; canDeliver: boolean; canManage: boolean; canSendLetter: boolean };
 }
 const { data, error, refresh } = await useFetch<ReportResponse>(() => `/api/engagements/${id.value}/report`, {
@@ -150,7 +151,8 @@ const renderCtx = computed<RenderContext>(() =>
     mode: "editor",
   }),
 );
-const previewCtx = computed<RenderContext>(() => ({ ...renderCtx.value, mode: "preview" }));
+const nearPictures = useNearPictures(() => data.value?.pictures);
+const previewCtx = computed<RenderContext>(() => ({ ...renderCtx.value, assetUrl: nearPictures.assetUrl, mode: "preview" }));
 
 // The activity log comes along only when a section shows it, and only what that shows.
 watchDebounced(
@@ -433,6 +435,7 @@ const previewId = useId();
 const previewScale = ref(0.5);
 function onPaginated(r: PaginateResult & { ms: number }) {
   pages.value = r.pages.length;
+  nearPictures.onPages(r);
 }
 const pagePx = computed(() => (pageDimensions(data.value!.tokens).width / 25.4) * 96);
 const previewLimits = computed(() => pagesLimits(columns.value.room, pagePx.value));

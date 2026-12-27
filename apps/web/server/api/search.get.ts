@@ -28,18 +28,21 @@ export default defineEventHandler(async (event) => {
   // plain matches. The rows are read through the access scope once more.
   const doc = Prisma.sql`to_tsvector('simple', coalesce(f.title,'') || ' ' || coalesce(f."plainText",''))`;
   const rankSql = ts ? Prisma.sql`ts_rank(${doc}, to_tsquery('simple', ${ts}))` : Prisma.sql`0`;
-  const matchSql = ts ? Prisma.sql`${doc} @@ to_tsquery('simple', ${ts})` : Prisma.sql`false`;
+  // By itself, because PostgreSQL doesn't use the index for one part of an OR. Without it
+  // every finding is taken apart into words, for every letter somebody types.
+  const byText = ts ? Prisma.sql`SELECT f.id FROM "Finding" f WHERE ${doc} @@ to_tsquery('simple', ${ts}) UNION` : Prisma.empty;
   // Before the best ones are chosen: otherwise they could all be findings this person can't see.
   const scope = await findingScope(user);
   const mine = Object.keys(scope).length ? (await prisma.finding.findMany({ where: scope, select: { id: true } })).map((f) => f.id) : null;
   const hits = await prisma.$queryRaw<{ id: string; rank: number }[]>`
     SELECT f.id, (${rankSql})::float AS rank
     FROM "Finding" f
-    WHERE f.state <> 'dismissed' AND (${mine}::text[] IS NULL OR f.id = ANY(${mine}::text[])) AND (
-      ${matchSql}
-      OR f.title ILIKE ANY(${likes}::text[])
-      OR array_to_string(f.affected, ' ') ILIKE ${likes[0]}
-      OR (${cwe}::text IS NOT NULL AND f.cwe = ${cwe})
+    WHERE f.state <> 'dismissed' AND (${mine}::text[] IS NULL OR f.id = ANY(${mine}::text[])) AND f.id IN (
+      ${byText}
+      SELECT f.id FROM "Finding" f
+      WHERE f.title ILIKE ANY(${likes}::text[])
+        OR array_to_string(f.affected, ' ') ILIKE ${likes[0]}
+        OR (${cwe}::text IS NOT NULL AND f.cwe = ${cwe})
     )
     ORDER BY rank DESC, f."updatedAt" DESC
     LIMIT ${CANDIDATES}`;

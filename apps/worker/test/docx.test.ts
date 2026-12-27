@@ -94,6 +94,21 @@ describe("its pictures", () => {
     expect(svg).toContain(`href="data:image/png;base64,${png(40, 20).toString("base64")}"`);
     expect(svg).toContain("https://evil.example/x.png");
   });
+  it("share the room there is, so that a report with many of them can still be kept", async () => {
+    const asked: number[] = [];
+    // As a real one: half as wide is a quarter of the file.
+    const draw: Parameters<typeof loadPictures>[2] = async (list, longest) => (asked.push(longest), new Map(list.map((x) => [x.src, { type: "jpg" as const, data: Buffer.alloc((longest / 100) ** 2), width: longest, height: 10 }])));
+    const many = Array.from({ length: 45 }, (_, i) => `/api/assets/heavy?n=${i}`);
+    const pictures = await loadPictures([...many, "/api/assets/small"], origin, draw, 10_000);
+    // Read and drawn in parts, then all of them smaller.
+    expect(asked.slice(0, 3)).toEqual([2400, 2400, 2400]);
+    expect(asked[3]).toBeLessThan(2400);
+    expect(asked[3]).toBeGreaterThanOrEqual(1100);
+    expect([...pictures.values()].reduce((n, p) => n + p.data.length, 0)).toBeLessThanOrEqual(10_000);
+    // They keep their place on the page, and a small one stays what it was.
+    expect(pictures.get(many[0]!)).toMatchObject({ width: 2400, height: 10 });
+    expect(pictures.get("/api/assets/small")).toMatchObject({ type: "png", width: 40, height: 20 });
+  });
   it("are left out when they are missing, too large to open or something else", async () => {
     const { pictures, drawn } = await load(["/api/assets/gone", "/api/assets/hidden", "/api/assets/bomb", "/api/assets/page", "data:text/html,<b>x</b>"]);
     expect([pictures.size, drawn.length]).toEqual([0, 0]);

@@ -446,7 +446,12 @@ contents → body → per-page header, footer and watermark.
 - **Live preview** runs the paginator in the browser on the live sections.
 - **PDF**: the worker opens `/print/<engagementId>` (authorised by a
   short-lived signed token that also unlocks that engagement's evidence
-  images) in Chromium, which runs the same paginator, then `page.pdf()`.
+  images) in Chromium, which runs the same paginator, then `page.pdf()`. Chromium
+  keeps every picture in full, so the print page first draws the large ones again at the
+  size paper needs (`utils/print-pictures.ts`), and smaller still when together they
+  wouldn't fit in the largest file that can be kept. Word does the same in `worker/src/docx.ts`.
+- **On screen** the pages are laid out with empty pictures of the right size, and each
+  real one is fetched when it is nearly in view (`composables/useNearPictures.ts`).
 - **Word** (`packages/renderer/src/docx`): the worker asks `/api/print/<engagementId>`
   with the same token, so what may be in a report is decided once for both. It builds
   the file from the content with the `docx` package, not from the PDF or its HTML. The

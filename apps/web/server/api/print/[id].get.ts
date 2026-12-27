@@ -1,4 +1,4 @@
-import { composeLetter, emptyReportData, letterTokens, parseThemeTokens, type DocNode } from "@flawtrail/core";
+import { composeLetter, emptyReportData, letterTokens, parseThemeTokens, type DocNode, type ReportData } from "@flawtrail/core";
 import { loadLetter } from "@flawtrail/db";
 import { z } from "zod";
 
@@ -29,7 +29,7 @@ export default defineEventHandler(async (event) => {
     const v = await prisma.reportVersion.findUnique({ where: { engagementId_number: { engagementId: id, number: q.v } }, include: { themeVersion: true } });
     if (!v) notFound("That version");
     const tokens = v.themeVersion ? parseThemeTokens(v.themeVersion.tokens) : (await themeTokensFor({ themeId: null, themeVersionId: null })).tokens;
-    return { content: v.content as unknown as DocNode, meta: v.meta, data: v.data, tokens, ...lib, components: pinComponents(lib.components, v.components as unknown as LibraryComponent[]), versions: versions.filter((x) => x.number <= v.number) };
+    return { content: v.content as unknown as DocNode, meta: v.meta, data: v.data, tokens, ...lib, components: pinComponents(lib.components, v.components as unknown as LibraryComponent[]), versions: versions.filter((x) => x.number <= v.number), pictures: await pictureSizes(v.data as unknown as ReportData) };
   }
   const r = await liveReport(id, { drafts: q.drafts === "1" });
   return { content: r.content, meta: r.meta, data: r.data, tokens: r.tokens, ...lib, versions };

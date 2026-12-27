@@ -147,7 +147,7 @@ services:
       TZ: ${TZ:-UTC}
       CONCURRENT: "5"
       QUEUED: "20"
-      TIMEOUT: "240000"
+      TIMEOUT: "360000"
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     mem_limit: 2g

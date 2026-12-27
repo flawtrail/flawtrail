@@ -24,6 +24,7 @@ export default defineEventHandler(async (event) => {
     tokens: r.tokens,
     ...lib,
     versions,
+    pictures: await pictureSizes(r.data),
     presence: collabRooms.presence(`report:${id}`),
     access: { canWrite: a.canWrite, canDeliver: a.canDeliver, canManage: a.canManage, canSendLetter: a.canSendLetter && (await orgSettings()).customerLetter },
   };

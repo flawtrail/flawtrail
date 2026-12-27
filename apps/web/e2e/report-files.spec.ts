@@ -184,3 +184,80 @@ test.describe("as a system owner", () => {
   });
   test.afterAll(() => wordForOwners(false));
 });
+
+test("large screenshots are made smaller for the PDF, and wait on the screen until they are near", async ({ page, playwright, baseURL }) => {
+  test.skip(isMobile(page), "The pages are the same on a phone");
+  const admin = await apiAs(playwright, baseURL!, "admin");
+  const { items: systems } = (await (await admin.get("/api/systems")).json()) as { items: { id: string }[] };
+  const r = await admin.post("/api/engagements", { data: { title: `Screenshots ${Date.now()}`, type: "web_app", systemIds: [systems[0]!.id] } });
+  expect(r.ok(), await r.text()).toBe(true);
+  const { id: engagement } = (await r.json()) as { id: string };
+  try {
+    // One of a large screen, one that can be seen through at its edge, a small one, and enough to fill some pages.
+    const seeThrough = Buffer.from(
+      await page.evaluate(() => {
+        const canvas = Object.assign(document.createElement("canvas"), { width: 2600, height: 1500 });
+        const g = canvas.getContext("2d")!;
+        g.fillStyle = `hsl(${Math.random() * 360} 80% 50%)`;
+        g.fillRect(200, 200, 2200, 1100);
+        return canvas.toDataURL("image/png").split(",")[1]!;
+      }),
+      "base64",
+    );
+    const files = [await paint(page, 3840, 2160), seeThrough, await paint(page, 640, 360)];
+    for (let i = 0; i < 6; i++) files.push(await paint(page, 1600, 1000));
+    const ids: string[] = [];
+    for (const file of files) ids.push(await upload(admin, file));
+    const f = await admin.post(`/api/engagements/${engagement}/findings`, { data: { title: "Many screens", systemId: systems[0]!.id, evidence: ids.map((assetId, i) => ({ kind: "image", assetId, caption: `Screen ${i}` })) } });
+    expect(f.ok(), await f.text()).toBe(true);
+    const { id: finding } = (await f.json()) as { id: string };
+    await prisma.finding.update({ where: { id: finding }, data: { state: "ready" } });
+
+    await page.goto(`/print/${engagement}`);
+    await page.waitForFunction(() => "__FLAWTRAIL_READY" in window);
+    const shown = await page.locator('.sk-paged .sk-page img[alt^="Screen"]').evaluateAll((all) => (all as HTMLImageElement[]).map((i) => ({ kind: i.src.replace(/^data:([^;,]+).*|^.*(\/api\/assets\/).*/s, "$1$2"), width: i.naturalWidth, height: i.naturalHeight })));
+    expect(shown).toHaveLength(files.length);
+    expect(shown[0]!.kind).toBe("image/jpeg");
+    expect(shown[0]!.width).toBeLessThan(2600);
+    expect(shown[0]!.width / shown[0]!.height).toBeCloseTo(16 / 9, 2);
+    expect(shown[1]!.kind).toMatch(/image\/png|\/api\/assets\//);
+    expect(shown[2]).toEqual({ kind: "/api/assets/", width: 640, height: 360 });
+
+    // On the screen: the same pages, before the pictures are there, and the real ones when they are near.
+    const asked = new Set<string>();
+    page.on("request", (q) => void (/\/api\/assets\/([\w-]+)$/.test(q.url()) && asked.add(q.url().split("/").at(-1)!)));
+    await page.goto(`/engagements/${engagement}/report`);
+    const pictures = page.locator('.sk-paged .sk-page img[alt^="Screen"]');
+    await expect(pictures).toHaveCount(files.length);
+    const heights = () => pictures.evaluateAll((all) => all.map((i) => Math.round(i.getBoundingClientRect().height)));
+    const before = await heights();
+    expect(asked.has(ids.at(-1)!)).toBe(false);
+    // The next one is there before somebody comes to it.
+    await pictures.first().scrollIntoViewIfNeeded();
+    await expect.poll(() => pictures.nth(1).evaluate((el) => (el as HTMLImageElement).src)).toContain(`/api/assets/${ids[1]}`);
+    for (let i = 0; i < files.length; i++) {
+      await pictures.nth(i).scrollIntoViewIfNeeded();
+      await expect.poll(() => pictures.nth(i).evaluate((el) => (el as HTMLImageElement).src)).toContain(`/api/assets/${ids[i]}`);
+    }
+    await expect.poll(() => pictures.last().evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBe(1600);
+    expect(await heights()).toEqual(before);
+    expect(asked.has(ids.at(-1)!)).toBe(true);
+
+    // On the finding they have their room before they are there, so the page doesn't move.
+    let come = () => {};
+    const wait = new Promise<void>((done) => (come = done));
+    await page.route("**/api/assets/*", async (route) => (await wait, route.continue()));
+    await page.goto(`/engagements/${engagement}/findings/${finding}`);
+    const evidence = page.locator('button[aria-label^="Enlarge"] img');
+    await expect(evidence).toHaveCount(files.length);
+    const sizes = () => evidence.evaluateAll((all) => all.slice(0, 2).map((i) => [i.getBoundingClientRect().width, i.getBoundingClientRect().height].map(Math.round)));
+    const empty = await sizes();
+    expect(empty[0]![1]).toBeGreaterThan(200);
+    come();
+    await expect.poll(() => evidence.first().evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBe(3840);
+    expect(await sizes()).toEqual(empty);
+  } finally {
+    await prisma.engagement.deleteMany({ where: { id: engagement } });
+    await admin.dispose();
+  }
+});
