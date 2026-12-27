@@ -10,8 +10,8 @@ import { bySeverity, SEVERITY_META, type Severity } from "./security";
 interface EmailKindMeta {
   label: string;
   help: string;
-  /** Only people who may do this get these: for others nothing waits. */
-  need: Permission;
+  /** Only people who may do one of these get them: for others nothing waits. */
+  need: readonly Permission[];
   /** The heading above them in an email. */
   heading: (n: number) => string;
 }
@@ -23,68 +23,74 @@ export const EMAIL_KINDS = {
   released: kind({
     label: "New findings to fix",
     help: "A report is delivered with findings on a system you own.",
-    need: "remediation.manage",
+    need: ["remediation.manage"],
     heading: (n) => (n === 1 ? "1 new finding to fix" : `${n} new findings to fix`),
   }),
   assigned: kind({
     label: "Findings given to you to fix",
     help: "Someone puts your name on a fix.",
-    need: "remediation.manage",
+    need: ["remediation.manage"],
     heading: (n) => (n === 1 ? "1 finding is yours to fix" : `${n} findings are yours to fix`),
   }),
   deadline: kind({
     label: "Deadlines",
     help: "A finding you have to fix is due within a week, and again when the date has passed.",
-    need: "remediation.manage",
+    need: ["remediation.manage"],
     heading: (n) => (n === 1 ? "1 deadline within a week" : `${n} deadlines within a week`),
   }),
   retest_result: kind({
     label: "Retest results",
     help: "A fix on your system was checked.",
-    need: "remediation.manage",
+    need: ["remediation.manage"],
     heading: (n) => (n === 1 ? "1 retest result" : `${n} retest results`),
   }),
   retest_request: kind({
     label: "Retests to do",
     help: "A fix is ready to be checked in an engagement you lead or test.",
-    need: "retests.perform",
+    need: ["retests.perform"],
     heading: (n) => (n === 1 ? "1 fix to retest" : `${n} fixes to retest`),
   }),
   changes: kind({
     label: "Changes to your findings",
     help: "A reviewer sends a finding of yours back.",
-    need: "findings.write",
+    need: ["findings.write"],
     heading: (n) => (n === 1 ? "1 of your findings needs changes" : `${n} of your findings need changes`),
   }),
   review: kind({
     label: "Findings to review",
     help: "A finding waits for a review you may do.",
-    need: "findings.review",
+    need: ["findings.review"],
     heading: (n) => (n === 1 ? "1 finding to review" : `${n} findings to review`),
   }),
   comment: kind({
     label: "Comments",
     help: "Someone comments on a finding you write, fix or took part in.",
-    need: "comments.write",
+    need: ["comments.write"],
     heading: (n) => (n === 1 ? "New comments on 1 finding" : `New comments on ${n} findings`),
   }),
   link_opened: kind({
     label: "Reports you shared by link",
     help: "Somebody uses a link of yours for the first time.",
-    need: "reports.deliver",
+    need: ["reports.deliver"],
     heading: (n) => (n === 1 ? "A report you shared by link was downloaded" : `${n} reports you shared by link were downloaded`),
   }),
   inbox: kind({
     label: "New reports in the shared inbox",
     help: "Something is reported that has no engagement yet.",
-    need: "inbox.triage",
+    need: ["inbox.triage"],
     heading: (n) => (n === 1 ? "1 new report in the shared inbox" : `${n} new reports in the shared inbox`),
   }),
   backup: kind({
     label: "Backups that fail or miss files",
     help: "Something of what is here now is in one place only.",
-    need: "settings.manage",
+    need: ["settings.manage"],
     heading: () => "Something is wrong with the last backup",
+  }),
+  clean_up: kind({
+    label: "Data that is going to be deleted",
+    help: "An engagement you lead has reached the age at which your organisation deletes parts of it, and once more a week before. Administrators get it for every engagement.",
+    need: ["findings.write", "settings.manage"],
+    heading: (n) => (n === 1 ? "1 engagement is old enough to clean up" : `${n} engagements are old enough to clean up`),
   }),
 } as const satisfies Record<string, EmailKindMeta>;
 
@@ -94,7 +100,7 @@ export const isEmailKind = (v: string): v is EmailKind => Object.hasOwn(EMAIL_KI
 
 /** The kinds somebody with these permissions can get. */
 export function emailKindsFor(permissions: readonly string[] | null | undefined): EmailKind[] {
-  return EMAIL_KIND_KEYS.filter((k) => hasPermission(permissions, EMAIL_KINDS[k].need));
+  return EMAIL_KIND_KEYS.filter((k) => EMAIL_KINDS[k].need.some((p) => hasPermission(permissions, p)));
 }
 
 /** How long before a deadline the first email about it goes out. */
@@ -120,6 +126,8 @@ export interface EmailItem {
   /** Where to look at this one, and at everything of this kind in the same place. */
   path: string;
   allPath: string;
+  /** What to say after the place, rather than how many. */
+  note?: string;
   /** Only when the organisation lets emails name findings. */
   finding?: { ref: string; title: string; severity: Severity; note: string };
 }
@@ -193,7 +201,7 @@ export function composeEmail(items: EmailItem[], look: EmailLook): EmailText {
           const named = group.flatMap((i) => (i.finding ? [{ ...i.finding, url: url(i.path) }] : [])).sort(bySeverity);
           const name = emailLine(place || look.app);
           return {
-            text: places.length > 1 ? `${name}: ${group.length}` : name,
+            text: group[0]!.note ? `${name}: ${group[0]!.note}` : places.length > 1 ? `${name}: ${group.length}` : name,
             url: url(group.length === 1 ? group[0]!.path : group[0]!.allPath),
             findings: named.slice(0, FINDINGS_MAX).map((f) => ({ title: emailLine(f.title), facts: [f.ref, SEVERITY_META[f.severity].label, f.note].filter(Boolean).join(" · "), url: f.url })),
             more: Math.max(0, named.length - FINDINGS_MAX),

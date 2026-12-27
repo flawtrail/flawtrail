@@ -30,6 +30,7 @@ const EVENTS: Partial<Record<ActivityAction, EmailKind>> = {
   reported_finding: "inbox",
   backup_failed: "backup",
   backup_incomplete: "backup",
+  announced_clean_up: "clean_up",
 };
 
 /** What an email needs to know of the installation. */
@@ -41,7 +42,7 @@ const personSelect = { ...VIEWER, isActive: true, kind: true, emailOff: true } s
 type Person = Prisma.UserGetPayload<{ select: typeof personSelect }>;
 
 /** Whether this kind can reach them at all; what they turned off is a separate question. */
-export const canGetEmail = (p: Omit<Person, "emailOff">, kind: EmailKind): boolean => p.isActive && p.kind === "human" && viewerOf(p).permissions.includes(EMAIL_KINDS[kind].need);
+export const canGetEmail = (p: Omit<Person, "emailOff">, kind: EmailKind): boolean => p.isActive && p.kind === "human" && EMAIL_KINDS[kind].need.some((need) => viewerOf(p).permissions.includes(need));
 
 const NOBODY: Prisma.UserWhereInput = { id: { in: [] } };
 const person = (id: string | null): Prisma.UserWhereInput => (id ? { id } : NOBODY);
@@ -73,11 +74,11 @@ export async function queueEmails(prisma: PrismaClient, event: Event): Promise<v
     const org = await prisma.orgSettings.findUnique({ where: { id: "org" }, select: { emailEnabled: true } });
     if (!org?.emailEnabled) return;
 
-    const about: About | null = kind === "backup" ? { who: {}, row: {} } : kind === "inbox" ? await aboutReport(prisma, event) : kind === "link_opened" ? await aboutLink(prisma, event) : await aboutFinding(prisma, kind, event);
+    const about: About | null = kind === "backup" ? { who: {}, row: {} } : kind === "inbox" ? await aboutReport(prisma, event) : kind === "link_opened" ? await aboutLink(prisma, event) : kind === "clean_up" ? await aboutCleanUp(prisma, event) : await aboutFinding(prisma, kind, event);
     if (!about) return;
     const able = async (who: Prisma.UserWhereInput) => {
       const people = await prisma.user.findMany({
-        where: { AND: [who, { isActive: true, kind: "human", role: { permissions: { has: EMAIL_KINDS[kind].need } } }, ...(event.actorId ? [{ id: { not: event.actorId } }] : [])] },
+        where: { AND: [who, { isActive: true, kind: "human", role: { permissions: { hasSome: [...EMAIL_KINDS[kind].need] } } }, ...(event.actorId ? [{ id: { not: event.actorId } }] : [])] },
         select: personSelect,
       });
       return people.filter((p) => canGetEmail(p, kind) && (about.customerId === undefined || letIn(viewerOf(p), about.customerId)));
@@ -114,6 +115,13 @@ async function aboutLink(prisma: PrismaClient, event: Event): Promise<About | nu
   if (!link) return null;
   const { engagementId, engagement } = link.version;
   return { who: person(link.createdById), customerId: engagement.customerId, row: { engagementId, data: { link: id } } };
+}
+
+/** The lead, and the administrators: they set the time, and can keep an engagement longer. */
+async function aboutCleanUp(prisma: PrismaClient, event: Event): Promise<About | null> {
+  const e = event.entityId ? await prisma.engagement.findUnique({ where: { id: event.entityId }, select: { id: true, customerId: true } }) : null;
+  if (!e) return null;
+  return { who: { OR: [onTeam(e.id, ["lead"]), { role: { permissions: { has: "settings.manage" } } }] }, customerId: e.customerId, row: { engagementId: e.id } };
 }
 
 async function aboutFinding(prisma: PrismaClient, kind: EmailKind, event: Event): Promise<About | null> {

@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { Button, Icon, Menu, Tooltip, toast, type MenuEntry } from "@flawtrail/ui";
+import { useIntervalFn } from "@vueuse/core";
 
 // The engagement workspace: one header, the tabs of the work, and the tab
 // itself below. The team sees everything; system owners see the delivered
-// report and the findings released to them.
+// report and the findings released to them. While it is locked away there are no tabs,
+// only what is left of it.
 
 const route = useRoute();
 const { can } = useMe();
@@ -17,8 +19,17 @@ const full = computed(() => e.value.access.view === "full");
 const base = computed(() => `/engagements/${id.value}`);
 useHead(() => ({ title: `${e.value.code} ${e.value.title}` }));
 
+// The worker locks and unlocks it, which takes a while.
+const lock = computed(() => e.value.lock);
+const locking = ref(false);
+const unlocking = ref(false);
+const keeping = ref(false);
+const working = computed(() => ["locking", "unlocking"].includes(lock.value.state));
+useIntervalFn(() => void (working.value && document.visibilityState === "visible" && refresh()), 3000);
+
 const { plugins, views: pluginViews } = usePlugins();
 const tabs = computed(() => {
+  if (lock.value.away) return [];
   const f = e.value.findings;
   const t: { to: string; label: string; icon: string; count?: number; exact?: boolean }[] = [
     { to: base.value, label: "Overview", icon: "gauge", exact: true },
@@ -42,7 +53,7 @@ const active = (t: { to: string; exact?: boolean }) => (t.exact ? route.path ===
 
 // The one next step for the engagement, by status.
 const next = computed(() => {
-  if (!e.value.access.canManage && !e.value.access.canDeliver) return null;
+  if (lock.value.away || !e.value.access.canManage && !e.value.access.canDeliver) return null;
   switch (e.value.status) {
     case "planned":
       return e.value.access.canManage ? { label: "Start testing", status: "active", icon: "play" } : null;
@@ -63,6 +74,7 @@ async function setStatus(status: string) {
 
 const menu = computed<MenuEntry[]>(() => {
   const m: MenuEntry[] = [];
+  if (lock.value.away) return m;
   if (e.value.access.canManage) {
     const moves: Record<string, string[]> = { planned: ["cancelled"], active: ["planned", "cancelled"], reporting: ["active", "cancelled"], delivered: ["reporting", "closed"], closed: ["delivered"], cancelled: ["planned"] };
     for (const s of moves[e.value.status] ?? []) {
@@ -73,6 +85,7 @@ const menu = computed<MenuEntry[]>(() => {
     m.push({ label: "Export findings as CSV", icon: "sheet", onSelect: () => window.open(`/api/insights/export?engagement=${id.value}`, "_blank") });
     m.push({ label: "Download findings", icon: "file-down", description: "Markdown and evidence, to keep or to import elsewhere", onSelect: () => window.open(`/api/engagements/${id.value}/findings/export`, "_blank") });
   }
+  if (lock.value.canLock) m.push({ label: "Lock away…", icon: "lock-keyhole", description: "Encrypt all of it with a passphrase, and delete it here", onSelect: () => (locking.value = true) });
   if (e.value.pluginsExcluded) return m;
   if (full.value) for (const p of plugins.value) for (const x of p.exporters) m.push({ label: x.label, icon: x.icon, description: x.description, onSelect: () => exportWith(p, x) });
   const { access } = e.value;
@@ -148,6 +161,7 @@ function toggleNavigation() {
             </NuxtLink>
             <h1 class="font-display text-xl font-extrabold tracking-[-.035em] text-ink max-sm:text-lg max-sm:leading-tight max-sm:[overflow-wrap:anywhere] sm:truncate max-sm:line-clamp-2" :class="overview && 'sm:text-2xl'" :title="e.title">{{ e.title }}</h1>
             <EngagementStatusBadge :status="e.status" :class="!overview && 'max-sm:hidden'" />
+            <LockedMark v-if="lock.away" />
           </div>
           <p v-if="!fullBleed" :class="!overview && 'max-sm:hidden'" class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
             <NuxtLink v-if="e.customer" :to="`/customers/${e.customer.id}`" class="inline-flex items-center gap-1.5 font-medium text-ink-2 hover:text-ink hover:underline"><Icon name="building-2" :size="14" class="text-muted" />{{ e.customer.name }}</NuxtLink>
@@ -173,7 +187,7 @@ function toggleNavigation() {
           </Menu>
         </div>
       </div>
-      <nav ref="tabBar" class="sk-scroll relative flex gap-1 overflow-x-auto @max-[54rem]/eng:lg:gap-0.5 px-2 sm:px-4 lg:px-6 xl:px-9 lg:[&>:first-child]:-ml-1.5 @[54rem]/eng:lg:[&>:first-child]:-ml-2 @[63rem]/eng:[&>:first-child]:-ml-3" aria-label="Engagement">
+      <nav v-if="tabs.length" ref="tabBar" class="sk-scroll relative flex gap-1 overflow-x-auto @max-[54rem]/eng:lg:gap-0.5 px-2 sm:px-4 lg:px-6 xl:px-9 lg:[&>:first-child]:-ml-1.5 @[54rem]/eng:lg:[&>:first-child]:-ml-2 @[63rem]/eng:[&>:first-child]:-ml-3" aria-label="Engagement">
         <NuxtLink
           v-for="(t, index) in tabs"
           :key="t.to"
@@ -196,8 +210,13 @@ function toggleNavigation() {
         </Menu>
       </nav>
     </header>
+    <EngLockBar :engagement="e" :overview="overview" @changed="refresh()" @keep-open="unlocking = true" @keep-longer="keeping = true" />
     <div class="min-h-0 flex-1 overflow-hidden">
-      <NuxtPage />
+      <EngLockedView v-if="lock.away" :engagement="e" @unlock="unlocking = true" />
+      <NuxtPage v-else />
     </div>
+    <EngLockDialog v-model:open="locking" :engagement="e" @locked="refresh()" />
+    <EngUnlockDialog v-model:open="unlocking" :engagement="e" @unlocking="refresh()" />
+    <EngKeepDialog v-model:open="keeping" :engagement="{ id: e.id, code: e.code, keepUntil: e.cleanUp?.keepUntil ?? null, keepReason: e.cleanUp?.keepReason ?? '' }" @saved="refresh()" />
   </div>
 </template>

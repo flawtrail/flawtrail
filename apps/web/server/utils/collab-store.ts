@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import * as Y from "yjs";
 import { documentHash, fragmentToJson, normalizeDocument, writeJsonToFragment } from "@flawtrail/editor/collab";
-import { NARRATIVE_KEYS, type DocNode } from "@flawtrail/core";
+import { NARRATIVE_KEYS, isAway, type DocNode } from "@flawtrail/core";
 import type { Prisma } from "@flawtrail/db";
 import type { ActivityInput } from "./activity";
 
@@ -49,7 +49,7 @@ export interface Row {
 }
 
 export interface Store {
-  /** Null: it was deleted. */
+  /** Null: it was deleted, or locked away. */
   locked<T>(work: (row: Row | null) => Promise<T>): Promise<T>;
 }
 
@@ -152,8 +152,8 @@ function reportStore(engagementId: string): Store {
           return row.print;
         };
         // By itself, so that the next one sees what was written while this one waited.
-        const [there] = await tx.$queryRaw<unknown[]>`SELECT 1 FROM "Engagement" WHERE "id" = ${engagementId} FOR NO KEY UPDATE`;
-        if (!there) return work(null);
+        const [there] = await tx.$queryRaw<{ lock: string }[]>`SELECT "lock" FROM "Engagement" WHERE "id" = ${engagementId} FOR NO KEY UPDATE`;
+        if (!there || isAway(there.lock)) return work(null);
         return work({
           print: await print(),
           async read() {

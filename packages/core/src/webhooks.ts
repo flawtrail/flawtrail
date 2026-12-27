@@ -31,6 +31,7 @@ export const WEBHOOK_DETAILS: Partial<Record<ActivityAction, readonly string[]>>
   changed_severity: ["from", "to"],
   changed_remediation: ["from", "to"],
   delivered_report: ["version"],
+  announced_clean_up: ["due"],
 };
 
 export interface WebhookPayload {

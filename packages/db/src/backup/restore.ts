@@ -5,7 +5,7 @@ import { directUrl } from "../client";
 import { AssetError } from "../files/error";
 import { places, type Places } from "../files/places";
 import { opened } from "../files/seal";
-import { migrationSql, migrations } from "../setup/migrate";
+import { migrationSql, migrations } from "../setup/migration-files";
 import { BackupError } from "./error";
 import { copySql, quoted } from "./make";
 import type { BackupPlace } from "./place";

@@ -18,6 +18,7 @@ const sections: { to: string; label: string; icon: string; need?: Permission; wh
   { to: "/settings/webhooks", label: "Webhooks", icon: "webhook", need: "settings.manage", group: "Organisation" },
   { to: "/settings/plugins", label: "Plugins", icon: "blocks", need: "plugins.manage", group: "Organisation" },
   { to: "/settings/backups", label: "Backups", icon: "archive", need: "settings.manage", group: "Organisation" },
+  { to: "/settings/old-engagements", label: "Old engagements", icon: "calendar-clock", need: "settings.manage", group: "Organisation" },
   { to: "/settings/status", label: "Status", icon: "heart-pulse", need: "settings.manage", group: "Organisation" },
   { to: "/settings/people", label: "People", icon: "users", need: "users.manage", group: "Access" },
   { to: "/settings/groups", label: "Groups", icon: "users-round", need: "users.manage", group: "Access" },

@@ -1,0 +1,109 @@
+import { randomBytes } from "node:crypto";
+import type { PrismaClient } from "@flawtrail/db";
+import { encryptSecret, storeAsset } from "@flawtrail/db";
+
+// A delivered engagement with something in every table that can hold something of one, and in
+// every column of it. Another engagement points at it from outside.
+
+const PNG = Buffer.from("89504e470d0a1a0a0000000d494844520000000100000001", "hex");
+export const picture = (bytes = 500) => Buffer.concat([PNG, randomBytes(bytes)]);
+const pdf = () => Buffer.concat([Buffer.from("%PDF-1.7\n"), randomBytes(3000)]);
+/** Whatever could go wrong on the way through a text format. */
+export const ODD = "\\N \\. a\tb\nc\r\n\\\\n \"quoted\", {a} '; DROP TABLE x æøå 漢字 🧨 \u0001\u007f NULL";
+const at = (day: number) => new Date(Date.UTC(2026, 2, day, 9, 30, 15, 123));
+
+export async function people(p: PrismaClient) {
+  const role = await p.role.create({ data: { key: "admin", name: "Admin", permissions: ["engagements.view_all", "engagements.manage", "engagements.lock", "findings.write", "reports.deliver"] } });
+  const user = (name: string) => p.user.create({ data: { email: `${name.toLowerCase()}@fjord.example`, name, roleId: role.id } });
+  const [kari, ola, siri, agent] = [await user("Kari"), await user("Ola"), await user("Siri"), await user("Agent")];
+  const customer = await p.customer.create({ data: { key: "NORD", name: "Nordlys Energi" } });
+  const system = await p.system.create({ data: { key: "PORTAL", name: "Customer portal", customerId: customer.id } });
+  const group = await p.group.create({ data: { name: "Portal team", customerId: customer.id } });
+  const plugin = await p.plugin.create({ data: { id: "tracker", events: [], accountId: agent.id, hookToken: "t" } });
+  const template = await p.findingTemplate.create({ data: { title: "Broken access control" } });
+  const checklist = await p.checklistTemplate.create({ data: { name: "Web", items: [] } });
+  const theme = await p.theme.create({ data: { name: "Shore", draft: {} } });
+  const themeVersion = await p.themeVersion.create({ data: { themeId: theme.id, number: 1, tokens: {} } });
+  return { role, kari, ola, siri, agent, customer, system, group, plugin, template, checklist, theme, themeVersion };
+}
+export type People = Awaited<ReturnType<typeof people>>;
+
+export async function fullEngagement(p: PrismaClient, w: People, o: { code?: string; secret?: string } = {}) {
+  const secret = o.secret ?? `findme-${randomBytes(8).toString("hex")}`;
+  const text = `${secret} ${ODD}`;
+  const doc = (say = text) => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: say }] }] });
+  const e = await p.engagement.create({
+    data: {
+      code: o.code ?? "NORD-26-001", title: "Portal test", type: "web_app", status: "delivered", summary: text, subtitle: text, versionLabel: "1.2", startDate: at(1), endDate: at(9), customerId: w.customer.id, themeId: w.theme.id,
+      fields: { ticket: text }, pdfProtected: true, reportYjs: randomBytes(300), letter: { note: text }, findingSeq: 4, deliveredAt: at(12), createdById: w.kari.id,
+      members: { create: [{ userId: w.kari.id, role: "lead" }, { userId: w.ola.id, role: "tester" }] },
+      systems: { create: { systemId: w.system.id } },
+    },
+  });
+  const inText = await storeAsset(picture(), { kind: "image", originalName: "inline.png", userId: w.kari.id, engagementId: e.id });
+  const shots = [await storeAsset(picture(), { kind: "evidence", originalName: `${secret}.png`, userId: w.kari.id }), await storeAsset(picture(3_500_000), { kind: "evidence", originalName: "b.png", userId: w.ola.id })];
+  // On the finding when it was delivered, and replaced since: only the report still has it.
+  const replaced = await storeAsset(picture(), { kind: "evidence", originalName: "old.png", userId: w.ola.id });
+  const report = await storeAsset(pdf(), { kind: "pdf", originalName: "report.pdf", userId: w.kari.id, engagementId: e.id });
+  await p.pdfPassword.create({ data: { engagementId: e.id, password: encryptSecret(secret) } });
+  await p.scopeItem.create({ data: { engagementId: e.id, kind: "url", value: `https://portal.example/${secret}`, notes: text, systemId: w.system.id } });
+  await p.reportSection.create({ data: { engagementId: e.id, title: secret, content: { type: "doc", content: [{ type: "image", attrs: { src: `/api/assets/${inText.id}` } }] } } });
+  await p.importBatch.create({ data: { engagementId: e.id, tool: "zap", fileName: `${secret}.xml`, stats: { found: 3 }, createdById: w.ola.id } });
+
+  const base = { engagementId: e.id, systemId: w.system.id, description: doc(), impact: doc(), steps: doc(), recommendation: doc(), affected: [`https://portal.example/${secret}`, ODD], references: ["https://owasp.example"], tags: ["idor"], plainText: text, createdById: w.kari.id };
+  const first = await p.finding.create({
+    data: {
+      ...base, number: 1, title: `${secret} in invoices`, severity: "high", cvssVector: "CVSS:4.0/AV:N", cvssScore: 8.7, cwe: "639", owasp: "A01", fields: { a: text }, yjsState: randomBytes(300), state: "ready", source: "template", sourceDetail: text, fingerprint: secret,
+      templateId: w.template.id, assigneeId: w.ola.id, lastEditedById: w.ola.id, releasedAt: at(12), releasedById: w.kari.id, status: "resolved", dueAt: at(30), ticket: `https://tickets.example/${secret}`, riskReason: text, riskUntil: at(31), riskAcceptedById: w.siri.id, resolvedAt: at(20), statusChangedAt: at(20),
+      fixers: { create: { userId: w.siri.id } }, fixerGroups: { create: { groupId: w.group.id } },
+    },
+  });
+  // Points at one that is written after it in the file as often as at one before.
+  const second = await p.finding.create({ data: { ...base, number: 2, title: "Second", severity: "low", state: "ready", releasedAt: at(12), status: "false_positive", statusChangedAt: at(13), duplicateOfId: first.id } });
+  const third = await p.finding.create({ data: { ...base, number: null, title: "Third", state: "triage" } });
+  await p.finding.update({ where: { id: first.id }, data: { duplicateOfId: third.id } });
+
+  await p.findingVersion.create({ data: { findingId: first.id, number: 1, kind: "release", snapshot: { title: secret }, createdById: w.kari.id } });
+  const retest = await p.retest.create({ data: { findingId: first.id, engagementId: e.id, requestedById: w.siri.id, requestNote: text, result: "passed", resultNote: text, testerId: w.ola.id, performedAt: at(20) } });
+  await p.evidence.create({ data: { findingId: first.id, retestId: retest.id, kind: "image", caption: text, assetId: shots[0]!.id, request: text, response: text, body: text, internal: true, createdById: w.kari.id } });
+  await p.evidence.create({ data: { findingId: second.id, kind: "image", assetId: shots[1]!.id } });
+  const item = await p.inboxItem.create({ data: { title: secret, description: doc(), impact: doc(), steps: doc(), recommendation: doc(), hint: text, source: "agent", fingerprint: secret, reporterId: w.agent.id, state: "accepted", decidedById: w.kari.id, decidedAt: at(3), findingId: first.id, systemId: w.system.id } });
+  await p.inboxEvidence.create({ data: { itemId: item.id, kind: "text", body: text, assetId: shots[0]!.id } });
+  const path = await p.attackPath.create({ data: { engagementId: e.id, title: secret, outcome: text, fingerprint: secret, createdById: w.agent.id } });
+  await p.attackStep.create({ data: { pathId: path.id, findingId: first.id, title: secret, text } });
+  await p.engagementNote.create({ data: { engagementId: e.id, authorId: w.ola.id, body: text, findingId: second.id } });
+  const list = await p.engagementChecklist.create({ data: { engagementId: e.id, templateId: w.checklist.id, name: "Web" } });
+  await p.checklistItem.create({ data: { checklistId: list.id, title: "Access control", note: text, status: "fail", findingId: first.id, updatedById: w.ola.id } });
+  const thread = await p.commentThread.create({ data: { engagementId: e.id, findingId: first.id, field: "impact", quote: text, visibility: "shared", createdById: w.siri.id, outsideKey: "k" } });
+  const question = await p.comment.create({ data: { threadId: thread.id, authorId: w.siri.id, body: text, from: "Jira", outsideKey: "c1" } });
+  await p.comment.create({ data: { threadId: thread.id, authorId: w.kari.id, body: text, answersId: question.id, editedAt: at(14) } });
+  await p.commentThread.create({ data: { engagementId: e.id, field: "summary", createdById: w.kari.id, comments: { create: { authorId: w.kari.id, body: text } } } });
+  const version = await p.reportVersion.create({
+    data: { engagementId: e.id, number: 1, versionLabel: "1.2", note: text, content: doc(), data: { findings: [{ title: secret, evidence: [{ assetId: replaced.id }] }] }, meta: { title: secret }, components: [], themeVersionId: w.themeVersion.id, pdfAssetId: report.id, createdById: w.kari.id },
+  });
+  await p.reportLink.create({ data: { versionId: version.id, tokenHash: secret, passwordHash: "x", recipient: "Ingrid", expiresAt: at(31) } });
+  await p.email.create({ data: { userId: w.siri.id, kind: "deadline", findingId: first.id, engagementId: e.id, data: { late: true }, key: `deadline:${first.id}`, status: "sent", sentAt: at(21) } });
+  await p.pluginStore.create({ data: { pluginId: w.plugin.id, scope: `finding:${first.id}`, key: "ticket", value: { key: secret }, findingId: first.id } });
+  await p.pluginStore.create({ data: { pluginId: w.plugin.id, scope: `engagement:${e.id}`, key: "page", value: text, engagementId: e.id } });
+  await p.pluginRequest.create({ data: { pluginId: w.plugin.id, tool: "search", input: { q: text }, askedById: w.agent.id, engagementId: e.id, findingId: first.id, answer: text, decidedById: w.kari.id, decidedAt: at(15), state: "done" } });
+  await p.activityEvent.create({ data: { actorId: w.kari.id, action: "created_finding", entityType: "finding", entityId: first.id, engagementId: e.id, findingId: first.id, systemId: w.system.id, metadata: { title: secret, number: 1 }, ip: "192.0.2.7" } });
+  await p.activityEvent.create({ data: { actorId: w.agent.id, action: "reported_finding", entityType: "inbox", entityId: item.id, metadata: { title: secret } } });
+  await p.job.create({ data: { type: "pdf", status: "done", payload: { engagementId: e.id }, result: { assetId: report.id } } });
+  await p.job.create({ data: { type: "plugin", payload: { pluginId: w.plugin.id, input: { findingId: first.id, engagementId: null } } } });
+
+  return { ...e, secret, first, second, third, item, inText, shots, replaced, report, version };
+}
+export type Full = Awaited<ReturnType<typeof fullEngagement>>;
+
+/** What points at it from outside, and what only looks like it belongs to it. */
+export async function neighbour(p: PrismaClient, w: People, of: Full) {
+  const e = await p.engagement.create({ data: { code: "NORD-26-002", title: "Retest", type: "retest", status: "active", members: { create: { userId: w.kari.id, role: "lead" } } } });
+  const finding = await p.finding.create({ data: { engagementId: e.id, number: 1, title: "Same again", duplicateOfId: of.second.id } });
+  // The very same screenshot, by the same person.
+  await p.evidence.create({ data: { findingId: finding.id, kind: "image", assetId: of.shots[1]!.id } });
+  // A picture that somebody copied along with the text.
+  await p.reportSection.create({ data: { engagementId: e.id, title: "About", content: { type: "image", src: `/api/assets/${of.inText.id}` } } });
+  const other = await p.finding.create({ data: { engagementId: e.id, number: 2, title: "Checked in there" } });
+  await p.retest.create({ data: { findingId: other.id, engagementId: of.id } });
+  return { ...e, finding };
+}

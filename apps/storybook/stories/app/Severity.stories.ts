@@ -48,6 +48,9 @@ export const RemediationBadge = show(`<div class="flex flex-wrap gap-2"><Remedia
 
 export const EngagementStatusBadge = show(`<div class="flex flex-wrap gap-5"><EngagementStatusBadge v-for="s in statuses" :key="s" :status="s" /></div>`, () => ({ statuses: Object.keys(ENGAGEMENT_STATUS_META) }));
 
+/** Beside the status of an engagement in a list, when nothing in it can be read. */
+export const LockedMark = show(`<div class="flex items-center gap-5"><EngagementStatusBadge status="closed" /><LockedMark /></div>`);
+
 export const DueDate = show(
   `<table class="text-sm"><tbody>
     <tr v-for="[name, at, status] in rows" :key="name"><th class="py-1.5 pr-8 text-left font-normal text-muted">{{ name }}</th><td class="pr-8"><DueDate :due-at="at" :status="status" /></td><td><DueDate :due-at="at" :status="status" compact /></td></tr>

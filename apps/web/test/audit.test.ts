@@ -19,6 +19,7 @@ const CHANGE_NOTHING: Record<string, string> = {
   "api/auth/passkey/options.post.ts": "hands out a challenge; the sign-in is recorded in verify.post.ts",
   "api/auth/second-step/start.post.ts": "hands out a secret that counts for nothing yet; turning it on is recorded in turn-on.post.ts",
   "api/account/second-step/start.post.ts": "hands out a secret that counts for nothing yet; turning it on is recorded in turn-on.post.ts",
+  "api/engagements/[id]/lock/index.post.ts": "makes a passphrase that locks nothing yet; locking with it is recorded in confirm.post.ts",
   "api/shared/look.post.ts": "says whether a link works; getting the report with it is recorded in open.post.ts",
   "api/oauth/register.post.ts": "hands out a signed client_id and stores nothing",
   "api/oauth/token.post.ts": "hands out tokens; allowing is recorded in authorize.post.ts and a token used twice in utils/connections.ts",

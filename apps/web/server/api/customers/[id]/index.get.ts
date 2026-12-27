@@ -14,6 +14,7 @@ export default defineEventHandler(async (event) => {
         },
       });
   if (!c) notFound("That customer");
+  const org = await orgSettings();
   const manages = mayManageCustomers(user);
   const plans = can(user, "engagements.manage") || can(user, "users.manage");
   return {
@@ -25,6 +26,11 @@ export default defineEventHandler(async (event) => {
     notes: c.notes,
     theme: c.theme,
     archived: c.archived,
+    /** Null: the organisation's own time counts. */
+    cleanUpMonths: c.cleanUpMonths,
+    cleanUpWhat: c.cleanUpWhat,
+    /** What the organisation does where a customer has no time of its own. */
+    cleanUpElsewhere: { months: org.cleanUpMonths, what: org.cleanUpWhat },
     people: c.people.map(({ lastSeenAt, email, role, ...p }) => ({ ...p, role: role.name, email: plans ? email : "", lastSeenAt: plans ? (lastSeenAt?.toISOString() ?? null) : null })),
     /** Colleagues who work for some customers only, this one among them. */
     staff: c.staff.map(({ user: { role, ...p } }) => ({ ...p, role: role.name })),

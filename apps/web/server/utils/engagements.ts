@@ -1,4 +1,4 @@
-import { ENGAGEMENT_TYPES, ENGAGEMENT_TYPE_META, OPEN_ENGAGEMENTS, defaultReportSections, emptyCounts, isClosed, isSeverity, parseThemeTokens, type EngagementType, type ScopeKind, type SeverityCounts } from "@flawtrail/core";
+import { ENGAGEMENT_TYPES, ENGAGEMENT_TYPE_META, OPEN_ENGAGEMENTS, defaultReportSections, emptyCounts, isAway, isClosed, isSeverity, parseThemeTokens, type EngagementType, type ScopeKind, type SeverityCounts } from "@flawtrail/core";
 import type { Prisma } from "@flawtrail/db";
 import { z } from "zod";
 import type { ActivityInput } from "./activity";
@@ -104,6 +104,7 @@ export const engagementListSelect = {
   title: true,
   type: true,
   status: true,
+  lock: true,
   summary: true,
   startDate: true,
   endDate: true,
@@ -143,15 +144,21 @@ export function emptyTally(): FindingTally {
 export async function findingTallies(engagementIds: string[], view: { releasedOnly?: boolean; systemIds?: string[] | null } = {}): Promise<Map<string, FindingTally>> {
   const out = new Map<string, FindingTally>(engagementIds.map((id) => [id, emptyTally()]));
   if (!engagementIds.length) return out;
+  const where = {
+    engagementId: { in: engagementIds },
+    ...(view.releasedOnly ? { releasedAt: { not: null } } : {}),
+    ...(view.systemIds ? { systemId: { in: view.systemIds } } : {}),
+  };
   const rows = await prisma.finding.findMany({
-    where: {
-      engagementId: { in: engagementIds },
-      state: { not: "dismissed" },
-      ...(view.releasedOnly ? { releasedAt: { not: null } } : {}),
-      ...(view.systemIds ? { systemId: { in: view.systemIds } } : {}),
-    },
+    where: { ...where, state: { not: "dismissed" } },
     select: { engagementId: true, systemId: true, releasedAt: true, severity: true, state: true, status: true, dueAt: true },
   });
+  // Of those that are locked away only their severity counts: what was open in there, nobody can work on.
+  for (const f of await prisma.lockedFinding.groupBy({ by: ["engagementId", "severity"], where: { ...where, state: { notIn: ["dismissed", "triage"] } }, _count: true })) {
+    const t = out.get(f.engagementId)!;
+    t.total += f._count;
+    if (isSeverity(f.severity)) t.severity[f.severity] += f._count;
+  }
   const now = Date.now();
   for (const f of rows) {
     const t = out.get(f.engagementId)!;
@@ -184,6 +191,7 @@ export function engagementListItem(e: EngagementListRow, tally: FindingTally, us
     title: e.title,
     type: e.type,
     status: e.status,
+    locked: isAway(e.lock),
     summary: e.summary,
     startDate: iso(e.startDate),
     endDate: iso(e.endDate),

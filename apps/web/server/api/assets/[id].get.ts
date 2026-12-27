@@ -13,7 +13,8 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 401, statusMessage: "Sign in to continue." });
   }
   const asset = await prisma.asset.findUnique({ where: { id: param(event) } });
-  if (!asset) notFound("That file");
+  // A part of an engagement that is locked away is of no use to anybody without the rest of it.
+  if (!asset || asset.kind === "locked") notFound("That file");
   if (asset.kind === "evidence" && !(await mayReadEvidence(asset, user, printing))) notFound("That file");
   if (asset.engagementId && !(await mayReadEngagementImage(asset.engagementId, user, printing))) notFound("That file");
   // Also a file they had made before the right was taken from them.

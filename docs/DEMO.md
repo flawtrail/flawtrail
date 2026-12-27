@@ -181,6 +181,11 @@ reporting.
   theme*. The pages show Fjellvakt Security, an invented company, instead of
   yours. *Browse* shows the built-in themes, and those of others when
   Settings → Plugins → Sources looks for them.
+- **Locking away:** in PT-26-003 or another delivered engagement, ⋯ → *Lock away…*. Type
+  the passphrase back with one letter wrong: it says in which group. Afterwards its
+  findings can't be opened or searched for, and old links lead to a page that says so. *Unlock* brings
+  everything back. If you lose the passphrase, only [starting over](#6-reset-the-demo-data) does.
+  [How it works](OLD-ENGAGEMENTS.md).
 - **Command palette:** `Ctrl+K`, or `Cmd+K` on a Mac.
 
 ### Importing findings (Jonas or Aisha, in PT-26-016)

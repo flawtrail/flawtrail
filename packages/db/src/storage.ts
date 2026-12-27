@@ -112,6 +112,26 @@ export async function storeAsset(buf: Buffer, o: { kind: AssetKind; originalName
   return asset;
 }
 
+/** A part of an engagement that is locked away (src/lock). Already encrypted, with a key we don't have. */
+export async function storeLockedPart(part: Buffer, o: { engagementId: string; name: string }): Promise<string> {
+  const prisma = getPrisma();
+  const hash = sha256(part);
+  const path = `locked/${hash.slice(0, 2)}/${hash}.part`;
+  // As above: the record first. What a crash leaves behind is found by it.
+  const [, asset] = await prisma.$transaction([
+    holdPath(prisma, path),
+    prisma.asset.create({ data: { kind: "locked", mime: "application/octet-stream", size: part.length, sha256: hash, path, originalName: o.name, engagementId: o.engagementId } }),
+  ]);
+  await places().main.write(path, seal(path, part));
+  return asset.id;
+}
+
+/** Puts an original back where a record that is about to return expects it. */
+export async function putAssetFile(path: string, data: Buffer): Promise<void> {
+  if (!ASSET_PATH.test(path)) throw new AssetError(400, "Bad path");
+  await places().main.write(path, seal(path, data));
+}
+
 /** The original content of a file. Only paths that `storeAsset` makes lead anywhere. */
 export async function readAssetFile(path: string): Promise<Buffer> {
   if (!ASSET_PATH.test(path)) throw new AssetError(400, "Bad path");

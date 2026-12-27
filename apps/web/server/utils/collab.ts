@@ -6,7 +6,7 @@ import * as syncProtocol from "y-protocols/sync";
 import * as awarenessProtocol from "y-protocols/awareness";
 import type { Peer } from "crossws";
 import { documentHash, normalizeDocument, writeJsonToFragment } from "@flawtrail/editor/collab";
-import type { DocNode } from "@flawtrail/core";
+import { isAway, type DocNode } from "@flawtrail/core";
 import { demoOn, openChannel, type Channel, type ChannelListener } from "@flawtrail/db";
 import type { SessionUser } from "./auth";
 import { Servers, type ServerPart } from "./collab-servers";
@@ -115,8 +115,8 @@ async function roomAccess(sessionId: string, room: string, active = false): Prom
     return a?.view === "full" ? { user, canEdit: a.canEdit } : null;
   }
   const e = await prisma.engagement.findUnique({ where: { id: p.id } });
-  const a = e && (await engagementAccessFor(user, e));
-  return a?.view === "full" ? { user, canEdit: a.canWrite } : null;
+  const a = e && !isAway(e.lock) && (await engagementAccessFor(user, e));
+  return a && a.view === "full" ? { user, canEdit: a.canWrite } : null;
 }
 
 // ---------------------------------------------------------------------------

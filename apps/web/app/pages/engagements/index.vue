@@ -18,6 +18,7 @@ interface Row {
   endDate: string | null;
   deliveredAt: string | null;
   updatedAt: string;
+  locked: boolean;
   vendor: { id: string; name: string } | null;
   customer: { id: string; key: string; name: string } | null;
   lead: { id: string; name: string; kind: string } | null;
@@ -156,6 +157,7 @@ const go = (e: Row) => navigateTo(`/engagements/${e.id}`);
               <NuxtLink :to="`/engagements/${e.id}`" class="block text-base font-semibold tracking-tight text-ink [overflow-wrap:anywhere] hover:underline" @click.stop>{{ e.title }}</NuxtLink>
               <p class="mt-1 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
                 <RefTag :value="e.code" muted />
+                <LockedMark v-if="e.locked" />
                 <span v-if="e.customer" class="truncate font-medium text-ink-2">{{ e.customer.name }}</span>
                 <span class="inline-flex shrink-0 items-center gap-1"><Icon :name="engagementTypeMeta(e.type).icon" :size="12" />{{ engagementTypeMeta(e.type).label }}</span>
                 <span v-if="e.systems.length" class="truncate font-mono text-[0.6875rem] text-ink-2" :title="e.systems.map((s) => s.name).join(', ')">{{ e.systems.map((s) => s.key).join(" ") }}</span>

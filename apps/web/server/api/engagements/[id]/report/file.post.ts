@@ -24,6 +24,7 @@ export default defineEventHandler(async (event) => {
       return { assetId: v.pdfAssetId, jobId: null, password: await hasPassword() };
     }
   }
+  if (a.engagement.lock === "locking") deny(lockWords("locking")!);
   await throttle(event, `report-file:${a.user.id}`, { limit: 20, windowMs: 60_000, lockMs: 60_000 });
   const job = await enqueueJob(format, { engagementId: id, version: version ?? null, attach: format === "pdf" && !!version, drafts: !version && b.drafts }, a.user.id);
   await recordActivity(event, { actor: a.user, action, entityType: "engagement", entityId: id, engagementId: id, metadata: { version: version ?? null, drafts: b.drafts } });

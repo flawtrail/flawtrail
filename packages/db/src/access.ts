@@ -73,6 +73,8 @@ export interface EngagementAccess {
   canDeliver: boolean;
   /** Make the customer letter and links to the report, also after the engagement was closed. */
   canSendLetter: boolean;
+  /** Lock it away with a passphrase, and unlock it. This one stays while everything else is refused. */
+  canLock: boolean;
   /** Released view: the systems whose findings this person may see (null = all). */
   systemIds: string[] | null;
 }
@@ -123,7 +125,7 @@ export const fullScope = (user: Viewer): Prisma.EngagementWhereInput => (!user.a
 /** Prisma filter: open engagements whose team and dates this person can change. */
 export function planScope(user: Viewer): Prisma.EngagementWhereInput {
   if (user.outside) return NONE;
-  return { status: { in: OPEN_ENGAGEMENTS }, ...wall(user), ...(managesAll(user) ? {} : { members: { some: { userId: user.id, role: "lead" } } }) };
+  return { status: { in: OPEN_ENGAGEMENTS }, lock: "", ...wall(user), ...(managesAll(user) ? {} : { members: { some: { userId: user.id, role: "lead" } } }) };
 }
 
 /**
@@ -252,8 +254,10 @@ export async function engagementAccessFor(prisma: PrismaClient, user: Viewer, en
   // An app that was let in everywhere works there before it is on the team.
   const role = (member?.role ?? (user.actsFor?.everywhere ? "agent" : null)) as MemberRole | null;
   const all = managesAll(user);
-  const open = !isClosedEngagement(engagement.status);
-  const delivers = can(user, "reports.deliver") && (role === "lead" || role === "reviewer" || all);
+  // While it is locked away, on its way there or open for reading, nothing in it changes.
+  const still = !engagement.lock;
+  const open = still && !isClosedEngagement(engagement.status);
+  const delivers = still && can(user, "reports.deliver") && (role === "lead" || role === "reviewer" || all);
 
   if (role || all || can(user, "engagements.view_all")) {
     const writer = !!role && WRITERS.includes(role);
@@ -263,9 +267,10 @@ export async function engagementAccessFor(prisma: PrismaClient, user: Viewer, en
       view: "full",
       canWrite: open && can(user, "findings.write") && (writer || all),
       canReview: open && can(user, "findings.review") && (role === "lead" || role === "reviewer" || all),
-      canManage: managesEngagement(user, engagement.status, role),
+      canManage: still && managesEngagement(user, engagement.status, role),
       canDeliver: open && delivers,
       canSendLetter: delivers,
+      canLock: can(user, "engagements.lock") && !user.actsFor && (role === "lead" || all),
       systemIds: null,
     };
   }
@@ -280,7 +285,7 @@ export async function engagementAccessFor(prisma: PrismaClient, user: Viewer, en
 }
 
 function released(engagement: Engagement, systemIds: string[] | null): EngagementAccess {
-  return { engagement, role: null, view: "released", canWrite: false, canReview: false, canManage: false, canDeliver: false, canSendLetter: false, systemIds };
+  return { engagement, role: null, view: "released", canWrite: false, canReview: false, canManage: false, canDeliver: false, canSendLetter: false, canLock: false, systemIds };
 }
 
 /**
@@ -298,17 +303,17 @@ export async function engagementScope(user: Viewer): Promise<Prisma.EngagementWh
 }
 
 /** Prisma filter: engagements this person can still change something in. Delivered ones too, until they are closed. */
-export const editScope = (user: Viewer): Prisma.EngagementWhereInput => ({ status: { notIn: [...CLOSED] }, ...writerIn(user) });
+export const editScope = (user: Viewer): Prisma.EngagementWhereInput => ({ status: { notIn: [...CLOSED] }, lock: "", ...writerIn(user) });
 
 /** Prisma filter: released findings this person can move along (canRemediate below). */
 export function remediateScope(user: Viewer): Prisma.FindingWhereInput {
-  if (managesAll(user)) return { releasedAt: { not: null }, engagement: wall(user) };
-  return can(user, "remediation.manage") ? fixScope(user) : NONE;
+  if (managesAll(user)) return { releasedAt: { not: null }, engagement: { ...wall(user), lock: "" } };
+  return can(user, "remediation.manage") ? { ...fixScope(user), engagement: { ...wall(user), lock: "" } } : NONE;
 }
 
 /** Prisma filter: open engagements this person can write findings in. */
 export function writeScope(user: Viewer): Prisma.EngagementWhereInput {
-  return { status: { in: OPEN_ENGAGEMENTS }, ...writerIn(user) };
+  return { status: { in: OPEN_ENGAGEMENTS }, lock: "", ...writerIn(user) };
 }
 
 /**
@@ -323,6 +328,20 @@ export async function findingScope(user: Viewer): Promise<Prisma.FindingWhereInp
   const or: Prisma.FindingWhereInput[] = [{ engagement: teamScope(user) }];
   if (can(user, "systems.view_all")) or.push({ releasedAt: { not: null } });
   else or.push(fixScope(user));
+  return { ...inside, OR: or };
+}
+
+/** The same for what stays of findings that are locked away (LockedFinding). */
+export async function lockedFindingScope(prisma: PrismaClient, user: Viewer): Promise<Prisma.LockedFindingWhereInput> {
+  if (user.actsFor) return { engagement: teamScope(user) };
+  const inside: Prisma.LockedFindingWhereInput = user.customers ? { engagement: wall(user) } : {};
+  if (can(user, "engagements.view_all")) return inside;
+  const or: Prisma.LockedFindingWhereInput[] = [{ engagement: teamScope(user) }];
+  if (can(user, "systems.view_all")) or.push({ releasedAt: { not: null } });
+  else {
+    const groups = await prisma.groupMember.findMany({ where: { userId: user.id }, select: { groupId: true } });
+    or.push({ releasedAt: { not: null }, OR: [{ system: lookedAfterBy(user.id) }, { fixerIds: { has: user.id } }, { groupIds: { hasSome: groups.map((g) => g.groupId) } }] });
+  }
   return { ...inside, OR: or };
 }
 
@@ -381,7 +400,8 @@ export async function findingAccessFor(prisma: PrismaClient, user: Viewer, findi
   else if (isReleased && (owner || isFixer || can(user, "systems.view_all"))) view = "released";
   if (!view) return null;
 
-  const tester = view === "full" && can(user, "retests.perform") && (ea?.role === "lead" || ea?.role === "tester" || ea?.role === "reviewer" || can(user, "engagements.view_all"));
+  const still = !engagement.lock;
+  const tester = still && view === "full" && can(user, "retests.perform") && (ea?.role === "lead" || ea?.role === "tester" || ea?.role === "reviewer" || can(user, "engagements.view_all"));
   return {
     finding,
     engagement: ea ?? released(engagement, null),
@@ -389,10 +409,19 @@ export async function findingAccessFor(prisma: PrismaClient, user: Viewer, findi
     canEdit: view === "full" && !!ea?.canWrite,
     canReview: view === "full" && !!ea?.canReview,
     isFixer,
-    canRemediate: isReleased && (((!!owner || isFixer) && can(user, "remediation.manage")) || isContact(user) || all),
-    canAcceptRisk: isReleased && (((owner === "owner" || isContact(user)) && can(user, "risk.accept")) || all),
+    canRemediate: still && isReleased && (((!!owner || isFixer) && can(user, "remediation.manage")) || isContact(user) || all),
+    canAcceptRisk: still && isReleased && (((owner === "owner" || isContact(user)) && can(user, "risk.accept")) || all),
     canRetest: isReleased && tester,
     canSeeInternal: view === "full",
-    canComment: can(user, "comments.write") && (view === "full" || isReleased),
+    canComment: still && can(user, "comments.write") && (view === "full" || isReleased),
   };
+}
+
+/**
+ * The engagement of a finding that is locked away, for somebody who could open that finding
+ * before: they are told where it went. For everybody else it doesn't exist, as ever.
+ */
+export async function lockedFindingFor(prisma: PrismaClient, user: Viewer, id: string): Promise<Engagement | null> {
+  const mark = await prisma.lockedFinding.findFirst({ where: { AND: [{ id }, await lockedFindingScope(prisma, user)] }, select: { engagement: true } });
+  return mark?.engagement ?? null;
 }

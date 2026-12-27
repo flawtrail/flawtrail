@@ -93,6 +93,8 @@ RUN mkdir -p /data/uploads && chown node:node /data/uploads
 WORKDIR /app/apps/worker
 COPY --from=bundle /bundle/THIRD-PARTY-LICENSES.txt /app/
 COPY --from=bundle /bundle/apps/worker ./
+# To unlock an engagement that an older version locked away.
+COPY packages/db/prisma/migrations /app/packages/db/prisma/migrations
 USER node
 # Node itself is PID 1, so `docker stop` reaches the worker, which hands its
 # job back to the queue before exiting.

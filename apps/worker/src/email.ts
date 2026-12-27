@@ -1,4 +1,4 @@
-import { composeEmail, findingRef, formatDocDate, isEmailKind, isSeverity, type EmailItem, type EmailKind } from "@flawtrail/core";
+import { cleanUpWords, composeEmail, findingRef, formatDocDate, isEmailKind, isSeverity, type EmailItem, type EmailKind } from "@flawtrail/core";
 import { CheckError, EMAIL_PAUSES, MailError, access, canGetEmail, emailLook, emailProblem, latestBackups, openMail, recordCheck, type Email, type Job, type Prisma, type PrismaClient } from "@flawtrail/db";
 import { log } from "./log";
 import type { Pause } from "./queue";
@@ -119,6 +119,7 @@ export async function whatWaits(prisma: PrismaClient, person: Person, rows: Emai
       if (kind === "inbox") item = await reportItem(prisma, viewer, data.item, details);
       else if (kind === "backup") item = await backupItem(prisma);
       else if (kind === "link_opened") item = await linkItem(prisma, viewer, data.link);
+      else if (kind === "clean_up") item = await cleanUpItem(prisma, viewer, row.engagementId);
       else {
         const s = row.findingId ? await see(row.findingId) : null;
         if (s && stillWaits(kind, s, person.id, data.due) && (kind !== "comment" || (await mayReadThread(prisma, data.thread, s)))) item = findingItem(kind, s, details);
@@ -154,6 +155,7 @@ function stillWaits(kind: EmailKind, { finding: f, may }: Seen, userId: string, 
     case "inbox":
     case "backup":
     case "link_opened":
+    case "clean_up":
       return false;
   }
 }
@@ -206,6 +208,20 @@ async function linkItem(prisma: PrismaClient, viewer: access.Viewer, id: string 
   if (!engagement || !(await access.engagementAccessFor(prisma, viewer, engagement))?.canSendLetter) return null;
   const path = `/engagements/${engagement.id}/report`;
   return { kind: "link_opened", place: engagement.code, path, allPath: path };
+}
+
+/** Only while it is still going to happen, and where it can be stopped. */
+async function cleanUpItem(prisma: PrismaClient, viewer: access.Viewer, id: string | null): Promise<EmailItem | null> {
+  const engagement = id ? await prisma.engagement.findUnique({ where: { id }, include: { cleanUp: true } }) : null;
+  if (!engagement?.cleanUp) return null;
+  const { cleanUp, ...e } = engagement;
+  const lead = (await access.engagementAccessFor(prisma, viewer, e))?.role === "lead";
+  if (!lead && !viewer.permissions.includes("settings.manage")) return null;
+  const goes = cleanUp.what.filter((w) => w !== "remind");
+  const note = cleanUp.dueAt && goes.length ? `${cleanUpWords(goes).toLowerCase()} will be deleted on ${date(cleanUp.dueAt)}` : cleanUp.done.includes("remind") && !e.lock ? "you can lock it away now" : null;
+  if (!note) return null;
+  const all = "/settings/old-engagements";
+  return { kind: "clean_up", place: e.code, note, path: lead ? `/engagements/${e.id}` : `${all}#${e.id}`, allPath: all };
 }
 
 /** Only while it is so: the next one may have worked. */

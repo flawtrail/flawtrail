@@ -27,6 +27,7 @@ const PAGES: [string, string | RegExp][] = [
   ["/settings/ai", "AI assistant"],
   ["/settings/email", "Email"],
   ["/settings/backups", "Backups"],
+  ["/settings/old-engagements", "Old engagements"],
   ["/settings/notifications", "Notifications"],
   ["/settings/account", "Your account"],
   ["/settings/themes", "Report themes"],

@@ -45,6 +45,7 @@ export * from "./security";
 export * from "./report";
 export * from "./letter";
 export * from "./sharing";
+export * from "./locking";
 export * as build from "./build";
 export * from "./samples";
 export * from "./away";

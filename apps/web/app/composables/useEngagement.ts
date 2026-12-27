@@ -1,5 +1,5 @@
 import type { InjectionKey, Ref } from "vue";
-import type { PdfPasswordMode, SeverityCounts } from "@flawtrail/core";
+import type { CleanUp, LockState, LockedContents, PdfPasswordMode, SeverityCounts } from "@flawtrail/core";
 import type { Party } from "~/utils/parties";
 
 // The engagement a workspace page belongs to. The shell (pages/engagements/[id].vue)
@@ -40,6 +40,28 @@ export interface EngagementDetail {
   checklists: { id: string; name: string; total: number; done: number; failed: number }[];
   counts: { notes: number; imports: number; attackPaths: number };
   findings: { severity: SeverityCounts; total: number; triage: number; inReview: number; draft: number; ready: number; noSystem: number; open: number; overdue: number };
+  /** Locked away, open for reading or on its way. `away`: nothing in it can be read now. */
+  lock: {
+    state: LockState;
+    away: boolean;
+    canLock: boolean;
+    canUnlock: boolean;
+    at: string | null;
+    by: { id: string; name: string } | null;
+    reason: string;
+    readUntil: string | null;
+    error: string;
+    contents: LockedContents | null;
+    bytes: number;
+  };
+  /** What is deleted of it after a time. Null when nothing ever was, is or will be. */
+  cleanUp: {
+    next: { what: CleanUp[]; dueAt: string; announced: boolean; waits: string } | null;
+    done: { what: string[]; at: string } | null;
+    keepUntil: string | null;
+    keepReason: string;
+    canKeep: boolean;
+  } | null;
   access: { view: "full" | "released"; role: string | null; canWrite: boolean; canReview: boolean; canManage: boolean; canDeliver: boolean; canShare: boolean; canImport: boolean };
 }
 

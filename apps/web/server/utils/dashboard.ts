@@ -85,17 +85,14 @@ const load = {
     return { items, overdue, soon };
   },
 
-  async months({ seen }: Waiting) {
+  async months({ user, seen }: Waiting) {
     const { since, unit } = await rangeBounds("12m", seen);
-    return foundPer(unit, since, await prisma.finding.findMany({ where: { AND: [seen, { releasedAt: { gte: since } }] }, select: { severity: true, releasedAt: true } }));
+    return foundPer(unit, since, await releasedSince(since, seen, await lockedFindingScope(user)));
   },
 
-  async fixes({ seen }: Waiting) {
+  async fixes({ user, seen }: Waiting) {
     const { since } = await rangeBounds("12m", seen);
-    const [rows, { slaDays }] = await Promise.all([
-      prisma.finding.findMany({ where: { AND: [seen, { releasedAt: { not: null }, status: "resolved", resolvedAt: { gte: since } }] }, select: { severity: true, releasedAt: true, resolvedAt: true } }),
-      orgSettings(),
-    ]);
+    const [rows, { slaDays }] = await Promise.all([fixedSince(since, seen, await lockedFindingScope(user)), orgSettings()]);
     const sla = parseSla(slaDays);
     const { bySeverity } = timeToFix(rows);
     return SEVERITIES.map((severity) => ({ severity, fixed: bySeverity[severity].count, days: bySeverity[severity].medianDays, deadline: sla[severity] }));

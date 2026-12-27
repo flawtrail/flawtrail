@@ -487,6 +487,63 @@ foreign keys back; newer migrations come after that. So a backup holds data and
 no commands that would be run. `LEFT_OUT` in `make.ts` names the tables that aren't
 in one, with the reason; a test fails when a new table is in neither.
 
+### Locking away
+`packages/db/src/lock/`, run by the worker one at a time. Everything secret about a delivered
+engagement becomes one encrypted file, and what it was made from is deleted. Losing somebody's
+findings is the worst thing this could do, so the order is fixed:
+
+1. **Key.** The server makes a passphrase, shows it once and forgets it. What it keeps is the
+   salt and a public key (X25519) made from the passphrase with scrypt. The person types the
+   passphrase back, the server makes the public key again and compares. Nothing is locked before that.
+2. **Stop.** The engagement gets the state `locking`: it can be read, and nobody can change it.
+   Open editors are saved and closed. The job starts ten seconds later.
+3. **Write.** The worker removes what an attempt before this one left. In one read-only transaction
+   it writes the rows and then the files into the locked file, in parts. A part is an upload
+   like any other: its record first, then the file.
+4. **Check.** It reads all of it back from the storage, opens it, compares every table and every file
+   with what it wrote down, and unlocks it once for real in a schema of its own, which it throws away.
+5. **Delete.** One transaction: it holds the engagement and its rows, reads them once more, and goes back to
+   step 3 when anything is different from what is in the file. Otherwise it deletes the
+   rows, empties the columns, keeps a mark for each finding, writes down which files have to go
+   (`RemovedFile`), and sets the state `locked`. Before the commit nothing is gone. After it nothing is left to decide.
+6. **Tidy.** It deletes those files, and a row in `RemovedFile` once the storage has let go of its file.
+
+Stopped anywhere, it starts again at step 3 or goes on with step 6. A clock in the worker looks for
+engagements nobody works on any more, so a lost job doesn't matter either. When it fails for good before
+step 5, the engagement is as it was and says why.
+
+The file has a marker, a version and a header that anybody can read, and then segments of 1 MB, each
+AES-256-GCM with a counted nonce, so none can be changed, moved, repeated or left out. Every file has a key of its own, in a
+box that only the private key opens (X25519, HKDF-SHA256, AES-256-GCM). All of it is Node's own cryptography. The passphrase has 28
+random letters out of 31, about 138 bits. A large quantum computer could get the private key from the public one, which is in the
+header: the parts of the file are encrypted with `SECRETS_KEY` too, as every upload is.
+
+There is no splitting of the passphrase so that two of three people can open it. The audited library we found for that in
+JavaScript is at version 0.0.4 and had its last release in January 2025. Nobody should lose their
+findings over it. Keep the passphrase in two places instead.
+
+Unlocking: the server makes the private key from the passphrase, opens the key of this one file with it
+and hands that to the worker, encrypted with `SECRETS_KEY`. The worker reads and checks the whole
+file, puts the files back, and then in one transaction the rows and the state. For
+reading only, the old file stays until it is locked again, which needs no passphrase: the public key is
+enough. That is an ordinary lock, so what happened meanwhile isn't lost.
+
+`TABLES` in `lock/tables.ts` says for every table whether its rows go into the file, stay without
+their text, stay, or are deleted. A test reads the Prisma schema and fails when a table isn't in it, or
+when a column that points at an engagement, a finding, a report version or an upload isn't accounted
+for. The database helps too: a trigger refuses new rows for an engagement that is locked away, and a check
+refuses text in its own row, so a request that was already on its way can't put anything back.
+
+The file says which migrations its rows are from. A newer Flawtrail makes those tables in a
+schema of its own, fills them, runs the newer migrations over them and takes the rows from there.
+So **a migration has to work when only the rows of one engagement are there**. A file of a newer version is refused.
+
+**Deleting after a time** (`lock/clean-up.ts`) uses the same list: `cleanUp` says with what a table goes.
+The worker asks for each delivered engagement what its customer's time, or else the organisation's, means
+for it (`cleanUpFor` in core). It announces that at least 30 days before, reminds 7 days before, and asks the same
+question once more in the transaction that deletes. So a setting that was changed, a new delivery or somebody who
+keeps the engagement longer always counts, also at the last moment.
+
 ### Background processing
 A `Job` table consumed with `SELECT … FOR UPDATE SKIP LOCKED`, no Redis
 (`apps/worker/src/queue.ts`). Workers claim job types they know, heartbeat

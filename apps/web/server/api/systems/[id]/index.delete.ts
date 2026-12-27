@@ -3,9 +3,9 @@
 export default defineEventHandler(async (event) => {
   const id = param(event);
   const user = await requirePermission(event, "systems.manage");
-  const s = await prisma.system.findFirst({ where: { AND: [{ id }, systemScope(user)] }, include: { _count: { select: { findings: true, engagements: true } } } });
+  const s = await prisma.system.findFirst({ where: { AND: [{ id }, systemScope(user)] }, include: { _count: { select: { findings: true, lockedFindings: true, engagements: true } } } });
   if (!s) notFound("That system");
-  if (s._count.findings || s._count.engagements) {
+  if (s._count.findings || s._count.lockedFindings || s._count.engagements) {
     await prisma.system.update({ where: { id }, data: { archived: true } });
     await recordActivity(event, { actor: user, action: "updated_system", entityType: "system", entityId: id, systemId: id, metadata: { key: s.key, archived: true } });
     return { archived: true };
