@@ -103,6 +103,7 @@
     "used_plugin": "brukte en plugin på {{what}}",
     "asked_plugin": "ba om å få bruke en plugin på {{what}}",
     "refused_plugin": "lot ikke en agent bruke en plugin på {{what}}",
+    "cancelled_plugin": "trakk tilbake en forespørsel om å bruke en plugin på {{what}}",
     "changed_plugin_report": "endret det en plugin legger til i rapporten om {{what}}",
     "changed_plugin_format": "endret et importformat i {{what}}",
     "created_system": "la til systemet {{what}}",

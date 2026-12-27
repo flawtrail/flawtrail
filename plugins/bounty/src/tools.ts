@@ -2,7 +2,7 @@ import type { EvidenceItem, Flawtrail, FlawtrailError, PluginDefinition } from "
 import { PlatformError } from "../../shared/src/api.ts";
 import { readable } from "../../shared/src/bounty.ts";
 import { line } from "../../shared/src/text.ts";
-import { blank, connect, DUPLICATE, type Fetched, ONCE, platformOf, refresh } from "./collect.ts";
+import { blank, connect, DUPLICATE, type Fetched, findThere, ONCE, platformOf, refresh } from "./collect.ts";
 import { type Filled, filesLeft, isFile, prepare, type Prepared } from "./form.ts";
 import { addCheck, addTodo, type Form, type Kept, programmeOf, readKept, readRow, type Report, type Row, settle, type Unfiled, type Until, UNTILS, type Ways, waysOf } from "./kept.ts";
 import { cweName, formOf, isOpen, placed, placeOf, type Platform, type PlatformId, PLATFORMS, type Programme, type Stand } from "./platform.ts";
@@ -80,14 +80,22 @@ const tell = (r: Row, choice: Choice) => {
 
 // ── Handing in ──
 
+const already = (report: Report) => `This is handed in already, as ${nameOfReport(report)}.`;
+
 async function readyFor(flawtrail: Flawtrail, finding: string, given: Partial<Record<keyof Filled, string>> = {}) {
   const row = await rowOf(flawtrail, finding);
-  if (row.report) throw new Error(`This is handed in already, as ${nameOfReport(row.report)}.`);
+  if (row.report) throw new Error(already(row.report));
   const { now, checkAfter } = choiceOf(flawtrail);
   const [detail, platform, unsure] = await Promise.all([flawtrail.findings.get(finding), platformOf(flawtrail, row.programme.platform), flawtrail.storage.get<{ at: string }>("unsure", { finding })]);
   if (unsure) throw new Error(`${placeOf(row.programme)} didn't answer when this was sent, ${ago(unsure.at, now)}. Flawtrail looks whether it arrived the next time it fetches, so that it isn't handed in twice. Try again in a quarter of an hour.`);
-  const prepared = await prepare(flawtrail, { finding: detail, programme: row.programme, form: row.form, checks: row.checks, platform, given, checkAfter, now });
-  return { row, platform, prepared };
+  // Only where it would be sent from here: what somebody hands in by hand is on their list by the time they say so.
+  const there = platform?.handIn ? findThere(flawtrail, row.programme, [given.title ?? row.form?.title ?? detail.title, detail.title]) : null;
+  const [prepared, found] = await Promise.all([prepare(flawtrail, { finding: detail, programme: row.programme, form: row.form, checks: row.checks, platform, given, checkAfter, now }), there]);
+  if (found?.id) {
+    const record = flawtrail.person?.agent ? "use bounty_record_report with that number" : "press “It is handed in already” on the finding, with that number";
+    throw new Error(`${placeOf(row.programme)} has a report with this title already: ${nameOfReport({ platform: row.programme.platform, id: found.id })}. If it is this one, ${record}. If not, give the finding another title first.`);
+  }
+  return { row, platform, prepared, looked: !found || found.asked };
 }
 /** For a tool: only what was given. */
 const given = ({ title, text, impact, severity, weakness, asset }: Record<string, string | undefined>): Partial<Record<keyof Filled, string>> =>
@@ -95,7 +103,7 @@ const given = ({ title, text, impact, severity, weakness, asset }: Record<string
 
 async function handIn(flawtrail: Flawtrail, input: Record<string, string | undefined> & { finding: string }) {
   const { finding } = input;
-  const { row, platform, prepared } = await readyFor(flawtrail, finding, given(input));
+  const { row, platform, prepared, looked } = await readyFor(flawtrail, finding, given(input));
   const { form, chosen, files } = prepared;
   const { programme } = row;
   const at = { finding };
@@ -113,10 +121,14 @@ async function handIn(flawtrail: Flawtrail, input: Record<string, string | undef
   // What goes out is what the window says, so a guess isn't good enough any more.
   if (input.weakness && (prepared.near.length || !chosen.weakness)) throw new Error(`“${line(input.weakness, 80)}” isn't one of their weaknesses. ${prepared.near.length ? `These come close: ${prepared.near.slice(0, 8).join(", ")}. ` : ""}${prepared.near.length || prepared.weaknesses.length ? "Their form has the whole list, and so has bounty_programme." : "Leave it empty."}`);
   if (input.asset && !chosen.asset) throw new Error(`“${line(input.asset, 80)}” isn't in their scope. ${prepared.assets.length ? `What is: ${prepared.assets.slice(0, 8).join(", ")}.` : "Leave it empty."}`);
+  if (!looked) throw new Error(`${placeOf(programme)} doesn't say right now whether it has this report already, so nothing was sent. Try again in a few minutes.`);
   // Two people can say yes at the same moment.
   if (!(await flawtrail.storage.add("sending", handedIn, { ...at, ttl: 300 }))) throw new Error("This is being handed in right now. Look again in a minute.");
   let sent: { id: string; href: string };
   try {
+    // The other one may just be done with it.
+    const report = await flawtrail.storage.get<Report>("report", at);
+    if (report) throw new Error(already(report));
     sent = await platform.handIn({ programme, title: form.title, text: form.text, impact: form.impact, severity: form.severity, weakness: input.weakness ? chosen.weakness : null, asset: input.asset ? chosen.asset : null });
   } catch (e) {
     // Without an answer it may have arrived all the same. Sending it again could make two of it.
@@ -138,9 +150,12 @@ async function handIn(flawtrail: Flawtrail, input: Record<string, string | undef
 /** What a review can hold. */
 const NOTES = 5;
 const FILES = 20;
-function notesOf({ missing, notes, files }: Prepared, programme: Programme, byHand: boolean) {
+function notesOf({ missing, notes, files }: Prepared, programme: Programme, byHand: boolean, looked: boolean) {
+  // HackerOne's API takes a report exactly as it is written only without files. Its other way (report intents) takes files, and lets HackerOne's own AI rewrite the report.
+  const why = byHand ? "" : `: with files, ${placeOf(programme)} would have its own AI rewrite the report`;
   const how = [
-    ...(files.length ? [{ tone: "info" as const, text: `Only text goes along. Copy or save ${filesLeft(files.length)} here, and add ${files.length === 1 ? "it" : "them"} on ${placeOf(programme)}.` }] : []),
+    ...(looked ? [] : [{ tone: "warning" as const, text: `${placeOf(programme)} didn't say whether it has this report already. Flawtrail asks again before it sends anything.` }]),
+    ...(files.length ? [{ tone: "info" as const, text: `Only text goes along${why}. Copy or save ${filesLeft(files.length)} here, and add ${files.length === 1 ? "it" : "them"} on ${placeOf(programme)}.` }] : []),
     ...(byHand ? [{ tone: "info" as const, text: `${programme.platform === "bugcrowd" ? "Bugcrowd takes no reports from other programs yet, so you" : "You"} hand it in yourself: the button copies the text and opens their form. The title and the rest can be copied one by one.` }] : []),
   ];
   return [...(missing.length ? [{ tone: "warning" as const, text: missing.join(" ").slice(0, 1_000) }] : []), ...notes].slice(0, NOTES - how.length).concat(how);
@@ -379,7 +394,7 @@ export const tools: PluginDefinition["tools"] = {
 
 export const reviews: PluginDefinition["reviews"] = {
   async hand_in(input: Record<string, string | undefined> & { finding: string }, flawtrail) {
-    const { row, platform, prepared } = await readyFor(flawtrail, input.finding, given(input));
+    const { row, platform, prepared, looked } = await readyFor(flawtrail, input.finding, given(input));
     const { form, missing } = prepared;
     if (missing.length && flawtrail.person?.agent) throw new Error(`Not ready yet. ${missing.join(" ")} Put it into the finding, or use bounty_prepare.${prepared.weaknesses.length && !prepared.chosen.weakness ? " bounty_programme has all their weaknesses." : ""}`);
     const { programme } = row;
@@ -387,7 +402,7 @@ export const reviews: PluginDefinition["reviews"] = {
     return {
       input: { ...form, finding: input.finding, severity: SEVERITIES[form.severity] },
       button: byHand ? `Copy and open ${programme.platform === "other" ? "their form" : placeOf(programme)}` : `Send to ${placeOf(programme)}`,
-      notes: notesOf(prepared, programme, byHand),
+      notes: notesOf(prepared, programme, byHand, looked),
       ...(byHand && formOf(programme) && { byHand: { copy: "text", open: formOf(programme) } }),
       files: prepared.files.slice(0, FILES),
     };

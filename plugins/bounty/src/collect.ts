@@ -203,6 +203,38 @@ export async function lookFor(flawtrail: Flawtrail, platform: Platform, programm
   return unfiledOf(programme, all.reports.filter((r) => r.programme.id === programme.id && !reports.has(keyOf(platform.id, r.id))));
 }
 
+/** Somebody waits for the window, so this looks no longer than that. */
+const LOOK_MS = 8_000;
+/**
+ * A report that was handed in to this programme with this account, has one of
+ * these titles and belongs to no finding here: somebody wrote it on the platform
+ * itself. The last fetch may know it already, or else the platform is asked.
+ * `asked`: it answered. Of a long list it may have shown only the first pages
+ * in that time, and for the rest there is what the last fetch found.
+ */
+export async function findThere(flawtrail: Flawtrail, programme: Programme, titles: string[]): Promise<{ id: string; asked: boolean }> {
+  const [reports, unfiled] = await Promise.all([flawtrail.storage.list<Report>("report"), flawtrail.storage.list<Unfiled>("unfiled")]);
+  const known = new Set(reports.map((r) => keyOf(r.value.platform, r.value.id)));
+  const wanted = titles.map(sameTitle);
+  const idIn = (all: Pick<Listed, "id" | "title">[]) => all.find((r) => !known.has(keyOf(programme.platform, r.id)) && wanted.includes(sameTitle(r.title)))?.id ?? "";
+  let id = idIn(unfiled.flatMap(({ value }) => (keyOf(value.programme.platform, value.programme.id) === keyOf(programme.platform, programme.id) ? value.reports : [])));
+  let asked = !!id;
+  const until = Date.now() + LOOK_MS;
+  const left = () => Math.ceil((until - Date.now()) / 1000);
+  try {
+    const platform = await platformOf({ ...flawtrail, fetch: (url, o) => flawtrail.fetch(url, { ...o, timeout: Math.max(1, left()) }) }, programme.platform);
+    for (let page = 1, more = !!platform; !id && more && page <= PAGES && left() > 0; page++) {
+      const listed = await platform!.list(page);
+      asked = true;
+      id = idIn(listed.reports.filter((r) => r.programme.id === programme.id));
+      more = listed.more;
+    }
+  } catch (e) {
+    flawtrail.log.warn(`Couldn't look for a report with the same title: ${(e as Error).message}`);
+  }
+  return { id, asked };
+}
+
 async function collectFrom(flawtrail: Flawtrail, platform: Platform, known: Known, room: Room) {
   const started = new Date().toISOString();
   const listed = await listAll(flawtrail, platform, room);

@@ -33,6 +33,7 @@ const place = (r: AskedRow) => (r.finding ? { to: `/findings/${r.finding.id}`, t
           <p v-if="place(r)" class="text-sm text-ink-2 [overflow-wrap:anywhere]"><NuxtLink :to="place(r)!.to" class="hover:underline">{{ place(r)!.text }}</NuxtLink></p>
           <p class="mt-0.5 text-xs text-muted">
             <template v-if="r.state === 'waiting'">{{ r.askedBy }} asks, {{ timeAgo(r.askedAt) }}</template>
+            <template v-else-if="r.state === 'cancelled'">{{ r.askedBy }} took this back, {{ timeAgo(r.decidedAt) }}</template>
             <template v-else>{{ r.decidedBy }} said {{ r.state === "done" ? "yes" : "no" }} to {{ r.askedBy }}, {{ timeAgo(r.decidedAt) }}</template>
           </p>
           <p v-if="r.state === 'waiting' && r.text" class="mt-2 line-clamp-3 max-w-prose text-sm whitespace-pre-line text-muted">{{ r.text }}</p>

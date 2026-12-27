@@ -299,8 +299,9 @@ belong to. The activity feed says that an earlier text was used, not which one.
   asked for every call). One that asks first makes a `PluginRequest`
   (`utils/plugins/requests.ts`). Whoever may edit the finding approves exactly the text
   they were shown: the approval names its version, and only one can claim it. The tool
-  then runs as that person. A run that was cut off is put back with a warning, because
-  what it sent may have arrived.
+  then runs as that person. An agent that takes its request back has to win the same
+  claim, so a yes and a cancel never both get through. A run that was cut off is put back
+  with a warning, because what it sent may have arrived.
 
 ### Connected apps: signing in from a tool
 The MCP authorization specification: OAuth 2.1 with public clients, the code flow and

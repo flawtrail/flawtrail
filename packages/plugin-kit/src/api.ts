@@ -2,7 +2,7 @@ import type { z } from "zod";
 import type { PluginEventName } from "./events.ts";
 import type { actionResult, checkResult, exportResult, hookResult, importResult, panelResult, PluginIssue, PluginReport, reviewResult, widgetResult } from "./results.ts";
 import type { SettingValue } from "./settings.ts";
-import type { ToolInput } from "./tools.ts";
+import type { RequestState, ToolInput } from "./tools.ts";
 
 // The types plugin authors work with. `definePlugin` gives every handler its
 // types; the second argument is always `flawtrail`, the way back into Flawtrail.
@@ -152,17 +152,17 @@ export interface InboxReport {
   /** The finding it became, or was added to. null when there is none, or when the plugin or whoever started it can't read that one. */
   finding: string | null;
 }
-/** Something an agent asked one of the plugin's tools for that waits for a person, or that a person decided about. */
+/** Something an agent asked one of the plugin's tools for that waits for a person, that a person decided about, or that the agent took back. */
 export interface ToolRequest {
   id: string;
   /** As in plugin.json. */
   tool: string;
   input: ToolInput;
-  state: "waiting" | "done" | "refused";
+  state: RequestState;
   /** The agent that asked. */
   askedBy: string;
   askedAt: string;
-  /** Why somebody refused it, or what the plugin answered. */
+  /** Why somebody refused it or the agent took it back, or what the plugin answered. */
   answer: string;
   finding: string | null;
   engagement: string | null;

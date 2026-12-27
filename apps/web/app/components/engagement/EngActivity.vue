@@ -38,7 +38,7 @@ function detail(i: FeedItem): string {
   if (i.action === "changed_engagement_status" && typeof m.to === "string") return $t("activity.feed.toStatus", { status: engagementStatusMeta(m.to).label.toLowerCase() });
   if (i.action === "imported_scan" && typeof m.created === "number") return $t("activity.feed.results", { count: m.created });
   if (i.action === "imported_findings" && typeof m.created === "number") return $t("activity.feed.drafts", { count: m.created });
-  if (["used_plugin", "asked_plugin", "refused_plugin", "changed_plugin_report"].includes(i.action) && typeof m.used === "string") return `(${m.name}: ${m.used})`;
+  if (["used_plugin", "asked_plugin", "refused_plugin", "cancelled_plugin", "changed_plugin_report"].includes(i.action) && typeof m.used === "string") return `(${m.name}: ${m.used})`;
   if (i.action === "updated_checklist" && typeof m.ref === "string" && isCheck(m.status)) return $t(`activity.feed.checked.${m.status}`, { item: m.ref });
   if (i.action.includes("report_link") && typeof m.recipient === "string") return $t("activity.feed.forSomebody", { name: m.recipient });
   return "";

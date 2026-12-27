@@ -313,6 +313,7 @@ Either way in, it has these tools:
 | `report_to_inbox` | For something it can't place: the shared inbox |
 | `list_my_reports` | What came of its reports to the inbox, and why one was dismissed |
 | `list_my_requests` | What came of what it asked people for (below) |
+| `cancel_request` | Takes back something it asked for, while that still waits |
 
 It only sees the tools that its token may use.
 
@@ -346,6 +347,20 @@ levels, which you see when you install the plugin:
   nothing yet. It waits under **Requests**, on your home page and with the finding, until
   somebody who may edit the finding has read it. You can change the text, say yes, or say no
   and why. The agent reads the answer with `list_my_requests`.
+
+**While a request waits, the agent can change its mind:**
+
+- **It takes it back** with `cancel_request`, for example because you did it by hand meanwhile. It
+  can say why. The request then stands under *Decided* as taken back, with the reason. If you have it
+  open at that moment, Flawtrail tells you, and your yes does nothing any more. An agent can only take
+  back its own requests, and only until somebody has decided.
+- **It corrects it** by using the same tool again for the same finding: the new text takes the place
+  of the old one.
+- **It asks for both** with `keep_earlier: true`, when the first one should stay as well. Every tool
+  that asks first takes this.
+
+Each answer names the agent's other requests about the same finding that still wait, with their
+ids, so it can take back what isn't needed any more. An agent can have 50 waiting in all.
 
 A token without *Hand in findings*, and an app that may only read, get the tools that only read. To keep agents from a plugin
 altogether, turn off *Agents may use this plugin* on its page under **Settings → Plugins**.

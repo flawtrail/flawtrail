@@ -73,6 +73,10 @@ the user.
    notes too: they say when their name for the weakness was a guess. Choose the right one from
    `bounty_programme`, by its exact name.
 5. `bounty_hand_in`. It waits until the user has read it. Tell them.
+6. Did they hand it in themselves meanwhile? Take yours back with `cancel_request`, so that
+   the programme doesn't get it twice, and use `bounty_record_report` with the number. When
+   `bounty_hand_in` says that the platform has a report with this title already, ask the user
+   whether it is the same one, and record it if it is.
 
 More proof later goes to the same finding with `add_evidence`, also when a person has accepted
 it. One bug, one report. Before you hand in, look whether another finding has the same cause.
@@ -94,7 +98,7 @@ it. One bug, one report. Before you hand in, look whether another finding has th
 - Remove what you left behind once its time has come, then `bounty_done`.
 
 Look in `list_my_requests` for what the user said to what you wrote. A no comes with a
-reason.
+reason. An answer that isn't needed any more is taken back with `cancel_request`.
 
 ## Move old notes into Flawtrail
 

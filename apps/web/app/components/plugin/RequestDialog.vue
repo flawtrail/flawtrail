@@ -14,11 +14,13 @@ const busy = ref<"" | "yes" | "no">("");
 /** What can't be sent by a program is copied, and their page is opened. Then only the person knows whether it is done. */
 const opened = ref(false);
 const refusing = ref(false);
+/** Somebody else decided, or the agent took it back, while this was open. */
+const over = ref(false);
 const note = ref("");
 const { load: loadWaiting } = useWaiting();
 const { load: loadCounts } = usePluginCounts();
 
-const open = computed({ get: () => !!reading.value, set: (v) => !v && close(false) });
+const open = computed({ get: () => !!reading.value, set: (v) => !v && (over.value ? decided() : close(false)) });
 function close(decided: boolean) {
   const r = reading.value;
   reading.value = null;
@@ -29,11 +31,16 @@ const path = computed(() => {
   return !w ? "" : "request" in w ? `/api/requests/${encodeURIComponent(w.request)}` : `/api/plugins/${encodeURIComponent(w.plugin)}/tools/${encodeURIComponent(w.tool)}`;
 });
 
+function failed(e: unknown) {
+  error.value = errorMessage(e);
+  over.value = !!(e as { data?: { data?: { over?: boolean } } }).data?.data?.over;
+}
+
 async function look() {
   shown.value = null;
   error.value = note.value = "";
   wrong.value = null;
-  opened.value = refusing.value = false;
+  opened.value = refusing.value = over.value = false;
   const r = reading.value;
   if (!r) return;
   try {
@@ -42,7 +49,7 @@ async function look() {
     shown.value = got;
     values.value = Object.fromEntries(got.fields.map((f) => [f.key, f.value ?? null]));
   } catch (e) {
-    if (reading.value === r) error.value = errorMessage(e);
+    if (reading.value === r) failed(e);
   }
 }
 watch(reading, look);
@@ -82,7 +89,7 @@ async function send() {
   } catch (e) {
     const field = (e as { data?: { data?: { field?: string } } }).data?.data?.field;
     if (field) wrong.value = { field, message: errorMessage(e) };
-    else error.value = errorMessage(e);
+    else failed(e);
     opened.value = false;
   } finally {
     busy.value = "";
@@ -96,7 +103,7 @@ async function refuse() {
     toast.success("Nothing was sent", { description: `${shown.value!.askedBy!.name} can read why.` });
     decided();
   } catch (e) {
-    error.value = errorMessage(e);
+    failed(e);
   } finally {
     busy.value = "";
   }
@@ -124,13 +131,14 @@ function decided() {
       <p v-for="(n, i) in shown.review?.notes ?? []" :key="i" :class="['flex gap-2 rounded-md px-3 py-2 text-sm', { neutral: 'bg-sunken text-ink-2', info: 'bg-info-soft text-info', success: 'bg-success-soft text-success', warning: 'bg-warning-soft text-warning', danger: 'bg-danger-soft text-danger' }[n.tone]]">
         <Icon :name="n.tone === 'success' ? 'circle-check' : n.tone === 'warning' ? 'triangle-alert' : n.tone === 'danger' ? 'circle-alert' : 'info'" :size="15" class="mt-0.5 shrink-0" />{{ n.text }}
       </p>
-      <RequestFields v-model="values" :fields="fields" :wrong="wrong" :disabled="!!busy || refusing || !!shown.blocked" />
+      <RequestFields v-model="values" :fields="fields" :wrong="wrong" :disabled="!!busy || refusing || over || !!shown.blocked" />
       <RequestFiles v-if="shown.files.length" :files="shown.files" />
-      <TextArea v-if="refusing" v-model="note" :label="`Why not? ${shown.askedBy?.name} reads this.`" :rows="2" autofocus />
+      <TextArea v-if="refusing && !over" v-model="note" :label="`Why not? ${shown.askedBy?.name} reads this.`" :rows="2" autofocus />
     </div>
     <ErrorText v-if="error" class="mt-3">{{ error }}</ErrorText>
     <template #footer>
-      <template v-if="refusing">
+      <Button v-if="over" variant="secondary" @click="open = false">Close</Button>
+      <template v-else-if="refusing">
         <Button variant="ghost" :disabled="!!busy" @click="refusing = false">Back</Button>
         <Button variant="danger" :loading="busy === 'no'" @click="refuse">Say no</Button>
       </template>

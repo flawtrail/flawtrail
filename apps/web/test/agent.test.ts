@@ -1,4 +1,4 @@
-import { CORE_TOOL_WORDS } from "@flawtrail/plugin-kit";
+import { CORE_TOOL_WORDS, toolFieldSchema, toolSchema } from "@flawtrail/plugin-kit";
 import { describe, expect, it, vi } from "vitest";
 import {
   AgentInputError,
@@ -21,6 +21,8 @@ import {
   unknownTool,
   type McpContext,
 } from "../server/utils/agent-tools";
+import type { ActivePlugin } from "../server/utils/plugins/active";
+import { describeTool, readToolInput } from "../server/utils/plugins/tools";
 
 // The agent protocol without the database: MCP JSON-RPC dispatch, the input
 // schemas agents see, and the conversions applied to what they send.
@@ -42,7 +44,7 @@ describe("MCP dispatch", () => {
 
   it("lists every tool with an object input schema", async () => {
     const r = (await handleMcpPayload(call("tools/list"), ctx())) as { result: { tools: typeof MCP_TOOLS } };
-    expect(r.result.tools.map((t) => t.name).sort()).toEqual(["add_comment", "add_evidence", "create_engagement", "get_engagement", "get_finding", "get_upload_address", "import_scan", "list_engagements", "list_findings", "list_my_reports", "list_my_requests", "log_activity", "log_note", "report_to_inbox", "submit_finding"]);
+    expect(r.result.tools.map((t) => t.name).sort()).toEqual(["add_comment", "add_evidence", "cancel_request", "create_engagement", "get_engagement", "get_finding", "get_upload_address", "import_scan", "list_engagements", "list_findings", "list_my_reports", "list_my_requests", "log_activity", "log_note", "report_to_inbox", "submit_finding"]);
     for (const t of r.result.tools) {
       expect(t.inputSchema.type).toBe("object");
       expect(t.description.length).toBeGreaterThan(40);
@@ -60,7 +62,7 @@ describe("MCP dispatch", () => {
 
   it("knows what a token needs for each tool", () => {
     const needing = (need: string | null) => MCP_TOOLS.map((t) => t.name).filter((name) => toolNeeds(name) === need).sort();
-    expect(needing("findings")).toEqual(["add_comment", "add_evidence", "get_upload_address", "report_to_inbox", "submit_finding"]);
+    expect(needing("findings")).toEqual(["add_comment", "add_evidence", "cancel_request", "get_upload_address", "report_to_inbox", "submit_finding"]);
     expect(needing("log")).toEqual(["log_activity", "log_note"]);
     expect(needing("imports")).toEqual(["import_scan"]);
     expect(needing("engagements")).toEqual(["create_engagement"]);
@@ -105,7 +107,35 @@ describe("MCP dispatch", () => {
   });
 });
 
+describe("tools of plugins that ask first", () => {
+  const field = { key: "text", label: "Text", description: "What to say.", type: "text" };
+  const tool = (level: string) => toolSchema.parse({ id: "call_out", title: "Call out", description: "Says it on the air.", level, input: [field] });
+  const described = (level: string) => describeTool({ name: "radio_call_out", tool: tool(level), plugin: { package: { manifest: { name: "Radio" } } } as ActivePlugin });
+
+  it("take keep_earlier from Flawtrail, and the others refuse it", () => {
+    expect(Object.keys(described("ask").inputSchema.properties as object)).toEqual(["text", "keep_earlier"]);
+    expect(described("ask").inputSchema).toMatchObject({ required: ["text"], additionalProperties: false });
+    expect(described("ask").description).toContain("cancel_request takes it back while it waits.");
+    expect(readToolInput(tool("ask"), { text: "Hi", keep_earlier: true })).toEqual({ text: "Hi", keep_earlier: true });
+    for (const level of ["read", "write"]) {
+      expect(Object.keys(described(level).inputSchema.properties as object)).toEqual(["text"]);
+      expect(() => readToolInput(tool(level), { text: "Hi", keep_earlier: true })).toThrow(AgentInputError);
+    }
+  });
+
+  it("can't have a field of their own that is called the same", () => {
+    expect(toolFieldSchema.safeParse(field).success).toBe(true);
+    expect(toolFieldSchema.safeParse({ ...field, key: "keep_earlier" }).success).toBe(false);
+  });
+});
+
 describe("agent input", () => {
+  it("takes a reason for a cancelled request, or none", () => {
+    expect(MCP_INPUTS.cancel_request.parse({ requestId: "r1" })).toEqual({ requestId: "r1", reason: "" });
+    expect(MCP_INPUTS.cancel_request.safeParse({ requestId: "r1", reason: "x".repeat(301) }).success).toBe(false);
+    expect(MCP_INPUTS.cancel_request.safeParse({ reason: "Handed in by hand" }).success).toBe(false);
+  });
+
   it("fills in defaults and caps evidence", () => {
     const f = agentFindingSchema.parse({ title: "  IDOR on orders  " });
     expect(f).toMatchObject({ title: "IDOR on orders", affected: [], references: [], evidence: [] });

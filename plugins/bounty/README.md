@@ -24,7 +24,8 @@ Do you run a programme and want its reports in Flawtrail? That is what the plugi
 - **The panel on a finding** has the same for one report, with the button for the next step.
 - **What they write comes into the discussion** of the finding, as internal comments with the name and time from HackerOne. Your own messages come along too.
 - **Handing in** fills in the platform's form from the finding: the text, the requests and answers, their name for the weakness, and the asset from their scope. It tells you what is missing and what you may not want to send, such as a cookie or a note for the team. When it had to guess their name for the weakness, it says so.
-- **Pictures and files** are in the window when you hand in or answer, to copy or save, because neither platform takes them from another program.
+- **Pictures and files** are in the window when you hand in or answer, to copy or save, and you add them there yourself. Bugcrowd takes nothing from another program, and HackerOne takes a report exactly as you wrote it only without files: with files, its own AI would rewrite it.
+- **Nothing goes out twice.** Before it sends, Flawtrail looks whether HackerOne has a report with the same title at that programme that belongs to no finding here. Then it doesn't send, and says which one it is. Press **It is handed in already** on the finding and give the number.
 - **Checks** note that you tried it again and whether it still works. So you know before they ask, and see at once when a fix doesn't hold.
 
 It looks at both platforms every 15 minutes. **Fetch now** does it at once.
@@ -82,9 +83,10 @@ Everything goes to `api.hackerone.com` and `hacker-api.bugcrowd.com`, and nowher
 |---|---|
 | Every 15 minutes | Questions about your own reports, with your token |
 | You or an agent look at a programme | Its handle |
+| You or an agent get a report for HackerOne ready | Its handle, and a question about your own reports |
 | You press **Hand it in** for a programme on HackerOne | What is in the window: title, text, impact, severity, weakness and asset |
 
-Everything else you carry over yourself with copy and paste. Internal evidence is never part of a report, and neither are comments. Pictures and files aren't sent: their APIs take only text, so you add those there. Flawtrail puts that on your list.
+Everything else you carry over yourself with copy and paste. Internal evidence is never part of a report, and neither are comments. Pictures and files aren't sent, so you add those there. Flawtrail puts that on your list.
 
 ## Set it up
 

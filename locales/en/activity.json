@@ -103,6 +103,7 @@
     "used_plugin": "used a plugin on {{what}}",
     "asked_plugin": "asked to use a plugin on {{what}}",
     "refused_plugin": "didn't let an agent use a plugin on {{what}}",
+    "cancelled_plugin": "took back a request to use a plugin on {{what}}",
     "changed_plugin_report": "changed what a plugin adds to the report about {{what}}",
     "changed_plugin_format": "changed an import format of {{what}}",
     "created_system": "added system {{what}}",

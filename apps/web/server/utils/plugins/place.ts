@@ -79,17 +79,21 @@ export async function placeOfTool(user: SessionUser, plugin: ActivePlugin, tool:
   return place;
 }
 
+type ToolAction = "used_plugin" | "asked_plugin" | "refused_plugin" | "cancelled_plugin";
+type Subject = { engagementId: string | null; finding: Pick<FindingAccess["finding"], "id" | "number" | "title" | "systemId"> | null };
 /** How the audit log tells of it. Never what was filled in. */
-export function aboutTool(action: "used_plugin" | "asked_plugin" | "refused_plugin", plugin: ActivePlugin, tool: PluginTool, place: Place, more: Record<string, string> = {}) {
-  const f = place.finding?.finding;
-  const engagementId = place.engagement?.engagement.id ?? null;
+export function aboutTool(action: ToolAction, plugin: ActivePlugin, tool: PluginTool, place: Place, more: Record<string, string> = {}) {
+  return aboutRequest(action, { plugin: plugin.id, name: plugin.package.manifest.name, used: tool.title }, { engagementId: place.engagement?.engagement.id ?? null, finding: place.finding?.finding ?? null }, more);
+}
+/** The same, also when nobody opened the place, or the plugin is gone. */
+export function aboutRequest(action: ToolAction, tool: { plugin: string; name: string; used: string }, { engagementId, finding: f }: Subject, more: Record<string, string> = {}) {
   return {
     action,
     entityType: f ? ("finding" as const) : engagementId ? ("engagement" as const) : ("plugin" as const),
-    entityId: f?.id ?? engagementId ?? plugin.id,
+    entityId: f?.id ?? engagementId ?? tool.plugin,
     engagementId,
     findingId: f?.id,
     systemId: f?.systemId,
-    metadata: { plugin: plugin.id, name: plugin.package.manifest.name, used: tool.title, ...(f && { number: f.number, title: f.title }), ...more },
+    metadata: { ...tool, ...(f && { number: f.number, title: f.title }), ...more },
   };
 }

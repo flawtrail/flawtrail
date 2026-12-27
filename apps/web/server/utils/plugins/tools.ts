@@ -27,10 +27,20 @@ export async function toolsFor(agent: SessionUser): Promise<AgentTool[]> {
 }
 const everyTool = async (): Promise<AgentTool[]> => (await activePlugins()).filter((p) => p.agentTools).flatMap((plugin) => plugin.package.manifest.tools.map((tool) => ({ name: toolName(plugin.id, tool.id), plugin, tool })));
 
+/**
+ * What Flawtrail itself reads from what an agent gives a tool that asks first,
+ * before the plugin gets the rest. A plugin's own fields have no "_" in their
+ * keys, so none of them can be called the same.
+ */
+const ASKING = {
+  keep_earlier: z.boolean().optional().describe("Leave it out to correct yourself: what you ask for now then takes the place of what you asked for before with this tool about the same finding or engagement, if that still waits. Give true when a person should decide about both."),
+};
+const inputOf = (tool: PluginTool) => (tool.level === "ask" ? toolInputSchema(tool, true).extend(ASKING) : toolInputSchema(tool, true));
+
 /** What an agent reads about it. */
 export function describeTool({ name, plugin, tool }: AgentTool) {
-  const { $schema: _, ...inputSchema } = z.toJSONSchema(toolInputSchema(tool, true), { io: "input", unrepresentable: "any" }) as Record<string, unknown>;
-  const waits = tool.level === "ask" ? " Calling it doesn't do this yet: a person reads what you filled in, may change it, and decides. list_my_requests tells you what came of it." : "";
+  const { $schema: _, ...inputSchema } = z.toJSONSchema(inputOf(tool), { io: "input", unrepresentable: "any" }) as Record<string, unknown>;
+  const waits = tool.level === "ask" ? " Calling it doesn't do this yet: a person reads what you filled in, may change it, and decides. list_my_requests tells you what came of it, and cancel_request takes it back while it waits." : "";
   return { name, title: tool.title, description: `${tool.description}${waits} From the plugin ${plugin.package.manifest.name}.`, level: tool.level, inputSchema };
 }
 
@@ -44,9 +54,9 @@ export async function useTool(event: H3Event, agent: SessionUser, name: string, 
   // What they change is about findings. The calls it makes ask for what else they need.
   if (tool.level !== "read") assertAgentMay(agent, "findings");
   await throttle(event, `plugin-tool:${agent.id}`, { limit: 120, windowMs: 60_000, lockMs: 30_000 });
-  const input = readToolInput(tool, given);
+  const { keep_earlier: keepEarlier, ...input } = readToolInput(tool, given);
   const place = await placeOfTool(agent, plugin, tool, input);
-  if (tool.level === "ask") return { level: "ask", request: await askPerson(event, agent, found, input, place) };
+  if (tool.level === "ask") return { level: "ask", request: await askPerson(event, agent, found, input, place, keepEarlier === true) };
 
   const answer = await runPlugin(plugin, { kind: "tool", name: tool.id, input, person: agent, event, level: tool.level }).catch((e) => pluginHttpError(plugin, e));
   if (tool.level === "write") await recordActivity(event, { actor: agent, ...aboutTool("used_plugin", plugin, tool, place) });
@@ -54,7 +64,7 @@ export async function useTool(event: H3Event, agent: SessionUser, name: string, 
 }
 
 export function readToolInput(tool: PluginTool, given: unknown): ToolInput {
-  const r = toolInputSchema(tool, true).safeParse(given ?? {});
+  const r = inputOf(tool).safeParse(given ?? {});
   if (!r.success) throw new AgentInputError(agentZodMessage(r.error));
   return r.data as ToolInput;
 }

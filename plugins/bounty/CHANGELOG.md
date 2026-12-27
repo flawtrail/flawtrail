@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.4.0
+
+- **The same report isn't sent twice.** Did somebody hand it in on HackerOne while it waited for your
+  yes? Flawtrail looks for a report with the same title at the programme, when you open the window and
+  again before it sends. It says which report that is, and you press *It is handed in already* on the
+  finding. When HackerOne doesn't answer, the window opens all the same, but nothing is sent.
+- The window says why pictures and files don't go along: with files, HackerOne would have its own AI
+  rewrite the report.
+
 ## 1.3.0
 
 - Findings in triage are easy to see: under *Your turn* with one line for each engagement, among

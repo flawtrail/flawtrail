@@ -1,7 +1,10 @@
 import { fileURLToPath } from "node:url";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import { closeSandboxes, testPlugin, type TestOptions } from "@flawtrail/plugin-kit/testing";
+import type { Flawtrail } from "@flawtrail/plugin-kit";
+import { findThere } from "../src/collect.ts";
 import type { Report } from "../src/kept.ts";
+import type { Programme } from "../src/platform.ts";
 import type { Overview } from "../src/server.ts";
 import { BRINEFOX, bugcrowd, daysAgo, hackerone } from "./platforms.ts";
 
@@ -286,6 +289,102 @@ describe("handing in", () => {
     expect(await p.approve("hand_in", input as never)).toMatchObject({ message: "Handed in as HackerOne 2900100." });
   });
 
+  it("isn't sent when somebody handed it in on HackerOne meanwhile", async () => {
+    const { p, one, check } = await set();
+    await check("f1");
+    const { input } = (await p.review("hand_in", { finding: "f1" }))!;
+    // Not fetched yet, so only HackerOne knows.
+    one.add({ title: "Something else" });
+    const mine = one.add({ title: `  ${PAYOUTS.title.toUpperCase()} ` });
+    const says = `HackerOne has a report with this title already: HackerOne ${mine.id}. If it is this one, press “It is handed in already” on the finding, with that number. If not, give the finding another title first.`;
+    await expect(p.approve("hand_in", input as never)).rejects.toThrow(says);
+    await expect(p.review("hand_in", { finding: "f1" })).rejects.toThrow(says);
+    // The window can have a title of its own. The finding would still get that report with the next fetch.
+    await expect(p.approve("hand_in", { ...input, title: "Payouts of every shop" } as never)).rejects.toThrow(says);
+    expect(one.received).toEqual([]);
+    await p.approve("record_report", { finding: "f1", report: mine.id });
+    await expect(p.approve("hand_in", input as never)).rejects.toThrow(`This is handed in already, as HackerOne ${mine.id}.`);
+  });
+
+  it("tells an agent the same before anybody has to read it", async () => {
+    const { p, one } = await set({ person: AGENT });
+    const mine = one.add({ title: "Payouts of every shop" });
+    await expect(p.tool("hand_in", { finding: "f1", title: "Payouts of every shop" })).rejects.toThrow(`${mine.id}. If it is this one, use bounty_record_report with that number.`);
+    await expect(p.tool("prepare", { finding: "f1", title: "payouts of every shop" })).rejects.toThrow("has a report with this title already");
+    expect(p.seen.asked).toEqual([]);
+    expect(await p.tool("hand_in", { finding: "f1" })).toMatchObject({ state: "waiting" });
+  });
+
+  it("knows a report from the last fetch, and finds one on a later page", async () => {
+    const twin = { ...PAYOUTS, id: "f3", title: "The reset link works twice" };
+    const { p, one, keep } = await set({ findings: [PAYOUTS, twin] });
+    keep("unfiled", { programme: KELPIE, reports: [{ id: "77", title: PAYOUTS.title }] }, { engagement: "k" });
+    const lists = () => p.seen.requests.filter((r) => r.url.includes("/me/reports")).length;
+    await expect(p.review("hand_in", { finding: "f1" })).rejects.toThrow("HackerOne 77");
+    expect(lists()).toBe(0);
+    for (let i = 0; i < 120; i++) one.add();
+    const last = one.add({ title: twin.title });
+    await expect(p.review("hand_in", { finding: "f3" })).rejects.toThrow(last.id);
+    expect(lists()).toBe(2);
+  });
+
+  it("isn't stopped by the report of another finding, or of another programme", async () => {
+    const { p, one, check, kept } = await set({ findings: [PAYOUTS, { ...PAYOUTS, id: "f3" }] });
+    await check("f1");
+    one.add({ title: PAYOUTS.title, handle: "mossgate" });
+    const theirs = one.add({ title: PAYOUTS.title });
+    await p.approve("record_report", { finding: "f3", report: theirs.id });
+    const { input } = (await p.review("hand_in", { finding: "f1" }))!;
+    await p.approve("hand_in", input as never);
+    expect(kept<Report>("report", { finding: "f1" })!.id).not.toBe(theirs.id);
+    expect(one.received).toHaveLength(1);
+  });
+
+  it("opens the window when HackerOne doesn't say what it has, and sends nothing until it does", async () => {
+    const { p, one, check } = await set();
+    await check("f1");
+    one.instead = (r) => (r.url.includes("/me/reports") ? { status: 503, body: "" } : undefined);
+    const { input, notes } = (await p.review("hand_in", { finding: "f1" }))!;
+    expect(notes.map((n) => n.text)).toContain("HackerOne didn't say whether it has this report already. Flawtrail asks again before it sends anything.");
+    await expect(p.approve("hand_in", input as never)).rejects.toThrow("so nothing was sent. Try again in a few minutes.");
+    expect(one.received).toEqual([]);
+    one.instead = () => undefined;
+    expect(await p.approve("hand_in", input as never)).toMatchObject({ message: "Handed in as HackerOne 2900100." });
+  });
+
+  it("doesn't look through a long list for longer than somebody waits", async () => {
+    const one = hackerone();
+    for (let i = 0; i < 350; i++) one.add();
+    const waits: number[] = [];
+    // Each page takes five seconds, so the third would be too late.
+    const fetch = async (url: string, o: { timeout: number }) => {
+      waits.push(o.timeout);
+      vi.setSystemTime(Date.now() + 5_000);
+      const { status = 200, body } = one.fetch({ url, method: "GET", headers: {}, body: null, secrets: [] });
+      return { status, ok: status < 300, json: () => body };
+    };
+    const flawtrail = { fetch, settings: { hackeroneUser: "aisha" }, secrets: { has: async (key: string) => key === "hackeroneToken" }, storage: { list: async () => [] }, log: { warn: () => {} } } as unknown as Flawtrail;
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      // What the first pages said counts: the last fetch knows the rest.
+      expect(await findThere(flawtrail, KELPIE as Programme, [PAYOUTS.title])).toEqual({ id: "", asked: true });
+      expect(waits).toEqual([8, 3]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("isn't sent by the second of two people who say yes", async () => {
+    const { p, one, keep, check } = await set();
+    await check("f1");
+    const { input } = (await p.review("hand_in", { finding: "f1" }))!;
+    // The first one is done while this one still looks.
+    one.instead = (r) => void (r.url.includes("/me/reports") && keep("report", { platform: "hackerone", id: "2900200", paid: [] }, { finding: "f1" }));
+    await expect(p.approve("hand_in", input as never)).rejects.toThrow("This is handed in already, as HackerOne 2900200.");
+    expect(one.received).toEqual([]);
+    expect(p.seen.storage.has("f1||sending")).toBe(false);
+  });
+
   it("refuses a weakness that isn't on their list", async () => {
     const { p } = await set();
     const { input } = (await p.review("hand_in", { finding: "f1" }))!;
@@ -340,7 +439,7 @@ describe("handing in", () => {
     const { p, overview, check } = await set({ evidence: { f1: secret } });
     await check("f1");
     const { input, notes, files } = (await p.review("hand_in", { finding: "f1" }))!;
-    expect(notes.map((n) => n.text)).toEqual([expect.stringContaining("has a cookie, a token or a key in it"), expect.stringContaining("CWE-639"), "Only text goes along. Copy or save the picture or file here, and add it on HackerOne."]);
+    expect(notes.map((n) => n.text)).toEqual([expect.stringContaining("has a cookie, a token or a key in it"), expect.stringContaining("CWE-639"), "Only text goes along: with files, HackerOne would have its own AI rewrite the report. Copy or save the picture or file here, and add it on HackerOne."]);
     expect(files).toEqual(["i"]);
     expect(await p.approve("hand_in", input as never)).toMatchObject({ message: "Handed in as HackerOne 2900100. Now add the picture or file there." });
     expect(titles(await overview())).toContain("Add the picture or file to HackerOne 2900100");
@@ -362,6 +461,15 @@ describe("handing in", () => {
     await p.schedule("fetch");
     expect(kept<Report>("report", { finding: "f2" })).toMatchObject({ id: s.id, handedIn: { by: "Aisha R." } });
     expect(missing(await overview())).toEqual([]);
+  });
+
+  it("can be on Bugcrowd already when somebody says that they sent it", async () => {
+    const { p, crowd, kept, check } = await set();
+    await check("f2");
+    const { input } = (await p.review("hand_in", { finding: "f2" }))!;
+    crowd.add({ title: INVITE.title, sent: new Date().toISOString() });
+    await p.approve("hand_in", input as never);
+    expect(kept("report", { finding: "f2" })).toBeTruthy();
   });
 
   it("needs a programme first", async () => {

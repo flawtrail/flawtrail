@@ -2,7 +2,7 @@ import { createServer, type Server } from "node:http";
 import type { APIRequestContext } from "@playwright/test";
 import { prisma } from "@flawtrail/db";
 import { expect, expectNoHorizontalOverflow, test } from "./fixtures";
-import { agentWith, rpc, use } from "./agent-helpers";
+import { agentWith, rpc, tokenFor, use } from "./agent-helpers";
 import { apiAs, engagementIds } from "./helpers";
 import { McpClient } from "./mcp-client";
 import { paint } from "./picture-helpers";
@@ -113,9 +113,11 @@ test.beforeEach(() => {
   answers = 200;
 });
 
-interface McpTool { name: string; title: string; description: string; inputSchema: { required?: string[]; additionalProperties?: boolean }; annotations: { readOnlyHint: boolean } }
+interface McpTool { name: string; title: string; description: string; inputSchema: { properties?: Record<string, unknown>; required?: string[]; additionalProperties?: boolean }; annotations: { readOnlyHint: boolean } }
 const toolsOf = async (api: APIRequestContext) => (await rpc<{ tools: McpTool[] }>(api, "tools/list")).tools;
-const ask = async (text: string) => (await use(agent, `${ID}_call_out`, { finding: findingId, text })).value as { requestId: string; replaced: boolean };
+type Asked = { requestId: string; replaced: boolean; alsoWaiting: { requestId: string; tool: string }[]; message: string };
+const ask = async (text: string, more: object = {}) => (await use(agent, `${ID}_call_out`, { finding: findingId, text, ...more })).value as Asked;
+const cancel = (requestId: string, reason?: string, api = agent) => use(api, "cancel_request", { requestId, reason });
 type Row = { id: string; text: string; state: string };
 const waiting = async (api: APIRequestContext) => ((await (await api.get(`/api/requests?finding=${findingId}`)).json()) as Row[]).filter((r) => r.state === "waiting");
 const versionOf = async (id: string) => (await (await tester.get(`/api/requests/${id}`)).json()).version as string;
@@ -312,6 +314,131 @@ test("a person says no, and the agent reads why", async ({ page }) => {
   await expect(page.getByText("Nothing was sent")).toBeVisible();
   expect(said).toEqual([]);
   expect((await use(agent, "list_my_requests", { state: "refused" })).value).toMatchObject({ requests: expect.arrayContaining([expect.objectContaining({ requestId, answer: "Not today" })]) });
+});
+
+test("an agent takes back what it asked for, and whoever is reading it hears why", async ({ page }) => {
+  const { requestId } = await ask("Is anybody there?");
+  await page.goto(`/requests?read=${requestId}`);
+  const dialog = page.getByRole("dialog", { name: "Call out" });
+  await expect(dialog.getByText("Everybody hears it.")).toBeVisible();
+  const reason = "Rowan løp opp og spurte dem selv.";
+  expect((await cancel(requestId, reason)).value).toMatchObject({ requestId, state: "cancelled" });
+
+  await dialog.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(dialog.getByText(`Recon agent took this back, so there is nothing left to decide. The reason: ${reason}`)).toBeVisible();
+  for (const name of ["Send", "Say no", "Not now"]) await expect(dialog.getByRole("button", { name, exact: true })).toHaveCount(0);
+  await expectNoHorizontalOverflow(page);
+  const row = page.getByRole("listitem").filter({ hasText: "Call out" });
+  await dialog.getByRole("button", { name: "Close", exact: true }).last().click();
+  await expect(dialog).toBeHidden();
+  await expect(row.filter({ hasText: "Is anybody there?" })).toHaveCount(0);
+  expect(said).toEqual([]);
+
+  await page.getByText("Decided", { exact: true }).click();
+  await expect(row.filter({ hasText: reason })).toContainText("Recon agent took this back");
+  // Somebody who follows an old link finds out as well.
+  await page.goto(`/requests?read=${requestId}`);
+  await expect(page.getByRole("dialog").getByText(/^Recon agent took this back/)).toBeVisible();
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Look again" })).toHaveCount(0);
+
+  expect((await use(agent, "list_my_requests", { state: "cancelled" })).value).toMatchObject({ requests: expect.arrayContaining([expect.objectContaining({ requestId, state: "cancelled", answer: reason, decidedBy: null })]) });
+  const { items } = (await (await tester.get(`/api/findings/${findingId}/activity`)).json()) as { items: { action: string; metadata: Record<string, unknown> }[] };
+  expect(items[0]).toMatchObject({ action: "cancelled_plugin", metadata: { name: "Radio", used: "Call out", request: requestId } });
+  expect(JSON.stringify(items[0])).not.toContain("Rowan");
+  await page.goto(`/findings/${findingId}`);
+  await page.getByRole("tab", { name: "Activity" }).click();
+  await expect(page.getByText("took back its request to use “Call out” from Radio").first()).toBeVisible();
+});
+
+test("only the agent that asked can take it back, and only while it waits", async ({ playwright, baseURL }) => {
+  const { requestId } = await ask("Mine");
+  const made = await (await admin.post("/api/agents", { data: { name: "Brinefox agent", token: { ...tokenFor("e2e other"), everywhere: false, engagementIds: [engagementId] } } })).json();
+  const other = await playwright.request.newContext({ baseURL, storageState: { cookies: [], origins: [] }, extraHTTPHeaders: { authorization: `Bearer ${made.token.secret}` } });
+  try {
+    // It can open the finding, and still the request isn't there for it.
+    expect((await other.get(`/api/v1/findings/${findingId}`)).status()).toBe(200);
+    expect((await cancel(requestId, "x", other)).error).toMatch(/That request doesn't exist/);
+    expect((await other.post(`/api/v1/requests/${requestId}/cancel`)).status()).toBe(404);
+    // Its own is another one, and doesn't take the place of this.
+    const theirs = (await use(other, `${ID}_call_out`, { finding: findingId, text: "Theirs" })).value as Asked;
+    expect(theirs).toMatchObject({ replaced: false, alsoWaiting: [] });
+    expect((await cancel(theirs.requestId, undefined, other)).error).toBeUndefined();
+  } finally {
+    await other.dispose();
+    await prisma.user.delete({ where: { id: made.id } });
+  }
+  expect((await cancel(requestId, "x", reader)).error).toMatch(/read-only/);
+  expect((await toolsOf(reader)).map((t) => t.name)).not.toContain("cancel_request");
+  expect((await toolsOf(agent)).map((t) => t.name)).toContain("cancel_request");
+  expect((await tester.post(`/api/v1/requests/${requestId}/cancel`)).status()).toBe(401);
+  expect((await waiting(tester)).map((r) => r.id)).toEqual([requestId]);
+
+  // Somebody said yes, and the plugin is at it.
+  await prisma.pluginRequest.update({ where: { id: requestId }, data: { state: "running" } });
+  expect((await cancel(requestId)).error).toMatch(/being done right now/);
+  await prisma.pluginRequest.update({ where: { id: requestId }, data: { state: "waiting" } });
+  // The same over REST, where a reason isn't needed either.
+  const back = await agent.post(`/api/v1/requests/${requestId}/cancel`);
+  expect([back.status(), await back.json()]).toEqual([200, { requestId, state: "cancelled", message: expect.any(String) }]);
+  expect((await cancel(requestId)).error).toMatch(/You took this back already/);
+  const late = await tester.post(`/api/requests/${requestId}/refuse`, { data: { note: "No" } });
+  expect([late.status(), (await late.json()).statusMessage]).toEqual([409, "Recon agent took this back, so there is nothing left to decide."]);
+
+  const no = await ask("No, please");
+  await tester.post(`/api/requests/${no.requestId}/refuse`, { data: { note: "" } });
+  expect((await cancel(no.requestId)).error).toMatch(/ said no to this already/);
+  const yes = await ask("Yes, please");
+  expect((await tester.post(`/api/requests/${yes.requestId}/approve`, { data: { version: await versionOf(yes.requestId), input: { text: "Yes, please" } } })).status()).toBe(200);
+  expect((await cancel(yes.requestId)).error).toMatch(/ said yes to this already, and it is done/);
+});
+
+test("a yes and a cancel in the same moment never both get through", async () => {
+  for (let i = 0; i < 8; i++) {
+    said.length = 0;
+    const { requestId } = await ask(`Now ${i}`);
+    const version = await versionOf(requestId);
+    const yes = () => tester.post(`/api/requests/${requestId}/approve`, { data: { version, input: { text: `Now ${i}` } } }).then((r) => r.status());
+    const back = () => agent.post(`/api/v1/requests/${requestId}/cancel`).then((r) => r.status());
+    // Each of them gets to be the first.
+    const [approved, cancelled] = i % 2 ? await Promise.all([yes(), back()]) : await Promise.all([back(), yes()]).then(([b, y]) => [y, b]);
+    expect([approved, cancelled].sort(), `round ${i}`).toEqual([200, 409]);
+    expect(said).toEqual(approved === 200 ? [`Now ${i}`] : []);
+    expect((await prisma.pluginRequest.findUniqueOrThrow({ where: { id: requestId } })).state).toBe(approved === 200 ? "done" : "cancelled");
+  }
+});
+
+test("an agent can ask for more than one thing about a finding, and hears what else waits", async () => {
+  const tools = await toolsOf(agent);
+  const takes = (name: string) => Object.keys(tools.find((t) => t.name === `${ID}_${name}`)!.inputSchema.properties ?? {});
+  expect(takes("call_out")).toEqual(["finding", "text", "keep_earlier"]);
+  expect(takes("write_down")).toEqual(["finding", "text"]);
+  expect((await use(agent, `${ID}_write_down`, { finding: findingId, text: "x", keep_earlier: true })).error).toMatch(/keep_earlier/);
+  expect((await use(agent, `${ID}_call_out`, { finding: findingId, text: "x", keep_earlier: "yes" })).error).toMatch(/keep_earlier/);
+
+  const first = await ask("First");
+  expect(first).toMatchObject({ replaced: false, alsoWaiting: [] });
+  const second = await ask("Second", { keep_earlier: true });
+  expect(second).toMatchObject({ replaced: false, alsoWaiting: [{ requestId: first.requestId, tool: `${ID}_call_out` }], message: expect.stringContaining("Another request of yours about the same finding waits too") });
+  expect(second.requestId).not.toBe(first.requestId);
+  expect((await waiting(tester)).map((r) => r.text)).toEqual(["First", "Second"]);
+  // The plugin never hears of it, and neither does whoever reads the request.
+  expect((await prisma.pluginRequest.findUniqueOrThrow({ where: { id: second.requestId } })).input).toEqual({ finding: findingId, text: "Second" });
+  // Without it, the agent corrects the last one.
+  expect(await ask("Second, better")).toMatchObject({ requestId: second.requestId, replaced: true, alsoWaiting: [{ requestId: first.requestId }] });
+  expect((await waiting(tester)).map((r) => r.text)).toEqual(["First", "Second, better"]);
+
+  // Asking for both doesn't get around the limit.
+  const { id: _, ...like } = await prisma.pluginRequest.findUniqueOrThrow({ where: { id: first.requestId } });
+  await prisma.pluginRequest.createMany({ data: Array.from({ length: 48 }, () => ({ ...like, input: { finding: findingId, text: "Filler" } })) });
+  try {
+    expect((await use(agent, `${ID}_call_out`, { finding: findingId, text: "Third", keep_earlier: true })).error).toMatch(/50 of your requests are waiting already/);
+    expect((await cancel(first.requestId)).error).toBeUndefined();
+    const third = await ask("Third", { keep_earlier: true });
+    expect(third.alsoWaiting).toHaveLength(49);
+    expect(third.message).toContain("49 other requests of yours");
+  } finally {
+    await prisma.pluginRequest.deleteMany({ where: { pluginId: ID, state: "waiting" } });
+  }
 });
 
 test("what can't be shown can't be sent, and can still be refused", async ({ page }) => {

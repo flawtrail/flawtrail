@@ -1,31 +1,34 @@
 import type { H3Event } from "h3";
-import { actionResult, toolInputSchema, toolName, type PluginTool, type ReviewResult, type ToolField, type ToolInput } from "@flawtrail/plugin-kit";
+import { actionResult, REQUEST_STATES, toolInputSchema, toolName, type PluginTool, type RequestState, type ReviewResult, type ToolField, type ToolInput } from "@flawtrail/plugin-kit";
 import { iconSource } from "@flawtrail/plugin-kit/icon";
 import type { Prisma } from "@flawtrail/db";
 import { AgentInputError, agentZodMessage } from "../agent-tools";
 import type { SessionUser } from "../auth";
 import { activePlugin, activePlugins, type ActivePlugin } from "./active";
-import { aboutTool, mayAct, placeOfTool, type Place } from "./place";
+import { aboutRequest, aboutTool, mayAct, placeOfTool, type Place } from "./place";
 import { PluginError, pluginHttpError, runPlugin } from "./run";
 
 // What agents want a plugin to do that a person has to say yes to: send
 // something to another system, or do what can't be undone. The person reads all
 // of it, changes what they like, and it runs with exactly that, as them. They
 // can start the same thing themselves, and then see the same window. That goes
-// for tools that only write here too, when the plugin gave them a button.
+// for tools that only write here too, when the plugin gave them a button. Until
+// somebody has decided, the agent can take back what it asked for.
 
 const WAITING_MAX = 50;
 /** Longer than any run takes. One that still says so was cut off, for example by a restart. */
 const STUCK_MS = 10 * 60_000;
 const DECIDED_SHOWN = 50;
+/** Nobody has to do anything about these any more. */
+const OVER = REQUEST_STATES.filter((s) => s !== "waiting");
 /** How much of what it wants to send a list shows. */
 const TEXT_SHOWN = 400;
 const http = (statusCode: number, statusMessage: string) => createError({ statusCode, statusMessage: statusMessage.slice(0, 300) });
 
 // ── An agent asks ──
 
-/** Puts it on people's list. The same agent asking the same about the same finding again puts the new text in place of the old. */
-export async function askPerson(event: H3Event, agent: SessionUser, { plugin, tool }: { plugin: ActivePlugin; tool: PluginTool }, given: ToolInput, place: Place) {
+/** Puts it on people's list. The same agent asking the same about the same finding again puts the new text in place of the old, unless it wants an answer to both (`keepEarlier`). */
+export async function askPerson(event: H3Event, agent: SessionUser, { plugin, tool }: { plugin: ActivePlugin; tool: PluginTool }, given: ToolInput, place: Place, keepEarlier = false) {
   // The plugin fills in the rest, or says why it can't be done. Better now than when somebody reads it.
   const review = await askReview(event, agent, plugin, tool, given);
   const filled = toolInputSchema(tool).safeParse(fill(tool, given, review?.input));
@@ -33,8 +36,9 @@ export async function askPerson(event: H3Event, agent: SessionUser, { plugin, to
   const input = filled.data as ToolInput;
   const engagementId = place.engagement?.engagement.id ?? null;
   const findingId = place.finding?.finding.id ?? null;
-  const same = { pluginId: plugin.id, tool: tool.id, askedById: agent.id, engagementId, findingId, state: "waiting" };
-  const earlier = engagementId ? await prisma.pluginRequest.findFirst({ where: same, orderBy: { createdAt: "desc" }, select: { id: true } }) : null;
+  const here = { askedById: agent.id, engagementId, findingId, state: "waiting" };
+  const same = { ...here, pluginId: plugin.id, tool: tool.id };
+  const earlier = engagementId && !keepEarlier ? await prisma.pluginRequest.findFirst({ where: same, orderBy: { createdAt: "desc" }, select: { id: true } }) : null;
   const replaced = !!earlier && (await prisma.pluginRequest.updateMany({ where: { id: earlier.id, state: "waiting" }, data: { input: input as Prisma.InputJsonObject, answer: "", who: tool.who } })).count === 1;
   let id = earlier?.id ?? "";
   if (!replaced) {
@@ -42,22 +46,28 @@ export async function askPerson(event: H3Event, agent: SessionUser, { plugin, to
     id = (await prisma.pluginRequest.create({ data: { ...same, input: input as Prisma.InputJsonObject, who: tool.who }, select: { id: true } })).id;
     await recordActivity(event, { actor: agent, ...aboutTool("asked_plugin", plugin, tool, place, { request: id }) });
   }
+  // With any tool: what was asked for before may not be needed any more, or do the same another way.
+  const others = engagementId ? await prisma.pluginRequest.findMany({ where: { ...here, id: { not: id } }, orderBy: { createdAt: "asc" }, select: { id: true, pluginId: true, tool: true, createdAt: true } }) : [];
+  const too = others.length ? `${others.length === 1 ? "Another request" : `${others.length} other requests`} of yours about the same ${findingId ? "finding" : "engagement"} ${others.length === 1 ? "waits" : "wait"} too, under alsoWaiting. ` : "";
   return {
     requestId: id,
     state: "waiting" as const,
     replaced,
+    alsoWaiting: others.map((o) => ({ requestId: o.id, tool: toolName(o.pluginId, o.tool), askedAt: o.createdAt.toISOString() })),
     /** What the person who reads it is told as well. */
     ...(review?.notes.length && { notes: review.notes.map((n) => n.text) }),
-    message: `Nothing has been done yet. ${replaced ? "This took the place of what you asked before. " : ""}A person reads it, may change it, and decides. list_my_requests tells you what came of it.`,
+    message: `Nothing has been done yet. ${replaced ? "This took the place of what you asked before. " : ""}A person reads it, may change it, and decides. ${too}list_my_requests tells you what came of it, and cancel_request takes one back that still waits.`,
   };
 }
 
-const STATE = (state: string) => (state === "running" ? "waiting" : state) as "waiting" | "done" | "refused";
+const STATE = (state: string) => (state === "running" ? "waiting" : state) as RequestState;
+/** What an agent asked for, as far as its token reaches. */
+const requestsBy = (agent: SessionUser): Prisma.PluginRequestWhereInput => ({ askedById: agent.id, OR: [{ engagementId: null }, { engagement: teamScope(agent) }] });
 
 /** What an agent asked for, and what came of it. */
-export async function requestsOf(agent: SessionUser, state?: "waiting" | "done" | "refused") {
+export async function requestsOf(agent: SessionUser, state?: RequestState) {
   const rows = await prisma.pluginRequest.findMany({
-    where: { askedById: agent.id, ...(state && { state: { in: state === "waiting" ? ["waiting", "running"] : [state] } }), OR: [{ engagementId: null }, { engagement: teamScope(agent) }] },
+    where: { ...requestsBy(agent), ...(state && { state: { in: state === "waiting" ? ["waiting", "running"] : [state] } }) },
     orderBy: { createdAt: "desc" },
     take: 200,
     include: { decidedBy: { select: { name: true } } },
@@ -73,6 +83,30 @@ export async function requestsOf(agent: SessionUser, state?: "waiting" | "done" 
     /** For one that is done, as the person sent it. */
     input: r.input,
   }));
+}
+
+/** The agent takes it back. When somebody says yes in the same moment, only one of the two gets through. */
+export async function cancelRequest(event: H3Event, agent: SessionUser, id: string, reason: string) {
+  await wakeStuck();
+  const row = await prisma.pluginRequest.findFirst({ where: { AND: [{ id }, requestsBy(agent)] }, include: { finding: { select: { id: true, number: true, title: true, systemId: true } } } });
+  if (!row) notFound("That request");
+  const mine = await prisma.pluginRequest.updateMany({ where: { id, state: "waiting" }, data: { state: "cancelled", answer: reason, decidedAt: new Date() } });
+  if (!mine.count) {
+    const now = await prisma.pluginRequest.findUnique({ where: { id }, include: { decidedBy: { select: { name: true } } } });
+    const who = now?.decidedBy?.name ?? "Somebody";
+    const why: Record<string, string> = {
+      running: "Somebody said yes to this, and it is being done right now. list_my_requests tells you what came of it.",
+      done: `${who} said yes to this already, and it is done. It can't be taken back.`,
+      refused: `${who} said no to this already, so there is nothing to take back.`,
+      cancelled: "You took this back already.",
+    };
+    throw http(409, why[now?.state ?? ""] ?? "This changed just now. Try again.");
+  }
+  // The plugin may be turned off by now, or not have this tool any more.
+  const manifest = (await activePlugin(row.pluginId))?.package.manifest;
+  const tool = { plugin: row.pluginId, name: manifest?.name ?? row.pluginId, used: manifest?.tools.find((t) => t.id === row.tool)?.title ?? row.tool };
+  await recordActivity(event, { actor: agent, ...aboutRequest("cancelled_plugin", tool, row, { request: id }) });
+  return { requestId: id, state: "cancelled" as const, message: "Taken back. Nobody can say yes to it any more." };
 }
 
 // ── People decide ──
@@ -112,7 +146,7 @@ export async function listRequests(user: SessionUser, o: { finding?: string; eng
   if (!plugins.size) return [];
   await wakeStuck();
   const rows = await prisma.pluginRequest.findMany({
-    where: { AND: [requestScope(user), { pluginId: { in: [...plugins.keys()] }, findingId: o.finding, engagementId: o.engagement, state: o.decided ? { in: ["done", "refused"] } : "waiting" }] },
+    where: { AND: [requestScope(user), { pluginId: { in: [...plugins.keys()] }, findingId: o.finding, engagementId: o.engagement, state: o.decided ? { in: OVER } : "waiting" }] },
     orderBy: o.decided ? { decidedAt: "desc" } : { createdAt: "asc" },
     take: o.take ?? (o.decided ? DECIDED_SHOWN : 200),
     include: about,
@@ -210,14 +244,28 @@ function changed(tool: PluginTool, before: ToolInput, given: Record<string, unkn
   throw createError({ statusCode: 400, statusMessage: field ? `${field.label}: ${why}` : agentZodMessage(r.error), data: { field: field?.key } });
 }
 
+const names = { askedBy: { select: { name: true } }, decidedBy: { select: { name: true } } } satisfies Prisma.PluginRequestInclude;
+/** Why nobody can decide about it now, or null when they can. `over`: they never will, so the window has nothing left to do. */
+function notWaiting({ state, answer, askedBy, decidedBy }: Prisma.PluginRequestGetPayload<{ include: typeof names }>) {
+  if (state === "waiting") return null;
+  if (state === "running") return http(409, "Somebody is doing this right now.");
+  const what = state === "cancelled" ? `${askedBy.name} took this back, so there is nothing left to decide.${answer && ` The reason: ${answer}`}` : `${decidedBy?.name ?? "Somebody"} ${state === "done" ? "said yes to this" : "said no to this"} already.`;
+  return createError({ statusCode: 409, statusMessage: what, data: { over: true } });
+}
+/** For whoever read it while it still waited, and was too late. */
+async function tooLate(id: string, otherwise: string) {
+  const row = await prisma.pluginRequest.findUnique({ where: { id }, include: names });
+  return (row && notWaiting(row)) ?? http(409, otherwise);
+}
+
 async function openRequest(user: SessionUser, id: string) {
   await wakeStuck();
-  const row = await prisma.pluginRequest.findFirst({ where: { AND: [{ id }, requestScope(user)] }, include: { askedBy: { select: { name: true } }, decidedBy: { select: { name: true } } } });
+  const row = await prisma.pluginRequest.findFirst({ where: { AND: [{ id }, requestScope(user)] }, include: names });
   const plugin = row && (await activePlugin(row.pluginId));
   const tool = plugin?.package.manifest.tools.find((t) => t.id === row!.tool && t.level === "ask");
   if (!row || !plugin || !tool) notFound("That request");
-  if (row.state === "running") throw http(409, "Somebody is doing this right now.");
-  if (row.state !== "waiting") throw http(409, `${row.decidedBy?.name ?? "Somebody"} ${row.state === "done" ? "said yes to this" : "said no to this"} already.`);
+  const late = notWaiting(row);
+  if (late) throw late;
   const input = row.input as ToolInput;
   const place = await placeOfTool(user, plugin, tool, input);
   if (row.engagementId && !mayAct(tool, place)) deny("Your role doesn't allow this here.");
@@ -241,7 +289,7 @@ export async function approveRequest(event: H3Event, user: SessionUser, id: stri
   const input = changed(tool, before, given);
   // Only one person gets through, and only with the text they were shown.
   const mine = await prisma.pluginRequest.updateMany({ where: { id, state: "waiting", updatedAt: new Date(version) }, data: { state: "running", input: input as Prisma.InputJsonObject, answer: "" } });
-  if (!mine.count) throw http(409, "The agent changed this while you were reading it. Close it and look at it again.");
+  if (!mine.count) throw await tooLate(id, "The agent changed this while you were reading it. Close it and look at it again.");
   let done: ReturnType<typeof outcome>;
   try {
     done = outcome(await runPlugin(plugin, { kind: "tool", name: tool.id, input, person: user, event, level: "ask" }));
@@ -258,7 +306,7 @@ export async function approveRequest(event: H3Event, user: SessionUser, id: stri
 export async function refuseRequest(event: H3Event, user: SessionUser, id: string, note: string) {
   const { row, plugin, tool, place } = await openRequest(user, id);
   const mine = await prisma.pluginRequest.updateMany({ where: { id, state: "waiting" }, data: { state: "refused", answer: note, decidedById: user.id, decidedAt: new Date() } });
-  if (!mine.count) throw http(409, "Somebody else decided about this just now.");
+  if (!mine.count) throw await tooLate(id, "Somebody else decided about this just now.");
   await recordActivity(event, { actor: user, ...aboutTool("refused_plugin", plugin, tool, place, { askedBy: row.askedBy.name, request: id }) });
 }
 

@@ -82,6 +82,8 @@ function phrase(a: ActivityItem): string {
       return `asked to use “${m.used}” from ${m.name}`;
     case "refused_plugin":
       return `said no to ${m.askedBy ?? "an agent"}, who wanted to use “${m.used}” from ${m.name}`;
+    case "cancelled_plugin":
+      return `took back its request to use “${m.used}” from ${m.name}`;
     case "used_ai":
       return m.action === "suggest_facts" ? "had AI suggest the facts" : "used the writing assistant";
     default:

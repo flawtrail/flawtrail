@@ -1,6 +1,6 @@
 import type { H3Error } from "h3";
 import type { z } from "zod";
-import { requestsOf } from "../utils/plugins/requests";
+import { cancelRequest, requestsOf } from "../utils/plugins/requests";
 import { describeTool, toolsFor, useTool } from "../utils/plugins/tools";
 
 // MCP server for AI pentest agents (Streamable HTTP, stateless, JSON
@@ -45,7 +45,7 @@ export default defineEventHandler(async (event) => {
     async listTools() {
       const added = await toolsFor(me);
       const asks = added.some((t) => t.tool.level === "ask");
-      const mine = MCP_TOOLS.filter(({ name }) => (name === "list_my_requests" ? asks : !toolNeeds(name) || agentMay(me, toolNeeds(name)!)));
+      const mine = MCP_TOOLS.filter(({ name }) => (name === "list_my_requests" || name === "cancel_request" ? asks : !toolNeeds(name) || agentMay(me, toolNeeds(name)!)));
       return [...mine, ...added.map((t) => mcpPluginTool(describeTool(t)))];
     },
     async callTool(name, args) {
@@ -137,6 +137,10 @@ export default defineEventHandler(async (event) => {
           case "list_my_requests": {
             const a = parseArgs(MCP_INPUTS.list_my_requests, args);
             return mcpToolText({ requests: await requestsOf(me, a.state) });
+          }
+          case "cancel_request": {
+            const a = parseArgs(MCP_INPUTS.cancel_request, args);
+            return mcpToolText(await cancelRequest(event, me, a.requestId, a.reason));
           }
         }
       } catch (e) {

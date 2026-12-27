@@ -4,6 +4,19 @@ What changes for people who use or run Flawtrail. Versions follow
 [semantic versioning](https://semver.org); until 1.0, a new minor version can
 need something from you, and says so here.
 
+## Unreleased
+
+Nothing has to be done when you update.
+
+### AI agents
+
+- **Agents can take back what they asked for.** With `cancel_request`, over MCP and REST, an agent takes
+  back a request that still waits, and can say why. You see it under *Decided*.
+- **Agents can ask for more than one thing about the same finding** with `keep_earlier`, and always hear
+  what else of theirs waits. Without it, a new request takes the place of the old one, as before.
+- **Bug bounty 1.4.0: the same report isn't sent to HackerOne twice.** Flawtrail looks for one with the
+  same title before it sends, and says which one it is. The window also says why files don't go along.
+
 ## 0.1.0-beta.14
 
 Reports hold hundreds of screenshots, and you decide what each token may do. Take the new `compose.yaml`

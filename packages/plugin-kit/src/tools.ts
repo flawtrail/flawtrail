@@ -34,6 +34,10 @@ export const toolFieldSchema = z.discriminatedUnion("type", [
 ]);
 export type ToolField = z.infer<typeof toolFieldSchema>;
 
+/** What becomes of something a tool of level "ask" was asked for. "cancelled": the agent took it back before anybody had decided. */
+export const REQUEST_STATES = ["waiting", "done", "refused", "cancelled"] as const;
+export type RequestState = (typeof REQUEST_STATES)[number];
+
 export const toolSchema = z.strictObject({
   /** Agents see it after the plugin's own id: `bounty_list_reports`. */
   id: z.string().max(40).regex(/^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$/, "Use small letters, digits and _ (list_reports)."),

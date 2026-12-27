@@ -459,6 +459,20 @@ test("a hunter's reports are followed, answered and handed in from one page", as
     const form = page.getByRole("dialog", { name: "Hand in a report" });
     await expect(form.getByRole("textbox", { name: "Impact" })).toHaveValue("Everybody's receipts.");
     await expectNoHorizontalOverflow(page);
+    // Somebody hands it in over there while the window is open. The programme doesn't get it twice.
+    const twin = one.add({ title: ready.toUpperCase() });
+    await form.getByRole("button", { name: "Send to HackerOne" }).click();
+    await expect(form.getByText(`HackerOne has a report with this title already: HackerOne ${twin.id}. If it is this one, press “It is handed in already” on the finding`)).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+    // Whoever opens it now reads the same, and there is nothing to send.
+    await form.getByRole("button", { name: "Not now" }).click();
+    await frame.getByRole("button", { name: "Read and hand in" }).click();
+    await expect(form.getByText(`HackerOne ${twin.id}`).first()).toBeVisible();
+    await expect(form.getByRole("button", { name: "Send to HackerOne" })).toHaveCount(0);
+    expect((await tool("hand_in", { finding: second, text })).error).toContain("use bounty_record_report with that number");
+    expect(one.received).toEqual([]);
+    one.reports.splice(one.reports.indexOf(twin), 1);
+    await form.getByRole("button", { name: "Look again" }).click();
     await form.getByRole("button", { name: "Send to HackerOne" }).click();
     await expect(page.getByText(/^Handed in as HackerOne \d+/)).toBeVisible();
     expect(one.received).toMatchObject([{ team_handle: "kelpie-pay", title: ready, vulnerability_information: text, impact: "Everybody's receipts.", severity_rating: "high", weakness_id: 60, structured_scope_id: 10 }]);

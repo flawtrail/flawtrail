@@ -12,7 +12,7 @@ export type Reading = { request: string } | { plugin: string; tool: string; inpu
 /** What the window shows. Only ever set in the browser. */
 export const reading = shallowRef<{ what: Reading; done: (decided: boolean) => void } | null>(null);
 
-/** Opens the window. Resolves when it closes, with whether it was decided. */
+/** Opens the window. Resolves when it closes, with whether it was decided, by them or by somebody else meanwhile. */
 export function readFirst(what: Reading): Promise<boolean> {
   if (reading.value) throw new Error("That window is open already.");
   return new Promise((done) => (reading.value = { what, done }));

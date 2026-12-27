@@ -414,9 +414,15 @@ When an agent uses a tool of level `ask`, your code doesn't run. The agent hears
 person decides. Whoever may edit the finding or engagement sees the request on their home
 page, under **Requests** and in your panel on the finding. They read all of it, change what
 they like and press your `button`, and only then the tool runs: with what they had in front of
-them, and as them. `list_my_requests` tells the agent what came of it. With
+them, and as them. `list_my_requests` tells the agent what came of it, and with
+`cancel_request` it takes a request back that still waits. With
 `"who": "remediate"` the ones to ask are those who fix the finding. Without a finding or
 engagement it is whoever looks after the agent.
+
+An agent that asks again about the same finding or engagement replaces what it asked before. With
+`keep_earlier: true` in the input it wants an answer to both. Flawtrail adds that field to every tool
+that asks and takes it out again, so your code never sees it. It can't clash with one of yours: the key
+of a field has only letters and digits.
 
 - With a `button`, **people can start a tool too**, also one that only writes in Flawtrail. They
   get the same window (below).
@@ -582,7 +588,7 @@ HMAC-SHA256 in hex. Some systems send the secret itself in a header instead:
 | `flawtrail.evidence.list(findingId)`, `flawtrail.report.get(engagementId)` | Evidence, report text |
 | `flawtrail.comments.add`, `flawtrail.notes.add`, `flawtrail.triage.add`, `flawtrail.templates.add` | Writing. A comment can come from a discussion somewhere else (below) |
 | `flawtrail.triage.accept` | Taking findings out of triage (below) |
-| `flawtrail.requests.list` | What agents asked your tools for that a person has to say yes to |
+| `flawtrail.requests.list` | What agents asked your tools for that a person has to say yes to. Each is `waiting`, `done`, `refused` or `cancelled`, which means that the agent took it back |
 | `flawtrail.schedules.start(id)` | Running one of your own schedules now, for a "Fetch now" button. Flawtrail starts it as always, at most once a minute. Called sooner, it runs once more when that minute is over |
 | `flawtrail.inbox.add / list` | Findings nobody has placed yet, and what became of them (below) |
 | `flawtrail.storage.get / set / add / delete / list` | Remembering things. `add` stores only when nothing is there and says whether it did: use it for what may happen once |

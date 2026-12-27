@@ -5,7 +5,7 @@ import { AWAY_KEPT_DAYS, AWAY_KIND_KEYS, AWAY_MAX, AWAY_NAME_MAX, ENGAGEMENT_TYP
 import { ImportError, issueFingerprint, issuesToImport } from "@flawtrail/core/imports";
 import { SOURCE, text as textIn } from "@flawtrail/i18n";
 import { OutboundError, queuePluginSchedules, requestOutbound, type Engagement, type Finding, type Prisma } from "@flawtrail/db";
-import { formatKeys, formatProblem, hostAllowed, isPluginMethod, isSecret, inboxInput, MAX_FORMATS, missingPermissions, readFormat, refusedAt, REPORT_VALUE_MAX, secretHosts, triageInput, type AwayRecord, type EngagementDetail, type EngagementSummary, type EvidenceItem, type FindingDetail, type FindingSummary, type InboxReport, type PersonRecord, type PluginMethod, type SystemRecord, type TeamMember, type ToolInput, type ToolLevel, type ToolRequest } from "@flawtrail/plugin-kit";
+import { formatKeys, formatProblem, hostAllowed, isPluginMethod, isSecret, inboxInput, MAX_FORMATS, missingPermissions, readFormat, refusedAt, REPORT_VALUE_MAX, REQUEST_STATES, secretHosts, triageInput, type AwayRecord, type EngagementDetail, type EngagementSummary, type EvidenceItem, type FindingDetail, type FindingSummary, type InboxReport, type PersonRecord, type PluginMethod, type SystemRecord, type TeamMember, type ToolInput, type ToolLevel, type ToolRequest } from "@flawtrail/plugin-kit";
 import { z } from "zod";
 import { lockWords, type EngagementAccess, type FindingAccess } from "../access";
 import type { SessionUser } from "../auth";
@@ -505,7 +505,7 @@ const CALLS: Record<PluginMethod, { input: z.ZodType; work: (s: CallScope, args:
     if (added && !(o?.at && Date.parse(o.at) < Date.now() - 86_400_000)) await record(s, { action: "commented", entityType: "finding", entityId: findingId, engagementId: f.engagementId, findingId, systemId: f.systemId, metadata: { number: f.number, title: f.title, visibility, thread } });
     return { added };
   }),
-  "requests.list": call(z.tuple([options({ finding: id.optional(), state: z.array(z.enum(["waiting", "done", "refused"])).max(3).optional() })]), async (s, [o]): Promise<ToolRequest[]> => {
+  "requests.list": call(z.tuple([options({ finding: id.optional(), state: z.array(z.enum(REQUEST_STATES)).max(REQUEST_STATES.length).optional() })]), async (s, [o]): Promise<ToolRequest[]> => {
     const theirs: Prisma.PluginRequestWhereInput = s.person ? { OR: [{ engagement: { is: fullScope(s.person) } }, { askedById: s.person.id }, { engagementId: null, askedBy: { ownerId: s.person.id } }] } : {};
     const rows = await prisma.pluginRequest.findMany({
       where: { AND: [{ pluginId: s.plugin.id, findingId: o.finding, ...(o.state && { state: { in: o.state.flatMap((x) => (x === "waiting" ? ["waiting", "running"] : [x])) } }) }, theirs, { OR: [{ engagementId: null }, { engagement: NOT_EXCLUDED }] }, drafts(s) ? {} : { OR: [{ findingId: null }, { finding: { releasedAt: { not: null } } }] }] },

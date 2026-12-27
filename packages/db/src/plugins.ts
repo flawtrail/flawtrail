@@ -103,11 +103,11 @@ export async function queuePluginSchedules(prisma: PrismaClient, now?: { pluginI
   return due.length;
 }
 
-/** Drops old runs, finished jobs, requests that were decided long ago and stored values whose time is up. */
+/** Drops old runs, finished jobs, requests that were over long ago and stored values whose time is up. */
 export async function tidyPlugins(prisma: PrismaClient): Promise<void> {
   const before = new Date(Date.now() - RUNS_KEPT_MS);
   await prisma.pluginRun.deleteMany({ where: { createdAt: { lt: before } } });
   await prisma.pluginStore.deleteMany({ where: { expiresAt: { lt: new Date() } } });
-  await prisma.pluginRequest.deleteMany({ where: { state: { in: ["done", "refused"] }, updatedAt: { lt: new Date(Date.now() - DECIDED_KEPT_MS) } } });
+  await prisma.pluginRequest.deleteMany({ where: { state: { notIn: ["waiting", "running"] }, updatedAt: { lt: new Date(Date.now() - DECIDED_KEPT_MS) } } });
   await prisma.job.deleteMany({ where: { type: "plugin", status: { in: ["done", "failed"] }, finishedAt: { lt: before } } });
 }
