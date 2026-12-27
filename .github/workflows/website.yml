@@ -1,11 +1,17 @@
-# flawtrail.com as an image. Start it by hand (Actions > Website > Run workflow) when
-# the pages changed. A release does it too, so the guides on the website are those of
-# the newest version. Whoever runs the website fetches "latest".
+# flawtrail.com as an image. Whoever runs the website fetches "latest". It doesn't wait for a
+# version of the app: what changes in its pages goes out as soon as it is on main. So does a
+# published version, for its guides, and every Monday whoever began to help or to sponsor.
+# By hand (Actions > Website > Run workflow) everything is as on main, the guides too.
 name: Website
 on:
   workflow_dispatch:
   push:
-    tags: ["v*.*.*"]
+    branches: [main]
+    paths: ["apps/website/**"]
+  release:
+    types: [published]
+  schedule:
+    - cron: "23 5 * * 1"
 permissions:
   contents: read
 concurrency:
@@ -24,7 +30,10 @@ jobs:
       attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { persist-credentials: false }
+        with:
+          persist-credentials: false
+          # The pages are always the newest ones, and main may be ahead of a version that comes out.
+          ref: ${{ github.event_name == 'release' && 'main' || github.sha }}
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
@@ -33,21 +42,32 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24, package-manager-cache: false }
-      # Who helped, as of today (/contributors). When GitHub doesn't say, the list in the
-      # repository stays, and the build goes on.
-      - run: node apps/website/scripts/contributors.ts
+      # People read them for the version they have, and main may be ahead of it. A guide that
+      # is only on main stays, because the pages list it.
+      - name: The guides of the newest version
+        if: github.event_name != 'workflow_dispatch'
+        run: |
+          version=$(gh release list --exclude-drafts --limit 1 --json tagName --jq '.[0].tagName')
+          git fetch --quiet --depth=1 origin "refs/tags/$version"
+          git checkout FETCH_HEAD -- docs CHANGELOG.md
+          echo "The guides of $version"
+        env:
+          GH_TOKEN: ${{ github.token }}
+      # Who helped (/contributors) and who sponsors (/sponsors), as of today. When GitHub doesn't
+      # say, the list in the repository stays, and the build goes on.
+      - run: node apps/website/scripts/contributors.ts && node apps/website/scripts/sponsors.ts
         env:
           GITHUB_TOKEN: ${{ github.token }}
       # The build follows every link and stops when one leads nowhere.
       - id: image
         run: |
-          export IMAGES="ghcr.io/${GITHUB_REPOSITORY,,}" VERSION="sha-${GITHUB_SHA::12}"
+          export IMAGES="ghcr.io/${GITHUB_REPOSITORY,,}" REVISION=$(git rev-parse HEAD)
+          export VERSION="sha-${REVISION::12}" REVISION
           docker buildx bake -f docker-bake.hcl website --push --provenance=mode=max --sbom=true
           echo "name=$IMAGES/website" >> "$GITHUB_OUTPUT"
           echo "digest=$(docker buildx imagetools inspect "$IMAGES/website:$VERSION" --format '{{.Manifest.Digest}}')" >> "$GITHUB_OUTPUT"
         env:
           SOURCE: https://github.com/${{ github.repository }}
-          REVISION: ${{ github.sha }}
       # GitHub signs for public repositories only, unless the owner pays for Enterprise.
       - if: ${{ !github.event.repository.private }}
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2

@@ -23,8 +23,9 @@ there as it read them last.
 but Node.js 24: no database and no secrets. Any place that serves files can host
 `.output/public` instead. Then only `/mcp` is missing.
 
-As an image, `docker build --target website .`. GitHub builds it with every release, and by
-hand under *Actions → Website → Run workflow* when only the pages changed. It is published
+As an image, `docker build --target website .`. GitHub builds it when something in this folder
+changed on `main`, with the guides of the newest version, and when a version is published. By hand,
+under *Actions → Website → Run workflow*, the guides are as on `main` too. It is published
 as `ghcr.io/flawtrail/flawtrail/website:latest`, for Intel, and runs with a read-only disk.
 
 ## For search engines and assistants
@@ -58,6 +59,7 @@ engines to stay away.
 | What the terms, the privacy page and the data processing agreement say | `app/pages/{terms,privacy,data-processing}.vue`. Have a lawyer read a change. The privacy page is also in Norwegian, in `app/pages/no/personvern.vue`: change both |
 | The front page, the prices, *About* and the film, in English and Norwegian | `app/texts`. Which pages are in Norwegian too is in `app/utils/languages.ts` |
 | Which guides there are, in what order, and what they are called | `guides.ts` |
+| Who is on `/sponsors` and in the picture of it that the README shows | `GITHUB_TOKEN=… node scripts/sponsors.ts` asks GitHub, and writes `sponsors.json` and the pictures: only those who chose to be seen, and the amounts as they are on GitHub Sponsors. GitHub does it too before it builds the image. Whose page it is, is in `site.ts`. The houses are drawn in `app/utils/evening.ts` |
 | Who is on `/contributors` | `pnpm --filter @flawtrail/website contributors` asks GitHub, and writes `contributors.json` and the pictures. GitHub does it too before it builds the image. Which repositories count, and who is left out, is in `site.ts` |
 | What costs money, and how much | `app/utils/prices.ts` |
 | The finding on the front page | `app/demo/story.ts` |

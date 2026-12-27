@@ -1,0 +1,96 @@
+import { type Sponsor, calledOf } from "./sponsors.ts";
+
+// The shore at dusk, with a house for each sponsor we hope for: every sponsor lights a
+// window. On /sponsors, and with their faces under it as /sponsors.svg, which the README
+// shows. Made as text, because the server's routes can't use components.
+
+export const WIDE = 1200;
+export const HIGH = 420;
+/** Each house has this many. The first ones light a house each. */
+const WINDOWS = 3;
+const WALLS = ["#7c2b39", "#a5672b", "#6c2734", "#44506f", "#7c2b39", "#8a5a34", "#5a2733"];
+const LAMP = "#ffd089";
+
+const n = (x: number) => +x.toFixed(1);
+/** The same every time, so that a page is the same from the server and in the browser. */
+const odd = (i: number) => { const x = Math.sin(i * 127.1 + 3.7) * 4375.85; return x - Math.floor(x); };
+const words = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+const FIR = "M0 0h-1l-.3-5-8 1 5-6-4 1 5-7-4 1 5-7-3 1 4-7-2 1L0-38l2.9 11-2-1 4.3 8-3-1 4.4 7-3.6-1 5 6-3-1 4 6-8-1L1 0Z";
+const firs = (many: number, from: number, to: number, y: (x: number) => number, size: number, fill: string) =>
+  `<g fill="${fill}">${Array.from({ length: many }, (_, i) => {
+    const x = from + ((to - from) * (i + odd(i + many) * 0.8)) / many;
+    return `<path d="${FIR}" transform="translate(${n(x)} ${n(y(x))}) scale(${n(size * (0.7 + 0.6 * odd(i * 3 + 1)))})"/>`;
+  }).join("")}</g>`;
+
+const SHORE = 300;
+/** A house on the quay, `lit` of its windows with light in them, and the light on the water. */
+function house(i: number, of: number, lit: number) {
+  const step = Math.min(88, 600 / of);
+  const size = Math.min(1, step / 88) * (0.92 + 0.16 * odd(i + 4));
+  const x = WIDE / 2 + (i - (of - 1) / 2) * step;
+  const wall = WALLS[i % WALLS.length]!;
+  // Two by the water and one under the roof. A house with one light has it in a different place than the next.
+  const places = [[-17, -25], [7, -25], [-5, -47]] as const;
+  const order = [i % 2, 1 - (i % 2), 2];
+  const windows = order.map((place, w) => {
+    const [wx, wy] = places[place]!;
+    const on = w < lit;
+    return `<rect x="${wx}" y="${wy}" width="10" height="11" rx=".6" fill="${on ? LAMP : "#171a33"}" stroke="${on ? "#fff3da" : "#8f8fb0"}" stroke-width="1.1"/>${on ? `<path d="M${wx + 5} ${wy}v11M${wx} ${wy + 5.5}h10" stroke="#a8642a" stroke-width=".7"/>` : ""}`;
+  }).join("");
+  const glow = order.slice(0, lit).map((place) => `<circle cx="${places[place]![0] + 5}" cy="${places[place]![1] + 5.5}" r="26" fill="url(#lamp)"/>`).join("");
+  const onWater = order.slice(0, lit).map((place, w) => {
+    const wx = places[place]![0] + 5;
+    return Array.from({ length: 7 }, (_, r) => `<path d="M${n(wx - 5 + r * 0.55 + 2 * odd(i * 7 + r + w))} ${n(12 + r * 9 + w * 2)}h${n(11 - r * 1.1)}" opacity="${n(0.85 - r * 0.11)}"/>`).join("");
+  }).join("");
+  return `<g transform="translate(${n(x)} ${SHORE}) scale(${size.toFixed(2)})">
+<path d="M-22 0v9M-8 0v9M8 0v9M22 0v9" stroke="#0d1024" stroke-width="3"/><path d="M-30-2h60v4h-60z" fill="#1a1c35"/>
+<path d="M-25-2v-32L0-58l25 24v32z" fill="${wall}"/><path d="M-25-2v-32L0-58v56z" fill="#000" opacity=".16"/>
+<path d="M-30-32 0-62l30 30" fill="none" stroke="#1c1e39" stroke-width="6" stroke-linejoin="round"/><path d="M12-52v-12h6v18z" fill="#1c1e39"/>
+<path d="M-25-2v-31M25-2v-31" stroke="#d9d3e6" stroke-opacity=".5" stroke-width="1.6"/>${windows}${glow}
+<g stroke="${LAMP}" stroke-width="2.4" stroke-linecap="round">${onWater}</g></g>`;
+}
+
+/** What is inside the picture. `lit`: how many windows. */
+export function evening(houses: number, lit: number) {
+  const shown = Math.max(1, Math.min(houses, 12));
+  const light = Math.min(lit, shown * WINDOWS);
+  const stars = Array.from({ length: 70 }, (_, i) => `<circle cx="${n(odd(i) * WIDE)}" cy="${n(odd(i * 5 + 2) ** 1.3 * 128 + 6)}" r="${i % 9 ? n(0.6 + 0.5 * odd(i + 7)) : 1.5}" opacity="${n(0.35 + 0.6 * odd(i * 2))}"/>`).join("");
+  const waves = Array.from({ length: 46 }, (_, i) => `M${n(odd(i * 3) * WIDE)} ${n(SHORE + 16 + odd(i * 11) * 98)}h${n(16 + 46 * odd(i + 20))}`).join("");
+  return `<defs>
+<linearGradient id="dusk" x2="0" y2="1"><stop stop-color="#14163a"/><stop offset=".45" stop-color="#3a3478"/><stop offset=".78" stop-color="#a0608f"/><stop offset="1" stop-color="#f0a184"/></linearGradient>
+<linearGradient id="sea" x2="0" y2="1"><stop stop-color="#7d4f83"/><stop offset=".3" stop-color="#3a3370"/><stop offset="1" stop-color="#15173a"/></linearGradient>
+<radialGradient id="lamp"><stop stop-color="${LAMP}" stop-opacity=".6"/><stop offset="1" stop-color="${LAMP}" stop-opacity="0"/></radialGradient></defs>
+<path fill="url(#dusk)" d="M0 0h${WIDE}v${SHORE}H0z"/><g fill="#fff">${stars}</g>
+<path fill="#6d4a86" opacity=".75" d="m0 214 92-46 60 18 74-52 58 34 48-14 86 52 74-30 60 22 92-62 70 40 64-22 82 56 76-44 74 20 90-58 100 48v124H0Z"/>
+<path fill="#463a73" d="m0 196 70 22 88-46 96 60 84-16 92 36 118 4 130-6 96-34 74 14 92-62 84 44 72-26 104 52v72H0Z"/>
+<path fill="#2b2a59" d="m0 246 130 10 120 22 190 14h330l140-18 130-26 160-20v80H0Z"/>
+<path fill="url(#sea)" d="M0 ${SHORE}h${WIDE}v${HIGH - SHORE}H0z"/><path d="${waves}" stroke="#c98fa6" stroke-width="1.4" stroke-linecap="round" opacity=".32"/>
+<path fill="#1b1d3d" d="M0 268q150 6 250 26l70 8-60 10H0Zm${WIDE} -14q-170 14-280 40l-60 9 70 9h270Z"/><path fill="#1b1d3d" d="M300 296h600l24 6-24 4H300l-24-4z"/>
+${firs(24, 0, 250, (x) => 278 + x * 0.09, 1.25, "#121430")}${firs(26, 930, WIDE, (x) => 300 - (x - 930) * 0.1, 1.35, "#121430")}
+${Array.from({ length: shown }, (_, i) => house(i, shown, Math.floor(light / shown) + (i < light % shown ? 1 : 0))).join("\n")}`;
+}
+
+/** How it is said in words, for whoever doesn't see it. */
+export const eveningSays = (lit: number) => `Wooden houses by a fjord at dusk. ${lit ? `${lit} ${lit === 1 ? "window is" : "windows are"} lit, one for each sponsor.` : "No window is lit yet."}`;
+
+const FACE = 72, ROW = 118;
+/** A picture of its own, with who it is. `pictures`: their files as data addresses, by id. */
+export function eveningPicture(houses: number, sponsors: Sponsor[], pictures: Record<number, string>) {
+  const each = 150, perRow = 7;
+  const shown = sponsors.slice(0, perRow * 4);
+  const rows = Math.ceil(shown.length / perRow);
+  const high = HIGH + (rows ? rows * ROW + 28 : 0);
+  const faces = shown.map((s, i) => {
+    const inRow = Math.min(perRow, shown.length - Math.floor(i / perRow) * perRow);
+    const x = WIDE / 2 + ((i % perRow) - (inRow - 1) / 2) * each;
+    const y = HIGH + 24 + Math.floor(i / perRow) * ROW;
+    const round = s.organisation ? 14 : FACE / 2;
+    const name = calledOf(s);
+    return `<g transform="translate(${n(x)} ${y})"><clipPath id="c${s.id}"><rect x="${-FACE / 2}" width="${FACE}" height="${FACE}" rx="${round}"/></clipPath><rect x="${-FACE / 2}" width="${FACE}" height="${FACE}" rx="${round}" fill="#3a3478"/>${
+      pictures[s.id] ? `<image href="${pictures[s.id]}" x="${-FACE / 2}" width="${FACE}" height="${FACE}" clip-path="url(#c${s.id})" preserveAspectRatio="xMidYMid slice"/>` : `<text y="46" fill="#fff" font-size="28" font-weight="700">${words([...name][0]!.toUpperCase())}</text>`
+    }<text y="${FACE + 22}" fill="#dcd8f0" font-size="16">${words([...name].length > 17 ? `${[...name].slice(0, 16).join("")}…` : name)}</text></g>`;
+  }).join("");
+  const says = sponsors.length ? "Every sponsor lights a window" : "Every sponsor lights a window. The first is yours.";
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${WIDE} ${high}" width="${WIDE}" height="${high}" role="img" font-family="Manrope, Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" text-anchor="middle"><title>${words(eveningSays(sponsors.length))}</title><clipPath id="all"><rect width="${WIDE}" height="${high}" rx="24"/></clipPath><g clip-path="url(#all)"><path fill="#15173a" d="M0 ${HIGH - 1}h${WIDE}V${high}H0z"/>${evening(houses, sponsors.length)}<text x="${WIDE / 2}" y="82" fill="#fff" font-size="38" font-weight="800" letter-spacing="-1">${says}</text>${faces}</g></svg>`;
+}

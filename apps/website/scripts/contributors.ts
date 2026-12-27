@@ -1,7 +1,8 @@
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { type Contributor, type Contributors, type Part, type Work, workOf } from "../app/utils/contributors.ts";
 import { LEFT_OUT, REPOSITORIES } from "../site.ts";
+import { LOGIN, NoAnswer, ask, asked, fetchPictures, plainName, say } from "./github.ts";
 
 // Everybody who helped, for /contributors: asks GitHub who they are, and writes them to
 // contributors.json, with their pictures beside it in public/pictures/contributors. So the build
@@ -18,46 +19,12 @@ const PICTURES = new URL("../public/pictures/contributors/", import.meta.url);
 /** 100 in each. More of them only makes "helped with" more complete, and every one is a request. */
 const PAGES = 10;
 
-/** No network, no more requests this hour, or something is wrong at GitHub. */
-export class NoAnswer extends Error {}
-
 interface Account { id: number; node_id: string; login: string; type: string }
 type Repository = { name: string; parts: Partial<Record<Part, string[]>> };
 type Found = Pick<Contributor, "id" | "login"> & { node?: string; work: Work };
 
-/** A login ends up in an address, so it is one that GitHub would give. */
-const LOGIN = /^[a-z\d][a-z\d_-]{0,38}$/i;
 export const isPerson = (a: Partial<Account> | null | undefined): a is Account =>
   !!a && Number.isSafeInteger(a.id) && a.id! > 0 && a.type === "User" && LOGIN.test(a.login ?? "") && !LEFT_OUT.includes(a.login!.toLowerCase());
-
-/** A name as somebody wrote it, on one line. Nothing if it is an email address. */
-export function plainName(name: unknown) {
-  if (typeof name !== "string" || /\S@\S/.test(name)) return undefined;
-  const plain = name.replaceAll(/\s+/g, " ").replaceAll(/[\p{Cc}\u200e\u200f\u202a-\u202e\u2066-\u2069]/gu, "").trim();
-  return [...plain].slice(0, 60).join("") || undefined;
-}
-
-let asked = 0;
-/** Nothing if this isn't ours to read. */
-async function ask<T>(path: string, body?: object): Promise<T | undefined> {
-  asked++;
-  const token = process.env.GITHUB_TOKEN;
-  try {
-    const res = await fetch(`https://api.github.com${path}`, {
-      method: body ? "POST" : "GET",
-      headers: { accept: "application/vnd.github+json", "x-github-api-version": "2022-11-28", "user-agent": "website-build", ...(token && { authorization: `Bearer ${token}` }) },
-      body: body && JSON.stringify(body),
-      signal: AbortSignal.timeout(20_000),
-    });
-    if (res.status === 204) return [] as T;
-    if (res.ok) return (await res.json()) as T;
-    const spent = res.headers.get("x-ratelimit-remaining") === "0" || res.headers.has("retry-after");
-    if ([401, 403, 404, 410, 451].includes(res.status) && !spent) return undefined;
-    throw new NoAnswer(spent ? "no more requests for now" : `it said ${res.status}`);
-  } catch (e) {
-    throw e instanceof NoAnswer ? e : new NoAnswer((e as Error).message);
-  }
-}
 
 /** One page after the other, for as long as somebody wants more. */
 async function* pages<T>(path: string) {
@@ -148,38 +115,11 @@ export async function readPeople(repositories: Repository[], before: Contributor
   return people;
 }
 
-/** What kind of picture it is, by how it starts, whatever it is called. */
-export function kindOf(file: Buffer) {
-  if (file.subarray(0, 4).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47]))) return "png";
-  if (file.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]))) return "jpg";
-  if (file.toString("latin1", 0, 4) === "RIFF" && file.toString("latin1", 8, 12) === "WEBP") return "webp";
-}
-
-/** Without a new picture, somebody keeps the old one. Without any, the page shows their initials. */
-async function fetchPicture(person: Contributor) {
-  try {
-    const res = await fetch(`https://avatars.githubusercontent.com/u/${person.id}?v=4&s=128`, { signal: AbortSignal.timeout(10_000) });
-    const file = Buffer.from(await res.arrayBuffer());
-    const kind = kindOf(file);
-    if (!res.ok || !kind || file.length > 100_000) throw new Error("not a picture");
-    person.picture = `${person.id}.${kind}`;
-    writeFileSync(new URL(person.picture, PICTURES), file);
-  } catch {
-    if (person.picture && !existsSync(new URL(person.picture, PICTURES))) delete person.picture;
-  }
-}
-
-/** Where GitHub Actions shows it beside the build, it is seen. */
-const say = (text: string) => console.warn(process.env.GITHUB_ACTIONS ? `::warning::${text}` : text);
-
 if (import.meta.main) {
   const before = JSON.parse(readFileSync(FILE, "utf8")) as Contributors;
   try {
     const people = await readPeople(REPOSITORIES, before.people);
-    mkdirSync(PICTURES, { recursive: true });
-    const waiting = [...people];
-    await Promise.all(Array.from({ length: 8 }, async () => { for (let p = waiting.shift(); p; p = waiting.shift()) await fetchPicture(p); }));
-    for (const f of readdirSync(PICTURES)) if (!people.some((p) => p.picture === f)) rmSync(new URL(f, PICTURES));
+    await fetchPictures(people, PICTURES);
     const now: Contributors = { read: new Date().toISOString().slice(0, 10), people: people.map(({ id, login, name, picture, work }) => ({ id, login, name, picture, work })) };
     writeFileSync(FILE, `${JSON.stringify(now, null, 2)}\n`);
     console.log(`${people.length} ${people.length === 1 ? "person" : "people"} in ${fileURLToPath(FILE)}, after ${asked} questions to GitHub.`);

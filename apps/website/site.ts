@@ -44,8 +44,11 @@ export const REPOSITORIES = [
   { name: "flawtrail/plugins", parts: { plugins: ["plugins"], themes: ["themes"] } },
 ];
 
-/** Who isn't on that page: tools that GitHub takes for people, and people who asked us to take them off. */
+/** Who isn't on that page or /sponsors: tools that GitHub takes for people, and people who asked us to take them off. */
 export const LEFT_OUT = ["actions-user", "claude", "cursoragent", "dependabot", "github-actions", "renovate", "renovate-bot", "web-flow"];
+
+/** Whose page on GitHub Sponsors pays for the work. For /sponsors, by scripts/sponsors.ts. */
+export const SPONSORING = { login: "BobTheShoplifter", url: "https://github.com/sponsors/BobTheShoplifter" };
 
 /** Where releases put the images and the chart. Names are in small letters there. */
 export const IMAGES = SITE.repository.toLowerCase().replace(/^https:\/\/[^/]+/, "ghcr.io");

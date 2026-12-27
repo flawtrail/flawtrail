@@ -34,6 +34,7 @@ const FOOTER = computed(() => [
     links: [
       { to: at("/about"), label: say("Who makes it", "Hvem lager det") },
       { to: "/contributors", label: say("Contributors", "Bidragsytere") },
+      { to: "/sponsors", label: say("Sponsors", "Sponsorer") },
       { to: SITE.repository, label: say("Source code", "Kildekode") },
       { to: "/changelog", label: say("Changelog", "Endringer") },
       { to: "/docs/contributing", label: say("Take part", "Bli med") },

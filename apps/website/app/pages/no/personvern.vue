@@ -37,6 +37,7 @@ usePage({
 
     <h2 id="bidrag">Når du hjelper oss</h2>
     <p>For å takke alle ved navn viser <NuxtLink to="/contributors">en egen side</NuxtLink> hvem som har sendt oss en endring, eller meldt fra om en feil som ble rettet: navnet ditt, brukernavnet og bildet ditt på GitHub, og hvor mye du har gjort. Alt det er åpent på GitHub, og det å takke deg er vår berettigede interesse. Vi har en egen kopi, så den som leser siden, spør ikke GitHub om noe, og vi kopierer ikke e-postadressen din.</p>
+    <p>Er du <NuxtLink to="/sponsors">sponsor</NuxtLink> på GitHub og har valgt å være synlig der, står navnet, brukernavnet og bildet ditt på den siden også, og på bildet av den som vises sammen med koden på GitHub. GitHub tar seg av betalingen, og vi ser aldri kortet ditt. Gjør sponsingen privat på GitHub, så er du borte begge steder neste gang nettstedet blir laget.</p>
     <p>Vil du helst ikke stå der, så skriv til <a :href="writeTo('Bidragsytere')">{{ SITE.mail }}</a>, så tar vi deg bort.</p>
 
     <h2 id="e-post">Når du skriver til oss</h2>

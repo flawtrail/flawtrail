@@ -13,6 +13,7 @@ const HELP = [
   { title: "Improve a guide", text: "Did a guide leave you with a question? Write the answer into it for the next reader. Every guide has a link at the end to change it.", link: "All guides", to: "/docs" },
   { title: "Share a report theme", text: "Made a report look good? The app takes your company out of the theme and saves a file that others can use.", link: "How to share a theme", to: "/docs/themes#share-a-theme" },
   { title: "Write a plugin", text: "For the scanner or the ticket system that isn't there yet. It is a little TypeScript, and an example to start from.", link: "The guide to writing plugins", to: "/docs/plugin-development" },
+  { title: "Pay for the time", text: "From $2 a month on GitHub. It buys the evenings that the rest is made in.", link: "How sponsoring works", to: "/sponsors" },
   { title: "Change the app", text: "Just send a small fix. If it is something new, open an issue first, so that you don't build what doesn't fit.", link: "Get the source running", to: "/docs/contributing#get-it-running" },
 ];
 

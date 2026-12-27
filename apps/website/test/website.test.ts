@@ -19,9 +19,13 @@ import { DOES, WHEN, wishOf } from "../app/utils/plugin-wish";
 import { search, type Section } from "../app/utils/search";
 import { PLUGIN_IDS, functionOf, linkFrom } from "../content";
 import { CHANGELOG, GUIDES, pathOf } from "../guides";
-import { NoAnswer, addUp, isPerson, kindOf, plainName, readPeople } from "../scripts/contributors";
+import { eveningPicture, eveningSays } from "../app/utils/evening";
+import type { Sponsor, Sponsors } from "../app/utils/sponsors";
+import { addUp, isPerson, readPeople } from "../scripts/contributors";
+import { NoAnswer, kindOf, plainName } from "../scripts/github";
+import { readSponsors } from "../scripts/sponsors";
 import { securityTxt } from "../server/utils/security-txt";
-import { CHART, COMPANY, HELPERS, LEFT_OUT, REPOSITORIES, SITE } from "../site";
+import { CHART, COMPANY, HELPERS, LEFT_OUT, REPOSITORIES, SITE, SPONSORING } from "../site";
 
 // What the website says about the product, held against the product.
 const here = (path: string) => fileURLToPath(new URL(`../${path}`, import.meta.url));
@@ -339,5 +343,60 @@ describe("everybody who helped", () => {
         expect(existsSync(here(`public/pictures/contributors/${p.picture}`)), p.picture).toBe(true);
       }
     }
+  });
+});
+
+describe("everybody who sponsors", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const before: Sponsors = { read: "2026-12-01", goal: 7, levels: [{ dollars: 2, says: "A coffee" }], sponsors: [{ id: 1, login: "kari", picture: "1.png" }] };
+  const says = (user: unknown) => {
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", async (_url: string, init: { body: string }) => (asked.push(init.body), Response.json({ data: { user } })));
+    return asked;
+  };
+  const by = (sponsorEntity: unknown) => ({ sponsorEntity });
+
+  it("are those who chose to be seen, with what GitHub says it costs", async () => {
+    const asked = says({
+      sponsorsListing: { activeGoal: { kind: "TOTAL_SPONSORS_COUNT", targetValue: 9 }, tiers: { nodes: [{ description: "- Your **logo**\n- A badge!\n- Thanks", monthlyPriceInDollars: 25, isOneTime: false }, { description: null, monthlyPriceInDollars: 5, isOneTime: true }, null] } },
+      sponsorshipsAsMaintainer: { nodes: [by({ __typename: "User", databaseId: 1, login: "kari", name: "Kari Nordmann" }), by({ __typename: "Organization", databaseId: 2, login: "fernlight", name: "fernlight" }), by(null), null, by({ databaseId: 3, login: "../../x" }), by({ databaseId: "4", login: "ola" }), by({ databaseId: 5, login: LEFT_OUT[0] })] },
+    });
+    expect(await readSponsors("somebody", before)).toEqual({
+      goal: 9,
+      levels: [{ dollars: 25, says: "Your logo. A badge! Thanks" }, { dollars: 5, once: true, says: "" }],
+      sponsors: [{ id: 1, login: "kari", name: "Kari Nordmann", picture: "1.png" }, { id: 2, login: "fernlight", organisation: true }],
+    });
+    expect(asked).toHaveLength(1);
+    expect(asked[0]).toContain("includePrivate: false");
+  });
+
+  it("stay as they are when GitHub doesn't say", async () => {
+    for (const user of [null, {}, { sponsorshipsAsMaintainer: null }]) {
+      says(user);
+      await expect(readSponsors("somebody", before)).rejects.toThrow(NoAnswer);
+    }
+    // Nobody any more is an answer too.
+    says({ sponsorsListing: null, sponsorshipsAsMaintainer: { nodes: [] } });
+    expect(await readSponsors("somebody", before)).toEqual({ goal: 7, levels: before.levels, sponsors: [] });
+  });
+
+  it("light a window each, in a picture that needs nothing from elsewhere", () => {
+    const some = (n: number): Sponsor[] => Array.from({ length: n }, (_, i) => ({ id: i + 1, login: `person-${i}` }));
+    const lit = (svg: string) => svg.split('fill="url(#lamp)"').length - 1;
+    for (const [houses, sponsors, windows] of [[7, 0, 0], [7, 1, 1], [7, 7, 7], [7, 12, 12], [7, 200, 21], [500, 3, 3]] as const) expect(lit(eveningPicture(houses, some(sponsors), {})), `${houses}, ${sponsors}`).toBe(windows);
+    expect([0, 1, 2].map((n) => eveningSays(n).split(". ")[1])).toEqual(["No window is lit yet.", "1 window is lit, one for each sponsor.", "2 windows are lit, one for each sponsor."]);
+    const svg = eveningPicture(7, [{ id: 1, login: "a", name: `<script>alert("1")</script>` }, { id: 2, login: "b" }], { 2: "data:image/png;base64,AAAA" });
+    expect(svg).not.toMatch(/<script|(?:href|src)="(?!data:image\/png)|NaN|undefined/);
+    expect(eveningPicture(7, some(9), {})).toBe(eveningPicture(7, some(9), {}));
+  });
+
+  it("have a list that fits the page, and the same address everywhere", () => {
+    const { read, goal, levels, sponsors } = JSON.parse(text("sponsors.json")) as Sponsors;
+    expect(read).toMatch(/^\d{4}-\d\d-\d\d$/);
+    expect(goal).toBeGreaterThan(0);
+    expect(levels.map((l) => l.dollars)).toEqual(levels.map((l) => l.dollars).toSorted((a, b) => a - b));
+    for (const s of sponsors) if (s.picture) expect(existsSync(here(`public/pictures/sponsors/${s.picture}`)), s.picture).toBe(true);
+    expect(SPONSORING.url).toBe(`https://github.com/sponsors/${SPONSORING.login}`);
+    expect(text("../../.github/FUNDING.yml")).toContain(SPONSORING.login);
   });
 });

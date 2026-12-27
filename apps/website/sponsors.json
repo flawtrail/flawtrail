@@ -1,0 +1,19 @@
+{
+  "read": "2026-12-27",
+  "goal": 7,
+  "levels": [
+    {
+      "dollars": 2,
+      "says": "One energy drink for Bob, straight into the next fix. Thank you!"
+    },
+    {
+      "dollars": 5,
+      "says": "Get a Sponsor badge on your profile"
+    },
+    {
+      "dollars": 25,
+      "says": "Logo or name goes in my project README"
+    }
+  ],
+  "sponsors": []
+}

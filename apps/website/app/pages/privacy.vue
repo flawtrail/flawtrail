@@ -36,6 +36,7 @@ usePage({
 
     <h2 id="contributors">When you help us</h2>
     <p>To thank everybody by name, <NuxtLink to="/contributors">a page</NuxtLink> shows who sent us a change or a bug report that led to a fix: your name, your login and your picture on GitHub, and how much you did. All of that is public on GitHub, and thanking you is our legitimate interest. We keep a copy of it, so whoever reads the page asks GitHub for nothing, and we don't copy your email address.</p>
+    <p>If you <NuxtLink to="/sponsors">sponsor the work</NuxtLink> on GitHub and chose there to be seen, your name, your login and your picture are on that page too, and in the picture of it that the code on GitHub shows. GitHub handles the payment, and we never see your card. Make the sponsorship private on GitHub, and you are gone from both the next time this website is made.</p>
     <p>If you would rather not be there, write to <a :href="writeTo('Contributors')">{{ SITE.mail }}</a>, and we take you off.</p>
 
     <h2 id="mail">When you write to us</h2>

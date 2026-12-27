@@ -5,7 +5,10 @@ For whoever owns the repository. A release is a tag; GitHub does the rest.
 1. In `CHANGELOG.md`, rename *Unreleased* to the version, such as `## 0.2.0`.
    Say what people have to do when they update, if anything.
 2. Set the same version in `apps/web/package.json`, if it isn't there yet.
-3. Commit, wait for the checks, then:
+3. Commit and push. Run every check on that commit, with the browser tests that a push leaves out:
+   *Actions → Checks → Run workflow*, or `gh workflow run checks.yml --ref main -f browser=true`.
+   A tag is public at once, so find out before.
+4. When all of it is green, and nothing was pushed since:
 
 ```sh
 git tag v0.2.0
@@ -24,9 +27,8 @@ git push origin v0.2.0
   and a backup there (`published.yml`, which also runs by hand for any version),
 - makes a **draft** release with the changelog and `compose.yaml`.
 
-`website.yml` makes the image of flawtrail.com beside it, with the guides of that version.
-
-Sign in to an installation of it once, and look at a report. Then publish the draft.
+Sign in to an installation of it once, and look at a report. Then publish the draft. That also puts
+the guides of that version on flawtrail.com.
 `Chart.yaml` stays at 0.0.0 in the repository: only the published chart has a version.
 
 A version with something after it, such as `v0.3.0-beta.1`, is marked as a
@@ -34,6 +36,12 @@ trial and doesn't become `latest`.
 
 Every Monday, `holes.yml` looks for new holes in the packages and the images as they are on `main`.
 When it fails, fix what it names and release a new version.
+
+## Change the website
+
+It doesn't wait for a release. What changes in `apps/website` is on flawtrail.com some minutes after
+it is on `main`, with the guides of the newest version. A guide that should be there before the next
+release goes out by hand: *Actions → Website → Run workflow* takes everything as it is on `main`.
 
 ## Publish a new version of a plugin
 

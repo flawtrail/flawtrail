@@ -127,9 +127,12 @@ export default defineNuxtConfig({
   routeRules: { "/**": { prerender: true, headers: HEADERS }, "/mcp/**": { prerender: false } },
   nitro: {
     // `pnpm build` makes the pages and the server. Only the server answers /mcp.
-    prerender: { crawlLinks: true, failOnError: true, routes: ["/", "/404.html", "/robots.txt", "/.well-known/security.txt", "/.well-known/agent-skills/index.json", "/docs/search.json", ...PLUGIN_IDS.map((id) => `/plugins/${id}/icon.svg`)] },
+    prerender: { crawlLinks: true, failOnError: true, routes: ["/", "/404.html", "/robots.txt", "/.well-known/security.txt", "/.well-known/agent-skills/index.json", "/docs/search.json", "/sponsors.svg", ...PLUGIN_IDS.map((id) => `/plugins/${id}/icon.svg`)] },
     compressPublicAssets: { gzip: true, brotli: true },
-    serverAssets: [{ baseName: "plugins", dir: here("../../plugins"), pattern: "*/icon.svg" }],
+    serverAssets: [
+      { baseName: "plugins", dir: here("../../plugins"), pattern: "*/icon.svg" },
+      { baseName: "sponsors", dir: here("./public/pictures/sponsors") },
+    ],
     publicAssets: [
       // The mark of the app.
       { baseURL: "/", dir: here("../web/public"), maxAge: 86_400 },
