@@ -17,6 +17,7 @@ findings.
 - [Bring your findings](docs/IMPORTING.md) from SysReptor or Ghostwriter, or
   [connect an AI agent](docs/AGENTS.md) or [your terminal](docs/COMMAND-LINE.md)
 - The same guides, with a search, are on [flawtrail.com](https://flawtrail.com/docs)
+- Glad it exists? [Light a window](#sponsors)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/finding-dark.png">
@@ -49,8 +50,8 @@ page:
   Nmap, Qualys, OpenVAS and others, or any CSV file. Everything they produce lands in
   **triage**, where a person accepts, merges or dismisses it, and what they do is in
   the audit log. An MCP tool such as Claude Code connects by signing in, and there
-  is a plugin for it with skills for testing, bug bounties and writing plugins
-  ([guide](docs/AGENTS.md)).
+  is a plugin for it with skills for testing, bug bounties, writing plugins and
+  making report themes, also from your Word template ([guide](docs/AGENTS.md)).
 - **Your terminal and your own code:** with `flawtrail run --` in front of a command it is
   in the activity log. The tool also hands in findings and scans, and there are libraries for
   Python and Go ([guide](docs/COMMAND-LINE.md)).
@@ -93,6 +94,16 @@ providers are configuration. Nothing company-specific lives in code.
 | The report, composed from the findings that passed QA | What a system owner sees |
 |---|---|
 | ![The report workspace: sections on the left, the printed page on the right](docs/images/report.png) | ![A system owner's home: open findings for their systems with deadlines](docs/images/owner.png) |
+
+## Sponsors
+
+Flawtrail is free, with nothing held back for those who pay. It is made in the evenings, and
+sponsors pay for more of them. Every sponsor lights a window:
+
+<a href="https://flawtrail.com/sponsors"><img src="https://flawtrail.com/sponsors.svg" alt="The sponsors of Flawtrail, above them houses by a fjord with a lit window for each one"></a>
+
+[Sponsor on GitHub](https://github.com/sponsors/BobTheShoplifter) from $2 a month, or
+[see who does](https://flawtrail.com/sponsors).
 
 ## Who does what
 
