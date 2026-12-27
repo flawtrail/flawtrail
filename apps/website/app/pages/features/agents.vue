@@ -62,7 +62,7 @@ usePage({
       <div>
         <h2 id="mcp" class="site-h2">Your AI tool signs in like you do</h2>
         <p class="mt-4 text-body text-ink-2">Give any tool that speaks MCP the address of your {{ SITE.name }}. Your browser opens, you sign in as always, and you choose. There is no token to copy and none to lose.</p>
-        <p class="mt-3 text-body text-ink-2">Scripts and scanners get a token of their own instead, for MCP or the REST API.</p>
+        <p class="mt-3 text-body text-ink-2">Scripts and scanners get a token of their own instead, for MCP or the REST API. You tick what it may do, such as handing in findings, importing scans or making engagements, and which engagements it works in.</p>
         <p class="mt-4"><NuxtLink to="/docs/agents" class="site-link text-body">Connect an agent, step by step</NuxtLink></p>
       </div>
       <div>
