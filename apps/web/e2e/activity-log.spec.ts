@@ -163,7 +163,17 @@ test.describe("in the journal", () => {
     await ask("23:30", "America/New_York");
     await expect(dialog.getByRole("heading", { name: "Maybe" })).toBeVisible();
     await ask("14:10", "Nowhere/City");
-    await expect(dialog.getByRole("alert")).toContainText("Choose a time zone");
+    await expect(dialog.getByText("Choose a time zone")).toBeVisible();
+    // The list finds a city by its name, and only the list closes with Escape.
+    const zone = dialog.getByRole("combobox", { name: "Time zone" });
+    await zone.fill("new y");
+    await page.getByRole("option", { name: "America/New_York" }).click();
+    await expect(zone).toHaveValue("America/New_York");
+    await zone.click();
+    await expect(page.getByRole("option").first()).toBeVisible();
+    await zone.press("Escape");
+    await expect(page.getByRole("option")).toHaveCount(0);
+    await expect(dialog).toBeVisible();
     await expectNoHorizontalOverflow(page);
   });
 

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { LOG_TAGS_MAX, LOG_TAG_LENGTH, LOG_TEXT, cleanEntry, secretsIn, timeIn, type LogHolding, type LogTexts } from "@flawtrail/core";
-import { Button, DatePicker, ErrorText, Kbd, Notice, Select, TextArea, TextButton, TextField, TimeField } from "@flawtrail/ui";
+import { Button, DatePicker, ErrorText, Kbd, Notice, Select, SuggestField, TextArea, TextButton, TextField, TimeField } from "@flawtrail/ui";
 
 // One entry of the activity log, written by hand. Where somebody works from and
 // against is the same for hours, so a new entry begins with what the last one had.
@@ -111,17 +111,17 @@ defineExpose({ focus: () => tool.value?.focus() });
       </p>
     </div>
     <div class="grid gap-3 sm:grid-cols-2">
-      <TextField ref="tool" v-model="f.tool" label="Tool" :suggestions="known.tools" :maxlength="LOG_TEXT.tool" placeholder="nmap, Burp Repeater, phone call" autocomplete="off" />
-      <TextField v-model="f.target" label="Target" :suggestions="known.targets" :maxlength="LOG_TEXT.target" placeholder="Host, address, network or link" autocomplete="off" />
+      <SuggestField ref="tool" v-model="f.tool" label="Tool" :suggestions="known.tools" :maxlength="LOG_TEXT.tool" placeholder="nmap, Burp Repeater, phone call" />
+      <SuggestField v-model="f.target" label="Target" :suggestions="known.targets" :maxlength="LOG_TEXT.target" placeholder="Host, address, network or link" />
     </div>
     <TextArea ref="command" v-model="f.command" label="Command or request" :rows="1" mono autosize />
     <div class="grid gap-3 sm:grid-cols-2">
-      <TextField v-model="f.source" label="From address" :suggestions="known.sources" :maxlength="LOG_TEXT.source" placeholder="As the target sees it" autocomplete="off" />
+      <SuggestField v-model="f.source" label="From address" :suggestions="known.sources" :maxlength="LOG_TEXT.source" placeholder="As the target sees it" />
       <TextField v-model="f.outcome" label="What came of it" :maxlength="LOG_TEXT.outcome" autocomplete="off" />
     </div>
     <template v-if="more">
       <div class="grid gap-3 sm:grid-cols-2">
-        <TextField v-model="f.account" label="Account used" :suggestions="known.accounts" :maxlength="LOG_TEXT.account" placeholder="Its name, not its password" autocomplete="off" />
+        <SuggestField v-model="f.account" label="Account used" :suggestions="known.accounts" :maxlength="LOG_TEXT.account" placeholder="Its name, not its password" />
         <TextField v-model="tags" label="Tags" placeholder="recon, web" autocomplete="off" />
       </div>
       <TextArea v-model="f.description" label="What it was for" :rows="1" autosize />

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { LOG_FILE_CHARS, LOG_FILE_MAX, isZone, readLogFile } from "@flawtrail/core";
-import { Button, Dialog, ErrorText, Icon, Notice, Switch, TextButton, TextField } from "@flawtrail/ui";
+import { Button, Dialog, ErrorText, Icon, Notice, SuggestField, Switch, TextButton } from "@flawtrail/ui";
 import type { InternalApi } from "nitropack/types";
 
 // A log that was kept elsewhere, as CSV. It is read here first, so that people see
@@ -99,7 +99,7 @@ async function takeBack(i: Earlier) {
       </label>
 
       <template v-if="file">
-        <TextField v-model="zone" label="Time zone" :suggestions="zones" autocomplete="off" help="For times in the file that don't say theirs." :error="zoneOk ? null : 'Choose a time zone from the list, such as Europe/Oslo.'" />
+        <SuggestField v-model="zone" label="Time zone" :suggestions="zones" help="For times in the file that don't say theirs." :error="zoneOk ? null : 'Choose a time zone from the list, such as Europe/Oslo.'" />
         <div v-if="file.rows.length" class="text-sm">
           <p class="font-medium text-ink">{{ plural(file.rows.length, "entry", "entries") }}, {{ span }}</p>
           <p class="mt-1 text-ink-2">{{ file.columns.map((c) => (c.field === c.from ? c.field : `${c.field} from “${c.from}”`)).join(", ") }}.</p>

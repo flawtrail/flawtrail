@@ -54,6 +54,16 @@ export const TimeField = show(
   () => ({ start: ref("14:05") }),
 );
 
+/** Offers what was written before, and takes anything else as well. Clicking it shows the whole list. */
+export const SuggestField = show(
+  `<div class="grid max-w-md gap-5">
+    <SuggestField v-model="tool" label="Tool" :suggestions="tools" placeholder="nmap, Burp Repeater, phone call" />
+    <SuggestField label="Time zone" model-value="Europe/Osol" :suggestions="['Europe/Oslo', 'Europe/London']" error="There is no such time zone." />
+    <SuggestField label="Target" model-value="portal.nordlys.example" :suggestions="[]" disabled />
+  </div>`,
+  () => ({ tool: ref(""), tools: ["nmap", "Burp Repeater", "Nuclei", "curl", "testssl.sh"] }),
+);
+
 export const TextArea = show(
   `<div class="grid max-w-md gap-5">
     <TextArea v-model="text" label="Summary" help="Two or three sentences for the system owner." />
