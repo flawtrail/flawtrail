@@ -4,7 +4,10 @@ What changes for people who use or run Flawtrail. Versions follow
 [semantic versioning](https://semver.org); until 1.0, a new minor version can
 need something from you, and says so here.
 
-## Unreleased
+## 0.1.0-beta.14
+
+Reports hold hundreds of screenshots, and you decide what each token may do. Take the new `compose.yaml`
+or chart when you update, not only the new images: the PDF browser gets more time in it.
 
 Your tokens keep working and can do what they could. If you have a script that makes tokens through the
 API of the app, see the last point under *Agents and tokens*.
