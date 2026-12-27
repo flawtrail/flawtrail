@@ -11,7 +11,7 @@ export async function usePlugins() {
   const kind = (category: string) => KINDS[category] ?? "For developers";
   return computed(() =>
     kinds
-      .map((title) => ({ title, links: (data.value ?? []).filter((p) => kind(p.category) === title).map((p) => ({ label: p.name, to: p.path, says: p.says, icon: p.icon })) }))
+      .map((title) => ({ title, links: (data.value ?? []).filter((p) => kind(p.category) === title).map((p) => ({ id: p.path.slice("/plugins/".length), label: p.name, to: p.path, says: p.says, icon: p.icon })) }))
       .filter((g) => g.links.length),
   );
 }

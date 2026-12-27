@@ -1,17 +1,21 @@
 import { existsSync, globSync, readFileSync, statSync } from "node:fs";
 import { posix } from "node:path";
 import { fileURLToPath } from "node:url";
-import { THEME_PRESETS, scoreCvss } from "@flawtrail/core";
+import { THEME_PRESETS, answerFrom, scoreCvss } from "@flawtrail/core";
+import { ALL_PLUGIN_PERMISSIONS } from "@flawtrail/plugin-kit/permissions";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { askLog } from "../app/demo/log";
+import { HOME_EN, HOME_NO } from "../app/texts/home";
 import { AI_TOOLS } from "../app/utils/ai-tools";
 import { type Contributor, type Contributors, saysOf } from "../app/utils/contributors";
 import { IN_NORWEGIAN, isNorwegian, twinOf } from "../app/utils/languages";
 import { DOCS_MCP, askAgent, pageToCopy } from "../app/utils/page-copy";
 import { OWN_SHEETS, PAPER_THEMES, SHEETS } from "../app/utils/paper";
 import { inkOn, mixed, squares, stripes } from "../app/utils/cover-ideas";
+import { asksOf } from "../app/utils/plugin-asks";
 import { DOES, WHEN, wishOf } from "../app/utils/plugin-wish";
 import { search, type Section } from "../app/utils/search";
-import { PLUGIN_IDS, linkFrom } from "../content";
+import { PLUGIN_IDS, functionOf, linkFrom } from "../content";
 import { CHANGELOG, GUIDES, pathOf } from "../guides";
 import { NoAnswer, addUp, isPerson, kindOf, plainName, readPeople } from "../scripts/contributors";
 import { securityTxt } from "../server/utils/security-txt";
@@ -126,13 +130,52 @@ describe("the website", () => {
   });
 
   it("has every picture it shows", () => {
-    for (const t of PAPER_THEMES) for (const s of SHEETS) expect(existsSync(here(`public/pictures/paper-${t.key}-${s.key}.webp`)), `${t.key} ${s.key}`).toBe(true);
+    for (const t of PAPER_THEMES) for (const s of [...SHEETS.map((s) => s.key), "thumb"]) expect(existsSync(here(`public/pictures/paper-${t.key}-${s}.webp`)), `${t.key} ${s}`).toBe(true);
     for (const s of OWN_SHEETS) expect(existsSync(here(`public/pictures/paper-${s.of}-${s.key}.webp`)), `${s.of} ${s.key}`).toBe(true);
-    for (const f of globSync("app/**/*.vue", { cwd: here("") }))
-      for (const [, name] of text(f).matchAll(/<AppPicture[^>]*\bname="([\w-]+)"/g)) for (const look of ["light", "dark"]) expect(existsSync(here(`public/pictures/${name}-${look}.webp`)), `${name} ${look}`).toBe(true);
+    // In a template, or beside its words in what a page or a text says.
+    for (const f of globSync("app/**/*.{vue,ts}", { cwd: here("") }))
+      for (const [, tag, listed] of text(f).matchAll(/<(?:Lazy)?AppPicture[^>]*\bname="([\w-]+)"|\{ name: "([\w-]+)", alt:/g))
+        for (const look of ["light", "dark"]) expect(existsSync(here(`public/pictures/${tag ?? listed}-${look}.webp`)), `${f}: ${tag ?? listed} ${look}`).toBe(true);
+    for (const name of Object.keys(HOME_EN.plugins.seen).map((id) => (id === "bounty" ? "hunting" : id))) for (const look of ["light", "dark"]) expect(existsSync(here(`public/pictures/${name}-${look}.webp`)), `${name} ${look}`).toBe(true);
     // A film that takes longer to fetch than to watch helps nobody.
     expect(statSync(here("public/film/film.mp4")).size).toBeLessThan(8 * 1024 * 1024);
     for (const f of ["public/film/film.webp", "public/social.png"]) expect(existsSync(here(f)), f).toBe(true);
+  });
+
+  // A picture that ends with -nb is the same screen in Norwegian.
+  it("shows in both languages the same questions, pictures and plugins", () => {
+    const shown = (t: typeof HOME_EN) => [t.around.asked.map((a) => [a.picture.name.replace(/-nb$/, ""), a.more.to]), Object.keys(t.plugins.seen), t.plugins.tools.links.map((l) => l.to)];
+    expect(shown(HOME_NO)).toEqual(shown(HOME_EN));
+  });
+
+  it("answers whether it was you as the app does", () => {
+    const from = (matching: number | null, during: number, open = 0) => answerFrom({ during, matching, open, minutes: 15 });
+    for (const a of [from(1, 1), from(0, 1), from(null, 1), from(0, 0, 1), from(0, 0)]) expect(HOME_EN.log.answers[a.verdict].title).toBe(a.title);
+    // One clock is an hour ahead of the other, and that is a different answer.
+    expect(askLog("08:47", "oslo")).toMatchObject({ verdict: "yes", here: "08:47" });
+    expect(askLog("08:47", "utc")).toMatchObject({ verdict: "other", here: "09:47" });
+    expect(askLog("07:47", "utc")?.about.map((e) => e.tool)).toEqual(["Burp Repeater"]);
+    expect(askLog("17:30", "oslo")?.verdict).toBe("nothing");
+    // The last hour in UTC is the next day in Oslo.
+    expect(askLog("23:30", "utc")?.verdict).toBe("nothing");
+    for (const typed of ["", "8:47", "24:00", "soon"]) expect(askLog(typed, "oslo"), typed).toBeNull();
+  });
+
+  it("shows how a plugin is written with code that is in one", () => {
+    const { code, lines } = functionOf("plugins/example/src/server.ts", "send");
+    expect(readFileSync(here("../../plugins/example/src/server.ts"), "utf8").replaceAll("\r\n", "\n")).toContain(code);
+    expect(lines).toHaveLength(code.split("\n").length);
+    for (const part of Object.keys(HOME_EN.plugins.write.notes)) expect(code, part).toMatch(new RegExp(`flawtrail\\.(<[^>]+>)?${part}\\b`));
+    expect(() => functionOf("plugins/example/src/server.ts", "nowhere")).toThrow("has no function");
+  });
+
+  it("says in a few words what each plugin asks for", () => {
+    for (const p of ALL_PLUGIN_PERMISSIONS) {
+      const { reads, changes } = asksOf([p], []);
+      expect([!!reads, !!changes], p).toEqual([p.startsWith("read:"), p.startsWith("write:")]);
+    }
+    expect(asksOf(["read:findings", "read:drafts", "write:triage", "write:accept"], ["{site}", "{server}", "api.example.com"])).toEqual({ reads: "Findings, drafts", changes: "Triage", reaches: ["The address you give it", "api.example.com"] });
+    expect(asksOf([], [])).toEqual({ reads: "", changes: "", reaches: [] });
   });
 
   it("says who is behind it on every page, and where somebody finds the agreements", () => {

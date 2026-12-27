@@ -18,7 +18,7 @@ const DRAWN = [
     title: "See what has been fixed",
     text: [
       `In the ${SITE.name} theme the cover is our logo, and every finding is a dot on it. It is red when the finding is open, amber while somebody fixes it, and green when the fix has been tested.`,
-      "Print the report again after the retest and the cover has changed by itself. The page after it says how far each finding has come, and every finding ends with where it is now.",
+      "Print the report again after the retest and the cover has changed too. The page after it says how far each finding has come, and every finding ends with where it is now.",
     ],
     sheets: [
       { key: "retested", alt: "A cover with the logo as large as the page: its dot is green with a tick, two smaller dots on it are amber and one is grey" },
@@ -75,8 +75,8 @@ usePage({
     <section class="border-y border-line bg-panel" aria-labelledby="looks">
       <div class="site-wide py-20 lg:py-28">
         <PaperThemes first="assurance">
-          <h2 id="looks" class="site-h2">One report, eight ways to print it</h2>
-          <p class="mt-4 max-w-[52ch] text-body text-ink-2">These themes come along. The text is the same in all of them, so you can change your mind the day before you deliver.</p>
+          <h2 id="looks" class="site-h2">One report, in the look you choose</h2>
+          <p class="mt-4 max-w-[52ch] text-body text-ink-2">These themes come along. The text is the same in all of them, so you can change your mind the day before you deliver. The words around it are in English or Norwegian, as you choose for each engagement.</p>
         </PaperThemes>
       </div>
     </section>
@@ -90,7 +90,7 @@ usePage({
         <p class="mt-6 text-body text-ink-2">Or leave it to us. We design one for you, from {{ euros(PRICES.template) }}, paid once.</p>
         <p class="mt-2"><NuxtLink to="/custom-report-template" class="site-link text-body">Custom report template</NuxtLink></p>
       </div>
-      <LazyAppPicture hydrate-never name="theme" focus="center top" alt="The theme designer: settings for company name and logo to the left, the report's cover to the right" />
+      <LazyAppPicture hydrate-never name="theme" alt="The theme designer: settings for company name and logo to the left, the report's cover to the right" />
     </section>
 
     <div class="border-y border-line bg-panel">
@@ -112,7 +112,7 @@ usePage({
     <section class="site-wide py-20 lg:py-28">
       <h2 class="site-h2">Not only a PDF</h2>
       <FeatureList class="mt-8" :items="ALSO" />
-      <p class="mt-8"><NuxtLink to="/docs/markdown-findings" class="site-link text-body">Findings as Markdown</NuxtLink></p>
+      <p class="mt-8 flex flex-wrap gap-x-8 gap-y-2"><NuxtLink to="/docs/markdown-findings" class="site-link text-body">Findings as Markdown</NuxtLink><NuxtLink to="/features/report-security" class="site-link text-body">A password on the PDF, or a link</NuxtLink></p>
     </section>
     <FeatureNext />
   </div>

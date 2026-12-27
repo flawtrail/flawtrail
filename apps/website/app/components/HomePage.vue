@@ -52,7 +52,7 @@ usePage({
       </div>
     </section>
 
-    <section class="site-wide" :aria-label="t.film">
+    <section class="site-wide">
       <LazyProductFilm hydrate-on-visible />
     </section>
 
@@ -65,6 +65,17 @@ usePage({
       <LazyFindingTrail hydrate-on-visible :t="t.trail" />
     </section>
 
+    <section class="site-wide pt-24 lg:pt-36" aria-labelledby="around">
+      <div class="flex flex-wrap items-end justify-between gap-x-12 gap-y-4">
+        <div>
+          <h2 id="around" class="site-h2">{{ t.around.title }}</h2>
+          <p class="mt-4 max-w-[58ch] text-body text-ink-2">{{ t.around.text }}</p>
+        </div>
+        <p><NuxtLink to="/features" class="site-link text-body">{{ t.around.link }}</NuxtLink></p>
+      </div>
+      <LazyAskedAround hydrate-on-visible class="mt-10" :asked="t.around.asked" :legend="t.around.title" />
+    </section>
+
     <section class="site-wide py-24 lg:py-36" aria-labelledby="report">
       <PaperThemes>
         <h2 id="report" class="site-h2">{{ t.report.title }}</h2>
@@ -72,21 +83,18 @@ usePage({
       </PaperThemes>
     </section>
 
-    <section class="border-y border-line bg-panel" aria-labelledby="sources">
-      <div class="site-wide grid gap-10 py-20 lg:grid-cols-[minmax(0,5fr)_minmax(0,8fr)] lg:gap-14 lg:py-28">
+    <section class="site-wide pb-24 lg:pb-36" aria-labelledby="log">
+      <div class="grid items-end gap-x-14 gap-y-4 lg:grid-cols-[minmax(0,6fr)_minmax(0,7fr)]">
+        <h2 id="log" class="site-h1">{{ t.log.title }}</h2>
         <div>
-          <h2 id="sources" class="site-h2">{{ t.sources.title }}</h2>
-          <p class="mt-4 max-w-[46ch] text-body text-ink-2">{{ t.sources.text }}</p>
-          <p class="mt-4"><NuxtLink to="/features" class="site-link text-body">{{ t.sources.link }}</NuxtLink></p>
+          <p class="max-w-[58ch] text-body text-ink-2">{{ t.log.text }}</p>
+          <p class="mt-3"><NuxtLink to="/features/activity-log" class="site-link text-body">{{ t.log.link }}</NuxtLink></p>
         </div>
-        <dl class="divide-y divide-line border-y border-line">
-          <div v-for="s in t.sources.from" :key="s.title" class="grid gap-x-8 gap-y-1 py-4 sm:grid-cols-[11rem_1fr]">
-            <dt class="text-body font-semibold text-ink">{{ s.title }}</dt>
-            <dd class="text-body text-ink-2">{{ s.text }}</dd>
-          </div>
-        </dl>
       </div>
+      <LazyWasThatYou hydrate-on-visible class="mt-12" :t="t.log" />
     </section>
+
+    <LazyHomePlugins hydrate-never :t="t.plugins" />
 
     <section class="site-wide py-20 lg:py-28" aria-labelledby="hosting">
       <h2 id="hosting" class="site-h2 max-w-[22ch]">{{ t.hosting.title }}</h2>
