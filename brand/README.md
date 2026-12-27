@@ -40,3 +40,16 @@ drawing or a size there, and run
 | Reddit | `reddit-banner.png` | 1920 × 384 |
 | Facebook page | `facebook-cover.png` | 1640 × 624 |
 | A post, square or wide | `post-square.png`, `post-wide.png` | 1080 × 1080, 1600 × 900 |
+
+## Our other repositories
+
+Each has a banner of its own at the top of its README, with something of what is in it in
+front of the same shore. `banners.ts` draws them, light and dark, 1600 × 400:
+
+```sh
+node brand/banners.ts flawtrail-go ../flawtrail-go/.github
+```
+
+The other names are `plugins`, `flawtrail-python`, `flawtrail-burp` and `hosting`. They use the
+icons in `plugins/`, the covers on the website and the shore of `github-readme-*.png`, so draw
+them again when those change.

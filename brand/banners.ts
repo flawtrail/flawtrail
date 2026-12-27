@@ -1,0 +1,122 @@
+// The banner at the top of the README of each of our other repositories, light and dark:
+// `node brand/banners.ts plugins ../plugins/.github` writes banner-light.png and
+// banner-dark.png to that folder. Needs Chrome, and `pnpm install` for the fonts.
+//
+// They belong to the one of this repository (social/github-readme-*.png): the same size,
+// name, colours and shore. In front of the shore stands something of that repository, as it
+// really is. Words are large enough for a phone, where a banner is a quarter of its size.
+import { mkdirSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
+const data = (type: string, path: string) => `data:${type};base64,${readFileSync(path).toString("base64")}`;
+
+/** The logo's mark. The dot says how far a finding has come. */
+const mark = (size: number, dot: "found" | "fixing" | "fixed" = "found") =>
+  `<svg class="mark" viewBox="0 0 48 48" width="${size}" height="${size}"><path d="M11 42V20A12 12 0 0 1 23 8h15M11 36a12 12 0 0 1 12-12h1"/><circle cx="35.2" cy="24" r="5.2" style="fill:var(--sk-mark-${dot})"/></svg>`;
+
+const icons = ["jira", "github", "slack", "hackerone", "bounty", "scanners", "attack", "bloodhound", "azure-devops", "teams", "cve-lookup", "planner"];
+/** From dark to light, so that each can be told from the one behind it. */
+const covers = ["mosaic", "stripes", "fathom", "perimeter"];
+
+interface Banner { says: string; shows: () => string; style: string }
+const BANNERS: Record<string, Banner> = {
+  "plugins": {
+    says: "Plugins and report themes",
+    shows: () => `
+      <div class="icons">${icons.map((id) => `<img src="${data("image/svg+xml", here(`../plugins/${id}/icon.svg`))}">`).join("")}</div>
+      <div class="covers">${covers.map((id) => `<img src="${data("image/webp", here(`../apps/website/public/pictures/paper-${id}-cover.webp`))}">`).join("")}</div>`,
+    style: `
+      .icons { left: 704px; top: 50px; display: grid; grid-template-columns: repeat(4, 84px); gap: 24px; }
+      .icons img { width: 84px; border-radius: 20px; box-shadow: 0 6px 16px -6px rgb(20 20 60 / 0.45); }
+      .covers { left: 1160px; top: 50px; display: flex; }
+      .covers img { width: 256px; height: 362px; margin-right: -200px; border-radius: 6px; box-shadow: -8px 6px 22px -6px rgb(12 12 45 / 0.5); }`,
+  },
+  "flawtrail-go": {
+    says: "For Go and the terminal",
+    shows: () => `<pre class="dark panel"><i>$</i> flawtrail log at 08:47\n<b>We were working then</b></pre>`,
+    style: `pre { left: 736px; top: 96px; font-size: 48px; }`,
+  },
+  "flawtrail-python": {
+    says: "For Python",
+    shows: () => `<pre class="panel"><em>with</em> engagement.<u>log</u>(<q>"ffuf"</q>):\n    ...  <i># your own work</i>\nfinding.evidence.<u>add</u>(<q>"shot.png"</q>)</pre>`,
+    style: `pre { left: 704px; top: 76px; font-size: 40px; }`,
+  },
+  // A request becomes a finding, over the path that the logo is made of.
+  "flawtrail-burp": {
+    says: "For Burp Suite",
+    shows: () => `
+      <svg class="way" viewBox="0 0 400 200" width="400" height="200"><path d="M20 0v40a72 72 0 0 0 72 72h136"/></svg>
+      <pre class="panel"><u>GET</u> /api/orders/7\n<q>200</q> <i>OK</i></pre>
+      <div class="panel finding"><p>Invoices of other customers can be read</p><span>Medium</span></div>
+      <svg class="dot" viewBox="0 0 48 48" width="48" height="48"><circle cx="24" cy="24" r="20"/></svg>`,
+    style: `
+      pre { left: 712px; top: 42px; font-size: 42px; }
+      .way { left: 790px; top: 190px; overflow: visible; fill: none; stroke: var(--sk-mark); stroke-width: 26; stroke-linecap: round; }
+      .dot { left: 1050px; top: 278px; fill: var(--sk-mark-found); }
+      .finding { left: 1112px; top: 158px; width: 436px; padding: 26px 30px 30px; }
+      .finding p { font: 700 36px/1.2 "Manrope Variable"; letter-spacing: -0.035em; }
+      .finding span { display: inline-block; margin-top: 18px; padding: 4px 18px; border-radius: 10px; background: var(--sk-sev-medium-soft); color: var(--sk-sev-medium-ink); font: 600 32px/1.3 "Inter Variable"; }`,
+  },
+  // One server, and on it an installation of its own for each customer.
+  "hosting": {
+    says: "Hosted for customers",
+    shows: () => `<div class="server">${([["acme", "found"], ["north", "fixing"], ["example", "fixed"]] as const).map(([name, dot]) => `<div class="panel">${mark(96, dot)}<p>${name}</p></div>`).join("")}</div>`,
+    style: `
+      .server { left: 700px; top: 66px; display: flex; gap: 22px; padding: 26px 26px 60px; border-radius: 22px; background: #2b2d5c; box-shadow: 0 14px 40px -12px rgb(12 12 45 / 0.55); }
+      .server::after { content: ""; position: absolute; left: 40px; right: 40px; bottom: 26px; height: 8px; border-radius: 4px; background: repeating-linear-gradient(90deg, #7a7dc4 0 34px, transparent 34px 52px); }
+      .server .panel { display: grid; justify-items: center; align-content: center; gap: 6px; width: 246px; height: 182px; box-shadow: none; }
+      .server p { font: 700 42px/1.2 "Manrope Variable"; letter-spacing: -0.035em; }`,
+  },
+};
+
+const font = (name: string, file: string) => {
+  const from = createRequire(here("../apps/video/package.json"));
+  return `@font-face { font-family: "${name} Variable"; font-weight: 100 900; src: url(${data("font/woff2", from.resolve(`@fontsource-variable/${file}/files/${file}-latin-wght-normal.woff2`))}); }`;
+};
+
+function page({ says, shows, style }: Banner, dark: boolean): string {
+  return `<!doctype html><html class="${dark ? "dark" : "light"}"><style>
+    ${readFileSync(here("../packages/ui/src/styles/index.css"), "utf8")}
+    ${font("Inter", "inter")}${font("Manrope", "manrope")}${font("JetBrains Mono", "jetbrains-mono")}
+    * { margin: 0; box-sizing: border-box; }
+    body { position: relative; width: 1600px; height: 400px; overflow: hidden; background: ${dark ? "#1c1d38" : "#eeedff"}; color: var(--sk-ink); font-family: "Inter Variable"; }
+    body > * { position: absolute; }
+    .shore { inset: 0; mask-image: linear-gradient(to right, transparent 650px, black 1000px); }
+    .name { left: 96px; top: 0; height: 100%; display: flex; flex-direction: column; justify-content: center; }
+    .name h1 { display: flex; align-items: center; gap: 21px; font: 800 104px/1.04 "Manrope Variable"; letter-spacing: -0.045em; }
+    .name p { margin-top: 21px; font-size: 42px; font-weight: 500; line-height: 20px; white-space: nowrap; letter-spacing: -0.02em; color: var(--sk-ink-2); }
+    .mark { fill: none; stroke: var(--sk-mark); stroke-width: 6.5; stroke-linecap: round; stroke-linejoin: round; }
+    .mark circle { stroke: none; }
+    .panel { border-radius: 18px; background: var(--sk-panel); color: var(--sk-ink); box-shadow: 0 14px 40px -12px rgb(12 12 45 / 0.45), 0 0 0 1px ${dark ? "rgb(255 255 255 / 0.1)" : "rgb(28 32 53 / 0.08)"}; }
+    pre { padding: 34px 38px 36px; font-family: "JetBrains Mono Variable"; font-weight: 500; line-height: 1.5; font-feature-settings: "calt" 0; }
+    pre :is(i, em, u, q) { font-style: normal; text-decoration: none; quotes: none; }
+    pre i { color: var(--sk-code-quiet); } pre em { color: var(--sk-code-tag); } pre u { color: var(--sk-code-name); } pre q { color: var(--sk-code-string); }
+    ${style}
+  </style><body>
+    <img class="shore" src="${data("image/png", here(`social/github-readme-${dark ? "dark" : "light"}.png`))}">
+    <div class="name"><h1>${mark(129)}Flawtrail</h1><p>${says}</p></div>${shows()}
+  </body></html>`;
+}
+
+const [name = "", folder = ""] = process.argv.slice(2);
+const banner = BANNERS[name];
+if (!banner || !folder) {
+  console.error(`node brand/banners.ts <${Object.keys(BANNERS).join(" | ")}> <folder>`);
+  process.exit(1);
+}
+const { chromium } = createRequire(here("../apps/web/package.json"))("@playwright/test") as typeof import("@playwright/test");
+const browser = await chromium.launch({ channel: "chrome" });
+try {
+  mkdirSync(folder, { recursive: true });
+  for (const look of ["light", "dark"]) {
+    const tab = await browser.newPage({ viewport: { width: 1600, height: 400 } });
+    await tab.setContent(page(banner, look === "dark"));
+    await tab.evaluate(() => document.fonts.ready);
+    await tab.screenshot({ path: join(folder, `banner-${look}.png`) });
+  }
+} finally {
+  await browser.close();
+}
