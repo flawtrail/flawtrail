@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { H3Event } from "h3";
-import { AWAY_KEPT_DAYS, AWAY_KIND_KEYS, AWAY_MAX, AWAY_NAME_MAX, NARRATIVE_KEYS, awayProblem, docToMarkdown, findingRef, isPlannerRole, isSeverity, isTesterRole, joinAway, markdownToDoc, type DocNode, type Severity } from "@flawtrail/core";
+import { AWAY_KEPT_DAYS, AWAY_KIND_KEYS, AWAY_MAX, AWAY_NAME_MAX, ENGAGEMENT_TYPES, NARRATIVE_KEYS, awayProblem, docToMarkdown, findingRef, isPlannerRole, isSeverity, isTesterRole, joinAway, markdownToDoc, type DocNode, type Severity } from "@flawtrail/core";
 import { ImportError, issueFingerprint, issuesToImport } from "@flawtrail/core/imports";
 import { OutboundError, queuePluginSchedules, requestOutbound, type Engagement, type Finding, type Prisma } from "@flawtrail/db";
 import { hostAllowed, isPluginMethod, isSecret, inboxInput, missingPermissions, refusedAt, secretHosts, triageInput, type AwayRecord, type EngagementDetail, type EngagementSummary, type EvidenceItem, type FindingDetail, type FindingSummary, type InboxReport, type PersonRecord, type PluginMethod, type SystemRecord, type TeamMember, type ToolInput, type ToolLevel, type ToolRequest } from "@flawtrail/plugin-kit";
@@ -258,7 +258,11 @@ const CALLS: Record<PluginMethod, { input: z.ZodType; work: (s: CallScope, args:
   "engagements.list": call(z.tuple([options({ ...paging, status: z.array(z.string().max(40)).max(10).optional(), updatedAfter: z.iso.datetime().optional(), team: z.boolean().optional() })]), async (s, [o]) => {
     const { idAfter, ...rest } = from(o);
     const where: Prisma.EngagementWhereInput = { AND: [s.person ? await engagementScope(s.person) : {}, NOT_EXCLUDED, idAfter, { status: o.status && { in: o.status }, updatedAt: o.updatedAfter ? { gt: new Date(o.updatedAfter) } : undefined }] };
-    if (o.team) return page(o, prisma.engagement.findMany({ where, include: { members: teamSelect, customer: forCustomer }, ...rest }), (e) => ({ ...engagementSummary(e), team: teamOf(e.members), canManage: mayManage(s, e, e.members.find((m) => m.user.id === s.person?.id)?.role) }));
+    if (o.team) {
+      const rows = await prisma.engagement.findMany({ where, include: { members: teamSelect, customer: forCustomer }, ...rest });
+      const writes = new Set(s.person ? (await prisma.engagement.findMany({ where: { AND: [{ id: { in: rows.map((e) => e.id) } }, editScope(s.person)] }, select: { id: true } })).map((e) => e.id) : []);
+      return page(o, Promise.resolve(rows), (e) => ({ ...engagementSummary(e), team: teamOf(e.members), canManage: mayManage(s, e, e.members.find((m) => m.user.id === s.person?.id)?.role), canWrite: writes.has(e.id) }));
+    }
     return page(o, prisma.engagement.findMany({ where, include: { customer: forCustomer }, ...rest }), engagementSummary);
   }),
 
@@ -278,7 +282,14 @@ const CALLS: Record<PluginMethod, { input: z.ZodType; work: (s: CallScope, args:
       systems: systems.map((x) => x.system),
       team: teamOf(members),
       canManage: mayManage(s, e, access?.role),
+      canWrite: !!access?.canWrite,
     };
+  }),
+  "engagements.create": call(z.tuple([z.strictObject({ title: z.string().trim().min(1).max(200), type: z.enum(ENGAGEMENT_TYPES), summary: z.string().trim().max(4000).optional(), status: z.enum(["planned", "active"]).default("planned") })]), async (s, [{ status, ...e }]) => {
+    if (!s.person || s.person.kind === "agent" || !can(s.person, "engagements.manage")) throw new Refusal("forbidden", "Only somebody who can plan engagements can have one made.");
+    const { id, code, audit } = await createEngagement(s.person, newEngagementSchema.parse(e), undefined, status);
+    await record(s, audit);
+    return { id, code };
   }),
 
   "people.list": call(z.tuple([options(paging)]), async (s, [o]) => {
@@ -487,6 +498,21 @@ const CALLS: Record<PluginMethod, { input: z.ZodType; work: (s: CallScope, args:
     // The newest, when an earlier one was dismissed or released.
     const at = new Map(rows.map((f) => [f.fingerprint, f.id]));
     return { created: r.created, updated: r.updated, unchanged: r.unchanged, findings: marks.map((m) => at.get(m) ?? null) };
+  }),
+  "triage.accept": call(z.tuple([z.array(id).min(1).max(100)]), async (s, [ids]) => {
+    if (s.person?.kind === "agent") throw new Refusal("forbidden", "Findings wait in triage for a person.");
+    const waiting = await prisma.finding.findMany({ where: { AND: [{ id: { in: ids }, state: "triage", releasedAt: null }, await readable(s)] } });
+    for (const engagementId of new Set(waiting.map((f) => f.engagementId))) await writable(s, engagementId);
+    let accepted = 0;
+    // One after the other, so the numbers follow the order they were given in.
+    for (const f of waiting.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id))) {
+      await collabRooms.flush(`finding:${f.id}`);
+      const number = await acceptFinding(f, s.person?.id ?? null);
+      if (number === null) continue;
+      accepted++;
+      await record(s, { action: "accepted_triage", entityType: "finding", entityId: f.id, engagementId: f.engagementId, findingId: f.id, systemId: f.systemId, metadata: { number, title: f.title, from: "triage", to: "draft" } });
+    }
+    return { accepted };
   }),
   "inbox.add": call(z.tuple([inboxInput]), async (s, [reports]) => {
     if (s.person && !mayReport(s.person)) throw new Refusal("forbidden", "Your role doesn't allow reporting findings.");

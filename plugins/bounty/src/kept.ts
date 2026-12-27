@@ -89,7 +89,7 @@ export interface TodoRow extends Todo {
 export interface Unfiled {
   programme: Programme;
   /** Reports on the platform that no finding here belongs to. */
-  reports: Pick<Listed, "id" | "title" | "word" | "stand" | "rating" | "href">[];
+  reports: Pick<Listed, "id" | "title" | "word" | "stand" | "rating" | "href" | "stamp">[];
 }
 export interface Kept {
   rows: Row[];
@@ -111,9 +111,19 @@ export async function inTurn<T, R>(items: T[], run: (item: T) => Promise<R>): Pr
   return out;
 }
 
-/** With an engagement, as "apart": somebody said that it belongs to no programme. As "auto": its new reports come in automatically. */
+/** With an engagement, as "apart": somebody said that it belongs to no programme. */
 export const programmeOf = (flawtrail: Flawtrail, engagement: string) => flawtrail.storage.get<Programme>("programme", { engagement });
-export const autoOf = async (flawtrail: Flawtrail, engagement: string): Promise<boolean> => !!(await flawtrail.storage.get("auto", { engagement }));
+/** What happens by itself in an engagement. With it, as "auto" and "accept": who turned that on, and when. */
+export interface Ways {
+  /** Its new reports come in automatically. */
+  auto: boolean;
+  /** Findings that were handed in don't wait in triage. */
+  accept: boolean;
+}
+export async function waysOf(flawtrail: Flawtrail, engagement: string): Promise<Ways> {
+  const [auto, accept] = await Promise.all([flawtrail.storage.get("auto", { engagement }), flawtrail.storage.get("accept", { engagement })]);
+  return { auto: !!auto, accept: !!accept };
+}
 
 /** Everything whoever is looking may see: the engagements that belong to a programme, their findings and what is known about each. */
 export async function readKept(flawtrail: Flawtrail, only: { engagement?: string } = {}): Promise<Kept> {

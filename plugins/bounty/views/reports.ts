@@ -1,5 +1,5 @@
 import { flawtrail } from "@flawtrail/plugin-kit/view";
-import type { Overview, ShownRow } from "../src/server.ts";
+import type { Overview, ShownProgramme, ShownRow } from "../src/server.ts";
 import type { Item } from "../src/turn.ts";
 
 // Whose turn it is, and where every report stands. The thinking is in ../src;
@@ -26,7 +26,7 @@ let unfolded = false;
 const settled = new Map<string, Item>();
 
 const failed = (e: unknown) => flawtrail.toast((e as Error).message, "error");
-const newEngagement = (name = "") => flawtrail.open(`/engagements?new=1&kind=bug_bounty${name && `&title=${encodeURIComponent(name)}`}`);
+const newEngagement = () => flawtrail.open("/engagements?new=1&kind=bug_bounty");
 
 // ── Your turn ──
 
@@ -71,7 +71,7 @@ function drawTurn({ items, programmes }: Overview): void {
     return all;
   });
   const nothing = () => make("li", {}, make("div", {}, make("b", { textContent: "Nothing waits for you" }), make("p", { textContent: "Questions, checks and reports that are ready show up here." })));
-  $("items").replaceChildren(...lines, ...back, ...(lines.length || back.length ? [] : programmes ? [nothing()] : start()));
+  $("items").replaceChildren(...lines, ...back, ...(lines.length || back.length ? [] : programmes.length ? [nothing()] : start()));
 }
 
 /** How to begin, for whoever has no programme yet. */
@@ -80,7 +80,7 @@ function start(): HTMLElement[] {
   const { platforms, loose, settings } = seen!;
   return [
     ...(platforms.length ? [] : [step("Add your HackerOne or Bugcrowd token", "Flawtrail then fetches where your reports stand. An administrator does this once, in the settings of this plugin.", button("Open the settings", () => flawtrail.open(settings), "primary"))]),
-    step("Make an engagement for each programme", loose.length ? "The programmes you handed something in to are below. One engagement for each keeps its findings, scope and notes together." : "Choose Bug bounty as its type. It keeps the findings, scope and notes of one programme together.", ...(loose.length ? [] : [button("New engagement", () => newEngagement(), platforms.length ? "primary" : "")])),
+    step("Make an engagement for each programme", loose.length ? "The programmes you handed something in to are below. One press makes the engagement and brings its reports in." : "Choose Bug bounty as its type. It keeps the findings, scope and notes of one programme together.", ...(loose.length ? [] : [button("New engagement", () => newEngagement(), platforms.length ? "primary" : "")])),
   ];
 }
 
@@ -98,7 +98,7 @@ const row = (r: ShownRow) =>
   );
 
 function drawReports({ rows, counts, programmes }: Overview): void {
-  $("reports").hidden = !programmes;
+  $("reports").hidden = !programmes.length;
   const closed = rows.some((r) => !r.open);
   $("which").hidden = !closed;
   const shown = rows.filter((r) => !closed || which === "all" || r.open === (which === "open"));
@@ -109,21 +109,109 @@ function drawReports({ rows, counts, programmes }: Overview): void {
   $("table").replaceChildren(shown.length ? make("table", {}, make("thead", {}, head), make("tbody", {}, ...shown.map(row))) : make("p", { className: "none-here", textContent: rows.length ? `No ${which} reports.` : "The findings of your programmes show up here, from the first draft to the bounty." }));
 }
 
-async function bring(engagement: string): Promise<void> {
+// ── Programmes ──
+
+/** What is going on with one right now: its engagement, or its key while it has none. */
+const busy = new Map<string, string>();
+const SHOWN = 6;
+let allShown = false;
+const some = (n: number) => (n === 1 ? "1 report" : `${n} reports`);
+const every = (n: number, what = "") => (n === 2 ? "Bring in both" : `Bring in all ${n}`) + what;
+
+/** Brings in what has no finding, a few at a time. Flawtrail does the rest by itself when somebody leaves the page. */
+async function bring(engagement: string, name: string, total: number): Promise<void> {
+  let left = total;
   try {
-    if (await flawtrail.review({ tool: "bring_in", input: { engagement } })) await load();
+    while (left) {
+      busy.set(engagement, total === 1 ? "Bringing it in…" : `${total - left} of ${total} are in…`);
+      draw();
+      const now = await flawtrail.call<{ left: number }>("bring", { engagement });
+      if (now.left >= left) break;
+      left = now.left;
+      await load();
+    }
+    if (left < total) flawtrail.toast(`${some(total - left)} of ${name} ${total - left === 1 ? "is" : "are"} in Flawtrail now.`);
+  } catch (e) {
+    failed(e);
+  } finally {
+    busy.delete(engagement);
+    flawtrail.changed();
+    await load();
+  }
+}
+async function setUp(which: Overview["loose"]): Promise<void> {
+  for (const l of which) busy.set(l.key, "Waiting…");
+  for (const { key, name } of which) {
+    busy.set(key, "Making the engagement…");
+    draw();
+    try {
+      const { engagement, reports } = await flawtrail.call<{ engagement: string; reports: number }>("setUp", { key });
+      busy.delete(key);
+      await load();
+      await bring(engagement, name, reports);
+    } catch (e) {
+      busy.delete(key);
+      failed(e);
+      draw();
+    }
+  }
+}
+/** Shows at once what was pressed, and takes it back when that doesn't work. */
+async function change(p: ShownProgramme, way: "auto" | "accept"): Promise<void> {
+  p[way] = !p[way];
+  draw();
+  try {
+    const { accepted } = await flawtrail.call<{ accepted: number }>("setWays", { engagement: p.engagement, [way]: p[way] });
+    if (accepted) flawtrail.toast(`${some(accepted)} of ${p.name} ${accepted === 1 ? "is" : "are"} out of triage.`);
+    if (way === "auto" && p.auto && p.unfiled) return await bring(p.engagement, p.name, p.unfiled);
   } catch (e) {
     failed(e);
   }
+  await load();
 }
-function drawMissing({ unfiled, loose }: Overview): void {
-  const reports = (n: number) => (n === 1 ? "One report has" : `${n} reports have`);
-  const lines = [
-    ...unfiled.map((u) => make("li", {}, make("div", {}, make("b", { textContent: u.name }), make("p", { textContent: `${reports(u.count)} no finding here yet.` })), button("Bring them in", () => bring(u.engagement)))),
-    ...loose.map((l) => make("li", {}, make("div", {}, make("b", { textContent: l.name }), make("p", { textContent: `${l.reports === 1 ? "One report" : `${l.reports} reports`} on ${l.platform}, and no engagement for it.` })), button("Make an engagement", () => newEngagement(l.name)))),
-  ];
-  $("outside").hidden = !lines.length;
-  $("missing").replaceChildren(...lines);
+
+const working = (id: string) => make("p", { className: "working", role: "status", textContent: busy.get(id)! });
+function toggle(p: ShownProgramme, way: "auto" | "accept", label: string): HTMLElement {
+  const b = make("button", { className: "toggle", role: "switch", ariaChecked: String(p[way]), ariaLabel: `${label}, ${p.name}`, disabled: !p.canChange }, make("span", { textContent: label }), make("i"));
+  b.dataset.at = `${p.engagement} ${way}`;
+  b.addEventListener("click", () => void change(p, way));
+  return b;
+}
+const LABELS = ["Bring in new reports", "Skip triage"] as const;
+function programme(p: ShownProgramme): HTMLElement {
+  const said = make("p", { textContent: p.where });
+  if (p.closed) said.append(". The engagement is closed");
+  if (p.unfiled) said.append(`. ${some(p.unfiled)} there ${p.unfiled === 1 ? "has" : "have"} no finding yet`);
+  if (p.triage) said.append(". ", button(`${p.triage} ${p.triage === 1 ? "waits" : "wait"} in triage`, () => flawtrail.open(`/engagements/${p.engagement}/triage`), "link quiet"));
+  const act = busy.has(p.engagement) ? [working(p.engagement)] : p.unfiled && p.canChange ? [button(p.unfiled === 1 ? "Bring it in" : `Bring in ${p.unfiled}`, () => bring(p.engagement, p.name, p.unfiled), "small")] : [];
+  return make(
+    "li",
+    {},
+    make("div", {}, make("b", {}, button(p.name, () => flawtrail.open(`/engagements/${p.engagement}`), "link")), said),
+    make("div", { className: "act" }, ...act),
+    ...(p.followed && !p.closed ? [toggle(p, "auto", LABELS[0]), toggle(p, "accept", LABELS[1])] : [make("p", { className: "by-hand", textContent: p.closed ? "" : "You record its reports yourself" })]),
+  );
+}
+function loose(l: Overview["loose"][number], primary: boolean): HTMLElement {
+  const text = `${some(l.reports)} on ${l.platform}, and no engagement here. This makes one and brings ${l.reports === 1 ? "it" : l.reports === 2 ? "both" : "them all"} in.`;
+  const act = busy.has(l.key) ? working(l.key) : button(l.reports === 1 ? "Bring it in" : every(l.reports), () => setUp([l]), primary ? "primary" : "");
+  return make("li", { className: "loose" }, make("div", {}, make("b", { textContent: l.name }), make("p", { textContent: text })), make("div", { className: "act" }, act));
+}
+function drawProgrammes({ programmes, loose: without, items }: Overview): void {
+  const focused = (document.activeElement as HTMLElement | null)?.dataset.at;
+  const shown = allShown || programmes.length <= SHOWN + 1 ? programmes : programmes.slice(0, SHOWN);
+  const ways = shown.some((p) => p.followed && !p.closed);
+  const idle = without.filter((l) => !busy.has(l.key));
+  $("programmes").hidden = !programmes.length && !without.length;
+  $("hint").hidden = !ways;
+  $("all").replaceChildren(...(idle.length > 1 ? [button(every(idle.length, " programmes"), () => setUp(idle), "small")] : []));
+  $("list").replaceChildren(
+    ...without.map((l, i) => loose(l, !i && idle.length === 1 && !items.length)),
+    ...(ways ? [make("li", { className: "names", ariaHidden: "true" }, ...LABELS.map((textContent) => make("span", { textContent })))] : []),
+    ...shown.map(programme),
+    ...(shown.length < programmes.length ? [make("li", { className: "more" }, button(`Show all ${programmes.length}`, () => ((allShown = true), draw()), "small"))] : []),
+  );
+  if (focused) document.querySelector<HTMLElement>(`[data-at="${focused}"]`)?.focus();
 }
 
 // ── Fetching ──
@@ -171,8 +259,8 @@ async function fetchNow(): Promise<void> {
 function draw(): void {
   if (!seen) return;
   drawTurn(seen);
+  drawProgrammes(seen);
   drawReports(seen);
-  drawMissing(seen);
   drawFetched(seen);
 }
 async function load(): Promise<void> {

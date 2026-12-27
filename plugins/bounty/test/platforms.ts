@@ -20,7 +20,7 @@ export interface HackerOneReport {
   bounties: { awarded_amount: string; awarded_currency?: string; at: string }[];
   closed: string | null;
 }
-const NAMES: Record<string, string> = { "kelpie-pay": "Kelpie Pay", mossgate: "Mossgate" };
+const NAMES: Record<string, string> = { "kelpie-pay": "Kelpie Pay", mossgate: "Mossgate", fernlight: "Fernlight" };
 
 export function hackerone() {
   const reports: HackerOneReport[] = [];

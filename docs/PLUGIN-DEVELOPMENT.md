@@ -184,7 +184,9 @@ things people want to know.
 | `write:remediation` | Tickets, open/in progress, asking for a retest |
 | `write:comments` | Comments on findings |
 | `write:notes` | The journal of an engagement |
+| `write:engagements` | Making an engagement, for a person who may plan them |
 | `write:triage` | New findings in triage |
+| `write:accept` | Taking findings out of triage, so nobody has to accept them. Needs `read:findings` and `read:drafts`. |
 | `write:inbox` | Reports in the shared inbox, for people to sort, and what became of the plugin's own ones |
 | `write:templates` | New finding templates |
 | `write:away` | Bringing that from another system, for people it knows by email address |
@@ -526,12 +528,14 @@ HMAC-SHA256 in hex.
 | Call | For |
 |---|---|
 | `flawtrail.findings.list / get / update / requestRetest` | Findings. With `get`, `canEdit` and `canRemediate` say whether whoever started the run may change the write-up, or follow the fix, and `fixers` are the people and groups who were asked to fix it |
-| `flawtrail.engagements.list / get`, `flawtrail.systems.list / get` | Engagements and systems. `customer` is the name of the customer an engagement is for, or `null`. `list({ team: true })` brings the people along, and `canManage` says whether whoever started the run may change the team and dates |
+| `flawtrail.engagements.list / get`, `flawtrail.systems.list / get` | Engagements and systems. `customer` is the name of the customer an engagement is for, or `null`. `list({ team: true })` brings the people along, `canManage` says whether whoever started the run may change the team and dates, and `canWrite` whether they may add findings |
+| `flawtrail.engagements.create` | Making an engagement when somebody presses a button for it. They lead it. Only for people where `person.canPlan` is true, so not in a schedule or for an agent |
 | `flawtrail.people.list` | The people who work here, not those at a customer, and what they can do: `canTest`, `canPlan`. Organisations make roles of their own, so go by these and not by the role's name |
 | `flawtrail.people.away`, `flawtrail.people.syncAway` | When people can't be booked for a test, and keeping that up to date from another system (below) |
 | `flawtrail.files.text(name)` | What someone is importing, for an importer with `archive` |
 | `flawtrail.evidence.list(findingId)`, `flawtrail.report.get(engagementId)` | Evidence, report text |
 | `flawtrail.comments.add`, `flawtrail.notes.add`, `flawtrail.triage.add`, `flawtrail.templates.add` | Writing. A comment can come from a discussion somewhere else (below) |
+| `flawtrail.triage.accept` | Taking findings out of triage (below) |
 | `flawtrail.requests.list` | What agents asked your tools for that a person has to say yes to |
 | `flawtrail.schedules.start(id)` | Running one of your own schedules now, for a "Fetch now" button. Flawtrail starts it as always, at most once a minute. Called sooner, it runs once more when that minute is over |
 | `flawtrail.inbox.add / list` | Findings nobody has placed yet, and what became of them (below) |
@@ -620,6 +624,11 @@ await flawtrail.inbox.add([
 - `triage.add` answers with `findings`, the id of each issue's finding in the
   same order. Most plugins need `read:drafts` for that, because a finding in
   triage is a draft.
+- `triage.accept(ids)` takes findings out of triage, up to 100 at a time. They
+  become drafts and get their numbers, in the order you give. People read
+  triage to keep out what isn't real, so do this only for what was checked
+  somewhere else, and only where a person turned it on. It throws `forbidden`
+  when an agent started the run.
 - When somebody merges two findings, the one that stays gets the reports of
   both, and what you stored with them. If you store something for each report,
   put its id in the key and use `storage.list("report:", { finding })`.

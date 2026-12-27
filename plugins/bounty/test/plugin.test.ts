@@ -50,6 +50,8 @@ async function handedIn(o: TestOptions = {}) {
   return { ...s, report };
 }
 const titles = (o: Overview) => o.items.map((i) => i.title);
+/** Programmes with reports that have no finding. */
+const missing = (o: Overview) => o.programmes.filter((x) => x.unfiled).map((x) => ({ engagement: x.engagement, name: x.name, count: x.unfiled }));
 
 describe("fetching", () => {
   it("finds the report of a finding by its title, and keeps where it stands", async () => {
@@ -136,7 +138,7 @@ describe("fetching", () => {
     const { p, one, overview } = await set();
     for (let i = 0; i < 230; i++) one.add();
     await p.schedule("fetch");
-    expect((await overview()).unfiled).toEqual([{ engagement: "k", name: "Kelpie Pay", count: 200 }]);
+    expect(missing(await overview())).toEqual([{ engagement: "k", name: "Kelpie Pay", count: 200 }]);
   });
 });
 
@@ -151,7 +153,7 @@ describe("programmes", () => {
     await p.approve("connect_programme", { engagement: "m", platform: "None" });
     await p.schedule("fetch");
     expect(kept("programme", { engagement: "m" })).toBeNull();
-    expect((await overview()).loose).toEqual([{ name: "Mossgate", platform: "HackerOne", reports: 1 }]);
+    expect((await overview()).loose).toEqual([{ key: "hackerone:mossgate", name: "Mossgate", platform: "HackerOne", reports: 1 }]);
   });
 
   it("only people who can make an engagement see programmes without one", async () => {
@@ -176,14 +178,14 @@ describe("programmes", () => {
   it("can have a name of their own, which everything uses", async () => {
     const { p, one, kept, overview } = await set();
     const input = { engagement: "k", platform: "HackerOne", programme: KELPIE.href };
-    expect((await p.review("connect_programme", { engagement: "k" }))!.input).toEqual({ ...input, name: "Kelpie Pay", auto: false });
+    expect((await p.review("connect_programme", { engagement: "k" }))!.input).toEqual({ ...input, name: "Kelpie Pay", auto: false, accept: false });
     expect(await p.approve("connect_programme", { ...input, name: " Kelpie,\nthe shops " })).toMatchObject({ message: "This engagement is for Kelpie, the shops on HackerOne now." });
     one.add({ title: PAYOUTS.title });
     one.add({ title: "The reset link works twice" });
     await p.schedule("fetch");
-    const { rows, unfiled } = await overview();
-    expect(rows.find((r) => r.finding === "f1")!.where).toBe("Kelpie, the shops, HackerOne 2900100");
-    expect(unfiled).toEqual([{ engagement: "k", name: "Kelpie, the shops", count: 1 }]);
+    const o = await overview();
+    expect(o.rows.find((r) => r.finding === "f1")!.where).toBe("Kelpie, the shops, HackerOne 2900100");
+    expect(missing(o)).toEqual([{ engagement: "k", name: "Kelpie, the shops", count: 1 }]);
     expect((await p.review("bring_in", { engagement: "k" }))!.notes[0]!.text).toContain("One report at Kelpie, the shops without a finding");
     // The window still has the old name in it when somebody only changes the programme.
     await p.approve("connect_programme", { ...input, programme: "mossgate", name: "Kelpie, the shops" });
@@ -267,7 +269,7 @@ describe("handing in", () => {
     await p.schedule("fetch");
     expect(kept<Report>("report", { finding: "f1" })).toMatchObject({ id: "2900100" });
     expect(kept("unsure", { finding: "f1" })).toBeNull();
-    expect((await overview()).unfiled).toEqual([]);
+    expect(missing(await overview())).toEqual([]);
   });
 
   it("can be tried again when it never arrived, or was refused", async () => {
@@ -315,7 +317,7 @@ describe("handing in", () => {
     const s = crowd.add({ title: "Invitations accept any role", sent: new Date().toISOString() });
     await p.schedule("fetch");
     expect(kept<Report>("report", { finding: "f2" })).toMatchObject({ id: s.id, handedIn: { by: "Aisha R." } });
-    expect((await overview()).unfiled).toEqual([]);
+    expect(missing(await overview())).toEqual([]);
   });
 
   it("needs a programme first", async () => {
@@ -396,15 +398,15 @@ describe("reports that were there before", () => {
     const { p, one, kept, overview } = await set();
     one.add({ title: "The reset link works twice", text: "## Summary\nIt does.", impact: "Somebody else's account.", severity: { rating: "medium", author_type: "User" }, state: "triaged" });
     await p.schedule("fetch");
-    expect((await overview()).unfiled).toEqual([{ engagement: "k", name: "Kelpie Pay", count: 1 }]);
-    expect((await p.review("bring_in", { engagement: "k" }))!.notes[0]!.text).toBe("One report at Kelpie Pay without a finding: “The reset link works twice”. It goes to triage, where you accept each one.");
+    expect(missing(await overview())).toEqual([{ engagement: "k", name: "Kelpie Pay", count: 1 }]);
+    expect((await p.review("bring_in", { engagement: "k" }))!.notes[0]!.text).toBe("One report at Kelpie Pay without a finding: “The reset link works twice”. It goes to triage, where you accept it.");
     expect(await p.approve("bring_in", { engagement: "k" })).toMatchObject({ message: "1 report is in triage now.", href: "/engagements/k/triage" });
     expect(p.seen.triage).toMatchObject([{ engagementId: "k", source: "HackerOne", issues: [{ rule: "2900100", title: "The reset link works twice", severity: "medium", description: "**Summary**\n\nIt does.", impact: "Somebody else's account." }] }]);
     expect(kept<Report>("report", { finding: "triage-1" })).toMatchObject({ id: "2900100", stand: "accepted" });
     await p.schedule("fetch");
-    const { unfiled, rows } = await overview();
-    expect(unfiled).toEqual([]);
-    expect(rows).toContainEqual(expect.objectContaining({ title: "The reset link works twice", word: "Accepted" }));
+    const o = await overview();
+    expect(missing(o)).toEqual([]);
+    expect(o.rows).toContainEqual(expect.objectContaining({ title: "The reset link works twice", word: "Accepted" }));
   });
 
   it("come in automatically where somebody wants that, and only there", async () => {
@@ -412,7 +414,7 @@ describe("reports that were there before", () => {
     one.add({ title: "The reset link works twice", state: "triaged" });
     crowd.add({ title: "Another one" });
     await p.schedule("fetch");
-    expect((await p.review("bring_in", { engagement: "k" }))!.input).toEqual({ engagement: "k", auto: false });
+    expect((await p.review("bring_in", { engagement: "k" }))!.input).toEqual({ engagement: "k", auto: false, accept: false });
     expect(await p.approve("bring_in", { engagement: "k", auto: true })).toMatchObject({ message: "1 report is in triage now. New ones come in automatically from now on." });
     expect((await p.panel("programme", { engagementId: "k" }))!.blocks[0]).toMatchObject({ items: expect.arrayContaining([{ label: "New reports", value: "Come in automatically" }]) });
 
@@ -422,12 +424,12 @@ describe("reports that were there before", () => {
     expect(p.seen.triage.flatMap((t) => t.issues.map((i) => [t.engagementId, i.title]))).toEqual([["k", "The reset link works twice"], ["k", "Coupons never run out"]]);
     // It is followed from the start.
     expect(kept<Report>("report", { finding: "triage-2" })).toMatchObject({ id: "2900101", stand: "new" });
-    expect((await overview()).unfiled).toEqual([{ engagement: "b", name: "Brinefox", count: 1 }]);
+    expect(missing(await overview())).toEqual([{ engagement: "b", name: "Brinefox", count: 1 }]);
 
     await p.approve("connect_programme", { engagement: "k", platform: "HackerOne", programme: KELPIE.href, auto: false });
     one.add({ title: "Refunds go to anybody" });
     await p.schedule("fetch");
-    expect((await overview()).unfiled).toContainEqual({ engagement: "k", name: "Kelpie Pay", count: 1 });
+    expect(missing(await overview())).toContainEqual({ engagement: "k", name: "Kelpie Pay", count: 1 });
   });
 
   it("don't come back automatically after somebody deleted the finding", async () => {
@@ -441,7 +443,7 @@ describe("reports that were there before", () => {
     p.seen.storage.delete("triage-1||report");
     await p.schedule("fetch");
     expect(p.seen.triage).toHaveLength(1);
-    expect((await overview()).unfiled).toEqual([{ engagement: "k", name: "Kelpie Pay", count: 1 }]);
+    expect(missing(await overview())).toEqual([{ engagement: "k", name: "Kelpie Pay", count: 1 }]);
   });
 
   it("wait on the list while their engagement is closed, and don't hold up the others", async () => {
@@ -451,7 +453,7 @@ describe("reports that were there before", () => {
     one.add({ title: "The reset link works twice" });
     await p.schedule("fetch");
     expect(p.seen.triage).toEqual([]);
-    expect((await overview()).unfiled).toEqual([{ engagement: "k", name: "Kelpie Pay", count: 1 }]);
+    expect(missing(await overview())).toEqual([{ engagement: "k", name: "Kelpie Pay", count: 1 }]);
     expect(kept<Report>("report", { finding: "f1" })).toMatchObject({ id: "2900100" });
   });
 
@@ -474,6 +476,122 @@ describe("reports that were there before", () => {
     expect((await p.review("record_report", { finding: "f1" }))!.input).toEqual({ finding: "f1", report: "https://fernlight.example/r/12", stands: "Accepted", paid: 300, currency: "EUR" });
     await p.approve("record_report", { finding: "f1", stands: "Resolved", paid: 300, currency: "EUR" });
     expect(kept<Report>("report", { finding: "f1" })).toMatchObject({ id: "12", stand: "resolved", closed: expect.any(String) });
+  });
+});
+
+describe("less to press", () => {
+  const shown = async (o: () => Promise<Overview>, engagement: string) => (await o()).programmes.find((x) => x.engagement === engagement);
+  const stateOf = (p: { findings: Map<string, { title: string; state: string | null; ref: string | null }> }) => [...p.findings.values()].map((f) => [f.title, f.state, f.ref]);
+
+  it("one press makes the engagement, brings every report in and follows them", async () => {
+    const { p, one, overview } = await set();
+    for (let i = 1; i <= 8; i++) one.add({ handle: "mossgate", title: `Flaw ${i}`, sent: daysAgo(i) });
+    await p.schedule("fetch");
+    const [mossgate] = (await overview()).loose;
+    expect(mossgate).toEqual({ key: "hackerone:mossgate", name: "Mossgate", platform: "HackerOne", reports: 8 });
+
+    const made = (await p.call("setUp", { key: mossgate!.key })) as { engagement: string; code: string; reports: number };
+    expect(made).toMatchObject({ reports: 8 });
+    expect(p.engagements.get(made.engagement)).toMatchObject({ title: "Mossgate", type: "bug_bounty", status: "active", team: [{ id: "u1", role: "lead" }] });
+    expect(await overview()).toMatchObject({ loose: [] });
+    expect(await shown(overview, made.engagement)).toEqual({ engagement: made.engagement, name: "Mossgate", where: `HackerOne, ${made.code}`, auto: true, accept: true, unfiled: 8, triage: 0, followed: true, canChange: true, closed: false });
+
+    // The screen asks again until nothing is left.
+    expect(await p.call("bring", { engagement: made.engagement })).toEqual({ added: 6, accepted: 6, left: 2 });
+    expect(await p.call("bring", { engagement: made.engagement })).toEqual({ added: 2, accepted: 2, left: 0 });
+    const flaws = stateOf(p).filter(([title]) => title!.startsWith("Flaw"));
+    expect(flaws).toHaveLength(8);
+    expect(flaws.every(([, state, ref]) => state === "draft" && ref)).toBe(true);
+    expect((await overview()).rows.filter((r) => r.where.startsWith("Mossgate, HackerOne"))).toHaveLength(8);
+
+    // Later ones don't need anybody.
+    one.add({ handle: "mossgate", title: "Flaw 9" });
+    await p.schedule("fetch");
+    expect(stateOf(p)).toContainEqual(["Flaw 9", "draft", expect.any(String)]);
+    await expect(p.call("setUp", { key: mossgate!.key })).rejects.toThrow("isn't on the list any more");
+  });
+
+  it("two presses make one engagement, and only somebody who can plan makes any", async () => {
+    const { p, one } = await set();
+    one.add({ handle: "mossgate" });
+    await p.schedule("fetch");
+    const both = await Promise.allSettled([p.call("setUp", { key: "hackerone:mossgate" }), p.call("setUp", { key: "hackerone:mossgate" })]);
+    expect(both.map((b) => b.status).sort()).toEqual(["fulfilled", "rejected"]);
+    expect([...p.engagements.values()].filter((e) => e.title === "Mossgate")).toHaveLength(1);
+
+    const other = await set({ person: { id: "u2", name: "Ola", agent: false } });
+    other.one.add({ handle: "mossgate" });
+    await other.p.schedule("fetch");
+    await expect(other.p.call("setUp", { key: "hackerone:mossgate" })).rejects.toThrow("Only somebody who can make engagements can do this.");
+  });
+
+  it("each programme says what happens by itself, and that can be changed there", async () => {
+    const { p, one, overview } = await set();
+    one.add({ title: "The reset link works twice" });
+    await p.schedule("fetch");
+    expect(await shown(overview, "k")).toMatchObject({ name: "Kelpie Pay", where: "HackerOne, PT-27-001", auto: false, accept: false, unfiled: 1, triage: 0 });
+    await p.approve("bring_in", { engagement: "k", auto: true });
+    expect(await shown(overview, "k")).toMatchObject({ auto: true, accept: false, unfiled: 0, triage: 1 });
+
+    // What waits there is accepted too, but not somebody's own notes.
+    p.findings.set("note", { ...p.findings.get("f1")!, id: "note", ref: null, title: "Just an idea", state: "triage" });
+    expect(await p.call("setWays", { engagement: "k", accept: true })).toEqual({ accepted: 1 });
+    expect(stateOf(p)).toEqual(expect.arrayContaining([["The reset link works twice", "draft", expect.any(String)], ["Just an idea", "triage", null]]));
+    expect(await shown(overview, "k")).toMatchObject({ auto: true, accept: true, triage: 0 });
+    expect((await p.panel("programme", { engagementId: "k" }))!).toMatchObject({ actions: ["settings"], blocks: [{ items: expect.arrayContaining([{ label: "New reports", value: "Come in automatically" }, { label: "Triage", value: "Skipped for what is handed in" }]) }] });
+
+    expect(await p.call("setWays", { engagement: "k", auto: false, accept: false })).toEqual({ accepted: 0 });
+    expect(await shown(overview, "k")).toMatchObject({ auto: false, accept: false });
+    one.add({ title: "Coupons never run out" });
+    await p.schedule("fetch");
+    expect(await shown(overview, "k")).toMatchObject({ unfiled: 1 });
+  });
+
+  it("whoever can't write in the engagement can't change it", async () => {
+    const { p, kept, overview } = await set({ engagements: [{ id: "k", code: "PT-27-001", title: "Kelpie Pay", type: "bug_bounty", canWrite: false }] });
+    expect(await shown(overview, "k")).toMatchObject({ canChange: false });
+    await expect(p.call("setWays", { engagement: "k", accept: true })).rejects.toThrow("Only the engagement's testers can change this.");
+    expect(kept("accept", { engagement: "k" })).toBeNull();
+  });
+
+  it("the window of the engagement has the same two settings", async () => {
+    const { p, one, overview } = await set();
+    const input = { engagement: "k", platform: "HackerOne", programme: KELPIE.href, name: "Kelpie Pay" };
+    one.add({ title: "The reset link works twice" });
+    await p.schedule("fetch");
+    expect(await p.approve("bring_in", { engagement: "k", accept: true })).toEqual({ message: "1 report is a finding now.", href: "/engagements/k/findings" });
+    expect((await p.review("connect_programme", { engagement: "k" }))!.input).toEqual({ ...input, auto: false, accept: true });
+    expect(await p.approve("connect_programme", { ...input, auto: true, accept: true })).toMatchObject({ message: "Saved." });
+    expect(await shown(overview, "k")).toMatchObject({ auto: true, accept: true });
+    // Nothing stays behind when it belongs to no programme any more.
+    await p.approve("connect_programme", { engagement: "k", platform: "None" });
+    await p.approve("connect_programme", input);
+    expect(await shown(overview, "k")).toMatchObject({ auto: false, accept: false });
+  });
+
+  it("an agent can't turn triage off, and what it brings in waits for Flawtrail", async () => {
+    const { p, one, keep, kept } = await set({ person: AGENT });
+    one.add({ title: "The reset link works twice" });
+    await p.schedule("fetch");
+    await expect(p.tool("bring_in", { engagement: "k", accept: true })).rejects.toThrow("Only a person can turn off triage");
+    await expect(p.tool("connect_programme", { engagement: "k", platform: "HackerOne", programme: KELPIE.href, accept: true })).rejects.toThrow("Only a person can turn off triage");
+    expect(kept("accept", { engagement: "k" })).toBeNull();
+    keep("accept", { at: "", by: "Aisha R." }, { engagement: "k" });
+    expect(await p.tool("bring_in", { engagement: "k" })).toMatchObject({ message: "1 report is in triage now. Flawtrail accepts what is handed in within 15 minutes.", href: "/engagements/k/triage" });
+    await p.schedule("fetch");
+    expect(stateOf(p)).toContainEqual(["The reset link works twice", "draft", expect.any(String)]);
+  });
+
+  it("a long list goes on by itself, and stops when it gets nowhere", async () => {
+    const { p, one, kept } = await set();
+    await p.call("setWays", { engagement: "k", auto: true });
+    for (let i = 1; i <= 70; i++) one.add({ title: `Flaw ${i}` });
+    await p.schedule("fetch");
+    expect(p.seen.started).toEqual(["fetch"]);
+    expect(kept<{ reports: unknown[] }>("unfiled", { engagement: "k" })!.reports).toHaveLength(10);
+    await p.schedule("fetch");
+    expect(p.seen.started).toEqual(["fetch"]);
+    expect(p.seen.triage).toHaveLength(70);
   });
 });
 
@@ -514,7 +632,7 @@ describe("what is left to do", () => {
     const facts = (await p.panel("report", { findingId: "f1" }))!;
     expect(facts.actions).toEqual(["answer", "check"]);
     expect(facts.blocks[0]).toMatchObject({ type: "facts", items: [{ label: "Report", value: "HackerOne 2900100", href: "https://hackerone.com/reports/2900100" }, { label: "Stands at", value: "Asked for more, your turn", tone: "warning" }, { label: "They say", value: "Medium. You rated it High" }, { label: "Handed in" }, { label: "Paid", value: "Nothing yet" }] });
-    expect((await p.panel("programme", { engagementId: "k" }))!.blocks[0]).toMatchObject({ items: [{ value: "Kelpie Pay on HackerOne" }, { value: "1 handed in, 1 open, 0 accepted" }, { value: "Nothing yet" }] });
+    expect((await p.panel("programme", { engagementId: "k" }))!.blocks[0]).toMatchObject({ items: [{ value: "Kelpie Pay on HackerOne" }, { value: "1 handed in, 1 open, 0 accepted" }, { value: "Nothing yet" }, { label: "New reports", value: "Wait until you bring them in" }, { label: "Triage", value: "You accept each report" }] });
     expect((await p.panel("programme", { engagementId: "n" }))!.actions).toEqual(["connect"]);
     expect(await p.action("handIn", { findingId: "f2" })).toEqual({ review: { tool: "hand_in", input: { finding: "f2" } } });
   });

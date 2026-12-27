@@ -14,9 +14,14 @@ need something from you, and says so here.
 - **A report by link**, for somebody without an account. It has a password and an end date, gives
   them the PDF of one delivered version, and you see when it was used and can end it at once. Off
   until you turn it on in the same place. [How it works](docs/FIRST-STEPS.md#a-report-by-link).
+- **Bug bounty with fewer clicks**, with version 1.2.0 of the plugin. One press makes the engagement
+  for a programme and brings in every report you have there. Each programme has a switch for bringing
+  in new reports and one for skipping triage, on the Bug bounty page and on the engagement.
 - PDFs of reports and letters are deleted with their engagement, and open only for people who can
   still open it.
 - When a plugin's export doesn't work, you read why.
+- For plugins: `engagements.create`, `triage.accept` and `canWrite`, with the permissions
+  `write:engagements` and `write:accept`.
 
 ## 0.1.0-beta.11
 

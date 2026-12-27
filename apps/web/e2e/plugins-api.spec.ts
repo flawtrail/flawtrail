@@ -427,6 +427,61 @@ test("a plugin's reports wait in the inbox, each of them once, and it can follow
   }
 });
 
+test("a plugin makes an engagement and accepts findings only for whoever may do that themselves", async () => {
+  const id = "e2e-accept";
+  const stamp = Date.now();
+  const title = `Kelpie Pay (e2e ${stamp})`;
+  await installFile(
+    admin,
+    pluginFile(
+      { id, permissions: ["read:engagements", "read:findings", "read:drafts", "write:engagements", "write:triage", "write:accept"], calls: ["make", "add", "accept", "seen"], ...screen },
+      `{ calls: {
+        make: async ({ input }, s) => { try { return await s.engagements.create(input); } catch (e) { return e.code; } },
+        add: async ({ input }, s) => (await s.triage.add(input.engagement, input.issues)).findings,
+        accept: async ({ input }, s) => { try { return await s.triage.accept(input); } catch (e) { return e.code; } },
+        seen: async ({ input }, s) => (await s.engagements.list({ team: true, limit: 200 })).items.filter((e) => e.id === input).map((e) => [e.canManage, e.canWrite]),
+      } }`,
+      page,
+    ),
+  );
+  const call = async (name: string, input: unknown, as = admin) => {
+    const r = await run(as, id, { name, input });
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    return r.body.value;
+  };
+  let engagement = "";
+  try {
+    const wanted = { title, type: "bug_bounty", status: "active" };
+    for (const who of [owner, tester]) expect(await call("make", wanted, who)).toBe("forbidden");
+    expect(await call("make", { ...wanted, type: "holiday" })).toBe("invalid");
+    expect(await call("make", { ...wanted, leadId: "somebody" })).toBe("invalid");
+    const made = await call("make", wanted);
+    engagement = made.id;
+    const mine = await (await admin.get(`/api/engagements/${engagement}`)).json();
+    expect(mine).toMatchObject({ code: made.code, title, type: "bug_bounty", status: "active", team: [{ role: "lead" }] });
+    expect(await call("seen", engagement)).toEqual([[true, true]]);
+
+    const [first, second, third] = (await call("add", { engagement, issues: [1, 2, 3].map((n) => ({ rule: `${stamp}-${n}`, title: `Flaw ${n} (e2e ${stamp})`, severity: "low" })) })) as string[];
+    // Seeing it isn't enough, and whoever doesn't see it doesn't learn that there is anything.
+    expect(await call("accept", [first], tester)).toBe("forbidden");
+    expect(await call("accept", [first], owner)).toEqual({ accepted: 0 });
+    // Two at once accept each of them one time, and nobody shares a number.
+    const both = await Promise.all([call("accept", [second, first, "nobody"]), call("accept", [first, second])]);
+    expect(both.reduce((n, r) => n + r.accepted, 0)).toBe(2);
+    const { items } = (await (await admin.get(`/api/findings?engagement=${engagement}`)).json()) as { items: { id: string; state: string; ref: string | null }[] };
+    const at = (finding: string | undefined) => items.find((f) => f.id === finding)!;
+    expect([at(first).state, at(second).state, at(third).state]).toEqual(["draft", "draft", "triage"]);
+    expect(new Set([at(first).ref, at(second).ref])).toEqual(new Set(["F-01", "F-02"]));
+    expect(await (await admin.get(`/api/findings/${first}`)).json()).toMatchObject({ assignee: { id: mine.team[0].id } });
+
+    expect((await admin.post(`/api/engagements/${engagement}/status`, { data: { status: "cancelled" } })).ok()).toBe(true);
+    expect(await call("accept", [third])).toBe("conflict");
+  } finally {
+    if (engagement) await admin.delete(`/api/engagements/${engagement}`);
+    await remove(admin, id);
+  }
+});
+
 test("a plugin's reports don't fill the inbox without end", async () => {
   const id = "e2e-inbox-full";
   const stamp = Date.now();

@@ -1,15 +1,16 @@
 {
   "id": "bounty",
   "name": "Bug bounty",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "api": 1,
+  "minFlawtrail": "0.1.0-beta.12",
   "description": "Your reports to HackerOne and Bugcrowd in one place: where each stands, whose turn it is, and what it paid.",
   "publisher": "Flawtrail",
   "license": "MIT",
   "source": "https://github.com/flawtrail/flawtrail/tree/main/plugins/bounty",
   "icon": "target",
   "category": "bounty",
-  "permissions": ["read:engagements", "read:findings", "read:drafts", "read:evidence", "write:comments", "write:triage"],
+  "permissions": ["read:engagements", "read:findings", "read:drafts", "read:evidence", "write:engagements", "write:comments", "write:triage", "write:accept"],
   "hosts": ["api.hackerone.com", "hacker-api.bugcrowd.com"],
   "settings": [
     { "key": "hackeroneUser", "label": "HackerOne username", "type": "text", "placeholder": "aisha", "help": "Yours, as a hacker. Leave both empty if you don't use HackerOne." },
@@ -23,6 +24,7 @@
   "actions": [
     { "id": "fetch", "label": "Fetch bug bounty reports", "icon": "refresh-cw", "places": ["palette"], "who": "edit" },
     { "id": "connect", "label": "Bug bounty programme", "icon": "target", "places": ["engagement"], "who": "edit" },
+    { "id": "settings", "label": "Programme settings", "icon": "settings", "who": "edit" },
     { "id": "bring", "label": "Bring them in", "icon": "download", "who": "edit" },
     { "id": "handIn", "label": "Hand it in", "icon": "send", "who": "edit" },
     { "id": "answer", "label": "Write to them", "icon": "message-square", "who": "edit" },
@@ -36,7 +38,7 @@
   ],
   "widgets": [{ "id": "turn", "title": "Your turn in bug bounty", "about": "Questions to answer, reports to hand in and flaws to check again.", "icon": "target", "column": "main" }],
   "views": [{ "id": "reports", "title": "Bug bounty", "icon": "target", "place": "sidebar", "about": "What you handed in to which programme, where it stands, and whose turn it is.", "count": "count" }],
-  "calls": ["overview", "count", "fetchNow", "settle"],
+  "calls": ["overview", "count", "fetchNow", "settle", "setUp", "bring", "setWays"],
   "tools": [
     {
       "id": "next",
@@ -70,7 +72,7 @@
     },
     {
       "id": "connect_programme",
-      "title": "Say which programme an engagement is for",
+      "title": "Set up the programme of an engagement",
       "description": "Ties an engagement to a programme, so that its findings can be handed in there and its reports are followed. Use it once for each engagement. An engagement of the type bug bounty with the programme's own name is tied to it by itself.",
       "level": "write",
       "button": "Save",
@@ -80,7 +82,8 @@
         { "key": "programme", "label": "Programme", "description": "Its handle or the address of its page. For one somewhere else, its name.", "type": "text", "max": 300, "optional": true },
         { "key": "address", "label": "Address, for one somewhere else", "description": "The page where reports are handed in, for a programme that isn't on HackerOne or Bugcrowd.", "type": "text", "max": 500, "optional": true },
         { "key": "name", "label": "What to call it", "description": "A name of your own, for a programme whose name on HackerOne or Bugcrowd says too little. Leave it out to use theirs.", "type": "text", "max": 100, "optional": true },
-        { "key": "auto", "label": "Bring in new reports automatically", "description": "Whether a report that turns up on the platform becomes a finding in triage automatically, within 15 minutes. Leave it out to keep it as it is.", "type": "boolean", "optional": true }
+        { "key": "auto", "label": "Bring in new reports automatically", "description": "Whether a report that turns up on the platform becomes a finding in triage automatically, within 15 minutes. Leave it out to keep it as it is.", "type": "boolean", "optional": true },
+        { "key": "accept", "label": "Skip triage for reports that are handed in", "description": "Whether a finding with a report on the platform is accepted without anybody looking at it first. Only a person can turn this on, so leave it out.", "type": "boolean", "optional": true }
       ]
     },
     {
@@ -164,7 +167,8 @@
       "button": "Bring them in",
       "input": [
         { "key": "engagement", "label": "Engagement", "description": "The engagement for the programme.", "type": "engagement" },
-        { "key": "auto", "label": "From now on, bring in new ones automatically", "description": "Whether later reports come in automatically. Leave it out to keep it as it is.", "type": "boolean", "optional": true }
+        { "key": "auto", "label": "From now on, bring in new ones automatically", "description": "Whether later reports come in automatically. Leave it out to keep it as it is.", "type": "boolean", "optional": true },
+        { "key": "accept", "label": "Skip triage for reports that are handed in", "description": "Whether a finding with a report on the platform is accepted without anybody looking at it first. Only a person can turn this on, so leave it out.", "type": "boolean", "optional": true }
       ]
     },
     {

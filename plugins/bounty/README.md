@@ -19,6 +19,7 @@ Do you run a programme and want its reports in Flawtrail? That is what the plugi
 ## What it does
 
 - **Your turn** lists what waits for you, the most pressing first: a question from a programme, a fix that doesn't hold, a finding that is ready to hand in, test data to remove, and reports that nobody has tried again for a while. The number is in the menu, and the list can go on your home page.
+- **Programmes** shows what happens by itself in each one, with a switch for bringing in new reports and one for skipping triage. A programme that has no engagement yet gets one, with all its reports, when you press the button.
 - **Reports** shows every finding with where it stands, your rating and theirs, when it was last seen working, and what it paid.
 - **The panel on a finding** has the same for one report, with the button for the next step.
 - **What they write comes into the discussion** of the finding, as internal comments with the name and time from HackerOne. Your own messages come along too.
@@ -51,7 +52,7 @@ This plugin is made to be used by agents. One that is on the engagement gets the
 | `next` | What has to be done now, and with which tool |
 | `list_reports`, `read_report` | Where reports stand, and one with its whole conversation |
 | `programme` | What is in scope, what they don't want, rewards and news. To be read before anything is tested |
-| `connect_programme` | Says which programme an engagement is for, what to call it, and whether new reports come in automatically |
+| `connect_programme` | Says which programme an engagement is for, what to call it, and whether new reports come in automatically. Only you can have them skip triage |
 | `prepare` | Fills in the form for a finding, and says what is still missing |
 | `record_check` | Notes that it was tried again, and whether it still works |
 | `left_behind` | Remembers test data that has to be removed later |
@@ -101,14 +102,24 @@ You need a token for each platform you use. One is enough. An administrator fill
 
 ### Your first programme
 
-1. Make an engagement of the type *Bug bounty* and give it the programme's name. If you have reports there already, it is tied to the programme by itself.
-2. Otherwise open the engagement and choose **Bug bounty programme** in its menu. Paste the address of the programme's page. For one that is on neither platform, choose *Somewhere else*.
-3. Reports from before that have no finding yet are offered in the engagement: **Bring them in** makes a finding in triage of each. A finding with the same title as a report is tied to it.
-4. Do you also hand in reports outside of Flawtrail? Tick *From now on, bring in new ones automatically* there, or *Bring in new reports automatically* under **Bug bounty programme**. Each new report is then in triage within 15 minutes, and followed from the start. That is set for each engagement by itself.
+**You have handed something in there.** Open **Bug bounty**. Under *Programmes* is every programme you have reports at. Press **Bring in all** beside one, or **Bring in all programmes** at the top. Each gets an engagement of its own with you as its lead, and a finding for every report.
+
+**You are just starting there.** Make an engagement of the type *Bug bounty*. Open it, choose **Bug bounty programme** in its menu and paste the address of the programme's page. For one that is on neither platform, choose *Somewhere else*.
+
+An engagement that is called like a programme you have reports at is tied to it by itself. A finding with the same title as a report belongs to that report.
+
+### What happens by itself
+
+Each programme has two settings. Change them under **Bug bounty → Programmes**, or on the engagement under *Programme settings*.
+
+| Setting | On | Off |
+|---|---|---|
+| Bring in new reports | A report you handed in outside of Flawtrail is a finding within 15 minutes, and followed from the start | It waits under *Programmes* until you press **Bring in** |
+| Skip triage | A finding is accepted once the platform has a report for it. It gets its number right away. Turning this on also accepts the ones that wait | You accept each one in triage |
+
+Both are on for programmes that you bring in with the button, and off for the others. An agent can't turn on *Skip triage*, and what it finds waits for you until it is handed in.
 
 Is the programme's name on the platform of little use to you? Write your own under *What to call it* in the same window. The title of the engagement is yours too: change it under **Settings** in the engagement. Neither has to be the programme's name once they are tied together.
-
-Under **Bug bounty**, *Not in Flawtrail yet* lists programmes you have reports with, but no engagement for.
 
 ### Moving a folder of notes
 
@@ -116,7 +127,7 @@ Do you keep reports as Markdown files? Let an agent such as Claude Code do the m
 
 > Move these notes into Flawtrail. Make a finding for each report, with its steps and proof, in the engagement of its programme, and record which ones are handed in. Don't hand in anything.
 
-The findings wait in triage until you have accepted them. Your files stay as they are.
+The findings wait in triage until you have accepted them, or until they belong to a report where *Skip triage* is on. Your files stay as they are.
 
 ## When something fails
 

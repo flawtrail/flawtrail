@@ -1,6 +1,6 @@
 import type { Flawtrail, PluginDefinition } from "@flawtrail/plugin-kit";
 import { platformOf } from "./collect.ts";
-import { autoOf, programmeOf, readKept, readRow, type Unfiled } from "./kept.ts";
+import { programmeOf, readKept, readRow, type Unfiled, waysOf } from "./kept.ts";
 import { placed, placeOf } from "./platform.ts";
 import { choiceOf, counts, nameOfReport } from "./tools.ts";
 import { checked, standing } from "./turn.ts";
@@ -58,15 +58,15 @@ async function programme({ engagementId }: { engagementId: string | null }, flaw
     if ((await flawtrail.engagements.get(engagement)).type !== "bug_bounty") return null;
     return { blocks: [{ type: "text" as const, text: "Say which programme this engagement is for. Its findings can then be handed in there, and its reports are followed." }], actions: ["connect"] };
   }
-  const [kept, unfiled, auto] = await Promise.all([readKept(flawtrail, { engagement }), flawtrail.storage.get<Unfiled>("unfiled", { engagement }), autoOf(flawtrail, engagement)]);
+  const [kept, unfiled, { auto, accept }] = await Promise.all([readKept(flawtrail, { engagement }), flawtrail.storage.get<Unfiled>("unfiled", { engagement }), waysOf(flawtrail, engagement)]);
   const { open, accepted, paidEver } = counts(kept, new Date().toISOString());
   const left = unfiled?.reports.length ?? 0;
   return {
     blocks: [
-      { type: "facts" as const, items: [fact("Programme", placed(known), { href: known.href || undefined }), fact("Reports", `${kept.rows.filter((r) => r.report).length} handed in, ${open} open, ${accepted} accepted`), fact("Paid", paidEver || "Nothing yet"), ...(auto ? [fact("New reports", "Come in automatically")] : [])] },
+      { type: "facts" as const, items: [fact("Programme", placed(known), { href: known.href || undefined }), fact("Reports", `${kept.rows.filter((r) => r.report).length} handed in, ${open} open, ${accepted} accepted`), fact("Paid", paidEver || "Nothing yet"), ...(known.platform === "other" ? [] : [fact("New reports", auto ? "Come in automatically" : "Wait until you bring them in"), fact("Triage", accept ? "Skipped for what is handed in" : "You accept each report")])] },
       ...(left ? [{ type: "note" as const, text: `${left === 1 ? "One report" : `${left} reports`} on ${placeOf(known)} ${left === 1 ? "has" : "have"} no finding here yet.` }] : []),
     ],
-    actions: [...(left ? ["bring"] : []), "connect"],
+    actions: [...(left ? ["bring"] : []), "settings"],
   };
 }
 

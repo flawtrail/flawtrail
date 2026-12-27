@@ -25,17 +25,18 @@ export interface Fetched {
   at: string;
   problems: string[];
 }
-/** Programmes with reports, and no engagement here. */
+/** Programmes with reports, and no engagement here. Stored for nobody in particular, as "loose". */
 export interface Loose {
   programme: Programme;
   reports: number;
 }
 
 /** What one run does at most, well inside Flawtrail's own limits. What is left follows in the next run. */
-const MOST = { details: 60, calls: 800 };
+const MOST = { details: 60, calls: 800, kept: 0 };
 /** The same for a tool, which gets less. */
-export const ONCE = { details: 25, calls: 140 };
-type Room = typeof MOST;
+export const ONCE = { details: 25, calls: 140, kept: 0 };
+/** `kept` counts the reports that were read and kept, so a run knows whether it got anywhere. */
+export type Room = typeof MOST;
 /** 3,000 reports. */
 const PAGES = 30;
 /** A text for the discussion. */
@@ -53,6 +54,8 @@ interface Known {
   sent: Map<string, string>;
   /** Engagements where new reports come in automatically. */
   auto: Set<string>;
+  /** Engagements where nobody has to accept what was handed in. */
+  accept: Set<string>;
   /** "<engagement> <report>" of the ones that were brought in before. */
   brought: Set<string>;
 }
@@ -61,11 +64,12 @@ const keyOf = (platform: string, id: string) => `${platform}:${id}`;
 const BROUGHT = "brought:";
 
 async function readKnown(flawtrail: Flawtrail): Promise<Known> {
-  const [programmes, reports, sent, auto, brought] = await Promise.all([
+  const [programmes, reports, sent, auto, accept, brought] = await Promise.all([
     flawtrail.storage.list<Programme>("programme"),
     flawtrail.storage.list<Report>("report"),
     flawtrail.storage.list<string>("sent"),
     flawtrail.storage.list("auto"),
+    flawtrail.storage.list("accept"),
     flawtrail.storage.list(BROUGHT),
   ]);
   const known: Known = {
@@ -74,6 +78,7 @@ async function readKnown(flawtrail: Flawtrail): Promise<Known> {
     waiting: new Map(),
     sent: new Map(sent.flatMap((s) => (s.finding ? [[s.finding, s.value]] : []))),
     auto: new Set(auto.flatMap((a) => a.engagement ?? [])),
+    accept: new Set(accept.flatMap((a) => a.engagement ?? [])),
     brought: new Set(brought.map((b) => `${b.engagement} ${b.key.slice(BROUGHT.length)}`)),
   };
   for (const { value, engagement } of programmes) if (engagement) known.engagements.set(keyOf(value.platform, value.id), [...(known.engagements.get(keyOf(value.platform, value.id)) ?? []), engagement]);
@@ -85,7 +90,7 @@ async function readKnown(flawtrail: Flawtrail): Promise<Known> {
   return known;
 }
 
-/** Looks at every platform once. One that doesn't answer mustn't hold up the other. */
+/** Looks at every platform once. One that doesn't answer mustn't hold up the other. `more`: there is more to read, and it gets somewhere. */
 export async function collect(flawtrail: Flawtrail): Promise<{ changed: number; more: boolean; problems: string[]; platforms: number }> {
   const { platforms, problems } = await connect(flawtrail);
   const room = { ...MOST };
@@ -108,17 +113,30 @@ export async function collect(flawtrail: Flawtrail): Promise<{ changed: number; 
     if (!problems.length) await flawtrail.storage.set("loose", loose);
   }
   await flawtrail.storage.set("fetched", { at: new Date().toISOString(), problems } satisfies Fetched);
-  return { changed, more, problems, platforms: platforms.length };
+  return { changed, more: more && room.kept > 0, problems, platforms: platforms.length };
 }
 
-async function collectFrom(flawtrail: Flawtrail, platform: Platform, known: Known, room: Room) {
-  const started = new Date().toISOString();
+/** Everything that was handed in with this account, as the platform's list has it. */
+async function listAll(platform: Platform): Promise<Listed[]> {
   const all: Listed[] = [];
   for (let page = 1; page <= PAGES; page++) {
     const { reports, more } = await platform.list(page);
     all.push(...reports);
     if (!more) break;
   }
+  return all;
+}
+const unfiledOf = (programme: Programme, reports: Listed[]): Unfiled => ({ programme, reports: reports.map(({ id, title, word, stand, rating, href, stamp }) => ({ id, title, word, stand, rating, href, stamp })).slice(0, 200) });
+
+/** The reports of one programme that no finding here belongs to. */
+export async function lookFor(flawtrail: Flawtrail, platform: Platform, programme: Programme): Promise<Unfiled> {
+  const [all, { reports }] = await Promise.all([listAll(platform), readKnown(flawtrail)]);
+  return unfiledOf(programme, all.filter((r) => r.programme.id === programme.id && !reports.has(keyOf(platform.id, r.id))));
+}
+
+async function collectFrom(flawtrail: Flawtrail, platform: Platform, known: Known, room: Room) {
+  const started = new Date().toISOString();
+  const all = await listAll(platform);
   const byProgramme = new Map<string, Listed[]>();
   for (const r of all) if (!known.reports.has(keyOf(platform.id, r.id)) && r.programme.id) byProgramme.set(r.programme.id, [...(byProgramme.get(r.programme.id) ?? []), r]);
   await adopt(flawtrail, platform, known, new Map(all.map((r) => [r.programme.id, r.programme.name])));
@@ -133,7 +151,7 @@ async function collectFrom(flawtrail: Flawtrail, platform: Platform, known: Know
     }
     const left = await linkByTitle(flawtrail, platform, known, engagements, reports);
     // One where they come in automatically gets what has no finding yet, or else the newest of the programme.
-    if (left.length) unfiled.set(engagements.find((e) => known.auto.has(e)) ?? engagements[0]!, { programme: { platform: platform.id, id, name: reports[0]!.programme.name || id, href: "" }, reports: left.map(({ id, title, word, stand, rating, href }) => ({ id, title, word, stand, rating, href })).slice(0, 200) });
+    if (left.length) unfiled.set(engagements.find((e) => known.auto.has(e)) ?? engagements[0]!, unfiledOf({ platform: platform.id, id, name: reports[0]!.programme.name || id, href: "" }, left));
   }
   let more = false;
   for (const [engagement, u] of unfiled) {
@@ -163,7 +181,26 @@ async function collectFrom(flawtrail: Flawtrail, platform: Platform, known: Know
     }
     if (await refresh(flawtrail, platform, mine, r, room)) changed++;
   }
+  for (const [key, engagements] of known.engagements) if (key.startsWith(`${platform.id}:`)) for (const engagement of engagements) if (known.accept.has(engagement)) await acceptHandedIn(flawtrail, engagement);
   return { changed, more, loose };
+}
+
+/** At a time. */
+const ACCEPTED = 100;
+/** Takes findings out of triage that the platform has a report for: there is nothing left to decide about them. The oldest report gets the first number. */
+export async function acceptHandedIn(flawtrail: Flawtrail, engagement: string): Promise<number> {
+  const waiting = (await findingsOf(flawtrail, engagement)).filter((f) => f.state === "triage");
+  if (!waiting.length) return 0;
+  const handedIn = new Map((await flawtrail.storage.list<Report>("report")).flatMap((r) => (r.value.id ? [[r.finding, r.value.handedIn.at]] : [])));
+  const ids = waiting.filter((f) => handedIn.has(f.id)).sort((a, b) => handedIn.get(a.id)!.localeCompare(handedIn.get(b.id)!)).map((f) => f.id);
+  let accepted = 0;
+  try {
+    for (let i = 0; i < ids.length; i += ACCEPTED) accepted += (await flawtrail.triage.accept(ids.slice(i, i + ACCEPTED))).accepted;
+  } catch (e) {
+    // Closed meanwhile. They wait until somebody opens it again.
+    if ((e as FlawtrailError).code !== "conflict") throw e;
+  }
+  return accepted;
 }
 
 async function putUnfiled(flawtrail: Flawtrail, engagement: string, value: Unfiled | undefined) {
@@ -175,12 +212,13 @@ async function putUnfiled(flawtrail: Flawtrail, engagement: string, value: Unfil
 export async function bringIn(flawtrail: Flawtrail, platform: Platform, engagement: string, reports: Unfiled["reports"], room: Room): Promise<{ added: number; left: Unfiled["reports"] }> {
   let added = 0;
   const left = [...reports];
-  // Each is read twice: for its text, and to follow it from then on.
-  while (left.length && room.details > 1 && room.calls > 0) {
+  while (left.length && room.details > 0 && room.calls > 0) {
     const r = left.shift()!;
-    room.details--;
     const found = await platform.get(r.id);
-    if (!found) continue;
+    if (!found) {
+      room.details--;
+      continue;
+    }
     const { description, impact, severity, cwe, cvss, affected } = found.text;
     const { findings } = await flawtrail.triage.add(
       engagement,
@@ -190,7 +228,7 @@ export async function bringIn(flawtrail: Flawtrail, platform: Platform, engageme
     room.calls -= 2;
     if (!findings[0]) continue;
     await flawtrail.storage.set(BROUGHT + r.id, true, { engagement });
-    await refresh(flawtrail, platform, { finding: findings[0], report: { ...blank(platform.id), id: r.id } }, null, room);
+    await refresh(flawtrail, platform, { finding: findings[0], report: { ...blank(platform.id), id: r.id } }, r, room, found);
     added++;
   }
   return { added, left };
@@ -239,10 +277,10 @@ async function linkByTitle(flawtrail: Flawtrail, platform: Platform, known: Know
 
 export const blank = (platform: PlatformId): Report => ({ platform, id: "", href: "", handedIn: { at: "", by: "" }, word: "New", stand: "new", rating: null, paid: [], closed: "", theirs: null, ours: "", since: "", stamp: "", synced: "" });
 
-/** Reads one report in full, and keeps what is new about it. Says whether it is another one than before. */
-export async function refresh(flawtrail: Flawtrail, platform: Platform, { finding, report }: { finding: string; report: Report }, listed: Listed | null, room: Room): Promise<boolean> {
+/** Reads one report in full, unless it was read just now, and keeps what is new about it. Says whether it is another one than before. */
+export async function refresh(flawtrail: Flawtrail, platform: Platform, { finding, report }: { finding: string; report: Report }, listed: Pick<Listed, "id" | "rating" | "stamp"> | null, room: Room, read?: Details): Promise<boolean> {
   room.details--;
-  const found = await platform.get(report.id || listed!.id);
+  const found = read ?? (await platform.get(report.id || listed!.id));
   if (!found) return false;
   const { synced, all } = await bringMessages(flawtrail, finding, platform.id, found, report.synced, room);
   const theirs = found.messages.filter((m) => !m.ours && m.personal).at(-1);
@@ -266,6 +304,7 @@ export async function refresh(flawtrail: Flawtrail, platform: Platform, { findin
   };
   await flawtrail.storage.set("report", now, { finding });
   room.calls -= 3;
+  room.kept++;
   return now.word !== report.word || now.stand !== report.stand || now.theirs?.at !== report.theirs?.at || now.paid.length !== report.paid.length;
 }
 

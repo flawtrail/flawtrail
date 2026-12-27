@@ -4,7 +4,7 @@ For whoever owns the repository. A release is a tag; GitHub does the rest.
 
 1. In `CHANGELOG.md`, rename *Unreleased* to the version, such as `## 0.2.0`.
    Say what people have to do when they update, if anything.
-2. Set the same version in `apps/web/package.json`.
+2. Set the same version in `apps/web/package.json`, if it isn't there yet.
 3. Commit, wait for the checks, then:
 
 ```sh
@@ -43,7 +43,8 @@ six hours. It also comes with the next release, for people without internet.
    `CHANGELOG.md`. People read that before they change to it.
 2. Does it use something that the last released Flawtrail doesn't have? Then set
    [`minFlawtrail`](PLUGIN-DEVELOPMENT.md#when-it-needs-a-newer-flawtrail) to the version that
-   has it, and publish it after that release.
+   has it, and publish it after that release. Set the same version in `apps/web/package.json`
+   right away, or your own copy won't take the plugin.
 3. Merge it, and wait for the checks.
 4. On your own computer, with a clone of the list beside this repository:
 

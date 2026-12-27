@@ -49,7 +49,7 @@ const finding = (f: Partial<FindingDetail> & { id: string }): FindingDetail => (
   ...f,
 });
 const engagement = (e: Partial<EngagementDetail> & { id: string }): EngagementDetail => ({
-  code: "PT-26-001", title: "Customer portal", type: "web_app", status: "active", customer: null, startDate: null, endDate: null, deliveredAt: null, updatedAt: "2026-01-02T09:00:00.000Z", url: `https://flawtrail.test/engagements/${e.id}`, summary: "", language: "en", scope: [], systems: [], team: [], canManage: false,
+  code: "PT-26-001", title: "Customer portal", type: "web_app", status: "active", customer: null, startDate: null, endDate: null, deliveredAt: null, updatedAt: "2026-01-02T09:00:00.000Z", url: `https://flawtrail.test/engagements/${e.id}`, summary: "", language: "en", scope: [], systems: [], team: [], canManage: false, canWrite: true,
   ...e,
 });
 const human = (p: Partial<PersonRecord> & { id: string }): PersonRecord => ({ name: "Ada", role: "Pentester", vendor: null, canTest: true, canPlan: false, ...p });
@@ -163,8 +163,14 @@ export async function testPlugin(folder: string, options: TestOptions = {}) {
   const methods = (person: TestOptions["person"]): Record<string, (...args: any[]) => unknown> => ({
     sleep: (ms: number) => void (seen.slept += ms),
     "http.fetch": http,
-    "engagements.list": (o = {}) => page([...engagements.values()].filter((e) => !o.status || o.status.includes(e.status)).map(({ team, canManage, summary: _s, language: _l, scope: _c, systems: _y, ...e }) => (o.team ? { ...e, team, canManage } : e)), o),
+    "engagements.list": (o = {}) => page([...engagements.values()].filter((e) => !o.status || o.status.includes(e.status)).map(({ team, canManage, canWrite, summary: _s, language: _l, scope: _c, systems: _y, ...e }) => (o.team ? { ...e, team, canManage, canWrite } : e)), o),
     "engagements.get": (id) => one(engagements, id, "That engagement"),
+    "engagements.create": ({ title, type, summary = "", status = "planned" }) => {
+      if (!person || person.agent || !person.canPlan) throw refuse("Only somebody who can plan engagements can have one made.", "forbidden");
+      const e = engagement({ id: `engagement-${engagements.size + 1}`, code: `PT-26-${String(engagements.size + 1).padStart(3, "0")}`, title, type, summary, status, team: [{ id: person.id, name: person.name, role: "lead" }], canManage: true });
+      engagements.set(e.id, e);
+      return { id: e.id, code: e.code };
+    },
     "people.list": (o) => page((options.people ?? []).map(human), o),
     "people.away": (o) => page(options.away ?? [], o),
     "people.syncAway": (people: { email: string; away: TimeAway[] }[]) => {
@@ -227,6 +233,16 @@ export async function testPlugin(folder: string, options: TestOptions = {}) {
       });
       const created = triaged.length - before;
       return { created, updated: 0, unchanged: issues.length - created, findings: ids.map(shown) };
+    },
+    "triage.accept": (ids: string[]) => {
+      if (person?.agent) throw refuse("Findings wait in triage for a person.", "forbidden");
+      const waiting = ids.flatMap((id) => findings.get(id) ?? []).filter((f) => f.state === "triage");
+      for (const f of waiting) {
+        const { code } = openEngagement(f.engagement.id);
+        const numbers = [...findings.values()].filter((x) => x.engagement.id === f.engagement.id && x.ref).length;
+        Object.assign(f, { state: "draft", ref: `${code}-F${String(numbers + 1).padStart(2, "0")}` });
+      }
+      return { accepted: waiting.length };
     },
     "inbox.add": (given) => {
       const read = inboxInput.safeParse(given);
@@ -308,6 +324,7 @@ export async function testPlugin(folder: string, options: TestOptions = {}) {
     manifest,
     /** The records as the plugin left them. */
     findings,
+    engagements,
     seen,
     event: (event: string, e: { findingId?: string; engagementId?: string; systemId?: string; details?: Record<string, string | number> } = {}) =>
       run("event", event, { id: "a1", event, time: "2026-01-02T09:00:00.000Z", actor: { name: "Ada", kind: "human" }, systemId: e.systemId ?? null, details: e.details ?? {}, ...at(e) }),

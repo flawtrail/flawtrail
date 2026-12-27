@@ -30,7 +30,10 @@ export interface EngagementDetail extends EngagementSummary {
   scope: { kind: string; value: string; notes: string; inScope: boolean }[];
   systems: { id: string; key: string; name: string }[];
   team: TeamMember[];
+  /** Whoever started this may change its team and dates. false when Flawtrail started it. */
   canManage: boolean;
+  /** They may add findings to it. false when Flawtrail started it. */
+  canWrite: boolean;
 }
 export interface TeamMember {
   /** The same person has the same id in every engagement. */
@@ -214,10 +217,18 @@ export interface Flawtrail {
     /**
      * `team: true` brings the people along, so a list needs no `get` for each
      * one. `canManage`: whoever started this may change its team and dates.
+     * `canWrite`: they may add findings to it.
      */
-    list(o: { status?: string[]; updatedAfter?: string; team: true } & Paging): Promise<Page<EngagementSummary & { team: TeamMember[]; canManage: boolean }>>;
+    list(o: { status?: string[]; updatedAfter?: string; team: true } & Paging): Promise<Page<EngagementSummary & { team: TeamMember[]; canManage: boolean; canWrite: boolean }>>;
     list(o?: { status?: string[]; updatedAfter?: string; team?: false } & Paging): Promise<Page<EngagementSummary>>;
     get(id: string): Promise<EngagementDetail>;
+    /**
+     * Makes one, with whoever pressed the button as its lead. Only for people
+     * who can plan engagements (`person.canPlan`), so an event, a schedule or an
+     * agent can't. `type` is one as in `list`, such as "bug_bounty". `active`
+     * when the work goes on already; else it is planned.
+     */
+    create(e: { title: string; type: string; summary?: string; status?: "planned" | "active" }): Promise<{ id: string; code: string }>;
   };
   /** Active people, no agents. Somebody who can't look people up in Flawtrail gets only themselves. */
   readonly people: {
@@ -275,6 +286,13 @@ export interface Flawtrail {
       /** The finding of each issue, in the same order. null for one the plugin can't read: without read:drafts it can't read what is in triage. */
       findings: (string | null)[];
     }>;
+    /**
+     * Takes findings out of triage, up to 100 at a time: they become drafts and
+     * get their numbers in this order. For what was checked elsewhere already,
+     * and where somebody said that it may. Ones that aren't in triage are left
+     * as they are. Not for agents: their findings wait for a person.
+     */
+    accept(findingIds: string[]): Promise<{ accepted: number }>;
   };
   /** The shared inbox, for findings whose engagement nobody knows yet. People put each one where it belongs, or dismiss it. */
   readonly inbox: {

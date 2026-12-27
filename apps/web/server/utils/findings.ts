@@ -14,7 +14,7 @@ import {
   type NarrativeField,
   type Severity,
 } from "@flawtrail/core";
-import { parseSla, type Prisma } from "@flawtrail/db";
+import { parseSla, type Finding, type Prisma } from "@flawtrail/db";
 import { normalizeDocument } from "@flawtrail/editor/collab";
 import { z } from "zod";
 import type { FindingAccess } from "./access";
@@ -33,6 +33,16 @@ export async function allocateFindingNumber(tx: Tx, engagementId: string): Promi
   const e = await tx.engagement.update({ where: { id: engagementId }, data: { findingSeq: { increment: 1 } }, select: { findingSeq: true } });
   return e.findingSeq - 1;
 }
+
+/** Takes a finding out of triage: it becomes a draft with a number, for whoever accepted it to write up. null when somebody else was faster. */
+export const acceptFinding = (f: Pick<Finding, "id" | "engagementId" | "number" | "assigneeId">, byId: string | null): Promise<number | null> =>
+  prisma.$transaction(async (tx) => {
+    const { count } = await tx.finding.updateMany({ where: { id: f.id, state: "triage", releasedAt: null }, data: { state: "draft", ...(byId && !f.assigneeId ? { assigneeId: byId } : {}) } });
+    if (!count) return null;
+    const number = f.number ?? (await allocateFindingNumber(tx, f.engagementId));
+    await tx.finding.update({ where: { id: f.id }, data: { number } });
+    return number;
+  });
 
 export function narrativeText(f: Partial<Record<(typeof NARRATIVE_KEYS)[number], unknown>>): string {
   return NARRATIVE_KEYS.map((k) => docPlainText((f[k] ?? null) as DocNode | null))

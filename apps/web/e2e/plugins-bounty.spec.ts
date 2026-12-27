@@ -275,15 +275,9 @@ test("a Bugcrowd submission goes to the triage of the engagement in the settings
   }
 });
 
-test("a hunter's reports are followed, answered and handed in from one page", async ({ page, playwright, baseURL }) => {
-  const { services } = await (await admin.get("/api/status")).json();
-  test.skip(services.find((s: { key: string }) => s.key === "worker").state !== "up", "The worker fetches where reports stand.");
-  const stamp = Date.now();
-  const [known, ready] = [`Any shop can read the payouts of others (e2e ${stamp})`, `Receipts can be guessed (e2e ${stamp})`];
+/** Both platforms as a hunter sees them, at the stand-in's address. */
+async function platforms() {
   const [one, crowd] = [pretendHackerone(), pretendBugcrowd()];
-  const report = one.add({ title: known, sent: daysAgo(9), state: "needs-more-info", severity: { rating: "medium", author_type: "Team" } });
-  one.add({ title: "Coupons never run out", sent: daysAgo(2), text: "A coupon works again and again." });
-  one.say(report, "Which of the two shops is yours?", "kelpie-anna", { at: daysAgo(0, 5) });
   const server = createServer(async (req, res) => {
     let body = "";
     for await (const part of req) body += part;
@@ -292,10 +286,88 @@ test("a hunter's reports are followed, answered and handed in from one page", as
     res.writeHead(answer.status ?? 200, { "content-type": "application/json" }).end(typeof answer.body === "string" ? answer.body : JSON.stringify(answer.body));
   });
   await new Promise<void>((r) => server.listen(Number(STAND_IN.split(":")[1]), r));
+  return { one, crowd, close: () => new Promise((r) => (server.closeAllConnections(), server.close(r))) };
+}
+const HUNTER = "e2e-bounty";
+const hunt = async () => {
+  const saved = await admin.patch(`/api/plugins/${HUNTER}`, { data: { enabled: true, settings: { standIn: `http://${STAND_IN}`, hackeroneUser: "aisha" }, secrets: { hackeroneToken: "a-token", bugcrowdToken: "an:id" } } });
+  expect(saved.ok(), await saved.text()).toBe(true);
+  await run(admin, HUNTER, { name: "fetchNow" });
+};
+
+test("one press makes the engagement for a programme, with every report, and each has its switches", async ({ page }) => {
+  const { services } = await (await admin.get("/api/status")).json();
+  test.skip(services.find((s: { key: string }) => s.key === "worker").state !== "up", "The worker fetches where reports stand.");
+  const { one, close } = await platforms();
+  const id = HUNTER;
+  for (let i = 1; i <= 8; i++) one.add({ handle: "mossgate", title: `Flaw ${i}`, sent: daysAgo(20 - i) });
+  one.add({ title: "Coupons never run out", sent: daysAgo(2) });
+  await remove(admin, id);
+  await installFile(admin, pluginFor("bounty", "api.hackerone.com", "hacker-api.bugcrowd.com"));
+  const overview = async () => (await run(admin, id, { name: "overview" })).body.value as { loose: object[]; programmes: { engagement: string; name: string; auto: boolean; accept: boolean }[] };
+  // This one has an engagement already, with the programme's name.
+  const { id: kelpie } = await (await admin.post("/api/engagements", { data: { title: "Kelpie Pay", type: "bug_bounty" } })).json();
+  let engagement = "";
+  try {
+    await hunt();
+    await expect.poll(async () => (await overview()).loose, { timeout: 30_000 }).toMatchObject([{ name: "Mossgate", reports: 8 }]);
+    await page.goto(`/plugins/${id}/reports`);
+    const programmes = page.frameLocator("iframe").getByRole("region", { name: "Programmes" });
+    await expect(programmes).toContainText("8 reports on HackerOne, and no engagement here.");
+    await expectNoHorizontalOverflow(page);
+    await programmes.getByRole("button", { name: "Bring in all 8" }).click();
+    await expect(page.getByText("8 reports of Mossgate are in Flawtrail now.")).toBeVisible({ timeout: 30_000 });
+    const mossgate = async () => (await overview()).programmes.find((p) => p.name === "Mossgate")!;
+    engagement = (await mossgate()).engagement;
+    expect(await (await admin.get(`/api/engagements/${engagement}`)).json()).toMatchObject({ title: "Mossgate", type: "bug_bounty", status: "active" });
+    // All of them are findings, and the oldest report got the first number.
+    const { items } = (await (await admin.get(`/api/findings?engagement=${engagement}`)).json()) as { items: { title: string; state: string; ref: string }[] };
+    expect(items.map((f) => f.state)).toEqual(Array(8).fill("draft"));
+    expect(new Set(items.map((f) => f.ref)).size).toBe(8);
+    const log = (await (await admin.get(`/api/engagements/${engagement}/activity`)).json()) as { items: { action: string }[] };
+    expect(log.items.map((i) => i.action)).toContain("accepted_triage");
+
+    const [bring, skip] = ["Bring in new reports, Mossgate", "Skip triage, Mossgate"].map((name) => programmes.getByRole("switch", { name }));
+    await expect(bring!).toBeChecked();
+    await expect(skip!).toBeChecked();
+    await expectNoHorizontalOverflow(page);
+    await bring!.click();
+    await expect(bring!).not.toBeChecked();
+    await expect.poll(mossgate).toMatchObject({ auto: false, accept: true });
+
+    // One without them: its report waits in triage, until skipping is turned on in the engagement.
+    await programmes.getByRole("listitem").filter({ hasText: "Kelpie Pay" }).getByRole("button", { name: "Bring it in" }).click();
+    await expect(programmes.getByRole("button", { name: "1 waits in triage" })).toBeVisible({ timeout: 15_000 });
+    await page.goto(`/engagements/${kelpie}`);
+    const about = page.getByRole("region", { name: "Bug bounty" });
+    await expect(about.getByText("Wait until you bring them in")).toBeVisible();
+    await expect(about.getByText("You accept each report")).toBeVisible();
+    await about.getByRole("button", { name: "Programme settings" }).click();
+    const settings = page.getByRole("dialog", { name: "Set up the programme of an engagement" });
+    await settings.getByText("Skip triage for reports that are handed in").click();
+    await settings.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByText("Saved. 1 report that waited in triage is accepted.")).toBeVisible();
+    await expect(about.getByText("Skipped for what is handed in")).toBeVisible();
+  } finally {
+    await remove(admin, id);
+    for (const e of [kelpie, engagement]) if (e) await admin.delete(`/api/engagements/${e}`);
+    await close();
+  }
+});
+
+test("a hunter's reports are followed, answered and handed in from one page", async ({ page, playwright, baseURL }) => {
+  const { services } = await (await admin.get("/api/status")).json();
+  test.skip(services.find((s: { key: string }) => s.key === "worker").state !== "up", "The worker fetches where reports stand.");
+  const stamp = Date.now();
+  const [known, ready] = [`Any shop can read the payouts of others (e2e ${stamp})`, `Receipts can be guessed (e2e ${stamp})`];
+  const { one, close } = await platforms();
+  const report = one.add({ title: known, sent: daysAgo(9), state: "needs-more-info", severity: { rating: "medium", author_type: "Team" } });
+  one.add({ title: "Coupons never run out", sent: daysAgo(2), text: "A coupon works again and again." });
+  one.say(report, "Which of the two shops is yours?", "kelpie-anna", { at: daysAgo(0, 5) });
   // Their pages open beside Flawtrail, and none of it goes to the internet.
   await page.context().route("https://hackerone.com/**", (r) => r.fulfill({ contentType: "text/html", body: "<title>HackerOne</title>" }));
 
-  const id = "e2e-bounty";
+  const id = HUNTER;
   await remove(admin, id);
   await installFile(admin, pluginFor("bounty", "api.hackerone.com", "hacker-api.bugcrowd.com"));
   const agent = await agentWith(playwright, baseURL!, admin, "write");
@@ -314,9 +386,7 @@ test("a hunter's reports are followed, answered and handed in from one page", as
     // Their list has a name of its own for it, and that is what goes along.
     expect((await admin.patch(`/api/findings/${second}`, { data: { cwe: "639" } })).ok()).toBe(true);
 
-    const saved = await admin.patch(`/api/plugins/${id}`, { data: { enabled: true, settings: { standIn: `http://${STAND_IN}`, hackeroneUser: "aisha" }, secrets: { hackeroneToken: "a-token", bugcrowdToken: "an:id" } } });
-    expect(saved.ok(), await saved.text()).toBe(true);
-    await run(admin, id, { name: "fetchNow" });
+    await hunt();
     const overview = async () => (await run(admin, id, { name: "overview" })).body.value as { items: { title: string }[]; rows: { finding: string }[] };
     await expect.poll(async () => (await overview()).items.map((i) => i.title), { timeout: 30_000 }).toEqual(["Answer Kelpie Pay"]);
 
@@ -354,8 +424,8 @@ test("a hunter's reports are followed, answered and handed in from one page", as
     await expect(page.getByText("1 report is in triage now. New ones come in automatically from now on.")).toBeVisible();
     await expect(about.getByText("Come in automatically")).toBeVisible();
     await expect(about.getByRole("button", { name: "Bring them in" })).toHaveCount(0);
-    await about.getByRole("button", { name: "Bug bounty programme" }).click();
-    const which = page.getByRole("dialog", { name: "Say which programme an engagement is for" });
+    await about.getByRole("button", { name: "Programme settings" }).click();
+    const which = page.getByRole("dialog", { name: "Set up the programme of an engagement" });
     await expect(which.getByRole("checkbox", { name: "Bring in new reports automatically" })).toBeChecked();
     await which.getByRole("textbox", { name: "What to call it (optional)" }).fill("Kelpie, the shops");
     await expectNoHorizontalOverflow(page);
@@ -390,6 +460,6 @@ test("a hunter's reports are followed, answered and handed in from one page", as
     await admin.delete(`/api/agents/tokens/${agent.tokenId}`);
     await agent.api.dispose();
     if (engagement) await admin.delete(`/api/engagements/${engagement}`);
-    await new Promise((r) => (server.closeAllConnections(), server.close(r)));
+    await close();
   }
 });

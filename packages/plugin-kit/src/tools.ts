@@ -98,7 +98,7 @@ export const toolPlace = (tool: Pick<PluginTool, "input">, input: ToolInput): { 
 };
 
 /** Calls that change something in Flawtrail. What a plugin keeps for itself isn't among them. */
-const CHANGES = new Set<PluginMethod>(["people.syncAway", "findings.update", "findings.requestRetest", "comments.add", "notes.add", "triage.add", "inbox.add", "templates.add"]);
+const CHANGES = new Set<PluginMethod>(["engagements.create", "people.syncAway", "findings.update", "findings.requestRetest", "comments.add", "notes.add", "triage.add", "triage.accept", "inbox.add", "templates.add"]);
 
 /**
  * Why a call isn't allowed at this level, or null. A tool that reads changes

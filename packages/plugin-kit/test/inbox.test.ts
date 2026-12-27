@@ -97,6 +97,28 @@ it("triage says which finding each issue became", async () => {
   write();
 });
 
+it("takes findings out of triage in the order they are given, for people and for itself", async () => {
+  write([...permissions, "write:accept"]);
+  const p = await bounty({ engagements: [{ id: "e1", code: "PT-26-001" }, { id: "e2", status: "closed" }] });
+  await p.ask("triage.add", "e1", [report("1"), report("2"), report("3")]);
+  expect(await p.ask("triage.accept", ["triage-2", "triage-1", "nobody"])).toEqual({ accepted: 2 });
+  expect(["triage-1", "triage-2", "triage-3"].map((id) => [p.findings.get(id)!.state, p.findings.get(id)!.ref])).toEqual([["draft", "PT-26-001-F02"], ["draft", "PT-26-001-F01"], ["triage", null]]);
+  expect(await p.ask("triage.accept", ["triage-2"])).toEqual({ accepted: 0 });
+  const agent = await bounty({ person: { id: "a1", name: "Scout", agent: true }, engagements: [{ id: "e1" }] });
+  await agent.ask("triage.add", "e1", [report("1")]);
+  expect(await agent.ask("triage.accept", ["triage-1"])).toBe("forbidden");
+  write();
+  expect(await (await bounty()).ask("triage.accept", ["triage-1"])).toBe("forbidden");
+});
+
+it("makes an engagement only for somebody who can plan them", async () => {
+  write([...permissions, "write:engagements"]);
+  const make = async (person: TestOptions["person"]) => (await bounty({ person })).ask("engagements.create", { title: "Kelpie Pay", type: "bug_bounty", status: "active" });
+  expect(await make({ id: "u1", name: "Ada", canPlan: true })).toEqual({ id: "engagement-1", code: "PT-26-001" });
+  for (const person of [null, { id: "u1", name: "Ada" }, { id: "a1", name: "Scout", agent: true, canPlan: true }]) expect(await make(person)).toBe("forbidden");
+  write();
+});
+
 it("a person can list what is stored with one finding or all of theirs, but not what belongs to none", async () => {
   const p = await bounty({ person: { id: "u1", name: "Ada" }, findings: [{ id: "f1" }, { id: "f2" }] });
   await p.ask("storage.set", "report:1", 1, { finding: "f1" });

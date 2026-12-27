@@ -38,8 +38,8 @@ export interface MadeByApp {
   scope: { kind: ScopeKind; value: string; notes: string; inScope: boolean }[];
 }
 
-/** Makes an engagement with the rights of `planner`, who leads it unless they named somebody else. */
-export async function createEngagement(planner: SessionUser, b: z.infer<typeof newEngagementSchema>, app?: MadeByApp): Promise<{ id: string; code: string; audit: Omit<ActivityInput, "actor"> }> {
+/** Makes an engagement with the rights of `planner`, who leads it unless they named somebody else. `status`: active when the work goes on already. */
+export async function createEngagement(planner: SessionUser, b: z.infer<typeof newEngagementSchema>, app?: MadeByApp, status: "planned" | "active" = "planned"): Promise<{ id: string; code: string; audit: Omit<ActivityInput, "actor"> }> {
   if (b.startDate && b.endDate && b.endDate < b.startDate) throw createError({ statusCode: 400, statusMessage: "The test period ends before it starts." });
   const customer = await requireCustomer(planner, b.customerId);
   const themeId = b.themeId === undefined ? customer?.themeId : b.themeId;
@@ -71,6 +71,7 @@ export async function createEngagement(planner: SessionUser, b: z.infer<typeof n
         code: await nextEngagementCode(tx, b.type, customer?.key),
         title: b.title,
         type: b.type,
+        status,
         summary: b.summary,
         startDate: b.startDate ?? null,
         endDate: b.endDate ?? null,
