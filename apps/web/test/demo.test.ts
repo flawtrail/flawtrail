@@ -24,6 +24,7 @@ const CANT = [
   /^uploads\.put$/,
   /^evidence\/\[id\]\/picture\.post$/,
   /^engagements\/\[id\]\/(findings\/(draft|import)|imports\/index)\.post$/,
+  /^engagements\/\[id\]\/log\/imports\//,
   /^(engagements|findings)\/\[id\]\/index\.delete$/,
   /^checklists\/\[id\]\.delete$/,
 ];

@@ -12,6 +12,8 @@ export interface FeedItem {
   createdAt: string;
   actor: { id: string; name: string; kind: string } | null;
   viaToken: boolean;
+  /** The connected app that a person did it with. */
+  app: string | null;
   finding: { id: string; ref: string | null; title: string } | null;
   metadata: Record<string, unknown> | null;
 }
@@ -24,7 +26,7 @@ const runs = computed(() => {
   const out: (FeedItem & { times: number })[] = [];
   for (const i of props.items) {
     const last = out[out.length - 1];
-    if (last && last.action === i.action && last.actor?.id === i.actor?.id && last.finding?.id === i.finding?.id && !detail(i)) last.times++;
+    if (last && last.action === i.action && last.actor?.id === i.actor?.id && last.finding?.id === i.finding?.id && last.app === i.app && !detail(i)) last.times++;
     else out.push({ ...i, times: 1 });
   }
   return out;
@@ -60,7 +62,8 @@ const selfTarget = (i: FeedItem) => (i.finding ? "" : ["created_engagement", "de
         <span v-else-if="selfTarget(i)">{{ selfTarget(i) }}</span>
         <span v-if="detail(i)" class="text-muted">{{ " " }}{{ detail(i) }}</span>
         <span v-if="i.times > 1" class="text-muted">{{ " " }}({{ i.times }} times)</span>
-        <span v-if="i.viaToken" class="ml-1 text-xs text-faint">via API</span>
+        <span v-if="i.app" class="ml-1 text-xs text-faint">with {{ i.app }}</span>
+        <span v-else-if="i.viaToken" class="ml-1 text-xs text-faint">via API</span>
       </p>
       <time class="shrink-0 pt-px text-xs tabular-nums text-faint" :datetime="i.createdAt" :title="fullDate(i.createdAt)">{{ timeAgo(i.createdAt) }}</time>
     </li>

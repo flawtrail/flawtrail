@@ -2,6 +2,8 @@ import {
   DEFAULT_SLA_DAYS,
   ENGAGEMENT_TYPE_META,
   MEMBER_ROLE_META,
+  REPORT_LOG_MAX,
+  activityAsked,
   bySeverity,
   defaultMeta,
   findingRef,
@@ -64,6 +66,19 @@ function ownerName(s: { owners: { role: string; user: { name: string } }[]; owne
 }
 
 const asDoc = (v: unknown): DocNode | null => (v && typeof v === "object" && (v as DocNode).type === "doc" ? (v as DocNode) : null);
+
+/** The activity log as the sections show it, the oldest first. */
+async function activityFor(prisma: PrismaClient | Prisma.TransactionClient, engagementId: string, asked: NonNullable<ReturnType<typeof activityAsked>>): Promise<NonNullable<ReportData["activity"]>> {
+  const where = { engagementId, ...(!asked.all && { tags: { hasSome: asked.tags } }) };
+  const [rows, all] = await Promise.all([
+    prisma.logEntry.findMany({ where, orderBy: [{ startedAt: "asc" }, { id: "asc" }], take: REPORT_LOG_MAX, select: { startedAt: true, endedAt: true, who: asked.who, tool: true, target: true, source: asked.source, outcome: true, command: asked.commands, tags: true } }),
+    prisma.logEntry.count({ where }),
+  ]);
+  return {
+    entries: rows.map(({ startedAt, endedAt, who = "", source = "", command = "", tags, ...r }) => ({ ...r, start: startedAt.toISOString(), end: endedAt?.toISOString() ?? null, who, source, command, tags: tags.filter((t) => asked.tags.includes(t)) })),
+    more: all - rows.length,
+  };
+}
 
 export async function loadReportSource(prisma: PrismaClient | Prisma.TransactionClient, engagementId: string, opts: LoadReportOptions = {}): Promise<ReportSource | null> {
   const [e, settings] = await Promise.all([
@@ -174,6 +189,9 @@ export async function loadReportSource(prisma: PrismaClient | Prisma.Transaction
     attackPaths,
     sla: parseSla(settings?.slaDays),
   };
+  const sections: ReportSectionInput[] = e.sections.map((s) => ({ id: s.id, title: s.title, content: asDoc(s.content) }));
+  const asked = activityAsked(sections.map((s) => s.content));
+  if (asked) data.activity = await activityFor(prisma, engagementId, asked);
 
   const final = opts.final ?? false;
   const meta = defaultMeta({
@@ -190,6 +208,5 @@ export async function loadReportSource(prisma: PrismaClient | Prisma.Transaction
     fields: (e.fields ?? {}) as Record<string, unknown>,
   });
 
-  const sections: ReportSectionInput[] = e.sections.map((s) => ({ id: s.id, title: s.title, content: asDoc(s.content) }));
   return { sections, data, meta, themeId: e.themeId };
 }

@@ -86,6 +86,13 @@ export const DOC_LABELS = {
   asAWhole: { en: "for the path as a whole", nb: "for angrepsveien som helhet" },
   attackPathsHere: { en: "Every attack path appears here, step by step.", nb: "Alle angrepsveier vises her, steg for steg." },
   noAttackPaths: { en: "No attack paths yet.", nb: "Ingen angrepsveier ennå." },
+  // activity log
+  time: { en: "Time", nb: "Tid" },
+  who: { en: "Who", nb: "Hvem" },
+  activity: { en: "Activity", nb: "Aktivitet" },
+  from: { en: "from", nb: "fra" },
+  timesIn: { en: "Times are in", nb: "Tidspunktene er i" },
+  moreInLog: { en: "More entries in the log than are shown here:", nb: "Flere oppføringer i loggen enn det som vises her:" },
   // remediation statuses
   open: { en: "Open", nb: "Åpen" },
   inProgress: { en: "In progress", nb: "Under arbeid" },

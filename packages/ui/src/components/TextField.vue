@@ -25,6 +25,8 @@ const props = withDefaults(
     required?: boolean;
     maxlength?: number;
     inputClass?: string;
+    /** What is offered while somebody types. Anything else is fine too. */
+    suggestions?: string[];
   }>(),
   { type: "text", size: "sm" },
 );
@@ -52,6 +54,7 @@ defineExpose({ focus: () => input.value?.focus(), select: () => input.value?.sel
         :inputmode="inputmode"
         :required="required"
         :maxlength="maxlength"
+        :list="suggestions?.length ? `${id}-list` : undefined"
         :aria-label="ariaLabel"
         :aria-describedby="aboutField(id, error || help)"
         :aria-invalid="error ? 'true' : undefined"
@@ -59,6 +62,7 @@ defineExpose({ focus: () => input.value?.focus(), select: () => input.value?.sel
         @keydown.enter="emit('enter')"
         @blur="emit('blur')"
       />
+      <datalist v-if="suggestions?.length" :id="`${id}-list`"><option v-for="s in suggestions" :key="s" :value="s" /></datalist>
       <span v-if="suffix" class="text-xs text-faint">{{ suffix }}</span>
       <slot name="suffix" />
     </div>

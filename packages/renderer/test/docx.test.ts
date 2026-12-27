@@ -155,6 +155,7 @@ describe("components", () => {
     "attack-paths": "From a forwarded email",
     "attack-path": ["Sign in with a reset link", "Names, addresses and payment history of all 312 000 customers"],
     "scope-table": ["*.payments.example.com", "Out of scope"],
+    "activity-log": ["Burp Repeater", "from 203.0.113.24", "Times are in UTC."],
     "severity-scale": ["9.0–10.0", "180 days"],
     chart: ["Findings by test"],
     "revision-history": "First version",

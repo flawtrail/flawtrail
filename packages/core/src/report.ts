@@ -1,5 +1,5 @@
 import { cmp, doc, h, p } from "./build";
-import type { DocNode } from "./document";
+import { walk, type DocNode } from "./document";
 import { displayFieldValue, type FieldDefinitionInput, type FieldType, type FindingField } from "./fields";
 import type { CvssVersion } from "./security/cvss";
 import type { EvidenceKind, RemediationStatus } from "./security/finding";
@@ -84,6 +84,19 @@ export interface ReportScopeItem {
   system: string;
 }
 
+/** Something that was run against a target, for the appendix. */
+export interface ReportLogEntry {
+  start: string;
+  end: string | null;
+  who: string;
+  tool: string;
+  target: string;
+  source: string;
+  outcome: string;
+  command: string;
+  tags: string[];
+}
+
 export interface ReportData {
   engagement: {
     code: string;
@@ -103,6 +116,8 @@ export interface ReportData {
   attackPaths: ReportAttackPath[];
   /** SLA days by severity, for the rating scale. */
   sla: Partial<Record<Severity, number | null>>;
+  /** The activity log, only when a section shows it, and only what that shows. */
+  activity?: { entries: ReportLogEntry[]; /** How many more there are. */ more: number };
 }
 
 /** What of the values on a finding goes in the report: what the theme asks for, and nothing else the organisation keeps. */
@@ -141,6 +156,23 @@ export const FINDING_DETAILS = "finding-details";
 export const ATTACK_PATHS = "attack-paths";
 
 const isComponent = (block: DocNode, name: string) => block.type === "componentBlock" && block.attrs?.name === name;
+
+/** The appendix with the activity log. */
+export const ACTIVITY_LOG = "activity-log";
+/** Entries of the activity log in a report. */
+export const REPORT_LOG_MAX = 1000;
+
+/**
+ * What the sections show of the activity log, or null when none of them does. A
+ * report keeps no more of it than it prints: who reads it may read its data too.
+ */
+export function activityAsked(contents: (DocNode | null | undefined)[]): { commands: boolean; who: boolean; source: boolean; /** Not only entries with one of `tags`. */ all: boolean; tags: string[] } | null {
+  const shown: Record<string, unknown>[] = [];
+  for (const c of contents) walk(c, (n) => void (isComponent(n, ACTIVITY_LOG) && shown.push((n.attrs?.props ?? {}) as Record<string, unknown>)));
+  if (!shown.length) return null;
+  const tags = shown.map((s) => String(s.tag ?? "").trim());
+  return { commands: shown.some((s) => s.showCommands === true), who: shown.some((s) => s.showWho !== false), source: shown.some((s) => s.showSource !== false), all: !tags.every(Boolean), tags: [...new Set(tags.filter(Boolean))] };
+}
 
 /** Whether a section shows the attack paths. */
 export const showsAttackPaths = (content: DocNode | null | undefined): boolean => !!content?.content?.some((b) => isComponent(b, ATTACK_PATHS));

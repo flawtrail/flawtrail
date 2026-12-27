@@ -165,6 +165,7 @@ export const BUILTIN_COMPONENT_NAMES = [
   "attack-paths",
   "attack-path",
   "scope-table",
+  "activity-log",
   "severity-scale",
   "metric",
   "metric-row",

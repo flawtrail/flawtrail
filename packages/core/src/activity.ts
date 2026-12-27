@@ -27,6 +27,11 @@ export const ACTIVITY = {
   updated_scope: { label: "changed the scope of", icon: "crosshair", group: "engagement" },
   added_note: { label: "added a note to", icon: "notebook-pen", group: "engagement" },
   deleted_note: { label: "deleted a note from", icon: "notebook-pen", group: "engagement" },
+  logged_activity: { label: "wrote in the activity log of", icon: "scroll-text", group: "engagement" },
+  changed_log: { label: "changed an entry in the activity log of", icon: "scroll-text", group: "engagement" },
+  deleted_log: { label: "deleted from the activity log of", icon: "scroll-text", group: "engagement" },
+  imported_log: { label: "imported into the activity log of", icon: "file-input", group: "engagement" },
+  exported_log: { label: "downloaded the activity log of", icon: "file-down", group: "engagement" },
   changed_attack_paths: { label: "changed the attack paths of", icon: "route", group: "engagement" },
   updated_checklist: { label: "worked through the checklist of", icon: "list-checks", group: "engagement" },
   // findings
@@ -199,6 +204,9 @@ export const OWNER_VISIBLE_ACTIONS = new Set<ActivityAction>([
   "released_finding", "changed_remediation", "assigned_finding", "requested_retest", "retest_passed", "retest_failed",
   "accepted_risk", "risk_acceptance_expired", "marked_false_positive", "delivered_report", "commented",
 ]);
+
+/** What tools can do all day long. The activity log itself shows it, so the news of an engagement doesn't. */
+export const QUIET_ACTIONS: readonly ActivityAction[] = ["logged_activity", "changed_log"];
 
 export function isActivityAction(v: string): v is ActivityAction {
   return v in ACTIVITY;

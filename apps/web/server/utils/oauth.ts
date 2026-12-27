@@ -2,15 +2,30 @@ import { createHash, createHmac, hkdfSync, timingSafeEqual } from "node:crypto";
 import type { H3Event } from "h3";
 import { publicOrigin, secretKey } from "@flawtrail/db";
 
-// Signing in from an MCP client instead of pasting a token: the parts of OAuth
-// that need no database. An app finds the addresses by itself (RFC 9728 and
+// Signing in from an app instead of pasting a token: the parts of OAuth that
+// need no database. An app finds the addresses by itself (RFC 9728 and
 // RFC 8414), registers (RFC 7591), sends the person to /oauth/authorize, and
 // trades the code it gets back for tokens (utils/connections.ts). Only what the
 // MCP authorization specification asks for is here: public clients, the
-// authorization code with PKCE, and tokens for one address, /api/mcp.
+// authorization code with PKCE, and tokens for one address: /api/mcp for AI
+// agents, or /api/v1 for tools that use the REST API.
 
 export const MCP_PATH = "/api/mcp";
-export const SCOPES = ["read", "submit"] as const;
+/** What a token can be for (RFC 8707). One for the first opens nothing at the second. */
+export const RESOURCES = {
+  mcp: { path: MCP_PATH, scopes: ["read", "submit"] },
+  // "direct" is Write in my name: for a tool that a person works in, so an MCP client isn't offered it.
+  v1: { path: "/api/v1", scopes: ["read", "submit", "direct"] },
+} as const;
+export type Resource = keyof typeof RESOURCES;
+const EACH = Object.keys(RESOURCES) as Resource[];
+
+/** Which of the two an address means, however it is written. Null: neither. */
+export function resourceAt(address: string, origin: string): Resource | null {
+  const href = URL.parse(address)?.href;
+  return EACH.find((r) => href === origin + RESOURCES[r].path) ?? null;
+}
+const bothAddresses = (origin: string) => EACH.map((r) => origin + RESOURCES[r].path).join(" or ");
 
 /** Every address comes from NUXT_PUBLIC_ORIGIN, never from a request. Without it apps can only connect with a token. */
 export function requireOrigin(): string {
@@ -19,27 +34,27 @@ export function requireOrigin(): string {
   return origin;
 }
 
-const RESOURCE_METADATA = `/.well-known/oauth-protected-resource${MCP_PATH}`;
+const RESOURCE_METADATA = "/.well-known/oauth-protected-resource";
 
 /** What /.well-known/ answers, by path. */
 export function wellKnown(origin: string): Record<string, object> {
-  const resource = {
-    resource: origin + MCP_PATH,
+  const about = (r: Resource) => ({
+    resource: origin + RESOURCES[r].path,
     authorization_servers: [origin],
-    scopes_supported: SCOPES,
+    scopes_supported: RESOURCES[r].scopes,
     bearer_methods_supported: ["header"],
     resource_name: "Flawtrail",
-  };
+  });
   return {
-    "/.well-known/oauth-protected-resource": resource,
-    [RESOURCE_METADATA]: resource,
+    [RESOURCE_METADATA]: about("mcp"),
+    ...Object.fromEntries(EACH.map((r) => [RESOURCE_METADATA + RESOURCES[r].path, about(r)])),
     "/.well-known/oauth-authorization-server": {
       issuer: origin,
       authorization_endpoint: `${origin}/oauth/authorize`,
       token_endpoint: `${origin}/api/oauth/token`,
       registration_endpoint: `${origin}/api/oauth/register`,
       revocation_endpoint: `${origin}/api/oauth/revoke`,
-      scopes_supported: SCOPES,
+      scopes_supported: RESOURCES.v1.scopes,
       response_types_supported: ["code"],
       response_modes_supported: ["query"],
       grant_types_supported: ["authorization_code", "refresh_token"],
@@ -52,10 +67,10 @@ export function wellKnown(origin: string): Record<string, object> {
 }
 
 /** The answer to somebody without a good token: where to get one. */
-export function signInChallenge(tokenGiven: boolean): string {
+export function signInChallenge(tokenGiven: boolean, resource: Resource): string {
   const origin = publicOrigin();
   if (!origin) return 'Bearer realm="flawtrail"';
-  return `Bearer ${tokenGiven ? 'error="invalid_token", ' : ""}resource_metadata="${origin}${RESOURCE_METADATA}", scope="${SCOPES.join(" ")}"`;
+  return `Bearer ${tokenGiven ? 'error="invalid_token", ' : ""}resource_metadata="${origin}${RESOURCE_METADATA}${RESOURCES[resource].path}", scope="read submit"`;
 }
 
 /** Routes that take no cookie. Clients that run in a browser call them from their own site. */
@@ -156,8 +171,12 @@ export interface AuthorizeRequest {
   client: Client;
   redirectUri: string;
   codeChallenge: string;
+  /** What it wants tokens for. */
+  resource: Resource;
   /** It asked for no more than reading. */
   readOnly: boolean;
+  /** It asked to write in the person's name. They still have to choose that. */
+  direct: boolean;
   /** Where the browser goes with the answer. */
   answer(params: Record<string, string>): string;
 }
@@ -189,11 +208,21 @@ export function readAuthorizeRequest(search: string, origin: string): ReadReques
   if (q.state.length > 2000) return { ok: false, back: null, problem: "The app sent more than it may. Update it and try again." };
   if (q.response_type !== "code") return problem("unsupported_response_type", "The app asked for something other than a code. Update it and try again.");
   if (q.code_challenge_method !== "S256" || !/^[\w-]{43}$/.test(q.code_challenge)) return problem("invalid_request", "The app didn't protect its request with PKCE (S256). Update it and try again.");
-  // Without it, somebody else's MCP server could send people here and be handed a token for this one.
-  if (URL.parse(q.resource)?.href !== origin + MCP_PATH) return problem("invalid_target", `The app didn't say that it wants to use ${origin}${MCP_PATH}. Check the address you gave it.`);
+  // Without it, somebody else's server could send people here and be handed a token for this one.
+  const resource = resourceAt(q.resource, origin);
+  if (!resource) return problem("invalid_target", `The app didn't say that it wants to use ${bothAddresses(origin)}. Check the address you gave it.`);
 
   const scopes = q.scope.split(" ");
-  return { ok: true, request: { client, redirectUri: q.redirect_uri, codeChallenge: q.code_challenge, readOnly: scopes.includes("read") && !scopes.includes("submit"), answer } };
+  const direct = resource === "v1" && scopes.includes("direct");
+  return { ok: true, request: { client, redirectUri: q.redirect_uri, codeChallenge: q.code_challenge, resource, readOnly: scopes.includes("read") && !scopes.includes("submit") && !direct, direct, answer } };
+}
+
+/** The address a request for tokens names, if it does. */
+export function askedResource(address: string, origin: string): Resource | undefined {
+  if (!address) return undefined;
+  const resource = resourceAt(address, origin);
+  if (!resource) throw new OAuthError("invalid_target", `Tokens from here are only for ${bothAddresses(origin)}.`);
+  return resource;
 }
 
 /** PKCE: whoever brings the code is who asked for it. */

@@ -10,7 +10,7 @@ export default defineEventHandler(async (event) => {
   const read = readAuthorizeRequest(at < 0 ? "" : event.path.slice(at), requireOrigin());
   if (!read.ok) return { state: "wrong" as const, problem: read.problem, back: read.back && { to: read.back.to, address: addressOf(read.back.address) } };
 
-  const { client, redirectUri, readOnly, answer } = read.request;
+  const { client, redirectUri, resource, readOnly, answer } = read.request;
   const app = { name: client.name, address: addressOf(redirectUri) };
   if (!(await mayConnect(me))) {
     // Only names they can see anyway.
@@ -19,13 +19,14 @@ export default defineEventHandler(async (event) => {
   }
   const list = { orderBy: [{ startDate: { sort: "desc", nulls: "last" } }, { code: "desc" }], select: { id: true, code: true, title: true } } satisfies Prisma.EngagementFindManyArgs;
   const reach = await connectScope(me);
+  const direct = mayWriteAs(me, read.request);
   const [engagements, keptAway, plugins] = await Promise.all([
     prisma.engagement.findMany({ ...list, where: reach, take: 500 }),
-    // Theirs too, so they should hear why it isn't there to choose.
-    prisma.engagement.findMany({ ...list, where: { AND: [writeScope(me), { NOT: reach }] }, take: 20 }),
+    // Theirs too: they should hear why it isn't there to choose, and can choose it for a tool that writes in their name.
+    prisma.engagement.findMany({ ...list, where: { AND: [writeScope(me), { NOT: reach }] }, take: direct ? 500 : 20 }),
     activePlugins(),
   ]);
-  return { state: "ask" as const, app, readOnly, needs: await askedFor(event, me), engagements, keptAway: keptAway.map((e) => e.code), withTools: plugins.filter((p) => p.agentTools && p.package.manifest.tools.length).map((p) => p.package.manifest.name).sort(), back: answer({ error: "access_denied" }) };
+  return { state: "ask" as const, app, resource, readOnly, direct, needs: await askedFor(event, me), engagements, keptAway, withTools: plugins.filter((p) => p.agentTools && p.package.manifest.tools.length).map((p) => p.package.manifest.name).sort(), back: answer({ error: "access_denied" }) };
 });
 
 /** Null: a program on their own computer. */

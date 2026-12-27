@@ -2,6 +2,8 @@ import {
   REPORT_STATUS_META,
   SEVERITIES,
   countBySeverity,
+  isZone,
+  wallTime,
   cweLabel,
   isClosed,
   owaspName,
@@ -100,6 +102,32 @@ export function scopeView(values: Values, ctx: RenderContext) {
   const outOfScope = values.showExcluded === false ? [] : scope.filter((s) => !s.inScope).map(row);
   const showSystem = new Set(scope.map((s) => s.system).filter(Boolean)).size > 1;
   return { inScope: scope.filter((s) => s.inScope).map(row), outOfScope, showSystem, cols: showSystem ? [16, 34, 18, 32] : [18, 40, 42] };
+}
+
+export function activityLogView(values: Values, ctx: RenderContext) {
+  const zone = isZone(str(values.zone).trim()) ? str(values.zone).trim() : "UTC";
+  const tag = str(values.tag).trim();
+  const showWho = values.showWho !== false;
+  const days: { day: string; rows: { time: string; who: string; tool: string; command: string; target: string; source: string; outcome: string }[] }[] = [];
+  let last = "";
+  for (const e of ctx.report.activity?.entries ?? []) {
+    if (tag && !e.tags.includes(tag)) continue;
+    const [day, start] = wallTime(zone, new Date(e.start)).split("T") as [string, string];
+    const [endDay, end] = e.end ? (wallTime(zone, new Date(e.end)).split("T") as [string, string]) : [day, ""];
+    if (day !== last) days.push({ day: ctx.date(day), rows: [] });
+    last = day;
+    days.at(-1)!.rows.push({
+      time: end ? `${start}–${endDay === day ? "" : `${ctx.date(endDay, "short")} `}${end}` : start,
+      who: showWho ? e.who : "",
+      tool: e.tool,
+      command: values.showCommands === true ? e.command : "",
+      target: e.target,
+      source: values.showSource !== false && e.source ? `${ctx.t("from")} ${e.source}` : "",
+      outcome: e.outcome,
+    });
+  }
+  const more = ctx.report.activity?.more ?? 0;
+  return { days, showWho, cols: showWho ? [13, 14, 20, 30, 23] : [14, 26, 34, 26], notes: [`${ctx.t("timesIn")} ${zone.replaceAll("_", " ")}.`, ...(more ? [`${ctx.t("moreInLog")} ${fmtNumber(more, ctx.lang)}.`] : [])] };
 }
 
 export function severityScaleView(values: Values, ctx: RenderContext) {

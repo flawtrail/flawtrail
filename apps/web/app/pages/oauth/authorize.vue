@@ -2,9 +2,9 @@
 import { Button, Checkbox, ErrorText, Field, Icon, Notice, Segmented, Select, TextField } from "@flawtrail/ui";
 import { useDocumentVisibility, useEventListener, useMounted, useWindowFocus } from "@vueuse/core";
 
-// An app wants to connect to /api/mcp and sent somebody here. They choose what
-// it reaches and press Allow, and the browser takes the answer back to the app.
-// Everything the app says about itself is only that: what it says.
+// An app wants to connect to /api/mcp or /api/v1 and sent somebody here. They
+// choose what it reaches and press Allow, and the browser takes the answer back
+// to the app. Everything the app says about itself is only that: what it says.
 
 definePageMeta({ layout: "bare" });
 useHead({ title: "Connect an app" });
@@ -17,23 +17,32 @@ const ask = computed(() => (data.value?.state === "ask" ? data.value : null));
 const app = computed(() => (data.value && data.value.state !== "wrong" ? data.value.app : null));
 const orgName = computed(() => me.value?.org?.name || "Flawtrail");
 
+const scope = ref<"read" | "write">(ask.value?.readOnly ? "read" : "write");
+// Only a tool that asks for it is offered this, and it is never chosen for them.
+const inMyName = ref(false);
+const direct = computed(() => !!ask.value?.direct && scope.value === "write" && inMyName.value);
+
 // The broad one is only chosen for them when there is nothing else to choose.
 const reach = ref<"all" | "some">(ask.value?.engagements.length ? "some" : "all");
-const chosen = ref<string[]>([]);
-const choose = (id: string, on: boolean) => (chosen.value = on ? [...chosen.value, id] : chosen.value.filter((x) => x !== id));
+const picked = ref<string[]>([]);
+const choose = (id: string, on: boolean) => (picked.value = on ? [...picked.value, id] : picked.value.filter((x) => x !== id));
 const find = ref("");
+// What is kept away from AI is there to choose only for a tool that somebody works in themselves.
+const engagements = computed(() => (ask.value ? [...ask.value.engagements, ...(direct.value ? ask.value.keptAway : [])] : []));
+const chosen = computed(() => picked.value.filter((id) => engagements.value.some((e) => e.id === id)));
 const shown = computed(() => {
   const words = find.value.toLowerCase().split(/\s+/).filter(Boolean);
-  return (ask.value?.engagements ?? []).filter((e) => chosen.value.includes(e.id) || words.every((w) => `${e.code} ${e.title}`.toLowerCase().includes(w)));
+  return engagements.value.filter((e) => chosen.value.includes(e.id) || words.every((w) => `${e.code} ${e.title}`.toLowerCase().includes(w)));
 });
 
 const keptAway = computed(() => {
-  const codes = ask.value?.keptAway ?? [];
-  return codes.length ? `${new Intl.ListFormat("en-GB").format(codes)} ${codes.length === 1 ? "is" : "are"} kept away from AI, by the lead or by classification.` : "";
+  const codes = (ask.value?.keptAway ?? []).map((e) => e.code);
+  if (!codes.length) return "";
+  const some = codes.length > 5 ? `${codes.slice(0, 4).join(", ")} and ${codes.length - 4} others` : new Intl.ListFormat("en-GB").format(codes);
+  return `${some} ${codes.length === 1 ? "is" : "are"} kept away from AI, by the lead or by classification.`;
 });
 
-const scope = ref<"read" | "write">(ask.value?.readOnly ? "read" : "write");
-const makesNew = computed(() => reach.value === "all" && scope.value === "write" && can("engagements.manage"));
+const makesNew = computed(() => ask.value?.resource === "mcp" && reach.value === "all" && scope.value === "write" && can("engagements.manage"));
 const days = ref("90");
 const DAYS = [
   { label: "After 30 days", value: "30" },
@@ -51,7 +60,7 @@ const password = ref("");
 const visible = useDocumentVisibility();
 const focused = useWindowFocus();
 watch([visible, focused], async () => {
-  if (visible.value !== "visible" || !ask.value || ask.value.engagements.length) return;
+  if (visible.value !== "visible" || !ask.value || engagements.value.length) return;
   await refresh();
   needs.value = ask.value?.needs ?? "";
 });
@@ -66,7 +75,7 @@ async function send(answer: "allow" | "refuse") {
   try {
     const { to } = await $fetch("/api/oauth/authorize", {
       method: "POST",
-      body: answer === "allow" ? { answer, request, everywhere: reach.value === "all", engagementIds: reach.value === "all" ? [] : chosen.value, scope: scope.value, days: days.value === "never" ? null : Number(days.value), password: password.value } : { answer, request },
+      body: answer === "allow" ? { answer, request, everywhere: reach.value === "all", engagementIds: reach.value === "all" ? [] : chosen.value, scope: scope.value, direct: direct.value, days: days.value === "never" ? null : Number(days.value), password: password.value } : { answer, request },
     });
     window.location.replace(to);
   } catch (e) {
@@ -121,12 +130,12 @@ async function signInAgain() {
           <Segmented v-model="reach" full :options="[{ label: 'All of Flawtrail', value: 'all' }, { label: 'Only what I choose', value: 'some' }]" />
         </Field>
         <p v-if="reach === 'all'" class="mt-2.5 text-sm text-ink-2">Every engagement you can write in, now and later.</p>
-        <template v-else-if="!ask.engagements.length">
+        <template v-else-if="!engagements.length">
           <p class="mt-2.5 text-sm text-ink-2">There is no engagement to choose yet. {{ can("engagements.manage") ? "Make one, and come back to this page." : "Ask the lead of an open one to add you to its team." }}</p>
           <Button v-if="can('engagements.manage')" as="a" href="/engagements?new=1" target="_blank" variant="secondary" size="sm" icon="plus" class="mt-2.5">New engagement</Button>
         </template>
-        <TextField v-if="reach === 'some' && ask.engagements.length > 8" v-model="find" icon="search" placeholder="Find an engagement" aria-label="Find an engagement" class="mt-2.5" />
-        <div v-if="reach === 'some' && ask.engagements.length" role="group" aria-label="Engagements it can reach" class="mt-2.5 max-h-60 overflow-y-auto rounded-xl border border-line">
+        <TextField v-if="reach === 'some' && engagements.length > 8" v-model="find" icon="search" placeholder="Find an engagement" aria-label="Find an engagement" class="mt-2.5" />
+        <div v-if="reach === 'some' && engagements.length" role="group" aria-label="Engagements it can reach" class="mt-2.5 max-h-60 overflow-y-auto rounded-xl border border-line">
           <Checkbox
             v-for="e in shown"
             :key="e.id"
@@ -138,7 +147,8 @@ async function signInAgain() {
           />
           <p v-if="!shown.length" class="px-3.5 py-3 text-sm text-muted">No engagement matches.</p>
         </div>
-        <p v-if="keptAway || (reach === 'some' && ask.engagements.length)" class="mt-1.5 text-xs text-muted">{{ keptAway }} {{ reach === "some" ? "To add one later, connect the app again." : "" }}</p>
+        <p v-if="(keptAway && !direct) || (reach === 'some' && engagements.length)" class="mt-1.5 text-xs text-muted">{{ direct ? "" : keptAway }} {{ reach === "some" ? "To add one later, connect the app again." : "" }}</p>
+        <Notice v-if="keptAway && direct" tone="warning" class="mt-2.5">{{ keptAway }} An app that writes in your name reaches {{ ask.keptAway.length === 1 ? "it" : "them" }} too. Only allow that when no AI reads along.</Notice>
       </div>
       <div>
         <Field label="What it can do">
@@ -147,10 +157,18 @@ async function signInAgain() {
         <ul class="mt-2.5 flex flex-col gap-1.5 text-sm text-ink-2">
           <li class="flex gap-2"><Icon name="eye" :size="15" class="mt-0.5 shrink-0 text-muted" />It reads the scope, team and findings there, drafts too. That goes to whoever runs the app.</li>
           <li v-if="makesNew" class="flex gap-2"><Icon name="folder-plus" :size="15" class="mt-0.5 shrink-0 text-muted" />It can make new engagements. You lead them, and only people can change them afterwards.</li>
-          <li v-if="scope === 'write'" class="flex gap-2"><Icon name="inbox" :size="15" class="mt-0.5 shrink-0 text-muted" />What it submits waits in triage until a person accepts it. It works as an agent, not as you.</li>
+          <li v-if="direct" class="flex gap-2"><Icon name="user-round" :size="15" class="mt-0.5 shrink-0 text-muted" />What it sends has your name on it. The activity also says that it came with this app.</li>
+          <li v-else-if="scope === 'write'" class="flex gap-2"><Icon name="inbox" :size="15" class="mt-0.5 shrink-0 text-muted" />What it submits waits in triage until a person accepts it. It works as an agent, not as you.</li>
           <li v-if="scope === 'write' && ask.withTools.length" class="flex gap-2"><Icon name="blocks" :size="15" class="mt-0.5 shrink-0 text-muted" />It can also use what {{ listed(ask.withTools) }} {{ ask.withTools.length === 1 ? "has" : "have" }} for agents. What those would send somewhere else waits until a person says yes.</li>
           <li v-if="scope === 'read'" class="flex gap-2"><Icon name="lock" :size="15" class="mt-0.5 shrink-0 text-muted" />It can't submit or change anything.</li>
         </ul>
+        <Checkbox
+          v-if="ask.direct && scope === 'write'"
+          v-model="inMyName"
+          label="Write in my name"
+          help="What it sends becomes your own draft, without triage, and it can add evidence to findings you may edit. For a tool you work in yourself. Leave it off for an AI agent."
+          class="mt-3 rounded-xl border border-line px-3.5 py-2.5"
+        />
       </div>
       <Select v-model="days" label="Ends" :options="DAYS" help="Or earlier, when you end it under Your account or can no longer write in an engagement." />
       <TextField v-if="needs === 'password'" v-model="password" label="Your password" type="password" autocomplete="current-password" help="To confirm it's you. You signed in a while ago, and an app stays connected after you have signed out." />
@@ -159,7 +177,7 @@ async function signInAgain() {
         <Button type="submit" variant="primary" size="md" :loading="busy === 'allow'" :disabled="!ready || (reach === 'some' && !chosen.length) || (needs === 'password' && !password) || !!busy" class="h-11 w-full justify-center text-base">Allow</Button>
         <Button variant="secondary" size="md" :loading="busy === 'refuse'" :disabled="!ready || !!busy" class="h-11 w-full justify-center text-base" @click="send('refuse')">Don't allow</Button>
       </div>
-      <p v-if="ready && reach === 'some' && !chosen.length && ask.engagements.length" class="-mt-2 text-center text-xs text-muted">Choose at least one engagement to allow it.</p>
+      <p v-if="ready && reach === 'some' && !chosen.length && engagements.length" class="-mt-2 text-center text-xs text-muted">Choose at least one engagement to allow it.</p>
     </form>
   </SignInFrame>
 

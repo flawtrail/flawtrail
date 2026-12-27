@@ -145,6 +145,14 @@ export const SAMPLE_REPORT_DATA: ReportData = {
     },
   ],
   sla: { critical: 7, high: 30, medium: 90, low: 180, info: null },
+  activity: {
+    entries: [
+      { start: "2026-11-02T08:10:00Z", end: "2026-11-02T09:05:00Z", who: "Aisha Rahman", tool: "nmap", target: "minside.example.com", source: "203.0.113.24", outcome: "443 only", command: "nmap -sV -Pn minside.example.com", tags: ["recon"] },
+      { start: "2026-11-02T12:30:00Z", end: "2026-11-02T14:00:00Z", who: "Aisha Rahman", tool: "ffuf", target: "https://minside.example.com", source: "203.0.113.24", outcome: "Nothing new", command: "ffuf -u https://minside.example.com/FUZZ -w words.txt -rate 10", tags: ["web"] },
+      { start: "2026-11-04T09:15:00Z", end: null, who: "Jonas Berg", tool: "Burp Repeater", target: "https://minside.example.com/api/invoices", source: "203.0.113.25", outcome: "Invoices of other customers", command: "GET /api/invoices/104522 HTTP/1.1", tags: [] },
+    ],
+    more: 0,
+  },
 };
 
 export const SAMPLE_SECTIONS: { id: string; title: string; content: DocNode }[] = [

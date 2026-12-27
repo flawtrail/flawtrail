@@ -49,6 +49,8 @@ the user.
   at once.
 - Something only a person can do, such as a phone number, a purchase or an identity check:
   `bounty_ask_person`, and carry on with something else.
+- `log_activity` for the scans and rounds of requests you send, with when, the tool and the
+  target. A programme can ask what you did, and when.
 - `log_note` when you finish an area, also when you found nothing.
 
 ## Write it up

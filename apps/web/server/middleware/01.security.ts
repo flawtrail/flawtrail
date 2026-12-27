@@ -63,10 +63,10 @@ export default defineEventHandler((event) => {
     return sendNoContent(event);
   }
   if (!path.startsWith("/api/") || !UNSAFE.has(event.method)) return;
-  // The same for agents and scripts at /api/v1, once they bring a token:
-  // those routes accept nothing else (requireApiToken). Routes that go by the
-  // cookie keep the check.
-  if (path.startsWith("/api/v1/") && /^Bearer\s+sk_\S+$/i.test(getHeader(event, "authorization") ?? "")) return;
+  // The same for agents, scripts and connected apps at /api/v1, once they bring
+  // a token: those routes accept nothing else (requireApiToken). Routes that go by
+  // the cookie keep the check.
+  if (path.startsWith("/api/v1/") && bearerOf(event)) return;
   const site = getHeader(event, "sec-fetch-site");
   if (site && site !== "same-origin" && site !== "none") {
     throw createError({ statusCode: 403, statusMessage: "Cross-site request refused." });

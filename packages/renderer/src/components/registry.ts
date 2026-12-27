@@ -19,6 +19,7 @@ import SeveritySummary from "./SeveritySummary.vue";
 import FindingsTable from "./FindingsTable.vue";
 import Finding from "./Finding.vue";
 import FindingDetails from "./FindingDetails.vue";
+import ActivityLog from "./ActivityLog.vue";
 import AttackPath from "./AttackPath.vue";
 import AttackPaths from "./AttackPaths.vue";
 import ScopeTable from "./ScopeTable.vue";
@@ -32,6 +33,7 @@ const VUE: Record<string, Component> = {
   "attack-paths": AttackPaths,
   "attack-path": AttackPath,
   "scope-table": ScopeTable,
+  "activity-log": ActivityLog,
   "severity-scale": SeverityScale,
   metric: Metric,
   "metric-row": MetricRow,

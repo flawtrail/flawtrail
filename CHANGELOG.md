@@ -4,6 +4,22 @@ What changes for people who use or run Flawtrail. Versions follow
 [semantic versioning](https://semver.org); until 1.0, a new minor version can
 need something from you, and says so here.
 
+## Unreleased
+
+- **An activity log** for each engagement, under *Journal → Activity log*: who ran what, from
+  where, against what, and when. *Was this us?* takes the time and address of an alert and says
+  what was going on then. Entries are quick to add by hand, and come from agents and CSV files
+  too. It warns when a command looks like it holds a password. Only the team sees it, unless you
+  put the new part *Activity log* in the report. [How it works](docs/ACTIVITY-LOG.md).
+- For agents: the MCP tool `log_activity`. `log_note` is still there for what was found out.
+- **Tools that use the REST API can sign in with the browser**, as AI agents do over MCP, so
+  nobody pastes a token into Burp or a command line. You choose which engagements they reach.
+- Such a tool can ask to **write in your name**: what it sends becomes your own draft, and it adds
+  evidence to findings you may edit. It is off until you tick it, and isn't for AI agents.
+  [How it works](docs/AGENTS.md#in-a-tool-that-uses-the-rest-api).
+- In the REST API: `GET /api/v1/findings/{id}`, and `/api/v1/engagements/{id}/log` to read and
+  write the activity log.
+
 ## 0.1.0-beta.11
 
 - **New versions of plugins come without a new Flawtrail.** They are on a

@@ -94,6 +94,12 @@ export default defineEventHandler(async (event) => {
             await recordActivity(event, { actor: me, ...audit });
             return mcpToolText(result);
           }
+          case "log_activity": {
+            const { engagementId, ...a } = parseArgs(MCP_INPUTS.log_activity, args);
+            const { audit, ...result } = await agentLogActivity(me, engagementId, a);
+            if (audit) await recordActivity(event, { actor: me, ...audit });
+            return mcpToolText(result);
+          }
           case "import_scan": {
             const { engagementId, content, ...a } = parseArgs(MCP_INPUTS.import_scan, args);
             if (content === undefined) {

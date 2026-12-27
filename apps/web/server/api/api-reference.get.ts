@@ -4,5 +4,5 @@ import { activePlugins } from "../utils/plugins/active";
 export default defineEventHandler(async (event) => {
   await requirePermission(event, "agents.manage");
   const added = (await activePlugins()).filter((p) => p.agentTools).flatMap(({ id, package: { manifest } }) => manifest.tools.map((t) => ({ name: toolName(id, t.id), title: t.title, description: `${t.description} From the plugin ${manifest.name}.` })));
-  return { endpoints: API_ENDPOINTS, errors: API_ERRORS, tools: [...API_TOOLS, ...added] };
+  return { endpoints: API_ENDPOINTS, scopes: API_SCOPES, errors: API_ERRORS, tools: [...API_TOOLS, ...added] };
 });

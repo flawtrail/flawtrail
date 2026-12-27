@@ -90,6 +90,8 @@ model User {
   threads          CommentThread[]
   activity         ActivityEvent[]
   notes            EngagementNote[]
+  logEntries       LogEntry[]         @relation("logAuthor")
+  logEdits         LogEntry[]         @relation("logEditor")
   views            EngagementView[]
   retestsRequested Retest[]           @relation("RetestRequester")
   retestsPerformed Retest[]           @relation("RetestTester")
@@ -278,8 +280,12 @@ model AgentConnection {
   redirectUri   String
   /// The PKCE challenge, S256.
   codeChallenge String
+  /// What its tokens open: mcp (/api/mcp) | v1 (/api/v1). Never both.
+  resource      String                 @default("mcp")
   /// read | write
   scope         String
+  /// "Write in my name": what it sends is theirs, not an agent's. Only for v1, with write.
+  direct        Boolean                @default(false)
   /// It reaches all they can write in, also what comes later.
   everywhere    Boolean                @default(false)
   /// Otherwise the engagements they chose for it. No relation: one that is gone matches nothing.
@@ -626,6 +632,7 @@ model Engagement {
   findings       Finding[]
   checklists     EngagementChecklist[]
   notes          EngagementNote[]
+  logEntries     LogEntry[]
   imports        ImportBatch[]
   reports        ReportVersion[]
   threads        CommentThread[]
@@ -767,6 +774,48 @@ model EngagementNote {
   @@index([engagementId, createdAt])
 }
 
+/// The activity log: who did what, from where, against what and when. For the team only.
+model LogEntry {
+  id           String     @id @default(cuid())
+  engagementId String
+  engagement   Engagement @relation(fields: [engagementId], references: [id], onDelete: Cascade)
+  /// Who wrote it down: a person or an agent.
+  authorId     String?
+  author       User?      @relation("logAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+  /// Who did it, by name: the author's, or what an imported file says.
+  who          String
+  /// The token or connected app it came with.
+  tokenId      String?
+  /// Hashed with who sent it, so that sending an entry twice adds it once.
+  key          String?
+  /// The file it came from, when it was imported.
+  importId     String?
+  startedAt    DateTime
+  /// Null: a moment, or nobody wrote when it ended.
+  endedAt      DateTime?
+  tool         String     @default("")
+  command      String     @default("")
+  source       String     @default("")
+  target       String     @default("")
+  account      String     @default("")
+  description  String     @default("")
+  output       String     @default("")
+  outcome      String     @default("")
+  tags         String[]
+  findingId    String?
+  finding      Finding?   @relation(fields: [findingId], references: [id], onDelete: SetNull)
+  createdAt    DateTime   @default(now())
+  editedAt     DateTime?
+  editedById   String?
+  editedBy     User?      @relation("logEditor", fields: [editedById], references: [id], onDelete: SetNull)
+
+  @@unique([engagementId, key])
+  @@index([engagementId, startedAt, id])
+  @@index([engagementId, importId])
+  @@index([findingId])
+  @@index([authorId])
+}
+
 // ---------------------------------------------------------------------------
 // Findings
 
@@ -847,6 +896,7 @@ model Finding {
   retests        Retest[]
   checklistItems ChecklistItem[]
   notes          EngagementNote[]
+  logEntries     LogEntry[]
   activity       ActivityEvent[]
   pluginData     PluginStore[]
   pluginRequests PluginRequest[]

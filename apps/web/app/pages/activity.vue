@@ -131,7 +131,7 @@ function target(e: Row): { text: string; code?: string; to?: string } | null {
 }
 
 // Metadata in words. Identifiers and the fields the target already shows stay out.
-const SKIP = new Set(["name", "title", "label", "key", "number", "code", "retest", "thread", "evidence", "agentId", "entity", "renamedFrom", "from", "to", "until", "sha256"]);
+const SKIP = new Set(["name", "title", "label", "key", "number", "code", "retest", "thread", "evidence", "agentId", "entity", "renamedFrom", "from", "to", "until", "sha256", "entry", "of", "startedAt"]);
 const LABELS: Record<string, string> = {
   versionLabel: "Version",
   visibility: "Visible to",
@@ -146,6 +146,8 @@ function details(e: Row): string[] {
   if (typeof m.from === "string" && typeof m.to === "string") out.push(`From ${word(m.from)} to ${word(m.to)}`);
   if (typeof m.until === "string") out.push(`Until ${formatDate(m.until, { day: "numeric", month: "short", year: "numeric" })}`);
   if (typeof m.renamedFrom === "string") out.push(`Was ${m.renamedFrom}`);
+  if (typeof m.of === "string") out.push(`Logged by ${m.of}`);
+  if (typeof m.startedAt === "string") out.push(`From ${formatDate(m.startedAt, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}`);
   for (const [k, v] of Object.entries(m)) {
     if (SKIP.has(k) || v === null || v === undefined || v === "") continue;
     let val: string | null = null;

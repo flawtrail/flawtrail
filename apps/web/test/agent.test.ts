@@ -42,7 +42,7 @@ describe("MCP dispatch", () => {
 
   it("lists every tool with an object input schema", async () => {
     const r = (await handleMcpPayload(call("tools/list"), ctx())) as { result: { tools: typeof MCP_TOOLS } };
-    expect(r.result.tools.map((t) => t.name).sort()).toEqual(["add_evidence", "create_engagement", "get_engagement", "get_upload_address", "import_scan", "list_engagements", "list_findings", "list_my_reports", "list_my_requests", "log_note", "report_to_inbox", "submit_finding"]);
+    expect(r.result.tools.map((t) => t.name).sort()).toEqual(["add_evidence", "create_engagement", "get_engagement", "get_upload_address", "import_scan", "list_engagements", "list_findings", "list_my_reports", "list_my_requests", "log_activity", "log_note", "report_to_inbox", "submit_finding"]);
     for (const t of r.result.tools) {
       expect(t.inputSchema.type).toBe("object");
       expect(t.description.length).toBeGreaterThan(40);
@@ -59,7 +59,7 @@ describe("MCP dispatch", () => {
   });
 
   it("marks exactly the writing tools", () => {
-    expect([...MCP_WRITE_TOOLS].sort()).toEqual(["add_evidence", "create_engagement", "get_upload_address", "import_scan", "log_note", "report_to_inbox", "submit_finding"]);
+    expect([...MCP_WRITE_TOOLS].sort()).toEqual(["add_evidence", "create_engagement", "get_upload_address", "import_scan", "log_activity", "log_note", "report_to_inbox", "submit_finding"]);
   });
 
   it("passes tool calls through with their arguments", async () => {

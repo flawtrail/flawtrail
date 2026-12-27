@@ -27,7 +27,9 @@ Flawtrail is not a word processor. The unit of work is the **finding**, not the
 page:
 
 - **Engagements** hold the scope, the team, the test window, methodology
-  checklists, a journal, the findings and the report.
+  checklists, a journal, the findings and the report. An **activity log** has who ran
+  what, from where and when, and answers whether an alert was you
+  ([guide](docs/ACTIVITY-LOG.md)).
 - **Findings** are written once, with CVSS 3.1 or 4.0, CWE, OWASP category,
   affected targets, HTTP evidence and screenshots. A finding goes through QA
   (draft → in review → ready) before anyone outside the team sees it. Several
@@ -168,12 +170,14 @@ and issue it a token. The token is shown once.
 - **MCP**: point an MCP client at `<origin>/api/mcp` with the header
   `Authorization: Bearer <token>`. Tools: `list_engagements`,
   `get_engagement`, `list_findings`, `submit_finding`, `add_evidence`,
-  `log_note`, `import_scan`, `report_to_inbox`, `list_my_reports`.
+  `log_note`, `log_activity`, `import_scan`, `report_to_inbox`, `list_my_reports`.
   Or sign in from the tool, [without a token](docs/AGENTS.md#sign-in-from-your-tool). One
   that you let in to all of Flawtrail can make engagements too.
 - **REST**: the same operations under `<origin>/api/v1` (`/me`,
-  `/engagements`, `/engagements/:id/findings`, `/findings/:id/evidence`,
-  `/engagements/:id/notes`, `/engagements/:id/imports`, `/inbox`).
+  `/engagements`, `/engagements/:id/findings`, `/findings/:id`,
+  `/findings/:id/evidence`, `/engagements/:id/notes`, `/engagements/:id/log`,
+  `/engagements/:id/imports`, `/inbox`). A tool you work in, such as Burp, can
+  [sign in with the browser](docs/AGENTS.md#in-a-tool-that-uses-the-rest-api) too.
 
 **Settings → API reference** describes every call with its fields and an
 example, and offers the same as an OpenAPI file (`/api/openapi`, which agents

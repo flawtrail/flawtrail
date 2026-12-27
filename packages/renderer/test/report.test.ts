@@ -123,6 +123,18 @@ describe("pentest report", () => {
     expect(t).toContain("Domain");
   });
 
+  it("lists the activity log by day, and commands only when asked", async () => {
+    const t = text(await render(build.doc(build.cmp("activity-log", { zone: "Europe/Oslo" }))));
+    for (const s of ["2 November 2026", "09:10–10:05", "Aisha Rahman", "from 203.0.113.24", "4 November 2026", "10:15", "Times are in Europe/Oslo."]) expect(t).toContain(s);
+    expect(t).not.toContain("nmap -sV");
+    const all = text(await render(build.doc(build.cmp("activity-log", { showCommands: true, showWho: false, tag: "recon", zone: "Mars" }))));
+    expect(all).toContain("nmap -sV -Pn minside.example.com");
+    expect(all).toContain("Times are in UTC.");
+    for (const s of ["Aisha Rahman", "ffuf", "Burp"]) expect(all).not.toContain(s);
+    expect(text(await render(build.doc(build.cmp("activity-log")), { report: { ...SAMPLE_REPORT_DATA, activity: undefined } }))).toContain("No data yet");
+    expect(text(await render(build.doc(build.cmp("activity-log")), { lang: "nb", report: { ...SAMPLE_REPORT_DATA, activity: { entries: SAMPLE_REPORT_DATA.activity!.entries, more: 1234 } } }))).toMatch(/Flere oppføringer i loggen enn det som vises her: 1\s234\./);
+  });
+
   it("explains the rating scale with the organisation's deadlines", async () => {
     const t = text(await render(build.doc(build.cmp("severity-scale"))));
     expect(t).toContain("9.0–10.0");

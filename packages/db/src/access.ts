@@ -34,8 +34,8 @@ export interface Viewer {
   customers: readonly string[] | null;
   /** They work at a customer, not here. */
   outside: boolean;
-  /** A connected app: the person who connected it, as they are now, what they let it in to (everything, or the engagements they chose), and the classifications kept away from AI. */
-  actsFor?: Viewer & { everywhere: boolean; engagementIds: string[]; aiBlockedLabels: readonly string[] };
+  /** A connected app: the person who connected it, as they are now, what they let it in to (everything, or the engagements they chose), whether it writes in their name, and the classifications kept away from AI. */
+  actsFor?: Viewer & { everywhere: boolean; engagementIds: string[]; direct: boolean; aiBlockedLabels: readonly string[] };
 }
 const can = (user: Viewer, p: Permission) => hasPermission(user.permissions, p);
 
@@ -108,13 +108,17 @@ export const aiMayRead = (blockedLabels: readonly string[]): Prisma.EngagementWh
  * everywhere. Either way the person who connected it must still be able to write
  * there, and nobody keeps them away from AI. So it loses an engagement the
  * moment one of these changes, without anybody having to think of the app.
+ *
+ * Nobody can tell whether an app is an AI: its name is only what it says. So each
+ * one is kept out like an agent, except one that writes in somebody's name: they
+ * said that they work in it themselves.
  */
 export function teamScope(user: Viewer): Prisma.EngagementWhereInput {
   if (user.outside) return NONE;
   const member = { ...wall(user), members: { some: { userId: user.id } } };
   const person = user.actsFor;
   if (!person) return member;
-  return { AND: [...(person.everywhere ? [wall(user)] : [member, { id: { in: person.engagementIds } }]), aiMayRead(person.aiBlockedLabels), writerIn(person)] };
+  return { AND: [...(person.everywhere ? [wall(user)] : [member, { id: { in: person.engagementIds } }]), ...(person.direct ? [] : [aiMayRead(person.aiBlockedLabels)]), writerIn(person)] };
 }
 
 /** Prisma filter: engagements this person sees all of. The other ones they can open show what was delivered. */
