@@ -44,7 +44,7 @@
   "devDependencies": {
     "@flawtrail/plugin-kit": "workspace:*",
     "@flawtrail/renderer": "workspace:*",
-    "@types/node": "^24.10.1",
+    "@types/node": "^26.6.12",
     "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.15.6",
     "@types/pg-copy-streams": "^1.2.5",
