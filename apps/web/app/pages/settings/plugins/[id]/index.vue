@@ -136,12 +136,14 @@ async function remove() {
           <PluginFields :plugin="p" @saved="reload" />
         </SettingsSection>
 
-        <SettingsSection v-for="s in p.screens" :key="s.id" :title="s.title" :description="s.about">
-          <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <LinkButton v-if="p.enabled" :to="`/settings/plugins/${p.id}/${s.id}`" variant="secondary">Open</LinkButton>
-            <p v-else class="text-sm text-muted">Turn the plugin on to open this.</p>
+        <section v-for="s in p.screens" :key="s.id" class="sk-card mb-5 flex flex-wrap items-center justify-between gap-x-8 gap-y-3 p-5 sm:p-6">
+          <div class="min-w-0 max-w-2xl">
+            <h2 class="sk-card-title">{{ s.title }}</h2>
+            <p v-if="s.about" class="mt-1 text-xs leading-relaxed text-muted">{{ s.about }}</p>
           </div>
-        </SettingsSection>
+          <LinkButton v-if="p.enabled" :to="`/settings/plugins/${p.id}/${s.id}`" variant="secondary">Open</LinkButton>
+          <p v-else class="text-sm text-muted">Turn the plugin on to open this.</p>
+        </section>
 
         <SettingsSection v-if="p.hooks.length" title="Incoming calls" description="Addresses for another system to call. Whoever knows one can call it, so treat it as a secret.">
           <div v-for="h in p.hooks" :key="h.id">
