@@ -228,7 +228,7 @@ describe("handing in", () => {
   it("puts the report together from the finding", async () => {
     const { p, check } = await set({ person: AGENT });
     await check("f1");
-    expect(await p.tool("prepare", { finding: "f1" })).toMatchObject({ ready: true, missing: [], notes: [], form: { title: PAYOUTS.title, severity: "high", weakness: "Insecure Direct Object Reference (IDOR)", asset: "*.kelpie.example" } });
+    expect(await p.tool("prepare", { finding: "f1" })).toMatchObject({ ready: true, missing: [], notes: ["“Insecure Direct Object Reference (IDOR)” is their weakness for CWE-639, so that is filled in. Choose another if it fits better."], form: { title: PAYOUTS.title, severity: "high", weakness: "Insecure Direct Object Reference (IDOR)", asset: "*.kelpie.example" } });
     const { input } = (await p.tool("hand_in", { finding: "f1" })) as { input: Record<string, string> };
     expect(input).toMatchObject({ title: PAYOUTS.title, severity: "High", impact: "Every payout of every shop." });
     expect(input.text).toBe(
@@ -248,7 +248,7 @@ describe("handing in", () => {
     const { p, one, kept, overview, check } = await set();
     await check("f1");
     const review = await p.review("hand_in", { finding: "f1" });
-    expect(review).toMatchObject({ button: "Send to HackerOne", notes: [] });
+    expect(review).toMatchObject({ button: "Send to HackerOne", notes: [{ tone: "info", text: expect.stringContaining("is their weakness for CWE-639") }], files: [] });
     expect(one.received).toEqual([]);
     expect(await p.approve("hand_in", { finding: "f1", ...review!.input } as never)).toMatchObject({ message: "Handed in as HackerOne 2900100.", href: "https://hackerone.com/reports/2900100" });
     expect(one.received).toEqual([expect.objectContaining({ team_handle: "kelpie-pay", title: PAYOUTS.title, severity_rating: "high", weakness_id: 60, structured_scope_id: 10, impact: "Every payout of every shop." })]);
@@ -292,12 +292,56 @@ describe("handing in", () => {
     await expect(p.approve("hand_in", { ...input, weakness: "Bad code" } as never)).rejects.toThrow("“Bad code” isn't one of their weaknesses");
   });
 
+  it("knows their weaknesses by name, by CWE and by a few words, and never guesses silently", async () => {
+    const { p, one } = await set({ person: AGENT, findings: [{ ...PAYOUTS, title: "Stored XSS in the name of a shop", cwe: "79" }] });
+    one.weaknesses = [...one.weaknesses, { id: "61", name: "Cross-site Scripting (XSS) - DOM", external_id: "cwe-79" }, { id: "62", name: "Cross-site Scripting (XSS) - Stored", external_id: "cwe-79" }];
+    expect((await p.tool("programme", { engagement: "k" })) as object).toMatchObject({ weaknesses: { "SQL Injection": "CWE-89", "Cross-site Scripting (XSS) - Stored": "CWE-79" } });
+    const prepare = async (weakness?: string) => (await p.tool("prepare", { finding: "f1", ...(weakness !== undefined && { weakness }) })) as { missing: string[]; notes: string[]; form: { weakness: string }; theirWeaknesses?: string[] };
+
+    // Two have its CWE, and the title says which.
+    const several = await prepare();
+    expect(several).toMatchObject({ missing: [], form: { weakness: "Cross-site Scripting (XSS) - Stored" }, theirWeaknesses: ["Cross-site Scripting (XSS) - Stored", "Cross-site Scripting (XSS) - DOM"] });
+    expect(several.notes).toContainEqual(expect.stringMatching(/^They have 2 weaknesses for CWE-79: .* is filled in\. Choose another/));
+
+    // Case, spaces and signs don't matter.
+    const named = await prepare("cross site scripting (xss), dom");
+    expect(named).toMatchObject({ missing: [], form: { weakness: "Cross-site Scripting (XSS) - DOM" } });
+    expect(named.notes.join()).not.toContain("weakness");
+    expect(named.theirWeaknesses).toBeUndefined();
+
+    expect((await prepare("SQLi injection")).missing).toEqual(["“SQLi injection” isn’t one of their weaknesses. These come close: SQL Injection."]);
+    expect(await prepare("injection")).toMatchObject({ missing: [], form: { weakness: "SQL Injection" }, notes: expect.arrayContaining([expect.stringContaining("“SQL Injection” comes close, so that is filled in.")]) });
+    const none = await prepare("Bad code");
+    expect(none.missing).toEqual(["“Bad code” isn’t one of their weaknesses. These come close: Cross-site Scripting (XSS) - Stored, Cross-site Scripting (XSS) - DOM."]);
+    expect(none.theirWeaknesses).toHaveLength(5);
+    await expect(p.tool("hand_in", { finding: "f1", weakness: "Bad code" })).rejects.toThrow("bounty_programme has all their weaknesses.");
+  });
+
+  it("sends the weakness that is in the window, and no other", async () => {
+    const { p, one, check } = await set();
+    await check("f1");
+    const { input } = (await p.review("hand_in", { finding: "f1" }))!;
+    await expect(p.approve("hand_in", { ...input, weakness: "CWE-89" } as never)).rejects.toThrow("“CWE-89” isn't one of their weaknesses. These come close: SQL Injection. Their form has the whole list");
+    await p.approve("hand_in", { ...input, weakness: "" } as never);
+    expect(one.received[0]).not.toHaveProperty("weakness_id");
+  });
+
+  it("says when a note for the team is in the text", async () => {
+    const notes = async (description: string) => (await (await set({ findings: [{ ...PAYOUTS, description }] })).p.review("hand_in", { finding: "f1" }))!.notes.map((n) => n.text).join(" ");
+    expect(await notes("Any shop.\n\n## Internal notes\n\nAsk Ola.")).toContain("“Internal notes” looks like a note for the team, and they read all of this. Such notes belong in a comment on the finding (add_comment).");
+    expect(await notes("Any shop.\n\n- TODO try it with a third shop")).toContain("“TODO try it with a third shop” looks like a note");
+    expect(await notes("**Status:** waiting for a second account")).toContain("looks like a note");
+    // What a server says, and a sentence that begins like one, are fine.
+    expect(await notes("Status codes tell the shops apart.\n\n```\nStatus: 200\n```")).not.toContain("looks like a note");
+  });
+
   it("asks people to add the pictures, and warns about what a request gives away", async () => {
     const secret = [{ id: "e", kind: "http" as const, request: "GET / HTTP/1.1\nCookie: session=abc", response: "HTTP/1.1 200 OK" }, { id: "i", kind: "image" as const }, { id: "j", kind: "image" as const, internal: true }];
     const { p, overview, check } = await set({ evidence: { f1: secret } });
     await check("f1");
-    const { input, notes } = (await p.review("hand_in", { finding: "f1" }))!;
-    expect(notes.map((n) => n.text)).toEqual([expect.stringContaining("has a cookie, a token or a key in it"), "Only text goes along. Add the picture or file of the finding on HackerOne yourself."]);
+    const { input, notes, files } = (await p.review("hand_in", { finding: "f1" }))!;
+    expect(notes.map((n) => n.text)).toEqual([expect.stringContaining("has a cookie, a token or a key in it"), expect.stringContaining("CWE-639"), "Only text goes along. Copy or save the picture or file here, and add it on HackerOne."]);
+    expect(files).toEqual(["i"]);
     expect(await p.approve("hand_in", input as never)).toMatchObject({ message: "Handed in as HackerOne 2900100. Now add the picture or file there." });
     expect(titles(await overview())).toContain("Add the picture or file to HackerOne 2900100");
   });
@@ -363,6 +407,23 @@ describe("answering", () => {
     await p.schedule("fetch");
     await p.approve("reply", { finding: "f2", text: "It still works." });
     expect(p.seen.comments).toMatchObject([{ findingId: "f2", text: "It still works.", from: "Aisha R., to Brinefox", visibility: "internal" }]);
+  });
+
+  it("can have pictures with it, which a person adds there", async () => {
+    const pictures = [...PROOF, { id: "p1", kind: "image" as const, caption: "Shop B in the list", internal: true }, { id: "p2", kind: "file" as const, fileName: "log.pdf" }, { id: "p3", kind: "image" as const }];
+    const { p, crowd } = await set({ evidence: { f2: pictures } });
+    crowd.add({ title: INVITE.title });
+    await p.schedule("fetch");
+    const review = await p.review("reply", { finding: "f2", text: "See the pictures.", pictures: ["p1", "p2"] });
+    expect(review).toMatchObject({ files: ["p1", "p2"], notes: [{ text: expect.stringContaining("Copy or save the 2 pictures and files here, and add them there too.") }] });
+    await p.approve("reply", { finding: "f2", text: "See the pictures.", pictures: ["p1", "p2"] });
+    expect(p.seen.comments.at(-1)).toMatchObject({ text: "See the pictures.\n\nWith Shop B in the list, log.pdf.", visibility: "internal" });
+    expect((await p.review("reply", { finding: "f2", text: "Without." }))!.files).toEqual([]);
+
+    await expect(p.review("reply", { finding: "f2", text: "x", pictures: ["p1", "ev1"] })).rejects.toThrow("This finding has no picture or file with the id ev1. It has p1 (Shop B in the list), p2 (log.pdf), p3 (a picture).");
+    const bare = await handedIn({ person: AGENT });
+    await expect(bare.p.tool("reply", { finding: "f1", text: "x", pictures: ["p1"] })).rejects.toThrow("Add it to the finding first, with add_evidence.");
+    expect(bare.p.seen.asked).toEqual([]);
   });
 
   it("tells them when a fix doesn't hold", async () => {
@@ -479,6 +540,107 @@ describe("reports that were there before", () => {
   });
 });
 
+describe("what Bugcrowd's API doesn't say", () => {
+  const details = (p: { seen: { requests: { url: string }[] } }) => p.seen.requests.filter((r) => /\/submissions\/[^/?]+\?/.test(r.url)).length;
+
+  it("a draft isn't a report until it is handed in", async () => {
+    const { p, crowd, kept, overview } = await set();
+    await p.approve("connect_programme", { engagement: "b", platform: "Bugcrowd", programme: BRINE.href, auto: true });
+    const draft = crowd.add({ title: "", sent: null });
+    crowd.add({ title: INVITE.title, sent: null });
+    crowd.add({ engagement: "0b8f5c1e-0000-4e8e-9f0a-1c2d3e4f5a6b", sent: null });
+    await p.schedule("fetch");
+    expect(p.seen.triage).toEqual([]);
+    expect(kept("report", { finding: "f2" })).toBeNull();
+    expect(await overview()).toMatchObject({ loose: [], counts: { open: 0 } });
+    expect(missing(await overview())).toEqual([]);
+    // Looked at once, and again when something happened there.
+    const before = details(p);
+    await p.schedule("fetch");
+    expect(details(p)).toBe(before);
+    await expect(p.approve("record_report", { finding: "f2", report: draft.id })).rejects.toThrow("That is only a draft on Bugcrowd. Hand it in there, and Flawtrail finds it.");
+
+    Object.assign(draft, { title: "Roles can be guessed", sent: new Date().toISOString() });
+    await p.schedule("fetch");
+    expect(p.seen.triage.flatMap((t) => t.issues.map((i) => i.title))).toEqual(["Roles can be guessed"]);
+  });
+
+  it("a finding that came from a draft loses its report, and gets it back once it is handed in", async () => {
+    const { p, crowd, keep, kept, overview } = await set({ findings: [PAYOUTS, { ...INVITE, state: "draft" }] });
+    const s = crowd.add({ title: "Something else", sent: null });
+    // As an earlier version kept it.
+    keep("report", { platform: "bugcrowd", id: s.id, href: "", handedIn: { at: daysAgo(3), by: "" }, word: "New", stand: "new", rating: null, paid: [], closed: "", theirs: null, ours: "", since: daysAgo(3), stamp: "old", synced: "" }, { finding: "f2" });
+    await p.schedule("fetch");
+    expect(kept("report", { finding: "f2" })).toBeNull();
+    expect((await overview()).rows.find((r) => r.finding === "f2")).toMatchObject({ word: "Draft", line: "Only a draft on Bugcrowd", where: "Brinefox, not handed in yet" });
+    expect((await p.panel("report", { findingId: "f2" }))!.blocks[0]).toMatchObject({ items: expect.arrayContaining([{ label: "On Bugcrowd", value: "Only a draft", href: `https://bugcrowd.com/submissions/${s.id}` }]) });
+
+    s.sent = new Date().toISOString();
+    await p.schedule("fetch");
+    expect(kept<Report>("report", { finding: "f2" })).toMatchObject({ id: s.id, word: "New", handedIn: { at: s.sent } });
+    expect(kept("draft", { finding: "f2" })).toBeNull();
+    expect(p.seen.triage).toEqual([]);
+  });
+
+  it("a finding that got another report keeps that one when the draft is handed in", async () => {
+    const { p, crowd, keep, kept } = await set();
+    const old = crowd.add({ title: "Something else", sent: null });
+    keep("draft", { platform: "bugcrowd", id: old.id, href: "" }, { finding: "f2" });
+    const s = crowd.add({ title: INVITE.title });
+    await p.schedule("fetch");
+    expect(kept<Report>("report", { finding: "f2" })).toMatchObject({ id: s.id });
+    old.sent = new Date().toISOString();
+    old.activities.unshift({ id: "x2", key: "submission.created", by: "researcher", at: old.sent });
+    await p.schedule("fetch");
+    expect(kept<Report>("report", { finding: "f2" })).toMatchObject({ id: s.id });
+    expect(kept("draft", { finding: "f2" })).toBeNull();
+  });
+
+  it("looks at a long list in parts, and shows only what it has looked at", async () => {
+    const { p, crowd, overview } = await set();
+    for (let i = 0; i < 70; i++) crowd.add({ title: `Report ${i}`, sent: i % 10 ? daysAgo(2) : null });
+    await p.schedule("fetch");
+    expect(missing(await overview())).toMatchObject([{ engagement: "b", count: 54 }]);
+    await p.schedule("fetch");
+    expect(missing(await overview())).toMatchObject([{ engagement: "b", count: 63 }]);
+  });
+
+  it("a duplicate is one when somebody says so, until Bugcrowd says something new", async () => {
+    const { p, crowd, kept, overview } = await set();
+    const s = crowd.add({ title: INVITE.title, sent: daysAgo(30) });
+    await p.schedule("fetch");
+    const row = async () => (await overview()).rows.find((r) => r.finding === "f2")!;
+    expect(await row()).toMatchObject({ word: "New", canChange: true, open: true });
+    expect((await p.review("record_report", { finding: "f2" }))).toMatchObject({ input: { stands: "New" }, notes: [{ text: expect.stringContaining("or that a report is a duplicate") }] });
+
+    expect(await p.approve("record_report", { finding: "f2", stands: "Duplicate" })).toEqual({ message: "Saved as a duplicate. It stays one until Bugcrowd says something other than “New”." });
+    expect(await row()).toMatchObject({ word: "Duplicate", line: "Bugcrowd still says New", open: false });
+    expect((await overview()).items.some((i) => i.finding === "f2")).toBe(false);
+    expect((await p.panel("report", { findingId: "f2" }))!.blocks[0]).toMatchObject({ items: expect.arrayContaining([expect.objectContaining({ label: "Stands at", value: "Duplicate, Bugcrowd still says New" })]) });
+    expect((await p.review("record_report", { finding: "f2" }))!.input).toMatchObject({ stands: "Duplicate" });
+    // What it paid can be filled in without losing it, and so can news that doesn't change where it stands.
+    await p.approve("record_report", { finding: "f2", paid: 50 });
+    s.activities.unshift({ id: "x1", key: "comment.created", by: "customer", at: new Date().toISOString() });
+    await p.schedule("fetch");
+    expect(await row()).toMatchObject({ word: "Duplicate", paid: "$50" });
+
+    s.state = "triaged";
+    await p.schedule("fetch");
+    expect(await row()).toMatchObject({ word: "Triaged", open: true });
+    expect(kept<Report>("report", { finding: "f2" })).not.toHaveProperty("duplicate");
+
+    await p.approve("record_report", { finding: "f2", stands: "Duplicate" });
+    await p.approve("record_report", { finding: "f2", stands: "Accepted" });
+    expect(await row()).toMatchObject({ word: "Triaged" });
+  });
+
+  it("HackerOne knows its duplicates itself", async () => {
+    const { p, overview } = await handedIn();
+    await p.approve("record_report", { finding: "f1", stands: "Duplicate" });
+    expect((await overview()).rows.find((r) => r.finding === "f1")).toMatchObject({ word: "New", canChange: false });
+  });
+});
+
 describe("less to press", () => {
   const shown = async (o: () => Promise<Overview>, engagement: string) => (await o()).programmes.find((x) => x.engagement === engagement);
   const stateOf = (p: { findings: Map<string, { title: string; state: string | null; ref: string | null }> }) => [...p.findings.values()].map((f) => [f.title, f.state, f.ref]);
@@ -537,7 +699,7 @@ describe("less to press", () => {
     p.findings.set("note", { ...p.findings.get("f1")!, id: "note", ref: null, title: "Just an idea", state: "triage" });
     expect(await p.call("setWays", { engagement: "k", accept: true })).toEqual({ accepted: 1 });
     expect(stateOf(p)).toEqual(expect.arrayContaining([["The reset link works twice", "draft", expect.any(String)], ["Just an idea", "triage", null]]));
-    expect(await shown(overview, "k")).toMatchObject({ auto: true, accept: true, triage: 0 });
+    expect(await shown(overview, "k")).toMatchObject({ auto: true, accept: true, triage: 1 });
     expect((await p.panel("programme", { engagementId: "k" }))!).toMatchObject({ actions: ["settings"], blocks: [{ items: expect.arrayContaining([{ label: "New reports", value: "Come in automatically" }, { label: "Triage", value: "Skipped for what is handed in" }]) }] });
 
     expect(await p.call("setWays", { engagement: "k", auto: false, accept: false })).toEqual({ accepted: 0 });
@@ -609,6 +771,32 @@ describe("what is left to do", () => {
     await p.call("settle", { id: item.id, done: false });
     expect(titles(await overview())).toContain(item.title);
     await expect(p.tool("left_behind", { engagement: "k", what: "x", until: "When it is fixed" })).rejects.toThrow("Say which finding it shows");
+  });
+
+  it("findings in triage are one line for each engagement, and agents see each one", async () => {
+    const waits = (id: string, title: string, more = {}) => ({ ...PAYOUTS, id, title, state: "triage", ...more });
+    const { p, overview } = await set({ findings: [PAYOUTS, INVITE, waits("t1", "Coupons never run out"), waits("t2", "Refunds go to anybody"), waits("t3", "Anybody can close a shop")] });
+    const o = await overview();
+    expect(o.items).toContainEqual({ id: "triage:k", kind: "triage", title: "3 findings for Kelpie Pay wait in triage", text: "“Coupons never run out” and “Refunds go to anybody” and 1 more. Accept what is right, and dismiss the rest.", finding: null, engagement: "k", button: "Open triage", opens: { page: "/engagements/k/triage" } });
+    expect(o.rows.find((r) => r.finding === "t1")).toMatchObject({ word: "In triage", line: "Not handed in", where: "Kelpie Pay, not handed in yet", open: true });
+    expect(o.programmes.find((x) => x.engagement === "k")).toMatchObject({ triage: 3 });
+    expect(await p.call("count")).toBe(o.items.length);
+    expect((await p.widget("turn"))!.blocks[0]).toMatchObject({ items: expect.arrayContaining([expect.objectContaining({ text: "3 findings for Kelpie Pay wait in triage", href: "/engagements/k/triage" })]) });
+
+    const next = (await p.tool("next")) as { waiting: { id: string; how: string }[]; inTriage: unknown[] };
+    expect(next.waiting.find((w) => w.id === "triage:k")).toMatchObject({ how: "Only a person can accept or dismiss them. They are under inTriage." });
+    expect(next.inTriage).toHaveLength(3);
+    expect(next.inTriage[0]).toEqual({ finding: "t1", title: "Coupons never run out", severity: "high", engagement: "PT-27-001", programme: "Kelpie Pay on HackerOne" });
+    expect(await p.tool("list_reports", { which: "Not handed in", engagement: "k" })).toMatchObject({ all: 4, reports: expect.arrayContaining([expect.objectContaining({ finding: "t1", stands: "In triage" })]) });
+  });
+
+  it("triage in many engagements is a single line", async () => {
+    const codes = ["1", "2", "3", "4"];
+    const s = await set({ engagements: codes.map((c) => ({ id: `e${c}`, code: `PT-27-00${c}`, title: `Shop ${c}`, type: "bug_bounty" })), findings: codes.map((c) => ({ ...PAYOUTS, id: `t${c}`, state: "triage", engagement: { id: `e${c}`, code: `PT-27-00${c}`, title: `Shop ${c}` } })) });
+    for (const c of codes) s.keep("programme", { ...KELPIE, id: `shop-${c}`, name: `Shop ${c}` }, { engagement: `e${c}` });
+    const { items } = await s.overview();
+    expect(items).toMatchObject([{ id: "all:triage", title: "Findings wait in triage in 4 engagements", button: "Show them", rest: codes.map(() => ({ title: expect.stringMatching(/^A finding for Shop \d waits in triage$/) })) }]);
+    expect(await s.p.call("count")).toBe(1);
   });
 
   it("agents ask people, see what waits, and take things off", async () => {

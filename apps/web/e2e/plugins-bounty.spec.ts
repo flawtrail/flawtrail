@@ -7,6 +7,7 @@ import { expect, expectNoHorizontalOverflow, isMobile, test } from "./fixtures";
 import { bugcrowd as pretendBugcrowd, daysAgo, hackerone as pretendHackerone } from "../../../plugins/bounty/test/platforms";
 import { agentWith, use } from "./agent-helpers";
 import { apiAs } from "./helpers";
+import { paint } from "./picture-helpers";
 import { installFile, remove, run } from "./plugin-helpers";
 
 // The bug bounty plugins in Flawtrail itself: a report comes in, somebody
@@ -403,6 +404,18 @@ test("a hunter's reports are followed, answered and handed in from one page", as
     await frame.getByRole("button", { name: "Write an answer" }).click();
     const answer = page.getByRole("dialog", { name: "Write to a programme" });
     await expect(answer).toContainText("kelpie-anna wrote today: “Which of the two shops is yours?”");
+    await expect(answer.getByRole("textbox")).toHaveCount(1);
+    await page.keyboard.press("Escape");
+    await expect(answer).toBeHidden();
+    // Or an agent wrote it, with a picture that isn't for the report. The person sees the picture, not its id.
+    const picture = await use(agent.api, "add_evidence", { findingId: first, evidence: [{ kind: "image", caption: "The first shop", fileName: "shop.png", imageBase64: (await paint(page, 480, 300)).toString("base64"), internal: true }] });
+    const pictures = picture.value!.evidenceIds as string[];
+    expect((await use(agent.api, `${id}_reply`, { finding: first, text: "This one.", pictures })).error).toBeUndefined();
+    await page.reload();
+    await frame.getByRole("button", { name: "Read and send" }).click();
+    await expect(answer.getByRole("button", { name: "Copy The first shop" })).toBeVisible();
+    await expect(answer.getByRole("textbox")).toHaveCount(1);
+    await expectNoHorizontalOverflow(page);
     await answer.getByRole("textbox", { name: "Answer" }).fill("The first one.");
     const [theirs] = await Promise.all([page.waitForEvent("popup"), answer.getByRole("button", { name: "Copy and open HackerOne" }).click()]);
     expect(theirs.url()).toBe(`https://hackerone.com/reports/${report.id}`);
@@ -450,7 +463,7 @@ test("a hunter's reports are followed, answered and handed in from one page", as
     await expect(page.getByText(/^Handed in as HackerOne \d+/)).toBeVisible();
     expect(one.received).toMatchObject([{ team_handle: "kelpie-pay", title: ready, vulnerability_information: text, impact: "Everybody's receipts.", severity_rating: "high", weakness_id: 60, structured_scope_id: 10 }]);
     await expect(frame.getByRole("row").filter({ hasText: ready })).toContainText("Their turn since today");
-    expect((await tool("next")).value).toMatchObject({ waiting: [] });
+    expect((await tool("next")).value).toMatchObject({ waiting: [{ what: "A finding for Kelpie, the shops waits in triage" }], inTriage: [{ title: "Coupons never run out" }] });
 
     await page.goto(`/findings/${second}`);
     const panel = page.getByRole("region", { name: "Bug bounty" });

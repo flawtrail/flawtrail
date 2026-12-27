@@ -71,6 +71,8 @@ small.neutral { color: var(--sk-muted); }
 small.success, td.check.success { color: var(--sk-success); }
 small.warning, td.check.warning { color: var(--sk-warning); }
 small.danger, td.check.danger { color: var(--sk-danger); }
+.standing { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.standing button.link { flex: none; color: var(--sk-muted); font-size: 12px; }
 .stands { display: flex; align-items: baseline; gap: 7px; color: var(--sk-ink); }
 .stands::before { flex: none; width: 8px; height: 8px; background: var(--sk-faint); border-radius: 50%; content: ""; }
 .stands.info::before { background: var(--sk-info); }

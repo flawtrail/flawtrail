@@ -18,12 +18,13 @@ Do you run a programme and want its reports in Flawtrail? That is what the plugi
 
 ## What it does
 
-- **Your turn** lists what waits for you, the most pressing first: a question from a programme, a fix that doesn't hold, a finding that is ready to hand in, test data to remove, and reports that nobody has tried again for a while. The number is in the menu, and the list can go on your home page.
+- **Your turn** lists what waits for you, the most pressing first: a question from a programme, a fix that doesn't hold, a finding that is ready to hand in, findings that wait in triage, test data to remove, and reports that nobody has tried again for a while. The number is in the menu, and the list can go on your home page.
 - **Programmes** shows what happens by itself in each one, with a switch for bringing in new reports and one for skipping triage. A programme that has no engagement yet gets one, with all its reports, when you press the button.
-- **Reports** shows every finding with where it stands, your rating and theirs, when it was last seen working, and what it paid.
+- **Reports** shows every finding with where it stands, your rating and theirs, when it was last seen working, and what it paid. The ones in triage are there too.
 - **The panel on a finding** has the same for one report, with the button for the next step.
 - **What they write comes into the discussion** of the finding, as internal comments with the name and time from HackerOne. Your own messages come along too.
-- **Handing in** fills in the platform's form from the finding: the text, the requests and answers, their name for the weakness, and the asset from their scope. It tells you what is missing and what you may not want to send, such as a cookie.
+- **Handing in** fills in the platform's form from the finding: the text, the requests and answers, their name for the weakness, and the asset from their scope. It tells you what is missing and what you may not want to send, such as a cookie or a note for the team. When it had to guess their name for the weakness, it says so.
+- **Pictures and files** are in the window when you hand in or answer, to copy or save, because neither platform takes them from another program.
 - **Checks** note that you tried it again and whether it still works. So you know before they ask, and see at once when a fix doesn't hold.
 
 It looks at both platforms every 15 minutes. **Fetch now** does it at once.
@@ -36,12 +37,18 @@ Flawtrail does as much as their APIs allow, and for the rest it copies the text 
 
 | | HackerOne | Bugcrowd | Somewhere else |
 |---|---|---|---|
-| Where a report stands | By itself | By itself | You record it |
+| Where a report stands | By itself | By itself, but not that it is a duplicate | You record it |
 | What they write | The whole conversation | Only that somebody wrote. Read it there | You read it there |
 | Scope and rules | Yes | Yes | No |
 | Handing in | From Flawtrail | You paste it in their form | You paste it in their form |
 | Answering | You paste it there | You paste it there | You paste it there |
 | What it paid | By itself | You fill it in | You fill it in |
+
+### Duplicates and drafts on Bugcrowd
+
+**Duplicates.** Bugcrowd's API doesn't say that a report is a duplicate. It looks like any other that nobody has decided about. Press **Change** beside the report, or **Update** on its finding, and choose *Duplicate*. An agent can do the same with `record_report`. The report counts as closed then, and Flawtrail shows what Bugcrowd still says. When Bugcrowd says something new, that counts again.
+
+**Drafts.** What you only began on Bugcrowd isn't a report, so Flawtrail leaves it out until you hand it in there. Did an earlier version make a finding of a draft? The finding stays, and says that it is only a draft on Bugcrowd.
 
 ## For AI agents
 
@@ -49,19 +56,21 @@ This plugin is made to be used by agents. One that is on the engagement gets the
 
 | Tool | What it does |
 |---|---|
-| `next` | What has to be done now, and with which tool |
+| `next` | What has to be done now and with which tool, and which findings wait in triage |
 | `list_reports`, `read_report` | Where reports stand, and one with its whole conversation |
-| `programme` | What is in scope, what they don't want, rewards and news. To be read before anything is tested |
+| `programme` | What is in scope, what they don't want, rewards, news, and their names for the weaknesses. To be read before anything is tested |
 | `connect_programme` | Says which programme an engagement is for, what to call it, and whether new reports come in automatically. Only you can have them skip triage |
 | `prepare` | Fills in the form for a finding, and says what is still missing |
 | `record_check` | Notes that it was tried again, and whether it still works |
 | `left_behind` | Remembers test data that has to be removed later |
 | `ask_person` | Asks you for what an agent can't do: a login, a phone number, a decision |
 | `done` | Takes something off the list |
-| `record_report`, `bring_in` | Notes a report that was handed in elsewhere, or makes findings of them |
-| `hand_in`, `reply` | Ask you to hand in a report, or to send an answer |
+| `record_report`, `bring_in` | Notes a report that was handed in elsewhere or that is a duplicate, or makes findings of them |
+| `hand_in`, `reply` | Ask you to hand in a report, or to send an answer, with pictures if it needs them |
 
 An agent never hands in or answers by itself. What it wrote waits under **Your turn** and **Requests** until you have read it, changed it if it needs that, and said yes. Handing in is refused while something is missing, so you don't get half a report to read.
+
+The text of a finding becomes the report. What is only for you, such as what is left to do or which account it used, an agent writes in a comment on the finding, and comments never leave Flawtrail.
 
 [Connect an AI agent](../../docs/AGENTS.md) says how to give it access. In Claude Code, the skill `/flawtrail:bug-bounty` tells it how to work: read the rules first, prove it with the least harm, check again before handing in, and what to do when a programme answers.
 

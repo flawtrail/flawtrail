@@ -64,6 +64,8 @@ export interface Details extends Listed {
   messages: Message[];
   paid: Payment[];
   closed: string;
+  /** Only begun there, and not handed in. */
+  draft: boolean;
   text: { description: string; impact: string; /** Whoever rated it. */ severity: Severity | null; cwe: string; cvss: string; affected: string[] };
 }
 
@@ -105,6 +107,8 @@ export interface HandIn {
 
 export interface Platform {
   id: Exclude<PlatformId, "other">;
+  /** Its list has what was only begun there too, and only the report itself says so. */
+  listsDrafts?: boolean;
   /** One page of everything that was handed in with this account. */
   list(page: number): Promise<{ reports: Listed[]; more: boolean }>;
   get(id: string): Promise<Details | null>;

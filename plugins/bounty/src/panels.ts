@@ -1,7 +1,7 @@
 import type { Flawtrail, PluginDefinition } from "@flawtrail/plugin-kit";
 import { platformOf } from "./collect.ts";
 import { programmeOf, readKept, readRow, type Unfiled, waysOf } from "./kept.ts";
-import { placed, placeOf } from "./platform.ts";
+import { placed, placeOf, PLATFORMS } from "./platform.ts";
 import { choiceOf, counts, nameOfReport } from "./tools.ts";
 import { checked, standing } from "./turn.ts";
 import { date, quote, SEVERITIES, sum } from "./words.ts";
@@ -15,7 +15,7 @@ async function report({ findingId }: { findingId: string | null }, flawtrail: Fl
   const row = await readRow(flawtrail, findingId!);
   if (!row) return null;
   const choice = choiceOf(flawtrail);
-  const { programme, form, finding } = row;
+  const { programme, form, finding, begun } = row;
   const check = checked(row, choice);
   const { word, line, lineTone } = standing(row, choice);
   const last = row.checks[0];
@@ -23,7 +23,7 @@ async function report({ findingId }: { findingId: string | null }, flawtrail: Fl
   if (!row.report) {
     return {
       blocks: [
-        { type: "facts" as const, items: [fact("Programme", placed(programme), { href: programme.href || undefined }), fact("Stands at", line === "Your turn" ? `${word}, not handed in yet` : `${word}, not handed in`), ...lastCheck] },
+        { type: "facts" as const, items: [fact("Programme", placed(programme), { href: programme.href || undefined }), fact("Stands at", line === "Your turn" ? `${word}, not handed in yet` : `${word}, not handed in`), ...(begun ? [fact(`On ${PLATFORMS[begun.platform]}`, "Only a draft", { href: begun.href })] : []), ...lastCheck] },
         ...(form?.missing.length ? [{ type: "list" as const, title: "Still missing", items: form.missing.map((text) => ({ text: text.slice(0, 300) })) }] : []),
       ],
       actions: ["handIn", "check", "record"],

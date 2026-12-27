@@ -1,12 +1,12 @@
 import type { Check, Kept, Report, Row, TodoRow } from "./kept.ts";
-import { isOpen, placed, placeOf } from "./platform.ts";
+import { isOpen, placed, placeOf, PLATFORMS } from "./platform.ts";
 import { ago, days, daysBetween, quote } from "./words.ts";
 
 // Whose turn it is, and what to do about it. Only thinking: everything it needs
 // is given to it, so it can be read and tested by itself.
 
 export type Tone = "neutral" | "info" | "success" | "warning" | "danger";
-export type Kind = "send" | "answer" | "broken" | "fix" | "handIn" | "read" | "ask" | "remove" | "check";
+export type Kind = "send" | "answer" | "broken" | "fix" | "handIn" | "triage" | "read" | "ask" | "remove" | "check";
 
 /** One thing that waits for somebody here. */
 export interface Item {
@@ -16,9 +16,9 @@ export interface Item {
   text: string;
   finding: string | null;
   engagement: string;
-  /** What the button says, and what it opens: a tool's window, what an agent asked for, or nothing but "done". */
+  /** What the button says, and what it opens: a tool's window, what an agent asked for, a page, or nothing but "done". */
   button: string;
-  opens: { tool: string } | { request: string } | null;
+  opens: { tool: string } | { request: string } | { page: string } | null;
   /** For one that can also be put away. */
   putAway?: string;
 }
@@ -53,8 +53,8 @@ const unread = (r: Row, now: string) => {
   const theirs = r.report?.theirs;
   return !!theirs && theirs.at > r.report!.since && theirs.at > (r.ours.seen ?? "") && !answered(r, now) ? theirs : null;
 };
-/** Ready to go: QA said so, or its form is complete. */
-const isReady = (r: Row) => !r.report && (r.finding.state === "ready" || (!!r.form && !r.form.missing.length));
+/** Ready to go: QA said so, or its form is complete. In triage somebody has to accept it first. */
+const isReady = (r: Row) => !r.report && r.finding.state !== "triage" && (r.finding.state === "ready" || (!!r.form && !r.form.missing.length));
 const sinceCheck = (r: Row, now: string) => daysBetween(lastCheck(r)?.at ?? r.report!.handedIn.at, now);
 
 function itemsOf(r: Row, { now, checkAfter }: Choice): Item[] {
@@ -101,21 +101,44 @@ function itemOf(t: TodoRow): Item | null {
   return { ...base, kind: "ask", title: t.what, text: [t.why, t.by && `${t.by} asks for this, for ${name}.`].filter(Boolean).join(" "), button: "It’s done" };
 }
 
-const ORDER: Kind[] = ["send", "answer", "broken", "fix", "handIn", "read", "ask", "remove", "check"];
+export const triagePage = (engagement: string): string => `/engagements/${engagement}/triage`;
+/** One line for each engagement, however many findings wait there. */
+function triageOf(rows: Row[]): Item[] {
+  const waiting = Map.groupBy(rows.filter((r) => r.finding.state === "triage"), (r) => r.finding.engagement.id);
+  return [...waiting].map(([engagement, found]) => ({
+    id: `triage:${engagement}`,
+    kind: "triage",
+    title: found.length === 1 ? `A finding for ${names(found[0]!)} waits in triage` : `${found.length} findings for ${names(found[0]!)} wait in triage`,
+    text: `${found.length === 1 ? quote(found[0]!.finding.title, 90) : `${found.slice(0, 2).map((r) => quote(r.finding.title, 60)).join(" and ")}${found.length > 2 ? ` and ${found.length - 2} more` : ""}`}. Accept what is right, and dismiss the rest.`,
+    finding: null,
+    engagement,
+    button: "Open triage",
+    opens: { page: triagePage(engagement) },
+  }));
+}
+
+const ORDER: Kind[] = ["send", "answer", "broken", "fix", "handIn", "triage", "read", "ask", "remove", "check"];
 
 /** Everything that waits, the most pressing first. */
 export function turn(kept: Pick<Kept, "rows" | "todos">, choice: Choice): Item[] {
-  const items = [...kept.rows.flatMap((r) => itemsOf(r, choice)), ...kept.todos.flatMap((t) => itemOf(t) ?? [])];
+  const items = [...kept.rows.flatMap((r) => itemsOf(r, choice)), ...triageOf(kept.rows), ...kept.todos.flatMap((t) => itemOf(t) ?? [])];
   return items.map((item, i) => ({ item, i })).sort((a, b) => ORDER.indexOf(a.item.kind) - ORDER.indexOf(b.item.kind) || a.i - b.i).map(({ item }) => item);
 }
 
-/** More than this many flaws to check again would push away everything else. */
-const CHECKS = 3;
-/** For people: many checks become one line, with the rest in it. */
+/** More than this many of the same kind would push away everything else. */
+const ALIKE = 3;
+const FOLDED: Partial<Record<Kind, (n: number) => Pick<Item, "title" | "text">>> = {
+  check: (n) => ({ title: `Check ${n} reports again`, text: "Nobody has tried them for a while. A report that still works when they look at it is worth more." }),
+  triage: (n) => ({ title: `Findings wait in triage in ${n} engagements`, text: "Accept what is right, and dismiss the rest." }),
+};
+/** For people: many alike become one line, with the rest in it. */
 export function fold(items: Item[]): (Item & { rest?: Item[] })[] {
-  const checks = items.filter((i) => i.kind === "check");
-  if (checks.length <= CHECKS) return items;
-  return [...items.filter((i) => i.kind !== "check"), { ...checks[0]!, id: "checks", title: `Check ${checks.length} reports again`, text: "Nobody has tried them for a while. A report that still works when they look at it is worth more.", finding: null, engagement: "", button: "Show them", opens: null, rest: checks }];
+  return items.flatMap((item) => {
+    const said = FOLDED[item.kind];
+    const alike = said ? items.filter((i) => i.kind === item.kind) : [];
+    if (alike.length <= ALIKE) return item;
+    return item === alike[0] ? { ...item, ...said!(alike.length), id: `all:${item.kind}`, finding: null, engagement: "", button: "Show them", opens: null, rest: alike } : [];
+  });
 }
 
 /** A finding that isn't handed in yet, by where it is in Flawtrail. */
@@ -125,7 +148,7 @@ const DRAFTS: Record<string, string> = { triage: "In triage", in_review: "In rev
 export function standing(r: Row, choice: Choice): { word: string; tone: Tone; line: string; lineTone: Tone; mine: boolean } {
   const { report } = r;
   const { now } = choice;
-  if (!report) return isReady(r) ? { word: "Ready", tone: "info", line: "Your turn", lineTone: "warning", mine: true } : { word: DRAFTS[r.finding.state ?? ""] ?? "Draft", tone: "neutral", line: "Not handed in", lineTone: "neutral", mine: false };
+  if (!report) return isReady(r) ? { word: "Ready", tone: "info", line: "Your turn", lineTone: "warning", mine: true } : { word: DRAFTS[r.finding.state ?? ""] ?? "Draft", tone: "neutral", line: r.begun ? `Only a draft on ${PLATFORMS[r.begun.platform]}` : "Not handed in", lineTone: "neutral", mine: false };
   const { word, stand } = report;
   const at = (tone: Tone, line: string, lineTone: Tone = "neutral", mine = false) => ({ word, tone, line, lineTone, mine });
   if (waitsForAnswer(r, now)) return at("warning", "Your turn", "warning", true);
@@ -135,7 +158,7 @@ export function standing(r: Row, choice: Choice): { word: string; tone: Tone; li
     if (check && check.at > report.closed) return at("success", "The fix holds", "success");
     return report.closed && daysBetween(report.closed, now) <= FIX_DAYS ? at("success", "Fix not checked", "warning", true) : at("success", "Closed");
   }
-  if (stand === "closed") return at("neutral", "Closed");
+  if (stand === "closed") return at("neutral", report.duplicate ? `${PLATFORMS[report.platform]} still says ${report.duplicate}` : "Closed");
   if (stand === "retest") return at("warning", "Your turn", "warning", true);
   const since = theirTurnSince(report, r.ours.answered);
   return at(stand === "accepted" ? "success" : "info", since ? `Their turn, ${days(daysBetween(since, now))}`.replace(", 0 days", " since today") : "Their turn");

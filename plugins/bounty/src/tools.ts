@@ -1,13 +1,13 @@
-import type { Flawtrail, FlawtrailError, PluginDefinition } from "@flawtrail/plugin-kit";
+import type { EvidenceItem, Flawtrail, FlawtrailError, PluginDefinition } from "@flawtrail/plugin-kit";
 import { PlatformError } from "../../shared/src/api.ts";
 import { readable } from "../../shared/src/bounty.ts";
 import { line } from "../../shared/src/text.ts";
-import { blank, connect, type Fetched, ONCE, platformOf, refresh } from "./collect.ts";
-import { type Filled, filesLeft, prepare, type Prepared } from "./form.ts";
+import { blank, connect, DUPLICATE, type Fetched, ONCE, platformOf, refresh } from "./collect.ts";
+import { type Filled, filesLeft, isFile, prepare, type Prepared } from "./form.ts";
 import { addCheck, addTodo, type Form, type Kept, programmeOf, readKept, readRow, type Report, type Row, settle, type Unfiled, type Until, UNTILS, type Ways, waysOf } from "./kept.ts";
-import { formOf, isOpen, placed, placeOf, type Platform, type PlatformId, PLATFORMS, type Programme, type Stand } from "./platform.ts";
+import { cweName, formOf, isOpen, placed, placeOf, type Platform, type PlatformId, PLATFORMS, type Programme, type Stand } from "./platform.ts";
 import { acceptWaiting, bringNext, setWays } from "./programmes.ts";
-import { brokenFix, type Choice, DAYS_BETWEEN_CHECKS, type Kind, standing, turn } from "./turn.ts";
+import { brokenFix, type Choice, DAYS_BETWEEN_CHECKS, type Kind, standing, triagePage, turn } from "./turn.ts";
 import { ago, date, quote, SEVERITIES, type Severity, sum } from "./words.ts";
 
 // What agents can use, and what people see before something is sent. Nothing
@@ -24,6 +24,7 @@ const HOW: Record<Kind, string> = {
   broken: "Use bounty_reply.",
   fix: "Try it again for real, then use bounty_record_check.",
   handIn: "Use bounty_hand_in.",
+  triage: "Only a person can accept or dismiss them. They are under inTriage.",
   read: "Read it with bounty_read_report. Use bounty_reply if it needs an answer, or else bounty_done with this id.",
   ask: "Only a person can do this.",
   remove: "Remove it there, then use bounty_done with this id.",
@@ -44,6 +45,7 @@ const STANDS: Record<string, { word: string; stand: Stand }> = {
   Accepted: { word: "Accepted", stand: "accepted" },
   Resolved: { word: "Resolved", stand: "resolved" },
   Closed: { word: "Closed", stand: "closed" },
+  Duplicate: DUPLICATE,
 };
 const CHECKED = { "It still works": true, "It doesn't work any more": false } as const;
 const levelOf = (word: string | undefined): Severity | undefined => (Object.keys(SEVERITIES) as Severity[]).find((s) => SEVERITIES[s] === word);
@@ -108,13 +110,14 @@ async function handIn(flawtrail: Flawtrail, input: Record<string, string | undef
     await remember({ href: programme.platform === "other" ? programme.href : "" });
     return { message: programme.platform === "bugcrowd" && platform ? "Noted. Flawtrail finds it on Bugcrowd within 15 minutes and follows it from then on." : "Noted. Record what they answer here, too." };
   }
-  if (input.weakness && !chosen.weakness) throw new Error(`“${line(input.weakness, 80)}” isn't one of their weaknesses. ${prepared.weaknesses.length ? `Some that are: ${prepared.weaknesses.slice(0, 8).join(", ")}.` : "Leave it empty."}`);
+  // What goes out is what the window says, so a guess isn't good enough any more.
+  if (input.weakness && (prepared.near.length || !chosen.weakness)) throw new Error(`“${line(input.weakness, 80)}” isn't one of their weaknesses. ${prepared.near.length ? `These come close: ${prepared.near.slice(0, 8).join(", ")}. ` : ""}${prepared.near.length || prepared.weaknesses.length ? "Their form has the whole list, and so has bounty_programme." : "Leave it empty."}`);
   if (input.asset && !chosen.asset) throw new Error(`“${line(input.asset, 80)}” isn't in their scope. ${prepared.assets.length ? `What is: ${prepared.assets.slice(0, 8).join(", ")}.` : "Leave it empty."}`);
   // Two people can say yes at the same moment.
   if (!(await flawtrail.storage.add("sending", handedIn, { ...at, ttl: 300 }))) throw new Error("This is being handed in right now. Look again in a minute.");
   let sent: { id: string; href: string };
   try {
-    sent = await platform.handIn({ programme, title: form.title, text: form.text, impact: form.impact, severity: form.severity, ...chosen });
+    sent = await platform.handIn({ programme, title: form.title, text: form.text, impact: form.impact, severity: form.severity, weakness: input.weakness ? chosen.weakness : null, asset: input.asset ? chosen.asset : null });
   } catch (e) {
     // Without an answer it may have arrived all the same. Sending it again could make two of it.
     if (!(e instanceof PlatformError ? e.status >= 500 : (e as FlawtrailError).code === "network")) {
@@ -128,28 +131,44 @@ async function handIn(flawtrail: Flawtrail, input: Record<string, string | undef
   }
   await remember(sent);
   await flawtrail.storage.delete("sending", at);
-  if (files) await addTodo(flawtrail, { what: `Add ${filesLeft(files)} to ${nameOfReport({ platform: programme.platform, id: sent.id })}`, why: `${placeOf(programme)} takes only text from Flawtrail.`, by: "", at: handedIn.at, until: null }, at);
-  return { message: `Handed in as ${nameOfReport({ platform: programme.platform, id: sent.id })}.${files ? ` Now add ${filesLeft(files)} there.` : ""}`, href: sent.href };
+  if (files.length) await addTodo(flawtrail, { what: `Add ${filesLeft(files.length)} to ${nameOfReport({ platform: programme.platform, id: sent.id })}`, why: `${placeOf(programme)} takes only text from Flawtrail.`, by: "", at: handedIn.at, until: null }, at);
+  return { message: `Handed in as ${nameOfReport({ platform: programme.platform, id: sent.id })}.${files.length ? ` Now add ${filesLeft(files.length)} there.` : ""}`, href: sent.href };
 }
 
-const notesOf = ({ missing, notes, files }: Prepared, programme: Programme, byHand: boolean) =>
-  [
-    ...(missing.length ? [{ tone: "warning" as const, text: missing.join(" ") }] : []),
-    ...notes,
-    ...(files ? [{ tone: "info" as const, text: `Only text goes along. Add ${filesLeft(files)} of the finding on ${placeOf(programme)} yourself.` }] : []),
+/** What a review can hold. */
+const NOTES = 5;
+const FILES = 20;
+function notesOf({ missing, notes, files }: Prepared, programme: Programme, byHand: boolean) {
+  const how = [
+    ...(files.length ? [{ tone: "info" as const, text: `Only text goes along. Copy or save ${filesLeft(files.length)} here, and add ${files.length === 1 ? "it" : "them"} on ${placeOf(programme)}.` }] : []),
     ...(byHand ? [{ tone: "info" as const, text: `${programme.platform === "bugcrowd" ? "Bugcrowd takes no reports from other programs yet, so you" : "You"} hand it in yourself: the button copies the text and opens their form. The title and the rest can be copied one by one.` }] : []),
-  ].slice(0, 5);
+  ];
+  return [...(missing.length ? [{ tone: "warning" as const, text: missing.join(" ").slice(0, 1_000) }] : []), ...notes].slice(0, NOTES - how.length).concat(how);
+}
 
 // ── Reports that are there already ──
 
+const nameOfFile = (e: EvidenceItem) => e.caption || e.fileName || (e.kind === "image" ? "a picture" : "a file");
+/** The pictures and files somebody chose to show them. They have to be with the finding, and may be internal. */
+async function chosenFiles(flawtrail: Flawtrail, finding: string, ids: string[] = []): Promise<EvidenceItem[]> {
+  if (!ids.length) return [];
+  const all = (await flawtrail.evidence.list(finding)).filter(isFile);
+  const wrong = ids.filter((id) => !all.some((e) => e.id === id));
+  if (wrong.length) throw new Error(`This finding has no picture or file with the id ${wrong.slice(0, 3).map((id) => line(id, 40)).join(" or ")}. ${all.length ? `It has ${all.slice(0, 8).map((e) => `${e.id} (${line(nameOfFile(e), 60)})`).join(", ")}.` : "Add it to the finding first, with add_evidence."}`);
+  return all.filter((e) => ids.includes(e.id));
+}
+
 /** The conversation goes on where it is: neither platform takes an answer from a program. */
-async function reply(flawtrail: Flawtrail, { finding, text }: { finding: string; text: string }) {
+async function reply(flawtrail: Flawtrail, { finding, text, pictures }: { finding: string; text: string; pictures?: string[] }) {
   const { report, programme, ours } = await rowOf(flawtrail, finding);
   if (!report) throw new Error("This isn't handed in yet, so there is nobody to answer.");
+  // By now they have it, so one that somebody removed here since then changes nothing.
+  const files = pictures?.length ? (await flawtrail.evidence.list(finding)).filter((e) => pictures.includes(e.id)) : [];
   const now = new Date().toISOString();
   await flawtrail.storage.set("ours", { ...ours, answered: now }, { finding });
   // HackerOne shows it with the next fetch. Of the others this is the only copy.
-  if (programme.platform !== "hackerone") await flawtrail.comments.add(finding, readable(text).slice(0, 9_500).toWellFormed(), { visibility: "internal", thread: `${programme.platform}:${report.id || finding}`, key: `answer:${now}`, from: `${who(flawtrail)}, to ${programme.name}`.slice(0, 100), at: now });
+  const along = files.length ? `\n\nWith ${files.map((e) => line(nameOfFile(e), 60)).join(", ").slice(0, 400)}.` : "";
+  if (programme.platform !== "hackerone") await flawtrail.comments.add(finding, readable(text).slice(0, 9_500).toWellFormed() + along, { visibility: "internal", thread: `${programme.platform}:${report.id || finding}`, key: `answer:${now}`, from: `${who(flawtrail)}, to ${programme.name}`.slice(0, 100), at: now });
   return { message: `Noted. It's ${programme.name}'s turn now.` };
 }
 
@@ -164,21 +183,27 @@ async function recordReport(flawtrail: Flawtrail, input: { finding: string; repo
   if (input.paid !== undefined && input.paid !== report.paid.reduce((all, p) => all + p.amount, 0)) report.paid = input.paid ? [{ amount: input.paid, currency, at: now }] : [];
 
   const name = (input.report ?? "").trim();
-  const id = name.replace(/[?#].*$/, "").split("/").filter(Boolean).at(-1)?.replace(/^#/, "") ?? "";
+  const id = name.replace(/[?#].*$/, "").split("/").filter(Boolean).at(-1)?.replace(/^#/, "") || report.id;
+  const { word, stand } = STANDS[input.stands ?? ""] ?? report;
+  // Bugcrowd has no word for it, so it stays until Bugcrowd says something new.
+  const said = (theirs: string) => (programme.platform !== "bugcrowd" ? undefined : !input.stands ? report.duplicate : word === DUPLICATE.word ? theirs : undefined);
   const platform = await platformOf(flawtrail, programme.platform);
   if (id && platform) {
     const found = await platform.get(id);
     if (!found) throw new Error(`${placeOf(programme)} has no report ${line(id, 60)} that this account handed in.`);
+    if (found.draft) throw new Error(`That is only a draft on ${placeOf(programme)}. Hand it in there, and Flawtrail finds it.`);
     if (found.programme.id && found.programme.id !== programme.id) throw new Error(`That report went to ${found.programme.name || "another programme"}, and this engagement is for ${programme.name}.`);
     const taken = (await flawtrail.storage.list<Report>("report")).find((r) => r.finding !== finding && r.value.platform === programme.platform && r.value.id === found.id);
     if (taken) throw new Error("Another finding belongs to that report already.");
     // When it was handed in is for the platform to say.
-    await refresh(flawtrail, platform, { finding, report: { ...report, id: found.id, ...(row.report ? {} : { handedIn: { at: found.sent, by: "" } }) } }, null, { ...ONCE });
+    const duplicate = said(found.word);
+    await refresh(flawtrail, platform, { finding, report: { ...report, id: found.id, duplicate, ...(row.report ? {} : { handedIn: { at: found.sent, by: "" } }) } }, null, { ...ONCE }, found);
+    await flawtrail.storage.delete("draft", { finding });
+    if (duplicate) return { message: `Saved as a duplicate. It stays one until ${placeOf(programme)} says something other than “${duplicate}”.` };
     return { message: `Saved. Flawtrail follows ${nameOfReport({ platform: programme.platform, id: found.id })} from now on.` };
   }
-  const { word, stand } = STANDS[input.stands ?? ""] ?? report;
   const href = URL.parse(name)?.protocol === "https:" ? name : report.href;
-  await flawtrail.storage.set("report", { ...report, id: id || report.id, href, word, stand, closed: isOpen(stand) ? "" : report.closed || now } satisfies Report, { finding });
+  await flawtrail.storage.set("report", { ...report, id, href, word, stand, duplicate: said(report.duplicate ?? report.word), closed: isOpen(stand) ? "" : report.closed || now } satisfies Report, { finding });
   return { message: "Saved." };
 }
 
@@ -194,7 +219,7 @@ async function bringThem(flawtrail: Flawtrail, { engagement, ...ways }: { engage
     ...(left ? [`${left} more ${left === 1 ? "is" : "are"} left.`] : []),
     ...(ways.auto && auto ? ["New ones come in automatically from now on."] : []),
   ];
-  return { message: said.join(" "), ...(added && { href: `/engagements/${engagement}/${accepted ? "findings" : "triage"}` }) };
+  return { message: said.join(" "), ...(added && { href: accepted ? `/engagements/${engagement}/findings` : triagePage(engagement) }) };
 }
 
 /** The programme that people meant, checked where that can be done. */
@@ -226,6 +251,7 @@ export const tools: PluginDefinition["tools"] = {
     return {
       waiting: items.slice(0, NEXT).map(({ id, kind, title, text, finding, engagement }) => ({ id, what: title, about: text, finding: finding ?? undefined, engagement, how: HOW[kind] })),
       ...(items.length > NEXT && { more: items.length - NEXT }),
+      inTriage: kept.rows.filter((r) => r.finding.state === "triage").slice(0, NEXT).map(({ finding, programme, report }) => ({ finding: finding.id, title: finding.title, severity: finding.severity, engagement: finding.engagement.code, programme: placed(programme), ...(report && { report: nameOfReport(report) }) })),
       notReady: kept.rows.filter((r) => !r.report && r.form?.missing.length).slice(0, NEXT).map((r) => ({ finding: r.finding.id, title: r.finding.title, missing: r.form!.missing })),
       withoutFinding: kept.unfiled.map(({ engagement, name, count }) => ({ engagement, programme: name, reports: count, how: "bounty_bring_in makes findings out of them." })),
       fetched: fetched?.at ?? null,
@@ -260,7 +286,7 @@ export const tools: PluginDefinition["tools"] = {
     const platform = await platformOf(flawtrail, programme.platform);
     const about = { programme: placed(programme), address: programme.href };
     if (!platform) return { ...about, note: "Flawtrail can't read the rules of this programme. Read them on its page, or ask a person for them." };
-    const rules = await platform.rules(programme);
+    const [rules, kinds] = await Promise.all([platform.rules(programme), platform.weaknesses(programme)]);
     const short = ({ name, kind, note, pays }: (typeof rules.inside)[number]) => ({ name, kind, ...(note && { note: line(note, 400) }), ...(pays && { pays }) });
     return {
       ...about,
@@ -269,6 +295,8 @@ export const tools: PluginDefinition["tools"] = {
       ...(rules.inside.length > ASSETS && { moreInScope: rules.inside.length - ASSETS }),
       outOfScope: rules.outside.slice(0, ASSETS).map(short),
       ...(rules.exceptions.length && { notWanted: rules.exceptions.slice(0, ASSETS) }),
+      // Their own names, for prepare and hand_in.
+      ...(kinds.length && { weaknesses: Object.fromEntries(kinds.map((w) => [w.name, cweName(w.cwe)])) }),
       rules: rules.text.length > RULES_LONGEST ? `${rules.text.slice(0, RULES_LONGEST).toWellFormed()} [cut, the rest is on its page]` : rules.text,
       ...(rules.news.length && { news: rules.news.map((n) => ({ ...n, text: line(n.text, 1_000) })) }),
     };
@@ -353,7 +381,7 @@ export const reviews: PluginDefinition["reviews"] = {
   async hand_in(input: Record<string, string | undefined> & { finding: string }, flawtrail) {
     const { row, platform, prepared } = await readyFor(flawtrail, input.finding, given(input));
     const { form, missing } = prepared;
-    if (missing.length && flawtrail.person?.agent) throw new Error(`Not ready yet. ${missing.join(" ")} Put it into the finding, or use bounty_prepare.`);
+    if (missing.length && flawtrail.person?.agent) throw new Error(`Not ready yet. ${missing.join(" ")} Put it into the finding, or use bounty_prepare.${prepared.weaknesses.length && !prepared.chosen.weakness ? " bounty_programme has all their weaknesses." : ""}`);
     const { programme } = row;
     const byHand = !platform?.handIn;
     return {
@@ -361,10 +389,11 @@ export const reviews: PluginDefinition["reviews"] = {
       button: byHand ? `Copy and open ${programme.platform === "other" ? "their form" : placeOf(programme)}` : `Send to ${placeOf(programme)}`,
       notes: notesOf(prepared, programme, byHand),
       ...(byHand && formOf(programme) && { byHand: { copy: "text", open: formOf(programme) } }),
+      files: prepared.files.slice(0, FILES),
     };
   },
 
-  async reply({ finding, text }: { finding: string; text?: string }, flawtrail) {
+  async reply({ finding, text, pictures }: { finding: string; text?: string; pictures?: string[] }, flawtrail) {
     const row = await rowOf(flawtrail, finding);
     const { report, programme } = row;
     if (!report) throw new Error("This isn't handed in yet, so there is nobody to answer.");
@@ -373,14 +402,18 @@ export const reviews: PluginDefinition["reviews"] = {
     const suggested = broken ? `I tested this again on ${date(broken.at, now)}, and it still works.${broken.note ? ` ${broken.note}` : ""}` : undefined;
     if (!text && !suggested && flawtrail.person?.agent) throw new Error("Write the answer in text.");
     const open = report.href || programme.href;
+    const files = await chosenFiles(flawtrail, finding, pictures);
+    const add = files.length ? `Copy or save ${filesLeft(files.length)} here, and add ${files.length === 1 ? "it" : "them"} there too.` : "";
+    const how = open && programme.platform !== "other" ? `${placeOf(programme)} takes no answers from other programs. The button copies this and opens the report, and you paste it there.` : "";
     return {
       input: { finding, ...((text ?? suggested) !== undefined && { text: text ?? suggested! }) },
       button: open ? `Copy and open ${programme.platform === "other" ? "their page" : placeOf(programme)}` : "It's sent",
       notes: [
         ...(report.theirs ? [{ tone: "neutral" as const, text: `${report.theirs.from} wrote ${ago(report.theirs.at, now)}: ${quote(report.theirs.text, 900)}` }] : []),
-        ...(open && programme.platform !== "other" ? [{ tone: "info" as const, text: `${placeOf(programme)} takes no answers from other programs. The button copies this and opens the report, and you paste it there.` }] : []),
+        ...(how || add ? [{ tone: "info" as const, text: [how, add].filter(Boolean).join(" ") }] : []),
       ],
       ...(open && { byHand: { copy: "text", open } }),
+      files: files.map((e) => e.id),
     };
   },
 
@@ -405,8 +438,8 @@ export const reviews: PluginDefinition["reviews"] = {
     const followed = !!(await platformOf(flawtrail, programme.platform));
     const paid = report?.paid.reduce((all, p) => all + p.amount, 0);
     return {
-      input: { ...(report && { report: report.href || report.id, stands: Object.keys(STANDS).find((s) => STANDS[s]!.stand === report.stand) ?? "New", ...(paid && { paid, currency: report.paid[0]!.currency }) }), ...input },
-      notes: followed ? [{ tone: "info", text: `Flawtrail gets where it stands from ${placeOf(programme)}, once it knows the number.${programme.platform === "bugcrowd" ? " Bugcrowd doesn’t tell what it paid, so fill that in here." : ""}` }] : [],
+      input: { ...(report && { report: report.href || report.id, stands: Object.keys(STANDS).find((s) => s === report.word) ?? Object.keys(STANDS).find((s) => STANDS[s]!.stand === report.stand) ?? "New", ...(paid && { paid, currency: report.paid[0]!.currency }) }), ...input },
+      notes: followed ? [{ tone: "info", text: `Flawtrail gets where it stands from ${placeOf(programme)}, once it knows the number.${programme.platform === "bugcrowd" ? " It doesn’t tell what it paid, or that a report is a duplicate, so fill that in here." : ""}` }] : [],
     };
   },
 

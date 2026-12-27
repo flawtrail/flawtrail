@@ -172,6 +172,7 @@ export function hackerone(flawtrail: Flawtrail): Platform {
           at: iso(b.created_at || a.bounty_awarded_at),
         })),
         closed: iso(a.closed_at),
+        draft: false,
         text: { description: a.vulnerability_information ?? "", impact: a.impact ?? "", severity: RATINGS[r.severity?.data?.attributes.rating ?? ""]?.severity ?? null, cwe: /^cwe-\d{1,6}$/i.test(cwe) ? cwe : "", cvss: r.severity?.data?.attributes.cvss_vector_string ?? "", affected: asset ? [asset] : [] },
       };
     },

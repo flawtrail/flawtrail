@@ -18,7 +18,8 @@ may not use it: an administrator sees to both under Settings, Plugins.
 
 `bounty_next` says what waits, the most pressing first, and which tool each thing needs.
 Do what you can do yourself, and tell the user about the rest. An answer to a programme
-goes before a new bug.
+goes before a new bug. What is under `inTriage` waits for a person to accept it. Say so, and
+go on with something else.
 
 ## Before you test
 
@@ -27,9 +28,11 @@ goes before a new bug.
    the title. Don't have that tool? Then they let you in to some engagements only. They can make it
    themselves, and choose *Authenticate* under `/mcp` again to let you in to it, or to *All of
    Flawtrail*. If it isn't tied to a programme yet, `bounty_connect_programme`.
-2. `bounty_programme`: scope, what is out of scope, what they don't want, rewards and news.
-   Read all of it, each time you come back after a while. Programmes change their rules.
-3. `list_findings` and `bounty_list_reports`: what is known already.
+2. `bounty_programme`: scope, what is out of scope, what they don't want, rewards, news, and
+   their names for weaknesses. Read all of it, each time you come back after a while.
+   Programmes change their rules.
+3. `list_findings` and `bounty_list_reports`: what is known already. `get_finding` has all of
+   one, with its evidence and what the team wrote about it.
 4. Tell the user in a few lines what you will test and how, and wait for a yes.
 
 **Their rules decide, not what you can reach.** They often limit how fast you may send
@@ -59,25 +62,33 @@ the user.
    as evidence. Write for a triager who has never seen the system: which account, which
    request, what comes back. Leave out cookies and tokens. A screenshot goes in with
    `get_upload_address`.
+   **All of this becomes the report, and the programme reads it.** Your status, what is left to
+   do, your doubts and the names of your test accounts go in `teamNote`, or later in
+   `add_comment`. Only the team reads those.
 2. Rate what you proved, not the worst you can think of. If the impact is small, say so.
 3. Try it again from the start, by the steps as you wrote them. Then `bounty_record_check`.
 4. `bounty_prepare` puts the report together and says what is missing. Fix that in the
-   finding, or give it to this tool, and use it again until nothing is missing.
+   finding, or give it to this tool, and use it again until nothing is missing. Read its
+   notes too: they say when their name for the weakness was a guess. Choose the right one from
+   `bounty_programme`, by its exact name.
 5. `bounty_hand_in`. It waits until the user has read it. Tell them.
 
-One bug, one report. Before you hand in, look whether another finding has the same cause.
+More proof later goes to the same finding with `add_evidence`, also when a person has accepted
+it. One bug, one report. Before you hand in, look whether another finding has the same cause.
 
 ## After it is handed in
 
 - **They ask something.** `bounty_read_report` first. Try the bug again, record the check,
-  then `bounty_reply` with a short answer to what they asked. From Bugcrowd you only learn
-  that they wrote: ask the user what it says.
+  then `bounty_reply` with a short answer to what they asked. Do they want to see it? Add
+  the pictures with `add_evidence`, as internal, and give their ids as `pictures`. From
+  Bugcrowd you only learn that they wrote: ask the user what it says.
 - **They rate it lower.** Only argue with something new: another way in, or data they
   didn't see. Otherwise leave it.
 - **They say it is fixed.** Try the same steps, then the ways around the fix. Record what
   you saw. If it still works, write to them with the new request.
 - **They close it as duplicate or informative.** Tell the user, and don't hand it in again
-  in other words.
+  in other words. Bugcrowd doesn't tell Flawtrail about duplicates. When the user says that
+  a report is one, `bounty_record_report` with *Duplicate*.
 - **Nobody has looked for weeks.** Check that it still works, and record it.
 - Remove what you left behind once its time has come, then `bounty_done`.
 
@@ -99,6 +110,7 @@ After that, `bounty_bring_in` makes findings of the reports that are on the plat
 not in the files. Not before it, or you get some of them twice. Ask the user whether new reports
 should come in automatically from then on, and give `auto` with their answer.
 
-Don't record a check for something you didn't try just now: put the old date in the
-description. Don't hand in or answer anything on the way. Leave the files as they are, and
-end with a list of what you moved, what you skipped and why.
+Leave out of the text what was only a note to themselves, and put it in `teamNote`. The same
+goes for when it was last tried: don't record a check for something you didn't try just now.
+Don't hand in or answer anything on the way. Leave the files as they are, and end with a
+list of what you moved, what you skipped and why.

@@ -1,9 +1,10 @@
 import type { Flawtrail, FlawtrailError } from "@flawtrail/plugin-kit";
 import { readable } from "../../shared/src/bounty.ts";
-import { findingsOf, inTurn, type Report, type Unfiled } from "./kept.ts";
+import { type Begun, findingsOf, inTurn, isGone, type Report, type Unfiled } from "./kept.ts";
 import { type Details, isOpen, type Listed, type Platform, type PlatformId, PLATFORMS, type Programme, sameTitle } from "./platform.ts";
 import { hackerone } from "./hackerone.ts";
 import { bugcrowd } from "./bugcrowd.ts";
+import { DAY } from "./words.ts";
 
 // Fetches where reports stand. The list of a platform says which reports have
 // changed; only those are read in full. What they wrote goes into the
@@ -116,27 +117,97 @@ export async function collect(flawtrail: Flawtrail): Promise<{ changed: number; 
   return { changed, more: more && room.kept > 0, problems, platforms: platforms.length };
 }
 
-/** Everything that was handed in with this account, as the platform's list has it. */
-async function listAll(platform: Platform): Promise<Listed[]> {
+/** Stored for nobody in particular, as "looked:<platform>": what its list doesn't say about reports that nobody there has decided about. */
+interface Looked {
+  /** Handed in, which stays so. */
+  sent: string[];
+  /** Only begun. Looked at again when it changed, or a day later. */
+  drafts: { id: string; stamp: string; at: string }[];
+}
+/** As many as one stored value has room for. */
+const LOOKED = 1_000;
+
+/** Everything that was handed in with this account, as the platform's list has it, and apart from it what was only begun there. `more`: some have to be looked at first. */
+async function listAll(flawtrail: Flawtrail, platform: Platform, room: Room): Promise<{ reports: Listed[]; drafts: Listed[]; more: boolean }> {
   const all: Listed[] = [];
   for (let page = 1; page <= PAGES; page++) {
     const { reports, more } = await platform.list(page);
     all.push(...reports);
     if (!more) break;
   }
-  return all;
+  if (!platform.listsDrafts) return { reports: all, drafts: [], more: false };
+
+  const key = `looked:${platform.id}`;
+  const before = await flawtrail.storage.get<Looked>(key);
+  const sent = new Set(before?.sent);
+  const begun = new Map(before?.drafts.map((d) => [d.id, d]));
+  const now: Looked = { sent: [], drafts: [] };
+  const reports: Listed[] = [];
+  const drafts: Listed[] = [];
+  let more = false;
+  for (const r of all) {
+    if (r.stand !== "new") {
+      reports.push(r);
+      continue;
+    }
+    let draft = begun.get(r.id);
+    if (!sent.has(r.id) && !(draft?.stamp === r.stamp && Date.now() - Date.parse(draft.at) < DAY)) {
+      if (room.details <= 0) {
+        more = true;
+        continue;
+      }
+      room.details--;
+      room.kept++;
+      draft = (await platform.get(r.id))?.draft ? { id: r.id, stamp: r.stamp, at: new Date().toISOString() } : undefined;
+    }
+    if (draft) now.drafts.push(draft);
+    else now.sent.push(r.id);
+    (draft ? drafts : reports).push(r);
+  }
+  await flawtrail.storage.set(key, { sent: now.sent.slice(0, LOOKED), drafts: now.drafts.slice(0, LOOKED / 10) } satisfies Looked);
+  return { reports, drafts, more };
+}
+
+/** A finding whose report is only a draft there isn't handed in. Once the draft is, the finding gets its report. */
+async function followDrafts(flawtrail: Flawtrail, platform: Platform, known: Known, { reports, drafts, more }: Awaited<ReturnType<typeof listAll>>): Promise<void> {
+  for (const { id, href } of drafts) {
+    const mine = known.reports.get(keyOf(platform.id, id));
+    if (!mine) continue;
+    const at = { finding: mine.finding };
+    const { engagement } = await flawtrail.findings.get(mine.finding);
+    await flawtrail.storage.set("draft", { platform: platform.id, id, href } satisfies Begun, at);
+    await flawtrail.storage.delete("report", at);
+    await flawtrail.storage.delete(BROUGHT + id, { engagement: engagement.id });
+    known.reports.delete(keyOf(platform.id, id));
+  }
+  for (const { finding, value } of await flawtrail.storage.list<Begun>("draft")) {
+    if (!finding || value.platform !== platform.id || drafts.some((d) => d.id === value.id)) continue;
+    const sent = reports.some((r) => r.id === value.id);
+    // Not looked at yet.
+    if (!sent && more) continue;
+    await flawtrail.storage.delete("draft", { finding });
+    const key = keyOf(platform.id, value.id);
+    // It may have got another report by now.
+    if (!sent || known.reports.has(key) || [...known.reports.values()].some((r) => r.finding === finding) || isGone(await flawtrail.findings.get(finding))) continue;
+    const report: Report = { ...(known.waiting.get(finding) ?? blank(platform.id)), id: value.id };
+    await flawtrail.storage.set("report", report, { finding });
+    known.reports.set(key, { finding, report });
+    known.waiting.delete(finding);
+  }
 }
 const unfiledOf = (programme: Programme, reports: Listed[]): Unfiled => ({ programme, reports: reports.map(({ id, title, word, stand, rating, href, stamp }) => ({ id, title, word, stand, rating, href, stamp })).slice(0, 200) });
 
 /** The reports of one programme that no finding here belongs to. */
 export async function lookFor(flawtrail: Flawtrail, platform: Platform, programme: Programme): Promise<Unfiled> {
-  const [all, { reports }] = await Promise.all([listAll(platform), readKnown(flawtrail)]);
-  return unfiledOf(programme, all.filter((r) => r.programme.id === programme.id && !reports.has(keyOf(platform.id, r.id))));
+  const [all, { reports }] = await Promise.all([listAll(flawtrail, platform, { ...ONCE }), readKnown(flawtrail)]);
+  return unfiledOf(programme, all.reports.filter((r) => r.programme.id === programme.id && !reports.has(keyOf(platform.id, r.id))));
 }
 
 async function collectFrom(flawtrail: Flawtrail, platform: Platform, known: Known, room: Room) {
   const started = new Date().toISOString();
-  const all = await listAll(platform);
+  const listed = await listAll(flawtrail, platform, room);
+  const all = listed.reports;
+  await followDrafts(flawtrail, platform, known, listed);
   const byProgramme = new Map<string, Listed[]>();
   for (const r of all) if (!known.reports.has(keyOf(platform.id, r.id)) && r.programme.id) byProgramme.set(r.programme.id, [...(byProgramme.get(r.programme.id) ?? []), r]);
   await adopt(flawtrail, platform, known, new Map(all.map((r) => [r.programme.id, r.programme.name])));
@@ -153,7 +224,7 @@ async function collectFrom(flawtrail: Flawtrail, platform: Platform, known: Know
     // One where they come in automatically gets what has no finding yet, or else the newest of the programme.
     if (left.length) unfiled.set(engagements.find((e) => known.auto.has(e)) ?? engagements[0]!, unfiledOf({ platform: platform.id, id, name: reports[0]!.programme.name || id, href: "" }, left));
   }
-  let more = false;
+  let { more } = listed;
   for (const [engagement, u] of unfiled) {
     const fresh = known.auto.has(engagement) ? u.reports.filter((r) => !known.brought.has(`${engagement} ${r.id}`)) : [];
     if (!fresh.length) continue;
@@ -215,7 +286,7 @@ export async function bringIn(flawtrail: Flawtrail, platform: Platform, engageme
   while (left.length && room.details > 0 && room.calls > 0) {
     const r = left.shift()!;
     const found = await platform.get(r.id);
-    if (!found) {
+    if (!found || found.draft) {
       room.details--;
       continue;
     }
@@ -275,6 +346,9 @@ async function linkByTitle(flawtrail: Flawtrail, platform: Platform, known: Know
   return left;
 }
 
+/** A platform that has no word for it lets people say so. */
+export const DUPLICATE = { word: "Duplicate", stand: "closed" } as const;
+
 export const blank = (platform: PlatformId): Report => ({ platform, id: "", href: "", handedIn: { at: "", by: "" }, word: "New", stand: "new", rating: null, paid: [], closed: "", theirs: null, ours: "", since: "", stamp: "", synced: "" });
 
 /** Reads one report in full, unless it was read just now, and keeps what is new about it. Says whether it is another one than before. */
@@ -284,18 +358,22 @@ export async function refresh(flawtrail: Flawtrail, platform: Platform, { findin
   if (!found) return false;
   const { synced, all } = await bringMessages(flawtrail, finding, platform.id, found, report.synced, room);
   const theirs = found.messages.filter((m) => !m.ours && m.personal).at(-1);
+  // What somebody here said counts until the platform says something new.
+  const duplicate = report.duplicate === found.word ? report.duplicate : undefined;
+  const { word, stand } = duplicate === undefined ? found : DUPLICATE;
   const now: Report = {
     ...report,
     since: report.since || report.handedIn.at || new Date().toISOString(),
     id: found.id,
     href: found.href,
     handedIn: { at: report.handedIn.at || found.sent, by: report.handedIn.by },
-    word: found.word,
-    stand: found.stand,
+    word,
+    stand,
+    duplicate,
     rating: found.rating ?? listed?.rating ?? report.rating,
     // A platform that doesn't tell leaves what people filled in.
     paid: found.paid.length ? found.paid : report.paid,
-    closed: isOpen(found.stand) ? "" : report.closed || found.closed || new Date().toISOString(),
+    closed: isOpen(stand) ? "" : report.closed || found.closed || new Date().toISOString(),
     theirs: theirs ? { at: theirs.at, from: theirs.from, text: theirs.text.slice(0, 1_000).toWellFormed() } : null,
     ours: found.messages.filter((m) => m.ours).at(-1)?.at ?? report.ours,
     // Without it the next run comes back for the rest.

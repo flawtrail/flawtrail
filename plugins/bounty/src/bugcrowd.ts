@@ -5,7 +5,8 @@ import type { Asset, Details, Listed, Message, Platform, Programme, Rating, Stan
 import { money } from "./words.ts";
 
 // Bugcrowd's API for hackers. It only reads, and it tells that somebody wrote,
-// but not what. Handing in and answering happen on Bugcrowd's own pages.
+// but not what. It has no word for a duplicate either: one looks like any other
+// report. Handing in and answering happen on Bugcrowd's own pages.
 //
 // https://docs.bugcrowd.com/hacker-api/getting-started/
 // https://docs.bugcrowd.com/hacker-api/1.0.0/
@@ -24,7 +25,7 @@ interface RawListed {
   last_activity_at: string | null;
 }
 interface RawSubmission {
-  data: { id: string; attributes: { engagement_id: string; title: string; state: string; submitted_at?: string | null; created_at?: string; last_activity_at?: string | null; needs_your_action?: boolean } };
+  data: { id: string; attributes: { draft?: boolean; engagement_id: string; title: string; state: string; submitted_at?: string | null; created_at?: string; last_activity_at?: string | null; needs_your_action?: boolean } };
   included?: { id: string; type: string; attributes: { key: string; created_at: string; actor_type: string } }[];
 }
 interface RawEngagement {
@@ -75,6 +76,14 @@ export function bugcrowd(flawtrail: Flawtrail): Platform {
   const programmes = () => (known ??= request<Listing<RawEngagement>>("/engagements").then(({ data }) => data.map(programmeOf)));
   const nameOf = async (id: string) => (await programmes()).find((p) => p.id === id)?.name ?? "";
 
+  /** The same for one that is looked at twice in a run. */
+  const read = new Map<string, Promise<RawSubmission | null>>();
+  const submission = (id: string) => {
+    const found = read.get(id) ?? orNull(request<RawSubmission>(`/submissions/${encodeURIComponent(id)}?include=activities`));
+    read.set(id, found);
+    return found;
+  };
+
   const one = (id: string, rest = "") => `/engagements/${encodeURIComponent(id)}${rest}`;
   const stateOf = (state: string, needed: boolean) => {
     const { word = line(state, 40), stand = "new" as Stand } = STATES[state] ?? {};
@@ -83,6 +92,7 @@ export function bugcrowd(flawtrail: Flawtrail): Platform {
 
   return {
     id: "bugcrowd",
+    listsDrafts: true,
 
     async list(page) {
       const { data, pagination } = await request<Listing<RawListed>>(`/submissions?limit=${PAGE}&offset=${(page - 1) * PAGE}`);
@@ -102,7 +112,7 @@ export function bugcrowd(flawtrail: Flawtrail): Platform {
     },
 
     async get(id): Promise<Details | null> {
-      const found = await orNull(request<RawSubmission>(`/submissions/${encodeURIComponent(id)}?include=activities`));
+      const found = await submission(id);
       if (!found) return null;
       const { attributes: a } = found.data;
       const activities = (found.included ?? []).filter((x) => x.type === "submission_activity").sort((x, y) => x.attributes.created_at.localeCompare(y.attributes.created_at));
@@ -120,6 +130,7 @@ export function bugcrowd(flawtrail: Flawtrail): Platform {
         paid: [],
         // It only says when something last happened.
         closed: iso(a.last_activity_at),
+        draft: a.draft ?? !a.submitted_at,
         text: { description: "", impact: "", severity: null, cwe: "", cvss: "", affected: [] },
       };
     },

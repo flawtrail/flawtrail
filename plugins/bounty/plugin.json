@@ -1,9 +1,9 @@
 {
   "id": "bounty",
   "name": "Bug bounty",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "api": 1,
-  "minFlawtrail": "0.1.0-beta.12",
+  "minFlawtrail": "0.1.0-beta.13",
   "description": "Your reports to HackerOne and Bugcrowd in one place: where each stands, whose turn it is, and what it paid.",
   "publisher": "Flawtrail",
   "license": "MIT",
@@ -43,17 +43,17 @@
     {
       "id": "next",
       "title": "See what waits, and for whom",
-      "description": "What has to be done about the bug bounty reports now, the most pressing first: questions from programmes, fixes that don't hold, flaws to check again, findings that are ready to hand in, and things only a person can do. Each one says which tool to use for it. Start here.",
+      "description": "What has to be done about the bug bounty reports now, the most pressing first: questions from programmes, fixes that don't hold, flaws to check again, findings that are ready to hand in, findings that wait in triage, and things only a person can do. Each one says which tool to use for it. Start here.",
       "level": "read"
     },
     {
       "id": "list_reports",
       "title": "See what is handed in, and where it stands",
-      "description": "Findings of the engagements that belong to a bug bounty programme: whether each one is handed in, where it stands there, their rating, the last check of whether it still works, and what it paid.",
+      "description": "Findings of the engagements that belong to a bug bounty programme: whether each one is handed in, still a draft or in triage, where it stands there, their rating, the last check of whether it still works, and what it paid.",
       "level": "read",
       "input": [
         { "key": "engagement", "label": "Engagement", "description": "Only this one.", "type": "engagement", "optional": true },
-        { "key": "which", "label": "Which", "description": "Only those. Leave it out for all.", "type": "choice", "options": ["Open", "Closed", "Not handed in"], "optional": true }
+        { "key": "which", "label": "Which", "description": "Only those. The ones that wait in triage are under Not handed in. Leave it out for all.", "type": "choice", "options": ["Open", "Closed", "Not handed in"], "optional": true }
       ]
     },
     {
@@ -66,7 +66,7 @@
     {
       "id": "programme",
       "title": "Read the rules of a programme",
-      "description": "What is in scope and out of scope, what the programme doesn't want, its rewards and its latest news. Read this before you test anything, and stay inside it.",
+      "description": "What is in scope and out of scope, what the programme doesn't want, its rewards, its latest news, and its own names for the weaknesses. Read this before you test anything, and stay inside it.",
       "level": "read",
       "input": [{ "key": "engagement", "label": "Engagement", "description": "The engagement for the programme.", "type": "engagement" }]
     },
@@ -89,7 +89,7 @@
     {
       "id": "prepare",
       "title": "Fill in the platform's form",
-      "description": "Gets a finding ready to be handed in, and says what is still missing. The text is put together from the finding and its evidence, so give one only when the programme needs something else. Fix what is missing in the finding itself, then use this again. Nothing is sent.",
+      "description": "Gets a finding ready to be handed in, and says what is still missing. The finding's text and evidence become the report, so keep notes for the team out of them: status, to-dos, account names and open questions belong in a comment (add_comment), and evidence for the team only is internal. Fix what is missing in the finding itself, then use this again. Give a text only when the programme needs another one. Nothing is sent.",
       "level": "write",
       "input": [
         { "key": "finding", "label": "Finding", "description": "The finding to hand in.", "type": "finding" },
@@ -97,7 +97,7 @@
         { "key": "text", "label": "Text", "description": "Markdown. Leave it out to have it put together from the finding. An empty text goes back to that.", "type": "text", "long": true, "max": 60000, "optional": true },
         { "key": "impact", "label": "Impact", "description": "What somebody could do with it. HackerOne has a field of its own for this.", "type": "text", "long": true, "max": 20000, "optional": true },
         { "key": "severity", "label": "Severity", "description": "Leave it out to use the finding's.", "type": "choice", "options": ["Critical", "High", "Medium", "Low", "Info"], "optional": true },
-        { "key": "weakness", "label": "Weakness", "description": "One of the programme's own, by its name.", "type": "text", "max": 200, "optional": true },
+        { "key": "weakness", "label": "Weakness", "description": "One of the programme's own, by its exact name. bounty_programme has all of them. Left out, the one for the finding's CWE is filled in, and you are told.", "type": "text", "max": 200, "optional": true },
         { "key": "asset", "label": "Asset", "description": "One of the programme's own, by its name.", "type": "text", "max": 500, "optional": true }
       ]
     },
@@ -148,13 +148,13 @@
     {
       "id": "record_report",
       "title": "Note what is known about a report",
-      "description": "For a finding that was handed in outside Flawtrail, and for what the platform doesn't tell by itself, such as what Bugcrowd paid. With a number on HackerOne or Bugcrowd the rest is fetched.",
+      "description": "For a finding that was handed in outside Flawtrail, and for what the platform doesn't tell by itself. Bugcrowd's API doesn't say what it paid, or that a report is a duplicate: such a report looks new for good until you record it here. With a number on HackerOne or Bugcrowd the rest is fetched.",
       "level": "write",
       "button": "Save",
       "input": [
         { "key": "finding", "label": "Finding", "description": "The finding the report is about.", "type": "finding" },
         { "key": "report", "label": "Number or address of the report", "description": "As the platform shows it.", "type": "text", "max": 500, "optional": true },
-        { "key": "stands", "label": "Where it stands", "description": "Only for a platform that isn't fetched.", "type": "choice", "options": ["New", "Asked for more", "Accepted", "Resolved", "Closed"], "optional": true },
+        { "key": "stands", "label": "Where it stands", "description": "For a platform that isn't fetched. On Bugcrowd only Duplicate counts, and it stays until Bugcrowd says something new.", "type": "choice", "options": ["New", "Asked for more", "Accepted", "Resolved", "Closed", "Duplicate"], "optional": true },
         { "key": "paid", "label": "Paid in all", "description": "Everything they paid for it so far.", "type": "number", "min": 0, "max": 10000000, "optional": true },
         { "key": "currency", "label": "Currency", "description": "Three letters, like USD.", "type": "text", "max": 3, "optional": true }
       ]
@@ -174,7 +174,7 @@
     {
       "id": "hand_in",
       "title": "Hand in a report",
-      "description": "Asks a person to hand a finding in to its programme. Use prepare first, and record_check: this refuses while something is missing.",
+      "description": "Asks a person to hand a finding in to its programme. Use prepare first, and record_check: this refuses while something is missing. The programme reads all of the text, so nothing in it may be for the team only. The finding's pictures and files are shown to the person, who adds them there.",
       "level": "ask",
       "button": "Hand it in",
       "input": [
@@ -190,12 +190,13 @@
     {
       "id": "reply",
       "title": "Write to a programme",
-      "description": "Asks a person to send an answer about a report that is handed in. Read the conversation with read_report first. Answer what they asked, briefly and politely, and never promise anything for the person.",
+      "description": "Asks a person to send an answer about a report that is handed in. Read the conversation with read_report first. Answer what they asked, briefly and politely, and never promise anything for the person. Pictures can go along: add them to the finding with add_evidence, and give their ids here.",
       "level": "ask",
       "button": "Copy and open the report",
       "input": [
         { "key": "finding", "label": "Finding", "description": "The finding the report is about.", "type": "finding" },
-        { "key": "text", "label": "Answer", "description": "What to write, in Markdown. The programme reads it.", "type": "text", "long": true, "max": 20000, "filled": true }
+        { "key": "text", "label": "Answer", "description": "What to write, in Markdown. The programme reads it.", "type": "text", "long": true, "max": 20000, "filled": true },
+        { "key": "pictures", "label": "Pictures and files", "description": "Ids of evidence of this finding that belongs to the answer. Add it with add_evidence first, as internal when it isn't for the report. The person adds it there with the text.", "type": "list", "max": 20, "optional": true }
       ]
     }
   ]

@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.3.0
+
+- Findings in triage are easy to see: under *Your turn* with one line for each engagement, among
+  the reports, and in what agents get. Each one says that it is in triage.
+- An answer can have pictures and files with it. The window shows them, and those of a report that
+  you hand in, so that you can copy or save them there.
+- What you only began on Bugcrowd is no longer taken for a report. A finding that was made of such
+  a draft stays, and says so.
+- You can say that a report is a duplicate, for which Bugcrowd's API has no word. *Change* beside
+  a report on the Bug bounty page does it.
+- Agents see the programme's own names for weaknesses. A name that was chosen by its CWE or by a
+  few words is always said, and one that isn't on their list gets the ones that come close.
+- It warns when a note for the team seems to be in the text of a report.
+
 ## 1.2.0
 
 - **Programmes** on the Bug bounty page shows each programme with two switches: *Bring in new

@@ -15,6 +15,8 @@ export interface Report {
   handedIn: { at: string; /** "" when only the platform knows. */ by: string };
   word: string;
   stand: Stand;
+  /** Somebody here said that it is a duplicate, while the platform called it this. */
+  duplicate?: string;
   rating: Rating | null;
   paid: Payment[];
   closed: string;
@@ -54,6 +56,12 @@ export interface Form {
   /** What was still missing then. Also kept by itself, as "missing", for the lists. */
   missing: string[];
 }
+/** With a finding, as "draft": its report is begun on the platform, and not handed in. */
+export interface Begun {
+  platform: PlatformId;
+  id: string;
+  href: string;
+}
 export const UNTILS = { now: "Now", seen: "When they have seen it", fixed: "When it is fixed" } as const;
 export type Until = keyof typeof UNTILS;
 /** With a finding or an engagement, as "todo:<id>": something only somebody here can do. */
@@ -72,6 +80,7 @@ export interface Row {
   finding: { id: string; title: string; severity: Severity; state: string | null; engagement: { id: string; code: string } };
   programme: Programme;
   report: Report | null;
+  begun: Begun | null;
   ours: Ours;
   checks: Check[];
   form: Pick<Form, "missing"> | null;
@@ -100,6 +109,7 @@ export interface Kept {
 
 /** Ones the team threw out, or that were never real, aren't handed in. */
 const GONE = ["dismissed", "false_positive"];
+export const isGone = (f: { state: string | null; status: string | null }): boolean => GONE.includes(f.state ?? "") || GONE.includes(f.status ?? "");
 const HISTORY = 50;
 /** Engagements read at the same time. */
 const AT_ONCE = 8;
@@ -130,8 +140,9 @@ export async function readKept(flawtrail: Flawtrail, only: { engagement?: string
   const at = only.engagement ? { engagement: only.engagement } : undefined;
   const programmes = (await flawtrail.storage.list<Programme>("programme", at)).flatMap((p) => (p.engagement ? [{ engagement: p.engagement, programme: p.value }] : []));
   if (!programmes.length) return { rows: [], todos: [], programmes, unfiled: [] };
-  const [reports, ours, checks, forms, todos, unfiled, asked, findings] = await Promise.all([
+  const [reports, begun, ours, checks, forms, todos, unfiled, asked, findings] = await Promise.all([
     byFinding<Report>(flawtrail, "report"),
+    byFinding<Begun>(flawtrail, "draft"),
     byFinding<Ours>(flawtrail, "ours"),
     byFinding<Check[]>(flawtrail, "checks"),
     byFinding<{ missing: string[] }>(flawtrail, "missing"),
@@ -144,6 +155,7 @@ export async function readKept(flawtrail: Flawtrail, only: { engagement?: string
     finding: { id: f.id, title: f.title, severity: f.severity, state: f.state, engagement: { id: f.engagement.id, code: f.engagement.code } },
     programme,
     report: reports.get(f.id) ?? null,
+    begun: begun.get(f.id) ?? null,
     ours: ours.get(f.id) ?? {},
     checks: checks.get(f.id) ?? [],
     form: forms.get(f.id) ?? null,
@@ -152,8 +164,7 @@ export async function readKept(flawtrail: Flawtrail, only: { engagement?: string
   const byId = new Map(rows.map((r) => [r.finding.id, r]));
   const programmeAt = new Map(programmes.map((p) => [p.engagement, p.programme]));
   return {
-    // One that was never handed in and still waits in triage isn't a report yet.
-    rows: rows.filter((r) => r.report || r.finding.state !== "triage"),
+    rows,
     todos: todos.flatMap(({ key, value, finding, engagement }): TodoRow[] => {
       if (value.done) return [];
       const row = finding ? byId.get(finding) : undefined;
@@ -176,7 +187,7 @@ export async function findingsOf(flawtrail: Flawtrail, engagementId: string) {
   let after: string | undefined;
   do {
     const page = await flawtrail.findings.list({ engagementId, limit: 200, after });
-    found.push(...page.items.filter((f) => !GONE.includes(f.state ?? "") && !GONE.includes(f.status ?? "")));
+    found.push(...page.items.filter((f) => !isGone(f)));
     after = page.next ?? undefined;
   } while (after);
   return found;
@@ -188,14 +199,15 @@ export async function readRow(flawtrail: Flawtrail, id: string): Promise<(Row & 
   const programme = await programmeOf(flawtrail, f.engagement.id);
   if (!programme) return null;
   const at = { finding: id };
-  const [report, ours, checks, form, asked] = await Promise.all([
+  const [report, begun, ours, checks, form, asked] = await Promise.all([
     flawtrail.storage.get<Report>("report", at),
+    flawtrail.storage.get<Begun>("draft", at),
     flawtrail.storage.get<Ours>("ours", at),
     flawtrail.storage.get<Check[]>("checks", at),
     flawtrail.storage.get<Form>("form", at),
     flawtrail.requests.list({ finding: id, state: ["waiting"] }),
   ]);
-  return { finding: { id, title: f.title, severity: f.severity, state: f.state, engagement: { id: f.engagement.id, code: f.engagement.code } }, programme, report, ours: ours ?? {}, checks: checks ?? [], form, asked };
+  return { finding: { id, title: f.title, severity: f.severity, state: f.state, engagement: { id: f.engagement.id, code: f.engagement.code } }, programme, report, begun, ours: ours ?? {}, checks: checks ?? [], form, asked };
 }
 
 export async function addCheck(flawtrail: Flawtrail, finding: string, check: Check): Promise<void> {

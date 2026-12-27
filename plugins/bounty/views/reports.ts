@@ -21,7 +21,8 @@ function button(text: string, press: () => unknown, className = ""): HTMLButtonE
 type Which = "open" | "closed" | "all";
 let seen: Overview | null = null;
 let which: Which = "open";
-let unfolded = false;
+/** The lines that were opened to show each one in them. */
+const unfolded = new Set<string>();
 /** What was put away since the page was opened, and can be put back. */
 const settled = new Map<string, Item>();
 
@@ -45,6 +46,7 @@ async function settle(item: Item, done: boolean): Promise<void> {
 }
 async function open(item: Item): Promise<void> {
   if (!item.opens) return settle(item, true);
+  if ("page" in item.opens) return void flawtrail.open(item.opens.page);
   try {
     if (await flawtrail.review("request" in item.opens ? { request: item.opens.request } : { tool: item.opens.tool, input: { finding: item.finding } })) await load();
   } catch (e) {
@@ -55,11 +57,11 @@ async function open(item: Item): Promise<void> {
 function line(item: Overview["items"][number], primary: boolean): HTMLElement {
   const press = () => {
     if (!item.rest) return open(item);
-    unfolded = !unfolded;
+    if (!unfolded.delete(item.id)) unfolded.add(item.id);
     draw();
   };
-  const act = button(item.rest && unfolded ? "Hide them" : item.button, press, primary ? "primary" : "");
-  if (item.rest) act.ariaExpanded = String(unfolded);
+  const act = button(item.rest && unfolded.has(item.id) ? "Hide them" : item.button, press, primary ? "primary" : "");
+  if (item.rest) act.ariaExpanded = String(unfolded.has(item.id));
   const title = make("b", {}, item.finding ? button(item.title, () => flawtrail.open(`/findings/${item.finding}`), "link") : item.title);
   return make("li", {}, make("div", {}, title, make("p", { textContent: item.text })), make("div", { className: "buttons" }, ...(item.putAway ? [button(item.putAway, () => settle(item, true))] : []), act));
 }
@@ -67,7 +69,7 @@ function drawTurn({ items, programmes }: Overview): void {
   const back = [...settled.values()].filter((s) => !items.some((i) => i.id === s.id)).map((s) => make("li", { className: "settled" }, make("div", { textContent: `${DONE[s.kind] ?? "Done"}: ${s.title}` }), button("Undo", () => settle(s, false), "small")));
   const lines = items.flatMap((item, i) => {
     const all = [line(item, i === 0)];
-    if (item.rest && unfolded) for (const one of item.rest) all.push(Object.assign(line(one, false), { className: "rest" }));
+    if (item.rest && unfolded.has(item.id)) for (const one of item.rest) all.push(Object.assign(line(one, false), { className: "rest" }));
     return all;
   });
   const nothing = () => make("li", {}, make("div", {}, make("b", { textContent: "Nothing waits for you" }), make("p", { textContent: "Questions, checks and reports that are ready show up here." })));
@@ -86,12 +88,20 @@ function start(): HTMLElement[] {
 
 // ── Reports ──
 
+/** For what their API doesn't tell, such as that it is a duplicate. */
+async function record(r: ShownRow): Promise<void> {
+  try {
+    if (await flawtrail.review({ tool: "record_report", input: { finding: r.finding } })) await load();
+  } catch (e) {
+    failed(e);
+  }
+}
 const row = (r: ShownRow) =>
   make(
     "tr",
     {},
     make("td", {}, button(r.title, () => flawtrail.open(`/findings/${r.finding}`), "link"), make("small", { textContent: r.where })),
-    make("td", {}, make("span", { className: `stands ${r.tone}`, textContent: r.word }), make("small", { className: r.lineTone, textContent: r.line })),
+    make("td", {}, make("div", { className: "standing" }, make("span", { className: `stands ${r.tone}`, textContent: r.word }), ...(r.canChange ? [Object.assign(button("Change", () => record(r), "link quiet"), { ariaLabel: `Change where “${r.title}” stands` })] : [])), make("small", { className: r.lineTone, textContent: r.line })),
     make("td", {}, make("span", { className: `severity ${r.severity}`, textContent: r.rating }), ...(r.theySay ? [make("small", { textContent: r.theySay })] : [])),
     make("td", { className: `check ${r.check.tone}`, textContent: r.check.text }),
     make("td", { className: r.paid ? "paid" : "paid none", textContent: r.paid || "–" }),

@@ -33,7 +33,7 @@ export interface ShownProgramme extends Ways {
   where: string;
   /** Reports on the platform that no finding here belongs to. */
   unfiled: number;
-  /** Findings with a report that wait in triage. */
+  /** Findings that wait in triage. */
   triage: number;
   /** Flawtrail fetches its reports, so something can come in by itself. */
   followed: boolean;
@@ -55,6 +55,8 @@ export interface ShownRow {
   theySay: string;
   check: { text: string; tone: Tone };
   paid: string;
+  /** Where the platform doesn't tell everything, whoever is looking can change where it stands. */
+  canChange: boolean;
   /** For the filter: neither closed nor resolved, or not handed in yet. */
   open: boolean;
 }
@@ -82,7 +84,7 @@ async function programmesOf(flawtrail: Flawtrail, { programmes, unfiled, rows }:
         auto: auto!.has(e.id),
         accept: accept!.has(e.id),
         unfiled: unfiled.find((u) => u.engagement === e.id)?.count ?? 0,
-        triage: rows.filter((r) => r.finding.engagement.id === e.id && r.finding.state === "triage" && r.report?.id).length,
+        triage: rows.filter((r) => r.finding.engagement.id === e.id && r.finding.state === "triage").length,
         followed: followed.includes(programme.platform),
         canChange: e.canWrite,
         closed: ["closed", "cancelled"].includes(e.status),
@@ -96,6 +98,8 @@ async function programmesOf(flawtrail: Flawtrail, { programmes, unfiled, rows }:
 async function overview(flawtrail: Flawtrail): Promise<Overview> {
   const [kept, fetched, { platforms }, loose] = await Promise.all([readKept(flawtrail), flawtrail.storage.get<Fetched>("fetched"), connect(flawtrail), flawtrail.person?.canPlan ? flawtrail.storage.get<Loose[]>("loose") : null]);
   const choice = choiceOf(flawtrail);
+  const programmes = await programmesOf(flawtrail, kept, platforms.map((p) => p.id));
+  const mayChange = new Set(programmes.filter((p) => p.canChange && !p.closed).map((p) => p.engagement));
   const rows = kept.rows.map((r) => {
     const { mine, ...stand } = standing(r, choice);
     const { report, finding, programme } = r;
@@ -110,6 +114,7 @@ async function overview(flawtrail: Flawtrail): Promise<Overview> {
       theySay: theySay(r),
       check: checked(r, choice),
       paid: report ? sum(report.paid) : "",
+      canChange: !!report && programme.platform !== "hackerone" && mayChange.has(finding.engagement.id),
       open: open || mine,
     };
     return { shown, order: ORDER({ mine, open, report: !!report }), at: report?.handedIn.at ?? "" };
@@ -117,7 +122,7 @@ async function overview(flawtrail: Flawtrail): Promise<Overview> {
   return {
     platforms: platforms.map((p) => PLATFORMS[p.id]),
     settings: `/settings/plugins/${flawtrail.plugin.id}`,
-    programmes: await programmesOf(flawtrail, kept, platforms.map((p) => p.id)),
+    programmes,
     fetched,
     items: fold(turn(kept, choice)),
     rows: rows.sort((a, b) => a.order - b.order || b.at.localeCompare(a.at)).map((r) => r.shown),
@@ -191,7 +196,7 @@ export default definePlugin({
       if (!items.length) return null;
       return {
         href: here(flawtrail),
-        blocks: [{ type: "list" as const, items: [...items.slice(0, SHOWN).map((i) => ({ text: i.title.slice(0, 300), detail: i.text.slice(0, 300), href: i.finding ? `/findings/${i.finding}` : here(flawtrail) })), ...(items.length > SHOWN ? [{ text: `${items.length - SHOWN} more`, href: here(flawtrail) }] : [])] }],
+        blocks: [{ type: "list" as const, items: [...items.slice(0, SHOWN).map((i) => ({ text: i.title.slice(0, 300), detail: i.text.slice(0, 300), href: i.finding ? `/findings/${i.finding}` : i.opens && "page" in i.opens ? i.opens.page : here(flawtrail) })), ...(items.length > SHOWN ? [{ text: `${items.length - SHOWN} more`, href: here(flawtrail) }] : [])] }],
       };
     },
   },

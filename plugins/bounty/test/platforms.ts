@@ -100,7 +100,8 @@ export interface Submission {
   state: string;
   severity: string | null;
   needsAction: boolean;
-  sent: string;
+  /** null: only begun. */
+  sent: string | null;
   activities: { id: string; key: string; by: string; at: string }[];
 }
 export const BRINEFOX = "0b8f5c1e-2f4e-4f8e-9f0a-1c2d3e4f5a6b";
@@ -128,7 +129,7 @@ export function bugcrowd() {
       if (found)
         return {
           body: {
-            data: { id: found.id, attributes: { engagement_id: found.engagement, title: found.title, state: found.state, severity: found.severity ?? "p3_moderate", submitted_at: found.sent, last_activity_at: lastOf(found), needs_your_action: found.needsAction } },
+            data: { id: found.id, attributes: { draft: !found.sent, engagement_id: found.engagement, title: found.title, state: found.state, severity: found.severity ?? "p3_moderate", submitted_at: found.sent, last_activity_at: lastOf(found), needs_your_action: found.needsAction } },
             included: found.activities.map((a) => ({ id: a.id, type: "submission_activity", attributes: { key: a.key, created_at: a.at, actor_type: a.by } })),
           },
         };
