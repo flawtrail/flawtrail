@@ -1,4 +1,6 @@
 # Prisma keeps a checksum of every migration, so they are the same bytes everywhere.
 packages/db/prisma/migrations/** text eol=lf
 *.sh text eol=lf
+# Tools read the lines at the top of a skill, and not every one takes Windows line endings.
+ai/**/*.md text eol=lf
 *.png binary
