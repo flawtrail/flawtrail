@@ -125,6 +125,22 @@ describe("the plugin file", () => {
   });
 });
 
+describe("a plugin that uses nothing new", () => {
+  // Flawtrails that people have refuse a key they don't know. One that came later belongs in the file only when it is used: build.ts.
+  const known = "api icon category permissions hosts settings events schedules checks hooks importers exporters components actions panels widgets views calls tools".split(" ");
+
+  it("installs in the Flawtrails from before it", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "flawtrail-plugin-"));
+    try {
+      await writeFile(join(dir, "plugin.json"), JSON.stringify(base));
+      const { manifest } = JSON.parse((await buildPlugin(dir)).text);
+      expect(Object.keys(manifest).filter((k) => !(k in base) && !known.includes(k))).toEqual([]);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+});
+
 describe("pictures in the README", () => {
   const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
   let dir = "";

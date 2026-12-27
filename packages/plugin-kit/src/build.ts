@@ -132,9 +132,11 @@ export async function buildPlugin(folder: string): Promise<BuiltPlugin> {
     views[v.id] = { html, css: await optional(at(".css")), script: script ? await bundle(dir, `views/${v.id}${script}`) : "" };
   }
   const { $schema: _, ...rest } = manifest;
+  // Only said by a plugin that uses them: a Flawtrail from before they existed refuses what it doesn't know.
+  const written = { ...rest, settingsCalls: rest.settingsCalls.length ? rest.settingsCalls : undefined, report: rest.report.length ? rest.report : undefined };
   const readme = await optional(join(dir, "README.md"));
   const { images, remote } = await pictures(dir, readme);
-  const text = writePackage({ manifest: rest, server: entry ? await bundle(dir, entry, "__plugin") : "", views, readme, iconSvg: await optional(join(dir, "icon.svg")), images });
+  const text = writePackage({ manifest: written, server: entry ? await bundle(dir, entry, "__plugin") : "", views, readme, iconSvg: await optional(join(dir, "icon.svg")), images });
   // Read back the way Flawtrail will.
   const read = readPackage(text);
   return { manifest: read.package.manifest, text, hash: read.hash, remoteImages: remote };
