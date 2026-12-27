@@ -17,6 +17,14 @@ export function makeLabeler(lang: string | undefined) {
   return (key: DocLabelKey) => docLabel(key, lang);
 }
 
+const known = (key: string, lang: string | undefined) => (isText(key) ? text(lang ?? SOURCE, key) : "");
+/** The kind of test, as a report calls it. */
+export const testTypeIn = (lang: string | undefined, type: string): string => known(`reports.testType.${type}`, lang) || type;
+/** What somebody did in a test, as a report calls it. */
+export const roleIn = (lang: string | undefined, role: string): string => known(`reports.role.${role}`, lang) || role;
+/** What stands under the title of a report until somebody writes something else. Only a pentest is called a penetration test. */
+export const reportSubtitle = (type: string, lang?: string): string => known(`reports.subtitle.${type}`, lang) || testTypeIn(lang, type);
+
 /** For the code of report themes and components: a label ("severity") or another text of reports ("fathom.glance"). Null when there is none. */
 export function textForTheme(lang: string, key: string, values?: Values): string | null {
   for (const name of [`reports.labels.${key}`, `reports.${key}`]) if (isText(name)) return text(lang, name, values);

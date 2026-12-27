@@ -1,7 +1,5 @@
 import {
   DEFAULT_SLA_DAYS,
-  ENGAGEMENT_TYPE_META,
-  MEMBER_ROLE_META,
   REPORT_LOG_MAX,
   activityAsked,
   bySeverity,
@@ -9,12 +7,12 @@ import {
   findingRef,
   isSeverity,
   reportFields,
+  reportSubtitle,
+  roleIn,
+  testTypeIn,
   type CvssVersion,
   type DocNode,
   type DocumentMeta,
-  reportSubtitle,
-  type EngagementType,
-  type MemberRole,
   type RemediationStatus,
   type ReportData,
   type ReportFinding,
@@ -136,7 +134,6 @@ export async function loadReportSource(prisma: PrismaClient | Prisma.Transaction
 
   const orgName = settings?.orgName ?? "";
   const lead = e.members.find((m) => m.role === "lead")?.user;
-  const typeLabel = ENGAGEMENT_TYPE_META[e.type as EngagementType]?.label ?? e.type;
 
   const findings: ReportFinding[] = e.findings
     .map((f) => {
@@ -192,7 +189,7 @@ export async function loadReportSource(prisma: PrismaClient | Prisma.Transaction
     engagement: {
       code: e.code,
       title: e.title,
-      type: typeLabel,
+      type: testTypeIn(language, e.type),
       startDate: isoDate(e.startDate),
       endDate: isoDate(e.endDate),
       vendor: e.vendor?.name ?? "",
@@ -201,7 +198,7 @@ export async function loadReportSource(prisma: PrismaClient | Prisma.Transaction
     },
     team: e.members.map((m) => ({
       name: m.user.name,
-      role: MEMBER_ROLE_META[m.role as MemberRole]?.label ?? m.role,
+      role: roleIn(language, m.role),
       organisation: m.user.vendor?.name ?? orgName,
     })),
     systems: e.systems.map(({ system: s }) => ({
@@ -223,7 +220,7 @@ export async function loadReportSource(prisma: PrismaClient | Prisma.Transaction
   const final = opts.final ?? false;
   const meta = defaultMeta({
     title: e.title,
-    subtitle: e.subtitle || reportSubtitle(e.type),
+    subtitle: e.subtitle || reportSubtitle(e.type, language),
     reference: e.code,
     versionLabel: e.versionLabel,
     customer: e.customer?.name ?? "",

@@ -1,0 +1,93 @@
+{
+  "groups": [
+    {
+      "section": "Brand",
+      "title": "Identity",
+      "icon": "stamp",
+      "description": "The name gives the initial. It is also at the foot of every page.",
+      "fields": [
+        { "token": "identity.companyName" },
+        { "key": "letter", "label": "Another letter", "type": "text", "help": "Empty: the first letter of the name. Up to three, such as “NE”." },
+        { "key": "letterFont", "label": "Typeface of the letter", "type": "font", "default": "Manrope" },
+        { "token": "identity.logo" },
+        { "token": "identity.logoInverse" },
+        { "token": "identity.logoHeight" }
+      ]
+    },
+    {
+      "section": "Brand",
+      "title": "Colours",
+      "description": "Links, boxes and the lighter shades follow from the colour of the cover.",
+      "fields": [
+        { "token": "colors.primary", "label": "Cover" },
+        {
+          "key": "colouring",
+          "label": "Colour severity by",
+          "type": "select",
+          "default": "brand",
+          "options": [
+            { "label": "Shades of your colour", "value": "brand" },
+            { "label": "The colours under Severity", "value": "severity" }
+          ]
+        },
+        { "token": "colors.heading" },
+        { "token": "colors.text" },
+        { "token": "colors.background", "label": "Paper" }
+      ]
+    },
+    {
+      "title": "Cover",
+      "icon": "book-open",
+      "fields": [
+        {
+          "key": "titleSize",
+          "label": "Title size",
+          "type": "number",
+          "default": 42,
+          "min": 22,
+          "max": 60,
+          "unit": "pt",
+          "help": "Long titles are set smaller automatically."
+        },
+        { "token": "cover.showDate" },
+        { "token": "cover.showVersion" },
+        { "token": "cover.showCustomer" },
+        { "token": "cover.showAuthor" },
+        { "token": "cover.showReference" },
+        { "token": "cover.showLabel" }
+      ]
+    },
+    {
+      "title": "Pages",
+      "icon": "panel-top",
+      "fields": [
+        {
+          "key": "glance",
+          "label": "The number of findings after the cover",
+          "type": "boolean",
+          "default": true,
+          "help": "One page: how many there are, and the most serious ones."
+        },
+        { "key": "contents", "label": "Table of contents", "type": "boolean", "default": true },
+        { "token": "page.h1NewPage" }
+      ]
+    },
+    {
+      "title": "Last page",
+      "icon": "mail",
+      "description": "Who to ask, on the colour of the cover.",
+      "fields": [
+        { "key": "back", "label": "Add a last page", "type": "boolean", "default": true },
+        { "key": "backTitle", "label": "Heading", "type": "text", "help": "Empty: “Questions about this report?”, in the report's language." },
+        { "key": "backText", "label": "Text", "type": "textarea", "help": "Empty: that the people below can explain a finding or test again." },
+        { "key": "backEmail", "label": "Email address", "type": "text" }
+      ]
+    },
+    { "builtin": "severity" },
+    { "builtin": "type" },
+    { "builtin": "page" },
+    { "builtin": "tables" },
+    { "builtin": "watermark" },
+    { "builtin": "labels" }
+  ]
+}

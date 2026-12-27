@@ -5,7 +5,7 @@
 
 import { alpha, readable, toHex, toLch } from "./oklch";
 
-export { contrast } from "./oklch";
+export { contrast, mix, readableOn, sixDigits } from "./oklch";
 
 /** The colour of an installation that chose none. packages/ui has its shades. */
 export const DEFAULT_ACCENT = "#6046d8";

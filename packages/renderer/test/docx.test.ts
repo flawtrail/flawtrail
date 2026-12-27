@@ -134,6 +134,17 @@ describe("a Word file of the example report", () => {
     expect(words(all["word/document.xml"]!)).toContain("Anbefaling");
   });
 
+  it("gives a long title on a theme's own cover less air, so that the cover stays one page", async () => {
+    const air = async (title: string) => {
+      const all = await parts(report(SAMPLE_DOCUMENT, { look: tokensOf("monogram"), meta: { ...SAMPLE_META, title } as never }));
+      return Number(/<w:pStyle w:val="Title"\/>.*?w:before="(\d+)"/s.exec(all["word/document.xml"]!)![1]);
+    };
+    const [short, long, longest] = [await air("Webshop"), await air("Smart meter backend and mobile app"), await air("The smart meter backend, ".repeat(9))];
+    expect(short).toBeGreaterThan(long);
+    expect(long).toBeGreaterThan(longest);
+    expect(longest).toBeGreaterThan(500);
+  });
+
   it.each(COVER_LAYOUTS)("has the %s cover on one page", async (layout) => {
     const look = { cover: { layout, image: { assetId: "photo" }, footerText: "Not public" }, identity: { companyName: "Acme", logo: { assetId: "logo" } } };
     const all = await parts(report(SAMPLE_DOCUMENT, { look }), { pictures: async (s) => new Map(s.map((x) => [x, picture])) });
@@ -234,6 +245,13 @@ describe("a theme with a layout of its own", () => {
   it.each([["the standard layout", STANDARD_THEME_CODE], ...BUILT_IN.filter((t) => t.tokens.code).map((t) => [t.name, codeOf(t.id)] as const)] as const)("says in %s where a severity isn't the one CVSS gives", async (_, code) => {
     const all = await parts(report(SAMPLE_DOCUMENT, { look: { code } }));
     expect(words(all["word/document.xml"]!).split("Rated higher by the testers. CVSS alone gives Medium.")).toHaveLength(2);
+  });
+
+  it("writes the title in white only where there is a colour behind it", async () => {
+    const title = async (code: unknown) => /w:styleId="Title".*?<\/w:style>/s.exec((await parts(report(SAMPLE_DOCUMENT, { look: { code, cover: { layout: "fullBleed" } } })))["word/styles.xml"]!)![0];
+    expect(await title(undefined)).toContain('w:color w:val="FFFFFF"');
+    expect(await title(STANDARD_THEME_CODE)).toContain('w:color w:val="FFFFFF"');
+    for (const t of BUILT_IN.filter((t) => t.tokens.code)) expect(await title(codeOf(t.id)), t.id).not.toContain('w:val="FFFFFF"');
   });
 });
 

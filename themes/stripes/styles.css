@@ -1,0 +1,145 @@
+/* The page has two columns. Stripes come into the left one from the edge of the page,
+   and the text stands in the right one. */
+.sk-page, .sk-prose {
+  --st: {{ tokens.colors.primary }};
+  --st-ink: {{ onColor(tokens.colors.primary) }};
+  --st-text: {{ readable(tokens.colors.primary, tokens.colors.background) }};
+  --st-tint: {{ mix(tokens.colors.primary, tokens.colors.background, 0.93) }};
+  --st-edge: {{ tokens.page.margins.left }}mm;
+  --st-side: calc(var(--st-edge) - 20mm);
+  --d-link: var(--st-text);
+}
+
+/* Cover */
+.st-cover, .st-back { display: flex; flex-direction: column; background: var(--d-bg); color: var(--d-heading); font-family: var(--d-font-body); }
+.st-bars { display: block; flex: 1 1 0; min-height: 0; width: 100%; }
+.st-cover-text { display: flex; flex-direction: column; flex: none; box-sizing: border-box; min-height: 37.4%; padding: 10mm 20mm 14mm; }
+.st-cover-text h1 { margin: 0; font-family: var(--d-font-heading); font-weight: 800; line-height: 1; letter-spacing: -0.048em; text-wrap: balance; overflow-wrap: break-word; }
+.st-cover-sub { margin: 3.5mm 0 0; font-size: 15pt; font-weight: 500; line-height: 1.3; letter-spacing: -0.015em; text-wrap: balance; }
+.st-cover-from { display: flex; align-items: flex-end; justify-content: space-between; gap: 10mm; margin-top: auto; padding-top: 8mm; }
+.st-cover-from strong { font-family: var(--d-font-heading); font-size: 14pt; font-weight: 800; line-height: 1.1; letter-spacing: -0.035em; text-wrap: balance; }
+.st-logo { display: block; height: var(--d-logo-h); max-width: 70mm; object-fit: contain; object-position: left bottom; }
+.st-cover-note { flex: none; max-width: 84mm; margin: 0; font-size: 8.5pt; line-height: 1.4; text-align: right; text-wrap: balance; color: var(--d-muted); }
+.st-cover-rows { display: flex; justify-content: space-between; gap: 6mm; margin: 6mm 0 0; font-size: 8.5pt; line-height: 1.4; }
+.st-cover-rows dt { color: var(--d-muted); }
+.st-cover-rows dd { margin: 0; font-weight: 600; }
+
+/* What was found, one stripe under the other */
+.st-list-page { font-family: var(--d-font-body); color: var(--d-text); }
+.st-title, .sk-toc-title { margin: 0; font-family: var(--d-font-heading); font-size: 32pt; font-weight: 800; line-height: 1.02; letter-spacing: -0.048em; color: var(--d-heading); text-wrap: balance; }
+.st-lead { margin: 3mm 0 0; font-size: 12.5pt; line-height: 1.4; color: var(--d-heading); }
+.st-list { width: 100%; margin: 11mm 0 0; border-collapse: collapse; table-layout: fixed; }
+.st-list td { position: relative; padding: 0 0 6mm; vertical-align: top; }
+.st-stripe { position: absolute; top: 0.9mm; left: calc(-1 * var(--st-edge)); width: calc(var(--st-edge) - 6mm); }
+.st-stripe[data-short="true"] { width: 18mm; }
+.st-list a { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-family: var(--d-font-heading); font-weight: 700; line-height: 1.25; letter-spacing: -0.02em; color: var(--d-heading); text-decoration: none; text-wrap: balance; }
+{{#each [["critical", 15], ["high", 14], ["medium", 12.5], ["low", 11], ["info", 10]] as size}}
+.st-list [data-sev="{{ size[0] }}"] a { font-size: {{ size[1] }}pt; }
+{{/each}}
+.st-list p { margin: 0.8mm 0 0; font-size: 9pt; line-height: 1.4; color: var(--d-muted); }
+.st-list td.st-list-page-no { padding-top: 0.3mm; font-size: 10pt; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; color: var(--d-heading); }
+.st-more { margin: 0; font-size: 9pt; color: var(--d-muted); }
+.st-about { position: absolute; right: 0; bottom: 0; left: calc(-1 * var(--st-side)); display: flex; justify-content: space-between; gap: 8mm; margin: 0; font-size: 8.5pt; line-height: 1.45; }
+.st-about dt { color: var(--d-muted); }
+.st-about dd { margin: 0; font-weight: 600; color: var(--d-heading); }
+
+/* Contents: page numbers in the left column */
+.sk-toc-title { margin-bottom: 11mm; }
+.sk-toc-entry[data-level] { margin: 0; }
+.sk-toc-entry[data-level] a { position: relative; padding-left: 0; }
+.sk-toc-entry .sk-toc-page { position: absolute; top: 0; left: calc(-1 * var(--st-side)); min-width: 0; text-align: left; font-weight: inherit; }
+.sk-toc-entry[data-level="1"] { padding: 4mm 0 1.2mm; font-size: 14pt; font-weight: 750; line-height: 1.25; letter-spacing: -0.025em; color: var(--d-heading); }
+.sk-toc-entry[data-level="1"]:first-child { padding-top: 0; }
+.sk-toc-entry[data-level="1"] a { color: var(--d-heading); }
+.sk-toc-entry[data-level="2"] { padding: 0.7mm 0; font-size: 10pt; line-height: 1.4; }
+.sk-toc-entry[data-level="3"] { padding: 0.5mm 0; font-size: 9pt; line-height: 1.4; }
+
+/* Body */
+.sk-prose > h1 { position: relative; line-height: 1.04; }
+.sk-prose > h1 > .sk-hnum { position: absolute; top: 0; left: calc(-1 * var(--st-side)); min-width: 0; margin: 0; color: var(--d-heading); }
+.sk-prose > h2 { position: relative; line-height: 1.18; word-spacing: 0.06em; }
+.sk-prose > h2 > .sk-hnum { position: absolute; top: 0.3em; left: calc(-1 * var(--st-side)); min-width: 0; margin: 0; font-size: 0.72em; font-weight: 600; letter-spacing: 0; }
+/* A stripe takes the place of the number of a finding. */
+.sk-prose > h2:has(+ .sk-cmp .st-finding) > .sk-hnum { display: none; }
+.sk-prose > h2:has(+ .sk-cmp .st-finding)::before { content: ""; position: absolute; top: 0.24em; left: calc(-1 * var(--st-edge)); width: calc(var(--st-edge) - 6mm); }
+.sk-prose > h2:has(+ .sk-cmp .st-finding[data-short="true"])::before { width: 18mm; }
+{{#each [["critical", 9.5], ["high", 7.8], ["medium", 5.5], ["low", 3], ["info", 1.3]] as level}}
+.sk-prose > h2:has(+ .sk-cmp .st-finding[data-sev="{{ level[0] }}"])::before { height: {{ level[1] }}mm; background: {{ s.colouring === "severity" ? tokens.severity[level[0]] : tokens.colors.primary }}; }
+.sk-prose > h2:has(+ .sk-cmp .st-finding[data-sev="{{ level[0] }}"][data-short="true"])::before { background: {{ mix(s.colouring === "severity" ? tokens.severity[level[0]] : tokens.colors.primary, tokens.colors.background, 0.55) }}; }
+{{/each}}
+/* Tables and other components use both columns. */
+.sk-prose > .sk-cmp { margin-bottom: 6mm; }
+.sk-prose > .sk-cmp:has(> .sk-table-wrap, > table, > .sk-c-sevsum), .sk-prose > .sk-table-wrap { margin-left: calc(-1 * var(--st-side)); }
+.sk-prose > p + .sk-cmp { margin-top: 6mm; }
+.sk-prose table:not(.sk-c-table) :is(th, td):first-child { padding-left: 0; }
+.sk-prose table:not(.sk-c-table) :is(th, td):last-child { padding-right: 0; }
+.sk-c-ref { font-variant-numeric: proportional-nums; }
+.sk-prose .sk-callout:not([data-tone="success"], [data-tone="warning"], [data-tone="danger"]) { background: var(--st-tint); }
+.sk-prose .sk-callout:not([data-tone="success"], [data-tone="warning"], [data-tone="danger"]) > p:first-child > strong:first-child { color: var(--d-heading); }
+.sk-prose pre, .sk-prose code { background: var(--st-tint); border-color: transparent; }
+
+/* How serious something is: a short stripe and the word for it */
+.sk-sev { padding: 0; background: none; color: var(--d-heading); font-size: 1em; font-weight: 550; letter-spacing: -0.005em; }
+.sk-sev::before { content: ""; display: inline-block; width: 2.4mm; margin-right: 1.5mm; vertical-align: -0.05em; background: var(--st); }
+{{#each [["critical", 3.6], ["high", 2.9], ["medium", 2.1], ["low", 1.2], ["info", 0.5]] as level}}
+.sk-sev[data-sev="{{ level[0] }}"]::before { height: {{ level[1] }}mm; {{#if s.colouring === "severity"}} background: {{ tokens.severity[level[0]] }}; {{/if}} }
+{{/each}}
+/* "Informational" is as wide as its column. */
+.sk-c-table .sk-sev { font-size: 0.92em; letter-spacing: -0.015em; }
+.sk-c-table .sk-sev::before { width: 2.2mm; margin-right: 1.2mm; }
+.sk-prose .sk-c-findings :is(td:has(> .sk-sev), th:nth-child(3)) { padding-left: 0.5mm; }
+.sk-c-sevsum-figs { align-items: end; }
+{{#each [["critical", 7], ["high", 5.6], ["medium", 3.9], ["low", 2], ["info", 0.8]] as level}}
+.sk-c-sevsum-fig[data-sev="{{ level[0] }}"] { border-top: {{ level[1] }}mm solid {{ s.colouring === "severity" ? tokens.severity[level[0]] : tokens.colors.primary }}; }
+.sk-c-sevsum-fig[data-sev="{{ level[0] }}"][data-zero] { border-top-color: transparent; }
+{{/each}}
+.sk-c-sevsum-bar { display: none; }
+
+/* A finding */
+.st-head { display: grid; grid-template-columns: calc(var(--st-side) - 6mm) minmax(0, 1fr); column-gap: 6mm; align-items: start; margin: 1mm 0 6mm calc(-1 * var(--st-side)); font-family: var(--d-font-body); }
+.st-head .st-score { margin: 0; color: var(--d-heading); }
+/* A title of one line is not as high as the widest stripe beside it. */
+.st-finding[data-sev="critical"] .st-score { padding-top: 3mm; }
+.st-finding[data-sev="high"] .st-score { padding-top: 1.4mm; }
+.st-score strong { display: block; font-family: var(--d-font-heading); font-size: 30pt; font-weight: 800; line-height: 0.9; letter-spacing: -0.05em; font-variant-numeric: proportional-nums; }
+.st-score span { display: block; margin-top: 1.6mm; font-size: 10pt; font-weight: 700; line-height: 1.25; letter-spacing: -0.01em; }
+.st-facts { margin: 0; font-size: 9pt; line-height: 1.4; }
+.st-facts > div { display: grid; grid-template-columns: 25mm minmax(0, 1fr); column-gap: 3mm; padding: 0.55mm 0; }
+.st-facts dt { color: var(--d-muted); }
+.st-facts dd { margin: 0; color: var(--d-heading); overflow-wrap: anywhere; }
+.st-mono { font-family: var(--d-font-mono); font-size: 7.5pt; line-height: 1.65; }
+.st-part { padding-bottom: 4.5mm; }
+.st-part[data-split="head"], .st-part[data-split="mid"] { padding-bottom: 0; }
+.st-part > :last-child { margin-bottom: 0; }
+.st-part > h4 { margin: 0 0 1.2mm; font-family: var(--d-font-heading); font-size: 11pt; font-weight: 750; line-height: 1.35; letter-spacing: -0.018em; color: var(--d-heading); }
+/* What to do about it lies on a stripe across the page. */
+.st-fix { margin: 1.5mm calc(-1 * {{ tokens.page.margins.right }}mm) 6mm calc(-1 * var(--st-edge)); padding: 5.5mm {{ tokens.page.margins.right }}mm 5.5mm var(--st-edge); background: var(--st-tint); }
+.st-fix[data-split] { padding-block: 5.5mm; }
+.st-fix[data-split="head"] { margin-bottom: 0; }
+.st-fix[data-split="mid"] { margin-block: 0; }
+.st-fix[data-split="tail"] { margin-top: 0; }
+
+/* Attack paths */
+.sk-c-path .sk-c-path-n { border: 0; border-radius: 0; background: var(--st); color: var(--st-ink); }
+.sk-c-path .sk-c-path-end .sk-c-path-n { background: var(--d-heading); box-shadow: none; }
+.sk-c-path-steps > li::before { background: var(--st); }
+.sk-c-initials { background: var(--st-tint); color: var(--d-heading); }
+
+.st-small { position: absolute; top: 0; left: calc(-1 * var(--st-side)); width: calc(var(--st-side) - 6mm); height: 11mm; }
+.st-small .st-bars { height: 100%; }
+.st-header, .st-footer { font-family: var(--d-font-body); }
+.st-header { grid-template-columns: minmax(0, 1fr) auto; }
+.st-footer { left: 20mm; grid-template-columns: calc(var(--st-side) - 6mm) 1fr auto; }
+.st-footer strong { font-weight: 750; color: var(--d-heading); font-variant-numeric: tabular-nums; }
+
+/* The last page */
+.st-back-top { position: relative; display: flex; flex: 1 1 0; min-height: 0; }
+.st-back-top p { position: absolute; top: 41.9%; left: 20mm; margin: 5mm 0 0; font-size: 8.5pt; line-height: 1.45; color: var(--d-muted); }
+.st-back-text { flex: none; box-sizing: border-box; min-height: 37.4%; padding: 0 20mm 16mm; font-size: 11pt; line-height: 1.5; }
+.st-back-text h1 { margin: 0 0 4mm; font-family: var(--d-font-heading); font-size: 28pt; font-weight: 800; line-height: 1.04; letter-spacing: -0.048em; text-wrap: balance; }
+.st-back-text p { max-width: 136mm; margin: 0 0 8mm; white-space: pre-line; }
+.st-back-text table { width: 100%; margin: 0 0 8mm; border-collapse: collapse; font-size: 9.5pt; line-height: 1.35; }
+.st-back-text :is(th, td) { padding: 1.8mm 4mm 1.8mm 0; border-bottom: 0.5pt solid var(--d-border); text-align: left; vertical-align: baseline; }
+.st-back-text th { font-weight: 700; }
+.st-back-text a { color: inherit; }
+.st-back-text > :last-child { margin-bottom: 0; }

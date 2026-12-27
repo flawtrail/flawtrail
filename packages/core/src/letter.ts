@@ -120,10 +120,12 @@ export function composeLetter(s: LetterSource, choices: LetterChoices): { conten
  * pages of their own, the classification, and what the theme draws with code.
  */
 export function letterTokens(t: ThemeTokens): ThemeTokens {
+  const { margins } = t.page;
   return {
     ...t,
     typography: { ...t.typography, numberedHeadings: false },
-    page: { ...t.page, orientation: "portrait", h1NewPage: false },
+    // A wide margin is for what the theme draws there.
+    page: { ...t.page, orientation: "portrait", h1NewPage: false, margins: t.code ? { ...margins, left: Math.min(margins.left, 28) } : margins },
     cover: { ...t.cover, enabled: false },
     toc: { ...t.toc, enabled: false },
     header: { ...t.header, enabled: true, left: t.identity.logo ? "" : "{author}", center: "", right: "", showLogo: true },

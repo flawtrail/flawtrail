@@ -175,7 +175,8 @@ reporting.
   fields), **Settings**, and the **Audit log** under Activity.
 - **Themes as code:** Settings → Report themes → New theme → *Assurance*, or
   *Fathom*, *Perimeter* or *Flawtrail* for ones that draw their pages from the
-  findings.
+  findings. *Stripes*, *Monogram* and *Mosaic* do that with your name and one
+  colour: change the colour and see everything follow.
   - Settings shows what the theme declares: Brand, Cover, Pages, Contact page.
   - In *Code*, change `footer.vue` and watch the pages. Type a mistake: the
     preview keeps the last working version and *Publish* is off.

@@ -1,0 +1,43 @@
+{
+  "id": "monogram",
+  "name": "Monogram",
+  "version": "1.0.0",
+  "description": "Your initial, as large as the page and cut off by it. Every section opens with its number the same way.",
+  "publisher": "Flawtrail",
+  "license": "MIT",
+  "minFlawtrail": "0.1.0-beta.12",
+  "source": "https://github.com/flawtrail/flawtrail/tree/main/themes/monogram",
+  "demo": ["identity.companyName"],
+  "values": {
+    "identity": { "companyName": "Fjellvakt Security" },
+    "colors": {
+      "primary": "#0f5f50",
+      "secondary": "#7fb0a5",
+      "accent": "#0f5f50",
+      "heading": "#16181a",
+      "text": "#2b2e31",
+      "muted": "#5d6266",
+      "link": "#16181a",
+      "surface": "#f3f5f4",
+      "border": "#d5dad8",
+      "palette": ["#0f5f50", "#16181a", "#7fb0a5", "#c9862f", "#5d6266", "#c3d6d1"]
+    },
+    "fonts": { "heading": "Manrope", "body": "Source Serif 4" },
+    "typography": {
+      "baseSize": 10.5,
+      "lineHeight": 1.55,
+      "h1": { "size": 32, "weight": 800, "letterSpacing": -0.045, "spaceBefore": 40, "spaceAfter": 15 },
+      "h2": { "size": 17, "weight": 750, "letterSpacing": -0.032, "spaceBefore": 30, "spaceAfter": 9 },
+      "h3": { "size": 12, "weight": 700, "letterSpacing": -0.02 }
+    },
+    "page": {
+      "margins": { "top": 34, "right": 30, "bottom": 28, "left": 30 },
+      "h1NewPage": true
+    },
+    "tables": { "style": "minimal", "borderColor": "#d5dad8", "headerBackground": "#f3f5f4", "headerText": "#16181a", "stripe": "#f8faf9" },
+    "components": { "radius": 0, "calloutStyle": "tinted" },
+    "severity": { "style": "solid" },
+    "toc": { "leaders": "none" },
+    "cover": { "layout": "fullBleed", "accentColor": "#0f5f50" }
+  }
+}

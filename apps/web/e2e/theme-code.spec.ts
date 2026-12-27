@@ -11,7 +11,7 @@ let id = "";
 test.beforeEach(async ({ playwright, baseURL }, info) => {
   const api = await apiAs(playwright, baseURL!, "admin");
   // Themes can't be deleted, only archived: use the ones an earlier run left.
-  const preset = info.title.includes("standard") ? "nordic" : "assurance";
+  const preset = info.title.includes("standard") ? "nordic" : (["stripes", "monogram", "mosaic"].find((p) => info.title.startsWith(p)) ?? "assurance");
   const name = `E2E code theme (${preset})`;
   const old = ((await (await api.get("/api/themes?archived=1")).json()) as { id: string; name: string }[]).find((t) => t.name === name);
   if (old) {
@@ -213,6 +213,25 @@ test("the standard layout as code gives the same pages", async ({ page }, info) 
   await expect(page.getByRole("navigation", { name: "Theme sections" }).getByRole("button")).toHaveCount(13);
   await expect.poll(read, { timeout: 15_000 }).toEqual(builtin);
 });
+
+// What each cover is drawn from: the name, and a finding for each stripe or dot.
+for (const [preset, name, letters] of [["stripes", "Kelpie Pay", ""], ["monogram", "Østbanken", "Ø"], ["mosaic", "Kelpie Pay", "KELPIEPAY"]] as const) {
+  test(`${preset} draws its cover from the name and the findings`, async ({ page }, info) => {
+    test.skip(info.project.name === "mobile", "The preview needs a wider screen");
+    await page.goto(`/settings/themes/${id}`);
+    await page.getByLabel("Company name").fill(name);
+    const cover = pages(page).first();
+    if (letters) await expect.poll(async () => (await cover.locator("svg text").allTextContents()).join("")).toBe(letters);
+    else await expect(cover).toContainText(name);
+    if (preset === "monogram") return;
+
+    const shapes = cover.locator("svg").first().locator("circle, rect[y]");
+    expect(await shapes.count()).toBeGreaterThan(2);
+    await page.getByRole("navigation", { name: "Theme sections" }).getByRole("button", { name: "Cover" }).click();
+    await page.getByText(/^A (stripe|dot) for each finding$/).click();
+    await expect(shapes).toHaveCount(0);
+  });
+}
 
 test("the code editor fits a phone", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile", "Phone only");

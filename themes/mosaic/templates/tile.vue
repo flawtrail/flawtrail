@@ -1,0 +1,8 @@
+<template v-for="d in [{ level: props.finding.severity, weight: [{ critical: [9, 9.5, 10], high: [7, 8, 8.9], medium: [4, 5.5, 6.9], low: [2, 3, 3.9], info: [1.3, 1.3, 1.3] }[props.finding.severity]].map((r) => props.finding.cvss ? max(r[0], min(r[2], props.finding.cvss.score)) : r[1])[0], fixed: (props.finding.status === 'resolved' || (props.finding.retest && props.finding.retest.passed) ? true : false) }]">
+  <template v-for="r in [(d.weight * 100 * 0.04) * (props.named ? 0.72 : 1)]">
+    <svg class="mo-tile" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" :width="props.size || 40" :height="props.size || 40" :role="props.label ? 'img' : 'presentation'" :aria-label="props.label || ' '">
+      <rect width="100" height="100" :fill="d.fixed ? mix(tokens.colors.primary, tokens.colors.background, 0.9) : mix(tokens.colors.primary, '#0c0c14', onColor(tokens.colors.primary) === '#ffffff' ? 0.72 : 0.84)" />
+      <circle cx="50" :cy="props.named ? 38 : 50" :r="round(d.fixed ? r - min(100 * 0.045, r * 0.5) / 2 : r, 1)" :fill="d.fixed ? 'none' : (s.colouring === 'severity' ? readable(tokens.severity[d.level], mix(tokens.colors.primary, '#0c0c14', onColor(tokens.colors.primary) === '#ffffff' ? 0.72 : 0.84)) : readable(onColor(tokens.colors.primary) === '#ffffff' ? mix(tokens.colors.primary, '#ffffff', 0.32) : tokens.colors.primary, mix(tokens.colors.primary, '#0c0c14', onColor(tokens.colors.primary) === '#ffffff' ? 0.72 : 0.84)))" :stroke="d.fixed ? mix(tokens.colors.primary, '#0c0c14', onColor(tokens.colors.primary) === '#ffffff' ? 0.72 : 0.84) : 'none'" :stroke-width="round(min(100 * 0.045, r * 0.5), 1)" />
+    </svg>
+  </template>
+</template>

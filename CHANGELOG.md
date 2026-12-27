@@ -94,7 +94,15 @@ need something from you, and says so here.
   page beside page, with those that look different marked. You also see which reports will change.
 - **An engagement can keep the theme version it has.** Untick it when you publish the theme, or turn on
   *Keep this version* in its settings.
+- **Three new report themes, for any brand.** Everything in them follows from your name and one colour, light or
+  dark. *Stripes* has a stripe for each finding on the cover, as wide as it is serious, and cuts it short
+  when it is fixed. *Monogram* has your initial, as large as the page. *Mosaic* writes your name in squares, with a
+  dot for each finding after it. They are under *Settings → Report themes → New theme*.
 - Report themes can say which Flawtrail they need, and are offered when you have it.
+- For theme code: `mix`, `readable` and `letters` make shades of a colour, find one that can be read, and take a
+  name apart. [How to use them](docs/THEME-CODE.md#drawing).
+- A report in another language also has the kind of test and what each person did in that language.
+- In a Word file, a theme's own cover stays on one page when the title is long.
 - PDFs of reports and letters are deleted with their engagement, and open only for people who can
   still open it.
 - When a plugin's export doesn't work, you read why.

@@ -19,7 +19,11 @@ import {
   fingerprint,
   isOverdue,
   parseCvssVector,
+  ENGAGEMENT_TYPE_META,
+  MEMBER_ROLE_META,
   reportSubtitle,
+  roleIn,
+  testTypeIn,
   scoreCvss,
   cvssShift,
   severityFromScore,
@@ -126,7 +130,15 @@ describe("roles", () => {
 
 describe("the line under a report's title", () => {
   it("calls only a pentest a penetration test", () => {
-    expect(["api", "cloud", "code_review", "red_team", "bug_bounty", "retest", "something else"].map(reportSubtitle)).toEqual(["API penetration test", "Cloud configuration penetration test", "Source code review", "Red team", "Bug bounty", "Retest", "something else"]);
+    expect(["api", "cloud", "code_review", "red_team", "bug_bounty", "retest", "something else"].map((t) => reportSubtitle(t))).toEqual(["API penetration test", "Cloud configuration penetration test", "Source code review", "Red team", "Bug bounty", "Retest", "something else"]);
+  });
+});
+
+describe("the words of a report", () => {
+  it("has one for each kind of test and each role", () => {
+    for (const [type, { label }] of Object.entries(ENGAGEMENT_TYPE_META)) expect(testTypeIn("en", type)).toBe(label);
+    for (const [role, { label }] of Object.entries(MEMBER_ROLE_META)) expect(roleIn("en", role)).toBe(label);
+    expect([testTypeIn("en", "something else"), roleIn("en", "something else")]).toEqual(["something else", "something else"]);
   });
 });
 

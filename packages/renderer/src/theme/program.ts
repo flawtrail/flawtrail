@@ -6,6 +6,8 @@ import {
   emptyReportData,
   fontStack,
   interpolateChrome,
+  mix,
+  readableOn,
   sampleReport,
   type DocNode,
   type ThemeCode,
@@ -39,10 +41,17 @@ export const THEME_HELPERS = [
   { name: "chrome", syntax: "chrome(text)", description: "Fills in {title}, {company}, {page}, {pages}, {field:key} … as in the header and footer settings" },
   { name: "fontStack", syntax: "fontStack(family)", description: "A CSS font-family value for a font setting" },
   { name: "onColor", syntax: "onColor(hex)", description: "White or near-black, whichever reads best on the colour" },
+  { name: "mix", syntax: "mix(hex, hex, amount)", description: "So much of the way from one colour to another, 0 to 1: a tint or a shade" },
+  { name: "readable", syntax: "readable(hex, background, contrast = 4.5)", description: "The colour, or the nearest shade of it that text can be read in on the background" },
+  { name: "letters", syntax: "letters(text)", description: "A list of the letters as people count them, with their accents" },
   { name: "cssUrl", syntax: "cssUrl(image)", description: "url(…) for a background image, from an image setting or logo" },
   { name: "cssString", syntax: "cssString(text)", description: "A quoted CSS string, for content:" },
 ] as const;
 const HELPER_LIST = THEME_HELPERS.map((x) => x.name);
+
+const LETTERS = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+/** For names and titles, not for whole texts. */
+const MAX_LETTERS = 500;
 
 const str = (v: unknown) => (v === null || v === undefined || typeof v === "object" ? "" : String(v));
 
@@ -51,6 +60,9 @@ function helpers(ctx: RenderContext, page: PageInfo | null): Record<string, Extr
     chrome: ([text]) => interpolateChrome(str(text), chromeContext(ctx, page)).trim(),
     fontStack: ([family]) => fontStack(str(family)),
     onColor: ([hex]) => labelOn(str(hex)),
+    mix: ([from, to, amount]) => mix(str(from), str(to), Number(amount)),
+    readable: ([hex, background, contrast]) => readableOn(str(hex), str(background), contrast === undefined ? undefined : Number(contrast) || 0),
+    letters: ([text]) => Array.from(LETTERS.segment(str(text).slice(0, MAX_LETTERS)), (x) => x.segment),
     cssUrl: ([u]) => {
       const url = str(u);
       return /^(\/api\/assets\/|data:image\/)/.test(url) ? `url("${url.replace(/["\\\s)]/g, "")}")` : "none";

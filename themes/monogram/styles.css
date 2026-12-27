@@ -1,0 +1,120 @@
+.sk-page, .sk-prose {
+  --mg: {{ tokens.colors.primary }};
+  --mg-ink: {{ readable(onColor(tokens.colors.primary), tokens.colors.primary) }};
+  --mg-text: {{ readable(tokens.colors.primary, tokens.colors.background) }};
+  --mg-tint: {{ readable(mix(tokens.colors.primary, tokens.colors.background, 0.93), tokens.colors.background, 1.05) }};
+  --mg-large: {{ readable(mix(tokens.colors.primary, tokens.colors.background, 0.88), tokens.colors.background, 1.12) }};
+  --d-link: var(--mg-text);
+{{#each ['critical', 'high', 'medium', 'low', 'info'] as level}}
+  --d-sev-{{ level }}: {{ (s.colouring === 'severity' ? tokens.severity[level] : { critical: mix(tokens.colors.primary, '#000000', 0.55), high: tokens.colors.primary, medium: mix(tokens.colors.primary, tokens.colors.background, 0.4), low: mix(tokens.colors.primary, tokens.colors.background, 0.7), info: mix(tokens.colors.primary, tokens.colors.background, 0.88) }[level]) }};
+  --d-sev-{{ level }}-on: {{ readable(onColor(((s.colouring === 'severity' ? tokens.severity[level] : { critical: mix(tokens.colors.primary, '#000000', 0.55), high: tokens.colors.primary, medium: mix(tokens.colors.primary, tokens.colors.background, 0.4), low: mix(tokens.colors.primary, tokens.colors.background, 0.7), info: mix(tokens.colors.primary, tokens.colors.background, 0.88) }[level]))), ((s.colouring === 'severity' ? tokens.severity[level] : { critical: mix(tokens.colors.primary, '#000000', 0.55), high: tokens.colors.primary, medium: mix(tokens.colors.primary, tokens.colors.background, 0.4), low: mix(tokens.colors.primary, tokens.colors.background, 0.7), info: mix(tokens.colors.primary, tokens.colors.background, 0.88) }[level]))) }};
+{{/each}}
+}
+
+/* Cover */
+.mg-cover, .mg-back { color: var(--mg-ink); background: var(--mg); font-family: var(--d-font-heading); }
+/* Not positioned, so that the watermark of a draft lies over it. */
+.mg-letter { display: block; width: 100%; height: 100%; }
+.mg-number { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.mg-cover-top { position: absolute; inset: 16mm 18mm auto; }
+.mg-cover-top strong { display: block; font-size: 15pt; font-weight: 750; line-height: 1.15; letter-spacing: -0.03em; text-wrap: balance; }
+.mg-logo { display: block; height: var(--d-logo-h); max-width: 80mm; object-fit: contain; object-position: left center; }
+.mg-cover-text { position: absolute; inset: auto 18mm 15mm; }
+.mg-cover-text h1 { margin: 0; font-weight: 800; line-height: 1; letter-spacing: -0.045em; word-spacing: 0.05em; text-wrap: balance; overflow-wrap: break-word; }
+.mg-cover-text p { margin: 4mm 0 0; font-size: 15pt; font-weight: 500; line-height: 1.3; letter-spacing: -0.015em; text-wrap: balance; }
+.mg-cover-text dl { display: flex; justify-content: space-between; gap: 6mm; margin: 26mm 0 0; font-size: 8.5pt; line-height: 1.4; }
+.mg-cover-text dt { font-weight: 450; }
+.mg-cover-text dd { margin: 0; font-weight: 750; }
+
+/* How many findings, as large as the initial was */
+.mg-glance { display: flex; flex-direction: column; font-family: var(--d-font-body); color: var(--d-text); }
+.mg-glance h1, .sk-toc-title { margin: 0; font-family: var(--d-font-heading); font-size: 34pt; font-weight: 800; line-height: 1.02; letter-spacing: -0.045em; word-spacing: 0.05em; color: var(--d-heading); }
+.mg-lead { margin: 3.5mm 0 0; font-size: 14pt; line-height: 1.4; text-wrap: balance; color: var(--d-heading); }
+.mg-first { margin-top: auto; }
+.mg-first h2 { margin: 0 0 3mm; font-family: var(--d-font-heading); font-size: 14pt; font-weight: 750; line-height: 1.2; letter-spacing: -0.025em; color: var(--d-heading); }
+.mg-first table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 10pt; line-height: 1.35; }
+.mg-first td { padding: 2.4mm 4mm 2.4mm 0; border-top: 0.5pt solid var(--d-heading); vertical-align: baseline; }
+.mg-first a { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-weight: 600; color: var(--d-heading); text-decoration: none; }
+.mg-first td p { margin: 0.4mm 0 0; font-size: 9pt; }
+.mg-first .mg-first-page { padding-right: 0; text-align: right; font-family: var(--d-font-heading); font-weight: 700; color: var(--d-heading); }
+.mg-about { display: flex; justify-content: space-between; gap: 8mm; margin: 9mm 0 0; font-size: 9pt; line-height: 1.45; }
+.mg-about dd { margin: 0; text-wrap: balance; font-weight: 650; color: var(--d-heading); }
+
+/* Contents */
+.sk-toc-title { margin-bottom: 12mm; }
+.sk-toc-entry[data-level] { margin: 0; }
+.sk-toc-page { font-variant-numeric: normal; }
+.sk-toc-entry[data-level] a { padding-left: 0; }
+.sk-toc-num { min-width: 12mm; }
+.sk-toc-entry[data-level="1"] { padding: 3mm 0 2.2mm; border-top: 0.5pt solid var(--d-heading); font-size: 14.5pt; font-weight: 750; line-height: 1.25; letter-spacing: -0.028em; color: var(--d-heading); }
+.sk-toc-entry[data-level="1"] :is(a, .sk-toc-num, .sk-toc-page) { font-weight: 750; color: var(--d-heading); }
+.sk-toc-entry[data-level="2"], .sk-toc-entry[data-level="3"] { padding: 0 0 1.8mm; font-family: var(--d-font-body); font-size: 10.5pt; line-height: 1.35; }
+
+/* A main section opens a page, and its number is cut off by the corner of it. */
+.sk-prose > h1 { line-height: 1.04; word-spacing: 0.05em; }
+.sk-prose > h1:first-child:has(> .sk-hnum) { position: relative; padding-top: 40mm; }
+.sk-prose > h1:first-child > .sk-hnum { position: absolute; top: calc(-6mm - {{ tokens.page.margins.top }}mm); right: calc(-7mm - {{ tokens.page.margins.right }}mm); min-width: 0; margin: 0; font-size: 118mm; font-weight: 800; line-height: 0.78; letter-spacing: -0.07em; color: var(--mg-large); }
+.sk-prose > h1:not(:first-child) > .sk-hnum { min-width: 12mm; margin: 0; color: var(--d-heading); }
+.sk-prose > h2 { line-height: 1.16; word-spacing: 0.05em; }
+.sk-prose > h2 > .sk-hnum { display: none; }
+.sk-prose > .sk-cmp { margin-bottom: 6mm; }
+.sk-prose > p + .sk-cmp { margin-top: 6mm; }
+.sk-prose table:not(.sk-c-table) { font-family: var(--d-font-heading); }
+/* "Informational" is as wide as its column. */
+.sk-prose .sk-c-findings :is(td:has(> .sk-sev), th:nth-child(3)) { padding-left: 0.5mm; }
+.sk-prose table:not(.sk-c-table) :is(th, td):first-child { padding-left: 0; }
+.sk-prose table:not(.sk-c-table) :is(th, td):last-child { padding-right: 0; }
+.sk-c-ref { font-variant-numeric: proportional-nums; }
+.sk-prose .sk-callout:not([data-tone="success"], [data-tone="warning"], [data-tone="danger"]) { background: var(--mg-tint); }
+.sk-prose .sk-callout:not([data-tone="success"], [data-tone="warning"], [data-tone="danger"]) > p:first-child > strong:first-child { color: var(--d-heading); }
+.sk-prose pre, .sk-prose code { background: var(--mg-tint); border-color: transparent; }
+
+/* A finding */
+.mg-head { display: grid; grid-template-columns: 38mm minmax(0, 1fr); column-gap: 8mm; align-items: start; margin: 2mm 0 7mm; }
+.mg-card { display: block; width: 38mm; height: 50mm; }
+.mg-facts { margin: -0.6mm 0 0; font-family: var(--d-font-heading); font-size: 9pt; line-height: 1.4; }
+.mg-facts > div { display: grid; grid-template-columns: 23mm minmax(0, 1fr); column-gap: 3mm; padding: 0.7mm 0; }
+.mg-facts dt { color: var(--d-muted); }
+.mg-facts dd { margin: 0; font-weight: 550; color: var(--d-heading); overflow-wrap: anywhere; }
+.mg-mono, .mg-facts .mg-mono { font-family: var(--d-font-mono); font-size: 7.5pt; font-weight: 400; line-height: 1.7; }
+.mg-part { padding-bottom: 5mm; }
+.mg-part[data-split="head"], .mg-part[data-split="mid"] { padding-bottom: 0; }
+.mg-part > :last-child { margin-bottom: 0; }
+.mg-part > h4 { margin: 0 0 1mm; font-family: var(--d-font-heading); font-size: 11pt; font-weight: 750; line-height: 1.35; letter-spacing: -0.018em; color: var(--d-heading); }
+.mg-fix { margin: 1.5mm 0 7mm; padding: 4.5mm 0; border-block: 0.75pt solid var(--d-heading); font-size: 1.08em; }
+.mg-fix > h4 { margin-bottom: 1.6mm; font-size: 14pt; line-height: 1.2; letter-spacing: -0.028em; }
+.mg-fix[data-split="head"] { margin-bottom: 0; border-bottom: 0; }
+.mg-fix[data-split="mid"] { margin-block: 0; padding-block: 0; border-block: 0; }
+.mg-fix[data-split="tail"] { margin-top: 0; padding-top: 0; border-top: 0; }
+
+/* How many of each */
+.sk-c-sevsum-figs { column-gap: 1.5mm; }
+.sk-c-sevsum-fig[data-sev] { padding: 2.4mm 2.4mm 2.2mm; border-top: 0; background: var(--sev); }
+.sk-c-sevsum-fig[data-sev] :is(.sk-c-sevsum-n, .sk-c-sevsum-label) { color: var(--sev-on); }
+.sk-c-sevsum-fig[data-sev][data-zero] { background: none; box-shadow: inset 0 0 0 0.5pt var(--d-border); }
+.sk-c-sevsum-fig[data-sev][data-zero] :is(.sk-c-sevsum-n, .sk-c-sevsum-label) { color: var(--d-muted); }
+.sk-c-sevsum-total { padding: 2.4mm 0 2.2mm 2.4mm; border-top: 0; }
+.sk-c-sevsum-n { font-weight: 750; letter-spacing: -0.04em; }
+.sk-c-sevsum-bar { display: none; }
+
+/* Attack paths */
+.sk-c-path .sk-c-path-n { border: 0; border-radius: 0; background: var(--mg); color: var(--mg-ink); }
+.sk-c-path .sk-c-path-end .sk-c-path-n { background: var(--d-heading); box-shadow: none; }
+.sk-c-initials { border-radius: 0; background: var(--mg); color: var(--mg-ink); }
+
+/* The initial as a small mark in the middle, and the page number under the text */
+.mg-header { align-items: center; padding-bottom: 0; }
+.mg-mark { display: block; width: 8mm; height: 8mm; }
+.mg-header > :last-child, .mg-footer > :last-child { text-align: right; }
+.mg-footer { align-items: baseline; }
+.mg-footer > strong { font-size: 10pt; font-weight: 750; text-align: center; font-variant-numeric: tabular-nums; color: var(--d-heading); }
+
+/* The last page */
+.mg-back-text { position: absolute; inset: 18mm 18mm auto; font-size: 11pt; font-weight: 500; line-height: 1.55; }
+.mg-back-text h1 { max-width: 130mm; margin: 0 0 6mm; font-size: 32pt; font-weight: 800; line-height: 1.02; letter-spacing: -0.045em; word-spacing: 0.05em; text-wrap: balance; }
+.mg-back-text p { max-width: 112mm; margin: 0 0 10mm; white-space: pre-line; }
+.mg-back-text table { width: 100%; margin: 0 0 10mm; border-collapse: collapse; font-size: 10pt; line-height: 1.35; }
+.mg-back-text :is(th, td) { padding: 2.2mm 4mm 2.2mm 0; border-top: 0.5pt solid currentColor; text-align: left; vertical-align: baseline; }
+.mg-back-text th { font-weight: 750; }
+.mg-back-text a { color: inherit; }
+.mg-back-company { position: absolute; bottom: 15mm; left: 18mm; font-size: 15pt; font-weight: 750; letter-spacing: -0.03em; }

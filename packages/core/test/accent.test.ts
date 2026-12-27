@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accentShades, contrast } from "../src";
+import { accentShades, contrast, mix, readableOn, sixDigits } from "../src";
 
 // Every hue at every lightness, and the ones that go wrong first.
 const hsl = (h: number, s: number, l: number) => {
@@ -26,5 +26,28 @@ describe("the organisation's colour", () => {
   it("keeps a colour that can be read already", () => {
     expect(accentShades("#1f5a6e").light["--sk-accent"]).toBe("#1f5a6e");
     expect(accentShades("#6046d8").light["--sk-accent"]).toBe("#6046d8");
+  });
+});
+
+describe("shades for a report theme", () => {
+  it.each(colors)("%s has a shade that can be read on any other colour", (hex) => {
+    for (const on of ["#ffffff", "#000000", "#767676", "#f5c518", "#5b3fd6", mix(hex, "#0c0c14", 0.72), mix(hex, "#ffffff", 0.9)]) {
+      expect(contrast(readableOn(hex, on), on), `on ${on}`).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(readableOn(hex, on, 3), on), `on ${on}`).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it("leaves a colour alone that can be read already", () => {
+    expect(readableOn("#5b3fd6", "#ffffff")).toBe("#5b3fd6");
+    expect(readableOn("#f5c518", "#17171d")).toBe("#f5c518");
+  });
+
+  it("mixes two colours, and reads short ones and those with an alpha", () => {
+    expect(mix("#000000", "#ffffff", 0.5)).toBe("#808080");
+    expect(mix("#5b3fd6", "#ffffff", 0)).toBe("#5b3fd6");
+    expect(mix("#5b3fd6", "#ffffff", 7)).toBe("#ffffff");
+    expect(mix("#fc0", "#FFCC0080", 0.3)).toBe("#ffcc00");
+    expect(mix("nonsense", "#ffffff", Number.NaN)).toBe("#000000");
+    expect(sixDigits("#Fc0")).toBe("#ffcc00");
   });
 });

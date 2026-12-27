@@ -120,6 +120,35 @@
     "notStarted": "Ikke startet",
     "paused": "Satt på pause"
   },
+  "role": {
+    "lead": "Testleder",
+    "tester": "Tester",
+    "reviewer": "Kvalitetssikrer",
+    "agent": "Agent",
+    "observer": "Observatør"
+  },
+  "testType": {
+    "web_app": "Webapplikasjon",
+    "api": "API",
+    "mobile_app": "Mobilapp",
+    "external_network": "Ekstern infrastruktur",
+    "internal_network": "Internt nettverk",
+    "cloud": "Skykonfigurasjon",
+    "ot": "Industrielle styringssystemer",
+    "code_review": "Kildekodegjennomgang",
+    "red_team": "Red team",
+    "bug_bounty": "Bug bounty",
+    "retest": "Retest"
+  },
+  "subtitle": {
+    "web_app": "Penetrasjonstest av webapplikasjon",
+    "api": "Penetrasjonstest av API",
+    "mobile_app": "Penetrasjonstest av mobilapp",
+    "external_network": "Penetrasjonstest av ekstern infrastruktur",
+    "internal_network": "Penetrasjonstest av internt nettverk",
+    "cloud": "Penetrasjonstest av skykonfigurasjon",
+    "ot": "Penetrasjonstest av industrielle styringssystemer"
+  },
   "letter": {
     "fileName": "brev",
     "heading": {
@@ -351,6 +380,43 @@
       "nothing": "Testen ga ingen funn.",
       "limits": "Denne siden kan vises til andre. Den sier hva som ble testet og når, og hvordan det sto til på datoen under. Ingen test kan love at et system er uten feil."
     }
+  },
+  "covers": {
+    "nothing": "Det ble ikke funnet noe.",
+    "allInReport": "Alle står i rapporten.",
+    "questions": "Spørsmål om rapporten?",
+    "ask": "Spør dem som gjorde testen. De kan forklare funnene, hjelpe til med å planlegge rettingen, eller teste på nytt når den er gjort."
+  },
+  "stripes": {
+    "legend_one": "Stripen er funnet, så bred som det er alvorlig.",
+    "legend_other": "Hver stripe er et funn, så bred som det er alvorlig.",
+    "someFixed_one": "Den korte er rettet.",
+    "someFixed_other": "De korte er rettet.",
+    "allFixed": "Kort betyr rettet.",
+    "most_one": "Dette er de {{shown}} mest alvorlige av {{count}}.",
+    "most_other": "Dette er de {{shown}} mest alvorlige av {{count}}.",
+    "titleAll_one": "{{count}} funn, rettet",
+    "titleAll_other": "{{count}} funn, alle rettet",
+    "titleSome_one": "{{findings}}, {{count}} rettet",
+    "titleSome_other": "{{findings}}, {{count}} rettet",
+    "whenFixed": "Slik ser forsiden ut når alt er rettet."
+  },
+  "monogram": {
+    "allFixed_one": "Det er rettet.",
+    "allFixed_other": "Alle er rettet.",
+    "someFixed_one": "{{count}} er rettet.",
+    "someFixed_other": "{{count}} er rettet.",
+    "first_one": "Dette må rettes",
+    "first_other": "De mest alvorlige først"
+  },
+  "mosaic": {
+    "legend_one": "Prikken er funnet, så stor som det er alvorlig.",
+    "legend_other": "Hver prikk er et funn, så stor som det er alvorlig.",
+    "ring": "En ring er et som er rettet.",
+    "larger": "Jo større prikk, desto mer alvorlig.",
+    "allFixed": "Alle er rettet, og vist som ringer.",
+    "ringsFixed_one": "Ringen er rettet.",
+    "ringsFixed_other": "De {{count}} ringene er rettet."
   },
   "starters": {
     "lead": "Ansvarlig",

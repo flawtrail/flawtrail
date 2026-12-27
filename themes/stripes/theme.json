@@ -1,0 +1,42 @@
+{
+  "id": "stripes",
+  "name": "Stripes",
+  "version": "1.0.0",
+  "description": "A stripe for each finding, as wide as it is serious. What is fixed is cut short, so the next report looks better than this one.",
+  "publisher": "Flawtrail",
+  "license": "MIT",
+  "minFlawtrail": "0.1.0-beta.12",
+  "source": "https://github.com/flawtrail/flawtrail/tree/main/themes/stripes",
+  "demo": ["identity.companyName"],
+  "values": {
+    "identity": { "companyName": "Fjellvakt Security" },
+    "colors": {
+      "primary": "#1f3fd6",
+      "secondary": "#8fa0ee",
+      "accent": "#1f3fd6",
+      "heading": "#14141a",
+      "text": "#2c2c35",
+      "muted": "#5f606b",
+      "link": "#14141a",
+      "surface": "#f4f4f7",
+      "border": "#d9d9e0",
+      "palette": ["#1f3fd6", "#14141a", "#8fa0ee", "#e0792b", "#5f606b", "#c9cbd6"]
+    },
+    "fonts": { "heading": "Inter", "body": "Inter" },
+    "typography": {
+      "baseSize": 9.5,
+      "lineHeight": 1.55,
+      "h1": { "size": 28, "weight": 800, "letterSpacing": -0.048, "spaceBefore": 40, "spaceAfter": 13 },
+      "h2": { "size": 15, "weight": 750, "letterSpacing": -0.028, "spaceBefore": 28, "spaceAfter": 8 },
+      "h3": { "size": 11.5, "weight": 700, "letterSpacing": -0.018 }
+    },
+    "page": {
+      "margins": { "top": 28, "right": 20, "bottom": 26, "left": 54 },
+      "h1NewPage": false
+    },
+    "tables": { "style": "minimal", "borderColor": "#d9d9e0", "headerBackground": "#f4f4f7", "headerText": "#14141a", "stripe": "#f9f9fb" },
+    "components": { "radius": 0, "calloutStyle": "tinted" },
+    "toc": { "leaders": "none" },
+    "cover": { "layout": "band", "accentColor": "#1f3fd6" }
+  }
+}

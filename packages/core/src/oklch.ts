@@ -1,5 +1,6 @@
 // Colours by lightness, strength and hue (OKLCH), where equal steps look
-// equal, and how well two of them stand apart. For accent.ts and look.ts.
+// equal, and how well two of them stand apart. For accent.ts, look.ts and the
+// helpers of report themes.
 
 export type Lch = [l: number, c: number, h: number];
 
@@ -48,3 +49,28 @@ export function readable([l, c, h]: Lch, step: number, ratio: number, against: s
 }
 
 export const alpha = (hex: string, a: number) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(" ")} / ${a})`;
+
+/** "#fc0" and "#ffcc0080" as "#ffcc00". */
+export function sixDigits(hex: string): string {
+  const m = /^#?([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.exec(hex.trim());
+  if (!m) return "#000000";
+  const v = m[1]!.toLowerCase();
+  return `#${v.length === 3 ? [...v].map((d) => d + d).join("") : v.slice(0, 6)}`;
+}
+
+/** So much of the way from one colour to another, 0 to 1. */
+export function mix(from: string, to: string, amount: number): string {
+  const [a, b] = [from, to].map((hex) => [1, 3, 5].map((i) => parseInt(sixDigits(hex).slice(i, i + 2), 16)));
+  const way = Math.min(1, Math.max(0, amount || 0));
+  return `#${a!.map((v, i) => Math.round(v + (b![i]! - v) * way).toString(16).padStart(2, "0")).join("")}`;
+}
+
+/** The colour, or the nearest shade of it that text can be read in on this background. */
+export function readableOn(hex: string, background: string, ratio = 4.5): string {
+  const [colour, on] = [sixDigits(hex), sixDigits(background)];
+  if (contrast(colour, on) >= ratio) return colour;
+  const lighter = contrast("#ffffff", on) > contrast("#000000", on);
+  // Black and white are the ends of the scale, where there would be no step to take.
+  const [l, c, h] = toLch(colour);
+  return toHex(readable([Math.min(0.999, Math.max(0.001, l)), c, h], lighter ? 0.01 : -0.01, ratio, [on]));
+}

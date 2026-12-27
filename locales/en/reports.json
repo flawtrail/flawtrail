@@ -120,6 +120,35 @@
     "notStarted": "Not started",
     "paused": "Paused"
   },
+  "role": {
+    "lead": "Lead",
+    "tester": "Tester",
+    "reviewer": "QA reviewer",
+    "agent": "Agent",
+    "observer": "Observer"
+  },
+  "testType": {
+    "web_app": "Web application",
+    "api": "API",
+    "mobile_app": "Mobile app",
+    "external_network": "External infrastructure",
+    "internal_network": "Internal network",
+    "cloud": "Cloud configuration",
+    "ot": "Industrial control systems",
+    "code_review": "Source code review",
+    "red_team": "Red team",
+    "bug_bounty": "Bug bounty",
+    "retest": "Retest"
+  },
+  "subtitle": {
+    "web_app": "Web application penetration test",
+    "api": "API penetration test",
+    "mobile_app": "Mobile app penetration test",
+    "external_network": "External infrastructure penetration test",
+    "internal_network": "Internal network penetration test",
+    "cloud": "Cloud configuration penetration test",
+    "ot": "Industrial control systems penetration test"
+  },
   "letter": {
     "fileName": "letter",
     "heading": {
@@ -351,6 +380,43 @@
       "nothing": "The test found nothing to report.",
       "limits": "This page may be shown to others. It says what was tested and when, and how it stood on the date below. No test can promise that a system is without flaws."
     }
+  },
+  "covers": {
+    "nothing": "Nothing was found.",
+    "allInReport": "All of them are in the report.",
+    "questions": "Questions about this report?",
+    "ask": "Ask the people who did the test. They can explain any finding, help plan a fix, or test again when it is done."
+  },
+  "stripes": {
+    "legend_one": "The stripe is the finding, as wide as it is serious.",
+    "legend_other": "Each stripe is a finding, as wide as it is serious.",
+    "someFixed_one": "The short one is fixed.",
+    "someFixed_other": "The short ones are fixed.",
+    "allFixed": "Short means fixed.",
+    "most_one": "These are the {{shown}} most serious of {{count}}.",
+    "most_other": "These are the {{shown}} most serious of {{count}}.",
+    "titleAll_one": "{{count}} finding, fixed",
+    "titleAll_other": "{{count}} findings, all fixed",
+    "titleSome_one": "{{findings}}, {{count}} fixed",
+    "titleSome_other": "{{findings}}, {{count}} fixed",
+    "whenFixed": "The cover looks like this when everything is fixed."
+  },
+  "monogram": {
+    "allFixed_one": "It is fixed.",
+    "allFixed_other": "All of them are fixed.",
+    "someFixed_one": "{{count}} is fixed.",
+    "someFixed_other": "{{count}} are fixed.",
+    "first_one": "What to fix",
+    "first_other": "The most serious first"
+  },
+  "mosaic": {
+    "legend_one": "The dot is the finding, as large as it is serious.",
+    "legend_other": "Each dot is a finding, as large as it is serious.",
+    "ring": "A ring is one that is fixed.",
+    "larger": "The larger the dot, the more serious it is.",
+    "allFixed": "All of them are fixed, and shown as rings.",
+    "ringsFixed_one": "The ring is fixed.",
+    "ringsFixed_other": "The {{count}} rings are fixed."
   },
   "starters": {
     "lead": "Lead",

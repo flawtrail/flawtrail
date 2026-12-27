@@ -19,6 +19,8 @@ const BLEED = 1;
 export function coverInk(t: ThemeTokens) {
   const ink = hex(t.cover.textColor)!;
   const { layout } = t.cover;
+  // The drawing of a theme's own cover becomes a picture, and its text stands on the paper.
+  if (t.code?.templates.document && !Object.values(t.code.templates).some((x) => /class="[^"]*\bsk-cover[\s"]/.test(x))) return { title: ink, text: ink };
   return { title: layout === "band" || layout === "fullBleed" ? WHITE : ink, text: layout === "fullBleed" ? WHITE : ink };
 }
 
@@ -63,7 +65,7 @@ function photo(w: Word, src: string, box: Box, page: { width: number; height: nu
 
 const PT = 0.3528;
 /** About how tall a text is, to share out the room on the page. */
-const tall = (s: string, size: number, width: number, height = 1.35) => (s ? s.split("\n").reduce((n, l) => n + Math.max(Math.ceil((l.length * size * 0.52 * PT) / width), 1), 0) * size * height * PT : 0);
+export const tall = (s: string, size: number, width: number, height = 1.35) => (s ? s.split("\n").reduce((n, l) => n + Math.max(Math.ceil((l.length * size * 0.52 * PT) / width), 1), 0) * size * height * PT : 0);
 
 export function coverBlocks(w: Word): Block[] {
   const { ctx } = w;

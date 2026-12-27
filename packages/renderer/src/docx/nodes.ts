@@ -8,6 +8,7 @@ import { buildThemeScope, findingScope } from "../theme/scope";
 import { themeVars } from "../theme-css";
 import { blocks, codeParagraph, codeRuns, documentBlocks, figure, tablePadding } from "./blocks";
 import { componentBlocks, componentInline, facts } from "./components";
+import { tall } from "./cover";
 import { BULLETS, S, cssColor, listStep, rule } from "./styles";
 import { mm } from "./text";
 import { alignment, gap, linkTo, paragraph, picture, severity, table, text, words, type Block, type Cell, type Inline, type Look, type Place, type Run, type Word } from "./word";
@@ -217,6 +218,9 @@ export function nodeBlocks(w: Word, nodes: VNodeChild[], place: Place, look: Loo
   return out;
 }
 
+/** The air over the title of a cover. A long title takes some of it, or what is below would end up on a second page. */
+const overTitle = ({ ctx, width }: Word) => Math.max(62 - tall(ctx.meta.title, ctx.tokens.cover.titleSize, width / mm(1), 1.08), 12);
+
 function nodeBlock(w: Word, n: VNode, place: Place, look: Look, run: Run): Block[] {
   if (n.type === Report) {
     const { doc, range } = n.props as { doc: DocNode | null; range?: [number, number] };
@@ -232,7 +236,7 @@ function nodeBlock(w: Word, n: VNode, place: Place, look: Look, run: Run): Block
   const align = alignment(styleOf(n, "text-align"));
   const own: Look = align ? { ...look, alignment: align } : look;
   const level = /^h([1-6])$/.exec(n.type)?.[1] ?? (attr(n, "role") === "heading" ? attr(n, "aria-level") || "2" : "");
-  if (w.onCover && (level === "1" || n.type === "p")) return nodeBlocks(w, kids, { ...place, style: level ? S.title : S.subtitle }, { ...own, spacing: { before: mm(level ? 50 : 4), after: mm(level ? 0 : 12) } }, inner);
+  if (w.onCover && (level === "1" || n.type === "p")) return nodeBlocks(w, kids, { ...place, style: level ? S.title : S.subtitle }, { ...own, spacing: { before: mm(level ? overTitle(w) : 4), after: mm(level ? 0 : 12) } }, inner);
   if (level && !has(n, "sk-toc-title")) return nodeBlocks(w, kids, { ...place, style: S.part(Math.min(Math.max(Number(level) || 2, 1), 6)) }, own, inner);
 
   switch (n.type) {

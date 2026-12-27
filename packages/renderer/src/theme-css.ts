@@ -1,4 +1,4 @@
-import { fontStack, pageDimensions, builtinFont, ownFields, settingValue, type ThemeTokens } from "@flawtrail/core";
+import { fontStack, pageDimensions, builtinFont, ownFields, settingValue, sixDigits, type ThemeTokens } from "@flawtrail/core";
 import { defaultAssetUrl } from "./context";
 
 // Theme tokens → CSS. Tokens become custom properties on the document root
@@ -23,9 +23,7 @@ function headingColor(t: ThemeTokens, h: Heading): string {
 
 /** White or near-black, whichever reads better on a solid fill of this colour. */
 export function labelOn(hex: string): string {
-  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
-  if (!m) return "#ffffff";
-  const n = parseInt(m[1]!, 16);
+  const n = parseInt(sixDigits(hex).slice(1), 16);
   const lin = (c: number) => {
     const v = c / 255;
     return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;

@@ -1,0 +1,50 @@
+{
+  "id": "mosaic",
+  "name": "Mosaic",
+  "version": "1.0.0",
+  "description": "Your name in squares, and after it a dot for each finding, as large as it is serious. A ring is one that is fixed.",
+  "publisher": "Flawtrail",
+  "license": "MIT",
+  "minFlawtrail": "0.1.0-beta.12",
+  "source": "https://github.com/flawtrail/flawtrail/tree/main/themes/mosaic",
+  "demo": ["identity.companyName"],
+  "values": {
+    "identity": { "companyName": "Fjellvakt Security" },
+    "colors": {
+      "primary": "#e2573b",
+      "secondary": "#f0a595",
+      "accent": "#e2573b",
+      "heading": "#17171b",
+      "text": "#2d2d33",
+      "muted": "#5f5f68",
+      "link": "#17171b",
+      "surface": "#f6f5f5",
+      "border": "#d8d5d5",
+      "palette": ["#e2573b", "#17171b", "#f0a595", "#3c7f8c", "#5f5f68", "#d3cdca"]
+    },
+    "fonts": { "heading": "IBM Plex Sans", "body": "IBM Plex Sans" },
+    "typography": {
+      "baseSize": 10,
+      "lineHeight": 1.55,
+      "h1": { "size": 23, "weight": 700, "letterSpacing": -0.034, "spaceBefore": 36, "spaceAfter": 13 },
+      "h2": { "size": 16, "weight": 700, "letterSpacing": -0.024, "spaceBefore": 28, "spaceAfter": 8 },
+      "h3": { "size": 12, "weight": 700, "letterSpacing": -0.014 }
+    },
+    "page": {
+      "margins": { "top": 27, "right": 20, "bottom": 28, "left": 20 },
+      "h1NewPage": false
+    },
+    "tables": {
+      "style": "grid",
+      "borderColor": "#c9c5c5",
+      "headerBackground": "#f6f5f5",
+      "headerText": "#17171b",
+      "stripe": "#faf9f9",
+      "fontSize": 9,
+      "cellPadding": 1.8
+    },
+    "components": { "radius": 0, "calloutStyle": "tinted" },
+    "toc": { "leaders": "none" },
+    "cover": { "layout": "typographic", "accentColor": "#e2573b" }
+  }
+}

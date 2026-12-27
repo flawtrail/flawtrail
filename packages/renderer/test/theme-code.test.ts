@@ -13,6 +13,7 @@ import {
   THEME_CODE_FORMAT,
   THEME_TOKEN_FIELDS,
   composeReport,
+  contrast,
   parseThemeTokens,
   readToken,
   safeParseThemeTokens,
@@ -130,6 +131,20 @@ describe("theme code", () => {
     expect(themeAssetIds(parseThemeTokens({ code, settings: { pic: "a1" } }))).toEqual(["a1"]);
   });
 
+  it("lets a theme make shades of a colour, and take a name apart in letters", async () => {
+    const say = async (expression: string) => {
+      const code = pack({ templates: { document: `<report-page><p>{{ ${expression} }}</p></report-page>` } });
+      return (await ssr(() => renderThemeDocument(context({ code }), SAMPLE_DOCUMENT))).match(/<p>([^<]*)<\/p>/)![1]!;
+    };
+    expect(await say("mix('#000', '#ffffff', 0.2)")).toBe("#333333");
+    expect(await say("readable('#5b3fd6', '#ffffff')")).toBe("#5b3fd6");
+    expect(contrast(await say("readable('#f5c518', '#ffffff')"), "#ffffff")).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(await say("readable('#f5c518', '#ffffff', 2)"), "#ffffff")).toBeLessThan(3);
+    expect(await say("letters('Åse 👩‍💻').join('|')")).toBe("Å|s|e| |👩‍💻");
+    expect(await say("letters(null).length + letters(s).length")).toBe("0");
+    expect(await say("onColor('#fc0')")).toBe(await say("onColor('#ffcc00')"));
+  });
+
   it("rejects settings schemas that don't make sense, naming the field", () => {
     const bad = (field: object) => {
       const r = safeParseThemeTokens({ code: pack({ groups: [{ title: "G", fields: [field] }] }) });
@@ -221,10 +236,10 @@ type Findings = typeof SAMPLE_REPORT_DATA.findings;
 const LONG = 60_000;
 const many = (n: number) => Array.from({ length: n }, (_, i) => ({ ...[high!, medium!, low!, info!][i % 4]!, id: `f${i}`, number: i + 1, ref: `F-${i + 1}` }));
 /** The pages of a built-in theme for these findings, and the sample's attack path when they have its steps. */
-async function pagesOf(id: string, findings: Findings, { meta = {}, settings = {}, ...data }: { meta?: object; settings?: object; attackPaths?: typeof SAMPLE_REPORT_DATA.attackPaths } = {}) {
+async function pagesOf(id: string, findings: Findings, { meta = {}, settings = {}, look = {}, ...data }: { meta?: object; settings?: object; look?: object; attackPaths?: typeof SAMPLE_REPORT_DATA.attackPaths } = {}) {
   const attackPaths = SAMPLE_REPORT_DATA.attackPaths.filter((p) => p.steps.every((s) => findings.some((f) => f.id === s.findingId)));
   const report = { ...SAMPLE_REPORT_DATA, findings, attackPaths, ...data };
-  const ctx = createRenderContext({ tokens: parseThemeTokens({ ...tokensOf(id), identity: { companyName: "Fjord Security" }, settings }), meta: { ...SAMPLE_META, ...meta }, report, components: BUILTIN_COMPONENTS, mode: "print" });
+  const ctx = createRenderContext({ tokens: parseThemeTokens({ ...tokensOf(id), identity: { companyName: "Fjord Security" }, ...look, settings }), meta: { ...SAMPLE_META, ...meta }, report, components: BUILTIN_COMPONENTS, mode: "print" });
   const box = document.createElement("div");
   box.innerHTML = (await ssr(() => renderThemeDocument(ctx, composeReport(SAMPLE_SECTIONS, report)))).replace(/<!--[\s\S]*?-->/g, "");
   return box;
@@ -409,5 +424,206 @@ describe("Flawtrail", () => {
       expect(box.querySelector(".fl-trail > circle")!.getAttribute("fill")).toBe(FOUND);
       expect(box.querySelector(".fl-trail > path:nth-of-type(2)")).toBeNull();
     }
+  });
+});
+
+describe("Stripes, Monogram and Mosaic", () => {
+  const passed = { result: "passed" as const, date: "2026-12-01", tester: "Jonas Berg", note: null };
+  const words = (el: Element | null) => el?.textContent!.replace(/\s+/g, " ").trim();
+  const num = (el: Element, name: string) => Number(el.getAttribute(name));
+  const named = (companyName: string) => ({ look: { identity: { companyName } } });
+  const cvss = (f: Findings[number], score: number) => ({ ...f, cvss: { ...high!.cvss!, score } });
+  /** Light and dark, strong and pale, and those that sit between black and white text. */
+  const COLOURS = ["#5b3fd6", "#f5c518", "#17171d", "#b3392a", "#ffffff", "#000000", "#808080", "#767676", "#00ff00", "#8fd3ff", "#e2573b"];
+  /** What the styles of a page say a colour is. */
+  function variables(id: string, primary: string, settings = {}) {
+    const tokens = tokensOf(id) as { colors: object };
+    const { css } = themeCodeCss(context({ ...tokens, colors: { ...tokens.colors, primary }, settings }))!;
+    return (name: string) => css.match(new RegExp(`${name}:\\s*(#[0-9a-f]{6})`))![1]!;
+  }
+
+  describe.each([["stripes", "--st-text"], ["monogram", "--mg-text"], ["mosaic", "--mo-text"]])("%s", (id, link) => {
+    it("prints everything there is about each finding, once", async () => {
+      const f = { ...high!, asked: [], affected: Array.from({ length: 9 }, (_, i) => `host-${i}.example`), status: "resolved" as const, retest: { ...passed, note: null } };
+      const box = await pagesOf(id, [f]);
+      const text = words(box.querySelector('[data-flow-src="body"]'))!;
+      for (const said of ["Rated higher by the testers.", high!.cwe!, high!.owasp!, high!.cvss!.vector, "Description", "Impact", "Steps to reproduce", "Evidence", "Recommendation", "References", "Retested", "Jonas Berg"]) expect(text, said).toContain(said);
+      expect(text.split("Rated higher by the testers.")).toHaveLength(2);
+      // Too many to list beside the facts: a few there, and all of them further down.
+      expect(text).toContain("+3");
+      expect(text).toContain("host-8.example");
+      expect(box.querySelectorAll("h1").length).toBeGreaterThan(3);
+    });
+
+    it("holds without a finding, in Norwegian, and with names that are hard to set", async () => {
+      const none = await pagesOf(id, [], { meta: { language: "nb" }, settings: { backEmail: "team@example.com" } });
+      expect(words(none)).toContain("Spørsmål om rapporten?");
+      expect(none.querySelector('a[href="mailto:team@example.com"]')).not.toBeNull();
+      for (const name of ["A", "Åsgard Kraft AS", "Statens Arbeidsmarkedskompetanse Midt og Nord", "漢方製薬株式会社", "شركة النور", "🦊 Fox", "  ", "x".repeat(120)]) {
+        for (const findings of [[], SAMPLE_REPORT_DATA.findings]) {
+          const box = await pagesOf(id, findings, named(name));
+          expect(box.innerHTML.match(/NaN|undefined|Infinity| (?:width|height|r|font-size)="-[^"]*"/), name).toBeNull();
+        }
+      }
+    });
+
+    it("has links that can be read, whichever colour the organisation has", () => {
+      for (const primary of COLOURS) expect(contrast(variables(id, primary)(link), "#ffffff"), primary).toBeGreaterThanOrEqual(4.5);
+    });
+
+    it("tells a screen reader what a drawing says, and nothing about decoration", async () => {
+      const box = await pagesOf(id, SAMPLE_REPORT_DATA.findings);
+      for (const svg of box.querySelectorAll("svg")) {
+        // A drawing without a size or with colours from the stylesheet is empty in a Word file.
+        expect(num(svg, "width") * num(svg, "height")).toBeGreaterThan(0);
+        if (svg.getAttribute("role") === "img") expect(svg.getAttribute("aria-label")!.trim()).not.toBe("");
+        else expect(svg.getAttribute("role")).toBe("presentation");
+      }
+    });
+  });
+
+  it("Stripes: one for each finding, as wide as it is serious, and short when it is fixed", async () => {
+    const drawn = async (findings: Findings, settings = {}) => {
+      const box = await pagesOf("stripes", findings, { settings });
+      const bars = Array.from(box.querySelector(".st-bars")!.querySelectorAll("rect"), (r) => ({ x: num(r, "x"), wide: num(r, "width"), high: num(r, "height"), fill: r.getAttribute("fill") }));
+      return { box, bars, note: words(box.querySelector(".st-cover-note")) };
+    };
+    const all = SAMPLE_REPORT_DATA.findings;
+    const first = await drawn(all);
+    expect(first.bars.map((b) => b.wide)).toEqual([...first.bars.map((b) => b.wide)].sort((a, b) => b - a));
+    expect(new Set(first.bars.map((b) => b.high)).size).toBe(1);
+    expect(first.note).toBe("Each stripe is a finding, as wide as it is serious.");
+    expect(first.box.querySelector(".st-bars")!.getAttribute("aria-label")).toBe("1 high, 1 medium, 1 low, 1 informational");
+
+    const later = await drawn([{ ...all[0]!, status: "resolved" }, { ...all[1]!, retest: passed }, all[2]!, { ...all[3]!, status: "false_positive" }]);
+    expect(later.bars).toHaveLength(3);
+    expect(later.bars[0]!.high).toBe(later.bars[1]!.high);
+    expect(later.bars[0]!.high).toBeLessThan(later.bars[2]!.high / 2);
+    expect(later.note).toContain("The short ones are fixed.");
+
+    // They stay on the page, apart from each other and wide enough to print.
+    const lots = await drawn(many(400));
+    expect(lots.bars).toHaveLength(80);
+    for (const [i, b] of lots.bars.entries()) {
+      expect(b.wide).toBeGreaterThan(3);
+      if (i) expect(b.x - lots.bars[i - 1]!.x - lots.bars[i - 1]!.wide).toBeGreaterThan(3);
+      expect(b.x + b.wide).toBeLessThanOrEqual(2101);
+    }
+    expect(lots.note).toContain("These are the 80 most serious of 400.");
+    expect(words(lots.box.querySelector(".st-more"))).toBe("These are the 8 most serious of 400. All of them are in the report.");
+
+    // One as wide as the page: short when nothing was found, whole when the cover shouldn't say.
+    const none = await drawn([]);
+    const quiet = await drawn(all, { coverFindings: false });
+    expect([none.bars.length, quiet.bars.length]).toEqual([1, 1]);
+    expect(none.bars[0]!.high).toBeLessThan(quiet.bars[0]!.high / 2);
+    expect(none.note).toBe("Nothing was found.");
+    expect(quiet.note).toBeUndefined();
+  }, LONG);
+
+  it("Monogram: the first letter of the name, whole and as large as the page", async () => {
+    const letter = async (companyName: string, settings = {}) => {
+      const text = (await pagesOf("monogram", [], { ...named(companyName), settings })).querySelector(".mg-letter text")!;
+      return { says: text.textContent!.trim(), size: num(text, "font-size") };
+    };
+    const n = await letter("nordlys Energi");
+    expect(n.says).toBe("N");
+    expect(n.size).toBeGreaterThan(297);
+    // The ring of an Å is part of it, and has to fit on the page. An accent written on its own stays with its letter.
+    expect(await letter("Åsgard")).toEqual({ says: "Å", size: (await letter("Énergie")).size });
+    expect((await letter("E\u0301nergie")).says).toBe("E\u0301".normalize("NFD"));
+    expect((await letter("Åsgard")).size).toBeLessThan(n.size);
+    expect((await letter("漢方製薬")).says).toBe("漢");
+    expect((await letter("Nordlys", { letter: " NE " })).says).toBe("NE");
+    expect((await letter("Nordlys", { letter: "NORDLYS" })).says).toBe("NOR");
+    expect((await letter("   ")).says).toBe("");
+  });
+
+  it("Monogram: what stands on a large letter can be read, whichever colour it is", async () => {
+    const tokens = tokensOf("monogram") as { colors: object };
+    const levels = (["critical", "high", "medium", "low", "info"] as const).map((severity, i) => ({ ...high!, severity, id: `f${i}`, number: i + 1, ref: `F-${i + 1}` }));
+    for (const colouring of ["brand", "severity"]) {
+      for (const primary of COLOURS) {
+        const box = await pagesOf("monogram", levels, { look: { colors: { ...tokens.colors, primary } }, settings: { colouring } });
+        const v = variables("monogram", primary, { colouring });
+        const cover = box.querySelector(".mg-letter")!;
+        for (const on of [cover.querySelector("rect")!, cover.querySelector("text")!]) expect(contrast(v("--mg-ink"), on.getAttribute("fill")!), primary).toBeGreaterThanOrEqual(4.5);
+        const cards = box.querySelectorAll(".mg-card");
+        expect(cards).toHaveLength(5);
+        for (const c of cards) {
+          const [initial, score, word] = c.querySelectorAll("text");
+          for (const on of [c.querySelector("rect")!, initial!]) for (const text of [score!, word!]) expect(contrast(text.getAttribute("fill")!, on.getAttribute("fill")!), `${primary} ${word!.textContent}`).toBeGreaterThanOrEqual(4.5);
+        }
+        for (const s of levels) expect(contrast(v(`--d-sev-${s.severity}`), v(`--d-sev-${s.severity}-on`)), `${primary} ${s.severity}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  }, LONG);
+
+  describe("Mosaic", () => {
+    async function drawn(findings: Findings, companyName = "Nordlys Energi", settings = {}, page = {}) {
+      const box = await pagesOf("mosaic", findings, { look: { identity: { companyName }, page }, settings });
+      const svg = box.querySelector(".mo-mosaic")!;
+      const [, , wide, high] = svg.getAttribute("viewBox")!.split(" ").map(Number) as [number, number, number, number];
+      const letters = Array.from(svg.querySelectorAll('text[font-weight="800"]'), (t) => ({ says: t.textContent!.trim(), x: num(t, "x"), y: num(t, "y") }));
+      const dots = Array.from(svg.querySelectorAll("circle"), (c) => ({ x: num(c, "cx"), y: num(c, "cy"), r: num(c, "r"), ring: c.getAttribute("fill") === "none" }));
+      const rows = [...new Set(letters.map((l) => l.y))].sort((a, b) => a - b).map((y) => letters.filter((l) => l.y === y).sort((a, b) => a.x - b.x).map((l) => l.says).join(""));
+      return { box, svg, wide, high, letters, dots, rows, note: words(box.querySelector(".mo-cover-foot p")) };
+    }
+
+    it("writes the name in squares and a dot for each finding after it, a ring when it is fixed", async () => {
+      const all = SAMPLE_REPORT_DATA.findings;
+      const { rows, dots, letters, note } = await drawn([all[0]!, { ...all[1]!, status: "resolved" }, ...all.slice(2)]);
+      expect(rows).toEqual(["NORDLYS", "ENERGI"]);
+      expect(dots.map((d) => d.ring)).toEqual([false, true, false, false]);
+      expect(dots[0]!.r).toBeGreaterThan(dots[2]!.r);
+      expect(dots[2]!.r).toBeGreaterThan(dots[3]!.r);
+      // The first dot is in the square after the last letter.
+      const last = letters.at(-1)!;
+      expect(dots[0]!.x - last.x).toBeCloseTo(300, 0);
+      expect(note).toBe("Each dot is a finding, as large as it is serious. A ring is one that is fixed.");
+      expect((await drawn(all, "Nordlys Energi", { coverFindings: false })).dots).toHaveLength(0);
+      expect((await drawn(all, "Nordlys Energi", { word: "NE" })).rows).toEqual(["NE"]);
+    });
+
+    it("breaks a long word in two only where that gives larger squares, and Arabic runs from the right", async () => {
+      expect((await drawn([high!], "Mossgate")).rows).toEqual(["MOSS", "GATE"]);
+      expect((await drawn([high!], "Mossgate", { halves: false })).rows).toEqual(["MOSSGATE"]);
+      expect((await drawn(many(60), "Mossgate")).rows).toEqual(["MOSSGATE"]);
+      const { letters, dots } = await drawn([high!], "نور");
+      expect(letters.map((l) => l.x)).toEqual([...letters.map((l) => l.x)].sort((a, b) => b - a));
+      expect(dots[0]!.x).toBeLessThan(letters.at(-1)!.x);
+    });
+
+    it("has every dot in a square of its own on the page, and says how many there wasn't room for", async () => {
+      for (const [n, page, name] of [[60, {}, "Nordlys Energi"], [130, {}, "Kelpie"], [400, {}, "Åsgard Kraft"], [60, { size: "Letter", orientation: "landscape" }, "Nordlys Energi"], [90, { size: "A5" }, "Quay"]] as const) {
+        const { dots, letters, svg, wide, high } = await drawn(many(n).map((f, i) => cvss(f, [9.9, 6.9, 3.9, 0.1][i % 4]!)), name, {}, page);
+        const left = Number(svg.querySelector('text[font-weight="600"]')?.textContent!.replace("+", "") ?? 0);
+        expect(dots.length + left).toBe(n);
+        const places = [...dots, ...letters];
+        expect(new Set(places.map((p) => `${Math.round(p.x)},${Math.floor(p.y / (wide / 40))}`)).size, `${n}`).toBeGreaterThan(places.length * 0.98);
+        for (const d of dots) {
+          expect(Math.min(d.x, d.y, wide - d.x, high - d.y)).toBeGreaterThan(d.r);
+          // Half a millimetre at the least, or it is lost in print.
+          expect(d.r).toBeGreaterThan(5);
+        }
+      }
+    }, LONG);
+
+    it("shows which finding each dot is, with a link, and severities without any", async () => {
+      const { box } = await drawn(many(60));
+      const table = box.querySelector(".mo-overview table")!;
+      expect(table.querySelectorAll("td a[href]")).toHaveLength(60);
+      expect(Array.from(table.querySelectorAll("th strong"), (x) => x.textContent)).toEqual(["0", "15", "15", "15", "15"]);
+      expect(Array.from(table.querySelectorAll("th span"), (x) => x.textContent)).toEqual(["Critical", "High", "Medium", "Low", "Informational"]);
+      expect((await drawn([])).box.querySelector(".mo-overview")).toBeNull();
+    });
+
+    it("has dots that stand out from the dark squares, whichever colour they are", () => {
+      for (const primary of COLOURS) {
+        const v = variables("mosaic", primary);
+        expect(contrast("#ffffff", v("--mo")), primary).toBeGreaterThanOrEqual(7);
+        expect(contrast(v("--mo-dot"), v("--mo")), primary).toBeGreaterThanOrEqual(4.5);
+      }
+    });
   });
 });

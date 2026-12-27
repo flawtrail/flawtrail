@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { SITE } from "#about";
+
 // Three quick covers in the name and colour of whoever reads this. The one they like
 // goes into a letter in their own mail app: nothing goes anywhere before they send it.
 const NOBODY = "Nordlys";
@@ -83,7 +85,7 @@ const letter = computed(() =>
     <div class="grid border-t border-line md:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
       <div class="px-6 py-7 sm:px-10 sm:py-9">
         <h2 class="site-h3">These took a second. Yours takes longer.</h2>
-        <p class="mt-2 max-w-[52ch] text-body text-ink-2">They only know your name and a colour. For a real one we look at your brand first, and at who opens your reports: the management, the developers, or somebody who has to sign for it.</p>
+        <p class="mt-2 max-w-[52ch] text-body text-ink-2">All three come with {{ SITE.name }} for free, as the themes Stripes, Monogram and Mosaic. But they only know your name and a colour. For one of your own we look at your brand first, and at who opens your reports: the management, the developers, or somebody who has to sign for it.</p>
       </div>
       <div class="border-line px-6 pb-8 pt-7 max-md:border-t sm:px-10 sm:py-9 md:border-l">
         <p class="flex items-baseline gap-x-2.5 text-lead text-ink-2">from <span class="font-display text-[3.25rem] font-extrabold leading-none tracking-[-0.05em] text-ink">{{ euros(PRICES.template) }}</span></p>

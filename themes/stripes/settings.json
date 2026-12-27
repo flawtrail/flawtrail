@@ -1,0 +1,98 @@
+{
+  "groups": [
+    {
+      "section": "Brand",
+      "title": "Identity",
+      "icon": "stamp",
+      "description": "Shown on the cover and at the foot of every page.",
+      "fields": [
+        { "token": "identity.companyName" },
+        { "token": "identity.logo" },
+        { "token": "identity.logoHeight" }
+      ]
+    },
+    {
+      "section": "Brand",
+      "title": "Colours",
+      "description": "Links, boxes and the lighter shades follow from the colour of the stripes.",
+      "fields": [
+        { "token": "colors.primary", "label": "Stripes" },
+        {
+          "key": "colouring",
+          "label": "Colour the stripes by",
+          "type": "select",
+          "default": "brand",
+          "options": [
+            { "label": "Your colour", "value": "brand" },
+            { "label": "Severity", "value": "severity" }
+          ],
+          "help": "The colours of each severity are under Severity."
+        },
+        { "token": "colors.heading" },
+        { "token": "colors.text" },
+        { "token": "colors.background", "label": "Paper" }
+      ]
+    },
+    {
+      "title": "Cover",
+      "icon": "book-open",
+      "fields": [
+        {
+          "key": "titleSize",
+          "label": "Title size",
+          "type": "number",
+          "default": 44,
+          "min": 22,
+          "max": 60,
+          "unit": "pt",
+          "help": "Long titles are set smaller automatically."
+        },
+        {
+          "key": "coverFindings",
+          "label": "A stripe for each finding",
+          "type": "boolean",
+          "default": true,
+          "help": "Turn it off when the cover may be seen by people who shouldn't know the result. It has one wide stripe then."
+        },
+        { "token": "cover.showDate" },
+        { "token": "cover.showVersion" },
+        { "token": "cover.showCustomer" },
+        { "token": "cover.showAuthor" },
+        { "token": "cover.showReference" },
+        { "token": "cover.showLabel" }
+      ]
+    },
+    {
+      "title": "Pages",
+      "icon": "panel-top",
+      "fields": [
+        {
+          "key": "list",
+          "label": "The findings after the cover",
+          "type": "boolean",
+          "default": true,
+          "help": "One page with the most serious findings, how far each has come, and where to read about it."
+        },
+        { "key": "contents", "label": "Table of contents", "type": "boolean", "default": true },
+        { "token": "page.h1NewPage" }
+      ]
+    },
+    {
+      "title": "Last page",
+      "icon": "mail",
+      "description": "Who to ask, under the stripes as they look when everything is fixed.",
+      "fields": [
+        { "key": "back", "label": "Add a last page", "type": "boolean", "default": true },
+        { "key": "backTitle", "label": "Heading", "type": "text", "help": "Empty: “Questions about this report?”, in the report's language." },
+        { "key": "backText", "label": "Text", "type": "textarea", "help": "Empty: that the people below can explain a finding or test again." },
+        { "key": "backEmail", "label": "Email address", "type": "text" }
+      ]
+    },
+    { "builtin": "severity" },
+    { "builtin": "type" },
+    { "builtin": "page" },
+    { "builtin": "tables" },
+    { "builtin": "watermark" },
+    { "builtin": "labels" }
+  ]
+}

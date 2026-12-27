@@ -1,0 +1,107 @@
+{
+  "groups": [
+    {
+      "section": "Brand",
+      "title": "Identity",
+      "icon": "stamp",
+      "description": "The name is written in squares on the cover, and stands at the foot of every page.",
+      "fields": [
+        { "token": "identity.companyName" },
+        { "key": "word", "label": "Another name in the squares", "type": "text", "help": "Empty: the whole name. A short one gives larger squares." },
+        {
+          "key": "halves",
+          "label": "Two rows for a long word",
+          "type": "boolean",
+          "default": true,
+          "help": "It is broken in two when there is room, and the squares are larger."
+        },
+        { "key": "letterFont", "label": "Typeface in the squares", "type": "font", "default": "IBM Plex Sans" },
+        { "token": "identity.logoInverse", "label": "Logo on the cover" },
+        { "token": "identity.logoHeight" }
+      ]
+    },
+    {
+      "section": "Brand",
+      "title": "Colours",
+      "description": "The dark squares, links and lighter shades follow from the colour of the dots.",
+      "fields": [
+        { "token": "colors.primary", "label": "Dots" },
+        {
+          "key": "colouring",
+          "label": "Colour the dots by",
+          "type": "select",
+          "default": "brand",
+          "options": [
+            { "label": "Your colour", "value": "brand" },
+            { "label": "Severity", "value": "severity" }
+          ],
+          "help": "The colours of each severity are under Severity."
+        },
+        { "token": "colors.heading" },
+        { "token": "colors.text" },
+        { "token": "colors.background", "label": "Paper" }
+      ]
+    },
+    {
+      "title": "Cover",
+      "icon": "book-open",
+      "fields": [
+        {
+          "key": "titleSize",
+          "label": "Title size",
+          "type": "number",
+          "default": 40,
+          "min": 22,
+          "max": 56,
+          "unit": "pt",
+          "help": "Long titles are set smaller automatically."
+        },
+        {
+          "key": "coverFindings",
+          "label": "A dot for each finding",
+          "type": "boolean",
+          "default": true,
+          "help": "Turn it off when the cover may be seen by people who shouldn't know the result. It has only the name then."
+        },
+        { "token": "cover.showDate" },
+        { "token": "cover.showVersion" },
+        { "token": "cover.showCustomer" },
+        { "token": "cover.showAuthor" },
+        { "token": "cover.showReference" },
+        { "token": "cover.showLabel" }
+      ]
+    },
+    {
+      "title": "Pages",
+      "icon": "panel-top",
+      "fields": [
+        {
+          "key": "overview",
+          "label": "Every finding after the cover",
+          "type": "boolean",
+          "default": true,
+          "help": "One page that shows which finding each dot is."
+        },
+        { "key": "contents", "label": "Table of contents", "type": "boolean", "default": true },
+        { "token": "page.h1NewPage" }
+      ]
+    },
+    {
+      "title": "Last page",
+      "icon": "mail",
+      "description": "Who to ask, in squares as on the cover.",
+      "fields": [
+        { "key": "back", "label": "Add a last page", "type": "boolean", "default": true },
+        { "key": "backTitle", "label": "Heading", "type": "text", "help": "Empty: “Questions about this report?”, in the report's language." },
+        { "key": "backText", "label": "Text", "type": "textarea", "help": "Empty: that the people below can explain a finding or test again." },
+        { "key": "backEmail", "label": "Email address", "type": "text" }
+      ]
+    },
+    { "builtin": "severity" },
+    { "builtin": "type" },
+    { "builtin": "page" },
+    { "builtin": "tables" },
+    { "builtin": "watermark" },
+    { "builtin": "labels" }
+  ]
+}

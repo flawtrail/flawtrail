@@ -6,7 +6,8 @@
 //   Storybook, on STORYBOOK, for "paper"
 //   pnpm --filter @flawtrail/website pictures [name…]
 //
-// Without names it makes all of them. "thumbs" makes the small covers from the large ones.
+// Without names it makes all of them. "thumbs" makes the small covers from the large ones, and the
+// name of a report theme (stripes) makes the pictures of that one.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { chromium, request, type APIRequestContext, type BrowserContext, type Locator, type Page } from "@playwright/test";
@@ -31,12 +32,13 @@ async function signIn(email: string) {
 /** Straight to WebP, which Playwright can't do itself. */
 async function save(context: BrowserContext, page: Page, name: string, quality: number, clip?: { x: number; y: number; width: number; height: number; scale: number }) {
   const cdp = await context.newCDPSession(page);
-  const { data } = await cdp.send("Page.captureScreenshot", { format: "webp", quality, ...(clip && { clip }) });
+  const { data } = await cdp.send("Page.captureScreenshot", { format: "webp", quality, ...(clip && { clip, captureBeyondViewport: true }) });
   writeFileSync(new URL(`${name}.webp`, OUT), Buffer.from(data, "base64"));
   console.log(name);
 }
 
 const wanted = (name: string) => !only.length || only.includes(name);
+const themes = wanted("paper") ? PAPER_THEMES : PAPER_THEMES.filter((t) => only.includes(t.key));
 // Screens of plugins are frames of their own, and those are drawn at the scale of the browser, not of the context.
 const browser = await chromium.launch({ channel: process.env.E2E_CHANNEL, args: [`--force-device-scale-factor=${SCALE}`] });
 
@@ -257,7 +259,7 @@ async function paper() {
   const context = await browser.newContext({ viewport: { width: 1000, height: 1200 }, deviceScaleFactor: 1 });
   const page = await context.newPage();
   const pages = page.locator(".sk-page:visible");
-  for (const theme of PAPER_THEMES) {
+  for (const theme of themes) {
     let open = "";
     for (const sheet of [...SHEETS, ...OWN_SHEETS.filter((s) => s.of === theme.key)]) {
       const story = "story" in sheet ? sheet.story : "sample";
@@ -286,15 +288,15 @@ async function resized(from: URL, type: string, names: string[], { width, height
 
 /** The covers again, as small as they are chosen by. */
 async function thumbs() {
-  for (const { key } of PAPER_THEMES) await resized(new URL(`paper-${key}-cover.webp`, OUT), "webp", [`paper-${key}-thumb`], { ...THUMB, scale: 1 / SCALE });
+  for (const { key } of wanted("thumbs") ? PAPER_THEMES : themes) await resized(new URL(`paper-${key}-cover.webp`, OUT), "webp", [`paper-${key}-thumb`], { ...THUMB, scale: 1 / SCALE });
 }
 
 /** A page of a report, as the plugin shows it on its own page. */
 const attack = () => resized(new URL("../../../plugins/attack/screenshots/report.png", import.meta.url), "png", ["attack-light", "attack-dark"], { width: CUTS.attack[0], height: CUTS.attack[1] });
 
-if (wanted("paper")) await paper();
-if (wanted("paper") || wanted("thumbs")) await thumbs();
+if (themes.length) await paper();
+if (themes.length || wanted("thumbs")) await thumbs();
 if (wanted("attack")) await attack();
 if (wanted("readme")) await readme();
-if (!only.length || only.some((n) => !["paper", "thumbs", "attack", "readme"].includes(n))) await app();
+if (!only.length || only.some((n) => !["paper", "thumbs", "attack", "readme", ...PAPER_THEMES.map((t) => t.key as string)].includes(n))) await app();
 await browser.close();

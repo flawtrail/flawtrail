@@ -25,5 +25,14 @@
   "flawtrail": {
     "1.0.0": "cbe0441c8b44fbd2cdf5150a9a813ae0a88ad021d1a1f7907dd479700d7d722e",
     "1.1.0": "30498cffab52cb4fdf2ffa941d051f8b7a5346c7252a9b62bb796cb5376af8fc"
+  },
+  "stripes": {
+    "1.0.0": "051616cad95de80d19d5a604a06a408cadd03256725dc14f96943000e35ebbdc"
+  },
+  "monogram": {
+    "1.0.0": "a7f4d938ea28be7d9f84a2b24cec19ff30281837f5280539f80ad5c68c33ece8"
+  },
+  "mosaic": {
+    "1.0.0": "90bf0591ff1e4063aff768f203c1b4da03da1294a540d12a5d8da40d731a4f5a"
   }
 }

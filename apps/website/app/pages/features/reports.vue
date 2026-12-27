@@ -11,7 +11,7 @@ const ALSO = [
   { title: "A letter to show around", text: "Your customer's customers ask whether there was a test. The letter says what was tested, when, and how much is fixed, without a word about any finding. You turn it on if you want it." },
   { title: "Markdown", text: "The findings of an engagement leave with their pictures, in one ZIP. That is enough for a wiki, a Git repository or an archive." },
 ];
-/** Themes shown with three pages each. */
+/** Themes shown with three pages each, or three of them with one. */
 const DRAWN = [
   {
     of: "flawtrail",
@@ -50,6 +50,19 @@ const DRAWN = [
       { key: "cover", alt: "A yellow cover with a floor plan: a line comes in through finding 2 to where users belong, and through finding 1 to where only administrators do. The innermost room is for nobody" },
       { key: "way", alt: "How we got in: a corridor with a door for each step and what was reached behind the last, and under it the doors to close first, with who can use each" },
       { key: "statement", alt: "Statement about a security test: who tested what for whom and when, how many findings there were of each severity, and a line to sign on" },
+    ],
+  },
+  {
+    of: "your-brand",
+    title: "A name and a colour are enough",
+    text: [
+      "Stripes, Monogram and Mosaic are for any brand. You choose one colour, light or dark, and everything else in the report follows from it, also what can be read on it.",
+      "Stripes has a stripe for each finding, as wide as it is serious, and cuts it short when it is fixed. Monogram needs nothing but your initial. Mosaic writes your name in squares, with a dot for each finding after it.",
+    ],
+    sheets: [
+      { key: "stripes-retested", alt: "A cover with stripes from edge to edge in the brand's colour, one for each finding: those that are fixed are cut short" },
+      { key: "monogram-cover", alt: "A cover in one colour with the first letter of the company as large as the page, in a lighter shade of it" },
+      { key: "mosaic-retested", alt: "A cover divided into squares: one letter of the company's name in each, and after them a dot for each finding, larger the more serious it is. A ring is one that is fixed" },
     ],
   },
 ];
@@ -102,7 +115,7 @@ usePage({
           </div>
           <ul class="mt-10 grid gap-5 sm:grid-cols-3 lg:gap-8">
             <li v-for="p in d.sheets" :key="p.key">
-              <button type="button" data-enlarge :aria-label="`Show it large: ${p.alt}`" class="block w-full cursor-zoom-in overflow-hidden rounded-sm bg-white shadow-[0_2px_4px_rgb(21_27_60/0.08),0_30px_60px_-30px_rgb(21_27_60/0.45)] ring-1 ring-black/10"><img :src="`/pictures/paper-${d.of}-${p.key}.webp`" :alt="p.alt" width="720" height="1018" loading="lazy" decoding="async" class="block h-auto w-full" /></button>
+              <button type="button" data-enlarge :aria-label="`Show it large: ${p.alt}`" class="block w-full cursor-zoom-in overflow-hidden rounded-sm bg-white shadow-[0_2px_4px_rgb(21_27_60/0.08),0_30px_60px_-30px_rgb(21_27_60/0.45)] ring-1 ring-black/10"><img :src="`/pictures/paper-${p.key.includes('-') ? p.key : `${d.of}-${p.key}`}.webp`" :alt="p.alt" width="720" height="1018" loading="lazy" decoding="async" class="block h-auto w-full" /></button>
             </li>
           </ul>
         </section>

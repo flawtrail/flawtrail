@@ -1,6 +1,6 @@
 import { addTexts } from "@flawtrail/i18n";
 import { describe, expect, it } from "vitest";
-import { composeLetter, docPlainText, letterChoicesSchema, letterTokens, letterTotals, parseThemeTokens, walk, type LetterSource } from "../src";
+import { STANDARD_THEME_CODE, composeLetter, docPlainText, letterChoicesSchema, letterTokens, letterTotals, parseThemeTokens, walk, type LetterSource } from "../src";
 import norwegian from "../../../locales/nb/reports.json";
 
 addTexts("nb", "reports", norwegian);
@@ -72,5 +72,12 @@ describe("the customer letter", () => {
     expect(JSON.stringify([t.header, t.footer])).not.toContain("{label}");
     expect(t.header).toMatchObject({ enabled: true, showLogo: true, left: "" });
     expect(letterTokens(parseThemeTokens({})).header.left).toBe("{author}");
+  });
+
+  it("has no wide margin for drawings that aren't there", () => {
+    const wide = { page: { margins: { top: 28, right: 20, bottom: 26, left: 54 } } };
+    const withCode = { code: STANDARD_THEME_CODE };
+    expect(letterTokens(parseThemeTokens({ ...withCode, ...wide })).page.margins).toEqual({ top: 28, right: 20, bottom: 26, left: 28 });
+    expect(letterTokens(parseThemeTokens(wide)).page.margins.left).toBe(54);
   });
 });

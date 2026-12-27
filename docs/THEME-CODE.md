@@ -97,6 +97,28 @@ A template has no variables of its own. Loop over a list of one to keep a value:
 `profile.vue` and `gauge.vue` are examples. Think of the report with no findings,
 and of the one with two hundred: `slice` what has to fit on a page, and say so.
 
+*Stripes*, *Monogram* and *Mosaic* draw everything from one colour, so they work for any
+brand. Three helpers do that, in templates and in `theme.css`:
+
+```html
+<template v-for="ground in [mix(tokens.colors.primary, '#000000', 0.7)]">
+  <rect width="100" height="40" :fill="ground" />
+  <text x="4" y="30" :fill="readable(tokens.colors.primary, ground)">{{ letters(tokens.identity.companyName)[0] }}</text>
+</template>
+```
+
+- `mix(hex, hex, amount)` is so much of the way from the first colour to the second, 0 to 1:
+  `0.9` towards the paper is a light tint.
+- `readable(hex, background)` is the colour as it is when text can be read in it on that
+  background, and otherwise the nearest shade that can. Leave a third number out for text (4.5
+  to 1), and use `3` for large shapes.
+- `letters(text)` is a list of the letters as people count them. `é` is one, however it is
+  written, and so is an emoji.
+
+Give a drawing its colours and a `width` and `height` as attributes, not in `theme.css`: a Word
+file gets the drawing as a picture, without the stylesheet. Give it `role="img"` and an
+`aria-label` when it says something, and `role="presentation"` when it is only decoration.
+
 ## Values
 
 `s` holds this theme's own settings and `tokens` the built-in ones
@@ -104,7 +126,8 @@ and of the one with two hundred: `slice` what has to fit on a page, and say so.
 `sections`, `findings`, `finding`, `page` and `watermark` describe the
 document, next to `doc`, `report`, `fields` and the helpers that component
 templates have. Themes also get `chrome(text)`, `fontStack(family)`,
-`onColor(hex)`, `cssUrl(image)` and `cssString(text)`.
+`onColor(hex)`, `mix(hex, hex, amount)`, `readable(hex, background)`, `letters(text)`,
+`cssUrl(image)` and `cssString(text)`.
 
 A theme can [ask for more on each finding](THEMES.md#ask-for-more-on-each-finding), such as
 the floor. The built-in layout prints that with the other facts. In a `finding.vue` of your
@@ -241,7 +264,7 @@ is, is said in shades of purple and by size.
 - `packages/core/src/theme-code.ts`: package format, settings schema
 - `packages/core/src/theme-packages.ts`: the standard layout
 - `themes/`: the themes that come with Flawtrail, each in a folder with its templates and
-  CSS as files. Good to learn from: Assurance is a layout of its own, and Fathom, Perimeter
-  and Flawtrail draw their pages from the findings. [How they get a new version](RELEASING.md#publish-a-new-version-of-a-report-theme)
+  CSS as files. Good to learn from: Assurance is a layout of its own, Fathom, Perimeter
+  and Flawtrail draw their pages from the findings, and Stripes, Monogram and Mosaic make everything from one colour. [How they get a new version](RELEASING.md#publish-a-new-version-of-a-report-theme)
 - `packages/renderer/src/theme/`: engine, CSS templates, scope, check
 - `apps/web/app/components/theme/`: the designer
