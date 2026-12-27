@@ -1,11 +1,13 @@
 # The product film
 
-One finding in 34 seconds: an agent finds it, a human verifies it, the team reports it, the
-owner fixes it and a tester confirms it. Before that comes a night with a report in Word, as
-most people know it. The rest is filmed in the app itself, with the example data
-anybody gets, so what it shows is what there is. Nobody speaks: the words are on the screen,
-and there is music under it. Here are also the picture people see when they share a link, and
-those for the networks in [`brand/social`](../../brand/README.md).
+One finding in 37 seconds: an agent finds it, a human verifies it, the team reports it, a
+plugin makes a ticket of it when an agent asks and a person says yes, the owner fixes it and
+a tester confirms it. Before that comes a night with a report in Word, as most people know
+it, and after it one report in all the themes that come with Flawtrail. The rest is filmed in
+the app itself, with the example data anybody gets, so what it shows is what there is. Nobody
+speaks: the words are on the screen, and there is music under it. Here are also the picture
+people see when they share a link, and those for the networks in
+[`brand/social`](../../brand/README.md).
 
 ```sh
 pnpm --filter @flawtrail/video record http://localhost:3000            # film the app, all shots
@@ -21,9 +23,11 @@ pnpm --filter @flawtrail/video sound                                   # only pu
 ## Filming
 
 The shots change what is in Flawtrail, and each goes on where the one before ended: the
-finding that is accepted in the first is delivered in the third and fixed in the fifth. So
-take an installation of its own with fresh example data ([docs/DEMO.md](../../docs/DEMO.md)),
-and film all of them in one go. It has to run on this computer, with `SEED_ADMIN_EMAIL` and
+finding that is accepted in the first is delivered in the third, gets its ticket in the fifth
+and is fixed in the last. So take an installation of its own with fresh example data
+([docs/DEMO.md](../../docs/DEMO.md)), and film all of them in one go. The plugin for Jira
+needs a Jira to talk to: `record/jira.ts` stands in for one while the app is filmed, so start
+Flawtrail with `PLUGIN_ALLOWED_HOSTS=localhost:3166` (or the address you give in `STAND_IN`). It has to run on this computer, with `SEED_ADMIN_EMAIL` and
 `SEED_ADMIN_PASSWORD` in `.env`. That takes two minutes, and Google Chrome. One shot alone
 can be taken again as long as nothing after it was filmed.
 
@@ -44,15 +48,18 @@ or slower. The music, the cards with the words and the chapters on the website a
 same numbers. After a change to a shot, its seconds there have to be looked at again.
 
 Nothing may flash more than three times in a second, because that can give people a seizure.
-A card that fills the picture stays for a beat, and pages that follow each other quickly slide
-instead of blinking.
+A card that fills the picture stays for a beat. The reports at the end come faster and faster,
+so they are dealt like cards, from dark to light, and no spot on the picture goes back and
+forth. A new theme has to find its place in that order (`THEMES` in `film/time.ts`).
 
 | | |
 |---|---|
 | `record/story.ts` | The shots: who does what |
+| `record/jira.ts` | As much of a Jira as one ticket needs |
 | `film/time.ts` | What is seen on which beat, and the words. The website reads it too. |
 | `film/Film.vue` | Plays the shots, with the camera, the pointer and the cards |
-| `film/Request.vue` | What the agent tried. With the pile of files, the only thing that isn't from the app |
+| `film/Request.vue` | What the agent tried. This, the pile of files and `Call.vue` are the only things that aren't from the app |
+| `film/Call.vue` | The tool the agent used, and what it was told, word for word |
 | `film/DocxFile.vue` | One of the files in the pile |
 | `film/music.ts` | The music, written and played in code |
 | `film/pictures.ts` | The pictures and the size each network wants |

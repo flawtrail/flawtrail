@@ -1,4 +1,4 @@
-import { BEAT, BEATS, CLICKS, FPS, PAGES_FROM, PILE, SWEPT, beatOf, from } from "./time.ts";
+import { BEAT, BEATS, CLICKS, DEALT, FPS, PILE, SWEPT, WALL, beatOf, from } from "./time.ts";
 
 // The music, written out and played by this file: no recordings, so nobody has to be asked
 // and everybody can change it. It is made for the cut: one beat is exactly BEAT frames, and
@@ -228,8 +228,8 @@ function roll(from: number, to: number) {
 }
 
 function play() {
-  const [agent, triage, report, owner, retest] = [from("agent"), from("triage"), from("report"), from("owner"), from("retest")];
-  const [fixed, recap, nomore, ending] = [from("fixed"), from("recap"), from("nomore"), from("ending")];
+  const [agent, triage, report, plugins, tool, owner] = [from("agent"), from("triage"), from("report"), from("plugins"), from("tool"), from("owner")];
+  const [retest, fixed, themes, nomore, ending] = [from("retest"), from("fixed"), from("themes"), from("nomore"), from("ending")];
 
   // One file, and one more, and one more: up the scale, and faster. Then off the table.
   PILE.forEach(([at], i) => saved(at, [65, 68, 70, 72, 75, 77, 80, 82][i]!, 0.8 + i * 0.05));
@@ -261,38 +261,70 @@ function play() {
   crash(report);
   impact(report, 0.8);
   groove(report, report + 8, { bright: 1, claps: true, stabs: 1 });
-  crash(report + 8, 0.8);
-  groove(report + 8, owner, { bright: 1, claps: true, stabs: 1, arp: 0.75 });
-  crash(PAGES_FROM, 0.5);
-  riser(owner - 3, owner, 0.8);
+  crash(report + 8, 0.7);
+  groove(report + 8, plugins, { bright: 1, claps: true, stabs: 1, arp: 0.6 });
+  roll(plugins - 2, plugins);
+  riser(plugins - 3, plugins);
+
+  // The icons come up, two and two, and each pair is higher than the one before.
+  impact(plugins, 0.5);
+  crash(plugins);
+  every(plugins + 0.125, plugins + 1.25, 0.125, (at, n) => pluck(at, chordAt(plugins)[1 + (n % 4)]! + (n < 4 ? 12 : 24), 0.7, 4200));
+  groove(plugins, tool, { bright: 1.15, claps: true, stabs: 1.1, arp: 0.75 });
+  riser(tool - 2, tool, 0.8);
+
+  // It asks, and the drums wait for the answer.
+  impact(tool, 0.8);
+  crash(tool, 0.6);
+  groove(tool, tool + 2, { bright: 0.8, claps: true, stabs: 0.9 });
+  chord(tool + 2.25, [39, 55, 58, 62, 65], 2, 2600, 0.7, 1.6, 0.9);
+  [70, 74].forEach((note, i) => pluck(tool + 2.25 + i * 0.25, note, 1.5, 4000));
+  every(tool + 3, tool + 6, 0.5, (at) => hat(at, 0.55));
+  every(tool + 3, tool + 6, 1, (at) => kick(at, 0.6));
+  every(tool + 4, tool + 6, 0.25, (at, n) => pluck(at, chordAt(at)[CLIMB[n % 8]!]! + 12, 0.45 + n * 0.04, 1800 + n * 200));
+  every(tool + 5.5, tool + 6, 0.125, (at, n) => snare(at, 0.4 + n * 0.12));
+  // Yes.
+  impact(tool + 6, 0.8);
+  crash(tool + 6, 0.8);
+  groove(tool + 6, owner, { bright: 1.1, claps: true, stabs: 1.1, arp: 0.75 });
 
   // Somebody has work to do: it gets quiet, and builds up again.
   impact(owner, 0.7);
-  every(owner, retest, 4, (bar) => chord(bar, chordAt(bar).slice(1), 4, 1500 + (bar - owner) * 260, 0.6, 0.5, 0.9));
-  every(owner, retest, 0.25, (at, n) => pluck(at, chordAt(at)[CLIMB[n % 8]!]! + 12, 0.42 + n * 0.01, 1400 + n * 70));
-  every(owner, retest, 4, (at) => bass(at, chordAt(at)[0]!, 3.4, 0.2, 0.8));
+  every(owner, retest, 4, (bar) => chord(bar, chordAt(bar).slice(1), Math.min(4, retest - bar), 1600 + (bar - owner) * 300, 0.6, 0.5, 0.9));
+  every(owner, retest, 0.25, (at, n) => pluck(at, chordAt(at)[CLIMB[n % 8]!]! + 12, 0.42 + n * 0.014, 1400 + n * 95));
+  every(owner, retest, 4, (at) => bass(at, chordAt(at)[0]!, Math.min(3.4, retest - at), 0.2, 0.8));
   every(owner + 1, retest, 2, (at) => clap(at, 0.6));
-  every(owner + 4, retest, 0.5, (at) => hat(at, 0.6));
+  every(owner + 2, retest, 0.5, (at) => hat(at, 0.6));
   riser(retest - 3, retest, 0.8);
 
-  groove(retest, fixed - 1, { bright: 0.6, low: 0.75, claps: true, arp: 0.7 });
-  every(fixed - 3.5, fixed - 1, 1, (at) => kick(at, 0.8));
-  roll(fixed - 5, fixed - 1);
-  riser(fixed - 6, fixed - 0.9, 1.2);
+  groove(retest, fixed - 1, { bright: 0.7, low: 0.8, claps: true, arp: 0.7 });
+  roll(fixed - 4, fixed - 1);
+  riser(fixed - 5, fixed - 0.9, 1.2);
   // One beat of nothing: is it fixed?
 
   impact(fixed, 1.1);
   crash(fixed, 1.2);
   chord(fixed, [44, 56, 60, 63, 68, 72], 2, 6500, 1.3, 2.4, 0.7);
-  groove(fixed, recap, { bright: 1.2, claps: true, stabs: 1.15, arp: 0.8 });
+  groove(fixed, themes, { bright: 1.2, claps: true, stabs: 1.15, arp: 0.8 });
+  roll(themes - 1, themes);
 
-  // Five lines, each on a beat and higher than the one before.
-  crash(recap);
-  groove(recap, nomore, { bright: 1.3, claps: true, arp: 0.9 });
-  [[41, 53, 56, 60], [44, 56, 60, 63], [46, 58, 61, 65], [48, 60, 63, 68], [51, 63, 67, 70]].forEach((notes, i) => chord(recap + i, notes, i < 4 ? 0.9 : 2, 6000, 1.25, i < 4 ? 5 : 2, 0.6));
-  crash(recap + 4, 0.8);
-  roll(nomore - 1, nomore);
-  riser(recap + 2, nomore);
+  // Every report is dealt with a note, up the scale and closer together, until all of them are there.
+  impact(themes, 0.8);
+  crash(themes);
+  groove(themes, WALL, { bright: 1.3, claps: true, stabs: 1.1 });
+  DEALT.forEach((dealt, i) => {
+    const at = Math.max(themes, dealt);
+    pluck(at, [65, 68, 70, 72, 75, 77, 80, 82, 84, 87, 89][i]!, 1.35, 4600);
+    if (i) whoosh(at - 0.12, 0.34, 0.3 + i * 0.03);
+  });
+  every(themes + 4, WALL, 0.5, (at) => at % 1 && kick(at, 0.75));
+  every(WALL - 1.5, WALL, 0.125, (at, n) => snare(at, 0.3 + n * 0.055));
+  riser(themes + 2, WALL, 1.2);
+  impact(WALL, 1);
+  crash(WALL, 1.1);
+  chord(WALL, [41, 56, 60, 65, 68, 72], 1.5, 6500, 1.3, 1.8, 0.7);
+  every(WALL + 0.5, nomore, 0.25, (at) => bass(at, 41, 0.22, 1.2));
+  every(WALL + 0.5, nomore, 0.5, (at) => kick(at));
 
   // The drums stop for the file that nobody needs, and the line through it.
   impact(nomore, 0.6);
@@ -307,9 +339,9 @@ function play() {
   // The dot of the logo: found, being fixed, fixed.
   impact(ending, 0.8);
   crash(ending, 0.9);
-  chord(ending, [44, 56, 60, 63, 68, 72], 7.5, 5200, 1, 0.75, 0.9);
-  bass(ending, 32, 6, 0.3, 0.7);
-  [75, 77, 80].forEach((note, i) => pluck(ending + i, note, 1.7, 4200));
+  chord(ending, [44, 56, 60, 63, 68, 72], 5.5, 5200, 1, 0.85, 0.9);
+  bass(ending, 32, 5, 0.3, 0.7);
+  [75, 77, 80].forEach((note, i) => pluck(ending + i * 0.75, note, 1.7, 4200));
 
   for (const at of CLICKS) click(beatOf(at));
 }

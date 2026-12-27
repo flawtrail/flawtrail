@@ -1,5 +1,6 @@
 import type { APIRequestContext, Browser, Locator, Page } from "playwright-core";
 import { SHARP, VIEW, type Recorded } from "../film/shot.ts";
+import { STAND_IN, TICKET } from "./jira.ts";
 import { Recorder } from "./recorder.ts";
 
 // One finding, from the agent that comes across it to the tester who tries it again, in
@@ -58,11 +59,24 @@ export async function prepare(stage: Stage, adminEmail: string) {
 }
 export type World = Awaited<ReturnType<typeof prepare>>;
 
-/** The agent hands it in, as an agent does: over MCP, with a token of its own. */
-export async function submit(w: World): Promise<string> {
+/** The agent uses a tool as agents do: over MCP, with a token of its own. */
+async function useTool<T>(w: World, name: string, args: object): Promise<T> {
   const agents = await call<{ id: string; name: string }[]>(w.admin.api, "get", "/api/agents");
   const fuzzer = agents.find((a) => a.name === "API fuzzing agent")!;
   const token = await call<{ id: string; secret: string }>(w.admin.api, "post", `/api/agents/${fuzzer.id}/tokens`, { name: "film", scope: "write", expiresInDays: 1 });
+  // Only the token: this browser is nobody's.
+  const agent = await w.stage.browser.newContext({ baseURL: w.stage.base });
+  const { result } = await call<{ result: { isError?: boolean; content: { text: string }[] } }>(agent.request, "post", "/api/mcp", { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }, { authorization: `Bearer ${token.secret}` });
+  await agent.close();
+  await call(w.admin.api, "delete", `/api/agents/tokens/${token.id}`);
+  const said = result.content[0]!.text;
+  if (result.isError) throw new Error(said);
+  console.log(`The agent used ${name} and was told:`, said);
+  return JSON.parse(said) as T;
+}
+
+/** The agent hands it in. */
+export async function submit(w: World): Promise<string> {
   const finding = {
     engagementId: w.engagement,
     title: TITLE,
@@ -82,16 +96,14 @@ export async function submit(w: World): Promise<string> {
       response: `HTTP/1.1 202 Accepted\nContent-Type: application/json\n\n{"meterId":"${METER}","state":"disconnecting"}`,
     }],
   };
-  // Only the token: this browser is nobody's.
-  const agent = await w.stage.browser.newContext({ baseURL: w.stage.base });
-  const answer = await call<{ result: { isError?: boolean; content: { text: string }[] } }>(agent.request, "post", "/api/mcp", { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "submit_finding", arguments: finding } }, { authorization: `Bearer ${token.secret}` });
-  await agent.close();
-  await call(w.admin.api, "delete", `/api/agents/tokens/${token.id}`);
-  if (answer.result.isError) throw new Error(answer.result.content[0]!.text);
-  const said = JSON.parse(answer.result.content[0]!.text) as { findingId: string };
-  console.log("The agent was told:", answer.result.content[0]!.text);
-  w.finding = said.findingId;
-  return said.findingId;
+  w.finding = (await useTool<{ findingId: string }>(w, "submit_finding", finding)).findingId;
+  return w.finding;
+}
+
+/** Nobody needs to see this either: the plugin is told where Jira is. */
+async function connect(w: World) {
+  await call(w.admin.api, "patch", "/api/plugins/jira", { settings: { site: `http://${STAND_IN}`, kind: "datacenter", project: "SEC" }, secrets: { token: "a-token" } });
+  await call(w.admin.api, "patch", "/api/plugins/jira", { enabled: true });
 }
 
 type Shot = (w: World) => Promise<Recorded>;
@@ -188,7 +200,45 @@ const report: Shot = async (w) => {
   return await r.end();
 };
 
-/** Nina owns the meters. She works on it, and asks somebody to try again. */
+/** The administrator reads what the plugin for Jira may do, and what agents may use it for, and installs it. */
+const store: Shot = async (w) => {
+  const page = await open(w.admin, "/settings/plugins?tab=browse", (p) => p.getByRole("button", { name: "Look at Jira", exact: true }));
+  const r = await Recorder.start(page, w.stage.folder, "store", { x: 1010, y: 330 });
+  await r.wait(0.4);
+  await r.scroll(885, 0.9);
+  await r.click(page.getByRole("button", { name: "Look at Jira", exact: true }));
+  const box = page.getByRole("dialog");
+  await r.until(box.getByText("AI agents may use it to"));
+  r.mark("read");
+  await r.wait(1.2);
+  await r.click(box.getByRole("button", { name: "Allow and install" }));
+  r.mark("installed");
+  await r.wait(1.8);
+  return await r.end();
+};
+
+/** An agent asks the plugin for a ticket, over MCP as before. Nina, who owns the meters, reads what will be sent and says yes. */
+const ticket: Shot = async (w) => {
+  await connect(w);
+  await useTool(w, "jira_create_ticket", { finding: w.finding });
+  const page = await open(w.nina, `/findings/${w.finding}`, (p) => p.getByRole("button", { name: "Read and create ticket" }));
+  const panel = page.getByRole("region", { name: "Jira" });
+  await panel.evaluate((it) => it.scrollIntoView({ block: "center" }));
+  const r = await Recorder.start(page, w.stage.folder, "ticket", { x: 700, y: 420 });
+  await r.wait(0.5);
+  await r.click(panel.getByRole("button", { name: "Read and create ticket" }));
+  const box = page.getByRole("dialog");
+  await r.until(box.getByRole("button", { name: "Create ticket" }));
+  r.mark("read");
+  await r.wait(1);
+  await r.click(box.getByRole("button", { name: "Create ticket" }));
+  await r.until(panel.getByText(TICKET));
+  r.mark("made");
+  await r.wait(1.5);
+  return await r.end();
+};
+
+/** Nina works on it, and asks somebody to try again. */
 const owner: Shot = async (w) => {
   const page = await open(w.nina, `/findings/${w.finding}`, (p) => p.getByRole("button", { name: "Ask for a retest" }));
   const r = await Recorder.start(page, w.stage.folder, "owner", { x: 960, y: 480 });
@@ -199,7 +249,7 @@ const owner: Shot = async (w) => {
   await r.click(page.getByRole("button", { name: "Ask for a retest" }));
   await r.until(page.getByRole("dialog"));
   await r.wait(0.25);
-  await r.type("It checks who owns the metre⌫⌫er now.", 16);
+  await r.type("Checks the ower⌫⌫ner now.", 16);
   await r.click(page.getByRole("dialog").getByRole("button", { name: /retest/i }).last());
   r.mark("asked");
   await r.wait(1.3);
@@ -216,11 +266,11 @@ const retest: Shot = async (w) => {
   await r.wait(0.3);
   await r.click(page.getByRole("dialog").getByText("Fixed", { exact: true }));
   await r.click(page.getByRole("dialog").getByLabel("Notes (optional)"), { spot: [0.3, 0.35] });
-  await r.type("Same request, now 403.", 14);
+  await r.type("Same request, 403.", 14);
   await r.click(page.getByRole("dialog").getByRole("button", { name: "Save result" }));
   r.mark("fixed");
   await r.wait(1);
   return await r.end();
 };
 
-export const SHOTS: Record<string, Shot> = { triage, write, report, owner, retest };
+export const SHOTS: Record<string, Shot> = { triage, write, report, store, ticket, owner, retest };

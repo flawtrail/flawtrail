@@ -12,13 +12,13 @@ import { fileURLToPath } from "node:url";
 import { bundle } from "@remotion/bundler";
 import { getCompositions, openBrowser, renderMedia, renderStill } from "@remotion/renderer";
 import { PICTURES } from "../film/pictures.ts";
-import { BEAT, FPS, PAGES_FROM } from "../film/time.ts";
+import { BEAT, FPS, WALL } from "../film/time.ts";
 import { addSound } from "./sound.ts";
 
 const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 const wanted = process.argv.slice(2);
 /** Seen before it plays: pages of reports. */
-const POSTER = ((PAGES_FROM + 0.95) * BEAT) / FPS;
+const POSTER = ((WALL - 0.05) * BEAT) / FPS;
 
 mkdirSync(here("../out"), { recursive: true });
 const serveUrl = await bundle({ entryPoint: here("../src/index.ts"), publicDir: here("../dist"), outDir: here("../.remotion") });
@@ -67,7 +67,7 @@ async function filmPart(n: number) {
     codec: "h264",
     frameRange: [first(n - 1), first(n) - 1],
     // Text and flat colours stay sharp at a small size.
-    crf: 25,
+    crf: 27,
     x264Preset: "slow",
     pixelFormat: "yuv420p",
     colorSpace: "bt709",

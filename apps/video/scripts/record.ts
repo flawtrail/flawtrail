@@ -1,12 +1,14 @@
 // Films the app:  pnpm --filter @flawtrail/video record http://localhost:3000 [shot…]
 //
 // Needs Flawtrail running there with fresh example data (docs/DEMO.md), because the shots
-// change it: take a database of its own. Signs in as the example's people with the
-// SEED_ADMIN_PASSWORD in .env.
+// change it: take a database of its own. A stand-in for Jira answers on localhost:3166, or
+// STAND_IN, which has to be in its PLUGIN_ALLOWED_HOSTS. Signs in as the example's people
+// with the SEED_ADMIN_PASSWORD in .env.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
 import { APP_FPS, type Facts } from "../film/shot.ts";
+import { jira } from "../record/jira.ts";
 import { SHOTS, prepare } from "../record/story.ts";
 
 const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
@@ -23,6 +25,7 @@ const list = `${folder}/state.json`;
 /** What the film's times are made from. In the repository, unlike the pictures. */
 const facts = here("../film/shots.json");
 const browser = await chromium.launch({ channel: "chrome", args: ["--force-color-profile=srgb", "--font-render-hinting=none"] });
+const other = await jira();
 try {
   const world = await prepare({ base, browser, folder, password }, email);
   if (existsSync(list)) world.finding = (JSON.parse(readFileSync(list, "utf8")) as { finding: string }).finding;
@@ -40,4 +43,5 @@ try {
   }
 } finally {
   await browser.close();
+  await other.close();
 }
