@@ -130,10 +130,13 @@ describe("an untrusted repository", () => {
     const r = await addRepository(`${server.url}/evil`, "u1");
     expect((await bundledPlugins()).map((p) => p.package.manifest.id)).toEqual(["jira"]);
     await expect(fromRepository(r, fake, "jira")).rejects.toThrow(/Its id belongs to Jira/);
+    await expect(openChoice({ source: "file", file: fake })).rejects.toThrow(/Its id belongs to Jira/);
     installed = [{ id: "jira", version: { source: "bundled", repository: "" } }, { id: "alpha", version: { source: "folder", repository: "" } }];
     expect(updateFor({ id: "jira", version: "1.0.0", sha256: hashOf(official) }, await all())).toBeNull();
     expect(updateFor({ id: "alpha", version: "1.0.0", sha256: "x" }, await all())).toBeNull();
     await expect(fromRepository(r, plugin("alpha", "9.0.0"), "alpha")).rejects.toThrow(/another plugin with the same id/);
+    await expect(openChoice({ source: "file", file: fake })).rejects.toThrow(/Its id belongs to Jira, which comes with Flawtrail/);
+    await expect(openChoice({ source: "file", file: plugin("alpha", "9.0.0") })).resolves.toMatchObject({ trust: "private" });
   });
 
   it("is the only place its own plugin gets versions from", async () => {

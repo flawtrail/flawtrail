@@ -198,6 +198,13 @@ const homeOf = (v: { source: string; repository: string } | null | undefined) =>
 const ELSEWHERE = "You have another plugin with the same id. Remove that one first.";
 const installedHomes = async () => new Map((await prisma.plugin.findMany({ select: { id: true, version: { select: { source: true, repository: true } } } })).map((p) => [p.id, homeOf(p.version)]));
 
+/** Why nothing else can be called this, or "". The ones that have a keeper can't be replaced by somebody's own, also not by a file. */
+function taken(id: string, bundled: Bundled[], catalog: Catalog | null): string {
+  const own = bundled.find((b) => b.package.manifest.id === id)?.package.manifest;
+  const name = own?.name ?? catalog?.plugins.find((p) => p.id === id)?.name;
+  return name ? `Its id belongs to ${name}, which ${own ? "comes with Flawtrail" : "is on the list of plugins"}. Its author has to choose another.` : "";
+}
+
 const NO_FILES = "Your organisation doesn't install plugins from files.";
 const NO_REPOSITORIES = "Your organisation doesn't install plugins from untrusted repositories.";
 
@@ -242,13 +249,12 @@ export async function offers(org: OrgSettings): Promise<Offer[]> {
   }
 
   // Everything else keeps to itself, beside the plugins that have a keeper.
-  const taken = (id: string) => (out.has(id) ? `Its id belongs to ${out.get(id)!.name}, which ${bundled.some((b) => b.package.manifest.id === id) ? "comes with Flawtrail" : "is on the list of plugins"}. Its author has to choose another.` : "");
   const others = new Map<string, Offer>();
   const add = (m: Listed, v: OfferedVersion, repository: Offer["repository"]) => {
     const key = `${repository?.id ?? ""} ${m.id}`;
     const home = homes.get(m.id);
     const same = home === (repository?.url ?? "");
-    const clash = taken(m.id);
+    const clash = taken(m.id, bundled, catalog);
     const known = others.get(key) ?? offer(m, [], repository);
     known.installed = same && !(clash && !repository);
     // A version that is there twice counts once: the newest file, which comes first.
@@ -300,6 +306,8 @@ export async function openChoice(choice: PluginChoice): Promise<PluginFile> {
     const { package: pkg, hash } = open(choice.file, flawtrailVersion());
     const reason = await withdrawnReason({ id: pkg.manifest.id, version: pkg.manifest.version, sha256: hash, source: "file" });
     if (reason) throw http(409, `This version was withdrawn: ${reason}`);
+    const clash = taken(pkg.manifest.id, await bundledPlugins(), await currentCatalog());
+    if (clash) throw http(409, clash);
     if ((await installedHomes()).get(pkg.manifest.id)) throw http(409, ELSEWHERE);
     return { text: choice.file, sha256: hash, package: pkg, source: "file", repository: "", trust: "private" };
   }
