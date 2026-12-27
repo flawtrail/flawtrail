@@ -2,6 +2,7 @@
 import { computed } from "vue";
 import { Dialog } from "@ark-ui/vue/dialog";
 import { X } from "@lucide/vue";
+import { $t } from "@flawtrail/i18n/say";
 
 const props = withDefaults(defineProps<{ side?: "right" | "left" | "bottom"; title?: string; widthClass?: string }>(), {
   side: "right",
@@ -26,7 +27,7 @@ const placement = computed(() =>
           <div v-if="side === 'bottom'" class="mx-auto mt-2 h-1 w-9 shrink-0 rounded-full bg-line-strong" />
           <header v-if="title" class="flex h-12 shrink-0 items-center gap-2 border-b border-line px-4">
             <Dialog.Title class="flex-1 text-sm font-semibold">{{ title }}</Dialog.Title>
-            <Dialog.CloseTrigger class="grid size-7 shrink-0 place-items-center max-sm:size-10 rounded-md text-muted hover:bg-hover hover:text-ink" aria-label="Close">
+            <Dialog.CloseTrigger class="grid size-7 shrink-0 place-items-center max-sm:size-10 rounded-md text-muted hover:bg-hover hover:text-ink" :aria-label="$t('ui.close')">
               <X :size="16" />
             </Dialog.CloseTrigger>
           </header>

@@ -1,15 +1,29 @@
 <script lang="ts">
 // Report tables can have many date cells. Share the formatters across them.
-const full = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
-const short = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
-const span = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
-const month = new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
-const names = Array.from({ length: 12 }, (_, i) => new Date(2024, i).toLocaleString("en-GB", { month: "short" }));
+function formats(locale: string) {
+  const format = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(locale, { ...options, timeZone: "UTC" });
+  const [month, weekday] = [format({ month: "short" }), format({ weekday: "short" })];
+  return {
+    full: format({ day: "numeric", month: "long", year: "numeric" }),
+    short: format({ day: "numeric", month: "short", year: "numeric" }),
+    span: format({ day: "numeric", month: "short" }),
+    month: format({ month: "long", year: "numeric" }),
+    months: Array.from({ length: 12 }, (_, i) => month.format(Date.UTC(2024, i))),
+    // From Monday on, which 1 January 2024 was.
+    weekdays: Array.from({ length: 7 }, (_, i) => weekday.format(Date.UTC(2024, 0, i + 1)).slice(0, 2)),
+  };
+}
+const made = new Map<string, ReturnType<typeof formats>>();
+function formatsOf(locale: string) {
+  if (!made.has(locale)) made.set(locale, formats(locale));
+  return made.get(locale)!;
+}
 </script>
 
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from "vue";
 import { Popover } from "@ark-ui/vue/popover";
+import { $t, locale } from "@flawtrail/i18n/say";
 import { addDays, addMonths, date, monthDays, quickRanges, validDay } from "../calendar";
 import { aboutField, uid } from "../utils";
 import Button from "./Button.vue";
@@ -33,6 +47,7 @@ const props = defineProps<{
   /** Days that don't suit, such as when somebody is busy: red, with the reason below. They can still be chosen. */
   taken?: { start: string; end: string; note: string }[];
 }>();
+const { full, short, span, month, months: names, weekdays } = formatsOf(locale());
 const model = defineModel<string | null>({ default: "" });
 const end = defineModel<string | null>("end", { default: "" });
 const id = uid("calendar");
@@ -49,10 +64,10 @@ const title = computed(() => {
   const a = fmt(model.value);
   const b = props.range && fmt(end.value);
   if (a && b) return a === b ? a : a + " – " + b;
-  if (b) return "Until " + b;
-  return a && props.range ? "From " + a : a;
+  if (b) return $t("ui.calendar.until", { date: b });
+  return a && props.range ? $t("ui.calendar.from", { date: a }) : a;
 });
-const shown = computed(() => title.value || props.placeholder || (props.range ? "Select date range" : "Select date"));
+const shown = computed(() => title.value || props.placeholder || $t(props.range ? "ui.calendar.selectRange" : "ui.calendar.selectDate"));
 const selectable = (s: string) => validDay(s) && (!props.min || s >= props.min) && (!props.max || s <= props.max);
 const clamp = (s: string) => props.min && s < props.min ? props.min : props.max && s > props.max ? props.max : s;
 const days = computed(() => cursor.value ? monthDays(cursor.value) : []);
@@ -71,9 +86,9 @@ const interval = computed<[string, string]>(() => {
   return a < b ? [a, b] : [b, a];
 });
 const invalid = computed(() => {
-  if ([startDay.value, endDay.value].some((s) => s && !validDay(s))) return "Enter dates as YYYY-MM-DD.";
-  if ([startDay.value, endDay.value].some((s) => s && !selectable(s))) return "Choose an available date.";
-  if (startDay.value && endDay.value && startDay.value > endDay.value) return "End date comes before start date.";
+  if ([startDay.value, endDay.value].some((s) => s && !validDay(s))) return $t("ui.calendar.wrongFormat");
+  if ([startDay.value, endDay.value].some((s) => s && !selectable(s))) return $t("ui.calendar.notAvailable");
+  if (startDay.value && endDay.value && startDay.value > endDay.value) return $t("ui.calendar.backwards");
   return "";
 });
 watch(open, (value) => {
@@ -141,7 +156,7 @@ function typed(s: string) {
       </Popover.Trigger>
       <Teleport to="body">
         <Popover.Positioner class="sk-calendar-position">
-          <Popover.Content v-if="cursor" class="sk-float sk-pop z-[80] max-h-[calc(100dvh-1.5rem)] max-w-[calc(100vw-1.5rem)] overflow-y-auto text-sm outline-none max-sm:shadow-[0_0_0_100vmax_rgb(10_10_24/0.36),0_12px_36px_rgb(0_0_0/0.15)]" :aria-label="label || ariaLabel || 'Calendar'">
+          <Popover.Content v-if="cursor" class="sk-float sk-pop z-[80] max-h-[calc(100dvh-1.5rem)] max-w-[calc(100vw-1.5rem)] overflow-y-auto text-sm outline-none max-sm:shadow-[0_0_0_100vmax_rgb(10_10_24/0.36),0_12px_36px_rgb(0_0_0/0.15)]" :aria-label="label || ariaLabel || $t('ui.calendar.calendar')">
             <div class="flex flex-col sm:flex-row">
               <div v-if="presetsList.length" class="grid grid-cols-3 gap-1 border-b border-line p-2 sm:flex sm:w-36 sm:flex-col sm:border-r sm:border-b-0 sm:pt-3">
                 <button
@@ -153,7 +168,7 @@ function typed(s: string) {
               <div class="w-[min(20rem,calc(100vw-1.5rem))] px-3 pt-3 pb-2">
                 <div class="mb-2 flex items-center justify-between">
                   <button v-for="step in [-1, 1]" :key="step" type="button"
-                    :aria-label="(step < 0 ? 'Previous ' : 'Next ') + (months ? 'year' : 'month')"
+                    :aria-label="$t(months ? (step < 0 ? 'ui.calendar.previousYear' : 'ui.calendar.nextYear') : step < 0 ? 'ui.calendar.previousMonth' : 'ui.calendar.nextMonth')"
                     :disabled="navigate(step).slice(0, months ? 4 : 7) === cursor.slice(0, months ? 4 : 7)"
                     :class="['grid size-9 place-items-center rounded-md hover:bg-hover disabled:opacity-30', step === 1 && 'order-last']"
                     @click="cursor = navigate(step)"
@@ -170,7 +185,7 @@ function typed(s: string) {
                   >{{ name }}</button>
                 </div>
                 <div v-else ref="grid" class="grid grid-cols-7 gap-y-0.5 text-center tabular-nums" @mouseleave="hover = ''" @keydown="keyboard">
-                  <span v-for="name in ['Mo','Tu','We','Th','Fr','Sa','Su']" :key="name" class="pb-1 text-xs text-muted">{{ name }}</span>
+                  <span v-for="name in weekdays" :key="name" class="pb-1 text-xs text-muted">{{ name }}</span>
                   <div v-for="s in days" :key="s" :class="[
                     isTaken(s) ? (isBetween(s) ? 'bg-danger/25' : 'bg-danger-soft') : isBetween(s) && 'bg-accent-soft',
                     s === interval[0] && 'rounded-l-lg', s === interval[1] && 'rounded-r-lg',
@@ -192,25 +207,25 @@ function typed(s: string) {
                     <span aria-hidden="true" class="mt-0.5 size-3 shrink-0 rounded-xs border border-danger bg-danger-soft" />
                     <span class="min-w-0 [overflow-wrap:anywhere]">{{ t.note }}, {{ span.formatRange(date(t.start), date(t.end)) }}</span>
                   </li>
-                  <li v-if="takenShown.length > TAKEN_LISTED" class="pl-4.5 text-muted">and {{ takenShown.length - TAKEN_LISTED }} more</li>
+                  <li v-if="takenShown.length > TAKEN_LISTED" class="pl-4.5 text-muted">{{ $t("ui.andMore", { count: takenShown.length - TAKEN_LISTED }) }}</li>
                 </ul>
                 <div class="mt-3 flex items-end gap-2">
-                  <label class="min-w-0 flex-1 text-xs text-muted">{{ range ? 'Start date' : 'Date' }}
-                    <input v-model="startDay" class="sk-input mt-1 tabular-nums" placeholder="YYYY-MM-DD" maxlength="10" @input="typed(($event.target as HTMLInputElement).value)" @keydown.enter.prevent="!invalid && (!required || startDay) && commit(startDay, endDay)" />
+                  <label class="min-w-0 flex-1 text-xs text-muted">{{ $t(range ? 'ui.calendar.startDate' : 'ui.calendar.date') }}
+                    <input v-model="startDay" class="sk-input mt-1 tabular-nums" :placeholder="$t('ui.calendar.format')" maxlength="10" @input="typed(($event.target as HTMLInputElement).value)" @keydown.enter.prevent="!invalid && (!required || startDay) && commit(startDay, endDay)" />
                   </label>
-                  <label v-if="range" class="min-w-0 flex-1 text-xs text-muted">End date
-                    <input v-model="endDay" class="sk-input mt-1 tabular-nums" placeholder="YYYY-MM-DD" maxlength="10" @input="typed(($event.target as HTMLInputElement).value)" @keydown.enter.prevent="!invalid && commit(startDay, endDay)" />
+                  <label v-if="range" class="min-w-0 flex-1 text-xs text-muted">{{ $t("ui.calendar.endDate") }}
+                    <input v-model="endDay" class="sk-input mt-1 tabular-nums" :placeholder="$t('ui.calendar.format')" maxlength="10" @input="typed(($event.target as HTMLInputElement).value)" @keydown.enter.prevent="!invalid && commit(startDay, endDay)" />
                   </label>
-                  <Button v-else size="sm" variant="secondary" :disabled="!selectable(today)" @click="commit(today)">Today</Button>
+                  <Button v-else size="sm" variant="secondary" :disabled="!selectable(today)" @click="commit(today)">{{ $t("ui.calendar.today") }}</Button>
                 </div>
                 <p v-if="invalid" role="alert" class="mt-2 text-xs text-danger">{{ invalid }}</p>
               </div>
             </div>
             <footer class="sticky bottom-0 flex items-center gap-2 border-t border-line bg-raised p-3">
-              <Button v-if="!required" size="sm" variant="ghost" @click="commit('')">Clear</Button>
+              <Button v-if="!required" size="sm" variant="ghost" @click="commit('')">{{ $t("ui.clear") }}</Button>
               <span class="flex-1" />
-              <Button size="sm" variant="secondary" @click="open = false">Cancel</Button>
-              <Button size="sm" variant="primary" :disabled="!!invalid || (required && !startDay)" @click="commit(startDay, endDay)">Apply</Button>
+              <Button size="sm" variant="secondary" @click="open = false">{{ $t("ui.cancel") }}</Button>
+              <Button size="sm" variant="primary" :disabled="!!invalid || (required && !startDay)" @click="commit(startDay, endDay)">{{ $t("ui.apply") }}</Button>
             </footer>
           </Popover.Content>
         </Popover.Positioner>

@@ -7,8 +7,8 @@ export default defineEventHandler(async (event) => {
   const removed = await withPasskeysLocked(me.id, async (tx) => {
     const passkeys = await tx.passkey.findMany({ where: { userId: me.id }, select: { id: true, name: true } });
     const passkey = passkeys.find((p) => p.id === id);
-    if (!passkey) notFound("That passkey");
-    if (passkeys.length === 1 && !otherWay) throw createError({ statusCode: 409, statusMessage: "This is your only way to sign in. Add another passkey before you remove it." });
+    if (!passkey) throw sayError(404, "missing.passkey");
+    if (passkeys.length === 1 && !otherWay) throw sayError(409, "passkeys.onlyWay");
     await tx.passkey.delete({ where: { id } });
     return passkey;
   });

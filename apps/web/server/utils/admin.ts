@@ -1,4 +1,5 @@
 import { isPermission } from "@flawtrail/core";
+import { SOURCE, text } from "@flawtrail/i18n";
 import type { SessionUser } from "./auth";
 
 export const PASSWORD_MIN = 10;
@@ -62,13 +63,14 @@ export async function assertAdminRemains(change: { userId?: string; active?: boo
   if (!admins.length) throw createError({ statusCode: 409, statusMessage: "Someone must still be able to manage people. Give another person that permission first." });
 }
 
-export function sessionRow(s: { id: string; method: string; ip: string | null; userAgent: string | null; authenticatedAt: Date; lastSeenAt: Date }, currentId: string | null) {
-  return { id: s.id, method: s.method, ip: s.ip ?? "", device: describeAgent(s.userAgent), signedInAt: s.authenticatedAt.toISOString(), lastSeenAt: s.lastSeenAt.toISOString(), current: s.id === currentId };
+export function sessionRow(s: { id: string; method: string; ip: string | null; userAgent: string | null; authenticatedAt: Date; lastSeenAt: Date }, currentId: string | null, language: string) {
+  return { id: s.id, method: s.method, ip: s.ip ?? "", device: describeAgent(s.userAgent, language), signedInAt: s.authenticatedAt.toISOString(), lastSeenAt: s.lastSeenAt.toISOString(), current: s.id === currentId };
 }
 
-export function describeAgent(ua: string | null): string {
-  if (!ua) return "Unknown device";
-  const browser = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "Browser";
+/** "Chrome on Windows". What is kept, such as the audit log, has it in English. */
+export function describeAgent(ua: string | null, language: string = SOURCE): string {
+  if (!ua) return text(language, "account.sessions.unknownDevice");
+  const browser = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : text(language, "account.sessions.browser");
   const os = /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? (/(iPhone|iPad)/.test(ua) ? "iOS" : "macOS") : /Android/.test(ua) ? "Android" : /Linux/.test(ua) ? "Linux" : "";
-  return os ? `${browser} on ${os}` : browser;
+  return os ? text(language, "account.sessions.on", { browser, system: os }) : browser;
 }

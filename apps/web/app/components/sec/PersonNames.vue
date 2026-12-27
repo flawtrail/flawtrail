@@ -7,7 +7,7 @@ const all = computed(() => props.people.map((p) => p.name).join(", "));
 <template>
   <span v-if="people.length" class="inline-flex max-w-full min-w-0 items-center gap-1.5" :title="people.length > 1 ? all : undefined">
     <PersonName :person="people[0]" :size="size ?? 18" />
-    <span v-if="people.length > 1" class="shrink-0 text-xs text-muted" :aria-label="`and ${people.length - 1} more`">+{{ people.length - 1 }}</span>
+    <span v-if="people.length > 1" class="shrink-0 text-xs text-muted" :aria-label="$t('app.person.andMore', { count: people.length - 1 })">+{{ people.length - 1 }}</span>
   </span>
   <span v-else class="text-faint">—</span>
 </template>

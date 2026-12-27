@@ -1,8 +1,14 @@
+import { hasTexts, type TextKey, type Values } from "@flawtrail/i18n";
 import { toast } from "@flawtrail/ui";
 
-/** The message an API error carries, for showing to people. */
-export function errorMessage(e: unknown, fallback = "Something went wrong. Try again."): string {
-  const err = e as { data?: { statusMessage?: string; message?: string }; statusMessage?: string; message?: string };
+/** The message an API error carries, for showing to people: in their language when the server says which text it is (server/utils/say.ts), and in English until then. */
+export function errorMessage(e: unknown, fallback = $t("app.common.wentWrong")): string {
+  const err = e as { data?: { statusMessage?: string; message?: string; data?: { say?: { key: TextKey; values?: Values } } }; statusMessage?: string; message?: string };
+  const say = err?.data?.data?.say;
+  if (say?.key.startsWith("errors.") && hasTexts(appLanguage(), "errors")) {
+    const said = $t(say.key, say.values);
+    if (said !== say.key) return said;
+  }
   return err?.data?.statusMessage || err?.statusMessage || err?.data?.message || fallback;
 }
 

@@ -28,8 +28,8 @@ watch(open, async (now) => {
 
 <template>
   <Popover v-model:open="open" content-class="w-[22rem] p-0" :auto-focus="false">
-    <Button v-if="icon" variant="ghost" size="xs" square icon="id-card" class="shrink-0" :aria-label="`Who is in ${group.name}`" v-bind="$attrs" />
-    <button v-else type="button" :class="['group/person min-w-0 max-w-full cursor-pointer rounded-sm text-left outline-offset-2', !$slots.default && 'inline-flex']" :title="`Who is in ${group.name}`" v-bind="$attrs">
+    <Button v-if="icon" variant="ghost" size="xs" square icon="id-card" class="shrink-0" :aria-label="$t('app.person.whoIsIn', { name: group.name })" v-bind="$attrs" />
+    <button v-else type="button" :class="['group/person min-w-0 max-w-full cursor-pointer rounded-sm text-left outline-offset-2', !$slots.default && 'inline-flex']" :title="$t('app.person.whoIsIn', { name: group.name })" v-bind="$attrs">
       <slot><PersonName :person="{ ...group, kind: 'group' }" :size="size" class="group-hover/person:underline" /></slot>
     </button>
     <template #content>
@@ -37,7 +37,7 @@ watch(open, async (now) => {
         <PersonAvatar :person="{ name: group.name, kind: 'group' }" :size="36" />
         <div class="min-w-0 flex-1">
           <p class="text-sm font-semibold text-ink [overflow-wrap:anywhere]">{{ group.name }}</p>
-          <p class="text-xs text-muted">{{ card ? `Group with ${plural(card.members.length, "person", "people")}` : "Group" }}</p>
+          <p class="text-xs text-muted">{{ card ? $t("app.person.groupWith", { count: card.members.length }) : $t("app.person.group") }}</p>
           <p v-if="card?.customer" class="text-xs text-muted [overflow-wrap:anywhere]">{{ card.customer.name }}</p>
         </div>
         <Spinner v-if="!card && !problem" :size="14" class="mt-1" />
@@ -53,7 +53,7 @@ watch(open, async (now) => {
             </NuxtLink>
           </li>
         </ul>
-        <p v-else class="border-t border-line px-4 py-3 text-xs text-muted">Nobody you work with is in it.</p>
+        <p v-else class="border-t border-line px-4 py-3 text-xs text-muted">{{ $t("app.person.nobodyInGroup") }}</p>
         <CardSystems :systems="card.systems" @open="open = false" />
       </template>
     </template>

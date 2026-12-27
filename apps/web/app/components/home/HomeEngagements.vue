@@ -6,16 +6,16 @@ defineProps<{ data: WidgetOf<"engagements"> }>();
 const id = useId();
 
 function testWindow(e: { startDate: string | null; endDate: string | null }) {
-  if (!e.startDate && !e.endDate) return "not scheduled";
-  return `${e.startDate ? formatDate(e.startDate) : "?"} – ${e.endDate ? formatDate(e.endDate) : "?"}`;
+  if (!e.startDate && !e.endDate) return $t("home.engagements.notScheduled");
+  return e.startDate && e.endDate ? formatDates(e.startDate, e.endDate) : `${e.startDate ? formatDate(e.startDate) : "?"} – ${e.endDate ? formatDate(e.endDate) : "?"}`;
 }
 </script>
 
 <template>
   <section class="sk-card overflow-hidden" :aria-labelledby="id">
     <div class="flex items-center justify-between gap-2 px-4 py-4 sm:px-5">
-      <h2 :id="id" class="sk-card-title">{{ data.everyone ? "Open engagements" : "Your engagements" }}</h2>
-      <NuxtLink to="/engagements" class="sk-action">View all <Icon name="arrow-right" :size="14" /></NuxtLink>
+      <h2 :id="id" class="sk-card-title">{{ data.everyone ? $t("home.engagements.open") : $t("home.widgets.engagements.label") }}</h2>
+      <NuxtLink to="/engagements" class="sk-action">{{ $t("app.common.viewAll") }} <Icon name="arrow-right" :size="14" /></NuxtLink>
     </div>
     <ul v-if="data.items.length">
       <li v-for="e in data.items" :key="e.id" class="border-t border-line">
@@ -30,17 +30,17 @@ function testWindow(e: { startDate: string | null; endDate: string | null }) {
           <EngagementStatusBadge :status="e.status" size="xs" />
           <span class="col-span-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted @[38.5rem]/widget:col-span-1">
             <SeverityBar :counts="e.findings.severity" :bar="false" />
-            <span v-if="e.findings.triage">{{ e.findings.triage }} in triage</span>
-            <span v-if="e.findings.inReview">{{ e.findings.inReview }} in review</span>
+            <span v-if="e.findings.triage">{{ $t("home.engagements.inTriage", { count: e.findings.triage }) }}</span>
+            <span v-if="e.findings.inReview">{{ $t("home.engagements.inReview", { count: e.findings.inReview }) }}</span>
           </span>
         </NuxtLink>
       </li>
       <li v-if="data.more" class="border-t border-line">
-        <NuxtLink :to="data.everyone ? '/engagements' : '/engagements?mine=1'" class="block px-4 py-3 text-sm font-medium text-accent hover:bg-hover sm:px-5">{{ data.more }} more</NuxtLink>
+        <NuxtLink :to="data.everyone ? '/engagements' : '/engagements?mine=1'" class="block px-4 py-3 text-sm font-medium text-accent hover:bg-hover sm:px-5">{{ $t("app.common.more", { count: data.more }) }}</NuxtLink>
       </li>
     </ul>
-    <EmptyState v-else compact icon="layers" title="You're not on an open engagement" description="When you're added to a team, the engagement shows up here.">
-      <LinkButton to="/engagements" size="sm" variant="secondary">Browse engagements</LinkButton>
+    <EmptyState v-else compact icon="layers" :title="$t('home.engagements.none')" :description="$t('home.engagements.noneAbout')">
+      <LinkButton to="/engagements" size="sm" variant="secondary">{{ $t("home.engagements.browse") }}</LinkButton>
     </EmptyState>
   </section>
 </template>

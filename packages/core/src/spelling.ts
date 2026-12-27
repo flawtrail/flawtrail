@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { languageSchema } from "./document";
 
 // What the editor and the server exchange when text is checked for spelling
 // and grammar. The checker itself is a LanguageTool server the operator runs.
@@ -8,7 +9,7 @@ export const SPELLING_MAX_CHARS = 20_000;
 
 export const spellingRequestSchema = z.object({
   text: z.string().min(1).max(SPELLING_MAX_CHARS),
-  language: z.enum(["en", "nb"]),
+  language: languageSchema,
 });
 
 export const SPELLING_KINDS = ["spelling", "grammar", "style"] as const;

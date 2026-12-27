@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { NARRATIVE_FIELDS, OWASP_TOP10_2021, OWASP_API_TOP10_2023, SEVERITIES, SEVERITY_META, cweName, scoreCvss, type DocNode, type NarrativeField, type Severity } from "@flawtrail/core";
+import { languageName } from "@flawtrail/i18n";
 import { isMac } from "@flawtrail/ui";
 import { onKeyStroke, useEventListener } from "@vueuse/core";
 import type { Editor } from "@tiptap/core";
@@ -18,7 +19,7 @@ interface TemplateDetail {
   cweName: string;
   owasp: string;
   tags: string[];
-  language: "en" | "nb";
+  language: string;
   archived: boolean;
   updatedAt: string;
   createdAt: string;
@@ -37,6 +38,7 @@ const [{ data, error }] = await Promise.all([useFetch<TemplateDetail>(`/api/find
 if (error.value) throw createError({ statusCode: error.value.statusCode ?? 404, statusMessage: error.value.statusMessage ?? "That template doesn't exist.", fatal: true });
 useHead({ title: () => `${data.value?.title ?? "Template"} · Finding templates` });
 
+const { options: languageOptions } = await useLanguages();
 const { can } = useMe();
 const canEdit = computed(() => can("library.manage"));
 
@@ -49,7 +51,7 @@ interface Form {
   cwe: string;
   owasp: string;
   tags: string;
-  language: "en" | "nb";
+  language: string;
   references: string[];
 }
 function toForm(t: TemplateDetail): Form {
@@ -281,7 +283,7 @@ const mobilePanel = ref<"content" | "classification">("content");
           <div v-if="data!.owasp" class="sk-fact"><dt>OWASP</dt><dd class="sk-fact-text text-sm text-ink-2">{{ owaspOptions.find((o) => o.value === data!.owasp)?.label ?? data!.owasp }}</dd></div>
           <div class="sk-fact"><dt>Category</dt><dd class="sk-fact-text text-sm text-ink-2">{{ data!.category || "None" }}</dd></div>
           <div v-if="data!.tags.length" class="sk-fact"><dt>Tags</dt><dd class="sk-fact-list"><FindingListField :values="data!.tags" variant="chips" /></dd></div>
-          <div class="sk-fact"><dt>Language</dt><dd class="sk-fact-text text-sm text-ink-2">{{ data!.language === "nb" ? "Norwegian" : "English" }}</dd></div>
+          <div class="sk-fact"><dt>Language</dt><dd class="sk-fact-text text-sm text-ink-2">{{ languageName(data!.language) }}</dd></div>
           <div v-if="data!.references.length" class="sk-fact"><dt>References</dt><dd class="sk-fact-list"><FindingListField :values="data!.references" variant="links" /></dd></div>
         </dl>
         <fieldset v-else class="flex min-w-0 flex-col gap-5 p-4 sm:px-5 sm:py-6">
@@ -323,14 +325,7 @@ const mobilePanel = ref<"content" | "classification">("content");
           <TextField v-model="form.category" label="Category" placeholder="e.g. Access control" :error="form.category.trim() ? null : 'Choose a category.'" help="Groups the library. Testers browse by it." />
           <TextField v-model="form.tags" label="Tags" placeholder="headers, tls" help="Comma separated. Searchable." />
           <Field label="Language" help="Used for spelling and hyphenation.">
-            <Segmented
-              v-model="form.language"
-              size="xs"
-              :options="[
-                { label: 'English', value: 'en' },
-                { label: 'Norsk', value: 'nb' },
-              ]"
-            />
+            <Select v-model="form.language" :options="languageOptions('reports', data!.language)" aria-label="Language" />
           </Field>
 
           <div class="border-t border-line" />

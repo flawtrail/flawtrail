@@ -7,7 +7,7 @@ defineProps<{ people: { as: string; name: string; role: string; says: string }[]
 </script>
 
 <template>
-  <SignInFrame title="Choose who to be" description="Each of them sees something else. There is nothing to sign up for.">
+  <SignInFrame :title="$t('signin.demo.title')" :description="$t('signin.demo.about')">
     <form method="post" action="/api/demo/enter" class="mt-6 grid gap-2">
       <input type="hidden" name="next" :value="next" />
       <button
@@ -27,6 +27,6 @@ defineProps<{ people: { as: string; name: string; role: string; says: string }[]
       </button>
     </form>
     <ErrorText v-if="error" class="mt-3">{{ error }}</ErrorText>
-    <p class="mt-5 text-sm text-muted">Everyone shares this demo, and it starts over every night. Don't write anything real in it.</p>
+    <p class="mt-5 text-sm text-muted">{{ $t("signin.demo.shared") }}</p>
   </SignInFrame>
 </template>

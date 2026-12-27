@@ -37,7 +37,7 @@ withDefaults(
           <DueDate v-if="meta === 'due'" :due-at="f.dueAt" :status="f.status" />
           <span v-else-if="meta === 'released' && f.releasedAt" class="text-xs whitespace-nowrap text-muted">{{ timeAgo(f.releasedAt) }}</span>
           <span v-else-if="meta === 'risk' && f.riskUntil" :class="['text-xs whitespace-nowrap', daysFrom(f.riskUntil) <= 14 ? 'font-medium text-warning' : 'text-muted']">
-            Ends {{ formatDate(f.riskUntil, { day: "numeric", month: "short" }) }}
+            {{ $t("home.risks.ends", { date: formatDate(f.riskUntil, { day: "numeric", month: "short" }) }) }}
           </span>
           <FindingStateBadge v-else-if="meta === 'state'" :state="f.state" size="xs" />
           <RemediationBadge v-else-if="meta === 'status' && f.status" :status="f.status" />

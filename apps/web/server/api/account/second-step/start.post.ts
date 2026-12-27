@@ -7,7 +7,7 @@ export default defineEventHandler(async (event) => {
   const me = await requireUser(event);
   const { password } = await readValid(event, body);
   const user = await prisma.user.findUniqueOrThrow({ where: { id: me.id }, select: { passwordHash: true } });
-  if (!(await confirmsWithPassword(user))) throw createError({ statusCode: 409, statusMessage: "A second step is for signing in with a password, and you don't use one." });
+  if (!(await confirmsWithPassword(user))) throw sayError(409, "secondStep.noPassword");
   await confirmIdentity(event, me, password);
   return startSecondStep(event, me);
 });

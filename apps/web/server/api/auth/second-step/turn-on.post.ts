@@ -5,7 +5,7 @@ const body = z.object({ code: z.string().trim().max(20) });
 // Finish the set-up that start.post.ts began, and with it the sign-in.
 export default defineEventHandler(async (event) => {
   const who = await unfinishedSignIn(event);
-  if (who?.waitsFor !== "setup") throw createError({ statusCode: 401, statusMessage: "That took too long. Sign in again." });
+  if (who?.waitsFor !== "setup") throw sayError(401, "secondStep.tooLate");
   const { code } = await readValid(event, body);
   const { recoveryCodes, signedOut } = await turnOnSecondStep(event, who.id, code);
   await revokeUserSessions(who.id);

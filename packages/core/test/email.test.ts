@@ -1,5 +1,15 @@
+import { addTexts } from "@flawtrail/i18n";
 import { describe, expect, it } from "vitest";
+import english from "../../../locales/en/emails.json";
+import words from "../../../locales/en/terms.json";
+import norwegian from "../../../locales/nb/emails.json";
+import ord from "../../../locales/nb/terms.json";
 import { ALL_PERMISSIONS, BUILTIN_ROLES, EMAIL_KIND_KEYS, composeEmail, composeTestEmail, emailKindsFor, emailLine, type EmailItem, type EmailLook } from "../src";
+
+addTexts("en", "emails", english);
+addTexts("en", "terms", words);
+addTexts("nb", "emails", norwegian);
+addTexts("nb", "terms", ord);
 
 const look: EmailLook = { app: "Reports", organisation: "Nordlys Energi", origin: "https://reports.nordlys.example", accent: "#6046d8" };
 const item = (over: Partial<EmailItem> = {}): EmailItem => ({ kind: "released", place: "Payments", path: "/findings/f1", allPath: "/findings?system=s1", ...over });
@@ -50,6 +60,16 @@ describe("an email", () => {
     expect(text).toContain("- and 3 more");
     expect(html).toContain('href="https://reports.nordlys.example/findings/1"');
     expect(visible(html)).toContain("PT-26-001-F1 · Critical");
+  });
+
+  it("is in the language of whoever gets it", () => {
+    const mail = composeEmail([item({ finding: { ref: "PT-26-001-F1", title: "SQL injection", severity: "critical", note: "" } }), item({ kind: "deadline", late: true, path: "/findings/f2" })], look, "nb");
+    expect(mail.subject).toBe("1 nytt funn å rette, 1 frist er gått ut");
+    expect(mail.html).toContain('<html lang="nb"');
+    expect(mail.text).toContain("- SQL injection (PT-26-001-F1 · Kritisk)");
+    expect(mail.text).toContain("«Nye funn å rette» og «Frister» er slått på for kontoen din");
+    // One that nobody has translated is in English.
+    expect(composeTestEmail(look, "de").subject).toBe(composeTestEmail(look).subject);
   });
 
   it("shows a hostile title as text, on one line, and turns nothing in it into a link", () => {

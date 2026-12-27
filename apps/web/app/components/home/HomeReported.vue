@@ -34,7 +34,7 @@ defineProps<{ items: Reported[]; more?: number; empty: string }>();
         <SeverityBadge :severity="i.severity" />
       </NuxtLink>
     </li>
-    <li v-if="more" class="border-t border-line px-5 py-3 text-sm text-muted">{{ more }} more</li>
+    <li v-if="more" class="border-t border-line px-5 py-3 text-sm text-muted">{{ $t("app.common.more", { count: more }) }}</li>
   </ul>
   <p v-else class="border-t border-line p-5 text-sm text-muted">{{ empty }}</p>
 </template>

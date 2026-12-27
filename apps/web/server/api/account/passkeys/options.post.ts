@@ -11,7 +11,7 @@ export default defineEventHandler(async (event) => {
   const { password } = await readValid(event, body);
   await confirmIdentity(event, me, password);
   const existing = await prisma.passkey.findMany({ where: { userId: me.id }, select: { credentialId: true, transports: true } });
-  if (existing.length >= PASSKEYS_MAX) throw createError({ statusCode: 409, statusMessage: `You can have ${PASSKEYS_MAX} passkeys. Remove one first.` });
+  if (existing.length >= PASSKEYS_MAX) throw sayError(409, "passkeys.tooMany", { max: PASSKEYS_MAX });
   const options = await generateRegistrationOptions({
     rpName: useRuntimeConfig(event).public.appName,
     rpID: site.rpId,

@@ -64,3 +64,6 @@ export const EngFilterChip = show(
     systems: [{ value: "PAY", label: "Payments API" }, { value: "PORTAL", label: "Customer portal" }],
   }),
 );
+
+/** A text from the language files with a link in it. Where the link stands is up to the text, so each language can have it where it belongs. */
+export const TextParts = show(`<p class="text-sm text-ink-2"><TextParts text="account.away.turnOffAgain"><template #link="{ text }"><NuxtLink to="/settings" class="text-accent underline underline-offset-2">{{ text }}</NuxtLink></template></TextParts></p>`);

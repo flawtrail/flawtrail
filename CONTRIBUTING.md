@@ -1,7 +1,8 @@
 # Contributing
 
-Thank you for helping. Bug reports, fixes, documentation, translations of report
-labels and plugins are all welcome.
+Thank you for helping. Bug reports, fixes, documentation, translations and plugins
+are all welcome. [Translating Flawtrail](docs/TRANSLATING.md) says how to add a
+language or put a word right.
 
 Found a security hole? Please follow [SECURITY.md](SECURITY.md) instead of
 opening an issue.
@@ -99,6 +100,11 @@ the next one. Say in the changelog what someone updating has to know.
 Write for someone who has never seen Flawtrail: short sentences, the words people
 use, no exclamation marks. Say what happens, and in an error what to do next.
 Comments explain why. The code says what.
+
+Texts are in `locales/en`, not in the code: `$t("home.queue.empty")` in the app, `sayError`
+in the API. After a change there, run `pnpm i18n:sync`, which tells the other languages, and
+`pnpm i18n:check`. You don't have to translate anything. Files whose texts are still in the
+code are in `apps/web/texts-left.txt`; a new one can't be added.
 
 ## Licence of what you send
 

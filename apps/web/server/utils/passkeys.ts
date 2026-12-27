@@ -58,11 +58,11 @@ export async function availablePasskeySite(event: H3Event): Promise<PasskeySite 
 }
 
 export async function requirePasskeySite(event: H3Event): Promise<PasskeySite> {
-  if (!(await orgSettings()).passkeyLogin) throw createError({ statusCode: 403, statusMessage: "Passkeys are turned off. Sign in another way." });
+  if (!(await orgSettings()).passkeyLogin) throw sayError(403, "passkeys.off");
   const site = currentPasskeySite(event);
   if (!site) {
     console.error("[passkeys] Passkeys are off: set NUXT_PUBLIC_ORIGIN to the app's public https:// address (a host name, not an IP address).");
-    throw createError({ statusCode: 503, statusMessage: "Passkeys aren't set up. An administrator must set NUXT_PUBLIC_ORIGIN to the app's public https address." });
+    throw sayError(503, "passkeys.notSetUp");
   }
   return site;
 }

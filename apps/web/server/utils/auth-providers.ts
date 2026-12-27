@@ -108,7 +108,7 @@ export interface RemoteIdentity {
  */
 export async function completeExternalSignIn(event: H3Event, p: ResolvedProvider, remote: RemoteIdentity): Promise<void> {
   // Without it everyone from there would be the same person.
-  if (!remote.sub) throw createError({ statusCode: 502, statusMessage: "The sign-in service didn't say who you are. Tell your administrator." });
+  if (!remote.sub) throw sayError(502, "signIn.nobody");
   const email = remote.email?.toLowerCase() ?? null;
   // Microsoft's are unique in all of Microsoft.
   const key = identityKey(p, remote.sub);
@@ -119,7 +119,7 @@ export async function completeExternalSignIn(event: H3Event, p: ResolvedProvider
     const byEmail = await prisma.user.findUnique({ where: { email }, include: { identities: true } });
     if (byEmail) {
       if (byEmail.identities.some((i) => i.provider === key.provider && i.issuer === key.issuer)) {
-        throw createError({ statusCode: 403, statusMessage: "This account is already linked to a different sign-in. Ask an administrator." });
+        throw sayError(403, "signIn.linkedElsewhere");
       }
       user = byEmail;
     }
@@ -129,13 +129,13 @@ export async function completeExternalSignIn(event: H3Event, p: ResolvedProvider
     const domain = email?.slice(email.lastIndexOf("@") + 1) ?? "";
     const domainOk = !p.allowedDomains.length || p.allowedDomains.includes(domain);
     if (!p.autoProvision || !email || !remote.emailVerified || !domainOk) {
-      throw createError({ statusCode: 403, statusMessage: "There's no account for you yet. Ask an administrator to invite you." });
+      throw sayError(403, "signIn.noAccount");
     }
     const role = (await prisma.role.findUnique({ where: { key: p.defaultRoleKey } })) ?? (await prisma.role.findUniqueOrThrow({ where: { key: "viewer" } }));
     user = await prisma.user.create({ data: { email, name: remote.name || email.split("@")[0]!, roleId: role.id } });
     await recordActivity(event, { actor: null, action: "created_user", entityType: "user", entityId: user.id, metadata: { via: p.id } });
   }
-  if (!user.isActive) throw createError({ statusCode: 403, statusMessage: "This account is deactivated. Ask an administrator to turn it back on." });
+  if (!user.isActive) throw sayError(403, "signIn.deactivated");
 
   const seen = remote.groups ? { groups: remote.groups as object[], groupsAt: new Date() } : {};
   await prisma.oAuthIdentity.upsert({
@@ -198,7 +198,7 @@ function takeNext(event: H3Event): string {
 
 export const oauthDone = (event: H3Event) => sendRedirect(event, takeNext(event));
 
-export async function oauthFailure(event: H3Event, message: string) {
+export async function oauthFailure(event: H3Event, e: unknown) {
   const next = takeNext(event);
-  return backTo(event, "/login", { statusMessage: message }, next === "/" ? {} : { next }, 302);
+  return backTo(event, "/login", e, next === "/" ? {} : { next }, 302);
 }

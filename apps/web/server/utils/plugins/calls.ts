@@ -1,7 +1,8 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { H3Event } from "h3";
-import { AWAY_KEPT_DAYS, AWAY_KIND_KEYS, AWAY_MAX, AWAY_NAME_MAX, NARRATIVE_KEYS, awayProblem, docToMarkdown, findingRef, isPlannerRole, isSeverity, isTesterRole, joinAway, markdownToDoc, type DocNode, type Severity } from "@flawtrail/core";
+import { AWAY_KEPT_DAYS, AWAY_KIND_KEYS, AWAY_MAX, AWAY_NAME_MAX, NARRATIVE_KEYS, awayProblem, docToMarkdown, findingRef, isPlannerRole, isSeverity, isTesterRole, joinAway, languageSchema, markdownToDoc, type DocNode, type Severity } from "@flawtrail/core";
 import { ImportError, issueFingerprint, issuesToImport } from "@flawtrail/core/imports";
+import { SOURCE, text as textIn } from "@flawtrail/i18n";
 import { OutboundError, queuePluginSchedules, requestOutbound, type Engagement, type Finding, type Prisma } from "@flawtrail/db";
 import { hostAllowed, isPluginMethod, isSecret, inboxInput, missingPermissions, refusedAt, secretHosts, triageInput, type AwayRecord, type EngagementDetail, type EngagementSummary, type EvidenceItem, type FindingDetail, type FindingSummary, type InboxReport, type PersonRecord, type PluginMethod, type SystemRecord, type TeamMember, type ToolInput, type ToolLevel, type ToolRequest } from "@flawtrail/plugin-kit";
 import { z } from "zod";
@@ -316,7 +317,7 @@ const CALLS: Record<PluginMethod, { input: z.ZodType; work: (s: CallScope, args:
         given.map((p) => {
           const away = p.away.map(({ startDate, endDate, ...a }) => ({ ...a, start: startDate, end: endDate }));
           const problem = away.map(awayProblem).find(Boolean);
-          if (problem) throw new Refusal("invalid", problem);
+          if (problem) throw new Refusal("invalid", textIn(SOURCE, `errors.away.${problem}`));
           return [p.email, joinAway(away).filter((a) => a.end >= oldest)] as const;
         }),
       );
@@ -516,7 +517,7 @@ const CALLS: Record<PluginMethod, { input: z.ZodType; work: (s: CallScope, args:
             cwe: z.string().regex(/^(CWE-)?\d{0,6}$/i, "Use a CWE number like 639.").default(""),
             references: z.array(webLink).max(50).default([]),
             tags: z.array(text(40)).max(30).default([]),
-            language: z.enum(["en", "nb"]).default("en"),
+            language: languageSchema.refine((l) => reportLanguages().includes(l), "Reports can't be in this language.").default("en"),
             ...(Object.fromEntries(NARRATIVE_KEYS.map((k) => [k, z.string().max(60_000).default("")])) as Record<(typeof NARRATIVE_KEYS)[number], z.ZodDefault<z.ZodString>>),
           }),
         )

@@ -10,11 +10,9 @@ import { ASKED_VALUE, STANDARD_THEME_CODE } from "./theme-packages";
 // Drawings carry their colours and a size as attributes, not in the stylesheet:
 // a Word file gets them as pictures.
 
-/** A text of the theme's own in the report's language. */
-const say = (en: string, nb: string) => `lang === 'nb' ? '${nb}' : '${en}'`;
 
 /** Who belongs outside the first wall, and behind each of the three. */
-const ROOMS = `[${say("Anybody", "Alle")}, ${say("Users", "Brukere")}, ${say("Administrators", "Administratorer")}, ${say("Nobody", "Ingen")}]`;
+const ROOMS = `[t('perimeter.rooms.anybody'), t('perimeter.rooms.users'), t('perimeter.rooms.admins'), t('perimeter.rooms.nobody')]`;
 /** The wall a finding opens: 0 to anybody, 1 to those with an account, 2 to those with special rights. -1 without a CVSS vector. */
 const wallOf = (f: string) => `(${f}.cvss ? ['/PR:N', '/PR:L', '/PR:H'].findIndex((r) => ${f}.cvss.vector.includes(r)) : -1)`;
 const fixed = (f: string) => `(${f}.status === 'resolved' || (${f}.retest && ${f}.retest.result === 'passed'))`;
@@ -61,7 +59,7 @@ const plan = `<!-- The plan. Doors on the way in stand on the left, where the wa
   <template v-for="placed in [[0, 1, 2].map((w) => props.findings.filter((f) => ${wallOf("f")} === w))]">
     <template v-for="ways in [placed.map((list, w) => list.filter((f) => steps.includes(f.ref)).slice(0, 3).map((f, i) => ({ ref: f.ref, wall: w, number: f.number, severity: f.severity, x: ${js(WAY_DOORS)}[w][i].x, y: ${js(WAY_DOORS)}[w][i].y, turn: 270 })))]"><template v-for="way in [ways[0].concat(ways[1], ways[2])]">
       <template v-for="others in [placed.map((list, w) => list.filter((f) => !way.some((d) => d.ref === f.ref)).slice(0, ${js(DOORS.map((d) => d.length))}[w]).map((f, i) => ({ ref: f.ref, wall: w, number: f.number, severity: f.severity, x: ${js(DOORS)}[w][i].x, y: ${js(DOORS)}[w][i].y, turn: ${js(DOORS)}[w][i].turn })))]"><template v-for="rest in [others[0].concat(others[1], others[2])]">
-        <svg class="pe-plan" viewBox="0 0 2100 1500" width="400" height="286" role="img" :aria-label="${say("A floor plan with the findings as open doors", "En plantegning med funnene som åpne dører")}">
+        <svg class="pe-plan" viewBox="0 0 2100 1500" width="400" height="286" role="img" :aria-label="t('perimeter.plan')">
           <rect width="2100" height="1500" fill="var(--d-accent)" />
 ${WALLS.map(({ x, y, w, h }, i) => `          <rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#ffffff" fill-opacity="${[0.55, 0.6, 1][i]}" stroke="none" />\n          <rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="var(--d-primary)" stroke-width="30" />`).join("\n")}
           <template v-for="rooms in [${ROOMS}]">
@@ -93,12 +91,12 @@ ${[[140, 305, 53], [WALLS[0]!.x + 45, 305, 53], [WALLS[1]!.x + 45, 475, 53], [WA
           </template>
         </svg>
         <p class="pe-plan-note">
-          <theme-say en="The words say who belongs where." nb="Ordene sier hvem som hører til hvor." />
-          <template v-if="props.findings.length">{{ " " }}<theme-say en="A number is a finding: a door left open to those outside it." nb="Et tall er et funn: en dør som sto åpen for dem utenfor." /></template>
-          <template v-if="way.length">{{ " " }}<theme-say en="The line is the way we got in." nb="Streken er veien vi kom inn." /></template>
+          {{ t("perimeter.words") }}
+          <template v-if="props.findings.length">{{ " " }}{{ t("perimeter.doors") }}</template>
+          <template v-if="way.length">{{ " " }}{{ t("perimeter.way") }}</template>
           <template v-for="unrated in [props.findings.filter((f) => ${wallOf("f")} < 0)]">
-            <template v-if="unrated.length">{{ " " }}<theme-say :en="(unrated.length === 1 ? unrated[0].ref + ' has' : unrated.length + ' findings have') + ' no CVSS score, and so no door here.'" :nb="(unrated.length === 1 ? unrated[0].ref : unrated.length + ' funn') + ' har ingen CVSS-score, og derfor ingen dør her.'" /></template>
-            <template v-for="more in [props.findings.length - unrated.length - way.length - rest.length]"><template v-if="more">{{ " " }}<theme-say :en="'There are ' + more + ' more doors than fit on the plan.'" :nb="'Det er ' + more + (more === 1 ? ' dør' : ' dører') + ' til, som ikke får plass her.'" /></template></template>
+            <template v-if="unrated.length">{{ " " }}{{ unrated.length === 1 ? t("perimeter.oneUnrated", { ref: unrated[0].ref }) : t("perimeter.unrated", { count: unrated.length }) }}</template>
+            <template v-for="more in [props.findings.length - unrated.length - way.length - rest.length]"><template v-if="more">{{ " " }}{{ t("perimeter.more", { count: more }) }}</template></template>
           </template>
         </p>
       </template></template>
@@ -134,7 +132,7 @@ const cover = `<report-page kind="cover" class="pe-cover">
 `;
 
 /** How many there are of each severity, as a sentence. */
-const counts = `<template v-for="parts in [['critical', 'high', 'medium', 'low', 'info'].map((level) => ({ level: level, n: count(findings, (f) => f.severity === level) })).filter((x) => x.n)]">{{ findings.length }} {{ findings.length === 1 && lang !== "nb" ? "finding" : lower(t("findings")) }}: <template v-for="(x, i) in parts">{{ i ? (i === parts.length - 1 ? (lang === "nb" ? " og " : " and ") : ", ") : "" }}{{ x.n }} {{ lang === "nb" ? { critical: x.n > 1 ? "kritiske" : "kritisk", high: x.n > 1 ? "høye" : "høyt", medium: "middels", low: x.n > 1 ? "lave" : "lavt", info: "til informasjon" }[x.level] : lower(t(x.level)) }}</template>.</template>\n`;
+const counts = `<template v-for="parts in [['critical', 'high', 'medium', 'low', 'info'].map((level) => ({ level: level, n: count(findings, (f) => f.severity === level) })).filter((x) => x.n)]">{{ t("countFindings", { count: findings.length }) }}: <template v-for="(x, i) in parts">{{ i ? (i === parts.length - 1 ? " " + t("and") + " " : ", ") : "" }}{{ t("perimeter.counted." + x.level, { count: x.n }) }}</template>.</template>\n`;
 
 // 170 mm of corridor: a door for every step, and what lies behind the last.
 const corridor = `<template v-for="steps in [props.path.steps.slice(0, 4)]">
@@ -164,24 +162,24 @@ const corridor = `<template v-for="steps in [props.path.steps.slice(0, 4)]">
         <li v-for="step in steps">{{ step.title }}</li>
         <li><strong>{{ props.path.outcome }}</strong></li>
       </ol>
-      <p v-if="props.path.steps.length > 4"><theme-say en="The first four steps. The others are under the attack paths." nb="De fire første stegene. Resten står under angrepsveiene." /></p>
+      <p v-if="props.path.steps.length > 4">{{ t("perimeter.firstSteps") }}</p>
     </section>
   </template>
 </template>
 `;
 
 const brief = `<div class="sk-page-body pe-brief">
-  <h1 class="pe-title"><theme-say v-if="report.attackPaths.length" en="How we got in" nb="Slik kom vi inn" /><theme-say v-else en="What we found" nb="Dette fant vi" /></h1>
+  <h1 class="pe-title"><template v-if="report.attackPaths.length">{{ t("perimeter.howWeGotIn") }}</template><template v-else>{{ t("perimeter.whatWeFound") }}</template></h1>
   <p class="pe-lead"><theme-counts /></p>
   <theme-corridor v-for="p in report.attackPaths.slice(0, 2)" :path="p" />
-  <h2 class="pe-sub"><theme-say v-if="findings.length === 1" en="What to fix" nb="Dette må rettes" /><theme-say v-else-if="report.attackPaths.length" en="Close these doors first" nb="Lukk disse dørene først" /><theme-say v-else en="Fix these first" nb="Rett disse først" /></h2>
+  <h2 class="pe-sub"><template v-if="findings.length === 1">{{ t("perimeter.fixOne") }}</template><template v-else-if="report.attackPaths.length">{{ t("perimeter.closeFirst") }}</template><template v-else>{{ t("perimeter.fixFirst") }}</template></h2>
   <table class="pe-first">
     <colgroup><col style="width: 8%" /><col style="width: 62%" /><col style="width: 18%" /><col style="width: 12%" /></colgroup>
     <tbody>
       <tr v-for="f in findings.slice(0, report.attackPaths.length > 1 ? 3 : report.attackPaths.length ? 5 : 8)">
         <td class="pe-first-n"><theme-number :finding="f" /></td>
         <td class="pe-first-title"><div><strong>{{ f.title }}</strong></div><div v-if="f.cvss" class="pe-quiet"><theme-who :vector="f.cvss.vector" /></div></td>
-        <td><div>{{ f.severityLabel }}</div><div v-if="report.sla[f.severity]" class="pe-quiet"><theme-say :en="'within ' + report.sla[f.severity] + ' days'" :nb="'innen ' + report.sla[f.severity] + ' dager'" /></div></td>
+        <td><div>{{ f.severityLabel }}</div><div v-if="report.sla[f.severity]" class="pe-quiet">{{ t("perimeter.within", { count: report.sla[f.severity] }) }}</div></td>
         <td class="pe-first-page"><template v-for="e in toc.filter((e) => e.title.startsWith(f.ref + ' ')).slice(0, 1)">{{ lower(t("page")) }} <span :data-for="e.id"></span></template></td>
       </tr>
     </tbody>
@@ -189,7 +187,7 @@ const brief = `<div class="sk-page-body pe-brief">
   <dl class="pe-people">
     <div v-if="report.engagement.startDate"><dt>{{ t("testPeriod") }}</dt><dd>{{ formatDate(report.engagement.startDate) }}<template v-if="report.engagement.endDate">{{ " – " }}{{ formatDate(report.engagement.endDate) }}</template></dd></div>
     <div v-if="report.team.length"><dt>{{ t("team") }}</dt><dd>{{ report.team.slice(0, 5).map((x) => x.name).join(", ") }}</dd></div>
-    <div v-if="s.statementEmail"><dt><theme-say en="Questions" nb="Spørsmål" /></dt><dd>{{ s.statementEmail }}</dd></div>
+    <div v-if="s.statementEmail"><dt>{{ t("perimeter.questions") }}</dt><dd>{{ s.statementEmail }}</dd></div>
   </dl>
 </div>
 `;
@@ -206,12 +204,12 @@ const has = (...values: string[]) => `[${values.map((v) => `'/${v}'`).join(", ")
 const who = `<!-- Who can use a finding, from its CVSS vector. -->
 <template v-for="wall in [['/PR:N', '/PR:L', '/PR:H'].findIndex((r) => props.vector.includes(r))]">
   <template v-if="wall >= 0">
-    <template v-for="where in [['/AV:N', '/AV:A', '/AV:L', '/AV:P'].findIndex((r) => props.vector.includes(r))]">{{ (lang === "nb" ? ["Alle", "Alle med en konto", "Bare noen med særskilte rettigheter"] : ["Anybody", "Anybody with an account", "Only somebody with special rights"])[wall] }} {{ (lang === "nb" ? ["kan gjøre dette over nettverket", "på samme nettverk kan gjøre dette", "på selve maskinen kan gjøre dette", "med maskinen i hendene kan gjøre dette"] : ["can do this over the network", "on the same network can do this", "on the machine itself can do this", "with the machine in their hands can do this"])[where] }}.</template>
+    <template v-for="where in [['/AV:N', '/AV:A', '/AV:L', '/AV:P'].findIndex((r) => props.vector.includes(r))]">{{ where < 0 ? "" : t("perimeter.can." + ["network", "adjacent", "local", "physical"][where] + "." + ["anybody", "users", "admins"][wall]) }}</template>
     <template v-for="victim in [${has("UI:R", "UI:P", "UI:A")}]">
       <template v-for="luck in [${has("AC:H", "AT:P")}]">
-        <template v-if="victim && luck">{{ " " }}<theme-say en="It takes a victim who plays along, and the right conditions." nb="Det krever et offer som spiller med, og de rette forholdene." /></template>
-        <template v-else-if="victim">{{ " " }}<theme-say en="It takes a victim who plays along." nb="Det krever et offer som spiller med." /></template>
-        <template v-else-if="luck">{{ " " }}<theme-say en="It takes the right conditions." nb="Det krever de rette forholdene." /></template>
+        <template v-if="victim && luck">{{ " " }}{{ t("perimeter.takesBoth") }}</template>
+        <template v-else-if="victim">{{ " " }}{{ t("perimeter.takesVictim") }}</template>
+        <template v-else-if="luck">{{ " " }}{{ t("perimeter.takesLuck") }}</template>
       </template>
     </template>
   </template>
@@ -290,12 +288,18 @@ const finding = `<div class="pe-finding" :data-sev="finding.severity">
 const statement = `<!-- Can be taken out of the report and shown to others: it says what was tested, not what was found where. -->
 <div class="pe-statement-page">
   <strong class="pe-statement-from"><img v-if="tokens.identity.logo" :src="tokens.identity.logo" alt="" class="pe-logo" /><template v-else>{{ tokens.identity.companyName }}</template></strong>
-  <h1>{{ s.statementTitle || (${say("Statement about a security test", "Erklæring om en sikkerhetstest")}) }}</h1>
+  <h1>{{ s.statementTitle || t('perimeter.statement.title') }}</h1>
   <template v-for="customer in [doc.customer || report.engagement.customer]">
-    <p class="pe-statement-what">{{ tokens.identity.companyName || (${say("We", "Vi")}) }} {{ ${say("tested", "testet")} }} <strong>{{ report.systems.length ? report.systems.slice(0, 3).map((x) => x.name).join(", ") : doc.title }}</strong><template v-if="customer">{{ " for " }}<strong>{{ customer }}</strong></template><template v-if="report.engagement.startDate && report.engagement.endDate">{{ ${say(" from ", " fra ")} }}{{ formatDate(report.engagement.startDate) }} {{ ${say("to", "til")} }} {{ formatDate(report.engagement.endDate) }}</template>.</p>
+    <p class="pe-statement-what"><template v-for="(part, i) in t('perimeter.statement.tested' + (customer ? 'For' : '') + (report.engagement.startDate && report.engagement.endDate ? 'When' : ''), {
+      who: tokens.identity.companyName || t('perimeter.statement.we'),
+      what: report.systems.length ? report.systems.slice(0, 3).map((x) => x.name).join(', ') : doc.title,
+      customer: customer || '',
+      from: formatDate(report.engagement.startDate),
+      to: formatDate(report.engagement.endDate),
+    }).split('<strong>')"><template v-if="i"><strong>{{ part.split("</strong>")[0] }}</strong>{{ part.split("</strong>")[1] }}</template><template v-else>{{ part }}</template></template></p>
   </template>
   <table v-if="findings.length">
-    <thead><tr><th>{{ t("severity") }}</th><th>{{ ${say("Found", "Funnet")} }}</th><th v-if="findings.some((f) => ${fixed("f")})">{{ ${say("Fixed and tested again", "Rettet og testet på nytt")} }}</th></tr></thead>
+    <thead><tr><th>{{ t("severity") }}</th><th>{{ t('perimeter.statement.found') }}</th><th v-if="findings.some((f) => ${fixed("f")})">{{ t('perimeter.statement.fixed') }}</th></tr></thead>
     <tbody>
       <tr v-for="level in ['critical', 'high', 'medium', 'low', 'info']">
         <td>{{ t(level) }}</td>
@@ -304,8 +308,8 @@ const statement = `<!-- Can be taken out of the report and shown to others: it s
       </tr>
     </tbody>
   </table>
-  <p v-else><theme-say en="The test found nothing to report." nb="Testen ga ingen funn." /></p>
-  <p class="pe-statement-limits">{{ s.statementText || (${say("This page may be shown to others. It says what was tested and when, and how it stood on the date below. No test can promise that a system is without flaws.", "Denne siden kan vises til andre. Den sier hva som ble testet og når, og hvordan det sto til på datoen under. Ingen test kan love at et system er uten feil.")}) }}</p>
+  <p v-else>{{ t("perimeter.statement.nothing") }}</p>
+  <p class="pe-statement-limits">{{ s.statementText || t('perimeter.statement.limits') }}</p>
   <div class="pe-sign">
     <div class="pe-sign-line">
       <strong>{{ report.engagement.lead || doc.author }}</strong>
@@ -344,7 +348,6 @@ export const PERIMETER_THEME_CODE: ThemeCode = {
 `,
     cover,
     plan,
-    say: `{{ lang === "nb" ? props.nb : props.en }}\n`,
     brief,
     counts,
     corridor,

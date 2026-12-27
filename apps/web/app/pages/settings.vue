@@ -9,32 +9,32 @@ const { me, can } = useMe();
 const { manage: managesCustomers } = useCustomers();
 const { count: pluginUpdates, label: pluginUpdatesLabel } = usePluginUpdates();
 
-const sections: { to: string; label: string; icon: string; need?: Permission; when?: () => boolean; group: string }[] = [
-  { to: "/settings", label: "Organisation and SLAs", icon: "building-2", need: "settings.manage", group: "Organisation" },
-  { to: "/settings/appearance", label: "Appearance", icon: "paintbrush", need: "settings.manage", group: "Organisation" },
-  { to: "/settings/themes", label: "Report themes", icon: "palette", need: "themes.manage", group: "Organisation" },
-  { to: "/settings/ai", label: "AI assistant", icon: "sparkles", need: "settings.manage", group: "Organisation" },
-  { to: "/settings/email", label: "Email", icon: "mail", need: "settings.manage", group: "Organisation" },
-  { to: "/settings/webhooks", label: "Webhooks", icon: "webhook", need: "settings.manage", group: "Organisation" },
-  { to: "/settings/plugins", label: "Plugins", icon: "blocks", need: "plugins.manage", group: "Organisation" },
-  { to: "/settings/backups", label: "Backups", icon: "archive", need: "settings.manage", group: "Organisation" },
-  { to: "/settings/status", label: "Status", icon: "heart-pulse", need: "settings.manage", group: "Organisation" },
-  { to: "/settings/people", label: "People", icon: "users", need: "users.manage", group: "Access" },
-  { to: "/settings/groups", label: "Groups", icon: "users-round", need: "users.manage", group: "Access" },
-  { to: "/settings/vendors", label: "Consultancies", icon: "handshake", need: "users.manage", group: "Access" },
+const sections: { to: string; label: string; icon: string; need?: Permission; when?: () => boolean; group: "organisation" | "access" | "you" }[] = [
+  { to: "/settings", label: $t("settings.menu.organisationPage"), icon: "building-2", need: "settings.manage", group: "organisation" },
+  { to: "/settings/appearance", label: $t("app.menu.appearance"), icon: "paintbrush", need: "settings.manage", group: "organisation" },
+  { to: "/settings/themes", label: $t("settings.menu.themes"), icon: "palette", need: "themes.manage", group: "organisation" },
+  { to: "/settings/ai", label: $t("settings.menu.ai"), icon: "sparkles", need: "settings.manage", group: "organisation" },
+  { to: "/settings/email", label: $t("settings.menu.email"), icon: "mail", need: "settings.manage", group: "organisation" },
+  { to: "/settings/webhooks", label: $t("settings.menu.webhooks"), icon: "webhook", need: "settings.manage", group: "organisation" },
+  { to: "/settings/plugins", label: $t("app.menu.plugins"), icon: "blocks", need: "plugins.manage", group: "organisation" },
+  { to: "/settings/backups", label: $t("settings.menu.backups"), icon: "archive", need: "settings.manage", group: "organisation" },
+  { to: "/settings/status", label: $t("settings.menu.status"), icon: "heart-pulse", need: "settings.manage", group: "organisation" },
+  { to: "/settings/people", label: $t("settings.menu.people"), icon: "users", need: "users.manage", group: "access" },
+  { to: "/settings/groups", label: $t("settings.menu.groups"), icon: "users-round", need: "users.manage", group: "access" },
+  { to: "/settings/vendors", label: $t("settings.menu.vendors"), icon: "handshake", need: "users.manage", group: "access" },
   // Its own page, in the menu once there is one. This is the way in before that.
-  { to: "/customers", label: "Customers", icon: "building-2", when: () => managesCustomers.value, group: "Access" },
-  { to: "/settings/agents", label: "Agents and tokens", icon: "bot", need: "agents.manage", group: "Access" },
-  { to: "/settings/api-reference", label: "API reference", icon: "book-open", need: "agents.manage", group: "Access" },
-  { to: "/settings/roles", label: "Roles", icon: "shield", need: "users.manage", group: "Access" },
-  { to: "/settings/sign-in", label: "Sign-in", icon: "key-round", need: "settings.manage", group: "Access" },
+  { to: "/customers", label: $t("app.menu.customers"), icon: "building-2", when: () => managesCustomers.value, group: "access" },
+  { to: "/settings/agents", label: $t("settings.menu.agents"), icon: "bot", need: "agents.manage", group: "access" },
+  { to: "/settings/api-reference", label: $t("settings.menu.apiReference"), icon: "book-open", need: "agents.manage", group: "access" },
+  { to: "/settings/roles", label: $t("settings.menu.roles"), icon: "shield", need: "users.manage", group: "access" },
+  { to: "/settings/sign-in", label: $t("settings.menu.signIn"), icon: "key-round", need: "settings.manage", group: "access" },
   // Nobody has an account of their own in a demo.
-  { to: "/settings/account", label: "Your account", icon: "user-round", when: () => !me.value?.demo, group: "You" },
-  { to: "/settings/notifications", label: "Notifications", icon: "bell", when: () => !me.value?.demo, group: "You" },
-  { to: "/settings/display", label: "Display", icon: "monitor", group: "You" },
+  { to: "/settings/account", label: $t("settings.menu.account"), icon: "user-round", when: () => !me.value?.demo, group: "you" },
+  { to: "/settings/notifications", label: $t("settings.menu.notifications"), icon: "bell", when: () => !me.value?.demo, group: "you" },
+  { to: "/settings/display", label: $t("settings.menu.display"), icon: "monitor", group: "you" },
 ];
 const visible = computed(() => sections.filter((s) => (!s.need || can(s.need)) && (!s.when || s.when())).map((s) => (s.to === "/settings/plugins" ? { ...s, count: pluginUpdates.value, countLabel: pluginUpdatesLabel.value } : s)));
-const groups = computed(() => [...new Set(visible.value.map((s) => s.group))].map((g) => ({ label: g, items: visible.value.filter((s) => s.group === g) })));
+const groups = computed(() => [...new Set(visible.value.map((s) => s.group))].map((g) => ({ label: $t(`settings.menu.${g}`), items: visible.value.filter((s) => s.group === g) })));
 const isActive = (to: string) => (to === "/settings" ? route.path === "/settings" : route.path.startsWith(to));
 
 // /settings for someone who can't manage the organisation: go to the first page they can open.
@@ -48,8 +48,8 @@ const fullBleed = computed(() => !!route.meta.fullBleed);
 <template>
   <NuxtPage v-if="fullBleed" />
   <div v-else class="flex h-full min-h-0">
-    <nav class="sk-scroll hidden w-[13rem] shrink-0 overflow-y-auto border-r border-line bg-panel px-2 py-6 md:block xl:w-[15rem] xl:px-3" aria-label="Settings">
-      <p class="mb-4 px-2.5 font-display text-lg font-bold tracking-tight text-ink">Settings</p>
+    <nav :lang="route.meta.inEnglish ? appLanguage() : undefined" class="sk-scroll hidden w-[13rem] shrink-0 overflow-y-auto border-r border-line bg-panel px-2 py-6 md:block xl:w-[15rem] xl:px-3" :aria-label="$t('app.menu.settings')">
+      <p class="mb-4 px-2.5 font-display text-lg font-bold tracking-tight text-ink">{{ $t("app.menu.settings") }}</p>
       <UpdateNotice class="mb-5" />
       <div v-for="g in groups" :key="g.label" class="mb-5">
         <p class="mb-1.5 px-2.5 text-2xs font-semibold tracking-wider text-muted uppercase">{{ g.label }}</p>
@@ -62,7 +62,7 @@ const fullBleed = computed(() => !!route.meta.fullBleed);
       <div class="grid gap-2 border-b border-line px-4 py-2 sm:px-6 md:hidden">
         <Select
           :model-value="visible.find((s) => isActive(s.to))?.to ?? ''"
-          :options="visible.map((s) => ({ label: 'count' in s && s.count ? `${s.label} (${plural(s.count, 'update')})` : s.label, value: s.to }))"
+          :options="visible.map((s) => ({ label: 'count' in s && s.count ? $t('settings.menu.withUpdates', { page: s.label, count: s.count }) : s.label, value: s.to }))"
           size="sm"
           @update:model-value="(v?: string | null) => v && navigateTo(v)"
         />

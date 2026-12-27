@@ -289,7 +289,7 @@ export interface Flawtrail {
   };
   readonly templates: {
     add(
-      templates: { title: string; category?: string; severity?: Severity; cvss?: string; cwe?: string; description?: string; impact?: string; steps?: string; recommendation?: string; references?: string[]; tags?: string[]; language?: "en" | "nb" }[],
+      templates: { title: string; category?: string; severity?: Severity; cvss?: string; cwe?: string; description?: string; impact?: string; steps?: string; recommendation?: string; references?: string[]; tags?: string[]; language?: string }[],
     ): Promise<{ created: number; skipped: number }>;
   };
 

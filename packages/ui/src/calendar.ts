@@ -1,3 +1,5 @@
+import { $t } from "@flawtrail/i18n/say";
+
 // Date-only values use UTC arithmetic. A calendar day always stays the same
 // day when moving through daylight-saving transitions or across time zones.
 export const iso = (d: Date) => d.toISOString().slice(0, 10);
@@ -31,11 +33,11 @@ export function quickRanges(today: string) {
   const first = today.slice(0, 7) + "-01";
   const yesterday = addDays(today, -1);
   return [
-    { label: "Today", start: today, end: today },
-    { label: "Yesterday", start: yesterday, end: yesterday },
-    { label: "Last 7 days", start: addDays(today, -6), end: today },
-    { label: "Last 30 days", start: addDays(today, -29), end: today },
-    { label: "This month", start: first, end: today },
-    { label: "Last month", start: addMonths(first, -1), end: addDays(first, -1) },
+    { label: $t("ui.calendar.today"), start: today, end: today },
+    { label: $t("ui.calendar.yesterday"), start: yesterday, end: yesterday },
+    { label: $t("ui.calendar.lastDays", { count: 7 }), start: addDays(today, -6), end: today },
+    { label: $t("ui.calendar.lastDays", { count: 30 }), start: addDays(today, -29), end: today },
+    { label: $t("ui.calendar.thisMonth"), start: first, end: today },
+    { label: $t("ui.calendar.lastMonth"), start: addMonths(first, -1), end: addDays(first, -1) },
   ];
 }

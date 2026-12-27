@@ -1,6 +1,7 @@
 import { hostname } from "node:os";
 import { randomUUID } from "node:crypto";
-import { CHECK_EVERY_MS } from "@flawtrail/core";
+import { CHECK_EVERY_MS, reportText } from "@flawtrail/core";
+import { loadTexts } from "@flawtrail/i18n/files";
 import { backupPlan, getPrisma, latestBackups, pruneChecks, queueDeadlines, queueEmailJobs, queuePluginEvents, queuePluginSchedules, queueWebhooks, printSubject, recordCheck, s3Settings, demoOn, demoResetAt, signToken, tidyEmails, tidyPlugins, tidyWordFiles, storeAsset, tidyAway, type Job } from "@flawtrail/db";
 import { startOverWhenDue } from "@flawtrail/db/demo";
 import { startTelemetry, stopTelemetry, telemetryWanted, timed, watch } from "@flawtrail/telemetry";
@@ -29,6 +30,7 @@ const HEARTBEAT_MS = 15_000;
 const STALE_MS = 75_000;
 const ORIGIN = (process.env.RENDER_ORIGIN || "http://localhost:3000").replace(/\/+$/, "");
 
+loadTexts();
 const prisma = getPrisma();
 let stopping = false;
 const running = new Set<Job>();
@@ -56,7 +58,7 @@ async function runReport(job: Job, kind: "pdf" | "docx") {
   if (p.letter) q.set("letter", "1");
   const t0 = Date.now();
   const { file, ...made } = kind === "pdf" ? await renderPdf(`${ORIGIN}/print/${encodeURIComponent(e.id)}?${q}`, ORIGIN) : await renderDocx(ORIGIN, e.id, q);
-  const name = `${[e.code, e.title].filter(Boolean).join(" ").replace(/[\\/:*?"<>|]+/g, "-").slice(0, 120) || "report"}${p.letter ? (e.language === "nb" ? " brev" : " letter") : p.version ? ` v${p.version}` : ""}.${kind}`;
+  const name = `${[e.code, e.title].filter(Boolean).join(" ").replace(/[\\/:*?"<>|]+/g, "-").slice(0, 120) || "report"}${p.letter ? ` ${reportText(e.language, "letter.fileName")}` : p.version ? ` v${p.version}` : ""}.${kind}`;
   const asset = await storeAsset(file, { kind, originalName: name, userId: job.createdById });
   if (p.attach && p.version) {
     await prisma.reportVersion.updateMany({ where: { engagementId: e.id, number: p.version }, data: { pdfAssetId: asset.id } });

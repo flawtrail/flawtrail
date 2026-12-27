@@ -5,8 +5,8 @@ const informational = computed(() => props.data.some((m) => m.info));
 </script>
 
 <template>
-  <section class="sk-card p-5" aria-label="Findings per month">
-    <StackedColumns title="Findings per month" :data="foundColumns(data, 'month')" :series="SEV_SERIES" :height="200" />
-    <p v-if="informational" class="mt-2 text-xs text-muted">Informational findings are in the table view but not drawn.</p>
+  <section class="sk-card p-5" :aria-label="$t('home.widgets.months.label')">
+    <StackedColumns :title="$t('home.widgets.months.label')" :data="foundColumns(data, 'month')" :series="sevSeries()" :height="200" />
+    <p v-if="informational" class="mt-2 text-xs text-muted">{{ $t("home.months.informational") }}</p>
   </section>
 </template>

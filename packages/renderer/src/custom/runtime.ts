@@ -3,7 +3,7 @@
 // components render through the same pipeline as the built-ins — in the
 // editor, the print preview and the PDF.
 import { defineComponent, h, markRaw, type Component, type PropType, type VNode, type VNodeChild } from "vue";
-import { DOC_LABELS, resolveProps, type DocLabelKey } from "@flawtrail/core";
+import { resolveProps, textForTheme } from "@flawtrail/core";
 import type { ComponentDef, DrawProps, RenderContext } from "../context";
 import { camelize, type EngineTag, type PAttr, type PBind, type PNode, type Program, type TemplateError } from "./compile";
 import type { Expr } from "./expr";
@@ -306,7 +306,7 @@ export function templateEnv(ctx: RenderContext, budget?: Budget): EvalEnv {
     // multiply the node / step limits.
     budget: budget ?? markRaw(new Budget()),
     lang: ctx.lang,
-    t: (k, f) => (Object.prototype.hasOwnProperty.call(DOC_LABELS, k) ? ctx.t(k as DocLabelKey) : (f ?? k)),
+    t: (key, values) => textForTheme(ctx.lang, key, values),
   };
 }
 

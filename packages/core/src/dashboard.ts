@@ -28,12 +28,11 @@ const team = (r: DashboardReader) => !r.outside && may(r, "findings.write", "fin
 const fixer = (r: DashboardReader) => may(r, "remediation.manage");
 const numbers = (r: DashboardReader) => may(r, "insights.view");
 
-export const WIDGET_GROUPS = { work: "Your work", findings: "Findings", planning: "Planning", more: "More", plugins: "From plugins" } as const;
+export const WIDGET_GROUPS = ["work", "findings", "planning", "more", "plugins"] as const;
+export type WidgetGroup = (typeof WIDGET_GROUPS)[number];
 
 export interface Widget {
-  group: keyof typeof WIDGET_GROUPS;
-  label: string;
-  about: string;
+  group: WidgetGroup;
   icon: string;
   /** Where it goes when it is added. */
   column: Column;
@@ -42,32 +41,33 @@ export interface Widget {
   for: (r: DashboardReader) => boolean;
 }
 
+// What they are called is in locales/en/home.json, under widgets.
 const all = {
-  queue: { group: "work", label: "Waiting for you", about: "Findings to check or change, retests, triage and the inbox.", icon: "list-checks", column: "main", for: team },
-  agents: { group: "work", label: "Reported by agents", about: "What AI agents and scanners sent in, waiting for a person.", icon: "bot", column: "main", for: (r) => !r.outside && may(r, "findings.write", "inbox.triage") },
-  inbox: { group: "work", label: "Shared inbox", about: "Reports that have no engagement yet.", icon: "inbox", column: "main", for: (r) => !r.outside && may(r, "inbox.triage") },
-  retests: { group: "work", label: "Retests waiting", about: "Fixes to try again, the longest wait first.", icon: "repeat", column: "main", for: (r) => !r.outside && may(r, "retests.perform") },
-  numbers: { group: "work", label: "Your findings in numbers", about: "Open, overdue, due soon, and accepted for a while.", icon: "hash", column: "main", for: fixer },
-  deadlines: { group: "work", label: "Your findings by deadline", about: "What is yours to fix, the next deadline first.", icon: "alarm-clock", column: "main", for: fixer },
-  released: { group: "work", label: "Released to you", about: "Findings you got in the last 14 days.", icon: "send", column: "main", quiet: true, for: fixer },
-  expiring: { group: "work", label: "Risk acceptances ending", about: "Yours that end within 30 days.", icon: "hourglass", column: "main", quiet: true, for: fixer },
-  systems: { group: "work", label: "Your systems", about: "What is open on each system you own.", icon: "server", column: "side", quiet: true, for: fixer },
+  queue: { group: "work", icon: "list-checks", column: "main", for: team },
+  agents: { group: "work", icon: "bot", column: "main", for: (r) => !r.outside && may(r, "findings.write", "inbox.triage") },
+  inbox: { group: "work", icon: "inbox", column: "main", for: (r) => !r.outside && may(r, "inbox.triage") },
+  retests: { group: "work", icon: "repeat", column: "main", for: (r) => !r.outside && may(r, "retests.perform") },
+  numbers: { group: "work", icon: "hash", column: "main", for: fixer },
+  deadlines: { group: "work", icon: "alarm-clock", column: "main", for: fixer },
+  released: { group: "work", icon: "send", column: "main", quiet: true, for: fixer },
+  expiring: { group: "work", icon: "hourglass", column: "main", quiet: true, for: fixer },
+  systems: { group: "work", icon: "server", column: "side", quiet: true, for: fixer },
 
-  posture: { group: "findings", label: "Open findings", about: "By severity, and how many are overdue.", icon: "chart-pie", column: "side", for: numbers },
-  due: { group: "findings", label: "Overdue and due soon", about: "Past the deadline, or due within 14 days, on every system you see.", icon: "calendar-clock", column: "main", for: numbers },
-  months: { group: "findings", label: "Findings per month", about: "Released in the last 12 months, by severity.", icon: "chart-column", column: "main", for: numbers },
-  fixes: { group: "findings", label: "Time to fix", about: "How long fixes take, beside the deadline of each severity.", icon: "timer", column: "main", for: numbers },
-  worst: { group: "findings", label: "Systems with the most open findings", about: "The eight with the most, and how serious they are.", icon: "chart-bar", column: "main", for: numbers },
-  risks: { group: "findings", label: "Accepted risks", about: "How many there are, and which end within 90 days.", icon: "shield-check", column: "main", for: numbers },
+  posture: { group: "findings", icon: "chart-pie", column: "side", for: numbers },
+  due: { group: "findings", icon: "calendar-clock", column: "main", for: numbers },
+  months: { group: "findings", icon: "chart-column", column: "main", for: numbers },
+  fixes: { group: "findings", icon: "timer", column: "main", for: numbers },
+  worst: { group: "findings", icon: "chart-bar", column: "main", for: numbers },
+  risks: { group: "findings", icon: "shield-check", column: "main", for: numbers },
 
-  engagements: { group: "planning", label: "Your engagements", about: "The open ones you're on, or all of them when you're on none.", icon: "layers", column: "main", for: team },
-  weeks: { group: "planning", label: "Coming weeks", about: "Which engagements run in the next six weeks.", icon: "calendar-days", column: "main", for: (r) => !r.outside && (team(r) || may(r, "engagements.view_all")) },
-  workload: { group: "planning", label: "Team workload", about: "How much of the next four weeks each tester is booked.", icon: "users", column: "side", for: (r) => !r.outside && may(r, "engagements.manage") },
-  away: { group: "planning", label: "Who is away", about: "Holidays, conferences and training in the next 30 days.", icon: "sun", column: "side", for: (r) => r.away && !r.outside && may(r, "engagements.view_all", "engagements.manage") },
-  reports: { group: "planning", label: "Latest reports", about: "The reports delivered last.", icon: "file-check-2", column: "side", for: () => true },
+  engagements: { group: "planning", icon: "layers", column: "main", for: team },
+  weeks: { group: "planning", icon: "calendar-days", column: "main", for: (r) => !r.outside && (team(r) || may(r, "engagements.view_all")) },
+  workload: { group: "planning", icon: "users", column: "side", for: (r) => !r.outside && may(r, "engagements.manage") },
+  away: { group: "planning", icon: "sun", column: "side", for: (r) => r.away && !r.outside && may(r, "engagements.view_all", "engagements.manage") },
+  reports: { group: "planning", icon: "file-check-2", column: "side", for: () => true },
 
-  activity: { group: "more", label: "Latest activity", about: "What others did where you work.", icon: "activity", column: "side", for: () => true },
-  note: { group: "more", label: "Note", about: "A place to write. Only you can read it.", icon: "notebook-pen", column: "side", for: (r) => !r.demo },
+  activity: { group: "more", icon: "activity", column: "side", for: () => true },
+  note: { group: "more", icon: "notebook-pen", column: "side", for: (r) => !r.demo },
 } satisfies Record<string, Widget>;
 
 /** Flawtrail's own widgets. */

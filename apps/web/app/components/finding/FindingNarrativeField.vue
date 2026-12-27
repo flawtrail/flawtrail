@@ -25,7 +25,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ focus: [field: string]; showThreads: [field: string] }>();
 
-const lang = computed(() => (props.lang === "nb" ? "nb" : "en"));
+const { me } = useMe();
 const editorFor = async () => {
   const { FlawtrailEditor } = await import("~/live/editor");
   return FlawtrailEditor;
@@ -37,7 +37,7 @@ const canType = computed(() => !!props.editable && live.value && props.provider!
 
 const { data: ws } = useWorkspace();
 const registry = useComponentRegistry();
-const ctx = computed(() => createRenderContext({ components: registry.value, fieldDefs: (ws.value?.fields ?? []) as never, mode: "preview", meta: { language: lang.value }, assetUrl: findingAssetUrl }));
+const ctx = computed(() => createRenderContext({ components: registry.value, fieldDefs: (ws.value?.fields ?? []) as never, mode: "preview", meta: { language: props.lang }, assetUrl: findingAssetUrl }));
 const isEmpty = computed(() => !docPlainText(props.doc).trim() && !JSON.stringify(props.doc ?? {}).includes('"figure"'));
 
 const editor = shallowRef<Editor | null>(null);
@@ -49,7 +49,7 @@ function onReady(e: Editor) {
 // ── Writing assistant ───────────────────────────────────────────────
 const DRAFT: Partial<Record<string, AiAction>> = { impact: "draft_impact", recommendation: "draft_recommendation" };
 const draftAction = computed(() => DRAFT[props.field.key] ?? null);
-const selectionActions = computed<AiAction[]>(() => ["improve", "shorten", "plain", "grammar", lang.value === "nb" ? "translate_en" : "translate_nb"]);
+const selectionActions = computed(() => (["improve", "shorten", "plain", "grammar", "translate"] as const).flatMap((k) => aiChoices(k, props.lang, me.value?.reportLanguages)));
 const menuOpen = ref(false);
 
 type Phase = "idle" | "ask" | "running" | "done" | "error";
@@ -70,7 +70,7 @@ const menu = computed<MenuEntry[]>(() => {
     items.push({ separator: true });
   }
   items.push({ group: "With the selected text" });
-  for (const k of selectionActions.value) items.push({ label: AI_ACTIONS[k].label, icon: AI_ACTIONS[k].icon, onSelect: () => void run(k) });
+  for (const c of selectionActions.value) items.push({ label: c.label, icon: c.icon, onSelect: () => void run(c.action, c.to) });
   items.push({ label: "Ask AI…", icon: "sparkles", shortcut: "Mod+J", onSelect: openAsk });
   return items;
 });
@@ -87,7 +87,9 @@ function openAi() {
   openAsk();
 }
 
-async function run(a: AiAction) {
+/** For `translate`: the language to translate to. */
+const to = ref<string>();
+async function run(a: AiAction, into?: string) {
   const ed = editor.value;
   if (!ed || !props.ai) return;
   const { selectionMarkdown, surroundingText } = await import("~/live/editor");
@@ -100,6 +102,7 @@ async function run(a: AiAction) {
   abort?.abort();
   abort = new AbortController();
   action.value = a;
+  to.value = into;
   range.value = scoped ? { from: 0, to: ed.state.doc.content.size, text: docPlainText(ed.getJSON() as DocNode).trim() } : sel;
   output.value = "";
   error.value = "";
@@ -115,7 +118,8 @@ async function run(a: AiAction) {
         text: scoped ? "" : sel.text,
         instruction: instruction.value,
         context: props.ai.sendsContext && !scoped ? surroundingText(ed, sel.from, sel.to) : "",
-        language: lang.value,
+        language: props.lang,
+        to: into,
       }),
     });
     if (!res.ok || !res.body) {
@@ -213,7 +217,7 @@ defineExpose({ editor, openAi, focus: () => editor.value?.commands.focus("end") 
       :user="{ name: provider.user.name, color: provider.user.color }"
       :editable="canType"
       :numbered="false"
-      :lang="lang"
+      :lang="props.lang"
       :placeholder="field.placeholder"
       :label="field.label"
       :trailing-node="false"
@@ -238,7 +242,7 @@ defineExpose({ editor, openAi, focus: () => editor.value?.commands.focus("end") 
       <FindingAiResult
         v-else
         :phase="phase"
-        :label="action === 'custom' ? instruction : action ? AI_ACTIONS[action].label : ''"
+        :label="action === 'custom' ? instruction : action ? aiLabel(action, to) : ''"
         :icon="action ? AI_ACTIONS[action].icon : 'sparkles'"
         :original="range?.text ?? ''"
         :output="output"
@@ -247,7 +251,7 @@ defineExpose({ editor, openAi, focus: () => editor.value?.commands.focus("end") 
         :notice="ai?.notice ?? ''"
         @stop="stop"
         @accept="accept"
-        @retry="action && run(action)"
+        @retry="action && run(action, to)"
         @discard="reset"
       />
     </div>

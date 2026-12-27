@@ -11,7 +11,7 @@ const RECENT_MS = 10 * 60_000;
 export async function confirmPassword(userId: string, passwordHash: string, password: string): Promise<void> {
   const key = `password:${userId}`;
   await throttleKey(key, { limit: 6, windowMs: 10 * 60_000, lockMs: 10 * 60_000 });
-  if (!(await verifyPassword(passwordHash, password))) throw createError({ statusCode: 400, statusMessage: "Your current password isn't right." });
+  if (!(await verifyPassword(passwordHash, password))) throw sayError(400, "confirm.wrongPassword");
   await resetThrottle(key);
 }
 
@@ -23,7 +23,7 @@ async function signedInRecently(event: H3Event): Promise<boolean> {
 /** For people without a password: they must have signed in within the last ten minutes. */
 export async function requireRecentSignIn(event: H3Event): Promise<void> {
   if (!(await signedInRecently(event))) {
-    throw createError({ statusCode: 403, statusMessage: "To confirm it's you, sign out and in again, then do this within 10 minutes." });
+    throw sayError(403, "confirm.signInFirst");
   }
 }
 
@@ -49,7 +49,7 @@ export async function confirmUnlessRecent(event: H3Event, me: SessionUser, passw
   const needs = await askedFor(event, me);
   if (!needs) return;
   // The page may have been open since before the ten minutes were over.
-  if (needs === "password" && !password) throw createError({ statusCode: 403, statusMessage: "Enter your password to confirm it's you.", data: { needs } });
-  if (needs === "sign-in") throw createError({ statusCode: 403, statusMessage: "Sign in again to confirm it's you.", data: { needs } });
+  if (needs === "password" && !password) throw sayError(403, "confirm.password", {}, { needs });
+  if (needs === "sign-in") throw sayError(403, "confirm.signIn", {}, { needs });
   await confirmIdentity(event, me, password);
 }

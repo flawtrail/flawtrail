@@ -1,0 +1,29 @@
+{
+  "name": "@flawtrail/i18n",
+  "version": "0.1.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./browser": "./src/browser.ts",
+    "./check": "./src/check.ts",
+    "./files": "./src/files.ts",
+    "./vite": "./src/vite.ts",
+    "./find": "./src/find.ts",
+    "./say": "./src/say.ts",
+    "./calls": "./src/calls.ts"
+  },
+  "scripts": {
+    "i18n": "node src/cli.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.1",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2",
+    "vue": "^3.5.48"
+  }
+}

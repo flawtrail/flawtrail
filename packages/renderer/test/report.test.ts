@@ -1,9 +1,12 @@
+import { loadTexts } from "@flawtrail/i18n/files";
 import { describe, expect, it } from "vitest";
 import { createSSRApp, h } from "vue";
 import { renderToString } from "vue/server-renderer";
 import { SAMPLE_DOCUMENT, SAMPLE_META, SAMPLE_REPORT_DATA, build, parseThemeTokens, type DocNode, type ReportData } from "@flawtrail/core";
 import { BUILTIN_COMPONENTS, ContinuousDocument, createRenderContext, renderBlocks, themeDataAttrs, themeVars } from "../src/index";
 import { STARTER_EXAMPLES, buildComponentRegistry, buildTemplateScope } from "../src/custom/index";
+
+loadTexts();
 
 function ctxFor(opts: { lang?: "en" | "nb"; report?: ReportData; components?: typeof BUILTIN_COMPONENTS; tokens?: unknown } = {}) {
   return createRenderContext({

@@ -1,0 +1,74 @@
+{
+  "waits": "This waits for you:",
+  "open": "Open {{app}}",
+  "choose": "Choose what you get",
+  "quoted": "“{{name}}”",
+  "becauseOne": "You get this because {{kinds}} is on for your account.",
+  "becauseMany": "You get this because {{kinds}} are on for your account.",
+  "andMore": "{{first}}, and more",
+  "andSecond": "{{first}}, {{second}}",
+  "more_one": "and {{count}} more",
+  "more_other": "and {{count}} more",
+  "late_one": "{{count}} deadline has passed",
+  "late_other": "{{count}} deadlines have passed",
+  "fixBy": "Fix by {{date}}",
+  "wasDue": "Was due {{date}}",
+  "fixed": "Fixed",
+  "notFixed": "Not fixed yet",
+  "kinds": {
+    "released": {
+      "label": "New findings to fix",
+      "heading_one": "{{count}} new finding to fix",
+      "heading_other": "{{count}} new findings to fix"
+    },
+    "assigned": {
+      "label": "Findings given to you to fix",
+      "heading_one": "{{count}} finding is yours to fix",
+      "heading_other": "{{count}} findings are yours to fix"
+    },
+    "deadline": {
+      "label": "Deadlines",
+      "heading_one": "{{count}} deadline within a week",
+      "heading_other": "{{count}} deadlines within a week"
+    },
+    "retest_result": {
+      "label": "Retest results",
+      "heading_one": "{{count}} retest result",
+      "heading_other": "{{count}} retest results"
+    },
+    "retest_request": {
+      "label": "Retests to do",
+      "heading_one": "{{count}} fix to retest",
+      "heading_other": "{{count}} fixes to retest"
+    },
+    "changes": {
+      "label": "Changes to your findings",
+      "heading_one": "{{count}} of your findings needs changes",
+      "heading_other": "{{count}} of your findings need changes"
+    },
+    "review": {
+      "label": "Findings to review",
+      "heading_one": "{{count}} finding to review",
+      "heading_other": "{{count}} findings to review"
+    },
+    "comment": {
+      "label": "Comments",
+      "heading_one": "New comments on {{count}} finding",
+      "heading_other": "New comments on {{count}} findings"
+    },
+    "inbox": {
+      "label": "New reports in the shared inbox",
+      "heading_one": "{{count}} new report in the shared inbox",
+      "heading_other": "{{count}} new reports in the shared inbox"
+    },
+    "backup": {
+      "label": "Backups that fail or miss files",
+      "heading": "Something is wrong with the last backup"
+    }
+  },
+  "test": {
+    "subject": "Email works",
+    "intro": "This is a test. The mail server took it, and the link below should open this installation.",
+    "because": "You get this because you sent a test from the email settings."
+  }
+}

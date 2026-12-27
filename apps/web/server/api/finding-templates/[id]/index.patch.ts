@@ -6,6 +6,7 @@ export default defineEventHandler(async (event) => {
   const before = await prisma.findingTemplate.findUnique({ where: { id } });
   if (!before) notFound("That template");
   const b = await readValid(event, findingTemplatePatchSchema);
+  if (b.language) checkReportLanguage(b.language, before.language);
   const row = await prisma.findingTemplate.update({
     where: { id },
     data: {

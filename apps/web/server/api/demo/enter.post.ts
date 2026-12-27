@@ -8,7 +8,7 @@ const body = z.object({ as: z.enum(DEMO_PEOPLE.map((p) => p.as) as [DemoPerson, 
 // Comes into a demo as one of its people. Everywhere else there is no such page
 // (middleware/03.demo.ts has looked whether this really is a demo).
 export default defineEventHandler(async (event) => {
-  if (!demoOn()) notFound("That page");
+  if (!demoOn()) throw sayError(404, "missing.page");
   const fields = await plainForm(event);
   if (!fields) return enter(event, (await readValid(event, body)).as);
   const next = safePath(fields.next);
@@ -24,7 +24,7 @@ async function enter(event: H3Event, as: DemoPerson) {
   await throttle(event, "demo-enter", { limit: 40, windowMs: 10 * 60_000, lockMs: 5 * 60_000 });
   const { email } = DEMO_PEOPLE.find((p) => p.as === as)!;
   const user = await prisma.user.findUnique({ where: { email }, select: { id: true } });
-  if (!user) notFound("That person");
+  if (!user) throw sayError(404, "missing.person");
   await endUserSession(event);
   await startUserSession(event, user.id, "demo");
   return { ok: true };

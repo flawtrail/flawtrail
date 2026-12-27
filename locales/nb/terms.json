@@ -1,0 +1,247 @@
+{
+  "severity": {
+    "critical": "Kritisk",
+    "high": "Høy",
+    "medium": "Middels",
+    "low": "Lav",
+    "info": "Informativ"
+  },
+  "criticality": {
+    "critical": {
+      "label": "Kritisk",
+      "about": "Et utfall eller innbrudd stanser virksomheten eller setter mennesker i fare."
+    },
+    "high": {
+      "label": "Høy",
+      "about": "Brukes av kunder, eller har sensitive data."
+    },
+    "medium": {
+      "label": "Middels",
+      "about": "Viktig internt, lite eksponert."
+    },
+    "low": {
+      "label": "Lav",
+      "about": "Lite data, lite eksponert."
+    }
+  },
+  "systemKind": {
+    "web_app": "Webapplikasjon",
+    "api": "API",
+    "mobile_app": "Mobilapp",
+    "infrastructure": "Infrastruktur",
+    "saas": "SaaS",
+    "ot": "Industriell styring",
+    "identity": "Identitet",
+    "other": "Annet"
+  },
+  "ownerRole": {
+    "owner": {
+      "label": "Systemeier",
+      "about": "Har ansvaret for systemet og risikoen. Kan akseptere risiko."
+    },
+    "technical": {
+      "label": "Teknisk kontakt",
+      "about": "Retter funn og ber om retest."
+    }
+  },
+  "engagementType": {
+    "web_app": "Webapplikasjon",
+    "api": "API",
+    "mobile_app": "Mobilapp",
+    "external_network": "Ekstern infrastruktur",
+    "internal_network": "Internt nettverk",
+    "cloud": "Skykonfigurasjon",
+    "ot": "Industrielle styringssystemer",
+    "code_review": "Kildekodegjennomgang",
+    "red_team": "Red team",
+    "bug_bounty": "Bug bounty",
+    "retest": "Retest"
+  },
+  "engagementStatus": {
+    "planned": {
+      "label": "Planlagt",
+      "about": "Omfang og datoer er satt. Testingen har ikke startet."
+    },
+    "active": {
+      "label": "Testes",
+      "about": "Testingen er i gang. Agenter kan sende inn funn."
+    },
+    "reporting": {
+      "label": "Rapporteres",
+      "about": "Testingen er ferdig. Funnene kvalitetssikres, og rapporten skrives."
+    },
+    "delivered": {
+      "label": "Levert",
+      "about": "Rapporten er sendt, og eierne har fått funnene."
+    },
+    "closed": {
+      "label": "Avsluttet",
+      "about": "Alle funn er rettet, akseptert eller retestet."
+    },
+    "cancelled": {
+      "label": "Avlyst",
+      "about": "Det ble ikke noe av."
+    }
+  },
+  "memberRole": {
+    "lead": {
+      "label": "Testleder",
+      "about": "Leder oppdraget, skriver sammendraget og leverer rapporten."
+    },
+    "tester": {
+      "label": "Tester",
+      "about": "Tester og skriver funn."
+    },
+    "reviewer": {
+      "label": "Kvalitetssikrer",
+      "about": "Godkjenner funn før de kommer med i rapporten."
+    },
+    "agent": {
+      "label": "Agent",
+      "about": "En AI-agent. Funnene dens kommer til triage."
+    },
+    "observer": {
+      "label": "Observatør",
+      "about": "Leser med."
+    }
+  },
+  "scopeKind": {
+    "url": "URL",
+    "domain": "Domene",
+    "host": "Vert",
+    "ip_range": "IP-område",
+    "api": "API",
+    "mobile_app": "Mobilapp",
+    "repository": "Kodelager",
+    "cloud_account": "Skykonto",
+    "other": "Annet"
+  },
+  "findingState": {
+    "triage": {
+      "label": "Triage",
+      "about": "Foreslått av en agent eller en import fra en skanner. Noen må godta det."
+    },
+    "draft": {
+      "label": "Utkast",
+      "about": "Skrives nå."
+    },
+    "in_review": {
+      "label": "Til kvalitetssikring",
+      "about": "Venter på kvalitetssikring."
+    },
+    "changes_requested": {
+      "label": "Må endres",
+      "about": "Kvalitetssikreren sendte det tilbake."
+    },
+    "ready": {
+      "label": "Klart",
+      "about": "Kvalitetssikret. Kommer med i rapporten."
+    },
+    "dismissed": {
+      "label": "Avvist",
+      "about": "Ikke et funn. Beholdes, så importer ikke foreslår det igjen."
+    }
+  },
+  "findingStep": {
+    "triage": {
+      "draft": "Godta",
+      "dismissed": "Avvis"
+    },
+    "draft": {
+      "in_review": "Send til kvalitetssikring",
+      "ready": "Merk som klart",
+      "dismissed": "Avvis"
+    },
+    "in_review": {
+      "ready": "Godkjenn",
+      "changes_requested": "Be om endringer",
+      "draft": "Trekk tilbake"
+    },
+    "changes_requested": {
+      "in_review": "Send til kvalitetssikring igjen",
+      "draft": "Tilbake til utkast"
+    },
+    "ready": {
+      "draft": "Åpne for redigering"
+    },
+    "dismissed": {
+      "draft": "Gjenopprett"
+    }
+  },
+  "remediation": {
+    "open": {
+      "label": "Åpent",
+      "about": "Eierne har fått det, men det er ikke rettet ennå."
+    },
+    "in_progress": {
+      "label": "Under arbeid",
+      "about": "Eierne holder på å rette det."
+    },
+    "ready_for_retest": {
+      "label": "Klart for retest",
+      "about": "Eierne sier at det er rettet. En tester må bekrefte det."
+    },
+    "resolved": {
+      "label": "Rettet",
+      "about": "En retest bekreftet at det er rettet."
+    },
+    "risk_accepted": {
+      "label": "Risiko akseptert",
+      "about": "Eieren har akseptert risikoen frem til en bestemt dato."
+    },
+    "false_positive": {
+      "label": "Falsk positiv",
+      "about": "Ikke en reell sårbarhet likevel."
+    }
+  },
+  "evidence": {
+    "image": "Skjermbilde",
+    "http": "HTTP-forespørsel og svar",
+    "text": "Utdata fra et verktøy",
+    "note": "Ren tekst",
+    "file": "Fil"
+  },
+  "away": {
+    "holiday": "Ferie",
+    "conference": "Konferanse",
+    "training": "Kurs"
+  },
+  "cvss": {
+    "none": "Ingen CVSS",
+    "raised": "Hevet fra CVSS",
+    "lowered": "Senket fra CVSS",
+    "raisedAbout": "CVSS vurderer feilen alene. Testerne har satt den høyere, ut fra hva den betyr her.",
+    "loweredAbout": "CVSS vurderer feilen alene. Testerne har satt den lavere, ut fra hva den betyr her."
+  },
+  "due": {
+    "none": "Ingen frist",
+    "on": "Frist {{date}}",
+    "daysLate_one": "{{count}} d over",
+    "daysLate_other": "{{count}} d over",
+    "overdue_one": "{{count}} dag over fristen",
+    "overdue_other": "{{count}} dager over fristen",
+    "today": "Frist i dag",
+    "in_one": "Frist om {{count}} dag",
+    "in_other": "Frist om {{count}} dager"
+  },
+  "severityShort": {
+    "critical": "K",
+    "high": "H",
+    "medium": "M",
+    "low": "L",
+    "info": "I"
+  },
+  "severityCount": {
+    "critical_one": "{{count}} kritisk",
+    "critical_other": "{{count}} kritiske",
+    "high_one": "{{count}} høy",
+    "high_other": "{{count}} høye",
+    "medium_one": "{{count}} middels",
+    "medium_other": "{{count}} middels",
+    "low_one": "{{count}} lav",
+    "low_other": "{{count}} lave",
+    "info_one": "{{count}} informativ",
+    "info_other": "{{count}} informative"
+  },
+  "noNumberYet": "Får et nummer når det er ute av triage"
+}

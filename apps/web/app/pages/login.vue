@@ -4,10 +4,10 @@ import { Button, ErrorText, TextField } from "@flawtrail/ui";
 import { useIntervalFn } from "@vueuse/core";
 
 definePageMeta({ layout: "bare" });
-useHead({ title: "Sign in" });
+useHead({ title: $t("signin.login.title") });
 
 const route = useRoute();
-const { refresh } = useMe();
+const { goOn } = useMe();
 const { data: options } = await useFetch("/api/auth/providers");
 
 const email = ref(typeof route.query.email === "string" ? route.query.email : "");
@@ -17,10 +17,7 @@ const error = useSaid();
 
 const next = computed(() => safePath(route.query.next));
 
-async function enter() {
-  await refresh();
-  await navigateTo(next.value);
-}
+const enter = () => goOn(next.value);
 
 async function submit() {
   error.value = "";
@@ -29,7 +26,7 @@ async function submit() {
     await $fetch("/api/auth/login", { method: "POST", body: { email: email.value, password: password.value } });
     await enter();
   } catch (e) {
-    error.value = errorMessage(e, "Couldn't sign in. Try again.");
+    error.value = errorMessage(e, $t("signin.login.failed"));
   } finally {
     busy.value = false;
   }
@@ -97,7 +94,7 @@ onBeforeUnmount(() => {
 
 <template>
   <DemoPeople v-if="options?.demo" :people="options.demo" :next="next" :error="error" />
-  <SignInFrame v-else title="Sign in" :description="options?.orgName ? `Continue to ${options.orgName}.` : 'Continue to your workspace.'">
+  <SignInFrame v-else :title="$t('signin.login.title')" :description="options?.orgName ? $t('signin.login.continueTo', { organisation: options.orgName }) : $t('signin.login.continueToWorkspace')">
     <div v-if="options?.providers?.length || passkeys" class="mt-8 flex flex-col gap-2">
       <Button
         v-for="p in options?.providers"
@@ -109,14 +106,14 @@ onBeforeUnmount(() => {
         :icon="p.type === 'microsoft' ? 'building-2' : 'key-round'"
         class="w-full justify-center"
       >
-        Continue with {{ p.label }}
+        {{ $t("signin.login.with", { provider: p.label }) }}
       </Button>
-      <Button v-if="passkeys" variant="secondary" size="md" icon="fingerprint" class="w-full justify-center" :loading="passkeyBusy" @click="pickPasskey">Sign in with a passkey</Button>
+      <Button v-if="passkeys" variant="secondary" size="md" icon="fingerprint" class="w-full justify-center" :loading="passkeyBusy" @click="pickPasskey">{{ $t("signin.login.withPasskey") }}</Button>
     </div>
 
     <div v-if="(options?.providers?.length || passkeys) && options?.password" class="my-6 flex items-center gap-3 text-xs text-faint">
       <span class="h-px flex-1 bg-line" />
-      or with email
+      {{ $t("signin.login.orWithEmail") }}
       <span class="h-px flex-1 bg-line" />
     </div>
 
@@ -128,12 +125,12 @@ onBeforeUnmount(() => {
       @submit.prevent="submit"
     >
       <input type="hidden" name="next" :value="next" />
-      <TextField v-model="email" label="Email" type="email" autocomplete="username webauthn" required autofocus name="email" />
-      <TextField v-model="password" label="Password" type="password" autocomplete="current-password" required name="password" />
+      <TextField v-model="email" :label="$t('app.common.email')" type="email" autocomplete="username webauthn" required autofocus name="email" />
+      <TextField v-model="password" :label="$t('app.common.password')" type="password" autocomplete="current-password" required name="password" />
       <ErrorText v-if="error">{{ error }}</ErrorText>
-      <Button type="submit" variant="primary" size="md" :loading="busy" class="mt-2 h-11 w-full justify-center text-base" icon-right="arrow-right">Sign in</Button>
+      <Button type="submit" variant="primary" size="md" :loading="busy" class="mt-2 h-11 w-full justify-center text-base" icon-right="arrow-right">{{ $t("signin.login.title") }}</Button>
     </form>
     <p v-else-if="error" class="mt-4 text-sm text-danger" role="alert">{{ error }}</p>
-    <p class="mt-6 text-center text-xs text-muted">Access is managed by your administrator.</p>
+    <p class="mt-6 text-center text-xs text-muted">{{ $t("signin.login.managed") }}</p>
   </SignInFrame>
 </template>

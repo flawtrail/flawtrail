@@ -8,7 +8,7 @@ export default defineEventHandler(async (event) => {
   const id = param(event);
   const { name } = await readValid(event, body);
   const r = await prisma.passkey.updateMany({ where: { id, userId: me.id }, data: { name } });
-  if (!r.count) notFound("That passkey");
+  if (!r.count) throw sayError(404, "missing.passkey");
   await recordActivity(event, { actor: me.id, action: "updated_profile", entityType: "passkey", entityId: id, metadata: { name, changed: ["passkey name"] } });
   return { ok: true };
 });

@@ -10,7 +10,8 @@ import { stopwatch } from "./worked";
 // ends up somewhere, and nothing in them can do harm.
 
 const md = (doc: DocNode | null) => docToMarkdown(doc!, (n) => `![${n.attrs!.caption}](${n.attrs!.src})`);
-const read = (json: object, textFile?: (path: string) => string | undefined): ToolFile => readToolJson(JSON.stringify(json), textFile)!;
+const LANGUAGES = ["en", "nb"];
+const read = (json: object, textFile?: (path: string) => string | undefined): ToolFile => readToolJson(JSON.stringify(json), LANGUAGES, textFile)!;
 /** A project with one finding. */
 const finding = (data: object, fields: object | null = []): ToolFinding => read(sysreptorProject({ findings: [{ id: "f", data: { title: "One", ...data } }], project_type: { format: "projecttypes/v2", id: DESIGN_ID, finding_fields: fields } })).findings[0]!;
 const reported = (f: object, report: object = {}) => read(ghostwriterReport({ findings: [{ id: 1, title: "One", severity: "Low", ...f }], ...report }));
@@ -90,7 +91,7 @@ describe("SysReptor templates", () => {
     expect(findings[1]).toMatchObject({ cwe: "326", tags: ["web", "tls"], warnings: ["Not translated in SysReptor, so taken from the main language: recommendation."] });
     expect(md(findings[1]!.recommendation)).toBe("Turn it off.");
     expect(pictureFiles(findings[0]!)).toEqual([`${TEMPLATE_ID}-images/scan.png`]);
-    expect(notes).toEqual(["Templates here are in English or Norwegian, so translations in de-DE are left out."]);
+    expect(notes).toEqual(["Reports can't be in de-DE here, so those translations are left out."]);
   });
 
   it("come in with the main one when we have none of the languages", () => {
@@ -203,16 +204,16 @@ describe("files that mean harm", () => {
   };
 
   it("say so when they are cut off, and are left alone when they are something else", () => {
-    expect(() => readToolJson(JSON.stringify(sysreptorProject()).slice(0, -20))).toThrow("The file is damaged or cut off. Export it again.");
-    for (const other of ["[]", "null", "7", '"x"', "{}", '{"findings":[]}', '{"format":"projects"}', '{"format":["projects/v2"]}']) expect(readToolJson(other)).toBeNull();
+    expect(() => readToolJson(JSON.stringify(sysreptorProject()).slice(0, -20), LANGUAGES)).toThrow("The file is damaged or cut off. Export it again.");
+    for (const other of ["[]", "null", "7", '"x"', "{}", '{"findings":[]}', '{"format":"projects"}', '{"format":["projects/v2"]}']) expect(readToolJson(other, LANGUAGES)).toBeNull();
     expect(() => read(ghostwriterReport({ findings: Array.from({ length: 2001 }, () => ({})) }))).toThrow("more than 2,000 findings");
   });
 
   it("can't change what other objects have", () => {
     const text = JSON.stringify(sysreptorProject()).replace('"data":{', '"data":{"__proto__":{"polluted":true},"constructor":{"prototype":{"polluted":true}},"hasOwnProperty":1,"toString":"x",');
-    expect(readToolJson(text)!.findings).toHaveLength(2);
+    expect(readToolJson(text, LANGUAGES)!.findings).toHaveLength(2);
     const report = JSON.stringify(ghostwriterReport()).replace('"extra_fields":{', '"extra_fields":{"__proto__":{"polluted":true},').replace('"severity":"Severe"', '"severity":"__proto__"');
-    expect(readToolJson(report)!.findings).toHaveLength(2);
+    expect(readToolJson(report, LANGUAGES)!.findings).toHaveLength(2);
     expect(({} as { polluted?: boolean }).polluted).toBeUndefined();
     expect(readToolCsv(ghostwriterLibrary(",").replace('"tags"', '"__proto__"'))!.findings).toHaveLength(2);
   });
@@ -242,8 +243,8 @@ describe("files that mean harm", () => {
     for (const tag of ["<p>a", "<hr>", "<h1>a", "<li>a", "<td>a", "<pre>a"]) quick(() => reported({ description: `${"<div>".repeat(200)}${tag.repeat(80_000)}` }));
     // JSON in JSON in JSON.
     const nested = `${'{"a":['.repeat(50_000)}1${"]}".repeat(50_000)}`;
-    expect(quick(() => readToolJson(`{"format":"projects/v2","id":"x","findings":[{"data":{"title":"One","other":${nested}}}],"project_type":{"finding_fields":[{"id":"other","type":"object","properties":${nested}}]}}`))!.findings).toHaveLength(1);
-    expect(quick(() => readToolJson(`{"client":{},"findings":[{"title":"One","extra_fields":${nested},"tags":${nested}}],"evidence":${nested}}`))!.findings).toHaveLength(1);
+    expect(quick(() => readToolJson(`{"format":"projects/v2","id":"x","findings":[{"data":{"title":"One","other":${nested}}}],"project_type":{"finding_fields":[{"id":"other","type":"object","properties":${nested}}]}}`, LANGUAGES))!.findings).toHaveLength(1);
+    expect(quick(() => readToolJson(`{"client":{},"findings":[{"title":"One","extra_fields":${nested},"tags":${nested}}],"evidence":${nested}}`, LANGUAGES))!.findings).toHaveLength(1);
   }, 60_000);
 
   it("keep numbers and texts within what a finding can have", () => {
@@ -271,7 +272,7 @@ describe("files that mean harm", () => {
       const text = JSON.stringify(change(original)) ?? "null";
       let file: ToolFile | null;
       try {
-        file = readToolJson(text, () => "text");
+        file = readToolJson(text, LANGUAGES, () => "text");
       } catch (e) {
         throw new Error(`${i}: ${(e as Error).stack}\n${text.slice(0, 2000)}`);
       }

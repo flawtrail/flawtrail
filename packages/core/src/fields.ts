@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { formatDocDate } from "./labels";
+import { localeOf } from "@flawtrail/i18n";
+import { docLabel, formatDocDate } from "./labels";
 
 // Custom fields: what an organisation keeps about its engagements, findings and
 // systems beyond the built-in facts. A report theme can ask for more on each
@@ -107,10 +108,10 @@ export function validateFieldValues(defs: FieldDefinitionInput[], values: Record
 
 export function displayFieldValue(def: Pick<FieldDefinitionInput, "type"> | undefined, value: unknown, lang = "en"): string {
   if (value === undefined || value === null || value === "") return "";
-  if (def?.type === "boolean") return value ? (lang === "nb" ? "Ja" : "Yes") : lang === "nb" ? "Nei" : "No";
+  if (def?.type === "boolean") return docLabel(value ? "yes" : "no", lang);
   if (def?.type === "date") {
     return formatDocDate(String(value), lang);
   }
-  if (def?.type === "number" && typeof value === "number") return value.toLocaleString(lang === "nb" ? "nb-NO" : "en-GB");
+  if (def?.type === "number" && typeof value === "number") return value.toLocaleString(localeOf(lang));
   return String(value);
 }

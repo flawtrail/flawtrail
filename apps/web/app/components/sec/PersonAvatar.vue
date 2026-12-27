@@ -8,8 +8,8 @@ const box = computed(() => ({ width: `${props.size}px`, height: `${props.size}px
 </script>
 
 <template>
-  <span v-if="person.kind === 'agent'" class="grid shrink-0 place-items-center rounded-full bg-accent-soft text-accent" :style="box" title="Agent"><Icon name="bot" :size="size / 2 + 2" /></span>
-  <span v-else-if="person.kind === 'plugin'" class="grid shrink-0 place-items-center rounded-full bg-sunken text-muted" :style="box" title="Plugin"><Icon name="blocks" :size="size / 2 + 2" /></span>
-  <span v-else-if="person.kind === 'group'" class="grid shrink-0 place-items-center rounded-md bg-sunken text-ink-2" :style="box" title="Group"><Icon name="users-round" :size="size / 2 + 2" /></span>
+  <span v-if="person.kind === 'agent'" class="grid shrink-0 place-items-center rounded-full bg-accent-soft text-accent" :style="box" :title="$t('app.person.agent')"><Icon name="bot" :size="size / 2 + 2" /></span>
+  <span v-else-if="person.kind === 'plugin'" class="grid shrink-0 place-items-center rounded-full bg-sunken text-muted" :style="box" :title="$t('app.person.plugin')"><Icon name="blocks" :size="size / 2 + 2" /></span>
+  <span v-else-if="person.kind === 'group'" class="grid shrink-0 place-items-center rounded-md bg-sunken text-ink-2" :style="box" :title="$t('app.person.group')"><Icon name="users-round" :size="size / 2 + 2" /></span>
   <Avatar v-else :name="person.name" :size="size" />
 </template>

@@ -1,4 +1,4 @@
-import { NARRATIVE_KEYS, OWASP_CATEGORIES, SEVERITIES, cweName, scoreCvss, type DocNode } from "@flawtrail/core";
+import { NARRATIVE_KEYS, OWASP_CATEGORIES, SEVERITIES, cweName, languageSchema, scoreCvss, type DocNode } from "@flawtrail/core";
 import { isValidDocument, normalizeDocument } from "@flawtrail/editor/collab";
 import type { FindingTemplate } from "@flawtrail/db";
 import { z } from "zod";
@@ -41,7 +41,7 @@ const templateShape = {
   recommendation: narrative,
   references: z.array(webLink).max(50),
   tags: z.array(z.string().trim().min(1).max(40)).max(30),
-  language: z.enum(["en", "nb"]),
+  language: languageSchema,
 };
 
 export const findingTemplateSchema = z.object({
@@ -82,6 +82,7 @@ export function narrativeData(b: Partial<Record<(typeof NARRATIVE_KEYS)[number],
 
 /** A new template as it is stored. */
 export function templateData(b: z.infer<typeof findingTemplateSchema>) {
+  checkReportLanguage(b.language);
   return {
     title: b.title,
     category: b.category,

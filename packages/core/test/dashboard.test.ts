@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import home from "../../../locales/en/home.json";
 import { WIDGETS, WIDGET_GROUPS, WIDGET_IDS, isPluginWidget, pluginWidget, readLayout, sameLayout, standardLayout, widgetsFor, widgetsIn, type DashboardLayout, type DashboardReader } from "../src/dashboard";
 import { BUILTIN_ROLES } from "../src/permissions";
 
@@ -68,10 +69,11 @@ describe("what somebody may add", () => {
   });
   it("comes with a name, a line about it and a group", () => {
     for (const id of WIDGET_IDS) {
-      expect(Object.keys(WIDGET_GROUPS)).toContain(WIDGETS[id].group);
-      expect(WIDGETS[id].about).toMatch(/^[A-Z].*\.$/);
+      expect(WIDGET_GROUPS).toContain(WIDGETS[id].group);
+      expect(home.widgets[id].about).toMatch(/^[A-Z].*\.$/);
     }
-    expect(new Set(WIDGET_IDS.map((id) => WIDGETS[id].label)).size).toBe(WIDGET_IDS.length);
+    for (const group of WIDGET_GROUPS) expect(home.groups[group]).toBeTruthy();
+    expect(new Set(WIDGET_IDS.map((id) => home.widgets[id].label)).size).toBe(WIDGET_IDS.length);
   });
 });
 

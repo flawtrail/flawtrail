@@ -2,6 +2,7 @@
 import { commentThreadIds, composeReport, docPlainText, pageDimensions, wordCount, FINDING_DETAILS, type DocNode, type DocumentMeta, type FieldDefinition, type ReportData, type ThemeTokens } from "@flawtrail/core";
 import { PagedDocument, createRenderContext, type PaginateResult, type RenderContext, type VersionEntry } from "@flawtrail/renderer";
 import type { CustomComponentSource } from "@flawtrail/renderer/custom";
+import { reportTexts } from "@flawtrail/renderer/texts";
 import { ComponentInspector, FigureInspector, provideEditorEnv, useSelectedNode } from "@flawtrail/editor";
 import { AvatarStack, Button, Dialog, EmptyState, Icon, Kbd, Menu, Sheet, Spinner, Tabs, Tooltip, toast, type MenuEntry } from "@flawtrail/ui";
 import type { Editor } from "@tiptap/core";
@@ -114,7 +115,8 @@ const access = computed(() => data.value!.access);
 const canWrite = computed(() => access.value.canWrite);
 const canDeliver = computed(() => access.value.canDeliver && ["active", "reporting", "delivered"].includes(engagement.value.status));
 const numbered = computed(() => data.value!.tokens.typography.numberedHeadings);
-const language = computed<"en" | "nb">(() => (data.value!.meta.language === "nb" ? "nb" : "en"));
+const language = computed(() => data.value!.meta.language);
+await reportTexts(language.value);
 
 const sections = ref<SectionRow[]>([]);
 watch(

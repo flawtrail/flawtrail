@@ -1,5 +1,9 @@
+import { addTexts } from "@flawtrail/i18n";
 import { describe, expect, it } from "vitest";
 import { composeLetter, docPlainText, letterChoicesSchema, letterTokens, letterTotals, parseThemeTokens, walk, type LetterSource } from "../src";
+import norwegian from "../../../locales/nb/reports.json";
+
+addTexts("nb", "reports", norwegian);
 
 const none = { found: 0, fixed: 0, accepted: 0 };
 const source: LetterSource = {

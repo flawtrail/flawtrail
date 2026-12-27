@@ -1,0 +1,37 @@
+{
+  "appLanguage": {
+    "title": "Språket i Flawtrail",
+    "about": "Menyer, sider og e-poster er på dette språket for alle som ikke har valgt et selv under Kontoen din."
+  },
+  "menu": {
+    "organisationPage": "Organisasjon og frister",
+    "themes": "Rapporttemaer",
+    "ai": "AI-assistent",
+    "email": "E-post",
+    "webhooks": "Webhooks",
+    "backups": "Sikkerhetskopier",
+    "status": "Status",
+    "people": "Personer",
+    "groups": "Grupper",
+    "vendors": "Konsulentselskaper",
+    "agents": "Agenter og tokener",
+    "apiReference": "API-referanse",
+    "roles": "Roller",
+    "signIn": "Innlogging",
+    "account": "Kontoen din",
+    "notifications": "Varsler",
+    "display": "Visning",
+    "organisation": "Organisasjon",
+    "access": "Tilgang",
+    "you": "Deg",
+    "withUpdates_one": "{{page}} ({{count}} oppdatering)",
+    "withUpdates_other": "{{page}} ({{count}} oppdateringer)"
+  },
+  "update": {
+    "isOut": "Versjon {{version}} er ute",
+    "security": "Den retter sikkerhetsfeil.",
+    "trial": "Den er der for å prøves ut.",
+    "whatsNew": "Se hva som er nytt",
+    "youRun": "Dere kjører {{version}}."
+  }
+}

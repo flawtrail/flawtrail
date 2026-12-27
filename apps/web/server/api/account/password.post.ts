@@ -8,7 +8,7 @@ const body = z.object({ current: z.string().max(500).default(""), next: z.string
 export default defineEventHandler(async (event) => {
   const me = await requireUser(event);
   const b = await readValid(event, body);
-  if (b.next.length < PASSWORD_MIN) throw createError({ statusCode: 400, statusMessage: `Use at least ${PASSWORD_MIN} characters.` });
+  if (b.next.length < PASSWORD_MIN) throw sayError(400, "newPassword.tooShort", { min: PASSWORD_MIN });
   const user = await prisma.user.findUniqueOrThrow({ where: { id: me.id } });
   if (user.passwordHash) await confirmPassword(me.id, user.passwordHash, b.current);
   else await requireRecentSignIn(event);

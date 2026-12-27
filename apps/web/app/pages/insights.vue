@@ -192,7 +192,7 @@ const exportItems = computed<MenuEntry[]>(() => [
 
       <div :class="['transition-opacity', pending && 'opacity-60']">
         <section class="sk-card mb-5 p-4 sm:p-5" aria-label="Findings over time">
-          <StackedColumns :title="`Findings released per ${data.unit}, by severity`" :data="chart" :series="SEV_SERIES" />
+          <StackedColumns :title="`Findings released per ${data.unit}, by severity`" :data="chart" :series="sevSeries()" />
           <p class="mt-2 text-xs text-muted">Informational findings are in the table view but not drawn.</p>
           <dl class="mt-6 grid grid-cols-2 gap-y-5 border-y border-line py-4 sm:grid-cols-4 sm:divide-x sm:divide-line">
             <div class="pr-1 sm:pr-5">

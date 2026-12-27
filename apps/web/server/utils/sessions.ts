@@ -25,7 +25,7 @@ export interface UnfinishedSignIn {
   /** Next: a code from their second step, a password of their own, or setting up a second step. */
   waitsFor: "code" | "password" | "setup";
 }
-type Ctx = { __skUser?: Promise<SessionUser | null>; __skSession?: { id: string; method: string } | null; __skUnfinished?: UnfinishedSignIn };
+type Ctx = { __skUser?: Promise<SessionUser | null>; __skSession?: { id: string; method: string } | null; __skUnfinished?: UnfinishedSignIn; __skLanguage?: string | null };
 
 export function hashSecret(s: string): string {
   return createHash("sha256").update(s).digest("hex");
@@ -85,7 +85,7 @@ const SESSION = {
   waitsFor: true,
   expiresAt: true,
   lastSeenAt: true,
-  user: { select: { ...ACCOUNT, passwordOnce: true, totpSince: true } },
+  user: { select: { ...ACCOUNT, passwordOnce: true, totpSince: true, locale: true } },
 } satisfies Prisma.UserSessionSelect;
 type SessionRow = Prisma.UserSessionGetPayload<{ select: typeof SESSION }>;
 
@@ -121,6 +121,7 @@ async function resolve(event: H3Event): Promise<SessionUser | null> {
   touch(row, now);
   (event.context as Ctx).__skSession = { id: row.id, method: row.method };
   const u = row.user;
+  (event.context as Ctx).__skLanguage = u.locale;
   const waitsFor = leftToDo(row, u);
   if (waitsFor) {
     // To the rest of the server they aren't signed in.
@@ -141,6 +142,12 @@ export function resolveSessionUser(event: H3Event): Promise<SessionUser | null> 
 export async function unfinishedSignIn(event: H3Event): Promise<UnfinishedSignIn | null> {
   await resolveSessionUser(event);
   return (event.context as Ctx).__skUnfinished ?? null;
+}
+
+/** The language somebody chose for themselves, also when they are only halfway through signing in. Undefined: nobody is here. */
+export async function chosenLanguage(event: H3Event): Promise<string | null | undefined> {
+  await resolveSessionUser(event);
+  return (event.context as Ctx).__skLanguage;
 }
 
 export function currentSessionId(event: H3Event): string | null {

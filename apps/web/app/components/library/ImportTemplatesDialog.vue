@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { LANGUAGES, LANGUAGE_NAMES, NARRATIVE_FIELDS, placePictures, type Language } from "@flawtrail/core";
+import { NARRATIVE_FIELDS, placePictures } from "@flawtrail/core";
+import { languageName } from "@flawtrail/i18n";
 import { Select, TextField } from "@flawtrail/ui";
 import type { FoundFinding } from "~/utils/finding-files";
 
@@ -11,8 +12,9 @@ const emit = defineEmits<{ imported: [] }>();
 /** For templates that don't say. A category of their own shows which are still to be sorted. */
 const UNSORTED = "Imported";
 const category = ref(UNSORTED);
-const language = ref<Language>("en");
-const languages = LANGUAGES.map((l) => ({ value: l, label: LANGUAGE_NAMES[l] }));
+const { me } = useMe();
+const language = ref("en");
+const languages = computed(() => (me.value?.reportLanguages ?? []).map((l) => ({ value: l, label: languageName(l) })));
 
 /** The whole library, also what is archived: the list on the page has one of them. */
 const library = shallowRef<{ title: string; language: string; archived: boolean }[]>([]);
@@ -55,7 +57,7 @@ async function save(list: FoundFinding[], uploaded: (f: FoundFinding, path: stri
 </script>
 
 <template>
-  <FindingFilesDialog v-model:open="open" into="library" :ready="ready" :known="known" :about="(f) => [f.category, f.language ? LANGUAGE_NAMES[f.language] : ''].filter(Boolean)" :save="save">
+  <FindingFilesDialog v-model:open="open" into="library" :ready="ready" :known="known" :about="(f) => [f.category, f.language ? languageName(f.language) : ''].filter(Boolean)" :save="save">
     <template #options="{ disabled, findings }">
       <div v-if="findings.some((f) => !f.category || !f.language)" class="grid gap-3 sm:grid-cols-2">
         <TextField v-if="findings.some((f) => !f.category)" v-model="category" label="Category" :maxlength="60" :disabled="disabled" help="For templates that don't have one." />

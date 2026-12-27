@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Toast, Toaster } from "@ark-ui/vue/toast";
 import { CircleAlert, CircleCheck, Info, TriangleAlert, X } from "@lucide/vue";
+import { $t } from "@flawtrail/i18n/say";
 import Spinner from "./Spinner.vue";
 import { toaster } from "../toast";
 </script>
@@ -20,7 +21,7 @@ import { toaster } from "../toast";
         <Toast.Description v-if="t.description" class="mt-0.5 text-xs text-muted">{{ t.description }}</Toast.Description>
       </div>
       <Toast.ActionTrigger v-if="t.action" class="h-6 shrink-0 rounded-md px-2 text-xs font-medium text-accent hover:bg-accent-soft">{{ t.action.label }}</Toast.ActionTrigger>
-      <Toast.CloseTrigger class="grid size-6 shrink-0 place-items-center rounded-md text-faint hover:bg-hover hover:text-ink" aria-label="Dismiss"><X :size="14" /></Toast.CloseTrigger>
+      <Toast.CloseTrigger class="grid size-6 shrink-0 place-items-center rounded-md text-faint hover:bg-hover hover:text-ink" :aria-label="$t('ui.close')"><X :size="14" /></Toast.CloseTrigger>
     </Toast.Root>
   </Toaster>
 </template>

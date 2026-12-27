@@ -32,6 +32,12 @@
     "backup:restore": "pnpm --silent --filter @flawtrail/db backup:restore",
     "plugin": "node packages/plugin-kit/src/cli.ts",
     "plugins:publish": "node plugins/publish.ts",
+    "i18n:status": "node packages/i18n/src/cli.ts status",
+    "i18n:add": "node packages/i18n/src/cli.ts add",
+    "i18n:sync": "node packages/i18n/src/cli.ts sync",
+    "i18n:check": "node packages/i18n/src/cli.ts check",
+    "i18n:move": "node packages/i18n/src/cli.ts move",
+    "i18n:left": "node packages/i18n/src/cli.ts left",
     "theme:check": "pnpm --silent --filter @flawtrail/renderer theme:check",
     "demo:reset": "pnpm --silent --filter @flawtrail/db demo:reset",
     "demo:stop": "node scripts/stop-demo.mjs"

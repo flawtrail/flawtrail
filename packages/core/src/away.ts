@@ -40,11 +40,11 @@ export function awayText({ kind, name }: Pick<Away, "kind" | "name">): string {
   return kind === "conference" ? "at a conference" : "in training";
 }
 
-/** What is wrong with it; "" when it is fine. */
-export function awayProblem({ kind, name, start, end }: Away): string {
-  if (name && !AWAY_KINDS[kind].named) return "Only a conference or training has a name.";
-  if (end < start) return "It ends before it starts.";
-  return Date.parse(end) - Date.parse(start) >= AWAY_MAX_DAYS * DAY_MS ? "It can be a year at most." : "";
+/** What is wrong with it, as a name under errors.away in the language files; "" when it is fine. */
+export function awayProblem({ kind, name, start, end }: Away): "" | "noName" | "backwards" | "tooLong" {
+  if (name && !AWAY_KINDS[kind].named) return "noName";
+  if (end < start) return "backwards";
+  return Date.parse(end) - Date.parse(start) >= AWAY_MAX_DAYS * DAY_MS ? "tooLong" : "";
 }
 
 /** In order, with the same ones put together when they overlap or follow each other. */

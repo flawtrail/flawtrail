@@ -274,7 +274,7 @@ that want it in code (see `.env.example`):
 | Plugins, what each may do, and which ones may be installed | Settings → Plugins ([guide](docs/PLUGINS.md)); `PLUGIN_ALLOWED_HOSTS` for systems on your own network, `PLUGIN_FOLDER` for plugins of your own |
 | Whether it looks for new versions of plugins, and for plugins and report themes that others share | Settings → Plugins → Sources; `PLUGIN_CATALOG_URL` and `PLUGIN_CATALOG_KEYS` for a [list of your own](docs/PLUGINS.md#running-a-catalogue) |
 | The link to the source code under "About Flawtrail" | `NUXT_PUBLIC_SOURCE_URL`. Set it when you run a version you have changed: the [licence](#licence) asks for it. |
-| Spelling and grammar checks in the editors | `LANGUAGETOOL_URL`: a LanguageTool server you run. English only: LanguageTool has no Norwegian, so those texts use the browser's spell checker. Each person can turn it off under "More actions" on a finding or report. |
+| Spelling and grammar checks in the editors | `LANGUAGETOOL_URL`: a LanguageTool server you run. Texts in a language it doesn't know, such as Norwegian, use the browser's spell checker. Each person can turn it off under "More actions" on a finding or report. |
 
 Secrets entered in Settings (OAuth client secrets, AI keys, plugins' tokens, the
 mail server's password)

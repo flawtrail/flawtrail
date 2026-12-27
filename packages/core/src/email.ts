@@ -1,19 +1,19 @@
+import { localeOf, SOURCE, text as textIn } from "@flawtrail/i18n";
 import { accentShades, DEFAULT_ACCENT } from "./accent";
 import { hasPermission, type Permission } from "./permissions";
-import { bySeverity, SEVERITY_META, type Severity } from "./security";
+import { bySeverity, type Severity } from "./security";
 
 // Email about what waits for someone: what there is to choose from, and how
 // one email reads. An inbox isn't a safe place for open weaknesses, so an email
 // says how many of what wait and where, and names a finding only when the
-// organisation allows it.
+// organisation allows it. The texts are in locales/en/emails.json, and an email is in
+// the language its reader has chosen.
 
 interface EmailKindMeta {
   label: string;
   help: string;
   /** Only people who may do this get these: for others nothing waits. */
   need: Permission;
-  /** The heading above them in an email. */
-  heading: (n: number) => string;
 }
 
 const kind = (meta: EmailKindMeta) => meta;
@@ -24,61 +24,51 @@ export const EMAIL_KINDS = {
     label: "New findings to fix",
     help: "A report is delivered with findings on a system you own.",
     need: "remediation.manage",
-    heading: (n) => (n === 1 ? "1 new finding to fix" : `${n} new findings to fix`),
   }),
   assigned: kind({
     label: "Findings given to you to fix",
     help: "Someone puts your name on a fix.",
     need: "remediation.manage",
-    heading: (n) => (n === 1 ? "1 finding is yours to fix" : `${n} findings are yours to fix`),
   }),
   deadline: kind({
     label: "Deadlines",
     help: "A finding you have to fix is due within a week, and again when the date has passed.",
     need: "remediation.manage",
-    heading: (n) => (n === 1 ? "1 deadline within a week" : `${n} deadlines within a week`),
   }),
   retest_result: kind({
     label: "Retest results",
     help: "A fix on your system was checked.",
     need: "remediation.manage",
-    heading: (n) => (n === 1 ? "1 retest result" : `${n} retest results`),
   }),
   retest_request: kind({
     label: "Retests to do",
     help: "A fix is ready to be checked in an engagement you lead or test.",
     need: "retests.perform",
-    heading: (n) => (n === 1 ? "1 fix to retest" : `${n} fixes to retest`),
   }),
   changes: kind({
     label: "Changes to your findings",
     help: "A reviewer sends a finding of yours back.",
     need: "findings.write",
-    heading: (n) => (n === 1 ? "1 of your findings needs changes" : `${n} of your findings need changes`),
   }),
   review: kind({
     label: "Findings to review",
     help: "A finding waits for a review you may do.",
     need: "findings.review",
-    heading: (n) => (n === 1 ? "1 finding to review" : `${n} findings to review`),
   }),
   comment: kind({
     label: "Comments",
     help: "Someone comments on a finding you write, fix or took part in.",
     need: "comments.write",
-    heading: (n) => (n === 1 ? "New comments on 1 finding" : `New comments on ${n} findings`),
   }),
   inbox: kind({
     label: "New reports in the shared inbox",
     help: "Something is reported that has no engagement yet.",
     need: "inbox.triage",
-    heading: (n) => (n === 1 ? "1 new report in the shared inbox" : `${n} new reports in the shared inbox`),
   }),
   backup: kind({
     label: "Backups that fail or miss files",
     help: "Something of what is here now is in one place only.",
     need: "settings.manage",
-    heading: () => "Something is wrong with the last backup",
   }),
 } as const satisfies Record<string, EmailKindMeta>;
 
@@ -171,7 +161,7 @@ interface Letter {
 }
 
 /** Several things that wait for one person, gathered in one email. */
-export function composeEmail(items: EmailItem[], look: EmailLook): EmailText {
+export function composeEmail(items: EmailItem[], look: EmailLook, language: string = SOURCE): EmailText {
   const url = (path: string) => look.origin + path;
   const sections: Section[] = [];
   for (const key of EMAIL_KIND_KEYS) {
@@ -182,14 +172,14 @@ export function composeEmail(items: EmailItem[], look: EmailLook): EmailText {
       for (const i of here) byPlace.set(i.place, [...(byPlace.get(i.place) ?? []), i]);
       const places = [...byPlace].sort((a, b) => b[1].length - a[1].length);
       sections.push({
-        heading: late ? (here.length === 1 ? "1 deadline has passed" : `${here.length} deadlines have passed`) : EMAIL_KINDS[key].heading(here.length),
+        heading: textIn(language, late ? "emails.late" : `emails.kinds.${key}.heading`, { count: here.length }),
         rows: places.slice(0, PLACES_MAX).map(([place, group]) => {
           const named = group.flatMap((i) => (i.finding ? [{ ...i.finding, url: url(i.path) }] : [])).sort(bySeverity);
           const name = emailLine(place || look.app);
           return {
             text: places.length > 1 ? `${name}: ${group.length}` : name,
             url: url(group.length === 1 ? group[0]!.path : group[0]!.allPath),
-            findings: named.slice(0, FINDINGS_MAX).map((f) => ({ title: emailLine(f.title), facts: [f.ref, SEVERITY_META[f.severity].label, f.note].filter(Boolean).join(" · "), url: f.url })),
+            findings: named.slice(0, FINDINGS_MAX).map((f) => ({ title: emailLine(f.title), facts: [f.ref, textIn(language, `terms.severity.${f.severity}`), f.note].filter(Boolean).join(" · "), url: f.url })),
             more: Math.max(0, named.length - FINDINGS_MAX),
           };
         }),
@@ -199,39 +189,46 @@ export function composeEmail(items: EmailItem[], look: EmailLook): EmailText {
   }
   const kinds = EMAIL_KIND_KEYS.filter((k) => items.some((i) => i.kind === k));
   const [first, second] = sections;
-  const subject = `${first!.heading}${!second ? "" : sections.length > 2 ? ", and more" : `, ${second.heading[0]!.toLowerCase()}${second.heading.slice(1)}`}`;
+  const subject = !second
+    ? first!.heading
+    : sections.length > 2
+      ? textIn(language, "emails.andMore", { first: first!.heading })
+      : textIn(language, "emails.andSecond", { first: first!.heading, second: second.heading[0]!.toLocaleLowerCase(localeOf(language)) + second.heading.slice(1) });
   const only = sections.length === 1 && first!.rows.length === 1 && !first!.more ? first!.rows[0]!.url : null;
   return write(
     {
       subject,
-      intro: "This waits for you:",
+      intro: textIn(language, "emails.waits"),
       sections,
-      button: { label: `Open ${look.app}`, url: only ?? url("/") },
-      footer: `You get this because ${new Intl.ListFormat("en-GB").format(kinds.map((k) => `“${EMAIL_KINDS[k].label}”`))} ${kinds.length === 1 ? "is" : "are"} on for your account.`,
+      button: { label: textIn(language, "emails.open", { app: look.app }), url: only ?? url("/") },
+      footer: textIn(language, kinds.length === 1 ? "emails.becauseOne" : "emails.becauseMany", { kinds: new Intl.ListFormat(localeOf(language)).format(kinds.map((k) => textIn(language, "emails.quoted", { name: textIn(language, `emails.kinds.${k}.label`) }))) }),
     },
     look,
+    language,
   );
 }
 
 /** The one an administrator sends to themselves to see that it works. */
-export function composeTestEmail(look: EmailLook): EmailText {
+export function composeTestEmail(look: EmailLook, language: string = SOURCE): EmailText {
   return write(
     {
-      subject: "Email works",
-      intro: "This is a test. The mail server took it, and the link below should open this installation.",
+      subject: textIn(language, "emails.test.subject"),
+      intro: textIn(language, "emails.test.intro"),
       sections: [],
-      button: { label: `Open ${look.app}`, url: `${look.origin}/` },
-      footer: "You get this because you sent a test from the email settings.",
+      button: { label: textIn(language, "emails.open", { app: look.app }), url: `${look.origin}/` },
+      footer: textIn(language, "emails.test.because"),
     },
     look,
+    language,
   );
 }
 
-function write(letter: Letter, given: EmailLook): EmailText {
+function write(letter: Letter, given: EmailLook, language: string): EmailText {
   const app = emailLine(given.app, 60);
   const from = [app, emailLine(given.organisation, 80)].filter((x, i, all) => x && all.indexOf(x) === i).join(" · ");
   const choose = `${given.origin}/settings/notifications`;
-  const more = (n: number) => `and ${n} more`;
+  const more = (n: number) => textIn(language, "emails.more", { count: n });
+  const chooseText = textIn(language, "emails.choose");
 
   const text = [
     letter.intro,
@@ -243,7 +240,7 @@ function write(letter: Letter, given: EmailLook): EmailText {
       ].join("\n"),
     ),
     ...(letter.sections.length ? [] : [letter.button.url]),
-    `-- \n${from}\n${letter.footer}\nChoose what you get: ${choose}`,
+    `-- \n${from}\n${letter.footer}\n${chooseText}: ${choose}`,
   ].join("\n\n");
 
   // Styles are inline because some mail programs drop the rest; the style
@@ -254,13 +251,13 @@ function write(letter: Letter, given: EmailLook): EmailText {
 ${s.rows
   .map(
     (r) => `<div class="line" style="padding:10px 0;border-top:1px solid #e3e5ef">
-<a class="link" href="${esc(r.url)}" style="color:${light["--sk-accent"]};font-weight:500;text-decoration:underline">${esc(r.text)}</a>${r.findings.map((f) => `\n<div class="muted" style="margin-top:10px;color:#636a81;font-size:13px;line-height:19px"><a class="ink" href="${esc(f.url)}" style="display:block;color:#1c2035;font-size:15px;line-height:21px">${esc(f.title)}</a>${esc(f.facts)}</div>`).join("")}${r.more ? `\n<div class="muted" style="margin-top:10px;color:#636a81;font-size:14px;line-height:20px">${more(r.more)}</div>` : ""}
+<a class="link" href="${esc(r.url)}" style="color:${light["--sk-accent"]};font-weight:500;text-decoration:underline">${esc(r.text)}</a>${r.findings.map((f) => `\n<div class="muted" style="margin-top:10px;color:#636a81;font-size:13px;line-height:19px"><a class="ink" href="${esc(f.url)}" style="display:block;color:#1c2035;font-size:15px;line-height:21px">${esc(f.title)}</a>${esc(f.facts)}</div>`).join("")}${r.more ? `\n<div class="muted" style="margin-top:10px;color:#636a81;font-size:14px;line-height:20px">${esc(more(r.more))}</div>` : ""}
 </div>`,
   )
-  .join("\n")}${s.more ? `\n<div class="line muted" style="padding:10px 0;border-top:1px solid #e3e5ef;color:#636a81;font-size:14px">${more(s.more)}</div>` : ""}`;
+  .join("\n")}${s.more ? `\n<div class="line muted" style="padding:10px 0;border-top:1px solid #e3e5ef;color:#636a81;font-size:14px">${esc(more(s.more))}</div>` : ""}`;
 
   const html = `<!doctype html>
-<html lang="en">
+<html lang="${esc(language)}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -289,7 +286,7 @@ ${s.rows
 <p class="soft" style="margin:0;color:#42485e">${esc(letter.intro)}</p>${letter.sections.map(section).join("")}
 <p style="margin:24px 0 0"><a class="button" href="${esc(letter.button.url)}" style="display:inline-block;padding:10px 18px;border-radius:8px;background:${light["--sk-accent"]};color:${light["--sk-accent-ink"]};font-weight:600;text-decoration:none">${esc(emailLine(letter.button.label))}</a></p>
 </td></tr>
-<tr><td class="muted" style="padding:14px 4px 0;color:#636a81;font-size:13px;line-height:19px">${esc(letter.footer)} <a class="link" href="${esc(choose)}" style="color:${light["--sk-accent"]}">Choose what you get</a>.</td></tr>
+<tr><td class="muted" style="padding:14px 4px 0;color:#636a81;font-size:13px;line-height:19px">${esc(letter.footer)} <a class="link" href="${esc(choose)}" style="color:${light["--sk-accent"]}">${esc(chooseText)}</a>.</td></tr>
 </table>
 </td></tr></table>
 </body>

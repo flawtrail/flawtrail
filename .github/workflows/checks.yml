@@ -51,6 +51,8 @@ jobs:
           path: .turbo/cache
           key: turbo-${{ runner.os }}-${{ github.sha }}
           restore-keys: turbo-${{ runner.os }}-
+      - name: The language files are in order
+        run: pnpm i18n:check
       - run: pnpm typecheck
       - run: pnpm db:setup > /dev/null
       - name: The migrations make what the schema describes

@@ -3,13 +3,13 @@ import type { H3Event } from "h3";
 export default defineEventHandler(async (event) => {
   rememberNext(event);
   const p = (await loadAuthProviders()).find((x) => x.id === "oidc");
-  if (!p?.enabled || !p.ready) return oauthFailure(event, "Single sign-on isn't set up.");
+  if (!p?.enabled || !p.ready) return oauthFailure(event, sayError(409, "signIn.singleSignOnNotSetUp"));
   let openidConfig;
   try {
     openidConfig = await oidcService(p.issuer);
   } catch (e) {
     console.error("[oauth:oidc]", e);
-    return oauthFailure(event, "Your organisation's sign-in doesn't answer. Try again in a moment.");
+    return oauthFailure(event, sayError(502, "signIn.noAnswer"));
   }
   return defineOAuthOidcEventHandler({
     config: {
@@ -32,13 +32,13 @@ export default defineEventHandler(async (event) => {
         });
         return oauthDone(ev);
       } catch (e) {
-        return oauthFailure(ev, (e as { statusMessage?: string }).statusMessage ?? "Sign-in failed.");
+        return oauthFailure(ev, e);
       }
     },
     onError(rev, error) {
       const ev = rev as unknown as H3Event;
       console.error("[oauth:oidc]", error);
-      return oauthFailure(ev, "Sign-in failed. Try again.");
+      return oauthFailure(ev, sayError(502, "signIn.failed"));
     },
   })(event as never);
 });

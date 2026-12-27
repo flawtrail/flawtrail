@@ -41,7 +41,7 @@ onKeyStroke(true, (e) => {
   if (e.key === "[" && f.value.prev) void go(f.value.prev);
   else if (e.key === "]" && f.value.next) void go(f.value.next);
 });
-const lang = computed(() => (f.value.engagement.language === "nb" ? "nb" : "en"));
+const lang = computed(() => f.value.engagement.language);
 </script>
 
 <template>

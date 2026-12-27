@@ -25,11 +25,11 @@ export function isPasskeyPromptError(e: unknown): boolean {
 /** What went wrong, for showing to people. */
 export function passkeyError(e: unknown): string {
   if (e instanceof WebAuthnError) {
-    if (e.code === "ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED") return "This device already has a passkey for your account.";
-    if (e.code === "ERROR_AUTHENTICATOR_MISSING_USER_VERIFICATION_SUPPORT") return "This device can't check that it's you with a PIN, fingerprint or face. Use another one.";
-    if (e.code === "ERROR_AUTHENTICATOR_MISSING_DISCOVERABLE_CREDENTIAL_SUPPORT") return "This security key can't store passkeys. Use another one.";
-    if (e.code === "ERROR_INVALID_DOMAIN" || e.code === "ERROR_INVALID_RP_ID") return "Passkeys only work at the app's own address. Open it there and try again.";
+    if (e.code === "ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED") return $t("account.passkeys.alreadyThere");
+    if (e.code === "ERROR_AUTHENTICATOR_MISSING_USER_VERIFICATION_SUPPORT") return $t("account.passkeys.noVerification");
+    if (e.code === "ERROR_AUTHENTICATOR_MISSING_DISCOVERABLE_CREDENTIAL_SUPPORT") return $t("account.passkeys.cantStore");
+    if (e.code === "ERROR_INVALID_DOMAIN" || e.code === "ERROR_INVALID_RP_ID") return $t("account.passkeys.wrongAddress");
   }
-  if (e instanceof Error && (e.name === "NotAllowedError" || e.name === "AbortError")) return "The passkey prompt was closed or timed out. Try again.";
-  return errorMessage(e, "Your browser couldn't use a passkey. Try again.");
+  if (e instanceof Error && (e.name === "NotAllowedError" || e.name === "AbortError")) return $t("account.passkeys.closed");
+  return errorMessage(e, $t("account.passkeys.failed"));
 }

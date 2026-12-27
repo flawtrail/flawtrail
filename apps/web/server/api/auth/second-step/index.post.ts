@@ -18,18 +18,18 @@ export default defineEventHandler(async (event) => {
 
 async function finish(event: H3Event, typed: unknown) {
   const who = await unfinishedSignIn(event);
-  if (who?.waitsFor !== "code") throw createError({ statusCode: 401, statusMessage: "That took too long. Sign in again." });
+  if (who?.waitsFor !== "code") throw sayError(401, "secondStep.tooLate");
   const takeBack = await throttle(event, "second-step", { limit: 20, windowMs: 10 * 60_000, lockMs: 10 * 60_000 });
   const proof = typeof typed === "string" ? readProof(typed.slice(0, 100)) : null;
-  if (!proof) throw createError({ statusCode: 400, statusMessage: "Enter the six digits from your app, or a recovery code of 16 letters and digits." });
+  if (!proof) throw sayError(400, "secondStep.codeNeeded");
 
   if (!(await proveSecondStep(who.id, proof))) {
     await recordActivity(event, { actor: who.id, action: "second_step_failed", entityType: "user", entityId: who.id, metadata: { recoveryCode: proof.kind === "recovery_code" } });
-    throw createError({ statusCode: 400, statusMessage: proof.kind === "code" ? "That code isn't right, or it was used already. Try the next one." : "That recovery code isn't right, or it was used already." });
+    throw sayError(400, proof.kind === "code" ? "secondStep.wrongCode" : "secondStep.wrongRecoveryCode");
   }
   // Ended meanwhile, by an administrator or a new password? Then the code comes too late.
   const { count } = await prisma.userSession.deleteMany({ where: { id: currentSessionId(event) ?? "" } });
-  if (!count) throw createError({ statusCode: 401, statusMessage: "This sign-in was ended. Sign in again." });
+  if (!count) throw sayError(401, "secondStep.ended");
 
   await takeBack();
   await startUserSession(event, who.id, WITH_CODE);

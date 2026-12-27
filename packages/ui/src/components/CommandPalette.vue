@@ -3,6 +3,7 @@ import { computed, nextTick, ref, watch } from "vue";
 import { Dialog } from "@ark-ui/vue/dialog";
 import { ChevronLeft, ChevronRight, CornerDownLeft, Search, X } from "@lucide/vue";
 import { fuzzyFilter } from "@flawtrail/core";
+import { $t } from "@flawtrail/i18n/say";
 import Icon from "./Icon.vue";
 import Kbd from "./Kbd.vue";
 import Spinner from "./Spinner.vue";
@@ -19,7 +20,7 @@ const props = withDefaults(
     label?: string;
     groupOrder?: string[];
   }>(),
-  { placeholder: "Type a command or search…", label: "Search workspace", remote: () => [], groupOrder: () => [] },
+  { remote: () => [], groupOrder: () => [] },
 );
 const emit = defineEmits<{ query: [q: string] }>();
 const open = defineModel<boolean>("open", { default: false });
@@ -127,17 +128,17 @@ function onKeydown(e: KeyboardEvent) {
     <Teleport to="body">
       <Dialog.Backdrop class="sk-fade fixed inset-0 z-[90] bg-[var(--sk-scrim)] backdrop-blur-[3px]" />
       <Dialog.Positioner class="fixed inset-0 z-[91] flex items-start justify-center p-3 sm:pt-[14vh]">
-        <Dialog.Content class="sk-float sk-dialog flex max-h-[80dvh] sm:max-h-[min(580px,72vh)] w-full max-w-[620px] flex-col overflow-hidden outline-none" aria-label="Command palette">
+        <Dialog.Content class="sk-float sk-dialog flex max-h-[80dvh] sm:max-h-[min(580px,72vh)] w-full max-w-[620px] flex-col overflow-hidden outline-none" :aria-label="$t('ui.palette.title')">
           <div class="flex h-14 shrink-0 items-center gap-2.5 border-b border-line px-4">
-            <button v-if="page" type="button" class="flex h-9 shrink-0 items-center gap-1 rounded-md bg-active px-2 text-xs font-semibold text-accent" aria-label="Go back" @click="goBack">
+            <button v-if="page" type="button" class="flex h-9 shrink-0 items-center gap-1 rounded-md bg-active px-2 text-xs font-semibold text-accent" :aria-label="$t('ui.palette.back')" @click="goBack">
               <ChevronLeft :size="16" /><span class="hidden sm:inline">{{ page.title }}</span>
             </button>
             <Search v-else :size="18" class="shrink-0 text-accent" />
             <input
               ref="input"
               v-model="query"
-              :placeholder="page?.placeholder ?? placeholder"
-              :aria-label="label"
+              :placeholder="page?.placeholder ?? placeholder ?? $t('ui.palette.placeholder')"
+              :aria-label="label ?? $t('ui.palette.label')"
               class="h-full min-w-0 flex-1 bg-transparent text-[1rem] outline-none sm:text-md"
               role="combobox"
               aria-expanded="true"
@@ -146,14 +147,14 @@ function onKeydown(e: KeyboardEvent) {
               @keydown="onKeydown"
             />
             <Spinner v-if="remoteLoading" :size="14" class="text-faint" />
-            <Dialog.CloseTrigger class="grid size-9 shrink-0 place-items-center rounded-md text-muted hover:bg-hover hover:text-ink" aria-label="Close search">
+            <Dialog.CloseTrigger class="grid size-9 shrink-0 place-items-center rounded-md text-muted hover:bg-hover hover:text-ink" :aria-label="$t('ui.palette.close')">
               <X :size="17" />
             </Dialog.CloseTrigger>
           </div>
           <div id="sk-palette-list" ref="list" role="listbox" class="min-h-0 flex-1 overflow-y-auto p-1.5">
             <div v-if="!flat.length" class="px-3 py-10 text-center text-sm text-muted">
-              <template v-if="remoteLoading">Searching…</template>
-              <template v-else>Nothing matches “{{ query }}”.</template>
+              <template v-if="remoteLoading">{{ $t("ui.palette.searching") }}</template>
+              <template v-else>{{ $t("ui.palette.nothing", { query }) }}</template>
             </div>
             <div v-for="g in grouped" :key="g.label" class="mb-1">
               <div class="px-2.5 pt-3 pb-1.5 text-2xs font-semibold tracking-wider text-muted uppercase">{{ g.label }}</div>
@@ -181,10 +182,10 @@ function onKeydown(e: KeyboardEvent) {
             </div>
           </div>
           <div class="hidden h-10 shrink-0 items-center gap-4 border-t border-line px-4 text-xs text-muted sm:flex">
-            <span class="inline-flex items-center gap-1.5"><kbd class="sk-kbd">↑</kbd><kbd class="sk-kbd">↓</kbd> to move</span>
-            <span class="inline-flex items-center gap-1.5"><kbd class="sk-kbd"><CornerDownLeft :size="10" /></kbd> to open</span>
-            <span v-if="page" class="inline-flex items-center gap-1.5"><kbd class="sk-kbd">⌫</kbd> to go back</span>
-            <span class="ml-auto inline-flex items-center gap-1.5"><kbd class="sk-kbd">Esc</kbd> to close</span>
+            <span class="inline-flex items-center gap-1.5"><kbd class="sk-kbd">↑</kbd><kbd class="sk-kbd">↓</kbd> {{ $t("ui.palette.move") }}</span>
+            <span class="inline-flex items-center gap-1.5"><kbd class="sk-kbd"><CornerDownLeft :size="10" /></kbd> {{ $t("ui.palette.open") }}</span>
+            <span v-if="page" class="inline-flex items-center gap-1.5"><kbd class="sk-kbd">⌫</kbd> {{ $t("ui.palette.goBack") }}</span>
+            <span class="ml-auto inline-flex items-center gap-1.5"><kbd class="sk-kbd">Esc</kbd> {{ $t("ui.palette.toClose") }}</span>
           </div>
         </Dialog.Content>
       </Dialog.Positioner>

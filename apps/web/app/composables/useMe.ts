@@ -6,6 +6,8 @@ export interface Me {
   newPassword?: { email: string; first: boolean };
   /** They gave the right password. Left to do: give a code, or set up the second step their organisation asks for. */
   secondStep?: "code" | "setup";
+  /** What Flawtrail is in for them. */
+  language?: string;
   /** This is a demo: everybody shares it, and files can't be uploaded. */
   demo?: boolean;
   org?: { name: string; defaultLanguage: string };
@@ -16,6 +18,8 @@ export interface Me {
   /** People here can add when they are away. */
   timeAway?: boolean;
   ai?: { enabled: boolean; notice: string; blockedLabels: string[] };
+  /** What a report can be written in. */
+  reportLanguages?: string[];
   /** Languages the server can check spelling in; empty when that isn't set up or not for this person. */
   spelling?: { languages: string[] };
 }
@@ -33,7 +37,12 @@ export function useMe() {
     me.value = await $fetch<Me>("/api/auth/me", { headers }).catch(() => ({ user: null }));
     return me.value;
   }
+  /** On to where somebody was going, once they are signed in. The sign-in page is in the language of the browser: when theirs is another, the page is loaded again. */
+  async function goOn(path: string) {
+    const { language } = (await refresh()) ?? {};
+    await navigateTo(path, { external: !!language && language !== appLanguage() });
+  }
   /** They work at a customer: what they see is what was delivered to it. */
   const atCustomer = computed(() => !!user.value?.outside);
-  return { me, user, can, isTester, isOwner, atCustomer, refresh };
+  return { me, user, can, isTester, isOwner, atCustomer, refresh, goOn };
 }

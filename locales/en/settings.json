@@ -1,0 +1,37 @@
+{
+  "appLanguage": {
+    "title": "Language of Flawtrail",
+    "about": "Menus, pages and emails are in this language for everybody who hasn't chosen one under Your account."
+  },
+  "menu": {
+    "organisationPage": "Organisation and SLAs",
+    "themes": "Report themes",
+    "ai": "AI assistant",
+    "email": "Email",
+    "webhooks": "Webhooks",
+    "backups": "Backups",
+    "status": "Status",
+    "people": "People",
+    "groups": "Groups",
+    "vendors": "Consultancies",
+    "agents": "Agents and tokens",
+    "apiReference": "API reference",
+    "roles": "Roles",
+    "signIn": "Sign-in",
+    "account": "Your account",
+    "notifications": "Notifications",
+    "display": "Display",
+    "organisation": "Organisation",
+    "access": "Access",
+    "you": "You",
+    "withUpdates_one": "{{page}} ({{count}} update)",
+    "withUpdates_other": "{{page}} ({{count}} updates)"
+  },
+  "update": {
+    "isOut": "Version {{version}} is out",
+    "security": "It fixes security problems.",
+    "trial": "It is there to be tried out.",
+    "whatsNew": "See what's new",
+    "youRun": "You run {{version}}."
+  }
+}

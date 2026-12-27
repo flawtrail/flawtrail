@@ -1,4 +1,6 @@
 # Prisma keeps a checksum of every migration, so they are the same bytes everywhere.
 packages/db/prisma/migrations/** text eol=lf
+# What `pnpm i18n:sync` compares with. Nobody has to read it in a review.
+locales/.synced/** linguist-generated
 *.sh text eol=lf
 *.png binary

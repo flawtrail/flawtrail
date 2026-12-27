@@ -2,6 +2,7 @@
 import { computed } from "vue";
 import { Select, createListCollection } from "@ark-ui/vue/select";
 import { Check, ChevronDown, ChevronsUpDown } from "@lucide/vue";
+import { $t } from "@flawtrail/i18n/say";
 import Icon from "./Icon.vue";
 import type { SelectOption } from "../types";
 import { uid } from "../utils";
@@ -20,7 +21,7 @@ const props = withDefaults(
     variant?: "input" | "quiet" | "words";
     contentClass?: string;
   }>(),
-  { placeholder: "Select…", size: "sm", variant: "input", contentClass: "min-w-[min(var(--reference-width),28rem)]" },
+  { size: "sm", variant: "input", contentClass: "min-w-[min(var(--reference-width),28rem)]" },
 );
 const model = defineModel<T | null | undefined>();
 const helpId = uid("select-help");
@@ -58,7 +59,7 @@ const arr = computed({
       <Select.Label v-if="label || ariaLabel" :class="label ? 'sk-label' : 'sr-only'">{{ label || ariaLabel }}</Select.Label>
       <Select.Control v-if="variant === 'words'" as-child>
         <span>
-          <Select.Trigger class="sk-words">{{ selected?.label ?? placeholder }}<ChevronDown class="sk-words-mark" aria-hidden="true" /></Select.Trigger>
+          <Select.Trigger class="sk-words">{{ selected?.label ?? placeholder ?? $t("ui.select") }}<ChevronDown class="sk-words-mark" aria-hidden="true" /></Select.Trigger>
         </span>
       </Select.Control>
       <Select.Control v-else>
@@ -73,7 +74,7 @@ const arr = computed({
           <span v-if="selected?.swatch" class="size-3.5 shrink-0 rounded-xs ring-1 ring-black/10" :style="{ background: selected.swatch }" />
           <Icon v-else-if="selected?.icon" :name="selected.icon" :size="14" class="text-muted" />
           <span :class="['min-w-0 flex-1 truncate', selected ? '' : 'text-faint']" :style="selected?.font ? { fontFamily: selected.font } : undefined">
-            {{ selected?.label ?? placeholder }}
+            {{ selected?.label ?? placeholder ?? $t("ui.select") }}
           </span>
           <ChevronsUpDown :size="13" class="shrink-0 text-faint" />
         </Select.Trigger>

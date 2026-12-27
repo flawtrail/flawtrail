@@ -59,6 +59,9 @@ packages/
   plugin-kit/  The plugin contract: manifest, permissions, API types, results,
                sandbox, package and catalogue formats, test harness, command line
   telemetry/   Traces and metrics over OpenTelemetry; off without an address
+  i18n/        The texts of the app and of reports in every language: reads locales,
+               checks and syncs them, and puts them into what is built
+locales/       A folder for each language, a JSON file for each area
 plugins/       The official plugins; their built files ship with the web app
 ```
 
@@ -710,8 +713,41 @@ sent. The marks are ProseMirror decorations, so they never enter the document
 or the Yjs state; results are kept per block text, because a remote edit
 replaces the whole document. Security terms that a dictionary doesn't know are
 listed in `apps/web/server/utils/pentest-vocabulary.ts`. English is checked as
-en-GB, which also accepts "-ize". LanguageTool has no Norwegian: those texts,
-and all text while the server is down, keep the browser's own spell checker.
+en-GB, which also accepts "-ize". Texts in a language LanguageTool doesn't know,
+such as Norwegian, and all text while the server is down, keep the browser's own
+spell checker.
+
+### Languages (`locales`, `packages/i18n`)
+Every text people read is in `locales/en`, one JSON file for each area, and a language
+is a folder beside it: no code names one. [TRANSLATING.md](TRANSLATING.md) is the guide
+for translators. The texts of most pages are still in the code; `apps/web/texts-left.txt`
+lists the files, and a test only lets that list get shorter.
+
+- **Our own, and not vue-i18n.** Reports, emails, the server and the app need the same
+  texts, and one small function (`text` in `packages/i18n/src/index.ts`) serves all of
+  them. Plural forms come from `Intl.PluralRules`, while vue-i18n wants a function in the
+  code for every language with other rules than English, and has a plural notation that
+  translation tools don't read. What we would have used beyond that are addresses with a
+  language in them, and those we don't want: a link to a finding is the same for everybody.
+- **The files are i18next JSON v4**: nested names, `{{value}}`, and `_one`, `_other` and
+  so on for plural forms. The only markup is `<name>words</name>`, which a component gives
+  its meaning (`TextParts`), so a translation can't bring HTML along.
+- **Names are checked by TypeScript**, from the English files. `pnpm i18n:check` compares
+  values, plural forms, markup and addresses in every translation, and fails for a mistake
+  but never for a text that isn't translated.
+- **A page is in one language as long as it is open.** Choosing another loads it again. The
+  server draws it in the language of the person, of the organisation, or on the sign-in
+  page of the browser, and says in the payload which files it used. The browser fetches
+  those before it takes over, so nothing flashes and nothing differs. A Vite plugin adds to
+  each file with texts which areas it needs, so an area comes with the code that shows it,
+  and only in the language in use.
+- **What the server refuses with** has a name (`sayError`): the page shows it in its own
+  language. The sentence in the answer is English, for scripts, agents and logs.
+- **Emails** are in the language of whoever gets them, else in the organisation's.
+- **Reports** have a language of their own, whatever the app is in. Only one that is
+  translated completely can be chosen. The app itself is offered from 80% on; the rest is
+  in English, and a page whose texts are still in the code is marked as English for
+  screen readers.
 
 ### Rendering on the server and in the browser
 Pages render on the server and hydrate in the browser, and both must produce

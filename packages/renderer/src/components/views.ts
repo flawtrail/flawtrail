@@ -5,10 +5,12 @@ import {
   cweLabel,
   isClosed,
   owaspName,
+  reportText,
   type DocLabelKey,
   type DocNode,
   type ReportFinding,
   type ReportScopeItem,
+  type ReportText,
   type Severity,
 } from "@flawtrail/core";
 import type { RenderContext } from "../context";
@@ -170,18 +172,18 @@ export function chartView(values: Values) {
   };
 }
 
-const STATUS: Record<string, { en: string; nb: string; tone: string }> = {
-  on_track: { en: "On track", nb: "I rute", tone: "success" },
-  at_risk: { en: "At risk", nb: "Risiko", tone: "warning" },
-  off_track: { en: "Off track", nb: "Forsinket", tone: "danger" },
-  done: { en: "Done", nb: "Ferdig", tone: "primary" },
-  not_started: { en: "Not started", nb: "Ikke startet", tone: "muted" },
-  paused: { en: "Paused", nb: "Satt på pause", tone: "muted" },
+const STATUS: Record<string, { text: ReportText; tone: string }> = {
+  on_track: { text: "status.onTrack", tone: "success" },
+  at_risk: { text: "status.atRisk", tone: "warning" },
+  off_track: { text: "status.offTrack", tone: "danger" },
+  done: { text: "status.done", tone: "primary" },
+  not_started: { text: "status.notStarted", tone: "muted" },
+  paused: { text: "status.paused", tone: "muted" },
 };
 
 export function statusView(values: Values, ctx: RenderContext) {
   const s = STATUS[str(values.status)] ?? STATUS.on_track!;
-  return { text: str(values.text) || (ctx.lang === "nb" ? s.nb : s.en), tone: s.tone, variant: str(values.variant) || "dot" };
+  return { text: str(values.text) || reportText(ctx.lang, s.text), tone: s.tone, variant: str(values.variant) || "dot" };
 }
 
 const RISK_LEVELS = 5;

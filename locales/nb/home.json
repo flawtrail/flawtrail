@@ -1,0 +1,290 @@
+{
+  "groups": {
+    "work": "Arbeidet ditt",
+    "findings": "Funn",
+    "planning": "Planlegging",
+    "more": "Mer",
+    "plugins": "Fra plugins"
+  },
+  "widgets": {
+    "queue": {
+      "label": "Venter på deg",
+      "about": "Funn å kvalitetssikre eller endre, retester, triage og innboksen."
+    },
+    "agents": {
+      "label": "Meldt av agenter",
+      "about": "Det AI-agenter og skannere har sendt inn, og som venter på et menneske."
+    },
+    "inbox": {
+      "label": "Felles innboks",
+      "about": "Rapporter som ikke hører til et oppdrag ennå."
+    },
+    "retests": {
+      "label": "Retester som venter",
+      "about": "Rettelser som skal prøves igjen, de som har ventet lengst først."
+    },
+    "numbers": {
+      "label": "Funnene dine i tall",
+      "about": "Åpne, over fristen, med frist snart og akseptert en stund."
+    },
+    "deadlines": {
+      "label": "Funnene dine etter frist",
+      "about": "Det du skal rette, med nærmeste frist først."
+    },
+    "released": {
+      "label": "Nytt til deg",
+      "about": "Funn du har fått de siste 14 dagene."
+    },
+    "expiring": {
+      "label": "Risikoaksepter som går ut",
+      "about": "Dine som går ut innen 30 dager."
+    },
+    "systems": {
+      "label": "Systemene dine",
+      "about": "Hva som er åpent på hvert system du eier."
+    },
+    "posture": {
+      "label": "Åpne funn",
+      "about": "Etter alvorlighetsgrad, og hvor mange som er over fristen."
+    },
+    "due": {
+      "label": "Over fristen og frist snart",
+      "about": "Over fristen, eller med frist innen 14 dager, på alle systemene du ser."
+    },
+    "months": {
+      "label": "Funn per måned",
+      "about": "Levert til eierne de siste 12 månedene, etter alvorlighetsgrad."
+    },
+    "fixes": {
+      "label": "Tid til retting",
+      "about": "Hvor lang tid det tar å rette, sammen med fristen for hver alvorlighetsgrad."
+    },
+    "worst": {
+      "label": "Systemene med flest åpne funn",
+      "about": "De åtte med flest, og hvor alvorlige funnene er."
+    },
+    "risks": {
+      "label": "Aksepterte risikoer",
+      "about": "Hvor mange det er, og hvilke som går ut innen 90 dager."
+    },
+    "engagements": {
+      "label": "Oppdragene dine",
+      "about": "De åpne du er med på, eller alle hvis du ikke er med på noen."
+    },
+    "weeks": {
+      "label": "Ukene fremover",
+      "about": "Hvilke oppdrag som går de neste seks ukene."
+    },
+    "workload": {
+      "label": "Belegg i teamet",
+      "about": "Hvor mye av de neste fire ukene hver tester er booket."
+    },
+    "away": {
+      "label": "Hvem er borte",
+      "about": "Ferie, konferanser og kurs de neste 30 dagene."
+    },
+    "reports": {
+      "label": "Siste rapporter",
+      "about": "Rapportene som ble levert sist."
+    },
+    "activity": {
+      "label": "Siste aktivitet",
+      "about": "Hva andre har gjort der du jobber."
+    },
+    "note": {
+      "label": "Notat",
+      "about": "Et sted å skrive. Bare du kan lese det."
+    }
+  },
+  "activity": {
+    "agent": "Agent",
+    "plugin": "Plugin",
+    "automatic": "Automatisk",
+    "empty": "Ikke noe nytt de siste 30 dagene. Endringer i oppdragene og systemene dine dukker opp her."
+  },
+  "agents": {
+    "empty": "Ingenting venter. Det en AI-agent eller en skanning leverer, dukker opp her til noen har sett på det.",
+    "triageIn": "Triage i {{engagement}}",
+    "waiting_one": "{{count}} funn venter på et menneske: {{severities}}.",
+    "waiting_other": "{{count}} funn venter på et menneske: {{severities}}."
+  },
+  "away": {
+    "now": "Borte nå",
+    "empty": "Ingen er borte de neste 30 dagene."
+  },
+  "edit": {
+    "removed": "{{widget}} er fjernet",
+    "added": "{{widget}} er lagt til",
+    "standardBack": "Standardvisningen er tilbake",
+    "title": "Rediger hjemmesiden",
+    "add": "Legg til widgeter",
+    "standard": "Standardvisning",
+    "placeWide": "{{widget}}: {{place}} av {{of}} i den brede kolonnen",
+    "placeNarrow": "{{widget}}: {{place}} av {{of}} i den smale kolonnen",
+    "emptyWide": "Den brede kolonnen er tom. Dra en widget hit, eller legg til en.",
+    "emptyNarrow": "Den smale kolonnen er tom, så den brede bruker hele siden. Dra en widget hit, eller legg til en.",
+    "inUse": "Lagt til",
+    "up": "Flytt opp",
+    "down": "Flytt ned",
+    "toNarrow": "Flytt til den smale kolonnen",
+    "toWide": "Flytt til den brede kolonnen",
+    "full": "Gjør den like bred som kolonnen",
+    "half": "Gjør den halvt så bred",
+    "move": "Flytt {{widget}}. Dra den, eller bruk piltastene.",
+    "nothingIn": "Det er ingenting i den nå. Den vises på siden din når det er noe.",
+    "fromPlugin": "Fra en plugin"
+  },
+  "engagements": {
+    "open": "Åpne oppdrag",
+    "inTriage": "{{count}} i triage",
+    "inReview": "{{count}} til kvalitetssikring",
+    "none": "Du er ikke med på noe åpent oppdrag",
+    "noneAbout": "Når du blir lagt til i et team, dukker oppdraget opp her.",
+    "browse": "Se oppdragene",
+    "notScheduled": "uten dato"
+  },
+  "risks": {
+    "ends": "Går ut {{date}}",
+    "empty": "Ingen risikoaksept går ut de neste 90 dagene.",
+    "active_one": "{{count}} akseptert risiko nå.",
+    "active_other": "{{count}} aksepterte risikoer nå.",
+    "ending_one": "{{count}} akseptert risiko nå. Disse går ut innen 90 dager, og da åpnes funnet igjen.",
+    "ending_other": "{{count}} aksepterte risikoer nå. Disse går ut innen 90 dager, og da åpnes funnet igjen."
+  },
+  "fixes": {
+    "about": "Medianen fra funnet ble levert til en rettelse som holdt, de siste 12 månedene.",
+    "deadline": "Frist",
+    "fixed_one": "{{count}} funn rettet. Halvparten av dem tok {{days}} dager eller mindre.",
+    "fixed_other": "{{count}} funn rettet. Halvparten av dem tok {{days}} dager eller mindre.",
+    "noneOfSeverity": "Ingen funn med denne alvorlighetsgraden ble rettet de siste 12 månedene.",
+    "empty": "Ingen funn ble rettet de siste 12 månedene.",
+    "none": "Ingen rettet",
+    "ofDeadline_one": "{{days}} av {{count}} dag",
+    "ofDeadline_other": "{{days}} av {{count}} dager",
+    "days_one": "{{days}} dager",
+    "days_other": "{{days}} dager"
+  },
+  "inbox": {
+    "waiting_one": "{{count}} rapport uten oppdrag.",
+    "waiting_other": "{{count}} rapporter uten oppdrag.",
+    "empty": "Ingenting venter. Det folk og agenter melder uten et oppdrag, dukker opp her."
+  },
+  "months": {
+    "informational": "Informative funn er med i tabellen, men ikke tegnet.",
+    "weekOf": "Uken fra {{date}}"
+  },
+  "note": {
+    "tooLong_one": "Det er {{count}} tegn for langt til å lagres.",
+    "tooLong_other": "Det er {{count}} tegn for langt til å lagres.",
+    "notSaved": "Ikke lagret. {{reason}}",
+    "placeholder": "Skriv noe du vil huske. Bare du kan lese det."
+  },
+  "numbers": {
+    "open": "Åpne",
+    "overdue": "Over fristen",
+    "dueSoon": "Frist innen 14 dager",
+    "expiring": "Risikoaksepter som går ut",
+    "label": "Funnene dine"
+  },
+  "posture": {
+    "totalLabel": "{{count}} totalt, alle åpne funn hos eierne",
+    "total": "Totalt",
+    "bySeverity": "Åpne funn hos eierne, etter alvorlighetsgrad",
+    "overdue_one": "{{count}} funn over fristen",
+    "overdue_other": "{{count}} funn over fristen",
+    "noneOverdue": "Ingen funn over fristen"
+  },
+  "queue": {
+    "review": "Kvalitetssikring",
+    "changes": "Må endres",
+    "retest": "Retest",
+    "all": "Alle oppgaver",
+    "asked": "Spørsmål fra agenter",
+    "asks": "{{who}} spør",
+    "needsYes": "Trenger et ja",
+    "allRequests": "Se alle forespørsler",
+    "reports": "Rapporter uten oppdrag",
+    "reportCount_one": "{{count}} rapport",
+    "reportCount_other": "{{count}} rapporter",
+    "submissions_one": "{{count}} innsendt",
+    "submissions_other": "{{count}} innsendte",
+    "openRetests": "Åpne retestkøen",
+    "allInState": "Se alle med denne statusen",
+    "empty": "Ingenting venter på deg."
+  },
+  "reports": {
+    "version": "Versjon {{number}}",
+    "empty": "Ingen rapport er levert ennå."
+  },
+  "overdue": "{{count}} over fristen",
+  "systems": {
+    "nothingOpen": "Ingenting åpent"
+  },
+  "weeks": {
+    "todayShort": "I dag",
+    "empty": "Ingen oppdrag har datoer de neste {{count}} ukene.",
+    "today": "Den loddrette streken er i dag.",
+    "more_one": "{{count}} oppdrag til i disse ukene.",
+    "more_other": "{{count}} oppdrag til i disse ukene."
+  },
+  "retests": {
+    "empty": "Ingen har bedt om en retest.",
+    "waiting_one": "{{count}} rettelse å prøve igjen.",
+    "waiting_other": "{{count}} rettelser å prøve igjen."
+  },
+  "deadlines": {
+    "title": "Åpne funn etter frist",
+    "empty": "Ingen åpne funn på systemene dine. Nye funn dukker opp her når en rapport leveres."
+  },
+  "released": {
+    "title": "Levert til deg de siste 14 dagene"
+  },
+  "expiring": {
+    "title": "Risikoaksepter som snart går ut",
+    "about": "Forny aksepten eller planlegg rettelsen før den går ut. Da åpnes funnet igjen."
+  },
+  "due": {
+    "empty": "Ingenting er over fristen, og ingenting har frist de neste 14 dagene.",
+    "counts": "{{overdue}} over fristen, {{soon}} med frist innen 14 dager."
+  },
+  "workload": {
+    "about": "Bookede arbeidsdager, av de neste {{days}}.",
+    "booked": "Booket",
+    "away": "Borte",
+    "empty": "Ingen her kan bookes til en test ennå.",
+    "days_one": "{{count}} dag",
+    "days_other": "{{count}} dager",
+    "bookedAndAway_one": "{{count}} dag, {{away}} borte",
+    "bookedAndAway_other": "{{count}} dager, {{away}} borte",
+    "awayDays_one": "{{count}} dag borte",
+    "awayDays_other": "{{count}} dager borte",
+    "free": "Ledig"
+  },
+  "worst": {
+    "noSystem": "Uten system",
+    "empty": "Ingen åpne funn på noe system.",
+    "open_one": "{{count}} åpent funn: {{severities}}",
+    "open_other": "{{count}} åpne funn: {{severities}}"
+  },
+  "greeting": {
+    "morning": "God morgen, {{name}}",
+    "afternoon": "God ettermiddag, {{name}}",
+    "evening": "God kveld, {{name}}"
+  },
+  "summary": {
+    "inbox_one": "{{count}} rapport i innboksen",
+    "inbox_other": "{{count}} rapporter i innboksen",
+    "triage_one": "{{count}} innsendt til triage",
+    "triage_other": "{{count}} innsendte til triage",
+    "review_one": "{{count}} funn å kvalitetssikre",
+    "review_other": "{{count}} funn å kvalitetssikre",
+    "changes_one": "{{count}} funn må endres",
+    "changes_other": "{{count}} funn må endres",
+    "retests_one": "{{count}} retest klar",
+    "retests_other": "{{count}} retester klare",
+    "mine_one": "{{count}} åpent funn på systemene dine",
+    "mine_other": "{{count}} åpne funn på systemene dine",
+    "noneOverdue": "ingen over fristen",
+    "nothing": "Du er à jour. Ingenting trenger deg akkurat nå."
+  }
+}

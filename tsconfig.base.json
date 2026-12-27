@@ -12,6 +12,9 @@
     "isolatedModules": true,
     "verbatimModuleSyntax": true,
     "jsx": "preserve",
+    // Some files are run by Node as they are, so they name the real file they import.
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
     "types": []
   }
 }

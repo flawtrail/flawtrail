@@ -28,7 +28,7 @@ export async function startSecondStep(event: H3Event, user: { id: string; email:
   return { secret, address: totpAddress(secret, app, user.email) };
 }
 
-const alreadyOn = () => createError({ statusCode: 409, statusMessage: "Your second step is on already." });
+const alreadyOn = () => sayError(409, "secondStep.onAlready");
 
 /**
  * Turn it on once a code shows that the app has the secret. Ends every other
@@ -38,13 +38,13 @@ export async function turnOnSecondStep(event: H3Event, userId: string, code: str
   await throttleKey(`second-step-turn-on:${userId}`, { limit: 20, windowMs: 10 * 60_000, lockMs: 10 * 60_000 });
   const { totpSecret, totpSince } = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { totpSecret: true, totpSince: true } });
   if (totpSince) throw alreadyOn();
-  if (!totpSecret) throw createError({ statusCode: 409, statusMessage: "Start again to get a new QR code." });
+  if (!totpSecret) throw sayError(409, "secondStep.startAgain");
   const step = matchingStep(decryptSecret(totpSecret), code);
-  if (step === null) throw createError({ statusCode: 400, statusMessage: "That code isn't right. Check that the clock on your phone is, and try the next code." });
+  if (step === null) throw sayError(400, "secondStep.checkClock");
   const session = currentSessionId(event);
   const recoveryCodes = await prisma.$transaction(async (tx) => {
     const { count } = await tx.user.updateMany({ where: { id: userId, totpSince: null, totpSecret }, data: { totpSince: new Date(), totpStep: step } });
-    if (!count) throw createError({ statusCode: 409, statusMessage: "This was just set up somewhere else. Start again." });
+    if (!count) throw sayError(409, "secondStep.setUpElsewhere");
     // This session has given a code now.
     if (session) await tx.userSession.updateMany({ where: { id: session, method: "password" }, data: { method: WITH_CODE } });
     return replaceRecoveryCodes(tx, userId);
@@ -116,7 +116,7 @@ async function useCode(userId: string, code: string): Promise<boolean> {
     secret = decryptSecret(totpSecret);
   } catch {
     console.error("[second step] A stored secret can't be read: SECRETS_KEY isn't the one it was encrypted with.");
-    throw createError({ statusCode: 503, statusMessage: "This server can't check your codes any more. Use a recovery code, or ask an administrator." });
+    throw sayError(503, "secondStep.cantCheck");
   }
   const step = matchingStep(secret, code);
   if (step === null) return false;

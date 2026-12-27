@@ -1,3 +1,4 @@
+import { addTexts } from "@flawtrail/i18n";
 import { describe, expect, it } from "vitest";
 import {
   FIELD_TYPES,
@@ -12,6 +13,9 @@ import {
   sampleReport,
   type AskedField,
 } from "../src";
+import norwegian from "../../../locales/nb/reports.json";
+
+addTexts("nb", "reports", norwegian);
 
 const asked = (key: string, more: Partial<AskedField> = {}): AskedField => ({ key, label: key, type: "text", options: [], required: false, help: "", ...more });
 const own = (key: string, more: Partial<AskedField> = {}) => ({ ...asked(key, more), order: 0 });

@@ -5,7 +5,7 @@ const items = computed(() => props.data.items.map((i) => ({ ...i, icon: REPORTER
 </script>
 
 <template>
-  <HomeCard title="Shared inbox" :about="data.total ? `${plural(data.total, 'report')} without an engagement.` : undefined" to="/inbox">
-    <HomeReported :items="items" :more="data.total - items.length" empty="Nothing is waiting. What people and agents report without an engagement shows up here." />
+  <HomeCard :title="$t('home.widgets.inbox.label')" :about="data.total ? $t('home.inbox.waiting', { count: data.total }) : undefined" to="/inbox">
+    <HomeReported :items="items" :more="data.total - items.length" :empty="$t('home.inbox.empty')" />
   </HomeCard>
 </template>

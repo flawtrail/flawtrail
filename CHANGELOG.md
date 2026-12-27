@@ -4,6 +4,20 @@ What changes for people who use or run Flawtrail. Versions follow
 [semantic versioning](https://semver.org); until 1.0, a new minor version can
 need something from you, and says so here.
 
+## Unreleased
+
+- **Flawtrail in your own language.** Everybody chooses one under *Settings → Your account*, an
+  administrator chooses the one for those who haven't under *Settings → Organisation and SLAs*, and
+  the sign-in page follows the browser. Emails follow too. It starts with Norwegian Bokmål for
+  signing in, the menu, the home page, *Your account* and emails; the other pages are in English
+  until their texts can be translated.
+- **People who use Flawtrail translate it.** A language is a folder with text files, for reports, for
+  Flawtrail itself or both. [How to add or correct one](docs/TRANSLATING.md). A report can be in a
+  language as soon as its fixed texts are translated completely.
+- Spelling and grammar are checked in every language that LanguageTool knows, not only in English.
+- In the AI writer, *Translate* offers every language a report can be in.
+- A PDF says which language it is in, for screen readers. Before, it always said English.
+
 ## 0.1.0-beta.11
 
 - **New versions of plugins come without a new Flawtrail.** They are on a

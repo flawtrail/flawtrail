@@ -11,7 +11,7 @@ import type { Editor } from "@tiptap/core";
 const props = withDefaults(
   defineProps<{
     content: DocNode;
-    lang?: "en" | "nb";
+    lang?: string;
     placeholder?: string;
     numbered?: boolean;
     compact?: boolean;

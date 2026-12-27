@@ -43,10 +43,7 @@ watch(
 );
 
 const typeOptions = ENGAGEMENT_TYPES.map((t) => ({ value: t, label: ENGAGEMENT_TYPE_META[t].label, icon: ENGAGEMENT_TYPE_META[t].icon }));
-const languageOptions = [
-  { value: "en", label: "English" },
-  { value: "nb", label: "Norwegian (bokmål)" },
-];
+const { options: languageOptions } = await useLanguages();
 const themeOptions = computed(() => [{ value: "none", label: "The default theme" }, ...(ws.value?.themes ?? []).map((t) => ({ value: t.id, label: t.name, description: t.isDefault ? "Default" : undefined }))]);
 
 const themeAsks = computed(() => {
@@ -180,7 +177,7 @@ async function destroy() {
         <Select v-model="draft.themeId" label="Report theme" :options="themeOptions" :help="themeAsks" :disabled="!canEdit" />
         <Select v-model="draft.label" label="Classification" :options="labelOptions" :disabled="!canEdit" placeholder="Choose a label" />
       </div>
-      <Select v-model="draft.language" label="Report language" :options="languageOptions" :disabled="!canEdit" class="sm:w-1/2" />
+      <Select v-model="draft.language" label="Report language" :options="languageOptions('reports', e.language)" :disabled="!canEdit" class="sm:w-1/2" />
       <Switch v-model="draft.aiExcluded" label="Keep AI out of this engagement" help="Nothing from here is sent to the AI assistant, whatever the classification, and no app that somebody connected can read it. Agents that you put on the team still can." :disabled="!canEdit" />
       <Switch v-model="draft.pluginsExcluded" label="Keep plugins out of this engagement" help="Plugins can't read or change anything in here, and don't hear about it. Scans can only be imported with the formats Flawtrail reads itself." :disabled="!canEdit" />
 

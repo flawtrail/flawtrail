@@ -1,4 +1,4 @@
-import { ACTIVITY, OPEN_ENGAGEMENTS, OWNER_VISIBLE_ACTIONS, SEVERITIES, WRITING_ROLES, findingRef, isTesterRole, joinAway, type ActivityAction, type OwnWidgetId, type Severity } from "@flawtrail/core";
+import { ACTIVITY, OPEN_ENGAGEMENTS, OWNER_VISIBLE_ACTIONS, SEVERITIES, WRITING_ROLES, findingRef, isActivityAction, isTesterRole, joinAway, type OwnWidgetId, type Severity } from "@flawtrail/core";
 import { parseSla, type Prisma } from "@flawtrail/db";
 import type { Waiting } from "./home";
 
@@ -192,11 +192,11 @@ const load = {
       events
         // Owners never learn about unreleased work or internal discussion through the feed.
         .filter((e) => myEngagements.includes(e.engagementId ?? "") || viewAll || ((!e.finding || e.finding.releasedAt) && (e.action !== "commented" || (e.metadata as { visibility?: string })?.visibility === "shared")))
+        .flatMap((e) => (isActivityAction(e.action) ? [{ ...e, action: e.action }] : []))
         .map((e) => ({
           id: e.id,
           action: e.action,
-          label: ACTIVITY[e.action as ActivityAction]?.label ?? e.action,
-          icon: ACTIVITY[e.action as ActivityAction]?.icon ?? "activity",
+          icon: ACTIVITY[e.action].icon,
           createdAt: e.createdAt.toISOString(),
           actor: e.actor,
           engagement: e.engagement,

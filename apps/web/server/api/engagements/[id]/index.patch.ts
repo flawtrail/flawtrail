@@ -1,4 +1,4 @@
-import { ENGAGEMENT_TYPES } from "@flawtrail/core";
+import { ENGAGEMENT_TYPES, languageSchema } from "@flawtrail/core";
 import { z } from "zod";
 
 const body = z
@@ -9,7 +9,7 @@ const body = z
     subtitle: z.string().trim().max(200),
     versionLabel: z.string().trim().max(20),
     label: z.string().max(60),
-    language: z.enum(["en", "nb"]),
+    language: languageSchema,
     themeId: z.string().max(64).nullable(),
     vendorId: z.string().max(64).nullable(),
     startDate: z.coerce.date().nullable(),
@@ -27,6 +27,7 @@ export default defineEventHandler(async (event) => {
   const start = b.startDate !== undefined ? b.startDate : a.engagement.startDate;
   const end = b.endDate !== undefined ? b.endDate : a.engagement.endDate;
   if (start && end && end < start) throw createError({ statusCode: 400, statusMessage: "The test period ends before it starts." });
+  if (b.language) checkReportLanguage(b.language, a.engagement.language);
   if (b.themeId && !(await prisma.theme.findFirst({ where: { AND: [{ id: b.themeId, archived: false }, themeScope(a.user)] } }))) throw createError({ statusCode: 400, statusMessage: "That theme doesn't exist." });
   if (b.vendorId && !(await prisma.vendor.findFirst({ where: { id: b.vendorId, archived: false } }))) throw createError({ statusCode: 400, statusMessage: "That consultancy doesn't exist." });
   if (b.fields) b.fields = mergeFields(await ownFieldsOf("engagement"), a.engagement.fields, b.fields);

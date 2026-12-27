@@ -12,7 +12,7 @@ export default defineEventHandler(async (event) => {
   try {
     const connection = await openMail(o, look.app);
     try {
-      await connection.send(user.email, composeTestEmail(look));
+      await connection.send(user.email, composeTestEmail(look, await languageOf(event)));
     } finally {
       connection.close();
     }

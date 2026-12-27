@@ -12,14 +12,14 @@ export default defineEventHandler(async (event) => {
   const b = await readValid(event, body);
   const challenge = await takeChallenge(event, "register", me.id);
   const passkey = challenge && (await verifyNewPasskey(site, challenge, b.response));
-  if (!passkey) throw createError({ statusCode: 400, statusMessage: "That passkey couldn't be added. Start again." });
+  if (!passkey) throw sayError(400, "passkeys.notAdded");
 
   const name = b.name || describeAgent(userAgent(event));
   const { id } = await withPasskeysLocked(me.id, async (tx) => {
-    if ((await tx.passkey.count({ where: { userId: me.id } })) >= PASSKEYS_MAX) throw createError({ statusCode: 409, statusMessage: `You can have ${PASSKEYS_MAX} passkeys. Remove one first.` });
+    if ((await tx.passkey.count({ where: { userId: me.id } })) >= PASSKEYS_MAX) throw sayError(409, "passkeys.tooMany", { max: PASSKEYS_MAX });
     return tx.passkey.create({ data: { ...passkey, userId: me.id, name }, select: { id: true } });
   }).catch((e) => {
-    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") throw createError({ statusCode: 409, statusMessage: "That passkey was already added." });
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") throw sayError(409, "passkeys.addedAlready");
     throw e;
   });
   await recordActivity(event, { actor: me.id, action: "added_passkey", entityType: "passkey", entityId: id, metadata: { name, synced: passkey.synced } });

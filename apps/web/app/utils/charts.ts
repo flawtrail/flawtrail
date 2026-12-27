@@ -1,4 +1,7 @@
-import { SEVERITIES, SEVERITY_META, type Severity, type SeverityCounts } from "@flawtrail/core";
+import { SEVERITIES, type Severity, type SeverityCounts } from "@flawtrail/core";
+import { formatDate } from "./format";
+import { sevLabel } from "./sec";
+import { $t } from "./text";
 
 // What the charts of Insights and the home page have in common.
 
@@ -13,20 +16,20 @@ export const SEV_CHART: Record<Severity, string> = {
   low: "var(--sk-sev-low)",
   info: "var(--sk-sev-info)",
 };
-export const SEV_SERIES = SEVERITIES.map((s) => ({ name: SEVERITY_META[s].label, color: SEV_CHART[s], tableOnly: s === "info" }));
+export const sevSeries = () => SEVERITIES.map((s) => ({ name: sevLabel(s), color: SEV_CHART[s], tableOnly: s === "info" }));
 
-/** Findings per week or month, for StackedColumns with SEV_SERIES. */
+/** Findings per week or month, for StackedColumns with sevSeries(). */
 export const foundColumns = (found: (SeverityCounts & { start: string })[], unit: "week" | "month") =>
   found.map((p, i, all) => {
     const d = new Date(p.start);
     const month = unit === "month";
     const showYear = month && (d.getUTCMonth() === 0 || i === 0) && all.length > 1;
     return {
-      label: month ? d.toLocaleDateString("en-GB", { month: "short", year: showYear ? "2-digit" : undefined, timeZone: "UTC" }) : d.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }),
-      full: month ? d.toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" }) : `Week of ${d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })}`,
+      label: month ? formatDate(d, { month: "short", year: showYear ? "2-digit" : undefined }) : formatDate(d),
+      full: month ? formatDate(d, { month: "long", year: "numeric" }) : $t("home.months.weekOf", { date: formatDate(d, { day: "numeric", month: "long", year: "numeric" }) }),
       values: SEVERITIES.map((s) => p[s]),
     };
   });
 
 /** "2 critical, 1 low": what a bar that counts findings is made of. */
-export const severityParts = (counts: SeverityCounts): string => SEVERITIES.filter((s) => counts[s]).map((s) => `${counts[s]} ${SEVERITY_META[s].label.toLowerCase()}`).join(", ");
+export const severityParts = (counts: SeverityCounts): string => SEVERITIES.filter((s) => counts[s]).map((s) => $t(`terms.severityCount.${s}`, { count: counts[s] })).join(", ");
