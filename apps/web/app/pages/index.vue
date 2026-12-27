@@ -23,6 +23,8 @@ const summary = computed(() => {
   const parts: string[] = [];
   if (c?.inbox) parts.push($t("home.summary.inbox", { count: c.inbox }));
   if (home.value?.submissions) parts.push($t("home.summary.triage", { count: home.value.submissions }));
+  if (c?.asks) parts.push($t("home.summary.asks", { count: c.asks }));
+  if (c?.askedBack) parts.push($t("home.summary.askedBack", { count: c.askedBack }));
   if (c?.review) parts.push($t("home.summary.review", { count: c.review }));
   if (c?.changes) parts.push($t("home.summary.changes", { count: c.changes }));
   if (c?.retests) parts.push($t("home.summary.retests", { count: c.retests }));

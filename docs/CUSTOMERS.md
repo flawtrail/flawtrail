@@ -44,13 +44,16 @@ For somebody who needs the report once and no account, there is
 | **Developer** | Findings they were asked to fix, and those on systems they work on | Work on the fix, ask for a retest, comment |
 | **Viewer** | Everything delivered to their company | Reads |
 
+They can also [ask for a test](ASKING.md) of their own systems, once you turn that on.
+
 A customer can have as many people as it likes, in different roles. They choose who
 fixes what among their own people, one by one or [as a group](GROUPS.md). Email about new findings and deadlines goes to the
 owners of the system and to every customer contact.
 
 Whatever their role says, people at a customer never see:
 
-- an engagement before its report is delivered, not even that it is planned;
+- an engagement before its report is delivered, not even that it is planned, unless they
+  [asked for the test](ASKING.md) themselves: then they see the days and who leads it;
 - drafts, triage, internal comments and internal evidence;
 - the customer's notes, which are for your own people;
 - your library, planner, themes, or anybody who works for another customer.

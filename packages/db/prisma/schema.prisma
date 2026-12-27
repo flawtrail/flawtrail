@@ -104,6 +104,9 @@ model User {
   dashboard        Dashboard?
   pluginAsked      PluginRequest[]    @relation("PluginRequestAsked")
   pluginDecided    PluginRequest[]    @relation("PluginRequestDecided")
+  testsAsked       TestRequest[]      @relation("TestRequestAsker")
+  testContact      TestRequest[]      @relation("TestRequestContact")
+  testsDecided     TestRequest[]      @relation("TestRequestDecider")
 }
 
 /// The home page somebody made for themselves. Without a row, or without a
@@ -180,6 +183,7 @@ model Customer {
   /// Who works for them, of those who don't work for everyone.
   staff       CustomerStaff[]
   groups      Group[]
+  asks        TestRequest[]
 }
 
 model CustomerStaff {
@@ -521,6 +525,16 @@ model OrgSettings {
   emailFrom             String   @default("")
   /// Whether an email may name the finding. Otherwise it only says that there is something, with a link.
   emailDetails          Boolean  @default(false)
+  /// Who can ask for a test (TestRequest): system owners for the systems they own,
+  /// and people at a customer for that company's systems.
+  askOwners             Boolean  @default(false)
+  askCustomers          Boolean  @default(false)
+  /// What the organisation asks them of its own accord (AskQuestion[] in @flawtrail/core).
+  askQuestions          Json     @default("[{\"id\":\"personal-data\",\"question\":\"Does it hold personal data?\",\"type\":\"choice\",\"options\":[\"No\",\"Yes, names and contact details\",\"Yes, also sensitive data\"],\"required\":true,\"for\":\"everyone\"}]")
+  /// Systems should be tested again after so many months (null: nobody is reminded),
+  /// and the reminder comes so many weeks before.
+  retestMonths          Int?
+  retestRemindWeeks     Int      @default(8)
   updatedAt             DateTime @updatedAt
 }
 
@@ -556,6 +570,9 @@ model System {
   inbox       InboxItem[]
   scopeItems  ScopeItem[]
   activity    ActivityEvent[]
+
+  /// Tested again after so many months; 0: never. Null: as often as the organisation says.
+  retestMonths Int?
 
   @@index([customerId])
 }
@@ -636,6 +653,14 @@ model Engagement {
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
+  /// The test before, whose open findings the team looks at first.
+  earlierId  String?
+  earlier    Engagement?   @relation("TestedAgain", fields: [earlierId], references: [id], onDelete: SetNull)
+  later      Engagement[]  @relation("TestedAgain")
+  /// What somebody asked for, when it was made of that.
+  askedFor   TestRequest?  @relation("TestRequestMade")
+  askedAgain TestRequest[] @relation("TestRequestEarlier")
+
   members        EngagementMember[]
   systems        EngagementSystem[]
   scope          ScopeItem[]
@@ -658,6 +683,64 @@ model Engagement {
   @@index([status])
   @@index([updatedAt])
   @@index([customerId])
+  @@index([earlierId])
+}
+
+/// A test that somebody asks for: the form as they filled it in, what was said
+/// about it, and the engagement it became. Who sees it is decided in src/asking.ts.
+model TestRequest {
+  id           String      @id @default(cuid())
+  /// draft | waiting | question | planned | declined | withdrawn (AskState)
+  state        String      @default("draft")
+  /// What happened last, for the team: asked | changed | answered
+  news         String      @default("asked")
+  askedById    String?
+  askedBy      User?       @relation("TestRequestAsker", fields: [askedById], references: [id], onDelete: SetNull)
+  /// Whose it is, like its systems (null: the organisation's own).
+  customerId   String?
+  customer     Customer?   @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  /// Systems of that customer. No relation: one that is gone matches nothing.
+  systemIds    String[]    @default([])
+  /// What isn't among the systems yet, by name.
+  newSystems   String[]    @default([])
+  /// web_app | api | mobile_app | network | unsure (ASK_KINDS), and test | production | both
+  kind         String      @default("")
+  place        String      @default("")
+  /// What is new or worries them.
+  worries      String      @default("")
+  /// What they wish for. The team chooses the dates.
+  readyFrom    DateTime?   @db.Date
+  neededBy     DateTime?   @db.Date
+  why          String      @default("")
+  notOn        String      @default("")
+  contactId    String?
+  contact      User?       @relation("TestRequestContact", fields: [contactId], references: [id], onDelete: SetNull)
+  /// To the organisation's own questions, with the words of the question then (AskAnswer[]).
+  answers      Json        @default("[]")
+  /// The test before, when they ask to test again, and whether its scope still fits.
+  earlierId    String?
+  earlier      Engagement? @relation("TestRequestEarlier", fields: [earlierId], references: [id], onDelete: SetNull)
+  sameScope    Boolean     @default(true)
+  /// Questions back and their answers (AskMessage[]).
+  messages     Json        @default("[]")
+  /// Counts what whoever asked changes, so nobody plans what they haven't read.
+  revision     Int         @default(1)
+  /// Why it was declined. Whoever asked can read this.
+  reason       String      @default("")
+  decidedById  String?
+  decidedBy    User?       @relation("TestRequestDecider", fields: [decidedById], references: [id], onDelete: SetNull)
+  decidedAt    DateTime?
+  engagementId String?     @unique
+  engagement   Engagement? @relation("TestRequestMade", fields: [engagementId], references: [id], onDelete: SetNull)
+  sentAt       DateTime?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  @@index([state])
+  @@index([askedById])
+  @@index([contactId])
+  @@index([customerId])
+  @@index([systemIds], type: Gin)
 }
 
 model EngagementMember {

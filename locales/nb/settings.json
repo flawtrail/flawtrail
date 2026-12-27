@@ -6,6 +6,7 @@
   "menu": {
     "organisationPage": "Organisasjon og frister",
     "themes": "Rapporttemaer",
+    "asking": "Ønsker om tester",
     "ai": "AI-assistent",
     "email": "E-post",
     "webhooks": "Webhooks",

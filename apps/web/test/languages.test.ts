@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { addTexts, textsOf } from "@flawtrail/i18n";
+import { addTexts, AREAS, textsOf } from "@flawtrail/i18n";
 import nb from "../../../locales/nb/errors.json";
 
 const createError = (e: object) => Object.assign(new Error(), e);
@@ -22,7 +22,7 @@ let page = "en";
 // Two that aren't finished: one has most of Flawtrail and nothing for reports, one only the reports.
 const copy = (area: "reports") => textsOf("nb", area)!;
 addTexts("de", "reports", copy("reports"));
-for (const area of ["account", "app", "emails", "errors", "home", "settings", "signin", "terms", "ui"]) addTexts("sv", area, textsOf("nb", area)!);
+for (const area of Object.keys(AREAS)) if (area !== "reports" && area !== "signin") addTexts("sv", area, textsOf("nb", area)!);
 
 const { appLanguages, checkAppLanguage, checkReportLanguage, languageOf, languages, reportLanguages } = await import("../server/utils/languages");
 vi.stubGlobal("languageOf", languageOf);

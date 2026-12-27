@@ -21,11 +21,11 @@ describe("the standard view", () => {
     expect(ids(standardLayout(reader("security_lead")))).toEqual(work);
     expect(ids(standardLayout(reader("pentester")))).toEqual(work);
     expect(ids(standardLayout(reader("consultant")))).toEqual({ main: ["queue", "engagements"], side: ["activity"] });
-    expect(ids(standardLayout(reader("system_owner")))).toEqual({ main: ["numbers", "deadlines", "released", "expiring"], side: ["systems", "activity"] });
-    expect(ids(standardLayout(reader("customer")))).toEqual({ main: ["numbers", "deadlines", "released", "expiring"], side: ["posture", "systems", "activity"] });
+    expect(ids(standardLayout(reader("system_owner")))).toEqual({ main: ["asked", "numbers", "deadlines", "released", "expiring"], side: ["systems", "activity"] });
+    expect(ids(standardLayout(reader("customer")))).toEqual({ main: ["asked", "numbers", "deadlines", "released", "expiring"], side: ["posture", "systems", "activity"] });
   });
   it("starts with what waits for them, also for a lead who has something to fix", () => {
-    expect(ids(standardLayout(reader("security_lead", { fixes: true })))).toEqual({ main: ["queue", "numbers", "deadlines", "released", "expiring", "engagements"], side: ["posture", "systems", "activity"] });
+    expect(ids(standardLayout(reader("security_lead", { fixes: true })))).toEqual({ main: ["queue", "asked", "numbers", "deadlines", "released", "expiring", "engagements"], side: ["posture", "systems", "activity"] });
   });
   it("has two of the same width for whoever only reads", () => {
     expect(standardLayout(reader("viewer"))).toEqual({ main: [{ id: "posture", half: true }, { id: "activity", half: true }], side: [] });

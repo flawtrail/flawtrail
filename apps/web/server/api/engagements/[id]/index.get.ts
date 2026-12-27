@@ -26,7 +26,7 @@ export default defineEventHandler(async (event) => {
   }
   // Whoever follows the fixes at a customer gets those without a system too.
   const followed = full && !!e.customer && !!tally.noSystem && (await prisma.user.count({ where: contactsAt(e.customer.id) })) > 0;
-  const org = await orgSettings();
+  const [org, asked, lastTime, again] = await Promise.all([orgSettings(), full ? askedForIn(a.user, id) : null, full ? fromLastTime(a.user, e) : null, testAgainAfter(a.user, e)]);
   const iso = (d: Date | null) => (d ? d.toISOString() : null);
   const systems = e.systems.map((s) => s.system).filter((s) => full || !a.systemIds || a.systemIds.includes(s.id));
   return {
@@ -62,6 +62,11 @@ export default defineEventHandler(async (event) => {
       ? e.checklists.map((c) => ({ id: c.id, name: c.name, total: c.items.length, done: c.items.filter((i) => i.status !== "untested" && i.status !== "in_progress").length, failed: c.items.filter((i) => i.status === "fail").length }))
       : [],
     counts: { notes: full ? e._count.notes : 0, imports: full ? e._count.imports : 0, attackPaths: full ? e._count.paths : 0 },
+    /** What somebody asked for when it was planned, and what was still open after the test before. For the team. */
+    asked,
+    lastTime,
+    /** Whether they can ask for the next test from here, and which systems should have one. */
+    again,
     findings: followed ? { ...tally, noSystem: 0 } : tally,
     access: { view: a.view, role: a.role, canWrite: a.canWrite, canReview: a.canReview, canManage: a.canManage, canDeliver: a.canDeliver, canShare: a.canSendLetter && org.reportLinks, canImport: a.canWrite && can(a.user, "imports.run") },
   };

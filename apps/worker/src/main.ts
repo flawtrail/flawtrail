@@ -2,7 +2,7 @@ import { hostname } from "node:os";
 import { randomUUID } from "node:crypto";
 import { CHECK_EVERY_MS, reportText } from "@flawtrail/core";
 import { loadTexts } from "@flawtrail/i18n/files";
-import { backupPlan, getPrisma, latestBackups, pruneChecks, queueDeadlines, queueEmailJobs, queuePluginEvents, queuePluginSchedules, queueWebhooks, printSubject, recordCheck, s3Settings, demoOn, demoResetAt, signToken, tidyEmails, tidyPlugins, tidyWordFiles, storeAsset, tidyAway, type Job } from "@flawtrail/db";
+import { asking, backupPlan, getPrisma, latestBackups, pruneChecks, queueDeadlines, queueEmailJobs, queuePluginEvents, queuePluginSchedules, queueWebhooks, printSubject, recordCheck, s3Settings, demoOn, demoResetAt, signToken, tidyEmails, tidyPlugins, tidyWordFiles, storeAsset, tidyAway, type Job } from "@flawtrail/db";
 import { startOverWhenDue } from "@flawtrail/db/demo";
 import { startTelemetry, stopTelemetry, telemetryWanted, timed, watch } from "@flawtrail/telemetry";
 // A release has one version, and the web app holds it (docs/RELEASING.md).
@@ -189,6 +189,7 @@ async function start() {
         lastSweep = Date.now();
         await expireRiskAcceptances();
         await queueDeadlines(prisma);
+        await asking.queueTestReminders(prisma);
         await tidyWebhooks(prisma);
         await tidyEmails(prisma);
         await tidyPlugins(prisma);

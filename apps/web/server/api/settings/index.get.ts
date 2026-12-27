@@ -1,4 +1,4 @@
-import { DEFAULT_SLA_DAYS } from "@flawtrail/core";
+import { DEFAULT_SLA_DAYS, readAskQuestions } from "@flawtrail/core";
 import { parseSla } from "@flawtrail/db";
 
 export default defineEventHandler(async (event) => {
@@ -26,5 +26,11 @@ export default defineEventHandler(async (event) => {
     /** Whoever delivers a report can share it by link, for this many days at most. */
     reportLinks: o.reportLinks,
     reportLinkDays: o.reportLinkDays,
+    /** Who can ask for a test, what they are asked, and how often systems are tested. */
+    askOwners: o.askOwners,
+    askCustomers: o.askCustomers,
+    askQuestions: readAskQuestions(o.askQuestions),
+    retestMonths: o.retestMonths,
+    retestRemindWeeks: o.retestRemindWeeks,
   };
 });

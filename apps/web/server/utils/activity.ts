@@ -17,6 +17,7 @@ export type EntityType =
   | "engagement"
   | "finding"
   | "inbox"
+  | "test_request"
   | "system"
   | "customer"
   | "template"

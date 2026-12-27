@@ -67,6 +67,9 @@ const org = computed<NavItem[]>(() => [
 ]);
 
 function active(to: string, exact = false) {
+  // Asking for a test begins with a system. What was asked for is listed under Engagements.
+  if (route.path === "/ask") return to === "/systems";
+  if (route.path.startsWith("/ask/")) return to === "/engagements";
   return exact ? route.path === to : route.path === to || route.path.startsWith(`${to}/`);
 }
 

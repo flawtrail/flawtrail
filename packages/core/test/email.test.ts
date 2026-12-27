@@ -20,7 +20,7 @@ const visible = (html: string) => html.replace(/<style>[\s\S]*?<\/style>/g, "").
 
 describe("who can get which emails", () => {
   it("offers a role only what can wait for it", () => {
-    expect(emailKindsFor(role("system_owner"))).toEqual(["released", "assigned", "deadline", "retest_result", "comment"]);
+    expect(emailKindsFor(role("system_owner"))).toEqual(["released", "assigned", "deadline", "retest_result", "comment", "test_answer", "test_due"]);
     expect(emailKindsFor(role("consultant"))).toEqual(["retest_request", "changes", "comment"]);
     expect(emailKindsFor(role("security_lead"))).toContain("inbox");
     expect(emailKindsFor(role("viewer"))).toEqual([]);

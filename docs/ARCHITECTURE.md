@@ -98,6 +98,12 @@ compile them. Server code imports only server-safe entries.
   that isn't released. The engagement is required, because numbering, QA,
   the report and the release all belong to one; the system can wait. Without a
   system no owner gets the finding, so delivery warns about it.
+- **Test request** (`packages/db/src/asking.ts`, `server/utils/asking.ts`): somebody asks for a
+  test. draft → waiting ⇄ question → planned, declined or withdrawn. It holds the ids of its systems, all of
+  one customer, and the names of what isn't in Flawtrail yet. Answers to the organisation's own
+  questions are kept with the words of the question. Planning runs `createEngagement` and
+  claims the request in the same transaction, so two people make one engagement. `revision` counts
+  what whoever asked changes: nobody plans what they haven't read.
 - **Evidence**: HTTP request/response, tool output, plain text, screenshots, files. Texts are
   typed into where they stand (`FindingEvidenceText.vue`) and saved when the focus
   leaves. `stripHttp` (`core/src/http-message.ts`) takes cookies and needless headers
@@ -193,6 +199,12 @@ themselves, the reason when it was dismissed, and the finding it became if they
 can open that. The suggestion of where a report belongs (`matchPlaces` in core)
 compares its addresses and words with systems and scopes, and is shown only to
 people who sort.
+
+A test request has three sides (`requireAsk`). Whoever asked reads all of it and, until it is
+decided, changes it. The technical contact sees it once it is planned, without what
+somebody is worried about, the answers and the questions back. The team is whoever manages
+engagements and is let in to that customer, and never sees a draft. Everybody else gets the
+answer for a request that doesn't exist. `askScope` says which systems somebody can ask about.
 
 Files follow the same rules. Evidence is readable by whoever may read its
 finding (internal evidence only by the team), and by whoever may open a
@@ -547,7 +559,7 @@ same DNS answer the connection uses.
 
 Email (`packages/db/src/email.ts`) hangs off the audit log too. Whoever writes
 an event adds a row to `Email` for each person something now waits for: a kind
-and ids, never text. Deadlines have no event, so the worker looks for them every
+and ids, never text. Deadlines, and systems that are due to be tested again, have no event, so the worker looks for them every
 five minutes, and a unique key makes each one told once. Two minutes after a
 person's first row, one job per person gathers them all, so a delivery with
 twenty findings is one email. `apps/worker/src/email.ts` then asks again whether

@@ -23,6 +23,10 @@
       "label": "Retests waiting",
       "about": "Fixes to try again, the longest wait first."
     },
+    "asked": {
+      "label": "Tests you asked for",
+      "about": "Where they stand, questions back, and the days once they are planned."
+    },
     "numbers": {
       "label": "Your findings in numbers",
       "about": "Open, overdue, due soon, and accepted for a while."
@@ -200,6 +204,9 @@
     "retest": "Retest",
     "all": "All tasks",
     "asked": "Asked by agents",
+    "tests": "Tests asked for",
+    "wantsTest": "{{who}} asks for a test",
+    "wantsTestAt": "{{who}}, {{customer}}, asks for a test",
     "asks": "{{who}} asks",
     "needsYes": "Needs a yes",
     "allRequests": "View all requests",
@@ -276,6 +283,10 @@
     "inbox_other": "{{count}} reports in the inbox",
     "triage_one": "{{count}} submission in triage",
     "triage_other": "{{count}} submissions in triage",
+    "asks_one": "{{count}} test asked for",
+    "asks_other": "{{count}} tests asked for",
+    "askedBack_one": "{{count}} question about a test you asked for",
+    "askedBack_other": "{{count}} questions about a test you asked for",
     "review_one": "{{count}} finding to review",
     "review_other": "{{count}} findings to review",
     "changes_one": "{{count}} change requested",

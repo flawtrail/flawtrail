@@ -1,1 +1,31 @@
-{}
+{
+  "asking": {
+    "state": {
+      "withTeam": "Hos sikkerhetsteamet",
+      "answered": "Besvart",
+      "changed": "Endret",
+      "new": "Ny",
+      "waitsForThem": "Venter på dem",
+      "waitsForYou": "Venter på deg",
+      "planned": "Planlagt",
+      "declined": "Avslått",
+      "withdrawn": "Trukket",
+      "draft": "Utkast"
+    },
+    "askedBy": "{{who}} ba om den.",
+    "days": "{{from}} til {{until}}",
+    "fromDay": "fra {{day}}",
+    "untilDay": "til {{day}}",
+    "neededBy": "Trengs innen {{day}}",
+    "readyFrom": "Fra {{day}}",
+    "fromNeededBy": "Fra {{from}}, trengs innen {{until}}",
+    "againLate": "{{name}} skulle vært testet igjen innen {{day}}.",
+    "againSoon": "{{name}} bør testes igjen innen {{day}}.",
+    "youAsked": "Du spurte: {{question}}",
+    "theyAsk": "De spør: {{question}}",
+    "tested": "Testes {{days}}",
+    "againAfter_one": "Test igjen etter {{count}} måned",
+    "againAfter_other": "Test igjen etter {{count}} måneder",
+    "again": "Test igjen"
+  }
+}

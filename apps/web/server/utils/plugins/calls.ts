@@ -322,7 +322,7 @@ const CALLS: Record<PluginMethod, { input: z.ZodType; work: (s: CallScope, args:
   }),
   "engagements.create": call(z.tuple([z.strictObject({ title: z.string().trim().min(1).max(200), type: z.enum(ENGAGEMENT_TYPES), summary: z.string().trim().max(4000).optional(), status: z.enum(["planned", "active"]).default("planned") })]), async (s, [{ status, ...e }]) => {
     if (!s.person || s.person.kind === "agent" || !can(s.person, "engagements.manage")) throw new Refusal("forbidden", "Only somebody who can plan engagements can have one made.");
-    const { id, code, audit } = await createEngagement(s.person, newEngagementSchema.parse(e), undefined, status);
+    const { id, code, audit } = await createEngagement(s.person, newEngagementSchema.parse(e), { status });
     await record(s, audit);
     return { id, code };
   }),

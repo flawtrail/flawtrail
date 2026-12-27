@@ -59,6 +59,9 @@ page:
   accept a risk with a reason and an end date, and discuss findings with the
   testers. Internal comments, triage and evidence marked internal stay with
   the team.
+- **Asking for a test**: system owners and customers say what they need tested, and
+  the security team asks back and plans it. When a system is due again, its owner is
+  reminded, and the form is filled in from the last test ([guide](docs/ASKING.md)).
 - **Customers** each have systems, engagements and people of their own, with a wall
   around them. A consultancy works across all of them, and the customer's people sign
   in and see what was delivered to them, nothing else. A freelancer can be let in to
@@ -260,6 +263,7 @@ that want it in code (see `.env.example`):
 | How Flawtrail itself looks: colour, greys, menu, corners, typeface, light or dark to start with, its name and logo, the sign-in page | Settings → Appearance |
 | Each person's own text size, spacing and contrast | Settings → Display, for everyone |
 | Customers, their people, and colleagues who work for some of them only | Settings → Customers and Settings → People ([guide](docs/CUSTOMERS.md)) |
+| Who can ask for a test, what they are asked, and how often systems are tested | Settings → Asking for tests; off unless you turn it on ([guide](docs/ASKING.md)) |
 | Whether people can add holidays, conferences and training, so nobody books them for a test | Settings → Organisation; off unless you turn it on. A plugin can bring it from an HR system ([guide](docs/PLUGIN-DEVELOPMENT.md#what-flawtrail-offers)) |
 | Report themes, fonts, logos, labels, severity colours | Settings → Report themes. **Browse** has themes others made ([guide](docs/THEMES.md)) |
 | A report layout of your own, as Vue-style templates and CSS | Settings → Report themes → a theme → Write as code ([guide](docs/THEME-CODE.md)) |

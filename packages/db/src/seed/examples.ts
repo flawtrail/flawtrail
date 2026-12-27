@@ -16,6 +16,7 @@ import {
 import type { PrismaClient } from "../generated/client";
 import { loadReportSource, parseSla } from "../report";
 import { addRoles, addStarterLibrary } from "../setup/install";
+import { ASKS, ASK_QUESTIONS } from "./asks";
 import { ENGAGEMENTS, type EngagementSpec, type FindingSpec } from "./engagements";
 import { INBOX } from "./inbox";
 import { AWAY, CUSTOMERS, FIELDS, GROUPS, LABELS, ORG_NAME, PEOPLE, SYSTEMS, VENDOR } from "./org";
@@ -67,6 +68,8 @@ export async function addExamples(prisma: PrismaClient, { passwordHash }: { pass
     }));
   const org = await prisma.orgSettings.upsert({ where: { id: "org" }, update: {}, create: { id: "org", orgName: ORG_NAME } });
   if (org.orgName === "Flawtrail") await prisma.orgSettings.update({ where: { id: "org" }, data: { orgName: ORG_NAME } });
+  // The examples of tests that people ask for need the form to be there.
+  await prisma.orgSettings.update({ where: { id: "org" }, data: { askOwners: true, askCustomers: true, askQuestions: ASK_QUESTIONS as object[], retestMonths: 12 } });
   const sla = parseSla(org.slaDays);
 
   // Fields --------------------------------------------------------------------
@@ -192,6 +195,7 @@ export async function addExamples(prisma: PrismaClient, { passwordHash }: { pass
         tags: s.tags,
         fields: s.businessUnit ? { business_unit: s.businessUnit } : {},
         customerId: s.customer ? customers[s.customer]! : null,
+        retestMonths: s.retestMonths ?? null,
         createdAt: at(-330),
         owners: { create: s.owners.map(([p, role], i) => ({ userId: people[p]!, role, createdAt: at(-330 + i) })) },
         ownerGroups: { create: (s.ownerGroups ?? []).map(([g, role]) => ({ groupId: groups[g]!, role, createdAt: at(-300) })) },
@@ -529,6 +533,36 @@ export async function addExamples(prisma: PrismaClient, { passwordHash }: { pass
     const about = { entityType: "inbox", entityId: item.id, metadata: { title: r.title } };
     log({ action: "reported_finding", actorId: people[r.by]!, ...about, createdAt: at(r.created), tokenId: r.agent ? tokenIds[r.by] : undefined });
     if (decided?.state === "dismissed") log({ action: "dismissed_report", actorId: people[decided.by]!, ...about, createdAt: at(decided.at) });
+  }
+
+  // Tests people ask for ------------------------------------------------------
+  for (const r of ASKS) {
+    const earlier = r.again ? await prisma.engagement.findUniqueOrThrow({ where: { code: r.again }, select: { id: true } }) : null;
+    const q = r.question;
+    const ask = await prisma.testRequest.create({
+      data: {
+        state: q ? "question" : "waiting",
+        askedById: people[r.by]!,
+        customerId: r.customer ? customers[r.customer]! : null,
+        systemIds: [systems[r.system]!],
+        kind: r.kind,
+        place: r.place,
+        worries: r.worries,
+        readyFrom: r.readyFrom === undefined ? null : day(r.readyFrom),
+        neededBy: r.neededBy === undefined ? null : day(r.neededBy),
+        why: r.why ?? "",
+        notOn: r.notOn ?? "",
+        contactId: people[r.contact]!,
+        answers: ASK_QUESTIONS.flatMap(({ id, question }) => (r.answers[id] ? [{ id, question, answer: r.answers[id] }] : [])),
+        earlierId: earlier?.id ?? null,
+        messages: q ? [{ id: "1", from: "team", userId: people[q.by]!, text: q.text, at: at(q.at).toISOString() }] : [],
+        sentAt: at(r.sent),
+        createdAt: at(r.sent),
+      },
+    });
+    const about = { entityType: "test_request", entityId: ask.id, metadata: { name: SYSTEMS.find((s) => s.key === r.system)!.name } };
+    log({ action: "asked_for_test", actorId: people[r.by]!, ...about, createdAt: at(r.sent) });
+    if (q) log({ action: "asked_back", actorId: people[q.by]!, ...about, createdAt: at(q.at) });
   }
 
   // Recently opened engagements, so home and the palette have history.

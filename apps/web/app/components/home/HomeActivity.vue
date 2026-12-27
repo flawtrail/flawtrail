@@ -32,6 +32,7 @@ const id = useId();
               <template #what>
                 <NuxtLink v-if="e.finding" :to="`/findings/${e.finding.id}`" class="text-ink hover:underline">{{ e.finding.title }}</NuxtLink>
                 <NuxtLink v-else-if="e.engagement" :to="`/engagements/${e.engagement.id}`" class="whitespace-nowrap font-mono text-[0.75rem] text-ink hover:underline">{{ e.engagement.code }}</NuxtLink>
+                <NuxtLink v-else-if="e.system" :to="`/systems/${e.system.id}`" class="text-ink hover:underline">{{ e.system.name }}</NuxtLink>
               </template>
             </TextParts>
           </p>

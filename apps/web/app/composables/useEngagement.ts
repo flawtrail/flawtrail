@@ -1,5 +1,5 @@
 import type { InjectionKey, Ref } from "vue";
-import type { PdfPasswordMode, SeverityCounts } from "@flawtrail/core";
+import type { AskAnswer, PdfPasswordMode, SeverityCounts } from "@flawtrail/core";
 import type { Party } from "~/utils/parties";
 
 // The engagement a workspace page belongs to. The shell (pages/engagements/[id].vue)
@@ -40,6 +40,24 @@ export interface EngagementDetail {
   checklists: { id: string; name: string; total: number; done: number; failed: number }[];
   counts: { notes: number; imports: number; attackPaths: number };
   findings: { severity: SeverityCounts; total: number; triage: number; inReview: number; draft: number; ready: number; noSystem: number; open: number; overdue: number };
+  /** What somebody asked for when this was planned, and what was still open after the test before. For the team. */
+  asked: {
+    id: string | null;
+    askedBy: { id: string; name: string } | null;
+    contact: { id: string; name: string } | null;
+    kind: string;
+    place: string;
+    worries: string;
+    readyFrom: string | null;
+    neededBy: string | null;
+    why: string;
+    notOn: string;
+    answers: AskAnswer[];
+    messages: { id: string; from: "team" | "asker"; text: string; at: string }[];
+  } | null;
+  lastTime: { id: string | null; code: string; deliveredAt: string | null; findings: { id: string; ref: string | null; title: string; severity: string; status: string | null; system: { key: string; name: string } | null }[]; more: number } | null;
+  /** Once it is delivered: whether its systems can be tested again from here, and those it is time for. */
+  again: { may: boolean; due: { name: string; by: string; state: "soon" | "late" }[] } | null;
   access: { view: "full" | "released"; role: string | null; canWrite: boolean; canReview: boolean; canManage: boolean; canDeliver: boolean; canShare: boolean; canImport: boolean };
 }
 

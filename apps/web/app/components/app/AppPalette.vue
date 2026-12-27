@@ -37,6 +37,7 @@ const commands = computed<CommandItem[]>(() => {
   const list: CommandItem[] = [...allCommands()];
 
   if (can("engagements.manage")) list.push({ id: "new-engagement", label: "New engagement", icon: "plus", group: "Create", keywords: ["create", "pentest", "test"], run: () => void navigateTo("/engagements?new=1") });
+  if (me.value?.asking?.may) list.push({ id: "ask-for-test", label: "Ask for a test", hint: "The security team plans it", icon: "clipboard", group: "Create", keywords: ["request", "pentest", "new", "again"], run: () => void navigateTo("/ask") });
   if ((can("findings.write") || can("inbox.triage")) && !["/findings", "/inbox"].includes(route.path)) list.push({ id: "new-finding", label: "New finding", hint: "Also when you don't know where it belongs", icon: "plus", group: "Create", keywords: ["create", "report", "vulnerability", "inbox"], run: () => void navigateTo("/findings?new=1") });
   if (offersAway.value) list.push({ id: "time-away", label: "Time away", hint: "Your holidays, conferences and training", icon: "calendar-off", group: "Create", keywords: ["add", "holiday", "vacation", "leave", "conference", "training", "absence", "off"], run: () => void showAway() });
   if (can("systems.manage")) list.push({ id: "new-system", label: "New system", icon: "server", group: "Create", keywords: ["create", "asset", "application"], run: () => void navigateTo("/systems?new=1") });

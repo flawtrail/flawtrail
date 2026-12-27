@@ -61,6 +61,21 @@
       "heading_one": "A report you shared by link was downloaded",
       "heading_other": "{{count}} reports you shared by link were downloaded"
     },
+    "test_asked": {
+      "label": "Tests people ask for",
+      "heading_one": "Somebody asks for a test",
+      "heading_other": "{{count}} tests people ask for"
+    },
+    "test_answer": {
+      "label": "Tests you asked for",
+      "heading_one": "News about a test you asked for",
+      "heading_other": "News about {{count}} tests you asked for"
+    },
+    "test_due": {
+      "label": "Time to test again",
+      "heading_one": "{{count}} system to test again soon",
+      "heading_other": "{{count}} systems to test again soon"
+    },
     "inbox": {
       "label": "New reports in the shared inbox",
       "heading_one": "{{count}} new report in the shared inbox",

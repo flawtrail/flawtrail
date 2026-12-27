@@ -43,7 +43,7 @@ const shortcuts = useState("shortcuts-open", () => false);
 const area = computed(() => {
   const pages: Record<string, string> = {
     engagements: $t("app.menu.engagements"), findings: isOwner.value && !atCustomer.value ? $t("app.menu.myFindings") : $t("app.menu.findings"),
-    inbox: can("inbox.triage") ? $t("app.menu.inbox") : $t("app.menu.myReports"), systems: $t("app.menu.systems"), customers: $t("app.menu.customers"), people: $t("app.menu.people"), retests: $t("app.menu.retests"), insights: $t("app.menu.insights"), activity: $t("app.menu.auditLog"),
+    inbox: can("inbox.triage") ? $t("app.menu.inbox") : $t("app.menu.myReports"), systems: $t("app.menu.systems"), ask: route.path === "/ask" ? $t("app.menu.systems") : $t("app.menu.engagements"), customers: $t("app.menu.customers"), people: $t("app.menu.people"), retests: $t("app.menu.retests"), insights: $t("app.menu.insights"), activity: $t("app.menu.auditLog"),
     library: $t("app.menu.library"), settings: $t("app.menu.settings"), plugins: $t("app.menu.plugins"), requests: $t("app.menu.requests"),
   };
   return pages[route.path.split("/")[1] ?? ""] ?? $t("app.menu.home");

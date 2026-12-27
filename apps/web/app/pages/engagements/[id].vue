@@ -69,6 +69,7 @@ const menu = computed<MenuEntry[]>(() => {
       m.push({ label: s === "closed" ? "Close engagement" : s === "cancelled" ? "Cancel engagement" : `Back to ${engagementStatusMeta(s).label.toLowerCase()}`, icon: s === "cancelled" ? "circle-slash" : "rotate-ccw", onSelect: () => setStatus(s) });
     }
   }
+  if (e.value.again?.may) m.push({ label: "Test again", icon: "repeat", description: "The form to ask for a test, filled in from this one", onSelect: () => navigateTo(`/ask?again=${id.value}`) });
   if (full.value) {
     m.push({ label: "Export findings as CSV", icon: "sheet", onSelect: () => window.open(`/api/insights/export?engagement=${id.value}`, "_blank") });
     m.push({ label: "Download findings", icon: "file-down", description: "Markdown and evidence, to keep or to import elsewhere", onSelect: () => window.open(`/api/engagements/${id.value}/findings/export`, "_blank") });

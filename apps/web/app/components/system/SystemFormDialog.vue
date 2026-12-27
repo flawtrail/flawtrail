@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Button, Dialog, Select, TextArea, TextField, toast } from "@flawtrail/ui";
-import { CRITICALITIES, CRITICALITY_META, SYSTEM_KEY_PATTERN, SYSTEM_KINDS, SYSTEM_KIND_META } from "@flawtrail/core";
+import { RETEST_MONTHS, everyMonths, CRITICALITIES, CRITICALITY_META, SYSTEM_KEY_PATTERN, SYSTEM_KINDS, SYSTEM_KIND_META } from "@flawtrail/core";
 import type { SelectOption } from "@flawtrail/ui";
 import type { PickedOwner } from "./SystemOwnerPicker.vue";
 
@@ -18,6 +18,8 @@ interface SystemValues {
   environment: string;
   url: string;
   tags: string[];
+  /** Tested again after so many months. Null: as the organisation says, 0: never. */
+  retestMonths: number | null;
   customer: { id: string; name: string } | null;
   owners: PickedOwner[];
 }
@@ -26,7 +28,7 @@ const props = defineProps<{ system?: SystemValues | null; /** Whose it is, when 
 const open = defineModel<boolean>("open", { default: false });
 const emit = defineEmits<{ saved: [id: string] }>();
 
-const blank = () => ({ key: "", name: "", description: "", kind: "web_app", criticality: "medium", dataLabel: "internal", environment: "production", url: "", tags: "" });
+const blank = () => ({ key: "", name: "", description: "", kind: "web_app", criticality: "medium", dataLabel: "internal", environment: "production", url: "", tags: "", retest: "" });
 const form = reactive(blank());
 const { any: anyCustomer, choices: customerChoices, start: startCustomer } = useCustomers();
 const { load } = useWorkspace();
@@ -46,7 +48,7 @@ watch(open, async (o) => {
   if (!o) return;
   const s = props.system;
   customer.value = s ? (s.customer?.id ?? OWN_CUSTOMER) : (props.customer ?? "");
-  Object.assign(form, s ? { key: s.key, name: s.name, description: s.description, kind: s.kind, criticality: s.criticality, dataLabel: s.dataLabel, environment: s.environment, url: s.url, tags: s.tags.join(", ") } : blank());
+  Object.assign(form, s ? { key: s.key, name: s.name, description: s.description, kind: s.kind, criticality: s.criticality, dataLabel: s.dataLabel, environment: s.environment, url: s.url, tags: s.tags.join(", "), retest: s.retestMonths === null ? "" : String(s.retestMonths) } : blank());
   owners.value = s ? [...s.owners] : [];
   keyTouched.value = !!s;
   error.value = "";
@@ -68,6 +70,11 @@ const keyError = computed(() => (form.key && !SYSTEM_KEY_PATTERN.test(form.key.t
 
 const kindOptions: SelectOption[] = SYSTEM_KINDS.map((k) => ({ label: SYSTEM_KIND_META[k].label, value: k, icon: SYSTEM_KIND_META[k].icon }));
 const criticalityOptions: SelectOption[] = CRITICALITIES.map((c) => ({ label: CRITICALITY_META[c].label, value: c, description: CRITICALITY_META[c].description }));
+const retestOptions: SelectOption[] = [
+  { label: "As the organisation says", value: "" },
+  ...RETEST_MONTHS.map((n) => ({ label: everyMonths(n), value: String(n) })),
+  { label: "No reminder", value: "0" },
+];
 const labelOptions: SelectOption[] = [
   { label: "Public", value: "public" },
   { label: "Internal", value: "internal" },
@@ -91,6 +98,7 @@ async function save() {
     environment: form.environment.trim(),
     url: form.url.trim(),
     tags: form.tags.split(",").map((t) => t.trim()).filter(Boolean),
+    retestMonths: form.retest === "" ? null : Number(form.retest),
   };
   const ownerBody = owners.value.map(({ kind, id, role }) => ({ kind, id, role }));
   try {
@@ -134,6 +142,7 @@ async function save() {
       <Select v-model="form.dataLabel" label="Data" :options="labelOptions" />
       <div class="sm:col-span-2"><TextField v-model="form.url" label="Address" placeholder="https://portal.example.com" /></div>
       <div class="sm:col-span-2"><TextArea v-model="form.description" label="Description" :rows="3" placeholder="What it does, who uses it, and anything a tester should know." autosize /></div>
+      <div class="sm:col-span-2"><Select v-model="form.retest" label="Test again" :options="retestOptions" help="Its owner and the last lead get one reminder when it is time." /></div>
       <div class="sm:col-span-2"><TextField v-model="form.tags" label="Tags" placeholder="customer-facing, pci" help="Separate tags with commas." /></div>
       <div class="flex flex-col gap-1.5 sm:col-span-2">
         <span class="sk-label">Owners</span>

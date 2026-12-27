@@ -8,7 +8,7 @@ import { CRITICALITY_META, SYSTEM_KIND_META, type Criticality, type SystemKind }
 useHead({ title: "Systems" });
 const route = useRoute();
 const router = useRouter();
-const { can, isOwner, atCustomer } = useMe();
+const { me, can, isOwner, atCustomer } = useMe();
 const { several: severalCustomers, choices: customerChoices } = useCustomers();
 const { load } = useWorkspace();
 if (severalCustomers.value) onMounted(() => void load());
@@ -50,6 +50,7 @@ const totalOpen = (s: { risk: { open: Record<string, number> } }) => Object.valu
 <template>
   <PageBody width="xl">
     <PageHeader title="Systems" :description="atCustomer ? 'What we test for you, and what is still open on it.' : 'What gets tested, who owns it and what is still open on it.'">
+      <Button v-if="me?.asking?.may" :variant="canManage ? 'secondary' : 'primary'" icon="clipboard" @click="navigateTo('/ask')">Ask for a test</Button>
       <Button v-if="canManage" variant="primary" icon="plus" @click="creating = true">New system</Button>
     </PageHeader>
 
@@ -88,6 +89,7 @@ const totalOpen = (s: { risk: { open: Record<string, number> } }) => Object.valu
               <span v-if="s.risk.overdue" class="font-semibold text-danger">{{ s.risk.overdue }} overdue</span>
               <span>{{ plural(s.engagements, "engagement") }}</span>
               <span>{{ s.lastTested ? "Last tested " + formatDate(s.lastTested, { day: "numeric", month: "short", year: "numeric" }) : "Never tested" }}</span>
+              <span v-if="s.testAgain" class="font-medium text-warning">Time to test it again</span>
             </div>
           </div>
         </NuxtLink>
@@ -135,6 +137,7 @@ const totalOpen = (s: { risk: { open: Record<string, number> } }) => Object.valu
             <td class="text-xs whitespace-nowrap text-muted">
               <template v-if="s.lastTested">{{ formatDate(s.lastTested, { day: "numeric", month: "short", year: "numeric" }) }}</template>
               <span v-else class="text-faint">Never</span>
+              <span v-if="s.testAgain" class="block font-medium whitespace-normal text-warning">Time to test again</span>
             </td>
             <td class="text-right tabular-nums text-ink-2">{{ s.engagements }}</td>
           </tr>

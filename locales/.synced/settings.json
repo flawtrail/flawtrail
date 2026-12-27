@@ -6,6 +6,7 @@
   "menu": {
     "organisationPage": "Organisation and SLAs",
     "themes": "Report themes",
+    "asking": "Asking for tests",
     "ai": "AI assistant",
     "email": "Email",
     "webhooks": "Webhooks",

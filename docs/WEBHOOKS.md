@@ -42,6 +42,10 @@ manage organisation settings). The worker sends them, so it has to be running.
 - A report in the shared inbox (`subject.type` is `inbox`) belongs to no
   engagement, so only `subject` and `actor` are filled in. When it is accepted,
   `created_finding` follows, or `merged_finding` if it was added to another.
+- When somebody asks for a test (`asked_for_test`, `planned_test_request`,
+  `declined_test_request` and a few more), `subject.type` is `test_request`. `system` is
+  filled in when it is about one system, and `engagement` once it is planned. What they
+  wrote is never sent.
 - `url` is built from `NUXT_PUBLIC_ORIGIN`, and `null` without it. Opening it
   still takes signing in.
 - `details` is empty except for `changed_engagement_status`,
@@ -57,7 +61,7 @@ sent.
 
 ## Events
 
-*Every event* means everything that happens to engagements, the inbox,
+*Every event* means everything that happens to engagements, tests people ask for, the inbox,
 findings, reports, remediation, discussion, systems, themes and the library, and what
 agents and the AI assistant do. Sign-ins and administration (people, roles,
 tokens, settings, webhooks) say who has access and when they were here, so

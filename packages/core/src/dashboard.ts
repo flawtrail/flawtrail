@@ -47,6 +47,7 @@ const all = {
   agents: { group: "work", icon: "bot", column: "main", for: (r) => !r.outside && may(r, "findings.write", "inbox.triage") },
   inbox: { group: "work", icon: "inbox", column: "main", for: (r) => !r.outside && may(r, "inbox.triage") },
   retests: { group: "work", icon: "repeat", column: "main", for: (r) => !r.outside && may(r, "retests.perform") },
+  asked: { group: "work", icon: "clipboard", column: "main", quiet: true, for: (r) => may(r, "remediation.manage", "engagements.manage") },
   numbers: { group: "work", icon: "hash", column: "main", for: fixer },
   deadlines: { group: "work", icon: "alarm-clock", column: "main", for: fixer },
   released: { group: "work", icon: "send", column: "main", quiet: true, for: fixer },
@@ -99,7 +100,7 @@ export const widgetsIn = (layout: DashboardLayout): WidgetId[] => [...layout.mai
 export function standardLayout(r: DashboardReader): DashboardLayout {
   const fixes = r.fixes || !may(r, "findings.write");
   // What others wait for comes first. One's own fixes have a deadline that says when.
-  const main: OwnWidgetId[] = ["queue", ...(fixes ? (["numbers", "deadlines", "released", "expiring"] as const) : []), ...(r.demo ? (["agents"] as const) : []), "engagements"];
+  const main: OwnWidgetId[] = ["queue", ...(fixes ? (["asked", "numbers", "deadlines", "released", "expiring"] as const) : []), ...(r.demo ? (["agents"] as const) : []), "engagements"];
   const side: OwnWidgetId[] = ["posture", ...(fixes ? (["systems"] as const) : []), "activity"];
   const placed = (ids: OwnWidgetId[], column: Column): PlacedWidget[] => [...ids.filter((id) => WIDGETS[id].for(r)), ...r.plugins.filter((p) => p.standard && p.column === column).map((p) => p.id)].map((id) => ({ id }));
   const layout = { main: placed(main, "main"), side: placed(side, "side") };

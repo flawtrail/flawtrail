@@ -23,6 +23,10 @@
       "label": "Retester som venter",
       "about": "Rettelser som skal prøves igjen, de som har ventet lengst først."
     },
+    "asked": {
+      "label": "Tester du har bedt om",
+      "about": "Hvor de står, spørsmål tilbake, og dagene når de er planlagt."
+    },
     "numbers": {
       "label": "Funnene dine i tall",
       "about": "Åpne, over fristen, med frist snart og akseptert en stund."
@@ -200,6 +204,9 @@
     "retest": "Retest",
     "all": "Alle oppgaver",
     "asked": "Spørsmål fra agenter",
+    "tests": "Ønskede tester",
+    "wantsTest": "{{who}} ber om en test",
+    "wantsTestAt": "{{who}}, {{customer}}, ber om en test",
     "asks": "{{who}} spør",
     "needsYes": "Trenger et ja",
     "allRequests": "Se alle forespørsler",
@@ -276,6 +283,10 @@
     "inbox_other": "{{count}} rapporter i innboksen",
     "triage_one": "{{count}} innsendt til triage",
     "triage_other": "{{count}} innsendte til triage",
+    "asks_one": "{{count}} ønsket test",
+    "asks_other": "{{count}} ønskede tester",
+    "askedBack_one": "{{count}} spørsmål om en test du ba om",
+    "askedBack_other": "{{count}} spørsmål om en test du ba om",
     "review_one": "{{count}} funn å kvalitetssikre",
     "review_other": "{{count}} funn å kvalitetssikre",
     "changes_one": "{{count}} funn må endres",

@@ -19,6 +19,15 @@ need something from you, and says so here.
   [How it works](docs/AGENTS.md#in-a-tool-that-uses-the-rest-api).
 - In the REST API: `GET /api/v1/findings/{id}`, and `/api/v1/engagements/{id}/log` to read and
   write the activity log.
+- **Ask for a test in Flawtrail.** System owners and customers say what they need tested, and when. The
+  security team finds it under *Engagements → Asked for*, asks back, declines it with a reason, or
+  plans it, which makes the engagement. Whoever asked sees where it stands and the dates. Off until
+  you turn it on under *Settings → Asking for tests*, where you add your own questions too.
+  [How it works](docs/ASKING.md).
+- **Test again**: the same form, filled in from the last test. The new engagement can bring the
+  scope, checklists and theme along, and lists the findings that are still open. You can say how
+  often systems are tested, for all of them or for one. The owner and the last lead are then
+  reminded once when it is time.
 - **Passwords on PDFs.** *Settings → Organisation and SLAs* says whether PDFs never have one, always
   have one, or each engagement decides. The password is made for you, or you write your own, and
   whoever can open the report can look it up there. It is on the report, every delivered version, the
@@ -63,6 +72,8 @@ need something from you, and says so here.
 - Spelling and grammar are checked in every language that LanguageTool knows, not only in English.
 - In the AI writer, *Translate* offers every language a report can be in.
 - A PDF says which language it is in, for screen readers. Before, it always said English.
+- Webhooks and plugins can hear when somebody asks for a test, and when it is planned or declined.
+  A webhook for *every event* gets these too.
 - For plugins: `engagements.create`, `triage.accept` and `canWrite`, with the permissions
   `write:engagements` and `write:accept`.
 - For plugins: a report can show what a plugin stored with a finding or an engagement. `report` in

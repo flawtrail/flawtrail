@@ -23,6 +23,8 @@ export default defineEventHandler(async (event) => {
     org: { name: org?.orgName ?? "Flawtrail", defaultLanguage: org?.defaultLanguage ?? "en" },
     display: displayOf(display),
     timeAway: !!org?.timeAway,
+    // Whether they can ask for a test, and whether they decide about those others ask for.
+    asking: { may: !!org && mayAsk(user, org), decides: decidesAsks(user) },
     ai: { enabled: !!org?.aiEnabled && aiConfigured(org), notice: org?.aiNotice ?? "", blockedLabels: org?.aiBlockedLabels ?? [] },
     // Whether there are customers this person works for, and what they have to do with them. Nothing for somebody at one.
     customers: user.outside ? null : { any: !!customer, several: !!customer && (user.customers?.length ?? 2) > 1, manage: !demoOn() && mayManageCustomers(user), everyone: !user.customers },

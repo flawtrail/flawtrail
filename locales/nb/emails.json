@@ -61,6 +61,21 @@
       "heading_one": "En rapport du har delt med lenke, ble lastet ned",
       "heading_other": "{{count}} rapporter du har delt med lenke, ble lastet ned"
     },
+    "test_asked": {
+      "label": "Tester noen ber om",
+      "heading_one": "Noen ber om en test",
+      "heading_other": "{{count}} tester noen ber om"
+    },
+    "test_answer": {
+      "label": "Tester du har bedt om",
+      "heading_one": "Nytt om en test du ba om",
+      "heading_other": "Nytt om {{count}} tester du ba om"
+    },
+    "test_due": {
+      "label": "På tide å teste igjen",
+      "heading_one": "{{count}} system bør snart testes igjen",
+      "heading_other": "{{count}} systemer bør snart testes igjen"
+    },
     "inbox": {
       "label": "Nye rapporter i den felles innboksen",
       "heading_one": "{{count}} ny rapport i den felles innboksen",

@@ -318,6 +318,81 @@ describe.skipIf(!hasDb)("sending", () => {
     expect(server.received[1]!.data).toMatch(/^Subject: 1 new finding to fix/m);
   });
 
+  describe("tests people ask for", () => {
+    const asked = (data: Partial<Prisma.TestRequestUncheckedCreateInput> = {}) =>
+      real.testRequest.create({ data: { state: "waiting", askedById: id("owner"), contactId: id("technical"), systemIds: [ids.system], worries: "The new login keeps passwords", sentAt: new Date(), ...data } });
+    const about = (action: string, by: Who, entityId: string) => db.queueEmails(prisma, { action, actorId: id(by), findingId: null, entityId, metadata: { name: "Payments" } });
+    afterEach(() => real.testRequest.deleteMany({ where: { askedById: { startsWith: `mail-${RUN}` } } }));
+
+    it("reach whoever plans tests, without what somebody wrote, and only while they wait", async () => {
+      const r = await asked();
+      await about("asked_for_test", "owner", r.id);
+      expect(await who()).toEqual(["manager"]);
+      expect(await work("manager")).toMatchObject({ result: { sent: 1 } });
+      const { data } = server.received[0]!;
+      expect(data).toMatch(/^Subject: Somebody asks for a test/m);
+      expect(textOf(data)).toContain(`https://reports.nordlys.example/engagements?status=asked&ask=${r.id}`);
+      expect(data + textOf(data)).not.toMatch(/login|passwords/);
+      // Withdrawn before the email went out.
+      await about("changed_test_request", "owner", r.id);
+      await real.testRequest.update({ where: { id: r.id }, data: { state: "withdrawn" } });
+      expect(await work("manager")).toMatchObject({ result: { sent: 0 } });
+    });
+
+    it("say to whoever asked what became of it, and to the technical contact once it is planned", async () => {
+      const r = await asked({ messages: [{ id: "1", from: "team", userId: id("manager"), text: "Which environment?", at: new Date().toISOString() }], state: "question" });
+      await about("asked_back", "manager", r.id);
+      expect(await who()).toEqual(["owner"]);
+      expect(await work("owner")).toMatchObject({ result: { sent: 1 } });
+      expect(textOf(server.received[0]!.data)).toContain(`https://reports.nordlys.example/ask/${r.id}`);
+      expect(textOf(server.received[0]!.data)).not.toContain("environment");
+      await real.testRequest.update({ where: { id: r.id }, data: { state: "waiting" } });
+      await about("answered_back", "owner", r.id);
+      expect(await who()).toEqual(["manager"]);
+      await real.email.deleteMany({ where: mine });
+      await real.testRequest.update({ where: { id: r.id }, data: { state: "planned" } });
+      await about("planned_test_request", "manager", r.id);
+      expect(await who()).toEqual(["owner", "technical"]);
+      expect(await work("technical")).toMatchObject({ result: { sent: 1 } });
+    });
+
+    it("remind the owners and the last lead once when a system should be tested again", async () => {
+      const lead = (role: keyof typeof ROLES) => real.user.update({ where: { id: id("lead") }, data: { roleId: `mail-${RUN}-role-${role}` } });
+      const sweepAgain = async () => {
+        await db.asking.queueTestReminders(prisma);
+        return (await real.email.findMany({ where: { ...mine, kind: "test_due" } })).map((e) => e.userId.slice(`mail-${RUN}-`.length)).sort();
+      };
+      await real.engagement.update({ where: { id: ids.engagement }, data: { deliveredAt: new Date(Date.now() - 340 * DAY) } });
+      try {
+        // Nobody asked for that.
+        org = { ...org, retestMonths: null, retestRemindWeeks: 8 };
+        expect(await sweepAgain()).toEqual([]);
+        await real.system.update({ where: { id: ids.system }, data: { retestMonths: 12 } });
+        await lead("manager");
+        org = { ...org, askOwners: true };
+        expect(await sweepAgain()).toEqual(["lead", "owner", "quiet"]);
+        expect(await work("owner")).toMatchObject({ result: { sent: 1 } });
+        expect(textOf(server.received[0]!.data)).toContain(`https://reports.nordlys.example/ask?again=${ids.engagement}&system=${ids.system}`);
+        // Once, also long after the email is gone from the queue.
+        await real.email.updateMany({ where: mine, data: { status: "sent", createdAt: new Date(Date.now() - 400 * DAY) } });
+        await db.tidyEmails(prisma);
+        expect(await sweepAgain()).toEqual(["lead", "owner", "quiet"]);
+        expect((await waiting()).length).toBe(0);
+        await real.email.deleteMany({ where: mine });
+        // Somebody asked for it, so nobody has to be told, not even those who were about to be.
+        expect(await sweepAgain()).toEqual(["lead", "owner", "quiet"]);
+        await asked();
+        expect(await work("owner")).toMatchObject({ result: { sent: 0 } });
+        await real.email.deleteMany({ where: mine });
+        expect(await sweepAgain()).toEqual([]);
+      } finally {
+        await lead("lead");
+        await real.system.update({ where: { id: ids.system }, data: { retestMonths: null } });
+        await real.engagement.update({ where: { id: ids.engagement }, data: { deliveredAt: null } });
+      }
+    });
+  });
+
   it("tells nobody about something they can't open any more", async () => {
     const f = await finding();
     await happened("released_finding", f, "lead");

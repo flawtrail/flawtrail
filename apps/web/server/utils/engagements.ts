@@ -38,8 +38,26 @@ export interface MadeByApp {
   scope: { kind: ScopeKind; value: string; notes: string; inScope: boolean }[];
 }
 
-/** Makes an engagement with the rights of `planner`, who leads it unless they named somebody else. `status`: active when the work goes on already. */
-export async function createEngagement(planner: SessionUser, b: z.infer<typeof newEngagementSchema>, app?: MadeByApp, status: "planned" | "active" = "planned"): Promise<{ id: string; code: string; audit: Omit<ActivityInput, "actor"> }> {
+/** Somebody asked for it (utils/asking.ts): who tests with the lead, and what comes along from the test before. */
+export interface MadeOfAsk {
+  testerIds: string[];
+  scope: { kind: string; value: string; notes: string; inScope: boolean; systemId: string | null }[];
+  checklists: { templateId: string | null; name: string; items: { ref: string; section: string; title: string; guidance: string }[] }[];
+  /** The test before, when its open findings are looked at first. */
+  earlierId: string | null;
+  /** Ties the request to it, or throws when somebody else was first. */
+  claim: (tx: Prisma.TransactionClient, engagementId: string) => Promise<void>;
+}
+
+interface MadeFrom {
+  app?: MadeByApp;
+  ask?: MadeOfAsk;
+  /** active: the work goes on already. */
+  status?: "planned" | "active";
+}
+
+/** Makes an engagement with the rights of `planner`, who leads it unless they named somebody else. */
+export async function createEngagement(planner: SessionUser, b: z.infer<typeof newEngagementSchema>, { app, ask, status = "planned" }: MadeFrom = {}): Promise<{ id: string; code: string; audit: Omit<ActivityInput, "actor"> }> {
   if (b.startDate && b.endDate && b.endDate < b.startDate) throw createError({ statusCode: 400, statusMessage: "The test period ends before it starts." });
   if (b.language) checkReportLanguage(b.language, (await orgSettings()).defaultLanguage);
   const customer = await requireCustomer(planner, b.customerId);
@@ -67,7 +85,7 @@ export async function createEngagement(planner: SessionUser, b: z.infer<typeof n
       const same = await tx.engagement.findFirst({ where: { AND: [teamScope(app.agent), { status: { in: OPEN_ENGAGEMENTS }, type: b.type, customerId: customer?.id ?? null, title: { equals: b.title, mode: "insensitive" } }] }, select: { id: true, code: true } });
       if (same) throw createError({ statusCode: 409, statusMessage: `There is one already: ${same.code}, with the id ${same.id}. Use that.` });
     }
-    return tx.engagement.create({
+    const made = await tx.engagement.create({
       data: {
         code: await nextEngagementCode(tx, b.type, customer?.key),
         title: b.title,
@@ -82,20 +100,19 @@ export async function createEngagement(planner: SessionUser, b: z.infer<typeof n
         label,
         language: b.language ?? org.defaultLanguage,
         createdById: (app?.agent ?? planner).id,
-        members: { create: [{ userId: lead?.id ?? planner.id, role: "lead" }, ...(app ? [{ userId: app.agent.id, role: "agent" }] : [])] },
+        members: { create: [{ userId: lead?.id ?? planner.id, role: "lead" }, ...(app ? [{ userId: app.agent.id, role: "agent" }] : []), ...(ask?.testerIds.map((userId) => ({ userId, role: "tester" })) ?? [])] },
+        earlierId: ask?.earlierId ?? null,
         systems: { create: systems.map((s) => ({ systemId: s.id })) },
-        scope: { create: app?.scope.map((s, order) => ({ ...s, order })) ?? [] },
+        scope: { create: (app?.scope ?? ask?.scope ?? []).map((s, order) => ({ ...s, order })) },
         sections: { create: defaultReportSections().map((s, i) => ({ title: s.title, content: s.content as object, order: i })) },
         checklists: {
-          create: checklists.map((c) => ({
-            templateId: c.id,
-            name: c.name,
-            items: { create: checklistItems(c.items).map((it, i) => ({ ...it, order: i })) },
-          })),
+          create: [...checklists.map((c) => ({ templateId: c.id, name: c.name, items: checklistItems(c.items) })), ...(ask?.checklists ?? [])].map((c) => ({ ...c, items: { create: c.items.map((it, i) => ({ ...it, order: i })) } })),
         },
       },
       select: { id: true, code: true },
     });
+    await ask?.claim(tx, made.id);
+    return made;
   });
   return { ...e, audit: { action: "created_engagement", entityType: "engagement", entityId: e.id, engagementId: e.id, metadata: { code: e.code, title: b.title, type: b.type, ...(customer ? { customer: customer.name } : {}) } } };
 }

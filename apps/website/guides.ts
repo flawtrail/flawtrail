@@ -18,6 +18,7 @@ export const GUIDES: { title: string; guides: Guide[] }[] = [
     title: "Get started",
     guides: [
       { file: "docs/FIRST-STEPS.md", label: "First steps", icon: "route", says: "From an empty installation to the first report a system owner can act on." },
+      { file: "docs/ASKING.md", label: "Ask for a test", icon: "clipboard", says: "System owners and customers say what they need tested, and the security team plans it." },
       { file: "docs/CUSTOMERS.md", label: "Testing for customers", icon: "building-2", says: "Many customers in one place, each behind its own wall, with their own people signed in." },
       { file: "docs/GROUPS.md", label: "Groups, and who fixes what", icon: "users-round", says: "Ask people or a group to fix a finding, and let Entra ID or OpenID Connect say who is in it." },
       { file: "docs/OPERATIONS.md", label: "Install, update and back up", icon: "server", logo: "simple-icons:docker", colour: "text-[#1d7fd6]", says: "Run it with Docker or without, behind a proxy, with email, backups and safe updates." },

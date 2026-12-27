@@ -31,6 +31,7 @@ const CHANGE_NOTHING: Record<string, string> = {
   "api/plugins/[id]/tools/[tool]/review.post.ts": "shows what a tool would send and stores nothing",
   "api/plugins/inspect.post.ts": "shows what a plugin asks for and stores nothing",
   "api/plugins/jobs/[id].post.ts": "what the plugin changes is recorded in utils/plugins/calls.ts",
+  "api/test-requests/[id]/index.delete.ts": "throws away a draft that nobody else has seen; one that was sent is withdrawn, and recorded, in withdraw.post.ts",
   "api/account/passkeys/options.post.ts": "hands out a challenge; the new passkey is recorded in index.post.ts",
 };
 

@@ -17,6 +17,8 @@ export interface Me {
   display?: Display;
   /** People here can add when they are away. */
   timeAway?: boolean;
+  /** Whether they can ask for a test, and whether they decide about those others ask for. */
+  asking?: { may: boolean; decides: boolean };
   ai?: { enabled: boolean; notice: string; blockedLabels: string[] };
   /** What a report can be written in. */
   reportLanguages?: string[];

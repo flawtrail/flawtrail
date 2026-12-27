@@ -20,7 +20,7 @@ const ingrid = { id: "ingrid", name: "Ingrid Solberg" }, jonas = { id: "jonas", 
 
 /** What every widget shows, by the widget: the answer of /api/home. */
 const DATA = {
-  queue: { counts: { requests: 1, triage: 4, review: 1, changes: 1, retests: 1, mine: 0, overdue: 0, expiring: 0, inbox: 3 }, requests: [{ id: "1", title: "Comment on the ticket", askedBy: "Recon agent", askedAt: at(-0.1), engagement: { id: "14", code: "PT-26-014", title: "Payments API" }, finding: { id: "2", title: "Password reset links never expire" } }], queues: { review: [findings[0]], changes: [findings[1]], retests: [findings[2]] }, triage: [{ id: "14", code: "PT-26-014", title: "Payments API", submissions: 4 }] },
+  queue: { counts: { requests: 1, triage: 4, review: 1, changes: 1, retests: 1, mine: 0, overdue: 0, expiring: 0, inbox: 3, asks: 1, askedBack: 0 }, asks: [{ id: "1", title: "Customer portal", state: "waiting", news: "asked", mine: false, askedBy: "Maria Haugen", customer: null, question: "", neededBy: day(75), testedAt: null, planned: null, sentAt: at(-0.1), updatedAt: at(-0.1) }], requests: [{ id: "1", title: "Comment on the ticket", askedBy: "Recon agent", askedAt: at(-0.1), engagement: { id: "14", code: "PT-26-014", title: "Payments API" }, finding: { id: "2", title: "Password reset links never expire" } }], queues: { review: [findings[0]], changes: [findings[1]], retests: [findings[2]] }, triage: [{ id: "14", code: "PT-26-014", title: "Payments API", submissions: 4 }] },
   agents: {
     bySeverity: { ...none, critical: 1, high: 1, low: 2 },
     items: [
@@ -79,6 +79,11 @@ const DATA = {
     { id: "1", action: "commented", label: "commented on", icon: "message-square", createdAt: at(-0.1), actor: jonas, engagement: { id: "14", code: "PT-26-014" }, finding: { id: "2", ref: "F-02", title: "Password reset links never expire" } },
     { id: "2", action: "submitted", label: "submitted", icon: "bot", createdAt: at(-1), actor: recon, engagement: { id: "16", code: "PT-26-016" }, finding: { id: "9", ref: null, title: "GraphQL introspection enabled on the app gateway" } },
   ],
+  asked: [
+    { id: "1", title: "Payments API", state: "question", news: "asked", mine: true, askedBy: "Erik Dahl", customer: null, question: "Which environment can we use?", neededBy: day(60), testedAt: null, planned: null, sentAt: at(-3), updatedAt: at(-1) },
+    { id: "2", title: "Customer portal", state: "waiting", news: "asked", mine: true, askedBy: "Erik Dahl", customer: null, question: "", neededBy: day(75), testedAt: null, planned: null, sentAt: at(-2), updatedAt: at(-2) },
+    { id: "3", title: "Smart meter backend", state: "planned", news: "asked", mine: true, askedBy: "Erik Dahl", customer: null, question: "", neededBy: null, testedAt: null, planned: { start: day(12), end: day(23) }, sentAt: at(-9), updatedAt: at(-6) },
+  ],
   note: "Ask the owner of PORTAL for a second test account before Monday.",
 };
 const STANDARD = { main: [{ id: "queue" }, { id: "engagements" }], side: [{ id: "posture" }, { id: "activity" }] };
@@ -104,6 +109,8 @@ export const HomeAway = one(`<HomeAway :data="d.away" />`);
 export const HomeReports = one(`<HomeReports :data="d.reports" />`);
 export const HomeActivity = one(`<HomeActivity :items="d.activity" />`);
 export const HomeNote = one(`<HomeNote :data="d.note" />`);
+/** A question back, one that waits, and one that is planned. */
+export const HomeAsked = one(`<HomeAsked :data="d.asked" />`);
 /** The widgets that are a list of findings. */
 export const HomeFindings = one(`<HomeFindings title="Overdue and due soon" about="1 overdue, 1 due within 14 days." to="/findings" :items="d.due.items" meta="due" />`);
 export const HomeFindingsEmpty = one(`<HomeFindings title="Overdue and due soon" to="/findings" :items="[]" meta="due" empty="Nothing is overdue, and nothing is due in the next 14 days." />`);

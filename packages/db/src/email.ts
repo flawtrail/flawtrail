@@ -1,4 +1,4 @@
-import { DEADLINE_NEAR_DAYS, EMAIL_KINDS, isActivityAction, type ActivityAction, type EmailKind, type EmailLook } from "@flawtrail/core";
+import { DEADLINE_NEAR_DAYS, emailNeeds, isActivityAction, type ActivityAction, type AskMessage, type EmailKind, type EmailLook } from "@flawtrail/core";
 import { contactsAt, fixersOf, letIn, ownersOf, VIEWER, viewerOf } from "./access";
 import type { ActivityEvent, OrgSettings, Prisma, PrismaClient } from "./generated/client";
 import { publicOrigin } from "./origin";
@@ -27,6 +27,12 @@ const EVENTS: Partial<Record<ActivityAction, EmailKind>> = {
   requested_finding_changes: "changes",
   commented: "comment",
   opened_report_link: "link_opened",
+  asked_for_test: "test_asked",
+  changed_test_request: "test_asked",
+  answered_back: "test_asked",
+  asked_back: "test_answer",
+  planned_test_request: "test_answer",
+  declined_test_request: "test_answer",
   reported_finding: "inbox",
   backup_failed: "backup",
   backup_incomplete: "backup",
@@ -37,11 +43,11 @@ export function emailLook(org: Pick<OrgSettings, "appTitle" | "orgName" | "accen
   return { app: org.appTitle || process.env.NUXT_PUBLIC_APP_NAME || "Flawtrail", organisation: org.orgName, origin: publicOrigin() ?? "", accent: org.accentColor };
 }
 
-const personSelect = { ...VIEWER, isActive: true, kind: true, emailOff: true } satisfies Prisma.UserSelect;
+export const personSelect = { ...VIEWER, isActive: true, kind: true, emailOff: true } satisfies Prisma.UserSelect;
 type Person = Prisma.UserGetPayload<{ select: typeof personSelect }>;
 
 /** Whether this kind can reach them at all; what they turned off is a separate question. */
-export const canGetEmail = (p: Omit<Person, "emailOff">, kind: EmailKind): boolean => p.isActive && p.kind === "human" && viewerOf(p).permissions.includes(EMAIL_KINDS[kind].need);
+export const canGetEmail = (p: Omit<Person, "emailOff">, kind: EmailKind): boolean => p.isActive && p.kind === "human" && emailNeeds(kind).some((need) => viewerOf(p).permissions.includes(need));
 
 const NOBODY: Prisma.UserWhereInput = { id: { in: [] } };
 const person = (id: string | null): Prisma.UserWhereInput => (id ? { id } : NOBODY);
@@ -57,7 +63,7 @@ const justAsked = (metadata: unknown): Prisma.UserWhereInput => {
 };
 const onTeam = (engagementId: string, roles: string[]): Prisma.UserWhereInput => ({ memberships: { some: { engagementId, role: { in: roles } } } });
 /** They may do it everywhere, so they are asked when nobody on the engagement can. */
-const MANAGERS: Prisma.UserWhereInput = { role: { permissions: { hasEvery: ["engagements.manage", "engagements.view_all"] } } };
+export const MANAGERS: Prisma.UserWhereInput = { role: { permissions: { hasEvery: ["engagements.manage", "engagements.view_all"] } } };
 
 type Event = Pick<ActivityEvent, "action" | "actorId" | "entityId" | "findingId" | "metadata">;
 
@@ -73,11 +79,11 @@ export async function queueEmails(prisma: PrismaClient, event: Event): Promise<v
     const org = await prisma.orgSettings.findUnique({ where: { id: "org" }, select: { emailEnabled: true } });
     if (!org?.emailEnabled) return;
 
-    const about: About | null = kind === "backup" ? { who: {}, row: {} } : kind === "inbox" ? await aboutReport(prisma, event) : kind === "link_opened" ? await aboutLink(prisma, event) : await aboutFinding(prisma, kind, event);
+    const about: About | null = kind === "backup" ? { who: {}, row: {} } : kind === "inbox" ? await aboutReport(prisma, event) : kind === "link_opened" ? await aboutLink(prisma, event) : kind === "test_asked" || kind === "test_answer" ? await aboutAsk(prisma, kind, event) : await aboutFinding(prisma, kind, event);
     if (!about) return;
     const able = async (who: Prisma.UserWhereInput) => {
       const people = await prisma.user.findMany({
-        where: { AND: [who, { isActive: true, kind: "human", role: { permissions: { has: EMAIL_KINDS[kind].need } } }, ...(event.actorId ? [{ id: { not: event.actorId } }] : [])] },
+        where: { AND: [who, { isActive: true, kind: "human", role: { permissions: { hasSome: emailNeeds(kind) } } }, ...(event.actorId ? [{ id: { not: event.actorId } }] : [])] },
         select: personSelect,
       });
       return people.filter((p) => canGetEmail(p, kind) && (about.customerId === undefined || letIn(viewerOf(p), about.customerId)));
@@ -114,6 +120,16 @@ async function aboutLink(prisma: PrismaClient, event: Event): Promise<About | nu
   if (!link) return null;
   const { engagementId, engagement } = link.version;
   return { who: person(link.createdById), customerId: engagement.customerId, row: { engagementId, data: { link: id } } };
+}
+
+/** A test somebody asks for. The team hears what was asked, whoever asked what became of it. The answer to a question is for the one who had it. */
+async function aboutAsk(prisma: PrismaClient, kind: EmailKind, event: Event): Promise<About | null> {
+  const r = event.entityId ? await prisma.testRequest.findUnique({ where: { id: event.entityId }, select: { id: true, state: true, customerId: true, askedById: true, contactId: true, messages: true } }) : null;
+  if (!r) return null;
+  const about = { customerId: r.customerId, row: { data: { ask: r.id, state: r.state } } };
+  if (kind === "test_answer") return { ...about, who: event.action === "planned_test_request" ? { id: { in: ids([r.askedById, r.contactId]) } } : person(r.askedById) };
+  const asker = event.action === "answered_back" ? (r.messages as unknown as AskMessage[]).findLast((m) => m.from === "team")?.userId : null;
+  return asker ? { ...about, who: person(asker), otherwise: {} } : { ...about, who: {} };
 }
 
 async function aboutFinding(prisma: PrismaClient, kind: EmailKind, event: Event): Promise<About | null> {
@@ -215,7 +231,7 @@ export async function retryEmails(prisma: PrismaClient): Promise<void> {
 /**
  * Closes what a worker was sending when it died: nobody knows whether it arrived,
  * so it isn't sent again. Then drops old rows, except those that remember that a
- * deadline which still counts has been told about.
+ * deadline which still counts, or a system to test again, has been told about.
  */
 export async function tidyEmails(prisma: PrismaClient): Promise<void> {
   const before = new Date(Date.now() - KEEP_MS);
@@ -226,6 +242,7 @@ export async function tidyEmails(prisma: PrismaClient): Promise<void> {
     DELETE FROM "Email" e WHERE e.status IN ('sent', 'failed', 'skipped') AND e."createdAt" < ${before}
       AND NOT (e.key IS NOT NULL AND EXISTS (
         SELECT 1 FROM "Finding" f WHERE f.id = e."findingId" AND f."dueAt" IS NOT NULL AND f.status NOT IN ('resolved', 'false_positive')
-      ))`;
+      ))
+      AND NOT (e.key IS NOT NULL AND e.kind = 'test_due' AND EXISTS (SELECT 1 FROM "Engagement" x WHERE x.id = e."engagementId"))`;
   await prisma.job.deleteMany({ where: { type: "email", status: { in: ["done", "failed"] }, finishedAt: { lt: before } } });
 }

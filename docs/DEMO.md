@@ -136,6 +136,10 @@ reporting.
   retests and deadlines. Each item links to the work itself.
 - **Engagements → PT-26-014 Payments API** has these tabs: Overview,
   Findings, Triage, Report, Scope, Checklists, Journal and Settings.
+- **Engagements → Asked for** has three tests that people ask for: a new one, one to test
+  again, and one that waits for an answer. Choose days and testers and press *Plan the
+  test*. The new engagement lists what is still open from last time. *SCADA historian*
+  should have been tested again already, and says so.
 - **Journal → Activity log** in PT-26-014 has what the team ran. Add an entry, search,
   and press *Was this us?*.
 - **A finding:**
@@ -273,6 +277,9 @@ reporting.
   - *Ask for a retest*;
   - *Accept the risk* with a reason and an end date;
   - comment.
+- **Systems → Ask for a test**: write something, leave the page, and find the draft again
+  under **Engagements → Asked for**. Her request for the customer portal is there too, with
+  where it stands.
 - **Systems → Customer portal → Add somebody** makes a colleague or a group technical there.
 - Owners can't edit the finding text and can't send it to QA.
 - PT-26-011 shows the delivered report with *Download*, as PDF or Word. A system owner or

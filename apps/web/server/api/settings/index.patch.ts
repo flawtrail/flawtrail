@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { languageSchema, PDF_PASSWORD_MODES, REPORT_LINK_DAYS_MAX, slaDaysSchema, updateChannelSchema } from "@flawtrail/core";
+import { askQuestionsSchema, languageSchema, PDF_PASSWORD_MODES, REPORT_LINK_DAYS_MAX, slaDaysSchema, updateChannelSchema } from "@flawtrail/core";
 import { parseSla } from "@flawtrail/db";
 
 const body = z.object({
@@ -19,6 +19,11 @@ const body = z.object({
   pdfPasswords: z.enum(PDF_PASSWORD_MODES).optional(),
   reportLinks: z.boolean().optional(),
   reportLinkDays: z.number().int().min(1).max(REPORT_LINK_DAYS_MAX).optional(),
+  askOwners: z.boolean().optional(),
+  askCustomers: z.boolean().optional(),
+  askQuestions: askQuestionsSchema.optional(),
+  retestMonths: z.number().int().min(1).max(120).nullable().optional(),
+  retestRemindWeeks: z.number().int().min(1).max(26).optional(),
 });
 
 // SLA changes apply to findings released from now on; due dates already set
@@ -39,7 +44,7 @@ export default defineEventHandler(async (event) => {
   const before = await orgSettings();
   if (b.defaultLanguage) checkReportLanguage(b.defaultLanguage, before.defaultLanguage);
   if (b.appLanguage) checkAppLanguage(b.appLanguage, before.appLanguage);
-  const data = { ...b, slaDays: b.slaDays as object | undefined };
+  const data = { ...b, slaDays: b.slaDays as object | undefined, askQuestions: b.askQuestions as object[] | undefined };
   const o = await prisma.$transaction(async (tx) => {
     const saved = await tx.orgSettings.update({ where: { id: "org" }, data });
     if (b.passwordLogin === false && !(await loadAuthProviders(tx)).some((p) => p.enabled && p.ready)) throw createError({ statusCode: 409, statusMessage: "Set up another way to sign in before turning off passwords." });

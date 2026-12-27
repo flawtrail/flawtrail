@@ -246,7 +246,7 @@ export async function agentCreateEngagement(agent: SessionUser, body: AgentNewEn
   assertMaySubmit(agent);
   const person = agent.actsFor!;
   const { scope, customer, startDate, endDate, ...b } = body;
-  const made = await createEngagement(person, { ...newEngagementSchema.parse(b), startDate: startDate ? new Date(startDate) : null, endDate: endDate ? new Date(endDate) : null, customerId: await customerCalled(person, customer) }, { agent, scope });
+  const made = await createEngagement(person, { ...newEngagementSchema.parse(b), startDate: startDate ? new Date(startDate) : null, endDate: endDate ? new Date(endDate) : null, customerId: await customerCalled(person, customer) }, { app: { agent, scope } });
   return {
     engagementId: made.id,
     code: made.code,

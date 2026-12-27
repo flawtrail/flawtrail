@@ -14,6 +14,8 @@ interface EmailKindMeta {
   help: string;
   /** Only people who may do this get these: for others nothing waits. */
   need: Permission;
+  /** Or this, for what waits for people on both sides. */
+  or?: Permission;
 }
 
 const kind = (meta: EmailKindMeta) => meta;
@@ -65,6 +67,23 @@ export const EMAIL_KINDS = {
     help: "Somebody uses a link of yours for the first time.",
     need: "reports.deliver",
   }),
+  test_asked: kind({
+    label: "Tests people ask for",
+    help: "Somebody asks for a test, changes what they asked for or answers your question.",
+    need: "engagements.manage",
+  }),
+  test_answer: kind({
+    label: "Tests you asked for",
+    help: "The security team asks you something, plans the test or declines it. Also when you answer the technical questions about one.",
+    need: "remediation.manage",
+    or: "engagements.manage",
+  }),
+  test_due: kind({
+    label: "Time to test again",
+    help: "A system you own should be tested again soon, or one whose last test you led.",
+    need: "remediation.manage",
+    or: "engagements.manage",
+  }),
   inbox: kind({
     label: "New reports in the shared inbox",
     help: "Something is reported that has no engagement yet.",
@@ -81,9 +100,15 @@ export type EmailKind = keyof typeof EMAIL_KINDS;
 export const EMAIL_KIND_KEYS = Object.keys(EMAIL_KINDS) as EmailKind[];
 export const isEmailKind = (v: string): v is EmailKind => Object.hasOwn(EMAIL_KINDS, v);
 
+/** What somebody has to be allowed to get this kind: one of these is enough. */
+export const emailNeeds = (kind: EmailKind): Permission[] => {
+  const { need, or }: EmailKindMeta = EMAIL_KINDS[kind];
+  return or ? [need, or] : [need];
+};
+
 /** The kinds somebody with these permissions can get. */
 export function emailKindsFor(permissions: readonly string[] | null | undefined): EmailKind[] {
-  return EMAIL_KIND_KEYS.filter((k) => hasPermission(permissions, EMAIL_KINDS[k].need));
+  return EMAIL_KIND_KEYS.filter((k) => emailNeeds(k).some((p) => hasPermission(permissions, p)));
 }
 
 /** How long before a deadline the first email about it goes out. */

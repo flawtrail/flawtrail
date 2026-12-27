@@ -126,6 +126,7 @@ function target(e: Row): { text: string; code?: string; to?: string } | null {
     group: can("users.manage") ? "/settings/groups" : undefined,
     plugin: id && can("plugins.manage") ? `/settings/plugins/${id}` : undefined,
     system: id ? `/systems/${id}` : undefined,
+    test_request: id && can("engagements.manage") ? `/engagements?status=asked&ask=${id}` : undefined,
   };
   return { text: String(name), to: /^(deleted|removed)_/.test(e.action) ? undefined : to[e.entityType] };
 }
