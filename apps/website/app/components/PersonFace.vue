@@ -6,6 +6,6 @@ withDefaults(defineProps<{ person: Contributor; size?: number; fill?: boolean; l
 </script>
 
 <template>
-  <img v-if="person.picture" :src="`/pictures/contributors/${person.picture}`" alt="" :width="size" :height="size" :loading="lazy ? 'lazy' : undefined" decoding="async" :class="['shrink-0 rounded-full bg-sunken object-cover', fill && 'size-full']">
+  <SizedImage v-if="person.picture" :src="`/pictures/contributors/${person.picture}`" alt="" :width="size" :height="size" :dots="FACE" :most="size * 3" :sizes="`${size}px`" :eager="!lazy" :class="['shrink-0 rounded-full bg-sunken object-cover', fill && 'size-full']" />
   <Avatar v-else :name="nameOf(person)" :size="size" aria-hidden="true" :class="fill && '!size-full !text-[length:var(--letters)]'" />
 </template>

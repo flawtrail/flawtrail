@@ -32,5 +32,5 @@ export const OWN_SHEETS = [
   { of: "perimeter", key: "statement", says: "Statement about a security test" },
 ] as const;
 
-/** A cover to choose a theme by, twice as large as it is shown. */
-export const THUMB = { width: 160, height: 226 };
+/** How large the pictures of the pages are, in dots. */
+export const PAPER = { width: 1240, height: 1754 };

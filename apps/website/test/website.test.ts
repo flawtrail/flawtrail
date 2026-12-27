@@ -2,22 +2,26 @@ import { existsSync, globSync, readFileSync, statSync } from "node:fs";
 import { posix } from "node:path";
 import { fileURLToPath } from "node:url";
 import { answerFrom, scoreCvss } from "@flawtrail/core";
+import { THEMES } from "#film";
 import { ALL_PLUGIN_PERMISSIONS } from "@flawtrail/plugin-kit/permissions";
 import { buildThemes } from "@flawtrail/plugin-kit/theme-folder";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { askLog } from "../app/demo/log";
 import { HOME_EN, HOME_NO } from "../app/texts/home";
+import { MISSING_EN, MISSING_NO } from "../app/texts/missing";
 import { AI_TOOLS } from "../app/utils/ai-tools";
 import { FIRST_MINUTE, HIDDEN, INSTALLS, LIBRARIES, RELEASES, SESSIONS } from "../app/utils/terminal";
 import { type Contributor, type Contributors, saysOf } from "../app/utils/contributors";
 import { IN_NORWEGIAN, isNorwegian, twinOf } from "../app/utils/languages";
 import { DOCS_MCP, askAgent, pageToCopy } from "../app/utils/page-copy";
-import { OWN_SHEETS, PAPER_THEMES, SHEETS } from "../app/utils/paper";
+import { OWN_SHEETS, PAPER, PAPER_THEMES, SHEETS } from "../app/utils/paper";
 import { inkOn, mixed, squares, stripes } from "../app/utils/cover-ideas";
 import { asksOf } from "../app/utils/plugin-asks";
 import { DOES, WHEN, wishOf } from "../app/utils/plugin-wish";
+import { NOTHING_LOST } from "../app/utils/missing";
+import { filesOf } from "../app/utils/pictures";
 import { search, type Section } from "../app/utils/search";
-import { PLUGIN_IDS, functionOf, linkFrom } from "../content";
+import { PLUGIN_IDS, functionOf, linkFrom, sizeOf } from "../content";
 import { CHANGELOG, GUIDES, pathOf } from "../guides";
 import { eveningPicture, eveningSays } from "../app/utils/evening";
 import type { Sponsor, Sponsors } from "../app/utils/sponsors";
@@ -143,16 +147,33 @@ describe("the website", () => {
   it("describes the report themes as the app does", async () => {
     const themes = await buildThemes(here("../../themes"));
     for (const t of PAPER_THEMES) expect(t.says, t.key).toBe(themes.find((x) => x.theme.id === t.key)?.theme.description);
+    // The film shows one report in all of them, and says so.
+    expect([...THEMES].sort()).toEqual(themes.map((t) => t.theme.id).sort());
   });
 
-  it("has every picture it shows", () => {
-    for (const t of PAPER_THEMES) for (const s of [...SHEETS.map((s) => s.key), "thumb"]) expect(existsSync(here(`public/pictures/paper-${t.key}-${s}.webp`)), `${t.key} ${s}`).toBe(true);
-    for (const s of OWN_SHEETS) expect(existsSync(here(`public/pictures/paper-${s.of}-${s.key}.webp`)), `${s.of} ${s.key}`).toBe(true);
+  it("counts a missing page as the app would, in both languages", () => {
+    expect(scoreCvss(NOTHING_LOST.vector)?.score).toBe(NOTHING_LOST.score);
+    for (const key of ["still", "facts", "steps"] as const) expect(MISSING_NO[key].length).toBe(MISSING_EN[key].length);
+  });
+
+  it("has every picture it shows, as sharp as the page thinks it is", () => {
+    const sheets = [...PAPER_THEMES.flatMap((t) => SHEETS.map((s) => `${t.key}-${s.key}`)), ...OWN_SHEETS.map((s) => `${s.of}-${s.key}`)];
+    for (const s of sheets) expect(sizeOf(`apps/website/public/pictures/paper-${s}.webp`), s).toEqual(PAPER);
+    const shown = (name: string, where: string) => {
+      for (const { src, dots } of filesOf(name)) expect(sizeOf(src.startsWith("/plugins/") ? src.slice(1) : `apps/website/public${src}`).width, `${where}: ${src}`).toBe(dots);
+    };
     // In a template, or beside its words in what a page or a text says.
     for (const f of globSync("app/**/*.{vue,ts}", { cwd: here("") }))
       for (const [, tag, listed] of text(f).matchAll(/<(?:Lazy)?AppPicture[^>]*\bname="([\w-]+)"|\{ name: "([\w-]+)", alt:/g))
-        for (const look of ["light", "dark"]) expect(existsSync(here(`public/pictures/${tag ?? listed}-${look}.webp`)), `${f}: ${tag ?? listed} ${look}`).toBe(true);
-    for (const name of Object.keys(HOME_EN.plugins.seen).map((id) => (id === "bounty" ? "hunting" : id))) for (const look of ["light", "dark"]) expect(existsSync(here(`public/pictures/${name}-${look}.webp`)), `${name} ${look}`).toBe(true);
+        shown((tag ?? listed)!, f);
+    for (const name of Object.keys(HOME_EN.plugins.seen).map((id) => (id === "bounty" ? "hunting" : id))) shown(name, "the front page");
+    // The sharper ones for the pages of plugins stand for a picture of the plugin's own.
+    for (const file of globSync("public/pictures/plugins/*.webp", { cwd: here("") })) {
+      const name = posix.basename(file.replaceAll("\\", "/"), ".webp");
+      const its = PLUGIN_IDS.map((id) => `plugins/${id}/screenshots/${name.slice(id.length + 1)}.png`).filter((p, i) => name.startsWith(`${PLUGIN_IDS[i]}-`) && existsSync(here(`../../${p}`)));
+      expect(its, name).toHaveLength(1);
+      expect(sizeOf(`apps/website/public/pictures/plugins/${name}.webp`).width, name).toBeGreaterThan(sizeOf(its[0]!).width * 1.8);
+    }
     // A film that takes longer to fetch than to watch helps nobody.
     expect(statSync(here("public/film/film.mp4")).size).toBeLessThan(8 * 1024 * 1024);
     for (const f of ["public/film/film.webp", "public/social.png"]) expect(existsSync(here(f)), f).toBe(true);

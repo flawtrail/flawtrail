@@ -12,7 +12,7 @@ const theme = computed(() => PAPER_THEMES.find((t) => t.key === chosen.value)!);
       <div><slot /></div>
       <div class="grid grid-cols-2 gap-3 sm:gap-6">
         <button v-for="(s, i) in SHEETS" :key="s.key" type="button" data-enlarge :aria-label="say(`Show it large: ${s.name}, ${theme.name}`, `Vis den stor: ${s.norwegian}, ${theme.name}`)" :class="['block cursor-zoom-in aspect-[210/297] overflow-hidden rounded-sm bg-white shadow-[0_2px_4px_rgb(21_27_60/0.08),0_30px_60px_-30px_rgb(21_27_60/0.45)] ring-1 ring-black/10', i === 1 && 'translate-y-4 sm:translate-y-8']">
-          <img :src="`/pictures/paper-${theme.key}-${s.key}.webp`" :alt="say(`${s.name} of the sample report, in the theme ${theme.name}`, `${s.norwegian} i eksempelrapporten, i temaet ${theme.name}`)" width="720" height="1018" loading="lazy" decoding="async" class="size-full object-cover" />
+          <SizedImage :src="`/pictures/paper-${theme.key}-${s.key}.webp`" :alt="say(`${s.name} of the sample report, in the theme ${theme.name}`, `${s.norwegian} i eksempelrapporten, i temaet ${theme.name}`)" v-bind="PAPER" :dots="PAPER.width" sizes="(min-width: 64rem) 336px, 48vw" class="size-full object-cover" />
         </button>
       </div>
     </div>
@@ -23,7 +23,7 @@ const theme = computed(() => PAPER_THEMES.find((t) => t.key === chosen.value)!);
       <div class="mt-3 grid grid-cols-4 gap-x-4 gap-y-5 sm:grid-cols-[repeat(auto-fit,minmax(4rem,1fr))] sm:gap-x-4">
         <label v-for="t in PAPER_THEMES" :key="t.key" class="group cursor-pointer">
           <input v-model="chosen" type="radio" name="paper" :value="t.key" class="sr-only" />
-          <img :src="`/pictures/paper-${t.key}-thumb.webp`" alt="" :width="THUMB.width" :height="THUMB.height" loading="lazy" decoding="async" class="h-auto w-full max-w-20 rounded-[3px] bg-white ring-1 ring-black/10 ring-offset-2 ring-offset-bg transition-shadow group-hover:ring-line-strong group-has-checked:ring-2 group-has-checked:ring-accent group-has-focus-visible:outline-2 group-has-focus-visible:outline-offset-4 group-has-focus-visible:outline-accent" />
+          <SizedImage :src="`/pictures/paper-${t.key}-cover.webp`" alt="" v-bind="PAPER" :dots="PAPER.width" :most="240" sizes="80px" class="h-auto w-full max-w-20 rounded-[3px] bg-white ring-1 ring-black/10 ring-offset-2 ring-offset-bg transition-shadow group-hover:ring-line-strong group-has-checked:ring-2 group-has-checked:ring-accent group-has-focus-visible:outline-2 group-has-focus-visible:outline-offset-4 group-has-focus-visible:outline-accent" />
           <span class="mt-2.5 block text-sm font-medium text-ink-2 group-hover:text-ink group-has-checked:font-semibold group-has-checked:text-accent">{{ t.name }}</span>
         </label>
       </div>

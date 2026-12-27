@@ -1,11 +1,13 @@
 import { existsSync, globSync, readFileSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { isNorwegian } from "../app/utils/languages.ts";
 import { SITE } from "../site.ts";
 
 // After the build: every link and picture on the finished pages leads somewhere,
 // also the ones to a heading, and the ones to a file in the repository. Other links
 // out of the website aren't followed. No page names a folder of the computer that built
-// it. And every page is in the sitemap, with a picture for when somebody shares it.
+// it. The pages in Norwegian say that they are. And every page is in the sitemap, with a
+// picture for when somebody shares it.
 
 const out = fileURLToPath(new URL("../.output/public/", import.meta.url));
 const pages = new Map(globSync("**/*.html", { cwd: out }).map((f) => [`/${f.replaceAll("\\", "/").replace(/(^|\/)index\.html$/, "")}`.replace(/(.)\/$/, "$1"), readFileSync(out + f, "utf8")]));
@@ -20,10 +22,13 @@ let looked = 0;
 for (const [page, html] of pages) {
   // The one folder in such a path that CSS writes the same on every system.
   if (html.includes("node_modules")) wrong.add(`${page} has a path of this computer in it`);
+  const language = /<html[^>]*\slang="([^"]*)"/.exec(html)?.[1];
+  if (language !== (isNorwegian(page) ? "nb" : "en")) wrong.add(`${page} says that its language is ${language}`);
   // The code of a page isn't the page.
   const seen = html.replaceAll(/<script[\s\S]*?<\/script>/g, "");
-  for (const [, , raw] of seen.matchAll(/\s(href|src)="([^"]*)"/g)) {
-    const to = new URL(raw!.replaceAll("&amp;", "&"), `http://here${page}`);
+  const sizes = [...seen.matchAll(/\ssrcset="([^"]*)"/g)].flatMap(([, all]) => all!.split(/,\s+/).map((one) => one.split(" ")[0]!));
+  for (const raw of [...[...seen.matchAll(/\s(?:href|src)="([^"]*)"/g)].map((m) => m[1]!), ...sizes]) {
+    const to = new URL(raw.replaceAll("&amp;", "&"), `http://here${page}`);
     if (to.href.startsWith(inRepository) && !existsSync(root + decodeURIComponent(to.pathname.slice(new URL(inRepository).pathname.length)))) wrong.add(`${page}: ${raw} isn't in the repository`);
     if (to.host !== "here" || !to.protocol.startsWith("http")) continue;
     looked++;

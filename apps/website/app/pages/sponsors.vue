@@ -44,7 +44,7 @@ usePage({
       <ul v-if="lit" class="grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3">
         <li v-for="s in sponsors" :key="s.id">
           <a :href="`https://github.com/${s.login}`" class="group flex flex-col items-start gap-3">
-            <img v-if="s.picture" :src="`/pictures/sponsors/${s.picture}`" alt="" width="88" height="88" loading="lazy" decoding="async" :class="['size-22 bg-sunken object-cover', s.organisation ? 'rounded-xl' : 'rounded-full']">
+            <SizedImage v-if="s.picture" :src="`/pictures/sponsors/${s.picture}`" alt="" width="88" height="88" :dots="FACE" sizes="88px" :class="['size-22 bg-sunken object-cover', s.organisation ? 'rounded-xl' : 'rounded-full']" />
             <Avatar v-else :name="calledOf(s)" :size="88" aria-hidden="true" />
             <span class="site-h3 group-hover:text-accent group-hover:underline group-hover:decoration-1 group-hover:underline-offset-4 [overflow-wrap:anywhere]">{{ calledOf(s) }}</span>
           </a>

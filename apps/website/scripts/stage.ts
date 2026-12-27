@@ -2,10 +2,12 @@
 // the services they talk to. The people, companies and holes in it are made up. It can be
 // run again and again, and changes the installation it runs against, so use a copy.
 import { createServer, type IncomingMessage } from "node:http";
-import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { readFileSync, writeFileSync } from "node:fs";
 import type { APIRequestContext, APIResponse } from "@playwright/test";
 import { readPackage, writePackage } from "../../../packages/plugin-kit/src/package.ts";
 import { bugcrowd, daysAgo, hackerone } from "../../../plugins/bounty/test/platforms.ts";
+import { github } from "../../../plugins/shared/test/github.ts";
 
 /** Where the stand-ins answer. The app has to be started with this in PLUGIN_ALLOWED_HOSTS. */
 export const STAND_IN = process.env.STAND_IN ?? "localhost:3166";
@@ -62,6 +64,24 @@ const programme = (path: string) => {
   return one && { data: show(one) };
 };
 
+/** A GitHub of one's own, with the code behind a finding and the pull request that fixes it. */
+export const REPOSITORY = "nordlys/customer-portal";
+const SIGN_IN = `export async function signIn(req) {
+  const { email, password } = req.body;
+  const user = await users.find(email);
+  if (!user?.accepts(password))
+    throw new Refused(401);
+  return startSession(user);
+}
+`;
+function code() {
+  const server = github({ site: `http://${STAND_IN}` });
+  const repository = server.repository(REPOSITORY);
+  server.commit(repository, "3f2a91c0b7d4e8f6a1c25b9d0e7f3a4b6c8d9e01", { "src/business/sign-in.ts": "\n".repeat(17) + SIGN_IN }, ["heads/main"]);
+  server.merge(server.pull(repository, { number: 312, title: "Limit sign-in attempts for business customers" }), Date.now() - 5 * 86_400_000);
+  return server;
+}
+
 /** What one hunter has handed in, on both platforms. */
 function hunting() {
   const [one, crowd] = [hackerone(), bugcrowd()];
@@ -79,6 +99,7 @@ function hunting() {
 /** `lead` is a security lead, for what shows who did it. */
 export async function stage(admin: APIRequestContext, lead: APIRequestContext) {
   const { one, crowd } = hunting();
+  const git = code();
   const bodyOf = async (req: IncomingMessage) => {
     let text = "";
     for await (const part of req) text += part;
@@ -87,7 +108,7 @@ export async function stage(admin: APIRequestContext, lead: APIRequestContext) {
   const server = createServer(async (req, res) => {
     const [path, body] = [req.url!.split("?")[0]!, await bodyOf(req)];
     const asked = { method: req.method!, url: `https://stand-in${req.url}`, body, headers: {}, secrets: [] };
-    const answer = path.startsWith("/rest/") ? { body: jira(path) } : path.startsWith("/v1/hackers") ? one.fetch(asked as never) : /^\/v1\/(me|reports)/.test(path) ? { body: programme(path) } : crowd.fetch(asked as never);
+    const answer = path.startsWith("/api/v3/") ? git.fetch({ ...asked, url: `http://${STAND_IN}${req.url}`, headers: req.headers, body: body || null } as never) : path.startsWith("/rest/") ? { body: jira(path) } : path.startsWith("/v1/hackers") ? one.fetch(asked as never) : /^\/v1\/(me|reports)/.test(path) ? { body: programme(path) } : crowd.fetch(asked as never);
     res.writeHead(answer.status ?? 200, { "content-type": "application/json" }).end(typeof answer.body === "string" ? answer.body : JSON.stringify(answer.body ?? {}));
   });
   await new Promise<void>((done, failed) => server.once("error", failed).listen(Number(STAND_IN.split(":")[1]), done));
@@ -105,12 +126,26 @@ export async function stage(admin: APIRequestContext, lead: APIRequestContext) {
     const about = await post("/api/plugins/inspect", { choice });
     await post("/api/plugins", { choice, approved: { permissions: about.permissions.map((p: { key: string }) => p.key), hosts: about.hosts, tools: about.tools.map((t: { key: string }) => t.key) } });
   }
-  /** One that only talks to an address of its own, with the stand-in in place of that. */
+  /**
+   * One that only talks to an address of its own, with the stand-in in place of that. Nothing but
+   * what comes along may have the id of an official plugin, so for a moment the stand-in comes along
+   * instead. `pnpm --filter @flawtrail/plugins build` puts the folder right if this stops halfway.
+   */
   async function installFor(id: string, hosts: string[], settings: object, secrets: object) {
-    const { package: p } = readPackage(readFileSync(new URL(`../../../plugins/dist/${id}.json`, import.meta.url), "utf8"));
+    const [at, listed] = [new URL(`../../../plugins/dist/${id}.json`, import.meta.url), new URL("../../../plugins/dist/index.json", import.meta.url)];
+    const [real, list] = [readFileSync(at, "utf8"), readFileSync(listed, "utf8")];
+    const { package: p } = readPackage(real);
     const manifest = { ...p.manifest, hosts: ["{standIn}"], settings: [...p.manifest.settings.map((s) => ("hosts" in s && s.hosts ? { ...s, hosts: ["{standIn}"] } : s)), { key: "standIn", label: "Stand-in", type: "url" as const }] };
     const file = writePackage({ ...p, manifest, server: hosts.reduce((code, host) => code.replaceAll(`https://${host}`, `http://${STAND_IN}`), p.server) });
-    await post("/api/plugins", { choice: { source: "file", file }, approved: { permissions: p.manifest.permissions, hosts: ["{standIn}"], tools: p.manifest.tools.map((t) => `${t.level}:${t.id}`) } });
+    const sha256 = createHash("sha256").update(file).digest("hex");
+    try {
+      writeFileSync(at, file);
+      writeFileSync(listed, JSON.stringify(JSON.parse(list).map((x: { id: string }) => (x.id === id ? { ...x, sha256 } : x))));
+      await post("/api/plugins", { choice: { source: "bundled", id, sha256 }, approved: { permissions: p.manifest.permissions, hosts: ["{standIn}"], tools: p.manifest.tools.map((t) => `${t.level}:${t.id}`) } });
+    } finally {
+      writeFileSync(at, real);
+      writeFileSync(listed, list);
+    }
     await patch(`/api/plugins/${id}`, { settings: { standIn: `http://${STAND_IN}`, ...settings }, secrets });
     await patch(`/api/plugins/${id}`, { enabled: true });
   }
@@ -138,7 +173,6 @@ export async function stage(admin: APIRequestContext, lead: APIRequestContext) {
     for (const [n, techniques] of Object.entries(picked)) for (const add of techniques) await run("attack", "change", { findingId: numbered(Number(n)), input: { add } });
   }
 
-  await patch("/api/plugins/policy", { files: true });
   if (missing("hackerone")) {
     await installFor("hackerone", ["api.hackerone.com"], { program: "nordlys", identifier: "flawtrail" }, { token: "a-token" });
     await run("hackerone", "fetch", { kind: "action" });
@@ -182,5 +216,5 @@ export async function stage(admin: APIRequestContext, lead: APIRequestContext) {
     });
   }
 
-  return { portal, old, payments: engagement("PT-26-014"), meter: engagement("PT-26-016"), numbered, engagement, get, close: () => new Promise((done) => (server.closeAllConnections(), server.close(done))) };
+  return { portal, old, payments: engagement("PT-26-014"), meter: engagement("PT-26-016"), numbered, engagement, get, patch, run, install, installFor, missing, close: () => new Promise((done) => (server.closeAllConnections(), server.close(done))) };
 }

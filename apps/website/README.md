@@ -63,7 +63,9 @@ engines to stay away.
 | Who is on `/contributors` | `pnpm --filter @flawtrail/website contributors` asks GitHub, and writes `contributors.json` and the pictures. GitHub does it too before it builds the image. Which repositories count, and who is left out, is in `site.ts` |
 | What costs money, and how much | `app/utils/prices.ts` |
 | The finding on the front page | `app/demo/story.ts` |
-| The pictures of the app and of reports | `pnpm --filter @flawtrail/website pictures`; what it needs is in `scripts/pictures.ts` |
+| The pictures of the app and of reports | `pnpm --filter @flawtrail/website pictures`; what it needs is in `scripts/pictures.ts`. They are large. `SizedImage.vue` makes the sizes a page needs, as files, when the website is built ([Nuxt Image](https://image.nuxt.com)). Nothing is resized on the server, so it needs no room to keep them in |
+| The pictures on the page of a plugin | The plugin's own `screenshots/`. Is there a sharper one of the same screen in `public/pictures/plugins`, that one: `… pictures plugins` takes them |
+| The page for an address that leads nowhere | `app/texts/missing.ts` and `app/components/MissingPage.vue` |
 | The film, and the pictures `public/social.png` and `public/shore.webp` | [`apps/video`](../video/README.md) |
 
 `test/website.test.ts` holds what the pages say against the product: themes, scores, how

@@ -44,7 +44,7 @@ usePage({
       <!-- Out on the shore of the app's home page. -->
       <figure class="portrait relative isolate mx-auto w-full max-w-md overflow-hidden rounded-2xl ring-1 ring-inset ring-line lg:max-w-none">
         <FjordLandscape class="absolute inset-0 -z-1 size-full" :tint="false" />
-        <img src="/pictures/daniel.webp" width="1035" height="933" :alt="t.portrait" fetchpriority="high" class="absolute bottom-0 left-1/2 w-[104%] max-w-none -translate-x-1/2">
+        <SizedImage src="/pictures/daniel.webp" :width="1035" :height="933" :dots="1035" sizes="(min-width: 64rem) 520px, 104vw" eager :alt="t.portrait" fetchpriority="high" class="absolute bottom-0 left-1/2 w-[104%] max-w-none -translate-x-1/2" />
       </figure>
     </section>
 

@@ -115,7 +115,7 @@ usePage({
           </div>
           <ul class="mt-10 grid gap-5 sm:grid-cols-3 lg:gap-8">
             <li v-for="p in d.sheets" :key="p.key">
-              <button type="button" data-enlarge :aria-label="`Show it large: ${p.alt}`" class="block w-full cursor-zoom-in overflow-hidden rounded-sm bg-white shadow-[0_2px_4px_rgb(21_27_60/0.08),0_30px_60px_-30px_rgb(21_27_60/0.45)] ring-1 ring-black/10"><img :src="`/pictures/paper-${p.key.includes('-') ? p.key : `${d.of}-${p.key}`}.webp`" :alt="p.alt" width="720" height="1018" loading="lazy" decoding="async" class="block h-auto w-full" /></button>
+              <button type="button" data-enlarge :aria-label="`Show it large: ${p.alt}`" class="block w-full cursor-zoom-in overflow-hidden rounded-sm bg-white shadow-[0_2px_4px_rgb(21_27_60/0.08),0_30px_60px_-30px_rgb(21_27_60/0.45)] ring-1 ring-black/10"><SizedImage :src="`/pictures/paper-${p.key.includes('-') ? p.key : `${d.of}-${p.key}`}.webp`" :alt="p.alt" v-bind="PAPER" :dots="PAPER.width" sizes="(min-width: 72rem) 364px, (min-width: 40rem) 31vw, 92vw" class="block h-auto w-full" /></button>
             </li>
           </ul>
         </section>

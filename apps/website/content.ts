@@ -33,10 +33,25 @@ export function linkFrom(file: string, href: string): string {
   return (pathOf(target) ?? inRepository(target)) + (hash ? `#${hash}` : "");
 }
 
-/** So that the page keeps the room before the picture is there. PNG has its size right at the start. */
-function sizeOf(file: string) {
-  const start = readFileSync(inRoot(file)).subarray(16, 24);
-  return { width: start.readUInt32BE(0), height: start.readUInt32BE(4) };
+/** So that the page keeps the room before the picture is there. */
+export function sizeOf(file: string) {
+  const start = readFileSync(inRoot(file)).subarray(0, 30);
+  // PNG has its size right at the start, and WebP after the name of its first part, of which there are two kinds here.
+  if (file.endsWith(".png")) return { width: start.readUInt32BE(16), height: start.readUInt32BE(20) };
+  const kind = start.toString("latin1", 12, 16);
+  if (kind === "VP8X") return { width: start.readUIntLE(24, 3) + 1, height: start.readUIntLE(27, 3) + 1 };
+  if (kind !== "VP8 ") throw new Error(`${file} is a kind of WebP that this can't measure.`);
+  return { width: start.readUInt16LE(26) & 0x3fff, height: start.readUInt16LE(28) & 0x3fff };
+}
+
+/**
+ * A picture of a plugin travels with the plugin, so it is small, and another one would be another
+ * version of the plugin. Here the same screen can be sharper, from scripts/pictures.ts.
+ */
+function sharper(file: string) {
+  const [, id, name] = /^plugins\/([\w-]+)\/screenshots\/([\w-]+)\.png$/.exec(file) ?? [];
+  const own = `pictures/plugins/${id}-${name}.webp`;
+  return id && existsSync(inRoot(`apps/website/public/${own}`)) ? { src: `/${own}`, ...sizeOf(`apps/website/public/${own}`) } : undefined;
 }
 
 /** The text as Nuxt Content keeps it: words, or [tag, attributes, ...what is in it]. */
@@ -48,7 +63,10 @@ export function adapt(node: Node, file: string) {
   if (tag === "a" && typeof at.href === "string") at.href = linkFrom(file, at.href);
   if (tag === "img" && typeof at.src === "string" && !/^[a-z]+:/i.test(at.src)) {
     const picture = posix.join(posix.dirname(file), at.src);
-    Object.assign(at, { src: linkFrom(file, at.src), loading: "lazy", ...sizeOf(picture) });
+    const [own, size] = [sharper(picture), sizeOf(picture)];
+    // As large as the plugin's own, whatever it is made of.
+    if (own) Object.assign(at, { src: own.src, width: size.width, height: Math.round((size.width * own.height) / own.width), dots: own.width });
+    else Object.assign(at, { src: linkFrom(file, at.src), ...size, dots: size.width });
   }
   for (const n of inside) adapt(n, file);
 }

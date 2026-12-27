@@ -59,7 +59,7 @@ usePage({
       <p class="mt-4 max-w-[60ch] text-body text-ink-2">Each is made of the findings in the report, so nobody has to draw anything when the next one is due. These come along with {{ SITE.name }}. <NuxtLink to="/features/reports" class="site-link">See all of them</NuxtLink></p>
       <ul class="mt-10 grid gap-5 sm:grid-cols-3 lg:gap-8">
         <li v-for="p in BEFORE" :key="p.key">
-          <button type="button" data-enlarge :aria-label="`Show it large: ${p.alt}`" class="block w-full cursor-zoom-in overflow-hidden rounded-sm bg-white shadow-[0_2px_4px_rgb(21_27_60/0.08),0_30px_60px_-30px_rgb(21_27_60/0.45)] ring-1 ring-black/10"><img :src="`/pictures/paper-${p.key}.webp`" :alt="p.alt" width="720" height="1018" loading="lazy" decoding="async" class="block h-auto w-full" /></button>
+          <button type="button" data-enlarge :aria-label="`Show it large: ${p.alt}`" class="block w-full cursor-zoom-in overflow-hidden rounded-sm bg-white shadow-[0_2px_4px_rgb(21_27_60/0.08),0_30px_60px_-30px_rgb(21_27_60/0.45)] ring-1 ring-black/10"><SizedImage :src="`/pictures/paper-${p.key}.webp`" :alt="p.alt" v-bind="PAPER" :dots="PAPER.width" sizes="(min-width: 72rem) 364px, (min-width: 40rem) 31vw, 92vw" class="block h-auto w-full" /></button>
         </li>
       </ul>
     </section>

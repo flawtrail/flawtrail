@@ -1,4 +1,5 @@
 import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { FACE } from "../app/utils/pictures.ts";
 
 // What the scripts that ask GitHub about people share. They run in GitHub Actions before
 // the website is built, with nothing installed: only Node.js.
@@ -50,10 +51,10 @@ interface Pictured { id: number; picture?: string }
 /** Without a new picture, somebody keeps the old one. Without any, the page shows their initials. */
 async function fetchPicture(person: Pictured, folder: URL) {
   try {
-    const res = await fetch(`https://avatars.githubusercontent.com/u/${person.id}?v=4&s=128`, { signal: AbortSignal.timeout(10_000) });
+    const res = await fetch(`https://avatars.githubusercontent.com/u/${person.id}?v=4&s=${FACE}`, { signal: AbortSignal.timeout(10_000) });
     const file = Buffer.from(await res.arrayBuffer());
     const kind = kindOf(file);
-    if (!res.ok || !kind || file.length > 100_000) throw new Error("not a picture");
+    if (!res.ok || !kind || file.length > 400_000) throw new Error("not a picture");
     person.picture = `${person.id}.${kind}`;
     writeFileSync(new URL(person.picture, folder), file);
   } catch {

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, globSync, readFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { texts } from "@flawtrail/i18n/vite";
 import tailwindcss from "@tailwindcss/vite";
@@ -18,6 +18,10 @@ const font = (name: string) => pathToFileURL(here(`./node_modules/@fontsource-va
 /** A new film gets a new address, or browsers and caches show the old one for hours. */
 const film = (name: string) => `/film/${name}?v=${createHash("sha256").update(readFileSync(here(`./public/film/${name}`))).digest("hex").slice(0, 8)}`;
 
+const root = here("../..");
+/** The same for the pictures that are made of these: all of them get new addresses when one of these is another. */
+const pictures = globSync(["apps/website/public/pictures/**/*.*", "docs/images/*", "plugins/*/screenshots/*"], { cwd: root }).sort().reduce((all, file) => all.update(readFileSync(`${root}/${file}`)), createHash("sha256")).digest("hex").slice(0, 8);
+
 // Everything here comes from here, and no other site shows it in a frame. Nuxt's start-up data is inline.
 const HEADERS = {
   "Content-Security-Policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
@@ -32,7 +36,7 @@ export default defineNuxtConfig({
   devtools: { enabled: false },
   telemetry: false,
   // Nuxt SEO comes before Nuxt Content, whose pages it reads.
-  modules: ["@nuxtjs/color-mode", "@nuxt/fonts", "@nuxtjs/seo", "@nuxt/content", "@nuxt/icon", "@nuxtjs/mcp-toolkit"],
+  modules: ["@nuxtjs/color-mode", "@nuxt/fonts", "@nuxtjs/seo", "@nuxt/content", "@nuxt/icon", "@nuxt/image", "@nuxtjs/mcp-toolkit"],
   // As in the web app, whose components ask for "~/utils/…". What is only here is "#site".
   alias: { "~": app, "#site": here("./app"), "#about": here("./site.ts"), "#guides": here("./guides.ts"), "#film": here("../video/film/time.ts") },
   components: [
@@ -81,6 +85,9 @@ export default defineNuxtConfig({
   },
   // Logos of others, from Simple Icons (CC0). BrandLogo, because Icon is the kit's. They end up in the pages, and nothing is fetched.
   icon: { componentName: "BrandLogo", mode: "svg", provider: "none", fallbackToApi: false, clientBundle: { scan: { globInclude: ["app/**/*.{vue,ts}", "guides.ts"], globExclude: [] }, sizeLimitKb: 64 } },
+  // The sizes of the pictures that screens need are made once, with the pages (SizedImage.vue). The finished server has
+  // nothing that makes pictures. In the repository they lie where their addresses say, those of the guides and plugins too.
+  image: { provider: "ipxStatic", ipxStatic: { baseURL: `/_ipx/${pictures}`, fs: { dir: [root] } } },
   skewProtection: false,
   linkChecker: { enabled: false }, // scripts/links.ts looks at the finished pages.
   // The guides: Markdown from the repository, plain as GitHub reads it.
@@ -124,7 +131,7 @@ export default defineNuxtConfig({
   experimental: { appManifest: false, defaults: { nuxtLink: { prefetchOn: { interaction: true, visibility: false } } } },
   // Every page is finished, with its data beside it. Going to one never asks the
   // guides' database, which would have to run in the browser.
-  routeRules: { "/**": { prerender: true, headers: HEADERS }, "/mcp/**": { prerender: false } },
+  routeRules: { "/**": { prerender: true, headers: HEADERS }, "/mcp/**": { prerender: false }, "/_ipx/**": { headers: { "Cache-Control": "public, max-age=31536000, immutable" } } },
   nitro: {
     // `pnpm build` makes the pages and the server. Only the server answers /mcp.
     prerender: { crawlLinks: true, failOnError: true, routes: ["/", "/404.html", "/robots.txt", "/.well-known/security.txt", "/.well-known/agent-skills/index.json", "/docs/search.json", "/sponsors.svg", ...PLUGIN_IDS.map((id) => `/plugins/${id}/icon.svg`)] },

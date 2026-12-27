@@ -6,14 +6,16 @@
 //   Storybook, on STORYBOOK, for "paper"
 //   pnpm --filter @flawtrail/website pictures [name…]
 //
-// Without names it makes all of them. "thumbs" makes the small covers from the large ones, and the
-// name of a report theme (stripes) makes the pictures of that one.
+// Without names it makes all of them, and the name of a report theme (stripes) makes the pictures of
+// that one. "plugins" makes those of the pages about plugins. They are taken as large as anybody
+// needs them, and the website makes the smaller ones.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { chromium, request, type APIRequestContext, type BrowserContext, type Locator, type Page } from "@playwright/test";
-import { OWN_SHEETS, PAPER_THEMES, SHEETS, THUMB } from "../app/utils/paper.ts";
-import { CUTS, PICTURE_SCALE as SCALE, SCREEN } from "../app/utils/pictures.ts";
-import { PHISHING, stage } from "./stage.ts";
+import { OWN_SHEETS, PAPER, PAPER_THEMES, SHEETS } from "../app/utils/paper.ts";
+import { CUTS, PICTURE_SCALE, SCREEN } from "../app/utils/pictures.ts";
+import type { PanelResult } from "@flawtrail/plugin-kit";
+import { PHISHING, REPOSITORY, STAND_IN, stage } from "./stage.ts";
 
 const { APP = "http://localhost:3000", STORYBOOK = "http://localhost:6006", SEED_ADMIN_EMAIL = "", SEED_ADMIN_PASSWORD = "" } = process.env;
 const only = process.argv.slice(2);
@@ -32,7 +34,10 @@ async function signIn(email: string) {
 /** Straight to WebP, which Playwright can't do itself. */
 async function save(context: BrowserContext, page: Page, name: string, quality: number, clip?: { x: number; y: number; width: number; height: number; scale: number }) {
   const cdp = await context.newCDPSession(page);
-  const { data } = await cdp.send("Page.captureScreenshot", { format: "webp", quality, ...(clip && { clip, captureBeyondViewport: true }) });
+  // Outside the window only when it has to: that draws the page anew, and the screen of a plugin isn't back in time.
+  const { width, height } = page.viewportSize()!;
+  const captureBeyondViewport = !!clip && (clip.x + clip.width > width || clip.y + clip.height > height);
+  const { data } = await cdp.send("Page.captureScreenshot", { format: "webp", quality, ...(clip && { clip, captureBeyondViewport }) });
   writeFileSync(new URL(`${name}.webp`, OUT), Buffer.from(data, "base64"));
   console.log(name);
 }
@@ -40,7 +45,11 @@ async function save(context: BrowserContext, page: Page, name: string, quality: 
 const wanted = (name: string) => !only.length || only.includes(name);
 const themes = wanted("paper") ? PAPER_THEMES : PAPER_THEMES.filter((t) => only.includes(t.key));
 // Screens of plugins are frames of their own, and those are drawn at the scale of the browser, not of the context.
-const browser = await chromium.launch({ channel: process.env.E2E_CHANNEL, args: [`--force-device-scale-factor=${SCALE}`] });
+const open = (scale: number) => chromium.launch({ channel: process.env.E2E_CHANNEL, args: [`--force-device-scale-factor=${scale}`] });
+const browsers = { screen: await open(PICTURE_SCALE.screen), cut: await open(PICTURE_SCALE.cut) };
+
+/** Hardly smaller than without any loss would be: the website presses them once more. */
+const QUALITY = 92;
 
 /** For a cut from far down on a page. */
 const TALL = { width: SCREEN[0], height: 1800 };
@@ -62,7 +71,8 @@ async function app() {
   const example = (name: string, at = "nordlys") => `${name}@${at}.example`;
   const [lars, aisha, ingrid, sofie] = [example("lars.eriksen", "fjordsecurity"), example("aisha.rahman"), example("ingrid.solberg"), example("sofie.lund", "fjordsecurity")];
   const [admin, lead] = await Promise.all([SEED_ADMIN_EMAIL, ingrid].map(async (email) => request.newContext({ baseURL: APP, storageState: await signIn(email), extraHTTPHeaders: { origin: APP } }))) as [APIRequestContext, APIRequestContext];
-  const { portal, old, payments, meter, numbered, get, close } = await stage(admin, lead);
+  const staged = await stage(admin, lead);
+  const { portal, old, payments, meter, numbered, get, close } = staged;
   const findingOf = async (engagement: string, n: number) => (await get(`/api/engagements/${engagement}/findings`)).items.find((f: { number: number }) => f.number === n).id as string;
   const { items: customers } = await get("/api/customers");
   const themes = await get("/api/themes");
@@ -83,7 +93,7 @@ async function app() {
   };
   /** The same page on the screen of somebody else, who presses a text in it. */
   const joined = async (page: Page, who: string, text: string) => {
-    const context = await browser.newContext({ baseURL: APP, storageState: await signIn(who) });
+    const context = await browsers.screen.newContext({ baseURL: APP, storageState: await signIn(who) });
     page.once("close", () => void context.close());
     const other = await context.newPage();
     await other.goto(page.url());
@@ -207,8 +217,10 @@ async function app() {
     const storageState = await signIn(shot.who);
     // The side menu is folded away.
     storageState.cookies.push({ name: "sk-sidebar", value: "closed", domain: new URL(APP).hostname, path: "/", expires: -1, httpOnly: false, secure: false, sameSite: "Lax" });
+    const cut = CUTS[shot.name as keyof typeof CUTS];
+    const kind = cut ? "cut" : "screen";
     for (const colorScheme of ["light", "dark"] as const) {
-      const context = await browser.newContext({ baseURL: APP, storageState, colorScheme, viewport: shot.viewport ?? { width: SCREEN[0], height: SCREEN[1] }, deviceScaleFactor: SCALE, locale: "en-GB", timezoneId: "Europe/Oslo", reducedMotion: "reduce" });
+      const context = await browsers[kind].newContext({ baseURL: APP, storageState, colorScheme, viewport: shot.viewport ?? { width: SCREEN[0], height: SCREEN[1] }, deviceScaleFactor: PICTURE_SCALE[kind], locale: "en-GB", timezoneId: "Europe/Oslo", reducedMotion: "reduce" });
       const page = await context.newPage();
       const reads = (locale: string | null) => context.request.patch("/api/account", { data: { locale }, headers: { origin: APP } });
       if (shot.language) await reads(shot.language);
@@ -217,15 +229,110 @@ async function app() {
       // A box is cut out along its edges, and the page puts its own round corners on the picture.
       await page.addStyleTag({ content: "nuxt-devtools-frame { display: none !important } [role=dialog], #pdf-password { border-radius: 0 !important; box-shadow: none !important; border-color: transparent !important }" });
       await page.waitForTimeout(shot.settle ?? 1500);
+      // The screen of a plugin comes a while after the page around it.
+      if (await page.locator("iframe").count()) await page.frameLocator("iframe").locator("h1, h2, table, button").first().waitFor();
       const from = await shot.then?.(page);
-      const cut = CUTS[shot.name as keyof typeof CUTS];
-      await save(context, page, `${shot.name}-${colorScheme}`, 80, cut && from ? { ...from, width: cut[0], height: cut[1], scale: 1 } : undefined);
+      await save(context, page, `${shot.name}-${colorScheme}`, QUALITY, cut && from ? { ...from, width: cut[0], height: cut[1], scale: 1 } : undefined);
       if (shot.language) await reads(null);
       await context.close();
     }
   }
+  if (wanted("plugins")) await ofPlugins(staged);
   await close();
   await Promise.all([admin.dispose(), lead.dispose()]);
+}
+
+/** What some plugins say about a finding when their service has it. */
+const ANSWERS: Record<string, PanelResult> = {
+  jira: { blocks: [{ type: "facts", items: [{ label: "Ticket", value: "SEC-142", href: "https://jira.nordlys.example/browse/SEC-142" }, { label: "Status", value: "In progress", tone: "info" }, { label: "Assignee", value: "Ada Lind" }] }], actions: [] },
+  "github-issues": { blocks: [{ type: "facts", items: [{ label: "Issue", value: `${REPOSITORY}#314`, href: `https://github.com/${REPOSITORY}/issues/314` }, { label: "State", value: "Open", tone: "info" }, { label: "Assignee", value: "ada-lind" }] }], actions: [] },
+  hackerone: { blocks: [{ type: "facts", items: [{ label: "Report", value: "#3151140", href: "https://hackerone.com/reports/3151140" }, { label: "Status", value: "Triaged", tone: "info" }, { label: "Reporter", value: "marta_v" }, { label: "Bounty", value: "1500 USD" }, { label: "Sent in", value: "2026-12-18" }] }], actions: ["resolve"] },
+  bugcrowd: { blocks: [{ type: "facts", items: [{ label: "Submission", value: "7c1f7cc1", href: "https://tracker.bugcrowd.com/nordlys/submissions/7c1f7cc1" }, { label: "Status", value: "Unresolved", tone: "info" }, { label: "Reporter", value: "rosa_k" }, { label: "Bounty", value: "$600.00" }, { label: "Sent in", value: "2026-12-17" }] }], actions: ["resolve"] },
+  example: { blocks: [{ type: "facts", items: [{ label: "Seen by the example", value: "Not yet", tone: "neutral" }] }], actions: ["greet"] },
+};
+
+/**
+ * The pictures on the pages of plugins that are too small there. Those a plugin brings along are
+ * part of its package, and another picture would be another version of it. See content.ts.
+ */
+async function ofPlugins({ portal, numbered, missing, install, installFor, patch, run }: Awaited<ReturnType<typeof stage>>) {
+  mkdirSync(new URL("plugins/", OUT), { recursive: true });
+  const storageState = await signIn(SEED_ADMIN_EMAIL);
+  const on = async (path: string, name: string, place: (page: Page) => Promise<{ x: number; y: number; width: number; height: number }>, { before, width = 1440 }: { before?: (page: Page) => Promise<unknown>; width?: number } = {}) => {
+    const context = await browsers.cut.newContext({ baseURL: APP, storageState, colorScheme: "light", viewport: { width, height: 3000 }, deviceScaleFactor: PICTURE_SCALE.cut, locale: "en-GB", timezoneId: "Europe/Oslo", reducedMotion: "reduce" });
+    const page = await context.newPage();
+    await before?.(page);
+    await page.goto(path);
+    await page.locator("html[data-hydrated]").waitFor({ state: "attached" });
+    await page.addStyleTag({ content: "nuxt-devtools-frame { display: none !important }" });
+    await page.waitForTimeout(1500);
+    const cut = await place(page);
+    await page.waitForTimeout(600);
+    await save(context, page, `plugins/${name}`, QUALITY, { ...cut, scale: 1 });
+    await context.close();
+  };
+  /** A part of the page with some of what stands around it. */
+  const around = async (place: Locator, above = 0, below = 0, beside = 0) => {
+    const box = (await place.boundingBox())!;
+    return { x: box.x - beside, y: box.y - above, width: box.width + 2 * beside, height: box.height + above + below };
+  };
+
+  // Each is only there for its own picture, so that those of the app stay as they are.
+  const from = `http://${STAND_IN}`;
+  if (missing("github-issues")) await install("github-issues");
+  await patch("/api/plugins/github-issues", { settings: { server: from, repository: REPOSITORY }, secrets: { token: "a-token" } });
+  if (missing("bugcrowd")) await installFor("bugcrowd", ["api.bugcrowd.com"], { username: "nordlys", program: "nordlys" }, { token: "a-token" });
+  if (missing("example")) await install("example");
+  for (const [id, answer] of Object.entries(ANSWERS)) {
+    const m = JSON.parse(readFileSync(new URL(`../../../plugins/${id}/plugin.json`, import.meta.url), "utf8"));
+    await patch(`/api/plugins/${id}`, { enabled: true });
+    await on(`/engagements/${portal}/findings/${numbered(1)}`, `${id}-panel`, (page) => around(page.getByRole("region", { name: m.panels[0].title, exact: true }), 0, 0, 20), { before: (page) => page.route(`**/api/plugins/${id}/run`, (r) => r.fulfill({ json: answer })) });
+    if (!["jira", "hackerone"].includes(id)) await patch(`/api/plugins/${id}`, { enabled: false });
+  }
+
+  for (const [id, webhook] of [["slack", "https://hooks.slack.com/services/T000/B000/made-up"], ["teams", "https://nordlys.environment.api.powerplatform.com/workflows/made-up"]] as const) {
+    if (missing(id)) await install(id);
+    await patch(`/api/plugins/${id}`, { secrets: { webhook } });
+    await on(`/settings/plugins/${id}`, `${id}-settings`, (page) => around(page.locator("form").filter({ hasText: "Webhook" }), 18, 18, 18), { width: 500 });
+  }
+
+  await on("/plugins/planner/planning", "planner-assign", async (page) => {
+    await page.frameLocator("iframe").getByRole("button", { name: /^Assign Sofie/ }).click();
+    const window = page.getByRole("dialog");
+    await window.getByRole("combobox").first().click();
+    await page.getByRole("option", { name: /^PT-27-001/ }).click();
+    await window.getByText("Nordic Security Days").waitFor();
+    await window.getByRole("heading").first().click();
+    return around(window);
+  });
+
+  await run("attack", "change", { findingId: numbered(2), input: { remove: "T1539" } });
+  await on(`/engagements/${portal}/findings/${numbered(2)}`, "attack-finding", async (page) => {
+    const [frame, inside] = [page.locator('iframe[title^="ATT&CK techniques, from"]'), page.frameLocator('iframe[title^="ATT&CK techniques, from"]')];
+    await inside.getByText("Find a technique").click();
+    await inside.getByLabel("Search").fill("cookie");
+    await inside.getByText("T1606.001").waitFor();
+    await inside.getByLabel("Search").blur();
+    await page.waitForTimeout(800);
+    return around(frame.locator("xpath=.."), -8, -6, 20);
+  });
+  await run("attack", "change", { findingId: numbered(2), input: { add: "T1539" } });
+
+  if (missing("github")) await install("github");
+  await patch("/api/plugins/github", { settings: { server: from, repositories: `PORTAL = ${REPOSITORY}` }, secrets: { token: "a-token" }, enabled: true });
+  // It would stand between the two that this one is about.
+  await patch("/api/plugins/attack", { enabled: false });
+  const { links } = (await run("github", "links", { findingId: numbered(4) })).value;
+  if (!links.length) for (const address of ["blob/main/src/business/sign-in.ts#L18-L24", "pull/312"]) await run("github", "add", { findingId: numbered(4), input: { address: `${from}/${REPOSITORY}/${address}` } });
+  await on(`/engagements/${portal}/findings/${numbered(4)}`, "github-links", async (page) => {
+    const frame = page.locator('iframe[title^="GitHub, from"]');
+    await page.frameLocator('iframe[title^="GitHub, from"]').getByText("return startSession(user);").waitFor();
+    await page.waitForTimeout(1200);
+    const [first, last] = [(await page.getByRole("region", { name: "Merged on GitHub" }).boundingBox())!, (await frame.boundingBox())!];
+    return { x: first.x - 20, y: first.y, width: first.width + 40, height: last.y + last.height - first.y + 8 };
+  });
+  await patch("/api/plugins/github", { enabled: false });
+  await patch("/api/plugins/attack", { enabled: true });
 }
 
 /** The page where somebody lets the command line tool in. The app isn't told anything about that tool first: it introduces itself. */
@@ -239,7 +346,7 @@ async function connect() {
   const asked = new URLSearchParams({ response_type: "code", client_id, redirect_uri: back, code_challenge: "A".repeat(43), code_challenge_method: "S256", resource: `${APP}/api/v1`, scope: "read submit direct", state: "picture" });
   const storageState = await signIn("jonas.berg@nordlys.example");
   for (const colorScheme of ["light", "dark"] as const) {
-    const context = await browser.newContext({ baseURL: APP, storageState, colorScheme, viewport: { width: 520, height: 1500 }, deviceScaleFactor: SCALE, locale: "en-GB", reducedMotion: "reduce" });
+    const context = await browsers.cut.newContext({ baseURL: APP, storageState, colorScheme, viewport: { width: 520, height: 1500 }, deviceScaleFactor: PICTURE_SCALE.cut, locale: "en-GB", reducedMotion: "reduce" });
     const page = await context.newPage();
     await page.goto(`/oauth/authorize?${asked}`);
     await page.locator("html[data-hydrated]").waitFor({ state: "attached" });
@@ -248,7 +355,7 @@ async function connect() {
     await page.mouse.move(0, 0);
     await page.waitForTimeout(600);
     const from = (await page.getByText("What it can reach").first().boundingBox())!;
-    await save(context, page, `connect-${colorScheme}`, 80, { x: from.x - 22, y: from.y - 20, width: CUTS.connect[0], height: CUTS.connect[1], scale: 1 });
+    await save(context, page, `connect-${colorScheme}`, QUALITY, { x: from.x - 22, y: from.y - 20, width: CUTS.connect[0], height: CUTS.connect[1], scale: 1 });
     await context.close();
   }
 }
@@ -268,7 +375,7 @@ async function readme() {
     { name: "owner", who: "maria.haugen@nordlys.example", path: "/" },
   ];
   await Promise.all(shots.map(async ({ name, who, path, colorScheme }) => {
-    const context = await browser.newContext({ baseURL: APP, storageState: await signIn(who), colorScheme, viewport: { width: 1440, height: 900 }, locale: "en-GB", timezoneId: "Europe/Oslo" });
+    const context = await browsers.screen.newContext({ baseURL: APP, storageState: await signIn(who), colorScheme, viewport: { width: 1440, height: 900 }, locale: "en-GB", timezoneId: "Europe/Oslo" });
     const page = await context.newPage();
     await page.goto(path);
     await page.locator("html[data-hydrated]").waitFor({ state: "attached" });
@@ -281,7 +388,7 @@ async function readme() {
 
 /** The sample report under each theme: the pages that differ the most. */
 async function paper() {
-  const context = await browser.newContext({ viewport: { width: 1000, height: 1200 }, deviceScaleFactor: 1 });
+  const context = await browsers.screen.newContext({ viewport: { width: 1000, height: 1200 }, deviceScaleFactor: 1 });
   const page = await context.newPage();
   const pages = page.locator(".sk-page:visible");
   for (const theme of themes) {
@@ -295,34 +402,14 @@ async function paper() {
       }
       const at = "says" in sheet ? pages.filter({ hasText: sheet.says }).first() : pages.first();
       const box = (await at.boundingBox())!;
-      await save(context, page, `paper-${theme.key}-${sheet.key}`, 82, { ...box, scale: 720 / box.width / SCALE });
+      await save(context, page, `paper-${theme.key}-${sheet.key}`, QUALITY, { ...box, scale: PAPER.width / box.width / PICTURE_SCALE.screen });
     }
   }
   await context.close();
 }
 
-/** A picture that is there already, in another size. */
-async function resized(from: URL, type: string, names: string[], { width, height, scale = 1 }: { width: number; height: number; scale?: number }) {
-  const context = await browser.newContext({ viewport: { width: 1000, height: 1300 }, deviceScaleFactor: SCALE });
-  const page = await context.newPage();
-  await page.setContent(`<body style="margin:0"><img src="data:image/${type};base64,${readFileSync(from).toString("base64")}" width="${width}" height="${height}" style="display:block">`);
-  await page.locator("img").evaluate((img: HTMLImageElement) => img.decode());
-  for (const name of names) await save(context, page, name, 80, { x: 0, y: 0, width, height, scale });
-  await context.close();
-}
-
-/** The covers again, as small as they are chosen by. */
-async function thumbs() {
-  for (const { key } of wanted("thumbs") ? PAPER_THEMES : themes) await resized(new URL(`paper-${key}-cover.webp`, OUT), "webp", [`paper-${key}-thumb`], { ...THUMB, scale: 1 / SCALE });
-}
-
-/** A page of a report, as the plugin shows it on its own page. */
-const attack = () => resized(new URL("../../../plugins/attack/screenshots/report.png", import.meta.url), "png", ["attack-light", "attack-dark"], { width: CUTS.attack[0], height: CUTS.attack[1] });
-
 if (themes.length) await paper();
-if (themes.length || wanted("thumbs")) await thumbs();
-if (wanted("attack")) await attack();
 if (wanted("connect")) await connect();
 if (wanted("readme")) await readme();
-if (!only.length || only.some((n) => !["paper", "thumbs", "attack", "connect", "readme", ...PAPER_THEMES.map((t) => t.key as string)].includes(n))) await app();
-await browser.close();
+if (!only.length || only.some((n) => !["paper", "connect", "readme", ...PAPER_THEMES.map((t) => t.key as string)].includes(n))) await app();
+await Promise.all(Object.values(browsers).map((b) => b.close()));

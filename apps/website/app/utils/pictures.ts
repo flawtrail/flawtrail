@@ -1,5 +1,7 @@
-/** Everything in the pictures is drawn this much larger than on a screen, so that it is sharp on a good one. */
-export const PICTURE_SCALE = 1.4;
+/** How much larger than on a screen the pictures are taken. The website makes the sizes it needs from them, and is sharp on any screen. A part of a screen is shown about as large as it is, and a phone has three dots for each. */
+export const PICTURE_SCALE = { screen: 2, cut: 3 } as const;
+/** How much larger than in the app they are when somebody has them shown large. */
+const LARGE = 1.4;
 /** A whole screen. The side menu is folded away: it is the same in every picture. */
 export const SCREEN = [1200, 750] as const;
 
@@ -19,7 +21,24 @@ export const CUTS = {
   connect: [412, 468],
 } as const satisfies Record<string, readonly [number, number]>;
 
+/** A page of a report is on white paper in the dark too, and this one is a picture of the plugin's own. */
+const PAPERS: Record<string, { src: string; dots: number }> = { attack: { src: "/plugins/attack/screenshots/report.png", dots: 1191 } };
+
 export const sizeOf = (name: string) => {
   const [width, height] = name in CUTS ? CUTS[name as keyof typeof CUTS] : SCREEN;
-  return { width: Math.round(width * PICTURE_SCALE), height: Math.round(height * PICTURE_SCALE), whole: !(name in CUTS) };
+  return { width: Math.round(width * LARGE), height: Math.round(height * LARGE), whole: !(name in CUTS) };
 };
+
+/** The files of a picture of the app: for a light page, and for a dark one if that is another. */
+export function filesOf(name: string): { src: string; dots: number; mode?: "light" | "dark" }[] {
+  if (PAPERS[name]) return [PAPERS[name]];
+  const dots = name in CUTS ? CUTS[name as keyof typeof CUTS][0] * PICTURE_SCALE.cut : SCREEN[0] * PICTURE_SCALE.screen;
+  return (["light", "dark"] as const).map((mode) => ({ src: `/pictures/${name}-${mode}.webp`, dots, mode }));
+}
+
+/** How large GitHub is asked for the pictures of people (scripts/github.ts). */
+export const FACE = 256;
+
+const WIDTHS = [96, 160, 240, 360, 540, 800, 1200, 1700, 2400];
+/** How wide a picture is made, in dots: a few sizes, and the last one is as sharp as it gets. */
+export const widthsOf = (most: number) => [...WIDTHS.filter((w) => w < most * 0.9), Math.round(most)];
