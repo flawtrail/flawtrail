@@ -64,10 +64,10 @@ async function remove() {
 </script>
 
 <template>
-  <PageBody width="lg">
-    <PageHeader title="Roles" description="A role is a set of permissions, and everyone has exactly one. Roles say what someone may do; being on an engagement or owning a system says where.">
+  <AppPage title="Roles" description="A role is a set of permissions, and everyone has exactly one. Roles say what someone may do; being on an engagement or owning a system says where.">
+    <template #actions>
       <Button variant="secondary" icon="plus" @click="create">New role</Button>
-    </PageHeader>
+    </template>
 
     <div class="grid gap-5 @[30rem]/page:grid-cols-[11rem_minmax(0,1fr)] @[50rem]/page:grid-cols-[14rem_minmax(0,1fr)] @[50rem]/page:gap-8">
       <nav aria-label="Roles" class="flex flex-col gap-4 @[30rem]/page:sticky @[30rem]/page:top-5 @[30rem]/page:self-start">
@@ -132,5 +132,5 @@ async function remove() {
         <Button variant="danger" @click="remove">Delete</Button>
       </template>
     </Dialog>
-  </PageBody>
+  </AppPage>
 </template>

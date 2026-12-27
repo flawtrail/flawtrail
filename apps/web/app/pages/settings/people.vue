@@ -201,10 +201,10 @@ const lastSeen = (u: Person) => u.lastSeenAt ?? u.lastLoginAt;
 </script>
 
 <template>
-  <PageBody width="xl">
-    <PageHeader title="People" description="Everyone who signs in: your security team, consultants from hired consultancies, the owners of systems and the people of your customers. A role decides what each person can do; engagement membership and system ownership decide where.">
+  <AppPage title="People" description="Everyone who signs in: your security team, consultants from hired consultancies, the owners of systems and the people of your customers. A role decides what each person can do; engagement membership and system ownership decide where.">
+    <template #actions>
       <Button variant="primary" icon="user-plus" @click="startAdd()">Add person</Button>
-    </PageHeader>
+    </template>
 
     <div class="mb-3 flex flex-wrap items-center gap-2">
       <TextField v-model="query" size="sm" icon="search" placeholder="Search name, email or where they work" class="w-full @[31rem]/page:w-72" aria-label="Search people" />
@@ -350,5 +350,5 @@ const lastSeen = (u: Person) => u.lastSeenAt ?? u.lastLoginAt;
         <Button variant="danger" @click="removeSecondStep(editing!)">Remove</Button>
       </template>
     </Dialog>
-  </PageBody>
+  </AppPage>
 </template>

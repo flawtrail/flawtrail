@@ -20,6 +20,8 @@ const PAGES: [string, string | RegExp][] = [
   ["/library/fields", "Fields"],
   ["/settings", "Organisation and SLAs"],
   ["/settings/people", "People"],
+  ["/settings/groups", "Groups"],
+  ["/settings/customers", "Customers"],
   ["/settings/agents", "Agents and tokens"],
   ["/settings/vendors", "Consultancies"],
   ["/settings/roles", "Roles"],

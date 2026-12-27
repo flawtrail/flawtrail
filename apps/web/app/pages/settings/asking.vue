@@ -64,10 +64,10 @@ const weeks = RETEST_REMIND_WEEKS.map((n) => ({ value: String(n), label: `${n} w
 </script>
 
 <template>
-  <PageBody>
-    <PageHeader title="Asking for tests" description="What system owners and customers see when they ask for a test.">
+  <AppPage kind="form" title="Asking for tests" description="What system owners and customers see when they ask for a test.">
+    <template #actions>
       <Button variant="secondary" icon="eye" @click="navigateTo('/ask?preview=1')">See the form</Button>
-    </PageHeader>
+    </template>
     <div class="sk-card">
       <AskSection title="Who may ask" help="Everybody else doesn't see the button.">
         <Switch :model-value="s.askOwners" size="md" label="System owners" help="For the systems they own" @update:model-value="set({ askOwners: $event })" />
@@ -110,5 +110,5 @@ const weeks = RETEST_REMIND_WEEKS.map((n) => ({ value: String(n), label: `${n} w
       </AskSection>
     </div>
     <AskQuestionDialog v-model:open="dialog" :question="editing" :save="saveQuestion" />
-  </PageBody>
+  </AppPage>
 </template>

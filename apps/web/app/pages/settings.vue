@@ -24,8 +24,8 @@ const sections: { to: string; label: string; icon: string; need?: Permission; wh
   { to: "/settings/people", label: $t("settings.menu.people"), icon: "users", need: "users.manage", group: "access" },
   { to: "/settings/groups", label: $t("settings.menu.groups"), icon: "users-round", need: "users.manage", group: "access" },
   { to: "/settings/vendors", label: $t("settings.menu.vendors"), icon: "handshake", need: "users.manage", group: "access" },
-  // Its own page, in the menu once there is one. This is the way in before that.
-  { to: "/customers", label: $t("app.menu.customers"), icon: "building-2", when: () => managesCustomers.value, group: "access" },
+  // The same page as in the main menu, that has it once there is a customer. This is the way in before that.
+  { to: "/settings/customers", label: $t("app.menu.customers"), icon: "building-2", when: () => managesCustomers.value, group: "access" },
   { to: "/settings/agents", label: $t("settings.menu.agents"), icon: "bot", need: "agents.manage", group: "access" },
   { to: "/settings/api-reference", label: $t("settings.menu.apiReference"), icon: "book-open", need: "agents.manage", group: "access" },
   { to: "/settings/roles", label: $t("settings.menu.roles"), icon: "shield", need: "users.manage", group: "access" },
@@ -71,7 +71,8 @@ const fullBleed = computed(() => !!route.meta.fullBleed);
         />
         <UpdateNotice />
       </div>
-      <div class="min-h-0 flex-1"><NuxtPage v-if="!elsewhere" /></div>
+      <!-- The title is in the same place on all of these pages, so it doesn't slide in. -->
+      <div class="min-h-0 flex-1 [--sk-arrive-from:0px]"><NuxtPage v-if="!elsewhere" /></div>
     </div>
   </div>
 </template>

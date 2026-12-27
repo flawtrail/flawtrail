@@ -108,12 +108,12 @@ async function setAll(enabled: boolean) {
 </script>
 
 <template>
-  <PageBody v-if="data" width="xl">
-    <PageHeader title="Plugins" description="Add ticket systems, chat, scanners and tools. A plugin runs closed off from Flawtrail and gets only what you allow here.">
+  <AppPage v-if="data" title="Plugins" description="Add ticket systems, chat, scanners and tools. A plugin runs closed off from Flawtrail and gets only what you allow here.">
+    <template #actions>
       <Button variant="secondary" icon="shield-check" @click="openRules">Rules</Button>
       <Button v-if="policy.files" variant="secondary" icon="file-up" @click="fileInput?.click()">Install from a file</Button>
       <input ref="fileInput" type="file" accept=".json,.flawtrail-plugin" class="sr-only" tabindex="-1" aria-label="Plugin file" @change="pickFile" />
-    </PageHeader>
+    </template>
 
     <div v-if="!policy.enabled" class="mb-5 flex flex-wrap items-center gap-3 rounded-lg bg-warning-soft px-4 py-3 text-sm text-ink-2">
       <Icon name="power" :size="16" class="shrink-0 text-warning" /><span class="min-w-0 flex-1">All plugins are turned off. Nothing runs and nothing of theirs is shown.</span>
@@ -217,5 +217,5 @@ async function setAll(enabled: boolean) {
         <Button variant="primary" :loading="saving" @click="saveRules">Save rules</Button>
       </template>
     </Dialog>
-  </PageBody>
+  </AppPage>
 </template>

@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import { storageFor } from "./env";
 import { test, expect, expectNoHorizontalOverflow } from "./fixtures";
 import { apiAs, engagementIds } from "./helpers";
 
@@ -55,6 +56,68 @@ test("settings tables reflow as the main sidebar opens and closes", async ({ pag
   await expect(method).toBeHidden();
   await expect(page.getByText("Aisha Rahman").first()).toBeVisible();
   await expectNoHorizontalOverflow(page);
+});
+
+test("the title stays where it is from one settings page to the next", async ({ page }) => {
+  const menu = page.getByRole("navigation", { name: "Settings", exact: true });
+  const title = (name: string) => page.locator("main").getByRole("heading", { level: 1, name, exact: true });
+  await page.goto("/settings");
+  for (const width of [1280, 1920, 2560]) {
+    await page.setViewportSize({ width, height: 900 });
+    await menu.getByRole("link", { name: "Organisation and SLAs" }).click();
+    await expect(title("Organisation and SLAs")).toBeVisible();
+    const { x, y } = (await title("Organisation and SLAs").boundingBox())!;
+    // A form, a form with something beside it, lists, and the customers, that are outside Settings as well.
+    for (const name of ["Appearance", "Report themes", "People", "Groups", "Customers", "Agents and tokens", "Sign-in"]) {
+      await menu.getByRole("link", { name, exact: true }).click();
+      await expect(title(name)).toBeVisible();
+      const box = (await title(name).boundingBox())!;
+      expect({ x: box.x, y: box.y }, `${name} at ${width} px`).toEqual({ x, y });
+      await expect(menu.getByRole("link", { name, exact: true })).toHaveAttribute("aria-current", "page");
+      await expectNoHorizontalOverflow(page);
+    }
+  }
+});
+
+test("customers opened from settings stay there, and from the main menu they don't go there", async ({ page, browser, baseURL }) => {
+  const menu = page.getByRole("navigation", { name: "Settings", exact: true });
+  const heading = page.locator("main").getByRole("heading", { level: 1 });
+  for (const [at, inSettings] of [["/settings/customers", true], ["/customers", false]] as const) {
+    const framed = async () => {
+      await expect(menu).toBeVisible({ visible: inSettings });
+      if (inSettings) await expect(menu.getByRole("link", { name: "Customers" })).toHaveAttribute("aria-current", "page");
+    };
+    await page.goto(at);
+    await framed();
+    await page.locator("main").getByRole("link", { name: /^Fjellnett/ }).filter({ visible: true }).click();
+    await expect(heading).toHaveText("Fjellnett");
+    await expect(page).toHaveURL((url) => url.pathname.startsWith(`${at}/`));
+    await framed();
+    // The way back is over the name.
+    await page.locator("main .sk-app-page").getByRole("link", { name: "Customers", exact: true }).click();
+    await expect(page).toHaveURL((url) => url.pathname === at);
+
+    // A new one opens on the same side, and so does the list when it is gone again.
+    const name = `Side ${Date.now().toString(36)}`;
+    await page.getByRole("button", { name: "New customer" }).first().click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Name", { exact: true }).fill(name);
+    await dialog.getByRole("button", { name: "Add customer" }).click();
+    await expect(heading).toHaveText(name);
+    await expect(page).toHaveURL((url) => url.pathname.startsWith(`${at}/`));
+    await framed();
+    await page.getByRole("button", { name: "More actions" }).click();
+    await page.getByRole("menuitem", { name: /Delete/ }).click();
+    await page.getByRole("dialog").getByRole("button", { name: /Delete/ }).click();
+    await expect(page).toHaveURL((url) => url.pathname === at);
+    await framed();
+  }
+  // Who doesn't manage customers gets the same page without the menu for it.
+  const theirs = await browser.newContext({ baseURL, storageState: storageFor("tester") });
+  const other = await theirs.newPage();
+  await other.goto("/settings/customers");
+  await expect(other).toHaveURL((url) => url.pathname === "/customers");
+  await theirs.close();
 });
 
 test("a wrapped checklist item grows with unsaved text and its actions stay reachable", async ({ page }) => {

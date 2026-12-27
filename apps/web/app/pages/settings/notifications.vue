@@ -21,8 +21,7 @@ async function set(kind: EmailKind, on: boolean) {
 </script>
 
 <template>
-  <PageBody width="md">
-    <PageHeader title="Notifications" description="An email when something waits for you, so you don't have to look. Never about what you did yourself, and what happens within a couple of minutes arrives as one." />
+  <AppPage kind="form" title="Notifications" description="An email when something waits for you, so you don't have to look. Never about what you did yourself, and what happens within a couple of minutes arrives as one.">
 
     <template v-if="data && kinds.length">
       <Notice v-if="!data.enabled" class="mb-5">
@@ -34,5 +33,5 @@ async function set(kind: EmailKind, on: boolean) {
       </SettingsSection>
     </template>
     <EmptyState v-else-if="data" icon="bell" title="Nothing to choose" description="Emails are about things that wait for someone to do something. Your role reads, so nothing waits for you." compact />
-  </PageBody>
+  </AppPage>
 </template>

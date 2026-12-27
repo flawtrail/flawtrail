@@ -58,8 +58,7 @@ const keepOpen = computed({ get: () => !!keeping.value, set: (v) => !v && (keepi
 </script>
 
 <template>
-  <PageBody width="lg">
-    <PageHeader title="Old engagements" description="Engagements from years ago still hold ways into your systems. Lock them away with a passphrase, and have what nobody needs deleted after a time." />
+  <AppPage kind="form" title="Old engagements" description="Engagements from years ago still hold ways into your systems. Lock them away with a passphrase, and have what nobody needs deleted after a time.">
 
     <template v-if="data">
       <SettingsSection title="Lock away" description="One at a time, by somebody who keeps the passphrase.">
@@ -85,7 +84,7 @@ const keepOpen = computed({ get: () => !!keeping.value, set: (v) => !v && (keepi
           <h3 class="mb-2 text-xs font-medium text-ink-2">Customers with their own time</h3>
           <ul class="flex flex-col gap-1.5 text-sm">
             <li v-for="c in data.customers" :key="c.id" class="flex flex-wrap items-baseline gap-x-2">
-              <NuxtLink :to="`/customers/${c.id}`" class="font-medium text-ink hover:underline">{{ c.name }}</NuxtLink>
+              <NuxtLink :to="`/settings/customers/${c.id}`" class="font-medium text-ink hover:underline">{{ c.name }}</NuxtLink>
               <span class="text-muted">{{ c.cleanUpMonths ? `${plural(c.cleanUpMonths, "month")}: ${cleanUpWords(c.cleanUpWhat).toLowerCase()}` : "Never" }}</span>
             </li>
           </ul>
@@ -121,5 +120,5 @@ const keepOpen = computed({ get: () => !!keeping.value, set: (v) => !v && (keepi
     </template>
 
     <EngKeepDialog v-model:open="keepOpen" :engagement="keeping" @saved="refresh()" />
-  </PageBody>
+  </AppPage>
 </template>

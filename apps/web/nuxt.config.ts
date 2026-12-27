@@ -153,8 +153,12 @@ export default defineNuxtConfig({
   typescript: { strict: true },
 
   hooks: {
-    // Tells a screen reader which language such a page is in (layouts/default.vue).
     "pages:extend"(pages) {
+      // The customers are in Settings too, with its menu beside them: the same pages at another
+      // address (composables/useCustomers.ts).
+      const settings = pages.find((p) => p.path === "/settings")!;
+      for (const p of pages.filter((p) => p.path === "/customers" || p.path.startsWith("/customers/"))) settings.children!.push({ ...p, name: `settings-${p.name}`, path: p.path.slice(1) });
+      // Tells a screen reader which language such a page is in (layouts/default.vue).
       const mark = (list: typeof pages) =>
         list.forEach((p) => {
           if (inEnglish.has((p.file ?? "").replaceAll("\\", "/").split("/app/pages/")[1] ?? "")) p.meta = { ...p.meta, inEnglish: true };

@@ -66,8 +66,7 @@ const dayText = (d: Day) => `${formatDate(d.day, { day: "numeric", month: "short
 </script>
 
 <template>
-  <PageBody width="md">
-    <PageHeader title="Status" :description="trouble.length ? `Needs attention: ${trouble.map((s) => s.label).join(', ')}.` : 'Everything is running.'" />
+  <AppPage kind="form" title="Status" :description="trouble.length ? `Needs attention: ${trouble.map((s) => s.label).join(', ')}.` : 'Everything is running.'">
 
     <ul v-if="data" class="sk-card mb-5 divide-y divide-line">
       <li v-for="s in data.services" :key="s.key" class="px-5 py-4">
@@ -119,5 +118,5 @@ const dayText = (d: Day) => `${formatDate(d.day, { day: "numeric", month: "short
         <p class="sk-help">{{ channelSays }}</p>
       </fieldset>
     </SettingsSection>
-  </PageBody>
+  </AppPage>
 </template>

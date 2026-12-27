@@ -83,20 +83,21 @@ async function remove() {
 </script>
 
 <template>
-  <PageBody v-if="data" width="xl">
-    <LinkButton to="/settings/plugins" variant="ghost" size="sm" icon="chevron-left" class="-ml-3 mb-2">Plugins</LinkButton>
-    <header class="mb-6 flex flex-wrap items-start gap-4">
-      <PluginIcon :plugin="p" :size="48" />
-      <div class="min-w-0 flex-1">
-        <h1 class="font-display text-[1.625rem] font-extrabold leading-tight tracking-[-0.04em] text-ink">{{ p.name }}</h1>
-        <p class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">Version {{ p.version }}<template v-if="p.publisher">, {{ p.repository ? "says it's by" : "by" }} {{ p.publisher }}</template> <PluginTrust :trust="p.trust" /></p>
-        <p class="mt-2 max-w-3xl text-sm leading-relaxed text-ink-2">{{ p.description }}</p>
-      </div>
-      <div class="flex items-center gap-3 pt-1">
-        <StatusMark :tone="state.tone" :label="state.label" />
-        <Switch :model-value="p.enabled" :disabled="!!p.missing.length" size="md" :aria-label="`${p.name} on`" @update:model-value="setEnabled" />
-      </div>
-    </header>
+  <AppPage v-if="data" kind="split" :back="{ to: '/settings/plugins', label: 'Plugins' }">
+    <template #header>
+      <header class="mb-6 flex flex-wrap items-start gap-4">
+        <PluginIcon :plugin="p" :size="48" />
+        <div class="min-w-0 flex-1">
+          <h1 class="font-display text-[1.625rem] font-extrabold leading-tight tracking-[-0.04em] text-ink">{{ p.name }}</h1>
+          <p class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">Version {{ p.version }}<template v-if="p.publisher">, {{ p.repository ? "says it's by" : "by" }} {{ p.publisher }}</template> <PluginTrust :trust="p.trust" /></p>
+          <p class="mt-2 max-w-3xl text-sm leading-relaxed text-ink-2">{{ p.description }}</p>
+        </div>
+        <div class="flex items-center gap-3 pt-1">
+          <StatusMark :tone="state.tone" :label="state.label" />
+          <Switch :model-value="p.enabled" :disabled="!!p.missing.length" size="md" :aria-label="`${p.name} on`" @update:model-value="setEnabled" />
+        </div>
+      </header>
+    </template>
 
     <Notice v-if="p.stopped || p.missing.length" :tone="p.stopped ? 'danger' : 'warning'" icon="circle-alert" size="md" class="mb-5" role="status">
       {{ p.stopped || `Fill in ${p.missing.join(", ")} to turn it on.` }}
@@ -223,5 +224,5 @@ async function remove() {
         <Button variant="danger" :loading="busy" @click="remove">Remove plugin</Button>
       </template>
     </Dialog>
-  </PageBody>
+  </AppPage>
 </template>

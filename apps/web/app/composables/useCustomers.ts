@@ -1,4 +1,5 @@
 import type { SelectOption } from "@flawtrail/ui";
+import type { RouteLocationNormalized } from "vue-router";
 
 /**
  * Customers, as far as this person has to do with them. Most organisations test
@@ -26,4 +27,19 @@ export function useCustomers() {
     /** What a new thing is for until somebody says otherwise. */
     start: computed(() => (mine.value.everyone ? OWN_CUSTOMER : list.value.length === 1 ? list.value[0]!.id : "")),
   };
+}
+
+// The pages about customers are seen in two places: from the main menu by everybody who works
+// for some, and in Settings, with its menu beside them, by those who manage them. They are the
+// same files (nuxt.config.ts), and whoever came in on one side stays there.
+const IN_SETTINGS = "/settings/customers";
+
+/** Where the list is, on the side somebody is on. */
+export const useCustomersAt = () => (useRoute().path.startsWith(IN_SETTINGS) ? IN_SETTINGS : "/customers");
+
+/** Before those pages: nobody who works at a customer sees them, and who doesn't manage customers has nothing to look for in Settings. */
+export function customersGate(to: RouteLocationNormalized) {
+  const { user, me } = useMe();
+  if (user.value?.outside) return navigateTo("/");
+  if (to.path.startsWith(IN_SETTINGS) && !me.value?.customers?.manage) return navigateTo(to.fullPath.slice("/settings".length), { replace: true });
 }

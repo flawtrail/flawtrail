@@ -22,6 +22,22 @@ export const PageBody = {
   parameters: { layout: "fullscreen" },
 };
 
+/** Every page in Settings: one column for all, so that the title never moves. A page says what it is, not how wide. */
+export const AppPage = {
+  ...show(
+    `<div class="h-screen"><div class="absolute top-3 right-6 z-10"><Segmented v-model="kind" size="xs" :options="[{ label: 'List', value: 'list' }, { label: 'Form', value: 'form' }, { label: 'Split', value: 'split' }]" /></div>
+    <AppPage :kind="kind" title="Notifications" description="An email when something waits for you.">
+      <template #actions><Button variant="secondary">Send me one now</Button></template>
+      <SettingsSection title="Email me about" description="Saved as you choose."><Switch model-value label="New findings to fix" /><Switch label="Deadlines" /></SettingsSection>
+    </AppPage></div>`,
+    () => ({ kind: ref("form") }),
+  ),
+  parameters: { layout: "fullscreen" },
+};
+
+/** Over the title of a page about one thing. AppPage has it as `back`. */
+export const BackLink = show(`<BackLink to="/customers" label="Customers" /><PageHeader title="Fjellnett" />`);
+
 export const SettingsSection = show(`
   <SettingsSection title="Sign-in" description="Who can sign in, and how."><Switch model-value label="Two steps for everyone" help="People set it up the next time they sign in." /><TextField label="Text on the sign-in page" model-value="Only for people who work with Nordlys Energi." /></SettingsSection>
   <SettingsSection title="People" description="Everyone who has been invited." stacked><EmptyState icon="users" title="Nobody yet" compact /></SettingsSection>`);

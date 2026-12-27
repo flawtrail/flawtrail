@@ -76,10 +76,10 @@ const activePeople = computed(() => detail.value?.people.filter((p) => p.isActiv
 </script>
 
 <template>
-  <PageBody width="lg">
-    <PageHeader title="Consultancies" description="Firms you hire to test. Their consultants sign in like everyone else, but only see the engagements they're added to. Reports name the consultancy that did the work.">
+  <AppPage title="Consultancies" description="Firms you hire to test. Their consultants sign in like everyone else, but only see the engagements they're added to. Reports name the consultancy that did the work.">
+    <template #actions>
       <Button variant="primary" icon="plus" @click="startCreate">Add consultancy</Button>
-    </PageHeader>
+    </template>
 
     <div class="mb-3 flex justify-end">
       <Segmented
@@ -200,5 +200,5 @@ const activePeople = computed(() => detail.value?.people.filter((p) => p.isActiv
         </section>
       </div>
     </Sheet>
-  </PageBody>
+  </AppPage>
 </template>

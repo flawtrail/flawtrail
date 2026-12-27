@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Badge, Button, Dialog, ErrorText, Icon } from "@flawtrail/ui";
+import { Badge, Button, Dialog, ErrorText } from "@flawtrail/ui";
 
 // A test somebody asked for, as they follow it: where it stands, what the
 // security team wants to know, and the days once it is planned.
@@ -63,7 +63,7 @@ async function withdraw() {
 
 <template>
   <PageBody width="xl">
-    <NuxtLink to="/engagements?status=asked" class="mb-4 inline-flex items-center gap-1 text-sm text-muted hover:text-ink"><Icon name="chevron-left" :size="15" />Asked for</NuxtLink>
+    <BackLink to="/engagements?status=asked" label="Asked for" />
     <PageHeader :title="r.title" :description="r.sentAt ? `Asked for ${formatDate(r.sentAt, { day: 'numeric', month: 'long', year: 'numeric' })}` : 'A draft'">
       <Button v-if="r.state === 'draft' && r.sides.mine" variant="ghost" @click="withdrawing = true">Delete the draft</Button>
       <Button v-if="r.state === 'draft' && r.sides.mine" variant="primary" @click="navigateTo(`/ask?request=${r.id}`)">Go on with it</Button>

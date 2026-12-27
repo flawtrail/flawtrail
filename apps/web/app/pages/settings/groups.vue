@@ -22,10 +22,10 @@ const kept = (g: GroupItem) => (g.source ? (data.value.services.find((s) => s.id
 </script>
 
 <template>
-  <PageBody width="lg">
-    <PageHeader title="Groups" description="People who work together, like a team of developers. Put a group on a system or ask it to fix a finding, and everybody in it sees it and can work on it. Their role still decides what they may do.">
+  <AppPage title="Groups" description="People who work together, like a team of developers. Put a group on a system or ask it to fix a finding, and everybody in it sees it and can work on it. Their role still decides what they may do.">
+    <template #actions>
       <Button variant="primary" icon="plus" @click="edit(null)">New group</Button>
-    </PageHeader>
+    </template>
 
     <TextField v-if="data.items.length > 8" v-model="query" size="sm" icon="search" placeholder="Search group or person" aria-label="Search groups" class="mb-3 w-full @[31rem]/page:w-72" />
     <table v-if="rows.length" class="sk-table sk-directory table-fixed">
@@ -63,5 +63,5 @@ const kept = (g: GroupItem) => (g.source ? (data.value.services.find((s) => s.id
     </EmptyState>
 
     <GroupEditor v-model:open="open" :group="editing" :services="data.services" :customers="data.customers" @changed="refresh()" />
-  </PageBody>
+  </AppPage>
 </template>

@@ -107,12 +107,12 @@ function menu(t: ThemeRow) {
 </script>
 
 <template>
-  <PageBody :width="tab === 'browse' ? 'xl' : 'lg'">
-    <PageHeader title="Report themes" description="How reports look on paper and in PDF: branding, severity colours, typography, page layout and covers. Each engagement uses one theme; a delivered report keeps the theme version it was delivered with.">
+  <AppPage title="Report themes" description="How reports look on paper and in PDF: branding, severity colours, typography, page layout and covers. Each engagement uses one theme; a delivered report keeps the theme version it was delivered with.">
+    <template #actions>
       <Button variant="secondary" icon="upload" @click="fileInput?.click()">Import</Button>
       <input ref="fileInput" type="file" accept=".json,application/json" class="hidden" @change="importTheme" />
       <Button variant="primary" icon="plus" @click="creating = true">New theme</Button>
-    </PageHeader>
+    </template>
 
     <Tabs v-model="tab" list-class="px-0!" :tabs="[{ label: 'Your themes', value: 'yours' }, { label: 'Browse', value: 'browse' }]" />
 
@@ -189,5 +189,5 @@ function menu(t: ThemeRow) {
         <Button variant="primary" :disabled="!form.name.trim()" @click="create">Create theme</Button>
       </template>
     </Dialog>
-  </PageBody>
+  </AppPage>
 </template>

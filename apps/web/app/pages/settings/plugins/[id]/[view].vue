@@ -9,11 +9,8 @@ useHead(() => ({ title: view.value?.title }));
 
 <template>
   <PluginPage v-if="plugin?.enabled && view" :plugin="plugin" :view="view" :place="{ settings: true }">
-    <LinkButton :to="`/settings/plugins/${plugin.id}`" variant="ghost" size="sm" icon="chevron-left" class="mb-2 -ml-3">{{ plugin.name }}</LinkButton>
+    <BackLink :to="`/settings/plugins/${plugin.id}`" :label="plugin.name" />
     <PageHeader class="max-sm:pb-3 max-sm:[&_p]:w-auto" :title="view.title" :description="view.about" />
   </PluginPage>
-  <PageBody v-else-if="plugin" width="xl">
-    <LinkButton :to="`/settings/plugins/${plugin.id}`" variant="ghost" size="sm" icon="chevron-left" class="mb-2 -ml-3">{{ plugin.name }}</LinkButton>
-    <PageHeader :title="view?.title ?? ''" :description="`${plugin.name} is off. Turn it on to use this page.`" />
-  </PageBody>
+  <AppPage v-else-if="plugin" :title="view?.title" :description="`${plugin.name} is off. Turn it on to use this page.`" :back="{ to: `/settings/plugins/${plugin.id}`, label: plugin.name }" />
 </template>

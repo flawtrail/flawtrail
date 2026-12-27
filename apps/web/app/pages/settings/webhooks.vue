@@ -98,10 +98,10 @@ async function confirmed() {
 </script>
 
 <template>
-  <PageBody width="lg">
-    <PageHeader title="Webhooks" description="Tell another system when something happens here: a chat channel when a report is delivered, a ticket when a finding is released, a SIEM about every change.">
+  <AppPage title="Webhooks" description="Tell another system when something happens here: a chat channel when a report is delivered, a ticket when a finding is released, a SIEM about every change.">
+    <template #actions>
       <Button variant="primary" icon="plus" @click="startEdit('new')">New webhook</Button>
-    </PageHeader>
+    </template>
 
     <template v-if="webhooks.length">
       <table class="sk-table sk-directory table-fixed">
@@ -229,5 +229,5 @@ async function confirmed() {
         <Button :variant="confirming?.what === 'secret' ? 'primary' : 'danger'" @click="confirmed">{{ confirming?.what === "secret" ? "Make a new secret" : "Delete" }}</Button>
       </template>
     </Dialog>
-  </PageBody>
+  </AppPage>
 </template>

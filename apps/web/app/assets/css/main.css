@@ -39,7 +39,7 @@ body {
 @media (prefers-reduced-motion: no-preference) {
   .sk-app-page { animation: sk-arrive 230ms var(--ease-out-quint); }
   @keyframes sk-arrive {
-    from { opacity: .45; translate: 0 4px; }
+    from { opacity: .45; translate: 0 var(--sk-arrive-from, 4px); }
   }
 }
 

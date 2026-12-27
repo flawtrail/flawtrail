@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { Avatar, Button, Dialog, Icon, Menu, toast, type MenuEntry } from "@flawtrail/ui";
+import { Avatar, Button, Dialog, Menu, toast, type MenuEntry } from "@flawtrail/ui";
 import { cleanUpWords, type SeverityCounts } from "@flawtrail/core";
 
 // One customer: its engagements and systems, who can sign in from there, and
 // which colleagues work for it.
 
-definePageMeta({ middleware: [() => (useMe().user.value?.outside ? navigateTo("/") : undefined)] });
+definePageMeta({ middleware: [(to) => customersGate(to)] });
+const at = useCustomersAt();
 const route = useRoute();
 const id = computed(() => String(route.params.id));
 
@@ -55,7 +56,7 @@ async function remove() {
   await api(`/api/customers/${id.value}`, { method: "DELETE" });
   toast.success(`Deleted ${c.value.name}`);
   await Promise.all([refreshMe(), load(true)]);
-  await navigateTo("/customers");
+  await navigateTo(at);
 }
 const menu = computed<MenuEntry[]>(() => {
   const a = c.value.access;
@@ -75,30 +76,30 @@ const when = (e: Engagement) => {
 </script>
 
 <template>
-  <PageBody width="xl">
-    <NuxtLink to="/customers" class="mb-4 inline-flex items-center gap-1 text-sm text-muted hover:text-ink"><Icon name="chevron-left" :size="15" />Customers</NuxtLink>
-
-    <header class="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 pb-8">
-      <div class="min-w-0">
-        <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <h1 class="text-[1.375rem] font-semibold leading-tight tracking-[-0.015em] text-ink [overflow-wrap:anywhere]">{{ c.name }}</h1>
-          <span class="font-mono text-sm font-medium text-muted">{{ c.key }}</span>
-          <span v-if="c.archived" class="rounded-xs bg-sunken px-1.5 py-0.5 text-xs text-muted">Archived</span>
-        </div>
-        <dl v-if="c.contactName || c.contactEmail || c.theme" class="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-sm text-ink-2">
-          <div v-if="c.contactName || c.contactEmail" class="flex items-center gap-1.5">
-            <dt class="text-muted">Contact</dt>
-            <dd class="[overflow-wrap:anywhere]">{{ c.contactName }} <a v-if="c.contactEmail" :href="`mailto:${c.contactEmail}`" class="text-muted hover:text-ink hover:underline">{{ c.contactEmail }}</a></dd>
+  <AppPage :back="{ to: at, label: 'Customers' }">
+    <template #header>
+      <header class="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 pb-8">
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <h1 class="text-[1.375rem] font-semibold leading-tight tracking-[-0.015em] text-ink [overflow-wrap:anywhere]">{{ c.name }}</h1>
+            <span class="font-mono text-sm font-medium text-muted">{{ c.key }}</span>
+            <span v-if="c.archived" class="rounded-xs bg-sunken px-1.5 py-0.5 text-xs text-muted">Archived</span>
           </div>
-          <div v-if="c.theme" class="flex items-center gap-1.5"><dt class="text-muted">Report theme</dt><dd>{{ c.theme.name }}</dd></div>
-        </dl>
-      </div>
-      <div class="flex items-center gap-2">
-        <Button v-if="c.access.canManage" size="sm" variant="secondary" icon="pencil-line" @click="editing = true">Edit</Button>
-        <Button v-if="c.access.canPlan && !c.archived" size="sm" variant="primary" icon="plus" @click="planning = true">New engagement</Button>
-        <Menu v-if="menu.length" :items="menu" placement="bottom-end" width="w-72"><Button size="sm" variant="ghost" square icon="ellipsis" aria-label="More actions" /></Menu>
-      </div>
-    </header>
+          <dl v-if="c.contactName || c.contactEmail || c.theme" class="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-sm text-ink-2">
+            <div v-if="c.contactName || c.contactEmail" class="flex items-center gap-1.5">
+              <dt class="text-muted">Contact</dt>
+              <dd class="[overflow-wrap:anywhere]">{{ c.contactName }} <a v-if="c.contactEmail" :href="`mailto:${c.contactEmail}`" class="text-muted hover:text-ink hover:underline">{{ c.contactEmail }}</a></dd>
+            </div>
+            <div v-if="c.theme" class="flex items-center gap-1.5"><dt class="text-muted">Report theme</dt><dd>{{ c.theme.name }}</dd></div>
+          </dl>
+        </div>
+        <div class="flex items-center gap-2">
+          <Button v-if="c.access.canManage" size="sm" variant="secondary" icon="pencil-line" @click="editing = true">Edit</Button>
+          <Button v-if="c.access.canPlan && !c.archived" size="sm" variant="primary" icon="plus" @click="planning = true">New engagement</Button>
+          <Menu v-if="menu.length" :items="menu" placement="bottom-end" width="w-72"><Button size="sm" variant="ghost" square icon="ellipsis" aria-label="More actions" /></Menu>
+        </div>
+      </header>
+    </template>
 
     <div class="grid grid-cols-[minmax(0,1fr)] gap-x-12 gap-y-10 lg:grid-cols-[minmax(0,1fr)_280px]">
       <div class="flex min-w-0 flex-col gap-10">
@@ -215,5 +216,5 @@ const when = (e: Engagement) => {
         <Button variant="danger" @click="remove">Delete</Button>
       </template>
     </Dialog>
-  </PageBody>
+  </AppPage>
 </template>

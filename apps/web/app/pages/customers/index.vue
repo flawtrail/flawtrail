@@ -5,7 +5,8 @@ import type { SeverityCounts } from "@flawtrail/core";
 // Everybody the organisation tests for, with what is going on and what is
 // still open at each. A colleague who works for some of them sees only those.
 
-definePageMeta({ middleware: [() => (useMe().user.value?.outside ? navigateTo("/") : undefined)] });
+definePageMeta({ middleware: [(to) => customersGate(to)] });
+const at = useCustomersAt();
 useHead({ title: "Customers" });
 
 interface Row { id: string; key: string; name: string; archived: boolean; people: number; systems: number; running: number; engagements: number; lastDelivered: string | null; open: SeverityCounts; overdue: number }
@@ -32,10 +33,10 @@ onMounted(() => {
 </script>
 
 <template>
-  <PageBody width="xl">
-    <PageHeader title="Customers" description="Who you test for. Each one's people see only what you delivered to them.">
+  <AppPage title="Customers" description="Who you test for. Each one's people see only what you delivered to them.">
+    <template #actions>
       <Button v-if="data.canManage" variant="primary" icon="plus" @click="creating = true">New customer</Button>
-    </PageHeader>
+    </template>
 
     <div v-if="data.items.length || archived" class="flex flex-wrap items-center gap-3 pb-4">
       <div class="w-full sm:w-64"><TextField v-model="search" icon="search" placeholder="Search name or key" aria-label="Search customers" /></div>
@@ -45,7 +46,7 @@ onMounted(() => {
     <template v-if="items.length">
       <ul class="sk-card divide-y divide-line overflow-hidden @[56rem]/page:hidden">
         <li v-for="c in items" :key="c.id">
-          <NuxtLink :to="`/customers/${c.id}`" class="grid gap-2 p-4 hover:bg-hover">
+          <NuxtLink :to="`${at}/${c.id}`" class="grid gap-2 p-4 hover:bg-hover">
             <span class="flex items-baseline gap-2">
               <span class="text-base font-semibold text-ink [overflow-wrap:anywhere]">{{ c.name }}</span>
               <span class="font-mono text-xs text-muted">{{ c.key }}</span>
@@ -74,9 +75,9 @@ onMounted(() => {
           </tr>
         </thead>
         <tbody>
-          <tr v-for="c in items" :key="c.id" data-href @click="navigateTo(`/customers/${c.id}`)">
+          <tr v-for="c in items" :key="c.id" data-href @click="navigateTo(`${at}/${c.id}`)">
             <td class="max-w-0">
-              <NuxtLink :to="`/customers/${c.id}`" class="flex min-w-0 items-baseline gap-2.5 outline-none focus-visible:underline" @click.stop>
+              <NuxtLink :to="`${at}/${c.id}`" class="flex min-w-0 items-baseline gap-2.5 outline-none focus-visible:underline" @click.stop>
                 <span class="font-medium text-ink [overflow-wrap:anywhere]">{{ c.name }}</span>
                 <span class="font-mono text-xs text-muted">{{ c.key }}</span>
                 <Tag v-if="c.archived" class="shrink-0">Archived</Tag>
@@ -101,6 +102,6 @@ onMounted(() => {
       <Button v-if="data.canManage && !search && !archived" variant="primary" icon="plus" @click="creating = true">New customer</Button>
     </EmptyState>
 
-    <CustomerFormDialog v-model:open="creating" @saved="(id) => navigateTo(`/customers/${id}`)" />
-  </PageBody>
+    <CustomerFormDialog v-model:open="creating" @saved="(id) => navigateTo(`${at}/${id}`)" />
+  </AppPage>
 </template>

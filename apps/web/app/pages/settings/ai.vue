@@ -80,8 +80,7 @@ function toggleLabel(key: string, on: boolean) {
 </script>
 
 <template>
-  <PageBody width="md">
-    <PageHeader title="AI assistant" description="Testers can ask the assistant to tighten wording, explain a finding for non-specialists, draft impact and recommendations, suggest a score and a CWE, and draft the executive summary. Every suggestion is shown first and can be undone. AI agents that test are set up under Agents and tokens." />
+  <AppPage kind="form" title="AI assistant" description="Testers can ask the assistant to tighten wording, explain a finding for non-specialists, draft impact and recommendations, suggest a score and a CWE, and draft the executive summary. Every suggestion is shown first and can be undone. AI agents that test are set up under Agents and tokens.">
 
     <SettingsSection title="Status" description="Turn the assistant on for everyone whose role allows it.">
       <div class="flex items-center justify-between gap-4 rounded-sm border border-line px-4 py-3">
@@ -131,5 +130,5 @@ function toggleLabel(key: string, on: boolean) {
         <Button type="submit" variant="primary" :loading="saving">Save changes</Button>
       </div>
     </form>
-  </PageBody>
+  </AppPage>
 </template>

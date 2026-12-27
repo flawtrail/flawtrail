@@ -90,7 +90,7 @@ const window_ = (e: { startDate: string | null; endDate: string | null }) => {
 
 <template>
   <PageBody width="xl">
-    <NuxtLink to="/systems" class="mb-4 inline-flex items-center gap-1 text-sm text-muted hover:text-ink"><Icon name="chevron-left" :size="15" />Systems</NuxtLink>
+    <BackLink to="/systems" label="Systems" />
 
     <header class="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 pb-6">
       <div class="min-w-0">

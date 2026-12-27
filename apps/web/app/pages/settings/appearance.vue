@@ -82,8 +82,7 @@ async function save() {
 </script>
 
 <template>
-  <PageBody>
-    <PageHeader title="Appearance" description="How Flawtrail looks for everyone here. How reports look is set under Report themes, and text size and contrast are each person's own, under Display." />
+  <AppPage kind="split" title="Appearance" description="How Flawtrail looks for everyone here. How reports look is set under Report themes, and text size and contrast are each person's own, under Display.">
     <form class="grid items-start gap-x-6 @[54rem]/page:grid-cols-[minmax(0,1fr)_21rem]" @submit.prevent="save">
       <div class="min-w-0">
         <SettingsSection title="Colours" stacked>
@@ -140,5 +139,5 @@ async function save() {
         <Button type="submit" variant="primary" :class="!dirty && 'ml-auto'" :disabled="!dirty" :loading="saving">Save changes</Button>
       </div>
     </form>
-  </PageBody>
+  </AppPage>
 </template>

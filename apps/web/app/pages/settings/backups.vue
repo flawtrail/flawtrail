@@ -64,10 +64,10 @@ const BUCKET = "BACKUP_S3_ENDPOINT=https://s3.eu-north-1.amazonaws.com\nBACKUP_S
 </script>
 
 <template>
-  <PageBody width="md">
-    <PageHeader title="Backups" description="Every night, an encrypted copy of everything somewhere else: findings, reports, people, settings and uploaded files.">
+  <AppPage kind="form" title="Backups" description="Every night, an encrypted copy of everything somewhere else: findings, reports, people, settings and uploaded files.">
+    <template #actions>
       <Button v-if="plan?.place" variant="primary" :loading="asking || data?.busy" :disabled="!data?.workerRuns" @click="backUpNow">Back up now</Button>
-    </PageHeader>
+    </template>
 
     <template v-if="data">
       <Notice v-if="!data.workerRuns" tone="danger" class="mb-5" role="status">
@@ -149,5 +149,5 @@ const BUCKET = "BACKUP_S3_ENDPOINT=https://s3.eu-north-1.amazonaws.com\nBACKUP_S
         </div>
       </SettingsSection>
     </template>
-  </PageBody>
+  </AppPage>
 </template>

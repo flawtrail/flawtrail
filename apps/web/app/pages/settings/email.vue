@@ -91,8 +91,7 @@ const RESULT: Record<string, { label: string; tone: Tone }> = {
 </script>
 
 <template>
-  <PageBody width="md">
-    <PageHeader title="Email" description="Tell people when something waits for them: a finding to fix, a deadline, a retest, a review. What happens within a couple of minutes arrives as one email, and everyone chooses under Notifications what they want to hear about." />
+  <AppPage kind="form" title="Email" description="Tell people when something waits for them: a finding to fix, a deadline, a retest, a review. What happens within a couple of minutes arrives as one email, and everyone chooses under Notifications what they want to hear about.">
 
     <template v-if="data">
       <SettingsSection title="Status" description="Emails go out as soon as this is on.">
@@ -160,5 +159,5 @@ const RESULT: Record<string, { label: string; tone: Tone }> = {
         <p v-else class="text-sm text-muted">Nothing sent yet.</p>
       </SettingsSection>
     </template>
-  </PageBody>
+  </AppPage>
 </template>

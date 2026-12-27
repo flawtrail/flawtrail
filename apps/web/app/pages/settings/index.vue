@@ -124,8 +124,7 @@ const example = computed(() => {
 </script>
 
 <template>
-  <PageBody width="md">
-    <PageHeader title="Organisation and SLAs" description="Settings that apply to everyone: your name, the default report language, how long owners have to fix findings, how long a risk may be accepted, passwords on PDFs, links to reports, the customer letter, and whether people can add when they are away." />
+  <AppPage kind="form" title="Organisation and SLAs" description="Settings that apply to everyone: your name, the default report language, how long owners have to fix findings, how long a risk may be accepted, passwords on PDFs, links to reports, the customer letter, and whether people can add when they are away.">
     <form @submit.prevent="save">
       <SettingsSection title="Name" description="Shown in the workspace header, on the sign-in page and in notifications. Report themes carry their own company name.">
         <TextField v-model="form.orgName" label="Organisation name" :error="form.orgName.trim() ? null : 'Enter a name.'" />
@@ -221,5 +220,5 @@ const example = computed(() => {
         <Button type="submit" variant="primary" :disabled="!dirty || !valid" :loading="saving">Save changes</Button>
       </div>
     </form>
-  </PageBody>
+  </AppPage>
 </template>

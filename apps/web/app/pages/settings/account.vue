@@ -54,8 +54,7 @@ const METHOD: Record<string, string> = { password: $t("app.common.password"), "p
 </script>
 
 <template>
-  <PageBody width="md">
-    <PageHeader :title="$t('settings.menu.account')" :description="data ? $t('account.signedInAs', { email: data.email, role: data.role }) : undefined" />
+  <AppPage kind="form" :title="$t('settings.menu.account')" :description="data ? $t('account.signedInAs', { email: data.email, role: data.role }) : undefined">
 
     <form @submit.prevent="saveProfile">
       <SettingsSection :title="$t('account.profile.title')" :description="$t('account.profile.about')">
@@ -128,5 +127,5 @@ const METHOD: Record<string, string> = { password: $t("app.common.password"), "p
         <li v-for="i in data.identities" :key="i.provider" class="text-ink-2">{{ METHOD[i.provider] ?? i.provider }}{{ i.email ? ` (${i.email})` : "" }}</li>
       </ul>
     </SettingsSection>
-  </PageBody>
+  </AppPage>
 </template>

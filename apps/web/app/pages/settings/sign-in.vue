@@ -74,8 +74,7 @@ async function copy(text: string) {
 </script>
 
 <template>
-  <PageBody width="md">
-    <PageHeader title="Sign-in" description="How people get in. Agents don't sign in: they use tokens from Agents and tokens. Settings from environment variables take precedence and are shown read-only." />
+  <AppPage kind="form" title="Sign-in" description="How people get in. Agents don't sign in: they use tokens from Agents and tokens. Settings from environment variables take precedence and are shown read-only.">
 
     <SettingsSection title="Email and password" description="For accounts you create under People with a password, such as consultants outside your directory.">
       <div class="flex items-center justify-between gap-4 rounded-sm border border-line px-4 py-3">
@@ -149,5 +148,5 @@ async function copy(text: string) {
         </div>
       </form>
     </SettingsSection>
-  </PageBody>
+  </AppPage>
 </template>
