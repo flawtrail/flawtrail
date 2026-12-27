@@ -38,7 +38,7 @@ Authorization: Bearer mk_test_A_7Qh…
 Content-Type: application/json
 
 {"amount":100,"currency":"NOK"}`;
-const evidence = (e: Partial<FindingEvidence> & { id: string }): FindingEvidence => ({ kind: "http", caption: "", assetId: null, width: null, height: null, request: "", response: "", body: "", internal: false, retestId: null, createdAt: at(0), ...e });
+const evidence = (e: Partial<FindingEvidence> & { id: string }): FindingEvidence => ({ kind: "http", caption: "", assetId: null, width: null, height: null, request: "", response: "", body: "", internal: false, retestId: null, createdAt: at(0), from: null, ...e });
 
 const TITLE = "Any merchant can refund another merchant's payments";
 const WORDS = {
