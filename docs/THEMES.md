@@ -33,6 +33,19 @@ aren't in the report, or contact anything ([why](THEME-CODE.md#what-theme-code-c
 If it brings components of its own, they are added to your library. One of
 yours with the same name is never replaced: the theme's gets another name.
 
+## Make one from your Word template or a PDF
+
+An AI agent can make a theme that looks like the reports you have today. With
+[the plugin for Claude Code](AGENTS.md#with-the-plugin-for-claude-code), give it your Word template,
+or a PDF of a report, and ask for a Flawtrail theme. It reads the page, fonts, colours, headings,
+header, footer, cover and tables from the file, and gives you a theme to add with **Import**. The
+skill `make-theme` in the same plugin makes and changes themes from a description.
+
+The Word template gives the best result. A PDF of an old report has a customer's findings in it, and
+the agent has to look at some of its pages, so use one with made-up data if you can.
+
+Fonts that came with Word or Windows may not be put in a theme. You choose what stands in for them.
+
 ## Choose colours that can be read
 
 Click a colour in the designer to change it. You can also paste one, as `#5b3fd6`,

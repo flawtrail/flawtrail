@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { BUILTIN_FONTS, DEFAULT_THEME_TOKENS, THEME_SECTIONS } from "@flawtrail/core";
 import { MCP_INPUTS } from "../server/utils/agent-tools";
 
 // The plugin for Claude Code (ai/flawtrail) speaks of tools, guides and commands
@@ -56,5 +57,37 @@ describe("the plugin for Claude Code", () => {
     for (const [, id] of official.matchAll(/`([a-z-]+)`/g)) expect(existsSync(`${root}plugins/${id}/plugin.json`), id).toBe(true);
     const cli = read("packages/plugin-kit/src/cli.ts");
     for (const [, command] of text.matchAll(/pnpm plugin (\w+)/g)) expect(cli, command).toContain(`"${command}"`);
+  });
+
+  it("knows the files, themes and commands for making a theme", () => {
+    const text = read(`${HOME}/skills/make-theme/SKILL.md`);
+    const paths = [...text.matchAll(/`((?:docs|packages|themes)\/[\w./-]*)`/g)].map((m) => m[1]!);
+    expect(paths.length).toBeGreaterThan(7);
+    for (const p of paths) expect(existsSync(root + p), p).toBe(true);
+    const named = /most like what you want: ([\s\S]+?)\n4\./.exec(text)![1]!;
+    for (const [, id] of named.matchAll(/`([a-z-]+)`/g)) expect(existsSync(`${root}themes/${id}/theme.json`), id).toBe(true);
+    for (const [, command] of text.matchAll(/pnpm ([a-z]+:[a-z]+)/g)) expect(json("package.json").scripts, command).toHaveProperty([command!]);
+    for (const [, section] of text.matchAll(/"builtin": "(\w+)"/g)) expect(THEME_SECTIONS).toContain(section);
+    expect(read("packages/core/src/theme-packages.ts")).toContain("export const STANDARD_THEME_CODE");
+    // What makes a Word file take the built-in cover.
+    expect(read("packages/renderer/src/docx/index.ts")).toContain('includes("sk-cover")');
+  });
+
+  it("knows the values and fonts for a document", () => {
+    const text = read(`${HOME}/skills/document-to-theme/SKILL.md`);
+    const groups = Object.keys(DEFAULT_THEME_TOKENS).join("|");
+    const values = [...text.matchAll(new RegExp(`\`((?:${groups})\\.(?!all|vue|rows)\\w+)\``, "g"))].map((m) => m[1]!.split("."));
+    expect(values.length).toBeGreaterThan(35);
+    for (const path of values) expect(DEFAULT_THEME_TOKENS, path.join(".")).toHaveProperty(path);
+    const free = /made to take the same room: ([^.]+)\./.exec(text.replace(/\s+/g, " "))![1]!;
+    for (const font of BUILTIN_FONTS) expect(free).not.toContain(font.family);
+  });
+
+  it.each(skills)("%s has the scripts it names", (name) => {
+    const text = read(`${HOME}/skills/${name}/SKILL.md`);
+    const scripts = [...text.matchAll(/^node (\S+\.mjs)/gm)].map((m) => m[1]!);
+    // And what those are made of.
+    for (const script of scripts) for (const [, part] of read(`${HOME}/skills/${name}/${script}`).matchAll(/ from "\.\/(\S+)"/g)) scripts.push(part!);
+    expect(new Set(scripts)).toEqual(new Set(readdirSync(`${root}${HOME}/skills/${name}`).filter((f) => f !== "SKILL.md")));
   });
 });

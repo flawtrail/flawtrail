@@ -1,7 +1,7 @@
 {
   "name": "flawtrail",
   "displayName": "Flawtrail",
-  "description": "Test in an engagement, hunt for bug bounty programmes, and write plugins for Flawtrail.",
+  "description": "Test in an engagement, hunt for bug bounty programmes, and write plugins and report themes for Flawtrail.",
   "author": { "name": "Flawtrail", "url": "https://github.com/flawtrail" },
   "homepage": "https://github.com/flawtrail/flawtrail/blob/main/docs/AGENTS.md",
   "repository": "https://github.com/flawtrail/flawtrail",

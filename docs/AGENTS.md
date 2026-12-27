@@ -30,10 +30,11 @@ There are two ways to let it in:
 
 ### With the plugin for Claude Code
 
-It brings the same connection and three skills: one for testing in an engagement, so that it
+It brings the same connection and five skills: one for testing in an engagement, so that it
 reads the scope first, asks before it touches a target and writes findings you can use, one
-for hunting with the plugin [Bug bounty](../plugins/bounty/README.md), and one for
-[writing plugins](PLUGIN-DEVELOPMENT.md).
+for hunting with the plugin [Bug bounty](../plugins/bounty/README.md), one for
+[writing plugins](PLUGIN-DEVELOPMENT.md), one for making [report themes](THEMES.md), and one
+that makes a theme from your company's Word template or a PDF of a report.
 
 ```sh
 claude plugin marketplace add flawtrail/flawtrail
@@ -41,8 +42,8 @@ claude plugin install flawtrail@flawtrail
 ```
 
 It asks for your address once: copy it from **Your account → Connected apps**. The skills
-are `/flawtrail:pentest`, `/flawtrail:bug-bounty` and `/flawtrail:write-plugin`, and Claude also
-uses them by itself.
+are `/flawtrail:pentest`, `/flawtrail:bug-bounty`, `/flawtrail:write-plugin`,
+`/flawtrail:make-theme` and `/flawtrail:document-to-theme`, and Claude also uses them by itself.
 They are plain text in [`ai/flawtrail`](../ai/flawtrail/README.md), for you to read and for
 other tools that know Agent Skills.
 

@@ -91,7 +91,7 @@ usePage({
       <div class="grid grid-cols-1 items-start gap-x-14 gap-y-8 py-20 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:py-28">
         <div>
           <h2 id="skills" class="site-h2">It knows how a test works</h2>
-          <p class="mt-4 text-body text-ink-2">The plugin for Claude Code brings three skills. One tests with you: it reads the scope first, asks before it touches a target, proves things with the least harm and writes findings you can use. One hunts for bug bounty programmes and gets your reports ready for them. One writes plugins for {{ SITE.name }}.</p>
+          <p class="mt-4 text-body text-ink-2">The plugin for Claude Code brings five skills. One tests with you: it reads the scope first, asks before it touches a target, proves things with the least harm and writes findings you can use. One hunts for bug bounty programmes and gets your reports ready for them. One writes plugins for {{ SITE.name }}. One makes report themes, and one makes a theme out of your own Word template, or a PDF of a report you have.</p>
           <p class="mt-4"><a :href="`${SITE.repository}/tree/main/ai/flawtrail`" class="site-link text-body">Read the skills</a></p>
         </div>
         <CommandBlock :code="SKILLS" label="the commands that install the plugin for Claude Code" />

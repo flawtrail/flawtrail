@@ -1,12 +1,14 @@
 # Flawtrail for Claude Code
 
-Three skills, and the connection to your own Flawtrail.
+Five skills, and the connection to your own Flawtrail.
 
 | | |
 |---|---|
 | `/flawtrail:pentest` | Reads the scope, looks at what is known, tests inside it and hands in findings with proof. A person accepts them in triage |
 | `/flawtrail:bug-bounty` | Hunts for bug bounty programmes, gets reports ready for HackerOne and Bugcrowd, and follows them. For the plugin [Bug bounty](../../plugins/bounty/README.md) |
 | `/flawtrail:write-plugin` | Writes a plugin for Flawtrail, with tests |
+| `/flawtrail:make-theme` | Makes or changes a report theme: the cover, colours, fonts and layout of reports |
+| `/flawtrail:document-to-theme` | Makes a report theme from your company's Word template, or from a PDF of a report |
 
 Claude Code also uses them by itself when they fit what you ask for.
 
@@ -20,7 +22,8 @@ Then type `/mcp`, choose *flawtrail* and *Authenticate*. Your browser opens, and
 which engagements it can reach. More about that, and about what it can never do, is in
 [Connect an AI agent](../../docs/AGENTS.md).
 
-The skills are plain [Agent Skills](https://agentskills.io): a folder with a `SKILL.md`. Other
-tools that read those can use them too.
+The skills are plain [Agent Skills](https://agentskills.io): a folder with a `SKILL.md`, and for
+the two about themes small scripts that need only Node. Other tools that read those can use
+them too.
 
 MIT licence.
