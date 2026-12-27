@@ -334,9 +334,12 @@ function agentFields(defs: FindingField[], sent: AgentFindingInput["fields"] = {
 }
 
 async function resolveSystem(engagementId: string, ref: string | undefined): Promise<string | null> {
-  const linked = await prisma.engagementSystem.findMany({ where: { engagementId }, select: { system: { select: { id: true, key: true } } } });
+  const linked = await prisma.engagementSystem.findMany({ where: { engagementId }, select: { system: { select: { id: true, key: true, name: true } } } });
   if (!ref) return linked.length === 1 ? linked[0]!.system.id : null;
-  const hit = linked.find((l) => l.system.id === ref || l.system.key.toLowerCase() === ref.trim().toLowerCase());
+  const said = ref.trim().toLowerCase();
+  const called = linked.filter((l) => l.system.name.toLowerCase() === said);
+  // Two can have the same name. The key says which.
+  const hit = linked.find((l) => l.system.id === ref || l.system.key.toLowerCase() === said) ?? (called.length === 1 ? called[0] : undefined);
   if (!hit) agentError(400, `system: "${ref.slice(0, 60)}" isn't part of this engagement. Use one of: ${linked.map((l) => l.system.key).join(", ") || "(none)"}.`);
   return hit.system.id;
 }

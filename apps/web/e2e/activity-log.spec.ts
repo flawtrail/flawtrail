@@ -265,6 +265,10 @@ test.describe("over the API", () => {
     expect((await agent.patch(`${v1()}/nothing`, { data: { outcome: "x" } })).status()).toBe(404);
     const elsewhere = await prisma.finding.findFirstOrThrow({ where: { engagementId: { not: work.id } }, select: { id: true } });
     expect((await agent.post(v1(), { data: { entries: [scan({ findingId: elsewhere.id })] } })).status()).toBe(400);
+    // The finding it led to is often there only afterwards.
+    expect((await agent.patch(`${v1()}/${first.ids[1]}`, { data: { findingId: elsewhere.id } })).status()).toBe(400);
+    await ok(await agent.patch(`${v1()}/${first.ids[1]}`, { data: { findingId } }));
+    expect(await prisma.logEntry.findUniqueOrThrow({ where: { id: first.ids[1]! } })).toMatchObject({ tool: "curl", findingId });
 
     // The news of the engagement isn't flooded; the audit log has it.
     const admin = await person("admin");

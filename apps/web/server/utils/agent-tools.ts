@@ -52,7 +52,7 @@ export const agentFindingSchema = z.object({
   cvssVector: z.string().max(200).optional().describe("CVSS 3.1 or 4.0 base vector, e.g. CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N."),
   cwe: z.union([z.string().max(20), z.number().int().nonnegative()]).optional().describe('CWE number, e.g. 639 or "CWE-639".'),
   owasp: z.string().max(20).optional().describe("OWASP Top 10 category id, e.g. A01:2021 or API1:2023."),
-  system: z.string().max(100).optional().describe("Key or id of the affected system (see get_engagement). Left out when the engagement covers one system."),
+  system: z.string().max(100).optional().describe("Key, name or id of the affected system (see get_engagement). Left out when the engagement covers one system."),
   affected: z.array(z.string().trim().min(1).max(500)).max(AGENT_AFFECTED_MAX).default([]).describe("Affected URLs, endpoints, hosts or components, one per entry."),
   references: z.array(z.string().trim().max(1000)).max(50).default([]).describe("http(s) links to advisories, CVEs or vendor documentation."),
   fields: z.record(z.string().max(41), z.union([z.string().max(2000), z.number(), z.boolean()])).optional().describe('What the engagement also wants filled in, by key: see findingFields in get_engagement, e.g. {"floor": "3"}. Dates as YYYY-MM-DD.'),
@@ -142,8 +142,8 @@ export type AgentLogInput = z.infer<typeof agentLogSchema>;
 
 /** Finishing an entry: only these change. */
 export const agentLogPatchSchema = z
-  .object({ endedAt: logEnd, outcome: logFields.shape.outcome, output: logFields.shape.output, description: logFields.shape.description })
-  .refine((b) => Object.values(b).some((v) => v !== undefined), "Nothing to change. Send endedAt, outcome, output or description.");
+  .object({ endedAt: logEnd, outcome: logFields.shape.outcome, output: logFields.shape.output, description: logFields.shape.description, findingId: logFields.shape.findingId })
+  .refine((b) => Object.values(b).some((v) => v !== undefined), "Nothing to change. Send endedAt, outcome, output, description or findingId.");
 
 export const agentLogQuery = z.object({
   from: moment.optional().describe("Only what was going on after this moment, with the offset."),

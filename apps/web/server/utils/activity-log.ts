@@ -30,10 +30,14 @@ export interface NewLogEntry extends Partial<LogTexts> {
 
 const textsOf = (e: Partial<LogTexts>) => Object.fromEntries(LOG_TEXTS.map((k) => [k, e[k] ?? ""])) as LogTexts;
 
+async function checkFindings(engagementId: string, ids: (string | null | undefined)[]) {
+  const asked = [...new Set(ids.flatMap((id) => id ?? []))];
+  if (asked.length && (await prisma.finding.count({ where: { id: { in: asked }, engagementId } })) !== asked.length) throw createError({ statusCode: 400, statusMessage: "findingId: no such finding in this engagement." });
+}
+
 /** Adds entries. Those that were sent before, by their key, stay as they are. `sender`: whose keys they are. */
 export async function addToLog(engagementId: string, author: SessionUser, entries: NewLogEntry[], o: { sender?: string; importId?: string } = {}) {
-  const asked = [...new Set(entries.flatMap((e) => e.findingId ?? []))];
-  if (asked.length && (await prisma.finding.count({ where: { id: { in: asked }, engagementId } })) !== asked.length) throw createError({ statusCode: 400, statusMessage: "findingId: no such finding in this engagement." });
+  await checkFindings(engagementId, entries.map((e) => e.findingId));
   if ((await prisma.logEntry.count({ where: { engagementId } })) + entries.length > LOG_MAX) throw createError({ statusCode: 409, statusMessage: `The activity log of an engagement holds ${LOG_MAX.toLocaleString("en")} entries, and this would be more. Log one entry for a whole scan rather than one for each request.` });
 
   const keyOf = (e: NewLogEntry) => (e.key ? createHash("sha256").update(JSON.stringify([o.sender ?? author.id, e.key])).digest("hex") : null);
@@ -308,7 +312,7 @@ export async function agentLogActivity(agent: SessionUser, engagementId: string,
   };
 }
 
-/** Finishing an entry that was started: when it ended and what came of it. */
+/** Finishing an entry that was started: when it ended, what came of it and which finding it led to. */
 export async function agentFinishEntry(agent: SessionUser, engagementId: string, entryId: string, body: z.infer<typeof agentLogPatchSchema>) {
   await agentEngagement(agent, engagementId, true);
   const entry = await prisma.logEntry.findFirst({ where: { id: entryId, engagementId } });
@@ -316,6 +320,7 @@ export async function agentFinishEntry(agent: SessionUser, engagementId: string,
   if (!wrote(agent, entry)) deny("You can only finish your own entries.");
   const why = whyNotThen(entry.startedAt, body.endedAt === undefined ? entry.endedAt : body.endedAt ? new Date(body.endedAt) : null);
   if (why) throw createError({ statusCode: 400, statusMessage: `endedAt: ${why}` });
+  await checkFindings(engagementId, [body.findingId]);
   await prisma.logEntry.update({ where: { id: entryId }, data: { ...body, ...(body.endedAt && { endedAt: new Date(body.endedAt) }) } });
   const person = writerOf(agent);
   const found = secretsIn(body);

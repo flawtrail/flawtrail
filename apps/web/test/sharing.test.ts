@@ -18,6 +18,7 @@ type Caught = Error & { statusCode: number };
 const refused = (o: { statusCode: number; statusMessage: string }) => Object.assign(new Error(o.statusMessage), o);
 vi.stubGlobal("createError", refused);
 vi.stubGlobal("defineEventHandler", <T>(fn: T) => fn);
+vi.stubGlobal("setResponseHeader", () => {});
 
 const utils = {
   ...(await import("../server/utils/admin")),

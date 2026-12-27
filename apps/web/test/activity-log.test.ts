@@ -36,6 +36,7 @@ describe("an entry from an agent or a tool", () => {
 
   it("can be finished, and nothing else about it changes", () => {
     expect(agentLogPatchSchema.parse({ endedAt: NOW, outcome: "Done", startedAt: "2020-01-01T00:00:00Z", target: "other.example", who: "Somebody" })).toEqual({ endedAt: NOW, outcome: "Done" });
+    expect(agentLogPatchSchema.parse({ findingId: "f1" })).toEqual({ findingId: "f1" });
     expect(agentLogPatchSchema.safeParse({ tool: "x" }).error?.issues[0]?.message).toContain("Nothing to change");
   });
 

@@ -102,8 +102,8 @@ curl -X POST https://pentest.example.com/api/v1/engagements/<id>/log \
 ```
 
 Up to 200 entries fit in one call. With a `key`, sending the same entry twice does nothing. The
-answer has the `ids`, and `PATCH /api/v1/engagements/<id>/log/<entry id>` adds the end time and
-what came of it later. An agent finishes only what it logged itself.
+answer has the `ids`, and `PATCH /api/v1/engagements/<id>/log/<entry id>` adds the end time,
+what came of it and the `findingId` it led to later. An agent finishes only what it logged itself.
 
 ## In the report
 

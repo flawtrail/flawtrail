@@ -54,8 +54,16 @@ export async function throttleKey(key: string, o: RateLimit): Promise<() => Prom
   };
 }
 
-export function throttle(event: H3Event, key: string, o: RateLimit): Promise<() => Promise<void>> {
-  return throttleKey(`${key}:${countedAddress(clientIp(event))}`, o);
+/** Counts for the address a request comes from, and says how long to wait when it is too much. */
+export async function throttle(event: H3Event, key: string, o: RateLimit): Promise<() => Promise<void>> {
+  const counted = `${key}:${countedAddress(clientIp(event))}`;
+  try {
+    return await throttleKey(counted, o);
+  } catch (e) {
+    const until = (e as { statusCode?: number }).statusCode === 429 && (await prisma.counter.findUnique({ where: { key: hashOf(counted) }, select: { lockedUntil: true } }))?.lockedUntil;
+    if (until) setResponseHeader(event, "Retry-After", Math.max(1, Math.ceil((until.getTime() - Date.now()) / 1000)));
+    throw e;
+  }
 }
 
 export async function resetThrottle(key: string): Promise<void> {

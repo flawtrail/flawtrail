@@ -18,7 +18,8 @@ need something from you, and says so here.
   evidence to findings you may edit. It is off until you tick it, and isn't for AI agents.
   [How it works](docs/AGENTS.md#in-a-tool-that-uses-the-rest-api).
 - In the REST API: `GET /api/v1/findings/{id}`, and `/api/v1/engagements/{id}/log` to read and
-  write the activity log.
+  write the activity log. A finding can name its system by name as well as by key, and
+  `Retry-After` says how long to wait after too many requests.
 - **Ask for a test in Flawtrail.** System owners and customers say what they need tested, and when. The
   security team finds it under *Engagements → Asked for*, asks back, declines it with a reason, or
   plans it, which makes the engagement. Whoever asked sees where it stands and the dates. Off until

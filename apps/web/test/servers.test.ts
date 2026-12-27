@@ -145,9 +145,16 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("several web servers and one dat
     });
     it("count each address by itself", async () => {
       const key = cuid();
+      const said = vi.fn();
+      vi.stubGlobal("setResponseHeader", (_: unknown, name: string, value: number) => said(name, value));
       const from = (ip: string) => ({ ip, node: { req: { headers: {}, socket: { remoteAddress: ip } } } }) as never;
       for (let i = 0; i < 3; i++) await throttle(from("203.0.113.9"), key, limit);
+      expect(said).not.toHaveBeenCalled();
       expect(await tried(throttle(from("203.0.113.9"), key, limit))).toBe(false);
+      // A tool reads how long to wait.
+      expect(said.mock.calls).toEqual([["Retry-After", expect.any(Number)]]);
+      expect(said.mock.calls[0]![1]).toBeGreaterThan(50);
+      expect(said.mock.calls[0]![1]).toBeLessThanOrEqual(61);
       expect(await tried(throttle(from("203.0.113.10"), key, limit))).toBe(true);
     });
     it("refuse when the database can't be asked", async () => {
