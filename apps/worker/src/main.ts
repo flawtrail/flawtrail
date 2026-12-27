@@ -57,7 +57,7 @@ async function runReport(job: Job, kind: "pdf" | "docx") {
   const t0 = Date.now();
   const { file, ...made } = kind === "pdf" ? await renderPdf(`${ORIGIN}/print/${encodeURIComponent(e.id)}?${q}`, ORIGIN) : await renderDocx(ORIGIN, e.id, q);
   const name = `${[e.code, e.title].filter(Boolean).join(" ").replace(/[\\/:*?"<>|]+/g, "-").slice(0, 120) || "report"}${p.letter ? (e.language === "nb" ? " brev" : " letter") : p.version ? ` v${p.version}` : ""}.${kind}`;
-  const asset = await storeAsset(file, { kind, originalName: name, userId: job.createdById });
+  const asset = await storeAsset(file, { kind, originalName: name, userId: job.createdById, engagementId: e.id });
   if (p.attach && p.version) {
     await prisma.reportVersion.updateMany({ where: { engagementId: e.id, number: p.version }, data: { pdfAssetId: asset.id } });
   }

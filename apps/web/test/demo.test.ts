@@ -22,6 +22,8 @@ const CANT = [
   /^auth\/(login|new-password|passkey|second-step)/,
   /^assets\//,
   /^uploads\.put$/,
+  /^shared\//,
+  /^engagements\/\[id\]\/(links|pdf-password)\//,
   /^evidence\/\[id\]\/picture\.post$/,
   /^engagements\/\[id\]\/(findings\/(draft|import)|imports\/index)\.post$/,
   /^(engagements|findings)\/\[id\]\/index\.delete$/,

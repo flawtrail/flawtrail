@@ -19,15 +19,20 @@ export default defineEventHandler(async (event) => {
   // Also a file they had made before the right was taken from them.
   if (asset.kind === "docx" && !(user && can(user, "reports.word"))) notFound("That file");
   if ((asset.kind === "pdf" || asset.kind === "docx") && !(user && (await mayReadReport(asset, user)))) notFound("That file");
+  // The PDF of a report leaves with the engagement's password. With another password it is another file.
+  const lock = asset.kind === "pdf" ? await lockFor(asset) : null;
+  const tag = `"${asset.id}${lock ? `-${lock.tag}` : ""}"`;
   // What belongs to an engagement: a browser asks each time before it shows its own
   // copy, also when somebody else sits at it by now. The rest is the look of things.
   const askFirst = !!asset.engagementId || ["evidence", "pdf", "docx"].includes(asset.kind);
-  const cache = { "Cache-Control": askFirst ? "private, no-cache" : "private, max-age=31536000, immutable", ...(askFirst && { ETag: `"${asset.id}"` }) };
-  if (askFirst && getHeader(event, "if-none-match") === `"${asset.id}"`) {
+  const cache = { "Cache-Control": askFirst ? "private, no-cache" : "private, max-age=31536000, immutable", ...(askFirst && { ETag: tag }) };
+  if (askFirst && getHeader(event, "if-none-match") === tag) {
     setResponseHeaders(event, cache);
     return sendNoContent(event, 304);
   }
-  const buf = await readAsset(asset.path);
+  if (lock) await throttle(event, `pdf:${user!.id}`, { limit: 30, windowMs: 60_000, lockMs: 60_000 });
+  const stored = await readAsset(asset.path);
+  const buf = lock ? await protectPdf(stored, lock.password) : stored;
   setResponseHeaders(event, {
     "Content-Type": asset.mime,
     "Content-Length": String(buf.length),

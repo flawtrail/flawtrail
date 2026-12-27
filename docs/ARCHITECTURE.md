@@ -123,6 +123,26 @@ The **customer letter** (`packages/core/src/letter.ts`) is made from what
 a letter. The browser's preview and the worker's file come from the same function.
 `OrgSettings.customerLetter` turns it on, and only whoever may deliver gets it.
 
+**Passwords on PDFs** (`server/utils/pdf-password.ts`). The file from the worker is kept as it
+was made, sealed like every upload, and gets its password on the way out. So a changed password
+counts for old versions, nobody has to make them again, and the worker never knows it. `asItLeaves`
+is the one way out for a PDF of an engagement: `/api/assets/:id`, plugin exports and links use it.
+It fails closed: a password that can't be read, or a PDF that belongs to no engagement, is
+refused. `@libpdf/core` encrypts (AES-256, revision 6 of PDF 2.0), one file at a time, because
+each is in memory as a whole: about 0.1 s for a usual report and over a second for one of 40 MB. The tests
+read the result with pdf.js. The password is in a table of its own (`PdfPassword`, encrypted), so
+nothing that loads an engagement gets it by accident, and only `pdf-password/show` gives it out,
+with a line in the audit log. Word files have none: no library for that is kept well enough.
+
+**A report by link** (`server/utils/report-links.ts`, `packages/core/src/sharing.ts`). The address
+is `/shared#<256 random bits>`. A browser doesn't send what is after the `#`, so it is in no
+log, no referrer and no link preview; the page posts it. The database has its SHA-256 and a
+scrypt hash of the password. `reportLinkState` decides whether a link works each time, from its
+dates, the engagement's status, its maker's account and the settings, so nothing has to be
+switched off when one of these changes. A link that ended and one that never was get the same answer.
+Only wrong tries count against the limits: per network, per link and network, and per link. The two routes
+under `/api/shared/` never look at a session.
+
 ### Access (`packages/db/src/access.ts`)
 Every engagement and finding request goes through one function that answers
 *what may this person do here*. The web app asks it for each request

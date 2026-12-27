@@ -1,3 +1,5 @@
+import { FROM_OUTSIDE } from "@flawtrail/core";
+
 const MAX_ROWS = 50_000;
 
 // The audit log as CSV, with the same filters as the page.
@@ -17,7 +19,7 @@ export default defineEventHandler(async (event) => {
       const r = auditRow(raw, tokens);
       return [
         r.createdAt,
-        r.actor?.name ?? "System",
+        r.actor?.name ?? (FROM_OUTSIDE.has(r.action) ? "Someone" : "System"),
         r.actor?.kind ?? "",
         r.token ? `${r.token.name} (${r.token.prefix}…)` : "",
         r.label,

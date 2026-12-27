@@ -73,6 +73,14 @@ export const ACTIVITY = {
   exported_pdf: { label: "exported a PDF of", icon: "file-down", group: "report" },
   exported_word: { label: "exported a Word file of", icon: "file-down", group: "report" },
   made_letter: { label: "made the customer letter of", icon: "mail", group: "report" },
+  turned_on_pdf_password: { label: "turned on a password for the PDFs of", icon: "lock", group: "report" },
+  turned_off_pdf_password: { label: "turned off the password for the PDFs of", icon: "lock-open", group: "report" },
+  changed_pdf_password: { label: "changed the password for the PDFs of", icon: "key-round", group: "report" },
+  read_pdf_password: { label: "looked at the password for the PDFs of", icon: "key-round", group: "report" },
+  made_report_link: { label: "made a link to the report of", icon: "link", group: "report" },
+  ended_report_link: { label: "ended a link to the report of", icon: "link-2-off", group: "report" },
+  opened_report_link: { label: "used a link to get the report of", icon: "link", group: "report" },
+  report_link_refused: { label: "gave a wrong password for a link to the report of", icon: "shield-alert", group: "report" },
   // discussion
   commented: { label: "commented on", icon: "message-square", group: "discussion" },
   edited_comment: { label: "edited a comment on", icon: "message-square-dashed", group: "discussion" },
@@ -174,6 +182,8 @@ export const ACTIVITY = {
 } as const;
 
 export type ActivityAction = keyof typeof ACTIVITY;
+/** Done by somebody without an account, and not by Flawtrail itself. */
+export const FROM_OUTSIDE = new Set<string>(["opened_report_link", "report_link_refused"] satisfies ActivityAction[]);
 export const ACTIVITY_ACTIONS = Object.keys(ACTIVITY) as ActivityAction[];
 
 export const ACTIVITY_GROUPS: Record<string, string> = {

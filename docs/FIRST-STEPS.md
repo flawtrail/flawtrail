@@ -128,6 +128,57 @@ letter…** in the report has it, as soon as a version is delivered, for whoever
 deliver the report. You choose who it is addressed to, whether it has the numbers, and
 what to add. It looks like the theme of the report, and comes as PDF or Word.
 
+### A password on the PDF
+
+A PDF is easily sent on, or sent to the wrong address. Under **Settings → Organisation and
+SLAs** you choose for everybody:
+
+| | |
+|---|---|
+| **Never** | PDFs open without a password. |
+| **Each engagement decides** | Whoever leads it turns it on under the engagement's **Settings**. This is how it starts. |
+| **Always** | Every PDF has one, and nobody can turn it off for an engagement. |
+
+Each engagement has one password. It is made for you: four groups of four letters and digits,
+such as `k7mq-3xwp-h9dt-v2ra`, without those that look alike. You can write your own too, of at
+least 14 characters. Everybody who can open the report can look it up beside the download, and the
+audit log says who did. Send it another way than the file.
+
+It is put on when somebody downloads: on the report as it stands, on delivered versions, on
+the customer letter, and on PDFs that plugins make. So a new password counts for older versions too,
+from the next download. Files that somebody has already keep the old one.
+
+The file is encrypted with AES-256, as in PDF 2.0. Current versions of Acrobat, Chrome, Edge and
+Firefox open it. An old program can say that the right password is wrong.
+
+**Without a password:** Word files, what somebody prints or saves from the print view, and PDFs that
+were added as evidence. The setting names the roles that can download Word files.
+
+### A report by link
+
+For somebody without an account, such as an auditor or the customer's management. Turn it on
+under **Settings → Organisation and SLAs**, where you also choose the longest time a link works: 90
+days at most.
+
+Open **Delivered versions** in the report and press **Share by link**. Write who it is for, choose
+the last day, and copy the address and its password. You see them only this once. Send the password
+another way than the address, by phone or text message.
+
+They get a page with your organisation's name and look. It asks for the password, gives them the PDF
+of that version, and shows nothing else: no names, no findings, no other versions. If your PDFs
+have a password, they need that one as well.
+
+The same place lists the links to a version, who made them, when they end and how often the report
+was downloaded. **End now** stops one at once. You get an email the first time a link of yours
+is used, if email is on. A link also stops working:
+
+- while the report is taken back to be worked on, until it is delivered again;
+- when the account of whoever made it is turned off;
+- while links are turned off for the organisation;
+- when the engagement is deleted.
+
+Wrong passwords are counted, and stop the link for a while. Links aren't in backups.
+
 ## Until it is fixed
 
 The owner opens the finding, says who fixes it (people, a group, or both), and presses **Ask for a retest** when it

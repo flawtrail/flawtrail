@@ -8,7 +8,7 @@ import { useResizeObserver } from "@vueuse/core";
 // The letter that goes with a delivered report, which the customer can show to
 // others: the few choices there are, and the pages as they will be. The browser
 // puts the preview together as the worker does the file.
-const props = defineProps<{ engagementId: string; busy: boolean }>();
+const props = defineProps<{ engagementId: string; busy: boolean; /** The PDF gets the one of the engagement. */ password: boolean }>();
 const open = defineModel<boolean>("open", { default: false });
 const emit = defineEmits<{ download: [format: ReportFormat, choices: LetterChoices] }>();
 const { can } = useMe();
@@ -63,6 +63,7 @@ const scale = computed(() => (letter.value ? Math.min(1, Math.max(0.2, width.val
           <p v-if="unfixed && choices.counts" class="mt-1.5 text-xs text-muted">{{ plural(unfixed, "finding") }} {{ unfixed === 1 ? "is" : "are" }} still open, and the letter says so.</p>
         </div>
         <TextArea v-model="choices.note" label="Something to add (optional)" :rows="4" placeholder="For example what the test was limited to. An empty line starts a new paragraph." />
+        <PdfPassword v-if="password" :engagement-id="engagementId" />
       </form>
       <!-- A picture of the pages: what is in them stands beside it or comes from the engagement. -->
       <div class="sk-preview sk-scroll h-[min(62dvh,46rem)] overflow-y-auto rounded-md border border-line p-3 max-md:h-[70dvh]">

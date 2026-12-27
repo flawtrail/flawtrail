@@ -278,6 +278,31 @@ describe.skipIf(!hasDb)("sending", () => {
     expect(text).not.toMatch(/refund|whole story/);
   });
 
+  it("tells whoever shared a report by link that it was used, once, and nobody else", async () => {
+    await real.role.update({ where: { id: `mail-${RUN}-role-lead` }, data: { permissions: [...ROLES.lead, "reports.deliver"] } });
+    const version = await real.reportVersion.create({ data: { engagementId: ids.engagement, number: 1, content: {}, data: {}, meta: {}, components: [] } });
+    const link = await real.reportLink.create({ data: { versionId: version.id, tokenHash: `mail-${RUN}`, passwordHash: "x", recipient: "Ingrid Solberg", createdById: id("lead"), expiresAt: later(60) } });
+    const used = (first: boolean) => db.queueEmails(prisma, { action: "opened_report_link", actorId: null, findingId: null, entityId: ids.engagement, metadata: { link: link.id, first } });
+    try {
+      await used(true);
+      await used(false);
+      expect(await who()).toEqual(["lead"]);
+      expect(await work("lead")).toMatchObject({ result: { sent: 1 } });
+      const { data } = server.received[0]!;
+      expect(data).toMatch(/^Subject: A report you shared by link was downloaded\r$/m);
+      expect(textOf(data)).toContain(`https://reports.nordlys.example/engagements/${ids.engagement}/report`);
+      expect(data + textOf(data)).not.toMatch(/Ingrid|secret plan/);
+      // Off the team since: not theirs to know any more.
+      await used(true);
+      await real.engagementMember.deleteMany({ where: { engagementId: ids.engagement, userId: id("lead") } });
+      expect(await work("lead")).toMatchObject({ result: { sent: 0 } });
+    } finally {
+      await real.engagementMember.createMany({ data: { engagementId: ids.engagement, userId: id("lead"), role: "lead" }, skipDuplicates: true });
+      await real.reportVersion.delete({ where: { id: version.id } });
+      await real.role.update({ where: { id: `mail-${RUN}-role-lead` }, data: { permissions: ROLES.lead } });
+    }
+  });
+
   it("tells nobody about something they can't open any more", async () => {
     const f = await finding();
     await happened("released_finding", f, "lead");

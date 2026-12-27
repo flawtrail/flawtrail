@@ -36,17 +36,22 @@ const CSP_UNFRAMED = csp("'none'");
 /** Half a year. A browser that has been here over https never tries http again. */
 const HTTPS_ONLY = "max-age=15552000";
 
+/** A report by link, for somebody without an account. The router takes /Shared/ for the same page. */
+const isShared = (path: string) => /^\/(?:api\/)?shared(?:\/|$)/i.test(path);
+
 export default defineEventHandler((event) => {
   const path = event.path.split("?")[0]!;
+  const shared = isShared(path);
   // Nobody presses Allow in a frame that looks like something else, not even one of ours.
   // The router takes /OAuth/… for the same page.
-  const unframed = path.toLowerCase().startsWith("/oauth/");
+  const unframed = shared || path.toLowerCase().startsWith("/oauth/");
   setResponseHeaders(event, {
     "Content-Security-Policy": unframed ? CSP_UNFRAMED : CSP,
     // Links in a report shouldn't look up their hosts before anyone clicks.
     "X-DNS-Prefetch-Control": "off",
     "X-Content-Type-Options": "nosniff",
-    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "Referrer-Policy": shared ? "no-referrer" : "strict-origin-when-cross-origin",
+    ...(shared && { "X-Robots-Tag": "noindex, nofollow, noarchive" }),
     "X-Frame-Options": unframed ? "DENY" : "SAMEORIGIN",
     "Permissions-Policy": "camera=(), microphone=(), geolocation=(), publickey-credentials-get=(self), publickey-credentials-create=(self)",
     ...(useRuntimeConfig(event).public.origin?.startsWith("https://") && { "Strict-Transport-Security": HTTPS_ONLY }),

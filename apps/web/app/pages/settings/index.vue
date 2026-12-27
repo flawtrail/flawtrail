@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AWAY_KEPT_DAYS, SEVERITIES, SEVERITY_META, type Severity, type SlaDays } from "@flawtrail/core";
+import { AWAY_KEPT_DAYS, REPORT_LINK_DAYS, REPORT_LINK_DAYS_MAX, SEVERITIES, SEVERITY_META, type PdfPasswordMode, type Severity, type SlaDays } from "@flawtrail/core";
 
 useHead({ title: "Organisation and SLAs" });
 
@@ -12,6 +12,10 @@ interface Org {
   riskAcceptanceMaxDays: number;
   timeAway: boolean;
   customerLetter: boolean;
+  pdfPasswords: PdfPasswordMode;
+  wordRoles: string[];
+  reportLinks: boolean;
+  reportLinkDays: number;
 }
 const { data, refresh } = await useFetch<Org>("/api/settings");
 
@@ -25,6 +29,9 @@ interface Form {
   riskAcceptanceMaxDays: number;
   timeAway: boolean;
   customerLetter: boolean;
+  pdfPasswords: PdfPasswordMode;
+  reportLinks: boolean;
+  reportLinkDays: number;
 }
 function toForm(o: Org): Form {
   const days = {} as Record<Severity, number>;
@@ -33,7 +40,7 @@ function toForm(o: Org): Form {
     days[s] = o.slaDays[s] ?? o.defaultSlaDays[s] ?? 365;
     off[s] = o.slaDays[s] === null;
   }
-  return { orgName: o.orgName, defaultLanguage: o.defaultLanguage, days, off, riskAcceptanceMaxDays: o.riskAcceptanceMaxDays, timeAway: o.timeAway, customerLetter: o.customerLetter };
+  return { orgName: o.orgName, defaultLanguage: o.defaultLanguage, days, off, riskAcceptanceMaxDays: o.riskAcceptanceMaxDays, timeAway: o.timeAway, customerLetter: o.customerLetter, pdfPasswords: o.pdfPasswords, reportLinks: o.reportLinks, reportLinkDays: o.reportLinkDays };
 }
 const form = reactive<Form>(toForm(data.value!));
 watch(data, (d) => d && Object.assign(form, toForm(d)));
@@ -56,14 +63,16 @@ const orderWarning = computed(() => {
 });
 const riskError = computed(() => (!(form.riskAcceptanceMaxDays >= 1 && form.riskAcceptanceMaxDays <= 1825) ? "Between 1 and 1825 days (five years)." : null));
 
+const linkError = computed(() => (!(form.reportLinkDays >= 1 && form.reportLinkDays <= REPORT_LINK_DAYS_MAX) ? `Between 1 and ${REPORT_LINK_DAYS_MAX} days.` : null));
+
 const dirty = computed(
   () =>
     !!data.value &&
-    (form.orgName.trim() !== data.value.orgName || form.defaultLanguage !== data.value.defaultLanguage || slaChanged.value || form.riskAcceptanceMaxDays !== data.value.riskAcceptanceMaxDays || form.timeAway !== data.value.timeAway || form.customerLetter !== data.value.customerLetter),
+    (form.orgName.trim() !== data.value.orgName || form.defaultLanguage !== data.value.defaultLanguage || slaChanged.value || form.riskAcceptanceMaxDays !== data.value.riskAcceptanceMaxDays || form.timeAway !== data.value.timeAway || form.customerLetter !== data.value.customerLetter || form.pdfPasswords !== data.value.pdfPasswords || form.reportLinks !== data.value.reportLinks || form.reportLinkDays !== data.value.reportLinkDays),
 );
-const valid = computed(() => !!form.orgName.trim() && !riskError.value && SEVERITIES.every((s) => !slaErrors.value[s]));
+const valid = computed(() => !!form.orgName.trim() && !riskError.value && !linkError.value && SEVERITIES.every((s) => !slaErrors.value[s]));
 const saving = ref(false);
-const { refresh: refreshMe } = useMe();
+const { refresh: refreshMe, can } = useMe();
 const { load } = useWorkspace();
 
 async function save() {
@@ -78,6 +87,9 @@ async function save() {
     if (form.riskAcceptanceMaxDays !== d.riskAcceptanceMaxDays) body.riskAcceptanceMaxDays = Math.round(form.riskAcceptanceMaxDays);
     if (form.timeAway !== d.timeAway) body.timeAway = form.timeAway;
     if (form.customerLetter !== d.customerLetter) body.customerLetter = form.customerLetter;
+    if (form.pdfPasswords !== d.pdfPasswords) body.pdfPasswords = form.pdfPasswords;
+    if (form.reportLinks !== d.reportLinks) body.reportLinks = form.reportLinks;
+    if (form.reportLinkDays !== d.reportLinkDays) body.reportLinkDays = Math.round(form.reportLinkDays);
     await api("/api/settings", { method: "PATCH", body });
     await Promise.all([refresh(), refreshMe(), load(true)]);
     toast.success("Settings saved", { description: body.slaDays ? "New deadlines apply to findings released from now on." : undefined });
@@ -92,6 +104,12 @@ function resetSla() {
     if (v !== null) form.days[s] = v;
   }
 }
+const list = (names: string[]) => new Intl.ListFormat("en-GB").format(names);
+const PDF_MODES: Record<PdfPasswordMode, string> = {
+  never: "PDFs open without a password. What engagements chose is kept, in case you change this back.",
+  choose: "Whoever leads an engagement turns it on in its settings.",
+  always: "Every PDF of a report gets one, from now on, also of versions delivered before. Nobody can turn it off for an engagement.",
+};
 const example = computed(() => {
   const days = sla.value.high;
   if (days === null) return null;
@@ -103,7 +121,7 @@ const example = computed(() => {
 
 <template>
   <PageBody width="md">
-    <PageHeader title="Organisation and SLAs" description="Settings that apply to everyone: your name, the default report language, how long owners have to fix findings, how long a risk may be accepted, the customer letter, and whether people can add when they are away." />
+    <PageHeader title="Organisation and SLAs" description="Settings that apply to everyone: your name, the default report language, how long owners have to fix findings, how long a risk may be accepted, passwords on PDFs, links to reports, the customer letter, and whether people can add when they are away." />
     <form @submit.prevent="save">
       <SettingsSection title="Name" description="Shown in the workspace header, on the sign-in page and in notifications. Report themes carry their own company name.">
         <TextField v-model="form.orgName" label="Organisation name" :error="form.orgName.trim() ? null : 'Enter a name.'" />
@@ -157,6 +175,32 @@ const example = computed(() => {
       <SettingsSection title="Risk acceptance" description="A system owner can accept the risk of a finding instead of fixing it, with a reason and an end date. When it ends, the finding opens again and its owner is asked to decide anew.">
         <NumberField v-model="form.riskAcceptanceMaxDays" label="Longest acceptance" :min="1" :max="1825" unit="days" help="Owners choose an end date up to this many days ahead." />
         <p v-if="riskError" class="-mt-2 text-xs text-danger">{{ riskError }}</p>
+      </SettingsSection>
+
+      <SettingsSection title="PDF passwords" description="A PDF is easily sent on, or sent to the wrong address. With a password nobody can open it without knowing that too. Each engagement has its own, which the team and those who can open the delivered report can look up.">
+        <Segmented
+          v-model="form.pdfPasswords"
+          :options="[
+            { label: 'Never', value: 'never' },
+            { label: 'Each engagement decides', value: 'choose' },
+            { label: 'Always', value: 'always' },
+          ]"
+          aria-label="Whether PDFs have a password"
+        />
+        <p class="text-xs text-muted">{{ PDF_MODES[form.pdfPasswords] }}</p>
+        <Notice v-if="form.pdfPasswords !== 'never'">
+          Word files have no password. {{ data!.wordRoles.length ? `These roles can download reports as Word: ${list(data!.wordRoles)}.` : "No role can download reports as Word." }}
+          <NuxtLink v-if="can('users.manage')" to="/settings/roles" class="font-medium underline underline-offset-2">Change that under Roles</NuxtLink>
+        </Notice>
+      </SettingsSection>
+
+      <SettingsSection title="Reports by link" description="Off unless you turn it on. Whoever delivers a report can then make a link to it for somebody without an account. It asks for a password, gives them that one PDF, and ends on a date.">
+        <Switch v-model="form.reportLinks" label="Delivered reports can be shared by link" />
+        <template v-if="form.reportLinks">
+          <NumberField v-model="form.reportLinkDays" label="Longest time a link works" :min="1" :max="REPORT_LINK_DAYS_MAX" unit="days" :help="`${Math.min(REPORT_LINK_DAYS, form.reportLinkDays || REPORT_LINK_DAYS)} days are suggested. Links that exist end sooner too when you make this shorter.`" />
+          <p v-if="linkError" class="-mt-2 text-xs text-danger">{{ linkError }}</p>
+        </template>
+        <p v-else-if="data!.reportLinks" class="text-xs text-muted">Links that exist stop working at once. Those that haven't ended by then work again when you turn this back on.</p>
       </SettingsSection>
 
       <SettingsSection title="Customer letter" description="Off unless you turn it on. Whoever delivers a report can then make a letter to go with it: what was tested, when, and how many findings are fixed. It has none of the details, so the customer can show it to others who ask for a pentest.">

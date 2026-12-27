@@ -115,9 +115,10 @@ export async function whatWaits(prisma: PrismaClient, person: Person, rows: Emai
     const { kind } = row;
     let item: EmailItem | null = null;
     if (isEmailKind(kind) && canGetEmail(person, kind) && !person.emailOff.includes(kind)) {
-      const data = row.data as { item?: string; thread?: string; due?: string };
+      const data = row.data as { item?: string; thread?: string; due?: string; link?: string };
       if (kind === "inbox") item = await reportItem(prisma, viewer, data.item, details);
       else if (kind === "backup") item = await backupItem(prisma);
+      else if (kind === "link_opened") item = await linkItem(prisma, viewer, data.link);
       else {
         const s = row.findingId ? await see(row.findingId) : null;
         if (s && stillWaits(kind, s, person.id, data.due) && (kind !== "comment" || (await mayReadThread(prisma, data.thread, s)))) item = findingItem(kind, s, details);
@@ -152,6 +153,7 @@ function stillWaits(kind: EmailKind, { finding: f, may }: Seen, userId: string, 
       return may.canComment;
     case "inbox":
     case "backup":
+    case "link_opened":
       return false;
   }
 }
@@ -195,6 +197,15 @@ async function reportItem(prisma: PrismaClient, viewer: access.Viewer, id: strin
     allPath: "/inbox",
     ...(details && isSeverity(r.severity) ? { finding: { ref: "", title: r.title, severity: r.severity, note: "" } } : {}),
   };
+}
+
+/** A link of theirs to a report, while they can still open the engagement. */
+async function linkItem(prisma: PrismaClient, viewer: access.Viewer, id: string | undefined): Promise<EmailItem | null> {
+  const link = id ? await prisma.reportLink.findUnique({ where: { id }, select: { version: { select: { engagement: true } } } }) : null;
+  const engagement = link?.version.engagement;
+  if (!engagement || !(await access.engagementAccessFor(prisma, viewer, engagement))?.canSendLetter) return null;
+  const path = `/engagements/${engagement.id}/report`;
+  return { kind: "link_opened", place: engagement.code, path, allPath: path };
 }
 
 /** Only while it is so: the next one may have worked. */

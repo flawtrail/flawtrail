@@ -1,11 +1,13 @@
-// Everything except the sign-in page (and the print route, which accepts a
-// print token) requires a signed-in user.
+// Everything requires a signed-in user, except the sign-in page, a report by link
+// (which asks for the link's own password) and the print route with a print token.
 
+/** pages/shared.vue, however the address is written. */
+const isSharedPage = (path: string) => /^\/shared\/?$/i.test(path);
 /** The pages between giving a password and being signed in. */
 const UNFINISHED = { password: "/new-password", code: "/second-step", setup: "/second-step/setup" };
 
 export default defineNuxtRouteMiddleware(async (to) => {
-  if (to.path === "/login" || (to.path.startsWith("/print/") && to.query.pt)) return;
+  if (to.path === "/login" || isSharedPage(to.path) || (to.path.startsWith("/print/") && to.query.pt)) return;
   const { me, refresh } = useMe();
   if (!me.value) await refresh();
   // Halfway through signing in, only the page for what is left opens.

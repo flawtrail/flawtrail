@@ -159,7 +159,8 @@ reporting.
     needs the worker running.
   - *⋯ → Customer letter…* on a delivered report is one page without details that the
     customer can show to others. In your own installation it is off until you turn it on
-    under *Settings*.
+    under *Settings*. So are [passwords on PDFs](FIRST-STEPS.md#a-password-on-the-pdf) and
+    [reports by link](FIRST-STEPS.md#a-report-by-link), which the demo doesn't have.
 - **Insights:**
   - The period control changes every figure.
   - A table view is available.

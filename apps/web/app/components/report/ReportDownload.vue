@@ -15,6 +15,8 @@ const props = withDefaults(
     disabled?: boolean;
     /** The PDF of a version just delivered is on its way. */
     pdfPending?: boolean;
+    /** The PDF has one. A Word file never has. */
+    password?: boolean;
     /** Keys for the PDF. */
     shortcut?: string;
   }>(),
@@ -25,8 +27,8 @@ const emit = defineEmits<{ download: [format: ReportFormat] }>();
 const { can } = useMe();
 const word = computed(() => can("reports.word"));
 const items = computed<MenuEntry[]>(() => [
-  { label: "PDF", description: props.pdfPending ? "Being made, a moment" : "To read and send", icon: "file-text", shortcut: props.shortcut, disabled: props.pdfPending, onSelect: () => emit("download", "pdf") },
-  { label: "Word", description: "To edit. Looks a little different", icon: "pencil-line", onSelect: () => emit("download", "docx") },
+  { label: "PDF", description: props.pdfPending ? "Being made, a moment" : props.password ? "To read and send. Has a password" : "To read and send", icon: "file-text", shortcut: props.shortcut, disabled: props.pdfPending, onSelect: () => emit("download", "pdf") },
+  { label: "Word", description: props.password ? "To edit. Has no password" : "To edit. Looks a little different", icon: "pencil-line", onSelect: () => emit("download", "docx") },
 ]);
 </script>
 

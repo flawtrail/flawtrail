@@ -21,8 +21,11 @@ const props = defineProps<{
   /** Bump to reload (after a delivery). */
   reloadKey: number;
   canDeliver: boolean;
+  /** Its PDFs have a password. */
+  password: boolean;
+  canShare: boolean;
 }>();
-const emit = defineEmits<{ download: [format: ReportFormat, version: number]; view: [version: number]; deliver: [] }>();
+const emit = defineEmits<{ download: [format: ReportFormat, version: number]; view: [version: number]; deliver: []; share: [version: ReportVersionRow] }>();
 
 const items = ref<ReportVersionRow[] | null>(null);
 /** A version just delivered has no PDF for a moment. */
@@ -58,7 +61,8 @@ onBeforeUnmount(() => timer && clearTimeout(timer));
       <EmptyState compact icon="history" title="Not delivered yet" description="Delivering freezes the report as version 1, renders its PDF and releases the findings that passed QA to their system owners." />
       <Button v-if="canDeliver" size="sm" variant="secondary" icon="send" class="mx-auto" @click="emit('deliver')">Deliver report…</Button>
     </template>
-    <ol v-else class="flex flex-col gap-2">
+    <PdfPassword v-if="password && items?.length" :engagement-id="engagementId" class="mb-2" />
+    <ol v-if="items?.length" class="flex flex-col gap-2">
       <li v-for="(v, i) in items" :key="v.number" class="rounded-lg border border-line bg-panel p-3">
         <div class="flex items-center gap-2">
           <span class="grid size-6 shrink-0 place-items-center rounded-md bg-sunken font-mono text-xs font-semibold text-ink-2">{{ v.number }}</span>
@@ -68,9 +72,10 @@ onBeforeUnmount(() => timer && clearTimeout(timer));
         </div>
         <p class="mt-1 pl-8 text-xs text-muted">{{ v.kind === "delivery" ? "Delivered" : "Saved" }}<template v-if="v.author"> by {{ v.author }}</template></p>
         <p v-if="v.note" class="mt-2 whitespace-pre-wrap pl-8 text-sm leading-relaxed text-ink-2">{{ v.note }}</p>
-        <div class="mt-2.5 flex items-center gap-1.5 pl-8">
+        <div class="mt-2.5 flex flex-wrap items-center gap-1.5 pl-8">
           <Button size="xs" variant="secondary" icon="eye" @click="emit('view', v.number)">View</Button>
-          <ReportDownload size="xs" :label="`Download version ${v.versionLabel || v.number}`" :busy="busy === `v${v.number}`" :disabled="!!busy" :pdf-pending="rendering(v)" @download="(f) => emit('download', f, v.number)" />
+          <ReportDownload size="xs" :label="`Download version ${v.versionLabel || v.number}`" :busy="busy === `v${v.number}`" :disabled="!!busy" :pdf-pending="rendering(v)" :password="password" @download="(f) => emit('download', f, v.number)" />
+          <Button v-if="canShare && v.kind === 'delivery'" size="xs" variant="ghost" icon="link" :aria-label="`Share by link: version ${v.versionLabel || v.number}`" @click="emit('share', v)">Share by link</Button>
         </div>
       </li>
     </ol>

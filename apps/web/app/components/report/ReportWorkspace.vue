@@ -9,6 +9,7 @@ import { onKeyStroke, useElementSize, useEventListener, useMediaQuery, useResize
 import ReportSection from "./ReportSection.vue";
 import type { ReportThread } from "./ReportComments.vue";
 import type { OutlineFinding } from "./ReportOutline.vue";
+import type { ReportVersionRow } from "./ReportVersions.vue";
 
 // The team's report workspace. The report is its sections (written here,
 // live, one shared room per engagement) and the findings, scope and team
@@ -456,6 +457,8 @@ const deliverOpen = ref(false);
 /** The letter for the customer, where the organisation has them. It says when the report was delivered. */
 const canSendLetter = computed(() => access.value.canSendLetter && engagement.value.reports.length > 0);
 const letterOpen = ref(false);
+/** The version somebody makes a link to. */
+const sharing = ref<ReportVersionRow | null>(null);
 const versionsKey = ref(0);
 watch(
   () => route.query.deliver,
@@ -632,7 +635,7 @@ const outlineSections = computed(() => sections.value.map((s) => ({ id: s.id, ti
         </Tooltip>
 
         <div class="mx-1 hidden h-5 w-px bg-line sm:block" />
-        <ReportDownload class="max-sm:hidden" label="Download the report as it stands" shortcut="Mod+Shift+E" :busy="fileBusy === 'live'" :disabled="!!fileBusy" @download="downloadLive" />
+        <ReportDownload class="max-sm:hidden" label="Download the report as it stands" shortcut="Mod+Shift+E" :busy="fileBusy === 'live'" :disabled="!!fileBusy" :password="engagement.pdf.protected" @download="downloadLive" />
         <!-- In reporting, the engagement header carries the Deliver button. -->
         <Button v-if="canDeliver && engagement.status !== 'reporting'" class="max-sm:hidden" size="sm" variant="secondary" icon="send" @click="deliverOpen = true">
           {{ engagement.reports.length ? "Deliver again" : "Deliver" }}
@@ -801,6 +804,9 @@ const outlineSections = computed(() => sections.value.map((s) => ({ id: s.id, ti
             :busy="fileBusy"
             :reload-key="versionsKey"
             :can-deliver="canDeliver"
+            :password="engagement.pdf.protected"
+            :can-share="engagement.access.canShare"
+            @share="sharing = $event"
             @download="(f, n) => download(f, { version: n })"
             @view="(n) => openPrint({ version: n })"
             @deliver="deliverOpen = true"
@@ -844,7 +850,7 @@ const outlineSections = computed(() => sections.value.map((s) => ({ id: s.id, ti
         <Tabs class="min-w-0 flex-1" :model-value="layout.panel ?? 'comments'" :tabs="tabs.filter((t) => t.value !== 'inspect')" list-class="border-0" @update:model-value="layout.panel = $event as PanelTab" />
         <button type="button" aria-label="Close report panel" class="sk-icon-button mr-2" @click="mobilePanel = false"><Icon name="x" :size="16" /></button>
       </div>
-      <ReportVersions v-if="layout.panel === 'versions'" :engagement-id="id" :busy="fileBusy" :reload-key="versionsKey" :can-deliver="canDeliver" @download="(f, n) => download(f, { version: n })" @view="(n) => openPrint({ version: n })" @deliver="deliverOpen = true" />
+      <ReportVersions v-if="layout.panel === 'versions'" :engagement-id="id" :busy="fileBusy" :reload-key="versionsKey" :can-deliver="canDeliver" :password="engagement.pdf.protected" :can-share="engagement.access.canShare" @share="sharing = $event" @download="(f, n) => download(f, { version: n })" @view="(n) => openPrint({ version: n })" @deliver="deliverOpen = true" />
       <ReportAi
         v-else-if="layout.panel === 'assistant'"
         :editor="activeEditor"
@@ -876,7 +882,9 @@ const outlineSections = computed(() => sections.value.map((s) => ({ id: s.id, ti
     </Sheet>
 
     <ReportDeliverDialog v-if="canDeliver" v-model:open="deliverOpen" :engagement="engagement" @delivered="onDelivered" />
-    <LazyReportLetterDialog v-if="canSendLetter" v-model:open="letterOpen" :engagement-id="id" :busy="fileBusy === 'letter'" @download="(format, letter) => download(format, { letter })" />
+    <LazyReportLetterDialog v-if="canSendLetter" v-model:open="letterOpen" :engagement-id="id" :busy="fileBusy === 'letter'" :password="engagement.pdf.protected" @download="(format, letter) => download(format, { letter })" />
+
+    <LazyReportLinkDialog v-if="engagement.access.canShare" v-model:version="sharing" :engagement="engagement" />
 
     <Dialog :open="!!removing" title="Delete this section?" size="sm" @update:open="(o) => !o && (removing = null)">
       <p class="text-sm text-ink-2">

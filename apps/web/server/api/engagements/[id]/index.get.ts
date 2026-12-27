@@ -1,4 +1,4 @@
-import { ENGAGEMENT_STATUS_META, type EngagementStatus } from "@flawtrail/core";
+import { ENGAGEMENT_STATUS_META, pdfIsProtected, type EngagementStatus } from "@flawtrail/core";
 
 // One engagement: the workspace header, the team, systems, scope and counts.
 // Owners get the delivered view: what was released to them and nothing else.
@@ -26,6 +26,7 @@ export default defineEventHandler(async (event) => {
   }
   // Whoever follows the fixes at a customer gets those without a system too.
   const followed = full && !!e.customer && !!tally.noSystem && (await prisma.user.count({ where: contactsAt(e.customer.id) })) > 0;
+  const org = await orgSettings();
   const iso = (d: Date | null) => (d ? d.toISOString() : null);
   const systems = e.systems.map((s) => s.system).filter((s) => full || !a.systemIds || a.systemIds.includes(s.id));
   return {
@@ -43,6 +44,7 @@ export default defineEventHandler(async (event) => {
     fields: e.fields,
     aiExcluded: e.aiExcluded,
     pluginsExcluded: e.pluginsExcluded,
+    pdf: { mode: org.pdfPasswords, protected: pdfIsProtected(org.pdfPasswords, e.pdfProtected) },
     startDate: iso(e.startDate),
     endDate: iso(e.endDate),
     deliveredAt: iso(e.deliveredAt),
@@ -61,6 +63,6 @@ export default defineEventHandler(async (event) => {
       : [],
     counts: { notes: full ? e._count.notes : 0, imports: full ? e._count.imports : 0, attackPaths: full ? e._count.paths : 0 },
     findings: followed ? { ...tally, noSystem: 0 } : tally,
-    access: { view: a.view, role: a.role, canWrite: a.canWrite, canReview: a.canReview, canManage: a.canManage, canDeliver: a.canDeliver, canImport: a.canWrite && can(a.user, "imports.run") },
+    access: { view: a.view, role: a.role, canWrite: a.canWrite, canReview: a.canReview, canManage: a.canManage, canDeliver: a.canDeliver, canShare: a.canSendLetter && org.reportLinks, canImport: a.canWrite && can(a.user, "imports.run") },
   };
 });

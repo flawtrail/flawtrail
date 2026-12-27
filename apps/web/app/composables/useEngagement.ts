@@ -1,5 +1,5 @@
 import type { InjectionKey, Ref } from "vue";
-import type { SeverityCounts } from "@flawtrail/core";
+import type { PdfPasswordMode, SeverityCounts } from "@flawtrail/core";
 import type { Party } from "~/utils/parties";
 
 // The engagement a workspace page belongs to. The shell (pages/engagements/[id].vue)
@@ -21,6 +21,8 @@ export interface EngagementDetail {
   fields: Record<string, unknown>;
   aiExcluded: boolean;
   pluginsExcluded: boolean;
+  /** Whether its PDFs have a password, and who decided that. */
+  pdf: { mode: PdfPasswordMode; protected: boolean };
   startDate: string | null;
   endDate: string | null;
   deliveredAt: string | null;
@@ -38,7 +40,7 @@ export interface EngagementDetail {
   checklists: { id: string; name: string; total: number; done: number; failed: number }[];
   counts: { notes: number; imports: number; attackPaths: number };
   findings: { severity: SeverityCounts; total: number; triage: number; inReview: number; draft: number; ready: number; noSystem: number; open: number; overdue: number };
-  access: { view: "full" | "released"; role: string | null; canWrite: boolean; canReview: boolean; canManage: boolean; canDeliver: boolean; canImport: boolean };
+  access: { view: "full" | "released"; role: string | null; canWrite: boolean; canReview: boolean; canManage: boolean; canDeliver: boolean; canShare: boolean; canImport: boolean };
 }
 
 export interface EngagementContext {

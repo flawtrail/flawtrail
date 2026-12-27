@@ -18,5 +18,12 @@ export default defineEventHandler(async (event) => {
     timeAway: o.timeAway,
     /** Whoever delivers a report can make a letter about it for the customer. */
     customerLetter: o.customerLetter,
+    /** Whether the PDFs of reports have a password: never, choose (each engagement) or always. */
+    pdfPasswords: o.pdfPasswords,
+    /** Who can still get a report without one, as Word. */
+    wordRoles: (await prisma.role.findMany({ where: { permissions: { has: "reports.word" } }, orderBy: { name: "asc" }, select: { name: true } })).map((r) => r.name),
+    /** Whoever delivers a report can share it by link, for this many days at most. */
+    reportLinks: o.reportLinks,
+    reportLinkDays: o.reportLinkDays,
   };
 });

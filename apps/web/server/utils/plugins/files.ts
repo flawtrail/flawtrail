@@ -72,6 +72,13 @@ export interface ExportFile {
 
 const TYPES: Record<string, string> = { md: "text/markdown; charset=utf-8", txt: "text/plain; charset=utf-8", csv: "text/csv; charset=utf-8", json: "application/json", xml: "application/xml", html: "text/html; charset=utf-8" };
 
+/** A PDF that a plugin wrote gets the engagement's password too, or it doesn't leave. */
+const made = (file: Buffer, engagementId: string) =>
+  asItLeaves(file, engagementId).catch((e) => {
+    if ((e as { statusCode?: number }).statusCode) throw e;
+    throw new PluginError("It made a PDF that can't get the password of this engagement.", false);
+  });
+
 /** What an exporter made: the one file, or a ZIP. Flawtrail adds the evidence itself, so files never go through the plugin. */
 export async function buildExport(plugin: ActivePlugin, place: Place, r: { fileName: string; files: ({ path: string; text: string } | { path: string; evidence: string })[] }): Promise<ExportFile> {
   const paths = r.files.map((f) => f.path.toLowerCase());
@@ -94,7 +101,7 @@ export async function buildExport(plugin: ActivePlugin, place: Place, r: { fileN
   let size = 0;
   for (const f of r.files) {
     let data: Buffer;
-    if ("text" in f) data = Buffer.from(f.text, "utf8");
+    if ("text" in f) data = await made(Buffer.from(f.text, "utf8"), place.engagement!.engagement.id);
     else {
       const asset = byId.get(f.evidence)?.asset;
       if (!asset) throw new PluginError(`Its export has evidence (${f.path}) that isn't there or has no file.`, false);

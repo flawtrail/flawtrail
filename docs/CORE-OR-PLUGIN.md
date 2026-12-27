@@ -35,6 +35,7 @@ takes something away from people, so when in doubt start with a plugin.
 | Attack paths: how findings work together | Part of what the report says. Importers can propose them |
 | Telling administrators that a new version is out | Security updates have to reach people with every plugin off |
 | Reports, themes, components, PDF, versions | The result, and it can't change afterwards |
+| Passwords on PDFs, a report by link | Decide who can read a report. "Always" has to hold for plugins too |
 | Report themes to share and add | A theme can't run anything, so it needs no permissions. It uses the plugins' signed list, not the plugin system |
 | How the app looks: the organisation's colours, menu, corners, typeface, name and logo; each person's text size and contrast | Settings. They have to be right on the first paint and on the sign-in page, where no plugin runs |
 | People, roles, access, sign-in, passkeys, audit log | Decides who may see what |

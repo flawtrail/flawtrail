@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { FROM_OUTSIDE } from "@flawtrail/core";
 import { Icon, TextButton } from "@flawtrail/ui";
 
 // What happened on an engagement, newest first, as plain sentences:
@@ -38,6 +39,7 @@ function detail(i: FeedItem): string {
   if (i.action === "imported_findings" && typeof m.created === "number") return `(${plural(m.created, "draft")})`;
   if (["used_plugin", "asked_plugin", "refused_plugin"].includes(i.action) && typeof m.used === "string") return `(${m.name}: ${m.used})`;
   if (i.action === "updated_checklist" && typeof m.ref === "string" && typeof m.status === "string") return `(${m.ref} ${CHECK_LABEL[m.status] ?? m.status})`;
+  if (i.action.includes("report_link") && typeof m.recipient === "string") return `(for ${m.recipient})`;
   return "";
 }
 const CHECK_LABEL: Record<string, string> = { untested: "untested", in_progress: "in progress", pass: "passed", fail: "failed", na: "not applicable" };
@@ -53,6 +55,7 @@ const selfTarget = (i: FeedItem) => (i.finding ? "" : ["created_engagement", "de
       </span>
       <p class="min-w-0 flex-1 text-sm leading-snug text-ink-2">
         <template v-if="i.actor"><span class="font-medium text-ink">{{ i.actor.name }}</span>{{ " " }}{{ i.label }}{{ " " }}</template>
+        <template v-else-if="FROM_OUTSIDE.has(i.action)"><span class="font-medium text-ink">Someone</span>{{ " " }}{{ i.label }}{{ " " }}</template>
         <template v-else>{{ i.label.charAt(0).toUpperCase() + i.label.slice(1) }}{{ " " }}</template>
         <NuxtLink v-if="i.finding" :to="findingHref(i.finding.id)" class="rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-accent">
           <RefTag v-if="i.finding.ref" :value="i.finding.ref" class="mr-1" />{{ i.finding.title }}

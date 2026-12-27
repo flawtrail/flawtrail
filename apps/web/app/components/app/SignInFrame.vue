@@ -2,7 +2,12 @@
 // The frame around signing in: whose Flawtrail this is and one card on the fjord,
 // or on the organisation's own picture. What it has to say stands in the card,
 // where it can be read whatever the picture is.
-defineProps<{ title: string; description?: string }>();
+defineProps<{
+  title: string;
+  description?: string;
+  /** For somebody who won't sign in: without what the organisation says about that. */
+  guest?: boolean;
+}>();
 const { brand } = useBrand();
 </script>
 
@@ -17,7 +22,7 @@ const { brand } = useBrand();
         <h1 class="font-display text-[1.75rem] font-extrabold leading-tight tracking-[-0.04em]">{{ title }}</h1>
         <p v-if="description" class="mt-2 text-base text-muted">{{ description }}</p>
         <slot />
-        <p v-if="brand.signInText" class="mt-6 border-t border-line pt-4 text-sm text-ink-2 [overflow-wrap:anywhere]">{{ brand.signInText }}</p>
+        <p v-if="brand.signInText && !guest" class="mt-6 border-t border-line pt-4 text-sm text-ink-2 [overflow-wrap:anywhere]">{{ brand.signInText }}</p>
       </div>
     </section>
   </main>

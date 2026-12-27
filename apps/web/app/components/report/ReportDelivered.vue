@@ -111,6 +111,7 @@ function openPrint(n: number) {
           </button>
         </li>
       </ol>
+      <PdfPassword v-if="versions.length && engagement.pdf.protected" :engagement-id="id" class="mx-4 mb-3" />
     </aside>
 
     <section ref="host" class="sk-preview sk-scroll relative min-h-0 min-w-0 flex-1 overflow-y-auto">
@@ -126,7 +127,7 @@ function openPrint(n: number) {
           <span class="text-xs text-muted">{{ formatDate(selected.createdAt, { day: "numeric", month: "long", year: "numeric" }) }}<template v-if="pages"> · {{ plural(pages, "page") }}</template></span>
           <div class="ml-auto flex items-center gap-1.5 max-lg:w-full max-lg:justify-end">
             <Button size="sm" variant="ghost" icon="printer" @click="openPrint(selected.number)">Print view</Button>
-            <ReportDownload variant="primary" :busy="!!busy" @download="(f) => download(f, { version: selected!.number })" />
+            <ReportDownload variant="primary" :busy="!!busy" :password="engagement.pdf.protected" @download="(f) => download(f, { version: selected!.number })" />
           </div>
         </div>
         <div v-if="loading" class="grid place-items-center py-24"><Spinner :size="18" /></div>

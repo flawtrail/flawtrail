@@ -141,7 +141,7 @@ test("nobody sends more than a sign-in before the server knows who they are", as
   test.setTimeout(120_000);
   const root = join(import.meta.dirname, "../server/api");
   // These are for people who aren't signed in, and take little (middleware/02.body-size.ts).
-  const open = /^\/api\/(auth|oauth|demo|plugins\/hooks)\//;
+  const open = /^\/api\/(auth|oauth|demo|shared|plugins\/hooks)\//;
   const routes = readdirSync(root, { recursive: true, withFileTypes: true })
     .filter((f) => f.isFile())
     .flatMap((f) => {

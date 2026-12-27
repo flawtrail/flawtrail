@@ -227,7 +227,7 @@ Three things belong together:
 |---|---|---|
 | The database | the `pgdata` volume | Everything is gone |
 | Uploads: evidence, images, delivered PDFs | the `uploads` volume, or [your bucket](#in-an-s3-bucket) | Findings lose their evidence, and delivered reports can't be downloaded |
-| `SECRETS_KEY` | `.env`, next to `compose.yaml` or `docker-compose.yml` | **Every upload and every backup is lost**, and stored keys and tokens (AI, sign-in, plugins, webhooks, the mail server's password) have to be entered again. Codes from authenticator apps stop working too: people sign in with a recovery code and set up their second step again |
+| `SECRETS_KEY` | `.env`, next to `compose.yaml` or `docker-compose.yml` | **Every upload and every backup is lost**, and stored keys and tokens (AI, sign-in, plugins, webhooks, the mail server's password) have to be entered again. Passwords on PDFs have to be made again, under each engagement's *Settings*. Codes from authenticator apps stop working too: people sign in with a recovery code and set up their second step again |
 
 Flawtrail backs up the first two every night. The third one is up to you.
 

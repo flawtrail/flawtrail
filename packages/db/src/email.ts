@@ -26,6 +26,7 @@ const EVENTS: Partial<Record<ActivityAction, EmailKind>> = {
   submitted_finding: "review",
   requested_finding_changes: "changes",
   commented: "comment",
+  opened_report_link: "link_opened",
   reported_finding: "inbox",
   backup_failed: "backup",
   backup_incomplete: "backup",
@@ -72,7 +73,7 @@ export async function queueEmails(prisma: PrismaClient, event: Event): Promise<v
     const org = await prisma.orgSettings.findUnique({ where: { id: "org" }, select: { emailEnabled: true } });
     if (!org?.emailEnabled) return;
 
-    const about: About | null = kind === "backup" ? { who: {}, row: {} } : kind === "inbox" ? await aboutReport(prisma, event) : await aboutFinding(prisma, kind, event);
+    const about: About | null = kind === "backup" ? { who: {}, row: {} } : kind === "inbox" ? await aboutReport(prisma, event) : kind === "link_opened" ? await aboutLink(prisma, event) : await aboutFinding(prisma, kind, event);
     if (!about) return;
     const able = async (who: Prisma.UserWhereInput) => {
       const people = await prisma.user.findMany({
@@ -103,6 +104,16 @@ async function aboutReport(prisma: PrismaClient, event: Event): Promise<About | 
   if (!event.entityId || (event.metadata as { merged?: boolean } | null)?.merged) return null;
   const item = await prisma.inboxItem.findUnique({ where: { id: event.entityId }, select: { system: { select: { customerId: true } } } });
   return { who: {}, customerId: item?.system?.customerId ?? null, row: { data: { item: event.entityId } } };
+}
+
+/** Whoever made a link hears once that it was used. */
+async function aboutLink(prisma: PrismaClient, event: Event): Promise<About | null> {
+  const { link: id, first } = (event.metadata ?? {}) as { link?: string; first?: boolean };
+  if (!id || !first) return null;
+  const link = await prisma.reportLink.findUnique({ where: { id }, select: { createdById: true, version: { select: { engagementId: true, engagement: { select: { customerId: true } } } } } });
+  if (!link) return null;
+  const { engagementId, engagement } = link.version;
+  return { who: person(link.createdById), customerId: engagement.customerId, row: { engagementId, data: { link: id } } };
 }
 
 async function aboutFinding(prisma: PrismaClient, kind: EmailKind, event: Event): Promise<About | null> {

@@ -68,6 +68,12 @@ export const EMAIL_KINDS = {
     need: "comments.write",
     heading: (n) => (n === 1 ? "New comments on 1 finding" : `New comments on ${n} findings`),
   }),
+  link_opened: kind({
+    label: "Reports you shared by link",
+    help: "Somebody uses a link of yours for the first time.",
+    need: "reports.deliver",
+    heading: (n) => (n === 1 ? "A report you shared by link was downloaded" : `${n} reports you shared by link were downloaded`),
+  }),
   inbox: kind({
     label: "New reports in the shared inbox",
     help: "Something is reported that has no engagement yet.",

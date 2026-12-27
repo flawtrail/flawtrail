@@ -36,6 +36,11 @@ export const FjordLandscape = show(`<div class="grid max-w-3xl gap-6"><FjordLand
 
 export const RecoveryCodes = show(`<div class="max-w-md"><RecoveryCodes :codes="['4f7k-9d2m-x3qa', 'p8wz-1c6t-hn5e', 'b3ry-7g4u-k2sv', 'm9xj-5e8f-w1dc', 'q6ta-2n7p-z4gh', 'c1vs-8k3r-y5mb']" /></div>`);
 
+/** Something people see once. A long address is cut off, a password is shown `whole`. */
+export const SecretToCopy = show(
+  `<div class="grid max-w-md gap-3"><SecretToCopy label="Address" value="https://reports.nordlys.example/shared#k3Jd0vQm8yXw2RrT5uZaBcDeFgHiJkLmNoPqRsTuVwX" /><SecretToCopy label="Password for the link" value="k7mq-3xwp-h9dt" whole /></div>`,
+);
+
 export const SecondStepScan = show(
   `<div class="max-w-sm"><SecondStepScan v-model="code" secret="JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP" address="otpauth://totp/Flawtrail:ingrid%40nordlys-energi.example?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=Flawtrail" /></div>`,
   () => ({ code: ref("") }),

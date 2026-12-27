@@ -94,6 +94,7 @@ model User {
   retestsRequested Retest[]           @relation("RetestRequester")
   retestsPerformed Retest[]           @relation("RetestTester")
   reportsCreated   ReportVersion[]    @relation("ReportCreator")
+  reportLinks      ReportLink[]       @relation("ReportLinkCreator")
   inboxReported    InboxItem[]        @relation("InboxReporter")
   inboxDecided     InboxItem[]        @relation("InboxDecider")
   plugin           Plugin?
@@ -476,6 +477,13 @@ model OrgSettings {
   timeAway              Boolean  @default(false)
   /// Whoever delivers a report can make a letter about it that the customer can show to others.
   customerLetter        Boolean  @default(false)
+  /// Whether the PDFs of reports have a password: never | choose (each engagement) | always.
+  pdfPasswords          String   @default("choose")
+  /// Whoever delivers a report can share it by link with somebody without an account.
+  /// While it is off, no link that exists works either.
+  reportLinks           Boolean  @default(false)
+  /// The longest such a link may work, in days.
+  reportLinkDays        Int      @default(90)
   /// Everybody who writes findings can connect an app of their own as an agent.
   /// Otherwise only those who manage agents.
   connectApps           Boolean  @default(false)
@@ -605,6 +613,9 @@ model Engagement {
   aiExcluded      Boolean   @default(false)
   /// Plugins never see it.
   pluginsExcluded Boolean   @default(false)
+  /// Its PDFs have a password, where the organisation leaves that to each engagement.
+  pdfProtected    Boolean   @default(false)
+  pdfPassword     PdfPassword?
   /// Yjs state of the report sections (one fragment per section id).
   reportYjs       Bytes?
   /// What was chosen for the customer letter the last time (letterChoicesSchema).
@@ -1247,8 +1258,43 @@ model ReportVersion {
   createdById    String?
   createdBy      User?         @relation("ReportCreator", fields: [createdById], references: [id], onDelete: SetNull)
   createdAt      DateTime      @default(now())
+  links          ReportLink[]
 
   @@unique([engagementId, number])
+}
+
+/// What opens the PDFs of an engagement. Apart from the engagement, so that nothing
+/// that reads one gets it along by accident.
+model PdfPassword {
+  engagementId String     @id
+  engagement   Engagement @relation(fields: [engagementId], references: [id], onDelete: Cascade)
+  /// Encrypted.
+  password     String
+  updatedAt    DateTime   @updatedAt
+}
+
+/// A delivered version by link, for somebody without an account.
+model ReportLink {
+  id            String        @id @default(cuid())
+  versionId     String
+  version       ReportVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  /// sha256 of the random part of the address, which nobody can see again.
+  tokenHash     String        @unique
+  passwordHash  String
+  /// Who it is for, in the words of whoever made it.
+  recipient     String
+  createdById   String?
+  createdBy     User?         @relation("ReportLinkCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt     DateTime      @default(now())
+  expiresAt     DateTime
+  endedAt       DateTime?
+  /// How often the PDF was fetched with it.
+  opened        Int           @default(0)
+  firstOpenedAt DateTime?
+  lastOpenedAt  DateTime?
+
+  @@index([versionId])
+  @@index([createdById])
 }
 
 model Theme {

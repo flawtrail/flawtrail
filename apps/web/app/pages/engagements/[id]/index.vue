@@ -269,7 +269,7 @@ const openMine = computed(() => mine.value.items.filter((f) => f.status && !reme
             <h2 id="ov-reports" class="text-sm font-semibold text-ink">Report</h2>
             <NuxtLink :to="`${base}/report`" class="text-xs font-medium text-muted hover:text-ink">{{ full ? "Open the report" : "Read" }}</NuxtLink>
           </div>
-          <EngReportVersions :engagement-id="e.id" :reports="e.reports" />
+          <EngReportVersions :engagement-id="e.id" :reports="e.reports" :password="e.pdf.protected" />
         </section>
         <PluginPanels v-if="!e.pluginsExcluded" at="engagement" :place="{ engagementId: e.id }" :full="full" @changed="refresh" />
       </aside>

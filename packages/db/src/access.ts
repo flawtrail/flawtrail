@@ -71,7 +71,7 @@ export interface EngagementAccess {
   canManage: boolean;
   /** Deliver the report and release findings. */
   canDeliver: boolean;
-  /** Make the customer letter, also after the engagement was closed. */
+  /** Make the customer letter and links to the report, also after the engagement was closed. */
   canSendLetter: boolean;
   /** Released view: the systems whose findings this person may see (null = all). */
   systemIds: string[] | null;

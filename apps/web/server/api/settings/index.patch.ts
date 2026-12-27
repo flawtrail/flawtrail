@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { slaDaysSchema, updateChannelSchema } from "@flawtrail/core";
+import { PDF_PASSWORD_MODES, REPORT_LINK_DAYS_MAX, slaDaysSchema, updateChannelSchema } from "@flawtrail/core";
 import { parseSla } from "@flawtrail/db";
 
 const body = z.object({
@@ -15,6 +15,9 @@ const body = z.object({
   updateChannel: updateChannelSchema.optional(),
   timeAway: z.boolean().optional(),
   customerLetter: z.boolean().optional(),
+  pdfPasswords: z.enum(PDF_PASSWORD_MODES).optional(),
+  reportLinks: z.boolean().optional(),
+  reportLinkDays: z.number().int().min(1).max(REPORT_LINK_DAYS_MAX).optional(),
 });
 
 // SLA changes apply to findings released from now on; due dates already set
@@ -44,7 +47,7 @@ export default defineEventHandler(async (event) => {
     action: "updated_settings",
     entityType: "settings",
     entityId: "org",
-    metadata: { changed: Object.keys(b), ...(b.slaDays ? { slaBefore: parseSla(before.slaDays), slaAfter: b.slaDays } : {}) },
+    metadata: { changed: Object.keys(b), ...(b.pdfPasswords && { pdfPasswords: { from: before.pdfPasswords, to: b.pdfPasswords } }), ...(b.slaDays ? { slaBefore: parseSla(before.slaDays), slaAfter: b.slaDays } : {}) },
   });
-  return { orgName: o.orgName, ...appearanceSettings(o), defaultLanguage: o.defaultLanguage, passwordLogin: o.passwordLogin, passkeyLogin: o.passkeyLogin, twoFactorRequired: o.twoFactorRequired, slaDays: parseSla(o.slaDays), riskAcceptanceMaxDays: o.riskAcceptanceMaxDays, updateCheck: o.updateCheck, updateChannel: o.updateChannel, timeAway: o.timeAway, customerLetter: o.customerLetter };
+  return { orgName: o.orgName, ...appearanceSettings(o), defaultLanguage: o.defaultLanguage, passwordLogin: o.passwordLogin, passkeyLogin: o.passkeyLogin, twoFactorRequired: o.twoFactorRequired, slaDays: parseSla(o.slaDays), riskAcceptanceMaxDays: o.riskAcceptanceMaxDays, updateCheck: o.updateCheck, updateChannel: o.updateChannel, timeAway: o.timeAway, customerLetter: o.customerLetter, pdfPasswords: o.pdfPasswords, reportLinks: o.reportLinks, reportLinkDays: o.reportLinkDays };
 });

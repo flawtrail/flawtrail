@@ -9,6 +9,7 @@ const MAX = 45 * MB;
 const OPEN: [string, number][] = [
   ["/api/auth/", 64 * 1024],
   ["/api/oauth/", 64 * 1024],
+  ["/api/shared/", 4 * 1024],
   ["/api/plugins/hooks/", MB],
 ];
 const WITH_BODY = new Set(["POST", "PUT", "PATCH", "DELETE"]);

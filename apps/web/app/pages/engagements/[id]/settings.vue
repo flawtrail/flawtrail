@@ -7,6 +7,7 @@ import type { TeamRow } from "~/components/engagement/EngTeamEditor.vue";
 // team and their roles, and deleting it when it was a mistake.
 
 const { engagement: e, refresh } = useEngagement();
+const { me } = useMe();
 const { data: ws, load } = useWorkspace();
 await load();
 useHead({ title: () => `Settings: ${e.value.code}` });
@@ -226,6 +227,8 @@ async function destroy() {
         <Button variant="primary" size="sm" :loading="savingTeam" :disabled="!teamDirty || noLead" @click="saveTeam">Save team</Button>
       </div>
     </SettingsSection>
+
+    <EngPdfPassword v-if="e.pdf.mode !== 'never' && !me?.demo" :engagement="e" :can-edit="canEdit" @changed="refresh" />
 
     <SettingsSection v-if="canEdit" title="Delete engagement" description="For mistakes only. An engagement whose findings were released can't be deleted: close or cancel it instead.">
       <div>

@@ -4,6 +4,20 @@ What changes for people who use or run Flawtrail. Versions follow
 [semantic versioning](https://semver.org); until 1.0, a new minor version can
 need something from you, and says so here.
 
+## Unreleased
+
+- **Passwords on PDFs.** *Settings → Organisation and SLAs* says whether PDFs never have one, always
+  have one, or each engagement decides. The password is made for you, or you write your own, and
+  whoever can open the report can look it up there. It is on the report, every delivered version, the
+  customer letter and PDFs from plugins. Nothing changes until you turn it on. Word files
+  have no password. [How it works](docs/FIRST-STEPS.md#a-password-on-the-pdf).
+- **A report by link**, for somebody without an account. It has a password and an end date, gives
+  them the PDF of one delivered version, and you see when it was used and can end it at once. Off
+  until you turn it on in the same place. [How it works](docs/FIRST-STEPS.md#a-report-by-link).
+- PDFs of reports and letters are deleted with their engagement, and open only for people who can
+  still open it.
+- When a plugin's export doesn't work, you read why.
+
 ## 0.1.0-beta.11
 
 - **New versions of plugins come without a new Flawtrail.** They are on a

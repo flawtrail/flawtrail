@@ -36,7 +36,7 @@ export function useReportFiles(engagementId: () => string) {
     const name = NAME[format];
     const t = toast.loading(`Making the ${name}…`);
     try {
-      const r = await api<{ assetId: string | null; jobId: string | null }>(`/api/engagements/${engagementId()}/${opts.letter ? "letter" : "report/file"}`, {
+      const r = await api<{ assetId: string | null; jobId: string | null; password: boolean }>(`/api/engagements/${engagementId()}/${opts.letter ? "letter" : "report/file"}`, {
         method: "POST",
         body: opts.letter ? { format, ...opts.letter } : { format, version: opts.version, drafts: opts.drafts ?? false },
         quiet: true,
@@ -45,7 +45,7 @@ export function useReportFiles(engagementId: () => string) {
       if (!assetId) throw new Error("The server didn't return a file.");
       toast.dismiss(t);
       // Not for the letter: its dialog stays open, and on a phone this would lie over the buttons for the next file.
-      if (!opts.letter) toast.success(`${name} ready`, format === "docx" ? { description: "It says the same as the PDF. Page breaks and your own designs can look a little different.", duration: 8000 } : undefined);
+      if (!opts.letter) toast.success(`${name} ready`, format === "docx" ? { description: "It says the same as the PDF. Page breaks and your own designs can look a little different.", duration: 8000 } : r.password ? { description: "It asks for its password when you open it.", duration: 12_000, action: { label: "Copy password", onClick: () => void copyPdfPassword(engagementId()) } } : undefined);
       downloadFile(`/api/assets/${encodeURIComponent(assetId)}?download=1`);
     } catch (e) {
       toast.dismiss(t);

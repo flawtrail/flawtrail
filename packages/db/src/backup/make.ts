@@ -29,6 +29,7 @@ export const LEFT_OUT: Partial<Record<Prisma.ModelName, string>> = {
   UserSession: "everybody signs in again, also whoever was signed out since",
   PasskeyChallenge: "counts for minutes",
   Counter: "counts for minutes",
+  ReportLink: "a link that was ended since would work again",
   LiveTicket: "belongs to a session, and counts for a minute",
   LiveMessage: "what servers told each other a moment ago",
   AgentConnection: "people connect their apps again, also those that were ended since",

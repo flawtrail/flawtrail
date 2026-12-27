@@ -31,7 +31,11 @@ and you see the whole list first.
 **Add** beside *Works at …* on the customer's page makes an account for somebody
 who works there. From then on they see what you delivered, with its fixes,
 deadlines and discussion, and can download the report themselves, as a PDF. To let them
-have it as Word too, give their role *Download reports as Word*.
+have it as Word too, give their role *Download reports as Word*. If the PDF
+[has a password](FIRST-STEPS.md#a-password-on-the-pdf), they see it beside the download.
+
+For somebody who needs the report once and no account, there is
+[a report by link](FIRST-STEPS.md#a-report-by-link).
 
 | Role | What they see | What they do |
 |---|---|---|
