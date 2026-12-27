@@ -33,6 +33,10 @@
     "date": "Dato",
     "format": "ÅÅÅÅ-MM-DD"
   },
+  "time": {
+    "wrongFormat": "Skriv et klokkeslett som 14:05.",
+    "placeholder": "14:05"
+  },
   "palette": {
     "placeholder": "Skriv en kommando eller søk …",
     "label": "Søk i arbeidsområdet",

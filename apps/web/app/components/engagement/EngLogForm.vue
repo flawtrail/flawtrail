@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { LOG_TAGS_MAX, LOG_TAG_LENGTH, LOG_TEXT, cleanEntry, secretsIn, timeIn, type LogHolding, type LogTexts } from "@flawtrail/core";
-import { Button, DatePicker, ErrorText, Kbd, Notice, Select, TextArea, TextButton, TextField } from "@flawtrail/ui";
+import { Button, DatePicker, ErrorText, Kbd, Notice, Select, TextArea, TextButton, TextField, TimeField } from "@flawtrail/ui";
 
 // One entry of the activity log, written by hand. Where somebody works from and
 // against is the same for hours, so a new entry begins with what the last one had.
@@ -99,10 +99,10 @@ defineExpose({ focus: () => tool.value?.focus() });
   <form class="flex flex-col gap-3" :aria-label="entry ? 'Change the entry' : 'New entry'" @submit.prevent="save" @keydown.meta.enter.prevent="save" @keydown.ctrl.enter.prevent="save">
     <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
       <DatePicker v-model="day" label="Day" class="max-sm:col-span-2" required />
-      <TextField v-model="start" label="Started" type="time" required />
-      <TextField v-model="end" label="Ended" type="time">
+      <TimeField v-model="start" label="Started" required />
+      <TimeField v-model="end" label="Ended">
         <template #suffix><TextButton v-if="!end" class="shrink-0 text-xs" @click="end = now().time">Now</TextButton></template>
-      </TextField>
+      </TimeField>
       <DatePicker v-if="endDay" v-model="endDay" label="Ended on" :min="day" class="max-sm:col-span-2" />
       <p v-else class="self-end text-xs leading-snug text-muted max-sm:col-span-2 sm:pb-1">
         <template v-if="end && usualEnd !== day">Ended the next day. </template>

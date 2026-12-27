@@ -46,3 +46,16 @@ export function timeIn(zone: string, wall: string): ZonedTime | null {
 export function wallTime(zone: string, at: Date): string {
   return new Date(Math.floor(at.getTime() / 1000) * 1000 + aheadAt(zone, at.getTime())).toISOString().slice(0, 16);
 }
+
+/** What somebody writes when they mean a time, as "14:05": also 1405, 9, 9.30, 14h05 and 2:05 pm. Null when it is none. */
+export function readClock(text: string): string | null {
+  const m = /^(\d{1,2})(?:\s?[:.h]\s?(\d{2})|(\d{2}))?\s*(?:([ap])\.?m\.?)?$/i.exec(text.trim());
+  if (!m) return null;
+  let hour = Number(m[1]);
+  const minute = Number(m[2] ?? m[3] ?? 0);
+  if (m[4]) {
+    if (hour < 1 || hour > 12) return null;
+    hour = (hour % 12) + (m[4].toLowerCase() === "p" ? 12 : 0);
+  }
+  return hour > 23 || minute > 59 ? null : `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
+}

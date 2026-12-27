@@ -40,8 +40,8 @@ const actions = computed(() => [
   <div class="group/entry">
     <div class="relative flex items-start gap-2 rounded-md px-2 py-2 hover:bg-hover">
       <button type="button" class="flex min-w-0 flex-1 flex-wrap items-start gap-x-3 text-left text-sm after:absolute after:inset-0 after:rounded-md @2xl/page:grid @2xl/page:grid-cols-[6.5rem_9.5rem_minmax(0,1fr)]" :aria-expanded="open" :aria-controls="id" @click="open = !open">
-        <span class="whitespace-nowrap pt-px font-mono text-xs leading-5 tabular-nums text-muted">
-          <template v-if="withDay">{{ `${day} ` }}</template><time :datetime="entry.startedAt">{{ when.time }}</time><template v-if="until">–<time :datetime="entry.endedAt!">{{ until }}</time></template>
+        <span class="pt-px font-mono text-xs leading-5 tabular-nums text-muted">
+          <span v-if="withDay" class="whitespace-nowrap">{{ `${day} ` }}</span><time :datetime="entry.startedAt" class="whitespace-nowrap">{{ when.time }}<template v-if="until">–</template></time><time v-if="until" :datetime="entry.endedAt!" class="inline-block whitespace-nowrap">{{ until }}</time>
         </span>
         <span class="flex min-w-0 items-center gap-1.5 text-ink-2">
           <Icon v-if="entry.author?.kind === 'agent' && entry.author.name === entry.who" name="bot" :size="14" class="shrink-0 text-accent" aria-hidden="true" />

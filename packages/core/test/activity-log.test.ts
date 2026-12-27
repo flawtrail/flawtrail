@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LOG_FILE_MAX, LOG_TEXT, addressesIn, answerFrom, isAbout, plainOutput, readLogFile, secretsIn, timeIn, wallTime, withoutSecrets } from "../src";
+import { LOG_FILE_MAX, LOG_TEXT, addressesIn, answerFrom, isAbout, plainOutput, readClock, readLogFile, secretsIn, timeIn, wallTime, withoutSecrets } from "../src";
 
 describe("a time somewhere", () => {
   it("is a moment, in summer and winter", () => {
@@ -13,6 +13,11 @@ describe("a time somewhere", () => {
     expect(timeIn("Europe/Oslo", "2026-10-25T02:30")).toEqual({ at: new Date("2026-10-25T00:30:00Z"), again: new Date("2026-10-25T01:30:00Z") });
     expect(timeIn("Europe/Oslo", "2026-03-29T02:30")).toBeNull();
     expect(timeIn("Europe/Oslo", "2026-03-29T03:30")!.at).toEqual(new Date("2026-03-29T01:30:00Z"));
+  });
+  it("is read the way people write it", () => {
+    const asked = { "14:05": "14:05", "1405": "14:05", "905": "09:05", "9": "09:00", " 9.30 ": "09:30", "14h05": "14:05", "2:05 pm": "14:05", "2 p.m.": "14:00", "12am": "00:00", "12:30PM": "12:30", "00:00": "00:00" };
+    for (const [text, clock] of Object.entries(asked)) expect(readClock(text), text).toBe(clock);
+    for (const bad of ["", "24:00", "12:60", "9:5", "13 pm", "0 am", "noon", "14:05:30", "-1", "123456"]) expect(readClock(bad), bad).toBeNull();
   });
   it("isn't made up", () => {
     for (const bad of ["", "14:05", "2026-02-30T10:00", "2026-13-01T10:00", "2026-12-04T24:00", "2026-12-04T10:60", "x"]) expect(timeIn("UTC", bad), bad).toBeNull();

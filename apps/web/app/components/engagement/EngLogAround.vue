@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { addressesIn, isZone, timeIn } from "@flawtrail/core";
-import { Button, DatePicker, Dialog, ErrorText, Icon, Select, TextButton, TextField } from "@flawtrail/ui";
+import { Button, DatePicker, Dialog, ErrorText, Icon, Select, TextButton, TextField, TimeField } from "@flawtrail/ui";
 import type { InternalApi } from "nitropack/types";
 
 // "Was this us?" Somebody saw something at 14:05 and asks. Their clock can be in
@@ -79,7 +79,7 @@ const unread = computed(() => !!address.value.trim() && !addressesIn(address.val
     <form class="flex flex-col gap-3" @submit.prevent="look()">
       <div class="grid grid-cols-2 gap-3 sm:grid-cols-[1fr_7.5rem_1.2fr]">
         <DatePicker v-model="day" label="Day" />
-        <TextField v-model="time" label="Time" type="time" autofocus required />
+        <TimeField v-model="time" label="Time" autofocus required />
         <TextField v-model="zone" label="Time zone" :suggestions="zones" class="max-sm:col-span-2" autocomplete="off" />
       </div>
       <div class="grid items-start gap-3 sm:grid-cols-[1fr_13rem]">

@@ -33,6 +33,10 @@
     "date": "Date",
     "format": "YYYY-MM-DD"
   },
+  "time": {
+    "wrongFormat": "Write a time like 14:05.",
+    "placeholder": "14:05"
+  },
   "palette": {
     "placeholder": "Type a command or search…",
     "label": "Search workspace",

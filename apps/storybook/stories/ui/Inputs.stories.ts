@@ -43,6 +43,17 @@ export const TextField = show(
   () => ({ name: ref("Customer portal") }),
 );
 
+/** Reads 1405, 9.30 and 2:05 pm too. Arrow up and down change the minute, with Shift the hour. */
+export const TimeField = show(
+  `<div class="grid max-w-md gap-5">
+    <TimeField v-model="start" label="Started" />
+    <TimeField label="Ended" help="Leave it empty when it still runs." />
+    <TimeField label="Ended" model-value="25:10" error="Write a time like 14:05." />
+    <TimeField label="Started" model-value="09:30" disabled />
+  </div>`,
+  () => ({ start: ref("14:05") }),
+);
+
 export const TextArea = show(
   `<div class="grid max-w-md gap-5">
     <TextArea v-model="text" label="Summary" help="Two or three sentences for the system owner." />
