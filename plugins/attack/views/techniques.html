@@ -1,0 +1,24 @@
+<main class="stack">
+  <ul id="chosen" aria-live="polite"><li class="muted">Reading the techniques…</li></ul>
+  <section id="suggested" aria-labelledby="suggested-title" hidden>
+    <h3 id="suggested-title">Suggestions</h3>
+    <ul id="suggestions"></ul>
+  </section>
+  <details id="choose" hidden>
+    <summary>Find a technique</summary>
+    <div class="fields">
+      <div>
+        <label for="words">Search</label>
+        <input id="words" type="search" placeholder="Name, number or a few words" maxlength="100" autocomplete="off" autocapitalize="off" spellcheck="false">
+      </div>
+      <div>
+        <label for="tactic">Tactic</label>
+        <select id="tactic"><option value="">All tactics</option></select>
+      </div>
+      <p class="muted" id="found" role="status"></p>
+      <ul id="results" tabindex="0" aria-label="Techniques"></ul>
+    </div>
+  </details>
+  <p class="error" id="error" role="alert" hidden></p>
+  <p class="notice" id="notice"></p>
+</main>

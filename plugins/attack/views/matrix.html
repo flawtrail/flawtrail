@@ -1,0 +1,19 @@
+<main aria-busy="true">
+  <p class="error" id="error" role="alert" hidden></p>
+  <section id="covered" aria-labelledby="covered-title">
+    <div class="head">
+      <h2 id="covered-title">Techniques behind the findings</h2>
+      <button id="download" hidden>Download Navigator layer</button>
+    </div>
+    <p class="lead" id="lead">Reading the findings…</p>
+    <div id="legend" class="legend" hidden></div>
+    <div id="matrix" class="matrix"></div>
+    <p class="muted" id="uncovered" hidden></p>
+  </section>
+  <section id="missing" aria-labelledby="missing-title" hidden>
+    <div class="head"><h2 id="missing-title">Findings without a technique</h2></div>
+    <p class="lead">Open one and choose under “ATT&amp;CK techniques”. Some findings, such as a missing header, have none that fits.</p>
+    <ul class="card" id="without"></ul>
+  </section>
+  <p class="notice" id="notice"></p>
+</main>

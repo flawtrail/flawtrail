@@ -187,6 +187,31 @@ describe("custom components and report data", () => {
     for (const key of ["description", "impact", "steps", "recommendation", "evidence", "id"]) expect(report.findings[0]).not.toHaveProperty(key);
   });
 
+  it("shows what plugins stored for reports, as text, and links to the finding", async () => {
+    const EVIL = '<img src=x onerror="alert(1)">';
+    const [first, second] = SAMPLE_REPORT_DATA.findings;
+    const report = { ...SAMPLE_REPORT_DATA, plugins: { "two-words": { summary: "All of it" } }, findings: [{ ...first!, plugins: { radar: { marks: [{ id: "M1", name: EVIL }] } } }, second!] };
+    const component = { name: "radar-marks", label: "Marks", args: [], template: `<div><p v-for="f in report.findings"><a :href="f.href">{{ f.ref }}</a> {{ f.plugins.radar?.marks.map(m => m.id + " " + m.name).join(", ") ?? "none" }}</p><i>{{ report.plugins["two-words"]?.summary }}{{ report.plugins.gone?.summary }}</i></div>` };
+    const html = await render(build.doc(build.cmp("radar-marks")), { report, components: buildComponentRegistry(BUILTIN_COMPONENTS, [component]) });
+    expect(html).toContain("M1 &lt;img src=x");
+    expect(html).not.toContain("<img src=x");
+    expect(html).toMatch(new RegExp(`href="#h-${first!.ref.toLowerCase()}-`));
+    expect(html).toMatch(/none<\/p>/);
+    expect(html).toContain("<i>All of it</i>");
+    // A report made before a plugin stored anything has none, and says so the same way.
+    const { plugins, findings } = buildTemplateScope(ctxFor(), {}).report as { plugins: object; findings: { plugins: object }[] };
+    expect([plugins, findings[0]!.plugins]).toEqual([{}, {}]);
+  });
+
+  it("breaks a component across pages when its author says so", async () => {
+    const component = (name: string, template: string, inline = false) => ({ name, label: name, args: [], template, inline });
+    const defs = buildComponentRegistry([], [component("one-piece", "<div><p data-flow>x</p></div>"), component("long-one", "<div data-flow><p>x</p></div>"), component("in-line", "<span data-flow>x</span>", true)]);
+    expect(defs.map((d) => d.flow)).toEqual([false, true, false]);
+    const html = await render(build.doc(build.cmp("one-piece"), build.cmp("long-one")), { components: defs });
+    expect(html).toMatch(/<div class="sk-cmp" data-name="one-piece">/);
+    expect(html).toMatch(/<div class="sk-cmp" data-name="long-one" data-flow(="")?>/);
+  });
+
   it("renders the starter examples against report data", async () => {
     const components = buildComponentRegistry(BUILTIN_COMPONENTS, STARTER_EXAMPLES);
     const html = await render(

@@ -53,7 +53,7 @@ export const HELPER_NAMES = [
 
 /** Methods callable on strings / arrays / numbers: `list.filter(f => …)`. */
 export const METHOD_NAMES = [
-  "filter", "map", "slice", "join", "includes", "find", "findIndex", "some", "every",
+  "filter", "map", "flatMap", "slice", "join", "includes", "find", "findIndex", "some", "every",
   "concat", "indexOf", "sort", "reverse",
   "toUpperCase", "toLowerCase", "trim", "startsWith", "endsWith", "split", "replace", "replaceAll",
   "toFixed",

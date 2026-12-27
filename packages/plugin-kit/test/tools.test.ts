@@ -108,6 +108,13 @@ describe("what a tool may do", () => {
       expect(refusedAt(level, "http.fetch", ["https://a.example", { method: "delete" }])).toMatch(/person says yes first/);
     }
     expect(refusedAt("ask", "http.fetch", ["https://a.example", { method: "POST" }])).toBeNull();
+    // What a plugin keeps for itself changes nothing. What reports show does.
+    expect(refusedAt("read", "storage.set", ["cache", 1], ["marks"])).toBeNull();
+    expect(refusedAt("read", "storage.get", ["marks"], ["marks"])).toBeNull();
+    for (const method of ["storage.set", "storage.add", "storage.delete"] as const) {
+      expect(refusedAt("read", method, ["marks", 1], ["marks"])).toMatch(/only reads/);
+      expect(refusedAt("write", method, ["marks", 1], ["marks"])).toBeNull();
+    }
     // Buttons, panels and the rest have no level.
     expect(refusedAt(undefined, "comments.add", ["f1", "x"])).toBeNull();
   });

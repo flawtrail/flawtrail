@@ -14,7 +14,7 @@ pnpm plugin build plugins/my-plugin   # one file, ready to install`;
 
 usePage({
   title: "Plugins for scanners, tickets and bug bounties",
-  description: `The official plugins for ${SITE.name}: Jira, GitHub, Slack and Teams, HackerOne, Bugcrowd, BloodHound, more scanners, CVE lookup and planning. And how to write your own.`,
+  description: `The official plugins for ${SITE.name}: Jira, Azure DevOps, ServiceNow, GitHub, Slack and Teams, HackerOne, Bugcrowd, BloodHound, more scanners, MITRE ATT&CK and planning. And how to write your own.`,
   name: "Plugins",
 });
 </script>

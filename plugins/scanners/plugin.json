@@ -1,14 +1,15 @@
 {
   "id": "scanners",
   "name": "More scanners",
-  "version": "1.0.3",
+  "version": "1.1.0",
   "api": 1,
-  "description": "Imports results from Nmap, testssl.sh and OpenVAS / Greenbone into triage.",
+  "description": "Imports results from Nmap, testssl.sh, OpenVAS, Qualys, InsightVM, Acunetix, Invicti, Nikto, Prowler, ScoutSuite and PingCastle, and any CSV file you describe.",
   "publisher": "Flawtrail",
   "license": "MIT",
   "source": "https://github.com/flawtrail/flawtrail/tree/main/plugins/scanners",
   "icon": "radar",
   "category": "scanners",
+  "minFlawtrail": "0.1.0-beta.12",
   "importers": [
     {
       "id": "nmap",
@@ -42,6 +43,89 @@
       "accepts": "An OpenVAS or Greenbone report as XML, from the web page or from GMP (get_reports)",
       "extensions": [".xml"],
       "detect": { "root": ["get_reports_response"], "contains": ["<gmp>", "<scan_run_status>"] }
+    },
+    {
+      "id": "qualys",
+      "label": "Qualys",
+      "accepts": "Qualys scan results or a report as XML or CSV, or a WAS report as XML",
+      "extensions": [".xml", ".csv"],
+      "detect": {
+        "root": ["SCAN", "ASSET_DATA_REPORT", "WAS_SCAN_REPORT", "WAS_WEBAPP_REPORT", "HOST_LIST_VM_DETECTION_OUTPUT"],
+        "contains": ["\"QID\",\"Title\",", "\"QID\";\"Title\";", ",QID,Title,", ";QID;Title;"]
+      }
+    },
+    {
+      "id": "nexpose",
+      "label": "Rapid7 InsightVM / Nexpose",
+      "accepts": "An InsightVM or Nexpose report in the format XML Export 2.0",
+      "extensions": [".xml"],
+      "detect": { "root": ["NexposeReport"] }
+    },
+    {
+      "id": "acunetix",
+      "label": "Acunetix",
+      "accepts": "An Acunetix scan exported as XML",
+      "extensions": [".xml"],
+      "detect": { "root": ["ScanGroup"] }
+    },
+    {
+      "id": "invicti",
+      "label": "Invicti / Netsparker",
+      "accepts": "Vulnerabilities from Invicti, Netsparker or Acunetix 360 as XML",
+      "extensions": [".xml"],
+      "detect": { "root": ["netsparker", "netsparker-enterprise", "netsparker-cloud", "invicti", "invicti-enterprise", "acunetix-360"] }
+    },
+    {
+      "id": "nikto",
+      "label": "Nikto",
+      "accepts": "Nikto results as JSON or XML (-Format json -output scan.json)",
+      "extensions": [".json", ".xml"],
+      "detect": {
+        "root": ["niktoscans", "niktoscan"],
+        "contains": ["\"server_banner\"", "\"OSVDB\":", "\"vulnerabilities\":[{\"id\": \"", ",\"method\":\"GET\",\"url\":\"/"]
+      }
+    },
+    {
+      "id": "prowler",
+      "label": "Prowler",
+      "accepts": "Prowler results as JSON-OCSF or CSV, or a ZIP of them",
+      "extensions": [".json", ".csv", ".zip"],
+      "archive": true,
+      "detect": {
+        "contains": ["\"vendor_name\": \"Prowler\"", "\"vendor_name\":\"Prowler\"", ";CHECK_ID;CHECK_TITLE;", ",CHECK_ID,CHECK_TITLE,", "\"CHECK_ID\";\"CHECK_TITLE\"", "\"CHECK_ID\",\"CHECK_TITLE\""]
+      }
+    },
+    {
+      "id": "scoutsuite",
+      "label": "ScoutSuite",
+      "accepts": "The file scoutsuite_results_….js from the folder scoutsuite-results, or a ZIP of it",
+      "extensions": [".js", ".json", ".zip"],
+      "archive": true,
+      "detect": { "contains": ["scoutsuite_results =", "scoutsuite_results="] }
+    },
+    {
+      "id": "pingcastle",
+      "label": "PingCastle",
+      "accepts": "The XML report of a PingCastle health check (ad_hc_….xml)",
+      "extensions": [".xml"],
+      "detect": { "root": ["HealthcheckData"] }
+    },
+    {
+      "id": "csv",
+      "label": "Your own CSV formats",
+      "accepts": "A CSV file of a tool that an administrator here described",
+      "extensions": [".csv", ".tsv", ".txt"],
+      "formats": "format"
     }
-  ]
+  ],
+  "views": [
+    {
+      "id": "formats",
+      "title": "Your own CSV formats",
+      "icon": "table",
+      "place": "settings",
+      "about": "For tools that nothing else reads. Describe one of its files once, and the next ones are imported like any other scan."
+    }
+  ],
+  "settingsCalls": ["listFormats", "saveFormat", "switchFormat", "deleteFormat"]
 }

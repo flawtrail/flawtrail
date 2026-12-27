@@ -531,6 +531,10 @@ What they are for and where the line with core goes is in
   the lock-down in front of it. They talk to the page over a message channel
   (`components/plugin/PluginView.vue`). Panels, widgets, buttons and settings
   forms are drawn by Flawtrail from data.
+- **Reports show values, not plugins.** What a plugin stores under a key that its
+  `report` names goes into the report's data (`pluginValues` in
+  `packages/db/src/report.ts`), so it is frozen with a version. Changing it takes
+  the right to write in the engagement (`forReport` in `calls.ts`), and is audited.
 - **The record outlives the plugin.** Report versions keep a copy of the
   components they use, and what a plugin wrote stays under its account when it
   is removed.

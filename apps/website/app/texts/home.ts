@@ -52,7 +52,7 @@ export const HOME_EN: HomeText = {
     text: "What a machine sends waits in triage until a person has accepted it. If the finding is there already, the new targets are added to it, so ten scans don't make ten copies.",
     link: "Everything it can do",
     from: [
-      { title: "Scanners", text: "Burp Suite, Nessus, Nuclei, ZAP, and anything that writes SARIF. With a plugin also Nmap, testssl.sh, OpenVAS and BloodHound." },
+      { title: "Scanners", text: "Burp Suite, Nessus, Nuclei, ZAP, and anything that writes SARIF. With a plugin also Nmap, Qualys, Nikto, Prowler, BloodHound and more." },
       { title: "Bug bounty", text: "Reports from HackerOne and Bugcrowd arrive by themselves, and the fix goes through the same retest as everything else." },
       { title: "AI agents", text: "Over MCP or REST. Each has its own identity and a token that lets it propose, and nothing more." },
       { title: "Other reporting tools", text: "Findings and finding templates from SysReptor and Ghostwriter, pictures included." },
@@ -114,7 +114,7 @@ export const HOME_NO: HomeText = {
     text: "Det en maskin sender, venter i triagen til et menneske har godtatt det. Finnes funnet fra før, legges de nye målene til der, så ti skann ikke blir ti kopier.",
     link: "Alt det kan gjøre",
     from: [
-      { title: "Skannere", text: "Burp Suite, Nessus, Nuclei, ZAP og alt som skriver SARIF. Med en plugin også Nmap, testssl.sh, OpenVAS og BloodHound." },
+      { title: "Skannere", text: "Burp Suite, Nessus, Nuclei, ZAP og alt som skriver SARIF. Med en plugin også Nmap, Qualys, Nikto, Prowler, BloodHound og flere." },
       { title: "Bug bounty", text: "Rapporter fra HackerOne og Bugcrowd kommer inn av seg selv, og rettingen går gjennom samme nye test som alt annet." },
       { title: "AI-agenter", text: "Over MCP eller REST. Hver av dem har sin egen identitet og et token som lar den foreslå, og ikke noe mer." },
       { title: "Andre rapportverktøy", text: "Funn og funnmaler fra SysReptor og Ghostwriter, med bilder." },

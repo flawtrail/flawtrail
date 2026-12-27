@@ -4,6 +4,36 @@ What changes for people who use or run Flawtrail. Versions follow
 [semantic versioning](https://semver.org); until 1.0, a new minor version can
 need something from you, and says so here.
 
+## Unreleased
+
+- **Plugins for Azure DevOps and ServiceNow.** A released finding gets a work item in Azure DevOps, or
+  a ticket in ServiceNow's incident table or any other, with a button or automatically. What
+  happens to the fix in Flawtrail becomes a comment there, and when the ticket is done, Flawtrail
+  asks for a retest. How to set them up:
+  [Azure DevOps](plugins/azure-devops/README.md) and [ServiceNow](plugins/servicenow/README.md).
+- **More scanners reads eight more formats:** Qualys, Rapid7 InsightVM / Nexpose, Acunetix, Invicti /
+  Netsparker, Nikto, Prowler, ScoutSuite and PingCastle. One finding for each problem, with all its
+  targets. Passwords, keys and cookies are left out of the evidence where they can be recognised.
+  How to make each file: [More scanners](plugins/scanners/README.md).
+- **Import a CSV file from any tool.** Choose an example under *Settings → Plugins → More scanners*, check
+  which column is what, and see the findings that come out. After that, files like it are recognised
+  and imported like any other scan. Formats can be shared as a file.
+  [How it works](plugins/scanners/README.md#any-other-csv-file).
+- CSV files in Windows-1252, as Excel often saves them, keep their æ, é and ü when you import them.
+- **A plugin for MITRE ATT&CK.** It suggests techniques for a finding, and you decide. The engagement
+  gets a tab with the tactics that the findings cover, the report an overview and a table of
+  techniques, and there is a layer for the ATT&CK Navigator. AI agents can use it too.
+  The list is all of ATT&CK for Enterprise, version 20.2.
+  [What it does](plugins/attack/README.md).
+- For plugins: a report can show what a plugin stored with a finding or an engagement. `report` in
+  `plugin.json` says which values. Only the people who test the engagement can change those, and a
+  delivered report keeps what it had. A component's template can be a file of its own.
+  [What reports show](docs/PLUGIN-DEVELOPMENT.md#what-reports-show).
+- For plugins: a screen can have its place in Settings, with calls of its own for whoever manages plugins,
+  and an importer can take [formats that people make](docs/PLUGIN-DEVELOPMENT.md#importers).
+- For report components: `data-flow` lets a long one go on over the next page, `finding.href` links to
+  the finding, and lists have `flatMap`.
+
 ## 0.1.0-beta.11
 
 - **New versions of plugins come without a new Flawtrail.** They are on a

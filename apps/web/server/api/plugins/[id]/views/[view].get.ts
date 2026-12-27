@@ -6,11 +6,11 @@ import { activePlugin } from "../../../../utils/plugins/active";
 // can't reach Flawtrail's cookies or API; what it needs it asks the page around
 // it (app/components/plugin/PluginView.vue).
 export default defineEventHandler(async (event) => {
-  await requireUser(event);
+  const user = await requireUser(event);
   const plugin = await activePlugin(param(event));
   const name = param(event, "view");
   const view = plugin?.package.manifest.views.find((v) => v.id === name);
-  if (!plugin || !view) notFound("That screen");
+  if (!plugin || !view || (view.place === "settings" && !can(user, "plugins.manage"))) notFound("That screen");
   const page = plugin.package.views[name]!;
   const sha256 = createHash("sha256").update(viewScript(page)).digest("base64");
   setResponseHeaders(event, { "content-type": "text/html; charset=utf-8", "content-security-policy": viewPolicy(sha256), "cache-control": "no-store", "referrer-policy": "no-referrer" });

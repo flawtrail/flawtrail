@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScanGroup ExportedOn="2026-03-02 09:00">
+  <Scan>
+    <Name><![CDATA[Full Scan]]></Name>
+    <ShortName><![CDATA[Full Scan]]></ShortName>
+    <StartURL><![CDATA[https://shop.kelpie.example/start/]]></StartURL>
+    <StartTime><![CDATA[2026-03-02 08:00]]></StartTime>
+    <Aborted><![CDATA[False]]></Aborted>
+    <ReportItems>
+      <ReportItem id="0" color="red">
+        <Name><![CDATA[SQL injection]]></Name>
+        <ModuleName><![CDATA[/Scripts/PerScheme/Example_Injection.script]]></ModuleName>
+        <Details><![CDATA[URL encoded GET input <b><font color="dark">id</font></b> was set to <b>1'"</b><br/><br/>Error message found: <pre>Syntax error
+  near '"'</pre>]]></Details>
+        <Affects><![CDATA[/product.php]]></Affects>
+        <Parameter><![CDATA[id]]></Parameter>
+        <AOP_SourceFile><![CDATA[]]></AOP_SourceFile>
+        <IsFalsePositive><![CDATA[False]]></IsFalsePositive>
+        <Severity><![CDATA[high]]></Severity>
+        <Type><![CDATA[Validation]]></Type>
+        <Impact><![CDATA[<p>An attacker can read and change the database.</p>]]></Impact>
+        <Description><![CDATA[<p>The application puts input into a query.</p><p>The database runs it.</p>]]></Description>
+        <DetailedInformation><![CDATA[]]></DetailedInformation>
+        <Recommendation><![CDATA[Use parameters. Never build a query from text such as <code>"&lt;id&gt;"</code>.]]></Recommendation>
+        <TechnicalDetails>
+          <Request><![CDATA[GET /product.php?id=1'%22 HTTP/1.1
+Host: shop.kelpie.example
+Cookie: PHPSESSID=0123456789abcdef; theme=dark
+Authorization: Basic YWRhOmh1bnRlcjI=
+]]></Request>
+          <Response><![CDATA[HTTP/1.1 500 Internal Server Error
+Set-Cookie: PHPSESSID=fedcba9876543210; path=/; HttpOnly
+
+Syntax error near '"']]></Response>
+        </TechnicalDetails>
+        <CWEList><CWE id="89"><![CDATA[CWE-89]]></CWE></CWEList>
+        <CVEList/>
+        <CVSS><Descriptor><![CDATA[AV:N/AC:L/Au:N/C:P/I:P/A:N]]></Descriptor><Score><![CDATA[6.4]]></Score></CVSS>
+        <CVSS3><Descriptor><![CDATA[CVSS:3.0/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:N]]></Descriptor><Score><![CDATA[10.0]]></Score></CVSS3>
+        <References><Reference><Database><![CDATA[SQL Injection (OWASP)]]></Database><URL><![CDATA[https://owasp.org/www-community/attacks/SQL_Injection]]></URL></Reference></References>
+      </ReportItem>
+      <ReportItem id="1" color="red">
+        <Name><![CDATA[SQL injection]]></Name>
+        <Details><![CDATA[Cookie input <b>cart</b> was set to <b>1'"</b>]]></Details>
+        <Affects><![CDATA[/cart.php]]></Affects>
+        <Parameter><![CDATA[cart]]></Parameter>
+        <IsFalsePositive><![CDATA[False]]></IsFalsePositive>
+        <Severity><![CDATA[high]]></Severity>
+      </ReportItem>
+      <ReportItem id="2" color="orange">
+        <Name><![CDATA[Vulnerable JavaScript library]]></Name>
+        <Details><![CDATA[Example.js 1.0]]></Details>
+        <Affects><![CDATA[Web Server]]></Affects>
+        <Parameter><![CDATA[]]></Parameter>
+        <IsFalsePositive><![CDATA[False]]></IsFalsePositive>
+        <Severity><![CDATA[medium]]></Severity>
+        <Description><![CDATA[An old library with a known problem. Remove the <script> that loads it.]]></Description>
+        <CVEList><CVE><![CDATA[CVE-2026-10002]]></CVE></CVEList>
+        <CWE><![CDATA[CWE-1395]]></CWE>
+      </ReportItem>
+      <ReportItem id="3" color="green">
+        <Name><![CDATA[Clickjacking: header missing]]></Name>
+        <Affects><![CDATA[Web Server]]></Affects>
+        <IsFalsePositive><![CDATA[True]]></IsFalsePositive>
+        <Severity><![CDATA[low]]></Severity>
+      </ReportItem>
+      <ReportItem id="4" color="blue">
+        <Name><![CDATA[Email addresses]]></Name>
+        <Affects><![CDATA[/contact]]></Affects>
+        <IsFalsePositive><![CDATA[False]]></IsFalsePositive>
+        <Severity><![CDATA[informational]]></Severity>
+      </ReportItem>
+    </ReportItems>
+  </Scan>
+</ScanGroup>

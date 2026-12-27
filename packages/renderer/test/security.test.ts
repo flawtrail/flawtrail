@@ -145,6 +145,7 @@ describe("templates", () => {
     ["string()", `{{ string(${twice}) }}`],
     ["join()", `{{ ${twice}.join("") }}`],
     ["sort()", `{{ [${twice}, ${twice}].sort().length }}`],
+    ["flatMap()", `{{ [0]${".flatMap(a => [a, a])".repeat(40)}.length }}`],
     ["upper()", `{{ upper(${twice}) }}`],
     ["class", `<p :class="${twice}">x</p>`],
     ["style", `<p :style="${twice}">x</p>`],

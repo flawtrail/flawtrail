@@ -16,6 +16,7 @@ import {
   type RemediationStatus,
   type ReportData,
   type ReportFinding,
+  type ReportPluginValues,
   type ReportSectionInput,
   type ScopeKind,
   type Severity,
@@ -65,6 +66,30 @@ function ownerName(s: { owners: { role: string; user: { name: string } }[]; owne
 
 const asDoc = (v: unknown): DocNode | null => (v && typeof v === "object" && (v as DocNode).type === "doc" ? (v as DocNode) : null);
 
+/** What plugins stored for the report, by the finding it is about; "" for the engagement itself. Nothing when the engagement is kept away from plugins. */
+async function pluginValues(prisma: PrismaClient | Prisma.TransactionClient, e: { id: string; pluginsExcluded: boolean; findings: { id: string }[] }): Promise<Map<string, ReportPluginValues>> {
+  const out = new Map<string, ReportPluginValues>();
+  const plugins = e.pluginsExcluded ? [] : await prisma.plugin.findMany({ where: { NOT: { reportKeys: { isEmpty: true } } }, select: { id: true, reportKeys: true } });
+  if (!plugins.length) return out;
+  const rows = await prisma.pluginStore.findMany({
+    where: {
+      AND: [
+        { OR: plugins.map((p) => ({ pluginId: p.id, key: { in: p.reportKeys } })) },
+        { OR: [{ engagementId: e.id }, { findingId: { in: e.findings.map((f) => f.id) } }] },
+        { OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] },
+      ],
+    },
+    orderBy: [{ pluginId: "asc" }, { key: "asc" }],
+    select: { pluginId: true, key: true, value: true, findingId: true },
+  });
+  for (const r of rows) {
+    const about = r.findingId ?? "";
+    if (!out.has(about)) out.set(about, {});
+    (out.get(about)![r.pluginId] ??= {})[r.key] = r.value;
+  }
+  return out;
+}
+
 export async function loadReportSource(prisma: PrismaClient | Prisma.TransactionClient, engagementId: string, opts: LoadReportOptions = {}): Promise<ReportSource | null> {
   const [e, settings] = await Promise.all([
     prisma.engagement.findUnique({
@@ -91,7 +116,7 @@ export async function loadReportSource(prisma: PrismaClient | Prisma.Transaction
   ]);
   if (!e) return null;
 
-  const { fields: defs } = await findingFieldsFor(prisma, e.themeId);
+  const [{ fields: defs }, fromPlugins] = await Promise.all([findingFieldsFor(prisma, e.themeId), pluginValues(prisma, e)]);
   const language = e.language === "nb" ? "nb" : "en";
 
   const orgName = settings?.orgName ?? "";
@@ -130,6 +155,7 @@ export async function loadReportSource(prisma: PrismaClient | Prisma.Transaction
         })),
         status: (f.releasedAt ? f.status : null) as RemediationStatus | null,
         retest: r ? { result: r.result as "passed" | "failed", date: isoDate(r.performedAt), note: r.resultNote ? { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: r.resultNote }] }] } : null, tester: r.tester?.name ?? "" } : null,
+        ...(fromPlugins.has(f.id) && { plugins: fromPlugins.get(f.id) }),
       } satisfies ReportFinding;
     })
     .sort((a, b) => bySeverity(a, b) || a.number - b.number);
@@ -173,6 +199,7 @@ export async function loadReportSource(prisma: PrismaClient | Prisma.Transaction
     findings,
     attackPaths,
     sla: parseSla(settings?.slaDays),
+    ...(fromPlugins.has("") && { plugins: fromPlugins.get("") }),
   };
 
   const final = opts.final ?? false;

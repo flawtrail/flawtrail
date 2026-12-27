@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE SCAN SYSTEM "https://qualysapi.qualys.example/scan-1.dtd">
+<SCAN value="scan/1767225600.10001">
+  <HEADER>
+    <KEY value="USERNAME">nordl_ab</KEY>
+    <KEY value="COMPANY"><![CDATA[Nordlys Energi]]></KEY>
+    <KEY value="DATE">2026-03-02T08:00:00Z</KEY>
+    <KEY value="STATUS">FINISHED</KEY>
+  </HEADER>
+  <IP value="192.0.2.10" name="portal.nordlys.example" status="up">
+    <OS><![CDATA[Linux 5.x]]></OS>
+    <INFOS>
+      <CAT value="Information gathering">
+        <INFO number="82040" severity="1">
+          <TITLE><![CDATA[ICMP Replies Received]]></TITLE>
+          <PCI_FLAG>0</PCI_FLAG>
+          <DIAGNOSIS><![CDATA[The host answers to ICMP.]]></DIAGNOSIS>
+          <RESULT format="table"><![CDATA[ICMP Reply Type	Triggered By
+Echo (type=0 code=0)	Echo Request]]></RESULT>
+        </INFO>
+      </CAT>
+    </INFOS>
+    <SERVICES>
+      <CAT value="TCP/IP">
+        <SERVICE number="82023" severity="1">
+          <TITLE><![CDATA[Open TCP Services List]]></TITLE>
+          <PCI_FLAG>0</PCI_FLAG>
+        </SERVICE>
+      </CAT>
+    </SERVICES>
+    <VULNS>
+      <CAT value="General remote services" port="443" protocol="tcp">
+        <VULN number="910001" cveid="CVE-2016-2183" severity="3" standard-severity="2">
+          <TITLE><![CDATA[Server Accepts Example Birthday Ciphers]]></TITLE>
+          <LAST_UPDATE><![CDATA[2026-01-10T08:00:00Z]]></LAST_UPDATE>
+          <CVSS_BASE source="service">5.0</CVSS_BASE>
+          <CVSS3_BASE>7.5 (AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N)</CVSS3_BASE>
+          <CVSS3_VERSION>3.0</CVSS3_VERSION>
+          <PCI_FLAG>1</PCI_FLAG>
+          <VENDOR_REFERENCE_LIST><VENDOR_REFERENCE><ID><![CDATA[Birthday advisory]]></ID><URL><![CDATA[https://vendor.example/advisories/birthday]]></URL></VENDOR_REFERENCE></VENDOR_REFERENCE_LIST>
+          <CVE_ID_LIST><CVE_ID><ID><![CDATA[CVE-2016-2183]]></ID><URL><![CDATA[http://cve.example/CVE-2016-2183]]></URL></CVE_ID></CVE_ID_LIST>
+          <DIAGNOSIS><![CDATA[The server accepts ciphers with blocks of 64 bits.<P>
+It was asked with each of them:<UL><LI>DES<LI>3DES</UL>]]></DIAGNOSIS>
+          <DIAGNOSIS_COMMENT><![CDATA[Our proxy team knows about it.]]></DIAGNOSIS_COMMENT>
+          <CONSEQUENCE><![CDATA[Someone in between can recover parts of a long session.]]></CONSEQUENCE>
+          <SOLUTION><![CDATA[Turn the ciphers off.<BR>See <A HREF="https://vendor.example/kb?id=7&amp;lang=en" TARGET="_blank">the guide</A>.]]></SOLUTION>
+          <CORRELATION><EXPLOITABILITY><EXPLT_SRC><SRC_NAME><![CDATA[Example Exploit Archive]]></SRC_NAME><EXPLT_LIST><EXPLT><REF><![CDATA[CVE-2016-2183]]></REF><DESC><![CDATA[Proof of concept]]></DESC></EXPLT></EXPLT_LIST></EXPLT_SRC></EXPLOITABILITY></CORRELATION>
+          <RESULT format="table"><![CDATA[CIPHER	KEY-EXCHANGE	GRADE
+DES-CBC3-SHA	RSA	MEDIUM]]></RESULT>
+        </VULN>
+      </CAT>
+      <CAT value="Database" port="1433" protocol="tcp" fqdn="db.nordlys.example">
+        <VULN number="910002" severity="5">
+          <TITLE><![CDATA[Example Database Accepts Default Logins]]></TITLE>
+          <CVSS3_BASE>-</CVSS3_BASE>
+          <PCI_FLAG>1</PCI_FLAG>
+          <DIAGNOSIS><![CDATA[Accounts of the installation still work.]]></DIAGNOSIS>
+          <SOLUTION><![CDATA[Change the passwords.]]></SOLUTION>
+          <RESULT format="table"><![CDATA[User	Password	Database
+sa	Winter-Demo-1	master]]></RESULT>
+        </VULN>
+      </CAT>
+    </VULNS>
+    <PRACTICES>
+      <CAT value="General remote services" port="22" protocol="tcp">
+        <PRACTICE number="910003" severity="4">
+          <TITLE><![CDATA[Example SSH Server Privilege Problem]]></TITLE>
+          <PCI_FLAG>0</PCI_FLAG>
+          <DIAGNOSIS><![CDATA[The version of the server may have this problem.]]></DIAGNOSIS>
+          <RESULT><![CDATA[SSH-2.0-ExampleSSH_7.1]]></RESULT>
+        </PRACTICE>
+      </CAT>
+    </PRACTICES>
+  </IP>
+  <IP value="192.0.2.11" name="No registered hostname" status="up">
+    <VULNS>
+      <CAT value="General remote services" port="8443" protocol="tcp">
+        <VULN number="910001" cveid="CVE-2016-2183" severity="3" standard-severity="2">
+          <TITLE><![CDATA[Server Accepts Example Birthday Ciphers]]></TITLE>
+          <PCI_FLAG>1</PCI_FLAG>
+          <RESULT format="table"><![CDATA[CIPHER	KEY-EXCHANGE	GRADE
+DES-CBC3-SHA	RSA	MEDIUM]]></RESULT>
+        </VULN>
+      </CAT>
+    </VULNS>
+  </IP>
+</SCAN>

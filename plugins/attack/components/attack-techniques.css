@@ -1,0 +1,6 @@
+.technique { width: 36%; }
+.tactic { width: 22%; }
+td .finding { margin: 0 0 1mm; }
+td .finding:last-child { margin-bottom: 0; }
+.none { color: var(--d-muted); }
+.notice { margin: 2mm 0 0; color: var(--d-muted); font-size: 7pt; line-height: 1.4; }

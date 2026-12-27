@@ -1,0 +1,30 @@
+<div data-flow>
+  <template v-for="marked in [report.findings.filter(f => f.status !== 'false_positive' && f.plugins.attack?.techniques)]">
+    <template v-for="all in [marked.flatMap(f => f.plugins.attack.techniques)]">
+      <template v-for="ids in [all.map(t => t.id)]">
+        <div v-if="all.length" class="sk-table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th class="technique">{{ lang === "nb" ? "Teknikk" : "Technique" }}</th>
+                <th class="tactic">{{ lang === "nb" ? "Taktikk" : "Tactic" }}</th>
+                <th>{{ lang === "nb" ? "Funn" : "Findings" }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="t in all.filter((t, i) => ids.indexOf(t.id) === i).sort((a, b) => (a.tactics[0]?.order ?? 99) - (b.tactics[0]?.order ?? 99) || (a.id < b.id ? -1 : 1))">
+                <td><a :href="t.url">{{ t.id }}</a> {{ t.name }}</td>
+                <td>{{ t.tactics.map(x => x.name).join(", ") }}</td>
+                <td>
+                  <p v-for="f in marked.filter(f => f.plugins.attack.techniques.some(x => x.id === t.id))" class="finding"><a :href="f.href">{{ f.ref }}</a> {{ f.title }}</p>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p v-else class="none">{{ lang === "nb" ? "Ingen av funnene har en ATT&CK-teknikk." : "No finding has an ATT&CK technique." }}</p>
+        <p v-if="all.length" class="notice">MITRE ATT&amp;CK. © The MITRE Corporation. This work is reproduced and distributed with the permission of The MITRE Corporation.</p>
+      </template>
+    </template>
+  </template>
+</div>

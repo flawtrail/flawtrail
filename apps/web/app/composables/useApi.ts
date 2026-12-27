@@ -3,6 +3,9 @@ import { toast } from "@flawtrail/ui";
 /** The message an API error carries, for showing to people. */
 export function errorMessage(e: unknown, fallback = "Something went wrong. Try again."): string {
   const err = e as { data?: { statusMessage?: string; message?: string }; statusMessage?: string; message?: string };
+  // The status line only takes plain letters, so names in it lose their æ, é and quotes. The message has all of it.
+  const { message = "", statusMessage } = err?.data ?? {};
+  if (statusMessage && message.replace(/[^\t\x20-\x7e]/g, "") === statusMessage) return message;
   return err?.data?.statusMessage || err?.statusMessage || err?.data?.message || fallback;
 }
 

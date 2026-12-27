@@ -48,7 +48,7 @@ export function imageType(b: Uint8Array): string | null {
 }
 
 /** Whether the plugin has code that runs on the server at all. */
-export const hasBackend = (m: PluginManifest) => [m.events, m.schedules, m.checks, m.hooks, m.importers, m.exporters, m.actions, m.panels, m.widgets, m.tools, m.calls].some((l) => l.length > 0);
+export const hasBackend = (m: PluginManifest) => [m.events, m.schedules, m.checks, m.hooks, m.importers, m.exporters, m.actions, m.panels, m.widgets, m.tools, m.calls, m.settingsCalls].some((l) => l.length > 0);
 
 /** What the file says it needs. Read before the rest, which a newer Flawtrail may write in a way this one doesn't know. */
 const minimum = (json: unknown) => versionSchema.safeParse((json as { manifest?: { minFlawtrail?: unknown } } | null)?.manifest?.minFlawtrail).data;

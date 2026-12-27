@@ -1,0 +1,42 @@
+<?xml version="1.0" ?>
+<!DOCTYPE niktoscans SYSTEM "/var/lib/nikto/docs/nikto.dtd">
+<niktoscans>
+<niktoscan hoststest="0" options="-h www.brinefox.example -id admin:Host-Demo-3 -Format xml -output scan.xml" version="2.5.0" scanstart="Mon Mar  2 08:00:00 2026" scanend="Mon Mar  2 08:10:00 2026" scanelapsed="600 seconds" nxmlversion="1.2">
+<scandetails targetip="192.0.2.30" targethostname="www.brinefox.example" targetport="443" targetbanner="Examplehttpd/1.2" starttime="2026-03-02 08:00:00" sitename="https://www.brinefox.example:443/" siteip="https://192.0.2.30:443/" hostheader="www.brinefox.example" errors="0" checks="6544">
+<ssl ciphers="TLS_AES_256_GCM_SHA384" issuers="/CN=Example CA" info="/CN=www.brinefox.example" />
+<item id="999986" method="GET">
+<description><![CDATA[/: Retrieved x-powered-by header: Example/8.]]></description>
+<uri><![CDATA[/]]></uri>
+<namelink><![CDATA[https://www.brinefox.example:443/]]></namelink>
+<iplink><![CDATA[https://192.0.2.30:443/]]></iplink>
+<references><![CDATA[]]></references>
+</item>
+<item id="999957" method="GET">
+<description><![CDATA[/: The anti-clickjacking X-Frame-Options header is not present.]]></description>
+<uri><![CDATA[/]]></uri>
+<references><![CDATA[https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/X-Frame-Options]]></references>
+</item>
+<item id="999103" method="GET">
+<description><![CDATA[/: The X-Content-Type-Options header is not set. This could allow the user agent to render the content of the site in a different fashion to the MIME type.]]></description>
+<uri><![CDATA[/]]></uri>
+<references><![CDATA[https://scanner.example/missing-content-type-header/]]></references>
+</item>
+<item id="600575" method="HEAD">
+<description><![CDATA[Examplehttpd/1.2 appears to be outdated (current is at least Examplehttpd/1.9).]]></description>
+<uri><![CDATA[/]]></uri>
+<references><![CDATA[]]></references>
+</item>
+<item id="700001" method="GET">
+<description><![CDATA[/manage/: Default account found for 'Example Manager' at (ID 'admin', PW 'Factory-Demo-4'). Example appliance.]]></description>
+<uri><![CDATA[/manage/]]></uri>
+<references><![CDATA[CWE-16]]></references>
+</item>
+<item id="000812" method="GET">
+<description><![CDATA[/old/info.php?x=1: Example info script shows settings of the server. See CVE-2026-10004.]]></description>
+<uri><![CDATA[/old/info.php?x=1]]></uri>
+<references><![CDATA[CVE-2026-10004, https://vendor.example/info]]></references>
+</item>
+<statistics elapsed="600" itemsfound="6" itemstested="6544" endtime="2026-03-02 08:10:00" />
+</scandetails>
+</niktoscan>
+</niktoscans>

@@ -25,7 +25,7 @@ export default defineEventHandler(async (event) => {
   const zipped = isZip(data);
   const text = zipped ? "" : decodeScanText(data);
   const builtIn = isImportTool(toolField) ? toolField : undefined;
-  const plugin = builtIn || engagement.pluginsExcluded ? null : await (toolField ? chosenImporter(toolField) : zipped ? detectArchive(scan.fileName, data).catch(importHttpError) : detectImporter(text));
+  const plugin = builtIn || engagement.pluginsExcluded ? null : await (toolField ? chosenImporter(toolField) : (zipped ? detectArchive(scan.fileName, data) : detectImporter(text, scan)).catch(importHttpError));
   if (toolField && !builtIn && !plugin) throw createError({ statusCode: 400, statusMessage: "Unknown scanner." });
   if (zipped && !plugin?.importer.archive) throw createError({ statusCode: 400, statusMessage: toolField ? "That is a ZIP. Unpack it and choose the scan that is in it." : "Flawtrail doesn't know what is in this ZIP. Unpack it and choose the scan that is in it, or choose the scanner yourself." });
   const outcome = await (plugin ? runPluginImport(plugin, { ...scan, data, event }) : runImport({ ...scan, text, tool: builtIn })).catch(importHttpError);

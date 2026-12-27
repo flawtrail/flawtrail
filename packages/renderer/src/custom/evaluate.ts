@@ -209,11 +209,21 @@ function num(v: unknown, what: string): number {
 
 type Method = (recv: any, args: unknown[], env: EvalEnv) => unknown;
 
-const CALLBACK_METHODS = new Set(["filter", "map", "find", "findIndex", "some", "every", "sort"]);
+const CALLBACK_METHODS = new Set(["filter", "map", "flatMap", "find", "findIndex", "some", "every", "sort"]);
 
 const ARRAY_METHODS: Record<string, Method> = {
   filter: (a: unknown[], [fn], env) => a.filter((x, i) => !!invoke(fn, env, [x, i], "filter()")),
   map: (a: unknown[], [fn], env) => a.map((x, i) => invoke(fn, env, [x, i], "map()")),
+  flatMap: (a: unknown[], [fn], env) => {
+    const out: unknown[] = [];
+    a.forEach((x, i) => {
+      const v = invoke(fn, env, [x, i], "flatMap()");
+      if (!Array.isArray(v)) return void out.push(v);
+      env.budget.step(v.length);
+      for (const y of v) out.push(y);
+    });
+    return out;
+  },
   find: (a: unknown[], [fn], env) => a.find((x, i) => !!invoke(fn, env, [x, i], "find()")),
   findIndex: (a: unknown[], [fn], env) => a.findIndex((x, i) => !!invoke(fn, env, [x, i], "findIndex()")),
   some: (a: unknown[], [fn], env) => a.some((x, i) => !!invoke(fn, env, [x, i], "some()")),

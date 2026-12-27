@@ -83,7 +83,7 @@ export function describePlugin(pkg: { manifest: PluginManifest; readme: string; 
     schedules: m.schedules.map((s) => ({ label: s.label, every: s.every })),
     hooks: m.hooks.map((h) => h.label),
     tools: m.tools.map((t) => ({ key: toolKey(t), name: toolName(m.id, t.id), title: t.title, description: t.description, level: t.level })),
-    adds: [...named("Buttons", m.actions), ...named("Panels", m.panels), ...named("Widgets", m.widgets), ...named("Screens", m.views), ...named("Scan imports", m.importers), ...named("Exports", m.exporters), ...named("Checks", m.checks), ...named("Report components", m.components)],
+    adds: [...named("Buttons", m.actions), ...named("Panels", m.panels), ...named("Widgets", m.widgets), ...named("Screens", m.views), ...named("Scan imports", m.importers), ...named("Exports", m.exporters), ...named("Checks", m.checks), ...named("Report components", m.components), ...named("On findings in reports", m.report)],
     screens: m.views.length > 0,
   };
 }
@@ -182,7 +182,7 @@ export async function installPlugin(file: Omit<PluginFile, "package"> & { packag
   const stopped = missing.length && existing?.enabled ? `Fill in ${missing.join(", ")} to turn it on again.` : "";
 
   const plugin = await prisma.$transaction(async (tx) => {
-    const data = { enabled, stopped, settings, secrets, events: m.events, accountId };
+    const data = { enabled, stopped, settings, secrets, events: m.events, reportKeys: m.report.map((r) => r.key), accountId };
     await tx.plugin.upsert({ where: { id: m.id }, update: data, create: { id: m.id, ...data, hookToken: newHookToken(), installedById: byId } });
     const version = await tx.pluginVersion.upsert({
       where: { pluginId_sha256: { pluginId: m.id, sha256: file.sha256 } },

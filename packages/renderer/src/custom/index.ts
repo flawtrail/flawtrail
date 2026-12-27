@@ -59,6 +59,8 @@ function safeJson(s: string): unknown {
 export function createCustomComponentDef(src: CustomComponentSource, opts: CompileOptions = {}): ComponentDef {
   const compiled = compileCustomTemplate(src.template, opts);
   const meta = { name: src.name, inline: !!src.inline };
+  // Its author says so on the outermost element: kept whole, a long one would be made smaller to fit.
+  const flow = !src.inline && compiled.ok && compiled.program.nodes.some((n) => n.t === "el" && n.attrs.some((a) => a.name === "data-flow"));
   return {
     name: src.name,
     label: src.label,
@@ -66,6 +68,7 @@ export function createCustomComponentDef(src: CustomComponentSource, opts: Compi
     icon: src.icon || "puzzle",
     category: ((src.category as ComponentCategory) || "Custom") as ComponentCategory,
     inline: !!src.inline,
+    flow,
     args: parseComponentArgs(src.args),
     keywords: src.keywords ?? [],
     custom: true,

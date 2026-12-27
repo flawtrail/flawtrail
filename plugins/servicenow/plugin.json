@@ -1,0 +1,106 @@
+{
+  "id": "servicenow",
+  "name": "ServiceNow",
+  "version": "1.0.0",
+  "api": 1,
+  "minFlawtrail": "0.1.0-beta.12",
+  "description": "Makes ServiceNow records for released findings and keeps the two in step. In the incident table, or in any other that you choose.",
+  "publisher": "Flawtrail",
+  "license": "MIT",
+  "source": "https://github.com/flawtrail/flawtrail/tree/main/plugins/servicenow",
+  "icon": "ticket",
+  "category": "tickets",
+  "permissions": ["read:findings", "write:remediation"],
+  "hosts": ["{site}"],
+  "settings": [
+    { "key": "site", "label": "Instance address", "type": "url", "required": true, "placeholder": "https://your-instance.service-now.com", "help": "The address of the instance itself, not of a portal in front of it." },
+    {
+      "key": "signIn",
+      "label": "How to sign in",
+      "type": "select",
+      "options": [
+        { "value": "password", "label": "User name and password" },
+        { "value": "key", "label": "API key" }
+      ],
+      "default": "password"
+    },
+    { "key": "user", "label": "User name", "type": "text", "placeholder": "flawtrail", "help": "Only with a password. An API key belongs to a user already." },
+    { "key": "secret", "label": "Password or API key", "type": "secret", "required": true, "hosts": ["{site}"], "help": "Of an account for Flawtrail alone, with only the roles it needs in the table below." },
+    { "key": "table", "label": "Table", "type": "text", "required": true, "default": "incident", "help": "Its name, not its label: incident, sn_vul_vulnerable_item, or one of your own. Another table can need other states and fields below." },
+    { "key": "group", "label": "Assignment group", "type": "text", "placeholder": "Security Operations", "help": "The name of the group that gets the tickets. Leave it empty to let ServiceNow's own rules decide." },
+    {
+      "key": "severity",
+      "label": "Impact and urgency",
+      "type": "textarea",
+      "default": "critical = 1, 1\nhigh = 1, 2\nmedium = 2, 2\nlow = 2, 3\ninfo = 3, 3",
+      "help": "For each severity in Flawtrail, the impact and then the urgency: 1 is high, 2 medium and 3 low. ServiceNow works out the priority from the two. Empty: ServiceNow chooses."
+    },
+    { "key": "fields", "label": "Other fields", "type": "textarea", "placeholder": "category = software", "help": "One on each line, for what your ServiceNow wants filled in. Use the name of the field and the stored value, not the labels. For a person or another record, that is its sys_id." },
+    { "key": "state", "label": "Field for the state", "type": "text", "required": true, "default": "state" },
+    { "key": "progress", "label": "States that mean in progress", "type": "text", "default": "2", "help": "As numbers or as people see them, with commas between them. 2 is In Progress for an incident." },
+    { "key": "done", "label": "States that mean done", "type": "text", "default": "6, 7", "help": "As numbers or as people see them, with commas between them. 6 is Resolved and 7 is Closed for an incident." },
+    { "key": "notes", "label": "Field for comments", "type": "text", "required": true, "default": "work_notes", "help": "work_notes is for those who fix it. What is in comments can also be read by whoever reported the ticket." },
+    { "key": "mark", "label": "Field for Flawtrail's mark", "type": "text", "required": true, "default": "correlation_id", "help": "A text field with room for 50 characters. Flawtrail finds its ticket again by what it writes there, so a finding never gets two." },
+    { "key": "longest", "label": "Room in the description", "type": "number", "default": 4000, "min": 500, "max": 60000, "help": "In characters. ServiceNow keeps 4,000, unless somebody gave the field more." },
+    {
+      "key": "content",
+      "label": "What a ticket says",
+      "type": "select",
+      "options": [
+        { "value": "short", "label": "Title, severity, targets and a link" },
+        { "value": "full", "label": "The full write-up as well" }
+      ],
+      "default": "short",
+      "help": "The write-up says how to exploit the hole. Choose the full text only when everyone who can read the table may know that."
+    },
+    { "key": "onRelease", "label": "Create a ticket when a finding is released", "type": "boolean", "default": false, "help": "Without this, people press “Create ServiceNow ticket” on the finding." },
+    { "key": "retest", "label": "Ask for a retest when the ticket is done", "type": "boolean", "default": true, "help": "Flawtrail looks at the tickets every 15 minutes, or hears it at once through a business rule." },
+    { "key": "hookSecret", "label": "Secret for incoming calls", "type": "secret", "hosts": [], "help": "Only for the business rule. The same long, random text as there. Use letters and digits. Without a business rule, Flawtrail looks every 15 minutes." }
+  ],
+  "events": ["released_finding", "changed_remediation", "requested_retest", "retest_passed", "retest_failed", "accepted_risk", "risk_acceptance_expired", "marked_false_positive"],
+  "schedules": [{ "id": "follow", "label": "Look at the tickets of open findings", "every": "15m" }],
+  "hooks": [{ "id": "changed", "label": "Business rule in ServiceNow", "help": "Where the business rule sends the sys_id of a ticket that changed. The plugin's README has the script." }],
+  "actions": [
+    {
+      "id": "createTicket",
+      "label": "Create ServiceNow ticket",
+      "icon": "ticket",
+      "places": ["finding"],
+      "who": "remediate",
+      "confirm": "This sends the finding's title, severity, CVSS, targets and a link to ServiceNow, and the write-up if an administrator chose that. Everyone who can read the table there can read the ticket."
+    },
+    { "id": "test", "label": "Try the connection to ServiceNow", "icon": "plug", "places": ["palette"], "who": "edit" }
+  ],
+  "tools": [
+    {
+      "id": "find_ticket",
+      "title": "Look up the ServiceNow ticket",
+      "description": "Says which record in ServiceNow follows a finding and where it stands: its name and address, its status, whether the work is to do, in progress or done, and who has it. Use it before you say that nobody works on a finding, and before you ask for a ticket. A ticket that is done doesn't mean that the hole is gone; only a retest shows that. When there is no ticket to look at, \"why\" says so.",
+      "level": "read",
+      "input": [{ "key": "finding", "label": "Finding", "type": "finding", "description": "Whose ticket to look up." }]
+    },
+    {
+      "id": "create_ticket",
+      "title": "Create a ServiceNow ticket",
+      "description": "Makes a record in ServiceNow for a released finding and saves it on the finding. Use it when a finding has to be fixed and has no ticket yet. The ticket is written from the finding, so there is nothing to fill in: title, severity, targets and a link, and the write-up if an administrator chose that. A finding gets one ticket.",
+      "level": "ask",
+      "button": "Create ticket",
+      "who": "remediate",
+      "input": [{ "key": "finding", "label": "Finding", "type": "finding", "description": "What the ticket is for." }]
+    },
+    {
+      "id": "comment",
+      "title": "Comment on the ServiceNow ticket",
+      "description": "Writes on the ServiceNow ticket of a finding, for the people who fix it: where the cause is, what a fix has to cover, a question. A link to the finding is added. Flawtrail already writes there automatically when the status changes and when a retest is asked for, passes or fails, so don't repeat that.",
+      "level": "ask",
+      "button": "Send to ServiceNow",
+      "who": "remediate",
+      "input": [
+        { "key": "finding", "label": "Finding", "type": "finding", "description": "Whose ticket to write on." },
+        { "key": "text", "label": "Comment", "type": "text", "long": true, "max": 5000, "description": "What to write, as Markdown. Leave out passwords, tokens and anything about other findings." }
+      ]
+    }
+  ],
+  "panels": [{ "id": "ticket", "title": "ServiceNow", "icon": "ticket", "place": "finding", "audience": "everyone" }],
+  "widgets": [{ "id": "tickets", "title": "ServiceNow tickets", "about": "Open findings without a ticket, and those whose ticket is done.", "icon": "ticket", "audience": "everyone" }]
+}

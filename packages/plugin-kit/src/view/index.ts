@@ -40,7 +40,7 @@ export interface FlawtrailView {
    * Resolves when it closes, with whether it was decided. Only right after a click.
    */
   review(o: { tool: string; input?: Record<string, unknown> } | { request: string }): Promise<boolean>;
-  /** Tells the page around it that something changed, so that the number in the menu is asked for again. */
+  /** Tells the page around it that something changed, so that the number in the menu is asked for again, and in Settings the formats for importing. */
   changed(): void;
   /** Only right after a click. */
   copy(text: string): Promise<void>;

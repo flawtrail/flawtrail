@@ -46,9 +46,11 @@ describe("what a demo does", () => {
   });
 
   it.each(DEMO_PLUGINS)("the plugin %s comes with Flawtrail and reaches nothing outside", (id) => {
-    const manifest = JSON.parse(readFileSync(join(import.meta.dirname, `../../../plugins/${id}/plugin.json`), "utf8")) as { id: string; permissions?: string[]; hosts?: unknown; settings?: { type: string }[] };
+    const manifest = JSON.parse(readFileSync(join(import.meta.dirname, `../../../plugins/${id}/plugin.json`), "utf8")) as { id: string; permissions?: string[]; hosts?: unknown; settings?: { type: string }[]; views?: { place: string }[] };
     expect(manifest).toMatchObject({ id, publisher: "Flawtrail" });
     expect(manifest.hosts).toBeUndefined();
+    // Nothing that visitors could set up for each other: the demo lets them use screens.
+    expect((manifest.views ?? []).filter((v) => v.place === "settings")).toEqual([]);
     // No secret of ours, and nothing it can change.
     expect((manifest.settings ?? []).filter((s) => s.type === "secret")).toEqual([]);
     expect((manifest.permissions ?? []).filter((p) => !p.startsWith("read:"))).toEqual([]);

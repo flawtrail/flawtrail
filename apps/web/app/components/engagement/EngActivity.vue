@@ -36,7 +36,7 @@ function detail(i: FeedItem): string {
   if (i.action === "changed_engagement_status" && typeof m.to === "string") return `to ${engagementStatusMeta(m.to).label.toLowerCase()}`;
   if (i.action === "imported_scan" && typeof m.created === "number") return `(${plural(m.created, "new result")})`;
   if (i.action === "imported_findings" && typeof m.created === "number") return `(${plural(m.created, "draft")})`;
-  if (["used_plugin", "asked_plugin", "refused_plugin"].includes(i.action) && typeof m.used === "string") return `(${m.name}: ${m.used})`;
+  if (["used_plugin", "asked_plugin", "refused_plugin", "changed_plugin_report"].includes(i.action) && typeof m.used === "string") return `(${m.name}: ${m.used})`;
   if (i.action === "updated_checklist" && typeof m.ref === "string" && typeof m.status === "string") return `(${m.ref} ${CHECK_LABEL[m.status] ?? m.status})`;
   return "";
 }

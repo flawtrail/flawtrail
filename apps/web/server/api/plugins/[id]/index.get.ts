@@ -19,6 +19,8 @@ export default defineEventHandler(async (event) => {
     waiting: laterVersion(row, available),
     about: pkg ? describePlugin(pkg, p.version!.sha256, storedImages(p.id, p.versionId!, pkg.images)) : null,
     fields: pkg?.manifest.settings ?? [],
+    /** Its pages of its own in Settings. */
+    screens: (pkg?.manifest.views ?? []).filter((v) => v.place === "settings").map(({ id, title, about }) => ({ id, title, about: about ?? "" })),
     settings: p.settings as Record<string, string | number | boolean | null>,
     /** The end of each secret that is set. */
     secrets: Object.fromEntries((pkg?.manifest.settings ?? []).filter((s) => isSecret(s) && secrets[s.key]).map((s) => [s.key, maskSecret(secrets[s.key])])),

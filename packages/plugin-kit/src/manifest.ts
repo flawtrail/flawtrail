@@ -19,6 +19,8 @@ export const CORE_TOOL_WORDS: ReadonlySet<string> = new Set(["add", "create", "g
 const line = (max: number) => z.string().trim().min(1).max(max);
 const id = z.string().regex(/^[a-z][a-zA-Z0-9]{0,39}$/, "Start with a small letter; then only letters and digits (createTicket).");
 const icon = z.string().regex(/^[a-z][a-z0-9-]{0,39}$/, "Use the name of a Lucide icon, like ticket or shield-check.");
+/** Characters of one value for reports, as JSON. A report takes the values of all its findings along. */
+export const REPORT_VALUE_MAX = 16 * 1024;
 export const versionSchema = z.string().regex(/^(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})(-[0-9A-Za-z.-]{1,40})?$/, "Use a version like 1.4.0.");
 const link = z.url({ protocol: /^https$/, error: "Use an address that starts with https://." }).max(300);
 
@@ -83,6 +85,8 @@ export const manifestSchema = z
           detect: z.strictObject({ root: z.array(line(80)).max(10).default([]), contains: z.array(line(200)).max(10).default([]) }).default({ root: [], contains: [] }),
           /** The export can be a ZIP with several files. The handler gets their names and reads them one at a time. */
           archive: z.boolean().optional(),
+          /** People make formats of their own in the plugin's screen. It stores each under this word, a colon and an id (formats.ts), and they are offered in place of the importer itself. */
+          formats: id.optional(),
         }),
       )
       .max(20)
@@ -130,7 +134,8 @@ export const manifestSchema = z
           id,
           title: line(60),
           icon: icon.default("blocks"),
-          place: z.enum(["sidebar", "engagement", "finding"]),
+          /** settings: a page behind the plugin's own page in Settings, for whoever manages plugins. */
+          place: z.enum(["sidebar", "engagement", "finding", "settings"]),
           /** What it shows, in one sentence, under its title. For a screen in the menu. */
           about: line(160).optional(),
           audience,
@@ -144,8 +149,12 @@ export const manifestSchema = z
     tools: z.array(toolSchema).max(30).default([]),
     /** What its own screens may call. */
     calls: z.array(id).max(40).default([]),
+    /** What only its screens in Settings may call. */
+    settingsCalls: z.array(id).max(40).default([]),
     /** Report components, as Flawtrail's own component editor saves them. The name starts with the plugin's id. */
     components: z.array(z.looseObject({ name: z.string().max(41), label: line(80), template: z.string().max(64 * 1024) })).max(20).default([]),
+    /** What it stores with a finding or an engagement for reports to show: the key in its storage, and what people call it. */
+    report: z.array(z.strictObject({ key: id, label: line(60) })).max(5).default([]),
   })
   .superRefine((m, ctx) => {
     const say = (path: PropertyKey[], message: string) => ctx.addIssue({ code: "custom", path, message });
@@ -155,12 +164,23 @@ export const manifestSchema = z
       const seen = new Set<string>();
       m[key].forEach((x, i) => (seen.has(x.id) ? say([key, i, "id"], `"${x.id}" is used twice.`) : seen.add(x.id)));
     }
+    if (new Set(m.report.map((r) => r.key)).size !== m.report.length) say(["report"], "Two values for reports have the same key.");
     const settings = new Map(m.settings.map((s) => [s.key, s]));
     if (settings.size !== m.settings.length) say(["settings"], "Two settings have the same key.");
 
     m.views.forEach((v, i) => {
       if (v.count && v.place !== "sidebar") say(["views", i, "count"], "Only a screen in the menu shows a number.");
       else if (v.count && !m.calls.includes(v.count)) say(["views", i, "count"], `"${v.count}" isn't in calls.`);
+    });
+
+    if (m.settingsCalls.length && !m.views.some((v) => v.place === "settings")) say(["settingsCalls"], 'Only a screen with the place "settings" can use these.');
+    m.settingsCalls.forEach((c, i) => {
+      if (m.calls.includes(c)) say(["settingsCalls", i], `"${c}" is in calls too, so every screen could use it.`);
+    });
+    m.importers.forEach((x, i) => {
+      if (!x.formats) return;
+      if (x.archive) say(["importers", i, "formats"], "An importer that takes a ZIP can't have formats of people's own.");
+      if (m.importers.some((o, k) => k < i && o.formats === x.formats)) say(["importers", i, "formats"], `"${x.formats}" is used twice.`);
     });
 
     const checkHost = (h: string, path: PropertyKey[]) => {

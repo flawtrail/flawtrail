@@ -1,0 +1,78 @@
+[
+   {
+      "end_time" : "2026-03-02 08:10:00",
+      "host" : "www.brinefox.example",
+      "ip" : "192.0.2.30",
+      "port" : "443",
+      "server_banner" : "Examplehttpd/1.2",
+      "start_time" : "2026-03-02 08:00:00",
+      "vulnerabilities" : [
+         {
+            "id" : "013587",
+            "method" : "GET",
+            "msg" : "Suggested security header missing: content-security-policy.",
+            "references" : "https://developer.mozilla.org/en-US/docs/Web/HTTP/CSP",
+            "url" : "/"
+         },
+         {
+            "id" : "013587",
+            "method" : "GET",
+            "msg" : "Suggested security header missing: strict-transport-security.",
+            "references" : "",
+            "url" : "/"
+         },
+         {
+            "id" : "999961",
+            "method" : "GET",
+            "msg" : "Cookie shop_session created without the httponly flag.",
+            "references" : "",
+            "url" : "/cart"
+         },
+         {
+            "id" : "999990",
+            "method" : "OPTIONS",
+            "msg" : "Allowed HTTP Methods: GET, HEAD, OPTIONS.",
+            "references" : "",
+            "url" : "/"
+         },
+         {
+            "id" : "750500",
+            "method" : "GET",
+            "msg" : "/files/: Directory indexing found.",
+            "references" : "",
+            "url" : "/files/"
+         },
+         {
+            "id" : "001811",
+            "method" : "GET",
+            "msg" : "/backup/: This might be interesting.",
+            "references" : "",
+            "url" : "/backup/"
+         },
+         {
+            "id" : "002754",
+            "method" : "GET",
+            "msg" : "/test/: This might be interesting.",
+            "references" : "",
+            "url" : "/test/"
+         }
+      ]
+   },
+   {
+      "end_time" : "2026-03-02 08:20:00",
+      "host" : "api.brinefox.example",
+      "ip" : "192.0.2.31",
+      "port" : "8443",
+      "server_banner" : "",
+      "start_time" : "2026-03-02 08:10:00",
+      "vulnerabilities" : [
+         {
+            "id" : "013587",
+            "method" : "GET",
+            "msg" : "Suggested security header missing: x-content-type-options.",
+            "references" : "",
+            "url" : "/"
+         }
+      ]
+   }
+]

@@ -1,9 +1,10 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 import type { H3Event } from "h3";
 import { AWAY_KEPT_DAYS, AWAY_KIND_KEYS, AWAY_MAX, AWAY_NAME_MAX, NARRATIVE_KEYS, awayProblem, docToMarkdown, findingRef, isPlannerRole, isSeverity, isTesterRole, joinAway, markdownToDoc, type DocNode, type Severity } from "@flawtrail/core";
 import { ImportError, issueFingerprint, issuesToImport } from "@flawtrail/core/imports";
 import { OutboundError, queuePluginSchedules, requestOutbound, type Engagement, type Finding, type Prisma } from "@flawtrail/db";
-import { hostAllowed, isPluginMethod, isSecret, inboxInput, missingPermissions, refusedAt, secretHosts, triageInput, type AwayRecord, type EngagementDetail, type EngagementSummary, type EvidenceItem, type FindingDetail, type FindingSummary, type InboxReport, type PersonRecord, type PluginMethod, type SystemRecord, type TeamMember, type ToolInput, type ToolLevel, type ToolRequest } from "@flawtrail/plugin-kit";
+import { formatKeys, formatProblem, hostAllowed, isPluginMethod, isSecret, inboxInput, MAX_FORMATS, missingPermissions, readFormat, refusedAt, REPORT_VALUE_MAX, secretHosts, triageInput, type AwayRecord, type EngagementDetail, type EngagementSummary, type EvidenceItem, type FindingDetail, type FindingSummary, type InboxReport, type PersonRecord, type PluginMethod, type SystemRecord, type TeamMember, type ToolInput, type ToolLevel, type ToolRequest } from "@flawtrail/plugin-kit";
 import { z } from "zod";
 import type { EngagementAccess, FindingAccess } from "../access";
 import type { SessionUser } from "../auth";
@@ -171,6 +172,39 @@ const toStore = z.tuple([storageKey, z.json(), z.object({ finding: id.optional()
 async function storing(s: CallScope, value: unknown, o: { finding?: string; engagement?: string; ttl?: number } | null | undefined) {
   if (JSON.stringify(value).length > MAX_VALUE) throw new Refusal("limit", "A stored value can be at most 64 kB.");
   return { at: await place(s, o), data: { value: value as Prisma.InputJsonValue, expiresAt: o?.ttl ? new Date(Date.now() + o.ttl * 1000) : null } };
+}
+type StorageScope = z.infer<typeof storageScope>;
+/**
+ * What reports show takes more than being able to open the finding or the
+ * engagement: only whoever may write there changes it, and the audit log tells
+ * of it. So it does of formats for importing. Null for everything else a plugin
+ * stores.
+ */
+async function forReport(s: CallScope, key: string, value: unknown, o: StorageScope): Promise<{ changed: () => Promise<void> } | null> {
+  const shown = s.plugin.package.manifest.report.find((r) => r.key === key);
+  if (!shown) return forImports(s, key, value, o);
+  if (!o?.finding && !o?.engagement) throw new Refusal("invalid", `Reports show "${key}", so store it with a finding or an engagement.`);
+  if (JSON.stringify(value).length > REPORT_VALUE_MAX) throw new Refusal("limit", `What reports show can be at most ${REPORT_VALUE_MAX / 1024} kB.`);
+  const f = o.finding ? (await findingOf(s, o.finding)).finding : null;
+  const { engagement } = await writable(s, f?.engagementId ?? o.engagement!);
+  if (f && s.person?.kind === "agent") await agentFinding(s.person, f.id);
+  const about = f ? ({ entityType: "finding", entityId: f.id, findingId: f.id, systemId: f.systemId } as const) : ({ entityType: "engagement", entityId: engagement.id } as const);
+  return { changed: () => record(s, { action: "changed_plugin_report", ...about, engagementId: engagement.id, metadata: { name: s.plugin.package.manifest.name, used: shown.label, ...(f && { number: f.number, title: f.title }) } }) };
+}
+/** A format that people made decides how everybody's files are read: whoever manages plugins changes it, and the audit log tells of it. */
+async function forImports(s: CallScope, key: string, value: unknown, o: StorageScope): Promise<{ changed: () => Promise<void> } | null> {
+  const start = formatKeys(s.plugin.package.manifest).find((k) => key.startsWith(k));
+  if (!start) return null;
+  if (o?.finding || o?.engagement) throw new Refusal("invalid", "A format is for everyone, so store it without a finding or an engagement.");
+  if (s.person && !can(s.person, "plugins.manage")) throw new Refusal("forbidden", "Only people who manage plugins can change this.");
+  const problem = value === null ? "" : formatProblem(key, value);
+  if (problem) throw new Refusal("invalid", problem);
+  const pluginId = s.plugin.id;
+  const before = await prisma.pluginStore.findUnique({ where: { pluginId_scope_key: { pluginId, scope: "", key } }, select: { value: true } });
+  if (value !== null && !before && (await prisma.pluginStore.count({ where: { pluginId, scope: "", key: { startsWith: start } } })) >= MAX_FORMATS) throw new Refusal("limit", `A plugin can have ${MAX_FORMATS} formats.`);
+  const format = readFormat(key, value ?? before?.value)?.label ?? key.slice(start.length);
+  const change = value === null ? "removed" : before ? "changed" : "added";
+  return { changed: () => record(s, { action: "changed_plugin_format", entityType: "plugin", entityId: pluginId, metadata: { name: s.plugin.package.manifest.name, format, change } }) };
 }
 async function roomToStore(pluginId: string) {
   if ((await prisma.pluginStore.count({ where: { pluginId } })) >= MAX_VALUES) throw new Refusal("limit", `A plugin can store ${MAX_VALUES} values.`);
@@ -547,37 +581,53 @@ const CALLS: Record<PluginMethod, { input: z.ZodType; work: (s: CallScope, args:
   }),
   "storage.set": call(toStore, async (s, [key, value, o]) => {
     const { at, data } = await storing(s, value, o);
+    const report = await forReport(s, key, value, o);
     const pluginId = s.plugin.id;
     const where = { pluginId_scope_key: { pluginId, scope: at.scope, key } };
+    const before = await prisma.pluginStore.findUnique({ where, select: { value: true } });
     // Reading something that isn't there gives null too.
-    if (value === null) return void (await prisma.pluginStore.deleteMany({ where: { pluginId, scope: at.scope, key } }));
-    if (!(await prisma.pluginStore.findUnique({ where, select: { id: true } }))) await roomToStore(pluginId);
-    await prisma.pluginStore.upsert({ where, update: data, create: { pluginId, key, ...at, ...data } });
+    if (value === null) await prisma.pluginStore.deleteMany({ where: { pluginId, scope: at.scope, key } });
+    else {
+      if (!before) await roomToStore(pluginId);
+      await prisma.pluginStore.upsert({ where, update: data, create: { pluginId, key, ...at, ...data } });
+    }
+    if (report && !isDeepStrictEqual(before?.value ?? null, value)) await report.changed();
     return null;
   }),
   "storage.add": call(toStore, async (s, [key, value, o]) => {
     if (value === null) throw new Refusal("invalid", "Null can't be stored.");
     const { at, data } = await storing(s, value, o);
+    const report = await forReport(s, key, value, o);
     const pluginId = s.plugin.id;
     await prisma.pluginStore.deleteMany({ where: { pluginId, scope: at.scope, key, expiresAt: { lte: new Date() } } });
     await roomToStore(pluginId);
     // The database lets one of them through, however many try at once.
-    return (await prisma.pluginStore.createMany({ data: { pluginId, key, ...at, ...data }, skipDuplicates: true })).count === 1;
+    const added = (await prisma.pluginStore.createMany({ data: { pluginId, key, ...at, ...data }, skipDuplicates: true })).count === 1;
+    if (added) await report?.changed();
+    return added;
   }),
   "storage.delete": call(z.tuple([storageKey, storageScope]), async (s, [key, at]) => {
     const { scope } = await place(s, at);
-    await prisma.pluginStore.deleteMany({ where: { pluginId: s.plugin.id, scope, key } });
+    const report = await forReport(s, key, null, at);
+    const { count } = await prisma.pluginStore.deleteMany({ where: { pluginId: s.plugin.id, scope, key } });
+    if (count) await report?.changed();
     return null;
   }),
   "storage.list": call(z.tuple([z.string().max(200).nullish(), storageScope]), async (s, [prefix, at]) => {
     const { scope } = await place(s, at);
-    // Somebody gets what is about the findings and engagements they can open, and nothing that is about neither.
-    const theirs: Prisma.PluginStoreWhereInput = s.person && !scope ? { OR: [{ finding: { is: await readable(s) } }, { engagement: { is: await engagementScope(s.person) } }] } : {};
+    // Somebody gets what is about the findings and engagements they can open, and of what is about neither only the formats for importing.
+    const formats = formatKeys(s.plugin.package.manifest).map((start) => ({ scope: "", key: { startsWith: start } }));
+    const theirs: Prisma.PluginStoreWhereInput = s.person && !scope ? { OR: [{ finding: { is: await readable(s) } }, { engagement: { is: await engagementScope(s.person) } }, ...formats] } : {};
     const rows = await prisma.pluginStore.findMany({ where: { AND: [{ pluginId: s.plugin.id, scope: scope || undefined, key: { startsWith: prefix ?? "" } }, theirs, alive(), { OR: [{ findingId: null }, { finding: { engagement: NOT_EXCLUDED } }] }, { OR: [{ engagementId: null }, { engagement: NOT_EXCLUDED }] }] }, orderBy: { id: "desc" }, take: 5000 });
     return rows.map((r) => ({ key: r.key, value: r.value, finding: r.findingId, engagement: r.engagementId }));
   }),
 
   "secrets.has": call(z.tuple([z.string().max(40)]), async (s, [key]) => !!s.plugin.secrets[key]),
+  "secrets.matches": call(z.tuple([z.string().max(40), z.string().max(MAX_RESPONSE)]), async (s, [key, given]) => {
+    // Of the same length, whatever was given.
+    const digest = (text: string) => createHash("sha256").update(text).digest();
+    return timingSafeEqual(digest(secretOf(s, key, "secret")), digest(given));
+  }),
   "secrets.sign": call(z.tuple([z.string().max(40), z.string().max(MAX_RESPONSE)]), async (s, [key, message]) => createHmac("sha256", secretOf(s, key, "secret")).update(message).digest("hex")),
   "secrets.verify": call(z.tuple([z.string().max(40), z.string().max(MAX_RESPONSE), z.string().max(200)]), async (s, [key, message, given]) => {
     const expected = createHmac("sha256", secretOf(s, key, "secret")).update(message).digest();
@@ -646,7 +696,7 @@ export async function answerCall(s: CallScope, method: string, args: string): Pr
     const missing = missingPermissions(method, s.plugin.package.manifest.permissions);
     if (missing.length) throw new Refusal("forbidden", `The plugin doesn't have the permission ${missing.join(" and ")}.`);
     const given: unknown = JSON.parse(args);
-    const refused = refusedAt(s.level, method, given);
+    const refused = refusedAt(s.level, method, given, s.plugin.package.manifest.report.map((r) => r.key));
     if (refused) throw new Refusal("forbidden", refused);
     const { input, work } = CALLS[method];
     return JSON.stringify({ value: (await work(s, input.parse(given) as never)) ?? null });

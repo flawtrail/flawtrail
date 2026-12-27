@@ -1,0 +1,9 @@
+.tactic { width: 26%; }
+td .cell { display: flex; align-items: baseline; gap: 2mm; margin: 0 0 1mm; }
+td .cell:last-child { margin-bottom: 0; }
+.n { flex: none; min-width: 6mm; padding: 0.3mm 1.2mm; color: var(--d-text); background: color-mix(in srgb, var(--d-primary) 10%, var(--d-bg)); border-radius: 0.8mm; font-weight: 600; font-variant-numeric: tabular-nums; text-align: center; }
+.two { background: color-mix(in srgb, var(--d-primary) 20%, var(--d-bg)); }
+.some { background: color-mix(in srgb, var(--d-primary) 30%, var(--d-bg)); }
+.many { background: color-mix(in srgb, var(--d-primary) 42%, var(--d-bg)); }
+.none { color: var(--d-muted); }
+.notice { margin: 2mm 0 0; color: var(--d-muted); font-size: 7pt; line-height: 1.4; }

@@ -23,6 +23,7 @@ my-plugin/
   plugin.json        what it is, what it asks for, where it appears
   src/server.ts      the backend
   views/<id>.html    a screen of its own, with <id>.ts and <id>.css beside it
+  components/<name>.html  the template of a report component, with <name>.css beside it
   test/              tests, run with vitest
   icon.svg           its own icon, if you like
   README.md          administrators read this before they install it
@@ -263,11 +264,12 @@ Every id in the code also has to be in `plugin.json`, and the other way round.
 | `panels: [{ id, title, place, audience }]` | `panels.<id>` | `{ findingId, engagementId }` | `{ blocks, actions }`, or `null` to stay away |
 | `widgets: [{ id, title, about, icon, column, audience, standard }]` | `widgets.<id>` | `{}` | `{ blocks, actions, href }`, or `null` when there is nothing now |
 | `checks: [{ id, label, at }]` | `checks.<id>` | `{ engagementId, findingId }` | `[{ message, tone, href }]` |
-| `importers: [{ id, label, accepts, extensions, detect, archive }]` | `importers.<id>` | `{ fileName, text, files, includeInformational }` | `{ issues, attackPaths, skipped, warnings }` |
+| `importers: [{ id, label, accepts, extensions, detect, archive, formats }]` | `importers.<id>` | `{ fileName, text, files, includeInformational, format }` | `{ issues, attackPaths, skipped, warnings }` |
 | `exporters: [{ id, label, description }]` | `exporters.<id>` | `{ engagementId }` | `{ fileName, files }` |
 | `hooks: [{ id, label, help, methods }]` | `hooks.<id>` | `{ method, query, headers, body }` | `{ status, type, body }` |
 | `tools: [{ id, title, description, level, input }]` | `tools.<id>` | the fields it takes | any JSON |
 | `calls: ["search"]` | `calls.<id>` | `{ input, findingId, engagementId }` | any JSON |
+| `settingsCalls: ["save"]` | `calls.<id>` | the same, only from a [screen in Settings](#a-screen-in-settings) | any JSON |
 
 The exact shapes are types in `packages/plugin-kit/src/api.ts` and
 `results.ts`. Flawtrail checks every answer against them, so a wrong one fails
@@ -484,6 +486,37 @@ for (const { name } of files) {
 
 A ZIP can be 25 MB, a file in it 150 MB unpacked and all of them together 300 MB.
 
+**Tables.** `csvRows(text, separator)` reads a CSV file row by row, with quotes and line breaks in
+cells. `csvHeader(text, columns)` finds the line with these names in the first 20, and the
+separator. The text you get is right for files in UTF-8, UTF-16 and, for tables, the
+Windows-1252 that Excel writes. In a screen, `decodeText(bytes)` does the same with a file that
+somebody chose.
+
+**Formats that people make.** Nobody can write an importer for every tool. With `formats`, people
+describe a file themselves in a screen of your plugin, and Flawtrail offers each description as a
+format of its own (needs Flawtrail 0.1.0-beta.12):
+
+```json
+"importers": [{ "id": "csv", "label": "CSV", "accepts": "A CSV file", "extensions": [".csv"], "formats": "format" }],
+"views": [{ "id": "formats", "title": "Formats", "place": "settings" }],
+"settingsCalls": ["save"]
+```
+
+```ts
+await flawtrail.storage.set("format:our-tool", { label: "Our tool", columns: ["Title", "Risk"], off: false, ...rest });
+```
+
+- The key is your word, a colon and an id. Flawtrail reads `label`, `columns` and `off`. Everything
+  else in the value is yours.
+- A file with all of the `columns`, in any order, is recognised. When two formats fit, the one that
+  knows more of the columns is used. If that doesn't settle it, people read which ones fit and choose.
+- Your handler gets the id as `format`, and reads the rest from the storage.
+- The importer itself isn't in the list of scanners, only the formats that are on.
+- Only people who may manage plugins can change these values, and every change is in the audit log.
+  Everybody who starts a run can read them. A plugin can have 200.
+
+[More scanners](../plugins/scanners) does all of this, with a preview in the screen.
+
 **Attack paths.** `attackPaths` proposes how the issues work together:
 `{ title, severity, outcome, steps: [{ title, text, issue: { rule, group } }] }`.
 `issue` points at one of the issues you return. They wait under Attack paths of
@@ -519,7 +552,8 @@ can't stop anyone, and when it fails nobody is held up.
 A hook gets an address with a random part, shown under the plugin's settings.
 Anyone who knows it can call it, so check a signature when the other side has
 one: `await flawtrail.secrets.verify("hookSecret", body, signature)` compares an
-HMAC-SHA256 in hex.
+HMAC-SHA256 in hex. Some systems send the secret itself in a header instead:
+`await flawtrail.secrets.matches("hookSecret", given)` says whether it is the right one.
 
 ### What `flawtrail` offers
 
@@ -536,7 +570,7 @@ HMAC-SHA256 in hex.
 | `flawtrail.schedules.start(id)` | Running one of your own schedules now, for a "Fetch now" button. Flawtrail starts it as always, at most once a minute. Called sooner, it runs once more when that minute is over |
 | `flawtrail.inbox.add / list` | Findings nobody has placed yet, and what became of them (below) |
 | `flawtrail.storage.get / set / add / delete / list` | Remembering things. `add` stores only when nothing is there and says whether it did: use it for what may happen once |
-| `flawtrail.secrets.has / sign / verify` | Using a secret without seeing it |
+| `flawtrail.secrets.has / matches / sign / verify` | Using a secret without seeing it |
 | `flawtrail.fetch(url, options)` | Web requests |
 | `flawtrail.xml`, `flawtrail.sha256`, `flawtrail.sleep`, `flawtrail.log` | Tools |
 | `flawtrail.settings`, `flawtrail.person`, `flawtrail.organisation`, `flawtrail.url(path)` | Where it runs. `person.canPlan` says whether they can make engagements |
@@ -630,7 +664,8 @@ reach it. Put data about an engagement there, never in a value for everyone.
 `storage.list(prefix, { finding: id })` has what is stored with one record.
 Without a record it reads across all of them. Events, schedules and incoming
 calls get everything; a run that a person started gets only what is stored with
-the findings and engagements they can open.
+the findings and engagements they can open, and the formats of your importers.
+Reports can show what is stored there too: see [What reports show](#what-reports-show).
 
 **Bringing a discussion along.** A comment that somebody wrote in another system keeps their
 name and the time:
@@ -650,7 +685,8 @@ Errors from these calls have a `code`: `forbidden`, `not_found`, `invalid`,
 
 For what panels can't show. `views/<id>.html` is the page's content,
 `<id>.ts` its script and `<id>.css` its style. `place` is `sidebar`,
-`engagement` (a tab) or `finding` (beside the finding). The first two are pages:
+`engagement` (a tab), `finding` (beside the finding) or
+[`settings`](#a-screen-in-settings). All but the one on a finding are pages:
 their content is in the same column as on Flawtrail's own pages, up to 1,920
 pixels wide on a large screen, so leave the width and the sides of `body` alone.
 
@@ -674,7 +710,7 @@ flawtrail.open("/findings");                       // or an https address, which
 await flawtrail.assign({ engagement: id });        // right after a click: Flawtrail's window for its team and dates
 await flawtrail.timeAway();                        // right after a click: Flawtrail's window for their own time away
 await flawtrail.review({ tool: "comment", input });  // right after a click: read, change and send (Tools for AI agents)
-flawtrail.changed();                               // the number in the menu is asked for again
+flawtrail.changed();                               // the number in the menu is asked for again, and the formats for importing
 await flawtrail.copy(text);                        // right after a click
 await flawtrail.download("list.csv", text);        // right after a click
 ```
@@ -698,9 +734,23 @@ put images in as `data:` addresses. Everything it needs comes from
 `flawtrail.call`. Set text with `textContent`, not `innerHTML`: a finding can
 hold anything.
 
+People can give a screen a file: `<input type="file">` and dropping one on it
+both work. Your script reads it in their browser, and only what you put in a
+call leaves it.
+
 The frame can't send forms either, so `submit` never fires. Listen for `click`
 on the button: inside a `<form>`, Enter in a field clicks it too. Call
 `preventDefault()` there.
+
+### A screen in Settings
+
+For what an administrator sets up and that the [settings](#settings) in `plugin.json` have no field for,
+such as a list. With `"place": "settings"` it is a page behind the plugin's own page in Settings, and only
+people who may manage plugins can open it (needs Flawtrail 0.1.0-beta.12).
+
+Put what it calls in `settingsCalls` and not in `calls`. Everybody who can open one of your screens
+could use a call from `calls`, and Flawtrail checks for the others that whoever asks may manage plugins.
+In the code both are under `calls`. `engagementId` and `findingId` are always `null` there.
 
 ## Report components
 
@@ -709,6 +759,64 @@ names start with the plugin's id (`my-plugin-matrix`). They can't be edited
 while the plugin is installed, and they stay when it is removed, so reports
 that use them keep working. The template language is in
 [THEME-CODE.md](THEME-CODE.md).
+
+A template is easier to write in a file: `components/my-plugin-matrix.html`,
+with its CSS in `components/my-plugin-matrix.css`. The build puts them in the
+component with that name, so `plugin.json` only has the rest:
+
+```json
+"components": [{ "name": "my-plugin-matrix", "label": "Matrix", "description": "What was found where.", "icon": "table", "args": [] }]
+```
+
+A component stays in one piece, and one that is taller than a page is made
+smaller. For one that can get long, put `data-flow` on the outermost element, and
+a table in `<div class="sk-table-wrap">`: it breaks between the rows and repeats
+its head. The table also gets the look of the report's theme (Flawtrail
+0.1.0-beta.12).
+
+### What reports show
+
+A component sees the report's data, not your plugin: none of your code runs when
+a report is made. For something your plugin knows, say in `plugin.json` which
+values in its storage are for reports (needs Flawtrail 0.1.0-beta.12):
+
+```json
+"report": [{ "key": "techniques", "label": "Techniques" }],
+"minFlawtrail": "0.1.0-beta.12"
+```
+
+Then store them with a finding or an engagement as usual:
+
+```ts
+await flawtrail.storage.set("techniques", [{ id: "T1190", name: "Exploit Public-Facing Application" }], { finding });
+```
+
+In a component they are under your plugin's id, on the finding or on the report:
+
+```html
+<tr v-for="f in report.findings.filter(f => f.plugins.attack?.techniques)">
+  <td><a :href="f.href">{{ f.ref }}</a></td>
+  <td>{{ f.plugins.attack.techniques.map(t => t.name).join(", ") }}</td>
+</tr>
+<p>{{ report.plugins["my-plugin"]?.summary }}</p>
+```
+
+- `plugins` is always there, but your part of it only when something is stored.
+  Use `?.`, and say something when there is nothing to show.
+- Store everything the report needs, such as names beside ids. A template can't
+  look anything up.
+- **Whoever can open the report can read these values.** Never put anything
+  internal in them.
+- Only people who may write in the engagement can change them, whoever may open
+  your screen. For an agent, the finding has to be one it submitted or one in
+  triage, and not checked yet. It takes a tool with the level `write`. Nobody
+  changes them in a closed engagement. `finding.canEdit` tells you whether to
+  show your buttons.
+- Every change is in the audit log with the value's `label`.
+- One value has room for 16 kB as JSON. A plugin can have five of them.
+- A delivered report keeps the values it was delivered with. The next version
+  gets the ones of that day. Without the plugin, or in an engagement that is kept
+  away from plugins, the next version has none.
 
 ## Tests
 

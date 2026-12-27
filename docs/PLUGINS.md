@@ -18,6 +18,8 @@ on how to set it up.
 | Plugin | What it does | Contacts |
 |---|---|---|
 | [Jira](../plugins/jira/README.md) | Creates tickets for released findings and keeps the two in step | Your Jira |
+| [Azure DevOps](../plugins/azure-devops/README.md) | The same with work items, in Azure DevOps Services or on your own server | Your Azure DevOps |
+| [ServiceNow](../plugins/servicenow/README.md) | The same with incidents, vulnerable items or records in a table of your own | Your ServiceNow |
 | [GitHub Issues](../plugins/github-issues/README.md) | The same with GitHub issues. Refuses public repositories unless you allow them | GitHub.com or your own server |
 | [GitHub](../plugins/github/README.md) | Links findings to source code and to the pull request that fixes them | GitHub.com or your own server; it gets nothing about findings |
 | [Slack](../plugins/slack/README.md) | Posts releases, retests and deadlines in a channel | Slack |
@@ -26,7 +28,8 @@ on how to set it up.
 | [Bugcrowd](../plugins/bugcrowd/README.md) | The same for submissions on Bugcrowd | Bugcrowd |
 | [Bug bounty](../plugins/bounty/README.md) | For hunters: follows your own reports on HackerOne and Bugcrowd, and helps you and your agents hand in the next one | HackerOne, Bugcrowd |
 | [CVE lookup](../plugins/cve-lookup/README.md) | Severity, likelihood of attacks and known attacks for the CVEs in a finding | NVD, FIRST, CISA; they get only the CVE numbers |
-| [More scanners](../plugins/scanners/README.md) | Imports Nmap, testssl.sh and OpenVAS / Greenbone | Nothing |
+| [MITRE ATT&CK](../plugins/attack/README.md) | Techniques on findings, and what a test covers: on the engagement, in the report and in the ATT&CK Navigator | Nothing |
+| [More scanners](../plugins/scanners/README.md) | Imports Nmap, testssl.sh, OpenVAS / Greenbone, Qualys, InsightVM / Nexpose, Acunetix, Invicti / Netsparker, Nikto, Prowler, ScoutSuite and PingCastle, and [any CSV file](../plugins/scanners/README.md#any-other-csv-file) that you describe | Nothing |
 | [BloodHound](../plugins/bloodhound/README.md) | Turns BloodHound data into findings and attack paths | Nothing |
 | [Planning](../plugins/planner/README.md) | Who tests what and when, with a warning when somebody is booked twice, and a button to assign testers | Nothing |
 | [Markdown export](../plugins/markdown-export/README.md) | Downloads an engagement as Markdown files | Nothing |

@@ -9,7 +9,7 @@ export const SCOPE_REFERENCE: { name: string; type: string; description: string 
   { name: "fields", type: "{ [key]: string }", description: "Custom fields, formatted for display." },
   { name: "fieldValues", type: "{ [key]: value }", description: "Custom fields, raw values." },
   { name: "theme", type: "{ company, primary, accent, heading, text, muted, surface, border, palette, info, success, warning, danger, severity }", description: "Colours from the report theme (hex strings); severity holds one colour per rating. Prefer the CSS variables var(--d-primary), var(--d-sev-high) etc. in your CSS." },
-  { name: "report", type: "{ engagement, team, systems, scope, sla, findings, attackPaths }", description: "The engagement's data. findings: [{ ref, number, title, severity, cvssScore, cvssVector, cwe, owasp, system, affected, status, retest, fields }] — classification and status only, no write-ups. fields holds what the report theme asks for on each finding, by key. engagement: { code, title, type, startDate, endDate, vendor, lead }. systems: [{ key, name, criticality, owner }]. scope: [{ kind, value, notes, inScope, system }]. attackPaths: [{ title, severity, outcome, steps: [{ title, text, ref, severity }] }], with the finding behind each step. sla: days to fix by severity." },
+  { name: "report", type: "{ engagement, team, systems, scope, sla, findings, attackPaths, plugins }", description: "The engagement's data. findings: [{ ref, number, title, href, severity, cvssScore, cvssVector, cwe, owasp, system, affected, status, retest, fields, plugins }] — classification and status only, no write-ups. href links to the finding in the report. fields holds what the report theme asks for on each finding, by key. plugins, on the report and on each finding, holds what plugins stored for reports: plugins.attack?.techniques, and plugins[\"other-plugin\"]?.key when the id has a dash. engagement: { code, title, type, startDate, endDate, vendor, lead }. systems: [{ key, name, criticality, owner }]. scope: [{ kind, value, notes, inScope, system }]. attackPaths: [{ title, severity, outcome, steps: [{ title, text, ref, severity }] }], with the finding behind each step. sla: days to fix by severity." },
   { name: "today", type: "string", description: "Render time (ISO)." },
   { name: "lang", type: '"en" | "nb"', description: "Report language." },
 ];
@@ -23,6 +23,7 @@ export const TEMPLATE_REFERENCE = {
     { syntax: 'v-show="expr"', description: "Adds display:none when false" },
     { syntax: 'v-text="expr"', description: "Element text content" },
     { syntax: "<template v-if / v-for>", description: "Group without a wrapper element" },
+    { syntax: "<div data-flow>", description: "On the outermost element: may break across pages. Without it the component stays in one piece. A table breaks between its rows inside <div class=\"sk-table-wrap\">" },
     { syntax: '<metric label="Revenue" :value="props.total" />', description: "Other components as tags; static and :bound attributes become their props" },
   ],
   helpers: [

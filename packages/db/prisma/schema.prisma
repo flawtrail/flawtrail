@@ -1516,6 +1516,8 @@ model Plugin {
   secrets       Json             @default("{}")
   /// The events it listens to, from its manifest.
   events        String[]
+  /// The keys in its store that reports show, from its manifest.
+  reportKeys    String[]         @default([])
   /// The name its own work is recorded under.
   accountId     String           @unique
   account       User             @relation(fields: [accountId], references: [id], onDelete: Restrict)

@@ -74,6 +74,8 @@ function phrase(a: ActivityItem): string {
       return m.wasInternal ? "shared an internal comment with the owners and fixers" : m.visibility === "shared" ? "commented, shared with the owners and fixers" : "commented";
     case "used_plugin":
       return m.used ? `used “${m.used}” from ${m.name}${m.askedBy ? `, as ${m.askedBy} asked` : ""}` : "used a plugin";
+    case "changed_plugin_report":
+      return `changed “${m.used}” from ${m.name}`;
     case "asked_plugin":
       return `asked to use “${m.used}” from ${m.name}`;
     case "refused_plugin":

@@ -43,7 +43,7 @@ usePage({
         </div>
         <div>
           <h3 class="site-h3">Plugins</h3>
-          <p class="mt-1.5 text-body text-ink-2">Jira, GitHub, Slack and Teams, HackerOne, Bugcrowd, BloodHound and more. Each one says what it wants to read, and gets nothing you haven't allowed.</p>
+          <p class="mt-1.5 text-body text-ink-2">Jira, Azure DevOps, ServiceNow, GitHub, Slack and Teams, HackerOne, Bugcrowd, BloodHound, MITRE ATT&CK and more. Each one says what it wants to read, and gets nothing you haven't allowed.</p>
           <p class="mt-3"><NuxtLink to="/plugins" class="site-link text-body">See the plugins</NuxtLink></p>
         </div>
         <div>

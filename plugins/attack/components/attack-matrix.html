@@ -1,0 +1,37 @@
+<div data-flow>
+  <template v-for="all in [report.findings.filter(f => f.status !== 'false_positive').flatMap(f => f.plugins.attack?.techniques ?? [])]">
+    <template v-for="ids in [all.map(t => t.id)]">
+      <template v-for="techniques in [all.filter((t, i) => ids.indexOf(t.id) === i).sort((a, b) => a.id < b.id ? -1 : 1)]">
+        <template v-for="tactics in [techniques.flatMap(t => t.tactics)]">
+          <div v-if="all.length" class="sk-table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th class="tactic">{{ lang === "nb" ? "Taktikk" : "Tactic" }}</th>
+                  <th>{{ lang === "nb" ? "Teknikker" : "Techniques" }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="tactic in tactics.filter((x, i) => tactics.findIndex(y => y.id === x.id) === i).sort((a, b) => a.order - b.order)">
+                  <td>{{ tactic.name }}</td>
+                  <td>
+                    <template v-for="t in techniques.filter(t => t.tactics.some(x => x.id === tactic.id))">
+                      <p v-for="n in [count(ids, id => id === t.id)]" class="cell">
+                        <span class="n" :class="n > 4 ? 'many' : n > 2 ? 'some' : n > 1 ? 'two' : ''">{{ n }}</span> <span>{{ t.id }} {{ t.name }}</span>
+                      </p>
+                    </template>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p v-else class="none">{{ lang === "nb" ? "Ingen av funnene har en ATT&CK-teknikk." : "No finding has an ATT&CK technique." }}</p>
+          <p v-if="all.length" class="notice">
+            {{ lang === "nb" ? "Tallet er hvor mange funn som ligger bak en teknikk. Sterkere farge betyr flere." : "The number is how many findings are behind a technique. A stronger colour means more." }}
+            MITRE ATT&amp;CK. © The MITRE Corporation. This work is reproduced and distributed with the permission of The MITRE Corporation.
+          </p>
+        </template>
+      </template>
+    </template>
+  </template>
+</div>

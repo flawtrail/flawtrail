@@ -1,0 +1,101 @@
+/* The page scrolls inside the frame, so the end needs some air. */
+body { padding-bottom: 24px; }
+main, #content { display: grid; gap: 16px; }
+main > *, #content > *, .stack > *, .form > * { min-width: 0; }
+h2, p { margin: 0; }
+/* Buttons open it. */
+#file { position: absolute; width: 1px; height: 1px; min-height: 0; overflow: hidden; clip-path: inset(50%); }
+small { display: block; }
+input + small, select + small { margin-top: 5px; }
+.card { background: var(--sk-panel); border: 1px solid var(--sk-line); border-radius: 10px; }
+.problem { padding: 9px 12px; color: var(--sk-warning); background: var(--sk-warning-soft); border-radius: 8px; }
+.tip { padding: 9px 12px; color: var(--sk-info); background: var(--sk-info-soft); border-radius: 8px; }
+button.small { min-height: 28px; padding: 0 10px; font-size: 12.5px; }
+button.danger { color: var(--sk-danger); }
+
+/* A box or circle with its text. */
+.tick { display: flex; align-items: baseline; gap: 8px; margin: 0; font-weight: 400; cursor: pointer; overflow-wrap: anywhere; }
+.tick input { flex: none; margin: 0; width: 15px; height: 15px; accent-color: var(--sk-accent); transform: translateY(2px); }
+.tick:has(:disabled) { cursor: default; }
+
+/* The list. */
+.list { margin: 0; padding: 0; list-style: none; }
+.list > li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; padding: 13px 16px; border-bottom: 1px solid var(--sk-line); }
+.list > li:last-child { border-bottom: 0; }
+.list > li > div:first-child { flex: 1 1 280px; min-width: 0; }
+.list b { font-weight: 560; overflow-wrap: anywhere; }
+.list p { color: var(--sk-muted); font-size: 13px; overflow-wrap: anywhere; }
+.list .off > div:first-child { opacity: 0.6; }
+.list .tick { margin-right: 8px; }
+.sure { flex-basis: 100%; justify-content: flex-end; color: var(--sk-muted); }
+.drop { display: grid; justify-items: center; gap: 10px; padding: 32px 20px; border: 1px dashed var(--sk-line-strong); border-radius: 10px; text-align: center; }
+.drop .muted { max-width: 60ch; text-wrap: balance; }
+.dropping .drop, .dropping .preview { border-color: var(--sk-accent); background: var(--sk-accent-soft); }
+.steps { display: grid; gap: 6px; max-width: 70ch; margin: 0 auto; padding-left: 20px; color: var(--sk-muted); }
+
+/* The form, with what comes out of the example beside it. */
+.editor { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 400px); align-items: start; gap: 16px; }
+.form { display: grid; gap: 16px; }
+.form .card, .preview { padding: 16px; }
+.form .card > .stack { gap: 12px; }
+.form h2, .preview h2 { margin-bottom: 4px; }
+.form .card > p.muted { margin-bottom: 14px; font-size: 13px; }
+.file { overflow-wrap: anywhere; }
+.line { display: grid; gap: 4px; margin: 0; font-weight: 400; }
+.field { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 4px 16px; }
+.field + .field, details .field { padding-top: 12px; border-top: 1px solid var(--sk-line); }
+details .field { margin-top: 12px; }
+.field > div:first-child { padding-top: 7px; }
+.field b { font-weight: 500; }
+.field > div:last-child { display: grid; align-content: start; gap: 6px; }
+.sample { overflow-wrap: anywhere; }
+.form details { padding-top: 12px; border-top: 1px solid var(--sk-line); }
+summary { cursor: pointer; }
+.form summary { color: var(--sk-muted); }
+[role="radiogroup"] { display: grid; gap: 8px; }
+.form td { vertical-align: middle; overflow-wrap: anywhere; }
+.form td:last-child, .form th:last-child { width: 55%; padding-right: 0; }
+.form td:first-child, .form th:first-child { padding-left: 0; }
+.values { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px 16px; }
+.rule { display: grid; gap: 12px; padding: 12px; background: var(--sk-sunken); border-radius: 8px; }
+.rule select { flex: 1 1 130px; width: auto; min-width: 0; }
+.own input { flex: 1; width: auto; min-width: 0; }
+
+/* What comes out. */
+.preview { position: sticky; top: 8px; display: grid; gap: 10px; max-height: calc(100vh - 90px); overflow: auto; }
+.note { color: var(--sk-warning); font-size: 13px; }
+.found { border-top: 1px solid var(--sk-line); }
+.found details { padding: 9px 0; border-bottom: 1px solid var(--sk-line); }
+.found summary { display: grid; grid-template-columns: 1fr; gap: 3px; list-style: none; }
+.found summary::-webkit-details-marker { display: none; }
+.found .title { font-weight: 540; overflow-wrap: anywhere; }
+.found small { overflow-wrap: anywhere; }
+.found dl { display: grid; gap: 2px; margin: 10px 0 4px; }
+.found dt { color: var(--sk-muted); font-size: 12px; }
+.found dd { margin: 0 0 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.severity { justify-self: start; padding: 1px 8px; border-radius: 6px; font-size: 12px; font-weight: 600; }
+.critical { color: var(--sk-sev-critical-ink); background: var(--sk-sev-critical-soft); }
+.high { color: var(--sk-sev-high-ink); background: var(--sk-sev-high-soft); }
+.medium { color: var(--sk-sev-medium-ink); background: var(--sk-sev-medium-soft); }
+.low { color: var(--sk-sev-low-ink); background: var(--sk-sev-low-soft); }
+.severity.info { color: var(--sk-sev-info-ink); background: var(--sk-sev-info-soft); }
+
+/* Always in sight: what comes out, or what is missing, and the way to save it. */
+/* One pixel lower than the edge: the height of the frame can be a fraction, and the form would show under it. */
+.end { position: sticky; bottom: -1px; display: flex; align-items: center; justify-content: flex-end; gap: 8px 16px; margin: 0 -8px; padding: 10px 8px 11px; background: var(--sk-bg); border-top: 1px solid var(--sk-line); }
+.end p { min-width: 0; color: var(--sk-muted); }
+.end button { flex: none; }
+.end p.error { color: var(--sk-danger); }
+
+@media (max-width: 860px) {
+  .editor { grid-template-columns: minmax(0, 1fr); }
+  .preview { position: static; max-height: none; }
+}
+@media (max-width: 560px) {
+  body { font-size: 14.5px; }
+  .field { grid-template-columns: minmax(0, 1fr); }
+  .field > div:first-child { padding-top: 0; }
+  .tick { min-height: 28px; align-items: center; }
+  .tick input { transform: none; }
+  .end { justify-content: space-between; }
+}

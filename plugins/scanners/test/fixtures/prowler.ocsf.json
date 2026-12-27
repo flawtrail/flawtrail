@@ -1,0 +1,744 @@
+[
+    {
+        "message": "S3 Bucket nordlys-backup is public.",
+        "metadata": {
+            "event_code": "s3_bucket_example_public_access",
+            "product": {
+                "name": "Prowler",
+                "uid": "prowler",
+                "vendor_name": "Prowler",
+                "version": "5.12.0"
+            },
+            "profiles": [
+                "cloud",
+                "datetime"
+            ],
+            "tenant_uid": "",
+            "version": "1.5.0"
+        },
+        "severity_id": 4,
+        "severity": "Critical",
+        "status": "New",
+        "status_code": "FAIL",
+        "status_detail": "S3 Bucket nordlys-backup is public.",
+        "status_id": 1,
+        "unmapped": {
+            "related_url": "https://docs.cloud.example/related",
+            "categories": [
+                "encryption"
+            ],
+            "depends_on": [],
+            "related_to": [],
+            "additional_urls": [
+                "https://docs.cloud.example/more"
+            ],
+            "notes": "",
+            "compliance": {
+                "CIS-5.0": [
+                    "2.1.1"
+                ]
+            }
+        },
+        "activity_name": "Create",
+        "activity_id": 1,
+        "finding_info": {
+            "analytic": {
+                "category": "Infrastructure",
+                "name": "s3_bucket_example_public_access"
+            },
+            "created_time": 1772438400,
+            "desc": "**Buckets** are checked for `public access`.",
+            "title": "S3 bucket is not public",
+            "types": [],
+            "uid": "prowler-aws-s3_bucket_example_public_access-123456789012-eu-north-1-nordlys-backup"
+        },
+        "resources": [
+            {
+                "cloud_partition": "aws",
+                "region": "eu-north-1",
+                "data": {
+                    "details": "",
+                    "metadata": {
+                        "name": "nordlys-backup",
+                        "environment": {
+                            "DB_PASSWORD": "Prod-Demo-5",
+                            "API": "AKIAIOSFODNN7EXAMPLE"
+                        }
+                    }
+                },
+                "group": {
+                    "name": "s3"
+                },
+                "labels": [
+                    "owner:ada"
+                ],
+                "name": "nordlys-backup",
+                "type": "AwsS3Bucket",
+                "uid": "arn:aws:s3:::nordlys-backup"
+            }
+        ],
+        "category_name": "Findings",
+        "cloud": {
+            "account": {
+                "name": "nordlys-prod",
+                "type": "AWS Account",
+                "type_id": 10,
+                "uid": "123456789012",
+                "labels": []
+            },
+            "org": {
+                "name": "",
+                "uid": ""
+            },
+            "provider": "aws",
+            "region": "eu-north-1"
+        },
+        "remediation": {
+            "desc": "Turn on **Block Public Access** for the account.",
+            "references": [
+                "https://docs.cloud.example/fix"
+            ]
+        },
+        "risk_details": "Anyone on the internet can read the files.",
+        "time": 1772438400,
+        "time_dt": "2026-03-02T08:00:00",
+        "type_uid": 200401,
+        "type_name": "Detection Finding: Create"
+    },
+    {
+        "message": "S3 Bucket nordlys-web is public.",
+        "metadata": {
+            "event_code": "s3_bucket_example_public_access",
+            "product": {
+                "name": "Prowler",
+                "uid": "prowler",
+                "vendor_name": "Prowler",
+                "version": "5.12.0"
+            },
+            "profiles": [
+                "cloud",
+                "datetime"
+            ],
+            "tenant_uid": "",
+            "version": "1.5.0"
+        },
+        "severity_id": 4,
+        "severity": "Critical",
+        "status": "New",
+        "status_code": "FAIL",
+        "status_detail": "S3 Bucket nordlys-web is public.",
+        "status_id": 1,
+        "unmapped": {
+            "related_url": "https://docs.cloud.example/related",
+            "categories": [
+                "encryption"
+            ],
+            "depends_on": [],
+            "related_to": [],
+            "additional_urls": [
+                "https://docs.cloud.example/more"
+            ],
+            "notes": "",
+            "compliance": {
+                "CIS-5.0": [
+                    "2.1.1"
+                ]
+            }
+        },
+        "activity_name": "Create",
+        "activity_id": 1,
+        "finding_info": {
+            "analytic": {
+                "category": "Infrastructure",
+                "name": "s3_bucket_example_public_access"
+            },
+            "created_time": 1772438400,
+            "desc": "**Buckets** are checked for `public access`.",
+            "title": "S3 bucket is not public",
+            "types": [],
+            "uid": "prowler-aws-s3_bucket_example_public_access-123456789012-eu-north-1-nordlys-web"
+        },
+        "resources": [
+            {
+                "cloud_partition": "aws",
+                "region": "eu-north-1",
+                "data": {
+                    "details": "",
+                    "metadata": {
+                        "name": "nordlys-web",
+                        "environment": {
+                            "DB_PASSWORD": "Prod-Demo-5",
+                            "API": "AKIAIOSFODNN7EXAMPLE"
+                        }
+                    }
+                },
+                "group": {
+                    "name": "s3"
+                },
+                "labels": [
+                    "owner:ada"
+                ],
+                "name": "nordlys-web",
+                "type": "AwsS3Bucket",
+                "uid": "arn:aws:s3:::nordlys-web"
+            }
+        ],
+        "category_name": "Findings",
+        "cloud": {
+            "account": {
+                "name": "nordlys-prod",
+                "type": "AWS Account",
+                "type_id": 10,
+                "uid": "123456789012",
+                "labels": []
+            },
+            "org": {
+                "name": "",
+                "uid": ""
+            },
+            "provider": "aws",
+            "region": "eu-north-1"
+        },
+        "remediation": {
+            "desc": "Turn on **Block Public Access** for the account.",
+            "references": [
+                "https://docs.cloud.example/fix"
+            ]
+        },
+        "risk_details": "Anyone on the internet can read the files.",
+        "time": 1772438400,
+        "time_dt": "2026-03-02T08:00:00",
+        "type_uid": 200401,
+        "type_name": "Detection Finding: Create"
+    },
+    {
+        "message": "S3 Bucket nordlys-logs is not public.",
+        "metadata": {
+            "event_code": "s3_bucket_example_public_access",
+            "product": {
+                "name": "Prowler",
+                "uid": "prowler",
+                "vendor_name": "Prowler",
+                "version": "5.12.0"
+            },
+            "profiles": [
+                "cloud",
+                "datetime"
+            ],
+            "tenant_uid": "",
+            "version": "1.5.0"
+        },
+        "severity_id": 4,
+        "severity": "Critical",
+        "status": "New",
+        "status_code": "PASS",
+        "status_detail": "S3 Bucket nordlys-logs is not public.",
+        "status_id": 1,
+        "unmapped": {
+            "related_url": "https://docs.cloud.example/related",
+            "categories": [
+                "encryption"
+            ],
+            "depends_on": [],
+            "related_to": [],
+            "additional_urls": [
+                "https://docs.cloud.example/more"
+            ],
+            "notes": "",
+            "compliance": {
+                "CIS-5.0": [
+                    "2.1.1"
+                ]
+            }
+        },
+        "activity_name": "Create",
+        "activity_id": 1,
+        "finding_info": {
+            "analytic": {
+                "category": "Infrastructure",
+                "name": "s3_bucket_example_public_access"
+            },
+            "created_time": 1772438400,
+            "desc": "**Buckets** are checked for `public access`.",
+            "title": "S3 bucket is not public",
+            "types": [],
+            "uid": "prowler-aws-s3_bucket_example_public_access-123456789012-eu-north-1-nordlys-logs"
+        },
+        "resources": [
+            {
+                "cloud_partition": "aws",
+                "region": "eu-north-1",
+                "data": {
+                    "details": "",
+                    "metadata": {
+                        "name": "nordlys-logs",
+                        "environment": {
+                            "DB_PASSWORD": "Prod-Demo-5",
+                            "API": "AKIAIOSFODNN7EXAMPLE"
+                        }
+                    }
+                },
+                "group": {
+                    "name": "s3"
+                },
+                "labels": [
+                    "owner:ada"
+                ],
+                "name": "nordlys-logs",
+                "type": "AwsS3Bucket",
+                "uid": "arn:aws:s3:::nordlys-logs"
+            }
+        ],
+        "category_name": "Findings",
+        "cloud": {
+            "account": {
+                "name": "nordlys-prod",
+                "type": "AWS Account",
+                "type_id": 10,
+                "uid": "123456789012",
+                "labels": []
+            },
+            "org": {
+                "name": "",
+                "uid": ""
+            },
+            "provider": "aws",
+            "region": "eu-north-1"
+        },
+        "remediation": {
+            "desc": "Turn on **Block Public Access** for the account.",
+            "references": [
+                "https://docs.cloud.example/fix"
+            ]
+        },
+        "risk_details": "Anyone on the internet can read the files.",
+        "time": 1772438400,
+        "time_dt": "2026-03-02T08:00:00",
+        "type_uid": 200401,
+        "type_name": "Detection Finding: Create"
+    },
+    {
+        "message": "Password policy is too short.",
+        "metadata": {
+            "event_code": "iam_example_password_policy",
+            "product": {
+                "name": "Prowler",
+                "uid": "prowler",
+                "vendor_name": "Prowler",
+                "version": "5.12.0"
+            },
+            "profiles": [
+                "cloud",
+                "datetime"
+            ],
+            "tenant_uid": "",
+            "version": "1.5.0"
+        },
+        "severity_id": 4,
+        "severity": "Medium",
+        "status": "New",
+        "status_code": "FAIL",
+        "status_detail": "Password policy is too short.",
+        "status_id": 1,
+        "unmapped": {
+            "related_url": "https://docs.cloud.example/related",
+            "categories": [
+                "encryption"
+            ],
+            "depends_on": [],
+            "related_to": [],
+            "additional_urls": [
+                "https://docs.cloud.example/more"
+            ],
+            "notes": "",
+            "compliance": {
+                "CIS-5.0": [
+                    "2.1.1"
+                ]
+            }
+        },
+        "activity_name": "Create",
+        "activity_id": 1,
+        "finding_info": {
+            "analytic": {
+                "category": "Infrastructure",
+                "name": "iam_example_password_policy"
+            },
+            "created_time": 1772438400,
+            "desc": "The policy decides how long passwords are.",
+            "title": "IAM password policy requires 14 characters",
+            "types": [],
+            "uid": "prowler-aws-iam_example_password_policy-123456789012-us-east-1-password_policy"
+        },
+        "resources": [
+            {
+                "cloud_partition": "aws",
+                "region": "us-east-1",
+                "data": {
+                    "details": "",
+                    "metadata": {
+                        "name": "password_policy",
+                        "environment": {
+                            "DB_PASSWORD": "Prod-Demo-5",
+                            "API": "AKIAIOSFODNN7EXAMPLE"
+                        }
+                    }
+                },
+                "group": {
+                    "name": "s3"
+                },
+                "labels": [
+                    "owner:ada"
+                ],
+                "name": "password_policy",
+                "type": "AwsS3Bucket",
+                "uid": "password_policy"
+            }
+        ],
+        "category_name": "Findings",
+        "cloud": {
+            "account": {
+                "name": "nordlys-prod",
+                "type": "AWS Account",
+                "type_id": 10,
+                "uid": "123456789012",
+                "labels": []
+            },
+            "org": {
+                "name": "",
+                "uid": ""
+            },
+            "provider": "aws",
+            "region": "us-east-1"
+        },
+        "remediation": {
+            "desc": "Raise the length.",
+            "references": [
+                "https://docs.cloud.example/fix"
+            ]
+        },
+        "risk_details": "",
+        "time": 1772438400,
+        "time_dt": "2026-03-02T08:00:00",
+        "type_uid": 200401,
+        "type_name": "Detection Finding: Create"
+    },
+    {
+        "message": "Instance i-0a1b has it off { \"x\": \"}\" }.",
+        "metadata": {
+            "event_code": "ec2_example_metadata",
+            "product": {
+                "name": "Prowler",
+                "uid": "prowler",
+                "vendor_name": "Prowler",
+                "version": "5.12.0"
+            },
+            "profiles": [
+                "cloud",
+                "datetime"
+            ],
+            "tenant_uid": "",
+            "version": "1.5.0"
+        },
+        "severity_id": 4,
+        "severity": "High",
+        "status": "Suppressed",
+        "status_code": "FAIL",
+        "status_detail": "Instance i-0a1b has it off { \"x\": \"}\" }.",
+        "status_id": 1,
+        "unmapped": {
+            "related_url": "https://docs.cloud.example/related",
+            "categories": [
+                "encryption"
+            ],
+            "depends_on": [],
+            "related_to": [],
+            "additional_urls": [
+                "https://docs.cloud.example/more"
+            ],
+            "notes": "",
+            "compliance": {
+                "CIS-5.0": [
+                    "2.1.1"
+                ]
+            }
+        },
+        "activity_name": "Create",
+        "activity_id": 1,
+        "finding_info": {
+            "analytic": {
+                "category": "Infrastructure",
+                "name": "ec2_example_metadata"
+            },
+            "created_time": 1772438400,
+            "desc": "**Buckets** are checked for `public access`.",
+            "title": "Instance requires IMDSv2",
+            "types": [],
+            "uid": "prowler-aws-ec2_example_metadata-123456789012-eu-north-1-i-0a1b"
+        },
+        "resources": [
+            {
+                "cloud_partition": "aws",
+                "region": "eu-north-1",
+                "data": {
+                    "details": "",
+                    "metadata": {
+                        "name": "i-0a1b",
+                        "environment": {
+                            "DB_PASSWORD": "Prod-Demo-5",
+                            "API": "AKIAIOSFODNN7EXAMPLE"
+                        }
+                    }
+                },
+                "group": {
+                    "name": "s3"
+                },
+                "labels": [
+                    "owner:ada"
+                ],
+                "name": "i-0a1b",
+                "type": "AwsS3Bucket",
+                "uid": "arn:aws:ec2:eu-north-1:123456789012:instance/i-0a1b"
+            }
+        ],
+        "category_name": "Findings",
+        "cloud": {
+            "account": {
+                "name": "nordlys-prod",
+                "type": "AWS Account",
+                "type_id": 10,
+                "uid": "123456789012",
+                "labels": []
+            },
+            "org": {
+                "name": "",
+                "uid": ""
+            },
+            "provider": "aws",
+            "region": "eu-north-1"
+        },
+        "remediation": {
+            "desc": "Turn on **Block Public Access** for the account.",
+            "references": [
+                "https://docs.cloud.example/fix"
+            ]
+        },
+        "risk_details": "Anyone on the internet can read the files.",
+        "time": 1772438400,
+        "time_dt": "2026-03-02T08:00:00",
+        "type_uid": 200401,
+        "type_name": "Detection Finding: Create"
+    },
+    {
+        "message": "Sign in and look.",
+        "metadata": {
+            "event_code": "account_example_contacts",
+            "product": {
+                "name": "Prowler",
+                "uid": "prowler",
+                "vendor_name": "Prowler",
+                "version": "5.12.0"
+            },
+            "profiles": [
+                "cloud",
+                "datetime"
+            ],
+            "tenant_uid": "",
+            "version": "1.5.0"
+        },
+        "severity_id": 4,
+        "severity": "Medium",
+        "status": "New",
+        "status_code": "MANUAL",
+        "status_detail": "Sign in and look.",
+        "status_id": 1,
+        "unmapped": {
+            "related_url": "https://docs.cloud.example/related",
+            "categories": [
+                "encryption"
+            ],
+            "depends_on": [],
+            "related_to": [],
+            "additional_urls": [
+                "https://docs.cloud.example/more"
+            ],
+            "notes": "",
+            "compliance": {
+                "CIS-5.0": [
+                    "2.1.1"
+                ]
+            }
+        },
+        "activity_name": "Create",
+        "activity_id": 1,
+        "finding_info": {
+            "analytic": {
+                "category": "Infrastructure",
+                "name": "account_example_contacts"
+            },
+            "created_time": 1772438400,
+            "desc": "**Buckets** are checked for `public access`.",
+            "title": "Contacts are up to date",
+            "types": [],
+            "uid": "prowler-aws-account_example_contacts-123456789012-us-east-1-"
+        },
+        "resources": [
+            {
+                "cloud_partition": "aws",
+                "region": "us-east-1",
+                "data": {
+                    "details": "",
+                    "metadata": {
+                        "name": "",
+                        "environment": {
+                            "DB_PASSWORD": "Prod-Demo-5",
+                            "API": "AKIAIOSFODNN7EXAMPLE"
+                        }
+                    }
+                },
+                "group": {
+                    "name": "s3"
+                },
+                "labels": [
+                    "owner:ada"
+                ],
+                "name": "",
+                "type": "AwsS3Bucket",
+                "uid": "123456789012"
+            }
+        ],
+        "category_name": "Findings",
+        "cloud": {
+            "account": {
+                "name": "nordlys-prod",
+                "type": "AWS Account",
+                "type_id": 10,
+                "uid": "123456789012",
+                "labels": []
+            },
+            "org": {
+                "name": "",
+                "uid": ""
+            },
+            "provider": "aws",
+            "region": "us-east-1"
+        },
+        "remediation": {
+            "desc": "Turn on **Block Public Access** for the account.",
+            "references": [
+                "https://docs.cloud.example/fix"
+            ]
+        },
+        "risk_details": "Anyone on the internet can read the files.",
+        "time": 1772438400,
+        "time_dt": "2026-03-02T08:00:00",
+        "type_uid": 200401,
+        "type_name": "Detection Finding: Create"
+    },
+    {
+        "message": "Instance i-0a1b has no tags.",
+        "metadata": {
+            "event_code": "ec2_example_tags",
+            "product": {
+                "name": "Prowler",
+                "uid": "prowler",
+                "vendor_name": "Prowler",
+                "version": "5.12.0"
+            },
+            "profiles": [
+                "cloud",
+                "datetime"
+            ],
+            "tenant_uid": "",
+            "version": "1.5.0"
+        },
+        "severity_id": 4,
+        "severity": "Informational",
+        "status": "New",
+        "status_code": "FAIL",
+        "status_detail": "Instance i-0a1b has no tags.",
+        "status_id": 1,
+        "unmapped": {
+            "related_url": "https://docs.cloud.example/related",
+            "categories": [
+                "encryption"
+            ],
+            "depends_on": [],
+            "related_to": [],
+            "additional_urls": [
+                "https://docs.cloud.example/more"
+            ],
+            "notes": "",
+            "compliance": {
+                "CIS-5.0": [
+                    "2.1.1"
+                ]
+            }
+        },
+        "activity_name": "Create",
+        "activity_id": 1,
+        "finding_info": {
+            "analytic": {
+                "category": "Infrastructure",
+                "name": "ec2_example_tags"
+            },
+            "created_time": 1772438400,
+            "desc": "**Buckets** are checked for `public access`.",
+            "title": "Instance has tags",
+            "types": [],
+            "uid": "prowler-aws-ec2_example_tags-123456789012-eu-north-1-i-0a1b"
+        },
+        "resources": [
+            {
+                "cloud_partition": "aws",
+                "region": "eu-north-1",
+                "data": {
+                    "details": "",
+                    "metadata": {
+                        "name": "i-0a1b",
+                        "environment": {
+                            "DB_PASSWORD": "Prod-Demo-5",
+                            "API": "AKIAIOSFODNN7EXAMPLE"
+                        }
+                    }
+                },
+                "group": {
+                    "name": "s3"
+                },
+                "labels": [
+                    "owner:ada"
+                ],
+                "name": "i-0a1b",
+                "type": "AwsS3Bucket",
+                "uid": "arn:aws:ec2:eu-north-1:123456789012:instance/i-0a1b"
+            }
+        ],
+        "category_name": "Findings",
+        "cloud": {
+            "account": {
+                "name": "nordlys-prod",
+                "type": "AWS Account",
+                "type_id": 10,
+                "uid": "123456789012",
+                "labels": []
+            },
+            "org": {
+                "name": "",
+                "uid": ""
+            },
+            "provider": "aws",
+            "region": "eu-north-1"
+        },
+        "remediation": {
+            "desc": "Turn on **Block Public Access** for the account.",
+            "references": [
+                "https://docs.cloud.example/fix"
+            ]
+        },
+        "risk_details": "Anyone on the internet can read the files.",
+        "time": 1772438400,
+        "time_dt": "2026-03-02T08:00:00",
+        "type_uid": 200401,
+        "type_name": "Detection Finding: Create"
+    }
+]

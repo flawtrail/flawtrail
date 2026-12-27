@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE ASSET_DATA_REPORT SYSTEM "https://qualysapi.qualys.example/asset_data_report.dtd">
+<ASSET_DATA_REPORT>
+  <HEADER><COMPANY><![CDATA[Nordlys Energi]]></COMPANY><USERNAME>Ada Demo</USERNAME><GENERATION_DATETIME>2026-03-02T09:00:00Z</GENERATION_DATETIME></HEADER>
+  <RISK_SCORE_PER_HOST><HOSTS><IP_ADDRESS>192.0.2.10</IP_ADDRESS><TOTAL_VULNERABILITIES>3</TOTAL_VULNERABILITIES></HOSTS></RISK_SCORE_PER_HOST>
+  <HOST_LIST>
+    <HOST>
+      <IP network_id="0">192.0.2.10</IP>
+      <TRACKING_METHOD>IP</TRACKING_METHOD>
+      <DNS><![CDATA[portal.nordlys.example]]></DNS>
+      <OPERATING_SYSTEM><![CDATA[Linux 5.x]]></OPERATING_SYSTEM>
+      <VULN_INFO_LIST>
+        <VULN_INFO><QID id="qid_910001">910001</QID><TYPE>Vuln</TYPE><PORT>443</PORT><SERVICE>https</SERVICE><PROTOCOL>tcp</PROTOCOL><SSL>true</SSL><RESULT format="table"><![CDATA[CIPHER	GRADE
+DES-CBC3-SHA	MEDIUM]]></RESULT><FIRST_FOUND>2026-01-02T08:00:00Z</FIRST_FOUND><VULN_STATUS>Active</VULN_STATUS></VULN_INFO>
+        <VULN_INFO><QID id="qid_910003">910003</QID><TYPE>Practice</TYPE><PORT>22</PORT><PROTOCOL>tcp</PROTOCOL><RESULT><![CDATA[SSH-2.0-ExampleSSH_7.1]]></RESULT><VULN_STATUS>New</VULN_STATUS></VULN_INFO>
+        <VULN_INFO><QID id="qid_910004">910004</QID><TYPE>Vuln</TYPE><RESULT><![CDATA[old]]></RESULT><VULN_STATUS>Fixed</VULN_STATUS></VULN_INFO>
+        <VULN_INFO><QID id="qid_82040">82040</QID><TYPE>Ig</TYPE><RESULT><![CDATA[Echo]]></RESULT></VULN_INFO>
+        <VULN_INFO><QID id="qid_999999">999999</QID><TYPE>Vuln</TYPE><VULN_STATUS>Active</VULN_STATUS></VULN_INFO>
+      </VULN_INFO_LIST>
+    </HOST>
+  </HOST_LIST>
+  <GLOSSARY>
+    <VULN_DETAILS_LIST>
+      <VULN_DETAILS id="qid_910001">
+        <QID id="qid_910001">910001</QID>
+        <TITLE><![CDATA[Server Accepts Example Birthday Ciphers]]></TITLE>
+        <SEVERITY>3</SEVERITY>
+        <CATEGORY>General remote services</CATEGORY>
+        <THREAT><![CDATA[The server accepts ciphers with blocks of 64 bits.]]></THREAT>
+        <IMPACT><![CDATA[Someone in between can recover parts of a long session.]]></IMPACT>
+        <SOLUTION><![CDATA[Turn the ciphers off.]]></SOLUTION>
+        <PCI_FLAG>1</PCI_FLAG>
+        <CVSS_SCORE><CVSS_BASE source="service">5.0</CVSS_BASE></CVSS_SCORE>
+        <CVSS3_SCORE><CVSS3_BASE>7.5 (AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N)</CVSS3_BASE><CVSS3_VERSION>3.1</CVSS3_VERSION></CVSS3_SCORE>
+        <CVE_ID_LIST><CVE_ID><ID><![CDATA[CVE-2016-2183]]></ID><URL><![CDATA[http://cve.example/CVE-2016-2183]]></URL></CVE_ID></CVE_ID_LIST>
+      </VULN_DETAILS>
+      <VULN_DETAILS id="qid_910003"><QID id="qid_910003">910003</QID><TITLE><![CDATA[Example SSH Server Privilege Problem]]></TITLE><SEVERITY>4</SEVERITY><THREAT><![CDATA[The version of the server may have this problem.]]></THREAT></VULN_DETAILS>
+      <VULN_DETAILS id="qid_910004"><QID id="qid_910004">910004</QID><TITLE><![CDATA[Fixed Long Ago]]></TITLE><SEVERITY>5</SEVERITY></VULN_DETAILS>
+      <VULN_DETAILS id="qid_82040"><QID id="qid_82040">82040</QID><TITLE><![CDATA[ICMP Replies Received]]></TITLE><SEVERITY>1</SEVERITY></VULN_DETAILS>
+    </VULN_DETAILS_LIST>
+  </GLOSSARY>
+</ASSET_DATA_REPORT>

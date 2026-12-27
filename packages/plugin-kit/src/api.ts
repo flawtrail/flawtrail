@@ -295,7 +295,7 @@ export interface Flawtrail {
 
   readonly storage: {
     get<T = unknown>(key: string, scope?: StorageScope): Promise<T | null>;
-    /** `ttl`: seconds to keep it. */
+    /** `ttl`: seconds to keep it. A key in `report` in plugin.json is for whoever may write in the engagement. */
     set(key: string, value: unknown, o?: Partial<{ finding: string; engagement: string; ttl: number }>): Promise<void>;
     /**
      * Like set, but only when nothing is stored there; says whether it was
@@ -306,12 +306,15 @@ export interface Flawtrail {
     /**
      * What is stored with one finding or engagement. Without a scope, everything
      * the plugin stored; when a person started the run, only what is stored with
-     * the findings and engagements they can open. The newest 5,000 first.
+     * the findings and engagements they can open, and the formats of importers.
+     * The newest 5,000 first.
      */
     list<T = unknown>(prefix?: string, scope?: StorageScope): Promise<{ key: string; value: T; finding: string | null; engagement: string | null }[]>;
   };
   readonly secrets: {
     has(key: string): Promise<boolean>;
+    /** Whether this is the secret, for a system that sends the secret itself instead of a signature. */
+    matches(key: string, given: string): Promise<boolean>;
     /** HMAC-SHA256 with a secret, as hex. */
     sign(key: string, text: string): Promise<string>;
     verify(key: string, text: string, hexSignature: string): Promise<boolean>;
@@ -354,6 +357,8 @@ export interface ImportInput {
   /** With `archive`: the files in the ZIP, or the one file when it wasn't a ZIP. Read them with flawtrail.files.text(name). */
   files: { name: string; size: number }[];
   includeInformational: boolean;
+  /** For an importer with `formats`: which one it is, by the id it is stored under. */
+  format: string | null;
 }
 
 type Awaitable<T> = T | Promise<T>;
@@ -385,7 +390,7 @@ export interface PluginDefinition {
    */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   reviews?: Record<string, Handler<any, z.input<typeof reviewResult>>>;
-  // The input is whatever the plugin's own screen sends. Check it.
+  /** The ones of `settingsCalls` too. The input is whatever the plugin's own screen sends. Check it. */
   calls?: Record<string, Handler<{ input: unknown } & PlaceInput, unknown>>;
   checks?: Record<string, Handler<{ engagementId: string; findingId: string | null }, z.input<typeof checkResult>>>;
   importers?: Record<string, Handler<ImportInput, z.input<typeof importResult>>>;
@@ -425,4 +430,94 @@ export function xmlAttr(node: XmlNode | undefined, name: string): string {
 export function xmlChildren(node: XmlNode | undefined, name: string): XmlNode[] {
   const v = node && typeof node === "object" ? node[name] : undefined;
   return Array.isArray(v) ? v : [];
+}
+
+/**
+ * The rows of a CSV file, one at a time, so that a large one isn't in memory
+ * twice. A cell in quotes can have line breaks and the separator in it, and a
+ * quote is written twice. Empty lines are left out. `cut` hears that the text
+ * ended inside quotes: one that never closes takes the rest of the file.
+ */
+export function* csvRows(text: string, separator: string, from = 0, cut?: () => void): Generator<string[]> {
+  const between = separator.charCodeAt(0);
+  let row: string[] = [];
+  let at = from;
+  while (at < text.length) {
+    let cell = "";
+    if (text[at] === '"') {
+      for (at++; ; ) {
+        const quote = text.indexOf('"', at);
+        const end = quote < 0 ? text.length : quote;
+        cell += text.slice(at, end);
+        at = end + 1;
+        if (quote < 0) cut?.();
+        if (quote < 0 || text[at] !== '"') break;
+        cell += '"';
+        at++;
+      }
+    }
+    const start = at;
+    for (; at < text.length; at++) {
+      const c = text.charCodeAt(at);
+      if (c === between || c === 10 || c === 13) break;
+    }
+    row.push(cell + text.slice(start, at));
+    if (text.charCodeAt(at) === between) {
+      if (++at < text.length) continue;
+      row.push("");
+    }
+    if (text[at] === "\r" && text[at + 1] === "\n") at++;
+    at++;
+    if (row.length > 1 || row[0]!.trim()) yield row;
+    row = [];
+  }
+}
+
+/** The name of a column, whatever its capitals and spaces. */
+export const csvName = (cell: string): string => cell.trim().replace(/\s+/g, " ").toLowerCase();
+
+/**
+ * Where the names of the columns are: the first of the first 20 rows that has
+ * all of these, in any order. Null when the file has no such row. Works for
+ * semicolons, commas, tabs and |.
+ */
+export function csvHeader(text: string, columns: string[]): { separator: string; row: number } | null {
+  const wanted = columns.map(csvName);
+  const head = text.slice(0, 64 * 1024);
+  for (const separator of [";", ",", "\t", "|"]) {
+    let row = 0;
+    for (const cells of csvRows(head, separator)) {
+      const names = new Set(cells.map(csvName));
+      if (wanted.length && wanted.every((name) => names.has(name))) return { separator, row };
+      if (++row === 20) break;
+    }
+  }
+  return null;
+}
+
+/**
+ * The text of a file, as Flawtrail reads it for an importer: UTF-8, UTF-16, or
+ * for a table the Windows-1252 that Excel still writes. For a screen where
+ * somebody chooses a file; the backend has no bytes to read.
+ */
+export function decodeText(bytes: Uint8Array): string {
+  const as = (encoding: string, from = 0) => new TextDecoder(encoding).decode(from ? bytes.subarray(from) : bytes);
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return as("utf-16le", 2);
+  if (bytes[0] === 0xfe && bytes[1] === 0xff) return as("utf-16be", 2);
+  // Without its mark: every other byte of ordinary letters is zero.
+  const start = bytes.subarray(0, 400);
+  const zeros = [0, 1].map((odd) => start.filter((b, i) => !b && i % 2 === odd).length);
+  if (zeros[1]! > start.length / 4 && !zeros[0]) return as("utf-16le");
+  if (zeros[0]! > start.length / 4 && !zeros[1]) return as("utf-16be");
+  const text = as("utf-8");
+  // What scanners write is UTF-8, with a broken byte in it now and then. In a table where most letters are broken, it is something else.
+  if (/^\s*[<{[]/.test(text)) return text;
+  let broken = 0;
+  let whole = 0;
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    if (c === 0xfffd) broken++;
+    else if (c > 0x7f) whole++;
+  }
+  return broken > whole ? as("windows-1252") : text;
 }

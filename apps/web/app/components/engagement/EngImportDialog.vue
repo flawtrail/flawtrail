@@ -21,6 +21,8 @@ const BUILT_IN = [
 ];
 const tools = computed(() => [...BUILT_IN, ...importers.value.map((i) => ({ value: i.tool, label: i.label, description: i.accepts }))]);
 const accept = computed(() => [...new Set([".xml", ".nessus", ".json", ".jsonl", ".sarif", ...importers.value.flatMap((i) => i.extensions)])].join(","));
+/** Where whoever may do that describes files that nobody knows. */
+const describe = computed(() => (props.plugins ? plugins.value : []).flatMap((p) => (p.addsFormats ? [{ name: p.name, to: `/settings/plugins/${p.id}/${p.addsFormats}` }] : [])));
 const formats = computed(() => `Burp Suite XML, .nessus, Nuclei JSONL, ZAP JSON or XML, SARIF${importers.value.map((i) => `, ${i.label}`).join("")}. Up to 25 MB.`);
 
 const file = ref<File | null>(null);
@@ -101,7 +103,10 @@ async function upload() {
         </template>
         <input ref="input" type="file" class="sr-only" :accept="accept" @change="choose(($event.target as HTMLInputElement).files?.[0])" />
       </label>
-      <Select v-model="tool" label="Scanner" :options="tools" />
+      <div>
+        <Select v-model="tool" label="Scanner" :options="tools" />
+        <p v-for="d in describe" :key="d.to" class="mt-1.5 text-xs text-muted">A CSV file from another tool? <NuxtLink :to="d.to" class="font-medium text-accent hover:underline">Describe it once in {{ d.name }}</NuxtLink>.</p>
+      </div>
       <Switch v-model="informational" label="Include informational issues" help="Usually noise: missing headers, banners, version strings. Off keeps triage short." />
       <p v-if="error" class="text-sm text-danger" role="alert">{{ error }}</p>
     </div>
