@@ -5,7 +5,8 @@ export default defineEventHandler(async (event) => {
   const id = param(event);
   const a = await requireFinding(event, id);
   const f = await prisma.finding.findUniqueOrThrow({ where: { id }, include: findingInclude });
-  const out = serializeFinding(f, a);
+  const agents = await prisma.user.findMany({ where: { kind: "agent", id: { in: f.evidence.flatMap((e) => e.createdById ?? []) } }, select: { id: true, name: true } });
+  const out = serializeFinding(f, a, new Map(agents.map((u) => [u.id, u.name])));
 
   // Neighbours in the engagement, for moving through findings with the keyboard.
   const siblings = await prisma.finding.findMany({

@@ -181,8 +181,8 @@ team, and issue it a token. The token is shown once.
 
 - **MCP**: point an MCP client at `<origin>/api/mcp` with the header
   `Authorization: Bearer <token>`. Tools: `list_engagements`,
-  `get_engagement`, `list_findings`, `submit_finding`, `add_evidence`,
-  `log_note`, `log_activity`, `get_upload_address`, `import_scan`, `report_to_inbox`,
+  `get_engagement`, `list_findings`, `get_finding`, `submit_finding`, `add_evidence`,
+  `add_comment`, `log_note`, `log_activity`, `get_upload_address`, `import_scan`, `report_to_inbox`,
   `list_my_reports`, and [those of plugins](docs/AGENTS.md#tools-of-plugins), with
   `list_my_requests` for what they ask people first.
   Or sign in from the tool, [without a token](docs/AGENTS.md#sign-in-from-your-tool). One
@@ -190,7 +190,7 @@ team, and issue it a token. The token is shown once.
   if you plan them yourself.
 - **REST**: the same operations, except making an engagement, under `<origin>/api/v1`
   (`/me`, `/engagements`, `/engagements/:id`, `/engagements/:id/findings`,
-  `/findings/:id`, `/findings/:id/evidence`, `/engagements/:id/notes`,
+  `/findings/:id`, `/findings/:id/evidence`, `/findings/:id/comments`, `/engagements/:id/notes`,
   `/engagements/:id/log`, `/engagements/:id/imports`, `/uploads`, `/inbox`,
   `/requests`, `/tools`). A tool you work in, such as Burp, can
   [sign in with the browser](docs/AGENTS.md#in-a-tool-that-uses-the-rest-api) too.

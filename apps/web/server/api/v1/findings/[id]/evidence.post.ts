@@ -1,5 +1,5 @@
-// Attach evidence (and more affected assets) to a finding this agent
-// submitted, or one still in triage. Released findings can't be changed.
+// Attach evidence (and more affected assets) to a finding. In one that was
+// checked already it is internal; released findings can't be changed.
 export default defineEventHandler(async (event) => {
   const me = await requireApiToken(event, "write");
   const body = await readValid(event, agentEvidenceBatchSchema);

@@ -76,6 +76,10 @@ export default defineEventHandler(async (event) => {
             const a = parseArgs(MCP_INPUTS.list_findings, args);
             return mcpToolText({ findings: await agentListFindings(me, a.engagementId, a.state) });
           }
+          case "get_finding": {
+            const a = parseArgs(MCP_INPUTS.get_finding, args);
+            return mcpToolText(await agentReadFinding(me, a.findingId));
+          }
           case "submit_finding": {
             const { engagementId, ...a } = parseArgs(MCP_INPUTS.submit_finding, args);
             const { audit, ...result } = await submitFinding(me, engagementId, a);
@@ -85,6 +89,12 @@ export default defineEventHandler(async (event) => {
           case "add_evidence": {
             const { findingId, ...a } = parseArgs(MCP_INPUTS.add_evidence, args);
             const { audit, ...result } = await addEvidence(me, findingId, a);
+            await recordActivity(event, { actor: me, ...audit });
+            return mcpToolText(result);
+          }
+          case "add_comment": {
+            const { findingId, ...a } = parseArgs(MCP_INPUTS.add_comment, args);
+            const { audit, ...result } = await addComment(me, findingId, a);
             await recordActivity(event, { actor: me, ...audit });
             return mcpToolText(result);
           }

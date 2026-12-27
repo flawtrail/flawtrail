@@ -196,7 +196,7 @@ async function save(tx: Prisma.TransactionClient, parsed: ParsedImport): Promise
   if (!quiet) {
     if (creates.length) await tx.finding.createMany({ data: creates });
     if (evidence.length) await tx.evidence.createMany({ data: evidence });
-    for (const [id, affected] of updates) await tx.finding.updateMany({ where: { id, releasedAt: null, state: { in: UNCHECKED_STATES } }, data: { affected } });
+    for (const [id, affected] of updates) await tx.finding.updateMany({ where: { id, ...UNCHECKED }, data: { affected } });
     batchId = (await tx.importBatch.create({ data: { engagementId, tool, toolLabel: label, fileName, stats, createdById: userId } })).id;
     await tx.engagementNote.create({ data: { engagementId, authorId: userId, kind: "import", body: summary } });
   }

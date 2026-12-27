@@ -1,3 +1,4 @@
+import { use } from "./agent-helpers";
 import { test, expect } from "./fixtures";
 import { apiAs, engagementIds } from "./helpers";
 
@@ -56,6 +57,20 @@ test("an agent's finding lands in triage and a person accepts it", async ({ page
     const after = (await (await admin.get(`/api/findings/${findingId}`)).json()) as { state: string; number: number | null; createdBy: { name: string } | null };
     expect(after.state).toBe("draft");
     expect(after.number).not.toBeNull();
+
+    // Accepted now, and it can still be given more proof and be talked about, with the team only.
+    const more = await agent.post(`/api/v1/findings/${findingId}/evidence`, { data: { evidence: [{ kind: "text", caption: "Still open after the restart", body: "200 OK" }] } });
+    expect(more.status(), await more.text()).toBe(201);
+    const said = await agent.post(`/api/v1/findings/${findingId}/comments`, { data: { text: "Ask the owner about the staging copy." } });
+    expect(said.status(), await said.text()).toBe(201);
+    expect((await use(agent, "add_comment", { findingId, text: "The live one is clean." })).value).toMatchObject({ findingId, visibility: "internal" });
+    await page.goto(`/findings/${findingId}`);
+    await expect(page.getByRole("textbox", { name: "Caption" }).last()).toHaveValue("Still open after the restart");
+    await expect(page.getByText("Ask the owner about the staging copy.")).toBeVisible();
+    const read = (await (await agent.get(`/api/v1/findings/${findingId}`)).json()) as { evidence: { internal: boolean }[]; comments: { visibility: string; text: string }[] };
+    expect(read.evidence.some((e) => e.internal)).toBe(false);
+    expect(read.comments).toMatchObject([{ visibility: "internal", text: "Ask the owner about the staging copy." }, { visibility: "internal", text: "The live one is clean." }]);
+    expect((await use(agent, "get_finding", { findingId })).value).toEqual(read);
   } finally {
     if (findingId) await admin.delete(`/api/findings/${findingId}`);
     await admin.delete(`/api/agents/tokens/${token.id}`);

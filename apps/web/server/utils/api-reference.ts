@@ -1,7 +1,7 @@
 import { FINDING_STATES } from "@flawtrail/core";
 import { z } from "zod";
 import { RESOURCES } from "./oauth";
-import { MCP_TOOLS, agentEvidenceBatchSchema, agentFindingSchema, agentImportSchema, agentLogPatchSchema, agentLogQuery, agentLogSchema, agentNoteSchema, agentReportSchema } from "./agent-tools";
+import { MCP_TOOLS, agentCommentSchema, agentEvidenceBatchSchema, agentFindingSchema, agentImportSchema, agentLogPatchSchema, agentLogQuery, agentLogSchema, agentNoteSchema, agentReportSchema } from "./agent-tools";
 
 // The agent API (/api/v1) described once, from the same zod schemas its routes
 // validate with. Settings → API reference shows it and /api/openapi serves it
@@ -104,7 +104,7 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
     method: "get",
     path: "/api/v1/findings/{id}",
     summary: "Read a finding",
-    description: "All of one finding: its fields, its text as Markdown, how far it is, what it affects, and its evidence by name. state says where it is in the review, and status how the owners are doing with it after it was released.",
+    description: "All of one finding: its fields, its text as Markdown, how far it is, what it affects, its evidence by name, and the comments on it. visibility says who reads a comment: internal is the team, shared the system owners too. from is who wrote it in another system, when a plugin brought it here. state says where it is in the review, and status how the owners are doing with it after it was released.",
     scope: "read",
     params: [findingId],
     body: null,
@@ -130,6 +130,7 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
       steps: "1. Send a callback with a made-up order.\n2. Read the order.",
       recommendation: "Verify the signature before the callback is used.",
       evidence: [{ id: "cm…", kind: "http", caption: "A forged callback is accepted", fileName: null, internal: false, createdAt: "2026-12-04T09:30:00.000Z" }],
+      comments: [{ id: "cm…", visibility: "internal", by: { name: "Aisha Rahman", kind: "human" }, from: null, about: null, resolved: false, text: "Try the old API too.", createdAt: "2026-12-04T10:02:00.000Z" }],
       source: "manual",
       fingerprint: "webhook-signature",
       createdBy: { name: "Aisha Rahman", kind: "human" },
@@ -142,12 +143,24 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
     method: "post",
     path: "/api/v1/findings/{id}/evidence",
     summary: "Add evidence",
-    description: "More evidence and affected targets for a finding the agent submitted, or one still in triage. Released findings can't be changed. An app that writes in somebody's name can add to every finding they may edit, unless it was dismissed.",
+    description: "More evidence and affected targets for a finding. When it is in review or approved, the evidence is internal until a person puts it in the report, message says so, and affected can't be sent. Released findings can't be changed. evidenceIds are in the order you sent it. An app that writes in somebody's name can add to every finding they may edit, unless it was dismissed.",
     scope: "write",
     params: [findingId],
     body: schemaOf(agentEvidenceBatchSchema),
     status: 201,
-    example: { findingId: "cm…", addedEvidence: 1, addedAffected: 0 },
+    example: { findingId: "cm…", addedEvidence: 1, addedAffected: 0, evidenceIds: ["cm…"] },
+  },
+  {
+    id: "add-comment",
+    method: "post",
+    path: "/api/v1/findings/{id}/comments",
+    summary: "Write a comment",
+    description: "Something about a finding that only the team reads, such as where the agent is with it or what is left to do. It is always internal: system owners never see it, and it is never in the report. It can be written on every finding of an engagement that takes work, released ones too.",
+    scope: "write",
+    params: [findingId],
+    body: schemaOf(agentCommentSchema),
+    status: 201,
+    example: { commentId: "cm…", findingId: "cm…", visibility: "internal", createdAt: "2026-12-04T09:30:00.000Z" },
   },
   {
     id: "upload-file",

@@ -262,7 +262,9 @@ belong to. The activity feed says that an earlier text was used, not which one.
   `agent.submit` and `imports.run` whatever role the agent has.
 - Agent findings always arrive in triage; the agent never decides severity
   for the report. `log_note` writes to the engagement journal, `log_activity` to its
-  activity log.
+  activity log, and `add_comment` to the discussion of a finding, always internal.
+- An agent can add evidence to a finding until it is released. Once it went to QA, what comes
+  in is internal, so what somebody checked stays as it was until a person puts it in.
 - What an agent can't place goes to the shared inbox. The answer never says
   whether the system it named exists, so reporting can't be used to look up
   systems. One agent can have 200 reports waiting.

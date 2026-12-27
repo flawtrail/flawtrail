@@ -141,6 +141,8 @@ export async function deadlineAfter(f: { severity: string; releasedAt: Date | nu
 
 /** Where an agent or a scan may still add to a finding: nobody has checked it, or it went back to be worked on. */
 export const UNCHECKED_STATES: string[] = ["triage", "draft", "changes_requested"] satisfies FindingState[];
+/** Prisma filter: only as long as it is one of those. Somebody may have sent it to review a moment ago. */
+export const UNCHECKED = { releasedAt: null, state: { in: UNCHECKED_STATES } } satisfies Prisma.FindingWhereInput;
 
 // ---------------------------------------------------------------------------
 // Input
@@ -198,7 +200,7 @@ export function cvssOf(f: { cvssVector: string; cvssScore: number | null }) {
   return f.cvssVector && f.cvssScore != null ? { vector: f.cvssVector, score: f.cvssScore, version: f.cvssVector.startsWith("CVSS:4.0/") ? "4.0" : "3.1" } : null;
 }
 
-export function serializeFinding(f: FindingWithRelations, access: Pick<FindingAccess, "view" | "canEdit" | "canReview" | "canRemediate" | "canAcceptRisk" | "canRetest" | "canSeeInternal" | "canComment">) {
+export function serializeFinding(f: FindingWithRelations, access: Pick<FindingAccess, "view" | "canEdit" | "canReview" | "canRemediate" | "canAcceptRisk" | "canRetest" | "canSeeInternal" | "canComment">, agents = new Map<string, string>()) {
   const full = access.view === "full";
   const number = f.number;
   const base = {
@@ -237,7 +239,7 @@ export function serializeFinding(f: FindingWithRelations, access: Pick<FindingAc
     createdAt: iso(f.createdAt),
     evidence: f.evidence
       .filter((e) => full || !e.internal)
-      .map((e) => ({ id: e.id, kind: e.kind, caption: e.caption, assetId: e.assetId, width: e.asset?.width ?? null, height: e.asset?.height ?? null, request: e.request, response: e.response, body: e.body, internal: e.internal, retestId: e.retestId, order: e.order, createdAt: iso(e.createdAt) })),
+      .map((e) => ({ id: e.id, kind: e.kind, caption: e.caption, assetId: e.assetId, width: e.asset?.width ?? null, height: e.asset?.height ?? null, request: e.request, response: e.response, body: e.body, internal: e.internal, /** An agent that added it to a finding of somebody else. */ from: (full && e.createdById !== f.createdById && agents.get(e.createdById ?? "")) || null, retestId: e.retestId, order: e.order, createdAt: iso(e.createdAt) })),
     retests: f.retests.map((r) => ({
       id: r.id,
       result: r.result,

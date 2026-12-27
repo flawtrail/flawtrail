@@ -20,6 +20,8 @@ export interface FindingEvidence {
   response: string;
   body: string;
   internal: boolean;
+  /** The agent that added it to a finding of somebody else. */
+  from: string | null;
   retestId: string | null;
   createdAt: string | null;
 }

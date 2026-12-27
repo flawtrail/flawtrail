@@ -126,6 +126,9 @@ const blocks = computed<{ key: Text; label: string; placeholder: string }[]>(() 
       <span v-if="item.internal" class="mt-1 inline-flex shrink-0 items-center gap-1 rounded bg-hover px-1.5 text-2xs font-medium leading-5 text-muted" title="Team only. Never in the report or shown to the system owner.">
         <Icon name="lock" :size="11" />Internal
       </span>
+      <span v-if="item.from" class="mt-1 inline-flex max-w-40 shrink-0 items-center gap-1 text-2xs leading-5 text-muted" :title="`Added by the agent ${item.from}`">
+        <Icon name="bot" :size="11" class="shrink-0" /><span class="truncate">{{ item.from }}</span>
+      </span>
       <Menu v-if="canEdit" :items="menu" placement="bottom-end" width="w-60">
         <Button variant="ghost" size="xs" square icon="ellipsis" class="opacity-0 group-hover/ev:opacity-100 pointer-coarse:size-9 pointer-coarse:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100" aria-label="Evidence actions" />
       </Menu>

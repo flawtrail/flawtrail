@@ -131,7 +131,8 @@ choice, and it is off until you tick it:
 | | Without it | With *Write in my name* |
 |---|---|---|
 | A finding it submits | Waits in triage, from the tool | Is your own draft, and goes through QA like the others you write |
-| Evidence | On what is in triage, and on what it submitted itself until that goes to QA | On findings you may edit |
+| Evidence | On findings until QA. After that it is internal, until somebody puts it in the report | On findings you may edit |
+| A comment | Under the tool's name, internal | Under yours, internal |
 | A scan it imports | Waits in triage | Waits in triage too |
 | The journal and the activity log | Under the tool's name | Under yours |
 | An engagement that is kept away from AI | Out of its reach | In its reach, if you chose it or *All of Flawtrail* |
@@ -264,8 +265,10 @@ Either way in, it has these tools:
 | `create_engagement` | Makes a new one, with its scope. Only for a tool you let in to *All of Flawtrail*, when you plan engagements yourself |
 | `get_engagement` | Scope, systems, test period, templates, the extra fields its findings have and what is known already |
 | `list_findings` | The findings of an engagement and how far they are |
-| `submit_finding` | Hands in a finding, with evidence |
-| `add_evidence` | Adds proof or more targets to a finding in triage, or to one it submitted that hasn't gone to QA |
+| `get_finding` | One finding with its text, its evidence, and the comments on it |
+| `submit_finding` | Hands in a finding, with evidence, and with a note for the team if there is something to say |
+| `add_evidence` | Adds proof or more targets to a finding, also after you accepted it |
+| `add_comment` | Writes a comment on a finding that only the team reads |
 | `log_note` | Writes in the journal what was tested, or ruled out |
 | `log_activity` | Logs what it ran, against what and when, in the [activity log](ACTIVITY-LOG.md) |
 | `get_upload_address` | How it sends a screenshot or PDF from its computer, to use as evidence |
@@ -277,6 +280,16 @@ Either way in, it has these tools:
 Screenshots, PDFs and exports go straight from the computer the agent runs on, with `curl`
 and a pass that works for ten minutes. An agent without a command line, such as a chat in a
 browser, can't send them.
+
+**What it writes in a finding becomes the report.** What is only for the team, such as what is left
+to check or which test account it used, belongs in a comment: with `add_comment`, or as `teamNote`
+when it hands the finding in. Those comments are always internal. An agent can't write to the
+owners, and can't turn an internal comment into a shared one. It does read all comments on the
+findings it can open, also yours.
+
+**After a finding went to QA** what an agent adds to it is internal at first, with the agent's name
+beside it. Choose *Include in the report* in its menu when it should go along. After the release
+nothing can be added any more, only comments.
 
 `get_engagement` tells the agent to test only what is in scope. That is an
 instruction, not a fence: Flawtrail can't stop an agent from reaching a host. Do that
@@ -317,8 +330,7 @@ curl -X POST https://pentest.example.com/api/v1/engagements/<id>/findings \
   }'
 ```
 
-Some things are only here. `GET /api/v1/findings/<id>` gives one finding with its text as
-Markdown. `GET /api/v1/engagements/<id>/log` reads the [activity log](ACTIVITY-LOG.md), and
+Some things are only here. `GET /api/v1/engagements/<id>/log` reads the [activity log](ACTIVITY-LOG.md), and
 `PATCH /api/v1/engagements/<id>/log/<entry id>` finishes an entry in it. `GET /api/v1/me` says
 whether a token works, and what it may do.
 
