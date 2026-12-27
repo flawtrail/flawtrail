@@ -1,0 +1,66 @@
+{
+  "heading": "You found a hole.",
+  "lead": "There is no page at this address. So we wrote it up, as we do with holes.",
+  "home": "To the front page",
+  "title": "A page is missing, and a visitor noticed first",
+  "description": {
+    "title": "Description",
+    "text": "The address leads nowhere. The page may have moved, or it was never there and somebody was hopeful."
+  },
+  "impact": {
+    "title": "Impact",
+    "text": "One visitor, mildly disappointed. No data was lost, because there was none."
+  },
+  "steps": {
+    "title": "Steps to reproduce",
+    "first": "Open the address.",
+    "second": "See this page.",
+    "third": "Load it again, in case it was shy."
+  },
+  "evidence": "Evidence",
+  "body": "Nothing. We looked.",
+  "recommendation": {
+    "title": "Recommendation",
+    "text": "Start from the front page, or search for what you came for."
+  },
+  "told": "Did a link on this website send you here? Then <link>tell us</link>, and it is a real finding.",
+  "remediation": "Remediation",
+  "status": {
+    "open": "Open",
+    "accepted": "Risk accepted",
+    "fixed": "Resolved"
+  },
+  "facts": {
+    "found": {
+      "name": "Found by",
+      "value": "You"
+    },
+    "fixing": {
+      "name": "Being fixed by",
+      "value": "Nobody yet"
+    },
+    "due": {
+      "name": "Due",
+      "value": "30 February"
+    },
+    "weakness": {
+      "name": "Weakness",
+      "value": "Not CWE-404. That one is about something else."
+    }
+  },
+  "retest": "Retest",
+  "again": "Retest anyway",
+  "open": "Open the page",
+  "still": {
+    "first": "Still not here.",
+    "second": "Still not here. You are thorough, though.",
+    "third": "We looked under the fjord as well.",
+    "fourth": "Asked the server nicely. It said 404, just as nicely.",
+    "fifth": "Closed as a duplicate of the four above.",
+    "sixth": "Risk accepted. Somebody had to give up first."
+  },
+  "same_one": "Same answer, once more.",
+  "same_other": "Same answer, {{count}} times now.",
+  "here": "It is here now. Somebody fixed it.",
+  "silent": "No answer at all. That is another finding."
+}

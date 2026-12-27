@@ -1,0 +1,66 @@
+{
+  "heading": "Du fant et hull.",
+  "lead": "Det er ingen side på denne adressen. Så vi skrev et funn om den, som vi pleier med hull.",
+  "home": "Til forsiden",
+  "title": "En side mangler, og en besøkende så det først",
+  "description": {
+    "title": "Beskrivelse",
+    "text": "Adressen fører ingen steder. Siden kan ha flyttet, eller så fantes den aldri, og noen var håpefull."
+  },
+  "impact": {
+    "title": "Konsekvens",
+    "text": "Én besøkende, lett skuffet. Ingen data gikk tapt, for det var ingen der."
+  },
+  "steps": {
+    "title": "Slik gjenskaper du det",
+    "first": "Åpne adressen.",
+    "second": "Se denne siden.",
+    "third": "Last den inn på nytt, i tilfelle den var sjenert."
+  },
+  "evidence": "Bevis",
+  "body": "Ingenting. Vi har lett.",
+  "recommendation": {
+    "title": "Anbefaling",
+    "text": "Start fra forsiden, eller søk etter det du kom for."
+  },
+  "told": "Var det en lenke her på nettstedet som sendte deg hit? Da må du <link>si fra</link>, så er det et ekte funn.",
+  "remediation": "Utbedring",
+  "status": {
+    "open": "Åpent",
+    "accepted": "Risiko akseptert",
+    "fixed": "Løst"
+  },
+  "facts": {
+    "found": {
+      "name": "Funnet av",
+      "value": "Deg"
+    },
+    "fixing": {
+      "name": "Rettes av",
+      "value": "Ingen ennå"
+    },
+    "due": {
+      "name": "Frist",
+      "value": "30. februar"
+    },
+    "weakness": {
+      "name": "Svakhet",
+      "value": "Ikke CWE-404. Den handler om noe annet."
+    }
+  },
+  "retest": "Test på nytt",
+  "again": "Test på nytt likevel",
+  "open": "Åpne siden",
+  "still": {
+    "first": "Fortsatt ikke her.",
+    "second": "Fortsatt ikke her. Men grundig er du.",
+    "third": "Vi lette under fjorden også.",
+    "fourth": "Spurte serveren pent. Den svarte 404, like pent.",
+    "fifth": "Lukket som duplikat av de fire over.",
+    "sixth": "Risikoen er akseptert. Noen måtte gi seg først."
+  },
+  "same_one": "Samme svar en gang til.",
+  "same_other": "Samme svar, {{count}} ganger nå.",
+  "here": "Nå er den her. Noen har rettet det.",
+  "silent": "Fikk ikke noe svar. Det er et annet funn."
+}

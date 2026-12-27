@@ -1,0 +1,220 @@
+{
+  "title": "Open source pentest reporting",
+  "description": "Open source pentest reporting you host yourself. Pentesters, consultants, AI agents and system owners work on the same finding, from the first scan to the verified fix.",
+  "heading": "One workspace for pentesting, reporting and remediation",
+  "lead": "Bring human testers and AI agents together. Review findings, deliver professional reports and verify fixes. Open source and self-hosted.",
+  "demo": "Try the demo",
+  "run": "Run it yourself",
+  "source": "Read the source",
+  "trail": {
+    "title": "Agents and people, on the same finding",
+    "text": {
+      "first": "An agent never gets a report of its own, and nobody copies what it found from one tool to another. There is one finding, and everybody does their part on it.",
+      "second": "Your AI tool signs in like you do. You choose what it can reach, and for how long."
+    },
+    "link": "How to connect an agent",
+    "stops": {
+      "agent": {
+        "title": "An agent finds something",
+        "text": "It tests beside the team and hands in what it found, with proof. That is all it can do: it can't release a finding, or read an engagement it isn't on."
+      },
+      "pentester": {
+        "title": "Aisha decides whether it's real",
+        "text": "It waits for her in triage. She tries it herself and accepts it, and a colleague writes it up with her, in the same text at the same time. Reviewed, it's in the report."
+      },
+      "owner": {
+        "title": "Erik gets it fixed",
+        "text": "He owns the system, so he sees the finding and when it's due, and none of the team's notes. He decides who fixes it, and asks for a retest when it's done."
+      },
+      "consultant": {
+        "title": "Lars tries it again",
+        "text": "Nothing is closed because somebody says so. The one who tests the fix records what happened, on the finding itself."
+      }
+    }
+  },
+  "report": {
+    "title": "Open source pentest reporting, straight from the findings",
+    "text": {
+      "first": "Nobody copies findings into a document. Those that passed review are in the report already, next to the summary and scope your team writes. Deliver it, and that version is frozen, numbered and made into a PDF, or a Word file for whoever has to go on writing in it.",
+      "second": "Set your colours, fonts and logo, or write the whole layout as code."
+    }
+  },
+  "around": {
+    "title": "Every test comes with questions",
+    "text": "Somebody asks before it, somebody during it, and somebody long after. Choose a question to see where the answer is.",
+    "link": "Everything it can do",
+    "asked": {
+      "asking": {
+        "who": "The product team",
+        "ask": "Can you test our new app in March?",
+        "answer": "They ask on the page of their system, and say what is new and what worries them. You see who has time, and plan the test from what they wrote.",
+        "more": "Asking for a test",
+        "picture": "Three tests that people have asked for. The one from Maria Haugen is open: what worries her, when she needs it, and that five findings from last time are still open"
+      },
+      "triage": {
+        "who": "The testers",
+        "ask": "What do we do with all these scan results?",
+        "answer": "They wait in triage, next to what your AI agents found. Repeats are put together, and nothing becomes a finding before a person has accepted it.",
+        "more": "Scanners and AI agents",
+        "picture": "Triage: results from AI agents and scanners, one marked as a repeat of a finding that is there already"
+      },
+      "together": {
+        "who": "A colleague",
+        "ask": "Can you read this before it goes out?",
+        "answer": "Open the finding and write in it at the same time. Comments stay with the words they are about, and nothing gets into the report before somebody else has read it.",
+        "more": "Writing findings",
+        "picture": "A finding that two people write in at the same time, with the other one's cursor in the text"
+      },
+      "paths": {
+        "who": "The security lead",
+        "ask": "How far could somebody get?",
+        "answer": "An attack path puts the findings in the order somebody would use them, and says what each step gives. Two medium ones can be one very bad day.",
+        "more": "Attack paths",
+        "picture": "An attack path in three steps, from an unpaid order to money in the bank, with the findings it uses"
+      },
+      "share": {
+        "who": "The customer",
+        "ask": "Can our auditor have the report?",
+        "answer": "Send a link that opens this one report, with a password and a last day. You see when it is downloaded, and can end it whenever you want.",
+        "more": "Keeping reports safe",
+        "picture": "A link to a delivered report, made for one person: its address, its password and when it ends"
+      },
+      "owner": {
+        "who": "Management",
+        "ask": "When is it fixed?",
+        "answer": "Whoever owns the system sees its findings and when each is due, and asks for a retest when the fix is out. A finding is closed when a tester has tried it again.",
+        "more": "Fixes and retests",
+        "picture": "A system owner's home: open findings with deadlines, their systems and the latest activity"
+      },
+      "customers": {
+        "who": "Another customer",
+        "ask": "Who else can see our findings?",
+        "answer": "Your team and their own people. Each customer is behind a wall that the server keeps, and can't even tell that there are others.",
+        "more": "Testing for customers",
+        "picture": "The page of one customer: its engagements, open findings by severity, its systems and who works there"
+      },
+      "insights": {
+        "who": "The board",
+        "ask": "Are we getting better?",
+        "answer": "See the open risk of each system, which deadlines were kept and how long fixes take, over all your tests. Every table can be saved as CSV.",
+        "more": "The numbers",
+        "picture": "Insights: open findings by severity, the systems with the most risk, and engagements by status"
+      }
+    }
+  },
+  "log": {
+    "title": "“Was that you?”",
+    "text": "An alarm goes off at the customer, and they call. The activity log knows what your people and agents ran, against what, when and from which address. So you can answer while they are still on the phone.",
+    "link": "How the activity log works"
+  },
+  "plugins": {
+    "title": "Plugins for the tools you already use",
+    "text": "They come along, and each one stays off until you install it. Here are four of them at work.",
+    "link": "Look at all the plugins",
+    "all": "All of them",
+    "seen": {
+      "bounty": "Every report you handed in to HackerOne and Bugcrowd: whose turn it is, whether the hole is still there, and what it paid.",
+      "attack": "Put techniques on the findings, and the overview is in the report.",
+      "jira": "One press makes a ticket, and its status shows beside the finding. When the ticket is done, a retest is asked for.",
+      "scanners": "A tool nobody has heard of? If it can save a CSV file, show one to the plugin once. After that its files are imported like any other scan."
+    },
+    "may": {
+      "title": "You decide what each one may do",
+      "text": "This is what you see before a plugin is installed. It gets what is on the list and nothing more.",
+      "shutIn": {
+        "title": "It runs shut in",
+        "text": "No files, no network and no database. When it has to call something, the app does it, and only at the addresses you allowed."
+      },
+      "signed": {
+        "title": "New versions are signed",
+        "text": "They come when they are ready, also between two versions of the app, and nothing changes before you say yes."
+      },
+      "link": "How plugins are kept in check"
+    },
+    "write": {
+      "title": "Anyone can write one",
+      "text": "This function sends a finding to an address of yours. It is from the plugin Example, as it is in the source code.",
+      "link": "The guide to writing plugins",
+      "made": "Or have it made for you"
+    },
+    "tools": {
+      "title": "Or use your own tools",
+      "text": "There is a command line tool for your terminal and your pipelines, and libraries for Python and Go. Everything else reaches the same findings over a REST API or MCP, and signed webhooks tell your systems what happened.",
+      "commandLine": "The command line, Python and Go",
+      "webhooks": "Webhooks"
+    }
+  },
+  "hosting": {
+    "title": "A list of your weak spots belongs on your own server",
+    "text": "There is no account to make, and it sends nothing home about you. Until you connect it to something, all it asks the outside is whether GitHub has a newer version of it or of your plugins. You can turn that off too.",
+    "points": {
+      "docker": {
+        "title": "Docker or Kubernetes",
+        "text": "One compose file or a Helm chart. It needs about 4 GB of memory, on Intel or ARM."
+      },
+      "encrypted": {
+        "title": "Encrypted",
+        "text": "Evidence and reports are encrypted before they are stored, on a disk or in S3. The nightly backups are too."
+      },
+      "signIn": {
+        "title": "Your sign-in",
+        "text": "Entra ID, OpenID Connect or passkeys. Passwords can ask for a second step."
+      },
+      "own": {
+        "title": "Everyone sees their own",
+        "text": "Owners see released findings for their systems. Consultants see the engagements they are on."
+      },
+      "shutIn": {
+        "title": "Risky parts shut in",
+        "text": "Plugins and the browser that makes the PDFs run without internet, and can't reach your database."
+      },
+      "grafana": {
+        "title": "In your Grafana",
+        "text": "Traces and metrics over OpenTelemetry, with a dashboard to import. The audit log says who did what."
+      }
+    }
+  },
+  "asked": "Good to know first",
+  "questions": {
+    "what": {
+      "ask": "What does a pentest reporting tool do?",
+      "answer": "It keeps the findings of a penetration test and everything around them: scope, evidence, severity, review and the report. {{site}} also follows each finding after the report, until somebody has tested the fix."
+    },
+    "openSource": {
+      "ask": "Is it really open source?",
+      "answer": "Yes. Everything on this website is free software under {{licence}}. If you change it and let others use it over a network, they have a right to your changes. The plugin kit is under the MIT licence, so a plugin can have any licence you like."
+    },
+    "ai": {
+      "ask": "Do we have to use AI?",
+      "answer": "No. The assistant and the agents are off until you set them up. The assistant uses your own account at Anthropic, OpenAI or Azure, shows every change before it is saved, and can be kept away from single engagements, and from classifications you choose."
+    },
+    "customers": {
+      "ask": "We test for customers. Can they sign in?",
+      "answer": "Yes. Each customer has systems, engagements and people of its own, with a wall around them. Its people see what you delivered to them, follow the fixes and ask for retests. They never see that you have other customers.",
+      "more": "Testing for customers"
+    },
+    "consultants": {
+      "ask": "Can consultants we hire use it?",
+      "answer": "Yes. They get an account that opens only the engagements they are on. What they write goes through the same review as everything else, and it stays with you when they leave."
+    },
+    "move": {
+      "ask": "Can we bring what we already have?",
+      "answer": "Findings and templates come along from SysReptor and Ghostwriter, and from Markdown files. You see everything before it is saved.",
+      "more": "How moving works"
+    },
+    "languages": {
+      "ask": "Which languages is it in?",
+      "answer": "Reports are in English or Norwegian, headings and dates included. The app is in English, and signing in, the menu, the home page and emails are in Norwegian too. The texts are in files of their own, so you can add your language without being a programmer.",
+      "more": "How to translate it"
+    },
+    "ready": {
+      "ask": "Is it ready for real work?",
+      "answer": "It is young, at version 0.1. It has backups, a safe way to update and a large set of tests, but it hasn't been in use for long. Try it on one engagement first."
+    }
+  },
+  "end": {
+    "title": "Try it on your next pentest",
+    "text": "It takes a few minutes to start, and there is example data to look around in.",
+    "why": "Why {{site}}"
+  }
+}

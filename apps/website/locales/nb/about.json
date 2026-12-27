@@ -1,0 +1,61 @@
+{
+  "title": "Hvem lager det: Daniel Christensen, etisk hacker",
+  "description": "{{site}} lages i Norge av Daniel Christensen, en etisk hacker som lever av å bryte seg inn i systemer, gjennom selskapet {{company}}.",
+  "name": "Hvem lager det",
+  "heading": "Laget av en som lever av å bryte seg inn",
+  "lead": {
+    "first": "Bak {{site}} står Daniel Christensen, en etisk hacker fra Trondheim som bor i Oslo. Bedrifter ber Daniel bryte seg inn i nettsidene, API-ene og nettverkene deres og skrive ned hvordan det gikk til, så hullene tettes før noen andre finner dem.",
+    "second": "Det å skrive det ned, og alt som skjer etterpå, er det dette er til for."
+  },
+  "job": "Etisk hacker",
+  "write": "Skriv til Daniel",
+  "subject": "Om {{site}}",
+  "portrait": "Daniel Christensen, med lyst hår og skjegg, i en lyseblå genser",
+  "rest": {
+    "title": "Det Daniel gjør resten av tiden",
+    "pentests": {
+      "title": "Pentester",
+      "text": "Nettsider, API-er, nettverk, sky og mennesker, slik en kriminell ville gjort det, men med tillatelse. Til fast pris, og med ny test etterpå inkludert.",
+      "link": "Få noe testet"
+    },
+    "talks": {
+      "title": "Foredrag",
+      "text": "Mer enn 200 siden 2018, for skoler, bedrifter og konferanser. Ingen lysbilder uten grunn, ingen fagord uten forklaring.",
+      "link": "Bestill et foredrag"
+    },
+    "tiktok": {
+      "title": "BobTheShoplifter",
+      "text": "Sikkerhetstriks og svindel plukket fra hverandre, for mer enn 130 000 mennesker på TikTok.",
+      "link": "Se på TikTok"
+    }
+  },
+  "news": "I mediene",
+  "company": {
+    "title": "Selskapet",
+    "name": "Navn",
+    "address": "Adresse",
+    "country": "Land",
+    "mail": "E-post",
+    "holes": "Sikkerhetshull",
+    "how": "Slik sier du fra",
+    "agreements": "Avtaler om <link>drift og hjelp</link> er med dette selskapet."
+  },
+  "helped": {
+    "alone": {
+      "title": "Det er plass til flere",
+      "text": "Daniel har laget det alene så langt, men alle kan sende inn en endring i koden, en plugin, et rapporttema eller en bedre guide."
+    },
+    "several": {
+      "title": "Det er ikke bare Daniel",
+      "text_one": "{{count}} menneske har sendt inn kode, plugins, rapporttemaer, guider eller feil som ble rettet.",
+      "text_other": "{{count}} mennesker har sendt inn kode, plugins, rapporttemaer, guider eller feil som ble rettet."
+    },
+    "link": "Alle som har hjulpet til, og hva du kan gjøre"
+  },
+  "end": {
+    "title": "Prøv å knekke det",
+    "text": "{{site}} tar vare på lister over åpne sårbarheter, så det bør tåle folk som leter etter dem. Koden er åpen. Finner du et hull, så si fra til oss før du sier det til andre.",
+    "report": "Meld fra om et hull",
+    "how": "Slik er det beskyttet"
+  }
+}

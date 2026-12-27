@@ -3,7 +3,7 @@ import { X } from "@lucide/vue";
 
 // Shows a picture on the page in full. Whatever has data-enlarge can be pressed, also in
 // texts that are finished HTML: the layout hears it and calls open().
-const say = useSay();
+const t = useTexts("frame");
 const box = useTemplateRef("box");
 const picture = shallowRef<{ src: string; alt: string; width: number; height: number; tall: boolean }>();
 
@@ -24,11 +24,11 @@ defineExpose({ open });
 </script>
 
 <template>
-  <dialog ref="box" class="site-large" :aria-label="picture?.alt || say('Picture', 'Bilde')" @click="box?.close()" @close="picture = undefined">
+  <dialog ref="box" class="site-large" :aria-label="picture?.alt || t('picture.name')" @click="box?.close()" @close="picture = undefined">
     <template v-if="picture">
       <div class="site-large-room sk-scroll" :style="{ maxWidth: `min(100%, ${picture.width}px)` }"><img :src="picture.src" :alt="picture.alt" :width="picture.width" :height="picture.height" :style="picture.tall && { maxHeight: 'none' }" /></div>
       <p v-if="picture.alt" class="site-large-words">{{ picture.alt }}</p>
-      <button type="button" class="site-large-close" :aria-label="say('Close', 'Lukk')"><X :size="20" aria-hidden="true" /></button>
+      <button type="button" class="site-large-close" :aria-label="t('picture.close')"><X :size="20" aria-hidden="true" /></button>
     </template>
   </dialog>
 </template>

@@ -1,0 +1,14 @@
+{
+  "pictures": {
+    "bounty": "The Bug bounty page: what waits for the hunter, and every report with where it stands and what it paid",
+    "attack": "A page of a report: the tactics of MITRE ATT&CK, their techniques and how many findings are behind each",
+    "jira": "A finding with its Jira ticket: the key, the status and who has it",
+    "scanners": "The columns of a CSV file are matched with the parts of a finding, and beside it are the findings that come out",
+    "permissions": "Before a plugin is installed: what it does, what it may read and change, what AI agents may use it for, and which address it may reach"
+  },
+  "notes": {
+    "secrets": "A plugin can sign in with your token. It never gets to see it.",
+    "fetch": "Only to addresses you allowed when you installed it.",
+    "comments": "Works because it asked to comment on findings, and you said yes."
+  }
+}

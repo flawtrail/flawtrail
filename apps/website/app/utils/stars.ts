@@ -6,9 +6,9 @@ export interface Stars {
   stars: number;
 }
 
-/** 940, 1.2k, 12k: as GitHub shows it on its own button. `point`: "," in Norwegian. */
-export function shortNumber(n: number, point = ".") {
+/** 940, 1.2k, 12k: as GitHub shows it on its own button, with the point as a language writes it. */
+export function shortNumber(n: number, locale = "en-GB") {
   if (n < 1000) return String(n);
   const thousands = n < 10_000 ? Math.floor(n / 100) / 10 : Math.floor(n / 1000);
-  return `${String(thousands).replace(".", point)}k`;
+  return `${thousands.toLocaleString(locale)}k`;
 }

@@ -17,6 +17,8 @@ function folder(): string {
   return join(here, "locales");
 }
 export const LOCALES = folder();
+/** Those of the website are beside its code. The app doesn't need them, and a language can be in one of the two. */
+export const WEBSITE = join(LOCALES, "../apps/website/locales");
 
 const read = (path: string): string | null => (existsSync(path) ? readFileSync(path, "utf8") : null);
 
@@ -27,12 +29,13 @@ export const pathOf = (language: string, area: string, dir = LOCALES): string =>
 
 /** One file. Null when there is none. */
 export function readTexts(language: string, area: string, dir = LOCALES): Texts | null {
-  const raw = read(pathOf(language, area, dir));
+  const path = pathOf(language, area, dir);
+  const raw = read(path);
   if (raw === null) return null;
   try {
     return JSON.parse(raw) as Texts;
   } catch (e) {
-    throw new Error(`locales/${language}/${area}.json isn't valid JSON: ${(e as Error).message}`);
+    throw new Error(`${path} isn't valid JSON: ${(e as Error).message}`);
   }
 }
 

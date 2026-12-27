@@ -14,7 +14,8 @@ export const PRICES = {
   template: 100,
 };
 /** Where the servers stand. In the EEA, so the GDPR holds, but not in the EU. */
-export const HOSTED_IN = { en: "Norway", no: "Norge" };
+export const HOSTED_IN = "Norway";
+/** For the pages that are only in English. The others have a text for it, because languages put the sign or the word in different places. */
 export const euros = (n: number) => `€${n.toLocaleString("en-GB")}`;
 
 /** Opens the mail app of whoever presses it, with the letter begun. */

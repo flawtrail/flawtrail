@@ -1,0 +1,59 @@
+{
+  "title": "Personvern: det vi vet om deg",
+  "description": "Hva dette nettstedet, den åpne demoen og e-post til oss lagrer om deg, hvor lenge, og hva du kan be om. Ingen informasjonskapsler, ingen sporing, og et {{site}} på din egen server forteller oss ingenting.",
+  "name": "Personvern",
+  "heading": "Det vi vet om deg",
+  "lead": "Veldig lite. Dette nettstedet setter ingen informasjonskapsler, har ingen kontoer og følger ikke etter noen. Her er resten.",
+  "subject": "Personvern",
+  "who": {
+    "id": "hvem",
+    "title": "Hvem som har ansvaret",
+    "text": "{{company}}, org.nr. {{number}} MVA, {{address}}. Skriv til <mail>{{mail}}</mail>, så svarer et menneske."
+  },
+  "website": {
+    "id": "nettstedet",
+    "title": "Dette nettstedet",
+    "browser": "<strong>Nettleseren din husker</strong> om du valgte lyst eller mørkt. Det blir hos deg.",
+    "log": "<strong>Serveren fører en logg</strong> over hva noen ba om, når, og fra hvilken IP-adresse. Vi bruker den til å finne feil og stoppe angrep, som er vår berettigede interesse, og den er borte etter 14 dager.",
+    "cloudflare": "<strong>Cloudflare står foran</strong> og sender sidene videre, så de ser også IP-adressen din. Tror de at du er en robot, kan de sette en egen informasjonskapsel en kort stund.",
+    "others": "Det er ingen reklame, ingen statistikkverktøy, og ingen skrifter, filmer eller knapper fra andre selskaper på disse sidene."
+  },
+  "contributors": {
+    "id": "bidrag",
+    "title": "Når du hjelper oss",
+    "shown": "For å takke alle ved navn viser <link>en egen side</link> hvem som har sendt oss en endring, eller meldt fra om en feil som ble rettet: navnet ditt, brukernavnet og bildet ditt på GitHub, og hvor mye du har gjort. Alt det er åpent på GitHub, og det å takke deg er vår berettigede interesse. Vi har en egen kopi, så den som leser siden, spør ikke GitHub om noe, og vi kopierer ikke e-postadressen din.",
+    "sponsors": "Er du <link>sponsor</link> på GitHub og har valgt å være synlig der, står navnet, brukernavnet og bildet ditt på den siden også, og på bildet av den som vises sammen med koden på GitHub. GitHub tar seg av betalingen, og vi ser aldri kortet ditt. Gjør sponsingen privat på GitHub, så er du borte begge steder neste gang nettstedet blir laget.",
+    "off": "Vil du helst ikke stå der, så skriv til <mail>{{mail}}</mail>, så tar vi deg bort.",
+    "subject": "Bidragsytere"
+  },
+  "mail": {
+    "id": "e-post",
+    "title": "Når du skriver til oss",
+    "kept": "Vi tar vare på brevet, navnet og adressen din så lenge vi trenger dem for å svare deg, og i to år etter det i tilfelle du kommer tilbake. Blir du kunde, krever loven at vi tar vare på fakturaer i fem år etter året de er fra.",
+    "lists": "Vi gir ikke adressen din videre, og du havner ikke på noen e-postliste."
+  },
+  "demo": {
+    "id": "demo",
+    "title": "Den åpne demoen",
+    "shared": "Demoen er én installasjon som alle deler, med oppdiktede bedrifter i. Du går inn uten navn, passord eller e-postadresse. Det du skriver der, kan alle andre lese, så <strong>ikke skriv noe ekte</strong>. Alt blir slettet hver natt.",
+    "cookie": "Demoen setter én informasjonskapsel, som holder deg logget inn til da. Den lagrer ikke IP-adressen din, men det gjør loggen på serveren, som for dette nettstedet."
+  },
+  "hosted": {
+    "id": "drift",
+    "title": "Installasjoner vi drifter",
+    "decides": "Bedriften som bruker en installasjon, bestemmer hva som er i den og hvem som får se det. Vi bare passer på den, slik bedriften ber oss om. Hvordan vi gjør det, står i <link>databehandleravtalen</link>, som er på engelsk. Vil du vite hva en bedrift har lagret om deg, så spør bedriften, og vi hjelper dem med å finne det.",
+    "agreement": "Til selve avtalen har vi navn, e-postadresse og telefonnummer til dem vi snakker med der, og hvor mange testere det var hver måned. Det er det regningen lages av."
+  },
+  "yours": {
+    "id": "egen",
+    "title": "Din egen installasjon",
+    "text": "Kjører du {{site}} selv, kommer ingenting i det til oss. Mens en administrator har innstillingene åpne, spør det GitHub om det finnes en nyere versjon. Det skjer som regel to ganger om dagen. Hver sjette time leser det også listen over plugins fra GitHub, for å se om noen av dem har en nyere versjon. Ingen av delene sier hvem som spør, hvilken versjon du kjører eller hvilke plugins du har, men GitHub ser IP-adressen spørsmålet kommer fra. Du kan slå av begge."
+  },
+  "rights": {
+    "id": "rettigheter",
+    "title": "Det du kan be om",
+    "ask": "Du kan spørre oss hva vi har om deg, få en kopi, få det rettet eller slettet, og protestere mot hvordan vi bruker det. Skriv til <mail>{{mail}}</mail>. Du får svar innen en måned, som regel før.",
+    "complain": "Mener du at vi gjør dette feil, kan du klage til <link>Datatilsynet</link>."
+  },
+  "changed": "Sist endret {{date}}."
+}

@@ -1,0 +1,22 @@
+{
+  "choose": "See it in another theme",
+  "enlarge": "Show it large: {{sheet}}, {{theme}}",
+  "picture": "{{sheet}} of the sample report, in the theme {{theme}}",
+  "sheets": {
+    "cover": "Cover",
+    "finding": "A finding"
+  },
+  "says": {
+    "nordic": "Serif body, grotesk headings, fjord blue. The default.",
+    "corporate": "All-sans, band cover, grid tables. Safe for any brand.",
+    "editorial": "Typographic cover, display serif, generous margins.",
+    "technical": "Plex family, numbered everything, striped tables.",
+    "assurance": "Its own layout, written as code: findings on the cover, rating blocks, a contact page.",
+    "fathom": "A sea chart of the findings: the deeper, the more serious. Attack paths are drawn as courses, scores are put in words.",
+    "perimeter": "For firms that test others: a floor plan with every finding as an open door, how you got in, and a statement the customer can show.",
+    "stripes": "A stripe for each finding, as wide as it is serious. What is fixed is cut short, so the next report looks better than this one.",
+    "monogram": "Your initial, as large as the page and cut off by it. Every section opens with its number the same way.",
+    "mosaic": "Your name in squares, and after it a dot for each finding, as large as it is serious. A ring is one that is fixed.",
+    "flawtrail": "The product's own look: every finding is a dot on the logo's trail, red until somebody works on it and green when it is fixed."
+  }
+}

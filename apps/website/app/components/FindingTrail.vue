@@ -1,12 +1,11 @@
 <script setup lang="ts">
 import { EXHIBIT } from "#site/demo/exhibit";
 import { SUBMITTED_SHORT, findingFor, person } from "#site/demo/story";
-import type { HomeText } from "#site/texts/home";
 
 // What becomes of one finding, and who does what with it. The parts of the app are
 // the app's own. The dot goes down the trail as you read, with the colour of the
 // finding where you are, and so does the one in the logo.
-const { t } = defineProps<{ t: HomeText["trail"] }>();
+const t = useTexts("home");
 provide(EXHIBIT, true);
 
 const finding = findingFor("ciso");
@@ -48,9 +47,9 @@ onBeforeUnmount(() => {
     <li v-for="(s, i) in STOPS" :key="s.who" ref="stops" :data-stop="i" class="pb-14 pl-9 last:pb-2 sm:pl-12 lg:pb-20">
       <div class="flex items-center gap-3">
         <PersonAvatar :person="person(s.who)" :size="32" />
-        <h3 class="site-h3">{{ t.stops[s.who].title }}</h3>
+        <h3 class="site-h3">{{ t(`trail.stops.${s.who}.title`) }}</h3>
       </div>
-      <p class="mt-3 max-w-[58ch] text-body text-ink-2">{{ t.stops[s.who].text }}</p>
+      <p class="mt-3 max-w-[58ch] text-body text-ink-2">{{ t(`trail.stops.${s.who}.text`) }}</p>
 
       <!-- The app speaks English, whatever this page does. -->
       <div class="mt-5 max-w-[38rem]" lang="en">

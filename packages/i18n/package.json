@@ -9,6 +9,7 @@
     ".": "./src/index.ts",
     "./browser": "./src/browser.ts",
     "./check": "./src/check.ts",
+    "./check-files": "./src/check-files.ts",
     "./files": "./src/files.ts",
     "./vite": "./src/vite.ts",
     "./find": "./src/find.ts",

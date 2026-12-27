@@ -92,6 +92,44 @@ doesn't. If Flawtrail was running before you added the language, start it again.
 
 Look at the pages on a narrow window too. Long words have to fit on a phone.
 
+## The website
+
+[flawtrail.com](https://flawtrail.com/no) has its texts in
+[`apps/website/locales`](https://github.com/flawtrail/flawtrail/tree/main/apps/website/locales),
+written in the same way. It is apart from the app: a language can be in one of them and not
+in the other. The guides, and the pages about features and plugins, are in English.
+
+```sh
+pnpm i18n:add de website
+```
+
+Which pages your language has is up to you. The front page is one of them, and each page
+has files of its own:
+
+| Page | Files |
+|---|---|
+| All of them: the menus, the buttons and the error page | `frame.json`, `missing.json` |
+| The front page | `home.json`, `film.json`, `log.json`, `plugins.json`, `themes.json` |
+| Prices, *About* and privacy | `pricing.json`, `about.json`, `privacy.json` |
+
+When those of a page are done, write its address in your language in
+`apps/website/app/utils/languages.ts`. That line is all the code there is to change:
+
+```ts
+{ code: "de", name: "Deutsch", pages: { home: "/de", pricing: "/de/preise" } },
+```
+
+The website now has the pages, offers the language on them and tells search engines. It
+isn't built as long as a page on the list lacks a text, and says which. In `frame.json` and
+`missing.json` an empty text is in English. The texts called `id` in `privacy.json` are the
+end of an address: small letters, with `-` instead of a space. The first links in
+`frame.json` stand side by side at the top of every page, so keep them short, and look at
+them in a window that is 1024 pixels wide.
+
+```sh
+pnpm --filter @flawtrail/website dev     # http://localhost:3200/de
+```
+
 ## The words to choose
 
 - **Write the way people talk at work.** Short sentences, and say *you* the way a

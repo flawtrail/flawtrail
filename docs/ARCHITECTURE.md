@@ -62,7 +62,8 @@ packages/
   telemetry/   Traces and metrics over OpenTelemetry; off without an address
   i18n/        The texts of the app and of reports in every language: reads locales,
                checks and syncs them, and puts them into what is built
-locales/       A folder for each language, a JSON file for each area
+locales/       A folder for each language, a JSON file for each area. The website has its
+               own, in apps/website/locales
 plugins/       The official plugins; their built files ship with the web app
 themes/        The report themes that come with Flawtrail
 ai/            The plugin for Claude Code
@@ -911,6 +912,11 @@ lists the files, and a test only lets that list get shorter.
   those before it takes over, so nothing flashes and nothing differs. A Vite plugin adds to
   each file with texts which areas it needs, so an area comes with the code that shows it,
   and only in the language in use.
+- **The website has its texts in `apps/website/locales`**, in the same format and looked
+  after by the same tool. The app never reads that folder, so neither carries the texts of
+  the other. There the language is in the address, for search engines: a list of languages
+  (`apps/website/app/utils/languages.ts`) has the address of each page in each of them, and
+  a Nuxt module makes the pages from one file and gives each only its own texts.
 - **What the server refuses with** has a name (`sayError`): the page shows it in its own
   language. The sentence in the answer is English, for scripts, agents and logs.
 - **Emails** are in the language of whoever gets them, else in the organisation's.

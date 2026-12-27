@@ -1,0 +1,22 @@
+{
+  "choose": "Se den i et annet tema",
+  "enlarge": "Vis den stor: {{sheet}}, {{theme}}",
+  "picture": "{{sheet}} i eksempelrapporten, i temaet {{theme}}",
+  "sheets": {
+    "cover": "Forsiden",
+    "finding": "Et funn"
+  },
+  "says": {
+    "nordic": "Brødtekst med seriffer, groteske overskrifter, fjordblått. Den du får fra start.",
+    "corporate": "Uten seriffer, fargefelt på forsiden, tabeller med rutenett. Trygg for ethvert merke.",
+    "editorial": "Forside av skrift, store overskrifter med seriffer, luftige marger.",
+    "technical": "Plex-familien, nummer på alt, stripete tabeller.",
+    "assurance": "Et helt eget oppsett, skrevet som kode: funnene på forsiden, felt for vurderingen, en side med kontakter.",
+    "fathom": "Et sjøkart over funnene: jo dypere, jo mer alvorlig. Angrepsveier tegnes som kurser, og poeng settes i ord.",
+    "perimeter": "For firmaer som tester andre: en plantegning med hvert funn som en åpen dør, veien dere kom inn, og en erklæring kunden kan vise fram.",
+    "stripes": "En stripe for hvert funn, så bred som det er alvorlig. Det som er rettet, kuttes av, så neste rapport ser bedre ut enn denne.",
+    "monogram": "Forbokstaven deres, så stor som siden og kuttet av den. Hver del åpner med nummeret sitt på samme måte.",
+    "mosaic": "Navnet deres i ruter, og etter det en prikk for hvert funn, så stor som det er alvorlig. En ring er et som er rettet.",
+    "flawtrail": "Vårt eget uttrykk: hvert funn er en prikk på sporet i logoen, rød til noen jobber med det og grønn når det er rettet."
+  }
+}

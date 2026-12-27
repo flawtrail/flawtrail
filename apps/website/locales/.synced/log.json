@@ -1,0 +1,32 @@
+{
+  "said": "“Something hit our meter API at {{time}}, {{zone}}.”",
+  "at": "What time they say it was",
+  "zone": "Whose clock that is",
+  "zones": {
+    "oslo": "Oslo time",
+    "utc": "UTC"
+  },
+  "track": "What the log has for 8 December, in Oslo time",
+  "answers": {
+    "yes": {
+      "title": "Yes, this looks like us",
+      "text": "Something in the log is about that address, within 15 minutes of it."
+    },
+    "other": {
+      "title": "We were working then, but not on that address",
+      "text": "The log only has what somebody wrote down, so ask the team before you say no."
+    },
+    "working": {
+      "title": "We were working then",
+      "text": "Compare it with what the customer saw."
+    },
+    "maybe": {
+      "title": "Maybe",
+      "text": "Something that started before has no end in the log, so it may still have been going on."
+    },
+    "nothing": {
+      "title": "Nothing in the log then",
+      "text": "The log only has what somebody wrote down, so ask the team before you say no."
+    }
+  }
+}

@@ -56,8 +56,9 @@ engines to stay away.
 |---|---|
 | The name, the description, the address of the code | `site.ts` |
 | Who makes it, who customers make an agreement with, from when the terms hold, and the address of the demo | `site.ts` |
-| What the terms, the privacy page and the data processing agreement say | `app/pages/{terms,privacy,data-processing}.vue`. Have a lawyer read a change. The privacy page is also in Norwegian, in `app/pages/no/personvern.vue`: change both |
-| The front page, the prices, *About* and the film, in English and Norwegian | `app/texts`. Which pages are in Norwegian too is in `app/utils/languages.ts` |
+| What the terms, the privacy page and the data processing agreement say | `app/pages/{terms,data-processing}.vue`, and `locales/*/privacy.json`. Have a lawyer read a change |
+| What the front page, the prices, *About*, the privacy page, the film and the menus say | `locales/en`, and the same in the other languages. After a change in English, `pnpm i18n:sync` says what to look at in them |
+| Which languages there are, and which pages are in them | `app/utils/languages.ts`. [How to add one](../../docs/TRANSLATING.md#the-website) |
 | Which guides there are, in what order, and what they are called | `guides.ts` |
 | Who is on `/sponsors` and in the picture of it that the README shows | `GITHUB_TOKEN=… node scripts/sponsors.ts` asks GitHub, and writes `sponsors.json` and the pictures: only those who chose to be seen, and the amounts as they are on GitHub Sponsors. GitHub does it too before it builds the image. Whose page it is, is in `site.ts`. The houses are drawn in `app/utils/evening.ts` |
 | Who is on `/contributors` | `pnpm --filter @flawtrail/website contributors` asks GitHub, and writes `contributors.json` and the pictures. GitHub does it too before it builds the image. Which repositories count, and who is left out, is in `site.ts` |
@@ -66,8 +67,12 @@ engines to stay away.
 | The finding on the front page | `app/demo/story.ts` |
 | The pictures of the app and of reports | `pnpm --filter @flawtrail/website pictures`; what it needs is in `scripts/pictures.ts`. They are large. `SizedImage.vue` makes the sizes a page needs, as files, when the website is built ([Nuxt Image](https://image.nuxt.com)). Nothing is resized on the server, so it needs no room to keep them in |
 | The pictures on the page of a plugin | The plugin's own `screenshots/`. Is there a sharper one of the same screen in `public/pictures/plugins`, that one: `… pictures plugins` takes them |
-| The page for an address that leads nowhere | `app/texts/missing.ts` and `app/components/MissingPage.vue` |
+| The page for an address that leads nowhere | `locales/*/missing.json` and `app/components/MissingPage.vue` |
 | The film, and the pictures `public/social.png` and `public/shore.webp` | [`apps/video`](../video/README.md) |
+
+A page that is in several languages is one file in `app/pages`, with its texts from
+`useTexts`. `modules/languages.ts` makes an address of it for each language that has it, and
+gives it the texts of that language only.
 
 `test/website.test.ts` holds what the pages say against the product: themes, scores, how
 AI tools are connected, that every file in `docs/` has a page, and that the name of the

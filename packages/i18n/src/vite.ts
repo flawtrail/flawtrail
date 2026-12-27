@@ -28,7 +28,9 @@ interface Plugin {
 const PREFIX = "#texts/";
 /** What Vite calls them. Not with a #: a browser fetches them by this name while the app is being worked on. */
 const FOUND = "\0texts:";
-const module = (value: unknown) => `export default ${JSON.stringify(value).replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029")};`;
+/** As code. Two characters end a line there, and not in JSON. */
+export const written = (value: unknown): string => JSON.stringify(value).replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
+const module = (value: unknown) => `export default ${written(value)};`;
 
 /** One area as a browser gets it. */
 export function filledIn(language: string, area: string, dir = LOCALES): Texts {
@@ -92,10 +94,12 @@ export const waitForTexts = (code: string): string => code.replace(LATER, "$1.th
 /**
  * For an app. `fetched`: a file with texts says which areas it needs, and the browser
  * gets them in the language of whoever looks. `english`: the areas it uses become part
- * of it, for what is only in English, such as the website and Storybook.
+ * of it, for what is only in English, such as the website and Storybook. `apart`: a
+ * folder whose files have texts of their own, by names that can be the same as here.
  */
-export function texts(mode: "fetched" | "english"): Plugin[] {
+export function texts(mode: "fetched" | "english", apart?: string): Plugin[] {
   const uses = new Map<string, string[]>();
+  const own = apart?.replaceAll("\\", "/").replace(/\/?$/, "/");
   return [
     textModules(),
     {
@@ -103,7 +107,7 @@ export function texts(mode: "fetched" | "english"): Plugin[] {
       name: "texts:find",
       enforce: "pre",
       transform(code, id) {
-        if (/\.(vue|ts)$/.test(id) && !id.includes("/node_modules/") && !id.includes("/packages/i18n/")) uses.set(id, areasUsed(code));
+        if (/\.(vue|ts)$/.test(id) && !id.includes("/node_modules/") && !id.includes("/packages/i18n/") && !(own && id.startsWith(own))) uses.set(id, areasUsed(code));
         return undefined;
       },
     },

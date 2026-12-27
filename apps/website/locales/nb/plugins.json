@@ -1,0 +1,14 @@
+{
+  "pictures": {
+    "bounty": "Bug bounty-siden: det som venter på deg, og alle rapportene med hvor de står og hva de ga",
+    "attack": "En side i en rapport: taktikkene i MITRE ATT&CK, teknikkene og hvor mange funn som står bak hver",
+    "jira": "Et funn med Jira-saken sin: nummeret, statusen og hvem som har den",
+    "scanners": "Kolonnene i en CSV-fil kobles til delene av et funn, og ved siden av står funnene som kommer ut",
+    "permissions": "Før en plugin installeres: hva den gjør, hva den får lese og endre, hva AI-agenter får bruke den til, og hvilken adresse den når"
+  },
+  "notes": {
+    "secrets": "En plugin kan logge inn med tokenet ditt. Den får aldri se det.",
+    "fetch": "Bare til adresser du tillot da du installerte den.",
+    "comments": "Virker fordi den ba om å få kommentere funn, og du sa ja."
+  }
+}

@@ -18,28 +18,28 @@ interface Page {
 }
 
 /** Nuxt SEO says that every page is in English. It says so with a low priority, but of these the last one counts, so this comes after it. */
-export const usePageLanguage = (norwegian: boolean) => useHead({ htmlAttrs: { lang: norwegian ? "nb" : "en" } }, { tagPriority: 1000 });
+export const usePageLanguage = (lang: string) => useHead({ htmlAttrs: { lang } }, { tagPriority: 1000 });
 
 /** Everything a search engine, an assistant or a shared link shows of a page. Nuxt SEO adds the address and the languages. */
 export function usePage({ title, description, name = title, picture = "", plugin = "", people = [], under, about = [] }: Page) {
   const path = useRoute().path.replace(/\/+$/, "") || "/";
   const url = SITE.url + path;
-  const norwegian = isNorwegian(path);
-  const twin = twinOf(path);
+  const { language, locale } = useLanguage();
+  const { code, pages } = language.value;
   useHead({
     title: `${title} | ${SITE.name}`,
     titleTemplate: "%s",
-    link: twin && SITE.url ? [...([["en", norwegian ? twin : path], ["nb", norwegian ? path : twin], ["x-default", norwegian ? twin : path]] as const).map(([hreflang, to]) => ({ rel: "alternate" as const, hreflang, href: SITE.url + to }))] : [],
+    link: SITE.url ? alternatesOf(path, SITE.url) : [],
   });
-  usePageLanguage(norwegian);
-  useSeoMeta({ description, ogType: "website", ogLocale: norwegian ? "nb_NO" : "en_GB", ogTitle: title, ogDescription: description, twitterCard: "summary_large_image" });
+  usePageLanguage(code);
+  useSeoMeta({ description, ogType: "website", ogLocale: locale.value.replaceAll("-", "_"), ogTitle: title, ogDescription: description, twitterCard: "summary_large_image" });
   useRobotsRule(SITE.url ? "index, follow, max-image-preview:large" : "noindex, nofollow");
   defineOgImage("Page.takumi", { title, says: description, picture, plugin, people: people.map((p) => ({ name: nameOf(p), picture: p.picture })), at: url.replace(/^https?:\/\//, "").replace(/\/$/, "") }, { alt: `${title}. ${description}` });
   // Only the server says it: nobody reads it in a browser.
   if (import.meta.server && SITE.url)
     useSchemaOrg([
-      defineWebPage({ name: title, description, inLanguage: norwegian ? "nb" : "en" }),
-      ...(path === "/" || path === "/no" ? [] : [defineBreadcrumb({ itemListElement: [{ name: SITE.name, item: norwegian ? "/no" : "/" }, ...(under ? [{ name: under.name, item: under.path }] : []), { name, item: path }] })]),
+      defineWebPage({ name: title, description, inLanguage: code }),
+      ...(path === pages.home ? [] : [defineBreadcrumb({ itemListElement: [{ name: SITE.name, item: pages.home }, ...(under ? [{ name: under.name, item: under.path }] : []), { name, item: path }] })]),
       ...about,
     ]);
 }

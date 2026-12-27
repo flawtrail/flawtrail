@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { SITE } from "#about";
-import { HOME_EN } from "#site/texts/home";
+import plugins from "#locales/en/plugins";
 
+bringTexts("en", { plugins });
+const t = useTexts("plugins");
 const groups = await usePlugins();
 /** What a group looks like in the app. The ones without a picture stand together, below the others. */
 const SEEN: Record<string, { name: string; alt: string }> = {
-  "Tickets and messages": { name: "jira", alt: HOME_EN.plugins.seen.jira.alt },
-  "Bug bounty": { name: "hunting", alt: HOME_EN.plugins.seen.bounty.alt },
-  Scanners: { name: "scanners", alt: HOME_EN.plugins.seen.scanners.alt },
+  "Tickets and messages": { name: "jira", alt: t("pictures.jira") },
+  "Bug bounty": { name: "hunting", alt: t("pictures.bounty") },
+  Scanners: { name: "scanners", alt: t("pictures.scanners") },
   Findings: { name: "matrix", alt: "The ATT&CK page of an engagement: the techniques of its findings, sorted by tactic" },
   Tools: { name: "planner", alt: "The planner: who tests what over the next months, who is away, and a warning that somebody is booked then" },
 };
@@ -70,7 +72,7 @@ usePage({
             </div>
             <p class="mt-7"><NuxtLink to="/docs/plugins" class="site-link text-body">How trust works, and plugins from others</NuxtLink></p>
           </div>
-          <LazyAppPicture hydrate-never name="permissions" :alt="HOME_EN.plugins.may.alt" class="mx-auto w-full max-w-lg" />
+          <LazyAppPicture hydrate-never name="permissions" :alt="t('pictures.permissions')" class="mx-auto w-full max-w-lg" />
         </div>
       </div>
     </section>
@@ -94,7 +96,7 @@ usePage({
         <p class="max-w-[56ch] text-body text-ink-2">A scanner only you use, a ticket system nobody else has, a check before a report goes out. A plugin is a little TypeScript, tested in the same sandbox it will run in.</p>
         <p class="max-w-[56ch] text-body text-ink-2">This function sends a finding to an address of yours. It is from the plugin Example, as it is in the source code.</p>
       </div>
-      <PluginCode class="mt-8" :notes="HOME_EN.plugins.write.notes" label="A function of the example plugin" />
+      <PluginCode class="mt-8" label="A function of the example plugin" />
       <div class="mt-14 grid items-start gap-x-14 gap-y-12 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
         <div class="min-w-0">
           <h3 class="site-h3">Begin with a copy of it</h3>

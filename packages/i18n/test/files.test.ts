@@ -3,11 +3,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { checkFiles } from "../src/check-files.ts";
-import { LOCALES } from "../src/files.ts";
+import { LOCALES, WEBSITE } from "../src/files.ts";
 import { filledIn, textModules, texts, textsUsed, waitForTexts } from "../src/vite.ts";
 
 it("the language files are in order", () => {
   expect(checkFiles()).toEqual([]);
+  expect(checkFiles(WEBSITE, "apps/website/locales")).toEqual([]);
 });
 
 describe("the check", () => {
@@ -34,6 +35,14 @@ describe("the check", () => {
   it("finds a folder that isn't a language", () => {
     mkdirSync(join(dir, "norsk"));
     expect(checkFiles(dir).join("\n")).toContain("isn't the code of a language");
+  });
+  it("says in which folder it is, and knows the files of the app only", () => {
+    put("en/prices.json", '{"free":"Free"}');
+    put(".synced/prices.json", '{"free":"Free"}');
+    expect(checkFiles(dir)).toEqual(["locales/en/prices.json: a new area needs a line in packages/i18n/src/areas.ts"]);
+    expect(checkFiles(dir, "apps/website/locales")).toEqual([]);
+    put("nb/prices.json", '{"nope":"x"}');
+    expect(checkFiles(dir, "apps/website/locales").join("\n")).toMatch(/^apps\/website\/locales\/nb\/prices\.json: /);
   });
 });
 
@@ -76,5 +85,11 @@ describe("what is built", () => {
     expect(run("fetched")).toContain('__needTexts("ui")');
     expect(run("fetched", true)).toBeUndefined();
     expect(run("english")).toContain('import __texts0 from "#texts/en/ui"');
+  });
+  it("leaves out a folder that has texts of its own", () => {
+    const [, find, need] = texts("english", "C:\\site\\app");
+    const areas = (id: string) => (find!.transform!('$t("ui.close")', id), need!.transform!("code", id, {})?.code);
+    expect(areas("C:/site/app/a.vue")).toBeUndefined();
+    expect(areas("C:/site/app-of-others/a.vue")).toContain('"#texts/en/ui"');
   });
 });

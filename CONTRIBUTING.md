@@ -107,7 +107,8 @@ Comments explain why. The code says what.
 Texts are in `locales/en`, not in the code: `$t("home.queue.empty")` in the app, `sayError`
 in the API. After a change there, run `pnpm i18n:sync`, which tells the other languages, and
 `pnpm i18n:check`. You don't have to translate anything. Files whose texts are still in the
-code are in `apps/web/texts-left.txt`; a new one can't be added.
+code are in `apps/web/texts-left.txt`; a new one can't be added. The website has its texts in
+`apps/website/locales`.
 
 ## Licence of what you send
 

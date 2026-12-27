@@ -1,0 +1,59 @@
+{
+  "title": "Privacy: what we know about you",
+  "description": "What this website, the public demo and mail to us store about you, for how long, and what you can ask for. No cookies, no tracking, and a {{site}} on your own server tells us nothing.",
+  "name": "Privacy",
+  "heading": "What we know about you",
+  "lead": "Very little. This website sets no cookies, has no accounts and follows nobody. Here is the rest.",
+  "subject": "Privacy",
+  "who": {
+    "id": "who",
+    "title": "Who is responsible",
+    "text": "{{company}}, Org.nr. {{number}} MVA, {{address}}. Write to <mail>{{mail}}</mail>, and a person answers."
+  },
+  "website": {
+    "id": "website",
+    "title": "This website",
+    "browser": "<strong>Your browser remembers</strong> whether you chose light or dark. That stays with you.",
+    "log": "<strong>The server writes a log</strong> of what was asked for, when, and from which IP address. We use it to find faults and stop attacks, which is our legitimate interest, and it is gone after 14 days.",
+    "cloudflare": "<strong>Cloudflare stands in front</strong> and passes the pages on, so it sees your IP address too. When it thinks that you are a robot, it may set a cookie of its own for a short time.",
+    "others": "There are no advertisements, no analytics, and no fonts, films or buttons from other companies on these pages."
+  },
+  "contributors": {
+    "id": "contributors",
+    "title": "When you help us",
+    "shown": "To thank everybody by name, <link>a page</link> shows who sent us a change or a bug report that led to a fix: your name, your login and your picture on GitHub, and how much you did. All of that is public on GitHub, and thanking you is our legitimate interest. We keep a copy of it, so whoever reads the page asks GitHub for nothing, and we don't copy your email address.",
+    "sponsors": "If you <link>sponsor the work</link> on GitHub and chose there to be seen, your name, your login and your picture are on that page too, and in the picture of it that the code on GitHub shows. GitHub handles the payment, and we never see your card. Make the sponsorship private on GitHub, and you are gone from both the next time this website is made.",
+    "off": "If you would rather not be there, write to <mail>{{mail}}</mail>, and we take you off.",
+    "subject": "Contributors"
+  },
+  "mail": {
+    "id": "mail",
+    "title": "When you write to us",
+    "kept": "We keep your letter, your name and your address for as long as we need them to answer you, and for two years after that in case you come back. If you become a customer, the law makes us keep invoices for five years after the year they are from.",
+    "lists": "We don't pass your address on, and you won't be on a mailing list."
+  },
+  "demo": {
+    "id": "demo",
+    "title": "The public demo",
+    "shared": "The demo is one installation that everybody shares, with made-up companies in it. You come in without a name, a password or an email address. What you write there can be read by everyone else, so <strong>don't write anything real</strong>. All of it is wiped every night.",
+    "cookie": "The demo sets one cookie, which keeps you signed in until then. It doesn't store your IP address, but the log of the server does, as it does for this website."
+  },
+  "hosted": {
+    "id": "hosted",
+    "title": "Installations we host",
+    "decides": "The company that uses an installation decides what is in it and who may see it. We only look after it, on that company's instructions. How we do that is in the <link>data processing agreement</link>. Do you want to know what a company has stored about you? Then ask that company, and we help them find it.",
+    "agreement": "For the agreement itself we keep the name, email address and phone number of the people we talk to there, and how many testers there were each month. That is what the bill is made from."
+  },
+  "yours": {
+    "id": "yours",
+    "title": "Your own installation",
+    "text": "If you run {{site}} yourself, nothing in it comes to us. While an administrator has the settings open, it asks GitHub whether there is a newer version. Usually that is twice a day. Every six hours it also reads the list of plugins from GitHub, to see whether there are newer versions. Neither says who asks, which version you run or which plugins you have, but GitHub sees the IP address the question comes from. You can turn both off."
+  },
+  "rights": {
+    "id": "rights",
+    "title": "What you can ask for",
+    "ask": "You can ask us what we have about you, get a copy, have it corrected or deleted, and object to how we use it. Write to <mail>{{mail}}</mail>. You get an answer within a month, usually sooner.",
+    "complain": "If you think that we do this wrong, you can complain to <link>Datatilsynet</link>, the data protection authority in Norway, or to the one where you live."
+  },
+  "changed": "Last changed on {{date}}."
+}

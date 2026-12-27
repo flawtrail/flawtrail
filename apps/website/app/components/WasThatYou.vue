@@ -1,15 +1,16 @@
 <script setup lang="ts">
 import { ENTRIES, MINUTES, askLog, minutesOf, type Entry, type Zone } from "#site/demo/log";
-import type { HomeText } from "#site/texts/home";
 import { readClock } from "@flawtrail/core";
 
 // "Was that you?", as the app answers it: one day of an activity log, and a time that
 // somebody at the customer gives. Whose clock it was makes the difference.
-const { t } = defineProps<{ t: HomeText["log"] }>();
+const t = useTexts("log");
 
 const time = ref("08:47");
 const zone = ref<Zone>("oslo");
-const [before, between, after] = t.said.split(/\{\w+\}/) as [string, string, string];
+// The sentence has a time and a clock to choose in it, wherever the language puts them, each with the words after it.
+const [before, ...rest] = t("said").split(/\{\{(\w+)\}\}/);
+const choices = rest.flatMap((name, i) => (i % 2 ? [] : [{ name, after: rest[i + 1] }]));
 
 /** What is asked now, or was asked last as long as the time is being typed. */
 const answer = ref(askLog(time.value, zone.value)!);
@@ -36,16 +37,14 @@ const id = useId();
   <div>
     <div class="flex flex-wrap items-center gap-x-3 gap-y-3 font-display text-[1.375rem] font-[680] leading-snug tracking-[-0.03em] text-ink sm:text-[1.625rem]">
       <span>{{ before }}</span>
-      <span class="inline-flex items-center">
-        <input v-model="time" inputmode="numeric" maxlength="8" autocomplete="off" :aria-label="t.at" @change="written" class="time rounded-lg border border-line-strong bg-panel px-3 py-1 tabular-nums text-ink focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-accent" /><span aria-hidden="true">{{ between }}</span>
-      </span>
-      <span class="inline-flex items-center">
-        <fieldset class="inline-flex rounded-lg border border-line-strong bg-panel p-1 text-[0.9375rem] font-semibold tracking-normal">
-          <legend class="sr-only">{{ t.zone }}</legend>
+      <span v-for="c in choices" :key="c.name" class="inline-flex items-center">
+        <input v-if="c.name === 'time'" v-model="time" inputmode="numeric" maxlength="8" autocomplete="off" :aria-label="t('at')" @change="written" class="time rounded-lg border border-line-strong bg-panel px-3 py-1 tabular-nums text-ink focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-accent" />
+        <fieldset v-else class="inline-flex rounded-lg border border-line-strong bg-panel p-1 text-[0.9375rem] font-semibold tracking-normal">
+          <legend class="sr-only">{{ t("zone") }}</legend>
           <label v-for="z in ['oslo', 'utc'] as const" :key="z" class="cursor-pointer rounded-md px-3 py-1.5 text-ink-2 hover:text-ink has-checked:bg-accent has-checked:text-accent-ink has-focus-visible:ring-2 has-focus-visible:ring-accent has-focus-visible:ring-offset-2 has-focus-visible:ring-offset-bg">
-            <input v-model="zone" type="radio" :name="id" :value="z" class="sr-only" />{{ t.zones[z] }}
+            <input v-model="zone" type="radio" :name="id" :value="z" class="sr-only" />{{ t(`zones.${z}`) }}
           </label>
-        </fieldset><span aria-hidden="true">{{ after }}</span>
+        </fieldset><span aria-hidden="true">{{ c.after }}</span>
       </span>
     </div>
 
@@ -59,7 +58,7 @@ const id = useId();
             <span :class="['absolute top-0 whitespace-nowrap rounded-md bg-ink px-2 py-0.5 font-mono text-[0.8125rem] font-medium tabular-nums text-bg', seen ? '-translate-x-1/2' : answer.minute < FIRST ? 'left-0' : 'right-0']">{{ answer.here }}</span>
           </span>
         </div>
-        <ol class="divide-y divide-line border-y border-line" :aria-label="t.track" lang="en">
+        <ol class="divide-y divide-line border-y border-line" :aria-label="t('track')" lang="en">
           <li v-for="e in ENTRIES" :key="e.from" class="grid gap-x-6 py-3 sm:grid-cols-[calc(var(--label)-1.5rem)_minmax(0,1fr)] sm:items-center">
             <p class="relative z-20 text-sm leading-5 text-muted max-sm:w-fit max-sm:bg-bg max-sm:pr-2">
               <span :class="['font-semibold', found(e) ? 'text-ink' : 'text-ink-2']">{{ e.tool }}</span><br class="max-sm:hidden" />
@@ -71,13 +70,13 @@ const id = useId();
           </li>
         </ol>
       </div>
-      <figcaption class="mt-2.5 text-sm text-muted">{{ t.track }}</figcaption>
+      <figcaption class="mt-2.5 text-sm text-muted">{{ t("track") }}</figcaption>
     </figure>
 
     <div class="mt-8 grid gap-x-12 gap-y-5 sm:min-h-[9.5rem] md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]" aria-live="polite">
       <div>
-        <p class="site-h2 !text-[1.75rem]">{{ t.answers[answer.verdict].title }}</p>
-        <p class="mt-2 max-w-[44ch] text-body text-ink-2">{{ t.answers[answer.verdict].text }}</p>
+        <p class="site-h2 !text-[1.75rem]">{{ t(`answers.${answer.verdict}.title`) }}</p>
+        <p class="mt-2 max-w-[44ch] text-body text-ink-2">{{ t(`answers.${answer.verdict}.text`) }}</p>
       </div>
       <div v-if="answer.about.length" class="grid content-start gap-3" lang="en">
         <div v-for="e in answer.about" :key="e.from" class="rounded-xl border border-line bg-panel px-5 py-4 text-sm">

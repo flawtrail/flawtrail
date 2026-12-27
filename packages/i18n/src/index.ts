@@ -26,7 +26,8 @@ export const PLURALS = ["zero", "one", "two", "few", "many", "other"] as const;
 export type Plural = (typeof PLURALS)[number];
 
 type Name<K extends string> = K extends `${infer Text}_${Plural}` ? Text : K;
-type Names<T> = { [K in keyof T & string]: T[K] extends string ? Name<K> : `${K}.${Names<T[K]>}` }[keyof T & string];
+/** The names in a file, "menu.home", with one for all plural forms of a text. */
+export type Names<T> = { [K in keyof T & string]: T[K] extends string ? Name<K> : `${K}.${Names<T[K]>}` }[keyof T & string];
 /** Every text there is, as "area.name". Read from the English files, so a name that doesn't exist is a type error. */
 export type TextKey = { [A in keyof AreaTexts & string]: `${A}.${Names<AreaTexts[A]>}` }[keyof AreaTexts & string];
 /** The names in one area. */

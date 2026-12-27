@@ -152,7 +152,7 @@ export default defineNuxtConfig({
   },
   vite: {
     // The parts of the product that are shown here are in English.
-    plugins: [...texts("english"), tailwindcss()],
+    plugins: [...texts("english", here("./app")), tailwindcss()],
     // The app colours code in 37 languages. Here there is HTTP with JSON in it.
     resolve: {
       alias: [

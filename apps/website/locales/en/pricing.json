@@ -1,0 +1,132 @@
+{
+  "title": "Pricing: free on your own server, or hosted for you",
+  "description": "{{site}} is free to run yourself, with everything in it. Or we host it for you in Norway: {{price}} a month for each tester. System owners and AI agents are free.",
+  "name": "Pricing",
+  "heading": "Run it yourself, or leave that to us",
+  "lead": "It is the same {{site}} either way. On your own server it is free, with everything in it. If you would rather not look after a server, we do that for you.",
+  "ways": "The two ways",
+  "euros": "€{{amount}}",
+  "hosted": {
+    "title": "We host it",
+    "text": "An installation of your own in Norway, ready the same day. We see to updates, backups and the server.",
+    "for_one": "a month for {{count}} tester",
+    "for_other": "a month for {{count}} testers",
+    "slider": "People who write findings",
+    "each": "{{price}} for each, from {{least}} testers, without VAT. System owners, customers and AI agents are free.",
+    "ask": "Ask for one",
+    "subject": "A hosted {{site}}",
+    "trial": "30 days free, and no card until then."
+  },
+  "own": {
+    "title": "You host it",
+    "text": "Three steps with Docker, or a Helm chart for Kubernetes.",
+    "free": "Free",
+    "for": "for any number of people",
+    "how": "How to install it",
+    "help": "With somebody to ask",
+    "helpText": "Help with installing, updates and trouble, answered by the next working day: {{price}} a year.",
+    "helpSubject": "Help with {{site}}",
+    "write": "Write to us"
+  },
+  "plugin": {
+    "title": "Something that only you need?",
+    "text": "We write a plugin for it, from {{price}}, paid once. It works in both, and the code is yours. It is often cheaper if others may use it too.",
+    "link": "Custom plugins"
+  },
+  "template": {
+    "title": "A report that looks like you?",
+    "text": "Every theme is free, and so is putting your logo and colours on it. If you want one designed for you, we make it from {{price}}, paid once.",
+    "link": "Custom report template"
+  },
+  "who": {
+    "title": "Who does what",
+    "text": "The software is the same, so this is all that differs. In both you have:",
+    "same": {
+      "findings": "Findings, evidence, retests and deadlines",
+      "themes": "Every report theme, as PDF and Word",
+      "customers": "Customers, each behind a wall of their own",
+      "api": "The API, webhooks and all plugins",
+      "agents": "AI agents over MCP",
+      "signIn": "Your own sign-in"
+    },
+    "own": "You host it",
+    "ours": "We host it",
+    "rows": {
+      "server": {
+        "what": "The server",
+        "own": "You, with Docker or Kubernetes",
+        "ours": "Us, in Norway"
+      },
+      "updates": {
+        "what": "Updates",
+        "own": "You, one command each",
+        "ours": "Us, at a time you choose"
+      },
+      "backups": {
+        "what": "Backups",
+        "own": "You switch them on and say where they go",
+        "ours": "Every night, kept for 30 days. Ask, and you get one"
+      },
+      "data": {
+        "what": "Your data",
+        "own": "On your server",
+        "ours": "In a database and storage of your own, shared with nobody"
+      },
+      "key": {
+        "what": "The key to the files",
+        "own": "Yours",
+        "ours": "Made for you, and handed over when you leave"
+      },
+      "ai": {
+        "what": "AI",
+        "own": "Your provider, or none",
+        "ours": "Your provider, or none. We don't choose one for you"
+      },
+      "trouble": {
+        "what": "When something breaks",
+        "own": "You, with the guides and an issue on GitHub",
+        "ours": "Us. You write, and a person answers the same working day"
+      }
+    }
+  },
+  "asked": "Before you ask",
+  "questions": {
+    "tester": {
+      "title": "Who counts as a tester?",
+      "text": "Whoever writes findings: pentesters, leads and hired consultants. System owners, customers, viewers and AI agents are free, however many you have."
+    },
+    "where": {
+      "title": "Where is it, and who can read it?",
+      "text": "In a data centre in Norway, under the GDPR. We open your installation only when you ask for help with it. The data processing agreement says how it is protected, and who else is involved."
+    },
+    "hired": {
+      "title": "Somebody is hired for two weeks",
+      "text": "They count for the month they were there. The bill follows the people you have, up and down."
+    },
+    "out": {
+      "title": "Can we move out again?",
+      "text": "Any day. You get a backup with everything in it and the key, and start it on your own server. It is the same software."
+    },
+    "in": {
+      "title": "Can we move in?",
+      "text": "Yes, the same way: send us a backup of your own installation. Findings from SysReptor and Ghostwriter come along too."
+    },
+    "paid": {
+      "title": "Is anything only in the paid one?",
+      "text": "No. What you pay for is the work around it, not a part of the software."
+    },
+    "licence": {
+      "title": "The licence doesn't suit us",
+      "text": "It is free software under the AGPL. If your company can't use that, write to us about other terms."
+    }
+  },
+  "written": "All of it in writing: the <terms>terms</terms> and the <data>data processing agreement</data>. And <who>who you would be dealing with</who>.",
+  "end": {
+    "title": "See it first",
+    "demo": "Walk into the demo as a pentester or a system owner, without signing up. Or start it with example data on your own computer.",
+    "try": "Try the demo",
+    "trail": "Play through one finding right here, or start it with example data on your own computer.",
+    "follow": "Follow one finding",
+    "own": "Run it on your computer"
+  }
+}

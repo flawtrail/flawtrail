@@ -1,0 +1,64 @@
+{
+  "skip": "Skip to the content",
+  "front": "{{site}}, front page",
+  "pages": "Pages",
+  "language": "Language",
+  "search": "Search",
+  "mode": "Switch between light and dark",
+  "menu": "Menu",
+  "closeMenu": "Close the menu",
+  "star": {
+    "menu": "Star us on GitHub",
+    "long": "Star us on GitHub",
+    "short": "Star us",
+    "label": "Star us on GitHub, {{stars}} so far"
+  },
+  "links": {
+    "features": "Features",
+    "plugins": "Plugins",
+    "docs": "Docs",
+    "why": "Why Flawtrail",
+    "selfHost": "Self-host",
+    "pricing": "Pricing",
+    "customPlugins": "Custom plugins",
+    "customReport": "Custom report template",
+    "bounty": "Bug bounty",
+    "security": "Security",
+    "firstSteps": "First steps",
+    "install": "Install and back up",
+    "agents": "Connect an AI agent",
+    "writePlugin": "Write a plugin",
+    "guides": "All guides",
+    "about": "Who makes it",
+    "contributors": "Contributors",
+    "sponsors": "Sponsors",
+    "source": "Source code",
+    "changelog": "Changelog",
+    "takePart": "Take part",
+    "vulnerability": "Report a vulnerability",
+    "privacy": "Privacy",
+    "terms": "Terms",
+    "data": "Data processing"
+  },
+  "footer": {
+    "product": "Product",
+    "guides": "Guides",
+    "project": "Project",
+    "agreements": "Agreements",
+    "licence": "Open source pentest reporting. Free software under the licence <link>{{licence}}</link>.",
+    "cookies": "This website sets no cookies and follows nobody. It is made in Norway."
+  },
+  "picture": {
+    "name": "Picture",
+    "enlarge": "Show it large: {{picture}}",
+    "close": "Close"
+  },
+  "onThisPage": "On this page",
+  "country": "Norway",
+  "error": {
+    "missing": "Page not found",
+    "title": "Something went wrong",
+    "text": "Load the page again. If that doesn't help, start from the front page.",
+    "home": "To the front page"
+  }
+}

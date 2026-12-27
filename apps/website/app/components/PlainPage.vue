@@ -3,7 +3,7 @@ import { SITE } from "#about";
 
 // A page of nothing but text, such as an agreement: what is in it on the right, and
 // headings somebody can point at.
-const say = useSay();
+const t = useTexts("frame");
 defineProps<{ title: string; sections: { id: string; text: string }[]; /** An agreement. It says that it is a draft until site.ts knows from when it holds. */ agreement?: boolean }>();
 </script>
 
@@ -15,8 +15,8 @@ defineProps<{ title: string; sections: { id: string; text: string }[]; /** An ag
       <p v-else-if="agreement" class="rounded-lg bg-warning-soft px-4 py-3 !text-ink"><strong>This is a draft.</strong> Nobody has agreed to it yet, and it may still change.</p>
       <slot />
     </article>
-    <nav :aria-label="say('On this page', 'På denne siden')" class="max-lg:hidden lg:sticky lg:top-23 lg:self-start">
-      <p class="text-sm font-semibold text-ink">{{ say("On this page", "På denne siden") }}</p>
+    <nav :aria-label="t('onThisPage')" class="max-lg:hidden lg:sticky lg:top-23 lg:self-start">
+      <p class="text-sm font-semibold text-ink">{{ t("onThisPage") }}</p>
       <ul class="mt-2 flex flex-col gap-1.5 text-sm">
         <li v-for="s in sections" :key="s.id"><a :href="`#${s.id}`" class="block text-muted hover:text-ink">{{ s.text }}</a></li>
       </ul>

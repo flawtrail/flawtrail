@@ -1,0 +1,64 @@
+{
+  "skip": "Hopp til innholdet",
+  "front": "{{site}}, forsiden",
+  "pages": "Sider",
+  "language": "Språk",
+  "search": "Søk",
+  "mode": "Bytt mellom lyst og mørkt",
+  "menu": "Meny",
+  "closeMenu": "Lukk menyen",
+  "star": {
+    "menu": "Gi oss en stjerne på GitHub",
+    "long": "Gi oss en stjerne",
+    "short": "Gi stjerne",
+    "label": "Gi oss en stjerne på GitHub, {{stars}} så langt"
+  },
+  "links": {
+    "features": "Funksjoner",
+    "plugins": "Plugins",
+    "docs": "Guider",
+    "why": "Hvorfor",
+    "selfHost": "Egen server",
+    "pricing": "Priser",
+    "customPlugins": "Plugins på bestilling",
+    "customReport": "Rapportmal på bestilling",
+    "bounty": "Bug bounty",
+    "security": "Sikkerhet",
+    "firstSteps": "Kom i gang",
+    "install": "Installasjon og sikkerhetskopier",
+    "agents": "Koble til en AI-agent",
+    "writePlugin": "Skriv en plugin",
+    "guides": "Alle guider",
+    "about": "Hvem lager det",
+    "contributors": "Bidragsytere",
+    "sponsors": "Sponsorer",
+    "source": "Kildekode",
+    "changelog": "Endringer",
+    "takePart": "Bli med",
+    "vulnerability": "Meld fra om et hull",
+    "privacy": "Personvern",
+    "terms": "Vilkår",
+    "data": "Databehandling"
+  },
+  "footer": {
+    "product": "Produktet",
+    "guides": "Guider",
+    "project": "Prosjektet",
+    "agreements": "Avtaler",
+    "licence": "Pentestrapporter med åpen kildekode. Fri programvare under lisensen <link>{{licence}}</link>.",
+    "cookies": "Nettstedet setter ingen informasjonskapsler og følger ikke etter noen. Det er laget i Norge. Guidene, og sidene om funksjoner og plugins, er på engelsk."
+  },
+  "picture": {
+    "name": "Bilde",
+    "enlarge": "Vis det stort: {{picture}}",
+    "close": "Lukk"
+  },
+  "onThisPage": "På denne siden",
+  "country": "Norge",
+  "error": {
+    "missing": "Fant ikke siden",
+    "title": "Noe gikk galt",
+    "text": "Last siden på nytt. Hjelper ikke det, så start fra forsiden.",
+    "home": "Til forsiden"
+  }
+}

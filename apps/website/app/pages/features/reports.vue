@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { SITE } from "#about";
+import themes from "#locales/en/themes";
 
+bringTexts("en", { themes });
 const DELIVERED = [
   { title: "Versions that stay", text: "A delivered report keeps its number, its theme and its PDF, whatever happens to the findings afterwards." },
   { title: "Only what is ready", text: "A finding still in review is left out, and you are told before you deliver." },

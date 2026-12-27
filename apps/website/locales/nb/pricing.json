@@ -1,0 +1,132 @@
+{
+  "title": "Priser: gratis på egen server, eller driftet av oss",
+  "description": "{{site}} er gratis å kjøre selv, med alt i. Eller vi drifter det for dere i Norge, for {{price}} i måneden for hver tester. Systemeiere og AI-agenter er gratis.",
+  "name": "Priser",
+  "heading": "Kjør det selv, eller overlat det til oss",
+  "lead": "Det er det samme {{site}} uansett. På deres egen server er det gratis, med alt i. Vil dere slippe å passe på en server, gjør vi det for dere.",
+  "ways": "De to måtene",
+  "euros": "{{amount}} euro",
+  "hosted": {
+    "title": "Vi drifter det",
+    "text": "Deres egen installasjon i Norge, klar samme dag. Vi tar oss av oppdateringer, sikkerhetskopier og serveren.",
+    "for_one": "i måneden for {{count}} tester",
+    "for_other": "i måneden for {{count}} testere",
+    "slider": "Personer som skriver funn",
+    "each": "{{price}} for hver, fra {{least}} testere, uten mva. Systemeiere, kunder og AI-agenter er gratis.",
+    "ask": "Be om en installasjon",
+    "subject": "Et driftet {{site}}",
+    "trial": "Gratis i 30 dager, uten at dere oppgir noe kort."
+  },
+  "own": {
+    "title": "Dere drifter det",
+    "text": "Tre steg med Docker, eller et Helm chart for Kubernetes.",
+    "free": "Gratis",
+    "for": "for så mange dere vil",
+    "how": "Slik installerer dere det",
+    "help": "Med noen å spørre",
+    "helpText": "Hjelp med installasjon, oppdateringer og trøbbel, med svar innen neste arbeidsdag: {{price}} i året.",
+    "helpSubject": "Hjelp med {{site}}",
+    "write": "Skriv til oss"
+  },
+  "plugin": {
+    "title": "Noe som bare dere trenger?",
+    "text": "Vi skriver en plugin til det, fra {{price}}, betalt én gang. Den virker begge steder, og koden er deres. Det blir ofte billigere hvis andre også får bruke den.",
+    "link": "Plugins på bestilling"
+  },
+  "template": {
+    "title": "En rapport som ligner dere?",
+    "text": "Alle temaene er gratis, og det er det også å sette egen logo og egne farger på dem. Vil dere ha en rapportmal tegnet til dere, lager vi den fra {{price}}, betalt én gang.",
+    "link": "Rapportmal på bestilling"
+  },
+  "who": {
+    "title": "Hvem gjør hva",
+    "text": "Programmet er det samme, så dette er hele forskjellen. Begge steder får dere:",
+    "same": {
+      "findings": "Funn, bevis, nye tester og frister",
+      "themes": "Alle rapporttemaer, som PDF og Word",
+      "customers": "Kunder, hver bak sin egen vegg",
+      "api": "API-et, webhooks og alle plugins",
+      "agents": "AI-agenter over MCP",
+      "signIn": "Deres egen pålogging"
+    },
+    "own": "Dere drifter det",
+    "ours": "Vi drifter det",
+    "rows": {
+      "server": {
+        "what": "Serveren",
+        "own": "Dere, med Docker eller Kubernetes",
+        "ours": "Vi, i Norge"
+      },
+      "updates": {
+        "what": "Oppdateringer",
+        "own": "Dere, med én kommando for hver",
+        "ours": "Vi, når det passer dere"
+      },
+      "backups": {
+        "what": "Sikkerhetskopier",
+        "own": "Dere slår dem på og sier hvor de skal",
+        "ours": "Hver natt, og de tas vare på i 30 dager. Spør, så får dere en"
+      },
+      "data": {
+        "what": "Dataene deres",
+        "own": "På deres server",
+        "ours": "I en egen database og et eget lager, som ingen andre deler"
+      },
+      "key": {
+        "what": "Nøkkelen til filene",
+        "own": "Deres",
+        "ours": "Laget til dere, og utlevert når dere flytter ut"
+      },
+      "ai": {
+        "what": "AI",
+        "own": "Deres leverandør, eller ingen",
+        "ours": "Deres leverandør, eller ingen. Vi velger ikke for dere"
+      },
+      "trouble": {
+        "what": "Når noe går galt",
+        "own": "Dere, med guidene og en sak på GitHub",
+        "ours": "Vi. Dere skriver, og et menneske svarer samme arbeidsdag"
+      }
+    }
+  },
+  "asked": "Før dere spør",
+  "questions": {
+    "tester": {
+      "title": "Hvem teller som tester?",
+      "text": "De som skriver funn: pentestere, ledere og innleide konsulenter. Systemeiere, kunder, lesere og AI-agenter er gratis, uansett hvor mange dere har."
+    },
+    "where": {
+      "title": "Hvor står det, og hvem kan lese det?",
+      "text": "I et datasenter i Norge, under GDPR. Vi åpner installasjonen deres bare når dere ber om hjelp med den. I databehandleravtalen står det hvordan den er beskyttet, og hvem andre som er med."
+    },
+    "hired": {
+      "title": "Noen er leid inn i to uker",
+      "text": "De teller den måneden de var der. Regningen følger folkene dere har, opp og ned."
+    },
+    "out": {
+      "title": "Kan vi flytte ut igjen?",
+      "text": "Når som helst. Dere får en sikkerhetskopi med alt i og nøkkelen, og starter den på egen server. Det er det samme programmet."
+    },
+    "in": {
+      "title": "Kan vi flytte inn?",
+      "text": "Ja, på samme måte: Send oss en sikkerhetskopi av deres egen installasjon. Funn fra SysReptor og Ghostwriter kan også være med."
+    },
+    "paid": {
+      "title": "Er det noe som bare finnes i den betalte?",
+      "text": "Nei. Det dere betaler for, er arbeidet rundt, ikke en del av programmet."
+    },
+    "licence": {
+      "title": "Lisensen passer ikke for oss",
+      "text": "Det er fri programvare under AGPL. Kan ikke firmaet deres bruke det, så skriv til oss om andre vilkår."
+    }
+  },
+  "written": "Alt sammen skriftlig: <terms>vilkårene</terms> og <data>databehandleravtalen</data>, begge på engelsk. Og <who>hvem dere får med å gjøre</who>.",
+  "end": {
+    "title": "Se på det først",
+    "demo": "Gå rett inn i demoen som pentester eller systemeier, uten å registrere deg. Eller start det med eksempeldata på din egen maskin.",
+    "try": "Prøv demoen",
+    "trail": "Følg ett funn her på siden, eller start det med eksempeldata på din egen maskin.",
+    "follow": "Følg ett funn",
+    "own": "Kjør det på din maskin"
+  }
+}

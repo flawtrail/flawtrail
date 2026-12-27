@@ -1,0 +1,48 @@
+{
+  "name": "Produktfilmen",
+  "about": "Ett funn på {{seconds}} sekunder, fra agenten som fant det til rettingen som ble testet.",
+  "read": "Les hva som skjer i den",
+  "playFrom": "Spill av fra {{chapter}}",
+  "scenes": {
+    "pile": {
+      "title": "Slik det var før",
+      "text": "En rapport blir lagret med nytt navn åtte ganger på én kveld og natt, fra report.docx klokken 16:12 til report_ok_really_final_now.docx klokken 03:14. Så blir alle åtte merket og feid bort."
+    },
+    "agent": {
+      "title": "En agent finner det",
+      "text": "En AI-agent prøver strømmåleren til en annen kunde. Fire forespørsler blir avvist. Den femte går gjennom, og slår av strømmen hjemme hos noen andre."
+    },
+    "triage": {
+      "title": "Et menneske sjekker det",
+      "text": "Det agenten fant, venter i en kø. En tester leser det, helt ned til forespørselen og svaret som beviser det, og godtar det."
+    },
+    "report": {
+      "title": "Teamet rapporterer det",
+      "text": "Aisha, Jonas og Ingrid skriver i det samme funnet samtidig, hver med navnet sitt ved markøren. Funnet står i rapporten, som kan lastes ned som PDF eller Word."
+    },
+    "plugins": {
+      "title": "Det finnes en plugin for det",
+      "text": "Ikonene til sytten plugins kommer fram, blant dem Slack, GitHub og ServiceNow. Administratoren finner den for Jira, leser hva den får gjøre og hva AI-agenter får bruke den til, og installerer den."
+    },
+    "tool": {
+      "title": "Agenter bruker dem også",
+      "text": "Agenten ber pluginen om en sak i Jira. Ingenting blir sendt før et menneske har lest det. Eieren av målerne sier ja, og saken SEC-142 står på funnet."
+    },
+    "owner": {
+      "title": "Eieren retter det",
+      "text": "Eieren sier fra at arbeidet er i gang, skriver hva som er endret, og ber om en ny test."
+    },
+    "retest": {
+      "title": "En tester bekrefter det",
+      "text": "Testeren sender den samme forespørselen en gang til og noterer at det er rettet."
+    },
+    "fixed": {
+      "title": "Rettingen holder",
+      "text": "Forespørselen som gikk gjennom, blir avvist nå."
+    },
+    "themes": {
+      "title": "I deres eget design",
+      "text": "Én rapport i alle de elleve temaene, delt ut som kort, raskere og raskere, til de står side om side. Slutt på report_final_FINAL.docx: det blir strøket over. Så navnet, og adressen til demoen."
+    }
+  }
+}

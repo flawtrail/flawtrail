@@ -1,0 +1,220 @@
+{
+  "title": "Pentestrapporter med åpen kildekode",
+  "description": "Pentestrapportering med åpen kildekode, på din egen server. Pentestere, konsulenter, AI-agenter og systemeiere jobber med det samme funnet, fra første skann til rettingen er testet.",
+  "heading": "Pentesting, rapportering og retting på ett sted",
+  "lead": "La testere og AI-agenter jobbe sammen. Kvalitetssikre funnene, lever proffe rapporter og test at rettingene holder. Åpen kildekode, på din egen server.",
+  "demo": "Prøv demoen",
+  "run": "Kjør det selv",
+  "source": "Les kildekoden",
+  "trail": {
+    "title": "Agenter og mennesker, på det samme funnet",
+    "text": {
+      "first": "En agent får aldri sin egen rapport, og ingen kopierer det den fant fra ett verktøy til et annet. Det er ett funn, og alle gjør sin del på det.",
+      "second": "AI-verktøyet ditt logger inn slik du gjør. Du velger hva det får se, og hvor lenge."
+    },
+    "link": "Slik kobler du til en agent",
+    "stops": {
+      "agent": {
+        "title": "En agent finner noe",
+        "text": "Den tester ved siden av teamet og leverer det den fant, med bevis. Mer kan den ikke gjøre: Den kan ikke frigi et funn, eller lese et oppdrag den ikke er med på."
+      },
+      "pentester": {
+        "title": "Aisha avgjør om det er ekte",
+        "text": "Funnet venter på henne i triagen. Hun prøver det selv og godtar det, og en kollega skriver det ut sammen med henne, i samme tekst samtidig. Når det er kvalitetssikret, står det i rapporten."
+      },
+      "owner": {
+        "title": "Erik får det rettet",
+        "text": "Han eier systemet, så han ser funnet og fristen, men ikke teamets egne notater. Han bestemmer hvem som skal rette det, og ber om en ny test når det er gjort."
+      },
+      "consultant": {
+        "title": "Lars prøver igjen",
+        "text": "Ingenting lukkes fordi noen sier at det er fikset. Den som tester rettingen, skriver ned hva som skjedde, på selve funnet."
+      }
+    }
+  },
+  "report": {
+    "title": "Pentestrapportering med åpen kildekode, rett fra funnene",
+    "text": {
+      "first": "Ingen kopierer funn inn i et dokument. De som er kvalitetssikret, står allerede i rapporten, sammen med sammendraget og omfanget teamet skriver. Lever den, og den versjonen låses, får et nummer og blir til en PDF, eller en Word-fil til den som skal skrive videre i den.",
+      "second": "Velg farger, skrifter og logo, eller skriv hele oppsettet som kode."
+    }
+  },
+  "around": {
+    "title": "Det følger alltid spørsmål med en test",
+    "text": "Noen spør før den, noen underveis og noen lenge etterpå. Velg et spørsmål og se hvor svaret er.",
+    "link": "Alt det kan gjøre",
+    "asked": {
+      "asking": {
+        "who": "Produktteamet",
+        "ask": "Kan dere teste den nye appen i mars?",
+        "answer": "De spør på siden til systemet sitt, og skriver hva som er nytt og hva de er redde for. Du ser hvem som har tid, og planlegger testen ut fra det de skrev.",
+        "more": "Å be om en test",
+        "picture": "Tre tester folk har bedt om. Den fra Maria Haugen er åpen: hva hun er redd for, når hun trenger testen, og at fem funn fra forrige gang fortsatt er åpne"
+      },
+      "triage": {
+        "who": "Testerne",
+        "ask": "Hva gjør vi med alle skanneresultatene?",
+        "answer": "De venter i triagen, ved siden av det AI-agentene fant. Like resultater slås sammen, og ingenting blir et funn før et menneske har godtatt det.",
+        "more": "Skannere og AI-agenter",
+        "picture": "Triagen: resultater fra AI-agenter og skannere, der ett er merket som likt et funn som finnes fra før"
+      },
+      "together": {
+        "who": "En kollega",
+        "ask": "Kan du lese dette før det går ut?",
+        "answer": "Åpne funnet og skriv i det samtidig. Kommentarene blir ved ordene de handler om, og ingenting kommer i rapporten før en annen har lest det.",
+        "more": "Å skrive funn",
+        "picture": "Et funn to personer skriver i samtidig, med den andres markør i teksten"
+      },
+      "paths": {
+        "who": "Sikkerhetslederen",
+        "ask": "Hvor langt kunne noen ha kommet?",
+        "answer": "En angrepsvei setter funnene i den rekkefølgen noen ville brukt dem, og sier hva hvert steg gir. To middels funn kan bli én veldig dårlig dag.",
+        "more": "Angrepsveier",
+        "picture": "En angrepsvei i tre steg, fra en ubetalt ordre til penger på konto, med funnene den bruker"
+      },
+      "share": {
+        "who": "Kunden",
+        "ask": "Kan revisoren vår få rapporten?",
+        "answer": "Send en lenke som åpner akkurat denne rapporten, med passord og en siste dato. Du ser når den blir lastet ned, og kan stenge den når du vil.",
+        "more": "Trygge rapporter",
+        "picture": "En lenke til en levert rapport, laget til én person: adressen, passordet og når den slutter å virke"
+      },
+      "owner": {
+        "who": "Ledelsen",
+        "ask": "Når er det fikset?",
+        "answer": "Den som eier systemet, ser funnene og fristene, og ber om en ny test når rettingen er ute. Et funn lukkes når en tester har prøvd igjen.",
+        "more": "Retting og nye tester",
+        "picture": "Hjemmesiden til en systemeier: åpne funn med frister, systemene og det siste som har skjedd"
+      },
+      "customers": {
+        "who": "En annen kunde",
+        "ask": "Hvem andre kan se funnene våre?",
+        "answer": "Teamet ditt og deres egne folk. Hver kunde er bak en vegg som serveren passer på, og kan ikke engang se at det finnes andre.",
+        "more": "Testing for kunder",
+        "picture": "Siden til en kunde: oppdragene, åpne funn etter alvorlighet, systemene og hvem som jobber der"
+      },
+      "insights": {
+        "who": "Styret",
+        "ask": "Blir vi bedre?",
+        "answer": "Se åpen risiko i hvert system, hvilke frister som ble holdt og hvor lang tid rettinger tar, på tvers av alle testene. Hver tabell kan lagres som CSV.",
+        "more": "Tallene",
+        "picture": "Innsikt: åpne funn etter alvorlighet, systemene med mest risiko og oppdrag etter status"
+      }
+    }
+  },
+  "log": {
+    "title": "«Var det dere?»",
+    "text": "Alarmen går hos kunden, og de ringer. Aktivitetsloggen vet hva folkene og agentene dine kjørte, mot hva, når og fra hvilken adresse. Da kan du svare mens de fortsatt er på tråden.",
+    "link": "Slik virker aktivitetsloggen"
+  },
+  "plugins": {
+    "title": "Plugins til verktøyene du alt bruker",
+    "text": "De følger med, og hver av dem er av til du installerer den. Her er fire av dem i arbeid.",
+    "link": "Se alle pluginene",
+    "all": "Alle sammen",
+    "seen": {
+      "bounty": "Alle rapportene du har levert til HackerOne og Bugcrowd: hvem sin tur det er, om hullet fortsatt er der, og hva det ga.",
+      "attack": "Sett teknikker på funnene, så er oversikten i rapporten.",
+      "jira": "Ett trykk lager en sak, og statusen står ved siden av funnet. Når saken er ferdig, bes det om en ny test.",
+      "scanners": "Et verktøy ingen har hørt om? Kan det lagre en CSV-fil, viser du pluginen en av dem én gang. Etterpå importeres filene som alle andre skann."
+    },
+    "may": {
+      "title": "Du bestemmer hva hver av dem får gjøre",
+      "text": "Dette ser du før en plugin installeres. Den får det som står på lista, og ikke noe mer.",
+      "shutIn": {
+        "title": "Den kjører innestengt",
+        "text": "Ingen filer, ikke noe nett og ingen database. Må den hente noe, gjør appen det for den, og bare fra adresser du har tillatt."
+      },
+      "signed": {
+        "title": "Nye versjoner er signert",
+        "text": "De kommer når de er klare, også mellom to versjoner av appen, og ingenting endres før du sier ja."
+      },
+      "link": "Slik holdes plugins i sjakk"
+    },
+    "write": {
+      "title": "Alle kan lage en",
+      "text": "Denne funksjonen sender et funn til en adresse du velger. Den er fra pluginen Example, akkurat som i kildekoden.",
+      "link": "Guiden til å lage plugins",
+      "made": "Eller få den laget"
+    },
+    "tools": {
+      "title": "Eller bruk dine egne verktøy",
+      "text": "Det finnes et kommandolinjeverktøy til terminalen og pipelinene dine, og biblioteker for Python og Go. Alt annet når de samme funnene over et REST-API eller MCP, og signerte webhooks forteller systemene dine hva som har skjedd.",
+      "commandLine": "Kommandolinjen, Python og Go",
+      "webhooks": "Webhooks"
+    }
+  },
+  "hosting": {
+    "title": "En liste over svakhetene dine hører hjemme på din egen server",
+    "text": "Du trenger ingen konto hos oss, og det sender ingenting hjem om deg. Til du kobler det til noe, spør det bare GitHub om det finnes en nyere versjon av det eller av pluginene dine. Det kan du også slå av.",
+    "points": {
+      "docker": {
+        "title": "Docker eller Kubernetes",
+        "text": "Én compose-fil eller et Helm chart. Det trenger rundt 4 GB minne, på Intel eller ARM."
+      },
+      "encrypted": {
+        "title": "Kryptert",
+        "text": "Bevis og rapporter krypteres før de lagres, på en disk eller i S3. Det gjør også sikkerhetskopiene hver natt."
+      },
+      "signIn": {
+        "title": "Din egen pålogging",
+        "text": "Entra ID, OpenID Connect eller passnøkler. Med passord kan du kreve et ekstra steg."
+      },
+      "own": {
+        "title": "Alle ser sitt",
+        "text": "Systemeiere ser frigitte funn i sine egne systemer. Konsulenter ser oppdragene de er med på."
+      },
+      "shutIn": {
+        "title": "Risikoen er stengt inne",
+        "text": "Plugins og nettleseren som lager PDF-ene, kjører uten internett og når ikke databasen din."
+      },
+      "grafana": {
+        "title": "I din egen Grafana",
+        "text": "Sporing og målinger over OpenTelemetry, med et ferdig dashbord. Revisjonsloggen viser hvem som gjorde hva."
+      }
+    }
+  },
+  "asked": "Greit å vite først",
+  "questions": {
+    "what": {
+      "ask": "Hva gjør et verktøy for pentestrapportering?",
+      "answer": "Det holder orden på funnene fra en penetrasjonstest og alt rundt dem: omfang, bevis, alvorlighet, kvalitetssikring og rapporten. {{site}} følger også hvert funn etter rapporten, til noen har testet rettingen."
+    },
+    "openSource": {
+      "ask": "Er det virkelig åpen kildekode?",
+      "answer": "Ja. Alt på dette nettstedet er fri programvare under {{licence}}. Endrer du det og lar andre bruke det over et nettverk, har de rett til å få endringene dine. Verktøyene for å lage plugins har MIT-lisens, så en plugin kan ha den lisensen du vil."
+    },
+    "ai": {
+      "ask": "Må vi bruke AI?",
+      "answer": "Nei. Assistenten og agentene er av til dere setter dem opp. Assistenten bruker deres egen konto hos Anthropic, OpenAI eller Azure, viser hver endring før den lagres, og kan holdes unna enkelte oppdrag og graderinger dere velger."
+    },
+    "customers": {
+      "ask": "Vi tester for kunder. Kan de logge inn?",
+      "answer": "Ja. Hver kunde har sine egne systemer, oppdrag og folk, med en vegg rundt. Folkene der ser det dere har levert til dem, følger opp rettingene og ber om nye tester. De ser aldri at dere har andre kunder.",
+      "more": "Testing for kunder"
+    },
+    "consultants": {
+      "ask": "Kan innleide konsulenter bruke det?",
+      "answer": "Ja. De får en konto som bare åpner oppdragene de er med på. Det de skriver, kvalitetssikres som alt annet, og blir hos dere når de drar."
+    },
+    "move": {
+      "ask": "Kan vi ta med det vi har fra før?",
+      "answer": "Funn og maler kan flyttes fra SysReptor og Ghostwriter, og fra Markdown-filer. Dere ser alt før det lagres.",
+      "more": "Slik flytter dere"
+    },
+    "languages": {
+      "ask": "Er selve programmet på norsk?",
+      "answer": "Delvis. Pålogging, menyen, hjemmesiden, din egen konto og e-postene er på norsk, og resten er på engelsk. Rapportene kan være på norsk hele veien, og AI-assistenten skriver og oversetter norsk. Stavekontrollen på serveren kan ikke norsk, så norske tekster bruker den i nettleseren.",
+      "more": "Bli med og oversett"
+    },
+    "ready": {
+      "ask": "Er det klart for ordentlig arbeid?",
+      "answer": "Det er ungt, i versjon 0.1. Det har sikkerhetskopier, en trygg måte å oppdatere på og mange tester, men har ikke vært lenge i bruk. Prøv det på ett oppdrag først."
+    }
+  },
+  "end": {
+    "title": "Prøv det på neste pentest",
+    "text": "Det tar noen minutter å starte, og det følger med eksempeldata å se seg rundt i.",
+    "why": "Hvorfor {{site}}"
+  }
+}

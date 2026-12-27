@@ -2,51 +2,48 @@
 import { Menu, Moon, Search, Sun, X } from "@lucide/vue";
 import { COMPANY, SITE } from "#about";
 
-const say = useSay();
-/** Under the same address as in English, or the Norwegian one of the few pages that have one. */
-const at = (path: string) => say(path, IN_NORWEGIAN[path] ?? path);
+const t = useTexts("frame");
+const { at } = useLanguage();
+/** A page by its English address, in this language if it is in it. */
+const to = (path: string, name: Parameters<typeof t>[0]) => ({ to: at(path), label: t(name) });
 const PAGES = computed(() => [
-  { to: "/features", label: say("Features", "Funksjoner") },
-  { to: "/plugins", label: "Plugins" },
-  { to: "/docs", label: say("Docs", "Guider") },
-  { to: "/why", label: say(`Why ${SITE.name}`, "Hvorfor") },
-  { to: "/self-host", label: say("Self-host", "Egen server") },
-  { to: at("/pricing"), label: say("Pricing", "Priser") },
+  to("/features", "links.features"),
+  to("/plugins", "links.plugins"),
+  to("/docs", "links.docs"),
+  to("/why", "links.why"),
+  to("/self-host", "links.selfHost"),
+  to("/pricing", "links.pricing"),
 ]);
 const FOOTER = computed(() => [
   {
-    title: say("Product", "Produktet"),
-    links: [...PAGES.value.filter((p) => p.to !== "/docs"), { to: "/plugins/custom", label: say("Custom plugins", "Plugins på bestilling") }, { to: "/custom-report-template", label: say("Custom report template", "Rapportmal på bestilling") }, { to: "/bug-bounty", label: "Bug bounty" }, { to: "/security", label: say("Security", "Sikkerhet") }],
+    title: t("footer.product"),
+    links: [...PAGES.value.filter((p) => p.to !== "/docs"), to("/plugins/custom", "links.customPlugins"), to("/custom-report-template", "links.customReport"), to("/bug-bounty", "links.bounty"), to("/security", "links.security")],
   },
   {
-    title: say("Guides", "Guider"),
+    title: t("footer.guides"),
     links: [
-      { to: "/docs/first-steps", label: say("First steps", "Kom i gang") },
-      { to: "/docs/operations", label: say("Install and back up", "Installasjon og sikkerhetskopier") },
+      to("/docs/first-steps", "links.firstSteps"),
+      to("/docs/operations", "links.install"),
       { to: "/docs/kubernetes", label: "Kubernetes" },
-      { to: "/docs/agents", label: say("Connect an AI agent", "Koble til en AI-agent") },
-      { to: "/docs/plugin-development", label: say("Write a plugin", "Skriv en plugin") },
-      { to: "/docs", label: say("All guides", "Alle guider") },
+      to("/docs/agents", "links.agents"),
+      to("/docs/plugin-development", "links.writePlugin"),
+      to("/docs", "links.guides"),
     ],
   },
   {
-    title: say("Project", "Prosjektet"),
+    title: t("footer.project"),
     links: [
-      { to: at("/about"), label: say("Who makes it", "Hvem lager det") },
-      { to: "/contributors", label: say("Contributors", "Bidragsytere") },
-      { to: "/sponsors", label: say("Sponsors", "Sponsorer") },
-      { to: SITE.repository, label: say("Source code", "Kildekode") },
-      { to: "/changelog", label: say("Changelog", "Endringer") },
-      { to: "/docs/contributing", label: say("Take part", "Bli med") },
-      { to: "/docs/security", label: say("Report a vulnerability", "Meld fra om et hull") },
+      to("/about", "links.about"),
+      to("/contributors", "links.contributors"),
+      to("/sponsors", "links.sponsors"),
+      { to: SITE.repository, label: t("links.source") },
+      to("/changelog", "links.changelog"),
+      to("/docs/contributing", "links.takePart"),
+      to("/docs/security", "links.vulnerability"),
     ],
   },
 ]);
-const LEGAL = computed(() => [
-  { to: at("/privacy"), label: say("Privacy", "Personvern") },
-  { to: "/terms", label: say("Terms", "Vilkår") },
-  { to: "/data-processing", label: say("Data processing", "Databehandling") },
-]);
+const LEGAL = computed(() => [to("/privacy", "links.privacy"), to("/terms", "links.terms"), to("/data-processing", "links.data")]);
 const colorMode = useColorMode();
 const flip = () => (colorMode.preference = colorMode.value === "dark" ? "light" : "dark");
 const dot = useLogoDot();
@@ -56,9 +53,7 @@ const search = useSearch();
 const menu = useTemplateRef("menu");
 const large = useTemplateRef("large");
 const route = useRoute();
-/** The page in the other language, or the front page there. */
-const twin = computed(() => twinOf(route.path));
-const other = computed(() => ({ to: twin.value ?? say("/no", "/"), label: say("Norsk", "English"), lang: say("nb", "en") }));
+const others = computed(() => otherLanguages(route.path));
 watch(() => route.fullPath, () => menu.value?.hidePopover());
 /** The page, or the one it is under. */
 const here = (to: string) => route.path === to || route.path.startsWith(`${to}/`);
@@ -66,36 +61,36 @@ const here = (to: string) => route.path === to || route.path.startsWith(`${to}/`
 
 <template>
   <div class="flex min-h-dvh flex-col">
-    <a href="#content" class="sr-only z-50 rounded-md bg-panel px-3 py-2 text-sm text-ink focus:not-sr-only focus:fixed focus:left-4 focus:top-4">{{ say("Skip to the content", "Hopp til innholdet") }}</a>
+    <a href="#content" class="sr-only z-50 rounded-md bg-panel px-3 py-2 text-sm text-ink focus:not-sr-only focus:fixed focus:left-4 focus:top-4">{{ t("skip") }}</a>
     <header class="sticky top-0 z-30 border-b border-line bg-bg/90 backdrop-blur-md">
       <div class="site-wide flex h-14 items-center gap-1 sm:h-16 lg:gap-5">
-        <NuxtLink :to="at('/')" class="flex shrink-0 items-center gap-1.5 rounded-md" :aria-label="say(`${SITE.name}, front page`, `${SITE.name}, forsiden`)">
+        <NuxtLink :to="at('/')" class="flex shrink-0 items-center gap-1.5 rounded-md" :aria-label="t('front')">
           <ProductMark :size="34" :dot="dot" drawn />
           <span class="font-display text-xl font-extrabold tracking-[-0.05em] text-ink">{{ SITE.name }}</span>
         </NuxtLink>
-        <nav :aria-label="say('Pages', 'Sider')" class="hidden items-center gap-1 lg:flex">
+        <nav :aria-label="t('pages')" class="hidden items-center gap-1 lg:flex">
           <NuxtLink v-for="p in PAGES" :key="p.to" :to="p.to" :class="['whitespace-nowrap rounded-md px-2 py-2 text-sm font-medium hover:bg-hover hover:text-ink', here(p.to) ? 'text-ink underline decoration-accent decoration-2 underline-offset-8' : 'text-ink-2']">{{ p.label }}</NuxtLink>
         </nav>
         <span class="flex-1" />
         <SearchButton class="h-9 w-40 max-xl:hidden" />
         <StarButton class="max-lg:hidden" />
-        <NuxtLink v-if="twin" :to="twin" :lang="other.lang" :hreflang="other.lang" class="rounded-md px-2 py-2 text-sm font-medium text-ink-2 hover:bg-hover hover:text-ink max-lg:hidden">{{ other.label }}</NuxtLink>
-        <button type="button" class="sk-icon-button xl:hidden" :aria-label="say('Search', 'Søk')" @click="search = true"><Search :size="19" aria-hidden="true" /></button>
-        <button type="button" class="sk-icon-button" :aria-label="say('Switch between light and dark', 'Bytt mellom lyst og mørkt')" @click="flip">
+        <LanguageMenu />
+        <button type="button" class="sk-icon-button xl:hidden" :aria-label="t('search')" @click="search = true"><Search :size="19" aria-hidden="true" /></button>
+        <button type="button" class="sk-icon-button" :aria-label="t('mode')" @click="flip">
           <Moon :size="17" class="dark:hidden" aria-hidden="true" /><Sun :size="17" class="hidden dark:block" aria-hidden="true" />
         </button>
-        <button type="button" class="sk-icon-button lg:hidden" :aria-label="say('Menu', 'Meny')" popovertarget="menu"><Menu :size="20" aria-hidden="true" /></button>
+        <button type="button" class="sk-icon-button lg:hidden" :aria-label="t('menu')" popovertarget="menu"><Menu :size="20" aria-hidden="true" /></button>
       </div>
     </header>
     <div id="menu" ref="menu" popover class="site-menu">
       <div class="flex h-14 items-center justify-between sm:h-16">
         <p class="flex items-center gap-1.5 font-display text-xl font-extrabold tracking-[-0.05em] text-ink"><ProductMark :size="34" :dot="dot" />{{ SITE.name }}</p>
-        <button type="button" class="sk-icon-button" :aria-label="say('Close the menu', 'Lukk menyen')" popovertarget="menu"><X :size="20" aria-hidden="true" /></button>
+        <button type="button" class="sk-icon-button" :aria-label="t('closeMenu')" popovertarget="menu"><X :size="20" aria-hidden="true" /></button>
       </div>
-      <nav :aria-label="say('Pages', 'Sider')" class="flex flex-col divide-y divide-line border-y border-line">
+      <nav :aria-label="t('pages')" class="flex flex-col divide-y divide-line border-y border-line">
         <NuxtLink v-for="p in PAGES" :key="p.to" :to="p.to" :class="['py-3.5 text-lead font-semibold', here(p.to) ? 'text-accent' : 'text-ink']">{{ p.label }}</NuxtLink>
-        <NuxtLink :to="SITE.repository" class="flex items-center gap-2.5 py-3.5 text-lead font-semibold text-ink"><BrandLogo name="simple-icons:github" size="19" aria-hidden="true" />{{ say("Star us on GitHub", "Gi oss en stjerne på GitHub") }}<StarCount class="ml-auto text-sm" /></NuxtLink>
-        <NuxtLink :to="other.to" :lang="other.lang" :hreflang="other.lang" class="py-3.5 text-lead font-semibold text-ink">{{ other.label }}</NuxtLink>
+        <NuxtLink :to="SITE.repository" class="flex items-center gap-2.5 py-3.5 text-lead font-semibold text-ink"><BrandLogo name="simple-icons:github" size="19" aria-hidden="true" />{{ t("star.menu") }}<StarCount class="ml-auto text-sm" /></NuxtLink>
+        <NuxtLink v-for="l in others" :key="l.code" :to="l.to" :lang="l.code" :hreflang="l.code" class="py-3.5 text-lead font-semibold text-ink">{{ l.name }}</NuxtLink>
       </nav>
     </div>
 
@@ -105,17 +100,19 @@ const here = (to: string) => route.path === to || route.path.startsWith(`${to}/`
       <div class="site-wide grid gap-10 py-12 sm:grid-cols-[1.6fr_1fr_1fr_1fr]">
         <div class="flex flex-col gap-3">
           <p class="font-display text-lg font-extrabold tracking-[-0.04em] text-ink">{{ SITE.name }}</p>
-          <p class="max-w-[38ch] text-sm text-muted">{{ say(`${SITE.what}. Free software under the licence`, "Pentestrapporter med åpen kildekode. Fri programvare under lisensen") }} <a :href="SITE.licence.url" class="underline underline-offset-2 hover:text-ink">{{ SITE.licence.name }}</a>.</p>
-          <p class="max-w-[38ch] text-sm text-muted">{{ say(`This website sets no cookies and follows nobody. It is made in ${COMPANY.country}.`, "Nettstedet setter ingen informasjonskapsler og følger ikke etter noen. Det er laget i Norge. Guidene, og sidene om funksjoner og plugins, er på engelsk.") }}</p>
-          <NuxtLink :to="other.to" :lang="other.lang" :hreflang="other.lang" class="self-start text-sm text-muted underline underline-offset-2 hover:text-ink">{{ other.label }}</NuxtLink>
+          <p class="max-w-[38ch] text-sm text-muted"><SiteText :text="t('footer.licence')"><template #link="{ text }"><a :href="SITE.licence.url" class="underline underline-offset-2 hover:text-ink">{{ text }}</a></template></SiteText></p>
+          <p class="max-w-[38ch] text-sm text-muted">{{ t("footer.cookies") }}</p>
+          <div class="flex flex-wrap gap-x-5 gap-y-2">
+            <NuxtLink v-for="l in others" :key="l.code" :to="l.to" :lang="l.code" :hreflang="l.code" class="text-sm text-muted underline underline-offset-2 hover:text-ink">{{ l.name }}</NuxtLink>
+          </div>
         </div>
         <nav v-for="group in FOOTER" :key="group.title" :aria-label="group.title" class="flex flex-col gap-2.5">
           <p class="text-sm font-semibold text-ink">{{ group.title }}</p>
           <NuxtLink v-for="l in group.links" :key="l.label" :to="l.to" class="flex items-center gap-1.5 self-start text-sm text-muted hover:text-ink hover:underline"><BrandLogo v-if="l.to === SITE.repository" name="simple-icons:github" size="14" aria-hidden="true" />{{ l.label }}</NuxtLink>
         </nav>
         <div class="flex flex-wrap items-baseline justify-between gap-x-8 gap-y-3 border-t border-line pt-6 text-sm text-muted sm:col-span-4">
-          <p>{{ COMPANY.name }}, Org.nr. {{ COMPANY.number }} MVA, {{ COMPANY.address || say(COMPANY.country, "Norge") }}</p>
-          <nav :aria-label="say('Agreements', 'Avtaler')" class="flex flex-wrap gap-x-6 gap-y-2">
+          <p>{{ COMPANY.name }}, Org.nr. {{ COMPANY.number }} MVA, {{ COMPANY.address || t("country") }}</p>
+          <nav :aria-label="t('footer.agreements')" class="flex flex-wrap gap-x-6 gap-y-2">
             <NuxtLink v-for="l in LEGAL" :key="l.to" :to="l.to" class="hover:text-ink hover:underline">{{ l.label }}</NuxtLink>
           </nav>
         </div>

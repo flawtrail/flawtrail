@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import { SITE } from "#about";
-import { HOME_EN } from "#site/texts/home";
+import log from "#locales/en/log";
 
-const { yes, working, other, maybe, nothing } = HOME_EN.log.answers;
+bringTexts("en", { log });
+const t = useTexts("log");
 const SAYS = [
-  { title: yes.title, text: "Something was running then, on that address or from it." },
-  { title: working.title, text: "Something was running. Without an address it can't say more." },
-  { title: other.title, text: "The team was busy with something else." },
-  { title: maybe.title, text: "An entry has no end time, so it may still have been running." },
-  { title: nothing.title, text: "And it shows what came last before that time, and first after it." },
+  { title: t("answers.yes.title"), text: "Something was running then, on that address or from it." },
+  { title: t("answers.working.title"), text: "Something was running. Without an address it can't say more." },
+  { title: t("answers.other.title"), text: "The team was busy with something else." },
+  { title: t("answers.maybe.title"), text: "An entry has no end time, so it may still have been running." },
+  { title: t("answers.nothing.title"), text: "And it shows what came last before that time, and first after it." },
 ];
 const FILLED = [
   { title: "From your terminal", text: "Put flawtrail run -- in front of a command. It runs as always, and is in the log with its target, its times and how it went.", more: { to: "/features/your-own-tools", label: "The command line tool" } },
@@ -38,7 +39,7 @@ usePage({
       <div class="site-wide py-20 lg:py-28">
         <h2 id="asked" class="site-h2">“Was that you?”</h2>
         <p class="mt-4 max-w-[62ch] text-body text-ink-2">Give the time in the alert, and whose clock it was. Many logs are in UTC, and an hour's difference is the usual reason for a wrong answer. Try both here.</p>
-        <LazyWasThatYou hydrate-on-visible class="mt-10" :t="HOME_EN.log" />
+        <LazyWasThatYou hydrate-on-visible class="mt-10" />
       </div>
     </section>
 

@@ -36,6 +36,11 @@ export function filesOf(name: string): { src: string; dots: number; mode?: "ligh
   return (["light", "dark"] as const).map((mode) => ({ src: `/pictures/${name}-${mode}.webp`, dots, mode }));
 }
 
+/** Screens that there is a picture of in another language too, as scripts/pictures.ts takes them. */
+const IN_OTHERS: readonly string[] = ["owner-nb"];
+/** A picture for a page in a language. */
+export const pictureIn = (language: string, name: string) => (IN_OTHERS.includes(`${name}-${language}`) ? `${name}-${language}` : name);
+
 /** How large GitHub is asked for the pictures of people (scripts/github.ts). */
 export const FACE = 256;
 

@@ -1,0 +1,48 @@
+{
+  "name": "The product film",
+  "about": "One finding in {{seconds}} seconds, from the agent that found it to the fix that was tested.",
+  "read": "Read what happens in it",
+  "playFrom": "Play from {{chapter}}",
+  "scenes": {
+    "pile": {
+      "title": "The old way",
+      "text": "A report is saved under a new name eight times in one night, from report.docx at 16:12 to report_ok_really_final_now.docx at 03:14. Then all eight are selected and swept away."
+    },
+    "agent": {
+      "title": "An agent finds it",
+      "text": "An AI agent tries another customer's power meter. Four requests are refused. The fifth goes through, and turns off the power in somebody else's home."
+    },
+    "triage": {
+      "title": "A human verifies it",
+      "text": "What the agent found waits in a queue. A tester reads it, down to the request and the answer that prove it, and accepts it."
+    },
+    "report": {
+      "title": "The team reports it",
+      "text": "Aisha, Jonas and Ingrid write in the same finding at the same time, each with their name beside the cursor. It is in the report, which can be downloaded as PDF or Word."
+    },
+    "plugins": {
+      "title": "There's a plugin for that",
+      "text": "The icons of seventeen plugins come up, among them Slack, GitHub and ServiceNow. The administrator finds the one for Jira, reads what it may do and what AI agents may use it for, and installs it."
+    },
+    "tool": {
+      "title": "Agents use plugins too",
+      "text": "The agent asks the plugin for a Jira ticket. Nothing is sent until a person has read it. The owner of the meters says yes, and the ticket SEC-142 is on the finding."
+    },
+    "owner": {
+      "title": "The owner fixes it",
+      "text": "The owner says that the work has begun, writes what has changed and asks for a retest."
+    },
+    "retest": {
+      "title": "A tester confirms it",
+      "text": "The tester sends the same request once more and records that it's fixed."
+    },
+    "fixed": {
+      "title": "The fix holds",
+      "text": "The request that went through is refused now."
+    },
+    "themes": {
+      "title": "In your own design",
+      "text": "One report in all eleven themes, dealt like cards, faster and faster, until they stand side by side. No more report_final_FINAL.docx: it is crossed out. Then the name, and the address of the live demo."
+    }
+  }
+}

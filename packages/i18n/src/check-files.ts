@@ -33,13 +33,13 @@ export function isLanguage(code: string): boolean {
   }
 }
 
-/** Everything that is wrong in the folder. A text that isn't translated is not. */
-export function checkFiles(dir = LOCALES): string[] {
+/** Everything that is wrong in the folder. A text that isn't translated is not. `name` is what the folder is called there. */
+export function checkFiles(dir = LOCALES, name = "locales"): string[] {
   const out: string[] = [];
   const open = (path: string): Flat | null => {
     const file = join(dir, path);
     if (!existsSync(file)) return null;
-    const say = (what: string) => out.push(`locales/${path}: ${what}`);
+    const say = (what: string) => out.push(`${name}/${path}: ${what}`);
     const raw = readFileSync(file, "utf8");
     let texts: unknown;
     try {
@@ -48,7 +48,7 @@ export function checkFiles(dir = LOCALES): string[] {
       return say(`not valid JSON: ${(e as Error).message}`), null;
     }
     if (!texts || typeof texts !== "object" || Array.isArray(texts)) return say("it has to be one object with texts"), null;
-    for (const name of repeatedNames(raw)) say(`"${name}" is there twice in the same place`);
+    for (const twice of repeatedNames(raw)) say(`"${twice}" is there twice in the same place`);
     const problems: string[] = [];
     const flat = flatten(texts as Texts, problems);
     problems.forEach(say);
@@ -56,11 +56,12 @@ export function checkFiles(dir = LOCALES): string[] {
   };
 
   const areas = areasIn(dir);
-  for (const area of areas) if (!Object.hasOwn(AREAS, area)) out.push(`locales/${SOURCE}/${area}.json: a new area needs a line in packages/i18n/src/areas.ts`);
+  // Those of the app are fetched one by one, and so they are listed.
+  for (const area of areas) if (name === "locales" && !Object.hasOwn(AREAS, area)) out.push(`${name}/${SOURCE}/${area}.json: a new area needs a line in packages/i18n/src/areas.ts`);
   const english = new Map(areas.map((area) => [area, open(`${SOURCE}/${area}.json`)]));
   let synced = readdirSync(dir).includes(SYNCED);
   for (const [area, flat] of english) {
-    if (flat) for (const what of sourceProblems(flat)) out.push(`locales/${SOURCE}/${area}.json: ${what}`);
+    if (flat) for (const what of sourceProblems(flat)) out.push(`${name}/${SOURCE}/${area}.json: ${what}`);
     const last = open(`${SYNCED}/${area}.json`);
     if (flat && JSON.stringify([...flat]) !== JSON.stringify([...(last ?? [])])) synced = false;
   }
@@ -68,14 +69,14 @@ export function checkFiles(dir = LOCALES): string[] {
 
   for (const language of languagesIn(dir)) {
     if (language === SOURCE) continue;
-    if (!isLanguage(language)) out.push(`locales/${language}: "${language}" isn't the code of a language, like "de" or "pt-BR"`);
+    if (!isLanguage(language)) out.push(`${name}/${language}: "${language}" isn't the code of a language, like "de" or "pt-BR"`);
     for (const file of readdirSync(join(dir, language))) {
       if (file === LOOK_AGAIN) continue;
       const area = file.replace(/\.json$/, "");
       const source = english.get(area);
-      if (!english.has(area)) out.push(`locales/${language}/${file}: there is no such file in English`);
+      if (!english.has(area)) out.push(`${name}/${language}/${file}: there is no such file in English`);
       const flat = open(`${language}/${file}`);
-      if (flat && source && isLanguage(language)) for (const what of translationProblems(language, source, flat)) out.push(`locales/${language}/${file}: ${what}`);
+      if (flat && source && isLanguage(language)) for (const what of translationProblems(language, source, flat)) out.push(`${name}/${language}/${file}: ${what}`);
     }
   }
   return out;

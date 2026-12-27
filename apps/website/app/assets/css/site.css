@@ -95,6 +95,23 @@ body {
   color: var(--sk-ink);
 }
 
+/* The languages of a page, when there are more than two (LanguageMenu.vue). */
+.site-languages {
+  position: fixed;
+  inset: 4.25rem 1.25rem auto auto;
+  min-width: 9rem;
+  margin: 0;
+  padding: 0.25rem;
+  border: 1px solid var(--sk-line);
+  border-radius: 0.625rem;
+  background: var(--sk-panel);
+  box-shadow: 0 8px 24px rgb(12 12 28 / 0.14);
+}
+/* Under its button, where the browser can. */
+@supports (position-area: bottom span-left) {
+  .site-languages { inset: auto; margin-block: 0.25rem; position-area: bottom span-left; }
+}
+
 /* A picture shown large (LargePicture.vue). */
 .site-large {
   position: fixed;

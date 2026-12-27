@@ -7,19 +7,21 @@ import { ALL_PLUGIN_PERMISSIONS } from "@flawtrail/plugin-kit/permissions";
 import { buildThemes } from "@flawtrail/plugin-kit/theme-folder";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { askLog } from "../app/demo/log";
-import { HOME_EN, HOME_NO } from "../app/texts/home";
-import { MISSING_EN, MISSING_NO } from "../app/texts/missing";
+import log from "../locales/en/log.json";
+import plugins from "../locales/en/plugins.json";
+import themeTexts from "../locales/en/themes.json";
 import { AI_TOOLS } from "../app/utils/ai-tools";
 import { FIRST_MINUTE, HIDDEN, INSTALLS, LIBRARIES, RELEASES, SESSIONS } from "../app/utils/terminal";
 import { type Contributor, type Contributors, saysOf } from "../app/utils/contributors";
-import { IN_NORWEGIAN, isNorwegian, twinOf } from "../app/utils/languages";
+import { ASKED } from "../app/utils/asked";
 import { DOCS_MCP, askAgent, pageToCopy } from "../app/utils/page-copy";
 import { OWN_SHEETS, PAPER, PAPER_THEMES, SHEETS } from "../app/utils/paper";
 import { inkOn, mixed, squares, stripes } from "../app/utils/cover-ideas";
 import { asksOf } from "../app/utils/plugin-asks";
 import { DOES, WHEN, wishOf } from "../app/utils/plugin-wish";
 import { NOTHING_LOST } from "../app/utils/missing";
-import { filesOf } from "../app/utils/pictures";
+import { LANGUAGES } from "../app/utils/languages";
+import { filesOf, pictureIn } from "../app/utils/pictures";
 import { search, type Section } from "../app/utils/search";
 import { PLUGIN_IDS, functionOf, linkFrom, sizeOf } from "../content";
 import { CHANGELOG, GUIDES, pathOf } from "../guides";
@@ -43,8 +45,7 @@ describe("the website", () => {
   it("tells search engines what it is, on every page, within what they show", () => {
     expect(SITE.description).toMatch(/^Open source pentest reporting/);
     expect(SITE.description.length).toBeLessThan(180);
-    // On the page itself, or in what it shows in two languages.
-    for (const f of pages) expect(text(f) + (/^ {2}<(\w+Page) :t=/m.test(text(f)) ? text(`app/components/${/<(\w+Page) :t=/.exec(text(f))![1]}.vue`) : ""), f).toContain("usePage({");
+    for (const f of pages) expect(text(f), f).toContain("usePage({");
   });
 
   it("takes the name of the project from one place", () => {
@@ -148,14 +149,14 @@ describe("the website", () => {
 
   it("describes the report themes as the app does", async () => {
     const themes = await buildThemes(here("../../themes"));
-    for (const t of PAPER_THEMES) expect(t.says, t.key).toBe(themes.find((x) => x.theme.id === t.key)?.theme.description);
+    expect(Object.keys(themeTexts.says).sort()).toEqual(PAPER_THEMES.map((t) => t.key).sort());
+    for (const [key, says] of Object.entries(themeTexts.says)) expect(says, key).toBe(themes.find((t) => t.theme.id === key)?.theme.description);
     // The film shows one report in all of them, and says so.
     expect([...THEMES].sort()).toEqual(themes.map((t) => t.theme.id).sort());
   });
 
-  it("counts a missing page as the app would, in both languages", () => {
+  it("counts a missing page as the app would", () => {
     expect(scoreCvss(NOTHING_LOST.vector)?.score).toBe(NOTHING_LOST.score);
-    for (const key of ["still", "facts", "steps"] as const) expect(MISSING_NO[key].length).toBe(MISSING_EN[key].length);
   });
 
   it("has every picture it shows, as sharp as the page thinks it is", () => {
@@ -168,7 +169,9 @@ describe("the website", () => {
     for (const f of globSync("app/**/*.{vue,ts}", { cwd: here("") }))
       for (const [, tag, listed] of text(f).matchAll(/<(?:Lazy)?AppPicture[^>]*\bname="([\w-]+)"|\{ name: "([\w-]+)", alt:/g))
         shown((tag ?? listed)!, f);
-    for (const name of Object.keys(HOME_EN.plugins.seen).map((id) => (id === "bounty" ? "hunting" : id))) shown(name, "the front page");
+    for (const name of [...ASKED.map((a) => a.name), ...Object.keys(plugins.pictures).map((id) => (id === "bounty" ? "hunting" : id))]) shown(name, "the front page");
+    // Of the same screen in another language, called after it.
+    for (const { code } of LANGUAGES) for (const a of ASKED) shown(pictureIn(code, a.name), "the front page");
     // The sharper ones for the pages of plugins stand for a picture of the plugin's own.
     for (const file of globSync("public/pictures/plugins/*.webp", { cwd: here("") })) {
       const name = posix.basename(file.replaceAll("\\", "/"), ".webp");
@@ -181,15 +184,9 @@ describe("the website", () => {
     for (const f of ["public/film/film.webp", "public/social.png"]) expect(existsSync(here(f)), f).toBe(true);
   });
 
-  // A picture that ends with -nb is the same screen in Norwegian.
-  it("shows in both languages the same questions, pictures and plugins", () => {
-    const shown = (t: typeof HOME_EN) => [t.around.asked.map((a) => [a.picture.name.replace(/-nb$/, ""), a.more.to]), Object.keys(t.plugins.seen), t.plugins.tools.links.map((l) => l.to)];
-    expect(shown(HOME_NO)).toEqual(shown(HOME_EN));
-  });
-
   it("answers whether it was you as the app does", () => {
     const from = (matching: number | null, during: number, open = 0) => answerFrom({ during, matching, open, minutes: 15 });
-    for (const a of [from(1, 1), from(0, 1), from(null, 1), from(0, 0, 1), from(0, 0)]) expect(HOME_EN.log.answers[a.verdict].title).toBe(a.title);
+    for (const a of [from(1, 1), from(0, 1), from(null, 1), from(0, 0, 1), from(0, 0)]) expect(log.answers[a.verdict].title).toBe(a.title);
     // One clock is an hour ahead of the other, and that is a different answer.
     expect(askLog("08:47", "oslo")).toMatchObject({ verdict: "yes", here: "08:47" });
     expect(askLog("08:47", "utc")).toMatchObject({ verdict: "other", here: "09:47" });
@@ -204,7 +201,7 @@ describe("the website", () => {
     const { code, lines } = functionOf("plugins/example/src/server.ts", "send");
     expect(readFileSync(here("../../plugins/example/src/server.ts"), "utf8").replaceAll("\r\n", "\n")).toContain(code);
     expect(lines).toHaveLength(code.split("\n").length);
-    for (const part of Object.keys(HOME_EN.plugins.write.notes)) expect(code, part).toMatch(new RegExp(`flawtrail\\.(<[^>]+>)?${part}\\b`));
+    for (const part of Object.keys(plugins.notes)) expect(code, part).toMatch(new RegExp(`flawtrail\\.(<[^>]+>)?${part}\\b`));
     expect(() => functionOf("plugins/example/src/server.ts", "nowhere")).toThrow("has no function");
   });
 
@@ -225,20 +222,8 @@ describe("the website", () => {
     expect(HELPERS.every((h) => /Norway|EEA/.test(h.where))).toBe(true);
   });
 
-  it("has the pages it says are in Norwegian, and says the same there as in English", () => {
-    const file = (path: string) => `app/pages${path.replace(/^\/$|^\/no$/, "$&/index").replace("//", "/")}.vue`;
-    expect(pages.filter((f) => f.startsWith("app/pages/no/")).sort()).toEqual(Object.values(IN_NORWEGIAN).map(file).sort());
-    for (const [english, norwegian] of Object.entries(IN_NORWEGIAN)) {
-      expect(pages, english).toContain(file(english));
-      expect([twinOf(english), twinOf(norwegian)]).toEqual([norwegian, english]);
-    }
-    expect([isNorwegian("/no"), isNorwegian("/no/priser"), isNorwegian("/nothing"), isNorwegian("/")]).toEqual([true, true, false, false]);
-    const [privacy, personvern] = ["/privacy", "/no/personvern"].map((p) => text(file(p)));
-    for (const part of [/<h2 /g, /<p\b/g, /<li>/g, /<strong>/g, /writeTo\(/g, /<NuxtLink /g]) expect(personvern!.match(part)?.length, String(part)).toBe(privacy!.match(part)?.length);
-  });
-
   it("has every heading its agreements promise in their lists", () => {
-    for (const page of ["privacy", "no/personvern", "terms", "data-processing"]) {
+    for (const page of ["terms", "data-processing"]) {
       const said = text(`app/pages/${page}.vue`);
       const listed = [...said.matchAll(/\{ id: "([\w-]+)", text: "([^"]+)" \}/g)].map((m) => [m[1], m[2]]);
       expect([...said.matchAll(/<h2 id="([\w-]+)">([^<]+)<\/h2>/g)].map((m) => [m[1], m[2]]), page).toEqual(listed);
@@ -382,7 +367,7 @@ describe("the stars", () => {
       await expect(readStars(SITE.repository)).rejects.toThrow(NoAnswer);
     }
     expect([0, 999, 1000, 1290, 9999, 10_900].map((n) => shortNumber(n))).toEqual(["0", "999", "1k", "1.2k", "9.9k", "10k"]);
-    expect(shortNumber(1290, ",")).toBe("1,2k");
+    expect(shortNumber(1290, "nb-NO")).toBe("1,2k");
     const { read, stars } = JSON.parse(text("stars.json")) as Stars;
     expect(read).toMatch(/^\d{4}-\d\d-\d\d$/);
     expect(stars).toBeGreaterThanOrEqual(0);

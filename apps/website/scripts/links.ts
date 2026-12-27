@@ -1,13 +1,14 @@
 import { existsSync, globSync, readFileSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { isNorwegian } from "../app/utils/languages.ts";
+import { LANGUAGES, languageOf } from "../app/utils/languages.ts";
 import { SITE } from "../site.ts";
 
 // After the build: every link and picture on the finished pages leads somewhere,
 // also the ones to a heading, and the ones to a file in the repository. Other links
 // out of the website aren't followed. No page names a folder of the computer that built
-// it. The pages in Norwegian say that they are. And every page is in the sitemap, with a
-// picture for when somebody shares it.
+// it. A page in another language says so, is where the list of languages has it, and shows
+// words and not the names of its texts. And every page is in the sitemap, with a picture for
+// when somebody shares it.
 
 const out = fileURLToPath(new URL("../.output/public/", import.meta.url));
 const pages = new Map(globSync("**/*.html", { cwd: out }).map((f) => [`/${f.replaceAll("\\", "/").replace(/(^|\/)index\.html$/, "")}`.replace(/(.)\/$/, "$1"), readFileSync(out + f, "utf8")]));
@@ -23,7 +24,7 @@ for (const [page, html] of pages) {
   // The one folder in such a path that CSS writes the same on every system.
   if (html.includes("node_modules")) wrong.add(`${page} has a path of this computer in it`);
   const language = /<html[^>]*\slang="([^"]*)"/.exec(html)?.[1];
-  if (language !== (isNorwegian(page) ? "nb" : "en")) wrong.add(`${page} says that its language is ${language}`);
+  if (language !== languageOf(page).code) wrong.add(`${page} says that its language is ${language}`);
   // The code of a page isn't the page.
   const seen = html.replaceAll(/<script[\s\S]*?<\/script>/g, "");
   const sizes = [...seen.matchAll(/\ssrcset="([^"]*)"/g)].flatMap(([, all]) => all!.split(/,\s+/).map((one) => one.split(" ")[0]!));
@@ -41,6 +42,12 @@ for (const file of globSync("**/*.vue", { cwd: fileURLToPath(new URL("../app/pag
   const path = `/${file.replaceAll("\\", "/").replace(/\.vue$/, "").replace(/(^|\/)index$/, "")}`;
   if (!path.includes("[") && !pages.has(path)) wrong.add(`${path} wasn't built. Does any page link to it?`);
 }
+for (const { code, pages: theirs } of LANGUAGES)
+  for (const path of Object.values(theirs)) {
+    if (!pages.has(path)) wrong.add(`${path} wasn't built, and app/utils/languages.ts has it in ${code}`);
+    const words = pages.get(path)?.replaceAll(/<(script|style)[\s\S]*?<\/\1>/g, "").match(/\{\{\w+\}\}|<\/?(?:link|mail)>/)?.[0];
+    if (words) wrong.add(`${path} shows ${words}`);
+  }
 if (SITE.url) {
   const sitemap = readFileSync(`${out}sitemap.xml`, "utf8");
   for (const [page, html] of pages) {
