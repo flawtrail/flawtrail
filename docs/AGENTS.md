@@ -190,16 +190,52 @@ to pass on `/.well-known/` and `/oauth/` like everything else.
 
 ## Make an agent with a token
 
-1. **Settings → Agents and tokens → New agent.** Give it a name that says what it does,
-   and somebody who looks after it. The name is on everything it submits.
-2. Add it to the team of an engagement, under the engagement's **Settings**. It sees
-   that engagement and no other. *Keep AI out of this engagement* doesn't stop it: you
-   put it on the team yourself.
-3. Open the agent and press **Issue token**. The token is shown once. Choose
-   *Read only* for one that should just look, and an end date.
+**Settings → Agents and tokens → New agent.** One dialog makes both:
 
-Make an agent for each tool, rather than one for all. You then see in the audit log who
-did what, and can switch one off without the others.
+- **A name** that says what it does. It is on everything the agent submits. And somebody who
+  looks after it.
+- **What it may do.** Every token reads. The rest you tick:
+
+  | | The token can |
+  |---|---|
+  | *Hand in findings* | Submit findings, add proof and comments, send files and report to the inbox. Also use the tools of [plugins](#tools-of-plugins) that change something or ask people |
+  | *Keep the activity log* | Write in the activity log and the journal |
+  | *Import scans* | Hand in what a scanner exported |
+  | *Make engagements* | Make new ones. Off until you tick it: see [below](#when-it-makes-engagements) |
+
+- **Where it works.** Tick the engagements, and the agent joins their teams. You see those whose
+  team you can change. With *Also those it is added to later* the token follows the agent: add it
+  to a team under the engagement's **Settings**, and it works there too. Turn that off, and the
+  token works only where you ticked, wherever else the agent is.
+- **When it ends.** You can always revoke it before that.
+
+Then you see the token, once, with what to paste for Claude Code, for other agents and for a script.
+
+An agent never reaches more than the engagements it is on, whatever its token says. *Keep AI out of
+this engagement* doesn't stop it there: you put it on the team yourself. The dialog says so when you
+tick such an engagement.
+
+For another token, press **New token** on the agent's row: one that only reads for a dashboard, or one
+for a single engagement. What a token may do can't be changed afterwards. Make a new one and revoke
+the old. Make an agent for each tool, rather than one for all. You then see in the audit log who did
+what, and can switch one off without the others.
+
+### When it makes engagements
+
+A token with *Make engagements* can plan a new test with its scope, for example from your ticket
+system or a calendar. It does that for whoever looks after the agent:
+
+- **They lead it**, and the agent is on the team. The agent can't change it afterwards.
+- **They have to be allowed to plan engagements**, when you make the token and each time it is used.
+  If they no longer are, or nobody looks after the agent, it is refused, and the answer says so.
+- **It reaches the customers that they reach**, and no others.
+- **You can only give it to a token when you plan engagements yourself**, and whoever looks after the
+  agent reaches no customers that you don't. The same goes for choosing somebody else to look after an
+  agent that has such a token.
+- A token that works only in some engagements also works in those it makes.
+- When new engagements get a classification that is kept away from AI, it makes none.
+
+It can make 60 an hour.
 
 ## Over MCP
 
@@ -263,7 +299,7 @@ Either way in, it has these tools:
 | Tool | What it does |
 |---|---|
 | `list_engagements` | The tests the agent is on |
-| `create_engagement` | Makes a new one, with its scope. Only for a tool you let in to *All of Flawtrail*, when you plan engagements yourself |
+| `create_engagement` | Makes a new one, with its scope. Only for a token that [may](#when-it-makes-engagements), or a tool you let in to *All of Flawtrail* when you plan engagements yourself |
 | `get_engagement` | Scope, systems, test period, templates, the extra fields its findings have and what is known already |
 | `list_findings` | The findings of an engagement and how far they are |
 | `get_finding` | One finding with its text, its evidence, and the comments on it |
@@ -277,6 +313,8 @@ Either way in, it has these tools:
 | `report_to_inbox` | For something it can't place: the shared inbox |
 | `list_my_reports` | What came of its reports to the inbox, and why one was dismissed |
 | `list_my_requests` | What came of what it asked people for (below) |
+
+It only sees the tools that its token may use.
 
 Screenshots, PDFs and exports go straight from the computer the agent runs on, with `curl`
 and a pass that works for ten minutes. An agent without a command line, such as a chat in a
@@ -309,12 +347,12 @@ levels, which you see when you install the plugin:
   somebody who may edit the finding has read it. You can change the text, say yes, or say no
   and why. The agent reads the answer with `list_my_requests`.
 
-An agent or app that may only read gets the tools that only read. To keep agents from a plugin
+A token without *Hand in findings*, and an app that may only read, get the tools that only read. To keep agents from a plugin
 altogether, turn off *Agents may use this plugin* on its page under **Settings → Plugins**.
 
 ## Over REST
 
-The same, except making an engagement, under `/api/v1`. For Python, Go and the terminal there is
+The same, under `/api/v1`. For Python, Go and the terminal there is
 [something ready](COMMAND-LINE.md).
 
 ```sh
@@ -331,9 +369,28 @@ curl -X POST https://pentest.example.com/api/v1/engagements/<id>/findings \
   }'
 ```
 
+And a new engagement, with a token or a tool that may make them:
+
+```sh
+curl -X POST https://pentest.example.com/api/v1/engagements \
+  -H "Authorization: Bearer $FLAWTRAIL_TOKEN" \
+  -H "content-type: application/json" \
+  -d '{
+    "title": "Customer portal, spring release",
+    "type": "web_app",
+    "customer": "NORD",
+    "startDate": "2027-02-01",
+    "endDate": "2027-02-12",
+    "scope": [{ "kind": "url", "value": "https://portal.example.com" }]
+  }'
+```
+
+The answer has its code, its ID and who leads it. Leave out `customer` when you have none, and write
+`own` for a test of your own organisation.
+
 Some things are only here. `GET /api/v1/engagements/<id>/log` reads the [activity log](ACTIVITY-LOG.md), and
 `PATCH /api/v1/engagements/<id>/log/<entry id>` finishes an entry in it. `GET /api/v1/me` says
-whether a token works, and what it may do.
+whether a token works, what it may do and where.
 
 **Settings → API reference** lists every call with its fields and an example, the tools of
 your plugins too, and has the same as an OpenAPI file.

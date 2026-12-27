@@ -187,8 +187,8 @@ to sign in as, what to try, the automated tests, and resetting the data.
 
 ## Agents and scanners
 
-Create an agent under **Settings → Agents and tokens**, add it to an engagement's
-team, and issue it a token. The token is shown once.
+Make an agent under **Settings → Agents and tokens**. The same dialog makes its token: you
+choose what it may do, in which engagements, and for how long. The token is shown once.
 
 - **MCP**: point an MCP client at `<origin>/api/mcp` with the header
   `Authorization: Bearer <token>`. Tools: `list_engagements`,
@@ -196,10 +196,11 @@ team, and issue it a token. The token is shown once.
   `add_comment`, `log_note`, `log_activity`, `get_upload_address`, `import_scan`, `report_to_inbox`,
   `list_my_reports`, and [those of plugins](docs/AGENTS.md#tools-of-plugins), with
   `list_my_requests` for what they ask people first.
-  Or sign in from the tool, [without a token](docs/AGENTS.md#sign-in-from-your-tool). One
-  that you let in to all of Flawtrail can make engagements too, with `create_engagement`,
-  if you plan them yourself.
-- **REST**: the same operations, except making an engagement, under `<origin>/api/v1`
+  Or sign in from the tool, [without a token](docs/AGENTS.md#sign-in-from-your-tool). It
+  can make engagements too, with `create_engagement`, when
+  [its token may](docs/AGENTS.md#when-it-makes-engagements), or when you plan them yourself
+  and let the tool in to all of Flawtrail.
+- **REST**: the same operations under `<origin>/api/v1`
   (`/me`, `/engagements`, `/engagements/:id`, `/engagements/:id/findings`,
   `/findings/:id`, `/findings/:id/evidence`, `/findings/:id/comments`, `/engagements/:id/notes`,
   `/engagements/:id/log`, `/engagements/:id/imports`, `/uploads`, `/inbox`,

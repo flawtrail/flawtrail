@@ -257,9 +257,17 @@ belong to. The activity feed says that an earlier text was used, not which one.
 ### Agents and imports
 - An agent is a `User` with `kind: "agent"`, an owner, and bearer tokens
   (`sk_` + 32 random bytes; only a SHA-256 hash is stored). Tokens work only
-  on `/api/v1/**` and `/api/mcp`, carry a read or write scope and an optional
-  expiry, are rate limited, and their permissions are capped to
-  `agent.submit` and `imports.run` whatever role the agent has.
+  on `/api/v1/**` and `/api/mcp`, have an optional expiry, are rate limited, and their
+  permissions are capped to `agent.submit` and `imports.run` whatever role the agent has.
+- What a token may do besides reading is a list (`TOKEN_RIGHTS` in core): `findings`, `log`,
+  `imports`, `engagements`. A connected app gets the same list from what the person chose
+  (`rightsOf`). Every operation asks `assertAgentMay` for the one it needs, and each route and
+  each MCP tool names it, so the API reference and `tools/list` say the same.
+- Where it works is `onlyIn` on the viewer, which every scope in `packages/db/src/access.ts` adds to
+  the teams the agent is on. It can only take away. An engagement that a limited token makes is added
+  to its list in the same transaction.
+- `engagements` makes them with the rights of the agent's owner, who leads them. The owner is looked up
+  at each use (`plannerFor`), not kept with the token.
 - Agent findings always arrive in triage; the agent never decides severity
   for the report. `log_note` writes to the engagement journal, `log_activity` to its
   activity log, and `add_comment` to the discussion of a finding, always internal.
@@ -332,7 +340,7 @@ database, and `server/utils/connections.ts` what is stored. The page is
 - **Files** come to `PUT /api/uploads` with a pass from `get_upload_address` or `import_scan`:
   signed, for ten minutes, good for nothing else. It names the token or connection that asked,
   which is looked up again when the file comes. A file is the agent's own until it is on a finding.
-- **It makes engagements** (`create_engagement`) only when it was let in to everything, may
+- **It makes engagements**, over MCP and REST, only when it was let in to everything, may
   submit, and the person plans engagements. `createEngagement` runs with the person's rights,
   and they lead it. The agent can't change it afterwards, and can't pick a classification:
   when new ones get one that is kept away from AI, it is refused.

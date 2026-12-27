@@ -17,8 +17,31 @@
   "role": "Your role doesn't allow this. Ask an administrator.",
   "token": {
     "missing": "Send an API token as Authorization: Bearer sk_…",
-    "unknown": "That token is unknown, revoked or expired.",
-    "readOnly": "That token is read-only."
+    "unknown": "That token is unknown, revoked or expired."
+  },
+  "agent": {
+    "readOnly": "This token is read-only. Make one that may do more under Settings, Agents and tokens.",
+    "noFindings": "This token may not hand in findings, proof or comments. Make one that may under Settings, Agents and tokens.",
+    "noLog": "This token may not write in the activity log or the journal. Make one that may under Settings, Agents and tokens.",
+    "noImports": "This token may not import scans. Make one that may under Settings, Agents and tokens.",
+    "noEngagements": "This token may not make engagements. Ask a person to make it, or for a token that may.",
+    "connectionReadOnly": "This connection is read-only. To submit, connect again and choose Read and submit.",
+    "someEngagements": "You were let in to some engagements only. Ask the user to make it, or to connect you again and choose All of Flawtrail.",
+    "role": "This account may not submit work. Ask an administrator to give it the agent role.",
+    "roleImports": "This account may not import scans.",
+    "personMayNotPlan": "{{name}} may not make engagements, so you can't either. Ask somebody who plans them.",
+    "nobodyLeads": "Nobody looks after this agent, so nobody would lead what it makes. Choose somebody under Settings, Agents and tokens.",
+    "ownerMayNotPlan": "{{name}} looks after this agent and can't plan engagements, so nobody would lead what it makes. Choose somebody who can, under Settings, Agents and tokens.",
+    "ownerReachesMore": "{{name}} reaches customers that you don't, and so would this agent. Choose somebody else to look after it, or yourself.",
+    "youMayNotPlan": "You can't plan engagements yourself, so you can't let a token make them.",
+    "makesInTheirName": "A token of this agent makes engagements that the person who looks after it leads. Only somebody who plans engagements can choose who that is.",
+    "chooseOwner": "Choose an active person to look after this agent.",
+    "chooseEngagement": "Choose at least one engagement for this token.",
+    "engagementsChanged": "You can't add the agent to one of these engagements any more. Reload the page and choose again.",
+    "beyondYou": "This agent is on an engagement that you can't open, and this token could. Choose the engagements for it, or ask somebody who can open them all.",
+    "connectedApp": "This agent belongs to a connected app and gets no tokens. Create an agent for scripts.",
+    "switchedOff": "Switch the agent on before you make it a token.",
+    "roleMissing": "The agent role is missing. Restore it under Roles first."
   },
   "secondStep": {
     "onAlready": "Your second step is on already.",

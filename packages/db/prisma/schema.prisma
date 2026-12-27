@@ -253,21 +253,25 @@ model Vendor {
 
 /// Bearer token for agents and scripts. Only the sha256 is stored; the secret is shown once.
 model ApiToken {
-  id          String    @id @default(cuid())
-  name        String
+  id            String    @id @default(cuid())
+  name          String
   /// First characters of the secret, to recognise it in lists.
-  prefix      String
-  tokenHash   String    @unique
-  userId      String
-  user        User      @relation("TokenUser", fields: [userId], references: [id], onDelete: Cascade)
-  /// read | write
-  scope       String    @default("write")
-  lastUsedAt  DateTime?
-  lastUsedIp  String?
-  expiresAt   DateTime?
-  revokedAt   DateTime?
-  createdById String?
-  createdAt   DateTime  @default(now())
+  prefix        String
+  tokenHash     String    @unique
+  userId        String
+  user          User      @relation("TokenUser", fields: [userId], references: [id], onDelete: Cascade)
+  /// What it may do besides reading (TOKEN_RIGHTS in core): findings | log | imports | engagements
+  rights        String[]
+  /// It opens every engagement its agent is on, also those that come later.
+  everywhere    Boolean   @default(false)
+  /// Otherwise only these, for as long as the agent is on them, and those it made itself. No relation: one that is gone matches nothing.
+  engagementIds String[]
+  lastUsedAt    DateTime?
+  lastUsedIp    String?
+  expiresAt     DateTime?
+  revokedAt     DateTime?
+  createdById   String?
+  createdAt     DateTime  @default(now())
 
   @@index([userId])
 }

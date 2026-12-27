@@ -63,7 +63,7 @@ export type World = Awaited<ReturnType<typeof prepare>>;
 async function useTool<T>(w: World, name: string, args: object): Promise<T> {
   const agents = await call<{ id: string; name: string }[]>(w.admin.api, "get", "/api/agents");
   const fuzzer = agents.find((a) => a.name === "API fuzzing agent")!;
-  const token = await call<{ id: string; secret: string }>(w.admin.api, "post", `/api/agents/${fuzzer.id}/tokens`, { name: "film", scope: "write", expiresInDays: 1 });
+  const token = await call<{ id: string; secret: string }>(w.admin.api, "post", `/api/agents/${fuzzer.id}/tokens`, { name: "film", rights: ["findings", "log", "imports"], everywhere: true, expiresInDays: 1 });
   // Only the token: this browser is nobody's.
   const agent = await w.stage.browser.newContext({ baseURL: w.stage.base });
   const { result } = await call<{ result: { isError?: boolean; content: { text: string }[] } }>(agent.request, "post", "/api/mcp", { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }, { authorization: `Bearer ${token.secret}` });

@@ -238,7 +238,6 @@ apps/web/app/utils/webhook-examples.ts
 apps/web/app/utils/webhook-types.ts
 apps/web/server/api/agents/[id]/index.patch.ts
 apps/web/server/api/agents/[id]/tokens.post.ts
-apps/web/server/api/agents/index.post.ts
 apps/web/server/api/agents/tokens/[id].delete.ts
 apps/web/server/api/ai/facts.post.ts
 apps/web/server/api/ai/run.post.ts
@@ -442,7 +441,6 @@ apps/web/server/utils/plugins/catalog.ts
 apps/web/server/utils/plugins/manage.ts
 apps/web/server/utils/plugins/place.ts
 apps/web/server/utils/plugins/requests.ts
-apps/web/server/utils/plugins/tools.ts
 apps/web/server/utils/remediation.ts
 apps/web/server/utils/report-links.ts
 apps/web/server/utils/report.ts

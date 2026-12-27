@@ -6,7 +6,6 @@ import {
   MCP_INPUTS,
   MCP_PROTOCOL_VERSIONS,
   MCP_TOOLS,
-  MCP_WRITE_TOOLS,
   agentFindingSchema,
   agentNarrative,
   cleanCwe,
@@ -18,6 +17,7 @@ import {
   mcpToolText,
   mergeAffectedLists,
   parseMcpBody,
+  toolNeeds,
   unknownTool,
   type McpContext,
 } from "../server/utils/agent-tools";
@@ -58,8 +58,13 @@ describe("MCP dispatch", () => {
     expect(MCP_TOOLS.filter((t) => !CORE_TOOL_WORDS.has(t.name.split("_")[0]!)).map((t) => t.name)).toEqual([]);
   });
 
-  it("marks exactly the writing tools", () => {
-    expect([...MCP_WRITE_TOOLS].sort()).toEqual(["add_comment", "add_evidence", "create_engagement", "get_upload_address", "import_scan", "log_activity", "log_note", "report_to_inbox", "submit_finding"]);
+  it("knows what a token needs for each tool", () => {
+    const needing = (need: string | null) => MCP_TOOLS.map((t) => t.name).filter((name) => toolNeeds(name) === need).sort();
+    expect(needing("findings")).toEqual(["add_comment", "add_evidence", "get_upload_address", "report_to_inbox", "submit_finding"]);
+    expect(needing("log")).toEqual(["log_activity", "log_note"]);
+    expect(needing("imports")).toEqual(["import_scan"]);
+    expect(needing("engagements")).toEqual(["create_engagement"]);
+    expect(needing(null)).toEqual(["get_engagement", "get_finding", "list_engagements", "list_findings", "list_my_reports", "list_my_requests"]);
   });
 
   it("passes tool calls through with their arguments", async () => {

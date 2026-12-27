@@ -1,4 +1,4 @@
-import { use } from "./agent-helpers";
+import { tokenFor, use } from "./agent-helpers";
 import { test, expect } from "./fixtures";
 import { apiAs, engagementIds } from "./helpers";
 
@@ -13,7 +13,7 @@ test("an agent's finding lands in triage and a person accepts it", async ({ page
   const engagementId = (await engagementIds(admin))["PT-26-016"]!;
   const agents = (await (await admin.get("/api/agents")).json()) as { id: string; name: string }[];
   const recon = agents.find((a) => a.name === "Recon agent")!;
-  const issued = await admin.post(`/api/agents/${recon.id}/tokens`, { data: { name: "e2e", scope: "write", expiresInDays: 1 } });
+  const issued = await admin.post(`/api/agents/${recon.id}/tokens`, { data: tokenFor("e2e") });
   expect(issued.ok()).toBe(true);
   const token = (await issued.json()) as { id: string; secret: string };
   // Only the token: inside a test, new contexts otherwise start with the admin's session.

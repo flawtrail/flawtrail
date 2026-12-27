@@ -7,8 +7,8 @@ import { describeTool, toolsFor, useTool } from "../utils/plugins/tools";
 // responses). Somebody lets an app in by signing in (utils/connections.ts), or
 // it brings an agent's API token: Authorization: Bearer sk_…. The tools mirror
 // /api/v1: read the engagement, submit findings to triage, attach evidence, log
-// work, import scans, and report what has no engagement yet to the shared inbox.
-// An app that was let in everywhere can make engagements too.
+// work, import scans, report what has no engagement yet to the shared inbox, and
+// make engagements. What a caller may not do isn't in its list of tools.
 // Plugins add tools of their own (utils/plugins/tools.ts).
 
 const MAX_BODY = 30 * 1024 * 1024;
@@ -45,8 +45,8 @@ export default defineEventHandler(async (event) => {
     async listTools() {
       const added = await toolsFor(me);
       const asks = added.some((t) => t.tool.level === "ask");
-      const hidden = new Set([...(asks ? [] : ["list_my_requests"]), ...(whyNoNewEngagements(me) ? ["create_engagement"] : [])]);
-      return [...MCP_TOOLS.filter((t) => !hidden.has(t.name)), ...added.map((t) => mcpPluginTool(describeTool(t)))];
+      const mine = MCP_TOOLS.filter(({ name }) => (name === "list_my_requests" ? asks : !toolNeeds(name) || agentMay(me, toolNeeds(name)!)));
+      return [...mine, ...added.map((t) => mcpPluginTool(describeTool(t)))];
     },
     async callTool(name, args) {
       try {
@@ -55,7 +55,8 @@ export default defineEventHandler(async (event) => {
           if (!used) throw unknownTool(name);
           return used.level === "ask" ? mcpToolText(used.request) : mcpPluginText(used.from, used.answer);
         }
-        if (MCP_WRITE_TOOLS.has(name) && me.tokenScope !== "write") return mcpToolError(me.actsFor ? "This connection is read-only. To submit, connect again and choose Read and submit." : "This token is read-only.");
+        const need = toolNeeds(name);
+        if (need) assertAgentMay(me, need);
         switch (name) {
           case "list_engagements": {
             const a = parseArgs(MCP_INPUTS.list_engagements, args);
@@ -63,7 +64,6 @@ export default defineEventHandler(async (event) => {
           }
           case "create_engagement": {
             const a = parseArgs(MCP_INPUTS.create_engagement, args);
-            await throttle(event, `new-engagement:${me.id}`, { limit: 60, windowMs: 60 * 60_000, lockMs: 60_000 });
             const { audit, ...result } = await agentCreateEngagement(me, a);
             await recordActivity(event, { actor: me, ...audit });
             return mcpToolText(result);
@@ -114,7 +114,7 @@ export default defineEventHandler(async (event) => {
             const { engagementId, content, ...a } = parseArgs(MCP_INPUTS.import_scan, args);
             if (content === undefined) {
               // Said now rather than after the file was sent.
-              await assertMayImport(me, engagementId);
+              await agentEngagement(me, engagementId, "imports");
               return mcpToolText(uploadPass(me, { ...a, engagementId }));
             }
             const { audit, ...result } = await importForAgent(event, me, engagementId, { ...a, content });
@@ -123,7 +123,6 @@ export default defineEventHandler(async (event) => {
           }
           case "get_upload_address": {
             parseArgs(MCP_INPUTS.get_upload_address, args);
-            assertMaySubmit(me);
             return mcpToolText(uploadPass(me));
           }
           case "report_to_inbox": {

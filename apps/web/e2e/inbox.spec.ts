@@ -1,4 +1,5 @@
 import type { APIRequestContext } from "@playwright/test";
+import { tokenFor } from "./agent-helpers";
 import { storageFor } from "./env";
 import { expect, expectNoHorizontalOverflow, hydrated, isMobile, test } from "./fixtures";
 import { apiAs, engagementIds } from "./helpers";
@@ -199,7 +200,7 @@ test.describe("rules", () => {
   test("an agent reports what it can't place, once", async ({ page, playwright, baseURL }) => {
     const admin = await apiAs(playwright, baseURL!, "admin");
     const agents = (await (await admin.get("/api/agents")).json()) as { id: string; name: string }[];
-    const issued = (await (await admin.post(`/api/agents/${agents.find((a) => a.name === "Recon agent")!.id}/tokens`, { data: { name: "e2e", scope: "write", expiresInDays: 1 } })).json()) as { id: string; secret: string };
+    const issued = (await (await admin.post(`/api/agents/${agents.find((a) => a.name === "Recon agent")!.id}/tokens`, { data: tokenFor("e2e") })).json()) as { id: string; secret: string };
     const agent = await playwright.request.newContext({ baseURL, storageState: { cookies: [], origins: [] }, extraHTTPHeaders: { authorization: `Bearer ${issued.secret}` } });
     const title = `Open port nobody knows (e2e ${Date.now()})`;
     const body = { title, severity: "low", fingerprint: `e2e-${Date.now()}`, affected: ["198.51.100.7:9200"], description: "It answers.", hint: "Next to the mail server", system: "something unknown" };

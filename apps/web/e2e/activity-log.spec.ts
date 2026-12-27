@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import type { APIRequestContext, APIResponse } from "@playwright/test";
 import { prisma } from "@flawtrail/db";
+import { tokenFor } from "./agent-helpers";
 import { PEOPLE, seedAdmin, storageFor } from "./env";
 import { expect, expectNoHorizontalOverflow, test, writeDays } from "./fixtures";
 import { apiAs } from "./helpers";
@@ -16,7 +17,7 @@ let recon: { id: string; name: string };
 let tester: { id: string; name: string };
 const contexts: APIRequestContext[] = [];
 let person: (who: Parameters<typeof apiAs>[2]) => Promise<APIRequestContext>;
-let withToken: (scope?: "read" | "write") => Promise<APIRequestContext>;
+let withToken: (access?: "read" | "write") => Promise<APIRequestContext>;
 
 test.beforeEach(async ({ playwright, baseURL: url }) => {
   seedAdmin(); // loads .env, so the database address is known
@@ -26,8 +27,8 @@ test.beforeEach(async ({ playwright, baseURL: url }) => {
   const admin = await person("admin");
   recon = (await (await admin.get("/api/agents")).json()).find((a: { name: string }) => a.name === "Recon agent");
   tester = await prisma.user.findUniqueOrThrow({ where: { email: PEOPLE.tester }, select: { id: true, name: true } });
-  withToken = async (scope = "write") => {
-    const { secret } = await (await admin.post(`/api/agents/${recon.id}/tokens`, { data: { name: `log ${mark}`, scope, expiresInDays: 1 } })).json();
+  withToken = async (access = "write") => {
+    const { secret } = await (await admin.post(`/api/agents/${recon.id}/tokens`, { data: tokenFor(`log ${mark}`, access) })).json();
     return keep(await playwright.request.newContext({ baseURL, storageState: { cookies: [], origins: [] }, extraHTTPHeaders: { authorization: `Bearer ${secret}` } }));
   };
   work = await prisma.engagement.create({

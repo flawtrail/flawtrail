@@ -248,8 +248,8 @@ reporting.
 
 ### Agents, through the API
 
-1. As Ingrid or the administrator: **Settings → Agents and tokens → Recon
-   agent → Issue token**. The token is shown once.
+1. As Ingrid or the administrator: **Settings → Agents and tokens**, and **New token** on
+   the row of Recon agent. The token is shown once.
 2. Call the API with `Authorization: Bearer <token>`:
 
    ```sh

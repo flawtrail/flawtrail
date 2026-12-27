@@ -6,6 +6,7 @@ import { join } from "node:path";
 import type { APIRequestContext, Page } from "@playwright/test";
 import { encryptSecret, hashPassword, prisma } from "@flawtrail/db";
 import { newTotpSecret, totpCode, totpStep } from "../server/utils/totp";
+import { tokenFor } from "./agent-helpers";
 import { seedAdmin } from "./env";
 import { expect, expectNoHorizontalOverflow, test } from "./fixtures";
 import { apiAs } from "./helpers";
@@ -857,7 +858,7 @@ test.describe("what somebody could try", () => {
     expect((await stranger.patch("/api/agents/connections", { data: { everybody: true } })).status()).toBe(403);
     expect(((await (await stranger.get("/api/account/connections")).json()) as { items: unknown[] }).items).toEqual([]);
     const lead = await signedIn(await newPerson({ role: "security_lead" }));
-    expect((await lead.post(`/api/agents/${c.agentId}/tokens`, { data: { name: "x" } })).status()).toBe(409);
+    expect((await lead.post(`/api/agents/${c.agentId}/tokens`, { data: tokenFor("x") })).status()).toBe(409);
     expect(await app.status()).toBe(200);
   });
 

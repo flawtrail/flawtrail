@@ -52,7 +52,7 @@ describe.skipIf(!hasDb)("an agent on an engagement", () => {
     await prisma.user.create({ data: { id: "aisha", email: "aisha@fjord.example", name: "Aisha Rahman", roleId: "tester" } });
     await prisma.user.create({ data: { id: "recon", email: "recon@agents.invalid", name: "Recon agent", kind: "agent", roleId: "agent", ownerId: "aisha" } });
     engagementId = (await prisma.engagement.create({ data: { code: "PT-26-001", title: "Shop", type: "web_app", status: "active", createdById: "aisha", members: { create: [{ userId: "aisha", role: "lead" }, { userId: "recon", role: "agent" }] } } })).id;
-    agent = { ...(await account("recon")), tokenScope: "write" } as Agent;
+    agent = { ...(await account("recon")), rights: ["findings", "log", "imports"] } as Agent;
     asPerson = { ...agent, actsFor: { ...(await account("aisha")), app: "Burp", everywhere: false, engagementIds: [engagementId], direct: true, endsAt: null, aiBlockedLabels: [] } } as Agent;
   });
   afterAll(async () => {
@@ -154,7 +154,7 @@ describe.skipIf(!hasDb)("an agent on an engagement", () => {
 
   it("does none of it elsewhere, with a token that only reads, or once the engagement is closed", async () => {
     const f = await finding("draft");
-    await expect(addComment({ ...agent, tokenScope: "read" } as Agent, f.id, comment("Hi"))).rejects.toMatchObject({ statusCode: 403 });
+    await expect(addComment({ ...agent, rights: [] } as Agent, f.id, comment("Hi"))).rejects.toMatchObject({ statusCode: 403 });
     await prisma.engagement.update({ where: { id: engagementId }, data: { status: "closed" } });
     await expect(addComment(agent, f.id, comment("Hi"))).rejects.toMatchObject({ statusCode: 409 });
     await expect(addEvidence(agent, f.id, evidence("Late"))).rejects.toMatchObject({ statusCode: 409 });

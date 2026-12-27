@@ -4,6 +4,37 @@ What changes for people who use or run Flawtrail. Versions follow
 [semantic versioning](https://semver.org); until 1.0, a new minor version can
 need something from you, and says so here.
 
+## Unreleased
+
+Your tokens keep working and can do what they could. If you have a script that makes tokens through the
+API of the app, see the last point under *Agents and tokens*.
+
+### Agents and tokens
+
+- **You choose what each token may do**: hand in findings, keep the activity log, import scans, make
+  engagements, or only read. Before, it was read, or read and submit. Tokens you have keep what they had,
+  and none of them makes engagements until you make one that may.
+- **You choose where it works**: everywhere the agent is, or only in the engagements you tick. A token
+  never reaches more than its agent does.
+- **An agent and its token are made in one dialog**, with the engagements it works in. Before, you made
+  the agent, then a token, and then opened each engagement to add it. Another token is one press from the
+  agent's row. The token comes with what to paste for Claude Code, for other agents and for a script.
+- **Agents can make engagements with a token**, when you let them. Whoever looks after the agent leads
+  what it makes, has to be allowed to plan engagements, and decides with that which customers it reaches.
+  [How it works](docs/AGENTS.md#when-it-makes-engagements).
+- **The REST API makes engagements too**: `POST /api/v1/engagements`, with such a token or from a tool that
+  signed in to all of Flawtrail. When that tool writes in your name, the engagement is made by you.
+- An agent only sees the tools that its token may use.
+- `GET /api/v1/me` says what the token may do, in `may`, and where, in `engagementIds`.
+- A script that makes tokens with `POST /api/agents/{id}/tokens` has to send `rights` and `everywhere` in
+  place of `scope`.
+
+### Settings
+
+- **Settings stay in place.** Every page there starts at the same spot and has the same width, so nothing
+  jumps when you go from *People* to *Groups*. *Customers* opens beside the menu too, and so does
+  each of them.
+
 ## 0.1.0-beta.13
 
 Mostly about working with AI agents. Nothing has to be done when you update.

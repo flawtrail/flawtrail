@@ -1,6 +1,6 @@
 // Write to the engagement journal: what was tested, ruled out or unreachable.
 export default defineEventHandler(async (event) => {
-  const me = await requireApiToken(event, "write");
+  const me = await requireApiToken(event, "log");
   const body = await readValid(event, agentNoteSchema);
   const { audit, ...result } = await logNote(me, param(event), body);
   await recordActivity(event, { actor: me, ...audit });

@@ -1,6 +1,6 @@
 import { version } from "../../package.json";
 import { z } from "zod";
-import { ENGAGEMENT_TYPES, LOG_AHEAD_MS, LOG_CALL_MAX, LOG_TAGS_MAX, LOG_TAG_LENGTH, LOG_TEXT, SCOPE_KINDS, SEVERITIES, docPlainText, logText, type DocNode, type LogText } from "@flawtrail/core";
+import { ENGAGEMENT_TYPES, LOG_AHEAD_MS, LOG_CALL_MAX, LOG_TAGS_MAX, LOG_TAG_LENGTH, LOG_TEXT, SCOPE_KINDS, SEVERITIES, docPlainText, logText, type DocNode, type LogText, type TokenRight } from "@flawtrail/core";
 import { IMPORT_LIMITS, IMPORT_TOOLS, textToDoc } from "@flawtrail/core/imports";
 import { normalizeDocument } from "@flawtrail/editor/collab";
 
@@ -211,90 +211,91 @@ export const MCP_INPUTS = {
 } as const;
 export type McpToolName = keyof typeof MCP_INPUTS;
 
-const DESCRIPTIONS: Record<McpToolName, { title: string; description: string; readOnly: boolean }> = {
+/** `needs`: what the token has to allow. Null: it only reads. */
+const DESCRIPTIONS: Record<McpToolName, { title: string; description: string; needs: TokenRight | null }> = {
   list_engagements: {
     title: "List engagements",
-    readOnly: true,
+    needs: null,
     description: "The penetration tests you were let in to (planned, active and reporting by default). Start here, then call get_engagement before testing anything.",
   },
   create_engagement: {
     title: "Create engagement",
-    readOnly: false,
+    needs: "engagements",
     description:
-      "Make a new engagement: one test, or one bug bounty programme. Only when the user asked for it or said yes, and after list_engagements showed that there is none yet. The person who connected you leads it. You can't change it afterwards, they can. Tell them what you put in the scope, and wait for their yes before you test anything.",
+      "Make a new engagement: one test, or one bug bounty programme. Only when the user asked for it or said yes, and after list_engagements showed that there is none yet. The person who connected you leads it, or whoever looks after you when you came with a token. You can't change it afterwards, they can. Tell them what you put in the scope, and wait for their yes before you test anything.",
   },
   get_engagement: {
     title: "Get engagement",
-    readOnly: true,
+    needs: null,
     description:
       "An engagement's scope, systems, test period, finding templates, the extra fields its findings have and the findings already recorded. Read the scope first: test only targets listed as in scope, never anything listed as out of scope, and stay inside the test period. Check the existing findings so you don't report what is already known.",
   },
   list_findings: {
     title: "List findings",
-    readOnly: true,
+    needs: null,
     description: "Findings recorded in an engagement, with their state (triage, draft, in review, ready …), severity and source.",
   },
   get_finding: {
     title: "Get finding",
-    readOnly: true,
+    needs: null,
     description:
       "All of one finding: its text as Markdown, its rating, how far it is, its evidence with their ids, and the comments on it. Read it before you add to a finding, and to see what people answered. A comment with \"internal\" is the team's own; one with \"shared\" is read by the system owners too.",
   },
   submit_finding: {
     title: "Submit finding",
-    readOnly: false,
+    needs: "findings",
     description:
       "Propose a vulnerability you confirmed. It goes to the engagement's triage queue as a draft a human tester reviews, rates and edits before anything reaches the report or the system owners. Include the affected assets, clear steps to reproduce and evidence (raw HTTP request/response, tool output or a screenshot). Redact real credentials, tokens and personal data. What you write becomes the text of the report: put what is only for the team in teamNote. Pass a fingerprint to merge repeat sightings of the same issue.",
   },
   add_evidence: {
     title: "Add evidence",
-    readOnly: false,
+    needs: "findings",
     description:
       "Attach more evidence (and affected assets) to a finding, also one that a person accepted already. Once it is in review or approved, what you add is internal until a person puts it in the report. What it affects can be added to only on findings you submitted or ones in triage, before review. Released findings can't be changed at all: use add_comment.",
   },
   add_comment: {
     title: "Add comment",
-    readOnly: false,
+    needs: "findings",
     description:
       "Write something about a finding that only the team reads: where you are with it, what is left to do, a doubt, an answer to a colleague. It is always internal: system owners never see it and it is never in the report. get_finding shows what the others wrote. For what you covered in an engagement as a whole, use log_note.",
   },
   log_note: {
     title: "Log work",
-    readOnly: false,
+    needs: "log",
     description: "Write to the engagement journal: what you tested, ruled out or couldn't reach. Testers read it to see what was covered.",
   },
   log_activity: {
     title: "Log activity",
-    readOnly: false,
+    needs: "log",
     description:
       "Write in the engagement's activity log what you ran, when, from which address and against what. The team uses it to answer \"was that you?\" when the customer sees an alert, so log everything that reaches a target: scans, requests that change something, sign-ins, exploits. Send several at once. Use real times, and leave passwords, tokens and personal data out of commands and output. A summary of what you covered goes in log_note.",
   },
   import_scan: {
     title: "Import scan",
-    readOnly: false,
+    needs: "imports",
     description:
       "Import a scanner export (Burp Suite XML, Nessus, Nuclei JSON/JSONL, OWASP ZAP, SARIF). Each issue becomes a triage item; repeat issues are merged by fingerprint. Without content it answers with a command to run: that sends the file from the computer you work on, and says what came of it.",
   },
   get_upload_address: {
     title: "Get upload address",
-    readOnly: false,
+    needs: "findings",
     description:
       "How to send a screenshot or PDF from the computer you work on, to use as evidence. It answers with a command to run with your file. That gives a fileId, which goes in the evidence of submit_finding, add_evidence or report_to_inbox. The same command works for several files, for ten minutes. In Windows PowerShell write curl.exe. Look at a picture before you send it: no passwords, tokens or personal data.",
   },
   report_to_inbox: {
     title: "Report to the inbox",
-    readOnly: false,
+    needs: "findings",
     description:
       "For something you came across but can't place: you don't know which system it is, or no engagement you are on covers it. It goes to the security team's shared inbox, where a person gives it an engagement and a system, or dismisses it. Use submit_finding when you do know the engagement. This is for what you already saw, not permission to test anything outside a scope. Say in hint where you came across it.",
   },
   list_my_reports: {
     title: "List my reports",
-    readOnly: true,
+    needs: null,
     description: "What you reported to the inbox and what came of it: waiting, accepted as a finding, or dismissed and why. Look here before you report the same kind of thing again.",
   },
   list_my_requests: {
     title: "List my requests",
-    readOnly: true,
+    needs: null,
     description: "What you asked for with a plugin's tool that a person has to agree to, and what came of it: waiting, done, or refused and why. For one that is done, input is what the person sent, which they may have changed.",
   },
 };
@@ -309,11 +310,12 @@ export const MCP_TOOLS = (Object.keys(MCP_INPUTS) as McpToolName[]).map((name) =
     title: d.title,
     description: d.description,
     inputSchema: schema,
-    annotations: { title: d.title, readOnlyHint: d.readOnly, destructiveHint: false, idempotentHint: d.readOnly, openWorldHint: false },
+    annotations: { title: d.title, readOnlyHint: !d.needs, destructiveHint: false, idempotentHint: !d.needs, openWorldHint: false },
   };
 });
 
-export const MCP_WRITE_TOOLS = new Set<McpToolName>((Object.keys(DESCRIPTIONS) as McpToolName[]).filter((k) => !DESCRIPTIONS[k].readOnly));
+/** What the token or connection has to allow for a tool. Null: every one of them may use it. */
+export const toolNeeds = (name: McpToolName): TokenRight | null => DESCRIPTIONS[name].needs;
 
 // ---------------------------------------------------------------------------
 // Conversions

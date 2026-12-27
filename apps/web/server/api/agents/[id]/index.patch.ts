@@ -15,9 +15,13 @@ export default defineEventHandler(async (event) => {
   const b = await readValid(event, body);
   const target = await prisma.user.findFirst({ where: { id, kind: "agent" } });
   if (!target) notFound("That agent");
-  if (b.ownerId) {
-    const owner = await prisma.user.findFirst({ where: { id: b.ownerId, kind: "human", isActive: true, customerId: null } });
-    if (!owner) throw createError({ statusCode: 400, statusMessage: "Choose an active person to look after this agent." });
+  if (b.ownerId && b.ownerId !== target.ownerId) {
+    const owner = await requireOwner(b.ownerId);
+    // Its tokens make engagements in the name of whoever looks after it, for the customers that they reach.
+    if (await prisma.apiToken.count({ where: { userId: id, revokedAt: null, rights: { has: "engagements" } } })) {
+      if (!can(actor, "engagements.manage")) throw sayError(403, "agent.makesInTheirName");
+      if (reachesMore(owner, actor)) throw sayError(403, "agent.ownerReachesMore", { name: owner.name });
+    }
   }
   const a = await prisma.user.update({ where: { id }, data: b });
   const action = b.isActive === false && target.isActive ? "deactivated_user" : "updated_user";

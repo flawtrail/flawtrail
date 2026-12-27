@@ -42,7 +42,7 @@ const keptAway = computed(() => {
   return `${some} ${codes.length === 1 ? "is" : "are"} kept away from AI, by the lead or by classification.`;
 });
 
-const makesNew = computed(() => ask.value?.resource === "mcp" && reach.value === "all" && scope.value === "write" && can("engagements.manage"));
+const makesNew = computed(() => reach.value === "all" && scope.value === "write" && can("engagements.manage"));
 const days = ref("90");
 const DAYS = [
   { label: "After 30 days", value: "30" },

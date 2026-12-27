@@ -279,7 +279,7 @@ const agentItem = (r: LogItem, agent: SessionUser, own: boolean) => ({
   tags: r.tags,
   finding: r.finding,
   /** Whether you can finish it. */
-  own: own && agent.tokenScope === "write",
+  own: own && agentMay(agent, "log"),
 });
 
 /** Whether this agent wrote it, or a person through this same app. */
@@ -300,7 +300,7 @@ const warnings = (entries: Partial<LogTexts>[]) =>
   });
 
 export async function agentLogActivity(agent: SessionUser, engagementId: string, body: AgentLogInput) {
-  await agentEngagement(agent, engagementId, true);
+  await agentEngagement(agent, engagementId, "log");
   const person = writerOf(agent);
   const done = await addToLog(engagementId, person ?? agent, body.entries, { sender: agent.id });
   const warned = warnings(body.entries).slice(0, 20);
@@ -314,7 +314,7 @@ export async function agentLogActivity(agent: SessionUser, engagementId: string,
 
 /** Finishing an entry that was started: when it ended, what came of it and which finding it led to. */
 export async function agentFinishEntry(agent: SessionUser, engagementId: string, entryId: string, body: z.infer<typeof agentLogPatchSchema>) {
-  await agentEngagement(agent, engagementId, true);
+  await agentEngagement(agent, engagementId, "log");
   const entry = await prisma.logEntry.findFirst({ where: { id: entryId, engagementId } });
   if (!entry) return notFound("That entry");
   if (!wrote(agent, entry)) deny("You can only finish your own entries.");

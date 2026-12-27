@@ -1,4 +1,4 @@
-import { NARRATIVE_KEYS, OPEN_ENGAGEMENTS, docToMarkdown, emptyFields, findingRef, isAway, severityFromScore, type DocNode, type FindingField, type NarrativeField, type Severity } from "@flawtrail/core";
+import { NARRATIVE_KEYS, OPEN_ENGAGEMENTS, docToMarkdown, emptyFields, findingRef, isAway, severityFromScore, type DocNode, type FindingField, type NarrativeField, type Severity, type TokenRight } from "@flawtrail/core";
 import { findingFieldsFor, type Engagement, type FindingTemplate, type Prisma } from "@flawtrail/db";
 import type { ActivityInput } from "./activity";
 import type { EngagementAccess } from "./access";
@@ -24,7 +24,7 @@ import type { z } from "zod";
 // What agents (and scripts with an API token) can do, shared by the REST API
 // under /api/v1 and the MCP endpoint at /api/mcp. Agents work only inside
 // engagements they are members of, or that the person who connected them let
-// them in to. Everything they write lands as a triage
+// them in to, and do what their token allows (agent-rights.ts). Everything they write lands as a triage
 // item or a journal entry for a human to review; they never touch released
 // findings, the report or remediation. What they can't place goes to the
 // shared inbox (utils/inbox.ts).
@@ -56,13 +56,14 @@ function input<T>(fn: () => T): T {
   }
 }
 
-/** The engagement as this agent sees it; 404 when it can't. `what`: what was asked for, when that is something in it. */
-export async function agentEngagement(agent: SessionUser, id: string, write = false, what = "That engagement"): Promise<EngagementAccess> {
+/** The engagement as this agent sees it; 404 when it can't. `right`: what it is about to do there. `what`: what was asked for, when that is something in it. */
+export async function agentEngagement(agent: SessionUser, id: string, right?: TokenRight, what = "That engagement"): Promise<EngagementAccess> {
   const e = await prisma.engagement.findUnique({ where: { id } });
   const access = e ? await engagementAccessFor(agent, e) : null;
   if (!e || !access || access.view !== "full") return notFound(what);
   if (isAway(e.lock)) lockedAway(e);
-  if (write) {
+  if (right) {
+    assertAgentMay(agent, right);
     await assertAgentCanWrite(agent, access, e);
     if (agent.actsFor?.everywhere) await joinTeam(agent, id);
   }
@@ -75,13 +76,7 @@ async function joinTeam(agent: SessionUser, engagementId: string) {
   if (count) await recordActivity(null, { actor: agent, action: "updated_team", entityType: "engagement", entityId: engagementId, engagementId, metadata: { added: [agent.name] } });
 }
 
-export function assertMaySubmit(agent: SessionUser) {
-  if (agent.tokenScope !== "write") agentError(403, "This token is read-only.");
-  if (!can(agent, "agent.submit")) agentError(403, "This account may not submit work. Ask an administrator to give it the agent role.");
-}
-
 async function assertAgentCanWrite(agent: SessionUser, access: EngagementAccess, e: Engagement) {
-  assertMaySubmit(agent);
   if (!access.role) agentError(403, "Only members of the engagement can submit work to it.");
   if (e.lock) agentError(409, lockWords(e.lock)!);
   if (!takesWork(agent, e.status)) agentError(409, `This engagement is ${e.status}: it no longer takes new work.`);
@@ -206,7 +201,7 @@ export async function agentReadFinding(agent: SessionUser, id: string) {
     },
   });
   if (!f) return notFound("That finding");
-  await agentEngagement(agent, f.engagementId, false, "That finding");
+  await agentEngagement(agent, f.engagementId, undefined, "That finding");
   const comments = f.threads.flatMap((t) => t.comments.map((c) => ({ ...c, thread: t }))).sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
   return {
     id: f.id,
@@ -240,23 +235,13 @@ export async function agentReadFinding(agent: SessionUser, id: string) {
 // ---------------------------------------------------------------------------
 // Making engagements
 
-/** Why this agent can't make engagements. Null: it can. Only an app that was let in everywhere does, and only for somebody who plans them. */
-export function whyNoNewEngagements(agent: SessionUser): string | null {
-  const person = agent.actsFor;
-  if (!person) return "An agent with a token works in the engagements it is on. Ask a person to make a new one.";
-  if (!person.everywhere) return "You were let in to some engagements only. Ask the user to make it, or to connect you again and choose All of Flawtrail.";
-  if (agent.tokenScope !== "write") return "This connection is read-only. To make engagements, connect again and choose Read and submit.";
-  if (!can(person, "engagements.manage")) return `${person.name} may not make engagements, so you can't either. Ask somebody who plans them.`;
-  return null;
-}
-
 export async function agentCreateEngagement(agent: SessionUser, body: AgentNewEngagementInput) {
-  const no = whyNoNewEngagements(agent);
-  if (no) agentError(403, no);
-  assertMaySubmit(agent);
-  const person = agent.actsFor!;
+  const person = await plannerFor(agent);
+  await throttleKey(`new-engagement:${agent.id}`, { limit: 60, windowMs: 60 * 60_000, lockMs: 60_000 });
+  // Somebody sits beside an app. A script has whoever looks after it.
+  const them = agent.actsFor ? "the user" : person.name;
   const { scope, customer, startDate, endDate, ...b } = body;
-  const made = await createEngagement(person, { ...newEngagementSchema.parse(b), startDate: startDate ? new Date(startDate) : null, endDate: endDate ? new Date(endDate) : null, customerId: await customerCalled(person, customer) }, { app: { agent, scope } });
+  const made = await createEngagement(person, { ...newEngagementSchema.parse(b), startDate: startDate ? new Date(startDate) : null, endDate: endDate ? new Date(endDate) : null, customerId: await customerCalled(person, customer) }, { by: { agent, scope } });
   return {
     engagementId: made.id,
     code: made.code,
@@ -264,8 +249,8 @@ export async function agentCreateEngagement(agent: SessionUser, body: AgentNewEn
     status: "planned",
     lead: person.name,
     url: `${requireOrigin()}/engagements/${made.id}`,
-    message: `Made ${made.code}. ${scope.length ? "Show the user the scope you gave it" : body.type === "bug_bounty" ? "Read the programme's rules, tell the user what you will test" : "It has no scope yet: ask the user to add it"}, and wait for their yes before you test anything.`,
-    audit: made.audit,
+    message: `Made ${made.code}. ${scope.length ? `Show ${them} the scope you gave it` : body.type === "bug_bounty" ? `Read the programme's rules, tell ${them} what you will test` : `It has no scope yet: ask ${them} to add it`}, and wait for their yes before you test anything.`,
+    audit: { ...made.audit, ...(writerOf(agent) && { actor: writerOf(agent)! }) } satisfies AgentAudit,
   };
 }
 
@@ -274,12 +259,12 @@ async function customerCalled(person: SessionUser, called: string | undefined): 
   if (called?.toLowerCase() === OWN) return null;
   const theirs: Prisma.CustomerWhereInput = { AND: [{ archived: false }, customerScope(person)] };
   if (!called) {
-    if (await prisma.customer.count({ where: theirs })) agentError(400, 'customer: say who it is for. Ask the user, and send the name or key of the customer, or "own" for the organisation itself.');
+    if (await prisma.customer.count({ where: theirs })) agentError(400, 'customer: say who it is for. Send the name or key of the customer, or "own" for the organisation itself. Ask when you don\'t know.');
     return null;
   }
   const same = { equals: called, mode: "insensitive" as const };
   const found = await prisma.customer.findMany({ where: { AND: [theirs, { OR: [{ key: same }, { name: same }] }] }, take: 2, select: { id: true } });
-  if (found.length !== 1) agentError(400, `customer: ${found.length ? "more than one is" : "none is"} called "${called.slice(0, 60)}". Ask the user for its key.`);
+  if (found.length !== 1) agentError(400, `customer: ${found.length ? "more than one is" : "none is"} called "${called.slice(0, 60)}". Ask for its key.`);
   return found[0]!.id;
 }
 
@@ -367,7 +352,7 @@ export interface SubmitResult {
 }
 
 export async function submitFinding(agent: SessionUser, engagementId: string, body: AgentFindingInput): Promise<SubmitResult> {
-  const access = await agentEngagement(agent, engagementId, true);
+  const access = await agentEngagement(agent, engagementId, "findings");
   const e = access.engagement;
   const person = writerOf(agent);
   const note = async (id: string) => body.teamNote && void (await commentOn({ id, engagementId }, person ?? agent, body.teamNote));
@@ -517,7 +502,7 @@ async function findingAtWork(agent: SessionUser, findingId: string) {
     if (away) lockedAway(away);
     return notFound("That finding");
   }
-  await agentEngagement(agent, f.engagementId, true, "That finding");
+  await agentEngagement(agent, f.engagementId, "findings", "That finding");
   return { ...f, person: writerOf(agent) };
 }
 
@@ -597,7 +582,7 @@ export async function addComment(agent: SessionUser, findingId: string, body: z.
 }
 
 export async function logNote(agent: SessionUser, engagementId: string, body: z.infer<typeof agentNoteSchema>) {
-  await agentEngagement(agent, engagementId, true);
+  await agentEngagement(agent, engagementId, "log");
   if (body.findingId) {
     const f = await prisma.finding.findFirst({ where: { id: body.findingId, engagementId }, select: { id: true } });
     if (!f) agentError(400, "findingId: no such finding in this engagement.");
@@ -611,14 +596,9 @@ export async function logNote(agent: SessionUser, engagementId: string, body: z.
   };
 }
 
-export async function assertMayImport(agent: SessionUser, engagementId: string) {
-  await agentEngagement(agent, engagementId, true);
-  if (!can(agent, "imports.run")) agentError(403, "This account may not import scans.");
-}
-
 /** Import a scan for an agent: same as the browser upload, after the agent checks. */
 export async function agentImport(agent: SessionUser, engagementId: string, body: z.infer<typeof agentImportSchema>) {
-  await assertMayImport(agent, engagementId);
+  await agentEngagement(agent, engagementId, "imports");
   const person = writerOf(agent);
   // What a scanner found waits in triage either way, as when somebody imports it in the browser.
   const { audit, ...done } = await runImport({ engagementId, user: person ?? agent, fileName: body.fileName, text: body.content, tool: body.tool, includeInformational: body.includeInformational });
@@ -640,7 +620,7 @@ export interface ReportResult {
 
 /** Report something without an engagement. The same fingerprint from the same agent is one report. */
 export async function reportToInbox(agent: SessionUser, body: AgentReportInput): Promise<ReportResult> {
-  assertMaySubmit(agent);
+  assertAgentMay(agent, "findings");
   const { columns } = agentWriteUp(body);
   const fingerprint = body.fingerprint || null;
   const audit = (id: string, metadata: Record<string, unknown>): AgentAudit => ({ action: "reported_finding", entityType: "inbox", entityId: id, metadata: { title: body.title, ...metadata } });

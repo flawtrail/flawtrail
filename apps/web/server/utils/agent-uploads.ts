@@ -40,7 +40,7 @@ async function readPass(event: H3Event): Promise<{ agent: SessionUser; scan: Pas
 /** Takes the file an agent has a pass for: imports it, or keeps it as evidence. */
 export async function receiveUpload(event: H3Event) {
   const { agent, scan } = await readPass(event);
-  assertMaySubmit(agent);
+  assertAgentMay(agent, scan ? "imports" : "findings");
   await throttle(event, `upload:${agent.id}`, { limit: 100, windowMs: MINUTES * 60_000, lockMs: 60_000 });
   const max = scan ? IMPORT_LIMITS.maxChars : ASSET_LIMITS.evidence;
   if (Number(getHeader(event, "content-length") ?? 0) > max) throw createError({ statusCode: 413, statusMessage: `That file is too large (max ${max / 1024 / 1024} MB).` });

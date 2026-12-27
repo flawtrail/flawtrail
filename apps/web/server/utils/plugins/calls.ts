@@ -1,7 +1,7 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import type { H3Event } from "h3";
-import { AWAY_KEPT_DAYS, AWAY_KIND_KEYS, AWAY_MAX, AWAY_NAME_MAX, ENGAGEMENT_TYPES, NARRATIVE_KEYS, awayProblem, docToMarkdown, findingRef, isAway, isPlannerRole, isSeverity, isTesterRole, joinAway, languageSchema, markdownToDoc, type DocNode, type Severity } from "@flawtrail/core";
+import { AWAY_KEPT_DAYS, AWAY_KIND_KEYS, AWAY_MAX, AWAY_NAME_MAX, ENGAGEMENT_TYPES, NARRATIVE_KEYS, awayProblem, docToMarkdown, findingRef, isAway, isPlannerRole, isSeverity, isTesterRole, joinAway, languageSchema, markdownToDoc, type DocNode, type Severity, type TokenRight } from "@flawtrail/core";
 import { ImportError, issueFingerprint, issuesToImport } from "@flawtrail/core/imports";
 import { SOURCE, text as textIn } from "@flawtrail/i18n";
 import { OutboundError, queuePluginSchedules, requestOutbound, type Engagement, type Finding, type Prisma } from "@flawtrail/db";
@@ -496,7 +496,7 @@ const CALLS: Record<PluginMethod, { input: z.ZodType; work: (s: CallScope, args:
     await stillOpen(f.engagementId);
     const visibility = o?.visibility ?? "internal";
     if (s.person?.kind === "agent") {
-      await agentEngagement(s.person, f.engagementId, true);
+      await agentEngagement(s.person, f.engagementId, "findings");
       if (visibility === "shared") throw new Refusal("forbidden", "An agent can't write to the owners. Only the team sees what it leaves.");
     } else if (access && !access.canComment) throw new Refusal("forbidden", "You can't comment on this finding.");
     if (visibility === "shared" && !f.releasedAt) throw new Refusal("conflict", "Shared comments open when the finding is released.");
@@ -520,13 +520,13 @@ const CALLS: Record<PluginMethod, { input: z.ZodType; work: (s: CallScope, args:
     return { started: (await queuePluginSchedules(prisma, { pluginId: s.plugin.id, name })) > 0 };
   }),
   "notes.add": call(z.tuple([id, text(20_000)]), async (s, [engagementId, body]) => {
-    const { engagement } = await writable(s, engagementId);
+    const { engagement } = await writable(s, engagementId, "log");
     await prisma.engagementNote.create({ data: { engagementId: engagement.id, authorId: s.plugin.accountId, kind: "note", body } });
     await record(s, { action: "added_note", entityType: "engagement", entityId: engagementId, engagementId, metadata: { chars: body.length } });
     return null;
   }),
   "triage.add": call(z.tuple([id, z.array(z.unknown()), z.object({ source: z.string().max(80).optional() }).nullish()]), async (s, [engagementId, issues, o]) => {
-    await writable(s, engagementId);
+    await writable(s, engagementId, "imports");
     if (s.person && !can(s.person, "imports.run")) throw new Refusal("forbidden", "Your role doesn't allow importing.");
     const input = triageInput.parse({ engagementId, issues, source: o?.source });
     const { manifest } = s.plugin.package;
@@ -714,11 +714,12 @@ async function remediable(s: CallScope, findingId: string): Promise<Finding> {
   return finding;
 }
 
-async function writable(s: CallScope, engagementId: string) {
+/** `right`: what the token of an agent needs for it. */
+async function writable(s: CallScope, engagementId: string, right: TokenRight = "findings") {
   const e = await engagementOf(s, engagementId);
   if (CLOSED.has(e.engagement.status)) throw new Refusal("conflict", "This engagement is closed.");
   if (e.engagement.lock) throw new Refusal("conflict", lockWords(e.engagement.lock)!);
-  if (s.person?.kind === "agent") await agentEngagement(s.person, engagementId, true);
+  if (s.person?.kind === "agent") await agentEngagement(s.person, engagementId, right);
   else if (e.access && !e.access.canWrite) throw new Refusal("forbidden", "Only the engagement's testers can change this.");
   return e;
 }

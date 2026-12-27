@@ -8,9 +8,12 @@ export interface Agent {
   tokenId: string;
   api: APIRequestContext;
 }
-export async function agentWith(playwright: PlaywrightWorkerArgs["playwright"], baseURL: string, admin: APIRequestContext, scope: "read" | "write"): Promise<Agent> {
+/** What a new token is asked for with: all that an agent does in the engagements it is on, or only reading. */
+export const tokenFor = (name: string, access: "read" | "write" = "write") => ({ name, rights: access === "write" ? ["findings", "log", "imports"] : [], everywhere: true, expiresInDays: 1 });
+
+export async function agentWith(playwright: PlaywrightWorkerArgs["playwright"], baseURL: string, admin: APIRequestContext, access: "read" | "write"): Promise<Agent> {
   const { id } = ((await (await admin.get("/api/agents")).json()) as { id: string; name: string }[]).find((a) => a.name === "Recon agent")!;
-  const token = (await (await admin.post(`/api/agents/${id}/tokens`, { data: { name: `e2e ${scope}`, scope, expiresInDays: 1 } })).json()) as { id: string; secret: string };
+  const token = (await (await admin.post(`/api/agents/${id}/tokens`, { data: tokenFor(`e2e ${access}`, access) })).json()) as { id: string; secret: string };
   const api = await playwright.request.newContext({ baseURL, storageState: { cookies: [], origins: [] }, extraHTTPHeaders: { authorization: `Bearer ${token.secret}` } });
   return { id, tokenId: token.id, api };
 }

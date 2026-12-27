@@ -47,6 +47,10 @@ export const PERMISSION_GROUPS: { label: string; permissions: Permission[] }[] =
   { label: "Administration", permissions: ["agents.manage", "users.manage", "settings.manage", "plugins.manage"] },
 ];
 
+/** What an agent's token can be allowed besides reading, which it always is. Whoever makes the token chooses. */
+export const TOKEN_RIGHTS = ["findings", "log", "imports", "engagements"] as const;
+export type TokenRight = (typeof TOKEN_RIGHTS)[number];
+
 /**
  * What somebody who works at a customer can be allowed, whatever their role
  * says: to see what was released to that customer, and to work on the fixes.

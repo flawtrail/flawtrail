@@ -338,7 +338,7 @@ describe.skipIf(!hasDb)("locking away, on the web server", () => {
       await prisma.role.create({ data: { id: "agent", key: "agent", name: "Agent", permissions: ["agent.submit", "findings.write"] } });
       const bot = await prisma.user.create({ data: { email: "bot@fjord.example", name: "Bot", kind: "agent", roleId: "agent", memberships: { create: { engagementId: e.id, role: "agent" } } } });
       await locked();
-      const agent = { ...(utils as typeof import("../server/utils/auth")).accountOf(await prisma.user.findUniqueOrThrow({ where: { id: bot.id }, select: (utils as typeof import("../server/utils/auth")).ACCOUNT })), tokenScope: "write" as const };
+      const agent = { ...(utils as typeof import("../server/utils/auth")).accountOf(await prisma.user.findUniqueOrThrow({ where: { id: bot.id }, select: (utils as typeof import("../server/utils/auth")).ACCOUNT })), rights: ["findings", "log"] };
       const { listEngagementsFor, engagementBrief, addEvidence } = utils as typeof import("../server/utils/agent");
       expect(await listEngagementsFor(agent as never, true)).toMatchObject([{ id: e.id, lockedAway: true, acceptsSubmissions: false }]);
       await expect(engagementBrief(agent as never, e.id)).rejects.toMatchObject({ statusCode: 423, message: expect.stringContaining("locked away") });

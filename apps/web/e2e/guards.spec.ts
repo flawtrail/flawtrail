@@ -1,6 +1,7 @@
 import { readdirSync } from "node:fs";
 import { join, relative } from "node:path";
 import { test as base, expect, type APIRequestContext } from "@playwright/test";
+import { tokenFor } from "./agent-helpers";
 import { storageFor } from "./env";
 import { engagementIds } from "./helpers";
 
@@ -177,8 +178,12 @@ test("whoever looks after agents gets no token that reaches further than they do
   const recon = agents.find((a) => a.name === "Recon agent")!;
   expect(recon).toMatchObject({ engagements: [] });
   expect(recon.beyond).toBeGreaterThan(0);
-  const r = await keeper.post(`/api/agents/${recon.id}/tokens`, { data: { name: "mine", scope: "read", expiresInDays: 1 } });
+  const r = await keeper.post(`/api/agents/${recon.id}/tokens`, { data: tokenFor("mine", "read") });
   expect(r.status(), await r.text()).toBe(403);
+  // Nor by naming one of them.
+  const beyond = (await engagementIds(admin))["PT-26-016"]!;
+  const named = await keeper.post(`/api/agents/${recon.id}/tokens`, { data: { ...tokenFor("mine", "read"), everywhere: false, engagementIds: [beyond] } });
+  expect(named.status(), await named.text()).toBe(409);
 });
 
 test("a system owner learns nothing about the other systems of an engagement", async ({ as, later }) => {
@@ -235,7 +240,7 @@ test("an agent can't add to a finding that a person approved", async ({ as, late
   const admin = await as("admin");
   const engagementId = (await engagementIds(admin))["PT-26-016"]!;
   const agents = await ok<{ id: string; name: string }[]>(admin.get("/api/agents"));
-  const token = await ok<{ id: string; secret: string }>(admin.post(`/api/agents/${agents.find((a) => a.name === "Recon agent")!.id}/tokens`, { data: { name: "e2e guards", scope: "write", expiresInDays: 1 } }));
+  const token = await ok<{ id: string; secret: string }>(admin.post(`/api/agents/${agents.find((a) => a.name === "Recon agent")!.id}/tokens`, { data: tokenFor("e2e guards") }));
   later(async () => ok(admin.delete(`/api/agents/tokens/${token.id}`)));
   const agent = await as({ bearer: token.secret });
   const send = (affected: string[]) => ok<{ findingId: string; merged: boolean; addedAffected: number; message: string }>(agent.post(`/api/v1/engagements/${engagementId}/findings`, { data: { title: "Guards (e2e)", severity: "low", description: "x", fingerprint: `guards-${token.id}`, affected } }));

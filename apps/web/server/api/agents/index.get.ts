@@ -6,9 +6,9 @@ export default defineEventHandler(async (event) => {
     where: { kind: "agent" },
     orderBy: [{ isActive: "desc" }, { name: "asc" }],
     include: {
-      owner: { select: { id: true, name: true } },
+      owner: { select: ACCOUNT },
       role: { select: { key: true, name: true } },
-      tokens: { orderBy: { createdAt: "desc" }, select: { id: true, name: true, prefix: true, scope: true, lastUsedAt: true, lastUsedIp: true, expiresAt: true, revokedAt: true, createdAt: true } },
+      tokens: { orderBy: { createdAt: "desc" }, select: { id: true, name: true, prefix: true, rights: true, everywhere: true, engagementIds: true, lastUsedAt: true, lastUsedIp: true, expiresAt: true, revokedAt: true, createdAt: true } },
       memberships: { where: { engagement: fullScope(me) }, orderBy: { addedAt: "desc" }, select: { role: true, engagement: { select: { id: true, code: true, title: true, status: true } } } },
       connections: { orderBy: { lastUsedAt: { sort: "desc", nulls: "last" } }, take: 1, select: { lastUsedAt: true } },
       _count: { select: { findingsCreated: true, memberships: true } },
@@ -25,7 +25,8 @@ export default defineEventHandler(async (event) => {
       isActive: a.isActive,
       /** Made for an app that somebody connected by signing in. */
       connectedApp: isConnectedApp(a.email),
-      owner: a.owner,
+      /** `plans`: they can lead the engagements that a token of it makes. `reachesMore`: for customers that you don't reach. */
+      owner: a.owner && { id: a.owner.id, name: a.owner.name, plans: mayLeadFor(a.owner), reachesMore: reachesMore(a.owner, me) },
       role: a.role,
       createdAt: a.createdAt.toISOString(),
       lastActiveAt: used ? new Date(used).toISOString() : null,
@@ -34,7 +35,10 @@ export default defineEventHandler(async (event) => {
         id: t.id,
         name: t.name,
         prefix: t.prefix,
-        scope: t.scope,
+        rights: t.rights,
+        everywhere: t.everywhere,
+        /** What it was limited to, as far as you can open those and the agent is still on them. */
+        engagementIds: t.engagementIds.filter((id) => a.memberships.some((m) => m.engagement.id === id)),
         lastUsedAt: iso(t.lastUsedAt),
         lastUsedIp: t.lastUsedIp,
         expiresAt: iso(t.expiresAt),
@@ -43,7 +47,7 @@ export default defineEventHandler(async (event) => {
         active: !t.revokedAt && (!t.expiresAt || t.expiresAt.getTime() > now),
       })),
       engagements: a.memberships.map((m) => ({ ...m.engagement, role: m.role })),
-      /** Others it is on, which you don't see all of. A token would, so you can't give it one. */
+      /** Others it is on, which you don't see all of. So you can't give it a token that opens everything it is on. */
       beyond: a._count.memberships - a.memberships.length,
     };
   });

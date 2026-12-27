@@ -1,0 +1,51 @@
+import type { TokenRight } from "@flawtrail/core";
+import type { SessionUser } from "./auth";
+import { sayError } from "./say";
+
+// What an agent may do here is decided in one place, for the REST API, the MCP
+// endpoint, the tools of plugins and files that come later. Its token or
+// connection has to allow it, and its role too. Where it may do it is another
+// question: agentEngagement in agent.ts.
+
+const NOT_THIS = { findings: "agent.noFindings", log: "agent.noLog", imports: "agent.noImports", engagements: "agent.noEngagements" } as const satisfies Record<TokenRight, string>;
+
+/** Why this agent may not do that, as the error to answer with. Null: it may. */
+export function agentRefusal(agent: SessionUser, right: TokenRight) {
+  const person = agent.actsFor;
+  if (!agent.rights?.includes(right)) {
+    if (person) return sayError(403, agent.rights?.length ? "agent.someEngagements" : "agent.connectionReadOnly");
+    return sayError(403, agent.rights?.length ? NOT_THIS[right] : "agent.readOnly");
+  }
+  if (!can(agent, "agent.submit")) return sayError(403, "agent.role");
+  if (right === "imports" && !can(agent, "imports.run")) return sayError(403, "agent.roleImports");
+  if (right === "engagements" && person && !can(person, "engagements.manage")) return sayError(403, "agent.personMayNotPlan", { name: person.name });
+  return null;
+}
+export const agentMay = (agent: SessionUser, right: TokenRight): boolean => !agentRefusal(agent, right);
+
+export function assertAgentMay(agent: SessionUser, right: TokenRight): void {
+  const no = agentRefusal(agent, right);
+  if (no) throw no;
+}
+
+/**
+ * Who an engagement that this agent makes belongs to: they lead it, and it is made with their rights, as those are now.
+ * For a connected app that is who connected it, for a token who looks after its agent.
+ */
+export async function plannerFor(agent: SessionUser): Promise<SessionUser> {
+  assertAgentMay(agent, "engagements");
+  if (agent.actsFor) return agent.actsFor;
+  const owner = (await prisma.user.findUnique({ where: { id: agent.id }, select: { owner: { select: ACCOUNT } } }))?.owner;
+  if (!owner) throw sayError(403, "agent.nobodyLeads");
+  if (!mayLeadFor(owner)) throw sayError(403, "agent.ownerMayNotPlan", { name: owner.name });
+  return accountOf(owner);
+}
+
+/** They are let in to customers that this person isn't, and so is an agent that makes engagements for them. */
+export function reachesMore(owner: Parameters<typeof accountOf>[0], actor: SessionUser): boolean {
+  const { customers } = accountOf(owner);
+  return !!actor.customers && (!customers || customers.some((id) => !actor.customers!.includes(id)));
+}
+
+/** Whether they can lead what an agent of theirs makes. */
+export const mayLeadFor = (owner: Parameters<typeof accountOf>[0]): boolean => owner.isActive && owner.kind === "human" && can(accountOf(owner), "engagements.manage");

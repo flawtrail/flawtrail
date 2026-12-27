@@ -230,3 +230,35 @@ test("a key for one address doesn't open the other, and one that was used twice 
   expect((await other.revoke(other.tokens!.refresh_token)).status()).toBe(200);
   expect((await other.call("GET", "/me")).status()).toBe(401);
 });
+
+test("a tool with all of Flawtrail makes engagements for somebody who plans them", async () => {
+  const make = (tool: McpClient, title: string) => tool.call("POST", "/engagements", { title: `${title} ${mark}`, type: "web_app", customer: "own" });
+  const everywhere = { everywhere: true, engagementIds: undefined };
+  // A pentester doesn't, and neither does their tool.
+  const { tool } = await connected("read submit", everywhere);
+  expect((await make(tool, "Portal")).status()).toBe(403);
+
+  const role = await prisma.role.create({ data: { key: `e2e-${mark}`, name: "Plans their own", permissions: ["findings.write", "engagements.manage"] } });
+  await prisma.user.update({ where: { id: person.id }, data: { roleId: role.id } });
+  const made: string[] = [];
+  try {
+    const one = await read<{ engagementId: string }>(await make(tool, "Portal"), 201);
+    made.push(one.engagementId);
+    const agentId = (await read<{ id: string }>(await tool.call("GET", "/me"))).id;
+    expect(await prisma.engagement.findUniqueOrThrow({ where: { id: one.engagementId } })).toMatchObject({ status: "planned", createdById: agentId });
+
+    // One that writes in their name makes it as they would.
+    const { tool: mine } = await connected("read submit direct", { ...everywhere, direct: true });
+    const two = await read<{ engagementId: string }>(await make(mine, "Warehouse"), 201);
+    made.push(two.engagementId);
+    expect(await prisma.engagement.findUniqueOrThrow({ where: { id: two.engagementId } })).toMatchObject({ createdById: person.id });
+    expect(await prisma.activityEvent.findFirst({ where: { engagementId: two.engagementId, action: "created_engagement" }, select: { actorId: true } })).toEqual({ actorId: person.id });
+
+    // Let in to some engagements only, or only to read: none.
+    for (const choice of [{}, { ...everywhere, scope: "read" }]) expect((await make((await connected("read submit", choice)).tool, "Third")).status()).toBe(403);
+  } finally {
+    await prisma.engagement.deleteMany({ where: { id: { in: made } } });
+    await prisma.user.update({ where: { id: person.id }, data: { roleId: (await prisma.role.findUniqueOrThrow({ where: { key: "pentester" } })).id } });
+    await prisma.role.delete({ where: { id: role.id } });
+  }
+});

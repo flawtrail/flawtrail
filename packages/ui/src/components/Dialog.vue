@@ -10,6 +10,8 @@ const props = withDefaults(
     description?: string;
     size?: "sm" | "md" | "lg" | "xl" | "2xl";
     hideClose?: boolean;
+    /** A press beside it doesn't close it, for what would be lost then. */
+    stay?: boolean;
     bodyClass?: string;
   }>(),
   { size: "md", bodyClass: "px-5 pb-5" },
@@ -21,7 +23,7 @@ const head = computed<{ title?: string; description?: string; width: string }>((
 </script>
 
 <template>
-  <Dialog.Root v-model:open="open" lazy-mount unmount-on-exit>
+  <Dialog.Root v-model:open="open" :close-on-interact-outside="!stay" lazy-mount unmount-on-exit>
     <Dialog.Trigger v-if="$slots.trigger" as-child>
       <slot name="trigger" />
     </Dialog.Trigger>

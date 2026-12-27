@@ -16,9 +16,10 @@ import type { Engagement, Finding, Prisma, PrismaClient } from "./generated/clie
 // - A group (Group in the schema) can own a system or fix a finding like a person
 //   does, and then everybody in it does.
 // - Consultants (no view_all) see only engagements they are members of.
-// - Agents see the engagements they are members of, through the API. One that
-//   somebody connected by signing in sees what they chose for it, and only while
-//   they could still choose it. That can be everything they write in.
+// - Agents see the engagements they are members of, through the API. A token can
+//   be limited to some of those. An agent that somebody connected by signing in
+//   sees what they chose for it, and only while they could still choose it. That
+//   can be everything they write in.
 //
 // Around all of that are the walls between customers. An engagement and a system
 // belong to one customer, or to the organisation itself. Whoever isn't let in
@@ -34,6 +35,8 @@ export interface Viewer {
   customers: readonly string[] | null;
   /** They work at a customer, not here. */
   outside: boolean;
+  /** An agent's token that was limited: the only engagements it opens, of those the agent is on. */
+  onlyIn?: readonly string[];
   /** A connected app: the person who connected it, as they are now, what they let it in to (everything, or the engagements they chose), whether it writes in their name, and the classifications kept away from AI. */
   actsFor?: Viewer & { everywhere: boolean; engagementIds: string[]; direct: boolean; aiBlockedLabels: readonly string[] };
 }
@@ -43,7 +46,7 @@ const can = (user: Viewer, p: Permission) => hasPermission(user.permissions, p);
 export const VIEWER = { id: true, customerId: true, someCustomers: true, worksFor: { select: { customerId: true } }, role: { select: { permissions: true } } } satisfies Prisma.UserSelect;
 
 /** A user as the rules know them. The only place that says who is behind which wall. */
-export function viewerOf(u: Prisma.UserGetPayload<{ select: typeof VIEWER }>): Omit<Viewer, "actsFor"> {
+export function viewerOf(u: Prisma.UserGetPayload<{ select: typeof VIEWER }>): Omit<Viewer, "actsFor" | "onlyIn"> {
   const outside = !!u.customerId;
   const customers = outside ? [u.customerId!] : u.someCustomers ? u.worksFor.map((w) => w.customerId) : null;
   // A role can be edited later, so what it says is narrowed here too.
@@ -95,6 +98,9 @@ export const managesEngagement = (user: Viewer, status: string, role: string | n
 
 const NONE = { id: { in: [] as string[] } };
 
+/** A connected app, or a token that was limited: it sees what `teamScope` says, and nothing beside that. */
+const heldToTeams = (user: Viewer): boolean => !!user.actsFor || !!user.onlyIn;
+
 /** Prisma filter: engagements this person can write findings in, as long as those are open. */
 function writerIn(user: Viewer): Prisma.EngagementWhereInput {
   if (!can(user, "findings.write") || user.outside) return NONE;
@@ -117,14 +123,14 @@ export const aiMayRead = (blockedLabels: readonly string[]): Prisma.EngagementWh
  */
 export function teamScope(user: Viewer): Prisma.EngagementWhereInput {
   if (user.outside) return NONE;
-  const member = { ...wall(user), members: { some: { userId: user.id } } };
+  const member = { ...wall(user), members: { some: { userId: user.id } }, ...(user.onlyIn && { id: { in: [...user.onlyIn] } }) };
   const person = user.actsFor;
   if (!person) return member;
   return { AND: [...(person.everywhere ? [wall(user)] : [member, { id: { in: person.engagementIds } }]), ...(person.direct ? [] : [aiMayRead(person.aiBlockedLabels)]), writerIn(person)] };
 }
 
 /** Prisma filter: engagements this person sees all of. The other ones they can open show what was delivered. */
-export const fullScope = (user: Viewer): Prisma.EngagementWhereInput => (!user.actsFor && can(user, "engagements.view_all") ? wall(user) : teamScope(user));
+export const fullScope = (user: Viewer): Prisma.EngagementWhereInput => (!heldToTeams(user) && can(user, "engagements.view_all") ? wall(user) : teamScope(user));
 
 /** Prisma filter: open engagements whose team and dates this person can change. */
 export function planScope(user: Viewer): Prisma.EngagementWhereInput {
@@ -191,7 +197,7 @@ const canAsk = (user: Viewer) =>
  * whoever they can look up anyway.
  */
 export async function contactScope(user: Viewer): Promise<Prisma.UserWhereInput> {
-  if (user.actsFor) return NONE;
+  if (heldToTeams(user)) return NONE;
   // A group of ours can look after a customer's system. Its people see those of them who are let in there.
   const here = user.outside ? peopleFor(user.customers![0]!) : {};
   const planned: Prisma.TestRequestWhereInput = { engagementId: { not: null }, engagement: { is: fullScope(user) } };
@@ -213,7 +219,7 @@ export async function contactScope(user: Viewer): Promise<Prisma.UserWhereInput>
 
 /** Prisma filter: the groups this person can know of. Their own, those on the systems and fixes they see, and those they could give something to do. */
 export async function groupScope(user: Viewer): Promise<Prisma.GroupWhereInput> {
-  if (user.actsFor) return NONE;
+  if (heldToTeams(user)) return NONE;
   return {
     OR: [
       { members: { some: { userId: user.id } } },
@@ -259,7 +265,7 @@ export async function ownedSystemIds(prisma: PrismaClient, user: Viewer): Promis
 
 export async function engagementAccessFor(prisma: PrismaClient, user: Viewer, engagement: Engagement): Promise<EngagementAccess | null> {
   if (!letIn(user, engagement.customerId)) return null;
-  if (user.actsFor && !(await prisma.engagement.count({ where: { AND: [{ id: engagement.id }, teamScope(user)] } }))) return null;
+  if (heldToTeams(user) && !(await prisma.engagement.count({ where: { AND: [{ id: engagement.id }, teamScope(user)] } }))) return null;
   const member = user.outside ? null : await prisma.engagementMember.findUnique({ where: { engagementId_userId: { engagementId: engagement.id, userId: user.id } } });
   // An app that was let in everywhere works there before it is on the team.
   const role = (member?.role ?? (user.actsFor?.everywhere ? "agent" : null)) as MemberRole | null;
@@ -304,7 +310,7 @@ function released(engagement: Engagement, systemIds: string[] | null): Engagemen
  * write `engagement: { is: scope }`. The same goes for the other scopes.
  */
 export async function engagementScope(user: Viewer): Promise<Prisma.EngagementWhereInput> {
-  if (user.actsFor) return teamScope(user);
+  if (heldToTeams(user)) return teamScope(user);
   if (can(user, "engagements.view_all")) return wall(user);
   const or: Prisma.EngagementWhereInput[] = [teamScope(user)];
   if (can(user, "systems.view_all")) or.push({ status: { in: [...RELEASED_STATES] } });
@@ -332,7 +338,7 @@ export function writeScope(user: Viewer): Prisma.EngagementWhereInput {
  * findings on their systems.
  */
 export async function findingScope(user: Viewer): Promise<Prisma.FindingWhereInput> {
-  if (user.actsFor) return { engagement: teamScope(user) };
+  if (heldToTeams(user)) return { engagement: teamScope(user) };
   const inside: Prisma.FindingWhereInput = user.customers ? { engagement: wall(user) } : {};
   if (can(user, "engagements.view_all")) return inside;
   const or: Prisma.FindingWhereInput[] = [{ engagement: teamScope(user) }];
@@ -343,7 +349,7 @@ export async function findingScope(user: Viewer): Promise<Prisma.FindingWhereInp
 
 /** The same for what stays of findings that are locked away (LockedFinding). */
 export async function lockedFindingScope(prisma: PrismaClient, user: Viewer): Promise<Prisma.LockedFindingWhereInput> {
-  if (user.actsFor) return { engagement: teamScope(user) };
+  if (heldToTeams(user)) return { engagement: teamScope(user) };
   const inside: Prisma.LockedFindingWhereInput = user.customers ? { engagement: wall(user) } : {};
   if (can(user, "engagements.view_all")) return inside;
   const or: Prisma.LockedFindingWhereInput[] = [{ engagement: teamScope(user) }];
@@ -358,7 +364,7 @@ export async function lockedFindingScope(prisma: PrismaClient, user: Viewer): Pr
 /** Prisma filter: systems this person can see. All for the security team; for others their own and those of the engagements they are on. */
 export function systemScope(user: Viewer): Prisma.SystemWhereInput {
   const tested = { engagements: { some: { engagement: teamScope(user) } } };
-  if (user.actsFor) return tested;
+  if (heldToTeams(user)) return tested;
   if (can(user, "systems.view_all") || can(user, "engagements.view_all")) return wall(user);
   return { ...wall(user), OR: [lookedAfterBy(user.id), tested] };
 }

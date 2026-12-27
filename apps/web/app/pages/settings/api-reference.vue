@@ -22,13 +22,13 @@ interface Endpoint {
   path: string;
   summary: string;
   description: string;
-  scope: "read" | "write";
+  needs: "read" | "findings" | "log" | "imports" | "engagements";
   params: { name: string; in: "path" | "query"; description: string; schema: Schema }[];
   body: Schema | null;
   status: number;
   example: unknown;
 }
-const { data } = await useFetch<{ endpoints: Endpoint[]; scopes: Record<string, string>; errors: { status: number; meaning: string }[]; tools: { name: string; title: string; description: string }[] }>("/api/api-reference");
+const { data } = await useFetch<{ endpoints: Endpoint[]; scopes: Record<string, string>; needs: Record<Endpoint["needs"], string>; errors: { status: number; meaning: string }[]; tools: { name: string; title: string; description: string }[] }>("/api/api-reference");
 const origin = useRequestURL().origin;
 
 interface Row {
@@ -58,6 +58,7 @@ const fields = (e: Endpoint): Row[] => [
 ];
 
 const SAMPLE: Record<string, unknown> = {
+  "create-engagement": { title: "Customer portal, spring release", type: "web_app", startDate: "2027-02-01", endDate: "2027-02-12", scope: [{ kind: "url", value: "https://portal.example.com" }] },
   "submit-finding": { title: "SQL injection in order search", severity: "critical", affected: ["https://api.example.com/orders?q="], description: "The q parameter reaches the database unescaped.", fingerprint: "sqli:orders:q" },
   "add-evidence": { evidence: [{ kind: "http", caption: "The database error", request: "GET /orders?q=%27 HTTP/1.1", response: "HTTP/1.1 500 Internal Server Error" }] },
   "log-note": { body: "Tested rate limiting on the login endpoint. No findings." },
@@ -81,10 +82,10 @@ async function copy(text: string) {
 </script>
 
 <template>
-  <PageBody width="lg">
-    <PageHeader title="API reference" description="For AI agents, scanners and scripts. What they submit goes to triage, where a person reviews it before it reaches a report.">
-      <Button as="a" variant="secondary" icon="download" href="/api/openapi" download="openapi.json">OpenAPI file</Button>
-    </PageHeader>
+  <AppPage title="API reference" description="For AI agents, scanners and scripts. What they submit goes to triage, where a person reviews it before it reaches a report.">
+    <template #actions>
+        <Button as="a" variant="secondary" icon="download" href="/api/openapi" download="openapi.json">OpenAPI file</Button>
+    </template>
 
     <div v-if="data" class="grid gap-8 xl:grid-cols-[11.25rem_minmax(0,1fr)]">
       <nav aria-label="On this page" class="hidden xl:block">
@@ -100,10 +101,10 @@ async function copy(text: string) {
         <section id="connect" class="scroll-mt-6">
           <h2 class="sk-card-title">Connect</h2>
           <p class="mt-1.5 max-w-prose text-sm text-ink-2">
-            Create an agent and issue it a token under <NuxtLink to="/settings/agents" class="text-accent hover:underline">Agents and tokens</NuxtLink>, add the agent to an engagement's team, and send the token with every call:
+            Make an agent with a token under <NuxtLink to="/settings/agents" class="text-accent hover:underline">Agents and tokens</NuxtLink>. You choose there what the token may do and which engagements it works in. Send it with every call:
           </p>
           <CodeSample class="mt-3">Authorization: Bearer sk_…</CodeSample>
-          <p class="mt-3 max-w-prose text-sm text-ink-2">An agent sees only the engagements it is a member of. A read-only token can't submit anything.</p>
+          <p class="mt-3 max-w-prose text-sm text-ink-2">An agent sees only the engagements it is on, and a token can be limited to some of those. Every token may read. What else a call needs is beside it.</p>
           <p class="mt-3 max-w-prose text-sm text-ink-2">
             A tool that a person works in can let them sign in with the browser instead, so nobody has to copy a token. It uses OAuth with PKCE and asks for <code class="font-mono text-xs [overflow-wrap:anywhere]">resource={{ origin }}/api/v1</code>. The addresses are at
             <code class="font-mono text-xs [overflow-wrap:anywhere]">/.well-known/oauth-protected-resource/api/v1</code>. These are the scopes:
@@ -121,8 +122,8 @@ async function copy(text: string) {
           <p class="mt-1.5 flex flex-wrap items-center gap-2 font-mono text-xs text-ink">
             <Badge :tone="e.method === 'get' ? 'info' : 'accent'">{{ e.method.toUpperCase() }}</Badge>
             <span class="[overflow-wrap:anywhere]">{{ e.path }}</span>
-            <Badge v-if="e.scope === 'write'" tone="muted" class="font-sans">Needs write access</Badge>
           </p>
+          <p v-if="e.needs !== 'read'" class="mt-1.5 text-xs text-muted">{{ data.needs[e.needs] }}</p>
           <p class="mt-2 max-w-prose text-sm text-ink-2">{{ e.description }}</p>
 
           <dl v-if="fields(e).length" class="mt-4 divide-y divide-line border-y border-line text-sm">
@@ -173,5 +174,5 @@ async function copy(text: string) {
         </section>
       </div>
     </div>
-  </PageBody>
+  </AppPage>
 </template>

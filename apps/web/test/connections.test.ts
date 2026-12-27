@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as access from "../server/utils/access";
+import * as rights from "../server/utils/agent-rights";
 import * as auth from "../server/utils/auth";
 import * as connections from "../server/utils/connections";
 import { OAuthError, readAuthorizeRequest, registerClient, type AuthorizeRequest } from "../server/utils/oauth";
@@ -81,7 +82,7 @@ const nitro = {
   recordActivity: async (_: unknown, a: { action: string; metadata: Record<string, unknown> }) => void recorded.push(a),
   can: (u: { permissions: string[] }, p: string) => u.permissions.includes(p),
 };
-for (const [name, value] of Object.entries({ ...access, ...auth, ...connections, ...nitro })) vi.stubGlobal(name, value);
+for (const [name, value] of Object.entries({ ...access, ...auth, ...rights, ...connections, ...nitro })) vi.stubGlobal(name, value);
 
 beforeEach(() => {
   Object.assign(db, { connections: [], tokens: [], apiTokens: [], org: { connectApps: true, aiBlockedLabels: ["secret"] } });
@@ -106,13 +107,13 @@ const problem = async (run: Promise<unknown>) =>
     () => "",
     (e: unknown) => (e instanceof OAuthError ? e.code : ((e as { statusCode: number }).statusCode ?? String(e))),
   );
-const v1 = (token: string, need?: "read" | "write") => auth.requireApiToken(as(event(token)), need);
+const v1 = (token: string, need: Parameters<typeof auth.requireApiToken>[1] = "read") => auth.requireApiToken(as(event(token)), need);
 const mcp = (token: string) => connections.requireMcpCaller(as(event(token)));
 
 describe("a token for one address", () => {
   it("opens that one, and not the other", async () => {
     const [rest, agents] = [await redeem("v1", "read submit"), await redeem("mcp", "read submit")];
-    expect(await v1(rest.access_token, "write")).toMatchObject({ id: "a", kind: "agent", tokenScope: "write", actsFor: { id: "p", app: "Burp", engagementIds: ["e1"], direct: false } });
+    expect(await v1(rest.access_token, "findings")).toMatchObject({ id: "a", kind: "agent", rights: ["findings", "log", "imports"], actsFor: { id: "p", app: "Burp", engagementIds: ["e1"], direct: false } });
     expect(await mcp(agents.access_token)).toMatchObject({ id: "a", actsFor: { direct: false } });
     expect(await problem(mcp(rest.access_token))).toBe(401);
     expect(await problem(v1(agents.access_token))).toBe(401);
@@ -132,7 +133,7 @@ describe("a token for one address", () => {
   it("says where to sign in, for the address that was asked", async () => {
     for (const token of [undefined, "mca_unknown", "mcr_x", "sk", "x"]) {
       const e = event(token);
-      expect(await problem(auth.requireApiToken(as(e)))).toBe(401);
+      expect(await problem(auth.requireApiToken(as(e), "read"))).toBe(401);
       expect(e.answered["WWW-Authenticate"]).toContain(`resource_metadata="${ORIGIN}/.well-known/oauth-protected-resource/api/v1"`);
     }
     const e = event("mca_unknown");
@@ -152,8 +153,17 @@ describe("what somebody allowed", () => {
   it("is read only when they said so, whatever the app asked for", async () => {
     const t = await redeem("v1", "read submit direct", { scope: "read", direct: true });
     expect(t.scope).toBe("read");
-    expect(await v1(t.access_token)).toMatchObject({ tokenScope: "read", actsFor: { direct: false } });
-    expect(await problem(v1(t.access_token, "write"))).toBe(403);
+    expect(await v1(t.access_token)).toMatchObject({ rights: [], actsFor: { direct: false } });
+    for (const need of ["findings", "log", "imports", "engagements"] as const) expect(await problem(v1(t.access_token, need)), need).toBe(403);
+  });
+
+  it("is making engagements only with all of Flawtrail, and for somebody who plans them", async () => {
+    const [some, all, reads] = [await redeem("v1", "read submit"), await redeem("v1", "read submit", { everywhere: true }), await redeem("v1", "read", { everywhere: true, scope: "read" })];
+    const plans = person({ role: { key: "x", name: "x", permissions: ["findings.write", "engagements.manage"] } });
+    expect(await problem(v1(all.access_token, "engagements"))).toBe(403);
+    for (const c of db.connections) c.user = plans;
+    expect(await v1(all.access_token, "engagements")).toMatchObject({ rights: ["findings", "log", "imports", "engagements"], actsFor: { everywhere: true } });
+    for (const t of [some, reads]) expect(await problem(v1(t.access_token, "engagements"))).toBe(403);
   });
 
   it("is writing in their name only when the app asked for it and they chose it", async () => {
@@ -186,7 +196,7 @@ describe("what somebody allowed", () => {
 
   it("shrinks with what they may do, at once", async () => {
     const t = await redeem("v1", "direct", { direct: true });
-    const caller = await v1(t.access_token, "write");
+    const caller = await v1(t.access_token, "findings");
     expect(connections.writerOf(caller)).toMatchObject({ id: "p", name: "Aisha Rahman", kind: "human", tokenId: "c1" });
     const row = db.connections[0]!;
     // They still manage agents, but write no findings any more.

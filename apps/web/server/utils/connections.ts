@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import type { TokenRight } from "@flawtrail/core";
 import type { H3Event } from "h3";
 import type { Prisma } from "@flawtrail/db";
 import { aiMayRead, engagementScope, teamScope, writeScope } from "./access";
@@ -65,6 +66,9 @@ export const connectScope = async (user: SessionUser, direct = false): Promise<P
 const works = (c: Connection, { everybody }: Rules): boolean =>
   !c.endedAt && (!c.expiresAt || c.expiresAt > new Date()) && c.agent.isActive && c.user.isActive && c.user.kind === "human" && may(accountOf(c.user), everybody);
 
+/** What it may do besides reading. Only one that was let in to everything makes engagements. */
+const rightsOf = (c: Connection): TokenRight[] => (c.scope === "write" ? ["findings", "log", "imports", ...(c.everywhere ? ["engagements" as const] : [])] : []);
+
 /** The agent it acts as, held to what the person can do. */
 function callerOf(c: Connection, { aiBlockedLabels }: Rules): SessionUser {
   const person = accountOf(c.user);
@@ -75,7 +79,7 @@ function callerOf(c: Connection, { aiBlockedLabels }: Rules): SessionUser {
     ...agent,
     permissions: agent.permissions.filter((p) => p !== "imports.run" || can(person, "imports.run")),
     tokenId: c.id,
-    tokenScope: c.scope === "write" ? "write" : "read",
+    rights: rightsOf(c),
     actsFor: { ...person, app: c.clientName, everywhere: c.everywhere, engagementIds: c.engagementIds, direct, endsAt: c.expiresAt, aiBlockedLabels },
   };
 }
@@ -86,11 +90,11 @@ export const writerOf = (agent: SessionUser): SessionUser | null => (agent.actsF
 /** Who calls the MCP endpoint: an agent with a token of its own, or a connected app. */
 export async function requireMcpCaller(event: H3Event): Promise<SessionUser> {
   const token = bearerOf(event);
-  return token?.startsWith(TOKEN_PREFIX) ? requireApiToken(event) : requireConnection(event, token, "mcp");
+  return token?.startsWith(TOKEN_PREFIX) ? requireAgentToken(event, token) : requireConnection(event, token, "mcp");
 }
 
 /** A connected app with a token for this address. One for the other address is as good as none. */
-export async function requireConnection(event: H3Event, token: string | undefined, resource: Resource, need: "read" | "write" = "read"): Promise<SessionUser> {
+export async function requireConnection(event: H3Event, token: string | undefined, resource: Resource): Promise<SessionUser> {
   if (token) await throttle(event, "api-token", { limit: 600, windowMs: 60_000, lockMs: 60_000 });
   const found = token?.startsWith(PREFIX.access) ? await prisma.agentConnectionToken.findUnique({ where: { tokenHash: hashSecret(token) }, include: { connection: { include: withAccounts() } } }) : null;
   const now = new Date();
@@ -102,7 +106,6 @@ export async function requireConnection(event: H3Event, token: string | undefine
     const wrong = c && c.resource !== resource && `This connection is for ${RESOURCES[c.resource as Resource].path}. Sign in again from the app for ${RESOURCES[resource].path}.`;
     throw createError({ statusCode: 401, statusMessage: wrong || (token ? "This connection ended or has to be renewed. Sign in again from the app." : "Sign in from the app, or send an API token as Authorization: Bearer sk_…") });
   }
-  if (need === "write" && c.scope !== "write") throw createError({ statusCode: 403, statusMessage: "This connection is read-only. To submit, connect again and choose Read and submit." });
   if (!c.lastUsedAt || now.getTime() - c.lastUsedAt.getTime() > 60_000) {
     prisma.agentConnection.update({ where: { id: c.id }, data: { lastUsedAt: now, lastUsedIp: keptIp(event) } }).catch(() => {});
   }

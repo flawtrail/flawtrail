@@ -17,10 +17,10 @@ describe("the API reference", () => {
     expect(API_ENDPOINTS.map((e) => `${e.method} ${e.path}`).sort()).toEqual(files.map(routeOf).sort());
   });
 
-  it("names the access each route asks for", () => {
+  it("names what each route asks of a token", () => {
     for (const f of files) {
       const e = API_ENDPOINTS.find((x) => `${x.method} ${x.path}` === routeOf(f))!;
-      expect(readFileSync(f, "utf8"), e.path).toContain(`requireApiToken(event, "${e.scope}")`);
+      expect(readFileSync(f, "utf8"), e.path).toContain(`requireApiToken(event, "${e.needs}")`);
     }
   });
 

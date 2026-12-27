@@ -32,8 +32,8 @@ export const newEngagementSchema = z.object({
   checklistTemplateIds: z.array(z.string().max(64)).max(10).default([]),
 });
 
-/** An app that makes one for the person who connected it. It is on the team then, and may say what the scope is. */
-export interface MadeByApp {
+/** An agent that makes one for the person behind it (plannerFor). It is on the team then, and may say what the scope is. */
+export interface MadeByAgent {
   agent: SessionUser;
   scope: { kind: ScopeKind; value: string; notes: string; inScope: boolean }[];
 }
@@ -50,14 +50,14 @@ export interface MadeOfAsk {
 }
 
 interface MadeFrom {
-  app?: MadeByApp;
+  by?: MadeByAgent;
   ask?: MadeOfAsk;
   /** active: the work goes on already. */
   status?: "planned" | "active";
 }
 
 /** Makes an engagement with the rights of `planner`, who leads it unless they named somebody else. */
-export async function createEngagement(planner: SessionUser, b: z.infer<typeof newEngagementSchema>, { app, ask, status = "planned" }: MadeFrom = {}): Promise<{ id: string; code: string; audit: Omit<ActivityInput, "actor"> }> {
+export async function createEngagement(planner: SessionUser, b: z.infer<typeof newEngagementSchema>, { by, ask, status = "planned" }: MadeFrom = {}): Promise<{ id: string; code: string; audit: Omit<ActivityInput, "actor"> }> {
   if (b.startDate && b.endDate && b.endDate < b.startDate) throw createError({ statusCode: 400, statusMessage: "The test period ends before it starts." });
   if (b.language) checkReportLanguage(b.language, (await orgSettings()).defaultLanguage);
   const customer = await requireCustomer(planner, b.customerId);
@@ -76,14 +76,14 @@ export async function createEngagement(planner: SessionUser, b: z.infer<typeof n
 
   const labels = theme ? parseThemeTokens(theme.latestVersion?.tokens ?? theme.draft).labels : [];
   const label = b.label ?? labels.find((l) => l.key === "confidential")?.key ?? labels[0]?.key ?? "confidential";
-  // It could never open what it made, and it doesn't get to choose a lower classification.
-  if (app?.agent.actsFor?.aiBlockedLabels.includes(label)) throw createError({ statusCode: 409, statusMessage: "New engagements here have a classification that is kept away from AI. Ask the user to make it." });
+  // It doesn't get to work in one that nobody put it on, nor to choose a lower classification.
+  if (by && !by.agent.actsFor?.direct && org.aiBlockedLabels.includes(label)) throw createError({ statusCode: 409, statusMessage: "New engagements here have a classification that is kept away from AI. Ask a person to make it." });
 
   const e = await prisma.$transaction(async (tx) => {
     // One at a time: two at once would get the same code.
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('new engagement'))`;
-    if (app) {
-      const same = await tx.engagement.findFirst({ where: { AND: [teamScope(app.agent), { status: { in: OPEN_ENGAGEMENTS }, type: b.type, customerId: customer?.id ?? null, title: { equals: b.title, mode: "insensitive" } }] }, select: { id: true, code: true } });
+    if (by) {
+      const same = await tx.engagement.findFirst({ where: { AND: [teamScope(by.agent), { status: { in: OPEN_ENGAGEMENTS }, type: b.type, customerId: customer?.id ?? null, title: { equals: b.title, mode: "insensitive" } }] }, select: { id: true, code: true } });
       if (same) throw createError({ statusCode: 409, statusMessage: `There is one already: ${same.code}, with the id ${same.id}. Use that.` });
     }
     const made = await tx.engagement.create({
@@ -100,11 +100,11 @@ export async function createEngagement(planner: SessionUser, b: z.infer<typeof n
         themeId: theme?.id ?? null,
         label,
         language: b.language ?? org.defaultLanguage,
-        createdById: (app?.agent ?? planner).id,
-        members: { create: [{ userId: lead?.id ?? planner.id, role: "lead" }, ...(app ? [{ userId: app.agent.id, role: "agent" }] : []), ...(ask?.testerIds.map((userId) => ({ userId, role: "tester" })) ?? [])] },
+        createdById: (by && !by.agent.actsFor?.direct ? by.agent : planner).id,
+        members: { create: [{ userId: lead?.id ?? planner.id, role: "lead" }, ...(by ? [{ userId: by.agent.id, role: "agent" }] : []), ...(ask?.testerIds.map((userId) => ({ userId, role: "tester" })) ?? [])] },
         earlierId: ask?.earlierId ?? null,
         systems: { create: systems.map((s) => ({ systemId: s.id })) },
-        scope: { create: (app?.scope ?? ask?.scope ?? []).map((s, order) => ({ ...s, order })) },
+        scope: { create: (by?.scope ?? ask?.scope ?? []).map((s, order) => ({ ...s, order })) },
         sections: { create: defaultReportSections().map((s, i) => ({ title: s.title, content: s.content as object, order: i })) },
         checklists: {
           create: [...checklists.map((c) => ({ templateId: c.id, name: c.name, items: checklistItems(c.items) })), ...(ask?.checklists ?? [])].map((c) => ({ ...c, items: { create: c.items.map((it, i) => ({ ...it, order: i })) } })),
@@ -113,6 +113,8 @@ export async function createEngagement(planner: SessionUser, b: z.infer<typeof n
       select: { id: true, code: true },
     });
     await ask?.claim(tx, made.id);
+    // A token that opens only some engagements opens those it made too.
+    if (by?.agent.onlyIn) await tx.apiToken.update({ where: { id: by.agent.tokenId! }, data: { engagementIds: { push: made.id } } });
     return made;
   });
   return { ...e, audit: { action: "created_engagement", entityType: "engagement", entityId: e.id, engagementId: e.id, metadata: { code: e.code, title: b.title, type: b.type, ...(customer ? { customer: customer.name } : {}) } } };

@@ -77,9 +77,8 @@ nuclei -u https://app.example -jsonl | flawtrail import -
 
 ## In a pipeline
 
-Nobody can press *Allow* there. [Make an agent with a token](AGENTS.md#make-an-agent-with-a-token),
-put it on the team of the engagement, and give the token to the pipeline as a secret. In GitHub
-Actions:
+Nobody can press *Allow* there. [Make an agent with a token](AGENTS.md#make-an-agent-with-a-token)
+that works in the engagement, and give the token to the pipeline as a secret. In GitHub Actions:
 
 ```yaml
 - run: pipx install flawtrail-cli

@@ -1,74 +1,35 @@
 <script setup lang="ts">
+import type { InternalApi } from "nitropack/types";
+
 // AI agents and scanners: machine accounts that work through the REST API or
 // MCP, with a bearer token or because somebody signed in from an app. What they submit lands in triage for a person to
 // accept; every call is in the audit log under the agent and its token.
 
 useHead({ title: "Agents and tokens" });
 
-interface Token {
-  id: string;
-  name: string;
-  prefix: string;
-  scope: "read" | "write";
-  lastUsedAt: string | null;
-  lastUsedIp: string | null;
-  expiresAt: string | null;
-  revokedAt: string | null;
-  createdAt: string;
-  active: boolean;
-}
-interface Agent {
-  id: string;
-  name: string;
-  description: string;
-  isActive: boolean;
-  connectedApp: boolean;
-  owner: { id: string; name: string } | null;
-  createdAt: string;
-  lastActiveAt: string | null;
-  findingsSubmitted: number;
-  tokens: Token[];
-  engagements: { id: string; code: string; title: string; status: string; role: string }[];
-  /** How many more it is on that I can't open. */
-  beyond: number;
-}
+type Agent = InternalApi["/api/agents"]["get"][number];
+type Token = Agent["tokens"][number];
 
-const [{ data: agents, refresh }, { data: people }, { data: connected, refresh: refreshConnected }] = await Promise.all([
-  useFetch<Agent[]>("/api/agents", { default: () => [] }),
-  useFetch<{ items: { id: string; name: string; title: string }[] }>("/api/people", { default: () => ({ items: [] }) }),
-  useFetch("/api/agents/connections"),
-]);
-const { user: me } = useMe();
+const [{ data: agents, refresh }, { data: connected, refresh: refreshConnected }] = await Promise.all([useFetch("/api/agents", { default: (): Agent[] => [] }), useFetch("/api/agents/connections")]);
+// Only for the dialogs, so nobody waits for it to see the page.
+const { data: options, refresh: refreshOptions } = useFetch("/api/agents/options", { lazy: true, server: false });
 // Signing in from an app works at the address the server knows as its own.
 const origin = useRuntimeConfig().public.origin.replace(/\/+$/, "") || useRequestURL().origin;
-const ownerOptions = computed(() => people.value.items.map((p) => ({ label: p.name, value: p.id, description: p.title || undefined })));
+const ownerOptions = computed(() => (options.value?.people ?? []).map((p) => ({ label: p.name, value: p.id, description: p.title || undefined })));
 
 const showInactive = ref(false);
 const inactive = computed(() => agents.value.filter((a) => !a.isActive).length);
 const rows = computed(() => agents.value.filter((a) => showInactive.value || a.isActive));
 const activeTokens = (a: Agent) => a.tokens.filter((t) => t.active);
 
-// ── Create ──
-const creating = ref(false);
-const draft = reactive({ name: "", description: "", ownerId: "" });
-function startCreate() {
-  Object.assign(draft, { name: "", description: "", ownerId: me.value?.id ?? "" });
-  creating.value = true;
+// ── A token, with an agent when there is none yet ──
+const making = ref(false);
+const makingFor = ref<Agent | null>(null);
+function makeToken(a: Agent | null) {
+  makingFor.value = a;
+  making.value = true;
 }
-const busy = ref(false);
-async function create() {
-  if (!draft.name.trim()) return;
-  busy.value = true;
-  try {
-    const a = await api<{ id: string }>("/api/agents", { method: "POST", body: { name: draft.name.trim(), description: draft.description.trim(), ownerId: draft.ownerId || null } });
-    creating.value = false;
-    await refresh();
-    selectedId.value = a.id;
-    toast.success(`Created ${draft.name.trim()}`, { description: "Issue it a token, then add it to an engagement's team." });
-  } finally {
-    busy.value = false;
-  }
-}
+const madeOne = () => Promise.all([refresh(), refreshOptions()]);
 
 // ── Detail ──
 const selectedId = ref<string | null>(null);
@@ -97,34 +58,6 @@ async function letEverybody(everybody: boolean) {
 }
 
 // ── Tokens ──
-const issuing = ref<Agent | null>(null);
-const issueOpen = computed({ get: () => !!issuing.value, set: (v) => !v && closeIssue() });
-const tokenForm = reactive({ name: "", scope: "write" as "read" | "write", expires: "90" });
-const issued = ref<{ secret: string; name: string; prefix: string; scope: string; expiresAt: string | null } | null>(null);
-function startIssue(a: Agent) {
-  Object.assign(tokenForm, { name: a.tokens.length ? `${a.name} ${a.tokens.length + 1}` : "Default", scope: "write", expires: "90" });
-  issued.value = null;
-  issuing.value = a;
-}
-async function issue() {
-  const a = issuing.value!;
-  const r = await api<{ secret: string; name: string; prefix: string; scope: string; expiresAt: string | null }>(`/api/agents/${a.id}/tokens`, {
-    method: "POST",
-    body: { name: tokenForm.name.trim(), scope: tokenForm.scope, ...(tokenForm.expires !== "never" ? { expiresInDays: Number(tokenForm.expires) } : {}) },
-  });
-  issued.value = r;
-  await refresh();
-}
-function closeIssue() {
-  // The secret is dropped from memory as soon as the dialog closes.
-  issued.value = null;
-  issuing.value = null;
-}
-const mcpConfig = computed(() =>
-  issued.value ? JSON.stringify({ mcpServers: { flawtrail: { type: "http", url: `${origin}/api/mcp`, headers: { Authorization: `Bearer ${issued.value.secret}` } } } }, null, 2) : "",
-);
-const curlExample = computed(() => (issued.value ? `curl -H "Authorization: Bearer ${issued.value.secret}" ${origin}/api/v1/me` : ""));
-const snippet = ref<"mcp" | "curl">("mcp");
 async function copy(text: string, what: string) {
   try {
     await navigator.clipboard.writeText(text);
@@ -143,30 +76,33 @@ async function revoke() {
   toast.success(`Revoked ${token.name}`, { description: `${agent.name} can no longer use it.` });
   await refresh();
 }
-function tokenState(t: Token): { label: string; tone: "success" | "muted" | "danger" } {
-  if (t.revokedAt) return { label: "Revoked", tone: "muted" };
-  if (!t.active) return { label: "Expired", tone: "danger" };
-  return { label: t.scope === "write" ? "Read and submit" : "Read only", tone: "success" };
+const day = (iso: string) => formatDate(iso, { day: "numeric", month: "short", year: "numeric" });
+const tokenFacts = (t: Token) =>
+  [
+    t.revokedAt ? `Revoked ${timeAgo(t.revokedAt)}` : t.expiresAt ? `${t.active ? "Ends" : "Ended"} ${day(t.expiresAt)}` : "Never ends",
+    t.lastUsedAt ? `last used ${timeAgo(t.lastUsedAt)}${t.lastUsedIp ? ` from ${t.lastUsedIp}` : ""}` : "never used",
+  ].join(", ");
+/** Where it works. The agent has to be on the team as well. */
+function tokenReach(a: Agent, t: Token): string {
+  if (t.everywhere) return $t("settings.tokens.everywhere");
+  const codes = a.engagements.filter((e) => t.engagementIds.includes(e.id)).map((e) => e.code);
+  return codes.length ? $t("settings.tokens.onlyIn", { where: formatList(codes) }) : $t(t.rights.includes("engagements") ? "settings.tokens.onlyOwn" : "settings.tokens.nowhere");
 }
-const EXPIRY = [
-  { label: "30 days", value: "30" },
-  { label: "90 days", value: "90" },
-  { label: "1 year", value: "365" },
-  { label: "Never", value: "never" },
-];
+/** It may make engagements, and nobody could lead them. */
+const cantLead = (a: Agent, t: Token) => t.active && t.rights.includes("engagements") && !a.owner?.plans;
 </script>
 
 <template>
-  <PageBody width="xl">
-    <PageHeader title="Agents and tokens" description="AI agents and scanners that test alongside your team, only on engagements they're added to. They come in with a token, or somebody signs in from an app.">
-      <Button variant="primary" icon="plus" @click="startCreate">New agent</Button>
-    </PageHeader>
+  <AppPage title="Agents and tokens" description="AI agents and scanners that test alongside your team, only on engagements they're added to. They come in with a token, or somebody signs in from an app.">
+    <template #actions>
+        <Button variant="primary" icon="plus" @click="makeToken(null)">New agent</Button>
+    </template>
 
     <section class="mb-8 grid gap-x-10 gap-y-4 border-y border-line py-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <div class="flex flex-col gap-2 text-sm text-ink-2">
         <p class="flex items-start gap-2"><Icon name="inbox" :size="15" class="mt-0.5 shrink-0 text-muted" />Findings an agent submits arrive in the engagement's triage. A person accepts, merges or dismisses each one before it can reach a report.</p>
         <p class="flex items-start gap-2"><Icon name="scroll-text" :size="15" class="mt-0.5 shrink-0 text-muted" />What an agent hands in or changes is in the audit log, under its name and the token or app it used.</p>
-        <p class="flex items-start gap-2"><Icon name="users" :size="15" class="mt-0.5 shrink-0 text-muted" /><span>An agent reaches an engagement only once it's on the team. Add it under the engagement's settings. What it finds without knowing where it belongs, it can send to the <NuxtLink to="/inbox" class="text-accent hover:underline">inbox</NuxtLink>.</span></p>
+        <p class="flex items-start gap-2"><Icon name="users" :size="15" class="mt-0.5 shrink-0 text-muted" /><span>An agent reaches an engagement only once it's on the team. You choose that when you make its token, or later in the settings of the engagement. What it finds without knowing where it belongs, it can send to the <NuxtLink to="/inbox" class="text-accent hover:underline">inbox</NuxtLink>.</span></p>
       </div>
       <dl class="flex flex-col gap-2 text-sm">
         <div>
@@ -199,9 +135,10 @@ const EXPIRY = [
           <th>Agent</th>
           <th class="hidden w-40 @[31rem]/page:table-cell">Looked after by</th>
           <th class="hidden w-28 text-right @[54rem]/page:table-cell">Engagements</th>
-          <th class="hidden w-28 text-right @[54rem]/page:table-cell">Submitted</th>
+          <th class="hidden w-28 text-right @[66rem]/page:table-cell">Submitted</th>
           <th class="w-28 text-right">Tokens</th>
           <th class="hidden w-28 text-right @[40rem]/page:table-cell">Last active</th>
+          <th class="w-13 @[54rem]/page:w-32"><span class="sr-only">New token</span></th>
         </tr>
       </thead>
       <tbody>
@@ -225,18 +162,21 @@ const EXPIRY = [
             </Tooltip>
             <span v-else class="text-xs text-faint">None yet</span>
           </td>
-          <td class="hidden text-right text-xs tabular-nums text-muted @[54rem]/page:table-cell">{{ plural(a.findingsSubmitted, "finding") }}</td>
+          <td class="hidden text-right text-xs tabular-nums text-muted @[66rem]/page:table-cell">{{ plural(a.findingsSubmitted, "finding") }}</td>
           <td class="text-right">
             <span v-if="a.connectedApp" class="text-xs text-muted">Connected app</span>
             <span v-else-if="activeTokens(a).length" class="text-xs tabular-nums text-ink-2">{{ activeTokens(a).length }} active</span>
             <span v-else class="text-xs text-warning">No active token</span>
           </td>
           <td class="hidden text-right text-xs tabular-nums text-muted @[40rem]/page:table-cell">{{ a.lastActiveAt ? timeAgo(a.lastActiveAt) : "Never" }}</td>
+          <td class="text-right">
+            <Button v-if="a.isActive && !a.connectedApp" size="xs" variant="secondary" icon="key-round" :aria-label="`New token for ${a.name}`" class="max-w-full" @click.stop="makeToken(a)" @keydown.enter.stop><span class="hidden @[54rem]/page:inline">{{ $t("settings.tokens.newToken") }}</span></Button>
+          </td>
         </tr>
       </tbody>
     </table>
     <EmptyState v-else icon="bot" title="No agents yet" description="Create an agent for each AI tester or scanner, so its work is labelled and every call can be traced to it." compact>
-      <Button variant="primary" icon="plus" @click="startCreate">New agent</Button>
+      <Button variant="primary" icon="plus" @click="makeToken(null)">New agent</Button>
     </EmptyState>
 
     <section v-if="connected" class="mt-10">
@@ -257,18 +197,7 @@ const EXPIRY = [
       </div>
     </section>
 
-    <!-- Create -->
-    <Dialog v-model:open="creating" title="New agent" size="md">
-      <form class="flex flex-col gap-4" @submit.prevent="create">
-        <TextField v-model="draft.name" label="Name" placeholder="e.g. Recon agent" autofocus required help="Shown on everything it submits." />
-        <TextArea v-model="draft.description" label="What it does" :rows="2" placeholder="e.g. Maps the attack surface and runs authenticated API fuzzing." />
-        <Select v-model="draft.ownerId" label="Looked after by" :options="ownerOptions" help="The person to ask about this agent's work." />
-      </form>
-      <template #footer>
-        <Button variant="ghost" @click="creating = false">Cancel</Button>
-        <Button variant="primary" :loading="busy" :disabled="!draft.name.trim()" @click="create">Create agent</Button>
-      </template>
-    </Dialog>
+    <TokenDialog v-model:open="making" :agent="makingFor" :options="options ?? null" :origin="origin" @made="madeOne" />
 
     <!-- Detail -->
     <Sheet v-model:open="sheetOpen" :title="selected?.name" width-class="w-[min(94vw,560px)]">
@@ -289,42 +218,24 @@ const EXPIRY = [
         <section v-else>
           <div class="mb-2 flex items-center justify-between gap-2">
             <h3 class="text-sm font-semibold text-ink">Tokens</h3>
-            <Button size="sm" variant="secondary" icon="key-round" :disabled="!selected.isActive" @click="startIssue(selected)">Issue token</Button>
+            <Button size="sm" variant="secondary" icon="key-round" :disabled="!selected.isActive" @click="makeToken(selected)">{{ $t("settings.tokens.newToken") }}</Button>
           </div>
-          <table v-if="selected.tokens.length" class="sk-table table-fixed">
-            <thead>
-              <tr>
-                <th>Token</th>
-                <th class="w-36">Access</th>
-                <th class="w-28 text-right">Last used</th>
-                <th class="w-12"><span class="sr-only">Revoke</span></th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="t in selected.tokens" :key="t.id" :class="!t.active && 'opacity-60'">
-                <td class="py-2">
-                  <p class="truncate text-ink">{{ t.name }}</p>
-                  <p class="text-xs text-muted">
-                    <span class="font-mono">{{ t.prefix }}…</span>
-                    <template v-if="t.revokedAt"> revoked {{ timeAgo(t.revokedAt) }}</template>
-                    <template v-else-if="t.expiresAt"> {{ t.active ? "expires" : "expired" }} {{ formatDate(t.expiresAt, { day: "numeric", month: "short", year: "numeric" }) }}</template>
-                    <template v-else> never expires</template>
-                  </p>
-                </td>
-                <td><Badge :tone="tokenState(t).tone">{{ tokenState(t).label }}</Badge></td>
-                <td class="text-right text-xs tabular-nums text-muted">
-                  <Tooltip v-if="t.lastUsedAt && t.lastUsedIp" :content="`From ${t.lastUsedIp}`">
-                    <span>{{ timeAgo(t.lastUsedAt) }}</span>
-                  </Tooltip>
-                  <span v-else>{{ t.lastUsedAt ? timeAgo(t.lastUsedAt) : "Never" }}</span>
-                </td>
-                <td class="text-right">
-                  <Button v-if="!t.revokedAt" size="xs" variant="ghost" square icon="ban" :aria-label="`Revoke ${t.name}`" @click="revoking = { agent: selected, token: t }" />
-                </td>
-              </tr>
-            </tbody>
-          </table>
-          <p v-else class="text-sm text-muted">No tokens yet. Issue one to let the agent connect.</p>
+          <ul v-if="selected.tokens.length" class="divide-y divide-line border-y border-line">
+            <li v-for="t in selected.tokens" :key="t.id" class="flex items-start gap-3 py-2.5">
+              <div :class="['min-w-0 flex-1 [overflow-wrap:anywhere]', !t.active && 'opacity-60']">
+                <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink">
+                  {{ t.name }} <span class="font-mono text-xs text-muted">{{ t.prefix }}…</span>
+                  <Badge v-if="t.revokedAt" tone="muted">Revoked</Badge>
+                  <Badge v-else-if="!t.active" tone="danger">Expired</Badge>
+                </p>
+                <p class="mt-0.5 text-sm text-ink-2">May {{ rightsInWords(t.rights) }}. {{ tokenReach(selected, t) }}.</p>
+                <p class="mt-0.5 text-xs text-muted">{{ tokenFacts(t) }}</p>
+                <p v-if="cantLead(selected, t)" class="mt-0.5 text-xs text-warning">It can't make engagements now: {{ selected.owner ? `${selected.owner.name} can't plan any.` : "nobody looks after the agent." }} Choose somebody who can above.</p>
+              </div>
+              <Button v-if="!t.revokedAt" size="xs" variant="ghost" :aria-label="`Revoke ${t.name}`" @click="revoking = { agent: selected, token: t }">Revoke</Button>
+            </li>
+          </ul>
+          <p v-else class="text-sm text-muted">No tokens yet. The agent needs one to come in.</p>
         </section>
 
         <section>
@@ -338,8 +249,8 @@ const EXPIRY = [
               </NuxtLink>
             </li>
           </ul>
-          <p v-if="selected.beyond" class="mt-2 text-sm text-muted">It is also on {{ plural(selected.beyond, "engagement") }} that you can't open, so somebody who can has to issue its tokens.</p>
-          <p v-else-if="!selected.engagements.length" class="text-sm text-muted">Not on any engagement. Add it to a team under the engagement's settings.</p>
+          <p v-if="selected.beyond" class="mt-2 text-sm text-muted">It is also on {{ plural(selected.beyond, "engagement") }} that you can't open. You choose where a token you make works.</p>
+          <p v-else-if="!selected.engagements.length" class="text-sm text-muted">Not on any engagement. Choose some when you make a token, or add it to a team in the settings of an engagement.</p>
           <p class="mt-2 text-xs text-muted">{{ plural(selected.findingsSubmitted, "finding") }} submitted. Created {{ fullDate(selected.createdAt) }}.</p>
         </section>
 
@@ -353,58 +264,6 @@ const EXPIRY = [
       </div>
     </Sheet>
 
-    <!-- Issue -->
-    <Dialog v-model:open="issueOpen" :title="issued ? 'Copy the token now' : `Issue a token for ${issuing?.name ?? ''}`" :size="issued ? 'lg' : 'md'">
-      <form v-if="!issued" class="flex flex-col gap-4" @submit.prevent="issue">
-        <TextField v-model="tokenForm.name" label="Name" autofocus help="Where it's used, such as the host or pipeline." />
-        <Field label="Access">
-          <Segmented
-            v-model="tokenForm.scope"
-            :options="[
-              { label: 'Read and submit', value: 'write' },
-              { label: 'Read only', value: 'read' },
-            ]"
-          />
-        </Field>
-        <p class="-mt-2 text-xs text-muted">{{ tokenForm.scope === "write" ? "Can read its engagements and submit findings, evidence, notes and scan imports to triage." : "Can read its engagements and their findings, nothing more." }}</p>
-        <Select v-model="tokenForm.expires" label="Expires after" :options="EXPIRY" :help="tokenForm.expires === 'never' ? 'A token that never expires works until you revoke it.' : undefined" />
-      </form>
-      <div v-else class="flex flex-col gap-4">
-        <p class="flex items-start gap-2 rounded-sm bg-warning-soft px-3 py-2 text-sm text-ink-2">
-          <Icon name="triangle-alert" :size="15" class="mt-0.5 shrink-0 text-warning" />
-          This is the only time the token is shown. Store it in the agent's secret store; if it's lost, revoke it and issue a new one.
-        </p>
-        <Field label="Token">
-          <div class="flex items-center gap-1">
-            <code class="sk-input flex min-w-0 flex-1 items-center truncate font-mono text-xs select-all">{{ issued.secret }}</code>
-            <Button variant="secondary" size="sm" icon="copy" @click="copy(issued.secret, 'Token')">Copy</Button>
-          </div>
-        </Field>
-        <div>
-          <div class="mb-2 flex items-center justify-between gap-2">
-            <Segmented
-              v-model="snippet"
-              size="xs"
-              :options="[
-                { label: 'MCP client', value: 'mcp' },
-                { label: 'curl', value: 'curl' },
-              ]"
-            />
-            <Button size="xs" variant="ghost" icon="copy" @click="copy(snippet === 'mcp' ? mcpConfig : curlExample, snippet === 'mcp' ? 'Configuration' : 'Command')">Copy</Button>
-          </div>
-          <CodeSample class="max-h-56">{{ snippet === "mcp" ? mcpConfig : curlExample }}</CodeSample>
-          <p class="mt-1.5 text-xs text-muted">{{ snippet === "mcp" ? "Add this to the MCP client's configuration. The agent gets tools to list engagements, submit findings, add evidence, log notes and import scans." : "Checks the token: it answers with the agent's name and engagements." }}</p>
-        </div>
-      </div>
-      <template #footer>
-        <template v-if="!issued">
-          <Button variant="ghost" @click="closeIssue">Cancel</Button>
-          <Button variant="primary" :disabled="!tokenForm.name.trim()" @click="issue">Issue token</Button>
-        </template>
-        <Button v-else variant="primary" @click="closeIssue">Done</Button>
-      </template>
-    </Dialog>
-
     <!-- Revoke -->
     <Dialog v-model:open="revokeOpen" title="Revoke token" size="sm">
       <p class="text-sm text-ink-2">Revoke “{{ revoking?.token.name }}”? {{ revoking?.agent.name }} can no longer use it, and this can't be undone.</p>
@@ -413,5 +272,5 @@ const EXPIRY = [
         <Button variant="danger" @click="revoke">Revoke</Button>
       </template>
     </Dialog>
-  </PageBody>
+  </AppPage>
 </template>
