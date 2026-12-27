@@ -28,7 +28,7 @@ async function save() {
 <template>
   <form @submit.prevent="save">
     <SettingsSection :title="$t('account.language.title')" :description="$t('account.language.about')">
-      <Select v-model="chosen" :options="choices" :aria-label="$t('account.language.title')" class="sm:w-1/2" />
+      <Select v-model="chosen" :options="choices" :aria-label="$t('account.language.title')" class="sm:w-2/3" />
       <p class="text-xs text-muted">
         <template v-if="languages?.pagesInEnglish">{{ $t("app.languages.partly") }}{{ " " }}</template>
         <TextParts text="account.language.help">

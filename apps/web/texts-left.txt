@@ -20,7 +20,6 @@ apps/web/app/components/customer/CustomerCleanUpDialog.vue
 apps/web/app/components/customer/CustomerFormDialog.vue
 apps/web/app/components/customer/CustomerMoveDialog.vue
 apps/web/app/components/customer/PersonPlace.vue
-apps/web/app/components/engagement/EngActivity.vue
 apps/web/app/components/engagement/EngActivityLog.vue
 apps/web/app/components/engagement/EngAgain.vue
 apps/web/app/components/engagement/EngAsked.vue

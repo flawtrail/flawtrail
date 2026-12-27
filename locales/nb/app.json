@@ -174,7 +174,7 @@
     "reload": "Last siden på nytt for å prøve igjen."
   },
   "time": {
-    "now": "nå nettopp",
+    "now": "nettopp",
     "minutesAgo_one": "for {{count}} min siden",
     "minutesAgo_other": "for {{count}} min siden",
     "hoursAgo_one": "for {{count}} t siden",

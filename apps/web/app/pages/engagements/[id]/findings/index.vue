@@ -115,7 +115,7 @@ function groupLabel(k: string) {
     const f = all.value.find((x) => (x.system?.id ?? "none") === k);
     return f?.system ? `${f.system.key}  ${f.system.name}` : "No system";
   }
-  return k in REMEDIATION_META ? (full.value ? `Released: ${remediationMeta(k).label.toLowerCase()}` : remediationMeta(k).label) : stateMeta(k).label;
+  return k in REMEDIATION_META ? (full.value ? `Released: ${REMEDIATION_META[k as RemediationStatus].label.toLowerCase()}` : remediationMeta(k).label) : stateMeta(k).label;
 }
 const groupingOptions = computed(() => [
   { value: "state" as const, label: full.value ? "By state" : "By status" },

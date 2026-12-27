@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { NARRATIVE_FIELDS } from "@flawtrail/core";
+import { NARRATIVE_FIELDS, REMEDIATION_META, SEVERITY_META, type RemediationStatus, type Severity } from "@flawtrail/core";
 import { Icon, TextButton } from "@flawtrail/ui";
 import type { ActivityItem } from "~/utils/finding-types";
 
@@ -11,7 +11,9 @@ const all = ref(false);
 const shown = computed(() => (all.value || !props.limit ? props.items : props.items.slice(0, props.limit)));
 
 const FIELD: Record<string, string> = Object.fromEntries(NARRATIVE_FIELDS.map((f) => [f.key, f.label.toLowerCase()]));
-const word = (s: unknown) => (typeof s === "string" ? (remediationMeta(s).label || s).toLowerCase() : "");
+// The sentences here are English still, so these are too.
+const word = (s: unknown) => (typeof s === "string" ? (REMEDIATION_META[s as RemediationStatus]?.label ?? s).toLowerCase() : "");
+const rated = (s: unknown) => SEVERITY_META[s as Severity]?.label ?? String(s);
 
 function phrase(a: ActivityItem): string {
   const m = (a.metadata ?? {}) as Record<string, unknown>;
@@ -23,7 +25,7 @@ function phrase(a: ActivityItem): string {
       return fields.length ? `edited the ${fields.slice(0, 3).join(", ")}` : "edited the finding";
     }
     case "changed_severity":
-      return m.from && m.to ? `changed the severity from ${sevLabel(String(m.from))} to ${sevLabel(String(m.to))}` : "changed the severity";
+      return m.from && m.to ? `changed the severity from ${rated(m.from)} to ${rated(m.to)}` : "changed the severity";
     case "submitted_finding":
       return "sent it to QA";
     case "approved_finding":

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ENGAGEMENT_STATUS_META, type EngagementStatus } from "@flawtrail/core";
 import { Button, Icon, Menu, Tooltip, toast, type MenuEntry } from "@flawtrail/ui";
 import { useIntervalFn } from "@vueuse/core";
 
@@ -68,7 +69,7 @@ const next = computed(() => {
 
 async function setStatus(status: string) {
   await api(`/api/engagements/${id.value}/status`, { method: "POST", body: { status } });
-  toast.success(`Engagement is now ${engagementStatusMeta(status).label.toLowerCase()}.`);
+  toast.success(`Engagement is now ${ENGAGEMENT_STATUS_META[status as EngagementStatus].label.toLowerCase()}.`);
   await refresh();
 }
 
@@ -78,7 +79,7 @@ const menu = computed<MenuEntry[]>(() => {
   if (e.value.access.canManage) {
     const moves: Record<string, string[]> = { planned: ["cancelled"], active: ["planned", "cancelled"], reporting: ["active", "cancelled"], delivered: ["reporting", "closed"], closed: ["delivered"], cancelled: ["planned"] };
     for (const s of moves[e.value.status] ?? []) {
-      m.push({ label: s === "closed" ? "Close engagement" : s === "cancelled" ? "Cancel engagement" : `Back to ${engagementStatusMeta(s).label.toLowerCase()}`, icon: s === "cancelled" ? "circle-slash" : "rotate-ccw", onSelect: () => setStatus(s) });
+      m.push({ label: s === "closed" ? "Close engagement" : s === "cancelled" ? "Cancel engagement" : `Back to ${ENGAGEMENT_STATUS_META[s as EngagementStatus].label.toLowerCase()}`, icon: s === "cancelled" ? "circle-slash" : "rotate-ccw", onSelect: () => setStatus(s) });
     }
   }
   if (e.value.again?.may) m.push({ label: "Test again", icon: "repeat", description: "The form to ask for a test, filled in from this one", onSelect: () => navigateTo(`/ask?again=${id.value}`) });

@@ -204,5 +204,29 @@
     "library": "Bibliotek",
     "theme": "Temaer",
     "admin": "Administrasjon"
+  },
+  "feed": {
+    "someone": "Noen",
+    "theEngagement": "oppdraget",
+    "toStatus": "til «{{status}}»",
+    "results_one": "({{count}} nytt resultat)",
+    "results_other": "({{count}} nye resultater)",
+    "drafts_one": "({{count}} utkast)",
+    "drafts_other": "({{count}} utkast)",
+    "checked": {
+      "untested": "({{item}} ikke testet)",
+      "in_progress": "({{item}} pågår)",
+      "pass": "({{item}} bestått)",
+      "fail": "({{item}} ikke bestått)",
+      "na": "({{item}} ikke aktuelt)"
+    },
+    "forSomebody": "(til {{name}})",
+    "times_one": "({{count}} gang)",
+    "times_other": "({{count}} ganger)",
+    "withApp": "med {{app}}",
+    "viaApi": "via API",
+    "empty": "Ingenting har skjedd ennå.",
+    "showMore_one": "Vis {{count}} til",
+    "showMore_other": "Vis {{count}} til"
   }
 }

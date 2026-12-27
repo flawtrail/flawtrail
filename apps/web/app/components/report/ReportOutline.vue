@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { FINDING_STATE_META, type FindingState } from "@flawtrail/core";
 import { Icon, Menu, Tooltip, type MenuEntry } from "@flawtrail/ui";
 
 // The report's outline: its sections in order (drag to reorder), and the
@@ -156,7 +157,7 @@ function menu(s: OutlineSection, i: number): MenuEntry[] {
                   :to="`/engagements/${engagementId}/findings/${f.id}`"
                   class="flex min-h-7 items-center gap-2 max-lg:min-h-11 py-1.5 rounded-md px-1.5 text-xs hover:bg-hover"
                   :class="f.state === 'ready' ? 'text-ink-2 hover:text-ink' : 'text-muted'"
-                  :title="f.state && f.state !== 'ready' ? `${f.title} (${stateMeta(f.state).label}: not in the delivered report until it passes QA)` : f.title"
+                  :title="f.state && f.state !== 'ready' ? `${f.title} (${FINDING_STATE_META[f.state as FindingState].label}: not in the delivered report until it passes QA)` : f.title"
                 >
                   <span :class="['size-2 shrink-0 rounded-full', SEV_BG[(f.severity in SEV_BG ? f.severity : 'info') as keyof typeof SEV_BG]]" aria-hidden="true" />
                   <RefTag :value="f.ref" muted />

@@ -1,13 +1,12 @@
 <script setup lang="ts">
-import { FROM_OUTSIDE } from "@flawtrail/core";
+import { FROM_OUTSIDE, type ActivityAction } from "@flawtrail/core";
 import { Icon, TextButton } from "@flawtrail/ui";
 
 // What happened on an engagement, newest first, as plain sentences:
 // "Sofie Lund sent to QA F-02 Webhook callbacks accepted …".
 export interface FeedItem {
   id: string;
-  action: string;
-  label: string;
+  action: ActivityAction;
   icon: string;
   group: string;
   createdAt: string;
@@ -36,17 +35,20 @@ const shown = computed(() => (expanded.value ? runs.value : runs.value.slice(0, 
 
 function detail(i: FeedItem): string {
   const m = i.metadata ?? {};
-  if (i.action === "changed_engagement_status" && typeof m.to === "string") return `to ${engagementStatusMeta(m.to).label.toLowerCase()}`;
-  if (i.action === "imported_scan" && typeof m.created === "number") return `(${plural(m.created, "new result")})`;
-  if (i.action === "imported_findings" && typeof m.created === "number") return `(${plural(m.created, "draft")})`;
+  if (i.action === "changed_engagement_status" && typeof m.to === "string") return $t("activity.feed.toStatus", { status: engagementStatusMeta(m.to).label.toLowerCase() });
+  if (i.action === "imported_scan" && typeof m.created === "number") return $t("activity.feed.results", { count: m.created });
+  if (i.action === "imported_findings" && typeof m.created === "number") return $t("activity.feed.drafts", { count: m.created });
   if (["used_plugin", "asked_plugin", "refused_plugin", "changed_plugin_report"].includes(i.action) && typeof m.used === "string") return `(${m.name}: ${m.used})`;
-  if (i.action === "updated_checklist" && typeof m.ref === "string" && typeof m.status === "string") return `(${m.ref} ${CHECK_LABEL[m.status] ?? m.status})`;
-  if (i.action.includes("report_link") && typeof m.recipient === "string") return `(for ${m.recipient})`;
+  if (i.action === "updated_checklist" && typeof m.ref === "string" && isCheck(m.status)) return $t(`activity.feed.checked.${m.status}`, { item: m.ref });
+  if (i.action.includes("report_link") && typeof m.recipient === "string") return $t("activity.feed.forSomebody", { name: m.recipient });
   return "";
 }
-const CHECK_LABEL: Record<string, string> = { untested: "untested", in_progress: "in progress", pass: "passed", fail: "failed", na: "not applicable" };
+const CHECKS = ["untested", "in_progress", "pass", "fail", "na"] as const;
+const isCheck = (s: unknown): s is (typeof CHECKS)[number] => (CHECKS as readonly unknown[]).includes(s);
+/** Nobody, when Flawtrail did it by itself. */
+const by = (i: FeedItem) => i.actor?.name ?? (FROM_OUTSIDE.has(i.action) ? $t("activity.feed.someone") : "");
 // Actions that name the engagement itself rather than a finding.
-const selfTarget = (i: FeedItem) => (i.finding ? "" : ["created_engagement", "deleted_engagement"].includes(i.action) ? "" : "the engagement");
+const selfTarget = (i: FeedItem) => (i.finding ? "" : ["created_engagement", "deleted_engagement"].includes(i.action) ? "" : $t("activity.feed.theEngagement"));
 </script>
 
 <template>
@@ -55,22 +57,24 @@ const selfTarget = (i: FeedItem) => (i.finding ? "" : ["created_engagement", "de
       <span class="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full text-muted" :class="i.actor?.kind === 'agent' ? 'bg-accent-soft text-accent' : 'bg-hover'">
         <Icon :name="i.actor?.kind === 'agent' ? 'bot' : i.icon" :size="13" />
       </span>
-      <p class="min-w-0 flex-1 text-sm leading-snug text-ink-2">
-        <template v-if="i.actor"><span class="font-medium text-ink">{{ i.actor.name }}</span>{{ " " }}{{ i.label }}{{ " " }}</template>
-        <template v-else-if="FROM_OUTSIDE.has(i.action)"><span class="font-medium text-ink">Someone</span>{{ " " }}{{ i.label }}{{ " " }}</template>
-        <template v-else>{{ i.label.charAt(0).toUpperCase() + i.label.slice(1) }}{{ " " }}</template>
-        <NuxtLink v-if="i.finding" :to="findingHref(i.finding.id)" class="rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-accent">
-          <RefTag v-if="i.finding.ref" :value="i.finding.ref" class="mr-1" />{{ i.finding.title }}
-        </NuxtLink>
-        <span v-else-if="selfTarget(i)">{{ selfTarget(i) }}</span>
+      <p :class="['min-w-0 flex-1 text-sm leading-snug text-ink-2', !by(i) && 'first-letter:uppercase']">
+        <template v-if="by(i)"><span class="font-medium text-ink">{{ by(i) }}</span>{{ " " }}</template>
+        <TextParts :text="`activity.did.${i.action}`">
+          <template #what>
+            <NuxtLink v-if="i.finding" :to="findingHref(i.finding.id)" class="rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-accent">
+              <RefTag v-if="i.finding.ref" :value="i.finding.ref" class="mr-1" />{{ i.finding.title }}
+            </NuxtLink>
+            <template v-else>{{ selfTarget(i) }}</template>
+          </template>
+        </TextParts>
         <span v-if="detail(i)" class="text-muted">{{ " " }}{{ detail(i) }}</span>
-        <span v-if="i.times > 1" class="text-muted">{{ " " }}({{ i.times }} times)</span>
-        <span v-if="i.app" class="ml-1 text-xs text-faint">with {{ i.app }}</span>
-        <span v-else-if="i.viaToken" class="ml-1 text-xs text-faint">via API</span>
+        <span v-if="i.times > 1" class="text-muted">{{ " " }}{{ $t("activity.feed.times", { count: i.times }) }}</span>
+        <span v-if="i.app" class="ml-1 text-xs text-faint">{{ $t("activity.feed.withApp", { app: i.app }) }}</span>
+        <span v-else-if="i.viaToken" class="ml-1 text-xs text-faint">{{ $t("activity.feed.viaApi") }}</span>
       </p>
       <time class="shrink-0 pt-px text-xs tabular-nums text-faint" :datetime="i.createdAt" :title="fullDate(i.createdAt)">{{ timeAgo(i.createdAt) }}</time>
     </li>
   </ol>
-  <p v-else class="py-2 text-sm text-faint">Nothing has happened yet.</p>
-  <TextButton v-if="!expanded && runs.length > limit" class="mt-1" @click="expanded = true">Show {{ runs.length - limit }} more</TextButton>
+  <p v-else class="py-2 text-sm text-faint">{{ $t("activity.feed.empty") }}</p>
+  <TextButton v-if="!expanded && runs.length > limit" class="mt-1" @click="expanded = true">{{ $t("activity.feed.showMore", { count: runs.length - limit }) }}</TextButton>
 </template>

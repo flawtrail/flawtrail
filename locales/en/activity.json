@@ -204,5 +204,29 @@
     "library": "Library",
     "theme": "Themes",
     "admin": "Administration"
+  },
+  "feed": {
+    "someone": "Someone",
+    "theEngagement": "the engagement",
+    "toStatus": "to {{status}}",
+    "results_one": "({{count}} new result)",
+    "results_other": "({{count}} new results)",
+    "drafts_one": "({{count}} draft)",
+    "drafts_other": "({{count}} drafts)",
+    "checked": {
+      "untested": "({{item}} untested)",
+      "in_progress": "({{item}} in progress)",
+      "pass": "({{item}} passed)",
+      "fail": "({{item}} failed)",
+      "na": "({{item}} not applicable)"
+    },
+    "forSomebody": "(for {{name}})",
+    "times_one": "({{count}} time)",
+    "times_other": "({{count}} times)",
+    "withApp": "with {{app}}",
+    "viaApi": "via API",
+    "empty": "Nothing has happened yet.",
+    "showMore_one": "Show {{count}} more",
+    "showMore_other": "Show {{count}} more"
   }
 }
