@@ -24,12 +24,12 @@
     "@codemirror/language": "^6.13.1",
     "@codemirror/lint": "^6.9.8",
     "@codemirror/state": "^6.7.6",
-    "@codemirror/view": "^6.44.3",
+    "@codemirror/view": "^6.44.4",
     "@flawtrail/core": "workspace:*",
     "@flawtrail/design": "workspace:*",
     "@flawtrail/i18n": "workspace:*",
     "@lezer/highlight": "^1.2.5",
-    "@lucide/vue": "^1.94.0"
+    "@lucide/vue": "^1.96.0"
   },
   "peerDependencies": {
     "vue": "^3.5.0"
