@@ -108,6 +108,10 @@ test.describe("in the journal", () => {
     await page.getByRole("menuitem", { name: "Set end time to now" }).click();
     await expect(page.getByText("Entry ended", { exact: true }).first()).toBeVisible();
     await row.getByRole("button", { name: "Actions for this entry" }).click();
+    await expect(page.getByRole("menuitem", { name: "Edit" })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: "Set end time to now" })).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await row.getByRole("button", { name: "Actions for this entry" }).click();
     await page.getByRole("menuitem", { name: "Edit" }).click();
     const edit = page.getByRole("dialog", { name: "Edit entry" });
     await expect(edit.getByLabel("Command or request")).toHaveValue("curl -u admin:… https://shop.example/admin");
@@ -116,6 +120,15 @@ test.describe("in the journal", () => {
     await expect(row).toContainText("Let in as an administrator");
     await row.getByRole("button", { expanded: false }).first().click();
     await expect(row.getByText(`Changed by ${tester.name}`)).toBeVisible();
+
+    // A secret that got in some other way can be taken out, and is gone from the screen too.
+    await prisma.logEntry.updateMany({ where: { engagementId: work.id, outcome: "Let in as an administrator" }, data: { command: "curl -u admin:Hunter3-e2e https://shop.example/admin" } });
+    await page.reload();
+    await row.getByRole("button", { expanded: false }).first().click();
+    await expect(row).toContainText("Hunter3-e2e");
+    await row.getByRole("button", { name: "Remove", exact: true }).click();
+    await expect(page.getByText("Secrets removed", { exact: true }).first()).toBeVisible();
+    await expect(row).not.toContainText("Hunter3-e2e");
 
     await page.getByLabel("Search the log").fill("users");
     await expect(row).toHaveCount(0);

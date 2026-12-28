@@ -25,6 +25,8 @@ useHead({ title: () => `Checklists: ${e.value.code}` });
 const { data, refresh } = await useFetch<{ canEdit: boolean; items: Checklist[] }>(() => `/api/engagements/${e.value.id}/checklists`, {
   key: `engagement-checklists-${e.value.id}`,
   default: () => ({ canEdit: false, items: [] }),
+  // An item changes in place, and shows that at once.
+  deep: true,
 });
 const canEdit = computed(() => data.value.canEdit);
 

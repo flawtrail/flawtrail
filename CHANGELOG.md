@@ -4,6 +4,12 @@ What changes for people who use or run Flawtrail. Versions follow
 [semantic versioning](https://semver.org); until 1.0, a new minor version can
 need something from you, and says so here.
 
+## Unreleased
+
+- A checklist shows a status that you set with the keys 1 to 5 right away, not only when you move on.
+- The activity log shows an end time right away. Secrets that you remove from an entry are gone from the screen too,
+  not only from the database.
+
 ## 0.1.0-beta.16
 
 Vulnerability reports from your own page come into Flawtrail, and you reply from here.

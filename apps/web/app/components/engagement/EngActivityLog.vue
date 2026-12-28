@@ -37,7 +37,8 @@ const query = computed(() => {
   return q;
 });
 const [{ data, pending, error, refresh }, { data: known, refresh: refreshKnown }] = await Promise.all([
-  useFetch<Page>(base, { key: `engagement-log-${e.value.id}`, query }),
+  // Deep, because an entry changes in place.
+  useFetch<Page>(base, { key: `engagement-log-${e.value.id}`, query, deep: true }),
   useFetch<LogKnown>(() => `${base.value}/known`, { key: `engagement-log-known-${e.value.id}` }),
 ]);
 const findings = await useFindingOptions();
