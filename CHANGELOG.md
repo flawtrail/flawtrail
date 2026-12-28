@@ -17,6 +17,10 @@ need something from you, and says so here.
 - Notes, leads and the activity log are equally wide, so nothing jumps when you change between them.
 - An agent that submits a finding and has logged nothing in the activity log for a day is reminded of it, and the skills
   for Claude Code say more clearly what belongs there. The guide has a prompt for other agents.
+- The skill for pentests makes a plan first, says of everything it looked at whether it was found, ruled out or is still
+  open, and tries to prove a finding wrong before it submits it.
+- The activity log also sees a password in JSON when its quotes are written as `\"`, and no longer takes `[removed]` for
+  a secret.
 
 ## 0.1.0-beta.17
 

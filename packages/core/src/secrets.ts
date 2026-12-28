@@ -18,8 +18,8 @@ interface Pattern {
   when?: RegExp;
 }
 
-/** Already taken out, or where one goes: …, ***, $TOKEN, {token}, <token>, FUZZ, ^PASS^, REDACTED. */
-const NOTHING = /^(?:…|\.{3}|\*+|x{3,}|\$.*|%\w+%|\{.*|<.*|\^\w+\^|FUZZ\w*|\[?redacted\]?|true|false|null|none|undefined|required|optional|yes|no|on|off)$/i;
+/** Already taken out, or where one goes: …, ***, $TOKEN, {token}, <token>, FUZZ, ^PASS^, REDACTED, [removed]. */
+const NOTHING = /^(?:…|\.{3}|\*+|x{3,}|\$.*|%\w+%|\{.*|<.*|\^\w+\^|FUZZ\w*|\[?(?:redacted|removed)\]?|true|false|null|none|undefined|required|optional|yes|no|on|off)$/i;
 
 // Tools where -p takes a password. For most others it is a port.
 const LOGS_IN = /(?:^|[\s/\\|;&(])(?:nxc|netexec|crackmapexec|cme|evil-winrm|smbmap|sshpass|mysql|mysqldump|mongo|mongosh|certipy(?:-ad)?|bloodhound(?:-python|\.py)?|bloodyad|kerbrute|wfuzz|medusa|ncrack|hydra|xfreerdp|wmiexec|psql)(?:\.py|\.exe)?(?=\s)/i;
@@ -55,8 +55,8 @@ const PATTERNS: Pattern[] = [
   { what: "a password", re: /((?:^|\s)-p\s{0,5}["']?)([^\s"']{3,200})/g, when: LOGS_IN },
   // Impacket: domain/name:…@host
   { what: "a password", re: /((?:^|\s)["']?[\w.-]{1,100}\/[\w.$-]{1,100}:)([^\s@"']{1,200})(?=@)/g },
-  // password=…, "token": "…"
-  { what: "a password", re: new RegExp(String.raw`((?:^|[^\w-]|_)(?:${NAMES})["']?[ \t]{0,3}(?:=|:)[ \t]{0,3}["']?)(${VALUE})`, "gi") },
+  // password=…, "token": "…", also as \"token\": \"…\" inside other quotes
+  { what: "a password", re: new RegExp(String.raw`((?:^|[^\w-]|_)(?:${NAMES})(?:\\?["'])?[ \t]{0,3}(?:=|:)[ \t]{0,3}(?:\\?["'])?)(${VALUE})`, "gi") },
 ];
 
 const TOKEN_NAMES = /token|session|sessid|key|csrf/i;

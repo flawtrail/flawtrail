@@ -11,6 +11,10 @@ const read = (path: string) => readFileSync(root + path, "utf8").replaceAll("\r\
 const json = (path: string) => JSON.parse(read(path)) as Record<string, any>;
 const HOME = "ai/flawtrail";
 const skills = readdirSync(`${root}${HOME}/skills`);
+/** What a skill keeps in files beside it, for when it is needed. */
+const references = (name: string) => (existsSync(`${root}${HOME}/skills/${name}/references`) ? readdirSync(`${root}${HOME}/skills/${name}/references`).map((f) => `references/${f}`) : []);
+const whole = (name: string) => ["SKILL.md", ...references(name)].map((f) => read(`${HOME}/skills/${name}/${f}`)).join("\n");
+const toolsIn = (text: string) => new Set([...text.matchAll(/`([a-z]+(?:_[a-z]+)+)`/g)].map((m) => m[1]!));
 
 describe("the plugin for Claude Code", () => {
   it("is where the marketplace says it is", () => {
@@ -35,14 +39,20 @@ describe("the plugin for Claude Code", () => {
   });
 
   it("names tools that exist, and all of them", () => {
-    const text = read(`${HOME}/skills/pentest/SKILL.md`);
-    const named = new Set([...text.matchAll(/`([a-z]+(?:_[a-z]+)+)`/g)].map((m) => m[1]!));
-    expect([...named].sort()).toEqual(Object.keys(MCP_INPUTS).sort());
+    expect([...toolsIn(whole("pentest"))].sort()).toEqual(Object.keys(MCP_INPUTS).sort());
+  });
+
+  it.each(skills)("%s links to files that are there, and to all it brings", (name) => {
+    const text = read(`${HOME}/skills/${name}/SKILL.md`);
+    for (const file of references(name)) expect(text, file).toContain(`](${file})`);
+    for (const file of ["SKILL.md", ...references(name)]) {
+      const from = `${HOME}/skills/${name}/${file}`;
+      for (const [, to] of read(from).matchAll(/\]\((\.\.?\/[^)#]+|references\/[^)#]+)/g)) expect(existsSync(new URL(to!, new URL(from, new URL("../../../", import.meta.url)))), `${from}: ${to}`).toBe(true);
+    }
   });
 
   it("names tools for bug bounty that exist, and all of the plugin's", () => {
-    const text = read(`${HOME}/skills/bug-bounty/SKILL.md`);
-    const named = new Set([...text.matchAll(/`([a-z]+(?:_[a-z]+)+)`/g)].map((m) => m[1]!));
+    const named = toolsIn(whole("bug-bounty"));
     const own = (json("plugins/bounty/plugin.json").tools as { id: string }[]).map((t) => `bounty_${t.id}`);
     for (const tool of named) expect([...own, ...Object.keys(MCP_INPUTS)], tool).toContain(tool);
     expect(own.filter((tool) => !named.has(tool))).toEqual([]);
@@ -88,6 +98,6 @@ describe("the plugin for Claude Code", () => {
     const scripts = [...text.matchAll(/^node (\S+\.mjs)/gm)].map((m) => m[1]!);
     // And what those are made of.
     for (const script of scripts) for (const [, part] of read(`${HOME}/skills/${name}/${script}`).matchAll(/ from "\.\/(\S+)"/g)) scripts.push(part!);
-    expect(new Set(scripts)).toEqual(new Set(readdirSync(`${root}${HOME}/skills/${name}`).filter((f) => f !== "SKILL.md")));
+    expect(new Set(scripts)).toEqual(new Set(readdirSync(`${root}${HOME}/skills/${name}`).filter((f) => f !== "SKILL.md" && f !== "references")));
   });
 });
