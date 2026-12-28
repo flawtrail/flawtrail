@@ -75,7 +75,7 @@
     "agent_logged": "loggførte arbeid i {{what}}",
     "imported_scan": "importerte skanneresultater til {{what}}",
     "released_finding": "frigav {{what}}",
-    "changed_remediation": "oppdaterte rettestatusen for {{what}}",
+    "changed_remediation": "oppdaterte rettingen av {{what}}",
     "assigned_finding": "tildelte {{what}}",
     "requested_retest": "ba om en retest av {{what}}",
     "retest_passed": "bekreftet rettingen av {{what}}",

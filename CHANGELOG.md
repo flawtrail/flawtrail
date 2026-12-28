@@ -9,6 +9,8 @@ need something from you, and says so here.
 - A checklist shows a status that you set with the keys 1 to 5 right away, not only when you move on.
 - The activity log shows an end time right away. Secrets that you remove from an entry are gone from the screen too,
   not only from the database.
+- When somebody adds a ticket to a finding, the activity on the home page and the engagement no longer says that they
+  changed its status.
 
 ## 0.1.0-beta.16
 

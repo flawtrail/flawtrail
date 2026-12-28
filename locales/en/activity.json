@@ -75,7 +75,7 @@
     "agent_logged": "logged work on {{what}}",
     "imported_scan": "imported scan results into {{what}}",
     "released_finding": "released {{what}}",
-    "changed_remediation": "updated the remediation status of {{what}}",
+    "changed_remediation": "updated the remediation of {{what}}",
     "assigned_finding": "assigned {{what}}",
     "requested_retest": "requested a retest of {{what}}",
     "retest_passed": "verified the fix for {{what}}",

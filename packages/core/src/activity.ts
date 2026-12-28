@@ -86,7 +86,7 @@ export const ACTIVITY = {
   imported_scan: { label: "imported scan results into", icon: "file-input", group: "agent" },
   // remediation
   released_finding: { label: "released", icon: "send-to-back", group: "remediation" },
-  changed_remediation: { label: "updated the remediation status of", icon: "wrench", group: "remediation" },
+  changed_remediation: { label: "updated the remediation of", icon: "wrench", group: "remediation" },
   assigned_finding: { label: "assigned", icon: "user-round-check", group: "remediation" },
   requested_retest: { label: "requested a retest of", icon: "rotate-ccw", group: "remediation" },
   retest_passed: { label: "verified the fix for", icon: "shield-check", group: "remediation" },
