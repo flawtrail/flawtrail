@@ -115,7 +115,7 @@ function fail(message: string): void {
 /** Which files still have texts in them. The list is checked by apps/web/test/texts.test.ts. */
 const LEFT = join(LOCALES, "../apps/web/texts-left.txt");
 function left(): void {
-  const lines = readFileSync(LEFT, "utf8").split("\n");
+  const lines = readFileSync(LEFT, "utf8").split(/\r?\n/);
   const kept = lines.filter((line) => !line || line.startsWith("#") || (existsSync(join(LOCALES, "..", line)) && findTexts(readFileSync(join(LOCALES, "..", line), "utf8"), line).length > 0));
   if (kept.length < lines.length) writeFileSync(LEFT, kept.join("\n"));
   console.log(`${several(kept.filter((l) => l && !l.startsWith("#")).length, "file")} left, ${lines.length - kept.length} taken off`);
