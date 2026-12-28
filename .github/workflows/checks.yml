@@ -321,6 +321,8 @@ jobs:
           tools db:seed > /dev/null
           sql "insert into \"Job\" (id, type, payload) select 'pdf', 'pdf', json_build_object('engagementId', id) from \"Engagement\" limit 1"
           timeout 120 sh -c 'until kubectl logs deploy/flawtrail-worker | grep "pdf rendered"; do sleep 2; done'
+          # One is due, so the worker makes it by itself, and only one can run at a time.
+          timeout 120 sh -c 'until kubectl logs deploy/flawtrail-worker | grep "backup made"; do sleep 2; done'
           tools backup
           tools backup:check latest
           before="$(sql 'select count(*) from "User"')"

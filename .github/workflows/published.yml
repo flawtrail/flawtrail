@@ -54,6 +54,8 @@ jobs:
           mkdir backups && sudo chown 1000 backups
           echo "BACKUP_DIR=/tmp/install/backups" >> .env
           docker compose up -d --wait --wait-timeout 300
+          # One is due, so the worker makes it by itself, and only one can run at a time.
+          timeout 120 sh -c 'until docker compose logs worker | grep "backup made"; do sleep 1; done'
           docker compose run --rm tools backup
           docker compose run --rm tools backup:check latest
       - if: failure()
