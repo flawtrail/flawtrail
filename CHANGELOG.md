@@ -27,6 +27,11 @@ need something from you, and says so here.
   as they are. Other plugins can do the same with `engagements.syncScope`.
 - A form of a plugin says which choice, number or date is missing. It did nothing when you pressed the button, such as
   *Save* for the programme of an engagement.
+- A long report opens at once: the first pages show while the rest is laid out, and writing makes only the pages again
+  that changed. With fifty pages or more, the page stood still for a moment when it opened and with every pause in writing.
+- A very long word in the title of an engagement wraps on the cover of a report. In most themes it ran out of the page.
+- A tall row in a table no longer loses text in a report when the page ends in the middle of it.
+- When a theme has a page of its own with a section of the report, the contents have its page number. It was empty.
 
 ## 0.1.0-beta.17
 

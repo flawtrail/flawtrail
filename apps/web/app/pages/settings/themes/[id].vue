@@ -567,7 +567,7 @@ onKeyStroke((e) => mod(e) && e.key.toLowerCase() === "s", (e) => {
           <div v-show="!coding || pane === 'preview'" ref="scroller" class="sk-scroll min-h-0 flex-1 overflow-auto">
             <div class="sk-preview-pages py-6" :style="{ '--sk-preview-scale': scale }">
               <ClientOnly>
-                <PagedDocument :doc="previewDoc" :ctx="previewCtx" :debounce="250" @paginated="onPaginated" />
+                <PagedDocument :doc="previewDoc" :ctx="previewCtx" :debounce="250" live @paginated="onPaginated" />
               </ClientOnly>
             </div>
           </div>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { pageDimensions, type DocNode, type DocumentMeta, type FieldDefinition, type ReportData, type ThemeTokens } from "@flawtrail/core";
-import { BUILTIN_COMPONENTS, PagedDocument, createRenderContext, type PaginateResult, type VersionEntry } from "@flawtrail/renderer";
+import { BUILTIN_COMPONENTS, PagedDocument, createRenderContext, type VersionEntry } from "@flawtrail/renderer";
 import { buildComponentRegistry, type CustomComponentSource } from "@flawtrail/renderer/custom";
 import { Button, EmptyState, Icon, Spinner } from "@flawtrail/ui";
 import { useResizeObserver } from "@vueuse/core";
@@ -76,10 +76,6 @@ function fit() {
 }
 useResizeObserver(host, fit);
 watch(doc, () => nextTick(fit));
-function onPaginated(r: PaginateResult) {
-  pages.value = r.pages.length;
-  nearPictures.onPages(r);
-}
 
 const { busy, download } = useReportFiles(() => id.value);
 function openPrint(n: number) {
@@ -138,7 +134,7 @@ function openPrint(n: number) {
         <p v-else-if="failed" class="px-6 py-16 text-center text-sm text-danger">{{ failed }}</p>
         <div v-else-if="doc && ctx" class="sk-preview-pages pt-6" :style="{ '--sk-preview-scale': scale }">
           <ClientOnly>
-            <PagedDocument :doc="doc.content" :ctx="ctx" :debounce="0" @paginated="onPaginated" />
+            <PagedDocument :doc="doc.content" :ctx="ctx" :debounce="0" live @shown="nearPictures.onPages" @paginated="pages = $event.pages.length" />
           </ClientOnly>
         </div>
       </template>

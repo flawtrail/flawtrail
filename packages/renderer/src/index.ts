@@ -12,6 +12,7 @@ export { default as TocList } from "./layout/TocList.vue";
 export { default as PagedDocument } from "./layout/PagedDocument.vue";
 export { default as ContinuousDocument } from "./layout/ContinuousDocument.vue";
 export { paginate, waitForFonts } from "./layout/paginate";
+export { breathe } from "./layout/steps";
 export { watermarkText } from "./layout/watermark";
 export { THEME_HELPERS, checkThemeCode, compileTheme, type ThemeIssue } from "./theme/program";
 export { THEME_REFERENCE } from "./theme/reference";

@@ -1,6 +1,8 @@
 import { onBeforeUnmount, shallowRef, watch, type Ref, type ShallowRef } from "vue";
 import type { Editor } from "@tiptap/core";
-import { NodeSelection } from "@tiptap/pm/state";
+import { GapCursor } from "@tiptap/pm/gapcursor";
+import type { Node as PmNode } from "@tiptap/pm/model";
+import { NodeSelection, Selection } from "@tiptap/pm/state";
 
 export interface SelectedNode {
   type: string;
@@ -45,6 +47,12 @@ export function useSelectedNode(editor: Ref<Editor | null | undefined>): Shallow
   );
   onBeforeUnmount(() => off?.());
   return selected;
+}
+
+/** Where the cursor is before anybody clicked. On its own an editor selects a component that comes first, and what is typed then would take its place. */
+export function startOfText(doc: PmNode): Selection {
+  const start = doc.resolve(0);
+  return Selection.findFrom(start, 1, true) ?? new GapCursor(start);
 }
 
 /** Set attributes on the node at `pos` (keeps the selection on it). */

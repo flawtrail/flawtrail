@@ -18,17 +18,21 @@ import { buildThemeScope, findingScope } from "./scope";
 
 export { hasTemplate, themeErrorText };
 
+/** Puts something else where blocks of the document go: the paginator fills them in when it gets there. */
+export type BlockPlaces = (range: [from: number, to: number]) => VNodeChild[];
+
 /** Report content inside a theme: numbered and addressable like the built-in body. */
-function reportBlocks(ctx: RenderContext): RenderInput["blocks"] {
+function reportBlocks(ctx: RenderContext, places?: BlockPlaces): RenderInput["blocks"] {
   return (doc, range) => {
     if (!range) return doc ? renderBlocks(doc, ctx) : [];
+    if (places) return places(range);
     return renderDocument(doc, { ctx, outline: docOutline(doc, 6), numbered: ctx.tokens.typography.numberedHeadings, idAttr: "data-hid", range });
   };
 }
 
 /** The whole document as the theme's `document` template lays it out. Throws ThemeTemplateError. */
-export function renderThemeDocument(ctx: RenderContext, doc: DocNode | null): VNodeChild[] {
-  return renderTemplate("document", { ctx, doc, root: buildThemeScope(ctx, doc), blocks: reportBlocks(ctx) });
+export function renderThemeDocument(ctx: RenderContext, doc: DocNode | null, places?: BlockPlaces): VNodeChild[] {
+  return renderTemplate("document", { ctx, doc, root: buildThemeScope(ctx, doc), blocks: reportBlocks(ctx, places) });
 }
 
 /**

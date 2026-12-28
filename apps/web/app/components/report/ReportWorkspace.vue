@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { activityAsked, commentThreadIds, composeReport, docPlainText, findTodos, pageDimensions, wordCount, FINDING_DETAILS, type DocNode, type DocumentMeta, type FieldDefinition, type ReportData, type ThemeTokens } from "@flawtrail/core";
-import { PagedDocument, createRenderContext, type PaginateResult, type RenderContext, type VersionEntry } from "@flawtrail/renderer";
+import { PagedDocument, breathe, createRenderContext, type RenderContext, type VersionEntry } from "@flawtrail/renderer";
 import type { CustomComponentSource } from "@flawtrail/renderer/custom";
 import { reportTexts } from "@flawtrail/renderer/texts";
 import { ComponentInspector, FigureInspector, goToTodo, provideEditorEnv, useSelectedNode } from "@flawtrail/editor";
@@ -26,7 +26,8 @@ const id = computed(() => engagement.value.id);
 const { user, can } = useMe();
 const { data: ws, load: loadWorkspace } = useWorkspace();
 const registry = useComponentRegistry();
-await loadWorkspace();
+// Together with the report: neither needs the other.
+const workspaceLoaded = loadWorkspace();
 
 // ── Persistent layout ───────────────────────────────────────────────
 type PanelTab = "inspect" | "comments" | "versions" | "assistant";
@@ -109,10 +110,13 @@ interface ReportResponse {
   pictures: PictureSizes;
   access: { canWrite: boolean; canDeliver: boolean; canManage: boolean; canSendLetter: boolean };
 }
-const { data, error, refresh } = await useFetch<ReportResponse>(() => `/api/engagements/${id.value}/report`, {
-  key: `report-${id.value}`,
-  query: { drafts: computed(() => (layout.value.drafts ? "1" : "0")) },
-});
+const [{ data, error, refresh }] = await Promise.all([
+  useFetch<ReportResponse>(() => `/api/engagements/${id.value}/report`, {
+    key: `report-${id.value}`,
+    query: { drafts: computed(() => (layout.value.drafts ? "1" : "0")) },
+  }),
+  workspaceLoaded,
+]);
 if (error.value) throw createError({ statusCode: error.value.statusCode ?? 500, statusMessage: error.value.statusMessage, fatal: true });
 
 const access = computed(() => data.value!.access);
@@ -204,6 +208,20 @@ watch(
 const synced = computed(() => !!provider.value?.synced.value);
 const ready = computed(() => synced.value || liveFailed.value);
 const ydoc = computed(() => (synced.value && !liveFailed.value ? provider.value!.doc : null));
+/** How many sections are open. They come one after the other, so that the first is there at once. */
+const opened = ref(0);
+watch(
+  ready,
+  async (is) => {
+    if (!is) return;
+    while (opened.value < sections.value.length) {
+      opened.value++;
+      await breathe();
+    }
+    opened.value = Infinity;
+  },
+  { immediate: true },
+);
 const editable = computed(() => canWrite.value && !!ydoc.value && !!provider.value?.canEdit.value);
 const peers = computed(() => (provider.value?.peers.value ?? []).filter((p) => p.id !== user.value?.id));
 const me = computed(() => (user.value ? { name: user.value.name, color: colorFor(user.value.id) } : null));
@@ -474,10 +492,6 @@ const pages = ref<number | null>(null);
 const previewHost = ref<HTMLElement | null>(null);
 const previewId = useId();
 const previewScale = ref(0.5);
-function onPaginated(r: PaginateResult & { ms: number }) {
-  pages.value = r.pages.length;
-  nearPictures.onPages(r);
-}
 const pagePx = computed(() => (pageDimensions(data.value!.tokens).width / 25.4) * 96);
 const previewLimits = computed(() => pagesLimits(columns.value.room, pagePx.value));
 const previewCss = computed(() => pagesWidthCss(layout.value.previewShare, columns.value.taken, pagePx.value));
@@ -752,7 +766,7 @@ const outlineSections = computed(() => sectionInputs.value.map((s) => ({ id: s.i
               <Button size="sm" icon="plus" @click="addSection(null)">Add section</Button>
             </div>
             <ReportSection
-              v-for="(s, i) in sections"
+              v-for="(s, i) in sections.slice(0, opened)"
               :key="s.id"
               :ref="(el) => (sectionRefs[s.id] = el as unknown as { focusTitle: () => void; focusText: () => void } | null)"
               :section="s"
@@ -809,7 +823,7 @@ const outlineSections = computed(() => sectionInputs.value.map((s) => ({ id: s.i
           <!-- A picture of the pages: the same text is in the editor, so assistive tech skips it. -->
           <div class="sk-preview-pages pt-4" :style="{ '--sk-preview-scale': previewScale }" aria-hidden="true" inert>
             <ClientOnly>
-              <PagedDocument :doc="composed" :ctx="previewCtx" :debounce="500" @paginated="onPaginated" />
+              <PagedDocument :doc="composed" :ctx="previewCtx" :debounce="500" live @shown="nearPictures.onPages" @paginated="pages = $event.pages.length" />
             </ClientOnly>
           </div>
         </section>

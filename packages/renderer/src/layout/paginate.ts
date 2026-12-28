@@ -1,5 +1,6 @@
 import type { RenderContext } from "../context";
 import { chromeBar } from "./chrome";
+import { breathe } from "./steps";
 import { watermarkText } from "./watermark";
 
 // The paginator. Rendered blocks are cloned into fixed-size page boxes in an
@@ -18,6 +19,11 @@ import { watermarkText } from "./watermark";
 // blocks like any container. Explicit page breaks and the theme's "H1 starts
 // a new page" are honoured. Page chrome is added once the
 // total page count is known, then the contents page numbers are filled in.
+//
+// On a screen this goes in short steps with rests between them, so that a key
+// or a click is answered at once. A live preview shows the pages that are ready
+// while the rest are on their way, and keeps the ones whose blocks are the same
+// as last time.
 
 /** "page" is a fixed page a theme places between the others, such as a contact page. */
 export type PageKind = "cover" | "toc" | "body" | "page";
@@ -27,8 +33,8 @@ export interface PageInfo {
   kind: PageKind;
   /** Displayed page number, null when the page isn't numbered (cover). */
   number: number | null;
-  /** Count of numbered pages, for {pages}. */
-  total: number;
+  /** Count of numbered pages, for {pages}. Null while they are still being laid out for the first time. */
+  total: number | null;
 }
 
 export interface PaginateInput {
@@ -36,9 +42,35 @@ export interface PaginateInput {
   /** The themed root (.sk-doc) — staging copies its variables. */
   root: HTMLElement;
   parts: DocumentPart[];
+  /** The block of the document that has this place in it. Null when nothing is printed for it. */
+  block?: (index: number) => Promise<HTMLElement | null>;
   /** Theme templates for page furniture; undefined where the built-in one applies. */
   furniture?: (name: "header" | "footer" | "background", info: PageInfo) => Node[] | undefined;
+  /** Whether nobody waits for these pages any more. Without it they are laid out in one go. */
+  dropped?: () => boolean;
+  live?: LivePages;
 }
+
+export interface LivePages {
+  kept: KeptPages;
+  /** What the pages say. The furniture of a theme can show any of it. */
+  doc: unknown;
+  /** Puts these pages on the screen. Until `all` of them are there, what follows them stays as it was. */
+  show: (pages: HTMLElement[], all: boolean) => void;
+}
+
+/** The pages of the last layout. */
+export class KeptPages {
+  look = "";
+  runs = new Map<string, Run[]>();
+  total: number | null = null;
+  /** Goes up when the furniture can look different. */
+  drawing = 0;
+  drawnFor: unknown[] = [];
+}
+
+/** In place of a block of the document, where the source has it. */
+export const BLOCK_PLACE = "data-flawtrail-block";
 
 /**
  * The document in order: whole pages (a cover) and runs of blocks laid out
@@ -229,22 +261,21 @@ function splitChildren(el: HTMLElement, limit: number): HTMLElement | null {
 
 /** A row too tall for any page, cut between the blocks in its cells (a long list of affected hosts). */
 function splitRow(row: HTMLTableRowElement, limit: number): HTMLTableRowElement | null {
-  const tail = row.cloneNode(false) as HTMLTableRowElement;
-  let cut = false;
-  for (const cell of Array.from(row.cells)) {
+  // Where each cell is cut, before anything moves: one that can't be keeps the whole row together.
+  const cells = Array.from(row.cells, (cell) => {
     const lim = innerLimit(cell, limit);
     const blocks = Array.from(cell.children) as HTMLElement[];
-    const from = blocks.findIndex((b) => bottomOf(b) > lim + EPS);
+    return { cell, blocks, from: blocks.findIndex((b) => bottomOf(b) > lim + EPS) };
+  });
+  if (cells.some((c) => c.from === 0) || !cells.some((c) => c.from > 0)) return null;
+  const tail = row.cloneNode(false) as HTMLTableRowElement;
+  for (const { cell, blocks, from } of cells) {
     // The row's label is repeated; a cell that fits leaves an empty one behind.
     const rest = cell.cloneNode(from < 0 && cell.tagName === "TH") as HTMLElement;
-    if (from === 0) return null;
-    if (from > 0) {
-      rest.append(...blocks.slice(from));
-      cut = true;
-    }
+    if (from > 0) rest.append(...blocks.slice(from));
     tail.append(rest);
   }
-  return cut ? tail : null;
+  return tail;
 }
 
 function splitTable(wrap: HTMLElement, limit: number): HTMLElement | null {
@@ -315,11 +346,40 @@ function forceFit(el: HTMLElement, available: number) {
 
 // --- pages ---------------------------------------------------------------------
 
-interface Box {
-  page: HTMLElement;
-  body: HTMLElement;
-  flow: HTMLElement;
+interface Page {
+  el: HTMLElement;
   kind: PageKind;
+  /** The headings on it, and the places for the page numbers of others. */
+  headings: string[];
+  slots: HTMLElement[];
+  figures: number;
+  furniture: Node[];
+  /** What the furniture was drawn for. */
+  drawn: string;
+}
+
+/**
+ * Pages that depend on nothing but the blocks they were made of: from one that
+ * starts with a whole block up to the next that does.
+ */
+interface Run {
+  /** Those blocks, with the ones that were tried and had to move on. */
+  blocks: string[];
+  /** How many of them are on the pages. */
+  taken: number;
+  /** Whether the text ended here. */
+  last: boolean;
+  /** How many figures come before it: their numbers are part of the text. */
+  figures: number;
+  pages: Page[];
+}
+
+interface Block {
+  /** Two blocks with the same markup look the same. */
+  html: string;
+  el: HTMLElement | null;
+  /** A copy that is ready to be laid out. */
+  copy?: HTMLElement;
 }
 
 function promoteIds(el: HTMLElement) {
@@ -333,8 +393,7 @@ function promoteIds(el: HTMLElement) {
   }
 }
 
-async function waitForImages(scope: HTMLElement) {
-  const imgs = Array.from(scope.querySelectorAll("img"));
+async function waitForImages(imgs: HTMLImageElement[]) {
   await Promise.all(
     imgs.map((img) =>
       img.complete
@@ -359,12 +418,15 @@ function makeStaging(root: HTMLElement): HTMLElement {
   for (const a of Array.from(root.attributes)) if (a.name !== "id") staging.setAttribute(a.name, a.value);
   staging.classList.add("sk-staging");
   staging.setAttribute("aria-hidden", "true");
-  Object.assign(staging.style, { position: "absolute", left: "-20000px", top: "0", pointerEvents: "none", transform: "none", zoom: "1" });
+  // Of a size of its own: what happens in it moves nothing else.
+  Object.assign(staging.style, { position: "absolute", left: "-20000px", top: "0", width: "var(--d-page-w)", height: "var(--d-page-h)", contain: "layout size", pointerEvents: "none", transform: "none", zoom: "1" });
   doc.body.append(staging);
   return staging;
 }
 
-function newBox(staging: HTMLElement, kind: PageKind, look: Pick<Extract<DocumentPart, { type: "flow" }>, "className" | "style">): Box {
+type Flow = Extract<DocumentPart, { type: "flow" }>;
+
+function newBox(staging: HTMLElement, { kind, className, style }: Flow) {
   const doc = staging.ownerDocument;
   const page = doc.createElement("div");
   page.className = "sk-page";
@@ -372,69 +434,20 @@ function newBox(staging: HTMLElement, kind: PageKind, look: Pick<Extract<Documen
   const body = doc.createElement("div");
   body.className = "sk-page-body";
   const flow = doc.createElement("div");
-  flow.className = ["sk-prose", kind === "toc" && "sk-toc", look.className].filter(Boolean).join(" ");
-  if (look.style) flow.setAttribute("style", look.style);
+  flow.className = ["sk-prose", kind === "toc" && "sk-toc", className].filter(Boolean).join(" ");
+  if (style) flow.setAttribute("style", style);
   body.append(flow);
   page.append(body);
   staging.append(page);
-  return { page, body, flow, kind };
-}
-
-function flowPages(staging: HTMLElement, blocks: HTMLElement[], kind: PageKind, h1NewPage: boolean, look: Parameters<typeof newBox>[2]): HTMLElement[] {
-  const boxes: Box[] = [];
-  let cur = newBox(staging, kind, look);
-  boxes.push(cur);
-  const fresh = () => {
-    if (!cur.flow.childElementCount) return;
-    cur = newBox(staging, kind, look);
-    boxes.push(cur);
-  };
-  const queue = [...blocks];
-  let guard = 0;
-  while (queue.length && guard++ < 50000) {
-    const el = queue.shift()!;
-    if (el.hasAttribute("data-page-break")) {
-      fresh();
-      continue;
-    }
-    if (h1NewPage && el.tagName === "H1" && el.dataset.split !== "tail") fresh();
-    cur.flow.append(el);
-    const bodyRect = cur.body.getBoundingClientRect();
-    const limit = bodyRect.bottom;
-    if (bottomOf(el) <= limit + EPS) continue;
-
-    const alone = cur.flow.childElementCount === 1;
-    const tail = splitElement(el, limit);
-    if (tail) {
-      fresh();
-      queue.unshift(tail);
-      continue;
-    }
-    if (alone) {
-      forceFit(el, bodyRect.height);
-      fresh();
-      continue;
-    }
-    el.remove();
-    const carry: HTMLElement[] = [];
-    let last = cur.flow.lastElementChild as HTMLElement | null;
-    while (last && isHeading(last) && cur.flow.childElementCount > 1) {
-      carry.unshift(last);
-      last.remove();
-      last = cur.flow.lastElementChild as HTMLElement | null;
-    }
-    fresh();
-    queue.unshift(...carry, el);
-  }
-  const pages = boxes.filter((b) => b.flow.childElementCount).map((b) => b.page);
-  for (const b of boxes) if (!b.flow.childElementCount) b.page.remove();
-  return pages;
+  const { bottom, height } = body.getBoundingClientRect();
+  return { page, flow, bottom, height };
 }
 
 // --- chrome --------------------------------------------------------------------
 
-function decorate(page: HTMLElement, ctx: RenderContext, info: PageInfo, furniture: PaginateInput["furniture"]) {
-  const doc = page.ownerDocument;
+/** What goes round the text of a page: behind it, and after it. */
+function furnitureFor(doc: Document, ctx: RenderContext, info: PageInfo, own: PaginateInput["furniture"]): [behind: Node[], after: Node[]] {
+  const behind = own?.("background", info) ?? [];
   const wm = watermarkText(ctx);
   if (wm) {
     const w = doc.createElement("div");
@@ -443,73 +456,312 @@ function decorate(page: HTMLElement, ctx: RenderContext, info: PageInfo, furnitu
     const s = doc.createElement("span");
     s.textContent = wm;
     w.append(s);
-    page.prepend(w);
+    behind.push(w);
   }
-  const background = furniture?.("background", info);
-  if (background) page.prepend(...background);
-  if (info.kind === "cover") return;
-  if (info.kind === "toc" && !ctx.tokens.numbering.chromeOnToc) return;
-  for (const part of ["header", "footer"] as const) {
-    const own = furniture?.(part, info);
-    const bar = own ? null : chromeBar(doc, ctx, info, part);
-    page.append(...(own ?? (bar ? [bar] : [])));
-  }
+  if (info.kind === "cover" || (info.kind === "toc" && !ctx.tokens.numbering.chromeOnToc)) return [behind, []];
+  const after = (["header", "footer"] as const).flatMap((part) => own?.(part, info) ?? chromeBar(doc, ctx, info, part) ?? []);
+  return [behind, after];
 }
 
 // --- entry ------------------------------------------------------------------------
 
-export async function paginate(input: PaginateInput): Promise<PaginateResult> {
-  const { ctx } = input;
+/** How long the browser is kept busy at a time, in milliseconds. */
+const STEP = 10;
+/** How long somebody waits before the pages that are ready are shown. */
+const PATIENCE = 100;
+const DROPPED = Symbol("dropped");
+const FIGURES = ".sk-prose .sk-figure figcaption:not(:empty):not([data-empty])";
+
+/** Null when it was dropped on the way. */
+export async function paginate(input: PaginateInput): Promise<PaginateResult | null> {
+  const { ctx, live } = input;
+  const doc = input.root.ownerDocument;
+  const kept = live?.kept;
+  const styles = Array.from(input.root.querySelectorAll(":scope > style"), (s) => s.textContent).join("\n");
+  // Counters of a theme's own run through the whole report, so then every page stays.
+  const counters = /counter-(reset|increment|set)/.test(styles);
+  const figuresCount = input.root.dataset.captionNumbering === "true";
+  if (kept) {
+    const look = [ctx.tokens.page.h1NewPage, ...Array.from(input.root.attributes, (a) => `${a.name}=${a.value}`), styles].join("\n");
+    if (kept.look !== look || counters) kept.runs.clear();
+    kept.look = look;
+    const drawnFor = [ctx, input.furniture && live.doc];
+    if (drawnFor.some((x, i) => x !== kept.drawnFor[i])) kept.drawing++;
+    kept.drawnFor = drawnFor;
+  }
+
   const staging = makeStaging(input.root);
-  try {
-    const clone = (els: HTMLElement[]) =>
-      els.map((e) => {
-        const c = e.cloneNode(true) as HTMLElement;
-        promoteIds(c);
-        return c;
-      });
-    const parts = input.parts.map((p): DocumentPart => (p.type === "sheet" ? { ...p, el: p.el.cloneNode(true) as HTMLElement } : { ...p, blocks: clone(p.blocks) }));
+  const all: Page[] = [];
+  const runs = new Map<string, Run[]>();
+  const used = new Set<Run>();
+  let figures = 0;
+  let numbered = 0;
 
-    // Lay everything out once at content width so images load and decode
-    // before measuring.
-    const pool = staging.ownerDocument.createElement("div");
-    pool.className = "sk-prose";
-    pool.style.width = "var(--d-content-w)";
-    for (const p of parts) pool.append(...(p.type === "sheet" ? [p.el] : p.blocks));
-    staging.append(pool);
-    await waitForImages(pool);
-    pool.remove();
+  let until = performance.now() + STEP;
+  let shown = kept?.total ? performance.now() : -Infinity;
+  const show = (every = false) => {
+    if (!live || (!every && (counters || performance.now() - shown < PATIENCE))) return;
+    live.show(all.map((p) => p.el), every);
+    shown = performance.now();
+  };
+  const rest = async () => {
+    if (!input.dropped || performance.now() < until) return;
+    if (all.length) show();
+    await breathe();
+    if (input.dropped()) throw DROPPED;
+    until = performance.now() + STEP;
+  };
 
-    const all = parts.flatMap((p): { el: HTMLElement; kind: PageKind }[] => {
-      if (p.type === "flow") return p.blocks.length ? flowPages(staging, p.blocks, p.kind, p.kind === "body" && ctx.tokens.page.h1NewPage, p).map((el) => ({ el, kind: p.kind })) : [];
-      p.el.dataset.kind = p.kind;
-      return [{ el: p.el, kind: p.kind }];
-    });
-    // Covers carry no number, and don't count unless the theme says so.
-    const countCover = ctx.tokens.numbering.countCover;
-    const counted = (kind: PageKind) => kind !== "cover" || countCover;
-    const total = all.filter((p) => counted(p.kind)).length;
-    let last = 0;
-    const headingPages: Record<string, number> = {};
-    all.forEach((p, index) => {
-      const number = counted(p.kind) ? ++last : null;
-      decorate(p.el, ctx, { index, kind: p.kind, number, total }, input.furniture);
-      p.el.dataset.page = String(index + 1);
-      if ((p.kind === "body" || p.kind === "page") && number !== null) {
-        for (const h of Array.from(p.el.querySelectorAll<HTMLElement>("h1[id],h2[id],h3[id],h4[id],h5[id],h6[id]"))) {
-          if (!(h.id in headingPages)) headingPages[h.id] = number;
-        }
-      }
-    });
-    for (const p of all) {
-      for (const slot of Array.from(p.el.querySelectorAll<HTMLElement>("[data-for]"))) {
-        const n = headingPages[slot.dataset.for!];
-        slot.textContent = n === undefined ? "" : String(n);
+  // Covers carry no number, and don't count unless the theme says so.
+  const counted = (kind: PageKind) => kind !== "cover" || ctx.tokens.numbering.countCover;
+  const draw = (p: Page, info: PageInfo) => {
+    const drawn = `${kept?.drawing} ${info.index} ${info.number} ${info.total}`;
+    if (p.drawn === drawn) return;
+    p.drawn = drawn;
+    const [behind, after] = furnitureFor(doc, ctx, info, input.furniture);
+    const nodes = [...behind, ...after];
+    if (nodes.length !== p.furniture.length || nodes.some((n, i) => !n.isEqualNode(p.furniture[i]!))) {
+      for (const n of p.furniture) (n as ChildNode).remove();
+      p.el.prepend(...behind);
+      p.el.append(...after);
+      p.furniture = nodes;
+    }
+    p.el.dataset.page = String(info.index + 1);
+  };
+  const add = (p: Page) => {
+    figures += p.figures;
+    const number = counted(p.kind) ? ++numbered : null;
+    all.push(p);
+    if (live && !p.drawn) draw(p, { index: all.length - 1, kind: p.kind, number, total: kept!.total });
+  };
+
+  const asPage = (el: HTMLElement, kind: PageKind): Page => {
+    const p: Page = {
+      el,
+      kind,
+      headings: kind === "body" || kind === "page" ? Array.from(el.querySelectorAll("h1[id],h2[id],h3[id],h4[id],h5[id],h6[id]"), (h) => h.id) : [],
+      slots: Array.from(el.querySelectorAll<HTMLElement>("[data-for]")),
+      figures: figuresCount ? el.querySelectorAll(FIGURES).length : 0,
+      furniture: [],
+      drawn: "",
+    };
+    if (live) {
+      // A page that isn't drawn while it is out of sight counts for itself. One
+      // with a drawing's parts is always drawn: the same ones elsewhere take them from it.
+      if (p.figures && figures) (el.querySelector<HTMLElement>(".sk-page-body") ?? el).style.counterReset = `sk-figure ${figures}`;
+      if ((kind === "body" || kind === "toc") && !counters && !el.querySelector("svg [id]")) el.dataset.far = "";
+    }
+    return p;
+  };
+  /** Pages with a picture that couldn't be fetched are made again, with another try. */
+  const keep = (key: string, run: Run) => {
+    if (!kept || counters || run.pages.some((p) => Array.from(p.el.querySelectorAll("img")).some((i) => !i.naturalWidth))) return;
+    for (const m of [runs, kept.runs]) m.set(key, [...(m.get(key) ?? []), run]);
+    used.add(run);
+  };
+
+  /** A block as it is now, with the document's own in the places kept for them. */
+  const read = async (el: HTMLElement): Promise<Block> => {
+    const place = async (at: Element) => (await input.block?.(Number(at.getAttribute(BLOCK_PLACE)))) ?? null;
+    let real: HTMLElement | null = el;
+    if (el.hasAttribute(BLOCK_PLACE)) real = await place(el);
+    else if (el.querySelector(`[${BLOCK_PLACE}]`)) {
+      real = el.cloneNode(true) as HTMLElement;
+      for (const at of Array.from(real.querySelectorAll(`[${BLOCK_PLACE}]`))) {
+        const block = await place(at);
+        if (block) at.replaceWith(block.cloneNode(true));
+        else at.remove();
       }
     }
-    const pages = all.map((p) => p.el);
-    for (const p of pages) p.remove();
-    return { pages, headingPages };
+    await rest();
+    return { el: real, html: live ? (real?.outerHTML ?? "") : "" };
+  };
+  const pool = doc.createElement("div");
+  pool.className = "sk-prose";
+  pool.style.width = "var(--d-content-w)";
+  /** Copies, laid out once at content width so images load and decode before measuring. */
+  const prepare = async (blocks: Block[]) => {
+    for (const b of blocks) {
+      if (!b.el || b.copy) continue;
+      b.copy = b.el.cloneNode(true) as HTMLElement;
+      promoteIds(b.copy);
+    }
+    const imgs = blocks.flatMap((b) => (b.copy ? [...(b.copy.tagName === "IMG" ? [b.copy as HTMLImageElement] : []), ...Array.from(b.copy.querySelectorAll("img"))] : []));
+    if (!imgs.length) return;
+    pool.append(...blocks.flatMap((b) => b.copy ?? []));
+    staging.append(pool);
+    await waitForImages(imgs);
+    pool.replaceChildren();
+    pool.remove();
+    if (input.dropped?.()) throw DROPPED;
+  };
+
+  const sheet = async (kind: "cover" | "page", block: Block) => {
+    const key = `${kind} ${block.html}`;
+    const known = kept?.runs.get(key)?.find((r) => !used.has(r) && (r.figures === figures || !r.pages[0]!.figures));
+    if (known) {
+      used.add(known);
+      runs.set(key, [...(runs.get(key) ?? []), known]);
+      return add(known.pages[0]!);
+    }
+    await prepare([block]);
+    block.copy!.dataset.kind = kind;
+    const run: Run = { blocks: [block.html], taken: 1, last: false, figures, pages: [asPage(block.copy!, kind)] };
+    keep(key, run);
+    add(run.pages[0]!);
+  };
+
+  const flow = async (part: Flow, ready: Block[]) => {
+    const count = part.blocks.length;
+    const block = async (i: number) => (ready[i] ??= await read(part.blocks[i]!));
+    const h1NewPage = part.kind === "body" && ctx.tokens.page.h1NewPage;
+    const keyOf = (first: Block) => [part.kind, part.className, part.style, first.html].join(" ");
+
+    const known = async (at: number): Promise<Run | undefined> => {
+      next: for (const run of kept?.runs.get(keyOf(ready[at]!)) ?? []) {
+        const end = at + run.blocks.length;
+        if (used.has(run) || (run.last ? end !== count : end > count)) continue;
+        if (run.figures !== figures && run.pages.some((p) => p.figures)) continue;
+        for (let i = 1; i < run.blocks.length; i++) if ((await block(at + i)).html !== run.blocks[i]) continue next;
+        used.add(run);
+        return run;
+      }
+    };
+
+    const lay = async (start: number): Promise<Run> => {
+      const run: Run = { blocks: [], taken: 0, last: false, figures, pages: [] };
+      type Item = { el: HTMLElement; /** Its place in the text, for a block that is still whole. */ at: number | null };
+      const queue: Item[] = [];
+      let placed: Item[] = [];
+      let next = start;
+      let box = newBox(staging, part);
+      const pull = async (): Promise<Item | null> => {
+        while (next < count) {
+          const b = await block(next++);
+          run.blocks.push(b.html);
+          if (!b.el) continue;
+          await prepare([b]);
+          return { el: b.copy!, at: next - 1 };
+        }
+        return null;
+      };
+      /** Turns the page. True when the new one starts with a whole block: what comes there has nothing to do with this. */
+      const turn = (): boolean => {
+        const page = asPage(box.page, part.kind);
+        if (!counters) {
+          box.page.remove();
+          // The numbers of the figures go on.
+          if (page.figures) staging.style.counterReset = `sk-figure ${figures + page.figures} sk-table`;
+        }
+        run.pages.push(page);
+        add(page);
+        if (queue.some((i) => i.at === null)) {
+          box = newBox(staging, part);
+          placed = [];
+          return false;
+        }
+        run.taken = (queue[0]?.at ?? next) - start;
+        return true;
+      };
+
+      for (;;) {
+        const item = queue.shift() ?? (await pull());
+        if (!item) {
+          run.taken = count - start;
+          run.last = true;
+          if (placed.length) turn();
+          else box.page.remove();
+          return run;
+        }
+        const { el } = item;
+        const breaks = el.hasAttribute("data-page-break");
+        if (placed.length && (breaks || (h1NewPage && el.tagName === "H1" && el.dataset.split !== "tail"))) {
+          if (!breaks) queue.unshift(item);
+          if (turn()) return run;
+          continue;
+        }
+        if (breaks) continue;
+        box.flow.append(el);
+        placed.push(item);
+        const fits = bottomOf(el) <= box.bottom + EPS;
+        if (!fits) {
+          const tail = splitElement(el, box.bottom);
+          if (tail) queue.unshift({ el: tail, at: null });
+          else if (placed.length === 1) forceFit(el, box.height);
+          else {
+            // Headings go along with what follows them.
+            do queue.unshift(placed.pop()!);
+            while (placed.length > 1 && isHeading(placed.at(-1)!.el));
+            for (const i of queue) i.el.remove();
+          }
+          if (turn()) return run;
+        }
+        await rest();
+      }
+    };
+
+    for (let at = 0; at < count; ) {
+      const first = await block(at);
+      if (!first.el || first.el.hasAttribute("data-page-break")) {
+        at++;
+        continue;
+      }
+      const key = keyOf(first);
+      let run = await known(at);
+      if (run) {
+        runs.set(key, [...(runs.get(key) ?? []), run]);
+        run.pages.forEach(add);
+      } else {
+        run = await lay(at);
+        keep(key, run);
+      }
+      at += run.taken;
+    }
+  };
+
+  try {
+    const parts = input.parts.map((part) => ({ part, ready: [] as Block[] }));
+    if (!live) {
+      for (const { part, ready } of parts) for (const el of part.type === "sheet" ? [part.el] : part.blocks) ready.push(await read(el));
+      for (const { ready } of parts) await prepare(ready);
+    }
+    for (const { part, ready } of parts) {
+      if (part.type === "sheet") await sheet(part.kind, ready[0] ?? (await read(part.el)));
+      else await flow(part, ready);
+      await rest();
+    }
+
+    const total = numbered;
+    if (kept) Object.assign(kept, { runs, total });
+    let last = 0;
+    const infos = all.map((p, index): PageInfo => ({ index, kind: p.kind, number: counted(p.kind) ? ++last : null, total }));
+    const headingPages: Record<string, number> = {};
+    all.forEach((p, i) => {
+      const { number } = infos[i]!;
+      if (number !== null) for (const id of p.headings) if (!(id in headingPages)) headingPages[id] = number;
+    });
+    // The new pages first, so that what somebody wrote is there at once.
+    for (const [i, p] of all.entries()) {
+      if (p.el.isConnected && !staging.contains(p.el)) continue;
+      draw(p, infos[i]!);
+      await rest();
+    }
+    for (const p of all) {
+      for (const slot of p.slots) {
+        const n = String(headingPages[slot.dataset.for!] ?? "");
+        if (slot.textContent !== n) slot.textContent = n;
+      }
+    }
+    show(true);
+    for (const [i, p] of all.entries()) {
+      draw(p, infos[i]!);
+      await rest();
+    }
+    for (const p of all) if (staging.contains(p.el)) p.el.remove();
+    return { pages: all.map((p) => p.el), headingPages };
+  } catch (err) {
+    if (err === DROPPED) return null;
+    throw err;
   } finally {
     staging.remove();
   }

@@ -3,7 +3,6 @@ import { computed, onBeforeUnmount, ref, shallowRef, watch } from "vue";
 import { Extension } from "@tiptap/core";
 import { Editor, EditorContent, VueNodeViewRenderer } from "@tiptap/vue-3";
 import { Placeholder } from "@tiptap/extensions";
-import { Collaboration } from "@tiptap/extension-collaboration";
 import { CollaborationCaret } from "@tiptap/extension-collaboration-caret";
 import { CodeBlockLowlight } from "@tiptap/extension-code-block-lowlight";
 import type * as Y from "yjs";
@@ -17,10 +16,12 @@ import { FRAGMENT } from "./collab";
 import { useEditorEnv } from "./context";
 import { SuggestMenu } from "./extensions/suggest";
 import { FileDrop } from "./extensions/file-drop";
+import { liveText } from "./extensions/live-text";
 import { HeadingNumbers, setHeadingNumbers } from "./extensions/heading-numbers";
 import { Spelling, ignoreKey, refreshSpelling } from "./extensions/spelling";
 import { Todos, refreshTodos } from "./extensions/todos";
 import { componentItems, snippetItems, textBlockItems, todoItem } from "./blocks";
+import { startOfText } from "./selection";
 import FigureView from "./views/FigureView.vue";
 import CalloutView from "./views/CalloutView.vue";
 import PageBreakView from "./views/PageBreakView.vue";
@@ -91,7 +92,7 @@ const Shortcuts = Extension.create({
 
 function build(): Editor {
   const collab = !!props.ydoc;
-  return new Editor({
+  const editor = new Editor({
     editable: props.editable,
     content: collab ? undefined : (props.content ?? undefined),
     extensions: [
@@ -138,7 +139,7 @@ function build(): Editor {
       Todos.configure({ words: todoWords }),
       ...(collab
         ? [
-            Collaboration.configure({ document: props.ydoc!, field: props.field ?? FRAGMENT }),
+            liveText(props.ydoc!, props.field ?? FRAGMENT),
             ...(props.awareness ? [CollaborationCaret.configure({ provider: { awareness: props.awareness }, user: props.user ?? { name: "Someone", color: "#1f5a6e" } })] : []),
           ]
         : []),
@@ -147,6 +148,8 @@ function build(): Editor {
       attributes: { class: "sk-prose sk-ed-content", lang: props.lang, "aria-label": props.label ?? "Document body" },
     },
   });
+  editor.view.dispatch(editor.state.tr.setSelection(startOfText(editor.state.doc)));
+  return editor;
 }
 
 let timer: ReturnType<typeof setTimeout> | null = null;

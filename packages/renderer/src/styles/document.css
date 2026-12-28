@@ -552,7 +552,13 @@
   height: var(--d-page-h);
   background: var(--d-bg);
   overflow: hidden;
+  /* Also on covers: what is wider than the page is cut off. */
+  overflow-wrap: break-word;
   contain: layout paint;
+}
+/* In a live preview, a page out of sight takes its room and nothing else. */
+.sk-page[data-far] {
+  content-visibility: auto;
 }
 .sk-page-body {
   position: absolute;

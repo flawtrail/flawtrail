@@ -3,15 +3,15 @@ import type { Editor } from "@tiptap/core";
 import { BubbleMenu } from "@tiptap/vue-3/menus";
 import { Icon, Menu, Tooltip } from "@flawtrail/ui";
 import type { MenuEntry } from "@flawtrail/ui";
-import { computed } from "vue";
+import { computed, ref } from "vue";
 
 // Row/column controls, shown above a table while the cursor is in it.
 
 const props = defineProps<{ editor: Editor }>();
 
-function shouldShow({ editor }: { editor: Editor }) {
-  return editor.isEditable && editor.isActive("table");
-}
+/** Empty until it shows, like the other toolbar. */
+const shown = ref(false);
+const shouldShow = ({ editor }: { editor: Editor }) => (shown.value = editor.isEditable && editor.isActive("table"));
 
 function tableRect() {
   const { view, state } = props.editor;
@@ -59,7 +59,7 @@ const cells = computed<MenuEntry[]>(() => [
     :get-referenced-virtual-element="tableRect"
     :options="{ placement: 'top-start', offset: 6 }"
   >
-    <div class="sk-ed-float sk-ed-bubble" @mousedown.prevent>
+    <div v-if="shown" class="sk-ed-float sk-ed-bubble" @mousedown.prevent>
       <Menu :items="rows" placement="bottom-start">
         <button type="button" class="sk-ed-tb sk-ed-tb-text"><Icon name="rows-3" :size="14" /> Row</button>
       </Menu>

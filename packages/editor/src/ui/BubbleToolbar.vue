@@ -14,8 +14,11 @@ const env = useEditorEnv();
 const linkOpen = ref(false);
 const linkValue = ref("");
 const linkInput = ref<HTMLInputElement | null>(null);
+/** Empty until it shows: it would be drawn again with every key, in every editor on the page. */
+const shown = ref(false);
 
-function shouldShow({ editor, from, to }: { editor: Editor; from: number; to: number }) {
+const shouldShow = (at: { editor: Editor; from: number; to: number }) => (shown.value = hasText(at));
+function hasText({ editor, from, to }: { editor: Editor; from: number; to: number }) {
   if (!editor.isEditable || from === to) return false;
   const sel = editor.state.selection;
   if (sel instanceof NodeSelection) return false;
@@ -103,7 +106,7 @@ const marks = computed(() => [
 
 <template>
   <BubbleMenu :editor="editor" :should-show="shouldShow" plugin-key="flawtrailBubble" :options="{ placement: 'top', offset: 8 }">
-    <div class="sk-ed-float sk-ed-bubble" @mousedown.prevent>
+    <div v-if="shown" class="sk-ed-float sk-ed-bubble" @mousedown.prevent>
       <template v-if="!linkOpen">
         <Menu :items="turnInto" placement="bottom-start" width="13rem">
           <button type="button" class="sk-ed-tb sk-ed-tb-text">

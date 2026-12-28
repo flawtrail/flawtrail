@@ -497,6 +497,14 @@ atomic, and so are components unless they are marked `data-flow`. Headings keep
 with the next block. The TOC is laid out first with fixed-width number slots,
 then filled in, so it never shifts.
 
+On the screen (`live`) this happens in steps of a few milliseconds, with room for the
+browser in between, and the first pages show while the rest is laid out. A newer text
+drops a layout that isn't finished. Blocks are drawn one at a time (`layout/blocks.ts`), and
+pages whose blocks came out the same as before stay the elements they were, so writing
+makes a page or two. Pages out of sight stay in the document but aren't drawn
+(`content-visibility`), so each page starts its own count of figures. The PDF is laid
+out in one go, with every page drawn.
+
 ### Themes and immutability
 A theme has a draft (what the designer edits) and immutable numbered
 versions. Live reports render with the theme's latest version; a delivered

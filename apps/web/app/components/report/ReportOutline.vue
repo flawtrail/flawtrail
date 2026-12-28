@@ -187,7 +187,7 @@ function menu(s: OutlineSection, i: number): MenuEntry[] {
     </div>
 
     <div class="flex h-12 shrink-0 items-center justify-between gap-3 border-t border-line px-5 text-xs font-medium tabular-nums text-muted">
-      <span>{{ words.toLocaleString() }} words</span>
+      <span>{{ formatNumber(words) }} words</span>
       <span v-if="pages">{{ plural(pages, "page") }}</span>
     </div>
   </nav>

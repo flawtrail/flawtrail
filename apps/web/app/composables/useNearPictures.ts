@@ -1,5 +1,3 @@
-import type { PaginateResult } from "@flawtrail/renderer";
-
 // A report on the screen with a few hundred screenshots would fetch all of them before
 // somebody has turned the first page. So its pages are laid out with empty pictures of the
 // same size, and each real one is fetched when it is nearly in view.
@@ -20,6 +18,8 @@ function scroller(page: HTMLElement | undefined): HTMLElement | null {
 export function useNearPictures(sizes: () => PictureSizes | undefined) {
   /** From an empty picture to the address of the real one. */
   const real = new Map<string, string>();
+  /** The empty ones whose real picture has been shown. */
+  const seen = new Set<string>();
   let watching: IntersectionObserver | null = null;
 
   function assetUrl(id: string): string {
@@ -31,30 +31,37 @@ export function useNearPictures(sizes: () => PictureSizes | undefined) {
     return empty;
   }
 
-  function show(img: HTMLImageElement) {
-    const empty = img.getAttribute("src") ?? "";
-    const address = real.get(empty);
-    if (!address) return;
-    img.src = address;
-    // Also where the pages are made from: the next ones have it from the start, without a flicker.
-    for (const i of img.closest(".sk-paged-root")?.querySelectorAll<HTMLImageElement>(".sk-source img") ?? []) if (i.getAttribute("src") === empty) i.src = address;
+  function show(page: HTMLElement, all = true) {
+    for (const img of page.querySelectorAll("img")) {
+      const empty = img.getAttribute("src") ?? "";
+      const address = real.get(empty);
+      if (!address || !(all || seen.has(empty))) continue;
+      seen.add(empty);
+      img.src = address;
+    }
   }
 
-  /** For @paginated: the pages are new. */
-  function onPages({ pages }: Pick<PaginateResult, "pages">) {
-    watching?.disconnect();
-    const near = new IntersectionObserver(
-      (seen) => {
-        for (const { target, isIntersecting } of seen) {
-          if (!isIntersecting) continue;
-          near.unobserve(target);
-          show(target as HTMLImageElement);
-        }
-      },
-      { root: scroller(pages[0]), rootMargin: "1000px" },
-    );
-    watching = near;
-    for (const page of pages) for (const img of page.querySelectorAll("img")) if (real.has(img.getAttribute("src") ?? "")) near.observe(img);
+  /** For @shown: pages that are new on the screen. */
+  function onPages(pages: HTMLElement[]) {
+    // One that was made again has the pictures that were there already, without a flicker.
+    for (const page of pages) show(page, false);
+    const waiting = pages.filter((page) => Array.from(page.querySelectorAll("img")).some((img) => real.has(img.getAttribute("src") ?? "")));
+    if (!waiting.length) return;
+    if (!watching || (watching.root && !watching.root.contains(waiting[0]!))) {
+      watching?.disconnect();
+      const near = new IntersectionObserver(
+        (found) => {
+          for (const { target, isIntersecting } of found) {
+            if (!isIntersecting) continue;
+            near.unobserve(target);
+            show(target as HTMLElement);
+          }
+        },
+        { root: scroller(waiting[0]), rootMargin: "1000px" },
+      );
+      watching = near;
+    }
+    for (const page of waiting) watching.observe(page);
   }
 
   onBeforeUnmount(() => watching?.disconnect());
