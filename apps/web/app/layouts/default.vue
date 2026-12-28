@@ -87,7 +87,7 @@ onKeyStroke(true, async (e) => {
         <AppSidebar v-if="!fullBleed || visible" class="w-[15rem] border-r border-line" @collapse="toggle" />
       </div>
 
-      <Sheet v-model:open="mobileOpen" side="left" width-class="w-[min(86vw,300px)]">
+      <Sheet v-model:open="mobileOpen" side="left" :label="$t('app.menu.navigation')" width-class="w-[min(86vw,300px)]">
         <AppSidebar mobile @navigate="mobileOpen = false" @collapse="mobileOpen = false" />
       </Sheet>
 

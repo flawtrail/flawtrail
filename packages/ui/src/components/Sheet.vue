@@ -4,7 +4,13 @@ import { Dialog } from "@ark-ui/vue/dialog";
 import { X } from "@lucide/vue";
 import { $t } from "@flawtrail/i18n/say";
 
-const props = withDefaults(defineProps<{ side?: "right" | "left" | "bottom"; title?: string; widthClass?: string }>(), {
+const props = withDefaults(defineProps<{
+  side?: "right" | "left" | "bottom";
+  title?: string;
+  /** Its name for screen readers, when it has no title. */
+  label?: string;
+  widthClass?: string;
+}>(), {
   side: "right",
   widthClass: "w-[min(92vw,380px)]",
 });
@@ -23,7 +29,7 @@ const placement = computed(() =>
     <Teleport to="body">
       <Dialog.Backdrop class="sk-fade fixed inset-0 z-[60] bg-[var(--sk-scrim)]" />
       <Dialog.Positioner class="fixed inset-0 z-[61] pointer-events-none">
-        <Dialog.Content :class="['pointer-events-auto fixed flex max-w-full flex-col bg-panel shadow-float outline-none', placement]">
+        <Dialog.Content :aria-label="title ? undefined : label" :class="['pointer-events-auto fixed flex max-w-full flex-col bg-panel shadow-float outline-none', placement]">
           <div v-if="side === 'bottom'" class="mx-auto mt-2 h-1 w-9 shrink-0 rounded-full bg-line-strong" />
           <header v-if="title" class="flex h-12 shrink-0 items-center gap-2 border-b border-line px-4">
             <Dialog.Title class="flex-1 text-sm font-semibold">{{ title }}</Dialog.Title>

@@ -24,7 +24,7 @@ defineExpose({ refresh });
         <div v-if="openId === r.id" class="flex flex-col gap-2 pb-3 pl-7 text-xs text-muted">
           <p>{{ r.person ? `Started by ${r.person}` : "Started by itself" }}, took {{ r.ms < 1000 ? `${r.ms} ms` : `${(r.ms / 1000).toFixed(1)} s` }}</p>
           <p v-if="r.error" class="text-sm text-danger [overflow-wrap:anywhere]">{{ r.error }}</p>
-          <pre v-if="r.log.length" class="sk-scroll max-h-56 overflow-auto rounded-md bg-sunken px-3 py-2 font-mono leading-relaxed whitespace-pre-wrap text-ink-2 [overflow-wrap:anywhere]"><template v-for="(l, i) in r.log" :key="i">{{ `${l.level}: ${l.message}\n` }}</template></pre>
+          <pre v-if="r.log.length" tabindex="0" class="sk-scroll max-h-56 overflow-auto rounded-md bg-sunken px-3 py-2 font-mono leading-relaxed whitespace-pre-wrap text-ink-2 [overflow-wrap:anywhere]"><template v-for="(l, i) in r.log" :key="i">{{ `${l.level}: ${l.message}\n` }}</template></pre>
         </div>
       </li>
     </ul>

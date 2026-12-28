@@ -54,13 +54,13 @@ function node(n: DocNode, i: number): VNodeChild {
     case "blockquote":
       return h("blockquote", { key: i, class: "border-l-2 border-line-strong pl-3 text-muted" }, kids());
     case "codeBlock":
-      return h("pre", { key: i, class: "sk-scroll overflow-x-auto rounded-md bg-sunken px-3 py-2 font-mono text-[0.75rem] leading-relaxed text-ink" }, (n.content ?? []).map((c) => c.text ?? "").join(""));
+      return h("pre", { key: i, tabindex: 0, class: "sk-scroll overflow-x-auto rounded-md bg-sunken px-3 py-2 font-mono text-[0.75rem] leading-relaxed text-ink" }, (n.content ?? []).map((c) => c.text ?? "").join(""));
     case "hardBreak":
       return h("br", { key: i });
     case "horizontalRule":
       return h("hr", { key: i, class: "border-line" });
     case "table":
-      return h("div", { key: i, class: "sk-scroll overflow-x-auto" }, h("table", { class: "w-full text-left text-[0.8125rem]" }, h("tbody", kids())));
+      return h("div", { key: i, tabindex: 0, class: "sk-scroll overflow-x-auto" }, h("table", { class: "w-full text-left text-[0.8125rem]" }, h("tbody", kids())));
     case "tableRow":
       return h("tr", { key: i }, kids());
     case "tableHeader":

@@ -908,7 +908,7 @@ const outlineSections = computed(() => sectionInputs.value.map((s) => ({ id: s.i
         @remove="askRemove"
       />
     </Sheet>
-    <Sheet v-model:open="mobilePanel" side="bottom">
+    <Sheet v-model:open="mobilePanel" side="bottom" label="Report panel">
       <div class="flex items-center border-b border-line">
         <Tabs class="min-w-0 flex-1" :model-value="layout.panel ?? 'comments'" :tabs="tabs.filter((t) => t.value !== 'inspect')" list-class="border-0" @update:model-value="layout.panel = $event as PanelTab" />
         <button type="button" aria-label="Close report panel" class="sk-icon-button mr-2" @click="mobilePanel = false"><Icon name="x" :size="16" /></button>
