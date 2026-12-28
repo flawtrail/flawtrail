@@ -132,7 +132,7 @@ const files = computed(() => [
 
     <div v-if="adding && known" class="sk-card mb-6 p-4"><EngLogForm ref="form" :engagement-id="e.id" :known="known" :findings="findings" @saved="again" @close="adding = false" /></div>
 
-    <div v-if="known?.total || hasFilters" class="mb-2 grid grid-cols-2 items-center gap-2 @2xl/page:grid-cols-[1.3fr_1fr_1fr_1.2fr_auto]">
+    <div v-if="known?.total || hasFilters" :class="['mb-2 grid grid-cols-2 items-center gap-2', hasFilters ? '@2xl/page:grid-cols-[1.3fr_1fr_1fr_1.2fr_auto]' : '@2xl/page:grid-cols-[1.3fr_1fr_1fr_1.2fr]']">
       <TextField v-model="typed.q" icon="search" placeholder="Search the log" aria-label="Search the log" class="max-@2xl/page:col-span-2" :maxlength="200" />
       <TextField v-model="typed.target" icon="target" placeholder="Any target" aria-label="Target" :maxlength="300" />
       <Select v-model="filters.who" :options="people" aria-label="Who" class="min-w-0" />

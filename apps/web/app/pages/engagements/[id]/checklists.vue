@@ -134,8 +134,6 @@ const addMenu = computed<MenuEntry[]>(() => {
   if (!list.length) return [{ label: "The library has no checklists yet", disabled: true }];
   return list.map((t) => ({ label: t.name, description: `${plural(t.items, "check")}${used.has(t.id) ? ", already added" : ""}`, icon: "list-checks", onSelect: () => addChecklist(t) }));
 });
-const addOpen = ref(false);
-watch(addOpen, (v) => v && loadTemplates());
 async function addChecklist(t: Template) {
   await api(`/api/engagements/${e.value.id}/checklists`, { method: "POST", body: { templateId: t.id } });
   toast.success(`Added ${t.name}`);
@@ -176,9 +174,9 @@ onKeyStroke(true, (ev) => {
 
 <template>
   <PageBody width="lg">
-    <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
-      <Segmented v-if="data.items.length" v-model="show" :options="[{ value: 'all', label: 'All checks' }, { value: 'todo', label: 'To do' }, { value: 'failed', label: 'Failed' }]" />
-      <Menu v-if="canEdit" v-model:open="addOpen" :items="addMenu" placement="bottom-end" width="w-80">
+    <div v-if="data.items.length" class="mb-6 flex flex-wrap items-center justify-between gap-3">
+      <Segmented v-model="show" :options="[{ value: 'all', label: 'All checks' }, { value: 'todo', label: 'To do' }, { value: 'failed', label: 'Failed' }]" />
+      <Menu v-if="canEdit" :items="addMenu" placement="bottom-end" width="w-80" @update:open="(open) => open && loadTemplates()">
         <Button variant="secondary" icon="list-plus" class="ml-auto">Add checklist</Button>
       </Menu>
     </div>
@@ -189,7 +187,7 @@ onKeyStroke(true, (ev) => {
       title="No checklists yet"
       :description="canEdit ? 'Add a methodology from the library, such as OWASP WSTG, API Top 10 or MASVS, and check off each item as you test. Failed checks can be linked to findings.' : 'The team hasn\'t added a checklist to this engagement.'"
     >
-      <Menu v-if="canEdit" v-model:open="addOpen" :items="addMenu" width="w-80">
+      <Menu v-if="canEdit" :items="addMenu" width="w-80" @update:open="(open) => open && loadTemplates()">
         <Button variant="primary" icon="list-plus">Add checklist</Button>
       </Menu>
     </EmptyState>

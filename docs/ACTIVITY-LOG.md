@@ -98,6 +98,19 @@ terminal too. [How to install it](COMMAND-LINE.md).
 
 ## From agents and tools
 
+**An agent needs nothing extra.** Once it is [connected](AGENTS.md), it has the tool `log_activity`, and the skills for
+Claude Code tell it to use it. When it submits a finding and has logged nothing for a day, Flawtrail reminds it. For another
+agent, or to be sure, say it when you start, with the engagement you mean:
+
+> You are testing for the engagement PT-26-014 in Flawtrail. Everything you send to a target goes in its activity
+> log with `log_activity`, in the same turn as you ran it: one entry for each scan or round of requests, with the real start
+> and end from the clock, the tool, the target, the command without cookies, passwords and tokens, and what came of it.
+> Log it also when you found nothing. Then go through what you ran earlier in this conversation, and add what is missing.
+> Say when a time is approximate. Before you finish, check that every command that reached a target is there.
+
+Put it in the `CLAUDE.md` or `AGENTS.md` of the folder you test from, and you don't have to say it again. For scans that run
+long, the agent can also use [`flawtrail run --`](#from-your-terminal), which takes the times by itself.
+
 An agent logs with `log_activity` over [MCP](AGENTS.md#over-mcp), and any tool over REST. The
 entries have the agent's name:
 

@@ -314,6 +314,14 @@ export async function agentLogActivity(agent: SessionUser, engagementId: string,
   };
 }
 
+/** What an agent hears when it submits a finding and hasn't logged anything lately. Without its entries the team can't answer whether an alert was theirs. */
+export async function logReminder(agent: SessionUser, engagementId: string): Promise<string | null> {
+  if (!agentMay(agent, "log")) return null;
+  const senders = [agent.id, writerOf(agent)?.id].filter((x) => x !== undefined);
+  const lately = await count(db.LogEntry.where((e) => and(e.engagementId.eq(engagementId), e.authorId.in(senders), e.createdAt.gt(new Date(Date.now() - 86_400_000)))));
+  return lately ? null : "You have logged nothing in this engagement's activity log in the last 24 hours. If you sent anything to its targets, log it now with log_activity: one entry for each scan or round of requests, with the real times.";
+}
+
 /** Finishing an entry that was started: when it ended, what came of it and which finding it led to. */
 export async function agentFinishEntry(agent: SessionUser, engagementId: string, entryId: string, body: z.infer<typeof agentLogPatchSchema>) {
   await agentEngagement(agent, engagementId, "log");

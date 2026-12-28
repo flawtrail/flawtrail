@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import type { APIRequestContext, APIResponse } from "@playwright/test";
 import { db, addAll, and, count, there, json } from "@flawtrail/db";
-import { tokenFor } from "./agent-helpers";
+import { tokenFor, use } from "./agent-helpers";
 import { PEOPLE, seedAdmin, storageFor } from "./env";
 import { expect, expectNoHorizontalOverflow, test, writeDays } from "./fixtures";
 import { apiAs } from "./helpers";
@@ -298,6 +298,17 @@ test.describe("over the API", () => {
     const audit = await db.ActivityEvent.where((a) => and(a.engagementId.eq(work.id), a.action.in(["logged_activity", "changed_log"]))).orderBy((a) => a.createdAt.asc()).select("action", "actorId", "metadata").all();
     expect(audit.map((a) => a.action)).toEqual(["logged_activity", "logged_activity", "changed_log", "changed_log"]);
     expect(JSON.stringify(audit)).not.toContain("10.20.3");
+  });
+
+  test("an agent that submits a finding without having logged anything is reminded", async () => {
+    const agent = await withToken();
+    const submit = (title: string) => use(agent, "submit_finding", { engagementId: work.id, title, severity: "low", description: "x" });
+    expect((await submit("Orders can be counted")).value).toMatchObject({ state: "triage", reminder: expect.stringContaining("log_activity") });
+    expect((await use(agent, "log_activity", { engagementId: work.id, entries: [scan()] })).value).toMatchObject({ added: 1 });
+    expect((await submit("Orders can be listed")).value).not.toHaveProperty("reminder");
+    // What it logged the day before says nothing about today.
+    await db.LogEntry.where({ engagementId: work.id }).updateAndCount({ createdAt: new Date(Date.now() - 25 * 3_600_000) });
+    expect((await submit("Orders can be changed")).value).toHaveProperty("reminder");
   });
 
   test("only the team of the engagement gets to it", async () => {

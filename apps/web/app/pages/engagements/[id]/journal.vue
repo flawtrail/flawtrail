@@ -15,7 +15,7 @@ const view = computed({
 </script>
 
 <template>
-  <PageBody :width="view === 'log' ? 'lg' : 'md'">
+  <PageBody>
     <Segmented
       v-model="view"
       class="mb-5 max-sm:w-full"

@@ -107,7 +107,8 @@ export default defineEventHandler(async (event) => {
             const { engagementId, ...a } = parseArgs(MCP_INPUTS.submit_finding, args);
             const { audit, ...result } = await submitFinding(me, engagementId, a);
             await recordActivity(event, { actor: me, ...audit });
-            return mcpToolText(result);
+            const reminder = await logReminder(me, engagementId);
+            return mcpToolText({ ...result, ...(reminder && { reminder }) });
           }
           case "update_finding": {
             const { findingId, ...a } = parseArgs(MCP_INPUTS.update_finding, args);
