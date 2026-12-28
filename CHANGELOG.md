@@ -121,6 +121,8 @@ Update the plugin under *Settings → Plugins*. It says what each version brough
 
 ### Small things
 
+- *Turn off AI for this engagement* shows when your organisation has already turned AI off for its classification,
+  instead of looking as if AI could read it.
 - Every *Copy* button says so when the browser doesn't allow it, such as at an address without HTTPS. Some did nothing.
 - *Reuse text* leaves a section alone that has only a picture in it.
 

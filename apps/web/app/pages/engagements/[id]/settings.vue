@@ -92,6 +92,14 @@ const labelOptions = computed(() => {
   return opts;
 });
 
+// The administrators can turn AI off for a classification. Then there is nothing to choose here.
+const aiOffFor = computed(() => (me.value?.ai?.blockedLabels.includes(draft.label) ? (labelOptions.value.find((o) => o.value === draft.label)?.label ?? draft.label) : ""));
+const aiHelp = computed(() =>
+  aiOffFor.value
+    ? `Your organisation turned AI off for everything classified ${aiOffFor.value}. Administrators can change that under Settings → AI assistant.`
+    : "Nothing here is sent to the AI assistant, and connected apps can't read it. Agents you add to the team still have access.",
+);
+
 const customFields = computed(() => (ws.value?.fields ?? []).filter((f) => f.entity === "engagement").sort((a, b) => a.order - b.order));
 const fieldValue = (key: string) => draft.fields[key];
 function setField(key: string, v: unknown) {
@@ -219,7 +227,7 @@ async function destroy() {
       </div>
       <div v-if="pinned || theme?.version" id="theme" class="scroll-mt-24"><Switch v-model="draft.keep" label="Don't update the theme" :help="keepHelp" :disabled="!canEdit" /></div>
       <Select v-model="draft.language" label="Report language" :options="languageOptions('reports', e.language)" :disabled="!canEdit" class="sm:w-1/2" />
-      <Switch v-model="draft.aiExcluded" label="Turn off AI for this engagement" help="Nothing here is sent to the AI assistant, and connected apps can't read it. Agents you add to the team still have access." :disabled="!canEdit" />
+      <Switch :model-value="draft.aiExcluded || !!aiOffFor" label="Turn off AI for this engagement" :help="aiHelp" :disabled="!canEdit || !!aiOffFor" @update:model-value="(v: boolean) => (draft.aiExcluded = v)" />
       <Switch v-model="draft.pluginsExcluded" label="Turn off plugins for this engagement" help="Plugins can't read, change or get events from this engagement. Import formats from plugins aren't available either." :disabled="!canEdit" />
 
       <template v-if="customFields.length">

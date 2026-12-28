@@ -7,13 +7,12 @@ export async function requireAi(): Promise<OrgSettings> {
   return org;
 }
 
-/** Refuse engagements that are kept away from AI: themselves, or by their classification. */
 /** Whether AI is turned off for an engagement, or for all with its classification. */
 export const aiTurnedOff = (org: Pick<OrgSettings, "aiBlockedLabels">, e: { aiExcluded: boolean; label: string }): boolean => e.aiExcluded || (!!e.label && org.aiBlockedLabels.includes(e.label));
 
 export function assertAiMayRead(org: Pick<OrgSettings, "aiBlockedLabels">, engagement: { aiExcluded: boolean; label: string }): void {
   if (engagement.aiExcluded) throw createError({ statusCode: 403, statusMessage: "AI is turned off for this engagement." });
-  if (engagement.label && org.aiBlockedLabels.includes(engagement.label)) throw createError({ statusCode: 403, statusMessage: `Engagements classified ${engagement.label} can't be sent to the AI provider.` });
+  if (engagement.label && org.aiBlockedLabels.includes(engagement.label)) throw createError({ statusCode: 403, statusMessage: `AI is turned off for everything classified ${engagement.label.replace(/-/g, " ")}.` });
 }
 
 const IN_ENVIRONMENT = {

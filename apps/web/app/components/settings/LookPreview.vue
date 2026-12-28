@@ -61,14 +61,14 @@ const tinted = computed(() => props.look.accent !== DEFAULT_ACCENT);
         </div>
         <div class="flex min-w-0 flex-1 flex-col gap-2.5 overflow-hidden p-3">
           <p class="shrink-0 truncate font-display text-lg font-extrabold tracking-[-0.04em]">Findings</p>
-          <div class="rounded-2xl border border-line bg-panel p-3">
+          <div class="rounded-2xl border border-line bg-panel p-3 @max-[20rem]:p-2.5">
             <p class="truncate font-medium">Stored XSS in comments</p>
             <p class="mt-0.5 truncate text-xs text-muted">Portal, <span class="font-medium text-accent">3 comments</span></p>
             <span class="mt-2 flex flex-wrap gap-1.5"><SeverityBadge severity="critical" /><SeverityBadge severity="medium" /></span>
           </div>
           <span class="flex items-center gap-2">
             <span class="inline-flex h-7 min-w-0 items-center rounded-md bg-accent px-2.5 text-xs font-medium whitespace-nowrap text-accent-ink">New finding</span>
-            <span class="inline-flex h-7 items-center rounded-md border border-line bg-panel px-2.5 text-xs font-medium @max-[17rem]:hidden">Import</span>
+            <span class="inline-flex h-7 items-center rounded-md border border-line bg-panel px-2.5 text-xs font-medium @max-[20rem]:hidden">Import</span>
           </span>
         </div>
       </div>

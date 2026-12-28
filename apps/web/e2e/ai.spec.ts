@@ -1,7 +1,7 @@
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import type { APIRequestContext } from "@playwright/test";
-import { test, expect } from "./fixtures";
+import { test, expect, expectNoHorizontalOverflow } from "./fixtures";
 
 // The assistant end to end against a stand-in for an OpenAI-compatible
 // provider: nothing is sent to a real AI service and nothing is billed.
@@ -346,6 +346,30 @@ test("an engagement kept away from AI refuses a draft and facts", async ({ page,
     expect(received).toHaveLength(sent);
   } finally {
     await page.request.patch(`/api/engagements/${id}`, { data: { aiExcluded: false }, headers });
+  }
+});
+
+test("the settings of an engagement say when its classification turns AI off", async ({ page, baseURL }) => {
+  const headers = { origin: baseURL! };
+  const { items } = (await (await page.request.get("/api/engagements?status=all")).json()) as { items: { id: string; code: string; label: string }[] };
+  const { id } = items.find((e) => e.code === "PT-26-016")!;
+  const { label } = (await (await page.request.get(`/api/engagements/${id}`)).json()) as { label: string };
+  const blocked = ((await (await page.request.get("/api/settings/ai")).json()) as { blockedLabels: string[] }).blockedLabels;
+  const block = (labels: string[]) => page.request.patch("/api/settings/ai", { data: { blockedLabels: labels }, headers });
+  const off = page.getByRole("checkbox", { name: "Turn off AI for this engagement" });
+  try {
+    expect((await block(blocked.filter((l) => l !== label))).ok()).toBe(true);
+    await page.goto(`/engagements/${id}/settings`);
+    await expect(off).toBeEnabled();
+    await expect(off).not.toBeChecked();
+    expect((await block([...blocked, label])).ok()).toBe(true);
+    await page.reload();
+    await expect(off).toBeChecked();
+    await expect(off).toBeDisabled();
+    await expect(page.getByText(/^Your organisation turned AI off for everything classified/)).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+  } finally {
+    await block(blocked);
   }
 });
 

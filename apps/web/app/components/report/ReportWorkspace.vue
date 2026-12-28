@@ -228,7 +228,7 @@ const aiEnabled = computed(() => !!aiStatus.value?.enabled && canWrite.value);
 const aiBlocked = computed(() => {
   const e = engagement.value;
   if (e.aiExcluded) return "AI is turned off for this engagement. A lead can change that in its settings.";
-  if (e.label && aiStatus.value?.blockedLabels.includes(e.label)) return `Engagements classified “${e.label}” aren't sent to the AI provider.`;
+  if (e.label && aiStatus.value?.blockedLabels.includes(e.label)) return `AI is turned off for everything classified “${e.label.replace(/-/g, " ")}”.`;
   return null;
 });
 const aiFocus = ref(0);
