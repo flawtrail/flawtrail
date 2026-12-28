@@ -1,5 +1,5 @@
 import type { APIRequestContext } from "@playwright/test";
-import { prisma } from "@flawtrail/db";
+import { db, closeDb, there } from "@flawtrail/db";
 import { storageFor } from "./env";
 import { expect, expectNoHorizontalOverflow, test } from "./fixtures";
 import { apiAs, engagementIds } from "./helpers";
@@ -7,14 +7,14 @@ import { apiAs, engagementIds } from "./helpers";
 // The card behind a name says how to reach that person, to whoever works with them.
 
 interface Card { reach: { email: string; phone: string } | null; answersFor: { name: string; reach: { email: string } | null } | null; systems: { key: string }[]; worksAt: string | null }
-const person = async (email: string) => (await prisma.user.findUniqueOrThrow({ where: { email }, select: { id: true } })).id;
+const person = async (email: string) => (there(await db.User.where({ email }).select("id").first())).id;
 const card = async (api: APIRequestContext, email: string) => {
   const r = await api.get(`/api/people/${await person(email)}`);
   return r.ok() ? ((await r.json()) as Card) : r.status();
 };
 const MARIA = "maria.haugen@nordlys.example";
 
-test.afterAll(() => prisma.$disconnect());
+test.afterAll(() => closeDb());
 
 test("a tester finds the owner of a system on the finding", async ({ page, context, playwright, baseURL }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);

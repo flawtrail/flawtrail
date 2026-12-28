@@ -10,7 +10,7 @@ export default defineEventHandler(async (event) => {
   const user = await requirePermission(event, "components.manage");
   const id = param(event);
   const { request, attachments, label, ...current } = await readValid(event, body);
-  const all = await prisma.componentDefinition.findMany({ select: { id: true, name: true } });
+  const all = await db.ComponentDefinition.select("id", "name").all();
   if (!all.some((c) => c.id === id)) notFound("That component");
   return streamDesign(event, user, { entityType: "component", entityId: id }, attachments, (ask, onStatus) =>
     generateComponent({ ask, onStatus, request, attachments, label, current, componentNames: [...BUILTIN_COMPONENT_NAMES, ...all.filter((c) => c.id !== id).map((c) => c.name)] }),

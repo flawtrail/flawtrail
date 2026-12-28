@@ -31,10 +31,10 @@ async function signIn(event: H3Event, fields?: unknown) {
   attempts.push(await throttle(event, `login-account:${email}`, { limit: 8, windowMs: 15 * 60_000, lockMs: 15 * 60_000 }));
   attempts.push(await throttleKey(`login-account:${email}`, { limit: 100, windowMs: 15 * 60_000, lockMs: 15 * 60_000 }));
 
-  const settings = await prisma.orgSettings.findUnique({ where: { id: "org" } });
+  const settings = await db.OrgSettings.first({ id: "org" });
   if (settings && !settings.passwordLogin) throw sayError(403, "signIn.passwordOff");
 
-  const user = await prisma.user.findUnique({ where: { email } });
+  const user = await db.User.first({ email });
   const ok = await verifyPassword(user?.passwordHash ?? (await dummyHash()), password);
   if (!user || !ok || !user.passwordHash) {
     await recordActivity(event, { actor: user?.id ?? null, action: "sign_in_failed", entityType: "user", entityId: user?.id ?? null, metadata: { method: "password" } });
@@ -46,7 +46,7 @@ async function signIn(event: H3Event, fields?: unknown) {
   const waitsFor = await secondStepFor(user);
   await startUserSession(event, user.id, "password", waitsFor);
   // Changed while this was going on: everybody who was in with the old one is out by now, except this one.
-  const now = await prisma.user.findUnique({ where: { id: user.id }, select: { passwordHash: true } });
+  const now = await db.User.where({ id: user.id }).select("passwordHash").first();
   if (now?.passwordHash !== user.passwordHash) {
     await endUserSession(event);
     throw sayError(401, "signIn.wrong");

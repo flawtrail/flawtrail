@@ -1,7 +1,9 @@
 import { OPEN_ASKS, OPEN_ENGAGEMENTS, hasPermission, monthsBetween, nextTest, type NextTest, type Permission } from "@flawtrail/core";
+import { and, or } from "@prisma/orm-postgres/orm-client";
 import { contactsAt, letIn, systemScope, viewerOf, wall, type Viewer } from "./access";
-import { MANAGERS, canGetEmail, personSelect } from "./email";
-import type { OrgSettings, Prisma, PrismaClient } from "./generated/client";
+import type { Db, Row } from "./client";
+import { MANAGERS, canGetEmail, reader } from "./email";
+import { addAll, allOf, always, everything, hasSome, nothing, type On, type Where } from "./query";
 import { emailProblem } from "./smtp";
 
 // Tests that people ask for (TestRequest): who may ask, who sees what was asked
@@ -15,9 +17,8 @@ import { emailProblem } from "./smtp";
 // - System owners and people at a customer can ask when an administrator lets
 //   them, and only for systems they own, or that company's.
 
-export type AskSettings = Pick<OrgSettings, "askOwners" | "askCustomers">;
+export type AskSettings = Pick<Row<"OrgSettings">, "askOwners" | "askCustomers">;
 const can = (user: Viewer, p: Permission) => hasPermission(user.permissions, p);
-const NONE = { id: { in: [] as string[] } };
 
 /** Whether they see what others asked for, and plan or decline it. */
 export const decidesAsks = (user: Viewer): boolean => !user.actsFor && !user.outside && can(user, "engagements.manage");
@@ -29,26 +30,25 @@ export function mayAsk(user: Viewer, org: AskSettings): boolean {
 }
 
 /** Somebody who is an owner there, by name or in a group. Not only technical. */
-export const ownedBy = (userId: string): Prisma.SystemWhereInput => ({
-  OR: [{ owners: { some: { userId, role: "owner" } } }, { ownerGroups: { some: { role: "owner", group: { members: { some: { userId } } } } } }],
-});
+export const ownedBy = (userId: string): Where<"System"> => (s) =>
+  or(s.owners.some({ userId, role: "owner" }), s.ownerGroups.some((o) => and(o.role.eq("owner"), o.group.some((g) => g.members.some({ userId })))));
 
 /** Prisma filter: the systems they can ask a test of. */
-export function askScope(user: Viewer, org: AskSettings): Prisma.SystemWhereInput {
-  if (!mayAsk(user, org)) return NONE;
-  return { AND: [{ archived: false }, wall(user), decidesAsks(user) || user.outside ? systemScope(user) : ownedBy(user.id)] };
+export function askScope(user: Viewer, org: AskSettings): Where<"System"> {
+  if (!mayAsk(user, org)) return nothing;
+  return allOf<On<"System">>((s) => s.archived.eq(false), wall(user), decidesAsks(user) || user.outside ? systemScope(user) : ownedBy(user.id));
 }
 
 /** Prisma filter: what others asked for and they decide about. */
-export const asksToDecide = (user: Viewer): Prisma.TestRequestWhereInput => (decidesAsks(user) ? { ...wall(user), state: { not: "draft" } } : NONE);
+export const asksToDecide = (user: Viewer): Where<"TestRequest"> => (decidesAsks(user) ? (r) => and(wall(user)(r), r.state.neq("draft")) : nothing);
 
 /** Prisma filter: what they asked for themselves, and what they answer the technical questions about. */
-export const asksFollowed = (user: Viewer): Prisma.TestRequestWhereInput =>
-  user.actsFor ? NONE : { ...wall(user), OR: [{ askedById: user.id }, { contactId: user.id, state: "planned" }] };
+export const asksFollowed = (user: Viewer): Where<"TestRequest"> =>
+  user.actsFor ? nothing : (r) => and(wall(user)(r), or(r.askedById.eq(user.id), and(r.contactId.eq(user.id), r.state.eq("planned"))));
 
 /** The names of what each of these is about: its systems, as long as they are of the same customer, and those that aren't in Flawtrail yet. */
-export async function askedSystems(prisma: PrismaClient, asks: { id: string; customerId: string | null; systemIds: string[] }[]): Promise<Map<string, { id: string; key: string; name: string }[]>> {
-  const rows = await prisma.system.findMany({ where: { id: { in: [...new Set(asks.flatMap((a) => a.systemIds))] } }, select: { id: true, key: true, name: true, customerId: true } });
+export async function askedSystems(db: Db, asks: { id: string; customerId: string | null; systemIds: string[] }[]): Promise<Map<string, { id: string; key: string; name: string }[]>> {
+  const rows = await db.System.where((s) => s.id.in([...new Set(asks.flatMap((a) => a.systemIds))])).select("id", "key", "name", "customerId").all();
   const by = new Map(rows.map((s) => [s.id, s]));
   return new Map(
     asks.map((a) => [
@@ -75,20 +75,21 @@ export interface Rhythm {
 
 /** When these systems were tested last and should be again. `seen`: only engagements that whoever looks can open. */
 export async function rhythmOf(
-  prisma: PrismaClient,
+  db: Db,
   systems: { id: string; retestMonths: number | null }[],
-  org: Pick<OrgSettings, "retestMonths" | "retestRemindWeeks">,
-  { seen = {}, now = new Date() }: { seen?: Prisma.EngagementWhereInput; now?: Date } = {},
+  org: Pick<Row<"OrgSettings">, "retestMonths" | "retestRemindWeeks">,
+  { seen = everything, now = new Date() }: { seen?: Where<"Engagement">; now?: Date } = {},
 ): Promise<Map<string, Rhythm>> {
-  const systemId = { in: systems.map((s) => s.id) };
+  const ids = systems.map((s) => s.id);
+  const was: Where<"Engagement"> = (e) => and(e.status.in(["delivered", "closed"]), e.deliveredAt.isNotNull());
   const [delivered, open, asked] = await Promise.all([
-    prisma.engagementSystem.findMany({
-      where: { systemId, engagement: { AND: [seen, { status: { in: ["delivered", "closed"] }, deliveredAt: { not: null } }] } },
-      select: { systemId: true, engagement: { select: { id: true, code: true, deliveredAt: true } } },
-      orderBy: { engagement: { deliveredAt: "desc" } },
-    }),
-    prisma.engagementSystem.findMany({ where: { systemId, engagement: { status: { in: OPEN_ENGAGEMENTS } } }, select: { systemId: true } }),
-    prisma.testRequest.findMany({ where: { state: { in: OPEN_ASKS }, systemIds: { hasSome: systemId.in } }, select: { systemIds: true } }),
+    db.EngagementSystem.where((x) => and(x.systemId.in(ids), x.engagement.some(allOf(seen, was))))
+      .select("systemId")
+      .include("engagement", (e) => always(e.select("id", "code", "deliveredAt")))
+      .orderBy((x) => x.engagement.deliveredAt.desc())
+      .all(),
+    db.EngagementSystem.where((x) => and(x.systemId.in(ids), x.engagement.some((e) => e.status.in(OPEN_ENGAGEMENTS)))).select("systemId").all(),
+    db.TestRequest.where((r) => and(r.state.in(OPEN_ASKS), hasSome(r.systemIds, ids))).select("systemIds").all(),
   ]);
   const busy = new Set([...open.map((e) => e.systemId), ...asked.flatMap((a) => a.systemIds)]);
   return new Map(
@@ -112,32 +113,37 @@ const reminderKey = (systemId: string, engagementId: string) => `again:${systemI
  * and for whoever led the last test. When that person has left or can't plan
  * tests, those who plan all of them hear it instead.
  */
-export async function queueTestReminders(prisma: PrismaClient, now = new Date()): Promise<number> {
-  const org = await prisma.orgSettings.findUnique({ where: { id: "org" } });
+export async function queueTestReminders(db: Db, now = new Date()): Promise<number> {
+  const org = await db.OrgSettings.first({ id: "org" });
   if (!org?.emailEnabled || emailProblem(org)) return 0;
-  const systems = await prisma.system.findMany({
-    where: { archived: false, OR: [{ retestMonths: { gt: 0 } }, ...(org.retestMonths ? [{ retestMonths: null }] : [])], engagements: { some: { engagement: { deliveredAt: { not: null } } } } },
-    select: { id: true, retestMonths: true, customerId: true },
-  });
-  const rhythms = await rhythmOf(prisma, systems, org, { now });
+  const systems = await db.System.where((s) =>
+    and(
+      s.archived.eq(false),
+      or(s.retestMonths.gt(0), org.retestMonths ? s.retestMonths.isNull() : nothing()),
+      s.engagements.some((x) => x.engagement.some((e) => e.deliveredAt.isNotNull())),
+    ),
+  )
+    .select("id", "retestMonths", "customerId")
+    .all();
+  const rhythms = await rhythmOf(db, systems, org, { now });
   const due = systems.filter((s) => isTimeAgain(rhythms.get(s.id)));
   if (!due.length) return 0;
-  const told = await prisma.email.findMany({ where: { kind: "test_due", key: { not: null }, engagementId: { in: due.map((s) => rhythms.get(s.id)!.last!.id) } }, select: { key: true } });
+  const told = await db.Email.where((e) => and(e.kind.eq("test_due"), e.key.isNotNull(), e.engagementId.in(due.map((s) => rhythms.get(s.id)!.last!.id)))).select("key").all();
 
   let count = 0;
   for (const s of due) {
     const { last } = rhythms.get(s.id)!;
     const key = reminderKey(s.id, last!.id);
     if (told.some((e) => e.key!.startsWith(key))) continue;
-    const able = async (who: Prisma.UserWhereInput) => (await prisma.user.findMany({ where: { AND: [who, { isActive: true, kind: "human" }] }, select: personSelect })).filter((p) => canGetEmail(p, "test_due") && letIn(viewerOf(p), s.customerId));
-    const planners = async (who: Prisma.UserWhereInput) => (await able(who)).filter((p) => decidesAsks(viewerOf(p)));
-    let owners = await able({ OR: [{ ownedSystems: { some: { systemId: s.id, role: "owner" } } }, { groups: { some: { group: { systems: { some: { systemId: s.id, role: "owner" } } } } } }] });
+    const able = async (who: Where<"User">) => (await db.User.where(who).where({ isActive: true, kind: "human" }).with(reader).all()).filter((p) => canGetEmail(p, "test_due") && letIn(viewerOf(p), s.customerId));
+    const planners = async (who: Where<"User">) => (await able(who)).filter((p) => decidesAsks(viewerOf(p)));
+    let owners = await able((u) => or(u.ownedSystems.some({ systemId: s.id, role: "owner" }), u.groups.some((m) => m.group.some((g) => g.systems.some({ systemId: s.id, role: "owner" })))));
     if (!owners.length && s.customerId) owners = await able(contactsAt(s.customerId));
-    let leads = await planners({ memberships: { some: { engagementId: last!.id, role: "lead" } } });
+    let leads = await planners((u) => u.memberships.some({ engagementId: last!.id, role: "lead" }));
     if (!leads.length) leads = await planners(MANAGERS);
     const people = new Map([...owners, ...leads].filter((p) => !p.emailOff.includes("test_due")).map((p) => [p.id, p]));
     const rows = [...people.keys()].map((userId) => ({ userId, kind: "test_due", engagementId: last!.id, data: { system: s.id }, key: key + userId }));
-    if (rows.length) count += (await prisma.email.createMany({ data: rows, skipDuplicates: true })).count;
+    count += await addAll(db, "Email", rows, { skip: true });
   }
   return count;
 }

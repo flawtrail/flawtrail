@@ -1,6 +1,6 @@
 import type { APIRequestContext, Page } from "@playwright/test";
 import { drawAgain } from "@flawtrail/core";
-import { prisma } from "@flawtrail/db";
+import { db, closeDb, count, there } from "@flawtrail/db";
 import { expect, test } from "./fixtures";
 import { apiAs } from "./helpers";
 import { upload } from "./picture-helpers";
@@ -8,7 +8,7 @@ import { upload } from "./picture-helpers";
 // A finding shows light copies of large screenshots, and opens the originals. The worker
 // draws the copies, so these wait for it. Then what drawing a picture again does to it.
 
-test.afterAll(() => prisma.$disconnect());
+test.afterAll(() => closeDb());
 
 /** Something like a screenshot: lines of text, and a window with a picture in it that takes most of the file. */
 async function screenshot(page: Page, width: number, height: number): Promise<Buffer> {
@@ -58,7 +58,7 @@ test("a finding shows the light copy of a large screenshot and opens the origina
     });
     expect(f.ok(), await f.text()).toBe(true);
     const { id: finding } = (await f.json()) as { id: string };
-    await prisma.finding.update({ where: { id: finding }, data: { state: "ready", releasedAt: new Date() } });
+    there(await db.Finding.where({ id: finding }).updateFirst({ state: "ready", releasedAt: new Date() }));
 
     // Until there is one, it is the original, and a browser asks again next time.
     const first = await light(admin!, shown);
@@ -103,14 +103,14 @@ test("a finding shows the light copy of a large screenshot and opens the origina
     await width(large).toBe(2560);
 
     // It goes with the original.
-    const { path } = await prisma.asset.findUniqueOrThrow({ where: { id: internal } });
-    expect(await prisma.lightCopy.count({ where: { path } })).toBe(1);
+    const { path } = there(await db.Asset.first({ id: internal }));
+    expect(await count(db.LightCopy.where({ path }))).toBe(1);
     const { evidence } = (await (await admin!.get(`/api/findings/${finding}`)).json()) as { evidence: { id: string; assetId: string }[] };
     expect((await admin!.delete(`/api/evidence/${evidence.find((e) => e.assetId === internal)!.id}`)).ok()).toBe(true);
     expect((await light(admin!, internal)).status()).toBe(404);
-    expect(await prisma.lightCopy.count({ where: { path } })).toBe(0);
+    expect(await count(db.LightCopy.where({ path }))).toBe(0);
   } finally {
-    await prisma.engagement.deleteMany({ where: { id: engagement } });
+    await db.Engagement.where({ id: engagement }).deleteAndCount();
     await Promise.all([admin!, owner!, consultant!, signedOut].map((a) => a.dispose()));
   }
 });

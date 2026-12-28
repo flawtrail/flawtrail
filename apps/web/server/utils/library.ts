@@ -3,6 +3,7 @@ import { normalizeDocument } from "@flawtrail/editor/collab";
 import { compileCustomTemplate, sanitizeComponentCss } from "@flawtrail/renderer/custom";
 import { z } from "zod";
 import type { H3Event } from "h3";
+import { always, everything, sql } from "@flawtrail/db";
 
 /**
  * Where each component is used: report sections, delivered report versions,
@@ -10,7 +11,7 @@ import type { H3Event } from "h3";
  */
 export async function componentUsage(names: string[]): Promise<Record<string, number>> {
   if (!names.length) return {};
-  const rows = await prisma.$queryRaw<{ name: string; n: bigint }[]>`
+  const rows = await db.rows(sql`
     WITH c AS (SELECT name, ('%"name": "' || name || '"%') AS pat FROM unnest(${names}::text[]) AS t(name))
     SELECT c.name,
       (SELECT COUNT(*) FROM "ReportSection" s WHERE s.content::text LIKE c.pat)
@@ -18,14 +19,14 @@ export async function componentUsage(names: string[]): Promise<Record<string, nu
       + (SELECT COUNT(*) FROM "Finding" f WHERE concat_ws(' ', f.description::text, f.impact::text, f.steps::text, f.recommendation::text) LIKE c.pat)
       + (SELECT COUNT(*) FROM "FindingTemplate" t WHERE concat_ws(' ', t.description::text, t.impact::text, t.steps::text, t.recommendation::text) LIKE c.pat)
       AS n
-    FROM c`;
+    FROM c`, { name: "text", n: "bigint" });
   return Object.fromEntries(rows.map((r) => [r.name, Number(r.n)]));
 }
 
 /** Names of the installed plugins these components come from. What a removed plugin left behind is the organisation's own. */
 export async function pluginNames(rows: { pluginId: string | null }[]): Promise<Map<string, string>> {
   const ids = [...new Set(rows.flatMap((r) => r.pluginId ?? []))];
-  const plugins = ids.length ? await prisma.plugin.findMany({ where: { id: { in: ids } }, select: { id: true, account: { select: { name: true } } } }) : [];
+  const plugins = ids.length ? await db.Plugin.where((p) => p.id.in(ids)).select("id").include("account", (u) => always(u.select("name"))).all() : [];
   return new Map(plugins.map((p) => [p.id, p.account.name]));
 }
 
@@ -47,9 +48,9 @@ export async function validComponent(input: unknown, selfId: string | null) {
   }
   const c = r.data;
   if ((BUILTIN_COMPONENT_NAMES as readonly string[]).includes(c.name)) throw createError({ statusCode: 409, statusMessage: `"${c.name}" is a built-in component. Choose another name.` });
-  const clash = await prisma.componentDefinition.findUnique({ where: { name: c.name } });
+  const clash = await db.ComponentDefinition.first({ name: c.name });
   if (clash && clash.id !== selfId) throw createError({ statusCode: 409, statusMessage: `A component called "${c.name}" already exists.` });
-  const others = await prisma.componentDefinition.findMany({ where: selfId ? { NOT: { id: selfId } } : {}, select: { name: true } });
+  const others = await db.ComponentDefinition.where(selfId ? (c) => c.id.neq(selfId) : everything).select("name").all();
   const compiled = compileCustomTemplate(c.template, { componentNames: [...BUILTIN_COMPONENT_NAMES, ...others.map((o) => o.name)] });
   if (!compiled.ok) {
     const e = compiled.errors[0]!;

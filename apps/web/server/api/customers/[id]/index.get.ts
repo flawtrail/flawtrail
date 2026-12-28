@@ -1,18 +1,25 @@
+import { always, yesFirst } from "@flawtrail/db";
+
 // One customer: who works there and who works for them. Their systems and
 // engagements come from those lists, filtered.
 export default defineEventHandler(async (event) => {
   const user = await requireUser(event);
   const c = user.outside
     ? null
-    : await prisma.customer.findFirst({
-        where: { AND: [{ id: param(event) }, customerScope(user)] },
-        include: {
-          theme: { select: { id: true, name: true } },
-          people: { orderBy: [{ isActive: "desc" }, { name: "asc" }], select: { id: true, name: true, title: true, email: true, isActive: true, lastSeenAt: true, role: { select: { name: true } } } },
-          staff: { where: { user: { isActive: true, customerId: null, someCustomers: true } }, orderBy: { user: { name: "asc" } }, select: { user: { select: { id: true, name: true, title: true, role: { select: { name: true } } } } } },
-          _count: { select: { systems: true, engagements: true, people: true } },
-        },
-      });
+    : await db.Customer.where({ id: param(event) })
+        .where(customerScope(user))
+        .include("theme", (t) => t.select("id", "name"))
+        .include("people", (u) => u.orderBy([yesFirst((u) => u.isActive), (u) => u.name.asc()]).select("id", "name", "title", "email", "isActive", "lastSeenAt").include("role", (r) => always(r.select("name"))))
+        .include("staff", (s) =>
+          s
+            .where((s) => s.user.some({ isActive: true, customerId: null, someCustomers: true }))
+            .orderBy((s) => s.user.name.asc())
+            .select("userId")
+            .include("user", (u) => always(u.select("id", "name", "title").include("role", (r) => always(r.select("name"))))),
+        )
+        .include("systems", (s) => s.count())
+        .include("engagements", (e) => e.count())
+        .first();
   if (!c) notFound("That customer");
   const org = await orgSettings();
   const manages = mayManageCustomers(user);
@@ -34,6 +41,6 @@ export default defineEventHandler(async (event) => {
     people: c.people.map(({ lastSeenAt, email, role, ...p }) => ({ ...p, role: role.name, email: plans ? email : "", lastSeenAt: plans ? (lastSeenAt?.toISOString() ?? null) : null })),
     /** Colleagues who work for some customers only, this one among them. */
     staff: c.staff.map(({ user: { role, ...p } }) => ({ ...p, role: role.name })),
-    access: { canManage: manages, canPlan: can(user, "engagements.manage"), canAddSystems: can(user, "systems.manage"), canManagePeople: can(user, "users.manage"), canDelete: manages && !c._count.systems && !c._count.engagements && !c._count.people },
+    access: { canManage: manages, canPlan: can(user, "engagements.manage"), canAddSystems: can(user, "systems.manage"), canManagePeople: can(user, "users.manage"), canDelete: manages && !c.systems && !c.engagements && !c.people.length },
   };
 });

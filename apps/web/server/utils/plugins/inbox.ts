@@ -1,6 +1,6 @@
 import { scoreCvss } from "@flawtrail/core";
 import { issueFingerprint, issuesToImport } from "@flawtrail/core/imports";
-import type { Finding, Prisma } from "@flawtrail/db";
+import { addAll, and, type CollectionRowOf, count, each, isTaken, json, type New, type Row, there } from "@flawtrail/db";
 import type { evidenceInput, inboxInput } from "@flawtrail/plugin-kit";
 import { CallError, type RunBytes } from "@flawtrail/plugin-kit/bytes";
 import type { z } from "zod";
@@ -34,17 +34,17 @@ interface Refused {
   name: string;
   why: string;
 }
-type Row = Omit<Prisma.InboxEvidenceCreateManyItemInput, "order">;
+type Proven = Omit<New<"InboxEvidence">, "order" | "itemId" | "item">;
 
 /** Throws when a file isn't one of the plugin's, before any is stored. */
 const checkFiles = (evidence: Proof, held: RunBytes) => {
   for (const e of evidence) if (e.file) held.get(e.file);
 };
-const clearFiles = (rows: Row[]) => clearEvidenceFiles(rows.map((r) => r.assetId ?? null));
+const clearFiles = (rows: Proven[]) => clearEvidenceFiles(rows.map((r) => r.assetId ?? null));
 
 /** Evidence in the order it was given, with its files stored. A file that can't be kept is told back to the plugin, and the rest goes on. */
-async function rowsOf(plugin: ActivePlugin, evidence: Proof, held: RunBytes): Promise<{ rows: Row[]; refused: Refused[] }> {
-  const rows: Row[] = [];
+async function rowsOf(plugin: ActivePlugin, evidence: Proof, held: RunBytes): Promise<{ rows: Proven[]; refused: Refused[] }> {
+  const rows: Proven[] = [];
   const refused: Refused[] = [];
   checkFiles(evidence, held);
   for (const e of evidence) {
@@ -69,7 +69,7 @@ async function rowsOf(plugin: ActivePlugin, evidence: Proof, held: RunBytes): Pr
   return { rows, refused };
 }
 const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
-const written = ({ caption: said, request = "", response = "", text = "" }: Proof[number]): Row[] => {
+const written = ({ caption: said, request = "", response = "", text = "" }: Proof[number]): Proven[] => {
   const caption = oneLine(said);
   return [...(request || response ? [{ kind: "http", caption, request: clip(request), response: clip(response) }] : []), ...(text ? [{ kind: "text", caption, body: clip(text) }] : [])];
 };
@@ -81,9 +81,9 @@ export async function reportFromPlugin(plugin: ActivePlugin, reports: Report[], 
   for (const r of reports) checkFiles(r.evidence, held);
   const reporterId = plugin.accountId;
   const byMark = new Map(reports.map((r) => [markOf(plugin.id, r), r]));
-  const before = await prisma.inboxItem.findMany({ where: { reporterId, fingerprint: { in: [...byMark.keys()] } }, select: { fingerprint: true } });
+  const before = await db.InboxItem.where((i) => and(i.reporterId.eq(reporterId), i.fingerprint.in([...byMark.keys()]))).select("fingerprint").all();
   for (const { fingerprint } of before) byMark.delete(fingerprint!);
-  const waiting = byMark.size ? await prisma.inboxItem.count({ where: { reporterId, state: "waiting" } }) : 0;
+  const waiting = byMark.size ? await count(db.InboxItem.where({ reporterId, state: "waiting" })) : 0;
   if (waiting + byMark.size > INBOX_WAITING_MAX) return { added: 0, known: 0, room: false, refused: [] };
 
   let added = 0;
@@ -93,11 +93,11 @@ export async function reportFromPlugin(plugin: ActivePlugin, reports: Report[], 
     refused.push(...evidence.refused.map((f) => ({ ...f, ...issueOf(fingerprint) })));
     let item: Added;
     try {
-      item = await prisma.inboxItem.create({ data: { ...itemOf(plugin.id, report), source: "plugin", fingerprint, reporterId, evidence: { createMany: { data: inOrder(evidence.rows, 0) } } }, select: { id: true, title: true, severity: true } });
+      item = await db.InboxItem.select("id", "title", "severity").create({ ...itemOf(plugin.id, report), source: "plugin", fingerprint, reporterId, evidence: each(inOrder(evidence.rows, 0)) });
     } catch (e) {
       await clearFiles(evidence.rows);
       // Another run of the plugin was a moment faster.
-      if ((e as { code?: string }).code === "P2002") continue;
+      if (isTaken(e)) continue;
       throw e;
     }
     added++;
@@ -108,19 +108,19 @@ export async function reportFromPlugin(plugin: ActivePlugin, reports: Report[], 
 
 /** Of one report, everything that came with it and later. */
 const EVIDENCE_MAX = 200;
-type InFinding = Pick<Finding, "id" | "engagementId" | "systemId" | "number" | "title">;
+type InFinding = Pick<Row<"Finding">, "id" | "engagementId" | "systemId" | "number" | "title">;
 /**
  * More evidence for a report. On the finding it became, when `mayChange` that,
  * it is for the team only: nobody has looked at it yet, and it can be about
  * something that doesn't belong in a report. Null when there is no such report.
  */
 export async function attachFromPlugin(plugin: ActivePlugin, which: { rule: string; group?: string }, evidence: Proof, held: RunBytes, mayChange: (findingId: string) => Promise<boolean>): Promise<{ finding: InFinding | null; kinds: string[]; refused: Refused[] } | null> {
-  const mine = { reporterId_fingerprint: { reporterId: plugin.accountId, fingerprint: markOf(plugin.id, which) } };
-  const state = { id: true, findingId: true, _count: { select: { evidence: true } }, finding: { select: { _count: { select: { evidence: { where: { createdById: plugin.accountId } } } } } } } satisfies Prisma.InboxItemSelect;
-  const assertRoom = (item: Prisma.InboxItemGetPayload<{ select: typeof state }>) => {
-    if (item._count.evidence + (item.finding?._count.evidence ?? 0) + evidence.length > EVIDENCE_MAX) throw new CallError("limit", `A report can have ${EVIDENCE_MAX} pieces of evidence.`);
+  const mine = { reporterId: plugin.accountId, fingerprint: markOf(plugin.id, which) };
+  const state = db.InboxItem.fragment((i) => i.select("id", "findingId").include("evidence", (e) => e.count()).include("finding", (f) => f.select("id").include("evidence", (e) => e.where({ createdById: plugin.accountId }).count())));
+  const assertRoom = (item: CollectionRowOf<ReturnType<typeof state>>) => {
+    if (item.evidence + (item.finding?.evidence ?? 0) + evidence.length > EVIDENCE_MAX) throw new CallError("limit", `A report can have ${EVIDENCE_MAX} pieces of evidence.`);
   };
-  const before = await prisma.inboxItem.findUnique({ where: mine, select: state });
+  const before = await db.InboxItem.where(mine).with(state).first();
   if (!before) return null;
   assertRoom(before);
   // Asked before anything is locked, because the answer takes a connection of its own.
@@ -130,17 +130,17 @@ export async function attachFromPlugin(plugin: ActivePlugin, which: { rule: stri
   const kinds = rows.map((r) => r.kind);
   try {
     for (;;) {
-      const done = await prisma.$transaction(async (tx) => {
+      const done = await db.transaction(async (tx) => {
         // Whoever accepts it at this moment goes first.
-        const item = await tx.inboxItem.update({ where: { id: before.id }, data: { updatedAt: new Date() }, select: state });
+        const item = there(await tx.InboxItem.with(state).where({ id: before.id }).updateFirst({ updatedAt: new Date() }));
         if (item.findingId !== findingId) return { became: item.findingId };
         assertRoom(item);
         if (!findingId || !onFinding) {
-          await tx.inboxEvidence.createMany({ data: inOrder(rows, item._count.evidence).map((r) => ({ ...r, itemId: before.id })) });
+          await addAll(tx, "InboxEvidence", inOrder(rows, item.evidence).map((r) => ({ ...r, itemId: before.id })));
           return { finding: null };
         }
-        const { _count: has, ...finding } = await tx.finding.update({ where: { id: findingId }, data: { lastEditedAt: new Date(), lastEditedById: plugin.accountId }, select: { id: true, engagementId: true, systemId: true, number: true, title: true, _count: { select: { evidence: true } } } });
-        await tx.evidence.createMany({ data: inOrder(rows, has.evidence + 1).map((r) => ({ ...r, findingId: finding.id, internal: true, createdById: plugin.accountId })) });
+        const { evidence: has, ...finding } = there(await tx.Finding.where({ id: findingId }).select("id", "engagementId", "systemId", "number", "title").include("evidence", (e) => e.count()).updateFirst({ lastEditedAt: new Date(), lastEditedById: plugin.accountId }));
+        await addAll(tx, "Evidence", inOrder(rows, has + 1).map((r) => ({ ...r, findingId: finding.id, internal: true, createdById: plugin.accountId })));
         return { finding };
       });
       if (done.finding !== undefined) return { finding: done.finding, kinds, refused };
@@ -155,15 +155,15 @@ export async function attachFromPlugin(plugin: ActivePlugin, which: { rule: stri
 
 /** Null when there is no such report. */
 export async function dismissFromPlugin(plugin: ActivePlugin, which: { rule: string; group?: string }, decidedById: string, reason: string): Promise<{ id: string; title: string; dismissed: boolean } | null> {
-  const item = await prisma.inboxItem.findUnique({ where: { reporterId_fingerprint: { reporterId: plugin.accountId, fingerprint: markOf(plugin.id, which) } }, select: { id: true, title: true } });
+  const item = await db.InboxItem.where({ reporterId: plugin.accountId, fingerprint: markOf(plugin.id, which) }).select("id", "title").first();
   if (!item) return null;
-  const { count } = await prisma.inboxItem.updateMany({ where: { id: item.id, state: "waiting" }, data: { state: "dismissed", decidedById, decidedAt: new Date(), reason } });
+  const count = await db.InboxItem.where({ id: item.id, state: "waiting" }).updateAndCount({ state: "dismissed", decidedById, decidedAt: new Date(), reason });
   return { ...item, dismissed: count > 0 };
 }
 
 function itemOf(pluginId: string, report: Report) {
   const issue = issuesToImport(pluginId, [{ ...report, evidence: [] }]).issues[0]!;
-  const doc = (v: typeof issue.description) => (importedNarrative(v) ?? undefined) as Prisma.InputJsonValue | undefined;
+  const doc = (v: typeof issue.description) => json(importedNarrative(v) ?? undefined);
   const cvss = issue.cvssVector ? scoreCvss(issue.cvssVector) : null;
   return {
     title: issue.title,

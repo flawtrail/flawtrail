@@ -6,7 +6,7 @@ const body = z.object({ version: z.number().int().min(1) });
 export default defineEventHandler(async (event) => {
   const { section, user } = await requireSection(event, "write");
   const { version } = await readValid(event, body);
-  const { count } = await readSections(prisma, { id: section.id }, version);
-  if (count) await recordActivity(event, { actor: user, action: "read_section", entityType: "engagement", entityId: section.engagementId, engagementId: section.engagementId, metadata: { section: section.title } });
+  const read = await readSections(db, (s) => s.id.eq(section.id), version);
+  if (read) await recordActivity(event, { actor: user, action: "read_section", entityType: "engagement", entityId: section.engagementId, engagementId: section.engagementId, metadata: { section: section.title } });
   return { ok: true };
 });

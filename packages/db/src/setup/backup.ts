@@ -1,7 +1,8 @@
 // `pnpm backup`, `backup:list`, `backup:check` and `backup:restore`: for whoever
 // runs the server. The nightly ones are made by the worker, in the same way.
 import { fileSize } from "@flawtrail/core";
-import { getPrisma } from "../client";
+import { all } from "@prisma/orm-postgres/orm-client";
+import { db } from "../client";
 import { commandLine } from "../command";
 import { backupSettings, listBackups, madeAt, pathOf, type BackupSettings, type Found, type Shelf } from "../backup/place";
 import { backupWords } from "../backup/error";
@@ -53,7 +54,7 @@ function describe(c: Contents): string {
 async function make() {
   const s = settings();
   const made = await makeBackup(s);
-  await getPrisma().backup.create({ data: { status: "done", path: made.path, bytes: made.bytes, files: made.files, newFiles: made.newFiles, missing: made.missing, error: made.error, finishedAt: new Date() } });
+  await db.Backup.create({ status: "done", path: made.path, bytes: BigInt(made.bytes), files: made.files, newFiles: made.newFiles, missing: made.missing, error: made.error, finishedAt: new Date() });
   console.log(`Made ${made.path} in ${s.place.label}: ${fileSize(made.bytes)}, and ${count(made.newFiles, "new uploaded file")}.`);
   if (made.missing) console.log(`${count(made.missing, "upload")} couldn't be read, so ${made.missing === 1 ? "it isn't" : "they aren't"} in it.`);
   if (made.error) console.log(made.error);
@@ -106,14 +107,13 @@ async function restore(wanted: string | undefined, options: Set<string>) {
   await restoreDatabase(s.place, path, contents);
   console.log("The database is back.");
   await migrate();
-  const prisma = getPrisma();
   // Before anything else can go wrong. These were sent then, or are about something that is long over.
-  await prisma.email.updateMany({ where: { status: { in: ["queued", "sending"] } }, data: { status: "skipped" } });
-  await prisma.activityEvent.create({ data: { action: "restored_backup", entityType: "backup", entityId: found.name, metadata: { name: found.name, madeAt: contents.madeAt } } });
+  await db.Email.where((m) => m.status.in(["queued", "sending"])).updateAndCount({ status: "skipped" });
+  await db.ActivityEvent.create({ action: "restored_backup", entityType: "backup", entityId: found.name, metadata: { name: found.name, madeAt: contents.madeAt } });
   if (options.has("--trial")) {
-    await prisma.orgSettings.updateMany({ data: { emailEnabled: false } });
-    await prisma.webhook.updateMany({ data: { enabled: false } });
-    await prisma.plugin.updateMany({ data: { enabled: false } });
+    await db.OrgSettings.where({ id: "org" }).updateFirst({ emailEnabled: false });
+    await db.Webhook.where(all()).updateAndCount({ enabled: false });
+    await db.Plugin.where(all()).updateAndCount({ enabled: false });
     console.log("Email, webhooks and plugins are turned off, so this copy doesn't write to people or other systems.");
   }
   const files = await restoreUploads(s.place, contents, undefined, progress("uploaded file")).catch((e) => {
@@ -133,7 +133,7 @@ const [command, ...args] = process.argv.slice(2);
 const options = new Set(args.filter((a) => a.startsWith("--")));
 const name = args.find((a) => !a.startsWith("--"));
 
-await run(getPrisma(), async () => {
+await run(async () => {
   const known = command === "restore" ? ["--replace", "--without-copy", "--trial"] : [];
   const unknown = [...options].find((o) => !known.includes(o));
   if (unknown) throw new SetupError(`There is no option ${unknown}.${known.length ? ` There are: ${known.join(", ")}.` : ""}`);

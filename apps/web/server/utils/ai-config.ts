@@ -1,16 +1,16 @@
-import type { OrgSettings } from "@flawtrail/db";
+import type { Row } from "@flawtrail/db";
 
 /** The settings of an assistant that is switched on and set up. */
-export async function requireAi(): Promise<OrgSettings> {
-  const org = await prisma.orgSettings.findUnique({ where: { id: "org" } });
+export async function requireAi(): Promise<Row<"OrgSettings">> {
+  const org = await db.OrgSettings.first({ id: "org" });
   if (!org?.aiEnabled || !aiConfigured(org)) throw createError({ statusCode: 409, statusMessage: "The AI assistant isn't set up. An administrator can turn it on in Settings." });
   return org;
 }
 
 /** Whether AI is turned off for an engagement, or for all with its classification. */
-export const aiTurnedOff = (org: Pick<OrgSettings, "aiBlockedLabels">, e: { aiExcluded: boolean; label: string }): boolean => e.aiExcluded || (!!e.label && org.aiBlockedLabels.includes(e.label));
+export const aiTurnedOff = (org: Pick<Row<"OrgSettings">, "aiBlockedLabels">, e: { aiExcluded: boolean; label: string }): boolean => e.aiExcluded || (!!e.label && org.aiBlockedLabels.includes(e.label));
 
-export function assertAiMayRead(org: Pick<OrgSettings, "aiBlockedLabels">, engagement: { aiExcluded: boolean; label: string }): void {
+export function assertAiMayRead(org: Pick<Row<"OrgSettings">, "aiBlockedLabels">, engagement: { aiExcluded: boolean; label: string }): void {
   if (engagement.aiExcluded) throw createError({ statusCode: 403, statusMessage: "AI is turned off for this engagement." });
   if (engagement.label && org.aiBlockedLabels.includes(engagement.label)) throw createError({ statusCode: 403, statusMessage: `AI is turned off for everything classified ${engagement.label.replace(/-/g, " ")}.` });
 }
@@ -21,7 +21,7 @@ const IN_ENVIRONMENT = {
   azure: { key: "AZURE_OPENAI_API_KEY", address: "AZURE_OPENAI_ENDPOINT" },
 } as const;
 
-type Service = Pick<OrgSettings, "aiProvider" | "aiApiKey" | "aiBaseUrl" | "aiAzureDeployment">;
+type Service = Pick<Row<"OrgSettings">, "aiProvider" | "aiApiKey" | "aiBaseUrl" | "aiAzureDeployment">;
 
 /**
  * Where the assistant is, and the key from the environment if it is for there.

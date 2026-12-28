@@ -1,5 +1,5 @@
 import { NARRATIVE_KEYS, OPEN_ENGAGEMENTS, emptyFields, findingRef, findingTodos, isAway, severityFromScore, type DocNode, type FindingField, type NarrativeField, type Severity, type TokenRight } from "@flawtrail/core";
-import { findingFieldsFor, publicOrigin, todoWordsNow, type Engagement, type Finding, type FindingTemplate, type Prisma } from "@flawtrail/db";
+import { findingFieldsFor, publicOrigin, todoWordsNow, addAll, always, and, count, each, everything, isTaken, json, type New, or, type Row, same, sql, there, type Where } from "@flawtrail/db";
 import { normalizeDocument } from "@flawtrail/editor/collab";
 import type { ActivityInput } from "./activity";
 import type { EngagementAccess } from "./access";
@@ -62,7 +62,7 @@ function input<T>(fn: () => T): T {
 
 /** The engagement as this agent sees it; 404 when it can't. `right`: what it is about to do there. `what`: what was asked for, when that is something in it. */
 export async function agentEngagement(agent: SessionUser, id: string, right?: TokenRight, what = "That engagement"): Promise<EngagementAccess> {
-  const e = await prisma.engagement.findUnique({ where: { id } });
+  const e = await db.Engagement.first({ id });
   const access = e ? await engagementAccessFor(agent, e) : null;
   if (!e || !access || access.view !== "full") return notFound(what);
   if (isAway(e.lock)) lockedAway(e);
@@ -76,11 +76,11 @@ export async function agentEngagement(agent: SessionUser, id: string, right?: To
 
 /** An agent or app that was let in everywhere is on the team from the first thing it does there, so that the others see who works with them. */
 async function joinTeam(agent: SessionUser, engagementId: string) {
-  const { count } = await prisma.engagementMember.createMany({ data: { engagementId, userId: agent.id, role: "agent" }, skipDuplicates: true });
+  const count = await addAll(db, "EngagementMember", [{ engagementId, userId: agent.id, role: "agent" }], { skip: true });
   if (count) await recordActivity(null, { actor: agent, action: "updated_team", entityType: "engagement", entityId: engagementId, engagementId, metadata: { added: [agent.name] } });
 }
 
-export async function assertAgentCanWrite(agent: SessionUser, access: EngagementAccess, e: Engagement) {
+export async function assertAgentCanWrite(agent: SessionUser, access: EngagementAccess, e: Row<"Engagement">) {
   if (!access.role) agentError(403, "Only members of the engagement can submit work to it.");
   if (e.lock) agentError(409, lockWords(e.lock)!);
   if (!takesWork(agent, e.status)) agentError(409, `This engagement is ${e.status}: it no longer takes new work.`);
@@ -92,27 +92,14 @@ export async function assertAgentCanWrite(agent: SessionUser, access: Engagement
 // Reads
 
 export async function listEngagementsFor(agent: SessionUser, includeClosed = false) {
-  const where: Prisma.EngagementWhereInput = {
-    ...fullScope(agent),
-    ...(includeClosed ? {} : { status: { in: [...OPEN_STATUSES] } }),
-  };
-  const rows = await prisma.engagement.findMany({
-    where,
-    orderBy: [{ startDate: "desc" }, { createdAt: "desc" }],
-    take: 200,
-    select: {
-      id: true,
-      code: true,
-      title: true,
-      type: true,
-      status: true,
-      lock: true,
-      startDate: true,
-      endDate: true,
-      members: { where: { userId: agent.id }, select: { role: true } },
-      systems: { select: { system: { select: { key: true, name: true } } } },
-    },
-  });
+  const where: Where<"Engagement"> = (e) => and(fullScope(agent)(e), (includeClosed ? everything() : e.status.in([...OPEN_STATUSES])));
+  const rows = await db.Engagement.where(where)
+    .orderBy([(e) => e.startDate.desc(), (e) => e.createdAt.desc()])
+    .limit(200)
+    .select("id", "code", "title", "type", "status", "lock", "startDate", "endDate")
+    .include("members", (e) => e.where({ userId: agent.id }).select("role"))
+    .include("systems", (e) => e.select("systemId").include("system", (s) => always(s.select("key", "name"))))
+    .all();
   return rows.map((e) => ({
     id: e.id,
     code: e.code,
@@ -131,25 +118,22 @@ export async function listEngagementsFor(agent: SessionUser, includeClosed = fal
 
 export async function engagementBrief(agent: SessionUser, id: string) {
   const access = await agentEngagement(agent, id);
-  const e = await prisma.engagement.findUniqueOrThrow({
-    where: { id },
-    include: {
-      vendor: { select: { name: true } },
-      scope: { orderBy: [{ order: "asc" }, { createdAt: "asc" }], include: { system: { select: { key: true } } } },
-      systems: { include: { system: { select: { id: true, key: true, name: true, kind: true, url: true, environment: true, criticality: true } } } },
-      members: { include: { user: { select: { name: true, kind: true } } } },
-    },
-  });
+  const e = there(await db.Engagement.where({ id })
+    .include("vendor", (v) => v.select("name"))
+    .include("scope", (s) => s.orderBy([(sc) => sc.order.asc(), (sc) => sc.createdAt.asc()]).include("system", (sy) => sy.select("key")))
+    .include("systems", (e) => e.include("system", (s) => always(s.select("id", "key", "name", "kind", "url", "environment", "criticality"))))
+    .include("members", (e) => e.include("user", (u) => always(u.select("name", "kind"))))
+    .first());
   const [leads, templates, findings, more] = await Promise.all([
     openLeads(id),
-    prisma.findingTemplate.findMany({ where: { archived: false }, orderBy: [{ category: "asc" }, { title: "asc" }], select: { id: true, title: true, category: true, severity: true, cwe: true } }),
-    prisma.finding.findMany({
-      where: { engagementId: id, state: { not: "dismissed" } },
-      orderBy: [{ number: "asc" }, { createdAt: "asc" }],
-      take: 500,
-      select: { id: true, number: true, title: true, severity: true, state: true, source: true, fingerprint: true, affected: true, system: { select: { key: true } } },
-    }),
-    findingFieldsFor(prisma, e),
+    db.FindingTemplate.where({ archived: false }).orderBy([(f) => f.category.asc(), (f) => f.title.asc()]).select("id", "title", "category", "severity", "cwe").all(),
+    db.Finding.where((f) => and(f.engagementId.eq(id), f.state.neq("dismissed")))
+      .orderBy([(f) => f.number.asc(), (f) => f.createdAt.asc()])
+      .limit(500)
+      .select("id", "number", "title", "severity", "state", "source", "fingerprint", "affected")
+      .include("system", (s) => s.select("key"))
+      .all(),
+    findingFieldsFor(db, e),
   ]);
   const scope = (inScope: boolean) => e.scope.filter((s) => s.inScope === inScope).map((s) => ({ kind: s.kind, value: s.value, notes: s.notes, system: s.system?.key ?? null }));
   return {
@@ -186,12 +170,12 @@ export async function engagementBrief(agent: SessionUser, id: string) {
 
 export async function agentListFindings(agent: SessionUser, engagementId: string, state?: string) {
   await agentEngagement(agent, engagementId);
-  const rows = await prisma.finding.findMany({
-    where: { engagementId, ...(state ? { state } : {}) },
-    orderBy: [{ number: "asc" }, { createdAt: "asc" }],
-    take: 1000,
-    select: findingListSelect,
-  });
+  const rows = await db.Finding.where((f) => and(f.engagementId.eq(engagementId), state ? f.state.eq(state) : everything()))
+    .orderBy([(f) => f.number.asc(), (f) => f.createdAt.asc()])
+    .limit(1000)
+    .with(findingListSelect)
+    .all()
+    .then(withNames);
   const may = await standingsIn(agent, engagementId, rows.map((f) => f.id));
   return rows.map((f) => ({ ...findingListItem(f, "full"), ...may.get(f.id) }));
 }
@@ -199,19 +183,16 @@ export async function agentListFindings(agent: SessionUser, engagementId: string
 /** One finding as a tool works with it: its text as Markdown, its evidence by name, and what was said about it. */
 export async function agentReadFinding(agent: SessionUser, id: string) {
   await collabRooms.flush(`finding:${id}`);
-  const f = await prisma.finding.findUnique({
-    where: { id },
-    include: {
-      system: { select: { key: true, name: true } },
-      createdBy: { select: { name: true, kind: true } },
-      evidence: { orderBy: [{ order: "asc" }, { createdAt: "asc" }], select: { id: true, kind: true, caption: true, internal: true, createdAt: true, createdById: true, tokenId: true, asset: { select: { originalName: true, size: true } } } },
-      threads: { select: { visibility: true, resolved: true, quote: true, comments: { select: { id: true, body: true, from: true, createdAt: true, author: { select: { name: true, kind: true } } } } } },
-    },
-  });
+  const f = await db.Finding.where({ id })
+    .include("system", (s) => s.select("key", "name"))
+    .include("createdBy", (u) => u.select("name", "kind"))
+    .include("evidence", (e) => e.orderBy([(ev) => ev.order.asc(), (ev) => ev.createdAt.asc()]).select("id", "kind", "caption", "internal", "createdAt", "createdById", "tokenId").include("asset", (a) => a.select("originalName", "size")))
+    .include("threads", (c) => c.select("visibility", "resolved", "quote").include("comments", (co) => co.select("id", "body", "from", "createdAt").include("author", (u) => always(u.select("name", "kind")))))
+    .first();
   if (!f) return notFound("That finding");
   await agentEngagement(agent, f.engagementId, undefined, "That finding");
   const may = (await standingsIn(agent, f.engagementId, [f.id])).get(f.id)!;
-  const words = await todoWordsNow(prisma);
+  const words = await todoWordsNow(db);
   const comments = f.threads.flatMap((t) => t.comments.map((c) => ({ ...c, thread: t }))).sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
   return {
     id: f.id,
@@ -273,13 +254,12 @@ export async function agentCreateEngagement(agent: SessionUser, body: AgentNewEn
 /** The customer somebody means. As in the app, whoever tests for customers has to say which. */
 async function customerCalled(person: SessionUser, called: string | undefined): Promise<string | null> {
   if (called?.toLowerCase() === OWN) return null;
-  const theirs: Prisma.CustomerWhereInput = { AND: [{ archived: false }, customerScope(person)] };
+  const theirs: Where<"Customer"> = (c) => and(c.archived.eq(false), customerScope(person)(c));
   if (!called) {
-    if (await prisma.customer.count({ where: theirs })) agentError(400, 'customer: say who it is for. Send the name or key of the customer, or "own" for the organisation itself. Ask when you don\'t know.');
+    if (await count(db.Customer.where(theirs))) agentError(400, 'customer: say who it is for. Send the name or key of the customer, or "own" for the organisation itself. Ask when you don\'t know.');
     return null;
   }
-  const same = { equals: called, mode: "insensitive" as const };
-  const found = await prisma.customer.findMany({ where: { AND: [theirs, { OR: [{ key: same }, { name: same }] }] }, take: 2, select: { id: true } });
+  const found = await db.Customer.where(theirs).where((c) => or(same(c.key, called), same(c.name, called))).limit(2).select("id").all();
   if (found.length !== 1) agentError(400, `customer: ${found.length ? "more than one is" : "none is"} called "${called.slice(0, 60)}". Ask for its key.`);
   return found[0]!.id;
 }
@@ -287,9 +267,10 @@ async function customerCalled(person: SessionUser, called: string | undefined): 
 // ---------------------------------------------------------------------------
 // Writes
 
+type Proof = Omit<New<"InboxEvidence">, "itemId">;
 /** Evidence rows from agent input; images are stored first (outside any transaction). */
-async function evidenceRows(agent: SessionUser, list: AgentEvidenceInput[], startOrder: number): Promise<Prisma.InboxEvidenceCreateManyItemInput[]> {
-  const rows: Prisma.InboxEvidenceCreateManyItemInput[] = [];
+async function evidenceRows(agent: SessionUser, list: AgentEvidenceInput[], startOrder: number): Promise<Proof[]> {
+  const rows: Proof[] = [];
   for (const [k, ev] of list.entries()) {
     const base = { caption: ev.caption.trim(), internal: ev.internal, order: startOrder + k };
     if ((ev.kind === "image" && ev.fileId) || ev.kind === "file") {
@@ -314,10 +295,10 @@ async function evidenceRows(agent: SessionUser, list: AgentEvidenceInput[], star
   return rows;
 }
 
-const by = (author: SessionUser, rows: Prisma.InboxEvidenceCreateManyItemInput[]): Prisma.EvidenceCreateManyFindingInput[] => rows.map((r) => ({ ...r, createdById: author.id, tokenId: author.tokenId }));
+const by = (author: SessionUser, rows: Proof[]): Omit<New<"Evidence">, "findingId">[] => rows.map((r) => ({ ...r, createdById: author.id, tokenId: author.tokenId }));
 
 /** What an agent wrote about a finding, as the columns of one. A template fills in what it left out. */
-function agentWriteUp(body: Omit<AgentFindingInput, "templateId" | "fields" | "teamNote">, template: FindingTemplate | null = null) {
+function agentWriteUp(body: Omit<AgentFindingInput, "templateId" | "fields" | "teamNote">, template: Row<"FindingTemplate"> | null = null) {
   const cvss = cvssUpdate(body.cvssVector?.trim() || template?.cvssVector || "");
   const score = "cvssScore" in cvss ? cvss.cvssScore : null;
   const severity: Severity = body.severity ?? (score != null ? (severityFromScore(score) ?? "medium") : ((template?.severity as Severity | undefined) ?? "medium"));
@@ -326,7 +307,7 @@ function agentWriteUp(body: Omit<AgentFindingInput, "templateId" | "fields" | "t
     narrative,
     columns: {
       ...cvss,
-      ...(Object.fromEntries(NARRATIVE_KEYS.map((k) => [k, narrative[k] ?? undefined])) as Record<NarrativeField, Prisma.InputJsonValue | undefined>),
+      ...(Object.fromEntries(NARRATIVE_KEYS.map((k) => [k, json(narrative[k] ?? undefined)])) as Record<NarrativeField, ReturnType<typeof json<DocNode | undefined>>>),
       title: body.title,
       severity,
       cwe: cleanCwe(body.cwe ?? template?.cwe),
@@ -345,7 +326,7 @@ export function knownFields<T>(defs: FindingField[], sent: Record<string, T>): R
 }
 
 export async function resolveSystem(engagementId: string, ref: string | undefined): Promise<string | null> {
-  const linked = await prisma.engagementSystem.findMany({ where: { engagementId }, select: { system: { select: { id: true, key: true, name: true } } } });
+  const linked = await db.EngagementSystem.where({ engagementId }).select("systemId").include("system", (s) => always(s.select("id", "key", "name"))).all();
   if (!ref) return linked.length === 1 ? linked[0]!.system.id : null;
   const said = ref.trim().toLowerCase();
   const called = linked.filter((l) => l.system.name.toLowerCase() === said);
@@ -356,11 +337,11 @@ export async function resolveSystem(engagementId: string, ref: string | undefine
 }
 
 /** Whether what was sent for a finding that is there already says something else than that does. */
-function saysMore(there: Pick<Finding, "title" | NarrativeField>, sent: { title: string } & Partial<Record<NarrativeField, unknown>>): boolean {
-  if (sent.title !== there.title) return true;
+function saysMore(found: Pick<Row<"Finding">, "title" | NarrativeField>, sent: { title: string } & Partial<Record<NarrativeField, unknown>>): boolean {
+  if (sent.title !== found.title) return true;
   return NARRATIVE_KEYS.some((k) => {
     const doc = input(() => agentNarrative(sent[k], k));
-    return !!doc && JSON.stringify(doc) !== JSON.stringify(normalizeDocument(there[k]));
+    return !!doc && JSON.stringify(doc) !== JSON.stringify(normalizeDocument(found[k]));
   });
 }
 
@@ -386,13 +367,13 @@ export async function submitFinding(agent: SessionUser, engagementId: string, bo
 
   // A repeat sighting: add what's new to the finding that is still being worked on.
   if (body.fingerprint) {
-    const known = await prisma.finding.findMany({
-      where: { engagementId, fingerprint: body.fingerprint, state: { not: "dismissed" } },
-      orderBy: [{ releasedAt: { sort: "asc", nulls: "first" } }, { createdAt: "asc" }],
-      take: 20,
-      omit: { yjsState: true, plainText: true },
-      include: { _count: { select: { evidence: true } } },
-    });
+    const { fingerprint } = body;
+    const known = await db.Finding.where((x) => and(x.engagementId.eq(engagementId), x.fingerprint.eq(fingerprint), x.state.neq("dismissed")))
+      .orderBy([(x) => x.releasedAt.asc({ nulls: "first" }), (x) => x.createdAt.asc()])
+      .limit(20)
+      .select(...REVISION, "number", "title", "state", "releasedAt")
+      .include("evidence", (x) => x.count())
+      .all();
     const open = known.find((f) => !f.releasedAt && UNCHECKED_STATES.includes(f.state));
     const existing = open ?? known[0];
     if (existing) {
@@ -410,10 +391,10 @@ export async function submitFinding(agent: SessionUser, engagementId: string, bo
         };
       }
       const affected = mergeAffectedLists(existing.affected, body.affected);
-      const evidence = await evidenceRows(agent, body.evidence.slice(0, Math.max(0, 50 - existing._count.evidence)), existing._count.evidence);
+      const evidence = await evidenceRows(agent, body.evidence.slice(0, Math.max(0, 50 - existing.evidence)), existing.evidence);
       await addToFinding(agent, existing.id, affected.added ? affected.list : null, evidence, UNCHECKED);
       await note(existing.id);
-      const now = await prisma.finding.findUniqueOrThrow({ where: { id: existing.id } });
+      const now = there(await db.Finding.first({ id: existing.id }));
       return {
         ...base,
         addedAffected: affected.added,
@@ -433,12 +414,12 @@ export async function submitFinding(agent: SessionUser, engagementId: string, bo
     }
   }
 
-  const template = body.templateId ? await prisma.findingTemplate.findFirst({ where: { id: body.templateId, archived: false } }) : null;
+  const template = body.templateId ? await db.FindingTemplate.first({ id: body.templateId, archived: false }) : null;
   if (body.templateId && !template) agentError(400, "templateId: no such finding template.");
 
   const { narrative, columns } = agentWriteUp(body, template);
   const { severity, affected } = columns;
-  const defs = (await findingFieldsFor(prisma, e)).fields;
+  const defs = (await findingFieldsFor(db, e)).fields;
   const fields = mergeFields(defs, {}, knownFields(defs, body.fields ?? {}));
   const empty = emptyFields(defs, fields);
   const systemId = await resolveSystem(engagementId, body.system);
@@ -446,13 +427,13 @@ export async function submitFinding(agent: SessionUser, engagementId: string, bo
   const toFill = empty.length ? ` Still to be filled in${person ? "" : " by them"}: ${empty.map((d) => d.label).join(", ")}. Next time, send it in fields when you know it.` : "";
 
   if (person) {
-    const made = await prisma.$transaction((tx) =>
+    const made = await db.transaction((tx) =>
       createFinding(tx, {
         ...columns,
         engagementId,
         userId: person.id,
         systemId,
-        fields: fields as Prisma.InputJsonObject,
+        fields: json(fields),
         narrative,
         tags: template?.tags ?? [],
         source: "manual",
@@ -460,8 +441,7 @@ export async function submitFinding(agent: SessionUser, engagementId: string, bo
         fingerprint: body.fingerprint,
         templateId: template?.id ?? null,
         evidence: by(person, evidence),
-      }),
-    );
+      }));
     await note(made.id);
     const ref = findingRef(made.number!);
     return {
@@ -478,23 +458,21 @@ export async function submitFinding(agent: SessionUser, engagementId: string, bo
     };
   }
 
-  const f = await prisma.finding.create({
-    data: {
-      engagementId,
-      number: null,
-      systemId,
-      ...columns,
-      fields: fields as Prisma.InputJsonObject,
-      ...narrativeFacts(narrative, await todoWordsNow(prisma)),
-      state: "triage",
-      source: "agent",
-      sourceDetail: agent.name.slice(0, 200),
-      fingerprint: body.fingerprint || null,
-      templateId: template?.id ?? null,
-      createdById: agent.id,
-      lastEditedById: agent.id,
-      ...(evidence.length ? { evidence: { createMany: { data: by(agent, evidence) } } } : {}),
-    },
+  const f = await db.Finding.create({
+    engagementId,
+    number: null,
+    systemId,
+    ...columns,
+    fields: json(fields),
+    ...narrativeFacts(narrative, await todoWordsNow(db)),
+    state: "triage",
+    source: "agent",
+    sourceDetail: agent.name.slice(0, 200),
+    fingerprint: body.fingerprint || null,
+    templateId: template?.id ?? null,
+    createdById: agent.id,
+    lastEditedById: agent.id,
+    evidence: each(by(agent, evidence)),
   });
   await note(f.id);
   return {
@@ -517,20 +495,20 @@ const checked = (f: { state: string }) => !UNCHECKED_STATES.includes(f.state);
 const itsOwn = (agent: SessionUser, f: { state: string; createdById: string | null }) => f.createdById === agent.id || f.state === "triage";
 
 /** `affected`: all of them, when there are new ones. `where`: only as long as this is so. */
-async function addToFinding(agent: SessionUser, id: string, affected: string[] | null, evidence: Prisma.InboxEvidenceCreateManyItemInput[], where: Prisma.FindingWhereInput = {}): Promise<string[]> {
+async function addToFinding(agent: SessionUser, id: string, affected: string[] | null, evidence: Proof[], where: Where<"Finding"> = everything): Promise<string[]> {
   const author = writerOf(agent) ?? agent;
-  return prisma.$transaction(async (tx) => {
-    const { count } = await tx.finding.updateMany({ where: { id, AND: where }, data: { updatedAt: new Date() } });
+  return db.transaction(async (tx) => {
+    const count = await tx.Finding.where((f) => and(f.id.eq(id), where(f))).updateAndCount({ updatedAt: new Date() });
     if (!count) agentError(409, "Somebody changed this finding just now. Try again.");
-    if (affected) await versionsAround(tx, id, author, writerOf(agent) ? agent.actsFor!.app : "", () => tx.finding.update({ where: { id }, data: { affected, lastEditedAt: new Date(), lastEditedById: author.id } }));
+    if (affected) await versionsAround(tx, id, author, writerOf(agent) ? agent.actsFor!.app : "", () => tx.Finding.where({ id }).updateFirst({ affected, lastEditedAt: new Date(), lastEditedById: author.id }).then(there));
     if (!evidence.length) return [];
-    return (await tx.evidence.createManyAndReturn({ data: by(author, evidence).map((e) => ({ ...e, findingId: id })), select: { id: true } })).map((e) => e.id);
+    return (await tx.Evidence.select("id").createAll(by(author, evidence).map((e) => ({ ...e, findingId: id })))).map((e) => e.id);
   });
 }
 
 /** A finding in an engagement that this agent works in, with the person it writes in the name of. */
 export async function findingAtWork(agent: SessionUser, findingId: string, right: TokenRight = "findings") {
-  const f = await prisma.finding.findUnique({ where: { id: findingId }, include: { _count: { select: { evidence: true } } } });
+  const f = await db.Finding.where({ id: findingId }).include("evidence", (e) => e.count()).first();
   if (!f) {
     const away = await lockedFindingFor(agent, findingId);
     if (away) lockedAway(away);
@@ -562,10 +540,10 @@ export async function addEvidence(agent: SessionUser, findingId: string, body: z
   // What was checked stays as it was: a person decides whether this goes with it.
   const beside = !person && checked(f);
   if (beside && body.affected.length) agentError(409, "This finding is in review or approved, so what it affects can't be changed. Leave out affected, and say it in a comment.");
-  if (f._count.evidence + body.evidence.length > 50) agentError(409, "This finding already has a lot of evidence. Write a comment instead.");
+  if (f.evidence + body.evidence.length > 50) agentError(409, "This finding already has a lot of evidence. Write a comment instead.");
   const affected = mergeAffectedLists(f.affected, body.affected);
-  const rows = await evidenceRows(agent, body.evidence, f._count.evidence);
-  const evidenceIds = await addToFinding(agent, f.id, !affected.added ? null : affected.list, beside ? rows.map((r) => ({ ...r, internal: true })) : rows, person ? undefined : beside ? { releasedAt: null } : UNCHECKED);
+  const rows = await evidenceRows(agent, body.evidence, f.evidence);
+  const evidenceIds = await addToFinding(agent, f.id, !affected.added ? null : affected.list, beside ? rows.map((r) => ({ ...r, internal: true })) : rows, person ? undefined : beside ? (x) => x.releasedAt.isNull() : UNCHECKED);
   return {
     findingId: f.id,
     addedEvidence: rows.length,
@@ -586,10 +564,9 @@ export async function addEvidence(agent: SessionUser, findingId: string, body: z
 
 /** What only the team reads. An agent can't start or answer a conversation with the owners. */
 async function commentOn(f: { id: string; engagementId: string }, author: SessionUser, text: string) {
-  return prisma.commentThread.create({
-    data: { engagementId: f.engagementId, findingId: f.id, visibility: "internal", createdById: author.id, comments: { create: { authorId: author.id, body: text } } },
-    select: { id: true, comments: { select: { id: true, createdAt: true } } },
-  });
+  return db.CommentThread.select("id")
+    .include("comments", (c) => c.select("id", "createdAt"))
+    .create({ engagementId: f.engagementId, findingId: f.id, visibility: "internal", createdById: author.id, comments: (c) => c.create({ authorId: author.id, body: text }) });
 }
 
 export async function addComment(agent: SessionUser, findingId: string, body: z.infer<typeof agentCommentSchema>) {
@@ -618,7 +595,7 @@ export async function logNote(agent: SessionUser, engagementId: string, body: z.
   await agentEngagement(agent, engagementId, "log");
   const findingId = await findingOfNote(engagementId, body.findingId);
   const person = writerOf(agent);
-  const note = await prisma.engagementNote.create({ data: { engagementId, authorId: (person ?? agent).id, kind: person ? "note" : "agent_log", body: body.body, findingId } });
+  const note = await db.EngagementNote.create({ engagementId, authorId: (person ?? agent).id, kind: person ? "note" : "agent_log", body: body.body, findingId });
   return {
     noteId: note.id,
     createdAt: note.createdAt.toISOString(),
@@ -657,7 +634,7 @@ export interface ReportResult {
 /** Where it belongs, as far as somebody without access to it can say. A system nobody knows by that name is still a lead for whoever sorts it. */
 export async function inboxPlace(system: string | null | undefined, hint: string) {
   const wanted = system?.trim();
-  const known = wanted ? await prisma.system.findFirst({ where: { archived: false, OR: [{ id: wanted }, { key: { equals: wanted, mode: "insensitive" } }, { name: { equals: wanted, mode: "insensitive" } }] }, select: { id: true } }) : null;
+  const known = wanted ? await db.System.where((s) => and(s.archived.eq(false), or(s.id.eq(wanted), same(s.key, wanted), same(s.name, wanted)))).select("id").first() : null;
   return { systemId: known?.id ?? null, hint: [wanted && !known ? `System: ${wanted}` : "", hint].filter(Boolean).join("\n") };
 }
 
@@ -668,18 +645,18 @@ export async function reportToInbox(agent: SessionUser, body: AgentReportInput):
   const fingerprint = body.fingerprint || null;
   const audit = (id: string, metadata: Record<string, unknown>): AgentAudit => ({ action: "reported_finding", entityType: "inbox", entityId: id, metadata: { title: body.title, ...metadata } });
 
-  const before = fingerprint ? await prisma.inboxItem.findUnique({ where: { reporterId_fingerprint: { reporterId: agent.id, fingerprint } }, include: { _count: { select: { evidence: true } } } }) : null;
+  const before = fingerprint ? await db.InboxItem.where({ reporterId: agent.id, fingerprint }).include("evidence", (i) => i.count()).first() : null;
   if (before) {
     const same = { reportId: before.id, merged: true, state: before.state, revision: String(before.revision) };
     const unchanged = (message: string): ReportResult => ({ ...same, addedAffected: 0, addedEvidence: 0, message, audit: audit(before.id, { merged: true, changed: false }) });
     if (before.state === "dismissed") return unchanged(`You reported this before and it was dismissed${before.reason ? `: ${before.reason}` : "."} Nothing was changed.`);
     if (before.state === "accepted") return unchanged("You reported this before and it was accepted. Nothing was changed.");
     const affected = mergeAffectedLists(before.affected, body.affected);
-    const evidence = await evidenceRows(agent, body.evidence.slice(0, Math.max(0, INBOX_EVIDENCE_MAX - before._count.evidence)), before._count.evidence);
-    const added = await prisma.$transaction(async (tx) => {
+    const evidence = await evidenceRows(agent, body.evidence.slice(0, Math.max(0, INBOX_EVIDENCE_MAX - before.evidence)), before.evidence);
+    const added = await db.transaction(async (tx) => {
       // Not when somebody sorted it a moment ago: what is added then would be lost.
-      const { count } = await tx.inboxItem.updateMany({ where: { id: before.id, state: "waiting" }, data: affected.added ? { affected: affected.list, ...inboxChange(before) } : { updatedAt: new Date() } });
-      if (count && evidence.length) await tx.inboxEvidence.createMany({ data: evidence.map((e) => ({ ...e, itemId: before.id })) });
+      const count = await tx.InboxItem.where({ id: before.id, state: "waiting" }).updateAndCount((i) => (affected.added ? { affected: affected.list, ...inboxChange(before, i) } : { updatedAt: new Date() }));
+      if (count && evidence.length) await addAll(tx, "InboxEvidence", evidence.map((e) => ({ ...e, itemId: before.id })));
       return count > 0;
     });
     if (!added) agentError(409, "Somebody just sorted this report. Send it again to see what came of it.");
@@ -690,20 +667,10 @@ export async function reportToInbox(agent: SessionUser, body: AgentReportInput):
   await assertRoomInInbox(agent.id);
   const place = await inboxPlace(body.system, body.hint ?? "");
   const evidence = await evidenceRows(agent, body.evidence, 0);
-  const item = await prisma.inboxItem
-    .create({
-      data: {
-        ...columns,
-        ...place,
-        source: isOwnKey(agent) ? "manual" : "agent",
-        fingerprint,
-        reporterId: agent.id,
-        ...(evidence.length ? { evidence: { createMany: { data: evidence } } } : {}),
-      },
-      select: { id: true, state: true },
-    })
-    .catch((e: { code?: string }) => {
-      if (e.code === "P2002") agentError(409, "You are sending the same report twice at once. Send it again to add to it.");
+  const item = await db.InboxItem.select("id", "state")
+    .create({ ...columns, ...place, source: isOwnKey(agent) ? "manual" : "agent", fingerprint, reporterId: agent.id, evidence: each(evidence) })
+    .catch((e: unknown) => {
+      if (isTaken(e)) agentError(409, "You are sending the same report twice at once. Send it again to add to it.");
       throw e;
     });
   return {
@@ -719,13 +686,21 @@ export async function reportToInbox(agent: SessionUser, body: AgentReportInput):
 }
 
 /** Prisma filter: what this agent reported. For the key of a person that is what came in with it, not what they reported in the app. */
-export async function reportsOf(agent: SessionUser): Promise<Prisma.InboxItemWhereInput> {
-  const withIt = isOwnKey(agent) ? await prisma.activityEvent.findMany({ where: { tokenId: agent.tokenId, action: "reported_finding" }, distinct: ["entityId"], orderBy: { createdAt: "desc" }, take: 500, select: { entityId: true } }) : null;
-  return { AND: [{ reporterId: agent.id }, ...(withIt ? [{ id: { in: withIt.flatMap((r) => r.entityId ?? []) } }] : [])] };
+export async function reportsOf(agent: SessionUser): Promise<Where<"InboxItem">> {
+  const withIt = isOwnKey(agent)
+    ? await db.rows(sql`SELECT "entityId" FROM "ActivityEvent" WHERE "tokenId" = ${agent.tokenId!} AND action = 'reported_finding' AND "entityId" IS NOT NULL GROUP BY 1 ORDER BY max("createdAt") DESC LIMIT 500`, { entityId: "text" })
+    : null;
+  return (i) => and(i.reporterId.eq(agent.id), withIt ? i.id.in(withIt.map((r) => r.entityId)) : everything());
 }
 
 export async function listReportsOf(agent: SessionUser, state?: string) {
-  const rows = await prisma.inboxItem.findMany({ where: { AND: [await reportsOf(agent), state ? { state } : {}] }, orderBy: { createdAt: "desc" }, take: 500, select: { ...inboxListSelect, fingerprint: true } });
+  const rows = await db.InboxItem.where(await reportsOf(agent))
+    .where((i) => (state ? i.state.eq(state) : everything()))
+    .orderBy((i) => i.createdAt.desc())
+    .limit(500)
+    .with(inboxListSelect)
+    .select(...INBOX_COLUMNS, "fingerprint")
+    .all();
   // The finding only when the agent is on its engagement.
   const outcomes = await inboxOutcomes(agent, rows.map((r) => r.findingId));
   return rows.map((r) => {

@@ -1,5 +1,5 @@
 import { FINDING_STATE_META, REMEDIATION_META, findingRef, isOverdue, type FindingState, type RemediationStatus } from "@flawtrail/core";
-import type { Prisma } from "@flawtrail/db";
+import { allOf, always, and, count, everything, nothing, type Where } from "@flawtrail/db";
 
 const query = findingFilterQuery;
 
@@ -12,34 +12,18 @@ export default defineEventHandler(async (event) => {
   const q = queryValid(event, query);
   const now = new Date();
   const filtered = await findingFilterWhere(user, q);
-  const where: Prisma.FindingWhereInput = { AND: [filtered ?? { id: "" }, { number: { not: null } }, ...(q.state ? [] : [{ NOT: { state: "dismissed" } }])] };
+  const where: Where<"Finding"> = allOf(filtered ?? nothing, (f) => f.number.isNotNull(), q.state ? everything : (f) => f.state.neq("dismissed"));
   const [rows, memberships, customers] = await Promise.all([
-    prisma.finding.findMany({
-      where,
-      orderBy: [{ engagement: { code: "asc" } }, { number: "asc" }],
-      take: MAX_ROWS,
-      select: {
-        number: true,
-        engagementId: true,
-        title: true,
-        severity: true,
-        cvssScore: true,
-        cvssVector: true,
-        cwe: true,
-        state: true,
-        status: true,
-        releasedAt: true,
-        dueAt: true,
-        resolvedAt: true,
-        riskUntil: true,
-        ticket: true,
-        engagement: { select: { code: true, title: true, customer: { select: { name: true } } } },
-        system: { select: { key: true, name: true } },
-        ...fixersSelect,
-      },
-    }),
-    prisma.engagementMember.findMany({ where: { userId: user.id, engagement: teamScope(user) }, select: { engagementId: true } }),
-    user.outside ? 0 : prisma.customer.count(),
+    db.Finding.where(where)
+      .orderBy([(f) => f.engagement.code.asc(), (f) => f.number.asc()])
+      .limit(MAX_ROWS)
+      .with(fixersSelect)
+      .select("number", "engagementId", "title", "severity", "cvssScore", "cvssVector", "cwe", "state", "status", "releasedAt", "dueAt", "resolvedAt", "riskUntil", "ticket")
+      .include("engagement", (e) => always(e.select("code", "title").include("customer", (c) => c.select("name"))))
+      .include("system", (s) => s.select("key", "name"))
+      .all(),
+    db.EngagementMember.where((e) => and(e.userId.eq(user.id), e.engagement.some(teamScope(user)))).select("engagementId").all(),
+    user.outside ? 0 : count(db.Customer),
   ]);
   const full = can(user, "engagements.view_all");
   const member = new Set(memberships.map((m) => m.engagementId));

@@ -3,11 +3,10 @@ import { findingRef } from "@flawtrail/core";
 export default defineEventHandler(async (event) => {
   const id = param(event);
   const a = await requireEngagement(event, id, "full");
-  const rows = await prisma.engagementChecklist.findMany({
-    where: { engagementId: id },
-    orderBy: { createdAt: "asc" },
-    include: { items: { orderBy: { order: "asc" }, include: { finding: { select: { id: true, number: true, title: true, severity: true } } } } },
-  });
+  const rows = await db.EngagementChecklist.where({ engagementId: id })
+    .orderBy((e) => e.createdAt.asc())
+    .include("items", (c) => c.orderBy((ch) => ch.order.asc()).include("finding", (f) => f.select("id", "number", "title", "severity")))
+    .all();
   return {
     canEdit: a.canWrite,
     items: rows.map((c) => ({

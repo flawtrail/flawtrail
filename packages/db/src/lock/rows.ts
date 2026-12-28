@@ -114,7 +114,7 @@ export interface Selection {
 
 export const rowsOf = (condition: string, engagementId: string): string => condition.replaceAll(":id", escapeLiteral(engagementId));
 const listed = (ids: string[]): string => (ids.length ? ids.map((id) => escapeLiteral(id)).join(", ") : "NULL");
-/** An id as Prisma makes them, on its own in a text. */
+/** An id (src/ids.ts), on its own in a text. */
 const ID = `'\\mc[a-z0-9]{24}\\M'`;
 
 export async function selectionOf(db: Client, engagementId: string): Promise<Selection> {

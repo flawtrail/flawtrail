@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import type { APIRequestContext, Page, PlaywrightWorkerArgs } from "@playwright/test";
-import { prisma } from "@flawtrail/db";
+import { db, and, closeDb, count, each, there, addAll } from "@flawtrail/db";
 import { PEOPLE, seedAdmin, storageFor } from "./env";
 import { expect, expectNoHorizontalOverflow, test } from "./fixtures";
 import { apiAs } from "./helpers";
@@ -15,16 +15,16 @@ const groups: string[] = [];
 const people: string[] = [];
 const contexts: APIRequestContext[] = [];
 
-const person = (email: string) => prisma.user.findUniqueOrThrow({ where: { email }, select: { id: true, name: true } });
+const person = (email: string) => db.User.where({ email }).select("id", "name").first().then(there);
 async function group(data: { source?: string; externalId?: string; members?: string[]; customerId?: string } = {}) {
   const { members = [], ...rest } = data;
-  const g = await prisma.group.create({ data: { name: `Group ${stamp} ${groups.length}`, ...rest, members: { create: members.map((userId) => ({ userId })) } } });
+  const g = await db.Group.create({ name: `Group ${stamp} ${groups.length}`, ...rest, members: each(members.map((userId) => ({ userId }))) });
   groups.push(g.id);
   return g;
 }
 async function newPerson(name: string) {
-  const role = await prisma.role.findUniqueOrThrow({ where: { key: "developer" } });
-  const u = await prisma.user.create({ data: { email: `${name.toLowerCase().replaceAll(" ", ".")}-${stamp}@e2e.example`, name, roleId: role.id } });
+  const role = there(await db.Role.first({ key: "developer" }));
+  const u = await db.User.create({ email: `${name.toLowerCase().replaceAll(" ", ".")}-${stamp}@e2e.example`, name, roleId: role.id });
   people.push(u.id);
   return u;
 }
@@ -36,26 +36,31 @@ async function signedIn(playwright: PlaywrightWorkerArgs["playwright"], baseURL:
 }
 /** One that Maria looks after, was released, and nobody else has to do with. */
 async function finding() {
-  const f = await prisma.finding.findFirstOrThrow({ where: { system: { key: "PORTAL" }, releasedAt: { not: null }, status: { in: ["open", "in_progress"] } }, include: { fixers: true, fixerGroups: true }, orderBy: { id: "asc" } });
+  const f = there(await db.Finding.where((f) => and(f.system.some({ key: "PORTAL" }), f.releasedAt.isNotNull(), f.status.in(["open", "in_progress"]))).orderBy((f) => f.id.asc()).include("fixers").include("fixerGroups").first());
   return f;
 }
 let before: Awaited<ReturnType<typeof finding>>;
+async function nobodyFixes() {
+  await db.FindingFixer.where({ findingId: before.id }).deleteAndCount();
+  await db.FindingFixerGroup.where({ findingId: before.id }).deleteAndCount();
+}
 
 test.beforeEach(async () => {
   seedAdmin(); // loads .env, so the database address is known
   before = await finding();
-  await prisma.finding.update({ where: { id: before.id }, data: { fixers: { deleteMany: {} }, fixerGroups: { deleteMany: {} } } });
+  await nobodyFixes();
 });
 test.afterEach(async () => {
   for (const c of contexts.splice(0)) await c.dispose();
-  await prisma.group.deleteMany({ where: { id: { in: groups.splice(0) } } });
-  await prisma.user.deleteMany({ where: { id: { in: people.splice(0) } } });
-  await prisma.finding.update({
-    where: { id: before.id },
-    data: { status: before.status, statusChangedAt: before.statusChangedAt, ticket: before.ticket, fixers: { deleteMany: {}, create: before.fixers.map(({ userId, createdAt }) => ({ userId, createdAt })) }, fixerGroups: { deleteMany: {}, create: before.fixerGroups.map(({ groupId, createdAt }) => ({ groupId, createdAt })) } },
-  });
+  const [madeGroups, madePeople] = [groups.splice(0), people.splice(0)];
+  await db.Group.where((g) => g.id.in(madeGroups)).deleteAndCount();
+  await db.User.where((u) => u.id.in(madePeople)).deleteAndCount();
+  await nobodyFixes();
+  there(await db.Finding.where({ id: before.id }).updateFirst({ status: before.status, statusChangedAt: before.statusChangedAt, ticket: before.ticket }));
+  await addAll(db, "FindingFixer", before.fixers.map(({ userId, createdAt }) => ({ findingId: before.id, userId, createdAt })));
+  await addAll(db, "FindingFixerGroup", before.fixerGroups.map(({ groupId, createdAt }) => ({ findingId: before.id, groupId, createdAt })));
 });
-test.afterAll(() => prisma.$disconnect());
+test.afterAll(() => closeDb());
 
 test("an administrator makes a group and says who is in it", async ({ page }) => {
   const name = `Meter team ${stamp}`;
@@ -72,7 +77,7 @@ test("an administrator makes a group and says who is in it", async ({ page }) =>
   await sheet.getByRole("button", { name: "Add group" }).click();
   const row = page.getByRole("row").filter({ hasText: name });
   await expect(row).toBeVisible();
-  const g = await prisma.group.findFirstOrThrow({ where: { name }, include: { members: { include: { user: true } } } });
+  const g = there(await db.Group.where({ name }).include("members", (g) => g.include("user")).first());
   groups.push(g.id);
   expect(g.members.map((m) => m.user.name).sort()).toEqual(["Ida Nygaard", "Mikkel Sand"]);
   await expectNoHorizontalOverflow(page);
@@ -82,7 +87,7 @@ test("an administrator makes a group and says who is in it", async ({ page }) =>
   await edit.getByRole("button", { name: "Remove Mikkel Sand" }).click();
   await edit.getByRole("button", { name: "Save" }).click();
   await expect(edit).toHaveCount(0);
-  await expect.poll(() => prisma.groupMember.count({ where: { groupId: g.id } })).toBe(1);
+  await expect.poll(() => count(db.GroupMember.where({ groupId: g.id }))).toBe(1);
 
   await row.click();
   await edit.getByRole("button", { name: "Delete group" }).click();
@@ -122,13 +127,13 @@ test.describe("an owner", () => {
     await expect(panel.getByText(alone.name)).toHaveCount(0);
     await page.getByRole("tab", { name: "Activity" }).click();
     await expect(page.getByText(`unassigned ${alone.name}`).first()).toBeVisible();
-    expect(await prisma.findingFixer.count({ where: { findingId: before.id } })).toBe(0);
-    expect(await prisma.findingFixerGroup.count({ where: { findingId: before.id } })).toBe(1);
+    expect(await count(db.FindingFixer.where({ findingId: before.id }))).toBe(0);
+    expect(await count(db.FindingFixerGroup.where({ findingId: before.id }))).toBe(1);
   });
 
   test("adds technical people to their own system, and changes nothing else about it", async ({ page, playwright, baseURL }) => {
     const alone = await newPerson("Robin Alone");
-    const system = await prisma.system.findUniqueOrThrow({ where: { key: "PORTAL" }, include: { owners: true, ownerGroups: true } });
+    const system = there(await db.System.where({ key: "PORTAL" }).include("owners").include("ownerGroups").first());
     await page.goto(`/systems/${system.id}`);
     const owners = page.getByRole("region", { name: "Owners" });
     await owners.getByRole("button", { name: "Add" }).click();
@@ -141,7 +146,7 @@ test.describe("an owner", () => {
     await dialog.getByRole("button", { name: "Save" }).click();
     await expect(owners.getByRole("button", { name: alone.name })).toBeVisible();
 
-    const list = [...(await prisma.systemOwner.findMany({ where: { systemId: system.id } })).map((o) => ({ kind: "person", id: o.userId, role: o.role })), ...system.ownerGroups.map((o) => ({ kind: "group", id: o.groupId, role: o.role }))];
+    const list = [...(await db.SystemOwner.where({ systemId: system.id }).all()).map((o) => ({ kind: "person", id: o.userId, role: o.role })), ...system.ownerGroups.map((o) => ({ kind: "group", id: o.groupId, role: o.role }))];
     const put = async (api: APIRequestContext, owners: object[], at = system.id) => (await api.put(`/api/systems/${at}/owners`, { data: { owners } })).status();
     const maria = await apiAs(playwright, baseURL!, "owner");
     const ida = await signedIn(playwright, baseURL!, DEVELOPER);
@@ -152,10 +157,10 @@ test.describe("an owner", () => {
     expect(await put(maria, list.filter((o) => o.role !== "owner"))).toBe(403);
     // Somebody technical adds nobody, and an owner nobody elsewhere.
     expect(await put(ida, list)).toBe(403);
-    const elsewhere = await prisma.system.findFirstOrThrow({ where: { customerId: null, archived: false, owners: { none: { user: { email: PEOPLE.owner } } }, ownerGroups: { none: { group: { members: { some: { user: { email: PEOPLE.owner } } } } } } } });
+    const elsewhere = there(await db.System.where((s) => and(s.customerId.isNull(), s.archived.eq(false), s.owners.none((sy) => sy.user.some({ email: PEOPLE.owner })), s.ownerGroups.none((sy) => sy.group.some((g) => g.members.some((gr) => gr.user.some({ email: PEOPLE.owner })))))).first());
     expect([403, 404]).toContain(await put(maria, [], elsewhere.id));
     expect(await put(maria, list.filter((o) => o.id !== alone.id))).toBe(200);
-    expect(await prisma.systemOwner.count({ where: { systemId: system.id } })).toBe(system.owners.length);
+    expect(await count(db.SystemOwner.where({ systemId: system.id }))).toBe(system.owners.length);
   });
 });
 
@@ -173,15 +178,15 @@ test.describe("a sign-in service", () => {
     const theirs = await group({ source: "oidc", externalId: "portal-developers" });
     const byHand = await group({ members: [p.id] });
     const wrong = await group({ source: "microsoft", externalId: "portal-developers" });
-    await prisma.findingFixerGroup.create({ data: { findingId: before.id, groupId: theirs.id } });
+    await db.FindingFixerGroup.create({ findingId: before.id, groupId: theirs.id });
     const provider = await singleSignOn({ ...p, claims: { realm: { groups: ["portal-developers", "everybody"] } } }, { groupSync: true, groupsClaim: "realm.groups" });
-    const isIn = async () => (await prisma.groupMember.findMany({ where: { userId: p.id } })).map((m) => m.groupId).sort();
+    const isIn = async () => (await db.GroupMember.where({ userId: p.id }).all()).map((m) => m.groupId).sort();
     try {
       await signIn(page);
       expect(await isIn()).toEqual([byHand.id, theirs.id].sort());
       expect(await sees(page)).toBe(true);
-      expect(await prisma.activityEvent.count({ where: { action: "synced_groups", entityId: p.id } })).toBe(1);
-      expect(await prisma.groupMember.count({ where: { groupId: wrong.id } })).toBe(0);
+      expect(await count(db.ActivityEvent.where({ action: "synced_groups", entityId: p.id }))).toBe(1);
+      expect(await count(db.GroupMember.where({ groupId: wrong.id }))).toBe(0);
       // Too many for the answer, so it says only where to ask: nothing is known, and nothing changes.
       provider.person = { ...p, claims: { hasgroups: true } };
       await signIn(page);
@@ -204,23 +209,23 @@ test.describe("a sign-in service", () => {
     contexts.push(admin);
     try {
       await signIn(page);
-      expect(await prisma.groupMember.count({ where: { groupId: theirs.id } })).toBe(0);
-      expect((await prisma.oAuthIdentity.findFirstOrThrow({ where: { userId: p.id } })).groupsAt).toBeNull();
+      expect(await count(db.GroupMember.where({ groupId: theirs.id }))).toBe(0);
+      expect((there(await db.OAuthIdentity.first({ userId: p.id }))).groupsAt).toBeNull();
       expect((await admin.post("/api/groups", { data: { name: `New ${stamp}`, source: "oidc", externalId: "a" } })).status()).toBe(409);
 
-      await prisma.authProvider.update({ where: { id: "oidc" }, data: { groupSync: true } });
+      there(await db.AuthProvider.where({ id: "oidc" }).updateFirst({ groupSync: true }));
       await signIn(page);
-      expect(await prisma.groupMember.count({ where: { groupId: theirs.id } })).toBe(1);
+      expect(await count(db.GroupMember.where({ groupId: theirs.id }))).toBe(1);
       // A new one starts with everybody who said so before.
       const made = await admin.post("/api/groups", { data: { name: `New ${stamp}`, source: "oidc", externalId: "a", memberIds: [(await person(DEVELOPER)).id] } });
       const { id } = (await made.json()) as { id: string };
       groups.push(id);
-      expect((await prisma.groupMember.findMany({ where: { groupId: id } })).map((m) => m.userId)).toEqual([p.id]);
+      expect((await db.GroupMember.where({ groupId: id }).all()).map((m) => m.userId)).toEqual([p.id]);
       await admin.patch(`/api/groups/${id}`, { data: { memberIds: [] } });
-      expect(await prisma.groupMember.count({ where: { groupId: id } })).toBe(1);
+      expect(await count(db.GroupMember.where({ groupId: id }))).toBe(1);
       // Turned off, nothing of it is kept.
       expect((await admin.patch("/api/settings/sign-in/oidc", { data: { groupSync: false } })).ok()).toBe(true);
-      expect((await prisma.oAuthIdentity.findFirstOrThrow({ where: { userId: p.id } })).groups).toEqual([]);
+      expect((there(await db.OAuthIdentity.first({ userId: p.id }))).groups).toEqual([]);
     } finally {
       await provider.stop();
     }

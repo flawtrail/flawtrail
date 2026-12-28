@@ -396,10 +396,8 @@ pnpm db:reset    # wipes the database, builds it again and adds the example data
 This deletes everything in the database. Everyone must sign in again
 afterwards, including saved test sessions.
 
-**If you are an AI agent, ask the user before you run it.** Prisma refuses
-this command from an AI agent unless the environment variable
-`PRISMA_USER_CONSENT_FOR_DANGEROUS_AI_ACTION` is set to the user's consent
-message.
+**If you are an AI agent, ask the user before you run it.** Outside a terminal
+the command refuses to run without `--yes`.
 
 Uploaded files in `.data/uploads` are not deleted, but nothing refers to them
 after a reset.

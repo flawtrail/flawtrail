@@ -4,7 +4,7 @@ import { gunzipSync } from "node:zlib";
 import { Client } from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { sameValues, type ThemeOrigin } from "@flawtrail/core";
-import { getPrisma, type Prisma } from "@flawtrail/db";
+import { closeDb, count, db, json, sql, there } from "@flawtrail/db";
 import { install } from "../../../packages/db/src/setup/install";
 import { migrate } from "../../../packages/db/src/setup/migrate";
 import { markShippedThemes, shippedThemes } from "../../../packages/db/src/setup/themes";
@@ -27,8 +27,6 @@ describe.skipIf(!testDb)("the report themes that come with Flawtrail", () => {
     await db.connect();
     await db.query(sql).finally(() => db.end());
   };
-  const prisma = () => getPrisma();
-  const json = (v: unknown) => v as Prisma.InputJsonValue;
 
   beforeAll(async () => {
     await admin(`DROP DATABASE IF EXISTS "${NAME}" WITH (FORCE)`);
@@ -39,32 +37,32 @@ describe.skipIf(!testDb)("the report themes that come with Flawtrail", () => {
     await migrate();
   });
   afterAll(async () => {
-    await prisma().$disconnect();
+    await closeDb();
     await admin(`DROP DATABASE IF EXISTS "${NAME}" WITH (FORCE)`);
   });
   beforeEach(async () => {
-    await prisma().$executeRaw`TRUNCATE "Theme", "ThemeVersion", "User" CASCADE`;
+    await db.run(sql`TRUNCATE "Theme", "ThemeVersion", "User" CASCADE`);
   });
 
   /** A theme the way it was made before: no word about where it is from. */
   async function old(tokens: object, { name = "Ours", later = [] as object[], archived = false } = {}) {
-    const theme = await prisma().theme.create({ data: { name, draft: json(later.at(-1) ?? tokens), archived } });
+    const theme = await db.Theme.create({ name, draft: json(later.at(-1) ?? tokens), archived });
     for (const [i, t] of [tokens, ...later].entries()) {
-      const v = await prisma().themeVersion.create({ data: { themeId: theme.id, number: i + 1, tokens: json(t), note: i ? "" : "First version" } });
-      await prisma().theme.update({ where: { id: theme.id }, data: { latestVersionId: v.id } });
+      const v = await db.ThemeVersion.create({ themeId: theme.id, number: i + 1, tokens: json(t), note: i ? "" : "First version" });
+      there(await db.Theme.where({ id: theme.id }).updateFirst({ latestVersionId: v.id }));
     }
     return theme.id;
   }
-  const all = () => prisma().theme.findMany({ include: { versions: { orderBy: { number: "asc" } } }, orderBy: { id: "asc" } });
+  const all = () => db.Theme.orderBy((t) => t.id.asc()).include("versions", (t) => t.orderBy((th) => th.number.asc())).all();
   /** Everything a report can see of the themes. */
   const visible = async () => (await all()).map(({ origin: _, updatedAt: __, versions: v, ...t }) => ({ ...t, versions: v.map(({ origin: ___, ...x }) => x) }));
 
   it("are in a new installation with where they are from, and without the internet", async () => {
     vi.stubGlobal("fetch", () => Promise.reject(new Error("no internet")));
     // Servers that start together make one set, and one organisation.
-    await prisma().$executeRaw`TRUNCATE "OrgSettings", "Role" CASCADE`;
-    await Promise.all(Array.from({ length: 4 }, () => install(prisma())));
-    expect(await prisma().orgSettings.count()).toBe(1);
+    await db.run(sql`TRUNCATE "OrgSettings", "Role" CASCADE`);
+    await Promise.all(Array.from({ length: 4 }, () => install(db)));
+    expect(await count(db.OrgSettings)).toBe(1);
     vi.unstubAllGlobals();
     const themes = await all();
     const shipped = await shippedThemes();
@@ -81,7 +79,7 @@ describe.skipIf(!testDb)("the report themes that come with Flawtrail", () => {
       expect(t.versions[0]).toMatchObject({ number: 1, note: "First version", tokens: t.draft, origin: t.origin });
     }
     // The next start has nothing to say about them.
-    expect(await markShippedThemes(prisma())).toBe(0);
+    expect(await markShippedThemes(db)).toBe(0);
   });
 
   it.each(Object.keys(RELEASED))("are recognised in an installation that has %s from before, changed or not, and nothing in it changes", async (id) => {
@@ -94,10 +92,10 @@ describe.skipIf(!testDb)("the report themes that come with Flawtrail", () => {
     const before = await visible();
 
     // Two servers at once, and again at the next start.
-    const [a, b] = await Promise.all([markShippedThemes(prisma()), markShippedThemes(prisma())]);
+    const [a, b] = await Promise.all([markShippedThemes(db), markShippedThemes(db)]);
     expect(a + b).toBe(3);
     const marked = await all();
-    expect(await markShippedThemes(prisma())).toBe(0);
+    expect(await markShippedThemes(db)).toBe(0);
     expect(await all()).toEqual(marked);
 
     expect(await visible()).toEqual(before);
@@ -115,11 +113,11 @@ describe.skipIf(!testDb)("the report themes that come with Flawtrail", () => {
     await old({ ...tokens, colors: { ...tokens.colors, primary: "#14365e" } }, { name: "Another colour from the start", later: [tokens] });
     await old({ ...tokens, labels: [] }, { name: "Other labels" });
     await old({ colors: { primary: "#14365d" } }, { name: "Made by hand" });
-    await prisma().theme.create({ data: { name: "Never published", draft: json(tokens) } });
+    await db.Theme.create({ name: "Never published", draft: json(tokens) });
     const mine = { source: "file", id: "ours", sha256: "a".repeat(64) };
-    await prisma().theme.update({ where: { id: await old(tokens, { name: "Has an origin already" }) }, data: { origin: mine } });
+    there(await db.Theme.where({ id: await old(tokens, { name: "Has an origin already" }) }).updateFirst({ origin: mine }));
     const before = await all();
-    expect(await markShippedThemes(prisma())).toBe(0);
+    expect(await markShippedThemes(db)).toBe(0);
     expect(await all()).toEqual(before);
   });
 });

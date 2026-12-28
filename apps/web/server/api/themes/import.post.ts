@@ -3,6 +3,7 @@ import { THEME_FORMAT, writeTheme } from "@flawtrail/plugin-kit/theme";
 import { hashOf } from "@flawtrail/plugin-kit/package";
 import { checkSharedTheme } from "@flawtrail/renderer/custom";
 import { flawtrailVersion } from "../../utils/plugins/version";
+import { count, json } from "@flawtrail/db";
 
 // A theme from a file: one exported here or in another installation, as it
 // was, or one made for sharing, which then gets this organisation's name and
@@ -29,8 +30,8 @@ export default defineEventHandler(async (event) => {
   const taken = given.fonts.custom.find((f) => isBuiltinFontName(f.family));
   if (taken) throw createError({ statusCode: 400, statusMessage: `The font "${taken.family}" in this theme is already built in.` });
   const { tokens, components } = await placeTheme(user, { tokens: given, components: checked.theme.components }, file.assets);
-  const existing = await prisma.theme.count({ where: { name: file.name } });
-  const theme = await prisma.theme.create({ data: { name: existing ? `${file.name} (imported)` : file.name, description: file.description, draft: tokens as object, createdById: user.id } });
+  const existing = await count(db.Theme.where({ name: file.name }));
+  const theme = await db.Theme.create({ name: existing ? `${file.name} (imported)` : file.name, description: file.description, draft: json(tokens), createdById: user.id });
   // The code may use components this installation doesn't have: it's kept as a draft to fix.
   if (!(await themeCodeIssues(tokens)).length) await publishThemeVersion(theme.id, "Imported", user.id);
   await recordActivity(event, { actor: user.id, action: "imported_theme", entityType: "theme", entityId: theme.id, metadata: { name: theme.name, components } });

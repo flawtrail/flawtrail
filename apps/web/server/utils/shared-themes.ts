@@ -2,7 +2,7 @@ import {
   BUILTIN_COMPONENT_NAMES, DEMO_ASSETS, demoAsset, findMentions, mergeTheme, moveThemeAssets, openTodo, ownFields, parseThemeTokens, prepareForSharing, sameValues, settledOrigin, settleTheme, themeAssetIds, themeChanges, themeCodeFiles, themeOrigin, themeValueLabel,
   type CustomComponentInput, type Mention, type ThemeForSharing, type ThemeOrigin, type ThemeTokens,
 } from "@flawtrail/core";
-import type { AssetKind, Prisma } from "@flawtrail/db";
+import { type AssetKind, type JsonValue, addAll, and, count, there } from "@flawtrail/db";
 import { compareVersions, needsWords } from "@flawtrail/plugin-kit";
 import { assetType, writeTheme, type SharedTheme } from "@flawtrail/plugin-kit/theme";
 import { checkSharedTheme, checkThemeCode, renameComponents, usedComponents, type CheckedTheme } from "@flawtrail/renderer/custom";
@@ -18,22 +18,22 @@ import { canBeHad, knownThemes, openTheme, themeFile, versionsFor, type KnownThe
 
 const http = (statusCode: number, statusMessage: string, data?: unknown) => createError({ statusCode, statusMessage: statusMessage.slice(0, 300), data });
 
-const json = (v: unknown) => v as Prisma.InputJsonValue;
+const json = (v: unknown) => v as JsonValue;
 const originOf = (v: unknown) => (v ?? null) as ThemeOrigin | null;
 /** The origin of a theme once it is published, as it is stored. */
-export function publishedOrigin(v: unknown): Prisma.InputJsonValue | undefined {
+export function publishedOrigin(v: unknown): JsonValue | undefined {
   const o = originOf(v);
   return o ? json(settledOrigin(o)) : undefined;
 }
 
-export function withoutTodo(v: unknown): Prisma.InputJsonValue | undefined {
+export function withoutTodo(v: unknown): JsonValue | undefined {
   const o = originOf(v);
   return o ? json({ ...o, todo: [] }) : undefined;
 }
 
 /** What someone can add: each theme in its newest version. */
 export async function themeOffers() {
-  const installed = await prisma.theme.findMany({ where: { archived: false, origin: { not: null as never } }, select: { id: true, name: true, origin: true } });
+  const installed = await db.Theme.where((t) => and(t.archived.eq(false), t.origin.isNotNull())).select("id", "name", "origin").all();
   return (await knownThemes()).flatMap(({ versions, ...t }) => {
     const v = versions.find(canBeHad) ?? versions.find((x) => x.source === "catalog" && !x.withdrawn);
     if (!v) return [];
@@ -89,7 +89,7 @@ function requireWorking(file: SharedTheme): CheckedTheme {
 
 const asInput = (c: { name: string; label: string; description: string; icon: string; inline: boolean; template: string; css: string; args: unknown; enabled: boolean }) =>
   ({ name: c.name, label: c.label, description: c.description, icon: c.icon, inline: c.inline, template: c.template, css: c.css, args: c.args, enabled: c.enabled }) as CustomComponentInput;
-const library = () => prisma.componentDefinition.findMany({ orderBy: { name: "asc" } });
+const library = () => db.ComponentDefinition.orderBy((c) => c.name.asc()).all();
 
 /** The components a theme uses, as they go into its file. */
 export async function themeComponents(tokens: ThemeTokens): Promise<CustomComponentInput[]> {
@@ -128,7 +128,7 @@ async function placeComponents(user: SessionUser, components: CustomComponentInp
   for (const c of components) place(c, []);
   if (added.length) {
     if (!can(user, "components.manage")) throw http(403, "This theme includes components, and your role can't add those. Ask an administrator.");
-    await prisma.componentDefinition.createMany({ data: added.map((c) => ({ ...c, args: c.args as object[], createdById: user.id })) });
+    await addAll(db, "ComponentDefinition", added.map((c) => ({ ...c, args: json(c.args), createdById: user.id })));
   }
   return { names, added: added.map((c) => c.name) };
 }
@@ -171,10 +171,10 @@ export async function installTheme(user: SessionUser, file: SharedTheme, from: F
   const org = await orgSettings();
   const ref = (id: string | null) => (id ? { assetId: id } : null);
   const { tokens, components, origin } = await bringIn(user, file, from, { companyName: org.orgName, logo: ref(org.logoId), logoInverse: ref(org.logoDarkId) });
-  const taken = new Set((await prisma.theme.findMany({ where: { archived: false }, select: { name: true } })).map((t) => t.name));
+  const taken = new Set((await db.Theme.where({ archived: false }).select("name").all()).map((t) => t.name));
   let name = as?.name ?? file.name;
   if (!as) for (let n = 2; taken.has(name); n++) name = `${file.name} (${n})`;
-  const theme = await prisma.theme.create({ data: { name, description: as ? as.description : file.description, draft: json(tokens), origin: json(origin), isDefault: (await prisma.theme.count({ where: { archived: false } })) === 0, createdById: user.id } });
+  const theme = await db.Theme.create({ name, description: as ? as.description : file.description, draft: json(tokens), origin: json(origin), isDefault: (await count(db.Theme.where({ archived: false }))) === 0, createdById: user.id });
   await publishThemeVersion(theme.id, `${file.name} ${file.version} by ${file.publisher}`, user.id);
   return { theme, components };
 }
@@ -226,7 +226,7 @@ export async function updateTheme(user: SessionUser, t: Row, sha256: string): Pr
   const todo = [...old.todo, ...origin.todo.filter((p) => !old.asked.includes(p))];
   const saved: ThemeOrigin = { ...origin, todo, asked: [...new Set([...old.asked, ...origin.asked])], previous: { draft: t.draft, origin: old, kept: labels(kept, tokens) } };
   const nothingNew = !!t.latestVersion && sameTokens(tokens, t.latestVersion.tokens);
-  await prisma.theme.update({ where: { id: t.id }, data: { draft: json(tokens), origin: nothingNew ? publishedOrigin(saved) : json(saved) } });
+  there(await db.Theme.where({ id: t.id }).updateFirst({ draft: json(tokens), origin: nothingNew ? publishedOrigin(saved) : json(saved) }));
   return { version: file.version, kept: saved.previous!.kept, nothingNew };
 }
 
@@ -234,7 +234,7 @@ export async function updateTheme(user: SessionUser, t: Row, sha256: string): Pr
 export async function undoUpdate(t: Row): Promise<void> {
   const previous = originOf(t.origin)?.previous;
   if (!previous) throw http(409, "There is no update to undo.");
-  await prisma.theme.update({ where: { id: t.id }, data: { draft: json(previous.draft), origin: json(previous.origin) } });
+  there(await db.Theme.where({ id: t.id }).updateFirst({ draft: json(previous.draft), origin: json(previous.origin) }));
 }
 
 // ── Sharing one of ours ──
@@ -298,7 +298,7 @@ export async function shareTheme(t: { id: string; draft: unknown; origin: unknow
   const to = new Map<string, string>();
   const assets: SharedTheme["assets"] = [];
   const drawings: Record<string, string> = {};
-  const stored = new Map((await prisma.asset.findMany({ where: { id: { in: themeAssetIds(ready.tokens) } } })).map((a) => [a.id, a]));
+  const stored = new Map((await db.Asset.where((a) => a.id.in(themeAssetIds(ready.tokens))).all()).map((a) => [a.id, a]));
   const demos: string[] = Object.values(DEMO_ASSETS);
   for (const id of themeAssetIds(ready.tokens)) {
     const drawn = demos.includes(id) ? demoAsset(id, ready.tokens) : null;

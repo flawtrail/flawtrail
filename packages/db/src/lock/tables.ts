@@ -1,5 +1,5 @@
 import type { CleanUp } from "@flawtrail/core";
-import type { Prisma } from "../generated/client";
+import type { ModelName } from "../client";
 
 // What happens to every table when an engagement is locked away. A new table, or a new
 // column that points at an engagement, a finding, a report version or an upload, has to
@@ -28,7 +28,7 @@ const ASKS = `SELECT id FROM "TestRequest" WHERE "engagementId" = :id`;
 /** What locking and deleting write down themselves: counts, and never anything secret. It stays readable. */
 export const OWN_ACTIONS = ["asked_to_lock", "locked_engagement", "lock_failed", "asked_to_unlock", "opened_locked", "unlocked_engagement", "unlock_failed", "wrong_passphrase", "announced_clean_up", "cleaned_up", "kept_longer"] as const;
 
-export const TABLES: Record<Prisma.ModelName, Fate> = {
+export const TABLES: Record<ModelName, Fate> = {
   // ── What goes into the file ──
   Engagement: {
     fate: "cut",
@@ -144,8 +144,8 @@ export const TABLES: Record<Prisma.ModelName, Fate> = {
   Counter: { fate: "other" },
 };
 
-type Of<F extends Fate["fate"]> = Extract<Fate, { fate: F }> & { name: Prisma.ModelName };
-const all = Object.entries(TABLES).map(([name, fate]) => ({ name, ...fate })) as (Fate & { name: Prisma.ModelName })[];
+type Of<F extends Fate["fate"]> = Extract<Fate, { fate: F }> & { name: ModelName };
+const all = Object.entries(TABLES).map(([name, fate]) => ({ name, ...fate })) as (Fate & { name: ModelName })[];
 /** The tables whose rows are in the file, in the order in which they are filled. */
 export const inFile = all.filter((t): t is Of<"file"> | Of<"cut"> => t.fate === "file" || t.fate === "cut");
 export const deleted = all.filter((t): t is Of<"deleted"> => t.fate === "deleted");

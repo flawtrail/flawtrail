@@ -1,5 +1,6 @@
 import { isOwnWidget, readLayout, standardLayout, widgetsFor, widgetsIn } from "@flawtrail/core";
 import { z } from "zod";
+import { always, and } from "@flawtrail/db";
 
 // Home: the widgets this person chose, or the standard view of their kind of
 // work, with what is in them. ?counts=1 returns only the numbers and the last
@@ -14,8 +15,8 @@ export default defineEventHandler(async (event) => {
   const waiting = await waitingFor(user);
   if (q.counts) {
     // Only what they may still open.
-    const visited = { userId: user.id, engagement: await engagementScope(user) };
-    const recent = await prisma.engagementView.findMany({ where: visited, orderBy: { openedAt: "desc" }, take: 5, select: { engagement: { select: { id: true, code: true, title: true, status: true } } } });
+    const seen = await engagementScope(user);
+    const recent = await db.EngagementView.where((v) => and(v.userId.eq(user.id), v.engagement.some(seen))).orderBy((e) => e.openedAt.desc()).limit(5).select("engagementId").include("engagement", (e) => always(e.select("id", "code", "title", "status"))).all();
     // One that is deleted right now can come back as null, and the menu is on every page.
     return { counts: await waiting.counts(), recent: recent.flatMap((r) => r.engagement ?? []) };
   }

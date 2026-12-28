@@ -1,4 +1,5 @@
 import { isAway } from "@flawtrail/core";
+import { and } from "@flawtrail/db";
 import { toolPlace, type PluginManifest, type PluginTool, type ToolInput } from "@flawtrail/plugin-kit";
 import type { EngagementAccess, FindingAccess } from "../access";
 import type { SessionUser } from "../auth";
@@ -23,7 +24,7 @@ export const onTeam = (user: SessionUser) => can(user, "engagements.view_all") |
 /** Where someone is, with their access to it. 404 when they can't open it or it is kept away from plugins. */
 export async function openPlace(user: SessionUser, at: { engagementId?: string | null; findingId?: string | null }): Promise<Place> {
   if (at.findingId) {
-    const row = await prisma.finding.findFirst({ where: { id: at.findingId, engagement: { pluginsExcluded: false } } });
+    const row = await db.Finding.where((f) => and(f.id.eq(at.findingId!), f.engagement.some({ pluginsExcluded: false }))).first();
     const finding = row && (await findingAccessFor(user, row));
     if (!finding) {
       const away = row ? null : await lockedFindingFor(user, at.findingId);
@@ -33,7 +34,7 @@ export async function openPlace(user: SessionUser, at: { engagementId?: string |
     return { user, finding, engagement: finding.engagement };
   }
   if (at.engagementId) {
-    const row = await prisma.engagement.findUnique({ where: { id: at.engagementId, pluginsExcluded: false } });
+    const row = await db.Engagement.first({ id: at.engagementId, pluginsExcluded: false });
     const engagement = row && (await engagementAccessFor(user, row));
     if (!engagement) notFound("That engagement");
     if (isAway(engagement.engagement.lock)) lockedAway(engagement.engagement);

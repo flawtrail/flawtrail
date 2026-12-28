@@ -1,13 +1,16 @@
 import type { H3Event } from "h3";
-import type { Prisma } from "@flawtrail/db";
+import { always, type CollectionRowOf, type Db, each, sql, there } from "@flawtrail/db";
 import type { SessionUser } from "./auth";
 
 // Comment threads live on a finding (internal or shared with the owners and fixers) or
 // on the report (a section; always internal).
 
-type ThreadWithComments = Prisma.CommentThreadGetPayload<{
-  include: { createdBy: { select: { id: true; name: true; kind: true } }; comments: { include: { author: { select: { id: true; name: true; kind: true } } } } };
-}>;
+export const threadInclude = db.CommentThread.fragment((t) =>
+  t
+    .include("createdBy", (u) => always(u.select("id", "name", "kind")))
+    .include("comments", (c) => c.orderBy((x) => x.createdAt.asc()).include("author", (u) => always(u.select("id", "name", "kind")))),
+);
+type ThreadWithComments = CollectionRowOf<ReturnType<typeof threadInclude>>;
 
 /** The threads as their reader may see them. Pass every one of them that this person can read. */
 export function threadRows(threads: ThreadWithComments[], me: string, { internal }: { internal: boolean }) {
@@ -53,17 +56,17 @@ export interface ThreadAccess {
 /** Everything that comes through here changes something, so it is refused as soon as the engagement is being locked away. */
 export async function requireThread(event: H3Event, id: string, what = "That thread"): Promise<ThreadAccess> {
   const user = await requireUser(event);
-  const t = await prisma.commentThread.findUnique({ where: { id } });
+  const t = await db.CommentThread.first({ id });
   if (!t) notFound(what);
   if (t.findingId) {
-    const f = await prisma.finding.findUniqueOrThrow({ where: { id: t.findingId } });
+    const f = there(await db.Finding.first({ id: t.findingId }));
     const a = await findingAccessFor(user, f);
     if (!a || (t.visibility === "internal" && !a.canSeeInternal)) notFound(what);
     const { lock } = a.engagement.engagement;
     if (lock) deny(lockWords(lock)!);
     return { user, thread: t, finding: f, canComment: a.canComment, canModerate: a.canEdit || a.canReview || a.engagement.canManage || a.canRemediate };
   }
-  const e = await prisma.engagement.findUniqueOrThrow({ where: { id: t.engagementId } });
+  const e = there(await db.Engagement.first({ id: t.engagementId }));
   const a = await engagementAccessFor(user, e);
   if (!a || a.view !== "full") notFound(what);
   if (e.lock) deny(lockWords(e.lock)!);
@@ -75,30 +78,30 @@ export async function requireThread(event: H3Event, id: string, what = "That thr
  * never becomes anything else: everything around it stays with the team. Null when it isn't there any more.
  */
 export function shareComment({ id, threadId }: { id: string; threadId: string }): Promise<string | null> {
-  return prisma.$transaction(async (tx) => {
+  return db.transaction(async (tx) => {
     // Whoever is answering in it right now is either in the list below, or waits until this is done.
-    await tx.$queryRaw`SELECT 1 FROM "CommentThread" WHERE id = ${threadId} FOR UPDATE`;
-    const from = await tx.commentThread.findUnique({ where: { id: threadId }, include: { comments: { orderBy: { createdAt: "asc" }, select: { id: true, authorId: true, answersId: true } } } });
+    await tx.run(sql`SELECT 1 FROM "CommentThread" WHERE id = ${threadId} FOR UPDATE`);
+    const from = await tx.CommentThread.where({ id: threadId }).include("comments", (c) => c.orderBy((co) => co.createdAt.asc()).select("id", "authorId", "answersId")).first();
     const at = from?.comments.findIndex((c) => c.id === id) ?? -1;
     if (!from || at < 0) return null;
     const comment = from.comments[at]!;
     const before = from.comments[at - 1];
     const after = from.comments[at + 1];
-    const to = await tx.commentThread.create({
-      data: { engagementId: from.engagementId, findingId: from.findingId, visibility: "shared", createdById: comment.authorId, ...(!before && { field: from.field, quote: from.quote }) },
-    });
-    await tx.comment.update({ where: { id }, data: { threadId: to.id, sharedAt: new Date(), answersId: comment.answersId ?? before?.id ?? null } });
-    if (after && !after.answersId) await tx.comment.update({ where: { id: after.id }, data: { answersId: id } });
-    if (!before && !after) await tx.commentThread.delete({ where: { id: from.id } });
+    const to = await tx.CommentThread.create({ engagementId: from.engagementId, findingId: from.findingId, visibility: "shared", createdById: comment.authorId, ...(!before && { field: from.field, quote: from.quote }) });
+    there(await tx.Comment.where({ id }).updateFirst({ threadId: to.id, sharedAt: new Date(), answersId: comment.answersId ?? before?.id ?? null }));
+    if (after && !after.answersId) there(await tx.Comment.where({ id: after.id }).updateFirst({ answersId: id }));
+    if (!before && !after) there(await tx.CommentThread.where({ id: from.id }).deleteFirst());
     // What is left was begun by whoever answered first. A plugin finds its own by who began it.
-    else if (!before) await tx.commentThread.update({ where: { id: from.id }, data: { field: "", quote: "", ...(!from.outsideKey && { createdById: after!.authorId }) } });
+    else if (!before) there(await tx.CommentThread.where({ id: from.id }).updateFirst({ field: "", quote: "", ...(!from.outsideKey && { createdById: after!.authorId }) }));
     return to.id;
   });
 }
 
 /** A note that goes with a remediation step, as a shared comment both sides see. Its id goes in the activity. */
-export async function remediationNote(tx: Prisma.TransactionClient, f: { id: string; engagementId: string }, userId: string, body: string | undefined) {
+export async function remediationNote(tx: Db, f: { id: string; engagementId: string }, userId: string, body: string | undefined) {
   if (!body?.trim()) return undefined;
-  const t = await tx.commentThread.create({ data: { engagementId: f.engagementId, findingId: f.id, visibility: "shared", createdById: userId, comments: { create: { authorId: userId, body: body.trim() } } }, select: { comments: { select: { id: true } } } });
+  const t = await tx.CommentThread.select("id")
+    .include("comments", (c) => c.select("id"))
+    .create({ engagementId: f.engagementId, findingId: f.id, visibility: "shared", createdById: userId, comments: each([{ authorId: userId, body: body.trim() }]) });
   return t.comments[0]!.id;
 }

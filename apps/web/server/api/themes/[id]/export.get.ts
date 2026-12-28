@@ -5,7 +5,7 @@ export default defineEventHandler(async (event) => {
   const user = await requireThemes(event);
   const t = await getTheme(param(event));
   const tokens = parseThemeTokens(t.draft);
-  const assets = await prisma.asset.findMany({ where: { id: { in: themeAssetIds(tokens) } } });
+  const assets = await db.Asset.where((a) => a.id.in(themeAssetIds(tokens))).all();
   const file: ThemeExport = {
     format: "flawtrail-theme",
     formatVersion: 1,

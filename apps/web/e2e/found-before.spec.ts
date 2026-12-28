@@ -1,6 +1,6 @@
 import type { APIRequestContext } from "@playwright/test";
 import { docPlainText, type DocNode } from "@flawtrail/core";
-import { prisma } from "@flawtrail/db";
+import { db, closeDb, there } from "@flawtrail/db";
 import { expect, test } from "./fixtures";
 import { apiAs, engagementIds } from "./helpers";
 
@@ -28,7 +28,7 @@ test.beforeAll(async ({ playwright }) => {
 test.afterAll(async () => {
   for (const id of made) await admin.delete(`/api/findings/${id}`);
   await admin.dispose();
-  await prisma.$disconnect();
+  await closeDb();
 });
 
 test("a new finding starts with the text of an earlier one", async ({ page }) => {
@@ -47,8 +47,8 @@ test("a new finding starts with the text of an earlier one", async ({ page }) =>
   const id = page.url().split("/").pop()!;
   made.push(id);
 
-  const earlier = await prisma.finding.findFirstOrThrow({ where: { title: "Stored cross-site scripting in the delivery note" } });
-  const now = await prisma.finding.findUniqueOrThrow({ where: { id } });
+  const earlier = there(await db.Finding.first({ title: "Stored cross-site scripting in the delivery note" }));
+  const now = there(await db.Finding.first({ id }));
   for (const k of ["description", "impact", "recommendation"] as const) expect(text(now[k]), k).toBe(text(earlier[k]));
   expect(now.cwe).toBe(earlier.cwe);
   // The rest is of the test it comes from.
@@ -58,11 +58,11 @@ test("a new finding starts with the text of an earlier one", async ({ page }) =>
 });
 
 test("says when a problem that was fixed is back, and fills only what is empty", async ({ page }) => {
-  const earlier = await prisma.finding.findFirstOrThrow({ where: { title: "Session cookie without the SameSite attribute" } });
+  const earlier = there(await db.Finding.first({ title: "Session cookie without the SameSite attribute" }));
   // The same system, in a test of its own.
   const own = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "What I wrote myself." }] }] };
   const id = await finding("The session cookie has no SameSite attribute", { description: own });
-  await prisma.finding.update({ where: { id }, data: { systemId: earlier.systemId } });
+  there(await db.Finding.where({ id }).updateFirst({ systemId: earlier.systemId }));
 
   await page.goto(`/engagements/${ids["PT-26-016"]}/findings/${id}`);
   const before = page.getByRole("region", { name: "Similar findings" });
@@ -78,7 +78,7 @@ test("says when a problem that was fixed is back, and fills only what is empty",
   expect((await admin.post(`/api/findings/${id}/reuse`, { data: { from: earlier.id } })).status()).toBe(409);
 
   // Whoever reads the activity may not know of the other engagement.
-  const said = await prisma.activityEvent.findFirstOrThrow({ where: { findingId: id, action: "reused_text" } });
+  const said = there(await db.ActivityEvent.first({ findingId: id, action: "reused_text" }));
   expect(JSON.stringify(said.metadata)).not.toContain(earlier.title);
 });
 
@@ -91,7 +91,7 @@ test("somebody who can't open the earlier engagement never hears of it", async (
   expect(may).toContain("PT-26-014");
   expect(may).not.toContain("PT-26-011");
   expect(await similar(lars, ids["PT-26-014"]!, title)).toEqual([]);
-  const hidden = await prisma.finding.findFirstOrThrow({ where: { title: "Invoices of other customers readable by changing the invoice id" } });
+  const hidden = there(await db.Finding.first({ title: "Invoices of other customers readable by changing the invoice id" }));
   const r = await lars.post(`/api/engagements/${ids["PT-26-014"]}/findings`, { data: { title, severity: "medium", earlierId: hidden.id } });
   expect(r.status()).toBe(400);
   expect((await lars.get(`/api/engagements/${ids["PT-26-011"]}/findings/similar`, { params: { title } })).status()).toBe(404);

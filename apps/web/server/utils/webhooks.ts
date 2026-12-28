@@ -1,4 +1,4 @@
-import { OutboundError, parseOutboundUrl, resolveOutbound, type Webhook } from "@flawtrail/db";
+import { OutboundError, parseOutboundUrl, resolveOutbound, type Row } from "@flawtrail/db";
 import { WEBHOOK_EVENTS } from "@flawtrail/core";
 import { z } from "zod";
 
@@ -36,7 +36,7 @@ export async function checkWebhookUrl(raw: string): Promise<string> {
 /** For the audit log and lists: the path can hold a secret. */
 export const webhookHost = (url: string) => URL.parse(url)?.host ?? "";
 
-export function webhookRow(w: Webhook) {
+export function webhookRow(w: Row<"Webhook">) {
   return { id: w.id, name: w.name, url: w.url, host: webhookHost(w.url), events: w.events.length ? w.events : ("all" as const), enabled: w.enabled, createdAt: w.createdAt.toISOString() };
 }
 
@@ -45,7 +45,7 @@ const SEND_LIMIT = { limit: 30, windowMs: 60_000, lockMs: 60_000 };
 export async function webhookToSend(event: Parameters<typeof requirePermission>[0]) {
   const actor = await requirePermission(event, "settings.manage");
   await throttle(event, `webhook-send:${actor.id}`, SEND_LIMIT);
-  const webhook = await prisma.webhook.findUnique({ where: { id: param(event) } });
+  const webhook = await db.Webhook.first({ id: param(event) });
   if (!webhook) notFound("That webhook");
   if (!webhook.enabled) throw createError({ statusCode: 409, statusMessage: "Turn the webhook on first." });
   return { actor, webhook };

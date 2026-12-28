@@ -5,7 +5,7 @@ import { decodeText } from "@flawtrail/plugin-kit";
 // The file itself only ever leaves as a download ([id].get.ts).
 export default defineEventHandler(async (event) => {
   const user = await requireUser(event);
-  const asset = await prisma.asset.findUnique({ where: { id: param(event) } });
+  const asset = await db.Asset.first({ id: param(event) });
   if (asset?.kind !== "evidence" || fileShape(asset.mime) !== "text" || !(await mayReadEvidence(asset, user, null))) throw sayError(404, "missing.file");
   setResponseHeader(event, "Cache-Control", "private, no-store");
   const text = decodeText(await readAsset(asset.path));

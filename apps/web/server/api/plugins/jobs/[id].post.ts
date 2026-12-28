@@ -8,7 +8,7 @@ import { PluginError, runPlugin } from "../../../utils/plugins/run";
 export default defineEventHandler(async (event) => {
   const id = param(event);
   if (verifyToken(/^Bearer (\S+)$/.exec(getHeader(event, "authorization") ?? "")?.[1] ?? null) !== `plugin-job:${id}`) throw createError({ statusCode: 401, statusMessage: "Only the worker can do this." });
-  const job = await prisma.job.findFirst({ where: { id, type: "plugin", status: "running" }, select: { payload: true } });
+  const job = await db.Job.where({ id, type: "plugin", status: "running" }).select("payload").first();
   if (!job) notFound("That job");
   const { pluginId, kind, name, input } = job.payload as unknown as PluginJob;
   const plugin = await activePlugin(pluginId);
@@ -16,8 +16,7 @@ export default defineEventHandler(async (event) => {
   // Turned off or changed since it was queued: nothing to do any more.
   if (!plugin || !m || !(kind === "event" ? (m.events as string[]).includes(name) : m.schedules.some((s) => s.id === name))) return { ok: true, skipped: true };
 
-  const turn = { pluginId_name: { pluginId, name } };
-  const last = kind === "schedule" ? ((await prisma.pluginSchedule.findUnique({ where: turn }))?.lastRunAt ?? null) : null;
+  const last = kind === "schedule" ? ((await db.PluginSchedule.first({ pluginId, name }))?.lastRunAt ?? null) : null;
   const started = new Date();
   try {
     await runPlugin(plugin, { kind, name, input: kind === "event" ? input : { last: last?.toISOString() ?? null }, person: null, event: null });
@@ -26,6 +25,6 @@ export default defineEventHandler(async (event) => {
     throw e;
   }
   // Only a turn that worked counts, so the next one picks up what this one missed.
-  if (kind === "schedule") await prisma.pluginSchedule.updateMany({ where: { pluginId, name }, data: { lastRunAt: started } });
+  if (kind === "schedule") await db.PluginSchedule.where({ pluginId, name }).updateAndCount({ lastRunAt: started });
   return { ok: true };
 });

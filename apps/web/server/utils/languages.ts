@@ -59,6 +59,6 @@ export async function languageOf(event: H3Event): Promise<string> {
       if (match) return match;
     }
   }
-  const org = await prisma.orgSettings.findUnique({ where: { id: "org" }, select: { appLanguage: true } });
+  const org = await db.OrgSettings.where({ id: "org" }).select("appLanguage").first();
   return there(org?.appLanguage) ?? SOURCE;
 }

@@ -6,7 +6,7 @@ export default defineEventHandler(async (event) => {
   const id = param(event);
   // Turning off your own asks for your password first.
   if (id === actor.id) throw createError({ statusCode: 409, statusMessage: "Turn off your own two-factor authentication under Your account." });
-  const target = await prisma.user.findUnique({ where: { id }, select: { name: true } });
+  const target = await db.User.where({ id }).select("name").first();
   if (!target) notFound("That person");
   await assertPersonWithinReach(actor, id);
   if (!(await turnOffSecondStep(id))) throw createError({ statusCode: 409, statusMessage: "They don't have two-factor authentication." });

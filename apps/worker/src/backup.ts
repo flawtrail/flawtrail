@@ -1,5 +1,5 @@
 import { backupProblem, missingWords, type BackupPlan } from "@flawtrail/core";
-import { BACKUP_PAUSES, CheckError, isUsed, lastTime, latestBackups, queueBackup, queueEmails, queueWebhooks, recordCheck, s3Settings, saveBackupPlan, tidyBackups, type Backup, type Job, type PrismaClient } from "@flawtrail/db";
+import { BACKUP_PAUSES, CheckError, isUsed, lastTime, latestBackups, queueBackup, queueEmails, queueWebhooks, recordCheck, s3Settings, saveBackupPlan, tidyBackups, and, type Db, type Row, there } from "@flawtrail/db";
 import { BACKUP_DEFAULTS, BackupError, backupSettings, backupWords, makeBackup, type BackupSettings } from "@flawtrail/db/backup";
 import { log } from "./log";
 import type { Pause } from "./queue";
@@ -34,19 +34,19 @@ function planOf({ settings: s, problem }: ReturnType<typeof settings>): BackupPl
   };
 }
 
-export async function runBackup(prisma: PrismaClient, job: Job): Promise<object> {
+export async function runBackup(db: Db, job: Row<"Job">): Promise<object> {
   const { backupId } = job.payload as { backupId: string };
-  const { count } = await prisma.backup.updateMany({ where: { id: backupId, status: { in: ["queued", "running"] } }, data: { status: "running" } });
+  const count = await db.Backup.where((b) => and(b.id.eq(backupId), b.status.in(["queued", "running"]))).updateAndCount({ status: "running" });
   if (!count) return { made: false };
   const t0 = Date.now();
   try {
     const { settings: s, problem } = settings();
     if (!s) throw new BackupError(problem ?? "Backups aren't set up.");
-    const { good } = await latestBackups(prisma);
+    const { good } = await latestBackups(db);
     const made = await makeBackup(s);
-    const row = await prisma.backup.update({ where: { id: backupId }, data: { ...made, status: "done", finishedAt: new Date() } });
+    const row = there(await db.Backup.where({ id: backupId }).updateFirst({ ...made, bytes: BigInt(made.bytes), status: "done", finishedAt: new Date() }));
     // Not every night again for the same ones.
-    if (made.missing > (good?.missing ?? 0)) await tell(prisma, row, "backup_incomplete", missingWords(made.missing)).catch((e) => log.error("backup error", { job: job.id, error: (e as Error).message }));
+    if (made.missing > (good?.missing ?? 0)) await tell(db, row, "backup_incomplete", missingWords(made.missing)).catch((e) => log.error("backup error", { job: job.id, error: (e as Error).message }));
     log.info("backup made", { job: job.id, ...made, ms: Date.now() - t0 });
     return { made: true };
   } catch (e) {
@@ -54,31 +54,31 @@ export async function runBackup(prisma: PrismaClient, job: Job): Promise<object>
     if (!words) log.error("backup error", { job: job.id, error: (e as Error).message });
     const error = words ?? "Something went wrong. The worker's log has the details.";
     const last = job.attempts >= job.maxAttempts;
-    const row = await prisma.backup.update({ where: { id: backupId }, data: { status: last ? "failed" : "queued", error, finishedAt: last ? new Date() : null } });
-    if (last) await tell(prisma, row, "backup_failed", error);
+    const row = there(await db.Backup.where({ id: backupId }).updateFirst({ status: last ? "failed" : "queued", error, finishedAt: last ? new Date() : null }));
+    if (last) await tell(db, row, "backup_failed", error);
     throw new Error(error);
   }
 }
 
 /** In the audit log, and from there to webhooks and to the administrators. */
-async function tell(prisma: PrismaClient, row: Backup, action: "backup_failed" | "backup_incomplete", reason: string | null): Promise<void> {
-  const event = await prisma.activityEvent.create({ data: { action, entityType: "backup", entityId: row.id, metadata: { reason } } });
-  await Promise.all([queueWebhooks(prisma, event), queueEmails(prisma, event)]);
+async function tell(db: Db, row: Row<"Backup">, action: "backup_failed" | "backup_incomplete", reason: string | null): Promise<void> {
+  const event = await db.ActivityEvent.create({ action, entityType: "backup", entityId: row.id, metadata: { reason } });
+  await Promise.all([queueWebhooks(db, event), queueEmails(db, event)]);
 }
 
 let probe = { at: 0, error: null as string | null };
 
 /** Once a minute: is it time for one, and how are they? */
-export async function lookAfterBackups(prisma: PrismaClient, now = new Date()): Promise<void> {
+export async function lookAfterBackups(db: Db, now = new Date()): Promise<void> {
   const set = settings();
-  await saveBackupPlan(prisma, planOf(set));
-  for (const row of await tidyBackups(prisma)) await tell(prisma, row, "backup_failed", row.error);
+  await saveBackupPlan(db, planOf(set));
+  for (const row of await tidyBackups(db)) await tell(db, row, "backup_failed", row.error);
   if (!set.settings && !set.problem) return;
 
   const { place, at } = set.settings ?? {};
   if (place && at !== undefined) {
     // Not of an empty installation: on a new server, that one would be the latest when somebody wants the real one back.
-    if ((await isUsed(prisma)) && (await queueBackup(prisma, { unlessSince: lastTime(at, now) }))) log.info("backup due");
+    if ((await isUsed(db)) && (await queueBackup(db, { unlessSince: lastTime(at, now) }))) log.info("backup due");
     if (now.getTime() - probe.at > PROBE_EVERY_MS) {
       const error = await place.ready().then(
         () => null,
@@ -87,11 +87,11 @@ export async function lookAfterBackups(prisma: PrismaClient, now = new Date()): 
       probe = { at: now.getTime(), error };
     }
   }
-  const { last, good } = await latestBackups(prisma);
+  const { last, good } = await latestBackups(db);
   const problem = backupProblem({ problem: set.problem ?? probe.error, last, good }, now.getTime());
   // Before the first one there is nothing to say.
   if (!problem && !good) return;
-  await recordCheck(prisma, "backup", async () => {
+  await recordCheck(db, "backup", async () => {
     if (problem) throw new CheckError(problem);
   });
 }

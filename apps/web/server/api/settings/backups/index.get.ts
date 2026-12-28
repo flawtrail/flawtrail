@@ -8,12 +8,12 @@ const LATEST = 20;
 export default defineEventHandler(async (event) => {
   await requirePermission(event, "settings.manage");
   const [known, rows, good, { emailEnabled }] = await Promise.all([
-    backupPlan(prisma),
-    prisma.backup.findMany({ orderBy: { createdAt: "desc" }, take: LATEST }),
-    prisma.backup.findFirst({ where: { status: "done" }, orderBy: { finishedAt: "desc" }, select: { finishedAt: true } }),
+    backupPlan(db),
+    db.Backup.orderBy((b) => b.createdAt.desc()).limit(LATEST).all(),
+    db.Backup.where({ status: "done" }).orderBy((b) => b.finishedAt.desc()).select("finishedAt").first(),
     orgSettings(),
   ]);
-  const people = new Map((await prisma.user.findMany({ where: { id: { in: rows.flatMap((r) => r.startedById ?? []) } }, select: { id: true, name: true } })).map((p) => [p.id, p.name]));
+  const people = new Map((await db.User.where((u) => u.id.in(rows.flatMap((r) => r.startedById ?? []))).select("id", "name").all()).map((p) => [p.id, p.name]));
   return {
     plan: known?.plan ?? null,
     workerRuns: !!known && Date.now() - known.seenAt.getTime() < CHECK_STALE_MS,

@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { EMPTY_DOC, OPEN_ENGAGEMENTS, defaultReportSections, docPlainText, type DocNode } from "@flawtrail/core";
-import type { Engagement, Prisma } from "@flawtrail/db";
+import { and, type Db, everything, type Row, there } from "@flawtrail/db";
 import { normalizeDocument } from "@flawtrail/editor/collab";
 import type { z } from "zod";
 import type { AgentAudit } from "./agent";
@@ -19,7 +19,7 @@ import { sayError } from "./say";
 // there is kept as a version, people see who changed what, and whoever delivers the report
 // is told about what nobody has read (utils/report-sections.ts).
 
-type Tx = Prisma.TransactionClient;
+type Tx = Db;
 
 const OPEN = new Set<string>(OPEN_ENGAGEMENTS);
 /** All the texts of a report in one answer. What is over it is asked for by itself. */
@@ -33,12 +33,12 @@ const guide = (doc: DocNode) => docPlainText(doc).trim().replace(/^\[TODO: ([^]*
 const guides = new Set(defaultReportSections().filter((s) => docPlainText(s.content).includes("[TODO: ")).map((s) => guide(s.content)));
 
 /** Why nobody but people changes this report now, or null. */
-function shut(e: Pick<Engagement, "status">): string | null {
+function shut(e: Pick<Row<"Engagement">, "status">): string | null {
   return OPEN.has(e.status) ? null : `This engagement is ${e.status}, so its report can't be changed. Tell the team what should be different. They can change it and deliver a new version.`;
 }
 
 /** The engagement, for an agent that may work on its report. */
-async function reportFor(agent: SessionUser, id: string, writes: boolean, what?: string): Promise<Engagement> {
+async function reportFor(agent: SessionUser, id: string, writes: boolean, what?: string): Promise<Row<"Engagement">> {
   const { engagement } = await agentEngagement(agent, id, undefined, what);
   assertAgentMay(agent, "report");
   if (!(await mayEditReport(agent, engagement))) agentError(403, "AI is turned off for this engagement, so only people work on its report.");
@@ -67,7 +67,7 @@ const show = (s: { id: string; title: string }, doc: DocNode) => {
 export async function agentReadReport(agent: SessionUser, engagementId: string, sectionId?: string) {
   const e = await reportFor(agent, engagementId, false);
   await collabRooms.flush(`report:${engagementId}`);
-  const rows = await prisma.reportSection.findMany({ where: { engagementId, ...(sectionId && { id: sectionId }) }, orderBy: { order: "asc" }, select: { id: true, title: true, content: true } });
+  const rows = await db.ReportSection.where((r) => and(r.engagementId.eq(engagementId), sectionId ? r.id.eq(sectionId) : everything())).orderBy((r) => r.order.asc()).select("id", "title", "content").all();
   if (sectionId && !rows.length) throw sayError(404, "missing.section");
   const unread = await unreadSections(engagementId);
   const writable = await assertedOr(async () => {
@@ -113,7 +113,7 @@ const authorOf = (agent: SessionUser) => {
 
 /** Under the lock: nobody delivered it or locked it away since. */
 async function assertStillOpen(tx: Tx, agent: SessionUser, engagementId: string) {
-  const e = await tx.engagement.findUniqueOrThrow({ where: { id: engagementId } });
+  const e = there(await tx.Engagement.first({ id: engagementId }));
   const no = e.lock ? lockWords(e.lock) : shut(e);
   if (no) agentError(409, no);
   if (!(await mayEditReport(agent, e))) agentError(403, "AI is turned off for this engagement, so only people work on its report.");
@@ -122,7 +122,7 @@ async function assertStillOpen(tx: Tx, agent: SessionUser, engagementId: string)
 const list = (names: readonly string[]) => new Intl.ListFormat("en-GB").format(names);
 
 export async function writeSection(agent: SessionUser, sectionId: string, { revision, text, mode }: z.infer<typeof agentSectionSchema>) {
-  const known = await prisma.reportSection.findUnique({ where: { id: sectionId }, select: { engagementId: true } });
+  const known = await db.ReportSection.where({ id: sectionId }).select("engagementId").first();
   if (!known) throw sayError(404, "missing.section");
   const { engagementId } = known;
   await reportFor(agent, engagementId, true, "That section");
@@ -146,7 +146,7 @@ export async function writeSection(agent: SessionUser, sectionId: string, { revi
       },
       async done(tx) {
         if (written) await keepSection(tx, sectionId, "agent", author.id, author.via);
-        return tx.reportSection.findUniqueOrThrow({ where: { id: sectionId }, select: { id: true, title: true, content: true } });
+        return tx.ReportSection.where({ id: sectionId }).select("id", "title", "content").first().then(there);
       },
     })
     .catch(async (e) => {
@@ -193,7 +193,7 @@ export async function addSection(agent: SessionUser, engagementId: string, { tit
       },
       async done(tx) {
         await keepSection(tx, id, "agent", author.id, author.via);
-        return tx.reportSection.findUniqueOrThrow({ where: { id }, select: { id: true, title: true, content: true } });
+        return tx.ReportSection.where({ id }).select("id", "title", "content").first().then(there);
       },
     })
     .catch((e) => {

@@ -19,7 +19,7 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { chromium, devices } from "@playwright/test";
-import { prisma } from "@flawtrail/db";
+import { db, all, and, closeDb, json, startsWith, there } from "@flawtrail/db";
 import { openMaker, sizeOf } from "./pictures";
 
 const URL_ = process.env.LOAD_URL ?? "";
@@ -83,7 +83,7 @@ async function upload(file: Buffer, name: string) {
   const t = performance.now();
   return { ...(await call<{ id: string }>("/api/assets", form)), ms: performance.now() - t };
 }
-const codeOf = async (pictures: number) => (await prisma.engagement.findFirstOrThrow({ where: { title: { startsWith: `Heavy ${pictures} ` } }, orderBy: { createdAt: "desc" } }));
+const codeOf = async (pictures: number) => (there(await db.Engagement.where((e) => startsWith(e.title, `Heavy ${pictures} `)).orderBy((e) => e.createdAt.desc()).first()));
 /** Waits for the worker, which looks for work once a second. */
 async function job(id: string) {
   for (;;) {
@@ -103,12 +103,12 @@ const WHAT: Record<string, (args: number[]) => Promise<void>> = {
     for (const count of sizes) {
       const e = await call<{ id: string }>("/api/engagements", { title: `Heavy ${count} screenshots`, type: "web_app", systemIds: [] });
       const lists = count === 100 ? [40, 10, 10, 10, 10, 10, 10] : Array.from({ length: Math.ceil(count / (count > 100 ? 30 : 10)) }, () => (count > 100 ? 30 : 10));
-      const from = await prisma.finding.findMany({ where: { description: { not: { equals: null as never } }, number: { not: null } }, take: lists.length });
+      const from = await db.Finding.where((f) => and(f.description.isNotNull(), f.number.isNotNull())).limit(lists.length).all();
       let bytes = 0;
       const took: number[] = [];
       for (const [i, many] of lists.entries()) {
         const f = await call<{ id: string }>(`/api/engagements/${e.id}/findings`, { title: `${from[i]!.title}, part ${i + 1}`, severity: from[i]!.severity });
-        await prisma.finding.update({ where: { id: f.id }, data: { description: from[i]!.description as object, steps: (from[i]!.steps ?? undefined) as object | undefined, recommendation: (from[i]!.recommendation ?? undefined) as object | undefined, plainText: from[i]!.plainText } });
+        there(await db.Finding.where({ id: f.id }).updateFirst({ description: from[i]!.description, steps: from[i]!.steps, recommendation: from[i]!.recommendation, plainText: from[i]!.plainText }));
         for (let k = 0; k < many; k += 5) {
           const files = await Promise.all(Array.from({ length: Math.min(5, many - k) }, () => maker.make(++made, sizeOf(made))));
           // In order, as somebody does it.
@@ -124,8 +124,8 @@ const WHAT: Record<string, (args: number[]) => Promise<void>> = {
           await call(`/api/findings/${f.id}/evidence`, { kind: "file", caption: "The whole scan", assetId: a.id });
         }
       }
-      await prisma.finding.updateMany({ where: { engagementId: e.id }, data: { state: "ready" } });
-      await prisma.engagement.update({ where: { id: e.id }, data: { status: "reporting" } });
+      await db.Finding.where({ engagementId: e.id }).updateAndCount({ state: "ready" });
+      there(await db.Engagement.where({ id: e.id }).updateFirst({ status: "reporting" }));
       say(`${count} pictures in one engagement`, mb(bytes), `one upload: median ${s(median(took))}, worst ${s(Math.max(...took))}`);
     }
     await maker.close();
@@ -148,7 +148,7 @@ const WHAT: Record<string, (args: number[]) => Promise<void>> = {
 
   async pages() {
     const heavy = await codeOf(300);
-    const busy = await prisma.engagement.findFirstOrThrow({ where: { code: "LOAD-0290" } });
+    const busy = there(await db.Engagement.first({ code: "LOAD-0290" }));
     const apis = ["/api/home", "/api/engagements", "/api/engagements?status=all", "/api/findings", "/api/findings?q=token", "/api/search?q=refund", "/api/insights", "/api/inbox", "/api/activity", "/api/filters", "/api/systems", "/api/workspace", `/api/engagements/${busy.id}`, `/api/engagements/${heavy.id}`];
     for (const path of apis) {
       const took: number[] = [];
@@ -173,7 +173,7 @@ const WHAT: Record<string, (args: number[]) => Promise<void>> = {
 
   async finding() {
     const e = await codeOf(100);
-    const f = await prisma.finding.findFirstOrThrow({ where: { engagementId: e.id, number: 1 } });
+    const f = there(await db.Finding.first({ engagementId: e.id, number: 1 }));
     for (const phone of process.env.LOAD_ONLY === "phone" ? [true] : [false, true]) {
       await visit(`${phone ? "phone" : "computer"}: finding with 40 pictures`, `/engagements/${e.id}/findings/${f.id}`, phone, 5);
       await visit(`${phone ? "phone" : "computer"}: the same, read to the end`, `/engagements/${e.id}/findings/${f.id}`, phone, 3, true);
@@ -206,7 +206,7 @@ const WHAT: Record<string, (args: number[]) => Promise<void>> = {
 
   async password([count = 300]) {
     const e = await codeOf(count);
-    await prisma.orgSettings.updateMany({ data: { pdfPasswords: "choose" } });
+    await db.OrgSettings.where(all()).updateAndCount({ pdfPasswords: "choose" });
     const { assetId } = await job((await call<{ jobId: string }>(`/api/engagements/${e.id}/report/file`, { format: "pdf", drafts: true })).jobId);
     await call(`/api/engagements/${e.id}/pdf-password`, { on: true }, "PUT");
     for (let i = 0; i < 3; i++) {
@@ -218,13 +218,13 @@ const WHAT: Record<string, (args: number[]) => Promise<void>> = {
 
   async lock([count = 300]) {
     const e = await codeOf(count);
-    await prisma.engagement.update({ where: { id: e.id }, data: { status: "delivered", deliveredAt: new Date() } });
+    there(await db.Engagement.where({ id: e.id }).updateFirst({ status: "delivered", deliveredAt: new Date() }));
     const { passphrase } = await call<{ passphrase: string }>(`/api/engagements/${e.id}/lock`, { reason: "Measuring", evenOpen: 100 });
     const until = async (state: string) => {
       for (;;) {
-        const { lock } = await prisma.engagement.findUniqueOrThrow({ where: { id: e.id }, select: { lock: true } });
+        const { lock } = there(await db.Engagement.where({ id: e.id }).select("lock").first());
         if (lock === state) return;
-        const failed = await prisma.job.findFirst({ where: { type: { in: ["lock", "unlock"] }, error: { not: null } }, orderBy: { createdAt: "desc" } });
+        const failed = await db.Job.where((j) => and(j.type.in(["lock", "unlock"]), j.error.isNotNull())).orderBy((j) => j.createdAt.desc()).first();
         if (failed?.error) throw new Error(failed.error);
         await wait(250);
       }
@@ -245,7 +245,7 @@ const WHAT: Record<string, (args: number[]) => Promise<void>> = {
     const r = await during(["worker"], async () => {
       const { id } = await call<{ id: string }>("/api/settings/backups", {});
       for (;;) {
-        const b = await prisma.backup.findUniqueOrThrow({ where: { id } });
+        const b = there(await db.Backup.first({ id }));
         if (b.finishedAt) return b;
         await wait(250);
       }
@@ -323,5 +323,5 @@ await call("/api/auth/login", { email: process.env.SEED_ADMIN_EMAIL, password: p
 try {
   await WHAT[what](args.map(Number));
 } finally {
-  await prisma.$disconnect();
+  await closeDb();
 }

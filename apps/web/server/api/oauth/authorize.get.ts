@@ -1,4 +1,4 @@
-import type { Prisma } from "@flawtrail/db";
+import { has, not } from "@flawtrail/db";
 import { activePlugins } from "../../utils/plugins/active";
 
 // What the page /oauth/authorize says: which app asks, and what the person
@@ -14,16 +14,16 @@ export default defineEventHandler(async (event) => {
   const app = { name: client.name, address: addressOf(redirectUri) };
   if (!(await mayConnect(me))) {
     // Only names they can see anyway.
-    const ask = await prisma.user.findMany({ where: { AND: [peopleScope(me), { role: { permissions: { has: "agents.manage" } } }] }, orderBy: { name: "asc" }, take: 5, select: { name: true } });
+    const ask = await db.User.where(peopleScope(me)).where((u) => u.role.some((r) => has(r.permissions, "agents.manage"))).orderBy((u) => u.name.asc()).limit(5).select("name").all();
     return { state: "may-not" as const, app, writes: can(me, "findings.write"), ask: ask.map((p) => p.name), back: answer({ error: "access_denied" }) };
   }
-  const list = { orderBy: [{ startDate: { sort: "desc", nulls: "last" } }, { code: "desc" }], select: { id: true, code: true, title: true } } satisfies Prisma.EngagementFindManyArgs;
+  const list = db.Engagement.orderBy([(e) => e.startDate.desc({ nulls: "last" }), (e) => e.code.desc()]).select("id", "code", "title");
   const reach = await connectScope(me);
   const direct = mayWriteAs(me, read.request);
   const [engagements, keptAway, plugins] = await Promise.all([
-    prisma.engagement.findMany({ ...list, where: reach, take: 500 }),
+    list.where(reach).limit(500).all(),
     // Theirs too: they should hear why it isn't there to choose, and can choose it for a tool that writes in their name.
-    prisma.engagement.findMany({ ...list, where: { AND: [writeScope(me), { NOT: reach }] }, take: direct ? 500 : 20 }),
+    list.where(writeScope(me)).where((e) => not(reach(e))).limit(direct ? 500 : 20).all(),
     activePlugins(),
   ]);
   return { state: "ask" as const, app, resource, readOnly, direct, needs: await askedFor(event, me), engagements, keptAway, withTools: plugins.filter((p) => p.agentTools && p.package.manifest.tools.length).map((p) => p.package.manifest.name).sort(), back: answer({ error: "access_denied" }) };

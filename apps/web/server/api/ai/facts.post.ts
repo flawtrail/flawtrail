@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { NARRATIVE_FIELDS, cvssVersionOf, docPlainText, findingFactsPrompt, findingFactsSystemPrompt, parseFindingFacts, type DocNode, type SuggestedFacts } from "@flawtrail/core";
 import { z } from "zod";
 import { aiErrorMessage, aiStream } from "../../utils/ai";
+import { and, there } from "@flawtrail/db";
 
 const MAX_MS = 2 * 60_000;
 const input = z.object({ findingId: z.string().min(1).max(64) });
@@ -23,13 +24,12 @@ export default defineEventHandler(async (event) => {
 
   // What somebody is typing right now counts too.
   await collabRooms.flush(`finding:${findingId}`);
-  const f = await prisma.finding.findUniqueOrThrow({
-    where: { id: findingId },
+  const f = there(await db.Finding.where({ id: findingId })
     // Internal evidence stays with the team, and a retest shows how it is after the fix.
-    include: { evidence: { where: { internal: false, retestId: null }, orderBy: [{ order: "asc" }, { createdAt: "asc" }], select: { caption: true, request: true, response: true, body: true } } },
-  });
+    .include("evidence", (e) => e.where({ internal: false, retestId: null }).orderBy([(ev) => ev.order.asc(), (ev) => ev.createdAt.asc()]).select("caption", "request", "response", "body"))
+    .first());
   // Around the finding itself, only what the organisation allows.
-  const others = org.aiSendContext ? await prisma.finding.findMany({ where: { engagementId: engagement.id, id: { not: findingId } }, select: { tags: true } }) : [];
+  const others = org.aiSendContext ? await db.Finding.where((f) => and(f.engagementId.eq(engagement.id), f.id.neq(findingId))).select("tags").all() : [];
   // Without a score, the version the calculator starts with.
   const cvss = cvssVersionOf(f.cvssVector) ?? "4.0";
   const prompt = findingFactsPrompt(

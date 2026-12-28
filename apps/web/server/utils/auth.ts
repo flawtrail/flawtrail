@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { H3Event } from "h3";
 import { DEMO_PERMISSIONS, TOKEN_RIGHTS, hasPermission, type Permission, type TokenRight } from "@flawtrail/core";
-import { access as rules, demoOn, type Prisma } from "@flawtrail/db";
+import { access as rules, demoOn, always, type CollectionRowOf } from "@flawtrail/db";
 import type { ConnectionRules } from "./connections";
 import type { Resource } from "./oauth";
 
@@ -40,8 +40,10 @@ export interface SessionUser {
 export const AGENT_PERMISSIONS = ["agent.submit", "imports.run"] as const;
 
 /** What `accountOf` needs of a user. */
-export const ACCOUNT = { ...rules.VIEWER, email: true, name: true, title: true, kind: true, vendorId: true, isActive: true, role: { select: { key: true, name: true, permissions: true } } } satisfies Prisma.UserSelect;
-type AccountRow = Prisma.UserGetPayload<{ select: typeof ACCOUNT }>;
+export const ACCOUNT_COLUMNS = [...rules.VIEWER, "email", "name", "title", "kind", "vendorId", "isActive"] as const;
+const inside = db.User.fragment((u) => u.include("worksFor", (w) => w.select("customerId")).include("role", (r) => always(r.select("key", "name", "permissions"))));
+export const ACCOUNT = db.User.fragment((u) => u.with(inside).select(...ACCOUNT_COLUMNS));
+type AccountRow = CollectionRowOf<ReturnType<typeof ACCOUNT>>;
 
 /** A user as the rest of the server knows them. The only place that says what an account may do. */
 export function accountOf(u: AccountRow): SessionUser {
@@ -110,21 +112,21 @@ export async function requireApiToken(event: H3Event, need: "read" | TokenRight,
 export async function requireApiKey(event: H3Event, token: string, resource: Resource): Promise<SessionUser> {
   await throttle(event, "api-token", { limit: 600, windowMs: 60_000, lockMs: 60_000 });
   const hash = createHash("sha256").update(token).digest("hex");
-  const [t, rules] = await Promise.all([prisma.apiToken.findUnique({ where: { tokenHash: hash }, include: withOwner() }), connectionRules()]);
+  const [t, rules] = await Promise.all([db.ApiToken.where({ tokenHash: hash }).with(withOwner).first(), connectionRules()]);
   const agent = callerOfKey(t, rules);
   if (!t || !agent) throw sayError(401, t && !isOver(t) ? "token.stopped" : "token.unknown");
   // Over MCP it is an AI that writes, and what an AI writes waits in triage. So there it comes in as an agent.
   if (isOwnKey(agent) && resource === "mcp") throw sayError(403, "token.notMcp");
   const now = new Date();
   if (!t.lastUsedAt || now.getTime() - t.lastUsedAt.getTime() > 60_000) {
-    prisma.apiToken.update({ where: { id: t.id }, data: { lastUsedAt: now, lastUsedIp: keptIp(event) } }).catch(() => {});
+    db.ApiToken.where({ id: t.id }).updateAndCount({ lastUsedAt: now, lastUsedIp: keptIp(event) }).catch(() => {});
   }
   return agent;
 }
 
 /** What `callerOfKey` needs of a key. */
-export const withOwner = () => ({ user: { select: { ...ACCOUNT, owner: { select: ACCOUNT } } } }) satisfies Prisma.ApiTokenInclude;
-type ApiKey = Prisma.ApiTokenGetPayload<{ include: ReturnType<typeof withOwner> }>;
+export const withOwner = db.ApiToken.fragment((t) => t.include("user", (u) => always(u.with(ACCOUNT).include("owner", (o) => o.with(ACCOUNT)))));
+type ApiKey = CollectionRowOf<ReturnType<typeof withOwner>>;
 
 /** An API key that somebody made for themselves. Its account is theirs, so what it does is their own. */
 export const isOwnKey = (caller: SessionUser): boolean => caller.actsFor?.via === "own";

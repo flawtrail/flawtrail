@@ -24,7 +24,6 @@ spec:
           command: [sleep, infinity]
           env:
             {{- include "flawtrail.dataEnv" $part | trim | nindent 12 }}
-            {{- with include "flawtrail.toolsEnv" $part | trim }}{{ . | nindent 12 }}{{ end }}
             {{- with include "flawtrail.backupEnv" $part | trim }}{{ . | nindent 12 }}{{ end }}
           {{- include "flawtrail.locked" . | nindent 10 }}
           resources:

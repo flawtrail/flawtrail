@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { newSigningKey, PUBLIC_CATALOG, signCatalog } from "@flawtrail/plugin-kit/catalog";
 import { hashOf, writePackage } from "@flawtrail/plugin-kit/package";
+import { standIn, type Asked } from "../../../packages/db/src/dev/stand-in";
 
 // The marketplace, against a list and files served by someone who lies.
 
@@ -36,13 +37,15 @@ let bundled: Record<string, string> = {};
 /** The version one plugin has in use, as the database has it. */
 let stored = { sha256: "", file: "" };
 
-vi.stubGlobal("prisma", {
-  pluginCatalog: { findUnique: async () => row, upsert: async (o: { create: object; update: object }) => void (row = row ? { ...row, ...o.update } : { text: "", signature: "", sequence: 0, ...o.create }) },
-  plugin: { findMany: async () => installed, findUnique: async () => ({ id: "tickets", versionId: "v1", version: { sha256: stored.sha256, repository: "" } }), updateMany: async (o: (typeof stopped)[number]) => (stopped.push(o), { count: 1 }) },
-  pluginVersion: { findUnique: async () => ({ file: stored.file }) },
-  job: { deleteMany: async () => undefined },
-  pluginRepository: { findMany: async () => [] },
-});
+const log = {
+  push({ table, method, args, before }: Asked) {
+    if (table === "PluginCatalog" && method === "upsert") row = row ? { ...row, ...args[0].update } : { text: "", signature: "", sequence: 0, ...args[0].create };
+    if (table === "Plugin" && method === "updateAndCount") stopped.push({ where: before[0]!.args[0] as { id: string }, data: args[0] });
+    return 0;
+  },
+};
+const inUse = () => ({ id: "tickets", versionId: "v1", version: { sha256: stored.sha256, repository: "" } });
+vi.stubGlobal("db", standIn({ PluginCatalog: () => (row ? [row] : []), Plugin: ({ method }) => (method === "all" ? installed : [inUse()]), PluginVersion: () => [{ file: stored.file }] }, { log }));
 vi.stubGlobal("useStorage", () => ({ getItemRaw: async (key: string) => bundled[key.split(":").at(-1)!] ?? null }));
 vi.stubGlobal("useRuntimeConfig", () => ({ public: { version: "0.1.0-beta.10" } }));
 vi.stubGlobal("orgSettings", async () => org);

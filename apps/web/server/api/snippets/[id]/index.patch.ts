@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { json, there } from "@flawtrail/db";
 
 const body = z.object({
   name: z.string().trim().min(1).max(120).optional(),
@@ -12,9 +13,9 @@ const body = z.object({
 export default defineEventHandler(async (event) => {
   const user = await requirePermission(event, "library.manage");
   const id = param(event);
-  if (!(await prisma.snippet.findUnique({ where: { id } }))) notFound("That snippet");
+  if (!(await db.Snippet.first({ id }))) notFound("That snippet");
   const b = await readValid(event, body);
-  const row = await prisma.snippet.update({ where: { id }, data: { ...b, content: b.content as object | undefined } });
+  const row = there(await db.Snippet.where({ id }).updateFirst({ ...b, content: json(b.content) }));
   if (b.name || b.description !== undefined || b.tags) {
     await recordActivity(event, { actor: user.id, action: "updated_snippet", entityType: "snippet", entityId: id, metadata: { name: row.name } });
   }

@@ -1,4 +1,4 @@
-import { Prisma } from "@flawtrail/db";
+import { and, count, holds } from "@flawtrail/db";
 
 // What to know before a picture is replaced: where else it goes, and where the
 // original stays whatever happens.
@@ -11,7 +11,7 @@ export default defineEventHandler(async (event) => {
     // Files of the report as it stood, made since the picture was there. Whoever made them has them.
     evidence.internal || evidence.retestId
       ? 0
-      : prisma.job.count({ where: { type: { in: ["pdf", "docx"] }, status: "done", createdAt: { gte: evidence.createdAt }, AND: [{ payload: { path: ["engagementId"], equals: engagementId } }, { payload: { path: ["version"], equals: Prisma.JsonNull } }] } }),
+      : count(db.Job.where((j) => and(j.type.in(["pdf", "docx"]), j.status.eq("done"), j.createdAt.gte(evidence.createdAt), holds(j.payload, { engagementId, version: null })))),
   ]);
   const others = uses.evidence.filter((e) => e.finding.id !== evidence.findingId).map((e) => e.finding);
   return {

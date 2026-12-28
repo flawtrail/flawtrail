@@ -7,7 +7,7 @@ import * as awarenessProtocol from "y-protocols/awareness";
 import type { Peer } from "crossws";
 import { documentHash, normalizeDocument, writeJsonToFragment } from "@flawtrail/editor/collab";
 import { isAway, type DocNode } from "@flawtrail/core";
-import { demoOn, openChannel, type Channel, type ChannelListener } from "@flawtrail/db";
+import { demoOn, openChannel, type Channel, type ChannelListener, sql } from "@flawtrail/db";
 import type { SessionUser } from "./auth";
 import { Servers, type ServerPart } from "./collab-servers";
 import { digestOf, parseRoom, storeOf, textIn, together, type Edit, type Fragments, type Store } from "./collab-store";
@@ -88,19 +88,19 @@ export function onlyCollab({ url }: { url: string }) {
 /** Lets a browser into a room: once, and within a minute. */
 export async function mintCollabTicket({ room, sessionId }: CollabTicket): Promise<string> {
   const token = randomBytes(24).toString("base64url");
-  await prisma.$executeRaw`
+  await db.run(sql`
     WITH old AS (DELETE FROM "LiveTicket" WHERE "expiresAt" < now() AT TIME ZONE 'utc')
     INSERT INTO "LiveTicket" ("tokenHash", "room", "sessionId", "expiresAt")
-    VALUES (${hashSecret(token)}, ${room}, ${sessionId}, now() AT TIME ZONE 'utc' + interval '1 minute')`;
+    VALUES (${hashSecret(token)}, ${room}, ${sessionId}, now() AT TIME ZONE 'utc' + interval '1 minute')`);
   return token;
 }
 
 /** Whoever deletes it has it, so it works once, whichever servers are asked at the same moment. */
 export async function consumeCollabTicket(token: string | null | undefined): Promise<CollabTicket | null> {
   if (!token) return null;
-  const [t] = await prisma.$queryRaw<(CollabTicket & { valid: boolean })[]>`
+  const [t] = await db.rows(sql`
     DELETE FROM "LiveTicket" WHERE "tokenHash" = ${hashSecret(token)}
-    RETURNING "room", "sessionId", "expiresAt" > now() AT TIME ZONE 'utc' AS "valid"`;
+    RETURNING "room", "sessionId", "expiresAt" > now() AT TIME ZONE 'utc' AS "valid"`, { room: "text", sessionId: "text", valid: "bool" });
   return t?.valid ? { room: t.room, sessionId: t.sessionId } : null;
 }
 
@@ -110,11 +110,11 @@ async function roomAccess(sessionId: string, room: string, active = false): Prom
   const p = parseRoom(room);
   if (!user || !p) return null;
   if (p.kind === "finding") {
-    const f = await prisma.finding.findUnique({ where: { id: p.id } });
+    const f = await db.Finding.first({ id: p.id });
     const a = f && (await findingAccessFor(user, f));
     return a?.view === "full" ? { user, canEdit: a.canEdit } : null;
   }
-  const e = await prisma.engagement.findUnique({ where: { id: p.id } });
+  const e = await db.Engagement.first({ id: p.id });
   const a = e && !isAway(e.lock) && (await engagementAccessFor(user, e));
   return a && a.view === "full" ? { user, canEdit: a.canWrite } : null;
 }

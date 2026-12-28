@@ -1,4 +1,4 @@
-import { OutboundError, type PluginRepository } from "@flawtrail/db";
+import { OutboundError, count, type Row, json, type JsonValue } from "@flawtrail/db";
 import { MAX_PACKAGE_BYTES, PACKAGE_ENDING, PackageError, readPackage } from "@flawtrail/plugin-kit/package";
 import type { PluginManifest } from "@flawtrail/plugin-kit";
 import { flawtrailVersion } from "./version";
@@ -23,9 +23,9 @@ export interface RepositoryPlugin {
   manifest: Pick<PluginManifest, "id" | "name" | "version" | "description" | "publisher" | "icon" | "category" | "license" | "homepage" | "source">;
   iconSvg?: string;
 }
-export type Repository = Omit<PluginRepository, "plugins"> & { plugins: RepositoryPlugin[] };
+export type Repository = Omit<Row<"PluginRepository">, "plugins"> & { plugins: RepositoryPlugin[] };
 
-export const repositories = async (): Promise<Repository[]> => (await prisma.pluginRepository.findMany({ orderBy: { createdAt: "asc" } })) as unknown as Repository[];
+export const repositories = async (): Promise<Repository[]> => (await db.PluginRepository.orderBy((p) => p.createdAt.asc()).all()) as unknown as Repository[];
 
 /** The words for an administrator, or null when it is a fault of ours. */
 export const repositoryProblem = (e: unknown): string | null => (e instanceof GitError || e instanceof OutboundError ? e.message : null);
@@ -44,28 +44,28 @@ async function look(url: string) {
       problems.push(`${f.path}: ${e.message}`.slice(0, 500));
     }
   }
-  return { commit, plugins: plugins as object[], problems, fetchedAt: new Date(), error: "" };
+  return { commit, plugins: json(plugins) as readonly JsonValue[], problems, fetchedAt: new Date(), error: "" };
 }
 
 /** Adds a repository after reading it once. Throws GitError or OutboundError when that doesn't work. */
-export async function addRepository(typed: string, addedById: string): Promise<PluginRepository> {
+export async function addRepository(typed: string, addedById: string): Promise<Row<"PluginRepository">> {
   const url = repositoryAddress(typed);
-  if (await prisma.pluginRepository.findUnique({ where: { url } })) throw new GitError("That repository is already added.");
-  if ((await prisma.pluginRepository.count()) >= MOST_REPOSITORIES) throw new GitError(`You can add at most ${MOST_REPOSITORIES} repositories. Remove one first.`);
+  if (await db.PluginRepository.first({ url })) throw new GitError("That repository is already added.");
+  if ((await count(db.PluginRepository)) >= MOST_REPOSITORIES) throw new GitError(`You can add at most ${MOST_REPOSITORIES} repositories. Remove one first.`);
   const found = await look(url);
   if (!found.plugins.length) throw new GitError(found.problems[0] ?? `The repository contains no plugin. Its author has to add the built file, which ends in ${PACKAGE_ENDING}.`);
-  return prisma.pluginRepository.create({ data: { url, addedById, ...found } });
+  return db.PluginRepository.create({ url, addedById, ...found });
 }
 
 /** Looks at every repository again. One that can't be read keeps what it had. */
 export async function refreshRepositories(): Promise<void> {
-  for (const { id, url } of await prisma.pluginRepository.findMany({ select: { id: true, url: true } })) {
+  for (const { id, url } of await db.PluginRepository.select("id", "url").all()) {
     const data = await look(url).catch((e) => {
       if (!repositoryProblem(e)) console.error(`[plugins] could not read ${url}`, e);
       return { error: repositoryProblem(e) ?? "It couldn't be read." };
     });
     // Removed while Flawtrail was reading it.
-    await prisma.pluginRepository.updateMany({ where: { id }, data });
+    await db.PluginRepository.where({ id }).updateAndCount(data);
   }
 }
 

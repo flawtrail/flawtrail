@@ -1,7 +1,7 @@
 import { matchLanguage } from "@flawtrail/i18n";
 import { append, type DocNode, type Language } from "../document";
 import { blankEvidence, blankWritten, composeFinding, cutText, severityIn, severityNamed, severityNote, tooLong, type FileFinding, type WrittenFinding } from "../finding-file";
-import { nameOf, readMarkdown, sectionOf } from "../finding-markdown";
+import { readMarkdown, sectionOf } from "../finding-markdown";
 import { NARRATIVE_KEYS, type NarrativeField } from "../security/finding";
 import { addFact, addText, count, get, isObject, joined, labelOf, lineOf, listOf, textOf, valueBlocks, type Field, type Json, type ToolFile, type ToolFinding } from "./shared";
 

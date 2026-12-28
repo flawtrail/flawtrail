@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { H3Event } from "h3";
-import { type Prisma, randomGroups } from "@flawtrail/db";
+import { randomGroups, addAll, and, count, type Db, or, there } from "@flawtrail/db";
 
 // The second step of signing in with a password: a code from an authenticator
 // app (totp.ts), or a recovery code when the phone is gone. Passkeys and
@@ -22,7 +22,7 @@ export async function secondStepFor(user: { totpSince: Date | null }): Promise<"
 export async function startSecondStep(event: H3Event, user: { id: string; email: string }) {
   await throttleKey(`second-step-start:${user.id}`, { limit: 20, windowMs: 10 * 60_000, lockMs: 10 * 60_000 });
   const secret = newTotpSecret();
-  const { count } = await prisma.user.updateMany({ where: { id: user.id, totpSince: null }, data: { totpSecret: encryptSecret(secret), totpStep: null } });
+  const count = await db.User.where({ id: user.id, totpSince: null }).updateAndCount({ totpSecret: encryptSecret(secret), totpStep: null });
   if (!count) throw alreadyOn();
   const app = (await orgSettings()).appTitle || useRuntimeConfig(event).public.appName;
   return { secret, address: totpAddress(secret, app, user.email) };
@@ -36,17 +36,17 @@ const alreadyOn = () => sayError(409, "secondStep.onAlready");
  */
 export async function turnOnSecondStep(event: H3Event, userId: string, code: string): Promise<{ recoveryCodes: string[]; signedOut: number }> {
   await throttleKey(`second-step-turn-on:${userId}`, { limit: 20, windowMs: 10 * 60_000, lockMs: 10 * 60_000 });
-  const { totpSecret, totpSince } = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { totpSecret: true, totpSince: true } });
+  const { totpSecret, totpSince } = there(await db.User.where({ id: userId }).select("totpSecret", "totpSince").first());
   if (totpSince) throw alreadyOn();
   if (!totpSecret) throw sayError(409, "secondStep.startAgain");
   const step = matchingStep(decryptSecret(totpSecret), code);
   if (step === null) throw sayError(400, "secondStep.checkClock");
   const session = currentSessionId(event);
-  const recoveryCodes = await prisma.$transaction(async (tx) => {
-    const { count } = await tx.user.updateMany({ where: { id: userId, totpSince: null, totpSecret }, data: { totpSince: new Date(), totpStep: step } });
+  const recoveryCodes = await db.transaction(async (tx) => {
+    const count = await tx.User.where({ id: userId, totpSince: null, totpSecret }).updateAndCount({ totpSince: new Date(), totpStep: step });
     if (!count) throw sayError(409, "secondStep.setUpElsewhere");
     // This session has given a code now.
-    if (session) await tx.userSession.updateMany({ where: { id: session, method: "password" }, data: { method: WITH_CODE } });
+    if (session) await tx.UserSession.where({ id: session, method: "password" }).updateAndCount({ method: WITH_CODE });
     return replaceRecoveryCodes(tx, userId);
   });
   return { recoveryCodes, signedOut: await revokeUserSessions(userId, session) };
@@ -54,12 +54,14 @@ export async function turnOnSecondStep(event: H3Event, userId: string, code: str
 
 /** Turn it off for someone, with the recovery codes. False when it wasn't on. */
 export async function turnOffSecondStep(userId: string): Promise<boolean> {
-  const [{ count }] = await prisma.$transaction([
-    prisma.user.updateMany({ where: { id: userId, totpSince: { not: null } }, data: { totpSecret: "", totpSince: null, totpStep: null } }),
-    prisma.recoveryCode.deleteMany({ where: { userId } }),
-  ]);
+  const off = await db.transaction(async (tx) => {
+    // The person first, as whoever makes new codes does: the other way round each would wait for the other.
+    const count = await tx.User.where((u) => and(u.id.eq(userId), u.totpSince.isNotNull())).updateAndCount({ totpSecret: "", totpSince: null, totpStep: null });
+    await tx.RecoveryCode.where({ userId }).deleteAndCount();
+    return count;
+  });
   for (const kind of ["code", "recovery_code"] as const) for (const key of guessKeys(userId, kind)) await resetThrottle(key);
-  return count > 0;
+  return off > 0;
 }
 
 // ── Recovery codes ──
@@ -68,14 +70,14 @@ export async function turnOffSecondStep(userId: string): Promise<boolean> {
 const hashCode = (code: string) => createHash("sha256").update(code).digest("hex");
 
 /** New recovery codes in place of the ones there are. */
-export async function replaceRecoveryCodes(tx: Prisma.TransactionClient, userId: string): Promise<string[]> {
+export async function replaceRecoveryCodes(tx: Db, userId: string): Promise<string[]> {
   const codes = Array.from({ length: RECOVERY_CODES }, () => randomGroups(4, 4));
-  await tx.recoveryCode.deleteMany({ where: { userId } });
-  await tx.recoveryCode.createMany({ data: codes.map((c) => ({ userId, codeHash: hashCode(c.replaceAll("-", "")) })) });
+  await tx.RecoveryCode.where({ userId }).deleteAndCount();
+  await addAll(tx, "RecoveryCode", codes.map((c) => ({ userId, codeHash: hashCode(c.replaceAll("-", "")) })));
   return codes;
 }
 
-export const recoveryCodesLeft = (userId: string) => prisma.recoveryCode.count({ where: { userId, usedAt: null } });
+export const recoveryCodesLeft = (userId: string) => count(db.RecoveryCode.where({ userId, usedAt: null }));
 
 // ── Signing in ──
 
@@ -109,7 +111,7 @@ export async function proveSecondStep(userId: string, { kind, value }: SecondSte
 }
 
 async function useCode(userId: string, code: string): Promise<boolean> {
-  const { totpSecret, totpSince } = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { totpSecret: true, totpSince: true } });
+  const { totpSecret, totpSince } = there(await db.User.where({ id: userId }).select("totpSecret", "totpSince").first());
   if (!totpSecret || !totpSince) return false;
   let secret: string;
   try {
@@ -120,11 +122,11 @@ async function useCode(userId: string, code: string): Promise<boolean> {
   }
   const step = matchingStep(secret, code);
   if (step === null) return false;
-  const { count } = await prisma.user.updateMany({ where: { id: userId, totpSecret, OR: [{ totpStep: null }, { totpStep: { lt: step } }] }, data: { totpStep: step } });
+  const count = await db.User.where((u) => and(u.id.eq(userId), u.totpSecret.eq(totpSecret), or(u.totpStep.isNull(), u.totpStep.lt(step)))).updateAndCount({ totpStep: step });
   return count === 1;
 }
 
 async function useRecoveryCode(userId: string, code: string): Promise<boolean> {
-  const { count } = await prisma.recoveryCode.updateMany({ where: { userId, codeHash: hashCode(code), usedAt: null }, data: { usedAt: new Date() } });
+  const count = await db.RecoveryCode.where({ userId, codeHash: hashCode(code), usedAt: null }).updateAndCount({ usedAt: new Date() });
   return count === 1;
 }

@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import { readdirSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
 import type { APIRequestContext, Page } from "@playwright/test";
-import { encryptSecret, hashPassword, prisma } from "@flawtrail/db";
+import { encryptSecret, hashPassword, db, count, or, there } from "@flawtrail/db";
 import { newTotpSecret, totpCode, totpStep } from "../server/utils/totp";
 import { seedAdmin } from "./env";
 import { expect, expectNoHorizontalOverflow, test } from "./fixtures";
@@ -38,26 +38,24 @@ test.beforeEach(({ playwright, baseURL: url }) => {
 test.afterEach(async () => {
   for (const c of contexts.splice(0)) await c.dispose();
   const ids = people.splice(0);
-  await prisma.activityEvent.deleteMany({ where: { OR: [{ actorId: { in: ids } }, { entityId: { in: ids } }] } });
-  await prisma.user.deleteMany({ where: { id: { in: ids } } });
+  await db.ActivityEvent.where((a) => or(a.actorId.in(ids), a.entityId.in(ids))).deleteAndCount();
+  await db.User.where((u) => u.id.in(ids)).deleteAndCount();
 });
 
 async function newPerson(data: { role?: string; passwordOnce?: boolean } = {}): Promise<Person> {
   const password = randomBytes(18).toString("base64url");
-  const role = await prisma.role.findUniqueOrThrow({ where: { key: data.role ?? "viewer" } });
-  const user = await prisma.user.create({
-    data: { email: `second-${randomBytes(6).toString("hex")}@e2e.example`, name: "Second Step", roleId: role.id, passwordHash: await hashPassword(password), passwordOnce: !!data.passwordOnce },
-  });
+  const role = there(await db.Role.first({ key: data.role ?? "viewer" }));
+  const user = await db.User.create({ email: `second-${randomBytes(6).toString("hex")}@e2e.example`, name: "Second Step", roleId: role.id, passwordHash: await hashPassword(password), passwordOnce: !!data.passwordOnce });
   people.push(user.id);
   return { id: user.id, email: user.email, password };
 }
 /** A code works once, so another sign-in would have to wait for the next one. This forgets which was used. */
 async function freshCode(p: Person, secret: string): Promise<string> {
-  await prisma.user.update({ where: { id: p.id }, data: { totpStep: null } });
+  there(await db.User.where({ id: p.id }).updateFirst({ totpStep: null }));
   return totpCode(secret, totpStep());
 }
 const wrongCode = (secret: string) => String((Number(totpCode(secret, totpStep())) + 500_000) % 1_000_000).padStart(6, "0");
-const actionsOf = async (p: Person) => (await prisma.activityEvent.findMany({ where: { OR: [{ actorId: p.id }, { entityId: p.id }] }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { action: true } })).map((e) => e.action);
+const actionsOf = async (p: Person) => (await db.ActivityEvent.where((a) => or(a.actorId.eq(p.id), a.entityId.eq(p.id))).orderBy([(a) => a.createdAt.asc(), (a) => a.id.asc()]).select("action").all()).map((e) => e.action);
 
 // ── In the browser ──
 
@@ -95,7 +93,7 @@ test("turn it on, then sign in with a code and with a recovery code", async ({ p
   await dialog.getByLabel(/six-digit code/).fill(wrongCode(secret));
   await dialog.getByRole("button", { name: "Turn on" }).click();
   await expect(dialog.getByRole("alert")).toContainText("That code isn't right");
-  expect(await prisma.user.findUniqueOrThrow({ where: { id: p.id } })).toMatchObject({ totpSince: null });
+  expect(there(await db.User.first({ id: p.id }))).toMatchObject({ totpSince: null });
   await dialog.getByLabel(/six-digit code/).fill(totpCode(secret, totpStep()));
   await dialog.getByRole("button", { name: "Turn on" }).click();
 
@@ -114,7 +112,7 @@ test("turn it on, then sign in with a code and with a recovery code", async ({ p
   expect((await elsewhere.get("/api/account")).status(), "the other session has ended").toBe(401);
 
   // Nothing in the database gives them away.
-  const row = await prisma.user.findUniqueOrThrow({ where: { id: p.id }, include: { recoveryCodes: true } });
+  const row = there(await db.User.where({ id: p.id }).include("recoveryCodes").first());
   expect(row.totpSecret).toMatch(/^enc:v1:/);
   expect(JSON.stringify(row)).not.toContain(secret);
   for (const c of codes) expect(JSON.stringify(row)).not.toContain(c.replaceAll("-", ""));
@@ -151,8 +149,8 @@ test("turn it on, then sign in with a code and with a recovery code", async ({ p
 test("new recovery codes, and turning it off", async ({ page }) => {
   const p = await newPerson();
   const { api, codes } = await withSecondStep(p);
-  const used = await prisma.recoveryCode.findMany({ where: { userId: p.id }, take: 8, select: { id: true } });
-  await prisma.recoveryCode.updateMany({ where: { id: { in: used.map((c) => c.id) } }, data: { usedAt: new Date() } });
+  const used = await db.RecoveryCode.where({ userId: p.id }).limit(8).select("id").all();
+  await db.RecoveryCode.where((r) => r.id.in(used.map((c) => c.id))).updateAndCount({ usedAt: new Date() });
   await page.context().addCookies((await api.storageState()).cookies);
   await page.goto("/settings/account");
   await expect(section(page).getByText(/Only 2 recovery codes left/)).toBeVisible();
@@ -175,7 +173,7 @@ test("new recovery codes, and turning it off", async ({ page }) => {
   await dialog.getByLabel("Current password").fill(p.password);
   await dialog.getByRole("button", { name: "Turn off" }).click();
   await expect(section(page).getByText("You sign in with your password only.")).toBeVisible();
-  expect(await prisma.recoveryCode.count({ where: { userId: p.id } })).toBe(0);
+  expect(await count(db.RecoveryCode.where({ userId: p.id }))).toBe(0);
   await page.context().clearCookies();
   await typePassword(page, p);
   await expect(page).toHaveURL(at("/settings/account"));
@@ -218,7 +216,7 @@ test("the code page works before it has loaded its scripts", async ({ browser: c
   // Too late: the password was right a while ago.
   await context.clearCookies();
   await enterPassword();
-  await prisma.userSession.updateMany({ where: { userId: p.id, waitsFor: "code" }, data: { expiresAt: new Date() } });
+  await db.UserSession.where({ userId: p.id, waitsFor: "code" }).updateAndCount({ expiresAt: new Date() });
   await page.getByLabel("Code").fill(await freshCode(p, secret));
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page).toHaveURL(/\/login\?/);
@@ -228,7 +226,7 @@ test("the code page works before it has loaded its scripts", async ({ browser: c
 
 test.describe("asked of everyone", () => {
   test.afterEach(async () => {
-    await prisma.orgSettings.update({ where: { id: "org" }, data: { twoFactorRequired: false } });
+    there(await db.OrgSettings.where({ id: "org" }).updateFirst({ twoFactorRequired: false }));
   });
 
   test("an administrator with one of their own turns it on, and nobody is thrown out", async ({ page }) => {
@@ -279,7 +277,7 @@ test.describe("asked of everyone", () => {
   });
 
   test("with a one-time password they choose their own first", async ({ page }) => {
-    await prisma.orgSettings.update({ where: { id: "org" }, data: { twoFactorRequired: true } });
+    there(await db.OrgSettings.where({ id: "org" }).updateFirst({ twoFactorRequired: true }));
     const p = await newPerson({ passwordOnce: true });
     await typePassword(page, p, "/findings");
     await heading(page, "Choose your password");
@@ -318,7 +316,7 @@ test("an administrator sees who has one, and removes it when the phone is gone",
   await expect(sheet.getByRole("button", { name: "Remove two-factor authentication" })).toHaveCount(0);
   for (const api of [theirs, waiting]) expect(await me(api)).toEqual({ user: null });
   await signedIn(p);
-  expect(await prisma.activityEvent.findFirstOrThrow({ where: { action: "removed_second_step", entityId: p.id }, include: { actor: true } })).toMatchObject({ actor: { email: seedAdmin().email }, metadata: { name: "Second Step", sessionsEnded: 2 } });
+  expect(there(await db.ActivityEvent.where({ action: "removed_second_step", entityId: p.id }).include("actor").first())).toMatchObject({ actor: { email: seedAdmin().email }, metadata: { name: "Second Step", sessionsEnded: 2 } });
 });
 
 // ── Ways around it ──
@@ -350,7 +348,7 @@ async function halfway(p: Person) {
   return api;
 }
 async function anyRoom() {
-  const { id } = await prisma.engagement.findFirstOrThrow({ select: { id: true } });
+  const { id } = there(await db.Engagement.select("id").first());
   return { data: { room: `report:${id}` } };
 }
 const cookieOf = async (api: APIRequestContext) => (await api.storageState()).cookies.find((c) => c.name === "flawtrail-session")!.value;
@@ -389,14 +387,14 @@ test.describe("ways around it", () => {
     expect((await half.post("/api/account/password", { data: { current: p.password, next: "a-way-around-it" } })).status()).toBe(401);
     // What the framework itself says about the session.
     expect(await (await half.get("/api/_auth/session")).text()).not.toContain(p.email);
-    expect(await prisma.user.findUniqueOrThrow({ where: { id: p.id } })).toMatchObject({ isActive: true, totpSince: expect.any(Date) });
+    expect(there(await db.User.first({ id: p.id }))).toMatchObject({ isActive: true, totpSince: expect.any(Date) });
   });
 
   test("a code and a recovery code work once, also at the same moment", async () => {
     const p = await newPerson();
     const { secret, codes } = await withSecondStep(p);
     // The code that turned it on is used up.
-    const step = (await prisma.user.findUniqueOrThrow({ where: { id: p.id } })).totpStep!;
+    const step = (there(await db.User.first({ id: p.id }))).totpStep!;
     const first = await halfway(p);
     expect(await giveCode(first, totpCode(secret, step))).toBe(400);
     const code = await freshCode(p, secret);
@@ -406,7 +404,7 @@ test.describe("ways around it", () => {
     }
     const again = await halfway(p);
     for (const value of [code, codes[0]!]) expect(await giveCode(again, value)).toBe(400);
-    expect(await prisma.recoveryCode.count({ where: { userId: p.id, usedAt: null } })).toBe(9);
+    expect(await count(db.RecoveryCode.where({ userId: p.id, usedAt: null }))).toBe(9);
   });
 
   test("the finished session has a new secret, and a half one doesn't last", async () => {
@@ -414,22 +412,22 @@ test.describe("ways around it", () => {
     const { secret, codes } = await withSecondStep(p);
     const api = await halfway(p);
     const half = await cookieOf(api);
-    const row = await prisma.userSession.findFirstOrThrow({ where: { userId: p.id, waitsFor: "code" } });
+    const row = there(await db.UserSession.first({ userId: p.id, waitsFor: "code" }));
     expect(row.expiresAt.getTime() - row.authenticatedAt.getTime()).toBe(10 * 60_000);
-    expect((await prisma.user.findUniqueOrThrow({ where: { id: p.id } })).lastLoginAt!.getTime(), "not a sign-in yet").toBeLessThan(row.authenticatedAt.getTime());
+    expect((there(await db.User.first({ id: p.id }))).lastLoginAt!.getTime(), "not a sign-in yet").toBeLessThan(row.authenticatedAt.getTime());
     expect(await giveCode(api, await freshCode(p, secret))).toBe(200);
     expect(await cookieOf(api)).not.toBe(half);
     const thief = await browser();
     expect((await thief.get("/api/account", { headers: { cookie: `flawtrail-session=${half}` } })).status()).toBe(401);
-    expect(await prisma.userSession.count({ where: { id: row.id } })).toBe(0);
+    expect(await count(db.UserSession.where({ id: row.id }))).toBe(0);
 
     // Expired, or ended by someone.
-    for (const end of [() => prisma.userSession.updateMany({ where: { userId: p.id, waitsFor: "code" }, data: { expiresAt: new Date() } }), () => prisma.userSession.deleteMany({ where: { userId: p.id } })]) {
+    for (const end of [() => db.UserSession.where({ userId: p.id, waitsFor: "code" }).updateAndCount({ expiresAt: new Date() }), () => db.UserSession.where({ userId: p.id }).deleteAndCount()]) {
       const late = await halfway(p);
       await end();
       expect(await giveCode(late, codes[1]!)).toBe(401);
     }
-    expect(await prisma.recoveryCode.count({ where: { userId: p.id, usedAt: null } }), "none were used up").toBe(10);
+    expect(await count(db.RecoveryCode.where({ userId: p.id, usedAt: null })), "none were used up").toBe(10);
     expect(await giveCode(await browser(), codes[1]!), "without the password").toBe(401);
   });
 
@@ -437,7 +435,7 @@ test.describe("ways around it", () => {
     const p = await newPerson();
     const old = await signedIn(p);
     const secret = newTotpSecret();
-    await prisma.user.update({ where: { id: p.id }, data: { totpSince: new Date(), totpSecret: encryptSecret(secret) } });
+    there(await db.User.where({ id: p.id }).updateFirst({ totpSince: new Date(), totpSecret: encryptSecret(secret) }));
     expect(await me(old)).toEqual({ user: null, secondStep: "code" });
     expect((await old.get("/api/account")).status()).toBe(401);
     expect(await giveCode(old, totpCode(secret, totpStep()))).toBe(200);
@@ -454,7 +452,7 @@ test.describe("ways around it", () => {
     await turnOn(plain, p);
     expect((await plain.post("/api/account/second-step/start", { data: { password: p.password } })).status(), "would replace the secret").toBe(409);
     for (const what of ["turn-off", "recovery-codes"]) expect((await plain.post(`/api/account/second-step/${what}`, { data: {} })).status(), what).toBe(400);
-    expect(await prisma.recoveryCode.count({ where: { userId: p.id } })).toBe(10);
+    expect(await count(db.RecoveryCode.where({ userId: p.id }))).toBe(10);
 
     // Nor through the administrators' way, on themselves or by someone who isn't one.
     const admin = await newPerson({ role: "admin" });
@@ -468,7 +466,7 @@ test.describe("ways around it", () => {
   test("people without a password aren't offered one", async () => {
     const p = await newPerson();
     const api = await signedIn(p);
-    await prisma.user.update({ where: { id: p.id }, data: { passwordHash: null } });
+    there(await db.User.where({ id: p.id }).updateFirst({ passwordHash: null }));
     expect(((await (await api.get("/api/account")).json()) as { secondStep: unknown }).secondStep).toMatchObject({ offered: false, since: null });
     expect((await api.post("/api/account/second-step/start", { data: {} })).status()).toBe(409);
   });
@@ -511,7 +509,7 @@ test.describe("ways around it", () => {
     expect((await api.get("/api/account")).status()).toBe(401);
     await login(api, { ...p, password: password(both) });
     expect(await me(api)).toMatchObject({ user: null, newPassword: { email: p.email } });
-    expect(await prisma.user.findUniqueOrThrow({ where: { id: p.id }, include: { recoveryCodes: true } })).toMatchObject({ totpSecret: "", totpSince: null, recoveryCodes: [] });
+    expect(there(await db.User.where({ id: p.id }).include("recoveryCodes").first())).toMatchObject({ totpSecret: "", totpSince: null, recoveryCodes: [] });
     expect(await actionsOf(p)).toEqual(["signed_in", "turned_on_second_step", "made_password", "used_recovery_code", "signed_in", "changed_password", "removed_second_step", "made_password", "signed_in"]);
   });
 });

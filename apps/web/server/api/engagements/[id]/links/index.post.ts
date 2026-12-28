@@ -21,12 +21,12 @@ export default defineEventHandler(async (event) => {
   if (ahead <= 0) throw createError({ statusCode: 400, statusMessage: "Choose today or a later date." });
   // People choose a day, and that one lasts until it is over where they are.
   if (ahead > (org.reportLinkDays + 1) * DAY) throw createError({ statusCode: 400, statusMessage: `A link can be valid for at most ${org.reportLinkDays === 1 ? "one day" : `${org.reportLinkDays} days`}.` });
-  const version = await prisma.reportVersion.findUnique({ where: { engagementId_number: { engagementId: id, number: b.version } }, select: { id: true, kind: true, pdfAssetId: true } });
+  const version = await db.ReportVersion.where({ engagementId: id, number: b.version }).select("id", "kind", "pdfAssetId").first();
   if (version?.kind !== "delivery") notFound("That version");
   if (e.status !== "delivered" && e.status !== "closed") throw createError({ statusCode: 409, statusMessage: "The report is being edited. Deliver it first." });
   await throttle(event, `report-link:${user.id}`, { limit: 30, windowMs: 10 * 60_000, lockMs: 10 * 60_000 });
   const { token, password, stored } = await newLinkSecrets();
-  const link = await prisma.reportLink.create({ data: { ...stored, versionId: version.id, recipient: b.recipient, createdById: user.id, expiresAt }, include: LINK_FACTS });
+  const link = await db.ReportLink.with(LINK_FACTS).create({ ...stored, versionId: version.id, recipient: b.recipient, createdById: user.id, expiresAt });
   if (!version.pdfAssetId) await askForPdf(id, b.version, user.id);
   await recordActivity(event, { actor: user, action: "made_report_link", entityType: "engagement", entityId: id, engagementId: id, metadata: { ...aboutLink(link), until: b.until } });
   return { link: linkForTeam(link, org), origin: publicOrigin(), path: `/shared#${token}`, password };

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { standIn } from "../../../packages/db/src/dev/stand-in";
 
 vi.mock("@flawtrail/db", async (original) => ({ ...(await original<object>()), backupPlan: async () => null, filesToMove: async () => false }));
 
@@ -10,13 +11,7 @@ beforeEach(() => {
   vi.stubGlobal("defineEventHandler", (f: unknown) => f);
   vi.stubGlobal("requirePermission", async () => undefined);
   vi.stubGlobal("orgSettings", async () => ({ emailEnabled: false }));
-  vi.stubGlobal("prisma", {
-    plugin: { count: async () => on },
-    serviceCheck: { findFirst: async () => ({ ok: true, ms: 1, error: null, at: new Date(Date.now() - HOUR) }) },
-    $queryRaw: async () => [],
-    job: { groupBy: async () => [], count: async () => 0, findFirst: async () => null },
-    backup: { findFirst: async () => null },
-  });
+  vi.stubGlobal("db", standIn({ Plugin: () => Array.from({ length: on }, () => ({})), ServiceCheck: [{ ok: true, ms: 1, error: null, at: new Date(Date.now() - HOUR) }] }));
   vi.stubEnv("PLUGIN_HOST_URL", "http://127.0.0.1:3010");
   vi.stubEnv("LANGUAGETOOL_URL", "http://127.0.0.1:8010");
 });

@@ -1,4 +1,4 @@
-import { comingUp } from "@flawtrail/db";
+import { comingUp, count } from "@flawtrail/db";
 
 const SHOWN = 200;
 
@@ -8,9 +8,9 @@ export default defineEventHandler(async (event) => {
   await requirePermission(event, "settings.manage");
   const [org, customers, all, locked] = await Promise.all([
     orgSettings(),
-    prisma.customer.findMany({ where: { cleanUpMonths: { not: null } }, orderBy: { name: "asc" }, select: { id: true, name: true, cleanUpMonths: true, cleanUpWhat: true } }),
-    comingUp(prisma),
-    prisma.engagement.count({ where: { lock: { not: "" } } }),
+    db.Customer.where((c) => c.cleanUpMonths.isNotNull()).orderBy((c) => c.name.asc()).select("id", "name", "cleanUpMonths", "cleanUpWhat").all(),
+    comingUp(db),
+    count(db.Engagement.where((e) => e.lock.neq(""))),
   ]);
   return {
     cleanUpMonths: org.cleanUpMonths,

@@ -1,5 +1,5 @@
 import { DEFAULT_TODO_WORDS, todoWords } from "@flawtrail/core";
-import { parseSla, themesAsking } from "@flawtrail/db";
+import { parseSla, themesAsking, always, yesFirst } from "@flawtrail/db";
 
 // Shared data every working view needs, loaded once per session on the
 // client: components, fields, themes, snippets, the template list, systems,
@@ -11,28 +11,30 @@ export default defineEventHandler(async (event) => {
 
   const [components, fields, themes, snippets, templates, synonyms, systems, customers, people, agents, org, asking] = await Promise.all([
     // Turned-off components still render where they are used; the picker hides them.
-    prisma.componentDefinition.findMany({ orderBy: { label: "asc" }, select: { id: true, name: true, label: true, description: true, icon: true, inline: true, template: true, css: true, args: true, enabled: true } }),
-    prisma.fieldDefinition.findMany({ orderBy: [{ entity: "asc" }, { order: "asc" }, { label: "asc" }] }),
-    prisma.theme.findMany({ where: { AND: [themeScope(user), { archived: false }] }, orderBy: [{ isDefault: "desc" }, { name: "asc" }], select: { id: true, name: true, description: true, isDefault: true, latestVersionId: true } }),
-    writer || can(user, "library.manage") ? prisma.snippet.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, description: true, content: true, tags: true } }) : [],
+    db.ComponentDefinition.orderBy((c) => c.label.asc()).select("id", "name", "label", "description", "icon", "inline", "template", "css", "args", "enabled").all(),
+    db.FieldDefinition.orderBy([(f) => f.entity.asc(), (f) => f.order.asc(), (f) => f.label.asc()]).all(),
+    db.Theme.where(themeScope(user)).where({ archived: false }).orderBy([yesFirst((t) => t.isDefault), (t) => t.name.asc()]).select("id", "name", "description", "isDefault", "latestVersionId").all(),
+    writer || can(user, "library.manage") ? db.Snippet.orderBy((s) => s.name.asc()).select("id", "name", "description", "content", "tags").all() : [],
     writer
-      ? prisma.findingTemplate.findMany({ where: { archived: false }, orderBy: [{ category: "asc" }, { title: "asc" }], select: { id: true, title: true, category: true, severity: true } })
+      ? db.FindingTemplate.where({ archived: false }).orderBy([(f) => f.category.asc(), (f) => f.title.asc()]).select("id", "title", "category", "severity").all()
       : [],
-    writer || can(user, "library.manage") ? prisma.synonymGroup.findMany({ orderBy: { createdAt: "asc" }, select: { terms: true } }) : [],
-    prisma.system.findMany({ where: { AND: [systemScope(user), { archived: false }] }, orderBy: { name: "asc" }, select: { id: true, key: true, name: true, criticality: true, customerId: true } }),
+    writer || can(user, "library.manage") ? db.SynonymGroup.orderBy((s) => s.createdAt.asc()).select("terms").all() : [],
+    db.System.where(systemScope(user)).where({ archived: false }).orderBy((s) => s.name.asc()).select("id", "key", "name", "criticality", "customerId").all(),
     // Whoever works at one knows which it is.
-    user.outside ? [] : prisma.customer.findMany({ where: { AND: [customerScope(user), { archived: false }] }, orderBy: { name: "asc" }, select: { id: true, key: true, name: true, themeId: true } }),
+    user.outside ? [] : db.Customer.where(customerScope(user)).where({ archived: false }).orderBy((c) => c.name.asc()).select("id", "key", "name", "themeId").all(),
+    // Colleagues: nobody at a customer is ever on a team.
     team
-      ? prisma.user.findMany({
-          // Colleagues: nobody at a customer is ever on a team.
-          where: { isActive: true, kind: "human", customerId: null },
-          orderBy: { name: "asc" },
-          select: { id: true, name: true, title: true, kind: true, someCustomers: true, worksFor: { select: { customerId: true } }, role: { select: { key: true, name: true } }, vendor: { select: { name: true } } },
-        })
+      ? db.User.where({ isActive: true, kind: "human", customerId: null })
+          .orderBy((u) => u.name.asc())
+          .select("id", "name", "title", "kind", "someCustomers")
+          .include("worksFor", (c) => c.select("customerId"))
+          .include("role", (r) => always(r.select("key", "name")))
+          .include("vendor", (v) => v.select("name"))
+          .all()
       : [],
-    team ? prisma.user.findMany({ where: { isActive: true, kind: "agent" }, orderBy: { name: "asc" }, select: { id: true, name: true } }) : [],
-    prisma.orgSettings.findUnique({ where: { id: "org" }, select: { slaDays: true, riskAcceptanceMaxDays: true, todoWords: true } }),
-    team ? themesAsking(prisma) : [],
+    team ? db.User.where({ isActive: true, kind: "agent" }).orderBy((u) => u.name.asc()).select("id", "name").all() : [],
+    db.OrgSettings.where({ id: "org" }).select("slaDays", "riskAcceptanceMaxDays", "todoWords").first(),
+    team ? themesAsking(db) : [],
   ]);
 
   return {

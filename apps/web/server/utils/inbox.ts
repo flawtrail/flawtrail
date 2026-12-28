@@ -1,5 +1,5 @@
 import { OPEN_ENGAGEMENTS, cweName, findingRef, matchPlaces, owaspName, type DocNode, type Place } from "@flawtrail/core";
-import type { InboxItem, Prisma } from "@flawtrail/db";
+import { always, and, type CollectionRowOf, count, type Db, nothing, type Row, there, type Where } from "@flawtrail/db";
 import type { H3Event } from "h3";
 import { z } from "zod";
 import type { SessionUser } from "./auth";
@@ -23,15 +23,15 @@ export const maySortInbox = (user: SessionUser) => can(user, "inbox.triage");
 /** Agents report through their own API (reportToInbox), and plugins through theirs (plugins/inbox.ts). */
 export const mayReport = (user: SessionUser) => can(user, "findings.write") || maySortInbox(user);
 
-export async function requireInboxItem(event: H3Event, id: string): Promise<{ user: SessionUser; item: InboxItem }> {
+export async function requireInboxItem(event: H3Event, id: string): Promise<{ user: SessionUser; item: Row<"InboxItem"> }> {
   const user = await requireUser(event);
-  const item = await prisma.inboxItem.findFirst({ where: { AND: [{ id }, inboxScope(user)] } });
+  const item = await db.InboxItem.where({ id }).where(inboxScope(user)).first();
   if (!item) notFound("That report");
   return { user, item };
 }
 
 export async function assertRoomInInbox(reporterId: string): Promise<void> {
-  if ((await prisma.inboxItem.count({ where: { reporterId, state: "waiting" } })) >= INBOX_WAITING_MAX) {
+  if ((await count(db.InboxItem.where({ reporterId, state: "waiting" }))) >= INBOX_WAITING_MAX) {
     throw createError({ statusCode: 409, statusMessage: `${INBOX_WAITING_MAX} of your reports are already waiting in the inbox. Wait until some of them are triaged.` });
   }
 }
@@ -39,24 +39,16 @@ export async function assertRoomInInbox(reporterId: string): Promise<void> {
 // ---------------------------------------------------------------------------
 // Output
 
-export const inboxListSelect = {
-  id: true,
-  title: true,
-  severity: true,
-  state: true,
-  source: true,
-  reason: true,
-  findingId: true,
-  revision: true,
-  changedAt: true,
-  createdAt: true,
-  decidedAt: true,
-  reporter: { select: { id: true, name: true, kind: true } },
-  decidedBy: { select: { id: true, name: true } },
-  system: { select: { id: true, key: true, name: true } },
-  _count: { select: { evidence: true } },
-} satisfies Prisma.InboxItemSelect;
-type InboxListRow = Prisma.InboxItemGetPayload<{ select: typeof inboxListSelect }>;
+const around = db.InboxItem.fragment((i) =>
+  i
+    .include("reporter", (u) => u.select("id", "name", "kind"))
+    .include("decidedBy", (u) => u.select("id", "name"))
+    .include("system", (s) => s.select("id", "key", "name")),
+);
+export const INBOX_COLUMNS = ["id", "title", "severity", "state", "source", "reason", "findingId", "revision", "changedAt", "createdAt", "decidedAt"] as const;
+/** `evidence` is how much of it there is. */
+export const inboxListSelect = db.InboxItem.fragment((i) => i.with(around).select(...INBOX_COLUMNS).include("evidence", (e) => e.count()));
+type InboxListRow = CollectionRowOf<ReturnType<typeof inboxListSelect>>;
 
 export interface InboxOutcome {
   id: string;
@@ -69,7 +61,7 @@ export interface InboxOutcome {
 export async function inboxOutcomes(user: SessionUser, findingIds: (string | null)[]): Promise<Map<string, InboxOutcome>> {
   const ids = findingIds.filter((id): id is string => !!id);
   if (!ids.length) return new Map();
-  const rows = await prisma.finding.findMany({ where: { AND: [{ id: { in: ids } }, await findingScope(user)] }, select: { id: true, number: true, title: true, engagement: { select: { id: true, code: true } } } });
+  const rows = await db.Finding.where((f) => f.id.in(ids)).where(await findingScope(user)).select("id", "number", "title").include("engagement", (e) => always(e.select("id", "code"))).all();
   return new Map(rows.map((f) => [f.id, { id: f.id, ref: f.number ? findingRef(f.number, f.engagement.code) : null, title: f.title, engagementId: f.engagement.id }]));
 }
 
@@ -89,36 +81,30 @@ export function inboxListItem(i: InboxListRow, outcomes: Map<string, InboxOutcom
     reporter: i.reporter,
     decidedBy: i.decidedBy,
     system: i.system,
-    evidenceCount: i._count.evidence,
+    evidenceCount: i.evidence,
     finding: i.findingId ? (outcomes.get(i.findingId) ?? null) : null,
   };
 }
 
-const inboxInclude = {
-  reporter: inboxListSelect.reporter,
-  decidedBy: inboxListSelect.decidedBy,
-  system: inboxListSelect.system,
-  _count: inboxListSelect._count,
-  evidence: { orderBy: [{ order: "asc" }, { createdAt: "asc" }], include: { asset: { select: FILE_FACTS } } },
-} satisfies Prisma.InboxItemInclude;
+const inboxInclude = db.InboxItem.fragment((i) => i.with(around).include("evidence", (e) => e.orderBy([(x) => x.order.asc(), (x) => x.createdAt.asc()]).include("asset", (a) => a.select(...FILE_FACTS))));
 
 /** Who may take a decision back: whoever sorts, and people who withdrew their own report. Never while its finding is there. */
-function mayRestore(user: SessionUser, i: Pick<InboxItem, "state" | "decidedById" | "findingId">): boolean {
+function mayRestore(user: SessionUser, i: Pick<Row<"InboxItem">, "state" | "decidedById" | "findingId">): boolean {
   if (i.state === "waiting" || (i.state === "accepted" && i.findingId)) return false;
   return maySortInbox(user) || (i.state === "dismissed" && i.decidedById === user.id);
 }
 
-export function assertMayRestore(user: SessionUser, item: InboxItem): void {
+export function assertMayRestore(user: SessionUser, item: Row<"InboxItem">): void {
   if (item.state === "waiting") throw createError({ statusCode: 409, statusMessage: "This report is already waiting in the inbox." });
   if (item.state === "accepted" && item.findingId) throw createError({ statusCode: 409, statusMessage: "This report is already a finding. Dismiss the finding instead." });
   if (!mayRestore(user, item)) deny("Only people who triage the inbox can move this back.");
 }
 
 export async function inboxDetail(user: SessionUser, id: string) {
-  const i = await prisma.inboxItem.findUniqueOrThrow({ where: { id }, include: inboxInclude });
+  const i = there(await db.InboxItem.where({ id }).with(inboxInclude).first());
   const sorts = maySortInbox(user);
   return {
-    ...inboxListItem(i, await inboxOutcomes(user, [i.findingId])),
+    ...inboxListItem({ ...i, evidence: i.evidence.length }, await inboxOutcomes(user, [i.findingId])),
     /** As it was first sent, when it was changed since. */
     original: i.original as Record<string, unknown> | null,
     hint: i.hint,
@@ -149,21 +135,22 @@ export async function inboxDetail(user: SessionUser, id: string) {
 // Where it belongs
 
 /** Prisma filter: open engagements a report can be put in by this person. */
-export async function sortScope(user: SessionUser): Promise<Prisma.EngagementWhereInput> {
-  if (!maySortInbox(user)) return { id: { in: [] } };
-  return { status: { in: OPEN_ENGAGEMENTS }, ...(can(user, "engagements.view_all") ? wall(user) : teamScope(user)) };
+export async function sortScope(user: SessionUser): Promise<Where<"Engagement">> {
+  if (!maySortInbox(user)) return nothing;
+  return (e) => and(e.status.in(OPEN_ENGAGEMENTS), (can(user, "engagements.view_all") ? wall(user)(e) : teamScope(user)(e)));
 }
 
 /** The best guess from its addresses and words, against every system and the scope of open engagements. */
-async function suggestPlace(user: SessionUser, item: Pick<InboxItem, "affected" | "title" | "hint" | "systemId">) {
+async function suggestPlace(user: SessionUser, item: Pick<Row<"InboxItem">, "affected" | "title" | "hint" | "systemId">) {
   const [systems, engagements] = await Promise.all([
-    prisma.system.findMany({ where: { ...wall(user), archived: false }, orderBy: { name: "asc" }, select: { id: true, key: true, name: true, url: true } }),
-    prisma.engagement.findMany({
-      where: await sortScope(user),
+    db.System.where((s) => and(wall(user)(s), s.archived.eq(false))).orderBy((s) => s.name.asc()).select("id", "key", "name", "url").all(),
+    db.Engagement.where(await sortScope(user))
       // active, planned, reporting
-      orderBy: [{ status: "asc" }, { startDate: "desc" }],
-      select: { id: true, code: true, title: true, scope: { where: { inScope: true }, select: { value: true } }, systems: { select: { systemId: true } } },
-    }),
+      .orderBy([(e) => e.status.asc(), (e) => e.startDate.desc()])
+      .select("id", "code", "title")
+      .include("scope", (s) => s.where({ inScope: true }).select("value"))
+      .include("systems", (e) => e.select("systemId"))
+      .all(),
   ]);
   const report = { affected: item.affected, words: `${item.title}\n${item.hint}` };
   const named = systems.find((s) => s.id === item.systemId);
@@ -185,22 +172,22 @@ async function suggestPlace(user: SessionUser, item: Pick<InboxItem, "affected" 
 // ---------------------------------------------------------------------------
 // Decisions
 
-type Tx = Prisma.TransactionClient;
+type Tx = Db;
 
 /** The revision that was on the screen of whoever decides. */
 export const seenRevision = z.number().int().min(0).default(0);
 
 /** Take the decision, unless somebody else just did, or the report was changed after it was opened. Until the transaction ends nobody can add to it either. */
 export async function decideInboxItem(tx: Tx, id: string, seen: number, data: { state: "accepted" | "dismissed"; decidedById: string; reason?: string }): Promise<void> {
-  const { count } = await tx.inboxItem.updateMany({ where: { id, state: "waiting", revision: seen }, data: { ...data, decidedAt: new Date() } });
+  const count = await tx.InboxItem.where({ id, state: "waiting", revision: seen }).updateAndCount({ ...data, decidedAt: new Date() });
   if (count) return;
-  const now = await tx.inboxItem.findUnique({ where: { id }, select: { state: true } });
+  const now = await tx.InboxItem.where({ id }).select("state").first();
   if (now?.state === "waiting") throw sayError(409, "changed.report", undefined, { code: "changed" });
   throw createError({ statusCode: 409, statusMessage: "Somebody else just triaged this report. Reload the inbox." });
 }
 
 /** Its evidence, as a finding takes it. The files were checked when it was reported. */
 export async function inboxEvidence(tx: Tx, itemId: string): Promise<EvidenceInput[]> {
-  const rows = await tx.inboxEvidence.findMany({ where: { itemId }, orderBy: [{ order: "asc" }, { createdAt: "asc" }] });
+  const rows = await tx.InboxEvidence.where({ itemId }).orderBy([(i) => i.order.asc(), (i) => i.createdAt.asc()]).all();
   return rows.map((e) => ({ kind: e.kind as EvidenceInput["kind"], caption: e.caption, request: e.request, response: e.response, body: e.body, assetId: e.assetId, internal: e.internal }));
 }

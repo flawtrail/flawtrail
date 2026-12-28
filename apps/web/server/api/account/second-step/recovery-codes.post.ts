@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { sql } from "@flawtrail/db";
 
 const body = z.object({ password: z.string().max(500).default("") });
 
@@ -7,9 +8,9 @@ export default defineEventHandler(async (event) => {
   const me = await requireUser(event);
   const { password } = await readValid(event, body);
   await confirmIdentity(event, me, password);
-  const recoveryCodes = await prisma.$transaction(async (tx) => {
+  const recoveryCodes = await db.transaction(async (tx) => {
     // Locked, so turning it off at the same moment can't leave codes behind.
-    const [on] = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "User" WHERE id = ${me.id} AND "totpSince" IS NOT NULL FOR UPDATE`;
+    const [on] = await tx.rows(sql`SELECT id FROM "User" WHERE id = ${me.id} AND "totpSince" IS NOT NULL FOR UPDATE`, { id: "text" });
     if (!on) throw sayError(409, "secondStep.offNow");
     return replaceRecoveryCodes(tx, me.id);
   });

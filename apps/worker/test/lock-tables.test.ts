@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { Prisma } from "@flawtrail/db";
+import { modelNames, type ModelName } from "@flawtrail/db";
 import { TABLES } from "@flawtrail/db/lock";
 
 // What happens to each table when an engagement is locked away is one list. This reads the
@@ -32,11 +32,11 @@ describe("the list of tables for locking away", () => {
   it("has every table of the schema, and no others", () => {
     expect(models.size).toBeGreaterThan(50);
     expect(Object.keys(TABLES).sort()).toEqual([...models.keys()].sort());
-    expect(Object.keys(TABLES).sort()).toEqual(Object.values(Prisma.ModelName).sort());
+    expect(Object.keys(TABLES).sort()).toEqual([...modelNames].sort());
   });
 
   it.each([...models])("says of %s which columns point at an engagement, a finding, a report version or an upload", (name, body) => {
-    const fate = TABLES[name as Prisma.ModelName];
+    const fate = TABLES[name as ModelName];
     expect(fate, `${name} isn't in TABLES (packages/db/src/lock/tables.ts)`).toBeDefined();
     expect("points" in fate ? [...(fate.points ?? [])].sort() : [], `Columns of ${name}`).toEqual(pointing(name, body));
   });

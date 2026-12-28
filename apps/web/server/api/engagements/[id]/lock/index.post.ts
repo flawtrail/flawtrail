@@ -17,5 +17,5 @@ export default defineEventHandler(async (event) => {
   const { open } = await beforeLocking(id);
   if (open > b.evenOpen) throw createError({ statusCode: 409, statusMessage: `${open} ${open === 1 ? "finding is" : "findings are"} still open. While the engagement is locked, nobody can see or fix ${open === 1 ? "it" : "them"}.`, data: { code: "open_findings", open } });
   await throttle(event, `new-passphrase:${a.user.id}`, { limit: 20, windowMs: 15 * 60_000, lockMs: 15 * 60_000 });
-  return { passphrase: await orConflict(newLock(prisma, { engagementId: id, userId: a.user.id, reason: b.reason })) };
+  return { passphrase: await orConflict(newLock(db, { engagementId: id, userId: a.user.id, reason: b.reason })) };
 });

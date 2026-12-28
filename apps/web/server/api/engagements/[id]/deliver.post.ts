@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { json, there, and } from "@flawtrail/db";
 
 // Deliver the report: findings that passed QA are released to their system
 // owners (remediation and the SLA clock start), the report is frozen as a
@@ -21,49 +22,44 @@ export default defineEventHandler(async (event) => {
   if (!["active", "reporting", "delivered"].includes(e.status)) throw createError({ statusCode: 409, statusMessage: "Only an engagement in testing or reporting can be delivered." });
   assertRequiredFields(await ownFieldsOf("engagement"), e, "delivering the report");
 
-  const pending = await prisma.finding.groupBy({ by: ["state"], where: { engagementId: id, state: { in: ["triage", "draft", "in_review", "changes_requested"] } }, _count: true });
-  const waiting = pending.reduce((n, r) => n + r._count, 0);
+  const pending = await db.Finding.where((f) => and(f.engagementId.eq(id), f.state.in(["triage", "draft", "in_review", "changes_requested"]))).groupBy("state").aggregate((all) => ({ n: all.count() }));
+  const waiting = pending.reduce((n, r) => n + r.n, 0);
   if (waiting && !b.force) {
     throw createError({
       statusCode: 409,
       statusMessage: `${waiting} ${waiting === 1 ? "finding hasn't" : "findings haven't"} passed QA and won't be in the report.`,
-      data: { code: "unapproved", byState: Object.fromEntries(pending.map((r) => [r.state, r._count])) },
+      data: { code: "unapproved", byState: Object.fromEntries(pending.map((r) => [r.state, r.n])) },
     });
   }
 
-  const findings = await prisma.finding.findMany({ where: { engagementId: id }, select: { id: true } });
+  const findings = await db.Finding.where({ engagementId: id }).select("id").all();
   await Promise.all([collabRooms.flush(`report:${id}`), ...findings.map((f) => collabRooms.flush(`finding:${f.id}`))]);
   const now = new Date();
   // All of it or nothing: findings that are released without a report would
   // stay so, and trying again would tell nobody about them.
-  const { released, r, version, job } = await prisma.$transaction(
-    async (tx) => {
-      // First, so that a second delivery at the same time waits for this one.
-      await tx.engagement.update({ where: { id }, data: { status: "delivered", deliveredAt: now, closedAt: null, ...(b.versionLabel ? { versionLabel: b.versionLabel } : {}) } });
-      await assertSectionsKnown(tx, id, b.unread);
-      const ready = await tx.finding.findMany({ where: { engagementId: id, state: "ready", releasedAt: null }, select: { id: true } });
-      const released = await releaseFindings(tx, ready.map((f) => f.id), a.user.id, now);
-      const r = await liveReport(id, { final: true, db: tx });
-      const last = await tx.reportVersion.findFirst({ where: { engagementId: id }, orderBy: { number: "desc" }, select: { number: true } });
-      const version = await tx.reportVersion.create({
-        data: {
-          engagementId: id,
-          number: (last?.number ?? 0) + 1,
-          kind: "delivery",
-          versionLabel: b.versionLabel ?? e.versionLabel,
-          note: b.note,
-          content: r.content as object,
-          data: r.data as object,
-          meta: r.meta as object,
-          components: (await componentsOf(r)) as object[],
-          themeVersionId: r.themeVersionId,
-          createdById: a.user.id,
-        },
-      });
-      return { released, r, version, job: await enqueueJob("pdf", { engagementId: id, version: version.number, attach: true }, a.user.id, tx) };
-    },
-    { timeout: 60_000, maxWait: 10_000 },
-  );
+  const { released, r, version, job } = await db.transaction(async (tx) => {
+    // First, so that a second delivery at the same time waits for this one.
+    there(await tx.Engagement.where({ id }).updateFirst({ status: "delivered", deliveredAt: now, closedAt: null, ...(b.versionLabel ? { versionLabel: b.versionLabel } : {}) }));
+    await assertSectionsKnown(tx, id, b.unread);
+    const ready = await tx.Finding.where({ engagementId: id, state: "ready", releasedAt: null }).select("id").all();
+    const released = await releaseFindings(tx, ready.map((f) => f.id), a.user.id, now);
+    const r = await liveReport(id, { final: true, db: tx });
+    const last = await tx.ReportVersion.where({ engagementId: id }).orderBy((r) => r.number.desc()).select("number").first();
+    const version = await tx.ReportVersion.create({
+      engagementId: id,
+      number: (last?.number ?? 0) + 1,
+      kind: "delivery",
+      versionLabel: b.versionLabel ?? e.versionLabel,
+      note: b.note,
+      content: json(r.content),
+      data: json(r.data),
+      meta: json(r.meta),
+      components: json(await componentsOf(r)),
+      themeVersionId: r.themeVersionId,
+      createdById: a.user.id,
+    });
+    return { released, r, version, job: await enqueueJob("pdf", { engagementId: id, version: version.number, attach: true }, a.user.id, tx) };
+  }, { timeout: 60_000 });
 
   await recordActivity(event, { actor: a.user, action: "delivered_report", entityType: "engagement", entityId: id, engagementId: id, metadata: { code: e.code, version: version.number, versionLabel: version.versionLabel, findings: r.data.findings.length, released: released.length } });
   for (const f of released) {

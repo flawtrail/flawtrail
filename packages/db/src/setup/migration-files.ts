@@ -2,12 +2,12 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-// The migrations as files, for whoever needs their SQL without Prisma: a restore, and
+// The migrations as files, for whoever needs their SQL: the setup, a restore, and
 // unlocking an engagement that an older version locked away.
 
 let found: string | null = null;
 /** prisma/migrations, from this file or from a bundle of the worker (scripts/bundle.mjs). */
-function folder(): string {
+export function folder(): string {
   if (found) return found;
   for (let dir = dirname(fileURLToPath(import.meta.url)); ; dir = dirname(dir)) {
     for (const at of ["prisma/migrations", "packages/db/prisma/migrations"]) if (existsSync(join(dir, at, "migration_lock.toml"))) return (found = join(dir, at));

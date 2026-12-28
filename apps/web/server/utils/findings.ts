@@ -15,33 +15,33 @@ import {
   type NarrativeField,
   type Severity,
 } from "@flawtrail/core";
-import { parseSla, todoWordsNow, type Finding, type Prisma } from "@flawtrail/db";
+import { parseSla, todoWordsNow, addAll, always, and, type CollectionRowOf, type Db, each, json, type New, plus, type Row, there, type Where } from "@flawtrail/db";
 import { normalizeDocument } from "@flawtrail/editor/collab";
 import { z } from "zod";
 import type { FindingAccess } from "./access";
 import { FILE_FACTS } from "./evidence";
-import { fixersSelect, ownersSelect } from "./parties";
+import { fixersPer, fixersSelect, ownersSelect } from "./parties";
 import { webLink } from "./validate";
 
 // Findings: numbering, snapshots, release and the shapes the API returns.
 // Two shapes: the team's (everything) and the owners' (what was released —
 // no QA state, no internal evidence or threads, no source details).
 
-type Tx = Prisma.TransactionClient;
+type Tx = Db;
 
 /** Next per-engagement number, atomically. Numbers are never reused. */
 export async function allocateFindingNumber(tx: Tx, engagementId: string): Promise<number> {
-  const e = await tx.engagement.update({ where: { id: engagementId }, data: { findingSeq: { increment: 1 } }, select: { findingSeq: true } });
+  const e = there(await tx.Engagement.where({ id: engagementId }).select("findingSeq").updateFirst((e) => ({ findingSeq: plus(e.findingSeq, 1) })));
   return e.findingSeq - 1;
 }
 
 /** Takes a finding out of triage: it becomes a draft with a number, for whoever accepted it to write up. null when somebody else was faster, or when an agent changed it and a person has to read that first. */
-export const acceptFinding = (f: Pick<Finding, "id" | "engagementId" | "number" | "assigneeId">, byId: string | null): Promise<number | null> =>
-  prisma.$transaction(async (tx) => {
-    const { count } = await tx.finding.updateMany({ where: { id: f.id, state: "triage", releasedAt: null, versions: { none: { kind: "agent" } } }, data: { state: "draft", ...(byId && !f.assigneeId ? { assigneeId: byId } : {}) } });
+export const acceptFinding = (f: Pick<Row<"Finding">, "id" | "engagementId" | "number" | "assigneeId">, byId: string | null): Promise<number | null> =>
+  db.transaction(async (tx) => {
+    const count = await tx.Finding.where((fi) => and(fi.id.eq(f.id), fi.state.eq("triage"), fi.releasedAt.isNull(), fi.versions.none({ kind: "agent" }))).updateAndCount({ state: "draft", ...(byId && !f.assigneeId ? { assigneeId: byId } : {}) });
     if (!count) return null;
     const number = f.number ?? (await allocateFindingNumber(tx, f.engagementId));
-    await tx.finding.update({ where: { id: f.id }, data: { number } });
+    there(await tx.Finding.where({ id: f.id }).updateFirst({ number }));
     return number;
   });
 
@@ -63,22 +63,22 @@ export const steadyJson = (value: unknown): string =>
 type VersionKind = "first" | "auto" | "manual" | "agent" | "review" | "release" | "restore";
 
 /** `via`: the app or API key that did it in this person's name. */
-export async function createFindingVersion(findingId: string, kind: VersionKind, userId: string | null, tx: Tx = prisma, via = "") {
-  const f = await tx.finding.findUniqueOrThrow({ where: { id: findingId } });
+export async function createFindingVersion(findingId: string, kind: VersionKind, userId: string | null, tx: Tx = db, via = "") {
+  const f = there(await tx.Finding.first({ id: findingId }));
   const snapshot = Object.fromEntries(SNAPSHOT_FIELDS.map((k) => [k, f[k]]));
-  const last = await tx.findingVersion.findFirst({ where: { findingId }, orderBy: { number: "desc" }, select: { number: true, snapshot: true } });
+  const last = await tx.FindingVersion.where({ findingId }).orderBy((f) => f.number.desc()).select("number", "snapshot").first();
   if (last && kind === "auto" && steadyJson(last.snapshot) === steadyJson(snapshot)) return null;
-  return tx.findingVersion.create({ data: { findingId, number: (last?.number ?? 0) + 1, kind, snapshot: snapshot as object, createdById: userId, via: via.slice(0, 120) } });
+  return tx.FindingVersion.create({ findingId, number: (last?.number ?? 0) + 1, kind, snapshot: json(snapshot), createdById: userId, via: via.slice(0, 120) });
 }
 
 /** Before a finding is changed for the first time: how it came in. What agents and scans bring has no version until then. */
 export async function keepFirst(tx: Tx, findingId: string): Promise<void> {
-  if (!(await tx.findingVersion.findFirst({ where: { findingId }, select: { id: true } }))) await createFindingVersion(findingId, "first", null, tx);
+  if (!(await tx.FindingVersion.where({ findingId }).select("id").first())) await createFindingVersion(findingId, "first", null, tx);
 }
 
 type Narrative = Record<NarrativeField, unknown>;
 
-export interface NewFinding extends Pick<Prisma.FindingUncheckedCreateInput, "title" | "severity" | "cvssVector" | "cvssScore" | "cwe" | "owasp" | "systemId" | "templateId" | "sourceDetail" | "fields"> {
+export interface NewFinding extends Pick<New<"Finding">, "title" | "severity" | "cvssVector" | "cvssScore" | "cwe" | "owasp" | "systemId" | "templateId" | "sourceDetail" | "fields"> {
   engagementId: string;
   /** Whose finding it is. */
   userId: string;
@@ -92,7 +92,7 @@ export interface NewFinding extends Pick<Prisma.FindingUncheckedCreateInput, "ti
   tags: string[];
   /** From cleanNarrative. */
   narrative: Narrative;
-  evidence: Omit<Prisma.EvidenceCreateManyFindingInput, "order" | "createdById">[];
+  evidence: Omit<New<"Evidence">, "order" | "createdById" | "findingId">[];
 }
 
 /** A write-up as the editor keeps it. Refuses what isn't a document. */
@@ -106,23 +106,21 @@ export function cleanNarrative(from: Partial<Narrative>): Narrative {
 
 /** A finding somebody wrote, as a draft of theirs with the next number. */
 export async function createFinding(tx: Tx, { engagementId, userId, assigneeId = userId, fingerprint: given, narrative, evidence, ...rest }: NewFinding) {
-  const docs = Object.fromEntries(NARRATIVE_KEYS.map((k) => [k, (narrative[k] as object | null) ?? undefined]));
-  const created = await tx.finding.create({
-    data: {
-      ...rest,
-      ...docs,
-      engagementId,
-      number: await allocateFindingNumber(tx, engagementId),
-      ...narrativeFacts(narrative, await todoWordsNow(tx)),
-      state: "draft",
-      fingerprint: given || fingerprint(["manual", rest.title, rest.systemId ?? ""]),
-      createdById: userId,
-      assigneeId,
-      lastEditedById: userId,
-      evidence: { create: evidence.map((e, i) => ({ ...e, assetId: e.assetId ?? null, order: i + 1, createdById: userId })) },
-    },
+  const docs = Object.fromEntries(NARRATIVE_KEYS.map((k) => [k, json(narrative[k] ?? undefined)]));
+  const created = await tx.Finding.create({
+    ...rest,
+    ...docs,
+    engagementId,
+    number: await allocateFindingNumber(tx, engagementId),
+    ...narrativeFacts(narrative, await todoWordsNow(tx)),
+    state: "draft",
+    fingerprint: given || fingerprint(["manual", rest.title, rest.systemId ?? ""]),
+    createdById: userId,
+    assigneeId,
+    lastEditedById: userId,
+    evidence: each(evidence.map((e, i) => ({ ...e, assetId: e.assetId ?? null, order: i + 1, createdById: userId }))),
   });
-  if (rest.systemId) await tx.engagementSystem.createMany({ data: [{ engagementId, systemId: rest.systemId }], skipDuplicates: true });
+  if (rest.systemId) await addAll(tx, "EngagementSystem", [{ engagementId, systemId: rest.systemId }], { skip: true });
   await createFindingVersion(created.id, "manual", userId, tx);
   return created;
 }
@@ -132,16 +130,13 @@ export const unionOf = (x: string[], y: string[], max: number) => [...new Set([.
 
 /** Release findings to their system owners: remediation starts, the SLA clock starts. */
 export async function releaseFindings(tx: Tx, ids: string[], userId: string, at = new Date()) {
-  const org = await tx.orgSettings.findUnique({ where: { id: "org" } });
+  const org = await tx.OrgSettings.first({ id: "org" });
   const sla = parseSla(org?.slaDays);
-  const rows = await tx.finding.findMany({ where: { id: { in: ids }, releasedAt: null, state: "ready" } });
+  const rows = await tx.Finding.where((f) => and(f.id.in(ids), f.releasedAt.isNull(), f.state.eq("ready"))).all();
   const released: typeof rows = [];
   for (const f of rows) {
     // Not one that somebody just took back.
-    const { count } = await tx.finding.updateMany({
-      where: { id: f.id, releasedAt: null, state: "ready" },
-      data: { releasedAt: at, releasedById: userId, status: "open", statusChangedAt: at, dueAt: dueDate(f.severity as Severity, at, sla) },
-    });
+    const count = await tx.Finding.where({ id: f.id, releasedAt: null, state: "ready" }).updateAndCount({ releasedAt: at, releasedById: userId, status: "open", statusChangedAt: at, dueAt: dueDate(f.severity as Severity, at, sla) });
     if (!count) continue;
     await createFindingVersion(f.id, "release", userId, tx);
     released.push(f);
@@ -158,7 +153,7 @@ export async function deadlineAfter(f: { severity: string; releasedAt: Date | nu
 /** Where an agent or a scan may still add to a finding: nobody has checked it, or it went back to be worked on. */
 export const UNCHECKED_STATES: string[] = ["triage", "draft", "changes_requested"] satisfies FindingState[];
 /** Prisma filter: only as long as it is one of those. Somebody may have sent it to review a moment ago. */
-export const UNCHECKED = { releasedAt: null, state: { in: UNCHECKED_STATES } } satisfies Prisma.FindingWhereInput;
+export const UNCHECKED: Where<"Finding"> = (f) => and(f.releasedAt.isNull(), f.state.in(UNCHECKED_STATES));
 
 // ---------------------------------------------------------------------------
 // Input
@@ -197,18 +192,19 @@ export const narrativeSchema = z.object(Object.fromEntries(NARRATIVE_KEYS.map((k
 // ---------------------------------------------------------------------------
 // Output
 
-export const findingInclude = {
-  engagement: { select: { id: true, code: true, title: true, status: true, label: true, language: true, aiExcluded: true, pluginsExcluded: true, customerId: true } },
-  system: { select: { id: true, key: true, name: true, criticality: true, ...ownersSelect } },
-  assignee: { select: { id: true, name: true } },
-  ...fixersSelect,
-  createdBy: { select: { id: true, name: true, kind: true } },
-  duplicateOf: { select: { id: true, number: true, title: true } },
-  evidence: { orderBy: [{ order: "asc" }, { createdAt: "asc" }], include: { asset: { select: FILE_FACTS } } },
-  retests: { orderBy: { requestedAt: "desc" }, include: { requestedBy: { select: { id: true, name: true } }, tester: { select: { id: true, name: true } } } },
-} satisfies Prisma.FindingInclude;
+export const findingInclude = db.Finding.fragment((f) =>
+  f
+    .with(fixersSelect)
+    .include("engagement", (e) => always(e.select("id", "code", "title", "status", "label", "language", "aiExcluded", "pluginsExcluded", "customerId")))
+    .include("system", (s) => s.with(ownersSelect).select("id", "key", "name", "criticality"))
+    .include("assignee", (u) => u.select("id", "name"))
+    .include("createdBy", (u) => u.select("id", "name", "kind"))
+    .include("duplicateOf", (d) => d.select("id", "number", "title"))
+    .include("evidence", (e) => e.orderBy([(x) => x.order.asc(), (x) => x.createdAt.asc()]).include("asset", (a) => a.select(...FILE_FACTS)))
+    .include("retests", (r) => r.orderBy((x) => x.requestedAt.desc()).include("requestedBy", (u) => u.select("id", "name")).include("tester", (u) => u.select("id", "name"))),
+);
 
-export type FindingWithRelations = Prisma.FindingGetPayload<{ include: typeof findingInclude }>;
+export type FindingWithRelations = CollectionRowOf<ReturnType<typeof findingInclude>>;
 
 const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
 
@@ -295,36 +291,49 @@ export function transitionsFor(state: FindingState, access: { canEdit: boolean; 
   return (STATE_TRANSITIONS[state] ?? []).filter((t) => (t.needs === "review" ? access.canReview : access.canEdit)).map((t) => ({ to: t.to, label: t.label }));
 }
 
-/** Compact row for lists (engagement findings, cross-engagement lists, owner views). */
-export const findingListSelect = {
-  id: true,
-  number: true,
-  title: true,
-  severity: true,
-  cvssScore: true,
-  state: true,
-  status: true,
-  source: true,
-  sourceDetail: true,
-  releasedAt: true,
-  dueAt: true,
-  riskUntil: true,
-  updatedAt: true,
-  createdAt: true,
-  duplicateOfId: true,
-  todos: true,
-  ticket: true,
-  engagement: { select: { id: true, code: true, title: true } },
-  system: { select: { id: true, key: true, name: true } },
-  assignee: { select: { id: true, name: true } },
-  ...fixersSelect,
-  createdBy: { select: { id: true, name: true, kind: true } },
-  affected: true,
-  retests: { where: { result: "pending" }, orderBy: { requestedAt: "desc" }, take: 1, select: { requestNote: true, requestedAt: true, requestedBy: { select: { id: true, name: true } } } },
-  evidence: { select: { internal: true } },
-} satisfies Prisma.FindingSelect;
+/** What lists show of a finding (engagement findings, cross-engagement lists, owner views). withNames() adds the rest. */
+export const findingListSelect = db.Finding.fragment((f) =>
+  f
+    .select("id", "number", "title", "severity", "cvssScore", "state", "status", "source", "sourceDetail", "releasedAt", "dueAt", "riskUntil", "updatedAt", "createdAt", "duplicateOfId", "todos", "ticket", "affected", "engagementId", "systemId", "assigneeId", "createdById")
+    .include("evidence", (e) => e.select("internal")),
+);
 
-export type FindingListRow = Prisma.FindingGetPayload<{ select: typeof findingListSelect }>;
+/** With the engagement, the system and the people of each finding. The same few are in most rows of a list, so each of them is read once. */
+export async function withNames(rows: CollectionRowOf<ReturnType<typeof findingListSelect>>[]) {
+  const ids = rows.map((f) => f.id);
+  const named = (...keys: ("engagementId" | "systemId" | "assigneeId" | "createdById")[]) => [...new Set(rows.flatMap((f) => keys.map((k) => f[k])).filter((id) => id !== null))];
+  const [engagements, systems, people, fixers, retests] = await Promise.all([
+    db.Engagement.where((e) => e.id.in(named("engagementId"))).select("id", "code", "title").all(),
+    db.System.where((s) => s.id.in(named("systemId"))).select("id", "key", "name").all(),
+    db.User.where((u) => u.id.in(named("assigneeId", "createdById"))).select("id", "name", "kind").all(),
+    fixersPer(ids),
+    db.Retest.where((r) => and(r.findingId.in(ids), r.result.eq("pending")))
+      .orderBy((r) => r.requestedAt.asc())
+      .select("findingId", "requestNote", "requestedAt")
+      .include("requestedBy", (u) => u.select("id", "name"))
+      .all(),
+  ]);
+  const engagement = new Map(engagements.map((e) => [e.id, e]));
+  const system = new Map(systems.map((s) => [s.id, s]));
+  const person = new Map(people.map((u) => [u.id, u]));
+  // The last one that was asked for, when there are more.
+  const retest = new Map(retests.map((r) => [r.findingId, r]));
+  return rows.flatMap((f) => {
+    const its = engagement.get(f.engagementId);
+    // Deleted with its engagement a moment ago.
+    if (!its) return [];
+    return {
+      ...f,
+      engagement: its,
+      system: system.get(f.systemId!) ?? null,
+      assignee: person.get(f.assigneeId!) ?? null,
+      createdBy: person.get(f.createdById!) ?? null,
+      fixers: fixers.get(f.id)!,
+      retest: retest.get(f.id) ?? null,
+    };
+  });
+}
+export type FindingListRow = Awaited<ReturnType<typeof withNames>>[number];
 
 export function findingListItem(f: FindingListRow, view: "full" | "released") {
   const full = view === "full";
@@ -352,13 +361,13 @@ export function findingListItem(f: FindingListRow, view: "full" | "released") {
     todos: full ? (f.todos ?? 0) : null,
     engagement: f.engagement,
     system: f.system,
-    assignee: full ? f.assignee : null,
-    fixers: fixerList(f),
+    assignee: full && f.assignee ? { id: f.assignee.id, name: f.assignee.name } : null,
+    fixers: f.fixers,
     createdBy: full ? f.createdBy : null,
     evidenceCount: f.evidence.filter((e) => full || !e.internal).length,
     affectedCount: f.affected.length,
     /** The owner's open retest request, if one is waiting. */
-    retestRequest: f.retests[0] ? { note: f.retests[0].requestNote, requestedAt: f.retests[0].requestedAt.toISOString(), requestedBy: f.retests[0].requestedBy } : null,
+    retestRequest: f.retest && { note: f.retest.requestNote, requestedAt: f.retest.requestedAt.toISOString(), requestedBy: f.retest.requestedBy },
   };
 }
 

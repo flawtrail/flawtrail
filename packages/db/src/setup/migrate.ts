@@ -1,25 +1,15 @@
-import { spawnSync } from "node:child_process";
-import { createRequire } from "node:module";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { randomUUID } from "node:crypto";
 import { Client } from "pg";
+import { MIGRATIONS_TABLE } from "../backup/restore";
 import { directUrl } from "../client";
 import { SetupError } from "./error";
-import { migrationSql } from "./migration-files";
+import { migrations, migrationSql } from "./migration-files";
 
 // Brings the database to the schema of this version with the migrations in
 // prisma/migrations. They only run forwards, and each one once. Each is one
 // transaction (migrations.test.ts in the web app checks that), so one that
 // fails leaves nothing behind.
-
-const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
-const cli = join(dirname(createRequire(import.meta.url).resolve("prisma/package.json")), "build/index.js");
-
-function prismaCli(...args: string[]): { code: number; output: string } {
-  const r = spawnSync(process.execPath, [cli, ...args], { cwd: root, encoding: "utf8", env: { ...process.env, PRISMA_HIDE_UPDATE_MESSAGE: "1", CHECKPOINT_DISABLE: "1" } });
-  const output = `${r.stdout ?? ""}${r.stderr ?? ""}`.replace(/^(?:Loaded Prisma config|Prisma schema loaded) from .*\n?/gm, "").trim();
-  return { code: r.status ?? 1, output };
-}
+// Which ones were done is in the table _prisma_migrations, as in every backup.
 
 export async function migrate(): Promise<void> {
   const db = new Client({ connectionString: directUrl(), connectionTimeoutMillis: 5000 });
@@ -32,56 +22,57 @@ export async function migrate(): Promise<void> {
     throw new SetupError(`Can't reach the database in ${setting}. Is it running (pnpm db:up)?\n${(e as Error).message}`);
   }
   try {
-    // One at a time: what another setup is still busy with would look cut off.
+    const { rows } = await db.query<{ version: string }>("SELECT current_setting('server_version') AS version");
+    checkVersion(rows[0]!.version);
+    // One at a time: several servers may start together.
     await db.query("SELECT pg_advisory_lock(hashtext('flawtrail-migrate'))");
-    await bringUpToDate(db);
+    const applied = await applyMissing(db);
+    console.log(applied.length ? `Updated the database: ${applied.join(", ")}.` : "The database is up to date.");
   } finally {
     await db.end();
   }
 }
 
-async function bringUpToDate(db: Client): Promise<void> {
-  const before = new Set(await done(db));
-  // One that was cut off left nothing behind, so it can start again.
-  await forgetUnfinished(db);
-  const { code, output } = prismaCli("migrate", "deploy");
-  // Prisma's code for tables without migrations.
-  if (output.includes("P3005")) throw new SetupError("This database has tables that Flawtrail's migrations didn't make. Nothing was changed. Give Flawtrail an empty database of its own.");
-  if (code) {
-    const failed = await forgetUnfinished(db);
-    const what = failed ? `${failed}: ${await reason(db, failed)}\n\nThis step was undone. Nothing of it is in the database.` : output;
-    throw new SetupError(`The database couldn't be updated.\n\n${what}\n\nWhat to do now: docs/OPERATIONS.md, "When an update fails".`);
+const NEWEST_TOO_OLD = 14;
+
+/** The app's questions need a newer PostgreSQL than some servers have: "14.20 (Debian 14.20-1)", "9.6.24", "19beta1". */
+export function checkVersion(version: string): void {
+  if (parseInt(version) > NEWEST_TOO_OLD) return;
+  throw new SetupError(`Flawtrail needs PostgreSQL ${NEWEST_TOO_OLD + 1} or newer, and this server has ${version}. Nothing was changed. Update PostgreSQL first. Until then, the version of Flawtrail that you had goes on working.`);
+}
+
+/** The migrations that a database doesn't have yet. Says which those were. */
+export async function applyMissing(db: Client): Promise<string[]> {
+  const known = (await db.query(`SELECT to_regclass('"_prisma_migrations"') IS NOT NULL AS there`)).rows[0].there;
+  if (!known) {
+    if (await isTaken(db)) throw new SetupError("This database has tables that Flawtrail's migrations didn't make. Nothing was changed. Give Flawtrail an empty database of its own.");
+    await db.query(MIGRATIONS_TABLE);
   }
-  const applied = (await done(db)).filter((n) => !before.has(n));
-  console.log(applied.length ? `Updated the database: ${applied.join(", ")}.` : "The database is up to date.");
+  const done = new Set((await db.query<{ name: string }>(`SELECT migration_name AS name FROM "_prisma_migrations" WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL`)).rows.map((r) => r.name));
+  const missing = migrations().filter((name) => !done.has(name));
+  for (const name of missing) await apply(db, name);
+  return missing;
 }
 
-const names = async (db: Client, where: string): Promise<string[]> => {
-  const { rows } = await db.query(`SELECT to_regclass('"_prisma_migrations"') IS NOT NULL AS there`);
-  if (!rows[0].there) return [];
-  return (await db.query(`SELECT migration_name AS name FROM "_prisma_migrations" WHERE ${where} ORDER BY started_at`)).rows.map((r: { name: string }) => r.name);
-};
-const done = (db: Client) => names(db, "finished_at IS NOT NULL AND rolled_back_at IS NULL");
-
-/** Takes the mark off a migration that didn't finish, so this version or the one before can go on. Says which it was. */
-async function forgetUnfinished(db: Client): Promise<string | null> {
-  const [name] = await names(db, "finished_at IS NULL AND rolled_back_at IS NULL");
-  if (!name) return null;
-  // Not through Prisma: it only knows the migrations of its own version.
-  await db.query(`UPDATE "_prisma_migrations" SET rolled_back_at = now() WHERE migration_name = $1 AND finished_at IS NULL AND rolled_back_at IS NULL`, [name]);
-  return name;
+/** Whether something else lives here. What an extension of PostgreSQL brings along doesn't count. */
+async function isTaken(db: Client): Promise<boolean> {
+  const { rowCount } = await db.query(`
+    SELECT 1 FROM pg_class c WHERE c.relnamespace = current_schema()::regnamespace AND c.relkind IN ('r', 'p', 'v', 'm', 'f')
+      AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid = 'pg_class'::regclass AND d.objid = c.oid AND d.deptype = 'e') LIMIT 1`);
+  return !!rowCount;
 }
 
-/** Why a migration fails. Prisma only reports that its transaction was aborted, so try it once more and undo it. */
-async function reason(db: Client, name: string): Promise<string> {
+async function apply(db: Client, name: string): Promise<void> {
   try {
     await db.query("BEGIN");
     await db.query(migrationSql(name));
-    return "It works now, so something was in the way for a moment. Run this again.";
+    await db.query(`INSERT INTO "_prisma_migrations" (id, checksum, migration_name, finished_at) VALUES ($1, '', $2, now())`, [randomUUID(), name]);
+    await db.query("COMMIT");
   } catch (e) {
+    await db.query("ROLLBACK").catch(() => undefined);
     const { message, detail } = e as { message: string; detail?: string };
-    return detail ? `${message}. ${detail}` : message;
-  } finally {
-    await db.query("ROLLBACK").catch(() => {});
+    throw new SetupError(
+      `The database couldn't be updated.\n\n${name}: ${message}${detail ? `. ${detail}` : ""}\n\nThis step was undone. Nothing of it is in the database.\n\nWhat to do now: docs/OPERATIONS.md, "When an update fails".`,
+    );
   }
 }

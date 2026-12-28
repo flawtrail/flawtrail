@@ -23,8 +23,10 @@ import {
   type Severity,
   type SlaDays,
 } from "@flawtrail/core";
+import { and, or } from "@prisma/orm-postgres/orm-client";
+import type { Db } from "./client";
 import { findingFieldsFor, type ThemeChoice } from "./finding-fields";
-import type { Prisma, PrismaClient } from "./generated/client";
+import { always, count, everything, hasSome, isEmpty, not, yesFirst, type Where } from "./query";
 
 // Builds what the renderer needs for an engagement's report — sections, the
 // data the report components read, and the cover/header metadata — straight
@@ -68,34 +70,38 @@ function ownerName(s: { owners: { role: string; user: { name: string } }[]; owne
 const asDoc = (v: unknown): DocNode | null => (v && typeof v === "object" && (v as DocNode).type === "doc" ? (v as DocNode) : null);
 
 /** The activity log as the sections show it, the oldest first. */
-async function activityFor(prisma: PrismaClient | Prisma.TransactionClient, engagementId: string, asked: NonNullable<ReturnType<typeof activityAsked>>): Promise<NonNullable<ReportData["activity"]>> {
-  const where = { engagementId, ...(!asked.all && { tags: { hasSome: asked.tags } }) };
+async function activityFor(db: Db, engagementId: string, asked: NonNullable<ReturnType<typeof activityAsked>>): Promise<NonNullable<ReportData["activity"]>> {
+  const where: Where<"LogEntry"> = (l) => and(l.engagementId.eq(engagementId), asked.all ? everything() : hasSome(l.tags, asked.tags));
   const [rows, all] = await Promise.all([
-    prisma.logEntry.findMany({ where, orderBy: [{ startedAt: "asc" }, { id: "asc" }], take: REPORT_LOG_MAX, select: { startedAt: true, endedAt: true, who: asked.who, tool: true, target: true, source: asked.source, outcome: true, command: asked.commands, tags: true } }),
-    prisma.logEntry.count({ where }),
+    db.LogEntry.where(where)
+      .orderBy([(l) => l.startedAt.asc(), (l) => l.id.asc()])
+      .limit(REPORT_LOG_MAX)
+      .select("startedAt", "endedAt", "who", "tool", "target", "source", "outcome", "command", "tags")
+      .all(),
+    count(db.LogEntry.where(where)),
   ]);
   return {
-    entries: rows.map(({ startedAt, endedAt, who = "", source = "", command = "", tags, ...r }) => ({ ...r, start: startedAt.toISOString(), end: endedAt?.toISOString() ?? null, who, source, command, tags: tags.filter((t) => asked.tags.includes(t)) })),
+    entries: rows.map(({ startedAt, endedAt, who, source, command, tags, ...r }) => ({ ...r, start: startedAt.toISOString(), end: endedAt?.toISOString() ?? null, who: asked.who ? who : "", source: asked.source ? source : "", command: asked.commands ? command : "", tags: tags.filter((t) => asked.tags.includes(t)) })),
     more: all - rows.length,
   };
 }
 
 /** What plugins stored for the report, by the finding it is about; "" for the engagement itself. Nothing when the engagement is kept away from plugins. */
-async function pluginValues(prisma: PrismaClient | Prisma.TransactionClient, e: { id: string; pluginsExcluded: boolean; findings: { id: string }[] }): Promise<Map<string, ReportPluginValues>> {
+async function pluginValues(db: Db, e: { id: string; pluginsExcluded: boolean; findings: { id: string }[] }): Promise<Map<string, ReportPluginValues>> {
   const out = new Map<string, ReportPluginValues>();
-  const plugins = e.pluginsExcluded ? [] : await prisma.plugin.findMany({ where: { NOT: { reportKeys: { isEmpty: true } } }, select: { id: true, reportKeys: true } });
+  const plugins = e.pluginsExcluded ? [] : await db.Plugin.where((p) => not(isEmpty(p.reportKeys))).select("id", "reportKeys").all();
   if (!plugins.length) return out;
-  const rows = await prisma.pluginStore.findMany({
-    where: {
-      AND: [
-        { OR: plugins.map((p) => ({ pluginId: p.id, key: { in: p.reportKeys } })) },
-        { OR: [{ engagementId: e.id }, { findingId: { in: e.findings.map((f) => f.id) } }] },
-        { OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] },
-      ],
-    },
-    orderBy: [{ pluginId: "asc" }, { key: "asc" }],
-    select: { pluginId: true, key: true, value: true, findingId: true },
-  });
+  const findings = e.findings.map((f) => f.id);
+  const rows = await db.PluginStore.where((s) =>
+    and(
+      or(...plugins.map((p) => and(s.pluginId.eq(p.id), s.key.in(p.reportKeys)))),
+      or(s.engagementId.eq(e.id), s.findingId.in(findings)),
+      or(s.expiresAt.isNull(), s.expiresAt.gt(new Date())),
+    ),
+  )
+    .orderBy([(s) => s.pluginId.asc(), (s) => s.key.asc()])
+    .select("pluginId", "key", "value", "findingId")
+    .all();
   for (const r of rows) {
     const about = r.findingId ?? "";
     if (!out.has(about)) out.set(about, {});
@@ -104,33 +110,47 @@ async function pluginValues(prisma: PrismaClient | Prisma.TransactionClient, e: 
   return out;
 }
 
-export async function loadReportSource(prisma: PrismaClient | Prisma.TransactionClient, engagementId: string, opts: LoadReportOptions = {}): Promise<ReportSource | null> {
+export async function loadReportSource(db: Db, engagementId: string, opts: LoadReportOptions = {}): Promise<ReportSource | null> {
   const [e, settings] = await Promise.all([
-    prisma.engagement.findUnique({
-      where: { id: engagementId },
-      include: {
-        vendor: true,
-        customer: { select: { name: true } },
-        members: { include: { user: { include: { vendor: true } } }, orderBy: { addedAt: "asc" } },
-        systems: { include: { system: { include: { owners: { include: { user: true } }, ownerGroups: { include: { group: true } } } } } },
-        scope: { include: { system: true }, orderBy: [{ inScope: "desc" }, { order: "asc" }, { createdAt: "asc" }] },
-        sections: { orderBy: { order: "asc" } },
-        paths: { where: { inReport: true }, orderBy: [{ order: "asc" }, { createdAt: "asc" }], include: { steps: { orderBy: { order: "asc" } } } },
-        findings: {
-          where: opts.includeUnapproved ? { state: { in: ["draft", "in_review", "changes_requested", "ready"] }, number: { not: null } } : { state: "ready", number: { not: null } },
-          include: {
-            system: true,
-            evidence: { where: { internal: false, retestId: null }, orderBy: [{ order: "asc" }, { createdAt: "asc" }], include: { asset: { select: { originalName: true, size: true } } } },
-            retests: { where: { result: { in: ["passed", "failed"] } }, orderBy: { performedAt: "desc" }, take: 1, include: { tester: true } },
-          },
-        },
-      },
-    }),
-    prisma.orgSettings.findUnique({ where: { id: "org" } }),
+    db.Engagement.where({ id: engagementId })
+      .include("vendor")
+      .include("customer", (c) => c.select("name"))
+      .include("members", (m) => m.include("user", (u) => always(u.include("vendor"))).orderBy((x) => x.addedAt.asc()))
+      .include("systems", (x) =>
+        x.include("system", (s) => always(s.include("owners", (o) => o.include("user")).include("ownerGroups", (o) => o.include("group")))),
+      )
+      .include("scope", (x) => x.include("system").orderBy([yesFirst((s) => s.inScope), (s) => s.order.asc(), (s) => s.createdAt.asc()]))
+      .include("sections", (x) => x.orderBy((s) => s.order.asc()))
+      .include("paths", (x) =>
+        x
+          .where({ inReport: true })
+          .orderBy([(p) => p.order.asc(), (p) => p.createdAt.asc()])
+          .include("steps", (s) => s.orderBy((x) => x.order.asc())),
+      )
+      .include("findings", (x) =>
+        x
+          .where((f) => and(f.state.in(opts.includeUnapproved ? ["draft", "in_review", "changes_requested", "ready"] : ["ready"]), f.number.isNotNull()))
+          .include("system")
+          .include("evidence", (v) =>
+            v
+              .where((v) => and(v.internal.eq(false), v.retestId.isNull()))
+              .orderBy([(v) => v.order.asc(), (v) => v.createdAt.asc()])
+              .include("asset", (a) => a.select("originalName", "size")),
+          )
+          .include("retests", (r) =>
+            r
+              .where((r) => r.result.in(["passed", "failed"]))
+              .orderBy((r) => r.performedAt.desc())
+              .limit(1)
+              .include("tester"),
+          ),
+      )
+      .first(),
+    db.OrgSettings.first({ id: "org" }),
   ]);
   if (!e) return null;
 
-  const [{ fields: defs }, fromPlugins] = await Promise.all([findingFieldsFor(prisma, e), pluginValues(prisma, e)]);
+  const [{ fields: defs }, fromPlugins] = await Promise.all([findingFieldsFor(db, e), pluginValues(db, e)]);
   const { language } = e;
 
   const orgName = settings?.orgName ?? "";
@@ -218,7 +238,7 @@ export async function loadReportSource(prisma: PrismaClient | Prisma.Transaction
   };
   const sections: ReportSectionInput[] = e.sections.map((s) => ({ id: s.id, title: s.title, content: asDoc(s.content) }));
   const asked = activityAsked(sections.map((s) => s.content));
-  if (asked) data.activity = await activityFor(prisma, engagementId, asked);
+  if (asked) data.activity = await activityFor(db, engagementId, asked);
 
   const final = opts.final ?? false;
   const meta = defaultMeta({

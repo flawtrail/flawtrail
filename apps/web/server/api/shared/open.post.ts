@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { plus } from "@flawtrail/db";
 
 // Public: the PDF behind a link, for whoever has its password as well. That one file,
 // and nothing else from here.
@@ -23,9 +24,9 @@ export default defineEventHandler(async (event) => {
 
   // Only now, so that nothing counts that nobody got. And not when somebody ended it in the meantime.
   const now = new Date();
-  const { count } = await prisma.reportLink.updateMany({ where: { id: link.id, endedAt: null }, data: { opened: { increment: 1 }, lastOpenedAt: now } });
+  const count = await db.ReportLink.where({ id: link.id, endedAt: null }).updateAndCount((r) => ({ opened: plus(r.opened, 1), lastOpenedAt: now }));
   if (!count) throw linkGone();
-  const first = (await prisma.reportLink.updateMany({ where: { id: link.id, firstOpenedAt: null }, data: { firstOpenedAt: now } })).count > 0;
+  const first = !!(await db.ReportLink.where({ id: link.id, firstOpenedAt: null }).updateAndCount({ firstOpenedAt: now }));
   await recordActivity(event, { actor: null, action: "opened_report_link", entityType: "engagement", entityId: engagementId, engagementId, metadata: { ...aboutLink(link), first } });
 
   setResponseHeaders(event, {

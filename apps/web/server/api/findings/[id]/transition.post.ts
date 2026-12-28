@@ -27,22 +27,21 @@ export default defineEventHandler(async (event) => {
   if ((to === "changes_requested" || to === "dismissed") && !note && from !== "triage") throw createError({ statusCode: 400, statusMessage: to === "dismissed" ? "Enter a reason for dismissing it." : "Describe what needs to change." });
 
   if (to === "in_review" || to === "ready") {
-    const { fields } = await findingFieldsFor(prisma, a.engagement.engagement);
+    const { fields } = await findingFieldsFor(db, a.engagement.engagement);
     assertRequiredFields(fields, f, to === "ready" ? "approving it" : "submitting it for review");
   }
 
   await collabRooms.flush(`finding:${id}`);
-  const updated = await prisma.$transaction(async (tx) => {
+  const updated = await db.transaction(async (tx) => {
     const number = f.number ?? (to !== "dismissed" ? await allocateFindingNumber(tx, f.engagementId) : null);
-    const { count } = await tx.finding.updateMany({ where: { id, state: from, releasedAt: null }, data: { state: to, number, ...(from === "triage" && to === "draft" && !f.assigneeId ? { assigneeId: a.user.id } : {}) } });
+    const count = await tx.Finding.where({ id, state: from, releasedAt: null }).updateAndCount({ state: to, number, ...(from === "triage" && to === "draft" && !f.assigneeId ? { assigneeId: a.user.id } : {}) });
     if (!count) throw createError({ statusCode: 409, statusMessage: "Somebody just changed the status of this finding. Reload to see it." });
     await assertSeen(tx, id, seen);
     // The reason travels with the finding as an internal comment.
     const reason = note
-      ? await tx.commentThread.create({
-          data: { engagementId: f.engagementId, findingId: id, visibility: "internal", createdById: a.user.id, comments: { create: { authorId: a.user.id, body: note } } },
-          select: { comments: { select: { id: true } } },
-        })
+      ? await tx.CommentThread.select("id")
+        .include("comments", (c) => c.select("id"))
+        .create({ engagementId: f.engagementId, findingId: id, visibility: "internal", createdById: a.user.id, comments: (c) => c.create({ authorId: a.user.id, body: note }) })
       : null;
     if (to === "ready") await createFindingVersion(id, "review", a.user.id, tx);
     return { state: to, number, comment: reason?.comments[0]!.id };

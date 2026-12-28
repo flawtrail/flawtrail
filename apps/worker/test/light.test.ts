@@ -4,7 +4,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { getPrisma, hasLight, queueLightCopies, readAssetFile, readLight, removeUnusedEvidence, storeAsset, type AssetKind } from "@flawtrail/db";
+import { db, hasLight, queueLightCopies, readAssetFile, readLight, removeUnusedEvidence, storeAsset, type AssetKind, all, closeDb, count, startsWith } from "@flawtrail/db";
 import { moveFiles } from "../../../packages/db/src/files/move";
 import { places } from "../../../packages/db/src/files/places";
 import { sealedState } from "../../../packages/db/src/files/seal";
@@ -19,7 +19,6 @@ import { startS3, type S3 } from "./s3-server";
 
 vi.mock("../src/log", () => ({ log: { info: () => undefined, error: () => undefined } }));
 const hasDb = !!process.env.TEST_DATABASE_URL;
-const prisma = hasDb ? getPrisma() : (null as never);
 const ME = `test-${randomUUID()}`;
 let dir: string;
 let s3: S3;
@@ -30,21 +29,21 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   vi.stubEnv("SECRETS_KEY", "a-key-for-tests-only-of-more-than-32-characters");
-  if (hasDb) await prisma.lightCopy.deleteMany();
+  if (hasDb) await db.LightCopy.where(all()).deleteAndCount();
 });
 afterEach(async () => {
   vi.unstubAllEnvs();
   s3.files.clear();
   await rm(dir, { recursive: true, force: true });
   if (!hasDb) return;
-  await prisma.asset.deleteMany({ where: { createdById: { startsWith: ME } } });
-  await prisma.lightCopy.deleteMany();
-  await prisma.job.deleteMany({ where: { type: "pictures" } });
+  await db.Asset.where((a) => startsWith(a.createdById, ME)).deleteAndCount();
+  await db.LightCopy.where(all()).deleteAndCount();
+  await db.Job.where({ type: "pictures" }).deleteAndCount();
 });
 afterAll(async () => {
   await s3.close();
   await rm(dir, { recursive: true, force: true });
-  if (hasDb) await prisma.$disconnect();
+  if (hasDb) await closeDb();
 });
 
 const useBucket = () => {
@@ -62,7 +61,7 @@ const GIF = () => Buffer.concat([Buffer.from("GIF89a"), randomBytes(400_000)]);
 const webp = (flags: number) => Buffer.concat([Buffer.from("RIFF0000WEBPVP8X"), Buffer.from([10, 0, 0, 0, flags, 0, 0, 0, 255, 9, 0, 159, 5, 0]), randomBytes(400_000)]);
 const upload = (data: Buffer, who = ME, kind: AssetKind = "evidence") => storeAsset(data, { kind, originalName: "proof.png", userId: who });
 const beside = (path: string) => path.replace(/\.\w+$/, ".light");
-const statusOf = async (path: string) => (await prisma.lightCopy.findUnique({ where: { path } }))?.status ?? null;
+const statusOf = async (path: string) => (await db.LightCopy.first({ path }))?.status ?? null;
 
 /** Draws every picture as this. */
 const paints = (light: Painter["light"]): Parameters<typeof makeLightCopies>[1] => (work) => work({ light, again: async () => null });
@@ -86,7 +85,7 @@ describe.skipIf(!hasDb)("the light copy of a picture", () => {
     expect(await statusOf(asset.path)).toBe("waiting");
     expect(await hasLight(asset)).toBe(false);
 
-    expect(await makeLightCopies(prisma, copies)).toEqual({ made: 1, without: 0 });
+    expect(await makeLightCopies(db, copies)).toEqual({ made: 1, without: 0 });
     expect(await hasLight(asset)).toBe(true);
     expect(await readLight(asset.path)).toEqual(COPY);
     const stored = await readFile(join(dir, beside(asset.path)));
@@ -104,37 +103,37 @@ describe.skipIf(!hasDb)("the light copy of a picture", () => {
     }
     const others = [await upload(png(400_000, chunk("acTL"))), await upload(webp(2)), await upload(sized("0000ea600000ea60", 400_000))];
     const light = vi.fn<Painter["light"]>();
-    expect(await makeLightCopies(prisma, paints(light))).toEqual({ made: 0, without: 3 });
+    expect(await makeLightCopies(db, paints(light))).toEqual({ made: 0, without: 3 });
     expect(light).not.toHaveBeenCalled();
     for (const a of others) expect(await statusOf(a.path)).toBe("none");
   });
 
   it("isn't kept when it is hardly smaller, or Chrome can't read the picture", async () => {
     const [heavy, broken] = [await upload(png(300_000)), await upload(png(310_000))];
-    await makeLightCopies(prisma, paints(async ({ data }) => (data.length > 305_000 ? null : { mime: "image/png", data: png(250_000), width: 1, height: 1 })));
+    await makeLightCopies(db, paints(async ({ data }) => (data.length > 305_000 ? null : { mime: "image/png", data: png(250_000), width: 1, height: 1 })));
     for (const a of [heavy, broken]) {
       expect(await statusOf(a.path)).toBe("none");
       expect(existsSync(join(dir, beside(a.path)))).toBe(false);
       expect(await hasLight(a)).toBe(false);
     }
     // Looking again doesn't ask for it again.
-    expect(await makeLightCopies(prisma, copies)).toEqual({ made: 0, without: 0 });
+    expect(await makeLightCopies(db, copies)).toEqual({ made: 0, without: 0 });
   });
 
   it("of one that was there before is made when somebody looks", async () => {
     const asset = await upload(png());
-    await prisma.lightCopy.deleteMany();
-    expect(await makeLightCopies(prisma, copies)).toEqual({ made: 0, without: 0 });
+    await db.LightCopy.where(all()).deleteAndCount();
+    expect(await makeLightCopies(db, copies)).toEqual({ made: 0, without: 0 });
     // Several people at the same moment.
     expect(await Promise.all([hasLight(asset), hasLight(asset), hasLight(asset)])).toEqual([false, false, false]);
-    expect(await makeLightCopies(prisma, copies)).toEqual({ made: 1, without: 0 });
+    expect(await makeLightCopies(db, copies)).toEqual({ made: 1, without: 0 });
     expect(await hasLight(asset)).toBe(true);
   });
 
   it("is made again when it is lost or can't be read", async () => {
     const asset = await upload(png());
     for (const spoil of [() => rm(join(dir, beside(asset.path))), () => writeFile(join(dir, beside(asset.path)), "something else"), async () => void vi.stubEnv("SECRETS_KEY", "another-key-for-tests-only-of-more-than-32-characters")]) {
-      await makeLightCopies(prisma, copies);
+      await makeLightCopies(db, copies);
       expect(await readLight(asset.path)).toEqual(COPY);
       await spoil();
       expect(await readLight(asset.path)).toBeNull();
@@ -146,7 +145,7 @@ describe.skipIf(!hasDb)("the light copy of a picture", () => {
     if (where === "bucket") useBucket();
     const data = png();
     const [mine, theirs] = [await upload(data), await upload(data, `${ME}-2`)];
-    await makeLightCopies(prisma, copies);
+    await makeLightCopies(db, copies);
     expect(await removeUnusedEvidence(mine.id)).toBe(true);
     expect(await readLight(theirs.path)).toEqual(COPY);
     expect(await removeUnusedEvidence(theirs.id)).toBe(true);
@@ -157,14 +156,14 @@ describe.skipIf(!hasDb)("the light copy of a picture", () => {
   it("isn't kept when the original was deleted while it was drawn", async () => {
     const asset = await upload(png());
     const slow = paints(async () => (await removeUnusedEvidence(asset.id), { mime: "image/png", data: COPY, width: 1, height: 1 }));
-    expect(await makeLightCopies(prisma, slow)).toEqual({ made: 0, without: 1 });
+    expect(await makeLightCopies(db, slow)).toEqual({ made: 0, without: 1 });
     expect(existsSync(join(dir, beside(asset.path)))).toBe(false);
-    expect(await prisma.lightCopy.count()).toBe(0);
+    expect(await count(db.LightCopy)).toBe(0);
   });
 
   it("moves to the bucket with the others, but not when its original is gone", async () => {
     const [stays, goes] = [await upload(png()), await upload(png())];
-    await makeLightCopies(prisma, copies);
+    await makeLightCopies(db, copies);
     // As when it is deleted by an app that already uses the bucket, at the moment the copy is on its way.
     const at = { ...places(), before: places().folder };
     useBucket();
@@ -176,38 +175,38 @@ describe.skipIf(!hasDb)("the light copy of a picture", () => {
         return write(path, data, check);
       },
     };
-    expect(await moveFiles(prisma, { ...at, main })).toMatchObject({ problems: [] });
+    expect(await moveFiles(db, { ...at, main })).toMatchObject({ problems: [] });
     expect([...s3.files.keys()].sort()).toEqual([stays.path, beside(stays.path)].sort());
     expect(await readLight(stays.path)).toEqual(COPY);
   });
 });
 
 describe.skipIf(!hasDb)("the job that draws them", () => {
-  const claim = () => claimJob(prisma, "me", ["pictures"]);
+  const claim = () => claimJob(db, "me", ["pictures"]);
 
   it("is only there when pictures wait, and never twice", async () => {
-    await queueLightCopies(prisma);
+    await queueLightCopies(db);
     expect(await claim()).toBeNull();
     await upload(png());
-    await Promise.all([queueLightCopies(prisma), queueLightCopies(prisma), queueLightCopies(prisma)]);
+    await Promise.all([queueLightCopies(db), queueLightCopies(db), queueLightCopies(db)]);
     const job = (await claim())!;
     expect(job).toMatchObject({ id: "pictures" });
     // While one worker is at it, there is none for another.
-    await queueLightCopies(prisma);
+    await queueLightCopies(db);
     expect(await claim()).toBeNull();
-    await completeJob(prisma, job, {});
-    await queueLightCopies(prisma);
+    await completeJob(db, job, {});
+    await queueLightCopies(db);
     expect(await claim()).toMatchObject({ id: "pictures", attempts: 1 });
   });
 
   it("waits a while after it failed", async () => {
     await upload(png());
-    await queueLightCopies(prisma);
-    expect(await failJob(prisma, (await claim())!, "Chrome is away.")).toBe(false);
-    await queueLightCopies(prisma);
+    await queueLightCopies(db);
+    expect(await failJob(db, (await claim())!, "Chrome is away.")).toBe(false);
+    await queueLightCopies(db);
     expect(await claim()).toBeNull();
-    await queueLightCopies(prisma, new Date(Date.now() + 6 * 60_000));
-    expect(await prisma.job.findUnique({ where: { id: "pictures" } })).toMatchObject({ status: "queued", error: null });
+    await queueLightCopies(db, new Date(Date.now() + 6 * 60_000));
+    expect(await db.Job.first({ id: "pictures" })).toMatchObject({ status: "queued", error: null });
   });
 
   it("goes on after a picture that stops Chrome, and gives up on that one", async () => {
@@ -217,18 +216,18 @@ describe.skipIf(!hasDb)("the job that draws them", () => {
       if (data.length > 450_000) throw new Error("Target closed");
       return { mime: "image/png", data: COPY, width: 1, height: 1 };
     });
-    await expect(makeLightCopies(prisma, crashes)).rejects.toThrow("Target closed");
+    await expect(makeLightCopies(db, crashes)).rejects.toThrow("Target closed");
     // The other one first, now.
-    await expect(makeLightCopies(prisma, crashes)).rejects.toThrow("Target closed");
+    await expect(makeLightCopies(db, crashes)).rejects.toThrow("Target closed");
     expect(await statusOf(good.path)).toBe("made");
-    expect(await makeLightCopies(prisma, crashes)).toEqual({ made: 0, without: 0 });
+    expect(await makeLightCopies(db, crashes)).toEqual({ made: 0, without: 0 });
     expect(await statusOf(bad.path)).toBe("none");
   });
 
   it("takes a new page of Chrome now and then", async () => {
     for (let i = 0; i < 25; i++) await upload(png(300_000));
     let pages = 0;
-    expect(await makeLightCopies(prisma, (work) => (pages++, copies!(work)))).toEqual({ made: 25, without: 0 });
+    expect(await makeLightCopies(db, (work) => (pages++, copies!(work)))).toEqual({ made: 25, without: 0 });
     expect(pages).toBe(2);
   });
 });

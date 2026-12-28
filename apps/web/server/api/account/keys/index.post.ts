@@ -6,7 +6,7 @@ export default defineEventHandler(async (event) => {
   const { password, ...b } = await readValid(event, newOwnKeySchema);
   await checkOwnKey(me, b);
   await confirmUnlessRecent(event, me, password);
-  const issued = await prisma.$transaction((tx) => issueToken(tx, me, me.id, b));
+  const issued = await db.transaction((tx) => issueToken(tx, me, me.id, b));
   // tokenIssued calls recordActivity().
   const key = await tokenIssued(event, me, null, issued);
   setResponseStatus(event, 201);

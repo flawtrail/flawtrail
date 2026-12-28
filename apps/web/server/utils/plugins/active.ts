@@ -1,6 +1,6 @@
 import { hashOf, readPackage, type PluginPackage } from "@flawtrail/plugin-kit/package";
 import type { SettingValues } from "@flawtrail/plugin-kit";
-import type { Prisma } from "@flawtrail/db";
+import { and, type CollectionRowOf, holds } from "@flawtrail/db";
 
 // Installed plugins as the rest of the server uses them. The stored file is
 // checked against the hash someone approved every time it is read from the
@@ -50,19 +50,19 @@ export const fileProblem = (v: { sha256: string; file: string }) =>
 
 /** Turns a plugin off for a reason people see in Settings. */
 export async function stopPlugin(id: string, reason: string): Promise<void> {
-  const { count } = await prisma.plugin.updateMany({ where: { id, stopped: "" }, data: { enabled: false, stopped: reason } });
+  const count = await db.Plugin.where({ id, stopped: "" }).updateAndCount({ enabled: false, stopped: reason });
   if (!count) return;
-  await prisma.job.deleteMany({ where: { type: "plugin", status: "queued", payload: { path: ["pluginId"], equals: id } } });
+  await db.Job.where((j) => and(j.type.eq("plugin"), j.status.eq("queued"), holds(j.payload, { pluginId: id }))).deleteAndCount();
   await recordActivity(null, { actor: null, action: "stopped_plugin", entityType: "plugin", entityId: id, metadata: { name: id, reason } });
 }
 
-const include = { version: { select: { sha256: true, repository: true } } } satisfies Prisma.PluginInclude;
-type Row = Prisma.PluginGetPayload<{ include: typeof include }>;
+const include = db.Plugin.fragment((p) => p.include("version", (pl) => pl.select("sha256", "repository")));
+type Row = CollectionRowOf<ReturnType<typeof include>>;
 
 async function activate(row: Row): Promise<ActivePlugin | null> {
   if (!row.version) return null;
   // Files can be megabytes; they are only fetched the first time.
-  const file = parsed.has(row.version.sha256) ? "" : (await prisma.pluginVersion.findUnique({ where: { id: row.versionId! }, select: { file: true } }))?.file ?? "";
+  const file = parsed.has(row.version.sha256) ? "" : (await db.PluginVersion.where({ id: row.versionId! }).select("file").first())?.file ?? "";
   const pkg = openVersion({ sha256: row.version.sha256, file });
   if (!pkg) {
     await stopPlugin(row.id, fileProblem({ sha256: row.version.sha256, file }));
@@ -73,13 +73,13 @@ async function activate(row: Row): Promise<ActivePlugin | null> {
 
 /** Plugins that are on. None while the master switch is off. */
 export async function activePlugins(): Promise<ActivePlugin[]> {
-  const rows = await prisma.plugin.findMany({ where: { enabled: true }, include, orderBy: { id: "asc" } });
+  const rows = await db.Plugin.where({ enabled: true }).orderBy((p) => p.id.asc()).with(include).all();
   if (!rows.length || !(await orgSettings()).pluginsEnabled) return [];
   return (await Promise.all(rows.map(activate))).filter((p) => p !== null);
 }
 
 export async function activePlugin(id: string): Promise<ActivePlugin | null> {
-  const row = await prisma.plugin.findUnique({ where: { id, enabled: true }, include });
+  const row = await db.Plugin.where({ id, enabled: true }).with(include).first();
   if (!row || !(await orgSettings()).pluginsEnabled) return null;
   return activate(row);
 }

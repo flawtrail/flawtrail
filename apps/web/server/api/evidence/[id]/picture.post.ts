@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { and } from "@flawtrail/db";
 
 // A picture with parts blacked out or marked up takes the place of the
 // original, wherever this person may change it, and the original is deleted for
@@ -22,12 +23,12 @@ export default defineEventHandler(async (event) => {
 
   const uses = await pictureUses(user, replaces);
   const findings = new Map(uses.evidence.map((e) => [e.finding.id, e.finding]));
-  await prisma.$transaction(async (tx) => {
-    const { count } = await tx.evidence.updateMany({ where: { id: evidence.id, assetId: replaces }, data: { assetId } });
+  await db.transaction(async (tx) => {
+    const count = await tx.Evidence.where({ id: evidence.id, assetId: replaces }).updateAndCount({ assetId });
     if (!count) throw changed();
-    await tx.evidence.updateMany({ where: { id: { in: uses.evidence.map((e) => e.id) }, assetId: replaces }, data: { assetId } });
-    await tx.inboxEvidence.updateMany({ where: { id: { in: uses.inbox.map((e) => e.id) }, assetId: replaces }, data: { assetId } });
-    await tx.finding.updateMany({ where: { id: { in: [...findings.keys()] } }, data: { lastEditedAt: new Date(), lastEditedById: user.id } });
+    await tx.Evidence.where((ev) => and(ev.id.in(uses.evidence.map((e) => e.id)), ev.assetId.eq(replaces))).updateAndCount({ assetId });
+    await tx.InboxEvidence.where((i) => and(i.id.in(uses.inbox.map((e) => e.id)), i.assetId.eq(replaces))).updateAndCount({ assetId });
+    await tx.Finding.where((f) => f.id.in([...findings.keys()])).updateAndCount({ lastEditedAt: new Date(), lastEditedById: user.id });
   });
 
   const original = await deleteUnusedEvidence(replaces).then(

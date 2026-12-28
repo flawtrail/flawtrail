@@ -1,5 +1,5 @@
 import { FINDING_STATES, SEVERITIES, bySeverity } from "@flawtrail/core";
-import type { Prisma } from "@flawtrail/db";
+import { allOf, and, contains, everything, has, or, type Where } from "@flawtrail/db";
 import { z } from "zod";
 
 const query = z.object({
@@ -19,32 +19,29 @@ export default defineEventHandler(async (event) => {
   const q = queryValid(event, query);
   const full = a.view === "full";
   // What they may see and what they ask for are separate: a filter never replaces the first.
-  const may: Prisma.FindingWhereInput = { engagementId: id };
-  if (!full) {
-    may.releasedAt = { not: null };
-    if (a.systemIds) may.systemId = { in: a.systemIds };
-  }
-  const where: Prisma.FindingWhereInput = {};
+  const { systemIds } = a;
+  const may: Where<"Finding"> = (f) => and(f.engagementId.eq(id), full ? everything() : and(f.releasedAt.isNotNull(), systemIds ? f.systemId.in(systemIds) : everything()));
+  const asked: Where<"Finding">[] = [];
   const states = list(q.state, FINDING_STATES);
-  if (full && states.length) where.state = { in: states };
+  if (full && states.length) asked.push((f) => f.state.in(states));
   const sev = list(q.severity, SEVERITIES);
-  if (sev.length) where.severity = { in: sev };
-  if (q.status) where.status = { in: q.status.split(",") };
-  if (q.system) where.systemId = q.system === "none" ? null : q.system;
-  if (full && q.source) where.source = q.source;
+  if (sev.length) asked.push((f) => f.severity.in(sev));
+  if (q.status) asked.push((f) => f.status.in(q.status!.split(",")));
+  if (q.system) asked.push((f) => f.systemId.eq(q.system === "none" ? null : q.system!));
+  if (full && q.source) asked.push((f) => f.source.eq(q.source!));
   if (q.q) {
-    const words = (await searchTerms(q.q)).map((contains) => ({ contains, mode: "insensitive" as const }));
-    where.OR = [...words.flatMap((w) => [{ title: w }, { plainText: w }]), { affected: { has: q.q } }];
+    const words = await searchTerms(q.q);
+    asked.push((f) => or(...words.flatMap((w) => [contains(f.title, w), contains(f.plainText, w)]), has(f.affected, q.q!)));
   }
 
-  const rows = await prisma.finding.findMany({ where: { AND: [may, where] }, select: findingListSelect, take: 2000 });
+  const rows = await withNames(await db.Finding.where(may).where(allOf(...asked)).limit(2000).with(findingListSelect).all());
   rows.sort((x, y) => bySeverity(x, y) || (x.number ?? 1e9) - (y.number ?? 1e9) || x.createdAt.getTime() - y.createdAt.getTime());
 
   const counts: Record<string, number> = {};
   if (full) {
-    const g = await prisma.finding.groupBy({ by: ["state"], where: { engagementId: id }, _count: true });
-    for (const r of g) counts[r.state] = r._count;
+    const g = await db.Finding.where({ engagementId: id }).groupBy("state").aggregate((all) => ({ n: all.count() }));
+    for (const r of g) counts[r.state] = r.n;
   }
-  const changes = full ? await agentChanges({ engagementId: id }) : null;
+  const changes = full ? await agentChanges((f) => f.engagementId.eq(id)) : null;
   return { items: rows.map((f) => ({ ...findingListItem(f, a.view), changedByAgent: changes?.get(f.id) ?? null })), counts, view: a.view };
 });

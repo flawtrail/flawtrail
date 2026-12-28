@@ -3,7 +3,8 @@ import { createServer, type IncomingHttpHeaders, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ACTIVITY, QUIET_ACTIONS, WEBHOOK_EVENTS, inEveryEvent, type ActivityAction } from "@flawtrail/core";
-import { WEBHOOK_PAUSES, encryptSecret, queueWebhooks, signWebhook, webhookPayload, type Job, type PrismaClient } from "@flawtrail/db";
+import { WEBHOOK_PAUSES, db as real, encryptSecret, queueWebhooks, signWebhook, webhookPayload, type ModelName, type Row, type Where } from "@flawtrail/db";
+import { standIn, type Asked } from "../../../packages/db/src/dev/stand-in";
 import { deliverWebhook, webhookPause } from "../src/webhooks";
 
 // What leaves in a webhook, how it is signed, and what each outcome does to
@@ -76,43 +77,44 @@ describe("payload", () => {
 });
 
 describe("queueing", () => {
-  function db(hooks: { id: string }[] = [{ id: "w1" }, { id: "w2" }]) {
-    const client = {
-      webhook: { findMany: vi.fn(async (_: { where: { enabled: boolean; OR: object[] } }) => hooks) },
-      activityEvent: { findUnique: vi.fn(async () => row) },
-      orgSettings: { findUnique: vi.fn(async () => ({ orgName: "Nordlys" })) },
-      webhookDelivery: { createMany: vi.fn() },
-      job: { createMany: vi.fn() },
-      $transaction: vi.fn(async () => []),
-    };
-    return { client, prisma: client as unknown as PrismaClient };
+  function db(hooks: { id: string }[] | (() => Promise<never>) = [{ id: "w1" }, { id: "w2" }]) {
+    const log: Asked[] = [];
+    return { log, client: standIn({ Webhook: hooks, ActivityEvent: [row], OrgSettings: [{ orgName: "Nordlys" }] }, { log }) };
   }
+  const about = (log: Asked[], table: ModelName) => log.filter((a) => a.table === table);
 
   it("asks one question when no webhook wants the event", async () => {
-    const { client, prisma } = db([]);
-    await queueWebhooks(prisma, row);
-    expect(client.webhook.findMany).toHaveBeenCalledTimes(1);
-    expect(client.activityEvent.findUnique).not.toHaveBeenCalled();
-    expect(client.$transaction).not.toHaveBeenCalled();
+    const { log, client } = db([]);
+    await queueWebhooks(client, row);
+    expect(log.map((a) => a.table)).toEqual(["Webhook"]);
   });
 
   it("creates a delivery and a job for each webhook, under one id", async () => {
-    const { client, prisma } = db();
-    await queueWebhooks(prisma, row);
-    const deliveries = client.webhookDelivery.createMany.mock.calls[0]![0].data;
-    const jobs = client.job.createMany.mock.calls[0]![0].data;
+    const { log, client } = db();
+    await queueWebhooks(client, row);
+    const deliveries: { id: string; payload: { id: string } }[] = about(log, "WebhookDelivery")[0]!.args[0];
+    const jobs = about(log, "Job")[0]!.args[0];
     expect(deliveries).toHaveLength(2);
-    deliveries.forEach((d: { id: string; payload: { id: string } }, i: number) => {
+    deliveries.forEach((d, i) => {
       expect(d.payload.id).toBe(d.id);
       expect(jobs[i]).toEqual({ type: "webhook", payload: { webhookId: ["w1", "w2"][i], deliveryId: d.id }, maxAttempts: 8 });
     });
   });
 
   it("sends sign-ins, administration and the activity log only to webhooks that name them", async () => {
+    /** Whether it also asks for webhooks with an empty list of events. */
     const wantsAll = async (action: ActivityAction) => {
-      const { client, prisma } = db([]);
-      await queueWebhooks(prisma, { id: "ev1", action });
-      return client.webhook.findMany.mock.calls[0]![0].where.OR.length === 2;
+      const { log, client } = db([]);
+      await queueWebhooks(client, { id: "ev1", action });
+      const rule = log[0]!.before.map((b) => b.args[0]).find((a) => typeof a === "function") as Where<"Webhook">;
+      let asked = "";
+      real.Webhook.where((w) => {
+        const condition = rule(w);
+        asked = JSON.stringify(condition);
+        return condition;
+      });
+      expect(asked).toContain(action);
+      return asked.includes("cardinality");
     };
     for (const action of WEBHOOK_EVENTS) {
       const quiet = ["auth", "admin"].includes(ACTIVITY[action].group) || QUIET_ACTIONS.includes(action);
@@ -122,17 +124,16 @@ describe("queueing", () => {
   });
 
   it("never reports its own resends, or events it doesn't know", async () => {
-    const { client, prisma } = db();
-    await queueWebhooks(prisma, { id: "ev1", action: "sent_webhook" });
-    await queueWebhooks(prisma, { id: "ev1", action: "toString" });
-    expect(client.webhook.findMany).not.toHaveBeenCalled();
+    const { log, client } = db();
+    await queueWebhooks(client, { id: "ev1", action: "sent_webhook" });
+    await queueWebhooks(client, { id: "ev1", action: "toString" });
+    expect(log).toEqual([]);
   });
 
   it("never throws", async () => {
     const silent = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    const { client, prisma } = db();
-    client.webhook.findMany.mockRejectedValue(new Error("database down"));
-    await expect(queueWebhooks(prisma, row)).resolves.toBeUndefined();
+    const { client } = db(() => Promise.reject(new Error("database down")));
+    await expect(queueWebhooks(client, row)).resolves.toBeUndefined();
     silent.mockRestore();
   });
 });
@@ -175,12 +176,12 @@ describe("delivery", () => {
 
   async function attempt(o: { answer?: number | "hang"; attempts?: number; webhook?: object | null } = {}) {
     answer = o.answer ?? 200;
-    const update = vi.fn(async (_: { data: Record<string, unknown> }) => ({ count: 1 }));
     const delivery = o.webhook === null ? null : { id: "d1", event: "changed_severity", payload: { version: 1, id: "d1" }, webhook: { url, enabled: true, secret: encryptSecret(SECRET), ...o.webhook } };
-    const prisma = { webhookDelivery: { findUnique: async () => delivery, updateMany: update } } as unknown as PrismaClient;
-    const job = { attempts: o.attempts ?? 1, maxAttempts: 3, payload: { deliveryId: "d1" } } as unknown as Job;
-    const error = await deliverWebhook(prisma, job, 300).then(() => null, (e: Error) => e.message);
-    return { error, saved: update.mock.calls[0]?.[0].data };
+    const log: Asked[] = [];
+    const client = standIn({ WebhookDelivery: delivery ? [delivery] : [] }, { log });
+    const job = { attempts: o.attempts ?? 1, maxAttempts: 3, payload: { deliveryId: "d1" } } as unknown as Row<"Job">;
+    const error = await deliverWebhook(client, job, 300).then(() => null, (e: Error) => e.message);
+    return { error, saved: log.find((a) => a.method === "updateAndCount")?.args[0] };
   }
 
   it("sends a signed request and records the status", async () => {

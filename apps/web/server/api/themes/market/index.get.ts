@@ -6,7 +6,7 @@ export default defineEventHandler(async (event) => {
   await requireThemes(event);
   const [config, row, catalog, themes, upload] = await Promise.all([
     catalogInUse(),
-    prisma.pluginCatalog.findUnique({ where: { id: "catalog" }, select: { fetchedAt: true, error: true } }),
+    db.PluginCatalog.where({ id: "catalog" }).select("fetchedAt", "error").first(),
     currentCatalog(),
     themeOffers(),
     uploadAddress(),

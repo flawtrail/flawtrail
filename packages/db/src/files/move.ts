@@ -1,4 +1,5 @@
-import type { PrismaClient } from "../generated/client";
+import type { Db } from "../client";
+import { count } from "../query";
 import { removeUnneededFile } from "../storage";
 import { AssetError } from "./error";
 import { isLight, tidyLight } from "./light";
@@ -21,8 +22,8 @@ const AT_ONCE = 4;
 /** So many failures of the storage itself in a row, and it is down: going on would only take hours. */
 const GIVE_UP = 12;
 
-export async function moveFiles(prisma: PrismaClient, at: Places = places(), onProgress: (done: number, all: number) => void = () => undefined): Promise<FilesMoved> {
-  const known = new Set((await prisma.asset.groupBy({ by: ["path"] })).map((a) => a.path));
+export async function moveFiles(db: Db, at: Places = places(), onProgress: (done: number, all: number) => void = () => undefined): Promise<FilesMoved> {
+  const known = new Set((await db.Asset.distinct("path").select("path").all()).map((a) => a.path));
   const paths = new Set(known);
   // What no record mentions (from a deleted engagement, say) may hold just as much.
   if (at.before) for await (const path of at.before.list()) paths.add(path);
@@ -34,12 +35,12 @@ export async function moveFiles(prisma: PrismaClient, at: Places = places(), onP
   async function one(path: string) {
     const what = await moveFile(at, path);
     if (what === "there") return;
-    const recorded = (await prisma.asset.count({ where: { path } })) > 0;
+    const recorded = (await count(db.Asset.where({ path }))) > 0;
     if (what === "moved") {
       result.moved++;
       // Deleted meanwhile, perhaps before there was a copy to delete.
-      if (isLight(path)) await tidyLight(prisma, path, at.main.remove);
-      else if (known.has(path) && !recorded) await prisma.$transaction((tx) => removeUnneededFile(tx, path), { timeout: 60_000 });
+      if (isLight(path)) await tidyLight(db, path, at.main.remove);
+      else if (known.has(path) && !recorded) await db.transaction((tx) => removeUnneededFile(tx, path), { timeout: 60_000 });
     } else if (recorded) result.missing.push(path);
   }
 

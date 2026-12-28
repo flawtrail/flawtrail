@@ -1,5 +1,5 @@
-import { CRITICALITIES, OWNER_ROLES, SYSTEM_KINDS, SYSTEM_KEY_PATTERN, emptyCounts, isSeverity, type SeverityCounts } from "@flawtrail/core";
-import type { Prisma } from "@flawtrail/db";
+import { CRITICALITIES, OWNER_ROLES, SYSTEM_KINDS, SYSTEM_KEY_PATTERN, emptyCounts, type SeverityCounts } from "@flawtrail/core";
+import { only, sql } from "@flawtrail/db";
 import { z } from "zod";
 import type { SessionUser } from "./auth";
 import type { PartyRef } from "./parties";
@@ -46,7 +46,7 @@ export const ownersSchema = z
 /** Those of these systems that this person can see and that belong to this customer (null: the organisation itself), as whatever they go into does. */
 export async function visibleSystems(user: SessionUser, ids: (string | null | undefined)[], customerId: string | null): Promise<{ id: string; key: string }[]> {
   const wanted = [...new Set(ids.filter((id): id is string => !!id))];
-  return wanted.length ? prisma.system.findMany({ where: { AND: [{ id: { in: wanted } }, systemScope(user), { customerId }] }, select: { id: true, key: true } }) : [];
+  return wanted.length ? db.System.where((s) => s.id.in(wanted)).where(systemScope(user)).where({ customerId }).select("id", "key").all() : [];
 }
 
 /** The same, when all of them must be there. A system somebody can't see looks like one that doesn't exist. */
@@ -55,7 +55,7 @@ export async function requireSystems(user: SessionUser, ids: (string | null | un
   const found = await visibleSystems(user, wanted, customerId);
   if (found.length === wanted.length) return found;
   const missing = wanted.filter((id) => !found.some((s) => s.id === id));
-  const elsewhere = await prisma.system.findFirst({ where: { AND: [{ id: { in: missing } }, systemScope(user)] }, select: { name: true } });
+  const elsewhere = await db.System.where((s) => s.id.in(missing)).where(systemScope(user)).select("name").first();
   throw createError({ statusCode: 400, statusMessage: elsewhere ? `${elsewhere.name} doesn't belong to the same customer as the engagement. Choose another system.` : found.length ? "One of the systems doesn't exist." : "That system doesn't exist." });
 }
 
@@ -69,20 +69,18 @@ export interface SystemRisk {
 export async function systemRisk(user: SessionUser, systemIds: string[]): Promise<Map<string, SystemRisk>> {
   const out = new Map<string, SystemRisk>(systemIds.map((id) => [id, { open: emptyCounts(), overdue: 0, accepted: 0 }]));
   if (!systemIds.length) return out;
-  const rows = await prisma.finding.findMany({
-    where: { AND: [await findingScope(user), { systemId: { in: systemIds }, releasedAt: { not: null }, status: { in: ["open", "in_progress", "ready_for_retest", "risk_accepted"] } }] },
-    select: { systemId: true, severity: true, status: true, dueAt: true },
-  });
-  const now = Date.now();
-  for (const f of rows) {
-    const r = out.get(f.systemId!)!;
-    if (f.status === "risk_accepted") {
-      r.accepted++;
-      continue;
-    }
-    if (isSeverity(f.severity)) r.open[f.severity]++;
-    if (f.dueAt && f.dueAt.getTime() < now) r.overdue++;
-  }
+  const open = sql`status = ANY(${OPEN_REMEDIATION}::text[])`;
+  const rows = await db.rows(
+    sql`
+      SELECT "systemId", ${perSeverity(open)},
+        count(*) FILTER (WHERE ${open} AND "dueAt" < ${new Date()})::int AS overdue,
+        count(*) FILTER (WHERE status = 'risk_accepted')::int AS accepted
+      FROM ${only("Finding", await findingScope(user))}
+      WHERE "systemId" = ANY(${systemIds}::text[]) AND "releasedAt" IS NOT NULL
+      GROUP BY 1`,
+    { systemId: "text", ...PER_SEVERITY, overdue: "int", accepted: "int" },
+  );
+  for (const { systemId, overdue, accepted, ...open } of rows) out.set(systemId, { open, overdue, accepted });
   return out;
 }
 

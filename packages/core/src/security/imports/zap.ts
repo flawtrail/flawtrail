@@ -1,6 +1,6 @@
 import type { Severity } from "../severity";
 import { richText } from "./html";
-import { Group, joinDocs, cweOf, finish, hostOf, hrefs, isObj, str, list, type Json } from "./util";
+import { Group, joinDocs, cweOf, finish, hostOf, hrefs, isObj, str, list } from "./util";
 import { ImportError, type ImportConfidence, type ImportOptions, type ImportResult } from "./types";
 import { arr, attr, obj, parseXml, textOf } from "./xml";
 

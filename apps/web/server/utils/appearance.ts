@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { ACCENT_RE, APP_TITLE_MAX, COLOR_MODES, CORNER_STYLES, DEFAULT_ACCENT, MENU_STYLES, SIGN_IN_TEXT_MAX, TONES, TYPEFACES } from "@flawtrail/core";
-import type { OrgSettings } from "@flawtrail/db";
+import { and, count, type Row } from "@flawtrail/db";
 
 // Settings → Appearance. Everyone gets these, signed in or not (api/brand), so
 // they are choices, short plain text and pictures uploaded as a logo.
@@ -27,10 +27,10 @@ const PICTURES = ["logoId", "logoDarkId", "tabIconId", "signInImageId"] as const
 /** Anyone can load these, also before they sign in, so each has to be a logo. */
 export async function checkPictures(b: Partial<Record<(typeof PICTURES)[number], string | null>>): Promise<void> {
   const ids = new Set(PICTURES.map((k) => b[k]).filter((id) => typeof id === "string"));
-  if (ids.size && (await prisma.asset.count({ where: { id: { in: [...ids] }, kind: "logo" } })) < ids.size) throw createError({ statusCode: 400, statusMessage: "Upload the picture again." });
+  if (ids.size && (await count(db.Asset.where((a) => and(a.id.in([...ids]), a.kind.eq("logo"))))) < ids.size) throw createError({ statusCode: 400, statusMessage: "Upload the picture again." });
 }
 
-export const appearanceSettings = (o: OrgSettings) => ({
+export const appearanceSettings = (o: Row<"OrgSettings">) => ({
   appTitle: o.appTitle,
   accentColor: o.accentColor,
   tone: o.tone,

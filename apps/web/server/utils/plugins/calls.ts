@@ -4,9 +4,9 @@ import type { H3Event } from "h3";
 import { AWAY_KEPT_DAYS, AWAY_KIND_KEYS, AWAY_MAX, AWAY_NAME_MAX, ENGAGEMENT_TYPES, NARRATIVE_KEYS, awayProblem, docToMarkdown, findingRef, isAway, isPlannerRole, isSeverity, isTesterRole, joinAway, languageSchema, markdownToDoc, storedEnding, type DocNode, type Severity, type TokenRight } from "@flawtrail/core";
 import { ImportError, issueFingerprint, issuesToImport } from "@flawtrail/core/imports";
 import { SOURCE, text as textIn } from "@flawtrail/i18n";
-import { OutboundError, queuePluginSchedules, requestOutbound, type Engagement, type Finding, type Prisma } from "@flawtrail/db";
+import { addAll, allOf, always, and, type CollectionRowOf, count, dayOf, everything, type JsonValue, nothing, type On, or, OutboundError, queuePluginSchedules, requestOutbound, type Row, startsWith, there, type Where } from "@flawtrail/db";
 import { formatKeys, formatProblem, hostAllowed, isPluginMethod, isSecret, evidenceInput, heldBytes, inboxInput, MAX_FORMATS, missingPermissions, readFormat, refusedAt, refusedInKind, REPORT_VALUE_MAX, REQUEST_STATES, secretHosts, triageInput, type AwayRecord, type EngagementDetail, type EngagementSummary, type EvidenceItem, type FindingDetail, type FindingSummary, type InboxReport, type PersonRecord, type PluginMethod, type PluginRunKind, type SystemRecord, type TeamMember, type ToolInput, type ToolLevel, type ToolRequest } from "@flawtrail/plugin-kit";
-import { BYTES_CALLS, CallError, MAX_BYTES, MAX_FETCHED_BYTES, type RunBytes } from "@flawtrail/plugin-kit/bytes";
+import { BYTES_CALLS, CallError, MAX_FETCHED_BYTES, type RunBytes } from "@flawtrail/plugin-kit/bytes";
 import { KEYS_CALLS } from "@flawtrail/plugin-kit/keys";
 import { z } from "zod";
 import { lockWords, type EngagementAccess, type FindingAccess } from "../access";
@@ -66,36 +66,35 @@ const CODES: Record<number, Refusal["code"]> = { 400: "invalid", 403: "forbidden
 export const publicOrigin = () => URL.parse(String(useRuntimeConfig().public.origin || ""))?.origin ?? "http://localhost:3000";
 const link = (path: string) => publicOrigin() + path;
 const iso = (d: Date | null | undefined) => d?.toISOString() ?? null;
-const dayOf = (d: Date) => d.toISOString().slice(0, 10);
 
 // ── What may be seen ──
 
 const drafts = (s: CallScope) => s.plugin.package.manifest.permissions.includes("read:drafts");
-const NOT_EXCLUDED = { pluginsExcluded: false } as const;
+const notExcluded: Where<"Engagement"> = (e) => e.pluginsExcluded.eq(false);
 const LOCKED_AWAY = "This engagement is locked.";
 
 /** The engagement and, for a person, what they may do in it. */
-async function engagementOf(s: CallScope, id: string): Promise<{ engagement: Engagement; access: EngagementAccess | null }> {
-  const engagement = await prisma.engagement.findUnique({ where: { id, ...NOT_EXCLUDED } });
+async function engagementOf(s: CallScope, id: string): Promise<{ engagement: Row<"Engagement">; access: EngagementAccess | null }> {
+  const engagement = await db.Engagement.where((e) => and(e.id.eq(id), notExcluded(e))).first();
   const access = engagement && s.person ? await engagementAccessFor(s.person, engagement) : null;
   if (!engagement || (s.person && !access)) throw new Refusal("not_found", "That engagement doesn't exist, or can't be reached from here.");
   if (isAway(engagement.lock)) throw new Refusal("conflict", LOCKED_AWAY);
   return { engagement, access };
 }
 
-async function findingOf(s: CallScope, id: string): Promise<{ finding: Finding; access: FindingAccess | null; full: boolean }> {
-  const finding = await prisma.finding.findFirst({ where: { id, engagement: NOT_EXCLUDED } });
+async function findingOf(s: CallScope, id: string): Promise<{ finding: Row<"Finding">; access: FindingAccess | null; full: boolean }> {
+  const finding = await db.Finding.where((f) => and(f.id.eq(id), f.engagement.some(notExcluded))).first();
   const access = finding && s.person ? await findingAccessFor(s.person, finding) : null;
-  if (!finding && (await prisma.lockedFinding.count({ where: { AND: [{ id, engagement: NOT_EXCLUDED }, s.person ? await lockedFindingScope(s.person) : {}, drafts(s) ? {} : { releasedAt: { not: null } }] } }))) throw new Refusal("conflict", LOCKED_AWAY);
+  if (!finding && (await count(db.LockedFinding.where((l) => and(l.id.eq(id), l.engagement.some(notExcluded))).where(s.person ? await lockedFindingScope(s.person) : everything).where(drafts(s) ? everything : (l) => l.releasedAt.isNotNull())))) throw new Refusal("conflict", LOCKED_AWAY);
   const full = drafts(s) && (!s.person || access?.view === "full");
   if (!finding || (s.person && !access) || (!finding.releasedAt && !full)) throw new Refusal("not_found", "That finding doesn't exist, or can't be reached from here.");
   return { finding, access, full };
 }
 
 /** The findings the plugin may read, as far as the person may too. None at all without the permission for released ones. */
-async function readable(s: CallScope): Promise<Prisma.FindingWhereInput> {
-  if (!s.plugin.package.manifest.permissions.includes("read:findings")) return { id: { in: [] } };
-  return { AND: [s.person ? await findingScope(s.person) : {}, drafts(s) ? {} : { releasedAt: { not: null } }, { engagement: NOT_EXCLUDED }] };
+async function readable(s: CallScope): Promise<Where<"Finding">> {
+  if (!s.plugin.package.manifest.permissions.includes("read:findings")) return nothing;
+  return allOf(s.person ? await findingScope(s.person) : everything, drafts(s) ? everything : (f) => f.releasedAt.isNotNull(), (f) => f.engagement.some(notExcluded));
 }
 
 /** Records what the plugin changed: by the person who started it, or by the plugin's own account. */
@@ -103,13 +102,10 @@ const record = (s: CallScope, a: Omit<Parameters<typeof recordActivity>[1], "act
 
 // ── Shapes ──
 
-const findingSelect = {
-  id: true, number: true, title: true, severity: true, cvssVector: true, cvssScore: true, cwe: true, tags: true, state: true, releasedAt: true, status: true, dueAt: true, riskUntil: true, ticket: true, affected: true, updatedAt: true,
-  engagement: { select: { id: true, code: true, title: true } },
-  system: { select: { id: true, key: true, name: true } },
-} satisfies Prisma.FindingSelect;
+const FINDING_COLUMNS = ["id", "number", "title", "severity", "cvssVector", "cvssScore", "cwe", "tags", "state", "releasedAt", "status", "dueAt", "riskUntil", "ticket", "affected", "updatedAt"] as const;
+const findingSelect = db.Finding.fragment((f) => f.select(...FINDING_COLUMNS).include("engagement", (e) => always(e.select("id", "code", "title"))).include("system", (s) => s.select("id", "key", "name")));
 
-function findingSummary(f: Prisma.FindingGetPayload<{ select: typeof findingSelect }>, full: boolean): FindingSummary {
+function findingSummary(f: CollectionRowOf<ReturnType<typeof findingSelect>>, full: boolean): FindingSummary {
   return {
     id: f.id,
     ref: f.number ? findingRef(f.number, f.engagement.code) : null,
@@ -133,20 +129,18 @@ function findingSummary(f: Prisma.FindingGetPayload<{ select: typeof findingSele
   };
 }
 
-const teamSelect = { orderBy: { addedAt: "asc" }, select: { role: true, user: { select: { id: true, name: true } } } } satisfies Prisma.Engagement$membersArgs;
-const teamOf = (members: Prisma.EngagementMemberGetPayload<typeof teamSelect>[]): TeamMember[] => members.map((m) => ({ id: m.user.id, name: m.user.name, role: m.role }));
+const teamSelect = db.EngagementMember.fragment((m) => m.orderBy((m) => m.addedAt.asc()).select("role").include("user", (u) => always(u.select("id", "name"))));
+const teamOf = (members: readonly CollectionRowOf<ReturnType<typeof teamSelect>>[]): TeamMember[] => members.map((m) => ({ id: m.user.id, name: m.user.name, role: m.role }));
 
 /** Flawtrail's own runs have nobody behind them who could change it. */
-const mayManage = (s: CallScope, e: Engagement, role?: string | null) => !e.lock && !!s.person && managesEngagement(s.person, e.status, role);
+const mayManage = (s: CallScope, e: Row<"Engagement">, role?: string | null) => !e.lock && !!s.person && managesEngagement(s.person, e.status, role);
 
-const forCustomer = { select: { name: true } } as const;
-const engagementSummary = (e: Engagement & { customer: { name: string } | null }): EngagementSummary => ({ id: e.id, code: e.code, title: e.title, type: e.type, status: e.status, customer: e.customer?.name ?? null, startDate: iso(e.startDate), endDate: iso(e.endDate), deliveredAt: iso(e.deliveredAt), updatedAt: e.updatedAt.toISOString(), url: link(`/engagements/${e.id}`) });
+const engagementSummary = (e: Row<"Engagement"> & { customer: { name: string } | null }): EngagementSummary => ({ id: e.id, code: e.code, title: e.title, type: e.type, status: e.status, customer: e.customer?.name ?? null, startDate: iso(e.startDate), endDate: iso(e.endDate), deliveredAt: iso(e.deliveredAt), updatedAt: e.updatedAt.toISOString(), url: link(`/engagements/${e.id}`) });
 
 /** People who work here. Those who work at a customer are nobody to book for a test. */
-const colleagues = (s: CallScope): Prisma.UserWhereInput => ({ AND: [s.person ? peopleScope(s.person) : { isActive: true, kind: "human" }, { customerId: null }] });
+const colleagues = (s: CallScope): Where<"User"> => (u) => and(s.person ? peopleScope(s.person)(u) : and(u.isActive.eq(true), u.kind.eq("human")), u.customerId.isNull());
 
-const systemInclude = ownersSelect satisfies Prisma.SystemInclude;
-const systemRecord = (s: Prisma.SystemGetPayload<{ include: typeof systemInclude }>): SystemRecord => ({
+const systemRecord = (s: CollectionRowOf<ReturnType<typeof ownersSelect>>): SystemRecord => ({
   id: s.id, key: s.key, name: s.name, description: s.description, kind: s.kind, criticality: s.criticality, environment: s.environment, url: s.url, tags: s.tags,
   owners: ownerList(s).map(({ kind, name, role }) => ({ kind, name, role })),
 });
@@ -158,12 +152,15 @@ const markdown = (v: unknown) => docToMarkdown(v as DocNode | null);
 const id = z.string().min(1).max(64);
 const paging = { limit: z.number().int().min(1).max(200).default(50), after: id.nullish() };
 const options = <T extends z.ZodRawShape>(shape: T) => z.object(shape).nullish().transform((v) => v ?? z.object(shape).parse({}));
-const page = async <T extends { id: string }, R>(o: { limit: number }, rows: Promise<T[]>, show: (row: T) => R) => {
+const page = async <T extends { id: string }, R>(o: { limit: number }, rows: PromiseLike<T[]>, show: (row: T) => R) => {
   const all = await rows;
   const items = all.slice(0, o.limit);
   return { items: items.map(show), next: all.length > o.limit ? items.at(-1)!.id : null };
 };
-const from = (o: { after?: string | null; limit: number }) => ({ orderBy: { id: "asc" as const }, take: o.limit + 1, idAfter: o.after ? { id: { gt: o.after } } : {} });
+type WithId = Pick<On<"Finding">, "id">;
+/** What comes after the page before. A page asks for one more than it shows, which tells whether there is another. */
+const after = (o: { after?: string | null }) => (row: WithId) => (o.after ? row.id.gt(o.after) : everything());
+const byId = (row: WithId) => row.id.asc();
 
 // ── Storage ──
 
@@ -183,7 +180,7 @@ const storageKey = z.string().min(1).max(200);
 const toStore = z.tuple([storageKey, z.json(), z.object({ finding: id.optional(), engagement: id.optional(), ttl: z.number().min(1).max(10 * 365 * 86_400).optional() }).nullish()]);
 async function storing(s: CallScope, value: unknown, o: { finding?: string; engagement?: string; ttl?: number } | null | undefined) {
   if (JSON.stringify(value).length > MAX_VALUE) throw new Refusal("limit", "A stored value can be at most 64 kB.");
-  return { at: await place(s, o), data: { value: value as Prisma.InputJsonValue, expiresAt: o?.ttl ? new Date(Date.now() + o.ttl * 1000) : null } };
+  return { at: await place(s, o), data: { value: value as JsonValue, expiresAt: o?.ttl ? new Date(Date.now() + o.ttl * 1000) : null } };
 }
 type StorageScope = z.infer<typeof storageScope>;
 /**
@@ -212,16 +209,16 @@ async function forImports(s: CallScope, key: string, value: unknown, o: StorageS
   const problem = value === null ? "" : formatProblem(key, value);
   if (problem) throw new Refusal("invalid", problem);
   const pluginId = s.plugin.id;
-  const before = await prisma.pluginStore.findUnique({ where: { pluginId_scope_key: { pluginId, scope: "", key } }, select: { value: true } });
-  if (value !== null && !before && (await prisma.pluginStore.count({ where: { pluginId, scope: "", key: { startsWith: start } } })) >= MAX_FORMATS) throw new Refusal("limit", `A plugin can have ${MAX_FORMATS} formats.`);
+  const before = await db.PluginStore.where({ pluginId, scope: "", key }).select("value").first();
+  if (value !== null && !before && (await count(db.PluginStore.where((p) => and(p.pluginId.eq(pluginId), p.scope.eq(""), startsWith(p.key, start))))) >= MAX_FORMATS) throw new Refusal("limit", `A plugin can have ${MAX_FORMATS} formats.`);
   const format = readFormat(key, value ?? before?.value)?.label ?? key.slice(start.length);
   const change = value === null ? "removed" : before ? "changed" : "added";
   return { changed: () => record(s, { action: "changed_plugin_format", entityType: "plugin", entityId: pluginId, metadata: { name: s.plugin.package.manifest.name, format, change } }) };
 }
 async function roomToStore(pluginId: string) {
-  if ((await prisma.pluginStore.count({ where: { pluginId } })) >= MAX_VALUES) throw new Refusal("limit", `A plugin can store ${MAX_VALUES} values.`);
+  if ((await count(db.PluginStore.where({ pluginId }))) >= MAX_VALUES) throw new Refusal("limit", `A plugin can store ${MAX_VALUES} values.`);
 }
-const alive = () => ({ OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] });
+const alive: Where<"PluginStore"> = (p) => or(p.expiresAt.isNull(), p.expiresAt.gt(new Date()));
 
 // ── Secrets and requests ──
 
@@ -326,23 +323,28 @@ const forKeys = <K extends Shared>(calls: K) => handing(calls, (s) => ({ bytes: 
 
 const CALLS: Record<PluginMethod, { input: z.ZodType; work: (s: CallScope, args: never) => Promise<unknown> }> = {
   "engagements.list": call(z.tuple([options({ ...paging, status: z.array(z.string().max(40)).max(10).optional(), updatedAfter: z.iso.datetime().optional(), team: z.boolean().optional() })]), async (s, [o]) => {
-    const { idAfter, ...rest } = from(o);
-    const where: Prisma.EngagementWhereInput = { AND: [s.person ? await engagementScope(s.person) : {}, NOT_EXCLUDED, idAfter, { status: o.status && { in: o.status }, updatedAt: o.updatedAfter ? { gt: new Date(o.updatedAfter) } : undefined }] };
+    const rows = db.Engagement.where(s.person ? await engagementScope(s.person) : everything)
+      .where(notExcluded)
+      .where(after(o))
+      .where((e) => and(o.status ? e.status.in(o.status) : everything(), o.updatedAfter ? e.updatedAt.gt(new Date(o.updatedAfter)) : everything()))
+      .orderBy(byId)
+      .limit(o.limit + 1)
+      .include("customer", (c) => c.select("name"));
     if (o.team) {
-      const rows = await prisma.engagement.findMany({ where, include: { members: teamSelect, customer: forCustomer }, ...rest });
-      const writes = new Set(s.person ? (await prisma.engagement.findMany({ where: { AND: [{ id: { in: rows.map((e) => e.id) } }, editScope(s.person)] }, select: { id: true } })).map((e) => e.id) : []);
-      return page(o, Promise.resolve(rows), (e) => ({ ...engagementSummary(e), team: teamOf(e.members), canManage: mayManage(s, e, e.members.find((m) => m.user.id === s.person?.id)?.role), canWrite: writes.has(e.id) }));
+      const all = await rows.include("members", (m) => m.with(teamSelect)).all();
+      const writes = new Set(s.person ? (await db.Engagement.where((e) => e.id.in(all.map((x) => x.id))).where(editScope(s.person)).select("id").all()).map((e) => e.id) : []);
+      return page(o, Promise.resolve(all), (e) => ({ ...engagementSummary(e), team: teamOf(e.members), canManage: mayManage(s, e, e.members.find((m) => m.user.id === s.person?.id)?.role), canWrite: writes.has(e.id) }));
     }
-    return page(o, prisma.engagement.findMany({ where, include: { customer: forCustomer }, ...rest }), engagementSummary);
+    return page(o, rows.all(), engagementSummary);
   }),
 
   "engagements.get": call(z.tuple([id]), async (s, [engagementId]): Promise<EngagementDetail> => {
     const { engagement: e, access } = await engagementOf(s, engagementId);
     const [customer, scope, systems, members] = await Promise.all([
-      e.customerId ? prisma.customer.findUnique({ where: { id: e.customerId }, ...forCustomer }) : null,
-      prisma.scopeItem.findMany({ where: { engagementId }, orderBy: [{ order: "asc" }, { createdAt: "asc" }] }),
-      prisma.engagementSystem.findMany({ where: { engagementId, ...(access?.systemIds && { systemId: { in: access.systemIds } }) }, select: { system: { select: { id: true, key: true, name: true } } } }),
-      prisma.engagementMember.findMany({ where: { engagementId }, ...teamSelect }),
+      e.customerId ? db.Customer.where({ id: e.customerId }).select("name").first() : null,
+      db.ScopeItem.where({ engagementId }).orderBy([(s) => s.order.asc(), (s) => s.createdAt.asc()]).all(),
+      db.EngagementSystem.where((x) => and(x.engagementId.eq(engagementId), access?.systemIds ? x.systemId.in(access.systemIds) : everything())).select("systemId").include("system", (s) => always(s.select("id", "key", "name"))).all(),
+      db.EngagementMember.where({ engagementId }).with(teamSelect).all(),
     ]);
     return {
       ...engagementSummary({ ...e, customer }),
@@ -363,18 +365,24 @@ const CALLS: Record<PluginMethod, { input: z.ZodType; work: (s: CallScope, args:
   }),
 
   "people.list": call(z.tuple([options(paging)]), async (s, [o]) => {
-    const { idAfter, ...rest } = from(o);
     return page(
       o,
-      prisma.user.findMany({ where: { AND: [colleagues(s), idAfter] }, select: { id: true, name: true, role: { select: { name: true, permissions: true } }, vendor: { select: { name: true } } }, ...rest }),
+      db.User.where(colleagues(s))
+        .where(after(o))
+        .orderBy(byId)
+        .limit(o.limit + 1)
+        .select("id", "name")
+        .include("role", (r) => always(r.select("name", "permissions")))
+        .include("vendor", (v) => v.select("name"))
+        .all(),
       (u): PersonRecord => ({ id: u.id, name: u.name, role: u.role.name, vendor: u.vendor?.name ?? null, canTest: isTesterRole(u.role), canPlan: isPlannerRole(u.role) }),
     );
   }),
 
   "people.away": call(z.tuple([options(paging)]), async (s, [o]) => {
     if (!(await orgSettings()).timeAway) return { items: [], next: null };
-    const { idAfter, ...rest } = from(o);
-    return page(o, prisma.timeAway.findMany({ where: { AND: [{ user: colleagues(s) }, idAfter] }, ...rest }), (a): AwayRecord => ({ id: a.id, personId: a.userId, kind: a.kind as AwayRecord["kind"], name: a.name, startDate: dayOf(a.startDate), endDate: dayOf(a.endDate) }));
+    const rows = db.TimeAway.where((a) => a.user.some(colleagues(s))).where(after(o)).orderBy(byId).limit(o.limit + 1);
+    return page(o, rows.all(), (a): AwayRecord => ({ id: a.id, personId: a.userId, kind: a.kind as AwayRecord["kind"], name: a.name, startDate: a.startDate, endDate: a.endDate }));
   }),
   "people.syncAway": call(
     z.tuple([
@@ -402,18 +410,18 @@ const CALLS: Record<PluginMethod, { input: z.ZodType; work: (s: CallScope, args:
         }),
       );
       if (byEmail.size < given.length) throw new Refusal("invalid", "Someone is on the list twice.");
-      const found = await prisma.user.findMany({ where: { email: { in: [...byEmail.keys()] }, isActive: true, kind: "human", customerId: null }, select: { id: true, email: true, role: { select: { permissions: true } } } });
+      const found = await db.User.where((u) => and(u.email.in([...byEmail.keys()]), u.isActive.eq(true), u.kind.eq("human"), u.customerId.isNull())).select("id", "email").include("role", (r) => always(r.select("permissions"))).all();
       const people = found.filter((p) => isTesterRole(p.role));
       const pluginId = s.plugin.id;
-      const changed = await prisma.$transaction(async (tx) => {
-        const before = await tx.timeAway.findMany({ where: { pluginId, userId: { in: people.map((p) => p.id) } } });
-        const key = (a: { userId: string; kind: string; name: string; startDate: Date; endDate: Date }) => JSON.stringify([a.userId, a.kind, a.name, dayOf(a.startDate), dayOf(a.endDate)]);
+      const changed = await db.transaction(async (tx) => {
+        const before = await tx.TimeAway.where((t) => and(t.pluginId.eq(pluginId), t.userId.in(people.map((p) => p.id)))).all();
+        const key = (a: { userId: string; kind: string; name: string; startDate: string; endDate: string }) => JSON.stringify([a.userId, a.kind, a.name, a.startDate, a.endDate]);
         const wanted = new Map(
-          people.flatMap((p) => byEmail.get(p.email)!.map((a) => ({ userId: p.id, pluginId, kind: a.kind, name: a.name, startDate: new Date(a.start), endDate: new Date(a.end) }))).map((a) => [key(a), a]),
+          people.flatMap((p) => byEmail.get(p.email)!.map((a) => ({ userId: p.id, pluginId, kind: a.kind, name: a.name, startDate: a.start, endDate: a.end }))).map((a) => [key(a), a]),
         );
         const gone = before.filter((a) => !wanted.delete(key(a)));
-        await tx.timeAway.deleteMany({ where: { id: { in: gone.map((a) => a.id) } } });
-        await tx.timeAway.createMany({ data: [...wanted.values()], skipDuplicates: true });
+        await tx.TimeAway.where((t) => t.id.in(gone.map((a) => a.id))).deleteAndCount();
+        await addAll(tx, "TimeAway", [...wanted.values()], { skip: true });
         return new Set([...gone, ...wanted.values()].map((a) => a.userId)).size;
       });
       if (changed) await record(s, { action: "synced_time_away", entityType: "plugin", entityId: pluginId, metadata: { name: s.plugin.package.manifest.name, people: changed } });
@@ -423,11 +431,11 @@ const CALLS: Record<PluginMethod, { input: z.ZodType; work: (s: CallScope, args:
   ),
 
   "systems.list": call(z.tuple([options(paging)]), async (s, [o]) => {
-    const { idAfter, ...rest } = from(o);
-    return page(o, prisma.system.findMany({ where: { AND: [s.person ? systemScope(s.person) : {}, { archived: false }, idAfter] }, include: systemInclude, ...rest }), systemRecord);
+    const rows = db.System.with(ownersSelect).where(s.person ? systemScope(s.person) : everything).where({ archived: false }).where(after(o)).orderBy(byId).limit(o.limit + 1);
+    return page(o, rows.all(), systemRecord);
   }),
   "systems.get": call(z.tuple([id]), async (s, [systemId]) => {
-    const row = await prisma.system.findFirst({ where: { AND: [s.person ? systemScope(s.person) : {}, { id: systemId }] }, include: systemInclude });
+    const row = await db.System.with(ownersSelect).where(s.person ? systemScope(s.person) : everything).where({ id: systemId }).first();
     if (!row) throw new Refusal("not_found", "That system doesn't exist, or can't be reached from here.");
     return systemRecord(row);
   }),
@@ -435,26 +443,34 @@ const CALLS: Record<PluginMethod, { input: z.ZodType; work: (s: CallScope, args:
   "findings.list": call(
     z.tuple([options({ ...paging, ids: z.array(id).max(200).optional(), engagementId: id.optional(), status: z.array(z.string().max(40)).max(10).optional(), updatedAfter: z.iso.datetime().optional(), ticket: z.boolean().optional() })]),
     async (s, [o]) => {
-      const { idAfter, ...rest } = from(o);
-      const where: Prisma.FindingWhereInput = {
-        AND: [
-          await readable(s),
-          drafts(s) ? { state: { not: "dismissed" } } : {},
-          idAfter,
-          { id: o.ids && { in: o.ids }, engagementId: o.engagementId, status: o.status && { in: o.status }, updatedAt: o.updatedAfter ? { gt: new Date(o.updatedAfter) } : undefined, ticket: o.ticket === undefined ? undefined : o.ticket ? { not: "" } : "" },
-        ],
-      };
+      const asked: Where<"Finding"> = (f) =>
+        and(
+          drafts(s) ? f.state.neq("dismissed") : everything(),
+          o.ids ? f.id.in(o.ids) : everything(),
+          o.engagementId ? f.engagementId.eq(o.engagementId) : everything(),
+          o.status ? f.status.in(o.status) : everything(),
+          o.updatedAfter ? f.updatedAt.gt(new Date(o.updatedAfter)) : everything(),
+          o.ticket === undefined ? everything() : o.ticket ? f.ticket.neq("") : f.ticket.eq(""),
+        );
       // What a connected app can read at all, it reads in full.
       const team = !s.person || !!s.person.actsFor || can(s.person, "engagements.view_all");
-      const mine = team ? null : new Set((await prisma.engagementMember.findMany({ where: { userId: s.person!.id }, select: { engagementId: true } })).map((m) => m.engagementId));
-      return page(o, prisma.finding.findMany({ where, select: findingSelect, ...rest }), (f) => findingSummary(f, drafts(s) && (!mine || mine.has(f.engagement.id))));
+      const mine = team ? null : new Set((await db.EngagementMember.where({ userId: s.person!.id }).select("engagementId").all()).map((m) => m.engagementId));
+      const rows = db.Finding.with(findingSelect).where(await readable(s)).where(asked).where(after(o)).orderBy(byId).limit(o.limit + 1);
+      return page(o, rows.all(), (f) => findingSummary(f, drafts(s) && (!mine || mine.has(f.engagement.id))));
     },
   ),
   "findings.get": call(z.tuple([id]), async (s, [findingId]): Promise<FindingDetail> => {
     const { finding: f, access, full } = await findingOf(s, findingId);
     // Someone may be typing in it right now.
     if (full) await collabRooms.flush(`finding:${findingId}`);
-    const row = await prisma.finding.findUniqueOrThrow({ where: { id: findingId }, select: { ...findingSelect, description: true, impact: true, steps: true, recommendation: true, references: true, owasp: true, ...fixersSelect } });
+    const row = there(
+      await db.Finding.with(fixersSelect)
+        .where({ id: findingId })
+        .select(...FINDING_COLUMNS, ...NARRATIVE_KEYS, "references", "owasp")
+        .include("engagement", (e) => always(e.select("id", "code", "title")))
+        .include("system", (s) => s.select("id", "key", "name"))
+        .first(),
+    );
     return {
       ...findingSummary(row, full),
       description: markdown(row.description),
@@ -488,7 +504,10 @@ const CALLS: Record<PluginMethod, { input: z.ZodType; work: (s: CallScope, args:
 
   "evidence.list": call(z.tuple([id]), async (s, [findingId]): Promise<EvidenceItem[]> => {
     const { full } = await findingOf(s, findingId);
-    const rows = await prisma.evidence.findMany({ where: { findingId, ...(!full && { internal: false }) }, orderBy: [{ order: "asc" }, { createdAt: "asc" }], include: { asset: { select: { mime: true, originalName: true } } } });
+    const rows = await db.Evidence.where((e) => and(e.findingId.eq(findingId), full ? everything() : e.internal.eq(false)))
+      .orderBy([(e) => e.order.asc(), (e) => e.createdAt.asc()])
+      .include("asset", (a) => a.select("mime", "originalName"))
+      .all();
     return rows.map((e, i) => ({
       id: e.id,
       kind: e.kind as EvidenceItem["kind"],
@@ -507,7 +526,7 @@ const CALLS: Record<PluginMethod, { input: z.ZodType; work: (s: CallScope, args:
     let report: { content: DocNode; meta: { title: string; subtitle: string } };
     if (drafts(s) && (!s.person || access?.view === "full")) report = await liveReport(engagementId);
     else {
-      const v = await prisma.reportVersion.findFirst({ where: { engagementId, kind: "delivery" }, orderBy: { number: "desc" } });
+      const v = await db.ReportVersion.where({ engagementId, kind: "delivery" }).orderBy((r) => r.number.desc()).first();
       if (!v) throw new Refusal("not_found", "The report isn't delivered yet.");
       report = { content: v.content as unknown as DocNode, meta: v.meta as { title: string; subtitle: string } };
     }
@@ -538,22 +557,27 @@ const CALLS: Record<PluginMethod, { input: z.ZodType; work: (s: CallScope, args:
     return { added };
   }),
   "requests.list": call(z.tuple([options({ finding: id.optional(), state: z.array(z.enum(REQUEST_STATES)).max(REQUEST_STATES.length).optional() })]), async (s, [o]): Promise<ToolRequest[]> => {
-    const theirs: Prisma.PluginRequestWhereInput = s.person ? { OR: [{ engagement: { is: fullScope(s.person) } }, { askedById: s.person.id }, { engagementId: null, askedBy: { ownerId: s.person.id } }] } : {};
-    const rows = await prisma.pluginRequest.findMany({
-      where: { AND: [{ pluginId: s.plugin.id, findingId: o.finding, ...(o.state && { state: { in: o.state.flatMap((x) => (x === "waiting" ? ["waiting", "running"] : [x])) } }) }, theirs, { OR: [{ engagementId: null }, { engagement: NOT_EXCLUDED }] }, drafts(s) ? {} : { OR: [{ findingId: null }, { finding: { releasedAt: { not: null } } }] }] },
-      orderBy: { createdAt: "desc" },
-      take: 200,
-      include: { askedBy: { select: { name: true } } },
-    });
+    const { person } = s;
+    const theirs: Where<"PluginRequest"> = person ? (p) => or(p.engagement.some(fullScope(person)), p.askedById.eq(person.id), and(p.engagementId.isNull(), p.askedBy.some({ ownerId: person.id }))) : everything;
+    const states = o.state?.flatMap((x) => (x === "waiting" ? ["waiting", "running"] : [x]));
+    const rows = await db.PluginRequest.where({ pluginId: s.plugin.id })
+      .where((p) => and(o.finding ? p.findingId.eq(o.finding) : everything(), states ? p.state.in(states) : everything()))
+      .where(theirs)
+      .where((p) => or(p.engagementId.isNull(), p.engagement.some(notExcluded)))
+      .where(drafts(s) ? everything : (p) => or(p.findingId.isNull(), p.finding.some((f) => f.releasedAt.isNotNull())))
+      .orderBy((p) => p.createdAt.desc())
+      .limit(200)
+      .include("askedBy", (u) => always(u.select("name")))
+      .all();
     return rows.map((r) => ({ id: r.id, tool: r.tool, input: r.input as ToolInput, state: r.state === "running" ? "waiting" : (r.state as ToolRequest["state"]), askedBy: r.askedBy.name, askedAt: r.createdAt.toISOString(), answer: r.answer, finding: r.findingId, engagement: r.engagementId }));
   }),
   "schedules.start": call(z.tuple([z.string().max(40)]), async (s, [name]) => {
     if (!s.plugin.package.manifest.schedules.some((x) => x.id === name)) throw new Refusal("invalid", `plugin.json has no schedule "${name}".`);
-    return { started: (await queuePluginSchedules(prisma, { pluginId: s.plugin.id, name })) > 0 };
+    return { started: (await queuePluginSchedules(db, { pluginId: s.plugin.id, name })) > 0 };
   }),
   "notes.add": call(z.tuple([id, text(20_000)]), async (s, [engagementId, body]) => {
     const { engagement } = await writable(s, engagementId, "log");
-    await prisma.engagementNote.create({ data: { engagementId: engagement.id, authorId: s.plugin.accountId, kind: "note", body } });
+    await db.EngagementNote.create({ engagementId: engagement.id, authorId: s.plugin.accountId, kind: "note", body });
     await record(s, { action: "added_note", entityType: "engagement", entityId: engagementId, engagementId, metadata: { chars: body.length } });
     return null;
   }),
@@ -565,14 +589,14 @@ const CALLS: Record<PluginMethod, { input: z.ZodType; work: (s: CallScope, args:
     const r = await saveImport({ ...issuesToImport(s.plugin.id, input.issues), engagementId, userId: s.person?.id ?? s.plugin.accountId, toolLabel: input.source || manifest.name, fileName: "" });
     if (r.audit) await record(s, r.audit);
     const marks = input.issues.map((i) => issueFingerprint(s.plugin.id, i.rule, i.group));
-    const rows = await prisma.finding.findMany({ where: { AND: [{ engagementId, fingerprint: { in: marks } }, await readable(s)] }, orderBy: { createdAt: "asc" }, select: { id: true, fingerprint: true } });
+    const rows = await db.Finding.where((f) => and(f.engagementId.eq(engagementId), f.fingerprint.in(marks))).where(await readable(s)).orderBy((f) => f.createdAt.asc()).select("id", "fingerprint").all();
     // The newest, when an earlier one was dismissed or released.
     const at = new Map(rows.map((f) => [f.fingerprint, f.id]));
     return { created: r.created, updated: r.updated, unchanged: r.unchanged, findings: marks.map((m) => at.get(m) ?? null) };
   }),
   "triage.accept": call(z.tuple([z.array(id).min(1).max(100)]), async (s, [ids]) => {
     if (s.person?.kind === "agent") throw new Refusal("forbidden", "Findings wait in triage for a person.");
-    const waiting = await prisma.finding.findMany({ where: { AND: [{ id: { in: ids }, state: "triage", releasedAt: null }, await readable(s)] } });
+    const waiting = await db.Finding.where((f) => and(f.id.in(ids), f.state.eq("triage"), f.releasedAt.isNull())).where(await readable(s)).all();
     for (const engagementId of new Set(waiting.map((f) => f.engagementId))) await writable(s, engagementId);
     let accepted = 0;
     // One after the other, so the numbers follow the order they were given in.
@@ -594,7 +618,7 @@ const CALLS: Record<PluginMethod, { input: z.ZodType; work: (s: CallScope, args:
   "inbox.attach": call(z.tuple([whichReport, evidenceInput]), async (s, [which, evidence]) => {
     if (s.person && !mayReport(s.person)) throw new Refusal("forbidden", "Your role doesn't allow reporting findings.");
     const r = await attachFromPlugin(s.plugin, which, evidence, s.bytes, async (findingId) => {
-      const finding = await prisma.finding.findUnique({ where: { id: findingId }, include: { engagement: { select: { status: true, lock: true, pluginsExcluded: true } } } });
+      const finding = await db.Finding.where({ id: findingId }).include("engagement", (e) => always(e.select("status", "lock", "pluginsExcluded"))).first();
       if (!finding || finding.releasedAt || finding.engagement.pluginsExcluded || finding.engagement.lock || CLOSED.has(finding.engagement.status)) return false;
       if (s.person) await writable(s, finding.engagementId);
       return true;
@@ -614,12 +638,17 @@ const CALLS: Record<PluginMethod, { input: z.ZodType; work: (s: CallScope, args:
     return { dismissed: r.dismissed };
   }),
   "inbox.list": call(z.tuple([options({ ...paging, finding: id.optional(), report: whichReport.optional() })]), async (s, [o]) => {
-    const { idAfter, ...rest } = from(o);
     const mayRead = await readable(s);
     // What waits is for those who sort the inbox. Anyone else learns only about findings they can open.
-    const some: Prisma.InboxItemWhereInput = o.finding ? { finding: { AND: [{ id: o.finding }, mayRead] } } : s.person && !maySortInbox(s.person) ? { finding: mayRead } : {};
-    const { items, next } = await page(o, prisma.inboxItem.findMany({ where: { AND: [{ reporterId: s.plugin.accountId, source: "plugin", fingerprint: o.report && markOf(s.plugin.id, o.report) }, some, idAfter] }, ...rest }), (r) => r);
-    const open = new Set((await prisma.finding.findMany({ where: { AND: [{ id: { in: items.flatMap((r) => r.findingId ?? []) } }, mayRead] }, select: { id: true } })).map((f) => f.id));
+    const some: Where<"InboxItem"> = o.finding ? (i) => i.finding.some((f) => and(f.id.eq(o.finding!), mayRead(f))) : s.person && !maySortInbox(s.person) ? (i) => i.finding.some(mayRead) : everything;
+    const rows = db.InboxItem.where({ reporterId: s.plugin.accountId, source: "plugin", ...(o.report && { fingerprint: markOf(s.plugin.id, o.report) }) })
+      .where(some)
+      .where(after(o))
+      .orderBy(byId)
+      .limit(o.limit + 1)
+      .select("id", "fingerprint", "state", "findingId");
+    const { items, next } = await page(o, rows.all(), (r) => r);
+    const open = new Set((await db.Finding.where((f) => f.id.in(items.flatMap((r) => r.findingId ?? []))).where(mayRead).select("id").all()).map((f) => f.id));
     return { items: items.map((r): InboxReport => ({ id: r.id, ...issueOf(r.fingerprint!), state: r.state as InboxReport["state"], finding: r.findingId && open.has(r.findingId) ? r.findingId : null })), next };
   }),
   "templates.add": call(
@@ -643,15 +672,13 @@ const CALLS: Record<PluginMethod, { input: z.ZodType; work: (s: CallScope, args:
     ]),
     async (s, [templates]) => {
       if (s.person && !can(s.person, "library.manage")) throw new Refusal("forbidden", "Your role doesn't allow changing the library.");
-      const known = new Set((await prisma.findingTemplate.findMany({ where: { title: { in: templates.map((t) => t.title) } }, select: { title: true, language: true } })).map((t) => `${t.language} ${t.title}`));
+      const known = new Set((await db.FindingTemplate.where((f) => f.title.in(templates.map((t) => t.title))).select("title", "language").all()).map((t) => `${t.language} ${t.title}`));
       const fresh = templates.filter((t) => !known.has(`${t.language} ${t.title}`) && known.add(`${t.language} ${t.title}`));
       for (const t of fresh) {
-        const row = await prisma.findingTemplate.create({
-          data: {
-            title: t.title, category: t.category, severity: t.severity as Severity, cvssVector: validCvss(t.cvss) ?? "", cwe: t.cwe.replace(/^CWE-/i, ""), references: httpUrls(t.references), tags: t.tags.map((x) => x.toLowerCase()), language: t.language,
-            ...(narrativeData(Object.fromEntries(NARRATIVE_KEYS.filter((k) => t[k].trim()).map((k) => [k, markdownToDoc(t[k])]))) as Record<string, object>),
-            createdById: s.person?.id ?? null,
-          },
+        const row = await db.FindingTemplate.create({
+          title: t.title, category: t.category, severity: t.severity as Severity, cvssVector: validCvss(t.cvss) ?? "", cwe: t.cwe.replace(/^CWE-/i, ""), references: httpUrls(t.references), tags: t.tags.map((x) => x.toLowerCase()), language: t.language,
+          ...(narrativeData(Object.fromEntries(NARRATIVE_KEYS.filter((k) => t[k].trim()).map((k) => [k, markdownToDoc(t[k])]))) as Record<string, object>),
+          createdById: s.person?.id ?? null,
         });
         await record(s, { action: "created_template", entityType: "template", entityId: row.id, metadata: { title: row.title, severity: row.severity } });
       }
@@ -661,19 +688,18 @@ const CALLS: Record<PluginMethod, { input: z.ZodType; work: (s: CallScope, args:
 
   "storage.get": call(z.tuple([storageKey, storageScope]), async (s, [key, at]) => {
     const { scope } = await place(s, at);
-    return (await prisma.pluginStore.findFirst({ where: { pluginId: s.plugin.id, scope, key, ...alive() } }))?.value ?? null;
+    return (await db.PluginStore.where((p) => and(p.pluginId.eq(s.plugin.id), p.scope.eq(scope), p.key.eq(key), alive(p))).first())?.value ?? null;
   }),
   "storage.set": call(toStore, async (s, [key, value, o]) => {
     const { at, data } = await storing(s, value, o);
     const report = await forReport(s, key, value, o);
     const pluginId = s.plugin.id;
-    const where = { pluginId_scope_key: { pluginId, scope: at.scope, key } };
-    const before = await prisma.pluginStore.findUnique({ where, select: { value: true } });
+    const before = await db.PluginStore.where({ pluginId, scope: at.scope, key }).select("value").first();
     // Reading something that isn't there gives null too.
-    if (value === null) await prisma.pluginStore.deleteMany({ where: { pluginId, scope: at.scope, key } });
+    if (value === null) await db.PluginStore.where({ pluginId, scope: at.scope, key }).deleteAndCount();
     else {
       if (!before) await roomToStore(pluginId);
-      await prisma.pluginStore.upsert({ where, update: data, create: { pluginId, key, ...at, ...data } });
+      await db.PluginStore.upsert({ create: { pluginId, key, ...at, ...data }, update: data, conflictOn: ["pluginId", "scope", "key"] });
     }
     if (report && !isDeepStrictEqual(before?.value ?? null, value)) await report.changed();
     return null;
@@ -683,30 +709,40 @@ const CALLS: Record<PluginMethod, { input: z.ZodType; work: (s: CallScope, args:
     const { at, data } = await storing(s, value, o);
     const report = await forReport(s, key, value, o);
     const pluginId = s.plugin.id;
-    await prisma.pluginStore.deleteMany({ where: { pluginId, scope: at.scope, key, expiresAt: { lte: new Date() } } });
+    await db.PluginStore.where((p) => and(p.pluginId.eq(pluginId), p.scope.eq(at.scope), p.key.eq(key), p.expiresAt.lte(new Date()))).deleteAndCount();
     await roomToStore(pluginId);
     // The database lets one of them through, however many try at once.
-    const added = (await prisma.pluginStore.createMany({ data: { pluginId, key, ...at, ...data }, skipDuplicates: true })).count === 1;
+    const added = (await addAll(db, "PluginStore", [{ pluginId, key, ...at, ...data }], { skip: true })) === 1;
     if (added) await report?.changed();
     return added;
   }),
   "storage.delete": call(z.tuple([storageKey, storageScope]), async (s, [key, at]) => {
     const { scope } = await place(s, at);
     const report = await forReport(s, key, null, at);
-    const { count } = await prisma.pluginStore.deleteMany({ where: { pluginId: s.plugin.id, scope, key } });
+    const count = await db.PluginStore.where({ pluginId: s.plugin.id, scope, key }).deleteAndCount();
     if (count) await report?.changed();
     return null;
   }),
   "storage.list": call(z.tuple([z.string().max(200).nullish(), z.union([storageScope, z.literal("shared")])]), async (s, [prefix, at]) => {
     if (at === "shared") {
-      const rows = await prisma.pluginStore.findMany({ where: { AND: [{ pluginId: s.plugin.id, scope: "", key: { startsWith: prefix ?? "" } }, alive()] }, orderBy: { id: "desc" }, take: 5000 });
+      const rows = await db.PluginStore.where((p) => and(p.pluginId.eq(s.plugin.id), p.scope.eq(""), startsWith(p.key, prefix ?? ""))).where(alive).orderBy((p) => p.id.desc()).limit(5000).all();
       return rows.map((r) => ({ key: r.key, value: r.value, finding: null, engagement: null }));
     }
     const { scope } = await place(s, at);
     // Somebody gets what is about the findings and engagements they can open, and of what is about neither only the formats for importing.
-    const formats = formatKeys(s.plugin.package.manifest).map((start) => ({ scope: "", key: { startsWith: start } }));
-    const theirs: Prisma.PluginStoreWhereInput = s.person && !scope ? { OR: [{ finding: { is: await readable(s) } }, { engagement: { is: await engagementScope(s.person) } }, ...formats] } : {};
-    const rows = await prisma.pluginStore.findMany({ where: { AND: [{ pluginId: s.plugin.id, scope: scope || undefined, key: { startsWith: prefix ?? "" } }, theirs, alive(), { OR: [{ findingId: null }, { finding: { engagement: NOT_EXCLUDED } }] }, { OR: [{ engagementId: null }, { engagement: NOT_EXCLUDED }] }] }, orderBy: { id: "desc" }, take: 5000 });
+    const formats = formatKeys(s.plugin.package.manifest);
+    let theirs: Where<"PluginStore"> = everything;
+    if (s.person && !scope) {
+      const [findings, engagements] = await Promise.all([readable(s), engagementScope(s.person)]);
+      theirs = (p) => or(p.finding.some(findings), p.engagement.some(engagements), and(p.scope.eq(""), or(...formats.map((start) => startsWith(p.key, start)))));
+    }
+    const rows = await db.PluginStore.where((p) => and(p.pluginId.eq(s.plugin.id), scope ? p.scope.eq(scope) : everything(), startsWith(p.key, prefix ?? "")))
+      .where(theirs)
+      .where(alive)
+      .where((p) => and(or(p.findingId.isNull(), p.finding.some((f) => f.engagement.some(notExcluded))), or(p.engagementId.isNull(), p.engagement.some(notExcluded))))
+      .orderBy((p) => p.id.desc())
+      .limit(5000)
+      .all();
     return rows.map((r) => ({ key: r.key, value: r.value, finding: r.findingId, engagement: r.engagementId }));
   }),
 
@@ -737,37 +773,40 @@ const CALLS: Record<PluginMethod, { input: z.ZodType; work: (s: CallScope, args:
 };
 
 /** A comment always stands under the plugin's name, also when somebody else wrote it elsewhere. One with a key comes in once. */
-async function saveComment(s: CallScope, f: Finding, body: string, o: { visibility: string; thread?: string; key?: string; from?: string; at?: string }): Promise<{ thread: string; comment: string; added: boolean }> {
+async function saveComment(s: CallScope, f: Row<"Finding">, body: string, o: { visibility: string; thread?: string; key?: string; from?: string; at?: string }): Promise<{ thread: string; comment: string; added: boolean }> {
   const by = s.plugin.accountId;
   const outsideKey = o.thread ?? o.key ?? null;
   const row = { authorId: by, body, from: o.from ?? "", outsideKey: o.key ?? null, ...(o.at && { createdAt: new Date(Math.min(Date.parse(o.at), Date.now())) }) };
   if (!outsideKey) {
-    const t = await prisma.commentThread.create({ data: { engagementId: f.engagementId, findingId: f.id, visibility: o.visibility, createdById: by, comments: { create: row } }, select: { id: true, comments: { select: { id: true } } } });
+    const t = await db.CommentThread.select("id").include("comments", (c) => c.select("id")).create({ engagementId: f.engagementId, findingId: f.id, visibility: o.visibility, createdById: by, comments: (c) => c.create(row) });
     return { thread: t.id, comment: t.comments[0]!.id, added: true };
   }
-  return prisma.$transaction(async (tx) => {
-    const where = { findingId_createdById_outsideKey: { findingId: f.id, createdById: by, outsideKey } };
+  return db.transaction(async (tx) => {
     // Two runs can bring the same one at the same time: the second waits here.
-    const t = await tx.commentThread.upsert({ where, update: { updatedAt: new Date() }, create: { engagementId: f.engagementId, findingId: f.id, visibility: o.visibility, createdById: by, outsideKey } });
-    const known = o.key ? await tx.comment.findUnique({ where: { threadId_outsideKey: { threadId: t.id, outsideKey: o.key } } }) : null;
+    const t = await tx.CommentThread.upsert({
+      create: { engagementId: f.engagementId, findingId: f.id, visibility: o.visibility, createdById: by, outsideKey },
+      update: { updatedAt: new Date() },
+      conflictOn: ["findingId", "createdById", "outsideKey"],
+    });
+    const known = o.key ? await tx.Comment.first({ threadId: t.id, outsideKey: o.key }) : null;
     if (known) {
-      if (known.body !== body) await tx.comment.update({ where: { id: known.id }, data: { body, editedAt: new Date() } });
+      if (known.body !== body) there(await tx.Comment.where({ id: known.id }).updateFirst({ body, editedAt: new Date() }));
       return { thread: t.id, comment: known.id, added: false };
     }
-    const { id: comment } = await tx.comment.create({ data: { ...row, threadId: t.id }, select: { id: true } });
+    const { id: comment } = await tx.Comment.select("id").create({ ...row, threadId: t.id });
     // Something new in a discussion that was finished.
-    if (t.resolved) await tx.commentThread.update({ where: { id: t.id }, data: { resolved: false, resolvedAt: null, resolvedById: null } });
+    if (t.resolved) there(await tx.CommentThread.where({ id: t.id }).updateFirst({ resolved: false, resolvedAt: null, resolvedById: null }));
     return { thread: t.id, comment, added: true };
   });
 }
 
 /** Its own runs have no access that says so: nothing changes in one that is on its way out, or open for reading. */
 async function stillOpen(engagementId: string) {
-  const e = await prisma.engagement.findUnique({ where: { id: engagementId }, select: { lock: true } });
+  const e = await db.Engagement.where({ id: engagementId }).select("lock").first();
   if (e?.lock) throw new Refusal("conflict", lockWords(e.lock)!);
 }
 
-async function remediable(s: CallScope, findingId: string): Promise<Finding> {
+async function remediable(s: CallScope, findingId: string): Promise<Row<"Finding">> {
   const { finding, access } = await findingOf(s, findingId);
   if (!finding.releasedAt) throw new Refusal("conflict", "The finding isn't released yet.");
   await stillOpen(finding.engagementId);

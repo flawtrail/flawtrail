@@ -1,5 +1,5 @@
 import type { APIRequestContext, Locator, Page } from "@playwright/test";
-import { prisma } from "@flawtrail/db";
+import { db, and, closeDb, count, holds, there } from "@flawtrail/db";
 import { storageFor } from "./env";
 import { expect, expectNoHorizontalOverflow, hydrated, isMobile, test } from "./fixtures";
 import { apiAs, engagementIds } from "./helpers";
@@ -13,7 +13,7 @@ const SECRET = [{ text: "Password: Winter-2026", x: 60, y: 110 }];
 /** Around the password in SECRET. */
 const PASSWORD = { x: 195, y: 85, width: 185, height: 35 };
 
-test.afterAll(() => prisma.$disconnect());
+test.afterAll(() => closeDb());
 
 /** A finding of our own in an engagement that is being tested. */
 async function finding(admin: APIRequestContext, evidence: { assetId: string; caption?: string; internal?: boolean }[] = []): Promise<string> {
@@ -73,7 +73,7 @@ test("what is blacked out is gone, and so is the original", async ({ page, playw
     expect(answer.headers()["cache-control"]).toBe("private, no-cache");
     const again = (asset: string) => admin.get(`/api/assets/${asset}`, { headers: { "if-none-match": `"${asset}"` } });
     expect([(await again(now!.assetId)).status(), (await again(original)).status()]).toEqual([304, 404]);
-    expect(await prisma.asset.count({ where: { id: original } })).toBe(0);
+    expect(await count(db.Asset.where({ id: original }))).toBe(0);
     await expect(page.getByRole("img", { name: "The login page" }).first()).toHaveAttribute("src", new RegExp(now!.assetId));
     const activity = (await (await admin.get(`/api/findings/${id}/activity`)).json()) as { items: { action: string; metadata?: unknown }[] };
     const event = activity.items.find((a) => a.action === "marked_picture")!;
@@ -420,10 +420,10 @@ test("a new screenshot is blacked out before anything is uploaded", async ({ pag
     await report.getByRole("button", { name: "Send to the inbox" }).click();
     await expect(page.getByText("Sent to the inbox")).toBeVisible();
     expect(sent).toHaveLength(2);
-    const item = await prisma.inboxItem.findFirstOrThrow({ where: { title }, include: { evidence: true } });
+    const item = there(await db.InboxItem.where({ title }).include("evidence").first());
     expect((await look(page, await stored(admin, item.evidence[0]!.assetId!), [inner])).areas[0]!.colors).toEqual([BLACK]);
   } finally {
-    await prisma.inboxItem.deleteMany({ where: { title } });
+    await db.InboxItem.where({ title }).deleteAndCount();
     await admin.delete(`/api/findings/${id}`);
     await admin.dispose();
   }
@@ -478,9 +478,9 @@ test("a delivered report keeps its picture, for the people who may read it and n
   const original = await upload(admin!, await paint(page, 640, 360, { lines: SECRET }));
   const add = async (title: string) => ((await (await admin!.post(`/api/engagements/${engagement}/findings`, { data: { title, systemId: systems[0]!.id, evidence: [{ kind: "image", assetId: original, caption: "Login" }] } })).json()) as { id: string }).id;
   try {
-    await prisma.engagement.update({ where: { id: engagement }, data: { status: "reporting" } });
+    there(await db.Engagement.where({ id: engagement }).updateFirst({ status: "reporting" }));
     const released = await add("In the report");
-    await prisma.finding.update({ where: { id: released }, data: { state: "ready" } });
+    there(await db.Finding.where({ id: released }).updateFirst({ state: "ready" }));
     const later = await add("Found afterwards");
     const r = await admin!.post(`/api/engagements/${engagement}/deliver`, { data: { versionLabel: "2.1", force: true } });
     expect(r.ok(), await r.text()).toBe(true);
@@ -525,8 +525,8 @@ test("a delivered report keeps its picture, for the people who may read it and n
     expect((await tester!.delete(`/api/assets/${theirs}`)).status()).toBe(200);
     expect((await admin!.delete(`/api/assets/${now}`)).status(), "it is in use").toBe(404);
   } finally {
-    await prisma.job.deleteMany({ where: { type: "pdf", payload: { path: ["engagementId"], equals: engagement } } });
-    await prisma.engagement.deleteMany({ where: { id: engagement } });
+    await db.Job.where((j) => and(j.type.eq("pdf"), holds(j.payload, { engagementId: engagement }))).deleteAndCount();
+    await db.Engagement.where({ id: engagement }).deleteAndCount();
     await Promise.all([admin, owner, tester, consultant].map((a) => a!.dispose()));
   }
 });
@@ -541,18 +541,18 @@ test("the report in the inbox gets the new picture too", async ({ page, playwrig
   try {
     const accepted = await admin.post(`/api/inbox/${item}/accept`, { data: { engagementId: (await engagementIds(admin))["PT-26-016"] } });
     expect(accepted.ok(), await accepted.text()).toBe(true);
-    id = (await prisma.inboxItem.findUniqueOrThrow({ where: { id: item }, include: { finding: true } })).finding!.id;
+    id = (there(await db.InboxItem.where({ id: item }).include("finding").first())).finding!.id;
     const e = await openEditor(page, id);
     await e.drag(PASSWORD.x, PASSWORD.y, PASSWORD.x + PASSWORD.width, PASSWORD.y + PASSWORD.height);
     await e.dialog.getByRole("button", { name: "Replace the picture" }).click();
     await expect(page.getByText("The original is deleted.")).toBeVisible();
     const now = (await evidenceOf(admin, id))[0]!.assetId;
-    expect((await prisma.inboxEvidence.findFirstOrThrow({ where: { itemId: item } })).assetId).toBe(now);
+    expect((there(await db.InboxEvidence.first({ itemId: item }))).assetId).toBe(now);
     expect((await tester.get(`/api/assets/${original}`)).status()).toBe(404);
     expect((await tester.get(`/api/assets/${now}`)).status()).toBe(200);
   } finally {
     if (id) await admin.delete(`/api/findings/${id}`);
-    await prisma.inboxItem.deleteMany({ where: { id: item } });
+    await db.InboxItem.where({ id: item }).deleteAndCount();
     await admin.dispose();
     await tester.dispose();
   }

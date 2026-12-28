@@ -3,7 +3,7 @@ import { demoOn } from "@flawtrail/db";
 
 // Public: which sign-in options the login page shows.
 export default defineEventHandler(async (event) => {
-  const [org, providers, passkeySite] = await Promise.all([prisma.orgSettings.findUnique({ where: { id: "org" } }), loadAuthProviders(), availablePasskeySite(event)]);
+  const [org, providers, passkeySite] = await Promise.all([db.OrgSettings.first({ id: "org" }), loadAuthProviders(), availablePasskeySite(event)]);
   return {
     password: org?.passwordLogin ?? true,
     passkeys: !!passkeySite,

@@ -3,7 +3,7 @@ import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import type { PrismaClient } from "@flawtrail/db";
+import { addAll, asIs, closeDb, count, sql, there } from "@flawtrail/db";
 import { testDatabase } from "../../worker/test/database";
 import { fullEngagement, neighbour, people, type Full, type People } from "../../worker/test/full-engagement";
 
@@ -69,7 +69,6 @@ const ROLES: Record<string, string[]> = {
 };
 
 describe.skipIf(!hasDb)("locking away, on the web server", () => {
-  let prisma: PrismaClient;
   let lock: typeof import("@flawtrail/db/lock");
   let uploads: string;
   let w: People;
@@ -78,7 +77,7 @@ describe.skipIf(!hasDb)("locking away, on the web server", () => {
 
   const signedIn = async (who?: Who) => {
     const { accountOf, ACCOUNT } = utils as typeof import("../server/utils/auth");
-    return who ? accountOf(await prisma.user.findUniqueOrThrow({ where: { id: id(who) }, select: ACCOUNT })) : null;
+    return who ? accountOf(there(await db.User.where({ id: id(who) }).with(ACCOUNT).first())) : null;
   };
 
   async function ask<T = Record<string, never>>(file: string, o: { who?: Who; params?: Record<string, string>; query?: Record<string, string>; body?: unknown } = {}): Promise<{ status: number; said: string; got: T; data: unknown }> {
@@ -91,8 +90,8 @@ describe.skipIf(!hasDb)("locking away, on the web server", () => {
       return { status: (x as Caught).statusCode, said: (x as Error).message, got: undefined as T, data: (x as Caught).data };
     }
   }
-  const events = (action: string) => prisma.activityEvent.findMany({ where: { engagementId: e.id, action }, orderBy: { createdAt: "asc" } });
-  const stateOf = async () => (await prisma.engagement.findUniqueOrThrow({ where: { id: e.id } })).lock;
+  const events = (action: string) => db.ActivityEvent.where({ engagementId: e.id, action }).orderBy((a) => a.createdAt.asc()).all();
+  const stateOf = async () => (there(await db.Engagement.first({ id: e.id }))).lock;
 
   /** Through the dialog, and what the worker does then. */
   async function locked(reason = "Closed for two years") {
@@ -104,18 +103,16 @@ describe.skipIf(!hasDb)("locking away, on the web server", () => {
   }
   async function unlocked(passphrase: string, reading: boolean) {
     expect((await ask("engagements/[id]/lock/unlock.post", { who: "lead", body: { passphrase, reading } })).status).toBe(200);
-    const job = await prisma.job.findFirstOrThrow({ where: { type: "unlock" }, orderBy: { createdAt: "desc" } });
+    const job = there(await db.Job.where({ type: "unlock" }).orderBy((j) => j.createdAt.desc()).first());
     await lock.unlockAgain({ engagementId: e.id, key: lock.keyOf(job.payload as never)!, reading, by: id("lead"), jobId: job.id });
   }
 
   beforeAll(async () => {
     uploads = process.env.UPLOADS_DIR = await mkdtemp(join(tmpdir(), "locking-uploads-"));
     vi.stubEnv("SECRETS_KEY", randomBytes(32).toString("base64"));
-    prisma = (await import("@flawtrail/db")).getPrisma();
     lock = await import("@flawtrail/db/lock");
     const nitro = {
       ...utils,
-      prisma,
       collabRooms: { changed: () => undefined, recheck: async () => undefined },
       getRouterParam: (ev: Ev, name: string) => ev.params[name],
       readBody: async (ev: Ev) => ev.body,
@@ -132,19 +129,19 @@ describe.skipIf(!hasDb)("locking away, on the web server", () => {
   });
 
   beforeEach(async () => {
-    const tables = await prisma.$queryRaw<{ name: string }[]>`SELECT quote_ident(tablename) AS name FROM pg_tables WHERE schemaname = 'public' AND tablename <> '_prisma_migrations'`;
-    await prisma.$executeRawUnsafe(`TRUNCATE ${tables.map((t) => t.name).join(", ")} CASCADE`);
-    await prisma.orgSettings.create({ data: { id: "org", reportLinks: true, customerLetter: true, pdfPasswords: "choose" } });
-    w = await people(prisma);
-    e = await fullEngagement(prisma, w);
-    await prisma.role.createMany({ data: Object.entries(ROLES).map(([key, permissions]) => ({ id: key, key, name: key, permissions })) });
-    await prisma.user.createMany({ data: Object.entries(PEOPLE).map(([who, p]) => ({ id: id(who as Who), email: `${who}@fjord.example`, name: who, roleId: p.role, customerId: "customer" in p ? w.customer.id : null })) });
-    await prisma.engagementMember.createMany({ data: Object.entries(PEOPLE).flatMap(([who, p]) => ("team" in p ? [{ engagementId: e.id, userId: id(who as Who), role: p.team }] : [])) });
-    await prisma.systemOwner.create({ data: { systemId: w.system.id, userId: id("owner"), role: "owner" } });
+    const tables = await db.rows(sql`SELECT quote_ident(tablename) AS name FROM pg_tables WHERE schemaname = 'public' AND tablename <> '_prisma_migrations'`, { name: "text" });
+    await db.run(sql`TRUNCATE ${asIs(tables.map((t) => t.name).join(", "))} CASCADE`);
+    await db.OrgSettings.create({ id: "org", reportLinks: true, customerLetter: true, pdfPasswords: "choose" });
+    w = await people(db);
+    e = await fullEngagement(db, w);
+    await addAll(db, "Role", Object.entries(ROLES).map(([key, permissions]) => ({ id: key, key, name: key, permissions })));
+    await addAll(db, "User", Object.entries(PEOPLE).map(([who, p]) => ({ id: id(who as Who), email: `${who}@fjord.example`, name: who, roleId: p.role, customerId: "customer" in p ? w.customer.id : null })));
+    await addAll(db, "EngagementMember", Object.entries(PEOPLE).flatMap(([who, p]) => ("team" in p ? [{ engagementId: e.id, userId: id(who as Who), role: p.team }] : [])));
+    await db.SystemOwner.create({ systemId: w.system.id, userId: id("owner"), role: "owner" });
   });
 
   afterAll(async () => {
-    await prisma.$disconnect();
+    await closeDb();
     await rm(uploads, { recursive: true, force: true });
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
@@ -158,13 +155,13 @@ describe.skipIf(!hasDb)("locking away, on the web server", () => {
         for (const file of ["index.post", "confirm.post", "unlock.post", "again.post"]) expect([403, 404], `${who} ${file}`).toContain((await ask(`engagements/[id]/lock/${file}`, { who, body: { passphrase: "x", reading: false } })).status);
       }
       expect((await ask("engagements/[id]/lock/index.post")).status).toBe(401);
-      expect(await prisma.engagementLock.count()).toBe(0);
+      expect(await count(db.EngagementLock)).toBe(0);
     });
 
     it("lock it only when its report is delivered, and once", async () => {
-      await prisma.engagement.update({ where: { id: e.id }, data: { status: "reporting" } });
+      there(await db.Engagement.where({ id: e.id }).updateFirst({ status: "reporting" }));
       expect(await ask("engagements/[id]/lock/index.post", { who: "lead" })).toMatchObject({ status: 409, said: expect.stringContaining("delivered") });
-      await prisma.engagement.update({ where: { id: e.id }, data: { status: "closed" } });
+      there(await db.Engagement.where({ id: e.id }).updateFirst({ status: "closed" }));
       await locked();
       expect(await ask("engagements/[id]/lock/index.post", { who: "lead" })).toMatchObject({ status: 403, said: expect.stringContaining("is locked") });
     });
@@ -172,14 +169,14 @@ describe.skipIf(!hasDb)("locking away, on the web server", () => {
 
   describe("before it is locked", () => {
     it("somebody hears what is still open, and has to say that they know", async () => {
-      await prisma.finding.update({ where: { id: e.second.id }, data: { status: "open" } });
+      there(await db.Finding.where({ id: e.second.id }).updateFirst({ status: "open" }));
       expect((await ask("engagements/[id]/lock/index.get", { who: "lead" })).got).toMatchObject({ open: 1, unreleased: 1, links: 0, backups: null });
       const no = await ask("engagements/[id]/lock/index.post", { who: "lead" });
       expect(no).toMatchObject({ status: 409, data: { code: "open_findings", open: 1 } });
-      expect(await prisma.engagementLock.count()).toBe(0);
+      expect(await count(db.EngagementLock)).toBe(0);
       expect((await ask("engagements/[id]/lock/index.post", { who: "lead", body: { evenOpen: 1 } })).status).toBe(200);
       // One more was opened since they read that.
-      await prisma.finding.update({ where: { id: e.first.id }, data: { status: "in_progress" } });
+      there(await db.Finding.where({ id: e.first.id }).updateFirst({ status: "in_progress" }));
       expect((await ask("engagements/[id]/lock/index.post", { who: "lead", body: { evenOpen: 1 } })).status).toBe(409);
     });
 
@@ -193,7 +190,7 @@ describe.skipIf(!hasDb)("locking away, on the web server", () => {
       expect(await stateOf()).toBe("");
       expect((await confirm("security", other.passphrase.toUpperCase().replaceAll("-", " "))).status).toBe(200);
       expect(await stateOf()).toBe("locking");
-      const kept = JSON.stringify([await prisma.engagementLock.findMany(), await prisma.job.findMany(), await prisma.activityEvent.findMany()], (_, v) => (typeof v === "bigint" ? String(v) : v));
+      const kept = JSON.stringify([await db.EngagementLock.all(), await db.Job.all(), await db.ActivityEvent.all()], (_, v) => (typeof v === "bigint" ? String(v) : v));
       for (const p of [got.passphrase, other.passphrase, got.passphrase.replaceAll("-", "")]) expect(kept).not.toContain(p);
       expect((await events("asked_to_lock")).map((x) => x.actorId)).toEqual([id("security")]);
     });
@@ -228,15 +225,15 @@ describe.skipIf(!hasDb)("locking away, on the web server", () => {
       engagements: e.id,
       print: e.id,
       findings: e.first.id,
-      evidence: (await prisma.evidence.findFirstOrThrow({ where: { findingId: e.first.id } })).id,
-      retests: (await prisma.retest.findFirstOrThrow({ where: { findingId: e.first.id } })).id,
-      threads: (await prisma.commentThread.findFirstOrThrow({ where: { findingId: null } })).id,
-      comments: (await prisma.comment.findFirstOrThrow({ where: { thread: { findingId: e.first.id } } })).id,
-      notes: (await prisma.engagementNote.findFirstOrThrow({ where: { engagementId: e.id } })).id,
-      sections: (await prisma.reportSection.findFirstOrThrow({ where: { engagementId: e.id } })).id,
-      checklists: (await prisma.engagementChecklist.findFirstOrThrow({ where: { engagementId: e.id } })).id,
-      "checklist-items": (await prisma.checklistItem.findFirstOrThrow()).id,
-      "attack-paths": (await prisma.attackPath.findFirstOrThrow({ where: { engagementId: e.id } })).id,
+      evidence: (there(await db.Evidence.first({ findingId: e.first.id }))).id,
+      retests: (there(await db.Retest.first({ findingId: e.first.id }))).id,
+      threads: (there(await db.CommentThread.first({ findingId: null }))).id,
+      comments: (there(await db.Comment.where((c) => c.thread.some({ findingId: e.first.id })).first())).id,
+      notes: (there(await db.EngagementNote.first({ engagementId: e.id }))).id,
+      sections: (there(await db.ReportSection.first({ engagementId: e.id }))).id,
+      checklists: (there(await db.EngagementChecklist.first({ engagementId: e.id }))).id,
+      "checklist-items": (there(await db.ChecklistItem.first())).id,
+      "attack-paths": (there(await db.AttackPath.first({ engagementId: e.id }))).id,
     });
     const MORE = { n: "1", link: "x", token: "x" };
     /** Enough for most of them to get past what they check of it. */
@@ -262,7 +259,7 @@ describe.skipIf(!hasDb)("locking away, on the web server", () => {
       await unlocked(passphrase, true);
       const ids = await idsOf();
       for (const state of ["reading", "locking"]) {
-        await prisma.engagement.update({ where: { id: e.id }, data: { lock: state } });
+        there(await db.Engagement.where({ id: e.id }).updateFirst({ lock: state }));
         const works: string[] = [];
         for (const file of await routes(/\.(post|put|patch|delete)\.ts$/)) {
           if (file.includes("/lock/")) continue;
@@ -278,12 +275,12 @@ describe.skipIf(!hasDb)("locking away, on the web server", () => {
         const fine = ["keep.post", "pdf-password/show.post", "report/file.post"].map((f) => `engagements/[id]/${f}`);
         expect(works.sort(), state).toEqual(["lead", "security"].flatMap((who) => fine.map((f) => `${who} ${f}`)).sort());
       }
-      const finding = await prisma.finding.findUniqueOrThrow({ where: { id: e.first.id } });
+      const finding = there(await db.Finding.first({ id: e.first.id }));
       expect(finding).toMatchObject({ title: e.first.title, status: "resolved" });
     }, 120_000);
 
     it("its page says so: all of it to the team, and to those who got the report that it is", async () => {
-      await prisma.finding.update({ where: { id: e.second.id }, data: { status: "open" } });
+      there(await db.Finding.where({ id: e.second.id }).updateFirst({ status: "open" }));
       await locked("Two years since it was closed");
       type Page = { title: string; summary: string; lock: Record<string, unknown>; findings: { total: number; open: number; severity: Record<string, number> }; reports: unknown[]; team: unknown[]; access: Record<string, unknown> };
       const team = (await ask<Page>("engagements/[id]/index.get", { who: "tester" })).got;
@@ -305,7 +302,7 @@ describe.skipIf(!hasDb)("locking away, on the web server", () => {
 
     it("lists, search and numbers go on without it", async () => {
       const insights = async () => (await ask<{ foundTotal: number; resolvedTotal: number; open: { total: number }; topSystems: unknown[]; mttr: { overall: unknown } }>("insights/index.get", { who: "security", query: { range: "all" } })).got;
-      await prisma.finding.update({ where: { id: e.second.id }, data: { status: "open" } });
+      there(await db.Finding.where({ id: e.second.id }).updateFirst({ status: "open" }));
       const before = await insights();
       expect(before).toMatchObject({ foundTotal: 2, resolvedTotal: 1, open: { total: 1 } });
       const list = async (who: Who) => (await ask<{ items: { id: string; locked: boolean; findings: { total: number } }[] }>("engagements/index.get", { who })).got.items.find((x) => x.id === e.id);
@@ -324,21 +321,21 @@ describe.skipIf(!hasDb)("locking away, on the web server", () => {
     });
 
     it("its system stays, and neither it nor its customer can be changed under it", async () => {
-      await neighbour(prisma, w, e);
+      await neighbour(db, w, e);
       await locked();
-      await prisma.role.update({ where: { id: "manages" }, data: { permissions: { push: "systems.manage" } } });
-      await prisma.engagementSystem.deleteMany({ where: { systemId: w.system.id } });
+      await db.run(sql`UPDATE "Role" SET permissions = array_append(permissions, 'systems.manage') WHERE id = 'manages'`);
+      await db.EngagementSystem.where({ systemId: w.system.id }).deleteAndCount();
       // Archived, as every system with a finding.
       expect((await ask("systems/[id]/index.delete", { who: "security", params: { id: w.system.id } })).got).toEqual({ archived: true });
-      const other = await prisma.customer.create({ data: { key: "KELP", name: "Kelpie Pay" } });
+      const other = await db.Customer.create({ key: "KELP", name: "Kelpie Pay" });
       expect(await ask("customers/move.post", { who: "security", body: { to: other.id, engagementIds: [e.id] } })).toMatchObject({ status: 409, said: expect.stringContaining("Unlock it first") });
     });
 
     it("agents and plugins hear it in words", async () => {
-      await prisma.role.create({ data: { id: "agent", key: "agent", name: "Agent", permissions: ["agent.submit", "findings.write"] } });
-      const bot = await prisma.user.create({ data: { email: "bot@fjord.example", name: "Bot", kind: "agent", roleId: "agent", memberships: { create: { engagementId: e.id, role: "agent" } } } });
+      await db.Role.create({ id: "agent", key: "agent", name: "Agent", permissions: ["agent.submit", "findings.write"] });
+      const bot = await db.User.create({ email: "bot@fjord.example", name: "Bot", kind: "agent", roleId: "agent", memberships: (m) => m.create({ engagementId: e.id, role: "agent" }) });
       await locked();
-      const agent = { ...(utils as typeof import("../server/utils/auth")).accountOf(await prisma.user.findUniqueOrThrow({ where: { id: bot.id }, select: (utils as typeof import("../server/utils/auth")).ACCOUNT })), rights: ["findings", "log"] };
+      const agent = { ...(utils as typeof import("../server/utils/auth")).accountOf(there(await db.User.where({ id: bot.id }).with((utils as typeof import("../server/utils/auth")).ACCOUNT).first())), rights: ["findings", "log"] };
       const { listEngagementsFor, engagementBrief, addEvidence } = utils as typeof import("../server/utils/agent");
       expect(await listEngagementsFor(agent as never, true)).toMatchObject([{ id: e.id, lockedAway: true, acceptsSubmissions: false }]);
       await expect(engagementBrief(agent as never, e.id)).rejects.toMatchObject({ statusCode: 423, message: expect.stringContaining("is locked") });
@@ -355,7 +352,7 @@ describe.skipIf(!hasDb)("locking away, on the web server", () => {
 
     it("the parts of the file can't be downloaded by anybody", async () => {
       await locked();
-      const part = await prisma.asset.findFirstOrThrow({ where: { kind: "locked" } });
+      const part = there(await db.Asset.first({ kind: "locked" }));
       for (const who of ["lead", "security", "admin", "owner"] as const) expect((await ask("assets/[id].get", { who, params: { id: part.id } })).status, who).toBe(404);
     });
   });
@@ -374,7 +371,7 @@ describe.skipIf(!hasDb)("locking away, on the web server", () => {
       expect(await stateOf()).toBe("");
       expect((await events("asked_to_unlock")).map((x) => (x.metadata as { reading: boolean }).reading)).toEqual([true, false]);
       expect((await events("asked_to_lock")).map((x) => (x.metadata as { again?: boolean }).again ?? false)).toEqual([false, true]);
-      expect((await ask("notes/[id].delete", { who: "security", params: { id: (await prisma.engagementNote.findFirstOrThrow({ where: { engagementId: e.id } })).id } })).status).toBe(200);
+      expect((await ask("notes/[id].delete", { who: "security", params: { id: (there(await db.EngagementNote.first({ engagementId: e.id }))).id } })).status).toBe(200);
     }, 60_000);
   });
 
@@ -382,17 +379,17 @@ describe.skipIf(!hasDb)("locking away, on the web server", () => {
     const patch = (body: object, who: Who = "admin") => ask<{ cleanUpMonths: number; cleanUpWhat: string[] }>("settings/index.patch", { who, body });
 
     it("is off, is for administrators, and needs both a time and what to delete", async () => {
-      expect(await prisma.orgSettings.findUniqueOrThrow({ where: { id: "org" } })).toMatchObject({ cleanUpMonths: 0, cleanUpWhat: [] });
+      expect(there(await db.OrgSettings.first({ id: "org" }))).toMatchObject({ cleanUpMonths: 0, cleanUpWhat: [] });
       expect((await patch({ cleanUpMonths: 12, cleanUpWhat: ["evidence"] }, "security")).status).toBe(403);
       expect((await patch({ cleanUpMonths: 12 })).status).toBe(400);
       for (const bad of [{ cleanUpMonths: -1 }, { cleanUpMonths: 121 }, { cleanUpMonths: null }, { cleanUpWhat: ["everything"] }]) expect((await patch(bad)).status, JSON.stringify(bad)).toBe(400);
       expect((await patch({ cleanUpMonths: 12, cleanUpWhat: ["evidence"] })).got).toMatchObject({ cleanUpMonths: 12, cleanUpWhat: ["evidence"] });
-      const [event] = await prisma.activityEvent.findMany({ where: { action: "updated_settings" } });
+      const [event] = await db.ActivityEvent.where({ action: "updated_settings" }).all();
       expect(event!.metadata).toMatchObject({ cleanUpBefore: { months: 0, what: [] }, cleanUpAfter: { months: 12, what: ["evidence"] } });
     });
 
     it("lists what is coming to administrators, and one that is turned off forgets what it announced", async () => {
-      await prisma.engagement.update({ where: { id: e.id }, data: { deliveredAt: new Date(Date.now() - 500 * 86_400_000) } });
+      there(await db.Engagement.where({ id: e.id }).updateFirst({ deliveredAt: new Date(Date.now() - 500 * 86_400_000) }));
       await patch({ cleanUpMonths: 12, cleanUpWhat: ["evidence", "comments"] });
       for (const who of ["lead", "security", "owner"] as const) expect((await ask("settings/old-engagements/index.get", { who })).status, who).toBe(403);
       const list = async () => (await ask<{ total: number; comingUp: { what: string[]; announced: boolean; dueAt: string; engagement: { id: string } }[] }>("settings/old-engagements/index.get", { who: "admin" })).got;
@@ -403,11 +400,11 @@ describe.skipIf(!hasDb)("locking away, on the web server", () => {
       expect(new Date(next!.dueAt).getTime() - Date.now()).toBeGreaterThan(29 * 86_400_000);
       await patch({ cleanUpMonths: 0 });
       expect((await list()).total).toBe(0);
-      expect(await prisma.engagementCleanUp.findUnique({ where: { engagementId: e.id } })).toMatchObject({ dueAt: null, announcedAt: null, what: [] });
+      expect(await db.EngagementCleanUp.first({ engagementId: e.id })).toMatchObject({ dueAt: null, announcedAt: null, what: [] });
     });
 
     it("counts for one customer in its own way, or not at all", async () => {
-      await prisma.engagement.update({ where: { id: e.id }, data: { deliveredAt: new Date(Date.now() - 500 * 86_400_000) } });
+      there(await db.Engagement.where({ id: e.id }).updateFirst({ deliveredAt: new Date(Date.now() - 500 * 86_400_000) }));
       await patch({ cleanUpMonths: 12, cleanUpWhat: ["evidence"] });
       const own = (body: object, who: Who = "security") => ask("customers/[id]/index.patch", { who, params: { id: w.customer.id }, body });
       expect((await own({ cleanUpMonths: 0 }, "lead")).status).toBe(403);
@@ -420,7 +417,7 @@ describe.skipIf(!hasDb)("locking away, on the web server", () => {
     });
 
     it("waits for one that is kept longer, with a reason and an end", async () => {
-      await prisma.engagement.update({ where: { id: e.id }, data: { deliveredAt: new Date(Date.now() - 500 * 86_400_000) } });
+      there(await db.Engagement.where({ id: e.id }).updateFirst({ deliveredAt: new Date(Date.now() - 500 * 86_400_000) }));
       await patch({ cleanUpMonths: 12, cleanUpWhat: ["evidence"] });
       const keep = (who: Who, days: number | null, reason = "There is a dispute about it") => ask("engagements/[id]/keep.post", { who, body: { until: days === null ? null : new Date(Date.now() + days * 86_400_000).toISOString(), reason } });
       for (const who of ["tester", "viewer"] as const) expect((await keep(who, 90)).status, who).toBe(403);
@@ -436,7 +433,7 @@ describe.skipIf(!hasDb)("locking away, on the web server", () => {
       expect(cleanUp).toMatchObject({ keepReason: "There is a dispute about it", canKeep: true });
       expect(new Date(cleanUp.next.dueAt).getTime() - Date.now()).toBeGreaterThan(89 * 86_400_000);
       expect((await keep("lead", null)).status).toBe(200);
-      expect(await prisma.engagement.findUniqueOrThrow({ where: { id: e.id } })).toMatchObject({ keepUntil: null, keepReason: "" });
+      expect(there(await db.Engagement.first({ id: e.id }))).toMatchObject({ keepUntil: null, keepReason: "" });
     });
   });
 });

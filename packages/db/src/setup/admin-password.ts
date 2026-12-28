@@ -3,30 +3,31 @@
 // one-time password, signs them out everywhere, disconnects their apps and
 // revokes their own API keys. Only for whoever runs the server.
 import { parseArgs } from "node:util";
-import { getPrisma } from "../client";
+import { and } from "@prisma/orm-postgres/orm-client";
+import { db } from "../client";
 import { commandLine } from "../command";
 import { hashPassword } from "../password";
+import { there } from "../query";
 import { loadEnv, run } from "./cli";
 import { SetupError } from "./error";
 import { boxed, oneTimePassword } from "./password";
 
 loadEnv();
-const prisma = getPrisma();
 
-await run(prisma, async () => {
+await run(async () => {
   const { values, positionals } = parseArgs({ allowPositionals: true, options: { "turn-on-passwords": { type: "boolean", default: false }, "remove-second-step": { type: "boolean", default: false } } });
   const email = positionals[0]?.trim().toLowerCase();
-  const people = await prisma.user.findMany({
-    where: { kind: "human", ...(email ? { email } : { isActive: true, role: { key: "admin" } }) },
-    select: { id: true, email: true, name: true, isActive: true, totpSince: true },
-    orderBy: { createdAt: "asc" },
-  });
+  const people = await db.User.where({ kind: "human" })
+    .where((u) => (email ? u.email.eq(email) : and(u.isActive.eq(true), u.role.some({ key: "admin" }))))
+    .orderBy((u) => u.createdAt.asc())
+    .select("id", "email", "name", "isActive", "totpSince")
+    .all();
   if (!people.length) throw new SetupError(email ? `Nobody has the address ${email}.` : `There is no active administrator. Say whose password it is: ${commandLine("admin:password name@example.com")}`);
   if (people.length > 1) throw new SetupError(`There are several administrators. Choose one:\n${people.map((p) => `  ${commandLine(`admin:password ${p.email}`)}`).join("\n")}`);
   const person = people[0]!;
   if (!person.isActive) throw new SetupError(`${person.email} is deactivated, so a password wouldn't let them in. An administrator can turn the account back on.`);
 
-  const org = await prisma.orgSettings.findUnique({ where: { id: "org" } });
+  const org = await db.OrgSettings.first({ id: "org" });
   const passwordsOff = org?.passwordLogin === false;
   if (passwordsOff && !values["turn-on-passwords"]) {
     throw new SetupError(`Password sign-in is turned off in Settings → Sign-in. To turn it on as well, run this again with --turn-on-passwords.`);
@@ -41,20 +42,18 @@ await run(prisma, async () => {
       : [];
   const password = oneTimePassword();
   const passwordHash = await hashPassword(password);
-  await prisma.$transaction([
-    prisma.user.update({ where: { id: person.id }, data: { passwordHash, passwordOnce: true, ...(removing && { totpSecret: "", totpSince: null, totpStep: null }) } }),
-    prisma.userSession.deleteMany({ where: { userId: person.id } }),
-    prisma.agentConnection.updateMany({ where: { userId: person.id, endedAt: null }, data: { endedAt: new Date(), endedBy: "admin" } }),
-    prisma.agentConnectionToken.deleteMany({ where: { connection: { userId: person.id } } }),
-    prisma.apiToken.updateMany({ where: { userId: person.id, revokedAt: null }, data: { revokedAt: new Date() } }),
-    ...(passwordsOff ? [prisma.orgSettings.update({ where: { id: "org" }, data: { passwordLogin: true } })] : []),
-    ...(removing
-      ? [
-          prisma.recoveryCode.deleteMany({ where: { userId: person.id } }),
-          prisma.activityEvent.create({ data: { action: "removed_second_step", entityType: "user", entityId: person.id, metadata: { name: person.name, server: true } } }),
-        ]
-      : []),
-    prisma.activityEvent.create({ data: { action: "made_password", entityType: "user", entityId: person.id, metadata: { name: person.name, server: true, ...(passwordsOff && { passwordLogin: true }) } } }),
-  ]);
+  await db.transaction(async (tx) => {
+    there(await tx.User.where({ id: person.id }).updateFirst({ passwordHash, passwordOnce: true, ...(removing && { totpSecret: "", totpSince: null, totpStep: null }) }));
+    await tx.UserSession.where({ userId: person.id }).deleteAndCount();
+    await tx.AgentConnection.where({ userId: person.id, endedAt: null }).updateAndCount({ endedAt: new Date(), endedBy: "admin" });
+    await tx.AgentConnectionToken.where((t) => t.connection.some({ userId: person.id })).deleteAndCount();
+    await tx.ApiToken.where({ userId: person.id, revokedAt: null }).updateAndCount({ revokedAt: new Date() });
+    if (passwordsOff) there(await tx.OrgSettings.where({ id: "org" }).updateFirst({ passwordLogin: true }));
+    if (removing) {
+      await tx.RecoveryCode.where({ userId: person.id }).deleteAndCount();
+      await tx.ActivityEvent.create({ action: "removed_second_step", entityType: "user", entityId: person.id, metadata: { name: person.name, server: true } });
+    }
+    await tx.ActivityEvent.create({ action: "made_password", entityType: "user", entityId: person.id, metadata: { name: person.name, server: true, ...(passwordsOff && { passwordLogin: true }) } });
+  });
   console.log(`\n${boxed([`New one-time password for ${person.email}:`, "", password, "", "It works until you choose your own, right after signing in.", ...secondStep, ...(passwordsOff ? ["Password sign-in is on again (Settings → Sign-in)."] : [])])}\n`);
 });

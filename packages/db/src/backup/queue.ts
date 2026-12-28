@@ -1,5 +1,10 @@
 import type { BackupPlan } from "@flawtrail/core";
-import type { Backup, PrismaClient } from "../generated/client";
+import { and, or } from "@prisma/orm-postgres/orm-client";
+import type { Db, Row } from "../client";
+import { count, json, nothing } from "../query";
+import { sql } from "../sql";
+
+type Backup = Row<"Backup">;
 
 // Which backups are to be made and how the last ones went. The button in the
 // settings and the clock in the worker both add one here; the worker makes it.
@@ -19,8 +24,8 @@ export function lastTime(at: number, now = new Date()): Date {
 }
 
 /** Whether somebody works here yet. The first administrator, who hasn't signed in, isn't somebody. */
-export async function isUsed(prisma: PrismaClient): Promise<boolean> {
-  const some = await Promise.all([prisma.user.findFirst({ where: { kind: "human", passwordOnce: false }, select: { id: true } }), prisma.finding.findFirst({ select: { id: true } }), prisma.engagement.findFirst({ select: { id: true } })]);
+export async function isUsed(db: Db): Promise<boolean> {
+  const some = await Promise.all([db.User.where({ kind: "human", passwordOnce: false }).select("id").first(), db.Finding.select("id").first(), db.Engagement.select("id").first()]);
   return some.some(Boolean);
 }
 
@@ -29,43 +34,47 @@ export async function isUsed(prisma: PrismaClient): Promise<boolean> {
  * already. With `unlessSince`, also when there was one after that moment: then
  * several workers can ask, and it is made once.
  */
-export async function queueBackup(prisma: PrismaClient, o: { startedById?: string; unlessSince?: Date } = {}): Promise<Backup | null> {
-  return prisma.$transaction(async (tx) => {
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('backup queue'))`;
-    const busy = await tx.backup.count({ where: { OR: [{ status: { in: ["queued", "running"] } }, ...(o.unlessSince ? [{ createdAt: { gte: o.unlessSince } }] : [])] } });
+export async function queueBackup(db: Db, o: { startedById?: string; unlessSince?: Date } = {}): Promise<Backup | null> {
+  return db.transaction(async (tx) => {
+    await tx.run(sql`SELECT pg_advisory_xact_lock(hashtext('backup queue'))`);
+    const busy = await count(tx.Backup.where((b) => or(b.status.in(["queued", "running"]), o.unlessSince ? b.createdAt.gte(o.unlessSince) : nothing())));
     if (busy) return null;
-    const row = await tx.backup.create({ data: { startedById: o.startedById ?? null } });
-    await tx.job.create({ data: { type: "backup", payload: { backupId: row.id }, maxAttempts: BACKUP_PAUSES.length + 1, createdById: o.startedById ?? null } });
+    const row = await tx.Backup.create({ startedById: o.startedById ?? null });
+    await tx.Job.create({ type: "backup", payload: { backupId: row.id }, maxAttempts: BACKUP_PAUSES.length + 1, createdById: o.startedById ?? null });
     return row;
   });
 }
 
 /** The latest that ended, and the latest that worked. */
-export async function latestBackups(prisma: PrismaClient): Promise<{ last: Backup | null; good: Backup | null }> {
-  const latest = (status: string[]) => prisma.backup.findFirst({ where: { status: { in: status } }, orderBy: { finishedAt: "desc" } });
+export async function latestBackups(db: Db): Promise<{ last: Backup | null; good: Backup | null }> {
+  const latest = (status: string[]) => db.Backup.where((b) => b.status.in(status)).orderBy((b) => b.finishedAt.desc()).first();
   const [last, good] = await Promise.all([latest(["done", "failed"]), latest(["done"])]);
   return { last, good };
 }
 
-export async function saveBackupPlan(prisma: PrismaClient, plan: BackupPlan): Promise<void> {
-  const data = { plan: plan as object, seenAt: new Date() };
-  await prisma.backupPlan.upsert({ where: { id: "backup" }, create: data, update: data });
+export async function saveBackupPlan(db: Db, plan: BackupPlan): Promise<void> {
+  const data = { plan: json(plan), seenAt: new Date() };
+  await db.BackupPlan.upsert({ create: data, update: data, conflictOn: ["id"] });
 }
 
 /** What the worker last said, or null when it never did. */
-export async function backupPlan(prisma: PrismaClient): Promise<{ plan: BackupPlan; seenAt: Date } | null> {
-  const row = await prisma.backupPlan.findUnique({ where: { id: "backup" } });
+export async function backupPlan(db: Db): Promise<{ plan: BackupPlan; seenAt: Date } | null> {
+  const row = await db.BackupPlan.first({ id: "backup" });
   return row && { plan: row.plan as unknown as BackupPlan, seenAt: row.seenAt };
 }
 
 /** Drops old rows, and returns the ones whose worker died with them, closed as failed. */
-export async function tidyBackups(prisma: PrismaClient): Promise<Backup[]> {
+export async function tidyBackups(db: Db): Promise<Backup[]> {
   const before = new Date(Date.now() - KEEP_MS);
-  await prisma.backup.deleteMany({ where: { createdAt: { lt: before } } });
-  await prisma.job.deleteMany({ where: { type: "backup", status: { in: ["done", "failed"] }, finishedAt: { lt: before } } });
-  return prisma.$queryRaw<Backup[]>`
+  await db.Backup.where((b) => b.createdAt.lt(before)).deleteAndCount();
+  await db.Job.where((j) => and(j.type.eq("backup"), j.status.in(["done", "failed"]), j.finishedAt.lt(before))).deleteAndCount();
+  const lost = await db.rows(
+    sql`
     UPDATE "Backup" b SET status = 'failed', error = 'The worker stopped while making it.', "finishedAt" = now() AT TIME ZONE 'UTC'
     WHERE b.status IN ('queued', 'running') AND b."createdAt" < now() AT TIME ZONE 'UTC' - interval '1 minute' AND NOT EXISTS (
       SELECT 1 FROM "Job" j WHERE j.type = 'backup' AND j.status IN ('queued', 'running') AND j.payload->>'backupId' = b.id
-    ) RETURNING *`;
+    ) RETURNING b.id`,
+    { id: "text" },
+  );
+  return db.Backup.where((b) => b.id.in(lost.map((l) => l.id))).all();
 }

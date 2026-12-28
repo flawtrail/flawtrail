@@ -13,8 +13,8 @@ export default defineEventHandler(async (event) => {
   assertWithinReach(actor, b.permissions, "You can't give a role more permissions than you have yourself.");
   const base = b.name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "role";
   let key = base;
-  for (let i = 2; await prisma.role.findUnique({ where: { key } }); i++) key = `${base}-${i}`;
-  const role = await prisma.role.create({ data: { key, name: b.name, description: b.description, permissions: b.permissions.filter(isPermission) } });
+  for (let i = 2; await db.Role.first({ key }); i++) key = `${base}-${i}`;
+  const role = await db.Role.create({ key, name: b.name, description: b.description, permissions: b.permissions.filter(isPermission) });
   await recordActivity(event, { actor, action: "created_role", entityType: "role", entityId: role.id, metadata: { name: role.name, permissions: role.permissions } });
   return { id: role.id };
 });

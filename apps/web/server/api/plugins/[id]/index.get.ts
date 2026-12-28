@@ -10,7 +10,7 @@ export default defineEventHandler(async (event) => {
   const p = await findPlugin(param(event));
   if (!p) notFound("That plugin");
   const pkg = p.version && openVersion(p.version);
-  const versions = await prisma.pluginVersion.findMany({ where: { pluginId: p.id }, orderBy: { createdAt: "desc" }, select: { id: true, version: true, sha256: true, source: true, trust: true, createdAt: true } });
+  const versions = await db.PluginVersion.where({ pluginId: p.id }).orderBy((p) => p.createdAt.desc()).select("id", "version", "sha256", "source", "trust", "createdAt").all();
   const secrets = p.secrets as Record<string, string>;
   const row = installedRow(p);
   const available = await offers(await orgSettings());

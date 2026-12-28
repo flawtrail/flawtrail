@@ -9,7 +9,7 @@ export default defineEventHandler(async (event) => {
   const theme = await getTheme(param(event));
   if (theme.archived) throw createError({ statusCode: 409, statusMessage: "Restore the theme before editing it." });
   const { request, attachments } = await readValid(event, designRequestSchema);
-  const custom = await prisma.componentDefinition.findMany({ select: { name: true } });
+  const custom = await db.ComponentDefinition.select("name").all();
   return streamDesign(event, user, { entityType: "theme", entityId: theme.id }, attachments, (ask, onStatus) =>
     generateTheme({ ask, onStatus, request, attachments, tokens: validTokens(theme.draft), componentNames: [...BUILTIN_COMPONENT_NAMES, ...custom.map((c) => c.name)] }),
   );

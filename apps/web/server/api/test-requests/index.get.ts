@@ -1,5 +1,5 @@
 import { OPEN_ASKS, OPEN_ENGAGEMENTS } from "@flawtrail/core";
-import type { Prisma } from "@flawtrail/db";
+import { and, count, not, or, type Where } from "@flawtrail/db";
 import { z } from "zod";
 
 // Tests people ask for: those that wait for the security team, for whoever
@@ -10,13 +10,18 @@ const SHOWN = 200;
 export default defineEventHandler(async (event) => {
   const user = await requireUser(event);
   const q = queryValid(event, query);
-  const waits: Prisma.TestRequestWhereInput = { state: { in: OPEN_ASKS } };
+  const waits: Where<"TestRequest"> = (t) => t.state.in(OPEN_ASKS);
   // Whoever asked still follows one that is planned, until the report is there.
-  const open = q.side === "mine" ? { OR: [waits, { state: "draft" }, { state: "planned", engagement: { is: { status: { in: OPEN_ENGAGEMENTS } } } }] } : waits;
-  const where: Prisma.TestRequestWhereInput = { AND: [q.side === "team" ? asksToDecide(user) : asksFollowed(user), q.decided ? { NOT: open } : open] };
+  const open: Where<"TestRequest"> = q.side === "mine" ? (t) => or(waits(t), t.state.eq("draft"), and(t.state.eq("planned"), t.engagement.some((e) => e.status.in(OPEN_ENGAGEMENTS)))) : waits;
+  const side = q.side === "team" ? asksToDecide(user) : asksFollowed(user);
+  const where: Where<"TestRequest"> = (t) => and(side(t), q.decided ? not(open(t)) : open(t));
   const [rows, total] = await Promise.all([
-    prisma.testRequest.findMany({ where, orderBy: q.decided ? { updatedAt: "desc" } : [{ sentAt: { sort: "desc", nulls: "first" } }, { createdAt: "desc" }], take: SHOWN, select: askSelect }),
-    prisma.testRequest.count({ where }),
+    db.TestRequest.with(askSelect)
+      .where(where)
+      .orderBy(q.decided ? [(t) => t.updatedAt.desc()] : [(t) => t.sentAt.desc({ nulls: "first" }), (t) => t.createdAt.desc()])
+      .limit(SHOWN)
+      .all(),
+    count(db.TestRequest.where(where)),
   ]);
   return { items: await askList(user, rows), total };
 });

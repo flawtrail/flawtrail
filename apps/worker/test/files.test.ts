@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, readdir, readFile, rm, stat, utimes, writeFile } from "
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { ASSET_LIMITS, checkFiles, filesToMove, getPrisma, readAssetFile, removeUnusedEvidence, s3Settings, sniffMime, storeAsset, tidyWordFiles } from "@flawtrail/db";
+import { ASSET_LIMITS, checkFiles, filesToMove, db, readAssetFile, removeUnusedEvidence, s3Settings, sniffMime, storeAsset, tidyWordFiles, closeDb, count, startsWith, there } from "@flawtrail/db";
 import { bucket, s3Url } from "../../../packages/db/src/files/s3";
 import { folder, places, type FilePlace, type Places } from "../../../packages/db/src/files/places";
 import { seal, sealedState, unseal } from "../../../packages/db/src/files/seal";
@@ -15,7 +15,6 @@ import { signatureProblem, startS3, type S3 } from "./s3-server";
 // from one to the other. The bucket is a small server of our own. What needs
 // records runs against a database for tests (database.ts), in a folder of its own.
 const hasDb = !!process.env.TEST_DATABASE_URL;
-const prisma = hasDb ? getPrisma() : (null as never);
 
 // 80 MB files and hundreds of small ones take a while on a busy machine.
 vi.setConfig({ testTimeout: 30_000 });
@@ -43,13 +42,13 @@ afterEach(async () => {
   s3.trouble = () => undefined;
   s3.files.clear();
   s3.seen.length = 0;
-  if (hasDb) await prisma.asset.deleteMany({ where: { createdById: { startsWith: ME } } });
+  if (hasDb) await db.Asset.where((a) => startsWith(a.createdById, ME)).deleteAndCount();
   await rm(dir, { recursive: true, force: true });
 });
 afterAll(async () => {
   await s3.close();
   await rm(base, { recursive: true, force: true });
-  if (hasDb) await prisma.$disconnect();
+  if (hasDb) await closeDb();
 });
 
 const useBucket = (more: Record<string, string> = {}) => {
@@ -70,7 +69,7 @@ async function put(path: string, data: Buffer) {
 async function kept(data = picture(), kind = "evidence") {
   const path = pathOf(data, kind);
   await put(path, seal(path, data));
-  const row = await prisma.asset.create({ data: { kind, mime: "image/png", size: data.length, sha256: hashOf(data), path, createdById: ME } });
+  const row = await db.Asset.create({ kind, mime: "image/png", size: data.length, sha256: hashOf(data), path, createdById: ME });
   return { id: row.id, path, data };
 }
 const upload = (data: Buffer, who = ME) => storeAsset(data, { kind: "evidence", originalName: "proof.png", userId: who });
@@ -396,7 +395,7 @@ describe.skipIf(!hasDb).each(["folder", "bucket"])("an upload, in a %s", (where)
     await no(Buffer.from("hello"), "notes.txt", "image").toMatchObject({ status: 415 });
     // A picture stays one, whatever it is called.
     expect(await storeAsset(picture(), { kind: "evidence", originalName: "page.html", userId: ME })).toMatchObject({ mime: "image/png" });
-    expect(await prisma.asset.count({ where: { createdById: ME } })).toBe(1);
+    expect(await count(db.Asset.where({ createdById: ME }))).toBe(1);
   });
 
   it("of the largest PDF works", async () => {
@@ -430,7 +429,7 @@ describe.skipIf(!hasDb)("a report as a Word file", () => {
   /** As much of one as makes it recognised. */
   const word = (parts = "[Content_Types].xml word/document.xml") => Buffer.concat([Buffer.from("504b0304", "hex"), Buffer.from(parts), randomBytes(500)]);
   const save = (data: Buffer, who = ME) => storeAsset(data, { kind: "docx", originalName: "Report.docx", userId: who });
-  const ago = (id: string, hours: number) => prisma.asset.update({ where: { id }, data: { createdAt: new Date(Date.now() - hours * 3_600_000) } });
+  const ago = (id: string, hours: number) => db.Asset.where({ id }).updateFirst({ createdAt: new Date(Date.now() - hours * 3_600_000) }).then(there);
 
   it("is stored like the others, and only as what it is", async () => {
     const data = word();
@@ -456,7 +455,7 @@ describe.skipIf(!hasDb)("a report as a Word file", () => {
     for (const a of [old, mine, proof]) await ago(a.id, 25);
     await ago(fresh.id, 23);
     await tidyWordFiles();
-    const left = await prisma.asset.findMany({ where: { createdById: { startsWith: ME } }, select: { id: true } });
+    const left = await db.Asset.where((a) => startsWith(a.createdById, ME)).select("id").all();
     expect(left.map((a) => a.id).sort()).toEqual([fresh, theirs, proof].map((a) => a.id).sort());
     await expect(readAssetFile(old.path)).rejects.toMatchObject({ status: 404 });
     expect(await readAssetFile(theirs.path)).toEqual(shared);
@@ -470,7 +469,7 @@ describe.skipIf(!hasDb)("a bucket that says no", () => {
     s3.trouble = (method) => (method === "PUT" ? "AccessDenied" : undefined);
     const data = picture();
     await expect(upload(data)).rejects.toMatchObject({ status: 503 });
-    expect(await prisma.asset.count({ where: { path: pathOf(data) } })).toBe(0);
+    expect(await count(db.Asset.where({ path: pathOf(data) }))).toBe(0);
   });
 
   it("keeps the record of evidence it didn't delete, so it can be tried again", async () => {
@@ -485,7 +484,7 @@ describe.skipIf(!hasDb)("a bucket that says no", () => {
 
 describe.skipIf(!hasDb)("files that move to the bucket", () => {
   // The database has records of others, whose files aren't in this folder. Only what is in it counts here.
-  const move = (at?: Places) => moveFiles(prisma, at);
+  const move = (at?: Places) => moveFiles(db, at);
   const isDone = async (f: { path: string; data: Buffer }) => {
     expect(await readAssetFile(f.path)).toEqual(f.data);
     expect(sealedState(s3.files.get(f.path)!)).toBe("sealed");

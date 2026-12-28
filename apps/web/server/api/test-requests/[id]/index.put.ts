@@ -10,9 +10,9 @@ export default defineEventHandler(async (event) => {
   const data = await askData(user, org, b, ask);
   await assertRoomToAsk(user, b.send, ask.id);
   if (draft) {
-    const { count } = await prisma.testRequest.updateMany({ where: { id: ask.id, state: "draft" }, data: { ...data, ...(b.send ? { state: "waiting", sentAt: new Date() } : {}) } });
+    const count = await db.TestRequest.where({ id: ask.id, state: "draft" }).updateAndCount({ ...data, ...(b.send ? { state: "waiting", sentAt: new Date() } : {}) });
     if (!count) throw createError({ statusCode: 409, statusMessage: "This draft has already been sent. Reload the page." });
-  } else await changeAsk(ask.id, () => ({ ...data, state: "waiting", news: ask.news === "asked" && ask.state === "waiting" ? "asked" : "changed", revision: { increment: 1 } }));
+  } else await changeAsk(ask.id, (now) => ({ ...data, state: "waiting", news: ask.news === "asked" && ask.state === "waiting" ? "asked" : "changed", revision: now.revision + 1 }));
   if (b.send) await recordActivity(event, { actor: user, action: draft ? "asked_for_test" : "changed_test_request", ...(await askAudit({ ...ask, ...data })) });
   return { id: ask.id };
 });

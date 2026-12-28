@@ -1,5 +1,5 @@
 import { ENGAGEMENT_LIST_ORDER, ENGAGEMENT_STATUSES, OPEN_ENGAGEMENTS } from "@flawtrail/core";
-import type { Prisma } from "@flawtrail/db";
+import { allOf, type CollectionRowOf, contains, or, type Where } from "@flawtrail/db";
 import { z } from "zod";
 
 // Engagements this person can open. The team sees everything it is part of;
@@ -22,34 +22,47 @@ export default defineEventHandler(async (event) => {
   const user = await requireUser(event);
   const q = queryValid(event, query);
   const statuses = q.status === "open" ? OPEN_ENGAGEMENTS : q.status ? q.status.split(",").filter((s) => (ENGAGEMENT_STATUSES as readonly string[]).includes(s)) : null;
-  const and: Prisma.EngagementWhereInput[] = [await engagementScope(user)];
-  if (statuses?.length) and.push({ status: { in: statuses } });
-  if (q.for) and.push(q.for === "writing" ? writeScope(user) : await sortScope(user));
-  if (q.type) and.push({ type: q.type });
-  if (q.mine === "1") and.push({ members: { some: { userId: user.id } } });
-  if (q.customer) and.push(ofCustomer(q.customer));
-  if (q.system) and.push({ systems: { some: { systemId: q.system } } });
-  if (q.q) and.push({ OR: [{ title: { contains: q.q, mode: "insensitive" } }, { code: { contains: q.q, mode: "insensitive" } }, { summary: { contains: q.q, mode: "insensitive" } }] });
+  const rules: Where<"Engagement">[] = [await engagementScope(user)];
+  if (statuses?.length) rules.push((e) => e.status.in(statuses));
+  if (q.for) rules.push(q.for === "writing" ? writeScope(user) : await sortScope(user));
+  if (q.type) rules.push((e) => e.type.eq(q.type!));
+  if (q.mine === "1") rules.push((e) => e.members.some({ userId: user.id }));
+  if (q.customer) rules.push((e) => e.customerId.eq(ofCustomer(q.customer!).customerId));
+  if (q.system) rules.push((e) => e.systems.some({ systemId: q.system! }));
+  if (q.q) rules.push((e) => or(contains(e.title, q.q!), contains(e.code, q.q!), contains(e.summary, q.q!)));
 
-  const byStatus = Object.fromEntries((await prisma.engagement.groupBy({ by: ["status"], where: { AND: and }, _count: true })).map((g) => [g.status, g._count]));
+  const asked = db.Engagement.where(allOf(...rules));
+  const byStatus = Object.fromEntries((await asked.groupBy("status").aggregate((all) => ({ n: all.count() }))).map((g) => [g.status, g.n]));
   const total = Object.values(byStatus).reduce((a, b) => a + b, 0);
-  const rows: Prisma.EngagementGetPayload<{ select: typeof engagementListSelect }>[] = [];
+  const list = asked
+    .orderBy((e) => e.updatedAt.desc())
+    .with(engagementListFacts)
+    .include("members", (m) => m.orderBy((x) => x.addedAt.asc()).select("role", "userId"));
+  const rows: CollectionRowOf<typeof list>[] = [];
   for (const status of q.by ? ENGAGEMENT_LIST_ORDER : [null]) {
     const take = q.take - rows.length;
-    if (take && (!status || byStatus[status])) rows.push(...(await prisma.engagement.findMany({ where: { AND: status ? [...and, { status }] : and }, select: engagementListSelect, orderBy: [{ updatedAt: "desc" }], take })));
+    if (take && (!status || byStatus[status])) rows.push(...(await (status ? list.where({ status }) : list).limit(take).all()));
   }
 
   // Full counts where this person is on the team (or sees everything); only
   // released findings on their own systems otherwise.
   const viewAll = can(user, "engagements.view_all");
   const owned = viewAll || can(user, "systems.view_all") ? null : await ownedSystemIds(user);
-  const full = rows.filter((e) => viewAll || (!user.outside && e.members.some((m) => m.user.id === user.id))).map((e) => e.id);
+  const full = rows.filter((e) => viewAll || (!user.outside && e.members.some((m) => m.userId === user.id))).map((e) => e.id);
   const released = rows.filter((e) => !full.includes(e.id)).map((e) => e.id);
-  const [fullT, relT] = await Promise.all([findingTallies(full), findingTallies(released, { releasedOnly: true, systemIds: owned })]);
+  const [fullT, relT, people] = await Promise.all([
+    findingTallies(full),
+    findingTallies(released, { releasedOnly: true, systemIds: owned }),
+    // Each of them once: the same people are on many of the teams.
+    db.User.where((u) => u.id.in([...new Set(rows.flatMap((e) => e.members.map((m) => m.userId)))])).select("id", "name", "kind").all(),
+  ]);
+  const person = new Map(people.map((u) => [u.id, u]));
 
   const items = rows.map((e) => {
     const all = full.includes(e.id);
-    const item = engagementListItem(e, fullT.get(e.id) ?? relT.get(e.id) ?? emptyTally(), user);
+    // Somebody who was deleted just now is on no team any more.
+    const members = e.members.flatMap(({ role, userId }) => (person.has(userId) ? [{ role, user: person.get(userId)! }] : []));
+    const item = engagementListItem({ ...e, members }, fullT.get(e.id) ?? relT.get(e.id) ?? emptyTally(), user);
     return { ...item, systems: all || !owned ? item.systems : item.systems.filter((s) => owned.includes(s.id)), view: all ? "full" : "released" };
   });
   return { items, total, byStatus, canCreate: can(user, "engagements.manage") };

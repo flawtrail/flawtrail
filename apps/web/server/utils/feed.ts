@@ -1,5 +1,5 @@
 import { ACTIVITY, OWNER_VISIBLE_ACTIONS, QUIET_ACTIONS, findingRef, type ActivityAction } from "@flawtrail/core";
-import type { Prisma } from "@flawtrail/db";
+import { allOf, or, type Where } from "@flawtrail/db";
 import type { UsedToken } from "./audit-log";
 import type { SessionUser } from "./auth";
 
@@ -8,7 +8,10 @@ import type { SessionUser } from "./auth";
 // and shared discussion.
 
 /** Prisma filter: what happened to findings this person still sees. A finding can move to a system of somebody else. */
-export const aboutSeen = async (user: SessionUser): Promise<Prisma.ActivityEventWhereInput> => ({ OR: [{ findingId: null }, { finding: { is: await findingScope(user) } }] });
+export const aboutSeen = async (user: SessionUser): Promise<Where<"ActivityEvent">> => {
+  const seen = await findingScope(user);
+  return (a) => or(a.findingId.isNull(), a.finding.some(seen));
+};
 
 // Who was asked to fix it, which the finding says too. Everything else that an event
 // keeps can be about the testers' own work.
@@ -18,13 +21,15 @@ const forOwners = (e: { action: string; metadata: unknown }) => {
   return { to, added, removed };
 };
 
-export async function feed(where: Prisma.ActivityEventWhereInput, { view, user }: { view: "full" | "released"; user: SessionUser }, take = 50) {
-  const rows = await prisma.activityEvent.findMany({
-    where: view === "full" ? { AND: [where, { action: { notIn: [...QUIET_ACTIONS] } }] } : { AND: [where, { action: { in: [...OWNER_VISIBLE_ACTIONS] } }, await aboutSeen(user)] },
-    orderBy: { createdAt: "desc" },
-    take: view === "full" ? take : take * 2,
-    include: { actor: { select: { id: true, name: true, kind: true } }, finding: { select: { id: true, number: true, title: true, releasedAt: true } } },
-  });
+export async function feed(where: Where<"ActivityEvent">, { view, user }: { view: "full" | "released"; user: SessionUser }, take = 50) {
+  const readable: Where<"ActivityEvent"> = view === "full" ? (a) => a.action.notIn([...QUIET_ACTIONS]) : allOf((a) => a.action.in([...OWNER_VISIBLE_ACTIONS]), await aboutSeen(user));
+  const rows = await db.ActivityEvent.where(where)
+    .where(readable)
+    .orderBy((a) => a.createdAt.desc())
+    .limit(view === "full" ? take : take * 2)
+    .include("actor", (u) => u.select("id", "name", "kind"))
+    .include("finding", (f) => f.select("id", "number", "title", "releasedAt"))
+    .all();
   // Which tool a tester worked in is the team's business.
   const tokens = view === "full" ? await tokensFor(rows) : new Map<string, UsedToken>();
   return rows

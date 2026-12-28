@@ -1,6 +1,6 @@
 import type { Severity } from "../severity";
 import { textToDoc } from "./html";
-import { Group, cveLink, cweOf, finish, hostOf, normaliseCvss, isObj, str, list, type Json } from "./util";
+import { Group, cveLink, cweOf, finish, hostOf, normaliseCvss, isObj, str, list } from "./util";
 import { ImportError, type ImportOptions, type ImportResult } from "./types";
 
 // Nuclei results: JSON Lines (-jsonl, one result per line) or a JSON array

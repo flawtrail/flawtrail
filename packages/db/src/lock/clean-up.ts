@@ -1,8 +1,10 @@
 import type { Client } from "pg";
 import { escapeIdentifier as quoted } from "pg";
 import { CLEAN_UP_NOTICE_DAYS, CLEAN_UP_REMINDER_DAYS, type CleanUp } from "@flawtrail/core";
-import { getPrisma } from "../client";
-import { NOT_ANNOUNCED, cleanUpSelect, cleanUpSettings, daysAfter, wantedFor, type CleanUpRow } from "./coming-up";
+import { or } from "@prisma/orm-postgres/orm-client";
+import { db as tables } from "../client";
+import { count } from "../query";
+import { NOT_ANNOUNCED, cleanUpSettings, daysAfter, forCleanUp, wantedFor, type CleanUpRow } from "./coming-up";
 import { deleteRemovedFiles, say } from "./lock";
 import { contentsOf, rowsOf, selectionOf, shapeOf, transaction } from "./rows";
 import { deleted, inFile } from "./tables";
@@ -14,14 +16,13 @@ import { whenIdle } from "./watch";
 
 /** One round. Returns the lines for the audit log that somebody has to hear about. */
 export async function lookAfterCleanUps(now = new Date()): Promise<string[]> {
-  const prisma = getPrisma();
-  const org = await cleanUpSettings(prisma);
-  const waiting = await prisma.engagementCleanUp.count({ where: { dueAt: { not: null } } });
-  if (!waiting && !org.cleanUpMonths && !(await prisma.customer.count({ where: { cleanUpMonths: { gt: 0 } } }))) return [];
+  const org = await cleanUpSettings(tables);
+  const waiting = await count(tables.EngagementCleanUp.where((c) => c.dueAt.isNotNull()));
+  if (!waiting && !org.cleanUpMonths && !(await count(tables.Customer.where((c) => c.cleanUpMonths.gt(0))))) return [];
   const events: string[] = [];
   // When somebody's engagement is being locked away right now, the next round does it.
   await whenIdle(async (db) => {
-    const ids = await prisma.engagement.findMany({ where: { OR: [{ deliveredAt: { not: null } }, { cleanUp: { dueAt: { not: null } } }] }, select: { id: true }, orderBy: { deliveredAt: "asc" } });
+    const ids = await tables.Engagement.where((e) => or(e.deliveredAt.isNotNull(), e.cleanUp.some((c) => c.dueAt.isNotNull()))).orderBy((e) => e.deliveredAt.asc()).select("id").all();
     for (const { id } of ids) {
       try {
         const event = await lookAfterOne(db, id, now);
@@ -37,18 +38,17 @@ export async function lookAfterCleanUps(now = new Date()): Promise<string[]> {
 }
 
 async function lookAfterOne(db: Client, id: string, now: Date): Promise<string | null> {
-  const prisma = getPrisma();
-  const e = await prisma.engagement.findUnique({ where: { id }, select: cleanUpSelect });
+  const e = await tables.Engagement.where({ id }).with(forCleanUp).first();
   // While it is being locked, unlocked or read, everything about it waits.
   if (!e || (e.lock && e.lock !== "locked")) return null;
-  const next = wantedFor(e, await cleanUpSettings(prisma));
+  const next = wantedFor(e, await cleanUpSettings(tables));
   const row = e.cleanUp;
   const pending = row?.dueAt ? { ...row, dueAt: row.dueAt } : null;
-  const where = { engagementId: id };
+  const theRow = tables.EngagementCleanUp.where({ engagementId: id });
 
   if (!next || (pending && next.from > daysAfter(now, CLEAN_UP_NOTICE_DAYS) && next.from > pending.dueAt)) {
     // Not wanted any more, or not for a long time: it is announced again when it is.
-    if (pending) await prisma.engagementCleanUp.update({ where, data: NOT_ANNOUNCED });
+    if (pending) await theRow.updateFirst(NOT_ANNOUNCED);
     return null;
   }
   if (next.what.every((w) => w === "remind")) {
@@ -65,7 +65,7 @@ async function lookAfterOne(db: Client, id: string, now: Date): Promise<string |
   // It can become less, or later, without telling everybody again.
   const due = latest(pending.dueAt, next.from);
   const again = pending.remindedAt && now < daysAfter(due, -CLEAN_UP_REMINDER_DAYS);
-  if (due > pending.dueAt || next.what.length < pending.what.length) await prisma.engagementCleanUp.update({ where, data: { dueAt: due, what: next.what, ...(again && { remindedAt: null }) } });
+  if (due > pending.dueAt || next.what.length < pending.what.length) await theRow.updateFirst({ dueAt: due, what: next.what, ...(again && { remindedAt: null }) });
   if (!pending.remindedAt || again) {
     if (now < daysAfter(due, -CLEAN_UP_REMINDER_DAYS)) return null;
     // The worker may have been off for a while: the seven days count from now.
@@ -103,14 +103,13 @@ async function waitsFor(db: Client, id: string, what: CleanUp[]): Promise<string
 
 /** Deletes it, all or nothing. What the storage has of it goes right after, and again until it is gone. */
 async function cleanUp(db: Client, id: string, now: Date): Promise<string | null> {
-  const prisma = getPrisma();
   return transaction(db, "ISOLATION LEVEL READ COMMITTED", async () => {
     // Settings and engagement stay as they are until this is done.
     await db.query(`SELECT 1 FROM "OrgSettings" WHERE id = 'org' FOR SHARE`);
     await db.query(`SELECT 1 FROM "Customer" WHERE id = (SELECT "customerId" FROM "Engagement" WHERE id = $1) FOR SHARE`, [id]);
     await db.query(`SELECT 1 FROM "Engagement" WHERE id = $1 FOR UPDATE`, [id]);
-    const e = await prisma.engagement.findUnique({ where: { id }, select: cleanUpSelect });
-    const next = e && (!e.lock || e.lock === "locked") ? wantedFor(e, await cleanUpSettings(prisma)) : null;
+    const e = await tables.Engagement.where({ id }).with(forCleanUp).first();
+    const next = e && (!e.lock || e.lock === "locked") ? wantedFor(e, await cleanUpSettings(tables)) : null;
     if (!e || !next || next.from > now || next.what.some((w) => !e.cleanUp?.what.includes(w))) return null;
     const { what } = next;
     const waits = await waitsFor(db, id, what);

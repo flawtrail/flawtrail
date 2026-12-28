@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import type { APIRequestContext } from "@playwright/test";
 import { openZip } from "@flawtrail/core/unzip";
-import { prisma } from "@flawtrail/db";
+import { db, closeDb, there } from "@flawtrail/db";
 import { expect, isMobile, test } from "./fixtures";
 import { apiAs, engagementIds } from "./helpers";
 
@@ -17,13 +17,13 @@ const turn = async (customerLetter: boolean) => expect((await admin.patch("/api/
 test.beforeAll(async ({ playwright }) => {
   admin = await apiAs(playwright, test.info().project.use.baseURL!, "admin");
   ids = await engagementIds(admin);
-  was = (await prisma.orgSettings.findFirstOrThrow()).customerLetter;
+  was = (there(await db.OrgSettings.first())).customerLetter;
 });
 test.afterAll(async () => {
   await turn(was);
-  await prisma.engagement.updateMany({ where: { code: "FJELL-26-001" }, data: { letter: { to: "", counts: true, note: "" } } });
+  await db.Engagement.where({ code: "FJELL-26-001" }).updateAndCount({ letter: { to: "", counts: true, note: "" } });
   await admin.dispose();
-  await prisma.$disconnect();
+  await closeDb();
 });
 
 test("nobody sees it until it is turned on in Settings", async ({ page }) => {
@@ -77,7 +77,7 @@ test("shows the letter while it is written, and makes it as a file", async ({ pa
   const parts = await openZip(new Blob([new Uint8Array(await readFile(await file.path()))]), "The Word file");
   const text = Buffer.from(await parts.find((p) => p.path === "word/document.xml")!.read()).toString("utf8").replace(/<[^>]+>/g, "");
   for (const s of ["Skarvbanken", "Only the pages for customers were tested.", "Fjellnett"]) expect(text).toContain(s);
-  const findings = await prisma.finding.findMany({ where: { engagementId: ids["FJELL-26-001"]! }, select: { title: true } });
+  const findings = await db.Finding.where({ engagementId: ids["FJELL-26-001"]! }).select("title").all();
   expect(findings).toHaveLength(3);
   for (const f of findings) expect(text).not.toContain(f.title);
 

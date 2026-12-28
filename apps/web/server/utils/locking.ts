@@ -1,5 +1,5 @@
 import { NOTHING_LOCKED, canBeLockedAway, isAway, passphraseProblem, type LockedContents, type LockState } from "@flawtrail/core";
-import { LockError, backupPlan, comingUp, demoOn } from "@flawtrail/db";
+import { LockError, backupPlan, comingUp, demoOn, and, count } from "@flawtrail/db";
 import type { H3Event } from "h3";
 import type { EngagementAccess } from "./access";
 import type { SessionUser } from "./auth";
@@ -42,9 +42,9 @@ export async function orConflict<T>(work: Promise<T>): Promise<T> {
 export async function beforeLocking(id: string) {
   const [org, findings, links, plan] = await Promise.all([
     orgSettings(),
-    prisma.finding.findMany({ where: { engagementId: id, state: { not: "dismissed" } }, select: { releasedAt: true, status: true, dueAt: true } }),
-    prisma.reportLink.count({ where: { version: { engagementId: id }, endedAt: null, expiresAt: { gt: new Date() } } }),
-    backupPlan(prisma),
+    db.Finding.where((f) => and(f.engagementId.eq(id), f.state.neq("dismissed"))).select("releasedAt", "status", "dueAt").all(),
+    count(db.ReportLink.where((r) => and(r.version.some({ engagementId: id }), r.endedAt.isNull(), r.expiresAt.gt(new Date())))),
+    backupPlan(db),
   ]);
   const released = findings.filter((f) => f.releasedAt);
   return {
@@ -63,7 +63,7 @@ const iso = (d: Date | null | undefined) => d?.toISOString() ?? null;
 export async function lockOf(a: EngagementAccess & { user: SessionUser }) {
   const { id, lock, status } = a.engagement;
   const state = lock as LockState;
-  const row = lock || a.canLock ? await prisma.engagementLock.findUnique({ where: { engagementId: id }, select: { reason: true, lockedAt: true, readUntil: true, error: true, contents: true, bytes: true, lockedBy: { select: { id: true, name: true } } } }) : null;
+  const row = lock || a.canLock ? await db.EngagementLock.where({ engagementId: id }).select("reason", "lockedAt", "readUntil", "error", "contents", "bytes").include("lockedBy", (u) => u.select("id", "name")).first() : null;
   const full = a.view === "full";
   const locks = a.canLock && !demoOn();
   return {
@@ -87,8 +87,8 @@ export const mayKeep = (a: EngagementAccess & { user: SessionUser }) => a.role =
 
 export async function cleanUpOf(a: EngagementAccess & { user: SessionUser }) {
   if (a.view !== "full") return null;
-  const [next] = await comingUp(prisma, { id: a.engagement.id });
-  const row = await prisma.engagementCleanUp.findUnique({ where: { engagementId: a.engagement.id }, select: { done: true, doneAt: true } });
+  const [next] = await comingUp(db, (e) => e.id.eq(a.engagement.id));
+  const row = await db.EngagementCleanUp.where({ engagementId: a.engagement.id }).select("done", "doneAt").first();
   const { keepUntil, keepReason } = a.engagement;
   if (!next && !row?.doneAt && !keepUntil) return null;
   return {

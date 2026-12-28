@@ -130,7 +130,7 @@ API keys are capped to submitting and importing, whatever role the agent has.
 ## Requirements
 
 - Node.js 24 and pnpm 11 (`corepack enable` provides the pinned pnpm)
-- Docker, for PostgreSQL (or a PostgreSQL server of your own)
+- Docker, for PostgreSQL (or a PostgreSQL server of your own, version 15 or newer)
 - For PDFs in development: `pnpm install` downloads a Chrome for Puppeteer, or
   set `PUPPETEER_EXECUTABLE_PATH` to an installed Chrome
 

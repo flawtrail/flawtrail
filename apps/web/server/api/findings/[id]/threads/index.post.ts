@@ -16,10 +16,9 @@ export default defineEventHandler(async (event) => {
   // Owners only see shared threads, so that is the only kind they can start.
   const visibility = a.canSeeInternal ? b.visibility : "shared";
   if (visibility === "shared" && !a.finding.releasedAt) throw createError({ statusCode: 409, statusMessage: "You can share comments when the finding is released to the system owner." });
-  const t = await prisma.commentThread.create({
-    data: { engagementId: a.finding.engagementId, findingId: id, field: b.field, quote: b.quote, visibility, createdById: a.user.id, comments: { create: { authorId: a.user.id, body: b.body } } },
-    select: { id: true, comments: { select: { id: true } } },
-  });
+  const t = await db.CommentThread.select("id")
+    .include("comments", (c) => c.select("id"))
+    .create({ engagementId: a.finding.engagementId, findingId: id, field: b.field, quote: b.quote, visibility, createdById: a.user.id, comments: (c) => c.create({ authorId: a.user.id, body: b.body }) });
   await recordActivity(event, { actor: a.user, action: "commented", entityType: "finding", entityId: id, engagementId: a.finding.engagementId, findingId: id, systemId: a.finding.systemId, metadata: { number: a.finding.number, title: a.finding.title, visibility, thread: t.id, comment: t.comments[0]!.id } });
   return { id: t.id };
 });

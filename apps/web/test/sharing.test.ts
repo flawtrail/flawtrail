@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomBytes } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Prisma, PrismaClient } from "@flawtrail/db";
+import { addAll, all, and, type Change, closeDb, count, each, holds, startsWith, there } from "@flawtrail/db";
 import { testDatabase } from "../../worker/test/database";
 
 // How a report leaves: the password on its PDFs, and links for people without an
@@ -97,9 +97,9 @@ describe("a PDF with a password", () => {
   });
 
   it("comes out in the order it was asked for, also after one that can't be read", async () => {
-    const all = await Promise.allSettled([protectPdf(samplePdf("One"), "first-password-x"), protectPdf(Buffer.from("no PDF at all"), "second-password"), protectPdf(samplePdf("Three"), "third-password-x")]);
-    expect(all.map((r) => r.status)).toEqual(["fulfilled", "rejected", "fulfilled"]);
-    expect(await reading((all[2] as PromiseFulfilledResult<Buffer>).value, "third-password-x")).toMatchObject({ text: "Three" });
+    const every = await Promise.allSettled([protectPdf(samplePdf("One"), "first-password-x"), protectPdf(Buffer.from("no PDF at all"), "second-password"), protectPdf(samplePdf("Three"), "third-password-x")]);
+    expect(every.map((r) => r.status)).toEqual(["fulfilled", "rejected", "fulfilled"]);
+    expect(await reading((every[2] as PromiseFulfilledResult<Buffer>).value, "third-password-x")).toMatchObject({ text: "Three" });
   });
 
   it("isn't made of one that has a password already", async () => {
@@ -123,7 +123,6 @@ describe.skipIf(!hasDb)("who gets what", () => {
     out: Record<string, string>;
     method: string;
   }
-  let prisma: PrismaClient;
   let uploads: string;
   const RUN = randomBytes(4).toString("hex");
   const pid = (who: string) => `share-${RUN}-${who}`;
@@ -152,17 +151,14 @@ describe.skipIf(!hasDb)("who gets what", () => {
       return { status: (e as Caught).statusCode, said: (e as Error).message, got: undefined as T, headers: event.out };
     }
   }
-  const org = (data: Prisma.OrgSettingsUpdateInput) => prisma.orgSettings.update({ where: { id: "org" }, data });
-  const events = (action: string) => prisma.activityEvent.findMany({ where: { engagementId: E, action }, orderBy: { createdAt: "asc" } });
+  const org = (data: Change<"OrgSettings">) => db.OrgSettings.where({ id: "org" }).updateFirst(data).then(there);
+  const events = (action: string) => db.ActivityEvent.where({ engagementId: E, action }).orderBy((a) => a.createdAt.asc()).all();
 
   beforeAll(async () => {
     uploads = process.env.UPLOADS_DIR = await mkdtemp(join(tmpdir(), "sharing-uploads-"));
     vi.stubEnv("SECRETS_KEY", randomBytes(32).toString("base64"));
-    const db = await import("@flawtrail/db");
-    prisma = db.getPrisma();
     const nitro = {
       ...utils,
-      prisma,
       collabRooms: { changed: () => undefined },
       getRouterParam: (e: Ev, name: string) => e.params[name],
       readBody: async (e: Ev) => e.body,
@@ -171,26 +167,24 @@ describe.skipIf(!hasDb)("who gets what", () => {
       getRequestIP: (e: Ev) => e.ip,
       setResponseHeaders: (e: Ev, h: Record<string, string>) => void Object.assign(e.out, h),
       sendNoContent: (e: Ev) => void (e.out.status = "304"),
-      resolveSessionUser: async (e: Ev) => (e.who ? utils.accountOf(await prisma.user.findUniqueOrThrow({ where: { id: pid(e.who) }, select: utils.ACCOUNT })) : null),
-      requireUser: async (e: Ev) => (e.who ? utils.accountOf(await prisma.user.findUniqueOrThrow({ where: { id: pid(e.who) }, select: utils.ACCOUNT })) : Promise.reject(refused({ statusCode: 401, statusMessage: "Sign in to continue." }))),
+      resolveSessionUser: async (e: Ev) => (e.who ? utils.accountOf(there(await db.User.where({ id: pid(e.who) }).with(utils.ACCOUNT).first())) : null),
+      requireUser: async (e: Ev) => (e.who ? utils.accountOf(there(await db.User.where({ id: pid(e.who) }).with(utils.ACCOUNT).first())) : Promise.reject(refused({ statusCode: 401, statusMessage: "Sign in to continue." }))),
       printedEngagement: () => null,
       describeAgent: () => "Firefox",
     };
     for (const [name, value] of Object.entries(nitro)) vi.stubGlobal(name, value);
 
-    await prisma.orgSettings.upsert({ where: { id: "org" }, update: {}, create: { id: "org" } });
+    await db.OrgSettings.upsert({ create: { id: "org" }, update: {}, conflictOn: ["id"] });
     const roles = { delivers: ["findings.write", "findings.review", "reports.deliver", "reports.word"], tests: ["findings.write"], owns: ["remediation.manage"], follows: ["systems.view_all", "remediation.manage"] };
-    await prisma.role.createMany({ data: Object.entries(roles).map(([key, permissions]) => ({ id: pid(key), key: pid(key), name: key, permissions })) });
-    await prisma.customer.createMany({ data: ["mossgate", "brinefox"].map((c, i) => ({ id: pid(c), key: `${"MB"[i]}${RUN}`.toUpperCase(), name: c })) });
-    await prisma.user.createMany({ data: Object.entries(PEOPLE).map(([who, p]) => ({ id: pid(who), email: `${pid(who)}@nordlys.invalid`, name: who, roleId: pid(p.role), customerId: "customer" in p ? pid(p.customer === true ? "mossgate" : "brinefox") : null })) });
-    await prisma.system.create({ data: { id: pid("system"), key: `S${RUN}`.toUpperCase(), name: "Portal", customerId: pid("mossgate"), owners: { create: { userId: pid("owner") } } } });
+    await addAll(db, "Role", Object.entries(roles).map(([key, permissions]) => ({ id: pid(key), key: pid(key), name: key, permissions })));
+    await addAll(db, "Customer", ["mossgate", "brinefox"].map((c, i) => ({ id: pid(c), key: `${"MB"[i]}${RUN}`.toUpperCase(), name: c })));
+    await addAll(db, "User", Object.entries(PEOPLE).map(([who, p]) => ({ id: pid(who), email: `${pid(who)}@nordlys.invalid`, name: who, roleId: pid(p.role), customerId: "customer" in p ? pid(p.customer === true ? "mossgate" : "brinefox") : null })));
+    await db.System.create({ id: pid("system"), key: `S${RUN}`.toUpperCase(), name: "Portal", customerId: pid("mossgate"), owners: (s) => s.create({ userId: pid("owner") }) });
     for (const id of [E, OTHER]) {
-      await prisma.engagement.create({
-        data: {
-          id, code: `S-${RUN}-${id === E ? 1 : 2}`, title: "Customer portal", type: "web_app", status: "delivered", customerId: pid("mossgate"),
-          systems: { create: { systemId: pid("system") } },
-          members: { create: Object.entries(PEOPLE).flatMap(([who, p]) => ("team" in p ? [{ userId: pid(who), role: p.team }] : [])) },
-        },
+      await db.Engagement.create({
+        id, code: `S-${RUN}-${id === E ? 1 : 2}`, title: "Customer portal", type: "web_app", status: "delivered", customerId: pid("mossgate"),
+        systems: (e) => e.create({ systemId: pid("system") }),
+        members: each(Object.entries(PEOPLE).flatMap(([who, p]) => ("team" in p ? [{ userId: pid(who), role: p.team }] : []))),
       });
     }
   });
@@ -198,23 +192,23 @@ describe.skipIf(!hasDb)("who gets what", () => {
   let version = "";
   beforeEach(async () => {
     await org({ pdfPasswords: "choose", reportLinks: true, reportLinkDays: 90, emailEnabled: false });
-    await prisma.counter.deleteMany();
-    await prisma.activityEvent.deleteMany({ where: { engagementId: { in: [E, OTHER] } } });
-    await prisma.reportVersion.deleteMany({ where: { engagementId: { in: [E, OTHER] } } });
-    await prisma.asset.deleteMany({ where: { engagementId: { in: [E, OTHER] } } });
-    await prisma.pdfPassword.deleteMany();
-    await prisma.engagement.updateMany({ data: { status: "delivered", pdfProtected: false } });
-    await prisma.user.updateMany({ data: { isActive: true } });
+    await db.Counter.where(all()).deleteAndCount();
+    await db.ActivityEvent.where((a) => a.engagementId.in([E, OTHER])).deleteAndCount();
+    await db.ReportVersion.where((r) => r.engagementId.in([E, OTHER])).deleteAndCount();
+    await db.Asset.where((a) => a.engagementId.in([E, OTHER])).deleteAndCount();
+    await db.PdfPassword.where(all()).deleteAndCount();
+    await db.Engagement.where(all()).updateAndCount({ status: "delivered", pdfProtected: false });
+    await db.User.where(all()).updateAndCount({ isActive: true });
     pdf = (await utils.storeAsset(samplePdf(), { kind: "pdf", originalName: "PT-26-011 Customer portal v1.pdf", userId: pid("lead"), engagementId: E })).id;
-    version = (await prisma.reportVersion.create({ data: { engagementId: E, number: 1, content: {}, data: {}, meta: {}, components: [], pdfAssetId: pdf } })).id;
+    version = (await db.ReportVersion.create({ engagementId: E, number: 1, content: {}, data: {}, meta: {}, components: [], pdfAssetId: pdf })).id;
   });
   afterAll(async () => {
-    await prisma.engagement.deleteMany({ where: { id: { in: [E, OTHER] } } });
-    await prisma.system.deleteMany({ where: { id: pid("system") } });
-    await prisma.user.deleteMany({ where: { id: { startsWith: `share-${RUN}` } } });
-    await prisma.customer.deleteMany({ where: { id: { startsWith: `share-${RUN}` } } });
-    await prisma.role.deleteMany({ where: { id: { startsWith: `share-${RUN}` } } });
-    await prisma.$disconnect();
+    await db.Engagement.where((e) => e.id.in([E, OTHER])).deleteAndCount();
+    await db.System.where({ id: pid("system") }).deleteAndCount();
+    await db.User.where((u) => startsWith(u.id, `share-${RUN}`)).deleteAndCount();
+    await db.Customer.where((c) => startsWith(c.id, `share-${RUN}`)).deleteAndCount();
+    await db.Role.where((r) => startsWith(r.id, `share-${RUN}`)).deleteAndCount();
+    await closeDb();
     await rm(uploads, { recursive: true, force: true });
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
@@ -239,7 +233,7 @@ describe.skipIf(!hasDb)("who gets what", () => {
         expect(Number(headers["Content-Length"])).toBe(got.length);
       }
       // What is stored stays as it was made.
-      expect((await utils.readAsset((await prisma.asset.findUniqueOrThrow({ where: { id: pdf } })).path)).equals(samplePdf())).toBe(true);
+      expect((await utils.readAsset((there(await db.Asset.first({ id: pdf }))).path)).equals(samplePdf())).toBe(true);
       await ask(PASSWORD, { who: "lead", body: { on: false } });
       expect(await reading((await file("owner")).got)).toEqual(WHOLE);
     });
@@ -276,11 +270,11 @@ describe.skipIf(!hasDb)("who gets what", () => {
       const password = await show();
       for (const who of ["tester", "owner", "contact"] as const) expect(await show(who), who).toBe(password);
       for (const who of ["stranger", "elsewhere"] as const) expect((await ask(SHOW, { who })).status, who).toBe(404);
-      await prisma.engagement.update({ where: { id: E }, data: { status: "reporting" } });
+      there(await db.Engagement.where({ id: E }).updateFirst({ status: "reporting" }));
       expect((await ask(SHOW, { who: "owner" })).status).toBe(404);
       expect((await events("read_pdf_password")).map((e) => e.actorId)).toEqual(["lead", "tester", "owner", "contact"].map(pid));
-      expect(JSON.stringify(await prisma.activityEvent.findMany({ where: { engagementId: E } }))).not.toContain(password);
-      const { password: stored } = await prisma.pdfPassword.findUniqueOrThrow({ where: { engagementId: E } });
+      expect(JSON.stringify(await db.ActivityEvent.where({ engagementId: E }).all())).not.toContain(password);
+      const { password: stored } = there(await db.PdfPassword.first({ engagementId: E }));
       expect(stored).toMatch(/^enc:v1:/);
       expect(stored).not.toContain(password);
     });
@@ -289,10 +283,10 @@ describe.skipIf(!hasDb)("who gets what", () => {
       await org({ pdfPasswords: "always" });
       expect(await ask(PASSWORD, { who: "lead", body: { on: false } })).toMatchObject({ status: 409, said: expect.stringContaining("Your organisation") });
       // Nobody chose anything, and many ask at once: there is one password.
-      const all = await Promise.all((["lead", "tester", "owner", "contact"] as const).map((who) => show(who)));
-      expect(new Set(all).size).toBe(1);
+      const every = await Promise.all((["lead", "tester", "owner", "contact"] as const).map((who) => show(who)));
+      expect(new Set(every).size).toBe(1);
       expect(await reading((await file("owner")).got)).toEqual(ASKS);
-      expect(await reading((await file("owner")).got, all[0])).toEqual(WHOLE);
+      expect(await reading((await file("owner")).got, every[0])).toEqual(WHOLE);
     });
 
     it("isn't there where the organisation never wants one", async () => {
@@ -307,12 +301,12 @@ describe.skipIf(!hasDb)("who gets what", () => {
       await ask(PASSWORD, { who: "lead", body: { on: true } });
       await show();
       const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
-      await prisma.pdfPassword.update({ where: { engagementId: E }, data: { password: "enc:v1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" } });
+      there(await db.PdfPassword.where({ engagementId: E }).updateFirst({ password: "enc:v1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" }));
       expect(await file("lead")).toMatchObject({ status: 409, said: expect.stringContaining("Generate a new password") });
       error.mockRestore();
       await ask(PASSWORD, { who: "lead", body: { password: null } });
       expect((await file("lead")).status).toBe(200);
-      await prisma.asset.update({ where: { id: pdf }, data: { engagementId: null } });
+      there(await db.Asset.where({ id: pdf }).updateFirst({ engagementId: null }));
       expect(await file("lead")).toMatchObject({ status: 409, said: expect.stringContaining("Download the report again") });
     });
 
@@ -353,7 +347,7 @@ describe.skipIf(!hasDb)("who gets what", () => {
       expect(opened.map((e) => [e.actorId, e.ip, (e.metadata as { first: boolean }).first])).toEqual([[null, "198.51.100.7", true], [null, "198.51.100.7", false]]);
       expect(await events("made_report_link")).toHaveLength(1);
       // Neither of the two is kept anywhere.
-      const kept = JSON.stringify([await prisma.reportLink.findMany(), await prisma.activityEvent.findMany({ where: { engagementId: E } }), await prisma.counter.findMany()]);
+      const kept = JSON.stringify([await db.ReportLink.all(), await db.ActivityEvent.where({ engagementId: E }).all(), await db.Counter.all()]);
       for (const secret of [token, password, password.replaceAll("-", "")]) expect(kept).not.toContain(secret);
     });
 
@@ -389,18 +383,18 @@ describe.skipIf(!hasDb)("who gets what", () => {
       await org({ reportLinks: true });
       expect((await look(link.token)).got).toMatchObject({ works: true });
 
-      await prisma.engagement.update({ where: { id: E }, data: { status: "reporting" } });
+      there(await db.Engagement.where({ id: E }).updateFirst({ status: "reporting" }));
       expect(await says(link.token)).toEqual(never);
       expect((await make()).status).toBe(409);
-      await prisma.engagement.update({ where: { id: E }, data: { status: "closed" } });
+      there(await db.Engagement.where({ id: E }).updateFirst({ status: "closed" }));
       expect((await look(link.token)).got).toMatchObject({ works: true });
 
       const theirs = await made({ who: "leaving" });
       expect((await look(theirs.token)).got).toMatchObject({ works: true });
-      await prisma.user.update({ where: { id: pid("leaving") }, data: { isActive: false } });
+      there(await db.User.where({ id: pid("leaving") }).updateFirst({ isActive: false }));
       expect(await says(theirs.token)).toEqual(never);
 
-      await prisma.reportLink.update({ where: { id: link.id }, data: { expiresAt: new Date(Date.now() - 1000) } });
+      there(await db.ReportLink.where({ id: link.id }).updateFirst({ expiresAt: new Date(Date.now() - 1000) }));
       expect(await says(link.token)).toEqual(never);
       expect((await list()).map((l) => l.state)).toEqual(["orphaned", "expired"]);
       expect(await events("opened_report_link")).toEqual([]);
@@ -408,9 +402,9 @@ describe.skipIf(!hasDb)("who gets what", () => {
 
     it("goes with its version", async () => {
       const { token } = await made();
-      await prisma.reportVersion.delete({ where: { id: version } });
+      there(await db.ReportVersion.where({ id: version }).deleteFirst());
       expect((await look(token)).got).toEqual({ works: false });
-      expect(await prisma.reportLink.count()).toBe(0);
+      expect(await count(db.ReportLink)).toBe(0);
     });
 
     it("lasts no longer than the organisation lets one, and needs a version that was delivered", async () => {
@@ -420,7 +414,7 @@ describe.skipIf(!hasDb)("who gets what", () => {
       expect((await make({ days: -1 })).status).toBe(400);
       expect((await make({ days: 7, recipient: "  " })).status).toBe(400);
       expect((await make({ days: 7, version: 2 })).status).toBe(404);
-      await prisma.reportLink.updateMany({ data: { createdAt: new Date(Date.now() - 5 * 86_400_000) } });
+      await db.ReportLink.where(all()).updateAndCount({ createdAt: new Date(Date.now() - 5 * 86_400_000) });
       expect((await look(token)).got).toMatchObject({ works: true });
       await org({ reportLinkDays: 4 });
       expect((await look(token)).got).toEqual({ works: false });
@@ -455,13 +449,14 @@ describe.skipIf(!hasDb)("who gets what", () => {
     });
 
     it("asks for the PDF again when it was never made, and doesn't count that", async () => {
-      await prisma.reportVersion.update({ where: { id: version }, data: { pdfAssetId: null } });
-      const waiting = () => prisma.job.findMany({ where: { type: "pdf", payload: { path: ["engagementId"], equals: E } } });
+      there(await db.ReportVersion.where({ id: version }).updateFirst({ pdfAssetId: null }));
+      const waiting = () => db.Job.where((j) => and(j.type.eq("pdf"), holds(j.payload, { engagementId: E }))).all();
       const { token, password } = await made();
       expect(await fetch(token, password)).toMatchObject({ status: 409, said: expect.stringContaining("still being generated") });
-      expect((await waiting()).map((j) => j.payload)).toEqual([{ engagementId: E, version: 1, attach: true }]);
+      const jobs = await waiting();
+      expect(jobs.map((j) => j.payload)).toEqual([{ engagementId: E, version: 1, attach: true }]);
       expect(await list()).toMatchObject([{ opened: 0, firstOpenedAt: null }]);
-      await prisma.job.deleteMany({ where: { id: { in: (await waiting()).map((j) => j.id) } } });
+      await db.Job.where((j) => j.id.in(jobs.map((x) => x.id))).deleteAndCount();
     });
 
     it("tells whoever made it the first time only", async () => {
@@ -469,11 +464,11 @@ describe.skipIf(!hasDb)("who gets what", () => {
       const { token, password, id } = await made();
       await fetch(token, password);
       await fetch(token, password);
-      const mail = () => prisma.email.findMany({ where: { engagementId: E } });
+      const mail = () => db.Email.where({ engagementId: E }).all();
       await vi.waitFor(async () => expect(await mail()).toHaveLength(1));
       await new Promise((r) => setTimeout(r, 200));
       expect(await mail()).toMatchObject([{ userId: pid("lead"), kind: "link_opened", data: { link: id } }]);
-      await prisma.email.deleteMany({ where: { engagementId: E } });
+      await db.Email.where({ engagementId: E }).deleteAndCount();
     });
   });
 });

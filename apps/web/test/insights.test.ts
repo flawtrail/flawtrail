@@ -1,3 +1,4 @@
+import { everything } from "@flawtrail/db";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { buckets, rangeBounds } from "../server/utils/insights";
 
@@ -22,7 +23,7 @@ describe("insight time buckets", () => {
 
   it("covers the last twelve calendar months, this one included", async () => {
     vi.useFakeTimers({ now: new Date("2026-12-17T12:00:00Z") });
-    const { since, unit } = await rangeBounds("12m", {});
+    const { since, unit } = await rangeBounds("12m", everything);
     expect(unit).toBe("month");
     expect(since.toISOString()).toBe("2026-01-01T00:00:00.000Z");
     expect(buckets(since, unit)).toHaveLength(12);
@@ -30,7 +31,7 @@ describe("insight time buckets", () => {
 
   it("uses weeks for short ranges", async () => {
     vi.useFakeTimers({ now: new Date("2026-12-17T12:00:00Z") });
-    expect((await rangeBounds("30d", {})).unit).toBe("week");
-    expect((await rangeBounds("90d", {})).unit).toBe("week");
+    expect((await rangeBounds("30d", everything)).unit).toBe("week");
+    expect((await rangeBounds("90d", everything)).unit).toBe("week");
   });
 });

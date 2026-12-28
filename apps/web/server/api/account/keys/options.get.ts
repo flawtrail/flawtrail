@@ -3,7 +3,7 @@ export default defineEventHandler(async (event) => {
   const me = await requireUser(event);
   const rules = await connectionRules();
   if (!mayHaveKeys(me, rules)) throw sayError(403, "token.youMayNot");
-  const engagements = await prisma.engagement.findMany({ where: writeScope(me), orderBy: [{ startDate: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }], take: 500, select: { id: true, code: true, title: true, aiExcluded: true, label: true, customer: { select: { name: true } } } });
+  const engagements = await db.Engagement.where(writeScope(me)).orderBy([(e) => e.startDate.desc({ nulls: "last" }), (e) => e.createdAt.desc()]).limit(500).select("id", "code", "title", "aiExcluded", "label").include("customer", (c) => c.select("name")).all();
   return {
     needs: await askedFor(event, me),
     rights: ownRights(me),

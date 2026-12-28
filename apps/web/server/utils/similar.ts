@@ -1,5 +1,5 @@
 import { NARRATIVE_KEYS, REUSED_PARTS, findingRef, reusableText, similarity, titleWords, writtenParts, type DocNode, type NarrativeField, type SimilarFacts } from "@flawtrail/core";
-import type { Prisma } from "@flawtrail/db";
+import { always, and, or, there, type Where, contains, nothing } from "@flawtrail/db";
 import type { SessionUser } from "./auth";
 
 // Found before: findings about the same thing in other engagements, and their
@@ -10,44 +10,37 @@ const CANDIDATES = 300;
 const SHOWN = 4;
 
 /** Findings people have written, in the other engagements this person sees all of. */
-const earlierScope = (user: SessionUser, engagementId: string): Prisma.FindingWhereInput => ({
-  engagement: { is: { AND: [fullScope(user), { id: { not: engagementId } }] } },
-  number: { not: null },
-  state: { notIn: ["triage", "dismissed"] },
-  OR: [{ status: null }, { status: { not: "false_positive" } }],
-});
+const earlierScope =
+  (user: SessionUser, engagementId: string): Where<"Finding"> =>
+  (f) =>
+    and(
+      f.engagement.some((e) => and(fullScope(user)(e), e.id.neq(engagementId))),
+      f.number.isNotNull(),
+      f.state.notIn(["triage", "dismissed"]),
+      or(f.status.isNull(), f.status.neq("false_positive")),
+    );
 
 export async function similarFindings(user: SessionUser, engagement: { id: string; customerId: string | null; language: string }, about: SimilarFacts) {
-  const groups = (await prisma.synonymGroup.findMany({ select: { terms: true }, orderBy: { createdAt: "asc" } })).map((g) => g.terms);
+  const groups = (await db.SynonymGroup.orderBy((s) => s.createdAt.asc()).select("terms").all()).map((g) => g.terms);
   const words = [...titleWords(about.title)].slice(0, 12);
   const terms = [...new Set([...words, ...(await searchTerms(about.title)).flatMap((v) => [...titleWords(v)])])].slice(0, 40);
-  const candidates = await prisma.finding.findMany({
-    where: {
-      AND: [
-        earlierScope(user, engagement.id),
-        {
-          OR: [
-            ...terms.map((w) => ({ title: { contains: w, mode: "insensitive" as const } })),
-            ...(about.cwe ? [{ cwe: about.cwe }] : []),
-            ...(about.templateId ? [{ templateId: about.templateId }] : []),
-          ],
-        },
-      ],
-    },
-    orderBy: [{ createdAt: "desc" }, { id: "asc" }],
-    take: CANDIDATES,
-    select: { id: true, title: true, cwe: true, systemId: true, templateId: true },
-  });
+  const like: Where<"Finding"> = (f) => or(...terms.map((w) => contains(f.title, w)), about.cwe ? f.cwe.eq(about.cwe) : nothing(), about.templateId ? f.templateId.eq(about.templateId) : nothing());
+  const candidates = await db.Finding.where(earlierScope(user, engagement.id))
+    .where(like)
+    .orderBy([(f) => f.createdAt.desc(), (f) => f.id.asc()])
+    .limit(CANDIDATES)
+    .select("id", "title", "cwe", "systemId", "templateId")
+    .all();
   const best = candidates
     .map((f) => ({ id: f.id, score: similarity(about, f, groups) }))
     .filter((f) => f.score > 0)
     .sort((a, b) => b.score - a.score)
     .slice(0, SHOWN);
   if (!best.length) return [];
-  const rows = await prisma.finding.findMany({
-    where: { id: { in: best.map((f) => f.id) } },
-    include: { engagement: { select: { id: true, code: true, title: true, language: true, customerId: true, customer: { select: { name: true } } } }, system: { select: { id: true, name: true } } },
-  });
+  const rows = await db.Finding.where((fi) => fi.id.in(best.map((f) => f.id)))
+    .include("engagement", (e) => always(e.select("id", "code", "title", "language", "customerId").include("customer", (c) => c.select("name"))))
+    .include("system", (s) => s.select("id", "name"))
+    .all();
   return best.flatMap(({ id }) => {
     const f = rows.find((r) => r.id === id);
     if (!f) return [];
@@ -73,10 +66,10 @@ export async function similarFindings(user: SessionUser, engagement: { id: strin
 
 /** What an earlier finding gives a new one. Not its steps, addresses, rating or proof: those are of the other test. */
 export async function earlierText(user: SessionUser, engagementId: string, from: string) {
-  const f = await prisma.finding.findFirst({ where: { AND: [earlierScope(user, engagementId), { id: from }] } });
+  const f = await db.Finding.where(earlierScope(user, engagementId)).where({ id: from }).first();
   if (!f) throw createError({ statusCode: 400, statusMessage: "That finding doesn't exist, or you don't have access to it." });
   await collabRooms.flush(`finding:${from}`);
-  const { cwe, owasp, references, tags, ...text } = await prisma.finding.findUniqueOrThrow({ where: { id: from }, select: { cwe: true, owasp: true, references: true, tags: true, description: true, impact: true, recommendation: true } });
+  const { cwe, owasp, references, tags, ...text } = there(await db.Finding.where({ id: from }).select("cwe", "owasp", "references", "tags", "description", "impact", "recommendation").first());
   const narrative = Object.fromEntries(NARRATIVE_KEYS.map((k) => [k, null])) as Record<NarrativeField, DocNode | null>;
   for (const k of REUSED_PARTS) narrative[k] = reusableText(text[k] as DocNode | null);
   return { cwe, owasp, references, tags, narrative };

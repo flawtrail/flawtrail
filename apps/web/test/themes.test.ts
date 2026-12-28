@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { THEME_CODE_FORMAT, parseThemeTokens, type ThemeOrigin, type ThemeTokens } from "@flawtrail/core";
-import type { Prisma, PrismaClient } from "@flawtrail/db";
+import { addAll, all, closeDb, type Db, type JsonValue, type New, startsWith, there } from "@flawtrail/db";
 import { parseCatalog, type Catalog } from "@flawtrail/plugin-kit/catalog";
 import { hashOf } from "@flawtrail/plugin-kit/package";
 import { writeTheme, type SharedTheme } from "@flawtrail/plugin-kit/theme";
@@ -99,11 +99,11 @@ describe("where a newer version comes from", () => {
 
   it("is never another theme that calls itself the same", () => {
     const theirs = built("nordic", "9.0.0", () => undefined, { publisher: "Somebody" });
-    const all = mergeThemeSources([shippedAs(v10)], listed([{ ...theirs, trust: "reviewed" }]), "0.1.0-beta.12");
-    expect(all.map((t) => [t.id, t.builtIn, t.versions.map((v) => v.version)])).toEqual([["nordic", true, ["1.0.0"]], ["nordic", false, ["9.0.0"]]]);
-    expect(versionsFor(have(v10), all)!.next).toBeNull();
-    expect(versionsFor(have(theirs), all)!.theme.builtIn).toBe(false);
-    expect(versionsFor({ version: "1.0.0", sha256: "0".repeat(64) }, all)).toBeNull();
+    const every = mergeThemeSources([shippedAs(v10)], listed([{ ...theirs, trust: "reviewed" }]), "0.1.0-beta.12");
+    expect(every.map((t) => [t.id, t.builtIn, t.versions.map((v) => v.version)])).toEqual([["nordic", true, ["1.0.0"]], ["nordic", false, ["9.0.0"]]]);
+    expect(versionsFor(have(v10), every)!.next).toBeNull();
+    expect(versionsFor(have(theirs), every)!.theme.builtIn).toBe(false);
+    expect(versionsFor({ version: "1.0.0", sha256: "0".repeat(64) }, every)).toBeNull();
   });
 
   it("knows older versions of its own without offering them", () => {
@@ -142,10 +142,10 @@ it("nothing in the code changes a version that was published", () => {
     readdirSync(join(root, folder), { recursive: true, encoding: "utf8" })
       .map((f) => `${folder}/${f.replaceAll("\\", "/")}`)
       .filter((f) => f.endsWith(".ts") && !f.includes("/generated/"))
-      .flatMap((f) => [...readFileSync(join(root, f), "utf8").matchAll(/themeVersion\.(update|upsert|delete)\w*\((.*)|(?:UPDATE|DELETE FROM) "ThemeVersion"(.*)/g)].map((m) => `${f}: ${m[0]}`)),
+      .flatMap((f) => [...readFileSync(join(root, f), "utf8").matchAll(/ThemeVersion\b[^;]*?\.(?:update|upsert|delete)\w*\(.*|(?:UPDATE|DELETE FROM) "ThemeVersion".*/g)].map((m) => `${f}: ${m[0]}`)),
   );
   // Only where it is from may be noted later, for themes from before that was kept.
-  expect(found).toEqual([`packages/db/src/setup/themes.ts: themeVersion.updateMany({ where: { themeId: id, ...unmarked }, data: { origin: json(origin) } });`]);
+  expect(found).toEqual([`packages/db/src/setup/themes.ts: ThemeVersion.where((v) => and(v.themeId.eq(id), v.origin.isNull())).updateAndCount({ origin: json(origin) });`]);
 });
 
 describe.skipIf(!hasDb)("in an organisation", () => {
@@ -155,12 +155,11 @@ describe.skipIf(!hasDb)("in an organisation", () => {
     body?: unknown;
     query: Record<string, string>;
   }
-  let prisma: PrismaClient;
   let uploads: string;
-  let markShippedThemes: (prisma: PrismaClient) => Promise<number>;
+  let markShippedThemes: (db: Db) => Promise<number>;
   const RUN = randomBytes(4).toString("hex");
   const pid = (s: string) => `themes-${RUN}-${s}`;
-  const json = (v: unknown) => v as Prisma.InputJsonValue;
+  const json = (v: unknown) => v as JsonValue;
 
   /** Somebody asks a route, and what they get: the answer, or how it was refused. */
   async function ask<T = Record<string, unknown>>(file: string, o: { who?: "keeper" | "chief" | "tester"; id?: string; more?: Record<string, string>; body?: unknown; query?: Record<string, string> } = {}): Promise<{ status: number; said: string; got: T }> {
@@ -197,33 +196,30 @@ describe.skipIf(!hasDb)("in an organisation", () => {
   type Theme = { id: string; name: string; draft: ThemeTokens; published: ThemeTokens; unpublished: boolean; update: { version: string; sha256: string } | null; origin: { version: string } | null; undoable: boolean; version: { number: number } | null; versions: { number: number; keptBy: number }[] };
   const theme = (id: string) => ok<Theme>("themes/[id]/index.get", { id });
   const make = (name = "Ours", preset = "nordic") => ok<Theme>("themes/index.post", { body: { name, preset } });
-  const versions = () => prisma.themeVersion.findMany({ orderBy: [{ themeId: "asc" }, { number: "asc" }] });
+  const versions = () => db.ThemeVersion.orderBy([(t) => t.themeId.asc(), (t) => t.number.asc()]).all();
   const take = async (id: string) => {
     const { update } = await theme(id);
     return ok<{ nothingNew: boolean }>("themes/[id]/update.post", { id, body: { sha256: update!.sha256 } });
   };
 
   async function empty() {
-    await prisma.reportVersion.deleteMany();
-    await prisma.engagement.deleteMany();
-    await prisma.theme.updateMany({ data: { latestVersionId: null } });
-    await prisma.themeVersion.deleteMany();
-    await prisma.theme.deleteMany();
+    await db.ReportVersion.where(all()).deleteAndCount();
+    await db.Engagement.where(all()).deleteAndCount();
+    await db.Theme.where(all()).updateAndCount({ latestVersionId: null });
+    await db.ThemeVersion.where(all()).deleteAndCount();
+    await db.Theme.where(all()).deleteAndCount();
   }
   beforeAll(async () => {
     uploads = process.env.UPLOADS_DIR = await mkdtemp(join(tmpdir(), "themes-uploads-"));
     vi.stubEnv("PLUGIN_CATALOG_URL", "off");
-    const db = await import("@flawtrail/db");
-    prisma = db.getPrisma();
     ({ markShippedThemes } = await import("../../../packages/db/src/setup/themes"));
     // As Nuxt has them: known everywhere. In this order, because some read others at once.
     const names = ["admin", "access", "activity", "assets", "auth", "client-ip", "customers", "parties", "insights", "systems", "engagements", "findings", "asking", "leads", "locking", "letter", "report", "report-sections", "required-fields", "shared-themes", "themes", "validate"];
     for (const n of names) for (const [name, value] of Object.entries(await import(/* @vite-ignore */ join(import.meta.dirname, `../server/utils/${n}.ts`)))) vi.stubGlobal(name, value);
     const { accountOf, ACCOUNT } = await import("../server/utils/auth");
-    const user = async (e: Ev) => accountOf(await prisma.user.findUniqueOrThrow({ where: { id: pid(e.who!) }, select: ACCOUNT }));
+    const user = async (e: Ev) => accountOf(there(await db.User.where({ id: pid(e.who!) }).with(ACCOUNT).first()));
     const nitro = {
       ...sources,
-      prisma,
       collabRooms: { changed: () => undefined, flush: async () => undefined, presence: () => [] },
       getRouterParam: (e: Ev, name: string) => e.params[name],
       readBody: async (e: Ev) => e.body,
@@ -237,11 +233,11 @@ describe.skipIf(!hasDb)("in an organisation", () => {
       requireUser: user,
     };
     for (const [name, value] of Object.entries(nitro)) vi.stubGlobal(name, value);
-    await prisma.orgSettings.upsert({ where: { id: "org" }, update: {}, create: { id: "org" } });
-    await prisma.orgSettings.update({ where: { id: "org" }, data: { orgName: "Nordlys Energi", customerLetter: true } });
+    await db.OrgSettings.upsert({ create: { id: "org" }, update: {}, conflictOn: ["id"] });
+    there(await db.OrgSettings.where({ id: "org" }).updateFirst({ orgName: "Nordlys Energi", customerLetter: true }));
     const roles = { chief: ["themes.manage", "engagements.view_all", "engagements.manage", "findings.write", "reports.deliver"], keeper: ["themes.manage"], tester: ["findings.write"] };
-    await prisma.role.createMany({ data: Object.entries(roles).map(([key, permissions]) => ({ id: pid(key), key: pid(key), name: key, permissions })) });
-    await prisma.user.createMany({ data: Object.keys(roles).map((who) => ({ id: pid(who), email: `${pid(who)}@nordlys.invalid`, name: who, roleId: pid(who) })) });
+    await addAll(db, "Role", Object.entries(roles).map(([key, permissions]) => ({ id: pid(key), key: pid(key), name: key, permissions })));
+    await addAll(db, "User", Object.keys(roles).map((who) => ({ id: pid(who), email: `${pid(who)}@nordlys.invalid`, name: who, roleId: pid(who) })));
   });
   beforeEach(async () => {
     await empty();
@@ -249,20 +245,20 @@ describe.skipIf(!hasDb)("in an organisation", () => {
   });
   afterAll(async () => {
     await empty();
-    await prisma.user.deleteMany({ where: { id: { startsWith: `themes-${RUN}` } } });
-    await prisma.role.deleteMany({ where: { id: { startsWith: `themes-${RUN}` } } });
-    await prisma.$disconnect();
+    await db.User.where((u) => startsWith(u.id, `themes-${RUN}`)).deleteAndCount();
+    await db.Role.where((r) => startsWith(r.id, `themes-${RUN}`)).deleteAndCount();
+    await closeDb();
     vi.unstubAllEnvs();
     await rm(uploads, { recursive: true, force: true });
   });
 
   let n = 0;
-  const engagement = (o: Partial<Prisma.EngagementUncheckedCreateInput> = {}) => prisma.engagement.create({ data: { code: `T-${RUN}-${++n}`, title: `Portal ${n}`, type: "web_app", status: "active", members: { create: { userId: pid("tester"), role: "lead" } }, ...o } });
+  const engagement = (o: Partial<New<"Engagement">> = {}) => db.Engagement.create({ code: `T-${RUN}-${++n}`, title: `Portal ${n}`, type: "web_app", status: "active", members: (e) => e.create({ userId: pid("tester"), role: "lead" }), ...o });
 
   it("a new theme starts from one that came along, as it is now, and gets its updates", async () => {
     runs([second, first]);
     const made = await make("Consultancy");
-    const row = await prisma.theme.findUniqueOrThrow({ where: { id: made.id }, include: { versions: true } });
+    const row = there(await db.Theme.where({ id: made.id }).include("versions").first());
     expect(row).toMatchObject({ name: "Consultancy", isDefault: true, origin: { source: "bundled", id: "nordic", version: "1.1.0", sha256: second.sha256, trust: "official" } });
     expect(row.versions).toHaveLength(1);
     expect((row.draft as unknown as ThemeTokens).identity.companyName).toBe("Nordlys Energi");
@@ -279,13 +275,13 @@ describe.skipIf(!hasDb)("in an organisation", () => {
     // As every release up to beta.11 made it, with a change of theirs published since.
     const asMade = { ...parseThemeTokens(first.file.tokens), identity: { ...parseThemeTokens(first.file.tokens).identity, companyName: "Nordlys Energi" } };
     const mine = { ...asMade, colors: { ...asMade.colors, accent: "#123456" } };
-    const { id } = await prisma.theme.create({ data: { name: "Ours", draft: json(mine), isDefault: true } });
+    const { id } = await db.Theme.create({ name: "Ours", draft: json(mine), isDefault: true });
     for (const [i, tokens] of [asMade, mine].entries()) {
-      const v = await prisma.themeVersion.create({ data: { themeId: id, number: i + 1, tokens: json(tokens) } });
-      await prisma.theme.update({ where: { id }, data: { latestVersionId: v.id } });
+      const v = await db.ThemeVersion.create({ themeId: id, number: i + 1, tokens: json(tokens) });
+      there(await db.Theme.where({ id }).updateFirst({ latestVersionId: v.id }));
     }
     expect((await theme(id)).origin).toBeNull();
-    expect(await markShippedThemes(prisma)).toBe(1);
+    expect(await markShippedThemes(db)).toBe(1);
     expect(await theme(id)).toMatchObject({ origin: { version: "1.0.0" }, update: null, unpublished: false });
 
     runs([second, first]);
@@ -346,7 +342,7 @@ describe.skipIf(!hasDb)("in an organisation", () => {
     await take(id);
     await ok("themes/[id]/update.delete", { id });
     await ok("themes/[id]/duplicate.post", { id });
-    await markShippedThemes(prisma);
+    await markShippedThemes(db);
     await check();
     expect(seen.size).toBe(4);
   });
@@ -378,11 +374,11 @@ describe.skipIf(!hasDb)("in an organisation", () => {
     expect([await accent(follows.id), await printed(follows.id)]).toEqual(["#ff0000", "#ff0000"]);
     expect([await accent(stays.id), await printed(stays.id)]).toEqual([old, old]);
     const { findingFieldsFor } = await import("@flawtrail/db");
-    const asks = async (e: string) => (await findingFieldsFor(prisma, await prisma.engagement.findUniqueOrThrow({ where: { id: e } }))).fields.map((f) => f.key);
+    const asks = async (e: string) => (await findingFieldsFor(db, there(await db.Engagement.first({ id: e })))).fields.map((f) => f.key);
     expect(await asks(follows.id)).toContain("floor");
     expect(await asks(stays.id)).not.toContain("floor");
     // Its letter too.
-    await prisma.reportVersion.create({ data: { engagementId: stays.id, number: 1, content: {}, data: {}, meta: {}, components: [] } });
+    await db.ReportVersion.create({ engagementId: stays.id, number: 1, content: {}, data: {}, meta: {}, components: [] });
     expect((await ok<{ tokens: ThemeTokens }>("engagements/[id]/letter.get", { id: stays.id })).tokens.colors.accent).toBe(old);
 
     type E = { theme: unknown; keeps: { version: number; newest: number; labels: { key: string }[] } | null };
@@ -410,7 +406,7 @@ describe.skipIf(!hasDb)("in an organisation", () => {
     expect(await patch({ keep: { themeId: a.id, version: 7 } })).toMatchObject({ status: 400, said: "That theme has no version 7." });
     // Its lead can do it, without the right to manage themes.
     expect((await patch({ keep: { themeId: a.id, version: 1 } }, "tester")).status).toBe(200);
-    const kept = async () => (await prisma.engagement.findUniqueOrThrow({ where: { id: e.id }, include: { themeVersion: true } })).themeVersion?.themeId ?? null;
+    const kept = async () => (there(await db.Engagement.where({ id: e.id }).include("themeVersion").first())).themeVersion?.themeId ?? null;
     expect(await kept()).toBe(a.id);
     // Saving the rest of the settings leaves it.
     await patch({ title: "Portal", themeId: a.id });
@@ -419,14 +415,14 @@ describe.skipIf(!hasDb)("in an organisation", () => {
     expect(await kept()).toBeNull();
     await patch({ themeId: a.id, keep: { themeId: a.id, version: 1 } });
     expect(await kept()).toBe(a.id);
-    const log = await prisma.activityEvent.findMany({ where: { engagementId: e.id }, orderBy: { createdAt: "asc" } });
+    const log = await db.ActivityEvent.where({ engagementId: e.id }).orderBy((a) => a.createdAt.asc()).all();
     expect(log[0]).toMatchObject({ action: "updated_engagement", metadata: { changed: ["themeVersion"] } });
   });
 
   it("says which reports get a new version, and counts those somebody can't open", async () => {
     const { id } = await make();
     const other = await make("Other");
-    const v1 = (await prisma.themeVersion.findFirstOrThrow({ where: { themeId: id } })).id;
+    const v1 = (there(await db.ThemeVersion.first({ themeId: id }))).id;
     const byDefault = await engagement();
     const chosen = await engagement({ themeId: id, status: "reporting" });
     const stays = await engagement({ themeId: id, themeVersionId: v1 });
@@ -443,11 +439,11 @@ describe.skipIf(!hasDb)("in an organisation", () => {
 
   it("a report can be left as it is in the same step, by somebody who can change its settings", async () => {
     const { id } = await make();
-    const v1 = (await prisma.themeVersion.findFirstOrThrow({ where: { themeId: id } })).id;
+    const v1 = (there(await db.ThemeVersion.first({ themeId: id }))).id;
     const [follows, stays, delivered] = [await engagement({ themeId: id }), await engagement(), await engagement({ themeId: id, status: "delivered" })];
     runs([second, first]);
     await take(id);
-    const kept = async (e: string) => (await prisma.engagement.findUniqueOrThrow({ where: { id: e } })).themeVersionId;
+    const kept = async (e: string) => (there(await db.Engagement.first({ id: e }))).themeVersionId;
     const before = await versions();
     // Neither one that is finished, nor one of somebody else's.
     for (const keep of [[delivered.id], [stays.id, "nothing"]]) expect(await ask("themes/[id]/publish.post", { id, body: { keep } })).toMatchObject({ status: 409 });
@@ -456,7 +452,7 @@ describe.skipIf(!hasDb)("in an organisation", () => {
 
     await ok("themes/[id]/publish.post", { id, body: { keep: [stays.id] } });
     expect([await kept(stays.id), await kept(follows.id), await kept(delivered.id)]).toEqual([v1, null, null]);
-    expect(await prisma.activityEvent.findMany({ where: { engagementId: stays.id } })).toMatchObject([{ action: "updated_engagement", metadata: { changed: ["themeVersion"] } }]);
+    expect(await db.ActivityEvent.where({ engagementId: stays.id }).all()).toMatchObject([{ action: "updated_engagement", metadata: { changed: ["themeVersion"] } }]);
   });
 
   it("is only for people who manage themes", async () => {
@@ -476,6 +472,6 @@ describe.skipIf(!hasDb)("in an organisation", () => {
     // An older one is known, but there is no file of it here.
     expect((await ask("themes/market/[sha].get", { more: { sha: first.sha256 } })).status).toBe(404);
     const added = await ok<Theme>("themes/market/install.post", { body: { sha256: themes[1]!.sha256 } });
-    expect((await prisma.theme.findUniqueOrThrow({ where: { id: added.id } })).origin as unknown as ThemeOrigin).toMatchObject({ source: "bundled", id: "corporate" });
+    expect((there(await db.Theme.first({ id: added.id }))).origin as unknown as ThemeOrigin).toMatchObject({ source: "bundled", id: "corporate" });
   });
 });

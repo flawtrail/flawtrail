@@ -1,5 +1,5 @@
 import { SERVICES, SERVICE_KEYS, STATUS_DAYS, serviceState } from "@flawtrail/core";
-import { backupPlan, commandLine, filesToMove } from "@flawtrail/db";
+import { backupPlan, commandLine, filesToMove, and, count, sql } from "@flawtrail/db";
 import { checksPlugins, spellingServer } from "../utils/checked";
 
 const DAY = 86_400_000;
@@ -11,25 +11,25 @@ export default defineEventHandler(async (event) => {
   const today = new Date(new Date().toISOString().slice(0, 10)).getTime();
   const from = new Date(today - (STATUS_DAYS - 1) * DAY);
 
-  const [{ emailEnabled }, backups, plugins] = await Promise.all([orgSettings(), backupPlan(prisma), checksPlugins()]);
+  const [{ emailEnabled }, backups, plugins] = await Promise.all([orgSettings(), backupPlan(db), checksPlugins()]);
   /** What can be turned off again. Its old readings mean nothing then. */
   const unused = new Set<string>([!backups?.plan.place && !backups?.plan.problem && "backup", !plugins && "plugins", !spellingServer() && "spelling"].filter((k) => k !== false));
   // Email is only there to go wrong while it is on.
   const keys = SERVICE_KEYS.filter((key) => key !== "email" || emailEnabled);
   const [last, days, queue, failed, oldest, toMove, good] = await Promise.all([
-    Promise.all(keys.map((service) => prisma.serviceCheck.findFirst({ where: { service }, orderBy: { at: "desc" } }))),
-    prisma.$queryRaw<{ service: string; day: string; ok: number; total: number }[]>`
+    Promise.all(keys.map((service) => db.ServiceCheck.where({ service }).orderBy((s) => s.at.desc()).first())),
+    db.rows(sql`
       SELECT service, to_char(at, 'YYYY-MM-DD') AS day, count(*) FILTER (WHERE ok)::int AS ok, count(*)::int AS total
-      FROM "ServiceCheck" WHERE at >= ${from} GROUP BY 1, 2`,
-    prisma.job.groupBy({ by: ["status"], where: { status: { in: ["queued", "running"] } }, _count: true }),
-    prisma.job.count({ where: { status: "failed", finishedAt: { gte: new Date(Date.now() - DAY) } } }),
-    prisma.job.findFirst({ where: { status: "queued", runAfter: { lte: new Date() } }, orderBy: { createdAt: "asc" }, select: { createdAt: true } }),
+      FROM "ServiceCheck" WHERE at >= ${from} GROUP BY 1, 2`, { service: "text", day: "text", ok: "int", total: "int" }),
+    db.Job.where((j) => j.status.in(["queued", "running"])).groupBy("status").aggregate((all) => ({ n: all.count() })),
+    count(db.Job.where((j) => and(j.status.eq("failed"), j.finishedAt.gte(new Date(Date.now() - DAY))))),
+    db.Job.where((j) => and(j.status.eq("queued"), j.runAfter.lte(new Date()))).orderBy((j) => j.createdAt.asc()).select("createdAt").first(),
     // When the storage itself is wrong, its own line says so.
     filesToMove().catch(() => false),
-    prisma.backup.findFirst({ where: { status: "done" }, orderBy: { finishedAt: "desc" }, select: { finishedAt: true } }),
+    db.Backup.where({ status: "done" }).orderBy((b) => b.finishedAt.desc()).select("finishedAt").first(),
   ]);
   const byDay = new Map(days.map((d) => [`${d.service} ${d.day}`, d]));
-  const count = (status: string) => queue.find((q) => q.status === status)?._count ?? 0;
+  const n = (status: string) => queue.find((q) => q.status === status)?.n ?? 0;
 
   return {
     services: keys.map((key, i) => {
@@ -50,7 +50,7 @@ export default defineEventHandler(async (event) => {
         history,
       };
     }),
-    jobs: { queued: count("queued"), running: count("running"), failedToday: failed, waitingSince: oldest?.createdAt.toISOString() ?? null },
+    jobs: { queued: n("queued"), running: n("running"), failedToday: failed, waitingSince: oldest?.createdAt.toISOString() ?? null },
     lastBackup: good?.finishedAt?.toISOString() ?? null,
     /** The command that moves files from the folder to the bucket, while there are any. */
     moveFiles: toMove ? commandLine("files:move") : null,

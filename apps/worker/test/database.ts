@@ -19,13 +19,11 @@ export async function testDatabase(suffix: `_${string}`) {
   const name = decodeURIComponent(url.pathname.slice(1));
   if (!/^\w+$/.test(name)) throw new Error("The name of the database in DATABASE_URL has to be letters, digits and underscores for the tests.");
   if (!name.endsWith(suffix)) {
-    const { getPrisma } = await import("@flawtrail/db");
-    const prisma = getPrisma();
-    const there = await prisma.$queryRaw<unknown[]>`SELECT 1 FROM pg_database WHERE datname = ${name + suffix}`;
-    if (!there.length) await prisma.$executeRawUnsafe(`CREATE DATABASE "${name}${suffix}"`);
-    await prisma.$disconnect();
-    // Made for the other database. The next one who asks gets one for this.
-    globalThis.__flawtrailPrisma = undefined;
+    const { asIs, closeDb, db, sql } = await import("@flawtrail/db");
+    const there = await db.rows(sql`SELECT datname AS name FROM pg_database WHERE datname = ${name + suffix}`, { name: "text" });
+    if (!there.length) await db.run(asIs(`CREATE DATABASE "${name}${suffix}"`));
+    // The next query opens the new one.
+    await closeDb();
     url.pathname = `/${name}${suffix}`;
   }
   // What the tests, and everything they start, see from here on.

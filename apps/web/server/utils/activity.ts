@@ -1,6 +1,6 @@
 import type { H3Event } from "h3";
 import type { ActivityAction } from "@flawtrail/core";
-import { demoOn, queueEmails, queuePluginEvents, queueWebhooks, type Prisma } from "@flawtrail/db";
+import { demoOn, queueEmails, queuePluginEvents, queueWebhooks, json, type JsonValue, type New } from "@flawtrail/db";
 import type { SessionUser } from "./auth";
 
 export function userAgent(event: H3Event): string | null {
@@ -8,7 +8,7 @@ export function userAgent(event: H3Event): string | null {
 }
 
 // Only the audit log includes request context. Keep it out of shared feeds.
-export function activityMetadata(value: Prisma.JsonValue) {
+export function activityMetadata(value: JsonValue) {
   const { requestContext: _, ...details } = (value ?? {}) as Record<string, unknown>;
   return details;
 }
@@ -57,7 +57,7 @@ export interface ActivityInput {
 export async function recordActivity(event: H3Event | null, a: ActivityInput): Promise<void> {
   const actor = typeof a.actor === "string" || a.actor === null ? { id: a.actor, tokenId: undefined } : a.actor;
   try {
-    const data: Prisma.ActivityEventUncheckedCreateInput = {
+    const data: New<"ActivityEvent"> = {
       actorId: actor.id,
       action: a.action,
       entityType: a.entityType,
@@ -65,18 +65,18 @@ export async function recordActivity(event: H3Event | null, a: ActivityInput): P
       engagementId: a.engagementId ?? null,
       findingId: a.findingId ?? null,
       systemId: a.systemId ?? null,
-      metadata: {
+      metadata: json({
         ...a.metadata,
         ...(event && !demoOn() && { requestContext: { method: event.method, device: describeAgent(userAgent(event)) } }),
-      } as object,
+      }),
       ip: event ? keptIp(event) : null,
       tokenId: actor.tokenId ?? null,
     };
-    const row = await prisma.activityEvent.create({ data });
+    const row = await db.ActivityEvent.create(data);
     // Not awaited: the person who did this doesn't wait for these to be queued.
-    void queueWebhooks(prisma, row);
-    void queuePluginEvents(prisma, row);
-    void queueEmails(prisma, row);
+    void queueWebhooks(db, row);
+    void queuePluginEvents(db, row);
+    void queueEmails(db, row);
   } catch (e) {
     console.error("[activity] could not record", a.action, e);
   }

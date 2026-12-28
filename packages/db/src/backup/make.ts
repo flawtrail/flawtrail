@@ -6,7 +6,7 @@ import { to as copyTo } from "pg-copy-streams";
 import { directUrl } from "../client";
 import { ASSET_PATH, places, type Places } from "../files/places";
 import { opened, seal, uploadsKeyId } from "../files/seal";
-import { Prisma } from "../generated/client";
+import { modelNames, type ModelName } from "../client";
 import { cleanUp } from "./clean";
 import { BackupError, backupWords } from "./error";
 import { CONTENTS, UPLOADS, listBackups, newName, pathOf, type BackupPlace, type BackupSettings, type Shelf } from "./place";
@@ -25,7 +25,7 @@ const PART_BYTES = 32 * 1024 * 1024;
 const AT_ONCE = 4;
 
 /** What stays out, and why. */
-export const LEFT_OUT: Partial<Record<Prisma.ModelName, string>> = {
+export const LEFT_OUT: Partial<Record<ModelName, string>> = {
   UserSession: "everybody signs in again, also whoever was signed out since",
   PasskeyChallenge: "counts for minutes",
   Counter: "counts for minutes",
@@ -122,7 +122,7 @@ async function hasThisWeek(place: BackupPlace, now: Date): Promise<boolean> {
 
 /** The tables of this version that are there, with their columns. Others in the same database aren't ours. */
 async function tablesOf(db: Client): Promise<Table[]> {
-  const ours = ["_prisma_migrations", ...Object.values(Prisma.ModelName).filter((m) => !(m in LEFT_OUT))];
+  const ours = ["_prisma_migrations", ...modelNames.filter((m) => !(m in LEFT_OUT))];
   const { rows } = await db.query<{ name: string; columns: string[] }>(
     `SELECT c.relname AS name, array_agg(a.attname::text ORDER BY a.attnum) AS columns
      FROM pg_class c JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped AND a.attgenerated = ''

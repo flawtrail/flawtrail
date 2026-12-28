@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { pdfIsProtected, pdfPasswordProblem, PDF_PASSWORD_MAX } from "@flawtrail/core";
-import { encryptSecret } from "@flawtrail/db";
+import { encryptSecret, there } from "@flawtrail/db";
 
 // Whether the PDFs of an engagement have a password, and which. What the organisation
 // decided for everybody stands above it.
@@ -21,16 +21,16 @@ export default defineEventHandler(async (event) => {
   if (b.password !== undefined && !on) throw createError({ statusCode: 409, statusMessage: "Turn on the PDF password first." });
   // An empty one is a bad one, not a wish for a new one.
   if (typeof b.password === "string") {
-    const customer = e.customerId ? await prisma.customer.findUnique({ where: { id: e.customerId }, select: { name: true } }) : null;
+    const customer = e.customerId ? await db.Customer.where({ id: e.customerId }).select("name").first() : null;
     const problem = pdfPasswordProblem(b.password, [e.code, e.title, orgName, customer?.name ?? ""]);
     if (problem) throw createError({ statusCode: 400, statusMessage: problem });
   }
   const switched = b.on !== undefined && b.on !== e.pdfProtected;
   const password = b.password === undefined ? undefined : encryptSecret(b.password ?? newPdfPassword());
-  await prisma.$transaction([
-    ...(switched ? [prisma.engagement.update({ where: { id }, data: { pdfProtected: b.on } })] : []),
-    ...(password ? [prisma.pdfPassword.upsert({ where: { engagementId: id }, update: { password }, create: { engagementId: id, password } })] : []),
-  ]);
+  await db.transaction(async (tx) => {
+    if (switched) there(await tx.Engagement.where({ id }).updateFirst({ pdfProtected: b.on }));
+    if (password) await tx.PdfPassword.upsert({ create: { engagementId: id, password }, update: { password }, conflictOn: ["engagementId"] });
+  });
   const said = { actor: user, entityType: "engagement", entityId: id, engagementId: id } as const;
   if (switched) await recordActivity(event, { ...said, action: b.on ? "turned_on_pdf_password" : "turned_off_pdf_password", metadata: { code: e.code } });
   if (password) await recordActivity(event, { ...said, action: "changed_pdf_password", metadata: { code: e.code, how: b.password ? "written" : "made" } });

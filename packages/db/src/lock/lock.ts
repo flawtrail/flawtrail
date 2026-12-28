@@ -2,8 +2,10 @@ import type { Client } from "pg";
 import { escapeIdentifier as quoted, escapeLiteral } from "pg";
 import type { ActivityAction, LockedContents } from "@flawtrail/core";
 import { AssetError } from "../files/error";
-import { getPrisma } from "../client";
+import { and } from "@prisma/orm-postgres/orm-client";
+import { db as tables } from "../client";
 import type { Stretch } from "../password";
+import { sql } from "../sql";
 import { readAssetFile, removeUnneededFiles, storeLockedPart } from "../storage";
 import { decrypted, encrypted, newFile } from "./crypt";
 import { LockError } from "./error";
@@ -160,7 +162,7 @@ async function write(db: Client, e: { id: string; code: string; stretch: Stretch
 
 /** The parts of a file from the storage, in their order. */
 export async function* partsOf(ids: string[]): AsyncGenerator<Buffer> {
-  const rows = await getPrisma().asset.findMany({ where: { id: { in: ids }, kind: "locked" }, select: { id: true, path: true } });
+  const rows = await tables.Asset.where((a) => and(a.id.in(ids), a.kind.eq("locked"))).select("id", "path").all();
   for (const id of ids) {
     const row = rows.find((r) => r.id === id);
     if (!row) throw new LockError("Part of the locked file is missing. Ask your server administrator to look for it in a backup.");
@@ -276,9 +278,8 @@ export async function say(db: Client, a: { action: ActivityAction; engagementId:
 
 /** Deletes what `RemovedFile` lists, unless a record has the same file again. What the storage doesn't let go of stays on the list. */
 export async function deleteRemovedFiles(o: Pick<Options, "at"> = {}): Promise<{ removed: number; left: number }> {
-  const prisma = getPrisma();
   const result = { removed: 0, left: 0 };
-  for (const { path } of await prisma.removedFile.findMany({ orderBy: { path: "asc" } })) {
+  for (const { path } of await tables.RemovedFile.orderBy((f) => f.path.asc()).all()) {
     try {
       await removeUnneededFiles([path]);
     } catch (e) {
@@ -286,11 +287,11 @@ export async function deleteRemovedFiles(o: Pick<Options, "at"> = {}): Promise<{
       result.left++;
       continue;
     }
-    await prisma.removedFile.deleteMany({ where: { path } });
+    await tables.RemovedFile.where({ path }).deleteAndCount();
     result.removed++;
     await o.at?.("removed file");
   }
   // Pieces of a report that web servers told each other. They tidy up too, unless they were stopped.
-  await prisma.$executeRaw`DELETE FROM "LiveMessage" WHERE "createdAt" < now() AT TIME ZONE 'UTC' - interval '1 minute'`;
+  await tables.run(sql`DELETE FROM "LiveMessage" WHERE "createdAt" < now() AT TIME ZONE 'UTC' - interval '1 minute'`);
   return result;
 }

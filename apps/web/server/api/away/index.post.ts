@@ -13,10 +13,10 @@ export default defineEventHandler(async (event) => {
   if (problem) throw sayError(400, `away.${problem}`);
   // Yesterday here can still be today for somebody further west.
   if (Date.parse(end) < Date.now() - 2 * 86_400_000) throw sayError(400, "away.over");
-  const before = await awayOf({ id: person.id });
+  const before = await awayOf((u) => u.id.eq(person.id));
   if (before.length >= AWAY_MAX) throw sayError(409, "away.tooMany");
   if (before.some((a) => a.kind === kind && a.name === name && a.start <= end && a.end >= start)) throw sayError(409, "away.thereAlready");
-  const { id } = await prisma.timeAway.create({ data: { userId: person.id, kind, name, startDate: new Date(start), endDate: new Date(end) } });
+  const { id } = await db.TimeAway.create({ userId: person.id, kind, name, startDate: start, endDate: end });
   // Not what or when: the audit log is kept, and this isn't.
   await recordActivity(event, { actor: user, action: "updated_time_away", entityType: "user", entityId: person.id });
   return { id };

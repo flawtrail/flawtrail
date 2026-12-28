@@ -1,7 +1,7 @@
 import { CatalogError, MAX_CATALOG_BYTES, PUBLIC_CATALOG, TRUST_LEVELS, isExpired, openCatalog, type Catalog, type InstalledTrust, type Trust } from "@flawtrail/plugin-kit/catalog";
 import { iconSource } from "@flawtrail/plugin-kit/icon";
 import { MAX_PACKAGE_BYTES, PackageError, hashOf, readPackage, type PluginPackage } from "@flawtrail/plugin-kit/package";
-import { demoOn, OutboundError, requestOutbound, type OrgSettings } from "@flawtrail/db";
+import { demoOn, OutboundError, requestOutbound, and, type Row } from "@flawtrail/db";
 import { compareVersions, needsWords, PLUGIN_API, worksIn, type PluginManifest } from "@flawtrail/plugin-kit";
 import { stopPlugin } from "./active";
 import { folderPlugins } from "./folder";
@@ -57,7 +57,7 @@ export interface Offer {
 }
 
 const RANK: Record<Trust, number> = { official: 3, reviewed: 2, unreviewed: 1 };
-export const trustLevel = (org: Pick<OrgSettings, "pluginTrust">): Trust => (org.pluginTrust in RANK ? (org.pluginTrust as Trust) : "reviewed");
+export const trustLevel = (org: Pick<Row<"OrgSettings">, "pluginTrust">): Trust => (org.pluginTrust in RANK ? (org.pluginTrust as Trust) : "reviewed");
 const http = (statusCode: number, statusMessage: string) => createError({ statusCode, statusMessage: statusMessage.slice(0, 300) });
 
 // ── Shipped with Flawtrail ──
@@ -124,7 +124,7 @@ let opened: { key: string; catalog: Catalog } | null = null;
 export async function currentCatalog(): Promise<Catalog | null> {
   const config = await catalogInUse();
   if (!config) return null;
-  const row = await prisma.pluginCatalog.findUnique({ where: { id: "catalog" } });
+  const row = await db.PluginCatalog.first({ id: "catalog" });
   if (!row?.text || row.url !== config.url) return null;
   const key = hashOf([row.text, row.signature, ...config.keys].join("\n"));
   if (opened?.key !== key) {
@@ -142,10 +142,10 @@ export async function refreshCatalog(): Promise<boolean> {
   const config = await catalogInUse();
   if (!config) return true;
   let read = true;
-  const row = await prisma.pluginCatalog.findUnique({ where: { id: "catalog" } });
+  const row = await db.PluginCatalog.first({ id: "catalog" });
   const same = row?.url === config.url;
   const save = (data: { text?: string; signature?: string; sequence?: number; fetchedAt?: Date; error: string }) =>
-    prisma.pluginCatalog.upsert({ where: { id: "catalog" }, create: { url: config.url, ...data }, update: { url: config.url, ...(!same && { text: "", signature: "", sequence: 0, fetchedAt: null }), ...data } });
+    db.PluginCatalog.upsert({ create: { url: config.url, ...data }, update: { url: config.url, ...(!same && { text: "", signature: "", sequence: 0, fetchedAt: null }), ...data }, conflictOn: ["id"] });
   try {
     const [text, signature] = await Promise.all([fetchText(config.url, MAX_CATALOG_BYTES), fetchText(`${config.url}.sig`, 10_000)]);
     const catalog = openCatalog(text, signature, config.keys, same ? row.sequence : 0);
@@ -179,7 +179,7 @@ const withdrawal = (catalog: Catalog | null, f: AFile): string => {
 export const withdrawnReason = async (f: AFile) => withdrawal(await currentCatalog(), f);
 
 async function stopWithdrawn(): Promise<void> {
-  const installed = await prisma.plugin.findMany({ where: { stopped: "", versionId: { not: null } }, select: { id: true, version: { select: { version: true, sha256: true, source: true } } } });
+  const installed = await db.Plugin.where((p) => and(p.stopped.eq(""), p.versionId.isNotNull())).select("id").include("version", (p) => p.select("version", "sha256", "source")).all();
   for (const p of installed) {
     const reason = await withdrawnReason({ ...p.version!, id: p.id });
     if (reason) await stopPlugin(p.id, `Version ${p.version!.version} was withdrawn: ${reason}`);
@@ -196,7 +196,7 @@ async function stopWithdrawn(): Promise<void> {
  */
 const homeOf = (v: { source: string; repository: string } | null | undefined) => (v?.source === "repository" ? v.repository : "");
 const ELSEWHERE = "You already have another plugin with the same ID. Remove it first.";
-const installedHomes = async () => new Map((await prisma.plugin.findMany({ select: { id: true, version: { select: { source: true, repository: true } } } })).map((p) => [p.id, homeOf(p.version)]));
+const installedHomes = async () => new Map((await db.Plugin.select("id").include("version", (p) => p.select("source", "repository")).all()).map((p) => [p.id, homeOf(p.version)]));
 
 /** Why nothing else can be called this, or "". The ones that have a keeper can't be replaced by somebody's own, also not by a file. */
 function taken(id: string, bundled: Bundled[], catalog: Catalog | null): string {
@@ -214,7 +214,7 @@ const offer = (m: Listed, versions: OfferedVersion[], repository: Offer["reposit
 });
 const unlisted = { published: null, notes: "", refused: "", needs: "" };
 
-export async function offers(org: OrgSettings): Promise<Offer[]> {
+export async function offers(org: Row<"OrgSettings">): Promise<Offer[]> {
   const [bundled, catalog, folder, repos, homes] = await Promise.all([bundledPlugins(), currentCatalog(), folderPlugins(), repositories(), installedHomes()]);
   const out = new Map<string, Offer>();
   for (const { package: { manifest: m, iconSvg }, sha256, notes } of bundled) {

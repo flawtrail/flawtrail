@@ -1,7 +1,8 @@
 import { escapeIdentifier as quoted } from "pg";
 import { READING_HOURS } from "@flawtrail/core";
 import { AssetError } from "../files/error";
-import { getPrisma } from "../client";
+import { db as tables } from "../client";
+import { addAll } from "../query";
 import { putAssetFile } from "../storage";
 import { decrypted } from "./crypt";
 import { dropLock } from "./door";
@@ -30,8 +31,7 @@ export interface Unlock {
 export async function unlockAgain(u: Unlock, o: Options = {}): Promise<{ event: string | null; back: PutBack | null }> {
   return connected(async (db) => {
     await db.query(ONE_AT_A_TIME);
-    const prisma = getPrisma();
-    const e = await prisma.engagement.findUnique({ where: { id: u.engagementId }, select: { lock: true, code: true, locked: { select: { parts: true } } } });
+    const e = await tables.Engagement.where({ id: u.engagementId }).select("lock", "code").include("locked", (l) => l.select("parts")).first();
     let event: string | null = null;
     let back: PutBack | null = null;
     if (e?.lock === "unlocking" && e.locked) {
@@ -47,7 +47,7 @@ export async function unlockAgain(u: Unlock, o: Options = {}): Promise<{ event: 
         },
         async file(f, content) {
           // Until its record is back it is on the list of what is to be deleted, so it doesn't stay when this stops for good.
-          await prisma.removedFile.createMany({ data: [{ path: f.path }], skipDuplicates: true });
+          await addAll(tables, "RemovedFile", [{ path: f.path }], { skip: true });
           try {
             await putAssetFile(f.path, content);
           } catch (e) {
@@ -97,7 +97,7 @@ export async function unlockAgain(u: Unlock, o: Options = {}): Promise<{ event: 
 
         if (u.reading) {
           await db.query(`UPDATE "EngagementLock" SET "readUntil" = now() AT TIME ZONE 'UTC' + $2 * interval '1 hour', "openedById" = $3, error = '' WHERE "engagementId" = $1`, [u.engagementId, READING_HOURS, u.by]);
-        } else await dropLock(db, u.engagementId);
+        } else await dropLock((query) => db.query(query), u.engagementId);
         // These have their records again.
         await db.query(`DELETE FROM "RemovedFile" r WHERE EXISTS (SELECT 1 FROM "Asset" a WHERE a.path = r.path)`);
         if (u.jobId) await db.query(`UPDATE "Job" SET payload = payload - 'key' WHERE id = $1`, [u.jobId]);

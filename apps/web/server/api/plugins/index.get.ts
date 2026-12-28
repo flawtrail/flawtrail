@@ -10,11 +10,11 @@ export default defineEventHandler(async (event) => {
   await requirePermission(event, "plugins.manage");
   const org = await orgSettings();
   const [rows, available, list, catalog, host, folder, repos] = await Promise.all([
-    prisma.plugin.findMany({ include: { version: true }, orderBy: { id: "asc" } }),
+    db.Plugin.orderBy((p) => p.id.asc()).include("version").all(),
     offers(org),
-    prisma.pluginCatalog.findUnique({ where: { id: "catalog" } }),
+    db.PluginCatalog.first({ id: "catalog" }),
     currentCatalog(),
-    prisma.serviceCheck.findFirst({ where: { service: "plugins" }, orderBy: { at: "desc" }, select: { ok: true, error: true } }),
+    db.ServiceCheck.where({ service: "plugins" }).orderBy((s) => s.at.desc()).select("ok", "error").first(),
     folderPlugins(),
     repositories(),
   ]);

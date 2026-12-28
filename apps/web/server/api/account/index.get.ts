@@ -1,9 +1,11 @@
+import { and, there } from "@flawtrail/db";
+
 export default defineEventHandler(async (event) => {
   const me = await requireUser(event);
   const [user, sessions, passkeys, org, codesLeft] = await Promise.all([
-    prisma.user.findUniqueOrThrow({ where: { id: me.id }, select: { email: true, name: true, title: true, phone: true, locale: true, passwordHash: true, totpSince: true, identities: { select: { provider: true, email: true } } } }),
-    prisma.userSession.findMany({ where: { userId: me.id, waitsFor: "", expiresAt: { gt: new Date() } }, orderBy: { lastSeenAt: "desc" } }),
-    prisma.passkey.findMany({ where: { userId: me.id }, orderBy: { createdAt: "asc" }, select: { id: true, name: true, synced: true, createdAt: true, lastUsedAt: true } }),
+    db.User.where({ id: me.id }).select("email", "name", "title", "phone", "locale", "passwordHash", "totpSince").include("identities", (o) => o.select("provider", "email")).first().then(there),
+    db.UserSession.where((u) => and(u.userId.eq(me.id), u.waitsFor.eq(""), u.expiresAt.gt(new Date()))).orderBy((u) => u.lastSeenAt.desc()).all(),
+    db.Passkey.where({ userId: me.id }).orderBy((p) => p.createdAt.asc()).select("id", "name", "synced", "createdAt", "lastUsedAt").all(),
     orgSettings(),
     recoveryCodesLeft(me.id),
   ]);

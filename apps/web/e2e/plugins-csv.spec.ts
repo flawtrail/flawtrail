@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import type { APIRequestContext, FrameLocator, Page } from "@playwright/test";
-import { prisma } from "@flawtrail/db";
+import { db } from "@flawtrail/db";
 import { expect, expectNoHorizontalOverflow, test } from "./fixtures";
 import { apiAs } from "./helpers";
 import { installBundled, remove, run } from "./plugin-helpers";
@@ -82,10 +82,10 @@ test("a format goes from an example to an import", async ({ page }) => {
   await expect(box.getByRole("listitem").filter({ hasText: "Vårt phishing-verktøy" })).toContainText("5 columns: Tittel, Hastegrad, Bruker, Beskrivelse, Status");
 
   // Nothing of the example is stored.
-  const stored = await prisma.pluginStore.findMany({ where: { pluginId: "scanners" } });
+  const stored = await db.PluginStore.where({ pluginId: "scanners" }).all();
   expect(stored.map((s) => s.key)).toEqual(["format:vart-phishing-verktoy"]);
   expect(JSON.stringify(stored[0]!.value)).not.toContain("nordlys");
-  const log = await prisma.activityEvent.findMany({ where: { action: "changed_plugin_format", entityId: "scanners" }, orderBy: { createdAt: "desc" }, take: 1 });
+  const log = await db.ActivityEvent.where({ action: "changed_plugin_format", entityId: "scanners" }).orderBy((a) => a.createdAt.desc()).limit(1).all();
   expect(log[0]!.metadata).toMatchObject({ format: "Vårt phishing-verktøy", change: "added" });
 
   // The next file is recognised, and a second time gives nothing new.

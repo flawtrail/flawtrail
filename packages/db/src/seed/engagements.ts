@@ -173,7 +173,7 @@ const portal: EngagementSpec = {
     {
       title: "Scope and approach",
       content: doc(
-        p("The test ran from 2 to 13 November against production, following the OWASP Web Security Testing Guide. The testers had two customer accounts, one private and one business, and the API documentation. They had no access to source code or infrastructure."),
+        p("The test ran for two weeks against production, following the OWASP Web Security Testing Guide. The testers had two customer accounts, one private and one business, and the API documentation. They had no access to source code or infrastructure."),
         cmp("scope-table", {}),
         callout("warning", p(b("Testing in production. "), "Testing was approved in change CHG-20931. Destructive tests were excluded.")),
       ),
@@ -253,7 +253,7 @@ const portal: EngagementSpec = {
         {
           visibility: "shared",
           comments: [
-            ["maria", "We checked the access logs for the last 90 days: apart from your test accounts, nobody requested an invoice that wasn't theirs. The fix is in code review and goes out with the release on 19 December.", -18],
+            ["maria", "We checked the access logs for the last 90 days: apart from your test accounts, nobody requested an invoice that wasn't theirs. The fix is in code review and goes out with the next release.", -18],
             ["jonas", "Good to hear. Request a retest once it's deployed and we'll verify it with both accounts.", -18],
           ],
         },
@@ -323,7 +323,7 @@ const portal: EngagementSpec = {
         {
           requestedBy: "henrik",
           requestedAt: -7,
-          requestNote: "Tokens now expire after 30 minutes and are invalidated on use and on any password change. Deployed 10 December.",
+          requestNote: "Tokens now expire after 30 minutes and are invalidated on use and on any password change. It's in production now.",
           result: "pending",
         },
       ],
@@ -471,7 +471,7 @@ const payments: EngagementSpec = {
     {
       title: "Executive summary",
       content: doc(
-        p("Fjord Security tested the payments API from 23 November to 4 December. The most serious problem is a missing tenant check in the refund endpoint: ", b("a merchant can refund payments that belong to other merchants"), ", up to the full amount, to any card."),
+        p("Fjord Security tested the payments API for two weeks. The most serious problem is a missing tenant check in the refund endpoint: ", b("a merchant can refund payments that belong to other merchants"), ", up to the full amount, to any card."),
         p(i("Draft: the summary is finished when the remaining findings have passed QA.")),
         cmp("severity-summary", {}),
       ),
@@ -979,8 +979,8 @@ const scada: EngagementSpec = {
         {
           visibility: "shared",
           comments: [
-            ["nina", "Changing the password needs a vendor change window because the replica service uses the same account. The next window is 8 January. Until then we've restricted the console to the OT jump host in the firewall.", -60],
-            ["ingrid", "Thanks. The firewall change removes the exposure from the corporate network, which was the main risk. Could you record that as a compensating control here, and request a retest after 8 January?", -59],
+            ["nina", "Changing the password needs a vendor change window because the replica service uses the same account. The next window is in a few weeks. Until then we've restricted the console to the OT jump host in the firewall.", -60],
+            ["ingrid", "Thanks. The firewall change removes the exposure from the corporate network, which was the main risk. Could you record that as a compensating control here, and request a retest after the change window?", -59],
             ["nina", "Will do.", -59],
           ],
         },
@@ -1019,7 +1019,7 @@ const scada: EngagementSpec = {
       remediation: {
         status: "risk_accepted",
         changed: -70,
-        riskReason: "The segment is reachable only by the historian and its replica. Encryption needs the vendor upgrade planned for March 2027; the firewall rules are reviewed monthly until then.",
+        riskReason: "The segment is reachable only by the historian and its replica. Encryption needs the vendor upgrade planned for next year; the firewall rules are reviewed monthly until then.",
         riskUntil: 104,
         riskBy: "nina",
       },

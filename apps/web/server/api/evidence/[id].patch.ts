@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { there } from "@flawtrail/db";
 
 const body = z
   .object({
@@ -13,12 +14,12 @@ const body = z
 
 export default defineEventHandler(async (event) => {
   const id = param(event);
-  const e = await prisma.evidence.findUnique({ where: { id } });
+  const e = await db.Evidence.first({ id });
   if (!e) notFound("That evidence");
   const a = await requireFinding(event, e.findingId, "That evidence");
   if (e.retestId ? !a.canRetest : !a.canEdit) deny("Only the engagement's testers can change evidence.");
   const b = await readValid(event, body);
-  await prisma.evidence.update({ where: { id }, data: b });
+  there(await db.Evidence.where({ id }).updateFirst(b));
   await recordActivity(event, { actor: a.user, ...evidenceChanged(a.finding, Object.keys(b)) });
   return { ok: true };
 });

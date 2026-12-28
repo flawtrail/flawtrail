@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import type { APIRequestContext, Page } from "@playwright/test";
-import { prisma } from "@flawtrail/db";
+import { db, and, count, holds, there, contains, or } from "@flawtrail/db";
 import { tokenFor, use } from "./agent-helpers";
 import { seedAdmin } from "./env";
 import { expect, expectNoHorizontalOverflow, hydrated, test } from "./fixtures";
@@ -29,27 +29,27 @@ test.beforeEach(async ({ playwright, baseURL }) => {
     contexts.push(c);
     return c;
   };
-  const make = (code: string, title: string) => prisma.engagement.create({ data: { code: `${code}-${randomBytes(3).toString("hex")}`, title: `${title} ${mark}`, type: "web_app", status: "active", label: "internal" }, select: { id: true, code: true, title: true } });
+  const make = (code: string, title: string) => db.Engagement.select("id", "code", "title").create({ code: `${code}-${randomBytes(3).toString("hex")}`, title: `${title} ${mark}`, type: "web_app", status: "active", label: "internal" });
   shop = await make("TKA", "Webshop");
   bank = await make("TKB", "Bank");
 });
 test.afterEach(async () => {
   for (const c of contexts.splice(0)) await c.dispose();
-  await prisma.apiToken.deleteMany({ where: { name: { contains: mark } } });
+  await db.ApiToken.where((t) => contains(t.name, mark)).deleteAndCount();
   // Agents first: people who own one stay as long as it is there.
-  const made = await prisma.user.findMany({ where: { name: { contains: mark } }, select: { id: true }, orderBy: { kind: "asc" } });
+  const made = await db.User.where((u) => contains(u.name, mark)).orderBy((u) => u.kind.asc()).select("id").all();
   const ids = made.map((u) => u.id);
-  await prisma.engagement.deleteMany({ where: { OR: [{ id: { in: [shop.id, bank.id] } }, { createdById: { in: ids } }, { title: { contains: mark } }] } });
-  await prisma.activityEvent.deleteMany({ where: { actorId: { in: ids } } });
-  await prisma.user.updateMany({ where: { ownerId: { in: ids } }, data: { ownerId: null } });
-  await prisma.user.deleteMany({ where: { id: { in: ids } } });
-  if (roleId) await prisma.role.delete({ where: { id: roleId } });
+  await db.Engagement.where((e) => or(e.id.in([shop.id, bank.id]), e.createdById.in(ids), contains(e.title, mark))).deleteAndCount();
+  await db.ActivityEvent.where((a) => a.actorId.in(ids)).deleteAndCount();
+  await db.User.where((u) => u.ownerId.in(ids)).updateAndCount({ ownerId: null });
+  await db.User.where((u) => u.id.in(ids)).deleteAndCount();
+  if (roleId) there(await db.Role.where({ id: roleId }).deleteFirst());
   roleId = "";
 });
 
 /** Somebody with only this, and their session. */
 async function someone(baseURL: string, playwright: Parameters<typeof apiAs>[0], permissions: string[]) {
-  const role = await prisma.role.create({ data: { key: `e2e-${mark}`, name: `Role ${mark}`, permissions } });
+  const role = await db.Role.create({ key: `e2e-${mark}`, name: `Role ${mark}`, permissions });
   roleId = role.id;
   const [name, email, password] = [`Tester ${mark}`, `tester-${mark}@e2e.example`, randomBytes(18).toString("base64url")];
   const { id } = (await (await admin.post("/api/users", { data: { email, password, name, roleId } })).json()) as { id: string };
@@ -59,7 +59,7 @@ async function someone(baseURL: string, playwright: Parameters<typeof apiAs>[0],
   return { id, name, email, password, api };
 }
 /** From ten minutes after signing in, a new key asks for the password. */
-const signedInAWhileAgo = (userId: string) => prisma.userSession.updateMany({ where: { userId }, data: { authenticatedAt: new Date(Date.now() - 11 * 60_000) } });
+const signedInAWhileAgo = (userId: string) => db.UserSession.where({ userId }).updateAndCount({ authenticatedAt: new Date(Date.now() - 11 * 60_000) });
 const me = async (api: APIRequestContext) => ((await (await api.get("/api/auth/me")).json()) as { user: { id: string } }).user.id;
 const secretIn = async (page: Page) => (await page.getByRole("dialog").locator("code").first().innerText()).trim();
 const codes = async (api: APIRequestContext) => ((await (await api.get("/api/v1/engagements")).json()) as { code: string }[]).map((e) => e.code).sort();
@@ -119,7 +119,7 @@ test("an agent whose key creates engagements, in one dialog", async ({ page }) =
   expect((await agent.post(`/api/v1/engagements/${made.engagementId}/notes`, { data: { body: "Hello" } })).status()).toBe(403);
   // The others stay closed to it, and somebody leads what it made.
   expect((await agent.get(`/api/v1/engagements/${bank.id}`)).status()).toBe(404);
-  expect(await prisma.engagementMember.findMany({ where: { engagementId: made.engagementId }, select: { role: true }, orderBy: { role: "asc" } })).toEqual([{ role: "agent" }, { role: "lead" }]);
+  expect(await db.EngagementMember.where({ engagementId: made.engagementId }).orderBy((e) => e.role.asc()).select("role").all()).toEqual([{ role: "agent" }, { role: "lead" }]);
 });
 
 test("all engagements is what the owner can write in, and new ones come along", async ({ page, baseURL, playwright }) => {
@@ -135,27 +135,27 @@ test("all engagements is what the owner can write in, and new ones come along", 
   await page.getByRole("button", { name: "Done" }).click();
 
   // On no team, and it opens them all the same. One that is created now is there at once.
-  const { id } = await prisma.user.findFirstOrThrow({ where: { name: NAME }, select: { id: true } });
-  expect(await prisma.engagementMember.count({ where: { userId: id } })).toBe(0);
+  const { id } = there(await db.User.where({ name: NAME }).select("id").first());
+  expect(await count(db.EngagementMember.where({ userId: id }))).toBe(0);
   expect(await ours(agent)).toEqual([shop.code, bank.code].sort());
-  const later = await prisma.engagement.create({ data: { code: `TKC-${mark}`, title: `Later ${mark}`, type: "api", status: "active", label: "internal" } });
+  const later = await db.Engagement.create({ code: `TKC-${mark}`, title: `Later ${mark}`, type: "api", status: "active", label: "internal" });
   expect(await codes(agent)).toContain(later.code);
   expect((await use(agent, "submit_finding", { engagementId: later.id, title: `Open redirect ${mark}`, description: "x" })).error).toBeUndefined();
-  expect(await prisma.engagementMember.findMany({ where: { userId: id }, select: { engagementId: true, role: true } })).toEqual([{ engagementId: later.id, role: "agent" }]);
+  expect(await db.EngagementMember.where({ userId: id }).select("engagementId", "role").all()).toEqual([{ engagementId: later.id, role: "agent" }]);
 
   // It has another owner now, who can write in one of them, and so it reaches that one.
   const tester = await someone(baseURL!, playwright, ["findings.write"]);
-  await prisma.engagementMember.create({ data: { engagementId: shop.id, userId: tester.id, role: "tester" } });
+  await db.EngagementMember.create({ engagementId: shop.id, userId: tester.id, role: "tester" });
   expect((await admin.patch(`/api/agents/${id}`, { data: { ownerId: tester.id } })).status()).toBe(200);
   expect(await codes(agent)).toEqual([shop.code]);
   // Without an active owner it reaches nothing at all.
-  await prisma.user.update({ where: { id: tester.id }, data: { isActive: false } });
+  there(await db.User.where({ id: tester.id }).updateFirst({ isActive: false }));
   expect((await agent.get("/api/v1/me")).status()).toBe(401);
 });
 
 test("another key is one press from its row, and stops when it is revoked", async ({ page }) => {
   const { id } = (await (await admin.post("/api/agents", { data: { name: NAME, ownerId: await me(admin) } })).json()) as { id: string };
-  await prisma.engagementMember.create({ data: { engagementId: shop.id, userId: id, role: "agent" } });
+  await db.EngagementMember.create({ engagementId: shop.id, userId: id, role: "agent" });
   await page.goto("/settings/agents");
   await page.getByRole("button", { name: `Add API key for ${NAME}` }).click();
   const dialog = page.getByRole("dialog", { name: `New API key for ${NAME}` });
@@ -188,7 +188,7 @@ test("a key of one's own acts as that person, and an administrator sees and revo
   const rule = (await (await admin.get("/api/agents/connections")).json()) as { everybody: boolean };
   await admin.patch("/api/agents/connections", { data: { everybody: true } });
   const tester = await someone(baseURL!, playwright, ["findings.write"]);
-  await prisma.engagementMember.create({ data: { engagementId: shop.id, userId: tester.id, role: "tester" } });
+  await db.EngagementMember.create({ engagementId: shop.id, userId: tester.id, role: "tester" });
   const theirs = await browser.newContext({ baseURL: baseURL!, storageState: await tester.api.storageState(), viewport: page.viewportSize() });
   try {
     const own = await theirs.newPage();
@@ -223,7 +223,7 @@ test("a key of one's own acts as that person, and an administrator sees and revo
     expect(await codes(key)).toEqual([shop.code]);
     const sent = await key.post(`/api/v1/engagements/${shop.id}/findings`, { data: { title: `Open redirect ${mark}`, severity: "low", description: "x" } });
     expect(sent.status(), await sent.text()).toBe(201);
-    expect(await prisma.finding.findFirst({ where: { engagementId: shop.id }, select: { createdById: true, state: true } })).toEqual({ createdById: tester.id, state: "draft" });
+    expect(await db.Finding.where({ engagementId: shop.id }).select("createdById", "state").first()).toEqual({ createdById: tester.id, state: "draft" });
     // It opens nothing but the REST API: no page's, no keys, and no AI agent signs in with it.
     for (const path of ["/api/account", "/api/account/keys", "/api/findings", "/api/agents", "/api/users", `/api/engagements/${shop.id}`]) expect((await key.get(path)).status(), path).toBe(401);
     for (const path of ["/api/account/keys", "/api/agents"]) expect((await key.post(path, { data: { name: "Another", ...tokenFor("x", "all") }, headers: { origin: baseURL! } })).status(), path).toBe(401);
@@ -249,7 +249,7 @@ test("a key of one's own acts as that person, and an administrator sees and revo
     await expect(row).toHaveCount(0);
     expect((await key.get("/api/v1/me")).status()).toBe(401);
     // Whose it was is in the audit log, made and revoked.
-    const log = await prisma.activityEvent.findMany({ where: { action: { in: ["issued_token", "revoked_token"] }, metadata: { path: ["name"], equals: `Import ${mark}` } }, orderBy: { createdAt: "asc" }, select: { action: true, actorId: true } });
+    const log = await db.ActivityEvent.where((a) => and(a.action.in(["issued_token", "revoked_token"]), holds(a.metadata, { name: `Import ${mark}` }))).orderBy((a) => a.createdAt.asc()).select("action", "actorId").all();
     expect(log).toEqual([{ action: "issued_token", actorId: tester.id }, { action: "revoked_token", actorId: await me(admin) }]);
   } finally {
     await theirs.close();
@@ -262,14 +262,14 @@ test("a new password ends the keys of one's own, and nobody has another's in han
   await admin.patch("/api/agents/connections", { data: { everybody: true } });
   try {
     const tester = await someone(baseURL!, playwright, ["findings.write"]);
-    await prisma.engagementMember.create({ data: { engagementId: shop.id, userId: tester.id, role: "tester" } });
+    await db.EngagementMember.create({ engagementId: shop.id, userId: tester.id, role: "tester" });
     const ask = (more: object) => tester.api.post("/api/account/keys", { data: { ...tokenFor(`Own ${mark}`, [shop.id]), rights: ["findings"], password: tester.password, ...more } });
     // A session from a while ago isn't enough, and nor is asking for more than they have.
     await signedInAWhileAgo(tester.id);
     expect((await ask({ password: "" })).ok()).toBe(false);
     for (const rights of [["imports"], ["engagements"], ["findings", "imports"]]) expect((await ask({ rights })).status(), rights.join()).toBe(403);
     expect((await ask({ engagementIds: [bank.id] })).status()).toBe(409);
-    expect(await prisma.apiToken.count({ where: { userId: tester.id } })).toBe(0);
+    expect(await count(db.ApiToken.where({ userId: tester.id }))).toBe(0);
 
     const { id, secret } = (await (await ask({})).json()) as { id: string; secret: string };
     const key = await withKey(secret);
@@ -303,7 +303,7 @@ test("nobody gives a key more than they have, or has it create engagements for s
   // All that somebody else can write in is theirs to give away.
   await refused(403, { all: true, engagementIds: [] }, "can give this agent access to all their engagements");
   // Refused means that no agent was made either.
-  expect(await prisma.user.count({ where: { name: `${NAME} x` } })).toBe(0);
+  expect(await count(db.User.where({ name: `${NAME} x` }))).toBe(0);
 
   // The administrator's agent creates engagements in their name. The keeper can't point it at anybody else.
   const { id, token } = (await (await admin.post("/api/agents", { data: { name: NAME, ownerId: boss, token: { ...tokenFor("t", []), rights: ["engagements"] } } })).json()) as { id: string; token: { secret: string } };

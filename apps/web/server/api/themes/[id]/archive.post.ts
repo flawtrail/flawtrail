@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { there } from "@flawtrail/db";
 
 const body = z.object({ archived: z.boolean() });
 
@@ -9,7 +10,7 @@ export default defineEventHandler(async (event) => {
   const t = await getTheme(param(event));
   const { archived } = await readValid(event, body);
   if (archived && t.isDefault) throw createError({ statusCode: 409, statusMessage: "Choose another default theme first." });
-  await prisma.theme.update({ where: { id: t.id }, data: { archived } });
+  there(await db.Theme.where({ id: t.id }).updateFirst({ archived }));
   await recordActivity(event, { actor: user.id, action: archived ? "deleted_theme" : "updated_theme", entityType: "theme", entityId: t.id, metadata: { name: t.name, archived } });
   return themeSummary(t.id, user);
 });

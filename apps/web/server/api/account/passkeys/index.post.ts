@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { Prisma } from "@flawtrail/db";
+import { count, isTaken } from "@flawtrail/db";
 
 const body = z.object({ name: z.string().trim().max(60).default(""), response: registrationResponse });
 
@@ -16,10 +16,10 @@ export default defineEventHandler(async (event) => {
 
   const name = b.name || describeAgent(userAgent(event));
   const { id } = await withPasskeysLocked(me.id, async (tx) => {
-    if ((await tx.passkey.count({ where: { userId: me.id } })) >= PASSKEYS_MAX) throw sayError(409, "passkeys.tooMany", { max: PASSKEYS_MAX });
-    return tx.passkey.create({ data: { ...passkey, userId: me.id, name }, select: { id: true } });
+    if ((await count(tx.Passkey.where({ userId: me.id }))) >= PASSKEYS_MAX) throw sayError(409, "passkeys.tooMany", { max: PASSKEYS_MAX });
+    return tx.Passkey.select("id").create({ ...passkey, counter: BigInt(passkey.counter), userId: me.id, name });
   }).catch((e) => {
-    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") throw sayError(409, "passkeys.addedAlready");
+    if (isTaken(e)) throw sayError(409, "passkeys.addedAlready");
     throw e;
   });
   await recordActivity(event, { actor: me.id, action: "added_passkey", entityType: "passkey", entityId: id, metadata: { name, synced: passkey.synced } });

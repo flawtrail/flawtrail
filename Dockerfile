@@ -54,12 +54,10 @@ RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     pnpm install --frozen-lockfile --ignore-scripts \
       --filter "@flawtrail/web..." --filter "@flawtrail/worker..." --filter "@flawtrail/db..." --filter "@flawtrail/plugins..." --filter flawtrail
 
-# ── Build: Prisma client and the Nuxt server bundle ──
+# ── Build: what Prisma makes of the schema, and the Nuxt server bundle ──
 FROM deps AS build
 COPY . .
 RUN echo "nodeLinker: hoisted" >> pnpm-workspace.yaml
-# prisma generate reads no database, but its config wants a URL.
-ENV DATABASE_URL=postgresql://build:build@localhost:5432/build
 RUN pnpm --filter @flawtrail/db generate \
  && pnpm --filter @flawtrail/plugins build \
  && pnpm --filter @flawtrail/web exec nuxt prepare \
@@ -106,29 +104,15 @@ USER node
 CMD ["node", "dist/main.mjs"]
 
 # ── tools: gets the database ready before every start, and the commands an
-# administrator needs (scripts/tools.mjs). Only Prisma, which runs the
-# migrations, comes with packages of its own ──
-FROM packages AS tools-deps
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
-COPY packages/core/package.json packages/core/
-COPY packages/design/package.json packages/design/
-COPY packages/db/package.json packages/db/
-COPY packages/i18n/package.json packages/i18n/
-COPY packages/telemetry/package.json packages/telemetry/
-RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
-    pnpm install --frozen-lockfile --prod --ignore-scripts --filter @flawtrail/db \
- && pnpm --filter @flawtrail/db rebuild @prisma/engines
-
+# administrator needs (scripts/tools.mjs), bundled like the worker ──
 FROM runtime AS tools
 ENV UPLOADS_DIR=/data/uploads
 ENV COMMAND_PREFIX="docker compose run --rm tools"
 RUN mkdir -p /data/uploads && chown node:node /data/uploads
 WORKDIR /app
-COPY --from=tools-deps /app ./
 COPY .env.example ./
 COPY scripts/setup-env.mjs scripts/tools.mjs scripts/
-COPY packages/db/prisma packages/db/prisma
-COPY packages/db/prisma.config.ts packages/db/
+COPY packages/db/prisma/migrations packages/db/prisma/migrations
 COPY --from=bundle /bundle/THIRD-PARTY-LICENSES.txt ./
 COPY --from=bundle /bundle/packages/db packages/db
 COPY locales locales

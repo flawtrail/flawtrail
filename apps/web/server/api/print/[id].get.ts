@@ -14,7 +14,7 @@ export default defineEventHandler(async (event) => {
   const q = queryValid(event, query);
   const viaToken = verifyToken(q.pt ?? null) === printSubject(id, { version: q.v, drafts: q.drafts === "1", letter: !!q.letter });
   if (q.letter) {
-    const letter = viaToken ? await loadLetter(prisma, id) : (await requireLetter(event, id)).letter;
+    const letter = viaToken ? await loadLetter(db, id) : (await requireLetter(event, id)).letter;
     if (!letter) notFound("That engagement");
     const { tokens } = await themeTokensFor(letter.theme);
     // Nothing of the report comes along, so that it can't end up in the letter.
@@ -26,12 +26,12 @@ export default defineEventHandler(async (event) => {
   }
   const [lib, versions] = await Promise.all([renderingLibrary(), reportVersions(id)]);
   if (q.v) {
-    const v = await prisma.reportVersion.findUnique({ where: { engagementId_number: { engagementId: id, number: q.v } }, include: { themeVersion: true } });
+    const v = await db.ReportVersion.where({ engagementId: id, number: q.v }).include("themeVersion").first();
     if (!v) notFound("That version");
     const tokens = v.themeVersion ? parseThemeTokens(v.themeVersion.tokens) : (await themeTokensFor({ themeId: null, themeVersionId: null })).tokens;
     return { content: v.content as unknown as DocNode, meta: v.meta, data: v.data, tokens, ...lib, components: pinComponents(lib.components, v.components as unknown as LibraryComponent[]), versions: versions.filter((x) => x.number <= v.number), pictures: await pictureSizes(v.data as unknown as ReportData) };
   }
   const r = await liveReport(id, { drafts: q.drafts === "1" });
   // Whoever proofreads a draft sees what is still to be written.
-  return { content: r.content, meta: r.meta, data: r.data, tokens: r.tokens, ...lib, versions, todoWords: await todoWordsNow(prisma) };
+  return { content: r.content, meta: r.meta, data: r.data, tokens: r.tokens, ...lib, versions, todoWords: await todoWordsNow(db) };
 });

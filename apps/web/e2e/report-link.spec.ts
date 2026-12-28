@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import type { APIRequestContext, Browser, Page } from "@playwright/test";
-import { prisma } from "@flawtrail/db";
+import { db, closeDb, there, contains } from "@flawtrail/db";
 import { expect, expectNoHorizontalOverflow, hydrated, test } from "./fixtures";
 import { apiAs, engagementIds } from "./helpers";
 
@@ -19,14 +19,14 @@ const turn = async (reportLinks: boolean) => expect((await admin.patch("/api/set
 test.beforeAll(async ({ playwright }) => {
   admin = await apiAs(playwright, test.info().project.use.baseURL!, "admin");
   id = (await engagementIds(admin))[CODE]!;
-  const { reportLinks, reportLinkDays } = await prisma.orgSettings.findFirstOrThrow();
+  const { reportLinks, reportLinkDays } = there(await db.OrgSettings.first());
   was = { reportLinks, reportLinkDays };
 });
 test.afterAll(async () => {
-  await prisma.reportLink.deleteMany({ where: { recipient: WHO } });
+  await db.ReportLink.where({ recipient: WHO }).deleteAndCount();
   await admin.patch("/api/settings", { data: was });
   await admin.dispose();
-  await prisma.$disconnect();
+  await closeDb();
 });
 /** The list of versions, which may be open since the last time. */
 async function versions(page: Page) {
@@ -107,7 +107,7 @@ test("somebody without an account gets that one PDF, until the link is ended", a
   await expect(outside.getByRole("heading", { name: "This link doesn't work" })).toBeVisible();
   await expect(outside.getByRole("textbox")).toHaveCount(0);
   await outside.context().close();
-  const said = await prisma.activityEvent.findMany({ where: { engagementId: id, action: { contains: "report_link" } }, orderBy: { createdAt: "desc" }, take: 4, select: { action: true } });
+  const said = await db.ActivityEvent.where({ engagementId: id }).where((e) => contains(e.action, "report_link")).orderBy((e) => e.createdAt.desc()).limit(4).select("action").all();
   expect(said.map((e) => e.action).reverse()).toEqual(["made_report_link", "report_link_refused", "opened_report_link", "ended_report_link"]);
 });
 

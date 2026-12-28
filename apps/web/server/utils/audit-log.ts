@@ -1,5 +1,5 @@
 import { ACTIVITY, ACTIVITY_GROUPS, ACTIVITY_ACTIONS, findingRef, isActivityAction } from "@flawtrail/core";
-import type { Prisma } from "@flawtrail/db";
+import { allOf, always, and, type CollectionRowOf, or, type Where } from "@flawtrail/db";
 import { z } from "zod";
 
 // The audit log (ActivityEvent) for people with audit.view: filters, cursor
@@ -40,38 +40,40 @@ export function decodeCursor(c: string): { t: Date; id: string } {
   return { t: d, id };
 }
 
-export function auditWhere(q: AuditQuery): Prisma.ActivityEventWhereInput {
-  const and: Prisma.ActivityEventWhereInput[] = [];
+export function auditWhere(q: AuditQuery): Where<"ActivityEvent"> {
+  const rules: Where<"ActivityEvent">[] = [];
   const actions = new Set<string>();
   if (q.action) for (const a of q.action.split(",").map((s) => s.trim())) if (isActivityAction(a)) actions.add(a);
   if (q.group) {
     if (!(q.group in ACTIVITY_GROUPS)) throw createError({ statusCode: 400, statusMessage: "Unknown activity group." });
     const inGroup = ACTIVITY_ACTIONS.filter((a) => ACTIVITY[a].group === q.group);
-    and.push({ action: { in: inGroup } });
+    rules.push((a) => a.action.in(inGroup));
   }
-  if (q.action) and.push({ action: { in: [...actions] } });
-  if (q.actor) and.push({ actorId: q.actor });
-  if (q.engagement) and.push({ engagementId: q.engagement });
-  if (q.finding) and.push({ findingId: q.finding });
-  if (q.system) and.push({ systemId: q.system });
+  if (q.action) rules.push((a) => a.action.in([...actions]));
+  if (q.actor) rules.push((a) => a.actorId.eq(q.actor!));
+  if (q.engagement) rules.push((a) => a.engagementId.eq(q.engagement!));
+  if (q.finding) rules.push((a) => a.findingId.eq(q.finding!));
+  if (q.system) rules.push((a) => a.systemId.eq(q.system!));
   const from = date(q.from, false);
   const to = date(q.to, true);
-  if (from || to) and.push({ createdAt: { ...(from ? { gte: from } : {}), ...(to ? { lte: to } : {}) } });
+  if (from) rules.push((a) => a.createdAt.gte(from));
+  if (to) rules.push((a) => a.createdAt.lte(to));
   if (q.cursor) {
     const c = decodeCursor(q.cursor);
-    and.push({ OR: [{ createdAt: { lt: c.t } }, { createdAt: c.t, id: { lt: c.id } }] });
+    rules.push((a) => or(a.createdAt.lt(c.t), and(a.createdAt.eq(c.t), a.id.lt(c.id))));
   }
-  return { AND: and };
+  return allOf(...rules);
 }
 
-export const auditInclude = {
-  actor: { select: { id: true, name: true, kind: true } },
-  engagement: { select: { id: true, code: true, title: true } },
-  finding: { select: { id: true, number: true, title: true, engagement: { select: { code: true } } } },
-  system: { select: { id: true, key: true, name: true } },
-} satisfies Prisma.ActivityEventInclude;
+export const auditInclude = db.ActivityEvent.fragment((a) =>
+  a
+    .include("actor", (u) => u.select("id", "name", "kind"))
+    .include("engagement", (e) => e.select("id", "code", "title"))
+    .include("finding", (f) => f.select("id", "number", "title").include("engagement", (e) => always(e.select("code"))))
+    .include("system", (s) => s.select("id", "key", "name")),
+);
 
-type AuditRow = Prisma.ActivityEventGetPayload<{ include: typeof auditInclude }>;
+type AuditRow = CollectionRowOf<ReturnType<typeof auditInclude>>;
 
 export interface UsedToken {
   id: string;
@@ -85,10 +87,9 @@ export interface UsedToken {
 export async function tokensFor(rows: { tokenId: string | null }[]): Promise<Map<string, UsedToken>> {
   const ids = [...new Set(rows.map((r) => r.tokenId).filter((x): x is string => !!x))];
   if (!ids.length) return new Map();
-  const where = { id: { in: ids } };
   const [tokens, apps] = await Promise.all([
-    prisma.apiToken.findMany({ where, select: { id: true, name: true, prefix: true } }),
-    prisma.agentConnection.findMany({ where, select: { id: true, clientName: true } }),
+    db.ApiToken.where((t) => t.id.in(ids)).select("id", "name", "prefix").all(),
+    db.AgentConnection.where((c) => c.id.in(ids)).select("id", "clientName").all(),
   ]);
   return new Map([...tokens.map((t) => ({ ...t, app: false })), ...apps.map((c) => ({ id: c.id, name: c.clientName, prefix: "", app: true }))].map((t) => [t.id, t]));
 }

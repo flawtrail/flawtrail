@@ -6,12 +6,11 @@ const MAX_ROWS = 50_000;
 export default defineEventHandler(async (event) => {
   const user = await requirePermission(event, "audit.view");
   const q = queryValid(event, auditQuery);
-  const rows = await prisma.activityEvent.findMany({
-    where: auditWhere({ ...q, cursor: undefined }),
-    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-    take: MAX_ROWS,
-    include: auditInclude,
-  });
+  const rows = await db.ActivityEvent.where(auditWhere({ ...q, cursor: undefined }))
+    .orderBy([(a) => a.createdAt.desc(), (a) => a.id.desc()])
+    .limit(MAX_ROWS)
+    .with(auditInclude)
+    .all();
   const tokens = await tokensFor(rows);
   const csv = toCsv(
     ["Time (UTC)", "Actor", "Actor kind", "API key", "Action", "Entity type", "Entity id", "Engagement", "Finding", "System", "IP", "Device", "HTTP method", "Details"],

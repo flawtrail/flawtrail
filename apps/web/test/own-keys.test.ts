@@ -2,7 +2,7 @@ import { readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TokenRight } from "@flawtrail/core";
-import type { PrismaClient } from "@flawtrail/db";
+import { closeDb, count, each, everything, sql, there } from "@flawtrail/db";
 import type { H3Event } from "h3";
 import { testDatabase } from "../../worker/test/database";
 
@@ -44,43 +44,40 @@ const event = (secret?: string) => ({ headers: secret ? { authorization: `Bearer
 const ALL: TokenRight[] = ["findings", "report", "log", "imports", "engagements"];
 
 describe.skipIf(!hasDb)("an API key of a person", () => {
-  let prisma: PrismaClient;
   let shop: string;
   let bank: string;
 
-  const person = async (id: string) => accountOf(await prisma.user.findUniqueOrThrow({ where: { id }, select: ACCOUNT }));
+  const person = async (id: string) => accountOf(there(await db.User.where({ id }).with(ACCOUNT).first()));
   const wants = (more: object = {}) => newOwnKeySchema.parse({ name: "Import", rights: ["findings"], all: true, ...more });
   /** Makes one, as the endpoint does. */
   const make = async (who: string, more: object = {}) => {
     const [me, b] = [await person(who), wants(more)];
     await checkOwnKey(me, b);
-    const { row, secret } = await prisma.$transaction((tx) => issueToken(tx, me, me.id, b));
+    const { row, secret } = await db.transaction((tx) => issueToken(tx, me, me.id, b));
     return { id: row.id, secret, row, call: (need: "read" | TokenRight = "read") => requireApiToken(event(secret), need) };
   };
   const opens = async (key: { call: () => Promise<Awaited<ReturnType<typeof requireApiToken>>> }) => (await listEngagementsFor(await key.call(), true)).map((e) => e.code).sort();
   const refused = (statusCode: number, part = "") => ({ statusCode, message: expect.stringContaining(part) });
-  const everybody = (connectApps: boolean) => prisma.orgSettings.upsert({ where: { id: "org" }, create: { id: "org", connectApps }, update: { connectApps } });
+  const everybody = (connectApps: boolean) => db.OrgSettings.upsert({ create: { id: "org", connectApps }, update: { connectApps }, conflictOn: ["id"] });
 
   beforeAll(async () => {
-    prisma = (await import("@flawtrail/db")).getPrisma();
-    vi.stubGlobal("prisma", prisma);
   });
   beforeEach(async () => {
     recorded.length = 0;
-    await prisma.$executeRaw`TRUNCATE "User", "Role", "Engagement", "Finding", "Customer", "OrgSettings", "Counter", "InboxItem", "ActivityEvent" CASCADE`;
-    const role = (id: string, permissions: string[]) => prisma.role.create({ data: { id, key: id, name: id, permissions } });
+    await db.run(sql`TRUNCATE "User", "Role", "Engagement", "Finding", "Customer", "OrgSettings", "Counter", "InboxItem", "ActivityEvent" CASCADE`);
+    const role = (id: string, permissions: string[]) => db.Role.create({ id, key: id, name: id, permissions });
     await role("lead", ["findings.write", "findings.review", "engagements.manage", "engagements.view_all", "imports.run", "agents.manage", "users.manage", "settings.manage"]);
     await role("tester", ["findings.write"]);
     await role("viewer", ["engagements.view_all"]);
-    const user = (id: string, roleId: string) => prisma.user.create({ data: { id, email: `${id}@fjord.example`, name: id[0]!.toUpperCase() + id.slice(1), roleId } });
+    const user = (id: string, roleId: string) => db.User.create({ id, email: `${id}@fjord.example`, name: id[0]!.toUpperCase() + id.slice(1), roleId });
     for (const [id, roleId] of [["aisha", "lead"], ["jonas", "tester"], ["vera", "viewer"]] as const) await user(id, roleId);
     await everybody(true);
-    const engagement = (code: string, members: { userId: string; role: string }[], more: object = {}) => prisma.engagement.create({ data: { code, title: `Test ${code}`, type: "web_app", status: "active", label: "internal", createdById: "aisha", members: { create: members }, ...more } });
+    const engagement = (code: string, members: { userId: string; role: string }[], more: object = {}) => db.Engagement.create({ code, title: `Test ${code}`, type: "web_app", status: "active", label: "internal", createdById: "aisha", members: each(members), ...more });
     shop = (await engagement("PT-26-001", [{ userId: "aisha", role: "lead" }, { userId: "jonas", role: "tester" }])).id;
     bank = (await engagement("PT-26-002", [{ userId: "aisha", role: "lead" }])).id;
   });
   afterAll(async () => {
-    await prisma?.$disconnect();
+    await closeDb();
   });
 
   describe("who can have one", () => {
@@ -98,9 +95,9 @@ describe.skipIf(!hasDb)("an API key of a person", () => {
 
     it("isn't somebody who only reads, or somebody at a customer", async () => {
       await expect(make("vera")).rejects.toMatchObject(refused(403));
-      const nord = await prisma.customer.create({ data: { key: "NORD", name: "Nord Bank" } });
+      const nord = await db.Customer.create({ key: "NORD", name: "Nord Bank" });
       const key = await make("jonas");
-      await prisma.user.update({ where: { id: "jonas" }, data: { customerId: nord.id } });
+      there(await db.User.where({ id: "jonas" }).updateFirst({ customerId: nord.id }));
       await expect(key.call()).rejects.toMatchObject(refused(401));
       await expect(make("jonas")).rejects.toMatchObject(refused(403));
     });
@@ -112,10 +109,10 @@ describe.skipIf(!hasDb)("an API key of a person", () => {
       for (const right of ["imports", "engagements"] as const) await expect(make("jonas", { rights: [right] }), right).rejects.toMatchObject(refused(403, "can't do more than you can"));
       // Nor for an engagement they can't write in, one they only watch, or one that isn't there.
       await expect(make("jonas", { rights: ["findings"], all: false, engagementIds: [shop, bank] })).rejects.toMatchObject(refused(409));
-      await prisma.engagementMember.create({ data: { engagementId: bank, userId: "jonas", role: "observer" } });
+      await db.EngagementMember.create({ engagementId: bank, userId: "jonas", role: "observer" });
       for (const id of [bank, "made-up"]) await expect(make("jonas", { rights: ["findings"], all: false, engagementIds: [id] })).rejects.toMatchObject(refused(409));
       await expect(make("jonas", { rights: ["findings"], all: false })).rejects.toMatchObject(refused(400));
-      expect(await prisma.apiToken.count()).toBe(0);
+      expect(await count(db.ApiToken)).toBe(0);
     });
 
     it("loses what their role loses, at the next request", async () => {
@@ -123,11 +120,11 @@ describe.skipIf(!hasDb)("an API key of a person", () => {
       const scan = agentImportSchema.parse({ fileName: "scan.jsonl", content: '{"template-id":"x","info":{"name":"X","severity":"low"},"host":"https://shop.example","matched-at":"https://shop.example"}' });
       const portal = agentNewEngagementSchema.parse({ title: "Customer portal", type: "web_app" });
       await agentImport(await key.call("imports"), shop, scan);
-      const role = (permissions: string[]) => prisma.role.update({ where: { id: "lead" }, data: { permissions } });
+      const role = (permissions: string[]) => db.Role.where({ id: "lead" }).updateFirst({ permissions }).then(there);
       await role(["findings.write", "engagements.view_all", "agents.manage"]);
       await expect(agentImport(await key.call(), shop, scan)).rejects.toMatchObject({ statusCode: 403 });
       await expect(key.call("engagements").then((c) => agentCreateEngagement(c, portal))).rejects.toMatchObject({ statusCode: 403 });
-      expect(await prisma.engagement.count()).toBe(2);
+      expect(await count(db.Engagement)).toBe(2);
       // Without writing findings there is no name to write them in, so nothing is left of it, reading included.
       await role(["engagements.view_all", "agents.manage"]);
       await expect(key.call()).rejects.toMatchObject(refused(401, "doesn't work now"));
@@ -135,27 +132,27 @@ describe.skipIf(!hasDb)("an API key of a person", () => {
 
     it("dies with their account, and ends for good when they are signed out everywhere", async () => {
       const [key, over] = [await make("jonas", { rights: ["findings"] }), await make("jonas", { rights: [], expiresInDays: 1 })];
-      await prisma.user.update({ where: { id: "jonas" }, data: { isActive: false } });
+      there(await db.User.where({ id: "jonas" }).updateFirst({ isActive: false }));
       await expect(key.call()).rejects.toMatchObject(refused(401));
-      await prisma.user.update({ where: { id: "jonas" }, data: { isActive: true } });
-      await prisma.apiToken.update({ where: { id: over.id }, data: { expiresAt: new Date(Date.now() - 1000) } });
+      there(await db.User.where({ id: "jonas" }).updateFirst({ isActive: true }));
+      there(await db.ApiToken.where({ id: over.id }).updateFirst({ expiresAt: new Date(Date.now() - 1000) }));
       await expect(over.call()).rejects.toMatchObject(refused(401, "unknown, revoked or expired"));
       const other = await make("aisha");
       expect(await endConnectionsOf("jonas", "person")).toEqual({ apps: 0, keys: 1 });
       await expect(key.call()).rejects.toMatchObject(refused(401, "unknown, revoked or expired"));
       await expect(other.call()).resolves.toMatchObject({ id: "aisha" });
-      await prisma.user.delete({ where: { id: "jonas" } }).catch(() => {});
-      expect(await prisma.apiToken.count({ where: { userId: "jonas", revokedAt: null } })).toBe(0);
+      await db.User.where({ id: "jonas" }).deleteFirst().then(there).catch(() => {});
+      expect(await count(db.ApiToken.where({ userId: "jonas", revokedAt: null }))).toBe(0);
     });
 
     it("has none of what they may do in the app", async () => {
       const caller = await (await make("aisha", { rights: ALL })).call();
       expect(caller).toMatchObject({ kind: "agent", permissions: ["agent.submit", "imports.run"], actsFor: { via: "own", direct: true } });
       // They lead both and manage everything. The key plans, reviews and delivers nothing.
-      expect(await prisma.engagement.count({ where: access.planScope(caller) })).toBe(0);
-      const e = await prisma.engagement.findUniqueOrThrow({ where: { id: shop } });
-      expect(await access.engagementAccessFor(prisma, caller, e)).toMatchObject({ role: "agent", canManage: false });
-      expect(await access.engagementAccessFor(prisma, await person("aisha"), e)).toMatchObject({ role: "lead", canManage: true });
+      expect(await count(db.Engagement.where(access.planScope(caller)))).toBe(0);
+      const e = there(await db.Engagement.first({ id: shop }));
+      expect(await access.engagementAccessFor(db, caller, e)).toMatchObject({ role: "agent", canManage: false });
+      expect(await access.engagementAccessFor(db, await person("aisha"), e)).toMatchObject({ role: "lead", canManage: true });
     });
   });
 
@@ -163,9 +160,9 @@ describe.skipIf(!hasDb)("an API key of a person", () => {
     it("all engagements is all they can write in, as that is now", async () => {
       const key = await make("jonas", { rights: ["findings"] });
       expect(await opens(key)).toEqual(["PT-26-001"]);
-      await prisma.engagementMember.create({ data: { engagementId: bank, userId: "jonas", role: "tester" } });
+      await db.EngagementMember.create({ engagementId: bank, userId: "jonas", role: "tester" });
       expect(await opens(key)).toEqual(["PT-26-001", "PT-26-002"]);
-      await prisma.engagementMember.deleteMany({ where: { userId: "jonas" } });
+      await db.EngagementMember.where({ userId: "jonas" }).deleteAndCount();
       expect(await opens(key)).toEqual([]);
       await expect(engagementBrief(await key.call(), shop)).rejects.toMatchObject({ statusCode: 404 });
     });
@@ -173,42 +170,42 @@ describe.skipIf(!hasDb)("an API key of a person", () => {
     it("selected ones stay the only ones, and only while they can write there", async () => {
       const key = await make("aisha", { all: false, engagementIds: [shop] });
       expect(await opens(key)).toEqual(["PT-26-001"]);
-      const f = await prisma.finding.create({ data: { engagementId: bank, title: "Orders of others", severity: "high", state: "draft", createdById: "aisha" } });
+      const f = await db.Finding.create({ engagementId: bank, title: "Orders of others", severity: "high", state: "draft", createdById: "aisha" });
       const caller = await key.call();
       // Their own finding, in an engagement that wasn't chosen.
       for (const act of [() => agentReadFinding(caller, f.id), () => addComment(caller, f.id, agentCommentSchema.parse({ text: "Hi" })), () => submitFinding(caller, bank, agentFindingSchema.parse({ title: "X" }))]) await expect(act()).rejects.toMatchObject({ statusCode: 404 });
-      await prisma.engagement.update({ where: { id: shop }, data: { lock: "locked" } });
+      there(await db.Engagement.where({ id: shop }).updateFirst({ lock: "locked" }));
       await expect(submitFinding(await key.call(), shop, agentFindingSchema.parse({ title: "X" }))).rejects.toMatchObject({ statusCode: expect.any(Number) });
     });
 
     it("doesn't open released findings of a system they own, when that engagement isn't theirs to write in", async () => {
-      const system = await prisma.system.create({ data: { key: "PORTAL", name: "Portal", owners: { create: { userId: "jonas" } } } });
-      const f = await prisma.finding.create({ data: { engagementId: bank, title: "Orders of others", severity: "high", state: "open", number: 1, releasedAt: new Date(), systemId: system.id, createdById: "aisha" } });
-      expect(await access.findingAccessFor(prisma, await person("jonas"), f)).not.toBeNull();
+      const system = await db.System.create({ key: "PORTAL", name: "Portal", owners: (s) => s.create({ userId: "jonas" }) });
+      const f = await db.Finding.create({ engagementId: bank, title: "Orders of others", severity: "high", state: "open", number: 1, releasedAt: new Date(), systemId: system.id, createdById: "aisha" });
+      expect(await access.findingAccessFor(db, await person("jonas"), f)).not.toBeNull();
       const caller = await (await make("jonas", { rights: ["findings"] })).call();
-      expect(await access.findingAccessFor(prisma, caller, f)).toBeNull();
+      expect(await access.findingAccessFor(db, caller, f)).toBeNull();
       await expect(agentReadFinding(caller, f.id)).rejects.toMatchObject({ statusCode: 404 });
     });
 
     it("leaves out what is kept away from AI, unless they picked it", async () => {
-      await prisma.engagement.update({ where: { id: bank }, data: { aiExcluded: true } });
+      there(await db.Engagement.where({ id: bank }).updateFirst({ aiExcluded: true }));
       const [all, picked] = [await make("aisha"), await make("aisha", { all: false, engagementIds: [bank] })];
       expect([await opens(all), await opens(picked)]).toEqual([["PT-26-001"], ["PT-26-002"]]);
     });
 
     it("stays outside the walls between customers", async () => {
-      const [nord, vest] = [await prisma.customer.create({ data: { key: "NORD", name: "Nord Bank" } }), await prisma.customer.create({ data: { key: "VEST", name: "Vest Energi" } })];
-      await prisma.engagement.update({ where: { id: bank }, data: { customerId: nord.id } });
-      await prisma.engagement.update({ where: { id: shop }, data: { customerId: vest.id } });
+      const [nord, vest] = [await db.Customer.create({ key: "NORD", name: "Nord Bank" }), await db.Customer.create({ key: "VEST", name: "Vest Energi" })];
+      there(await db.Engagement.where({ id: bank }).updateFirst({ customerId: nord.id }));
+      there(await db.Engagement.where({ id: shop }).updateFirst({ customerId: vest.id }));
       const [all, picked] = [await make("aisha"), await make("aisha", { all: false, engagementIds: [bank] })];
-      await prisma.user.update({ where: { id: "aisha" }, data: { someCustomers: true, worksFor: { create: { customerId: vest.id } } } });
+      there(await db.User.where({ id: "aisha" }).updateFirst({ someCustomers: true, worksFor: (c) => c.create({ customerId: vest.id }) }));
       expect([await opens(all), await opens(picked)]).toEqual([["PT-26-001"], []]);
     });
 
     it("opens what it made itself, and no other key does", async () => {
       const [key, other] = [await make("aisha", { rights: ALL, all: false, engagementIds: [shop] }), await make("aisha", { rights: ALL, all: false, engagementIds: [shop] })];
       const made = await agentCreateEngagement(await key.call(), agentNewEngagementSchema.parse({ title: "Customer portal", type: "web_app" }));
-      expect(await prisma.engagement.findUnique({ where: { id: made.engagementId }, include: { members: true } })).toMatchObject({ createdById: "aisha", members: [{ userId: "aisha", role: "lead" }] });
+      expect(await db.Engagement.where({ id: made.engagementId }).include("members").first()).toMatchObject({ createdById: "aisha", members: [{ userId: "aisha", role: "lead" }] });
       expect([await opens(key), await opens(other)]).toEqual([["PT-26-001", made.code].sort(), ["PT-26-001"]]);
     });
   });
@@ -229,20 +226,20 @@ describe.skipIf(!hasDb)("an API key of a person", () => {
   it("writes in their name: a draft of theirs, without triage, and only what it was allowed", async () => {
     const key = await make("jonas", { rights: ["findings"] });
     const { findingId } = await submitFinding(await key.call("findings"), shop, agentFindingSchema.parse({ title: "Open redirect" }));
-    expect(await prisma.finding.findUnique({ where: { id: findingId } })).toMatchObject({ createdById: "jonas", state: "draft" });
+    expect(await db.Finding.first({ id: findingId })).toMatchObject({ createdById: "jonas", state: "draft" });
     await expect(agentLogActivity(await key.call(), shop, agentLogSchema.parse({ entries: [{ startedAt: "2026-12-04T13:05:10Z", tool: "nmap" }] }))).rejects.toMatchObject({ statusCode: 403 });
     const reads = await make("jonas", { rights: [] });
     await expect(submitFinding(await reads.call(), shop, agentFindingSchema.parse({ title: "X" }))).rejects.toMatchObject(refused(403, "is read-only"));
     await expect(reads.call("findings")).rejects.toMatchObject({ statusCode: 403 });
     // The engagement still has the team it had.
-    expect(await prisma.engagementMember.count({ where: { engagementId: shop } })).toBe(2);
+    expect(await count(db.EngagementMember.where({ engagementId: shop }))).toBe(2);
   });
 
   it("lists only the reports that came in with it", async () => {
     const [one, two] = [await make("jonas", { rights: ["findings"] }), await make("jonas", { rights: ["findings"] })];
     const caller = await one.call();
     const { audit, reportId } = await reportToInbox(caller, agentReportSchema.parse({ title: "Open Redis" }));
-    await prisma.activityEvent.create({ data: { actorId: "jonas", action: audit!.action, entityType: "inbox", entityId: reportId, tokenId: one.id } });
+    await db.ActivityEvent.create({ actorId: "jonas", action: audit!.action, entityType: "inbox", entityId: reportId, tokenId: one.id });
     expect((await listReportsOf(caller)).map((r) => r.id)).toEqual([reportId]);
     expect(await listReportsOf(await two.call())).toEqual([]);
   });
@@ -250,12 +247,12 @@ describe.skipIf(!hasDb)("an API key of a person", () => {
   describe("is kept and shown", () => {
     it("without its secret, and says what it reaches as far as the reader may know", async () => {
       const { secret, row } = await make("aisha", { all: false, engagementIds: [shop, bank], expiresInDays: 30 });
-      expect(JSON.stringify([row, await prisma.apiToken.findMany()])).not.toContain(secret);
-      const list = async (who: string) => listOwnKeys({}, await person(who));
+      expect(JSON.stringify([row, await db.ApiToken.all()])).not.toContain(secret);
+      const list = async (who: string) => listOwnKeys(everything, await person(who));
       expect(JSON.stringify(await list("aisha"))).not.toMatch(new RegExp(`${secret}|${row.tokenHash}`));
       expect(await list("aisha")).toMatchObject([{ person: { name: "Aisha" }, reach: "some", works: true, beyond: 0, engagements: [{ code: "PT-26-001" }, { code: "PT-26-002" }] }]);
       expect(await list("jonas")).toMatchObject([{ beyond: 1, engagements: [{ code: "PT-26-001" }] }]);
-      await prisma.user.update({ where: { id: "aisha" }, data: { isActive: false } });
+      there(await db.User.where({ id: "aisha" }).updateFirst({ isActive: false }));
       expect(await list("jonas")).toMatchObject([{ works: false, engagements: [], beyond: 0 }]);
     });
 

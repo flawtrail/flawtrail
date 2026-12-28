@@ -1,13 +1,18 @@
-// Prisma 7 CLI configuration. The CLI no longer reads .env by itself, so
-// load the workspace root .env explicitly.
+// For the command line tool of Prisma, which only developers use: it doesn't read .env by itself.
 import { config } from "dotenv";
 import { fileURLToPath } from "node:url";
-import { defineConfig } from "prisma/config";
+import { defineConfig } from "@prisma/orm-postgres/config";
+import { idsInSchema } from "./src/ids";
+import { definePrismaConfig } from "prisma/config";
 
 config({ path: fileURLToPath(new URL("../../.env", import.meta.url)), quiet: true });
 
-export default defineConfig({
-  schema: "prisma/schema.prisma",
-  // Empty right after cloning. Making the client, which "pnpm install" does, needs no database.
-  datasource: { url: process.env.DATABASE_DIRECT_URL || process.env.DATABASE_URL || "" },
+export default definePrismaConfig({
+  orm: defineConfig({
+    contract: "./prisma/schema.prisma",
+    extensions: [idsInSchema],
+    output: "./src/generated",
+    // Empty right after cloning. "pnpm install" makes the contract, which needs no database.
+    db: { connection: process.env.DATABASE_DIRECT_URL || process.env.DATABASE_URL || "" },
+  }),
 });

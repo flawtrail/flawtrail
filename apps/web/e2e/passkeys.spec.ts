@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import type { APIRequestContext, APIResponse, Page } from "@playwright/test";
-import { hashPassword, prisma } from "@flawtrail/db";
+import { hashPassword, db, addAll, and, count, or, there } from "@flawtrail/db";
 import { test, expect } from "./fixtures";
 import { apiAs } from "./helpers";
 import { seedAdmin, storageFor } from "./env";
@@ -28,30 +28,29 @@ test.beforeAll(() => {
 test.afterEach(async () => {
   for (const c of contexts.splice(0)) await c.dispose();
   const ids = people.splice(0);
-  const passkeys = await prisma.passkey.findMany({ where: { userId: { in: ids } }, select: { id: true } });
-  await prisma.activityEvent.deleteMany({ where: { OR: [{ actorId: { in: ids } }, { entityId: { in: [...ids, ...passkeys.map((p) => p.id)] } }] } });
-  await prisma.passkeyChallenge.deleteMany({ where: { OR: [{ userId: { in: ids } }, { challenge: { in: challenges.splice(0) } }] } });
-  await prisma.user.deleteMany({ where: { id: { in: ids } } });
+  const passkeys = await db.Passkey.where((p) => p.userId.in(ids)).select("id").all();
+  await db.ActivityEvent.where((a) => or(a.actorId.in(ids), a.entityId.in([...ids, ...passkeys.map((p) => p.id)]))).deleteAndCount();
+  const asked = challenges.splice(0);
+  await db.PasskeyChallenge.where((p) => or(p.userId.in(ids), p.challenge.in(asked))).deleteAndCount();
+  await db.User.where((u) => u.id.in(ids)).deleteAndCount();
 });
 
 /** A refused key the server doesn't know is logged without a person, so the clean-up by person would miss it. */
 async function expectUnownedFailure(since: Date) {
-  const event = await prisma.activityEvent.findFirstOrThrow({ where: { action: "sign_in_failed", actorId: null, createdAt: { gte: since } }, orderBy: { createdAt: "asc" } });
+  const event = there(await db.ActivityEvent.where((a) => and(a.action.eq("sign_in_failed"), a.actorId.isNull(), a.createdAt.gte(since))).orderBy((a) => a.createdAt.asc()).first());
   expect(event.metadata).toMatchObject({ method: "passkey" });
-  await prisma.activityEvent.delete({ where: { id: event.id } });
+  there(await db.ActivityEvent.where({ id: event.id }).deleteFirst());
 }
 
 async function newPerson(data: { password?: false; kind?: string } = {}): Promise<Person> {
   const password = randomBytes(18).toString("base64url");
-  const role = await prisma.role.findUniqueOrThrow({ where: { key: "viewer" } });
-  const user = await prisma.user.create({
-    data: {
-      email: `passkey-${randomBytes(6).toString("hex")}@e2e.example`,
-      name: "Passkey Test",
-      roleId: role.id,
-      kind: data.kind ?? "human",
-      passwordHash: data.password === false ? null : await hashPassword(password),
-    },
+  const role = there(await db.Role.first({ key: "viewer" }));
+  const user = await db.User.create({
+    email: `passkey-${randomBytes(6).toString("hex")}@e2e.example`,
+    name: "Passkey Test",
+    roleId: role.id,
+    kind: data.kind ?? "human",
+    passwordHash: data.password === false ? null : await hashPassword(password),
   });
   people.push(user.id);
   return { id: user.id, email: user.email, password };
@@ -65,12 +64,12 @@ test.describe("the setting", () => {
     await expect(toggle).toBeChecked();
     try {
       await toggle.press("Space");
-      await expect.poll(async () => (await prisma.orgSettings.findUniqueOrThrow({ where: { id: "org" } })).passkeyLogin).toBe(false);
+      await expect.poll(async () => (there(await db.OrgSettings.first({ id: "org" }))).passkeyLogin).toBe(false);
       await expect(toggle).not.toBeChecked();
       await toggle.press("Space");
-      await expect.poll(async () => (await prisma.orgSettings.findUniqueOrThrow({ where: { id: "org" } })).passkeyLogin).toBe(true);
+      await expect.poll(async () => (there(await db.OrgSettings.first({ id: "org" }))).passkeyLogin).toBe(true);
     } finally {
-      await prisma.orgSettings.update({ where: { id: "org" }, data: { passkeyLogin: true } });
+      there(await db.OrgSettings.where({ id: "org" }).updateFirst({ passkeyLogin: true }));
     }
   });
 });
@@ -122,7 +121,7 @@ test.describe("in the browser", () => {
     await page.getByRole("dialog").getByLabel("Current password").fill(p.password);
     await page.getByRole("dialog").getByRole("button", { name: "Continue" }).click();
     await expect(page.getByText("not used yet")).toBeVisible();
-    expect(await prisma.passkey.count({ where: { userId: p.id } })).toBe(1);
+    expect(await count(db.Passkey.where({ userId: p.id }))).toBe(1);
 
     // The same device can't be added twice.
     await addPasskey(page, p.password);
@@ -154,7 +153,7 @@ test.describe("in the browser", () => {
     await expect(page).toHaveURL(/\/login/);
     await expectUnownedFailure(before);
 
-    const log = await prisma.activityEvent.findMany({ where: { actorId: p.id }, orderBy: { createdAt: "asc" }, select: { action: true, metadata: true } });
+    const log = await db.ActivityEvent.where({ actorId: p.id }).orderBy((a) => a.createdAt.asc()).select("action", "metadata").all();
     expect(log.map((e) => e.action)).toEqual(["signed_in", "added_passkey", "signed_in", "updated_profile", "removed_passkey"]);
     expect(log[2]!.metadata).toMatchObject({ method: "passkey" });
   });
@@ -216,7 +215,7 @@ test.describe("attacks", () => {
       await expect(page.getByLabel("Password")).toBeVisible();
       await expect(page.getByRole("button", { name: "Sign in with a passkey" })).toHaveCount(0);
       // It is kept, and can be removed.
-      expect(await prisma.passkey.count({ where: { userId: p.id } })).toBe(1);
+      expect(await count(db.Passkey.where({ userId: p.id }))).toBe(1);
       expect((await guest.delete(`/api/account/passkeys/${passkeyId}`)).status()).toBe(200);
     } finally {
       expect((await allow(true)).status()).toBe(200);
@@ -311,9 +310,9 @@ test.describe("attacks", () => {
     const { passkey } = await withPasskey(p);
     const api = await browser();
     const challenge = await signInOptions(api);
-    await prisma.passkeyChallenge.updateMany({ where: { challenge }, data: { expiresAt: new Date(Date.now() - 1000) } });
+    await db.PasskeyChallenge.where({ challenge }).updateAndCount({ expiresAt: new Date(Date.now() - 1000) });
     expect((await verify(api, passkey.signIn(challenge))).status()).toBe(401);
-    expect(await prisma.passkeyChallenge.count({ where: { challenge } })).toBe(0);
+    expect(await count(db.PasskeyChallenge.where({ challenge }))).toBe(0);
   });
 
   test("a challenge works only for what and whom it was made", async () => {
@@ -329,7 +328,7 @@ test.describe("attacks", () => {
     const forAda = extra.register(await addOptions(api, ada));
     expect((await api.post("/api/auth/login", { data: { email: eve.email, password: eve.password } })).status()).toBe(200);
     expect((await api.post("/api/account/passkeys", { data: { response: forAda } })).status()).toBe(400);
-    expect(await prisma.passkey.count({ where: { userId: { in: [ada.id, eve.id] } } })).toBe(1);
+    expect(await count(db.Passkey.where((p) => p.userId.in([ada.id, eve.id])))).toBe(1);
   });
 
   test("a new passkey must come from this site and check the person", async () => {
@@ -341,7 +340,7 @@ test.describe("attacks", () => {
     }
     const anonymous = await browser();
     expect((await anonymous.post("/api/account/passkeys/options", { data: {} })).status()).toBe(401);
-    expect(await prisma.passkey.count({ where: { userId: p.id } })).toBe(0);
+    expect(await count(db.Passkey.where({ userId: p.id }))).toBe(0);
   });
 
   test("a counter that went back is refused", async () => {
@@ -359,7 +358,7 @@ test.describe("attacks", () => {
     const p = await newPerson();
     const { api: open, passkey } = await withPasskey(p);
     for (const [data, status] of [[{ isActive: false }, 401], [{ isActive: true, kind: "agent" }, 401], [{ kind: "human" }, 200]] as const) {
-      await prisma.user.update({ where: { id: p.id }, data });
+      there(await db.User.where({ id: p.id }).updateFirst(data));
       const api = await browser();
       expect((await verify(api, passkey.signIn(await signInOptions(api)))).status()).toBe(status);
       if (status === 401) expect(await isSignedIn(open)).toBe(false);
@@ -375,7 +374,7 @@ test.describe("attacks", () => {
     expect((await api.delete(`/api/users/${ada.id}/passkeys`)).status()).toBe(403);
     // Nor registers a key that is already Ada's.
     expect((await api.post("/api/account/passkeys", { data: { response: passkey.register(await addOptions(api, eve)) } })).status()).toBe(409);
-    expect(await prisma.passkey.findUnique({ where: { id: passkeyId } })).toMatchObject({ userId: ada.id, name: "Soft" });
+    expect(await db.Passkey.first({ id: passkeyId })).toMatchObject({ userId: ada.id, name: "Soft" });
 
     // An administrator may, and it signs the person out.
     const admin = await apiAs(playwright, baseURL, "admin");
@@ -391,10 +390,10 @@ test.describe("attacks", () => {
     expect((await api.post("/api/account/passkeys/options", { data: {} })).status(), "no password").toBe(400);
 
     // Without a password, only a recent sign-in counts.
-    await prisma.user.update({ where: { id: p.id }, data: { passwordHash: null } });
+    there(await db.User.where({ id: p.id }).updateFirst({ passwordHash: null }));
     expect((await api.delete(`/api/account/passkeys/${passkeyId}`)).status(), "the only way in").toBe(409);
     expect((await api.post("/api/account/passkeys/options", { data: {} })).status()).toBe(200);
-    await prisma.userSession.updateMany({ where: { userId: p.id }, data: { authenticatedAt: new Date(Date.now() - 11 * 60_000) } });
+    await db.UserSession.where({ userId: p.id }).updateAndCount({ authenticatedAt: new Date(Date.now() - 11 * 60_000) });
     expect((await api.post("/api/account/passkeys/options", { data: {} })).status(), "signed in a while ago").toBe(403);
     expect((await api.post("/api/account/password", { data: { next: p.password } })).status(), "a first password has the same rule").toBe(403);
   });
@@ -404,7 +403,7 @@ test.describe("attacks", () => {
     const { api } = await withPasskey(p);
     // One challenge outstanding while the last places fill up.
     const late = new SoftPasskey(site(), p.id).register(await addOptions(api, p));
-    await prisma.passkey.createMany({ data: Array.from({ length: 9 }, (_, i) => ({ userId: p.id, credentialId: `${p.id}-${i}`, publicKey: Buffer.from([0]), name: `Key ${i}` })) });
+    await addAll(db, "Passkey", Array.from({ length: 9 }, (_, i) => ({ userId: p.id, credentialId: `${p.id}-${i}`, publicKey: Buffer.from([0]), name: `Key ${i}` })));
     expect((await api.post("/api/account/passkeys", { data: { response: late } })).status()).toBe(409);
     expect((await api.post("/api/account/passkeys/options", { data: { password: p.password } })).status()).toBe(409);
   });

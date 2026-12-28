@@ -1,5 +1,6 @@
 import { emptyCounts, isSeverity } from "@flawtrail/core";
 import { z } from "zod";
+import { always, and } from "@flawtrail/db";
 
 const query = z.object({ archived: z.enum(["0", "1"]).default("0") });
 
@@ -9,12 +10,13 @@ export default defineEventHandler(async (event) => {
   if (user.outside) notFound("That page");
   const { archived } = queryValid(event, query);
   const [customers, engagements, findings] = await Promise.all([
-    prisma.customer.findMany({ where: { AND: [customerScope(user), { archived: archived === "1" }] }, orderBy: { name: "asc" }, include: { _count: { select: { people: { where: { isActive: true } }, systems: { where: { AND: [systemScope(user), { archived: false }] } } } } } }),
-    prisma.engagement.findMany({ where: { AND: [await engagementScope(user), { customerId: { not: null } }] }, orderBy: { deliveredAt: { sort: "desc", nulls: "last" } }, select: { id: true, customerId: true, status: true, deliveredAt: true } }),
-    prisma.finding.findMany({
-      where: { AND: [await findingScope(user), { releasedAt: { not: null }, status: { in: ["open", "in_progress", "ready_for_retest"] }, engagement: { customerId: { not: null } } }] },
-      select: { severity: true, dueAt: true, engagement: { select: { customerId: true } } },
-    }),
+    db.Customer.where(customerScope(user)).where({ archived: archived === "1" }).orderBy((c) => c.name.asc()).include("people", (u) => u.where({ isActive: true }).count()).include("systems", (s) => s.where(systemScope(user)).where({ archived: false }).count()).all(),
+    db.Engagement.where(await engagementScope(user)).where((e) => e.customerId.isNotNull()).orderBy((e) => e.deliveredAt.desc({ nulls: "last" })).select("id", "customerId", "status", "deliveredAt").all(),
+    db.Finding.where(await findingScope(user))
+      .where((f) => and(f.releasedAt.isNotNull(), f.status.in(["open", "in_progress", "ready_for_retest"]), f.engagement.some((e) => e.customerId.isNotNull())))
+      .select("severity", "dueAt")
+      .include("engagement", (e) => always(e.select("customerId")))
+      .all(),
   ]);
   const now = Date.now();
   return {
@@ -33,8 +35,8 @@ export default defineEventHandler(async (event) => {
         key: c.key,
         name: c.name,
         archived: c.archived,
-        people: c._count.people,
-        systems: c._count.systems,
+        people: c.people,
+        systems: c.systems,
         running: theirs.filter((e) => !["delivered", "closed", "cancelled"].includes(e.status)).length,
         engagements: theirs.length,
         lastDelivered: theirs.find((e) => e.deliveredAt)?.deliveredAt?.toISOString() ?? null,

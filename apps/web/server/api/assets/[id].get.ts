@@ -17,7 +17,7 @@ export default defineEventHandler(async (event) => {
   if (!user && !printing) {
     throw createError({ statusCode: 401, statusMessage: "Sign in to continue." });
   }
-  const asset = await prisma.asset.findUnique({ where: { id: param(event) } });
+  const asset = await db.Asset.first({ id: param(event) });
   // A part of an engagement that is locked away is of no use to anybody without the rest of it.
   if (!asset || asset.kind === "locked") notFound("That file");
   if (asset.kind === "evidence" && !(await mayReadEvidence(asset, user, printing))) notFound("That file");
@@ -62,13 +62,13 @@ export default defineEventHandler(async (event) => {
 /** Images pasted into a finding or report section: whoever can open the engagement, and its print renderer. */
 async function mayReadEngagementImage(engagementId: string, user: SessionUser | null, printing: string | null): Promise<boolean> {
   if (!user) return printing === engagementId;
-  const engagement = await prisma.engagement.findUnique({ where: { id: engagementId } });
+  const engagement = await db.Engagement.first({ id: engagementId });
   return !!engagement && !!(await engagementAccessFor(user, engagement));
 }
 
 /** A delivered version's PDF: anyone who can open the engagement. Any other file made of a report: whoever asked for it. */
 async function mayReadReport(asset: { id: string; createdById: string | null }, user: SessionUser): Promise<boolean> {
-  const versions = await prisma.reportVersion.findMany({ where: { pdfAssetId: asset.id }, select: { engagement: true } });
+  const versions = await db.ReportVersion.where({ pdfAssetId: asset.id }).select("id").include("engagement").all();
   for (const v of versions) if (await engagementAccessFor(user, v.engagement)) return true;
   return asset.createdById === user.id;
 }

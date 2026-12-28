@@ -1,5 +1,6 @@
 import { PLUGIN_ID } from "@flawtrail/plugin-kit";
 import { z } from "zod";
+import { there } from "@flawtrail/db";
 
 const text = (max: number, message: string) => z.string().trim().min(1, message).max(max);
 const body = z.object({
@@ -21,7 +22,7 @@ export default defineEventHandler(async (event) => {
   const t = await getTheme(param(event));
   const details = await readValid(event, body);
   const { text: file, sha256, file: shared, changes, mentions } = await shareTheme(t, details);
-  await prisma.theme.update({ where: { id: t.id }, data: { shared: details } });
+  there(await db.Theme.where({ id: t.id }).updateFirst({ shared: details }));
   await recordActivity(event, { actor: user.id, action: "shared_theme", entityType: "theme", entityId: t.id, metadata: { name: t.name, as: details.id, version: details.version } });
   return { file, name: `${details.id}-${details.version}.report-theme.json`, sha256, size: Buffer.byteLength(file), changes, mentions, upload: uploadAddress(), preview: themePreview(shared, sha256) };
 });

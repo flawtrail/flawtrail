@@ -28,7 +28,7 @@ async function finish(event: H3Event, typed: unknown) {
     throw sayError(400, proof.kind === "code" ? "secondStep.wrongCode" : "secondStep.wrongRecoveryCode");
   }
   // Ended meanwhile, by an administrator or a new password? Then the code comes too late.
-  const { count } = await prisma.userSession.deleteMany({ where: { id: currentSessionId(event) ?? "" } });
+  const count = await db.UserSession.where({ id: currentSessionId(event) ?? "" }).deleteAndCount();
   if (!count) throw sayError(401, "secondStep.ended");
 
   await takeBack();

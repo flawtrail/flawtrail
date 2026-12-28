@@ -1,7 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { NARRATIVE_KEYS } from "@flawtrail/core";
-import type { ChannelListener, PrismaClient } from "@flawtrail/db";
+import { type ChannelListener, addAll, closeDb, count, db, json, openChannel, sql, there } from "@flawtrail/db";
 import { testDatabase } from "../../worker/test/database";
 import * as clientIpModule from "../server/utils/client-ip";
 import * as rateLimit from "../server/utils/rate-limit";
@@ -13,7 +13,6 @@ import * as model from "./limits";
 // without DATABASE_URL. The same with everything going wrong: collab-servers.test.ts.
 
 await testDatabase("_servers_test");
-const { getPrisma, openChannel } = await import("@flawtrail/db");
 const { createFindingVersion, keepFirst, narrativeFacts } = await import("../server/utils/findings");
 const { hashSecret } = await import("../server/utils/sessions");
 
@@ -22,37 +21,35 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const until = (check: () => unknown, timeout = 5000) => vi.waitFor(async () => { if (!(await check())) throw new Error(`not yet: ${check}`); }, { timeout, interval: 20 });
 
 describe.skipIf(!process.env.TEST_DATABASE_URL)("several web servers and one database", () => {
-  let prisma: PrismaClient;
   let ids: { user: string; session: string; engagement: string; finding: string; section: string };
   const recorded: { actor: string; action: string; metadata: { fields?: string[] } }[] = [];
   const running: { stop(): Promise<void> }[] = [];
   const cuid = () => `t${randomBytes(12).toString("hex")}`;
 
   beforeAll(async () => {
-    prisma = getPrisma();
-    const role = await prisma.role.create({ data: { key: cuid(), name: "Tester", permissions: [] } });
-    for (const id of ["ann", "bob", "carol"]) await prisma.user.deleteMany({ where: { id } });
-    await prisma.user.createMany({ data: ["ann", "bob", "carol"].map((id) => ({ id, email: `${id}@${role.id}.invalid`, name: id, roleId: role.id })) });
+    const role = await db.Role.create({ key: cuid(), name: "Tester", permissions: [] });
+    for (const id of ["ann", "bob", "carol"]) await db.User.where({ id }).deleteAndCount();
+    await addAll(db, "User", ["ann", "bob", "carol"].map((id) => ({ id, email: `${id}@${role.id}.invalid`, name: id, roleId: role.id })));
   });
   beforeEach(async () => {
     stubServer();
     vi.stubGlobal("createError", (o: { statusMessage: string }) => Object.assign(new Error(o.statusMessage), o));
-    for (const [name, value] of Object.entries({ ...rateLimit, ...clientIpModule, prisma, hashSecret, narrativeFacts, createFindingVersion, keepFirst })) vi.stubGlobal(name, value);
+    for (const [name, value] of Object.entries({ ...rateLimit, ...clientIpModule, db, hashSecret, narrativeFacts, createFindingVersion, keepFirst })) vi.stubGlobal(name, value);
     vi.stubGlobal("getHeader", () => undefined);
     vi.stubGlobal("getRequestIP", (e: { ip: string }) => e.ip);
     vi.stubGlobal("recordActivity", async (_: unknown, a: (typeof recorded)[number]) => void recorded.push(a));
     vi.stubGlobal("engagementAccessFor", async (user: { id: string }) => ({ view: "full", canWrite: rights.get(user.id)!.canEdit }));
     recorded.length = 0;
     ids = { user: "ann", session: cuid(), engagement: cuid(), finding: cuid(), section: cuid() };
-    await prisma.userSession.create({ data: { id: ids.session, tokenHash: randomUUID(), userId: ids.user, method: "password", expiresAt: new Date(Date.now() + 60_000) } });
-    await prisma.engagement.create({ data: { id: ids.engagement, code: ids.engagement, title: "T", type: "web_app", createdById: ids.user, sections: { create: { id: ids.section, title: "Summary", content: doc("Summary") as object } } } });
-    await prisma.finding.create({ data: { id: ids.finding, engagementId: ids.engagement, title: "F", severity: "high", createdById: ids.user, description: doc("The original") as object } });
+    await db.UserSession.create({ id: ids.session, tokenHash: randomUUID(), userId: ids.user, method: "password", expiresAt: new Date(Date.now() + 60_000) });
+    await db.Engagement.create({ id: ids.engagement, code: ids.engagement, title: "T", type: "web_app", createdById: ids.user, sections: (r) => r.create({ id: ids.section, title: "Summary", content: json(doc("Summary")) }) });
+    await db.Finding.create({ id: ids.finding, engagementId: ids.engagement, title: "F", severity: "high", createdById: ids.user, description: json(doc("The original")) });
   });
   afterEach(async () => {
     await Promise.all(running.splice(0).map((r) => r.stop()));
     vi.unstubAllGlobals();
   });
-  afterAll(() => prisma?.$disconnect());
+  afterAll(() => closeDb());
 
   /** A web server of its own: nothing in its memory is shared with another. */
   async function server() {
@@ -69,8 +66,8 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("several web servers and one dat
     await until(() => servers[0].servers.answers(servers[1].servers.id) && servers[1].servers.answers(servers[0].servers.id));
     return servers;
   };
-  const listeners = () => prisma.$queryRaw<{ pid: number }[]>`SELECT pid FROM pg_stat_activity WHERE datname = current_database() AND application_name = 'flawtrail servers'`;
-  const finding = () => prisma.finding.findUniqueOrThrow({ where: { id: ids.finding } });
+  const listeners = () => db.rows(sql`SELECT pid FROM pg_stat_activity WHERE datname = current_database() AND application_name = 'flawtrail servers'`, { pid: "int" });
+  const finding = () => db.Finding.first({ id: ids.finding }).then(there);
 
   describe("messages", () => {
     it("arrive in order, whatever their size, also after the connection broke", async () => {
@@ -84,7 +81,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("several web servers and one dat
       expect(heard.map((m, i) => m.equals(sent[i]!))).toEqual(sent.map(() => true));
 
       const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
-      for (const { pid } of await listeners()) await prisma.$queryRaw`SELECT pg_terminate_backend(${pid}::int)`;
+      for (const { pid } of await listeners()) await db.run(sql`SELECT pg_terminate_backend(${pid}::int)`);
       await until(() => listening === 2);
       expect(error).toHaveBeenCalled();
       error.mockRestore();
@@ -96,7 +93,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("several web servers and one dat
   });
 
   describe("tickets", () => {
-    const row = () => prisma.liveTicket.findFirst({ where: { sessionId: ids.session } });
+    const row = () => db.LiveTicket.first({ sessionId: ids.session });
     it("work once, whichever servers are asked at the same moment", async () => {
       const { mintCollabTicket, consumeCollabTicket } = await server();
       const t = { room: `finding:${ids.finding}`, sessionId: ids.session };
@@ -114,10 +111,10 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("several web servers and one dat
       const left = (await row())!.expiresAt.getTime() - Date.now();
       expect(left).toBeGreaterThan(50_000);
       expect(left).toBeLessThan(70_000);
-      await prisma.$executeRaw`UPDATE "LiveTicket" SET "expiresAt" = "expiresAt" - interval '61 seconds'`;
+      await db.run(sql`UPDATE "LiveTicket" SET "expiresAt" = "expiresAt" - interval '61 seconds'`);
       expect(await consumeCollabTicket(old)).toBeNull();
       const token = await mintCollabTicket(t);
-      await prisma.userSession.delete({ where: { id: ids.session } });
+      there(await db.UserSession.where({ id: ids.session }).deleteFirst());
       expect(await consumeCollabTicket(token)).toBeNull();
     });
   });
@@ -127,13 +124,13 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("several web servers and one dat
     const limit = { limit: 3, windowMs: 60_000, lockMs: 60_000 };
     const tried = (p: Promise<unknown>) => p.then(() => true, (e: { statusCode?: number }) => (e.statusCode === 429 ? false : Promise.reject(e)));
     /** Later, for everything that is counted. */
-    const pass = (ms: number) => prisma.$executeRaw`UPDATE "Counter" SET "until" = "until" - ${ms}::int * interval '1 millisecond', "lockedUntil" = "lockedUntil" - ${ms}::int * interval '1 millisecond'`;
+    const pass = (ms: number) => db.run(sql`UPDATE "Counter" SET "until" = "until" - ${ms}::int * interval '1 millisecond', "lockedUntil" = "lockedUntil" - ${ms}::int * interval '1 millisecond'`);
 
     it("let no more through than allowed, however many come at once", async () => {
       const key = cuid();
       const got = await Promise.all(Array.from({ length: 40 }, () => tried(throttleKey(key, { ...limit, limit: 10 }))));
       expect(got.filter(Boolean)).toHaveLength(10);
-      expect(await prisma.counter.count({ where: { key } })).toBe(0);
+      expect(await count(db.Counter.where({ key }))).toBe(0);
     });
     it("don't count what is taken back, and start over when told to", async () => {
       const key = cuid();
@@ -158,7 +155,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("several web servers and one dat
       expect(await tried(throttle(from("203.0.113.10"), key, limit))).toBe(true);
     });
     it("refuse when the database can't be asked", async () => {
-      vi.stubGlobal("prisma", { $executeRaw: async () => 0, $queryRaw: async () => Promise.reject(new Error("away")) });
+      vi.stubGlobal("db", { run: async () => 0, rows: () => Promise.reject(new Error("away")) });
       await expect(throttleKey(cuid(), limit)).rejects.toThrow("away");
     });
     it("follow the same rules as before", async () => {
@@ -192,10 +189,10 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("several web servers and one dat
     });
     it("let one through for what is done once in a while", async () => {
       const key = cuid();
-      const got = await Promise.all(Array.from({ length: 10 }, () => onceIn(prisma, key, 60_000)));
+      const got = await Promise.all(Array.from({ length: 10 }, () => onceIn(db, key, 60_000)));
       expect(got.filter(Boolean)).toHaveLength(1);
       await pass(61_000);
-      expect(await onceIn(prisma, key, 60_000)).toBe(true);
+      expect(await onceIn(db, key, 60_000)).toBe(true);
     });
   });
 
@@ -219,7 +216,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("several web servers and one dat
       expect(f.todos).toBe(0);
       expect(ann.saved.at(-1)?.[0]).toBe(1);
       expect(recorded.map((r) => r.actor).sort()).toEqual(["ann", "bob"]);
-      expect(await prisma.findingVersion.count({ where: { findingId: ids.finding } })).toBe(1);
+      expect(await count(db.FindingVersion.where({ findingId: ids.finding }))).toBe(1);
     });
 
     it("have their TODOs counted as they are saved", async () => {
@@ -235,14 +232,14 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("several web servers and one dat
     it("are made into a document once when both open them for the first time", async () => {
       const [one, other] = await two();
       for (let i = 0; i < 5; i++) {
-        const f = await prisma.finding.create({ data: { engagementId: ids.engagement, title: "F", severity: "low", createdById: ids.user, description: doc("Once", "Only") as object } });
+        const f = await db.Finding.create({ engagementId: ids.engagement, title: "F", severity: "low", createdById: ids.user, description: json(doc("Once", "Only")) });
         const [ann, bob] = [browser("ann"), browser("bob")];
         await Promise.all([ann.open(one, `finding:${f.id}`), bob.open(other, `finding:${f.id}`)]);
         ann.write("And this");
         await until(() => bob.lines().length >= 3);
         await Promise.all([one, other].map((s) => s.flush(`finding:${f.id}`)));
         expect(bob.lines()).toEqual(["Once", "Only", "And this"]);
-        expect(linesOf((await prisma.finding.findUniqueOrThrow({ where: { id: f.id } })).description)).toEqual(["Once", "Only", "And this"]);
+        expect(linesOf((there(await db.Finding.first({ id: f.id }))).description)).toEqual(["Once", "Only", "And this"]);
       }
     });
 
@@ -252,12 +249,12 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("several web servers and one dat
       const [ann, bob] = [browser("ann"), browser("bob")];
       await Promise.all([ann.open(one, room), bob.open(other, room)]);
       ann.write("From one", ids.section);
-      const added = await prisma.reportSection.create({ data: { engagementId: ids.engagement, title: "Attack paths", content: doc("Drawn") as object } });
+      const added = await db.ReportSection.create({ engagementId: ids.engagement, title: "Attack paths", content: json(doc("Drawn")) });
       bob.write("From the other", ids.section);
       await other.replace(room, added.id, doc("Drawn", "By Carol"), "carol");
       await until(() => ann.lines(ids.section).length === 3 && ann.lines(added.id).length === 2);
       await Promise.all([one.flush(room), other.flush(room)]);
-      const text = async (id: string) => linesOf((await prisma.reportSection.findUniqueOrThrow({ where: { id } })).content);
+      const text = async (id: string) => linesOf((there(await db.ReportSection.first({ id }))).content);
       expect(await text(ids.section)).toEqual(ann.lines(ids.section));
       expect(await text(added.id)).toEqual(["Drawn", "By Carol"]);
       expect(bob.lines(added.id)).toEqual(["Drawn", "By Carol"]);
@@ -266,7 +263,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("several web servers and one dat
       bob.write("Still typing", ids.section);
       await one.change(room, {
         change: async (tx) => {
-          ({ id } = await tx.reportSection.create({ data: { engagementId: ids.engagement, title: "By an agent", content: doc() as object } }));
+          ({ id } = await tx.ReportSection.create({ engagementId: ids.engagement, title: "By an agent", content: json(doc()) }));
           return { [id]: doc("From an agent") };
         },
         done: async () => undefined,
@@ -290,7 +287,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("several web servers and one dat
             then?.();
             return { impact: doc(text) };
           },
-          done: async (tx) => (await tx.finding.findUniqueOrThrow({ where: { id: ids.finding } })).plainText,
+          done: async (tx) => (there(await tx.Finding.first({ id: ids.finding }))).plainText,
         });
       // What Ann just wrote on the other server is in what the edit looks at.
       await until(() => bob.lines().length === 2);
@@ -320,7 +317,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("several web servers and one dat
       for (let i = 0; i < 40; i++) {
         ann.write(`a ${i}`);
         bob.write(`b ${i}`);
-        if (i % 10 === 5) for (const { pid } of await listeners()) await prisma.$queryRaw`SELECT pg_terminate_backend(${pid}::int)`;
+        if (i % 10 === 5) for (const { pid } of await listeners()) await db.run(sql`SELECT pg_terminate_backend(${pid}::int)`);
         await wait(20);
       }
       // What got lost is noticed at the next sign of life, which can be five seconds away.

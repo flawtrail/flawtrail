@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { hashOf, writePackage } from "@flawtrail/plugin-kit/package";
 import { gitServer, type GitServer } from "./git-server";
+import { standIn, type Asked } from "../../../packages/db/src/dev/stand-in";
 
 // Plugins from the server's folder and from untrusted repositories: who may
 // install what, and that one can't take another's place.
@@ -20,17 +21,14 @@ const org = { pluginTrust: "reviewed", pluginFiles: true, pluginRepositories: tr
 // Real git programs: slow on a busy machine.
 vi.setConfig({ testTimeout: 30_000 });
 
-vi.stubGlobal("prisma", {
-  pluginCatalog: { findUnique: async () => null },
-  plugin: { findMany: async () => installed },
-  pluginRepository: {
-    findMany: async () => repos,
-    findUnique: async (o: { where: { url: string } }) => repos.find((r) => r.url === o.where.url) ?? null,
-    count: async () => repos.length,
-    create: async (o: { data: Omit<Row, "id"> }) => (repos.push({ id: `r${repos.length + 1}`, ...o.data }), repos.at(-1)),
-    updateMany: async (o: { where: { id: string }; data: Partial<Row> }) => void Object.assign(repos.find((r) => r.id === o.where.id) ?? {}, o.data),
+const log = {
+  push({ table, method, args, before }: Asked) {
+    if (table === "PluginRepository" && method === "create") repos.push(Object.assign(args[0], { id: `r${repos.length + 1}` }));
+    if (table === "PluginRepository" && method === "updateAndCount") Object.assign(repos.find((r) => r.id === (before[0]!.args[0] as Row).id) ?? {}, args[0]);
+    return 0;
   },
-});
+};
+vi.stubGlobal("db", standIn({ Plugin: () => installed, PluginRepository: () => repos }, { log }));
 vi.stubGlobal("useStorage", () => ({ getItemRaw: async (key: string) => { const name = key.split(":").at(-1)!; return bundled[name] ? Buffer.from(bundled[name]) : null; } }));
 vi.stubGlobal("orgSettings", async () => org);
 vi.stubGlobal("useRuntimeConfig", () => ({ public: { version: "0.1.0-beta.10" } }));

@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import * as Y from "yjs";
 import { documentHash, fragmentToJson, normalizeDocument, writeJsonToFragment } from "@flawtrail/editor/collab";
 import { NARRATIVE_KEYS, isAway, type DocNode } from "@flawtrail/core";
-import { todoWordsNow, type Prisma } from "@flawtrail/db";
+import { todoWordsNow, type Db, json, sql, there } from "@flawtrail/db";
 import type { ActivityInput } from "./activity";
 
 // Where the live texts (utils/collab.ts) are kept: the JSON of each field or section,
@@ -43,7 +43,7 @@ export interface Change {
 
 /** A row that nobody else can write until the transaction ends. */
 export interface Row {
-  readonly tx: Prisma.TransactionClient;
+  readonly tx: Db;
   /** Differs as soon as anything in it does. Knowing it takes no fetching of the text. */
   print: string;
   read(): Promise<Stored>;
@@ -57,9 +57,9 @@ export interface Row {
  */
 export interface Edit<T> {
   /** Everything that was written until now, saved. Returns the fragments that become something else. */
-  change(tx: Prisma.TransactionClient, now: Fragments): Promise<Fragments>;
+  change(tx: Db, now: Fragments): Promise<Fragments>;
   /** When that is saved too. */
-  done(tx: Prisma.TransactionClient): Promise<T>;
+  done(tx: Db): Promise<T>;
 }
 
 export interface Store {
@@ -104,9 +104,9 @@ export function together(stored: Stored, room: Uint8Array, touched: ReadonlySet<
 }
 
 /** The rest of the work happens in one transaction, and what it did is recorded after. */
-async function inTransaction<T>(work: (tx: Prisma.TransactionClient, record: (a: ActivityInput) => void) => Promise<T>): Promise<T> {
+async function inTransaction<T>(work: (tx: Db, record: (a: ActivityInput) => void) => Promise<T>): Promise<T> {
   const done: ActivityInput[] = [];
-  const result = await prisma.$transaction((tx) => work(tx, (a) => done.push(a)), { maxWait: 10_000, timeout: 60_000 });
+  const result = await db.transaction((tx) => work(tx, (a) => done.push(a)), { timeout: 60_000 });
   for (const a of done) await recordActivity(null, a);
   return result;
 }
@@ -116,9 +116,9 @@ function findingStore(id: string): Store {
     locked: (work) =>
       inTransaction(async (tx, record) => {
         const print = async () => {
-          const [row] = await tx.$queryRaw<{ print: string }[]>`
+          const [row] = await tx.rows(sql`
             SELECT encode(sha256(coalesce("yjsState", '') || convert_to(concat("description", '|', "impact", '|', "steps", '|', "recommendation"), 'UTF8')), 'hex') AS "print"
-            FROM "Finding" WHERE "id" = ${id} FOR NO KEY UPDATE`;
+            FROM "Finding" WHERE "id" = ${id} FOR NO KEY UPDATE`, { print: "text" });
           return row?.print;
         };
         const first = await print();
@@ -127,7 +127,7 @@ function findingStore(id: string): Store {
           tx,
           print: first,
           async read() {
-            const f = await tx.finding.findUniqueOrThrow({ where: { id }, select: { yjsState: true, description: true, impact: true, steps: true, recommendation: true } });
+            const f = there(await tx.Finding.where({ id }).select("yjsState", "description", "impact", "steps", "recommendation").first());
             return { state: f.yjsState, fragments: Object.fromEntries(NARRATIVE_KEYS.map((k) => [k, normalizeDocument(f[k])])) };
           },
           async write({ state, changed, all, editors, byEdit }) {
@@ -135,16 +135,15 @@ function findingStore(id: string): Store {
             const last = editors.at(-1)?.[0];
             const versions = (written || !!last) && !byEdit;
             if (versions) await keepFirst(tx, id);
-            const f = await tx.finding.update({
-              where: { id },
-              data: {
+            const f = there(await tx.Finding.where({ id })
+              .select("engagementId", "systemId", "number", "title")
+              .include("versions", (f) => f.orderBy((fi) => fi.number.desc()).limit(1).select("createdAt"))
+              .updateFirst({
                 yjsState: state,
                 ...(written && { ...(changed as object), ...narrativeFacts(all, await todoWordsNow(tx)) }),
                 ...((written || last) && { lastEditedAt: new Date() }),
                 ...(last && { lastEditedById: last }),
-              },
-              select: { engagementId: true, systemId: true, number: true, title: true, versions: { orderBy: { number: "desc" }, take: 1, select: { createdAt: true } } },
-            });
+              }));
             for (const [actor, fields] of editors) {
               if (!(await onceIn(tx, `edited:finding:${id}:${actor}`, EDIT_ACTIVITY_MS))) continue;
               record({ actor, action: "edited_finding", entityType: "finding", entityId: id, engagementId: f.engagementId, findingId: id, systemId: f.systemId, metadata: { number: f.number, title: f.title, fields } });
@@ -163,24 +162,24 @@ function reportStore(engagementId: string): Store {
     locked: (work) =>
       inTransaction(async (tx, record) => {
         const print = async () => {
-          const [row] = await tx.$queryRaw<[{ print: string }]>`
+          const [row] = await tx.rows(sql`
             SELECT encode(sha256(coalesce("reportYjs", '') || coalesce((SELECT string_agg(sha256(convert_to("id" || "content"::text, 'UTF8')), '' ORDER BY "id") FROM "ReportSection" WHERE "engagementId" = ${engagementId}), '')), 'hex') AS "print"
-            FROM "Engagement" WHERE "id" = ${engagementId}`;
-          return row.print;
+            FROM "Engagement" WHERE "id" = ${engagementId}`, { print: "text" });
+          return row!.print;
         };
         // By itself, so that the next one sees what was written while this one waited.
-        const [there] = await tx.$queryRaw<{ lock: string }[]>`SELECT "lock" FROM "Engagement" WHERE "id" = ${engagementId} FOR NO KEY UPDATE`;
-        if (!there || isAway(there.lock)) return work(null);
+        const [row] = await tx.rows(sql`SELECT "lock" FROM "Engagement" WHERE "id" = ${engagementId} FOR NO KEY UPDATE`, { lock: "text" });
+        if (!row || isAway(row.lock)) return work(null);
         return work({
           tx,
           print: await print(),
           async read() {
-            const e = await tx.engagement.findUniqueOrThrow({ where: { id: engagementId }, select: { reportYjs: true, sections: { select: { id: true, content: true } } } });
+            const e = there(await tx.Engagement.where({ id: engagementId }).select("reportYjs").include("sections", (r) => r.select("id", "content")).first());
             return { state: e.reportYjs, fragments: Object.fromEntries(e.sections.map((s) => [s.id, normalizeDocument(s.content)])) };
           },
           async write({ state, changed, editors }) {
-            for (const [id, json] of Object.entries(changed)) await tx.reportSection.updateMany({ where: { id, engagementId }, data: { content: json as object } });
-            await tx.engagement.update({ where: { id: engagementId }, data: { reportYjs: state } });
+            for (const [id, content] of Object.entries(changed)) await tx.ReportSection.where({ id, engagementId }).updateAndCount({ content: json(content) });
+            there(await tx.Engagement.where({ id: engagementId }).updateFirst({ reportYjs: state }));
             for (const [actor, sections] of editors) {
               if (!(await onceIn(tx, `edited:report:${engagementId}:${actor}`, EDIT_ACTIVITY_MS))) continue;
               record({ actor, action: "edited_report", entityType: "engagement", entityId: engagementId, engagementId, metadata: { sections: sections.length } });

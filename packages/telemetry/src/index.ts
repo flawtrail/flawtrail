@@ -100,8 +100,9 @@ export function watch(names: (keyof typeof GAUGES)[], read: () => Promise<Partia
 /** What kind of error it was and where in the code, without its message. */
 export function errorType(e: unknown): string {
   if (!(e instanceof Error)) return typeof e;
-  const { code } = e as { code?: unknown };
-  return [e.name || "Error", typeof code === "string" || typeof code === "number" ? code : ""].filter(Boolean).join(" ").slice(0, 100);
+  // Errors of the database have it as sqlState.
+  const { code, sqlState = code } = e as { code?: unknown; sqlState?: unknown };
+  return [e.name || "Error", typeof sqlState === "string" || typeof sqlState === "number" ? sqlState : ""].filter(Boolean).join(" ").slice(0, 100);
 }
 
 function fail(span: Span, e: unknown) {
@@ -148,6 +149,19 @@ export async function timed<T>(metric: Timing, name: string, attributes: Attribu
   } finally {
     record(metric, (performance.now() - started) / 1000, { ...attributes, ...more });
   }
+}
+
+/**
+ * A query to the database, as a step of whatever asked for it. Its SQL has a $1 in place of every value. Returns what to
+ * call when it is over. One that belongs to nothing isn't kept: looking for work every second would fill a store.
+ */
+export function query(name: string, sql: string): ((failed: boolean) => void) | undefined {
+  if (!trace.getActiveSpan()) return;
+  const span = trace.getTracer(NAME).startSpan(name, { kind: SpanKind.CLIENT, attributes: { "db.system.name": "postgresql", "db.query.text": sql } });
+  return (failed) => {
+    if (failed) span.setStatus({ code: SpanStatusCode.ERROR });
+    span.end();
+  };
 }
 
 /** A request to another system. Only the host is told: the rest of an address can hold a key. */

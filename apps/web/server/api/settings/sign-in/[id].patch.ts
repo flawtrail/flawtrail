@@ -1,5 +1,6 @@
 import { BUILTIN_ROLES, PLUGIN_ROLE } from "@flawtrail/core";
 import { z } from "zod";
+import { sql } from "@flawtrail/db";
 
 const body = z.object({
   label: z.string().trim().max(60).optional(),
@@ -22,21 +23,17 @@ export default defineEventHandler(async (event) => {
   const id = param(event);
   if (id !== "microsoft" && id !== "oidc") notFound("That sign-in method");
   const b = await readValid(event, body);
-  if (b.defaultRoleKey && (b.defaultRoleKey === PLUGIN_ROLE || !(await prisma.role.findUnique({ where: { key: b.defaultRoleKey } })))) throw createError({ statusCode: 400, statusMessage: "Choose a role that exists." });
+  if (b.defaultRoleKey && (b.defaultRoleKey === PLUGIN_ROLE || !(await db.Role.first({ key: b.defaultRoleKey })))) throw createError({ statusCode: 400, statusMessage: "Choose a role that exists." });
   if (b.defaultRoleKey && BUILTIN_ROLES.some((r) => r.agent && r.key === b.defaultRoleKey)) throw createError({ statusCode: 400, statusMessage: "The agent role is only for AI agents. Choose a role for people." });
   await orgSettings();
-  const p = await prisma.$transaction(async (tx) => {
+  const p = await db.transaction(async (tx) => {
     // Passwords and this can't both be turned off at once.
-    const [org] = await tx.$queryRaw<{ passwordLogin: boolean }[]>`SELECT "passwordLogin" FROM "OrgSettings" WHERE id = 'org' FOR UPDATE`;
-    const now = await tx.authProvider.findUnique({ where: { id } });
+    const [org] = await tx.rows(sql`SELECT "passwordLogin" FROM "OrgSettings" WHERE id = 'org' FOR UPDATE`, { passwordLogin: "bool" });
+    const now = await tx.AuthProvider.first({ id });
     // The stored secret was given for one service. It never goes to another, whoever changes the address.
     const moved = b.issuer !== undefined && b.issuer !== (now?.issuer ?? "");
     const data = { ...b, clientSecret: b.clientSecret ? encryptSecret(b.clientSecret) : b.clientSecret === "" || moved ? "" : undefined };
-    await tx.authProvider.upsert({
-      where: { id },
-      update: data,
-      create: { id, type: id, label: b.label || (id === "microsoft" ? "Microsoft" : "Single sign-on"), ...data },
-    });
+    await tx.AuthProvider.upsert({ create: { id, type: id, label: b.label || (id === "microsoft" ? "Microsoft" : "Single sign-on"), ...data }, update: data, conflictOn: ["id"] });
     const providers = await loadAuthProviders(tx);
     const p = providers.find((x) => x.id === id)!;
     // Thrown in the transaction, so nothing of it is kept.
@@ -46,7 +43,7 @@ export default defineEventHandler(async (event) => {
     }
     if (b.groupSync && !p.groupSync) throw createError({ statusCode: 409, statusMessage: "Groups can only be synced from one tenant. Enter your tenant ID instead of \"common\" first." });
     // What people were in isn't kept when nobody uses it.
-    if (b.groupSync === false) await tx.oAuthIdentity.updateMany({ where: { provider: id }, data: { groups: [], groupsAt: null } });
+    if (b.groupSync === false) await tx.OAuthIdentity.where({ provider: id }).updateAndCount({ groups: [], groupsAt: null });
     if (!org?.passwordLogin && !providers.some((x) => x.enabled && x.ready)) throw createError({ statusCode: 409, statusMessage: "This is the only way to sign in. Turn on passwords first." });
     return p;
   });

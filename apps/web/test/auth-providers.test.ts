@@ -1,13 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Prisma } from "@flawtrail/db";
 import { loadAuthProviders, scopesOf } from "../server/utils/auth-providers";
+import { standIn } from "../../../packages/db/src/dev/stand-in";
 
 const empty = { clientId: "", clientSecret: "" };
 const stored = { clientId: "ours", clientSecret: "sealed", tenant: "a-tenant", issuer: "https://typed.example", enabled: true };
 const load = async (env: { microsoft?: object; oidc?: object }, row: object = stored) => {
   vi.stubGlobal("useRuntimeConfig", () => ({ oauth: { microsoft: { ...empty, tenant: "", ...env.microsoft }, oidc: { ...empty, issuer: "", label: "", ...env.oidc } } }));
-  const db = { authProvider: { findMany: async () => ["microsoft", "oidc"].map((id) => ({ id, ...row })) } } as unknown as Prisma.TransactionClient;
-  const [microsoft, oidc] = await loadAuthProviders(db);
+  const [microsoft, oidc] = await loadAuthProviders(standIn({ AuthProvider: ["microsoft", "oidc"].map((id) => ({ id, ...row })) }));
   return { microsoft: microsoft!, oidc: oidc! };
 };
 

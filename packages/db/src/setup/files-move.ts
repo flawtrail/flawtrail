@@ -1,6 +1,6 @@
 // `pnpm files:move`: moves uploads from the folder to the bucket (files/move.ts).
 // Only for whoever runs the server.
-import { getPrisma } from "../client";
+import { db } from "../client";
 import { checkFiles } from "../files/check";
 import { AssetError } from "../files/error";
 import { moveFiles } from "../files/move";
@@ -14,14 +14,13 @@ const files = (n: number) => `${n} ${n === 1 ? "file" : "files"}`;
 const listed = (lines: string[]) => [...lines.slice(0, SHOW), ...(lines.length > SHOW ? [`and ${lines.length - SHOW} more`] : [])].map((l) => `  ${l}`).join("\n");
 
 loadEnv();
-const prisma = getPrisma();
 
-await run(prisma, async () => {
+await run(async () => {
   if (!process.env.SECRETS_KEY) throw new SetupError("Set SECRETS_KEY in .env first: without it, no file can be read.");
   try {
     await checkFiles();
     let shown = Date.now();
-    const r = await moveFiles(prisma, undefined, (done, all) => {
+    const r = await moveFiles(db, undefined, (done, all) => {
       if (Date.now() - shown < 5000) return;
       shown = Date.now();
       console.log(`${done} of ${files(all)}`);

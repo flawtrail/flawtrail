@@ -1,5 +1,5 @@
 import type { APIRequestContext, Page } from "@playwright/test";
-import { prisma } from "@flawtrail/db";
+import { db, and, closeDb, count, there } from "@flawtrail/db";
 import { storageFor } from "./env";
 import { expect, expectNoHorizontalOverflow, isMobile, test } from "./fixtures";
 import { apiAs } from "./helpers";
@@ -32,24 +32,24 @@ const SOON = { timeout: 90_000 };
 
 test.beforeAll(async ({ playwright }) => {
   admin = await apiAs(playwright, test.info().project.use.baseURL!, "admin");
-  const system = await prisma.system.findFirstOrThrow({ where: { customerId: null, owners: { some: { user: { email: "maria.haugen@nordlys.example" } } } } });
+  const system = there(await db.System.where((s) => and(s.customerId.isNull(), s.owners.some((sy) => sy.user.some({ email: "maria.haugen@nordlys.example" })))).first());
   ({ id, code } = await post("/api/engagements", { title: TITLE, type: "web_app", systemIds: [system.id] }));
   finding = (await post(`/api/engagements/${id}/findings`, { title: SECRET, severity: "high", systemId: system.id })).id;
   await post(`/api/findings/${finding}/evidence`, { kind: "text", caption: "The reply", body: "200 OK, and it is somebody else's" });
   await post(`/api/engagements/${id}/notes`, { title: "First day", body: "They have two portals." });
   // As if it were delivered: the PDF of a delivery is another spec's.
   const at = new Date();
-  await prisma.finding.update({ where: { id: finding }, data: { state: "ready", releasedAt: at, status: "open" } });
-  await prisma.engagement.update({ where: { id }, data: { status: "delivered", deliveredAt: at } });
+  there(await db.Finding.where({ id: finding }).updateFirst({ state: "ready", releasedAt: at, status: "open" }));
+  there(await db.Engagement.where({ id }).updateFirst({ status: "delivered", deliveredAt: at }));
   before = await whole();
-  const { cleanUpMonths, cleanUpWhat } = await prisma.orgSettings.findFirstOrThrow();
+  const { cleanUpMonths, cleanUpWhat } = there(await db.OrgSettings.first());
   org = { cleanUpMonths, cleanUpWhat };
 });
 test.afterAll(async () => {
   await admin.patch("/api/settings", { data: org });
-  await prisma.engagement.deleteMany({ where: { id } });
+  await db.Engagement.where({ id }).deleteAndCount();
   await admin.dispose();
-  await prisma.$disconnect();
+  await closeDb();
 });
 
 async function unlock(page: Page, how: string, typed: string) {
@@ -85,7 +85,7 @@ test("locking away says what it means, and nothing goes before the passphrase is
   await field.fill(passphrase.slice(1) + passphrase[0]);
   await expect(dialog.getByText(/^Group 1, /)).toBeVisible();
   await expect(lock).toBeDisabled();
-  expect(await prisma.engagement.findUniqueOrThrow({ where: { id } })).toMatchObject({ lock: "" });
+  expect(there(await db.Engagement.first({ id }))).toMatchObject({ lock: "" });
 
   await field.fill(passphrase.toUpperCase().replaceAll("-", " "));
   await lock.click();
@@ -95,7 +95,7 @@ test("locking away says what it means, and nothing goes before the passphrase is
   await expect(page.getByText("1 finding", { exact: true })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Engagement", exact: true })).toHaveCount(0);
   await expectNoHorizontalOverflow(page);
-  expect(await prisma.finding.count({ where: { engagementId: id } })).toBe(0);
+  expect(await count(db.Finding.where({ engagementId: id }))).toBe(0);
 });
 
 test("whatever leads to it says that it is locked", async ({ page, browser }) => {
@@ -157,7 +157,7 @@ test("the passphrase opens it for a day, and then for good, as it was", async ({
 });
 
 test("a time after which evidence is deleted, and one engagement that is kept longer", async ({ page }) => {
-  await prisma.engagement.update({ where: { id }, data: { deliveredAt: new Date(Date.now() - 900 * 86_400_000) } });
+  there(await db.Engagement.where({ id }).updateFirst({ deliveredAt: new Date(Date.now() - 900 * 86_400_000) }));
   await page.goto("/settings/old-engagements");
   const form = page.locator("section", { has: page.getByRole("heading", { name: "Automatic deletion" }) });
   const on = form.getByText("Delete data from old engagements automatically");
@@ -178,7 +178,7 @@ test("a time after which evidence is deleted, and one engagement that is kept lo
   await dialog.getByRole("button", { name: "Keep longer" }).click();
   await expect(row.getByText("Kept longer: There is a dispute")).toBeVisible();
   // Nothing was deleted by any of this.
-  expect(await prisma.evidence.count({ where: { finding: { engagementId: id } } })).toBe(1);
+  expect(await count(db.Evidence.where((e) => e.finding.some({ engagementId: id })))).toBe(1);
 
   await on.click();
   await form.getByRole("button", { name: "Save" }).click();

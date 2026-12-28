@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { always, and, contains, everything, or, startsWith } from "@flawtrail/db";
 
 // People to pick from: a fixer for a finding (owners), a team member, an
 // owner for a system. Names and titles only. With `groups`, those too.
@@ -15,27 +16,27 @@ export default defineEventHandler(async (event) => {
   if (!looksUp(user)) deny("Your role can't search for people.");
   const q = queryValid(event, query);
   const at = q.customer ? ofCustomer(q.customer) : null;
-  const find = q.q ? { contains: q.q, mode: "insensitive" as const } : undefined;
+  const typed = q.q;
   const groups = q.groups
-    ? await prisma.group.findMany({
-        where: { AND: [peopleNear(user), at ? groupsFor(at.customerId) : user.outside ? {} : { customerId: null }], ...(find ? { OR: [{ name: find }, { description: find }] } : {}) },
-        orderBy: { name: "asc" },
-        take: 50,
-        select: { id: true, name: true, description: true, _count: { select: { members: { where: { user: { isActive: true } } } } } },
-      })
+    ? await db.Group.where(peopleNear(user))
+        .where(at ? groupsFor(at.customerId) : user.outside ? everything : (g) => g.customerId.isNull())
+        .where((g) => (typed ? or(contains(g.name, typed), contains(g.description, typed)) : everything()))
+        .orderBy((g) => g.name.asc())
+        .limit(50)
+        .select("id", "name", "description")
+        .include("members", (m) => m.where((x) => x.user.some({ isActive: true })).count())
+        .all()
     : [];
-  const rows = await prisma.user.findMany({
-    where: {
-      isActive: true,
-      kind: "human",
-      AND: [peopleNear(user), at ? peopleFor(at.customerId) : user.outside ? {} : { customerId: null }],
-      ...(q.ids ? { id: { in: q.ids.split(",").slice(0, 100) } } : {}),
-      ...(find ? { OR: [{ name: find }, { title: find }, { email: { startsWith: q.q, mode: "insensitive" } }] } : {}),
-    },
-    orderBy: { name: "asc" },
-    take: 50,
-    select: { id: true, name: true, title: true, vendor: { select: { name: true } }, role: { select: { permissions: true } } },
-  });
+  const rows = await db.User.where({ isActive: true, kind: "human" })
+    .where(peopleNear(user))
+    .where(at ? peopleFor(at.customerId) : user.outside ? everything : (u) => u.customerId.isNull())
+    .where((u) => and(q.ids ? u.id.in(q.ids.split(",").slice(0, 100)) : everything(), typed ? or(contains(u.name, typed), contains(u.title, typed), startsWith(u.email, typed, { anyCase: true })) : everything()))
+    .orderBy((u) => u.name.asc())
+    .limit(50)
+    .select("id", "name", "title")
+    .include("vendor", (v) => v.select("name"))
+    .include("role", (r) => always(r.select("permissions")))
+    .all();
   return {
     items: rows.map((u) => ({
       id: u.id,
@@ -45,6 +46,6 @@ export default defineEventHandler(async (event) => {
       /** Can move a fix along. Others can only read what they were asked to fix. */
       fixes: u.role.permissions.includes("remediation.manage"),
     })),
-    groups: groups.map(({ _count, ...g }) => ({ ...g, people: _count.members })),
+    groups: groups.map(({ members, ...g }) => ({ ...g, people: members })),
   };
 });

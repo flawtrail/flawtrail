@@ -1,1229 +1,1256 @@
+// use prisma-8
+
 // Flawtrail data model: a penetration testing platform for one organisation, and for those it tests for.
 // Its security team, hired consultancies, AI agents and system owners work in
-// the same place. Prisma 7: the connection URL lives in prisma.config.ts.
+// the same place. After a change: CONTRIBUTING.md, "Changing the database".
 
-generator client {
-  provider     = "prisma-client"
-  output       = "../src/generated"
-  moduleFormat = "esm"
+capabilities {
+  +postgres15
+  +postgresDriver
 }
 
-datasource db {
-  provider = "postgresql"
+types {
+  Id        = String @onCreate(id())
+  /// Kept without a time zone, always in UTC.
+  Moment    = DateTime(storage: timestamp)
+  /// The clock of whoever writes the row. The database's own is for rows that SQL adds.
+  CreatedAt = DateTime(storage: timestamp) @default(now()) @onCreate(now())
+  UpdatedAt = DateTime(storage: timestamp) @onCreate(now()) @onUpdate(now())
 }
 
 // ---------------------------------------------------------------------------
 // People, agents, access
 
 model User {
-  id            String    @id @default(cuid())
-  email         String    @unique
-  name          String
+  id Id @id
+  email String
+  name String
   /// human | agent | plugin. Agents never sign in; they use API tokens. A
   /// plugin's account is only a name for what it did.
-  kind          String    @default("human")
+  kind String @default("human")
   /// scrypt hash (nuxt-auth-utils). Null for SSO-only accounts and agents.
-  passwordHash  String?
+  passwordHash String?
   /// The password was made for them (setup, pnpm admin:password). Signing in
   /// with it only lets them choose their own.
-  passwordOnce  Boolean   @default(false)
-  roleId        String
-  role          Role      @relation(fields: [roleId], references: [id])
+  passwordOnce Boolean @default(false)
+  roleId String
+  role Role @relation(fields: [roleId], references: [id], onDelete: Restrict, onUpdate: Cascade, index: false)
   /// The consultancy a consultant works for (null: the organisation's own staff).
-  vendorId      String?
-  vendor        Vendor?   @relation(fields: [vendorId], references: [id], onDelete: SetNull)
+  vendorId String?
+  vendor Vendor? @relation(fields: [vendorId], references: [id], onDelete: SetNull, onUpdate: Cascade, index: false)
   /// Somebody who works at a customer. They see what was released to that
   /// customer and nothing else (null: one of the organisation's own).
-  customerId    String?
-  customer      Customer? @relation("CustomerPeople", fields: [customerId], references: [id], onDelete: Restrict)
+  customerId String?
+  customer Customer? @relation(fields: [customerId], references: [id], onDelete: Restrict, onUpdate: Cascade, index: false)
   /// One of the organisation's own who works for some customers only: those in
   /// worksFor. With none there they reach nothing.
-  someCustomers Boolean   @default(false)
-  isActive      Boolean   @default(true)
-  title         String    @default("")
+  someCustomers Boolean @default(false)
+  isActive Boolean @default(true)
+  title String @default("")
   /// For the people they work with. They write it themselves.
-  phone         String    @default("")
+  phone String @default("")
   /// Agents: what it does and which model or tool runs it.
-  description   String    @default("")
+  description String @default("")
   /// Agents: the person accountable for what the agent submits.
-  ownerId       String?
-  owner         User?     @relation("AgentOwner", fields: [ownerId], references: [id], onDelete: SetNull)
-  agents        User[]    @relation("AgentOwner")
+  ownerId String?
+  owner User? @relation(name: "User_owner", fields: [ownerId], references: [id], onDelete: SetNull, onUpdate: Cascade, index: false)
+  agents User[] @relation(name: "User_owner")
   /// The language Flawtrail is in for them. Null: that of the organisation (appLanguage).
-  locale        String?
+  locale String?
   /// How Flawtrail looks for this person: small | standard | large | larger
-  textSize      String    @default("standard")
+  textSize String @default("standard")
   /// comfortable | compact
-  density       String    @default("comfortable")
+  density String @default("comfortable")
   /// standard | high
-  contrast      String    @default("standard")
+  contrast String @default("standard")
   /// The second step of a password sign-in. The secret is encrypted, and there
   /// from the moment they start setting it up; it counts once totpSince is set.
-  totpSecret    String    @default("")
-  totpSince     DateTime?
+  totpSecret String @default("")
+  totpSince Moment?
   /// The time step of the last code used: a code works once.
-  totpStep      Int?
+  totpStep Int?
   /// Kinds of email they don't want (EMAIL_KINDS in @flawtrail/core).
-  emailOff      String[]  @default([])
-  lastLoginAt   DateTime?
-  lastSeenAt    DateTime?
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  emailOff String[] @default([])
+  lastLoginAt Moment?
+  lastSeenAt Moment?
+  createdAt CreatedAt
+  updatedAt UpdatedAt
 
-  identities       OAuthIdentity[]
-  sessions         UserSession[]
-  passkeys         Passkey[]
-  recoveryCodes    RecoveryCode[]
-  emails           Email[]
-  tokens           ApiToken[]         @relation("TokenUser")
+  identities OAuthIdentity[]
+  sessions UserSession[]
+  passkeys Passkey[]
+  recoveryCodes RecoveryCode[]
+  emails Email[]
+  tokens ApiToken[]
   /// People: the apps they connected. Agents: the connections that act as it.
-  connectedApps    AgentConnection[]  @relation("ConnectionPerson")
-  connections      AgentConnection[]  @relation("ConnectionAgent")
-  worksFor         CustomerStaff[]
-  memberships      EngagementMember[]
-  ownedSystems     SystemOwner[]
-  groups           GroupMember[]
-  findingsCreated  Finding[]          @relation("FindingCreator")
-  findingsAssigned Finding[]          @relation("FindingAssignee")
-  fixes            FindingFixer[]
-  comments         Comment[]
-  threads          CommentThread[]
-  activity         ActivityEvent[]
-  notes            EngagementNote[]
-  logEntries       LogEntry[]         @relation("logAuthor")
-  logEdits         LogEntry[]         @relation("logEditor")
-  views            EngagementView[]
-  retestsRequested Retest[]           @relation("RetestRequester")
-  retestsPerformed Retest[]           @relation("RetestTester")
-  reportsCreated   ReportVersion[]    @relation("ReportCreator")
-  reportLinks      ReportLink[]       @relation("ReportLinkCreator")
-  inboxReported    InboxItem[]        @relation("InboxReporter")
-  inboxDecided     InboxItem[]        @relation("InboxDecider")
-  plugin           Plugin?
-  away             TimeAway[]
-  dashboard        Dashboard?
-  pluginAsked      PluginRequest[]    @relation("PluginRequestAsked")
-  pluginDecided    PluginRequest[]    @relation("PluginRequestDecided")
-  testsAsked       TestRequest[]      @relation("TestRequestAsker")
-  testContact      TestRequest[]      @relation("TestRequestContact")
-  testsDecided     TestRequest[]      @relation("TestRequestDecider")
-  lockedAway       EngagementLock[]   @relation("LockedBy")
+  connectedApps AgentConnection[] @relation(name: "AgentConnection_user")
+  connections AgentConnection[] @relation(name: "AgentConnection_agent")
+  worksFor CustomerStaff[]
+  memberships EngagementMember[]
+  ownedSystems SystemOwner[]
+  groups GroupMember[]
+  findingsCreated Finding[] @relation(name: "Finding_createdBy")
+  findingsAssigned Finding[] @relation(name: "Finding_assignee")
+  fixes FindingFixer[]
+  comments Comment[]
+  threads CommentThread[]
+  activity ActivityEvent[]
+  notes EngagementNote[]
+  logEntries LogEntry[] @relation(name: "LogEntry_author")
+  logEdits LogEntry[] @relation(name: "LogEntry_editedBy")
+  views EngagementView[]
+  retestsRequested Retest[] @relation(name: "Retest_requestedBy")
+  retestsPerformed Retest[] @relation(name: "Retest_tester")
+  reportsCreated ReportVersion[]
+  reportLinks ReportLink[]
+  inboxReported InboxItem[] @relation(name: "InboxItem_reporter")
+  inboxDecided InboxItem[] @relation(name: "InboxItem_decidedBy")
+  plugin Plugin?
+  away TimeAway[]
+  dashboard Dashboard?
+  pluginAsked PluginRequest[] @relation(name: "PluginRequest_askedBy")
+  pluginDecided PluginRequest[] @relation(name: "PluginRequest_decidedBy")
+  testsAsked TestRequest[] @relation(name: "TestRequest_askedBy")
+  testContact TestRequest[] @relation(name: "TestRequest_contact")
+  testsDecided TestRequest[] @relation(name: "TestRequest_decidedBy")
+  lockedAway EngagementLock[]
+
+  @@index([email], map: "User_email_key", unique: true)
 }
 
 /// The home page somebody made for themselves. Without a row, or without a
 /// layout in it, they see the standard one.
 model Dashboard {
-  userId    String   @id
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId String @id
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
   /// DashboardLayout in @flawtrail/core: which widgets, in what order.
-  layout    Json?
+  layout Jsonb?
   /// What they wrote in the note widget. Nobody else can read it.
-  note      String   @default("")
-  updatedAt DateTime @updatedAt
+  note String @default("")
+  updatedAt UpdatedAt
 }
 
 /// When somebody can't be booked for a test. There is no kind for sick leave
 /// and no place for a reason: both would be about their health.
 model TimeAway {
-  id        String   @id @default(cuid())
-  userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id Id @id
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "TimeAway_userId_pluginId_kind_name_startDate_endDate_key")
   /// holiday | conference | training (AWAY_KINDS).
-  kind      String
+  kind String
   /// Which conference or training; a holiday has none.
-  name      String   @default("")
-  startDate DateTime @db.Date
+  name String @default("")
+  startDate Date
   /// The last day of it.
-  endDate   DateTime @db.Date
+  endDate Date
   /// The plugin that brings it from another system and keeps it up to date;
   /// null when a person added it. Without the plugin it would go stale, so it
   /// goes with it.
-  pluginId  String?
-  plugin    Plugin?  @relation(fields: [pluginId], references: [id], onDelete: Cascade)
-  createdAt DateTime @default(now())
+  pluginId String?
+  plugin Plugin? @relation(fields: [pluginId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: false)
+  createdAt CreatedAt
 
-  @@unique([userId, pluginId, kind, name, startDate, endDate])
-  @@index([endDate])
+  @@index([userId, pluginId, kind, name, startDate, endDate], map: "TimeAway_userId_pluginId_kind_name_startDate_endDate_key", unique: true)
+  @@index([endDate], map: "TimeAway_endDate_idx")
 }
 
 /// A named permission set. Built-in roles are seeded and cannot be deleted.
 model Role {
-  id          String   @id @default(cuid())
-  key         String   @unique
-  name        String
-  description String   @default("")
-  permissions String[]
-  builtIn     Boolean  @default(false)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  users       User[]
+  id Id @id
+  key String
+  name String
+  description String @default("")
+  permissions String[] @default([])
+  builtIn Boolean @default(false)
+  createdAt CreatedAt
+  updatedAt UpdatedAt
+  users User[]
+
+  @@index([key], map: "Role_key_key", unique: true)
 }
 
 /// Somebody the organisation tests for: a consultancy's client, or a company in
 /// a group. What belongs to one never shows up at another (src/access.ts).
 /// Without any, everything is the organisation's own.
 model Customer {
-  id            String   @id @default(cuid())
+  id Id @id
   /// Short uppercase key. The codes of its engagements begin with it: NORD-26-001.
-  key           String   @unique
-  name          String   @unique
-  contactName   String   @default("")
-  contactEmail  String   @default("")
-  notes         String   @default("")
+  key String
+  name String
+  contactName String @default("")
+  contactEmail String @default("")
+  notes String @default("")
   /// What its new reports look like (null: the default theme).
-  themeId       String?
-  theme         Theme?   @relation(fields: [themeId], references: [id], onDelete: SetNull)
-  archived      Boolean  @default(false)
+  themeId String?
+  theme Theme? @relation(fields: [themeId], references: [id], onDelete: SetNull, onUpdate: Cascade, index: false)
+  archived Boolean @default(false)
   /// Deleting after a time (src/lock/clean-up.ts): months after delivery. null: as the
   /// organisation has it; 0: never.
   cleanUpMonths Int?
-  cleanUpWhat   String[] @default([])
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  cleanUpWhat String[] @default([])
+  createdAt CreatedAt
+  updatedAt UpdatedAt
 
-  systems     System[]
+  systems System[]
   engagements Engagement[]
   /// Who works there.
-  people      User[]          @relation("CustomerPeople")
+  people User[]
   /// Who works for them, of those who don't work for everyone.
-  staff       CustomerStaff[]
-  groups      Group[]
-  asks        TestRequest[]
+  staff CustomerStaff[]
+  groups Group[]
+  asks TestRequest[]
+
+  @@index([key], map: "Customer_key_key", unique: true)
+  @@index([name], map: "Customer_name_key", unique: true)
 }
 
 model CustomerStaff {
   customerId String
-  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
-  userId     String
-  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  createdAt  DateTime @default(now())
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: false)
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  createdAt CreatedAt
 
   @@id([customerId, userId])
-  @@index([userId])
+  @@index([userId], map: "CustomerStaff_userId_idx")
 }
 
 /// People who work together, such as the developers of one product. A group can
 /// look after a system and fix findings, and then everybody in it does.
 model Group {
-  id          String    @id @default(cuid())
-  name        String
-  description String    @default("")
+  id Id @id
+  name String
+  description String @default("")
   /// Whose people they are (null: the organisation's own).
-  customerId  String?
-  customer    Customer? @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  customerId String?
+  customer Customer? @relation(fields: [customerId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   /// Who says who is in it: "" (people are added here) | microsoft | oidc (the
   /// sign-in service, each time somebody signs in with it).
-  source      String    @default("")
+  source String @default("")
   /// What that service calls it: the object ID in Entra, a name or an ID elsewhere.
-  externalId  String    @default("")
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  externalId String @default("")
+  createdAt CreatedAt
+  updatedAt UpdatedAt
 
   members GroupMember[]
   systems SystemOwnerGroup[]
-  fixes   FindingFixerGroup[]
+  fixes FindingFixerGroup[]
 
-  @@index([customerId])
+  @@index([customerId], map: "Group_customerId_idx")
 }
 
 model GroupMember {
-  groupId   String
-  group     Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
-  userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  createdAt DateTime @default(now())
+  groupId String
+  group Group @relation(fields: [groupId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: false)
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  createdAt CreatedAt
 
   @@id([groupId, userId])
-  @@index([userId])
+  @@index([userId], map: "GroupMember_userId_idx")
 }
 
 /// A consultancy the organisation hires. Its people only see the engagements they're on.
 model Vendor {
-  id           String       @id @default(cuid())
-  name         String       @unique
-  contactName  String       @default("")
-  contactEmail String       @default("")
-  notes        String       @default("")
-  archived     Boolean      @default(false)
-  createdAt    DateTime     @default(now())
-  updatedAt    DateTime     @updatedAt
-  users        User[]
-  engagements  Engagement[]
+  id Id @id
+  name String
+  contactName String @default("")
+  contactEmail String @default("")
+  notes String @default("")
+  archived Boolean @default(false)
+  createdAt CreatedAt
+  updatedAt UpdatedAt
+  users User[]
+  engagements Engagement[]
+
+  @@index([name], map: "Vendor_name_key", unique: true)
 }
 
 /// An API key: of an agent, or of a person, who then does with it what they do
 /// in the app. Only the sha256 is stored; the secret is shown once.
 model ApiToken {
-  id            String    @id @default(cuid())
-  name          String
+  id Id @id
+  name String
   /// First characters of the secret, to recognise it in lists.
-  prefix        String
-  tokenHash     String    @unique
-  userId        String
-  user          User      @relation("TokenUser", fields: [userId], references: [id], onDelete: Cascade)
+  prefix String
+  tokenHash String
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
   /// What it may do besides reading (TOKEN_RIGHTS in core): findings | report | log | imports | engagements
-  rights        String[]
+  rights String[] @default([])
   /// It opens all that its owner can write in, now and later: whoever's key it is, or who owns the agent.
-  followsOwner  Boolean   @default(false)
+  followsOwner Boolean @default(false)
   /// It opens every engagement its agent is on the team of, also those that come later.
-  everywhere    Boolean   @default(false)
+  everywhere Boolean @default(false)
   /// Otherwise only these, and those it made itself. The agent has to be on the team too, or the person has to be able to write there. No relation: one that is gone matches nothing.
-  engagementIds String[]
-  lastUsedAt    DateTime?
-  lastUsedIp    String?
-  expiresAt     DateTime?
-  revokedAt     DateTime?
-  createdById   String?
-  createdAt     DateTime  @default(now())
+  engagementIds String[] @default([])
+  lastUsedAt Moment?
+  lastUsedIp String?
+  expiresAt Moment?
+  revokedAt Moment?
+  createdById String?
+  createdAt CreatedAt
 
-  @@index([userId])
+  @@index([tokenHash], map: "ApiToken_tokenHash_key", unique: true)
+  @@index([userId], map: "ApiToken_userId_idx")
 }
 
 /// An app that somebody connected by signing in (MCP over OAuth), instead of
 /// with a token. It acts as an agent, never as that person, and reaches at most
 /// what they can still reach themselves.
 model AgentConnection {
-  id            String                 @id @default(cuid())
-  agentId       String
-  agent         User                   @relation("ConnectionAgent", fields: [agentId], references: [id], onDelete: Cascade)
+  id Id @id
+  agentId String
+  agent User @relation(name: "AgentConnection_agent", fields: [agentId], references: [id], onDelete: Cascade, onUpdate: Cascade)
   /// Who connected it.
-  userId        String
-  user          User                   @relation("ConnectionPerson", fields: [userId], references: [id], onDelete: Cascade)
+  userId String
+  user User @relation(name: "AgentConnection_user", fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
   /// What the app calls itself. Nobody checked it.
-  clientName    String
+  clientName String
   /// sha256 of its client_id: only that client can use the code and the tokens.
-  clientHash    String
+  clientHash String
   /// Where the browser went back to, with the code.
-  redirectUri   String
+  redirectUri String
   /// The PKCE challenge, S256.
   codeChallenge String
   /// What its tokens open: mcp (/api/mcp) | v1 (/api/v1). Never both.
-  resource      String                 @default("mcp")
+  resource String @default("mcp")
   /// read | write
-  scope         String
+  scope String
   /// "Write in my name": what it sends is theirs, not an agent's. Only for v1, with write.
-  direct        Boolean                @default(false)
+  direct Boolean @default(false)
   /// "Edit the report": it may change what others wrote, too. Only with write.
-  report        Boolean                @default(false)
+  report Boolean @default(false)
   /// It reaches all they can write in, also what comes later.
-  everywhere    Boolean                @default(false)
+  everywhere Boolean @default(false)
   /// Otherwise the engagements they chose for it. No relation: one that is gone matches nothing.
-  engagementIds String[]
+  engagementIds String[] @default([])
   /// When the app picked up its first tokens. Null: allowed, but never finished.
-  startedAt     DateTime?
-  lastUsedAt    DateTime?
-  lastUsedIp    String?
+  startedAt Moment?
+  lastUsedAt Moment?
+  lastUsedIp String?
   /// Null: until somebody ends it.
-  expiresAt     DateTime?
-  endedAt       DateTime?
+  expiresAt Moment?
+  endedAt Moment?
   /// Who ended it: person | admin | app | reuse (a spent token was used again)
-  endedBy       String                 @default("")
-  createdAt     DateTime               @default(now())
-  tokens        AgentConnectionToken[]
+  endedBy String @default("")
+  createdAt CreatedAt
+  tokens AgentConnectionToken[]
 
-  @@index([userId])
-  @@index([agentId])
+  @@index([userId], map: "AgentConnection_userId_idx")
+  @@index([agentId], map: "AgentConnection_agentId_idx")
 }
 
 /// What a connection was handed. Only the sha256 is stored. Spent codes and
 /// refresh tokens stay as long as the connection, to know them when they come back.
 model AgentConnectionToken {
-  id           String          @id @default(cuid())
+  id Id @id
   connectionId String
-  connection   AgentConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  connection AgentConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade, onUpdate: Cascade)
   /// code | access | refresh
-  kind         String
-  tokenHash    String          @unique
-  expiresAt    DateTime?
-  usedAt       DateTime?
+  kind String
+  tokenHash String
+  expiresAt Moment?
+  usedAt Moment?
   /// The refresh token it was given for. Null for those from the sign-in code.
-  fromId       String?
-  createdAt    DateTime        @default(now())
+  fromId String?
+  createdAt CreatedAt
 
-  @@index([connectionId])
-  @@index([fromId])
+  @@index([tokenHash], map: "AgentConnectionToken_tokenHash_key", unique: true)
+  @@index([connectionId], map: "AgentConnectionToken_connectionId_idx")
+  @@index([fromId], map: "AgentConnectionToken_fromId_idx")
 }
 
 /// Links a user to an external identity (Entra ID object id, OIDC sub).
 model OAuthIdentity {
-  id         String    @id @default(cuid())
-  provider   String
+  id Id @id
+  provider String
   /// Whose subject it is: the address of the sign-in service. Another service can use the same one for somebody else.
-  issuer     String    @default("")
-  subject    String
-  email      String?
-  userId     String
-  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  createdAt  DateTime  @default(now())
-  lastUsedAt DateTime  @default(now())
+  issuer String @default("")
+  subject String
+  email String?
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  createdAt CreatedAt
+  lastUsedAt CreatedAt
   /// The groups the service said they are in, [{ id, name }], and when it did (AuthProvider.groupSync).
-  groups     Json      @default("[]")
-  groupsAt   DateTime?
+  groups Jsonb @default(json`[]`)
+  groupsAt Moment?
 
-  @@unique([provider, issuer, subject])
-  @@index([userId])
+  @@index([provider, issuer, subject], map: "OAuthIdentity_provider_issuer_subject_key", unique: true)
+  @@index([userId], map: "OAuthIdentity_userId_idx")
 }
 
 /// Server-side session. The cookie holds only a random secret; its sha256 is the key here.
 model UserSession {
-  id              String       @id @default(cuid())
-  tokenHash       String       @unique
-  userId          String
-  user            User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  method          String
+  id Id @id
+  tokenHash String
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  method String
   /// What is left before it counts as signed in: "" | code (their second step)
   /// | setup (they have none yet, and the organisation asks for one).
-  waitsFor        String       @default("")
-  ip              String?
-  userAgent       String?
-  authenticatedAt DateTime     @default(now())
-  lastSeenAt      DateTime     @default(now())
-  expiresAt       DateTime
-  tickets         LiveTicket[]
+  waitsFor String @default("")
+  ip String?
+  userAgent String?
+  authenticatedAt CreatedAt
+  lastSeenAt CreatedAt
+  expiresAt Moment
+  tickets LiveTicket[]
 
-  @@index([userId])
+  @@index([tokenHash], map: "UserSession_tokenHash_key", unique: true)
+  @@index([userId], map: "UserSession_userId_idx")
 }
 
 /// A way in when the phone with the codes is gone. Each works once, and only its sha256 is stored.
 model RecoveryCode {
-  id        String    @id @default(cuid())
-  userId    String
-  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  codeHash  String
-  usedAt    DateTime?
-  createdAt DateTime  @default(now())
+  id Id @id
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "RecoveryCode_userId_codeHash_key")
+  codeHash String
+  usedAt Moment?
+  createdAt CreatedAt
 
-  @@unique([userId, codeHash])
+  @@index([userId, codeHash], map: "RecoveryCode_userId_codeHash_key", unique: true)
 }
 
 /// A WebAuthn credential. Only the public key is stored.
 model Passkey {
-  id           String    @id @default(cuid())
-  userId       String
-  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id Id @id
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
   /// base64url, as the browser sends it.
-  credentialId String    @unique
-  publicKey    Bytes
-  counter      BigInt    @default(0)
-  transports   String[]
+  credentialId String
+  publicKey Bytes
+  counter BigInt @default(0)
+  transports String[] @default([])
   /// Synced between the person's devices (backup eligible).
-  synced       Boolean   @default(false)
-  name         String
-  createdAt    DateTime  @default(now())
-  lastUsedAt   DateTime?
+  synced Boolean @default(false)
+  name String
+  createdAt CreatedAt
+  lastUsedAt Moment?
 
-  @@index([userId])
+  @@index([credentialId], map: "Passkey_credentialId_key", unique: true)
+  @@index([userId], map: "Passkey_userId_idx")
 }
 
 /// A WebAuthn challenge waiting for its answer. Deleted when used, whatever the outcome.
 model PasskeyChallenge {
-  id        String   @id @default(cuid())
+  id Id @id
   challenge String
   /// register | sign_in
-  purpose   String
+  purpose String
   /// Registration: the person adding the passkey.
-  userId    String?
-  expiresAt DateTime
+  userId String?
+  expiresAt Moment
 
-  @@index([expiresAt])
+  @@index([expiresAt], map: "PasskeyChallenge_expiresAt_idx")
 }
 
 /// Sign-in providers configured in Settings. Environment variables override rows.
 model AuthProvider {
-  id             String   @id // "microsoft" | "oidc"
-  type           String // "microsoft" | "oidc"
-  label          String
-  enabled        Boolean  @default(false)
-  clientId       String   @default("")
+  id String @id // "microsoft" | "oidc"
+  type String // "microsoft" | "oidc"
+  label String
+  enabled Boolean @default(false)
+  clientId String @default("")
   /// Encrypted with SECRETS_KEY ("enc:v1:…").
-  clientSecret   String   @default("")
+  clientSecret String @default("")
   /// Entra tenant id / domain ("common" accepts any directory).
-  tenant         String   @default("")
+  tenant String @default("")
   /// OIDC issuer URL (discovery at /.well-known/openid-configuration).
-  issuer         String   @default("")
-  scopes         String   @default("")
-  autoProvision  Boolean  @default(false)
-  defaultRoleKey String   @default("system_owner")
+  issuer String @default("")
+  scopes String @default("")
+  autoProvision Boolean @default(false)
+  defaultRoleKey String @default("system_owner")
   /// Comma-separated email domains allowed to auto-provision.
-  allowedDomains String   @default("")
+  allowedDomains String @default("")
   /// Read which groups people are in when they sign in (Group.source).
-  groupSync      Boolean  @default(false)
+  groupSync Boolean @default(false)
   /// OIDC: the claim that lists them.
-  groupsClaim    String   @default("groups")
-  updatedAt      DateTime @updatedAt
+  groupsClaim String @default("groups")
+  updatedAt UpdatedAt
 }
 
 /// Organisation-wide settings (singleton id = "org").
 model OrgSettings {
-  id                    String   @id @default("org")
-  orgName               String   @default("Flawtrail")
+  id String @id @default("org")
+  orgName String @default("Flawtrail")
   /// The colour of buttons and links ("#1f5a6e"); "" for the usual one.
-  accentColor           String   @default("")
+  accentColor String @default("")
   /// Shown in the menu and on the sign-in page (Asset ids), in the light and the dark appearance.
-  logoId                String?
-  logoDarkId            String?
+  logoId String?
+  logoDarkId String?
   /// What the platform is called here, in the menu and browser tabs; "" for its own name.
-  appTitle              String   @default("")
+  appTitle String @default("")
   /// The picture in the browser tab (Asset id, kind logo).
-  tabIconId             String?
+  tabIconId String?
   /// The greys: cool | neutral | warm | tinted (with accentColor)
-  tone                  String   @default("cool")
+  tone String @default("cool")
   /// The menu on the left: light | dark | colour
-  menuStyle             String   @default("light")
+  menuStyle String @default("light")
   /// sharp | standard | round
-  corners               String   @default("standard")
+  corners String @default("standard")
   /// A built-in font family, or "" for the usual ones.
-  typeface              String   @default("")
+  typeface String @default("")
   /// What people see until they choose for themselves: system | light | dark
-  colorMode             String   @default("system")
+  colorMode String @default("system")
   /// Behind the sign-in card (Asset id, kind logo), and a line under its heading.
-  signInImageId         String?
-  signInText            String   @default("")
-  passwordLogin         Boolean  @default(true)
-  passkeyLogin          Boolean  @default(true)
+  signInImageId String?
+  signInText String @default("")
+  passwordLogin Boolean @default(true)
+  passkeyLogin Boolean @default(true)
   /// Whoever signs in with a password needs a second step too.
-  twoFactorRequired     Boolean  @default(false)
+  twoFactorRequired Boolean @default(false)
   /// The language of new reports, and the one Flawtrail itself is in.
-  defaultLanguage       String   @default("en")
-  appLanguage           String   @default("en")
+  defaultLanguage String @default("en")
+  appLanguage String @default("en")
   /// Days to fix by severity: { critical: 7, high: 30, … }, null = no deadline.
-  slaDays               Json     @default("{\"critical\":7,\"high\":30,\"medium\":90,\"low\":180,\"info\":null}")
+  slaDays Jsonb @default(json`{"critical":7,"high":30,"medium":90,"low":180,"info":null}`)
   /// Longest a risk acceptance may run before it has to be renewed.
-  riskAcceptanceMaxDays Int      @default(365)
+  riskAcceptanceMaxDays Int @default(365)
   /// Which words in a text say that something is still to be written, with commas between; "" for none.
-  todoWords             String   @default("TODO, TBD, FIXME")
-  aiEnabled             Boolean  @default(false)
-  aiProvider            String   @default("anthropic")
-  aiModel               String   @default("")
-  aiBaseUrl             String   @default("")
+  todoWords String @default("TODO, TBD, FIXME")
+  aiEnabled Boolean @default(false)
+  aiProvider String @default("anthropic")
+  aiModel String @default("")
+  aiBaseUrl String @default("")
   /// Encrypted.
-  aiApiKey              String   @default("")
-  aiAzureDeployment     String   @default("")
-  aiAzureApiVersion     String   @default("2024-10-21")
+  aiApiKey String @default("")
+  aiAzureDeployment String @default("")
+  aiAzureApiVersion String @default("2024-10-21")
   /// Tell administrators in Settings when a new version is out.
-  updateCheck           Boolean  @default(true)
+  updateCheck Boolean @default(true)
   /// About which ones: stable | beta | alpha. Each takes those before it along.
-  updateChannel         String   @default("stable")
+  updateChannel String @default("stable")
   /// People can add when they are away, and whoever plans tests sees it.
-  timeAway              Boolean  @default(false)
+  timeAway Boolean @default(false)
   /// Whoever delivers a report can make a letter about it that the customer can show to others.
-  customerLetter        Boolean  @default(false)
+  customerLetter Boolean @default(false)
   /// Whether the PDFs of reports have a password: never | choose (each engagement) | always.
-  pdfPasswords          String   @default("choose")
+  pdfPasswords String @default("choose")
   /// Whoever delivers a report can share it by link with somebody without an account.
   /// While it is off, no link that exists works either.
-  reportLinks           Boolean  @default(false)
+  reportLinks Boolean @default(false)
   /// The longest such a link may work, in days.
-  reportLinkDays        Int      @default(90)
+  reportLinkDays Int @default(90)
   /// Delete this much of an engagement (CLEAN_UPS in core) so many months after its
   /// report was delivered. 0: never. A customer can have a time of its own.
-  cleanUpMonths         Int      @default(0)
-  cleanUpWhat           String[] @default([])
+  cleanUpMonths Int @default(0)
+  cleanUpWhat String[] @default([])
   /// Everybody who writes findings can connect an app of their own as an agent.
   /// Otherwise only those who manage agents.
-  connectApps           Boolean  @default(false)
+  connectApps Boolean @default(false)
   /// The master switch for plugins.
-  pluginsEnabled        Boolean  @default(true)
+  pluginsEnabled Boolean @default(true)
   /// The least trusted a catalogue plugin may be: official | reviewed | unreviewed.
-  pluginTrust           String   @default("reviewed")
+  pluginTrust String @default("reviewed")
   /// Read the signed list, for new versions and what others share.
-  pluginCatalog         Boolean  @default(true)
+  pluginCatalog Boolean @default(true)
   /// Whether administrators may install a plugin from a file or the server's folder.
-  pluginFiles           Boolean  @default(false)
+  pluginFiles Boolean @default(false)
   /// Whether they may add git repositories, which nobody checks.
-  pluginRepositories    Boolean  @default(false)
+  pluginRepositories Boolean @default(false)
   /// When false the assistant only sees the selected passage, never the rest of the finding.
-  aiSendContext         Boolean  @default(true)
+  aiSendContext Boolean @default(true)
   /// Classification labels whose engagements never go to the AI provider.
-  aiBlockedLabels       String[] @default(["strictly-confidential"])
-  aiNotice              String   @default("")
-  emailEnabled          Boolean  @default(false)
-  smtpHost              String   @default("")
-  smtpPort              Int      @default(587)
+  aiBlockedLabels String[] @default(["strictly-confidential"])
+  aiNotice String @default("")
+  emailEnabled Boolean @default(false)
+  smtpHost String @default("")
+  smtpPort Int @default(587)
   /// starttls (required, never optional) | tls | none
-  smtpSecurity          String   @default("starttls")
-  smtpUser              String   @default("")
+  smtpSecurity String @default("starttls")
+  smtpUser String @default("")
   /// Encrypted.
-  smtpPassword          String   @default("")
-  emailFrom             String   @default("")
+  smtpPassword String @default("")
+  emailFrom String @default("")
   /// Whether an email may name the finding. Otherwise it only says that there is something, with a link.
-  emailDetails          Boolean  @default(false)
+  emailDetails Boolean @default(false)
   /// Who can ask for a test (TestRequest): system owners for the systems they own,
   /// and people at a customer for that company's systems.
-  askOwners             Boolean  @default(false)
-  askCustomers          Boolean  @default(false)
+  askOwners Boolean @default(false)
+  askCustomers Boolean @default(false)
   /// What the organisation asks them of its own accord (AskQuestion[] in @flawtrail/core).
-  askQuestions          Json     @default("[{\"id\":\"personal-data\",\"question\":\"Does it hold personal data?\",\"type\":\"choice\",\"options\":[\"No\",\"Yes, names and contact details\",\"Yes, also sensitive data\"],\"required\":true,\"for\":\"everyone\"}]")
+  askQuestions Jsonb @default(json`[{"id":"personal-data","question":"Does it hold personal data?","type":"choice","options":["No","Yes, names and contact details","Yes, also sensitive data"],"required":true,"for":"everyone"}]`)
   /// Systems should be tested again after so many months (null: nobody is reminded),
   /// and the reminder comes so many weeks before.
-  retestMonths          Int?
-  retestRemindWeeks     Int      @default(8)
-  updatedAt             DateTime @updatedAt
+  retestMonths Int?
+  retestRemindWeeks Int @default(8)
+  updatedAt UpdatedAt
 }
 
 // ---------------------------------------------------------------------------
 // Systems (the organisation's inventory)
 
 model System {
-  id             String             @id @default(cuid())
+  id Id @id
   /// Short uppercase key: PAY, PORTAL.
-  key            String             @unique
-  name           String
-  description    String             @default("")
+  key String
+  name String
+  description String @default("")
   /// web_app | api | mobile_app | infrastructure | saas | ot | identity | other
-  kind           String             @default("web_app")
+  kind String @default("web_app")
   /// critical | high | medium | low
-  criticality    String             @default("medium")
+  criticality String @default("medium")
   /// Classification label key of the data it holds.
-  dataLabel      String             @default("internal")
-  environment    String             @default("production")
-  url            String             @default("")
-  tags           String[]           @default([])
-  fields         Json               @default("{}")
-  archived       Boolean            @default(false)
+  dataLabel String @default("internal")
+  environment String @default("production")
+  url String @default("")
+  tags String[] @default([])
+  fields Jsonb @default(json`{}`)
+  archived Boolean @default(false)
   /// Whose it is (null: the organisation's own).
-  customerId     String?
-  customer       Customer?          @relation(fields: [customerId], references: [id], onDelete: Restrict)
-  createdAt      DateTime           @default(now())
-  updatedAt      DateTime           @updatedAt
-  owners         SystemOwner[]
-  ownerGroups    SystemOwnerGroup[]
-  engagements    EngagementSystem[]
-  findings       Finding[]
+  customerId String?
+  customer Customer? @relation(fields: [customerId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  createdAt CreatedAt
+  updatedAt UpdatedAt
+  owners SystemOwner[]
+  ownerGroups SystemOwnerGroup[]
+  engagements EngagementSystem[]
+  findings Finding[]
   lockedFindings LockedFinding[]
-  inbox          InboxItem[]
-  scopeItems     ScopeItem[]
-  activity       ActivityEvent[]
+  inbox InboxItem[]
+  scopeItems ScopeItem[]
+  activity ActivityEvent[]
 
   /// Tested again after so many months; 0: never. Null: as often as the organisation says.
   retestMonths Int?
 
-  @@index([customerId])
+  @@index([key], map: "System_key_key", unique: true)
+  @@index([customerId], map: "System_customerId_idx")
 }
 
 model SystemOwner {
-  systemId  String
-  system    System   @relation(fields: [systemId], references: [id], onDelete: Cascade)
-  userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  systemId String
+  system System @relation(fields: [systemId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: false)
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
   /// owner | technical
-  role      String   @default("owner")
-  createdAt DateTime @default(now())
+  role String @default("owner")
+  createdAt CreatedAt
 
   @@id([systemId, userId])
-  @@index([userId])
+  @@index([userId], map: "SystemOwner_userId_idx")
 }
 
 /// A group that looks after a system, in the same roles as a person.
 model SystemOwnerGroup {
-  systemId  String
-  system    System   @relation(fields: [systemId], references: [id], onDelete: Cascade)
-  groupId   String
-  group     Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
-  role      String   @default("technical")
-  createdAt DateTime @default(now())
+  systemId String
+  system System @relation(fields: [systemId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: false)
+  groupId String
+  group Group @relation(fields: [groupId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  role String @default("technical")
+  createdAt CreatedAt
 
   @@id([systemId, groupId])
-  @@index([groupId])
+  @@index([groupId], map: "SystemOwnerGroup_groupId_idx")
 }
 
 // ---------------------------------------------------------------------------
 // Engagements
 
 model Engagement {
-  id              String        @id @default(cuid())
+  id Id @id
   /// PT-26-014
-  code            String        @unique
-  title           String
+  code String
+  title String
   /// web_app | api | mobile_app | external_network | internal_network | cloud | ot | code_review | red_team | bug_bounty | retest
-  type            String
+  type String
   /// planned | active | reporting | delivered | closed | cancelled
-  status          String        @default("planned")
+  status String @default("planned")
   /// One-paragraph description for lists and the overview.
-  summary         String        @default("")
+  summary String @default("")
   /// Test window.
-  startDate       DateTime?
-  endDate         DateTime?
+  startDate Moment?
+  endDate Moment?
   /// Who it is for (null: the organisation itself). Its systems are theirs too.
-  customerId      String?
-  customer        Customer?     @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  customerId String?
+  customer Customer? @relation(fields: [customerId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   /// The consultancy doing the work (null: the security team itself).
-  vendorId        String?
-  vendor          Vendor?       @relation(fields: [vendorId], references: [id], onDelete: SetNull)
+  vendorId String?
+  vendor Vendor? @relation(fields: [vendorId], references: [id], onDelete: SetNull, onUpdate: Cascade, index: false)
   /// Report presentation.
-  subtitle        String        @default("")
-  versionLabel    String        @default("1.0")
-  label           String        @default("confidential")
-  language        String        @default("en")
-  themeId         String?
-  theme           Theme?        @relation(fields: [themeId], references: [id], onDelete: SetNull)
+  subtitle String @default("")
+  versionLabel String @default("1.0")
+  label String @default("confidential")
+  language String @default("en")
+  themeId String?
+  theme Theme? @relation(fields: [themeId], references: [id], onDelete: SetNull, onUpdate: Cascade, index: false)
   /// The version of a theme its report stays on (null: always the newest of its theme).
-  themeVersionId  String?
-  themeVersion    ThemeVersion? @relation(fields: [themeVersionId], references: [id], onDelete: SetNull)
-  fields          Json          @default("{}")
+  themeVersionId String?
+  themeVersion ThemeVersion? @relation(fields: [themeVersionId], references: [id], onDelete: SetNull, onUpdate: Cascade, index: false)
+  fields Jsonb @default(json`{}`)
   /// Excluded from the AI assistant regardless of label.
-  aiExcluded      Boolean       @default(false)
+  aiExcluded Boolean @default(false)
   /// Plugins never see it.
-  pluginsExcluded Boolean       @default(false)
+  pluginsExcluded Boolean @default(false)
   /// The report lists the AI agents on the team too, after the people.
-  agentsInReport  Boolean       @default(false)
+  agentsInReport Boolean @default(false)
   /// Its PDFs have a password, where the organisation leaves that to each engagement.
-  pdfProtected    Boolean       @default(false)
-  pdfPassword     PdfPassword?
+  pdfProtected Boolean @default(false)
+  pdfPassword PdfPassword?
   /// Yjs state of the report sections (one fragment per section id).
-  reportYjs       Bytes?
+  reportYjs Bytes?
   /// What was chosen for the customer letter the last time (letterChoicesSchema).
-  letter          Json?
+  letter Jsonb?
   /// Next finding number.
-  findingSeq      Int           @default(1)
-  deliveredAt     DateTime?
-  closedAt        DateTime?
+  findingSeq Int @default(1)
+  deliveredAt Moment?
+  closedAt Moment?
   /// "" | locking | locked | unlocking | reading: whether what it holds is locked away
   /// (src/lock). Nothing in it can be changed while this isn't "".
-  lock            String       @default("")
+  lock String @default("")
   /// Nothing of it is deleted after a time before this date, and why.
-  keepUntil       DateTime?
-  keepReason      String       @default("")
-  createdById     String?
-  createdAt       DateTime      @default(now())
-  updatedAt       DateTime      @updatedAt
+  keepUntil Moment?
+  keepReason String @default("")
+  createdById String?
+  createdAt CreatedAt
+  updatedAt UpdatedAt
 
   /// The test before, whose open findings the team looks at first.
-  earlierId  String?
-  earlier    Engagement?   @relation("TestedAgain", fields: [earlierId], references: [id], onDelete: SetNull)
-  later      Engagement[]  @relation("TestedAgain")
+  earlierId String?
+  earlier Engagement? @relation(name: "Engagement_earlier", fields: [earlierId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  later Engagement[] @relation(name: "Engagement_earlier")
   /// What somebody asked for, when it was made of that.
-  askedFor   TestRequest?  @relation("TestRequestMade")
-  askedAgain TestRequest[] @relation("TestRequestEarlier")
+  askedFor TestRequest? @relation(name: "TestRequest_engagement")
+  askedAgain TestRequest[] @relation(name: "TestRequest_earlier")
 
-  members        EngagementMember[]
-  systems        EngagementSystem[]
-  scope          ScopeItem[]
-  assets         Asset[]
-  sections       ReportSection[]
-  paths          AttackPath[]
-  findings       Finding[]
-  checklists     EngagementChecklist[]
-  notes          EngagementNote[]
-  logEntries     LogEntry[]
-  imports        ImportBatch[]
-  reports        ReportVersion[]
-  threads        CommentThread[]
-  activity       ActivityEvent[]
-  views          EngagementView[]
-  retests        Retest[]
-  pluginData     PluginStore[]
+  members EngagementMember[]
+  systems EngagementSystem[]
+  scope ScopeItem[]
+  assets Asset[]
+  sections ReportSection[]
+  paths AttackPath[]
+  findings Finding[]
+  checklists EngagementChecklist[]
+  notes EngagementNote[]
+  logEntries LogEntry[]
+  imports ImportBatch[]
+  reports ReportVersion[]
+  threads CommentThread[]
+  activity ActivityEvent[]
+  views EngagementView[]
+  retests Retest[]
+  pluginData PluginStore[]
   pluginRequests PluginRequest[]
-  locked         EngagementLock?
+  locked EngagementLock?
   lockedFindings LockedFinding[]
-  cleanUp        EngagementCleanUp?
+  cleanUp EngagementCleanUp?
 
-  @@index([status])
-  @@index([updatedAt])
-  @@index([customerId])
-  @@index([earlierId])
+  @@index([code], map: "Engagement_code_key", unique: true)
+  @@index([status], map: "Engagement_status_idx")
+  @@index([updatedAt], map: "Engagement_updatedAt_idx")
+  @@index([customerId], map: "Engagement_customerId_idx")
+  @@index([earlierId], map: "Engagement_earlierId_idx")
+  // A locked engagement has nothing left in it that says what was found. In the words PostgreSQL has for it, so the two can be compared.
+  @@check(expression: sql`((lock <> ALL (ARRAY['locked'::text, 'unlocking'::text])) OR ((summary = ''::text) AND (subtitle = ''::text) AND (fields = '{}'::jsonb) AND ("reportYjs" IS NULL) AND (letter IS NULL)))`, map: "Engagement_locked_is_empty")
 }
 
 /// A test that somebody asks for: the form as they filled it in, what was said
 /// about it, and the engagement it became. Who sees it is decided in src/asking.ts.
 model TestRequest {
-  id           String      @id @default(cuid())
+  id Id @id
   /// draft | waiting | question | planned | declined | withdrawn (AskState)
-  state        String      @default("draft")
+  state String @default("draft")
   /// What happened last, for the team: asked | changed | answered
-  news         String      @default("asked")
-  askedById    String?
-  askedBy      User?       @relation("TestRequestAsker", fields: [askedById], references: [id], onDelete: SetNull)
+  news String @default("asked")
+  askedById String?
+  askedBy User? @relation(name: "TestRequest_askedBy", fields: [askedById], references: [id], onDelete: SetNull, onUpdate: Cascade)
   /// Whose it is, like its systems (null: the organisation's own).
-  customerId   String?
-  customer     Customer?   @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  customerId String?
+  customer Customer? @relation(fields: [customerId], references: [id], onDelete: Cascade, onUpdate: Cascade)
   /// Systems of that customer. No relation: one that is gone matches nothing.
-  systemIds    String[]    @default([])
+  systemIds String[] @default([])
   /// What isn't among the systems yet, by name.
-  newSystems   String[]    @default([])
+  newSystems String[] @default([])
   /// web_app | api | mobile_app | network | unsure (ASK_KINDS), and test | production | both
-  kind         String      @default("")
-  place        String      @default("")
+  kind String @default("")
+  place String @default("")
   /// What is new or worries them.
-  worries      String      @default("")
+  worries String @default("")
   /// What they wish for. The team chooses the dates.
-  readyFrom    DateTime?   @db.Date
-  neededBy     DateTime?   @db.Date
-  why          String      @default("")
-  notOn        String      @default("")
-  contactId    String?
-  contact      User?       @relation("TestRequestContact", fields: [contactId], references: [id], onDelete: SetNull)
+  readyFrom Date?
+  neededBy Date?
+  why String @default("")
+  notOn String @default("")
+  contactId String?
+  contact User? @relation(name: "TestRequest_contact", fields: [contactId], references: [id], onDelete: SetNull, onUpdate: Cascade)
   /// To the organisation's own questions, with the words of the question then (AskAnswer[]).
-  answers      Json        @default("[]")
+  answers Jsonb @default(json`[]`)
   /// The test before, when they ask to test again, and whether its scope still fits.
-  earlierId    String?
-  earlier      Engagement? @relation("TestRequestEarlier", fields: [earlierId], references: [id], onDelete: SetNull)
-  sameScope    Boolean     @default(true)
+  earlierId String?
+  earlier Engagement? @relation(name: "TestRequest_earlier", fields: [earlierId], references: [id], onDelete: SetNull, onUpdate: Cascade, index: false)
+  sameScope Boolean @default(true)
   /// Questions back and their answers (AskMessage[]).
-  messages     Json        @default("[]")
+  messages Jsonb @default(json`[]`)
   /// Counts what whoever asked changes, so nobody plans what they haven't read.
-  revision     Int         @default(1)
+  revision Int @default(1)
   /// Why it was declined. Whoever asked can read this.
-  reason       String      @default("")
-  decidedById  String?
-  decidedBy    User?       @relation("TestRequestDecider", fields: [decidedById], references: [id], onDelete: SetNull)
-  decidedAt    DateTime?
-  engagementId String?     @unique
-  engagement   Engagement? @relation("TestRequestMade", fields: [engagementId], references: [id], onDelete: SetNull)
-  sentAt       DateTime?
-  createdAt    DateTime    @default(now())
-  updatedAt    DateTime    @updatedAt
+  reason String @default("")
+  decidedById String?
+  decidedBy User? @relation(name: "TestRequest_decidedBy", fields: [decidedById], references: [id], onDelete: SetNull, onUpdate: Cascade, index: false)
+  decidedAt Moment?
+  engagementId String?
+  engagement Engagement? @relation(name: "TestRequest_engagement", fields: [engagementId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  sentAt Moment?
+  createdAt CreatedAt
+  updatedAt UpdatedAt
 
-  @@index([state])
-  @@index([askedById])
-  @@index([contactId])
-  @@index([customerId])
-  @@index([systemIds], type: Gin)
+  @@index([engagementId], map: "TestRequest_engagementId_key", unique: true)
+  @@index([state], map: "TestRequest_state_idx")
+  @@index([askedById], map: "TestRequest_askedById_idx")
+  @@index([contactId], map: "TestRequest_contactId_idx")
+  @@index([customerId], map: "TestRequest_customerId_idx")
+  @@index([systemIds], map: "TestRequest_systemIds_idx", type: "gin")
 }
 
 /// The encrypted file with everything secret about an engagement, and what tells the
 /// right passphrase from a wrong one. Neither the passphrase nor a key is anywhere.
 model EngagementLock {
-  engagementId String     @id
-  engagement   Engagement @relation(fields: [engagementId], references: [id], onDelete: Cascade)
+  engagementId String @id
+  engagement Engagement @relation(fields: [engagementId], references: [id], onDelete: Cascade, onUpdate: Cascade)
   /// What the passphrase is stretched with (scrypt): { salt, N, r, p }.
-  stretch      Json
+  stretch Jsonb
   /// Made from the passphrase. It can lock and not unlock.
-  publicKey    String
-  reason       String     @default("")
-  lockedById   String?
-  lockedBy     User?      @relation("LockedBy", fields: [lockedById], references: [id], onDelete: SetNull)
+  publicKey String
+  reason String @default("")
+  lockedById String?
+  lockedBy User? @relation(fields: [lockedById], references: [id], onDelete: SetNull, onUpdate: Cascade, index: false)
   /// When the passphrase was made. Without `confirmedAt` nobody has typed it back yet.
-  madeAt       DateTime   @default(now())
-  confirmedAt  DateTime?
-  lockedAt     DateTime?
+  madeAt CreatedAt
+  confirmedAt Moment?
+  lockedAt Moment?
   /// The beginning of the file, with its key in a box that only the passphrase opens.
-  header       Bytes?
+  header Bytes?
   /// The parts of the file (Asset ids), in their order.
-  parts        String[]   @default([])
-  bytes        BigInt     @default(0)
+  parts String[] @default([])
+  bytes BigInt @default(0)
   /// How much of what is in it (LockedContents in core).
-  contents     Json       @default("{}")
+  contents Jsonb @default(json`{}`)
   /// Opened for reading until then.
-  readUntil    DateTime?
-  openedById   String?
+  readUntil Moment?
+  openedById String?
   /// Why the last attempt didn't work.
-  error        String     @default("")
+  error String @default("")
 }
 
 /// What is still known of a finding whose engagement is locked away: enough to count it
 /// and to say where an old link leads. Never what it is about. It has the finding's id.
 model LockedFinding {
-  id              String     @id
-  engagementId    String
-  engagement      Engagement @relation(fields: [engagementId], references: [id], onDelete: Cascade)
-  number          Int?
-  severity        String
-  state           String
-  status          String?
-  systemId        String?
-  system          System?    @relation(fields: [systemId], references: [id], onDelete: SetNull)
-  releasedAt      DateTime?
-  dueAt           DateTime?
-  resolvedAt      DateTime?
-  statusChangedAt DateTime?
-  createdAt       DateTime
+  id String @id
+  engagementId String
+  engagement Engagement @relation(fields: [engagementId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  number Int?
+  severity String
+  state String
+  status String?
+  systemId String?
+  system System? @relation(fields: [systemId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  releasedAt Moment?
+  dueAt Moment?
+  resolvedAt Moment?
+  statusChangedAt Moment?
+  createdAt Moment
   /// Who was asked to fix it: people and groups. Their old links say that it is locked away.
-  fixerIds        String[]   @default([])
-  groupIds        String[]   @default([])
+  fixerIds String[] @default([])
+  groupIds String[] @default([])
 
-  @@index([engagementId])
-  @@index([systemId])
+  @@index([engagementId], map: "LockedFinding_engagementId_idx")
+  @@index([systemId], map: "LockedFinding_systemId_idx")
 }
 
 /// What is going to be deleted of an engagement after its time (src/lock/clean-up.ts).
 /// Nothing is deleted that wasn't in here, and announced, for 30 days.
 model EngagementCleanUp {
-  engagementId String     @id
-  engagement   Engagement @relation(fields: [engagementId], references: [id], onDelete: Cascade)
+  engagementId String @id
+  engagement Engagement @relation(fields: [engagementId], references: [id], onDelete: Cascade, onUpdate: Cascade)
   /// What was announced and is still to do, as in CLEAN_UPS in core. Empty when nothing is.
-  what         String[]   @default([])
-  dueAt        DateTime?
-  announcedAt  DateTime?
-  remindedAt   DateTime?
+  what String[] @default([])
+  dueAt Moment?
+  announcedAt Moment?
+  remindedAt Moment?
   /// What was done since the last delivery, and when.
-  done         String[]   @default([])
-  doneAt       DateTime?
+  done String[] @default([])
+  doneAt Moment?
   /// Why it can't be done yet.
-  waits        String     @default("")
+  waits String @default("")
 
-  @@index([dueAt])
+  @@index([dueAt], map: "EngagementCleanUp_dueAt_idx")
 }
 
 /// Files whose last record is gone, until the storage has let go of them too.
 model RemovedFile {
-  path      String   @id
-  createdAt DateTime @default(now())
+  path String @id
+  createdAt CreatedAt
 }
 
 model EngagementMember {
   engagementId String
-  engagement   Engagement @relation(fields: [engagementId], references: [id], onDelete: Cascade)
-  userId       String
-  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  engagement Engagement @relation(fields: [engagementId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: false)
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
   /// lead | tester | reviewer | agent | observer
-  role         String     @default("tester")
-  addedAt      DateTime   @default(now())
+  role String @default("tester")
+  addedAt CreatedAt
 
   @@id([engagementId, userId])
-  @@index([userId])
+  @@index([userId], map: "EngagementMember_userId_idx")
 }
 
 model EngagementSystem {
   engagementId String
-  engagement   Engagement @relation(fields: [engagementId], references: [id], onDelete: Cascade)
-  systemId     String
-  system       System     @relation(fields: [systemId], references: [id], onDelete: Cascade)
+  engagement Engagement @relation(fields: [engagementId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: false)
+  systemId String
+  system System @relation(fields: [systemId], references: [id], onDelete: Cascade, onUpdate: Cascade)
 
   @@id([engagementId, systemId])
-  @@index([systemId])
+  @@index([systemId], map: "EngagementSystem_systemId_idx")
 }
 
 model ScopeItem {
-  id           String     @id @default(cuid())
+  id Id @id
   engagementId String
-  engagement   Engagement @relation(fields: [engagementId], references: [id], onDelete: Cascade)
+  engagement Engagement @relation(fields: [engagementId], references: [id], onDelete: Cascade, onUpdate: Cascade)
   /// url | domain | host | ip_range | api | mobile_app | repository | cloud_account | other
-  kind         String
-  value        String
-  notes        String     @default("")
-  inScope      Boolean    @default(true)
-  systemId     String?
-  system       System?    @relation(fields: [systemId], references: [id], onDelete: SetNull)
-  order        Int        @default(0)
-  createdAt    DateTime   @default(now())
+  kind String
+  value String
+  notes String @default("")
+  inScope Boolean @default(true)
+  systemId String?
+  system System? @relation(fields: [systemId], references: [id], onDelete: SetNull, onUpdate: Cascade, index: false)
+  order Int @default(0)
+  createdAt CreatedAt
 
-  @@index([engagementId])
+  @@index([engagementId], map: "ScopeItem_engagementId_idx")
 }
 
 /// A narrative part of the report (executive summary, methodology …). The
 /// generated parts are report components inside the content.
 model ReportSection {
-  id           String     @id @default(cuid())
+  id Id @id
   engagementId String
-  engagement   Engagement @relation(fields: [engagementId], references: [id], onDelete: Cascade)
-  title        String
+  engagement Engagement @relation(fields: [engagementId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "ReportSection_engagementId_order_idx")
+  title String
   /// ProseMirror JSON projection of the section's Yjs fragment.
-  content      Json
-  order        Int        @default(0)
-  updatedAt    DateTime   @updatedAt
-  createdAt    DateTime   @default(now())
-  versions     ReportSectionVersion[]
+  content Jsonb
+  order Int @default(0)
+  updatedAt UpdatedAt
+  createdAt CreatedAt
+  versions ReportSectionVersion[]
 
-  @@index([engagementId, order])
+  @@index([engagementId, order], map: "ReportSection_engagementId_order_idx")
 }
 
 /// What a section said around a change by an agent, app or key, and before something was restored.
 model ReportSectionVersion {
-  id          String        @id @default(cuid())
-  sectionId   String
-  section     ReportSection @relation(fields: [sectionId], references: [id], onDelete: Cascade)
-  number      Int
+  id Id @id
+  sectionId String
+  section ReportSection @relation(fields: [sectionId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "ReportSectionVersion_sectionId_number_key")
+  number Int
   /// before (what people had written) | agent | restore
-  kind        String
-  title       String
-  content     Json
+  kind String
+  title String
+  content Jsonb
   createdById String?
   /// The app or API key it was done with, when that writes in somebody's name.
-  via         String        @default("")
+  via String @default("")
   /// agent: when a person said that they read it, or delivered the report with it.
-  readAt      DateTime?
-  createdAt   DateTime      @default(now())
+  readAt Moment?
+  createdAt CreatedAt
 
-  @@unique([sectionId, number])
+  @@index([sectionId, number], map: "ReportSectionVersion_sectionId_number_key", unique: true)
 }
 
 /// How findings together lead somewhere worse than each of them alone.
 model AttackPath {
-  id           String       @id @default(cuid())
+  id Id @id
   engagementId String
-  engagement   Engagement   @relation(fields: [engagementId], references: [id], onDelete: Cascade)
-  title        String
+  engagement Engagement @relation(fields: [engagementId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "AttackPath_engagementId_fingerprint_key")
+  title String
   /// critical | high | medium | low | info: the path as a whole, not its worst step
-  severity     String       @default("high")
+  severity String @default("high")
   /// What someone has at the end of it.
-  outcome      String       @default("")
-  inReport     Boolean      @default(true)
-  order        Int          @default(0)
+  outcome String @default("")
+  inReport Boolean @default(true)
+  order Int @default(0)
   /// What proposed it, for paths that came with an import.
-  source       String       @default("")
+  source String @default("")
   /// Dedupe key for imports.
-  fingerprint  String?
-  createdById  String?
-  createdAt    DateTime     @default(now())
-  updatedAt    DateTime     @updatedAt
-  steps        AttackStep[]
+  fingerprint String?
+  createdById String?
+  createdAt CreatedAt
+  updatedAt UpdatedAt
+  steps AttackStep[]
 
-  @@unique([engagementId, fingerprint])
-  @@index([engagementId, order])
+  @@index([engagementId, fingerprint], map: "AttackPath_engagementId_fingerprint_key", unique: true)
+  @@index([engagementId, order], map: "AttackPath_engagementId_order_idx")
 }
 
 model AttackStep {
-  id        String     @id @default(cuid())
-  pathId    String
-  path      AttackPath @relation(fields: [pathId], references: [id], onDelete: Cascade)
-  order     Int        @default(0)
+  id Id @id
+  pathId String
+  path AttackPath @relation(fields: [pathId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "AttackStep_pathId_order_idx")
+  order Int @default(0)
   /// The weakness that made the step possible. Not every step has one.
   findingId String?
-  finding   Finding?   @relation(fields: [findingId], references: [id], onDelete: SetNull)
+  finding Finding? @relation(fields: [findingId], references: [id], onDelete: SetNull, onUpdate: Cascade)
   /// Empty: the finding's title.
-  title     String     @default("")
-  text      String     @default("")
+  title String @default("")
+  text String @default("")
 
-  @@index([pathId, order])
-  @@index([findingId])
+  @@index([pathId, order], map: "AttackStep_pathId_order_idx")
+  @@index([findingId], map: "AttackStep_findingId_idx")
 }
 
 /// Recently opened engagements per user (home, palette, pins).
 model EngagementView {
-  userId       String
-  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "EngagementView_userId_openedAt_idx")
   engagementId String
-  engagement   Engagement @relation(fields: [engagementId], references: [id], onDelete: Cascade)
-  openedAt     DateTime   @default(now())
-  pinned       Boolean    @default(false)
+  engagement Engagement @relation(fields: [engagementId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: false)
+  openedAt CreatedAt
+  pinned Boolean @default(false)
 
   @@id([userId, engagementId])
-  @@index([userId, openedAt])
+  @@index([userId, openedAt], map: "EngagementView_userId_openedAt_idx")
 }
 
 /// The testing journal: what was tried when, and what is still worth a look, by people and agents.
 model EngagementNote {
-  id           String       @id @default(cuid())
+  id Id @id
   engagementId String
-  engagement   Engagement   @relation(fields: [engagementId], references: [id], onDelete: Cascade)
-  authorId     String?
-  author       User?        @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  engagement Engagement @relation(fields: [engagementId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "EngagementNote_engagementId_createdAt_idx")
+  authorId String?
+  author User? @relation(fields: [authorId], references: [id], onDelete: SetNull, onUpdate: Cascade, index: false)
   /// note | agent_log | import | lead
-  kind         String       @default("note")
-  body         String
+  kind String @default("note")
+  body String
   /// lead: when somebody was done with it. Null: it is open.
-  doneAt       DateTime?
+  doneAt Moment?
   /// lead: what came of it.
-  outcome      String       @default("")
+  outcome String @default("")
   /// What it is about. lead: the finding it became.
-  findingId    String?
-  finding      Finding?     @relation(fields: [findingId], references: [id], onDelete: SetNull)
+  findingId String?
+  finding Finding? @relation(fields: [findingId], references: [id], onDelete: SetNull, onUpdate: Cascade, index: false)
   /// import: what it is the record of.
-  importId     String?      @unique
-  import       ImportBatch? @relation(fields: [importId], references: [id], onDelete: SetNull)
-  createdAt    DateTime     @default(now())
+  importId String?
+  import ImportBatch? @relation(fields: [importId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  createdAt CreatedAt
 
-  @@index([engagementId, createdAt])
+  @@index([importId], map: "EngagementNote_importId_key", unique: true)
+  @@index([engagementId, createdAt], map: "EngagementNote_engagementId_createdAt_idx")
 }
 
 /// The activity log: who did what, from where, against what and when. For the team only.
 model LogEntry {
-  id           String     @id @default(cuid())
+  id Id @id
   engagementId String
-  engagement   Engagement @relation(fields: [engagementId], references: [id], onDelete: Cascade)
+  engagement Engagement @relation(fields: [engagementId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "LogEntry_engagementId_key_key")
   /// Who wrote it down: a person or an agent.
-  authorId     String?
-  author       User?      @relation("logAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+  authorId String?
+  author User? @relation(name: "LogEntry_author", fields: [authorId], references: [id], onDelete: SetNull, onUpdate: Cascade)
   /// Who did it, by name: the author's, or what an imported file says.
-  who          String
+  who String
   /// The token or connected app it came with.
-  tokenId      String?
+  tokenId String?
   /// Hashed with who sent it, so that sending an entry twice adds it once.
-  key          String?
+  key String?
   /// The file it came from, when it was imported.
-  importId     String?
-  startedAt    DateTime
+  importId String?
+  startedAt Moment
   /// Null: a moment, or nobody wrote when it ended.
-  endedAt      DateTime?
-  tool         String     @default("")
-  command      String     @default("")
-  source       String     @default("")
-  target       String     @default("")
-  account      String     @default("")
-  description  String     @default("")
-  output       String     @default("")
-  outcome      String     @default("")
-  tags         String[]
-  findingId    String?
-  finding      Finding?   @relation(fields: [findingId], references: [id], onDelete: SetNull)
-  createdAt    DateTime   @default(now())
-  editedAt     DateTime?
-  editedById   String?
-  editedBy     User?      @relation("logEditor", fields: [editedById], references: [id], onDelete: SetNull)
+  endedAt Moment?
+  tool String @default("")
+  command String @default("")
+  source String @default("")
+  target String @default("")
+  account String @default("")
+  description String @default("")
+  output String @default("")
+  outcome String @default("")
+  tags String[] @default([])
+  findingId String?
+  finding Finding? @relation(fields: [findingId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  createdAt CreatedAt
+  editedAt Moment?
+  editedById String?
+  editedBy User? @relation(name: "LogEntry_editedBy", fields: [editedById], references: [id], onDelete: SetNull, onUpdate: Cascade, index: false)
 
-  @@unique([engagementId, key])
-  @@index([engagementId, startedAt, id])
-  @@index([engagementId, importId])
-  @@index([findingId])
-  @@index([authorId])
+  @@index([engagementId, key], map: "LogEntry_engagementId_key_key", unique: true)
+  @@index([engagementId, startedAt, id], map: "LogEntry_engagementId_startedAt_id_idx")
+  @@index([engagementId, importId], map: "LogEntry_engagementId_importId_idx")
+  @@index([findingId], map: "LogEntry_findingId_idx")
+  @@index([authorId], map: "LogEntry_authorId_idx")
 }
 
 // ---------------------------------------------------------------------------
 // Findings
 
 model Finding {
-  id             String     @id @default(cuid())
-  engagementId   String
-  engagement     Engagement @relation(fields: [engagementId], references: [id], onDelete: Cascade)
+  id Id @id
+  engagementId String
+  engagement Engagement @relation(fields: [engagementId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "Finding_engagementId_number_key")
   /// Per-engagement number (F-07), given when the finding leaves triage. Never reused.
-  number         Int?
-  systemId       String?
-  system         System?    @relation(fields: [systemId], references: [id], onDelete: SetNull)
-  title          String
+  number Int?
+  systemId String?
+  system System? @relation(fields: [systemId], references: [id], onDelete: SetNull, onUpdate: Cascade, index: "Finding_systemId_status_idx")
+  title String
   /// critical | high | medium | low | info
-  severity       String     @default("medium")
-  cvssVector     String     @default("")
-  cvssScore      Float?
-  cwe            String     @default("")
-  owasp          String     @default("")
+  severity String @default("medium")
+  cvssVector String @default("")
+  cvssScore Float?
+  cwe String @default("")
+  owasp String @default("")
   /// Affected URLs, endpoints, hosts, components.
-  affected       String[]   @default([])
+  affected String[] @default([])
   /// Narrative parts (ProseMirror JSON), projected from the Yjs fragments of the same name.
-  description    Json?
-  impact         Json?
-  steps          Json?
-  recommendation Json?
-  references     String[]   @default([])
-  tags           String[]   @default([])
-  fields         Json       @default("{}")
+  description Jsonb?
+  impact Jsonb?
+  steps Jsonb?
+  recommendation Jsonb?
+  references String[] @default([])
+  tags String[] @default([])
+  fields Jsonb @default(json`{}`)
   /// Yjs state: fragments description, impact, steps, recommendation.
-  yjsState       Bytes?
-  plainText      String     @default("")
+  yjsState Bytes?
+  plainText String @default("")
   /// How many TODOs are in the narrative; null: not counted yet (countTodos).
-  todos          Int?
+  todos Int?
 
   // QA
   /// triage | draft | in_review | changes_requested | ready | dismissed
-  state          String           @default("draft")
+  state String @default("draft")
   /// manual | ai (a person had the assistant draft it) | template | agent | import
-  source         String           @default("manual")
+  source String @default("manual")
   /// Tool, rule or agent that produced it ("nuclei: CVE-2024-…").
-  sourceDetail   String           @default("")
+  sourceDetail String @default("")
   /// Dedupe key for imports and agents.
-  fingerprint    String?
-  templateId     String?
-  template       FindingTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
-  duplicateOfId  String?
-  duplicateOf    Finding?         @relation("Duplicates", fields: [duplicateOfId], references: [id], onDelete: SetNull)
-  duplicates     Finding[]        @relation("Duplicates")
-  createdById    String?
-  createdBy      User?            @relation("FindingCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  fingerprint String?
+  templateId String?
+  template FindingTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull, onUpdate: Cascade, index: false)
+  duplicateOfId String?
+  duplicateOf Finding? @relation(name: "Finding_duplicateOf", fields: [duplicateOfId], references: [id], onDelete: SetNull, onUpdate: Cascade, index: false)
+  duplicates Finding[] @relation(name: "Finding_duplicateOf")
+  createdById String?
+  createdBy User? @relation(name: "Finding_createdBy", fields: [createdById], references: [id], onDelete: SetNull, onUpdate: Cascade, index: false)
   /// The tester writing it.
-  assigneeId     String?
-  assignee       User?            @relation("FindingAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  assigneeId String?
+  assignee User? @relation(name: "Finding_assignee", fields: [assigneeId], references: [id], onDelete: SetNull, onUpdate: Cascade, index: false)
   lastEditedById String?
-  lastEditedAt   DateTime         @default(now())
+  lastEditedAt CreatedAt
 
   // Remediation (after release)
-  releasedAt       DateTime?
-  releasedById     String?
+  releasedAt Moment?
+  releasedById String?
   /// open | in_progress | ready_for_retest | resolved | risk_accepted | false_positive (null before release)
-  status           String?
-  dueAt            DateTime?
+  status String?
+  dueAt Moment?
   /// Who on the owner side fixes it.
-  fixers           FindingFixer[]
-  fixerGroups      FindingFixerGroup[]
+  fixers FindingFixer[]
+  fixerGroups FindingFixerGroup[]
   /// External ticket (Jira key, ServiceNow number …).
-  ticket           String              @default("")
-  riskReason       String              @default("")
-  riskUntil        DateTime?
+  ticket String @default("")
+  riskReason String @default("")
+  riskUntil Moment?
   riskAcceptedById String?
-  resolvedAt       DateTime?
-  statusChangedAt  DateTime?
+  resolvedAt Moment?
+  statusChangedAt Moment?
 
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt CreatedAt
+  updatedAt UpdatedAt
 
-  evidence       Evidence[]
-  versions       FindingVersion[]
-  threads        CommentThread[]
-  retests        Retest[]
+  evidence Evidence[]
+  versions FindingVersion[]
+  threads CommentThread[]
+  retests Retest[]
   checklistItems ChecklistItem[]
-  notes          EngagementNote[]
-  logEntries     LogEntry[]
-  activity       ActivityEvent[]
-  pluginData     PluginStore[]
+  notes EngagementNote[]
+  logEntries LogEntry[]
+  activity ActivityEvent[]
+  pluginData PluginStore[]
   pluginRequests PluginRequest[]
   /// The reports in the shared inbox it came from.
-  inbox          InboxItem[]
-  attackSteps    AttackStep[]
+  inbox InboxItem[]
+  attackSteps AttackStep[]
 
-  @@unique([engagementId, number])
-  @@index([engagementId, state])
-  @@index([systemId, status])
-  @@index([status, dueAt])
-  @@index([fingerprint])
-  @@index([todos])
+  @@index([engagementId, number], map: "Finding_engagementId_number_key", unique: true)
+  @@index([engagementId, state], map: "Finding_engagementId_state_idx")
+  @@index([systemId, status], map: "Finding_systemId_status_idx")
+  @@index([status, dueAt], map: "Finding_status_dueAt_idx")
+  @@index([fingerprint], map: "Finding_fingerprint_idx")
+  @@index([todos], map: "Finding_todos_idx")
+  // For the search over everything (apps/web/server/api/search.get.ts).
+  @@index(expression: sql`to_tsvector('simple'::regconfig, (COALESCE(title, ''::text) || ' '::text) || COALESCE("plainText", ''::text))`, map: "finding_search_idx", type: "gin")
 }
 
 model FindingFixer {
   findingId String
-  finding   Finding  @relation(fields: [findingId], references: [id], onDelete: Cascade)
-  userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  createdAt DateTime @default(now())
+  finding Finding @relation(fields: [findingId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: false)
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  createdAt CreatedAt
 
   @@id([findingId, userId])
-  @@index([userId])
+  @@index([userId], map: "FindingFixer_userId_idx")
 }
 
 model FindingFixerGroup {
   findingId String
-  finding   Finding  @relation(fields: [findingId], references: [id], onDelete: Cascade)
-  groupId   String
-  group     Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
-  createdAt DateTime @default(now())
+  finding Finding @relation(fields: [findingId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: false)
+  groupId String
+  group Group @relation(fields: [groupId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  createdAt CreatedAt
 
   @@id([findingId, groupId])
-  @@index([groupId])
+  @@index([groupId], map: "FindingFixerGroup_groupId_idx")
 }
 
 model Evidence {
-  id          String   @id @default(cuid())
-  findingId   String
-  finding     Finding  @relation(fields: [findingId], references: [id], onDelete: Cascade)
+  id Id @id
+  findingId String
+  finding Finding @relation(fields: [findingId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "Evidence_findingId_order_idx")
   /// Evidence of a retest rather than of the original finding.
-  retestId    String?
-  retest      Retest?  @relation(fields: [retestId], references: [id], onDelete: SetNull)
+  retestId String?
+  retest Retest? @relation(fields: [retestId], references: [id], onDelete: SetNull, onUpdate: Cascade, index: false)
   /// image | http | text | note | file
-  kind        String
-  caption     String   @default("")
-  assetId     String?
-  asset       Asset?   @relation(fields: [assetId], references: [id], onDelete: SetNull)
+  kind String
+  caption String @default("")
+  assetId String?
+  asset Asset? @relation(fields: [assetId], references: [id], onDelete: SetNull, onUpdate: Cascade)
   /// http: raw request and response.
-  request     String   @default("")
-  response    String   @default("")
+  request String @default("")
+  response String @default("")
   /// text: tool output; note: plain text; file: description.
-  body        String   @default("")
+  body String @default("")
   /// Hidden from the report (kept for the team).
-  internal    Boolean  @default(false)
-  order       Int      @default(0)
+  internal Boolean @default(false)
+  order Int @default(0)
   createdById String?
   /// The token or connected app it came with.
-  tokenId     String?
-  createdAt   DateTime @default(now())
+  tokenId String?
+  createdAt CreatedAt
 
-  @@index([findingId, order])
-  @@index([assetId])
+  @@index([findingId, order], map: "Evidence_findingId_order_idx")
+  @@index([assetId], map: "Evidence_assetId_idx")
 }
 
 /// Immutable snapshot of a finding (auto, on QA moves, on release, on restore).
 model FindingVersion {
-  id          String   @id @default(cuid())
-  findingId   String
-  finding     Finding  @relation(fields: [findingId], references: [id], onDelete: Cascade)
-  number      Int
+  id Id @id
+  findingId String
+  finding Finding @relation(fields: [findingId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "FindingVersion_findingId_number_key")
+  number Int
   /// first (as it came in, kept before the first change) | auto | manual | agent (an agent, app or key changed it) | review | release | restore
-  kind        String
-  snapshot    Json
+  kind String
+  snapshot Jsonb
   createdById String?
   /// The app or API key it was done with, when that writes in somebody's name.
-  via         String   @default("")
-  createdAt   DateTime @default(now())
+  via String @default("")
+  createdAt CreatedAt
 
-  @@unique([findingId, number])
-  @@index([findingId, createdAt])
+  @@index([findingId, number], map: "FindingVersion_findingId_number_key", unique: true)
+  @@index([findingId, createdAt], map: "FindingVersion_findingId_createdAt_idx")
 }
 
 /// The shared inbox: something a person, agent or plugin found without knowing which
@@ -1232,98 +1259,98 @@ model FindingVersion {
 /// in an engagement, or adds to one. The item stays, so whoever reported it can
 /// see what came of it.
 model InboxItem {
-  id             String    @id @default(cuid())
-  title          String
+  id Id @id
+  title String
   /// critical | high | medium | low | info
-  severity       String    @default("medium")
-  cvssVector     String    @default("")
-  cvssScore      Float?
-  cwe            String    @default("")
-  owasp          String    @default("")
-  affected       String[]  @default([])
-  references     String[]  @default([])
+  severity String @default("medium")
+  cvssVector String @default("")
+  cvssScore Float?
+  cwe String @default("")
+  owasp String @default("")
+  affected String[] @default([])
+  references String[] @default([])
   /// Narrative parts (ProseMirror JSON), as in Finding.
-  description    Json?
-  impact         Json?
-  steps          Json?
-  recommendation Json?
+  description Jsonb?
+  impact Jsonb?
+  steps Jsonb?
+  recommendation Jsonb?
   /// What whoever reported it knows about where it belongs.
-  hint           String    @default("")
+  hint String @default("")
   /// The system they think it is.
-  systemId       String?
-  system         System?   @relation(fields: [systemId], references: [id], onDelete: SetNull)
+  systemId String?
+  system System? @relation(fields: [systemId], references: [id], onDelete: SetNull, onUpdate: Cascade, index: false)
   /// manual | agent | plugin
-  source         String    @default("manual")
+  source String @default("manual")
   /// Dedupe key from the agent or plugin: it reports the same thing once.
-  fingerprint    String?
-  reporterId     String?
-  reporter       User?     @relation("InboxReporter", fields: [reporterId], references: [id], onDelete: SetNull)
+  fingerprint String?
+  reporterId String?
+  reporter User? @relation(name: "InboxItem_reporter", fields: [reporterId], references: [id], onDelete: SetNull, onUpdate: Cascade, index: "InboxItem_reporterId_fingerprint_key")
   /// waiting | accepted | dismissed
-  state          String    @default("waiting")
-  decidedById    String?
-  decidedBy      User?     @relation("InboxDecider", fields: [decidedById], references: [id], onDelete: SetNull)
-  decidedAt      DateTime?
+  state String @default("waiting")
+  decidedById String?
+  decidedBy User? @relation(name: "InboxItem_decidedBy", fields: [decidedById], references: [id], onDelete: SetNull, onUpdate: Cascade, index: false)
+  decidedAt Moment?
   /// Why it was dismissed. Whoever reported it can read this.
-  reason         String    @default("")
+  reason String @default("")
   /// The finding it became or was added to.
-  findingId      String?
-  finding        Finding?  @relation(fields: [findingId], references: [id], onDelete: SetNull)
+  findingId String?
+  finding Finding? @relation(fields: [findingId], references: [id], onDelete: SetNull, onUpdate: Cascade)
   /// Goes up each time whoever reported it changes it, with when that was last.
-  revision       Int       @default(0)
-  changedAt      DateTime?
+  revision Int @default(0)
+  changedAt Moment?
   /// As it was first sent, once it was changed.
-  original       Json?
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
+  original Jsonb?
+  createdAt CreatedAt
+  updatedAt UpdatedAt
 
   evidence InboxEvidence[]
 
-  @@unique([reporterId, fingerprint])
-  @@index([state, createdAt])
-  @@index([findingId])
+  @@index([reporterId, fingerprint], map: "InboxItem_reporterId_fingerprint_key", unique: true)
+  @@index([state, createdAt], map: "InboxItem_state_createdAt_idx")
+  @@index([findingId], map: "InboxItem_findingId_idx")
 }
 
 model InboxEvidence {
-  id        String    @id @default(cuid())
-  itemId    String
-  item      InboxItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  id Id @id
+  itemId String
+  item InboxItem @relation(fields: [itemId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "InboxEvidence_itemId_order_idx")
   /// image | http | text | note | file
-  kind      String
-  caption   String    @default("")
-  assetId   String?
-  asset     Asset?    @relation(fields: [assetId], references: [id], onDelete: SetNull)
-  request   String    @default("")
-  response  String    @default("")
-  body      String    @default("")
-  internal  Boolean   @default(false)
-  order     Int       @default(0)
-  createdAt DateTime  @default(now())
+  kind String
+  caption String @default("")
+  assetId String?
+  asset Asset? @relation(fields: [assetId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  request String @default("")
+  response String @default("")
+  body String @default("")
+  internal Boolean @default(false)
+  order Int @default(0)
+  createdAt CreatedAt
 
-  @@index([itemId, order])
-  @@index([assetId])
+  @@index([itemId, order], map: "InboxEvidence_itemId_order_idx")
+  @@index([assetId], map: "InboxEvidence_assetId_idx")
 }
 
 model Retest {
-  id            String      @id @default(cuid())
-  findingId     String
-  finding       Finding     @relation(fields: [findingId], references: [id], onDelete: Cascade)
+  id Id @id
+  findingId String
+  finding Finding @relation(fields: [findingId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "Retest_findingId_requestedAt_idx")
   /// The retest engagement it was done in, if any.
-  engagementId  String?
-  engagement    Engagement? @relation(fields: [engagementId], references: [id], onDelete: SetNull)
+  engagementId String?
+  engagement Engagement? @relation(fields: [engagementId], references: [id], onDelete: SetNull, onUpdate: Cascade, index: false)
   requestedById String?
-  requestedBy   User?       @relation("RetestRequester", fields: [requestedById], references: [id], onDelete: SetNull)
-  requestNote   String      @default("")
-  requestedAt   DateTime    @default(now())
+  requestedBy User? @relation(name: "Retest_requestedBy", fields: [requestedById], references: [id], onDelete: SetNull, onUpdate: Cascade, index: false)
+  requestNote String @default("")
+  requestedAt CreatedAt
   /// pending | passed | failed | cancelled
-  result        String      @default("pending")
-  resultNote    String      @default("")
-  testerId      String?
-  tester        User?       @relation("RetestTester", fields: [testerId], references: [id], onDelete: SetNull)
-  performedAt   DateTime?
-  evidence      Evidence[]
+  result String @default("pending")
+  resultNote String @default("")
+  testerId String?
+  tester User? @relation(name: "Retest_tester", fields: [testerId], references: [id], onDelete: SetNull, onUpdate: Cascade, index: false)
+  performedAt Moment?
+  evidence Evidence[]
 
-  @@index([findingId, requestedAt])
-  @@index([result])
+  @@index([findingId, requestedAt], map: "Retest_findingId_requestedAt_idx")
+  @@index([result], map: "Retest_result_idx")
 }
 
 // ---------------------------------------------------------------------------
@@ -1332,56 +1359,56 @@ model Retest {
 /// A discussion on a finding or a report section. Internal threads stay with
 /// the testing team; shared threads are visible to the system's owners.
 model CommentThread {
-  id           String     @id @default(cuid())
+  id Id @id
   engagementId String
-  engagement   Engagement @relation(fields: [engagementId], references: [id], onDelete: Cascade)
-  findingId    String?
-  finding      Finding?   @relation(fields: [findingId], references: [id], onDelete: Cascade)
+  engagement Engagement @relation(fields: [engagementId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  findingId String?
+  finding Finding? @relation(fields: [findingId], references: [id], onDelete: Cascade, onUpdate: Cascade)
   /// Narrative field or report section id the thread is anchored in ("" = the finding as a whole).
-  field        String     @default("")
+  field String @default("")
   /// The text the thread was anchored to when created.
-  quote        String     @default("")
+  quote String @default("")
   /// internal | shared
-  visibility   String     @default("internal")
-  resolved     Boolean    @default(false)
-  resolvedAt   DateTime?
+  visibility String @default("internal")
+  resolved Boolean @default(false)
+  resolvedAt Moment?
   resolvedById String?
-  createdById  String
-  createdBy    User       @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  createdById String
+  createdBy User @relation(fields: [createdById], references: [id], onDelete: Cascade, onUpdate: Cascade, index: false)
   /// A discussion a plugin brings along from somewhere else: its own name for it.
-  outsideKey   String?
-  createdAt    DateTime   @default(now())
-  updatedAt    DateTime   @updatedAt
-  comments     Comment[]
+  outsideKey String?
+  createdAt CreatedAt
+  updatedAt UpdatedAt
+  comments Comment[]
 
-  @@unique([findingId, createdById, outsideKey])
-  @@index([engagementId])
-  @@index([findingId])
+  @@index([findingId, createdById, outsideKey], map: "CommentThread_findingId_createdById_outsideKey_key", unique: true)
+  @@index([engagementId], map: "CommentThread_engagementId_idx")
+  @@index([findingId], map: "CommentThread_findingId_idx")
 }
 
 model Comment {
-  id         String        @id @default(cuid())
-  threadId   String
-  thread     CommentThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
-  authorId   String
-  author     User          @relation(fields: [authorId], references: [id], onDelete: Cascade)
-  body       String
+  id Id @id
+  threadId String
+  thread CommentThread @relation(fields: [threadId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  authorId String
+  author User @relation(fields: [authorId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: false)
+  body String
   /// Who wrote it somewhere else, as the plugin that brought it says. "" for one written here.
-  from       String        @default("")
+  from String @default("")
   /// The plugin's own name for it, so it comes in once.
   outsideKey String?
   /// What it answers, when that isn't the one before it in its thread.
-  answersId  String?
-  answers    Comment?      @relation("Answers", fields: [answersId], references: [id], onDelete: SetNull)
-  answeredBy Comment[]     @relation("Answers")
+  answersId String?
+  answers Comment? @relation(name: "Comment_answers", fields: [answersId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  answeredBy Comment[] @relation(name: "Comment_answers")
   /// It was internal until then.
-  sharedAt   DateTime?
-  editedAt   DateTime?
-  createdAt  DateTime      @default(now())
+  sharedAt Moment?
+  editedAt Moment?
+  createdAt CreatedAt
 
-  @@unique([threadId, outsideKey])
-  @@index([threadId])
-  @@index([answersId])
+  @@index([threadId, outsideKey], map: "Comment_threadId_outsideKey_key", unique: true)
+  @@index([threadId], map: "Comment_threadId_idx")
+  @@index([answersId], map: "Comment_answersId_idx")
 }
 
 // ---------------------------------------------------------------------------
@@ -1389,140 +1416,142 @@ model Comment {
 
 /// A reusable write-up: start a finding from it instead of a blank page.
 model FindingTemplate {
-  id             String    @id @default(cuid())
-  title          String
-  category       String    @default("Web")
-  severity       String    @default("medium")
-  cvssVector     String    @default("")
-  cwe            String    @default("")
-  owasp          String    @default("")
-  description    Json?
-  impact         Json?
-  steps          Json?
-  recommendation Json?
-  references     String[]  @default([])
-  tags           String[]  @default([])
-  language       String    @default("en")
-  archived       Boolean   @default(false)
-  createdById    String?
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
-  findings       Finding[]
+  id Id @id
+  title String
+  category String @default("Web")
+  severity String @default("medium")
+  cvssVector String @default("")
+  cwe String @default("")
+  owasp String @default("")
+  description Jsonb?
+  impact Jsonb?
+  steps Jsonb?
+  recommendation Jsonb?
+  references String[] @default([])
+  tags String[] @default([])
+  language String @default("en")
+  archived Boolean @default(false)
+  createdById String?
+  createdAt CreatedAt
+  updatedAt UpdatedAt
+  findings Finding[]
 }
 
 /// A test methodology: items to work through on an engagement.
 model ChecklistTemplate {
-  id          String                @id @default(cuid())
-  name        String
-  description String                @default("")
+  id Id @id
+  name String
+  description String @default("")
   /// [{ ref, section, title, guidance }]
-  items       Json
-  archived    Boolean               @default(false)
+  items Jsonb
+  archived Boolean @default(false)
   createdById String?
-  createdAt   DateTime              @default(now())
-  updatedAt   DateTime              @updatedAt
-  checklists  EngagementChecklist[]
+  createdAt CreatedAt
+  updatedAt UpdatedAt
+  checklists EngagementChecklist[]
 }
 
 model EngagementChecklist {
-  id           String             @id @default(cuid())
+  id Id @id
   engagementId String
-  engagement   Engagement         @relation(fields: [engagementId], references: [id], onDelete: Cascade)
-  templateId   String?
-  template     ChecklistTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
-  name         String
-  createdAt    DateTime           @default(now())
-  items        ChecklistItem[]
+  engagement Engagement @relation(fields: [engagementId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  templateId String?
+  template ChecklistTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull, onUpdate: Cascade, index: false)
+  name String
+  createdAt CreatedAt
+  items ChecklistItem[]
 
-  @@index([engagementId])
+  @@index([engagementId], map: "EngagementChecklist_engagementId_idx")
 }
 
 model ChecklistItem {
-  id          String              @id @default(cuid())
+  id Id @id
   checklistId String
-  checklist   EngagementChecklist @relation(fields: [checklistId], references: [id], onDelete: Cascade)
-  ref         String              @default("")
-  section     String              @default("")
-  title       String
-  guidance    String              @default("")
+  checklist EngagementChecklist @relation(fields: [checklistId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "ChecklistItem_checklistId_order_idx")
+  ref String @default("")
+  section String @default("")
+  title String
+  guidance String @default("")
   /// untested | in_progress | pass | fail | na
-  status      String              @default("untested")
-  note        String              @default("")
-  findingId   String?
-  finding     Finding?            @relation(fields: [findingId], references: [id], onDelete: SetNull)
-  order       Int                 @default(0)
+  status String @default("untested")
+  note String @default("")
+  findingId String?
+  finding Finding? @relation(fields: [findingId], references: [id], onDelete: SetNull, onUpdate: Cascade, index: false)
+  order Int @default(0)
   updatedById String?
-  updatedAt   DateTime            @updatedAt
+  updatedAt UpdatedAt
 
-  @@index([checklistId, order])
+  @@index([checklistId, order], map: "ChecklistItem_checklistId_order_idx")
 }
 
 model Snippet {
-  id          String   @id @default(cuid())
-  name        String
-  description String   @default("")
-  content     Json
-  tags        String[] @default([])
+  id Id @id
+  name String
+  description String @default("")
+  content Jsonb
+  tags String[] @default([])
   createdById String?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt CreatedAt
+  updatedAt UpdatedAt
 }
 
 /// Admin-defined component rendered by the safe template interpreter (never compiled to JS).
 model ComponentDefinition {
-  id          String   @id @default(cuid())
-  name        String   @unique
-  label       String
-  description String   @default("")
-  icon        String   @default("puzzle")
-  inline      Boolean  @default(false)
-  template    String   @default("")
-  css         String   @default("")
-  args        Json     @default("[]")
-  enabled     Boolean  @default(true)
+  id Id @id
+  name String
+  label String
+  description String @default("")
+  icon String @default("puzzle")
+  inline Boolean @default(false)
+  template String @default("")
+  css String @default("")
+  args Jsonb @default(json`[]`)
+  enabled Boolean @default(true)
   /// The plugin it came with. People can't edit those.
-  pluginId    String?
+  pluginId String?
   createdById String?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt CreatedAt
+  updatedAt UpdatedAt
+
+  @@index([name], map: "ComponentDefinition_name_key", unique: true)
 }
 
 model FieldDefinition {
-  id        String   @id @default(cuid())
+  id Id @id
   /// engagement | finding | system
-  entity    String   @default("engagement")
-  key       String
-  label     String
-  type      String   @default("text")
-  options   String[] @default([])
-  required  Boolean  @default(false)
-  help      String   @default("")
-  order     Int      @default(0)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  entity String @default("engagement")
+  key String
+  label String
+  type String @default("text")
+  options String[] @default([])
+  required Boolean @default(false)
+  help String @default("")
+  order Int @default(0)
+  createdAt CreatedAt
+  updatedAt UpdatedAt
 
-  @@unique([entity, key])
+  @@index([entity, key], map: "FieldDefinition_entity_key_key", unique: true)
 }
 
 // ---------------------------------------------------------------------------
 // Scanner imports
 
 model ImportBatch {
-  id           String          @id @default(cuid())
+  id Id @id
   engagementId String
-  engagement   Engagement      @relation(fields: [engagementId], references: [id], onDelete: Cascade)
+  engagement Engagement @relation(fields: [engagementId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "ImportBatch_engagementId_createdAt_idx")
   /// burp | nessus | nuclei | zap | sarif, or a plugin's id
-  tool         String
+  tool String
   /// What a plugin calls the format.
-  toolLabel    String          @default("")
-  fileName     String          @default("")
+  toolLabel String @default("")
+  fileName String @default("")
   /// { issues, created, duplicates, skipped }
-  stats        Json            @default("{}")
-  createdById  String?
-  createdAt    DateTime        @default(now())
-  note         EngagementNote?
+  stats Jsonb @default(json`{}`)
+  createdById String?
+  createdAt CreatedAt
+  note EngagementNote?
 
-  @@index([engagementId, createdAt])
+  @@index([engagementId, createdAt], map: "ImportBatch_engagementId_createdAt_idx")
 }
 
 // ---------------------------------------------------------------------------
@@ -1530,198 +1559,201 @@ model ImportBatch {
 
 /// An issued report: the composed document and its data, frozen, with the PDF.
 model ReportVersion {
-  id             String        @id @default(cuid())
-  engagementId   String
-  engagement     Engagement    @relation(fields: [engagementId], references: [id], onDelete: Cascade)
-  number         Int
+  id Id @id
+  engagementId String
+  engagement Engagement @relation(fields: [engagementId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "ReportVersion_engagementId_number_key")
+  number Int
   /// draft | delivery
-  kind           String        @default("delivery")
-  versionLabel   String        @default("")
-  note           String        @default("")
+  kind String @default("delivery")
+  versionLabel String @default("")
+  note String @default("")
   /// Composed DocNode.
-  content        Json
+  content Jsonb
   /// ReportData snapshot (findings as they were).
-  data           Json
+  data Jsonb
   /// DocumentMeta for the renderer.
-  meta           Json
+  meta Jsonb
   /// The custom components it uses, as they were.
-  components     Json
+  components Jsonb
   themeVersionId String?
-  themeVersion   ThemeVersion? @relation(fields: [themeVersionId], references: [id], onDelete: Restrict)
-  pdfAssetId     String?
-  pdfAsset       Asset?        @relation(fields: [pdfAssetId], references: [id], onDelete: SetNull)
-  createdById    String?
-  createdBy      User?         @relation("ReportCreator", fields: [createdById], references: [id], onDelete: SetNull)
-  createdAt      DateTime      @default(now())
-  links          ReportLink[]
+  themeVersion ThemeVersion? @relation(fields: [themeVersionId], references: [id], onDelete: Restrict, onUpdate: Cascade, index: false)
+  pdfAssetId String?
+  pdfAsset Asset? @relation(fields: [pdfAssetId], references: [id], onDelete: SetNull, onUpdate: Cascade, index: false)
+  createdById String?
+  createdBy User? @relation(fields: [createdById], references: [id], onDelete: SetNull, onUpdate: Cascade, index: false)
+  createdAt CreatedAt
+  links ReportLink[]
 
-  @@unique([engagementId, number])
+  @@index([engagementId, number], map: "ReportVersion_engagementId_number_key", unique: true)
 }
 
 /// What opens the PDFs of an engagement. Apart from the engagement, so that nothing
 /// that reads one gets it along by accident.
 model PdfPassword {
-  engagementId String     @id
-  engagement   Engagement @relation(fields: [engagementId], references: [id], onDelete: Cascade)
+  engagementId String @id
+  engagement Engagement @relation(fields: [engagementId], references: [id], onDelete: Cascade, onUpdate: Cascade)
   /// Encrypted.
-  password     String
-  updatedAt    DateTime   @updatedAt
+  password String
+  updatedAt UpdatedAt
 }
 
 /// A delivered version by link, for somebody without an account.
 model ReportLink {
-  id            String        @id @default(cuid())
-  versionId     String
-  version       ReportVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  id Id @id
+  versionId String
+  version ReportVersion @relation(fields: [versionId], references: [id], onDelete: Cascade, onUpdate: Cascade)
   /// sha256 of the random part of the address, which nobody can see again.
-  tokenHash     String        @unique
-  passwordHash  String
+  tokenHash String
+  passwordHash String
   /// Who it is for, in the words of whoever made it.
-  recipient     String
-  createdById   String?
-  createdBy     User?         @relation("ReportLinkCreator", fields: [createdById], references: [id], onDelete: SetNull)
-  createdAt     DateTime      @default(now())
-  expiresAt     DateTime
-  endedAt       DateTime?
+  recipient String
+  createdById String?
+  createdBy User? @relation(fields: [createdById], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  createdAt CreatedAt
+  expiresAt Moment
+  endedAt Moment?
   /// How often the PDF was fetched with it.
-  opened        Int           @default(0)
-  firstOpenedAt DateTime?
-  lastOpenedAt  DateTime?
+  opened Int @default(0)
+  firstOpenedAt Moment?
+  lastOpenedAt Moment?
 
-  @@index([versionId])
-  @@index([createdById])
+  @@index([tokenHash], map: "ReportLink_tokenHash_key", unique: true)
+  @@index([versionId], map: "ReportLink_versionId_idx")
+  @@index([createdById], map: "ReportLink_createdById_idx")
 }
 
 model Theme {
-  id              String         @id @default(cuid())
-  name            String
-  description     String         @default("")
+  id Id @id
+  name String
+  description String @default("")
   /// Working copy edited by the designer (ThemeTokens JSON).
-  draft           Json
+  draft Jsonb
   /// Where a theme from elsewhere came from, and its values as they were then:
   /// an update keeps what people changed since (server/utils/shared-themes.ts).
-  origin          Json?
+  origin Jsonb?
   /// What the last file made for sharing said: id, version, publisher, licence.
-  shared          Json?
-  isDefault       Boolean        @default(false)
-  archived        Boolean        @default(false)
-  latestVersionId String?        @unique
-  latestVersion   ThemeVersion?  @relation("LatestThemeVersion", fields: [latestVersionId], references: [id], onDelete: SetNull)
-  createdById     String?
-  createdAt       DateTime       @default(now())
-  updatedAt       DateTime       @updatedAt
-  versions        ThemeVersion[] @relation("ThemeVersions")
-  engagements     Engagement[]
-  customers       Customer[]
+  shared Jsonb?
+  isDefault Boolean @default(false)
+  archived Boolean @default(false)
+  latestVersionId String?
+  latestVersion ThemeVersion? @relation(name: "Theme_latestVersion", fields: [latestVersionId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  createdById String?
+  createdAt CreatedAt
+  updatedAt UpdatedAt
+  versions ThemeVersion[] @relation(name: "ThemeVersion_theme")
+  engagements Engagement[]
+  customers Customer[]
+
+  @@index([latestVersionId], map: "Theme_latestVersionId_key", unique: true)
 }
 
 /// Immutable published theme. Issued reports pin one of these.
 model ThemeVersion {
-  id          String          @id @default(cuid())
-  themeId     String
-  theme       Theme           @relation("ThemeVersions", fields: [themeId], references: [id], onDelete: Restrict)
-  number      Int
-  tokens      Json
-  note        String          @default("")
+  id Id @id
+  themeId String
+  theme Theme @relation(name: "ThemeVersion_theme", fields: [themeId], references: [id], onDelete: Restrict, onUpdate: Cascade, index: "ThemeVersion_themeId_number_key")
+  number Int
+  tokens Jsonb
+  note String @default("")
   /// The theme's origin when this was published. Copying it back brings that back too.
-  origin      Json?
+  origin Jsonb?
   createdById String?
-  createdAt   DateTime        @default(now())
-  latestOf    Theme?          @relation("LatestThemeVersion")
-  reports     ReportVersion[]
-  keptBy      Engagement[]
+  createdAt CreatedAt
+  latestOf Theme? @relation(name: "Theme_latestVersion")
+  reports ReportVersion[]
+  keptBy Engagement[]
 
-  @@unique([themeId, number])
+  @@index([themeId, number], map: "ThemeVersion_themeId_number_key", unique: true)
 }
 
 // ---------------------------------------------------------------------------
 // Files, jobs, audit
 
 model Asset {
-  id           String          @id @default(cuid())
+  id Id @id
   /// image | font | logo | pdf | docx | evidence | locked (a part of an EngagementLock)
-  kind         String
-  mime         String
-  size         Int
-  sha256       String
+  kind String
+  mime String
+  size Int
+  sha256 String
   /// Path in the file storage (packages/db/src/storage.ts): a folder or an S3 bucket.
-  path         String
-  originalName String          @default("")
-  width        Int?
-  height       Int?
-  createdById  String?
+  path String
+  originalName String @default("")
+  width Int?
+  height Int?
+  createdById String?
   /// Images pasted into a finding or report section belong to that engagement:
   /// only people who can open the engagement (and its print renderer) load them.
   engagementId String?
-  engagement   Engagement?     @relation(fields: [engagementId], references: [id], onDelete: Cascade)
-  createdAt    DateTime        @default(now())
-  reports      ReportVersion[]
-  evidence     Evidence[]
-  inbox        InboxEvidence[]
+  engagement Engagement? @relation(fields: [engagementId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  createdAt CreatedAt
+  reports ReportVersion[]
+  evidence Evidence[]
+  inbox InboxEvidence[]
 
-  @@index([sha256])
-  @@index([engagementId])
+  @@index([sha256], map: "Asset_sha256_idx")
+  @@index([engagementId], map: "Asset_engagementId_idx")
 }
 
 /// The light copy of a large picture, which is what people look at (packages/db/src/files/light.ts).
 model LightCopy {
   /// Of the original: Asset.path. Several uploads of the same picture share one.
-  path      String   @id
+  path String @id
   /// waiting | made | none (it wouldn't be clearly smaller, or can't be made)
-  status    String   @default("waiting")
-  tries     Int      @default(0)
-  createdAt DateTime @default(now())
+  status String @default("waiting")
+  tries Int @default(0)
+  createdAt CreatedAt
 
-  @@index([status, createdAt])
+  @@index([status, createdAt], map: "LightCopy_status_createdAt_idx")
 }
 
 /// Postgres job queue (SELECT … FOR UPDATE SKIP LOCKED). Consumed by apps/worker.
 model Job {
-  id          String    @id @default(cuid())
-  type        String
+  id Id @id
+  type String
   /// queued | running | done | failed
-  status      String    @default("queued")
-  payload     Json
-  result      Json?
-  error       String?
-  attempts    Int       @default(0)
-  maxAttempts Int       @default(2)
-  runAfter    DateTime  @default(now())
-  lockedAt    DateTime?
-  lockedBy    String?
+  status String @default("queued")
+  payload Jsonb
+  result Jsonb?
+  error String?
+  attempts Int @default(0)
+  maxAttempts Int @default(2)
+  runAfter CreatedAt
+  lockedAt Moment?
+  lockedBy String?
   createdById String?
-  createdAt   DateTime  @default(now())
-  finishedAt  DateTime?
+  createdAt CreatedAt
+  finishedAt Moment?
 
-  @@index([status, runAfter])
+  @@index([status, runAfter], map: "Job_status_runAfter_idx")
 }
 
 model ActivityEvent {
-  id           String      @id @default(cuid())
-  actorId      String?
-  actor        User?       @relation(fields: [actorId], references: [id], onDelete: SetNull)
-  action       String
-  entityType   String
-  entityId     String?
+  id Id @id
+  actorId String?
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull, onUpdate: Cascade, index: "ActivityEvent_actorId_createdAt_idx")
+  action String
+  entityType String
+  entityId String?
   engagementId String?
-  engagement   Engagement? @relation(fields: [engagementId], references: [id], onDelete: SetNull)
-  findingId    String?
-  finding      Finding?    @relation(fields: [findingId], references: [id], onDelete: SetNull)
-  systemId     String?
-  system       System?     @relation(fields: [systemId], references: [id], onDelete: SetNull)
+  engagement Engagement? @relation(fields: [engagementId], references: [id], onDelete: SetNull, onUpdate: Cascade, index: "ActivityEvent_engagementId_createdAt_idx")
+  findingId String?
+  finding Finding? @relation(fields: [findingId], references: [id], onDelete: SetNull, onUpdate: Cascade, index: "ActivityEvent_findingId_createdAt_idx")
+  systemId String?
+  system System? @relation(fields: [systemId], references: [id], onDelete: SetNull, onUpdate: Cascade, index: "ActivityEvent_systemId_createdAt_idx")
   /// Never secrets, never comment text.
-  metadata     Json        @default("{}")
-  ip           String?
+  metadata Jsonb @default(json`{}`)
+  ip String?
   /// Agent requests: the API token used, or the connection (AgentConnection).
-  tokenId      String?
-  createdAt    DateTime    @default(now())
+  tokenId String?
+  createdAt CreatedAt
 
-  @@index([createdAt])
-  @@index([engagementId, createdAt])
-  @@index([findingId, createdAt])
-  @@index([systemId, createdAt])
-  @@index([actorId, createdAt])
-  @@index([action])
+  @@index([createdAt], map: "ActivityEvent_createdAt_idx")
+  @@index([engagementId, createdAt], map: "ActivityEvent_engagementId_createdAt_idx")
+  @@index([findingId, createdAt], map: "ActivityEvent_findingId_createdAt_idx")
+  @@index([systemId, createdAt], map: "ActivityEvent_systemId_createdAt_idx")
+  @@index([actorId, createdAt], map: "ActivityEvent_actorId_createdAt_idx")
+  @@index([action], map: "ActivityEvent_action_idx")
 }
 
 // ---------------------------------------------------------------------------
@@ -1729,129 +1761,130 @@ model ActivityEvent {
 
 /// Sends activity to another system. Delivered by the worker through the job queue.
 model Webhook {
-  id          String            @id @default(cuid())
-  name        String
-  url         String
+  id Id @id
+  name String
+  url String
   /// Signs each request (HMAC-SHA256). Encrypted.
-  secret      String
+  secret String
   /// Activity actions to send; empty sends every one.
-  events      String[]
-  enabled     Boolean           @default(true)
+  events String[] @default([])
+  enabled Boolean @default(true)
   createdById String?
-  createdAt   DateTime          @default(now())
-  updatedAt   DateTime          @updatedAt
-  deliveries  WebhookDelivery[]
+  createdAt CreatedAt
+  updatedAt UpdatedAt
+  deliveries WebhookDelivery[]
 }
 
 /// One event for one webhook, with the outcome of the latest attempt.
 model WebhookDelivery {
-  id             String    @id @default(cuid())
-  webhookId      String
-  webhook        Webhook   @relation(fields: [webhookId], references: [id], onDelete: Cascade)
+  id Id @id
+  webhookId String
+  webhook Webhook @relation(fields: [webhookId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "WebhookDelivery_webhookId_createdAt_idx")
   /// An activity action, or "ping" for a test.
-  event          String
-  payload        Json
+  event String
+  payload Jsonb
   /// queued | delivered | failed
-  status         String    @default("queued")
-  attempts       Int       @default(0)
+  status String @default("queued")
+  attempts Int @default(0)
   /// The answer's status code. Its body is never kept.
   responseStatus Int?
-  error          String?
-  durationMs     Int?
-  createdAt      DateTime  @default(now())
-  finishedAt     DateTime?
+  error String?
+  durationMs Int?
+  createdAt CreatedAt
+  finishedAt Moment?
 
-  @@index([webhookId, createdAt])
-  @@index([createdAt])
+  @@index([webhookId, createdAt], map: "WebhookDelivery_webhookId_createdAt_idx")
+  @@index([createdAt], map: "WebhookDelivery_createdAt_idx")
 }
 
 /// An email to one person about something that waits for them. What it says is
 /// written when it is sent, so it follows what they may see by then.
 model Email {
-  id           String    @id @default(cuid())
-  userId       String
-  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id Id @id
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "Email_userId_createdAt_idx")
   /// One of EMAIL_KINDS in @flawtrail/core.
-  kind         String
-  findingId    String?
+  kind String
+  findingId String?
   engagementId String?
   /// Ids and states only, never text from a finding or a comment.
-  data         Json      @default("{}")
+  data Jsonb @default(json`{}`)
   /// Set when the same thing is written about only once, such as a deadline.
-  key          String?   @unique
+  key String?
   /// queued | sending | sent | failed | skipped (they turned it off or may no longer see it)
-  status       String    @default("queued")
-  error        String?
-  createdAt    DateTime  @default(now())
-  sentAt       DateTime?
+  status String @default("queued")
+  error String?
+  createdAt CreatedAt
+  sentAt Moment?
 
-  @@index([userId, createdAt])
-  @@index([createdAt])
+  @@index([key], map: "Email_key_key", unique: true)
+  @@index([userId, createdAt], map: "Email_userId_createdAt_idx")
+  @@index([createdAt], map: "Email_createdAt_idx")
 }
 
 /// Words that mean the same in search ("xss", "cross-site scripting").
 model SynonymGroup {
-  id        String   @id @default(cuid())
+  id Id @id
   /// Lower case.
-  terms     String[]
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  terms String[] @default([])
+  createdAt CreatedAt
+  updatedAt UpdatedAt
 }
 
 /// One row in an installation that is a demo, and none in any other. Without it
 /// nothing is ever emptied (packages/db/src/demo).
 model Demo {
-  id        String    @id @default("demo")
+  id String @id @default("demo")
   /// When it was last filled with the example data. Null while that is going on.
-  filledAt  DateTime?
+  filledAt Moment?
   /// When somebody last began with that.
-  startedAt DateTime  @default(now())
+  startedAt CreatedAt
 }
 
 /// One reading of a service's health, for the status page.
 model ServiceCheck {
-  id      String   @id @default(cuid())
+  id Id @id
   /// database | storage | worker | browser | spelling | plugins | backup | email
   service String
-  ok      Boolean
-  ms      Int?
-  error   String?
-  at      DateTime @default(now())
+  ok Boolean
+  ms Int?
+  error String?
+  at CreatedAt
 
-  @@index([service, at])
-  @@index([at])
+  @@index([service, at], map: "ServiceCheck_service_at_idx")
+  @@index([at], map: "ServiceCheck_at_idx")
 }
 
 /// One backup, or an attempt at one. The backups themselves are elsewhere
 /// (packages/db/src/backup); this is what the settings page shows.
 model Backup {
-  id          String    @id @default(cuid())
+  id Id @id
   /// queued | running | done | failed
-  status      String    @default("queued")
+  status String @default("queued")
   /// Where it is in the folder or bucket for backups.
-  path        String    @default("")
-  bytes       BigInt    @default(0)
+  path String @default("")
+  bytes BigInt @default(0)
   /// Uploads that belong to it, and how many of those were new this time.
-  files       Int       @default(0)
-  newFiles    Int       @default(0)
+  files Int @default(0)
+  newFiles Int @default(0)
   /// Uploads that should be in it, but couldn't be read.
-  missing     Int       @default(0)
-  error       String?
+  missing Int @default(0)
+  error String?
   /// Who pressed the button; null for the nightly ones.
   startedById String?
-  createdAt   DateTime  @default(now())
-  finishedAt  DateTime?
+  createdAt CreatedAt
+  finishedAt Moment?
 
-  @@index([createdAt])
+  @@index([createdAt], map: "Backup_createdAt_idx")
 }
 
 /// What the worker is set up to do about backups (singleton id = "backup"). The
 /// web app doesn't have those settings.
 model BackupPlan {
-  id     String   @id @default("backup")
+  id String @id @default("backup")
   /// BackupPlan in @flawtrail/core.
-  plan   Json
-  seenAt DateTime
+  plan Jsonb
+  seenAt Moment
 }
 
 // ---------------------------------------------------------------------------
@@ -1859,187 +1892,192 @@ model BackupPlan {
 
 model Plugin {
   /// The id in its manifest.
-  id            String           @id
-  enabled       Boolean          @default(false)
+  id String @id
+  enabled Boolean @default(false)
   /// The version in use.
-  versionId     String?          @unique
-  version       PluginVersion?   @relation("CurrentVersion", fields: [versionId], references: [id], onDelete: SetNull)
+  versionId String?
+  version PluginVersion? @relation(name: "Plugin_version", fields: [versionId], references: [id], onDelete: SetNull, onUpdate: Cascade)
   /// What an administrator filled in, without secrets.
-  settings      Json             @default("{}")
+  settings Jsonb @default(json`{}`)
   /// Secrets by key, each encrypted.
-  secrets       Json             @default("{}")
+  secrets Jsonb @default(json`{}`)
   /// Keys that Flawtrail makes and uses for it, by setting, each encrypted. They never leave Flawtrail, other than as a copy for an administrator.
-  keys          Json             @default("{}")
+  keys Jsonb @default(json`{}`)
   /// The events it listens to, from its manifest.
-  events        String[]
+  events String[] @default([])
   /// The keys in its store that reports show, from its manifest.
-  reportKeys    String[]         @default([])
+  reportKeys String[] @default([])
   /// The name its own work is recorded under.
-  accountId     String           @unique
-  account       User             @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  accountId String
+  account User @relation(fields: [accountId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   /// Part of the address for incoming calls.
-  hookToken     String
+  hookToken String
   /// Why Flawtrail turned it off by itself ("" when it didn't).
-  stopped       String           @default("")
+  stopped String @default("")
   /// Whether AI agents may use its tools.
-  agentTools    Boolean          @default(true)
+  agentTools Boolean @default(true)
   installedById String?
-  createdAt     DateTime         @default(now())
-  updatedAt     DateTime         @updatedAt
-  versions      PluginVersion[]  @relation("PluginVersions")
-  store         PluginStore[]
-  runs          PluginRun[]
-  schedules     PluginSchedule[]
-  requests      PluginRequest[]
-  away          TimeAway[]
+  createdAt CreatedAt
+  updatedAt UpdatedAt
+  versions PluginVersion[] @relation(name: "PluginVersion_plugin")
+  store PluginStore[]
+  runs PluginRun[]
+  schedules PluginSchedule[]
+  requests PluginRequest[]
+  away TimeAway[]
+
+  @@index([versionId], map: "Plugin_versionId_key", unique: true)
+  @@index([accountId], map: "Plugin_accountId_key", unique: true)
 }
 
 /// A plugin file someone approved, byte for byte. Never changed afterwards.
 model PluginVersion {
-  id            String   @id @default(cuid())
-  pluginId      String
-  plugin        Plugin   @relation("PluginVersions", fields: [pluginId], references: [id], onDelete: Cascade)
-  version       String
+  id Id @id
+  pluginId String
+  plugin Plugin @relation(name: "PluginVersion_plugin", fields: [pluginId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "PluginVersion_pluginId_sha256_key")
+  version String
   /// Of `file`.
-  sha256        String
-  file          String
+  sha256 String
+  file String
   /// bundled | catalog | file | folder | repository
-  source        String
+  source String
   /// The address of the repository it came from.
-  repository    String   @default("")
+  repository String @default("")
   /// official | reviewed | unreviewed | private | untrusted
-  trust         String
+  trust String
   installedById String?
-  createdAt     DateTime @default(now())
-  currentOf     Plugin?  @relation("CurrentVersion")
+  createdAt CreatedAt
+  currentOf Plugin? @relation(name: "Plugin_version")
 
-  @@unique([pluginId, sha256])
+  @@index([pluginId, sha256], map: "PluginVersion_pluginId_sha256_key", unique: true)
 }
 
 /// What a plugin remembers. Goes away with the finding or engagement it is about.
 model PluginStore {
-  id           String      @id @default(cuid())
-  pluginId     String
-  plugin       Plugin      @relation(fields: [pluginId], references: [id], onDelete: Cascade)
+  id Id @id
+  pluginId String
+  plugin Plugin @relation(fields: [pluginId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "PluginStore_pluginId_scope_key_key")
   /// "", "finding:<id>" or "engagement:<id>".
-  scope        String      @default("")
-  key          String
-  value        Json
-  findingId    String?
-  finding      Finding?    @relation(fields: [findingId], references: [id], onDelete: Cascade)
+  scope String @default("")
+  key String
+  value Jsonb
+  findingId String?
+  finding Finding? @relation(fields: [findingId], references: [id], onDelete: Cascade, onUpdate: Cascade)
   engagementId String?
-  engagement   Engagement? @relation(fields: [engagementId], references: [id], onDelete: Cascade)
-  expiresAt    DateTime?
-  updatedAt    DateTime    @updatedAt
+  engagement Engagement? @relation(fields: [engagementId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  expiresAt Moment?
+  updatedAt UpdatedAt
 
-  @@unique([pluginId, scope, key])
-  @@index([findingId])
-  @@index([engagementId])
-  @@index([expiresAt])
+  @@index([pluginId, scope, key], map: "PluginStore_pluginId_scope_key_key", unique: true)
+  @@index([findingId], map: "PluginStore_findingId_idx")
+  @@index([engagementId], map: "PluginStore_engagementId_idx")
+  @@index([expiresAt], map: "PluginStore_expiresAt_idx")
 }
 
 /// Something an agent wants one of a plugin's tools to do that asks a person
 /// first. Nothing has happened until somebody says yes.
 model PluginRequest {
-  id           String      @id @default(cuid())
-  pluginId     String
-  plugin       Plugin      @relation(fields: [pluginId], references: [id], onDelete: Cascade)
+  id Id @id
+  pluginId String
+  plugin Plugin @relation(fields: [pluginId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "PluginRequest_pluginId_createdAt_idx")
   /// Its id in the manifest.
-  tool         String
+  tool String
   /// What the agent filled in, and after a yes what the person made of it.
-  input        Json
+  input Jsonb
   /// Who can say yes, from the manifest: edit | remediate
-  who          String      @default("edit")
+  who String @default("edit")
   /// waiting | running | done | refused | cancelled
-  state        String      @default("waiting")
-  askedById    String
-  askedBy      User        @relation("PluginRequestAsked", fields: [askedById], references: [id], onDelete: Cascade)
+  state String @default("waiting")
+  askedById String
+  askedBy User @relation(name: "PluginRequest_askedBy", fields: [askedById], references: [id], onDelete: Cascade, onUpdate: Cascade)
   engagementId String?
-  engagement   Engagement? @relation(fields: [engagementId], references: [id], onDelete: Cascade)
-  findingId    String?
-  finding      Finding?    @relation(fields: [findingId], references: [id], onDelete: Cascade)
+  engagement Engagement? @relation(fields: [engagementId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  findingId String?
+  finding Finding? @relation(fields: [findingId], references: [id], onDelete: Cascade, onUpdate: Cascade)
   /// waiting: what went wrong the last time. done: what the plugin said. refused: why.
-  answer       String      @default("")
-  decidedById  String?
-  decidedBy    User?       @relation("PluginRequestDecided", fields: [decidedById], references: [id], onDelete: SetNull)
-  decidedAt    DateTime?
-  createdAt    DateTime    @default(now())
-  updatedAt    DateTime    @updatedAt
+  answer String @default("")
+  decidedById String?
+  decidedBy User? @relation(name: "PluginRequest_decidedBy", fields: [decidedById], references: [id], onDelete: SetNull, onUpdate: Cascade, index: false)
+  decidedAt Moment?
+  createdAt CreatedAt
+  updatedAt UpdatedAt
 
-  @@index([state, engagementId])
-  @@index([pluginId, createdAt])
-  @@index([askedById])
-  @@index([engagementId])
-  @@index([findingId])
+  @@index([state, engagementId], map: "PluginRequest_state_engagementId_idx")
+  @@index([pluginId, createdAt], map: "PluginRequest_pluginId_createdAt_idx")
+  @@index([askedById], map: "PluginRequest_askedById_idx")
+  @@index([engagementId], map: "PluginRequest_engagementId_idx")
+  @@index([findingId], map: "PluginRequest_findingId_idx")
 }
 
 /// One time a plugin ran, for finding out what went wrong. Kept for two weeks.
 model PluginRun {
-  id        String   @id @default(cuid())
-  pluginId  String
-  plugin    Plugin   @relation(fields: [pluginId], references: [id], onDelete: Cascade)
+  id Id @id
+  pluginId String
+  plugin Plugin @relation(fields: [pluginId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "PluginRun_pluginId_createdAt_idx")
   /// event | schedule | action | panel | widget | call | check | importer | exporter | hook | tool | review
-  kind      String
-  name      String
-  ok        Boolean
-  error     String   @default("")
+  kind String
+  name String
+  ok Boolean
+  error String @default("")
   /// What the plugin wrote: [{ level, message }].
-  log       Json     @default("[]")
-  ms        Int
-  cpuMs     Int      @default(0)
-  calls     Int      @default(0)
+  log Jsonb @default(json`[]`)
+  ms Int
+  cpuMs Int @default(0)
+  calls Int @default(0)
   /// Who started it; null for Flawtrail.
-  personId  String?
-  createdAt DateTime @default(now())
+  personId String?
+  createdAt CreatedAt
 
-  @@index([pluginId, createdAt])
-  @@index([createdAt])
+  @@index([pluginId, createdAt], map: "PluginRun_pluginId_createdAt_idx")
+  @@index([createdAt], map: "PluginRun_createdAt_idx")
 }
 
 model PluginSchedule {
-  pluginId  String
-  plugin    Plugin    @relation(fields: [pluginId], references: [id], onDelete: Cascade)
-  name      String
-  everyMs   Int
-  nextRunAt DateTime
+  pluginId String
+  plugin Plugin @relation(fields: [pluginId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: false)
+  name String
+  everyMs Int
+  nextRunAt Moment
   /// When its last turn was put in the queue.
-  startedAt DateTime?
+  startedAt Moment?
   /// When the last turn that is finished began.
-  lastRunAt DateTime?
+  lastRunAt Moment?
 
   @@id([pluginId, name])
-  @@index([nextRunAt])
+  @@index([nextRunAt], map: "PluginSchedule_nextRunAt_idx")
 }
 
 /// A git repository an administrator added to get plugins from. Nobody checks
 /// what is in it.
 model PluginRepository {
-  id        String    @id @default(cuid())
-  url       String    @unique
+  id Id @id
+  url String
   /// The commit it was at when Flawtrail last looked, and the plugins in it:
   /// [{ path, id, sha256, manifest }].
-  commit    String    @default("")
-  plugins   Json      @default("[]")
+  commit String @default("")
+  plugins Jsonb @default(json`[]`)
   /// Files in it that aren't plugins Flawtrail can use, and why.
-  problems  String[]
-  fetchedAt DateTime?
+  problems String[] @default([])
+  fetchedAt Moment?
   /// Why it couldn't be read the last time.
-  error     String    @default("")
+  error String @default("")
   addedById String?
-  createdAt DateTime  @default(now())
+  createdAt CreatedAt
+
+  @@index([url], map: "PluginRepository_url_key", unique: true)
 }
 
 /// The newest signed list of plugins (singleton id = "catalog").
 model PluginCatalog {
-  id        String    @id @default("catalog")
-  url       String
+  id String @id @default("catalog")
+  url String
   /// The list and its signatures, as fetched.
-  text      String    @default("")
-  signature String    @default("")
-  sequence  Int       @default(0)
-  fetchedAt DateTime?
+  text String @default("")
+  signature String @default("")
+  sequence Int @default(0)
+  fetchedAt Moment?
   /// What went wrong the last time.
-  error     String    @default("")
+  error String @default("")
 }
 
 // ---------------------------------------------------------------------------
@@ -2050,31 +2088,31 @@ model PluginCatalog {
 /// written down once in a while only. See apps/web/server/utils/rate-limit.ts.
 model Counter {
   /// sha256 of what is counted and for whom.
-  key         String    @id
-  count       Int
-  until       DateTime
-  lockedUntil DateTime?
+  key String @id
+  count Int
+  until Moment
+  lockedUntil Moment?
 
-  @@index([until])
+  @@index([until], map: "Counter_until_idx")
 }
 
 /// Lets a browser into a text, once and within a minute. The secret is in the
 /// address of the websocket; its sha256 is the key here.
 model LiveTicket {
-  tokenHash String      @id
+  tokenHash String @id
   /// finding:<id> or report:<engagementId>
-  room      String
+  room String
   sessionId String
-  session   UserSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-  expiresAt DateTime
+  session UserSession @relation(fields: [sessionId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  expiresAt Moment
 
-  @@index([sessionId])
+  @@index([sessionId], map: "LiveTicket_sessionId_idx")
 }
 
 /// A message between web servers that is too long for NOTIFY (packages/db/src/channel.ts).
 /// Gone after a minute.
 model LiveMessage {
-  id        String   @id
-  data      Bytes
-  createdAt DateTime @default(now())
+  id String @id
+  data Bytes
+  createdAt CreatedAt
 }

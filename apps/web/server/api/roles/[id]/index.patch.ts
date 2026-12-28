@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { BUILTIN_ROLES, PLUGIN_ROLE, isPermission } from "@flawtrail/core";
+import { there } from "@flawtrail/db";
 import { AGENT_PERMISSIONS } from "../../../utils/auth";
 
 const body = z.object({
@@ -10,7 +11,7 @@ const body = z.object({
 
 export default defineEventHandler(async (event) => {
   const actor = await requirePermission(event, "users.manage");
-  const role = await prisma.role.findUnique({ where: { id: param(event) } });
+  const role = await db.Role.first({ id: param(event) });
   if (!role || role.key === PLUGIN_ROLE) notFound("That role");
   assertWithinReach(actor, role.permissions, "That role has more permissions than you, so only an administrator can change it.");
   const b = await readValid(event, body);
@@ -19,7 +20,7 @@ export default defineEventHandler(async (event) => {
   const permissions = b.permissions?.filter(isPermission).filter((p) => !agentRole || (AGENT_PERMISSIONS as readonly string[]).includes(p));
   if (permissions) assertWithinReach(actor, permissions, "You can't give a role more permissions than you have yourself.");
   if (permissions) await assertAdminRemains({ rolePermissions: { roleId: role.id, permissions } });
-  await prisma.role.update({ where: { id: role.id }, data: { name: b.name, description: b.description, permissions } });
+  there(await db.Role.where({ id: role.id }).updateFirst({ name: b.name, description: b.description, permissions }));
   // Permissions are read on every request, so people with this role get the change at once. A live editor that is open asks here.
   if (permissions) await collabRooms.recheck();
   await recordActivity(event, {

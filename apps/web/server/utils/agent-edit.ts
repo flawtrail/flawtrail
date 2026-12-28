@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { NARRATIVE_KEYS, severityFromScore, type DocNode, type NarrativeField } from "@flawtrail/core";
-import { findingFieldsFor, type Engagement, type Finding, type InboxItem, type Prisma } from "@flawtrail/db";
+import { findingFieldsFor, addAll, and, type Change, type Db, json, type On, plus, type Row, sql, there, type Where } from "@flawtrail/db";
 import { normalizeDocument } from "@flawtrail/editor/collab";
 import { z } from "zod";
 import type { AgentAudit } from "./agent";
@@ -26,7 +26,7 @@ import { sayError } from "./say";
 // unread, and leaves a version from before it. The person who reviews sees that it was
 // changed, and can't accept what they haven't read (assertSeen).
 
-type Tx = Prisma.TransactionClient;
+type Tx = Db;
 
 const FACTS = ["title", "severity", "cvssVector", "cwe", "owasp", "affected", "references", "system", "fields"] as const;
 export const UPDATE_FIELDS = [...FACTS, ...NARRATIVE_KEYS] as const;
@@ -35,11 +35,13 @@ export type UpdateField = (typeof UPDATE_FIELDS)[number];
 const sameAs = (a: unknown, b: unknown) => steadyJson(a) === steadyJson(b);
 const print = (value: unknown) => createHash("sha256").update(steadyJson(value)).digest("base64url").slice(0, 16);
 type Texts = Record<NarrativeField, unknown>;
+/** What `revisionOf` needs of a finding. */
+export const REVISION = ["id", "title", "severity", "cvssVector", "cwe", "owasp", "affected", "references", "systemId", "fields", ...NARRATIVE_KEYS] as const;
 /** An empty one is the same whether nobody wrote in it, or somebody emptied it. */
 const texts = (f: Partial<Texts>) => NARRATIVE_KEYS.map((k) => (isBlank(f[k] as DocNode | null) ? null : normalizeDocument(f[k])));
 
 /** The same for a finding as long as nobody changes what the report says about it. */
-export const revisionOf = (f: Omit<Finding, "yjsState" | "plainText">): string => print([f.title, f.severity, f.cvssVector, f.cwe, f.owasp, f.affected, f.references, f.systemId, f.fields, ...texts(f)]);
+export const revisionOf = (f: Pick<Row<"Finding">, (typeof REVISION)[number]>): string => print([f.title, f.severity, f.cvssVector, f.cwe, f.owasp, f.affected, f.references, f.systemId, f.fields, ...texts(f)]);
 
 // ---------------------------------------------------------------------------
 // What it may change
@@ -57,12 +59,12 @@ const ONLY_EMPTY = "you can only add to affected, and fill in what is empty or w
 const onlyEmpty = (agent: SessionUser) => (agentMay(agent, "report") ? `AI is turned off for this engagement, so here ${ONLY_EMPTY}` : `Without the permission "Edit the report" ${ONLY_EMPTY}`);
 
 /** Whether this agent may change what others wrote for the report. The permission doesn't count where AI is turned off, except for a person's own API key, which needn't be AI. */
-export async function mayEditReport(agent: SessionUser, e: Pick<Engagement, "aiExcluded" | "label">): Promise<boolean> {
+export async function mayEditReport(agent: SessionUser, e: Pick<Row<"Engagement">, "aiExcluded" | "label">): Promise<boolean> {
   return agentMay(agent, "report") && (agent.actsFor?.aiBlockedLabels === null || !aiTurnedOff(await orgSettings(), e));
 }
 
 /** Why no agent changes anything about it any more. */
-function shut(f: Pick<Finding, "state" | "releasedAt">): string | null {
+function shut(f: Pick<Row<"Finding">, "state" | "releasedAt">): string | null {
   if (f.releasedAt) return "This finding was released to its owners and can't be changed. Write a comment instead.";
   if (f.state === "dismissed") return "This finding was dismissed, so it can't be changed. If you have new evidence, submit it again.";
   if (!UNCHECKED_STATES.includes(f.state)) return "This finding is in review or approved, so it can't be changed. Write a comment instead.";
@@ -70,14 +72,14 @@ function shut(f: Pick<Finding, "state" | "releasedAt">): string | null {
 }
 
 /** Which of these are this agent's own, to change as it likes. */
-async function ownAmong(agent: SessionUser, rows: Pick<Finding, "id" | "state" | "createdById">[], tx: Tx): Promise<Set<string>> {
+async function ownAmong(agent: SessionUser, rows: Pick<Row<"Finding">, "id" | "state" | "createdById">[], tx: Tx): Promise<Set<string>> {
   const person = writerOf(agent);
   if (!person) return new Set(rows.filter((f) => f.state === "triage" && f.createdById === agent.id).map((f) => f.id));
   const drafts = rows.filter((f) => f.state === "draft" && f.createdById === person.id).map((f) => f.id);
   if (!drafts.length || !agent.tokenId) return new Set();
   const [came, sent] = await Promise.all([
-    tx.activityEvent.findMany({ where: { findingId: { in: drafts }, tokenId: agent.tokenId, action: "created_finding" }, select: { findingId: true } }),
-    tx.activityEvent.findMany({ where: { findingId: { in: drafts }, action: { in: ["submitted_finding", "approved_finding"] } }, select: { findingId: true } }),
+    tx.ActivityEvent.where((a) => and(a.findingId.in(drafts), a.tokenId.eq(agent.tokenId!), a.action.eq("created_finding"))).select("findingId").all(),
+    tx.ActivityEvent.where((a) => and(a.findingId.in(drafts), a.action.in(["submitted_finding", "approved_finding"]))).select("findingId").all(),
   ]);
   const checked = new Set(sent.map((a) => a.findingId));
   return new Set(came.flatMap((a) => (a.findingId && !checked.has(a.findingId) ? [a.findingId] : [])));
@@ -88,15 +90,15 @@ async function ownAmong(agent: SessionUser, rows: Pick<Finding, "id" | "state" |
  * the first one is how a finding came in. So whoever a text differs with from one version to
  * the next wrote it. What was edited before there were first versions counts as a person's.
  */
-async function unwritten(agent: SessionUser, rows: Pick<Finding, "id" | "source">[], tx: Tx): Promise<Map<string, Set<NarrativeField>>> {
+async function unwritten(agent: SessionUser, rows: Pick<Row<"Finding">, "id" | "source">[], tx: Tx): Promise<Map<string, Set<NarrativeField>>> {
   const author = (writerOf(agent) ?? agent).id;
   const via = writerOf(agent) ? agent.actsFor!.app : "";
   const out = new Map(rows.map((f) => [f.id, new Set<NarrativeField>()]));
   const some = rows.map((f) => f.id);
   if (!some.length) return out;
   // Only prints of the texts leave the database: a version holds all of a finding.
-  type Row = { id: string; number: number; kind: string; by: string | null; via: string } & Record<NarrativeField, string>;
-  const versions = await tx.$queryRaw<Row[]>`
+  const texts = { description: "text", impact: "text", steps: "text", recommendation: "text" } as const;
+  const versions = await tx.rows(sql`
     SELECT v."findingId" AS "id", v."number", v."kind", v."createdById" AS "by", v."via",
       md5(coalesce(nullif(v."snapshot"->'description', 'null')::text, '')) AS "description",
       md5(coalesce(nullif(v."snapshot"->'impact', 'null')::text, '')) AS "impact",
@@ -105,16 +107,16 @@ async function unwritten(agent: SessionUser, rows: Pick<Finding, "id" | "source"
     FROM "FindingVersion" v
     WHERE v."findingId" = ANY(${some}) AND EXISTS (
       SELECT 1 FROM "FindingVersion" a WHERE a."findingId" = v."findingId" AND (a."kind" = 'first' OR (a."kind" = 'agent' AND a."createdById" = ${author} AND a."via" = ${via})))
-    ORDER BY v."findingId", v."number"`;
-  const now = await tx.$queryRaw<(Record<NarrativeField, string> & { id: string; versions: boolean })[]>`
+    ORDER BY v."findingId", v."number"`, { id: "text", number: "int", kind: "text", by: "text?", via: "text", ...texts });
+  const now = await tx.rows(sql`
     SELECT f."id", EXISTS (SELECT 1 FROM "FindingVersion" v WHERE v."findingId" = f."id") AS "versions",
       md5(coalesce(nullif(f."description", 'null')::text, '')) AS "description",
       md5(coalesce(nullif(f."impact", 'null')::text, '')) AS "impact",
       md5(coalesce(nullif(f."steps", 'null')::text, '')) AS "steps",
       md5(coalesce(nullif(f."recommendation", 'null')::text, '')) AS "recommendation"
-    FROM "Finding" f WHERE f."id" = ANY(${some})`;
+    FROM "Finding" f WHERE f."id" = ANY(${some})`, { id: "text", versions: "bool", ...texts });
   const imported = new Set(rows.filter((f) => f.source === "import").map((f) => f.id));
-  const history = new Map<string, Row[]>();
+  const history = new Map<string, typeof versions>();
   for (const v of versions) history.set(v.id, [...(history.get(v.id) ?? []), v]);
   for (const f of now) {
     const [first, ...later] = history.get(f.id) ?? [];
@@ -132,7 +134,8 @@ async function unwritten(agent: SessionUser, rows: Pick<Finding, "id" | "source"
   return out;
 }
 
-type Known = Pick<Finding, "id" | "state" | "releasedAt" | "createdById" | "source" | "cvssVector" | "cwe" | "owasp" | "affected" | "references" | "systemId" | "fields"> & Texts;
+const KNOWN = ["id", "state", "releasedAt", "createdById", "source", "cvssVector", "cwe", "owasp", "affected", "references", "systemId", "fields", ...NARRATIVE_KEYS] as const;
+type Known = Pick<Row<"Finding">, (typeof KNOWN)[number]>;
 
 function emptyIn(f: Known): UpdateField[] {
   const facts = { title: false, severity: false, cvssVector: !f.cvssVector, cwe: !f.cwe, owasp: !f.owasp, affected: !f.affected.length, references: !f.references.length, system: !f.systemId, fields: false };
@@ -140,7 +143,7 @@ function emptyIn(f: Known): UpdateField[] {
 }
 
 /** What an agent may change about each of these findings of one engagement. `no`: why it can't change anything there. `report`: from mayEditReport. */
-async function standings(agent: SessionUser, rows: Known[], { no, report }: { no?: string; report: boolean }, tx: Tx = prisma): Promise<Map<string, Standing>> {
+async function standings(agent: SessionUser, rows: Known[], { no, report }: { no?: string; report: boolean }, tx: Tx = db): Promise<Map<string, Standing>> {
   const open = no ? [] : rows.filter((f) => !shut(f));
   const all = report ? new Set(open.map((f) => f.id)) : await ownAmong(agent, open, tx);
   const free = await unwritten(agent, open.filter((f) => !all.has(f.id)), tx);
@@ -160,7 +163,9 @@ async function standings(agent: SessionUser, rows: Known[], { no, report }: { no
 /** Which of the findings in a list this agent can change something about. */
 export async function standingsIn(agent: SessionUser, engagementId: string, ids: string[]): Promise<Map<string, Standing>> {
   const here = await standingIn(agent, engagementId);
-  const rows = await prisma.finding.findMany({ where: { id: { in: ids }, engagementId }, omit: { yjsState: true, plainText: true } });
+  const rows = await db.Finding.where((f) => and(f.id.in(ids), f.engagementId.eq(engagementId)))
+    .select(...KNOWN)
+    .all();
   return standings(agent, rows, here);
 }
 
@@ -197,32 +202,32 @@ export async function updateFinding(agent: SessionUser, findingId: string, { rev
   const asked = UPDATE_FIELDS.filter((k) => sent[k] !== undefined);
   if (!asked.length) agentError(400, "Nothing to change. Send the fields that should say something else, with the revision.");
   await throttleKey(`agent-edit:${agent.id}`, { limit: 600, windowMs: 60 * 60_000, lockMs: 60_000 });
-  const engagement = await prisma.engagement.findUniqueOrThrow({ where: { id: f.engagementId } });
+  const engagement = there(await db.Engagement.first({ id: f.engagementId }));
   const report = await mayEditReport(agent, engagement);
-  const defs = sent.fields ? (await findingFieldsFor(prisma, engagement)).fields : [];
+  const defs = sent.fields ? (await findingFieldsFor(db, engagement)).fields : [];
   const fields = sent.fields && knownFields(defs, sent.fields);
   const system = sent.system === undefined ? undefined : sent.system ? await resolveSystem(f.engagementId, sent.system) : null;
   const cvss = cvssUpdate(sent.cvssVector?.trim());
   const author = person ?? agent;
   const via = person ? agent.actsFor!.app : "";
 
-  let was!: Finding;
+  let was!: Row<"Finding">;
   let changed: string[] = [];
   let left: string[] = [];
   const notes: string[] = [];
   const done = await collabRooms
     .change(`finding:${findingId}`, {
       async change(tx, now) {
-        was = await tx.finding.findUniqueOrThrow({ where: { id: findingId } });
+        was = there(await tx.Finding.first({ id: findingId }));
         const no = shut(was);
         if (no) agentError(409, no);
-        if (revisionOf({ ...was, ...now } as Finding) !== revision) throw STALE;
+        if (revisionOf({ ...was, ...now } as Row<"Finding">) !== revision) throw STALE;
         const may = (await standings(agent, [was], { report }, tx)).get(findingId)!;
         const all = !may.why;
 
-        const data: Prisma.FindingUncheckedUpdateInput = {};
-        const set = (name: UpdateField, next: Prisma.FindingUncheckedUpdateInput) => {
-          if (Object.entries(next).every(([k, v]) => sameAs(v, was[k as keyof Finding]))) return;
+        const data: Change<"Finding"> = {};
+        const set = (name: UpdateField, next: Change<"Finding">) => {
+          if (Object.entries(next).every(([k, v]) => sameAs(v, was[k as keyof Row<"Finding">]))) return;
           if (!may.canUpdate.includes(name)) return void left.push(name);
           Object.assign(data, next);
           changed.push(name);
@@ -247,7 +252,7 @@ export async function updateFinding(agent: SessionUser, findingId: string, { rev
           const filled = (k: string) => had[k] !== undefined && had[k] !== null && had[k] !== "";
           const taken = Object.keys(fields).filter((k) => !all && filled(k) && had[k] !== fields[k]);
           left.push(...taken.map((k) => `fields.${k}`));
-          set("fields", { fields: mergeFields(defs, had, Object.fromEntries(Object.entries(fields).filter(([k]) => !taken.includes(k)))) as Prisma.InputJsonObject });
+          set("fields", { fields: json(mergeFields(defs, had, Object.fromEntries(Object.entries(fields).filter(([k]) => !taken.includes(k))))) });
         }
 
         const wanted: Record<string, DocNode> = {};
@@ -268,13 +273,13 @@ export async function updateFinding(agent: SessionUser, findingId: string, { rev
         if (!changed.length) return {};
         await keepFirst(tx, findingId);
         await createFindingVersion(findingId, "auto", was.lastEditedById, tx);
-        if (data.systemId) await tx.engagementSystem.createMany({ data: [{ engagementId: was.engagementId, systemId: data.systemId as string }], skipDuplicates: true });
-        await tx.finding.update({ where: { id: findingId }, data: { ...data, lastEditedAt: new Date(), lastEditedById: author.id } });
+        if (data.systemId) await addAll(tx, "EngagementSystem", [{ engagementId: was.engagementId, systemId: data.systemId as string }], { skip: true });
+        there(await tx.Finding.where({ id: findingId }).updateFirst({ ...data, lastEditedAt: new Date(), lastEditedById: author.id }));
         return wanted;
       },
       async done(tx) {
         if (changed.length) await createFindingVersion(findingId, "agent", author.id, tx, via);
-        return tx.finding.findUniqueOrThrow({ where: { id: findingId } });
+        return tx.Finding.first({ id: findingId }).then(there);
       },
     })
     .catch(async (e) => {
@@ -313,7 +318,7 @@ export async function updateFinding(agent: SessionUser, findingId: string, { rev
 
 /** Adds to what a finding affects, as a change that people see like any other. The row has to be locked. */
 export async function versionsAround<T>(tx: Tx, findingId: string, author: SessionUser, via: string, work: () => Promise<T>): Promise<T> {
-  const { lastEditedById } = await tx.finding.findUniqueOrThrow({ where: { id: findingId }, select: { lastEditedById: true } });
+  const { lastEditedById } = there(await tx.Finding.where({ id: findingId }).select("lastEditedById").first());
   await keepFirst(tx, findingId);
   await createFindingVersion(findingId, "auto", lastEditedById, tx);
   const result = await work();
@@ -336,12 +341,11 @@ export interface AgentChange {
 }
 
 /** The last change by an agent, app or key to each of these findings, for the people who work on them. Released ones have none to look at. */
-export async function agentChanges(of: Prisma.FindingWhereInput): Promise<Map<string, AgentChange>> {
-  const versions = await prisma.findingVersion.findMany({
-    where: { finding: { AND: [of, { releasedAt: null, versions: { some: { kind: "agent" } } }] } },
-    orderBy: { number: "desc" },
-    select: { findingId: true, number: true, kind: true, createdAt: true, createdById: true, via: true },
-  });
+export async function agentChanges(of: Where<"Finding">): Promise<Map<string, AgentChange>> {
+  const versions = await db.FindingVersion.where((f) => f.finding.some((fi) => and(of(fi), and(fi.releasedAt.isNull(), fi.versions.some({ kind: "agent" })))))
+    .orderBy((f) => f.number.desc())
+    .select("findingId", "number", "kind", "createdAt", "createdById", "via")
+    .all();
   const names = await namesOf(versions.map((v) => (v.kind === "agent" ? v.createdById : null)));
   const out = new Map<string, AgentChange>();
   for (const v of versions) {
@@ -361,7 +365,7 @@ export const seenVersion = z.number().int().min(0).default(0);
  * was on their screen. The row has to be locked. The answer says which version they did see.
  */
 export async function assertSeen(tx: Tx, findingId: string, seen: number): Promise<void> {
-  const missed = await tx.findingVersion.findFirst({ where: { findingId, kind: "agent", number: { gt: seen } }, orderBy: { number: "asc" }, select: { number: true } });
+  const missed = await tx.FindingVersion.where((f) => and(f.findingId.eq(findingId), f.kind.eq("agent"), f.number.gt(seen))).orderBy((f) => f.number.asc()).select("number").first();
   if (missed) throw sayError(409, "changed.finding", undefined, { code: "changed", since: missed.number - 1 });
 }
 
@@ -369,14 +373,14 @@ export async function assertSeen(tx: Tx, findingId: string, seen: number): Promi
 // Reports in the shared inbox
 
 /** What the report says, as whoever sorts it compares it. */
-const snapshotOf = (i: InboxItem) => ({ title: i.title, severity: i.severity, cvssVector: i.cvssVector, cwe: i.cwe, owasp: i.owasp, affected: i.affected, references: i.references, hint: i.hint, systemId: i.systemId, ...Object.fromEntries(NARRATIVE_KEYS.map((k) => [k, i[k]])) });
+const snapshotOf = (i: Row<"InboxItem">) => ({ title: i.title, severity: i.severity, cvssVector: i.cvssVector, cwe: i.cwe, owasp: i.owasp, affected: i.affected, references: i.references, hint: i.hint, systemId: i.systemId, ...Object.fromEntries(NARRATIVE_KEYS.map((k) => [k, i[k]])) });
 
 /** With a change to a report: it counts, and how it was first sent is kept. */
-export const inboxChange = (before: InboxItem) => ({ revision: { increment: 1 }, changedAt: new Date(), ...(before.original ? {} : { original: snapshotOf(before) as Prisma.InputJsonObject }) });
+export const inboxChange = (before: Row<"InboxItem">, now: On<"InboxItem">) => ({ revision: plus(now.revision, 1), changedAt: new Date(), ...(before.original ? {} : { original: json(snapshotOf(before)) }) });
 
 export async function updateInboxReport(agent: SessionUser, reportId: string, { revision, ...sent }: z.infer<typeof agentReportUpdateSchema>) {
   assertAgentMay(agent, "findings");
-  const item = await prisma.inboxItem.findFirst({ where: { id: reportId, ...(await reportsOf(agent)) } });
+  const item = await db.InboxItem.where(await reportsOf(agent)).where({ id: reportId }).first();
   if (!item) return agentError(404, "That report doesn't exist.");
   if (item.state === "dismissed") return agentError(409, `This report was dismissed, so it can't be changed${item.reason ? `: ${item.reason}` : "."}`.slice(0, 400));
   if (item.state === "accepted") {
@@ -413,14 +417,14 @@ export async function updateInboxReport(agent: SessionUser, reportId: string, { 
     ...Object.fromEntries(NARRATIVE_KEYS.filter((k) => sent[k] !== undefined).map((k) => [k, written(k)])),
   };
   const had = { ...item, ...Object.fromEntries(NARRATIVE_KEYS.map((k) => [k, normalizeDocument(item[k])])) };
-  const changed = Object.entries(next).filter(([k, v]) => !sameAs(v, had[k as keyof InboxItem]));
+  const changed = Object.entries(next).filter(([k, v]) => !sameAs(v, had[k as keyof Row<"InboxItem">]));
   if (!Object.keys(sent).length) agentError(400, "Nothing to change. Send the fields that should say something else, with the revision.");
   // Not whether a system by that name exists: what it sent about the place, as one thing.
   const moved = changed.some(([k]) => k === "systemId" || k === "hint");
   const names = [...changed.map(([k]) => k).filter((k) => !["cvssScore", "systemId", "hint"].includes(k)), ...(moved ? (["system", "hint"] as const).filter((k) => sent[k] !== undefined) : [])];
   if (names.length) {
     // Not when somebody sorted it a moment ago, or another run of this agent changed it.
-    const { count } = await prisma.inboxItem.updateMany({ where: { id: item.id, state: "waiting", revision: item.revision }, data: { ...(Object.fromEntries(changed) as Prisma.InboxItemUncheckedUpdateManyInput), ...inboxChange(item) } });
+    const count = await db.InboxItem.where({ id: item.id, state: "waiting", revision: item.revision }).updateAndCount((i) => ({ ...(Object.fromEntries(changed) as Partial<Row<"InboxItem">>), ...inboxChange(item, i) }));
     if (!count) agentError(409, "Somebody just triaged or changed this report, so nothing was changed. Check list_my_reports, then try again.");
   }
   return {

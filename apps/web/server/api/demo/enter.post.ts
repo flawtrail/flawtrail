@@ -23,7 +23,7 @@ export default defineEventHandler(async (event) => {
 async function enter(event: H3Event, as: DemoPerson) {
   await throttle(event, "demo-enter", { limit: 40, windowMs: 10 * 60_000, lockMs: 5 * 60_000 });
   const { email } = DEMO_PEOPLE.find((p) => p.as === as)!;
-  const user = await prisma.user.findUnique({ where: { email }, select: { id: true } });
+  const user = await db.User.where({ email }).select("id").first();
   if (!user) throw sayError(404, "missing.person");
   await endUserSession(event);
   await startUserSession(event, user.id, "demo");

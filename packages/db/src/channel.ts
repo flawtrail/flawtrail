@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { Client } from "pg";
-import { directUrl, getPrisma } from "./client";
+import { db, directUrl } from "./client";
+import { sql } from "./sql";
 
 // Messages between the servers that share this database, over LISTEN and NOTIFY.
 // What is sent while a server isn't listening never reaches it: whoever uses this
@@ -25,7 +26,7 @@ export interface ChannelListener {
   message(data: Uint8Array): void;
 }
 
-const tidy = () => getPrisma().$executeRaw`DELETE FROM "LiveMessage" WHERE "createdAt" < now() AT TIME ZONE 'utc' - interval '1 minute'`;
+const tidy = () => db.run(sql`DELETE FROM "LiveMessage" WHERE "createdAt" < now() AT TIME ZONE 'utc' - interval '1 minute'`);
 const complain = (what: string) => (e: unknown) => console.error(`[servers] ${what}`, e instanceof Error ? e.message : e);
 
 /** `name`: letters and underscores. */
@@ -83,13 +84,13 @@ export function openChannel(name: string, on: ChannelListener): Channel {
     async send(data) {
       const text = Buffer.from(data).toString("base64");
       if (text.length < LONGEST) {
-        await getPrisma().$executeRaw`SELECT pg_notify(${name}, ${`=${text}`})`;
+        await db.run(sql`SELECT pg_notify(${name}, ${`=${text}`})`);
         return;
       }
       const id = randomUUID();
-      await getPrisma().$executeRaw`
+      await db.run(sql`
         WITH kept AS (INSERT INTO "LiveMessage" ("id", "data", "createdAt") VALUES (${id}, ${data}, now() AT TIME ZONE 'utc') RETURNING "id")
-        SELECT pg_notify(${name}, "id") FROM kept`;
+        SELECT pg_notify(${name}, "id") FROM kept`);
       tidying ??= setTimeout(() => {
         tidying = undefined;
         tidy().catch(() => undefined);

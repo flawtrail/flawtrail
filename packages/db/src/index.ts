@@ -1,5 +1,7 @@
-export * from "./generated/client";
-export { getPrisma, prisma } from "./client";
+export { and, or, all, type CollectionRowOf } from "@prisma/orm-postgres/orm-client";
+export { closeDb, db, modelNames, type Change, type Db, type ModelName, type New, type ResultType, type Row } from "./client";
+export * from "./query";
+export { asIs, joined, sql, type Sql } from "./sql";
 export { openChannel, type Channel, type ChannelListener } from "./channel";
 export * as access from "./access";
 export * as asking from "./asking";
@@ -31,4 +33,4 @@ export { tidyAway } from "./away";
 // What people do with a locked engagement. The work itself is the worker's: @flawtrail/db/lock.
 export { LockError } from "./lock/error";
 export { askToUnlock, confirmLock, lockAgain, newLock } from "./lock/door";
-export { cleanUpSelect, cleanUpSettings, comingUp, forgetAnnounced, wantedFor, type ComingUp } from "./lock/coming-up";
+export { cleanUpSettings, comingUp, forCleanUp, forgetAnnounced, wantedFor, type ComingUp } from "./lock/coming-up";

@@ -1,5 +1,5 @@
 import { CUSTOMER_PERMISSIONS, ENGAGEMENT_TYPE_META, isPermission } from "@flawtrail/core";
-import type { Customer, Prisma } from "@flawtrail/db";
+import { and, anyOf, type CollectionRowOf, count, type Db, everything, not, type On, or, type Row, same, type Where } from "@flawtrail/db";
 import type { H3Event } from "h3";
 import { z } from "zod";
 import type { SessionUser } from "./auth";
@@ -16,8 +16,8 @@ export const OWN = "own";
 export const customerFilter = z.string().max(64).optional();
 export const ofCustomer = (filter: string): { customerId: string | null } => ({ customerId: filter === OWN ? null : filter });
 
-export const customerSelect = { select: { id: true, key: true, name: true } } satisfies Prisma.Engagement$customerArgs;
-export type CustomerName = Prisma.CustomerGetPayload<typeof customerSelect>;
+export const customerSelect = db.Customer.fragment((c) => c.select("id", "key", "name"));
+export type CustomerName = CollectionRowOf<ReturnType<typeof customerSelect>>;
 /** For a row in a list. People at a customer only ever see their own, so they needn't be told. */
 export const customerOf = (user: SessionUser, c: CustomerName | null): CustomerName | null => (user.outside ? null : c);
 
@@ -49,24 +49,26 @@ export async function requireCustomerManager(event: H3Event): Promise<SessionUse
 }
 
 /** The customer something new is for, or null for the organisation itself. */
-export async function requireCustomer(user: SessionUser, id: string | null): Promise<Customer | null> {
+export async function requireCustomer(user: SessionUser, id: string | null): Promise<Row<"Customer"> | null> {
   if (!id) {
     if (!letIn(user, null)) throw createError({ statusCode: 400, statusMessage: "Choose a customer." });
     return null;
   }
-  const c = await prisma.customer.findFirst({ where: { AND: [{ id, archived: false }, customerScope(user)] } });
+  const c = await db.Customer.where({ id, archived: false }).where(customerScope(user)).first();
   if (!c) throw createError({ statusCode: 400, statusMessage: "That customer doesn't exist." });
   return c;
 }
 
 export async function assertCustomerFree(c: { name?: string; key?: string }, selfId: string | null) {
-  const or: Prisma.CustomerWhereInput[] = [...(c.name ? [{ name: { equals: c.name, mode: "insensitive" as const } }] : []), ...(c.key ? [{ key: c.key }] : [])];
-  const clash = or.length ? await prisma.customer.findFirst({ where: { OR: or, ...(selfId ? { id: { not: selfId } } : {}) }, select: { name: true, key: true } }) : null;
+  const any: Where<"Customer">[] = [];
+  if (c.name) any.push((x) => same(x.name, c.name!));
+  if (c.key) any.push((x) => x.key.eq(c.key!));
+  const clash = any.length ? await db.Customer.where(anyOf(...any)).where((x) => (selfId ? x.id.neq(selfId) : everything())).select("name", "key").first() : null;
   if (clash) throw createError({ statusCode: 409, statusMessage: clash.key === c.key ? `${clash.name} already has the key ${clash.key}.` : `A customer called "${clash.name}" already exists.` });
 }
 
 export async function assertThemeThere(user: SessionUser, themeId: string | null | undefined) {
-  if (themeId && !(await prisma.theme.count({ where: { AND: [{ id: themeId, archived: false }, themeScope(user)] } }))) throw createError({ statusCode: 400, statusMessage: "That theme doesn't exist." });
+  if (themeId && !(await count(db.Theme.where({ id: themeId, archived: false }).where(themeScope(user))))) throw createError({ statusCode: 400, statusMessage: "That theme doesn't exist." });
 }
 
 // ---------------------------------------------------------------------------
@@ -89,13 +91,13 @@ const names = (list: string[]) => (list.length > 3 ? `${list.slice(0, 3).join(",
 /** Refuse a role that is for the organisation's own people. A colleague who works for some customers can have any; what reaches over all of them doesn't count then. */
 export async function assertBelongs(b: Belongs, role: { name: string; permissions: readonly string[] }, vendorId: string | null) {
   if (b.customerId) {
-    if (!(await prisma.customer.count({ where: { id: b.customerId, archived: false } }))) throw createError({ statusCode: 400, statusMessage: "That customer doesn't exist." });
+    if (!(await count(db.Customer.where({ id: b.customerId, archived: false })))) throw createError({ statusCode: 400, statusMessage: "That customer doesn't exist." });
     if (vendorId) throw createError({ statusCode: 400, statusMessage: "A person can belong to a customer or a consultancy, but not both." });
     if (role.permissions.some((p) => isPermission(p) && !CUSTOMER_PERMISSIONS.includes(p))) {
       throw createError({ statusCode: 400, statusMessage: `The role ${role.name} is only for people in your organisation. People at a customer can be Customer contact, System owner, Developer or Viewer.` });
     }
   } else if (b.someCustomers) {
-    const there = await prisma.customer.count({ where: { id: { in: b.worksFor } } });
+    const there = await count(db.Customer.where((c) => c.id.in(b.worksFor)));
     if (there !== new Set(b.worksFor).size) throw createError({ statusCode: 400, statusMessage: "One of the customers doesn't exist." });
   }
 }
@@ -103,12 +105,11 @@ export async function assertBelongs(b: Belongs, role: { name: string; permission
 /** Refuse when that would leave them on a team, or in charge of a system or a fix, that they can't see any more. */
 export async function assertNothingLeftBehind(userId: string, b: Belongs) {
   if (!b.customerId && !b.someCustomers) return;
-  const beyond = { OR: [{ customerId: null }, { customerId: { notIn: b.customerId ? [b.customerId] : b.worksFor } }] };
-  const open = { status: { in: ["open", "in_progress", "ready_for_retest"] } };
+  const beyond = (x: On<"Engagement"> | On<"System">) => or(x.customerId.isNull(), x.customerId.notIn(b.customerId ? [b.customerId] : b.worksFor));
   const [teams, owned, fixes] = await Promise.all([
-    prisma.engagement.findMany({ where: { AND: [{ members: { some: { userId } }, status: { notIn: ["closed", "cancelled"] } }, b.customerId ? {} : beyond] }, select: { code: true }, orderBy: { code: "asc" } }),
-    prisma.system.findMany({ where: { AND: [{ owners: { some: { userId } } }, beyond] }, select: { name: true }, orderBy: { name: "asc" } }),
-    prisma.finding.count({ where: { fixers: { some: { userId } }, ...open, engagement: beyond } }),
+    db.Engagement.where((e) => and(e.members.some({ userId }), e.status.notIn(["closed", "cancelled"]))).where(b.customerId ? everything : beyond).orderBy((e) => e.code.asc()).select("code").all(),
+    db.System.where((s) => s.owners.some({ userId })).where(beyond).orderBy((s) => s.name.asc()).select("name").all(),
+    count(db.Finding.where((f) => and(f.fixers.some({ userId }), f.status.in(["open", "in_progress", "ready_for_retest"]), f.engagement.some(beyond)))),
   ]);
   const left = [
     ...(teams.length ? [`are on the team of ${names(teams.map((t) => t.code))}`] : []),
@@ -132,41 +133,42 @@ export interface Move {
  * What has to move together: a system takes the engagements it was tested in
  * along, those their other systems, and so on.
  */
-export async function whatMoves(db: Prisma.TransactionClient, start: { systemIds: string[]; engagementIds: string[] }, to: string | null): Promise<Move> {
+export async function whatMoves(db: Db, start: { systemIds: string[]; engagementIds: string[] }, to: string | null): Promise<Move> {
   const systems = new Set(start.systemIds);
   const engagements = new Set(start.engagementIds);
   for (let before = -1; before !== systems.size + engagements.size; ) {
     before = systems.size + engagements.size;
     const [links, findings] = await Promise.all([
-      db.engagementSystem.findMany({ where: { OR: [{ systemId: { in: [...systems] } }, { engagementId: { in: [...engagements] } }] }, select: { systemId: true, engagementId: true } }),
-      db.finding.findMany({ where: { systemId: { not: null }, OR: [{ systemId: { in: [...systems] } }, { engagementId: { in: [...engagements] } }] }, distinct: ["systemId", "engagementId"], select: { systemId: true, engagementId: true } }),
+      db.EngagementSystem.where((e) => or(e.systemId.in([...systems]), e.engagementId.in([...engagements]))).select("systemId", "engagementId").all(),
+      db.Finding.where((f) => and(f.systemId.isNotNull(), or(f.systemId.in([...systems]), f.engagementId.in([...engagements])))).distinct("systemId", "engagementId").select("systemId", "engagementId").all(),
     ]);
     for (const l of [...links, ...findings]) {
       systems.add(l.systemId!);
       engagements.add(l.engagementId);
     }
   }
-  const inSystems = { id: { in: [...systems] } };
-  const inEngagements = { id: { in: [...engagements] } };
+  const inSystems: Where<"System"> = (s) => s.id.in([...systems]);
+  const inEngagements: Where<"Engagement"> = (e) => e.id.in([...engagements]);
   const [s, e, shutOut, groups] = await Promise.all([
-    db.system.findMany({ where: inSystems, orderBy: { name: "asc" }, select: { id: true, key: true, name: true } }),
-    db.engagement.findMany({ where: inEngagements, orderBy: { code: "asc" }, select: { id: true, code: true, title: true, status: true, lock: true } }),
-    db.user.findMany({
-      where: {
-        isActive: true,
-        OR: [
-          { AND: [{ memberships: { some: { engagement: inEngagements } } }, { NOT: staffFor(to) }] },
-          { AND: [{ OR: [{ ownedSystems: { some: { system: inSystems } } }, { fixes: { some: { finding: { engagement: inEngagements } } } }] }, { NOT: peopleFor(to) }] },
-        ],
-      },
-      orderBy: { name: "asc" },
-      select: { name: true },
-    }),
-    db.group.findMany({
-      where: { AND: [{ OR: [{ systems: { some: { system: inSystems } } }, { fixes: { some: { finding: { engagement: inEngagements } } } }] }, { NOT: groupsFor(to) }] },
-      orderBy: { name: "asc" },
-      select: { name: true },
-    }),
+    db.System.where(inSystems).orderBy((s) => s.name.asc()).select("id", "key", "name").all(),
+    db.Engagement.where(inEngagements).orderBy((e) => e.code.asc()).select("id", "code", "title", "status", "lock").all(),
+    db.User.where((u) =>
+      and(
+        u.isActive.eq(true),
+        or(
+          and(u.memberships.some((m) => m.engagement.some(inEngagements)), not(staffFor(to)(u))),
+          and(or(u.ownedSystems.some((o) => o.system.some(inSystems)), u.fixes.some((x) => x.finding.some((f) => f.engagement.some(inEngagements)))), not(peopleFor(to)(u))),
+        ),
+      ),
+    )
+      .orderBy((u) => u.name.asc())
+      .select("name")
+      .all(),
+    db.Group.where((g) => or(g.systems.some((o) => o.system.some(inSystems)), g.fixes.some((x) => x.finding.some((f) => f.engagement.some(inEngagements)))))
+      .where((g) => not(groupsFor(to)(g)))
+      .orderBy((g) => g.name.asc())
+      .select("name")
+      .all(),
   ]);
   // Who works on the fixes in there can't be seen, so nobody can say whether they may know of it.
   const away = e.filter((x) => x.lock);

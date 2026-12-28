@@ -7,6 +7,6 @@ const body = z.object({ note: z.string().max(NOTE_MAX) });
 export default defineEventHandler(async (event) => {
   const { id: userId } = await requireUser(event);
   const { note } = await readValid(event, body);
-  await prisma.dashboard.upsert({ where: { userId }, create: { userId, note }, update: { note } });
+  await db.Dashboard.upsert({ create: { userId, note }, update: { note }, conflictOn: ["userId"] });
   return { ok: true };
 });

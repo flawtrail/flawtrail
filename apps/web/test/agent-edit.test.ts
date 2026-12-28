@@ -2,7 +2,7 @@ import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { NARRATIVE_KEYS, docPlainText, docToMarkdown, markdownToDoc, type DocNode, type TokenRight } from "@flawtrail/core";
-import type { PrismaClient } from "@flawtrail/db";
+import { closeDb, each, json, sql, there } from "@flawtrail/db";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { testDatabase } from "../../worker/test/database";
 
@@ -34,12 +34,11 @@ const refused = (statusCode: number, part = "") => ({ statusCode, message: expec
 const PLACEHOLDER = "Handed in on Bugcrowd, which doesn’t give the text to other programs. Copy it from there: https://bugcrowd.com/submissions/1";
 
 describe.skipIf(!hasDb)("an agent that changes a finding", () => {
-  let prisma: PrismaClient;
   let uploads: string;
   let shop: string;
   let bank: string;
 
-  const account = async (id: string) => accountOf(await prisma.user.findUniqueOrThrow({ where: { id }, select: ACCOUNT }));
+  const account = async (id: string) => accountOf(there(await db.User.where({ id }).with(ACCOUNT).first()));
   /** A session of an agent, with a key of its own. */
   const session = async (id: string, rights: TokenRight[] = ["findings"], tokenId = `key-of-${id}`) => ({ ...(await account(id)), rights, tokenId }) as Agent;
   /** A key that writes in Aisha's name. */
@@ -47,32 +46,30 @@ describe.skipIf(!hasDb)("an agent that changes a finding", () => {
     ({ ...(await account("recon")), rights, tokenId, actsFor: { ...(await account("aisha")), app: "Claude Code", everywhere: true, engagementIds: [], direct: true, endsAt: null, aiBlockedLabels: [] } }) as Agent;
   const submit = (agent: Agent, more: object = {}, at = shop) => submitFinding(agent, at, agentFindingSchema.parse({ title: "Orders of others", description: "Any customer can read them.", severity: "high", affected: ["https://shop.example/a"], fingerprint: "idor", ...more }));
   const change = async (agent: Agent, id: string, sent: object, revision?: string) => updateFinding(agent, id, agentFindingUpdateSchema.parse({ revision: revision ?? (await agentReadFinding(agent, id)).revision, ...sent }));
-  const row = (id: string) => prisma.finding.findUniqueOrThrow({ where: { id } });
+  const row = (id: string) => db.Finding.first({ id }).then(there);
   const text = async (id: string, k: (typeof NARRATIVE_KEYS)[number]) => docToMarkdown((await row(id))[k] as DocNode | null);
   const doc = (s: string) => markdownToDoc(s, { full: true }) as object;
   /** As an import or a plugin makes it. */
-  const imported = (state = "draft", more: object = {}) => prisma.finding.create({ data: { engagementId: shop, title: "The reset link works twice", severity: "medium", state, source: "import", sourceDetail: "Bugcrowd", createdById: "aisha", number: 7, description: doc(PLACEHOLDER), references: ["https://bugcrowd.com/submissions/1"], ...more } });
-  const versions = (findingId: string) => prisma.findingVersion.findMany({ where: { findingId }, orderBy: { number: "asc" }, select: { number: true, kind: true, createdById: true, via: true } });
-  const log = (action: string, findingId: string, tokenId: string | null) => prisma.activityEvent.create({ data: { action, entityType: "finding", entityId: findingId, findingId, engagementId: shop, tokenId } });
+  const imported = (state = "draft", more: object = {}) => db.Finding.create({ engagementId: shop, title: "The reset link works twice", severity: "medium", state, source: "import", sourceDetail: "Bugcrowd", createdById: "aisha", number: 7, description: json(doc(PLACEHOLDER)), references: ["https://bugcrowd.com/submissions/1"], ...more });
+  const versions = (findingId: string) => db.FindingVersion.where({ findingId }).orderBy((f) => f.number.asc()).select("number", "kind", "createdById", "via").all();
+  const log = (action: string, findingId: string, tokenId: string | null) => db.ActivityEvent.create({ action, entityType: "finding", entityId: findingId, findingId, engagementId: shop, tokenId });
 
   beforeAll(async () => {
     uploads = process.env.UPLOADS_DIR = await mkdtemp(join(tmpdir(), "agent-edit-"));
-    prisma = (await import("@flawtrail/db")).getPrisma();
-    vi.stubGlobal("prisma", prisma);
   });
   beforeEach(async () => {
-    await prisma.$executeRaw`TRUNCATE "User", "Role", "Engagement", "Finding", "Customer", "InboxItem", "ActivityEvent", "Counter", "OrgSettings" CASCADE`;
-    await prisma.role.create({ data: { id: "tester", key: "tester", name: "Tester", permissions: ["findings.write", "comments.write"] } });
-    await prisma.role.create({ data: { id: "agent", key: "agent", name: "AI agent", permissions: ["agent.submit"] } });
-    await prisma.user.create({ data: { id: "aisha", email: "aisha@fjord.example", name: "Aisha Rahman", roleId: "tester" } });
-    for (const id of ["recon", "fuzz"]) await prisma.user.create({ data: { id, email: `${id}@agents.invalid`, name: `${id} agent`, kind: "agent", roleId: "agent", ownerId: "aisha" } });
+    await db.run(sql`TRUNCATE "User", "Role", "Engagement", "Finding", "Customer", "InboxItem", "ActivityEvent", "Counter", "OrgSettings" CASCADE`);
+    await db.Role.create({ id: "tester", key: "tester", name: "Tester", permissions: ["findings.write", "comments.write"] });
+    await db.Role.create({ id: "agent", key: "agent", name: "AI agent", permissions: ["agent.submit"] });
+    await db.User.create({ id: "aisha", email: "aisha@fjord.example", name: "Aisha Rahman", roleId: "tester" });
+    for (const id of ["recon", "fuzz"]) await db.User.create({ id, email: `${id}@agents.invalid`, name: `${id} agent`, kind: "agent", roleId: "agent", ownerId: "aisha" });
     const engagement = async (code: string, agents: string[], more: object = {}) =>
-      (await prisma.engagement.create({ data: { code, title: code, type: "web_app", status: "active", createdById: "aisha", members: { create: [{ userId: "aisha", role: "lead" }, ...agents.map((userId) => ({ userId, role: "agent" }))] }, ...more } })).id;
+      (await db.Engagement.create({ code, title: code, type: "web_app", status: "active", createdById: "aisha", members: each([{ userId: "aisha", role: "lead" }, ...agents.map((userId) => ({ userId, role: "agent" }))]), ...more })).id;
     shop = await engagement("PT-26-001", ["recon", "fuzz"]);
     bank = await engagement("PT-26-002", ["fuzz"]);
   });
   afterAll(async () => {
-    await prisma?.$disconnect();
+    await closeDb();
     if (uploads) await rm(uploads, { recursive: true, force: true });
   });
 
@@ -108,12 +105,12 @@ describe.skipIf(!hasDb)("an agent that changes a finding", () => {
       const recon = await session("recon");
       const { findingId, revision } = await submit(recon);
       for (const [data, part] of [[{ state: "dismissed" }, "submit it again"], [{ state: "in_review" }, "Write a comment"], [{ state: "ready" }, "Write a comment"], [{ state: "ready", releasedAt: new Date() }, "released to its owners"]] as const) {
-        await prisma.finding.update({ where: { id: findingId }, data });
+        there(await db.Finding.where({ id: findingId }).updateFirst(data));
         await expect(change(recon, findingId, { title: "Late" }, revision), data.state).rejects.toMatchObject(refused(409, part));
         expect(await agentReadFinding(recon, findingId)).toMatchObject({ canUpdate: [], why: expect.stringContaining(part) });
       }
       // Accepted: what it wrote stays its own to correct, and the rest is the team's.
-      await prisma.finding.update({ where: { id: findingId }, data: { state: "draft", releasedAt: null } });
+      there(await db.Finding.where({ id: findingId }).updateFirst({ state: "draft", releasedAt: null }));
       await expect(change(recon, findingId, { title: "Late" })).rejects.toMatchObject(refused(403, "Edit the report"));
       expect(await versions(findingId)).toEqual([]);
     });
@@ -150,9 +147,9 @@ describe.skipIf(!hasDb)("an agent that changes a finding", () => {
       expect(said).toMatchObject({ state: "draft", changed: ["description", "impact", "steps"], left: [] });
       expect(await text(id, "steps")).toBe("1. Ask for a link\n2. Open it twice");
       // The text from before is there to go back to, and people see who filled it in.
-      const first = await prisma.findingVersion.findFirstOrThrow({ where: { findingId: id, kind: "first" } });
-      expect(docPlainText((first.snapshot as { description: DocNode }).description)).toContain("Handed in on Bugcrowd");
-      expect((await agentChanges({ id })).get(id)).toMatchObject({ version: 2, since: 1, by: "recon agent", via: "" });
+      const first = there(await db.FindingVersion.first({ findingId: id, kind: "first" }));
+      expect(docPlainText((first.snapshot as unknown as { description: DocNode }).description)).toContain("Handed in on Bugcrowd");
+      expect((await agentChanges((f) => f.id.eq(id))).get(id)).toMatchObject({ version: 2, since: 1, by: "recon agent", via: "" });
 
       // It can still correct its own words.
       expect(await change(recon, id, { impact: "Anybody's account." })).toMatchObject({ changed: ["impact"] });
@@ -180,7 +177,7 @@ describe.skipIf(!hasDb)("an agent that changes a finding", () => {
 
     it("that somebody wrote by hand has only what is empty for it", async () => {
       const recon = await session("recon");
-      const f = await prisma.finding.create({ data: { engagementId: shop, title: "Hers", severity: "high", state: "draft", source: "manual", createdById: "aisha", description: doc("Hers.") } });
+      const f = await db.Finding.create({ engagementId: shop, title: "Hers", severity: "high", state: "draft", source: "manual", createdById: "aisha", description: json(doc("Hers.")) });
       await expect(change(recon, f.id, { description: "Mine" })).rejects.toMatchObject(refused(403));
       expect(await change(recon, f.id, { recommendation: "Check who asks." })).toMatchObject({ changed: ["recommendation"] });
     });
@@ -191,7 +188,7 @@ describe.skipIf(!hasDb)("an agent that changes a finding", () => {
       await expect(change(recon, findingId, { title: "Mine" }, revision)).rejects.toMatchObject(refused(404));
       const mine = await submit(recon);
       for (const rights of [[], ["log", "imports"]] as TokenRight[][]) await expect(change(await session("recon", rights), mine.findingId, { title: "x" }, mine.revision)).rejects.toMatchObject(refused(403));
-      await prisma.engagement.update({ where: { id: shop }, data: { status: "closed" } });
+      there(await db.Engagement.where({ id: shop }).updateFirst({ status: "closed" }));
       await expect(change(recon, mine.findingId, { title: "x" }, mine.revision)).rejects.toMatchObject({ statusCode: expect.any(Number) });
       expect((await row(mine.findingId)).title).toBe("Orders of others");
     });
@@ -199,10 +196,10 @@ describe.skipIf(!hasDb)("an agent that changes a finding", () => {
 
   it("doesn't use the permission to edit the report where AI is turned off", async () => {
     const recon = await session("recon", ["findings", "report"]);
-    const f = await prisma.finding.create({ data: { engagementId: shop, title: "Hers", severity: "high", state: "draft", createdById: "aisha", description: doc("Hers.") } });
+    const f = await db.Finding.create({ engagementId: shop, title: "Hers", severity: "high", state: "draft", createdById: "aisha", description: json(doc("Hers.")) });
     for (const off of [{ aiExcluded: true }, { aiExcluded: false, label: "secret" }]) {
-      await prisma.engagement.update({ where: { id: shop }, data: off });
-      await prisma.orgSettings.upsert({ where: { id: "org" }, create: { id: "org", aiBlockedLabels: ["secret"] }, update: {} });
+      there(await db.Engagement.where({ id: shop }).updateFirst(off));
+      await db.OrgSettings.upsert({ create: { id: "org", aiBlockedLabels: ["secret"] }, update: {}, conflictOn: ["id"] });
       await expect(change(recon, f.id, { title: "Mine" })).rejects.toMatchObject(refused(403, "AI is turned off for this engagement"));
     }
     // A person's own API key needn't be AI.
@@ -218,7 +215,7 @@ describe.skipIf(!hasDb)("an agent that changes a finding", () => {
     expect(state).toBe("draft");
     expect(await change(key, findingId, { title: "Better", description: "Better" })).toMatchObject({ changed: ["title", "description"], audit: { actor: { id: "aisha" } } });
     expect((await versions(findingId)).at(-1)).toMatchObject({ kind: "agent", createdById: "aisha", via: "Claude Code" });
-    expect((await agentChanges({ id: findingId })).get(findingId)).toMatchObject({ by: "Aisha Rahman", via: "Claude Code" });
+    expect((await agentChanges((f) => f.id.eq(findingId))).get(findingId)).toMatchObject({ by: "Aisha Rahman", via: "Claude Code" });
     const other = await inName("another-key");
     await expect(change(other, findingId, { title: "Not mine" })).rejects.toMatchObject(refused(403));
     await log("submitted_finding", findingId, null);
@@ -228,12 +225,12 @@ describe.skipIf(!hasDb)("an agent that changes a finding", () => {
     await replaceFragment(`finding:${findingId}`, "description", doc("Hers.") as DocNode, "aisha");
     await expect(change(key, findingId, { description: "Mine" })).rejects.toMatchObject(refused(403));
     // What its person may no longer write, it doesn't either.
-    await prisma.engagementMember.deleteMany({ where: { userId: "aisha" } });
+    await db.EngagementMember.where({ userId: "aisha" }).deleteAndCount();
     await expect(change(await inName(), findingId, { recommendation: "x" }, "0")).rejects.toMatchObject({ statusCode: expect.any(Number) });
   });
 
   describe("and whoever decides about it", () => {
-    const decide = (id: string, seen: number) => prisma.$transaction((tx) => assertSeen(tx, id, seen));
+    const decide = (id: string, seen: number) => db.transaction((tx) => assertSeen(tx, id, seen));
 
     it("has read what was changed", async () => {
       const recon = await session("recon");
@@ -241,7 +238,7 @@ describe.skipIf(!hasDb)("an agent that changes a finding", () => {
       await decide(findingId, 0);
       await change(recon, findingId, { title: "Better" });
       await expect(decide(findingId, 0)).rejects.toMatchObject({ statusCode: 409, data: { code: "changed", since: 1 } });
-      const seen = (await agentChanges({ id: findingId })).get(findingId)!;
+      const seen = (await agentChanges((f) => f.id.eq(findingId))).get(findingId)!;
       await decide(findingId, seen.version);
       await change(recon, findingId, { title: "Best" });
       await expect(decide(findingId, seen.version)).rejects.toMatchObject({ statusCode: 409, data: { code: "changed", since: seen.version } });
@@ -263,17 +260,17 @@ describe.skipIf(!hasDb)("an agent that changes a finding", () => {
       await expect(correct(recon, reportId, { title: "Old" })).rejects.toMatchObject({ statusCode: 409, data: { code: "changed", now: { revision: "1", description: "Anybody can **read** it." } } });
       const [seen] = await listReportsOf(recon);
       expect(seen).toMatchObject({ canUpdate: true, revision: "1" });
-      expect(await prisma.inboxItem.findUnique({ where: { id: reportId } })).toMatchObject({ severity: "critical", original: { title: "Open bucket", hint: "On the slide" } });
+      expect(await db.InboxItem.first({ id: reportId })).toMatchObject({ severity: "critical", original: { title: "Open bucket", hint: "On the slide" } });
       await expect(correct(await session("fuzz"), reportId, { title: "Mine" }, "1")).rejects.toMatchObject(refused(404));
       // Whoever sorts it has read what it says now.
-      const sort = (seen: number) => prisma.$transaction((tx) => decideInboxItem(tx, reportId, seen, { state: "dismissed", decidedById: "aisha", reason: "A test server" }));
+      const sort = (seen: number) => db.transaction((tx) => decideInboxItem(tx, reportId, seen, { state: "dismissed", decidedById: "aisha", reason: "A test server" }));
       await expect(sort(0)).rejects.toMatchObject({ statusCode: 409, data: { code: "changed" } });
       await sort(1);
       await expect(correct(recon, reportId, { title: "Late" }, "1")).rejects.toMatchObject(refused(409, "dismissed, so it can't be changed: A test server"));
     });
 
     it("doesn't tell which systems exist", async () => {
-      await prisma.system.create({ data: { key: "BANK", name: "Bank" } });
+      await db.System.create({ key: "BANK", name: "Bank" });
       const recon = await session("recon");
       const { reportId } = await report(recon);
       const answers = [await correct(recon, reportId, { system: "BANK" }), await correct(recon, reportId, { system: "NOPE" }, "1")];

@@ -1,4 +1,5 @@
 import { WRITING_ROLES, findingRef, type MemberRole } from "@flawtrail/core";
+import { each, there } from "@flawtrail/db";
 import { z } from "zod";
 import { findingMark } from "../../../utils/plugins/inbox";
 
@@ -16,41 +17,37 @@ export default defineEventHandler(async (event) => {
   const { user, item } = await requireInboxItem(event, param(event));
   if (!maySortInbox(user)) deny("Only people who triage the inbox can accept a report.");
   const { engagementId, systemId, into, revision } = await readValid(event, body);
-  const engagement = await prisma.engagement.findFirst({ where: { AND: [{ id: engagementId }, await sortScope(user)] } });
+  const engagement = await db.Engagement.where({ id: engagementId }).where(await sortScope(user)).first();
   if (!engagement) throw createError({ statusCode: 400, statusMessage: "Choose an engagement that is still open." });
-  const system = systemId ? await prisma.system.findFirst({ where: { ...wall(user), id: systemId, archived: false }, select: { id: true, name: true, customerId: true } }) : null;
+  const system = systemId ? await db.System.where(wall(user)).where({ id: systemId, archived: false }).select("id", "name", "customerId").first() : null;
   if (systemId && !system) throw createError({ statusCode: 400, statusMessage: "That system doesn't exist." });
   if (system && system.customerId !== engagement.customerId) throw createError({ statusCode: 400, statusMessage: `${system.name} doesn't belong to the same customer as ${engagement.code}. Choose an engagement and a system for the same customer.` });
 
   const writes = !!(await engagementAccessFor(user, engagement))?.canWrite;
 
-  const f = await prisma.$transaction(async (tx) => {
+  const f = await db.transaction(async (tx) => {
     await decideInboxItem(tx, item.id, revision, { state: "accepted", decidedById: user.id });
     // Read after that, so that what an agent added a moment ago comes along.
-    const report = await tx.inboxItem.findUniqueOrThrow({ where: { id: item.id } });
+    const report = there(await tx.InboxItem.first({ id: item.id }));
     const evidence = await inboxEvidence(tx, item.id);
-    const target = into ? await tx.finding.findFirst({ where: { id: into, engagementId } }) : null;
+    const target = into ? await tx.Finding.first({ id: into, engagementId }) : null;
     if (into && !target) throw createError({ statusCode: 400, statusMessage: "That finding isn't part of this engagement." });
     if (target?.releasedAt || target?.state === "dismissed") throw createError({ statusCode: 409, statusMessage: "Add it to a finding that isn't released or dismissed." });
 
     if (target) {
-      await tx.inboxItem.update({ where: { id: item.id }, data: { findingId: target.id } });
-      const last = await tx.evidence.aggregate({ where: { findingId: target.id }, _max: { order: true } });
-      await tx.finding.update({
-        where: { id: target.id },
-        data: {
-          affected: unionOf(target.affected, report.affected, 500),
-          references: unionOf(target.references, report.references, 50),
-          evidence: { create: evidence.map((e, i) => ({ ...e, order: (last._max.order ?? 0) + i + 1, createdById: report.reporterId ?? user.id })) },
-        },
-      });
+      there(await tx.InboxItem.where({ id: item.id }).updateFirst({ findingId: target.id }));
+      const { last } = await tx.Evidence.where({ findingId: target.id }).aggregate((all) => ({ last: all.max("order") }));
+      const more = evidence.map((e, i) => ({ ...e, order: (last ?? 0) + i + 1, createdById: report.reporterId ?? user.id }));
+      const affected = unionOf(target.affected, report.affected, 500);
+      const references = unionOf(target.references, report.references, 50);
+      there(await tx.Finding.where({ id: target.id }).updateFirst({ affected, references, evidence: each(more) }));
       return target;
     }
 
     // Whoever reported it writes it up, when they are on the team; otherwise whoever accepted it.
-    const member = report.reporterId ? await tx.engagementMember.findUnique({ where: { engagementId_userId: { engagementId, userId: report.reporterId } } }) : null;
+    const member = report.reporterId ? await tx.EngagementMember.first({ engagementId, userId: report.reporterId }) : null;
     const assigneeId = member && WRITING_ROLES.includes(member.role as MemberRole) ? member.userId : writes ? user.id : null;
-    const sender = report.source !== "manual" && report.reporterId ? await tx.user.findUnique({ where: { id: report.reporterId }, select: { name: true } }) : null;
+    const sender = report.source !== "manual" && report.reporterId ? await tx.User.where({ id: report.reporterId }).select("name").first() : null;
     const created = await createFinding(tx, {
       engagementId,
       userId: report.reporterId ?? user.id,
@@ -72,7 +69,7 @@ export default defineEventHandler(async (event) => {
       fingerprint: report.source === "plugin" ? findingMark(report.fingerprint!) : report.fingerprint,
       evidence,
     });
-    await tx.inboxItem.update({ where: { id: item.id }, data: { findingId: created.id } });
+    there(await tx.InboxItem.where({ id: item.id }).updateFirst({ findingId: created.id }));
     return created;
   });
 

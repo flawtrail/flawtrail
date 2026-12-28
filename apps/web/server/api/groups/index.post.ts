@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { each } from "@flawtrail/db";
 
 const body = z.object({
   name: z.string().trim().min(1).max(80),
@@ -14,9 +15,10 @@ export default defineEventHandler(async (event) => {
   await requireCustomer(actor, b.customerId);
   await assertGroupNameFree(b.name, b.customerId, null);
   const from = await membersFrom(b, b.customerId);
-  const g = await prisma.$transaction(async (tx) =>
-    tx.group.create({ data: { name: b.name, description: b.description, customerId: b.customerId, source: from.source, externalId: from.externalId, members: { create: (await from.members(tx)).map((userId) => ({ userId })) } }, include: { _count: { select: { members: true } } } }),
-  );
-  await recordActivity(event, { actor, action: "created_group", entityType: "group", entityId: g.id, metadata: { name: g.name, people: g._count.members } });
+  const g = await db.transaction(async (tx) => {
+    const members = (await from.members(tx)).map((userId) => ({ userId }));
+    return tx.Group.include("members", (m) => m.count()).create({ name: b.name, description: b.description, customerId: b.customerId, source: from.source, externalId: from.externalId, members: each(members) });
+  });
+  await recordActivity(event, { actor, action: "created_group", entityType: "group", entityId: g.id, metadata: { name: g.name, people: g.members } });
   return { id: g.id };
 });

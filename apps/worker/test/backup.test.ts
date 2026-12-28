@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import { Client } from "pg";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { backupProblem } from "@flawtrail/core";
-import { Prisma, backupPlan, getPrisma, keepLight, lastTime, queueBackup, readAssetFile, storeAsset, tidyBackups, type Job } from "@flawtrail/db";
+import { addAll, all, asIs, backupPlan, closeDb, count, db, keepLight, lastTime, modelNames, queueBackup, readAssetFile, storeAsset, there, tidyBackups, type Row } from "@flawtrail/db";
 import { LEFT_OUT, backupSettings, makeBackup, type BackupSettings } from "@flawtrail/db/backup";
 import { cleanUp, tooOld } from "../../../packages/db/src/backup/clean";
 import { answers, inFolder, listBackups, madeAt, newName, pathOf, type Found, type Shelf } from "../../../packages/db/src/backup/place";
@@ -170,7 +170,6 @@ describe.skipIf(!testDb)("a backup", () => {
     await db.connect();
     return (await db.query<T>(text, values).finally(() => db.end())).rows;
   };
-  const prisma = () => getPrisma();
 
   beforeAll(async () => {
     await admin(`DROP DATABASE IF EXISTS "${NAME}" WITH (FORCE)`);
@@ -181,7 +180,7 @@ describe.skipIf(!testDb)("a backup", () => {
     await migrate();
   });
   afterAll(async () => {
-    await getPrisma().$disconnect();
+    await closeDb();
     await admin(`DROP DATABASE IF EXISTS "${NAME}" WITH (FORCE)`);
   });
   beforeEach(async () => {
@@ -196,20 +195,20 @@ describe.skipIf(!testDb)("a backup", () => {
   let secret: string;
   async function fill() {
     secret = `findme-${randomBytes(8).toString("hex")}`;
-    const p = prisma();
-    const role = await p.role.create({ data: { key: "admin", name: secret, permissions: ["settings.manage", ...ODD] } });
-    const user = await p.user.create({ data: { email: "a@nordlys.example", name: "Åse", roleId: role.id } });
-    for (const [i, text] of ODD.entries()) await p.snippet.create({ data: { name: `${i}`, description: text.slice(0, 50), content: { text, n: i, deep: [null, true, { text }] } } });
+    const p = db;
+    const role = await p.Role.create({ key: "admin", name: secret, permissions: ["settings.manage", ...ODD] });
+    const user = await p.User.create({ email: "a@nordlys.example", name: "Åse", roleId: role.id });
+    for (const [i, text] of ODD.entries()) await p.Snippet.create({ name: `${i}`, description: text.slice(0, 50), content: { text, n: i, deep: [null, true, { text }] } });
     // Enough that can't be made smaller for a few parts.
-    await p.snippet.createMany({ data: Array.from({ length: 10 }, (_, i) => ({ name: `big ${i}`, content: { text: randomBytes(20_000).toString("hex") } })) });
-    await p.synonymGroup.createMany({ data: ODD.map((o) => ({ terms: [o, "x"] })) });
-    await p.passkey.create({ data: { userId: user.id, name: "k", credentialId: randomBytes(16).toString("hex"), publicKey: randomBytes(300), counter: 9_007_199_254_740_993n } as never });
-    await p.job.create({ data: { type: "pdf", payload: {} } });
-    await p.userSession.create({ data: { tokenHash: secret, userId: user.id, method: "password", expiresAt: new Date(Date.now() + 1e6) } });
+    await addAll(p, "Snippet", Array.from({ length: 10 }, (_, i) => ({ name: `big ${i}`, content: { text: randomBytes(20_000).toString("hex") } })));
+    await addAll(p, "SynonymGroup", ODD.map((o) => ({ terms: [o, "x"] })));
+    await p.Passkey.create({ userId: user.id, name: "k", credentialId: randomBytes(16).toString("hex"), publicKey: randomBytes(300), counter: 9_007_199_254_740_993n });
+    await p.Job.create({ type: "pdf", payload: {} });
+    await p.UserSession.create({ tokenHash: secret, userId: user.id, method: "password", expiresAt: new Date(Date.now() + 1e6) });
     // Two tables that point at each other.
-    const plugin = await p.plugin.create({ data: { id: "x", events: [], accountId: user.id, hookToken: "t" } });
-    const version = await p.pluginVersion.create({ data: { pluginId: plugin.id, version: "1", sha256: "x", file: secret, source: "file", trust: "private" } });
-    await p.plugin.update({ where: { id: "x" }, data: { versionId: version.id } });
+    const plugin = await p.Plugin.create({ id: "x", events: [], accountId: user.id, hookToken: "t" });
+    const version = await p.PluginVersion.create({ pluginId: plugin.id, version: "1", sha256: "x", file: secret, source: "file", trust: "private" });
+    there(await p.Plugin.where({ id: "x" }).updateFirst({ versionId: version.id }));
   }
 
   const settings = () => backupSettings()!;
@@ -223,7 +222,7 @@ describe.skipIf(!testDb)("a backup", () => {
   const upload = (data = picture(), by: string | null = null) => storeAsset(data, { kind: "evidence", originalName: "proof.png", userId: by });
   async function restore(s: BackupSettings, path: string) {
     const contents = await readContents(s.place, path);
-    await prisma().$disconnect();
+    await closeDb();
     await restoreDatabase(s.place, path, contents);
     return contents;
   }
@@ -247,8 +246,8 @@ describe.skipIf(!testDb)("a backup", () => {
     const data = [picture(), picture(), picture()];
     const assets = await Promise.all(data.map((d) => upload(d)));
     // Its light copy is no upload: it is made again.
-    await prisma().lightCopy.create({ data: { path: assets[0]!.path } });
-    expect(await keepLight(prisma(), assets[0]!.path, Buffer.alloc(10))).toBe(true);
+    await db.LightCopy.create({ path: assets[0]!.path });
+    expect(await keepLight(db, assets[0]!.path, Buffer.alloc(10))).toBe(true);
     const before = await everything();
     const made = await makeBackup(s, { partBytes: 50_000 });
     expect(made).toMatchObject({ files: 3, newFiles: 3, missing: 0 });
@@ -264,10 +263,10 @@ describe.skipIf(!testDb)("a backup", () => {
     }
 
     // Then everything goes wrong at once.
-    await prisma().finding.deleteMany();
-    await prisma().synonymGroup.deleteMany();
-    await prisma().role.updateMany({ data: { name: "changed" } });
-    await prisma().snippet.create({ data: { name: "later", content: {} } });
+    await db.Finding.where(all()).deleteAndCount();
+    await db.SynonymGroup.where(all()).deleteAndCount();
+    await db.Role.where(all()).updateAndCount({ name: "changed" });
+    await db.Snippet.create({ name: "later", content: {} });
     await rm(uploads, { recursive: true });
 
     const contents = await restore(s, made.path);
@@ -283,7 +282,7 @@ describe.skipIf(!testDb)("a backup", () => {
     for (const [i, a] of assets.entries()) expect(await readAssetFile(a.path)).toEqual(data[i]);
 
     // As strict as before, and ready for the next update.
-    await expect(prisma().user.create({ data: { email: "b@nordlys.example", name: "B", roleId: "nobody" } })).rejects.toThrow();
+    await expect(db.User.create({ email: "b@nordlys.example", name: "B", roleId: "nobody" })).rejects.toThrow();
     const references = await sql<{ n: number }>(`SELECT count(*)::int AS n FROM pg_constraint WHERE contype = 'f' AND convalidated`);
     expect(references[0]!.n).toBeGreaterThan(50);
     if (where === "bucket") expect(s3.seen.filter((r) => r.startsWith("DELETE"))).toEqual([]);
@@ -295,7 +294,10 @@ describe.skipIf(!testDb)("a backup", () => {
     const busy = (async () => {
       for (let i = 0; going; i++) {
         const terms = [`pair-${i}`];
-        await prisma().$transaction([prisma().synonymGroup.create({ data: { terms } }), prisma().role.create({ data: { key: `pair-${i}`, name: "pair", permissions: [] } })]);
+        await db.transaction(async (tx) => {
+          await tx.SynonymGroup.create({ terms });
+          await tx.Role.create({ key: `pair-${i}`, name: "pair", permissions: [] });
+        });
       }
     })();
     const { path } = await makeBackup(s, { partBytes: 50_000 }).finally(() => (going = false));
@@ -319,7 +321,7 @@ describe.skipIf(!testDb)("a backup", () => {
       const parts = (await readdir(join(dir, path))).filter((f) => f.startsWith("data."));
       expect(parts.length).toBeGreaterThan(2);
       await rm(file(path, parts.at(-1)!));
-      await prisma().synonymGroup.create({ data: { terms: ["since"] } });
+      await db.SynonymGroup.create({ terms: ["since"] });
       const before = await everything();
       await expect(restore(settings(), path)).rejects.toThrow("damaged");
       expect(await everything()).toEqual(before);
@@ -381,13 +383,12 @@ describe.skipIf(!testDb)("a backup", () => {
   /** Makes one like the version whose tables are there now, which doesn't know the tables that came later. */
   async function makeOlderBackup() {
     const there = new Set(await tableNames());
-    const names = Prisma.ModelName as Record<string, string>;
-    const later = Object.entries(names).filter(([, table]) => !there.has(table));
-    for (const [key] of later) delete names[key];
+    const now = [...modelNames];
+    modelNames.splice(0, Infinity, ...now.filter((table) => there.has(table)));
     try {
       return await makeBackup(settings());
     } finally {
-      Object.assign(names, Object.fromEntries(later));
+      modelNames.splice(0, Infinity, ...now);
     }
   }
 
@@ -396,7 +397,7 @@ describe.skipIf(!testDb)("a backup", () => {
     const all = migrations();
     const tables = await tableNames();
     const older = all.slice(0, -1);
-    await prisma().$disconnect();
+    await closeDb();
     await sql(`DROP TABLE ${tables.map((t) => `"${t}"`).join(", ")} CASCADE`);
     await sql(MIGRATIONS_TABLE);
     for (const m of older) {
@@ -417,7 +418,7 @@ describe.skipIf(!testDb)("a backup", () => {
     expect(await applied()).toEqual(all);
     expect(await tableNames()).toEqual(tables);
     expect(await sql(`SELECT id FROM "SynonymGroup"`)).toEqual([{ id: "old" }]);
-    expect(await prisma().backup.count()).toBe(0);
+    expect(await count(db.Backup)).toBe(0);
   });
 
   it("isn't put into a database that a newer version changed", async () => {
@@ -444,9 +445,9 @@ describe.skipIf(!testDb)("a backup", () => {
   });
 
   it("is only put back when nothing else uses the database, and says what it would replace", async () => {
-    await prisma().$queryRaw`SELECT 1`;
+    await db.run(asIs("SELECT 1"));
     await expect(mustBeAlone()).rejects.toThrow("Stop the app and the worker first");
-    await prisma().$disconnect();
+    await closeDb();
     await mustBeAlone();
     expect(await inUse()).toEqual({ accounts: 1, findings: 0, engagements: 0 });
     await sql(`UPDATE "User" SET "passwordOnce" = true`);
@@ -528,7 +529,7 @@ describe.skipIf(!testDb)("a backup", () => {
       const [stays, goes] = [await upload(), await upload()];
       const s = { ...settings(), days: 1, weeks: 1 };
       const first = await makeBackup(s);
-      await prisma().asset.delete({ where: { id: goes.id } });
+      there(await db.Asset.where({ id: goes.id }).deleteFirst());
       await makeBackup(s);
       // The first one still has it.
       expect(await inBackup()).toEqual([stays.path, goes.path].sort());
@@ -546,7 +547,7 @@ describe.skipIf(!testDb)("a backup", () => {
     it("keeps all of them when one of the backups can't be read", async () => {
       const a = await upload();
       const { path } = await makeBackup(settings());
-      await prisma().asset.delete({ where: { id: a.id } });
+      there(await db.Asset.where({ id: a.id }).deleteFirst());
       await rm(join(dir, path, "contents"));
       await writeFile(join(dir, path, "contents"), "broken");
       await makeBackup(settings());
@@ -646,101 +647,101 @@ describe.skipIf(!testDb)("a backup", () => {
   });
 
   describe("at night", () => {
-    const job = async (attempts = 1) => ({ ...(await prisma().job.findFirstOrThrow({ where: { type: "backup" }, orderBy: { createdAt: "desc" } })), attempts }) as Job;
-    const rows = () => prisma().backup.findMany({ orderBy: { createdAt: "asc" } });
+    const job = async (attempts = 1) => ({ ...(there(await db.Job.where({ type: "backup" }).orderBy((j) => j.createdAt.desc()).first())), attempts }) as Row<"Job">;
+    const rows = () => db.Backup.orderBy((b) => b.createdAt.asc()).all();
 
     it("is asked for once, however many ask", async () => {
-      const asked = await Promise.all(Array.from({ length: 5 }, () => queueBackup(prisma(), { unlessSince: lastTime(120) })));
+      const asked = await Promise.all(Array.from({ length: 5 }, () => queueBackup(db, { unlessSince: lastTime(120) })));
       expect(asked.filter(Boolean)).toHaveLength(1);
-      await runBackup(prisma(), await job());
+      await runBackup(db, await job());
       expect(await rows()).toMatchObject([{ status: "done", missing: 0 }]);
-      expect(await queueBackup(prisma(), { unlessSince: lastTime(120) })).toBeNull();
-      expect(await queueBackup(prisma())).not.toBeNull();
-      expect(await queueBackup(prisma())).toBeNull();
+      expect(await queueBackup(db, { unlessSince: lastTime(120) })).toBeNull();
+      expect(await queueBackup(db)).not.toBeNull();
+      expect(await queueBackup(db)).toBeNull();
     });
 
     it("tells the web app what it does, and the status page how it went", async () => {
-      await lookAfterBackups(prisma());
-      const { plan, seenAt } = (await backupPlan(prisma()))!;
+      await lookAfterBackups(db);
+      const { plan, seenAt } = (await backupPlan(db))!;
       expect(plan).toMatchObject({ place: { kind: "folder", label: dir }, problem: null, time: "02:00", days: 7, weeks: 4 });
       expect(Date.now() - seenAt.getTime()).toBeLessThan(5000);
-      expect(await prisma().serviceCheck.count()).toBe(0);
-      await runBackup(prisma(), await job());
-      await lookAfterBackups(prisma());
-      expect(await prisma().serviceCheck.findMany()).toMatchObject([{ service: "backup", ok: true }]);
+      expect(await count(db.ServiceCheck)).toBe(0);
+      await runBackup(db, await job());
+      await lookAfterBackups(db);
+      expect(await db.ServiceCheck.all()).toMatchObject([{ service: "backup", ok: true }]);
       expect(await rows()).toHaveLength(1);
       // The next evening nothing is due, the next night there is.
-      await lookAfterBackups(prisma(), new Date(lastTime(120).getTime() + 23 * 3_600_000));
+      await lookAfterBackups(db, new Date(lastTime(120).getTime() + 23 * 3_600_000));
       expect(await rows()).toHaveLength(1);
-      await lookAfterBackups(prisma(), new Date(lastTime(120).getTime() + 25 * 3_600_000));
+      await lookAfterBackups(db, new Date(lastTime(120).getTime() + 25 * 3_600_000));
       expect(await rows()).toHaveLength(2);
     });
 
     it("leaves an installation alone that nobody uses yet, so its backup is never the latest one", async () => {
-      await prisma().user.updateMany({ data: { passwordOnce: true } });
-      await lookAfterBackups(prisma());
+      await db.User.where(all()).updateAndCount({ passwordOnce: true });
+      await lookAfterBackups(db);
       expect(await rows()).toHaveLength(0);
-      await prisma().user.updateMany({ data: { passwordOnce: false } });
-      await lookAfterBackups(prisma());
+      await db.User.where(all()).updateAndCount({ passwordOnce: false });
+      await lookAfterBackups(db);
       expect(await rows()).toHaveLength(1);
     });
 
     it("says nothing when it isn't set up, and what is wrong when it is set up wrong", async () => {
       vi.stubEnv("BACKUP_DIR", "");
-      await lookAfterBackups(prisma());
-      expect((await backupPlan(prisma()))!.plan).toMatchObject({ place: null, problem: null });
-      expect([await prisma().serviceCheck.count(), (await rows()).length]).toEqual([0, 0]);
+      await lookAfterBackups(db);
+      expect((await backupPlan(db))!.plan).toMatchObject({ place: null, problem: null });
+      expect([await count(db.ServiceCheck), (await rows()).length]).toEqual([0, 0]);
       vi.stubEnv("BACKUP_S3_BUCKET", "half");
-      await lookAfterBackups(prisma());
-      expect((await backupPlan(prisma()))!.plan.problem).toContain("BACKUP_S3_ENDPOINT");
-      expect(await prisma().serviceCheck.findMany()).toMatchObject([{ service: "backup", ok: false }]);
+      await lookAfterBackups(db);
+      expect((await backupPlan(db))!.plan.problem).toContain("BACKUP_S3_ENDPOINT");
+      expect(await db.ServiceCheck.all()).toMatchObject([{ service: "backup", ok: false }]);
       expect(await rows()).toHaveLength(0);
     });
 
     it("tells the administrators after the last attempt, once, and in words that are safe", async () => {
-      await prisma().orgSettings.create({ data: { id: "org", emailEnabled: true } as never });
-      await queueBackup(prisma());
+      await db.OrgSettings.create({ id: "org", emailEnabled: true });
+      await queueBackup(db);
       vi.stubEnv("BACKUP_DIR", join(dir, "gone"));
-      await expect(runBackup(prisma(), await job(1))).rejects.toThrow("isn't there");
+      await expect(runBackup(db, await job(1))).rejects.toThrow("isn't there");
       expect(await rows()).toMatchObject([{ status: "queued", error: expect.stringContaining("isn't there") }]);
-      expect(await prisma().email.count()).toBe(0);
-      await expect(runBackup(prisma(), await job(3))).rejects.toThrow("isn't there");
+      expect(await count(db.Email)).toBe(0);
+      await expect(runBackup(db, await job(3))).rejects.toThrow("isn't there");
       expect(await rows()).toMatchObject([{ status: "failed" }]);
-      expect(await prisma().email.findMany()).toMatchObject([{ kind: "backup", status: "queued" }]);
-      expect(await prisma().activityEvent.findMany({ where: { action: "backup_failed" } })).toHaveLength(1);
+      expect(await db.Email.all()).toMatchObject([{ kind: "backup", status: "queued" }]);
+      expect(await db.ActivityEvent.where({ action: "backup_failed" }).all()).toHaveLength(1);
       // Asked again for the same one: it is over.
-      expect(await runBackup(prisma(), await job(3))).toEqual({ made: false });
+      expect(await runBackup(db, await job(3))).toEqual({ made: false });
 
-      await prisma().job.updateMany({ data: { status: "failed" } });
-      await queueBackup(prisma());
+      await db.Job.where(all()).updateAndCount({ status: "failed" });
+      await queueBackup(db);
       vi.stubEnv("BACKUP_DIR", dir);
       vi.stubEnv("DATABASE_URL", "postgresql://someone:hunter2@127.0.0.1:1/x");
-      const e = await runBackup(prisma(), await job(3)).catch((e) => e);
+      const e = await runBackup(db, await job(3)).catch((e) => e);
       expect(e.message).toBe("Something went wrong. The worker's log has the details.");
     });
 
     it("tells them too when uploads are missing, but not every night", async () => {
-      await prisma().orgSettings.create({ data: { id: "org", emailEnabled: true } as never });
+      await db.OrgSettings.create({ id: "org", emailEnabled: true });
       const a = await upload();
       await rm(join(uploads, a.path));
       for (let night = 0; night < 2; night++) {
-        await queueBackup(prisma());
-        await runBackup(prisma(), await job());
+        await queueBackup(db);
+        await runBackup(db, await job());
       }
       expect(await rows()).toMatchObject([{ status: "done", missing: 1 }, { status: "done", missing: 1 }]);
-      expect(await prisma().activityEvent.count({ where: { action: "backup_incomplete" } })).toBe(1);
-      expect(await prisma().email.findMany()).toMatchObject([{ kind: "backup" }]);
-      await lookAfterBackups(prisma());
-      expect(await prisma().serviceCheck.findMany({ where: { service: "backup" }, orderBy: { at: "desc" }, take: 1 })).toMatchObject([{ ok: false }]);
+      expect(await count(db.ActivityEvent.where({ action: "backup_incomplete" }))).toBe(1);
+      expect(await db.Email.all()).toMatchObject([{ kind: "backup" }]);
+      await lookAfterBackups(db);
+      expect(await db.ServiceCheck.where({ service: "backup" }).orderBy((s) => s.at.desc()).limit(1).all()).toMatchObject([{ ok: false }]);
     });
 
     it("doesn't wait forever for a worker that died", async () => {
-      await queueBackup(prisma());
-      expect(await tidyBackups(prisma())).toEqual([]);
-      await prisma().job.updateMany({ where: { type: "backup" }, data: { status: "failed" } });
-      await prisma().backup.updateMany({ data: { createdAt: new Date(Date.now() - 120_000) } });
-      expect(await tidyBackups(prisma())).toMatchObject([{ status: "failed", error: "The worker stopped while making it." }]);
-      expect(await tidyBackups(prisma())).toEqual([]);
+      await queueBackup(db);
+      expect(await tidyBackups(db)).toEqual([]);
+      await db.Job.where({ type: "backup" }).updateAndCount({ status: "failed" });
+      await db.Backup.where(all()).updateAndCount({ createdAt: new Date(Date.now() - 120_000) });
+      expect(await tidyBackups(db)).toMatchObject([{ status: "failed", error: "The worker stopped while making it." }]);
+      expect(await tidyBackups(db)).toEqual([]);
     });
   });
 });

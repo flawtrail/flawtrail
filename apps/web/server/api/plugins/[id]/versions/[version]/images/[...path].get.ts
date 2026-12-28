@@ -3,7 +3,7 @@ import { imageType, readPackage } from "@flawtrail/plugin-kit/package";
 // One picture from the README of an installed version.
 export default defineEventHandler(async (event) => {
   await requirePermission(event, "plugins.manage");
-  const v = await prisma.pluginVersion.findFirst({ where: { id: param(event, "version"), pluginId: param(event) }, select: { file: true, sha256: true } });
+  const v = await db.PluginVersion.where({ id: param(event, "version"), pluginId: param(event) }).select("file", "sha256").first();
   const file = v && readPackage(v.file);
   const images = file?.hash === v?.sha256 ? file?.package.images : undefined;
   const path = getRouterParam(event, "path") ?? "";

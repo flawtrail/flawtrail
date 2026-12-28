@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { sql, there } from "@flawtrail/db";
 
 const body = z.object({
   enabled: z.boolean().optional(),
@@ -18,26 +19,23 @@ export default defineEventHandler(async (event) => {
   const user = await requirePermission(event, "settings.manage");
   const b = await readValid(event, body);
   await orgSettings();
-  const o = await prisma.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT 1 FROM "OrgSettings" WHERE id = 'org' FOR UPDATE`;
-    const now = await tx.orgSettings.findUniqueOrThrow({ where: { id: "org" } });
+  const o = await db.transaction(async (tx) => {
+    await tx.run(sql`SELECT 1 FROM "OrgSettings" WHERE id = 'org' FOR UPDATE`);
+    const now = there(await tx.OrgSettings.first({ id: "org" }));
     // The stored key was given for one service. It never goes to another, whoever changes the address.
     const moved = (b.provider ?? now.aiProvider) !== now.aiProvider || (b.baseUrl ?? now.aiBaseUrl) !== now.aiBaseUrl;
-    const saved = await tx.orgSettings.update({
-      where: { id: "org" },
-      data: {
-        aiEnabled: b.enabled,
-        aiProvider: b.provider,
-        aiModel: b.model,
-        aiBaseUrl: b.baseUrl,
-        aiApiKey: b.apiKey ? encryptSecret(b.apiKey) : b.apiKey === "" || moved ? "" : undefined,
-        aiAzureDeployment: b.azureDeployment,
-        aiAzureApiVersion: b.azureApiVersion,
-        aiSendContext: b.sendContext,
-        aiBlockedLabels: b.blockedLabels,
-        aiNotice: b.notice,
-      },
-    });
+    const saved = there(await tx.OrgSettings.where({ id: "org" }).updateFirst({
+      aiEnabled: b.enabled,
+      aiProvider: b.provider,
+      aiModel: b.model,
+      aiBaseUrl: b.baseUrl,
+      aiApiKey: b.apiKey ? encryptSecret(b.apiKey) : b.apiKey === "" || moved ? "" : undefined,
+      aiAzureDeployment: b.azureDeployment,
+      aiAzureApiVersion: b.azureApiVersion,
+      aiSendContext: b.sendContext,
+      aiBlockedLabels: b.blockedLabels,
+      aiNotice: b.notice,
+    }));
     // Thrown in the transaction, so nothing of it is kept.
     if (saved.aiEnabled && !aiConfigured(saved)) throw createError({ statusCode: 409, statusMessage: moved && now.aiApiKey && !b.apiKey ? "You changed the provider, so enter its API key too." : "Add the provider's key (and endpoint) before turning the assistant on." });
     return saved;

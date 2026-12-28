@@ -1,5 +1,6 @@
 import { fingerprint } from "@flawtrail/core";
 import { ImportError, detectImportTool, issueFingerprint, issuesToImport, xmlRootOf } from "@flawtrail/core/imports";
+import { and, everything, or, startsWith } from "@flawtrail/db";
 import { fittingFormats, formatKeys, MAX_FORMATS, readFormat, type PluginFormat } from "@flawtrail/plugin-kit";
 import type { H3Event } from "h3";
 import type { SessionUser } from "../auth";
@@ -35,7 +36,12 @@ export async function formatsOf(plugin: ActivePlugin): Promise<Importer[]> {
   const { importers } = plugin.package.manifest;
   const keys = formatKeys(plugin.package.manifest);
   if (!keys.length) return [];
-  const rows = await prisma.pluginStore.findMany({ where: { pluginId: plugin.id, scope: "", AND: [{ OR: keys.map((start) => ({ key: { startsWith: start } })) }, { OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] }] }, select: { key: true, value: true }, orderBy: { id: "asc" }, take: MAX_FORMATS });
+  const rows = await db.PluginStore.where({ pluginId: plugin.id, scope: "" })
+    .where((p) => and(or(...keys.map((start) => startsWith(p.key, start))), or(p.expiresAt.isNull(), p.expiresAt.gt(new Date()))))
+    .orderBy((p) => p.id.asc())
+    .limit(MAX_FORMATS)
+    .select("key", "value")
+    .all();
   return rows
     .flatMap(({ key, value }) => {
       const importer = importers.find((i) => i.formats && key.startsWith(`${i.formats}:`))!;
@@ -105,7 +111,7 @@ export async function runPluginImport({ plugin, importer, format }: Importer, o:
   );
   // Its issues can all be known while an attack path is new.
   const { created, updated, unchanged, skipped, warnings } = outcome;
-  const recorded = outcome.audit || !attackPaths ? outcome : await recordImport(prisma, parsed, { total: parsed.issues.length, created, updated, unchanged, skipped, attackPaths, warnings });
+  const recorded = outcome.audit || !attackPaths ? outcome : await recordImport(db, parsed, { total: parsed.issues.length, created, updated, unchanged, skipped, attackPaths, warnings });
   return { ...outcome, batchId: recorded.batchId, attackPaths, audit: recorded.audit && { ...recorded.audit, metadata: { ...recorded.audit.metadata, attackPaths, plugin: plugin.id } } };
 }
 
@@ -131,15 +137,12 @@ export async function buildExport(plugin: ActivePlugin, place: Place, r: { fileN
   const ids = r.files.flatMap((f) => ("evidence" in f ? [f.evidence] : []));
   const permissions = plugin.package.manifest.permissions;
   if (ids.length && !permissions.includes("read:evidence")) throw new PluginError("It doesn't have permission to read evidence.", false);
-  const all = place.engagement!.view === "full" && permissions.includes("read:drafts");
-  const evidence = await prisma.evidence.findMany({
-    where: {
-      id: { in: ids },
-      finding: { engagementId: place.engagement!.engagement.id, ...(!all && { releasedAt: { not: null } }), ...(place.engagement!.systemIds && { systemId: { in: place.engagement!.systemIds } }) },
-      ...(!all && { internal: false }),
-    },
-    include: { asset: true },
-  });
+  const { engagement, view, systemIds } = place.engagement!;
+  const all = view === "full" && permissions.includes("read:drafts");
+  const evidence = await db.Evidence.where((e) => and(e.id.in(ids), all ? everything() : e.internal.eq(false)))
+    .where((e) => e.finding.some((f) => and(f.engagementId.eq(engagement.id), all ? everything() : f.releasedAt.isNotNull(), systemIds ? f.systemId.in(systemIds) : everything())))
+    .include("asset")
+    .all();
   const byId = new Map(evidence.map((e) => [e.id, e]));
 
   const files: { path: string; data: Buffer }[] = [];

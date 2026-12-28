@@ -2,7 +2,7 @@ import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import type { PrismaClient } from "@flawtrail/db";
+import { closeDb, count, each, sql, storeAsset, there } from "@flawtrail/db";
 import { testDatabase } from "../../worker/test/database";
 
 // Evidence that agents read, correct and remove, what changed since they last
@@ -37,8 +37,6 @@ const read = (more: object = {}) => agentEvidenceQuery.parse(more);
 const patch = (b: object) => agentEvidencePatchSchema.parse(b);
 
 describe.skipIf(!hasDb)("what an agent", () => {
-  let prisma: PrismaClient;
-  let storeAsset: typeof import("@flawtrail/db").storeAsset;
   let uploads: string;
   let engagementId: string;
   let elsewhere: string;
@@ -47,35 +45,31 @@ describe.skipIf(!hasDb)("what an agent", () => {
   /** The same, let in by somebody to write in their name. */
   let asPerson: Agent;
 
-  const account = async (id: string) => accountOf(await prisma.user.findUniqueOrThrow({ where: { id }, select: ACCOUNT }));
-  const finding = (state: string, more: object = {}) => prisma.finding.create({ data: { engagementId, title: `One in ${state}`, severity: "high", state, createdById: "aisha", ...more } });
-  const evidence = (findingId: string, more: object = {}) => prisma.evidence.create({ data: { findingId, kind: "text", caption: "Output", body: "200 OK", createdById: "recon", ...more } });
+  const account = async (id: string) => accountOf(there(await db.User.where({ id }).with(ACCOUNT).first()));
+  const finding = (state: string, more: object = {}) => db.Finding.create({ engagementId, title: `One in ${state}`, severity: "high", state, createdById: "aisha", ...more });
+  const evidence = (findingId: string, more: object = {}) => db.Evidence.create({ findingId, kind: "text", caption: "Output", body: "200 OK", createdById: "recon", ...more });
   const file = (name: string, data: string | Buffer, userId = "recon") => storeAsset(Buffer.from(data as string), { kind: "evidence", originalName: name, userId });
-  const act = (action: string, more: object = {}, at = Date.now() - 60_000) => prisma.activityEvent.create({ data: { action, actorId: "aisha", entityType: "engagement", engagementId, createdAt: new Date(at), ...more } });
+  const act = (action: string, more: object = {}, at = Date.now() - 60_000) => db.ActivityEvent.create({ action, actorId: "aisha", entityType: "engagement", engagementId, createdAt: new Date(at), ...more });
 
   beforeAll(async () => {
     uploads = process.env.UPLOADS_DIR = await mkdtemp(join(tmpdir(), "agent-proof-"));
     process.env.SECRETS_KEY ??= "a-key-for-tests-only-of-more-than-32-characters";
-    const db = await import("@flawtrail/db");
-    prisma = db.getPrisma();
-    storeAsset = db.storeAsset;
-    vi.stubGlobal("prisma", prisma);
   });
   beforeEach(async () => {
-    await prisma.$executeRaw`TRUNCATE "User", "Role", "Engagement", "Finding", "Asset", "Plugin", "ActivityEvent" CASCADE`;
-    await prisma.role.create({ data: { id: "tester", key: "tester", name: "Tester", permissions: ["findings.write", "comments.write"] } });
-    await prisma.role.create({ data: { id: "agent", key: "agent", name: "AI agent", permissions: ["agent.submit", "imports.run"] } });
-    await prisma.user.create({ data: { id: "aisha", email: "aisha@fjord.example", name: "Aisha Rahman", roleId: "tester" } });
-    for (const [id, name] of [["recon", "Recon agent"], ["night", "Night agent"]] as const) await prisma.user.create({ data: { id, email: `${id}@agents.invalid`, name, kind: "agent", roleId: "agent", ownerId: "aisha" } });
+    await db.run(sql`TRUNCATE "User", "Role", "Engagement", "Finding", "Asset", "Plugin", "ActivityEvent" CASCADE`);
+    await db.Role.create({ id: "tester", key: "tester", name: "Tester", permissions: ["findings.write", "comments.write"] });
+    await db.Role.create({ id: "agent", key: "agent", name: "AI agent", permissions: ["agent.submit", "imports.run"] });
+    await db.User.create({ id: "aisha", email: "aisha@fjord.example", name: "Aisha Rahman", roleId: "tester" });
+    for (const [id, name] of [["recon", "Recon agent"], ["night", "Night agent"]] as const) await db.User.create({ id, email: `${id}@agents.invalid`, name, kind: "agent", roleId: "agent", ownerId: "aisha" });
     const members = ["aisha", "recon", "night"].map((userId) => ({ userId, role: userId === "aisha" ? "lead" : "agent" }));
-    engagementId = (await prisma.engagement.create({ data: { code: "PT-26-001", title: "Shop", type: "web_app", status: "active", createdById: "aisha", members: { create: members } } })).id;
-    elsewhere = (await prisma.engagement.create({ data: { code: "PT-26-002", title: "Bank", type: "web_app", status: "active", createdById: "aisha", members: { create: members.slice(0, 1) } } })).id;
+    engagementId = (await db.Engagement.create({ code: "PT-26-001", title: "Shop", type: "web_app", status: "active", createdById: "aisha", members: each(members) })).id;
+    elsewhere = (await db.Engagement.create({ code: "PT-26-002", title: "Bank", type: "web_app", status: "active", createdById: "aisha", members: each(members.slice(0, 1)) })).id;
     agent = { ...(await account("recon")), rights: ["findings", "log", "imports"] } as Agent;
     other = { ...(await account("night")), rights: ["findings", "log", "imports"] } as Agent;
     asPerson = { ...agent, tokenId: "burp", actsFor: { ...(await account("aisha")), app: "Burp", everywhere: false, engagementIds: [engagementId], direct: true, endsAt: null, aiBlockedLabels: [] } } as Agent;
   });
   afterAll(async () => {
-    await prisma?.$disconnect();
+    await closeDb();
     if (uploads) await rm(uploads, { recursive: true, force: true });
   });
 
@@ -113,7 +107,7 @@ describe.skipIf(!hasDb)("what an agent", () => {
       const e = await evidence(f.id, { createdById: "aisha" });
       for (const no of [() => readEvidence(agent, e.id, read()), () => readEvidence(agent, "nothing", read()), () => updateEvidence(agent, e.id, patch({ caption: "Mine" })), () => removeOwnEvidence(agent, e.id)]) await expect(no()).rejects.toMatchObject({ statusCode: 404, message: "That evidence doesn't exist or was deleted." });
       const own = await evidence((await finding("triage")).id);
-      await prisma.engagementMember.deleteMany({ where: { userId: "recon" } });
+      await db.EngagementMember.where({ userId: "recon" }).deleteAndCount();
       await expect(readEvidence(agent, own.id, read())).rejects.toMatchObject({ statusCode: 404 });
     });
   });
@@ -130,11 +124,11 @@ describe.skipIf(!hasDb)("what an agent", () => {
       }
       await expect(updateEvidence({ ...agent, rights: [] } as Agent, mine.id, patch({ caption: "x" }))).rejects.toMatchObject({ statusCode: 403 });
       for (const state of ["in_review", "ready", "dismissed"]) {
-        await prisma.finding.update({ where: { id: f.id }, data: { state } });
+        there(await db.Finding.where({ id: f.id }).updateFirst({ state }));
         await expect(updateEvidence(agent, mine.id, patch({ caption: "x" })), state).rejects.toMatchObject({ statusCode: 409 });
         await expect(removeOwnEvidence(agent, mine.id), state).rejects.toMatchObject({ statusCode: 409 });
       }
-      expect(await prisma.evidence.count()).toBe(3);
+      expect(await count(db.Evidence)).toBe(3);
     });
 
     it("has to leave something, and fit the kind of evidence", async () => {
@@ -154,7 +148,7 @@ describe.skipIf(!hasDb)("what an agent", () => {
       const { audit, ...said } = await removeOwnEvidence(agent, e.id);
       expect(said).toEqual({ evidenceId: e.id, findingId: f.id, removed: true });
       expect(audit).toMatchObject({ action: "removed_evidence", findingId: f.id, metadata: { what: "run.sh" } });
-      expect(await prisma.asset.count({ where: { id: asset.id } })).toBe(0);
+      expect(await count(db.Asset.where({ id: asset.id }))).toBe(0);
       await expect(removeOwnEvidence(agent, e.id)).rejects.toMatchObject({ statusCode: 404 });
     });
 
@@ -181,7 +175,7 @@ describe.skipIf(!hasDb)("what an agent", () => {
 
     it("is what others did, with what they wrote, and not its own", async () => {
       const f = await finding("dismissed", { number: 2 });
-      const say = async (body: string, authorId: string) => (await prisma.commentThread.create({ data: { engagementId, findingId: f.id, createdById: authorId, comments: { create: { authorId, body } } }, include: { comments: true } })).comments[0]!.id;
+      const say = async (body: string, authorId: string) => (await db.CommentThread.include("comments").create({ engagementId, findingId: f.id, createdById: authorId, comments: (c) => c.create({ authorId, body }) })).comments[0]!.id;
       const base = Date.now() - 600_000;
       await act("dismissed_finding", { findingId: f.id, entityType: "finding", entityId: f.id, metadata: { from: "triage", to: "dismissed", comment: await say("Only a request id.", "aisha"), secret: "x" } }, base);
       await act("commented", { findingId: f.id, actorId: "recon", metadata: { comment: await say("Mine", "recon") } }, base + 1000);
@@ -221,13 +215,13 @@ describe.skipIf(!hasDb)("what an agent", () => {
       await act("edited_finding", { findingId: f.id }, edited - 600_000);
       const since = new Date(edited - 60_000).toISOString();
       expect((await changes({ engagementId }, { since })).changes).toMatchObject([{ action: "edited_finding", by: { name: "Aisha Rahman" }, finding: { id: f.id } }]);
-      await prisma.finding.update({ where: { id: f.id }, data: { lastEditedById: "recon", lastEditedAt: new Date(edited) } });
+      there(await db.Finding.where({ id: f.id }).updateFirst({ lastEditedById: "recon", lastEditedAt: new Date(edited) }));
       expect((await changes({ engagementId }, { since })).changes).toEqual([]);
     });
 
     it("includes the answer to its own requests, and nobody else's", async () => {
-      await prisma.plugin.create({ data: { id: "radio", events: [], accountId: "aisha", hookToken: "x" } });
-      for (const askedById of ["recon", "night"]) await prisma.pluginRequest.create({ data: { pluginId: "radio", tool: "call_out", input: {}, state: "refused", askedById, engagementId, answer: `No, ${askedById}`, decidedById: "aisha", decidedAt: new Date(Date.now() - 60_000) } });
+      await db.Plugin.create({ id: "radio", events: [], accountId: "aisha", hookToken: "x" });
+      for (const askedById of ["recon", "night"]) await db.PluginRequest.create({ pluginId: "radio", tool: "call_out", input: {}, state: "refused", askedById, engagementId, answer: `No, ${askedById}`, decidedById: "aisha", decidedAt: new Date(Date.now() - 60_000) });
       expect((await changes()).changes).toMatchObject([{ action: "refused_plugin", by: { name: "Aisha Rahman" }, plugin: "radio", tool: "call_out", text: "No, recon" }]);
     });
 
@@ -237,7 +231,7 @@ describe.skipIf(!hasDb)("what an agent", () => {
       for (const place of [{ engagementId: elsewhere }, { findingId: f.id }, { findingId: "nothing" }]) await expect(changes(place)).rejects.toMatchObject({ statusCode: 404 });
       expect((await changes()).changes).toEqual([]);
       // A comment from there that an activity here points at stays there.
-      const { comments } = await prisma.commentThread.create({ data: { engagementId: elsewhere, findingId: f.id, createdById: "aisha", comments: { create: { authorId: "aisha", body: "Secret" } } }, include: { comments: true } });
+      const { comments } = await db.CommentThread.include("comments").create({ engagementId: elsewhere, findingId: f.id, createdById: "aisha", comments: (c) => c.create({ authorId: "aisha", body: "Secret" }) });
       await act("commented", { metadata: { comment: comments[0]!.id } });
       expect(JSON.stringify(await changes())).not.toContain("Secret");
     });
@@ -258,8 +252,8 @@ describe.skipIf(!hasDb)("what an agent", () => {
     });
 
     it("stays in its engagement", async () => {
-      const lead = await prisma.engagementNote.create({ data: { engagementId: elsewhere, authorId: "aisha", kind: "lead", body: "x" } });
-      const note = await prisma.engagementNote.create({ data: { engagementId, authorId: "aisha", kind: "note", body: "x" } });
+      const lead = await db.EngagementNote.create({ engagementId: elsewhere, authorId: "aisha", kind: "lead", body: "x" });
+      const note = await db.EngagementNote.create({ engagementId, authorId: "aisha", kind: "note", body: "x" });
       for (const no of [() => agentListLeads(agent, elsewhere), () => agentAddLead(agent, elsewhere, { text: "x" }), () => agentChangeLead(agent, lead.id, { done: true }), () => agentChangeLead(agent, note.id, { done: true })]) await expect(no()).rejects.toMatchObject({ statusCode: 404 });
       await expect(agentAddLead({ ...agent, rights: ["findings"] } as Agent, engagementId, { text: "x" })).rejects.toMatchObject({ statusCode: 403 });
       const { leadId } = await agentAddLead(agent, engagementId, { text: "x" });
@@ -276,8 +270,8 @@ describe.skipIf(!hasDb)("what an agent", () => {
     // The same again, and one with only what is left out.
     for (const again of [await bring("shop.example:443"), await bring("shop.example:443", "info")]) expect(again).toMatchObject({ created: 0, updated: 0, batchId: null, audit: null });
     expect(await bring("api.shop.example:443")).toMatchObject({ created: 1, batchId: expect.any(String) });
-    expect(await prisma.importBatch.count()).toBe(2);
-    expect(await prisma.engagementNote.findMany({ where: { kind: "import" }, select: { importId: true } })).toHaveLength(2);
+    expect(await count(db.ImportBatch)).toBe(2);
+    expect(await db.EngagementNote.where({ kind: "import" }).select("importId").all()).toHaveLength(2);
     expect([broughtNothing({ created: 0, updated: 0, unchanged: 3 }), broughtNothing({ created: 1, updated: 0 }), broughtNothing({ created: 0, updated: 0, attackPaths: 1 }), broughtNothing({}), broughtNothing(null)]).toEqual([true, false, false, false, false]);
   });
 });

@@ -1,5 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { addAll, all, type Change, closeDb, db, there } from "@flawtrail/db";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { testDatabase } from "../../worker/test/database";
 import * as access from "../server/utils/access";
 import * as rights from "../server/utils/agent-rights";
 import * as auth from "../server/utils/auth";
@@ -7,71 +9,29 @@ import * as connections from "../server/utils/connections";
 import { OAuthError, readAuthorizeRequest, registerClient, type AuthorizeRequest } from "../server/utils/oauth";
 
 // What a token opens, and what it never does: tokens of one address at the
-// other, stolen ones, and more rights than somebody gave. The database is a few
-// lists here; e2e/rest-connect.spec.ts tries the same against a running server.
+// other, stolen ones, and more rights than somebody gave. Against a real PostgreSQL
+// in a database of its own; skipped without DATABASE_URL. e2e/rest-connect.spec.ts
+// tries the same against a running server.
+
+await testDatabase("_connections_test");
+const describeWithDb = describe.skipIf(!process.env.TEST_DATABASE_URL);
 
 const ORIGIN = "https://flawtrail.example";
 vi.stubEnv("SECRETS_KEY", "test-secret-key-that-is-long-enough-123");
 vi.stubEnv("NUXT_PUBLIC_ORIGIN", ORIGIN);
-type Row = Record<string, unknown> & { id: string };
-const db = { connections: [] as Row[], tokens: [] as Row[], apiTokens: [] as Row[], org: { connectApps: true, aiBlockedLabels: ["secret"] } };
 const recorded: { action: string; metadata: Record<string, unknown> }[] = [];
 
-const person = (change: object = {}) => ({ id: "p", kind: "human", name: "Aisha Rahman", email: "a@x.example", title: "", vendorId: null, isActive: true, customers: null, role: { key: "pentester", name: "Pentester", permissions: ["findings.write", "imports.run"] }, ...change });
-const agent = (change: object = {}) => ({ id: "a", kind: "agent", name: "Burp, for Aisha Rahman", email: "app@agents.invalid", title: "", vendorId: null, isActive: true, customers: null, role: { key: "agent", name: "AI agent", permissions: ["agent.submit", "imports.run"] }, ...change });
-const connectionOf = (t: Row) => db.connections.find((c) => c.id === t.connectionId)!;
+/** Aisha, or the agent of her app: what is different about one of them from now on. */
+const change = (id: "p" | "a", to: Change<"User">) => db.User.where({ id }).updateAndCount(to);
+const sheMay = (...permissions: string[]) => db.Role.where({ id: "tester" }).updateAndCount({ permissions });
+const account = async (id: "p" | "a") => auth.accountOf(there(await db.User.where({ id }).with(auth.ACCOUNT).first()));
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
-
-const prisma = {
-  orgSettings: { findUnique: async () => db.org },
-  engagement: { findMany: async ({ where }: { where: { AND: [{ id: { in: string[] } }, unknown] } }) => where.AND[0].id.in.map((id) => ({ id })), count: async () => 0 },
-  role: { findUnique: async () => ({ id: "role" }) },
-  user: { upsert: async () => ({ id: "a", name: "Burp, for Aisha Rahman", isActive: true }) },
-  engagementMember: { findMany: async () => [], createMany: async () => ({ count: 1 }) },
-  apiToken: { findUnique: async ({ where }: { where: { tokenHash?: string; id?: string } }) => db.apiTokens.find((t) => t.tokenHash === where.tokenHash || t.id === where.id) ?? null, update: async () => ({}) },
-  agentConnection: {
-    findUnique: async ({ where }: { where: { id: string } }) => db.connections.find((c) => c.id === where.id) ?? null,
-    findMany: async () => db.connections,
-    deleteMany: async () => ({ count: 0 }),
-    update: async ({ where, data }: { where: { id: string }; data: object }) => Object.assign(db.connections.find((c) => c.id === where.id)!, data),
-    updateMany: async ({ where, data }: { where: { id: string }; data: object }) => {
-      const rows = db.connections.filter((c) => c.id === where.id && !c.endedAt);
-      for (const r of rows) Object.assign(r, data);
-      return { count: rows.length };
-    },
-    create: async ({ data: { tokens, ...data } }: { data: Row & { tokens: { create: object } } }) => {
-      const row = { endedAt: null, startedAt: null, lastUsedAt: null, createdAt: new Date(), ...data, id: `c${db.connections.length + 1}`, user: person(), agent: agent() };
-      db.connections.push(row);
-      db.tokens.push({ usedAt: null, ...tokens.create, id: `t${db.tokens.length + 1}`, connectionId: row.id });
-      return row;
-    },
-  },
-  agentConnectionToken: {
-    findUnique: async ({ where }: { where: { tokenHash: string } }) => {
-      const t = db.tokens.find((x) => x.tokenHash === where.tokenHash);
-      return t ? { ...t, connection: connectionOf(t) } : null;
-    },
-    updateMany: async ({ where, data }: { where: { id?: string; fromId?: string; kind?: string }; data: object }) => {
-      const rows = db.tokens.filter((t) => (where.id ? t.id === where.id : t.fromId === where.fromId && t.kind === where.kind) && !t.usedAt);
-      for (const r of rows) Object.assign(r, data);
-      return { count: rows.length };
-    },
-    deleteMany: async ({ where }: { where: { connectionId?: string; fromId?: string; kind?: string } }) => {
-      if (where.fromId) db.tokens = db.tokens.filter((t) => t.fromId !== where.fromId || t.kind !== where.kind);
-      else if (!where.kind) db.tokens = db.tokens.filter((t) => t.connectionId !== where.connectionId);
-      return { count: 0 };
-    },
-    createMany: async ({ data }: { data: object[] }) => void db.tokens.push(...data.map((d, i) => ({ usedAt: null, ...d, id: `t${db.tokens.length + i + 1}` }) as unknown as Row)),
-  },
-  $transaction: async (run: (tx: unknown) => unknown) => run(prisma),
-};
 
 interface Event {
   headers: Record<string, string>;
   answered: Record<string, string>;
 }
 const nitro = {
-  prisma,
   createError: (o: { statusCode: number; statusMessage: string }) => Object.assign(new Error(o.statusMessage), o),
   getHeader: (e: Event, name: string) => e.headers[name],
   setResponseHeader: (e: Event, name: string, value: string) => void (e.answered[name] = value),
@@ -84,15 +44,24 @@ const nitro = {
 };
 for (const [name, value] of Object.entries({ ...access, ...auth, ...rights, ...connections, ...nitro })) vi.stubGlobal(name, value);
 
-beforeEach(() => {
-  Object.assign(db, { connections: [], tokens: [], apiTokens: [], org: { connectApps: true, aiBlockedLabels: ["secret"] } });
+const client = registerClient({ client_name: "Burp", redirect_uris: ["http://localhost/cb"] });
+beforeEach(async () => {
   recorded.length = 0;
+  for (const table of ["AgentConnection", "Engagement", "User", "Role", "OrgSettings"] as const) await db[table].where(all()).deleteAndCount();
+  await db.OrgSettings.create({ id: "org", connectApps: true, aiBlockedLabels: ["secret"] });
+  await addAll(db, "Role", [
+    { id: "tester", key: "pentester", name: "Pentester", permissions: ["findings.write", "imports.run"] },
+    { id: "agent", key: "agent", name: "AI agent", permissions: ["agent.submit", "imports.run"] },
+  ]);
+  await db.User.create({ id: "p", name: "Aisha Rahman", email: "a@x.example", roleId: "tester" });
+  // The one that this app gets for her, so that its id is known here.
+  await db.User.create({ id: "a", kind: "agent", name: "Burp, for Aisha Rahman", email: `app-${sha(`${sha(client.id)}:p`).slice(0, 32)}@agents.invalid`, roleId: "agent", ownerId: "p" });
+  await db.Engagement.create({ id: "e1", code: "PT-1", title: "Shop", type: "web_app", createdById: "p", members: (m) => m.create({ userId: "p", role: "tester" }) });
 });
+afterAll(() => closeDb());
 
 const event = (token?: string) => ({ headers: token ? { authorization: `Bearer ${token}` } : {}, answered: {} }) as Event;
 const as = (e: Event) => e as unknown as Parameters<typeof auth.requireApiToken>[0];
-const me = () => auth.accountOf(person() as never);
-const client = registerClient({ client_name: "Burp", redirect_uris: ["http://localhost/cb"] });
 const verifier = randomBytes(32).toString("base64url");
 const request = (at: "mcp" | "v1", scope: string): AuthorizeRequest => {
   const r = readAuthorizeRequest(`?${new URLSearchParams({ response_type: "code", client_id: client.id, redirect_uri: "http://localhost:1/cb", code_challenge: createHash("sha256").update(verifier).digest("base64url"), code_challenge_method: "S256", resource: `${ORIGIN}/api/${at}`, scope })}`, ORIGIN);
@@ -100,7 +69,7 @@ const request = (at: "mcp" | "v1", scope: string): AuthorizeRequest => {
   return r.request;
 };
 type Given = Partial<connections.Allowed>;
-const allow = (at: "mcp" | "v1", scope: string, given: Given = {}) => connections.allowConnection(as(event()), me(), request(at, scope), { everywhere: false, engagementIds: ["e1"], scope: "write", direct: false, days: 90, ...given });
+const allow = async (at: "mcp" | "v1", scope: string, given: Given = {}) => connections.allowConnection(as(event()), await account("p"), request(at, scope), { everywhere: false, engagementIds: ["e1"], scope: "write", direct: false, report: false, days: 90, ...given });
 const redeem = async (at: "mcp" | "v1", scope: string, given?: Given) => connections.redeemCode(as(event()), client.id, at, await allow(at, scope, given), verifier, "http://localhost:1/cb");
 const problem = async (run: Promise<unknown>) =>
   run.then(
@@ -110,7 +79,7 @@ const problem = async (run: Promise<unknown>) =>
 const v1 = (token: string, need: Parameters<typeof auth.requireApiToken>[1] = "read") => auth.requireApiToken(as(event(token)), need);
 const mcp = (token: string) => connections.requireMcpCaller(as(event(token)));
 
-describe("a token for one address", () => {
+describeWithDb("a token for one address", () => {
   it("opens that one, and not the other", async () => {
     const [rest, agents] = [await redeem("v1", "read submit"), await redeem("mcp", "read submit")];
     expect(await v1(rest.access_token, "findings")).toMatchObject({ id: "a", kind: "agent", rights: ["findings", "log", "imports"], actsFor: { id: "p", app: "Burp", engagementIds: ["e1"], direct: false } });
@@ -149,7 +118,7 @@ describe("a token for one address", () => {
   });
 });
 
-describe("what somebody allowed", () => {
+describeWithDb("what somebody allowed", () => {
   it("is read only when they said so, whatever the app asked for", async () => {
     const t = await redeem("v1", "read submit direct", { scope: "read", direct: true });
     expect(t.scope).toBe("read");
@@ -159,9 +128,8 @@ describe("what somebody allowed", () => {
 
   it("is making engagements only with all of Flawtrail, and for somebody who plans them", async () => {
     const [some, all, reads] = [await redeem("v1", "read submit"), await redeem("v1", "read submit", { everywhere: true }), await redeem("v1", "read", { everywhere: true, scope: "read" })];
-    const plans = person({ role: { key: "x", name: "x", permissions: ["findings.write", "engagements.manage"] } });
     expect(await problem(v1(all.access_token, "engagements"))).toBe(403);
-    for (const c of db.connections) c.user = plans;
+    await sheMay("findings.write", "engagements.manage");
     expect(await v1(all.access_token, "engagements")).toMatchObject({ rights: ["findings", "log", "imports", "engagements"], actsFor: { everywhere: true } });
     for (const t of [some, reads]) expect(await problem(v1(t.access_token, "engagements"))).toBe(403);
   });
@@ -188,36 +156,38 @@ describe("what somebody allowed", () => {
   });
 
   it("isn't for whoever may not write findings", async () => {
-    const lead = auth.accountOf(person({ role: { key: "x", name: "x", permissions: ["agents.manage"] } }) as never);
-    expect(connections.mayWriteAs(lead, request("v1", "direct"))).toBe(false);
-    expect(connections.mayWriteAs(me(), request("v1", "direct"))).toBe(true);
-    expect(connections.mayWriteAs(me(), request("v1", "read submit"))).toBe(false);
+    const me = await account("p");
+    expect(connections.mayWriteAs(me, request("v1", "direct"))).toBe(true);
+    expect(connections.mayWriteAs(me, request("v1", "read submit"))).toBe(false);
+    await sheMay("agents.manage");
+    expect(connections.mayWriteAs(await account("p"), request("v1", "direct"))).toBe(false);
   });
 
   it("shrinks with what they may do, at once", async () => {
     const t = await redeem("v1", "direct", { direct: true });
     const caller = await v1(t.access_token, "findings");
-    expect(connections.writerOf(caller)).toMatchObject({ id: "p", name: "Aisha Rahman", kind: "human", tokenId: "c1" });
-    const row = db.connections[0]!;
+    const { id: tokenId } = there(await db.AgentConnection.first());
+    expect(connections.writerOf(caller)).toMatchObject({ id: "p", name: "Aisha Rahman", kind: "human", tokenId });
     // They still manage agents, but write no findings any more.
-    row.user = person({ role: { key: "x", name: "x", permissions: ["agents.manage"] } });
+    await sheMay("agents.manage");
     expect(connections.writerOf(await v1(t.access_token))).toBeNull();
     expect((await connections.refreshTokens(as(event()), client.id, "v1", t.refresh_token)).scope).toBe("read submit");
-    row.user = person({ isActive: false });
+    await change("p", { isActive: false });
     expect(await problem(v1(t.access_token))).toBe(401);
-    row.user = person();
-    row.agent = agent({ isActive: false });
+    await sheMay("findings.write", "imports.run");
+    await change("p", { isActive: true });
+    await change("a", { isActive: false });
     expect(await problem(v1(t.access_token))).toBe(401);
-    row.agent = agent();
-    db.org.connectApps = false;
+    await change("a", { isActive: true });
+    await db.OrgSettings.where({ id: "org" }).updateAndCount({ connectApps: false });
     expect(await problem(v1(t.access_token))).toBe(401);
   });
 });
 
 /** As if it was spent that long ago. */
-const spentAgo = (token: string, ms: number) => void (db.tokens.find((x) => x.tokenHash === sha(token))!.usedAt = new Date(Date.now() - ms));
+const spentAgo = (token: string, ms: number) => db.AgentConnectionToken.where({ tokenHash: sha(token) }).updateAndCount({ usedAt: new Date(Date.now() - ms) });
 
-describe("an answer that got lost", () => {
+describeWithDb("an answer that got lost", () => {
   it("can be had again, for a moment, and what was in it is dead", async () => {
     const t = await redeem("v1", "read submit");
     const lost = await connections.refreshTokens(as(event()), client.id, "v1", t.refresh_token);
@@ -250,16 +220,16 @@ describe("an answer that got lost", () => {
   it("isn't given to somebody who may connect nothing any more", async () => {
     const t = await redeem("v1", "read submit");
     await connections.refreshTokens(as(event()), client.id, "v1", t.refresh_token);
-    db.org.connectApps = false;
+    await db.OrgSettings.where({ id: "org" }).updateAndCount({ connectApps: false });
     expect(await problem(connections.refreshTokens(as(event()), client.id, "v1", t.refresh_token))).toBe("invalid_grant");
   });
 });
 
-describe("a stolen token", () => {
+describeWithDb("a stolen token", () => {
   it("that is used again ends everything", async () => {
     const t = await redeem("v1", "read submit");
     const next = await connections.refreshTokens(as(event()), client.id, "v1", t.refresh_token);
-    spentAgo(t.refresh_token, 31_000);
+    await spentAgo(t.refresh_token, 31_000);
     expect(await problem(connections.refreshTokens(as(event()), client.id, "v1", t.refresh_token))).toBe("invalid_grant");
     expect(await problem(v1(next.access_token))).toBe(401);
     expect(await problem(connections.refreshTokens(as(event()), client.id, "v1", next.refresh_token))).toBe("invalid_grant");

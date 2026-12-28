@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import type { APIRequestContext, APIResponse } from "@playwright/test";
-import { prisma } from "@flawtrail/db";
+import { db, addAll, and, count, there, json } from "@flawtrail/db";
 import { tokenFor } from "./agent-helpers";
 import { PEOPLE, seedAdmin, storageFor } from "./env";
 import { expect, expectNoHorizontalOverflow, test, writeDays } from "./fixtures";
@@ -26,22 +26,19 @@ test.beforeEach(async ({ playwright, baseURL: url }) => {
   person = async (who) => keep(await apiAs(playwright, baseURL, who));
   const admin = await person("admin");
   recon = (await (await admin.get("/api/agents")).json()).find((a: { name: string }) => a.name === "Recon agent");
-  tester = await prisma.user.findUniqueOrThrow({ where: { email: PEOPLE.tester }, select: { id: true, name: true } });
+  tester = there(await db.User.where({ email: PEOPLE.tester }).select("id", "name").first());
   withToken = async (access = "write") => {
     const { secret } = await (await admin.post(`/api/agents/${recon.id}/tokens`, { data: tokenFor(`log ${mark}`, [work.id], access) })).json();
     return keep(await playwright.request.newContext({ baseURL, storageState: { cookies: [], origins: [] }, extraHTTPHeaders: { authorization: `Bearer ${secret}` } }));
   };
-  work = await prisma.engagement.create({
-    data: { code: `LOG-${randomBytes(3).toString("hex")}`, title: `Webshop ${mark}`, type: "web_app", status: "active", label: "internal", members: { create: [{ userId: tester.id, role: "tester" }, { userId: recon.id, role: "agent" }] } },
-    select: { id: true, code: true },
-  });
-  findingId = (await prisma.finding.create({ data: { engagementId: work.id, number: 3, title: "Open admin page", severity: "high", state: "draft", source: "manual", createdById: tester.id } })).id;
+  work = await db.Engagement.select("id", "code").create({ code: `LOG-${randomBytes(3).toString("hex")}`, title: `Webshop ${mark}`, type: "web_app", status: "active", label: "internal", members: (e) => e.create([{ userId: tester.id, role: "tester" }, { userId: recon.id, role: "agent" }]) });
+  findingId = (await db.Finding.create({ engagementId: work.id, number: 3, title: "Open admin page", severity: "high", state: "draft", source: "manual", createdById: tester.id })).id;
 });
 test.afterEach(async () => {
   for (const c of contexts.splice(0)) await c.dispose();
-  await prisma.apiToken.deleteMany({ where: { name: `log ${mark}` } });
-  await prisma.activityEvent.deleteMany({ where: { engagementId: work.id } });
-  await prisma.engagement.delete({ where: { id: work.id } });
+  await db.ApiToken.where({ name: `log ${mark}` }).deleteAndCount();
+  await db.ActivityEvent.where({ engagementId: work.id }).deleteAndCount();
+  there(await db.Engagement.where({ id: work.id }).deleteFirst());
 });
 
 const ok = async <T>(res: APIResponse, status = 200): Promise<T> => {
@@ -90,7 +87,7 @@ test.describe("in the journal", () => {
     await expect(row).toContainText("https://shop.example/admin");
     await expect(row).toContainText(tester.name);
     await expect(row.getByRole("link", { name: /F-03/ })).toBeVisible();
-    expect(JSON.stringify(await prisma.logEntry.findMany({ where: { engagementId: work.id } }))).not.toContain("Hunter2-e2e");
+    expect(JSON.stringify(await db.LogEntry.where({ engagementId: work.id }).all())).not.toContain("Hunter2-e2e");
 
     // The next one begins where this one was, and only the command is empty.
     await expect(command).toHaveValue("");
@@ -122,7 +119,7 @@ test.describe("in the journal", () => {
     await expect(row.getByText(`Changed by ${tester.name}`)).toBeVisible();
 
     // A secret that got in some other way can be taken out, and is gone from the screen too.
-    await prisma.logEntry.updateMany({ where: { engagementId: work.id, outcome: "Let in as an administrator" }, data: { command: "curl -u admin:Hunter3-e2e https://shop.example/admin" } });
+    await db.LogEntry.where({ engagementId: work.id, outcome: "Let in as an administrator" }).updateAndCount({ command: "curl -u admin:Hunter3-e2e https://shop.example/admin" });
     await page.reload();
     await row.getByRole("button", { expanded: false }).first().click();
     await expect(row).toContainText("Hunter3-e2e");
@@ -140,13 +137,11 @@ test.describe("in the journal", () => {
   });
 
   test("was this us", async ({ page }) => {
-    await prisma.logEntry.createMany({
-      data: [
-        { who: tester.name, authorId: tester.id, tool: "nmap", target: "10.20.3.0/24", source: "203.0.113.24", startedAt: new Date("2026-12-04T13:05:00Z"), endedAt: new Date("2026-12-04T13:20:00Z") },
-        { who: tester.name, authorId: tester.id, tool: "ffuf", target: "https://shop.example", startedAt: new Date("2026-12-04T13:10:00Z"), endedAt: new Date("2026-12-04T13:12:00Z") },
-        { who: recon.name, authorId: recon.id, tool: "nuclei", target: "shop.example", startedAt: new Date("2026-12-05T01:00:00Z") },
-      ].map((e) => ({ ...e, engagementId: work.id })),
-    });
+    await addAll(db, "LogEntry", [
+      { who: tester.name, authorId: tester.id, tool: "nmap", target: "10.20.3.0/24", source: "203.0.113.24", startedAt: new Date("2026-12-04T13:05:00Z"), endedAt: new Date("2026-12-04T13:20:00Z") },
+      { who: tester.name, authorId: tester.id, tool: "ffuf", target: "https://shop.example", startedAt: new Date("2026-12-04T13:10:00Z"), endedAt: new Date("2026-12-04T13:12:00Z") },
+      { who: recon.name, authorId: recon.id, tool: "nuclei", target: "shop.example", startedAt: new Date("2026-12-05T01:00:00Z") },
+    ].map((e) => ({ ...e, engagementId: work.id })));
     await page.goto(`/engagements/${work.id}/journal?view=log`);
     await page.getByRole("button", { name: "Was this us?" }).click();
     const dialog = page.getByRole("dialog", { name: "Was this us?" });
@@ -218,7 +213,7 @@ test.describe("in the journal", () => {
     const row = page.getByRole("main").getByRole("listitem").filter({ hasText: "10.20.3.0/24" });
     await expect(row).toContainText("Mina Dahl");
     await expect(row.getByRole("link", { name: /F-03/ })).toBeVisible();
-    const kept = await prisma.logEntry.findMany({ where: { engagementId: work.id }, orderBy: { startedAt: "asc" } });
+    const kept = await db.LogEntry.where({ engagementId: work.id }).orderBy((l) => l.startedAt.asc()).all();
     expect(kept.map((e) => [e.startedAt.toISOString(), e.authorId, e.who])).toEqual([["2026-12-04T13:05:00.000Z", tester.id, "Mina Dahl"], ["2026-12-04T14:00:00.000Z", tester.id, "Mina Dahl"]]);
     expect(JSON.stringify(kept)).not.toContain("Hunter2-csv");
 
@@ -232,19 +227,19 @@ test.describe("in the journal", () => {
     expect(text).toContain(`"'=HYPERLINK(""https://evil.example"")"`);
     expect(text).not.toContain("curl");
     // What went out comes in as it was.
-    const other = await prisma.engagement.create({ data: { code: `LOG2-${mark}`, title: "Another", type: "web_app", status: "active", label: "internal", members: { create: { userId: tester.id, role: "tester" } } } });
+    const other = await db.Engagement.create({ code: `LOG2-${mark}`, title: "Another", type: "web_app", status: "active", label: "internal", members: (e) => e.create({ userId: tester.id, role: "tester" }) });
     try {
       await ok(await me.post(`/api/engagements/${other.id}/log/imports`, { data: { text } }));
-      expect(await prisma.logEntry.findFirstOrThrow({ where: { engagementId: other.id } })).toMatchObject({ command: '=HYPERLINK("https://evil.example")', startedAt: kept[0]!.startedAt, endedAt: kept[0]!.endedAt, who: "Mina Dahl", findingId: null });
+      expect(there(await db.LogEntry.first({ engagementId: other.id }))).toMatchObject({ command: '=HYPERLINK("https://evil.example")', startedAt: kept[0]!.startedAt, endedAt: kept[0]!.endedAt, who: "Mina Dahl", findingId: null });
     } finally {
-      await prisma.activityEvent.deleteMany({ where: { engagementId: other.id } });
-      await prisma.engagement.delete({ where: { id: other.id } });
+      await db.ActivityEvent.where({ engagementId: other.id }).deleteAndCount();
+      there(await db.Engagement.where({ id: other.id }).deleteFirst());
     }
 
     await open();
     await dialog.getByRole("button", { name: "Undo import" }).click();
     await expect(page.getByText("2 entries removed")).toBeVisible();
-    expect(await prisma.logEntry.count({ where: { engagementId: work.id } })).toBe(0);
+    expect(await count(db.LogEntry.where({ engagementId: work.id }))).toBe(0);
   });
 });
 
@@ -269,50 +264,50 @@ test.describe("over the API", () => {
     expect(page1.entries[0]).toMatchObject({ who: "Recon agent", kind: "agent", own: true });
 
     // What was going on between two moments, also when it began before.
-    const count = async (q: string) => (await ok<Listed>(await agent.get(`${v1()}?${q}`))).entries.length;
-    expect(await count("from=2026-12-04T13:10:00Z&to=2026-12-04T13:11:00Z")).toBe(2);
-    expect(await count("from=2026-12-04T13:21:00Z")).toBe(0);
-    expect(await count("to=2026-12-04T13:00:00Z")).toBe(0);
-    expect(await count("q=CURL")).toBe(1);
+    const n = async (q: string) => (await ok<Listed>(await agent.get(`${v1()}?${q}`))).entries.length;
+    expect(await n("from=2026-12-04T13:10:00Z&to=2026-12-04T13:11:00Z")).toBe(2);
+    expect(await n("from=2026-12-04T13:21:00Z")).toBe(0);
+    expect(await n("to=2026-12-04T13:00:00Z")).toBe(0);
+    expect(await n("q=CURL")).toBe(1);
     // A percent sign and an underscore are what they are, not wildcards.
-    expect(await count("q=50%25_o")).toBe(1);
-    expect(await count("q=curl%25off")).toBe(0);
-    expect(await count("q=nma_")).toBe(0);
-    expect(await count("q=perimeter")).toBe(1);
+    expect(await n("q=50%25_o")).toBe(1);
+    expect(await n("q=curl%25off")).toBe(0);
+    expect(await n("q=nma_")).toBe(0);
+    expect(await n("q=perimeter")).toBe(1);
 
     const done = await ok<{ id: string }>(await agent.patch(`${v1()}/${first.ids[0]}`, { data: { endedAt: "2026-12-04T13:20:00Z", outcome: "Two web servers", tool: "other" } }));
     expect(done.id).toBe(first.ids[0]);
-    expect(await prisma.logEntry.findUniqueOrThrow({ where: { id: first.ids[0]! } })).toMatchObject({ tool: "nmap", outcome: "Two web servers", endedAt: new Date("2026-12-04T13:20:00Z"), tags: ["perimeter"], findingId, authorId: recon.id });
+    expect(there(await db.LogEntry.first({ id: first.ids[0]! }))).toMatchObject({ tool: "nmap", outcome: "Two web servers", endedAt: new Date("2026-12-04T13:20:00Z"), tags: ["perimeter"], findingId, authorId: recon.id });
     expect((await agent.patch(`${v1()}/${first.ids[0]}`, { data: { endedAt: "2026-12-04T13:00:00Z" } })).status()).toBe(400);
 
     // Somebody else's, one that isn't there, and a finding of another engagement.
-    const mine = await prisma.logEntry.create({ data: { engagementId: work.id, authorId: tester.id, who: tester.name, startedAt: new Date(), tool: "x" } });
+    const mine = await db.LogEntry.create({ engagementId: work.id, authorId: tester.id, who: tester.name, startedAt: new Date(), tool: "x" });
     expect((await agent.patch(`${v1()}/${mine.id}`, { data: { outcome: "x" } })).status()).toBe(403);
     expect((await agent.patch(`${v1()}/nothing`, { data: { outcome: "x" } })).status()).toBe(404);
-    const elsewhere = await prisma.finding.findFirstOrThrow({ where: { engagementId: { not: work.id } }, select: { id: true } });
+    const elsewhere = there(await db.Finding.where((f) => f.engagementId.neq(work.id)).select("id").first());
     expect((await agent.post(v1(), { data: { entries: [scan({ findingId: elsewhere.id })] } })).status()).toBe(400);
     // The finding it led to is often there only afterwards.
     expect((await agent.patch(`${v1()}/${first.ids[1]}`, { data: { findingId: elsewhere.id } })).status()).toBe(400);
     await ok(await agent.patch(`${v1()}/${first.ids[1]}`, { data: { findingId } }));
-    expect(await prisma.logEntry.findUniqueOrThrow({ where: { id: first.ids[1]! } })).toMatchObject({ tool: "curl", findingId });
+    expect(there(await db.LogEntry.first({ id: first.ids[1]! }))).toMatchObject({ tool: "curl", findingId });
 
     // The news of the engagement isn't flooded; the audit log has it.
     const admin = await person("admin");
     const news = await ok<{ items: { action: string }[] }>(await admin.get(`/api/engagements/${work.id}/activity`));
     expect(news.items.filter((e) => /log/.test(e.action))).toEqual([]);
-    const audit = await prisma.activityEvent.findMany({ where: { engagementId: work.id, action: { in: ["logged_activity", "changed_log"] } }, orderBy: { createdAt: "asc" }, select: { action: true, actorId: true, metadata: true } });
+    const audit = await db.ActivityEvent.where((a) => and(a.engagementId.eq(work.id), a.action.in(["logged_activity", "changed_log"]))).orderBy((a) => a.createdAt.asc()).select("action", "actorId", "metadata").all();
     expect(audit.map((a) => a.action)).toEqual(["logged_activity", "logged_activity", "changed_log", "changed_log"]);
     expect(JSON.stringify(audit)).not.toContain("10.20.3");
   });
 
   test("only the team of the engagement gets to it", async () => {
-    const entry = await prisma.logEntry.create({ data: { engagementId: work.id, authorId: recon.id, who: "Recon agent", startedAt: new Date("2026-12-04T13:05:00Z"), tool: "nmap", target: "10.20.3.14" } });
+    const entry = await db.LogEntry.create({ engagementId: work.id, authorId: recon.id, who: "Recon agent", startedAt: new Date("2026-12-04T13:05:00Z"), tool: "nmap", target: "10.20.3.14" });
     const at = "2026-12-04T13:05:00Z";
     const paths = [web(), `${web()}/known`, `${web()}/export`, `${web()}/imports`, `${web()}/around?at=${at}`];
     // The owner of a system in it, and a consultant who isn't on it.
-    const system = await prisma.system.findFirstOrThrow({ where: { owners: { some: { user: { email: PEOPLE.owner } } } } });
-    await prisma.engagementSystem.create({ data: { engagementId: work.id, systemId: system.id } });
-    await prisma.finding.update({ where: { id: findingId }, data: { state: "ready", systemId: system.id, releasedAt: new Date(), status: "open" } });
+    const system = there(await db.System.where((s) => s.owners.some((sy) => sy.user.some({ email: PEOPLE.owner }))).first());
+    await db.EngagementSystem.create({ engagementId: work.id, systemId: system.id });
+    there(await db.Finding.where({ id: findingId }).updateFirst({ state: "ready", systemId: system.id, releasedAt: new Date(), status: "open" }));
     const owner = await person("owner");
     expect((await owner.get(`/api/findings/${findingId}`)).status()).toBe(200);
     for (const who of [owner, await person("consultant")]) {
@@ -326,9 +321,9 @@ test.describe("over the API", () => {
     for (const p of paths) expect((await me.get(p)).status(), p).toBe(200);
     expect((await me.patch(`/api/log/${entry.id}`, { data: scan() })).status()).toBe(403);
     expect((await me.delete(`/api/log/${entry.id}`)).status()).toBe(403);
-    await prisma.engagementMember.update({ where: { engagementId_userId: { engagementId: work.id, userId: tester.id } }, data: { role: "lead" } });
+    there(await db.EngagementMember.where({ engagementId: work.id, userId: tester.id }).updateFirst({ role: "lead" }));
     await ok(await me.patch(`/api/log/${entry.id}`, { data: scan({ target: "10.20.3.15" }) }));
-    expect(await prisma.logEntry.findUniqueOrThrow({ where: { id: entry.id } })).toMatchObject({ target: "10.20.3.15", who: "Recon agent", authorId: recon.id, editedById: tester.id });
+    expect(there(await db.LogEntry.first({ id: entry.id }))).toMatchObject({ target: "10.20.3.15", who: "Recon agent", authorId: recon.id, editedById: tester.id });
 
     const reader = await withToken("read");
     expect((await reader.get(v1())).status()).toBe(200);
@@ -336,22 +331,22 @@ test.describe("over the API", () => {
     expect((await reader.patch(`${v1()}/${entry.id}`, { data: { outcome: "x" } })).status()).toBe(403);
 
     // Nobody writes in one that is closed, and an agent off the team reaches nothing.
-    await prisma.engagement.update({ where: { id: work.id }, data: { status: "closed" } });
+    there(await db.Engagement.where({ id: work.id }).updateFirst({ status: "closed" }));
     const agent = await withToken();
     expect((await agent.post(v1(), { data: { entries: [scan()] } })).status()).toBe(409);
     expect((await me.post(web(), { data: scan() })).status()).toBe(403);
     expect((await me.delete(`/api/log/${entry.id}`)).status()).toBe(403);
-    await prisma.engagementMember.deleteMany({ where: { engagementId: work.id, userId: recon.id } });
+    await db.EngagementMember.where({ engagementId: work.id, userId: recon.id }).deleteAndCount();
     expect((await agent.get(v1())).status()).toBe(404);
   });
 
   test("the report has it only when somebody puts it there, without the commands", async () => {
-    await prisma.logEntry.create({ data: { engagementId: work.id, authorId: tester.id, who: tester.name, startedAt: new Date("2026-12-04T13:05:00Z"), tool: "nmap", command: "nmap --secret-e2e", target: "10.20.3.14", source: "203.0.113.24", tags: ["recon", "internal-tag-e2e"] } });
-    const section = await prisma.reportSection.create({ data: { engagementId: work.id, title: "Appendix", order: 1, content: { type: "doc", content: [{ type: "paragraph" }] } } });
+    await db.LogEntry.create({ engagementId: work.id, authorId: tester.id, who: tester.name, startedAt: new Date("2026-12-04T13:05:00Z"), tool: "nmap", command: "nmap --secret-e2e", target: "10.20.3.14", source: "203.0.113.24", tags: ["recon", "internal-tag-e2e"] });
+    const section = await db.ReportSection.create({ engagementId: work.id, title: "Appendix", order: 1, content: { type: "doc", content: [{ type: "paragraph" }] } });
     const me = await person("tester");
     const report = async () => ok<{ data: { activity?: { entries: { who: string; command: string; source: string }[] } } }>(await me.get(`/api/engagements/${work.id}/report`));
     expect((await report()).data.activity).toBeUndefined();
-    const put = (props: object) => prisma.reportSection.update({ where: { id: section.id }, data: { content: { type: "doc", content: [{ type: "componentBlock", attrs: { name: "activity-log", props } }] } } });
+    const put = (props: object) => db.ReportSection.where({ id: section.id }).updateFirst({ content: json({ type: "doc", content: [{ type: "componentBlock", attrs: { name: "activity-log", props } }] }) }).then(there);
     await put({ showSource: false });
     const shown = await report();
     expect(shown.data.activity?.entries).toMatchObject([{ who: tester.name, command: "", source: "" }]);

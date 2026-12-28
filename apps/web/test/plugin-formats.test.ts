@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { standIn, type Asked } from "../../../packages/db/src/dev/stand-in";
 
 // Recognising files by the formats that people made in a plugin's screen.
 
@@ -7,8 +8,8 @@ const plugins: Plugin[] = [];
 const rows: { key: string; value: unknown }[] = [];
 vi.mock("../server/utils/plugins/active", () => ({ activePlugins: async () => plugins, activePlugin: async (id: string) => plugins.find((p) => p.id === id) ?? null }));
 vi.mock("../server/utils/plugins/run", () => ({ PluginError: class extends Error {}, runPlugin: vi.fn() }));
-const asked = vi.fn(async (_: unknown) => rows);
-vi.stubGlobal("prisma", { pluginStore: { findMany: asked } });
+const log: Asked[] = [];
+vi.stubGlobal("db", standIn({ PluginStore: () => rows }, { log }));
 const { chosenImporter, detectImporter } = await import("../server/utils/plugins/files");
 
 const importer = (id: string, more: object = {}) => ({ id, label: id, accepts: id, extensions: [".csv"], detect: { root: [], contains: [] }, ...more });
@@ -57,7 +58,7 @@ describe("a file from a format that people made", () => {
   });
   it("only counts what is stored for everybody", async () => {
     await found("Title\n").catch(() => undefined);
-    expect(asked.mock.calls.at(-1)![0]).toMatchObject({ where: { pluginId: "scanners", scope: "" } });
+    expect(log.at(-1)).toMatchObject({ table: "PluginStore", before: expect.arrayContaining([{ method: "where", args: [{ pluginId: "scanners", scope: "" }] }]) });
   });
 });
 

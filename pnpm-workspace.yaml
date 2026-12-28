@@ -6,9 +6,7 @@ packages:
 # Dependencies whose install scripts may run (pnpm blocks the rest).
 # puppeteer downloads the Chrome the PDF worker drives.
 allowBuilds:
-  '@prisma/engines': true
   esbuild: true
-  prisma: true
   puppeteer: true
   '@parcel/watcher': true
   vue-demi: true
@@ -21,7 +19,6 @@ ignoredOptionalDependencies:
 # vulnerability. Remove a line once `pnpm why <package>` shows the fixed one without it.
 overrides:
   docx>@types/node: ^24.10.1  # asks for a newer one than the rest of the workspace
-  effect@3: ^3.22.6         # prisma
   glob@13: ^14.0.9          # js-beautify (tests only)
   minimatch@10: ^11.0.21    # editorconfig, glob, readdir-glob
   mysql2@3: ^3.27.0         # prisma, db0. Flawtrail doesn't use MySQL

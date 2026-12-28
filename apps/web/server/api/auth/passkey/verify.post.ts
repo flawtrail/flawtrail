@@ -1,3 +1,5 @@
+import { always } from "@flawtrail/db";
+
 // Finish signing in with a passkey. Every refusal reads the same, so it never
 // tells whether an account or passkey exists.
 export default defineEventHandler(async (event) => {
@@ -5,15 +7,15 @@ export default defineEventHandler(async (event) => {
   const site = await requirePasskeySite(event);
   const response = await readValid(event, authenticationResponse);
   const challenge = await takeChallenge(event, "sign_in");
-  const passkey = await prisma.passkey.findUnique({ where: { credentialId: response.id }, include: { user: { select: { isActive: true, kind: true } } } });
+  const passkey = await db.Passkey.where({ credentialId: response.id }).include("user", (u) => always(u.select("isActive", "kind"))).first();
 
   let ok = false;
   if (challenge && passkey?.user.isActive && passkey.user.kind === "human") {
     const counter = await verifyPasskeySignIn(site, challenge, response, passkey);
     if (counter !== null) {
       // Matches nothing if the passkey was removed or used elsewhere meanwhile.
-      const used = await prisma.passkey.updateMany({ where: { id: passkey.id, counter: passkey.counter }, data: { counter, lastUsedAt: new Date() } });
-      ok = used.count === 1;
+      const used = await db.Passkey.where({ id: passkey.id, counter: passkey.counter }).updateAndCount({ counter: BigInt(counter), lastUsedAt: new Date() });
+      ok = used === 1;
     }
   }
   if (!passkey || !ok) {

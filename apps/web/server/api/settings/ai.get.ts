@@ -5,7 +5,7 @@ export default defineEventHandler(async (event) => {
   await requirePermission(event, "settings.manage");
   const o = await orgSettings();
   // Every classification label any theme defines, for the "never send" list.
-  const themes = await prisma.theme.findMany({ where: { archived: false }, select: { draft: true, latestVersion: { select: { tokens: true } } } });
+  const themes = await db.Theme.where({ archived: false }).select("draft").include("latestVersion", (t) => t.select("tokens")).all();
   const labels = new Map<string, string>();
   for (const t of themes) for (const l of parseThemeTokens(t.latestVersion?.tokens ?? t.draft).labels) if (!labels.has(l.key)) labels.set(l.key, l.name);
   return {

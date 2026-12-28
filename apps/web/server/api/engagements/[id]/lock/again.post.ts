@@ -4,7 +4,7 @@ import { lockAgain } from "@flawtrail/db";
 export default defineEventHandler(async (event) => {
   const a = await requireLocker(event);
   const { id, code } = a.engagement;
-  if (!(await prisma.$transaction((tx) => lockAgain(tx, id)))) throw createError({ statusCode: 409, statusMessage: "This engagement is already locked again." });
+  if (!(await db.transaction((tx) => lockAgain(tx, id)))) throw createError({ statusCode: 409, statusMessage: "This engagement is already locked again." });
   await recordActivity(event, { actor: a.user, action: "asked_to_lock", entityType: "engagement", entityId: id, engagementId: id, metadata: { code, again: true } });
   return { ok: true };
 });

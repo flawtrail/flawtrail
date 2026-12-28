@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { LOG_MAX, LOG_OPEN_HOURS, LOG_TEXTS, addressesIn, answerFrom, cleanEntry, findingRef, isAbout, readLogFile, secretsIn, type LogTexts } from "@flawtrail/core";
-import type { Prisma } from "@flawtrail/db";
+import { addAll, allOf, and, asIs, type CollectionRowOf, contains, count, everything, has, type On, or, sql, there, type Where } from "@flawtrail/db";
 import { whyNotThen, type AgentLogInput, type LogForm, type agentLogPatchSchema, type agentLogQuery } from "./agent-tools";
 import type { AgentAudit } from "./agent";
 import type { UsedToken } from "./audit-log";
@@ -11,12 +11,8 @@ import type { SessionUser } from "./auth";
 // when. For the team only: the routes ask for the full view of the engagement,
 // which system owners and customers never have, and no plugin gets it.
 
-const include = {
-  author: { select: { id: true, name: true, kind: true } },
-  editedBy: { select: { id: true, name: true } },
-  finding: { select: { id: true, number: true, title: true } },
-} satisfies Prisma.LogEntryInclude;
-type LogEntryRow = Prisma.LogEntryGetPayload<{ include: typeof include }>;
+const include = db.LogEntry.fragment((l) => l.include("author", (u) => u.select("id", "name", "kind")).include("editedBy", (u) => u.select("id", "name")).include("finding", (f) => f.select("id", "number", "title")));
+type LogEntryRow = CollectionRowOf<ReturnType<typeof include>>;
 
 export interface NewLogEntry extends Partial<LogTexts> {
   startedAt: string | Date;
@@ -32,13 +28,13 @@ const textsOf = (e: Partial<LogTexts>) => Object.fromEntries(LOG_TEXTS.map((k) =
 
 async function checkFindings(engagementId: string, ids: (string | null | undefined)[]) {
   const asked = [...new Set(ids.flatMap((id) => id ?? []))];
-  if (asked.length && (await prisma.finding.count({ where: { id: { in: asked }, engagementId } })) !== asked.length) throw createError({ statusCode: 400, statusMessage: "findingId: no such finding in this engagement." });
+  if (asked.length && (await count(db.Finding.where((f) => and(f.id.in(asked), f.engagementId.eq(engagementId))))) !== asked.length) throw createError({ statusCode: 400, statusMessage: "findingId: no such finding in this engagement." });
 }
 
 /** Adds entries. Those that were sent before, by their key, stay as they are. `sender`: whose keys they are. */
 export async function addToLog(engagementId: string, author: SessionUser, entries: NewLogEntry[], o: { sender?: string; importId?: string } = {}) {
   await checkFindings(engagementId, entries.map((e) => e.findingId));
-  if ((await prisma.logEntry.count({ where: { engagementId } })) + entries.length > LOG_MAX) throw createError({ statusCode: 409, statusMessage: `An activity log can have at most ${LOG_MAX.toLocaleString("en")} entries. Log one entry per scan, not one per request.` });
+  if ((await count(db.LogEntry.where({ engagementId }))) + entries.length > LOG_MAX) throw createError({ statusCode: 409, statusMessage: `An activity log can have at most ${LOG_MAX.toLocaleString("en")} entries. Log one entry per scan, not one per request.` });
 
   const keyOf = (e: NewLogEntry) => (e.key ? createHash("sha256").update(JSON.stringify([o.sender ?? author.id, e.key])).digest("hex") : null);
   const rows = entries.map((e) => ({
@@ -55,10 +51,10 @@ export async function addToLog(engagementId: string, author: SessionUser, entrie
     tags: [...new Set(e.tags)],
     findingId: e.findingId ?? null,
   }));
-  const { count } = await prisma.logEntry.createMany({ data: rows, skipDuplicates: true });
+  const added = await addAll(db, "LogEntry", rows, { skip: true });
   const keys = rows.flatMap((r) => r.key ?? []);
-  const kept = new Map(keys.length ? (await prisma.logEntry.findMany({ where: { engagementId, key: { in: keys } }, select: { id: true, key: true } })).map((r) => [r.key, r.id]) : []);
-  return { added: count, known: rows.length - count, ids: rows.map((r) => (r.key && kept.get(r.key)) || r.id) };
+  const kept = new Map(keys.length ? (await db.LogEntry.where((l) => and(l.engagementId.eq(engagementId), l.key.in(keys))).select("id", "key").all()).map((r) => [r.key, r.id]) : []);
+  return { added, known: rows.length - added, ids: rows.map((r) => (r.key && kept.get(r.key)) || r.id) };
 }
 
 // ---------------------------------------------------------------------------
@@ -74,22 +70,21 @@ export const logFilterQuery = z.object({
 });
 type LogFilter = z.infer<typeof logFilterQuery>;
 
-const has = (text: string) => ({ contains: text.replace(/[\\%_]/g, "\\$&"), mode: "insensitive" as const });
-
 /** What was going on between two moments, and says this. */
-export async function logWhere(engagementId: string, f: LogFilter): Promise<Prisma.LogEntryWhereInput> {
-  const and: Prisma.LogEntryWhereInput[] = [{ engagementId }];
-  if (f.to) and.push({ startedAt: { lte: new Date(f.to) } });
-  if (f.from) and.push({ OR: [{ startedAt: { gte: new Date(f.from) } }, { endedAt: { gte: new Date(f.from) } }] });
-  if (f.who) and.push({ who: f.who });
-  if (f.q) and.push({ OR: [...LOG_TEXTS.map((k) => ({ [k]: has(f.q!) })), { who: has(f.q) }, { tags: { has: f.q } }] });
-  if (f.target) {
+export async function logWhere(engagementId: string, f: LogFilter): Promise<Where<"LogEntry">> {
+  const rules: Where<"LogEntry">[] = [(l) => l.engagementId.eq(engagementId)];
+  const { from, to, who, q, target } = f;
+  if (to) rules.push((l) => l.startedAt.lte(new Date(to)));
+  if (from) rules.push((l) => or(l.startedAt.gte(new Date(from)), l.endedAt.gte(new Date(from))));
+  if (who) rules.push((l) => l.who.eq(who));
+  if (q) rules.push((l) => or(...LOG_TEXTS.map((k) => contains(l[k], q)), contains(l.who, q), has(l.tags, q)));
+  if (target) {
     // 10.20.3.14 is in 10.20.3.0/24 too, which only we can tell.
-    const wanted = addressesIn(f.target);
-    const fits = wanted.length ? (await prisma.logEntry.groupBy({ by: ["target"], where: { engagementId, target: { not: "" } }, orderBy: { target: "asc" }, take: 10_000 })).map((r) => r.target).filter((t) => isAbout(t, wanted)) : [];
-    and.push({ OR: [{ target: has(f.target) }, { target: { in: fits } }] });
+    const wanted = addressesIn(target);
+    const fits = wanted.length ? (await db.LogEntry.where((l) => and(l.engagementId.eq(engagementId), l.target.neq(""))).distinct("target").orderBy((l) => l.target.asc()).limit(10_000).select("target").all()).map((r) => r.target).filter((t) => isAbout(t, wanted)) : [];
+    rules.push((l) => or(contains(l.target, target), l.target.in(fits)));
   }
-  return { AND: and };
+  return allOf(...rules);
 }
 
 /** An entry as the app shows it. `reader` null: nobody who could change it. */
@@ -120,18 +115,18 @@ const items = async (rows: LogEntryRow[], a: Reader | null) => {
   return rows.map((r) => logItem(r, tokens, a && { id: a.user.id, canWrite: a.canWrite, canManage: a.canManage }));
 };
 
-const NEWEST = [{ startedAt: "desc" }, { id: "desc" }] satisfies Prisma.LogEntryOrderByWithRelationInput[];
+const NEWEST = [(l: On<"LogEntry">) => l.startedAt.desc(), (l: On<"LogEntry">) => l.id.desc()];
 
 /** One page, the newest first. */
 async function logPage(engagementId: string, f: LogFilter & { after?: string; limit: number }) {
   const where = await logWhere(engagementId, f);
   const last = f.after ? decodeCursor(f.after) : null;
-  const rows = await prisma.logEntry.findMany({
-    where: last ? { AND: [where, { OR: [{ startedAt: { lt: last.t } }, { startedAt: last.t, id: { lt: last.id } }] }] } : where,
-    orderBy: NEWEST,
-    take: f.limit + 1,
-    include,
-  });
+  const rows = await db.LogEntry.where(where)
+    .where((l) => (last ? or(l.startedAt.lt(last.t), and(l.startedAt.eq(last.t), l.id.lt(last.id))) : everything()))
+    .orderBy(NEWEST)
+    .limit(f.limit + 1)
+    .with(include)
+    .all();
   const page = rows.slice(0, f.limit);
   const end = page.at(-1);
   return { rows: page, next: rows.length > f.limit && end ? encodeCursor({ createdAt: end.startedAt, id: end.id }) : null };
@@ -145,22 +140,22 @@ export async function readLog(engagementId: string, a: Reader, f: LogFilter & { 
 /** What the form and the filters offer, and where this person's last entry was from and against. */
 export async function logKnown(engagementId: string, user: SessionUser) {
   const most = async (by: "who" | "tool" | "source" | "target" | "account", take: number) =>
-    (await prisma.logEntry.groupBy({ by: [by], where: { engagementId, [by]: { not: "" } }, _count: { _all: true }, orderBy: { _count: { [by]: "desc" } }, take })).map((r) => r[by]);
+    (await db.rows(sql`SELECT ${asIs(`"${by}"`)} AS said FROM "LogEntry" WHERE "engagementId" = ${engagementId} AND ${asIs(`"${by}"`)} <> '' GROUP BY 1 ORDER BY count(*) DESC LIMIT ${take}`, { said: "text" })).map((r) => r.said);
   const [total, people, tools, sources, targets, accounts, last] = await Promise.all([
-    prisma.logEntry.count({ where: { engagementId } }),
+    count(db.LogEntry.where({ engagementId })),
     most("who", 200),
     most("tool", 50),
     most("source", 50),
     most("target", 100),
     most("account", 50),
-    prisma.logEntry.findFirst({ where: { engagementId, authorId: user.id, importId: null }, orderBy: { createdAt: "desc" }, select: { tool: true, source: true, target: true, account: true } }),
+    db.LogEntry.where({ engagementId, authorId: user.id, importId: null }).orderBy((l) => l.createdAt.desc()).select("tool", "source", "target", "account").first(),
   ]);
   return { total, people: people.sort((x, y) => x.localeCompare(y)), tools, sources, targets, accounts, last };
 }
 
 /** Every entry the filters leave, for a file. */
 export async function allOfLog(engagementId: string, f: LogFilter) {
-  return items(await prisma.logEntry.findMany({ where: await logWhere(engagementId, f), orderBy: [{ startedAt: "asc" }, { id: "asc" }], take: LOG_MAX, include }), null);
+  return items(await db.LogEntry.where(await logWhere(engagementId, f)).orderBy([(l) => l.startedAt.asc(), (l) => l.id.asc()]).limit(LOG_MAX).with(include).all(), null);
 }
 
 // ---------------------------------------------------------------------------
@@ -173,8 +168,12 @@ export async function logAround(engagementId: string, a: Reader, q: { at: string
   const at = new Date(q.at).getTime();
   const [from, to] = [new Date(at - q.minutes * 60_000), new Date(at + q.minutes * 60_000)];
   const [during, open] = await Promise.all([
-    prisma.logEntry.findMany({ where: { engagementId, startedAt: { lte: to }, OR: [{ startedAt: { gte: from } }, { endedAt: { gte: from } }] }, orderBy: NEWEST, take: 2000, include }),
-    prisma.logEntry.findMany({ where: { engagementId, endedAt: null, startedAt: { lt: from, gte: new Date(from.getTime() - LOG_OPEN_HOURS * 3_600_000) } }, orderBy: NEWEST, take: 2000, include }),
+    db.LogEntry.where((l) => and(l.engagementId.eq(engagementId), l.startedAt.lte(to), or(l.startedAt.gte(from), l.endedAt.gte(from)))).orderBy(NEWEST).limit(2000).with(include).all(),
+    db.LogEntry.where((l) => and(l.engagementId.eq(engagementId), l.endedAt.isNull(), l.startedAt.lt(from), l.startedAt.gte(new Date(from.getTime() - LOG_OPEN_HOURS * 3_600_000))))
+      .orderBy(NEWEST)
+      .limit(2000)
+      .with(include)
+      .all(),
   ]);
   const wanted = addressesIn(q.address);
   // Something that is no address, such as the name of a system.
@@ -191,8 +190,8 @@ export async function logAround(engagementId: string, a: Reader, q: { at: string
   const [before, after] = during.length
     ? [null, null]
     : await Promise.all([
-        prisma.logEntry.findFirst({ where: { engagementId, startedAt: { lt: from }, id: { notIn: running.map((r) => r.id) } }, orderBy: NEWEST, include }),
-        prisma.logEntry.findFirst({ where: { engagementId, startedAt: { gt: to } }, orderBy: [{ startedAt: "asc" }, { id: "asc" }], include }),
+        db.LogEntry.where((l) => and(l.engagementId.eq(engagementId), l.startedAt.lt(from), l.id.notIn(running.map((r) => r.id)))).orderBy(NEWEST).with(include).first(),
+        db.LogEntry.where((l) => and(l.engagementId.eq(engagementId), l.startedAt.gt(to))).orderBy([(l) => l.startedAt.asc(), (l) => l.id.asc()]).with(include).first(),
       ]);
   const [m, o, r, b, n] = await Promise.all([matching, others, running, before ? [before] : [], after ? [after] : []].map((rows) => items(rows.slice(0, AROUND), a)));
   return {
@@ -212,7 +211,7 @@ export async function logAround(engagementId: string, a: Reader, q: { at: string
 
 /** An entry somebody may change: their own, or any for whoever leads the engagement. */
 export async function changeableEntry(event: Parameters<typeof requireEngagement>[0], id: string) {
-  const entry = await prisma.logEntry.findUnique({ where: { id } });
+  const entry = await db.LogEntry.first({ id });
   if (!entry) return notFound("That entry");
   const a = await requireEngagement(event, entry.engagementId, "full", "That entry");
   await requireEngagement(event, entry.engagementId, "write");
@@ -221,18 +220,15 @@ export async function changeableEntry(event: Parameters<typeof requireEngagement
 }
 
 export async function changeLogEntry(id: string, engagementId: string, user: SessionUser, e: LogForm) {
-  if (e.findingId && !(await prisma.finding.count({ where: { id: e.findingId, engagementId } }))) throw createError({ statusCode: 400, statusMessage: "No such finding in this engagement." });
-  await prisma.logEntry.update({
-    where: { id },
-    data: { ...textsOf(e), startedAt: new Date(e.startedAt), endedAt: e.endedAt ? new Date(e.endedAt) : null, tags: [...new Set(e.tags)], findingId: e.findingId ?? null, editedAt: new Date(), editedById: user.id },
-  });
+  if (e.findingId && !(await count(db.Finding.where({ id: e.findingId, engagementId })))) throw createError({ statusCode: 400, statusMessage: "No such finding in this engagement." });
+  there(await db.LogEntry.where({ id }).updateFirst({ ...textsOf(e), startedAt: new Date(e.startedAt), endedAt: e.endedAt ? new Date(e.endedAt) : null, tags: [...new Set(e.tags)], findingId: e.findingId ?? null, editedAt: new Date(), editedById: user.id }));
 }
 
 /** Reads a CSV file into the log. The same file twice adds nothing the second time. */
 export async function importLog(engagementId: string, user: SessionUser, text: string, zone: string, clean = false) {
   const file = readLogFile(text, zone, new Date());
   if (!file.rows.length) throw createError({ statusCode: 400, statusMessage: file.problems[0]?.why ?? "There are no rows in this file." });
-  const numbers = new Map((await prisma.finding.findMany({ where: { engagementId, number: { not: null } }, select: { id: true, number: true } })).map((f) => [findingRef(f.number!).toLowerCase(), f.id]));
+  const numbers = new Map((await db.Finding.where((f) => and(f.engagementId.eq(engagementId), f.number.isNotNull())).select("id", "number").all()).map((f) => [findingRef(f.number!).toLowerCase(), f.id]));
   const seen = new Map<string, number>();
   const importId = randomUUID();
   const { added, known } = await addToLog(
@@ -252,15 +248,21 @@ export async function importLog(engagementId: string, user: SessionUser, text: s
 
 /** The files that were imported, the newest first. */
 export async function logImports(engagementId: string, a: Reader) {
-  const rows = await prisma.logEntry.groupBy({ by: ["importId", "authorId"], where: { engagementId, importId: { not: null } }, _count: { _all: true }, _min: { createdAt: true, startedAt: true }, _max: { startedAt: true }, orderBy: { _min: { createdAt: "desc" } }, take: 20 });
-  const people = new Map((await prisma.user.findMany({ where: { id: { in: rows.flatMap((r) => r.authorId ?? []) } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
+  const rows = await db.rows(
+    sql`
+      SELECT "importId", "authorId", count(*)::int AS "entries", min("createdAt") AS "at", min("startedAt") AS "first", max("startedAt") AS "last"
+      FROM "LogEntry" WHERE "engagementId" = ${engagementId} AND "importId" IS NOT NULL
+      GROUP BY "importId", "authorId" ORDER BY min("createdAt") DESC LIMIT 20`,
+    { importId: "text", authorId: "text?", entries: "int", at: "date", first: "date", last: "date" },
+  );
+  const people = new Map((await db.User.where((u) => u.id.in(rows.flatMap((r) => r.authorId ?? []))).select("id", "name").all()).map((u) => [u.id, u.name]));
   return rows.map((r) => ({
-    id: r.importId!,
-    entries: r._count._all,
+    id: r.importId,
+    entries: r.entries,
     by: people.get(r.authorId ?? "") ?? null,
-    at: r._min.createdAt!.toISOString(),
-    first: r._min.startedAt!.toISOString(),
-    last: r._max.startedAt!.toISOString(),
+    at: r.at.toISOString(),
+    first: r.first.toISOString(),
+    last: r.last.toISOString(),
     canRemove: a.canWrite && (r.authorId === a.user.id || a.canManage),
   }));
 }
@@ -315,13 +317,15 @@ export async function agentLogActivity(agent: SessionUser, engagementId: string,
 /** Finishing an entry that was started: when it ended, what came of it and which finding it led to. */
 export async function agentFinishEntry(agent: SessionUser, engagementId: string, entryId: string, body: z.infer<typeof agentLogPatchSchema>) {
   await agentEngagement(agent, engagementId, "log");
-  const entry = await prisma.logEntry.findFirst({ where: { id: entryId, engagementId } });
+  const entry = await db.LogEntry.first({ id: entryId, engagementId });
   if (!entry) return notFound("That entry");
   if (!isFrom(agent, entry)) deny("You can only end your own entries.");
-  const why = whyNotThen(entry.startedAt, body.endedAt === undefined ? entry.endedAt : body.endedAt ? new Date(body.endedAt) : null);
+  // Null: it still runs after all. Left out: it stays as it was.
+  const endedAt = body.endedAt === undefined ? undefined : body.endedAt ? new Date(body.endedAt) : null;
+  const why = whyNotThen(entry.startedAt, endedAt === undefined ? entry.endedAt : endedAt);
   if (why) throw createError({ statusCode: 400, statusMessage: `endedAt: ${why}` });
   await checkFindings(engagementId, [body.findingId]);
-  await prisma.logEntry.update({ where: { id: entryId }, data: { ...body, ...(body.endedAt && { endedAt: new Date(body.endedAt) }) } });
+  there(await db.LogEntry.where({ id: entryId }).updateFirst({ ...body, endedAt }));
   const person = writerOf(agent);
   const found = secretsIn(body);
   return {

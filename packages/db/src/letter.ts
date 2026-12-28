@@ -1,6 +1,8 @@
 import { SEVERITIES, isSeverity, letterChoicesSchema, type LetterChoices, type LetterSource } from "@flawtrail/core";
-import type { Prisma, PrismaClient } from "./generated/client";
+import { and } from "@prisma/orm-postgres/orm-client";
+import type { Db } from "./client";
 import type { ThemeChoice } from "./finding-fields";
+import { always } from "./query";
 import { isoDate } from "./report";
 
 export interface Letter {
@@ -14,29 +16,25 @@ export interface Letter {
  * What the customer letter is made from: what the report that was delivered last
  * says about the test, and how its findings stand today. Null before a delivery.
  */
-export async function loadLetter(prisma: PrismaClient | Prisma.TransactionClient, engagementId: string, now = new Date()): Promise<Letter | null> {
+export async function loadLetter(db: Db, engagementId: string, now = new Date()): Promise<Letter | null> {
   const [e, settings] = await Promise.all([
-    prisma.engagement.findUnique({
-      where: { id: engagementId },
-      select: {
-        code: true,
-        title: true,
-        type: true,
-        language: true,
-        startDate: true,
-        endDate: true,
-        themeId: true,
-        themeVersionId: true,
-        letter: true,
-        vendor: { select: { name: true } },
-        customer: { select: { name: true } },
-        members: { where: { role: "lead" }, orderBy: { addedAt: "asc" }, take: 1, select: { user: { select: { name: true } } } },
-        systems: { orderBy: { system: { name: "asc" } }, select: { system: { select: { name: true } } } },
-        reports: { orderBy: { number: "desc" }, take: 1, select: { number: true, versionLabel: true, createdAt: true } },
-        findings: { where: { releasedAt: { not: null }, NOT: { status: "false_positive" } }, select: { severity: true, status: true } },
-      },
-    }),
-    prisma.orgSettings.findUnique({ where: { id: "org" }, select: { orgName: true } }),
+    db.Engagement.where({ id: engagementId })
+      .select("code", "title", "type", "language", "startDate", "endDate", "themeId", "themeVersionId", "letter")
+      .include("vendor", (v) => v.select("name"))
+      .include("customer", (c) => c.select("name"))
+      .include("members", (m) =>
+        m
+          .where({ role: "lead" })
+          .orderBy((x) => x.addedAt.asc())
+          .limit(1)
+          .select("userId")
+          .include("user", (u) => always(u.select("name"))),
+      )
+      .include("systems", (x) => x.orderBy((x) => x.system.name.asc()).select("systemId").include("system", (s) => always(s.select("name"))))
+      .include("reports", (r) => r.orderBy((r) => r.number.desc()).limit(1).select("number", "versionLabel", "createdAt"))
+      .include("findings", (x) => x.where((f) => and(f.releasedAt.isNotNull(), f.status.neq("false_positive"))).select("severity", "status"))
+      .first(),
+    db.OrgSettings.where({ id: "org" }).select("orgName").first(),
   ]);
   const report = e?.reports[0];
   if (!e || !report) return null;

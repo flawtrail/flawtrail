@@ -104,7 +104,6 @@ export function coverBlocks(w: Word): Block[] {
   const { title, subtitle: sub } = ctx.meta;
   const subtitle = c.showSubtitle ? sub : "";
   const line = layout === "minimal" || layout === "typographic" || layout === "fullBleed";
-  const titleSize = c.titleSize;
   const body: Block[] = [
     ...(line ? [paragraph([], { style: S.gap, indent: { right: mm(inner - 16) }, border: { bottom: rule(layout === "fullBleed" ? WHITE : accent, 2.5) }, spacing: { after: mm(7) } })] : []),
     words(title, S.title),

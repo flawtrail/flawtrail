@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { scoreCvss } from "@flawtrail/core";
 import { IMPORT_LIMITS, IMPORT_TOOLS, IMPORT_TOOL_META, ImportError, detectImportTool, parseScan, type ImportTool, type ImportedIssue } from "@flawtrail/core/imports";
-import { todoWordsNow, type Prisma } from "@flawtrail/db";
+import { todoWordsNow, addAll, and, type Db, json, type New, sql } from "@flawtrail/db";
 import { decodeText } from "@flawtrail/plugin-kit";
 import type { ActivityInput } from "./activity";
 import type { SessionUser } from "./auth";
@@ -57,7 +57,7 @@ function sourceDetail(issue: ImportedIssue, label: string): string {
   return `${label}${bits.length ? ` (${bits.join(", ")})` : ""}`.slice(0, 200);
 }
 
-function findingData(issue: ImportedIssue, id: string, engagementId: string, affected: string[], userId: string, label: string, tag: string, words: string[]): Prisma.FindingCreateManyInput {
+function findingData(issue: ImportedIssue, id: string, engagementId: string, affected: string[], userId: string, label: string, tag: string, words: string[]): New<"Finding"> {
   const cvss = issue.cvssVector ? scoreCvss(issue.cvssVector) : null;
   const narrative = {
     description: importedNarrative(issue.description),
@@ -74,9 +74,9 @@ function findingData(issue: ImportedIssue, id: string, engagementId: string, aff
     cwe: cleanCwe(issue.cwe),
     affected,
     references: httpUrls(issue.references, IMPORT_LIMITS.maxReferences),
-    description: (narrative.description ?? undefined) as Prisma.InputJsonValue | undefined,
-    impact: (narrative.impact ?? undefined) as Prisma.InputJsonValue | undefined,
-    recommendation: (narrative.recommendation ?? undefined) as Prisma.InputJsonValue | undefined,
+    description: json(narrative.description),
+    impact: json(narrative.impact),
+    recommendation: json(narrative.recommendation),
     ...narrativeFacts(narrative, words),
     tags: [tag],
     state: "triage",
@@ -111,20 +111,17 @@ export interface ParsedImport {
 
 /** Puts parsed issues in triage, from a scanner's file or a plugin. */
 export function saveImport(parsed: ParsedImport): Promise<ImportOutcome> {
-  return prisma.$transaction(
-    async (tx) => {
-      // One at a time for each engagement: two that start together would both find nothing there, and add the same finding twice.
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`import ${parsed.engagementId}`}))`;
-      return save(tx, parsed);
-    },
-    { timeout: 60_000, maxWait: 10_000 },
-  );
+  return db.transaction(async (tx) => {
+    // One at a time for each engagement: two that start together would both find nothing there, and add the same finding twice.
+    await tx.run(sql`SELECT pg_advisory_xact_lock(hashtext(${`import ${parsed.engagementId}`}))`);
+    return save(tx, parsed);
+  }, { timeout: 60_000 });
 }
 
 type ImportStats = { total: number; created: number; updated: number; unchanged: number; skipped: number; attackPaths?: number; warnings: string[] };
 
 /** That something came in: the import, its line in the journal, and what goes in the activity. */
-export async function recordImport(db: Prisma.TransactionClient, o: Pick<ParsedImport, "engagementId" | "userId" | "tool" | "toolLabel" | "fileName">, stats: ImportStats) {
+export async function recordImport(db: Db, o: Pick<ParsedImport, "engagementId" | "userId" | "tool" | "toolLabel" | "fileName">, stats: ImportStats) {
   const { engagementId, userId, tool } = o;
   const fileName = o.fileName.slice(0, 200);
   const toolLabel = o.toolLabel.slice(0, 80);
@@ -133,8 +130,8 @@ export async function recordImport(db: Prisma.TransactionClient, o: Pick<ParsedI
     (stats.skipped ? `, ${stats.skipped} skipped` : "") +
     "." +
     (stats.warnings.length ? `\n${stats.warnings.map((w) => `- ${w}`).join("\n")}` : "");
-  const { id: batchId } = await db.importBatch.create({ data: { engagementId, tool, toolLabel, fileName, stats, createdById: userId } });
-  await db.engagementNote.create({ data: { engagementId, authorId: userId, kind: "import", importId: batchId, body: summary } });
+  const { id: batchId } = await db.ImportBatch.create({ engagementId, tool, toolLabel, fileName, stats, createdById: userId });
+  await db.EngagementNote.create({ engagementId, authorId: userId, kind: "import", importId: batchId, body: summary });
   return { batchId, audit: { action: "imported_scan", entityType: "engagement", entityId: engagementId, engagementId, metadata: { batchId, tool, fileName, ...stats, warnings: stats.warnings.length } } satisfies ImportOutcome["audit"] };
 }
 
@@ -144,23 +141,22 @@ export const broughtNothing = (stats: unknown): boolean => {
   return s.created === 0 && s.updated === 0 && !s.attackPaths;
 };
 
-async function save(tx: Prisma.TransactionClient, parsed: ParsedImport): Promise<ImportOutcome> {
+async function save(tx: Db, parsed: ParsedImport): Promise<ImportOutcome> {
   const { engagementId, userId, tool } = parsed;
   const label = parsed.toolLabel.slice(0, 80);
 
   const fps = [...new Set(parsed.issues.map((i) => i.fingerprint))];
   const existing = fps.length
-    ? await tx.finding.findMany({
-        where: { engagementId, fingerprint: { in: fps } },
-        orderBy: { createdAt: "asc" },
-        select: { id: true, fingerprint: true, affected: true, state: true, releasedAt: true },
-      })
+    ? await tx.Finding.where((f) => and(f.engagementId.eq(engagementId), f.fingerprint.in(fps)))
+      .orderBy((f) => f.createdAt.asc())
+      .select("id", "fingerprint", "affected", "state", "releasedAt")
+      .all()
     : [];
   const byFp = new Map<string, typeof existing>();
   for (const f of existing) byFp.set(f.fingerprint!, [...(byFp.get(f.fingerprint!) ?? []), f]);
 
-  const creates: Prisma.FindingCreateManyInput[] = [];
-  const evidence: Prisma.EvidenceCreateManyInput[] = [];
+  const creates: New<"Finding">[] = [];
+  const evidence: New<"Evidence">[] = [];
   const updates = new Map<string, string[]>();
   const words = await todoWordsNow(tx);
   let unchanged = 0;
@@ -209,9 +205,9 @@ async function save(tx: Prisma.TransactionClient, parsed: ParsedImport): Promise
   }
 
   const stats = { total: parsed.issues.length, created: creates.length, updated: updates.size, unchanged, skipped: parsed.skipped, warnings: parsed.warnings.slice(0, 20) };
-  if (creates.length) await tx.finding.createMany({ data: creates });
-  if (evidence.length) await tx.evidence.createMany({ data: evidence });
-  for (const [id, affected] of updates) await tx.finding.updateMany({ where: { id, ...UNCHECKED }, data: { affected } });
+  if (creates.length) await addAll(tx, "Finding", creates);
+  if (evidence.length) await addAll(tx, "Evidence", evidence);
+  for (const [id, affected] of updates) await tx.Finding.where((f) => and(f.id.eq(id), UNCHECKED(f))).updateAndCount({ affected });
 
   return {
     ...(broughtNothing(stats) ? { batchId: null, audit: null } : await recordImport(tx, parsed, stats)),

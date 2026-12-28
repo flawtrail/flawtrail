@@ -93,6 +93,6 @@ let known: { state: DemoState; at: number } | null = null;
 
 /** Whether visitors can come in. While it is filled again, asked every second. */
 export async function demoIs(): Promise<DemoState> {
-  if (!known || Date.now() - known.at > (known.state === "ready" ? 5000 : 1000)) known = { state: await demoState(prisma), at: Date.now() };
+  if (!known || Date.now() - known.at > (known.state === "ready" ? 5000 : 1000)) known = { state: await demoState(db), at: Date.now() };
   return known.state;
 }

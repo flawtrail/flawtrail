@@ -1,5 +1,5 @@
 import type { OwnerRole } from "@flawtrail/core";
-import type { Prisma } from "@flawtrail/db";
+import { always, and, type CollectionRowOf, sql } from "@flawtrail/db";
 import { z } from "zod";
 import type { SessionUser } from "./auth";
 
@@ -14,16 +14,20 @@ export interface Party extends PartyRef {
   title: string;
 }
 
-const personSelect = { select: { id: true, name: true, title: true } } as const;
-const groupSelect = { select: { id: true, name: true } } as const;
-export const ownersSelect = {
-  owners: { select: { role: true, createdAt: true, user: personSelect } },
-  ownerGroups: { select: { role: true, createdAt: true, group: groupSelect } },
-} satisfies Prisma.SystemSelect;
-export const fixersSelect = {
-  fixers: { select: { createdAt: true, user: personSelect } },
-  fixerGroups: { select: { createdAt: true, group: groupSelect } },
-} satisfies Prisma.FindingSelect;
+const personSelect = db.User.fragment((u) => u.select("id", "name", "title"));
+const groupSelect = db.Group.fragment((g) => g.select("id", "name"));
+export const ownersSelect = db.System.fragment((s) =>
+  s
+    .include("owners", (o) => o.select("role", "createdAt").include("user", (u) => always(u.with(personSelect))))
+    .include("ownerGroups", (o) => o.select("role", "createdAt").include("group", (g) => always(g.with(groupSelect)))),
+);
+export const fixersSelect = db.Finding.fragment((f) =>
+  f
+    .include("fixers", (x) => x.select("createdAt").include("user", (u) => always(u.with(personSelect))))
+    .include("fixerGroups", (x) => x.select("createdAt").include("group", (g) => always(g.with(groupSelect)))),
+);
+type Owners = Pick<CollectionRowOf<ReturnType<typeof ownersSelect>>, "owners" | "ownerGroups">;
+type Fixers = Pick<CollectionRowOf<ReturnType<typeof fixersSelect>>, "fixers" | "fixerGroups">;
 
 type Named = { id: string; name: string };
 const inOrder = <T extends { createdAt: Date }>(rows: T[]) => rows.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
@@ -31,12 +35,29 @@ const personOf = (u: Named & { title: string }): Party => ({ kind: "person", id:
 const groupOf = (g: Named): Party => ({ kind: "group", id: g.id, name: g.name, title: "" });
 
 /** Who looks after a system, the first who got it first. */
-export const ownerList = (s: Prisma.SystemGetPayload<{ select: typeof ownersSelect }>): (Party & { role: OwnerRole })[] =>
+export const ownerList = (s: Owners): (Party & { role: OwnerRole })[] =>
   inOrder([...s.owners.map((o) => ({ ...o, who: personOf(o.user) })), ...s.ownerGroups.map((o) => ({ ...o, who: groupOf(o.group) }))]).map((o) => ({ ...o.who, role: o.role === "technical" ? "technical" : "owner" }));
 
 /** Who was asked to fix a finding, the first who was asked first. */
-export const fixerList = (f: Prisma.FindingGetPayload<{ select: typeof fixersSelect }>): Party[] =>
+export const fixerList = (f: Fixers): Party[] =>
   inOrder([...f.fixers.map((x) => ({ ...x, who: personOf(x.user) })), ...f.fixerGroups.map((x) => ({ ...x, who: groupOf(x.group) }))]).map((x) => x.who);
+
+/** The same for many findings at once. */
+export async function fixersPer(findingIds: string[]): Promise<Map<string, Party[]>> {
+  const rows = await db.rows(
+    sql`
+      SELECT "findingId", 'person' AS kind, id, name, title, f."createdAt" AS since
+      FROM "FindingFixer" f JOIN "User" ON id = "userId" WHERE "findingId" = ANY(${findingIds}::text[])
+      UNION ALL
+      SELECT "findingId", 'group', id, name, '', f."createdAt"
+      FROM "FindingFixerGroup" f JOIN "Group" ON id = "groupId" WHERE "findingId" = ANY(${findingIds}::text[])
+      ORDER BY since, kind DESC`,
+    { findingId: "text", kind: "text", id: "text", name: "text", title: "text" },
+  );
+  const per = new Map(findingIds.map((id): [string, Party[]] => [id, []]));
+  for (const { findingId, kind, ...who } of rows) per.get(findingId)!.push({ kind: kind as Party["kind"], ...who });
+  return per;
+}
 
 export const sameParty = (a: PartyRef, b: PartyRef) => a.kind === b.kind && a.id === b.id;
 export const idsOf = (list: PartyRef[], kind: PartyRef["kind"]) => list.filter((p) => p.kind === kind).map((p) => p.id);
@@ -45,8 +66,8 @@ export const partyNames = (list: { name: string }[]) => list.map((p) => p.name).
 /** The people and groups of a list that this person can give something of this customer (null: the organisation itself). All of them, or it is refused. */
 export async function requireParties(user: SessionUser, list: PartyRef[], customerId: string | null, refusal: string): Promise<Party[]> {
   const [people, groups] = await Promise.all([
-    prisma.user.findMany({ where: { AND: [{ id: { in: idsOf(list, "person") }, isActive: true, kind: "human" }, peopleNear(user), peopleFor(customerId)] }, ...personSelect }),
-    prisma.group.findMany({ where: { AND: [{ id: { in: idsOf(list, "group") } }, peopleNear(user), groupsFor(customerId)] }, ...groupSelect }),
+    db.User.where((u) => and(u.id.in(idsOf(list, "person")), u.isActive.eq(true), u.kind.eq("human"), peopleNear(user)(u), peopleFor(customerId)(u))).with(personSelect).all(),
+    db.Group.where((g) => and(g.id.in(idsOf(list, "group")), peopleNear(user)(g), groupsFor(customerId)(g))).with(groupSelect).all(),
   ]);
   const known = [...people.map(personOf), ...groups.map(groupOf)];
   return list.map((p) => {

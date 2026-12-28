@@ -1,5 +1,6 @@
 import { AI_ACTIONS, aiRequestSchema, aiSystemPrompt, aiUserPrompt, docPlainText, summaryFacts, tidyAiOutput, type DocNode } from "@flawtrail/core";
 import { aiErrorMessage, aiStream } from "../../utils/ai";
+import { there } from "@flawtrail/db";
 
 // Run one writing action and stream the proposal back as server-sent events.
 // The model only proposes: the editor shows the result as a diff and the
@@ -24,7 +25,7 @@ export default defineEventHandler(async (event) => {
     findingId = a.finding.id;
     if (action.scope === "finding") {
       await collabRooms.flush(`finding:${a.finding.id}`);
-      const f = await prisma.finding.findUniqueOrThrow({ where: { id: a.finding.id } });
+      const f = there(await db.Finding.first({ id: a.finding.id }));
       text = [`Title: ${f.title}`, `Severity: ${f.severity}${f.cvssScore != null ? ` (CVSS ${f.cvssScore})` : ""}`, f.cwe ? `CWE-${f.cwe}` : "", f.affected.length ? `Affected: ${f.affected.slice(0, 20).join(", ")}` : "", "", docPlainText(f.description as DocNode | null), "", docPlainText(f.steps as DocNode | null)]
         .filter((x, i, all) => x || all[i - 1])
         .join("\n")

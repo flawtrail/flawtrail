@@ -89,10 +89,9 @@ async function run<K extends PluginRunKind>(plugin: ActivePlugin, o: Run<K>): Pr
     }
   }
   if (!QUIET.has(o.kind) || error || log.length) {
-    await prisma.pluginRun
-      .create({ data: { pluginId: plugin.id, kind: o.kind, name: o.name, ok: !error, error: error.slice(0, 1000), log, ms: Date.now() - started, cpuMs: outcome.cpuMs, calls, personId: o.person?.id ?? null } })
-      // Removed while it ran.
-      .catch(() => undefined);
+    const row = { pluginId: plugin.id, kind: o.kind, name: o.name, ok: !error, error: error.slice(0, 1000), log, ms: Date.now() - started, cpuMs: outcome.cpuMs, calls, personId: o.person?.id ?? null };
+    // It may have been removed while it ran.
+    await db.PluginRun.create(row).catch(() => undefined);
   }
   if (error) throw new PluginError(error, again);
   return result as ResultOf<K>;

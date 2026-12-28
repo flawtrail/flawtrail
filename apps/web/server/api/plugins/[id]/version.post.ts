@@ -10,7 +10,7 @@ export default defineEventHandler(async (event) => {
   const user = await requirePermission(event, "plugins.manage");
   const id = param(event);
   const b = await readValid(event, z.object({ versionId: z.string().max(64), approved: approvalSchema }));
-  const [p, v] = await Promise.all([findPlugin(id), prisma.pluginVersion.findFirst({ where: { id: b.versionId, pluginId: id } })]);
+  const [p, v] = await Promise.all([findPlugin(id), db.PluginVersion.first({ id: b.versionId, pluginId: id })]);
   if (!p || !v) notFound("That version");
   const pkg = openVersion(v);
   if (!pkg) throw createError({ statusCode: 409, statusMessage: fileProblem(v) });

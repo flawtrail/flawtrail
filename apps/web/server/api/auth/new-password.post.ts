@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { FIRST_ADMIN_EMAIL } from "@flawtrail/core";
-import { hashPassword, verifyPassword } from "@flawtrail/db";
+import { hashPassword, verifyPassword, there } from "@flawtrail/db";
 
 const body = z.object({
   next: z.string().max(500),
@@ -17,20 +17,17 @@ export default defineEventHandler(async (event) => {
   await requireRecentSignIn(event);
   const b = await readValid(event, body);
   if (b.next.length < PASSWORD_MIN) throw sayError(400, "newPassword.tooShort", { min: PASSWORD_MIN });
-  const user = await prisma.user.findUniqueOrThrow({ where: { id: me.id }, select: { passwordHash: true, totpSince: true } });
+  const user = there(await db.User.where({ id: me.id }).select("passwordHash", "totpSince").first());
   if (await verifyPassword(user.passwordHash, b.next)) throw sayError(400, "newPassword.same");
 
   const first = me.email === FIRST_ADMIN_EMAIL;
   if (first) {
     if (!b.name) throw sayError(400, "newPassword.nameNeeded");
     if (!z.email().safeParse(b.email).success || b.email === FIRST_ADMIN_EMAIL) throw sayError(400, "newPassword.emailNeeded");
-    if (await prisma.user.findUnique({ where: { email: b.email }, select: { id: true } })) throw sayError(409, "newPassword.emailTaken");
+    if (await db.User.where({ email: b.email }).select("id").first()) throw sayError(409, "newPassword.emailTaken");
   }
   // Of two requests with the same session, only one gets to choose.
-  const { count } = await prisma.user.updateMany({
-    where: { id: me.id, passwordOnce: true, passwordHash: user.passwordHash },
-    data: { passwordHash: await hashPassword(b.next), passwordOnce: false, ...(first && { name: b.name, email: b.email }) },
-  });
+  const count = await db.User.where({ id: me.id, passwordOnce: true, passwordHash: user.passwordHash }).updateAndCount({ passwordHash: await hashPassword(b.next), passwordOnce: false, ...(first && { name: b.name, email: b.email }) });
   if (!count) throw sayError(409, "newPassword.chosenElsewhere");
   await revokeUserSessions(me.id);
   await endConnectionsOf(me.id, "person");

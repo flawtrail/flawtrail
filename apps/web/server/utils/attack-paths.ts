@@ -1,5 +1,5 @@
 import { ATTACK_PATHS, SEVERITIES, findingRef, showsAttackPaths, type DocNode } from "@flawtrail/core";
-import type { Prisma } from "@flawtrail/db";
+import { and, type CollectionRowOf, count, each, sql } from "@flawtrail/db";
 import { z } from "zod";
 
 // Attack paths: the steps from a first foothold to what it led to, each with
@@ -24,11 +24,9 @@ export const attackPathInput = z.object({
 });
 export type AttackPathInput = z.infer<typeof attackPathInput>;
 
-const include = {
-  steps: { orderBy: { order: "asc" }, include: { finding: { select: { id: true, number: true, title: true, severity: true, state: true } } } },
-} satisfies Prisma.AttackPathInclude;
+const include = db.AttackPath.fragment((a) => a.include("steps", (at) => at.orderBy((x) => x.order.asc()).include("finding", (f) => f.select("id", "number", "title", "severity", "state"))));
 
-const show = (p: Prisma.AttackPathGetPayload<{ include: typeof include }>) => ({
+const show = (p: CollectionRowOf<ReturnType<typeof include>>) => ({
   id: p.id,
   title: p.title,
   severity: p.severity,
@@ -41,8 +39,8 @@ const show = (p: Prisma.AttackPathGetPayload<{ include: typeof include }>) => ({
 
 export async function attackPathsOf(engagementId: string) {
   const [paths, sections] = await Promise.all([
-    prisma.attackPath.findMany({ where: { engagementId }, orderBy: [{ order: "asc" }, { createdAt: "asc" }], include }),
-    prisma.reportSection.findMany({ where: { engagementId }, orderBy: { order: "asc" }, select: { id: true, title: true, content: true } }),
+    db.AttackPath.where({ engagementId }).orderBy([(a) => a.order.asc(), (a) => a.createdAt.asc()]).with(include).all(),
+    db.ReportSection.where({ engagementId }).orderBy((r) => r.order.asc()).select("id", "title", "content").all(),
   ]);
   const section = sections.find((s) => showsAttackPaths(s.content as DocNode | null));
   return {
@@ -54,7 +52,7 @@ export async function attackPathsOf(engagementId: string) {
 
 /** The path, for someone who may change it. */
 export async function requireAttackPath(event: Parameters<typeof requireEngagement>[0], id: string) {
-  const path = await prisma.attackPath.findUnique({ where: { id } });
+  const path = await db.AttackPath.first({ id });
   if (!path) notFound("That attack path");
   return { ...(await requireEngagement(event, path.engagementId, "write", "That attack path")), path };
 }
@@ -62,7 +60,7 @@ export async function requireAttackPath(event: Parameters<typeof requireEngageme
 /** The steps as rows. A finding of another engagement is refused, so nobody learns its title this way. */
 export async function stepRows(engagementId: string, steps: AttackPathInput["steps"]) {
   const ids = [...new Set(steps.flatMap((s) => s.findingId ?? []))];
-  if ((await prisma.finding.count({ where: { id: { in: ids }, engagementId } })) !== ids.length) throw createError({ statusCode: 409, statusMessage: "One of the findings is no longer in this engagement. Reload the page and try again." });
+  if ((await count(db.Finding.where((f) => and(f.id.in(ids), f.engagementId.eq(engagementId))))) !== ids.length) throw createError({ statusCode: 409, statusMessage: "One of the findings is no longer in this engagement. Reload the page and try again." });
   return steps.map((s, order) => ({ ...s, order }));
 }
 
@@ -71,7 +69,7 @@ export const attackPathSection = (): DocNode => ({ type: "doc", content: [{ type
 
 /** The paths a finding is a step of. */
 export async function attackPathsWith(findingId: string) {
-  const paths = await prisma.attackPath.findMany({ where: { steps: { some: { findingId } } }, orderBy: [{ order: "asc" }, { createdAt: "asc" }], select: { id: true, title: true, severity: true, steps: { orderBy: { order: "asc" }, select: { findingId: true } } } });
+  const paths = await db.AttackPath.where((a) => a.steps.some({ findingId })).orderBy([(a) => a.order.asc(), (a) => a.createdAt.asc()]).select("id", "title", "severity").include("steps", (a) => a.orderBy((at) => at.order.asc()).select("findingId")).all();
   return paths.map(({ steps, ...p }) => ({ ...p, step: steps.findIndex((s) => s.findingId === findingId) + 1, of: steps.length }));
 }
 
@@ -89,16 +87,15 @@ export interface ProposedPath extends Pick<AttackPathInput, "title" | "severity"
 export async function proposeAttackPaths(o: { engagementId: string; userId: string; source: string }, proposed: ProposedPath[]): Promise<number> {
   if (!proposed.length) return 0;
   const { engagementId } = o;
-  const findings = await prisma.finding.findMany({
-    where: { engagementId, fingerprint: { in: [...new Set(proposed.flatMap((p) => p.steps.flatMap((s) => s.finding ?? [])))] }, state: { not: "dismissed" } },
-    orderBy: { createdAt: "desc" },
-    select: { id: true, fingerprint: true },
-  });
+  const findings = await db.Finding.where((f) => and(f.engagementId.eq(engagementId), f.fingerprint.in([...new Set(proposed.flatMap((p) => p.steps.flatMap((s) => s.finding ?? [])))]), f.state.neq("dismissed")))
+    .orderBy((f) => f.createdAt.desc())
+    .select("id", "fingerprint")
+    .all();
   const byFingerprint = new Map(findings.map((f) => [f.fingerprint, f.id]));
-  return prisma.$transaction(async (tx) => {
+  return db.transaction(async (tx) => {
     // Two people importing the same file at the same moment.
-    await tx.$queryRaw`SELECT 1 FROM "Engagement" WHERE id = ${engagementId} FOR UPDATE`;
-    const there = await tx.attackPath.findMany({ where: { engagementId }, select: { fingerprint: true, order: true } });
+    await tx.run(sql`SELECT 1 FROM "Engagement" WHERE id = ${engagementId} FOR UPDATE`);
+    const there = await tx.AttackPath.where({ engagementId }).select("fingerprint", "order").all();
     const known = new Set(there.map((p) => p.fingerprint));
     let order = Math.max(-1, ...there.map((p) => p.order));
     let added = 0;
@@ -106,9 +103,7 @@ export async function proposeAttackPaths(o: { engagementId: string; userId: stri
       if (known.has(fingerprint) || there.length + added >= MAX_PATHS) continue;
       known.add(fingerprint);
       added++;
-      await tx.attackPath.create({
-        data: { ...path, engagementId, fingerprint, source: o.source, inReport: false, order: ++order, createdById: o.userId, steps: { create: steps.map((s, i) => ({ title: s.title, text: s.text, findingId: (s.finding && byFingerprint.get(s.finding)) || null, order: i })) } },
-      });
+      await tx.AttackPath.create({ ...path, engagementId, fingerprint, source: o.source, inReport: false, order: ++order, createdById: o.userId, steps: each(steps.map((s, i) => ({ title: s.title, text: s.text, findingId: (s.finding && byFingerprint.get(s.finding)) || null, order: i }))) });
     }
     return added;
   });

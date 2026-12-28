@@ -793,7 +793,7 @@ const outlineSections = computed(() => sectionInputs.value.map((s) => ({ id: s.i
             <Tooltip :content="layout.drafts ? 'Includes findings still in QA. They aren\'t in the delivered report.' : 'Only findings that passed QA, as in the delivered report.'">
               <button
                 type="button"
-                class="ml-auto inline-flex h-6 items-center gap-1 rounded-full border px-2 text-2xs font-medium"
+                class="ml-auto inline-flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-2 text-2xs font-medium"
                 :class="layout.drafts ? 'border-[color-mix(in_oklab,var(--sk-attention)_45%,transparent)] bg-[var(--sk-attention-soft)] text-warning' : 'border-line text-muted hover:text-ink'"
                 :aria-pressed="layout.drafts"
                 @click="layout.drafts = !layout.drafts"

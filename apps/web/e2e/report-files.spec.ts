@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import type { APIRequestContext, Page } from "@playwright/test";
 import { openZip } from "@flawtrail/core/unzip";
-import { prisma } from "@flawtrail/db";
+import { db, and, closeDb, holds, there } from "@flawtrail/db";
 import { storageFor } from "./env";
 import { expect, isMobile, test } from "./fixtures";
 import { apiAs, engagementIds } from "./helpers";
@@ -9,15 +9,15 @@ import { paint, upload } from "./picture-helpers";
 
 // The report as a PDF and as a Word file, from the button to what is in the file.
 
-test.afterAll(() => prisma.$disconnect());
+test.afterAll(() => closeDb());
 test.setTimeout(120_000);
 
 const WORD = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
 /** Lets system owners have reports as Word, or not, as in Settings → Roles. */
 async function wordForOwners(on: boolean) {
-  const { permissions } = await prisma.role.findUniqueOrThrow({ where: { key: "system_owner" } });
-  await prisma.role.update({ where: { key: "system_owner" }, data: { permissions: [...permissions.filter((p) => p !== "reports.word"), ...(on ? ["reports.word"] : [])] } });
+  const { permissions } = there(await db.Role.first({ key: "system_owner" }));
+  there(await db.Role.where({ key: "system_owner" }).updateFirst({ permissions: [...permissions.filter((p) => p !== "reports.word"), ...(on ? ["reports.word"] : [])] }));
 }
 
 /** What a Word file says, and the pictures in it. */
@@ -100,11 +100,11 @@ test("a delivered version stays as it was, and its files are for its readers onl
   const add = async (title: string, state?: "ready") => {
     const f = await admin!.post(`/api/engagements/${engagement}/findings`, { data: { title, systemId: systems[0]!.id, evidence: [{ kind: "image", assetId: picture, caption: "Login" }] } });
     const { id } = (await f.json()) as { id: string };
-    if (state) await prisma.finding.update({ where: { id }, data: { state } });
+    if (state) there(await db.Finding.where({ id }).updateFirst({ state }));
     return id;
   };
   try {
-    await prisma.engagement.update({ where: { id: engagement }, data: { status: "reporting" } });
+    there(await db.Engagement.where({ id: engagement }).updateFirst({ status: "reporting" }));
     const released = await add("As it was written", "ready");
     await add("Still in QA");
 
@@ -116,7 +116,7 @@ test("a delivered version stays as it was, and its files are for its readers onl
 
     const delivered = await admin!.post(`/api/engagements/${engagement}/deliver`, { data: { versionLabel: "1.0", force: true } });
     expect(delivered.ok(), await delivered.text()).toBe(true);
-    await prisma.finding.update({ where: { id: released }, data: { title: "Written differently since" } });
+    there(await db.Finding.where({ id: released }).updateFirst({ title: "Written differently since" }));
 
     // Word is something to edit, so a role has to have it. A system owner's hasn't.
     const refused = await owner!.post(`/api/engagements/${engagement}/report/file`, { data: { format: "docx", version: 1 } });
@@ -147,12 +147,12 @@ test("a delivered version stays as it was, and its files are for its readers onl
     await wordForOwners(false);
     expect((await owner!.get(`/api/assets/${version}`)).status()).toBe(404);
 
-    const log = await prisma.activityEvent.findMany({ where: { engagementId: engagement, action: "exported_word" }, orderBy: { createdAt: "asc" }, select: { metadata: true } });
+    const log = await db.ActivityEvent.where({ engagementId: engagement, action: "exported_word" }).orderBy((a) => a.createdAt.asc()).select("metadata").all();
     expect(log.map((e) => e.metadata)).toEqual([expect.objectContaining({ version: null, drafts: false }), expect.objectContaining({ version: null, drafts: true }), expect.objectContaining({ version: 1 })]);
   } finally {
     await wordForOwners(false);
-    await prisma.job.deleteMany({ where: { type: { in: ["pdf", "docx"] }, payload: { path: ["engagementId"], equals: engagement } } });
-    await prisma.engagement.deleteMany({ where: { id: engagement } });
+    await db.Job.where((j) => and(j.type.in(["pdf", "docx"]), holds(j.payload, { engagementId: engagement }))).deleteAndCount();
+    await db.Engagement.where({ id: engagement }).deleteAndCount();
     await Promise.all([admin, owner, tester, consultant].map((a) => a!.dispose()));
   }
 });
@@ -211,7 +211,7 @@ test("large screenshots stay sharp in the PDF, and wait on the screen until they
     const f = await admin.post(`/api/engagements/${engagement}/findings`, { data: { title: "Many screens", systemId: systems[0]!.id, evidence: ids.map((assetId, i) => ({ kind: "image", assetId, caption: `Screen ${i}` })) } });
     expect(f.ok(), await f.text()).toBe(true);
     const { id: finding } = (await f.json()) as { id: string };
-    await prisma.finding.update({ where: { id: finding }, data: { state: "ready" } });
+    there(await db.Finding.where({ id: finding }).updateFirst({ state: "ready" }));
 
     await page.goto(`/print/${engagement}`);
     await page.waitForFunction(() => "__FLAWTRAIL_READY" in window);
@@ -258,7 +258,7 @@ test("large screenshots stay sharp in the PDF, and wait on the screen until they
     await expect.poll(() => evidence.first().evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBe(3840);
     expect(await sizes()).toEqual(empty);
   } finally {
-    await prisma.engagement.deleteMany({ where: { id: engagement } });
+    await db.Engagement.where({ id: engagement }).deleteAndCount();
     await admin.dispose();
   }
 });

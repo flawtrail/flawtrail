@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { there } from "@flawtrail/db";
 
 // The testers conclude the finding was wrong. Owners can ask for this in a
 // shared thread; only the testing side decides.
@@ -12,9 +13,9 @@ export default defineEventHandler(async (event) => {
   const b = await readValid(event, body);
   const f = a.finding;
   const now = new Date();
-  const comment = await prisma.$transaction(async (tx) => {
-    await tx.finding.update({ where: { id }, data: { status: "false_positive", statusChangedAt: now, resolvedAt: now } });
-    await tx.retest.updateMany({ where: { findingId: id, result: "pending" }, data: { result: "cancelled" } });
+  const comment = await db.transaction(async (tx) => {
+    there(await tx.Finding.where({ id }).updateFirst({ status: "false_positive", statusChangedAt: now, resolvedAt: now }));
+    await tx.Retest.where({ findingId: id, result: "pending" }).updateAndCount({ result: "cancelled" });
     return remediationNote(tx, f, a.user.id, `Marked a false positive: ${b.reason}`);
   });
   await recordActivity(event, { actor: a.user, action: "marked_false_positive", entityType: "finding", entityId: id, engagementId: f.engagementId, findingId: id, systemId: f.systemId, metadata: { number: f.number, title: f.title, comment } });

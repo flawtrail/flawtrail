@@ -1,7 +1,10 @@
 import { isUsed, lastTime } from "../backup/queue";
-import type { PrismaClient } from "../generated/client";
+import { and, or } from "@prisma/orm-postgres/orm-client";
+import type { Db } from "../client";
+import { addAll, count, holds } from "../query";
 import { addExamples } from "../seed/examples";
 import { SetupError } from "../setup/error";
+import { asIs, sql } from "../sql";
 import { removeUnneededFiles } from "../storage";
 import { demoResetAt } from "./state";
 
@@ -17,17 +20,17 @@ const TOO_BIG = 500 * 1024 * 1024;
 const KEPT = ["_prisma_migrations", "Demo", "ServiceCheck", "BackupPlan", "Counter"];
 
 /** `pnpm db:setup` with DEMO=true: makes an installation that nobody uses a demo, and fills it. */
-export async function setUpDemo(prisma: PrismaClient): Promise<void> {
+export async function setUpDemo(db: Db): Promise<void> {
   demoResetAt();
-  if (!(await prisma.demo.count())) {
+  if (!(await count(db.Demo))) {
     // Everything that anybody ever did here is an event. The first is the setup's own.
-    const [events, own] = await Promise.all([prisma.activityEvent.count(), prisma.activityEvent.count({ where: { metadata: { path: ["setup"], equals: true } } })]);
-    if (events > own || (await isUsed(prisma)) || (await prisma.system.count()) || (await prisma.customer.count())) {
+    const [events, own] = await Promise.all([count(db.ActivityEvent), count(db.ActivityEvent.where((e) => holds(e.metadata, { setup: true })))]);
+    if (events > own || (await isUsed(db)) || (await count(db.System)) || (await count(db.Customer))) {
       throw new SetupError("DEMO is set, but this installation is in use. A demo lets everybody in and is emptied every night, so it needs a database of its own. Nothing was changed.");
     }
-    await prisma.demo.createMany({ data: { startedAt: new Date(0) }, skipDuplicates: true });
+    await addAll(db, "Demo", [{ id: "demo", startedAt: new Date(0) }], { skip: true });
   }
-  if (await startOver(prisma, new Date(0))) console.log("The demo is filled.");
+  if (await startOver(db, new Date(0))) console.log("The demo is filled.");
 }
 
 /**
@@ -35,41 +38,43 @@ export async function setUpDemo(prisma: PrismaClient): Promise<void> {
  * ordinary installation from now on. Whoever walked in is out, and it can't be
  * emptied again by setting DEMO. Returns whether it was one.
  */
-export async function endDemo(prisma: PrismaClient): Promise<boolean> {
-  const [{ count }] = await prisma.$transaction([prisma.demo.deleteMany(), prisma.userSession.deleteMany({ where: { method: "demo" } })]);
-  return count > 0;
+export async function endDemo(db: Db): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    await tx.UserSession.where({ method: "demo" }).deleteAndCount();
+    return (await tx.Demo.where({ id: "demo" }).deleteAndCount()) > 0;
+  });
 }
 
 /** Once a minute, from every worker: starts over when it is time. Returns whether this one did. */
-export async function startOverWhenDue(prisma: PrismaClient): Promise<boolean> {
-  const [{ size }] = await prisma.$queryRaw<[{ size: bigint }]>`SELECT pg_database_size(current_database()) + (SELECT coalesce(sum("size"), 0) FROM "Asset")::bigint AS size`;
-  return startOver(prisma, size > TOO_BIG ? new Date() : lastTime(demoResetAt()));
+export async function startOverWhenDue(db: Db): Promise<boolean> {
+  const [row] = await db.rows(sql`SELECT pg_database_size(current_database()) + (SELECT coalesce(sum("size"), 0) FROM "Asset")::bigint AS size`, { size: "bigint" });
+  return startOver(db, row!.size > TOO_BIG ? new Date() : lastTime(demoResetAt()));
 }
 
 /** Empties a demo that was filled before that moment, or never quite, and fills it again. */
-export async function startOver(prisma: PrismaClient, before: Date): Promise<boolean> {
+export async function startOver(db: Db, before: Date): Promise<boolean> {
   // Whoever changes the row does it.
-  const { count } = await prisma.demo.updateMany({
-    where: { OR: [{ filledAt: { lt: before } }, { filledAt: null, startedAt: { lt: new Date(Date.now() - STUCK_MS) } }] },
-    data: { filledAt: null, startedAt: new Date() },
-  });
-  if (!count) return false;
+  const mine = await db.Demo.where((d) => or(d.filledAt.lt(before), and(d.filledAt.isNull(), d.startedAt.lt(new Date(Date.now() - STUCK_MS))))).updateAndCount({ filledAt: null, startedAt: new Date() });
+  if (!mine) return false;
   try {
-    const files = await prisma.asset.findMany({ select: { path: true } });
-    await empty(prisma);
+    const files = await db.Asset.select("path").all();
+    await empty(db);
     await removeUnneededFiles(files.map((f) => f.path));
-    await addExamples(prisma, { passwordHash: null });
+    await addExamples(db, { passwordHash: null });
     // Nobody has a password, and the page that asks for one stays closed.
-    await prisma.orgSettings.update({ where: { id: "org" }, data: { passwordLogin: false, passkeyLogin: false, updateCheck: false, pluginCatalog: false, timeAway: true, customerLetter: true } });
-    await prisma.demo.updateMany({ data: { filledAt: new Date() } });
+    await db.OrgSettings.where({ id: "org" }).updateFirst({ passwordLogin: false, passkeyLogin: false, updateCheck: false, pluginCatalog: false, timeAway: true, customerLetter: true });
+    await db.Demo.where({ id: "demo" }).updateFirst({ filledAt: new Date() });
     return true;
   } catch (e) {
-    await prisma.demo.updateMany({ data: { startedAt: new Date(0) } }).catch(() => undefined);
+    await db.Demo.where({ id: "demo" }).updateFirst({ startedAt: new Date(0) }).catch(() => undefined);
     throw e;
   }
 }
 
-async function empty(prisma: PrismaClient): Promise<void> {
-  const tables = await prisma.$queryRaw<{ name: string }[]>`SELECT format('%I', tablename) AS name FROM pg_tables WHERE schemaname = current_schema() AND NOT tablename = ANY(${KEPT})`;
-  await prisma.$transaction([prisma.$executeRaw`SET LOCAL lock_timeout = '20s'`, prisma.$executeRawUnsafe(`TRUNCATE ${tables.map((t) => t.name).join(", ")}`)]);
+async function empty(db: Db): Promise<void> {
+  const tables = await db.rows(sql`SELECT format('%I', tablename) AS name FROM pg_tables WHERE schemaname = current_schema() AND NOT tablename = ANY(${KEPT}::text[])`, { name: "text" });
+  await db.transaction(async (tx) => {
+    await tx.run(sql`SET LOCAL lock_timeout = '20s'`);
+    await tx.run(sql`TRUNCATE ${asIs(tables.map((t) => t.name).join(", "))}`);
+  });
 }

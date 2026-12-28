@@ -2,9 +2,9 @@
 // that was uploaded. `v` is its id, so a new one gets a new address.
 export default defineEventHandler(async (event) => {
   const { v } = getQuery(event);
-  const o = await prisma.orgSettings.findUnique({ where: { id: "org" }, select: { logoId: true, logoDarkId: true, tabIconId: true, signInImageId: true } });
+  const o = await db.OrgSettings.where({ id: "org" }).select("logoId", "logoDarkId", "tabIconId", "signInImageId").first();
   if (typeof v !== "string" || !v || !o || !Object.values(o).includes(v)) notFound("That logo");
-  const asset = await prisma.asset.findUnique({ where: { id: v } });
+  const asset = await db.Asset.first({ id: v });
   if (!asset) notFound("That logo");
   const buf = await readAsset(asset.path).catch(() => notFound("That logo"));
   setResponseHeaders(event, {

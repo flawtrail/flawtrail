@@ -1,4 +1,4 @@
-import { findingFieldsFor } from "@flawtrail/db";
+import { findingFieldsFor, addAll, there } from "@flawtrail/db";
 
 // Metadata of a finding (the narrative is edited live, see utils/collab.ts).
 export default defineEventHandler(async (event) => {
@@ -9,17 +9,17 @@ export default defineEventHandler(async (event) => {
   const f = a.finding;
   const data: Record<string, unknown> = { ...b, ...cvssUpdate(b.cvssVector) };
   delete data.fields;
-  if (b.fields) data.fields = mergeFields((await findingFieldsFor(prisma, a.engagement.engagement)).fields, f.fields, b.fields);
+  if (b.fields) data.fields = mergeFields((await findingFieldsFor(db, a.engagement.engagement)).fields, f.fields, b.fields);
   if (b.systemId) {
     // The one it has may be a system this person can't see.
     if (b.systemId !== f.systemId) await requireSystems(a.user, [b.systemId], a.engagement.engagement.customerId);
-    await prisma.engagementSystem.createMany({ data: [{ engagementId: f.engagementId, systemId: b.systemId }], skipDuplicates: true });
+    await addAll(db, "EngagementSystem", [{ engagementId: f.engagementId, systemId: b.systemId }], { skip: true });
   }
   if (b.assigneeId) {
-    const m = await prisma.engagementMember.findUnique({ where: { engagementId_userId: { engagementId: f.engagementId, userId: b.assigneeId } } });
+    const m = await db.EngagementMember.first({ engagementId: f.engagementId, userId: b.assigneeId });
     if (!m || m.role === "observer") throw createError({ statusCode: 400, statusMessage: "The tester must be on the testing team." });
   }
-  await prisma.finding.update({ where: { id }, data: { ...data, ...(await deadlineAfter(f, b.severity)), lastEditedAt: new Date(), lastEditedById: a.user.id } });
+  there(await db.Finding.where({ id }).updateFirst({ ...data, ...(await deadlineAfter(f, b.severity)), lastEditedAt: new Date(), lastEditedById: a.user.id }));
   const severityChanged = !!b.severity && b.severity !== f.severity;
   await recordActivity(event, {
     actor: a.user,

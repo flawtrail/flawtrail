@@ -8,8 +8,8 @@ export default defineEventHandler(async (event) => {
   if (a.engagement.lock) deny(lockWords(a.engagement.lock)!);
   if (!can(a.user, "comments.write")) deny("Your role can't comment.");
   const b = await readValid(event, body);
-  if (!(await prisma.reportSection.findFirst({ where: { id: b.field, engagementId: id }, select: { id: true } }))) throw createError({ statusCode: 400, statusMessage: "That section doesn't exist." });
-  const t = await prisma.commentThread.create({ data: { engagementId: id, field: b.field, quote: b.quote, visibility: "internal", createdById: a.user.id, comments: { create: { authorId: a.user.id, body: b.body } } }, select: { id: true, comments: { select: { id: true } } } });
+  if (!(await db.ReportSection.where({ id: b.field, engagementId: id }).select("id").first())) throw createError({ statusCode: 400, statusMessage: "That section doesn't exist." });
+  const t = await db.CommentThread.select("id").include("comments", (c) => c.select("id")).create({ engagementId: id, field: b.field, quote: b.quote, visibility: "internal", createdById: a.user.id, comments: (c) => c.create({ authorId: a.user.id, body: b.body }) });
   await recordActivity(event, { actor: a.user, action: "commented", entityType: "engagement", entityId: id, engagementId: id, metadata: { thread: t.id, comment: t.comments[0]!.id, section: b.field } });
   return { id: t.id };
 });

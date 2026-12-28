@@ -151,7 +151,7 @@ postgresql:
   enabled: false
 ```
 
-Flawtrail is tested with PostgreSQL 19. The user has to own the database, and needs no
+Flawtrail needs PostgreSQL 15 or newer, and is tested with 19. The user has to own the database, and needs no
 other rights. Does the address belong to
 PgBouncer in *transaction* mode? Then also put the one of the server itself in the
 Secret, as `DATABASE_DIRECT_URL`.

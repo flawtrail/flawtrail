@@ -51,7 +51,7 @@ packages/
                finding states and transitions, remediation, SLA), scanner parsers
                (@flawtrail/core/imports), report composition, theme tokens, component
                args, permissions, activity vocabulary, custom fields, AI actions
-  db/          Prisma 7 schema, client (adapter-pg), access rules, storage, seed
+  db/          Prisma 8 schema and client, migrations, access rules, storage, seed
   ui/          Design system: Tailwind v4 tokens + Ark UI behaviour + Lucide icons
   editor/      Tiptap schema (server-safe entry), Vue node views, menus,
                collaboration helpers (@flawtrail/editor/collab)
@@ -1046,7 +1046,7 @@ vectors, HTTP evidence.
 - `Dockerfile` builds four images: `web` (the Nuxt output only), `worker` (the
   worker, bundled into one file by `scripts/bundle.mjs`), `plugin-host` (its
   sources and the plugin kit, run by Node itself) and `tools` (the commands for
-  an administrator, bundled the same way, with Prisma for the migrations). The
+  an administrator, bundled the same way). The
   first two and `tools` carry `THIRD-PARTY-LICENSES.txt`. A fifth, `website`, is
   flawtrail.com, which nobody needs to run Flawtrail.
 - They are built on Debian and run on Alpine, without npm. `scripts/scan-images.mjs`
@@ -1058,9 +1058,12 @@ vectors, HTTP evidence.
 - `docker-compose.yml` orders startup through health checks: PostgreSQL →
   `tools` (`db:setup`, then exits) → `web` (`/api/health` checks the database) and
   `chromium` → `worker`.
-- The database follows Prisma migrations, each one transaction. `db:setup`
-  (`packages/db/src/setup`) applies them, one setup at a time. It forgets a step
-  that failed, since nothing of it is left, so the version before can start again.
+- The database follows the migrations in `packages/db/prisma/migrations`: plain SQL,
+  each one transaction together with the row that says it was done, so one that fails
+  leaves nothing. `db:setup` (`packages/db/src/setup/migrate.ts`) applies them, one setup
+  at a time. A restore and the unlocking of an engagement run the same files. Prisma only
+  writes the next one, from the difference between them and the schema. A test checks that
+  the two agree.
 - An empty installation gets its first administrator from `db:setup`, with a
   random password that is printed once. `User.passwordOnce` marks it: a session
   opened with it counts as signed out everywhere except where people choose

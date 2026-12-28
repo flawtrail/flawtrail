@@ -1,7 +1,7 @@
 import type { H3Event } from "h3";
 import { actionResult, REQUEST_STATES, toolInputSchema, toolName, type PluginTool, type RequestState, type ReviewResult, type ToolField, type ToolInput } from "@flawtrail/plugin-kit";
 import { iconSource } from "@flawtrail/plugin-kit/icon";
-import type { Prisma } from "@flawtrail/db";
+import { always, and, type CollectionRowOf, count, everything, json, nothing, or, there, type Where } from "@flawtrail/db";
 import { AgentInputError, agentZodMessage } from "../agent-tools";
 import type { SessionUser } from "../auth";
 import { activePlugin, activePlugins, type ActivePlugin } from "./active";
@@ -38,16 +38,16 @@ export async function askPerson(event: H3Event, agent: SessionUser, { plugin, to
   const findingId = place.finding?.finding.id ?? null;
   const here = { askedById: agent.id, engagementId, findingId, state: "waiting" };
   const same = { ...here, pluginId: plugin.id, tool: tool.id };
-  const earlier = engagementId && !keepEarlier ? await prisma.pluginRequest.findFirst({ where: same, orderBy: { createdAt: "desc" }, select: { id: true } }) : null;
-  const replaced = !!earlier && (await prisma.pluginRequest.updateMany({ where: { id: earlier.id, state: "waiting" }, data: { input: input as Prisma.InputJsonObject, answer: "", who: tool.who } })).count === 1;
+  const earlier = engagementId && !keepEarlier ? await db.PluginRequest.where(same).orderBy((p) => p.createdAt.desc()).select("id").first() : null;
+  const replaced = !!earlier && (await db.PluginRequest.where({ id: earlier.id, state: "waiting" }).updateAndCount({ input: json(input), answer: "", who: tool.who })) === 1;
   let id = earlier?.id ?? "";
   if (!replaced) {
-    if ((await prisma.pluginRequest.count({ where: { askedById: agent.id, state: "waiting" } })) >= WAITING_MAX) throw http(409, `${WAITING_MAX} of your requests are waiting already. Wait until some of them are approved or declined.`);
-    id = (await prisma.pluginRequest.create({ data: { ...same, input: input as Prisma.InputJsonObject, who: tool.who }, select: { id: true } })).id;
+    if ((await count(db.PluginRequest.where({ askedById: agent.id, state: "waiting" }))) >= WAITING_MAX) throw http(409, `${WAITING_MAX} of your requests are waiting already. Wait until some of them are approved or declined.`);
+    id = (await db.PluginRequest.select("id").create({ ...same, input: json(input), who: tool.who })).id;
     await recordActivity(event, { actor: agent, ...aboutTool("asked_plugin", plugin, tool, place, { request: id }) });
   }
   // With any tool: what was asked for before may not be needed any more, or do the same another way.
-  const others = engagementId ? await prisma.pluginRequest.findMany({ where: { ...here, id: { not: id } }, orderBy: { createdAt: "asc" }, select: { id: true, pluginId: true, tool: true, createdAt: true } }) : [];
+  const others = engagementId ? await db.PluginRequest.where(here).where((p) => p.id.neq(id)).orderBy((p) => p.createdAt.asc()).select("id", "pluginId", "tool", "createdAt").all() : [];
   const too = others.length ? `${others.length === 1 ? "Another request" : `${others.length} other requests`} of yours about the same ${findingId ? "finding" : "engagement"} ${others.length === 1 ? "waits" : "wait"} too, under alsoWaiting. ` : "";
   return {
     requestId: id,
@@ -62,16 +62,16 @@ export async function askPerson(event: H3Event, agent: SessionUser, { plugin, to
 
 const STATE = (state: string) => (state === "running" ? "waiting" : state) as RequestState;
 /** What an agent asked for, as far as its token reaches. */
-const requestsBy = (agent: SessionUser): Prisma.PluginRequestWhereInput => ({ askedById: agent.id, OR: [{ engagementId: null }, { engagement: teamScope(agent) }] });
+const requestsBy = (agent: SessionUser): Where<"PluginRequest"> => (p) => and(p.askedById.eq(agent.id), or(p.engagementId.isNull(), p.engagement.some(teamScope(agent))));
 
 /** What an agent asked for, and what came of it. */
 export async function requestsOf(agent: SessionUser, state?: RequestState) {
-  const rows = await prisma.pluginRequest.findMany({
-    where: { ...requestsBy(agent), ...(state && { state: { in: state === "waiting" ? ["waiting", "running"] : [state] } }) },
-    orderBy: { createdAt: "desc" },
-    take: 200,
-    include: { decidedBy: { select: { name: true } } },
-  });
+  const rows = await db.PluginRequest.where(requestsBy(agent))
+    .where((p) => (state ? p.state.in(state === "waiting" ? ["waiting", "running"] : [state]) : everything()))
+    .orderBy((p) => p.createdAt.desc())
+    .limit(200)
+    .include("decidedBy", (u) => u.select("name"))
+    .all();
   return rows.map((r) => ({
     requestId: r.id,
     tool: toolName(r.pluginId, r.tool),
@@ -88,11 +88,11 @@ export async function requestsOf(agent: SessionUser, state?: RequestState) {
 /** The agent takes it back. When somebody says yes in the same moment, only one of the two gets through. */
 export async function cancelRequest(event: H3Event, agent: SessionUser, id: string, reason: string) {
   await wakeStuck();
-  const row = await prisma.pluginRequest.findFirst({ where: { AND: [{ id }, requestsBy(agent)] }, include: { finding: { select: { id: true, number: true, title: true, systemId: true } } } });
+  const row = await db.PluginRequest.where({ id }).where(requestsBy(agent)).include("finding", (f) => f.select("id", "number", "title", "systemId")).first();
   if (!row) notFound("That request");
-  const mine = await prisma.pluginRequest.updateMany({ where: { id, state: "waiting" }, data: { state: "cancelled", answer: reason, decidedAt: new Date() } });
-  if (!mine.count) {
-    const now = await prisma.pluginRequest.findUnique({ where: { id }, include: { decidedBy: { select: { name: true } } } });
+  const mine = await db.PluginRequest.where({ id, state: "waiting" }).updateAndCount({ state: "cancelled", answer: reason, decidedAt: new Date() });
+  if (!mine) {
+    const now = await db.PluginRequest.where({ id }).include("decidedBy", (u) => u.select("name")).first();
     const who = now?.decidedBy?.name ?? "Somebody";
     const why: Record<string, string> = {
       running: "Somebody approved this, and it is being done right now. list_my_requests tells you the result.",
@@ -112,30 +112,32 @@ export async function cancelRequest(event: H3Event, agent: SessionUser, id: stri
 // ── People decide ──
 
 /** Prisma filter: the requests this person can decide about. `mayAct` in place.ts says the same for one. */
-export function requestScope(user: SessionUser): Prisma.PluginRequestWhereInput {
-  return {
-    plugin: { enabled: true },
-    OR: [
-      { who: "edit", engagement: { AND: [editScope(user), { pluginsExcluded: false }] } },
-      { who: "remediate", engagement: { pluginsExcluded: false }, finding: remediateScope(user) },
-      // About nothing in particular: the owner of the agent or of the key.
-      ...(can(user, "findings.write") ? [{ engagementId: null, ...(can(user, "agents.manage") ? {} : { OR: [{ askedById: user.id }, { askedBy: { ownerId: user.id } }] }) }] : []),
-    ],
-  };
+export function requestScope(user: SessionUser): Where<"PluginRequest"> {
+  return (p) =>
+    and(
+      p.plugin.some({ enabled: true }),
+      or(
+        and(p.who.eq("edit"), p.engagement.some((e) => and(editScope(user)(e), e.pluginsExcluded.eq(false)))),
+        and(p.who.eq("remediate"), p.engagement.some({ pluginsExcluded: false }), p.finding.some(remediateScope(user))),
+        // About nothing in particular: the owner of the agent or of the key.
+        can(user, "findings.write") ? and(p.engagementId.isNull(), can(user, "agents.manage") ? everything() : or(p.askedById.eq(user.id), p.askedBy.some({ ownerId: user.id }))) : nothing(),
+      ),
+    );
 }
 
 /** One that was cut off may have arrived all the same, so somebody has to look. */
 const wakeStuck = () =>
-  prisma.pluginRequest.updateMany({ where: { state: "running", updatedAt: { lt: new Date(Date.now() - STUCK_MS) } }, data: { state: "waiting", answer: "Flawtrail was interrupted while doing this. Check whether it went through before you try again." } });
+  db.PluginRequest.where((p) => and(p.state.eq("running"), p.updatedAt.lt(new Date(Date.now() - STUCK_MS)))).updateAndCount({ state: "waiting", answer: "Flawtrail was interrupted while doing this. Check whether it went through before you try again." });
 
-export const countRequests = (user: SessionUser): Promise<number> => prisma.pluginRequest.count({ where: { AND: [requestScope(user), { state: "waiting" }] } });
+export const countRequests = (user: SessionUser): Promise<number> => count(db.PluginRequest.where(requestScope(user)).where({ state: "waiting" }));
 
-const about = {
-  askedBy: { select: { name: true } },
-  decidedBy: { select: { name: true } },
-  engagement: { select: { id: true, code: true, title: true } },
-  finding: { select: { id: true, number: true, title: true, severity: true, releasedAt: true } },
-} satisfies Prisma.PluginRequestInclude;
+const about = db.PluginRequest.fragment((p) =>
+  p
+    .include("askedBy", (u) => always(u.select("name")))
+    .include("decidedBy", (u) => u.select("name"))
+    .include("engagement", (e) => e.select("id", "code", "title"))
+    .include("finding", (f) => f.select("id", "title")),
+);
 
 /** For a few lines in a list: without the marks of headings and code, and without empty lines. */
 const gist = (markdown: string) => markdown.replace(/^(?:#{1,6} +|`{3,}\w*$)/gm, "").replace(/\n\s*\n/g, "\n").trim();
@@ -145,12 +147,12 @@ export async function listRequests(user: SessionUser, o: { finding?: string; eng
   const plugins = new Map((await activePlugins()).map((p) => [p.id, p]));
   if (!plugins.size) return [];
   await wakeStuck();
-  const rows = await prisma.pluginRequest.findMany({
-    where: { AND: [requestScope(user), { pluginId: { in: [...plugins.keys()] }, findingId: o.finding, engagementId: o.engagement, state: o.decided ? { in: OVER } : "waiting" }] },
-    orderBy: o.decided ? { decidedAt: "desc" } : { createdAt: "asc" },
-    take: o.take ?? (o.decided ? DECIDED_SHOWN : 200),
-    include: about,
-  });
+  const rows = await db.PluginRequest.with(about)
+    .where(requestScope(user))
+    .where((p) => and(p.pluginId.in([...plugins.keys()]), o.finding ? p.findingId.eq(o.finding) : everything(), o.engagement ? p.engagementId.eq(o.engagement) : everything(), o.decided ? p.state.in(OVER) : p.state.eq("waiting")))
+    .orderBy((p) => (o.decided ? p.decidedAt.desc() : p.createdAt.asc()))
+    .limit(o.take ?? (o.decided ? DECIDED_SHOWN : 200))
+    .all();
   return rows.flatMap((r) => {
     const plugin = plugins.get(r.pluginId)!;
     const tool = plugin.package.manifest.tools.find((t) => t.id === r.tool);
@@ -223,10 +225,10 @@ async function toRead(event: H3Event, user: SessionUser, plugin: ActivePlugin, t
 /** The files a plugin names, as far as it and whoever reads this may see them, in its order. One that somebody removed meanwhile is left out. */
 async function filesToAdd(plugin: ActivePlugin, { finding }: Place, ids: string[]): Promise<ToRead["files"]> {
   if (!ids.length || !finding || !plugin.package.manifest.permissions.includes("read:evidence")) return [];
-  const rows = await prisma.evidence.findMany({
-    where: { id: { in: ids }, findingId: finding.finding.id, assetId: { not: null }, ...(!finding.canSeeInternal && { internal: false }) },
-    select: { id: true, kind: true, caption: true, assetId: true, asset: { select: { originalName: true, width: true, height: true } } },
-  });
+  const rows = await db.Evidence.where((e) => and(e.id.in(ids), e.findingId.eq(finding.finding.id), e.assetId.isNotNull(), finding.canSeeInternal ? everything() : e.internal.eq(false)))
+    .select("id", "kind", "caption", "assetId")
+    .include("asset", (a) => a.select("originalName", "width", "height"))
+    .all();
   return rows.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)).map((r) => ({ id: r.id, assetId: r.assetId!, kind: r.kind, name: r.caption || r.asset!.originalName || "Without a name", width: r.asset!.width, height: r.asset!.height }));
 }
 
@@ -244,9 +246,9 @@ function changed(tool: PluginTool, before: ToolInput, given: Record<string, unkn
   throw createError({ statusCode: 400, statusMessage: field ? `${field.label}: ${why}` : agentZodMessage(r.error), data: { field: field?.key } });
 }
 
-const names = { askedBy: { select: { name: true } }, decidedBy: { select: { name: true } } } satisfies Prisma.PluginRequestInclude;
+const names = db.PluginRequest.fragment((p) => p.include("askedBy", (u) => always(u.select("name"))).include("decidedBy", (u) => u.select("name")));
 /** Why nobody can decide about it now, or null when they can. `over`: they never will, so the window has nothing left to do. */
-function notWaiting({ state, answer, askedBy, decidedBy }: Prisma.PluginRequestGetPayload<{ include: typeof names }>) {
+function notWaiting({ state, answer, askedBy, decidedBy }: CollectionRowOf<ReturnType<typeof names>>) {
   if (state === "waiting") return null;
   if (state === "running") return http(409, "Somebody else is handling this request right now.");
   const what = state === "cancelled" ? `${askedBy.name} withdrew this request.${answer && ` Reason: ${answer}`}` : `${decidedBy?.name ?? "Somebody"} already ${state === "done" ? "approved" : "declined"} this request.`;
@@ -254,13 +256,13 @@ function notWaiting({ state, answer, askedBy, decidedBy }: Prisma.PluginRequestG
 }
 /** For whoever read it while it still waited, and was too late. */
 async function tooLate(id: string, otherwise: string) {
-  const row = await prisma.pluginRequest.findUnique({ where: { id }, include: names });
+  const row = await db.PluginRequest.where({ id }).with(names).first();
   return (row && notWaiting(row)) ?? http(409, otherwise);
 }
 
 async function openRequest(user: SessionUser, id: string) {
   await wakeStuck();
-  const row = await prisma.pluginRequest.findFirst({ where: { AND: [{ id }, requestScope(user)] }, include: names });
+  const row = await db.PluginRequest.where({ id }).where(requestScope(user)).with(names).first();
   const plugin = row && (await activePlugin(row.pluginId));
   const tool = plugin?.package.manifest.tools.find((t) => t.id === row!.tool && t.level === "ask");
   if (!row || !plugin || !tool) notFound("That request");
@@ -288,16 +290,16 @@ export async function approveRequest(event: H3Event, user: SessionUser, id: stri
   const { row, plugin, tool, input: before, place } = await openRequest(user, id);
   const input = changed(tool, before, given);
   // Only one person gets through, and only with the text they were shown.
-  const mine = await prisma.pluginRequest.updateMany({ where: { id, state: "waiting", updatedAt: new Date(version) }, data: { state: "running", input: input as Prisma.InputJsonObject, answer: "" } });
-  if (!mine.count) throw await tooLate(id, "The agent changed this request while you were reading it. Close it and open it again.");
+  const mine = await db.PluginRequest.where({ id, state: "waiting", updatedAt: new Date(version) }).updateAndCount({ state: "running", input: json(input), answer: "" });
+  if (!mine) throw await tooLate(id, "The agent changed this request while you were reading it. Close it and open it again.");
   let done: ReturnType<typeof outcome>;
   try {
     done = outcome(await runPlugin(plugin, { kind: "tool", name: tool.id, input, person: user, event, level: "ask" }));
   } catch (e) {
-    await prisma.pluginRequest.updateMany({ where: { id, state: "running" }, data: { state: "waiting", answer: e instanceof PluginError ? e.message.slice(0, 1000) : "Something went wrong. See the server log for details." } });
+    await db.PluginRequest.where({ id, state: "running" }).updateAndCount({ state: "waiting", answer: e instanceof PluginError ? e.message.slice(0, 1000) : "Something went wrong. See the server log for details." });
     return pluginHttpError(plugin, e);
   }
-  await prisma.pluginRequest.update({ where: { id }, data: { state: "done", answer: done.message, decidedById: user.id, decidedAt: new Date() } });
+  there(await db.PluginRequest.where({ id }).updateFirst({ state: "done", answer: done.message, decidedById: user.id, decidedAt: new Date() }));
   await recordActivity(event, { actor: user, ...aboutTool("used_plugin", plugin, tool, place, { askedBy: row.askedBy.name, request: id }) });
   return done;
 }
@@ -305,8 +307,8 @@ export async function approveRequest(event: H3Event, user: SessionUser, id: stri
 /** A no. The agent reads the note. */
 export async function refuseRequest(event: H3Event, user: SessionUser, id: string, note: string) {
   const { row, plugin, tool, place } = await openRequest(user, id);
-  const mine = await prisma.pluginRequest.updateMany({ where: { id, state: "waiting" }, data: { state: "refused", answer: note, decidedById: user.id, decidedAt: new Date() } });
-  if (!mine.count) throw await tooLate(id, "Somebody else has just approved or declined this.");
+  const mine = await db.PluginRequest.where({ id, state: "waiting" }).updateAndCount({ state: "refused", answer: note, decidedById: user.id, decidedAt: new Date() });
+  if (!mine) throw await tooLate(id, "Somebody else has just approved or declined this.");
   await recordActivity(event, { actor: user, ...aboutTool("refused_plugin", plugin, tool, place, { askedBy: row.askedBy.name, request: id }) });
 }
 

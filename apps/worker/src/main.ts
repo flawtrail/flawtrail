@@ -2,7 +2,36 @@ import { hostname } from "node:os";
 import { randomUUID } from "node:crypto";
 import { CHECK_EVERY_MS, reportText } from "@flawtrail/core";
 import { loadTexts } from "@flawtrail/i18n/files";
-import { asking, backupPlan, countTodos, getPrisma, latestBackups, pruneChecks, queueDeadlines, queueEmailJobs, queueLightCopies, queuePluginEvents, queuePluginSchedules, queueWebhooks, printSubject, recordCheck, s3Settings, demoOn, demoResetAt, signToken, tidyEmails, tidyPlugins, tidyWordFiles, storeAsset, tidyAway, type Job } from "@flawtrail/db";
+import {
+  and,
+  asking,
+  backupPlan,
+  closeDb,
+  countTodos,
+  db,
+  demoOn,
+  demoResetAt,
+  json,
+  latestBackups,
+  printSubject,
+  pruneChecks,
+  queueDeadlines,
+  queueEmailJobs,
+  queueLightCopies,
+  queuePluginEvents,
+  queuePluginSchedules,
+  queueWebhooks,
+  recordCheck,
+  s3Settings,
+  signToken,
+  sql,
+  storeAsset,
+  tidyAway,
+  tidyEmails,
+  tidyPlugins,
+  tidyWordFiles,
+  type Row,
+} from "@flawtrail/db";
 import { startOverWhenDue } from "@flawtrail/db/demo";
 import { lookAfterCleanUps, lookAfterLocks } from "@flawtrail/db/lock";
 import { startTelemetry, stopTelemetry, telemetryWanted, timed, watch } from "@flawtrail/telemetry";
@@ -34,9 +63,8 @@ const STALE_MS = 75_000;
 const ORIGIN = (process.env.RENDER_ORIGIN || "http://localhost:3000").replace(/\/+$/, "");
 
 loadTexts();
-const prisma = getPrisma();
 let stopping = false;
-const running = new Set<Job>();
+const running = new Set<Row<"Job">>();
 
 interface ReportPayload {
   engagementId: string;
@@ -50,9 +78,9 @@ interface ReportPayload {
   letter?: boolean;
 }
 
-async function runReport(job: Job, kind: "pdf" | "docx") {
+async function runReport(job: Row<"Job">, kind: "pdf" | "docx") {
   const p = job.payload as unknown as ReportPayload;
-  const e = await prisma.engagement.findUnique({ where: { id: p.engagementId }, select: { id: true, code: true, title: true, language: true } });
+  const e = await db.Engagement.where({ id: p.engagementId }).select("id", "code", "title", "language").first();
   if (!e) throw new Error("The engagement no longer exists.");
   const token = signToken(printSubject(e.id, p), 10 * 60_000);
   const q = new URLSearchParams({ pt: token });
@@ -64,21 +92,21 @@ async function runReport(job: Job, kind: "pdf" | "docx") {
   const name = `${[e.code, e.title].filter(Boolean).join(" ").replace(/[\\/:*?"<>|]+/g, "-").slice(0, 120) || "report"}${p.letter ? ` ${reportText(e.language, "letter.fileName")}` : p.version ? ` v${p.version}` : ""}.${kind}`;
   const asset = await storeAsset(file, { kind, originalName: name, userId: job.createdById, engagementId: e.id });
   if (p.attach && p.version) {
-    await prisma.reportVersion.updateMany({ where: { engagementId: e.id, number: p.version }, data: { pdfAssetId: asset.id } });
+    await db.ReportVersion.where({ engagementId: e.id, number: p.version }).updateAndCount({ pdfAssetId: asset.id });
   }
   log.info(`${kind} rendered`, { job: job.id, engagement: e.id, version: p.version ?? null, letter: !!p.letter, ...made, bytes: file.length, ms: Date.now() - t0 });
   return { assetId: asset.id, ...made, bytes: file.length };
 }
 
-type Handler = (job: Job) => Promise<object>;
+type Handler = (job: Row<"Job">) => Promise<object>;
 
 // Each lane works through its own job types, one at a time: a slow job in one
 // never holds up the other. Webhooks and email get several, so one receiver that
 // hangs doesn't keep the others waiting.
-const webhooks: Record<string, Handler> = { webhook: (job) => deliverWebhook(prisma, job) };
+const webhooks: Record<string, Handler> = { webhook: (job) => deliverWebhook(db, job) };
 const plugins: Record<string, Handler> = { plugin: (job) => startPlugin(ORIGIN, job) };
-const email: Record<string, Handler> = { email: (job) => sendEmails(prisma, job) };
-const LANES: Record<string, Handler>[] = [{ pdf: (job) => runReport(job, "pdf") }, { docx: (job) => runReport(job, "docx") }, { backup: (job) => runBackup(prisma, job) }, { lock: (job) => runLock(prisma, job, { version: web.version }), unlock: (job) => runUnlock(prisma, job) }, { pictures: () => makeLightCopies(prisma) }, webhooks, webhooks, webhooks, plugins, plugins, email, email];
+const email: Record<string, Handler> = { email: (job) => sendEmails(db, job) };
+const LANES: Record<string, Handler>[] = [{ pdf: (job) => runReport(job, "pdf") }, { docx: (job) => runReport(job, "docx") }, { backup: (job) => runBackup(db, job) }, { lock: (job) => runLock(db, job, { version: web.version }), unlock: (job) => runUnlock(db, job) }, { pictures: () => makeLightCopies(db) }, webhooks, webhooks, webhooks, plugins, plugins, email, email];
 
 // Job types that wait longer between attempts than the queue's own seconds.
 const PAUSES: Record<string, Pause> = { webhook: webhookPause, plugin: pluginPause, email: emailPause, backup: backupPause, lock: lockPause, unlock: lockPause };
@@ -87,14 +115,12 @@ const PAUSES: Record<string, Pause> = { webhook: webhookPause, plugin: pluginPau
 // sees it in their list. Safe to run from several workers at once.
 async function expireRiskAcceptances() {
   const now = new Date();
-  const due = await prisma.finding.findMany({ where: { status: "risk_accepted", riskUntil: { lt: now } }, select: { id: true, number: true, title: true, engagementId: true, systemId: true, riskUntil: true } });
+  const due = await db.Finding.where((f) => and(f.status.eq("risk_accepted"), f.riskUntil.lt(now))).select("id", "number", "title", "engagementId", "systemId", "riskUntil").all();
   for (const f of due) {
-    const n = await prisma.finding.updateMany({ where: { id: f.id, status: "risk_accepted" }, data: { status: "open", statusChangedAt: now, riskAcceptedById: null } });
-    if (!n.count) continue;
-    const event = await prisma.activityEvent.create({
-      data: { actorId: null, action: "risk_acceptance_expired", entityType: "finding", entityId: f.id, engagementId: f.engagementId, findingId: f.id, systemId: f.systemId, metadata: { number: f.number, title: f.title, until: f.riskUntil?.toISOString() } },
-    });
-    await Promise.all([queueWebhooks(prisma, event), queuePluginEvents(prisma, event)]);
+    const ended = await db.Finding.where({ id: f.id, status: "risk_accepted" }).updateAndCount({ status: "open", statusChangedAt: now, riskAcceptedById: null });
+    if (!ended) continue;
+    const event = await db.ActivityEvent.create({ actorId: null, action: "risk_acceptance_expired", entityType: "finding", entityId: f.id, engagementId: f.engagementId, findingId: f.id, systemId: f.systemId, metadata: json({ number: f.number, title: f.title, until: f.riskUntil?.toISOString() }) });
+    await Promise.all([queueWebhooks(db, event), queuePluginEvents(db, event)]);
   }
   if (due.length) log.info("risk acceptances expired", { count: due.length });
 }
@@ -111,9 +137,9 @@ async function insist<T>(save: () => Promise<T>): Promise<T> {
   }
 }
 
-async function work(job: Job, handler: Handler) {
+async function work(job: Row<"Job">, handler: Handler) {
   running.add(job);
-  const beat = setInterval(() => void heartbeat(prisma, job, WORKER_ID).catch(() => undefined), HEARTBEAT_MS);
+  const beat = setInterval(() => void heartbeat(db, job, WORKER_ID).catch(() => undefined), HEARTBEAT_MS);
   try {
     const result = await timed("app.job.duration", `job ${job.type}`, { "job.type": job.type }, (span) => {
       span.setAttribute("job.id", job.id);
@@ -122,8 +148,8 @@ async function work(job: Job, handler: Handler) {
       (value) => ({ value }),
       (e: unknown) => ({ message: (e as Error)?.message ?? String(e) }),
     );
-    if ("value" in result) return await insist(() => completeJob(prisma, job, result.value));
-    const retry = await insist(() => failJob(prisma, job, result.message, PAUSES[job.type]));
+    if ("value" in result) return await insist(() => completeJob(db, job, result.value));
+    const retry = await insist(() => failJob(db, job, result.message, PAUSES[job.type]));
     log.error("job failed", { job: job.id, type: job.type, attempt: job.attempts, retry, error: result.message });
   } finally {
     clearInterval(beat);
@@ -137,7 +163,7 @@ async function lane(handlers: Record<string, Handler>) {
   const types = Object.keys(handlers);
   while (!stopping) {
     try {
-      const job = await claimJob(prisma, WORKER_ID, types);
+      const job = await claimJob(db, WORKER_ID, types);
       if (job) {
         await work(job, handlers[job.type]!);
         continue;
@@ -154,11 +180,14 @@ function watchQueue() {
   const types = [...new Set(LANES.flatMap((lane) => Object.keys(lane)))];
   watch(["app.queue.waiting", "app.queue.oldest", "app.backup.age"], async () => {
     const [waiting, { good }, backups] = await Promise.all([
-      prisma.$queryRaw<{ type: string; count: number; seconds: number }[]>`
+      db.rows(
+        sql`
         SELECT type, count(*)::int AS count, extract(epoch FROM now() AT TIME ZONE 'UTC' - min("runAfter"))::float AS seconds
         FROM "Job" WHERE status = 'queued' AND "runAfter" <= now() AT TIME ZONE 'UTC' GROUP BY type`,
-      latestBackups(prisma),
-      backupPlan(prisma),
+        { type: "text", count: "int", seconds: "float" },
+      ),
+      latestBackups(db),
+      backupPlan(db),
     ]);
     return {
       "app.queue.waiting": types.map((type) => ({ value: waiting.find((w) => w.type === type)?.count ?? 0, of: { "job.type": type } })),
@@ -180,43 +209,43 @@ async function start() {
   let lastSweep = 0;
   let lastCheck = 0;
   let lastSchedule = 0;
-  await reclaimStaleJobs(prisma, STALE_MS).catch(() => undefined);
+  await reclaimStaleJobs(db, STALE_MS).catch(() => undefined);
   for (const handlers of LANES) void lane(handlers);
   while (!stopping) {
     try {
       if (Date.now() - lastReclaim > 30_000) {
-        await reclaimStaleJobs(prisma, STALE_MS);
+        await reclaimStaleJobs(db, STALE_MS);
         lastReclaim = Date.now();
       }
       if (Date.now() - lastSweep > 5 * 60_000) {
         lastSweep = Date.now();
         await expireRiskAcceptances();
-        await queueDeadlines(prisma);
-        await asking.queueTestReminders(prisma);
-        await tidyWebhooks(prisma);
-        await tidyEmails(prisma);
-        await tidyPlugins(prisma);
-        await tidyAway(prisma);
+        await queueDeadlines(db);
+        await asking.queueTestReminders(db);
+        await tidyWebhooks(db);
+        await tidyEmails(db);
+        await tidyPlugins(db);
+        await tidyAway(db);
         await tidyWordFiles();
-        await pruneChecks(prisma);
+        await pruneChecks(db);
         // In a demo everything is made up and starts over anyway.
-        if (!demoOn()) for (const event of await lookAfterCleanUps()) await tell(prisma, event);
+        if (!demoOn()) for (const event of await lookAfterCleanUps()) await tell(db, event);
       }
       if (Date.now() - lastSchedule > 15_000) {
         lastSchedule = Date.now();
-        await queuePluginSchedules(prisma);
-        await queueEmailJobs(prisma);
-        await queueLightCopies(prisma);
-        await countTodos(prisma);
+        await queuePluginSchedules(db);
+        await queueEmailJobs(db);
+        await queueLightCopies(db);
+        await countTodos(db);
       }
       if (Date.now() - lastCheck > CHECK_EVERY_MS) {
         lastCheck = Date.now();
-        await recordCheck(prisma, "worker", async () => undefined);
-        await recordCheck(prisma, "browser", checkBrowser);
-        await checkEmail(prisma);
-        await lookAfterBackups(prisma);
+        await recordCheck(db, "worker", async () => undefined);
+        await recordCheck(db, "browser", checkBrowser);
+        await checkEmail(db);
+        await lookAfterBackups(db);
         await lookAfterLocks();
-        if (demoOn() && (await startOverWhenDue(prisma))) log.info("the demo has started over");
+        if (demoOn() && (await startOverWhenDue(db))) log.info("the demo has started over");
       }
     } catch (e) {
       log.error("upkeep error", { error: (e as Error).message });
@@ -232,10 +261,11 @@ async function shutdown(signal: string) {
   const deadline = Date.now() + 20_000;
   while (running.size && Date.now() < deadline) await new Promise((r) => setTimeout(r, 200));
   // Still rendering: hand the job back without spending one of its attempts.
-  for (const left of running) await releaseJob(prisma, left, WORKER_ID).catch(() => undefined);
+  for (const left of running) await releaseJob(db, left, WORKER_ID).catch(() => undefined);
   await closeBrowser();
   await stopTelemetry();
-  await prisma.$disconnect();
+  // That waits for what is still in a transaction, and those jobs belong to another worker now. Without the connection PostgreSQL undoes it.
+  if (!running.size) await closeDb();
   process.exit(0);
 }
 process.on("SIGINT", () => void shutdown("SIGINT"));

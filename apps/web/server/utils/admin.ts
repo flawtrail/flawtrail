@@ -1,11 +1,13 @@
 import { isPermission } from "@flawtrail/core";
 import { SOURCE, text } from "@flawtrail/i18n";
 import type { SessionUser } from "./auth";
+import { always, and, count, allOf } from "@flawtrail/db";
 
 export const PASSWORD_MIN = 10;
 
+/** There is one row of them, made by whoever asks first. Nearly every request reads it, and an upsert writes also when nothing changes: it would wait for whoever is saving them. */
 export async function orgSettings() {
-  return prisma.orgSettings.upsert({ where: { id: "org" }, update: {}, create: { id: "org" } });
+  return (await db.OrgSettings.first({ id: "org" })) ?? db.OrgSettings.upsert({ create: { id: "org" }, update: {}, conflictOn: ["id"] });
 }
 
 /**
@@ -18,25 +20,21 @@ export function assertWithinReach(actor: SessionUser, permissions: readonly stri
   if (permissions.some((p) => isPermission(p) && !can(actor, p))) throw createError({ statusCode: 403, statusMessage: refusal });
 }
 
-/**
- * How many engagements an account is on that somebody doesn't see all of. Counted
- * twice, here and below: whoever sees everything has an empty filter, and Prisma
- * leaves out a NOT around one.
- */
+/** How many engagements an account is on that somebody doesn't see all of: all of them, without those they do. The same goes for what is below. */
 async function engagementsBeyond(user: SessionUser, userId: string): Promise<number> {
-  const [on, open] = await Promise.all([prisma.engagementMember.count({ where: { userId } }), prisma.engagementMember.count({ where: { userId, engagement: fullScope(user) } })]);
+  const [on, open] = await Promise.all([count(db.EngagementMember.where({ userId })), count(db.EngagementMember.where((e) => and(e.userId.eq(userId), e.engagement.some(fullScope(user)))))]);
   return on - open;
 }
 
 /** Whether an account gets at something that this person can't see: by its teams, its systems or what it was asked to fix. */
 async function seesMore(user: SessionUser, userId: string): Promise<boolean> {
-  const fixes = { AND: [givenTo(userId), { releasedAt: { not: null } }] };
+  const fixes = allOf(givenTo(userId), (f) => f.releasedAt.isNotNull());
   const [beyond, systems, seenSystems, toFix, seenToFix] = await Promise.all([
     engagementsBeyond(user, userId),
-    prisma.system.count({ where: lookedAfterBy(userId) }),
-    prisma.system.count({ where: { AND: [lookedAfterBy(userId), systemScope(user)] } }),
-    prisma.finding.count({ where: fixes }),
-    prisma.finding.count({ where: { AND: [fixes, await findingScope(user)] } }),
+    count(db.System.where(lookedAfterBy(userId))),
+    count(db.System.where(lookedAfterBy(userId)).where(systemScope(user))),
+    count(db.Finding.where(fixes)),
+    count(db.Finding.where(fixes).where(await findingScope(user))),
   ]);
   return beyond > 0 || seenSystems < systems || seenToFix < toFix;
 }
@@ -44,7 +42,7 @@ async function seesMore(user: SessionUser, userId: string): Promise<boolean> {
 /** The same for an account: whoever can change how somebody signs in can become them. */
 export async function assertPersonWithinReach(actor: SessionUser, userId: string) {
   if (userId === actor.id || can(actor, "settings.manage")) return;
-  const target = await prisma.user.findUnique({ where: { id: userId }, select: { role: { select: { permissions: true } } } });
+  const target = await db.User.where({ id: userId }).select("id").include("role", (r) => always(r.select("permissions"))).first();
   if (!target) return;
   assertWithinReach(actor, target.role.permissions, "They have more permissions than you, so only an administrator can change this.");
   if (await seesMore(actor, userId)) deny("They work on something you don't have access to, so only an administrator can change this.");
@@ -52,9 +50,9 @@ export async function assertPersonWithinReach(actor: SessionUser, userId: string
 
 /** Refuse a change that would leave nobody able to manage users. */
 export async function assertAdminRemains(change: { userId?: string; active?: boolean; roleId?: string; rolePermissions?: { roleId: string; permissions: string[] } }) {
-  const roles = await prisma.role.findMany({ select: { id: true, permissions: true } });
+  const roles = await db.Role.select("id", "permissions").all();
   const perms = new Map(roles.map((r) => [r.id, change.rolePermissions?.roleId === r.id ? change.rolePermissions.permissions : r.permissions]));
-  const users = await prisma.user.findMany({ where: { isActive: true, customerId: null, someCustomers: false }, select: { id: true, roleId: true } });
+  const users = await db.User.where({ isActive: true, customerId: null, someCustomers: false }).select("id", "roleId").all();
   const admins = users.filter((u) => {
     if (u.id === change.userId && change.active === false) return false;
     const roleId = u.id === change.userId && change.roleId ? change.roleId : u.roleId;

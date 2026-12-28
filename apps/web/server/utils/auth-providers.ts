@@ -1,5 +1,5 @@
 import { safePath } from "@flawtrail/core";
-import type { Prisma } from "@flawtrail/db";
+import { type Db, there, json } from "@flawtrail/db";
 import type { H3Event } from "h3";
 import type { SeenGroup } from "./groups";
 
@@ -31,8 +31,8 @@ export interface ResolvedProvider {
   fromEnv: boolean;
 }
 
-export async function loadAuthProviders(db: Prisma.TransactionClient = prisma): Promise<ResolvedProvider[]> {
-  const rows = await db.authProvider.findMany();
+export async function loadAuthProviders(tx: Db = db): Promise<ResolvedProvider[]> {
+  const rows = await tx.AuthProvider.all();
   const cfg = useRuntimeConfig();
   const out: ResolvedProvider[] = [];
   for (const id of ["microsoft", "oidc"] as const) {
@@ -112,11 +112,11 @@ export async function completeExternalSignIn(event: H3Event, p: ResolvedProvider
   const email = remote.email?.toLowerCase() ?? null;
   // Microsoft's are unique in all of Microsoft.
   const key = identityKey(p, remote.sub);
-  const identity = await prisma.oAuthIdentity.findUnique({ where: { provider_issuer_subject: key }, include: { user: true } });
+  const identity = await db.OAuthIdentity.where(key).include("user").first();
   let user = identity?.user ?? null;
 
   if (!user && email && remote.emailVerified) {
-    const byEmail = await prisma.user.findUnique({ where: { email }, include: { identities: true } });
+    const byEmail = await db.User.where({ email }).include("identities").first();
     if (byEmail) {
       if (byEmail.identities.some((i) => i.provider === key.provider && i.issuer === key.issuer)) {
         throw sayError(403, "signIn.linkedElsewhere");
@@ -131,18 +131,14 @@ export async function completeExternalSignIn(event: H3Event, p: ResolvedProvider
     if (!p.autoProvision || !email || !remote.emailVerified || !domainOk) {
       throw sayError(403, "signIn.noAccount");
     }
-    const role = (await prisma.role.findUnique({ where: { key: p.defaultRoleKey } })) ?? (await prisma.role.findUniqueOrThrow({ where: { key: "viewer" } }));
-    user = await prisma.user.create({ data: { email, name: remote.name || email.split("@")[0]!, roleId: role.id } });
+    const role = (await db.Role.first({ key: p.defaultRoleKey })) ?? (there(await db.Role.first({ key: "viewer" })));
+    user = await db.User.create({ email, name: remote.name || email.split("@")[0]!, roleId: role.id });
     await recordActivity(event, { actor: null, action: "created_user", entityType: "user", entityId: user.id, metadata: { via: p.id } });
   }
   if (!user.isActive) throw sayError(403, "signIn.deactivated");
 
-  const seen = remote.groups ? { groups: remote.groups as object[], groupsAt: new Date() } : {};
-  await prisma.oAuthIdentity.upsert({
-    where: { provider_issuer_subject: key },
-    create: { ...key, email, userId: user.id, ...seen },
-    update: { lastUsedAt: new Date(), email, ...seen },
-  });
+  const seen = remote.groups ? { groups: json(remote.groups), groupsAt: new Date() } : {};
+  await db.OAuthIdentity.upsert({ create: { ...key, email, userId: user.id, ...seen }, update: { lastUsedAt: new Date(), email, ...seen }, conflictOn: ["provider", "issuer", "subject"] });
   if (remote.groups) await syncGroups(event, p, user.id, remote.groups);
   await startUserSession(event, user.id, `sso:${p.id}`);
   await recordActivity(event, { actor: user.id, action: "signed_in", entityType: "user", entityId: user.id, metadata: { method: p.id } });

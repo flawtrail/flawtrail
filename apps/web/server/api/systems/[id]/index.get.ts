@@ -1,28 +1,26 @@
 import { findingRef, bySeverity, isAway } from "@flawtrail/core";
+import { and, count } from "@flawtrail/db";
 
 // A system: owners, its engagements and its open findings. Owners and
 // management see released findings; work in progress stays with the team.
 export default defineEventHandler(async (event) => {
   const id = param(event);
   const user = await requireUser(event);
-  const s = await prisma.system.findFirst({
-    where: { AND: [{ id }, systemScope(user)] },
-    include: { customer: customerSelect, ...ownersSelect },
-  });
+  const s = await db.System.where({ id }).where(systemScope(user)).with(ownersSelect).include("customer", (c) => c.with(customerSelect)).first();
   if (!s) notFound("That system");
   const org = await orgSettings();
   const [engagements, findings, risk, canAddTechnical, role, rhythm, asks] = await Promise.all([
-    prisma.engagement.findMany({
-      where: { AND: [{ systems: { some: { systemId: id } } }, await engagementScope(user)] },
-      orderBy: [{ startDate: { sort: "desc", nulls: "first" } }],
-      select: { id: true, code: true, title: true, type: true, status: true, lock: true, startDate: true, endDate: true, deliveredAt: true },
-    }),
-    prisma.finding.findMany({ where: { AND: [{ systemId: id, releasedAt: { not: null } }, await findingScope(user)] }, select: findingListSelect, take: 1000 }),
+    db.Engagement.where((e) => e.systems.some({ systemId: id }))
+      .where(await engagementScope(user))
+      .orderBy((e) => e.startDate.desc({ nulls: "first" }))
+      .select("id", "code", "title", "type", "status", "lock", "startDate", "endDate", "deliveredAt")
+      .all(),
+    db.Finding.where((f) => and(f.systemId.eq(id), f.releasedAt.isNotNull())).where(await findingScope(user)).limit(1000).with(findingListSelect).all().then(withNames),
     systemRisk(user, [id]),
     mayAddTechnical(user, id),
     ownerRoleOn(user, id),
     rhythmFor(user, [s]),
-    prisma.system.count({ where: { AND: [{ id }, askScope(user, org)] } }),
+    count(db.System.where({ id }).where(askScope(user, org))),
   ]);
   findings.sort((a, b) => bySeverity(a, b) || (a.dueAt?.getTime() ?? Infinity) - (b.dueAt?.getTime() ?? Infinity));
   const iso = (d: Date | null) => (d ? d.toISOString() : null);

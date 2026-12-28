@@ -1,7 +1,7 @@
 // `pnpm db:setup`: gets the database ready for this version of Flawtrail. Run it
 // once on a new installation and again after every update. It adds what is
 // missing and never changes what people have made.
-import { getPrisma } from "../client";
+import { db } from "../client";
 import { commandLine } from "../command";
 import { endDemo, setUpDemo } from "../demo";
 import { demoOn } from "../demo/state";
@@ -13,17 +13,16 @@ import { boxed } from "./password";
 import { markShippedThemes } from "./themes";
 
 loadEnv();
-const prisma = getPrisma();
 
-await run(prisma, async () => {
+await run(async () => {
   await migrate();
-  if (demoOn()) return setUpDemo(prisma);
+  if (demoOn()) return setUpDemo(db);
   if (process.env.DEMO?.trim() && process.env.DEMO.trim() !== "false") console.warn("\nDEMO is set, but only DEMO=true makes a demo. This is an ordinary installation.");
-  if (await endDemo(prisma)) {
+  if (await endDemo(db)) {
     console.log(`\nThis was a demo and no longer is: visitors can't come in any more. The example data is still there. To sign in, make somebody a password: ${commandLine("admin:password name@example.com --turn-on-passwords")}`);
   }
-  const admin = await install(prisma);
-  const marked = await markShippedThemes(prisma);
+  const admin = await install(db);
+  const marked = await markShippedThemes(db);
   if (marked) console.log(`\n${marked === 1 ? "A report theme" : `${marked} report themes`} that came with Flawtrail can get new versions from now on. Nothing in them changed.`);
   // The app says itself what is wrong with its storage. It is no reason to stop here.
   if (await filesToMove().catch(() => false)) console.log(`\nThere are still files in the uploads folder that belong in the bucket. To move them: ${commandLine("files:move")}`);

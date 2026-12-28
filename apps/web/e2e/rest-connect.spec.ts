@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import type { APIRequestContext, APIResponse } from "@playwright/test";
-import { hashPassword, prisma } from "@flawtrail/db";
+import { hashPassword, db, there } from "@flawtrail/db";
 import { seedAdmin } from "./env";
 import { expect, expectNoHorizontalOverflow, test } from "./fixtures";
 import { McpClient } from "./mcp-client";
@@ -27,24 +27,24 @@ test.beforeEach(async ({ playwright, baseURL: url }) => {
     contexts.push(c);
     return c;
   };
-  await prisma.orgSettings.update({ where: { id: "org" }, data: { connectApps: true } });
+  there(await db.OrgSettings.where({ id: "org" }).updateFirst({ connectApps: true }));
   const password = randomBytes(18).toString("base64url");
-  const role = await prisma.role.findUniqueOrThrow({ where: { key: "pentester" } });
-  const u = await prisma.user.create({ data: { email: `rest-${randomBytes(6).toString("hex")}@e2e.example`, name: "Robin Rest", roleId: role.id, passwordHash: await hashPassword(password) } });
+  const role = there(await db.Role.first({ key: "pentester" }));
+  const u = await db.User.create({ email: `rest-${randomBytes(6).toString("hex")}@e2e.example`, name: "Robin Rest", roleId: role.id, passwordHash: await hashPassword(password) });
   person = { id: u.id, name: u.name, email: u.email, password };
   const make = (code: string, title: string, data: object = {}) =>
-    prisma.engagement.create({ data: { code: `${code}-${randomBytes(3).toString("hex")}`, title: `${title} ${mark}`, type: "web_app", status: "active", label: "internal", members: { create: { userId: u.id, role: "tester" } }, ...data }, select: { id: true, code: true, title: true } });
+    db.Engagement.select("id", "code", "title").create({ code: `${code}-${randomBytes(3).toString("hex")}`, title: `${title} ${mark}`, type: "web_app", status: "active", label: "internal", members: (e) => e.create({ userId: u.id, role: "tester" }), ...data });
   work = await make("RST", "Webshop");
   kept = await make("RSK", "Payroll", { aiExcluded: true });
 });
 test.afterEach(async () => {
   for (const c of clients.splice(0)) c.stop();
   for (const c of contexts.splice(0)) await c.dispose();
-  const ids = [person.id, ...(await prisma.user.findMany({ where: { ownerId: person.id }, select: { id: true } })).map((u) => u.id)];
-  await prisma.engagement.deleteMany({ where: { id: { in: [work.id, kept.id] } } });
-  await prisma.activityEvent.deleteMany({ where: { actorId: { in: ids } } });
-  await prisma.user.deleteMany({ where: { id: { in: ids } } });
-  await prisma.orgSettings.update({ where: { id: "org" }, data: { connectApps: false } });
+  const ids = [person.id, ...(await db.User.where({ ownerId: person.id }).select("id").all()).map((u) => u.id)];
+  await db.Engagement.where((e) => e.id.in([work.id, kept.id])).deleteAndCount();
+  await db.ActivityEvent.where((a) => a.actorId.in(ids)).deleteAndCount();
+  await db.User.where((u) => u.id.in(ids)).deleteAndCount();
+  there(await db.OrgSettings.where({ id: "org" }).updateFirst({ connectApps: false }));
 });
 
 async function newTool(name = "Burp Suite", at = "/api/v1"): Promise<McpClient> {
@@ -66,7 +66,7 @@ const read = async <T>(res: APIResponse, status = 200): Promise<T> => {
   expect(res.status(), await res.text()).toBe(status);
   return (await res.json()) as T;
 };
-const findingIn = (state: string, data: object = {}) => prisma.finding.create({ data: { engagementId: work.id, title: `A ${state} one ${mark}`, severity: "low", state, source: "manual", fingerprint: `${state}-${mark}`, createdById: person.id, ...data } });
+const findingIn = (state: string, data: object = {}) => db.Finding.create({ engagementId: work.id, title: `A ${state} one ${mark}`, severity: "low", state, source: "manual", fingerprint: `${state}-${mark}`, createdById: person.id, ...data });
 const PROOF = { evidence: [{ kind: "http", caption: "The order of somebody else", request: "GET /api/orders/7 HTTP/1.1", response: "HTTP/1.1 200 OK" }] };
 
 test("sign in from a tool, choose to write in your own name, and what it sends is yours", async ({ page }) => {
@@ -106,7 +106,7 @@ test("sign in from a tool, choose to write in your own name, and what it sends i
   const title = `Orders of others ${mark}`;
   const sent = await read<{ findingId: string }>(await tool.call("POST", `/engagements/${work.id}/findings`, { title, severity: "high", affected: ["GET /api/orders/{id}"], description: "It checks:\n\n- who you are\n- not whose order it is", ...PROOF }), 201);
   expect(sent).toMatchObject({ state: "draft", ref: "F-01", merged: false });
-  expect(await prisma.finding.findUniqueOrThrow({ where: { id: sent.findingId } })).toMatchObject({ createdById: person.id, assigneeId: person.id, source: "manual" });
+  expect(there(await db.Finding.first({ id: sent.findingId }))).toMatchObject({ createdById: person.id, assigneeId: person.id, source: "manual" });
   expect(await read(await tool.call("GET", `/findings/${sent.findingId}`))).toMatchObject({
     engagementId: work.id,
     title,
@@ -129,7 +129,7 @@ test("sign in from a tool, choose to write in your own name, and what it sends i
   await page.getByRole("dialog").getByRole("button", { name: "Disconnect", exact: true }).click();
   await expect(page.getByText("No apps are connected.")).toBeVisible();
   expect((await tool.call("GET", "/me")).status()).toBe(401);
-  const events = await prisma.activityEvent.findMany({ where: { findingId: sent.findingId }, select: { action: true, actorId: true, tokenId: true } });
+  const events = await db.ActivityEvent.where({ findingId: sent.findingId }).select("action", "actorId", "tokenId").all();
   expect(events).toEqual([{ action: "created_finding", actorId: person.id, tokenId: expect.any(String) }]);
 });
 
@@ -163,7 +163,7 @@ test("evidence goes on what the person may edit, and nowhere else", async () => 
   expect(await read(await add(agent, approved.id), 201)).toMatchObject({ addedEvidence: 1, message: expect.stringContaining("internal for now") });
   expect((await add(agent, released.id)).status()).toBe(409);
   for (const t of [tool, agent]) expect((await add(t, dismissed.id)).status()).toBe(409);
-  const evidenceOf = (findingId: string) => prisma.evidence.findMany({ where: { findingId }, orderBy: { order: "asc" }, select: { createdById: true, internal: true } });
+  const evidenceOf = (findingId: string) => db.Evidence.where({ findingId }).orderBy((e) => e.order.asc()).select("createdById", "internal").all();
   expect(await evidenceOf(approved.id)).toEqual([{ createdById: person.id, internal: false }, { createdById: expect.not.stringMatching(person.id), internal: true }]);
   expect(await evidenceOf(released.id)).toEqual([{ createdById: person.id, internal: false }]);
 
@@ -175,23 +175,23 @@ test("evidence goes on what the person may edit, and nowhere else", async () => 
   expect((await agent.call("PATCH", `${log}/${ids[0]}`, { outcome: "x" })).status()).toBe(403);
   await read(await tool.call("PATCH", `${log}/${ids[0]}`, { outcome: "Nothing" }));
   await read(await agent.call("POST", log, { entries: [{ key: "2", startedAt: new Date().toISOString(), tool: "scanner" }] }), 201);
-  expect((await prisma.logEntry.findMany({ where: { engagementId: work.id }, orderBy: { startedAt: "asc" }, select: { who: true } })).map((e) => e.who)).toEqual([person.name, `Burp Suite, for ${person.name}`]);
+  expect((await db.LogEntry.where({ engagementId: work.id }).orderBy((l) => l.startedAt.asc()).select("who").all()).map((e) => e.who)).toEqual([person.name, `Burp Suite, for ${person.name}`]);
 
   // An observer reads and writes nothing, and then their tool reaches nothing.
-  await prisma.engagementMember.update({ where: { engagementId_userId: { engagementId: work.id, userId: person.id } }, data: { role: "observer" } });
+  there(await db.EngagementMember.where({ engagementId: work.id, userId: person.id }).updateFirst({ role: "observer" }));
   expect((await add(tool, approved.id)).status()).toBe(404);
   expect((await tool.call("GET", `/findings/${approved.id}`)).status()).toBe(404);
-  await prisma.engagementMember.update({ where: { engagementId_userId: { engagementId: work.id, userId: person.id } }, data: { role: "tester" } });
-  await prisma.engagement.update({ where: { id: work.id }, data: { status: "closed" } });
+  there(await db.EngagementMember.where({ engagementId: work.id, userId: person.id }).updateFirst({ role: "tester" }));
+  there(await db.Engagement.where({ id: work.id }).updateFirst({ status: "closed" }));
   expect([403, 409]).toContain((await add(tool, approved.id)).status());
 });
 
 test("it reaches what was chosen, and what is kept away from AI only in the person's name", async () => {
   const { tool } = await connected("direct", { direct: true });
   // Not chosen, so not there, and the answer is the same as for one that doesn't exist.
-  const hidden = await prisma.finding.create({ data: { engagementId: kept.id, title: "Hidden", severity: "low", state: "draft", source: "manual", createdById: person.id } });
-  const [there, nowhere] = [await tool.call("GET", `/findings/${hidden.id}`), await tool.call("GET", "/findings/nothing")];
-  expect([there.status(), ((await there.json()) as { statusMessage: string }).statusMessage]).toEqual([404, ((await nowhere.json()) as { statusMessage: string }).statusMessage]);
+  const hidden = await db.Finding.create({ engagementId: kept.id, title: "Hidden", severity: "low", state: "draft", source: "manual", createdById: person.id });
+  const [hiddenOne, nowhere] = [await tool.call("GET", `/findings/${hidden.id}`), await tool.call("GET", "/findings/nothing")];
+  expect([hiddenOne.status(), ((await hiddenOne.json()) as { statusMessage: string }).statusMessage]).toEqual([404, ((await nowhere.json()) as { statusMessage: string }).statusMessage]);
   const codes = async (t: McpClient) => (await read<{ code: string }[]>(await t.call("GET", "/engagements"))).map((e) => e.code).sort();
   expect(await codes(tool)).toEqual([work.code]);
 
@@ -202,8 +202,8 @@ test("it reaches what was chosen, and what is kept away from AI only in the pers
   expect((await agent.call("GET", `/findings/${hidden.id}`)).status()).toBe(404);
   expect(await read(await mine.call("GET", `/findings/${hidden.id}`))).toMatchObject({ title: "Hidden" });
   // They stop writing findings: it goes back to what an agent reaches, which for them is nothing.
-  const viewer = await prisma.role.findUniqueOrThrow({ where: { key: "viewer" } });
-  await prisma.user.update({ where: { id: person.id }, data: { roleId: viewer.id } });
+  const viewer = there(await db.Role.first({ key: "viewer" }));
+  there(await db.User.where({ id: person.id }).updateFirst({ roleId: viewer.id }));
   expect((await mine.call("GET", "/engagements")).status()).toBe(401);
 });
 
@@ -238,27 +238,27 @@ test("a tool with all of Flawtrail makes engagements for somebody who plans them
   const { tool } = await connected("read submit", everywhere);
   expect((await make(tool, "Portal")).status()).toBe(403);
 
-  const role = await prisma.role.create({ data: { key: `e2e-${mark}`, name: "Plans their own", permissions: ["findings.write", "engagements.manage"] } });
-  await prisma.user.update({ where: { id: person.id }, data: { roleId: role.id } });
+  const role = await db.Role.create({ key: `e2e-${mark}`, name: "Plans their own", permissions: ["findings.write", "engagements.manage"] });
+  there(await db.User.where({ id: person.id }).updateFirst({ roleId: role.id }));
   const made: string[] = [];
   try {
     const one = await read<{ engagementId: string }>(await make(tool, "Portal"), 201);
     made.push(one.engagementId);
     const agentId = (await read<{ id: string }>(await tool.call("GET", "/me"))).id;
-    expect(await prisma.engagement.findUniqueOrThrow({ where: { id: one.engagementId } })).toMatchObject({ status: "planned", createdById: agentId });
+    expect(there(await db.Engagement.first({ id: one.engagementId }))).toMatchObject({ status: "planned", createdById: agentId });
 
     // One that writes in their name makes it as they would.
     const { tool: mine } = await connected("read submit direct", { ...everywhere, direct: true });
     const two = await read<{ engagementId: string }>(await make(mine, "Warehouse"), 201);
     made.push(two.engagementId);
-    expect(await prisma.engagement.findUniqueOrThrow({ where: { id: two.engagementId } })).toMatchObject({ createdById: person.id });
-    expect(await prisma.activityEvent.findFirst({ where: { engagementId: two.engagementId, action: "created_engagement" }, select: { actorId: true } })).toEqual({ actorId: person.id });
+    expect(there(await db.Engagement.first({ id: two.engagementId }))).toMatchObject({ createdById: person.id });
+    expect(await db.ActivityEvent.where({ engagementId: two.engagementId, action: "created_engagement" }).select("actorId").first()).toEqual({ actorId: person.id });
 
     // Let in to some engagements only, or only to read: none.
     for (const choice of [{}, { ...everywhere, scope: "read" }]) expect((await make((await connected("read submit", choice)).tool, "Third")).status()).toBe(403);
   } finally {
-    await prisma.engagement.deleteMany({ where: { id: { in: made } } });
-    await prisma.user.update({ where: { id: person.id }, data: { roleId: (await prisma.role.findUniqueOrThrow({ where: { key: "pentester" } })).id } });
-    await prisma.role.delete({ where: { id: role.id } });
+    await db.Engagement.where((e) => e.id.in(made)).deleteAndCount();
+    there(await db.User.where({ id: person.id }).updateFirst({ roleId: (there(await db.Role.first({ key: "pentester" }))).id }));
+    there(await db.Role.where({ id: role.id }).deleteFirst());
   }
 });

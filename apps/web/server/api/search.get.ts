@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { findingRef, isAway } from "@flawtrail/core";
-import { Prisma } from "@flawtrail/db";
+import { always, and, asIs, contains, everything, hasSome, nothing, or, sql, type Where } from "@flawtrail/db";
 
 const query = z.object({ q: z.string().trim().min(2).max(200) });
 const LIMIT = 8;
@@ -26,15 +26,15 @@ export default defineEventHandler(async (event) => {
 
   // Candidate ids by full text (same expression as finding_search_idx) and
   // plain matches. The rows are read through the access scope once more.
-  const doc = Prisma.sql`to_tsvector('simple', coalesce(f.title,'') || ' ' || coalesce(f."plainText",''))`;
-  const rankSql = ts ? Prisma.sql`ts_rank(${doc}, to_tsquery('simple', ${ts}))` : Prisma.sql`0`;
+  const doc = sql`to_tsvector('simple', coalesce(f.title,'') || ' ' || coalesce(f."plainText",''))`;
+  const rankSql = ts ? sql`ts_rank(${doc}, to_tsquery('simple', ${ts}))` : sql`0`;
   // By itself, because PostgreSQL doesn't use the index for one part of an OR. Without it
   // every finding is taken apart into words, for every letter somebody types.
-  const byText = ts ? Prisma.sql`SELECT f.id FROM "Finding" f WHERE ${doc} @@ to_tsquery('simple', ${ts}) UNION` : Prisma.empty;
+  const byText = ts ? sql`SELECT f.id FROM "Finding" f WHERE ${doc} @@ to_tsquery('simple', ${ts}) UNION` : asIs("");
   // Before the best ones are chosen: otherwise they could all be findings this person can't see.
   const scope = await findingScope(user);
-  const mine = Object.keys(scope).length ? (await prisma.finding.findMany({ where: scope, select: { id: true } })).map((f) => f.id) : null;
-  const hits = await prisma.$queryRaw<{ id: string; rank: number }[]>`
+  const mine = scope === everything ? null : (await db.Finding.where(scope).select("id").all()).map((f) => f.id);
+  const hits = await db.rows(sql`
     SELECT f.id, (${rankSql})::float AS rank
     FROM "Finding" f
     WHERE f.state <> 'dismissed' AND (${mine}::text[] IS NULL OR f.id = ANY(${mine}::text[])) AND f.id IN (
@@ -45,35 +45,34 @@ export default defineEventHandler(async (event) => {
         OR (${cwe}::text IS NOT NULL AND f.cwe = ${cwe})
     )
     ORDER BY rank DESC, f."updatedAt" DESC
-    LIMIT ${CANDIDATES}`;
+    LIMIT ${CANDIDATES}`, { id: "text", rank: "float" });
 
-  const findingWhere: Prisma.FindingWhereInput = { AND: [scope, { id: { in: hits.map((h) => h.id) } }] };
-  const refWhere: Prisma.FindingWhereInput | null = refMatch
-    ? { AND: [scope, { number: Number(refMatch[2]) }, refMatch[1] ? { engagement: { code: refMatch[1].toUpperCase() } } : {}] }
-    : null;
+  const findingWhere: Where<"Finding"> = (f) => and(scope(f), f.id.in(hits.map((h) => h.id)));
+  const code = refMatch?.[1]?.toUpperCase();
+  const refWhere: Where<"Finding"> | null = refMatch && ((f) => and(scope(f), f.number.eq(Number(refMatch[2])), code ? f.engagement.some({ code }) : everything()));
   // The number of a finding that is locked away still leads to where it is.
-  const awayRef: Prisma.EngagementWhereInput[] = refMatch?.[1] ? [{ code: refMatch[1].toUpperCase(), lock: { in: ["locked", "unlocking"] } }] : [];
-  const systemWhere: Prisma.SystemWhereInput = { AND: [systemScope(user), { archived: false, OR: [{ key: { contains: q, mode: "insensitive" } }, { name: { contains: q, mode: "insensitive" } }] }] };
+  const awayRef: Where<"Engagement"> = code ? (e) => and(e.code.eq(code), e.lock.in(["locked", "unlocking"])) : nothing;
+  const systemWhere: Where<"System"> = (s) => and(systemScope(user)(s), s.archived.eq(false), or(contains(s.key, q), contains(s.name, q)));
 
   const [findings, byRef, engagements, systems, templates, memberships] = await Promise.all([
-    prisma.finding.findMany({ where: findingWhere, select: searchFindingSelect }),
-    refWhere ? prisma.finding.findMany({ where: refWhere, take: LIMIT, select: searchFindingSelect }) : [],
-    prisma.engagement.findMany({
-      where: { AND: [await engagementScope(user), { OR: [{ code: { contains: q, mode: "insensitive" } }, { title: { contains: q, mode: "insensitive" } }, ...awayRef] }] },
-      orderBy: { updatedAt: "desc" },
-      take: LIMIT,
-      select: { id: true, code: true, title: true, status: true, type: true, lock: true },
-    }),
-    prisma.system.findMany({ where: systemWhere, orderBy: { name: "asc" }, take: LIMIT, select: { id: true, key: true, name: true, criticality: true } }),
+    db.Finding.where(findingWhere).with(searchFindingSelect).all(),
+    refWhere ? db.Finding.where(refWhere).limit(LIMIT).with(searchFindingSelect).all() : [],
+    db.Engagement.where(await engagementScope(user))
+      .where((e) => or(contains(e.code, q), contains(e.title, q), awayRef(e)))
+      .orderBy((e) => e.updatedAt.desc())
+      .limit(LIMIT)
+      .select("id", "code", "title", "status", "type", "lock")
+      .all(),
+    db.System.where(systemWhere).orderBy((s) => s.name.asc()).limit(LIMIT).select("id", "key", "name", "criticality").all(),
     can(user, "findings.write") || can(user, "library.manage")
-      ? prisma.findingTemplate.findMany({
-          where: { archived: false, OR: [...variants.map((v) => ({ title: { contains: v, mode: "insensitive" as const } })), ...(cwe ? [{ cwe }] : []), { tags: { hasSome: variants } }] },
-          orderBy: { title: "asc" },
-          take: LIMIT,
-          select: { id: true, title: true, category: true, severity: true },
-        })
+      ? db.FindingTemplate.where({ archived: false })
+          .where((t) => or(...variants.map((v) => contains(t.title, v)), cwe ? t.cwe.eq(cwe) : nothing(), hasSome(t.tags, variants)))
+          .orderBy((t) => t.title.asc())
+          .limit(LIMIT)
+          .select("id", "title", "category", "severity")
+          .all()
       : [],
-    prisma.engagementMember.findMany({ where: { userId: user.id, engagement: teamScope(user) }, select: { engagementId: true } }),
+    db.EngagementMember.where((e) => and(e.userId.eq(user.id), e.engagement.some(teamScope(user)))).select("engagementId").all(),
   ]);
 
   const rank = new Map(hits.map((h, i) => [h.id, i]));
@@ -102,13 +101,9 @@ export default defineEventHandler(async (event) => {
   };
 });
 
-const searchFindingSelect = {
-  id: true,
-  number: true,
-  title: true,
-  severity: true,
-  state: true,
-  status: true,
-  engagement: { select: { id: true, code: true, title: true } },
-  system: { select: { id: true, key: true, name: true } },
-} satisfies Prisma.FindingSelect;
+const searchFindingSelect = db.Finding.fragment((f) =>
+  f
+    .select("id", "number", "title", "severity", "state", "status")
+    .include("engagement", (e) => always(e.select("id", "code", "title")))
+    .include("system", (s) => s.select("id", "key", "name")),
+);

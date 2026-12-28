@@ -1,7 +1,9 @@
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { WEBHOOK_DETAILS, WEBHOOK_EVENTS, WEBHOOK_PAYLOAD_VERSION, WEBHOOK_PING, findingRef, inEveryEvent, isActivityAction, type WebhookPayload } from "@flawtrail/core";
-import type { PrismaClient } from "./generated/client";
+import { or } from "@prisma/orm-postgres/orm-client";
+import type { Db } from "./client";
 import { publicOrigin } from "./origin";
+import { addAll, always, has, isEmpty, nothing } from "./query";
 
 // Webhooks: which ones want an event, what they are told, and how it is
 // signed. Shared by the web app and the worker, which both write activity.
@@ -35,13 +37,6 @@ export function webhookDetails(action: string, metadata: unknown): WebhookPayloa
   return Object.fromEntries(fields.map((f) => [f, given[f]] as const).filter((x): x is [string, string | number] => typeof x[1] === "number" || (typeof x[1] === "string" && PLAIN.test(x[1]))));
 }
 
-const eventInclude = {
-  actor: { select: { id: true, name: true, kind: true } },
-  engagement: { select: { id: true, code: true, title: true } },
-  finding: { select: { id: true, number: true, engagement: { select: { code: true } } } },
-  system: { select: { id: true, key: true, name: true } },
-} as const;
-
 export interface WebhookEventRow {
   action: string;
   createdAt: Date;
@@ -70,16 +65,16 @@ export function webhookPayload(e: WebhookEventRow, organisation: string): Omit<W
   };
 }
 
-const organisationName = async (prisma: PrismaClient) => (await prisma.orgSettings.findUnique({ where: { id: "org" }, select: { orgName: true } }))?.orgName ?? "";
+const organisationName = async (db: Db) => (await db.OrgSettings.where({ id: "org" }).select("orgName").first())?.orgName ?? "";
 
 const jobFor = (webhookId: string, deliveryId: string, attempts: number) => ({ type: "webhook", payload: { webhookId, deliveryId }, maxAttempts: attempts });
 
-async function enqueue(prisma: PrismaClient, webhookIds: string[], payload: Omit<WebhookPayload, "id">, attempts: number): Promise<string[]> {
+async function enqueue(db: Db, webhookIds: string[], payload: Omit<WebhookPayload, "id">, attempts: number): Promise<string[]> {
   const rows = webhookIds.map((webhookId) => ({ id: randomUUID(), webhookId, event: payload.event }));
-  await prisma.$transaction([
-    prisma.webhookDelivery.createMany({ data: rows.map((r) => ({ ...r, payload: { ...payload, id: r.id } })) }),
-    prisma.job.createMany({ data: rows.map((r) => jobFor(r.webhookId, r.id, attempts)) }),
-  ]);
+  await db.transaction(async (tx) => {
+    await addAll(tx, "WebhookDelivery", rows.map((r) => ({ ...r, payload: { ...payload, id: r.id } })));
+    await addAll(tx, "Job", rows.map((r) => jobFor(r.webhookId, r.id, attempts)));
+  });
   return rows.map((r) => r.id);
 }
 
@@ -88,37 +83,44 @@ async function enqueue(prisma: PrismaClient, webhookIds: string[], payload: Omit
  * throws: what happened has already happened. One small query when no webhook
  * wants it.
  */
-export async function queueWebhooks(prisma: PrismaClient, event: { id: string; action: string }): Promise<void> {
+export async function queueWebhooks(db: Db, event: { id: string; action: string }): Promise<void> {
   try {
     const { action } = event;
     if (!isActivityAction(action) || !WEBHOOK_EVENTS.includes(action)) return;
-    const hooks = await prisma.webhook.findMany({
-      where: { enabled: true, OR: [{ events: { has: action } }, ...(inEveryEvent(action) ? [{ events: { isEmpty: true } }] : [])] },
-      select: { id: true },
-    });
+    const hooks = await db.Webhook.where({ enabled: true })
+      .where((w) => or(has(w.events, action), inEveryEvent(action) ? isEmpty(w.events) : nothing()))
+      .select("id")
+      .all();
     if (!hooks.length) return;
-    const [row, organisation] = await Promise.all([prisma.activityEvent.findUnique({ where: { id: event.id }, include: eventInclude }), organisationName(prisma)]);
-    if (row) await enqueue(prisma, hooks.map((h) => h.id), webhookPayload(row, organisation), WEBHOOK_PAUSES.length + 1);
+    const [row, organisation] = await Promise.all([
+      db.ActivityEvent.where({ id: event.id })
+        .include("actor", (a) => a.select("id", "name", "kind"))
+        .include("engagement", (e) => e.select("id", "code", "title"))
+        .include("finding", (f) => f.select("id", "number").include("engagement", (e) => always(e.select("code"))))
+        .include("system", (s) => s.select("id", "key", "name"))
+        .first(),
+      organisationName(db),
+    ]);
+    if (row) await enqueue(db, hooks.map((h) => h.id), webhookPayload(row, organisation), WEBHOOK_PAUSES.length + 1);
   } catch (e) {
     console.error("[webhooks] could not queue", event.action, e);
   }
 }
 
 /** A test event, tried once so the answer comes quickly. Returns the delivery. */
-export async function queuePing(prisma: PrismaClient, webhookId: string, actor: { id: string; name: string; kind: string }): Promise<string> {
+export async function queuePing(db: Db, webhookId: string, actor: { id: string; name: string; kind: string }): Promise<string> {
   const row = { action: WEBHOOK_PING, createdAt: new Date(), entityType: "webhook", entityId: webhookId, metadata: {}, actor, engagement: null, finding: null, system: null };
-  const [id] = await enqueue(prisma, [webhookId], webhookPayload(row, await organisationName(prisma)), 1);
+  const [id] = await enqueue(db, [webhookId], webhookPayload(row, await organisationName(db)), 1);
   return id!;
 }
 
 /** Send a finished delivery again, under the same id. False when it is still waiting to go out. */
-export async function requeueDelivery(prisma: PrismaClient, webhookId: string, deliveryId: string): Promise<boolean> {
-  return prisma.$transaction(async (tx) => {
-    const reset = await tx.webhookDelivery.updateMany({
-      where: { id: deliveryId, webhookId, status: { not: "queued" } },
-      data: { status: "queued", attempts: 0, responseStatus: null, error: null, durationMs: null, finishedAt: null },
-    });
-    if (reset.count) await tx.job.create({ data: jobFor(webhookId, deliveryId, WEBHOOK_PAUSES.length + 1) });
-    return reset.count > 0;
+export async function requeueDelivery(db: Db, webhookId: string, deliveryId: string): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const reset = await tx.WebhookDelivery.where({ id: deliveryId, webhookId })
+      .where((d) => d.status.neq("queued"))
+      .updateAndCount({ status: "queued", attempts: 0, responseStatus: null, error: null, durationMs: null, finishedAt: null });
+    if (reset) await tx.Job.create(jobFor(webhookId, deliveryId, WEBHOOK_PAUSES.length + 1));
+    return reset > 0;
   });
 }

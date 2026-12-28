@@ -7,7 +7,7 @@ export default defineEventHandler(async (event) => {
   const id = param(event);
   const a = await requireEngagement(event, id, "write");
   const b = await readValid(event, body);
-  const s = await prisma.$transaction((tx) => insertSection(tx, id, b.title, EMPTY_DOC, (all) => (b.after ? all.findIndex((x) => x.id === b.after) + 1 : all.length)));
+  const s = await db.transaction((tx) => insertSection(tx, id, b.title, EMPTY_DOC, (all) => (b.after ? all.findIndex((x) => x.id === b.after) + 1 : all.length)));
   await recordActivity(event, { actor: a.user, action: "edited_report", entityType: "engagement", entityId: id, engagementId: id, metadata: { added: b.title } });
   return { id: s.id };
 });

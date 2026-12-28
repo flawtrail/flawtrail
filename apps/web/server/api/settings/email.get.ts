@@ -1,17 +1,17 @@
 import type { SmtpSecurity } from "@flawtrail/core";
-import { emailProblem, publicOrigin } from "@flawtrail/db";
+import { emailProblem, publicOrigin, always, and, or } from "@flawtrail/db";
 
 // Email settings and how the latest emails went. The password is never sent
 // back, only whether one is set.
 export default defineEventHandler(async (event) => {
   await requirePermission(event, "settings.manage");
   const o = await orgSettings();
-  const rows = await prisma.email.findMany({
-    where: { OR: [{ status: { in: ["sent", "sending", "failed"] } }, { status: "queued", error: { not: null } }] },
-    orderBy: { createdAt: "desc" },
-    take: 300,
-    select: { kind: true, findingId: true, data: true, status: true, error: true, createdAt: true, sentAt: true, user: { select: { id: true, name: true } } },
-  });
+  const rows = await db.Email.where((e) => or(e.status.in(["sent", "sending", "failed"]), and(e.status.eq("queued"), e.error.isNotNull())))
+    .orderBy((e) => e.createdAt.desc())
+    .limit(300)
+    .select("kind", "findingId", "data", "status", "error", "createdAt", "sentAt")
+    .include("user", (u) => always(u.select("id", "name")))
+    .all();
   // One email is about several things. Five comments on one finding are one of them, as in the email.
   const emails = new Map<string, { person: { id: string; name: string }; status: string; error: string | null; at: string; about: Set<string> }>();
   for (const r of rows) {

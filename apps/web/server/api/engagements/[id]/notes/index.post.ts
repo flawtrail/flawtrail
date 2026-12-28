@@ -13,7 +13,7 @@ export default defineEventHandler(async (event) => {
     return { id: lead.id };
   }
   const findingId = await findingOfNote(id, b.findingId);
-  const n = await prisma.engagementNote.create({ data: { engagementId: id, authorId: a.user.id, kind: "note", body: b.body, findingId } });
+  const n = await db.EngagementNote.create({ engagementId: id, authorId: a.user.id, kind: "note", body: b.body, findingId });
   await recordActivity(event, { actor: a.user, action: "added_note", entityType: "engagement", entityId: id, engagementId: id, findingId, metadata: { chars: b.body.length } });
   return { id: n.id };
 });

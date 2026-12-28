@@ -2,7 +2,7 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { context, diag, metrics, propagation, trace } from "@opentelemetry/api";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { errorType, incoming, outgoing, record, recordTokens, set, startTelemetry, step, stopTelemetry, telemetryWanted, timed, traceId, watch } from "../src/index";
+import { errorType, incoming, outgoing, query, record, recordTokens, set, startTelemetry, step, stopTelemetry, telemetryWanted, timed, traceId, watch } from "../src/index";
 
 // A collector that keeps what it is sent. Text in protobuf is readable as it is,
 // so looking for a word in the bytes is enough to know that it was sent.
@@ -11,9 +11,9 @@ const got: { path: string; text: string; headers: Record<string, unknown> }[] = 
 const sent = (path: string) => got.filter((g) => g.path === path).map((g) => g.text).join("\n");
 
 const SECRET = "Stored XSS in the invoice of Kari Nordmann";
-class PrismaClientKnownRequestError extends Error {
-  override name = "PrismaClientKnownRequestError";
-  code = "P2002";
+class SqlQueryError extends Error {
+  override name = "SqlQueryError";
+  sqlState = "23505";
 }
 
 beforeAll(async () => {
@@ -59,8 +59,12 @@ describe("with an address", () => {
     watch(["app.queue.waiting", "app.queue.oldest"], async () => ({ "app.queue.waiting": [{ value: 3, of: { "job.type": "pdf" } }], "app.queue.oldest": [{ value: 12 }] }));
     recordTokens({ input: 100, output: 20 }, { "gen_ai.provider.name": "anthropic" });
     await outgoing("POST", new URL("https://hooks.example/services/T0/SECRETPATH?key=SECRETQUERY"), async () => ({ status: 204 }));
-    const failing = timed("app.job.duration", "job pdf", { "job.type": "pdf" }, () => step("print", {}, () => Promise.reject(new PrismaClientKnownRequestError(SECRET))));
+    const failing = timed("app.job.duration", "job pdf", { "job.type": "pdf" }, () => step("print", {}, () => Promise.reject(new SqlQueryError(SECRET))));
     await expect(failing).rejects.toThrow(SECRET);
+
+    await step("read", {}, () => query("select Finding", 'SELECT "title" FROM "public"."Finding" WHERE "id" = $1')!(false));
+    // Nobody asked for this one.
+    expect(query("select Job", 'SELECT "id" FROM "public"."Job"')).toBeUndefined();
 
     let inner: string | undefined;
     let outer: string | undefined;
@@ -81,7 +85,7 @@ describe("with an address", () => {
     const traces = sent("/v1/traces");
     const metrics = sent("/v1/metrics");
     expect(got[0]!.headers.authorization).toBe("Basic abc");
-    for (const word of ["flawtrail-worker", "9.8.7", "test-room", "job pdf", "print", "GET /findings/:id", "GET /api/findings/:id", "hooks.example", "PrismaClientKnownRequestError P2002"]) expect(traces).toContain(word);
+    for (const word of ["flawtrail-worker", "9.8.7", "test-room", "job pdf", "print", "GET /findings/:id", "GET /api/findings/:id", "hooks.example", "SqlQueryError 23505", "select Finding", 'WHERE "id" = $1']) expect(traces).toContain(word);
     for (const word of ["app.job.duration", "app.check.up", "browser", "app.queue.waiting", "app.queue.oldest", "gen_ai.client.token.usage", "http.server.request.duration", "/findings/:id"]) expect(metrics).toContain(word);
     // The question of the page to itself isn't a visit.
     expect(metrics).not.toContain("/api/findings/:id");
@@ -91,7 +95,7 @@ describe("with an address", () => {
 
 describe("errorType", () => {
   it("names the kind of error, never its message", () => {
-    expect(errorType(new PrismaClientKnownRequestError(SECRET))).toBe("PrismaClientKnownRequestError P2002");
+    expect(errorType(new SqlQueryError(SECRET))).toBe("SqlQueryError 23505");
     expect(errorType(new TypeError(SECRET))).toBe("TypeError");
     expect(errorType(SECRET)).toBe("string");
   });

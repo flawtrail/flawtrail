@@ -13,12 +13,12 @@ export default defineEventHandler(async (event) => {
     liveReport(id, { drafts: q.drafts === "1" }),
     renderingLibrary(),
     reportVersions(id),
-    prisma.commentThread.groupBy({ by: ["field"], where: { engagementId: id, findingId: null, resolved: false }, _count: true }),
+    db.CommentThread.where({ engagementId: id, findingId: null, resolved: false }).groupBy("field").aggregate((all) => ({ n: all.count() })),
   ]);
   const unread = await unreadSections(id);
-  const sections = await prisma.reportSection.findMany({ where: { engagementId: id }, orderBy: { order: "asc" }, select: { id: true, title: true, order: true, content: true, updatedAt: true } });
+  const sections = await db.ReportSection.where({ engagementId: id }).orderBy((r) => r.order.asc()).select("id", "title", "order", "content", "updatedAt").all();
   return {
-    sections: sections.map((s) => ({ ...s, changedByAgent: unread.get(s.id) ?? null, updatedAt: s.updatedAt.toISOString(), openThreads: threads.find((t) => t.field === s.id)?._count ?? 0 })),
+    sections: sections.map((s) => ({ ...s, changedByAgent: unread.get(s.id) ?? null, updatedAt: s.updatedAt.toISOString(), openThreads: threads.find((t) => t.field === s.id)?.n ?? 0 })),
     content: r.content,
     data: r.data,
     meta: r.meta,

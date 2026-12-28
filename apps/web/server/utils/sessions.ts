@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { H3Event } from "h3";
-import { demoOn, type Prisma } from "@flawtrail/db";
-import { ACCOUNT, accountOf, type SessionUser } from "./auth";
+import { demoOn, always, and, type CollectionRowOf, everything, there } from "@flawtrail/db";
+import { ACCOUNT, ACCOUNT_COLUMNS, accountOf, type SessionUser } from "./auth";
 
 // Server-side sessions. The sealed nuxt-auth-utils cookie carries a random
 // secret (in `secure`, never sent to the browser); its sha256 keys a
@@ -41,21 +41,19 @@ export async function startUserSession(event: H3Event, userId: string, method: s
   const { maxAgeSec } = limits(event);
   const secret = randomBytes(32).toString("base64url");
   const now = new Date();
-  const user = await prisma.user.update({ where: { id: userId }, data: waitsFor ? {} : { lastLoginAt: now }, select: { id: true, email: true, name: true } });
-  await prisma.userSession.create({
-    data: {
-      tokenHash: hashSecret(secret),
-      userId,
-      method,
-      waitsFor,
-      authenticatedAt: now,
-      lastSeenAt: now,
-      expiresAt: new Date(now.getTime() + (waitsFor ? UNFINISHED_MS[waitsFor] : maxAgeSec * 1000)),
-      ip: keptIp(event),
-      userAgent: demoOn() ? null : userAgent(event),
-    },
+  const user = there(await db.User.where({ id: userId }).select("id", "email", "name").updateFirst(waitsFor ? {} : { lastLoginAt: now }));
+  await db.UserSession.create({
+    tokenHash: hashSecret(secret),
+    userId,
+    method,
+    waitsFor,
+    authenticatedAt: now,
+    lastSeenAt: now,
+    expiresAt: new Date(now.getTime() + (waitsFor ? UNFINISHED_MS[waitsFor] : maxAgeSec * 1000)),
+    ip: keptIp(event),
+    userAgent: demoOn() ? null : userAgent(event),
   });
-  prisma.userSession.deleteMany({ where: { userId, expiresAt: { lt: now } } }).catch(() => {});
+  db.UserSession.where((u) => and(u.userId.eq(userId), u.expiresAt.lt(now))).deleteAndCount().catch(() => {});
   await replaceUserSession(event, { user: { id: user.id, ...(!waitsFor && { email: user.email, name: user.name }) }, loggedInAt: now.getTime(), secure: { sid: secret } });
   (event.context as Ctx).__skUser = undefined;
   (event.context as Ctx).__skUnfinished = undefined;
@@ -79,27 +77,22 @@ function secretOf(session: Record<string, unknown>): string | null {
   return typeof sid === "string" && sid ? sid : null;
 }
 
-const SESSION = {
-  id: true,
-  method: true,
-  waitsFor: true,
-  expiresAt: true,
-  lastSeenAt: true,
-  user: { select: { ...ACCOUNT, passwordOnce: true, totpSince: true, locale: true } },
-} satisfies Prisma.UserSessionSelect;
-type SessionRow = Prisma.UserSessionGetPayload<{ select: typeof SESSION }>;
+const SESSION = db.UserSession.fragment((s) =>
+  s.select("id", "method", "waitsFor", "expiresAt", "lastSeenAt").include("user", (u) => always(u.with(ACCOUNT).select(...ACCOUNT_COLUMNS, "passwordOnce", "totpSince", "locale"))),
+);
+type SessionRow = CollectionRowOf<ReturnType<typeof SESSION>>;
 
 // Whoever came into a demo without a password is out when it no longer is one.
 const counts = (row: SessionRow, idleMs: number, now: number) => (row.method !== "demo" || demoOn()) && row.user.isActive && row.user.kind === "human" && row.expiresAt.getTime() > now && now - row.lastSeenAt.getTime() <= idleMs;
 
 /** Notes that they did something, once a minute at most. */
 function touch(row: SessionRow, now: number) {
-  if (now - row.lastSeenAt.getTime() > TOUCH_MS) prisma.userSession.update({ where: { id: row.id }, data: { lastSeenAt: new Date(now) } }).catch(() => {});
+  if (now - row.lastSeenAt.getTime() > TOUCH_MS) db.UserSession.where({ id: row.id }).updateAndCount({ lastSeenAt: new Date(now) }).catch(() => {});
 }
 
 /** For a connection that stays open and can't bring its cookie again: who that is, as long as the session counts. `active`: they did something since the last time. */
 export async function userOfSession(sessionId: string, active = false): Promise<SessionUser | null> {
-  const row = await prisma.userSession.findUnique({ where: { id: sessionId }, select: SESSION });
+  const row = await db.UserSession.where({ id: sessionId }).with(SESSION).first();
   const now = Date.now();
   if (!row || !counts(row, limits().idleMs, now) || leftToDo(row, row.user)) return null;
   if (active) touch(row, now);
@@ -110,10 +103,10 @@ async function resolve(event: H3Event): Promise<SessionUser | null> {
   const session = await getUserSession(event).catch(() => null);
   if (!session?.user) return null;
   const secret = secretOf(session as Record<string, unknown>);
-  const row = secret ? await prisma.userSession.findUnique({ where: { tokenHash: hashSecret(secret) }, select: SESSION }) : null;
+  const row = secret ? await db.UserSession.where({ tokenHash: hashSecret(secret) }).with(SESSION).first() : null;
   const now = Date.now();
   if (!row || row.user.id !== (session.user as { id?: string }).id || !counts(row, limits(event).idleMs, now)) {
-    if (row) await prisma.userSession.delete({ where: { id: row.id } }).catch(() => {});
+    if (row) await db.UserSession.where({ id: row.id }).deleteAndCount().catch(() => {});
     await clearUserSession(event).catch(() => {});
     (event.context as Ctx).__skSession = null;
     return null;
@@ -162,9 +155,9 @@ export function currentSignInMethod(event: H3Event): string | null {
 export async function endUserSession(event: H3Event): Promise<void> {
   const session = await getUserSession(event).catch(() => null);
   const secret = session ? secretOf(session as Record<string, unknown>) : null;
-  const row = secret ? await prisma.userSession.findUnique({ where: { tokenHash: hashSecret(secret) }, select: { id: true, userId: true } }) : null;
+  const row = secret ? await db.UserSession.where({ tokenHash: hashSecret(secret) }).select("id", "userId").first() : null;
   if (row) {
-    await prisma.userSession.deleteMany({ where: { id: row.id } });
+    await db.UserSession.where({ id: row.id }).deleteAndCount();
     // Other tabs of this browser may have a text open.
     await collabRooms.recheck(row.userId);
   }
@@ -172,7 +165,7 @@ export async function endUserSession(event: H3Event): Promise<void> {
 }
 
 export async function revokeUserSessions(userId: string, exceptId?: string | null): Promise<number> {
-  const r = await prisma.userSession.deleteMany({ where: { userId, ...(exceptId ? { NOT: { id: exceptId } } : {}) } });
+  const ended = await db.UserSession.where((s) => and(s.userId.eq(userId), exceptId ? s.id.neq(exceptId) : everything())).deleteAndCount();
   collabRooms.disconnect(userId);
-  return r.count;
+  return ended;
 }

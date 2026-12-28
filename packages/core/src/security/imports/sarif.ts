@@ -1,6 +1,6 @@
 import { severityFromScore, type Severity } from "../severity";
 import { textToDoc } from "./html";
-import { Group, cweOf, finish, isObj, str, type Json } from "./util";
+import { Group, cweOf, finish, isObj, str } from "./util";
 import { ImportError, type ImportOptions, type ImportResult } from "./types";
 
 // SARIF 2.1.0 from code scanners (CodeQL, Semgrep, …). One proposed finding

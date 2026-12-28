@@ -3,15 +3,16 @@ import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { customComponentInputSchema, moveThemeAssets, parseThemeTokens, settledOrigin, settleTheme, themeOrigin, type ThemeOrigin, type ThemeTokens } from "@flawtrail/core";
 import { buildThemes, type BuiltTheme } from "@flawtrail/plugin-kit/theme-folder";
-import { Prisma, type PrismaClient } from "../generated/client";
+import { and } from "@prisma/orm-postgres/orm-client";
+import type { Db } from "../client";
+import { addAll, count, json, there, type Where } from "../query";
+import { sql } from "../sql";
 import { storeAsset } from "../storage";
 import { SetupError } from "./error";
 
 // The report themes that come with Flawtrail: a new installation gets them with
 // where they are from, so it is offered their updates, and one that had them
 // before themes had versions is told afterwards what it has.
-
-const json = (v: unknown) => v as Prisma.InputJsonValue;
 
 /** Those in themes/ of the repository. The images of the worker and the setup have that folder too. */
 export async function shippedThemes(): Promise<BuiltTheme[]> {
@@ -31,7 +32,7 @@ interface Starter {
 }
 
 /** All of them, published. The first is the default. */
-export async function addShippedThemes(db: Prisma.TransactionClient, { own = {}, ...made }: Starter): Promise<void> {
+export async function addShippedThemes(db: Db, { own = {}, ...made }: Starter): Promise<void> {
   for (const [i, { theme: file, sha256 }] of (await shippedThemes()).entries()) {
     const asWritten = parseThemeTokens(file.tokens);
     const settled = settleTheme(asWritten, file.demo, { companyName: own.companyName ?? "Company", logo: null, logoInverse: null });
@@ -44,12 +45,12 @@ export async function addShippedThemes(db: Prisma.TransactionClient, { own = {},
     const base = moveThemeAssets(settled.tokens, places);
     // Their names begin with the theme's id, so nobody else has them.
     const components = file.components.map((c) => customComponentInputSchema.parse(c));
-    if (components.length) await db.componentDefinition.createMany({ data: components.map((c) => ({ ...c, args: json(c.args), createdById: made.createdById })), skipDuplicates: true });
+    await addAll(db, "ComponentDefinition", components.map((c) => ({ ...c, args: json(c.args), createdById: made.createdById })), { skip: true });
     const origin = themeOrigin(file, { source: "bundled", sha256, trust: "official" }, { fonts: asWritten.fonts.custom, base, todo: settled.todo });
     const tokens = json({ ...base, ...(own.labels && { labels: own.labels }) });
-    const row = await db.theme.create({ data: { name: file.name, description: file.description, draft: tokens, origin: json(origin), isDefault: i === 0, ...made } });
-    const version = await db.themeVersion.create({ data: { themeId: row.id, number: 1, tokens, note: "First version", origin: json(settledOrigin(origin)), ...made } });
-    await db.theme.update({ where: { id: row.id }, data: { latestVersionId: version.id } });
+    const row = await db.Theme.create({ name: file.name, description: file.description, draft: tokens, origin: json(origin), isDefault: i === 0, ...made });
+    const version = await db.ThemeVersion.create({ themeId: row.id, number: 1, tokens, note: "First version", origin: json(settledOrigin(origin)), ...made });
+    there(await db.Theme.where({ id: row.id }).updateFirst({ latestVersionId: version.id }));
   }
 }
 
@@ -87,26 +88,26 @@ export function valuesHash(tokens: unknown): string {
  * every report looks as it did. A theme that began in any other way is left
  * as it is. Safe to run on every start. Returns how many were noted.
  */
-export async function markShippedThemes(prisma: PrismaClient): Promise<number> {
-  const unmarked = { origin: { equals: Prisma.DbNull } };
-  if (!(await prisma.theme.count({ where: unmarked }))) return 0;
+export async function markShippedThemes(db: Db): Promise<number> {
+  const unmarked: Where<"Theme"> = (t) => t.origin.isNull();
+  if (!(await count(db.Theme.where(unmarked)))) return 0;
   const shipped = await shippedThemes();
-  return prisma.$transaction(
+  return db.transaction(
     async (tx) => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('flawtrail-setup'))`;
+      await tx.run(sql`SELECT pg_advisory_xact_lock(hashtext('flawtrail-setup'))`);
       let marked = 0;
-      for (const { id } of await tx.theme.findMany({ where: unmarked, select: { id: true } })) {
-        const first = await tx.themeVersion.findUnique({ where: { themeId_number: { themeId: id, number: 1 } }, select: { tokens: true } });
+      for (const { id } of await tx.Theme.where(unmarked).select("id").all()) {
+        const first = await tx.ThemeVersion.where({ themeId: id, number: 1 }).select("tokens").first();
         const from = first && shipped.find((t) => t.theme.id === UNMARKED[valuesHash(first.tokens)]);
         if (!from) continue;
         const release = from.versions.at(-1)!;
         const origin: ThemeOrigin = themeOrigin({ ...from.theme, version: release.version, minFlawtrail: undefined, assets: [] }, { source: "bundled", sha256: release.sha256, trust: "official" }, { fonts: [], base: parseThemeTokens(first.tokens), todo: [] });
-        marked += (await tx.theme.updateMany({ where: { id, ...unmarked }, data: { origin: json(origin) } })).count;
+        marked += await tx.Theme.where({ id }).where(unmarked).updateAndCount({ origin: json(origin) });
         // Going back to one of these has to keep the theme what it is.
-        await tx.themeVersion.updateMany({ where: { themeId: id, ...unmarked }, data: { origin: json(origin) } });
+        await tx.ThemeVersion.where((v) => and(v.themeId.eq(id), v.origin.isNull())).updateAndCount({ origin: json(origin) });
       }
       return marked;
     },
-    { timeout: 60_000, maxWait: 60_000 },
+    { timeout: 60_000 },
   );
 }

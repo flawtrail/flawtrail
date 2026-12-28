@@ -1,9 +1,19 @@
+import { and, count, type Where } from "@flawtrail/db";
+
 // Sign-in methods for Settings → Sign-in. Secrets are masked; values pinned
 // by environment variables are marked so the page can show them read-only.
 export default defineEventHandler(async (event) => {
   await requirePermission(event, "settings.manage");
-  const withPassword = { isActive: true, kind: "human", passwordHash: { not: null } };
-  const [providers, rows, o, roles, passkeyPeople, passwordPeople, secondStepPeople] = await Promise.all([loadAuthProviders(), prisma.authProvider.findMany(), orgSettings(), prisma.role.findMany({ orderBy: { name: "asc" }, select: { key: true, name: true } }), prisma.user.count({ where: { isActive: true, passkeys: { some: {} } } }), prisma.user.count({ where: withPassword }), prisma.user.count({ where: { ...withPassword, totpSince: { not: null } } })]);
+  const withPassword: Where<"User"> = (u) => and(u.isActive.eq(true), u.kind.eq("human"), u.passwordHash.isNotNull());
+  const [providers, rows, o, roles, passkeyPeople, passwordPeople, secondStepPeople] = await Promise.all([
+    loadAuthProviders(),
+    db.AuthProvider.all(),
+    orgSettings(),
+    db.Role.orderBy((r) => r.name.asc()).select("key", "name").all(),
+    count(db.User.where((u) => and(u.isActive.eq(true), u.passkeys.some()))),
+    count(db.User.where(withPassword)),
+    count(db.User.where((u) => and(withPassword(u), u.totpSince.isNotNull()))),
+  ]);
   return {
     passwordLogin: o.passwordLogin,
     passkeyLogin: o.passkeyLogin,

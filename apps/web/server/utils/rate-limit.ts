@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { Prisma } from "@flawtrail/db";
+import { and, type Db, plus, sql } from "@flawtrail/db";
 import type { H3Event } from "h3";
 
 // Limits per window, counted in the database: with several web servers a guess counts
@@ -29,7 +29,7 @@ const hashOf = (key: string) => createHash("sha256").update(key).digest("hex");
 function sweep() {
   if (Date.now() - lastSweep < SWEEP_MS) return;
   lastSweep = Date.now();
-  prisma.$executeRaw`DELETE FROM "Counter" WHERE "until" < now() AT TIME ZONE 'utc' AND coalesce("lockedUntil" < now() AT TIME ZONE 'utc', true)`.catch((e) => console.error("[limits] could not tidy up", e));
+  db.run(sql`DELETE FROM "Counter" WHERE "until" < now() AT TIME ZONE 'utc' AND coalesce("lockedUntil" < now() AT TIME ZONE 'utc', true)`).catch((e) => console.error("[limits] could not tidy up", e));
 }
 
 /** Counts an attempt. Returns how to take it back, where only the failed ones should count. */
@@ -38,7 +38,7 @@ export async function throttleKey(key: string, o: RateLimit): Promise<() => Prom
   const id = hashOf(key);
   const limit = o.limit * DEV_FACTOR;
   // No row comes back while it is locked, and an attempt then doesn't count.
-  const [now] = await prisma.$queryRaw<{ until: Date; locked: boolean }[]>`
+  const [now] = await db.rows(sql`
     INSERT INTO "Counter" AS c ("key", "count", "until")
     VALUES (${id}, 1, now() AT TIME ZONE 'utc' + ${o.windowMs}::int * interval '1 millisecond')
     ON CONFLICT ("key") DO UPDATE SET
@@ -46,11 +46,11 @@ export async function throttleKey(key: string, o: RateLimit): Promise<() => Prom
       "until" = CASE WHEN c."until" < now() AT TIME ZONE 'utc' THEN excluded."until" ELSE c."until" END,
       "lockedUntil" = CASE WHEN c."until" >= now() AT TIME ZONE 'utc' AND c."count" >= ${limit}::int THEN now() AT TIME ZONE 'utc' + ${o.lockMs}::int * interval '1 millisecond' END
     WHERE c."lockedUntil" IS NULL OR c."lockedUntil" <= now() AT TIME ZONE 'utc'
-    RETURNING "until", "lockedUntil" IS NOT NULL AS "locked"`;
+    RETURNING "until", "lockedUntil" IS NOT NULL AS "locked"`, { until: "date", locked: "bool" });
   if (!now || now.locked) throw sayError(429, "tooManyAttempts");
   return async () => {
     // Only in the window it was counted in. When it fails the attempt stays counted, which is the safe side.
-    await prisma.counter.updateMany({ where: { key: id, until: now.until, count: { gt: 0 } }, data: { count: { decrement: 1 } } }).catch((e) => console.error("[limits] could not take an attempt back", e));
+    await db.Counter.where((c) => and(c.key.eq(id), c.until.eq(now.until), c.count.gt(0))).updateAndCount((c) => ({ count: plus(c.count, -1) })).catch((e) => console.error("[limits] could not take an attempt back", e));
   };
 }
 
@@ -60,22 +60,22 @@ export async function throttle(event: H3Event, key: string, o: RateLimit): Promi
   try {
     return await throttleKey(counted, o);
   } catch (e) {
-    const until = (e as { statusCode?: number }).statusCode === 429 && (await prisma.counter.findUnique({ where: { key: hashOf(counted) }, select: { lockedUntil: true } }))?.lockedUntil;
+    const until = (e as { statusCode?: number }).statusCode === 429 && (await db.Counter.where({ key: hashOf(counted) }).select("lockedUntil").first())?.lockedUntil;
     if (until) setResponseHeader(event, "Retry-After", Math.max(1, Math.ceil((until.getTime() - Date.now()) / 1000)));
     throw e;
   }
 }
 
 export async function resetThrottle(key: string): Promise<void> {
-  await prisma.counter.deleteMany({ where: { key: hashOf(key) } });
+  await db.Counter.where({ key: hashOf(key) }).deleteAndCount();
 }
 
 /** True for the first one to ask, and for nobody else until the time is over. */
-export async function onceIn(db: Prisma.TransactionClient, key: string, ms: number): Promise<boolean> {
-  const rows = await db.$queryRaw<unknown[]>`
+export async function onceIn(db: Db, key: string, ms: number): Promise<boolean> {
+  const rows = await db.rows(sql`
     INSERT INTO "Counter" AS c ("key", "count", "until")
     VALUES (${hashOf(key)}, 1, now() AT TIME ZONE 'utc' + ${ms}::int * interval '1 millisecond')
     ON CONFLICT ("key") DO UPDATE SET "until" = excluded."until" WHERE c."until" < now() AT TIME ZONE 'utc'
-    RETURNING "key"`;
+    RETURNING "key"`, { key: "text" });
   return rows.length > 0;
 }

@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { isIP } from "node:net";
 import type { H3Event } from "h3";
 import { type AuthenticationResponseJSON, type RegistrationResponseJSON, verifyAuthenticationResponse, verifyRegistrationResponse } from "@simplewebauthn/server";
-import type { Passkey, Prisma } from "@flawtrail/db";
+import { type Db, type Row, sql, there } from "@flawtrail/db";
 import { z } from "zod";
 
 // Passkeys (WebAuthn). The browser signs a random challenge together with the
@@ -74,9 +74,9 @@ type Purpose = "register" | "sign_in";
 /** Store a challenge and tie it to this browser with a cookie. */
 export async function issueChallenge(event: H3Event, site: PasskeySite, c: { purpose: Purpose; challenge: string; userId?: string }): Promise<void> {
   const now = Date.now();
-  prisma.passkeyChallenge.deleteMany({ where: { expiresAt: { lt: new Date(now) } } }).catch(() => {});
+  db.PasskeyChallenge.where((p) => p.expiresAt.lt(new Date(now))).deleteAndCount().catch(() => {});
   const id = randomBytes(32).toString("base64url");
-  await prisma.passkeyChallenge.create({ data: { ...c, id, expiresAt: new Date(now + CHALLENGE_TTL_MS) } });
+  await db.PasskeyChallenge.create({ ...c, id, expiresAt: new Date(now + CHALLENGE_TTL_MS) });
   setCookie(event, COOKIE, id, { httpOnly: true, sameSite: "strict", secure: site.origin.startsWith("https:"), path: "/api", maxAge: CHALLENGE_TTL_MS / 1000 });
 }
 
@@ -88,9 +88,9 @@ export async function takeChallenge(event: H3Event, purpose: Purpose, userId: st
   const id = getCookie(event, COOKIE);
   if (!id) return null;
   deleteCookie(event, COOKIE, { path: "/api" });
-  const row = await prisma.passkeyChallenge.findUnique({ where: { id } });
+  const row = await db.PasskeyChallenge.first({ id });
   // Of several requests with the same challenge, only one deletes the row.
-  const { count } = await prisma.passkeyChallenge.deleteMany({ where: { id } });
+  const count = await db.PasskeyChallenge.where({ id }).deleteAndCount();
   if (!row || count !== 1) return null;
   return row.purpose === purpose && row.userId === userId && row.expiresAt.getTime() > Date.now() ? row.challenge : null;
 }
@@ -148,7 +148,7 @@ export async function verifyNewPasskey(site: PasskeySite, challenge: string, r: 
  * out. The library refuses a counter that didn't grow, which points to a
  * copied key, unless both are zero: synced passkeys don't count.
  */
-export async function verifyPasskeySignIn(site: PasskeySite, challenge: string, r: z.infer<typeof authenticationResponse>, passkey: Pick<Passkey, "credentialId" | "publicKey" | "counter" | "userId">): Promise<number | null> {
+export async function verifyPasskeySignIn(site: PasskeySite, challenge: string, r: z.infer<typeof authenticationResponse>, passkey: Pick<Row<"Passkey">, "credentialId" | "publicKey" | "counter" | "userId">): Promise<number | null> {
   // Nobody typed a username, so the passkey itself must say whose it is.
   if (Buffer.from(r.response.userHandle ?? "", "base64url").toString() !== passkey.userId) return null;
   try {
@@ -169,9 +169,9 @@ export async function verifyPasskeySignIn(site: PasskeySite, challenge: string, 
 // ── A person's passkeys ──
 
 /** Run with the person's row locked, so two requests can't both pass a check on how many passkeys there are. */
-export function withPasskeysLocked<T>(userId: string, fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
-  return prisma.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
+export function withPasskeysLocked<T>(userId: string, fn: (tx: Db) => Promise<T>): Promise<T> {
+  return db.transaction(async (tx) => {
+    await tx.run(sql`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`);
     return fn(tx);
   });
 }
@@ -179,7 +179,7 @@ export function withPasskeysLocked<T>(userId: string, fn: (tx: Prisma.Transactio
 /** Whether they could still sign in without any passkey: a password the organisation accepts, or a linked sign-in that is switched on. */
 export async function canSignInWithoutPasskey(userId: string): Promise<boolean> {
   const [user, org, providers] = await Promise.all([
-    prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { passwordHash: true, identities: { select: { provider: true } } } }),
+    db.User.where({ id: userId }).select("passwordHash").include("identities", (o) => o.select("provider")).first().then(there),
     orgSettings(),
     loadAuthProviders(),
   ]);

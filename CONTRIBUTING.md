@@ -87,10 +87,10 @@ to the pull request, with example data only.
 
 1. Change `packages/db/prisma/schema.prisma`.
 2. `pnpm db:migration --name what-it-does` writes the SQL to
-   `packages/db/prisma/migrations`. Read it. A renamed column comes out as one
-   dropped and one added, which loses what was in it, so write that one by hand.
-   Put `BEGIN;` first and `COMMIT;` last, so a failed update leaves nothing
-   half done.
+   `packages/db/prisma/migrations` and says what would be lost. Read it. A
+   renamed column comes out as one dropped and one added, which loses what was in
+   it, so write that one by hand. Leave `BEGIN;` first and `COMMIT;` last, so a
+   failed update leaves nothing half done.
 3. `pnpm db:setup` applies it, and `pnpm db:check` compares the result with the
    schema.
 

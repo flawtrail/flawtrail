@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import type { TokenRight } from "@flawtrail/core";
 import type { H3Event } from "h3";
-import type { Prisma } from "@flawtrail/db";
+import { addAll, allOf, always, and, type CollectionRowOf, count, each, everything, or, there, type Where } from "@flawtrail/db";
 import { aiMayRead, engagementScope, teamScope, writeScope } from "./access";
 import { ACCOUNT, TOKEN_PREFIX, accountOf, type SessionUser } from "./auth";
 import { OAuthError, RESOURCES, isThisComputer, provesChallenge, signInChallenge, type AuthorizeRequest, type Resource } from "./oauth";
@@ -34,9 +34,8 @@ function newToken(kind: Kind, expiresAt: Date | null) {
   return { secret, row: { kind, tokenHash: hashSecret(secret), expiresAt } };
 }
 
-// Asked for when it is needed: auth.ts uses this file too, and may still be loading.
-const withAccounts = () => ({ agent: { select: ACCOUNT }, user: { select: ACCOUNT } }) satisfies Prisma.AgentConnectionInclude;
-type Connection = Prisma.AgentConnectionGetPayload<{ include: ReturnType<typeof withAccounts> }>;
+const withAccounts = db.AgentConnection.fragment((c) => c.include("agent", (a) => always(a.with(ACCOUNT))).include("user", (u) => always(u.with(ACCOUNT))));
+type Connection = CollectionRowOf<ReturnType<typeof withAccounts>>;
 
 /** An agent that was made for a connection. It gets no tokens of the other kind: those wouldn't end where the person's own access does. */
 export const isConnectedApp = (email: string): boolean => /^app-[0-9a-f]{32}@agents\.invalid$/.test(email);
@@ -51,7 +50,7 @@ export interface ConnectionRules {
   aiBlockedLabels: string[];
 }
 export async function connectionRules(): Promise<ConnectionRules> {
-  const org = await prisma.orgSettings.findUnique({ where: { id: "org" }, select: { connectApps: true, aiBlockedLabels: true } });
+  const org = await db.OrgSettings.where({ id: "org" }).select("connectApps", "aiBlockedLabels").first();
   return { everybody: !!org?.connectApps, aiBlockedLabels: org?.aiBlockedLabels ?? [] };
 }
 
@@ -64,7 +63,7 @@ export const mayConnect = async (user: SessionUser): Promise<boolean> => may(use
 export const mayHaveKeys = (user: SessionUser, { everybody }: ConnectionRules): boolean => !user.outside && can(user, "findings.write") && may(user, everybody);
 
 /** Prisma filter: the engagements somebody can choose for an app. One that writes in their name also reaches those that are kept away from AI. */
-export const connectScope = async (user: SessionUser, direct = false): Promise<Prisma.EngagementWhereInput> => ({ AND: [writeScope(user), direct ? {} : aiMayRead((await connectionRules()).aiBlockedLabels)] });
+export const connectScope = async (user: SessionUser, direct = false): Promise<Where<"Engagement">> => (direct ? writeScope(user) : allOf(writeScope(user), aiMayRead((await connectionRules()).aiBlockedLabels)));
 
 /** Whether it works right now. Being deactivated or losing the right stops it, and getting that back starts it again. Ending it is for good. */
 const works = (c: Connection, { everybody }: ConnectionRules): boolean =>
@@ -100,7 +99,7 @@ export async function requireMcpCaller(event: H3Event): Promise<SessionUser> {
 /** A connected app with a token for this address. One for the other address is as good as none. */
 export async function requireConnection(event: H3Event, token: string | undefined, resource: Resource): Promise<SessionUser> {
   if (token) await throttle(event, "api-token", { limit: 600, windowMs: 60_000, lockMs: 60_000 });
-  const found = token?.startsWith(PREFIX.access) ? await prisma.agentConnectionToken.findUnique({ where: { tokenHash: hashSecret(token) }, include: { connection: { include: withAccounts() } } }) : null;
+  const found = token?.startsWith(PREFIX.access) ? await db.AgentConnectionToken.where({ tokenHash: hashSecret(token) }).include("connection", (a) => always(a.with(withAccounts))).first() : null;
   const now = new Date();
   const c = found?.kind === "access" && found.expiresAt && found.expiresAt > now ? found.connection : null;
   const rules = await connectionRules();
@@ -111,14 +110,14 @@ export async function requireConnection(event: H3Event, token: string | undefine
     throw createError({ statusCode: 401, statusMessage: wrong || (token ? "This connection ended or has to be renewed. Sign in again from the app." : "Sign in from the app, or send an API token as Authorization: Bearer sk_…") });
   }
   if (!c.lastUsedAt || now.getTime() - c.lastUsedAt.getTime() > 60_000) {
-    prisma.agentConnection.update({ where: { id: c.id }, data: { lastUsedAt: now, lastUsedIp: keptIp(event) } }).catch(() => {});
+    db.AgentConnection.where({ id: c.id }).updateAndCount({ lastUsedAt: now, lastUsedIp: keptIp(event) }).catch(() => {});
   }
   return callerOf(c, rules);
 }
 
 /** Who made an earlier request, by the key or connection it came with, as they are now. Null when that has ended. */
 export async function callerAgain(tokenId: string): Promise<SessionUser | null> {
-  const [c, token, rules] = await Promise.all([prisma.agentConnection.findUnique({ where: { id: tokenId }, include: withAccounts() }), prisma.apiToken.findUnique({ where: { id: tokenId }, include: withOwner() }), connectionRules()]);
+  const [c, token, rules] = await Promise.all([db.AgentConnection.where({ id: tokenId }).with(withAccounts).first(), db.ApiToken.where({ id: tokenId }).with(withOwner).first(), connectionRules()]);
   if (c) return works(c, rules) ? callerOf(c, rules) : null;
   return callerOfKey(token, rules);
 }
@@ -149,47 +148,39 @@ export async function allowConnection(event: H3Event, me: SessionUser, request: 
   const direct = mayWriteAs(me, request) && allowed.scope === "write" && allowed.direct;
   const report = allowed.scope === "write" && allowed.report;
   const ids = allowed.everywhere ? [] : [...new Set(allowed.engagementIds)];
-  const engagements = await prisma.engagement.findMany({ where: { AND: [{ id: { in: ids } }, await connectScope(me, direct)] }, select: { id: true } });
+  const engagements = await db.Engagement.where((e) => e.id.in(ids)).where(await connectScope(me, direct)).select("id").all();
   if (engagements.length !== ids.length) throw createError({ statusCode: 409, statusMessage: "An app can no longer reach one of these engagements. Reload the page and choose again." });
 
   const { client } = request;
   const clientHash = hashSecret(client.id);
   // The same app and person always get the same agent, also when they press Allow twice.
   const email = `app-${hashSecret(`${clientHash}:${me.id}`).slice(0, 32)}@agents.invalid`;
-  const role = await prisma.role.findUnique({ where: { key: "agent" }, select: { id: true } });
+  const role = await db.Role.where({ key: "agent" }).select("id").first();
   if (!role) throw createError({ statusCode: 409, statusMessage: "The agent role is missing. Ask an administrator to restore it under Roles." });
 
   const code = newToken("code", new Date(Date.now() + CODE_MS));
-  const { agent, added, connection } = await prisma.$transaction(async (tx) => {
-    const agent = await tx.user.upsert({
-      where: { email },
-      update: {},
-      create: { email, kind: "agent", name: `${client.name}, for ${me.name}`.slice(0, 120), title: "Connected app", description: "Made when they connected this app. It reaches only what they let it in to.", passwordHash: null, roleId: role.id, ownerId: me.id },
-      select: { id: true, name: true, isActive: true },
-    });
+  const { agent, added, connection } = await db.transaction(async (tx) => {
+    const agent = await tx.User.select("id", "name", "isActive").upsert({ create: { email, kind: "agent", name: `${client.name}, for ${me.name}`.slice(0, 120), title: "Connected app", description: "Made when they connected this app. It reaches only what they let it in to.", passwordHash: null, roleId: role.id, ownerId: me.id }, update: {}, conflictOn: ["email"] });
     if (!agent.isActive) throw createError({ statusCode: 403, statusMessage: `An administrator switched "${agent.name}" off. Ask them to switch it on again.` });
-    const on = await tx.engagementMember.findMany({ where: { userId: agent.id, engagementId: { in: ids } }, select: { engagementId: true } });
+    const on = await tx.EngagementMember.where((e) => and(e.userId.eq(agent.id), e.engagementId.in(ids))).select("engagementId").all();
     const added = ids.filter((id) => !on.some((m) => m.engagementId === id));
-    await tx.engagementMember.createMany({ data: added.map((engagementId) => ({ engagementId, userId: agent.id, role: "agent" })), skipDuplicates: true });
-    await tx.agentConnection.deleteMany({ where: { userId: me.id, startedAt: null, createdAt: { lt: new Date(Date.now() - UNFINISHED_MS) } } });
-    const connection = await tx.agentConnection.create({
-      data: {
-        agentId: agent.id,
-        userId: me.id,
-        clientName: client.name,
-        clientHash,
-        redirectUri: request.redirectUri,
-        codeChallenge: request.codeChallenge,
-        resource: request.resource,
-        scope: allowed.scope,
-        direct,
-        report,
-        everywhere: allowed.everywhere,
-        engagementIds: ids,
-        expiresAt: allowed.days ? new Date(Date.now() + allowed.days * 86_400_000) : null,
-        tokens: { create: code.row },
-      },
-      select: { id: true, expiresAt: true },
+    await addAll(tx, "EngagementMember", added.map((engagementId) => ({ engagementId, userId: agent.id, role: "agent" })), { skip: true });
+    await tx.AgentConnection.where((a) => and(a.userId.eq(me.id), a.startedAt.isNull(), a.createdAt.lt(new Date(Date.now() - UNFINISHED_MS)))).deleteAndCount();
+    const connection = await tx.AgentConnection.select("id", "expiresAt").create({
+      agentId: agent.id,
+      userId: me.id,
+      clientName: client.name,
+      clientHash,
+      redirectUri: request.redirectUri,
+      codeChallenge: request.codeChallenge,
+      resource: request.resource,
+      scope: allowed.scope,
+      direct,
+      report,
+      everywhere: allowed.everywhere,
+      engagementIds: ids,
+      expiresAt: allowed.days ? new Date(Date.now() + allowed.days * 86_400_000) : null,
+      tokens: each([code.row]),
     });
     return { agent, added, connection };
   });
@@ -231,7 +222,7 @@ const scopeOf = (c: Connection, rules: ConnectionRules): string => ["read", ...(
  * The new ones are always for the same address and the same rights as the person allowed, whatever is asked for now.
  */
 async function trade(event: H3Event, kind: "code" | "refresh", secret: string, clientId: string, resource: Resource | undefined, fits: (c: Connection) => boolean = () => true): Promise<TokenAnswer> {
-  const found = await prisma.agentConnectionToken.findUnique({ where: { tokenHash: hashSecret(secret) }, include: { connection: { include: withAccounts() } } });
+  const found = await db.AgentConnectionToken.where({ tokenHash: hashSecret(secret) }).include("connection", (a) => always(a.with(withAccounts))).first();
   const c = found?.connection;
   if (!found || !c || found.kind !== kind || c.clientHash !== hashSecret(clientId) || !fits(c)) throw new OAuthError("invalid_grant", NOT_GOOD);
   if (resource && resource !== c.resource) throw new OAuthError("invalid_target", `This connection is for ${RESOURCES[c.resource as Resource].path} only. Sign in again for the other address.`);
@@ -243,17 +234,17 @@ async function trade(event: H3Event, kind: "code" | "refresh", secret: string, c
   if ((!found.usedAt || lost) && ((found.expiresAt && found.expiresAt <= now) || !works(c, rules))) throw new OAuthError("invalid_grant", NOT_GOOD);
   const answer = found.usedAt && !lost
     ? null
-    : await prisma.$transaction(async (tx) => {
+    : await db.transaction(async (tx) => {
         // Two at the same time: only one of them gets a row.
-        const { count } = await tx.agentConnectionToken.updateMany({ where: lost ? { fromId: found.id, kind: "refresh", usedAt: null } : { id: found.id, usedAt: null }, data: { usedAt: now } });
+        const count = await tx.AgentConnectionToken.where(lost ? (a) => and(a.fromId.eq(found.id), a.kind.eq("refresh"), a.usedAt.isNull()) : (a) => and(a.id.eq(found.id), a.usedAt.isNull())).updateAndCount({ usedAt: now });
         if (!count) return null;
-        if (lost) await tx.agentConnectionToken.deleteMany({ where: { fromId: found.id, kind: "access" } });
-        await tx.agentConnectionToken.deleteMany({ where: { connectionId: c.id, kind: "access", expiresAt: { lt: now } } });
-        if (!c.startedAt) await tx.agentConnection.update({ where: { id: c.id }, data: { startedAt: now } });
+        if (lost) await tx.AgentConnectionToken.where({ fromId: found.id, kind: "access" }).deleteAndCount();
+        await tx.AgentConnectionToken.where((a) => and(a.connectionId.eq(c.id), a.kind.eq("access"), a.expiresAt.lt(now))).deleteAndCount();
+        if (!c.startedAt) there(await tx.AgentConnection.where({ id: c.id }).updateFirst({ startedAt: now }));
         const until = Math.min(now.getTime() + ACCESS_MS, c.expiresAt?.getTime() ?? Infinity);
         const access = newToken("access", new Date(until));
         const refresh = newToken("refresh", null);
-        await tx.agentConnectionToken.createMany({ data: [access.row, refresh.row].map((row) => ({ ...row, connectionId: c.id, fromId: kind === "refresh" ? found.id : null })) });
+        await addAll(tx, "AgentConnectionToken", [access.row, refresh.row].map((row) => ({ ...row, connectionId: c.id, fromId: kind === "refresh" ? found.id : null })));
         return { access_token: access.secret, token_type: "Bearer" as const, expires_in: Math.floor((until - now.getTime()) / 1000), refresh_token: refresh.secret, scope: scopeOf(c, rules) };
       });
   if (answer) return answer;
@@ -271,27 +262,27 @@ export const refreshTokens = (event: H3Event, clientId: string, resource: Resour
 
 /** For good, and at once. False when it had already ended. */
 async function endConnection(id: string, by: "person" | "admin" | "app" | "reuse"): Promise<boolean> {
-  const { count } = await prisma.agentConnection.updateMany({ where: { id, endedAt: null }, data: { endedAt: new Date(), endedBy: by } });
-  await prisma.agentConnectionToken.deleteMany({ where: { connectionId: id } });
+  const count = await db.AgentConnection.where({ id, endedAt: null }).updateAndCount({ endedAt: new Date(), endedBy: by });
+  await db.AgentConnectionToken.where({ connectionId: id }).deleteAndCount();
   return count > 0;
 }
 
 /** All that somebody let in, and their own API keys. When a password is changed or a device is lost, whoever had it may have connected an app or made a key too. */
 export async function endConnectionsOf(userId: string, by: "person" | "admin"): Promise<{ apps: number; keys: number }> {
   const [all, keys] = await Promise.all([
-    prisma.agentConnection.findMany({ where: { userId, endedAt: null }, select: { id: true, startedAt: true } }),
-    prisma.apiToken.updateMany({ where: { userId, AND: stillOpen() }, data: { revokedAt: new Date() } }),
+    db.AgentConnection.where({ userId, endedAt: null }).select("id", "startedAt").all(),
+    db.ApiToken.where((a) => and(a.userId.eq(userId), stillOpen()(a))).updateAndCount({ revokedAt: new Date() }),
   ]);
   for (const c of all) await endConnection(c.id, by);
-  return { apps: all.filter((c) => c.startedAt).length, keys: keys.count };
+  return { apps: all.filter((c) => c.startedAt).length, keys };
 }
 
 /** Prisma filter: keys that weren't revoked, and whose time isn't up. */
-export const stillOpen = (): Prisma.ApiTokenWhereInput => ({ revokedAt: null, OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] });
+export const stillOpen = (): Where<"ApiToken"> => (a) => and(a.revokedAt.isNull(), or(a.expiresAt.isNull(), a.expiresAt.gt(new Date())));
 
 /** The app signs out (RFC 7009). It never hears whether the token was known. */
 export async function revokeToken(event: H3Event, clientId: string, token: string): Promise<void> {
-  const found = await prisma.agentConnectionToken.findUnique({ where: { tokenHash: hashSecret(token) }, include: { connection: { include: withAccounts() } } });
+  const found = await db.AgentConnectionToken.where({ tokenHash: hashSecret(token) }).include("connection", (a) => always(a.with(withAccounts))).first();
   const c = found?.connection;
   if (!c || found.kind === "code" || c.clientHash !== hashSecret(clientId)) return;
   if (await endConnection(c.id, "app")) await recordActivity(event, { actor: accountOf(c.agent), action: "disconnected_app", entityType: "connection", entityId: c.id, metadata: { app: c.clientName, person: c.user.name } });
@@ -299,7 +290,7 @@ export async function revokeToken(event: H3Event, clientId: string, token: strin
 
 /** Somebody ends one: their own, or any of them for whoever manages agents. */
 export async function disconnectApp(event: H3Event, me: SessionUser, id: string, by: "person" | "admin"): Promise<void> {
-  const c = await prisma.agentConnection.findFirst({ where: { id, ...(by === "person" && { userId: me.id }) }, select: { clientName: true, user: { select: { name: true } } } });
+  const c = await db.AgentConnection.where((a) => and(a.id.eq(id), by === "person" ? a.userId.eq(me.id) : everything())).select("clientName").include("user", (u) => always(u.select("name"))).first();
   if (!c) notFound("That connection");
   if (await endConnection(id, by)) await recordActivity(event, { actor: me, action: "disconnected_app", entityType: "connection", entityId: id, metadata: { name: c.clientName, ...(by === "admin" && { person: c.user.name }) } });
 }
@@ -308,14 +299,15 @@ export async function disconnectApp(event: H3Event, me: SessionUser, id: string,
 // Showing them
 
 /** Those that count, and those that were ended because somebody used an old token again: people should hear about that. */
-export async function listConnections(where: Prisma.AgentConnectionWhereInput, reader: SessionUser) {
+export async function listConnections(where: Where<"AgentConnection">, reader: SessionUser) {
   const now = Date.now();
-  const rows = await prisma.agentConnection.findMany({
-    where: { AND: [where, { startedAt: { not: null } }, { OR: [{ endedAt: null, OR: [{ expiresAt: null }, { expiresAt: { gt: new Date(now) } }] }, { endedBy: "reuse", endedAt: { gt: new Date(now - SHOW_ENDED_MS) } }] }] },
-    orderBy: { createdAt: "desc" },
-    take: 500,
-    include: withAccounts(),
-  });
+  const rows = await db.AgentConnection.where(where)
+    .where((a) => a.startedAt.isNotNull())
+    .where((a) => or(and(a.endedAt.isNull(), or(a.expiresAt.isNull(), a.expiresAt.gt(new Date(now)))), and(a.endedBy.eq("reuse"), a.endedAt.gt(new Date(now - SHOW_ENDED_MS)))))
+    .orderBy((a) => a.createdAt.desc())
+    .limit(500)
+    .with(withAccounts)
+    .all();
   const rules = await connectionRules();
   return Promise.all(
     rows.map(async (c) => {
@@ -323,7 +315,7 @@ export async function listConnections(where: Prisma.AgentConnectionWhereInput, r
       const reaches = teamScope(caller);
       const [engagements, all] = c.endedAt
         ? [[], 0]
-        : await Promise.all([prisma.engagement.findMany({ where: { AND: [reaches, await engagementScope(reader)] }, orderBy: { code: "asc" }, select: { id: true, code: true, title: true } }), prisma.engagement.count({ where: reaches })]);
+        : await Promise.all([db.Engagement.where(reaches).where(await engagementScope(reader)).orderBy((e) => e.code.asc()).select("id", "code", "title").all(), count(db.Engagement.where(reaches))]);
       return {
         id: c.id,
         name: c.clientName,

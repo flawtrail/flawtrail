@@ -2,7 +2,7 @@ import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { defaultReportSections, docToMarkdown, markdownToDoc, type DocNode, type TokenRight } from "@flawtrail/core";
-import type { PrismaClient } from "@flawtrail/db";
+import { addAll, closeDb, count, each, json, sql, there } from "@flawtrail/db";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { testDatabase } from "../../worker/test/database";
 
@@ -33,12 +33,11 @@ const refused = (statusCode: number, part = "") => ({ statusCode, message: expec
 const OFF = "AI is turned off";
 
 describe.skipIf(!hasDb)("an agent that writes the report", () => {
-  let prisma: PrismaClient;
   let uploads: string;
   let shop: string;
   let bank: string;
 
-  const account = async (id: string) => accountOf(await prisma.user.findUniqueOrThrow({ where: { id }, select: ACCOUNT }));
+  const account = async (id: string) => accountOf(there(await db.User.where({ id }).with(ACCOUNT).first()));
   const session = async (id = "recon", rights: TokenRight[] = ["report"]) => ({ ...(await account(id)), rights, tokenId: `key-of-${id}` }) as Agent;
   /** Something that writes in Aisha's name: an app, or her own key. */
   const inName = async (more: object = {}) => ({ ...(await account("recon")), rights: ["report"], tokenId: "key-of-aisha", actsFor: { ...(await account("aisha")), app: "Claude Code", everywhere: true, engagementIds: [], direct: true, endsAt: null, aiBlockedLabels: [], ...more } }) as Agent;
@@ -47,37 +46,33 @@ describe.skipIf(!hasDb)("an agent that writes the report", () => {
   const write = async (agent: Agent, sectionId: string, text: string, more: object = {}, at = shop) =>
     writeSection(agent, sectionId, agentSectionSchema.parse({ text, revision: (await sections(agent, at)).find((s) => s.sectionId === sectionId)?.revision ?? "x", ...more }));
   const add = (agent: Agent, more: object = {}, at = shop) => addSection(agent, at, agentNewSectionSchema.parse({ title: "What we saw", text: "Calm.", ...more }));
-  const content = async (id: string) => (await prisma.reportSection.findUniqueOrThrow({ where: { id } })).content as unknown as DocNode;
+  const content = async (id: string) => (there(await db.ReportSection.first({ id }))).content as unknown as DocNode;
   const types = (d: DocNode) => d.content!.map((n) => n.type);
-  const titles = async (at = shop) => (await prisma.reportSection.findMany({ where: { engagementId: at }, orderBy: { order: "asc" }, select: { title: true } })).map((s) => s.title);
-  const versions = (sectionId: string) => prisma.reportSectionVersion.findMany({ where: { sectionId }, orderBy: { number: "asc" } });
+  const titles = async (at = shop) => (await db.ReportSection.where({ engagementId: at }).orderBy((r) => r.order.asc()).select("title").all()).map((s) => s.title);
+  const versions = (sectionId: string) => db.ReportSectionVersion.where({ sectionId }).orderBy((r) => r.number.asc()).all();
 
   beforeAll(async () => {
     uploads = process.env.UPLOADS_DIR = await mkdtemp(join(tmpdir(), "agent-report-"));
-    prisma = (await import("@flawtrail/db")).getPrisma();
-    vi.stubGlobal("prisma", prisma);
   });
   beforeEach(async () => {
-    await prisma.$executeRaw`TRUNCATE "User", "Role", "Engagement", "Finding", "Customer", "ActivityEvent", "Counter", "OrgSettings" CASCADE`;
-    await prisma.role.create({ data: { id: "tester", key: "tester", name: "Tester", permissions: ["findings.write"] } });
-    await prisma.role.create({ data: { id: "agent", key: "agent", name: "AI agent", permissions: ["agent.submit"] } });
-    for (const [id, name] of [["aisha", "Aisha Rahman"], ["jonas", "Jonas Lie"]] as const) await prisma.user.create({ data: { id, email: `${id}@fjord.example`, name, roleId: "tester" } });
-    for (const id of ["recon", "fuzz"]) await prisma.user.create({ data: { id, email: `${id}@agents.invalid`, name: `${id} agent`, kind: "agent", roleId: "agent", ownerId: "aisha" } });
+    await db.run(sql`TRUNCATE "User", "Role", "Engagement", "Finding", "Customer", "ActivityEvent", "Counter", "OrgSettings" CASCADE`);
+    await db.Role.create({ id: "tester", key: "tester", name: "Tester", permissions: ["findings.write"] });
+    await db.Role.create({ id: "agent", key: "agent", name: "AI agent", permissions: ["agent.submit"] });
+    for (const [id, name] of [["aisha", "Aisha Rahman"], ["jonas", "Jonas Lie"]] as const) await db.User.create({ id, email: `${id}@fjord.example`, name, roleId: "tester" });
+    for (const id of ["recon", "fuzz"]) await db.User.create({ id, email: `${id}@agents.invalid`, name: `${id} agent`, kind: "agent", roleId: "agent", ownerId: "aisha" });
     const engagement = async (code: string, team: string[]) =>
       (
-        await prisma.engagement.create({
-          data: {
-            code, title: code, type: "web_app", status: "reporting", language: "nb", createdById: "aisha",
-            members: { create: team.map((userId) => ({ userId, role: userId === "aisha" ? "lead" : "agent" })) },
-            sections: { create: defaultReportSections().map((s, order) => ({ title: s.title, content: s.content as object, order })) },
-          },
+        await db.Engagement.create({
+          code, title: code, type: "web_app", status: "reporting", language: "nb", createdById: "aisha",
+          members: each(team.map((userId) => ({ userId, role: userId === "aisha" ? "lead" : "agent" }))),
+          sections: each(defaultReportSections().map((s, order) => ({ title: s.title, content: json(s.content), order }))),
         })
       ).id;
     shop = await engagement("PT-26-001", ["aisha", "recon"]);
     bank = await engagement("PT-26-002", ["aisha", "fuzz"]);
   });
   afterAll(async () => {
-    await prisma?.$disconnect();
+    await closeDb();
     if (uploads) await rm(uploads, { recursive: true, force: true });
   });
 
@@ -131,7 +126,7 @@ describe.skipIf(!hasDb)("an agent that writes the report", () => {
     // And it can go on in what it made.
     expect(await write(recon, made.sectionId, "Better.")).toMatchObject({ changed: true });
     await expect(add(recon, { after: "nowhere" })).rejects.toMatchObject(refused(404, "after"));
-    await prisma.reportSection.createMany({ data: Array.from({ length: 60 - (await titles()).length }, (_, i) => ({ engagementId: shop, title: `S${i}`, content: markdownToDoc("x") as object, order: 100 + i })) });
+    await addAll(db, "ReportSection", Array.from({ length: 60 - (await titles()).length }, (_, i) => ({ engagementId: shop, title: `S${i}`, content: json(markdownToDoc("x")), order: 100 + i })));
     await expect(add(recon)).rejects.toMatchObject(refused(409, "60 sections"));
   });
 
@@ -161,7 +156,7 @@ describe.skipIf(!hasDb)("an agent that writes the report", () => {
     await expect(change!()).rejects.toMatchObject(refused(404, "That section doesn't exist"));
     await expect(more!()).rejects.toMatchObject(refused(404, "That engagement"));
     await expect(writeSection(recon, "nothing", agentSectionSchema.parse({ revision, text: "x" }))).rejects.toMatchObject(refused(404, "That section doesn't exist"));
-    expect(await prisma.reportSectionVersion.count()).toBe(0);
+    expect(await count(db.ReportSectionVersion)).toBe(0);
   });
 
   it("does nothing once the report was delivered, or its engagement locked, but can still read it", async () => {
@@ -169,24 +164,24 @@ describe.skipIf(!hasDb)("an agent that writes the report", () => {
     const key = await inName();
     const { sectionId, revision } = await named(recon, "Executive summary");
     for (const status of ["delivered", "closed"]) {
-      await prisma.engagement.update({ where: { id: shop }, data: { status } });
+      there(await db.Engagement.where({ id: shop }).updateFirst({ status }));
       for (const who of [recon, key]) {
         expect(await agentReadReport(who, shop)).toMatchObject({ canWrite: false, why: expect.stringContaining("deliver a new version") });
         await expect(writeSection(who, sectionId, agentSectionSchema.parse({ revision, text: "x" }))).rejects.toMatchObject(refused(409, status));
         await expect(add(who)).rejects.toMatchObject(refused(409, status));
       }
     }
-    await prisma.engagement.update({ where: { id: shop }, data: { status: "reporting", lock: "locking" } });
+    there(await db.Engagement.where({ id: shop }).updateFirst({ status: "reporting", lock: "locking" }));
     await expect(writeSection(recon, sectionId, agentSectionSchema.parse({ revision, text: "x" }))).rejects.toMatchObject({ statusCode: expect.toSatisfy((n: number) => [409, 423].includes(n)) });
-    expect(await prisma.reportSectionVersion.count()).toBe(0);
+    expect(await count(db.ReportSectionVersion)).toBe(0);
   });
 
   it("stays out of it where AI is turned off, except for somebody's own key", async () => {
     const recon = await session();
     const { sectionId, revision } = await named(recon, "Executive summary");
-    await prisma.orgSettings.upsert({ where: { id: "org" }, create: { id: "org", aiBlockedLabels: ["secret"] }, update: { aiBlockedLabels: ["secret"] } });
+    await db.OrgSettings.upsert({ create: { id: "org", aiBlockedLabels: ["secret"] }, update: { aiBlockedLabels: ["secret"] }, conflictOn: ["id"] });
     for (const off of [{ aiExcluded: true }, { aiExcluded: false, label: "secret" }]) {
-      await prisma.engagement.update({ where: { id: shop }, data: off });
+      there(await db.Engagement.where({ id: shop }).updateFirst(off));
       await expect(agentReadReport(recon, shop)).rejects.toMatchObject(refused(403, OFF));
       await expect(writeSection(recon, sectionId, agentSectionSchema.parse({ revision, text: "x" }))).rejects.toMatchObject(refused(403, OFF));
       await expect(add(recon)).rejects.toMatchObject(refused(403, OFF));
@@ -201,7 +196,7 @@ describe.skipIf(!hasDb)("an agent that writes the report", () => {
     expect((await versions(sectionId))[1]).toMatchObject({ createdById: "aisha", via: "Claude Code" });
     expect([...(await unreadSections(shop)).values()]).toMatchObject([{ version: 2, since: 1, by: "Aisha Rahman", via: "Claude Code" }]);
     // She was taken off the team since.
-    await prisma.engagementMember.delete({ where: { engagementId_userId: { engagementId: shop, userId: "aisha" } } });
+    there(await db.EngagementMember.where({ engagementId: shop, userId: "aisha" }).deleteFirst());
     await expect(writeSection(await inName(), sectionId, agentSectionSchema.parse({ revision, text: "Late" }))).rejects.toMatchObject({ statusCode: expect.toSatisfy((n: number) => [403, 404].includes(n)) });
     expect(docToMarkdown(await content(sectionId))).toContain("For Aisha.");
   });
@@ -230,7 +225,7 @@ describe.skipIf(!hasDb)("an agent that writes the report", () => {
   });
 
   describe("and the people who deliver it", () => {
-    const deliver = (known: Record<string, number>) => prisma.$transaction((tx) => assertSectionsKnown(tx, shop, known));
+    const deliver = (known: Record<string, number>) => db.transaction((tx) => assertSectionsKnown(tx, shop, known));
 
     it("were told of all that nobody has read", async () => {
       const recon = await session();

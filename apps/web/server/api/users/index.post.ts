@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { BUILTIN_ROLES, PLUGIN_ROLE } from "@flawtrail/core";
-import { hashPassword } from "@flawtrail/db";
+import { each, hashPassword } from "@flawtrail/db";
 
 const body = z.object({
   email: z.string().trim().toLowerCase().email().max(200),
@@ -22,17 +22,26 @@ export default defineEventHandler(async (event) => {
   const actor = await requirePermission(event, "users.manage");
   const b = await readValid(event, body);
   if (b.password && b.password.length < PASSWORD_MIN) throw createError({ statusCode: 400, statusMessage: `Passwords need at least ${PASSWORD_MIN} characters.` });
-  if (await prisma.user.findUnique({ where: { email: b.email } })) throw createError({ statusCode: 409, statusMessage: "Someone already has that email address." });
-  const role = await prisma.role.findUnique({ where: { id: b.roleId } });
+  if (await db.User.first({ email: b.email })) throw createError({ statusCode: 409, statusMessage: "Someone already has that email address." });
+  const role = await db.Role.first({ id: b.roleId });
   if (!role || role.key === PLUGIN_ROLE) throw createError({ statusCode: 400, statusMessage: "Choose a role." });
   if (AGENT_ROLES.has(role.key)) throw createError({ statusCode: 400, statusMessage: "That role is for AI agents. Create agents under Settings → Agents and API keys." });
   assertWithinReach(actor, role.permissions, "You can't give somebody a role with more permissions than your own.");
-  const vendor = b.vendorId ? await prisma.vendor.findUnique({ where: { id: b.vendorId } }) : null;
+  const vendor = b.vendorId ? await db.Vendor.first({ id: b.vendorId }) : null;
   if (b.vendorId && (!vendor || vendor.archived)) throw createError({ statusCode: 400, statusMessage: "That consultancy doesn't exist." });
   const belongs = { customerId: b.customerId ?? null, someCustomers: !b.customerId && !!b.someCustomers, worksFor: b.worksFor ?? [] };
   await assertBelongs(belongs, role, vendor?.id ?? null);
-  const user = await prisma.user.create({
-    data: { email: b.email, name: b.name, title: b.title, kind: "human", roleId: role.id, vendorId: vendor?.id ?? null, customerId: belongs.customerId, someCustomers: belongs.someCustomers, ...(belongs.someCustomers ? { worksFor: { create: [...new Set(belongs.worksFor)].map((customerId) => ({ customerId })) } } : {}), passwordHash: b.password ? await hashPassword(b.password) : null },
+  const user = await db.User.create({
+    email: b.email,
+    name: b.name,
+    title: b.title,
+    kind: "human",
+    roleId: role.id,
+    vendorId: vendor?.id ?? null,
+    customerId: belongs.customerId,
+    someCustomers: belongs.someCustomers,
+    worksFor: each(belongs.someCustomers ? [...new Set(belongs.worksFor)].map((customerId) => ({ customerId })) : []),
+    passwordHash: b.password ? await hashPassword(b.password) : null,
   });
   await recordActivity(event, { actor, action: "created_user", entityType: "user", entityId: user.id, metadata: { name: user.name, role: role.key, vendor: vendor?.name ?? null, ...(belongs.customerId ? { customer: belongs.customerId } : belongs.someCustomers ? { customers: belongs.worksFor } : {}), password: !!b.password } });
   return { id: user.id };

@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import type { APIRequestContext, Page } from "@playwright/test";
-import { prisma } from "@flawtrail/db";
+import { db, and, closeDb, count, there } from "@flawtrail/db";
 import { storageFor } from "./env";
 import { expect, isMobile, test } from "./fixtures";
 import { apiAs, engagementIds } from "./helpers";
@@ -18,14 +18,14 @@ const mode = async (pdfPasswords: string) => expect((await admin.patch("/api/set
 test.beforeAll(async ({ playwright }) => {
   admin = await apiAs(playwright, test.info().project.use.baseURL!, "admin");
   id = (await engagementIds(admin))[CODE]!;
-  was = (await prisma.orgSettings.findFirstOrThrow()).pdfPasswords;
+  was = (there(await db.OrgSettings.first())).pdfPasswords;
 });
 test.afterAll(async () => {
   await mode(was);
-  await prisma.engagement.update({ where: { id }, data: { pdfProtected: false } });
-  await prisma.pdfPassword.deleteMany({ where: { engagementId: id } });
+  there(await db.Engagement.where({ id }).updateFirst({ pdfProtected: false }));
+  await db.PdfPassword.where({ engagementId: id }).deleteAndCount();
   await admin.dispose();
-  await prisma.$disconnect();
+  await closeDb();
 });
 
 /** What pdf.js says about a file: its first words, or that it wants another password. */
@@ -117,6 +117,6 @@ test.describe("as a system owner", () => {
     expect(await opens(data, password)).toContain("Customer portal");
     // They can read it, and that is written down. Changing it isn't theirs.
     expect((await page.request.put(`/api/engagements/${id}/pdf-password`, { data: { on: false } })).status()).toBe(404);
-    expect(await prisma.activityEvent.count({ where: { engagementId: id, action: "read_pdf_password", actor: { email: "maria.haugen@nordlys.example" } } })).toBeGreaterThan(0);
+    expect(await count(db.ActivityEvent.where((a) => and(a.engagementId.eq(id), a.action.eq("read_pdf_password"), a.actor.some({ email: "maria.haugen@nordlys.example" }))))).toBeGreaterThan(0);
   });
 });

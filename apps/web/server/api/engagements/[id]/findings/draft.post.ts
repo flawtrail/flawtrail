@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { FINDING_DRAFT_SYSTEM_PROMPT, draftParts, draftProgress, findingDraftPrompt, findingDraftRequestSchema, parseFindingDraft, type FindingDraft } from "@flawtrail/core";
 import { aiErrorMessage, aiStream } from "../../../../utils/ai";
 import { aiImage } from "../../../../utils/ai/image";
+import { always } from "@flawtrail/db";
 
 const MAX_MS = 4 * 60_000;
 
@@ -19,7 +20,7 @@ export default defineEventHandler(async (event) => {
   await throttle(event, `ai-finding:${user.id}`, { limit: 15, windowMs: 10 * 60_000, lockMs: 60_000 });
   const req = await readValid(event, findingDraftRequestSchema);
   const images = req.proof.filter((p) => p.kind === "image").map((p, i) => aiImage(p.image, `Screenshot ${i + 1}`));
-  const system = req.systemId ? await prisma.engagementSystem.findUnique({ where: { engagementId_systemId: { engagementId: engagement.id, systemId: req.systemId } }, select: { system: { select: { name: true } } } }) : null;
+  const system = req.systemId ? await db.EngagementSystem.where({ engagementId: engagement.id, systemId: req.systemId }).select("systemId").include("system", (s) => always(s.select("name"))).first() : null;
   const prompt = findingDraftPrompt(req, {
     mark: randomBytes(6).toString("hex"),
     language: engagement.language,

@@ -4,7 +4,7 @@ import { offers, updateFor } from "../../utils/plugins/catalog";
 // nobody: it goes by what the server found the last time it looked.
 export default defineEventHandler(async (event) => {
   await requirePermission(event, "plugins.manage");
-  const rows = await prisma.plugin.findMany({ where: { versionId: { not: null } }, select: { id: true, version: { select: { version: true, sha256: true } } }, orderBy: { id: "asc" } });
+  const rows = await db.Plugin.where((p) => p.versionId.isNotNull()).orderBy((p) => p.id.asc()).select("id").include("version", (p) => p.select("version", "sha256")).all();
   if (!rows.length) return [];
   const available = await offers(await orgSettings());
   return rows.flatMap((p) => {

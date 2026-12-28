@@ -35,7 +35,7 @@ export default defineEventHandler(async (event) => {
   const id = param(event);
   const a = await requireEngagement(event, id, "write");
   const b = await readValid(event, body);
-  const t = b.templateId ? await prisma.findingTemplate.findFirst({ where: { id: b.templateId, archived: false } }) : null;
+  const t = b.templateId ? await db.FindingTemplate.first({ id: b.templateId, archived: false }) : null;
   if (b.templateId && !t) throw createError({ statusCode: 400, statusMessage: "That template doesn't exist." });
   const title = b.title ?? t?.title;
   if (!title) throw createError({ statusCode: 400, statusMessage: "Enter a title." });
@@ -47,7 +47,7 @@ export default defineEventHandler(async (event) => {
   const narrative = cleanNarrative({ ...from, ...(b.description ? { description: b.description } : {}) });
   const cvss = cvssUpdate(from?.cvssVector || "");
 
-  const f = await prisma.$transaction(async (tx) => {
+  const f = await db.transaction(async (tx) => {
     const created = await createFinding(tx, {
       engagementId: id,
       userId: a.user.id,
@@ -68,7 +68,7 @@ export default defineEventHandler(async (event) => {
     });
     if (b.draft?.checks.length) {
       const body = ["Check these points from the assistant:", ...b.draft.checks.map((c) => `- ${c}`)].join("\n");
-      await tx.commentThread.create({ data: { engagementId: id, findingId: created.id, visibility: "internal", createdById: a.user.id, comments: { create: { authorId: a.user.id, body } } } });
+      await tx.CommentThread.create({ engagementId: id, findingId: created.id, visibility: "internal", createdById: a.user.id, comments: (c) => c.create({ authorId: a.user.id, body }) });
     }
     return created;
   });

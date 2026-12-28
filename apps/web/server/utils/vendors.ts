@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Vendor } from "@flawtrail/db";
+import { type Row, same } from "@flawtrail/db";
 
 // Vendors: the consultancies hired for engagements. Their people are users
 // with vendorId set; what they reach is decided by engagement membership.
@@ -21,7 +21,7 @@ export const vendorSchema = z.object({
 /** No defaults: PATCH changes only what it is sent. */
 export const vendorPatchSchema = z.object(vendorShape).partial().extend({ archived: z.boolean().optional() });
 
-export function vendorRow(v: Vendor & { _count?: { users: number; engagements: number } }) {
+export function vendorRow(v: Row<"Vendor"> & { users?: number; engagements?: number }) {
   return {
     id: v.id,
     name: v.name,
@@ -29,14 +29,14 @@ export function vendorRow(v: Vendor & { _count?: { users: number; engagements: n
     contactEmail: v.contactEmail,
     notes: v.notes,
     archived: v.archived,
-    users: v._count?.users ?? 0,
-    engagements: v._count?.engagements ?? 0,
+    users: v.users ?? 0,
+    engagements: v.engagements ?? 0,
     createdAt: v.createdAt.toISOString(),
     updatedAt: v.updatedAt.toISOString(),
   };
 }
 
 export async function assertVendorNameFree(name: string, selfId: string | null) {
-  const clash = await prisma.vendor.findFirst({ where: { name: { equals: name, mode: "insensitive" } }, select: { id: true } });
+  const clash = await db.Vendor.where((v) => same(v.name, name)).select("id").first();
   if (clash && clash.id !== selfId) throw createError({ statusCode: 409, statusMessage: `A consultancy called "${name}" already exists.` });
 }

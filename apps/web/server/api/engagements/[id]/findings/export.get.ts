@@ -1,4 +1,5 @@
 import { NARRATIVE_FIELDS, findingRef, storedEnding, walk, writeFinding, type DocNode, type EvidenceKind } from "@flawtrail/core";
+import { and, or } from "@flawtrail/db";
 
 const MAX_BYTES = 500 * 1024 * 1024;
 
@@ -8,18 +9,18 @@ export default defineEventHandler(async (event) => {
   const id = param(event);
   const { user, engagement } = await requireEngagement(event, id, "full");
   await throttle(event, `export-findings:${user.id}`, { limit: 10, windowMs: 60_000, lockMs: 60_000 });
-  const findings = await prisma.finding.findMany({
-    where: { engagementId: id, number: { not: null }, state: { not: "dismissed" } },
-    orderBy: { number: "asc" },
-    include: { system: { select: { key: true } }, evidence: { orderBy: [{ order: "asc" }, { createdAt: "asc" }], include: { asset: true } } },
-  });
+  const findings = await db.Finding.where((f) => and(f.engagementId.eq(id), f.number.isNotNull(), f.state.neq("dismissed")))
+    .orderBy((f) => f.number.asc())
+    .include("system", (s) => s.select("key"))
+    .include("evidence", (e) => e.orderBy([(ev) => ev.order.asc(), (ev) => ev.createdAt.asc()]).include("asset"))
+    .all();
   if (!findings.length) throw createError({ statusCode: 404, statusMessage: "There are no findings to download yet." });
 
   const docsOf = (f: (typeof findings)[number]) => NARRATIVE_FIELDS.map(({ key }) => f[key] as DocNode | null);
   const pictureIds = new Set<string>();
   for (const f of findings) for (const doc of docsOf(f)) walk(doc, (n) => void (n.type === "figure" && n.attrs?.assetId && pictureIds.add(String(n.attrs.assetId))));
   // A write-up can name any upload. Only what belongs here goes along.
-  const pictures = new Map((await prisma.asset.findMany({ where: { id: { in: [...pictureIds] }, kind: "image", OR: [{ engagementId: id }, { engagementId: null }] } })).map((a) => [a.id, a]));
+  const pictures = new Map((await db.Asset.where((a) => and(a.id.in([...pictureIds]), a.kind.eq("image"), or(a.engagementId.eq(id), a.engagementId.isNull()))).all()).map((a) => [a.id, a]));
 
   const files: { path: string; data: Buffer }[] = [];
   let size = 0;

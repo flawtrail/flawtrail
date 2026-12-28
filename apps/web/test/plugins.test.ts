@@ -3,11 +3,12 @@ import { describe, expect, it, vi } from "vitest";
 import { WEBHOOK_EVENTS } from "@flawtrail/core";
 import { ALL_PLUGIN_EVENTS } from "@flawtrail/plugin-kit";
 import { zip } from "../server/utils/zip";
+import { standIn } from "../../../packages/db/src/dev/stand-in";
 
-vi.mock("@flawtrail/db", () => ({ loadReportSource: vi.fn() }));
+vi.mock("@flawtrail/db", async (original) => ({ ...(await original<object>()), loadReportSource: vi.fn() }));
 const component = (name: string, template = "<div/>") => ({ name, label: name, description: "", icon: "box", inline: false, template, css: "", args: [] });
 let library = [component("card", '<div><card-row /></div>'), component("card-row"), component("other")];
-vi.stubGlobal("prisma", { componentDefinition: { findMany: async () => library }, fieldDefinition: { findMany: async () => [] } });
+vi.stubGlobal("db", standIn({ ComponentDefinition: () => library }));
 const { componentsOf, pinComponents } = await import("../server/utils/report");
 
 describe("events", () => {

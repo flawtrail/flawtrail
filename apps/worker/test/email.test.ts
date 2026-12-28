@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Permission } from "@flawtrail/core";
-import type { Email, Finding, Job, OrgSettings, Prisma, PrismaClient } from "@flawtrail/db";
+import { addAll, always, and, closeDb, count, each, holds, json, not, or, plus, startsWith, there, type Db, type New, type Row, type Where } from "@flawtrail/db";
+import { standIn } from "../../../packages/db/src/dev/stand-in";
 import { mailServer, textOf } from "./mail-server";
 
 // Who hears about what, and what an email may say, against a real
@@ -13,13 +14,13 @@ const hasDb = !!process.env.TEST_DATABASE_URL;
 
 const RUN = randomUUID().slice(0, 8);
 const DAY = 86_400_000;
-let real: PrismaClient;
-let prisma: PrismaClient;
+let real: Db;
+let client: Db;
 let db: typeof import("@flawtrail/db");
 let worker: typeof import("../src/email");
 let queue: typeof import("../src/queue");
 let server: Awaited<ReturnType<typeof mailServer>>;
-let org: Partial<OrgSettings>;
+let org: Partial<Row<"OrgSettings">>;
 
 const ROLES = {
   owner: ["remediation.manage", "comments.write"],
@@ -43,26 +44,20 @@ beforeAll(async () => {
   db = await import("@flawtrail/db");
   worker = await import("../src/email");
   queue = await import("../src/queue");
-  real = db.getPrisma();
-  prisma = real.$extends({ query: { orgSettings: { findUnique: async ({ args, query }) => ({ ...(await query(args)), ...org }) as never } } }) as unknown as PrismaClient;
+  real = db.db;
+  client = standIn({ OrgSettings: async () => [{ ...(await real.OrgSettings.first({ id: "org" })), ...org }] }, { on: real });
 
-  await real.role.createMany({ data: Object.entries(ROLES).map(([key, permissions]) => ({ id: `mail-${RUN}-role-${key}`, key: `mail-${RUN}-${key}`, name: key, permissions })) });
-  await real.user.createMany({
-    data: (Object.keys(PEOPLE) as Who[]).map((who) => ({
-      id: id(who), email: address(who), name: who, roleId: `mail-${RUN}-role-${PEOPLE[who]}`,
-      kind: who === "agent" ? "agent" : "human", isActive: who !== "gone", emailOff: who === "quiet" ? ["released", "deadline"] : [],
-    })),
-  });
-  await real.system.createMany({ data: [{ id: ids.system, key: `Z${RUN}`, name: "Payments" }, { id: ids.other, key: `Y${RUN}`, name: "Grid" }] });
-  await real.systemOwner.createMany({
-    data: [...(["owner", "technical", "quiet", "gone", "agent"] as const).map((who) => ({ systemId: ids.system, userId: id(who), role: who === "technical" ? "technical" : "owner" })), { systemId: ids.other, userId: id("otherOwner") }],
-  });
-  await real.engagement.create({
-    data: {
-      id: ids.engagement, code: CODE, title: "Payments secret plan", type: "web_app", status: "delivered",
-      systems: { create: [{ systemId: ids.system }, { systemId: ids.other }] },
-      members: { create: [{ userId: id("tester"), role: "tester" }, { userId: id("lead"), role: "lead" }] },
-    },
+  await addAll(real, "Role", Object.entries(ROLES).map(([key, permissions]) => ({ id: `mail-${RUN}-role-${key}`, key: `mail-${RUN}-${key}`, name: key, permissions })));
+  await addAll(real, "User", (Object.keys(PEOPLE) as Who[]).map((who) => ({
+    id: id(who), email: address(who), name: who, roleId: `mail-${RUN}-role-${PEOPLE[who]}`,
+    kind: who === "agent" ? "agent" : "human", isActive: who !== "gone", emailOff: who === "quiet" ? ["released", "deadline"] : [],
+  })));
+  await addAll(real, "System", [{ id: ids.system, key: `Z${RUN}`, name: "Payments" }, { id: ids.other, key: `Y${RUN}`, name: "Grid" }]);
+  await addAll(real, "SystemOwner", [...(["owner", "technical", "quiet", "gone", "agent"] as const).map((who) => ({ systemId: ids.system, userId: id(who), role: who === "technical" ? "technical" : "owner" })), { systemId: ids.other, userId: id("otherOwner") }]);
+  await real.Engagement.create({
+    id: ids.engagement, code: CODE, title: "Payments secret plan", type: "web_app", status: "delivered",
+    systems: (e) => e.create([{ systemId: ids.system }, { systemId: ids.other }]),
+    members: (e) => e.create([{ userId: id("tester"), role: "tester" }, { userId: id("lead"), role: "lead" }]),
   });
 });
 beforeEach(async () => {
@@ -70,48 +65,48 @@ beforeEach(async () => {
   server = await mailServer();
   org = { emailEnabled: true, smtpHost: "127.0.0.1", smtpPort: server.port, smtpSecurity: "none", smtpUser: "", smtpPassword: "", emailFrom: "pentest@nordlys.invalid", emailDetails: false, appTitle: "Reports", orgName: "Nordlys Energi", accentColor: "" };
 });
-const mine: Prisma.EmailWhereInput = { OR: [{ engagementId: ids.engagement }, { userId: { startsWith: `mail-${RUN}` } }] };
+const mine: Where<"Email"> = (e) => or(e.engagementId.eq(ids.engagement), startsWith(e.userId, `mail-${RUN}`));
 afterEach(async () => {
   if (!hasDb) return;
   await server.close();
-  await real.email.deleteMany({ where: mine });
-  await real.job.deleteMany({ where: { id: { startsWith: `email:mail-${RUN}` } } });
-  await real.finding.deleteMany({ where: { engagementId: ids.engagement } });
-  await real.commentThread.deleteMany({ where: { engagementId: ids.engagement } });
-  await real.inboxItem.deleteMany({ where: { title: { startsWith: RUN } } });
-  await real.engagement.update({ where: { id: ids.engagement }, data: { status: "delivered" } });
+  await real.Email.where(mine).deleteAndCount();
+  await real.Job.where((j) => startsWith(j.id, `email:mail-${RUN}`)).deleteAndCount();
+  await real.Finding.where({ engagementId: ids.engagement }).deleteAndCount();
+  await real.CommentThread.where({ engagementId: ids.engagement }).deleteAndCount();
+  await real.InboxItem.where((i) => startsWith(i.title, RUN)).deleteAndCount();
+  there(await real.Engagement.where({ id: ids.engagement }).updateFirst({ status: "delivered" }));
 });
 afterAll(async () => {
   if (!hasDb) return;
-  await real.engagement.deleteMany({ where: { id: ids.engagement } });
-  await real.system.deleteMany({ where: { id: { in: [ids.system, ids.other] } } });
-  await real.user.deleteMany({ where: { id: { startsWith: `mail-${RUN}` } } });
-  await real.role.deleteMany({ where: { id: { startsWith: `mail-${RUN}` } } });
-  await real.$disconnect();
+  await real.Engagement.where({ id: ids.engagement }).deleteAndCount();
+  await real.System.where((s) => s.id.in([ids.system, ids.other])).deleteAndCount();
+  await real.User.where((u) => startsWith(u.id, `mail-${RUN}`)).deleteAndCount();
+  await real.Role.where((r) => startsWith(r.id, `mail-${RUN}`)).deleteAndCount();
+  await closeDb();
 });
 
 let number = 0;
-const finding = (data: Partial<Prisma.FindingUncheckedCreateInput> = {}) =>
-  real.finding.create({ data: { engagementId: ids.engagement, systemId: ids.system, number: ++number, title: "SQL injection at 10.1.2.3", severity: "high", state: "ready", releasedAt: new Date(Date.now() - 2 * DAY), status: "open", createdById: id("tester"), ...data } });
-const happened = (action: string, f: Finding | null, by: Who | null, metadata: object = {}, entityId?: string) =>
-  db.queueEmails(prisma, { action, actorId: by && id(by), findingId: f?.id ?? null, entityId: entityId ?? f?.id ?? null, metadata });
-const waiting = () => real.email.findMany({ where: { ...mine, status: "queued" } });
+const finding = (data: Partial<New<"Finding">> = {}) =>
+  real.Finding.create({ engagementId: ids.engagement, systemId: ids.system, number: ++number, title: "SQL injection at 10.1.2.3", severity: "high", state: "ready", releasedAt: new Date(Date.now() - 2 * DAY), status: "open", createdById: id("tester"), ...data });
+const happened = (action: string, f: Row<"Finding"> | null, by: Who | null, metadata: object = {}, entityId?: string) =>
+  db.queueEmails(client, { action, actorId: by && id(by), findingId: f?.id ?? null, entityId: entityId ?? f?.id ?? null, metadata: json(metadata) });
+const waiting = () => real.Email.where((e) => and(mine(e), e.status.eq("queued"))).all();
 /** Who has something waiting, of the people in here. */
 const who = async () => (await waiting()).filter((e) => e.userId.startsWith(`mail-${RUN}`)).map((e) => e.userId.slice(`mail-${RUN}-`.length)).sort();
 /** Deadlines of the whole database are looked at; only what is about this engagement stays. */
-async function sweep(): Promise<Email[]> {
-  await db.queueDeadlines(prisma);
-  await real.email.deleteMany({ where: { kind: "deadline", status: "queued", NOT: { engagementId: ids.engagement } } });
+async function sweep(): Promise<Row<"Email">[]> {
+  await db.queueDeadlines(client);
+  await real.Email.where((e) => and(e.kind.eq("deadline"), e.status.eq("queued"), not(e.engagementId.eq(ids.engagement)))).deleteAndCount();
   return (await waiting()).filter((e) => e.kind === "deadline");
 }
 const later = (minutes = 3) => new Date(Date.now() + minutes * 60_000);
 
 /** What a worker does for one person: gather, claim and send. */
-async function work(to: Who): Promise<{ job: Job; result?: object; error?: string }> {
-  await db.queueEmailJobs(prisma, later());
-  const job = await real.job.update({ where: { id: `email:${id(to)}` }, data: { status: "running", attempts: { increment: 1 } } });
+async function work(to: Who): Promise<{ job: Row<"Job">; result?: object; error?: string }> {
+  await db.queueEmailJobs(client, later());
+  const job = there(await real.Job.where({ id: `email:${id(to)}` }).updateFirst((j) => ({ status: "running", attempts: plus(j.attempts, 1) })));
   try {
-    const result = await worker.sendEmails(prisma, job);
+    const result = await worker.sendEmails(client, job);
     await queue.completeJob(real, job, result);
     return { job, result };
   } catch (e) {
@@ -119,7 +114,7 @@ async function work(to: Who): Promise<{ job: Job; result?: object; error?: strin
     return { job, error: (e as Error).message };
   }
 }
-const states = async (to: Who) => (await real.email.findMany({ where: { userId: id(to) }, orderBy: { createdAt: "asc" } })).map((e) => e.status);
+const states = async (to: Who) => (await real.Email.where({ userId: id(to) }).orderBy((e) => e.createdAt.asc()).all()).map((e) => e.status);
 
 describe.skipIf(!hasDb)("who hears about it", () => {
   it("a release: the system's owners, not the one who did it, who left, who said no, or an agent", async () => {
@@ -137,7 +132,7 @@ describe.skipIf(!hasDb)("who hears about it", () => {
   });
 
   it("a fix: who was asked just now, and who gets the result", async () => {
-    const f = await finding({ fixers: { create: [{ userId: id("fixer") }, { userId: id("otherOwner") }] } });
+    const f = await finding({ fixers: (f) => f.create([{ userId: id("fixer") }, { userId: id("otherOwner") }]) });
     await happened("assigned_finding", f, "owner", { people: [id("fixer")], groups: [] });
     expect(await who()).toEqual(["fixer"]);
     await happened("retest_failed", f, "tester");
@@ -145,25 +140,25 @@ describe.skipIf(!hasDb)("who hears about it", () => {
   });
 
   it("a group: everybody in it who still has an account", async () => {
-    const group = await real.group.create({ data: { name: `${RUN} group`, members: { create: [{ userId: id("fixer") }, { userId: id("gone") }] } } });
-    const f = await finding({ fixerGroups: { create: { groupId: group.id } } });
+    const group = await real.Group.create({ name: `${RUN} group`, members: (g) => g.create([{ userId: id("fixer") }, { userId: id("gone") }]) });
+    const f = await finding({ fixerGroups: (f) => f.create({ groupId: group.id }) });
     await happened("assigned_finding", f, "owner", { people: [], groups: [group.id] });
     expect(await who()).toEqual(["fixer"]);
     // On a system, it hears what any owner hears.
-    await real.email.deleteMany({ where: mine });
-    await real.systemOwnerGroup.create({ data: { systemId: ids.system, groupId: group.id } });
+    await real.Email.where(mine).deleteAndCount();
+    await real.SystemOwnerGroup.create({ systemId: ids.system, groupId: group.id });
     await happened("released_finding", await finding(), "technical");
     expect(await who()).toEqual(["fixer", "owner"]);
-    await real.group.delete({ where: { id: group.id } });
+    there(await real.Group.where({ id: group.id }).deleteFirst());
   });
 
   it("a retest and a review: the people of the engagement, or else those who manage them all", async () => {
     await happened("requested_retest", await finding({ status: "ready_for_retest" }), "owner");
     expect(await who()).toEqual(["lead", "tester"]);
-    await real.email.deleteMany({ where: mine });
+    await real.Email.where(mine).deleteAndCount();
     await happened("submitted_finding", await finding({ state: "in_review" }), "tester");
     expect(await who()).toEqual(["lead"]);
-    await real.email.deleteMany({ where: mine });
+    await real.Email.where(mine).deleteAndCount();
     await happened("submitted_finding", await finding({ state: "in_review" }), "lead");
     expect(await who()).toEqual(["manager"]);
   });
@@ -177,17 +172,17 @@ describe.skipIf(!hasDb)("who hears about it", () => {
   it("a comment: the writer, whoever fixes it and who took part, and an internal one never the owners", async () => {
     const f = await finding();
     const thread = async (visibility: string, ...authors: Who[]) =>
-      (await real.commentThread.create({ data: { engagementId: ids.engagement, findingId: f.id, visibility, createdById: id(authors[0]!), comments: { create: authors.map((a) => ({ authorId: id(a), body: "Secret words" })) } } })).id;
+      (await real.CommentThread.create({ engagementId: ids.engagement, findingId: f.id, visibility, createdById: id(authors[0]!), comments: each(authors.map((a) => ({ authorId: id(a), body: "Secret words" }))) })).id;
     const internal = await thread("internal", "lead", "manager");
     await happened("commented", f, "manager", { thread: internal, visibility: "internal" });
     expect(await who()).toEqual(["lead", "tester"]);
-    await real.email.deleteMany({ where: mine });
+    await real.Email.where(mine).deleteAndCount();
     const shared = await thread("shared", "owner");
     await happened("commented", f, "owner", { thread: shared, visibility: "shared" });
     expect(await who()).toEqual(["lead", "manager", "quiet", "technical", "tester"]);
     // Their own words are shared now, but what the team answered to them isn't.
-    await real.email.deleteMany({ where: mine });
-    await real.comment.updateMany({ where: { threadId: internal, authorId: id("manager") }, data: { threadId: shared, sharedAt: new Date() } });
+    await real.Email.where(mine).deleteAndCount();
+    await real.Comment.where({ threadId: internal, authorId: id("manager") }).updateAndCount({ threadId: shared, sharedAt: new Date() });
     await happened("commented", f, "lead", { thread: internal, visibility: "internal" });
     expect(await who()).toEqual(["manager", "tester"]);
     // Text and names of what was said stay where they are.
@@ -195,16 +190,16 @@ describe.skipIf(!hasDb)("who hears about it", () => {
   });
 
   it("the shared inbox: who sorts it, once per report", async () => {
-    const item = await real.inboxItem.create({ data: { title: `${RUN} report` } });
+    const item = await real.InboxItem.create({ title: `${RUN} report` });
     await happened("reported_finding", null, "tester", {}, item.id);
     await happened("reported_finding", null, "agent", { merged: true }, item.id);
-    const rows = await real.email.findMany({ where: { kind: "inbox", data: { equals: { item: item.id } } } });
-    await real.email.deleteMany({ where: { id: { in: rows.map((r) => r.id) } } });
+    const rows = await real.Email.where((e) => and(e.kind.eq("inbox"), holds(e.data, { item: item.id }))).all();
+    await real.Email.where((e) => e.id.in(rows.map((r) => r.id))).deleteAndCount();
     expect(rows.filter((r) => r.userId.startsWith(`mail-${RUN}`)).map((r) => r.userId)).toEqual([id("manager")]);
   });
 
   it("never stops what happened, even without a database", async () => {
-    const broken = { orgSettings: { findUnique: () => Promise.reject(new Error("gone")) } } as unknown as PrismaClient;
+    const broken = standIn({ OrgSettings: () => Promise.reject(new Error("gone")) });
     await expect(db.queueEmails(broken, { action: "released_finding", actorId: null, findingId: "x", entityId: "x", metadata: {} })).resolves.toBeUndefined();
   });
 });
@@ -217,30 +212,30 @@ describe.skipIf(!hasDb)("deadlines", () => {
     await finding({ dueAt: new Date(Date.now() + 5 * DAY), releasedAt: new Date() });
     expect((await sweep()).map((e) => e.userId).sort()).toEqual([id("owner"), id("technical")]);
     expect(await sweep()).toHaveLength(2);
-    await real.finding.update({ where: { id: f.id }, data: { dueAt: new Date(Date.now() - DAY) } });
+    there(await real.Finding.where({ id: f.id }).updateFirst({ dueAt: new Date(Date.now() - DAY) }));
     expect(await sweep()).toHaveLength(4);
     expect(await sweep()).toHaveLength(4);
   });
 
   it("go to whoever fixes it, unless they can't any more", async () => {
-    const f = await finding({ dueAt: new Date(Date.now() + DAY), fixers: { create: { userId: id("fixer") } } });
+    const f = await finding({ dueAt: new Date(Date.now() + DAY), fixers: (f) => f.create({ userId: id("fixer") }) });
     expect((await sweep()).map((e) => e.userId)).toEqual([id("fixer")]);
-    await real.email.deleteMany({ where: mine });
-    await real.finding.update({ where: { id: f.id }, data: { fixers: { deleteMany: {}, create: { userId: id("gone") } } } });
+    await real.Email.where(mine).deleteAndCount();
+    await real.FindingFixer.where({ findingId: f.id }).updateAndCount({ userId: id("gone") });
     expect((await sweep()).map((e) => e.userId).sort()).toEqual([id("owner"), id("technical")]);
   });
 
   it("stay told while the finding is open, long after other rows are gone", async () => {
     const f = await finding({ dueAt: new Date(Date.now() - 40 * DAY), releasedAt: new Date(Date.now() - 60 * DAY) });
     await sweep();
-    await real.email.updateMany({ where: mine, data: { status: "sent", createdAt: new Date(Date.now() - 39 * DAY) } });
-    await real.email.create({ data: { userId: id("owner"), kind: "released", findingId: f.id, engagementId: ids.engagement, status: "sent", createdAt: new Date(Date.now() - 39 * DAY) } });
-    await db.tidyEmails(prisma);
-    expect((await real.email.findMany({ where: mine })).map((e) => e.kind)).toEqual(["deadline", "deadline"]);
+    await real.Email.where(mine).updateAndCount({ status: "sent", createdAt: new Date(Date.now() - 39 * DAY) });
+    await real.Email.create({ userId: id("owner"), kind: "released", findingId: f.id, engagementId: ids.engagement, status: "sent", createdAt: new Date(Date.now() - 39 * DAY) });
+    await db.tidyEmails(client);
+    expect((await real.Email.where(mine).all()).map((e) => e.kind)).toEqual(["deadline", "deadline"]);
     expect(await sweep()).toEqual([]);
-    await real.finding.update({ where: { id: f.id }, data: { status: "resolved" } });
-    await db.tidyEmails(prisma);
-    expect(await real.email.count({ where: mine })).toBe(0);
+    there(await real.Finding.where({ id: f.id }).updateFirst({ status: "resolved" }));
+    await db.tidyEmails(client);
+    expect(await count(real.Email.where(mine))).toBe(0);
   });
 });
 
@@ -248,8 +243,8 @@ describe.skipIf(!hasDb)("sending", () => {
   it("gathers a whole report in one email that says how many and where, and no more", async () => {
     for (let i = 0; i < 20; i++) await happened("released_finding", await finding(), "lead");
     // Not before a couple of minutes have passed.
-    await db.queueEmailJobs(prisma);
-    expect(await real.job.count({ where: { id: `email:${id("owner")}` } })).toBe(0);
+    await db.queueEmailJobs(client);
+    expect(await count(real.Job.where({ id: `email:${id("owner")}` }))).toBe(0);
 
     expect(await work("owner")).toMatchObject({ result: { sent: 20 } });
     expect(server.received).toHaveLength(1);
@@ -279,10 +274,10 @@ describe.skipIf(!hasDb)("sending", () => {
   });
 
   it("tells whoever shared a report by link that it was used, once, and nobody else", async () => {
-    await real.role.update({ where: { id: `mail-${RUN}-role-lead` }, data: { permissions: [...ROLES.lead, "reports.deliver"] } });
-    const version = await real.reportVersion.create({ data: { engagementId: ids.engagement, number: 1, content: {}, data: {}, meta: {}, components: [] } });
-    const link = await real.reportLink.create({ data: { versionId: version.id, tokenHash: `mail-${RUN}`, passwordHash: "x", recipient: "Ingrid Solberg", createdById: id("lead"), expiresAt: later(60) } });
-    const used = (first: boolean) => db.queueEmails(prisma, { action: "opened_report_link", actorId: null, findingId: null, entityId: ids.engagement, metadata: { link: link.id, first } });
+    there(await real.Role.where({ id: `mail-${RUN}-role-lead` }).updateFirst({ permissions: [...ROLES.lead, "reports.deliver"] }));
+    const version = await real.ReportVersion.create({ engagementId: ids.engagement, number: 1, content: {}, data: {}, meta: {}, components: [] });
+    const link = await real.ReportLink.create({ versionId: version.id, tokenHash: `mail-${RUN}`, passwordHash: "x", recipient: "Ingrid Solberg", createdById: id("lead"), expiresAt: later(60) });
+    const used = (first: boolean) => db.queueEmails(client, { action: "opened_report_link", actorId: null, findingId: null, entityId: ids.engagement, metadata: { link: link.id, first } });
     try {
       await used(true);
       await used(false);
@@ -294,12 +289,12 @@ describe.skipIf(!hasDb)("sending", () => {
       expect(data + textOf(data)).not.toMatch(/Ingrid|secret plan/);
       // Off the team since: not theirs to know any more.
       await used(true);
-      await real.engagementMember.deleteMany({ where: { engagementId: ids.engagement, userId: id("lead") } });
+      await real.EngagementMember.where({ engagementId: ids.engagement, userId: id("lead") }).deleteAndCount();
       expect(await work("lead")).toMatchObject({ result: { sent: 0 } });
     } finally {
-      await real.engagementMember.createMany({ data: { engagementId: ids.engagement, userId: id("lead"), role: "lead" }, skipDuplicates: true });
-      await real.reportVersion.delete({ where: { id: version.id } });
-      await real.role.update({ where: { id: `mail-${RUN}-role-lead` }, data: { permissions: ROLES.lead } });
+      await addAll(real, "EngagementMember", [{ engagementId: ids.engagement, userId: id("lead"), role: "lead" }], { skip: true });
+      there(await real.ReportVersion.where({ id: version.id }).deleteFirst());
+      there(await real.Role.where({ id: `mail-${RUN}-role-lead` }).updateFirst({ permissions: ROLES.lead }));
     }
   });
 
@@ -311,18 +306,18 @@ describe.skipIf(!hasDb)("sending", () => {
     await work("owner");
     expect(server.received[0]!.data).toMatch(/^Subject: =\?|^Subject: 1 nytt funn/m);
     expect(textOf(server.received[0]!.data)).toContain("Høy · Rettes innen 3. januar 2027");
-    await real.user.update({ where: { id: id("owner") }, data: { locale: "en" } });
+    there(await real.User.where({ id: id("owner") }).updateFirst({ locale: "en" }));
     await happened("released_finding", await finding(), "lead");
     await work("owner");
-    await real.user.update({ where: { id: id("owner") }, data: { locale: null } });
+    there(await real.User.where({ id: id("owner") }).updateFirst({ locale: null }));
     expect(server.received[1]!.data).toMatch(/^Subject: 1 new finding to fix/m);
   });
 
   describe("tests people ask for", () => {
-    const asked = (data: Partial<Prisma.TestRequestUncheckedCreateInput> = {}) =>
-      real.testRequest.create({ data: { state: "waiting", askedById: id("owner"), contactId: id("technical"), systemIds: [ids.system], worries: "The new login keeps passwords", sentAt: new Date(), ...data } });
-    const about = (action: string, by: Who, entityId: string) => db.queueEmails(prisma, { action, actorId: id(by), findingId: null, entityId, metadata: { name: "Payments" } });
-    afterEach(() => real.testRequest.deleteMany({ where: { askedById: { startsWith: `mail-${RUN}` } } }));
+    const asked = (data: Partial<New<"TestRequest">> = {}) =>
+      real.TestRequest.create({ state: "waiting", askedById: id("owner"), contactId: id("technical"), systemIds: [ids.system], worries: "The new login keeps passwords", sentAt: new Date(), ...data });
+    const about = (action: string, by: Who, entityId: string) => db.queueEmails(client, { action, actorId: id(by), findingId: null, entityId, metadata: { name: "Payments" } });
+    afterEach(() => real.TestRequest.where((t) => startsWith(t.askedById, `mail-${RUN}`)).deleteAndCount().then(() => undefined));
 
     it("reach whoever plans tests, without what somebody wrote, and only while they wait", async () => {
       const r = await asked();
@@ -335,7 +330,7 @@ describe.skipIf(!hasDb)("sending", () => {
       expect(data + textOf(data)).not.toMatch(/login|passwords/);
       // Withdrawn before the email went out.
       await about("changed_test_request", "owner", r.id);
-      await real.testRequest.update({ where: { id: r.id }, data: { state: "withdrawn" } });
+      there(await real.TestRequest.where({ id: r.id }).updateFirst({ state: "withdrawn" }));
       expect(await work("manager")).toMatchObject({ result: { sent: 0 } });
     });
 
@@ -346,49 +341,49 @@ describe.skipIf(!hasDb)("sending", () => {
       expect(await work("owner")).toMatchObject({ result: { sent: 1 } });
       expect(textOf(server.received[0]!.data)).toContain(`https://reports.nordlys.example/ask/${r.id}`);
       expect(textOf(server.received[0]!.data)).not.toContain("environment");
-      await real.testRequest.update({ where: { id: r.id }, data: { state: "waiting" } });
+      there(await real.TestRequest.where({ id: r.id }).updateFirst({ state: "waiting" }));
       await about("answered_back", "owner", r.id);
       expect(await who()).toEqual(["manager"]);
-      await real.email.deleteMany({ where: mine });
-      await real.testRequest.update({ where: { id: r.id }, data: { state: "planned" } });
+      await real.Email.where(mine).deleteAndCount();
+      there(await real.TestRequest.where({ id: r.id }).updateFirst({ state: "planned" }));
       await about("planned_test_request", "manager", r.id);
       expect(await who()).toEqual(["owner", "technical"]);
       expect(await work("technical")).toMatchObject({ result: { sent: 1 } });
     });
 
     it("remind the owners and the last lead once when a system should be tested again", async () => {
-      const lead = (role: keyof typeof ROLES) => real.user.update({ where: { id: id("lead") }, data: { roleId: `mail-${RUN}-role-${role}` } });
+      const lead = (role: keyof typeof ROLES) => real.User.where({ id: id("lead") }).updateFirst({ roleId: `mail-${RUN}-role-${role}` }).then(there);
       const sweepAgain = async () => {
-        await db.asking.queueTestReminders(prisma);
-        return (await real.email.findMany({ where: { ...mine, kind: "test_due" } })).map((e) => e.userId.slice(`mail-${RUN}-`.length)).sort();
+        await db.asking.queueTestReminders(client);
+        return (await real.Email.where((e) => and(mine(e), e.kind.eq("test_due"))).all()).map((e) => e.userId.slice(`mail-${RUN}-`.length)).sort();
       };
-      await real.engagement.update({ where: { id: ids.engagement }, data: { deliveredAt: new Date(Date.now() - 340 * DAY) } });
+      there(await real.Engagement.where({ id: ids.engagement }).updateFirst({ deliveredAt: new Date(Date.now() - 340 * DAY) }));
       try {
         // Nobody asked for that.
         org = { ...org, retestMonths: null, retestRemindWeeks: 8 };
         expect(await sweepAgain()).toEqual([]);
-        await real.system.update({ where: { id: ids.system }, data: { retestMonths: 12 } });
+        there(await real.System.where({ id: ids.system }).updateFirst({ retestMonths: 12 }));
         await lead("manager");
         org = { ...org, askOwners: true };
         expect(await sweepAgain()).toEqual(["lead", "owner", "quiet"]);
         expect(await work("owner")).toMatchObject({ result: { sent: 1 } });
         expect(textOf(server.received[0]!.data)).toContain(`https://reports.nordlys.example/ask?again=${ids.engagement}&system=${ids.system}`);
         // Once, also long after the email is gone from the queue.
-        await real.email.updateMany({ where: mine, data: { status: "sent", createdAt: new Date(Date.now() - 400 * DAY) } });
-        await db.tidyEmails(prisma);
+        await real.Email.where(mine).updateAndCount({ status: "sent", createdAt: new Date(Date.now() - 400 * DAY) });
+        await db.tidyEmails(client);
         expect(await sweepAgain()).toEqual(["lead", "owner", "quiet"]);
         expect((await waiting()).length).toBe(0);
-        await real.email.deleteMany({ where: mine });
+        await real.Email.where(mine).deleteAndCount();
         // Somebody asked for it, so nobody has to be told, not even those who were about to be.
         expect(await sweepAgain()).toEqual(["lead", "owner", "quiet"]);
         await asked();
         expect(await work("owner")).toMatchObject({ result: { sent: 0 } });
-        await real.email.deleteMany({ where: mine });
+        await real.Email.where(mine).deleteAndCount();
         expect(await sweepAgain()).toEqual([]);
       } finally {
         await lead("lead");
-        await real.system.update({ where: { id: ids.system }, data: { retestMonths: null } });
-        await real.engagement.update({ where: { id: ids.engagement }, data: { deliveredAt: null } });
+        there(await real.System.where({ id: ids.system }).updateFirst({ retestMonths: null }));
+        there(await real.Engagement.where({ id: ids.engagement }).updateFirst({ deliveredAt: null }));
       }
     });
   });
@@ -396,7 +391,7 @@ describe.skipIf(!hasDb)("sending", () => {
   it("tells nobody about something they can't open any more", async () => {
     const f = await finding();
     await happened("released_finding", f, "lead");
-    await real.finding.update({ where: { id: f.id }, data: { systemId: ids.other } });
+    there(await real.Finding.where({ id: f.id }).updateFirst({ systemId: ids.other }));
     expect(await work("owner")).toMatchObject({ result: { sent: 0 } });
     expect(await states("owner")).toEqual(["skipped"]);
     expect(server.received).toHaveLength(0);
@@ -406,13 +401,11 @@ describe.skipIf(!hasDb)("sending", () => {
     // Rows nobody should have got: whatever was queued, only what can be opened is told.
     const unreleased = await finding({ releasedAt: null, status: null, state: "in_review" });
     const other = await finding({ systemId: ids.other });
-    const thread = await real.commentThread.create({ data: { engagementId: ids.engagement, findingId: other.id, visibility: "internal", createdById: id("lead") } });
+    const thread = await real.CommentThread.create({ engagementId: ids.engagement, findingId: other.id, visibility: "internal", createdById: id("lead") });
     for (const to of Object.keys(PEOPLE) as Who[]) {
-      const person = await real.user.findUniqueOrThrow({ where: { id: id(to) }, include: { role: { select: { permissions: true } }, worksFor: { select: { customerId: true } } } });
-      const rows = await real.email.createManyAndReturn({
-        data: (["released", "assigned", "deadline", "retest_result", "retest_request", "changes", "review", "comment"] as const).flatMap((kind) => [unreleased, other].map((f) => ({ userId: id(to), kind, findingId: f.id, engagementId: ids.engagement, data: { thread: thread.id } }))),
-      });
-      const told = await worker.whatWaits(prisma, person, rows as Email[], true);
+      const person = there(await real.User.where({ id: id(to) }).include("role", (r) => always(r.select("permissions"))).include("worksFor", (c) => c.select("customerId")).first());
+      const rows = await real.Email.createAll((["released", "assigned", "deadline", "retest_result", "retest_request", "changes", "review", "comment"] as const).flatMap((kind) => [unreleased, other].map((f) => ({ userId: id(to), kind, findingId: f.id, engagementId: ids.engagement, data: { thread: thread.id } }))));
+      const told = await worker.whatWaits(client, person, rows, true);
       for (const row of told.rows) {
         const may = await db.access.findingAccessFor(real, db.access.viewerOf(person), row.findingId === other.id ? other : unreleased);
         expect(may, `${to} ${row.kind}`).not.toBeNull();
@@ -428,14 +421,14 @@ describe.skipIf(!hasDb)("sending", () => {
     await happened("released_finding", await finding(), "lead");
     const done = await finding();
     await happened("released_finding", done, "lead");
-    await real.finding.update({ where: { id: done.id }, data: { status: "resolved" } });
-    await real.user.update({ where: { id: id("technical") }, data: { isActive: false } });
+    there(await real.Finding.where({ id: done.id }).updateFirst({ status: "resolved" }));
+    there(await real.User.where({ id: id("technical") }).updateFirst({ isActive: false }));
     try {
       expect(await work("technical")).toMatchObject({ result: { sent: 0 } });
       expect(await work("owner")).toMatchObject({ result: { sent: 1 } });
       expect((await states("owner")).sort()).toEqual(["sent", "skipped"]);
     } finally {
-      await real.user.update({ where: { id: id("technical") }, data: { isActive: true } });
+      there(await real.User.where({ id: id("technical") }).updateFirst({ isActive: true }));
     }
   });
 
@@ -463,18 +456,18 @@ describe.skipIf(!hasDb)("when it goes wrong", () => {
     await happened("released_finding", await finding(), "lead");
     const first = await work("owner");
     expect(first.error).toContain("(451)");
-    const queued = await real.job.findUniqueOrThrow({ where: { id: first.job.id } });
+    const queued = there(await real.Job.first({ id: first.job.id }));
     expect(queued).toMatchObject({ status: "queued", attempts: 1 });
     expect(queued.runAfter.getTime()).toBeGreaterThan(Date.now() + 50_000);
     // The next round doesn't start a second job, nor bring this one forward.
-    await db.queueEmailJobs(prisma, later());
-    expect(await real.job.findUniqueOrThrow({ where: { id: first.job.id } })).toMatchObject({ attempts: 1, runAfter: queued.runAfter });
+    await db.queueEmailJobs(client, later());
+    expect(there(await real.Job.first({ id: first.job.id }))).toMatchObject({ attempts: 1, runAfter: queued.runAfter });
 
-    await real.job.update({ where: { id: first.job.id }, data: { attempts: queued.maxAttempts - 1, createdAt: new Date() } });
+    there(await real.Job.where({ id: first.job.id }).updateFirst({ attempts: queued.maxAttempts - 1, createdAt: new Date() }));
     await new Promise((r) => setTimeout(r, 5));
     await happened("released_finding", await finding(), "lead");
     await work("owner");
-    const rows = await real.email.findMany({ where: { userId: id("owner") }, orderBy: { createdAt: "asc" } });
+    const rows = await real.Email.where({ userId: id("owner") }).orderBy((e) => e.createdAt.asc()).all();
     // What came after the attempts began gets attempts of its own.
     expect(rows.map((r) => r.status)).toEqual(["failed", "queued"]);
     expect(rows[0]!.error).toContain("refused the sender address (451)");
@@ -493,49 +486,48 @@ describe.skipIf(!hasDb)("when it goes wrong", () => {
     await answering((c) => (c === "." ? null : undefined));
     await happened("released_finding", await finding(), "lead");
     await work("owner");
-    const [row] = await real.email.findMany({ where: { userId: id("owner") } });
+    const [row] = await real.Email.where({ userId: id("owner") }).all();
     expect(row).toMatchObject({ status: "failed", error: expect.stringContaining("may have arrived") });
   });
 
   it("nor what a worker was sending when it died", async () => {
     const f = await finding();
     await happened("released_finding", f, "lead");
-    await real.email.updateMany({ where: { userId: id("owner") }, data: { status: "sending" } });
-    await real.job.create({ data: { id: `email:${id("owner")}`, type: "email", payload: { userId: id("owner") }, status: "running", lockedAt: new Date() } });
-    await db.tidyEmails(prisma);
+    await real.Email.where({ userId: id("owner") }).updateAndCount({ status: "sending" });
+    await real.Job.create({ id: `email:${id("owner")}`, type: "email", payload: { userId: id("owner") }, status: "running", lockedAt: new Date() });
+    await db.tidyEmails(client);
     expect(await states("owner")).toEqual(["sending"]);
-    await real.job.update({ where: { id: `email:${id("owner")}` }, data: { status: "queued" } });
-    await db.tidyEmails(prisma);
+    there(await real.Job.where({ id: `email:${id("owner")}` }).updateFirst({ status: "queued" }));
+    await db.tidyEmails(client);
     expect(await states("owner")).toEqual(["failed"]);
   });
 
   it("two workers at once make one job and one email", async () => {
     await happened("released_finding", await finding(), "lead");
-    await Promise.all(Array.from({ length: 4 }, () => db.queueEmailJobs(prisma, later())));
-    const job = await real.job.findUniqueOrThrow({ where: { id: `email:${id("owner")}` } });
-    expect(await real.job.count({ where: { id: job.id } })).toBe(1);
+    await Promise.all(Array.from({ length: 4 }, () => db.queueEmailJobs(client, later())));
+    const job = there(await real.Job.first({ id: `email:${id("owner")}` }));
+    expect(await count(real.Job.where({ id: job.id }))).toBe(1);
     // Even if the job itself were taken twice.
-    const running = await real.job.update({ where: { id: job.id }, data: { status: "running", attempts: 1 } });
-    await Promise.allSettled([worker.sendEmails(prisma, running), worker.sendEmails(prisma, running)]);
+    const running = there(await real.Job.where({ id: job.id }).updateFirst({ status: "running", attempts: 1 }));
+    await Promise.allSettled([worker.sendEmails(client, running), worker.sendEmails(client, running)]);
     expect(server.received).toHaveLength(1);
     expect(await states("owner")).toEqual(["sent"]);
   });
 
   it("a worker that comes second leaves alone what the first is sending", async () => {
     await happened("released_finding", await finding(), "lead");
-    await db.queueEmailJobs(prisma, later());
-    const job = await real.job.update({ where: { id: `email:${id("owner")}` }, data: { status: "running", attempts: 1 } });
-    const second = prisma.$extends({
-      query: {
-        email: {
-          findMany: async ({ args, query }) => {
-            const rows = await query(args);
-            await real.email.updateMany({ where: { userId: id("owner") }, data: { status: "sending" } });
-            return rows;
-          },
-        },
+    await db.queueEmailJobs(client, later());
+    const job = there(await real.Job.where({ id: `email:${id("owner")}` }).updateFirst({ status: "running", attempts: 1 }));
+    // What it reads is taken by the first a moment later.
+    const reads: { Email?: () => Promise<object[]> } = {
+      Email: async () => {
+        delete reads.Email;
+        const rows = await real.Email.where({ userId: id("owner"), status: "queued" }).all();
+        await real.Email.where({ userId: id("owner") }).updateAndCount({ status: "sending" });
+        return rows;
       },
-    }) as unknown as PrismaClient;
+    };
+    const second = standIn(reads, { on: client });
     await expect(worker.sendEmails(second, job)).rejects.toThrow();
     expect(await states("owner")).toEqual(["sending"]);
     expect(server.received).toEqual([]);

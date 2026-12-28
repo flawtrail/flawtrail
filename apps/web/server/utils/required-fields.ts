@@ -3,7 +3,7 @@ import type { FieldEntity } from "./library";
 
 /** The organisation's own fields. A finding can have more: findingFieldsFor in @flawtrail/db. */
 export async function ownFieldsOf(entity: FieldEntity) {
-  return (await prisma.fieldDefinition.findMany({ where: { entity }, orderBy: { order: "asc" } })) as unknown as FieldDefinitionInput[];
+  return (await db.FieldDefinition.where({ entity }).orderBy((f) => f.order.asc()).all()) as unknown as FieldDefinitionInput[];
 }
 
 /** `sent` over what a record had, each checked against what its field is for. What didn't change stays, also when the field changed since. */

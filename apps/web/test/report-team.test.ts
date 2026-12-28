@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { loadReportSource } from "@flawtrail/db";
+import { standIn } from "../../../packages/db/src/dev/stand-in";
 
 // Who a report names as its team: the people, and the AI agents only where the engagement asks for them.
 
@@ -11,9 +12,7 @@ const engagement = (more: object) => ({
   agentsInReport: false, ...more,
 });
 async function team(more: object) {
-  const none = { findMany: async () => [], findUnique: async () => null, findFirst: async () => null };
-  const prisma = new Proxy({ $queryRaw: async () => [], engagement: { findUnique: async () => engagement(more) } } as Record<string, unknown>, { get: (o, key: string) => o[key] ?? none });
-  return (await loadReportSource(prisma as never, "e"))!.data.team.map((m) => `${m.name}, ${m.role}${m.agent ? " (agent)" : ""}`);
+  return (await loadReportSource(standIn({ Engagement: [engagement(more)] }), "e"))!.data.team.map((m) => `${m.name}, ${m.role}${m.agent ? " (agent)" : ""}`);
 }
 
 describe("the team in a report", () => {

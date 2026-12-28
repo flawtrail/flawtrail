@@ -15,15 +15,15 @@ export default defineEventHandler(async (event) => {
   const user = await requireCustomerManager(event);
   const b = await readValid(event, body);
   const customer = await requireCustomer(user, b.to);
-  if (!b.confirm) return whatMoves(prisma, b, b.to);
+  if (!b.confirm) return whatMoves(db, b, b.to);
 
-  const move = await prisma.$transaction(async (tx) => {
+  const move = await db.transaction(async (tx) => {
     const move = await whatMoves(tx, b, b.to);
     const ids = [...move.systems, ...move.engagements].map((x) => x.id);
     if (!sameSet(b.confirm!, ids)) throw createError({ statusCode: 409, statusMessage: "The list of items to move has changed. Review it again." });
     if (move.shutOut.length) throw createError({ statusCode: 409, statusMessage: `${move.shutOut.slice(0, 3).join(", ")}${move.shutOut.length > 3 ? ` and ${move.shutOut.length - 3} more` : ""} would lose access to what they work on. Remove them from it first, or give them access to ${customer?.name ?? "your own organisation"}.` });
-    await tx.system.updateMany({ where: { id: { in: move.systems.map((s) => s.id) } }, data: { customerId: b.to } });
-    await tx.engagement.updateMany({ where: { id: { in: move.engagements.map((e) => e.id) } }, data: { customerId: b.to } });
+    await tx.System.where((sy) => sy.id.in(move.systems.map((s) => s.id))).updateAndCount({ customerId: b.to });
+    await tx.Engagement.where((en) => en.id.in(move.engagements.map((e) => e.id))).updateAndCount({ customerId: b.to });
     await moveAsks(tx, move.systems.map((s) => s.id), b.to);
     return move;
   });

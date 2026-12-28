@@ -1,5 +1,5 @@
 import { WIDGET_IDS, layoutSchema, pluginWidget, readLayout } from "@flawtrail/core";
-import { Prisma } from "@flawtrail/db";
+import { json } from "@flawtrail/db";
 import { z } from "zod";
 import { activePlugins } from "../../utils/plugins/active";
 
@@ -11,7 +11,7 @@ export default defineEventHandler(async (event) => {
   const { id: userId } = await requireUser(event);
   const b = await readValid(event, body);
   const known = [...WIDGET_IDS, ...(await activePlugins()).flatMap((p) => p.package.manifest.widgets.map((w) => pluginWidget(p.id, w.id)))];
-  const layout = (readLayout(b.layout, known) ?? Prisma.DbNull) as Prisma.InputJsonValue | typeof Prisma.DbNull;
-  await prisma.dashboard.upsert({ where: { userId }, create: { userId, layout }, update: { layout } });
+  const layout = json(readLayout(b.layout, known));
+  await db.Dashboard.upsert({ create: { userId, layout }, update: { layout }, conflictOn: ["userId"] });
   return { ok: true };
 });

@@ -1,4 +1,4 @@
-import type { OrgSettings } from "@flawtrail/db";
+import type { Row } from "@flawtrail/db";
 import { errorType, record } from "@flawtrail/telemetry";
 import { ANTHROPIC_DEFAULT_MODEL, streamAnthropic, anthropicErrorMessage } from "./anthropic";
 import { streamOpenAiCompatible } from "./openai-compatible";
@@ -7,9 +7,9 @@ import type { AiImage, AiStreamInput } from "./types";
 type Request = { system: string; user: string; images?: AiImage[]; depth: AiStreamInput["depth"]; signal: AbortSignal };
 
 /** Resolve provider settings (database first, then environment) and stream text. */
-export const aiStream = (org: OrgSettings, req: Request): AsyncGenerator<string> => measured(org, open(org, req));
+export const aiStream = (org: Row<"OrgSettings">, req: Request): AsyncGenerator<string> => measured(org, open(org, req));
 
-async function* measured(org: OrgSettings, answer: AsyncGenerator<string>): AsyncGenerator<string> {
+async function* measured(org: Row<"OrgSettings">, answer: AsyncGenerator<string>): AsyncGenerator<string> {
   const started = performance.now();
   let failed: unknown;
   try {
@@ -27,7 +27,7 @@ async function* measured(org: OrgSettings, answer: AsyncGenerator<string>): Asyn
   }
 }
 
-function open(org: OrgSettings, req: Request): AsyncGenerator<string> {
+function open(org: Row<"OrgSettings">, req: Request): AsyncGenerator<string> {
   const { address, environmentKey } = aiPlace(org);
   const to = { ...req, model: org.aiModel, apiKey: org.aiApiKey ? decryptSecret(org.aiApiKey) : environmentKey, baseUrl: address };
   switch (org.aiProvider) {

@@ -1,21 +1,22 @@
+import { always, yesFirst } from "@flawtrail/db";
+
 // AI agents and scanner accounts: who owns them, their API keys
 // (never the secrets) and the engagements they work in.
 export default defineEventHandler(async (event) => {
   const me = await requirePermission(event, "agents.manage");
-  const agents = await prisma.user.findMany({
-    where: { kind: "agent" },
-    orderBy: [{ isActive: "desc" }, { name: "asc" }],
-    include: {
-      owner: { select: ACCOUNT },
-      role: { select: { key: true, name: true } },
-      tokens: { orderBy: { createdAt: "desc" }, select: { id: true, name: true, prefix: true, rights: true, followsOwner: true, everywhere: true, engagementIds: true, lastUsedAt: true, lastUsedIp: true, expiresAt: true, revokedAt: true, createdAt: true } },
-      memberships: { where: { engagement: fullScope(me) }, orderBy: { addedAt: "desc" }, select: { role: true, engagement: { select: { id: true, code: true, title: true, status: true } } } },
-      connections: { orderBy: { lastUsedAt: { sort: "desc", nulls: "last" } }, take: 1, select: { lastUsedAt: true } },
-      _count: { select: { findingsCreated: true, memberships: true } },
-    },
-  });
+  const agents = await db.User.where({ kind: "agent" })
+    .orderBy([yesFirst((u) => u.isActive), (u) => u.name.asc()])
+    .include("owner", (u) => u.with(ACCOUNT))
+    .include("role", (r) => always(r.select("key", "name")))
+    .include("tokens", (t) => t.orderBy((t) => t.createdAt.desc()).select("id", "name", "prefix", "rights", "followsOwner", "everywhere", "engagementIds", "lastUsedAt", "lastUsedIp", "expiresAt", "revokedAt", "createdAt"))
+    .include("memberships", (m) => m.orderBy((m) => m.addedAt.desc()).select("role", "engagementId").include("engagement", (e) => always(e.select("id", "code", "title", "status"))))
+    .include("connections", (c) => c.orderBy((c) => c.lastUsedAt.desc({ nulls: "last" })).limit(1).select("lastUsedAt"))
+    .include("findingsCreated", (f) => f.count())
+    .all();
+  const mine = new Set((await db.Engagement.where((e) => e.id.in(agents.flatMap((a) => a.memberships.map((m) => m.engagementId)))).where(fullScope(me)).select("id").all()).map((e) => e.id));
   const iso = (d: Date | null) => d?.toISOString() ?? null;
-  return agents.map((a) => {
+  return agents.map(({ memberships: on, ...a }) => {
+    const memberships = on.filter((m) => mine.has(m.engagementId));
     const used = [...a.tokens, ...a.connections].map((t) => t.lastUsedAt?.getTime() ?? 0).reduce((m, t) => Math.max(m, t), 0);
     return {
       id: a.id,
@@ -29,7 +30,7 @@ export default defineEventHandler(async (event) => {
       role: a.role,
       createdAt: a.createdAt.toISOString(),
       lastActiveAt: used ? new Date(used).toISOString() : null,
-      findingsSubmitted: a._count.findingsCreated,
+      findingsSubmitted: a.findingsCreated,
       tokens: a.tokens.map((t) => ({
         id: t.id,
         name: t.name,
@@ -37,7 +38,7 @@ export default defineEventHandler(async (event) => {
         rights: t.rights,
         reach: reachOf(t),
         /** What it was limited to, as far as you can open those and the agent is still on them. */
-        engagementIds: t.engagementIds.filter((id) => a.memberships.some((m) => m.engagement.id === id)),
+        engagementIds: t.engagementIds.filter((id) => memberships.some((m) => m.engagement.id === id)),
         lastUsedAt: iso(t.lastUsedAt),
         lastUsedIp: t.lastUsedIp,
         expiresAt: iso(t.expiresAt),
@@ -45,9 +46,9 @@ export default defineEventHandler(async (event) => {
         createdAt: t.createdAt.toISOString(),
         active: !isOver(t),
       })),
-      engagements: a.memberships.map((m) => ({ ...m.engagement, role: m.role })),
+      engagements: memberships.map((m) => ({ ...m.engagement, role: m.role })),
       /** Others it is on, which you don't see all of. */
-      beyond: a._count.memberships - a.memberships.length,
+      beyond: on.length - memberships.length,
     };
   });
 });

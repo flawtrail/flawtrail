@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { pdfIsProtected } from "@flawtrail/core";
-import { decryptSecret, encryptSecret, randomGroups } from "@flawtrail/db";
+import { decryptSecret, encryptSecret, randomGroups, addAll } from "@flawtrail/db";
 
 // The password on the PDFs of an engagement. Files are kept without one, encrypted
 // like everything else that is stored, and get it on their way out. So a new password
@@ -17,14 +17,14 @@ export interface PdfLock {
 
 /** The password of an engagement's PDFs, or null when they have none. It is made the first time somebody needs it. */
 export async function pdfLock(engagementId: string): Promise<PdfLock | null> {
-  const [org, engagement] = await Promise.all([orgSettings(), prisma.engagement.findUnique({ where: { id: engagementId }, select: { pdfProtected: true } })]);
+  const [org, engagement] = await Promise.all([orgSettings(), db.Engagement.where({ id: engagementId }).select("pdfProtected").first()]);
   if (!engagement) notFound("That engagement");
   if (!pdfIsProtected(org.pdfPasswords, engagement.pdfProtected)) return null;
-  const find = () => prisma.pdfPassword.findUnique({ where: { engagementId }, select: { password: true } });
+  const find = () => db.PdfPassword.where({ engagementId }).select("password").first();
   let stored = await find();
   if (!stored) {
     // Two at once: the first one counts, and both read that one.
-    await prisma.pdfPassword.createMany({ data: { engagementId, password: encryptSecret(newPdfPassword()) }, skipDuplicates: true });
+    await addAll(db, "PdfPassword", [{ engagementId, password: encryptSecret(newPdfPassword()) }], { skip: true });
     stored = await find();
   }
   const kept = stored?.password ?? "";

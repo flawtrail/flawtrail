@@ -9,6 +9,7 @@ import type { Channel, ChannelListener } from "@flawtrail/db";
 import type { DocNode } from "@flawtrail/core";
 import type { Rooms } from "../server/utils/collab";
 import type { Change, Store, Stored } from "../server/utils/collab-store";
+import { standIn } from "../../../packages/db/src/dev/stand-in";
 
 // Web servers without the web: a database, the messages between servers and the browsers,
 // each of which can be slow, lose something or go away.
@@ -220,7 +221,7 @@ export const rights = new Map<string, { canEdit: boolean }>();
 export function stubServer() {
   rights.clear();
   for (const who of ["ann", "bob", "carol"]) rights.set(who, { canEdit: true });
-  vi.stubGlobal("prisma", { finding: { findUnique: async () => ({}) } });
+  vi.stubGlobal("db", standIn({ Finding: [{}] }));
   vi.stubGlobal("userOfSession", async (id: string) => (rights.has(id) ? { id, name: id } : null));
   vi.stubGlobal("findingAccessFor", async (user: { id: string }) => ({ view: "full", ...rights.get(user.id)! }));
 }

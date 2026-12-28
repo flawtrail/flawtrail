@@ -1,5 +1,5 @@
 import type { H3Event } from "h3";
-import { verifyPassword } from "@flawtrail/db";
+import { verifyPassword, there } from "@flawtrail/db";
 import type { SessionUser } from "./auth";
 
 // An open session isn't enough to add a new way to sign in: whoever took it
@@ -16,7 +16,7 @@ export async function confirmPassword(userId: string, passwordHash: string, pass
 }
 
 async function signedInRecently(event: H3Event): Promise<boolean> {
-  const session = await prisma.userSession.findUnique({ where: { id: currentSessionId(event) ?? "" }, select: { authenticatedAt: true } });
+  const session = await db.UserSession.where({ id: currentSessionId(event) ?? "" }).select("authenticatedAt").first();
   return !!session && Date.now() - session.authenticatedAt.getTime() <= RECENT_MS;
 }
 
@@ -33,7 +33,7 @@ export async function confirmsWithPassword(user: { passwordHash: string | null }
 }
 
 export async function confirmIdentity(event: H3Event, me: SessionUser, password: string): Promise<void> {
-  const user = await prisma.user.findUniqueOrThrow({ where: { id: me.id }, select: { passwordHash: true } });
+  const user = there(await db.User.where({ id: me.id }).select("passwordHash").first());
   if (user.passwordHash && (await confirmsWithPassword(user))) await confirmPassword(me.id, user.passwordHash, password);
   else await requireRecentSignIn(event);
 }
@@ -41,7 +41,7 @@ export async function confirmIdentity(event: H3Event, me: SessionUser, password:
 /** What somebody does before they let an app in: nothing right after signing in, their password later, and without one they sign in again. */
 export async function askedFor(event: H3Event, me: SessionUser): Promise<"" | "password" | "sign-in"> {
   if (await signedInRecently(event)) return "";
-  const user = await prisma.user.findUniqueOrThrow({ where: { id: me.id }, select: { passwordHash: true } });
+  const user = there(await db.User.where({ id: me.id }).select("passwordHash").first());
   return (await confirmsWithPassword(user)) ? "password" : "sign-in";
 }
 

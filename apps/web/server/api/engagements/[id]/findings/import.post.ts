@@ -39,17 +39,14 @@ export default defineEventHandler(async (event) => {
   }));
 
   const files = [...new Set(findings.flatMap((f) => f.file || []))];
-  const created = await prisma.$transaction(
-    async (tx) => {
-      const out: Awaited<ReturnType<typeof createFinding>>[] = [];
-      for (const f of ready) out.push(await createFinding(tx, { ...f, engagementId: id, userId: user.id, source: "import" }));
-      const [first, last] = [out[0]!.number!, out.at(-1)!.number!].map((n) => findingRef(n));
-      const from = files.length ? ` from ${files.slice(0, 5).join(", ")}${files.length > 5 ? ` and ${files.length - 5} more` : ""}` : "";
-      await tx.engagementNote.create({ data: { engagementId: id, authorId: user.id, kind: "import", body: `Imported ${out.length === 1 ? `${first}` : `${out.length} findings (${first} to ${last})`}${from} as ${out.length === 1 ? "a draft" : "drafts"}.` } });
-      return out;
-    },
-    { timeout: 60_000, maxWait: 10_000 },
-  );
+  const created = await db.transaction(async (tx) => {
+    const out: Awaited<ReturnType<typeof createFinding>>[] = [];
+    for (const f of ready) out.push(await createFinding(tx, { ...f, engagementId: id, userId: user.id, source: "import" }));
+    const [first, last] = [out[0]!.number!, out.at(-1)!.number!].map((n) => findingRef(n));
+    const from = files.length ? ` from ${files.slice(0, 5).join(", ")}${files.length > 5 ? ` and ${files.length - 5} more` : ""}` : "";
+    await tx.EngagementNote.create({ engagementId: id, authorId: user.id, kind: "import", body: `Imported ${out.length === 1 ? `${first}` : `${out.length} findings (${first} to ${last})`}${from} as ${out.length === 1 ? "a draft" : "drafts"}.` });
+    return out;
+  }, { timeout: 60_000 });
 
   for (const [i, f] of created.entries()) {
     const evidence = ready[i]!.evidence.length;

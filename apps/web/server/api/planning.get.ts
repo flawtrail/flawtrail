@@ -1,4 +1,5 @@
 import { BUILTIN_ROLES, OPEN_ENGAGEMENTS, WRITING_ROLES, isPlannerRole, isTesterRole, joinAway } from "@flawtrail/core";
+import { allOf, always, and } from "@flawtrail/db";
 
 // For whoever plans: the open engagements this person can change, who can test,
 // what those are booked for already, and when they are away.
@@ -12,21 +13,29 @@ const day = (d: Date) => d.toISOString().slice(0, 10);
 
 export default defineEventHandler(async (event) => {
   const user = await requireUser(event);
-  const person = { id: true, name: true, title: true, kind: true, vendor: { select: { name: true } } } as const;
-  const colleagues = { AND: [peopleScope(user), { customerId: null }] };
+  const person = db.User.fragment((u) => u.select("id", "name", "title", "kind").include("vendor", (v) => v.select("name")));
+  const colleagues = allOf(peopleScope(user), (u) => u.customerId.isNull());
   const [engagements, people, booked, away] = await Promise.all([
-    prisma.engagement.findMany({
-      where: planScope(user),
-      orderBy: [{ startDate: { sort: "asc", nulls: "first" } }, { code: "asc" }],
-      select: { id: true, code: true, title: true, startDate: true, endDate: true, customer: customerSelect, members: { orderBy: { addedAt: "asc" }, select: { role: true, user: { select: person } } } },
-    }),
-    prisma.user.findMany({ where: colleagues, orderBy: { name: "asc" }, select: { ...person, someCustomers: true, worksFor: { select: { customerId: true } }, role: { select: { key: true, name: true, permissions: true } } } }),
+    db.Engagement.where(planScope(user))
+      .orderBy([(e) => e.startDate.asc({ nulls: "first" }), (e) => e.code.asc()])
+      .select("id", "code", "title", "startDate", "endDate")
+      .include("customer", (c) => c.with(customerSelect))
+      .include("members", (m) => m.orderBy((x) => x.addedAt.asc()).select("role").include("user", (u) => always(u.with(person))))
+      .all(),
+    db.User.where(colleagues)
+      .orderBy((u) => u.name.asc())
+      .select("id", "name", "title", "someCustomers")
+      .include("vendor", (v) => v.select("name"))
+      .include("worksFor", (c) => c.select("customerId"))
+      .include("role", (r) => always(r.select("key", "name", "permissions")))
+      .all(),
     // What is delivered takes up nobody's days any more.
-    prisma.engagement.findMany({
-      where: { AND: [await engagementScope(user), { status: { in: OPEN_ENGAGEMENTS }, startDate: { not: null }, endDate: { not: null } }] },
-      orderBy: { startDate: "asc" },
-      select: { id: true, code: true, startDate: true, endDate: true, members: { where: { role: { in: WRITING_ROLES } }, select: { userId: true } } },
-    }),
+    db.Engagement.where(await engagementScope(user))
+      .where((e) => and(e.status.in(OPEN_ENGAGEMENTS), e.startDate.isNotNull(), e.endDate.isNotNull()))
+      .orderBy((e) => e.startDate.asc())
+      .select("id", "code", "startDate", "endDate")
+      .include("members", (m) => m.where((x) => x.role.in(WRITING_ROLES)).select("userId"))
+      .all(),
     awayOf(colleagues),
   ]);
   return {

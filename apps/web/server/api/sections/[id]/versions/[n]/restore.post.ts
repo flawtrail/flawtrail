@@ -4,7 +4,7 @@ import { normalizeDocument } from "@flawtrail/editor/collab";
 // kept first, so this can be undone the same way.
 export default defineEventHandler(async (event) => {
   const { section, user } = await requireSection(event, "write");
-  const v = await prisma.reportSectionVersion.findUnique({ where: { sectionId_number: { sectionId: section.id, number: Number(param(event, "n")) } } });
+  const v = await db.ReportSectionVersion.first({ sectionId: section.id, number: Number(param(event, "n")) });
   if (!v) throw sayError(404, "missing.version");
   const done = await collabRooms.change(`report:${section.engagementId}`, {
     async change(tx, now) {
@@ -13,7 +13,7 @@ export default defineEventHandler(async (event) => {
       return { [section.id]: normalizeDocument(v.content) };
     },
     async done(tx) {
-      await readSections(tx, { id: section.id });
+      await readSections(tx, (s) => s.id.eq(section.id));
       await keepSection(tx, section.id, "restore", user.id);
     },
   });

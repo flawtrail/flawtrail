@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { monthsAfter } from "./months";
-import type { EngagementType, Tone } from "./security";
+import type { EngagementType } from "./security";
 
 // Asking for a test: what somebody fills in, where it stands, what the
 // organisation asks of its own accord, and when a system should be tested again.

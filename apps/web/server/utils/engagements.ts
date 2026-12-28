@@ -1,5 +1,5 @@
-import { ENGAGEMENT_TYPES, ENGAGEMENT_TYPE_META, OPEN_ENGAGEMENTS, defaultReportSections, emptyCounts, isAway, isClosed, isSeverity, languageSchema, parseThemeTokens, type EngagementType, type ScopeKind, type SeverityCounts } from "@flawtrail/core";
-import type { Prisma } from "@flawtrail/db";
+import { ENGAGEMENT_TYPES, ENGAGEMENT_TYPE_META, OPEN_ENGAGEMENTS, REMEDIATION_STATUSES, SEVERITIES, defaultReportSections, emptyCounts, isAway, isClosed, languageSchema, parseThemeTokens, type EngagementType, type ScopeKind, type SeverityCounts } from "@flawtrail/core";
+import { always, and, asIs, type CollectionRowOf, type Db, each, joined, json, same, sql, startsWith } from "@flawtrail/db";
 import { z } from "zod";
 import type { ActivityInput } from "./activity";
 import type { SessionUser } from "./auth";
@@ -7,10 +7,10 @@ import type { SessionUser } from "./auth";
 // Making engagements, their codes, list rows and finding counts.
 
 /** Next free code for a type and year: PT-26-017. For a customer NORD-26-001, so that nobody there can tell how many others there are. */
-async function nextEngagementCode(db: Prisma.TransactionClient, type: EngagementType, customerKey?: string, at = new Date()): Promise<string> {
+async function nextEngagementCode(db: Db, type: EngagementType, customerKey?: string, at = new Date()): Promise<string> {
   const prefix = customerKey ?? ENGAGEMENT_TYPE_META[type]?.codePrefix ?? "PT";
   const yy = String(at.getUTCFullYear() % 100).padStart(2, "0");
-  const rows = await db.engagement.findMany({ where: { code: { startsWith: `${prefix}-${yy}-` } }, select: { code: true } });
+  const rows = await db.Engagement.where((e) => startsWith(e.code, `${prefix}-${yy}-`)).select("code").all();
   const max = rows.reduce((m, r) => Math.max(m, Number(r.code.split("-")[2]) || 0), 0);
   return `${prefix}-${yy}-${String(max + 1).padStart(3, "0")}`;
 }
@@ -46,7 +46,7 @@ export interface MadeOfAsk {
   /** The test before, when its open findings are looked at first. */
   earlierId: string | null;
   /** Ties the request to it, or throws when somebody else was first. */
-  claim: (tx: Prisma.TransactionClient, engagementId: string) => Promise<void>;
+  claim: (tx: Db, engagementId: string) => Promise<void>;
 }
 
 interface MadeFrom {
@@ -63,13 +63,13 @@ export async function createEngagement(planner: SessionUser, b: z.infer<typeof n
   const customer = await requireCustomer(planner, b.customerId);
   const themeId = b.themeId === undefined ? customer?.themeId : b.themeId;
   const [lead, systems, vendor, theme, org, checklists] = await Promise.all([
-    b.leadId ? prisma.user.findFirst({ where: { AND: [{ id: b.leadId, isActive: true, kind: "human" }, staffFor(b.customerId)] } }) : null,
+    b.leadId ? db.User.where({ id: b.leadId, isActive: true, kind: "human" }).where(staffFor(b.customerId)).first() : null,
     requireSystems(planner, b.systemIds, b.customerId),
-    b.vendorId ? prisma.vendor.findFirst({ where: { id: b.vendorId, archived: false } }) : null,
-    (themeId ? await prisma.theme.findFirst({ where: { AND: [{ id: themeId, archived: false }, themeScope(planner)] }, include: { latestVersion: { select: { tokens: true } } } }) : null) ??
-      prisma.theme.findFirst({ where: { isDefault: true, archived: false }, include: { latestVersion: { select: { tokens: true } } } }),
+    b.vendorId ? db.Vendor.first({ id: b.vendorId, archived: false }) : null,
+    (themeId ? await db.Theme.where({ id: themeId, archived: false }).where(themeScope(planner)).include("latestVersion", (t) => t.select("tokens")).first() : null) ??
+      db.Theme.where({ isDefault: true, archived: false }).include("latestVersion", (t) => t.select("tokens")).first(),
     orgSettings(),
-    prisma.checklistTemplate.findMany({ where: { id: { in: b.checklistTemplateIds }, archived: false } }),
+    db.ChecklistTemplate.where((c) => and(c.id.in(b.checklistTemplateIds), c.archived.eq(false))).all(),
   ]);
   if (b.leadId && !lead) throw createError({ statusCode: 400, statusMessage: customer ? `Choose an active person with access to ${customer.name} as lead.` : "Choose an active person as lead." });
   if (b.vendorId && !vendor) throw createError({ statusCode: 400, statusMessage: "That consultancy doesn't exist." });
@@ -79,67 +79,55 @@ export async function createEngagement(planner: SessionUser, b: z.infer<typeof n
   // It doesn't get to work in one that nobody put it on, nor to choose a lower classification.
   if (by && by.agent.actsFor?.aiBlockedLabels !== null && org.aiBlockedLabels.includes(label)) throw createError({ statusCode: 409, statusMessage: "New engagements get a classification that AI is turned off for. Ask the user to create it." });
 
-  const e = await prisma.$transaction(async (tx) => {
+  const e = await db.transaction(async (tx) => {
     // One at a time: two at once would get the same code.
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('new engagement'))`;
+    await tx.run(sql`SELECT pg_advisory_xact_lock(hashtext('new engagement'))`);
     if (by) {
-      const same = await tx.engagement.findFirst({ where: { AND: [teamScope(by.agent), { status: { in: OPEN_ENGAGEMENTS }, type: b.type, customerId: customer?.id ?? null, title: { equals: b.title, mode: "insensitive" } }] }, select: { id: true, code: true } });
-      if (same) throw createError({ statusCode: 409, statusMessage: `It already exists: ${same.code}, with the id ${same.id}. Use that.` });
+      const made = await tx.Engagement.where(teamScope(by.agent)).where((e) => and(e.status.in(OPEN_ENGAGEMENTS), e.type.eq(b.type), e.customerId.eq(customer?.id ?? null), same(e.title, b.title))).select("id", "code").first();
+      if (made) throw createError({ statusCode: 409, statusMessage: `It already exists: ${made.code}, with the id ${made.id}. Use that.` });
     }
-    const made = await tx.engagement.create({
-      data: {
-        code: await nextEngagementCode(tx, b.type, customer?.key),
-        title: b.title,
-        type: b.type,
-        status,
-        summary: b.summary,
-        startDate: b.startDate ?? null,
-        endDate: b.endDate ?? null,
-        customerId: customer?.id ?? null,
-        vendorId: vendor?.id ?? null,
-        themeId: theme?.id ?? null,
-        label,
-        language: b.language ?? org.defaultLanguage,
-        createdById: (by && !by.agent.actsFor?.direct ? by.agent : planner).id,
-        members: { create: [{ userId: lead?.id ?? planner.id, role: "lead" }, ...(by && !isOwnKey(by.agent) ? [{ userId: by.agent.id, role: "agent" }] : []), ...(ask?.testerIds.map((userId) => ({ userId, role: "tester" })) ?? [])] },
-        earlierId: ask?.earlierId ?? null,
-        systems: { create: systems.map((s) => ({ systemId: s.id })) },
-        scope: { create: (by?.scope ?? ask?.scope ?? []).map((s, order) => ({ ...s, order })) },
-        sections: { create: defaultReportSections().map((s, i) => ({ title: s.title, content: s.content as object, order: i })) },
-        checklists: {
-          create: [...checklists.map((c) => ({ templateId: c.id, name: c.name, items: checklistItems(c.items) })), ...(ask?.checklists ?? [])].map((c) => ({ ...c, items: { create: c.items.map((it, i) => ({ ...it, order: i })) } })),
-        },
-      },
-      select: { id: true, code: true },
+    const made = await tx.Engagement.select("id", "code").create({
+      code: await nextEngagementCode(tx, b.type, customer?.key),
+      title: b.title,
+      type: b.type,
+      status,
+      summary: b.summary,
+      startDate: b.startDate ?? null,
+      endDate: b.endDate ?? null,
+      customerId: customer?.id ?? null,
+      vendorId: vendor?.id ?? null,
+      themeId: theme?.id ?? null,
+      label,
+      language: b.language ?? org.defaultLanguage,
+      createdById: (by && !by.agent.actsFor?.direct ? by.agent : planner).id,
+      members: each([{ userId: lead?.id ?? planner.id, role: "lead" }, ...(by && !isOwnKey(by.agent) ? [{ userId: by.agent.id, role: "agent" }] : []), ...(ask?.testerIds.map((userId) => ({ userId, role: "tester" })) ?? [])]),
+      earlierId: ask?.earlierId ?? null,
+      systems: each(systems.map((s) => ({ systemId: s.id }))),
+      scope: each((by?.scope ?? ask?.scope ?? []).map((s, order) => ({ ...s, order }))),
+      sections: each(defaultReportSections().map((s, i) => ({ title: s.title, content: json(s.content), order: i }))),
+      checklists: each([...checklists.map((c) => ({ templateId: c.id, name: c.name, items: checklistItems(c.items) })), ...(ask?.checklists ?? [])].map((c) => ({ ...c, items: each(c.items.map((it, i) => ({ ...it, order: i }))) }))),
     });
     await ask?.claim(tx, made.id);
     // A key that opens only some engagements opens those it made too.
-    if (by && (by.agent.onlyIn || (isOwnKey(by.agent) && !by.agent.actsFor!.everywhere))) await tx.apiToken.update({ where: { id: by.agent.tokenId! }, data: { engagementIds: { push: made.id } } });
+    if (by && (by.agent.onlyIn || (isOwnKey(by.agent) && !by.agent.actsFor!.everywhere))) await tx.run(sql`UPDATE "ApiToken" SET "engagementIds" = array_append("engagementIds", ${made.id}) WHERE id = ${by.agent.tokenId!}`);
     return made;
   });
   return { ...e, audit: { action: "created_engagement", entityType: "engagement", entityId: e.id, engagementId: e.id, metadata: { code: e.code, title: b.title, type: b.type, ...(customer ? { customer: customer.name } : {}) } } };
 }
 
-export const engagementListSelect = {
-  id: true,
-  code: true,
-  title: true,
-  type: true,
-  status: true,
-  lock: true,
-  summary: true,
-  startDate: true,
-  endDate: true,
-  label: true,
-  deliveredAt: true,
-  updatedAt: true,
-  vendor: { select: { id: true, name: true } },
-  customer: customerSelect,
-  members: { select: { role: true, user: { select: { id: true, name: true, kind: true } } }, orderBy: { addedAt: "asc" } },
-  systems: { select: { system: { select: { id: true, key: true, name: true } } } },
-} satisfies Prisma.EngagementSelect;
+/** What a list shows of an engagement, without the people on it. */
+export const engagementListFacts = db.Engagement.fragment((e) =>
+  e
+    .select("id", "code", "title", "type", "status", "lock", "summary", "startDate", "endDate", "label", "deliveredAt", "updatedAt")
+    .include("vendor", (v) => v.select("id", "name"))
+    .include("customer", (c) => c.with(customerSelect))
+    .include("systems", (s) => s.select("systemId").include("system", (x) => always(x.select("id", "key", "name")))),
+);
+export const engagementListSelect = db.Engagement.fragment((e) =>
+  e.with(engagementListFacts).include("members", (m) => m.orderBy((x) => x.addedAt.asc()).select("role").include("user", (u) => always(u.select("id", "name", "kind")))),
+);
 
-export type EngagementListRow = Prisma.EngagementGetPayload<{ select: typeof engagementListSelect }>;
+export type EngagementListRow = CollectionRowOf<ReturnType<typeof engagementListSelect>>;
 
 export interface FindingTally {
   /** Findings that count for the report (numbered, not dismissed), by severity. */
@@ -159,6 +147,8 @@ export function emptyTally(): FindingTally {
   return { severity: emptyCounts(), total: 0, triage: 0, inReview: 0, draft: 0, ready: 0, noSystem: 0, open: 0, overdue: 0 };
 }
 
+const CLOSED = REMEDIATION_STATUSES.filter(isClosed);
+
 /**
  * Finding counts per engagement. `releasedOnly` + `systemIds` give the owners'
  * view (only what was released to them).
@@ -166,38 +156,32 @@ export function emptyTally(): FindingTally {
 export async function findingTallies(engagementIds: string[], view: { releasedOnly?: boolean; systemIds?: string[] | null } = {}): Promise<Map<string, FindingTally>> {
   const out = new Map<string, FindingTally>(engagementIds.map((id) => [id, emptyTally()]));
   if (!engagementIds.length) return out;
-  const where = {
-    engagementId: { in: engagementIds },
-    ...(view.releasedOnly ? { releasedAt: { not: null } } : {}),
-    ...(view.systemIds ? { systemId: { in: view.systemIds } } : {}),
-  };
-  const rows = await prisma.finding.findMany({
-    where: { ...where, state: { not: "dismissed" } },
-    select: { engagementId: true, systemId: true, releasedAt: true, severity: true, state: true, status: true, dueAt: true },
-  });
+  const { releasedOnly = false, systemIds = null } = view;
+  const seen = sql`"engagementId" = ANY(${engagementIds}::text[]) AND (NOT ${releasedOnly}::boolean OR "releasedAt" IS NOT NULL) AND (${systemIds}::text[] IS NULL OR "systemId" = ANY(${systemIds}::text[]))`;
+  const bySeverity = joined(SEVERITIES.map((s) => sql`count(*) FILTER (WHERE state <> 'triage' AND severity = ${s})::int AS ${asIs(s)}`), ", ");
+  const open = sql`state <> 'triage' AND status <> '' AND status <> ALL(${CLOSED}::text[])`;
   // Of those that are locked away only their severity counts: what was open in there, nobody can work on.
-  for (const f of await prisma.lockedFinding.groupBy({ by: ["engagementId", "severity"], where: { ...where, state: { notIn: ["dismissed", "triage"] } }, _count: true })) {
-    const t = out.get(f.engagementId)!;
-    t.total += f._count;
-    if (isSeverity(f.severity)) t.severity[f.severity] += f._count;
-  }
-  const now = Date.now();
-  for (const f of rows) {
-    const t = out.get(f.engagementId)!;
-    if (f.state === "triage") {
-      t.triage++;
-      continue;
-    }
-    t.total++;
-    if (isSeverity(f.severity)) t.severity[f.severity]++;
-    if (f.state === "in_review") t.inReview++;
-    if (f.state === "draft" || f.state === "changes_requested") t.draft++;
-    if (f.state === "ready") t.ready++;
-    if (f.state === "ready" && !f.releasedAt && !f.systemId) t.noSystem++;
-    if (f.status && !isClosed(f.status)) {
-      t.open++;
-      if (f.dueAt && f.dueAt.getTime() < now) t.overdue++;
-    }
+  const rows = await db.rows(
+    sql`
+      SELECT "engagementId", ${bySeverity},
+        count(*) FILTER (WHERE state <> 'triage')::int AS total,
+        count(*) FILTER (WHERE state = 'triage')::int AS triage,
+        count(*) FILTER (WHERE state = 'in_review')::int AS "inReview",
+        count(*) FILTER (WHERE state IN ('draft', 'changes_requested'))::int AS draft,
+        count(*) FILTER (WHERE state = 'ready')::int AS ready,
+        count(*) FILTER (WHERE state = 'ready' AND "releasedAt" IS NULL AND "systemId" IS NULL)::int AS "noSystem",
+        count(*) FILTER (WHERE ${open})::int AS open,
+        count(*) FILTER (WHERE ${open} AND "dueAt" < ${new Date()})::int AS overdue
+      FROM "Finding" WHERE ${seen} AND state <> 'dismissed' GROUP BY 1
+      UNION ALL
+      SELECT "engagementId", ${bySeverity}, count(*)::int, 0, 0, 0, 0, 0, 0, 0
+      FROM "LockedFinding" WHERE ${seen} AND state NOT IN ('dismissed', 'triage') GROUP BY 1`,
+    { engagementId: "text", critical: "int", high: "int", medium: "int", low: "int", info: "int", total: "int", triage: "int", inReview: "int", draft: "int", ready: "int", noSystem: "int", open: "int", overdue: "int" },
+  );
+  for (const { engagementId, ...n } of rows) {
+    const t = out.get(engagementId)!;
+    for (const s of SEVERITIES) t.severity[s] += n[s];
+    for (const k of ["total", "triage", "inReview", "draft", "ready", "noSystem", "open", "overdue"] as const) t[k] += n[k];
   }
   return out;
 }

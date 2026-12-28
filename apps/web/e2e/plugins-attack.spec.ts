@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import type { APIRequestContext } from "@playwright/test";
 import { build } from "@flawtrail/core";
-import { prisma } from "@flawtrail/db";
+import { db, json, there } from "@flawtrail/db";
 import { agentWith, use } from "./agent-helpers";
 import { storageFor } from "./env";
 import { expect, expectNoHorizontalOverflow, test } from "./fixtures";
@@ -75,7 +75,7 @@ test("techniques go from a finding to the matrix, the Navigator and the report",
 
     // The report, live and as it was delivered.
     const { id: section } = await (await admin.post(`/api/engagements/${engagement}/sections`, { data: { title: "Techniques" } })).json();
-    await prisma.reportSection.update({ where: { id: section }, data: { content: build.doc(build.cmp("attack-matrix"), build.cmp("attack-techniques")) as object } });
+    there(await db.ReportSection.where({ id: section }).updateFirst({ content: json(build.doc(build.cmp("attack-matrix"), build.cmp("attack-techniques"))) }));
     const reads = async (query: string) => {
       await page.goto(`/print/${engagement}?${query}`);
       await page.waitForFunction(() => "__FLAWTRAIL_READY" in window);

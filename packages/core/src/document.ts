@@ -74,10 +74,6 @@ function componentPlainText(node: DocNode): string {
   return typeof candidate === "string" ? candidate : "";
 }
 
-const BLOCK_TYPES = new Set([
-  "paragraph", "heading", "blockquote", "codeBlock", "listItem", "taskItem", "tableCell", "tableHeader", "callout",
-]);
-
 /** Plain text with one line per block, for search, word counts and AI context. */
 export function docPlainText(doc: DocNode | null | undefined): string {
   const lines: string[] = [];

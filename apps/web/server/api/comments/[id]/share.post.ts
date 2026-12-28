@@ -1,7 +1,7 @@
 // An internal comment, from now on for the owners too: written in the wrong place, or meant for later.
 export default defineEventHandler(async (event) => {
   const id = param(event);
-  const c = await prisma.comment.findUnique({ where: { id } });
+  const c = await db.Comment.first({ id });
   if (!c) notFound("That comment");
   const t = await requireThread(event, c.threadId, "That comment");
   if (c.authorId !== t.user.id) deny("You can only share your own comments.");

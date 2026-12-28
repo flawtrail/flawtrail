@@ -185,14 +185,6 @@ imagePullPolicy: {{ $image.pullPolicy }}
 {{- end }}
 {{- end }}
 
-{{/* Prisma, which does the migrations, looks for certificates here and not where Node does. */}}
-{{- define "flawtrail.toolsEnv" -}}
-{{- with .root.Values.caBundle }}{{ if .configMap -}}
-- name: SSL_CERT_FILE
-  value: /etc/ca-bundle/{{ .key }}
-{{- end }}{{ end }}
-{{- end }}
-
 {{- define "flawtrail.backupEnv" -}}
 {{- $backup := .root.Values.backup -}}
 {{- if ne $backup.type "none" }}

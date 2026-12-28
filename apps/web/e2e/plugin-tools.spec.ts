@@ -1,6 +1,6 @@
 import { createServer, type Server } from "node:http";
 import type { APIRequestContext } from "@playwright/test";
-import { prisma } from "@flawtrail/db";
+import { db, addAll, and, startsWith, there } from "@flawtrail/db";
 import { expect, expectNoHorizontalOverflow, test } from "./fixtures";
 import { agentWith, rpc, tokenFor, use } from "./agent-helpers";
 import { apiAs, engagementIds } from "./helpers";
@@ -176,8 +176,8 @@ test("an app that was let in everywhere uses them in an engagement it made", asy
   } finally {
     app.stop();
     await http.dispose();
-    await prisma.engagement.deleteMany({ where: { title } });
-    await prisma.user.deleteMany({ where: { kind: "agent", name: { startsWith: "Rowan's helper, for " } } });
+    await db.Engagement.where({ title }).deleteAndCount();
+    await db.User.where((u) => and(u.kind.eq("agent"), startsWith(u.name, "Rowan's helper, for "))).deleteAndCount();
   }
 });
 
@@ -365,7 +365,7 @@ test("only the agent that asked can take it back, and only while it waits", asyn
     expect((await cancel(theirs.requestId, undefined, other)).error).toBeUndefined();
   } finally {
     await other.dispose();
-    await prisma.user.delete({ where: { id: made.id } });
+    there(await db.User.where({ id: made.id }).deleteFirst());
   }
   expect((await cancel(requestId, "x", reader)).error).toMatch(/is read-only/);
   expect((await toolsOf(reader)).map((t) => t.name)).not.toContain("cancel_request");
@@ -374,9 +374,9 @@ test("only the agent that asked can take it back, and only while it waits", asyn
   expect((await waiting(tester)).map((r) => r.id)).toEqual([requestId]);
 
   // Somebody said yes, and the plugin is at it.
-  await prisma.pluginRequest.update({ where: { id: requestId }, data: { state: "running" } });
+  there(await db.PluginRequest.where({ id: requestId }).updateFirst({ state: "running" }));
   expect((await cancel(requestId)).error).toMatch(/being done right now/);
-  await prisma.pluginRequest.update({ where: { id: requestId }, data: { state: "waiting" } });
+  there(await db.PluginRequest.where({ id: requestId }).updateFirst({ state: "waiting" }));
   // The same over REST, where a reason isn't needed either.
   const back = await agent.post(`/api/v1/requests/${requestId}/cancel`);
   expect([back.status(), await back.json()]).toEqual([200, { requestId, state: "cancelled", message: expect.any(String) }]);
@@ -403,7 +403,7 @@ test("a yes and a cancel in the same moment never both get through", async () =>
     const [approved, cancelled] = i % 2 ? await Promise.all([yes(), back()]) : await Promise.all([back(), yes()]).then(([b, y]) => [y, b]);
     expect([approved, cancelled].sort(), `round ${i}`).toEqual([200, 409]);
     expect(said).toEqual(approved === 200 ? [`Now ${i}`] : []);
-    expect((await prisma.pluginRequest.findUniqueOrThrow({ where: { id: requestId } })).state).toBe(approved === 200 ? "done" : "cancelled");
+    expect((there(await db.PluginRequest.first({ id: requestId }))).state).toBe(approved === 200 ? "done" : "cancelled");
   }
 });
 
@@ -422,14 +422,14 @@ test("an agent can ask for more than one thing about a finding, and hears what e
   expect(second.requestId).not.toBe(first.requestId);
   expect((await waiting(tester)).map((r) => r.text)).toEqual(["First", "Second"]);
   // The plugin never hears of it, and neither does whoever reads the request.
-  expect((await prisma.pluginRequest.findUniqueOrThrow({ where: { id: second.requestId } })).input).toEqual({ finding: findingId, text: "Second" });
+  expect((there(await db.PluginRequest.first({ id: second.requestId }))).input).toEqual({ finding: findingId, text: "Second" });
   // Without it, the agent corrects the last one.
   expect(await ask("Second, better")).toMatchObject({ requestId: second.requestId, replaced: true, alsoWaiting: [{ requestId: first.requestId }] });
   expect((await waiting(tester)).map((r) => r.text)).toEqual(["First", "Second, better"]);
 
   // Asking for both doesn't get around the limit.
-  const { id: _, ...like } = await prisma.pluginRequest.findUniqueOrThrow({ where: { id: first.requestId } });
-  await prisma.pluginRequest.createMany({ data: Array.from({ length: 48 }, () => ({ ...like, input: { finding: findingId, text: "Filler" } })) });
+  const { id: _, ...like } = there(await db.PluginRequest.first({ id: first.requestId }));
+  await addAll(db, "PluginRequest", Array.from({ length: 48 }, () => ({ ...like, input: { finding: findingId, text: "Filler" } })));
   try {
     expect((await use(agent, `${ID}_call_out`, { finding: findingId, text: "Third", keep_earlier: true })).error).toMatch(/50 of your requests are waiting already/);
     expect((await cancel(first.requestId)).error).toBeUndefined();
@@ -437,7 +437,7 @@ test("an agent can ask for more than one thing about a finding, and hears what e
     expect(third.alsoWaiting).toHaveLength(49);
     expect(third.message).toContain("49 other requests of yours");
   } finally {
-    await prisma.pluginRequest.deleteMany({ where: { pluginId: ID, state: "waiting" } });
+    await db.PluginRequest.where({ pluginId: ID, state: "waiting" }).deleteAndCount();
   }
 });
 

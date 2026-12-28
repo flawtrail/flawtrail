@@ -1,4 +1,4 @@
-import { OutboundError, WEBHOOK_PAUSES, decryptSecret, postOutbound, signWebhook, type Job, type PrismaClient } from "@flawtrail/db";
+import { OutboundError, WEBHOOK_PAUSES, decryptSecret, postOutbound, signWebhook, and, type Db, type Row, sql } from "@flawtrail/db";
 import { log } from "./log";
 
 // Delivers webhooks. What is sent and when is decided where the event is
@@ -18,14 +18,14 @@ function explain(status: number): string {
 }
 
 /** One attempt. Throws when it should be tried again. */
-export async function deliverWebhook(prisma: PrismaClient, job: Job, timeoutMs = TIMEOUT_MS): Promise<object> {
+export async function deliverWebhook(db: Db, job: Row<"Job">, timeoutMs = TIMEOUT_MS): Promise<object> {
   const { deliveryId } = job.payload as { deliveryId: string };
   // Read now, not when it was queued: the webhook may be off, gone or changed since.
-  const delivery = await prisma.webhookDelivery.findUnique({ where: { id: deliveryId }, include: { webhook: true } });
+  const delivery = await db.WebhookDelivery.where({ id: deliveryId }).include("webhook").first();
   if (!delivery) return { skipped: "deleted" };
   const { webhook } = delivery;
   const finish = (data: { status: "delivered" | "failed" | "queued"; error: string | null; responseStatus?: number | null; durationMs?: number; attempts?: number }) =>
-    prisma.webhookDelivery.updateMany({ where: { id: deliveryId }, data: { ...data, finishedAt: data.status === "queued" ? null : new Date() } });
+    db.WebhookDelivery.where({ id: deliveryId }).updateAndCount({ ...data, finishedAt: data.status === "queued" ? null : new Date() });
   if (!webhook.enabled) {
     await finish({ status: "failed", error: "The webhook was turned off before this was sent." });
     return { skipped: "off" };
@@ -73,13 +73,13 @@ function readSecret(stored: string): string {
 }
 
 /** Drops old deliveries, and closes those whose job is gone (its worker died on the last attempt). */
-export async function tidyWebhooks(prisma: PrismaClient): Promise<void> {
+export async function tidyWebhooks(db: Db): Promise<void> {
   const before = new Date(Date.now() - KEEP_MS);
-  await prisma.webhookDelivery.deleteMany({ where: { createdAt: { lt: before } } });
-  await prisma.job.deleteMany({ where: { type: "webhook", status: { in: ["done", "failed"] }, finishedAt: { lt: before } } });
-  await prisma.$executeRaw`
+  await db.WebhookDelivery.where((w) => w.createdAt.lt(before)).deleteAndCount();
+  await db.Job.where((j) => and(j.type.eq("webhook"), j.status.in(["done", "failed"]), j.finishedAt.lt(before))).deleteAndCount();
+  await db.run(sql`
     UPDATE "WebhookDelivery" d SET status = 'failed', error = 'The worker stopped while sending this.', "finishedAt" = now() AT TIME ZONE 'UTC'
     WHERE d.status = 'queued' AND NOT EXISTS (
       SELECT 1 FROM "Job" j WHERE j.type = 'webhook' AND j.status IN ('queued', 'running') AND j.payload->>'deliveryId' = d.id
-    )`;
+    )`);
 }

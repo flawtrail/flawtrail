@@ -1,5 +1,5 @@
 import { LIGHT_WIDTH } from "@flawtrail/core";
-import { AssetError, countTry, imageSize, keepLight, nextLight, readAssetFile, sniffMime, type PrismaClient } from "@flawtrail/db";
+import { AssetError, countTry, imageSize, keepLight, nextLight, readAssetFile, sniffMime, type Db } from "@flawtrail/db";
 import { log } from "./log";
 import { MAX_PIXELS, withPainter, type Painter } from "./pictures";
 
@@ -15,13 +15,13 @@ export function moves(data: Buffer, mime: string): boolean {
 }
 
 /** Draws what waits. Returns how many pictures got a copy, and how many don't need one or can't have one. */
-export async function makeLightCopies(prisma: PrismaClient, paint: typeof withPainter = withPainter): Promise<{ made: number; without: number }> {
+export async function makeLightCopies(db: Db, paint: typeof withPainter = withPainter): Promise<{ made: number; without: number }> {
   const count = { made: 0, without: 0 };
   const some = async (painter: Painter) => {
     for (let i = 0; i < AT_ONCE; i++) {
-      const path = await nextLight(prisma);
+      const path = await nextLight(db);
       if (!path) return false;
-      count[(await one(prisma, path, painter)) ? "made" : "without"]++;
+      count[(await one(db, path, painter)) ? "made" : "without"]++;
     }
     return true;
   };
@@ -30,7 +30,7 @@ export async function makeLightCopies(prisma: PrismaClient, paint: typeof withPa
   return count;
 }
 
-async function one(prisma: PrismaClient, path: string, painter: Painter): Promise<boolean> {
+async function one(db: Db, path: string, painter: Painter): Promise<boolean> {
   const original = await readAssetFile(path).catch((e: unknown) => {
     // Gone, or can't be opened. A storage that doesn't answer is tried again later.
     if (e instanceof AssetError && e.status !== 503) return null;
@@ -38,7 +38,7 @@ async function one(prisma: PrismaClient, path: string, painter: Painter): Promis
   });
   const mime = original && sniffMime(original);
   const size = mime && imageSize(original, mime);
-  if (!size || size.width * size.height > MAX_PIXELS || moves(original, mime)) return keepLight(prisma, path, null);
-  await countTry(prisma, path);
-  return keepLight(prisma, path, (await painter.light({ mime, data: original }, LIGHT_WIDTH))?.data ?? null);
+  if (!size || size.width * size.height > MAX_PIXELS || moves(original, mime)) return keepLight(db, path, null);
+  await countTry(db, path);
+  return keepLight(db, path, (await painter.light({ mime, data: original }, LIGHT_WIDTH))?.data ?? null);
 }

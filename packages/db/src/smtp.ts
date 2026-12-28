@@ -3,7 +3,7 @@ import { Readable } from "node:stream";
 import MailComposer from "nodemailer/lib/mail-composer";
 import SMTPConnection from "nodemailer/lib/smtp-connection";
 import type { EmailText, SmtpSecurity } from "@flawtrail/core";
-import type { OrgSettings } from "./generated/client";
+import type { Row } from "./client";
 import { publicOrigin } from "./origin";
 import { decryptSecret } from "./secrets";
 
@@ -25,7 +25,7 @@ export class MailError extends Error {
   }
 }
 
-export type MailSettings = Pick<OrgSettings, "emailEnabled" | "smtpHost" | "smtpPort" | "smtpSecurity" | "smtpUser" | "smtpPassword" | "emailFrom">;
+export type MailSettings = Pick<Row<"OrgSettings">, "emailEnabled" | "smtpHost" | "smtpPort" | "smtpSecurity" | "smtpUser" | "smtpPassword" | "emailFrom">;
 
 /** Why email can't be on with these settings; null when it can. */
 export function emailProblem(s: MailSettings): string | null {

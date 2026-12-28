@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { askQuestionsSchema, languageSchema, PDF_PASSWORD_MODES, REPORT_LINK_DAYS_MAX, slaDaysSchema, todoWords, updateChannelSchema } from "@flawtrail/core";
-import { countTodos, forgetAnnounced, forgetTodos, parseSla } from "@flawtrail/db";
+import { countTodos, forgetAnnounced, forgetTodos, json, parseSla, there } from "@flawtrail/db";
 
 const body = z.object({
   orgName: z.string().trim().min(1).max(120).optional(),
@@ -47,15 +47,15 @@ export default defineEventHandler(async (event) => {
   if (b.defaultLanguage) checkReportLanguage(b.defaultLanguage, before.defaultLanguage);
   if (b.appLanguage) checkAppLanguage(b.appLanguage, before.appLanguage);
   assertCleanUp(b, before);
-  const data = { ...b, slaDays: b.slaDays as object | undefined, askQuestions: b.askQuestions as object[] | undefined };
-  const o = await prisma.$transaction(async (tx) => {
-    const saved = await tx.orgSettings.update({ where: { id: "org" }, data });
+  const data = { ...b, slaDays: json(b.slaDays), askQuestions: json(b.askQuestions) };
+  const o = await db.transaction(async (tx) => {
+    const saved = there(await tx.OrgSettings.where({ id: "org" }).updateFirst(data));
     if (b.passwordLogin === false && !(await loadAuthProviders(tx)).some((p) => p.enabled && p.ready)) throw createError({ statusCode: 409, statusMessage: "Set up another way to sign in before turning off passwords." });
     if (b.cleanUpMonths !== undefined || b.cleanUpWhat) await forgetAnnounced(tx);
     if (saved.todoWords !== before.todoWords) await forgetTodos(tx, todoWords(saved.todoWords));
     return saved;
   });
-  if (o.todoWords !== before.todoWords) await countTodos(prisma);
+  if (o.todoWords !== before.todoWords) await countTodos(db);
   const cleansUp = b.cleanUpMonths !== undefined || !!b.cleanUpWhat;
   await recordActivity(event, {
     actor: user,

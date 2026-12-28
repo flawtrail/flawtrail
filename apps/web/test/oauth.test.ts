@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { access } from "@flawtrail/db";
+import { access, and, db, nothing, type Where } from "@flawtrail/db";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { isConnectedApp } from "../server/utils/connections";
 import { OAuthError, askedResource, isForPrograms, isThisComputer, opensAnApp, provesChallenge, readAuthorizeRequest, readClient, registerClient, signInChallenge, wellKnown } from "../server/utils/oauth";
@@ -267,49 +267,60 @@ it("knows the agents that belong to a connected app", () => {
 describe("what a connected app reaches", () => {
   const person = { id: "p", permissions: ["findings.write"], customers: null, outside: false };
   const agent = { id: "a", permissions: ["agent.submit"], customers: null, outside: false };
-  const both = (actsFor: object) => JSON.stringify(access.teamScope({ ...agent, actsFor: { ...person, everywhere: false, engagementIds: ["e1"], direct: false, aiBlockedLabels: ["secret"], ...actsFor } }));
+  /** What a question to the database holds, as text: so one rule can be looked for in another. Prisma numbers a table that comes twice; that is left out. */
+  const partsOf = (asked: unknown) => JSON.stringify((asked as { state: { filters: object[] } }).state.filters[0]).replace(/,"alias":"\w+_\d+"/g, "").replace(/"(\w+)_\d+"/g, '"$1"');
+  const text = (rule: Where<"Engagement">) => partsOf(db.Engagement.where(rule));
+  const both = (actsFor: object) => text(access.teamScope({ ...agent, actsFor: { ...person, everywhere: false, engagementIds: ["e1"], direct: false, aiBlockedLabels: ["secret"], ...actsFor } }));
+  const AGENT_IS_THERE = text((e) => e.members.some({ userId: "a" }));
+  const PERSON_WRITES_THERE = text((e) => e.members.some((m) => and(m.userId.eq("p"), m.role.in(["lead", "tester", "reviewer"]))));
+  const CHOSEN = text((e) => e.id.in(["e1"]));
+  const OPEN_TO_AI = text((e) => and(e.aiExcluded.eq(false), e.label.notIn(["secret"])));
+  const INSIDE = text((e) => e.customerId.in(["c1"]));
+  const NOWHERE = text(nothing);
 
   it("is what was chosen, and where its agent and the person both are", async () => {
     const scope = both({});
-    expect(scope).toContain('"members":{"some":{"userId":"a"}}');
-    expect(scope).toContain('"id":{"in":["e1"]}');
-    expect(scope).toContain('{"aiExcluded":false,"label":{"notIn":["secret"]}}');
-    expect(scope).toContain('"userId":"p","role":{"in":["lead","tester","reviewer"]}');
+    expect(scope).toContain(AGENT_IS_THERE);
+    expect(scope).toContain(CHOSEN);
+    expect(scope).toContain(OPEN_TO_AI);
+    expect(scope).toContain(PERSON_WRITES_THERE);
     // Findings, engagements and systems all go by the same.
     const app = { ...agent, actsFor: { ...person, everywhere: false, engagementIds: ["e1"], direct: false, aiBlockedLabels: ["secret"] } };
-    for (const other of [await access.engagementScope(app), await access.findingScope(app), access.systemScope(app)]) expect(JSON.stringify(other)).toContain(scope);
+    const [engagements, findings] = [await access.engagementScope(app), await access.findingScope(app)];
+    for (const other of [db.Engagement.where(engagements), db.Finding.where(findings), db.System.where(access.systemScope(app))]) expect(partsOf(other)).toContain(scope);
   });
 
   it("is nothing for somebody who can't write findings any more", () => {
-    for (const everywhere of [false, true]) expect(both({ everywhere, permissions: ["engagements.view_all"] })).toContain('{"id":{"in":[]}}');
+    for (const everywhere of [false, true]) expect(both({ everywhere, permissions: ["engagements.view_all"] })).toContain(NOWHERE);
   });
 
   it("is everywhere only where the person can write, and never what is kept away from AI", () => {
     const scope = both({ everywhere: true });
-    expect(scope).not.toContain('"userId":"a"');
+    expect(scope).not.toContain('"value":"a"');
     expect(scope).not.toContain('"e1"');
-    expect(scope).toContain('{"aiExcluded":false,"label":{"notIn":["secret"]}}');
-    expect(scope).toContain('"userId":"p","role":{"in":["lead","tester","reviewer"]}');
+    expect(scope).toContain(OPEN_TO_AI);
+    expect(scope).toContain(PERSON_WRITES_THERE);
     // Not past the walls between customers either.
-    expect(both({ everywhere: true, customers: ["c1"], permissions: ["findings.write", "engagements.manage", "engagements.view_all"] })).toContain('"customerId":{"in":["c1"]}');
+    expect(both({ everywhere: true, customers: ["c1"], permissions: ["findings.write", "engagements.manage", "engagements.view_all"] })).toContain(INSIDE);
   });
 
   it("takes in what is kept away from AI only for a tool that writes in somebody's name, and nothing else more", () => {
     for (const everywhere of [false, true]) {
       const scope = both({ direct: true, aiBlockedLabels: null, everywhere });
       expect(scope).not.toContain("aiExcluded");
-      expect(JSON.parse(scope)).toEqual({ AND: JSON.parse(both({ everywhere })).AND.filter((x: object) => !("aiExcluded" in x)) });
-      expect(scope).toContain('"userId":"p","role":{"in":["lead","tester","reviewer"]}');
-      expect(both({ direct: true, aiBlockedLabels: null, everywhere, customers: ["c1"], permissions: ["findings.write", "engagements.manage", "engagements.view_all"] })).toContain('"customerId":{"in":["c1"]}');
-      expect(both({ direct: true, aiBlockedLabels: null, everywhere, permissions: ["engagements.view_all"] })).toContain('{"id":{"in":[]}}');
+      const other = JSON.parse(both({ everywhere })) as { exprs: object[] };
+      expect(JSON.parse(scope)).toEqual({ ...other, exprs: other.exprs.filter((x) => !JSON.stringify(x).includes("aiExcluded")) });
+      expect(scope).toContain(PERSON_WRITES_THERE);
+      expect(both({ direct: true, aiBlockedLabels: null, everywhere, customers: ["c1"], permissions: ["findings.write", "engagements.manage", "engagements.view_all"] })).toContain(INSIDE);
+      expect(both({ direct: true, aiBlockedLabels: null, everywhere, permissions: ["engagements.view_all"] })).toContain(NOWHERE);
     }
     // Somebody at a customer writes nothing, and neither does a tool of theirs.
-    expect(both({ direct: true, aiBlockedLabels: null, outside: true })).toContain('{"id":{"in":[]}}');
+    expect(both({ direct: true, aiBlockedLabels: null, outside: true })).toContain(NOWHERE);
   });
 
   it("is no more for somebody who manages everything", () => {
     const scope = both({ permissions: ["findings.write", "engagements.manage", "engagements.view_all"] });
-    expect(scope).toContain('"id":{"in":["e1"]}');
-    expect(scope).toContain('"members":{"some":{"userId":"a"}}');
+    expect(scope).toContain(CHOSEN);
+    expect(scope).toContain(AGENT_IS_THERE);
   });
 });

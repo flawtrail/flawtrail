@@ -43,7 +43,7 @@ export function assertAgentMay(agent: SessionUser, ...rights: readonly [TokenRig
 export async function plannerFor(agent: SessionUser): Promise<SessionUser> {
   assertAgentMay(agent, "engagements");
   if (agent.actsFor) return agent.actsFor;
-  const owner = (await prisma.user.findUnique({ where: { id: agent.id }, select: { owner: { select: ACCOUNT } } }))?.owner;
+  const owner = (await db.User.where({ id: agent.id }).select("id").include("owner", (u) => u.with(ACCOUNT)).first())?.owner;
   if (!owner) throw sayError(403, "agent.nobodyLeads");
   if (!mayLeadFor(owner)) throw sayError(403, "agent.ownerMayNotPlan", { name: owner.name });
   return accountOf(owner);

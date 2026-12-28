@@ -1,4 +1,4 @@
-import type { PrismaClient } from "../generated/client";
+import type { Db } from "../client";
 
 /** A demo, as DEMO=true says: anybody comes in without a password, and it starts over every night. */
 export const demoOn = (env: Record<string, string | undefined> = process.env): boolean => env.DEMO?.trim() === "true";
@@ -13,7 +13,7 @@ export function demoResetAt(env: Record<string, string | undefined> = process.en
 /** `none`: this database was never made a demo, so nobody is let in and nothing is emptied, whatever DEMO says. */
 export type DemoState = "ready" | "filling" | "none";
 
-export async function demoState(prisma: PrismaClient): Promise<DemoState> {
-  const row = await prisma.demo.findUnique({ where: { id: "demo" } });
+export async function demoState(db: Db): Promise<DemoState> {
+  const row = await db.Demo.first({ id: "demo" });
   return !row ? "none" : row.filledAt ? "ready" : "filling";
 }

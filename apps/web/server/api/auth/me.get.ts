@@ -11,9 +11,9 @@ export default defineEventHandler(async (event) => {
     return { user: null, secondStep: pending.waitsFor };
   }
   const [org, display, customer] = await Promise.all([
-    prisma.orgSettings.findUnique({ where: { id: "org" } }),
-    prisma.user.findUnique({ where: { id: user.id }, select: { textSize: true, density: true, contrast: true } }),
-    user.outside ? null : prisma.customer.findFirst({ where: customerScope(user), select: { id: true } }),
+    db.OrgSettings.first({ id: "org" }),
+    db.User.where({ id: user.id }).select("textSize", "density", "contrast").first(),
+    user.outside ? null : db.Customer.where(customerScope(user)).select("id").first(),
   ]);
   return {
     user,

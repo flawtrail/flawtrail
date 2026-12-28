@@ -1,5 +1,8 @@
+import { and } from "@prisma/orm-postgres/orm-client";
+import type { Db } from "./client";
+import { addAll, has, json } from "./query";
+import { sql } from "./sql";
 import { webhookDetails } from "./webhooks";
-import { Prisma, type PrismaClient } from "./generated/client";
 
 // What starts a plugin without anyone pressing a button: events and
 // schedules. Both only put a job in the queue. The worker picks it up and
@@ -48,16 +51,16 @@ export interface PluginEventRow {
  * Never throws: what happened has already happened. One small query when no
  * plugin wants it. A plugin doesn't hear about what it did itself.
  */
-export async function queuePluginEvents(prisma: PrismaClient, row: PluginEventRow): Promise<void> {
+export async function queuePluginEvents(db: Db, row: PluginEventRow): Promise<void> {
   try {
-    const plugins = await prisma.plugin.findMany({ where: { enabled: true, events: { has: row.action } }, select: { id: true, accountId: true } });
+    const plugins = await db.Plugin.where({ enabled: true }).where((p) => has(p.events, row.action)).select("id", "accountId").all();
     const via = (row.metadata as { plugin?: unknown } | null)?.plugin;
     const listeners = plugins.filter((p) => p.accountId !== row.actorId && p.id !== via);
     if (!listeners.length) return;
     const [org, engagement, actor] = await Promise.all([
-      prisma.orgSettings.findUnique({ where: { id: "org" }, select: { pluginsEnabled: true } }),
-      row.engagementId ? prisma.engagement.findUnique({ where: { id: row.engagementId }, select: { pluginsExcluded: true } }) : null,
-      row.actorId ? prisma.user.findUnique({ where: { id: row.actorId }, select: { name: true, kind: true } }) : null,
+      db.OrgSettings.where({ id: "org" }).select("pluginsEnabled").first(),
+      row.engagementId ? db.Engagement.where({ id: row.engagementId }).select("pluginsExcluded").first() : null,
+      row.actorId ? db.User.where({ id: row.actorId }).select("name", "kind").first() : null,
     ]);
     if (org?.pluginsEnabled === false || engagement?.pluginsExcluded) return;
     const input: PluginEventInput = {
@@ -70,7 +73,7 @@ export async function queuePluginEvents(prisma: PrismaClient, row: PluginEventRo
       systemId: row.systemId,
       details: webhookDetails(row.action, row.metadata),
     };
-    await prisma.job.createMany({ data: listeners.map((p) => ({ type: "plugin", payload: { pluginId: p.id, kind: "event", name: row.action, input } satisfies PluginJob as object, maxAttempts: PLUGIN_PAUSES.length + 1 })) });
+    await addAll(db, "Job", listeners.map((p) => ({ type: "plugin", payload: json({ pluginId: p.id, kind: "event", name: row.action, input } satisfies PluginJob), maxAttempts: PLUGIN_PAUSES.length + 1 })));
   } catch (e) {
     console.error("[plugins] could not queue", row.action, e);
   }
@@ -82,11 +85,12 @@ export async function queuePluginEvents(prisma: PrismaClient, row: PluginEventRo
  * as it can instead: what somebody wants fetched may be newer than what it is
  * reading. Safe from several workers at once: each turn is taken by one of them.
  */
-export async function queuePluginSchedules(prisma: PrismaClient, now?: { pluginId: string; name: string }): Promise<number> {
+export async function queuePluginSchedules(db: Db, now?: { pluginId: string; name: string }): Promise<number> {
   const which = now
-    ? Prisma.sql`s."pluginId" = ${now.pluginId} AND s.name = ${now.name} AND (s."startedAt" IS NULL OR s."startedAt" <= now() AT TIME ZONE 'UTC' - ${MINUTE}::int * interval '1 millisecond')`
-    : Prisma.sql`s."nextRunAt" <= now() AT TIME ZONE 'UTC'`;
-  const due = await prisma.$queryRaw<{ pluginId: string; name: string }[]>`
+    ? sql`s."pluginId" = ${now.pluginId} AND s.name = ${now.name} AND (s."startedAt" IS NULL OR s."startedAt" <= now() AT TIME ZONE 'UTC' - ${MINUTE}::int * interval '1 millisecond')`
+    : sql`s."nextRunAt" <= now() AT TIME ZONE 'UTC'`;
+  const due = await db.rows(
+    sql`
     UPDATE "PluginSchedule" s SET "startedAt" = now() AT TIME ZONE 'UTC', "nextRunAt" = now() AT TIME ZONE 'UTC' + s."everyMs" * interval '1 millisecond'
     FROM "Plugin" p
     WHERE p.id = s."pluginId" AND p.enabled AND ${which}
@@ -96,18 +100,20 @@ export async function queuePluginSchedules(prisma: PrismaClient, now?: { pluginI
         SELECT 1 FROM "Job" j WHERE j.type = 'plugin' AND j.status IN ('queued', 'running')
           AND j.payload->>'pluginId' = s."pluginId" AND j.payload->>'kind' = 'schedule' AND j.payload->>'name' = s.name
       )
-    RETURNING s."pluginId", s.name`;
+    RETURNING s."pluginId", s.name`,
+    { pluginId: "text", name: "text" },
+  );
   // The next turn comes soon enough; one retry is plenty.
-  if (due.length) await prisma.job.createMany({ data: due.map((d) => ({ type: "plugin", payload: { ...d, kind: "schedule" } satisfies PluginJob, maxAttempts: 2 })) });
-  else if (now) await prisma.$executeRaw`UPDATE "PluginSchedule" SET "nextRunAt" = LEAST("nextRunAt", "startedAt" + ${MINUTE}::int * interval '1 millisecond') WHERE "pluginId" = ${now.pluginId} AND name = ${now.name}`;
+  if (due.length) await addAll(db, "Job", due.map((d) => ({ type: "plugin", payload: { ...d, kind: "schedule" } satisfies PluginJob, maxAttempts: 2 })));
+  else if (now) await db.run(sql`UPDATE "PluginSchedule" SET "nextRunAt" = LEAST("nextRunAt", "startedAt" + ${MINUTE}::int * interval '1 millisecond') WHERE "pluginId" = ${now.pluginId} AND name = ${now.name}`);
   return due.length;
 }
 
 /** Drops old runs, finished jobs, requests that were over long ago and stored values whose time is up. */
-export async function tidyPlugins(prisma: PrismaClient): Promise<void> {
+export async function tidyPlugins(db: Db): Promise<void> {
   const before = new Date(Date.now() - RUNS_KEPT_MS);
-  await prisma.pluginRun.deleteMany({ where: { createdAt: { lt: before } } });
-  await prisma.pluginStore.deleteMany({ where: { expiresAt: { lt: new Date() } } });
-  await prisma.pluginRequest.deleteMany({ where: { state: { notIn: ["waiting", "running"] }, updatedAt: { lt: new Date(Date.now() - DECIDED_KEPT_MS) } } });
-  await prisma.job.deleteMany({ where: { type: "plugin", status: { in: ["done", "failed"] }, finishedAt: { lt: before } } });
+  await db.PluginRun.where((r) => r.createdAt.lt(before)).deleteAndCount();
+  await db.PluginStore.where((s) => s.expiresAt.lt(new Date())).deleteAndCount();
+  await db.PluginRequest.where((r) => and(r.state.notIn(["waiting", "running"]), r.updatedAt.lt(new Date(Date.now() - DECIDED_KEPT_MS)))).deleteAndCount();
+  await db.Job.where((j) => and(j.type.eq("plugin"), j.status.in(["done", "failed"]), j.finishedAt.lt(before))).deleteAndCount();
 }

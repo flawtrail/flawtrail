@@ -4,6 +4,7 @@ import { leftToDo } from "../server/utils/sessions";
 import * as totp from "../server/utils/totp";
 import { matchingStep, newTotpSecret, totpAddress, totpCode, totpStep } from "../server/utils/totp";
 import * as limits from "./limits";
+import { standIn } from "../../../packages/db/src/dev/stand-in";
 
 // RFC 6238, appendix B, for SHA-1. Its codes have eight digits; six are the last six of those.
 const RFC_SECRET = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"; // "12345678901234567890"
@@ -89,17 +90,18 @@ describe("guessing", () => {
     vi.stubGlobal("createError", (o: { statusMessage: string }) => Object.assign(new Error(o.statusMessage), o));
     vi.stubGlobal("decryptSecret", (s: string) => s);
     for (const [name, fn] of Object.entries({ ...limits, ...totp })) vi.stubGlobal(name, fn);
-    vi.stubGlobal("prisma", {
-      user: {
-        findUniqueOrThrow: async () => ({ ...user }),
-        updateMany: async ({ data }: { data: { totpStep: number } }) => {
-          if (user.totpStep !== null && user.totpStep >= data.totpStep) return { count: 0 };
-          user.totpStep = data.totpStep;
-          return { count: 1 };
-        },
+    // One step is taken once: what the database itself decides.
+    const users = {
+      where: () => users,
+      select: () => users,
+      first: async () => ({ ...user }),
+      updateAndCount: async ({ totpStep }: { totpStep: number }) => {
+        if (user.totpStep !== null && user.totpStep >= totpStep) return 0;
+        user.totpStep = totpStep;
+        return 1;
       },
-      recoveryCode: { updateMany: async () => ({ count: 0 }) },
-    });
+    };
+    vi.stubGlobal("db", { User: users, RecoveryCode: standIn({}).RecoveryCode });
   });
   afterEach(() => {
     vi.useRealTimers();

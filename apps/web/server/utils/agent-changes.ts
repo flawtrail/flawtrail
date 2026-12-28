@@ -1,5 +1,5 @@
 import { findingRef, type ActivityAction } from "@flawtrail/core";
-import type { Prisma } from "@flawtrail/db";
+import { and, everything, not, or } from "@flawtrail/db";
 import type { z } from "zod";
 import type { agentChangesQuery } from "./agent-tools";
 import type { SessionUser } from "./auth";
@@ -66,14 +66,14 @@ type Found = Point & { change: Change };
 type Part = { found: Found[]; cutAt: Point | null };
 const before = (a: Point, b: Point) => a.t.getTime() - b.t.getTime() || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
-const who = { select: { name: true, kind: true } } as const;
-const about = { select: { id: true, number: true, title: true } } as const;
+const who = db.User.fragment((u) => u.select("name", "kind"));
+const about = db.Finding.fragment((f) => f.select("id", "number", "title"));
 const findingName = (f: { id: string; number: number | null; title: string } | null) => f && { id: f.id, ref: f.number ? findingRef(f.number) : null, title: f.title };
 
 /** `findingId`: only what happened to this one. */
 export async function agentListChanges(agent: SessionUser, place: { engagementId: string } | { findingId: string }, q: z.infer<typeof agentChangesQuery>) {
   const findingId = "findingId" in place ? place.findingId : null;
-  const finding = findingId ? await prisma.finding.findUnique({ where: { id: findingId }, select: { engagementId: true } }) : null;
+  const finding = findingId ? await db.Finding.where({ id: findingId }).select("engagementId").first() : null;
   if (findingId && !finding) throw sayError(404, "missing.finding");
   const engagementId = finding?.engagementId ?? (place as { engagementId: string }).engagementId;
   await agentEngagement(agent, engagementId, undefined, findingId ? "That finding" : "That engagement");
@@ -106,26 +106,24 @@ const mine = (agent: SessionUser, r: { actorId: string | null; tokenId: string |
 type Query = z.infer<typeof agentChangesQuery>;
 
 async function activitySince(agent: SessionUser, engagementId: string, findingId: string | null, from: Point, until: Point, q: Query): Promise<Part> {
-  const rows = await prisma.activityEvent.findMany({
-    where: {
-      AND: [
-        { engagementId, action: { in: [...TOLD] } },
-        { createdAt: { gte: from.t, lte: until.t }, NOT: { createdAt: from.t, id: { lte: from.id } } },
-        ...(findingId ? [{ OR: [{ findingId }, { entityType: "finding", entityId: findingId }] }] : []),
-        // Spelled out, because a NOT leaves out the rows without a value too.
-        ...(q.includeOwn ? [] : [{ OR: [{ tokenId: null }, { tokenId: { not: agent.tokenId } }] }, ...(isOwnKey(agent) ? [] : [{ OR: [{ actorId: null }, { actorId: { not: agent.id } }] }])]),
-      ],
-    },
-    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-    take: q.limit + 1,
-    include: { actor: who, finding: about },
-  });
+  const { tokenId } = agent;
+  const rows = await db.ActivityEvent.where((a) => and(a.engagementId.eq(engagementId), a.action.in([...TOLD])))
+    .where((a) => and(a.createdAt.gte(from.t), a.createdAt.lte(until.t), not(and(a.createdAt.eq(from.t), a.id.lte(from.id)))))
+    .where((a) => (findingId ? or(a.findingId.eq(findingId), and(a.entityType.eq("finding"), a.entityId.eq(findingId))) : everything()))
+    // Spelled out, because "isn't this one" leaves out the rows without a value too.
+    .where((a) => (q.includeOwn || !tokenId ? everything() : or(a.tokenId.isNull(), a.tokenId.neq(tokenId))))
+    .where((a) => (q.includeOwn || isOwnKey(agent) ? everything() : or(a.actorId.isNull(), a.actorId.neq(agent.id))))
+    .orderBy([(a) => a.createdAt.asc(), (a) => a.id.asc()])
+    .limit(q.limit + 1)
+    .include("actor", (u) => u.with(who))
+    .include("finding", (f) => f.with(about))
+    .all();
   const { page, cutAt } = cut(rows, q.limit, (r) => r.createdAt);
   const details = new Map(page.map((r) => [r.id, activityMetadata(r.metadata)]));
   const idsIn = (key: string) => [...details.values()].flatMap((m) => (typeof m[key] === "string" ? [m[key]] : []));
   const [comments, retests] = await Promise.all([
-    prisma.comment.findMany({ where: { id: { in: idsIn("comment") }, thread: { engagementId } }, select: { id: true, body: true, from: true } }),
-    prisma.retest.findMany({ where: { id: { in: idsIn("retest") }, engagementId }, select: { id: true, requestNote: true, resultNote: true } }),
+    db.Comment.where((c) => and(c.id.in(idsIn("comment")), c.thread.some({ engagementId }))).select("id", "body", "from").all(),
+    db.Retest.where((r) => and(r.id.in(idsIn("retest")), r.engagementId.eq(engagementId))).select("id", "requestNote", "resultNote").all(),
   ]);
   const said = new Map(comments.map((c) => [c.id, c]));
   const tested = new Map(retests.map((r) => [r.id, r]));
@@ -161,17 +159,17 @@ async function activitySince(agent: SessionUser, engagementId: string, findingId
 
 /** Findings that somebody wrote in after the feed last said so. */
 async function editedSince(agent: SessionUser, engagementId: string, findingId: string | null, from: Point, until: Point, q: Query): Promise<Part> {
-  const rows = await prisma.finding.findMany({
-    where: { engagementId, ...(findingId && { id: findingId }), lastEditedAt: { gte: from.t, lte: until.t }, NOT: { lastEditedAt: from.t, id: { lte: from.id } } },
-    orderBy: [{ lastEditedAt: "asc" }, { id: "asc" }],
-    take: q.limit + 1,
-    select: { ...about.select, lastEditedAt: true, lastEditedById: true, createdAt: true },
-  });
+  const rows = await db.Finding.where((f) => and(f.engagementId.eq(engagementId), findingId ? f.id.eq(findingId) : everything()))
+    .where((f) => and(f.lastEditedAt.gte(from.t), f.lastEditedAt.lte(until.t), not(and(f.lastEditedAt.eq(from.t), f.id.lte(from.id)))))
+    .orderBy([(f) => f.lastEditedAt.asc(), (f) => f.id.asc()])
+    .limit(q.limit + 1)
+    .select("id", "number", "title", "lastEditedAt", "lastEditedById", "createdAt")
+    .all();
   const { page, cutAt } = cut(rows, q.limit, (f) => f.lastEditedAt!);
   if (!page.length) return { found: [], cutAt };
   const [told, people] = await Promise.all([
-    prisma.activityEvent.findMany({ where: { findingId: { in: page.map((f) => f.id) }, createdAt: { gte: new Date(from.t.getTime() - SAME_MS) } }, select: { findingId: true, action: true, actorId: true, tokenId: true, createdAt: true } }),
-    prisma.user.findMany({ where: { id: { in: page.flatMap((f) => f.lastEditedById ?? []) } }, select: { id: true, name: true, kind: true } }),
+    db.ActivityEvent.where((a) => and(a.findingId.in(page.map((f) => f.id)), a.createdAt.gte(new Date(from.t.getTime() - SAME_MS)))).select("findingId", "action", "actorId", "tokenId", "createdAt").all(),
+    db.User.where((u) => u.id.in(page.flatMap((f) => f.lastEditedById ?? []))).select("id", "name", "kind").all(),
   ]);
   const byId = new Map(people.map((p) => [p.id, { name: p.name, kind: p.kind }]));
   const found = page.flatMap((f): Found[] => {
@@ -187,12 +185,12 @@ async function editedSince(agent: SessionUser, engagementId: string, findingId: 
 
 /** What a person decided about something this agent asked for with a plugin's tool. */
 async function decidedSince(agent: SessionUser, engagementId: string, findingId: string | null, from: Point, until: Point, q: Query): Promise<Part> {
-  const rows = await prisma.pluginRequest.findMany({
-    where: { askedById: agent.id, engagementId, ...(findingId && { findingId }), state: { in: ["done", "refused"] }, decidedAt: { gte: from.t, lte: until.t }, NOT: { decidedAt: from.t, id: { lte: from.id } } },
-    orderBy: [{ decidedAt: "asc" }, { id: "asc" }],
-    take: q.limit + 1,
-    include: { decidedBy: who, finding: about },
-  });
+  const rows = await db.PluginRequest.where((p) => and(p.askedById.eq(agent.id), p.engagementId.eq(engagementId), (findingId ? p.findingId.eq(findingId) : everything()), p.state.in(["done", "refused"]), p.decidedAt.gte(from.t), p.decidedAt.lte(until.t), not(and(p.decidedAt.eq(from.t), p.id.lte(from.id)))))
+    .orderBy([(p) => p.decidedAt.asc(), (p) => p.id.asc()])
+    .limit(q.limit + 1)
+    .include("decidedBy", (u) => u.with(who))
+    .include("finding", (f) => f.with(about))
+    .all();
   const { page, cutAt } = cut(rows, q.limit, (r) => r.decidedAt!);
   const found = page.map((r): Found => {
     const t = r.decidedAt!;

@@ -1,6 +1,6 @@
 import { keySettings, type PluginManifest } from "@flawtrail/plugin-kit";
 import { CallError } from "@flawtrail/plugin-kit/bytes";
-import type { Prisma } from "@flawtrail/db";
+import { type Db, sql, there } from "@flawtrail/db";
 import { makeKeys, MAX_IDENTITIES, publicKeys, readKeyFile, replaceKeys, type KeyRing } from "@flawtrail/plugin-kit/keys";
 import type { ActivePlugin } from "./active";
 
@@ -37,18 +37,18 @@ export const closeKeys = (ring: Kept): string => encryptSecret(JSON.stringify(ri
  * that read them together would each write back what they read, and the keys of
  * one would be gone for good.
  */
-export async function lockKeys(tx: Prisma.TransactionClient, id: string): Promise<Record<string, string>> {
-  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`keys of ${id}`}))`;
-  const plugin = await tx.plugin.findUnique({ where: { id }, select: { keys: true } });
+export async function lockKeys(tx: Db, id: string): Promise<Record<string, string>> {
+  await tx.run(sql`SELECT pg_advisory_xact_lock(hashtext(${`keys of ${id}`}))`);
+  const plugin = await tx.Plugin.where({ id }).select("keys").first();
   return (plugin?.keys ?? {}) as Record<string, string>;
 }
 /** Writes what `change` makes of the keys in one setting. */
 const rewrite = (id: string, name: string, change: (stored: string) => Promise<Kept> | Kept): Promise<Kept> =>
-  prisma.$transaction(async (tx) => {
+  db.transaction(async (tx) => {
     const keys = await lockKeys(tx, id);
     if (!keys[name]) throw sayError(404, "plugin.noKeys");
     const after = await change(keys[name]);
-    await tx.plugin.update({ where: { id }, data: { keys: { ...keys, [name]: closeKeys(after) } } });
+    there(await tx.Plugin.where({ id }).updateFirst({ keys: { ...keys, [name]: closeKeys(after) } }));
     return after;
   });
 

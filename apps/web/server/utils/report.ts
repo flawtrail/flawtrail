@@ -1,16 +1,16 @@
 import { composeReport, parseThemeTokens, walk, type DocNode, type ReportData, type ThemeTokens } from "@flawtrail/core";
-import { loadReportSource, type Prisma, type ThemeChoice } from "@flawtrail/db";
+import { loadReportSource, type ThemeChoice, and, type Db } from "@flawtrail/db";
 
 // The report of an engagement: theme, data and composed document, shared by
 // the live preview, the print page (PDF) and delivery.
 
 /** The tokens a report renders with: the version it stays on, or else its theme's latest published one (the draft before the first). */
 export async function themeTokensFor({ themeId, themeVersionId }: ThemeChoice): Promise<{ tokens: ThemeTokens; themeVersionId: string | null }> {
-  const kept = themeVersionId ? await prisma.themeVersion.findUnique({ where: { id: themeVersionId }, select: { id: true, tokens: true } }) : null;
+  const kept = themeVersionId ? await db.ThemeVersion.where({ id: themeVersionId }).select("id", "tokens").first() : null;
   if (kept) return { tokens: parseThemeTokens(kept.tokens), themeVersionId: kept.id };
   const theme =
-    (themeId ? await prisma.theme.findUnique({ where: { id: themeId }, include: { latestVersion: true } }) : null) ??
-    (await prisma.theme.findFirst({ where: { isDefault: true, archived: false }, include: { latestVersion: true } }));
+    (themeId ? await db.Theme.where({ id: themeId }).include("latestVersion").first() : null) ??
+    (await db.Theme.where({ isDefault: true, archived: false }).include("latestVersion").first());
   if (theme?.latestVersion) return { tokens: parseThemeTokens(theme.latestVersion.tokens), themeVersionId: theme.latestVersion.id };
   if (theme) return { tokens: parseThemeTokens(theme.draft), themeVersionId: null };
   const org = await orgSettings();
@@ -20,9 +20,9 @@ export async function themeTokensFor({ themeId, themeVersionId }: ThemeChoice): 
 }
 
 /** `db`: the transaction that delivers it, to see what that changed. */
-export async function liveReport(engagementId: string, opts: { drafts?: boolean; final?: boolean; db?: Prisma.TransactionClient } = {}) {
+export async function liveReport(engagementId: string, opts: { drafts?: boolean; final?: boolean; db?: Db } = {}) {
   if (!opts.db) await collabRooms.flush(`report:${engagementId}`);
-  const src = await loadReportSource(opts.db ?? prisma, engagementId, { includeUnapproved: opts.drafts, final: opts.final });
+  const src = await loadReportSource(opts.db ?? db, engagementId, { includeUnapproved: opts.drafts, final: opts.final });
   if (!src) notFound("That engagement");
   const { tokens, themeVersionId } = await themeTokensFor(src.theme);
   return { ...src, content: composeReport(src.sections, src.data) as DocNode, tokens, themeVersionId };
@@ -35,14 +35,14 @@ export async function liveReport(engagementId: string, opts: { drafts?: boolean;
 export async function pictureSizes(data: ReportData): Promise<Record<string, [width: number, height: number]>> {
   const ids = data.findings.flatMap((f) => f.evidence.flatMap((e) => (e.kind === "image" && e.assetId ? [e.assetId] : [])));
   if (!ids.length) return {};
-  const rows = await prisma.asset.findMany({ where: { id: { in: ids }, mime: { in: ["image/png", "image/gif"] } }, select: { id: true, width: true, height: true } });
+  const rows = await db.Asset.where((a) => and(a.id.in(ids), a.mime.in(["image/png", "image/gif"]))).select("id", "width", "height").all();
   return Object.fromEntries(rows.flatMap((a) => (a.width && a.height ? [[a.id, [a.width, a.height]]] : [])));
 }
 
 export async function renderingLibrary() {
   const [components, fields] = await Promise.all([
-    prisma.componentDefinition.findMany({ select: { name: true, label: true, description: true, icon: true, inline: true, template: true, css: true, args: true } }),
-    prisma.fieldDefinition.findMany({ where: { entity: "engagement" }, orderBy: { order: "asc" } }),
+    db.ComponentDefinition.select("name", "label", "description", "icon", "inline", "template", "css", "args").all(),
+    db.FieldDefinition.where({ entity: "engagement" }).orderBy((f) => f.order.asc()).all(),
   ]);
   return { components, fields };
 }
@@ -78,6 +78,6 @@ export function pinComponents(current: LibraryComponent[], kept: LibraryComponen
 }
 
 export async function reportVersions(engagementId: string) {
-  const rows = await prisma.reportVersion.findMany({ where: { engagementId }, orderBy: { number: "asc" }, include: { createdBy: { select: { name: true } } } });
+  const rows = await db.ReportVersion.where({ engagementId }).orderBy((r) => r.number.asc()).include("createdBy", (u) => u.select("name")).all();
   return rows.map((v) => ({ number: v.number, name: v.versionLabel, date: v.createdAt.toISOString(), author: v.createdBy?.name ?? "", kind: v.kind, note: v.note }));
 }

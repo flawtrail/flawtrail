@@ -17,7 +17,7 @@ export default defineEventHandler(async (event) => {
   const hasPassword = async () => pdfIsProtected((await orgSettings()).pdfPasswords, a.engagement.pdfProtected);
   const action = format === "pdf" ? "exported_pdf" : "exported_word";
   if (version) {
-    const v = await prisma.reportVersion.findUnique({ where: { engagementId_number: { engagementId: id, number: version } }, select: { pdfAssetId: true } });
+    const v = await db.ReportVersion.where({ engagementId: id, number: version }).select("pdfAssetId").first();
     if (!v) notFound("That version");
     if (format === "pdf" && v.pdfAssetId) {
       await recordActivity(event, { actor: a.user, action, entityType: "engagement", entityId: id, engagementId: id, metadata: { version } });

@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { PLUGIN_ROLE } from "@flawtrail/core";
-import type { Plugin, PluginVersion } from "@flawtrail/db";
+import { and, holds, type Row, there, json } from "@flawtrail/db";
 import { PLUGIN_EVENTS, PLUGIN_PERMISSIONS, SettingError, everyMs, isSecret, keySettings, missingSettings, readSecret, readSettings, secretHosts, toolName, type PluginManifest, type SettingValues, type ToolLevel } from "@flawtrail/plugin-kit";
 import { iconSource } from "@flawtrail/plugin-kit/icon";
 import { fileProblem, openVersion } from "./active";
@@ -17,8 +17,8 @@ const settingHttp = (e: unknown): never => {
   throw e;
 };
 
-export type Installed = Plugin & { version: PluginVersion | null };
-export const findPlugin = (id: string): Promise<Installed | null> => prisma.plugin.findUnique({ where: { id }, include: { version: true } });
+export type Installed = Row<"Plugin"> & { version: Row<"PluginVersion"> | null };
+export const findPlugin = (id: string): Promise<Installed | null> => db.Plugin.where({ id }).include("version").first();
 
 // ── What people read before they say yes ──
 
@@ -123,20 +123,20 @@ function movedSecrets(before: { manifest: PluginManifest; settings: SettingValue
 /** Everything with a table of its own that follows from the manifest and whether the plugin is on. */
 async function follow(id: string, m: PluginManifest, enabled: boolean): Promise<void> {
   const wanted = m.schedules.map((s) => ({ name: s.id, everyMs: everyMs(s.every) }));
-  await prisma.pluginSchedule.deleteMany({ where: { pluginId: id, name: { notIn: wanted.map((w) => w.name) } } });
+  await db.PluginSchedule.where((p) => and(p.pluginId.eq(id), p.name.notIn(wanted.map((w) => w.name)))).deleteAndCount();
   for (const { name, everyMs: every } of wanted) {
     // The first turn comes soon after installing; a shorter pace takes effect at once.
     const soon = new Date(Date.now() + 60_000);
-    const known = await prisma.pluginSchedule.findUnique({ where: { pluginId_name: { pluginId: id, name } } });
-    if (!known) await prisma.pluginSchedule.create({ data: { pluginId: id, name, everyMs: every, nextRunAt: soon } });
-    else if (known.everyMs !== every) await prisma.pluginSchedule.update({ where: { pluginId_name: { pluginId: id, name } }, data: { everyMs: every, nextRunAt: soon } });
+    const known = await db.PluginSchedule.first({ pluginId: id, name });
+    if (!known) await db.PluginSchedule.create({ pluginId: id, name, everyMs: every, nextRunAt: soon });
+    else if (known.everyMs !== every) there(await db.PluginSchedule.where({ pluginId: id, name }).updateFirst({ everyMs: every, nextRunAt: soon }));
   }
-  await prisma.componentDefinition.updateMany({ where: { pluginId: id, name: { in: m.components.map((c) => c.name) } }, data: { enabled } });
+  await db.ComponentDefinition.where((co) => and(co.pluginId.eq(id), co.name.in(m.components.map((c) => c.name)))).updateAndCount({ enabled });
 }
 
 /** The plugin's report components, checked like the ones people make. */
 async function readComponents(m: PluginManifest) {
-  const own = await prisma.componentDefinition.findMany({ where: { pluginId: m.id }, select: { id: true, name: true } });
+  const own = await db.ComponentDefinition.where({ pluginId: m.id }).select("id", "name").all();
   return Promise.all(
     m.components.map(async (c) => {
       const { enabled: _, ...valid } = await validComponent(c, own.find((o) => o.name === c.name)?.id ?? null);
@@ -147,20 +147,20 @@ async function readComponents(m: PluginManifest) {
 
 /** Components a plugin no longer has. The ones reports use stay, but can't be inserted any more. */
 async function dropComponents(pluginId: string, keep: string[]): Promise<void> {
-  const gone = await prisma.componentDefinition.findMany({ where: { pluginId, name: { notIn: keep } }, select: { id: true, name: true } });
+  const gone = await db.ComponentDefinition.where((c) => and(c.pluginId.eq(pluginId), c.name.notIn(keep))).select("id", "name").all();
   const usage = await componentUsage(gone.map((c) => c.name));
   for (const c of gone) {
-    if (usage[c.name]) await prisma.componentDefinition.update({ where: { id: c.id }, data: { enabled: false } });
-    else await prisma.componentDefinition.delete({ where: { id: c.id } });
+    if (usage[c.name]) there(await db.ComponentDefinition.where({ id: c.id }).updateFirst({ enabled: false }));
+    else there(await db.ComponentDefinition.where({ id: c.id }).deleteFirst());
   }
 }
 
 /** The account a plugin's own work is recorded under. It stays after the plugin is gone, so the history keeps its names. */
 async function accountFor(m: PluginManifest): Promise<string> {
-  const role = await prisma.role.upsert({ where: { key: PLUGIN_ROLE }, update: {}, create: { key: PLUGIN_ROLE, name: "Plugin", description: "Accounts of plugins. Nobody signs in with it.", permissions: [], builtIn: true } });
+  const role = await db.Role.upsert({ create: { key: PLUGIN_ROLE, name: "Plugin", description: "Accounts of plugins. Nobody signs in with it.", permissions: [], builtIn: true }, update: {}, conflictOn: ["key"] });
   const email = `plugin+${m.id}@plugins.invalid`;
   // Never active: it can't sign in or hold a token.
-  const { id } = await prisma.user.upsert({ where: { email }, update: { name: m.name }, create: { email, name: m.name, kind: "plugin", roleId: role.id, isActive: false } });
+  const { id } = await db.User.upsert({ create: { email, name: m.name, kind: "plugin", roleId: role.id, isActive: false }, update: { name: m.name }, conflictOn: ["email"] });
   return id;
 }
 
@@ -185,22 +185,26 @@ export async function installPlugin(file: Omit<PluginFile, "package"> & { packag
   const enabled = !missing.length && (existing ? existing.enabled || !!existing.stopped : true);
   const stopped = missing.length && existing?.enabled ? `Enter ${missing.join(", ")} to turn it on again.` : "";
 
-  const plugin = await prisma.$transaction(async (tx) => {
+  const plugin = await db.transaction(async (tx) => {
     const keys = await keysFor(m, await lockKeys(tx, m.id));
     const data = { enabled, stopped, settings, secrets, keys, events: m.events, reportKeys: m.report.map((r) => r.key), accountId };
-    await tx.plugin.upsert({ where: { id: m.id }, update: data, create: { id: m.id, ...data, hookToken: newHookToken(), installedById: byId } });
-    const version = await tx.pluginVersion.upsert({
-      where: { pluginId_sha256: { pluginId: m.id, sha256: file.sha256 } },
-      update: { createdAt: new Date(), installedById: byId, trust: file.trust, source: file.source, repository: file.repository },
-      create: { pluginId: m.id, version: m.version, sha256: file.sha256, file: file.text, source: file.source, repository: file.repository, trust: file.trust, installedById: byId },
+    await tx.Plugin.upsert({ create: { id: m.id, ...data, hookToken: newHookToken(), installedById: byId }, update: data, conflictOn: ["id"] });
+    const from = { source: file.source, repository: file.repository, trust: file.trust, installedById: byId };
+    const version = await tx.PluginVersion.upsert({
+      create: { pluginId: m.id, version: m.version, sha256: file.sha256, file: file.text, ...from },
+      update: { ...from, createdAt: new Date() },
+      conflictOn: ["pluginId", "sha256"],
     });
-    for (const c of components) await tx.componentDefinition.upsert({ where: { name: c.name }, update: { ...c, pluginId: m.id }, create: { ...c, pluginId: m.id, enabled } });
-    return tx.plugin.update({ where: { id: m.id }, data: { versionId: version.id }, include: { version: true } });
+    for (const c of components) {
+      const component = { ...c, args: json(c.args), pluginId: m.id };
+      await tx.ComponentDefinition.upsert({ create: { ...component, enabled }, update: component, conflictOn: ["name"] });
+    }
+    return there(await tx.Plugin.where({ id: m.id }).include("version").updateFirst({ versionId: version.id }));
   });
   await follow(m.id, m, enabled);
   await dropComponents(m.id, m.components.map((c) => c.name));
-  const old10 = await prisma.pluginVersion.findMany({ where: { pluginId: m.id, id: { not: plugin.versionId! } }, orderBy: { createdAt: "desc" }, skip: VERSIONS_KEPT - 1, select: { id: true } });
-  if (old10.length) await prisma.pluginVersion.deleteMany({ where: { id: { in: old10.map((v) => v.id) } } });
+  const old10 = await db.PluginVersion.where((p) => and(p.pluginId.eq(m.id), p.id.neq(plugin.versionId!))).orderBy((p) => p.createdAt.desc()).offset(VERSIONS_KEPT - 1).select("id").all();
+  if (old10.length) await db.PluginVersion.where((p) => p.id.in(old10.map((v) => v.id))).deleteAndCount();
   return { plugin, before: existing?.version?.version ?? null, missing };
 }
 
@@ -256,26 +260,26 @@ export async function changePlugin(p: Installed, change: PluginChange): Promise<
   }
   const enabled = change.enabled ?? (p.enabled && !missing.length);
   const stopped = change.enabled !== undefined ? "" : p.enabled && missing.length ? `Enter ${missing.join(", ")} to turn it on again.` : p.stopped;
-  await prisma.plugin.update({ where: { id: p.id }, data: { settings, secrets, enabled, stopped, agentTools: change.agentTools } });
+  there(await db.Plugin.where({ id: p.id }).updateFirst({ settings, secrets, enabled, stopped, agentTools: change.agentTools }));
   await follow(p.id, m, enabled);
   if (!enabled) await dropJobs(p.id);
   return { cleared };
 }
 
-const dropJobs = (id: string) => prisma.job.deleteMany({ where: { type: "plugin", status: "queued", payload: { path: ["pluginId"], equals: id } } });
+const dropJobs = (id: string) => db.Job.where((j) => and(j.type.eq("plugin"), j.status.eq("queued"), holds(j.payload, { pluginId: id }))).deleteAndCount();
 
 /** Takes a plugin away with everything it stored. What it wrote in findings, comments and notes stays. */
 export async function removePlugin(id: string): Promise<void> {
-  await prisma.plugin.update({ where: { id }, data: { enabled: false } });
+  there(await db.Plugin.where({ id }).updateFirst({ enabled: false }));
   await dropJobs(id);
   await dropComponents(id, []);
-  await prisma.plugin.delete({ where: { id } });
+  there(await db.Plugin.where({ id }).deleteFirst());
 }
 
 /** The secret part of the addresses others call a plugin at. */
 export const newHookToken = () => randomBytes(24).toString("base64url");
 
-export const hookAddress = (p: Pick<Plugin, "id" | "hookToken">, hook: string) => `${publicOrigin()}/api/plugins/hooks/${p.id}/${hook}/${p.hookToken}`;
+export const hookAddress = (p: Pick<Row<"Plugin">, "id" | "hookToken">, hook: string) => `${publicOrigin()}/api/plugins/hooks/${p.id}/${hook}/${p.hookToken}`;
 
 /** One installed plugin for Settings. Which secrets are set, never what they are. */
 export function installedRow(p: Installed) {

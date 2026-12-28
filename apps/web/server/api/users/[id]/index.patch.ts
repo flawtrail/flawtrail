@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { BUILTIN_ROLES, PLUGIN_ROLE } from "@flawtrail/core";
-import { hashPassword } from "@flawtrail/db";
+import { addAll, hashPassword, there } from "@flawtrail/db";
 
 const body = z.object({
   name: z.string().trim().min(1).max(120).optional(),
@@ -19,12 +19,12 @@ const body = z.object({
 export default defineEventHandler(async (event) => {
   const actor = await requirePermission(event, "users.manage");
   const id = param(event);
-  const target = await prisma.user.findUnique({ where: { id }, include: { role: true, worksFor: { select: { customerId: true } } } });
+  const target = await db.User.where({ id }).include("role").include("worksFor", (c) => c.select("customerId")).first();
   if (!target || target.kind === "plugin") notFound("That person");
   await assertPersonWithinReach(actor, id);
   const b = await readValid(event, body);
   if (b.password && b.password.length < PASSWORD_MIN) throw createError({ statusCode: 400, statusMessage: `Passwords need at least ${PASSWORD_MIN} characters.` });
-  const role = b.roleId ? await prisma.role.findUnique({ where: { id: b.roleId } }) : null;
+  const role = b.roleId ? await db.Role.first({ id: b.roleId }) : null;
   if (b.roleId && (!role || role.key === PLUGIN_ROLE)) throw createError({ statusCode: 400, statusMessage: "Choose a role." });
   if (role) assertWithinReach(actor, role.permissions, "You can't give somebody a role with more permissions than your own.");
   const agentRole = !!role && !!BUILTIN_ROLES.find((r) => r.key === role.key)?.agent;
@@ -35,7 +35,7 @@ export default defineEventHandler(async (event) => {
   // Your own asks for the current one first (api/account/password.post.ts).
   if (b.password !== undefined && id === actor.id) throw createError({ statusCode: 409, statusMessage: "Change your own password under Your account." });
   if (b.vendorId) {
-    const vendor = await prisma.vendor.findUnique({ where: { id: b.vendorId } });
+    const vendor = await db.Vendor.first({ id: b.vendorId });
     if (!vendor || vendor.archived) throw createError({ statusCode: 400, statusMessage: "That consultancy doesn't exist." });
   }
   const customerId = b.customerId === undefined ? target.customerId : b.customerId;
@@ -50,21 +50,23 @@ export default defineEventHandler(async (event) => {
   if (id === actor.id && !everywhere) throw createError({ statusCode: 409, statusMessage: "You can't remove your own access to the other customers." });
 
   const passwordHash = b.password === undefined ? undefined : b.password ? await hashPassword(b.password) : null;
-  const leftGroups = await prisma.$transaction(async (tx) => {
-    await tx.user.update({
-      where: { id },
-      data: {
+  const leftGroups = await db.transaction(async (tx) => {
+    there(
+      await tx.User.where({ id }).updateFirst({
         name: b.name,
         title: b.title,
         phone: b.phone,
         roleId: b.roleId,
         isActive: b.isActive,
         vendorId: b.vendorId,
-        ...(moved ? { customerId: belongs.customerId, someCustomers: belongs.someCustomers, worksFor: { deleteMany: {}, create: belongs.someCustomers ? [...new Set(belongs.worksFor)].map((customerId) => ({ customerId })) : [] } } : {}),
+        ...(moved && { customerId: belongs.customerId, someCustomers: belongs.someCustomers }),
         passwordHash,
-      },
-    });
-    return moved ? leaveOtherGroups(tx, { id, customerId: belongs.customerId, someCustomers: belongs.someCustomers }) : [];
+      }),
+    );
+    if (!moved) return [];
+    await tx.CustomerStaff.where({ userId: id }).deleteAndCount();
+    if (belongs.someCustomers) await addAll(tx, "CustomerStaff", [...new Set(belongs.worksFor)].map((customerId) => ({ customerId, userId: id })));
+    return leaveOtherGroups(tx, { id, customerId: belongs.customerId, someCustomers: belongs.someCustomers });
   });
   // Losing access or a password reset ends every open session.
   if (b.isActive === false || b.password !== undefined || (b.roleId && b.roleId !== target.roleId)) await revokeUserSessions(id, id === actor.id ? currentSessionId(event) : null);

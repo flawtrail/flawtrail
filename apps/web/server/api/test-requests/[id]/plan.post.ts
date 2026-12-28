@@ -1,5 +1,6 @@
 import { ENGAGEMENT_TYPES, OPEN_ASKS } from "@flawtrail/core";
 import { z } from "zod";
+import { and, count } from "@flawtrail/db";
 
 // Plan what somebody asked for: this makes the engagement. The dates in the
 // request are wishes, these are the days of the test.
@@ -27,9 +28,9 @@ export default defineEventHandler(async (event) => {
 
   const asked = await askAudit(ask);
   const systems = await visibleSystems(user, ask.systemIds, ask.customerId);
-  if (systems.length < (await prisma.system.count({ where: { id: { in: ask.systemIds }, customerId: ask.customerId } }))) deny("You don't have access to all of these systems. Ask somebody who does to plan the test.");
+  if (systems.length < (await count(db.System.where((s) => and(s.id.in(ask.systemIds), s.customerId.eq(ask.customerId)))))) deny("You don't have access to all of these systems. Ask somebody who does to plan the test.");
   const testerIds = [...new Set(b.testerIds)].filter((id) => id !== b.leadId);
-  const testers = await prisma.user.count({ where: { AND: [{ id: { in: testerIds }, isActive: true, kind: "human" }, staffFor(ask.customerId)] } });
+  const testers = await count(db.User.where((u) => and(u.id.in(testerIds), u.isActive.eq(true), u.kind.eq("human"))).where(staffFor(ask.customerId)));
   if (testers !== testerIds.length) throw createError({ statusCode: 400, statusMessage: "One of the testers is no longer active or doesn't have access to this customer." });
 
   const before = Object.values(b.bring).some(Boolean) ? await testedBefore(user, ask) : null;
@@ -55,7 +56,7 @@ export default defineEventHandler(async (event) => {
         earlierId: b.bring.findings ? (before?.id ?? null) : null,
         // Only one of two who press it at the same time gets here first, and the other makes nothing.
         claim: async (tx, engagementId) => {
-          const { count } = await tx.testRequest.updateMany({ where: { id: ask.id, state: { in: OPEN_ASKS }, revision: b.revision }, data: { state: "planned", engagementId, decidedById: user.id, decidedAt: new Date() } });
+          const count = await tx.TestRequest.where((t) => and(t.id.eq(ask.id), t.state.in(OPEN_ASKS), t.revision.eq(b.revision))).updateAndCount({ state: "planned", engagementId, decidedById: user.id, decidedAt: new Date() });
           if (!count) throw already();
         },
       },

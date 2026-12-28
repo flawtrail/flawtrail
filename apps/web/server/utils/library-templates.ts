@@ -1,6 +1,6 @@
 import { NARRATIVE_KEYS, OWASP_CATEGORIES, SEVERITIES, cweName, languageSchema, scoreCvss, type DocNode } from "@flawtrail/core";
 import { isValidDocument, normalizeDocument } from "@flawtrail/editor/collab";
-import type { FindingTemplate } from "@flawtrail/db";
+import type { Row } from "@flawtrail/db";
 import { z } from "zod";
 import { webLink } from "./validate";
 import type { H3Event } from "h3";
@@ -97,7 +97,7 @@ export function templateData(b: z.infer<typeof findingTemplateSchema>) {
   };
 }
 
-export function templateSummary(t: Pick<FindingTemplate, "id" | "title" | "category" | "severity" | "cvssVector" | "cwe" | "owasp" | "tags" | "language" | "archived" | "updatedAt">, used = 0) {
+export function templateSummary(t: Pick<Row<"FindingTemplate">, "id" | "title" | "category" | "severity" | "cvssVector" | "cwe" | "owasp" | "tags" | "language" | "archived" | "updatedAt">, used = 0) {
   const cvss = t.cvssVector ? scoreCvss(t.cvssVector) : null;
   return {
     id: t.id,
@@ -116,7 +116,7 @@ export function templateSummary(t: Pick<FindingTemplate, "id" | "title" | "categ
   };
 }
 
-export function templateDetail(t: FindingTemplate, used = 0) {
+export function templateDetail(t: Row<"FindingTemplate">, used = 0) {
   return {
     ...templateSummary(t, used),
     description: t.description as DocNode | null,

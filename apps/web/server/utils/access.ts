@@ -1,6 +1,6 @@
 import { isAway, type LockState } from "@flawtrail/core";
 import type { H3Event } from "h3";
-import { access as rules, type Engagement, type Finding } from "@flawtrail/db";
+import { access as rules, type Row } from "@flawtrail/db";
 import type { SessionUser } from "./auth";
 
 // Who sees what, for a request. The rules themselves are in
@@ -17,9 +17,9 @@ export const peopleScope = (user: SessionUser) => rules.peopleScope(user);
 export const peopleNear = (user: SessionUser) => rules.peopleNear(user);
 export const contactScope = (user: SessionUser) => rules.contactScope(user);
 export const looksUp = (user: SessionUser) => rules.looksUp(user);
-export const ownedSystemIds = (user: SessionUser) => rules.ownedSystemIds(prisma, user);
-export const engagementAccessFor = (user: SessionUser, engagement: Engagement) => rules.engagementAccessFor(prisma, user, engagement);
-export const findingAccessFor = (user: SessionUser, finding: Finding) => rules.findingAccessFor(prisma, user, finding);
+export const ownedSystemIds = (user: SessionUser) => rules.ownedSystemIds(db, user);
+export const engagementAccessFor = (user: SessionUser, engagement: Row<"Engagement">) => rules.engagementAccessFor(db, user, engagement);
+export const findingAccessFor = (user: SessionUser, finding: Row<"Finding">) => rules.findingAccessFor(db, user, finding);
 export const teamScope = (user: SessionUser) => rules.teamScope(user);
 export const fullScope = (user: SessionUser) => rules.fullScope(user);
 export const engagementScope = (user: SessionUser) => rules.engagementScope(user);
@@ -27,13 +27,13 @@ export const writeScope = (user: SessionUser) => rules.writeScope(user);
 export const editScope = (user: SessionUser) => rules.editScope(user);
 export const remediateScope = (user: SessionUser) => rules.remediateScope(user);
 export const findingScope = (user: SessionUser) => rules.findingScope(user);
-export const lockedFindingScope = (user: SessionUser) => rules.lockedFindingScope(prisma, user);
-export const lockedFindingFor = (user: SessionUser, id: string) => rules.lockedFindingFor(prisma, user, id);
+export const lockedFindingScope = (user: SessionUser) => rules.lockedFindingScope(db, user);
+export const lockedFindingFor = (user: SessionUser, id: string) => rules.lockedFindingFor(db, user, id);
 export const fixScope = (user: SessionUser) => rules.fixScope(user);
 export const customerScope = (user: SessionUser) => rules.customerScope(user);
 export const themeScope = (user: SessionUser) => rules.themeScope(user);
 export const groupScope = (user: SessionUser) => rules.groupScope(user);
-export const ownerRoleOn = (user: SessionUser, systemId: string) => rules.ownerRoleOn(prisma, user.id, systemId);
+export const ownerRoleOn = (user: SessionUser, systemId: string) => rules.ownerRoleOn(db, user.id, systemId);
 export const { aiMayRead, needsNoTeam, isClosedEngagement, letIn, wall, staffFor, peopleFor, groupsFor, groupsWith, membersFor, isContact, contactsAt, lookedAfterBy, givenTo } = rules;
 export const systemScope = (user: SessionUser) => rules.systemScope(user);
 export const inboxScope = (user: SessionUser) => rules.inboxScope(user);
@@ -51,14 +51,14 @@ export function lockWords(lock: string): string | null {
 }
 
 /** 423, with where it is: a page can say so instead of that something is broken. */
-export function lockedAway(e: Pick<Engagement, "id" | "code" | "lock">): never {
+export function lockedAway(e: Pick<Row<"Engagement">, "id" | "code" | "lock">): never {
   throw createError({ statusCode: 423, statusMessage: lockWords(e.lock)!, data: { code: "locked_away", engagement: { id: e.id, code: e.code } } });
 }
 
 /** The engagement whether or not it is locked away, for what still works then. Otherwise use requireEngagement. */
 export async function requireEngagementEvenLocked(event: H3Event, id: string, what = "That engagement"): Promise<EngagementAccess & { user: SessionUser }> {
   const user = await requireUser(event);
-  const e = await prisma.engagement.findUnique({ where: { id } });
+  const e = await db.Engagement.first({ id });
   const access = e ? await engagementAccessFor(user, e) : null;
   if (!access) notFound(what);
   return { ...access, user };
@@ -83,7 +83,7 @@ export async function requireEngagement(event: H3Event, id: string, need?: "full
 
 export async function requireFinding(event: H3Event, id: string, what = "That finding"): Promise<FindingAccess & { user: SessionUser }> {
   const user = await requireUser(event);
-  const f = await prisma.finding.findUnique({ where: { id } });
+  const f = await db.Finding.first({ id });
   const access = f ? await findingAccessFor(user, f) : null;
   if (!access) {
     const away = f ? null : await lockedFindingFor(user, id);

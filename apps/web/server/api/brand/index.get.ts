@@ -1,9 +1,8 @@
 // Public: how the organisation made Flawtrail look, which the sign-in page shows too.
 export default defineEventHandler(async () => {
-  const o = await prisma.orgSettings.findUnique({
-    where: { id: "org" },
-    select: { orgName: true, appTitle: true, accentColor: true, tone: true, menuStyle: true, corners: true, typeface: true, colorMode: true, logoId: true, logoDarkId: true, tabIconId: true, signInImageId: true, signInText: true },
-  });
+  const o = await db.OrgSettings.where({ id: "org" })
+    .select("orgName", "appTitle", "accentColor", "tone", "menuStyle", "corners", "typeface", "colorMode", "logoId", "logoDarkId", "tabIconId", "signInImageId", "signInText")
+    .first();
   return {
     name: o?.orgName ?? "",
     title: o?.appTitle ?? "",

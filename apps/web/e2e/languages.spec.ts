@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import type { Page } from "@playwright/test";
-import { hashPassword, prisma } from "@flawtrail/db";
+import { hashPassword, db, or, there } from "@flawtrail/db";
 import { seedAdmin } from "./env";
 import { expect, expectNoHorizontalOverflow, test } from "./fixtures";
 import { apiAs } from "./helpers";
@@ -16,14 +16,14 @@ test.beforeAll(() => {
 });
 test.afterEach(async () => {
   const ids = people.splice(0);
-  await prisma.activityEvent.deleteMany({ where: { OR: [{ actorId: { in: ids } }, { entityId: { in: ids } }] } });
-  await prisma.user.deleteMany({ where: { id: { in: ids } } });
+  await db.ActivityEvent.where((a) => or(a.actorId.in(ids), a.entityId.in(ids))).deleteAndCount();
+  await db.User.where((u) => u.id.in(ids)).deleteAndCount();
 });
 
 async function newPerson() {
   const password = randomBytes(18).toString("base64url");
-  const role = await prisma.role.findUniqueOrThrow({ where: { key: "pentester" } });
-  const user = await prisma.user.create({ data: { email: `language-${randomBytes(6).toString("hex")}@e2e.example`, name: "Ola Nordmann", roleId: role.id, passwordHash: await hashPassword(password) } });
+  const role = there(await db.Role.first({ key: "pentester" }));
+  const user = await db.User.create({ email: `language-${randomBytes(6).toString("hex")}@e2e.example`, name: "Ola Nordmann", roleId: role.id, passwordHash: await hashPassword(password) });
   people.push(user.id);
   return { email: user.email, password };
 }

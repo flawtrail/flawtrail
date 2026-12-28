@@ -1,5 +1,5 @@
 import { TOKEN_RIGHTS } from "@flawtrail/core";
-import type { Prisma } from "@flawtrail/db";
+import { addAll, type CollectionRowOf, count, type Db } from "@flawtrail/db";
 import type { H3Event } from "h3";
 import { z } from "zod";
 import { ACCOUNT, type SessionUser } from "./auth";
@@ -23,11 +23,11 @@ export const newTokenSchema = z.object({
   expiresInDays: z.number().int().min(1).max(365).optional(),
 });
 export type NewToken = z.infer<typeof newTokenSchema>;
-type Owner = Prisma.UserGetPayload<{ select: typeof ACCOUNT }>;
+type Owner = CollectionRowOf<ReturnType<typeof ACCOUNT>>;
 
 /** Who can own an agent: somebody of ours. */
 export async function requireOwner(id: string): Promise<Owner> {
-  const owner = await prisma.user.findFirst({ where: { id, kind: "human", isActive: true, customerId: null }, select: ACCOUNT });
+  const owner = await db.User.where({ id, kind: "human", isActive: true, customerId: null }).with(ACCOUNT).first();
   if (!owner) throw sayError(400, "agent.chooseOwner");
   return owner;
 }
@@ -50,28 +50,26 @@ export async function checkToken(actor: SessionUser, b: NewToken, agentId: strin
   if (!b.engagementIds.length && !makes) throw sayError(400, "agent.chooseEngagement");
 
   const ids = [...new Set(b.engagementIds)];
-  const on = agentId ? await prisma.engagement.findMany({ where: { AND: [{ id: { in: ids } }, { members: { some: { userId: agentId } } }, fullScope(actor)] }, select: { id: true } }) : [];
+  const on = agentId ? await db.Engagement.where((e) => e.id.in(ids)).where((e) => e.members.some({ userId: agentId })).where(fullScope(actor)).select("id").all() : [];
   const join = ids.filter((id) => !on.some((e) => e.id === id));
-  if ((await prisma.engagement.count({ where: { AND: [{ id: { in: join } }, planScope(actor)] } })) !== join.length) throw sayError(409, "agent.engagementsChanged");
+  if ((await count(db.Engagement.where((e) => e.id.in(join)).where(planScope(actor)))) !== join.length) throw sayError(409, "agent.engagementsChanged");
   return join;
 }
 
 /** Makes the key that `checkToken` or `checkOwnKey` let through, for an agent or a person. The secret is only in what this answers. */
-export async function issueToken(tx: Prisma.TransactionClient, actor: SessionUser, userId: string, b: NewToken, join: string[] = []) {
+export async function issueToken(tx: Db, actor: SessionUser, userId: string, b: NewToken, join: string[] = []) {
   const t = newApiToken();
-  await tx.engagementMember.createMany({ data: join.map((engagementId) => ({ engagementId, userId, role: "agent" })), skipDuplicates: true });
-  const row = await tx.apiToken.create({
-    data: {
-      name: b.name,
-      prefix: t.prefix,
-      tokenHash: t.hash,
-      userId,
-      rights: TOKEN_RIGHTS.filter((r) => b.rights.includes(r)),
-      followsOwner: b.all,
-      engagementIds: b.all ? [] : [...new Set(b.engagementIds)],
-      expiresAt: b.expiresInDays ? new Date(Date.now() + b.expiresInDays * 86_400_000) : null,
-      createdById: actor.id,
-    },
+  await addAll(tx, "EngagementMember", join.map((engagementId) => ({ engagementId, userId, role: "agent" })), { skip: true });
+  const row = await tx.ApiToken.create({
+    name: b.name,
+    prefix: t.prefix,
+    tokenHash: t.hash,
+    userId,
+    rights: TOKEN_RIGHTS.filter((r) => b.rights.includes(r)),
+    followsOwner: b.all,
+    engagementIds: b.all ? [] : [...new Set(b.engagementIds)],
+    expiresAt: b.expiresInDays ? new Date(Date.now() + b.expiresInDays * 86_400_000) : null,
+    createdById: actor.id,
   });
   return { row, secret: t.secret };
 }

@@ -1,4 +1,4 @@
 export default defineEventHandler(async (event) => {
   await requireLibraryRead(event);
-  return prisma.synonymGroup.findMany({ orderBy: { createdAt: "asc" }, select: { id: true, terms: true } });
+  return db.SynonymGroup.orderBy((s) => s.createdAt.asc()).select("id", "terms").all();
 });

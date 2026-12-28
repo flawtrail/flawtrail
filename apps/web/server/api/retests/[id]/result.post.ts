@@ -2,7 +2,7 @@
 // retest and never in the original report; more can be added later.
 export default defineEventHandler(async (event) => {
   const id = param(event);
-  const r = await prisma.retest.findUnique({ where: { id } });
+  const r = await db.Retest.first({ id });
   if (!r) notFound("That retest");
   const a = await requireFinding(event, r.findingId, "That retest");
   if (!a.canRetest) deny("Only the testing team can record a retest result.");

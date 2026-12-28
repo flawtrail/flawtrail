@@ -1,4 +1,5 @@
 import { ENGAGEMENT_STATUS_META, isAway, pdfIsProtected, type EngagementStatus } from "@flawtrail/core";
+import { always, count, there, yesFirst } from "@flawtrail/db";
 
 // One engagement: the workspace header, the team, systems, scope and counts.
 // Owners get the delivered view: what was released to them and nothing else.
@@ -7,26 +8,25 @@ export default defineEventHandler(async (event) => {
   // Its page also says that it is locked away. What was in it isn't in the database then.
   const a = await requireEngagementEvenLocked(event, id);
   const full = a.view === "full";
-  const e = await prisma.engagement.findUniqueOrThrow({
-    where: { id },
-    include: {
-      vendor: { select: { id: true, name: true } },
-      customer: customerSelect,
-      theme: { select: { id: true, name: true } },
-      members: { orderBy: { addedAt: "asc" }, include: { user: { select: { id: true, name: true, title: true, kind: true, vendor: { select: { name: true } } } } } },
-      systems: { include: { system: { select: { id: true, key: true, name: true, criticality: true, ...ownersSelect } } } },
-      scope: { orderBy: [{ inScope: "desc" }, { order: "asc" }, { createdAt: "asc" }], include: { system: { select: { id: true, key: true, name: true } } } },
-      reports: { orderBy: { number: "desc" }, select: { id: true, number: true, kind: true, versionLabel: true, note: true, createdAt: true, pdfAssetId: true, createdBy: { select: { name: true } } } },
-      checklists: { include: { items: { select: { status: true } } }, orderBy: { createdAt: "asc" } },
-      _count: { select: { notes: true, imports: true, paths: true } },
-    },
-  });
+  const e = there(await db.Engagement.where({ id })
+    .include("vendor", (v) => v.select("id", "name"))
+    .include("customer", (c) => c.with(customerSelect))
+    .include("theme", (t) => t.select("id", "name"))
+    .include("members", (e) => e.orderBy((en) => en.addedAt.asc()).include("user", (u) => always(u.select("id", "name", "title", "kind").include("vendor", (v) => v.select("name")))))
+    .include("systems", (e) => e.include("system", (s) => always(s.with(ownersSelect).select("id", "key", "name", "criticality"))))
+    .include("scope", (s) => s.orderBy([yesFirst((sc) => sc.inScope), (sc) => sc.order.asc(), (sc) => sc.createdAt.asc()]).include("system", (sy) => sy.select("id", "key", "name")))
+    .include("reports", (r) => r.orderBy((re) => re.number.desc()).select("id", "number", "kind", "versionLabel", "note", "createdAt", "pdfAssetId").include("createdBy", (u) => u.select("name")))
+    .include("checklists", (e) => e.orderBy((en) => en.createdAt.asc()).include("items", (c) => c.select("status")))
+    .include("notes", (e) => e.count())
+    .include("imports", (i) => i.count())
+    .include("paths", (a) => a.count())
+    .first());
   const tally = (await findingTallies([id], full ? {} : { releasedOnly: true, systemIds: a.systemIds })).get(id)!;
   if (full && !isAway(e.lock)) {
-    await prisma.engagementView.upsert({ where: { userId_engagementId: { userId: a.user.id, engagementId: id } }, update: { openedAt: new Date() }, create: { userId: a.user.id, engagementId: id } });
+    await db.EngagementView.upsert({ create: { userId: a.user.id, engagementId: id }, update: { openedAt: new Date() }, conflictOn: ["userId", "engagementId"] });
   }
   // Whoever follows the fixes at a customer gets those without a system too.
-  const followed = full && !!e.customer && !!tally.noSystem && (await prisma.user.count({ where: contactsAt(e.customer.id) })) > 0;
+  const followed = full && !!e.customer && !!tally.noSystem && (await count(db.User.where(contactsAt(e.customer.id)))) > 0;
   const [leads, org, asked, lastTime, again] = await Promise.all([full ? openLeads(id) : 0, orgSettings(), full ? askedForIn(a.user, id) : null, full ? fromLastTime(a.user, e) : null, testAgainAfter(a.user, e)]);
   const iso = (d: Date | null) => (d ? d.toISOString() : null);
   const systems = e.systems.map((s) => s.system).filter((s) => full || !a.systemIds || a.systemIds.includes(s.id));
@@ -65,7 +65,7 @@ export default defineEventHandler(async (event) => {
     checklists: full
       ? e.checklists.map((c) => ({ id: c.id, name: c.name, total: c.items.length, done: c.items.filter((i) => i.status !== "untested" && i.status !== "in_progress").length, failed: c.items.filter((i) => i.status === "fail").length }))
       : [],
-    counts: { notes: full ? e._count.notes : 0, imports: full ? e._count.imports : 0, openLeads: leads, attackPaths: full ? e._count.paths : 0 },
+    counts: { notes: full ? e.notes : 0, imports: full ? e.imports : 0, openLeads: leads, attackPaths: full ? e.paths : 0 },
     /** What somebody asked for when it was planned, and what was still open after the test before. For the team. */
     asked,
     lastTime,

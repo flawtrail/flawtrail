@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { reportLinkEnds, reportLinkState, type ReportLinkFacts, type ReportLinkRules } from "@flawtrail/core";
-import { hashPassword, randomGroups, verifyPassword, type OrgSettings, type Prisma } from "@flawtrail/db";
+import { hashPassword, randomGroups, verifyPassword, always, and, type CollectionRowOf, count, type Row, holds } from "@flawtrail/db";
 import type { H3Event } from "h3";
 
 // A delivered report by link, for somebody without an account. The address has 256
@@ -13,10 +13,19 @@ const hashOf = (token: string) => createHash("sha256").update(token).digest("hex
 /** People leave out the hyphens, or start with a capital. */
 const plain = (password: string) => password.toLowerCase().replace(/[^a-z0-9]/g, "");
 
-export const linkRules = (org: Pick<OrgSettings, "reportLinks" | "reportLinkDays">): ReportLinkRules => ({ on: org.reportLinks, days: org.reportLinkDays });
+export const linkRules = (org: Pick<Row<"OrgSettings">, "reportLinks" | "reportLinkDays">): ReportLinkRules => ({ on: org.reportLinks, days: org.reportLinkDays });
 
-export const LINK_FACTS = { createdBy: { select: { name: true, isActive: true } }, version: { select: { number: true, versionLabel: true, engagementId: true, engagement: { select: { code: true, status: true, lock: true } }, pdfAsset: { select: { path: true, originalName: true } } } } } satisfies Prisma.ReportLinkInclude;
-export type LinkRow = Prisma.ReportLinkGetPayload<{ include: typeof LINK_FACTS }>;
+export const LINK_FACTS = db.ReportLink.fragment((l) =>
+  l.include("createdBy", (u) => u.select("name", "isActive")).include("version", (v) =>
+    always(
+      v
+        .select("number", "versionLabel", "engagementId")
+        .include("engagement", (e) => always(e.select("code", "status", "lock")))
+        .include("pdfAsset", (a) => a.select("path", "originalName")),
+    ),
+  ),
+);
+export type LinkRow = CollectionRowOf<ReturnType<typeof LINK_FACTS>>;
 const factsOf = (l: LinkRow): ReportLinkFacts => ({ createdAt: l.createdAt, expiresAt: l.expiresAt, endedAt: l.endedAt, status: l.version.engagement.status, makerActive: !!l.createdBy?.isActive });
 
 /** The links to an engagement's report, for whoever may deliver it. There are none while the organisation has them off. */
@@ -30,7 +39,7 @@ export async function requireLinks(event: H3Event, id: string) {
 }
 
 /** A link for the list. Its address and password can't be shown again. */
-export const linkForTeam = (l: LinkRow, org: OrgSettings) => ({
+export const linkForTeam = (l: LinkRow, org: Row<"OrgSettings">) => ({
   id: l.id,
   version: l.version.number,
   recipient: l.recipient,
@@ -53,7 +62,7 @@ export async function newLinkSecrets() {
 
 /** The link behind an address, when it works right now. */
 export async function workingLink(token: string): Promise<LinkRow | null> {
-  const [org, link] = await Promise.all([orgSettings(), prisma.reportLink.findUnique({ where: { tokenHash: hashOf(token) }, include: LINK_FACTS })]);
+  const [org, link] = await Promise.all([orgSettings(), db.ReportLink.where({ tokenHash: hashOf(token) }).with(LINK_FACTS).first()]);
   return link && !link.version.engagement.lock && reportLinkState(factsOf(link), linkRules(org)) === "open" ? link : null;
 }
 
@@ -80,7 +89,6 @@ export const aboutLink = (l: Pick<LinkRow, "id" | "recipient"> & { version: { nu
 
 /** A version's PDF is made when it is delivered. When that went wrong, again. */
 export async function askForPdf(engagementId: string, version: number, userId: string | null): Promise<void> {
-  const is = (path: string, equals: string | number) => ({ payload: { path: [path], equals } });
-  const waiting = await prisma.job.count({ where: { type: "pdf", status: { in: ["queued", "running"] }, AND: [is("engagementId", engagementId), is("version", version)] } });
+  const waiting = await count(db.Job.where((j) => and(j.type.eq("pdf"), j.status.in(["queued", "running"]), holds(j.payload, { engagementId, version }))));
   if (!waiting) await enqueueJob("pdf", { engagementId, version, attach: true }, userId);
 }

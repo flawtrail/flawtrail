@@ -1,4 +1,5 @@
 import { ASK_LIMITS, askQuestionsFor, earlierAnswer, isAskPlace, kindOfType, readAskAnswers, readAskQuestions } from "@flawtrail/core";
+import { and, count, hasSome, nothing, or } from "@flawtrail/db";
 import { z } from "zod";
 
 // The form to ask for a test: the systems they can choose, what the
@@ -15,14 +16,21 @@ export default defineEventHandler(async (event) => {
   const { user, org } = preview ? { user: me, org: await orgSettings() } : await requireAsker(event);
   const questions = askQuestionsFor(readAskQuestions(org.askQuestions), user.outside);
 
-  const mine = q.request ? await prisma.testRequest.findFirst({ where: { AND: [{ id: q.request, askedById: user.id, state: { in: ["draft", "waiting", "question"] } }, asksFollowed(user)] }, select: askSelect }) : null;
+  const mine = q.request
+    ? await db.TestRequest.where({ id: q.request, askedById: user.id })
+        .where((t) => t.state.in(["draft", "waiting", "question"]))
+        .where(asksFollowed(user))
+        .with(askSelect)
+        .first()
+    : null;
   if (q.request && !mine) notFound("That request");
-  const systems = await prisma.system.findMany({
-    where: { OR: [askScope(user, org), ...(mine ? [{ AND: [{ id: { in: mine.systemIds }, customerId: mine.customerId }, systemScope(user)] }] : [])] },
-    orderBy: { name: "asc" },
-    take: 1000,
-    select: { id: true, key: true, name: true, customerId: true, retestMonths: true, customer: customerSelect, owners: { where: { user: { isActive: true, kind: "human" } }, orderBy: { createdAt: "asc" }, select: { role: true, userId: true } } },
-  });
+  const systems = await db.System.where((s) => or(askScope(user, org)(s), mine ? and(s.id.in(mine.systemIds), s.customerId.eq(mine.customerId), systemScope(user)(s)) : nothing()))
+    .orderBy((s) => s.name.asc())
+    .limit(1000)
+    .select("id", "key", "name", "customerId", "retestMonths")
+    .include("customer", (c) => c.with(customerSelect))
+    .include("owners", (o) => o.where((x) => x.user.some({ isActive: true, kind: "human" })).orderBy((x) => x.createdAt.asc()).select("role", "userId"))
+    .all();
   const theirs = new Set(systems.map((s) => s.id));
 
   const values = { ...EMPTY };
@@ -30,7 +38,7 @@ export default defineEventHandler(async (event) => {
   if (mine) {
     Object.assign(values, {
       systemIds: mine.systemIds.filter((id) => theirs.has(id)), newSystems: mine.newSystems, kind: mine.kind, place: mine.place, worries: mine.worries, why: mine.why, notOn: mine.notOn, contactId: mine.contactId,
-      readyFrom: mine.readyFrom?.toISOString().slice(0, 10) ?? null, neededBy: mine.neededBy?.toISOString().slice(0, 10) ?? null, answers: readAskAnswers(mine.answers), earlierId: mine.earlierId, sameScope: mine.sameScope,
+      readyFrom: mine.readyFrom, neededBy: mine.neededBy, answers: readAskAnswers(mine.answers), earlierId: mine.earlierId, sameScope: mine.sameScope,
     });
     if (mine.earlierId) last = await lastTest(user, mine.earlierId, values.systemIds);
   } else if (q.again) {
@@ -39,10 +47,14 @@ export default defineEventHandler(async (event) => {
     if (!before || !ids.length) notFound("That test");
     last = ids.length === before.systemIds.length ? before : await lastTest(user, before.id, ids);
     // How they asked the last time. Somebody else's words stay with them, except for whoever plans the tests.
-    const asked = await prisma.testRequest.findFirst({ where: { AND: [{ systemIds: { hasSome: ids }, state: { in: ["planned", "waiting", "question"] } }, { OR: [{ askedById: user.id }, asksToDecide(user)] }] }, orderBy: { sentAt: "desc" }, select: { kind: true, place: true, contactId: true, answers: true } });
+    const asked = await db.TestRequest.where((t) => and(hasSome(t.systemIds, ids), t.state.in(["planned", "waiting", "question"])))
+      .where((t) => or(t.askedById.eq(user.id), asksToDecide(user)(t)))
+      .orderBy((t) => t.sentAt.desc())
+      .select("kind", "place", "contactId", "answers")
+      .first();
     const owners = systems.filter((s) => ids.includes(s.id)).flatMap((s) => s.owners);
     const contact = asked?.contactId ?? (owners.find((o) => o.role === "technical") ?? owners[0])?.userId ?? null;
-    const known = contact ? await prisma.user.count({ where: { AND: [{ id: contact, isActive: true, kind: "human" }, peopleNear(user), peopleFor(before.customerId)] } }) : 0;
+    const known = contact ? await count(db.User.where({ id: contact, isActive: true, kind: "human" }).where(peopleNear(user)).where(peopleFor(before.customerId))) : 0;
     Object.assign(values, {
       systemIds: ids,
       kind: kindOfType(before.type) || (asked?.kind ?? ""),
@@ -55,7 +67,7 @@ export default defineEventHandler(async (event) => {
   if (!values.contactId && !mine && !q.again) values.contactId = user.id;
 
   const rhythm = values.earlierId ? await rhythmFor(user, systems.filter((s) => values.systemIds.includes(s.id)).slice(0, 1)) : null;
-  const contact = values.contactId ? await prisma.user.findFirst({ where: { AND: [{ id: values.contactId }, peopleNear(user)] }, select: { id: true, name: true, title: true } }) : null;
+  const contact = values.contactId ? await db.User.where({ id: values.contactId }).where(peopleNear(user)).select("id", "name", "title").first() : null;
   return {
     id: mine?.id ?? null,
     state: mine?.state ?? null,

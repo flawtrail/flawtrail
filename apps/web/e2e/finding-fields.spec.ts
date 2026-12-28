@@ -1,5 +1,5 @@
 import type { APIRequestContext } from "@playwright/test";
-import { prisma } from "@flawtrail/db";
+import { db, closeDb } from "@flawtrail/db";
 import { agentWith, use } from "./agent-helpers";
 import { expect, expectNoHorizontalOverflow, test } from "./fixtures";
 import { apiAs } from "./helpers";
@@ -7,7 +7,7 @@ import { apiAs } from "./helpers";
 // A report theme asks for the floor on every finding: from the designer, through
 // the finding and its QA, to the report. People and agents fill it in.
 
-test.afterAll(() => prisma.$disconnect());
+test.afterAll(() => closeDb());
 
 const FLOOR = { key: "floor", label: "Floor", type: "text", options: [], required: true, help: "As on the sign by the lift" };
 const WING = { key: "wing", label: "Wing", type: "select", options: ["North", "South"], required: false, help: "" };
@@ -33,9 +33,9 @@ test.beforeEach(async ({ playwright, baseURL }) => {
   await ok(await admin.post(`/api/engagements/${engagement}/status`, { data: { status: "active" } }));
 });
 test.afterEach(async () => {
-  await prisma.engagement.deleteMany({ where: { id: engagement } });
-  await prisma.themeVersion.deleteMany({ where: { themeId: theme } });
-  await prisma.theme.deleteMany({ where: { id: theme } });
+  await db.Engagement.where({ id: engagement }).deleteAndCount();
+  await db.ThemeVersion.where({ themeId: theme }).deleteAndCount();
+  await db.Theme.where({ id: theme }).deleteAndCount();
   await admin.dispose();
 });
 

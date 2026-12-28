@@ -1,8 +1,10 @@
+import type { Db } from "@flawtrail/db";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { demoRoute } from "../server/utils/demo";
 import { aiConfigured, assertAiMayRead, requireAi } from "../server/utils/ai-config";
 import { resetThrottle, throttleKey } from "./limits";
+import { standIn, type Asked } from "../../../packages/db/src/dev/stand-in";
 
 // Who may have the facts of a finding suggested, and what is sent then. The
 // provider and the database are stand-ins; the rules are the real ones.
@@ -28,7 +30,7 @@ const setUp = () => ({
 });
 let world = setUp();
 const recorded: { action: string; metadata: object }[] = [];
-const queries: Record<string, unknown>[] = [];
+const queries: Asked[] = [];
 
 type Sent = { type: string; data: Record<string, unknown> };
 const refuse = (statusCode: number, statusMessage: string): never => {
@@ -46,10 +48,7 @@ const nitro = {
   aiConfigured,
   throttle: (_: unknown, key: string, o: Parameters<typeof throttleKey>[1]) => throttleKey(key, o),
   collabRooms: { flush: async () => undefined },
-  prisma: {
-    orgSettings: { findUnique: async () => world.org },
-    finding: { findUniqueOrThrow: async (q: Record<string, unknown>) => (queries.push(q), world.finding), findMany: async () => [{ tags: ["idor", "api"] }] },
-  },
+  db: standIn({ OrgSettings: () => [world.org], Finding: ({ method }) => (method === "first" ? [world.finding] : [{ tags: ["idor", "api"] }]) }, { log: queries }),
   recordActivity: async (_: unknown, a: (typeof recorded)[number]) => void recorded.push(a),
   sendEvents: async (_: unknown, run: (send: (type: string, data: Sent["data"]) => void, signal: AbortSignal) => Promise<void>, onError: (e: unknown) => string) => {
     const sent: Sent[] = [];
@@ -104,7 +103,10 @@ describe("suggesting the facts of a finding", () => {
 
   it("leaves internal evidence and retests in the database", async () => {
     await ask();
-    expect(queries).toMatchObject([{ include: { evidence: { where: { internal: false, retestId: null } } } }]);
+    const [, only] = queries.find((q) => q.table === "Finding")!.before.find((b) => b.method === "include")!.args as [string, (evidence: Db["Evidence"]) => Db["Evidence"]];
+    const log: Asked[] = [];
+    await only(standIn({}, { log }).Evidence).all();
+    expect(log[0]!.before).toContainEqual({ method: "where", args: [{ internal: false, retestId: null }] });
   });
 
   it("asks for the version of CVSS the finding has, or the one the calculator starts with", async () => {

@@ -15,7 +15,7 @@ export default defineEventHandler(async (event) => {
   await throttle(event, "plugin-hook", { limit: 300, windowMs: 60_000, lockMs: 60_000 });
   const [id, hook, token] = [param(event), param(event, "hook"), param(event, "token")];
   const plugin = await activePlugin(id);
-  const known = plugin && (await prisma.plugin.findUnique({ where: { id }, select: { hookToken: true } }));
+  const known = plugin && (await db.Plugin.where({ id }).select("hookToken").first());
   const right = !!known && sameSecret(token, known.hookToken);
   const declared = plugin?.package.manifest.hooks.find((h) => h.id === hook);
   if (!plugin || !right || !declared) notFound("That URL");

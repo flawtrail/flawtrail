@@ -2,12 +2,7 @@
 export default defineEventHandler(async (event) => {
   await requirePermission(event, "audit.view");
   const q = queryValid(event, auditQuery);
-  const rows = await prisma.activityEvent.findMany({
-    where: auditWhere(q),
-    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-    take: q.limit + 1,
-    include: auditInclude,
-  });
+  const rows = await db.ActivityEvent.where(auditWhere(q)).orderBy([(a) => a.createdAt.desc(), (a) => a.id.desc()]).limit(q.limit + 1).with(auditInclude).all();
   const page = rows.slice(0, q.limit);
   const tokens = await tokensFor(page);
   return {

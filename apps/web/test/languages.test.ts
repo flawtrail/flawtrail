@@ -2,6 +2,7 @@ import { z } from "zod";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { addTexts, AREAS, textsOf } from "@flawtrail/i18n";
 import nb from "../../../locales/nb/errors.json";
+import { standIn } from "../../../packages/db/src/dev/stand-in";
 
 const createError = (e: object) => Object.assign(new Error(), e);
 vi.stubGlobal("createError", createError);
@@ -13,7 +14,7 @@ let organisation = "en";
 vi.stubGlobal("resolveSessionUser", async () => person);
 vi.stubGlobal("chosenLanguage", async () => person?.locale);
 vi.stubGlobal("getRequestHeader", (_: unknown, name: string) => (name === "accept-language" ? accept : undefined));
-vi.stubGlobal("prisma", { orgSettings: { findUnique: async () => ({ appLanguage: organisation }) } });
+vi.stubGlobal("db", standIn({ OrgSettings: () => [{ appLanguage: organisation }] }));
 vi.stubGlobal("readBody", async (e: { body: unknown }) => e.body);
 vi.stubGlobal("appLanguage", () => page);
 vi.stubGlobal("$t", (key: never, values: never) => $t(key, values));

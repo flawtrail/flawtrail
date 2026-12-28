@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { everything, sql } from "@flawtrail/db";
 
 const query = z.object({ entity: z.enum(FIELD_ENTITIES).optional() });
 
@@ -8,12 +9,12 @@ const query = z.object({ entity: z.enum(FIELD_ENTITIES).optional() });
 export default defineEventHandler(async (event) => {
   const user = await requireUser(event);
   const { entity } = queryValid(event, query);
-  const fields = await prisma.fieldDefinition.findMany({ where: entity ? { entity } : {}, orderBy: [{ entity: "asc" }, { order: "asc" }, { label: "asc" }] });
+  const fields = await db.FieldDefinition.where(entity ? (f) => f.entity.eq(entity) : everything).orderBy([(f) => f.entity.asc(), (f) => f.order.asc(), (f) => f.label.asc()]).all();
   const row = (f: (typeof fields)[number], usedIn: number | null) => ({ ...f, createdAt: f.createdAt.toISOString(), updatedAt: f.updatedAt.toISOString(), usedIn });
   if (!can(user, "fields.manage")) return fields.map((f) => row(f, null));
   const keys = (e: string) => fields.filter((f) => f.entity === e).map((f) => f.key);
   // How many records hold a value for each field.
-  const counts = await prisma.$queryRaw<{ entity: string; key: string; n: bigint }[]>`
+  const counts = await db.rows(sql`
     SELECT 'engagement' AS entity, k.key, COUNT(e.id) AS n FROM unnest(${keys("engagement")}::text[]) AS k(key)
       LEFT JOIN "Engagement" e ON e.fields ? k.key GROUP BY k.key
     UNION ALL
@@ -21,7 +22,7 @@ export default defineEventHandler(async (event) => {
       LEFT JOIN "Finding" f ON f.fields ? k.key GROUP BY k.key
     UNION ALL
     SELECT 'system', k.key, COUNT(s.id) FROM unnest(${keys("system")}::text[]) AS k(key)
-      LEFT JOIN "System" s ON s.fields ? k.key GROUP BY k.key`;
+      LEFT JOIN "System" s ON s.fields ? k.key GROUP BY k.key`, { entity: "text", key: "text", n: "bigint" });
   const used = new Map(counts.map((c) => [`${c.entity}:${c.key}`, Number(c.n)]));
   return fields.map((f) => row(f, used.get(`${f.entity}:${f.key}`) ?? 0));
 });

@@ -1,5 +1,5 @@
 import { OPEN_ENGAGEMENTS, layoutCookie, pluginWidget, type DashboardReader } from "@flawtrail/core";
-import { demoOn, type Prisma } from "@flawtrail/db";
+import { demoOn, and, count, everything, type Order, type Where } from "@flawtrail/db";
 import type { H3Event } from "h3";
 import type { SessionUser } from "./auth";
 import { activePlugins } from "./plugins/active";
@@ -26,58 +26,59 @@ export async function waitingFor(user: SessionUser) {
   const retester = can(user, "retests.perform");
   const remediator = can(user, "remediation.manage");
 
-  const memberOf = await prisma.engagementMember.findMany({ where: { userId: user.id, engagement: teamScope(user) }, select: { engagementId: true, role: true } });
+  const memberOf = await db.EngagementMember.where((e) => and(e.userId.eq(user.id), e.engagement.some(teamScope(user)))).select("engagementId", "role").all();
   const on = (...roles: string[]) => memberOf.filter((m) => !roles.length || roles.includes(m.role)).map((m) => m.engagementId);
   const myEngagements = on();
-  const openEng = { status: { in: OPEN_ENGAGEMENTS } };
+  const openEng: Where<"Engagement"> = (e) => e.status.in(OPEN_ENGAGEMENTS);
 
   // Whatever a queue asks for, only from what they can see.
   const seen = await findingScope(user);
-  const mine = { AND: [fixScope(user), { status: { in: OPEN_REMEDIATION } }] } satisfies Prisma.FindingWhereInput;
+  const mine: Where<"Finding"> = (f) => and(fixScope(user)(f), f.status.in(OPEN_REMEDIATION));
+  const inOpen: Where<"Finding"> = (f) => f.engagement.some(openEng);
   const where = {
-    triage: tester && { state: "triage", engagementId: { in: on("lead", "tester") }, engagement: openEng },
-    review: reviewer && { state: "in_review", engagementId: { in: viewAll && can(user, "engagements.manage") ? undefined : on("lead", "reviewer") }, engagement: openEng },
-    changes: tester && { state: "changes_requested", assigneeId: user.id, ...(viewAll ? {} : { engagementId: { in: myEngagements } }), engagement: openEng },
-    retests: retester && { status: "ready_for_retest", ...(viewAll ? {} : { engagementId: { in: on("lead", "tester", "reviewer") } }) },
+    triage: tester && ((f) => and(f.state.eq("triage"), f.engagementId.in(on("lead", "tester")), inOpen(f))),
+    review: reviewer && ((f) => and(f.state.eq("in_review"), viewAll && can(user, "engagements.manage") ? everything() : f.engagementId.in(on("lead", "reviewer")), inOpen(f))),
+    changes: tester && ((f) => and(f.state.eq("changes_requested"), f.assigneeId.eq(user.id), viewAll ? everything() : f.engagementId.in(myEngagements), inOpen(f))),
+    retests: retester && ((f) => and(f.status.eq("ready_for_retest"), viewAll ? everything() : f.engagementId.in(on("lead", "tester", "reviewer")))),
     mine: remediator && mine,
-    overdue: remediator && { AND: [mine, { dueAt: { lt: new Date() } }] },
-    dueSoon: remediator && { AND: [mine, { dueAt: { gte: new Date(), lt: inDays(14) } }] },
-    released: remediator && { AND: [fixScope(user), { releasedAt: { gt: inDays(-14) } }] },
-    expiring: remediator && { AND: [fixScope(user), { status: "risk_accepted", riskUntil: { lt: inDays(30) } }] },
-  } satisfies Record<string, Prisma.FindingWhereInput | false>;
+    overdue: remediator && ((f) => and(mine(f), f.dueAt.lt(new Date()))),
+    dueSoon: remediator && ((f) => and(mine(f), f.dueAt.gte(new Date()), f.dueAt.lt(inDays(14)))),
+    released: remediator && ((f) => and(fixScope(user)(f), f.releasedAt.gt(inDays(-14)))),
+    expiring: remediator && ((f) => and(fixScope(user)(f), f.status.eq("risk_accepted"), f.riskUntil.lt(inDays(30)))),
+  } satisfies Record<string, Where<"Finding"> | false>;
   type Queue = keyof typeof where;
   // Tests people ask for, that wait for the security team and not for an answer.
-  const forTeam: Prisma.TestRequestWhereInput = { AND: [asksToDecide(user), { state: "waiting" }] };
+  const forTeam: Where<"TestRequest"> = (t) => and(asksToDecide(user)(t), t.state.eq("waiting"));
 
-  const count = (queue: Queue) => (where[queue] ? prisma.finding.count({ where: { AND: [seen, where[queue]] } }) : 0);
+  const size = (queue: Queue) => (where[queue] ? count(db.Finding.where(seen).where(where[queue])) : 0);
   const counts = once(async () => {
     const [triage, review, changes, retests, open, overdue, expiring, inbox, requests, asks, askedBack] = await Promise.all([
-      count("triage"),
-      count("review"),
-      count("changes"),
-      count("retests"),
-      count("mine"),
-      count("overdue"),
-      count("expiring"),
-      maySortInbox(user) ? prisma.inboxItem.count({ where: { AND: [inboxScope(user), { state: "waiting" }] } }) : 0,
+      size("triage"),
+      size("review"),
+      size("changes"),
+      size("retests"),
+      size("mine"),
+      size("overdue"),
+      size("expiring"),
+      maySortInbox(user) ? count(db.InboxItem.where(inboxScope(user)).where({ state: "waiting" })) : 0,
       countRequests(user),
-      decidesAsks(user) ? prisma.testRequest.count({ where: forTeam }) : 0,
+      decidesAsks(user) ? count(db.TestRequest.where(forTeam)) : 0,
       // A question back about what they asked for.
-      prisma.testRequest.count({ where: { AND: [asksFollowed(user), { askedById: user.id, state: "question" }] } }),
+      count(db.TestRequest.where(asksFollowed(user)).where({ askedById: user.id, state: "question" })),
     ]);
     return { triage, review, changes, retests, mine: open, overdue, expiring, inbox, requests, asks, askedBack };
   });
 
   /** Findings as a list shows them: in full where they are on the team, and as they were released elsewhere. */
-  const findings = async (asked: Prisma.FindingWhereInput, orderBy: Prisma.FindingOrderByWithRelationInput, take = 8) => {
-    const rows = await prisma.finding.findMany({ where: { AND: [seen, asked] }, select: findingListSelect, orderBy, take });
+  const findings = async (asked: Where<"Finding">, order: Order<"Finding">, take = 8) => {
+    const rows = await withNames(await db.Finding.where(seen).where(asked).orderBy(order).limit(take).with(findingListSelect).all());
     return rows.map((f) => findingListItem(f, viewAll || myEngagements.includes(f.engagement.id) ? "full" : "released"));
   };
-  const queue = async (name: Queue, orderBy: Prisma.FindingOrderByWithRelationInput) => (where[name] ? findings(where[name], orderBy) : []);
+  const queue = async (name: Queue, order: Order<"Finding">) => (where[name] ? findings(where[name], order) : []);
 
   /** The open engagements they are on, the first to end first. */
   const engagements = once(async () => {
-    const rows = await prisma.engagement.findMany({ where: { id: { in: myEngagements }, ...openEng }, select: engagementListSelect, orderBy: [{ endDate: { sort: "asc", nulls: "last" } }] });
+    const rows = await db.Engagement.where((e) => and(e.id.in(myEngagements), openEng(e))).orderBy((e) => e.endDate.asc({ nulls: "last" })).with(engagementListSelect).all();
     const tallies = await findingTallies(rows.map((e) => e.id));
     return rows.map((e) => engagementListItem(e, tallies.get(e.id)!, user));
   });
@@ -86,9 +87,9 @@ export async function waitingFor(user: SessionUser) {
   const requests = async (take = 8) => ((await counts()).requests ? listRequests(user, { take }) : []);
 
   /** Tests people ask for, the longest wait first. */
-  const asks = async (take = 8) => ((await counts()).asks ? askList(user, await prisma.testRequest.findMany({ where: forTeam, orderBy: { sentAt: "asc" }, take, select: askSelect })) : []);
+  const asks = async (take = 8) => ((await counts()).asks ? askList(user, await db.TestRequest.where(forTeam).orderBy((t) => t.sentAt.asc()).limit(take).with(askSelect).all()) : []);
 
-  return { requests, asks, user, viewAll, tester, reviewer, remediator, myEngagements, seen, counts, count, findings, queue, engagements };
+  return { requests, asks, user, viewAll, tester, reviewer, remediator, myEngagements, seen, counts, count: size, findings, queue, engagements };
 }
 export type Waiting = Awaited<ReturnType<typeof waitingFor>>;
 
@@ -107,7 +108,7 @@ export async function dashboardReader({ user, remediator, counts, count }: Waiti
 
 /** The layout they made for themselves, as it was kept. */
 export async function keptLayout(event: H3Event, user: SessionUser): Promise<unknown> {
-  if (!demoOn()) return (await prisma.dashboard.findUnique({ where: { userId: user.id }, select: { layout: true } }))?.layout;
+  if (!demoOn()) return (await db.Dashboard.where({ userId: user.id }).select("layout").first())?.layout;
   // In a demo the person is everybody's, so their browser keeps it.
   try {
     return JSON.parse(getCookie(event, layoutCookie(user.id)) ?? "null");

@@ -1,11 +1,13 @@
 import { CAPTURE_MIME, OTHER_FILE_MAX, TEXT_MIME, UNKNOWN_MIME, otherFile, unknownName } from "@flawtrail/core";
-import { getPrisma } from "./client";
-import type { Prisma } from "./generated/client";
+import { and } from "@prisma/orm-postgres/orm-client";
+import { db, type Db } from "./client";
 import { AssetError } from "./files/error";
 import { holdPath } from "./files/hold";
 import { askForLight, removeLight } from "./files/light";
 import { ASSET_PATH, find, places } from "./files/places";
 import { HEAD_BYTES, seal, sealedState, sha256, unseal } from "./files/seal";
+import { count } from "./query";
+import { sql } from "./sql";
 
 // Uploaded files (images, logos, fonts, evidence) and reports made into files,
 // deduplicated by content hash. Encrypted before they are stored (files/seal.ts)
@@ -106,11 +108,10 @@ export async function storeAsset(buf: Buffer, o: { kind: AssetKind; originalName
   const named = o.originalName ?? "";
   // The end of a long name, because that says what it is.
   const originalName = (mime === UNKNOWN_MIME ? unknownName(named) : named).slice(-200);
-  const prisma = getPrisma();
   const hash = sha256(buf);
   // Evidence is read by whoever may read where it is attached, and a Word file by whoever asked for it, so the same one from somebody else is a record of its own.
   // What isn't shown as what it is goes by its name, so with another name it is another file.
-  const existing = await prisma.asset.findFirst({ where: { sha256: hash, kind: o.kind, engagementId: o.engagementId ?? null, ...((o.kind === "evidence" || o.kind === "docx") && { createdById: o.userId }), ...(other && { originalName }) } });
+  const existing = await db.Asset.first({ sha256: hash, kind: o.kind, engagementId: o.engagementId ?? null, ...((o.kind === "evidence" || o.kind === "docx") && { createdById: o.userId }), ...(other && { originalName }) });
   const { main, before } = places();
   if (existing) {
     // After a lost folder or key, uploading a file again brings it back.
@@ -123,16 +124,14 @@ export async function storeAsset(buf: Buffer, o: { kind: AssetKind; originalName
   const path = `${o.kind}/${hash.slice(0, 2)}/${hash}.${ext}`;
   const size = mime.startsWith("image/") ? imageSize(buf, mime) : null;
   // The record first, and never while the same file is being deleted: whoever deletes it then sees that it is still needed.
-  const [, asset] = await prisma.$transaction([
-    holdPath(prisma, path),
-    prisma.asset.create({
-      data: { kind: o.kind, mime, size: buf.length, sha256: hash, path, originalName, width: size?.width ?? null, height: size?.height ?? null, createdById: o.userId, engagementId: o.engagementId ?? null },
-    }),
-  ]);
+  const asset = await db.transaction(async (tx) => {
+    await holdPath(tx, path);
+    return tx.Asset.create({ kind: o.kind, mime, size: buf.length, sha256: hash, path, originalName, width: size?.width ?? null, height: size?.height ?? null, createdById: o.userId, engagementId: o.engagementId ?? null });
+  });
   try {
     await main.write(path, seal(path, buf));
   } catch (e) {
-    await prisma.asset.delete({ where: { id: asset.id } }).catch(() => undefined);
+    await db.Asset.where({ id: asset.id }).deleteFirst().catch(() => undefined);
     throw e;
   }
   // Somebody is going to look at it. If this fails, the first look asks again.
@@ -142,14 +141,13 @@ export async function storeAsset(buf: Buffer, o: { kind: AssetKind; originalName
 
 /** A part of an engagement that is locked away (src/lock). Already encrypted, with a key we don't have. */
 export async function storeLockedPart(part: Buffer, o: { engagementId: string; name: string }): Promise<string> {
-  const prisma = getPrisma();
   const hash = sha256(part);
   const path = `locked/${hash.slice(0, 2)}/${hash}.part`;
   // As above: the record first. What a crash leaves behind is found by it.
-  const [, asset] = await prisma.$transaction([
-    holdPath(prisma, path),
-    prisma.asset.create({ data: { kind: "locked", mime: "application/octet-stream", size: part.length, sha256: hash, path, originalName: o.name, engagementId: o.engagementId } }),
-  ]);
+  const asset = await db.transaction(async (tx) => {
+    await holdPath(tx, path);
+    return tx.Asset.create({ kind: "locked", mime: "application/octet-stream", size: part.length, sha256: hash, path, originalName: o.name, engagementId: o.engagementId });
+  });
   await places().main.write(path, seal(path, part));
   return asset.id;
 }
@@ -175,16 +173,15 @@ export async function readAssetFile(path: string): Promise<Buffer> {
  * throws and the record stays, so it can be tried again.
  */
 export async function removeUnusedEvidence(id: string): Promise<boolean> {
-  const prisma = getPrisma();
-  const asset = await prisma.asset.findUnique({ where: { id }, select: { kind: true, path: true } });
+  const asset = await db.Asset.where({ id }).select("kind", "path").first();
   if (asset?.kind !== "evidence") return false;
-  const [delivered] = await prisma.$queryRaw<unknown[]>`SELECT 1 FROM "ReportVersion" WHERE strpos("data"::text, ${id}) > 0 OR strpos("content"::text, ${id}) > 0 LIMIT 1`;
+  const [delivered] = await db.rows(sql`SELECT id FROM "ReportVersion" WHERE strpos("data"::text, ${id}) > 0 OR strpos("content"::text, ${id}) > 0 LIMIT 1`, { id: "text" });
   if (delivered) return false;
-  return prisma.$transaction(
+  return db.transaction(
     async (tx) => {
-      const { count } = await tx.asset.deleteMany({ where: { id, evidence: { none: {} }, inbox: { none: {} }, reports: { none: {} } } });
-      if (count) await removeUnneededFile(tx, asset.path);
-      return count > 0;
+      const gone = await tx.Asset.where((a) => and(a.id.eq(id), a.evidence.none(), a.inbox.none(), a.reports.none())).deleteAndCount();
+      if (gone) await removeUnneededFile(tx, asset.path);
+      return gone > 0;
     },
     { timeout: 60_000 },
   );
@@ -192,12 +189,11 @@ export async function removeUnusedEvidence(id: string): Promise<boolean> {
 
 /** Word files of reports are made again whenever somebody asks, so they are only kept for a day. */
 export async function tidyWordFiles(): Promise<void> {
-  const prisma = getPrisma();
-  const old = await prisma.asset.findMany({ where: { kind: "docx", createdAt: { lt: new Date(Date.now() - 86_400_000) } }, select: { id: true, path: true }, take: 100 });
+  const old = await db.Asset.where((a) => and(a.kind.eq("docx"), a.createdAt.lt(new Date(Date.now() - 86_400_000)))).select("id", "path").limit(100).all();
   for (const { id, path } of old)
-    await prisma.$transaction(
+    await db.transaction(
       async (tx) => {
-        await tx.asset.deleteMany({ where: { id } });
+        await tx.Asset.where({ id }).deleteAndCount();
         await removeUnneededFile(tx, path);
       },
       { timeout: 60_000 },
@@ -205,9 +201,9 @@ export async function tidyWordFiles(): Promise<void> {
 }
 
 /** The same picture uploaded by somebody else is another row with the same file: it goes with the last one. */
-export async function removeUnneededFile(tx: Prisma.TransactionClient, path: string): Promise<void> {
+export async function removeUnneededFile(tx: Db, path: string): Promise<void> {
   await holdPath(tx, path);
-  if (await tx.asset.count({ where: { path } })) return;
+  if (await count(tx.Asset.where({ path }))) return;
   await removeLight(tx, path);
   const { main, before } = places();
   await main.remove(path);
@@ -216,5 +212,5 @@ export async function removeUnneededFile(tx: Prisma.TransactionClient, path: str
 
 /** The files of records that are gone. */
 export async function removeUnneededFiles(paths: string[]): Promise<void> {
-  for (const path of new Set(paths)) await getPrisma().$transaction((tx) => removeUnneededFile(tx, path), { timeout: 60_000 });
+  for (const path of new Set(paths)) await db.transaction((tx) => removeUnneededFile(tx, path), { timeout: 60_000 });
 }

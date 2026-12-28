@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { join } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Prisma, PrismaClient } from "@flawtrail/db";
+import { addAll, all, type Change, closeDb, count, each, type New, startsWith, there } from "@flawtrail/db";
 import { testDatabase } from "../../worker/test/database";
 
 // Tests that people ask for: who may ask for what, who sees it, and what
@@ -47,7 +47,6 @@ const everybody = Object.keys(PEOPLE) as Who[];
 
 describe.skipIf(!hasDb)("asking for a test", () => {
   interface Ev { who?: Who; params: Record<string, string>; body?: unknown; query: Record<string, string>; status?: number }
-  let prisma: PrismaClient;
 
   async function ask<T = Record<string, unknown>>(file: string, who: Who | undefined, o: { id?: string; body?: unknown; query?: Record<string, string> } = {}): Promise<{ status: number; said: string; got: T }> {
     const handler = (await import(/* @vite-ignore */ join(import.meta.dirname, `../server/api/${file}.ts`))).default as (e: Ev) => Promise<unknown>;
@@ -73,10 +72,10 @@ describe.skipIf(!hasDb)("asking for a test", () => {
     expect(r.said).toBe("");
     return r.got.id;
   };
-  const org = (data: Prisma.OrgSettingsUpdateInput) => prisma.orgSettings.update({ where: { id: "org" }, data });
-  const row = (id: string) => prisma.testRequest.findUniqueOrThrow({ where: { id } });
+  const org = (data: Change<"OrgSettings">) => db.OrgSettings.where({ id: "org" }).updateFirst(data).then(there);
+  const row = (id: string) => db.TestRequest.first({ id }).then(there);
   const plan = (revision: number, more: object = {}) => ({ revision, type: "web_app", startDate: "2027-02-08", endDate: "2027-02-19", leadId: pid("lead"), testerIds: [pid("tester")], ...more });
-  const actions = async (id: string) => (await prisma.activityEvent.findMany({ where: { entityId: id }, orderBy: { createdAt: "asc" }, select: { action: true } })).map((e) => e.action);
+  const actions = async (id: string) => (await db.ActivityEvent.where({ entityId: id }).orderBy((a) => a.createdAt.asc()).select("action").all()).map((e) => e.action);
   /** Who gets an answer, and not a refusal. */
   const allowed = async (of: (who: Who) => Promise<{ status: number }>) => {
     const out: Who[] = [];
@@ -85,10 +84,7 @@ describe.skipIf(!hasDb)("asking for a test", () => {
   };
 
   beforeAll(async () => {
-    const db = await import("@flawtrail/db");
-    prisma = db.getPrisma();
     const nitro = {
-      prisma,
       collabRooms: { changed: () => undefined, recheck: async () => undefined },
       getRouterParam: (e: Ev, name: string) => e.params[name],
       readBody: async (e: Ev) => e.body,
@@ -98,23 +94,21 @@ describe.skipIf(!hasDb)("asking for a test", () => {
       setResponseStatus: (e: Ev, status: number) => void (e.status = status),
       clearEvidenceFiles: async () => undefined,
     };
-    const stub = (all: object) => Object.entries(all).forEach(([name, value]) => vi.stubGlobal(name, value));
+    const stub = (every: object) => Object.entries(every).forEach(([name, value]) => vi.stubGlobal(name, value));
     stub(nitro);
     // What others need while they load comes first.
     for (const file of ["validate", "admin", "client-ip", "rate-limit", "auth", "access", "customers", "parties", "activity", "insights", "systems", "engagements", "findings", "asking", "leads", "locking", "themes"]) stub(await import(`../server/utils/${file}.ts`));
     const { accountOf, ACCOUNT } = await import("../server/utils/auth");
-    const requireUser = async (e: Ev) => (e.who ? accountOf(await prisma.user.findUniqueOrThrow({ where: { id: pid(e.who) }, select: ACCOUNT })) : Promise.reject(refused({ statusCode: 401, statusMessage: "Sign in to continue." })));
+    const requireUser = async (e: Ev) => (e.who ? accountOf(there(await db.User.where({ id: pid(e.who) }).with(ACCOUNT).first())) : Promise.reject(refused({ statusCode: 401, statusMessage: "Sign in to continue." })));
     stub({ requireUser });
 
-    await prisma.orgSettings.upsert({ where: { id: "org" }, update: {}, create: { id: "org" } });
-    await prisma.role.createMany({ data: Object.entries(ROLES).map(([key, permissions]) => ({ id: pid(key), key: pid(key), name: key, permissions })) });
-    await prisma.customer.createMany({ data: ["fjellnett", "kystkraft"].map((c, i) => ({ id: pid(c), key: `${"FK"[i]}${RUN}`.toUpperCase(), name: c })) });
+    await db.OrgSettings.upsert({ create: { id: "org" }, update: {}, conflictOn: ["id"] });
+    await addAll(db, "Role", Object.entries(ROLES).map(([key, permissions]) => ({ id: pid(key), key: pid(key), name: key, permissions })));
+    await addAll(db, "Customer", ["fjellnett", "kystkraft"].map((c, i) => ({ id: pid(c), key: `${"FK"[i]}${RUN}`.toUpperCase(), name: c })));
     for (const [who, p] of Object.entries(PEOPLE)) {
-      await prisma.user.create({
-        data: { id: pid(who), email: `${pid(who)}@nordlys.invalid`, name: who, roleId: pid(p.role), customerId: "at" in p ? pid(p.at) : null, ...("for" in p ? { someCustomers: true, worksFor: { create: { customerId: pid(p.for) } } } : {}) },
-      });
+      await db.User.create({ id: pid(who), email: `${pid(who)}@nordlys.invalid`, name: who, roleId: pid(p.role), customerId: "at" in p ? pid(p.at) : null, someCustomers: "for" in p, worksFor: each("for" in p ? [{ customerId: pid(p.for) }] : []) });
     }
-    const system = (name: string, customer: string | null, owners: { userId: string; role: string }[] = []) => prisma.system.create({ data: { id: pid(name), key: `${name.slice(0, 2)}${RUN}`.toUpperCase(), name, customerId: customer && pid(customer), owners: { create: owners } } });
+    const system = (name: string, customer: string | null, owners: { userId: string; role: string }[] = []) => db.System.create({ id: pid(name), key: `${name.slice(0, 2)}${RUN}`.toUpperCase(), name, customerId: customer && pid(customer), owners: each(owners) });
     await system("portal", null, [{ userId: pid("owner"), role: "owner" }, { userId: pid("technician"), role: "technical" }]);
     await system("payroll", null, [{ userId: pid("neighbour"), role: "owner" }]);
     await system("meters", "fjellnett");
@@ -124,33 +118,31 @@ describe.skipIf(!hasDb)("asking for a test", () => {
 
   beforeEach(async () => {
     await org({ askOwners: true, askCustomers: true, askQuestions: [QUESTION, RULE], retestMonths: null, retestRemindWeeks: 8 });
-    await prisma.counter.deleteMany();
-    await prisma.testRequest.deleteMany();
-    await prisma.engagement.deleteMany({ where: { createdById: { startsWith: `ask-${RUN}` } } });
-    await prisma.system.updateMany({ where: { id: { startsWith: `ask-${RUN}` } }, data: { retestMonths: null, archived: false } });
-    const tested = (name: string, systems: string[], customer: string | null, days: number, more: Partial<Prisma.EngagementUncheckedCreateInput> = {}) =>
-      prisma.engagement.create({
-        data: {
-          id: pid(name), code: `T-${RUN}-${name}`, title: name, type: "web_app", status: "delivered", deliveredAt: new Date(Date.now() - days * 86_400_000), customerId: customer && pid(customer), createdById: pid("lead"),
-          systems: { create: systems.map((s) => ({ systemId: pid(s) })) }, members: { create: { userId: pid("lead"), role: "lead" } }, ...more,
-        },
+    await db.Counter.where(all()).deleteAndCount();
+    await db.TestRequest.where(all()).deleteAndCount();
+    await db.Engagement.where((e) => startsWith(e.createdById, `ask-${RUN}`)).deleteAndCount();
+    await db.System.where((s) => startsWith(s.id, `ask-${RUN}`)).updateAndCount({ retestMonths: null, archived: false });
+    const tested = (name: string, systems: string[], customer: string | null, days: number, more: Partial<New<"Engagement">> = {}) =>
+      db.Engagement.create({
+        id: pid(name), code: `T-${RUN}-${name}`, title: name, type: "web_app", status: "delivered", deliveredAt: new Date(Date.now() - days * 86_400_000), customerId: customer && pid(customer), createdById: pid("lead"),
+        systems: each(systems.map((s) => ({ systemId: pid(s) }))), members: (e) => e.create({ userId: pid("lead"), role: "lead" }), ...more,
       });
     await tested("last", ["portal", "payroll"], null, 300, {
-      scope: { create: [{ kind: "url", value: "https://portal.nordlys.example", systemId: pid("portal") }, { kind: "url", value: "https://pay.nordlys.example", systemId: pid("payroll") }, { kind: "host", value: "backup.nordlys.example", inScope: false }] },
-      checklists: { create: { name: "Web application", items: { create: [{ title: "Sessions end", ref: "A1", status: "pass", note: "Checked by hand.", order: 0 }, { title: "Passwords are hashed", ref: "A2", status: "fail", order: 1 }] } } },
-      findings: { create: [["portal", "open"], ["portal", "resolved"], ["portal", "in_progress"], ["payroll", "open"]].map(([s, status], i) => ({ title: `Finding ${i + 1}`, number: i + 1, severity: "high", state: "ready", status, releasedAt: new Date(), systemId: pid(s!) })) },
+      scope: each([{ kind: "url", value: "https://portal.nordlys.example", systemId: pid("portal") }, { kind: "url", value: "https://pay.nordlys.example", systemId: pid("payroll") }, { kind: "host", value: "backup.nordlys.example", inScope: false }]),
+      checklists: (e) => e.create({ name: "Web application", items: (c) => c.create([{ title: "Sessions end", ref: "A1", status: "pass", note: "Checked by hand.", order: 0 }, { title: "Passwords are hashed", ref: "A2", status: "fail", order: 1 }]) }),
+      findings: each([["portal", "open"], ["portal", "resolved"], ["portal", "in_progress"], ["payroll", "open"]].map(([s, status], i) => ({ title: `Finding ${i + 1}`, number: i + 1, severity: "high", state: "ready", status, releasedAt: new Date(), systemId: pid(s!) }))),
     });
     await tested("lastmeters", ["meters"], "fjellnett", 200);
   });
   afterAll(async () => {
-    const ours = { startsWith: `ask-${RUN}` };
-    await prisma.testRequest.deleteMany();
-    await prisma.engagement.deleteMany({ where: { createdById: ours } });
-    await prisma.system.deleteMany({ where: { id: ours } });
-    await prisma.user.deleteMany({ where: { id: ours } });
-    await prisma.customer.deleteMany({ where: { id: ours } });
-    await prisma.role.deleteMany({ where: { id: ours } });
-    await prisma.$disconnect();
+    const ours = `ask-${RUN}`;
+    await db.TestRequest.where(all()).deleteAndCount();
+    await db.Engagement.where((e) => startsWith(e.createdById, ours)).deleteAndCount();
+    await db.System.where((x) => startsWith(x.id, ours)).deleteAndCount();
+    await db.User.where((x) => startsWith(x.id, ours)).deleteAndCount();
+    await db.Customer.where((x) => startsWith(x.id, ours)).deleteAndCount();
+    await db.Role.where((x) => startsWith(x.id, ours)).deleteAndCount();
+    await closeDb();
     vi.unstubAllGlobals();
   });
 
@@ -186,7 +178,7 @@ describe.skipIf(!hasDb)("asking for a test", () => {
       const foreign = await ask(SEND, "customer", { body: form(["turbines"]) });
       const missing = await ask(SEND, "customer", { body: form(["nowhere"]) });
       expect([foreign.status, foreign.said]).toEqual([missing.status, missing.said]);
-      await prisma.system.update({ where: { id: pid("portal") }, data: { archived: true } });
+      there(await db.System.where({ id: pid("portal") }).updateFirst({ archived: true }));
       expect(await listed("owner")).toEqual([]);
     });
 
@@ -217,7 +209,7 @@ describe.skipIf(!hasDb)("asking for a test", () => {
       expect(await wrong({ readyFrom: "2099-03-01", neededBy: "2099-02-01" })).toContain("before the system is ready");
       expect(await wrong({ neededBy: "2020-01-01" })).toContain("has passed");
       expect((await ask(SEND, "owner", { body: form(["portal"], { worries: "x".repeat(4001) }) })).status).toBe(400);
-      expect(await prisma.testRequest.count()).toBe(0);
+      expect(await count(db.TestRequest)).toBe(0);
       const draft = await ask<{ id: string }>(SEND, "owner", { body: { send: false, worries: "Not sure yet" } });
       expect(draft.status).toBe(201);
       expect(await row(draft.got.id)).toMatchObject({ state: "draft", worries: "Not sure yet", sentAt: null });
@@ -247,9 +239,9 @@ describe.skipIf(!hasDb)("asking for a test", () => {
 
     it("can't be sent without end", async () => {
       const data = { askedById: pid("owner"), state: "waiting", systemIds: [pid("portal")] };
-      await prisma.testRequest.createMany({ data: Array.from({ length: 20 }, () => data) });
+      await addAll(db, "TestRequest", Array.from({ length: 20 }, () => data));
       expect((await ask(SEND, "owner", { body: form(["portal"]) })).said).toContain("20 of your test requests are already waiting");
-      await prisma.testRequest.updateMany({ data: { state: "draft" } });
+      await db.TestRequest.where(all()).updateAndCount({ state: "draft" });
       expect((await ask(SEND, "owner", { body: { send: false } })).said).toContain("already have 10 drafts");
       expect((await ask(SEND, "owner", { body: form(["portal"]) })).status).toBe(201);
     });
@@ -274,7 +266,7 @@ describe.skipIf(!hasDb)("asking for a test", () => {
       expect(await allowed((who) => ask(ONE, who, { id: got.id }))).toEqual(["owner"]);
       expect((await ask(DROP, "lead", { id: got.id })).status).toBe(404);
       expect((await ask(DROP, "owner", { id: got.id })).status).toBe(200);
-      expect(await prisma.testRequest.count()).toBe(0);
+      expect(await count(db.TestRequest)).toBe(0);
     });
 
     it("is the technical contact too once it is planned, without what was written about it", async () => {
@@ -292,8 +284,8 @@ describe.skipIf(!hasDb)("asking for a test", () => {
       const { contactScope } = (await import("@flawtrail/db")).access;
       const { accountOf, ACCOUNT } = await import("../server/utils/auth");
       const reaches = async (who: Who, whom: Who) => {
-        const viewer = accountOf(await prisma.user.findUniqueOrThrow({ where: { id: pid(who) }, select: ACCOUNT }));
-        return (await prisma.user.count({ where: { AND: [{ id: pid(whom) }, await contactScope(viewer)] } })) === 1;
+        const viewer = accountOf(there(await db.User.where({ id: pid(who) }).with(ACCOUNT).first()));
+        return (await count(db.User.where({ id: pid(whom) }).where(await contactScope(viewer)))) === 1;
       };
       const lead = pid("second");
       expect(await reaches("customer", "second")).toBe(false);
@@ -305,16 +297,16 @@ describe.skipIf(!hasDb)("asking for a test", () => {
       expect([await reaches("customer", "second"), await reaches("colleague", "second"), await reaches("looker", "second"), await reaches("rival", "second")]).toEqual([true, true, false, false]);
 
       const { engagementId } = await row(id);
-      await prisma.engagement.update({ where: { id: engagementId! }, data: { status: "closed" } });
+      there(await db.Engagement.where({ id: engagementId! }).updateFirst({ status: "closed" }));
       expect(await listed("customer", { side: "mine" })).toEqual([]);
       expect(await listed("customer", { side: "mine", decided: "1" })).toEqual([true]);
     });
 
     it("ends for whoever leaves the customer it belongs to", async () => {
       const id = await send("customer", ["meters"]);
-      await prisma.user.update({ where: { id: pid("customer") }, data: { customerId: pid("kystkraft") } });
+      there(await db.User.where({ id: pid("customer") }).updateFirst({ customerId: pid("kystkraft") }));
       expect((await ask(ONE, "customer", { id })).status).toBe(404);
-      await prisma.user.update({ where: { id: pid("customer") }, data: { customerId: pid("fjellnett") } });
+      there(await db.User.where({ id: pid("customer") }).updateFirst({ customerId: pid("fjellnett") }));
     });
   });
 
@@ -334,7 +326,7 @@ describe.skipIf(!hasDb)("asking for a test", () => {
       expect(got.messages.map(({ from, by, text }) => [from, by, text])).toEqual([["team", "lead", "Which environment?"], ["asker", "owner", "The test one."]]);
       expect(await actions(id)).toEqual(["asked_for_test", "asked_back", "answered_back"]);
       // What was said stays out of the log.
-      expect(JSON.stringify(await prisma.activityEvent.findMany({ where: { entityId: id } }))).not.toMatch(/environment|test one|new login/i);
+      expect(JSON.stringify(await db.ActivityEvent.where({ entityId: id }).all())).not.toMatch(/environment|test one|new login/i);
     });
 
     it("lets whoever asked change it, and only them, until it is decided", async () => {
@@ -365,7 +357,7 @@ describe.skipIf(!hasDb)("asking for a test", () => {
       const id = await send("owner", ["portal"]);
       expect((await ask(PLAN, "owner", { id, body: plan(1) })).status).toBe(403);
       const { got } = await ask<{ id: string; code: string }>(PLAN, "lead", { id, body: plan(1, { testerIds: [pid("tester"), pid("hired"), pid("lead")] }) });
-      const e = await prisma.engagement.findUniqueOrThrow({ where: { id: got.id }, include: { members: true, systems: true, scope: true, checklists: true } });
+      const e = there(await db.Engagement.where({ id: got.id }).include("members").include("systems").include("scope").include("checklists").first());
       expect(e).toMatchObject({ title: "portal", status: "planned", type: "web_app", customerId: null, summary: "", earlierId: null, scope: [], checklists: [] });
       expect([e.startDate, e.endDate].map((d) => d!.toISOString().slice(0, 10))).toEqual(["2027-02-08", "2027-02-19"]);
       expect(e.members.map((m) => [m.userId, m.role]).sort()).toEqual([[pid("hired"), "tester"], [pid("lead"), "lead"], [pid("tester"), "tester"]]);
@@ -374,16 +366,16 @@ describe.skipIf(!hasDb)("asking for a test", () => {
       // The owner reads the days, and can't open what isn't delivered yet.
       expect((await ask(ONE, "owner", { id })).got).toMatchObject({ state: "planned", engagement: { id: null, code: null, start: "2027-02-08", end: "2027-02-19", lead: { name: "lead" } } });
       expect((await ask(ONE, "lead", { id })).got).toMatchObject({ engagement: { id: got.id, code: got.code } });
-      await prisma.engagement.update({ where: { id: got.id }, data: { status: "delivered", deliveredAt: new Date() } });
+      there(await db.Engagement.where({ id: got.id }).updateFirst({ status: "delivered", deliveredAt: new Date() }));
       expect((await ask(ONE, "owner", { id })).got).toMatchObject({ engagement: { id: got.id, code: got.code } });
     });
 
     it("makes only one when two people do it at the same time", async () => {
       const id = await send("owner", ["portal"]);
-      const before = await prisma.engagement.count();
+      const before = await count(db.Engagement);
       const both = await Promise.all([ask(PLAN, "lead", { id, body: plan(1) }), ask(PLAN, "second", { id, body: plan(1) }), ask(PLAN, "lead", { id, body: plan(1) })]);
       expect(both.map((r) => r.status).sort()).toEqual([200, 409, 409]);
-      expect(await prisma.engagement.count()).toBe(before + 1);
+      expect(await count(db.Engagement)).toBe(before + 1);
     });
 
     it("is refused when whoever asked changed it meanwhile", async () => {
@@ -409,7 +401,7 @@ describe.skipIf(!hasDb)("asking for a test", () => {
       expect(read.before).toMatchObject({ code: `T-${RUN}-last`, open: 2 });
       expect(read.before.scope).toHaveLength(2);
       const { got } = await ask<{ id: string }>(PLAN, "lead", { id, body: plan(1, { bring: { scope: true, checklists: true, findings: true } }) });
-      const e = await prisma.engagement.findUniqueOrThrow({ where: { id: got.id }, include: { scope: { orderBy: { order: "asc" } }, checklists: { include: { items: { orderBy: { order: "asc" } } } }, findings: true } });
+      const e = there(await db.Engagement.where({ id: got.id }).include("scope", (s) => s.orderBy((sc) => sc.order.asc())).include("checklists", (e) => e.include("items", (c) => c.orderBy((ch) => ch.order.asc()))).include("findings").first());
       expect(e.scope.map((s) => [s.value, s.inScope])).toEqual([["https://portal.nordlys.example", true], ["backup.nordlys.example", false]]);
       expect(e.checklists.map((c) => [c.name, c.items.map((i) => [i.ref, i.status, i.note])])).toEqual([["Web application", [["A1", "untested", ""], ["A2", "untested", ""]]]]);
       // Open findings stay where they are, and are listed.
@@ -423,13 +415,13 @@ describe.skipIf(!hasDb)("asking for a test", () => {
       const last = async (who: Who) => (await ask<{ lastTime: { id: string | null; findings: { title: string; status: string }[]; more: number } }>("engagements/[id]/index.get", who, { id: got.id })).got.lastTime;
       expect((await last("lead")).findings.map((f) => f.title)).toEqual(["Finding 1", "Finding 3"]);
       expect(await last("hired")).toMatchObject({ id: null, findings: [], more: 2 });
-      await prisma.finding.updateMany({ where: { engagementId: pid("last"), number: 1 }, data: { status: "resolved", statusChangedAt: new Date(Date.now() + 1000) } });
+      await db.Finding.where({ engagementId: pid("last"), number: 1 }).updateAndCount({ status: "resolved", statusChangedAt: new Date(Date.now() + 1000) });
       expect((await last("lead")).findings.map((f) => [f.title, f.status])).toEqual([["Finding 1", "resolved"], ["Finding 3", "in_progress"]]);
       // Locked away since: nothing in it can be listed, and it says so.
-      const kept = await prisma.finding.findMany({ where: { engagementId: pid("last") } });
-      await prisma.lockedFinding.createMany({ data: kept.map(({ id, engagementId, number, severity, state, status, systemId, releasedAt, createdAt }) => ({ id, engagementId, number, severity, state, status, systemId, releasedAt, createdAt })) });
-      await prisma.finding.deleteMany({ where: { engagementId: pid("last") } });
-      await prisma.engagement.update({ where: { id: pid("last") }, data: { summary: "", subtitle: "", lock: "locked" } });
+      const kept = await db.Finding.where({ engagementId: pid("last") }).all();
+      await addAll(db, "LockedFinding", kept.map(({ id, engagementId, number, severity, state, status, systemId, releasedAt, createdAt }) => ({ id, engagementId, number, severity, state, status, systemId, releasedAt, createdAt })));
+      await db.Finding.where({ engagementId: pid("last") }).deleteAndCount();
+      there(await db.Engagement.where({ id: pid("last") }).updateFirst({ summary: "", subtitle: "", lock: "locked" }));
       expect(await last("lead")).toMatchObject({ code: `T-${RUN}-last`, locked: true, findings: [], more: 0 });
       const next = await send("owner", ["portal"], { earlierId: pid("last") });
       expect((await ask(ONE, "lead", { id: next })).got).toMatchObject({ before: { locked: true, open: 1 } });
@@ -449,8 +441,8 @@ describe.skipIf(!hasDb)("asking for a test", () => {
     it("takes what was asked about it along, and out of a request about others too", async () => {
       const alone = await send("customer", ["billing"]);
       const both = await send("customer", ["billing", "meters"]);
-      await prisma.$transaction(async (tx) => {
-        await tx.system.update({ where: { id: pid("billing") }, data: { customerId: pid("kystkraft") } });
+      await db.transaction(async (tx) => {
+        there(await tx.System.where({ id: pid("billing") }).updateFirst({ customerId: pid("kystkraft") }));
         await (globalThis as unknown as { moveAsks: (tx: unknown, ids: string[], to: string) => Promise<void> }).moveAsks(tx, [pid("billing")], pid("kystkraft"));
       });
       expect(await row(alone)).toMatchObject({ customerId: pid("kystkraft"), systemIds: [pid("billing")] });
@@ -458,7 +450,7 @@ describe.skipIf(!hasDb)("asking for a test", () => {
       expect((await ask(ONE, "customer", { id: alone })).status).toBe(404);
       expect((await ask<{ title: string }>(ONE, "customer", { id: both })).got.title).toBe("meters");
       expect((await ask(ONE, "partner", { id: alone })).status).toBe(404);
-      await prisma.system.update({ where: { id: pid("billing") }, data: { customerId: pid("fjellnett") } });
+      there(await db.System.where({ id: pid("billing") }).updateFirst({ customerId: pid("fjellnett") }));
     });
   });
 
@@ -496,15 +488,15 @@ describe.skipIf(!hasDb)("asking for a test", () => {
       expect(await state("owner")).toMatchObject({ again: null, months: 0, last: { code: `T-${RUN}-last` } });
       await org({ retestMonths: 12 });
       expect(await state("owner")).toMatchObject({ again: null, months: 12 });
-      await prisma.system.update({ where: { id: pid("portal") }, data: { retestMonths: 11 } });
+      there(await db.System.where({ id: pid("portal") }).updateFirst({ retestMonths: 11 }));
       expect(await state("owner")).toMatchObject({ again: "soon", months: 11 });
       const on = async (who: Who) => (await ask<{ again: { may: boolean; due: { name: string }[] } }>("engagements/[id]/index.get", who, { id: pid("last") })).got.again;
       expect(await on("owner")).toMatchObject({ may: true, due: [{ name: "portal", state: "soon" }] });
       expect(await on("tester")).toMatchObject({ may: false, due: [{ name: "portal" }] });
       await send("owner", ["portal"]);
       expect((await state("owner")).again).toBeNull();
-      await prisma.testRequest.deleteMany();
-      await prisma.system.update({ where: { id: pid("portal") }, data: { retestMonths: 0 } });
+      await db.TestRequest.where(all()).deleteAndCount();
+      there(await db.System.where({ id: pid("portal") }).updateFirst({ retestMonths: 0 }));
       expect(await state("owner")).toMatchObject({ again: null, months: 0 });
     });
   });

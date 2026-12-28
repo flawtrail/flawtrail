@@ -1,4 +1,4 @@
-import type { Prisma } from "@flawtrail/db";
+import { always, count, type Where } from "@flawtrail/db";
 import type { H3Event } from "h3";
 import { z } from "zod";
 import type { SessionUser } from "./auth";
@@ -24,23 +24,23 @@ export async function checkOwnKey(me: SessionUser, b: NewToken): Promise<void> {
   if (b.all) return;
   if (!b.engagementIds.length && !b.rights.includes("engagements")) throw sayError(400, "agent.chooseEngagement");
   const ids = [...new Set(b.engagementIds)];
-  if ((await prisma.engagement.count({ where: { AND: [{ id: { in: ids } }, writeScope(me)] } })) !== ids.length) throw sayError(409, "token.engagementsChanged");
+  if ((await count(db.Engagement.where((e) => e.id.in(ids)).where(writeScope(me)))) !== ids.length) throw sayError(409, "token.engagementsChanged");
 }
 
 /** Revokes one: somebody's own, or any for whoever manages agents. Doing it again changes nothing. */
 export async function revokeKey(event: H3Event, actor: SessionUser, where: { id: string; userId?: string }): Promise<void> {
-  const t = await prisma.apiToken.findFirst({ where, select: { id: true, name: true, prefix: true, user: { select: { id: true, name: true, kind: true } } } });
+  const t = await db.ApiToken.where(where).select("id", "name", "prefix").include("user", (u) => always(u.select("id", "name", "kind"))).first();
   if (!t) throw sayError(404, "token.gone");
-  const { count } = await prisma.apiToken.updateMany({ where: { id: t.id, revokedAt: null }, data: { revokedAt: new Date() } });
+  const count = await db.ApiToken.where({ id: t.id, revokedAt: null }).updateAndCount({ revokedAt: new Date() });
   if (!count) return;
   const whose = t.user.kind === "agent" ? { agent: t.user.name, agentId: t.user.id } : t.user.id === actor.id ? {} : { person: t.user.name };
   await recordActivity(event, { actor, action: "revoked_token", entityType: "token", entityId: t.id, metadata: { ...whose, name: t.name, prefix: t.prefix } });
 }
 
 /** The keys of people that still count, the newest first. Never the secrets. */
-export async function listOwnKeys(where: Prisma.ApiTokenWhereInput, reader: SessionUser) {
+export async function listOwnKeys(where: Where<"ApiToken">, reader: SessionUser) {
   const [rows, rules] = await Promise.all([
-    prisma.apiToken.findMany({ where: { AND: [where, { user: { kind: "human" } }, stillOpen()] }, orderBy: { createdAt: "desc" }, take: 500, include: withOwner() }),
+    db.ApiToken.where(where).where((a) => a.user.some({ kind: "human" })).where(stillOpen()).orderBy((a) => a.createdAt.desc()).limit(500).with(withOwner).all(),
     connectionRules(),
   ]);
   return Promise.all(
@@ -48,7 +48,7 @@ export async function listOwnKeys(where: Prisma.ApiTokenWhereInput, reader: Sess
       const caller = callerOfKey(t, rules);
       const reaches = caller && teamScope(caller);
       const [engagements, all] = reaches
-        ? await Promise.all([prisma.engagement.findMany({ where: { AND: [reaches, await engagementScope(reader)] }, orderBy: { code: "asc" }, select: { id: true, code: true, title: true } }), prisma.engagement.count({ where: reaches })])
+        ? await Promise.all([db.Engagement.where(reaches).where(await engagementScope(reader)).orderBy((e) => e.code.asc()).select("id", "code", "title").all(), count(db.Engagement.where(reaches))])
         : [[], 0];
       return {
         id: t.id,

@@ -1,3 +1,5 @@
+import { and, everything } from "@flawtrail/db";
+
 // What somebody can choose when they make an agent or an API key for one: the
 // engagements whose team they may change, and who can own it. Those that an agent is
 // on already come with the agent.
@@ -5,8 +7,8 @@ export default defineEventHandler(async (event) => {
   const me = await requirePermission(event, "agents.manage");
   const [org, engagements, people] = await Promise.all([
     orgSettings(),
-    prisma.engagement.findMany({ where: planScope(me), orderBy: [{ startDate: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }], take: 500, select: { id: true, code: true, title: true, aiExcluded: true, label: true, customer: { select: { name: true } } } }),
-    prisma.user.findMany({ where: { kind: "human", isActive: true, customerId: null, ...(looksUp(me) ? {} : { id: me.id }) }, orderBy: { name: "asc" }, take: 500, select: ACCOUNT }),
+    db.Engagement.where(planScope(me)).orderBy([(e) => e.startDate.desc({ nulls: "last" }), (e) => e.createdAt.desc()]).limit(500).select("id", "code", "title", "aiExcluded", "label").include("customer", (c) => c.select("name")).all(),
+    db.User.where((u) => and(u.kind.eq("human"), u.isActive.eq(true), u.customerId.isNull(), (looksUp(me) ? everything() : u.id.eq(me.id)))).orderBy((u) => u.name.asc()).limit(500).with(ACCOUNT).all(),
   ]);
   return {
     engagements: engagements.map(({ aiExcluded, label, customer, ...e }) => ({ ...e, customer: customer?.name ?? null, keptFromAi: aiExcluded || org.aiBlockedLabels.includes(label) })),

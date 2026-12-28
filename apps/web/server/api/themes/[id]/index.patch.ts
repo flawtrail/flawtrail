@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { json, there } from "@flawtrail/db";
 
 const body = z.object({
   name: z.string().trim().min(1).max(120).optional(),
@@ -16,7 +17,7 @@ export default defineEventHandler(async (event) => {
   if (t.archived) throw createError({ statusCode: 409, statusMessage: "Restore the theme before editing it." });
   const b = await readValid(event, body);
   const draft = b.draft === undefined ? undefined : validTokens(b.draft);
-  await prisma.theme.update({ where: { id: t.id }, data: { name: b.name, description: b.description, draft: draft as object | undefined, origin: b.settled ? withoutTodo(t.origin) : undefined } });
+  there(await db.Theme.where({ id: t.id }).updateFirst({ name: b.name, description: b.description, draft: json(draft), origin: b.settled ? withoutTodo(t.origin) : undefined }));
   if (b.name && b.name !== t.name) {
     await recordActivity(event, { actor: user.id, action: "updated_theme", entityType: "theme", entityId: t.id, metadata: { name: b.name, renamedFrom: t.name } });
   }

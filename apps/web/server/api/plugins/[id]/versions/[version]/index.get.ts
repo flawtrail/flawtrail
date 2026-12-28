@@ -5,7 +5,7 @@ import { describePlugin, findPlugin, newlyAsked, storedImages } from "../../../.
 export default defineEventHandler(async (event) => {
   await requirePermission(event, "plugins.manage");
   const id = param(event);
-  const [p, v] = await Promise.all([findPlugin(id), prisma.pluginVersion.findFirst({ where: { id: param(event, "version"), pluginId: id } })]);
+  const [p, v] = await Promise.all([findPlugin(id), db.PluginVersion.first({ id: param(event, "version"), pluginId: id })]);
   if (!p || !v) notFound("That version");
   const pkg = openVersion(v);
   if (!pkg) throw createError({ statusCode: 409, statusMessage: fileProblem(v) });

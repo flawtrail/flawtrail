@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { CONTRASTS, DENSITIES, languageSchema, TEXT_SIZES } from "@flawtrail/core";
+import { there } from "@flawtrail/db";
 
 const body = z.object({
   name: z.string().trim().min(1).max(120).optional(),
@@ -15,8 +16,8 @@ const body = z.object({
 export default defineEventHandler(async (event) => {
   const me = await requireUser(event);
   const b = await readValid(event, body);
-  if (b.locale) checkAppLanguage(b.locale, (await prisma.user.findUniqueOrThrow({ where: { id: me.id }, select: { locale: true } })).locale);
-  await prisma.user.update({ where: { id: me.id }, data: b });
+  if (b.locale) checkAppLanguage(b.locale, there(await db.User.where({ id: me.id }).select("locale").first()).locale);
+  there(await db.User.where({ id: me.id }).updateFirst(b));
   await recordActivity(event, { actor: me.id, action: "updated_profile", entityType: "user", entityId: me.id, metadata: { changed: Object.keys(b) } });
   return { ok: true };
 });

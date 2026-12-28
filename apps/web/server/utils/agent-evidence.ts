@@ -1,5 +1,5 @@
 import { fileShape, type FileShape } from "@flawtrail/core";
-import { hasLight, sniffMime, type Asset, type Prisma } from "@flawtrail/db";
+import { hasLight, sniffMime, and, type CollectionRowOf, type Db, type Row, there } from "@flawtrail/db";
 import { decodeText } from "@flawtrail/plugin-kit";
 import type { z } from "zod";
 import type { AgentAudit } from "./agent";
@@ -12,11 +12,11 @@ import type { SessionUser } from "./auth";
 /** The largest picture an agent gets as it is. A larger one is only read as its light copy. */
 const PICTURE_MAX = 3.5 * 1024 * 1024;
 
-const withFinding = { asset: true, finding: true } satisfies Prisma.EvidenceInclude;
-type Row = Prisma.EvidenceGetPayload<{ include: typeof withFinding }>;
+const withFinding = db.Evidence.fragment((e) => e.include("asset").include("finding"));
+type Piece = CollectionRowOf<ReturnType<typeof withFinding>>;
 
-async function evidenceFor(agent: SessionUser, id: string, right?: "findings"): Promise<Row> {
-  const e = await prisma.evidence.findUnique({ where: { id }, include: withFinding });
+async function evidenceFor(agent: SessionUser, id: string, right?: "findings"): Promise<Piece> {
+  const e = await db.Evidence.where({ id }).with(withFinding).first();
   if (!e) throw sayError(404, "missing.evidence");
   await agentEngagement(agent, e.finding.engagementId, right, "That evidence");
   return e;
@@ -35,7 +35,7 @@ const NOT_READ: Partial<Record<FileShape, string>> = {
   unknown: "This file can't be read here. Ask a person what is in it.",
 };
 
-async function pictureFor(asset: Asset): Promise<{ picture: { mimeType: string; data: string } } | { message: string }> {
+async function pictureFor(asset: Row<"Asset">): Promise<{ picture: { mimeType: string; data: string } } | { message: string }> {
   const light = (await hasLight(asset)) ? await readLightCopy(asset.path) : null;
   const file = light ?? (asset.size <= PICTURE_MAX ? await readAsset(asset.path) : null);
   if (!file) return { message: "This picture is large, and a smaller copy of it is being made. Read it again in a minute." };
@@ -86,9 +86,9 @@ async function ownEvidence(agent: SessionUser, id: string) {
 }
 
 /** Only while nobody has checked the finding, also when somebody sends it to review in the same moment. */
-const whileUnchecked = <T>(findingId: string, author: SessionUser, work: (tx: Prisma.TransactionClient) => Promise<T>) =>
-  prisma.$transaction(async (tx) => {
-    const { count } = await tx.finding.updateMany({ where: { id: findingId, ...UNCHECKED }, data: { lastEditedAt: new Date(), lastEditedById: author.id } });
+const whileUnchecked = <T>(findingId: string, author: SessionUser, work: (tx: Db) => Promise<T>) =>
+  db.transaction(async (tx) => {
+    const count = await tx.Finding.where((f) => and(f.id.eq(findingId), UNCHECKED(f))).updateAndCount({ lastEditedAt: new Date(), lastEditedById: author.id });
     if (!count) throw sayError(409, "agent.evidence.movedOn");
     return work(tx);
   });
@@ -103,13 +103,12 @@ export async function updateEvidence(agent: SessionUser, id: string, { position,
   if (e.kind === "http" && !after.request.trim() && !after.response.trim()) throw sayError(400, "agent.evidence.httpNeeds");
   if ((e.kind === "text" || e.kind === "note") && !after.body.trim()) throw sayError(400, "agent.evidence.bodyNeeds");
   await whileUnchecked(e.findingId, author, async (tx) => {
-    const { count } = await tx.evidence.updateMany({ where: { id }, data: patch });
-    if (!count) throw sayError(404, "missing.evidence");
+    if (!(await tx.Evidence.where({ id }).select("id").updateFirst(patch))) throw sayError(404, "missing.evidence");
     if (position === undefined) return;
-    const all = await tx.evidence.findMany({ where: { findingId: e.findingId }, orderBy: [{ order: "asc" }, { createdAt: "asc" }], select: { id: true, order: true } });
+    const all = await tx.Evidence.where({ findingId: e.findingId }).orderBy([(e) => e.order.asc(), (e) => e.createdAt.asc()]).select("id", "order").all();
     const others = all.filter((x) => x.id !== id);
     others.splice(position - 1, 0, all.find((x) => x.id === id)!);
-    for (const [i, x] of others.entries()) if (x.order !== i + 1) await tx.evidence.update({ where: { id: x.id }, data: { order: i + 1 } });
+    for (const [i, x] of others.entries()) if (x.order !== i + 1) there(await tx.Evidence.where({ id: x.id }).updateFirst({ order: i + 1 }));
   });
   const changed = [...Object.keys(patch), ...(position === undefined ? [] : ["order"])];
   return { evidenceId: id, findingId: e.findingId, changed, audit: { ...evidenceChanged(e.finding, changed), ...as } satisfies AgentAudit };
@@ -118,7 +117,8 @@ export async function updateEvidence(agent: SessionUser, id: string, { position,
 export async function removeOwnEvidence(agent: SessionUser, id: string) {
   const { evidence: e, author, as } = await ownEvidence(agent, id);
   await whileUnchecked(e.findingId, author, async (tx) => {
-    if (!(await tx.evidence.deleteMany({ where: { id } })).count) throw sayError(404, "missing.evidence");
+    const count = await tx.Evidence.where({ id }).deleteAndCount();
+    if (!count) throw sayError(404, "missing.evidence");
   });
   await clearEvidenceFiles([e.assetId]);
   return { evidenceId: id, findingId: e.findingId, removed: true, audit: { ...evidenceRemoved(e.finding, e), ...as } satisfies AgentAudit };

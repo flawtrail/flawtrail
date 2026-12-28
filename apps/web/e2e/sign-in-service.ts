@@ -1,6 +1,6 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { encryptSecret, prisma } from "@flawtrail/db";
+import { encryptSecret, db, there } from "@flawtrail/db";
 
 /** What this sign-in service says about whoever comes. Can be changed between two sign-ins. */
 export interface SaidAbout {
@@ -27,14 +27,14 @@ export async function singleSignOn(p: SaidAbout, settings: { groupSync?: boolean
     res.writeHead(302, { location: back.href }).end();
   });
   await new Promise<void>((done) => server.listen(0, "localhost", done));
-  const before = await prisma.authProvider.findUnique({ where: { id: "oidc" } });
+  const before = await db.AuthProvider.first({ id: "oidc" });
   const data = { type: "oidc", label: "Test sign-on", enabled: true, clientId: "flawtrail", clientSecret: encryptSecret("secret"), issuer: `http://localhost:${(server.address() as AddressInfo).port}`, groupSync: false, groupsClaim: "", ...settings };
-  await prisma.authProvider.upsert({ where: { id: "oidc" }, update: data, create: { id: "oidc", ...data } });
+  await db.AuthProvider.upsert({ create: { id: "oidc", ...data }, update: data, conflictOn: ["id"] });
   return Object.assign(state, {
     async stop() {
       server.close();
-      if (before) await prisma.authProvider.update({ where: { id: "oidc" }, data: before });
-      else await prisma.authProvider.delete({ where: { id: "oidc" } });
+      if (before) there(await db.AuthProvider.where({ id: "oidc" }).updateFirst(before));
+      else there(await db.AuthProvider.where({ id: "oidc" }).deleteFirst());
     },
   });
 }
