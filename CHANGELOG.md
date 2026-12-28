@@ -4,6 +4,10 @@ What changes for people who use or run Flawtrail. Versions follow
 [semantic versioning](https://semver.org); until 1.0, a new minor version can
 need something from you, and says so here.
 
+## Unreleased
+
+- *Accept* on the page of a new finding has a check mark, as in triage. It had the icon for taking something back.
+
 ## 0.1.0-beta.17
 
 Flawtrail moves to Prisma 8, the newest version of the library that it asks the database with, and a number of small

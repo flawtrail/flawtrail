@@ -215,6 +215,8 @@ async function save(p: FindingPatch) {
 
 // ── QA ──────────────────────────────────────────────────────────────
 const TRANSITION_ICON: Record<string, string> = { in_review: "send", ready: "circle-check", changes_requested: "circle-alert", dismissed: "circle-slash", draft: "rotate-ccw" };
+// To accept a new finding is not to take one back, though both end as a draft.
+const transitionIcon = (to: string) => (f.value.state === "triage" && to === "draft" ? "check" : TRANSITION_ICON[to]);
 const transitions = computed(() => (released.value ? [] : access.value.transitions));
 const isPrimary = (to: string) => to === "in_review" || to === "ready" || (f.value.state === "triage" && to === "draft");
 const isVisible = (to: string) => isPrimary(to) || to === "changes_requested" || (to === "draft" && (f.value.state === "ready" || f.value.state === "dismissed")) || (to === "dismissed" && f.value.state === "triage");
@@ -404,7 +406,7 @@ const team = computed(() => engagement.value.team);
           :variant="isPrimary(t.to) && t.to === primaryTo ? 'primary' : 'secondary'"
           size="sm"
           class="max-sm:h-9 max-sm:flex-1 max-sm:px-2 max-sm:text-xs"
-          :icon="TRANSITION_ICON[t.to]"
+          :icon="transitionIcon(t.to)"
           :loading="moving === t.to"
           :shortcut="t.to === 'in_review' ? 'Mod+Enter' : undefined"
           @click="transition(t)"
