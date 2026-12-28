@@ -3,7 +3,7 @@ import type { Severity, Step } from "../src/protocol.ts";
 import type { Saved } from "../src/replies.ts";
 import type { Entry, Reply, Shown } from "../src/reports.ts";
 import { compare } from "../src/words.ts";
-import { busy, button, choose, day, failed, field, link, make, pick, rating, severityName, size, standing, sure, time, today } from "./dom.ts";
+import { busy, button, choose, day, failed, field, link, make, mark, pick, rating, severityName, size, standing, sure, time, today } from "./dom.ts";
 import { languageName } from "./draft.ts";
 import { markdown } from "./markdown.ts";
 
@@ -15,9 +15,9 @@ const SEVERITIES: Severity[] = ["critical", "high", "medium", "low"];
 const drafts = new Map<string, string>();
 
 const card = (title: string, ...inside: (Node | string | false | null)[]) => make("section", { className: "card pad" }, make("h3", { textContent: title }), ...inside);
-const files = (all: Entry["files"], r: Shown) =>
+const files = ({ files: all, left }: Pick<Entry, "files" | "left">, r: Shown) =>
   all.length > 0 &&
-  make("ul", { className: "files" }, ...all.map((x) => make("li", {}, make("span", { textContent: x.name }), " ", make("small", { textContent: x.refused ? `${size(x.size)}. Still on the page's server: ${x.refused}` : size(x.size) }))), make("li", {}, link(`Open ${all.length === 1 ? "it" : "them"} in the ${r.finding ? "finding" : "inbox"}`, () => flawtrail.open(r.finding ? `/findings/${r.finding.id}` : `/inbox?item=${r.item?.id ?? ""}`))));
+  make("ul", { className: "files" }, ...all.map((x) => make("li", {}, make("span", { textContent: x.name }), " ", make("small", { textContent: x.refused ? `${size(x.size)}. ${x.refused} It is ${left ? "still" : "no longer"} on the page's server.` : size(x.size) }))), make("li", {}, link(`Open ${all.length === 1 ? "it" : "them"} in the ${r.finding ? "finding" : "inbox"}`, () => flawtrail.open(r.finding ? `/findings/${r.finding.id}` : `/inbox?item=${r.item?.id ?? ""}`))));
 
 function told({ told: t }: Entry): string {
   if (!t) return "";
@@ -34,7 +34,7 @@ function entry(e: Entry, r: Shown, reload: () => Promise<void>): HTMLElement {
     !!said && make("p", { className: "told", textContent: `${said}.` }),
     !!credit && make("p", { className: "told", textContent: credit }),
     !!e.text && markdown(e.text),
-    files(e.files, r),
+    files(e, r),
     !!e.waits &&
       make("p", { className: "warning" }, `Not delivered yet. ${e.waits} `, e.refused ? button("Don't send it", async () => {
         await flawtrail.call("dontSend", { box: r.box, id: e.id }).then(reload, failed);
@@ -79,6 +79,8 @@ function answerForm(r: Shown, start: Start, saved: Saved[], reload: () => Promis
     );
   }
 
+  // The same as long as nothing in it changes, so a second try can't send it twice.
+  let attempt = { content: "", once: "" };
   const send = button("Send", () =>
     busy(send, note ? "Saving…" : "Encrypting and sending…", async () => {
       if (note) await flawtrail.call("note", { box: r.box, text: text.value });
@@ -93,8 +95,11 @@ function answerForm(r: Shown, start: Start, saved: Saved[], reload: () => Promis
           ...(s && { why: why.value }),
           ...(!over() && next.value && { next: next.value }),
           ...(publish.isConnected && publish.value && { publish: publish.value }),
+          read: r.last,
         };
-        const { sent } = await flawtrail.call<{ sent: boolean }>("reply", reply);
+        const content = JSON.stringify(reply);
+        if (content !== attempt.content) attempt = { content, once: mark() };
+        const { sent } = await flawtrail.call<{ sent: boolean }>("reply", { ...reply, once: attempt.once });
         flawtrail.toast(sent ? "Sent." : "Saved. Flawtrail sends it as soon as the page answers.");
       }
       drafts.delete(r.box);
@@ -206,10 +211,11 @@ export async function drawReport(root: HTMLElement, box: string, stale: () => bo
   }, "primary");
 
   const at = make("div", { className: "where" }, make("span", { className: "muted", textContent: "Affected" }), make("b", { textContent: r.where || "They didn't say" }), r.scope && standing(r.scope.inside ? "In scope" : "Out of scope", r.scope.inside ? "success" : "warning"));
-  const description = make("section", { className: "card pad" }, at, markdown(r.how), ...r.asked.filter((a) => a.answer).map((a) => make("div", { className: "asked" }, make("b", { textContent: a.question }), markdown(a.answer))), files(r.files, r));
+  const description = make("section", { className: "card pad" }, at, markdown(r.how), ...r.asked.filter((a) => a.answer).map((a) => make("div", { className: "asked" }, make("b", { textContent: a.question }), markdown(a.answer))), files(r, r));
 
-  const talk = make("section", {}, make("div", { className: "head" }, make("h2", { textContent: "Conversation" }), r.turn?.need === "answer" && r.writes && make("p", {}, button("No reply needed", () => flawtrail.call("handled", { box }).then(() => (flawtrail.changed(), again()), failed), "small"))));
+  const talk = make("section", {}, make("div", { className: "head" }, make("h2", { textContent: "Conversation" }), r.turn?.need === "answer" && r.writes && make("p", {}, button("No reply needed", () => flawtrail.call("handled", { box, read: r.last }).then(() => (flawtrail.changed(), again()), failed), "small"))));
   if (r.gap) talk.append(make("p", { className: "problem", textContent: "At least one message from them never arrived. The page's server lost it or kept it back." }));
+  if (r.older) talk.append(make("p", { className: "hint", textContent: `${r.older === 1 ? "One older message isn't" : `${r.older} older messages aren't`} shown, because the conversation is too long.` }));
   if (r.entries.length) talk.append(make("ol", { className: "talk" }, ...r.entries.map((e) => entry(e, r, () => again()))));
   if (r.writes) talk.append(answerForm(r, start, saved, () => again()));
 

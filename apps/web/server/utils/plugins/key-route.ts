@@ -1,18 +1,25 @@
 import type { H3Event } from "h3";
-import { keySettings, type SettingDefinition } from "@flawtrail/plugin-kit";
+import { keySettings } from "@flawtrail/plugin-kit";
 import { CallError } from "@flawtrail/plugin-kit/bytes";
 import type { SessionUser } from "../auth";
-import { findPlugin, manifestOf, type Installed } from "./manage";
+import { openVersion } from "./active";
+import { findPlugin, installedRow } from "./manage";
 
-/** The keys in the address, for an administrator. `done` is what the audit log says about it. */
-export async function requireKeys(event: H3Event): Promise<{ plugin: Installed; name: string; setting: SettingDefinition; done: { actor: SessionUser; entityType: "plugin"; entityId: string; metadata: { name: string; keys: string } } }> {
+/**
+ * The keys in the address, for an administrator. `done` is what the audit log
+ * says about it. `used` is false for keys that the version in use has no
+ * setting for, or when its file can't be read: they can only be saved.
+ */
+export async function requireKeys(event: H3Event): Promise<{ id: string; name: string; key: string; used: boolean; done: { actor: SessionUser; entityType: "plugin"; entityId: string; metadata: { name: string; keys: string } } }> {
   const user = await requirePermission(event, "plugins.manage");
   const plugin = await findPlugin(param(event));
   if (!plugin) throw sayError(404, "plugin.gone");
-  const { name } = manifestOf(plugin);
-  const setting = keySettings(manifestOf(plugin)).find((s) => s.key === getRouterParam(event, "key"));
-  if (!setting) throw sayError(404, "plugin.noKeys");
-  return { plugin, name, setting, done: { actor: user, entityType: "plugin", entityId: plugin.id, metadata: { name, keys: setting.label } } };
+  const key = getRouterParam(event, "key") ?? "";
+  const manifest = plugin.version && openVersion(plugin.version)?.manifest;
+  const setting = manifest ? keySettings(manifest).find((s) => s.key === key) : undefined;
+  if (!Object.hasOwn(plugin.keys as object, key)) throw sayError(404, "plugin.noKeys");
+  const { name } = installedRow(plugin);
+  return { id: plugin.id, name, key, used: !!setting, done: { actor: user, entityType: "plugin", entityId: plugin.id, metadata: { name, keys: setting?.label ?? key } } };
 }
 
 /** What is wrong with a key, as an answer to whoever sent it. */

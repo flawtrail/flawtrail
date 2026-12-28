@@ -4,7 +4,7 @@ import { Button, Dialog, Notice, toast } from "@flawtrail/ui";
 // The keys behind one setting of a plugin. Flawtrail made them and uses them
 // for the plugin, which never sees them. An administrator can save a copy, and
 // use one again after something was lost.
-const props = defineProps<{ plugin: PluginDetail; field: PluginSetting }>();
+const props = defineProps<{ plugin: PluginDetail; field: Pick<PluginSetting, "key" | "label">; /** The version in use has no setting for them, so they can only be saved. */ unused?: boolean }>();
 const emit = defineEmits<{ changed: [] }>();
 
 const keys = computed(() => props.plugin.keys[props.field.key]);
@@ -56,7 +56,7 @@ const day = (d: string) => formatDate(d, { day: "numeric", month: "long", year: 
 
 <template>
   <div v-if="keys" class="flex flex-col gap-4">
-    <Notice v-if="keys.broken" tone="danger" icon="circle-alert">{{ $t("plugins.keys.broken") }}</Notice>
+    <Notice v-if="keys.broken" tone="danger" icon="circle-alert">{{ $t(unused ? "plugins.keys.brokenUnused" : "plugins.keys.broken") }}</Notice>
     <template v-else>
       <div>
         <p :id="`${field.key}-signing`" class="mb-1.5 text-sm font-medium text-ink">{{ $t("plugins.keys.signing") }}</p>
@@ -72,8 +72,8 @@ const day = (d: string) => formatDate(d, { day: "numeric", month: "long", year: 
     </template>
     <div class="flex flex-wrap gap-2">
       <Button v-if="!keys.broken" :variant="keys.copied ? 'secondary' : 'primary'" size="sm" icon="download" :loading="busy && !replacing && !picked" @click="save">{{ $t("plugins.keys.save") }}</Button>
-      <Button variant="secondary" size="sm" icon="upload" @click="input?.click()">{{ $t("plugins.keys.use") }}</Button>
-      <Button v-if="!keys.broken" variant="secondary" size="sm" icon="refresh-cw" @click="replacing = true">{{ $t("plugins.keys.replace") }}</Button>
+      <Button v-if="!unused" variant="secondary" size="sm" icon="upload" @click="input?.click()">{{ $t("plugins.keys.use") }}</Button>
+      <Button v-if="!keys.broken && !unused" variant="secondary" size="sm" icon="refresh-cw" @click="replacing = true">{{ $t("plugins.keys.replace") }}</Button>
       <input ref="input" type="file" accept=".json,application/json" class="hidden" :aria-label="$t('plugins.keys.file', { label: field.label })" @change="pick" />
     </div>
 

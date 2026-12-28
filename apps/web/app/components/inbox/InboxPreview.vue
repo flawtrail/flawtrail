@@ -11,6 +11,7 @@ export interface InboxDetail extends FindingContentsData {
   source: "manual" | "agent" | "plugin";
   reason: string;
   hint: string;
+  plugin: string | null;
   createdAt: string;
   decidedAt: string | null;
   reporter: { id: string; name: string; kind: string } | null;

@@ -1,10 +1,10 @@
 import type { FindingSummary, Flawtrail } from "@flawtrail/plugin-kit";
 import { inboxItems, needsTriage, openReport, openToWrite, personOf, triages } from "./access.ts";
-import { note as addNote, takeBack, write } from "./answer.ts";
+import { deliver, note as addNote, takeBack, write } from "./answer.ts";
 import { type Day, today, updateBy } from "./dates.ts";
 import { addressOf, received } from "./desk.ts";
-import { removeReport } from "./fetch.ts";
-import { allProblems, allReports, alone, dropProblem, type Fetched, hasGap, inOrder, type Kept, loadFetched, loadReport, loadTexts, of, type Problem, ruleOf, saveReport } from "./kept.ts";
+import { removeReport, without } from "./fetch.ts";
+import { allProblems, allReports, alone, type Attached, dropProblem, type Fetched, hasGap, inOrder, type Kept, lastOfTheirs, lastRead, loadFetched, loadReport, loadTexts, type Problem, ruleOf, saveReport } from "./kept.ts";
 import { loadLive, promises } from "./page.ts";
 import { type Change, isBox, isDay, isId, plain, type Report, SEVERITIES, type Severity, STEPS, type Step } from "./protocol.ts";
 import { answered, fixBy, isOpen, type Known, nextBy, type Numbers, numbers, severityOf, similar, standing, type Tone, type Turn, turnOf } from "./turn.ts";
@@ -77,7 +77,7 @@ export async function overview(f: Flawtrail): Promise<Overview> {
       const by = nextBy(x, p)?.day ?? null;
       return { box: k.box, number: k.number, title: k.title, who: k.who, arrived: k.arrived, theirs: k.bad, ours: oursOf(f, x), by, late: !!by && by < day, open: isOpen(k), ...standing(x), finding: finding && { ref: finding.ref ?? "In triage", url: `/findings/${finding.id}` } };
     });
-  return { address: addressOf(f), turns: waits, rows, numbers: numbers(all, waits), fetched: canTriage || managesPlugins ? { ...(await loadFetched(f)), problems: canTriage ? await allProblems(f) : [] } : null, triage: canTriage, manage: managesPlugins };
+  return { address: addressOf(f), turns: waits, rows, numbers: numbers(all, waits), fetched: canTriage || managesPlugins ? { ...(await loadFetched(f)), problems: canTriage ? (await allProblems(f)).filter((x) => !x.tries || x.tries > 2) : [] } : null, triage: canTriage, manage: managesPlugins };
 }
 
 // ── One report ──
@@ -92,7 +92,9 @@ export interface Entry {
   /** What we told them changed. */
   told: { step?: Step; severity?: Severity; score?: number; why?: string; next?: string; publish?: string } | null;
   credit: { name: string | null; link: string } | null;
-  files: { name: string; size: number; refused?: string }[];
+  files: Attached[];
+  /** What Flawtrail couldn't keep is still on the page's server. */
+  left: boolean;
   /** Why ours hasn't arrived. */
   waits: string;
   /** It can be taken back. */
@@ -111,8 +113,13 @@ export interface Shown {
   arrived: string;
   how: string;
   asked: { question: string; answer: string }[];
-  files: Entry["files"];
+  files: Attached[];
+  left: boolean;
   entries: Entry[];
+  /** How many older messages there are that didn't fit here. */
+  older: number;
+  /** Which one of theirs is the last here. What is written now is an answer to that, whatever comes in meanwhile. */
+  last: number;
   theirs: Kept["bad"];
   /** What we told them, or else what the finding says. `said`: they know. */
   ours: { severity: Severity; vector?: string; score?: number; said: boolean } | null;
@@ -133,7 +140,6 @@ export interface Shown {
   credit: Kept["credit"] | null;
   /** The server kept something from us. */
   gap: boolean;
-  onServer: boolean;
   writes: boolean;
   triage: boolean;
 }
@@ -155,10 +161,8 @@ function inScope(where: string, page: Record<string, unknown> | null): Shown["sc
   }
   return null;
 }
-/** Texts of one conversation can be more than an answer may have. */
-const MOST = 1_200_000;
-
-export async function read(f: Flawtrail, input: unknown): Promise<Shown> {
+/** Texts of one conversation can be more than an answer may have. `most` is what they can be, as JSON. */
+export async function read(f: Flawtrail, input: unknown, most = 1_200_000): Promise<Shown> {
   const access = await openReport(f, box(input));
   const k = await loadReport(f, box(input));
   if (!k) throw new Error("This report has been deleted.");
@@ -168,28 +172,40 @@ export async function read(f: Flawtrail, input: unknown): Promise<Shown> {
   const canTriage = triages(f);
   // Other reports are for the people who may see all of them.
   const all = canTriage ? await allReports(f) : [];
-  let room = MOST;
-  const fits = (text: string) => ((room -= text.length) > 0 ? text : "This text is too long to show here.");
+  let room = most;
+  const fits = (text: string): string => {
+    const length = JSON.stringify(text).length;
+    const part = length <= room ? text : `${text.slice(0, Math.max(0, Math.floor((room * text.length) / length))).toWellFormed()}\n\n(The rest is too long to show here.)`;
+    room -= Math.min(length, Math.max(0, room)) + 300;
+    return part;
+  };
   const first = k.lines.find((l) => l.kind === "report");
-  const report = first && (texts.get(first.id) as Report | undefined);
-  const entries = inOrder(k)
-    .filter((l) => l.kind !== "report")
+  const report = first && (texts.get(first.id) as (Report & { files?: Attached[] }) | undefined);
+  const how = fits(report?.how ?? "");
+  const asked = (report?.asked ?? []).map((a) => ({ question: a.question, answer: fits(a.answer) }));
+  const said = inOrder(k).filter((l) => l.kind !== "report");
+  // The newest first, because an old one is what can be missed.
+  const entries = said
     .toReversed()
-    .map((l): Entry => {
+    .flatMap((l): Entry[] => {
+      if (room <= 0) return [];
       const t = texts.get(l.id);
-      const said = t?.kind === "state" ? t : null;
-      return {
+      const told = t?.kind === "state" ? t : null;
+      const files = t?.files ?? [];
+      room -= files.length && JSON.stringify(files).length;
+      return [{
         id: l.id,
         side: l.side,
         at: l.at,
         by: l.by ?? k.who,
-        text: !t ? "This message is missing here." : t.kind === "message" || t.kind === "note" ? fits(t.text) : (said?.reason ?? ""),
-        told: said && { ...(said.step && { step: said.step }), ...(said.score && { severity: said.score.severity, why: said.score.why, ...(said.score.score !== undefined && { score: said.score.score }) }), ...(said.next && { next: said.next }), ...(said.publish && { publish: said.publish }) },
+        text: t ? fits(t.kind === "message" || t.kind === "note" ? t.text : (told?.reason ?? "")) : "This message is missing here.",
+        told: told && { ...(told.step && { step: told.step }), ...(told.score && { severity: told.score.severity, why: told.score.why, ...(told.score.score !== undefined && { score: told.score.score }) }), ...(told.next && { next: told.next }), ...(told.publish && { publish: told.publish }) },
         credit: t?.kind === "credit" ? { name: t.name, link: t.link } : null,
-        files: l.files ?? [],
+        files,
+        left: !!l.left,
         waits: l.waits ?? "",
         refused: !!l.refused,
-      };
+      }];
     })
     .toReversed();
   const told = k.told.severity ? { severity: k.told.severity, ...(k.told.vector && { vector: k.told.vector, score: f.cvss(k.told.vector)?.score }), said: true } : null;
@@ -205,10 +221,13 @@ export async function read(f: Flawtrail, input: unknown): Promise<Shown> {
     email: k.email,
     language: k.language,
     arrived: k.arrived,
-    how: fits(report?.how ?? ""),
-    asked: report?.asked ?? [],
-    files: first?.files ?? [],
+    how,
+    asked,
+    files: report?.files ?? [],
+    left: !!first?.left,
     entries,
+    older: said.length - entries.length,
+    last: lastOfTheirs(k),
     theirs: k.bad,
     ours: told ?? (ours && { severity: ours, ...(finding?.cvss ?? {}), said: false }),
     told: k.told,
@@ -225,7 +244,6 @@ export async function read(f: Flawtrail, input: unknown): Promise<Shown> {
     same: same && canTriage ? { box: same.box, number: same.number } : null,
     credit: k.credit ?? null,
     gap: hasGap(k),
-    onServer: k.lines.some((l) => l.left),
     writes,
     triage: canTriage,
   };
@@ -246,7 +264,13 @@ export interface Reply {
   why?: string;
   next?: string;
   publish?: string;
+  /** The last thing they wrote that was on the screen, as `last` in Shown. */
+  read?: number;
+  /** The same for each attempt to send the same thing. */
+  once?: string;
 }
+/** Which message of theirs somebody has read. Without a number, only what was answered before. */
+const readUpTo = (k: Kept, v: unknown): number => (Number.isSafeInteger(v) && (v as number) >= 0 ? (v as number) : lastRead(k));
 const some = (v: unknown, most: number, what: string): string => {
   if (v === undefined || v === null || v === "") return "";
   if (typeof v !== "string") throw new Error(`${what} isn't text.`);
@@ -289,24 +313,26 @@ export function changeOf(f: Flawtrail, k: Kept, input: Partial<Reply>): Change {
 /** Only the company, or the person too. */
 export const senderOf = (f: Flawtrail) => (f.settings.sender === "team" ? "" : personOf(f).name.slice(0, 120));
 
-export async function reply(f: Flawtrail, input: Partial<Reply>): Promise<{ sent: boolean }> {
+/** `before`: the same was written already, so nothing new went out. */
+export async function reply(f: Flawtrail, input: Partial<Reply>): Promise<{ sent: boolean; before: boolean }> {
   const which = box(input);
   const { item } = await openToWrite(f, which);
   const text = some(input.text, 100_000, "The text");
-  let sent = true;
-  await alone(f, which, async (k) => {
-    const change = changeOf(f, k, input);
-    if (!text && !Object.keys(change).length) throw new Error("There is nothing to send yet.");
+  const once = some(input.once, 64, "The mark");
+  const { same } = input;
+  if (same && (!isBox(same) || same === which || !(await loadReport(f, same)))) throw new Error("The other report doesn't exist.");
+  const { now, before } = await alone(f, which, async (k) => {
+    // Somebody who got no answer presses the button again. What they wrote may be here all the same.
+    const before = !!once && k.lines.some((l) => l.once === once);
+    const change = before ? {} : changeOf(f, k, input);
+    if (!before && !text && !Object.keys(change).length) throw new Error("There is nothing to send yet.");
     if (!text && Object.keys(change).join() === "step" && change.step === "read") throw new Error("Write something, or choose what has changed.");
-    const now = await write(f, k, { from: senderOf(f), by: personOf(f).name, text, change });
-    sent = !now.lines.some((l) => l.waits);
-    if (input.same) {
-      if (!isBox(input.same) || input.same === which || !(await loadReport(f, input.same))) throw new Error("The other report doesn't exist.");
-      await saveReport(f, { ...now, same: input.same });
-    }
+    const now = before ? await deliver(f, k) : await write(f, k, { from: senderOf(f), by: personOf(f).name, text, change, read: readUpTo(k, input.read), once });
+    if (same && now.same !== same) await saveReport(f, { ...now, same });
+    return { now, before };
   });
   if (input.step === "closed" && item?.state === "waiting" && personOf(f).canTriage) await f.inbox.dismiss(ruleOf(which), some(input.reason, 1000, "The reason") || "Closed in Letterbox.");
-  return { sent };
+  return { sent: !now.lines.some((l) => l.waits), before };
 }
 
 export async function note(f: Flawtrail, input: unknown): Promise<void> {
@@ -316,11 +342,11 @@ export async function note(f: Flawtrail, input: unknown): Promise<void> {
   if (!text) throw new Error("Write something first.");
   await alone(f, which, (k) => addNote(f, k, personOf(f).name, text));
 }
-/** What they wrote needs no reply. */
+/** What they wrote needs no reply. What came after `read` may. */
 export async function handled(f: Flawtrail, input: unknown): Promise<void> {
   const which = box(input);
   await openToWrite(f, which);
-  await alone(f, which, (k) => saveReport(f, { ...k, handled: Math.max(0, ...of(k, "them").map((l) => l.n)) }));
+  await alone(f, which, (k) => saveReport(f, { ...k, handled: Math.min(lastOfTheirs(k), readUpTo(k, (input as { read?: unknown }).read)) }));
 }
 export async function dontSend(f: Flawtrail, input: unknown): Promise<void> {
   const which = box(input);
@@ -350,5 +376,5 @@ export async function discard(f: Flawtrail, input: unknown): Promise<void> {
   await received(f, { box: which, id });
   await dropProblem(f, { box: which, id });
   // One that is here, except for a file that didn't fit.
-  if (await loadReport(f, which)) await alone(f, which, (k) => saveReport(f, { ...k, lines: k.lines.map(({ left, ...l }) => (left && l.id !== id ? { ...l, left } : l)) }));
+  if (await loadReport(f, which)) await alone(f, which, (k) => saveReport(f, without(k, (left) => left === id)));
 }

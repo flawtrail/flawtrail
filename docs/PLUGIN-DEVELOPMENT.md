@@ -686,7 +686,8 @@ await flawtrail.inbox.add([
   it waits or when that finding can't be changed any more. `to` says which.
 - `inbox.dismiss({ rule, group }, reason)` dismisses a report for the person who
   pressed your button. They need `person.canTriage`, so an event, a schedule or an
-  agent can't do it.
+  agent can't do it. Neither can a panel, a widget, a check or a review: those run
+  when somebody opens a page.
 - `triage.add` answers with `findings`, the id of each issue's finding in the
   same order. Most plugins need `read:drafts` for that, because a finding in
   triage is a draft.
@@ -695,7 +696,7 @@ await flawtrail.inbox.add([
   triage to keep out what isn't real, so do this only for what was checked
   somewhere else, and only where a person turned it on. One that an agent changed
   since it came in stays in triage until a person has read it. It throws `forbidden`
-  when an agent started the run.
+  when an agent started the run, and in a panel, a widget, a check or a review.
 - When somebody merges two findings, the one that stays gets the reports of
   both, and what you stored with them. If you store something for each report,
   put its id in the key and use `storage.list("report:", { finding })`.
@@ -743,7 +744,8 @@ await flawtrail.fetch(`${site}/files`, { method: "POST", body: res.bytes });
 - `bytes.from(text, "base64")` makes bytes of text. The form is `"text"` (UTF-8), `"hex"` or `"base64"`.
 - `bytes.read(b, "text", from, to)` reads up to 5 million characters. `bytes.slice` takes a part of it
   and `bytes.join` puts several after one another, without reading them.
-- One run can hold 256 MB at the same time. `bytes.drop(b)` lets go of what you are done with.
+- One run can hold 256 MB at the same time. `bytes.drop(b)` lets go of what you are done with. All that
+  it has held can be 8 GB in total.
 - None of it lasts longer than the run. To keep a file, make it evidence.
 
 ### Keys

@@ -34,7 +34,7 @@ describe("what a stranger can try", () => {
 
   it("takes no nonsense", async () => {
     const { page, fetch, overview, read } = await set();
-    const wrong = [{ title: "" }, { title: 7 }, { reply: "age1abc" }, { hand: "x" }, { bad: { by: "word", severity: "info" } }, { asked: "no" }, { email: "a b" }, { box: "0000000000000000" }, { n: 0 }, { v: 2 }, { how: "x".repeat(100_001) }];
+    const wrong = [{ title: "" }, { title: 7 }, { reply: "age1abc" }, { hand: "x" }, { bad: { by: "word", severity: "info" } }, { asked: "no" }, { email: "a b" }, { box: "0000000000000000" }, { n: 0 }, { v: 2 }, { at: "2026-13-45T00:00:00Z" }, { how: "x".repeat(100_001) }];
     for (const w of wrong) await (await page.reporter()).report(w);
     const sly = await page.reporter();
     await sly.report({ title: "Read\u202eme\u0000 now", name: "Ada\nBerg", how: "\ud800 half" });
@@ -43,6 +43,14 @@ describe("what a stranger can try", () => {
     expect(fetched!.problems).toHaveLength(wrong.length);
     expect(rows).toMatchObject([{ title: "Readme now", who: "Ada Berg" }]);
     expect((await read(sly.box)).how).toBe("\ufffd half");
+  });
+
+  it("believes no date that isn't one", async () => {
+    const { page, fetch, overview } = await set();
+    const astrid = await page.reporter();
+    await astrid.report({}, [], { at: "2026-13-45T00:00:00Z" });
+    await fetch();
+    expect(await overview()).toMatchObject({ rows: [], fetched: { error: "Something answers at this address, but it isn't the page." } });
   });
 
   it("notices when the server gives visitors another key, or an old page", async () => {

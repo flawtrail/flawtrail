@@ -95,8 +95,11 @@ const oneOf = <T extends string>(v: unknown, all: readonly T[]): T => {
 };
 export const isBox = (v: unknown): v is string => typeof v === "string" && /^[0-9a-hjkmnp-tv-z]{16}$/.test(v);
 export const isId = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(v);
-export const isDay = (v: unknown): v is string => typeof v === "string" && /^20\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(v);
-export const TIME = /^20\d\d-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d+)?)?Z$/;
+const TIME = /^20\d\d-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d+)?)?Z$/;
+/** A moment as JavaScript writes it, or "" when there is no such moment. */
+export const timeOf = (v: unknown): string => (typeof v === "string" && TIME.test(v) && Number.isFinite(Date.parse(v)) ? new Date(v).toISOString() : "");
+/** Not the 30th of February. */
+export const isDay = (v: unknown): v is string => typeof v === "string" && /^20\d\d-\d\d-\d\d$/.test(v) && timeOf(`${v}T00:00:00Z`).startsWith(v);
 const RECIPIENT = /^age1pq1[02-9ac-hj-np-z]{1900,2000}$/;
 const HAND = /^flawtrail1[02-9ac-hj-np-z]{58}$/;
 const VECTOR = /^CVSS:(3\.1|4\.0)(\/[A-Z]{1,3}:[A-Za-z]{1,6})+$/;
@@ -109,8 +112,9 @@ function readRating(v: unknown): Rating {
 }
 function readTheirs(v: unknown): Theirs {
   const l = fields(v);
-  if (l.v !== 1 || !isId(l.id) || !isBox(l.box)) throw broken();
-  const base = { id: l.id, n: count(l.n, 1), seen: count(l.seen, 0), box: l.box, at: like(l.at, TIME) };
+  const at = timeOf(l.at);
+  if (l.v !== 1 || !isId(l.id) || !isBox(l.box) || !at) throw broken();
+  const base = { id: l.id, n: count(l.n, 1), seen: count(l.seen, 0), box: l.box, at };
   if (l.kind === "message") return { ...base, kind: l.kind, from: line(l.from, 120), text: text(l.text, 100_000) };
   if (l.kind === "credit") return { ...base, kind: l.kind, name: l.name === null ? null : line(l.name, 120), link: l.link === "" ? "" : like(text(l.link, 300), /^https:\/\/[^\s"<>]+$/) };
   if (l.kind !== "report" || !Array.isArray(l.asked) || l.asked.length > 20) throw broken();

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { ALL_TOOL_LEVELS, type ToolLevel } from "./levels.ts";
-import type { PluginMethod } from "./permissions.ts";
+import type { PluginMethod } from "./permissions.ts";
+import type { PluginRunKind } from "./results.ts";
 
 // Tools of a plugin for AI agents. An agent sees them beside Flawtrail's own,
 // over MCP and over the REST API. What one may do is its level. Flawtrail holds
@@ -119,3 +120,9 @@ export function refusedAt(level: ToolLevel | undefined, method: PluginMethod, ar
   const how = (Array.isArray(args) ? (args[1] as { method?: unknown } | null)?.method : undefined) ?? "GET";
   return how === "GET" ? null : `This tool may only fetch with GET, so it can't send a ${String(how).slice(0, 10)}. Give it the level "ask" in plugin.json, and a person says yes first.`;
 }
+
+/** These start by themselves, for somebody who only opened a page. */
+const OPENING: ReadonlySet<PluginRunKind> = new Set(["panel", "widget", "check", "review"]);
+const DECISIONS: ReadonlySet<PluginMethod> = new Set(["triage.accept", "inbox.dismiss"]);
+/** Why a run of this kind may not make this call: what somebody decides takes more than opening a page that the plugin has something on. */
+export const refusedInKind = (kind: PluginRunKind, method: PluginMethod): string | null => (OPENING.has(kind) && DECISIONS.has(method) ? "That is somebody's decision, so it can't happen while a page opens. Do it when they press a button." : null);

@@ -4,6 +4,7 @@ import type { H3Event } from "h3";
 import { z } from "zod";
 import type { SessionUser } from "./auth";
 import { FILE_FACTS, type EvidenceInput } from "./evidence";
+import { pluginOf } from "./plugins/inbox";
 
 // The shared inbox: findings that nobody could place yet. Testers, agents and
 // plugins report here without choosing an engagement or a system; people with
@@ -121,6 +122,8 @@ export async function inboxDetail(user: SessionUser, id: string) {
     /** As it was first sent, when it was changed since. */
     original: i.original as Record<string, unknown> | null,
     hint: i.hint,
+    /** The plugin that reported it. */
+    plugin: i.source === "plugin" && i.fingerprint ? pluginOf(i.fingerprint) : null,
     cvss: cvssOf(i),
     cwe: i.cwe,
     cweName: cweName(i.cwe),

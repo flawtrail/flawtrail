@@ -1,5 +1,5 @@
 import type { Bytes, FetchResponse, Flawtrail } from "@flawtrail/plugin-kit";
-import { type File, isBox, isId, KEYS, type Ours, opened, pack, seal, signed, signText, TIME, unpack } from "./protocol.ts";
+import { type File, isBox, isId, KEYS, type Ours, opened, pack, seal, signed, signText, timeOf, unpack } from "./protocol.ts";
 
 // The conversation with the server that the page runs on. Flawtrail asks, and
 // the server answers: it never contacts Flawtrail. Every request is signed, and
@@ -32,7 +32,9 @@ async function ask(f: Flawtrail, method: "GET" | "PUT" | "POST" | "DELETE", path
   const hash = body ? body.sha256 : f.sha256("");
   const signature = await signText(f, "desk", `${address} ${method} /api/desk${path} ${at} ${once}`, hash);
   const large = as === "bytes" || (body && body.size > 1024 * 1024);
-  const r = await f.fetch(`${address}/api/desk${path}`, { method, headers: { authorization: `Flawtrail ${at} ${once} ${hash} ${signature}`, "content-type": "application/octet-stream" }, ...(method === "GET" ? {} : { body }), as, timeout: large ? 100 : 20 });
+  // Whoever presses a button waits for it, and Flawtrail stops them after 30 seconds.
+  const timeout = large ? 100 : f.person ? 10 : 20;
+  const r = await f.fetch(`${address}/api/desk${path}`, { method, headers: { authorization: `Flawtrail ${at} ${once} ${hash} ${signature}`, "content-type": "application/octet-stream" }, ...(method === "GET" ? {} : { body }), as, timeout });
   if (r.ok) return r;
   let said: { error?: unknown; message?: unknown } = {};
   try {
@@ -63,7 +65,7 @@ export interface Status {
   waiting: Waiting[];
 }
 const NUMBER = /^[A-Z][A-Z0-9]{0,7}-\d{4}-\d{3,9}$/;
-const isWaiting = (w: Partial<Waiting> | null): w is Waiting => !!w && isBox(w.box) && isId(w.id) && NUMBER.test(String(w.number)) && TIME.test(String(w.at)) && Number.isSafeInteger(w.size) && typeof w.first === "boolean";
+const isWaiting = (w: Partial<Waiting> | null): w is Waiting => !!w && isBox(w.box) && isId(w.id) && NUMBER.test(String(w.number)) && !!timeOf(w.at) && Number.isSafeInteger(w.size) && typeof w.first === "boolean";
 
 export async function status(f: Flawtrail): Promise<Status> {
   const r = await ask(f, "GET", "/status");
@@ -74,7 +76,7 @@ export async function status(f: Flawtrail): Promise<Status> {
     s = {};
   }
   if (typeof s?.version !== "string" || !Array.isArray(s.waiting) || !s.waiting.every(isWaiting)) throw new Refused(502, "", "Something answers at this address, but it isn't the page.");
-  return { version: s.version.slice(0, 40), key: String(s.key ?? ""), published: TIME.test(String(s.published)) ? String(s.published) : null, waiting: s.waiting };
+  return { version: s.version.slice(0, 40), key: String(s.key ?? ""), published: timeOf(s.published) || null, waiting: s.waiting.map((w) => ({ ...w, at: timeOf(w.at) })) };
 }
 
 /** One encrypted message. */
@@ -146,7 +148,7 @@ export async function published(f: Flawtrail): Promise<{ at: string; files: File
   const content = await opened(f, sent, "page", addressOf(f), signing);
   if (!content) throw new Refused(200, "forged", "The page on the server isn't signed with your key.");
   const { letter, files } = await unpack(f, content);
-  return { at: String((letter as { at?: unknown }).at), files };
+  return { at: timeOf((letter as { at?: unknown }).at), files };
 }
 
 /**

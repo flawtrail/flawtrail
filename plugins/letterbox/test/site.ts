@@ -13,7 +13,7 @@ type Files = { name: string; type?: string; data: Uint8Array | string }[];
 
 const use = async <T>(ring: KeyRing, name: keyof typeof KEYS_CALLS, ...args: unknown[]): Promise<T> => {
   const bytes = new RunBytes();
-  const given = args.map((a) => (a instanceof Uint8Array ? bytes.hold(a) : a));
+  const given = await Promise.all(args.map((a) => (a instanceof Uint8Array ? bytes.hold(a) : a)));
   const answer = await (KEYS_CALLS[name].work as (s: unknown, a: unknown[]) => unknown)({ bytes, keys: () => ring }, given);
   const back = (v: unknown): unknown => (v && typeof v === "object" && "bytes" in v ? bytes.get(v as { bytes: string }) : v);
   return (answer && typeof answer === "object" && "content" in answer ? { ...answer, content: back(answer.content) } : back(answer)) as T;
@@ -116,7 +116,7 @@ export async function site(owner: KeyRing) {
       box,
       ring,
       seen: 0,
-      /** `as`: another who signs it. `to`: another it is encrypted for. */
+      /** `as`: another who signs it. `to`: another it is encrypted for. Gives the id that the server puts on it, which isn't the one of the letter. */
       async send(letter: Record<string, unknown>, files: Files = [], { purpose, as = ring, to = keys.encryption, at = new Date().toISOString() }: { purpose?: string; as?: KeyRing; to?: string; at?: string } = {}): Promise<string> {
         const id = randomUUID();
         const whole = { v: 1, id, n: ++n, seen: me.seen, box, at, ...letter };
@@ -124,8 +124,9 @@ export async function site(owner: KeyRing) {
         const data = await use<Uint8Array>(ring, "keys.encrypt", to, all);
         const there = boxes.get(box) ?? { number: `KP-2026-${String(++reports).padStart(3, "0")}`, waiting: [], answers: [] };
         boxes.set(box, there);
-        there.waiting.push({ id: whole.id, at, data, first: letter.kind === "report" });
-        return whole.id;
+        const envelope = randomUUID();
+        there.waiting.push({ id: envelope, at, data, first: letter.kind === "report" });
+        return envelope;
       },
       report: (more: Record<string, unknown> = {}, files: Files = [], o = {}) =>
         me.send({ kind: "report", reply: mine.encryption, hand: mine.signing, language: "en", title: "Anyone can read other customers' receipts", where: "https://app.kelpie.example/receipts/1", how: "Change the number at the end.", bad: { by: "word", severity: "high" }, asked: [], name: "Astrid", email: "astrid@people.example", ...more }, files, o),

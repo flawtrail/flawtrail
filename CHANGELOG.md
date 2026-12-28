@@ -25,6 +25,8 @@ Nothing has to be done when you update.
 - For people who write plugins: files and other bytes, encryption and signatures, evidence with files in the inbox,
   tabs and records with an address of their own, and accepting a report from a screen.
   [The guide](docs/PLUGIN-DEVELOPMENT.md#files-and-bytes) has all of it.
+- A plugin can take findings out of triage only when somebody presses a button, or by its own schedule. Its panels,
+  widgets, checks and reviews can't any more, because those run when somebody opens a page. No official plugin did that.
 
 ## 0.1.0-beta.15
 

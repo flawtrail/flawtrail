@@ -6,9 +6,10 @@ import { changeKeys } from "../../../../../utils/plugins/keys";
 const body = z.object({ file: z.string().max(200_000).nullable() });
 
 export default defineEventHandler(async (event) => {
-  const { plugin, setting, done } = await requireKeys(event);
+  const { id, key, used, done } = await requireKeys(event);
+  if (!used) throw sayError(404, "plugin.noKeys");
   const { file } = await readValid(event, body);
-  await changeKeys(plugin, setting.key, file).catch(keyHttp);
+  await changeKeys(id, key, file).catch(keyHttp);
   await recordActivity(event, { ...done, action: "changed_plugin_keys", metadata: { ...done.metadata, how: file ? "copy" : "new" } });
   return { ok: true };
 });

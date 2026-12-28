@@ -46,7 +46,8 @@ async function run<K extends PluginRunKind>(plugin: ActivePlugin, o: Run<K>): Pr
   const org = await orgSettings();
   const started = Date.now();
   const log: { level: string; message: string }[] = [];
-  const scope = { plugin, person: o.person, event: o.event, files: o.files, level: o.level, fetches: 0, bytes: new RunBytes() };
+  const over = new AbortController();
+  const scope = { plugin, person: o.person, event: o.event, files: o.files, level: o.level, kind: o.kind, over: over.signal, fetches: 0, bytes: new RunBytes() };
   let calls = 0;
   const outcome = await runOnHost(
     {
@@ -71,6 +72,7 @@ async function run<K extends PluginRunKind>(plugin: ActivePlugin, o: Run<K>): Pr
       log: (level, message) => void log.push({ level, message }),
     },
   );
+  over.abort();
 
   // What people should know before they say yes is optional.
   if (o.kind === "review" && !outcome.ok && outcome.kind === "missing") return null as ResultOf<K>;

@@ -524,7 +524,7 @@ test("a plugin adds files to its reports, wherever they are, and dismisses one f
     pluginFile(
       { id, permissions: ["read:findings", "read:drafts", "write:inbox"], calls: ["add", "attach", "dismiss"], ...screen },
       `{ calls: {
-        add: async ({ input }, s) => s.inbox.add([1, 2].map((n) => ({ rule: input + n, title: "Files " + n + " (e2e " + input + ")", severity: "low", evidence: [{ caption: "First", text: "One" }] }))),
+        add: async ({ input }, s) => s.inbox.add([1, 2].map((n) => ({ rule: input + n, title: "Files " + n + " (e2e " + input + ")", severity: "low", evidence: [{ caption: "First", text: "One\\u0000 \\ud800" }] }))),
         attach: async ({ input }, s) => s.inbox.attach({ rule: input }, [{ file: await s.bytes.join([await s.bytes.from("AAEC", "base64"), "three"]), name: "raw.bin", caption: "Sent later" }, { file: await s.bytes.join(Array(27).fill(await s.bytes.from("a".repeat(1_000_000)))), name: "large.bin" }, { text: "A note" }]),
         dismiss: ({ input }, s) => s.inbox.dismiss({ rule: input }, "Known"),
       } }`,
@@ -544,6 +544,10 @@ test("a plugin adds files to its reports, wherever they are, and dismisses one f
     expect((await call("attach", `${stamp}1`)).body.value).toMatchObject({ to: "finding" });
     const { evidence } = (await (await admin.get(`/api/findings/${accepted.id}`)).json()) as { evidence: { id: string; kind: string; caption: string }[] };
     expect(evidence.filter((e) => e.caption === "Sent later")).toHaveLength(2);
+    // Plugins are turned off for the engagement, so it stays with the report and doesn't reach the finding.
+    await admin.patch(`/api/engagements/${engagement}`, { data: { pluginsExcluded: true } });
+    expect((await call("attach", `${stamp}1`)).body.value).toMatchObject({ to: "report" });
+    expect((await (await admin.get(`/api/findings/${accepted.id}`)).json()).evidence).toHaveLength(evidence.length);
     expect((await call("attach", "unknown")).status).toBe(422);
 
     // Whoever can't triage can't have the plugin do it for them.
@@ -604,6 +608,19 @@ test("Flawtrail keeps a plugin's keys, and administrators can save, replace and 
     expect((await admin.post(keys, { data: { file } })).status()).toBe(200);
     expect((await call("all")).keys.encryption).toBe(encryption);
     expect([await call("unseal", sent), await call("unseal", later)]).toEqual(["Only for them", "With the new one"]);
+
+    // Several people at once: every key is kept.
+    const { older } = await facts();
+    expect((await Promise.all([1, 2, 3, 4].map(() => admin.post(keys, { data: { file: null } })))).map((r) => r.status())).toEqual([200, 200, 200, 200]);
+    expect((await facts()).older).toBe(older + 4);
+    expect(await call("unseal", sent)).toBe("Only for them");
+
+    // A version without the setting: nobody can make the keys again, so they stay and can be saved.
+    await installFile(admin, pluginFile({ id, version: "1.1.0", calls: ["all"], ...screen }, `{ calls: { all: (_, s) => s.keys.public("keys") } }`, page));
+    expect(await facts()).toMatchObject({ signing: before.signing, older: older + 4, copied: "" });
+    expect((await run(admin, id, { name: "all", input: null })).status).toBe(422);
+    expect((await admin.post(keys, { data: { file: null } })).status()).toBe(404);
+    expect((await (await admin.post(`${keys}/copy`)).json()).file).toMatch(secret);
 
     const log = await (await admin.get("/api/activity?limit=50")).text();
     expect(log).toContain("copied_plugin_keys");

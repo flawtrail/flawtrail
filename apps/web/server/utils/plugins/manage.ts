@@ -6,7 +6,7 @@ import { iconSource } from "@flawtrail/plugin-kit/icon";
 import { fileProblem, openVersion } from "./active";
 import { publicOrigin } from "./calls";
 import { withdrawnReason, type PluginFile } from "./catalog";
-import { keysFor } from "./keys";
+import { keysFor, lockKeys } from "./keys";
 
 // Installing, updating, setting up and removing plugins.
 
@@ -180,13 +180,13 @@ export async function installPlugin(file: Omit<PluginFile, "package"> & { packag
   }
   const secrets = Object.fromEntries(Object.entries((existing?.secrets ?? {}) as Record<string, string>).filter(([k]) => m.settings.some((s) => s.key === k && isSecret(s))));
   if (existing) for (const key of movedSecrets({ manifest: old?.manifest ?? { ...m, hosts: [], settings: [] }, settings: existing.settings as SettingValues }, { manifest: m, settings }, Object.keys(secrets))) delete secrets[key];
-  const keys = await keysFor(m, (existing?.keys ?? {}) as Record<string, string>);
   const missing = missingSettings(m, settings, Object.keys(secrets));
   // On from the start when there is nothing to fill in. An update doesn't turn on what someone turned off.
   const enabled = !missing.length && (existing ? existing.enabled || !!existing.stopped : true);
   const stopped = missing.length && existing?.enabled ? `Enter ${missing.join(", ")} to turn it on again.` : "";
 
   const plugin = await prisma.$transaction(async (tx) => {
+    const keys = await keysFor(m, await lockKeys(tx, m.id));
     const data = { enabled, stopped, settings, secrets, keys, events: m.events, reportKeys: m.report.map((r) => r.key), accountId };
     await tx.plugin.upsert({ where: { id: m.id }, update: data, create: { id: m.id, ...data, hookToken: newHookToken(), installedById: byId } });
     const version = await tx.pluginVersion.upsert({

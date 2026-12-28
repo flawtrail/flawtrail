@@ -53,7 +53,8 @@
         { "key": "vector", "label": "CVSS vector", "description": "Version 3.1 or 4.0. It decides the severity.", "type": "text", "max": 300, "optional": true },
         { "key": "why", "label": "Why this severity", "description": "In a sentence that the reporter reads.", "type": "text", "max": 300, "optional": true },
         { "key": "next", "label": "Next reply by", "description": "When they hear from us again at the latest.", "type": "date", "optional": true },
-        { "key": "publish", "label": "May be published from", "description": "The day from which they can write about it in public.", "type": "date", "optional": true }
+        { "key": "publish", "label": "May be published from", "description": "The day from which they can write about it in public.", "type": "date", "optional": true },
+        { "key": "lastMessage", "label": "Last message read", "description": "lastMessage from read_report. If they have written something since then, it still waits for a reply.", "type": "number", "min": 0, "whole": true, "optional": true }
       ]
     }
   ]

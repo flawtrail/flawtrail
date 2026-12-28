@@ -32,6 +32,9 @@ export async function busy(b: HTMLButtonElement, text: string, work: () => Promi
   }
 }
 
+/** Something that nobody else has. `crypto.randomUUID` isn't there without HTTPS. */
+export const mark = () => [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("");
+
 let names = 0;
 /** A label over whatever is typed or chosen in. */
 export function field<T extends HTMLElement>(label: string, input: T, hint = ""): HTMLDivElement {

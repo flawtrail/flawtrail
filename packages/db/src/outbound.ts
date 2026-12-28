@@ -131,6 +131,8 @@ interface RequestOptions extends OutboundOptions {
   headers: Record<string, string>;
   body: string | Uint8Array | null;
   timeoutMs: number;
+  /** Gives up as soon as nobody waits for the answer any more. */
+  signal?: AbortSignal;
 }
 
 /** Connects to a checked address and hands the answer to `read`. Redirects aren't followed. */
@@ -140,11 +142,12 @@ async function send<T extends { status: number }>(raw: string, o: RequestOptions
 }
 
 async function connect<T>(url: URL, o: RequestOptions, read: (response: IncomingMessage) => Promise<T> | T): Promise<T> {
-  const signal = AbortSignal.timeout(o.timeoutMs);
+  const signal = AbortSignal.any([AbortSignal.timeout(o.timeoutMs), ...(o.signal ? [o.signal] : [])]);
   const timedOut = new Promise<never>((_, reject) => signal.addEventListener("abort", () => reject(signal.reason), { once: true }));
   // Handled here too: when the request itself wins the race, nobody waits for this one.
   timedOut.catch(() => undefined);
   try {
+    signal.throwIfAborted();
     const addresses = await Promise.race([resolveOutbound(url, o), timedOut]);
     const checked: LookupFunction = (_host, options, done) => (options.all ? done(null, addresses) : done(null, addresses[0]!.address, addresses[0]!.family));
     return await new Promise<T>((resolve, reject) => {

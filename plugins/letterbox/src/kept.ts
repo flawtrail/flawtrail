@@ -7,6 +7,7 @@ import type { Credit, Ours, Rating, Report, Severity, State, Step, Theirs } from
 //
 //   report:<box>             where it stands, and which messages there are
 //   letter:<box>:<id>:<i>    a message, in parts because a value has a limit
+//   gone:<box>               which messages of a deleted report are still to be deleted
 //   problem:<box>:<id>       a message on the server that can't be taken in
 //   fetched                  how the last look at the page went
 
@@ -22,13 +23,23 @@ export interface Line {
   parts: number;
   /** Who wrote it, for ours: the reporter may only see the name of the team. */
   by?: string;
-  files?: { name: string; size: number; /** Why Flawtrail couldn't keep it. */ refused?: string }[];
+  /** Which press of a button wrote it, so that the same one can't write it twice. */
+  once?: string;
   /** Ours that hasn't arrived yet, and why. It is sent again as it is, before anything that comes after it. */
   waits?: string;
+  /** It was sent at least once and nobody answered, so it may have arrived all the same. */
+  tried?: boolean;
   /** The server said no to it, so it surely isn't there. */
   refused?: boolean;
-  /** Theirs that is still on the server, because a file in it didn't fit here. */
-  left?: boolean;
+  /** Theirs that is still on the server, because a file in it didn't fit here: the id it has there. */
+  left?: string;
+}
+/** What came with a message. The file itself is with the report in Flawtrail. */
+export interface Attached {
+  name: string;
+  size: number;
+  /** Why Flawtrail couldn't keep it. */
+  refused?: string;
 }
 /** What we have said about it so far, and what is on its way. */
 export interface Told {
@@ -69,6 +80,8 @@ export const ruleOf = (box: string) => ({ rule: "report", group: box });
 
 export const loadReport = (f: Flawtrail, box: string) => f.storage.get<Kept>(`report:${box}`);
 export const saveReport = (f: Flawtrail, k: Kept) => f.storage.set(`report:${k.box}`, k);
+/** A value can be 64 kB. What they write stops well before that, so there is always room to answer and to close it. */
+export const isLong = (k: Kept) => JSON.stringify(k).length > 40_000;
 /** The newest 5,000 first. */
 export const allReports = async (f: Flawtrail) => (await f.storage.list<Kept>("report:", "shared")).map((r) => r.value);
 
@@ -94,7 +107,7 @@ export async function saveText(f: Flawtrail, box: string, id: string, content: u
 export async function dropText(f: Flawtrail, box: string, line: Pick<Line, "id" | "parts">): Promise<void> {
   await Promise.all(Array.from({ length: line.parts }, (_, i) => f.storage.delete(partOf(box, line.id, i))));
 }
-export type Content = Report | Theirs | Ours | { kind: "note"; text: string };
+export type Content = (Report | Theirs | Ours | { kind: "note"; text: string }) & { files?: Attached[] };
 /** Everything in one conversation, by the id of each message. */
 export async function loadTexts(f: Flawtrail, k: Kept): Promise<Map<string, Content>> {
   const all = new Map((await f.storage.list<string>(`letter:${k.box}:`, "shared")).map((r) => [r.key, r.value]));
@@ -105,9 +118,29 @@ export async function loadTexts(f: Flawtrail, k: Kept): Promise<Map<string, Cont
 }
 export const loadText = async (f: Flawtrail, box: string, line: Line) => JSON.parse((await Promise.all(Array.from({ length: line.parts }, (_, i) => f.storage.get<string>(partOf(box, line.id, i))))).join("")) as Content;
 
-export async function forget(f: Flawtrail, k: Kept): Promise<void> {
-  for (const line of k.lines) await dropText(f, k.box, line);
+/** Whether something is left to delete, as in `sweep`. */
+export async function forget(f: Flawtrail, k: Kept): Promise<boolean> {
+  await f.storage.set(`gone:${k.box}`, k.lines.map((l) => [l.id, l.parts]));
   await f.storage.delete(`report:${k.box}`);
+  return sweep(f, 100);
+}
+/** Deletes what was written in deleted reports. A long conversation has more parts than one run can delete, so what is left stays in a list for the next one. */
+export async function sweep(f: Flawtrail, most: number): Promise<boolean> {
+  let room = most;
+  for (const { key, value } of await f.storage.list<[id: string, parts: number][]>("gone:", "shared")) {
+    let done = 0;
+    for (; done < value.length && value[done]![1] <= room; done++) {
+      const [id, parts] = value[done]!;
+      await dropText(f, key.slice("gone:".length), { id, parts });
+      room -= parts;
+    }
+    if (done < value.length) {
+      await f.storage.set(key, value.slice(done));
+      return true;
+    }
+    await f.storage.delete(key);
+  }
+  return false;
 }
 
 /**
@@ -117,7 +150,8 @@ export async function forget(f: Flawtrail, k: Kept): Promise<void> {
 export async function alone<T>(f: Flawtrail, box: string, work: (k: Kept) => Promise<T>): Promise<T> {
   const key = `lock:${box}`;
   const mine = f.uuid();
-  for (let tried = 0; !(await f.storage.add(key, mine, { ttl: 150 })); tried++) {
+  // A run that is stopped doesn't get to open it again. For a person, that is after 30 seconds.
+  for (let tried = 0; !(await f.storage.add(key, mine, { ttl: f.person ? 40 : 150 })); tried++) {
     if (tried === 20) throw new Error("Somebody else is working on this report right now. Try again in a moment.");
     await f.sleep(400);
   }
@@ -153,8 +187,12 @@ export async function toldIn(f: Flawtrail, k: Kept): Promise<Told> {
 
 export const of = <T extends Line["side"]>(k: Pick<Kept, "lines">, side: T) => k.lines.filter((l) => l.side === side);
 const highest = (lines: Line[]) => Math.max(0, ...lines.map((l) => l.n));
-/** Where the next letter of ours stands in the conversation. */
-export const place = (k: Kept) => ({ n: highest(of(k, "us")) + 1, seen: highest(of(k, "them")) });
+/** The last thing they wrote that is here. */
+export const lastOfTheirs = (k: Kept) => highest(of(k, "them"));
+/** The last thing they wrote that somebody has surely read: what an answer answered, or else the report. */
+export const lastRead = (k: Kept) => Math.max(k.lines[0]?.n ?? 0, k.handled ?? 0, ...of(k, "us").map((l) => l.seen));
+/** Where the next letter of ours stands in the conversation. `read` is the last of theirs that its writer had read. */
+export const place = (k: Kept, read: number) => ({ n: highest(of(k, "us")) + 1, seen: Math.min(read, lastOfTheirs(k)) });
 /** Whether something they wrote never came: a number is missing, and only the server can have kept it. */
 export function hasGap(k: Kept): boolean {
   const numbers = new Set(of(k, "them").map((l) => l.n));
@@ -184,6 +222,8 @@ export interface Problem {
   number: string;
   at: string;
   why: string;
+  /** How often it went wrong, when the fault may pass. It is tried again after everything else. */
+  tries?: number;
 }
 const problemKey = (p: Pick<Problem, "box" | "id">) => `problem:${p.box}:${p.id}`;
 export const allProblems = async (f: Flawtrail) => (await f.storage.list<Problem>("problem:", "shared")).map((p) => p.value);

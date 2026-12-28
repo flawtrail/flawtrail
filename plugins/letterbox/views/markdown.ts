@@ -19,7 +19,8 @@ function block(text: string): HTMLElement {
     if (first) (list as HTMLOListElement).start = Number(first);
     return list;
   }
-  const heading = /^#{1,6}\s+(.+)$/.exec(text);
+  // Strangers write this. Each pattern here has one way to match, so nothing takes longer than the text is long.
+  const heading = /^#{1,6}[ \t]+(\S.*)$/.exec(text);
   return heading ? make("p", { className: "heading" }, ...inline(heading[1]!)) : make("p", {}, ...lines(text));
 }
 
@@ -28,7 +29,7 @@ export function markdown(text: string): HTMLDivElement {
   // Code between fences comes as every second part. A fence that is never closed goes on to the end.
   text.split(/^```[^\n]*\n?/m).forEach((part, i) => {
     if (i % 2) out.append(make("pre", { textContent: part.replace(/\n$/, ""), tabIndex: 0 }));
-    else for (const p of part.split(/\n\s*\n/)) if (p.trim()) out.append(block(p.replace(/^\n+|\s+$/g, "")));
+    else for (const p of part.split(/\n\s*\n/)) if (p.trim()) out.append(block(p.replace(/^\n+/, "").trimEnd()));
   });
   return out;
 }

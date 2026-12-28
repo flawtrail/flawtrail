@@ -14,6 +14,8 @@ const { load: loadUi } = usePlugins();
 const { refresh: refreshCount } = usePluginUpdates();
 const reload = () => Promise.all([refresh(), refreshCount(), loadUi(true)]);
 const state = computed(() => pluginState(p.value));
+/** Of an earlier version, or of one whose file can't be read any more. */
+const unusedKeys = computed(() => Object.keys(p.value.keys).filter((key) => !p.value.fields.some((f) => f.key === key && f.type === "keys")));
 const { version: flawtrail } = useRuntimeConfig().public;
 
 async function setEnabled(enabled: boolean) {
@@ -132,6 +134,9 @@ async function remove() {
 
         <SettingsSection v-for="f in p.fields.filter((x) => x.type === 'keys')" :id="f.key" :key="f.key" :title="f.label" :description="f.help">
           <PluginKeys :plugin="p" :field="f" @changed="reload" />
+        </SettingsSection>
+        <SettingsSection v-for="key in unusedKeys" :key="key" :title="$t('plugins.keys.unused')" :description="$t('plugins.keys.unusedHelp', { name: p.name })">
+          <PluginKeys :plugin="p" :field="{ key, label: $t('plugins.keys.unused') }" unused @changed="reload" />
         </SettingsSection>
 
         <section v-for="s in p.screens" :key="s.id" class="sk-card mb-5 flex flex-wrap items-center justify-between gap-x-8 gap-y-3 p-5 sm:p-6">

@@ -238,7 +238,7 @@ export async function drawPage(root: HTMLElement, stale: () => boolean, reload: 
   draw();
   root.append(
     bar,
-    make("div", { className: "editor" }, make("div", { className: "stack" }, choice, tongue, inside), make("div", { className: "preview" }, make("div", { className: "row" }, page, pick("Width", [["wide", "Computer"], ["phone", "Phone"]], wide ? "wide" : "phone", (v) => ((wide = v === "wide"), paint())), pick("Colours", [["light", "Light"], ["dark", "Dark"]], dark ? "dark" : "light", (v) => ((dark = v === "dark"), paint()))), wrong, view)),
+    make("div", { className: "editor" }, make("div", { className: "stack" }, choice, tongue, inside), make("div", { className: "preview" }, make("div", { className: "row" }, page, pick("Width", [["wide", "Computer"], ["phone", "Phone"]], wide ? "wide" : "phone", (v) => ((wide = v === "wide"), paint())), pick("Colours", [["light", "Light"], ["dark", "Dark"]], dark ? "dark" : "light", (v) => ((dark = v === "dark"), paint()))), wrong, view, make("p", { className: "hint", textContent: "The page's server draws this preview, so it gets your draft each time you change it." }))),
   );
   void preview();
 }
@@ -247,9 +247,10 @@ export async function drawPage(root: HTMLElement, stale: () => boolean, reload: 
 export function transfers(state: { found: boolean; page: unknown }, reload: () => void): HTMLElement {
   const take = button("Use what is published", () => busy(take, "Fetching…", async () => {
     await leaveDraft();
-    const { found } = await flawtrail.call<{ found: boolean }>("takePublished");
-    flawtrail.toast(found ? "The page is as it was published last." : "Nothing is published yet.", found ? "success" : "error");
-    if (found) reload();
+    const { found } = await flawtrail.call<{ found: "nothing" | "draft" | "published" }>("takePublished");
+    flawtrail.toast({ nothing: "Nothing is published yet.", draft: "Imported as a draft, because it was published with the command line tool. Look through it, and publish it from here.", published: "The page is as it was published last." }[found], found === "nothing" ? "error" : "success");
+    if (found === "draft") flawtrail.go("page");
+    else if (found === "published") reload();
   }), "small");
   const read = button("Import page.yaml", () => chooseFile(".yaml,.yml,.json", (file) => busy(read, "Reading…", async () => {
     await leaveDraft();

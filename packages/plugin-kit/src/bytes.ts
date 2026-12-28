@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { setImmediate as pause } from "node:timers/promises";
 import { z } from "zod";
 import { heldBytes } from "./results.ts";
 
@@ -13,6 +14,8 @@ const MB = 1024 * 1024;
 export const MAX_BYTES = 256 * MB;
 /** One answer that a plugin fetches as bytes. */
 export const MAX_FETCHED_BYTES = 64 * MB;
+/** What all it holds in one run can come to. Each time something is held, all of it is read. */
+const MAX_WORK = 32 * MAX_BYTES;
 /** Characters that go in or out as text at once. */
 export const MAX_BYTES_TEXT = 5 * MB;
 
@@ -23,6 +26,14 @@ export class CallError extends Error {
     super(message);
     this.name = "CallError";
     this.code = code;
+  }
+}
+
+/** Large things in pieces, with room in between for whatever else Flawtrail has to answer. */
+export async function* inPieces(data: Uint8Array, size = 4 * MB): AsyncGenerator<Uint8Array> {
+  for (let at = 0; at < data.length; at += size) {
+    if (at) await pause();
+    yield data.subarray(at, at + size);
   }
 }
 
@@ -42,18 +53,26 @@ export class RunBytes {
   /** A part of something shares its memory, so that is counted once and until the last part is dropped. */
   #uses = new Map<ArrayBufferLike, number>();
   #used = 0;
+  #work = 0;
   #next = 1;
 
+  /** Whether this many more fit. To ask before they are made. */
+  assertRoom(size: number): void {
+    if (this.#used + size > MAX_BYTES) throw new CallError("limit", `A plugin can hold ${MAX_BYTES / MB} MB at the same time. Drop what you no longer need with flawtrail.bytes.drop().`);
+  }
   /** What the plugin gets instead of them. */
-  hold(data: Uint8Array): { bytes: string; size: number; sha256: string } {
+  async hold(data: Uint8Array): Promise<{ bytes: string; size: number; sha256: string }> {
     const { buffer } = data;
     const uses = this.#uses.get(buffer) ?? 0;
-    if (!uses && this.#used + buffer.byteLength > MAX_BYTES) throw new CallError("limit", `A plugin can hold ${MAX_BYTES / MB} MB at the same time. Drop what you no longer need with flawtrail.bytes.drop().`);
+    if (!uses) this.assertRoom(buffer.byteLength);
+    if ((this.#work += data.length) > MAX_WORK) throw new CallError("limit", `A plugin can work with ${MAX_WORK / MB / 1024} GB of bytes in one run, counted each time.`);
     if (!uses) this.#used += buffer.byteLength;
     this.#uses.set(buffer, uses + 1);
     const bytes = `b${this.#next++}`;
     this.#all.set(bytes, data);
-    return { bytes, size: data.length, sha256: createHash("sha256").update(data).digest("hex") };
+    const hash = createHash("sha256");
+    for await (const piece of inPieces(data)) hash.update(piece);
+    return { bytes, size: data.length, sha256: hash.digest("hex") };
   }
   get(given: Content): Uint8Array {
     if (typeof given === "string") return Buffer.from(given, "utf8");
@@ -86,7 +105,11 @@ const call = <S extends z.ZodType>(input: S, work: (s: RunBytes, args: z.infer<S
 
 export const BYTES_CALLS = {
   "bytes.from": call(z.tuple([z.string().max(MAX_BYTES_TEXT), form]), (all, [text, as]) => all.hold(fromText(text, as))),
-  "bytes.join": call(z.tuple([z.array(contentInput).min(1).max(1_000)]), (all, [parts]) => all.hold(Buffer.concat(parts.map((p) => all.get(p))))),
+  "bytes.join": call(z.tuple([z.array(contentInput).min(1).max(1_000)]), (all, [given]) => {
+    const parts = given.map((p) => all.get(p));
+    all.assertRoom(parts.reduce((n, p) => n + p.length, 0));
+    return all.hold(Buffer.concat(parts));
+  }),
   "bytes.slice": call(z.tuple([heldBytes, z.int().min(0), at]), (all, [b, from, to]) => all.hold(all.get(b).subarray(from, to ?? undefined))),
   "bytes.read": call(z.tuple([heldBytes, form, at, at]), (all, [b, as, from, to]) => {
     const data = all.get(b).subarray(from ?? 0, to ?? undefined);

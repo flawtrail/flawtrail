@@ -56,8 +56,12 @@ them encrypted, and never gives the plugin the private ones. Under the plugin's 
 - Create a **new encryption key**, if somebody may have got hold of the old one. The old ones are kept, to read
   what was sent before. Save a new copy afterwards.
 
-Only people who manage plugins see these buttons, and the audit log says who used them. Removing the
-plugin deletes its keys, so save a copy first if you may need them again.
+A plugin can have 50 encryption keys, the old ones included. Only people who manage plugins see these
+buttons, and the audit log says who used them.
+
+When a new version no longer uses some keys, Flawtrail keeps them under **Earlier keys**, because something
+may still be encrypted for them. Removing the plugin deletes all its keys, so save a copy first if you may
+need them again.
 
 ## New versions
 

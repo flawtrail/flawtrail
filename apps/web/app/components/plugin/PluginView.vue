@@ -160,7 +160,7 @@ const acceptOpen = ref(false);
 async function accept(report: string) {
   if (accepting.value) throw new Error("That window is already open.");
   const item = await api<InboxDetail>(`/api/inbox/${encodeURIComponent(report)}`, { quiet: true });
-  if (item.source !== "plugin" || !item.access.canSort) throw new Error("Only people who triage the inbox can accept this report.");
+  if (item.plugin !== props.plugin.id || !item.access.canSort) throw new Error("Only people who triage the inbox can accept this report.");
   if (item.state !== "waiting") throw new Error("Somebody else just triaged this report.");
   if (accepting.value) throw new Error("That window is already open.");
   return new Promise<boolean>((done) => {

@@ -1,8 +1,9 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { MAX_BYTES, RunBytes } from "../src/bytes.ts";
-import { makeKeys, publicKeys, readKeyFile, replaceKeys, writeKeyFile } from "../src/keys.ts";
+import { Encrypter } from "age-encryption";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { BYTES_CALLS, MAX_BYTES, RunBytes } from "../src/bytes.ts";
+import { KEYS_CALLS, makeKeys, MAX_IDENTITIES, publicKeys, readKeyFile, replaceKeys, writeKeyFile, type KeyRing } from "../src/keys.ts";
 import { manifestSchema } from "../src/manifest.ts";
 import { defaultSettings, missingSettings, readSecret, readSettings } from "../src/settings.ts";
 import { closeSandboxes, testPlugin, type TestOptions } from "../src/testing.ts";
@@ -118,6 +119,46 @@ describe("keys", () => {
   });
 });
 
+describe("something that a stranger encrypted", () => {
+  const open = async (ring: KeyRing, data: Uint8Array) => {
+    const bytes = new RunBytes();
+    const { content, recipient } = (await KEYS_CALLS["keys.decrypt"].work({ bytes, keys: () => ring }, ["keys", await bytes.hold(data)])) as { content: { bytes: string }; recipient: string };
+    return { text: Buffer.from(bytes.get(content)), recipient };
+  };
+  const encrypted = (recipients: string[], data: Uint8Array) => {
+    const e = new Encrypter();
+    for (const r of recipients) e.addRecipient(r);
+    return e.encrypt(data);
+  };
+
+  it("is read with an older key too, and not when anything in it was changed", async () => {
+    const before = await makeKeys();
+    const { encryption } = await publicKeys(before);
+    // More than one piece.
+    const data = Buffer.alloc(2_500_000, "Blåbær ");
+    const sealed = await encrypted([encryption], data);
+    const { text, recipient } = await open(await replaceKeys(before), sealed);
+    expect([text.equals(data), recipient]).toEqual([true, encryption]);
+    for (const at of [40, sealed.length - 1, 1_500_000]) await expect(open(before, Uint8Array.from(sealed, (b, i) => (i === at ? b ^ 1 : b))), String(at)).rejects.toMatchObject({ code: "invalid" });
+    await expect(open(before, sealed.subarray(0, 1_000_000))).rejects.toMatchObject({ code: "invalid" });
+  });
+
+  it("isn't tried when it is for very many", async () => {
+    const [mine, other] = await Promise.all([makeKeys(), makeKeys()]);
+    const [me, them] = await Promise.all([publicKeys(mine), publicKeys(other)]);
+    const few = [...Array(7).fill(them.encryption), me.encryption];
+    expect((await open(mine, await encrypted(few, Buffer.from("a")))).text.toString()).toBe("a");
+    await expect(open(mine, await encrypted([...few, me.encryption], Buffer.from("a")))).rejects.toMatchObject({ code: "invalid" });
+  });
+
+  it("can still be read after many new keys, because none is pushed out", async () => {
+    const ring = await makeKeys();
+    const full = { ...ring, identities: Array(MAX_IDENTITIES).fill(ring.identities[0]) as KeyRing["identities"] };
+    await expect(replaceKeys(full)).rejects.toMatchObject({ code: "limit" });
+    expect((await readKeyFile(writeKeyFile("Letterbox", full))).identities).toHaveLength(MAX_IDENTITIES);
+  });
+});
+
 describe("bytes", () => {
   it("are put together, cut and read", async () => {
     const p = await letters();
@@ -138,18 +179,31 @@ describe("bytes", () => {
     expect(seen).toEqual(["00ff", "00ff", '{"bytes":"b1","size":1}']);
   });
 
-  it("have room for so much, counted once for parts of the same", () => {
+  it("have room for so much, counted once for parts of the same", async () => {
     const all = new RunBytes();
-    const half = all.hold(new Uint8Array(MAX_BYTES / 2));
-    const part = all.hold(all.get(half).subarray(10, 20));
-    all.hold(new Uint8Array(MAX_BYTES / 2));
-    expect(() => all.hold(new Uint8Array(1))).toThrow(/256 MB/);
+    const half = await all.hold(new Uint8Array(MAX_BYTES / 2));
+    const part = await all.hold(all.get(half).subarray(10, 20));
+    await all.hold(new Uint8Array(MAX_BYTES / 2));
+    await expect(all.hold(new Uint8Array(1))).rejects.toThrow(/256 MB/);
     all.drop(half);
     all.drop(half);
-    expect(() => all.hold(new Uint8Array(1))).toThrow(/256 MB/);
+    await expect(all.hold(new Uint8Array(1))).rejects.toThrow(/256 MB/);
     all.drop(part);
-    expect(all.hold(new Uint8Array(1)).size).toBe(1);
+    expect((await all.hold(new Uint8Array(1))).size).toBe(1);
   });
+
+  it("aren't put together when there is no room for the result, and end somewhere", async () => {
+    const all = new RunBytes();
+    const part = await all.hold(new Uint8Array(MAX_BYTES / 4));
+    const concat = vi.spyOn(Buffer, "concat");
+    expect(() => BYTES_CALLS["bytes.join"].work(all, [Array(1_000).fill(part)] as never)).toThrow(/256 MB/);
+    expect(concat).not.toHaveBeenCalled();
+    concat.mockRestore();
+    const again = async () => {
+      for (;;) all.drop(await all.hold(all.get(part)));
+    };
+    await expect(again()).rejects.toThrow(/8 GB/);
+  }, 60_000);
 
   it("go along with a report as files", async () => {
     const p = await letters();

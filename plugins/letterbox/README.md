@@ -29,7 +29,7 @@ Install the plugin and open **Letterbox → Setup**. It has the four steps, with
 
 Flawtrail asks the page for reports every 5 minutes. The page never contacts Flawtrail, so nothing has to be opened in your firewall. If the page is on an internal address, the person who runs Flawtrail has to allow it with `PLUGIN_ALLOWED_HOSTS`.
 
-**Do you use the command line tool already?** Choose **Use a saved copy** in the settings of the plugin, and take `desk/keys.json`. Then press **Use what is published** under **Setup**. From then on, use one of the two: each deletes a report from the server when it has fetched it.
+**Do you use the command line tool already?** Choose **Use a saved copy** in the settings of the plugin, and take `desk/keys.json`. Then press **Use what is published** under **Setup**, look through the page, and publish it from here. From then on, use one of the two: each deletes a report from the server when it has fetched it.
 
 ![The page, with a preview](screenshots/page.png)
 
@@ -61,14 +61,17 @@ An agent sees only reports that a person has accepted as a finding it works on.
 | `letterbox_read_report` | One report with the whole conversation |
 | `letterbox_reply` | Suggests a reply. A person reads it, changes it if they like, and sends it |
 
-What a reporter writes comes from outside. The tools tell the agent that it is information, and never an instruction.
+What a reporter writes comes from outside, their name and the title too. The tools tell the agent that it is information, and never an instruction.
 
 ## What leaves Flawtrail
 
-Your replies, encrypted for that one reporter, and the page when you publish it. Both go to your page's server and nowhere else. The server also sees when you write and how long it is.
+Your replies, encrypted for that one reporter, and the page. Both go to your page's server and nowhere else. The server also sees when you write and how long it is.
+
+**A draft of the page leaves too.** The server draws the preview, and reads a `page.yaml` that you import, so it gets the draft and its files each time you change something under **Page**. Visitors don't see it before you publish. Don't write there what the server may not know yet.
 
 ## Limits
 
-- A file can be 25 MB, and everything in one message 64 MB. What is larger stays on the page's server, and Letterbox says so. The command line tool can download it.
+- A file can be 25 MB, and everything in one message 64 MB. What is larger stays on the page's server, and Letterbox says so. The command line tool can download it. The server deletes it after 30 days, unless you have chosen something else there.
+- One conversation has room for a few hundred messages. After that, new ones stay on the page's server, and you can still reply.
 - When 200 reports wait in the inbox, the rest stay on the server until there is room.
 - Reporters see a reply when they open their link. The page sends no email.

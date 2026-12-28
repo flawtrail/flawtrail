@@ -5,7 +5,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { manifestSchema, type PluginManifestInput } from "../src/manifest.ts";
 import { actionResult, reviewResult } from "../src/results.ts";
 import { closeSandboxes, testPlugin, type TestOptions } from "../src/testing.ts";
-import { readToolName, refusedAt, toolInputSchema, toolName, toolSchema } from "../src/tools.ts";
+import { readToolName, refusedAt, refusedInKind, toolInputSchema, toolName, toolSchema } from "../src/tools.ts";
 
 const base: PluginManifestInput = { id: "radio", name: "Radio", version: "1.0.0", api: 1, description: "Talks to a radio.", publisher: "Someone", license: "MIT", permissions: ["read:findings", "read:drafts", "read:engagements", "write:comments"], hosts: ["radio.example"] };
 const field = { key: "text", label: "Text", description: "What to say.", type: "text" as const };
@@ -98,6 +98,13 @@ describe("a tool in plugin.json", () => {
 });
 
 describe("what a tool may do", () => {
+  it("leaves decisions to somebody who presses a button", () => {
+    for (const kind of ["panel", "widget", "check", "review"] as const) expect(refusedInKind(kind, "triage.accept")).toMatch(/somebody's decision/);
+    expect(refusedInKind("widget", "inbox.list")).toBeNull();
+    expect(refusedInKind("call", "inbox.dismiss")).toBeNull();
+    expect(refusedInKind("schedule", "triage.accept")).toBeNull();
+  });
+
   it("goes by its level", () => {
     expect(refusedAt("read", "findings.get", ["f1"])).toBeNull();
     expect(refusedAt("read", "comments.add", ["f1", "x"])).toMatch(/only reads/);

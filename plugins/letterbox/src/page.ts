@@ -3,7 +3,7 @@ import * as desk from "./desk.ts";
 import { addressOf, type Publication, type Show } from "./desk.ts";
 import { type Promises, promisesOf } from "./dates.ts";
 import { inParts } from "./kept.ts";
-import { type File, KEYS } from "./protocol.ts";
+import { type File, KEYS, timeOf } from "./protocol.ts";
 
 // The page itself: what page.yaml says, as data, and the files beside it. It is
 // kept here while somebody works on it, and signed and sent when they publish.
@@ -31,7 +31,8 @@ export const typeOf = (name: string): string | undefined => (/^[\w-][\w.-]{0,100
 /** Of all files together. They go in and out in parts, and one run can do only so many. */
 export const MOST_BESIDE = 3 * 1024 * 1024;
 const MOST_TEXT = 500_000;
-const FILE_PART = 48_000;
+/** Of base64, so a file of 3 bytes for every 4 of these. */
+const FILE_PART = 60_000;
 
 async function saveLong(f: Flawtrail, key: string, text: string): Promise<void> {
   const parts = inParts(text, 30_000);
@@ -68,6 +69,17 @@ export async function saveDraft(f: Flawtrail, page: unknown): Promise<void> {
 
 export const besides = async (f: Flawtrail) => (await f.storage.get<Beside[]>("page:files")) ?? [];
 const fileKey = (name: string, i: number) => `file:${name}:${i}`;
+/** Only the parts of a file. `before` is what is there under its name. */
+async function putFile(f: Flawtrail, name: string, data: string, size: number, before?: Beside): Promise<Beside> {
+  const sha256 = f.sha256(data);
+  const parts = Math.ceil(data.length / FILE_PART);
+  if (before?.sha256 !== sha256) await Promise.all(Array.from({ length: parts }, (_, i) => f.storage.set(fileKey(name, i), data.slice(i * FILE_PART, (i + 1) * FILE_PART))));
+  for (let i = parts; i < (before?.parts ?? 0); i++) await f.storage.delete(fileKey(name, i));
+  return { name, type: typeOf(name)!, size, parts, sha256 };
+}
+const dropFile = async (f: Flawtrail, { name, parts }: Beside) => {
+  for (let i = 0; i < parts; i++) await f.storage.delete(fileKey(name, i));
+};
 /** `data` is base64. */
 export async function saveBeside(f: Flawtrail, name: string, data: string): Promise<Beside[]> {
   const type = typeOf(name);
@@ -78,11 +90,7 @@ export async function saveBeside(f: Flawtrail, name: string, data: string): Prom
   const others = all.filter((x) => x.name !== name);
   if (others.length >= 18) throw new Error("A page can have 18 files.");
   if (others.reduce((sum, x) => sum + x.size, size) > MOST_BESIDE) throw new Error(`The files can be ${MOST_BESIDE / 1024 / 1024} MB in total. Make this one smaller, or remove another one.`);
-  const parts = Array.from({ length: Math.ceil(data.length / FILE_PART) }, (_, i) => data.slice(i * FILE_PART, (i + 1) * FILE_PART));
-  await Promise.all(parts.map((p, i) => f.storage.set(fileKey(name, i), p)));
-  const before = all.find((x) => x.name === name)?.parts ?? 0;
-  for (let i = parts.length; i < before; i++) await f.storage.delete(fileKey(name, i));
-  const now = [...others, { name, type, size, parts: parts.length, sha256: f.sha256(data) }];
+  const now = [...others, await putFile(f, name, data, size, all.find((x) => x.name === name))];
   await f.storage.set("page:files", now);
   return now;
 }
@@ -91,7 +99,7 @@ export async function dropBeside(f: Flawtrail, name: string): Promise<Beside[]> 
   const file = all.find((x) => x.name === name);
   const now = all.filter((x) => x !== file);
   await f.storage.set("page:files", now);
-  for (let i = 0; i < (file?.parts ?? 0); i++) await f.storage.delete(fileKey(name, i));
+  if (file) await dropFile(f, file);
   return now;
 }
 /** As base64. */
@@ -137,7 +145,7 @@ export async function pageState(f: Flawtrail): Promise<PageState> {
   return { page, files, publishedAt: published?.at ?? null, changed: !!page && mark !== published?.mark, oldKey: !!published && published.encryption !== (await f.keys.public(KEYS)).encryption };
 }
 
-/** Takes a page.yaml that somebody has already. The page's server reads it, because it knows YAML and what a page may say. */
+/** Takes a page.yaml that somebody has already. The page's server reads it, because it knows YAML and what a page may say. So it could also change it: what comes back is a draft, for somebody to look through. */
 export async function readYaml(f: Flawtrail, yaml: string): Promise<Page> {
   if (yaml.length > MOST_TEXT) throw new Error("The page is too long.");
   const files = (await publication(f, {})).files;
@@ -146,16 +154,43 @@ export async function readYaml(f: Flawtrail, yaml: string): Promise<Page> {
   await saveDraft(f, said.page);
   return said.page as Page;
 }
-/** Starts again from what is published, also when somebody published it with the command line tool. */
-export async function takePublished(f: Flawtrail): Promise<boolean> {
+/** What Letterbox publishes is JSON, which it can read without anybody's help. */
+function ownPage(text: string): Page | null {
+  try {
+    const page = JSON.parse(text) as unknown;
+    if (!page || typeof page !== "object" || Array.isArray(page)) return null;
+    const { address: _address, ...own } = page as Page;
+    return own;
+  } catch {
+    return null;
+  }
+}
+/**
+ * Starts again from what is published. When somebody published it with the
+ * command line tool, the server has to read it for us, so it is a draft that
+ * they look through and publish from here.
+ */
+export async function takePublished(f: Flawtrail): Promise<"nothing" | "draft" | "published"> {
   const there = await desk.published(f);
-  if (!there) return false;
-  const yaml = there.files.find((x) => x.name === "page.yaml");
-  if (!yaml) return false;
-  for (const x of await besides(f)) await dropBeside(f, x.name);
-  for (const x of there.files) if (x !== yaml && typeOf(x.name)) await saveBeside(f, x.name, await f.bytes.read(x.data, "base64"));
-  const page = await readYaml(f, await f.bytes.read(yaml.data));
+  const yaml = there?.files.find((x) => x.name === "page.yaml");
+  if (!there || !yaml) return "nothing";
+  const last = await lastPublished(f);
+  if (last && there.at < last) throw new Error(`The server has an older page than the one that was published last, from ${there.at.slice(0, 10)}. Nothing was changed here. Publish the page again.`);
+  const text = await f.bytes.read(yaml.data);
+  const own = ownPage(text);
+  // Everything that can fail comes before the files here are replaced.
+  const files: [name: string, data: string, size: number][] = [];
+  for (const x of there.files) if (x !== yaml && typeOf(x.name)) files.push([x.name, await f.bytes.read(x.data, "base64"), x.data.size]);
+  if (own) await saveDraft(f, own);
+  else await readYaml(f, text);
+  const before = await besides(f);
+  const now: Beside[] = [];
+  for (const [name, data, size] of files) now.push(await putFile(f, name, data, size, before.find((x) => x.name === name)));
+  await f.storage.set("page:files", now);
+  for (const x of before) if (!now.some((n) => n.name === x.name)) await dropFile(f, x);
+  if (!own) return "draft";
+  const page = (await loadDraft(f))!;
   await saveLong(f, "page:live", JSON.stringify(page));
-  await f.storage.set("page:published", { at: there.at, mark: markOf(f, page, await besides(f)), encryption: (await f.keys.public(KEYS)).encryption } satisfies Published);
-  return true;
+  await f.storage.set("page:published", { at: there.at, mark: markOf(f, page, now), encryption: (await f.keys.public(KEYS)).encryption } satisfies Published);
+  return "published";
 }

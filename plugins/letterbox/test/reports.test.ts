@@ -34,7 +34,7 @@ describe("reports from the page", () => {
     const astrid = await page.reporter();
     await astrid.report();
     await fetch();
-    expect(await p.call("reply", { box: astrid.box, text: "Thanks! We're looking at it.", next: "2099-01-08" })).toEqual({ sent: true });
+    expect(await p.call("reply", { box: astrid.box, text: "Thanks! We're looking at it.", next: "2099-01-08" })).toEqual({ sent: true, before: false });
     accept("report-1", "f1");
     expect(await astrid.read()).toMatchObject([
       { v: 1, kind: "state", n: 1, seen: 1, step: "read", next: "2099-01-08" },
@@ -49,7 +49,7 @@ describe("reports from the page", () => {
     expect(p.seen.attached).toMatchObject([{ to: "finding", evidence: [{ name: "more.txt" }] }]);
 
     // The status hasn't changed, so only what is new is said.
-    await p.call("reply", { box: astrid.box, step: "confirmed", severity: "critical", why: "Invoices have addresses in them." });
+    await p.call("reply", { box: astrid.box, step: "confirmed", severity: "critical", why: "Invoices have addresses in them.", read: (await read(astrid.box)).last });
     expect((await astrid.read()).slice(2)).toMatchObject([{ kind: "state", n: 3, seen: 2, step: "confirmed", score: { severity: "critical", why: "Invoices have addresses in them." } }]);
     expect((await overview()).rows).toMatchObject([{ word: "Confirmed", ours: { severity: "critical" } }]);
     await expect(p.call("reply", { box: astrid.box, step: "confirmed", severity: "critical" })).rejects.toThrow("There is nothing to send yet.");
@@ -68,12 +68,40 @@ describe("reports from the page", () => {
     await astrid.write("You're welcome.");
     await fetch();
     expect((await overview()).turns).toMatchObject([{ need: "answer" }]);
-    await p.call("handled", { box: astrid.box });
+    await p.call("handled", { box: astrid.box, read: 1 });
+    expect((await overview()).turns).toMatchObject([{ need: "answer" }]);
+    await p.call("handled", { box: astrid.box, read: (await read(astrid.box)).last });
     // What is left is to decide what becomes of it.
     expect((await overview()).turns).toMatchObject([{ need: "decide" }]);
     await p.call("note", { box: astrid.box, text: "Ask the invoice team." });
     expect((await read(astrid.box)).entries.at(-1)).toMatchObject({ side: "note", by: "Ada Berg", text: "Ask the invoice team." });
     expect(JSON.stringify(await astrid.read())).not.toContain("invoice team");
+  });
+
+  it("isn't answered before somebody has read it", async () => {
+    const { p, page, fetch, overview, read } = await set();
+    const astrid = await page.reporter();
+    await astrid.report();
+    await fetch();
+    const { last } = await read(astrid.box);
+    // This comes in while Ada writes.
+    await astrid.write("Stop, it's worse than I thought.");
+    await fetch();
+    await p.call("reply", { box: astrid.box, text: "Thanks!", read: last });
+    expect((await astrid.read()).map((l) => l.seen)).toEqual([1, 1]);
+    expect((await overview()).turns).toMatchObject([{ need: "answer" }]);
+    await p.call("reply", { box: astrid.box, text: "Oh!", read: 99 });
+    expect((await astrid.read()).at(-1)).toMatchObject({ seen: 2 });
+  });
+
+  it("has a number of its own, whatever the server says", async () => {
+    const { page, fetch, overview } = await set();
+    const [astrid, bo] = [await page.reporter(), await page.reporter()];
+    await astrid.report();
+    await bo.report({ title: "Another" });
+    page.boxes.get(bo.box)!.number = "KP-2026-001";
+    await fetch();
+    expect((await overview()).rows.map((r) => r.number).toSorted()).toEqual(["KP-2026-001", `KP-2026-001-${bo.box.slice(0, 4)}`]);
   });
 
   it("is closed with a reason, which also dismisses it in the inbox", async () => {

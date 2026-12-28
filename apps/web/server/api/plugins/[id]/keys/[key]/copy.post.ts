@@ -4,14 +4,14 @@ import { copyKeys } from "../../../../../utils/plugins/keys";
 
 // A copy of the private keys, for a password manager. A POST, because it is written down who took one.
 export default defineEventHandler(async (event) => {
-  const { plugin, name, setting, done } = await requireKeys(event);
+  const { id, name, key, done } = await requireKeys(event);
   let file: string;
   try {
-    file = writeKeyFile(name, await copyKeys(plugin, setting.key));
-  } catch {
-    throw sayError(409, "plugin.keysUnread");
+    file = writeKeyFile(name, await copyKeys(id, key));
+  } catch (e) {
+    throw isError(e) ? e : sayError(409, "plugin.keysUnread");
   }
   await recordActivity(event, { ...done, action: "copied_plugin_keys" });
   setHeader(event, "Cache-Control", "no-store");
-  return { name: `${plugin.id}-${setting.key}.json`, file };
+  return { name: `${id}-${key}.json`, file };
 });

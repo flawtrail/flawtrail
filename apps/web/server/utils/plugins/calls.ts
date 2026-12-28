@@ -5,7 +5,7 @@ import { AWAY_KEPT_DAYS, AWAY_KIND_KEYS, AWAY_MAX, AWAY_NAME_MAX, ENGAGEMENT_TYP
 import { ImportError, issueFingerprint, issuesToImport } from "@flawtrail/core/imports";
 import { SOURCE, text as textIn } from "@flawtrail/i18n";
 import { OutboundError, queuePluginSchedules, requestOutbound, type Engagement, type Finding, type Prisma } from "@flawtrail/db";
-import { formatKeys, formatProblem, hostAllowed, isPluginMethod, isSecret, evidenceInput, heldBytes, inboxInput, MAX_FORMATS, missingPermissions, readFormat, refusedAt, REPORT_VALUE_MAX, REQUEST_STATES, secretHosts, triageInput, type AwayRecord, type EngagementDetail, type EngagementSummary, type EvidenceItem, type FindingDetail, type FindingSummary, type InboxReport, type PersonRecord, type PluginMethod, type SystemRecord, type TeamMember, type ToolInput, type ToolLevel, type ToolRequest } from "@flawtrail/plugin-kit";
+import { formatKeys, formatProblem, hostAllowed, isPluginMethod, isSecret, evidenceInput, heldBytes, inboxInput, MAX_FORMATS, missingPermissions, readFormat, refusedAt, refusedInKind, REPORT_VALUE_MAX, REQUEST_STATES, secretHosts, triageInput, type AwayRecord, type EngagementDetail, type EngagementSummary, type EvidenceItem, type FindingDetail, type FindingSummary, type InboxReport, type PersonRecord, type PluginMethod, type PluginRunKind, type SystemRecord, type TeamMember, type ToolInput, type ToolLevel, type ToolRequest } from "@flawtrail/plugin-kit";
 import { BYTES_CALLS, CallError, MAX_BYTES, MAX_FETCHED_BYTES, type RunBytes } from "@flawtrail/plugin-kit/bytes";
 import { KEYS_CALLS } from "@flawtrail/plugin-kit/keys";
 import { z } from "zod";
@@ -37,6 +37,9 @@ export interface CallScope {
   event: H3Event | null;
   /** An agent uses one of the plugin's tools: how far that goes. */
   level?: ToolLevel;
+  kind: PluginRunKind;
+  /** The run is over: nobody waits for what is still under way. */
+  over: AbortSignal;
   fetches: number;
   /** What it holds that isn't text: files, encrypted messages. */
   bytes: RunBytes;
@@ -300,10 +303,10 @@ async function httpFetch(s: CallScope, [target, o]: z.infer<typeof fetchInput>) 
   const sent = o.body && typeof o.body !== "string" ? s.bytes.get(o.body) : (o.body ?? null);
   // Files take longer. Text doesn't, and somebody may be waiting for it.
   const longest = asBytes || sent instanceof Uint8Array ? 100 : 30;
-  const r = await requestOutbound(url.href, { method: o.method, headers, body: o.method === "GET" ? null : sent, timeoutMs: Math.min(o.timeout ?? longest / 2, longest) * 1000, maxBytes: asBytes ? MAX_FETCHED_BYTES : MAX_RESPONSE, allowed: process.env.PLUGIN_ALLOWED_HOSTS ?? "", setting: "PLUGIN_ALLOWED_HOSTS" });
+  const r = await requestOutbound(url.href, { method: o.method, headers, body: o.method === "GET" ? null : sent, timeoutMs: Math.min(o.timeout ?? longest / 2, longest) * 1000, maxBytes: asBytes ? MAX_FETCHED_BYTES : MAX_RESPONSE, signal: s.over, allowed: process.env.PLUGIN_ALLOWED_HOSTS ?? "", setting: "PLUGIN_ALLOWED_HOSTS" });
   // An echo service would otherwise hand the plugin what it isn't given.
   const hide = (text: string) => used.reduce((t, secret) => (secret.length > 3 ? t.replaceAll(secret, "[secret]") : t), text);
-  return { status: r.status, headers: Object.fromEntries(Object.entries(r.headers).filter(([k]) => k !== "set-cookie").map(([k, v]) => [k, hide(v)])), text: asBytes ? "" : hide(r.body.toString("utf8")), ...(asBytes && { bytes: s.bytes.hold(blackOut(r.body, used)) }) };
+  return { status: r.status, headers: Object.fromEntries(Object.entries(r.headers).filter(([k]) => k !== "set-cookie").map(([k, v]) => [k, hide(v)])), text: asBytes ? "" : hide(r.body.toString("utf8")), ...(asBytes && { bytes: await s.bytes.hold(blackOut(r.body, used)) }) };
 }
 
 // ── The calls ──
@@ -584,16 +587,15 @@ const CALLS: Record<PluginMethod, { input: z.ZodType; work: (s: CallScope, args:
   }),
   "inbox.add": call(z.tuple([inboxInput]), async (s, [reports]) => {
     if (s.person && !mayReport(s.person)) throw new Refusal("forbidden", "Your role doesn't allow reporting findings.");
-    const { added, known, room, refused } = await reportFromPlugin(s.plugin, reports, s.bytes);
+    const { room, ...done } = await reportFromPlugin(s.plugin, reports, s.bytes, (r) => record(s, { action: "reported_finding", entityType: "inbox", entityId: r.id, metadata: { title: r.title, severity: r.severity } }));
     if (!room) throw new Refusal("limit", `${INBOX_WAITING_MAX} of the plugin's reports are already waiting in the inbox. Triage some of them first.`);
-    for (const r of added) await record(s, { action: "reported_finding", entityType: "inbox", entityId: r.id, metadata: { title: r.title, severity: r.severity } });
-    return { added: added.length, known, refused };
+    return done;
   }),
   "inbox.attach": call(z.tuple([whichReport, evidenceInput]), async (s, [which, evidence]) => {
     if (s.person && !mayReport(s.person)) throw new Refusal("forbidden", "Your role doesn't allow reporting findings.");
     const r = await attachFromPlugin(s.plugin, which, evidence, s.bytes, async (findingId) => {
-      const finding = await prisma.finding.findUnique({ where: { id: findingId }, include: { engagement: { select: { status: true, lock: true } } } });
-      if (!finding || finding.releasedAt || finding.engagement.lock || CLOSED.has(finding.engagement.status)) return false;
+      const finding = await prisma.finding.findUnique({ where: { id: findingId }, include: { engagement: { select: { status: true, lock: true, pluginsExcluded: true } } } });
+      if (!finding || finding.releasedAt || finding.engagement.pluginsExcluded || finding.engagement.lock || CLOSED.has(finding.engagement.status)) return false;
       if (s.person) await writable(s, finding.engagementId);
       return true;
     });
@@ -794,14 +796,20 @@ export async function answerCall(s: CallScope, method: string, args: string): Pr
     if (!isPluginMethod(method)) throw new Refusal("invalid", `Flawtrail has no ${method.slice(0, 40)}.`);
     const missing = missingPermissions(method, s.plugin.package.manifest.permissions);
     if (missing.length) throw new Refusal("forbidden", `The plugin doesn't have the permission ${missing.join(" and ")}.`);
-    const given: unknown = JSON.parse(args);
-    const refused = refusedAt(s.level, method, given, s.plugin.package.manifest.report.map((r) => r.key));
+    const given = readArgs(method, args);
+    const refused = refusedInKind(s.kind, method) ?? refusedAt(s.level, method, given, s.plugin.package.manifest.report.map((r) => r.key));
     if (refused) throw new Refusal("forbidden", refused);
     const { input, work } = CALLS[method];
     return JSON.stringify({ value: (await work(s, input.parse(given) as never)) ?? null });
   } catch (e) {
     return JSON.stringify({ error: explain(e, `${s.plugin.id} ${method}`) });
   }
+}
+
+/** The database takes no NUL and no half characters, and a stranger's text can have them. In bytes and signatures they count. */
+function readArgs(method: string, args: string): unknown {
+  if (/^(bytes|keys|http|secrets)\./.test(method) || !/\\u(0000|d[89a-f])/i.test(args)) return JSON.parse(args);
+  return JSON.parse(args, (_, v: unknown) => (typeof v === "string" ? v.replaceAll("\0", "").toWellFormed() : v));
 }
 
 function explain(e: unknown, what: string): { message: string; code: string } {

@@ -1,8 +1,10 @@
 import { createPrivateKey, createPublicKey, randomBytes, sign, verify, type KeyObject } from "node:crypto";
+import { ReadableStream as Pieces } from "node:stream/web";
+import { promisify } from "node:util";
 import { bech32 } from "@scure/base";
 import { Decrypter, Encrypter, generateHybridIdentity, identityToRecipient } from "age-encryption";
 import { z } from "zod";
-import { CallError, contentInput, heldBytes, type RunBytes, type SharedCalls } from "./bytes.ts";
+import { CallError, contentInput, heldBytes, inPieces, type RunBytes, type SharedCalls } from "./bytes.ts";
 
 // The keys of a setting of type "keys". Flawtrail makes them, keeps them and
 // uses them for the plugin, which can encrypt, decrypt and sign with them and
@@ -12,8 +14,10 @@ import { CallError, contentInput, heldBytes, type RunBytes, type SharedCalls } f
 
 const SIGNER = "flawtrail";
 const SECRET = "flawtrail-secret-";
-/** How many older keys for encryption are kept. */
-const OLDER = 20;
+/** How many keys for encryption can be kept, the one in use among them. */
+export const MAX_IDENTITIES = 50;
+/** For how many keys at once something may be encrypted. Each has to be tried, and a stranger's file could name a thousand. */
+const MAX_RECIPIENTS = 8;
 
 export interface KeyRing {
   /** Signs: FLAWTRAIL-SECRET-1…. It stays when the other one is replaced, because it is what others know the plugin by. */
@@ -53,7 +57,8 @@ export async function makeKeys(): Promise<KeyRing> {
 }
 /** A new key for encryption. What was encrypted for the ones before can still be decrypted. */
 export async function replaceKeys(ring: KeyRing): Promise<KeyRing> {
-  return { ...ring, identities: [{ identity: await generateHybridIdentity(), made: today() }, ...ring.identities].slice(0, OLDER + 1) };
+  if (ring.identities.length >= MAX_IDENTITIES) throw new CallError("limit", `There are already ${MAX_IDENTITIES} encryption keys, and a new one would push out the oldest.`);
+  return { ...ring, identities: [{ identity: await generateHybridIdentity(), made: today() }, ...ring.identities] };
 }
 export async function publicKeys(ring: KeyRing): Promise<PublicKeys> {
   const { identity, made } = ring.identities[0]!;
@@ -67,7 +72,7 @@ export function writeKeyFile(name: string, { secret, identities: [now, ...older]
 }
 const identity = z.string().trim().regex(/^AGE-SECRET-KEY-PQ-1[A-Z0-9]{20,2000}$/);
 const day = z.iso.date();
-const keyFile = z.object({ identity, secret: z.string().trim(), made: day.optional().catch(undefined), older: z.array(z.object({ identity, made: day })).max(OLDER).default([]) });
+const keyFile = z.object({ identity, secret: z.string().trim(), made: day.optional().catch(undefined), older: z.array(z.object({ identity, made: day })).max(MAX_IDENTITIES - 1).default([]) });
 /** Reads such a copy, or the keys of a tool that writes the same words. */
 export async function readKeyFile(text: string): Promise<KeyRing> {
   let json: unknown;
@@ -88,16 +93,35 @@ export async function readKeyFile(text: string): Promise<KeyRing> {
   return ring;
 }
 
+/** The first lines of such a file name each key it is for. They end with a line of their own. */
+function recipientsIn(data: Uint8Array): number {
+  const top = Buffer.from(data.buffer, data.byteOffset, Math.min(data.length, 64 * 1024));
+  const end = top.indexOf("\n--- ");
+  return end < 0 ? Infinity : top.toString("latin1", 0, end).split("\n-> ").length - 1;
+}
+/** Encrypts or decrypts in pieces, so that a large file doesn't keep everybody waiting. */
+async function through(work: (from: ReadableStream<Uint8Array>) => Promise<ReadableStream<Uint8Array>>, data: Uint8Array): Promise<Buffer> {
+  const done: Uint8Array[] = [];
+  // The same streams as the browser's, only with a type of Node's own.
+  const out = await work(Pieces.from(inPieces(data, 1024 * 1024)) as unknown as ReadableStream<Uint8Array>);
+  for await (const piece of out as unknown as Pieces<Uint8Array>) done.push(piece);
+  return Buffer.concat(done);
+}
+
 /** Tries each key, so it also says which one it was for. */
 async function decrypt(ring: KeyRing, data: Uint8Array): Promise<{ content: Uint8Array; recipient: string }> {
-  for (const { identity } of ring.identities) {
-    const d = new Decrypter();
-    d.addIdentity(identity);
-    const content = await d.decrypt(data).catch(() => null);
-    if (content) return { content, recipient: await identityToRecipient(identity) };
-  }
+  if (recipientsIn(data) <= MAX_RECIPIENTS)
+    for (const { identity } of ring.identities) {
+      const d = new Decrypter();
+      d.addIdentity(identity);
+      const content = await through((from) => d.decrypt(from), data).catch(() => null);
+      if (content) return { content, recipient: await identityToRecipient(identity) };
+    }
   throw new CallError("invalid", "These keys can't decrypt that, or it was changed.");
 }
+// With a callback Node does this beside everything else.
+const signBeside = promisify<null, Uint8Array, KeyObject, Buffer>(sign);
+const verifyBeside = promisify<null, Uint8Array, KeyObject, Uint8Array, boolean>(verify);
 
 export interface KeysScope {
   bytes: RunBytes;
@@ -109,7 +133,7 @@ const setting = z.string().max(40);
 
 export const KEYS_CALLS = {
   "keys.public": call(z.tuple([setting]), async (s, [name]) => publicKeys(await s.keys(name))),
-  "keys.sign": call(z.tuple([setting, contentInput]), async (s, [name, content]) => sign(null, s.bytes.get(content), signingKey((await s.keys(name)).secret)).toString("hex")),
+  "keys.sign": call(z.tuple([setting, contentInput]), async (s, [name, content]) => (await signBeside(null, s.bytes.get(content), signingKey((await s.keys(name)).secret))).toString("hex")),
   "keys.verify": call(z.tuple([z.string().max(200), contentInput, z.string().max(200)]), (s, [signer, content, signature]) => {
     if (!/^[0-9a-f]{128}$/i.test(signature)) return false;
     let key;
@@ -118,7 +142,7 @@ export const KEYS_CALLS = {
     } catch {
       return false;
     }
-    return verify(null, s.bytes.get(content), key, Buffer.from(signature, "hex"));
+    return verifyBeside(null, s.bytes.get(content), key, Buffer.from(signature, "hex"));
   }),
   "keys.encrypt": call(z.tuple([z.string().max(4_000), contentInput]), async (s, [recipient, content]) => {
     const e = new Encrypter();
@@ -127,10 +151,14 @@ export const KEYS_CALLS = {
     } catch {
       throw new CallError("invalid", "That isn't a public key of age.");
     }
-    return s.bytes.hold(await e.encrypt(s.bytes.get(content)));
+    const data = s.bytes.get(content);
+    s.bytes.assertRoom(data.length);
+    return s.bytes.hold(await through((from) => e.encrypt(from), data));
   }),
   "keys.decrypt": call(z.tuple([setting, heldBytes]), async (s, [name, data]) => {
-    const { content, recipient } = await decrypt(await s.keys(name), s.bytes.get(data));
-    return { content: s.bytes.hold(content), recipient };
+    const sealed = s.bytes.get(data);
+    s.bytes.assertRoom(sealed.length);
+    const { content, recipient } = await decrypt(await s.keys(name), sealed);
+    return { content: await s.bytes.hold(content), recipient };
   }),
 } satisfies SharedCalls<KeysScope>;

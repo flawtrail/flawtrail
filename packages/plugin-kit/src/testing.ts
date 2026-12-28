@@ -10,7 +10,7 @@ import { isPluginMethod, missingPermissions } from "./permissions.ts";
 import { actionResult, evidenceInput, inboxInput, PLUGIN_RESULTS, type PluginEvidence, type PluginIssue, type PluginReport, type PluginRunKind } from "./results.ts";
 import { RUN_LIMITS, Sandbox } from "./sandbox/index.ts";
 import { hostAllowed, isSecret, keySettings, readSettings, secretHosts, type SettingValues } from "./settings.ts";
-import { refusedAt, toolInputSchema, toolPlace, type ToolInput, type ToolLevel } from "./tools.ts";
+import { refusedAt, refusedInKind, toolInputSchema, toolPlace, type ToolInput, type ToolLevel } from "./tools.ts";
 
 // Tests a plugin the way Flawtrail runs it: built, in the real sandbox, with the
 // permissions and hosts from its manifest enforced. Only Flawtrail's data and
@@ -197,7 +197,7 @@ export async function testPlugin(folder: string, options: TestOptions = {}) {
     const answer = r.body instanceof Uint8Array ? r.body : Buffer.from(typeof r.body === "string" ? r.body : r.body === undefined ? "" : JSON.stringify(r.body));
     if (o.as !== "bytes") return { status: r.status ?? 200, headers: r.headers ?? {}, text: Buffer.from(answer).toString("utf8") };
     if (answer.length > MAX_FETCHED_BYTES) throw refuse("The answer is larger than 64 MB.", "network");
-    return { status: r.status ?? 200, headers: r.headers ?? {}, text: "", bytes: held.hold(answer) };
+    return { status: r.status ?? 200, headers: r.headers ?? {}, text: "", bytes: await held.hold(answer) };
   }
 
   /** Like Flawtrail: a file that is too large is said no to, and the rest goes on. */
@@ -363,13 +363,13 @@ export async function testPlugin(folder: string, options: TestOptions = {}) {
   });
 
   const shared: SharedCalls<KeysScope> = { ...KEYS_CALLS, ...Object.fromEntries(Object.entries(BYTES_CALLS).map(([name, { input, work }]) => [name, { input, work: (s: KeysScope, args: never) => work(s.bytes, args) }])) };
-  async function answer(person: TestOptions["person"], imported: ReadonlyMap<string, string>, held: RunBytes, level: ToolLevel | undefined, method: string, args: string): Promise<string> {
+  async function answer(kind: PluginRunKind, person: TestOptions["person"], imported: ReadonlyMap<string, string>, held: RunBytes, level: ToolLevel | undefined, method: string, args: string): Promise<string> {
     try {
       if (method !== "sleep") {
         if (!isPluginMethod(method)) throw refuse(`There is no ${method}.`, "invalid");
         const missing = missingPermissions(method, manifest.permissions);
         if (missing.length) throw refuse(`This needs the permission ${missing.join(" and ")} in plugin.json.`, "forbidden");
-        const refused = refusedAt(level, method, JSON.parse(args), forReports);
+        const refused = refusedInKind(kind, method) ?? refusedAt(level, method, JSON.parse(args), forReports);
         if (refused) throw refuse(refused, "forbidden");
         const same = shared[method];
         if (same) return JSON.stringify({ value: (await same.work({ bytes: held, keys: ringOf }, same.input.parse(JSON.parse(args)) as never)) ?? null });
@@ -387,7 +387,7 @@ export async function testPlugin(folder: string, options: TestOptions = {}) {
     const held = new RunBytes();
     const outcome = await sandbox.run(
       { code: pkg.server, kind, name, input: JSON.stringify(input), limits: RUN_LIMITS[kind]!, context: { plugin: { id: manifest.id, version: manifest.version }, settings, person, organisation: "Nordlys", origin: "https://flawtrail.test" } },
-      { answer: (method, args) => answer(person, imported, held, level, method, args), log: (level, message) => seen.logs.push(`${level}: ${message}`) },
+      { answer: (method, args) => answer(kind, person, imported, held, level, method, args), log: (level, message) => seen.logs.push(`${level}: ${message}`) },
     );
     if (!outcome.ok) throw new Error(outcome.stack ? `${outcome.message}\n${outcome.stack}` : outcome.message);
     return PLUGIN_RESULTS[kind].parse(JSON.parse(outcome.result));
