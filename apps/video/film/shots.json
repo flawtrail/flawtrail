@@ -33,7 +33,7 @@
     ]
   },
   "report": {
-    "seconds": 2.9,
+    "seconds": 2.867,
     "marks": {},
     "clicks": [
       1.367
@@ -41,14 +41,14 @@
     "typed": []
   },
   "store": {
-    "seconds": 5.6,
+    "seconds": 5.633,
     "marks": {
-      "read": 2,
-      "installed": 3.8
+      "read": 2.033,
+      "installed": 3.833
     },
     "clicks": [
-      1.867,
-      3.667
+      1.9,
+      3.7
     ],
     "typed": []
   },
@@ -98,6 +98,30 @@
       {
         "from": 3.6,
         "to": 5.242,
+        "who": "me"
+      }
+    ]
+  },
+  "vdp": {
+    "seconds": 10.467,
+    "marks": {
+      "form": 1.4,
+      "written": 3.933,
+      "sent": 7.067,
+      "answered": 8.667
+    },
+    "clicks": [
+      1.267,
+      1.9,
+      5.167,
+      5.8,
+      6.867,
+      8.533
+    ],
+    "typed": [
+      {
+        "from": 2.033,
+        "to": 3.984,
         "who": "me"
       }
     ]

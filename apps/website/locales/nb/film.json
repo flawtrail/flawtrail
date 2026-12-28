@@ -40,6 +40,10 @@
       "title": "Rettingen holder",
       "text": "Forespørselen som gikk gjennom, blir avvist nå."
     },
+    "vdp": {
+      "title": "Andre kan rapportere også",
+      "text": "Med Flawtrail VDP har en bedrift en side for folk utenfra som finner en sårbarhet. Noen skriver en rapport der uten konto og setter alvorlighetsgraden til høy. Den blir kryptert før den blir sendt, og bare bedriften kan lese den. Svaret kommer på en privat side."
+    },
     "themes": {
       "title": "I deres eget design",
       "text": "Én rapport i alle de elleve temaene, delt ut som kort, raskere og raskere, til de står side om side. Slutt på report_final_FINAL.docx: det blir strøket over. Så navnet, og adressen til demoen."

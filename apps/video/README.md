@@ -1,13 +1,14 @@
 # The product film
 
-One finding in 37 seconds: an agent finds it, a human verifies it, the team reports it, a
+One finding in 41 seconds: an agent finds it, a human verifies it, the team reports it, a
 plugin makes a ticket of it when an agent asks and a person says yes, the owner fixes it and
 a tester confirms it. Before that comes a night with a report in Word, as most people know
-it, and after it one report in all the themes that come with Flawtrail. The rest is filmed in
-the app itself, with the example data anybody gets, so what it shows is what there is. Nobody
-speaks: the words are on the screen, and there is music under it. Here are also the picture
-people see when they share a link, and those for the networks in
-[`brand/social`](../../brand/README.md).
+it. After it, somebody outside the company reports a vulnerability on the company's
+[VDP page](https://github.com/flawtrail/vdp), and one report is seen in all the themes that
+come with Flawtrail. The rest is filmed in the app and on the page themselves, with the
+example data anybody gets, so what it shows is what there is. Nobody speaks: the words are on
+the screen, and there is music under it. Here are also the picture people see when they share
+a link, and those for the networks in [`brand/social`](../../brand/README.md).
 
 ```sh
 pnpm --filter @flawtrail/video record http://localhost:3000            # film the app, all shots
@@ -24,18 +25,24 @@ pnpm --filter @flawtrail/video sound                                   # only pu
 
 The shots change what is in Flawtrail, and each goes on where the one before ended: the
 finding that is accepted in the first is delivered in the third, gets its ticket in the fifth
-and is fixed in the last. So take an installation of its own with fresh example data
+and is fixed in the seventh. So take an installation of its own with fresh example data
 ([docs/DEMO.md](../../docs/DEMO.md)), and film all of them in one go. The plugin for Jira
 needs a Jira to talk to: `record/jira.ts` stands in for one while the app is filmed, so start
 Flawtrail with `PLUGIN_ALLOWED_HOSTS=localhost:3166` (or the address you give in `STAND_IN`). It has to run on this computer, with `SEED_ADMIN_EMAIL` and
 `SEED_ADMIN_PASSWORD` in `.env`. That takes two minutes, and Google Chrome. One shot alone
 can be taken again as long as nothing after it was filmed.
 
+The last shot, `vdp`, needs the VDP page and nothing else. Get
+[flawtrail/vdp](https://github.com/flawtrail/vdp) into the folder `flawtrail-vdp` beside this
+repository and start its example there with `pnpm dev nordlys`. The company's reply is sent
+with the program that comes with the page. If yours is somewhere else, put the folder with
+the reports, which `pnpm dev` prints, in `VDP_DESK`.
+
 A shot in `record/story.ts` says what somebody does, and `record/recorder.ts` does it with a
 mouse and a keyboard and takes thirty pictures a second. The page's clock only moves from one
 picture to the next, so it doesn't matter how fast the computer is. The hand isn't quite
-steady and people make a slip now and then, always the same ones. Nothing in the app is
-drawn afterwards, except for the pointer, which isn't on the pictures.
+steady and people make a slip now and then, always the same ones. Nothing in the app or on
+the VDP page is drawn afterwards, except for the pointer, which isn't on the pictures.
 
 The pictures end up in `takes/`, which is not in the repository. `film/shots.json` is: it says
 how long each shot is and when somebody clicked and typed.
@@ -56,6 +63,7 @@ forth. A new theme has to find its place in that order (`THEMES` in `film/time.t
 |---|---|
 | `record/story.ts` | The shots: who does what |
 | `record/jira.ts` | As much of a Jira as one ticket needs |
+| `record/vdp.ts` | Opens the VDP page, and replies as the company |
 | `film/time.ts` | What is seen on which beat, and the words. The website reads it too. |
 | `film/Film.vue` | Plays the shots, with the camera, the pointer and the cards |
 | `film/Request.vue` | What the agent tried. This, the pile of files and `Call.vue` are the only things that aren't from the app |

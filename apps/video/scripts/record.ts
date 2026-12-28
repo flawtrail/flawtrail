@@ -3,7 +3,7 @@
 // Needs Flawtrail running there with fresh example data (docs/DEMO.md), because the shots
 // change it: take a database of its own. A stand-in for Jira answers on localhost:3166, or
 // STAND_IN, which has to be in its PLUGIN_ALLOWED_HOSTS. Signs in as the example's people
-// with the SEED_ADMIN_PASSWORD in .env.
+// with the SEED_ADMIN_PASSWORD in .env. The shot "vdp" needs the VDP page (README.md).
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";

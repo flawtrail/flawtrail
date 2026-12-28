@@ -14,7 +14,7 @@ const lands = (at: number, by = 0.12) => ({ transform: `scale(${1 + by * Math.ma
     <p class="flex items-center gap-[24px] text-[56px] leading-none font-semibold tracking-[-0.02em] text-[#c9c3ff]"><img :src="icon" class="size-[76px]" />An AI agent, with the plugin for Jira</p>
     <div class="mt-[52px] origin-left font-mono font-semibold tracking-[-0.04em]" :style="lands(0)">
       <p class="text-[156px] leading-none">jira_create_ticket</p>
-      <p class="mt-[36px] text-[60px] leading-none text-[#a5a7cc]">finding: cmy647vxm000ksgulr6dspaec</p>
+      <p class="mt-[36px] text-[60px] leading-none text-[#a5a7cc]">finding: cmy6z7xa9000fe8ulvgnivx1s</p>
     </div>
     <div v-if="beat >= 1.25" class="absolute right-0 bottom-0 left-0 origin-left px-[96px] pb-[230px]" :style="lands(1.25)">
       <p class="film-big text-[124px] text-[#f3b341]">Nothing has been done yet.</p>

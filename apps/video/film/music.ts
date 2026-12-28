@@ -137,10 +137,10 @@ function powerDown(at: number, lasts: number) {
   });
 }
 
-/* The notes. Four bars that go round: F minor, D flat, A flat, E flat. They begin again with the report, after half a bar of drums. */
+/* The notes. Four bars that go round: F minor, D flat, A flat, E flat. They begin again with the report, after half a bar of drums, and go a bar back for the page where others report. */
 
 const CHORDS = [[41, 56, 60, 65, 68], [37, 56, 61, 65, 68], [44, 56, 60, 63, 68], [39, 55, 58, 63, 67]];
-const chordAt = (beat: number) => CHORDS[Math.floor((beat - from(beat < from("report") ? "agent" : "report")) / 4) % 4]!;
+const chordAt = (beat: number) => CHORDS[Math.floor((beat - (beat < from("report") ? from("agent") : beat < from("vdp") ? from("report") : from("vdp") - 4)) / 4) % 4]!;
 
 function bass(at: number, note: number, lasts: number, bright: number, gain = 1) {
   const [one, two, f] = [saw(hz(note)), saw(hz(note) * 1.006), filter()];
@@ -195,6 +195,17 @@ function saved(at: number, note: number, gain = 1) {
   const [a, f] = [saw(hz(note)), filter()];
   put(synths, at, 0.5, 0.38 * gain, (t) => f(a(), 300 + 3600 * Math.exp(-t * 26), 1.4).low * Math.exp(-t * 11) * Math.min(1, t * 900));
 }
+/** A text turns into one that nobody can read, and is locked: notes in no order that settle on one, and a bolt. */
+function sealed(at: number, notes: number[]) {
+  for (let n = 0; n < 8; n++) {
+    const f = hz(notes[Math.floor(Math.abs(noise()) * notes.length)]! + (n < 7 ? 24 : 12));
+    put(synths, at + n / 16, 0.3, 0.2, (t) => (Math.sin(2 * Math.PI * f * t) + 0.3 * Math.sin(4 * Math.PI * f * t)) * Math.exp(-t * 34) * Math.min(1, t * 1200), n % 2 ? 0.55 : -0.55);
+  }
+  for (const [after, note] of [[0.5, 53], [0.625, 41]] as const) {
+    click(at + after, 1.2);
+    put(drums, at + after, 0.3, 0.5, (t) => Math.sin(2 * Math.PI * hz(note) * t) * Math.exp(-t * 32));
+  }
+}
 /** Paper that goes off the table. */
 function whoosh(at: number, lasts: number, gain = 1) {
   const f = filter();
@@ -229,7 +240,7 @@ function roll(from: number, to: number) {
 
 function play() {
   const [agent, triage, report, plugins, tool, owner] = [from("agent"), from("triage"), from("report"), from("plugins"), from("tool"), from("owner")];
-  const [retest, fixed, themes, nomore, ending] = [from("retest"), from("fixed"), from("themes"), from("nomore"), from("ending")];
+  const [retest, fixed, vdp, themes, nomore, ending] = [from("retest"), from("fixed"), from("vdp"), from("themes"), from("nomore"), from("ending")];
 
   // One file, and one more, and one more: up the scale, and faster. Then off the table.
   PILE.forEach(([at], i) => saved(at, [65, 68, 70, 72, 75, 77, 80, 82][i]!, 0.8 + i * 0.05));
@@ -305,8 +316,23 @@ function play() {
   impact(fixed, 1.1);
   crash(fixed, 1.2);
   chord(fixed, [44, 56, 60, 63, 68, 72], 2, 6500, 1.3, 2.4, 0.7);
-  groove(fixed, themes, { bright: 1.2, claps: true, stabs: 1.15, arp: 0.8 });
-  roll(themes - 1, themes);
+  groove(fixed, vdp, { bright: 1.2, claps: true, stabs: 1.15, arp: 0.8 });
+  roll(vdp - 1, vdp);
+
+  // Somebody else, somewhere else: only a beat and a low bass, while they write. It is locked and sent, and the answer is two notes.
+  const send = vdp + 5;
+  impact(vdp, 0.6);
+  crash(vdp, 0.5);
+  groove(vdp, send, { bright: 0.35, low: 0.8, claps: true });
+  every(vdp, send, 1.5, (at) => pluck(at, chordAt(at)[4]!, 0.8, 2200));
+  every(vdp + 2.25, vdp + 3.375, 0.125, (at, n) => click(at, [0.4, 0.25, 0.32][n % 3]));
+  sealed(send, chordAt(send).slice(1));
+  whoosh(send + 0.6, 0.6, 0.9);
+  every(send, themes, 0.5, (at) => hat(at, 0.55));
+  every(send + 1, themes, 1, (at) => kick(at, 0.7));
+  [75, 80].forEach((note, i) => pluck(vdp + 6.5 + i * 0.25, note, 1.4, 4000));
+  roll(themes - 1.5, themes);
+  riser(themes - 3, themes);
 
   // Every report is dealt with a note, up the scale and closer together, until all of them are there.
   impact(themes, 0.8);

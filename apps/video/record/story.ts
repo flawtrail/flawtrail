@@ -2,6 +2,7 @@ import type { APIRequestContext, Browser, Locator, Page } from "playwright-core"
 import { SHARP, VIEW, type Recorded } from "../film/shot.ts";
 import { STAND_IN, TICKET } from "./jira.ts";
 import { Recorder } from "./recorder.ts";
+import { answer, visit } from "./vdp.ts";
 
 // One finding, from the agent that comes across it to the tester who tries it again, in
 // the app itself with the example data it comes with. What a person does here is done with
@@ -112,7 +113,7 @@ type Shot = (w: World) => Promise<Recorded>;
 const triage: Shot = async (w) => {
   await submit(w);
   const page = await open(w.aisha, `/engagements/${w.engagement}/triage`, (p) => p.getByRole("heading", { name: TITLE }));
-  const preview = page.getByRole("region", { name: "Selected result" });
+  const preview = page.getByRole("region", { name: "Selected finding" });
   const r = await Recorder.start(page, w.stage.folder, "triage", { x: 1010, y: 470 });
   await r.wait(1.3);
   await r.scroll(450, 0.7);
@@ -273,4 +274,34 @@ const retest: Shot = async (w) => {
   return await r.end();
 };
 
-export const SHOTS: Record<string, Shot> = { triage, write, report, store, ticket, owner, retest };
+/** Somebody outside the company reports another one, on the page the company has for that, and hears back. */
+const vdp: Shot = async (w) => {
+  const page = await visit(w.stage.browser);
+  const r = await Recorder.start(page, w.stage.folder, "vdp", { x: 420, y: 560 });
+  await r.wait(0.5);
+  await r.click(page.getByRole("link", { name: "Report a vulnerability" }));
+  const title = page.getByLabel("Title", { exact: true });
+  await r.until(title);
+  r.mark("form");
+  // Nobody needs to see how the rest is written.
+  await page.getByLabel("Description", { exact: true }).fill("Sign in and open an invoice.\nChange the number at the end of the address by one.");
+  await r.click(title, { spot: [0.3, 0.5] });
+  await r.type("Anyone can read other customers\u2019 invoices", 20);
+  r.mark("written");
+  await r.scroll(690, 0.7);
+  await r.click(page.getByText("Choose a level", { exact: true }));
+  await r.click(page.getByText("High", { exact: true }));
+  await r.wait(0.1);
+  await r.click(page.getByRole("button", { name: "Encrypt and send" }));
+  await r.until(page.getByRole("heading", { name: "Report sent" }));
+  r.mark("sent");
+  await r.wait(1);
+  answer((await page.locator("#sent .lead b, #sent .lead strong").first().textContent())!, "Thank you. We see it too, and we\u2019re fixing it now.", "--from", "Maria", "--status", "confirmed", "--severity", "high");
+  await r.click(page.getByRole("link", { name: "Go to your report" }));
+  await r.until(page.getByText("Thank you. We see it too"));
+  r.mark("answered");
+  await r.wait(1.8);
+  return await r.end();
+};
+
+export const SHOTS: Record<string, Shot> = { triage, write, report, store, ticket, owner, retest, vdp };

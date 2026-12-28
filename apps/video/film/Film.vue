@@ -89,12 +89,12 @@ const ICONS = Object.values(icons).map((src, i, all) => {
 
 const files = import.meta.glob<string>("../../website/public/pictures/paper-*-cover.webp", { eager: true, query: "?url", import: "default" });
 const PAGES = THEMES.map((name) => ({ name: name[0]!.toUpperCase() + name.slice(1), src: files[`../../website/public/pictures/paper-${name}-cover.webp`]! }));
-/** Dealt like cards, each a little further to the right than the last, so that something of all of them is seen. What is on the table stays in the middle. */
+/** Dealt like cards, each a little further to the right than the last, so that something of all of them is seen. It comes from on top of the last one: from the edge of the picture, they would flash there. What is on the table stays in the middle. */
 const table = computed(() => {
   const there = DEALT.map((b, i) => dash(part(b, Math.min(0.4, ((DEALT[i + 1] ?? WALL) - b) * 0.95))));
   const left = (WIDTH - 538 - 126 * (there.reduce((n, x) => n + x, 0) - 1)) / 2;
   const top = DEALT.findLastIndex((b) => b <= beat.value);
-  return PAGES.slice(0, top + 1).map((p, i) => ({ ...p, x: mix(WIDTH + 40, left + 126 * i, there[i]!), top: i === top }));
+  return PAGES.slice(0, top + 1).map((p, i) => ({ ...p, x: left + 126 * (i - 1 + there[i]!), top: i === top }));
 });
 
 const canvas = ref<HTMLCanvasElement | null>(null);

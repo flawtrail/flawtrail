@@ -82,8 +82,10 @@ export class Recorder {
     }));
     this.others = this.others.filter((o) => o.keys.length);
     await this.page.clock.runFor(this.shot.frames.length % 3 ? 33 : 34);
+    // Counted from the top of the page, which may have been scrolled away.
+    const { cssVisualViewport: seen } = await this.cdp.send("Page.getLayoutMetrics");
     // Asked for its own size, Chrome gives one no sharper than the window, whatever its deviceScaleFactor.
-    const { data } = await this.cdp.send("Page.captureScreenshot", { format: "jpeg", quality: 93, optimizeForSpeed: true, clip: { x: 0, y: 0, ...VIEW, scale: SHARP } });
+    const { data } = await this.cdp.send("Page.captureScreenshot", { format: "jpeg", quality: 93, optimizeForSpeed: true, clip: { x: seen.pageX, y: seen.pageY, ...VIEW, scale: SHARP } });
     const hash = createHash("sha1").update(data).digest("base64");
     if (!this.pictures.has(hash)) {
       this.pictures.set(hash, this.pictures.size);

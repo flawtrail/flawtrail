@@ -40,6 +40,10 @@
       "title": "The fix holds",
       "text": "The request that went through is refused now."
     },
+    "vdp": {
+      "title": "Others can report too",
+      "text": "With Flawtrail VDP, a company has a page for people outside it who find a vulnerability. Somebody writes a report there without an account and sets the severity to high. It's encrypted before it's sent, and only the company can read it. The reply is on a private page."
+    },
     "themes": {
       "title": "In your own design",
       "text": "One report in all eleven themes, dealt like cards, faster and faster, until they stand side by side. No more report_final_FINAL.docx: it is crossed out. Then the name, and the address of the live demo."
