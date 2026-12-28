@@ -219,7 +219,7 @@ test.describe("the page preview of the report", () => {
 
   const preview = (page: Page) => page.getByRole("region", { name: "Page preview" });
   const divider = (page: Page) => page.getByRole("separator", { name: "Resize page preview" });
-  const text = (page: Page) => page.locator("main.sk-canvas");
+  const text = (page: Page) => page.locator("main .sk-canvas");
   const sheet = (page: Page) => preview(page).locator(".sk-page:visible").first();
   const width = async (of: Locator) => (await of.boundingBox())!.width;
   const value = async (page: Page) => Number(await divider(page).getAttribute("aria-valuenow"));

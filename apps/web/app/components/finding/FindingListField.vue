@@ -89,7 +89,7 @@ const short = (url: string) => url.replace(/^https?:\/\/(www\.)?/, "").replace(/
 
     <ul v-else class="flex flex-col">
       <li v-for="v in values" :key="v" class="sk-fact-line group/row">
-        <a v-if="variant === 'links'" :href="v" target="_blank" rel="noopener noreferrer" class="min-w-0 flex-1 truncate text-sm text-accent hover:underline" :title="v">{{ short(v) }}</a>
+        <a v-if="variant === 'links'" :href="v" target="_blank" rel="noopener noreferrer" class="min-w-0 flex-1 truncate text-sm sk-link" :title="v">{{ short(v) }}</a>
         <TechText v-else :text="v" class="min-w-0 flex-1 font-mono text-xs leading-[1.125rem] text-ink-2" />
         <button v-if="editable" type="button" class="grid h-(--fact-line) w-5 shrink-0 place-items-center rounded text-faint opacity-0 max-lg:w-9 max-lg:opacity-100 pointer-coarse:w-9 pointer-coarse:opacity-100 hover:bg-hover hover:text-ink focus-visible:opacity-100 group-hover/row:opacity-100" :aria-label="`Remove ${v}`" @click="remove(v)">
           <Icon name="x" :size="12" />

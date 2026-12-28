@@ -440,12 +440,12 @@ onKeyStroke((e) => mod(e) && e.key.toLowerCase() === "s", (e) => {
       <LinkButton variant="ghost" size="sm" icon="chevron-left" to="/settings/themes" class="justify-self-start max-md:-ml-3 max-md:h-10">Themes</LinkButton>
       <span class="hidden text-faint md:inline">/</span>
       <div class="row-start-2 flex min-w-0 items-center gap-x-2 gap-y-1 max-md:flex-wrap">
-        <button
+        <h1 class="contents"><button
           type="button"
           class="min-w-0 rounded-md px-1.5 py-1 text-left text-ink hover:bg-hover max-md:-ml-1.5 max-md:font-display max-md:text-lg max-md:leading-tight max-md:font-bold max-md:tracking-tight max-md:[overflow-wrap:anywhere] md:truncate md:text-sm md:font-medium"
           :title="data!.name"
           @click="editingName = true"
-        >{{ data!.name }}</button>
+        >{{ data!.name }}</button></h1>
         <Badge v-if="data!.isDefault" tone="accent">Default</Badge>
         <Segmented v-if="tokens.code" v-model="mode" size="xs" aria-label="Edit" :options="[{ label: 'Settings', value: 'settings' }, { label: 'Code', value: 'code' }]" />
       </div>
@@ -551,6 +551,7 @@ onKeyStroke((e) => mod(e) && e.key.toLowerCase() === "s", (e) => {
             <span class="ml-auto tabular-nums">{{ pageCount ? plural(pageCount, "page") : "" }}</span>
             <Select
               v-model="zoom"
+              aria-label="Zoom"
               size="xs"
               variant="quiet"
               :options="[

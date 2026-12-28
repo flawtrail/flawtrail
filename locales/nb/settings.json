@@ -41,6 +41,7 @@
     "newKey": "Ny API-nøkkel",
     "newFor": "Ny API-nøkkel til {{agent}}",
     "addKey": "Ny API-nøkkel",
+    "addFor": "Ny API-nøkkel til {{agent}}",
     "agentExample": "f.eks. Nattlig skanner",
     "agentHelp": "Står på alt den sender inn.",
     "owner": "Eier",

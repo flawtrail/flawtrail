@@ -45,7 +45,7 @@ test("an agent's finding lands in triage and a person accepts it", async ({ page
     expect([401, 403]).toContain((await agent.get(`/api/findings/${findingId}`)).status());
 
     await page.goto(`/engagements/${engagementId}/triage`);
-    const row = page.locator(`[data-triage="${findingId}"]`);
+    const row = page.locator(`[data-queue="${findingId}"]`);
     await expect(row).toBeVisible();
     await expect(row).toContainText("Recon agent");
     await row.click();

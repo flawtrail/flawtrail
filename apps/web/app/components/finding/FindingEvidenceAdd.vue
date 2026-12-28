@@ -128,7 +128,7 @@ async function save() {
       </div>
       <div v-else class="flex flex-col items-center gap-1.5 text-sm text-muted">
         <Icon name="image-plus" :size="20" class="text-faint" />
-        <span>Drop a screenshot or another file here, or <button type="button" class="font-medium text-accent hover:underline" @click="picker?.click()">choose a file</button>.</span>
+        <span>Drop a screenshot or another file here, or <button type="button" class="font-medium sk-link" @click="picker?.click()">choose a file</button>.</span>
         <span class="text-xs text-faint">Pictures and PDFs up to 25 MB. Text files such as .txt, .html, .py and .har, and network captures, up to 10 MB.</span>
       </div>
       <input ref="picker" type="file" :accept="EVIDENCE_ACCEPT" class="hidden" @change="choose(($event.target as HTMLInputElement).files?.[0])" />

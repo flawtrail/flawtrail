@@ -115,7 +115,7 @@ const loses = computed(() => {
         <div class="flex flex-col gap-2">
           <span class="sk-label">Membership</span>
           <Segmented v-if="offered.length" v-model="form.source" full :options="sources" aria-label="Membership" />
-          <p v-else class="text-xs text-muted">Managed here. To sync members from Microsoft Entra ID or another identity provider, turn on group sync under <NuxtLink to="/settings/sign-in" class="font-medium text-accent hover:underline">Sign-in</NuxtLink>.</p>
+          <p v-else class="text-xs text-muted">Managed here. To sync members from Microsoft Entra ID or another identity provider, turn on group sync under <NuxtLink to="/settings/sign-in" class="font-medium sk-link">Sign-in</NuxtLink>.</p>
         </div>
 
         <template v-if="service">

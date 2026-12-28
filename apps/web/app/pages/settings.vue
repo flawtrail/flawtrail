@@ -70,6 +70,7 @@ const fullBleed = computed(() => !!route.meta.fullBleed);
           :model-value="visible.find((s) => isActive(s.to))?.to ?? ''"
           :options="visible.map((s) => ({ label: 'count' in s && s.count ? $t('settings.menu.withUpdates', { page: s.label, count: s.count }) : s.label, value: s.to }))"
           size="sm"
+          :aria-label="$t('app.menu.settings')"
           @update:model-value="(v?: string | null) => v && navigateTo(v)"
         />
         <UpdateNotice />

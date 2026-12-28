@@ -104,7 +104,7 @@ async function copy(text: string) {
         <section id="connect" class="scroll-mt-6">
           <h2 class="sk-card-title">Connect</h2>
           <p class="mt-1.5 max-w-prose text-sm text-ink-2">
-            Create an API key: your own under <NuxtLink to="/settings/account" class="text-accent hover:underline">Your account</NuxtLink>, or one for an agent under <NuxtLink to="/settings/agents" class="text-accent hover:underline">Agents and API keys</NuxtLink>. You choose its permissions and engagements there. Send the key with every request:
+            Create an API key: your own under <NuxtLink to="/settings/account" class="sk-link">Your account</NuxtLink>, or one for an agent under <NuxtLink to="/settings/agents" class="sk-link">Agents and API keys</NuxtLink>. You choose its permissions and engagements there. Send the key with every request:
           </p>
           <CodeSample class="mt-3">Authorization: Bearer sk_…</CodeSample>
           <p class="mt-3 max-w-prose text-sm text-ink-2">A key opens all engagements its owner can write in, or only selected ones. What an agent submits waits in triage. What you submit with your own key becomes your drafts. Every key can read. Any other permission a request needs is shown next to it.</p>

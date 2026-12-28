@@ -157,7 +157,8 @@ function toggleNavigation() {
             <RefTag :value="e.code" muted />
           </nav>
           <div class="mt-1 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1" :class="!overview && 'lg:mt-0'">
-            <NuxtLink v-if="!overview" to="/engagements" class="hidden items-center gap-2 text-muted hover:text-accent lg:flex" aria-label="Back to engagements">
+            <NuxtLink v-if="!overview" to="/engagements" class="hidden items-center gap-2 text-muted hover:text-accent lg:flex">
+              <span class="sr-only">Back to engagements from</span>
               <RefTag :value="e.code" muted />
               <Icon name="chevron-right" :size="13" />
             </NuxtLink>

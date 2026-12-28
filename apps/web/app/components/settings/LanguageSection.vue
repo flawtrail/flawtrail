@@ -32,7 +32,7 @@ async function save() {
       <p class="text-xs text-muted">
         <template v-if="languages?.pagesInEnglish">{{ $t("app.languages.partly") }}{{ " " }}</template>
         <TextParts text="account.language.help">
-          <template #link="{ text }"><a href="https://flawtrail.com/docs/translating" target="_blank" rel="noopener" class="text-accent underline underline-offset-2">{{ text }}</a></template>
+          <template #link="{ text }"><a href="https://flawtrail.com/docs/translating" target="_blank" rel="noopener" class="sk-link">{{ text }}</a></template>
         </TextParts>
       </p>
       <div class="flex justify-end">

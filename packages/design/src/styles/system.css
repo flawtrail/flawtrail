@@ -11,7 +11,7 @@
     --sk-ink: #f2f2fb;
     --sk-ink-2: #cacde0;
     --sk-muted: #a2a7bf;
-    --sk-faint: #9095ad;
+    --sk-faint: #9297af;
     --sk-line: #2c3043;
     --sk-line-strong: #44495f;
     --sk-accent: #b6a7ff;
@@ -38,7 +38,7 @@
     --sk-code-name: #8bb9ff;
     --sk-code-string: #7fd9ac;
     --sk-code-number: #f4b26c;
-    --sk-code-quiet: #9095ad;
+    --sk-code-quiet: #9297af;
     --sk-primary: var(--sk-accent);
     --sk-primary-hover: var(--sk-accent-hover);
     --sk-primary-ink: var(--sk-accent-ink);

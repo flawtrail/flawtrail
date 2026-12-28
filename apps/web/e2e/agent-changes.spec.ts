@@ -35,8 +35,8 @@ test("somebody who sorts triage reads what an agent changed before they accept i
     const [one, two, three] = ids as [string, string, string];
     await page.goto(`/engagements/${engagement}/triage`);
     await hydrated(page);
-    const row = (id: string) => page.locator(`[data-triage="${id}"]`);
-    const preview = isMobile(page) ? page.getByRole("dialog") : page.getByRole("region", { name: "Selected result" });
+    const row = (id: string) => page.locator(`[data-queue="${id}"]`);
+    const preview = isMobile(page) ? page.getByRole("dialog") : page.getByRole("region", { name: "Selected finding" });
     await row(one).click();
     await expect(preview.getByText("The meter answers without a password.")).toBeVisible();
 
@@ -135,7 +135,7 @@ test("a report in the inbox that was corrected is read before it is sorted", asy
   try {
     await page.goto("/inbox");
     await hydrated(page);
-    const row = page.getByRole("option").filter({ hasText: title });
+    const row = page.locator("[data-queue]").filter({ hasText: title });
     await row.click();
     const preview = isMobile(page) ? page.getByRole("dialog").filter({ hasText: "It answers" }) : page.getByRole("region", { name: "Selected report" });
     await expect(preview.getByText("It answers on port 8080.")).toBeVisible();

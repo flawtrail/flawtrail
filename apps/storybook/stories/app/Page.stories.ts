@@ -57,6 +57,24 @@ export const SidebarLink = show(`
     <SidebarLink :item="{ to: '/settings/status', label: 'Status', icon: 'heart-pulse' }" :active="false" small />
   </nav></div>`);
 
+/** A line of the triage list and the inbox. All of it opens, also with the keyboard. */
+export const QueueItem = show(
+  `<ul class="max-w-md border border-line bg-bg" aria-label="Example">
+    <QueueItem v-for="x in items" :id="x.id" :key="x.id" :title="x.title" :current="x.id === current" tickable :ticked="ticked.includes(x.id)" @open="current = x.id" @reach="current = x.id" @tick="(on) => (ticked = on ? [...ticked, x.id] : ticked.filter((t) => t !== x.id))">
+      <p class="mt-1 flex items-center gap-2 text-xs text-muted"><SeverityBadge :severity="x.severity" variant="dot" />API fuzzing agent<span class="ml-auto text-faint">yesterday</span></p>
+    </QueueItem>
+  </ul>`,
+  () => ({
+    current: ref("a"),
+    ticked: ref<string[]>([]),
+    items: [
+      { id: "a", title: "Authorization difference on GET /v2/readings when meterId is an array", severity: "high" },
+      { id: "b", title: "Server error on oversized page size", severity: "low" },
+      { id: "c", title: "GraphQL introspection enabled on the app gateway", severity: "info" },
+    ],
+  }),
+);
+
 /** Under a list that is longer than what the page shows. With `useShown`; nothing when everything is there. */
 export const ListMore = show(
   `<div class="divide-y divide-line">

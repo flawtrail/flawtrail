@@ -211,7 +211,7 @@ const openMine = computed(() => mine.value.items.filter((f) => f.status && !reme
           </ul>
           <p v-else class="text-faint">
             No systems yet.
-            <NuxtLink v-if="e.access.canManage" :to="`${base}/scope`" class="text-accent hover:underline">Add systems under Scope</NuxtLink>
+            <NuxtLink v-if="e.access.canManage" :to="`${base}/scope`" class="sk-link">Add systems under Scope</NuxtLink>
           </p>
         </section>
 

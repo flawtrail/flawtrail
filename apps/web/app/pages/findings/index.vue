@@ -248,7 +248,7 @@ const sevLetter = (s: Severity) => SEVERITY_META[s].label;
             <Icon v-if="f.severity.includes(s)" name="check" :size="13" />
             <span v-else :class="['size-2 rounded-full', SEV_BG[s]]" aria-hidden="true" />
             {{ sevLetter(s) }}
-            <span class="tabular-nums opacity-70">{{ data?.bySeverity[s] ?? 0 }}</span>
+            <span class="tabular-nums">{{ data?.bySeverity[s] ?? 0 }}</span>
           </button>
         </div>
         <Button v-if="filtered" size="sm" variant="ghost" icon="x" @click="clear">Clear</Button>

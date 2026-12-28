@@ -71,7 +71,7 @@ async function take() {
           <Spinner v-if="r.state === 'busy'" :size="12" />
           <Icon v-else :name="r.state === 'failed' ? 'circle-alert' : 'circle-check'" :size="14" :class="r.state !== 'failed' && 'text-success'" />
           <template v-if="r.state === 'busy'">Updating draft</template>
-          <NuxtLink v-else-if="r.state === 'done'" :to="`/settings/themes/${r.id}?compare=1`" class="font-medium text-accent hover:underline">View changes</NuxtLink>
+          <NuxtLink v-else-if="r.state === 'done'" :to="`/settings/themes/${r.id}?compare=1`" class="font-medium sk-link">View changes</NuxtLink>
           <template v-else>{{ r.state === "nothing" ? "No changes: you have already changed everything this version updates" : r.problem }}</template>
         </p>
       </li>

@@ -91,24 +91,24 @@ const exportItems = computed<MenuEntry[]>(() => [
       <!-- Right now: not affected by the period below. -->
       <section class="mb-6" aria-labelledby="h-now">
         <h2 id="h-now" class="sr-only">Right now</h2>
-        <dl class="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:gap-5">
-          <NuxtLink :to="`/findings?status=open${also}`" class="sk-card relative flex flex-col gap-2 p-4 hover:border-accent sm:p-5">
-            <dt class="order-2 text-sm font-medium text-muted">Open findings <Icon name="shield-alert" :size="33" class="absolute right-4 top-4 rounded-md bg-accent-soft p-2 text-accent" /></dt>
-            <dd class="order-1 font-display text-[2rem] font-extrabold leading-none tracking-[-0.02em] text-ink">{{ fmt(data.open.total) }}</dd>
-          </NuxtLink>
-          <NuxtLink :to="`/findings?overdue=1${also}`" class="sk-card relative flex flex-col gap-2 p-4 hover:border-accent sm:p-5">
-            <dt class="order-2 text-sm font-medium text-muted">Overdue <Icon name="alarm-clock" :size="33" class="absolute right-4 top-4 rounded-md bg-danger-soft p-2 text-danger" /></dt>
-            <dd :class="['order-1 font-display text-[2rem] font-extrabold leading-none tracking-[-0.02em]', data.overdue.total ? 'text-danger' : 'text-ink']">{{ fmt(data.overdue.total) }}</dd>
-          </NuxtLink>
-          <NuxtLink :to="`/findings?scope=accepted${also}`" class="sk-card relative flex flex-col gap-2 p-4 hover:border-accent sm:p-5">
-            <dt class="order-2 text-sm font-medium text-muted">Risk accepted <Icon name="shield-check" :size="33" class="absolute right-4 top-4 rounded-md bg-success-soft p-2 text-success" /></dt>
-            <dd class="order-1 font-display text-[2rem] font-extrabold leading-none tracking-[-0.02em] text-ink">{{ fmt(data.riskAcceptances.active) }}</dd>
-          </NuxtLink>
-          <NuxtLink to="/retests" class="sk-card relative flex flex-col gap-2 p-4 hover:border-accent sm:p-5">
-            <dt class="order-2 text-sm font-medium text-muted">Awaiting retest <Icon name="repeat" :size="33" class="absolute right-4 top-4 rounded-md bg-info-soft p-2 text-info" /></dt>
-            <dd class="order-1 font-display text-[2rem] font-extrabold leading-none tracking-[-0.02em] text-ink">{{ fmt(data.retests.pending) }}</dd>
-          </NuxtLink>
-        </dl>
+        <ul class="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:gap-5">
+          <li><NuxtLink :to="`/findings?status=open${also}`" class="sk-card relative flex h-full flex-col gap-2 p-4 hover:border-accent sm:p-5">
+            <span class="order-2 text-sm font-medium text-muted">Open findings <Icon name="shield-alert" :size="33" class="absolute right-4 top-4 rounded-md bg-accent-soft p-2 text-accent" /></span>
+            <span class="order-1 font-display text-[2rem] font-extrabold leading-none tracking-[-0.02em] text-ink">{{ fmt(data.open.total) }}</span>
+          </NuxtLink></li>
+          <li><NuxtLink :to="`/findings?overdue=1${also}`" class="sk-card relative flex h-full flex-col gap-2 p-4 hover:border-accent sm:p-5">
+            <span class="order-2 text-sm font-medium text-muted">Overdue <Icon name="alarm-clock" :size="33" class="absolute right-4 top-4 rounded-md bg-danger-soft p-2 text-danger" /></span>
+            <span :class="['order-1 font-display text-[2rem] font-extrabold leading-none tracking-[-0.02em]', data.overdue.total ? 'text-danger' : 'text-ink']">{{ fmt(data.overdue.total) }}</span>
+          </NuxtLink></li>
+          <li><NuxtLink :to="`/findings?scope=accepted${also}`" class="sk-card relative flex h-full flex-col gap-2 p-4 hover:border-accent sm:p-5">
+            <span class="order-2 text-sm font-medium text-muted">Risk accepted <Icon name="shield-check" :size="33" class="absolute right-4 top-4 rounded-md bg-success-soft p-2 text-success" /></span>
+            <span class="order-1 font-display text-[2rem] font-extrabold leading-none tracking-[-0.02em] text-ink">{{ fmt(data.riskAcceptances.active) }}</span>
+          </NuxtLink></li>
+          <li><NuxtLink to="/retests" class="sk-card relative flex h-full flex-col gap-2 p-4 hover:border-accent sm:p-5">
+            <span class="order-2 text-sm font-medium text-muted">Awaiting retest <Icon name="repeat" :size="33" class="absolute right-4 top-4 rounded-md bg-info-soft p-2 text-info" /></span>
+            <span class="order-1 font-display text-[2rem] font-extrabold leading-none tracking-[-0.02em] text-ink">{{ fmt(data.retests.pending) }}</span>
+          </NuxtLink></li>
+        </ul>
 
         <div class="mt-5 grid gap-5 lg:grid-cols-2">
           <div class="sk-card flex flex-col p-4 sm:p-5">

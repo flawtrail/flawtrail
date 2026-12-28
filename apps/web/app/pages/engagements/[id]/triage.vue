@@ -229,7 +229,7 @@ function move(d: number) {
   if (!items.value.length) return;
   const i = Math.max(0, Math.min(items.value.length - 1, index.value + d));
   current.value = items.value[i]!.id;
-  nextTick(() => document.querySelector(`[data-triage="${current.value}"]`)?.scrollIntoView({ block: "nearest" }));
+  showInQueue(current.value);
 }
 onKeyStroke(true, (ev) => {
   if (keyTaken(ev) || !e.value.access.canWrite) return;
@@ -240,8 +240,8 @@ onKeyStroke(true, (ev) => {
   else if (k === "d") askDismiss();
   else if (k === "m" && !checked.value.length) askMerge();
   else if (k === "x" && current.value) toggle(current.value, !checked.value.includes(current.value));
-  // On a button or a link, Enter is for that.
-  else if (k === "Enter" && current.value && !(ev.target as HTMLElement | null)?.closest?.("a, button")) navigateTo(`/engagements/${e.value.id}/findings/${current.value}`);
+  // On another button or a link, Enter is for that.
+  else if (k === "Enter" && current.value && !(ev.target as HTMLElement | null)?.closest?.("a, button:not([data-queue] *)")) navigateTo(`/engagements/${e.value.id}/findings/${current.value}`);
   else return;
   ev.preventDefault();
 });
@@ -272,35 +272,20 @@ onKeyStroke(true, (ev) => {
 
     <div v-if="items.length" class="flex min-h-0 flex-1">
       <!-- The queue -->
-      <ul class="sk-scroll w-full shrink-0 overflow-y-auto border-line lg:w-[380px] lg:border-r xl:w-[420px]" role="listbox" aria-label="Triage queue" :aria-busy="pending">
-        <li
-          v-for="i in items"
-          :key="i.id"
-          :data-triage="i.id"
-          role="option"
-          :aria-selected="i.id === current"
-          class="group relative flex cursor-pointer gap-3 border-b border-line px-4 py-3 hover:bg-hover aria-selected:bg-active"
-          @click="select(i.id)"
-        >
-          <span v-if="i.id === current" class="absolute inset-y-0 left-0 hidden w-0.5 bg-accent lg:block" aria-hidden="true" />
-          <div v-if="e.access.canWrite" class="pt-0.5" @click.stop>
-            <Checkbox :model-value="checked.includes(i.id)" :aria-label="`Select ${i.title}`" @update:model-value="(v: boolean) => toggle(i.id, v)" />
-          </div>
-          <div class="min-w-0 flex-1">
-            <p class="line-clamp-2 text-sm leading-snug text-ink">{{ i.title }}</p>
-            <p class="mt-1 flex min-w-0 flex-wrap items-center gap-2 text-xs text-muted">
-              <SeverityBadge :severity="i.severity" variant="dot" />
-              <span class="inline-flex min-w-0 items-center gap-1 max-sm:order-last max-sm:w-full">
-                <Icon :name="i.source === 'agent' ? 'bot' : 'file-input'" :size="12" class="shrink-0" />
-                <span class="max-sm:[overflow-wrap:anywhere] sm:truncate" :class="i.source === 'import' && 'font-mono text-[0.6875rem]'">{{ i.sourceDetail || i.createdBy?.name }}</span>
-              </span>
-              <span v-if="i.system" class="shrink-0 font-mono text-[0.6875rem] text-ink-2">{{ i.system.key }}</span>
-              <span class="ml-auto shrink-0 tabular-nums text-faint">{{ timeAgo(i.createdAt) }}</span>
-            </p>
-            <p v-if="i.changedByAgent" class="mt-1 flex items-center gap-1 text-xs text-ink-2"><Icon name="bot" :size="12" class="shrink-0" /><span class="truncate">{{ changedBy(i.changedByAgent) }}</span></p>
-            <p v-if="i.duplicateOfId" class="mt-1 inline-flex items-center gap-1 text-xs font-medium text-warning"><Icon name="copy" :size="12" />Possible duplicate</p>
-          </div>
-        </li>
+      <ul class="sk-scroll w-full shrink-0 overflow-y-auto border-line lg:w-[380px] lg:border-r xl:w-[420px]" aria-label="Triage queue" :aria-busy="pending">
+        <QueueItem v-for="i in items" :id="i.id" :key="i.id" :title="i.title" :current="i.id === current" :tickable="e.access.canWrite" :ticked="checked.includes(i.id)" @open="select(i.id)" @reach="current = i.id" @tick="(v) => toggle(i.id, v)">
+          <p class="mt-1 flex min-w-0 flex-wrap items-center gap-2 text-xs text-muted">
+            <SeverityBadge :severity="i.severity" variant="dot" />
+            <span class="inline-flex min-w-0 items-center gap-1 max-sm:order-last max-sm:w-full">
+              <Icon :name="i.source === 'agent' ? 'bot' : 'file-input'" :size="12" class="shrink-0" />
+              <span class="max-sm:[overflow-wrap:anywhere] sm:truncate" :class="i.source === 'import' && 'font-mono text-[0.6875rem]'">{{ i.sourceDetail || i.createdBy?.name }}</span>
+            </span>
+            <span v-if="i.system" class="shrink-0 font-mono text-[0.6875rem] text-ink-2">{{ i.system.key }}</span>
+            <span class="ml-auto shrink-0 tabular-nums text-faint">{{ timeAgo(i.createdAt) }}</span>
+          </p>
+          <p v-if="i.changedByAgent" class="mt-1 flex items-center gap-1 text-xs text-ink-2"><Icon name="bot" :size="12" class="shrink-0" /><span class="truncate">{{ changedBy(i.changedByAgent) }}</span></p>
+          <p v-if="i.duplicateOfId" class="mt-1 inline-flex items-center gap-1 text-xs font-medium text-warning"><Icon name="copy" :size="12" />Possible duplicate</p>
+        </QueueItem>
       </ul>
 
       <!-- The preview -->

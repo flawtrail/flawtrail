@@ -41,6 +41,7 @@
     "newKey": "New API key",
     "newFor": "New API key for {{agent}}",
     "addKey": "Add API key",
+    "addFor": "Add API key for {{agent}}",
     "agentExample": "e.g. Nightly scanner",
     "agentHelp": "Shown on everything it submits.",
     "owner": "Owner",

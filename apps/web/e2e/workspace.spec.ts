@@ -1,4 +1,4 @@
-import { test, expect, expectNoHorizontalOverflow, isMobile } from "./fixtures";
+import { test, expect, expectNoHorizontalOverflow, hydrated, isMobile } from "./fixtures";
 import { apiAs, engagementIds } from "./helpers";
 
 test("search works with the navigation closed and appearance persists", async ({ page }) => {
@@ -157,6 +157,32 @@ test("one button is filled at a time: the engagement's next step, or what one is
   if (isMobile(page)) return;
   await page.goto(`${reporting}/triage`);
   await expect.poll(filled).toEqual([expect.stringMatching(/^Accept/)]);
-  await page.getByRole("listbox", { name: "Triage queue" }).getByRole("checkbox").first().check({ force: true });
+  await page.getByRole("list", { name: "Triage queue" }).getByRole("checkbox").first().check({ force: true });
   await expect.poll(filled).toEqual(["Accept 1"]);
+});
+
+test("the triage list is worked through with the keyboard alone", async ({ page, playwright, baseURL }) => {
+  test.skip(isMobile(page), "There is no keyboard.");
+  const admin = await apiAs(playwright, baseURL!, "admin");
+  const id = (await engagementIds(admin))["PT-26-016"]!;
+  await admin.dispose();
+  await page.goto(`/engagements/${id}/triage`);
+  await hydrated(page);
+  const lines = page.getByRole("list", { name: "Triage queue" }).getByRole("listitem");
+  const [first, second] = [lines.nth(0).locator("button"), lines.nth(1).locator("button")];
+  const preview = page.getByRole("region", { name: "Selected finding" });
+  await first.focus();
+  await expect(first).toHaveAttribute("aria-current", "true");
+  // Tab goes past the box of the next one, and its line shows beside the list.
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await expect(second).toBeFocused();
+  await expect(preview.getByRole("heading", { name: (await second.innerText()).trim() })).toBeVisible();
+  // J and K take the focus along.
+  await page.keyboard.press("k");
+  await expect(first).toBeFocused();
+  await page.keyboard.press("x");
+  await expect(lines.nth(0).getByRole("checkbox")).toBeChecked();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(new RegExp(`/engagements/${id}/findings/`));
 });

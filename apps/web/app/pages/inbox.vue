@@ -177,7 +177,7 @@ async function reported(id: string) {
 function move(d: number) {
   if (!items.value.length) return;
   current.value = items.value[Math.max(0, Math.min(items.value.length - 1, index.value + d))]!.id;
-  void nextTick(() => document.querySelector(`[data-report="${current.value}"]`)?.scrollIntoView({ block: "nearest" }));
+  showInQueue(current.value);
 }
 onKeyStroke(true, (ev) => {
   if (keyTaken(ev)) return;
@@ -225,33 +225,18 @@ const EMPTY = computed(() => ({
     </div>
 
     <div v-if="items.length" class="flex min-h-0 flex-1">
-      <ul class="sk-scroll w-full shrink-0 overflow-y-auto border-line lg:w-[23.75rem] lg:border-r xl:w-[26.25rem]" role="listbox" :aria-label="name" :aria-busy="pending">
-        <li
-          v-for="i in items"
-          :key="i.id"
-          :data-report="i.id"
-          role="option"
-          :aria-selected="i.id === current"
-          class="relative flex cursor-pointer gap-3 border-b border-line px-4 py-3 hover:bg-hover aria-selected:bg-active"
-          @click="select(i.id)"
-        >
-          <span v-if="i.id === current" class="absolute inset-y-0 left-0 hidden w-0.5 bg-accent lg:block" aria-hidden="true" />
-          <div v-if="ticks" class="pt-0.5" @click.stop>
-            <Checkbox :model-value="checked.includes(i.id)" :aria-label="`Select ${i.title}`" @update:model-value="(v: boolean) => toggle(i.id, v)" />
-          </div>
-          <div class="min-w-0 flex-1">
-            <p class="line-clamp-2 text-sm leading-snug text-ink [overflow-wrap:anywhere]">{{ i.title }}</p>
-            <p class="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
-              <SeverityBadge :severity="i.severity" variant="dot" />
-              <span v-if="i.reporter && sorts" class="inline-flex min-w-0 items-center gap-1"><Icon :name="REPORTER_ICONS[i.source]" :size="12" class="shrink-0" /><span class="truncate">{{ i.reporter.name }}</span></span>
-              <span v-if="i.changedAt && i.state === 'waiting'" class="inline-flex items-center gap-1"><Icon name="pencil-line" :size="12" />{{ $t("findings.changes.changed") }}</span>
-              <RefTag v-if="i.finding" :value="i.finding.ref" muted />
-              <span v-else-if="i.system" class="font-mono text-[0.6875rem] text-ink-2">{{ i.system.key }}</span>
-              <span v-if="i.evidenceCount" class="inline-flex items-center gap-1" :title="plural(i.evidenceCount, 'piece of evidence', 'pieces of evidence')"><Icon name="paperclip" :size="12" />{{ i.evidenceCount }}</span>
-              <time class="ml-auto shrink-0 tabular-nums text-faint" :datetime="i.decidedAt ?? i.createdAt">{{ timeAgo(i.decidedAt ?? i.createdAt) }}</time>
-            </p>
-          </div>
-        </li>
+      <ul class="sk-scroll w-full shrink-0 overflow-y-auto border-line lg:w-[23.75rem] lg:border-r xl:w-[26.25rem]" :aria-label="name" :aria-busy="pending">
+        <QueueItem v-for="i in items" :id="i.id" :key="i.id" :title="i.title" :current="i.id === current" :tickable="ticks" :ticked="checked.includes(i.id)" @open="select(i.id)" @reach="current = i.id" @tick="(v) => toggle(i.id, v)">
+          <p class="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
+            <SeverityBadge :severity="i.severity" variant="dot" />
+            <span v-if="i.reporter && sorts" class="inline-flex min-w-0 items-center gap-1"><Icon :name="REPORTER_ICONS[i.source]" :size="12" class="shrink-0" /><span class="truncate">{{ i.reporter.name }}</span></span>
+            <span v-if="i.changedAt && i.state === 'waiting'" class="inline-flex items-center gap-1"><Icon name="pencil-line" :size="12" />{{ $t("findings.changes.changed") }}</span>
+            <RefTag v-if="i.finding" :value="i.finding.ref" muted />
+            <span v-else-if="i.system" class="font-mono text-[0.6875rem] text-ink-2">{{ i.system.key }}</span>
+            <span v-if="i.evidenceCount" class="inline-flex items-center gap-1" :title="plural(i.evidenceCount, 'piece of evidence', 'pieces of evidence')"><Icon name="paperclip" :size="12" />{{ i.evidenceCount }}</span>
+            <time class="ml-auto shrink-0 tabular-nums text-faint" :datetime="i.decidedAt ?? i.createdAt">{{ timeAgo(i.decidedAt ?? i.createdAt) }}</time>
+          </p>
+        </QueueItem>
       </ul>
 
       <section class="sk-scroll hidden min-w-0 flex-1 overflow-y-auto bg-panel lg:block" aria-label="Selected report">
@@ -263,9 +248,7 @@ const EMPTY = computed(() => ({
         </p>
       </section>
     </div>
-    <EmptyState v-else-if="!pending" icon="inbox" :title="EMPTY.title" :description="EMPTY.description" class="flex-1">
-      <Button v-if="data.canReport && state === 'waiting'" variant="secondary" icon="plus" @click="creating = true">New finding</Button>
-    </EmptyState>
+    <EmptyState v-else-if="!pending" icon="inbox" :title="EMPTY.title" :description="EMPTY.description" class="flex-1" />
 
     <Sheet v-model:open="mobilePreview" side="bottom" title="Report">
       <div class="sk-scroll max-h-[75vh] overflow-y-auto">

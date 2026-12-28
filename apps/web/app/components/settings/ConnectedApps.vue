@@ -71,7 +71,7 @@ const command = computed(() => `claude mcp add --transport http flawtrail ${prop
   <div v-if="address" class="text-sm text-ink-2">
     <p><TextParts text="account.apps.connectWith"><template #code><code class="font-mono text-xs">/mcp</code></template></TextParts></p>
     <div class="mt-1.5 flex items-center gap-1">
-      <code class="sk-input flex min-w-0 flex-1 items-center overflow-x-auto whitespace-nowrap font-mono text-xs select-all">{{ command }}</code>
+      <code tabindex="0" class="sk-input flex min-w-0 flex-1 items-center overflow-x-auto whitespace-nowrap font-mono text-xs select-all">{{ command }}</code>
       <Button variant="secondary" size="sm" icon="copy" @click="copyText(command, $t('account.apps.commandCopied'))">{{ $t("app.common.copy") }}</Button>
     </div>
     <!-- Agents and API keys has both at the top. -->

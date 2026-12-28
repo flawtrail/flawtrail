@@ -36,7 +36,7 @@ test("a tester writes a finding and sends it to QA", async ({ page, playwright, 
     await expect(page.getByText("Medium CVSS 6.5")).toBeVisible();
 
     await page.getByRole("button", { name: "Send to QA" }).first().click();
-    const advice = page.getByRole("dialog", { name: "Before you send it to QA" });
+    const advice = page.getByRole("dialog", { name: "Check before you send to QA" });
     await expect(advice.getByText("3 empty sections")).toBeVisible();
     await advice.getByRole("button", { name: "Send anyway" }).click();
     await expect(page.getByText("In review").first()).toBeVisible();

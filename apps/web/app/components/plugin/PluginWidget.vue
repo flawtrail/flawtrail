@@ -35,7 +35,7 @@ const headingId = useId();
       <Icon v-else-if="from && !from.plugin.iconImage" name="blocks" :size="13" class="text-faint" :title="`From ${pluginOrigin(from.plugin)}`" />
       <PluginLink v-if="shown?.href" :href="shown.href" class="ml-auto shrink-0 text-[0.78rem] font-medium">View all</PluginLink>
     </div>
-    <p v-if="error" class="text-sm text-muted [overflow-wrap:anywhere]">{{ error }} <button type="button" class="font-medium text-accent hover:underline" @click="load">Try again</button></p>
+    <p v-if="error" class="text-sm text-muted [overflow-wrap:anywhere]">{{ error }} <button type="button" class="font-medium sk-link" @click="load">Try again</button></p>
     <LoadingText v-else-if="shown === undefined" class="min-h-24 items-start">Loading…</LoadingText>
     <PluginBlocks v-else-if="shown && (shown.blocks.length || shown.actions.length)" :blocks="shown.blocks" :actions="shown.actions" :plugin="from!.plugin" @changed="load" />
     <p v-else class="text-sm text-muted">Nothing to show.</p>

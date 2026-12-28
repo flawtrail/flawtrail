@@ -188,7 +188,7 @@ async function cancelRetest() {
             @keydown.enter="($event.target as HTMLInputElement).blur()"
             @blur="saveTicket"
           />
-          <a v-else-if="ticketIsLink" :href="f.ticket" target="_blank" rel="noopener" class="sk-fact-text block truncate text-sm text-accent hover:underline">{{ f.ticket.replace(/^https?:\/\//, "") }}</a>
+          <a v-else-if="ticketIsLink" :href="f.ticket" target="_blank" rel="noopener" class="sk-fact-text block truncate text-sm sk-link">{{ f.ticket.replace(/^https?:\/\//, "") }}</a>
           <p v-else class="sk-fact-text truncate text-sm" :class="f.ticket ? 'font-mono text-xs text-ink-2' : 'text-faint'">{{ f.ticket || "None" }}</p>
         </dd>
       </div>

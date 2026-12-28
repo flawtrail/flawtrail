@@ -106,7 +106,7 @@ async function remove() {
         <Button v-if="data.policy.repositories" variant="secondary" icon="plus" @click="openAdd">Add repository</Button>
       </header>
       <p v-if="!data.policy.repositories" class="border-t border-danger px-5 py-4 text-sm text-ink-2">
-        Turned off for this organisation. <button type="button" class="font-medium text-accent underline underline-offset-2" @click="emit('rules')">Change the rules</button> to allow them.
+        Turned off for this organisation. <button type="button" class="font-medium sk-link" @click="emit('rules')">Change the rules</button> to allow them.
         <template v-if="data.repositories.length">The repositories below are no longer checked, and nothing new can be installed from them.</template>
       </p>
       <p v-else-if="!data.repositories.length" class="border-t border-danger px-5 py-4 text-sm text-muted">None added.</p>

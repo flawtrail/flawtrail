@@ -15,9 +15,10 @@ const shown = computed(() => SEVERITIES.filter((s) => s !== "info" || props.open
       <NuxtLink to="/insights" class="sk-action">{{ $t("app.menu.insights") }} <Icon name="arrow-right" :size="14" /></NuxtLink>
     </div>
     <div class="flex items-center justify-evenly gap-4 py-5">
-      <NuxtLink to="/findings?status=open" class="relative grid aspect-square w-[46%] max-w-[154px] place-items-center rounded-full" :aria-label="$t('home.posture.totalLabel', { count: total })">
+      <NuxtLink to="/findings?status=open" class="relative grid aspect-square w-[46%] max-w-[154px] place-items-center rounded-full">
+        <span class="sr-only">{{ $t("home.posture.totalLabel", { count: total }) }}</span>
         <SeverityRing :counts="open" :highlighted="highlighted" class="absolute inset-0" />
-        <span class="flex flex-col items-center gap-0.5">
+        <span class="flex flex-col items-center gap-0.5" aria-hidden="true">
           <strong class="font-display text-[1.75rem] font-extrabold leading-none tracking-tighter sm:text-[2rem]">{{ highlighted ? open[highlighted] : total }}</strong>
           <span class="text-xs text-muted">{{ highlighted ? sevLabel(highlighted) : $t("home.posture.total") }}</span>
         </span>

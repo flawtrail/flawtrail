@@ -157,7 +157,7 @@ function problemOf(a: Agent, t: Key): string {
           </td>
           <td class="hidden text-right text-xs tabular-nums text-muted @[40rem]/page:table-cell">{{ a.lastActiveAt ? timeAgo(a.lastActiveAt) : $t("settings.agents.never") }}</td>
           <td class="text-right">
-            <Button v-if="a.isActive && !a.connectedApp" size="xs" variant="secondary" icon="key-round" :aria-label="$t('settings.keys.newFor', { agent: a.name })" class="max-w-full" @click.stop="makeKey(a)" @keydown.enter.stop><span class="hidden @[54rem]/page:inline">{{ $t("settings.keys.addKey") }}</span></Button>
+            <Button v-if="a.isActive && !a.connectedApp" size="xs" variant="secondary" icon="key-round" :aria-label="$t('settings.keys.addFor', { agent: a.name })" class="max-w-full" @click.stop="makeKey(a)" @keydown.enter.stop><span class="hidden @[54rem]/page:inline">{{ $t("settings.keys.addKey") }}</span></Button>
           </td>
         </tr>
       </tbody>

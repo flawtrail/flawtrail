@@ -8,7 +8,7 @@ defineProps<{ last: NonNullable<EngagementDetail["lastTime"]> }>();
   <section aria-labelledby="ov-last">
     <h2 id="ov-last" class="text-sm font-semibold text-ink">Previous test</h2>
     <p class="mt-0.5 mb-2 text-xs text-muted">
-      {{ last.locked ? "Tested in" : "Findings still open from" }} <NuxtLink v-if="last.id" :to="`/engagements/${last.id}`" class="text-accent hover:underline">{{ last.code }}</NuxtLink><template v-else>{{ last.code }}</template>, delivered {{ formatDate(last.deliveredAt!, { day: "numeric", month: "long", year: "numeric" }) }}.<template v-if="!last.locked"> Check these first.</template>
+      {{ last.locked ? "Tested in" : "Findings still open from" }} <NuxtLink v-if="last.id" :to="`/engagements/${last.id}`" class="sk-link">{{ last.code }}</NuxtLink><template v-else>{{ last.code }}</template>, delivered {{ formatDate(last.deliveredAt!, { day: "numeric", month: "long", year: "numeric" }) }}.<template v-if="!last.locked"> Check these first.</template>
     </p>
     <p v-if="last.locked" class="text-sm text-muted">{{ last.code }} is locked, so its open findings aren't shown. Somebody with the passphrase can unlock it.</p>
     <ul v-else-if="last.findings.length" class="divide-y divide-line border-y border-line">

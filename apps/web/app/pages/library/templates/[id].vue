@@ -230,7 +230,7 @@ const mobilePanel = ref<"content" | "classification">("content");
     </div>
     <div class="flex min-h-0 flex-1">
       <!-- Narrative -->
-      <main class="sk-scroll min-w-0 flex-1 overflow-y-auto" :class="mobilePanel !== 'content' && 'max-md:hidden'">
+      <div class="sk-scroll min-w-0 flex-1 overflow-y-auto" :class="mobilePanel !== 'content' && 'max-md:hidden'">
         <div class="mx-auto max-w-[860px] px-4 pb-20 pt-5 sm:px-6 xl:px-10 xl:pt-8">
           <h1 v-if="!canEdit" class="text-[1.5rem] font-semibold leading-tight tracking-[-0.015em] text-ink [overflow-wrap:anywhere]">{{ data!.title }}</h1>
           <label v-if="canEdit" class="sr-only" for="tpl-title">Title</label>
@@ -272,7 +272,7 @@ const mobilePanel = ref<"content" | "classification">("content");
             </div>
           </section>
         </div>
-      </main>
+      </div>
 
       <!-- Classification -->
       <aside class="sk-scroll w-full min-w-0 shrink-0 overflow-y-auto border-line md:w-[340px] md:border-l" :class="mobilePanel !== 'classification' && 'max-md:hidden'" aria-label="Classification">

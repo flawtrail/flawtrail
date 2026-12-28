@@ -61,7 +61,7 @@ async function decline() {
       <AskFacts :ask="ask">
         <template v-if="ask.before">
           <dt>Last tested</dt>
-          <dd>{{ formatDate(ask.before.deliveredAt, { day: "numeric", month: "long", year: "numeric" }) }}, <NuxtLink :to="`/engagements/${ask.before.id}`" class="text-accent hover:underline">{{ ask.before.code }}</NuxtLink>. {{ stillOpen }}</dd>
+          <dd>{{ formatDate(ask.before.deliveredAt, { day: "numeric", month: "long", year: "numeric" }) }}, <NuxtLink :to="`/engagements/${ask.before.id}`" class="sk-link">{{ ask.before.code }}</NuxtLink>. {{ stillOpen }}</dd>
         </template>
         <template v-if="ask.reason">
           <dt>Reason for declining</dt>
@@ -69,7 +69,7 @@ async function decline() {
         </template>
         <template v-if="ask.engagement">
           <dt>Planned</dt>
-          <dd><template v-if="ask.engagement.start">{{ daysOf(ask.engagement.start, ask.engagement.end) }}, </template><NuxtLink v-if="ask.engagement.id" :to="`/engagements/${ask.engagement.id}`" class="text-accent hover:underline">{{ ask.engagement.code }}</NuxtLink></dd>
+          <dd><template v-if="ask.engagement.start">{{ daysOf(ask.engagement.start, ask.engagement.end) }}, </template><NuxtLink v-if="ask.engagement.id" :to="`/engagements/${ask.engagement.id}`" class="sk-link">{{ ask.engagement.code }}</NuxtLink></dd>
         </template>
       </AskFacts>
     </section>

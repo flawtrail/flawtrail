@@ -92,7 +92,7 @@ function toggleLabel(key: string, on: boolean) {
           <p class="text-sm font-medium text-ink">{{ data?.enabled ? "On" : "Off" }}</p>
           <p class="text-xs text-muted">{{ data?.configured ? "The provider is set up." : "Add a provider below first." }}</p>
         </div>
-        <Switch :model-value="!!data?.enabled" :disabled="!data?.configured" size="md" @update:model-value="setEnabled" />
+        <Switch :model-value="!!data?.enabled" :disabled="!data?.configured" size="md" aria-label="AI assistant" @update:model-value="setEnabled" />
       </div>
     </SettingsSection>
 

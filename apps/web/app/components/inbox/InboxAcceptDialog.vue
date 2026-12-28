@@ -107,7 +107,7 @@ async function accept() {
     <form v-else id="accept-report" class="flex flex-col gap-4" @submit.prevent="accept" @keydown.ctrl.enter.prevent="accept" @keydown.meta.enter.prevent="accept">
       <div class="flex flex-col gap-1.5">
         <Select v-model="engagementId" label="Engagement" :options="engagementOptions" :placeholder="engagements ? 'Choose an engagement' : 'Loading'" :disabled="!engagements" />
-        <p v-if="can('engagements.manage')" class="sk-help">Not listed? <NuxtLink to="/engagements?new=1" class="text-accent hover:underline">Create an engagement</NuxtLink> first. The report stays in the inbox.</p>
+        <p v-if="can('engagements.manage')" class="sk-help">Not listed? <NuxtLink to="/engagements?new=1" class="sk-link">Create an engagement</NuxtLink> first. The report stays in the inbox.</p>
       </div>
       <Segmented v-if="items.length === 1" v-model="as" full :options="[{ value: 'new', label: 'As a new finding' }, { value: 'existing', label: 'Add to existing finding' }]" />
       <Select v-if="as === 'new'" v-model="systemId" label="System" :options="systemOptions" :help="systemId === 'none' ? 'Without a system, no owner is asked to fix it. You can choose one later.' : undefined" />

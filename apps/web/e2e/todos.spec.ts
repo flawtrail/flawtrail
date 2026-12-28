@@ -56,7 +56,7 @@ test("a TODO in a finding is seen in the list, and named before QA", async ({ pa
 
   const send = page.getByRole("button", { name: "Send to QA" }).first();
   await send.click();
-  const advice = page.getByRole("dialog", { name: "Before you send it to QA" });
+  const advice = page.getByRole("dialog", { name: "Check before you send to QA" });
   await expect(advice.getByText("1 TODO left and 3 empty sections")).toBeVisible();
   await advice.getByRole("button", { name: /Impact/ }).click();
   await expect(advice).toHaveCount(0);

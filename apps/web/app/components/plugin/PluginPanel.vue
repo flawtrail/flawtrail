@@ -32,7 +32,7 @@ const headingId = useId();
       <PluginTrust v-if="plugin.repository" trust="untrusted" :title="`From ${pluginOrigin(plugin)}`" />
       <Icon v-else-if="!plugin.iconImage" name="blocks" :size="13" class="text-faint" :title="`From ${pluginOrigin(plugin)}`" />
     </div>
-    <p v-if="error" class="text-sm text-muted [overflow-wrap:anywhere]">{{ error }} <button type="button" class="font-medium text-accent hover:underline" @click="load">Try again</button></p>
+    <p v-if="error" class="text-sm text-muted [overflow-wrap:anywhere]">{{ error }} <button type="button" class="font-medium sk-link" @click="load">Try again</button></p>
     <PluginBlocks v-if="data || asked.length" :blocks="data?.blocks ?? []" :actions="data?.actions ?? []" :plugin="plugin" :place="place" :asked="asked" @changed="changed" />
   </section>
 </template>

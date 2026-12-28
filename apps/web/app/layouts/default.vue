@@ -79,13 +79,13 @@ onKeyStroke(true, async (e) => {
   <div class="flex h-dvh flex-col overflow-clip bg-bg">
     <DemoBar v-if="me?.demo" />
     <div class="flex min-h-0 flex-1">
-      <aside
+      <div
         class="hidden shrink-0 overflow-hidden bg-panel transition-[width,visibility] duration-200 ease-out lg:block"
         :class="visible ? 'w-[15rem]' : 'invisible w-0'"
         :inert="!visible"
       >
         <AppSidebar v-if="!fullBleed || visible" class="w-[15rem] border-r border-line" @collapse="toggle" />
-      </aside>
+      </div>
 
       <Sheet v-model:open="mobileOpen" side="left" width-class="w-[min(86vw,300px)]">
         <AppSidebar mobile @navigate="mobileOpen = false" @collapse="mobileOpen = false" />
@@ -111,13 +111,12 @@ onKeyStroke(true, async (e) => {
           <span class="hidden truncate text-base font-semibold tracking-tight sm:inline">{{ area }}</span>
           <button
             type="button"
-            :aria-label="$t('app.search.workspace')"
             class="ml-auto flex h-10 shrink-0 items-center justify-center gap-2 rounded-md px-2.5 text-sm text-muted hover:border-line-strong hover:text-ink sm:mr-2 sm:h-9 sm:w-[14rem] sm:border sm:border-line sm:bg-bg xl:w-[18rem]"
             @click="paletteOpen = true"
           >
             <Icon name="search" :size="17" />
-            <span class="hidden min-w-0 flex-1 truncate text-left sm:block">{{ $t("app.search.workspace") }}</span>
-            <Kbd class="max-sm:hidden" shortcut="Mod+K" />
+            <span class="min-w-0 flex-1 truncate text-left max-sm:sr-only">{{ $t("app.search.workspace") }}</span>
+            <Kbd class="max-sm:hidden" shortcut="Mod+K" aria-hidden="true" />
           </button>
           <Tooltip :content="$t('app.shortcuts.title')" shortcut="?">
             <button type="button" class="sk-icon-button max-sm:hidden" :aria-label="$t('app.shortcuts.title')" @click="shortcuts = true">

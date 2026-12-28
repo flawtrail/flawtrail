@@ -136,9 +136,7 @@ async function confirmed() {
       </table>
       <p class="mt-4 flex items-start gap-2 text-sm text-muted"><Icon name="shield-check" :size="15" class="mt-0.5 shrink-0" />Each request says what happened, who did it and where, with a link. It never includes the title or text of a finding, comments, evidence or IP addresses.</p>
     </template>
-    <EmptyState v-else icon="webhook" title="No webhooks yet" description="A webhook sends a signed request to a URL you choose when something happens, such as a finding being released. It contains references and links, never the title or text of a finding." compact>
-      <Button variant="primary" icon="plus" @click="startEdit('new')">New webhook</Button>
-    </EmptyState>
+    <EmptyState v-else icon="webhook" title="No webhooks yet" description="A webhook sends a signed request to a URL you choose when something happens, such as a finding being released. It contains references and links, never the title or text of a finding." compact />
 
     <!-- Detail -->
     <Sheet v-model:open="sheetOpen" :title="selected?.name" width-class="w-[min(94vw,600px)]">

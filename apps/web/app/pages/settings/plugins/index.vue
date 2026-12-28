@@ -187,7 +187,7 @@ async function setAll(enabled: boolean) {
           <PluginCard v-for="a in untrusted" :key="`${a.repository!.id} ${a.id}`" :plugin="a" @look="pick(a.id, a.newest, a.repository)" />
         </ul>
       </section>
-      <p class="mt-5 text-xs text-muted">Looking for more? Add sources under <button type="button" class="font-medium text-accent hover:underline" @click="tab = 'sources'">Sources</button>.</p>
+      <p class="mt-5 text-xs text-muted">Looking for more? Add sources under <button type="button" class="font-medium sk-link" @click="tab = 'sources'">Sources</button>.</p>
     </section>
 
     <section v-else class="pt-5" aria-label="Plugin sources">

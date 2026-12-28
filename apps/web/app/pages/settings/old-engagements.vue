@@ -73,10 +73,10 @@ const keepOpen = computed({ get: () => !!keeping.value, set: (v) => !v && (keepi
           <Notice v-if="form.on && form.what.some((w) => w !== 'remind')" tone="danger">
             Deleted data can only be recovered from a backup that still has it. The first deletion is at the earliest 30 days after you save this.
           </Notice>
-          <div class="flex flex-wrap items-center gap-3">
-            <Button type="submit" variant="primary" size="sm" :loading="saving" :disabled="!dirty || !!wrong">Save</Button>
+          <div class="flex flex-wrap items-center justify-end gap-3">
             <span v-if="wrong" class="text-xs text-danger">{{ wrong }}</span>
             <span v-else-if="dirty" class="text-xs text-muted">Unsaved changes</span>
+            <Button type="submit" variant="primary" :loading="saving" :disabled="!dirty || !!wrong">Save</Button>
           </div>
         </form>
         <div v-if="data.customers.length" class="border-t border-line pt-4">

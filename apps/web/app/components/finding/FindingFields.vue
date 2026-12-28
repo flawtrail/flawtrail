@@ -45,7 +45,7 @@ const YES_NO = [{ value: "true", label: "Yes" }, { value: "false", label: "No" }
           </p>
         </template>
         <p v-else class="sk-fact-text text-sm max-lg:[overflow-wrap:anywhere] lg:truncate" :class="has(d) ? 'text-ink-2' : 'text-faint'" :title="shown(d) || undefined">
-          <a v-if="d.type === 'url' && has(d)" :href="shown(d)" target="_blank" rel="noopener noreferrer" class="text-accent hover:underline">{{ shown(d) }}</a>
+          <a v-if="d.type === 'url' && has(d)" :href="shown(d)" target="_blank" rel="noopener noreferrer" class="sk-link">{{ shown(d) }}</a>
           <template v-else>{{ shown(d) || "Not set" }}</template>
         </p>
       </dd>

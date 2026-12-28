@@ -74,8 +74,8 @@ type Greys = Record<(typeof SURFACES)[number] | (typeof TEXTS)[number], string>;
 
 /** The usual greys. The same as in styles/tokens.css. */
 export const COOL_GREYS: { light: Greys; dark: Greys } = {
-  light: { bg: "#f6f7fb", panel: "#ffffff", raised: "#ffffff", sunken: "#eef0f6", line: "#e3e5ef", "line-strong": "#c6cada", ink: "#1c2035", "ink-2": "#42485e", muted: "#636a81", faint: "#757c90" },
-  dark: { bg: "#11121c", panel: "#191b29", raised: "#222535", sunken: "#131522", line: "#2c3043", "line-strong": "#44495f", ink: "#f2f2fb", "ink-2": "#cacde0", muted: "#a2a7bf", faint: "#9095ad" },
+  light: { bg: "#f6f7fb", panel: "#ffffff", raised: "#ffffff", sunken: "#eef0f6", line: "#e3e5ef", "line-strong": "#c6cada", ink: "#1c2035", "ink-2": "#42485e", muted: "#5a6177", faint: "#646b81" },
+  dark: { bg: "#11121c", panel: "#191b29", raised: "#222535", sunken: "#131522", line: "#2c3043", "line-strong": "#44495f", ink: "#f2f2fb", "ink-2": "#cacde0", muted: "#a2a7bf", faint: "#9297af" },
 };
 /** What text stands on. */
 const UNDER_TEXT = ["bg", "panel", "raised", "sunken"] as const;

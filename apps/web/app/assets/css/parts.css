@@ -17,6 +17,14 @@
     font: 750 1.03rem/1.4 var(--sk-font-display);
     letter-spacing: -0.032em;
   }
+  /* A link or a button in a sentence: underlined, because colour alone doesn't show it to everyone. */
+  .sk-link {
+    color: var(--sk-accent);
+    text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+    text-underline-offset: 2px;
+  }
+  .sk-link:hover { color: var(--sk-accent-hover); text-decoration-color: currentColor; }
   .sk-action {
     display: inline-flex;
     align-items: center;

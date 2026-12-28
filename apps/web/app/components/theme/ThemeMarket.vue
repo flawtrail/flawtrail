@@ -116,11 +116,11 @@ async function lookAgain() {
             <dt>Licence</dt><dd>{{ offer.license || "Not specified" }}</dd>
             <template v-if="look?.fonts.length"><dt>Fonts</dt><dd><p v-for="f in look.fonts" :key="f.family">{{ f.family }}, {{ f.license }}</p></dd></template>
             <template v-if="look?.includes.length"><dt>Components</dt><dd>{{ listed(look.includes) }}</dd></template>
-            <template v-if="offer.url"><dt>Source</dt><dd><a :href="offer.url" target="_blank" rel="noopener noreferrer nofollow" class="text-accent hover:underline">{{ shortAddress(offer.url) }}</a></dd></template>
+            <template v-if="offer.url"><dt>Source</dt><dd><a :href="offer.url" target="_blank" rel="noopener noreferrer nofollow" class="sk-link">{{ shortAddress(offer.url) }}</a></dd></template>
           </dl>
           <p v-if="offer.notes" class="rounded-md bg-sunken px-3 py-2 whitespace-pre-line text-ink-2 [overflow-wrap:anywhere]">{{ offer.notes }}</p>
           <p class="text-xs leading-relaxed text-muted">Themes only change how reports look. They can't run code, read your findings or connect to other systems.</p>
-          <p v-if="offer.installed.length" class="text-ink-2">Already added as <template v-for="(t, i) in offer.installed" :key="t.id"><template v-if="i">, </template><NuxtLink :to="`/settings/themes/${t.id}`" class="font-medium text-accent hover:underline">{{ t.name }}</NuxtLink></template>.</p>
+          <p v-if="offer.installed.length" class="text-ink-2">Already added as <template v-for="(t, i) in offer.installed" :key="t.id"><template v-if="i">, </template><NuxtLink :to="`/settings/themes/${t.id}`" class="font-medium sk-link">{{ t.name }}</NuxtLink></template>.</p>
         </template>
         <ErrorText v-if="problem || offer?.refused">{{ problem || offer?.refused }}</ErrorText>
         <Button v-if="offer?.builtIn" variant="primary" class="w-full" :disabled="!!offer.refused" @click="start">Use as starting point</Button>

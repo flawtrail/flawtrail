@@ -100,7 +100,7 @@ test("an agent sends a script, corrects what it said about it, and takes it back
     expect((await use(agent.api, "update_evidence", { evidenceId: evidenceIds[0], caption: "Counts ten orders and stops" })).error).toBeUndefined();
 
     await page.goto(`/engagements/${engagement}/triage`);
-    await page.locator(`[data-triage="${mine}"]`).click();
+    await page.locator(`[data-queue="${mine}"]`).click();
     await expect(page.getByText("Counts ten orders and stops").first()).toBeVisible();
     await expect(page.getByText("count_orders.py").first()).toBeVisible();
 

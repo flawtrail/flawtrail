@@ -61,6 +61,7 @@ const setField = (key: string, value: unknown) => emit("patch", { fields: { [key
           <Select
             v-if="editable"
             :model-value="f.severity"
+            aria-label="Severity"
             :options="severityOptions"
             variant="quiet"
             class="-mx-2 [&_[data-part=trigger]]:h-(--fact-row)"
@@ -80,7 +81,7 @@ const setField = (key: string, value: unknown) => emit("patch", { fields: { [key
           <CvssBadge v-else :cvss="f.cvss" :rated="f.severity" />
           <p v-if="shift" class="mt-0.5 text-xs text-muted">
             Rated {{ shift.raised ? "higher" : "lower" }} by the testers.
-            <button v-if="editable" type="button" class="font-medium text-accent hover:underline" @click="emit('patch', { severity: shift.from })">Use {{ SEVERITY_META[shift.from].label }}</button>
+            <button v-if="editable" type="button" class="font-medium sk-link" @click="emit('patch', { severity: shift.from })">Use {{ SEVERITY_META[shift.from].label }}</button>
           </p>
         </dd>
       </div>
@@ -169,7 +170,7 @@ const setField = (key: string, value: unknown) => emit("patch", { fields: { [key
           </p>
           <p v-if="f.duplicateOf" class="text-xs text-muted">
             Duplicate of
-            <NuxtLink :to="`/engagements/${f.engagement.id}/findings/${f.duplicateOf.id}`" class="text-accent hover:underline">{{ f.duplicateOf.ref ?? f.duplicateOf.title }}</NuxtLink>
+            <NuxtLink :to="`/engagements/${f.engagement.id}/findings/${f.duplicateOf.id}`" class="sk-link">{{ f.duplicateOf.ref ?? f.duplicateOf.title }}</NuxtLink>
           </p>
         </dd>
       </div>

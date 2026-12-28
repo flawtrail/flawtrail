@@ -289,10 +289,10 @@ function write(letter: Letter, given: EmailLook, language: string): EmailText {
 ${s.rows
   .map(
     (r) => `<div class="line" style="padding:10px 0;border-top:1px solid #e3e5ef">
-<a class="link" href="${esc(r.url)}" style="color:${light["--sk-accent"]};font-weight:500;text-decoration:underline">${esc(r.text)}</a>${r.findings.map((f) => `\n<div class="muted" style="margin-top:10px;color:#636a81;font-size:13px;line-height:19px"><a class="ink" href="${esc(f.url)}" style="display:block;color:#1c2035;font-size:15px;line-height:21px">${esc(f.title)}</a>${esc(f.facts)}</div>`).join("")}${r.more ? `\n<div class="muted" style="margin-top:10px;color:#636a81;font-size:14px;line-height:20px">${esc(more(r.more))}</div>` : ""}
+<a class="link" href="${esc(r.url)}" style="color:${light["--sk-accent"]};font-weight:500;text-decoration:underline">${esc(r.text)}</a>${r.findings.map((f) => `\n<div class="muted" style="margin-top:10px;color:#5a6177;font-size:13px;line-height:19px"><a class="ink" href="${esc(f.url)}" style="display:block;color:#1c2035;font-size:15px;line-height:21px">${esc(f.title)}</a>${esc(f.facts)}</div>`).join("")}${r.more ? `\n<div class="muted" style="margin-top:10px;color:#5a6177;font-size:14px;line-height:20px">${esc(more(r.more))}</div>` : ""}
 </div>`,
   )
-  .join("\n")}${s.more ? `\n<div class="line muted" style="padding:10px 0;border-top:1px solid #e3e5ef;color:#636a81;font-size:14px">${esc(more(s.more))}</div>` : ""}`;
+  .join("\n")}${s.more ? `\n<div class="line muted" style="padding:10px 0;border-top:1px solid #e3e5ef;color:#5a6177;font-size:14px">${esc(more(s.more))}</div>` : ""}`;
 
   const html = `<!doctype html>
 <html lang="${esc(language)}">
@@ -319,12 +319,12 @@ ${s.rows
 <body class="page" style="margin:0;padding:0;background:#f6f7fb">
 <table role="presentation" class="page" width="100%" cellpadding="0" cellspacing="0" style="background:#f6f7fb"><tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:22px;text-align:left">
-<tr><td class="muted" style="padding:0 4px 12px;color:#636a81;font-size:14px">${esc(from)}</td></tr>
+<tr><td class="muted" style="padding:0 4px 12px;color:#5a6177;font-size:14px">${esc(from)}</td></tr>
 <tr><td class="panel" style="padding:24px;background:#ffffff;border:1px solid #e3e5ef;border-radius:12px">
 <p class="soft" style="margin:0;color:#42485e">${esc(letter.intro)}</p>${letter.sections.map(section).join("")}
 <p style="margin:24px 0 0"><a class="button" href="${esc(letter.button.url)}" style="display:inline-block;padding:10px 18px;border-radius:8px;background:${light["--sk-accent"]};color:${light["--sk-accent-ink"]};font-weight:600;text-decoration:none">${esc(emailLine(letter.button.label))}</a></p>
 </td></tr>
-<tr><td class="muted" style="padding:14px 4px 0;color:#636a81;font-size:13px;line-height:19px">${esc(letter.footer)} <a class="link" href="${esc(choose)}" style="color:${light["--sk-accent"]}">${esc(chooseText)}</a>.</td></tr>
+<tr><td class="muted" style="padding:14px 4px 0;color:#5a6177;font-size:13px;line-height:19px">${esc(letter.footer)} <a class="link" href="${esc(choose)}" style="color:${light["--sk-accent"]}">${esc(chooseText)}</a>.</td></tr>
 </table>
 </td></tr></table>
 </body>

@@ -66,7 +66,7 @@ const affected = computed(() => (showAffected.value ? props.detail.affected : pr
       <p v-if="detail.owasp" class="text-ink-2"><span class="font-mono text-[0.75rem]">{{ detail.owasp }}</span> {{ detail.owaspName }}</p>
       <ul v-if="detail.references.length" class="flex flex-col gap-0.5">
         <li v-for="r in detail.references" :key="r" class="truncate">
-          <a :href="r" target="_blank" rel="noopener noreferrer" class="text-accent hover:underline">{{ r }}</a>
+          <a :href="r" target="_blank" rel="noopener noreferrer" class="sk-link">{{ r }}</a>
         </li>
       </ul>
     </section>

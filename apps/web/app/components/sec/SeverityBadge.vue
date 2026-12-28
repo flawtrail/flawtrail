@@ -29,7 +29,7 @@ const shift = computed(() => cvssShift(props.severity, props.score));
   <span v-else class="inline-flex overflow-hidden rounded-md text-xs whitespace-nowrap">
     <span :class="['sk-severity rounded-none', variant === 'solid' ? SEV_SOLID[sev] : `sk-severity-${sev}`]">
       {{ short ? meta.short : meta.label }}
-      <span v-if="score != null && !shift" class="font-mono font-medium opacity-80"><span class="sr-only">CVSS </span>{{ score.toFixed(1) }}</span>
+      <span v-if="score != null && !shift" class="font-mono font-medium"><span class="sr-only">CVSS </span>{{ score.toFixed(1) }}</span>
     </span>
     <Tooltip v-if="shift" :content="$t(shift.raised ? 'terms.cvss.raisedAbout' : 'terms.cvss.loweredAbout')">
       <span class="inline-flex items-center gap-1 rounded-r-md border border-l-0 border-line bg-sunken px-2 text-ink-2">

@@ -212,7 +212,7 @@ const editorRef = ref<{ insert: (text: string) => void; goTo: (line: number, col
         <span class="grid size-7 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent">
           <Icon :name="draft.icon || 'puzzle'" :size="15" />
         </span>
-        <span class="min-w-0 text-sm font-semibold text-ink [overflow-wrap:anywhere] sm:truncate">{{ draft.label || "Untitled" }}</span>
+        <h1 class="min-w-0 text-sm font-semibold text-ink [overflow-wrap:anywhere] sm:truncate">{{ draft.label || "Untitled" }}</h1>
         <Badge tone="muted">{{ draft.inline ? "Inline" : "Block" }}</Badge>
         <Badge v-if="!draft.enabled" tone="muted">Off</Badge>
       </div>

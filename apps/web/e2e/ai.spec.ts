@@ -232,7 +232,7 @@ test("a finding is drafted from proof, read, and created with its evidence", asy
   await dialog.locator("input[type=file]").setInputFiles({ name: "portal.png", mimeType: "image/png", buffer: png });
   await expect(dialog.getByText("portal.png")).toBeVisible();
   await dialog.locator("input[type=file]").setInputFiles({ name: "tool.exe", mimeType: "application/octet-stream", buffer: Buffer.from("MZ") });
-  await expect(dialog.getByRole("alert")).toContainText("can't be used");
+  await expect(dialog.getByRole("alert")).toContainText("can't be evidence");
 
   await dialog.getByRole("button", { name: "Write draft" }).click();
   await expect(dialog.getByLabel("Title")).toHaveValue("Any merchant can refund another merchant's payments");
@@ -341,7 +341,7 @@ test("an engagement kept away from AI refuses a draft and facts", async ({ page,
     const { items } = (await (await page.request.get(`/api/engagements/${id}/findings`)).json()) as { items: { id: string }[] };
     expect((await page.request.post("/api/ai/facts", { data: { findingId: items[0]!.id }, headers })).status()).toBe(403);
     await page.goto(`/engagements/${id}/findings/${items[0]!.id}`);
-    await expect(page.getByLabel("Details").getByText("Severity", { exact: true })).toBeVisible();
+    await expect(page.getByLabel("Details").getByRole("combobox", { name: "Severity" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Suggest facts with AI" })).toHaveCount(0);
     expect(received).toHaveLength(sent);
   } finally {

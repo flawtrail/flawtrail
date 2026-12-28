@@ -304,7 +304,7 @@ const lastSeen = (u: Person) => u.lastSeenAt ?? u.lastLoginAt;
         <TextField v-model="edit.phone" label="Phone" type="tel" autocomplete="off" />
         <PersonPlace v-model="edit.place" :vendors="data.vendors" :customers="data.customers" :everywhere="everywhereOf(edit.roleId)" />
         <Select v-model="edit.roleId" label="Role" :options="roleOptions(edit.place)" :help="humanRoles.find((r) => r.id === edit.roleId)?.description" />
-        <p v-if="editing.id === me?.id" class="text-xs text-muted">Your password and two-factor authentication are under <NuxtLink to="/settings/account" class="font-medium text-accent hover:underline">Your account</NuxtLink>.</p>
+        <p v-if="editing.id === me?.id" class="text-xs text-muted">Your password and two-factor authentication are under <NuxtLink to="/settings/account" class="font-medium sk-link">Your account</NuxtLink>.</p>
         <TextField
           v-else
           v-model="edit.password"

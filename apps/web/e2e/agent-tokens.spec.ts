@@ -157,7 +157,7 @@ test("another key is one press from its row, and stops when it is revoked", asyn
   const { id } = (await (await admin.post("/api/agents", { data: { name: NAME, ownerId: await me(admin) } })).json()) as { id: string };
   await prisma.engagementMember.create({ data: { engagementId: shop.id, userId: id, role: "agent" } });
   await page.goto("/settings/agents");
-  await page.getByRole("button", { name: `New API key for ${NAME}` }).click();
+  await page.getByRole("button", { name: `Add API key for ${NAME}` }).click();
   const dialog = page.getByRole("dialog", { name: `New API key for ${NAME}` });
   // Where the agent is already is ticked, and can be left out like any other.
   await expect(dialog.getByRole("checkbox", { name: shop.title })).toBeChecked();

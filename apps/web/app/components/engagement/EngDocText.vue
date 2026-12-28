@@ -27,7 +27,7 @@ function text(n: DocNode): VNodeChild {
     else if (m.type === "italic") out = h("em", out);
     else if (m.type === "code") out = h("code", { class: "rounded-xs bg-sunken px-1 py-px font-mono text-[0.75rem] text-ink" }, out);
     else if (m.type === "strike") out = h("s", out);
-    else if (m.type === "link" && typeof m.attrs?.href === "string" && /^https?:\/\//.test(m.attrs.href)) out = h("a", { href: m.attrs.href, target: "_blank", rel: "noopener noreferrer", title: m.attrs.href, class: "text-accent underline underline-offset-2" }, out);
+    else if (m.type === "link" && typeof m.attrs?.href === "string" && /^https?:\/\//.test(m.attrs.href)) out = h("a", { href: m.attrs.href, target: "_blank", rel: "noopener noreferrer", title: m.attrs.href, class: "sk-link" }, out);
   }
   return out;
 }

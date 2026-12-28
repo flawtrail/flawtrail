@@ -63,7 +63,7 @@ async function publish() {
           <h3 class="font-semibold text-ink">{{ count(staying) === 1 ? "1 report keeps its version" : `${count(staying)} reports keep their version` }}</h3>
           <ul class="mt-1 flex flex-col text-ink-2">
             <li v-for="e in staying.items.slice(0, SHOWN)" :key="e.id" class="flex min-w-0 gap-2 py-0.5">
-              <NuxtLink :to="`/engagements/${e.id}/settings#theme`" class="min-w-0 truncate text-accent hover:underline">{{ e.code }} {{ e.title }}</NuxtLink>
+              <NuxtLink :to="`/engagements/${e.id}/settings#theme`" class="min-w-0 truncate sk-link">{{ e.code }} {{ e.title }}</NuxtLink>
               <span class="shrink-0 text-muted">version {{ e.version }}</span>
             </li>
             <li v-if="count(staying) > Math.min(SHOWN, staying.items.length)" class="py-0.5 text-muted">

@@ -422,7 +422,7 @@ const team = computed(() => engagement.value.team);
     </div>
 
     <div class="min-h-0 flex-1 overflow-y-auto lg:grid lg:grid-cols-[minmax(0,1fr)_21.25rem] min-[110rem]:grid-cols-[minmax(0,1fr)_26rem] lg:overflow-hidden">
-      <main class="sk-scroll min-w-0 lg:overflow-y-auto">
+      <div class="sk-scroll min-w-0 lg:overflow-y-auto">
         <div class="mx-auto max-w-[50rem] min-[110rem]:max-w-[60rem] px-5 pb-24 pt-6 sm:px-8 lg:px-6 xl:px-10">
           <div class="flex flex-wrap items-center gap-2">
             <SeverityBadge :severity="f.severity" variant="solid" :score="f.cvss?.score ?? null" />
@@ -447,7 +447,7 @@ const team = computed(() => engagement.value.team);
             <Icon :name="banner.icon" :size="15" class="mt-0.5 shrink-0 text-muted" />
             <span>
               {{ banner.text }}
-              <NuxtLink v-if="f.duplicateOf" :to="`${base}/findings/${f.duplicateOf.id}`" class="text-accent hover:underline">Open {{ f.duplicateOf.ref ?? "the original" }}</NuxtLink>
+              <NuxtLink v-if="f.duplicateOf" :to="`${base}/findings/${f.duplicateOf.id}`" class="sk-link">Open {{ f.duplicateOf.ref ?? "the original" }}</NuxtLink>
             </span>
           </p>
 
@@ -496,7 +496,7 @@ const team = computed(() => engagement.value.team);
             </div>
           </section>
         </div>
-      </main>
+      </div>
 
       <aside class="sk-scroll min-w-0 border-t border-line bg-panel px-5 lg:overflow-y-auto lg:border-l lg:border-t-0" aria-label="Details">
         <div v-if="released" class="border-b border-line py-4">

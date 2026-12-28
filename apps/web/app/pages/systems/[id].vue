@@ -246,7 +246,7 @@ const window_ = (e: { startDate: string | null; endDate: string | null }) => {
       <aside class="flex min-w-0 flex-col gap-8">
         <section aria-labelledby="h-tested">
           <h2 id="h-tested" class="mb-2 text-sm font-semibold text-ink">Last tested</h2>
-          <p v-if="s.tested.last" class="text-sm text-ink-2">{{ formatDate(s.tested.last.deliveredAt, { day: "numeric", month: "long", year: "numeric" }) }}, <NuxtLink :to="`/engagements/${s.tested.last.id}`" class="text-accent hover:underline">{{ s.tested.last.code }}</NuxtLink></p>
+          <p v-if="s.tested.last" class="text-sm text-ink-2">{{ formatDate(s.tested.last.deliveredAt, { day: "numeric", month: "long", year: "numeric" }) }}, <NuxtLink :to="`/engagements/${s.tested.last.id}`" class="sk-link">{{ s.tested.last.code }}</NuxtLink></p>
           <p v-else class="text-sm text-muted">No tests delivered yet.</p>
           <p v-if="s.tested.again" class="mt-1.5 flex items-start gap-1.5 text-sm text-warning"><Icon name="calendar-clock" :size="14" class="mt-0.5 shrink-0" />{{ againText("It", s.tested.nextBy!, s.tested.again) }}</p>
           <p v-else-if="rhythm" class="mt-1 text-xs text-muted">{{ rhythm }}</p>

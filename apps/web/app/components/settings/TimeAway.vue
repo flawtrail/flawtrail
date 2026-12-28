@@ -27,7 +27,7 @@ async function turnOn() {
   <div v-if="!on" class="flex flex-col items-start gap-3 text-sm text-ink-2">
     <p>{{ $t("account.away.isOff", { organisation: me?.org?.name || $t("account.away.yourOrganisation") }) }}</p>
     <Button variant="primary" :loading="busy" @click="turnOn">{{ $t("account.away.turnOn") }}</Button>
-    <p class="text-xs text-muted"><TextParts text="account.away.turnOffAgain"><template #link="{ text }"><NuxtLink to="/settings" class="text-accent underline underline-offset-2">{{ text }}</NuxtLink></template></TextParts></p>
+    <p class="text-xs text-muted"><TextParts text="account.away.turnOffAgain"><template #link="{ text }"><NuxtLink to="/settings" class="sk-link">{{ text }}</NuxtLink></template></TextParts></p>
   </div>
   <AwayList v-else :items="items" @changed="changes++" />
 </template>

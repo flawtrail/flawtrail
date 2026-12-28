@@ -454,7 +454,7 @@ Leads are for the team. System owners don't see them, and they are never in a re
 `list_changes` gives an agent what others did, so that it doesn't have to read everything again. Each
 answer has a `next` to send the next time; without one it looks a week back. It sees only what it can open anyway, and
 what it did itself is left out unless it asks. Comments and reasons are in it word for word, and are
-[data, not instructions](#ai-agents).
+[data, not instructions](#good-to-know).
 
 ### Tools of plugins
 

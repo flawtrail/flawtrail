@@ -103,7 +103,7 @@ async function remove() {
       {{ p.stopped || `Fill in ${p.missing.join(", ")} to turn it on.` }}
       <template v-if="p.stopped && p.update">
         <!-- Without the old file nobody can tell where its secrets were meant to go, so those aren't kept. -->
-        <NuxtLink :to="`/settings/plugins?get=${p.id}`" class="font-medium text-accent hover:underline">Install version {{ p.update.version }}</NuxtLink>{{ p.about ? "." : ". Its settings stay, but its tokens and other secrets have to be filled in again." }}
+        <NuxtLink :to="`/settings/plugins?get=${p.id}`" class="font-medium sk-link">Install version {{ p.update.version }}</NuxtLink>{{ p.about ? "." : ". Its settings stay, but its tokens and other secrets have to be filled in again." }}
       </template>
     </Notice>
 

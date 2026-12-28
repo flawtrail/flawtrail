@@ -79,7 +79,7 @@ async function submit() {
       <Button type="submit" variant="primary" size="md" :loading="busy" class="mt-2 h-11 w-full justify-center text-base" icon-right="arrow-right">{{ $t("app.common.continue") }}</Button>
     </form>
     <div class="mt-5 flex flex-col items-center gap-2 text-sm">
-      <NuxtLink :to="{ path: '/second-step', query: { ...(!recovery && { recovery: '1' }), next } }" replace class="font-medium text-accent hover:underline">{{ recovery ? $t("signin.code.useApp") : $t("signin.code.useRecovery") }}</NuxtLink>
+      <NuxtLink :to="{ path: '/second-step', query: { ...(!recovery && { recovery: '1' }), next } }" replace class="font-medium sk-link">{{ recovery ? $t("signin.code.useApp") : $t("signin.code.useRecovery") }}</NuxtLink>
       <NuxtLink :to="{ path: '/login', query: { next } }" class="text-muted hover:text-ink hover:underline">{{ $t("signin.code.someoneElse") }}</NuxtLink>
     </div>
     <p v-if="recovery" class="mt-6 text-center text-xs text-muted">{{ $t("signin.code.lostCodes") }}</p>

@@ -50,7 +50,7 @@ const snippet = computed(() => {
     <Notice>{{ $t("settings.keys.onlyTime") }}</Notice>
     <Field :label="$t('settings.keys.key')">
       <div class="flex items-center gap-1.5">
-        <code class="sk-input flex min-w-0 flex-1 items-center overflow-x-auto whitespace-nowrap font-mono text-xs select-all">{{ secret }}</code>
+        <code tabindex="0" class="sk-input flex min-w-0 flex-1 items-center overflow-x-auto whitespace-nowrap font-mono text-xs select-all">{{ secret }}</code>
         <Button variant="secondary" size="sm" icon="copy" @click="copyText(secret, $t('settings.keys.keyCopied'))">{{ $t("app.common.copy") }}</Button>
       </div>
     </Field>

@@ -106,7 +106,7 @@ async function upload() {
       </label>
       <div>
         <Select v-model="tool" label="Scanner" :options="tools" />
-        <p v-for="d in describe" :key="d.to" class="mt-1.5 text-xs text-muted">Importing a CSV file from another tool? <NuxtLink :to="d.to" class="font-medium text-accent hover:underline">Describe it once in {{ d.name }}</NuxtLink>.</p>
+        <p v-for="d in describe" :key="d.to" class="mt-1.5 text-xs text-muted">Importing a CSV file from another tool? <NuxtLink :to="d.to" class="font-medium sk-link">Describe it once in {{ d.name }}</NuxtLink>.</p>
       </div>
       <Switch v-model="informational" label="Include informational issues" help="Mostly noise, such as missing headers, banners and version strings." />
       <p v-if="error" class="text-sm text-danger" role="alert">{{ error }}</p>
@@ -125,7 +125,7 @@ async function upload() {
       </dl>
       <p v-if="result.attackPaths" class="flex items-start gap-2 text-sm text-ink-2">
         <Icon name="route" :size="15" class="mt-0.5 shrink-0 text-muted" />
-        <span>{{ plural(result.attackPaths, "attack path") }} proposed. <NuxtLink :to="`/engagements/${engagementId}/paths`" class="font-medium text-accent hover:underline" @click="open = false">Review {{ result.attackPaths === 1 ? "it" : "them" }}</NuxtLink> before you include {{ result.attackPaths === 1 ? "it" : "them" }} in the report.</span>
+        <span>{{ plural(result.attackPaths, "attack path") }} proposed. <NuxtLink :to="`/engagements/${engagementId}/paths`" class="font-medium sk-link" @click="open = false">Review {{ result.attackPaths === 1 ? "it" : "them" }}</NuxtLink> before you include {{ result.attackPaths === 1 ? "it" : "them" }} in the report.</span>
       </p>
       <div v-if="result.warnings.length" class="rounded-md bg-warning-soft px-3 py-2 text-sm text-ink-2">
         <p class="font-medium text-warning">{{ plural(result.warnings.length, "warning") }}</p>

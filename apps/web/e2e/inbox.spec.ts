@@ -46,8 +46,8 @@ test("a tester reports a finding without an engagement, and it shows up in Findi
     await expect(dialog).toHaveCount(0);
     await own.goto("/inbox");
     await expect(own.getByRole("heading", { name: "My reports", level: 1 })).toBeVisible();
-    await expect(own.getByRole("option").filter({ hasText: title })).toBeVisible();
-    await expect(own.getByRole("option").filter({ hasText: "Message broker answers" }), "only their own").toHaveCount(0);
+    await expect(own.locator("[data-queue]").filter({ hasText: title })).toBeVisible();
+    await expect(own.locator("[data-queue]").filter({ hasText: "Message broker answers" }), "only their own").toHaveCount(0);
 
     // It isn't a finding yet.
     const search = async () => ((await (await admin.get("/api/findings", { params: { q: title } })).json()) as { items: { id: string; title: string; state: string }[] }).items.filter((f) => f.title === title);
@@ -55,7 +55,7 @@ test("a tester reports a finding without an engagement, and it shows up in Findi
 
     // As the administrator: it is suggested where it belongs, and accepted there.
     await page.goto("/inbox");
-    await page.getByRole("option").filter({ hasText: title }).click();
+    await page.locator("[data-queue]").filter({ hasText: title }).click();
     const preview = isMobile(page) ? page.getByRole("dialog") : page.getByRole("region", { name: "Selected report" });
     await expect(preview.getByText("Probably")).toContainText("Smart meter backend");
     await expect(preview.getByText("lists database dumps")).toBeVisible();
@@ -67,7 +67,7 @@ test("a tester reports a finding without an engagement, and it shows up in Findi
     await expectNoHorizontalOverflow(page);
     await accept.getByRole("button", { name: "Accept", exact: true }).click();
     await expect(page.getByText(/^Accepted as PT-26-016-F\d+/)).toBeVisible();
-    await expect(page.getByRole("option").filter({ hasText: title })).toHaveCount(0);
+    await expect(page.locator("[data-queue]").filter({ hasText: title })).toHaveCount(0);
 
     const [found] = await search();
     findingId = found!.id;
@@ -82,7 +82,7 @@ test("a tester reports a finding without an engagement, and it shows up in Findi
     // The tester follows it to the finding.
     await own.goto("/inbox?state=accepted");
     await hydrated(own);
-    await own.getByRole("option").filter({ hasText: title }).click();
+    await own.locator("[data-queue]").filter({ hasText: title }).click();
     await expect(own.getByRole("link", { name: title }).first()).toHaveAttribute("href", `/findings/${findingId}`);
   } finally {
     await clear(admin, [title], [findingId]);

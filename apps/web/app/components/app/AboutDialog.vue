@@ -21,7 +21,7 @@ const name = config.appName;
       </p>
       <p>
         <TextParts :text="name === 'Flawtrail' ? 'app.about.free' : 'app.about.freeAs'" :values="{ name }">
-          <template #link="{ text }"><a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="noopener noreferrer" class="text-accent underline underline-offset-2">{{ text }}</a></template>
+          <template #link="{ text }"><a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="noopener noreferrer" class="sk-link">{{ text }}</a></template>
         </TextParts>
       </p>
       <p v-if="!config.sourceUrl" class="text-muted">{{ $t("app.about.askForSource") }}</p>

@@ -738,7 +738,7 @@ const outlineSections = computed(() => sectionInputs.value.map((s) => ({ id: s.i
       </aside>
 
       <!-- The sections -->
-      <main ref="canvas" class="sk-canvas sk-scroll relative min-w-0 flex-1 overflow-y-auto" @scroll.passive="onScroll" @click="onCanvasClick">
+      <div ref="canvas" class="sk-canvas sk-scroll relative min-w-0 flex-1 overflow-y-auto" @scroll.passive="onScroll" @click="onCanvasClick">
         <div class="mx-auto max-w-[900px] px-3 pb-[30vh] pt-6 sm:px-6 sm:pt-6">
           <div v-if="!ready" class="flex flex-col gap-5" aria-busy="true">
             <div v-for="n in 3" :key="n" class="sk-page-skel mx-auto w-full">
@@ -778,7 +778,7 @@ const outlineSections = computed(() => sectionInputs.value.map((s) => ({ id: s.i
             />
           </ClientOnly>
         </div>
-      </main>
+      </div>
 
       <!-- Live page preview, and the divider that says how much of the room it gets -->
       <div v-if="previewOpen" v-show="!focusMode" class="@container/pages hidden shrink-0 lg:flex" :style="{ width: previewCss }">

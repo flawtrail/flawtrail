@@ -89,7 +89,7 @@ async function copy(text: string) {
           <p class="text-sm text-ink">{{ data?.twoFactorRequired ? "Required for everyone who signs in with a password" : "Optional" }}</p>
           <p v-if="data && !data.passwordLogin" class="text-xs text-muted">Password sign-in is turned off, so this has no effect.</p>
           <p v-else-if="data" class="text-xs text-muted">{{ data.secondStepPeople }} of {{ plural(data.passwordPeople, "person", "people") }} with a password {{ data.secondStepPeople === 1 ? "has" : "have" }} one.</p>
-          <p v-if="ownFirst" class="mt-1 text-xs text-ink-2">Set up yours first, under <NuxtLink to="/settings/account" class="font-medium text-accent hover:underline">Your account</NuxtLink>. This proves that codes work on this server, so you can't lock everyone out.</p>
+          <p v-if="ownFirst" class="mt-1 text-xs text-ink-2">Set up yours first, under <NuxtLink to="/settings/account" class="font-medium sk-link">Your account</NuxtLink>. This proves that codes work on this server, so you can't lock everyone out.</p>
         </div>
         <Switch :model-value="!!data?.twoFactorRequired" :disabled="ownFirst" size="md" aria-label="Require two-factor authentication" @update:model-value="setSecondStep" />
       </div>
@@ -117,7 +117,7 @@ async function copy(text: string) {
           <p class="text-sm text-ink">{{ p.enabled ? "On" : "Off" }}</p>
           <p class="text-xs text-muted">{{ p.fromEnv ? "Configured by the server environment." : p.ready ? "Ready to use." : "Fill in the details below first." }}</p>
         </div>
-        <Switch :model-value="p.enabled" :disabled="p.fromEnv || !p.ready" size="md" @update:model-value="(v: boolean) => setEnabled(p, v)" />
+        <Switch :model-value="p.enabled" :disabled="p.fromEnv || !p.ready" size="md" :aria-label="TITLES[p.id]" @update:model-value="(v: boolean) => setEnabled(p, v)" />
       </div>
 
       <Field label="Redirect URL" help="Register this in your identity provider.">
