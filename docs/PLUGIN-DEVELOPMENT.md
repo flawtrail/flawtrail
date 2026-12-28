@@ -52,11 +52,11 @@ a version is one file for good.
   JavaScript; they are bundled into the file.
 - **Everything goes through `flawtrail`**, the second argument of every handler.
   Flawtrail checks each call three times: the plugin has the permission, the
-  person who started it has the right, and the engagement isn't kept away from
-  plugins.
+  person who started it has the right, and plugins aren't turned off for the
+  engagement.
 - **Errors are for people.** Throw an `Error` with a sentence that says what
   to do. The person who pressed the button sees it, and it is in the plugin's
-  latest runs.
+  recent runs.
 
 ### Limits for one run
 
@@ -305,7 +305,7 @@ at the least.
 - `places`: `finding`, `engagement` and `palette` (Ctrl+K). Leave it out for a
   button that only makes sense under your own panel or widget (below).
 - `who`: `view` (everyone who sees the record), `edit` (who may write it) or
-  `remediate` (who may track the fix: system owners, fixers and leads. Not every
+  `remediate` (who may track the fix: system owners, assignees and leads. Not every
   tester; Flawtrail would refuse their `findings.update`).
 - `confirm`: a question people answer first. Use it when something leaves
   Flawtrail.
@@ -417,7 +417,7 @@ they like and press your `button`, and only then the tool runs: with what they h
 them, and as them. `list_my_requests` tells the agent what came of it, and with
 `cancel_request` it takes a request back that still waits. With
 `"who": "remediate"` the ones to ask are those who fix the finding. Without a finding or
-engagement it is the owner of the agent.
+engagement it is the agent's owner.
 
 An agent that asks again about the same finding or engagement replaces what it asked before. With
 `keep_earlier: true` in the input it wants an answer to both. Flawtrail adds that field to every tool
@@ -567,7 +567,7 @@ become a ZIP. It holds only what the person who asked may see.
 `at: "delivery"` when someone delivers a report. A check gives advice. It
 can't stop anyone, and when it fails nobody is held up.
 
-### Incoming calls
+### Incoming webhooks
 
 A hook gets an address with a random part, shown under the plugin's settings.
 Anyone who knows it can call it, so check a signature when the other side has
@@ -588,7 +588,7 @@ HMAC-SHA256 in hex. Some systems send the secret itself in a header instead:
 | `flawtrail.evidence.list(findingId)`, `flawtrail.report.get(engagementId)` | Evidence, report text |
 | `flawtrail.comments.add`, `flawtrail.notes.add`, `flawtrail.triage.add`, `flawtrail.templates.add` | Writing. A comment can come from a discussion somewhere else (below) |
 | `flawtrail.triage.accept` | Taking findings out of triage (below) |
-| `flawtrail.requests.list` | What agents asked your tools for that a person has to say yes to. Each is `waiting`, `done`, `refused` or `cancelled`, which means that the agent took it back |
+| `flawtrail.requests.list` | What agents asked your tools for that a person has to say yes to. Each is `waiting`, `done`, `refused` or `cancelled`, which means that the agent withdrew it |
 | `flawtrail.schedules.start(id)` | Running one of your own schedules now, for a "Fetch now" button. Flawtrail starts it as always, at most once a minute. Called sooner, it runs once more when that minute is over |
 | `flawtrail.inbox.add / list` | Findings nobody has placed yet, and what became of them (below) |
 | `flawtrail.storage.get / set / add / delete / list` | Remembering things. `add` stores only when nothing is there and says whether it did: use it for what may happen once |
@@ -642,7 +642,7 @@ export default definePlugin({
 - When the plugin is removed, what it brought goes with it.
 
 A system that can call out itself is faster: give it the address of a
-[hook](#incoming-calls) and call `syncAway` there.
+[hook](#incoming-webhooks) and call `syncAway` there.
 
 **Findings from another system.** When you know the engagement, use
 `triage.add`. When people should decide where something belongs, put it in the
@@ -848,8 +848,8 @@ In a component they are under your plugin's id, on the finding or on the report:
 - Every change is in the audit log with the value's `label`.
 - One value has room for 16 kB as JSON. A plugin can have five of them.
 - A delivered report keeps the values it was delivered with. The next version
-  gets the ones of that day. Without the plugin, or in an engagement that is kept
-  away from plugins, the next version has none.
+  gets the ones of that day. Without the plugin, or in an engagement with plugins
+  turned off, the next version has none.
 
 ## Tests
 

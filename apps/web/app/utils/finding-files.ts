@@ -51,7 +51,7 @@ const EVIDENCE_MAX = 25 * 1024 * 1024;
 const PICTURE_MAX = 15 * 1024 * 1024;
 /** Evidence that Ghostwriter keeps as text. */
 const TEXT_FILE = /\.(?:txt|log|md)$/i;
-const NOTHING = "There is nothing in there that Flawtrail can read. It takes Markdown files (.md) and exports from SysReptor and Ghostwriter.";
+const NOTHING = "No files Flawtrail can read. Supported: Markdown files (.md) and exports from SysReptor and Ghostwriter.";
 
 // ── From a drop or a choice ──
 

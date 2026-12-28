@@ -125,7 +125,7 @@ export function connect(flawtrail: Flawtrail): Platform {
     resolve: async (id) => void (await request(at(id), { method: "PATCH", body: { data: { type: "submission", attributes: { state: "resolved" } } } })),
     notes: {
       comment: "Only your own team can read it. The researcher and Bugcrowd can't.",
-      resolve: "The researcher can see it. It pays nobody. It can't be taken back from here.",
+      resolve: "The researcher can see it. It pays nobody. You can't undo this from Flawtrail.",
     },
   };
 }

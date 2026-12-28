@@ -185,7 +185,7 @@ onKeyStroke(true, (ev) => {
       v-if="!data.items.length"
       icon="list-checks"
       title="No checklists yet"
-      :description="canEdit ? 'Add a methodology from the library (OWASP WSTG, API Top 10, MASVS …) and work through it as you test. A failed check links to the finding it became.' : 'The team hasn\'t added a checklist to this engagement.'"
+      :description="canEdit ? 'Add a methodology from the library, such as OWASP WSTG, API Top 10 or MASVS, and check off each item as you test. Failed checks can be linked to findings.' : 'The team hasn\'t added a checklist to this engagement.'"
     >
       <Menu v-if="canEdit" v-model:open="addOpen" :items="addMenu" width="w-80">
         <Button variant="primary" icon="list-plus">Add checklist</Button>
@@ -212,7 +212,7 @@ onKeyStroke(true, (ev) => {
         </div>
       </header>
 
-      <p v-if="!sections(c).length" class="border-t border-line py-4 text-sm text-muted">{{ show === "failed" ? "No check failed." : "Every check is done." }}</p>
+      <p v-if="!sections(c).length" class="border-t border-line py-4 text-sm text-muted">{{ show === "failed" ? "No failed checks." : "All checks are done." }}</p>
 
       <div v-for="s in sections(c)" :key="s.name" class="border-t border-line">
         <button
@@ -250,7 +250,7 @@ onKeyStroke(true, (ev) => {
               <p class="text-sm leading-6 text-ink">
                 <span v-if="i.ref" class="mr-2 font-mono text-[0.75rem] text-muted">{{ i.ref }}</span>{{ i.title }}
                 <TextButton v-if="i.guidance" class="ml-1.5 align-middle" :aria-expanded="guidanceOpen.has(i.id)" @click.stop="toggleGuidance(i.id)">
-                  {{ guidanceOpen.has(i.id) ? "Hide how" : "How to test" }}
+                  {{ guidanceOpen.has(i.id) ? "Hide instructions" : "How to test" }}
                 </TextButton>
               </p>
               <p v-if="guidanceOpen.has(i.id)" class="mt-1 max-w-prose whitespace-pre-line rounded-md bg-sunken px-3 py-2 text-sm leading-relaxed text-ink-2">{{ i.guidance }}</p>
@@ -272,7 +272,7 @@ onKeyStroke(true, (ev) => {
               <Popover v-if="!i.finding" :open="linkFor === i.id" placement="bottom-end" content-class="w-96 max-w-[calc(100vw-1rem)] p-2" @update:open="(v: boolean) => (linkFor = v ? i.id : null, v && loadFindings())">
                 <button type="button" class="text-xs font-medium text-muted md:opacity-0 pointer-coarse:opacity-100 hover:text-ink focus-visible:opacity-100 group-hover:opacity-100" :class="(focused === i.id || i.status === 'fail') && 'opacity-100'" @click.stop>Link finding</button>
                 <template #content>
-                  <EngFindingPicker :findings="findings" placeholder="Search this engagement's findings" empty="No finding matches. Write the finding first, then link it." @pick="(id: string) => link(i, id)" />
+                  <EngFindingPicker :findings="findings" placeholder="Search this engagement's findings" empty="No findings match. Create the finding first, then link it." @pick="(id: string) => link(i, id)" />
                 </template>
               </Popover>
               <button v-else type="button" class="text-xs font-medium text-muted md:opacity-0 pointer-coarse:opacity-100 hover:text-ink focus-visible:opacity-100 group-hover:opacity-100" @click.stop="patch(i, { findingId: null })">Unlink</button>
@@ -291,9 +291,9 @@ onKeyStroke(true, (ev) => {
       <span class="inline-flex items-center gap-1"><Kbd shortcut="O" /> how to test</span>
     </p>
 
-    <Dialog v-model:open="removeOpen" :title="`Remove ${removing?.name}?`" description="Its statuses and notes are deleted. Linked findings stay." size="sm">
+    <Dialog v-model:open="removeOpen" :title="`Remove ${removing?.name}?`" description="Its statuses and notes are deleted. Linked findings are kept." size="sm">
       <template #footer>
-        <Button variant="ghost" @click="removing = null">Keep it</Button>
+        <Button variant="ghost" @click="removing = null">Cancel</Button>
         <Button variant="danger" @click="removeChecklist">Remove checklist</Button>
       </template>
     </Dialog>

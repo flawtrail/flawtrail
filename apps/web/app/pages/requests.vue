@@ -22,8 +22,8 @@ const place = (r: AskedRow) => (r.finding ? { to: `/findings/${r.finding.id}`, t
 
 <template>
   <PageBody width="lg">
-    <PageHeader title="Requests" description="What AI agents want to send out of Flawtrail, or can't undo. It waits here until you have read it.">
-      <Segmented v-model="show" :options="[{ label: 'Waiting', value: 'waiting' }, { label: 'Decided', value: 'decided' }]" />
+    <PageHeader title="Requests" description="Actions from AI agents that need your approval, because they send data out of Flawtrail or can't be undone.">
+      <Segmented v-model="show" :options="[{ label: 'Pending', value: 'waiting' }, { label: 'Closed', value: 'decided' }]" />
     </PageHeader>
     <ul v-if="data.length" class="sk-card divide-y divide-line overflow-hidden">
       <li v-for="r in data" :key="r.id" class="flex flex-wrap items-start gap-x-4 gap-y-3 px-4 py-4 sm:flex-nowrap sm:px-5">
@@ -32,9 +32,9 @@ const place = (r: AskedRow) => (r.finding ? { to: `/findings/${r.finding.id}`, t
           <h2 class="font-medium text-ink">{{ r.title }}</h2>
           <p v-if="place(r)" class="text-sm text-ink-2 [overflow-wrap:anywhere]"><NuxtLink :to="place(r)!.to" class="hover:underline">{{ place(r)!.text }}</NuxtLink></p>
           <p class="mt-0.5 text-xs text-muted">
-            <template v-if="r.state === 'waiting'">{{ r.askedBy }} asks, {{ timeAgo(r.askedAt) }}</template>
-            <template v-else-if="r.state === 'cancelled'">{{ r.askedBy }} took this back, {{ timeAgo(r.decidedAt) }}</template>
-            <template v-else>{{ r.decidedBy }} said {{ r.state === "done" ? "yes" : "no" }} to {{ r.askedBy }}, {{ timeAgo(r.decidedAt) }}</template>
+            <template v-if="r.state === 'waiting'">Requested by {{ r.askedBy }}, {{ timeAgo(r.askedAt) }}</template>
+            <template v-else-if="r.state === 'cancelled'">Withdrawn by {{ r.askedBy }}, {{ timeAgo(r.decidedAt) }}</template>
+            <template v-else>{{ r.state === "done" ? "Approved" : "Declined" }} by {{ r.decidedBy }}, requested by {{ r.askedBy }}, {{ timeAgo(r.decidedAt) }}</template>
           </p>
           <p v-if="r.state === 'waiting' && r.text" class="mt-2 line-clamp-3 max-w-prose text-sm whitespace-pre-line text-muted">{{ r.text }}</p>
           <p v-if="r.answer" :class="['mt-2 max-w-prose text-sm', r.state === 'waiting' ? 'text-warning' : 'text-muted']">{{ r.answer }}</p>
@@ -42,6 +42,6 @@ const place = (r: AskedRow) => (r.finding ? { to: `/findings/${r.finding.id}`, t
         <Button v-if="r.state === 'waiting'" variant="secondary" class="max-sm:ml-13" @click="read(r.id)">{{ askedButton(r) }}</Button>
       </li>
     </ul>
-    <EmptyState v-else :icon="show === 'waiting' ? 'circle-check' : 'hand'" :title="show === 'waiting' ? 'Nothing waits for you' : 'Nothing was decided yet'" description="An agent asks here before a plugin sends something for it." />
+    <EmptyState v-else :icon="show === 'waiting' ? 'circle-check' : 'hand'" :title="show === 'waiting' ? 'No pending requests' : 'No closed requests'" description="When an agent uses a plugin that needs approval, the request appears here." />
   </PageBody>
 </template>

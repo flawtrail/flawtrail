@@ -43,7 +43,7 @@ const open = (c: ChecklistRow) => navigateTo(`/library/checklists/${c.id}`);
 
 <template>
   <PageBody width="lg">
-    <PageHeader title="Checklists" description="Test cases an engagement works through, such as the OWASP testing guide. Each engagement gets its own copy to tick off, so editing a checklist here never changes one already in use.">
+    <PageHeader title="Checklists" description="Test cases to work through in an engagement, such as the OWASP testing guide. Each engagement gets its own copy, so changes here don't affect checklists already in use.">
       <Button v-if="canEdit" variant="primary" icon="plus" @click="startNew">New checklist</Button>
     </PageHeader>
 
@@ -87,8 +87,8 @@ const open = (c: ChecklistRow) => navigateTo(`/library/checklists/${c.id}`);
     <EmptyState
       v-else-if="!pending"
       icon="list-checks"
-      :title="archived ? 'Nothing archived' : 'No checklists yet'"
-      :description="archived ? 'Archived checklists show up here. Engagements can no longer start them.' : canEdit ? 'Add the test cases your team works through, or paste them from a spreadsheet.' : 'People who keep the library add checklists here.'"
+      :title="archived ? 'No archived checklists' : 'No checklists yet'"
+      :description="archived ? 'Archived checklists are listed here. They can\'t be added to new engagements.' : canEdit ? 'Add your team\'s test cases, or paste them from a spreadsheet.' : 'Checklists are added by people who manage the library.'"
     >
       <Button v-if="canEdit && !archived" variant="primary" icon="plus" @click="startNew">New checklist</Button>
     </EmptyState>

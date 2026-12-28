@@ -30,7 +30,7 @@ async function save() {
   try {
     await api(`/api/customers/${props.customer.id}`, { method: "PATCH", body: { cleanUpMonths: own ? Math.round(months.value) : mode.value === "never" ? 0 : null, ...(own && { cleanUpWhat: what.value }) }, quiet: true });
     open.value = false;
-    toast.success("Saved", own ? { description: "Nothing is deleted before it has been announced for 30 days." } : undefined);
+    toast.success("Saved", own ? { description: "Nothing is deleted until 30 days after a notice is sent." } : undefined);
     emit("saved");
   } catch (e) {
     error.value = errorMessage(e);
@@ -41,19 +41,19 @@ async function save() {
 </script>
 
 <template>
-  <Dialog v-model:open="open" title="Old engagements" :description="`What is deleted of ${customer.name}'s engagements after a time.`" size="md">
+  <Dialog v-model:open="open" title="Data retention" :description="`When data from ${customer.name}'s old engagements is deleted.`" size="md">
     <form id="customer-clean-up" class="flex flex-col gap-5" @submit.prevent="save">
       <Segmented
         v-model="mode"
-        aria-label="Which time counts"
+        aria-label="Retention"
         :options="[
-          { label: 'As for everybody', value: 'usual' },
-          { label: 'Its own', value: 'own' },
+          { label: 'Organisation default', value: 'usual' },
+          { label: 'Custom', value: 'own' },
           { label: 'Never', value: 'never' },
         ]"
       />
       <CleanUpFields v-if="mode === 'own'" v-model:months="months" v-model:what="what" />
-      <p v-else class="text-sm text-ink-2">{{ mode === "never" ? "Nothing of this customer's engagements is deleted because of its age, whatever counts for the others." : "What your organisation has chosen under Settings, Old engagements." }}</p>
+      <p v-else class="text-sm text-ink-2">{{ mode === "never" ? "Nothing from this customer's engagements is deleted automatically." : "Uses the setting under Settings, Data retention." }}</p>
       <ErrorText v-if="error">{{ error }}</ErrorText>
     </form>
     <template #footer>

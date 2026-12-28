@@ -96,8 +96,8 @@ async function change(x: LogItem, changes: Partial<LogItem>, said: string) {
   Object.assign(x, changes);
   toast.success(said);
 }
-const end = (x: LogItem) => change(x, { endedAt: new Date().toISOString() }, "Ended");
-const clean = (x: LogItem) => change(x, cleanEntry(x).texts, "Taken out");
+const end = (x: LogItem) => change(x, { endedAt: new Date().toISOString() }, "Entry ended");
+const clean = (x: LogItem) => change(x, cleanEntry(x).texts, "Secrets removed");
 async function remove(x: LogItem) {
   await api(`/api/log/${x.id}`, { method: "DELETE" });
   toast.success("Entry deleted");
@@ -117,7 +117,7 @@ const exportUrl = computed(() => {
 });
 const files = computed(() => [
   ...(canWrite.value ? [{ label: "Import from CSV", icon: "upload", onSelect: () => void (importing.value = true) }] : []),
-  { label: hasFilters.value ? "Download these as CSV" : "Download as CSV", icon: "download", disabled: !entries.value.length, onSelect: () => downloadFile(exportUrl.value!) },
+  { label: hasFilters.value ? "Download filtered entries as CSV" : "Download as CSV", icon: "download", disabled: !entries.value.length, onSelect: () => downloadFile(exportUrl.value!) },
 ]);
 </script>
 
@@ -139,7 +139,7 @@ const files = computed(() => [
       <Button v-if="hasFilters" size="sm" variant="ghost" icon="x" class="justify-self-start" @click="clear">Clear</Button>
     </div>
 
-    <p v-if="error" class="text-sm text-danger">{{ errorMessage(error, "The log couldn't be loaded. Check the filters and try again.") }}</p>
+    <p v-if="error" class="text-sm text-danger">{{ errorMessage(error, "Couldn't load the log. Check the filters and try again.") }}</p>
 
     <div v-if="days.length" :class="['transition-opacity', pending && 'opacity-60']">
       <section v-for="(d, i) in days" :key="d.key" class="mb-5" :aria-label="d.label">
@@ -159,15 +159,15 @@ const files = computed(() => [
       v-else-if="data && !pending"
       icon="scroll-text"
       compact
-      :title="hasFilters ? 'Nothing matches these filters' : 'Nothing logged yet'"
-      :description="hasFilters ? 'Try other words, or more days.' : 'Write down what you run against the targets, when and from where. When the customer sees an alert and asks whether it was you, the answer is here. Agents and tools can log here too, through the API.'"
+      :title="hasFilters ? 'No matching entries' : 'No entries yet'"
+      :description="hasFilters ? 'Try a different search or a longer period.' : 'Log what you run against the targets, when and from where, so you can answer when the customer asks whether an alert was you. Agents and tools can also log through the API.'"
     >
       <Button v-if="hasFilters" size="sm" variant="secondary" @click="clear">Clear filters</Button>
     </EmptyState>
 
     <EngLogAround v-model:open="asking" :engagement-id="e.id" />
     <EngLogImport v-model:open="importing" :engagement-id="e.id" :can-write="canWrite" @changed="again" />
-    <Dialog v-model:open="editorOpen" title="Change the entry" size="lg">
+    <Dialog v-model:open="editorOpen" title="Edit entry" size="lg">
       <EngLogForm v-if="editing && known" :engagement-id="e.id" :entry="editing" :known="known" :findings="findings" @saved="changed" @close="editing = null" />
     </Dialog>
   </div>

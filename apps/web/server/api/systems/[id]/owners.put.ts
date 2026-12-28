@@ -10,13 +10,13 @@ export default defineEventHandler(async (event) => {
   const user = await requireUser(event);
   const s = await prisma.system.findFirst({ where: { AND: [{ id }, systemScope(user)] }, select: { id: true, key: true, customerId: true, ...ownersSelect } });
   if (!s) notFound("That system");
-  if (!(await mayAddTechnical(user, id))) deny("Only its owners, and whoever manages systems, can change who looks after it.");
+  if (!(await mayAddTechnical(user, id))) deny("Only the owners, or people who manage systems, can change the owners.");
   const { owners } = await readValid(event, body);
   const before = ownerList(s);
   const gone = before.filter((o) => !owners.some((n) => sameParty(n, o)));
   const added = owners.filter((o) => !before.some((b) => sameParty(b, o)));
   const changed = owners.filter((o) => before.some((b) => sameParty(b, o) && b.role !== o.role));
-  if (!can(user, "systems.manage") && (changed.length || [...gone, ...added].some((o) => o.role === "owner"))) deny("You can add and remove technical people. Who owns it is up to whoever manages the systems.");
+  if (!can(user, "systems.manage") && (changed.length || [...gone, ...added].some((o) => o.role === "owner"))) deny("You can only add and remove technical contacts. Owners are changed by people who manage systems.");
   await requireOwners(user, added, s.customerId);
 
   await prisma.$transaction([

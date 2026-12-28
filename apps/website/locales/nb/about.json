@@ -4,7 +4,7 @@
   "name": "Hvem lager det",
   "heading": "Laget av en som lever av å bryte seg inn",
   "lead": {
-    "first": "Bak {{site}} står Daniel Christensen, en etisk hacker fra Trondheim som bor i Oslo. Bedrifter ber Daniel bryte seg inn i nettsidene, API-ene og nettverkene deres og skrive ned hvordan det gikk til, så hullene tettes før noen andre finner dem.",
+    "first": "Bak {{site}} står Daniel Christensen, en etisk hacker fra Trondheim som bor i Oslo. Bedrifter ber Daniel bryte seg inn i nettsidene, API-ene og nettverkene deres og skrive ned hvordan det gikk til, så sårbarhetene rettes før noen andre finner dem.",
     "second": "Det å skrive det ned, og alt som skjer etterpå, er det dette er til for."
   },
   "job": "Etisk hacker",
@@ -36,7 +36,7 @@
     "address": "Adresse",
     "country": "Land",
     "mail": "E-post",
-    "holes": "Sikkerhetshull",
+    "holes": "Sårbarheter",
     "how": "Slik sier du fra",
     "agreements": "Avtaler om <link>drift og hjelp</link> er med dette selskapet."
   },
@@ -54,8 +54,8 @@
   },
   "end": {
     "title": "Prøv å knekke det",
-    "text": "{{site}} tar vare på lister over åpne sårbarheter, så det bør tåle folk som leter etter dem. Koden er åpen. Finner du et hull, så si fra til oss før du sier det til andre.",
-    "report": "Meld fra om et hull",
+    "text": "{{site}} tar vare på lister over åpne sårbarheter, så det bør tåle folk som leter etter dem. Koden er åpen. Finner du en sårbarhet, så si fra til oss før du sier det til andre.",
+    "report": "Meld fra om en sårbarhet",
     "how": "Slik er det beskyttet"
   }
 }

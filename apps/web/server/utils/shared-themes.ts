@@ -127,7 +127,7 @@ async function placeComponents(user: SessionUser, components: CustomComponentInp
   };
   for (const c of components) place(c, []);
   if (added.length) {
-    if (!can(user, "components.manage")) throw http(403, "This theme brings components of its own, and your role can't add those. Ask an administrator.");
+    if (!can(user, "components.manage")) throw http(403, "This theme includes components, and your role can't add those. Ask an administrator.");
     await prisma.componentDefinition.createMany({ data: added.map((c) => ({ ...c, args: c.args as object[], createdById: user.id })) });
   }
   return { names, added: added.map((c) => c.name) };
@@ -208,7 +208,7 @@ const labels = (paths: string[], t: ThemeTokens) => [...new Set(paths.filter((p)
  */
 export async function updateTheme(user: SessionUser, t: Row, sha256: string): Promise<{ version: string; kept: string[]; nothingNew: boolean }> {
   const about = await aboutUpdate(t);
-  if (about.sha256 !== sha256) throw http(409, "There is a newer version by now. Look at it again.");
+  if (about.sha256 !== sha256) throw http(409, "There is a newer version. Review it again.");
   const { theme: file, version } = await themeFile(sha256);
   const { previous: _, ...old } = originOf(t.origin)!;
   const mine = parseThemeTokens(t.draft);
@@ -288,7 +288,7 @@ export async function uploadAddress(): Promise<string | null> {
 
 export async function shareTheme(t: { id: string; draft: unknown; origin: unknown }, d: ShareDetails): Promise<{ text: string; sha256: string; file: SharedTheme; changes: ThemeForSharing["changes"]; mentions: Mention[] }> {
   const origin = originOf(t.origin);
-  if (origin?.id === d.id && origin.publisher !== d.publisher) throw http(400, `"${d.id}" belongs to ${origin.publisher}. Choose another short id.`);
+  if (origin?.id === d.id && origin.publisher !== d.publisher) throw http(400, `"${d.id}" belongs to ${origin.publisher}. Choose another ID.`);
   const tokens = parseThemeTokens(t.draft);
   const { orgName } = await orgSettings();
   const names = [tokens.identity.companyName, orgName];
@@ -316,5 +316,5 @@ export async function shareTheme(t: { id: string; draft: unknown; origin: unknow
   const { theme: file, hash } = openTheme(text);
   requireWorking(file);
   const code = Object.fromEntries(components.flatMap((c) => [[`${c.name} (component)`, [c.label, c.description, c.template].join("\n")], [`${c.name} (component), CSS`, c.css], [`${c.name} (component), properties`, JSON.stringify(c.args, null, 1)]]));
-  return { text, sha256: hash, file, changes: ready.changes, mentions: findMentions({ "Its name": d.name, "What it is like": d.description, ...themeCodeFiles(ready.tokens.code), ...code, ...drawings }, names) };
+  return { text, sha256: hash, file, changes: ready.changes, mentions: findMentions({ "Its name": d.name, "Description": d.description, ...themeCodeFiles(ready.tokens.code), ...code, ...drawings }, names) };
 }

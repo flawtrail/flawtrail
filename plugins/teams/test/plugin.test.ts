@@ -34,7 +34,7 @@ it("a message is one Adaptive Card", async () => {
           type: "AdaptiveCard",
           version: "1.2",
           body: [
-            { type: "RichTextBlock", inlines: [{ type: "TextRun", text: "The retest failed, it is still open", weight: "Bolder", size: "Medium" }] },
+            { type: "RichTextBlock", inlines: [{ type: "TextRun", text: "Retest failed, the finding is still open", weight: "Bolder", size: "Medium" }] },
             {
               type: "RichTextBlock",
               inlines: [

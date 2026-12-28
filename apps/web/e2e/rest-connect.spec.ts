@@ -82,15 +82,15 @@ test("sign in from a tool, choose to write in your own name, and what it sends i
   await expect(mine).not.toBeChecked();
   await expect(page.getByText("What it submits waits in triage")).toBeVisible();
   await expect(page.getByText("Leave this off for an AI agent.")).toBeVisible();
-  await expect(page.getByText(`${kept.code} is kept away from AI, by the lead or by classification.`)).toBeVisible();
+  await expect(page.getByText(`AI is turned off for ${kept.code}, by the lead or by classification.`)).toBeVisible();
   await expect(page.getByText(kept.title)).toHaveCount(0);
   await page.getByText("Write in my name", { exact: true }).click();
   await expect(page.getByText("What it submits has your name on it.")).toBeVisible();
   await expect(page.getByText("What it submits waits in triage")).toHaveCount(0);
-  await expect(page.getByText("Allow that only if no AI reads along.")).toBeVisible();
+  await expect(page.getByText("Only allow that if the app doesn't send data to an AI.")).toBeVisible();
   await expect(page.getByText(kept.title)).toBeVisible();
   // It is part of submitting: one that only reads has nothing to put a name on.
-  await page.getByText("Read only", { exact: true }).click();
+  await page.getByText("Read-only", { exact: true }).click();
   await expect(mine).toHaveCount(0);
   await expect(page.getByText(kept.title)).toHaveCount(0);
   await page.getByText("Read and submit", { exact: true }).click();
@@ -133,7 +133,7 @@ test("sign in from a tool, choose to write in your own name, and what it sends i
   expect(events).toEqual([{ action: "created_finding", actorId: person.id, tokenId: expect.any(String) }]);
 });
 
-test("a tool that didn't ask isn't offered it, and one that wasn't given it hands in for triage", async ({ page }) => {
+test("a tool that didn't ask isn't offered it, and one that wasn't given it submits for triage", async ({ page }) => {
   const { me, tool } = await connected("read submit");
   await page.context().addCookies((await me.storageState()).cookies);
   await page.goto((await newTool("A scanner")).authorizeUrl({ scope: "read submit" }));

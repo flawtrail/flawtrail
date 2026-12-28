@@ -64,7 +64,7 @@ describe.skipIf(!hasDb)("asking for a test", () => {
   const ONE = "test-requests/[id]/index.get", CHANGE = "test-requests/[id]/index.put", DROP = "test-requests/[id]/index.delete";
   const SAY = "test-requests/[id]/message.post", DECLINE = "test-requests/[id]/decline.post", WITHDRAW = "test-requests/[id]/withdraw.post", PLAN = "test-requests/[id]/plan.post";
 
-  const QUESTION = { id: "personal-data", question: "Does it hold personal data?", type: "choice", options: ["No", "Yes"], required: true, for: "everyone" };
+  const QUESTION = { id: "personal-data", question: "Does it contain personal data?", type: "choice", options: ["No", "Yes"], required: true, for: "everyone" };
   const RULE = { id: "rule", question: "Is there a rule that asks for this test?", type: "long", options: [], required: false, for: "customers" };
   const answered = [{ id: QUESTION.id, question: QUESTION.question, answer: "Yes" }];
   const form = (systems: string[], more: object = {}) => ({ systemIds: systems.map(pid), kind: "web_app", place: "test", worries: "The new login.", answers: answered, send: true, ...more });
@@ -210,11 +210,11 @@ describe.skipIf(!hasDb)("asking for a test", () => {
     it("has to be whole when it is sent, and may be half done as a draft", async () => {
       const wrong = async (more: object) => (await ask(SEND, "owner", { body: form(["portal"], more) })).said;
       expect(await wrong({ systemIds: [] })).toBe("Choose what to test.");
-      expect(await wrong({ kind: "" })).toBe("Choose the kind of test.");
-      expect(await wrong({ place: "" })).toBe("Choose where it can be tested.");
-      expect(await wrong({ answers: [] })).toContain("Does it hold personal data?");
+      expect(await wrong({ kind: "" })).toBe("Choose the type of test.");
+      expect(await wrong({ place: "" })).toBe("Choose the location.");
+      expect(await wrong({ answers: [] })).toContain("Does it contain personal data?");
       expect(await wrong({ answers: [{ ...answered[0], answer: "Maybe" }] })).toContain("Choose one of the answers");
-      expect(await wrong({ readyFrom: "2099-03-01", neededBy: "2099-02-01" })).toContain("before it is ready");
+      expect(await wrong({ readyFrom: "2099-03-01", neededBy: "2099-02-01" })).toContain("before the system is ready");
       expect(await wrong({ neededBy: "2020-01-01" })).toContain("has passed");
       expect((await ask(SEND, "owner", { body: form(["portal"], { worries: "x".repeat(4001) }) })).status).toBe(400);
       expect(await prisma.testRequest.count()).toBe(0);
@@ -229,7 +229,7 @@ describe.skipIf(!hasDb)("asking for a test", () => {
       await org({ askQuestions: [{ ...QUESTION, question: "Is it free of personal data?" }] });
       expect((await ask<{ answers: unknown }>(ONE, "lead", { id })).got.answers).toEqual(answered);
       const late = await ask(SEND, "owner", { body: form(["portal"]) });
-      expect([late.status, late.said]).toEqual([409, "The questions changed while you were writing. Look at them once more."]);
+      expect([late.status, late.said]).toEqual([409, "The questions changed while you were writing. Review them again."]);
     });
 
     it("asks customers what is for them, and nobody else", async () => {
@@ -248,9 +248,9 @@ describe.skipIf(!hasDb)("asking for a test", () => {
     it("can't be sent without end", async () => {
       const data = { askedById: pid("owner"), state: "waiting", systemIds: [pid("portal")] };
       await prisma.testRequest.createMany({ data: Array.from({ length: 20 }, () => data) });
-      expect((await ask(SEND, "owner", { body: form(["portal"]) })).said).toContain("20 tests you asked for are waiting already");
+      expect((await ask(SEND, "owner", { body: form(["portal"]) })).said).toContain("20 of your test requests are already waiting");
       await prisma.testRequest.updateMany({ data: { state: "draft" } });
-      expect((await ask(SEND, "owner", { body: { send: false } })).said).toContain("10 drafts already");
+      expect((await ask(SEND, "owner", { body: { send: false } })).said).toContain("already have 10 drafts");
       expect((await ask(SEND, "owner", { body: form(["portal"]) })).status).toBe(201);
     });
   });
@@ -395,7 +395,7 @@ describe.skipIf(!hasDb)("asking for a test", () => {
 
     it("wants days, and people who work for that customer", async () => {
       const id = await send("customer", ["meters"]);
-      for (const [more, said] of [[{ startDate: null }, "Choose the days of the test."], [{ endDate: "2027-02-01" }, "The test period ends before it starts."], [{ leadId: pid("customer") }, "Choose an active person who works for fjellnett as lead."], [{ testerIds: [pid("colleague")] }, "One of the testers is no longer active, or doesn't work for this customer."]] as const) {
+      for (const [more, said] of [[{ startDate: null }, "Choose the dates of the test."], [{ endDate: "2027-02-01" }, "The testing window ends before it starts."], [{ leadId: pid("customer") }, "Choose an active person with access to fjellnett as lead."], [{ testerIds: [pid("colleague")] }, "One of the testers is no longer active or doesn't have access to this customer."]] as const) {
         const r = await ask(PLAN, "lead", { id, body: plan(1, more) });
         expect([r.status, r.said]).toEqual([400, expect.stringContaining(said)]);
       }

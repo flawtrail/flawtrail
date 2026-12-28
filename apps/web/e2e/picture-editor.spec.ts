@@ -39,7 +39,7 @@ test("what is blacked out is gone, and so is the original", async ({ page, playw
   try {
     const e = await openEditor(page, id);
     await expect(e.dialog.getByRole("button", { name: "Black out", exact: true }), "the first tool").toHaveAttribute("aria-pressed", "true");
-    await expect(e.dialog.getByText("Saving deletes the original for good.")).toBeVisible();
+    await expect(e.dialog.getByText("Saving permanently deletes the original.")).toBeVisible();
     await expect(e.dialog.getByRole("button", { name: "Replace the picture" })).toBeDisabled();
     await expectNoHorizontalOverflow(page);
     await e.drag(PASSWORD.x + 0.4, PASSWORD.y + 0.4, PASSWORD.x + PASSWORD.width - 0.4, PASSWORD.y + PASSWORD.height - 0.4);
@@ -95,7 +95,7 @@ test("a blur tells nothing but a rough colour", async ({ page, playwright, baseU
   try {
     const e = await openEditor(page, id);
     await page.keyboard.press("l");
-    await expect(e.dialog).toHaveAccessibleDescription(/For passwords use black out/);
+    await expect(e.dialog).toHaveAccessibleDescription(/Use Black out for passwords/);
     for (const i of words.keys()) await e.drag(50, 34 + i * 48, 270, 72 + i * 48);
     await expect(e.marks).toHaveCount(10);
     const areas = [];
@@ -202,7 +202,7 @@ test("marks can be undone, moved and deleted, and are not thrown away by acciden
 
     await page.keyboard.press("a");
     await page.keyboard.press("Escape");
-    const ask = page.getByRole("dialog", { name: "Throw away your marks?" });
+    const ask = page.getByRole("dialog", { name: "Discard your changes?" });
     await expect(ask).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(ask).toHaveCount(0);
@@ -212,7 +212,7 @@ test("marks can be undone, moved and deleted, and are not thrown away by acciden
     // Back asks as well, and the page behind stays where it was.
     await page.evaluate(() => history.back());
     await expect(ask).toBeVisible();
-    await ask.getByRole("button", { name: "Throw away" }).click();
+    await ask.getByRole("button", { name: "Discard" }).click();
     await expect(e.dialog).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Evidence actions" })).toHaveCount(1);
   } finally {
@@ -359,7 +359,7 @@ test("says what it can't do with moving, broken and enormous pictures", async ({
       await expect(page.getByRole("dialog")).toHaveCount(0);
       await page.locator("form").getByRole("button", { name: "Cancel" }).click();
     };
-    await expect((await choose("moves.gif", "image/gif", gif)).getByText("This picture moves. With marks on it, only its first frame is kept.")).toBeVisible();
+    await expect((await choose("moves.gif", "image/gif", gif)).getByText("This picture is animated. If you edit it, only the first frame is kept.")).toBeVisible();
     await done();
     await expect((await choose("broken.png", "image/png", Buffer.from("not a picture"))).getByRole("alert")).toContainText("can't open that picture");
     await done();
@@ -497,7 +497,7 @@ test("a delivered report keeps its picture, for the people who may read it and n
     const e = await openEditor(page, released);
     await expect(e.dialog.getByText("Report version 2.1 was delivered with this picture and still shows the original. The PDF can't be changed.")).toBeVisible();
     await expect(e.dialog.getByText(/The same picture is on .+F-?02/)).toBeVisible();
-    await expect(e.dialog.getByText("Saving deletes the original for good.")).toHaveCount(0);
+    await expect(e.dialog.getByText("Saving permanently deletes the original.")).toHaveCount(0);
     await e.drag(PASSWORD.x, PASSWORD.y, PASSWORD.x + PASSWORD.width, PASSWORD.y + PASSWORD.height);
     await e.dialog.getByRole("button", { name: "Replace the picture" }).click();
     await expect(page.getByText("Only report version 2.1 still shows the original.")).toBeVisible();

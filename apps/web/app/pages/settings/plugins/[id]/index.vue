@@ -21,13 +21,13 @@ async function setEnabled(enabled: boolean) {
   await reload();
 }
 async function setAgentTools(agentTools: boolean) {
-  await api(`/api/plugins/${p.value.id}`, { method: "PATCH", body: { agentTools } }).then(() => toast.success(agentTools ? "AI agents can use it" : "AI agents can't use it any more")).catch(() => undefined);
+  await api(`/api/plugins/${p.value.id}`, { method: "PATCH", body: { agentTools } }).then(() => toast.success(agentTools ? "AI agents can use it" : "AI agents can no longer use it")).catch(() => undefined);
   await reload();
 }
 async function copyAddress(address: string) {
   try {
     await navigator.clipboard.writeText(address);
-    toast.success("Address copied");
+    toast.success("URL copied");
   } catch {
     toast.error("Couldn't copy", { description: "Select the text and copy it by hand." });
   }
@@ -41,7 +41,7 @@ async function renewAddress() {
     await api(`/api/plugins/${p.value.id}/address`, { method: "POST" });
     await refresh();
     renewing.value = false;
-    toast.success("New addresses made");
+    toast.success("New URLs generated");
   } finally {
     busy.value = false;
   }
@@ -113,27 +113,27 @@ async function remove() {
           <Icon name="circle-arrow-up" :size="18" class="mt-px shrink-0 text-accent" />
           <div class="min-w-0">
             <h2 class="text-sm font-semibold text-ink">Version {{ p.update.version }} is out</h2>
-            <PluginNews :notes="p.update.notes || 'Its maker doesn\'t say what is new.'" class="mt-1 max-w-3xl" />
+            <PluginNews :notes="p.update.notes || 'The publisher added no release notes.'" class="mt-1 max-w-3xl" />
           </div>
         </div>
-        <LinkButton :to="`/settings/plugins?get=${p.id}`" variant="primary" size="sm">Get {{ p.update.version }}</LinkButton>
+        <LinkButton :to="`/settings/plugins?get=${p.id}`" variant="primary" size="sm">Update to {{ p.update.version }}</LinkButton>
       </div>
       <div v-if="p.waiting" class="flex gap-3 py-4">
         <Icon name="hourglass" :size="18" class="mt-px shrink-0 text-muted" />
         <div class="min-w-0">
           <h2 class="text-sm font-semibold text-ink">Version {{ p.waiting.version }} needs Flawtrail {{ p.waiting.needs }}</h2>
-          <p class="mt-0.5 text-sm text-ink-2">You run {{ flawtrail }}. The version you have keeps working until Flawtrail is updated.</p>
+          <p class="mt-0.5 text-sm text-ink-2">You run {{ flawtrail }}. The installed version keeps working until you update Flawtrail.</p>
         </div>
       </div>
     </section>
 
-    <PluginUntrusted v-if="p.repository" title="Untrusted: nobody checked this plugin" class="mb-5">
-      <p>It comes from <strong class="font-semibold text-ink">{{ shortAddress(p.repository) }}</strong>. Whoever controls that repository decides what each new version does, and you get one only when you allow it. Turn the plugin off if you no longer know who that is.</p>
+    <PluginUntrusted v-if="p.repository" title="Untrusted: nobody has reviewed this plugin" class="mb-5">
+      <p>It comes from <strong class="font-semibold text-ink">{{ shortAddress(p.repository) }}</strong>. Whoever controls that repository decides what each new version does. New versions are only installed when you allow them. Turn the plugin off if you no longer trust the owner.</p>
     </PluginUntrusted>
 
     <div class="grid items-start gap-x-5 @4xl/page:grid-cols-[minmax(0,1fr)_21rem]">
       <div class="min-w-0">
-        <SettingsSection v-if="p.fields.length" title="Settings" description="Used by the plugin for everyone here.">
+        <SettingsSection v-if="p.fields.length" title="Settings" description="These apply to everyone in your organisation.">
           <PluginFields :plugin="p" @saved="reload" />
         </SettingsSection>
 
@@ -146,7 +146,7 @@ async function remove() {
           <p v-else class="text-sm text-muted">Turn the plugin on to open this.</p>
         </section>
 
-        <SettingsSection v-if="p.hooks.length" title="Incoming calls" description="Addresses for another system to call. Whoever knows one can call it, so treat it as a secret.">
+        <SettingsSection v-if="p.hooks.length" title="Incoming webhooks" description="URLs that other systems can call. Anyone who has a URL can use it, so treat it as a secret.">
           <div v-for="h in p.hooks" :key="h.id">
             <p class="text-sm font-medium text-ink">{{ h.label }}</p>
             <p v-if="h.help" class="text-xs text-muted">{{ h.help }}</p>
@@ -155,44 +155,44 @@ async function remove() {
               <Button variant="secondary" size="sm" icon="copy" @click="copyAddress(h.address)">Copy</Button>
             </div>
           </div>
-          <Button variant="secondary" size="sm" icon="refresh-cw" class="w-fit" @click="renewing = true">Make new addresses</Button>
+          <Button variant="secondary" size="sm" icon="refresh-cw" class="w-fit" @click="renewing = true">Generate new URLs</Button>
         </SettingsSection>
 
-        <SettingsSection v-if="p.about?.readme.trim()" title="From its author" stacked>
+        <SettingsSection v-if="p.about?.readme.trim()" title="From the publisher" stacked>
           <PluginReadme :readme="p.about.readme" :images="p.about.images" />
         </SettingsSection>
 
-        <SettingsSection title="Latest runs" description="For finding out why something didn't happen. Panels and checks are only kept when they fail or say something." stacked>
+        <SettingsSection title="Recent runs" description="Use these to troubleshoot the plugin. Panels and checks are only logged when they fail or write to the log." stacked>
           <PluginRuns :plugin-id="p.id" />
         </SettingsSection>
       </div>
 
       <div class="min-w-0">
-        <SettingsSection v-if="p.about" title="What it may do" description="As you allowed it when this version was installed." stacked>
+        <SettingsSection v-if="p.about" title="Permissions" description="Approved when this version was installed." stacked>
           <PluginAbout :about="p.about" />
         </SettingsSection>
 
-        <SettingsSection v-if="p.about?.tools.length" title="AI agents" description="An agent reaches the engagements it is on, with this as without it." stacked>
-          <Switch :model-value="p.agentTools" label="Agents may use this plugin" @update:model-value="setAgentTools" />
+        <SettingsSection v-if="p.about?.tools.length" title="AI agents" description="Agents can only use the plugin on engagements they are on." stacked>
+          <Switch :model-value="p.agentTools" label="Let agents use this plugin" @update:model-value="setAgentTools" />
         </SettingsSection>
 
         <SettingsSection v-if="p.about" title="Details" stacked>
           <PluginFacts :about="p.about" :repository="p.repository" />
         </SettingsSection>
 
-        <SettingsSection title="Versions" stacked description="Nothing updates by itself. The last ten versions you used are kept.">
+        <SettingsSection title="Versions" stacked description="Plugins are never updated automatically. The last ten versions you used are kept.">
           <ul class="divide-y divide-line border-y border-line">
             <li v-for="v in p.versions" :key="v.id" class="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5 text-sm">
               <span class="font-medium text-ink">{{ v.version }}</span>
               <PluginTrust :trust="v.trust" />
               <span class="min-w-0 flex-1 text-xs text-muted">Installed {{ formatDate(v.createdAt, { day: "numeric", month: "short", year: "numeric" }) }}</span>
               <span v-if="v.current" class="text-xs font-medium text-success">In use</span>
-              <Button v-else size="sm" variant="ghost" @click="look(v)">Use this one</Button>
+              <Button v-else size="sm" variant="ghost" @click="look(v)">Switch to this version</Button>
             </li>
           </ul>
         </SettingsSection>
 
-        <SettingsSection title="Remove" description="Takes away its settings, secrets and everything it stored. What it wrote in findings, comments and notes stays, and so do delivered reports." stacked>
+        <SettingsSection title="Remove" description="Deletes the plugin's settings, secrets and stored data. What it wrote in findings, comments, notes and delivered reports is kept." stacked>
           <div><Button variant="secondary" icon="trash-2" class="text-danger" @click="removing = true">Remove {{ p.name }}</Button></div>
         </SettingsSection>
       </div>
@@ -200,7 +200,7 @@ async function remove() {
 
     <Dialog :open="!!goingBack" :title="`Use version ${goingBack?.version}`" size="lg" @update:open="(v) => !v && (goingBack = null)">
       <div v-if="backAbout" class="flex flex-col gap-5">
-        <PluginUntrusted v-if="backAbout.trust === 'untrusted'" title="Untrusted: nobody checked this version" />
+        <PluginUntrusted v-if="backAbout.trust === 'untrusted'" title="Untrusted: nobody has reviewed this version" />
         <PluginAbout :about="backAbout" :fresh="backAbout.fresh" />
       </div>
       <template #footer>
@@ -209,16 +209,16 @@ async function remove() {
       </template>
     </Dialog>
 
-    <Dialog v-model:open="renewing" title="Make new addresses?" size="sm">
-      <p class="text-sm text-ink-2">The addresses above stop working at once. Give the new ones to every system that calls {{ p.name }}.</p>
+    <Dialog v-model:open="renewing" title="Generate new URLs?" size="sm">
+      <p class="text-sm text-ink-2">The current URLs stop working at once. Give the new ones to every system that calls {{ p.name }}.</p>
       <template #footer>
         <Button variant="ghost" @click="renewing = false">Cancel</Button>
-        <Button variant="primary" :loading="busy" @click="renewAddress">Make new addresses</Button>
+        <Button variant="primary" :loading="busy" @click="renewAddress">Generate new URLs</Button>
       </template>
     </Dialog>
 
     <Dialog v-model:open="removing" :title="`Remove ${p.name}?`" size="sm">
-      <p class="text-sm text-ink-2">Its settings, secrets and stored data are deleted. This can't be undone.</p>
+      <p class="text-sm text-ink-2">The plugin's settings, secrets and stored data are deleted. This can't be undone.</p>
       <template #footer>
         <Button variant="ghost" @click="removing = false">Keep it</Button>
         <Button variant="danger" :loading="busy" @click="remove">Remove plugin</Button>

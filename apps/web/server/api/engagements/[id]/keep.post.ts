@@ -19,9 +19,9 @@ export default defineEventHandler(async (event) => {
   const { code } = known || a!.engagement;
   const b = await readValid(event, body);
   const until = b.until ? new Date(b.until) : null;
-  if (until && until <= new Date()) throw createError({ statusCode: 400, statusMessage: "Choose a day that isn't over." });
-  if (until && until > monthsAfter(new Date(Date.now() + 86_400_000), KEEP_MONTHS_MAX)) throw createError({ statusCode: 400, statusMessage: `Keep it for ${KEEP_MONTHS_MAX / 12} years at most. Then somebody decides again.` });
-  if (until && !b.reason) throw createError({ statusCode: 400, statusMessage: "Write why it has to be kept longer." });
+  if (until && until <= new Date()) throw createError({ statusCode: 400, statusMessage: "Choose today or a later date." });
+  if (until && until > monthsAfter(new Date(Date.now() + 86_400_000), KEEP_MONTHS_MAX)) throw createError({ statusCode: 400, statusMessage: `Choose a date within ${KEEP_MONTHS_MAX / 12} years. You can extend it again later.` });
+  if (until && !b.reason) throw createError({ statusCode: 400, statusMessage: "Enter a reason for keeping it longer." });
   await prisma.$transaction(async (tx) => {
     await tx.engagement.update({ where: { id }, data: { keepUntil: until, keepReason: until ? b.reason : "" } });
     await forgetAnnounced(tx, { id });

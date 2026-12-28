@@ -38,5 +38,5 @@ export function vendorRow(v: Vendor & { _count?: { users: number; engagements: n
 
 export async function assertVendorNameFree(name: string, selfId: string | null) {
   const clash = await prisma.vendor.findFirst({ where: { name: { equals: name, mode: "insensitive" } }, select: { id: true } });
-  if (clash && clash.id !== selfId) throw createError({ statusCode: 409, statusMessage: `A vendor called "${name}" already exists.` });
+  if (clash && clash.id !== selfId) throw createError({ statusCode: 409, statusMessage: `A consultancy called "${name}" already exists.` });
 }

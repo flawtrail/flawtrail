@@ -46,8 +46,8 @@ export async function assertPersonWithinReach(actor: SessionUser, userId: string
   if (userId === actor.id || can(actor, "settings.manage")) return;
   const target = await prisma.user.findUnique({ where: { id: userId }, select: { role: { select: { permissions: true } } } });
   if (!target) return;
-  assertWithinReach(actor, target.role.permissions, "They may do more than you, so an administrator has to change this.");
-  if (await seesMore(actor, userId)) deny("They work on something that you can't open, so an administrator has to change this.");
+  assertWithinReach(actor, target.role.permissions, "They have more permissions than you, so only an administrator can change this.");
+  if (await seesMore(actor, userId)) deny("They work on something you don't have access to, so only an administrator can change this.");
 }
 
 /** Refuse a change that would leave nobody able to manage users. */
@@ -60,7 +60,7 @@ export async function assertAdminRemains(change: { userId?: string; active?: boo
     const roleId = u.id === change.userId && change.roleId ? change.roleId : u.roleId;
     return perms.get(roleId)?.includes("users.manage");
   });
-  if (!admins.length) throw createError({ statusCode: 409, statusMessage: "Someone must still be able to manage people. Give another person that permission first." });
+  if (!admins.length) throw createError({ statusCode: 409, statusMessage: "At least one person must be able to manage people. Give somebody else that permission first." });
 }
 
 export function sessionRow(s: { id: string; method: string; ip: string | null; userAgent: string | null; authenticatedAt: Date; lastSeenAt: Date }, currentId: string | null, language: string) {

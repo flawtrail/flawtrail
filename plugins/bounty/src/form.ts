@@ -81,7 +81,7 @@ const wordsOf = (text: string) => sameTitle(text).split(" ").filter((w) => w.len
 const hits = (w: Weakness, words: string[]) => words.filter((word) => ` ${sameTitle(w.name)}`.includes(` ${word}`)).length;
 const list = (all: Weakness[]) => all.slice(0, NEAR).map((w) => w.name).join(", ");
 
-/** Their name for the flaw. Only a name of theirs is sure. A CWE, or a few words that fit a single one, make a guess that is said out loud. */
+/** Their name for the vulnerability. Only a name of theirs is sure. A CWE, or a few words that fit a single one, make a guess that is said out loud. */
 function weaknessFor(all: Weakness[], wanted: string, f: Pick<FindingDetail, "title" | "cwe">): { chosen: Weakness | null; near: Weakness[]; unsure: string } {
   const named = all.find((w) => sameTitle(w.name) === sameTitle(wanted));
   if (named || !all.length) return { chosen: named ?? null, near: [], unsure: "" };

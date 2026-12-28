@@ -15,7 +15,7 @@ const summary = ref("");
 const pasted = ref("");
 const proof = ref<ProofItem[]>([]);
 const systemId = ref(props.systems.length === 1 ? props.systems[0]!.id : "none");
-const systemOptions = computed(() => [{ value: "none", label: "Not tied to a system" }, ...props.systems.map((s) => ({ value: s.id, label: `${s.key}  ${s.name}` }))]);
+const systemOptions = computed(() => [{ value: "none", label: "No system" }, ...props.systems.map((s) => ({ value: s.id, label: `${s.key}  ${s.name}` }))]);
 const error = ref("");
 const status = ref("");
 const saving = ref(false);
@@ -37,7 +37,7 @@ async function write() {
   abort?.abort();
   const run = (abort = new AbortController());
   error.value = "";
-  status.value = "Sending the proof";
+  status.value = "Sending the evidence";
   step.value = "writing";
   used.value = [...proof.value];
   try {
@@ -114,18 +114,18 @@ onBeforeUnmount(() => {
   <Dialog
     v-model:open="open"
     size="lg"
-    :title="step === 'review' ? 'Read the draft' : 'Draft a finding with AI'"
-    :description="step === 'review' ? 'Nothing is saved yet. You can edit everything after you create the finding.' : 'Say what you found and add your proof. You read the draft before anything is saved.'"
+    :title="step === 'review' ? 'Review the draft' : 'Draft a finding with AI'"
+    :description="step === 'review' ? 'Nothing is saved yet. You can edit everything once the finding is created.' : 'Describe what you found and add evidence. You review the draft before anything is saved.'"
   >
     <form v-if="step === 'compose'" id="draft-finding" class="flex flex-col gap-4" @submit.prevent="write" @paste="box?.pasteFiles($event)" @keydown.ctrl.enter.prevent="write" @keydown.meta.enter.prevent="write">
       <TextArea v-model="summary" label="What did you find?" :rows="3" autofocus placeholder="In a sentence or two, e.g. The refund endpoint never checks whose payment it is. With merchant A's key I refunded merchant B's payment." />
 
-      <FindingProofBox ref="box" v-model="proof" v-model:text="pasted" label="Proof" :max-images="PROOF_IMAGES_MAX" unread-note="Attached as evidence. The assistant can't read it." @error="error = $event" />
+      <FindingProofBox ref="box" v-model="proof" v-model:text="pasted" label="Evidence" :max-images="PROOF_IMAGES_MAX" unread-note="Attached as evidence. The assistant can't read it." @error="error = $event" />
 
       <Select v-if="systems.length" v-model="systemId" label="System" :options="systemOptions" />
       <p v-if="error" class="text-sm text-danger" role="alert">{{ error }}</p>
       <p class="text-xs text-muted">
-        This goes to your organisation's AI provider. Passwords, tokens and cookies we recognise in text are shortened first. Screenshots are sent as they are, so crop out anything that shouldn't leave. Of a text file, only the start is sent.
+        This is sent to your organisation's AI provider. Passwords, tokens and cookies that are recognised in text are shortened first. Screenshots are sent unchanged, so crop out anything confidential. Only the start of a text file is sent.
         <template v-if="notice">{{ notice }}</template>
       </p>
     </form>

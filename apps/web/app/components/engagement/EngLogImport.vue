@@ -64,7 +64,7 @@ async function send() {
   error.value = "";
   try {
     const r = await api<{ importId: string; added: number; known: number }>(`/api/engagements/${props.engagementId}/log/imports`, { method: "POST", body: { text: text.value, zone: zone.value.trim(), fileName: name.value, clean: clean.value }, quiet: true });
-    toast.success(r.added ? `${plural(r.added, "entry", "entries")} imported` : "Everything in this file was imported before", r.added && r.known ? { description: `${plural(r.known, "row")} were there already.` } : undefined);
+    toast.success(r.added ? `${plural(r.added, "entry", "entries")} imported` : "All entries in this file were already imported", r.added && r.known ? { description: `${plural(r.known, "row")} were there already.` } : undefined);
     emit("changed");
     open.value = false;
   } catch (e) {
@@ -82,7 +82,7 @@ async function takeBack(i: Earlier) {
 </script>
 
 <template>
-  <Dialog v-model:open="open" title="Import a log" description="A CSV file from a spreadsheet or another tool. The first row names the columns, and one of them says when." size="lg">
+  <Dialog v-model:open="open" title="Import a log" description="A CSV file from a spreadsheet or another tool. The first row must have the column names, and one column must have the time." size="lg">
     <div class="flex flex-col gap-4">
       <label
         v-if="canWrite"
@@ -99,29 +99,29 @@ async function takeBack(i: Earlier) {
       </label>
 
       <template v-if="file">
-        <SuggestField v-model="zone" label="Time zone" :suggestions="zones" help="For times in the file that don't say theirs." :error="zoneOk ? null : 'Choose a time zone from the list, such as Europe/Oslo.'" />
+        <SuggestField v-model="zone" label="Time zone" :suggestions="zones" help="Used for times in the file that have no time zone." :error="zoneOk ? null : 'Choose a time zone from the list, such as Europe/Oslo.'" />
         <div v-if="file.rows.length" class="text-sm">
           <p class="font-medium text-ink">{{ plural(file.rows.length, "entry", "entries") }}, {{ span }}</p>
           <p class="mt-1 text-ink-2">{{ file.columns.map((c) => (c.field === c.from ? c.field : `${c.field} from “${c.from}”`)).join(", ") }}.</p>
           <p v-if="file.ignored.length" class="mt-1 text-muted">Left out: {{ inWords(file.ignored) }}.</p>
           <p v-if="file.cut" class="mt-1 text-muted">{{ plural(file.cut, "text is", "texts are") }} longer than an entry holds, and cut.</p>
-          <p v-if="file.more" class="mt-1 text-muted">There are more rows than this. Import the rest from another file.</p>
-          <p v-if="zoneOk && zone.trim() !== myZone()" class="mt-1 text-muted">The times below are yours, in {{ myZone().replaceAll("_", " ") }}.</p>
-          <ol class="mt-3 divide-y divide-line rounded-md border border-line" aria-label="The first entries">
+          <p v-if="file.more" class="mt-1 text-muted">The file has too many rows. Import the rest from a separate file.</p>
+          <p v-if="zoneOk && zone.trim() !== myZone()" class="mt-1 text-muted">Times below are in your time zone, {{ myZone().replaceAll("_", " ") }}.</p>
+          <ol class="mt-3 divide-y divide-line rounded-md border border-line" aria-label="First entries">
             <li v-for="(r, i) in file.rows.slice(0, 3)" :key="i" class="flex flex-wrap gap-x-3 px-3 py-1.5 text-xs text-ink-2 [overflow-wrap:anywhere]">
               <span class="tabular-nums text-muted">{{ fullDate(r.startedAt) }}</span><span v-if="r.who">{{ r.who }}</span><span class="font-medium text-ink">{{ r.tool || r.description || r.command }}</span><span class="font-mono">{{ r.target }}</span>
             </li>
           </ol>
         </div>
-        <Notice v-if="file.unsure">Dates such as 04/12/2026 are read with the day first. Look at the first entries: if they are wrong, save the file with dates like 2026-12-04.</Notice>
+        <Notice v-if="file.unsure">Dates such as 04/12/2026 are read as day/month. If the first entries below look wrong, change the dates in the file to the format 2026-12-04.</Notice>
         <Notice v-if="file.problems.length">
           <p class="font-medium text-ink">{{ file.rows.length ? `${plural(file.problems.length, "row")} can't be used` : "Nothing in this file can be used" }}</p>
           <ul class="mt-1 text-xs"><li v-for="p in file.problems.slice(0, 5)" :key="p.row">Row {{ p.row }}: {{ p.why }}</li></ul>
           <p v-if="file.problems.length > 5" class="mt-1 text-xs text-muted">And {{ file.problems.length - 5 }} more.</p>
         </Notice>
         <Notice v-if="file.secrets">
-          {{ plural(file.secrets, "row looks", "rows look") }} like {{ file.secrets === 1 ? "it holds" : "they hold" }} a password or a token. Everybody in the security team can read the log.
-          <Switch v-model="clean" class="mt-2" label="Take out what looks like passwords and tokens" />
+          {{ plural(file.secrets, "row looks", "rows look") }} like {{ file.secrets === 1 ? "it holds" : "they hold" }} a password or a token. Everyone on the security team can read the log.
+          <Switch v-model="clean" class="mt-2" label="Remove what looks like passwords and tokens" />
         </Notice>
       </template>
       <ErrorText v-if="error">{{ error }}</ErrorText>
@@ -131,7 +131,7 @@ async function takeBack(i: Earlier) {
         <ul class="divide-y divide-line text-sm">
           <li v-for="i in earlier" :key="i.id" class="flex items-center gap-3 py-2">
             <span class="min-w-0 flex-1 text-ink-2">{{ plural(i.entries, "entry", "entries") }}<template v-if="i.by"> by {{ i.by }}</template>, {{ timeAgo(i.at) }}</span>
-            <TextButton v-if="i.canRemove" @click="takeBack(i)">Take back</TextButton>
+            <TextButton v-if="i.canRemove" @click="takeBack(i)">Undo import</TextButton>
           </li>
         </ul>
       </section>

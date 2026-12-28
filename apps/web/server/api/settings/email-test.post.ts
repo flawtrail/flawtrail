@@ -19,6 +19,6 @@ export default defineEventHandler(async (event) => {
     return { ok: true, to: user.email };
   } catch (e) {
     if (!(e instanceof MailError)) console.error("[email] test failed", e);
-    return { ok: false, to: user.email, error: e instanceof MailError ? e.message : "Something went wrong here. The server's log has the details." };
+    return { ok: false, to: user.email, error: e instanceof MailError ? e.message : "Something went wrong. See the server log for details." };
   }
 });

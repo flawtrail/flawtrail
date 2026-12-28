@@ -9,7 +9,7 @@ export async function requireAi(): Promise<OrgSettings> {
 
 /** Refuse engagements that are kept away from AI: themselves, or by their classification. */
 export function assertAiMayRead(org: Pick<OrgSettings, "aiBlockedLabels">, engagement: { aiExcluded: boolean; label: string }): void {
-  if (engagement.aiExcluded) throw createError({ statusCode: 403, statusMessage: "This engagement is kept away from AI." });
+  if (engagement.aiExcluded) throw createError({ statusCode: 403, statusMessage: "AI is turned off for this engagement." });
   if (engagement.label && org.aiBlockedLabels.includes(engagement.label)) throw createError({ statusCode: 403, statusMessage: `Engagements classified ${engagement.label} can't be sent to the AI provider.` });
 }
 

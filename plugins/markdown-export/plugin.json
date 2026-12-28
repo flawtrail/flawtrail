@@ -1,7 +1,7 @@
 {
   "id": "markdown-export",
   "name": "Markdown export",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "api": 1,
   "description": "Downloads an engagement as Markdown: a folder with a file for every finding, or everything in one file.",
   "publisher": "Flawtrail",

@@ -61,7 +61,7 @@ async function save(list: FoundFinding[], uploaded: (f: FoundFinding, path: stri
     <template #options="{ disabled, findings }">
       <div v-if="findings.some((f) => !f.category || !f.language)" class="grid gap-3 sm:grid-cols-2">
         <TextField v-if="findings.some((f) => !f.category)" v-model="category" label="Category" :maxlength="60" :disabled="disabled" help="For templates that don't have one." />
-        <Select v-if="findings.some((f) => !f.language)" v-model="language" label="Language" :options="languages" :disabled="disabled" help="The files don't say which it is." />
+        <Select v-if="findings.some((f) => !f.language)" v-model="language" label="Language" :options="languages" :disabled="disabled" help="The files don't specify a language." />
       </div>
     </template>
   </FindingFilesDialog>

@@ -26,7 +26,7 @@ export async function copyPicture(address: string): Promise<boolean> {
     toast.success("Picture copied");
     return true;
   } catch {
-    toast.error("Couldn't copy the picture", { description: "Save it instead, and add the file." });
+    toast.error("Couldn't copy the picture", { description: "Save it instead and add the file." });
     return false;
   }
 }

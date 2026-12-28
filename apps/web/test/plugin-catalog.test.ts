@@ -116,24 +116,24 @@ describe("the list of plugins", () => {
     publish(1, [{ version: "1.0.0" }]);
     await refreshCatalog();
     files.set("https://plugins.example/files/tickets-1.0.0.json", `${plugin("1.0.0")} `);
-    await expect(openChoice(choice("1.0.0"))).rejects.toThrow(/isn't the one that was reviewed/);
+    await expect(openChoice(choice("1.0.0"))).rejects.toThrow(/doesn't match the reviewed version/);
     // Reviewed, but not what the list says it is.
     publish(2, [{ version: "2.0.0", text: plugin("1.0.0") }]);
     files.set("https://plugins.example/files/tickets-2.0.0.json", plugin("1.0.0"));
     await refreshCatalog();
-    await expect(openChoice(choice("1.0.0"))).rejects.toThrow(/another plugin/);
+    await expect(openChoice(choice("1.0.0"))).rejects.toThrow(/a different plugin/);
   });
 
   it("keeps to the organisation's rule", async () => {
     publish(1, [{ version: "2.0.0", trust: "unreviewed" }, { version: "1.0.0" }]);
     await refreshCatalog();
     expect(newest(await offer())?.version).toBe("1.0.0");
-    await expect(openChoice(choice("2.0.0"))).rejects.toThrow(/doesn't install unreviewed/);
+    await expect(openChoice(choice("2.0.0"))).rejects.toThrow(/doesn't allow unreviewed/);
     org.pluginTrust = "official";
     expect(newest(await offer())).toBeNull();
     org.pluginTrust = "unreviewed";
     expect(newest(await offer())?.version).toBe("2.0.0");
-    await expect(openChoice({ source: "file", file: plugin("1.0.0") })).rejects.toThrow(/doesn't install plugins from files/);
+    await expect(openChoice({ source: "file", file: plugin("1.0.0") })).rejects.toThrow(/doesn't allow plugins from files/);
   });
 
   it("doesn't install from a list that is out of date", async () => {
@@ -257,13 +257,13 @@ describe("a stored file that can't be used", () => {
   it("was changed, when it isn't the approved one", async () => {
     stored = { sha256: hashOf(plugin("1.0.0")), file: plugin("1.0.0").replace("Makes tickets.", "Reads tickets.") };
     expect(await activePlugin("tickets")).toBeNull();
-    expect(stopped[0]!.data.stopped).toBe("Its file isn't the one that was approved. Install it again.");
+    expect(stopped[0]!.data.stopped).toBe("Its file has changed since it was approved. Install it again.");
   });
 
   it("is from another version of Flawtrail, when it is the approved one", async () => {
     const file = plugin("1.0.0").replace("flawtrail-plugin/1", "older-plugin/1");
     stored = { sha256: hashOf(file), file };
     expect(await activePlugin("tickets")).toBeNull();
-    expect(stopped[0]!.data.stopped).toBe("It was made for another version of Flawtrail.");
+    expect(stopped[0]!.data.stopped).toBe("It was built for another version of Flawtrail.");
   });
 });

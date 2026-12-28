@@ -8,7 +8,7 @@ import { useEventListener } from "@vueuse/core";
 // nothing else.
 
 definePageMeta({ layout: "bare" });
-useHead({ title: "A report for you", meta: [{ name: "robots", content: "noindex, nofollow, noarchive" }, { name: "referrer", content: "no-referrer" }] });
+useHead({ title: "Shared report", meta: [{ name: "robots", content: "noindex, nofollow, noarchive" }, { name: "referrer", content: "no-referrer" }] });
 const { brand } = useBrand();
 const from = computed(() => brand.value.name);
 
@@ -29,7 +29,7 @@ async function look() {
     facts.value = r.works ? r : null;
     state.value = r.works ? "asks" : "gone";
   } catch (e) {
-    error.value = errorMessage(e, "The report couldn't be looked up. Check your connection and try again.");
+    error.value = errorMessage(e, "The link couldn't be checked. Check your connection and try again.");
     state.value = "failed";
   }
 }
@@ -59,11 +59,11 @@ async function get() {
 const said = computed(() => {
   switch (state.value) {
     case "gone":
-      return { title: "This link doesn't work", text: "It has ended, or a part of the address is missing. Ask whoever sent it to you for a new one." };
+      return { title: "This link doesn't work", text: "It has expired or been revoked, or part of the link is missing. Ask the sender for a new one." };
     case "done":
-      return { title: "The report is on its way", text: "Your browser saves it with your other downloads, as a PDF." };
+      return { title: "Downloading the report", text: "The PDF is saved to your downloads folder." };
     default:
-      return { title: "A report for you", text: from.value ? `${from.value} shares a report of a security test with you.` : "Somebody shares a report of a security test with you." };
+      return { title: "A report has been shared with you", text: from.value ? `${from.value} shared a pentest report with you.` : "Somebody shared a pentest report with you." };
   }
 });
 </script>
@@ -80,16 +80,16 @@ const said = computed(() => {
     <template v-else-if="facts && (state === 'asks' || state === 'done')">
       <form v-if="state === 'asks'" class="mt-6 flex flex-col gap-4" @submit.prevent="get">
         <!-- Not hidden: people type it from a text message, or while somebody reads it to them. -->
-        <TextField v-model="password" label="Password for the link" name="link-password" autocomplete="off" autofocus required input-class="font-mono" help="Whoever sent you the link has it, and gives it to you another way." />
+        <TextField v-model="password" label="Link password" name="link-password" autocomplete="off" autofocus required input-class="font-mono" help="Sent to you separately from the link. If you don't have it, ask the sender." />
         <ErrorText v-if="error">{{ error }}</ErrorText>
-        <Button type="submit" variant="primary" size="md" icon="file-down" :loading="busy" class="h-11 w-full justify-center text-base">Download the report</Button>
+        <Button type="submit" variant="primary" size="md" icon="file-down" :loading="busy" class="h-11 w-full justify-center text-base">Download report</Button>
       </form>
       <div v-else class="mt-6 flex flex-col gap-4">
         <ErrorText v-if="error">{{ error }}</ErrorText>
-        <Button variant="secondary" size="md" icon="file-down" :loading="busy" class="w-full justify-center" @click="get">Download it again</Button>
+        <Button variant="secondary" size="md" icon="file-down" :loading="busy" class="w-full justify-center" @click="get">Download again</Button>
       </div>
-      <Notice v-if="facts.pdfPassword" icon="lock" class="mt-4">The file has a password of its own, and asks for it when you open it. It isn't the one for the link. Whoever sent you the link has both.</Notice>
-      <p class="mt-5 text-xs leading-relaxed text-muted">The link works until {{ formatDate(facts.until, { day: "numeric", month: "long", year: "numeric" }) }}. Whoever sent it can see when it is used.</p>
+      <Notice v-if="facts.pdfPassword" icon="lock" class="mt-4">The PDF has its own password, which is different from the link password. The sender has both.</Notice>
+      <p class="mt-5 text-xs leading-relaxed text-muted">The link expires {{ formatDate(facts.until, { day: "numeric", month: "long", year: "numeric" }) }}. The sender can see when it is used.</p>
     </template>
   </SignInFrame>
 </template>

@@ -23,7 +23,7 @@ const hostFailure = (message: string): Outcome => ({ ok: false, kind: "host", me
 
 export function runOnHost(run: RunRequest, o: { answer(method: string, args: string): Promise<string>; log(level: LogLevel, message: string): void }): Promise<Outcome> {
   const host = pluginHost();
-  if (!host) return Promise.resolve(hostFailure("No plugin host is set up. An operator sets PLUGIN_HOST_URL."));
+  if (!host) return Promise.resolve(hostFailure("No plugin host is set up. A server administrator has to set PLUGIN_HOST_URL."));
   return new Promise((resolve) => {
     const token = process.env.PLUGIN_HOST_TOKEN;
     const req = (host.protocol === "https:" ? httpsRequest : httpRequest)(new URL("/run", host), {
@@ -37,10 +37,10 @@ export function runOnHost(run: RunRequest, o: { answer(method: string, args: str
       resolve(outcome);
       req.destroy();
     };
-    req.on("error", () => end(hostFailure("The plugin host doesn't answer.")));
+    req.on("error", () => end(hostFailure("The plugin host isn't responding.")));
     req.on("response", (res) => {
       if (res.statusCode !== 200) return end(hostFailure(res.statusCode === 503 ? "Too many plugins are running. Try again in a moment." : `The plugin host answered with status ${res.statusCode}.`));
-      const stopped = () => end(hostFailure("The plugin host stopped before the plugin was done."));
+      const stopped = () => end(hostFailure("The plugin host stopped before the plugin finished."));
       const waiting: Extract<FromPlugin, { type: "call" }>[] = [];
       let busy = 0;
       const next = async () => {

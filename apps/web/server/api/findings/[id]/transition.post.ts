@@ -18,12 +18,12 @@ export default defineEventHandler(async (event) => {
   const a = await requireFinding(event, id);
   const { to, note } = await readValid(event, body);
   const f = a.finding;
-  if (f.releasedAt) throw createError({ statusCode: 409, statusMessage: "This finding was released to the system owner. Edit it directly; remediation status is tracked separately." });
+  if (f.releasedAt) throw createError({ statusCode: 409, statusMessage: "This finding was released to the system owner. You can edit it directly." });
   const from = f.state as FindingState;
   const t = (STATE_TRANSITIONS[from] ?? []).find((x) => x.to === to);
-  if (!t) throw createError({ statusCode: 409, statusMessage: `A finding can't go from ${from.replace("_", " ")} to ${to.replace("_", " ")}.` });
+  if (!t) throw createError({ statusCode: 409, statusMessage: `A finding can't move from ${from.replace("_", " ")} to ${to.replace("_", " ")}.` });
   if (t.needs === "review" ? !a.canReview : !a.canEdit) deny(t.needs === "review" ? "Only the engagement's QA reviewers can do this." : "Only the engagement's testers can do this.");
-  if ((to === "changes_requested" || to === "dismissed") && !note && from !== "triage") throw createError({ statusCode: 400, statusMessage: to === "dismissed" ? "Say why it's dismissed." : "Say what needs to change." });
+  if ((to === "changes_requested" || to === "dismissed") && !note && from !== "triage") throw createError({ statusCode: 400, statusMessage: to === "dismissed" ? "Enter a reason for dismissing it." : "Describe what needs to change." });
 
   if (to === "in_review" || to === "ready") {
     const { fields } = await findingFieldsFor(prisma, a.engagement.engagement);
@@ -34,7 +34,7 @@ export default defineEventHandler(async (event) => {
   const updated = await prisma.$transaction(async (tx) => {
     const number = f.number ?? (to !== "dismissed" ? await allocateFindingNumber(tx, f.engagementId) : null);
     const { count } = await tx.finding.updateMany({ where: { id, state: from, releasedAt: null }, data: { state: to, number, ...(from === "triage" && to === "draft" && !f.assigneeId ? { assigneeId: a.user.id } : {}) } });
-    if (!count) throw createError({ statusCode: 409, statusMessage: "Somebody just moved this finding on. Reload to see where it is now." });
+    if (!count) throw createError({ statusCode: 409, statusMessage: "Somebody just changed the status of this finding. Reload to see it." });
     // The reason travels with the finding as an internal comment.
     const reason = note
       ? await tx.commentThread.create({

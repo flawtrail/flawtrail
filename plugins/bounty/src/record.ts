@@ -140,9 +140,9 @@ export async function recordReport(flawtrail: Flawtrail, input: Recorded, choice
   if (wrote && platform?.tellsAll) throw new Error(`${placeOf(programme)} gives Flawtrail the whole conversation, so leave out what they wrote. ${agent ? "bounty_read_report has it." : "It is in the discussion of the finding."}`);
   const found = id && platform ? await platform.get(id) : null;
   // One that Flawtrail follows already can be taken from this account later. What is known about it stays, and people can say more.
-  if (id && platform && !found && id !== row.report?.id) throw new Error(`${placeOf(programme)} has no report ${line(id, 60)} that this account handed in.`);
+  if (id && platform && !found && id !== row.report?.id) throw new Error(`${placeOf(programme)} has no report ${line(id, 60)} that this account submitted.`);
   if (found) {
-    if (found.draft) throw new Error(`That is only a draft on ${placeOf(programme)}. Hand it in there, and Flawtrail finds it.`);
+    if (found.draft) throw new Error(`That is only a draft on ${placeOf(programme)}. Submit it there, and Flawtrail finds it.`);
     if (found.programme.id && found.programme.id !== programme.id) throw new Error(`That report went to ${found.programme.name || "another programme"}, and this engagement is for ${programme.name}.`);
     const taken = (await flawtrail.storage.list<Report>("report")).find((r) => r.finding !== finding && r.value.platform === programme.platform && r.value.id === found.id);
     if (taken) throw new Error("Another finding belongs to that report already.");

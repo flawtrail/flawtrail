@@ -62,7 +62,7 @@ sent.
 
 ## Events
 
-*Every event* means everything that happens to engagements, tests people ask for, the inbox,
+*All events* means everything that happens to engagements, tests people ask for, the inbox,
 findings, reports, remediation, discussion, systems, customers, themes and the
 library, and what agents, plugins and the AI assistant do. Sign-ins and administration (people, roles,
 API keys, settings, webhooks) say who has access and when they were here, so

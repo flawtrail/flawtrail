@@ -81,7 +81,7 @@ change back.
 
 ## New versions
 
-When there is a new version, the theme gets a **Get 1.1.0** button. If several themes have
+When there is a new version, the theme gets an **Update to 1.1.0** button. If several themes have
 one, **See what's new** above them takes all of them, or those you tick. New versions come
 from the signed list, and those of Flawtrail's own themes also with a new Flawtrail, so you
 get them without internet too.
@@ -89,7 +89,7 @@ get them without internet too.
 1. **You say yes.** You see what is new, and what of yours stays: everything you changed, your
    name and your logos. The rest becomes as in the new version.
 2. **It goes into the draft.** No report looks different yet, and you can undo it.
-3. **You see what changes on your pages.** *See what changes* shows a report before and after,
+3. **You see what changes on your pages.** *View changes* shows a report before and after,
    page beside page, with the pages that look different marked. Choose one of your own reports,
    or the sample report. It works for changes you made yourself too.
 4. **You publish.** Before you do, you see which reports being worked on will change, and untick
@@ -103,7 +103,7 @@ which.
 ### Keep a report on the version it has
 
 A report that is nearly done doesn't have to change with its theme. Untick it when you publish the
-theme, or turn on **Keep this version** in the engagement's **Settings**. The preview, the PDF, the Word file, the customer letter, the
+theme, or turn on **Don't update the theme** in the engagement's **Settings**. The preview, the PDF, the Word file, the customer letter, the
 labels and the fields on findings then stay as in that version, and the report is delivered with
 it. The preview says which version it is. Turn it off, and the report has the newest again. An
 engagement that gets another theme starts with the newest version of that one.

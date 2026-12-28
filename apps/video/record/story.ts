@@ -202,13 +202,13 @@ const report: Shot = async (w) => {
 
 /** The administrator reads what the plugin for Jira may do, and what agents may use it for, and installs it. */
 const store: Shot = async (w) => {
-  const page = await open(w.admin, "/settings/plugins?tab=browse", (p) => p.getByRole("button", { name: "Look at Jira", exact: true }));
+  const page = await open(w.admin, "/settings/plugins?tab=browse", (p) => p.getByRole("button", { name: "View Jira", exact: true }));
   const r = await Recorder.start(page, w.stage.folder, "store", { x: 1010, y: 330 });
   await r.wait(0.4);
   await r.scroll(885, 0.9);
-  await r.click(page.getByRole("button", { name: "Look at Jira", exact: true }));
+  await r.click(page.getByRole("button", { name: "View Jira", exact: true }));
   const box = page.getByRole("dialog");
-  await r.until(box.getByText("AI agents may use it to"));
+  await r.until(box.getByText("AI agents can use it to"));
   r.mark("read");
   await r.wait(1.2);
   await r.click(box.getByRole("button", { name: "Allow and install" }));
@@ -221,12 +221,12 @@ const store: Shot = async (w) => {
 const ticket: Shot = async (w) => {
   await connect(w);
   await useTool(w, "jira_create_ticket", { finding: w.finding });
-  const page = await open(w.nina, `/findings/${w.finding}`, (p) => p.getByRole("button", { name: "Read and create ticket" }));
+  const page = await open(w.nina, `/findings/${w.finding}`, (p) => p.getByRole("button", { name: "Review and create ticket" }));
   const panel = page.getByRole("region", { name: "Jira" });
   await panel.evaluate((it) => it.scrollIntoView({ block: "center" }));
   const r = await Recorder.start(page, w.stage.folder, "ticket", { x: 700, y: 420 });
   await r.wait(0.5);
-  await r.click(panel.getByRole("button", { name: "Read and create ticket" }));
+  await r.click(panel.getByRole("button", { name: "Review and create ticket" }));
   const box = page.getByRole("dialog");
   await r.until(box.getByRole("button", { name: "Create ticket" }));
   r.mark("read");
@@ -240,13 +240,13 @@ const ticket: Shot = async (w) => {
 
 /** Nina works on it, and asks somebody to try again. */
 const owner: Shot = async (w) => {
-  const page = await open(w.nina, `/findings/${w.finding}`, (p) => p.getByRole("button", { name: "Ask for a retest" }));
+  const page = await open(w.nina, `/findings/${w.finding}`, (p) => p.getByRole("button", { name: "Request a retest" }));
   const r = await Recorder.start(page, w.stage.folder, "owner", { x: 960, y: 480 });
   await r.wait(0.5);
   await r.click(page.getByText("In progress", { exact: true }));
   r.mark("fixing");
   await r.wait(0.6);
-  await r.click(page.getByRole("button", { name: "Ask for a retest" }));
+  await r.click(page.getByRole("button", { name: "Request a retest" }));
   await r.until(page.getByRole("dialog"));
   await r.wait(0.25);
   await r.type("Checks the ower⌫⌫ner now.", 16);
@@ -258,10 +258,10 @@ const owner: Shot = async (w) => {
 
 /** Aisha sends the same request once more. */
 const retest: Shot = async (w) => {
-  const page = await open(w.aisha, `/engagements/${w.engagement}/findings/${w.finding}`, (p) => p.getByRole("button", { name: "Record a retest" }));
+  const page = await open(w.aisha, `/engagements/${w.engagement}/findings/${w.finding}`, (p) => p.getByRole("button", { name: "Record retest result" }));
   const r = await Recorder.start(page, w.stage.folder, "retest", { x: 830, y: 520 });
   await r.wait(0.5);
-  await r.click(page.getByRole("button", { name: "Record a retest" }));
+  await r.click(page.getByRole("button", { name: "Record retest result" }));
   await r.until(page.getByRole("dialog"));
   await r.wait(0.3);
   await r.click(page.getByRole("dialog").getByText("Fixed", { exact: true }));

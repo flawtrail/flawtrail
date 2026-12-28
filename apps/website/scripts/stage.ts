@@ -1,5 +1,5 @@
 // What the pictures need beside the example data: a few plugins at work, and stand-ins for
-// the services they talk to. The people, companies and holes in it are made up. It can be
+// the services they talk to. The people, companies and vulnerabilities in it are made up. It can be
 // run again and again, and changes the installation it runs against, so use a copy.
 import { createServer, type IncomingMessage } from "node:http";
 import { createHash } from "node:crypto";

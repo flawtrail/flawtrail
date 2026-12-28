@@ -5,7 +5,7 @@ export default defineEventHandler(async (event) => {
   const r = await prisma.retest.findUnique({ where: { id } });
   if (!r) notFound("That retest");
   const a = await requireFinding(event, r.findingId, "That retest");
-  if (!a.canRetest) deny("Only the testing team can record a retest.");
+  if (!a.canRetest) deny("Only the testing team can record a retest result.");
   if (r.result !== "pending") throw createError({ statusCode: 409, statusMessage: "This retest already has a result." });
   const b = await readValid(event, retestResultSchema);
   const f = a.finding;

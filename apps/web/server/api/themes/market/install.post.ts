@@ -6,7 +6,7 @@ export default defineEventHandler(async (event) => {
   const user = await requireThemes(event);
   const { sha256 } = await readValid(event, body);
   const offer = (await themeOffers()).find((o) => o.sha256 === sha256);
-  if (!offer) throw createError({ statusCode: 409, statusMessage: "That version isn't offered any more. Look at the list again." });
+  if (!offer) throw createError({ statusCode: 409, statusMessage: "That version is no longer available. Reload the list." });
   if (offer.refused) throw createError({ statusCode: 409, statusMessage: offer.refused });
   const { theme: file, version } = await themeFile(sha256);
   const { theme, components } = await installTheme(user, file, { source: version.source, sha256, trust: version.trust });

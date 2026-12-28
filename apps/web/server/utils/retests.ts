@@ -4,7 +4,7 @@ import { z } from "zod";
 /** The tester's verdict on a fix, with the proof for it. */
 export const retestResultSchema = z
   .object({ result: z.enum(["passed", "failed"]), note: z.string().trim().max(4000).default(""), evidence: z.array(evidenceSchema).max(PROOF_MAX).default([]) })
-  .refine((b) => b.result === "passed" || !!b.note, { message: "Say what still fails, so the owner knows what to fix.", path: ["note"] });
+  .refine((b) => b.result === "passed" || !!b.note, { message: "Describe what still fails, so the owner knows what to fix.", path: ["note"] });
 
 /**
  * Save the verdict, its proof and what it means for the finding, all or

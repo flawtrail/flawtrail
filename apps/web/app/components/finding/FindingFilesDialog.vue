@@ -117,7 +117,7 @@ const repeated = computed(() => {
   }
   return again;
 });
-const here = (f: FoundFinding) => props.known(f) || (repeated.value.has(f.id) ? "There is another one with this title above." : "");
+const here = (f: FoundFinding) => props.known(f) || (repeated.value.has(f.id) ? "Another one with this title is listed above." : "");
 function choose(which: string | null | undefined) {
   project.value = which ?? null;
   chosen.value = new Set(listed.value.filter((f) => !here(f)).slice(0, max.value).map((f) => f.id));
@@ -167,7 +167,7 @@ async function addMissing(e: Event) {
     sources = list;
     found.value = r;
     const unused = more.filter((f) => !used.has(f.file));
-    if (unused.length && missing.value.length === before) error.value = `They are found by their names, and none is called ${unused[0]!.path}.`;
+    if (unused.length && missing.value.length === before) error.value = `Files are matched by name, and none of the findings use ${unused[0]!.path}.`;
   } catch (e) {
     if (mine === run) error.value = (e as Error).message;
   } finally {
@@ -244,11 +244,11 @@ async function send() {
     :description="
       step === 'review' || step === 'saving'
         ? library
-          ? 'Nothing is saved yet. Testers can use them as soon as they are imported.'
-          : 'Nothing is saved yet. They become drafts of yours, with the next numbers.'
+          ? 'Nothing is saved yet. Once imported, testers can use them right away.'
+          : 'Nothing is saved yet. They are imported as drafts.'
         : library
-          ? 'For a library you have elsewhere.'
-          : 'For findings you wrote outside Flawtrail, or in another Flawtrail.'
+          ? 'Import templates from another tool or as Markdown.'
+          : 'Import findings from another tool, another Flawtrail or Markdown files.'
     "
   >
     <div v-if="step === 'choose'" class="flex flex-col gap-4">
@@ -272,7 +272,7 @@ async function send() {
       </div>
       <dl class="grid gap-x-4 text-xs leading-relaxed sm:grid-cols-[auto_1fr] sm:gap-y-1.5">
         <dt class="font-medium text-ink-2">Markdown</dt>
-        <dd class="text-muted max-sm:mb-2">Files, a folder or a ZIP, in English or Norwegian. Flawtrail looks for headings such as Description, Impact and Recommendation, and for the severity, CVSS and CWE.</dd>
+        <dd class="text-muted max-sm:mb-2">Markdown files, a folder or a ZIP, in English or Norwegian. Flawtrail recognises headings such as Description, Impact and Recommendation, and the severity, CVSS and CWE.</dd>
         <dt class="font-medium text-ink-2">SysReptor</dt>
         <dd class="text-muted max-sm:mb-2">{{ library ? "An export of finding templates (.tar.gz), with their translations." : "An export of a project, or of only its findings (.tar.gz)." }}</dd>
         <dt class="font-medium text-ink-2">Ghostwriter</dt>
@@ -286,7 +286,7 @@ async function send() {
     </div>
 
     <fieldset v-else :disabled="step === 'saving'" class="flex min-w-0 flex-col gap-4">
-      <Select v-if="found.projects.length > 1" :model-value="project" :label="library ? 'Export' : 'Project'" :placeholder="library ? 'Choose an export' : 'Choose a project'" :options="projectOptions" :disabled="step === 'saving'" help="There is more than one in there. They are imported one at a time." @update:model-value="choose" />
+      <Select v-if="found.projects.length > 1" :model-value="project" :label="library ? 'Export' : 'Project'" :placeholder="library ? 'Choose an export' : 'Choose a project'" :options="projectOptions" :disabled="step === 'saving'" help="The file has more than one. Import them one at a time." @update:model-value="choose" />
       <p v-else-if="current" class="flex items-start gap-2 text-sm text-ink-2">
         <Icon name="file-check-2" :size="15" class="mt-0.5 shrink-0 text-muted" />
         <span class="min-w-0 [overflow-wrap:anywhere]">Recognised as {{ current.label }}<template v-if="current.name">: <span class="font-medium text-ink">{{ current.name }}</span></template></span>

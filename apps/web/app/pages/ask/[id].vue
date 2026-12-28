@@ -17,19 +17,19 @@ const news = computed(() => {
   const x = r.value;
   switch (x.state) {
     case "draft":
-      return "Nobody else has seen this. Go on with it, and send it when it is done.";
+      return "Only you can see this draft. Send it when it's ready.";
     case "waiting":
-      return "The security team has it. You get an email when they plan it, or have a question.";
+      return "Sent to the security team. You get an email when they plan the test or have a question.";
     case "question":
-      return "The security team has a question. They go on when you have answered it.";
+      return "The security team has a question and is waiting for your answer.";
     case "declined":
-      return `The security team can't do this test${x.decidedBy ? `. ${x.decidedBy} wrote why:` : ":"}`;
+      return `The security team declined this request${x.decidedBy ? `. Reason from ${x.decidedBy}:` : ":"}`;
     case "withdrawn":
       return "You withdrew this request.";
     default:
-      if (x.engagement?.status === "cancelled") return "This test was planned, and cancelled since. Ask the lead why, or ask for another.";
-      if (x.engagement?.deliveredAt) return "The test is done, and its report was delivered.";
-      return days.value ? `The test is planned for ${days.value}.` : "The test is planned. The days aren't set yet.";
+      if (x.engagement?.status === "cancelled") return "The planned test was cancelled. Contact the lead, or request a new one.";
+      if (x.engagement?.deliveredAt) return "The test is finished and the report is delivered.";
+      return days.value ? `The test is planned for ${days.value}.` : "The test is planned. The dates aren't set yet.";
   }
 });
 
@@ -51,7 +51,7 @@ async function withdraw() {
     }
     await api(`/api/test-requests/${id.value}/withdraw`, { method: "POST", quiet: true });
     withdrawing.value = false;
-    toast.success("Withdrawn");
+    toast.success("Request withdrawn");
     await said();
   } catch (e) {
     problem.value = errorMessage(e);
@@ -63,16 +63,16 @@ async function withdraw() {
 
 <template>
   <PageBody width="xl">
-    <BackLink to="/engagements?status=asked" label="Asked for" />
-    <PageHeader :title="r.title" :description="r.sentAt ? `Asked for ${formatDate(r.sentAt, { day: 'numeric', month: 'long', year: 'numeric' })}` : 'A draft'">
-      <Button v-if="r.state === 'draft' && r.sides.mine" variant="ghost" @click="withdrawing = true">Delete the draft</Button>
-      <Button v-if="r.state === 'draft' && r.sides.mine" variant="primary" @click="navigateTo(`/ask?request=${r.id}`)">Go on with it</Button>
+    <BackLink to="/engagements?status=asked" label="Test requests" />
+    <PageHeader :title="r.title" :description="r.sentAt ? `Requested ${formatDate(r.sentAt, { day: 'numeric', month: 'long', year: 'numeric' })}` : 'Draft'">
+      <Button v-if="r.state === 'draft' && r.sides.mine" variant="ghost" @click="withdrawing = true">Delete draft</Button>
+      <Button v-if="r.state === 'draft' && r.sides.mine" variant="primary" @click="navigateTo(`/ask?request=${r.id}`)">Continue</Button>
       <Button v-if="r.can.withdraw" variant="ghost" @click="withdrawing = true">Withdraw</Button>
-      <Button v-if="r.can.change" variant="secondary" icon="pencil-line" @click="navigateTo(`/ask?request=${r.id}`)">Change it</Button>
+      <Button v-if="r.can.change" variant="secondary" icon="pencil-line" @click="navigateTo(`/ask?request=${r.id}`)">Edit</Button>
     </PageHeader>
 
     <div class="sk-card max-w-4xl overflow-hidden">
-      <section class="flex flex-col items-start gap-3 p-5 sm:p-6" aria-label="Where it stands">
+      <section class="flex flex-col items-start gap-3 p-5 sm:p-6" aria-label="Status">
         <Badge :tone="state.tone">{{ state.label }}</Badge>
         <p class="text-sm text-ink">{{ news }}</p>
         <p v-if="r.reason" class="whitespace-pre-line text-sm text-ink-2 [overflow-wrap:anywhere]">{{ r.reason }}</p>
@@ -85,15 +85,15 @@ async function withdraw() {
         <AskTalk :id="r.id" :messages="r.messages" :write="r.can.answer ? 'asker' : null" @said="said" />
       </section>
       <section class="border-t border-line p-5 sm:p-6" aria-labelledby="ask-facts">
-        <h2 id="ask-facts" class="mb-3 text-sm font-semibold text-ink">{{ r.sides.mine ? "What you asked for" : "What was asked for" }}</h2>
+        <h2 id="ask-facts" class="mb-3 text-sm font-semibold text-ink">{{ r.sides.mine ? "Your request" : "Request" }}</h2>
         <AskFacts :ask="r" />
       </section>
     </div>
 
-    <Dialog v-model:open="withdrawing" size="sm" :title="r.state === 'draft' ? 'Delete this draft' : 'Withdraw this request'" :description="r.state === 'draft' ? 'What you wrote is gone then.' : 'The security team stops planning it. You can ask again later.'">
+    <Dialog v-model:open="withdrawing" size="sm" :title="r.state === 'draft' ? 'Delete this draft?' : 'Withdraw this request?'" :description="r.state === 'draft' ? 'This can\'t be undone.' : 'The security team won\'t plan it. You can send a new request later.'">
       <ErrorText v-if="problem">{{ problem }}</ErrorText>
       <template #footer>
-        <Button variant="ghost" @click="withdrawing = false">Keep it</Button>
+        <Button variant="ghost" @click="withdrawing = false">Cancel</Button>
         <Button variant="danger" :loading="busy" @click="withdraw">{{ r.state === "draft" ? "Delete" : "Withdraw" }}</Button>
       </template>
     </Dialog>

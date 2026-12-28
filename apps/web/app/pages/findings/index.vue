@@ -116,23 +116,23 @@ const showFilters = ref(extraCount.value > 0);
 const { data: names, execute: loadNames } = await useFetch("/api/filters", { immediate: showFilters.value });
 watch(showFilters, (open) => open && !names.value && void loadNames());
 const { several: severalCustomers, ownName } = useCustomers();
-const customerOptions = computed<SelectOption[]>(() => [{ label: "Every customer", value: "" }, ...(me.value?.customers?.everyone ? [{ label: ownName.value, value: OWN_CUSTOMER }] : []), ...(names.value?.customers ?? []).map((c) => ({ label: c.name, value: c.id }))]);
+const customerOptions = computed<SelectOption[]>(() => [{ label: "All customers", value: "" }, ...(me.value?.customers?.everyone ? [{ label: ownName.value, value: OWN_CUSTOMER }] : []), ...(names.value?.customers ?? []).map((c) => ({ label: c.name, value: c.id }))]);
 const ofCustomer = (x: { customerId: string | null }) => !f.customer || x.customerId === customerId(f.customer);
-const systemOptions = computed<SelectOption[]>(() => [{ label: "Any system", value: "" }, ...(names.value?.systems ?? []).filter(ofCustomer).map((s) => ({ label: `${s.key}  ${s.name}`, value: s.id }))]);
-const engagementOptions = computed<SelectOption[]>(() => [{ label: "Any engagement", value: "" }, ...(names.value?.engagements ?? []).filter(ofCustomer).map((e) => ({ label: `${e.code}  ${e.title}`, value: e.id }))]);
+const systemOptions = computed<SelectOption[]>(() => [{ label: "All systems", value: "" }, ...(names.value?.systems ?? []).filter(ofCustomer).map((s) => ({ label: `${s.key}  ${s.name}`, value: s.id }))]);
+const engagementOptions = computed<SelectOption[]>(() => [{ label: "All engagements", value: "" }, ...(names.value?.engagements ?? []).filter(ofCustomer).map((e) => ({ label: `${e.code}  ${e.title}`, value: e.id }))]);
 const statusOptions = computed<SelectOption[]>(() => [
-  { label: "Still open", value: "open", description: "Open, being fixed or waiting for a retest" },
-  { label: "Any status", value: isOwner.value ? "any" : "" },
+  { label: "Unresolved", value: "open", description: "Open, in progress or ready for retest" },
+  { label: "All statuses", value: isOwner.value ? "any" : "" },
   ...REMEDIATION_STATUSES.map((s) => ({ label: remediationMeta(s).label, value: s })),
 ]);
 const stateOptions: SelectOption[] = [
   { label: "Not dismissed", value: "active" },
-  { label: "Any state", value: "" },
+  { label: "All states", value: "" },
   ...FINDING_STATES.map((s) => ({ label: stateMeta(s).label, value: s })),
 ];
 const sortOptions: SelectOption<Sort>[] = [
   { label: "Severity", value: "severity" },
-  { label: "Deadline", value: "due" },
+  { label: "Due date", value: "due" },
   { label: "Recently updated", value: "updated" },
   { label: "Recently released", value: "released" },
 ];
@@ -188,15 +188,15 @@ onMounted(() => {
   creating.value = mayAdd.value;
   void router.replace({ query: { ...route.query, new: undefined } });
 });
-useCommandSource(() => (mayAdd.value ? [{ id: "new-finding", label: "New finding", hint: "Also when you don't know where it belongs", icon: "plus", group: "Create", keywords: ["create", "report", "vulnerability", "inbox"], run: () => void (creating.value = true) }] : []));
+useCommandSource(() => (mayAdd.value ? [{ id: "new-finding", label: "New finding", hint: "In an engagement or the inbox", icon: "plus", group: "Create", keywords: ["create", "report", "vulnerability", "inbox"], run: () => void (creating.value = true) }] : []));
 
 const sevLetter = (s: Severity) => SEVERITY_META[s].label;
 </script>
 
 <template>
   <PageBody width="xl">
-    <PageHeader :title="heading" :description="atCustomer ? 'Every finding released to your organisation.' : isOwner ? 'Findings released to you on the systems you own or were asked to fix.' : 'Every finding you can see, across engagements.'">
-      <Tooltip v-if="can('insights.view')" content="Download this list as CSV. Findings in triage have no number yet and are left out.">
+    <PageHeader :title="heading" :description="atCustomer ? 'All findings released to your organisation.' : isOwner ? 'Findings on your systems and findings assigned to you.' : 'All findings across the engagements you can access.'">
+      <Tooltip v-if="can('insights.view')" content="Download this list as CSV. Findings in triage aren't included.">
         <Button :as="'a'" :href="exportUrl" size="sm" variant="secondary" icon="file-down" download>Export CSV</Button>
       </Tooltip>
       <Button v-if="mayAdd" size="sm" variant="primary" icon="plus" @click="creating = true">New finding</Button>
@@ -226,7 +226,7 @@ const sevLetter = (s: Severity) => SEVERITY_META[s].label;
         :class="isOwner ? '@[40rem]/page:grid-cols-[1fr_1fr_1.4fr_auto]' : severalCustomers ? '@[45rem]/page:grid-cols-3 @[62rem]/page:grid-cols-[1fr_1.1fr_1.1fr_1fr_1.3fr_auto]' : '@[45rem]/page:grid-cols-[1fr_1.15fr_1fr_1.4fr_auto]'"
       >
         <Select v-model="f.status" :options="statusOptions" label="Status" :disabled="f.scope === 'accepted'" />
-        <Select v-if="!isOwner" v-model="f.state" :options="stateOptions" label="QA state" />
+        <Select v-if="!isOwner" v-model="f.state" :options="stateOptions" label="QA status" />
         <Select v-if="severalCustomers" v-model="f.customer" :options="customerOptions" label="Customer" @update:model-value="(f.system = ''), (f.engagement = '')" />
         <Select v-model="f.system" :options="systemOptions" label="System" />
         <Select v-model="f.engagement" :options="engagementOptions" label="Engagement" />
@@ -275,8 +275,8 @@ const sevLetter = (s: Severity) => SEVERITY_META[s].label;
             <th>Finding</th>
             <th class="w-[4.5rem]">System</th>
             <th class="w-40">Status</th>
-            <th class="w-40">Deadline</th>
-            <th class="hidden w-36 xl:table-cell">Fixers</th>
+            <th class="w-40">Due date</th>
+            <th class="hidden w-36 xl:table-cell">Assignees</th>
             <th class="hidden w-28 2xl:table-cell">Ticket</th>
           </tr>
         </thead>
@@ -320,8 +320,8 @@ const sevLetter = (s: Severity) => SEVERITY_META[s].label;
     <EmptyState
       v-else-if="!pending"
       icon="bug"
-      :title="filtered ? 'No findings match these filters' : isOwner ? 'Nothing open on your systems' : 'No findings yet'"
-      :description="filtered ? 'Loosen a filter or clear them all.' : isOwner ? 'When a report on one of your systems is delivered, its findings show up here with a deadline.' : 'Findings appear here as testers write them and agents submit them.'"
+      :title="filtered ? 'No findings match these filters' : isOwner ? 'No open findings' : 'No findings yet'"
+      :description="filtered ? 'Change or clear the filters.' : isOwner ? 'When a report for one of your systems is delivered, its findings appear here with a due date.' : 'Findings from testers and agents appear here.'"
     >
       <Button v-if="filtered" size="sm" variant="secondary" @click="clear">Clear filters</Button>
     </EmptyState>

@@ -71,7 +71,7 @@ const keyError = computed(() => (form.key && !SYSTEM_KEY_PATTERN.test(form.key.t
 const kindOptions: SelectOption[] = SYSTEM_KINDS.map((k) => ({ label: SYSTEM_KIND_META[k].label, value: k, icon: SYSTEM_KIND_META[k].icon }));
 const criticalityOptions: SelectOption[] = CRITICALITIES.map((c) => ({ label: CRITICALITY_META[c].label, value: c, description: CRITICALITY_META[c].description }));
 const retestOptions: SelectOption[] = [
-  { label: "As the organisation says", value: "" },
+  { label: "Organisation default", value: "" },
   ...RETEST_MONTHS.map((n) => ({ label: everyMonths(n), value: String(n) })),
   { label: "No reminder", value: "0" },
 ];
@@ -85,7 +85,7 @@ const labelOptions: SelectOption[] = [
 async function save() {
   error.value = "";
   if (!form.name.trim()) return void (error.value = "Give the system a name.");
-  if (!props.system && anyCustomer.value && !customer.value) return void (error.value = "Choose whose system it is.");
+  if (!props.system && anyCustomer.value && !customer.value) return void (error.value = "Choose which customer the system belongs to.");
   if (!form.key || keyError.value) return void (error.value = keyError.value ?? "Give the system a short key, like PAY.");
   saving.value = true;
   const body = {
@@ -123,7 +123,7 @@ async function save() {
 </script>
 
 <template>
-  <Dialog v-model:open="open" :title="system ? `Edit ${system.key}` : 'New system'" :description="system ? undefined : 'Something that gets tested: an application, an API, a network.'" size="lg">
+  <Dialog v-model:open="open" :title="system ? `Edit ${system.key}` : 'New system'" :description="system ? undefined : 'An application, API, network or anything else you test.'" size="lg">
     <form id="system-form" class="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1fr)_9rem]" @submit.prevent="save">
       <TextField v-model="form.name" label="Name" placeholder="Customer portal" autofocus required />
       <TextField
@@ -132,17 +132,17 @@ async function save() {
         placeholder="PORTAL"
         input-class="font-mono uppercase"
         :error="keyError"
-        help="Prefixes references"
+        help="Short ID for lists and search"
         @update:model-value="keyTouched = true"
       />
-      <div v-if="anyCustomer && !system" class="sm:col-span-2"><Select :model-value="customer" label="Belongs to" :options="customerChoices" placeholder="Choose a customer" @update:model-value="chooseCustomer" /></div>
-      <Select v-model="form.kind" label="Kind" :options="kindOptions" />
+      <div v-if="anyCustomer && !system" class="sm:col-span-2"><Select :model-value="customer" label="Customer" :options="customerChoices" placeholder="Choose a customer" @update:model-value="chooseCustomer" /></div>
+      <Select v-model="form.kind" label="Type" :options="kindOptions" />
       <Select v-model="form.criticality" label="Criticality" :options="criticalityOptions" content-class="w-80" />
       <TextField v-model="form.environment" label="Environment" placeholder="production" />
-      <Select v-model="form.dataLabel" label="Data" :options="labelOptions" />
-      <div class="sm:col-span-2"><TextField v-model="form.url" label="Address" placeholder="https://portal.example.com" /></div>
+      <Select v-model="form.dataLabel" label="Data classification" :options="labelOptions" />
+      <div class="sm:col-span-2"><TextField v-model="form.url" label="URL" placeholder="https://portal.example.com" /></div>
       <div class="sm:col-span-2"><TextArea v-model="form.description" label="Description" :rows="3" placeholder="What it does, who uses it, and anything a tester should know." autosize /></div>
-      <div class="sm:col-span-2"><Select v-model="form.retest" label="Test again" :options="retestOptions" help="Its owner and the last lead get one reminder when it is time." /></div>
+      <div class="sm:col-span-2"><Select v-model="form.retest" label="Test reminder" :options="retestOptions" help="The owner and the last engagement lead get one email when the system is due for a new test." /></div>
       <div class="sm:col-span-2"><TextField v-model="form.tags" label="Tags" placeholder="customer-facing, pci" help="Separate tags with commas." /></div>
       <div class="flex flex-col gap-1.5 sm:col-span-2">
         <span class="sk-label">Owners</span>

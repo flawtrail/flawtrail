@@ -55,7 +55,7 @@ function enter() {
       <Popover v-if="!full" v-model:open="open" content-class="w-80 p-2">
         <Button variant="secondary" icon="plus" class="max-sm:min-h-10">Add</Button>
         <template #content>
-          <TextField v-model="query" icon="search" placeholder="Find a system, or write a new name" aria-label="Find a system" autofocus :maxlength="ASK_LIMITS.name" @enter="enter" />
+          <TextField v-model="query" icon="search" placeholder="Find a system or enter a new name" aria-label="Find a system" autofocus :maxlength="ASK_LIMITS.name" @enter="enter" />
           <ul class="sk-scroll mt-1 max-h-64 overflow-y-auto">
             <li v-for="s in found.slice(0, 50)" :key="s.id">
               <button type="button" class="sk-item w-full" @click="add(s)">
@@ -73,7 +73,7 @@ function enter() {
                 <span class="min-w-0 flex-1 text-left text-sm [overflow-wrap:anywhere]">Add “{{ wanted }}”, which isn't in Flawtrail yet</span>
               </button>
             </li>
-            <li v-else-if="!found.length" class="px-2 py-2 text-sm text-muted">{{ wanted ? "That one is there already." : "Write the name of what to test." }}</li>
+            <li v-else-if="!found.length" class="px-2 py-2 text-sm text-muted">{{ wanted ? "Already added." : "Enter the name of the system to test." }}</li>
           </ul>
         </template>
       </Popover>

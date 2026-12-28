@@ -1,18 +1,18 @@
 {
   "signIn": {
     "needed": "Sign in to continue.",
-    "nobody": "The sign-in service didn't say who you are. Tell your administrator.",
-    "linkedElsewhere": "This account is already linked to a different sign-in. Ask an administrator.",
+    "nobody": "The sign-in service didn't send your account details. Contact your administrator.",
+    "linkedElsewhere": "This account is already linked to a different sign-in. Contact your administrator.",
     "noAccount": "There's no account for you yet. Ask an administrator to invite you.",
-    "deactivated": "This account is deactivated. Ask an administrator to turn it back on.",
+    "deactivated": "This account is deactivated. Ask an administrator to reactivate it.",
     "failed": "Sign-in failed. Try again.",
     "microsoftNotSetUp": "Microsoft sign-in isn't set up.",
     "microsoftFailed": "Microsoft sign-in failed. Try again.",
     "singleSignOnNotSetUp": "Single sign-on isn't set up.",
-    "noAnswer": "Your organisation's sign-in doesn't answer. Try again in a moment.",
+    "noAnswer": "Your organisation's sign-in service isn't responding. Try again in a moment.",
     "bothNeeded": "Enter your email and password.",
     "passwordOff": "Password sign-in is turned off. Use your organisation's sign-in.",
-    "wrong": "That email and password don't match an account."
+    "wrong": "Wrong email or password."
   },
   "role": "Your role doesn't allow this. Ask an administrator.",
   "token": {
@@ -20,13 +20,13 @@
     "unknown": "That API key is unknown, revoked or expired.",
     "gone": "That API key doesn't exist.",
     "stopped": "This API key doesn't work now. Its account or its owner was deactivated, or can't use API keys any more.",
-    "notMcp": "The API key of a person works only with the REST API. To use MCP, sign in from the app, or create an agent in Settings.",
+    "notMcp": "A personal API key only works with the REST API. To use MCP, sign in from the app, or create an agent in Settings.",
     "youMayNot": "You can't create API keys. Ask an administrator: they decide who can, under Settings, Agents and API keys.",
     "moreThanYou": "An API key can't do more than you can yourself. Choose fewer permissions.",
-    "engagementsChanged": "You can't write in one of these engagements any more. Reload the page and select again."
+    "engagementsChanged": "You can no longer write in one of these engagements. Reload the page and select again."
   },
   "agent": {
-    "readOnly": "This API key can only read. Create one with more permissions in Settings.",
+    "readOnly": "This API key is read-only. Create one with more permissions in Settings.",
     "noFindings": "This API key can't submit findings, evidence or comments. Create one with the permission Submit findings in Settings.",
     "noLog": "This API key can't write to the activity log or the journal. Create one with the permission Write to the activity log in Settings.",
     "noImports": "This API key can't import scans. Create one with the permission Import scans in Settings.",
@@ -38,13 +38,13 @@
     "personMayNotPlan": "{{name}} can't create engagements, so you can't either. Ask somebody who can.",
     "nobodyLeads": "This agent has no owner, so nobody would lead the engagement. Choose an owner under Settings, Agents and API keys.",
     "ownerMayNotPlan": "{{name}} owns this agent and can't create engagements, so nobody would lead it. Choose an owner who can, under Settings, Agents and API keys.",
-    "ownerReachesMore": "{{name}} has access to customers that you don't, and this agent would get it too. Choose another owner, or yourself.",
-    "youMayNotPlan": "You can't create engagements yourself, so you can't let an API key do it.",
+    "ownerReachesMore": "{{name}} has access to customers that you don't, and the agent would get the same access. Choose another owner, or yourself.",
+    "youMayNotPlan": "You can't create engagements yourself, so you can't give an API key that permission.",
     "makesInTheirName": "An API key of this agent creates engagements that its owner leads. Only somebody who can create engagements can change the owner.",
     "chooseOwner": "Choose an active person as the owner of this agent.",
     "chooseEngagement": "Select at least one engagement for this API key.",
-    "engagementsChanged": "You can't add the agent to one of these engagements any more. Reload the page and select again.",
-    "connectedApp": "This agent belongs to a connected app and gets no API keys. Create another agent for scripts.",
+    "engagementsChanged": "You can no longer add the agent to one of these engagements. Reload the page and select again.",
+    "connectedApp": "This agent belongs to a connected app and can't have API keys. Create another agent for scripts.",
     "switchedOff": "This agent is deactivated. Activate it before you create an API key for it.",
     "roleMissing": "The agent role is missing. Restore it under Roles first.",
     "ownerOpensMore": "Only {{name}}, or somebody who manages all engagements, can give this agent access to all their engagements. Select the engagements instead.",
@@ -63,19 +63,19 @@
     }
   },
   "secondStep": {
-    "onAlready": "Your second step is on already.",
+    "onAlready": "Two-factor authentication is already on.",
     "startAgain": "Start again to get a new QR code.",
-    "checkClock": "That code isn't right. Check that the clock on your phone is, and try the next code.",
+    "checkClock": "That code isn't right. Check that the clock on your phone is correct, and try the next code.",
     "setUpElsewhere": "This was just set up somewhere else. Start again.",
-    "cantCheck": "This server can't check your codes any more. Use a recovery code, or ask an administrator.",
+    "cantCheck": "This server can no longer check your codes. Use a recovery code, or ask an administrator.",
     "wrongCode": "That code isn't right, or it was used already. Try the next one.",
     "wrongRecoveryCode": "That recovery code isn't right, or it was used already.",
     "tooLate": "That took too long. Sign in again.",
-    "codeNeeded": "Enter the six digits from your app, or a recovery code of 16 letters and digits.",
+    "codeNeeded": "Enter the six-digit code from your app, or a recovery code of 16 letters and digits.",
     "ended": "This sign-in was ended. Sign in again.",
-    "offNow": "Turn on your second step first.",
-    "noPassword": "A second step is for signing in with a password, and you don't use one.",
-    "offAlready": "Your second step is off already."
+    "offNow": "Turn on two-factor authentication first.",
+    "noPassword": "Two-factor authentication is only used with a password, and you don't sign in with one.",
+    "offAlready": "Two-factor authentication is already off."
   },
   "passkeys": {
     "off": "Passkeys are turned off. Sign in another way.",
@@ -83,7 +83,7 @@
     "failed": "That passkey didn't work. Try again, or sign in another way.",
     "notAdded": "That passkey couldn't be added. Start again.",
     "tooMany": "You can have {{max}} passkeys. Remove one first.",
-    "addedAlready": "That passkey was already added.",
+    "addedAlready": "That passkey is already added.",
     "onlyWay": "This is your only way to sign in. Add another passkey before you remove it."
   },
   "confirm": {
@@ -96,7 +96,7 @@
   "newPassword": {
     "signInFirst": "Sign in with your one-time password first.",
     "tooShort": "Use at least {{min}} characters.",
-    "same": "Choose another password than the one you were given.",
+    "same": "Choose a different password from the one you were given.",
     "nameNeeded": "Enter your name.",
     "emailNeeded": "Enter your own email address.",
     "emailTaken": "Someone already has that email address.",
@@ -115,15 +115,15 @@
   },
   "useSignOut": "Use Sign out to end this session.",
   "away": {
-    "off": "Time away is turned off here, or this person's role isn't one for testing.",
-    "over": "Those days are over already.",
-    "tooMany": "That is more than Flawtrail keeps for one person. Remove some first.",
-    "thereAlready": "Some of these days are there already.",
-    "noName": "Only a conference or training has a name.",
-    "backwards": "It ends before it starts.",
-    "tooLong": "It can be a year at most.",
-    "elsewhere": "This comes from another system and would be back after the next sync. Change it there.",
-    "notYours": "Only an administrator can see or change when somebody else is away."
+    "off": "Time away is turned off, or this person's role doesn't include testing.",
+    "over": "Those days have already passed.",
+    "tooMany": "This person has too many entries. Remove some first.",
+    "thereAlready": "Some of these days are already added.",
+    "noName": "Only a conference or training can have a name.",
+    "backwards": "The last day is before the first day.",
+    "tooLong": "Time away can be at most one year.",
+    "elsewhere": "This is synced from another system. Change it there, or the next sync will bring it back.",
+    "notYours": "Only an administrator can see or change other people's time away."
   },
   "language": {
     "notReady": "{{language}} is only {{percent}} % translated, so it can't be chosen yet.",

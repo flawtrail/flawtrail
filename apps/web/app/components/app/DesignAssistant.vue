@@ -128,7 +128,7 @@ onBeforeUnmount(() => {
   >
     <header class="flex h-10 shrink-0 items-center gap-2 border-b border-line pr-2 pl-4">
       <Icon name="sparkles" :size="15" class="text-accent" />
-      <h2 class="flex-1 text-sm font-semibold text-ink">Describe</h2>
+      <h2 class="flex-1 text-sm font-semibold text-ink">Design assistant</h2>
       <Button size="sm" variant="ghost" square icon="x" aria-label="Close the assistant" @click="emit('close')" />
     </header>
     <div class="sk-scroll min-h-0 flex-1 overflow-y-auto p-4">
@@ -138,12 +138,12 @@ onBeforeUnmount(() => {
           <p v-for="f in files" :key="f.id" class="mt-1 flex items-center gap-1.5 text-xs text-muted"><Icon name="paperclip" :size="12" class="shrink-0" /><span class="truncate">{{ f.name }}</span></p>
         </div>
         <div role="status">
-          <p class="text-sm text-ink [overflow-wrap:anywhere]">{{ summary || "Here is a proposal." }}</p>
-          <p class="mt-1.5 text-xs text-muted">The preview shows it. Nothing changes until you keep it.</p>
+          <p class="text-sm text-ink [overflow-wrap:anywhere]">{{ summary || "Here is a suggestion." }}</p>
+          <p class="mt-1.5 text-xs text-muted">You can see it in the preview. Nothing changes until you accept.</p>
         </div>
         <div class="flex justify-end gap-2">
           <Button size="sm" variant="ghost" @click="decide(false)">Discard</Button>
-          <Button size="sm" variant="primary" @click="decide(true)">Keep</Button>
+          <Button size="sm" variant="primary" @click="decide(true)">Accept</Button>
         </div>
       </div>
       <form v-else class="flex flex-col gap-3" @submit.prevent="ask">

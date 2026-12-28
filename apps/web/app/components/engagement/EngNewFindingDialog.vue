@@ -33,7 +33,7 @@ watch(mode, async (m) => {
 });
 
 const sevOptions = SEVERITIES.map((s) => ({ value: s, label: SEVERITY_META[s].label }));
-const systemOptions = computed(() => [{ value: "none", label: "Not tied to a system" }, ...props.systems.map((s) => ({ value: s.id, label: `${s.key}  ${s.name}` }))]);
+const systemOptions = computed(() => [{ value: "none", label: "No system" }, ...props.systems.map((s) => ({ value: s.id, label: `${s.key}  ${s.name}` }))]);
 
 const matches = computed(() => {
   const q = query.value.trim().toLowerCase();
@@ -79,7 +79,7 @@ async function create(templateId?: string) {
 </script>
 
 <template>
-  <Dialog v-model:open="open" :title="mode === 'template' ? 'New finding from a template' : 'New finding'" :description="mode === 'template' ? 'The template\'s write-up, CVSS vector, CWE and references are copied in. Adapt them to what you found.' : lead ? 'It starts as a draft with the text of the lead, and the lead is marked as done.' : 'It starts as a draft with the next number. Write it up in the editor.'" :size="mode === 'template' ? 'lg' : 'md'">
+  <Dialog v-model:open="open" :title="mode === 'template' ? 'New finding from a template' : 'New finding'" :description="mode === 'template' ? 'Copies the template\'s text, CVSS vector, CWE and references. Adapt them to what you found.' : lead ? 'Creates a draft with the text of the lead, and marks the lead as done.' : 'Creates a draft that you write in the editor.'" :size="mode === 'template' ? 'lg' : 'md'">
     <form v-if="mode === 'blank'" class="flex flex-col gap-4" @submit.prevent="create()">
       <TextField v-model="title" label="Title" placeholder="e.g. Any merchant can refund another merchant's payments" autofocus required />
       <div class="grid gap-3 sm:grid-cols-2">

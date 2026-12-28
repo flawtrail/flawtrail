@@ -9,43 +9,43 @@
   "widgets": {
     "queue": {
       "label": "Waiting for you",
-      "about": "Findings to check or change, retests, triage and the inbox."
+      "about": "Findings to review or change, retests, triage and the inbox."
     },
     "agents": {
-      "label": "Reported by agents",
-      "about": "What AI agents and scanners sent in, waiting for a person."
+      "label": "Findings from agents",
+      "about": "Submitted by AI agents and scanners, waiting for triage."
     },
     "inbox": {
       "label": "Shared inbox",
-      "about": "Reports that have no engagement yet."
+      "about": "Reports that aren't part of an engagement yet."
     },
     "retests": {
       "label": "Retests waiting",
-      "about": "Fixes to try again, the longest wait first."
+      "about": "Fixes to retest, longest wait first."
     },
     "asked": {
-      "label": "Tests you asked for",
-      "about": "Where they stand, questions back, and the days once they are planned."
+      "label": "Your test requests",
+      "about": "Status, questions from the security team and planned dates."
     },
     "numbers": {
       "label": "Your findings in numbers",
-      "about": "Open, overdue, due soon, and accepted for a while."
+      "about": "Open, overdue, due soon and risk accepted."
     },
     "deadlines": {
-      "label": "Your findings by deadline",
-      "about": "What is yours to fix, the next deadline first."
+      "label": "Your findings by due date",
+      "about": "Findings you have to fix, next due date first."
     },
     "released": {
       "label": "Released to you",
-      "about": "Findings you got in the last 14 days."
+      "about": "New findings from the last 14 days."
     },
     "expiring": {
-      "label": "Risk acceptances ending",
-      "about": "Yours that end within 30 days."
+      "label": "Risk acceptances expiring",
+      "about": "Your risk acceptances that expire within 30 days."
     },
     "systems": {
       "label": "Your systems",
-      "about": "What is open on each system you own."
+      "about": "Open findings on each system you own."
     },
     "posture": {
       "label": "Open findings",
@@ -53,7 +53,7 @@
     },
     "due": {
       "label": "Overdue and due soon",
-      "about": "Past the deadline, or due within 14 days, on every system you see."
+      "about": "Overdue, or due within 14 days, on all systems you can see."
     },
     "months": {
       "label": "Findings per month",
@@ -61,27 +61,27 @@
     },
     "fixes": {
       "label": "Time to fix",
-      "about": "How long fixes take, beside the deadline of each severity."
+      "about": "How long fixes take, compared with the deadline for each severity."
     },
     "worst": {
       "label": "Systems with the most open findings",
-      "about": "The eight with the most, and how serious they are."
+      "about": "The top eight, with the severity of their findings."
     },
     "risks": {
       "label": "Accepted risks",
-      "about": "How many there are, and which end within 90 days."
+      "about": "How many there are, and which expire within 90 days."
     },
     "engagements": {
       "label": "Your engagements",
-      "about": "The open ones you're on, or all of them when you're on none."
+      "about": "Open engagements you're on. If there are none, all open engagements."
     },
     "weeks": {
       "label": "Coming weeks",
-      "about": "Which engagements run in the next six weeks."
+      "about": "Engagements scheduled in the next six weeks."
     },
     "workload": {
       "label": "Team workload",
-      "about": "How much of the next four weeks each tester is booked."
+      "about": "How booked each tester is over the next four weeks."
     },
     "away": {
       "label": "Who is away",
@@ -89,15 +89,15 @@
     },
     "reports": {
       "label": "Latest reports",
-      "about": "The reports delivered last."
+      "about": "The most recently delivered reports."
     },
     "activity": {
       "label": "Latest activity",
-      "about": "What others did where you work."
+      "about": "Changes by others on your engagements and systems."
     },
     "note": {
       "label": "Note",
-      "about": "A place to write. Only you can read it."
+      "about": "Private notes. Only you can read them."
     }
   },
   "activity": {
@@ -107,10 +107,10 @@
     "empty": "Nothing new in the last 30 days. Changes to your engagements and systems show up here."
   },
   "agents": {
-    "empty": "Nothing is waiting. What an AI agent or a scan hands in shows up here until somebody has looked at it.",
+    "empty": "No findings are waiting for triage. What AI agents and scanners submit is shown here.",
     "triageIn": "Triage in {{engagement}}",
-    "waiting_one": "{{count}} finding waits for a person: {{severities}}.",
-    "waiting_other": "{{count}} findings wait for a person: {{severities}}."
+    "waiting_one": "{{count}} finding to triage: {{severities}}.",
+    "waiting_other": "{{count}} findings to triage: {{severities}}."
   },
   "away": {
     "now": "Away now",
@@ -119,49 +119,49 @@
   "edit": {
     "removed": "{{widget}} removed",
     "added": "{{widget}} added",
-    "standardBack": "The standard view is back",
+    "standardBack": "Dashboard reset",
     "title": "Edit your dashboard",
     "add": "Add widgets",
-    "standard": "Standard view",
+    "standard": "Reset to default",
     "placeWide": "{{widget}}: {{place}} of {{of}} in the wide column",
     "placeNarrow": "{{widget}}: {{place}} of {{of}} in the narrow column",
     "emptyWide": "The wide column is empty. Drag a widget here, or add one.",
-    "emptyNarrow": "The narrow column is empty. Then the wide one takes the whole page. Drag a widget here, or add one.",
+    "emptyNarrow": "The narrow column is empty, so the wide one uses the whole page. Drag a widget here, or add one.",
     "inUse": "Added",
     "up": "Move up",
     "down": "Move down",
     "toNarrow": "Move to the narrow column",
     "toWide": "Move to the wide column",
-    "full": "Make it as wide as the column",
-    "half": "Make it half as wide",
+    "full": "Make full width",
+    "half": "Make half width",
     "move": "Move {{widget}}. Drag it, or use the arrow keys.",
-    "nothingIn": "There is nothing in it now. It shows up on your page when there is.",
+    "nothingIn": "Nothing to show right now. The widget appears on your dashboard when there is.",
     "fromPlugin": "From a plugin"
   },
   "engagements": {
     "open": "Open engagements",
     "inTriage": "{{count}} in triage",
     "inReview": "{{count}} in review",
-    "none": "You're not on an open engagement",
-    "noneAbout": "When you're added to a team, the engagement shows up here.",
+    "none": "You're not on any open engagements",
+    "noneAbout": "Engagements you're added to are shown here.",
     "browse": "Browse engagements",
     "notScheduled": "not scheduled"
   },
   "risks": {
-    "ends": "Ends {{date}}",
-    "empty": "No acceptance ends in the next 90 days.",
-    "active_one": "{{count}} risk accepted now.",
-    "active_other": "{{count}} risks accepted now.",
-    "ending_one": "{{count}} risk accepted now. These end within 90 days, and the finding reopens then.",
-    "ending_other": "{{count}} risks accepted now. These end within 90 days, and the finding reopens then."
+    "ends": "Expires {{date}}",
+    "empty": "No risk acceptances expire in the next 90 days.",
+    "active_one": "{{count}} accepted risk.",
+    "active_other": "{{count}} accepted risks.",
+    "ending_one": "{{count}} accepted risk. The ones below expire within 90 days, and their findings then reopen.",
+    "ending_other": "{{count}} accepted risks. The ones below expire within 90 days, and their findings then reopen."
   },
   "fixes": {
-    "about": "The median from release to a fix that held, over the last 12 months.",
+    "about": "Median time from release to verified fix, over the last 12 months.",
     "deadline": "Deadline",
     "fixed_one": "{{count}} finding fixed. Half of them took {{days}} days or less.",
     "fixed_other": "{{count}} findings fixed. Half of them took {{days}} days or less.",
-    "noneOfSeverity": "Nothing of this severity was fixed in the last 12 months.",
-    "empty": "Nothing was fixed in the last 12 months.",
+    "noneOfSeverity": "No findings of this severity were fixed in the last 12 months.",
+    "empty": "No findings were fixed in the last 12 months.",
     "none": "None fixed",
     "ofDeadline_one": "{{days}} of {{count}} day",
     "ofDeadline_other": "{{days}} of {{count}} days",
@@ -171,15 +171,15 @@
   "inbox": {
     "waiting_one": "{{count}} report without an engagement.",
     "waiting_other": "{{count}} reports without an engagement.",
-    "empty": "Nothing is waiting. What people and agents report without an engagement shows up here."
+    "empty": "No reports are waiting. Reports from people and agents that aren't part of an engagement are shown here."
   },
   "months": {
-    "informational": "Informational findings are in the table view but not drawn.",
+    "informational": "Informational findings are in the table view, but not in the chart.",
     "weekOf": "Week of {{date}}"
   },
   "note": {
-    "tooLong_one": "That is {{count}} character too long to save.",
-    "tooLong_other": "That is {{count}} characters too long to save.",
+    "tooLong_one": "{{count}} character too long to save.",
+    "tooLong_other": "{{count}} characters too long to save.",
     "notSaved": "Not saved. {{reason}}",
     "placeholder": "Write something to remember. Only you can read it."
   },
@@ -187,7 +187,7 @@
     "open": "Open",
     "overdue": "Overdue",
     "dueSoon": "Due within 14 days",
-    "expiring": "Risk acceptances ending",
+    "expiring": "Risk acceptances expiring",
     "label": "Your findings"
   },
   "posture": {
@@ -203,12 +203,12 @@
     "changes": "Changes requested",
     "retest": "Retest",
     "all": "All tasks",
-    "asked": "Asked by agents",
-    "tests": "Tests asked for",
-    "wantsTest": "{{who}} asks for a test",
-    "wantsTestAt": "{{who}}, {{customer}}, asks for a test",
-    "asks": "{{who}} asks",
-    "needsYes": "Needs a yes",
+    "asked": "Requests from agents",
+    "tests": "Test requests",
+    "wantsTest": "Test request · {{who}}",
+    "wantsTestAt": "Test request · {{who}}, {{customer}}",
+    "asks": "Requested by {{who}}",
+    "needsYes": "Needs approval",
     "allRequests": "View all requests",
     "reports": "Reports without an engagement",
     "reportCount_one": "{{count}} report",
@@ -216,7 +216,7 @@
     "submissions_one": "{{count}} submission",
     "submissions_other": "{{count}} submissions",
     "openRetests": "Open the retest queue",
-    "allInState": "View all in this state",
+    "allInState": "View all with this status",
     "empty": "You're all caught up."
   },
   "reports": {
@@ -230,35 +230,35 @@
   "weeks": {
     "todayShort": "Today",
     "empty": "No engagement has dates in the next {{count}} weeks.",
-    "today": "The upright line is today.",
+    "today": "The vertical line marks today.",
     "more_one": "{{count}} more engagement in these weeks.",
     "more_other": "{{count}} more engagements in these weeks."
   },
   "retests": {
-    "empty": "Nobody has asked for a retest.",
-    "waiting_one": "{{count}} fix to try again.",
-    "waiting_other": "{{count}} fixes to try again."
+    "empty": "No retests are waiting.",
+    "waiting_one": "{{count}} fix to retest.",
+    "waiting_other": "{{count}} fixes to retest."
   },
   "deadlines": {
-    "title": "Open findings by deadline",
+    "title": "Open findings by due date",
     "empty": "No open findings on your systems. New findings appear here when a report is delivered."
   },
   "released": {
     "title": "Released to you in the last 14 days"
   },
   "expiring": {
-    "title": "Risk acceptances ending soon",
-    "about": "Renew the acceptance or plan the fix before it ends. The finding reopens when it does."
+    "title": "Risk acceptances expiring soon",
+    "about": "Renew the acceptance or plan the fix before it expires. When it does, the finding reopens."
   },
   "due": {
     "empty": "Nothing is overdue, and nothing is due in the next 14 days.",
     "counts": "{{overdue}} overdue, {{soon}} due within 14 days."
   },
   "workload": {
-    "about": "Working days booked, of the next {{days}}.",
+    "about": "Working days booked in the next {{days}}.",
     "booked": "Booked",
     "away": "Away",
-    "empty": "Nobody here can be booked for a test yet.",
+    "empty": "There are no testers to show yet.",
     "days_one": "{{count}} day",
     "days_other": "{{count}} days",
     "bookedAndAway_one": "{{count}} day, {{away}} away",
@@ -283,10 +283,10 @@
     "inbox_other": "{{count}} reports in the inbox",
     "triage_one": "{{count}} submission in triage",
     "triage_other": "{{count}} submissions in triage",
-    "asks_one": "{{count}} test asked for",
-    "asks_other": "{{count}} tests asked for",
-    "askedBack_one": "{{count}} question about a test you asked for",
-    "askedBack_other": "{{count}} questions about a test you asked for",
+    "asks_one": "{{count}} test request",
+    "asks_other": "{{count}} test requests",
+    "askedBack_one": "{{count}} question about a test you requested",
+    "askedBack_other": "{{count}} questions about tests you requested",
     "review_one": "{{count}} finding to review",
     "review_other": "{{count}} findings to review",
     "changes_one": "{{count}} change requested",

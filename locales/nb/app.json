@@ -35,8 +35,8 @@
   },
   "demo": {
     "label": "Om denne demoen",
-    "sharedShort": "Delt demo, starter på nytt hver natt",
-    "shared": "Alle deler denne demoen, og den starter på nytt hver natt. <part>Ikke skriv noe ekte i den.</part>",
+    "sharedShort": "Delt demo, nullstilles hver natt",
+    "shared": "Alle deler denne demoen, og den nullstilles hver natt. <part>Ikke skriv inn noe konfidensielt.</part>",
     "youAre": "Du er {{name}}, {{role}}",
     "switch": "Bytt person",
     "runYourOwn": "Kjør din egen"
@@ -49,11 +49,11 @@
     "openFindings": "Åpne funn",
     "toCheck": "Venter på kvalitetssikring eller endringer",
     "inbox": "Innboks",
-    "toSort": "Rapporter som skal sorteres",
+    "toSort": "Rapporter til triage",
     "myReports": "Rapportene mine",
     "retests": "Retester",
     "requests": "Forespørsler",
-    "waitingForYes": "Venter på et ja",
+    "waitingForYes": "Venter på godkjenning",
     "systems": "Systemer",
     "customers": "Kunder",
     "templates": "Funnmaler",
@@ -92,7 +92,7 @@
   "about": {
     "title": "Om {{name}}",
     "version": "Versjon {{version}}",
-    "askForSource": "Den som drifter den her, kan gi deg kildekoden.",
+    "askForSource": "Be serveradministratoren om kildekoden.",
     "source": "Kildekode",
     "free": "Flawtrail er fri programvare under <link>GNU Affero General Public License, versjon 3</link>. Du kan bruke, studere, dele og endre det.",
     "freeAs": "{{name}} bygger på Flawtrail, som er fri programvare under <link>GNU Affero General Public License, versjon 3</link>. Du kan bruke, studere, dele og endre det."
@@ -109,7 +109,7 @@
     "systems": "Gå til systemer",
     "insights": "Gå til innsikt",
     "library": "Gå til biblioteket",
-    "list": "Denne listen",
+    "list": "Vis hurtigtaster",
     "next": "Neste i listen",
     "previous": "Forrige i listen",
     "open": "Åpne funnet",
@@ -142,7 +142,7 @@
     "select": "Velg",
     "addMark": "Legg til et merke i midten",
     "larger": "Gjør merket større",
-    "wholePicture": "Se hele bildet",
+    "wholePicture": "Tilpass til skjermen",
     "actualSize": "Faktisk størrelse",
     "title": "Hurtigtaster"
   },
@@ -150,20 +150,20 @@
     "workspace": "Søk i arbeidsområdet"
   },
   "person": {
-    "looksAfter": "Har ansvar for",
+    "looksAfter": "Systemer",
     "andMore": "og {{count}} til",
-    "whoIsIn": "Hvem som er med i {{name}}",
+    "whoIsIn": "Medlemmer i {{name}}",
     "groupWith_one": "Gruppe med {{count}} person",
     "groupWith_other": "Gruppe med {{count}} personer",
     "group": "Gruppe",
-    "nobodyInGroup": "Ingen du jobber med, er med i den.",
+    "nobodyInGroup": "Du jobber ikke med noen i denne gruppen.",
     "agent": "Agent",
     "plugin": "Plugin",
-    "noReach": "Dere jobber ikke sammen om noe, så kontaktinformasjonen vises ikke.",
-    "howToReach": "Slik når du {{name}}",
+    "noReach": "Kontaktinformasjon vises bare for dem du jobber med.",
+    "howToReach": "Kontaktinformasjon for {{name}}",
     "awayUntil": "Borte til {{date}}",
     "noAccount": "Har ikke konto lenger.",
-    "answersFor": "{{name}} svarer for den.",
+    "answersFor": "Eier: {{name}}",
     "inGroups": "Med i {{groups}}",
     "openProfile": "Åpne profilen",
     "copyEmail": "Kopier e-postadressen",
@@ -189,16 +189,16 @@
   "error": {
     "home": "Til hjemmesiden",
     "missing": {
-      "title": "Her er det ingenting",
-      "text": "Adressen kan være feil, eller det som var her, er slettet. Det kan også være noe som ikke er delt med deg."
+      "title": "Fant ikke siden",
+      "text": "Adressen kan være feil, siden kan være slettet, eller du har ikke tilgang til den."
     },
     "closed": {
-      "title": "Du har ikke tilgang til dette",
-      "text": "Rollen din eller plassen din i teamet gir ikke tilgang. Spør en administrator hvis du trenger det."
+      "title": "Du har ikke tilgang",
+      "text": "Rollen eller teamet ditt har ikke tilgang til denne siden. Spør en administrator hvis du trenger det."
     },
     "broken": {
-      "title": "Siden ble ikke åpnet",
-      "text": "Noe gikk galt på serveren, og det var ikke din feil. Prøv igjen. Hjelper ikke det, si fra til den som driver den."
+      "title": "Noe gikk galt",
+      "text": "Det oppstod en feil på serveren. Prøv igjen. Kontakt administratoren hvis det fortsetter."
     }
   }
 }

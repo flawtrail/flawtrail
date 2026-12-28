@@ -64,7 +64,7 @@ async function remove() {
 </script>
 
 <template>
-  <AppPage title="Roles" description="A role is a set of permissions, and everyone has exactly one. Roles say what someone may do; being on an engagement or owning a system says where.">
+  <AppPage title="Roles" description="A role is a set of permissions, and everyone has exactly one. Roles decide what people can do. Engagements and systems decide where.">
     <template #actions>
       <Button variant="secondary" icon="plus" @click="create">New role</Button>
     </template>
@@ -105,11 +105,11 @@ async function remove() {
       <form v-if="selected" class="flex min-w-0 flex-col gap-6" @submit.prevent="save">
         <div class="grid gap-3 @[45rem]/page:grid-cols-2">
           <TextField v-model="form.name" label="Name" :error="form.name.trim() ? null : 'Enter a name.'" />
-          <TextField v-model="form.description" label="Description" placeholder="Who has this role" />
+          <TextField v-model="form.description" label="Description" placeholder="Who this role is for" />
         </div>
         <p v-if="selected.agent" class="flex items-start gap-2 rounded-sm bg-sunken px-3 py-2.5 text-sm text-ink-2">
           <Icon name="bot" :size="15" class="mt-0.5 shrink-0 text-muted" />
-          Agents get in only with an API key or a connected app, and can at most submit to triage, write to the activity log, import scans and create engagements, whatever the role says. Manage them under Agents and API keys.
+          This role is for agents. An agent works only through an API key or a connected app, and can at most submit to triage, write to the activity log, import scans and create engagements, whatever this role allows. Manage agents under Agents and API keys.
         </p>
         <div v-for="g in groups" :key="g.label" class="border-t border-line pt-4">
           <p class="mb-3 text-xs font-medium text-muted">{{ g.label }}</p>
@@ -118,7 +118,7 @@ async function remove() {
           </div>
         </div>
         <div class="flex items-center justify-between gap-2 border-t border-line pt-5">
-          <Button v-if="!selected.builtIn" variant="ghost" icon="trash-2" class="text-danger" :disabled="selected.users > 0" :title="selected.users ? 'Move everyone to another role first' : undefined" @click="confirmDelete = true">Delete role</Button>
+          <Button v-if="!selected.builtIn" variant="ghost" icon="trash-2" class="text-danger" :disabled="selected.users > 0" :title="selected.users ? 'Give everyone with this role another role first' : undefined" @click="confirmDelete = true">Delete role</Button>
           <span v-else class="text-xs text-muted">Built-in role. You can change its permissions but not delete it.</span>
           <Button type="submit" variant="primary" :disabled="!dirty || !form.name.trim()">Save changes</Button>
         </div>
@@ -126,7 +126,7 @@ async function remove() {
     </div>
 
     <Dialog v-model:open="confirmDelete" title="Delete role" size="sm">
-      <p class="text-sm text-ink-2">Delete the role “{{ selected?.name }}”? Nobody has it, so nobody loses access.</p>
+      <p class="text-sm text-ink-2">Delete the role “{{ selected?.name }}”? Nobody has this role.</p>
       <template #footer>
         <Button variant="ghost" @click="confirmDelete = false">Cancel</Button>
         <Button variant="danger" @click="remove">Delete</Button>

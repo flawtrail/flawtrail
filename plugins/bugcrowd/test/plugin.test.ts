@@ -312,7 +312,7 @@ describe("on the finding, and back to Bugcrowd", () => {
       { label: "Status", value: "Unresolved", tone: "info" },
       { label: "Reporter", value: "alice" },
       { label: "Bounty", value: "$1,234.56 + $100.00" },
-      { label: "Sent in", value: "2027-01-01" },
+      { label: "Submitted", value: "2027-01-01" },
     ];
     expect(await p.panel("report", { findingId: "f1" })).toEqual({ blocks: [{ type: "facts", items }], actions: [] });
     server.submissions[0]!.attributes.duplicate = true;
@@ -357,7 +357,7 @@ describe("on the finding, and back to Bugcrowd", () => {
     expect(p.seen.asked.map((r) => [r.tool, r.state])).toEqual([["comment", "waiting"], ["resolve", "waiting"]]);
     expect(server.sent).toEqual([]);
     expect(await p.review("comment", { ...about, text: "The fix is in version 4.2." })).toMatchObject({ notes: [{ text: "This goes on submission 00000001. Only your own team can read it. The researcher and Bugcrowd can't." }] });
-    expect(await p.review("resolve", about)).toMatchObject({ notes: [{ text: "This marks submission 00000001 as resolved on Bugcrowd. The researcher can see it. It pays nobody. It can't be taken back from here." }, {}] });
+    expect(await p.review("resolve", about)).toMatchObject({ notes: [{ text: "This marks submission 00000001 as resolved on Bugcrowd. The researcher can see it. It pays nobody. You can't undo this from Flawtrail." }, {}] });
 
     expect(await p.approve("comment", { ...about, text: "The fix is in version 4.2.1." })).toEqual({ message: "Commented on Bugcrowd: 00000001" });
     expect(await p.approve("resolve", about)).toEqual({ message: "Marked as resolved on Bugcrowd: 00000001" });

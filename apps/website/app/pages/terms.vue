@@ -32,7 +32,7 @@ usePage({
     <h2 id="hosting">What hosting is</h2>
     <ul>
       <li>An installation of {{ SITE.name }} for you alone, with a database, storage and encryption key of its own. It stands in {{ HOSTED_IN }}.</li>
-      <li>New versions, put in at a time that we agree on. A version that closes a serious security hole may have to come sooner. We tell you first.</li>
+      <li>New versions, put in at a time that we agree on. A version that closes a serious security vulnerability may have to come sooner. We tell you first.</li>
       <li>An encrypted backup every night, kept for 30 days, away from the server. Ask, and you get one.</li>
       <li>Help by mail from a person who knows the system. We answer the same working day. A working day is Monday to Friday from 9 to 16 in Norway, without public holidays.</li>
     </ul>

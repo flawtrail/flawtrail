@@ -63,7 +63,7 @@ export async function makeBackup(settings: BackupSettings, o: { shelf?: Shelf; u
   try {
     // Two at a time would each count on files that the other one is cleaning up.
     const { rows } = await db.query("SELECT pg_try_advisory_lock(hashtext('backup')) AS mine");
-    if (!rows[0].mine) throw new BackupError("Another backup is being made right now.");
+    if (!rows[0].mine) throw new BackupError("Another backup is already running.");
 
     // First, so what is left of failed ones can't fill the disk until none fits.
     if (o.shelf !== "before-restore") await cleanUp(settings, true).catch(() => undefined);

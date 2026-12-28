@@ -162,7 +162,7 @@ export function azure(flawtrail: Flawtrail): Tracker {
 
     async create(ticket) {
       const made = await send(await changes(ticket));
-      if (!made.id) throw new TrackerError("Azure DevOps didn't say which work item it made.", 200);
+      if (!made.id) throw new TrackerError("Azure DevOps didn't say which work item it created.", 200);
       // It is there now. If the states can't be read, the next look does that.
       return { ticket: show(made, await groupOf(made).catch(() => "")), left: "" };
     },
@@ -172,12 +172,12 @@ export function azure(flawtrail: Flawtrail): Tracker {
     },
 
     async check() {
-      const fields = await changes({ title: "Flawtrail tries the connection", content: [paragraph(text("Nothing is made."))], severity: "high" });
+      const fields = await changes({ title: "Flawtrail tries the connection", content: [paragraph(text("Nothing is created."))], severity: "high" });
       await send(fields, "?validateOnly=true");
       const there = [...(await categories(project, type)).keys()];
       const wrong = [...states.progress, ...states.done].filter((s) => !there.some((t) => t.toLowerCase() === s.toLowerCase()));
       if (wrong.length) throw new Error(`${type} has no state ${wrong.map((w) => `“${line(w, 40)}”`).join(" or ")}. It has ${there.join(", ")}. ${ASK}`.slice(0, 600));
-      return `Flawtrail can make a ${type} in ${project}.`;
+      return `Flawtrail can create a ${type} in ${project}.`;
     },
 
     idIn(message) {

@@ -5,7 +5,7 @@ import { Icon } from "@flawtrail/ui";
 // Only the team sees it, and it never becomes a part of the report.
 const props = defineProps<{ asked: NonNullable<EngagementDetail["asked"]> }>();
 const open = ref(false);
-const title = computed(() => (props.asked.askedBy ? `What ${props.asked.askedBy.name} asked for` : "What was asked for"));
+const title = computed(() => (props.asked.askedBy ? `Requested by ${props.asked.askedBy.name}` : "Test request"));
 </script>
 
 <template>
@@ -14,11 +14,11 @@ const title = computed(() => (props.asked.askedBy ? `What ${props.asked.askedBy.
     <AskFacts :ask="asked" />
     <template v-if="asked.messages.length">
       <button type="button" class="sk-action mt-3" :aria-expanded="open" @click="open = !open">
-        {{ open ? "Hide the questions and answers" : "Show the questions and answers" }}<Icon name="chevron-down" :size="14" :class="open && 'rotate-180'" />
+        {{ open ? "Hide questions and answers" : "Show questions and answers" }}<Icon name="chevron-down" :size="14" :class="open && 'rotate-180'" />
       </button>
       <dl v-if="open" class="mt-3 flex flex-col gap-3 text-sm">
         <div v-for="m in asked.messages" :key="m.id">
-          <dt class="text-xs text-muted">{{ m.from === "team" ? "Security team" : (asked.askedBy?.name ?? "Whoever asked") }}, <time :datetime="m.at">{{ timeAgo(m.at) }}</time></dt>
+          <dt class="text-xs text-muted">{{ m.from === "team" ? "Security team" : (asked.askedBy?.name ?? "Requester") }}, <time :datetime="m.at">{{ timeAgo(m.at) }}</time></dt>
           <dd class="whitespace-pre-line text-ink [overflow-wrap:anywhere]">{{ m.text }}</dd>
         </div>
       </dl>

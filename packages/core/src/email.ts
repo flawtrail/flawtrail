@@ -24,79 +24,79 @@ const kind = (meta: EmailKindMeta) => meta;
 export const EMAIL_KINDS = {
   released: kind({
     label: "New findings to fix",
-    help: "A report is delivered with findings on a system you own.",
+    help: "When a report is delivered with findings on a system you own.",
     need: "remediation.manage",
   }),
   assigned: kind({
-    label: "Findings given to you to fix",
-    help: "Someone puts your name on a fix.",
+    label: "Findings assigned to you",
+    help: "When somebody assigns a finding to you.",
     need: "remediation.manage",
   }),
   deadline: kind({
-    label: "Deadlines",
-    help: "A finding you have to fix is due within a week, and again when the date has passed.",
+    label: "Due dates",
+    help: "When a finding you have to fix is due within a week, and again when it is overdue.",
     need: "remediation.manage",
   }),
   retest_result: kind({
     label: "Retest results",
-    help: "A fix on your system was checked.",
+    help: "When a fix on your system has been retested.",
     need: "remediation.manage",
   }),
   retest_request: kind({
     label: "Retests to do",
-    help: "A fix is ready to be checked in an engagement you lead or test.",
+    help: "When a fix is ready for retest on an engagement you lead or test.",
     need: "retests.perform",
   }),
   changes: kind({
-    label: "Changes to your findings",
-    help: "A reviewer sends a finding of yours back.",
+    label: "Changes requested on your findings",
+    help: "When a reviewer sends back one of your findings.",
     need: "findings.write",
   }),
   review: kind({
     label: "Findings to review",
-    help: "A finding waits for a review you may do.",
+    help: "When a finding you can review is waiting.",
     need: "findings.review",
   }),
   comment: kind({
     label: "Comments",
-    help: "Someone comments on a finding you write, fix or took part in.",
+    help: "When somebody comments on a finding you write, fix or have commented on.",
     need: "comments.write",
   }),
   link_opened: kind({
-    label: "Reports you shared by link",
-    help: "Somebody uses a link of yours for the first time.",
+    label: "Report links opened",
+    help: "When a report link you created is used for the first time.",
     need: "reports.deliver",
   }),
   test_asked: kind({
-    label: "Tests people ask for",
-    help: "Somebody asks for a test, changes what they asked for or answers your question.",
+    label: "Test requests",
+    help: "When somebody requests a test, changes a request or answers your question.",
     need: "engagements.manage",
   }),
   test_answer: kind({
-    label: "Tests you asked for",
-    help: "The security team asks you something, plans the test or declines it. Also when you answer the technical questions about one.",
+    label: "Updates on your test requests",
+    help: "When the security team asks a question, or plans or declines the test. Also if you are the contact for technical questions.",
     need: "remediation.manage",
     or: "engagements.manage",
   }),
   test_due: kind({
-    label: "Time to test again",
-    help: "A system you own should be tested again soon, or one whose last test you led.",
+    label: "Systems due for a new test",
+    help: "When a system you own, or whose last test you led, is due for a new test.",
     need: "remediation.manage",
     or: "engagements.manage",
   }),
   inbox: kind({
     label: "New reports in the shared inbox",
-    help: "Something is reported that has no engagement yet.",
+    help: "When something is reported that isn't part of an engagement yet.",
     need: "inbox.triage",
   }),
   backup: kind({
-    label: "Backups that fail or miss files",
-    help: "Something of what is here now is in one place only.",
+    label: "Failed or incomplete backups",
+    help: "When the last backup failed or some files couldn't be backed up.",
     need: "settings.manage",
   }),
   clean_up: kind({
-    label: "Data that is going to be deleted",
-    help: "An engagement you lead has reached the age at which your organisation deletes parts of it, and once more a week before. Administrators get it for every engagement.",
+    label: "Upcoming data deletion",
+    help: "30 days before data is deleted from an engagement you lead, and again a week before. Administrators get it for every engagement.",
     need: "findings.write",
     or: "settings.manage",
   }),
@@ -121,9 +121,9 @@ export function emailKindsFor(permissions: readonly string[] | null | undefined)
 export const DEADLINE_NEAR_DAYS = 7;
 
 export const SMTP_SECURITY = {
-  starttls: { label: "STARTTLS", port: 587, help: "Starts plain and must switch to an encrypted connection before anything is sent. The usual choice, on port 587." },
-  tls: { label: "TLS", port: 465, help: "Encrypted from the first byte, usually on port 465." },
-  none: { label: "None", port: 25, help: "Everything goes out readable, usually on port 25." },
+  starttls: { label: "STARTTLS", port: 587, help: "Switches to an encrypted connection before anything is sent. The most common choice, on port 587." },
+  tls: { label: "TLS", port: 465, help: "Encrypted from the start, usually on port 465." },
+  none: { label: "None", port: 25, help: "Everything is sent unencrypted, usually on port 25." },
 } as const;
 export type SmtpSecurity = keyof typeof SMTP_SECURITY;
 

@@ -18,7 +18,7 @@ const { there, room } = usePictureRoom(() => props.item);
     <figcaption class="flex items-center gap-2 border-b border-line bg-sunken/60 px-3 py-1.5 text-xs">
       <Icon :name="item.kind === 'image' ? 'image' : item.kind === 'http' ? 'arrow-left-right' : item.kind === 'file' ? 'paperclip' : item.kind === 'note' ? 'text' : 'text-quote'" :size="13" class="text-muted" />
       <span class="min-w-0 flex-1 truncate text-ink-2">{{ item.caption || (item.kind === "http" ? "HTTP exchange" : item.kind === "image" ? "Screenshot" : item.kind === "note" ? "Plain text" : "Evidence") }}</span>
-      <Badge v-if="item.internal" tone="muted" title="Only the testing team sees this">Internal</Badge>
+      <Badge v-if="item.internal" tone="muted" title="Only visible to the testing team">Internal</Badge>
     </figcaption>
     <a v-if="item.kind === 'image' && item.assetId" :href="findingAssetUrl(item.assetId)" target="_blank" rel="noopener" class="block bg-sunken">
       <img ref="shown" :src="lightAssetUrl(item.assetId)" :alt="item.caption || 'Screenshot'" :width="item.width ?? undefined" :height="item.height ?? undefined" :style="room" loading="lazy" class="mx-auto h-auto max-h-80 w-auto max-w-full object-contain" @load="there = true" />

@@ -85,7 +85,7 @@ Off, a merged pull request only brings the button. Turned on, Flawtrail asks onc
 With a webhook it happens at once:
 
 1. Make up a long, random text and fill it in as **Webhook secret**. Save.
-2. Copy the address under **Incoming calls** on the plugin's page.
+2. Copy the address under **Incoming webhooks** on the plugin's page.
 3. In the repository or the organisation on GitHub, open **Settings → Webhooks → Add webhook**. Paste the address as **Payload URL**, choose **application/json**, and fill in the same secret.
 4. Choose **Let me select individual events**, tick **Pull requests** and nothing else.
 
@@ -98,7 +98,7 @@ GitHub has to reach Flawtrail for this. The plugin checks GitHub's signature, us
 - **The code is gone.** A commit that is on no branch any more, such as after a force push, can disappear from GitHub. Link the code again.
 - **The repository has a new name.** What is linked goes on working. Add the new name to the settings, and keep the line with the old one.
 
-Everything that ran by itself is under **Latest runs** on the plugin's page.
+Everything that ran by itself is under **Recent runs** on the plugin's page.
 
 ## What it doesn't do
 

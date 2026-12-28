@@ -42,7 +42,7 @@ The reporter's name and the link are in the inbox and in the panel, not in the f
 
 Agents on the engagement get three tools:
 
-- **Find the report of a finding** says which report is behind a finding, its status, when it was sent in, and the link. It leaves out who sent it in and what was paid.
+- **Find the report of a finding** says which report is behind a finding, its status, when it was submitted, and the link. It leaves out who sent it in and what was paid.
 - **Comment on the report** asks to write a comment that only your team on HackerOne can read.
 - **Mark the report as resolved** asks for the same as the button.
 
@@ -94,7 +94,7 @@ If the engagement is closed later, reports go to the shared inbox, and the plugi
 You can leave this out. Reports then take up to 15 minutes.
 
 1. Make up a long, random text. Fill it in as **Webhook secret** in the plugin's settings.
-2. On the plugin's page, copy the address under **Incoming calls**. HackerOne has to be able to reach it from the internet.
+2. On the plugin's page, copy the address under **Incoming webhooks**. HackerOne has to be able to reach it from the internet.
 3. In HackerOne, open the programme's **Settings → Automation → Webhooks** and choose **New webhook**. Paste the address as the payload URL and the same text as the secret.
 4. Choose the events for reports that are created, triaged and reopened.
 
@@ -102,7 +102,7 @@ The plugin checks HackerOne's signature on every message. It takes only the repo
 
 ## When something fails
 
-The panel and the button say what to do, with HackerOne's own words. Everything else is under **Latest runs** on the plugin's page.
+The panel and the button say what to do, with HackerOne's own words. Everything else is under **Recent runs** on the plugin's page.
 
 | Message | What to do |
 |---|---|

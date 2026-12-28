@@ -1,27 +1,27 @@
 {
-  "waits": "This waits for you:",
+  "waits": "Waiting for you:",
   "open": "Open {{app}}",
-  "choose": "Choose what you get",
+  "choose": "Change notifications",
   "quoted": "“{{name}}”",
-  "becauseOne": "You get this because {{kinds}} is on for your account.",
-  "becauseMany": "You get this because {{kinds}} are on for your account.",
+  "becauseOne": "You get this email because {{kinds}} is turned on in your notification settings.",
+  "becauseMany": "You get this email because {{kinds}} are turned on in your notification settings.",
   "andMore": "{{first}}, and more",
   "andSecond": "{{first}}, {{second}}",
   "more_one": "and {{count}} more",
   "more_other": "and {{count}} more",
-  "late_one": "{{count}} deadline has passed",
-  "late_other": "{{count}} deadlines have passed",
+  "late_one": "{{count}} finding is overdue",
+  "late_other": "{{count}} findings are overdue",
   "fixBy": "Fix by {{date}}",
   "wasDue": "Was due {{date}}",
   "fixed": "Fixed",
   "notFixed": "Not fixed yet",
   "cleanUp": {
     "willGo": "{{what}} will be deleted on {{date}}",
-    "canLock": "You can lock it away now",
+    "canLock": "You can lock it now to keep a copy",
     "evidence": "evidence",
     "comments": "comments, notes and drafts",
     "log": "the activity log",
-    "activity": "details in the audit log",
+    "activity": "audit log details",
     "engagement": "the whole engagement"
   },
   "kinds": {
@@ -31,14 +31,14 @@
       "heading_other": "{{count}} new findings to fix"
     },
     "assigned": {
-      "label": "Findings given to you to fix",
-      "heading_one": "{{count}} finding is yours to fix",
-      "heading_other": "{{count}} findings are yours to fix"
+      "label": "Findings assigned to you",
+      "heading_one": "{{count}} finding assigned to you",
+      "heading_other": "{{count}} findings assigned to you"
     },
     "deadline": {
-      "label": "Deadlines",
-      "heading_one": "{{count}} deadline within a week",
-      "heading_other": "{{count}} deadlines within a week"
+      "label": "Due dates",
+      "heading_one": "{{count}} finding due within a week",
+      "heading_other": "{{count}} findings due within a week"
     },
     "retest_result": {
       "label": "Retest results",
@@ -51,7 +51,7 @@
       "heading_other": "{{count}} fixes to retest"
     },
     "changes": {
-      "label": "Changes to your findings",
+      "label": "Changes requested on your findings",
       "heading_one": "{{count}} of your findings needs changes",
       "heading_other": "{{count}} of your findings need changes"
     },
@@ -66,24 +66,24 @@
       "heading_other": "New comments on {{count}} findings"
     },
     "link_opened": {
-      "label": "Reports you shared by link",
+      "label": "Report links opened",
       "heading_one": "A report you shared by link was downloaded",
       "heading_other": "{{count}} reports you shared by link were downloaded"
     },
     "test_asked": {
-      "label": "Tests people ask for",
-      "heading_one": "Somebody asks for a test",
-      "heading_other": "{{count}} tests people ask for"
+      "label": "Test requests",
+      "heading_one": "{{count}} test request",
+      "heading_other": "{{count}} test requests"
     },
     "test_answer": {
-      "label": "Tests you asked for",
-      "heading_one": "News about a test you asked for",
-      "heading_other": "News about {{count}} tests you asked for"
+      "label": "Updates on your test requests",
+      "heading_one": "Update on a test you requested",
+      "heading_other": "Updates on {{count}} tests you requested"
     },
     "test_due": {
-      "label": "Time to test again",
-      "heading_one": "{{count}} system to test again soon",
-      "heading_other": "{{count}} systems to test again soon"
+      "label": "Systems due for a new test",
+      "heading_one": "{{count}} system is due for a new test",
+      "heading_other": "{{count}} systems are due for a new test"
     },
     "inbox": {
       "label": "New reports in the shared inbox",
@@ -91,18 +91,18 @@
       "heading_other": "{{count}} new reports in the shared inbox"
     },
     "backup": {
-      "label": "Backups that fail or miss files",
-      "heading": "Something is wrong with the last backup"
+      "label": "Failed or incomplete backups",
+      "heading": "There is a problem with the last backup"
     },
     "clean_up": {
-      "label": "Data that is going to be deleted",
-      "heading_one": "{{count}} engagement is old enough to clean up",
-      "heading_other": "{{count}} engagements are old enough to clean up"
+      "label": "Upcoming data deletion",
+      "heading_one": "{{count}} engagement has reached its retention time",
+      "heading_other": "{{count}} engagements have reached their retention time"
     }
   },
   "test": {
-    "subject": "Email works",
-    "intro": "This is a test. The mail server took it, and the link below should open this installation.",
-    "because": "You get this because you sent a test from the email settings."
+    "subject": "Test email",
+    "intro": "This is a test. Email from Flawtrail works. Open the link below to check that it leads to your installation.",
+    "because": "You get this email because you sent a test from the email settings."
   }
 }

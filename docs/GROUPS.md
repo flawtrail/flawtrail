@@ -5,27 +5,27 @@ one or as a group, and those people see the finding without seeing anything else
 
 | | Sees | Can |
 |---|---|---|
-| **Owner** of a system | Every finding released on it | Say who fixes it, ask for a retest, accept the risk, add technical people |
-| **Technical** on a system | Every finding released on it | Say who fixes it, work on the fix, ask for a retest |
-| **Fixer** of a finding | That finding | The same, for that finding |
+| **Owner** of a system | Every finding released on it | Assign who fixes it, request a retest, accept the risk, add technical contacts |
+| **Technical contact** of a system | Every finding released on it | Assign who fixes it, work on the fix, request a retest |
+| **Assignee** of a finding | That finding | The same, for that finding |
 
 A role still decides what somebody may do at all. **Developer** is made for people who fix
 things: they can do all of this except accept a risk. A *Viewer* who is asked
 to fix something can only read it, and the app says so when you choose them.
 
 None of them sees drafts, internal comments, internal evidence, or a finding before it is
-released. A comment that is *shared with owners and fixers* is read by all three.
+released. A comment that is *shared with owners and assignees* is read by all three.
 
 ## Ask somebody to fix it
 
-Open the finding. **Ask someone to fix it** takes a person or a group, and **Add another**
-the next one, up to 30. Everybody who was asked gets an email, if they want those. An open
+Open the finding. **Assign** takes a person or a group, and **Add assignee** the next one,
+up to 30. Everybody who is assigned gets an email, if they want those. An open
 finding is then in progress.
 
 ## Bring people to your own system
 
-An owner opens the system and presses **Add somebody** under *Owners*. That makes a person
-or a group *Technical* there. Who owns the system stays up to whoever manages the systems,
+An owner opens the system and presses **Add** under *Owners*. That makes a person or a
+group a *technical contact* there. Who owns the system stays up to whoever manages the systems,
 and so does making an account for somebody who has none.
 
 ## Make a group
@@ -46,8 +46,8 @@ called, so leave the names of customers out of those.
 If people sign in with Microsoft Entra ID or another OpenID Connect service, a group here
 can follow one there. Then nobody has to keep two lists.
 
-1. **Settings → Sign-in**: turn on **Read which groups people are in** for that service.
-2. **Settings → Groups → New group**: choose the service under *Who says who is in it*, and
+1. **Settings → Sign-in**: turn on **Sync groups** for that service.
+2. **Settings → Groups → New group**: choose the service under *Membership*, and
    fill in which group it is there.
 
 | Service | Which group | What it needs |
@@ -76,4 +76,4 @@ What to know about it:
 - Microsoft is read only when sign-in is limited to one tenant. With *common* or
   *organizations*, anybody's directory could say what it likes.
 
-The audit log has every change, also when somebody *got other groups when signing in*.
+The audit log has every change, also when somebody *changed groups when signing in*.

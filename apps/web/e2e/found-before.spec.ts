@@ -37,11 +37,11 @@ test("a new finding starts with the text of an earlier one", async ({ page }) =>
   await page.getByRole("menuitem", { name: /Blank finding/ }).click();
   const dialog = page.getByRole("dialog", { name: "New finding" });
   await dialog.getByLabel("Title").fill("Stored XSS in the message to the customer");
-  const before = dialog.getByRole("region", { name: "Found before" });
+  const before = dialog.getByRole("region", { name: "Similar findings" });
   await expect(before.getByRole("link", { name: "Stored cross-site scripting in the delivery note" })).toBeVisible();
   await expect(before).toContainText("PT-26-011-F02, Customer portal");
-  await before.getByRole("button", { name: "Use its text" }).first().click();
-  await expect(before).toContainText("The new finding starts with its description, impact and recommendation.");
+  await before.getByRole("button", { name: "Reuse text" }).first().click();
+  await expect(before).toContainText("Copies the description, impact and recommendation.");
   await dialog.getByRole("button", { name: "Create finding" }).click();
   await page.waitForURL(/\/findings\/\w+$/);
   const id = page.url().split("/").pop()!;
@@ -54,7 +54,7 @@ test("a new finding starts with the text of an earlier one", async ({ page }) =>
   // The rest is of the test it comes from.
   expect(text(now.steps)).toBe("");
   expect(now).toMatchObject({ affected: [], severity: "medium", templateId: null });
-  await expect(page.getByRole("region", { name: "Found before" }).getByRole("link", { name: earlier.title })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Similar findings" }).getByRole("link", { name: earlier.title })).toBeVisible();
 });
 
 test("says when a problem that was fixed is back, and fills only what is empty", async ({ page }) => {
@@ -65,16 +65,16 @@ test("says when a problem that was fixed is back, and fills only what is empty",
   await prisma.finding.update({ where: { id }, data: { systemId: earlier.systemId } });
 
   await page.goto(`/engagements/${ids["PT-26-016"]}/findings/${id}`);
-  const before = page.getByRole("region", { name: "Found before" });
-  await expect(before).toContainText(/Fixed \d+ \w+ \d{4}, and here again/);
+  const before = page.getByRole("region", { name: "Similar findings" });
+  await expect(before).toContainText(/Fixed \d+ \w+ \d{4}, found again/);
   // Part of the page from the start, so nothing below it moves while someone reaches for a button.
-  expect(await (await page.request.get(page.url())).text()).toContain("Found before");
-  await before.getByRole("listitem").filter({ hasText: earlier.title }).getByRole("button", { name: "Use its text" }).click();
-  await expect(page.getByText("Filled in the impact and recommendation")).toBeVisible();
+  expect(await (await page.request.get(page.url())).text()).toContain("Similar findings");
+  await before.getByRole("listitem").filter({ hasText: earlier.title }).getByRole("button", { name: "Reuse text" }).click();
+  await expect(page.getByText("Copied the impact and recommendation")).toBeVisible();
   // In the open editor, without loading the page again.
   await expect(page.getByRole("textbox", { name: "Recommendation" })).toContainText(/SameSite/);
   await expect(page.getByRole("textbox", { name: "Description" })).toHaveText("What I wrote myself.");
-  await expect(before.getByRole("button", { name: "Use its text" })).toHaveCount(0);
+  await expect(before.getByRole("button", { name: "Reuse text" })).toHaveCount(0);
   expect((await admin.post(`/api/findings/${id}/reuse`, { data: { from: earlier.id } })).status()).toBe(409);
 
   // Whoever reads the activity may not know of the other engagement.

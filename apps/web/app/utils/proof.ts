@@ -17,7 +17,7 @@ const READ_IN = /\.(txt|log|json|jsonl|xml|http|req|res|md|csv|ya?ml|nmap|sql|co
 /** Pasted or typed text as proof. Throws when it is too long to keep. */
 export function proofFromText(text: string, name = ""): ProofItem {
   const p = readProof(text, name);
-  if (Math.max(p.request.length, p.response.length, p.body.length) > PROOF_TEXT_MAX) throw new Error(`${name || "That text"} is too long. Use the part that shows the problem, up to ${Math.round(PROOF_TEXT_MAX / 1024)} KB, or add it as a file.`);
+  if (Math.max(p.request.length, p.response.length, p.body.length) > PROOF_TEXT_MAX) throw new Error(`${name || "That text"} is too long. Only include the relevant part, up to ${Math.round(PROOF_TEXT_MAX / 1024)} KB, or add it as a file.`);
   return { ...p, id: nextId++, file: null, preview: "" };
 }
 

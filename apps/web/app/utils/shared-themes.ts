@@ -23,8 +23,8 @@ export type ThemeReports = InternalApi["/api/themes/:id/reports"]["get"];
 
 const LICENSES: Record<string, string> = {
   "MIT": "MIT: use and change it freely, keep the notice",
-  "CC0-1.0": "CC0: no conditions at all",
-  "CC-BY-4.0": "CC BY 4.0: use and change it, name who made it",
+  "CC0-1.0": "CC0: no conditions",
+  "CC-BY-4.0": "CC BY 4.0: use and change it, credit the author",
   "Apache-2.0": "Apache 2.0: like MIT, with a patent licence",
 };
 export const themeLicenses = Object.entries(LICENSES).map(([value, label]) => ({ value, label }));

@@ -27,7 +27,7 @@ in under **Settings → Report themes → Import**. It can't run code or reach a
    the exact colours, the fonts and their licence, and a page that looks right to them.
 
 Is it a small change to a theme they have? Then say where it is in the designer. That has undo,
-versions and *See what changes*, and what you give them as a file becomes a theme of its own.
+versions and *View changes*, and what you give them as a file becomes a theme of its own.
 
 ## Make it
 

@@ -46,7 +46,7 @@ export interface Row {
 
 const lookOf = (e: Engagement): Bar["look"] => (isOpen(e) ? (e.status as Bar["look"]) : "done");
 const facts = (e: Engagement, span: Span, now: Day, role?: string) => [
-  { label: "Test window", value: spanText(span, now) },
+  { label: "Testing window", value: spanText(span, now) },
   { label: "Status", value: statusText(e) },
   ...(role ? [{ label: "Role", value: roleText(role) }] : []),
   ...(e.customer ? [{ label: "Customer", value: e.customer }] : []),
@@ -100,7 +100,7 @@ export function rowsByEngagement(engagements: Engagement[], people: Person[], sh
       .sort((a, b) => a.from - b.from);
     rows.push({
       ...window, id: e.id, title: e.title, detail: `${e.code} · ${e.customer ?? typeText(e)}`, engagement: e, assign: canAssign(e) ? { engagement: e.id } : null,
-      bars: [{ ...window, engagement: e, look: lookOf(e), name: "", rest: testers.join(", ") || "Nobody to test it", facts: facts(e, window, now), clashes }],
+      bars: [{ ...window, engagement: e, look: lookOf(e), name: "", rest: testers.join(", ") || "No tester", facts: facts(e, window, now), clashes }],
       away: [],
       clashes: clashes.filter((c) => touches(c, shown)),
     });

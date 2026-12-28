@@ -18,7 +18,7 @@ ignoredOptionalDependencies:
   - '@napi-rs/canvas'
 
 # Fixed versions of packages that others still ask for in a version with a known
-# hole. Remove a line once `pnpm why <package>` shows the fixed one without it.
+# vulnerability. Remove a line once `pnpm why <package>` shows the fixed one without it.
 overrides:
   docx>@types/node: ^24.10.1  # asks for a newer one than the rest of the workspace
   effect@3: ^3.22.6         # prisma

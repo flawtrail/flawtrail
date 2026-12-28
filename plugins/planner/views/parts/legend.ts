@@ -7,7 +7,7 @@ const LOOKS = [
   ["active", "Testing"],
   ["reporting", "Reporting"],
   ["done", "Delivered or closed"],
-  ["along", "Reviews or reads along"],
+  ["along", "Reviewer or observer"],
 ] as const;
 
 export function legend(bars: boolean, away: boolean): HTMLElement {

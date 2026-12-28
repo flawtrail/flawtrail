@@ -8,9 +8,9 @@ Posts what happens to findings in a Slack channel.
 
 - **A report is delivered.** One message with the number of findings released, by severity.
 - **Findings are released.** Findings from a severity you choose are named, high and critical unless you change it.
-- **A retest** is asked for, passes or fails.
+- **A retest** is requested, passes or fails.
 - **A risk** is accepted, or the time it was accepted for ends.
-- **Deadlines.** Once a day, one message with what is overdue, what is due soon, and which accepted risks are about to end. Nothing is posted on a day without any.
+- **Deadlines.** Once a day, one message with what is overdue, what is due soon, and which accepted risks are about to expire. Nothing is posted on a day without any.
 
 Each of these can be switched off. The message about a delivery reads like this:
 
@@ -47,9 +47,9 @@ Messages go to `hooks.slack.com`, and only to the address you fill in. A message
 - the finding's reference, severity and system, and a link to it in Flawtrail;
 - the date a finding is due, or an accepted risk ends;
 - the engagement's code, and how many findings were released;
-- the titles of findings and engagements, **only if you switch that on**. A title often says where the hole is, and a channel usually has more readers than the finding.
+- the titles of findings and engagements, **only if you switch that on**. A title often says where the vulnerability is, and a channel usually has more readers than the finding.
 
-By itself it never sends the write-up, evidence, targets, reasons for accepting a risk, or names of people. A message that an agent asked for says what the person who agreed to it had in front of them. People who follow the link still have to sign in, and see only what they may see.
+By itself it never sends the write-up, evidence, targets, reasons for accepting a risk, or names of people. A message that an agent wrote is posted as the person who approved it saw it. People who follow the link still have to sign in, and see only what they may see.
 
 Everyone in the channel can read the messages, and Slack stores them. Engagements that keep plugins out never show up.
 
@@ -72,7 +72,7 @@ The app needs nothing else. An incoming webhook can post in that one channel and
 
 ## When something fails
 
-**Latest runs** on the plugin's page says what Slack answered. A failed message is tried again three times within about half an hour (the daily one once). If the connection breaks right after a message was posted, it can come twice.
+**Recent runs** on the plugin's page says what Slack answered. A failed message is tried again three times within about half an hour (the daily one once). If the connection breaks right after a message was posted, it can come twice.
 
 ## What it doesn't do
 

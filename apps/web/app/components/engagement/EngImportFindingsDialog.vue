@@ -11,7 +11,7 @@ const emit = defineEmits<{ imported: [] }>();
 
 const systemId = ref("none");
 watch(open, (o) => o && (systemId.value = props.systems.length === 1 ? props.systems[0]!.id : "none"), { immediate: true });
-const systemOptions = computed(() => [{ value: "none", label: "Not tied to a system" }, ...props.systems.map((s) => ({ value: s.id, label: `${s.key}  ${s.name}` }))]);
+const systemOptions = computed(() => [{ value: "none", label: "No system" }, ...props.systems.map((s) => ({ value: s.id, label: `${s.key}  ${s.name}` }))]);
 const systemOf = (f: FoundFinding) => props.systems.find((s) => [s.key, s.name].some((n) => n.toLowerCase() === f.system.toLowerCase()));
 
 const same = (title: string) => title.trim().toLowerCase();
@@ -19,7 +19,7 @@ const here = computed(() => new Map(props.existing.map((f) => [same(f.title), f.
 function known(f: FoundFinding): string {
   if (!here.value.has(same(f.title))) return "";
   const ref = here.value.get(same(f.title));
-  return ref ? `${ref} already has this title.` : "There is a result with this title in triage.";
+  return ref ? `${ref} already has this title.` : "A finding with this title is already in triage.";
 }
 
 async function save(list: FoundFinding[], uploaded: (f: FoundFinding, path: string, kind: "evidence" | "image") => string | null) {
@@ -53,11 +53,11 @@ async function save(list: FoundFinding[], uploaded: (f: FoundFinding, path: stri
     :engagement-id="engagementId"
     :known="known"
     :about="(f) => [systemOf(f)?.key ?? ''].filter(Boolean)"
-    :warn="(f) => (f.system && !systemOf(f) ? [`“${f.system}” isn't a system of this engagement.`] : [])"
+    :warn="(f) => (f.system && !systemOf(f) ? [`“${f.system}” isn't a system on this engagement.`] : [])"
     :save="save"
   >
     <template #options="{ disabled }">
-      <Select v-if="systems.length" v-model="systemId" label="System" :options="systemOptions" :disabled="disabled" help="For findings that don't name a system of this engagement themselves." />
+      <Select v-if="systems.length" v-model="systemId" label="System" :options="systemOptions" :disabled="disabled" help="Used for findings that don't name a system on this engagement." />
     </template>
   </FindingFilesDialog>
 </template>

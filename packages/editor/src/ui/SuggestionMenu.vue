@@ -86,7 +86,7 @@ defineExpose({ onKeyDown });
           <Kbd v-if="row.item.shortcut" :shortcut="row.item.shortcut" />
         </button>
       </template>
-      <p v-if="!items.length" class="sk-ed-suggest-empty">Nothing matches “{{ query }}”</p>
+      <p v-if="!items.length" class="sk-ed-suggest-empty">No matches for “{{ query }}”</p>
     </div>
   </div>
 </template>

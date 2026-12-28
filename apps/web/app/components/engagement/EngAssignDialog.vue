@@ -30,7 +30,7 @@ watch(open, async (now) => {
   try {
     plan.value = await api<Plan>("/api/planning", { quiet: true });
     chosen.value = props.engagement || null;
-    if (chosen.value && !engagement.value) error.value = "Only the lead or a security lead can change who tests this engagement, and only until it is delivered.";
+    if (chosen.value && !engagement.value) error.value = "Only the engagement lead or a security lead can change the team, and only until the report is delivered.";
   } catch (e) {
     error.value = errorMessage(e);
   }
@@ -103,14 +103,14 @@ async function save() {
 </script>
 
 <template>
-  <Dialog v-model:open="open" :title="person ? `Assign ${person.name}` : 'Assign testers'" :description="props.engagement && engagement ? `${engagement.code} ${engagement.title}` : 'Who tests an engagement, and when.'" size="lg">
+  <Dialog v-model:open="open" :title="person ? `Assign ${person.name}` : 'Assign testers'" :description="props.engagement && engagement ? `${engagement.code} ${engagement.title}` : 'Choose the engagement, team and dates.'" size="lg">
     <LoadingText v-if="!plan && !error" />
     <form v-else class="flex flex-col gap-4" @submit.prevent="save">
       <template v-if="plan">
-        <p v-if="!plan.engagements.length" class="text-sm text-muted">There is no open engagement you can plan. Its lead or a security lead can.</p>
+        <p v-if="!plan.engagements.length" class="text-sm text-muted">There are no open engagements you can manage. Ask the engagement lead or a security lead.</p>
         <Select v-else-if="!props.engagement" v-model="chosen" label="Engagement" :options="engagementOptions" placeholder="Choose an engagement" />
         <template v-if="engagement">
-          <DatePicker v-model="draft.start" v-model:end="draft.end" range label="Testing window" :taken="taken" :error="datesWrong ? 'Ends before it starts.' : null" />
+          <DatePicker v-model="draft.start" v-model:end="draft.end" range label="Testing window" :taken="taken" :error="datesWrong ? 'The end date is before the start date.' : null" />
           <fieldset>
             <legend class="sk-label mb-1.5">Team</legend>
             <EngTeamEditor v-model="draft.team" :people="people" :warning="warning" can-edit />

@@ -37,8 +37,8 @@ watch(
   },
 );
 const options = computed(() => (form.type === "select" ? [...new Set(form.options.split("\n").map((o) => o.trim()).filter(Boolean))] : []));
-const optionsError = computed(() => (form.type === "select" && !options.value.length ? "Add at least one choice." : null));
-const keyError = computed(() => (!props.field && props.taken?.includes(form.key) ? "Another field has this key." : null));
+const optionsError = computed(() => (form.type === "select" && !options.value.length ? "Add at least one option." : null));
+const keyError = computed(() => (!props.field && props.taken?.includes(form.key) ? "Another field already uses this key." : null));
 const ready = computed(() => !!form.label.trim() && !!form.key && !optionsError.value && !keyError.value);
 function save() {
   if (ready.value) emit("save", { key: form.key, label: form.label.trim(), type: form.type, options: options.value, required: form.required, help: form.help.trim() });
@@ -50,10 +50,10 @@ function save() {
     <form class="flex flex-col gap-4" @submit.prevent="save">
       <div class="grid gap-3 sm:grid-cols-2">
         <TextField v-model="form.label" label="Label" autofocus required />
-        <TextField v-model="form.key" label="Key" input-class="font-mono text-xs" :disabled="!!field" :help="field ? 'Keys can\'t change.' : keyHelp" :error="keyError" @update:model-value="keyTouched = true" />
+        <TextField v-model="form.key" label="Key" input-class="font-mono text-xs" :disabled="!!field" :help="field ? 'The key can\'t be changed.' : keyHelp" :error="keyError" @update:model-value="keyTouched = true" />
       </div>
       <Select v-model="form.type" label="Type" :options="FIELD_TYPES.map((t) => ({ label: FIELD_TYPE_LABEL[t], value: t }))" />
-      <TextArea v-if="form.type === 'select'" v-model="form.options" label="Choices" :rows="4" help="One per line." :error="optionsError" />
+      <TextArea v-if="form.type === 'select'" v-model="form.options" label="Options" :rows="4" help="One per line." :error="optionsError" />
       <TextField v-model="form.help" label="Help text" placeholder="Shown under the field" />
       <Switch v-model="form.required" label="Required" :help="requiredHelp" />
       <!-- Enter in a field saves. -->

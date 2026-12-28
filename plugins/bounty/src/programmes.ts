@@ -7,7 +7,7 @@ import { PLATFORMS } from "./platform.ts";
 // with a single click. All of it can be changed again on the screen, in the
 // engagement, and through the tools.
 
-/** Changes only what is given. An agent can have reports brought in, but not decide that nobody looks at them. */
+/** Changes only what is given. An agent can have reports imported, but not decide that nobody looks at them. */
 export async function setWays(flawtrail: Flawtrail, engagement: string, { auto, accept }: Partial<Ways>): Promise<void> {
   const at = { engagement };
   const before = await waysOf(flawtrail, engagement);
@@ -38,9 +38,9 @@ export async function bringNext(flawtrail: Flawtrail, engagement: string, room: 
 }
 
 export const looseKey = ({ programme }: Loose): string => `${programme.platform}:${programme.id}`;
-/** Makes the engagement for a programme somebody has reports at. Its reports come in from then on, and nobody has to accept what is handed in already. */
+/** Makes the engagement for a programme somebody has reports at. Its reports come in from then on, and nobody has to accept what is already submitted. */
 export async function setUp(flawtrail: Flawtrail, key: string): Promise<{ engagement: string; code: string; reports: number }> {
-  if (!flawtrail.person?.canPlan) throw new Error("Only somebody who can make engagements can do this.");
+  if (!flawtrail.person?.canPlan) throw new Error("Only people who can create engagements can do this.");
   const loose = (await flawtrail.storage.get<Loose[]>("loose")) ?? [];
   const found = loose.find((l) => looseKey(l) === key);
   const platform = found && (await platformOf(flawtrail, found.programme.platform));

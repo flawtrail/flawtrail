@@ -10,7 +10,7 @@ const body = z.object({
 export default defineEventHandler(async (event) => {
   const actor = await requirePermission(event, "users.manage");
   const b = await readValid(event, body);
-  assertWithinReach(actor, b.permissions, "You can't give a role more than you may do yourself.");
+  assertWithinReach(actor, b.permissions, "You can't give a role more permissions than you have yourself.");
   const base = b.name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "role";
   let key = base;
   for (let i = 2; await prisma.role.findUnique({ where: { key } }); i++) key = `${base}-${i}`;

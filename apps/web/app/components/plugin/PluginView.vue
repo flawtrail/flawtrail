@@ -54,7 +54,7 @@ function connect(e: MessageEvent) {
 const text = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : "");
 /** Clicking in the frame counts as a click here too, for a few seconds. */
 function needsClick() {
-  if (navigator.userActivation && !navigator.userActivation.isActive) throw new Error("This only works right after a click.");
+  if (navigator.userActivation && !navigator.userActivation.isActive) throw new Error("This only works directly after a click.");
 }
 
 async function receive(from: MessagePort, m: Record<string, unknown>) {
@@ -83,7 +83,7 @@ async function answer(m: Record<string, unknown>): Promise<unknown> {
       return assign(text(m.engagement, 64), text(m.person, 64));
     case "timeAway":
       needsClick();
-      if (!offersAway.value) throw new Error("You can't add when you are away here.");
+      if (!offersAway.value) throw new Error("You can't add time away here.");
       return showAway();
     case "review":
       needsClick();
@@ -124,7 +124,7 @@ function leave() {
 const assigning = ref<{ engagement: string; person: string; saved: boolean; done: (saved: boolean) => void } | null>(null);
 const assignOpen = ref(false);
 function assign(engagement: string, person: string) {
-  if (assigning.value) throw new Error("That window is open already.");
+  if (assigning.value) throw new Error("That window is already open.");
   return new Promise<boolean>((done) => {
     assigning.value = { engagement, person, saved: false, done };
     assignOpen.value = true;
@@ -164,12 +164,12 @@ watch(() => props.page, (page) => port?.postMessage({ type: "page", page }));
     :style="fit ? { height: `${height}px` } : undefined"
   />
   <EngAssignDialog v-model:open="assignOpen" :engagement="assigning?.engagement" :person="assigning?.person" @saved="assigning && (assigning.saved = true)" />
-  <Dialog v-model:open="leavingOpen" size="sm" title="Open another site?">
-    <p class="text-sm text-ink-2">This address, from {{ pluginOrigin(plugin) }}, will open in a new tab:</p>
+  <Dialog v-model:open="leavingOpen" size="sm" title="Open external site?">
+    <p class="text-sm text-ink-2">This link from {{ pluginOrigin(plugin) }} opens in a new tab:</p>
     <p class="mt-2 rounded-md bg-sunken px-3 py-2 font-mono text-xs text-ink [overflow-wrap:anywhere]">{{ leaving }}</p>
     <template #footer>
-      <Button variant="ghost" @click="leaving = ''">Stay here</Button>
-      <Button variant="primary" icon="external-link" @click="leave">Open it</Button>
+      <Button variant="ghost" @click="leaving = ''">Cancel</Button>
+      <Button variant="primary" icon="external-link" @click="leave">Open</Button>
     </template>
   </Dialog>
 </template>

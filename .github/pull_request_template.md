@@ -1,4 +1,4 @@
-<!-- A security hole? Please don't open a pull request for it. See SECURITY.md. -->
+<!-- A security vulnerability? Please don't open a pull request for it. See SECURITY.md. -->
 
 **What changes, and why**
 

@@ -132,7 +132,7 @@ async function dismiss() {
     busy.value = false;
   }
   if (!done) return;
-  toast.success(withdraws.value ? "Withdrawn" : done === 1 ? "Dismissed" : `Dismissed ${done} reports`);
+  toast.success(withdraws.value ? "Report withdrawn" : done === 1 ? "Report dismissed" : `Dismissed ${done} reports`);
   await reload();
 }
 async function restore() {
@@ -140,7 +140,7 @@ async function restore() {
   busy.value = true;
   try {
     await api(`/api/inbox/${detail.value.id}/restore`, { method: "POST" });
-    toast.success("Back in the inbox");
+    toast.success("Moved back to the inbox");
     await reload();
   } finally {
     busy.value = false;
@@ -172,14 +172,14 @@ onKeyStroke(true, (ev) => {
   else return;
   ev.preventDefault();
 });
-useCommandSource(() => (data.value.canReport ? [{ id: "new-report", label: "New finding", hint: "To the inbox, or into an engagement", icon: "plus", group: "Create", keywords: ["report", "vulnerability"], run: () => void (creating.value = true) }] : []));
+useCommandSource(() => (data.value.canReport ? [{ id: "new-report", label: "New finding", hint: "In an engagement or the inbox", icon: "plus", group: "Create", keywords: ["report", "vulnerability"], run: () => void (creating.value = true) }] : []));
 
 const EMPTY = computed(() => ({
   waiting: sorts.value
-    ? { title: "Nothing waiting", description: "When someone finds something and doesn't know which engagement or system it belongs to, it lands here. So do reports from agents and plugins that can't place what they found." }
-    : { title: "You have nothing waiting", description: "Found something and don't know where it belongs? Report it, and someone puts it in the right place." },
-  accepted: { title: "Nothing accepted yet", description: "Reports that became findings are listed here, with a link to the finding." },
-  dismissed: { title: "Nothing dismissed", description: "Reports that turned out not to be findings are kept here, with the reason." },
+    ? { title: "Inbox is empty", description: "Findings reported without an engagement appear here, from people, agents and plugins." }
+    : { title: "No reports waiting", description: "Found a vulnerability but don't know which engagement it belongs to? Report it here and the team will triage it." },
+  accepted: { title: "No accepted reports", description: "Reports that became findings are listed here, with a link to the finding." },
+  dismissed: { title: "No dismissed reports", description: "Dismissed reports are kept here with the reason." },
 })[state.value]);
 </script>
 
@@ -188,7 +188,7 @@ const EMPTY = computed(() => ({
     <header class="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-3 border-b border-line px-4 py-4 sm:px-6 lg:px-6">
       <div class="min-w-0 flex-1">
         <h1 class="font-display text-[1.625rem] font-extrabold leading-tight tracking-[-0.04em] text-ink">{{ name }}</h1>
-        <p class="mt-0.5 text-sm text-muted max-sm:hidden">{{ sorts ? "Reported without an engagement. Put each one where it belongs, or dismiss it." : "What you reported without an engagement, and what came of it." }}</p>
+        <p class="mt-0.5 text-sm text-muted max-sm:hidden">{{ sorts ? "Findings reported without an engagement. Accept them into one, or dismiss them." : "Findings you reported without an engagement, and their status." }}</p>
       </div>
       <Button v-if="data.canReport" variant="secondary" icon="plus" @click="creating = true">New finding</Button>
       <Segmented v-model="state" :options="tabs" class="max-sm:w-full max-sm:[&_[data-part=item]]:flex-1 max-sm:[&_[data-part=item]]:justify-center" />
@@ -202,7 +202,7 @@ const EMPTY = computed(() => ({
         <Button size="sm" variant="secondary" icon="circle-slash" :disabled="busy" @click="askDismiss">Dismiss {{ checked.length }}</Button>
         <Button size="sm" variant="ghost" @click="checked = []">Clear</Button>
       </template>
-      <p v-else class="text-sm text-muted">{{ data.counts.waiting > items.length ? `The newest ${items.length} of ${data.counts.waiting}` : plural(items.length, "report") }}</p>
+      <p v-else class="text-sm text-muted">{{ data.counts.waiting > items.length ? `Showing the newest ${items.length} of ${data.counts.waiting}` : plural(items.length, "report") }}</p>
     </div>
 
     <div v-if="items.length" class="flex min-h-0 flex-1">
@@ -260,9 +260,9 @@ const EMPTY = computed(() => ({
       v-model:open="dismissing"
       size="sm"
       :title="withdraws ? 'Withdraw this report' : dismissIds.length > 1 ? `Dismiss ${dismissIds.length} reports` : 'Dismiss this report'"
-      :description="withdraws ? 'It leaves the inbox. You can put it back later.' : 'It stays under Dismissed. An agent that sends the same thing again is told so, and what a plugin brought doesn\'t come back.'"
+      :description="withdraws ? 'It is removed from the inbox. You can move it back later.' : 'It is kept under Dismissed. If an agent or plugin reports it again, it won\'t come back to the inbox.'"
     >
-      <TextArea v-model="reason" :label="withdraws ? 'Why (optional)' : 'Why (optional, whoever reported it can read this)'" :placeholder="withdraws ? 'e.g. It was my own test server.' : 'e.g. That server was taken down last week.'" :rows="3" autofocus @keydown.meta.enter="dismiss" @keydown.ctrl.enter="dismiss" />
+      <TextArea v-model="reason" :label="withdraws ? 'Reason (optional)' : 'Reason (optional, visible to the reporter)'" :placeholder="withdraws ? 'e.g. It was my own test server.' : 'e.g. That server was taken down last week.'" :rows="3" autofocus @keydown.meta.enter="dismiss" @keydown.ctrl.enter="dismiss" />
       <p v-if="error" class="mt-3 text-sm text-danger" role="alert">{{ error }}</p>
       <template #footer>
         <Button variant="ghost" @click="dismissing = false">Cancel</Button>

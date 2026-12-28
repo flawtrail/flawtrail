@@ -94,14 +94,14 @@ export const messages = (channel: Channel): PluginDefinition =>
         if (!atLeast(finding, flawtrail.settings.releasedFrom)) return;
         const { deliveredAt } = await flawtrail.engagements.get(finding.engagement.id);
         if (deliveredAt && Date.parse(deliveredAt) >= Date.parse(finding.releasedAt!)) return;
-        await tell(channel, event, flawtrail, "A finding is released");
+        await tell(channel, event, flawtrail, "Finding released");
       },
 
-      requested_retest: (event, flawtrail) => when("retestAsked", channel, event, flawtrail, "A retest is asked for"),
-      retest_passed: (event, flawtrail) => when("retestDone", channel, event, flawtrail, "The retest passed, the fix works"),
-      retest_failed: (event, flawtrail) => when("retestDone", channel, event, flawtrail, "The retest failed, it is still open"),
-      accepted_risk: (event, flawtrail) => when("risk", channel, event, flawtrail, "The risk of a finding is accepted"),
-      risk_acceptance_expired: (event, flawtrail) => when("risk", channel, event, flawtrail, "A risk acceptance has ended, the finding is open again"),
+      requested_retest: (event, flawtrail) => when("retestAsked", channel, event, flawtrail, "Retest requested"),
+      retest_passed: (event, flawtrail) => when("retestDone", channel, event, flawtrail, "Retest passed, the fix works"),
+      retest_failed: (event, flawtrail) => when("retestDone", channel, event, flawtrail, "Retest failed, the finding is still open"),
+      accepted_risk: (event, flawtrail) => when("risk", channel, event, flawtrail, "Risk accepted"),
+      risk_acceptance_expired: (event, flawtrail) => when("risk", channel, event, flawtrail, "Risk acceptance expired, the finding is open again"),
     },
 
     schedules: {
@@ -123,7 +123,7 @@ export const messages = (channel: Channel): PluginDefinition =>
         const groups = [
           { title: `Overdue: ${findings(late.length)}`, ...some(late.map((f) => on(f, "due", f.dueAt!))) },
           { title: `Due ${ahead}: ${findings(next.length)}`, ...some(next.map((f) => on(f, "due", f.dueAt!))) },
-          { title: `Accepted risk that ends ${ahead}: ${findings(ending.length)}`, ...some(ending.map((f) => on(f, "until", f.riskUntil!))) },
+          { title: `Accepted risk that expires ${ahead}: ${findings(ending.length)}`, ...some(ending.map((f) => on(f, "until", f.riskUntil!))) },
         ].filter((g) => g.items.length);
         if (!groups.length) return;
         // One a day, also when a run is tried again.
@@ -156,7 +156,7 @@ export const messages = (channel: Channel): PluginDefinition =>
     reviews: {
       async post_message({ engagement: engagementId }, flawtrail) {
         const engagement = await flawtrail.engagements.get(engagementId);
-        const titles = flawtrail.settings.titles ? "" : " Titles of findings are kept out of it, so don't say where a hole is.";
+        const titles = flawtrail.settings.titles ? "" : " Titles of findings are kept out of it, so don't say where a vulnerability is.";
         return {
           notes: [
             { tone: "warning", text: `Everyone in the channel can read this, and ${channel.name} keeps it.${titles}` },

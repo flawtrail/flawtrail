@@ -58,9 +58,9 @@ export default defineEventHandler(async (event) => {
         engagementId: engagement.id,
         metadata: { action: "draft_finding", provider: org.aiProvider, chars: prompt.length, images: images.length, attempts, ms: Date.now() - started },
       });
-      if (!draft) throw new NoDraft("The assistant couldn't make a finding of this. Say in a sentence or two what is wrong, and try again.");
+      if (!draft) throw new NoDraft("The assistant couldn't write a finding from this. Describe the problem in a sentence or two, and try again.");
       send("done", { draft });
     },
-    (e) => (e instanceof NoDraft ? e.message : e instanceof Error && e.name === "TimeoutError" ? "The assistant took too long. Try again with less proof." : aiErrorMessage(e)),
+    (e) => (e instanceof NoDraft ? e.message : e instanceof Error && e.name === "TimeoutError" ? "The assistant took too long. Try again with less evidence." : aiErrorMessage(e)),
   );
 });

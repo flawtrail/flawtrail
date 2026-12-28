@@ -11,7 +11,7 @@ import type { SessionUser } from "./auth";
 export async function requireLocker(event: H3Event): Promise<EngagementAccess & { user: SessionUser }> {
   const a = await requireEngagementEvenLocked(event, param(event));
   if (a.view !== "full") notFound("That engagement");
-  if (!a.canLock) deny("Only the engagement lead or a security lead can lock an engagement away, with a role that allows it.");
+  if (!a.canLock) deny("Only the engagement lead or a security lead can lock an engagement, if their role allows it.");
   return a;
 }
 

@@ -348,7 +348,7 @@ describe("on the finding", () => {
             { label: "Status", value: "Triaged", tone: "info" },
             { label: "Reporter", value: "alice" },
             { label: "Bounty", value: "575.50 USD" },
-            { label: "Sent in", value: "2027-01-01" },
+            { label: "Submitted", value: "2027-01-01" },
           ],
         },
       ],
@@ -474,7 +474,7 @@ describe("tools for AI agents", () => {
     const p = await accepted(server, { person: SCOUT, settings: { resolve: true } });
     expect(await p.tool("resolve", about)).toMatchObject({ state: "waiting" });
     expect(server.activities).toEqual([]);
-    const what = { tone: "warning", text: "This marks report #3120001 as resolved on HackerOne. The reporter gets the message “This is fixed. Thank you for your report.” and reputation. It can't be taken back from here." };
+    const what = { tone: "warning", text: "This marks report #3120001 as resolved on HackerOne. The reporter gets the message “This is fixed. Thank you for your report.” and reputation. You can't undo this from Flawtrail." };
     expect(await p.review("resolve", about)).toEqual({ notes: [what, { tone: "warning", text: "The finding itself isn't resolved in Flawtrail yet." }] });
     p.findings.get("f1")!.status = "resolved";
     expect(await p.review("resolve", about)).toEqual({ notes: [what] });

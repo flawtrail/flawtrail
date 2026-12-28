@@ -42,7 +42,7 @@ export async function askPerson(event: H3Event, agent: SessionUser, { plugin, to
   const replaced = !!earlier && (await prisma.pluginRequest.updateMany({ where: { id: earlier.id, state: "waiting" }, data: { input: input as Prisma.InputJsonObject, answer: "", who: tool.who } })).count === 1;
   let id = earlier?.id ?? "";
   if (!replaced) {
-    if ((await prisma.pluginRequest.count({ where: { askedById: agent.id, state: "waiting" } })) >= WAITING_MAX) throw http(409, `${WAITING_MAX} of your requests are waiting already. Wait until people have decided about some of them.`);
+    if ((await prisma.pluginRequest.count({ where: { askedById: agent.id, state: "waiting" } })) >= WAITING_MAX) throw http(409, `${WAITING_MAX} of your requests are waiting already. Wait until some of them are approved or declined.`);
     id = (await prisma.pluginRequest.create({ data: { ...same, input: input as Prisma.InputJsonObject, who: tool.who }, select: { id: true } })).id;
     await recordActivity(event, { actor: agent, ...aboutTool("asked_plugin", plugin, tool, place, { request: id }) });
   }
@@ -95,10 +95,10 @@ export async function cancelRequest(event: H3Event, agent: SessionUser, id: stri
     const now = await prisma.pluginRequest.findUnique({ where: { id }, include: { decidedBy: { select: { name: true } } } });
     const who = now?.decidedBy?.name ?? "Somebody";
     const why: Record<string, string> = {
-      running: "Somebody said yes to this, and it is being done right now. list_my_requests tells you what came of it.",
-      done: `${who} said yes to this already, and it is done. It can't be taken back.`,
-      refused: `${who} said no to this already, so there is nothing to take back.`,
-      cancelled: "You took this back already.",
+      running: "Somebody approved this, and it is being done right now. list_my_requests tells you the result.",
+      done: `${who} already approved this, and it is done. It can't be withdrawn.`,
+      refused: `${who} already declined this, so there is nothing to withdraw.`,
+      cancelled: "You already withdrew this.",
     };
     throw http(409, why[now?.state ?? ""] ?? "This changed just now. Try again.");
   }
@@ -106,7 +106,7 @@ export async function cancelRequest(event: H3Event, agent: SessionUser, id: stri
   const manifest = (await activePlugin(row.pluginId))?.package.manifest;
   const tool = { plugin: row.pluginId, name: manifest?.name ?? row.pluginId, used: manifest?.tools.find((t) => t.id === row.tool)?.title ?? row.tool };
   await recordActivity(event, { actor: agent, ...aboutRequest("cancelled_plugin", tool, row, { request: id }) });
-  return { requestId: id, state: "cancelled" as const, message: "Taken back. Nobody can say yes to it any more." };
+  return { requestId: id, state: "cancelled" as const, message: "Withdrawn. It can no longer be approved." };
 }
 
 // ── People decide ──
@@ -126,7 +126,7 @@ export function requestScope(user: SessionUser): Prisma.PluginRequestWhereInput 
 
 /** One that was cut off may have arrived all the same, so somebody has to look. */
 const wakeStuck = () =>
-  prisma.pluginRequest.updateMany({ where: { state: "running", updatedAt: { lt: new Date(Date.now() - STUCK_MS) } }, data: { state: "waiting", answer: "Flawtrail stopped while this was being done. Look whether it arrived before you do it again." } });
+  prisma.pluginRequest.updateMany({ where: { state: "running", updatedAt: { lt: new Date(Date.now() - STUCK_MS) } }, data: { state: "waiting", answer: "Flawtrail was interrupted while doing this. Check whether it went through before you try again." } });
 
 export const countRequests = (user: SessionUser): Promise<number> => prisma.pluginRequest.count({ where: { AND: [requestScope(user), { state: "waiting" }] } });
 
@@ -240,7 +240,7 @@ function changed(tool: PluginTool, before: ToolInput, given: Record<string, unkn
   const r = toolInputSchema(tool).safeParse(mine);
   if (r.success) return r.data as ToolInput;
   const field = tool.input.find((f) => f.key === r.error.issues[0]?.path[0]);
-  const why = field && mine[field.key] === undefined ? "Fill this in." : r.error.issues[0]!.message;
+  const why = field && mine[field.key] === undefined ? "This is required." : r.error.issues[0]!.message;
   throw createError({ statusCode: 400, statusMessage: field ? `${field.label}: ${why}` : agentZodMessage(r.error), data: { field: field?.key } });
 }
 
@@ -248,8 +248,8 @@ const names = { askedBy: { select: { name: true } }, decidedBy: { select: { name
 /** Why nobody can decide about it now, or null when they can. `over`: they never will, so the window has nothing left to do. */
 function notWaiting({ state, answer, askedBy, decidedBy }: Prisma.PluginRequestGetPayload<{ include: typeof names }>) {
   if (state === "waiting") return null;
-  if (state === "running") return http(409, "Somebody is doing this right now.");
-  const what = state === "cancelled" ? `${askedBy.name} took this back, so there is nothing left to decide.${answer && ` The reason: ${answer}`}` : `${decidedBy?.name ?? "Somebody"} ${state === "done" ? "said yes to this" : "said no to this"} already.`;
+  if (state === "running") return http(409, "Somebody else is handling this request right now.");
+  const what = state === "cancelled" ? `${askedBy.name} withdrew this request.${answer && ` Reason: ${answer}`}` : `${decidedBy?.name ?? "Somebody"} already ${state === "done" ? "approved" : "declined"} this request.`;
   return createError({ statusCode: 409, statusMessage: what, data: { over: true } });
 }
 /** For whoever read it while it still waited, and was too late. */
@@ -289,12 +289,12 @@ export async function approveRequest(event: H3Event, user: SessionUser, id: stri
   const input = changed(tool, before, given);
   // Only one person gets through, and only with the text they were shown.
   const mine = await prisma.pluginRequest.updateMany({ where: { id, state: "waiting", updatedAt: new Date(version) }, data: { state: "running", input: input as Prisma.InputJsonObject, answer: "" } });
-  if (!mine.count) throw await tooLate(id, "The agent changed this while you were reading it. Close it and look at it again.");
+  if (!mine.count) throw await tooLate(id, "The agent changed this request while you were reading it. Close it and open it again.");
   let done: ReturnType<typeof outcome>;
   try {
     done = outcome(await runPlugin(plugin, { kind: "tool", name: tool.id, input, person: user, event, level: "ask" }));
   } catch (e) {
-    await prisma.pluginRequest.updateMany({ where: { id, state: "running" }, data: { state: "waiting", answer: e instanceof PluginError ? e.message.slice(0, 1000) : "Something went wrong in Flawtrail. Its log has the details." } });
+    await prisma.pluginRequest.updateMany({ where: { id, state: "running" }, data: { state: "waiting", answer: e instanceof PluginError ? e.message.slice(0, 1000) : "Something went wrong. See the server log for details." } });
     return pluginHttpError(plugin, e);
   }
   await prisma.pluginRequest.update({ where: { id }, data: { state: "done", answer: done.message, decidedById: user.id, decidedAt: new Date() } });
@@ -306,7 +306,7 @@ export async function approveRequest(event: H3Event, user: SessionUser, id: stri
 export async function refuseRequest(event: H3Event, user: SessionUser, id: string, note: string) {
   const { row, plugin, tool, place } = await openRequest(user, id);
   const mine = await prisma.pluginRequest.updateMany({ where: { id, state: "waiting" }, data: { state: "refused", answer: note, decidedById: user.id, decidedAt: new Date() } });
-  if (!mine.count) throw await tooLate(id, "Somebody else decided about this just now.");
+  if (!mine.count) throw await tooLate(id, "Somebody else has just approved or declined this.");
   await recordActivity(event, { actor: user, ...aboutTool("refused_plugin", plugin, tool, place, { askedBy: row.askedBy.name, request: id }) });
 }
 

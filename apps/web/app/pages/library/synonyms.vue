@@ -63,7 +63,7 @@ async function addCommon() {
 
 <template>
   <PageBody width="lg">
-    <PageHeader title="Search synonyms" description="Searching for one term in a group also finds the others, in findings and finding templates.">
+    <PageHeader title="Search synonyms" description="Searching for one term also finds the others in its group. Applies to findings and finding templates.">
       <Button v-if="canEdit && commonLeft && groups.length" variant="secondary" @click="addCommon">Add common terms</Button>
       <Button v-if="canEdit" variant="primary" icon="plus" @click="edit(null)">New group</Button>
     </PageHeader>
@@ -85,20 +85,20 @@ async function addCommon() {
           </component>
         </li>
       </ul>
-      <p v-if="!list.length" class="py-6 text-sm text-muted">Nothing matches.</p>
+      <p v-if="!list.length" class="py-6 text-sm text-muted">No matches.</p>
     </template>
     <EmptyState
       v-else
       icon="replace-all"
       title="No synonyms yet"
-      :description="canEdit ? 'Start with the usual security abbreviations, such as XSS and cross-site scripting, or add your own.' : 'People who manage the library can add them.'"
+      :description="canEdit ? 'Start with the usual security abbreviations, such as XSS and cross-site scripting, or add your own.' : 'They are added by people who manage the library.'"
       compact
     >
       <Button v-if="canEdit" variant="secondary" @click="addCommon">Add common terms</Button>
     </EmptyState>
 
     <Dialog v-model:open="open" :title="editing ? 'Edit group' : 'New group'" size="sm">
-      <TextArea v-model="text" label="Terms that mean the same" :rows="6" help="One per line, at least two." placeholder="xss&#10;cross-site scripting" autofocus />
+      <TextArea v-model="text" label="Terms with the same meaning" :rows="6" help="One per line, at least two." placeholder="xss&#10;cross-site scripting" autofocus />
       <template #footer>
         <Button v-if="editing" variant="ghost" icon="trash-2" class="mr-auto text-danger" @click="remove">Remove</Button>
         <Button variant="ghost" @click="open = false">Cancel</Button>

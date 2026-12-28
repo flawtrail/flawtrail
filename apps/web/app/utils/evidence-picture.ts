@@ -21,10 +21,10 @@ export function pictureNotes(u: PictureUses): PictureNote[] {
     const many = u.versions.length > 1;
     notes.push({ text: `Report version${many ? "s" : ""} ${list(u.versions)} ${many ? "were" : "was"} delivered with this picture and still show${many ? "" : "s"} the original. ${many ? "Their PDFs" : "The PDF"} can't be changed.`, warning: true });
   }
-  if (u.elsewhere) notes.push({ text: "This picture is also used where you can't change it, so the original is kept there.", warning: true });
-  if (u.exports) notes.push({ text: `${u.exports === 1 ? "A PDF or Word file" : `${u.exports} PDF or Word files`} of the unfinished report made since this was added may show the original.`, warning: true });
+  if (u.elsewhere) notes.push({ text: "This picture is also used in places you don't have access to. The original is kept there.", warning: true });
+  if (u.exports) notes.push({ text: `${u.exports === 1 ? "A PDF or Word file" : `${u.exports} PDF or Word files`} of the draft report, created after this was added, may still contain the original.`, warning: true });
   if (u.alsoOn.length) notes.push({ text: `The same picture is on ${list(u.alsoOn)}. It is replaced there too.` });
-  if (!u.versions.length && !u.elsewhere) notes.push({ text: "Saving deletes the original for good." });
+  if (!u.versions.length && !u.elsewhere) notes.push({ text: "Saving permanently deletes the original." });
   return notes;
 }
 
@@ -50,8 +50,8 @@ export function markUpEvidence(item: FindingEvidence, replaced: () => void) {
         discardUpload(id);
         return readable(e);
       });
-      if (r.original === "failed") toast.error("Picture replaced, but the original couldn't be deleted", { description: "Nobody can open it here any more. Ask an administrator to look at the server's log." });
-      else toast.success("Picture replaced", { description: r.original === "deleted" ? "The original is deleted." : r.versions.length ? `Only report version ${list(r.versions)} still shows the original.` : r.original === "kept" ? "The original is kept where you can't change it." : undefined });
+      if (r.original === "failed") toast.error("Picture replaced, but the original couldn't be deleted", { description: "Nobody can open it in Flawtrail any more, but the file is still stored. Ask an administrator to check the server log." });
+      else toast.success("Picture replaced", { description: r.original === "deleted" ? "The original is deleted." : r.versions.length ? `Only report version ${list(r.versions)} still shows the original.` : r.original === "kept" ? "The original is kept in places you don't have access to." : undefined });
       replaced();
     },
   });

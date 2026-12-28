@@ -41,20 +41,20 @@ async function submit() {
 </script>
 
 <template>
-  <Dialog v-model:open="open" :title="question ? 'Change the question' : 'Add a question'" :description="question ? 'Answers that were given already keep the old words.' : undefined">
+  <Dialog v-model:open="open" :title="question ? 'Edit question' : 'Add question'" :description="question ? 'Requests already sent keep the old question.' : undefined">
     <form id="ask-question" class="flex flex-col gap-4" @submit.prevent="submit">
       <TextField v-model="form.question" label="Question" placeholder="Is there a rule that asks for this test?" :maxlength="200" autofocus />
       <div class="grid gap-4 sm:grid-cols-2">
-        <Select v-model="form.type" label="Answer" :options="types" />
-        <Select v-model="form.for" label="Who gets it" :options="whom" />
+        <Select v-model="form.type" label="Answer type" :options="types" />
+        <Select v-model="form.for" label="Asked to" :options="whom" />
       </div>
-      <TextArea v-if="form.type === 'choice'" v-model="form.options" label="Answers to choose from" :help="`One on each line, up to ${ASK_LIMITS.options}.`" :rows="4" autosize />
-      <Checkbox v-model="form.required" label="Has to be answered" />
+      <TextArea v-if="form.type === 'choice'" v-model="form.options" label="Options" :help="`One per line, up to ${ASK_LIMITS.options}.`" :rows="4" autosize />
+      <Checkbox v-model="form.required" label="Required" />
       <ErrorText v-if="error">{{ error }}</ErrorText>
     </form>
     <template #footer>
       <Button variant="ghost" @click="open = false">Cancel</Button>
-      <Button type="submit" form="ask-question" variant="primary" :loading="busy">{{ question ? "Save" : "Add the question" }}</Button>
+      <Button type="submit" form="ask-question" variant="primary" :loading="busy">{{ question ? "Save" : "Add question" }}</Button>
     </template>
   </Dialog>
 </template>

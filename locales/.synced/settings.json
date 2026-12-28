@@ -1,17 +1,17 @@
 {
   "appLanguage": {
     "title": "Language of Flawtrail",
-    "about": "Menus, pages and emails are in this language for everybody who hasn't chosen one under Your account."
+    "about": "The default language of menus, pages and emails. People can choose their own under Your account."
   },
   "menu": {
     "organisationPage": "Organisation and SLAs",
     "themes": "Report themes",
-    "asking": "Asking for tests",
+    "asking": "Test requests",
     "ai": "AI assistant",
     "email": "Email",
     "webhooks": "Webhooks",
     "backups": "Backups",
-    "oldEngagements": "Old engagements",
+    "oldEngagements": "Data retention",
     "status": "Status",
     "people": "People",
     "groups": "Groups",
@@ -32,7 +32,7 @@
   "update": {
     "isOut": "Version {{version}} is out",
     "security": "It fixes security problems.",
-    "trial": "It is there to be tried out.",
+    "trial": "It is a pre-release for testing.",
     "whatsNew": "See what's new",
     "youRun": "You run {{version}}."
   },
@@ -67,8 +67,8 @@
     "where": "Engagements",
     "all": "All engagements",
     "some": "Selected engagements",
-    "allHelp": "Every engagement {{name}} can write in, including new ones. Those kept away from AI are left out.",
-    "ownAllHelp": "Every engagement you can write in, including new ones. Those kept away from AI are left out.",
+    "allHelp": "Every engagement {{name}} can write in, including new ones. Those with AI turned off are left out.",
+    "ownAllHelp": "Every engagement you can write in, including new ones. Those with AI turned off are left out.",
     "allNeedsOwner": "The agent needs an active owner first. It gets access to the engagements they can write in.",
     "allNotYours": "Only {{name}}, or somebody who manages all engagements, can choose this.",
     "find": "Find an engagement",
@@ -76,9 +76,9 @@
     "noneYet": "There are no open engagements that you can add an agent to.",
     "ownNoneYet": "There are no open engagements that you can write in.",
     "onTeam": "already on the team",
-    "keptFromAi": "kept away from AI",
-    "keptFromAiAbout": "{{codes}} is kept away from AI. With this key the agent can read it anyway.",
-    "ownKeptFromAiAbout": "{{codes}} is kept away from AI. Don't use this key in a tool where an AI reads along.",
+    "keptFromAi": "AI is turned off",
+    "keptFromAiAbout": "AI is turned off for {{codes}}. With this key, the agent can still read everything there.",
+    "ownKeptFromAiAbout": "AI is turned off for {{codes}}. Don't use this key in a tool that sends data to an AI.",
     "expires": "Expires",
     "keyExpires": "API key expires",
     "ownExample": "e.g. Nightly import",
@@ -117,9 +117,9 @@
     "expiresNever": "It works until somebody revokes it.",
     "otherAgents": "Other AI agents",
     "script": "Script",
-    "claudeHelp": "Run this where Claude Code runs. It gets the tools at once.",
-    "mcpHelp": "For the settings file of Cursor, VS Code and most others that use MCP. Keep that file out of Git.",
-    "scriptHelp": "The command line, and the libraries for Python and Go, read these two variables. The last line lists the engagements the key can open.",
+    "claudeHelp": "Run this in a terminal on the computer where you use Claude Code.",
+    "mcpHelp": "For the settings file of Cursor, VS Code and most other tools that use MCP. Keep that file out of Git.",
+    "scriptHelp": "The command-line tool and the libraries for Python and Go read these two variables. The last line lists the engagements the key can open.",
     "notForAi": "This key works with the REST API. For Claude Code and other AI agents, sign in from the app or create an agent, so that what they submit waits in triage.",
     "reach": {
       "owner": "All engagements {{name}} can write in",

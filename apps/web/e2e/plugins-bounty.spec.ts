@@ -67,9 +67,11 @@ const dismiss = async (title: string) => {
   const item = await waiting(title);
   if (item) await admin.post(`/api/inbox/${item.id}/dismiss`, { data: { reason: "e2e" } });
 };
+/** A system of the organisation itself: other specs leave some behind that belong to a customer. */
+const own = (systems: { id: string; key: string }[]) => systems.find((s) => s.key === "PORTAL")!.id;
 async function engagementFor(title: string): Promise<string> {
   const { systems } = await (await admin.get("/api/workspace")).json();
-  const r = await admin.post("/api/engagements", { data: { title, type: "web_app", systemIds: [systems[0].id] } });
+  const r = await admin.post("/api/engagements", { data: { title, type: "web_app", systemIds: [own(systems)] } });
   expect(r.ok(), await r.text()).toBe(true);
   const { id } = await r.json();
   expect((await admin.post(`/api/engagements/${id}/status`, { data: { status: "active" } })).ok()).toBe(true);
@@ -149,7 +151,7 @@ test("a HackerOne report comes in, becomes a finding, and hears when it is fixed
 
     engagement = await engagementFor(`Bug bounty (e2e ${stamp})`);
     const { systems } = await (await admin.get("/api/workspace")).json();
-    const { id: finding } = await (await admin.post(`/api/inbox/${(await waiting(first.title))!.id}/accept`, { data: { engagementId: engagement, systemId: systems[0].id } })).json();
+    const { id: finding } = await (await admin.post(`/api/inbox/${(await waiting(first.title))!.id}/accept`, { data: { engagementId: engagement, systemId: own(systems) } })).json();
 
     // The finding shows its report. Nothing can be sent back until an administrator allows it.
     await page.goto(`/findings/${finding}`);
@@ -314,10 +316,10 @@ test("one press makes the engagement for a programme, with every report, and eac
     await expect.poll(async () => (await overview()).loose, { timeout: 30_000 }).toMatchObject([{ name: "Mossgate", reports: 8 }]);
     await page.goto(`/plugins/${id}/reports`);
     const programmes = page.frameLocator("iframe").getByRole("region", { name: "Programmes" });
-    await expect(programmes).toContainText("8 reports on HackerOne, and no engagement here.");
+    await expect(programmes).toContainText("8 reports on HackerOne without an engagement here.");
     await expectNoHorizontalOverflow(page);
-    await programmes.getByRole("button", { name: "Bring in all 8" }).click();
-    await expect(page.getByText("8 reports of Mossgate are in Flawtrail now.")).toBeVisible({ timeout: 30_000 });
+    await programmes.getByRole("button", { name: "Import all 8" }).click();
+    await expect(page.getByText("Imported 8 reports of Mossgate.")).toBeVisible({ timeout: 30_000 });
     const mossgate = async () => (await overview()).programmes.find((p) => p.name === "Mossgate")!;
     engagement = (await mossgate()).engagement;
     expect(await (await admin.get(`/api/engagements/${engagement}`)).json()).toMatchObject({ title: "Mossgate", type: "bug_bounty", status: "active" });
@@ -328,7 +330,7 @@ test("one press makes the engagement for a programme, with every report, and eac
     const log = (await (await admin.get(`/api/engagements/${engagement}/activity`)).json()) as { items: { action: string }[] };
     expect(log.items.map((i) => i.action)).toContain("accepted_triage");
 
-    const [bring, skip] = ["Bring in new reports, Mossgate", "Skip triage, Mossgate"].map((name) => programmes.getByRole("switch", { name }));
+    const [bring, skip] = ["Import new reports, Mossgate", "Skip triage, Mossgate"].map((name) => programmes.getByRole("switch", { name }));
     await expect(bring!).toBeChecked();
     await expect(skip!).toBeChecked();
     await expectNoHorizontalOverflow(page);
@@ -337,18 +339,18 @@ test("one press makes the engagement for a programme, with every report, and eac
     await expect.poll(mossgate).toMatchObject({ auto: false, accept: true });
 
     // One without them: its report waits in triage, until skipping is turned on in the engagement.
-    await programmes.getByRole("listitem").filter({ hasText: "Kelpie Pay" }).getByRole("button", { name: "Bring it in" }).click();
+    await programmes.getByRole("listitem").filter({ hasText: "Kelpie Pay" }).getByRole("button", { name: "Import" }).click();
     await expect(programmes.getByRole("button", { name: "1 waits in triage" })).toBeVisible({ timeout: 15_000 });
     await page.goto(`/engagements/${kelpie}`);
     const about = page.getByRole("region", { name: "Bug bounty" });
-    await expect(about.getByText("Wait until you bring them in")).toBeVisible();
+    await expect(about.getByText("Not imported automatically")).toBeVisible();
     await expect(about.getByText("You accept each report")).toBeVisible();
     await about.getByRole("button", { name: "Programme settings" }).click();
     const settings = page.getByRole("dialog", { name: "Set up the programme of an engagement" });
-    await settings.getByText("Skip triage for reports that are handed in").click();
+    await settings.getByText("Skip triage for submitted reports").click();
     await settings.getByRole("button", { name: "Save" }).click();
     await expect(page.getByText("Saved. 1 report that waited in triage is accepted.")).toBeVisible();
-    await expect(about.getByText("Skipped for what is handed in")).toBeVisible();
+    await expect(about.getByText("Skipped for submitted reports")).toBeVisible();
   } finally {
     await remove(admin, id);
     for (const e of [kelpie, engagement]) if (e) await admin.delete(`/api/engagements/${e}`);
@@ -356,7 +358,7 @@ test("one press makes the engagement for a programme, with every report, and eac
   }
 });
 
-test("a hunter's reports are followed, answered and handed in from one page", async ({ page, playwright, baseURL }) => {
+test("a hunter's reports are followed, answered and submitted from one page", async ({ page, playwright, baseURL }) => {
   const { services } = await (await admin.get("/api/status")).json();
   test.skip(services.find((s: { key: string }) => s.key === "worker").state !== "up", "The worker fetches where reports stand.");
   const stamp = Date.now();
@@ -396,8 +398,8 @@ test("a hunter's reports are followed, answered and handed in from one page", as
     // A person answers: copied, their page opened, and off the list once they say it is sent.
     await page.goto(`/plugins/${id}/reports`);
     const frame = page.frameLocator("iframe");
-    await expect(frame.getByRole("heading", { name: "Your turn" })).toBeVisible();
-    await expect(frame.getByRole("row").filter({ hasText: known })).toContainText("They say Medium");
+    await expect(frame.getByRole("heading", { name: "To do" })).toBeVisible();
+    await expect(frame.getByRole("row").filter({ hasText: known })).toContainText("They rated it Medium");
     await expectNoHorizontalOverflow(page);
     await frame.getByRole("button", { name: "Write an answer" }).click();
     const answer = page.getByRole("dialog", { name: "Write to a programme" });
@@ -410,7 +412,7 @@ test("a hunter's reports are followed, answered and handed in from one page", as
     const pictures = picture.value!.evidenceIds as string[];
     expect((await use(agent.api, `${id}_reply`, { finding: first, text: "This one.", pictures })).error).toBeUndefined();
     await page.reload();
-    await frame.getByRole("button", { name: "Read and send" }).click();
+    await frame.getByRole("button", { name: "Review and send" }).click();
     await expect(answer.getByRole("button", { name: "Copy The first shop" })).toBeVisible();
     await expect(answer.getByRole("textbox")).toHaveCount(1);
     await expectNoHorizontalOverflow(page);
@@ -418,32 +420,32 @@ test("a hunter's reports are followed, answered and handed in from one page", as
     const [theirs] = await Promise.all([page.waitForEvent("popup"), answer.getByRole("button", { name: "Copy and open HackerOne" }).click()]);
     expect(theirs.url()).toBe(`https://hackerone.com/reports/${report.id}`);
     await theirs.close();
-    await answer.getByRole("button", { name: "It's sent" }).click();
+    await answer.getByRole("button", { name: "Yes, submitted" }).click();
     await expect(answer).toBeHidden();
-    await expect(frame.getByText("Nothing waits for you")).toBeVisible();
+    await expect(frame.getByText("Nothing to do")).toBeVisible();
 
     // One that was handed in elsewhere comes in, and later ones do so automatically. The programme gets a name of our own.
     await page.goto(`/engagements/${engagement}`);
     const about = page.getByRole("region", { name: "Bug bounty" });
-    await about.getByRole("button", { name: "Bring them in" }).click();
-    const bring = page.getByRole("dialog", { name: "Bring in reports without a finding" });
+    await about.getByRole("button", { name: "Import reports" }).click();
+    const bring = page.getByRole("dialog", { name: "Import reports without a finding" });
     await expect(bring).toContainText("One report at Kelpie Pay without a finding: “Coupons never run out”.");
-    await bring.getByText("From now on, bring in new ones automatically").click();
-    await expect(bring.getByRole("checkbox", { name: "From now on, bring in new ones automatically" })).toBeChecked();
+    await bring.getByText("From now on, import new ones automatically").click();
+    await expect(bring.getByRole("checkbox", { name: "From now on, import new ones automatically" })).toBeChecked();
     await expectNoHorizontalOverflow(page);
-    await bring.getByRole("button", { name: "Bring them in" }).click();
-    await expect(page.getByText("1 report is in triage now. New ones come in automatically from now on.")).toBeVisible();
-    await expect(about.getByText("Come in automatically")).toBeVisible();
-    await expect(about.getByRole("button", { name: "Bring them in" })).toHaveCount(0);
+    await bring.getByRole("button", { name: "Import" }).click();
+    await expect(page.getByText("1 report is in triage now. New ones are imported automatically from now on.")).toBeVisible();
+    await expect(about.getByText("Imported automatically")).toBeVisible();
+    await expect(about.getByRole("button", { name: "Import reports" })).toHaveCount(0);
     await about.getByRole("button", { name: "Programme settings" }).click();
     const which = page.getByRole("dialog", { name: "Set up the programme of an engagement" });
-    await expect(which.getByRole("checkbox", { name: "Bring in new reports automatically" })).toBeChecked();
+    await expect(which.getByRole("checkbox", { name: "Import new reports automatically" })).toBeChecked();
     await which.getByRole("textbox", { name: "What to call it (optional)" }).fill("Kelpie, the shops");
     await expectNoHorizontalOverflow(page);
     await which.getByRole("button", { name: "Save" }).click();
     await expect(about.getByRole("link", { name: "Kelpie, the shops on HackerOne" })).toBeVisible();
 
-    // An agent is told what is missing, writes it, and asks to hand it in. Nothing leaves before a person has read it.
+    // An agent is told what is missing, writes it, and asks to submit it. Nothing leaves before a person has read it.
     const tool = (name: string, args: object = {}) => use(agent.api, `${id}_${name}`, args);
     expect((await tool("hand_in", { finding: second })).error).toMatch(/^Bug bounty: Not ready yet/);
     expect((await tool("record_check", { finding: second, result: "It still works" })).error).toBeUndefined();
@@ -453,28 +455,28 @@ test("a hunter's reports are followed, answered and handed in from one page", as
     expect(one.received).toEqual([]);
     await page.goto(`/plugins/${id}/reports`);
     await expect(frame.getByText("Recon agent filled in their form")).toBeVisible();
-    await frame.getByRole("button", { name: "Read and hand in" }).click();
-    const form = page.getByRole("dialog", { name: "Hand in a report" });
+    await frame.getByRole("button", { name: "Review and submit" }).click();
+    const form = page.getByRole("dialog", { name: "Submit a report" });
     await expect(form.getByRole("textbox", { name: "Impact" })).toHaveValue("Everybody's receipts.");
     await expectNoHorizontalOverflow(page);
-    // Somebody hands it in over there while the window is open. The programme doesn't get it twice.
+    // Somebody submits it over there while the window is open. The programme doesn't get it twice.
     const twin = one.add({ title: ready.toUpperCase() });
     await form.getByRole("button", { name: "Send to HackerOne" }).click();
-    await expect(form.getByText(`HackerOne has a report with this title already: HackerOne ${twin.id}. If it is this one, press “It is handed in already” on the finding`)).toBeVisible();
+    await expect(form.getByText(`HackerOne has a report with this title already: HackerOne ${twin.id}. If it is this one, press “Already submitted” on the finding`)).toBeVisible();
     await expectNoHorizontalOverflow(page);
     // Whoever opens it now reads the same, and there is nothing to send.
-    await form.getByRole("button", { name: "Not now" }).click();
-    await frame.getByRole("button", { name: "Read and hand in" }).click();
+    await form.getByRole("button", { name: "Cancel" }).click();
+    await frame.getByRole("button", { name: "Review and submit" }).click();
     await expect(form.getByText(`HackerOne ${twin.id}`).first()).toBeVisible();
     await expect(form.getByRole("button", { name: "Send to HackerOne" })).toHaveCount(0);
     expect((await tool("hand_in", { finding: second, text })).error).toContain("use bounty_record_report with that number");
     expect(one.received).toEqual([]);
     one.reports.splice(one.reports.indexOf(twin), 1);
-    await form.getByRole("button", { name: "Look again" }).click();
+    await form.getByRole("button", { name: "Check again" }).click();
     await form.getByRole("button", { name: "Send to HackerOne" }).click();
-    await expect(page.getByText(/^Handed in as HackerOne \d+/)).toBeVisible();
+    await expect(page.getByText(/^Submitted as HackerOne \d+/)).toBeVisible();
     expect(one.received).toMatchObject([{ team_handle: "kelpie-pay", title: ready, vulnerability_information: text, impact: "Everybody's receipts.", severity_rating: "high", weakness_id: 60, structured_scope_id: 10 }]);
-    await expect(frame.getByRole("row").filter({ hasText: ready })).toContainText("Their turn since today");
+    await expect(frame.getByRole("row").filter({ hasText: ready })).toContainText("Waiting for them since today");
     expect((await tool("next")).value).toMatchObject({ waiting: [{ what: "A finding for Kelpie, the shops waits in triage" }], inTriage: [{ title: "Coupons never run out" }] });
 
     await page.goto(`/findings/${second}`);

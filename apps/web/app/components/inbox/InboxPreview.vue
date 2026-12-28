@@ -45,7 +45,7 @@ const emit = defineEmits<{ accept: []; dismiss: []; restore: [] }>();
           <CvssBadge v-if="detail.cvss" :cvss="detail.cvss" :rated="detail.severity" />
           <span class="inline-flex items-center gap-1.5 text-muted">
             <Icon :name="REPORTER_ICONS[detail.source]" :size="14" />
-            Reported by {{ detail.reporter?.name ?? "someone who left" }}
+            Reported by {{ detail.reporter?.name ?? "a former user" }}
             <time :datetime="detail.createdAt" :title="fullDate(detail.createdAt)">{{ timeAgo(detail.createdAt) }}</time>
           </span>
         </div>
@@ -60,32 +60,32 @@ const emit = defineEmits<{ accept: []; dismiss: []; restore: [] }>();
             </template>
             <template v-else>{{ detail.decidedBy?.id === detail.reporter?.id ? "Withdrawn" : "Dismissed" }}</template><template v-if="detail.decidedBy">, by {{ detail.decidedBy.name }}</template>
             <time v-if="detail.decidedAt" :datetime="detail.decidedAt" :title="fullDate(detail.decidedAt)" class="text-muted">&nbsp;{{ timeAgo(detail.decidedAt) }}</time>
-            <template v-if="detail.state === 'accepted' && detail.access.canRestore">. The finding was deleted since.</template>
+            <template v-if="detail.state === 'accepted' && detail.access.canRestore">. The finding was later deleted.</template>
           </p>
           <p v-if="detail.reason" class="mt-1 whitespace-pre-line [overflow-wrap:anywhere]">{{ detail.reason }}</p>
         </div>
-        <Button v-if="detail.access.canRestore" size="xs" variant="secondary" icon="rotate-ccw" :disabled="busy" @click="emit('restore')">Put back in the inbox</Button>
+        <Button v-if="detail.access.canRestore" size="xs" variant="secondary" icon="rotate-ccw" :disabled="busy" @click="emit('restore')">Move back to inbox</Button>
       </div>
 
       <section v-if="detail.state === 'waiting' || detail.hint || detail.system" aria-labelledby="inbox-where">
-        <h3 id="inbox-where" class="mb-1.5 text-xs font-medium text-muted">{{ detail.source === "plugin" ? "Where it is from" : "Where it belongs" }}</h3>
+        <h3 id="inbox-where" class="mb-1.5 text-xs font-medium text-muted">{{ detail.source === "plugin" ? "Source" : "Suggested location" }}</h3>
         <div class="flex flex-col gap-1.5 text-sm text-ink-2">
           <p v-if="detail.hint" class="whitespace-pre-line [overflow-wrap:anywhere]"><template v-for="(part, i) in withLinks(detail.hint)" :key="i"><PluginLink v-if="part.link" :href="part.text">{{ part.text }}</PluginLink><template v-else>{{ part.text }}</template></template></p>
-          <p v-if="detail.system">{{ detail.reporter?.name ?? "They" }} thinks it is <span class="font-mono text-[0.75rem] text-ink">{{ detail.system.key }}</span> {{ detail.system.name }}.</p>
+          <p v-if="detail.system">{{ detail.reporter?.name ?? "The reporter" }} suggested <span class="font-mono text-[0.75rem] text-ink">{{ detail.system.key }}</span> {{ detail.system.name }}.</p>
           <p v-if="detail.suggestion" class="flex items-start gap-2">
             <Icon name="map-pin" :size="14" class="mt-0.5 shrink-0 text-accent" />
             <span class="[overflow-wrap:anywhere]">
-              Looks like
+              Probably
               <template v-if="detail.suggestion.system"><strong class="font-medium text-ink">{{ detail.suggestion.system.name }}</strong><template v-if="detail.suggestion.engagement"> in </template></template>
-              <strong v-if="detail.suggestion.engagement" class="font-medium text-ink">{{ detail.suggestion.engagement.code }} {{ detail.suggestion.engagement.title }}</strong><template v-if="detail.suggestion.because">, going by <span class="font-mono text-[0.75rem]">{{ detail.suggestion.because }}</span></template>.
-              <template v-if="detail.suggestion.system && !detail.suggestion.engagement">No open engagement covers it.</template>
+              <strong v-if="detail.suggestion.engagement" class="font-medium text-ink">{{ detail.suggestion.engagement.code }} {{ detail.suggestion.engagement.title }}</strong><template v-if="detail.suggestion.because">, based on <span class="font-mono text-[0.75rem]">{{ detail.suggestion.because }}</span></template>.
+              <template v-if="detail.suggestion.system && !detail.suggestion.engagement">No open engagement includes it.</template>
             </span>
           </p>
-          <p v-else-if="!detail.hint && !detail.system" class="text-muted">Nobody knows yet.</p>
+          <p v-else-if="!detail.hint && !detail.system" class="text-muted">No suggestions.</p>
         </div>
       </section>
 
-      <FindingContents :key="detail.id" :detail="detail" empty="It came without a write-up." />
+      <FindingContents :key="detail.id" :detail="detail" empty="No description." />
     </div>
   </article>
 </template>

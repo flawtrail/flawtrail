@@ -11,7 +11,7 @@ export default defineEventHandler(async (event) => {
   await throttle(event, `spelling:${user.id}`, { limit: 240, windowMs: 60_000, lockMs: 30_000 });
   // A request that doesn't say how long it is could be any length.
   const declared = Number(getHeader(event, "content-length"));
-  if (!(declared <= MAX_BODY_BYTES)) throw createError({ statusCode: 413, statusMessage: "That text is too long to check at once." });
+  if (!(declared <= MAX_BODY_BYTES)) throw createError({ statusCode: 413, statusMessage: "The text is too long to check." });
   const { text, language } = await readValid(event, spellingRequestSchema);
   return { issues: await checkSpelling(text, language) };
 });

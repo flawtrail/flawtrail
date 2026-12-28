@@ -23,7 +23,7 @@ export default defineEventHandler(async (event) => {
   if (id !== "microsoft" && id !== "oidc") notFound("That sign-in method");
   const b = await readValid(event, body);
   if (b.defaultRoleKey && (b.defaultRoleKey === PLUGIN_ROLE || !(await prisma.role.findUnique({ where: { key: b.defaultRoleKey } })))) throw createError({ statusCode: 400, statusMessage: "Choose a role that exists." });
-  if (b.defaultRoleKey && BUILTIN_ROLES.some((r) => r.agent && r.key === b.defaultRoleKey)) throw createError({ statusCode: 400, statusMessage: "The agent role is for API tokens. Choose a role for people." });
+  if (b.defaultRoleKey && BUILTIN_ROLES.some((r) => r.agent && r.key === b.defaultRoleKey)) throw createError({ statusCode: 400, statusMessage: "The agent role is only for AI agents. Choose a role for people." });
   await orgSettings();
   const p = await prisma.$transaction(async (tx) => {
     // Passwords and this can't both be turned off at once.
@@ -44,7 +44,7 @@ export default defineEventHandler(async (event) => {
       const wants = id === "microsoft" ? "the client ID, secret and tenant" : "the issuer, client ID and secret";
       throw createError({ statusCode: 409, statusMessage: b.enabled && !now?.enabled ? `Add ${wants} before turning this on.` : moved && now?.clientSecret ? "The issuer changed, so enter the client secret again." : `This needs ${wants}. Or turn it off first.` });
     }
-    if (b.groupSync && !p.groupSync) throw createError({ statusCode: 409, statusMessage: "Groups can only be read from one tenant. Fill in yours instead of \"common\" first." });
+    if (b.groupSync && !p.groupSync) throw createError({ statusCode: 409, statusMessage: "Groups can only be synced from one tenant. Enter your tenant ID instead of \"common\" first." });
     // What people were in isn't kept when nobody uses it.
     if (b.groupSync === false) await tx.oAuthIdentity.updateMany({ where: { provider: id }, data: { groups: [], groupsAt: null } });
     if (!org?.passwordLogin && !providers.some((x) => x.enabled && x.ready)) throw createError({ statusCode: 409, statusMessage: "This is the only way to sign in. Turn on passwords first." });

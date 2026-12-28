@@ -99,8 +99,8 @@ const first = computed(() => props.ask.askedBy?.name.split(" ")[0] ?? "");
 async function save() {
   if (busy.value) return;
   error.value = null;
-  if (!draft.start || !draft.end) return void (error.value = "Choose the days of the test.");
-  if (!draft.lead) return void (error.value = "Choose who leads the test.");
+  if (!draft.start || !draft.end) return void (error.value = "Choose the dates of the test.");
+  if (!draft.lead) return void (error.value = "Choose a lead.");
   busy.value = true;
   try {
     const made = await api<{ id: string; code: string }>(`/api/test-requests/${props.ask.id}/plan`, {
@@ -120,9 +120,9 @@ async function save() {
 
 <template>
   <form class="flex flex-col gap-5" @submit.prevent="save">
-    <h3 class="text-sm font-semibold text-ink">Plan it</h3>
+    <h3 class="text-sm font-semibold text-ink">Plan this test</h3>
     <div class="grid gap-4 @xl:grid-cols-2">
-      <DatePicker v-model="draft.start" v-model:end="draft.end" range label="Test window" :taken="taken" :error="datesWrong ? 'Ends before it starts.' : null" />
+      <DatePicker v-model="draft.start" v-model:end="draft.end" range label="Testing window" :taken="taken" :error="datesWrong ? 'The end date is before the start date.' : null" />
       <Select v-model="draft.lead" label="Lead" :options="leads" placeholder="Choose the lead" />
       <Select v-model="draft.type" label="Type of test" :options="typeOptions" />
     </div>
@@ -134,12 +134,12 @@ async function save() {
           <PersonAvatar :person="t" :size="20" />
           <span class="min-w-0 [overflow-wrap:anywhere]">{{ t.free ? `${t.name}, ${t.free}` : t.name }}</span>
           <Icon v-if="t.taken" name="triangle-alert" :size="13" class="shrink-0 text-warning" />
-          <button type="button" class="grid size-6 shrink-0 place-items-center rounded text-muted hover:bg-hover hover:text-ink" :aria-label="`Take ${t.name} off the test`" @click="draft.testers = draft.testers.filter((id) => id !== t.id)"><Icon name="x" :size="14" /></button>
+          <button type="button" class="grid size-6 shrink-0 place-items-center rounded text-muted hover:bg-hover hover:text-ink" :aria-label="`Remove ${t.name}`" @click="draft.testers = draft.testers.filter((id) => id !== t.id)"><Icon name="x" :size="14" /></button>
         </span>
         <Popover v-model:open="adding" content-class="w-80 p-2">
           <Button variant="secondary" icon="plus" class="max-sm:min-h-10">Add</Button>
           <template #content>
-            <p v-if="!draft.start || !draft.end" class="px-2 pt-1 pb-2 text-xs text-muted">Choose the test window first to see who is free then.</p>
+            <p v-if="!draft.start || !draft.end" class="px-2 pt-1 pb-2 text-xs text-muted">Choose the testing window first to see who is available.</p>
             <ul class="sk-scroll max-h-72 overflow-y-auto">
               <li v-for="p in others" :key="p.id">
                 <button type="button" class="sk-item w-full" @click="((draft.testers = [...draft.testers, p.id]), (adding = false))">
@@ -150,30 +150,30 @@ async function save() {
                   </span>
                 </button>
               </li>
-              <li v-if="!others.length" class="px-2 py-2 text-sm text-muted">{{ plan ? "Nobody else can test this." : "Looking…" }}</li>
+              <li v-if="!others.length" class="px-2 py-2 text-sm text-muted">{{ plan ? "No other testers available." : "Loading…" }}</li>
             </ul>
           </template>
         </Popover>
       </div>
     </div>
 
-    <EngSystemPicker v-if="ask.newSystems.length" v-model="draft.systems" :systems="systems" label="Systems for what isn't in Flawtrail yet" help="Add a system first when there is none, so that its owner gets the findings." />
+    <EngSystemPicker v-if="ask.newSystems.length" v-model="draft.systems" :systems="systems" label="Systems to test" help="The request names systems that aren't in Flawtrail. Choose the matching ones, or add them first so their owners get the findings." />
 
     <fieldset v-if="before">
-      <legend class="sk-label mb-2">Bring along from {{ before.code }}</legend>
-      <p v-if="before.locked" class="mb-3 text-xs text-muted">It is locked away, so its scope, checklists and findings can't come along. Somebody with its passphrase can open it first.</p>
+      <legend class="sk-label mb-2">Copy from {{ before.code }}</legend>
+      <p v-if="before.locked" class="mb-3 text-xs text-muted">It is locked, so its scope, checklists and findings can't be copied. Somebody with the passphrase can unlock it first.</p>
       <div class="grid gap-x-6 gap-y-3 @xl:grid-cols-2">
         <Checkbox v-if="before.scope.length" v-model="bring.scope" label="Scope" :help="scopeText" />
         <Checkbox v-if="before.checklists.length" v-model="bring.checklists" label="Checklist" :help="checklistText" />
-        <Checkbox v-if="before.open && !before.locked" v-model="bring.findings" label="Open findings" :help="`${before.open}, to look at first`" />
+        <Checkbox v-if="before.open && !before.locked" v-model="bring.findings" label="Open findings" :help="`${before.open} to check first`" />
         <Checkbox v-if="before.theme" v-model="bring.theme" label="Report theme" :help="before.theme.name" />
       </div>
     </fieldset>
 
     <ErrorText v-if="error">{{ error }}</ErrorText>
     <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
-      <Button type="submit" variant="primary" size="md" :loading="busy" :disabled="datesWrong">Plan the test</Button>
-      <p class="text-xs text-muted">{{ first && !ask.sides.mine ? `Makes the engagement, and tells ${first} the dates.` : "Makes the engagement." }}</p>
+      <Button type="submit" variant="primary" size="md" :loading="busy" :disabled="datesWrong">Create engagement</Button>
+      <p v-if="first && !ask.sides.mine" class="text-xs text-muted">{{ first }} is told the dates.</p>
     </div>
   </form>
 </template>

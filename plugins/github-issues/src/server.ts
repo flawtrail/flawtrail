@@ -42,8 +42,8 @@ export default definePlugin({
         }
       }
       for (const w of wrong) flawtrail.log.warn(w);
-      if (wrong.length) throw new Error(`${wrong[0]}${wrong.length > 1 ? ` And ${wrong.length - 1} more, under Latest runs on the plugin's page.` : ""}`);
-      return { message: `The token can make issues in ${names.slice(0, 3).join(", ")}${names.length > 3 ? ` and ${names.length - 3} more` : ""}.` };
+      if (wrong.length) throw new Error(`${wrong[0]}${wrong.length > 1 ? ` And ${wrong.length - 1} more, under Recent runs on the plugin's page.` : ""}`);
+      return { message: `The token can create issues in ${names.slice(0, 3).join(", ")}${names.length > 3 ? ` and ${names.length - 3} more` : ""}.` };
     },
   },
 
@@ -59,7 +59,7 @@ export default definePlugin({
     async comment({ finding: id, text }, flawtrail) {
       const { finding, github, issue } = await toCommentOn(id, flawtrail);
       await github.comment(issue, `${quiet(text)}\n\n${linkTo(finding)}`);
-      return { message: `Written on ${where(issue)}`, href: issue.url };
+      return { message: `Commented on ${where(issue)}`, href: issue.url };
     },
   },
 
@@ -70,7 +70,7 @@ export default definePlugin({
       const repository = await repositoryFor(finding, issuesOf(flawtrail), flawtrail);
       if (repository.open) return { notes: [{ tone: "warning", text: `${repository.name} is public, so everybody can read the issue. It gets only the finding's number and a link, never its title or text.` }] };
       const full = flawtrail.settings.content === "full";
-      const gets = full ? "the full write-up, which says how to exploit the hole" : "the finding's title, severity, CVSS, targets and a link";
+      const gets = full ? "the full write-up, which says how to exploit the vulnerability" : "the finding's title, severity, CVSS, targets and a link";
       return { notes: [{ tone: full ? "warning" : "info", text: `The issue goes to ${repository.name} and gets ${gets}. ${readers(repository)}` }] };
     },
 
@@ -102,11 +102,11 @@ export default definePlugin({
       // Also comes when only the ticket was changed.
       return from === to ? undefined : tell(event, flawtrail, () => `The status in Flawtrail changed from ${WORDS[from!] ?? from} to ${WORDS[to!] ?? to}.`);
     },
-    requested_retest: (event, flawtrail) => tell(event, flawtrail, () => "Someone asked for a retest of the fix."),
+    requested_retest: (event, flawtrail) => tell(event, flawtrail, () => "Somebody requested a retest."),
     retest_passed: (event, flawtrail) => tell(event, flawtrail, () => "The retest shows that the fix works. The finding is resolved."),
     retest_failed: (event, flawtrail) => tell(event, flawtrail, () => "The retest shows that the finding is still open. The fix needs more work.", true),
     accepted_risk: (event, flawtrail) => tell(event, flawtrail, (f) => `The risk is accepted${f.riskUntil ? ` until ${f.riskUntil.slice(0, 10)}` : ""}.`),
-    risk_acceptance_expired: (event, flawtrail) => tell(event, flawtrail, () => "The time the risk was accepted for is over. The finding is open again.", true),
+    risk_acceptance_expired: (event, flawtrail) => tell(event, flawtrail, () => "The risk acceptance expired. The finding is open again.", true),
     marked_false_positive: (event, flawtrail) => tell(event, flawtrail, () => "The testers marked the finding as a false positive. Nothing has to be fixed."),
   },
 
@@ -225,7 +225,7 @@ export default definePlugin({
       if (!place.followed) return { blocks: [{ type: "facts", items: [known] }, { type: "note", tone: "neutral", text: `${place.repository} isn't one of the repositories in the settings${finding.system ? " for this system" : ""}, so Flawtrail doesn't follow the issue. ${ASK}` }] };
       try {
         const issue = await issueAt(place, kept, finding.ticket, github);
-        if (!issue) return { blocks: [{ type: "note", tone: "warning", text: `GitHub doesn't have ${where(place)} any more, or the token may not see it. Change the address in the Ticket field, or empty it to make a new issue.` }] };
+        if (!issue) return { blocks: [{ type: "note", tone: "warning", text: `GitHub doesn't have ${where(place)} any more, or the token may not see it. Change the address in the Ticket field, or empty it to create a new issue.` }] };
         // Somebody can open up a repository later on.
         const shown = kept?.ours && kept.details && kept.ticket === finding.ticket && (await github.repository(issue.repository)).open;
         const given = !issue.open && !fixed(issue) && ["open", "in_progress"].includes(finding.status ?? "");
@@ -253,7 +253,7 @@ const fixed = (issue: Issue) => !["not_planned", "duplicate"].includes(issue.rea
 const stateOf = (issue: Issue) => (issue.open ? "Open" : issue.reason === "not_planned" ? "Closed as not planned" : issue.reason === "duplicate" ? "Closed as a duplicate" : "Closed");
 
 const already = (ticket: string) => `This finding already has the ticket ${ticket}.`.slice(0, 300);
-const readers = (r: Repository) => `${r.visibility === "internal" ? "Everybody in your GitHub enterprise" : `Everyone who can read ${r.name}`} can read it, and GitHub sends it by e-mail to whoever watches the repository.`;
+const readers = (r: Repository) => `${r.visibility === "internal" ? "Everybody in your GitHub enterprise" : `Everyone who can read ${r.name}`} can read it, and GitHub sends it by email to whoever watches the repository.`;
 
 /** For whoever presses the button, or says yes to an agent that asked for it. */
 async function createIssue(findingId: string, flawtrail: Flawtrail) {

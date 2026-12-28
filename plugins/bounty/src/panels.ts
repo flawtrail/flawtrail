@@ -27,11 +27,11 @@ async function report({ findingId }: { findingId: string | null }, flawtrail: Fl
   const check = checked(row, choice);
   const { word, line, lineTone } = standing(row, choice);
   const last = row.checks[0];
-  const lastCheck = last ? [fact("Last check", `${last.works ? "Still works" : "Gone"}, ${date(last.at, choice.now)}, by ${last.by}`, { tone: check.tone })] : [];
+  const lastCheck = last ? [fact("Last check", `${last.works ? "Still works" : "No longer works"}, ${date(last.at, choice.now)}, by ${last.by}`, { tone: check.tone })] : [];
   if (!row.report) {
     return {
       blocks: [
-        { type: "facts" as const, items: [fact("Programme", placed(programme), { href: programme.href || undefined }), fact("Stands at", line === "Your turn" ? `${word}, not handed in yet` : `${word}, not handed in`), ...(begun ? [fact(`On ${PLATFORMS[begun.platform]}`, "Only a draft", { href: begun.href })] : []), ...lastCheck] },
+        { type: "facts" as const, items: [fact("Programme", placed(programme), { href: programme.href || undefined }), fact("Status", line === "Waiting for you" ? `${word}, not submitted yet` : `${word}, not submitted`), ...(begun ? [fact(`On ${PLATFORMS[begun.platform]}`, "Only a draft", { href: begun.href })] : []), ...lastCheck] },
         ...(form?.missing.length ? [{ type: "list" as const, title: "Still missing", items: form.missing.map((text) => ({ text: text.slice(0, 300) })) }] : []),
       ],
       actions: ["handIn", "check", "record"],
@@ -40,17 +40,17 @@ async function report({ findingId }: { findingId: string | null }, flawtrail: Fl
   const { rating, paid, handedIn, href, theirs } = row.report;
   const platform = await platformOf(flawtrail, programme.platform);
   const untold = !!theirs && isUntold(theirs.text);
-  const stands = line === "Closed" || line === "Fix not checked" ? line.toLowerCase() : line.replace(/^(Your|Their|The)/, (w) => w.toLowerCase());
+  const stands = line === "Closed" || line === "Fix not checked" ? line.toLowerCase() : line.replace(/^(Waiting|The)/, (w) => w.toLowerCase());
   return {
     blocks: [
       {
         type: "facts" as const,
         items: [
           fact("Report", nameOfReport(row.report), { href: href || undefined }),
-          fact("Stands at", line === setBy(row.report) ? word : `${word}, ${stands}`.replace(/^(Closed|Resolved), closed$/, "$1"), { tone: lineTone }),
+          fact("Status", line === setBy(row.report) ? word : `${word}, ${stands}`.replace(/^(Closed|Resolved), closed$/, "$1"), { tone: lineTone }),
           ...byHand(row.report, choice.now),
-          ...(rating ? [fact("They say", rating.severity === finding.severity ? rating.word : `${rating.word}. You rated it ${SEVERITIES[finding.severity]}`)] : []),
-          ...(handedIn.at ? [fact("Handed in", `${date(handedIn.at, choice.now)}${handedIn.by ? `, by ${handedIn.by}` : ""}`)] : []),
+          ...(rating ? [fact("Their rating", rating.severity === finding.severity ? rating.word : `${rating.word}. You rated it ${SEVERITIES[finding.severity]}`)] : []),
+          ...(handedIn.at ? [fact("Submitted", `${date(handedIn.at, choice.now)}${handedIn.by ? `, by ${handedIn.by}` : ""}`)] : []),
           ...lastCheck,
           fact("Paid", sum(paid) || "Nothing yet"),
         ],
@@ -82,7 +82,7 @@ async function programme({ engagementId }: { engagementId: string | null }, flaw
   if (!known) {
     // Other engagements have the button in their menu, for whoever needs it there.
     if ((await flawtrail.engagements.get(engagement)).type !== "bug_bounty") return null;
-    return { blocks: [{ type: "text" as const, text: "Say which programme this engagement is for. Its findings can then be handed in there, and its reports are followed." }], actions: ["connect"] };
+    return { blocks: [{ type: "text" as const, text: "Say which programme this engagement is for. Its findings can then be submitted there, and its reports are followed." }], actions: ["connect"] };
   }
   const [kept, unfiled, { auto, accept }, rules] = await Promise.all([readKept(flawtrail, { engagement }), flawtrail.storage.get<Unfiled>("unfiled", { engagement }), waysOf(flawtrail, engagement), readRules(flawtrail, engagement, known)]);
   const now = new Date().toISOString();
@@ -90,7 +90,7 @@ async function programme({ engagementId }: { engagementId: string | null }, flaw
   const left = unfiled?.reports.length ?? 0;
   return {
     blocks: [
-      { type: "facts" as const, items: [fact("Programme", placed(known), { href: known.href || undefined }), fact("Reports", `${kept.rows.filter((r) => r.report).length} handed in, ${open} open, ${accepted} accepted`), fact("Paid", paidEver || "Nothing yet"), ...(known.platform === "other" ? [] : [fact("New reports", auto ? "Come in automatically" : "Wait until you bring them in"), fact("Triage", accept ? "Skipped for what is handed in" : "You accept each report")])] },
+      { type: "facts" as const, items: [fact("Programme", placed(known), { href: known.href || undefined }), fact("Reports", `${kept.rows.filter((r) => r.report).length} submitted, ${open} open, ${accepted} accepted`), fact("Paid", paidEver || "Nothing yet"), ...(known.platform === "other" ? [] : [fact("New reports", auto ? "Imported automatically" : "Not imported automatically"), fact("Triage", accept ? "Skipped for submitted reports" : "You accept each report")])] },
       ...(left ? [{ type: "note" as const, text: `${left === 1 ? "One report" : `${left} reports`} on ${placeOf(known)} ${left === 1 ? "has" : "have"} no finding here yet.` }] : []),
       ...rulesBlocks(rules, now),
     ],

@@ -132,13 +132,13 @@ const NAMES = { note: "Note", agent_log: "Agent log", import: "Import", lead: "L
         v-model="body"
         :rows="3"
         autosize
-        :placeholder="leads ? 'What is worth a look? Say where it is and what made you think so.' : 'What did you test, find or rule out? Hosts, accounts and payloads help the next person.'"
+        :placeholder="leads ? 'What should be looked into? Include where it is and why.' : 'What did you test, find or rule out? Include hosts, accounts and payloads.'"
         :aria-label="leads ? 'New lead' : 'New journal note'"
         @keydown.meta.enter.prevent="post"
         @keydown.ctrl.enter.prevent="post"
       />
       <div class="flex flex-wrap items-center gap-2">
-        <Select v-if="!leads" v-model="findingId" :options="findingOptions" size="xs" class="w-full sm:w-72" aria-label="About a finding" />
+        <Select v-if="!leads" v-model="findingId" :options="findingOptions" size="xs" class="w-full sm:w-72" aria-label="Link to a finding" />
         <span class="ml-auto hidden items-center gap-1 text-xs text-faint sm:inline-flex"><Kbd shortcut="Mod+Enter" /> to add</span>
         <Button type="submit" class="max-sm:ml-auto" variant="primary" size="sm" :loading="posting" :disabled="!body.trim()">{{ leads ? "Add lead" : "Add note" }}</Button>
       </div>
@@ -203,8 +203,8 @@ const NAMES = { note: "Note", agent_log: "Agent log", import: "Import", lead: "L
     <EmptyState
       v-else
       icon="notebook-pen"
-      :title="kind === 'all' ? 'The journal is empty' : kind === 'note' ? 'No notes yet' : kind === 'agent_log' ? 'No agent logs' : 'No imports yet'"
-      :description="kind === 'agent_log' ? 'Agents on the team log their runs here through the API.' : kind === 'import' ? 'Scan imports from the triage tab leave a record here.' : 'Keep a running log of what you tested, what you found and what you ruled out. It helps the reviewer and the next tester.'"
+      :title="kind === 'all' ? 'No journal entries yet' : kind === 'note' ? 'No notes yet' : kind === 'agent_log' ? 'No agent logs' : 'No imports yet'"
+      :description="kind === 'agent_log' ? 'Agents on the team log their work here through the API.' : kind === 'import' ? 'Scan imports from the Triage tab are listed here.' : 'Write down what you tested, found and ruled out, for the reviewer and the next tester.'"
       compact
     />
 

@@ -72,7 +72,7 @@ const at = (path: string) => `${baseURL}${path}`;
 const heading = (page: Page, name: string) => expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
 /** Every recovery code can be read to its end: nobody sees them a second time. */
 const expectWhole = async (page: Page) => expect(await page.getByRole("list", { name: "Recovery codes" }).evaluate((ul) => ul.scrollWidth <= ul.clientWidth)).toBe(true);
-const section = (page: Page) => page.locator("section", { has: page.getByRole("heading", { level: 2, name: "Second step" }) });
+const section = (page: Page) => page.locator("section", { has: page.getByRole("heading", { level: 2, name: "Two-factor authentication" }) });
 
 test("turn it on, then sign in with a code and with a recovery code", async ({ page }) => {
   const p = await newPerson();
@@ -92,11 +92,11 @@ test("turn it on, then sign in with a code and with a recovery code", async ({ p
   await expectNoHorizontalOverflow(page);
 
   // It counts only once a code was right.
-  await dialog.getByLabel(/six digits/).fill(wrongCode(secret));
+  await dialog.getByLabel(/six-digit code/).fill(wrongCode(secret));
   await dialog.getByRole("button", { name: "Turn on" }).click();
   await expect(dialog.getByRole("alert")).toContainText("That code isn't right");
   expect(await prisma.user.findUniqueOrThrow({ where: { id: p.id } })).toMatchObject({ totpSince: null });
-  await dialog.getByLabel(/six digits/).fill(totpCode(secret, totpStep()));
+  await dialog.getByLabel(/six-digit code/).fill(totpCode(secret, totpStep()));
   await dialog.getByRole("button", { name: "Turn on" }).click();
 
   const list = dialog.getByRole("list", { name: "Recovery codes" }).getByRole("listitem");
@@ -161,7 +161,7 @@ test("new recovery codes, and turning it off", async ({ page }) => {
   await section(page).getByRole("button", { name: "New recovery codes" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Current password").fill(p.password);
-  await dialog.getByRole("button", { name: "Make new codes" }).click();
+  await dialog.getByRole("button", { name: "Generate new codes" }).click();
   const list = dialog.getByRole("list", { name: "Recovery codes" }).getByRole("listitem");
   await expect(list).toHaveCount(10);
   const renewed = await list.allInnerTexts();
@@ -174,7 +174,7 @@ test("new recovery codes, and turning it off", async ({ page }) => {
   await section(page).getByRole("button", { name: "Turn off" }).click();
   await dialog.getByLabel("Current password").fill(p.password);
   await dialog.getByRole("button", { name: "Turn off" }).click();
-  await expect(section(page).getByText("Your password alone signs you in.")).toBeVisible();
+  await expect(section(page).getByText("You sign in with your password only.")).toBeVisible();
   expect(await prisma.recoveryCode.count({ where: { userId: p.id } })).toBe(0);
   await page.context().clearCookies();
   await typePassword(page, p);
@@ -239,7 +239,7 @@ test.describe("asked of everyone", () => {
     expect((await own.patch("/api/settings", { data: { twoFactorRequired: true } })).status(), "with a password alone").toBe(409);
     await page.context().addCookies((await own.storageState()).cookies);
     await page.goto("/settings/sign-in");
-    const toggle = page.getByRole("checkbox", { name: "Ask for a second step" });
+    const toggle = page.getByRole("checkbox", { name: "Require two-factor authentication" });
     await expect(toggle).toBeDisabled();
     await section(page).getByRole("link", { name: "Your account" }).click();
     await heading(page, "Your account");
@@ -247,7 +247,7 @@ test.describe("asked of everyone", () => {
     await turnOn(own, admin);
     await page.goto("/settings/sign-in");
     await toggle.press("Space");
-    await expect(section(page).getByText("Everyone with a password needs one")).toBeVisible();
+    await expect(section(page).getByText("Required for everyone who signs in with a password")).toBeVisible();
     await expectNoHorizontalOverflow(page);
     expect((await before.get("/api/account")).status(), "already signed in").toBe(200);
     expect((await own.get("/api/account")).status()).toBe(200);
@@ -255,7 +255,7 @@ test.describe("asked of everyone", () => {
     // The next time, they set it up first.
     await page.context().clearCookies();
     await typePassword(page, p, "/findings");
-    await heading(page, "Set up your second step");
+    await heading(page, "Set up two-factor authentication");
     await expect(page.getByRole("img", { name: /QR code/ })).toBeVisible();
     await expectNoHorizontalOverflow(page);
     const first = await shownSecret(page);
@@ -265,7 +265,7 @@ test.describe("asked of everyone", () => {
     await expect(page.getByRole("img", { name: /QR code/ })).toBeVisible();
     const secret = await shownSecret(page);
     expect(secret, "never the one somebody may have seen before").not.toBe(first);
-    await page.getByLabel(/six digits/).fill(totpCode(secret, totpStep()));
+    await page.getByLabel(/six-digit code/).fill(totpCode(secret, totpStep()));
     await page.getByRole("button", { name: "Turn on and continue" }).click();
     await heading(page, "Save your recovery codes");
     await expect(page.getByRole("list", { name: "Recovery codes" }).getByRole("listitem")).toHaveCount(10);
@@ -287,11 +287,11 @@ test.describe("asked of everyone", () => {
     await page.getByLabel("New password").fill("my-own-password-now");
     await page.getByLabel("Repeat the password").fill("my-own-password-now");
     await page.getByRole("button", { name: "Save and continue" }).click();
-    await heading(page, "Set up your second step");
+    await heading(page, "Set up two-factor authentication");
     await expect(page).toHaveURL(at("/second-step/setup?next=/findings"));
     expect((await page.request.get("/api/account")).status()).toBe(401);
     await expect(page.getByRole("img", { name: /QR code/ })).toBeVisible();
-    await page.getByLabel(/six digits/).fill(totpCode(await shownSecret(page), totpStep()));
+    await page.getByLabel(/six-digit code/).fill(totpCode(await shownSecret(page), totpStep()));
     await page.getByRole("button", { name: "Turn on and continue" }).click();
     await page.getByRole("button", { name: "I've saved them" }).click();
     await expect(page).toHaveURL(at("/findings"));
@@ -312,10 +312,10 @@ test("an administrator sees who has one, and removes it when the phone is gone",
   await expect(sheet.getByText("Password and code")).toBeVisible();
   await expect(sheet.getByText(/^On since /)).toBeVisible();
   await expect(sheet.getByRole("button", { name: "Sign out everywhere" })).toBeVisible();
-  await sheet.getByRole("button", { name: "Remove second step" }).click();
-  await page.getByRole("dialog", { name: "Remove second step" }).getByRole("button", { name: "Remove", exact: true }).click();
+  await sheet.getByRole("button", { name: "Remove two-factor authentication" }).click();
+  await page.getByRole("dialog", { name: "Remove two-factor authentication" }).getByRole("button", { name: "Remove", exact: true }).click();
   await expect(sheet.getByText("Not set up")).toBeVisible();
-  await expect(sheet.getByRole("button", { name: "Remove second step" })).toHaveCount(0);
+  await expect(sheet.getByRole("button", { name: "Remove two-factor authentication" })).toHaveCount(0);
   for (const api of [theirs, waiting]) expect(await me(api)).toEqual({ user: null });
   await signedIn(p);
   expect(await prisma.activityEvent.findFirstOrThrow({ where: { action: "removed_second_step", entityId: p.id }, include: { actor: true } })).toMatchObject({ actor: { email: seedAdmin().email }, metadata: { name: "Second Step", sessionsEnded: 2 } });

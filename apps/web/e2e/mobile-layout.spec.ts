@@ -84,7 +84,7 @@ test("system findings and deadline details are readable inside the page", async 
   await expect(findings.getByRole("link").first()).toBeVisible();
   expect(await findings.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   await page.goto("/insights");
-  const summary = page.getByRole("region", { name: "Deadlines and time to fix" });
+  const summary = page.getByRole("region", { name: "Time to fix" });
   await summary.locator("summary").nth(1).tap();
   await expect(summary.locator("details").nth(1).getByText("Median days")).toBeVisible();
   await expectNoHorizontalOverflow(page);

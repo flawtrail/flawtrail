@@ -1,13 +1,13 @@
 ---
 name: bug-bounty
-description: Hunts bugs for bug bounty programmes with Flawtrail and its plugin Bug bounty - reads a programme's rules, keeps findings and proof, gets reports ready for HackerOne or Bugcrowd, and follows what the programmes answer. Use when the user asks to test for a bug bounty programme, to write up, hand in, check or follow a report on HackerOne or Bugcrowd, to answer a triager, to say what needs doing about their reports, or to move old bug bounty notes into Flawtrail.
+description: Hunts bugs for bug bounty programmes with Flawtrail and its plugin Bug bounty - reads a programme's rules, keeps findings and evidence, gets reports ready for HackerOne or Bugcrowd, and follows what the programmes answer. Use when the user asks to test for a bug bounty programme, to write up, submit, check or follow a report on HackerOne or Bugcrowd, to answer a triager, to say what needs doing about their reports, or to move old bug bounty notes into Flawtrail.
 license: MIT
 ---
 
 # Hunt bugs with Flawtrail
 
 An engagement in Flawtrail is one programme, and a finding in it is one report. You find,
-prove and prepare. A person hands in and answers, with one press after reading it.
+prove and prepare. A person submits and answers, with one press after reading it.
 
 The tools come from the MCP server `flawtrail`. If it isn't there, or answers that you must
 sign in, ask the user to type `/mcp`, choose *flawtrail* and *Authenticate*. If only the
@@ -82,15 +82,15 @@ the user.
    or save, and that they have to add them on the platform.
 6. **Link every report as soon as it is sent.** Sent from Flawtrail to HackerOne, it is linked
    already. Did the user submit it on the platform themselves? Use `bounty_record_report` with its
-   number or URL right away, so that its answers come in. Is your own request still waiting? Take
-   it back with `cancel_request`, so that the programme doesn't get it twice. When `bounty_hand_in`
+   number or URL right away, so that its answers come in. Is your own request still waiting? Withdraw
+   it with `cancel_request`, so that the programme doesn't get it twice. When `bounty_hand_in`
    says that the platform has a report with this title already, ask the user whether it is the same
    one, and link it if it is.
 
 More proof later goes to the same finding with `add_evidence`, also when a person has accepted
-it. One bug, one report. Before you hand in, look whether another finding has the same cause.
+it. One bug, one report. Before you submit, look whether another finding has the same cause.
 
-## After it is handed in
+## After it is submitted
 
 - **They ask something.** `bounty_read_report` first. Try the bug again, record the check,
   then `bounty_reply` with a short answer to what they asked. Do they want to see it? Add
@@ -103,17 +103,17 @@ it. One bug, one report. Before you hand in, look whether another finding has th
   didn't see. Otherwise leave it.
 - **They say it is fixed.** Try the same steps, then the ways around the fix. Record what
   you saw. If it still works, write to them with the new request.
-- **They close it as duplicate or informative.** Tell the user, and don't hand it in again
+- **They close it as duplicate or informative.** Tell the user, and don't submit it again
   in other words.
 - **Flawtrail shows an old status.** Bugcrowd doesn't tell it about duplicates, for example. When
-  the user says where a report really stands, or shows you, `bounty_record_report` with that
+  the user says the real status of a report, or shows you, `bounty_record_report` with that
   status and the reason as `why`. It shows that you set it, and what the platform says later counts
   again. Never set one that you only assume.
 - **Nobody has looked for weeks.** Check that it still works, and record it.
 - Remove what you left behind once its time has come, then `bounty_done`.
 
 Look in `list_my_requests` for what the user said to what you wrote. A no comes with a
-reason. An answer that isn't needed any more is taken back with `cancel_request`.
+reason. Withdraw an answer that isn't needed any more with `cancel_request`.
 
 ## Move old notes into Flawtrail
 
@@ -122,7 +122,7 @@ programme, find its engagement or make one as above, and for each report:
 
 1. `submit_finding` with what the file says, its proof as evidence, pictures too, and a `fingerprint` made
    from the file's name, so that a second run adds nothing twice.
-2. `bounty_record_report` with its number when it was handed in. For what the platform
+2. `bounty_record_report` with its number when it was submitted. For what the platform
    doesn't tell, add where it stands and what it paid.
 3. `bounty_left_behind` for test data that is still there.
 
@@ -132,5 +132,5 @@ should come in automatically from then on, and give `auto` with their answer.
 
 Leave out of the text what was only a note to themselves, and put it in `teamNote`. The same
 goes for when it was last tried: don't record a check for something you didn't try just now.
-Don't hand in or answer anything on the way. Leave the files as they are, and end with a
+Don't submit or answer anything on the way. Leave the files as they are, and end with a
 list of what you moved, what you skipped and why.

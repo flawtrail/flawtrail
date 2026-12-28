@@ -9,7 +9,7 @@ import { z } from "zod";
 export const MAX_PATHS = 50;
 
 export const attackPathInput = z.object({
-  title: z.string().trim().min(1, "Give the path a name.").max(200),
+  title: z.string().trim().min(1, "Enter a name for the path.").max(200),
   severity: z.enum(SEVERITIES),
   outcome: z.string().trim().max(500).default(""),
   inReport: z.boolean().default(true),
@@ -17,7 +17,7 @@ export const attackPathInput = z.object({
     .array(
       z
         .object({ findingId: z.string().max(64).nullable().default(null), title: z.string().trim().max(300).default(""), text: z.string().trim().max(5000).default("") })
-        .refine((s) => s.title || s.findingId, "Choose a finding, or say what happens in this step."),
+        .refine((s) => s.title || s.findingId, "Choose a finding or describe the step."),
     )
     .min(1, "A path needs at least one step.")
     .max(30),
@@ -63,7 +63,7 @@ export async function requireAttackPath(event: Parameters<typeof requireEngageme
 /** The steps as rows. A finding of another engagement is refused, so nobody learns its title this way. */
 export async function stepRows(engagementId: string, steps: AttackPathInput["steps"]) {
   const ids = [...new Set(steps.flatMap((s) => s.findingId ?? []))];
-  if ((await prisma.finding.count({ where: { id: { in: ids }, engagementId } })) !== ids.length) throw createError({ statusCode: 409, statusMessage: "One of the findings isn't in this engagement any more. Reload and try again." });
+  if ((await prisma.finding.count({ where: { id: { in: ids }, engagementId } })) !== ids.length) throw createError({ statusCode: 409, statusMessage: "One of the findings is no longer in this engagement. Reload the page and try again." });
   return steps.map((s, order) => ({ ...s, order }));
 }
 

@@ -179,7 +179,7 @@ export async function installPlugin(file: Omit<PluginFile, "package"> & { packag
   const missing = missingSettings(m, settings, Object.keys(secrets));
   // On from the start when there is nothing to fill in. An update doesn't turn on what someone turned off.
   const enabled = !missing.length && (existing ? existing.enabled || !!existing.stopped : true);
-  const stopped = missing.length && existing?.enabled ? `Fill in ${missing.join(", ")} to turn it on again.` : "";
+  const stopped = missing.length && existing?.enabled ? `Enter ${missing.join(", ")} to turn it on again.` : "";
 
   const plugin = await prisma.$transaction(async (tx) => {
     const data = { enabled, stopped, settings, secrets, events: m.events, reportKeys: m.report.map((r) => r.key), accountId };
@@ -202,12 +202,12 @@ export async function installPlugin(file: Omit<PluginFile, "package"> & { packag
 /** What someone ticked has to be exactly what the file asks for: they may have read another version. */
 export function assertApproved(m: PluginManifest, approved: { permissions: string[]; hosts: string[]; tools: string[] }): void {
   const same = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((x) => b.includes(x));
-  if (!same(m.permissions, approved.permissions) || !same(m.hosts, approved.hosts) || !same(m.tools.map(toolKey), approved.tools)) throw http(409, "The plugin asks for something else than you approved. Look at it again.");
+  if (!same(m.permissions, approved.permissions) || !same(m.hosts, approved.hosts) || !same(m.tools.map(toolKey), approved.tools)) throw http(409, "The plugin's permissions have changed since you approved them. Review it again.");
 }
 
 /** The version in use, or 409 when its file can't be read any more. */
 export function manifestOf(p: Installed): PluginManifest {
-  if (!p.version) throw http(409, "The plugin has no file. Install it again.");
+  if (!p.version) throw http(409, "The plugin's file is missing. Install it again.");
   const pkg = openVersion(p.version);
   if (!pkg) throw http(409, fileProblem(p.version));
   return pkg.manifest;
@@ -245,12 +245,12 @@ export async function changePlugin(p: Installed, change: PluginChange): Promise<
   }
   const missing = missingSettings(m, settings, Object.keys(secrets));
   if (change.enabled) {
-    if (missing.length) throw http(409, `Fill in ${missing.join(", ")} first.`);
+    if (missing.length) throw http(409, `Enter ${missing.join(", ")} first.`);
     const reason = await withdrawnReason({ ...p.version!, id: p.id });
     if (reason) throw http(409, `This version was withdrawn: ${reason}`);
   }
   const enabled = change.enabled ?? (p.enabled && !missing.length);
-  const stopped = change.enabled !== undefined ? "" : p.enabled && missing.length ? `Fill in ${missing.join(", ")} to turn it on again.` : p.stopped;
+  const stopped = change.enabled !== undefined ? "" : p.enabled && missing.length ? `Enter ${missing.join(", ")} to turn it on again.` : p.stopped;
   await prisma.plugin.update({ where: { id: p.id }, data: { settings, secrets, enabled, stopped, agentTools: change.agentTools } });
   await follow(p.id, m, enabled);
   if (!enabled) await dropJobs(p.id);

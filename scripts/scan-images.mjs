@@ -1,4 +1,4 @@
-// Looks for known security holes in every image Flawtrail starts, and fails when there
+// Looks for known vulnerabilities in every image Flawtrail starts, and fails when there
 // is one that an update would fix. Needs Docker, and the images of ours:
 //
 //   IMAGES=local VERSION=0.0.0 docker buildx bake -f docker-bake.hcl --load
@@ -37,7 +37,7 @@ const named = (file) => [...readFileSync(new URL(`../${file}`, import.meta.url),
 const HOLES = 3;
 
 /**
- * Whether it is clean. Trivy keeps its list of holes in the volume between two images. What
+ * Whether it is clean. Trivy keeps its list of vulnerabilities in the volume between two images. What
  * others made it reads where they have it, because a copy of each fills the disk of a runner.
  */
 function clean(image, options) {
@@ -50,7 +50,7 @@ function clean(image, options) {
   );
   if (r.error) throw r.error;
   if (r.status !== 0 && r.status !== HOLES) {
-    console.error(`\nCouldn't look into ${image}. That says nothing about holes in it.`);
+    console.error(`\nCouldn't look into ${image}. That says nothing about vulnerabilities in it.`);
     process.exit(2);
   }
   return r.status === 0;
@@ -66,7 +66,7 @@ const dirty = [
   ...(monitoring ? theirs("docker-compose.monitoring.yml", "CRITICAL") : []),
 ];
 if (dirty.length) {
-  console.error(`\nAn update fixes a known hole in: ${dirty.join(", ")}`);
+  console.error(`\nAn update fixes a known vulnerability in: ${dirty.join(", ")}`);
   process.exit(1);
 }
 console.log("\nNothing that an update would fix.");

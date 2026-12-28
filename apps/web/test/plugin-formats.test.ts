@@ -44,7 +44,7 @@ describe("a file from a format that people made", () => {
     expect(await found("Name;QID;Risk\n")).toBe("known");
   });
   it("says where to describe a table that nobody knows", async () => {
-    await expect(found("Name;Risk\n")).rejects.toThrow("An administrator can describe them once: in Settings, Plugins, More scanners.");
+    await expect(found("Name;Risk\n")).rejects.toThrow("an administrator can add the format in Settings, Plugins, More scanners.");
     expect(await found("Name;Risk\n", "scan.json")).toBeNull();
     plugins[0]!.package.manifest.importers.pop();
     expect(await found("Name;Risk\n")).toBeNull();
@@ -53,7 +53,7 @@ describe("a file from a format that people made", () => {
     store("a", "Off", ["Title"], { off: true });
     store("b", "Broken", "Title");
     store("c", "x".repeat(61), ["Title"]);
-    await expect(found("Title;Risk\n")).rejects.toThrow("doesn't know the columns");
+    await expect(found("Title;Risk\n")).rejects.toThrow("doesn't recognise the columns");
   });
   it("only counts what is stored for everybody", async () => {
     await found("Title\n").catch(() => undefined);

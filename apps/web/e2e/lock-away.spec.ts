@@ -63,23 +63,23 @@ async function unlock(page: Page, how: string, typed: string) {
 test("locking away says what it means, and nothing goes before the passphrase is typed back", async ({ page }) => {
   await page.goto(`/engagements/${id}`);
   await page.getByRole("button", { name: "More actions" }).click();
-  await page.getByRole("menuitem", { name: /^Lock away/ }).click();
-  const dialog = page.getByRole("dialog", { name: `Lock ${code} away` });
-  await expect(dialog.getByText("Only the passphrase opens it again.")).toBeVisible();
+  await page.getByRole("menuitem", { name: /^Lock…/ }).click();
+  const dialog = page.getByRole("dialog", { name: `Lock ${code}` });
+  await expect(dialog.getByText("Only the passphrase can unlock it.")).toBeVisible();
   await expect(dialog.getByText("One finding is still open")).toBeVisible();
-  const make = dialog.getByRole("button", { name: "Make the passphrase" });
+  const make = dialog.getByRole("button", { name: "Create passphrase" });
   await expect(make).toBeDisabled();
-  await dialog.getByText("Lock it away with 1 open finding").click();
-  await dialog.getByLabel("Why").fill(WHY);
+  await dialog.getByText("Lock anyway, with 1 open finding").click();
+  await dialog.getByLabel("Reason").fill(WHY);
   await expectNoHorizontalOverflow(page);
   await make.click();
 
   passphrase = await dialog.locator("code").innerText();
   expect(passphrase).toMatch(/^[a-z2-9]{5}(-[a-z2-9]{5}){6}$/);
   await expectNoHorizontalOverflow(page);
-  await dialog.getByRole("button", { name: "I have kept it" }).click();
-  const field = dialog.getByLabel("The whole passphrase, from where you keep it now");
-  const lock = dialog.getByRole("button", { name: "Lock it away" });
+  await dialog.getByRole("button", { name: "I have saved it" }).click();
+  const field = dialog.getByLabel("Enter the passphrase from where you saved it");
+  const lock = dialog.getByRole("button", { name: "Lock engagement" });
   await field.fill(passphrase.slice(0, 20));
   await expect(lock).toBeDisabled();
   await field.fill(passphrase.slice(1) + passphrase[0]);
@@ -89,8 +89,8 @@ test("locking away says what it means, and nothing goes before the passphrase is
 
   await field.fill(passphrase.toUpperCase().replaceAll("-", " "));
   await lock.click();
-  await expect(page.getByText("This engagement is being locked away, so nobody can change it.")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Locked away" })).toBeVisible(SOON);
+  await expect(page.getByText("This engagement is being locked, so nobody can change it.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Locked" })).toBeVisible(SOON);
   await expect(page.getByText(WHY)).toBeVisible();
   await expect(page.getByText("1 finding", { exact: true })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Engagement", exact: true })).toHaveCount(0);
@@ -98,10 +98,10 @@ test("locking away says what it means, and nothing goes before the passphrase is
   expect(await prisma.finding.count({ where: { engagementId: id } })).toBe(0);
 });
 
-test("whatever leads to it says that it is locked away", async ({ page, browser }) => {
+test("whatever leads to it says that it is locked", async ({ page, browser }) => {
   for (const path of [`/engagements/${id}/findings/${finding}`, `/engagements/${id}/report`, `/engagements/${id}/journal`, `/findings/${finding}`]) {
     await page.goto(path);
-    await expect(page.getByRole("heading", { name: "Locked away" }), path).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Locked" }), path).toBeVisible();
     await expect(page.getByText(SECRET)).toHaveCount(0);
   }
   await expect(page).toHaveURL(new RegExp(`/engagements/${id}$`));
@@ -109,20 +109,20 @@ test("whatever leads to it says that it is locked away", async ({ page, browser 
 
   await page.goto("/engagements?status=all");
   await page.getByLabel("Search engagements").fill(code);
-  await expect(page.getByRole("row", { name: new RegExp(TITLE.replace(/[()]/g, "\\$&")) }).getByText("Locked away")).toBeVisible();
+  await expect(page.getByRole("row", { name: new RegExp(TITLE.replace(/[()]/g, "\\$&")) }).getByText("Locked")).toBeVisible();
   if (!isMobile(page)) {
     await page.goto("/");
     await page.keyboard.press("Control+k");
     await page.keyboard.type(`${code}-F01`);
-    await expect(page.getByRole("option", { name: new RegExp(`${code}.*Locked away`) })).toBeVisible();
+    await expect(page.getByRole("option", { name: new RegExp(`${code}.*Locked`) })).toBeVisible();
   }
 
   // Whoever got the report hears that it is locked, and no more.
   const context = await browser.newContext({ storageState: storageFor("owner"), viewport: page.viewportSize() });
   const owner = await context.newPage();
   await owner.goto(`/findings/${finding}`);
-  await expect(owner.getByRole("heading", { name: "Locked away" })).toBeVisible();
-  await expect(owner.getByText("Ask whoever tested it for you if you need something from it.")).toBeVisible();
+  await expect(owner.getByRole("heading", { name: "Locked" })).toBeVisible();
+  await expect(owner.getByText("Contact your testing team if you need something from it.")).toBeVisible();
   await expect(owner.getByText(WHY)).toHaveCount(0);
   await expect(owner.getByRole("button", { name: "Unlock" })).toHaveCount(0);
   await context.close();
@@ -131,13 +131,13 @@ test("whatever leads to it says that it is locked away", async ({ page, browser 
 test("the passphrase opens it for a day, and then for good, as it was", async ({ page }) => {
   await page.goto(`/engagements/${id}`);
   // Right letters, wrong passphrase: the first group of another one.
-  const dialog = await unlock(page, "To read, for 24 hours", passphrase);
+  const dialog = await unlock(page, "Read-only for 24 hours", passphrase);
   await dialog.getByRole("textbox", { name: "Passphrase" }).fill(`${passphrase[0] === "a" ? "b" : "a"}${passphrase.slice(1)}`);
   await expect(dialog.getByText(/^Group 1, /)).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Unlock" })).toBeDisabled();
   await dialog.getByRole("textbox", { name: "Passphrase" }).fill(passphrase);
   await dialog.getByRole("button", { name: "Unlock" }).click();
-  await expect(page.getByText(/^Open for reading until /)).toBeVisible(SOON);
+  await expect(page.getByText(/^Unlocked as read-only until /)).toBeVisible(SOON);
   await expectNoHorizontalOverflow(page);
   await page.goto(`/engagements/${id}/findings/${finding}`);
   await expect(page.getByText(SECRET).first()).toBeVisible();
@@ -145,37 +145,37 @@ test("the passphrase opens it for a day, and then for good, as it was", async ({
 
   for (const tab of ["", "/findings", "/triage", "/report", "/paths", "/scope", "/checklists", "/journal", "/settings"]) {
     await page.goto(`/engagements/${id}${tab}`);
-    await expect(page.getByText(/^Open for reading until /), tab).toBeVisible();
+    await expect(page.getByText(/^Unlocked as read-only until /), tab).toBeVisible();
   }
 
-  await page.getByRole("button", { name: "Lock it now" }).click();
-  await expect(page.getByRole("heading", { name: "Locked away" })).toBeVisible(SOON);
-  await (await unlock(page, "For good", passphrase)).getByRole("button", { name: "Unlock" }).click();
+  await page.getByRole("button", { name: "Lock now" }).click();
+  await expect(page.getByRole("heading", { name: "Locked" })).toBeVisible(SOON);
+  await (await unlock(page, "Permanently", passphrase)).getByRole("button", { name: "Unlock" }).click();
   await expect(page.getByRole("navigation", { name: "Engagement", exact: true })).toBeVisible(SOON);
-  await expect(page.getByText(/^Open for reading until /)).toHaveCount(0);
+  await expect(page.getByText(/^Unlocked as read-only until /)).toHaveCount(0);
   expect(await whole()).toEqual(before);
 });
 
 test("a time after which evidence is deleted, and one engagement that is kept longer", async ({ page }) => {
   await prisma.engagement.update({ where: { id }, data: { deliveredAt: new Date(Date.now() - 900 * 86_400_000) } });
   await page.goto("/settings/old-engagements");
-  const form = page.locator("section", { has: page.getByRole("heading", { name: "Delete after a time" }) });
-  const on = form.getByText("Delete parts of old engagements automatically");
+  const form = page.locator("section", { has: page.getByRole("heading", { name: "Automatic deletion" }) });
+  const on = form.getByText("Delete data from old engagements automatically");
   if (!org.cleanUpMonths) await on.click();
-  await form.getByLabel("Months after the report was delivered").fill("24");
-  await expect(form.getByText(/The first is deleted 30 days after you save this at the earliest\./)).toBeVisible();
+  await form.getByLabel("Time after delivery").fill("24");
+  await expect(form.getByText(/The first deletion is at the earliest 30 days after you save this\./)).toBeVisible();
   await form.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Settings saved")).toBeVisible();
 
   const row = page.locator(`[id="${id}"]`);
   await expect(row.getByText("Evidence", { exact: true })).toBeVisible();
-  await expect(row.getByText("Not yet")).toBeVisible();
+  await expect(row.getByText("Notice not sent yet")).toBeVisible();
   await expectNoHorizontalOverflow(page);
   await row.getByRole("button", { name: "Keep longer" }).click();
   const dialog = page.getByRole("dialog", { name: `Keep ${code} longer` });
-  await expect(dialog.getByRole("button", { name: "Keep it" })).toBeDisabled();
-  await dialog.getByLabel("Why").fill("There is a dispute");
-  await dialog.getByRole("button", { name: "Keep it" }).click();
+  await expect(dialog.getByRole("button", { name: "Keep longer" })).toBeDisabled();
+  await dialog.getByLabel("Reason").fill("There is a dispute");
+  await dialog.getByRole("button", { name: "Keep longer" }).click();
   await expect(row.getByText("Kept longer: There is a dispute")).toBeVisible();
   // Nothing was deleted by any of this.
   expect(await prisma.evidence.count({ where: { finding: { engagementId: id } } })).toBe(1);

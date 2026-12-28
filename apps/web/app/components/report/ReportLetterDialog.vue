@@ -53,16 +53,16 @@ const scale = computed(() => (letter.value ? Math.min(1, Math.max(0.2, width.val
 </script>
 
 <template>
-  <Dialog v-model:open="open" title="Customer letter" description="For the customer to show to others who ask for a pentest. It says what was tested and how it stands today, and nothing about any finding." size="2xl" body-class="px-5 pb-5">
+  <Dialog v-model:open="open" title="Customer letter" description="A letter the customer can show to others who ask for proof of a pentest. It says what was tested and the current status, without any finding details." size="2xl" body-class="px-5 pb-5">
     <p v-if="failed" class="py-10 text-center text-sm text-danger" role="alert">{{ failed }}</p>
     <div v-else class="grid gap-5 md:grid-cols-[19rem_minmax(0,1fr)]">
       <form id="customer-letter" class="flex flex-col gap-4" @submit.prevent="emit('download', 'pdf', { ...choices })">
-        <TextField v-model="choices.to" label="Addressed to" :placeholder="letter?.source.customer ?? ''" :help="letter?.source.customer ? 'Empty uses the name of the customer.' : 'Leave it empty for a letter to anyone.'" />
+        <TextField v-model="choices.to" label="Addressed to" :placeholder="letter?.source.customer ?? ''" :help="letter?.source.customer ? 'Leave empty to use the customer\'s name.' : 'Leave empty for a letter without a recipient.'" />
         <div>
-          <Switch v-model="choices.counts" label="Say how many findings there are" />
+          <Switch v-model="choices.counts" label="Include the number of findings" />
           <p v-if="unfixed && choices.counts" class="mt-1.5 text-xs text-muted">{{ plural(unfixed, "finding") }} {{ unfixed === 1 ? "is" : "are" }} still open, and the letter says so.</p>
         </div>
-        <TextArea v-model="choices.note" label="Something to add (optional)" :rows="4" placeholder="For example what the test was limited to. An empty line starts a new paragraph." />
+        <TextArea v-model="choices.note" label="Additional text (optional)" :rows="4" placeholder="e.g. limitations of the test. An empty line starts a new paragraph." />
         <PdfPassword v-if="password" :engagement-id="engagementId" />
       </form>
       <!-- A picture of the pages: what is in them stands beside it or comes from the engagement. -->

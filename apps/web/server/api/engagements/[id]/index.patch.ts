@@ -29,7 +29,7 @@ export default defineEventHandler(async (event) => {
   const { keep, ...b } = await readValid(event, body);
   const start = b.startDate !== undefined ? b.startDate : a.engagement.startDate;
   const end = b.endDate !== undefined ? b.endDate : a.engagement.endDate;
-  if (start && end && end < start) throw createError({ statusCode: 400, statusMessage: "The test period ends before it starts." });
+  if (start && end && end < start) throw createError({ statusCode: 400, statusMessage: "The testing window ends before it starts." });
   if (b.language) checkReportLanguage(b.language, a.engagement.language);
   if (b.themeId && !(await prisma.theme.findFirst({ where: { AND: [{ id: b.themeId, archived: false }, themeScope(a.user)] } }))) throw createError({ statusCode: 400, statusMessage: "That theme doesn't exist." });
   if (b.vendorId && !(await prisma.vendor.findFirst({ where: { id: b.vendorId, archived: false } }))) throw createError({ statusCode: 400, statusMessage: "That consultancy doesn't exist." });
@@ -41,7 +41,7 @@ export default defineEventHandler(async (event) => {
   else if (keep) {
     const now = otherTheme ? null : await keptTheme(a.engagement.themeVersionId);
     const themeId = now?.id ?? (otherTheme ? b.themeId : a.engagement.themeId) ?? (await prisma.theme.findFirst({ where: { isDefault: true, archived: false }, select: { id: true } }))?.id;
-    if (keep.themeId !== themeId) throw createError({ statusCode: 409, statusMessage: "The report has another theme by now. Load the page again." });
+    if (keep.themeId !== themeId) throw createError({ statusCode: 409, statusMessage: "Somebody else has changed the report's theme. Reload the page." });
     const version = await prisma.themeVersion.findUnique({ where: { themeId_number: { themeId, number: keep.version } }, select: { id: true } });
     if (!version) throw createError({ statusCode: 400, statusMessage: `That theme has no version ${keep.version}.` });
     themeVersionId = version.id;

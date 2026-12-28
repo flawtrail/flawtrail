@@ -41,7 +41,7 @@ const YES_NO = [{ value: "true", label: "Yes" }, { value: "false", label: "No" }
             @change="typed(d, $event)"
           />
           <p v-if="d.help || (d.required && !has(d))" class="mb-1.5 text-xs text-muted [overflow-wrap:anywhere]">
-            <span v-if="d.required && !has(d)" class="text-warning">Needed before QA. </span>{{ d.help }}
+            <span v-if="d.required && !has(d)" class="text-warning">Required before QA. </span>{{ d.help }}
           </p>
         </template>
         <p v-else class="sk-fact-text text-sm max-lg:[overflow-wrap:anywhere] lg:truncate" :class="has(d) ? 'text-ink-2' : 'text-faint'" :title="shown(d) || undefined">

@@ -74,30 +74,30 @@ async function copy(text: string) {
 </script>
 
 <template>
-  <AppPage title="Sign-in" description="How people get in. Agents don't sign in: they use API keys, made under Agents and API keys. Settings from environment variables take precedence and are shown read-only.">
+  <AppPage title="Sign-in" description="How people sign in. AI agents use API keys instead, under Agents and API keys. Settings from environment variables take precedence and can't be changed here.">
 
-    <SettingsSection title="Email and password" description="For accounts you create under People with a password, such as consultants outside your directory.">
+    <SettingsSection title="Email and password" description="For accounts with a password, such as external consultants who aren't in your directory.">
       <div class="flex items-center justify-between gap-4 rounded-sm border border-line px-4 py-3">
         <p class="text-sm text-ink">{{ data?.passwordLogin ? "Allowed" : "Turned off" }}</p>
         <Switch :model-value="!!data?.passwordLogin" size="md" aria-label="Allow passwords" @update:model-value="setPasswordLogin" />
       </div>
     </SettingsSection>
 
-    <SettingsSection title="Second step" description="After the password, a code from an authenticator app on the person's phone. Passkeys, Microsoft and single sign-on never ask for one.">
+    <SettingsSection title="Two-factor authentication" description="A code from an authenticator app, in addition to the password. It isn't used with passkeys, Microsoft or single sign-on.">
       <div class="flex items-center justify-between gap-4 rounded-sm border border-line px-4 py-3">
         <div>
-          <p class="text-sm text-ink">{{ data?.twoFactorRequired ? "Everyone with a password needs one" : "Each person decides" }}</p>
-          <p v-if="data && !data.passwordLogin" class="text-xs text-muted">Password sign-in is turned off, so nobody is asked.</p>
+          <p class="text-sm text-ink">{{ data?.twoFactorRequired ? "Required for everyone who signs in with a password" : "Optional" }}</p>
+          <p v-if="data && !data.passwordLogin" class="text-xs text-muted">Password sign-in is turned off, so this has no effect.</p>
           <p v-else-if="data" class="text-xs text-muted">{{ data.secondStepPeople }} of {{ plural(data.passwordPeople, "person", "people") }} with a password {{ data.secondStepPeople === 1 ? "has" : "have" }} one.</p>
-          <p v-if="ownFirst" class="mt-1 text-xs text-ink-2">Set up yours first, under <NuxtLink to="/settings/account" class="font-medium text-accent hover:underline">Your account</NuxtLink>. That shows codes work on this server, so you can't lock everybody out.</p>
+          <p v-if="ownFirst" class="mt-1 text-xs text-ink-2">Set up yours first, under <NuxtLink to="/settings/account" class="font-medium text-accent hover:underline">Your account</NuxtLink>. This proves that codes work on this server, so you can't lock everyone out.</p>
         </div>
-        <Switch :model-value="!!data?.twoFactorRequired" :disabled="ownFirst" size="md" aria-label="Ask for a second step" @update:model-value="setSecondStep" />
+        <Switch :model-value="!!data?.twoFactorRequired" :disabled="ownFirst" size="md" aria-label="Require two-factor authentication" @update:model-value="setSecondStep" />
       </div>
       <ul class="flex list-disc flex-col gap-1.5 pl-4 text-xs text-muted marker:text-faint">
-        <li>When you turn this on, nobody is signed out. People without a second step set it up the next time they sign in with their password, before they see anything else.</li>
-        <li>Until someone has, whoever knows their password could set it up in their place. Ask people to do it soon. People shows who has one, and the audit log when.</li>
+        <li>Turning this on doesn't sign anyone out. People who haven't set it up have to do so the next time they sign in with their password.</li>
+        <li>Until then, anyone who knows their password could set it up instead of them, so ask people to do it soon. You can see who has set it up under People.</li>
         <li>A code doesn't stop a fake sign-in page that asks for it right after the password. A passkey does.</li>
-        <li>If someone loses both the phone and the recovery codes, remove their second step under People.</li>
+        <li>If someone loses both the phone and the recovery codes, remove their two-factor authentication under People.</li>
       </ul>
     </SettingsSection>
 
@@ -138,11 +138,11 @@ async function copy(text: string) {
         </fieldset>
         <Switch v-model="forms[p.id]!.autoProvision" label="Create accounts on first sign-in" help="Otherwise only people already added under People can sign in." />
         <div v-if="forms[p.id]!.autoProvision" class="grid items-start gap-4 @lg/fields:grid-cols-2">
-          <Select v-model="forms[p.id]!.defaultRoleKey" label="Role for new accounts" :options="(data?.roles ?? []).filter((r) => r.key !== 'agent').map((r) => ({ label: r.name, value: r.key }))" help="System owner or viewer is a safe start; give testers their role under People." />
+          <Select v-model="forms[p.id]!.defaultRoleKey" label="Role for new accounts" :options="(data?.roles ?? []).filter((r) => r.key !== 'agent').map((r) => ({ label: r.name, value: r.key }))" help="Choose a role with little access, such as System owner or Viewer. Change it for testers under People." />
           <TextField v-model="forms[p.id]!.allowedDomains" label="Allowed email domains" placeholder="example.com, example.no" help="Leave empty to allow any account the provider accepts." />
         </div>
-        <Switch v-model="forms[p.id]!.groupSync" label="Read which groups people are in" :help="p.id === 'microsoft' ? 'Each time somebody signs in with it, for the groups under Settings → Groups that follow one in Entra ID. The permission User.Read, which signing in needs anyway, is enough.' : 'Each time somebody signs in with it, for the groups under Settings → Groups that follow one of this service.'" />
-        <TextField v-if="p.id === 'oidc' && forms[p.id]!.groupSync" v-model="forms[p.id]!.groupsClaim" label="Claim with the groups" placeholder="groups" autocomplete="off" input-class="font-mono text-xs" help="Its name, or the path to it, like realm_access.roles. Some services only send it when you ask for an extra scope." />
+        <Switch v-model="forms[p.id]!.groupSync" label="Sync groups" :help="p.id === 'microsoft' ? 'Updates the members of groups linked to Entra ID under Settings → Groups each time somebody signs in. The User.Read permission that sign-in already uses is enough.' : 'Updates the members of groups linked to this provider under Settings → Groups each time somebody signs in.'" />
+        <TextField v-if="p.id === 'oidc' && forms[p.id]!.groupSync" v-model="forms[p.id]!.groupsClaim" label="Groups claim" placeholder="groups" autocomplete="off" input-class="font-mono text-xs" help="The name of the claim, or the path to it, like realm_access.roles. Some providers only send it when you request an extra scope." />
         <div class="flex justify-end">
           <Button type="submit" variant="primary">Save</Button>
         </div>

@@ -13,8 +13,8 @@ const found = computed(() => (data.value?.themes ?? []).filter((t) => matches(t.
 const ours = (t: ThemeOffer) => t.builtIn || t.trust === "official";
 const groups = computed(() =>
   [
-    { key: "shared-themes", title: "Shared by others", about: "Made for another company, with an invented one in its place. Yours is put in when you add the theme.", themes: found.value.filter((t) => !ours(t)) },
-    { key: "official-themes", title: `Made by ${appName}`, about: "Starting points for a theme of your own.", themes: found.value.filter(ours) },
+    { key: "shared-themes", title: "Shared by others", about: "Themes from other organisations. Your name and logo are added when you add the theme.", themes: found.value.filter((t) => !ours(t)) },
+    { key: "official-themes", title: `Made by ${appName}`, about: "Starting points for your own theme.", themes: found.value.filter(ours) },
   ].filter((g) => g.themes.length),
 );
 
@@ -53,7 +53,7 @@ async function add() {
   try {
     const t = await api<{ id: string; name: string; todo: string[] }>("/api/themes/market/install", { method: "POST", body: { sha256: offer.value!.sha256 }, quiet: true });
     offer.value = null;
-    toast.success(`${t.name} is ready to use`, { description: t.todo.length ? "It has your name on it. A few things are left to fill in." : "It has your organisation's name on it." });
+    toast.success(`${t.name} is ready to use`, { description: t.todo.length ? "Your organisation's name is added. Some details still need to be filled in." : "Your organisation's name is added." });
     emit("added");
     await navigateTo(`/settings/themes/${t.id}`);
   } catch (e) {
@@ -99,12 +99,12 @@ async function lookAgain() {
       </ul>
     </section>
     <EmptyState v-if="!groups.length" icon="search" title="No themes match" compact />
-    <p v-if="data && !data.on" class="text-xs text-muted">Themes from other organisations are on the same list as plugins, and that is turned off here. See Settings → Plugins → Sources.</p>
+    <p v-if="data && !data.on" class="text-xs text-muted">Themes from other organisations are turned off, because the plugin list is off. Turn it on under Settings → Plugins → Sources.</p>
 
     <Dialog v-model:open="open" :title="offer?.name" size="2xl" body-class="px-0 flex max-lg:flex-col lg:overflow-hidden!">
-      <div class="min-w-0 flex-1 border-line bg-sunken px-4 py-5 sm:px-8 lg:h-[76dvh] lg:overflow-y-auto lg:border-t" tabindex="0" aria-label="A sample report in this theme">
+      <div class="min-w-0 flex-1 border-line bg-sunken px-4 py-5 sm:px-8 lg:h-[76dvh] lg:overflow-y-auto lg:border-t" tabindex="0" aria-label="Sample report with this theme">
         <LazyThemePages v-if="look" :look="look" class="mx-auto max-w-[540px]" />
-        <LoadingText v-else-if="!problem">Fetching the theme…</LoadingText>
+        <LoadingText v-else-if="!problem">Loading the theme…</LoadingText>
       </div>
       <div class="flex shrink-0 flex-col gap-4 border-line px-5 pt-1 pb-5 text-sm max-lg:order-first lg:w-80 lg:overflow-y-auto lg:border-t lg:border-l lg:pt-5">
         <p class="leading-relaxed text-ink-2 [overflow-wrap:anywhere]">{{ offer?.description }}</p>
@@ -113,17 +113,17 @@ async function lookAgain() {
             <dt>Made by</dt><dd>{{ offer.publisher }}</dd>
             <dt>Trust</dt><dd><PluginTrust :trust="offer.trust" /></dd>
             <dt>Version</dt><dd>{{ offer.version }}<template v-if="offer.published">, {{ formatDate(offer.published, { day: "numeric", month: "short", year: "numeric" }) }}</template></dd>
-            <dt>Licence</dt><dd>{{ offer.license || "Not given" }}</dd>
+            <dt>Licence</dt><dd>{{ offer.license || "Not specified" }}</dd>
             <template v-if="look?.fonts.length"><dt>Fonts</dt><dd><p v-for="f in look.fonts" :key="f.family">{{ f.family }}, {{ f.license }}</p></dd></template>
             <template v-if="look?.includes.length"><dt>Components</dt><dd>{{ listed(look.includes) }}</dd></template>
             <template v-if="offer.url"><dt>Source</dt><dd><a :href="offer.url" target="_blank" rel="noopener noreferrer nofollow" class="text-accent hover:underline">{{ shortAddress(offer.url) }}</a></dd></template>
           </dl>
           <p v-if="offer.notes" class="rounded-md bg-sunken px-3 py-2 whitespace-pre-line text-ink-2 [overflow-wrap:anywhere]">{{ offer.notes }}</p>
-          <p class="text-xs leading-relaxed text-muted">A theme only decides how pages look. It can't run code, read your findings or contact anything.</p>
-          <p v-if="offer.installed.length" class="text-ink-2">You have this as <template v-for="(t, i) in offer.installed" :key="t.id"><template v-if="i">, </template><NuxtLink :to="`/settings/themes/${t.id}`" class="font-medium text-accent hover:underline">{{ t.name }}</NuxtLink></template>.</p>
+          <p class="text-xs leading-relaxed text-muted">Themes only change how reports look. They can't run code, read your findings or connect to other systems.</p>
+          <p v-if="offer.installed.length" class="text-ink-2">Already added as <template v-for="(t, i) in offer.installed" :key="t.id"><template v-if="i">, </template><NuxtLink :to="`/settings/themes/${t.id}`" class="font-medium text-accent hover:underline">{{ t.name }}</NuxtLink></template>.</p>
         </template>
         <ErrorText v-if="problem || offer?.refused">{{ problem || offer?.refused }}</ErrorText>
-        <Button v-if="offer?.builtIn" variant="primary" class="w-full" :disabled="!!offer.refused" @click="start">Start from this</Button>
+        <Button v-if="offer?.builtIn" variant="primary" class="w-full" :disabled="!!offer.refused" @click="start">Use as starting point</Button>
         <Button v-else-if="offer" variant="primary" class="w-full" :loading="busy" :disabled="!look || !!offer.refused" @click="add">{{ offer.installed.length ? "Add another copy" : "Add to your themes" }}</Button>
       </div>
     </Dialog>

@@ -31,19 +31,19 @@ const versionText = computed(() => {
   const u = update.value;
   if (!u?.possible || !u.enabled || !u.checkedAt) return "";
   if (u.newer) return `Version ${u.newer.version} is out${u.newer.published ? `, since ${formatDate(u.newer.published, { day: "numeric", month: "long", year: "numeric" })}` : ""}.${u.newer.security ? " It fixes security problems." : ""}${u.newer.trial ? " It isn't finished yet. Make a backup before you try it." : ""}`;
-  return u.error ? `${u.error} It is tried again later.` : `This is the newest one, checked ${timeAgo(u.checkedAt)}.`;
+  return u.error ? `${u.error} Flawtrail tries again later.` : `You have the latest version. Checked ${timeAgo(u.checkedAt)}.`;
 });
 const saveUpdates = (body: { updateCheck?: boolean; updateChannel?: UpdateChannel }) => void api("/api/settings", { method: "PATCH", body }).catch(() => {}).finally(() => refreshUpdate());
 const lookForUpdates = computed({ get: () => update.value?.enabled ?? false, set: (updateCheck) => saveUpdates({ updateCheck }) });
 const channel = computed({ get: () => update.value?.channel ?? "stable", set: (updateChannel) => saveUpdates({ updateChannel }) });
 const CHANNELS: { value: UpdateChannel; label: string; says: string }[] = [
-  { value: "stable", label: "Finished ones", says: "Versions for daily work." },
-  { value: "beta", label: "Betas too", says: "Also versions that are nearly finished. Something in them may still be wrong." },
-  { value: "alpha", label: "Alphas too", says: "Also early versions, to see what is coming. They can break, and they aren't for real findings." },
+  { value: "stable", label: "Stable", says: "Versions for everyday use." },
+  { value: "beta", label: "Stable and beta", says: "Betas are nearly finished, but can still have bugs." },
+  { value: "alpha", label: "Stable, beta and alpha", says: "Alphas are early previews. They can break, so don't use them for real findings." },
 ];
 const channelSays = computed(() => {
   const says = CHANNELS.find((c) => c.value === channel.value)!.says;
-  return channel.value === "stable" && update.value?.version.includes("-") ? `${says} You run a trial version, so you also hear of the next one of it.` : says;
+  return channel.value === "stable" && update.value?.version.includes("-") ? `${says} You run a pre-release, so you are also told about the next one.` : says;
 });
 
 const STATE: Record<ServiceState, { label: string; tone: Tone }> = {
@@ -91,19 +91,19 @@ const dayText = (d: Day) => `${formatDate(d.day, { day: "numeric", month: "short
           </p>
         </template>
         <Notice v-if="s.key === 'storage' && data?.moveFiles" class="mt-3">
-          Some files are still in the uploads folder instead of the bucket. They can be used all the same. To move them, run this on the server:
+          Some files are still in the uploads folder instead of the bucket. They still work. To move them, run this on the server:
           <code class="font-mono text-xs text-ink">{{ data.moveFiles }}</code>
         </Notice>
       </li>
     </ul>
 
-    <SettingsSection v-if="data" title="Background jobs" description="PDFs, webhooks, emails and backups the worker has yet to handle.">
+    <SettingsSection v-if="data" title="Background jobs" description="PDFs, webhooks, emails and backups that are waiting for the worker or running.">
       <dl class="grid grid-cols-3 gap-4 text-sm">
         <div><dt class="text-xs text-muted">Waiting</dt><dd class="text-lg font-semibold tabular-nums text-ink">{{ data.jobs.queued }}</dd></div>
         <div><dt class="text-xs text-muted">Running</dt><dd class="text-lg font-semibold tabular-nums text-ink">{{ data.jobs.running }}</dd></div>
         <div><dt class="text-xs text-muted">Failed in 24 hours</dt><dd class="text-lg font-semibold tabular-nums text-ink">{{ data.jobs.failedToday }}</dd></div>
       </dl>
-      <p v-if="data.jobs.waitingSince" class="text-xs text-muted">The oldest has waited since {{ timeAgo(data.jobs.waitingSince) }}.</p>
+      <p v-if="data.jobs.waitingSince" class="text-xs text-muted">The oldest job was queued {{ timeAgo(data.jobs.waitingSince) }}.</p>
     </SettingsSection>
 
     <SettingsSection title="Version">
@@ -111,9 +111,9 @@ const dayText = (d: Day) => `${formatDate(d.day, { day: "numeric", month: "short
         <p class="text-sm text-ink-2"><span class="font-semibold text-ink">{{ config.appName }} {{ config.version }}</span><template v-if="versionText"><br>{{ versionText }}</template></p>
         <Button v-if="update?.newer" as="a" :href="update.newer.url" target="_blank" rel="noopener noreferrer" variant="secondary" size="sm" icon="circle-arrow-up">See what's new</Button>
       </div>
-      <Switch v-if="update?.possible" v-model="lookForUpdates" label="Tell administrators when a new version is out" help="Asks GitHub at most twice a day, and only when an administrator opens Settings. Nothing about this installation is sent." />
+      <Switch v-if="update?.possible" v-model="lookForUpdates" label="Notify administrators about new versions" help="Asks GitHub at most twice a day, and only when an administrator opens Settings. Nothing about this installation is sent." />
       <fieldset v-if="update?.possible && update.enabled" class="flex flex-col items-start gap-1.5">
-        <legend class="sk-label mb-1.5">Which versions</legend>
+        <legend class="sk-label mb-1.5">Release channel</legend>
         <Segmented v-model="channel" :options="CHANNELS" />
         <p class="sk-help">{{ channelSays }}</p>
       </fieldset>

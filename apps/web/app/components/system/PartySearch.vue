@@ -64,6 +64,6 @@ function onKey(e: KeyboardEvent) {
         </button>
       </li>
     </ul>
-    <p v-else-if="query.trim().length >= 2 && !searching" class="mt-1 text-xs text-muted">Nobody else matches “{{ query.trim() }}”.</p>
+    <p v-else-if="query.trim().length >= 2 && !searching" class="mt-1 text-xs text-muted">No other matches for “{{ query.trim() }}”.</p>
   </div>
 </template>

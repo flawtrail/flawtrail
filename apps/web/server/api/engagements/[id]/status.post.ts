@@ -27,9 +27,9 @@ export default defineEventHandler(async (event) => {
   if (!MOVES[e.status]?.includes(status)) {
     throw createError({ statusCode: 409, statusMessage: `A ${ENGAGEMENT_STATUS_META[e.status as EngagementStatus]?.label.toLowerCase() ?? e.status} engagement can't move to ${ENGAGEMENT_STATUS_META[status].label.toLowerCase()}.` });
   }
-  if (status === "delivered" && !e.deliveredAt) throw createError({ statusCode: 409, statusMessage: "Deliver the report to mark the engagement delivered." });
+  if (status === "delivered" && !e.deliveredAt) throw createError({ statusCode: 409, statusMessage: "Deliver the report to mark the engagement as delivered." });
   const { count } = await prisma.engagement.updateMany({ where: { id, status: e.status, lock: "" }, data: { status, closedAt: status === "closed" ? new Date() : status === "delivered" ? null : e.closedAt } });
-  if (!count) throw createError({ statusCode: 409, statusMessage: "Somebody else moved it at the same moment. Look at it again." });
+  if (!count) throw createError({ statusCode: 409, statusMessage: "Somebody else just changed the status. Reload the page." });
   // Nobody goes on writing in one that is closed.
   await collabRooms.recheck();
   await recordActivity(event, { actor: user, action: "changed_engagement_status", entityType: "engagement", entityId: id, engagementId: id, metadata: { from: e.status, to: status } });

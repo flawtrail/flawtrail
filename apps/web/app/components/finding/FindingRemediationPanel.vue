@@ -35,7 +35,7 @@ async function remediation(body: Record<string, unknown>, done?: string) {
 function setStatus(s: string) {
   if (s !== status.value) void remediation({ status: s }, s === "in_progress" ? "Marked as in progress." : "Marked as open.");
 }
-const setFixer = (p: Party, on: boolean) => remediation({ fixers: { [on ? "add" : "remove"]: [{ kind: p.kind, id: p.id }] } }, on ? `Asked ${p.name} to fix it.` : `${p.name} no longer fixes it.`);
+const setFixer = (p: Party, on: boolean) => remediation({ fixers: { [on ? "add" : "remove"]: [{ kind: p.kind, id: p.id }] } }, on ? `Assigned to ${p.name}.` : `Unassigned ${p.name}.`);
 const ticket = ref(f.value.ticket);
 watch(() => f.value.ticket, (t) => (ticket.value = t));
 function saveTicket() {
@@ -124,10 +124,10 @@ const dialogValid = computed(() => {
   return true;
 });
 const TITLES = {
-  retest: { title: "Ask for a retest", description: "Say what you changed. A tester verifies the fix and closes the finding, or sends it back.", action: "Request retest" },
-  risk: { title: "Accept the risk", description: "The finding stays on record as accepted until the date you set. Then it opens again.", action: "Accept risk" },
-  result: { title: "Record a retest", description: "Did the fix hold? Add the proof if you have it.", action: "Save result" },
-  false_positive: { title: "Mark as a false positive", description: "The finding closes. Say why, so the owners and the next tester understand.", action: "Mark false positive" },
+  retest: { title: "Request a retest", description: "Describe what you changed. A tester then verifies the fix. If it works, the finding is resolved.", action: "Request retest" },
+  risk: { title: "Accept risk", description: "The finding is marked as accepted until the date you choose. Then it reopens.", action: "Accept risk" },
+  result: { title: "Record retest result", description: "Is the vulnerability fixed? Add evidence if you have it.", action: "Save result" },
+  false_positive: { title: "Mark as false positive", description: "This closes the finding. Explain why, for the owners and the next tester.", action: "Mark as false positive" },
 } as const;
 
 async function withdrawRisk() {
@@ -160,17 +160,17 @@ async function cancelRetest() {
         </dd>
       </div>
       <div class="sk-fact">
-        <dt>Deadline</dt>
+        <dt>Due date</dt>
         <dd class="flex flex-wrap items-center gap-x-2">
           <template v-if="f.dueAt">
             <span class="text-sm text-ink-2">{{ formatDate(f.dueAt, { day: "numeric", month: "short", year: "numeric" }) }}</span>
             <DueDate :due-at="f.dueAt" :status="status" />
           </template>
-          <span v-else class="text-sm text-faint">No deadline</span>
+          <span v-else class="text-sm text-faint">None</span>
         </dd>
       </div>
       <div class="sk-fact">
-        <dt>{{ f.fixers.length > 1 ? "Fixers" : "Fixer" }}</dt>
+        <dt>{{ f.fixers.length > 1 ? "Assignees" : "Assignee" }}</dt>
         <dd class="sk-fact-list">
           <FindingFixers :fixers="f.fixers" :editable="a.canRemediate" :customer="a.view === 'full' ? (f.engagement.customerId ?? OWN_CUSTOMER) : undefined" @add="setFixer($event, true)" @remove="setFixer($event, false)" />
         </dd>
@@ -206,11 +206,11 @@ async function cancelRetest() {
     </div>
 
     <div v-if="!finished" class="flex flex-col gap-2">
-      <Button v-if="a.canRetest" :variant="pending ? 'primary' : 'secondary'" icon="flask-conical" @click="openDialog('result')">Record a retest</Button>
-      <Button v-if="a.canRemediate && (status === 'open' || status === 'in_progress')" variant="primary" icon="repeat" @click="openDialog('retest')">Ask for a retest</Button>
-      <Button v-if="a.canRemediate && pending" variant="secondary" icon="x" @click="cancelRetest">Cancel the retest request</Button>
-      <Button v-if="a.canAcceptRisk && status !== 'risk_accepted'" variant="secondary" icon="shield-half" @click="openDialog('risk')">Accept the risk</Button>
-      <Button v-if="a.canRetest || a.canReview" variant="ghost" icon="circle-off" @click="openDialog('false_positive')">Mark as a false positive</Button>
+      <Button v-if="a.canRetest" :variant="pending ? 'primary' : 'secondary'" icon="flask-conical" @click="openDialog('result')">Record retest result</Button>
+      <Button v-if="a.canRemediate && (status === 'open' || status === 'in_progress')" variant="primary" icon="repeat" @click="openDialog('retest')">Request a retest</Button>
+      <Button v-if="a.canRemediate && pending" variant="secondary" icon="x" @click="cancelRetest">Cancel retest request</Button>
+      <Button v-if="a.canAcceptRisk && status !== 'risk_accepted'" variant="secondary" icon="shield-half" @click="openDialog('risk')">Accept risk</Button>
+      <Button v-if="a.canRetest || a.canReview" variant="ghost" icon="circle-off" @click="openDialog('false_positive')">Mark as false positive</Button>
     </div>
     <p v-else-if="f.resolvedAt" class="flex items-center gap-1.5 text-sm text-muted">
       <Icon :name="status === 'resolved' ? 'shield-check' : 'circle-off'" :size="14" />
@@ -239,18 +239,18 @@ async function cancelRetest() {
           autofocus
           :label="last === 'retest' ? 'What changed' : last === 'risk' ? 'Why the risk is acceptable' : last === 'result' ? (result === 'failed' ? 'What still fails' : 'Notes (optional)') : 'Why it isn\'t a vulnerability'"
           :placeholder="last === 'retest' ? 'For example: the refund endpoint now checks the merchant of the payment (release 4.12).' : last === 'risk' ? 'For example: the service is retired in March and only reachable from the office network until then.' : ''"
-          :help="last === 'risk' ? 'At least a sentence. The testers and the security team see it.' : undefined"
+          :help="last === 'risk' ? 'At least one sentence. Visible to the testers and the security team.' : undefined"
         />
         <template v-if="last === 'result'">
-          <FindingProofBox ref="box" v-model="proof" v-model:text="proofText" label="Proof (optional)" :disabled="busy" @error="proofError = $event" />
+          <FindingProofBox ref="box" v-model="proof" v-model:text="proofText" label="Evidence (optional)" :disabled="busy" @error="proofError = $event" />
           <p v-if="proofError" class="text-sm text-danger" role="alert">{{ proofError }}</p>
           <div v-if="proof.length || proofText.trim()" class="flex flex-col gap-2">
             <Checkbox v-if="proofText.trim() || proof.some((p) => p.kind === 'http' || p.kind === 'text')" v-model="shortenSecrets" label="Shorten passwords, tokens and cookies" />
-            <Checkbox v-model="internal" label="Internal: keep the proof away from the system owner" />
+            <Checkbox v-model="internal" label="Internal: hide the evidence from the system owner" />
           </div>
         </template>
         <DatePicker v-if="last === 'risk'" v-model="until" label="Accepted until" :min="minUntil" :max="maxUntil" required
-          :help="`At most ${plural(maxDays, 'day')} from today. The finding opens again after that.`" />
+          :help="`At most ${plural(maxDays, 'day')} from today. Then the finding reopens.`" />
       </form>
       <template #footer>
         <Button variant="ghost" @click="dialog = null">Cancel</Button>

@@ -16,7 +16,7 @@
     "stops": {
       "agent": {
         "title": "En agent finner noe",
-        "text": "Den tester ved siden av teamet og leverer det den fant, med bevis. Mer kan den ikke gjøre: Den kan ikke frigi et funn, eller lese et oppdrag den ikke er med på."
+        "text": "Den tester ved siden av teamet og sender inn det den fant, med bevis. Mer kan den ikke gjøre: Den kan ikke frigi et funn, eller lese et oppdrag den ikke er med på."
       },
       "pentester": {
         "title": "Aisha avgjør om det er ekte",
@@ -113,7 +113,7 @@
     "link": "Se alle pluginene",
     "all": "Alle sammen",
     "seen": {
-      "bounty": "Alle rapportene du har levert til HackerOne og Bugcrowd: hvem sin tur det er, om hullet fortsatt er der, og hva det ga.",
+      "bounty": "Alle rapportene du har sendt inn til HackerOne og Bugcrowd: hvilke som trenger noe fra deg, om sårbarheten fortsatt er der, og hva det ga.",
       "attack": "Sett teknikker på funnene, så er oversikten i rapporten.",
       "jira": "Ett trykk lager en sak, og statusen står ved siden av funnet. Når saken er ferdig, bes det om en ny test.",
       "scanners": "Et verktøy ingen har hørt om? Kan det lagre en CSV-fil, viser du pluginen en av dem én gang. Etterpå importeres filene som alle andre skann."
@@ -158,7 +158,7 @@
       },
       "signIn": {
         "title": "Din egen pålogging",
-        "text": "Entra ID, OpenID Connect eller passnøkler. Med passord kan du kreve et ekstra steg."
+        "text": "Entra ID, OpenID Connect eller passnøkler. For passord kan du kreve totrinnsinnlogging."
       },
       "own": {
         "title": "Alle ser sitt",
@@ -186,7 +186,7 @@
     },
     "ai": {
       "ask": "Må vi bruke AI?",
-      "answer": "Nei. Assistenten og agentene er av til dere setter dem opp. Assistenten bruker deres egen konto hos Anthropic, OpenAI eller Azure, viser hver endring før den lagres, og kan holdes unna enkelte oppdrag og graderinger dere velger."
+      "answer": "Nei. Assistenten og agentene er av til dere setter dem opp. Assistenten bruker deres egen konto hos Anthropic, OpenAI eller Azure, viser hver endring før den lagres, og kan slås av for enkelte oppdrag og for graderinger dere velger."
     },
     "customers": {
       "ask": "Vi tester for kunder. Kan de logge inn?",

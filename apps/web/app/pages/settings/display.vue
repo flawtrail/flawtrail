@@ -30,10 +30,10 @@ const contrast = choice("contrast");
 </script>
 
 <template>
-  <AppPage title="Display" description="How you see it, wherever you sign in. Nobody else is affected, and reports look the same whatever you choose.">
+  <AppPage title="Display" description="How Flawtrail looks for you, on every device. It doesn't affect other people or reports.">
 
-    <SettingsSection title="Text and spacing" :description="me?.demo ? 'In this demo it lasts until you load the page again.' : 'Saved as you choose.'">
-      <Field label="Text size" help="Everything around the text grows and shrinks with it.">
+    <SettingsSection title="Text and spacing" :description="me?.demo ? 'In this demo, changes last until you reload the page.' : 'Changes are saved automatically.'">
+      <Field label="Text size" help="Changes the size of the whole page, not only the text.">
         <Segmented
           v-model="textSize"
           aria-label="Text size"
@@ -41,18 +41,18 @@ const contrast = choice("contrast");
           :options="[{ label: 'Small', value: 'small' }, { label: 'Standard', value: 'standard' }, { label: 'Large', value: 'large' }, { label: 'Larger', value: 'larger' }]"
         />
       </Field>
-      <Field label="Spacing" help="Compact fits more rows on the screen. Touch screens keep room for a finger.">
+      <Field label="Spacing" help="Compact fits more rows on the screen.">
         <Segmented v-model="density" aria-label="Spacing" class="self-start" :options="[{ label: 'Comfortable', value: 'comfortable' }, { label: 'Compact', value: 'compact' }]" />
       </Field>
-      <Field label="Contrast" help="High makes quiet text and thin lines stand out more.">
+      <Field label="Contrast" help="High makes grey text and thin lines easier to see.">
         <Segmented v-model="contrast" aria-label="Contrast" class="self-start" :options="[{ label: 'Standard', value: 'standard' }, { label: 'High', value: 'high' }]" />
       </Field>
     </SettingsSection>
 
-    <SettingsSection title="Light or dark" description="For this device only, so a phone and a computer can differ.">
+    <SettingsSection title="Light or dark mode" description="Applies to this device only.">
       <Segmented
         :model-value="mode"
-        aria-label="Light or dark"
+        aria-label="Light or dark mode"
         class="self-start"
         :options="[{ label: 'Light', value: 'light', icon: 'sun' }, { label: 'Dark', value: 'dark', icon: 'moon' }, { label: 'Match device', value: 'system', icon: 'monitor' }]"
         @update:model-value="(m) => m && choose(m)"

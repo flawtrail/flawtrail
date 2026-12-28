@@ -28,7 +28,7 @@ function set(events: ActivityAction[], on: boolean) {
           <span class="font-medium text-ink">{{ g.label }}</span>
           <span :class="['ml-auto text-xs tabular-nums', chosen(g.events) ? 'text-accent' : 'text-muted']">{{ chosen(g.events) }} of {{ g.events.length }}</span>
         </button>
-        <Button size="xs" variant="ghost" class="w-12" :aria-label="`${chosen(g.events) === g.events.length ? 'Choose none of' : 'Choose all of'} ${g.label}`" @click="set(g.events, chosen(g.events) < g.events.length)">{{ chosen(g.events) === g.events.length ? "None" : "All" }}</Button>
+        <Button size="xs" variant="ghost" class="w-12" :aria-label="`${chosen(g.events) === g.events.length ? 'Clear all in' : 'Select all in'} ${g.label}`" @click="set(g.events, chosen(g.events) < g.events.length)">{{ chosen(g.events) === g.events.length ? "None" : "All" }}</Button>
       </div>
       <div v-if="open.has(g.key)" :id="`webhook-events-${g.key}`" class="grid gap-x-4 gap-y-2.5 px-3 pt-1 pb-3 sm:grid-cols-2">
         <Checkbox v-for="e in g.events" :key="e" :model-value="model.includes(e)" :label="eventName(e)" @update:model-value="(on: boolean) => set([e], on)" />

@@ -14,7 +14,7 @@ export default defineEventHandler(async (event) => {
   const { evidence, access } = await requirePicture(event);
   const { user } = access;
   const { assetId, replaces } = await readValid(event, body);
-  const changed = () => createError({ statusCode: 409, statusMessage: "Somebody else just changed this picture. Close this and open it again." });
+  const changed = () => createError({ statusCode: 409, statusMessage: "Somebody else just changed this picture. Close the editor and open it again." });
   if (evidence.assetId !== replaces) throw changed();
   await assertEvidence(user.id, [evidenceSchema.parse({ kind: "image", assetId })]);
   // The very same picture: there is nothing to replace, and nothing to delete.

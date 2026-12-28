@@ -75,7 +75,7 @@ test("a Ghostwriter report without its evidence asks for it", async ({ page, pla
     await dialog.getByRole("checkbox", { name: /SMB signing/ }).press("Space");
     const add = dialog.locator("input[data-missing]");
     await add.setInputFiles({ name: "other.png", mimeType: "image/png", buffer: png(4, 4) });
-    await expect(dialog.getByRole("alert")).toContainText("none is called other.png");
+    await expect(dialog.getByRole("alert")).toContainText("none of the findings use other.png");
     await add.setInputFiles({ name: "Cracked.png", mimeType: "image/png", buffer: png(300, 100) });
     await expect(dialog.getByText("One file isn't in there:")).toBeVisible();
     await expect(dialog.getByRole("alert")).toHaveCount(0);

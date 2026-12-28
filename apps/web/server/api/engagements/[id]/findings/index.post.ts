@@ -38,7 +38,7 @@ export default defineEventHandler(async (event) => {
   const t = b.templateId ? await prisma.findingTemplate.findFirst({ where: { id: b.templateId, archived: false } }) : null;
   if (b.templateId && !t) throw createError({ statusCode: 400, statusMessage: "That template doesn't exist." });
   const title = b.title ?? t?.title;
-  if (!title) throw createError({ statusCode: 400, statusMessage: "Give the finding a title." });
+  if (!title) throw createError({ statusCode: 400, statusMessage: "Enter a title." });
   const [system] = await requireSystems(a.user, [b.systemId], a.engagement.customerId);
   await assertEvidence(a.user.id, b.evidence);
   const earlier = b.earlierId ? await earlierText(a.user, id, b.earlierId) : null;
@@ -67,7 +67,7 @@ export default defineEventHandler(async (event) => {
       evidence: b.evidence,
     });
     if (b.draft?.checks.length) {
-      const body = ["The assistant asks you to check:", ...b.draft.checks.map((c) => `- ${c}`)].join("\n");
+      const body = ["Check these points from the assistant:", ...b.draft.checks.map((c) => `- ${c}`)].join("\n");
       await tx.commentThread.create({ data: { engagementId: id, findingId: created.id, visibility: "internal", createdById: a.user.id, comments: { create: { authorId: a.user.id, body } } } });
     }
     return created;

@@ -24,11 +24,11 @@ test("a customer from nothing to its own person signed in", async ({ page, brows
   const at = page.url().split("/").at(-1)!.split("?")[0]!;
 
   // A system and an engagement start out as theirs.
-  await page.getByRole("button", { name: "Add a system" }).click();
+  await page.getByRole("button", { name: "Add system" }).click();
   const system = page.getByRole("dialog");
   await system.getByLabel("Name", { exact: true }).fill(`Booking ${stamp}`);
   await system.getByLabel("Key", { exact: true }).fill(`B${stamp}`);
-  await expect(system.getByRole("combobox", { name: "Belongs to" })).toContainText(name);
+  await expect(system.getByRole("combobox", { name: "Customer" })).toContainText(name);
   await system.getByRole("button", { name: "Add system" }).click();
   await expect(page.getByRole("link", { name: new RegExp(`Booking ${stamp}`) })).toBeVisible();
   await page.goto(`/customers/${at}`);
@@ -36,7 +36,7 @@ test("a customer from nothing to its own person signed in", async ({ page, brows
   await page.getByRole("button", { name: "New engagement" }).click();
   const engagement = page.getByRole("dialog");
   await engagement.getByLabel("Title").fill(`Booking test ${stamp}`);
-  await expect(engagement.getByRole("combobox", { name: "For" })).toContainText(name);
+  await expect(engagement.getByRole("combobox", { name: "Customer" })).toContainText(name);
   await engagement.getByRole("combobox", { name: "Add a system" }).click();
   // Only what is theirs can be tested for them.
   await expect(page.getByRole("option")).toHaveCount(1);
@@ -122,7 +122,7 @@ test("a system moves to another customer once you have seen what goes along", as
   await page.getByRole("button", { name: "More actions" }).click();
   await page.getByRole("menuitem", { name: "Move to another customer…" }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByRole("combobox", { name: "To" }).click();
+  await dialog.getByRole("combobox", { name: "Customer" }).click();
   await page.getByRole("option", { name: `Vega Fisk ${stamp}` }).click();
   await dialog.getByRole("button", { name: "Continue" }).click();
   await expect(dialog.getByText(`Auction test ${stamp}`)).toBeVisible();

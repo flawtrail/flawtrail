@@ -64,7 +64,7 @@ async function show(id: string | null) {
     const next = items.value[index.value + 1];
     if (next) fetchDetail(next.id).catch(() => {});
   } catch (err) {
-    toast.error("Couldn't open that result", { description: errorMessage(err) });
+    toast.error("Couldn't open that finding", { description: errorMessage(err) });
   } finally {
     loadingDetail.value = false;
   }
@@ -103,8 +103,8 @@ async function accept() {
   } finally {
     const fref = (n: number) => `F-${String(n).padStart(2, "0")}`;
     const opened = `/engagements/${e.value.id}/findings/${ids[0]}`;
-    if (numbers.length === 1) toast.success(`Accepted as ${fref(numbers[0]!)}`, { description: "It's a draft now, ready to write up.", action: { label: "Open", onClick: () => navigateTo(opened) } });
-    else if (numbers.length) toast.success(`Accepted ${numbers.length} results`, { description: `${fref(numbers[0]!)} to ${fref(numbers[numbers.length - 1]!)} are drafts now.` });
+    if (numbers.length === 1) toast.success(`Accepted as ${fref(numbers[0]!)}`, { description: "It is now a draft.", action: { label: "Open", onClick: () => navigateTo(opened) } });
+    else if (numbers.length) toast.success(`Accepted ${numbers.length} findings`, { description: `${fref(numbers[0]!)} to ${fref(numbers[numbers.length - 1]!)} are drafts now.` });
     busy.value = false;
     mobilePreview.value = false;
     await after(ids);
@@ -131,7 +131,7 @@ async function dismiss() {
       done++;
     }
   } finally {
-    if (done) toast.success(done === 1 ? "Dismissed" : `Dismissed ${done} results`, { description: "Later imports won't propose them again." });
+    if (done) toast.success(done === 1 ? "Dismissed" : `Dismissed ${done} findings`, { description: "Later imports won't add them again." });
     busy.value = false;
     dismissOpen.value = false;
     mobilePreview.value = false;
@@ -157,7 +157,7 @@ async function merge(into: string) {
   try {
     await api(`/api/findings/${id}/merge`, { method: "POST", body: { into } });
     const target = candidates.value.find((c) => c.id === into) ?? (detail.value?.duplicateOf?.id === into ? detail.value.duplicateOf : null);
-    toast.success(`Merged into ${target?.ref ?? "the finding"}`, { description: "Its targets, evidence and references moved over." });
+    toast.success(`Merged into ${target?.ref ?? "the finding"}`, { description: "Its targets, evidence and references were added to that finding." });
     mergeOpen.value = false;
     mobilePreview.value = false;
     await after([id]);
@@ -217,9 +217,9 @@ onKeyStroke(true, (ev) => {
         <Checkbox v-if="items.length && e.access.canWrite" v-model="allChecked" aria-label="Select all" />
         <p class="min-w-0 text-sm text-muted max-sm:flex-1">
           <template v-if="items.length">
-            <span class="font-medium text-ink">{{ plural(items.length, "result") }}</span> from agents and scans. Accept what's real, merge repeats, dismiss the rest.
+            <span class="font-medium text-ink">{{ plural(items.length, "finding") }}</span> from agents and scans. Accept real findings, merge duplicates and dismiss the rest.
           </template>
-          <template v-else>Nothing waiting.</template>
+          <template v-else>Nothing to triage.</template>
         </p>
       </template>
       <Button v-if="e.access.canImport" size="sm" variant="secondary" icon="file-input" class="ml-auto" @click="importing = true">Import scan</Button>
@@ -258,7 +258,7 @@ onKeyStroke(true, (ev) => {
       </ul>
 
       <!-- The preview -->
-      <section class="sk-scroll hidden min-w-0 flex-1 overflow-y-auto bg-panel lg:block" aria-label="Selected result">
+      <section class="sk-scroll hidden min-w-0 flex-1 overflow-y-auto bg-panel lg:block" aria-label="Selected finding">
         <EngTriagePreview v-if="detail" :detail="detail" :engagement-id="e.id" :busy="busy" :ticked="!!checked.length" keys @accept="accept" @dismiss="askDismiss" @merge="askMerge" />
         <div v-else-if="loadingDetail" class="grid h-40 place-items-center"><Spinner /></div>
         <p class="hidden px-7 pb-6 text-xs text-faint lg:flex lg:items-center lg:gap-3">
@@ -273,7 +273,7 @@ onKeyStroke(true, (ev) => {
       v-else
       icon="inbox"
       title="Nothing to triage"
-      description="When an agent submits a finding or someone imports a scan, the results land here. A person accepts what's real, merges repeats into existing findings and dismisses the rest."
+      description="Findings from agents and scan imports are shown here first. Accept the real ones, merge duplicates and dismiss the rest."
       class="flex-1"
     >
       <Button v-if="e.access.canImport" variant="secondary" icon="file-input" @click="importing = true">Import scan</Button>
@@ -287,16 +287,16 @@ onKeyStroke(true, (ev) => {
       </div>
     </Sheet>
 
-    <Dialog v-model:open="dismissOpen" :title="dismissIds.length > 1 ? `Dismiss ${dismissIds.length} results` : 'Dismiss this result'" description="Dismissed results stay in the engagement, so the same issue isn't proposed again by a later import." size="sm">
-      <TextArea v-model="dismissNote" label="Why (optional)" placeholder="e.g. Accepted design, or a false positive: the header is set by the load balancer." :rows="3" autofocus @keydown.meta.enter="dismiss" @keydown.ctrl.enter="dismiss" />
+    <Dialog v-model:open="dismissOpen" :title="dismissIds.length > 1 ? `Dismiss ${dismissIds.length} findings` : 'Dismiss this finding'" description="Dismissed findings are kept in the engagement, so later imports don't add the same issue again." size="sm">
+      <TextArea v-model="dismissNote" label="Reason (optional)" placeholder="e.g. Accepted design, or a false positive: the header is set by the load balancer." :rows="3" autofocus @keydown.meta.enter="dismiss" @keydown.ctrl.enter="dismiss" />
       <template #footer>
         <Button variant="ghost" @click="dismissOpen = false">Cancel</Button>
         <Button variant="primary" :loading="busy" @click="dismiss">Dismiss</Button>
       </template>
     </Dialog>
 
-    <Dialog v-model:open="mergeOpen" title="Merge into another finding" description="Its targets, evidence and references move to the finding you choose, and this result is dismissed as a duplicate." size="md">
-      <EngFindingPicker :findings="candidates" placeholder="Search by title or ID" empty="No other finding to merge into." @pick="merge" />
+    <Dialog v-model:open="mergeOpen" title="Merge into another finding" description="Its targets, evidence and references are added to the finding you choose, and this one is dismissed as a duplicate." size="md">
+      <EngFindingPicker :findings="candidates" placeholder="Search by title or ID" empty="No other findings to merge into." @pick="merge" />
     </Dialog>
 
     <EngImportDialog v-model:open="importing" :engagement-id="e.id" :plugins="!e.pluginsExcluded" @imported="imported" />

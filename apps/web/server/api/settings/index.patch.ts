@@ -34,13 +34,13 @@ export default defineEventHandler(async (event) => {
   const user = await requirePermission(event, "settings.manage");
   const b = await readValid(event, body);
   if (b.passkeyLogin === false && !(await canSignInWithoutPasskey(user.id))) {
-    throw createError({ statusCode: 409, statusMessage: "A passkey is your only way to sign in. Set a password or link another sign-in first." });
+    throw createError({ statusCode: 409, statusMessage: "A passkey is your only way to sign in. Set a password or link another sign-in method first." });
   }
   // If codes never matched here, for example because the server's clock is
   // wrong, everyone would be stuck at setting one up. So whoever asks for it
   // has given a code themselves, or gets in without a password.
   if (b.twoFactorRequired && currentSignInMethod(event) === "password") {
-    throw createError({ statusCode: 409, statusMessage: "Set up your own second step first, under Your account. That shows codes work on this server." });
+    throw createError({ statusCode: 409, statusMessage: "Set up two-factor authentication on your own account first, to make sure it works on this server." });
   }
   await checkPictures(b);
   const before = await orgSettings();

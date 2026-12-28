@@ -51,7 +51,7 @@ export async function unlockAgain(u: Unlock, o: Options = {}): Promise<{ event: 
           try {
             await putAssetFile(f.path, content);
           } catch (e) {
-            if (e instanceof AssetError) throw new LockError("The storage for uploads didn't take a file.", true, { cause: e });
+            if (e instanceof AssetError) throw new LockError("The file storage didn't accept a file.", true, { cause: e });
             throw e;
           }
           await o.at?.("put file");
@@ -64,7 +64,7 @@ export async function unlockAgain(u: Unlock, o: Options = {}): Promise<{ event: 
         await db.query("SELECT pg_advisory_xact_lock(hashtext('flawtrail-migrate'))");
         await mustMatch(db, o.known?.names);
         const now = (await db.query<{ lock: string }>(`SELECT lock FROM "Engagement" WHERE id = $1 FOR UPDATE`, [u.engagementId])).rows[0];
-        if (now?.lock !== "unlocking") throw new LockError("This engagement isn't being unlocked any more.");
+        if (now?.lock !== "unlocking") throw new LockError("This engagement is no longer being unlocked.");
         const shape = await shapeOf(db);
         const scratch = new Scratch(db, o.known);
         const were = new Map<string, { columns: string[]; end: TableEnd | null }>();
@@ -91,7 +91,7 @@ export async function unlockAgain(u: Unlock, o: Options = {}): Promise<{ event: 
         for (const t of scratch.isOlder ? [] : inFile.filter((x) => x.fate === "file" && !put.touched.has(x.name))) {
           const w = were.get(t.name)!;
           const got = await digestOf(copyOut(db, quoted(t.name), w.columns, shape.keys.get(t.name)!, `(${rowsOf(t.rows, u.engagementId)})`));
-          if (got.rows !== w.end?.rows || got.sha256 !== w.end.sha256) throw new LockError("What came back isn't what was in the file. It stays locked away.");
+          if (got.rows !== w.end?.rows || got.sha256 !== w.end.sha256) throw new LockError("The unlocked data couldn't be verified, so the engagement stays locked.");
         }
         await scratch.drop();
 

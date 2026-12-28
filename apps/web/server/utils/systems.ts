@@ -56,7 +56,7 @@ export async function requireSystems(user: SessionUser, ids: (string | null | un
   if (found.length === wanted.length) return found;
   const missing = wanted.filter((id) => !found.some((s) => s.id === id));
   const elsewhere = await prisma.system.findFirst({ where: { AND: [{ id: { in: missing } }, systemScope(user)] }, select: { name: true } });
-  throw createError({ statusCode: 400, statusMessage: elsewhere ? `${elsewhere.name} belongs to somebody else than the engagement. Choose a system of the same customer.` : found.length ? "One of the systems doesn't exist." : "That system doesn't exist." });
+  throw createError({ statusCode: 400, statusMessage: elsewhere ? `${elsewhere.name} doesn't belong to the same customer as the engagement. Choose another system.` : found.length ? "One of the systems doesn't exist." : "That system doesn't exist." });
 }
 
 export interface SystemRisk {
@@ -88,7 +88,7 @@ export async function systemRisk(user: SessionUser, systemIds: string[]): Promis
 
 /** Owners are active people and groups, who may know of the system's customer (null: the organisation itself). */
 export const requireOwners = (user: SessionUser, owners: PartyRef[], customerId: string | null) =>
-  requireParties(user, owners, customerId, customerId ? "Owners are active people and groups of this customer, or of yours who work for it." : "Owners are active people and groups of your own organisation.");
+  requireParties(user, owners, customerId, customerId ? "Owners must be active people or groups at this customer, or in your organisation with access to it." : "Owners must be active people or groups in your organisation.");
 
 /** Whether this person decides who works on a system: whoever manages systems, its owners, and the contacts at the customer it belongs to. Only the first also decides who owns it. */
 export const mayAddTechnical = async (user: SessionUser, systemId: string): Promise<boolean> =>

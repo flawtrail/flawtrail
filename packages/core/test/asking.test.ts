@@ -4,14 +4,14 @@ import {
   readAskQuestions, takeAnswers, type AskQuestion,
 } from "../src";
 
-const q = (over: Partial<AskQuestion> = {}): AskQuestion => ({ id: "data", question: "Does it hold personal data?", type: "choice", options: ["No", "Yes"], required: true, for: "everyone", ...over });
+const q = (over: Partial<AskQuestion> = {}): AskQuestion => ({ id: "data", question: "Does it contain personal data?", type: "choice", options: ["No", "Yes"], required: true, for: "everyone", ...over });
 const cost = q({ id: "cost", question: "Cost centre", type: "short", options: [], required: false });
 const said = (of: AskQuestion, answer: string) => ({ id: of.id, question: of.question, answer });
 
 describe("what somebody asks for, in words", () => {
   it("says the kind and the place in one sentence, and only what is known", () => {
     expect(askedKindText("web_app", "test")).toBe("Web app, in the test environment");
-    expect(askedKindText("unsure", "both")).toBe("Not sure which kind, in the test environment and in production");
+    expect(askedKindText("unsure", "both")).toBe("Not sure which type, in the test environment and in production");
     expect(askedKindText("api", "")).toBe("API");
     expect(askedKindText("", "production")).toBe("In production");
     expect(askedKindText("toString", "constructor")).toBe("");
@@ -48,7 +48,7 @@ describe("the organisation's own questions", () => {
     expect(askQuestionsFor(all, false).map((x) => x.id)).toEqual(["data", "budget"]);
   });
   it("describes a question in the settings", () => {
-    expect(askQuestionText(q())).toBe("A choice of 2. Has to be answered.");
+    expect(askQuestionText(q())).toBe("Multiple choice, 2 options. Required.");
     expect(askQuestionText(q({ type: "long", required: false, for: "customers" }))).toBe("Long text. Only for customers.");
   });
 });

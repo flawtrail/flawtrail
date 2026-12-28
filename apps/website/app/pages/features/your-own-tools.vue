@@ -18,7 +18,7 @@ const PROMISES = [
 
 usePage({
   title: "A command line tool, a Burp Suite extension, and libraries for Python and Go",
-  description: "Run your tools as always and have them in the activity log. Hand in findings and scans from the terminal, Burp Suite, a pipeline, Python or Go. Open source, for Windows, macOS and Linux.",
+  description: "Run your tools as always and have them in the activity log. Submit findings and scans from the terminal, Burp Suite, a pipeline, Python or Go. Open source, for Windows, macOS and Linux.",
   name: "Your own tools", under: { name: "Features", path: "/features" }, picture: "log",
 });
 </script>

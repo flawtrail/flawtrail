@@ -20,7 +20,7 @@ const emit = defineEmits<{ include: [] }>();
           <span v-if="!path.inReport" class="inline-flex items-center gap-1"><Icon name="eye-off" :size="13" />Not in the report</span>
         </p>
       </div>
-      <Button v-if="canEdit && !path.inReport" variant="secondary" size="sm" icon="file-check-2" :loading="busy" @click="emit('include')">Put in the report</Button>
+      <Button v-if="canEdit && !path.inReport" variant="secondary" size="sm" icon="file-check-2" :loading="busy" @click="emit('include')">Include in report</Button>
       <Menu v-if="menu.length" :items="menu" placement="bottom-end">
         <Button variant="ghost" size="sm" icon="ellipsis" square :aria-label="`Actions for ${path.title}`" />
       </Menu>
@@ -43,7 +43,7 @@ const emit = defineEmits<{ include: [] }>();
     </ol>
     <div class="flex gap-3">
       <span class="grid size-6 shrink-0 place-items-center" aria-hidden="true"><span class="size-3 rounded-full ring-3 ring-bg" :class="SEV_BG[path.severity]" /></span>
-      <p class="min-w-0 pt-0.5 text-sm font-semibold text-ink [overflow-wrap:anywhere]"><span class="sr-only">Led to: </span>{{ path.outcome || "What it led to isn't written yet" }}</p>
+      <p class="min-w-0 pt-0.5 text-sm font-semibold text-ink [overflow-wrap:anywhere]"><span class="sr-only">Result: </span>{{ path.outcome || "No result written yet" }}</p>
     </div>
   </article>
 </template>

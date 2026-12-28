@@ -5,7 +5,7 @@ import { Button, EmptyState, Icon, Notice, StatusMark, Switch, toast } from "@fl
 // Deleting parts of old engagements after a time, and what is coming up. Off unless an
 // administrator turns it on, and nothing goes that wasn't announced for 30 days.
 
-useHead({ title: "Old engagements" });
+useHead({ title: "Data retention" });
 definePageMeta({ middleware: [() => (useMe().can("settings.manage") ? undefined : navigateTo("/settings"))] });
 
 interface Row {
@@ -43,7 +43,7 @@ async function save() {
     await api("/api/settings", { method: "PATCH", body: form.on ? { cleanUpMonths: Math.round(form.months), cleanUpWhat: form.what } : { cleanUpMonths: 0 } });
     await refresh();
     Object.assign(form, fromSaved());
-    toast.success("Settings saved", { description: form.on ? "Nothing is deleted before it has been announced for 30 days." : "What was announced isn't deleted." });
+    toast.success("Settings saved", { description: form.on ? "Nothing is deleted until 30 days after the first notice." : "Nothing will be deleted, including what was already scheduled." });
   } catch {
     // api() said why.
   } finally {
@@ -58,21 +58,21 @@ const keepOpen = computed({ get: () => !!keeping.value, set: (v) => !v && (keepi
 </script>
 
 <template>
-  <AppPage title="Old engagements" description="Engagements from years ago still hold ways into your systems. Lock them away with a passphrase, and have what nobody needs deleted after a time.">
+  <AppPage title="Data retention" description="Old engagements still describe how to get into your systems. Lock them with a passphrase, or delete their data automatically after a set time.">
 
     <template v-if="data">
-      <SettingsSection title="Lock away" description="One at a time, by somebody who keeps the passphrase.">
-        <p class="text-sm leading-relaxed text-ink-2">Open an engagement whose report is delivered, and choose “Lock away” under its three dots. Everything secret in it becomes one encrypted file, and only the passphrase opens it again. Whoever leads it can do that, and whoever manages all engagements, if their role allows it.</p>
-        <p class="text-sm text-ink-2">{{ data.locked ? `${plural(data.locked, "engagement")} ${data.locked === 1 ? "is" : "are"} locked away now.` : "None is locked away yet." }}</p>
+      <SettingsSection title="Lock engagements" description="Done by hand, one engagement at a time.">
+        <p class="text-sm leading-relaxed text-ink-2">Open an engagement whose report is delivered and choose “Lock” in its ⋯ menu. Its findings, evidence and report are encrypted, and can only be opened with the passphrase you get. The engagement lead and people who manage all engagements can do this, if their role allows it.</p>
+        <p class="text-sm text-ink-2">{{ data.locked ? `${plural(data.locked, "engagement")} ${data.locked === 1 ? "is" : "are"} locked.` : "No engagements are locked." }}</p>
       </SettingsSection>
 
-      <SettingsSection title="Delete after a time" description="Off unless you turn it on. The lead and the administrators hear of it 30 days before, and 7 days before once more. A customer can have its own time, on its page.">
+      <SettingsSection title="Automatic deletion" description="The engagement lead and administrators are notified 30 days and 7 days before anything is deleted. You can set a different time for a customer on the customer's page.">
         <Notice v-if="me?.demo">This is off in the demo.</Notice>
         <form v-else class="flex flex-col gap-5" @submit.prevent="save">
-          <Switch v-model="form.on" label="Delete parts of old engagements automatically" />
+          <Switch v-model="form.on" label="Delete data from old engagements automatically" />
           <CleanUpFields v-if="form.on" v-model:months="form.months" v-model:what="form.what" />
           <Notice v-if="form.on && form.what.some((w) => w !== 'remind')" tone="danger">
-            What is deleted can't be brought back, except from a backup that still has it. The first is deleted 30 days after you save this at the earliest.
+            Deleted data can only be recovered from a backup that still has it. The first deletion is at the earliest 30 days after you save this.
           </Notice>
           <div class="flex flex-wrap items-center gap-3">
             <Button type="submit" variant="primary" size="sm" :loading="saving" :disabled="!dirty || !!wrong">Save</Button>
@@ -81,7 +81,7 @@ const keepOpen = computed({ get: () => !!keeping.value, set: (v) => !v && (keepi
           </div>
         </form>
         <div v-if="data.customers.length" class="border-t border-line pt-4">
-          <h3 class="mb-2 text-xs font-medium text-ink-2">Customers with their own time</h3>
+          <h3 class="mb-2 text-xs font-medium text-ink-2">Customers with a different time</h3>
           <ul class="flex flex-col gap-1.5 text-sm">
             <li v-for="c in data.customers" :key="c.id" class="flex flex-wrap items-baseline gap-x-2">
               <NuxtLink :to="`/settings/customers/${c.id}`" class="font-medium text-ink hover:underline">{{ c.name }}</NuxtLink>
@@ -91,7 +91,7 @@ const keepOpen = computed({ get: () => !!keeping.value, set: (v) => !v && (keepi
         </div>
       </SettingsSection>
 
-      <SettingsSection stacked title="Coming up" description="What is deleted next, and what is kept longer.">
+      <SettingsSection stacked title="Upcoming" description="What will be deleted next, and what is kept longer.">
         <ul v-if="data.comingUp.length" class="divide-y divide-line">
           <li v-for="r in data.comingUp" :id="r.engagement.id" :key="r.engagement.id" class="flex scroll-mt-6 flex-wrap items-start gap-x-6 gap-y-2 py-3.5 first:pt-0 last:pb-0">
             <div class="min-w-56 flex-1">
@@ -106,16 +106,16 @@ const keepOpen = computed({ get: () => !!keeping.value, set: (v) => !v && (keepi
             <div class="w-60 text-sm">
               <p class="text-ink">{{ cleanUpWords(r.what) }}</p>
               <p class="mt-1 text-xs text-muted">{{ deletes(r) ? (r.announced ? "On" : "From") : "From" }} {{ day(r.dueAt) }}</p>
-              <p v-if="r.waits" class="mt-1 text-xs text-warning">It waits: {{ r.waits }}</p>
+              <p v-if="r.waits" class="mt-1 text-xs text-warning">On hold: {{ r.waits }}</p>
             </div>
             <div class="flex items-center justify-between gap-3 max-sm:w-full sm:w-52">
-              <StatusMark :tone="r.announced ? 'warning' : 'neutral'" :label="r.announced ? 'Announced' : 'Not yet'" size="xs" />
+              <StatusMark :tone="r.announced ? 'warning' : 'neutral'" :label="r.announced ? 'Notice sent' : 'Notice not sent yet'" size="xs" />
               <Button v-if="!me?.demo" size="xs" variant="secondary" @click="keeping = r.engagement">Keep longer</Button>
             </div>
           </li>
         </ul>
-        <EmptyState v-else compact icon="calendar-clock" title="Nothing is deleted" :description="data.cleanUpMonths ? 'No delivered engagement has reached its time.' : 'Turn it on above, or give a customer its own time.'" />
-        <p v-if="data.total > data.comingUp.length" class="text-xs text-muted">These are the first {{ data.comingUp.length }} of {{ data.total }}.</p>
+        <EmptyState v-else compact icon="calendar-clock" title="No upcoming deletions" :description="data.cleanUpMonths ? 'No delivered engagement is old enough yet.' : 'Turn on automatic deletion above, or set a time for a customer.'" />
+        <p v-if="data.total > data.comingUp.length" class="text-xs text-muted">Showing the first {{ data.comingUp.length }} of {{ data.total }}.</p>
       </SettingsSection>
     </template>
 

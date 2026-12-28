@@ -44,7 +44,7 @@ async function opens(file: Buffer, password?: string): Promise<string> {
 }
 const shown = (page: Page) => page.locator("p.select-all").first();
 async function download(page: Page) {
-  const button = page.getByRole("button", { name: isMobile(page) ? "More report actions" : "Download the report as it stands" });
+  const button = page.getByRole("button", { name: isMobile(page) ? "More report actions" : "Download the current report" });
   await button.click();
   const [file] = await Promise.all([page.waitForEvent("download", { timeout: 90_000 }), page.getByRole("menuitem", { name: isMobile(page) ? "Download PDF" : "PDF" }).click()]);
   return readFile(await file.path());
@@ -54,7 +54,7 @@ test("the setting says what it does, and which roles get Word files without a pa
   await mode("choose");
   await page.goto("/settings");
   const section = page.locator("section", { has: page.getByRole("heading", { name: "PDF passwords" }) });
-  await expect(section.getByText("Whoever leads an engagement turns it on in its settings.")).toBeVisible();
+  await expect(section.getByText("The engagement lead turns it on in the engagement's settings.")).toBeVisible();
   await expect(section.getByText(/Word files have no password\. These roles can download reports as Word: /)).toBeVisible();
   await section.getByText("Never", { exact: true }).click();
   await expect(section.getByText("PDFs open without a password.")).toBeVisible();
@@ -71,21 +71,21 @@ test("whoever leads an engagement turns it on, and its PDF asks for the password
   await mode("choose");
   await page.goto(`/engagements/${id}/settings`);
   const section = page.locator("section", { has: page.getByRole("heading", { name: "PDF password" }) });
-  await section.getByText("The PDFs have a password").click();
-  await expect(page.getByText("PDFs have a password now")).toBeVisible();
-  await section.getByRole("button", { name: "Show the password" }).click();
+  await section.getByText("Protect PDFs with a password").click();
+  await expect(page.getByText("PDF password turned on")).toBeVisible();
+  await section.getByRole("button", { name: "Show password" }).click();
   const made = (await shown(page).innerText()).trim();
   expect(made).toMatch(/^[a-z2-9]{4}(-[a-z2-9]{4}){3}$/);
 
-  await section.getByRole("button", { name: "Write your own" }).click();
-  const own = section.getByLabel("Your own password");
+  await section.getByRole("button", { name: "Set your own" }).click();
+  const own = section.getByLabel("Custom password");
   await own.fill("customer portal!");
-  await expect(section.getByText(/^This is close to a common password/)).toBeVisible();
+  await expect(section.getByText(/^This is too close to a common password/)).toBeVisible();
   await expect(section.getByRole("button", { name: "Use this password" })).toBeDisabled();
   await own.fill("lantern-gravel-otter");
   await section.getByRole("button", { name: "Use this password" }).click();
   await expect(page.getByText("Password changed")).toBeVisible();
-  await section.getByRole("button", { name: "Show the password" }).click();
+  await section.getByRole("button", { name: "Show password" }).click();
   await expect(shown(page)).toHaveText("lantern-gravel-otter");
 
   await page.goto(`/engagements/${id}/report`);
@@ -99,8 +99,8 @@ test("whoever leads an engagement turns it on, and its PDF asks for the password
 test("where the organisation always wants one, nobody can turn it off", async ({ page }) => {
   await mode("always");
   await page.goto(`/engagements/${id}/settings`);
-  await expect(page.getByText("Your organisation puts a password on every PDF.")).toBeVisible();
-  await expect(page.getByText("The PDFs have a password")).toHaveCount(0);
+  await expect(page.getByText("Your organisation requires a password on every PDF.")).toBeVisible();
+  await expect(page.getByText("Protect PDFs with a password")).toHaveCount(0);
   expect((await admin.put(`/api/engagements/${id}/pdf-password`, { data: { on: false } })).status()).toBe(409);
 });
 
@@ -109,7 +109,7 @@ test.describe("as a system owner", () => {
   test("the password stands next to the delivered report", async ({ page }) => {
     await mode("always");
     await page.goto(`/engagements/${id}/report`);
-    await page.getByRole("button", { name: "Show the password" }).first().click();
+    await page.getByRole("button", { name: "Show password" }).first().click();
     const password = (await shown(page).innerText()).trim();
     const [file] = await Promise.all([page.waitForEvent("download", { timeout: 90_000 }), page.getByRole("button", { name: "Download PDF" }).first().click()]);
     const data = await readFile(await file.path());

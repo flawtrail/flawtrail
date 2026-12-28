@@ -103,7 +103,7 @@ async function readLimited(res: Response): Promise<string> {
 
 export async function checkSpelling(text: string, language: string): Promise<SpellingIssue[]> {
   const code = checkedAs(language);
-  if (!endpoint || !code) throw createError({ statusCode: 409, statusMessage: "Spelling checks aren't set up for this language." });
+  if (!endpoint || !code) throw createError({ statusCode: 409, statusMessage: "Spell checking isn't available for this language." });
   try {
     const res = await fetch(endpoint, {
       method: "POST",
@@ -116,6 +116,6 @@ export async function checkSpelling(text: string, language: string): Promise<Spe
   } catch (e) {
     // The kind of failure only: messages can quote the text that was checked.
     console.warn("[spelling] check failed:", e instanceof Error ? e.name : "unknown error");
-    throw createError({ statusCode: 502, statusMessage: "The spelling checker didn't answer." });
+    throw createError({ statusCode: 502, statusMessage: "The spell checker didn't respond." });
   }
 }

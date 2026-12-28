@@ -19,7 +19,7 @@ export function useSpelling() {
   function ignore(key: string) {
     const before = saved.value.ignored;
     saved.value = { ...saved.value, ignored: [...before, key].slice(-MAX_IGNORED) };
-    toast.info("Ignored in this browser from now on.", {
+    toast.info("This word is now ignored in this browser.", {
       action: { label: "Undo", onClick: () => (saved.value = { ...saved.value, ignored: saved.value.ignored.filter((k) => k !== key) }) },
     });
   }
@@ -35,7 +35,7 @@ export function useSpelling() {
   /** For the menu of a page with editors. Empty when the server has no checker. */
   function menuEntries(language: string): MenuEntry[] {
     if (!languages.value.length) return [];
-    if (!languages.value.includes(language)) return [{ label: "Check spelling", icon: "spell-check", description: "Left to your browser", disabled: true }];
+    if (!languages.value.includes(language)) return [{ label: "Check spelling", icon: "spell-check", description: "Uses your browser's spell checker", disabled: true }];
     return [{ label: "Check spelling", icon: "spell-check", checked: on.value, onSelect: () => (saved.value = { ...saved.value, on: !on.value }) }];
   }
 

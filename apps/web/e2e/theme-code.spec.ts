@@ -87,7 +87,7 @@ test("code edits show at once, and mistakes can't be published", async ({ page }
 
   await rewrite(editor, "<p>{{ s.nothing }}</p>");
   await expect(page.getByRole("list", { name: "Problems" })).toContainText("s.nothing isn't declared in settings.json");
-  await expect(page.getByText("Showing the last version of the code that worked.")).toBeVisible();
+  await expect(page.getByText("The code has errors. Showing the last version that worked.")).toBeVisible();
   await expect(pages(page).nth(1).locator(".sk-page-footer")).toContainText(/Sheet 1 of/);
   await expect(page.getByRole("button", { name: "Publish", exact: true })).toBeDisabled();
   // The server refuses it too, once the draft is saved.
@@ -206,7 +206,7 @@ test("the standard layout as code gives the same pages", async ({ page }, info) 
     );
   const builtin = await read();
   await page.getByRole("button", { name: "More" }).click();
-  await page.getByRole("menuitem", { name: "Write as code" }).click();
+  await page.getByRole("menuitem", { name: "Edit as code" }).click();
   await expect(page.getByRole("textbox", { name: "document.vue" })).toBeVisible();
   // Same width again, so both are measured at one scale.
   await mode(page, "Settings");

@@ -4,7 +4,7 @@
   "name": "Who makes it",
   "heading": "Made by somebody who breaks in for a living",
   "lead": {
-    "first": "Behind {{site}} is Daniel Christensen, an ethical hacker from Trondheim who lives in Oslo. Companies ask Daniel to break into their websites, APIs and networks, and to write down how it was done, so that the holes are closed before somebody else finds them.",
+    "first": "Behind {{site}} is Daniel Christensen, an ethical hacker from Trondheim who lives in Oslo. Companies ask Daniel to break into their websites, APIs and networks, and to write down how it was done, so that the vulnerabilities are fixed before somebody else finds them.",
     "second": "The writing down, and what happens after it, is what this is for."
   },
   "job": "Ethical hacker",
@@ -36,7 +36,7 @@
     "address": "Address",
     "country": "Country",
     "mail": "Mail",
-    "holes": "Security holes",
+    "holes": "Security vulnerabilities",
     "how": "How to tell us",
     "agreements": "Agreements for <link>hosting and help</link> are with this company."
   },
@@ -54,7 +54,7 @@
   },
   "end": {
     "title": "Try to break it",
-    "text": "{{site}} holds lists of open vulnerabilities, so it should stand up to people who look for them. The code is open. If you find a hole, tell us before you tell others.",
+    "text": "{{site}} holds lists of open vulnerabilities, so it should stand up to people who look for them. The code is open. If you find a vulnerability, tell us before you tell others.",
     "report": "Report a vulnerability",
     "how": "How it is protected"
   }

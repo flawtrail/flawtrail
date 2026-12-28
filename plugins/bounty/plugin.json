@@ -4,7 +4,7 @@
   "version": "1.5.0",
   "api": 1,
   "minFlawtrail": "0.1.0-beta.13",
-  "description": "Your reports to HackerOne and Bugcrowd in one place: where each stands, whose turn it is, and what it paid.",
+  "description": "Your reports to HackerOne and Bugcrowd in one place: their status, what you have to do, and what they paid.",
   "publisher": "Flawtrail",
   "license": "MIT",
   "source": "https://github.com/flawtrail/flawtrail/tree/main/plugins/bounty",
@@ -14,22 +14,22 @@
   "hosts": ["api.hackerone.com", "hacker-api.bugcrowd.com"],
   "settings": [
     { "key": "hackeroneUser", "label": "HackerOne username", "type": "text", "placeholder": "aisha", "help": "Yours, as a hacker. Leave both empty if you don't use HackerOne." },
-    { "key": "hackeroneToken", "label": "HackerOne API token", "type": "secret", "hosts": ["api.hackerone.com"], "help": "Make one on HackerOne under User settings, API token." },
-    { "key": "bugcrowdToken", "label": "Bugcrowd API token", "type": "secret", "hosts": ["hacker-api.bugcrowd.com"], "help": "Make one on Bugcrowd under Settings, API credentials. Both parts, with the colon between them." },
-    { "key": "checkAfter", "label": "Days between checks", "type": "number", "default": 14, "min": 1, "max": 365, "help": "An open report that nobody has tried again for this long shows up under Your turn." },
-    { "key": "comments", "label": "Bring what they write into the discussion", "type": "boolean", "default": true, "help": "As internal comments on the finding. Bugcrowd only tells that somebody wrote, and not what." }
+    { "key": "hackeroneToken", "label": "HackerOne API token", "type": "secret", "hosts": ["api.hackerone.com"], "help": "Create one on HackerOne under User settings, API token." },
+    { "key": "bugcrowdToken", "label": "Bugcrowd API token", "type": "secret", "hosts": ["hacker-api.bugcrowd.com"], "help": "Create one on Bugcrowd under Settings, API credentials. Both parts, with the colon between them." },
+    { "key": "checkAfter", "label": "Days between checks", "type": "number", "default": 14, "min": 1, "max": 365, "help": "An open report that nobody has tried again for this long shows up under To do." },
+    { "key": "comments", "label": "Import their messages into the discussion", "type": "boolean", "default": true, "help": "As internal comments on the finding. Bugcrowd only says that somebody wrote, not what." }
   ],
   "events": ["created_engagement"],
-  "schedules": [{ "id": "fetch", "label": "Fetch where reports stand", "every": "15m" }],
+  "schedules": [{ "id": "fetch", "label": "Fetch the status of reports", "every": "15m" }],
   "actions": [
     { "id": "fetch", "label": "Fetch bug bounty reports", "icon": "refresh-cw", "places": ["palette"], "who": "edit" },
     { "id": "connect", "label": "Bug bounty programme", "icon": "target", "places": ["engagement"], "who": "edit" },
     { "id": "settings", "label": "Programme settings", "icon": "settings", "who": "edit" },
-    { "id": "bring", "label": "Bring them in", "icon": "download", "who": "edit" },
-    { "id": "handIn", "label": "Hand it in", "icon": "send", "who": "edit" },
-    { "id": "answer", "label": "Write to them", "icon": "message-square", "who": "edit" },
+    { "id": "bring", "label": "Import reports", "icon": "download", "who": "edit" },
+    { "id": "handIn", "label": "Submit report", "icon": "send", "who": "edit" },
+    { "id": "answer", "label": "Write to the programme", "icon": "message-square", "who": "edit" },
     { "id": "check", "label": "Record a check", "icon": "circle-check", "who": "edit" },
-    { "id": "record", "label": "It is handed in already", "icon": "link", "who": "edit" },
+    { "id": "record", "label": "Already submitted", "icon": "link", "who": "edit" },
     { "id": "paste", "label": "Paste what they wrote", "icon": "clipboard-paste", "who": "edit" },
     { "id": "update", "label": "Update", "icon": "pencil-line", "who": "edit" },
     { "id": "rules", "label": "Rules for testing", "icon": "list-checks", "who": "edit" }
@@ -38,24 +38,24 @@
     { "id": "report", "title": "Bug bounty", "icon": "target", "place": "finding", "audience": "team" },
     { "id": "programme", "title": "Bug bounty", "icon": "target", "place": "engagement", "audience": "team" }
   ],
-  "widgets": [{ "id": "turn", "title": "Your turn in bug bounty", "about": "Questions to answer, reports to hand in and flaws to check again.", "icon": "target", "column": "main" }],
-  "views": [{ "id": "reports", "title": "Bug bounty", "icon": "target", "place": "sidebar", "about": "What you handed in to which programme, where it stands, and whose turn it is.", "count": "count" }],
+  "widgets": [{ "id": "turn", "title": "Bug bounty to do", "about": "Questions to answer, reports to submit and vulnerabilities to check again.", "icon": "target", "column": "main" }],
+  "views": [{ "id": "reports", "title": "Bug bounty", "icon": "target", "place": "sidebar", "about": "Your reports to each programme, their status, and what you have to do.", "count": "count" }],
   "calls": ["overview", "count", "fetchNow", "settle", "setUp", "bring", "setWays"],
   "tools": [
     {
       "id": "next",
-      "title": "See what waits, and for whom",
-      "description": "What has to be done about the bug bounty reports now, the most pressing first: questions from programmes, fixes that don't hold, flaws to check again, findings that are ready to hand in, findings that wait in triage, and things only a person can do. Each one says which tool to use for it. It also has the rules for testing of each programme, and collected findings that still have no text. Start here.",
+      "title": "See what has to be done",
+      "description": "What has to be done about the bug bounty reports now, the most pressing first: questions from programmes, fixes that don't work, vulnerabilities to check again, findings that are ready to submit, findings that wait in triage, and things only a person can do. Each one says which tool to use for it. It also has the rules for testing of each programme, and collected findings that still have no text. Start here.",
       "level": "read"
     },
     {
       "id": "list_reports",
-      "title": "See what is handed in, and where it stands",
-      "description": "Findings of the engagements that belong to a bug bounty programme: whether each one is handed in, still a draft or in triage, where it stands there, their rating, the last check of whether it still works, and what it paid.",
+      "title": "List reports and their status",
+      "description": "Findings of the engagements that belong to a bug bounty programme: whether each one is submitted, still a draft or in triage, its status there, their rating, the last check of whether it still works, and what it paid.",
       "level": "read",
       "input": [
         { "key": "engagement", "label": "Engagement", "description": "Only this one.", "type": "engagement", "optional": true },
-        { "key": "which", "label": "Which", "description": "Only those. The ones that wait in triage are under Not handed in. Leave it out for all.", "type": "choice", "options": ["Open", "Closed", "Not handed in"], "optional": true }
+        { "key": "which", "label": "Which", "description": "Only those. The ones that wait in triage are under Not submitted. Leave it out for all.", "type": "choice", "options": ["Open", "Closed", "Not submitted"], "optional": true }
       ]
     },
     {
@@ -75,26 +75,26 @@
     {
       "id": "connect_programme",
       "title": "Set up the programme of an engagement",
-      "description": "Ties an engagement to a programme, so that its findings can be handed in there and its reports are followed. Use it once for each engagement. An engagement of the type bug bounty with the programme's own name is tied to it by itself.",
+      "description": "Connects an engagement to a programme, so that its findings can be submitted there and its reports are followed. Use it once for each engagement. An engagement of the type bug bounty with the programme's own name is connected automatically.",
       "level": "write",
       "button": "Save",
       "input": [
         { "key": "engagement", "label": "Engagement", "description": "The engagement for the programme.", "type": "engagement" },
         { "key": "platform", "label": "Where it is", "description": "The platform, or \"None\" when the engagement belongs to no programme.", "type": "choice", "options": ["HackerOne", "Bugcrowd", "Somewhere else", "None"] },
         { "key": "programme", "label": "Programme", "description": "Its handle or the address of its page. For one somewhere else, its name.", "type": "text", "max": 300, "optional": true },
-        { "key": "address", "label": "Address, for one somewhere else", "description": "The page where reports are handed in, for a programme that isn't on HackerOne or Bugcrowd.", "type": "text", "max": 500, "optional": true },
+        { "key": "address", "label": "Address, for one somewhere else", "description": "The page where reports are submitted, for a programme that isn't on HackerOne or Bugcrowd.", "type": "text", "max": 500, "optional": true },
         { "key": "name", "label": "What to call it", "description": "A name of your own, for a programme whose name on HackerOne or Bugcrowd says too little. Leave it out to use theirs.", "type": "text", "max": 100, "optional": true },
-        { "key": "auto", "label": "Bring in new reports automatically", "description": "Whether a report that turns up on the platform becomes a finding in triage automatically, within 15 minutes. Leave it out to keep it as it is.", "type": "boolean", "optional": true },
-        { "key": "accept", "label": "Skip triage for reports that are handed in", "description": "Whether a finding with a report on the platform is accepted without anybody looking at it first. Only a person can turn this on, so leave it out.", "type": "boolean", "optional": true }
+        { "key": "auto", "label": "Import new reports automatically", "description": "Whether a report that turns up on the platform becomes a finding in triage automatically, within 15 minutes. Leave it out to keep it as it is.", "type": "boolean", "optional": true },
+        { "key": "accept", "label": "Skip triage for submitted reports", "description": "Whether a finding with a report on the platform is accepted without anybody looking at it first. Only a person can turn this on, so leave it out.", "type": "boolean", "optional": true }
       ]
     },
     {
       "id": "prepare",
       "title": "Fill in the platform's form",
-      "description": "Gets a finding ready to be handed in, and says what is still missing. The finding's text and evidence become the report, so keep notes for the team out of them: status, to-dos, account names and open questions belong in a comment (add_comment), and evidence for the team only is internal. Fix what is missing in the finding itself, then use this again. Give a text only when the programme needs another one. Nothing is sent.",
+      "description": "Gets a finding ready to be submitted, and says what is still missing. The finding's text and evidence become the report, so keep notes for the team out of them: status, to-dos, account names and open questions belong in a comment (add_comment), and evidence for the team only is internal. Fix what is missing in the finding itself, then use this again. Give a text only when the programme needs another one. Nothing is sent.",
       "level": "write",
       "input": [
-        { "key": "finding", "label": "Finding", "description": "The finding to hand in.", "type": "finding" },
+        { "key": "finding", "label": "Finding", "description": "The finding to submit.", "type": "finding" },
         { "key": "title", "label": "Title", "description": "Leave it out to use the finding's.", "type": "text", "max": 250, "optional": true },
         { "key": "text", "label": "Text", "description": "Markdown. Leave it out to have it put together from the finding. An empty text goes back to that.", "type": "text", "long": true, "max": 60000, "optional": true },
         { "key": "impact", "label": "Impact", "description": "What somebody could do with it. HackerOne has a field of its own for this.", "type": "text", "long": true, "max": 20000, "optional": true },
@@ -106,7 +106,7 @@
     {
       "id": "record_check",
       "title": "Record a check",
-      "description": "Notes that you tried it again just now, and whether it still works. Do it before a report is handed in, every now and then while it is open, and once they say it is fixed. Try it for real first. Add the request and its answer to the finding as evidence.",
+      "description": "Notes that you tried it again just now, and whether it still works. Do it before a report is submitted, every now and then while it is open, and once they say it is fixed. Try it for real first. Add the request and its answer to the finding as evidence.",
       "level": "write",
       "button": "Save",
       "input": [
@@ -142,25 +142,25 @@
     },
     {
       "id": "done",
-      "title": "Say that something on the list is done",
+      "title": "Mark something on the list as done",
       "description": "Takes something off the list of \"next\": what was left behind and is removed now, what a person was asked for, or a message that needs no answer.",
       "level": "write",
       "input": [{ "key": "id", "label": "Which", "description": "Its id, from \"next\". Those that start with todo: or read: can be taken off.", "type": "text", "max": 120 }]
     },
     {
       "id": "record_report",
-      "title": "Note what is known about a report",
+      "title": "Record details of a report",
       "description": "Links a finding to its report, and saves what the platform doesn't tell by itself. Use it as soon as a report was submitted outside Flawtrail: with a number on HackerOne or Bugcrowd the rest is fetched. Bugcrowd's API doesn't give out what they wrote, what they paid, or that a report is a duplicate. When the user tells or pastes it, save it here. The status you give is shown as set by you, and stays until the platform says something new.",
       "level": "write",
       "button": "Save",
       "input": [
         { "key": "finding", "label": "Finding", "description": "The finding the report is about.", "type": "finding" },
         { "key": "report", "label": "Number or address of the report", "description": "As the platform shows it.", "type": "text", "max": 500, "optional": true },
-        { "key": "stands", "label": "Where it stands", "description": "Only when the platform's own page says something else than Flawtrail. Asked for more: they wait for an answer. HackerOne always tells this itself. Leave it out to keep it as it is.", "type": "choice", "options": ["New", "Asked for more", "Accepted", "Resolved", "Closed", "Duplicate", "Not applicable", "Informational", "Not reproducible", "Out of scope"], "optional": true },
-        { "key": "why", "label": "Reason for that status", "description": "What their page says about it, in a sentence, such as which report it is a duplicate of.", "type": "text", "max": 500, "optional": true },
+        { "key": "stands", "label": "Status", "description": "Only when the platform's own page says something other than Flawtrail. Asked for more: they are waiting for an answer. HackerOne always gives this itself. Leave it out to keep it as it is.", "type": "choice", "options": ["New", "Asked for more", "Accepted", "Resolved", "Closed", "Duplicate", "Not applicable", "Informational", "Not reproducible", "Out of scope"], "optional": true },
+        { "key": "why", "label": "Reason", "description": "What their page says about it, in a sentence, such as which report it is a duplicate of.", "type": "text", "max": 500, "optional": true },
         { "key": "wrote", "label": "What they wrote", "description": "One answer or the whole conversation, word for word as the user pasted it. Not your own summary. It goes into the discussion of the finding, with who pasted it and when. What is saved already isn't saved twice. Not for HackerOne, which gives all of it.", "type": "text", "long": true, "max": 30000, "optional": true },
         { "key": "wroteOn", "label": "When they wrote it", "description": "The day. Leave it out for something new.", "type": "date", "optional": true },
-        { "key": "paid", "label": "Paid in all", "description": "Everything they paid for it so far.", "type": "number", "min": 0, "max": 10000000, "optional": true },
+        { "key": "paid", "label": "Total paid", "description": "Everything they paid for it so far.", "type": "number", "min": 0, "max": 10000000, "optional": true },
         { "key": "currency", "label": "Currency", "description": "Three letters, like USD.", "type": "text", "max": 3, "optional": true }
       ]
     },
@@ -182,24 +182,24 @@
     },
     {
       "id": "bring_in",
-      "title": "Bring in reports without a finding",
-      "description": "Makes a finding in triage out of each report on the platform that Flawtrail has none for, 25 at a time. For what was handed in before Flawtrail was used, or outside of it.",
+      "title": "Import reports without a finding",
+      "description": "Makes a finding in triage out of each report on the platform that Flawtrail has none for, 25 at a time. For what was submitted before Flawtrail was used, or outside of it.",
       "level": "write",
-      "button": "Bring them in",
+      "button": "Import",
       "input": [
         { "key": "engagement", "label": "Engagement", "description": "The engagement for the programme.", "type": "engagement" },
-        { "key": "auto", "label": "From now on, bring in new ones automatically", "description": "Whether later reports come in automatically. Leave it out to keep it as it is.", "type": "boolean", "optional": true },
-        { "key": "accept", "label": "Skip triage for reports that are handed in", "description": "Whether a finding with a report on the platform is accepted without anybody looking at it first. Only a person can turn this on, so leave it out.", "type": "boolean", "optional": true }
+        { "key": "auto", "label": "From now on, import new ones automatically", "description": "Whether later reports are imported automatically. Leave it out to keep it as it is.", "type": "boolean", "optional": true },
+        { "key": "accept", "label": "Skip triage for submitted reports", "description": "Whether a finding with a report on the platform is accepted without anybody looking at it first. Only a person can turn this on, so leave it out.", "type": "boolean", "optional": true }
       ]
     },
     {
       "id": "hand_in",
-      "title": "Hand in a report",
-      "description": "Asks a person to hand a finding in to its programme. Use prepare first, and record_check: this refuses while something is missing. The programme reads all of the text, so nothing in it may be for the team only. No picture or file goes along: the person finds them in the window of the request, and adds them on the platform once the report is sent. Tell them that.",
+      "title": "Submit a report",
+      "description": "Asks a person to submit a finding to its programme. Use prepare first, and record_check: this refuses while something is missing. The programme reads all of the text, so nothing in it may be for the team only. No picture or file goes along: the person finds them in the window of the request, and adds them on the platform once the report is sent. Tell them that.",
       "level": "ask",
-      "button": "Hand it in",
+      "button": "Submit",
       "input": [
-        { "key": "finding", "label": "Finding", "description": "The finding to hand in.", "type": "finding" },
+        { "key": "finding", "label": "Finding", "description": "The finding to submit.", "type": "finding" },
         { "key": "title", "label": "Title", "description": "The title of the report.", "type": "text", "max": 250, "filled": true },
         { "key": "text", "label": "Text", "description": "The report itself, in Markdown.", "type": "text", "long": true, "max": 60000, "filled": true },
         { "key": "impact", "label": "Impact", "description": "What somebody could do with it.", "type": "text", "long": true, "max": 20000, "optional": true },
@@ -211,7 +211,7 @@
     {
       "id": "reply",
       "title": "Write to a programme",
-      "description": "Asks a person to send an answer about a report that is handed in. Read the conversation with read_report first. Answer what they asked, briefly and politely, and never promise anything for the person. Pictures can go along: add them to the finding with add_evidence, and give their ids here.",
+      "description": "Asks a person to send an answer about a report that is submitted. Read the conversation with read_report first. Answer what they asked, briefly and politely, and never promise anything for the person. Pictures can go along: add them to the finding with add_evidence, and give their ids here.",
       "level": "ask",
       "button": "Copy and open the report",
       "input": [

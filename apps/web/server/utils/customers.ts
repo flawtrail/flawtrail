@@ -29,7 +29,7 @@ const shape = {
     .trim()
     .toUpperCase()
     .regex(/^[A-Z][A-Z0-9]{1,9}$/, "Use 2–10 capital letters or digits, starting with a letter, like NORD")
-    .refine((k) => !TYPE_PREFIXES.has(k), "The codes of your own engagements begin with that one. Choose another."),
+    .refine((k) => !TYPE_PREFIXES.has(k), "Your own engagement codes start with that key. Choose another."),
   contactName: z.string().trim().max(120),
   contactEmail: z.union([z.literal(""), z.string().trim().toLowerCase().email().max(200)]),
   notes: z.string().trim().max(4000),
@@ -51,7 +51,7 @@ export async function requireCustomerManager(event: H3Event): Promise<SessionUse
 /** The customer something new is for, or null for the organisation itself. */
 export async function requireCustomer(user: SessionUser, id: string | null): Promise<Customer | null> {
   if (!id) {
-    if (!letIn(user, null)) throw createError({ statusCode: 400, statusMessage: "Choose the customer it is for." });
+    if (!letIn(user, null)) throw createError({ statusCode: 400, statusMessage: "Choose a customer." });
     return null;
   }
   const c = await prisma.customer.findFirst({ where: { AND: [{ id, archived: false }, customerScope(user)] } });
@@ -89,10 +89,10 @@ const names = (list: string[]) => (list.length > 3 ? `${list.slice(0, 3).join(",
 /** Refuse a role that is for the organisation's own people. A colleague who works for some customers can have any; what reaches over all of them doesn't count then. */
 export async function assertBelongs(b: Belongs, role: { name: string; permissions: readonly string[] }, vendorId: string | null) {
   if (b.customerId) {
-    if (!(await prisma.customer.count({ where: { id: b.customerId, archived: false } }))) throw createError({ statusCode: 400, statusMessage: "Choose a customer that exists." });
-    if (vendorId) throw createError({ statusCode: 400, statusMessage: "Somebody works at a customer or at a consultancy, not both." });
+    if (!(await prisma.customer.count({ where: { id: b.customerId, archived: false } }))) throw createError({ statusCode: 400, statusMessage: "That customer doesn't exist." });
+    if (vendorId) throw createError({ statusCode: 400, statusMessage: "A person can belong to a customer or a consultancy, but not both." });
     if (role.permissions.some((p) => isPermission(p) && !CUSTOMER_PERMISSIONS.includes(p))) {
-      throw createError({ statusCode: 400, statusMessage: `The role ${role.name} is for your own people. Somebody at a customer sees what was delivered and works on the fixes: give them Customer contact, System owner, Developer or Viewer.` });
+      throw createError({ statusCode: 400, statusMessage: `The role ${role.name} is only for people in your organisation. People at a customer can be Customer contact, System owner, Developer or Viewer.` });
     }
   } else if (b.someCustomers) {
     const there = await prisma.customer.count({ where: { id: { in: b.worksFor } } });
@@ -115,7 +115,7 @@ export async function assertNothingLeftBehind(userId: string, b: Belongs) {
     ...(owned.length ? [`own ${names(owned.map((s) => s.name))}`] : []),
     ...(fixes ? [`have ${fixes === 1 ? "a finding" : `${fixes} findings`} to fix`] : []),
   ];
-  if (left.length) throw createError({ statusCode: 409, statusMessage: `They ${left.join(", and ")}, and would lose sight of it. Hand that over first.` });
+  if (left.length) throw createError({ statusCode: 409, statusMessage: `They ${left.join(", and ")}, and would lose access to it. Reassign that first.` });
 }
 
 // ---------------------------------------------------------------------------
@@ -170,6 +170,6 @@ export async function whatMoves(db: Prisma.TransactionClient, start: { systemIds
   ]);
   // Who works on the fixes in there can't be seen, so nobody can say whether they may know of it.
   const away = e.filter((x) => x.lock);
-  if (away.length) throw createError({ statusCode: 409, statusMessage: `${away.slice(0, 3).map((x) => x.code).join(", ")}${away.length > 3 ? ` and ${away.length - 3} more` : ""} ${away.length === 1 ? "is" : "are"} locked away and would move too. Unlock ${away.length === 1 ? "it" : "them"} first.` });
+  if (away.length) throw createError({ statusCode: 409, statusMessage: `${away.slice(0, 3).map((x) => x.code).join(", ")}${away.length > 3 ? ` and ${away.length - 3} more` : ""} ${away.length === 1 ? "is" : "are"} locked and would also be moved. Unlock ${away.length === 1 ? "it" : "them"} first.` });
   return { systems: s, engagements: e, shutOut: [...shutOut, ...groups].map((p) => p.name) };
 }

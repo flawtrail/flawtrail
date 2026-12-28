@@ -46,7 +46,7 @@ export type AskInput = z.infer<typeof askSchema>;
 export async function requireAsker(event: H3Event): Promise<{ user: SessionUser; org: OrgSettings }> {
   const user = await requireUser(event);
   const org = await orgSettings();
-  if (!mayAsk(user, org)) deny("You can't ask for tests here. An administrator decides who can.");
+  if (!mayAsk(user, org)) deny("You don't have permission to request tests. Ask an administrator.");
   return { user, org };
 }
 
@@ -60,26 +60,26 @@ type Before = Pick<Prisma.TestRequestGetPayload<{ select: typeof askSelect }>, "
 export async function askData(user: SessionUser, org: OrgSettings, b: AskInput, before?: Before) {
   const ids = [...new Set(b.systemIds)];
   const found = await prisma.system.findMany({ where: { AND: [{ id: { in: ids } }, before ? { OR: [askScope(user, org), { AND: [{ id: { in: before.systemIds }, customerId: before.customerId }, systemScope(user)] }] } : askScope(user, org)] }, select: { id: true, customerId: true } });
-  if (found.length !== ids.length) refuse(400, ids.length > 1 ? "One of the systems isn't yours to ask about. Choose others." : "That system isn't yours to ask about. Choose another.");
-  if (new Set(found.map((s) => s.customerId)).size > 1) refuse(400, "The systems belong to different customers. Ask for a test of each.");
-  if (ids.length + b.newSystems.length > ASK_LIMITS.systems) refuse(400, `Ask for at most ${ASK_LIMITS.systems} systems at once.`);
+  if (found.length !== ids.length) refuse(400, ids.length > 1 ? "You can't request a test of one of these systems. Choose other systems." : "You can't request a test of that system. Choose another.");
+  if (new Set(found.map((s) => s.customerId)).size > 1) refuse(400, "The systems belong to different customers. Send one request per customer.");
+  if (ids.length + b.newSystems.length > ASK_LIMITS.systems) refuse(400, `You can choose at most ${ASK_LIMITS.systems} systems per request.`);
   const customerId = found.length ? found[0]!.customerId : user.outside ? user.customers![0]! : (before?.customerId ?? null);
   if (!letIn(user, customerId)) refuse(400, "Choose one of the systems, so that it's clear which customer the test is for.");
 
-  if (b.contactId && b.contactId !== before?.contactId) await requireParties(user, [{ kind: "person", id: b.contactId }], customerId, "Choose somebody else who can answer technical questions. That person can't see these systems.");
+  if (b.contactId && b.contactId !== before?.contactId) await requireParties(user, [{ kind: "person", id: b.contactId }], customerId, "Choose a different technical contact. That person can't see these systems.");
   const earlier = b.earlierId ? await prisma.engagement.findFirst({ where: { AND: [{ id: b.earlierId, customerId }, await testedScope(user), { systems: { some: { systemId: { in: ids } } } }] }, select: { id: true } }) : null;
 
   const sent = !!before && before.state !== "draft";
   const { answers, missing, wrong, reworded } = takeAnswers(askQuestionsFor(readAskQuestions(org.askQuestions), user.outside), b.answers, sent ? readAskAnswers(before.answers) : []);
   if (b.send) {
     if (!ids.length && !b.newSystems.length) refuse(400, "Choose what to test.");
-    if (!b.kind) refuse(400, "Choose the kind of test.");
-    if (!b.place) refuse(400, "Choose where it can be tested.");
-    if (reworded) refuse(409, "The questions changed while you were writing. Look at them once more.");
+    if (!b.kind) refuse(400, "Choose the type of test.");
+    if (!b.place) refuse(400, "Choose the location.");
+    if (reworded) refuse(409, "The questions changed while you were writing. Review them again.");
     if (wrong.length) refuse(400, `Choose one of the answers to “${wrong[0]!.question}”.`);
     if (missing.length) refuse(400, `Answer “${missing[0]!.question}” first.`);
-    if (b.readyFrom && b.neededBy && b.neededBy < b.readyFrom) refuse(400, "It is needed before it is ready. Choose other days.");
-    if (b.neededBy && dayOf(b.neededBy) !== dayOf(before?.neededBy) && dayOf(b.neededBy)! < dayOf(new Date())!) refuse(400, "The day it is needed by has passed. Choose another.");
+    if (b.readyFrom && b.neededBy && b.neededBy < b.readyFrom) refuse(400, "The report is needed before the system is ready for testing. Choose other dates.");
+    if (b.neededBy && dayOf(b.neededBy) !== dayOf(before?.neededBy) && dayOf(b.neededBy)! < dayOf(new Date())!) refuse(400, "The date the report is needed by has passed. Choose another.");
   }
   const { send: _, answers: given, systemIds: __, earlierId: ___, ...fields } = b;
   return {
@@ -96,11 +96,11 @@ export async function askData(user: SessionUser, org: OrgSettings, b: AskInput, 
 export async function assertRoomToAsk(user: SessionUser, send: boolean, selfId?: string) {
   const mine = (state: Prisma.StringFilter) => prisma.testRequest.count({ where: { askedById: user.id, state, ...(selfId ? { id: { not: selfId } } : {}) } });
   if (send) {
-    if ((await mine({ in: OPEN_ASKS })) >= ASK_LIMITS.waiting) refuse(409, `${ASK_LIMITS.waiting} tests you asked for are waiting already. Wait until some of them are planned, or withdraw one.`);
+    if ((await mine({ in: OPEN_ASKS })) >= ASK_LIMITS.waiting) refuse(409, `${ASK_LIMITS.waiting} of your test requests are already waiting. Wait until some of them are planned, or withdraw one.`);
     await throttleKey(`ask:${user.id}`, { limit: 20, windowMs: HOUR, lockMs: 10 * 60_000 });
     return;
   }
-  if (!selfId && (await mine({ equals: "draft" })) >= ASK_LIMITS.drafts) refuse(409, `You have ${ASK_LIMITS.drafts} drafts already. Send or delete one first.`);
+  if (!selfId && (await mine({ equals: "draft" })) >= ASK_LIMITS.drafts) refuse(409, `You already have ${ASK_LIMITS.drafts} drafts. Send or delete one first.`);
   await throttleKey(`ask-draft:${user.id}`, { limit: 600, windowMs: HOUR, lockMs: 60_000 });
 }
 
@@ -270,7 +270,7 @@ export async function changeAsk(id: string, change: (now: { state: string; messa
     await tx.$queryRaw`SELECT 1 FROM "TestRequest" WHERE id = ${id} FOR UPDATE`;
     const now = await tx.testRequest.findUnique({ where: { id }, select: { state: true, messages: true, answers: true, revision: true } });
     if (!now) notFound("That request");
-    if (!isOpenAsk(now.state)) refuse(409, "Somebody decided about this request meanwhile. Reload the page to see it.");
+    if (!isOpenAsk(now.state)) refuse(409, "Somebody else has already answered this request. Reload the page to see it.");
     await tx.testRequest.update({ where: { id }, data: change({ ...now, messages: askMessages(now.messages), answers: readAskAnswers(now.answers) }) });
   });
 }

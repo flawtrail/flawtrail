@@ -16,12 +16,12 @@ export const PLUGIN_EVENTS = {
   // released findings
   released_finding: { label: "A finding is released to its owners", needs: "read:findings" },
   changed_remediation: { label: "The remediation of a finding changes", needs: "read:findings" },
-  assigned_finding: { label: "A finding gets someone to fix it", needs: "read:findings" },
-  requested_retest: { label: "A retest is asked for", needs: "read:findings" },
-  retest_passed: { label: "A retest shows the fix works", needs: "read:findings" },
-  retest_failed: { label: "A retest shows it is still open", needs: "read:findings" },
+  assigned_finding: { label: "A finding is assigned", needs: "read:findings" },
+  requested_retest: { label: "A retest is requested", needs: "read:findings" },
+  retest_passed: { label: "A retest passes", needs: "read:findings" },
+  retest_failed: { label: "A retest fails", needs: "read:findings" },
   accepted_risk: { label: "The risk of a finding is accepted", needs: "read:findings" },
-  risk_acceptance_expired: { label: "A risk acceptance ends", needs: "read:findings" },
+  risk_acceptance_expired: { label: "A risk acceptance expires", needs: "read:findings" },
   marked_false_positive: { label: "A finding is marked as a false positive", needs: "read:findings" },
   // findings before release
   created_finding: { label: "A finding is created", needs: "read:drafts" },
@@ -29,7 +29,7 @@ export const PLUGIN_EVENTS = {
   changed_severity: { label: "The severity of a finding changes", needs: "read:drafts" },
   submitted_finding: { label: "A finding is sent to QA", needs: "read:drafts" },
   approved_finding: { label: "A finding passes QA", needs: "read:drafts" },
-  requested_finding_changes: { label: "QA asks for changes", needs: "read:drafts" },
+  requested_finding_changes: { label: "QA requests changes", needs: "read:drafts" },
   accepted_triage: { label: "A finding is accepted from triage", needs: "read:drafts" },
   dismissed_finding: { label: "A finding is dismissed", needs: "read:drafts" },
   agent_submitted_finding: { label: "An agent submits a finding", needs: "read:drafts" },
@@ -38,9 +38,9 @@ export const PLUGIN_EVENTS = {
   updated_system: { label: "A system is changed", needs: "read:systems" },
   updated_owners: { label: "The owners of a system change", needs: "read:systems" },
   // tests that people ask for
-  asked_for_test: { label: "Somebody asks for a test", needs: "read:systems" },
-  planned_test_request: { label: "A test somebody asked for is planned", needs: "read:engagements" },
-  declined_test_request: { label: "A test somebody asked for is declined", needs: "read:systems" },
+  asked_for_test: { label: "A test is requested", needs: "read:systems" },
+  planned_test_request: { label: "A requested test is planned", needs: "read:engagements" },
+  declined_test_request: { label: "A requested test is declined", needs: "read:systems" },
 } as const satisfies Record<string, { label: string; needs: PluginPermission }>;
 
 export type PluginEventName = keyof typeof PLUGIN_EVENTS;

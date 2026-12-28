@@ -177,7 +177,7 @@ function menu(s: OutlineSection, i: number): MenuEntry[] {
       </ol>
 
       <div v-if="findings && !findingsAt" class="mx-2 mt-4 rounded-md border border-dashed border-line px-3 py-2.5 text-xs leading-relaxed text-muted">
-        No section writes out the findings. Insert the <span class="font-medium text-ink-2">Finding details</span> component (type <kbd class="sk-kbd">{{ BRACES }}</kbd>) where they belong.
+        No section includes the finding details. Insert the <span class="font-medium text-ink-2">Finding details</span> component (type <kbd class="sk-kbd">{{ BRACES }}</kbd>) where you want them.
       </div>
     </div>
 

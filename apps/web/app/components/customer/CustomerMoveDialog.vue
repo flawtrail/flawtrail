@@ -76,10 +76,10 @@ async function move() {
   <Dialog v-model:open="open" :title="props.to ? `Move to ${toName}` : `Move ${system?.key ?? ''}`" size="lg">
     <div v-if="!plan" class="flex flex-col gap-4">
       <p class="text-sm text-ink-2">
-        {{ props.to ? "Choose what belongs to this customer. Engagements and the systems tested in them always move together." : `${system?.name} moves with every engagement it was tested in, and with the other systems in those.` }}
-        You see the whole list before anything moves.
+        {{ props.to ? "Choose what to move to this customer. An engagement and its systems always move together." : `${system?.name} moves together with its engagements and the other systems in them.` }}
+        You can review the full list first.
       </p>
-      <Select v-if="!props.to" v-model="target" :options="targets" label="To" placeholder="Choose where it belongs" />
+      <Select v-if="!props.to" v-model="target" :options="targets" label="Customer" placeholder="Choose a customer" />
       <template v-if="!system">
         <EngSystemPicker v-model="systemIds" :systems="systems" label="Systems" />
         <EngSystemPicker v-model="engagementIds" :systems="engagementChoices" label="Engagements" thing="engagement" />
@@ -87,8 +87,8 @@ async function move() {
     </div>
     <div v-else class="flex flex-col gap-4">
       <p v-if="alsoSystems || alsoEngagements" class="text-sm text-ink-2">
-        These hang together, so they move together:
-        {{ [alsoSystems && `${plural(alsoSystems, "more system")}`, alsoEngagements && `${plural(alsoEngagements, "more engagement")}`].filter(Boolean).join(" and ") }} than you chose.
+        These are linked and move together:
+        {{ [alsoSystems && `${plural(alsoSystems, "more system")}`, alsoEngagements && `${plural(alsoEngagements, "more engagement")}`].filter(Boolean).join(" and ") }} than you selected.
       </p>
       <div class="sk-scroll max-h-72 overflow-y-auto rounded-md border border-line">
         <ul class="divide-y divide-line">
@@ -106,11 +106,11 @@ async function move() {
       </div>
       <p v-if="plan.shutOut.length" class="flex items-start gap-2 rounded-md bg-danger-soft px-3 py-2.5 text-sm text-ink" role="alert">
         <Icon name="user-x" :size="16" class="mt-0.5 shrink-0 text-danger" />
-        <span><strong class="font-semibold">{{ plan.shutOut.join(", ") }}</strong> would lose sight of what they work on. Take them off it first, or let them in to {{ toName }}.</span>
+        <span><strong class="font-semibold">{{ plan.shutOut.join(", ") }}</strong> would lose access to what they work on. Remove them from it first, or give them access to {{ toName }}.</span>
       </p>
       <p v-else-if="to && delivered" class="flex items-start gap-2 rounded-md bg-sunken px-3 py-2.5 text-sm text-ink-2">
         <Icon name="eye" :size="16" class="mt-0.5 shrink-0 text-muted" />
-        <span>Everybody who works at {{ toName }} will see {{ delivered === 1 ? "the delivered report" : `the ${delivered} delivered reports` }} and the findings in {{ delivered === 1 ? "it" : "them" }}. Codes and history stay as they are.</span>
+        <span>Everybody at {{ toName }} will be able to see {{ delivered === 1 ? "the delivered report" : `the ${delivered} delivered reports` }} and the findings in {{ delivered === 1 ? "it" : "them" }}. Codes and history stay as they are.</span>
       </p>
     </div>
     <p v-if="error" class="mt-4 text-sm text-danger" role="alert">{{ error }}</p>

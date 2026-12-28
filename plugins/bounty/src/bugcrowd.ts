@@ -6,7 +6,7 @@ import { money } from "./words.ts";
 
 // Bugcrowd's API for hackers. It only reads, and it tells that somebody wrote,
 // but not what. It has no word for a duplicate either: one looks like any other
-// report. Handing in and answering happen on Bugcrowd's own pages.
+// report. Submitting and answering happen on Bugcrowd's own pages.
 //
 // https://docs.bugcrowd.com/hacker-api/getting-started/
 // https://docs.bugcrowd.com/hacker-api/1.0.0/

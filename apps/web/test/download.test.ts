@@ -29,8 +29,8 @@ describe("a download that doesn't work", () => {
     return downloadFrom("/api/exports", {}).catch((x: unknown) => x);
   };
   it("says what the server said, though the answer was to be a file", async () => {
-    const e = await answers(JSON.stringify({ statusCode: 401, statusMessage: "That password isn't right." }), 401);
-    expect(errorMessage(e)).toBe("That password isn't right.");
+    const e = await answers(JSON.stringify({ statusCode: 401, statusMessage: "Wrong password." }), 401);
+    expect(errorMessage(e)).toBe("Wrong password.");
     expect(e).toMatchObject({ statusCode: 401 });
   });
   it("falls back when that can't be read", async () => {

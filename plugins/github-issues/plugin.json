@@ -1,9 +1,9 @@
 {
   "id": "github-issues",
   "name": "GitHub Issues",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "api": 1,
-  "description": "Makes GitHub issues for released findings and keeps the two in step. For GitHub.com and GitHub Enterprise Server.",
+  "description": "Creates GitHub issues for released findings and keeps the two in step. For GitHub.com and GitHub Enterprise Server.",
   "publisher": "Flawtrail",
   "license": "MIT",
   "source": "https://github.com/flawtrail/flawtrail/tree/main/plugins/github-issues",
@@ -14,7 +14,7 @@
   "settings": [
     { "key": "server", "label": "Address of your own server", "type": "url", "placeholder": "https://github.example.com", "help": "Only for GitHub Enterprise Server. Leave it empty for GitHub.com." },
     { "key": "token", "label": "Token", "type": "secret", "required": true, "hosts": ["api.github.com", "{server}"], "help": "A fine-grained personal access token for the repositories below, with “Issues: Read and write” and nothing more." },
-    { "key": "repository", "label": "Repository", "type": "text", "placeholder": "acme/security", "help": "Where issues go when nothing below says otherwise. Leave it empty to make issues only for the systems below." },
+    { "key": "repository", "label": "Repository", "type": "text", "placeholder": "acme/security", "help": "Where issues go when nothing below says otherwise. Leave it empty to create issues only for the systems below." },
     {
       "key": "repositories",
       "label": "Other repositories",
@@ -25,23 +25,23 @@
     { "key": "public", "label": "Allow public repositories", "type": "boolean", "default": false, "help": "Off: Flawtrail refuses them. On: an issue there has only the finding's number and a link, never its title, severity or text. The world still sees that there is a finding." },
     {
       "key": "content",
-      "label": "What an issue says",
+      "label": "Issue content",
       "type": "select",
       "options": [
         { "value": "short", "label": "Title, severity, targets and a link" },
         { "value": "full", "label": "The full write-up as well" }
       ],
       "default": "short",
-      "help": "The write-up says how to exploit the hole. Choose the full text only when everyone who can read the repository may know that."
+      "help": "The write-up says how to exploit the vulnerability. Choose the full text only when everyone who can read the repository may know that."
     },
     { "key": "labels", "label": "Labels", "type": "text", "placeholder": "security, severity: {severity}", "help": "Put on every issue, with commas between them. {severity} becomes critical, high, medium, low or info." },
     { "key": "assignees", "label": "Assignees", "type": "text", "placeholder": "octocat", "help": "GitHub user names, with commas between them. Up to 10. They have to be able to work in the repository." },
-    { "key": "onRelease", "label": "Make an issue when a finding is released", "type": "boolean", "default": false, "help": "Without this, people press “Create GitHub issue” on the finding." },
-    { "key": "retest", "label": "Ask for a retest when the issue is closed", "type": "boolean", "default": true, "help": "Not when it is closed as not planned or as a duplicate." },
+    { "key": "onRelease", "label": "Create an issue when a finding is released", "type": "boolean", "default": false, "help": "Without this, people press “Create GitHub issue” on the finding." },
+    { "key": "retest", "label": "Request a retest when the issue is closed", "type": "boolean", "default": true, "help": "Not when it is closed as not planned or as a duplicate." },
     { "key": "hookSecret", "label": "Webhook secret", "type": "secret", "hosts": [], "help": "Only for the webhook. The same long, random text as in GitHub. Without a webhook, Flawtrail looks every 15 minutes." }
   ],
   "events": ["released_finding", "changed_remediation", "requested_retest", "retest_passed", "retest_failed", "accepted_risk", "risk_acceptance_expired", "marked_false_positive"],
-  "schedules": [{ "id": "follow", "label": "Look at the issues of open findings", "every": "15m" }],
+  "schedules": [{ "id": "follow", "label": "Check the issues of open findings", "every": "15m" }],
   "hooks": [{ "id": "changed", "label": "Webhook for GitHub", "help": "Paste it as the payload URL of a webhook in the repository or the organisation, with the content type application/json and only the event “Issues”." }],
   "actions": [
     {
@@ -52,20 +52,20 @@
       "who": "remediate",
       "confirm": "This sends the finding's title, severity, CVSS, targets and a link to GitHub, and the write-up if an administrator chose that. Everyone who can read the repository can read the issue."
     },
-    { "id": "test", "label": "Try the connection to GitHub Issues", "icon": "plug", "places": ["palette"], "who": "edit" }
+    { "id": "test", "label": "Test the connection to GitHub Issues", "icon": "plug", "places": ["palette"], "who": "edit" }
   ],
   "tools": [
     {
       "id": "find_issue",
       "title": "Look up the GitHub issue",
-      "description": "Says which GitHub issue follows a finding and where it stands: its name and address, whether it is open, closed, closed as not planned or closed as a duplicate, and who has it. Use it before you say that nobody works on a finding, and before you ask for an issue. An issue that is closed doesn't mean that the hole is gone; only a retest shows that. When there is no issue to look at, \"why\" says so.",
+      "description": "Says which GitHub issue follows a finding and where it stands: its name and address, whether it is open, closed, closed as not planned or closed as a duplicate, and who has it. Use it before you say that nobody works on a finding, and before you ask for an issue. An issue that is closed doesn't mean that the vulnerability is fixed; only a retest shows that. When there is no issue to look at, \"why\" says so.",
       "level": "read",
       "input": [{ "key": "finding", "label": "Finding", "type": "finding", "description": "Whose issue to look up." }]
     },
     {
       "id": "create_issue",
       "title": "Create a GitHub issue",
-      "description": "Makes a GitHub issue for a released finding and saves its address on the finding. Use it when a finding has to be fixed and has no ticket yet. The issue is written from the finding, so there is nothing to fill in: title, severity, targets and a link, and the write-up if an administrator chose that. The settings say which repository it goes to. A finding gets one issue.",
+      "description": "Creates a GitHub issue for a released finding and saves its address on the finding. Use it when a finding has to be fixed and has no ticket yet. The issue is written from the finding, so there is nothing to fill in: title, severity, targets and a link, and the write-up if an administrator chose that. The settings say which repository it goes to. A finding gets one issue.",
       "level": "ask",
       "button": "Create issue",
       "who": "remediate",
@@ -74,7 +74,7 @@
     {
       "id": "comment",
       "title": "Comment on the GitHub issue",
-      "description": "Writes on the GitHub issue of a finding, for the people who fix it: where the cause is, what a fix has to cover, a question. A link to the finding is added. Flawtrail already writes there by itself when the status changes and when a retest is asked for, passes or fails, so don't repeat that. It doesn't write in public repositories.",
+      "description": "Writes on the GitHub issue of a finding, for the people who fix it: where the cause is, what a fix has to cover, a question. A link to the finding is added. Flawtrail already writes there by itself when the status changes and when a retest is requested, passes or fails, so don't repeat that. It doesn't write in public repositories.",
       "level": "ask",
       "button": "Send to GitHub",
       "who": "remediate",

@@ -1,7 +1,7 @@
 import type { FakeRequest, FakeResponse } from "@flawtrail/plugin-kit/testing";
 
 // A small HackerOne and a small Bugcrowd, as a hacker sees them. The
-// programmes, people and flaws in them are made up.
+// programmes, people and vulnerabilities in them are made up.
 
 const DAY = 86_400_000;
 export const daysAgo = (days: number, minutes = 0) => new Date(Date.now() - days * DAY - minutes * 60_000).toISOString();
@@ -26,7 +26,7 @@ export function hackerone() {
   const reports: HackerOneReport[] = [];
   const it = {
     reports,
-    /** What was handed in here. */
+    /** What was submitted here. */
     received: [] as Record<string, unknown>[],
     scopes: [
       { asset_type: "WILDCARD", asset_identifier: "*.kelpie.example", eligible_for_bounty: true, eligible_for_submission: true, instruction: "Our shops", max_severity: "critical" },

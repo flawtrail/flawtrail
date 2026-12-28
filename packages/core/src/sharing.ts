@@ -31,16 +31,16 @@ function predictable(text: string): number {
  * `names`: the engagement, its customer and so on, which stand on the cover.
  */
 export function pdfPasswordProblem(password: string, names: string[] = []): string | null {
-  if (password.length < PDF_PASSWORD_MIN) return `Use at least ${PDF_PASSWORD_MIN} characters. Four words that have nothing to do with each other are a good start.`;
+  if (password.length < PDF_PASSWORD_MIN) return `Use at least ${PDF_PASSWORD_MIN} characters. Four unrelated words are a good start.`;
   if (password.length > PDF_PASSWORD_MAX) return `Use at most ${PDF_PASSWORD_MAX} characters.`;
   // Programs for PDFs disagree about how other letters are written down, and then the right password doesn't open the file.
-  if (!/^[\x20-\x7e]+$/.test(password)) return "Use only letters from A to Z, digits and common signs. Other letters don't work in every PDF program.";
-  if (password !== password.trim()) return "Leave out the space at the start or the end. It gets lost when somebody copies it.";
+  if (!/^[\x20-\x7e]+$/.test(password)) return "Use only letters from A to Z, digits and common symbols. Other characters don't work in every PDF reader.";
+  if (password !== password.trim()) return "Remove the space at the start or end. It is easily lost when the password is copied.";
   const plain = password.toLowerCase();
   const words = [...USUAL, ...names.flatMap((n) => [n, ...n.split(/[^\p{L}\p{N}]+/u)]).map((n) => n.toLowerCase().trim())].filter((w) => w.length >= 4).sort((a, b) => b.length - a.length);
   const own = words.reduce((left, word) => left.replaceAll(word, ""), plain);
-  if (own.length < 8) return "This is close to a common password, or to the name of the customer or the test. Add words of another kind.";
-  if (new Set(own).size < 6 || predictable(own) > own.length / 3) return "Too much of this repeats or counts up. Use something less regular.";
+  if (own.length < 8) return "This is too close to a common password, or to the name of the customer or the engagement. Add other words.";
+  if (new Set(own).size < 6 || predictable(own) > own.length / 3) return "This has too many repeated or consecutive characters. Use something less regular.";
   return null;
 }
 

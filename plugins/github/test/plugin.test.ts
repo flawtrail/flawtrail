@@ -258,10 +258,10 @@ describe("a merged fix", () => {
     const { p, server, all } = await linked({}, 2);
     expect(await p.panel("merged", { findingId: "f1" })).toBeNull();
     server.merge(all[0]!, MERGED);
-    expect(await p.panel("merged", { findingId: "f1" })).toEqual({ blocks: [{ type: "note", tone: "info", text: "acme/portal#1 is merged. acme/portal#2 is still open. Ask for a retest when the fix is in place." }], actions: ["askRetest"] });
+    expect(await p.panel("merged", { findingId: "f1" })).toEqual({ blocks: [{ type: "note", tone: "info", text: "acme/portal#1 is merged. acme/portal#2 is still open. Request a retest when the fix is in place." }], actions: ["askRetest"] });
     server.merge(all[1]!, MERGED);
-    expect(await p.panel("merged", { findingId: "f1" })).toMatchObject({ blocks: [{ tone: "success", text: "acme/portal#1, acme/portal#2 are merged. Ask for a retest when the fix is in place." }] });
-    expect(await p.action("askRetest", { findingId: "f1" })).toEqual({ message: "The testers were asked for a retest." });
+    expect(await p.panel("merged", { findingId: "f1" })).toMatchObject({ blocks: [{ tone: "success", text: "acme/portal#1, acme/portal#2 are merged. Request a retest when the fix is in place." }] });
+    expect(await p.action("askRetest", { findingId: "f1" })).toEqual({ message: "Retest requested." });
     expect(p.seen.retests).toEqual([{ id: "f1", note: "acme/portal#1 is merged on GitHub: Fix 1\nhttps://github.com/acme/portal/pull/1\n\nacme/portal#2 is merged on GitHub: Fix 2\nhttps://github.com/acme/portal/pull/2" }]);
     expect(await p.panel("merged", { findingId: "f1" })).toBeNull();
     // It failed. The same pull request doesn't fix it now either.
@@ -375,7 +375,7 @@ describe("the connection", () => {
     expect(await p.action("test")).toEqual({ message: "The token can read acme/portal, acme/*." });
     const wrong = async () => p.action("test").then(() => "", (e: Error) => e.message.split("\n")[0]);
     s.server.rights = { issues: "write" };
-    expect(await wrong()).toBe("acme/portal: the token needs “Contents: Read-only”. And 1 more, under Latest runs on the plugin's page.");
+    expect(await wrong()).toBe("acme/portal: the token needs “Contents: Read-only”. And 1 more, under Recent runs on the plugin's page.");
     expect(p.seen.logs.join()).toContain("acme/portal: the token needs “Pull requests: Read-only”.");
     s.server.rights = { contents: "read", pull_requests: "read" };
     s.server.rename(s.portal, "acme/shop");
@@ -441,7 +441,7 @@ describe("agents", () => {
     const { p, server, portal } = await start({ settings: { retest: true } });
     const pull = server.pull(portal);
     const notes = async (address: string) => (await p.review("link", { finding: "f1", address }))!.notes;
-    expect(await notes(PULL)).toMatchObject([{ tone: "info" }, { tone: "warning", text: "When it is merged and nothing else is open, Flawtrail asks the testers for a retest by itself." }]);
+    expect(await notes(PULL)).toMatchObject([{ tone: "info" }, { tone: "warning", text: "When it is merged and nothing else is open, Flawtrail requests a retest automatically." }]);
     expect(await notes(`${BLOB}/main/src/search.ts#L7`)).toHaveLength(1);
     server.merge(pull);
     expect(await notes(PULL)).toHaveLength(1);

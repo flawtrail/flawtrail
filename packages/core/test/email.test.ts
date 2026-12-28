@@ -21,7 +21,7 @@ const visible = (html: string) => html.replace(/<style>[\s\S]*?<\/style>/g, "").
 describe("who can get which emails", () => {
   it("says after each engagement what is going to be deleted, and when", () => {
     const mail = composeEmail([item({ kind: "clean_up", place: "NORD-26-001", note: "Evidence will be deleted on 3 March 2027", path: "/engagements/e1" })], look);
-    expect(mail.subject).toBe("1 engagement is old enough to clean up");
+    expect(mail.subject).toBe("1 engagement has reached its retention time");
     expect(mail.text).toContain("NORD-26-001: Evidence will be deleted on 3 March 2027");
   });
 
@@ -38,12 +38,12 @@ describe("who can get which emails", () => {
 describe("an email", () => {
   it("counts what waits in each place and links there", () => {
     const mail = composeEmail([item(), item({ path: "/findings/f2" }), item({ place: "Grid", path: "/findings/f3" }), item({ kind: "deadline", late: true, place: "Grid", path: "/findings/f4" })], look);
-    expect(mail.subject).toBe("3 new findings to fix, 1 deadline has passed");
+    expect(mail.subject).toBe("3 new findings to fix, 1 finding is overdue");
     expect(mail.text).toContain("Payments: 2\n  https://reports.nordlys.example/findings?system=s1");
     expect(mail.text).toContain("Grid: 1\n  https://reports.nordlys.example/findings/f3");
-    expect(mail.text).toContain("“New findings to fix” and “Deadlines” are on for your account");
+    expect(mail.text).toContain("“New findings to fix” and “Due dates” are turned on in your notification settings");
     expect(mail.text).toContain("https://reports.nordlys.example/settings/notifications");
-    expect(visible(mail.html)).toContain("1 deadline has passed");
+    expect(visible(mail.html)).toContain("1 finding is overdue");
   });
 
   it("keeps the subject short, without a word anybody wrote", () => {
@@ -54,7 +54,7 @@ describe("an email", () => {
 
   it("puts a deadline that has passed before one that is near", () => {
     const { text } = composeEmail([item({ kind: "deadline" }), item({ kind: "deadline", late: true, path: "/findings/f2" })], look);
-    expect(text.indexOf("has passed")).toBeLessThan(text.indexOf("within a week"));
+    expect(text.indexOf("overdue")).toBeLessThan(text.indexOf("within a week"));
   });
 
   it("names a finding only when it was given one, worst first and not without end", () => {
@@ -70,10 +70,10 @@ describe("an email", () => {
 
   it("is in the language of whoever gets it", () => {
     const mail = composeEmail([item({ finding: { ref: "PT-26-001-F1", title: "SQL injection", severity: "critical", note: "" } }), item({ kind: "deadline", late: true, path: "/findings/f2" })], look, "nb");
-    expect(mail.subject).toBe("1 nytt funn å rette, 1 frist er gått ut");
+    expect(mail.subject).toBe("1 nytt funn å rette, 1 funn er over fristen");
     expect(mail.html).toContain('<html lang="nb"');
     expect(mail.text).toContain("- SQL injection (PT-26-001-F1 · Kritisk)");
-    expect(mail.text).toContain("«Nye funn å rette» og «Frister» er slått på for kontoen din");
+    expect(mail.text).toContain("«Nye funn å rette» og «Frister» er slått på i varslene dine");
     // One that nobody has translated is in English.
     expect(composeTestEmail(look, "de").subject).toBe(composeTestEmail(look).subject);
   });

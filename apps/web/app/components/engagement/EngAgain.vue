@@ -11,6 +11,6 @@ defineProps<{ engagementId: string; again: NonNullable<EngagementDetail["again"]
     <div class="min-w-0 flex-1 basis-60 text-sm text-ink">
       <p v-for="d in again.due" :key="d.name">{{ againText(d.name, d.by, d.state) }}</p>
     </div>
-    <Button v-if="again.may" variant="secondary" icon="rotate-ccw" @click="navigateTo(`/ask?again=${engagementId}`)">Test again</Button>
+    <Button v-if="again.may" variant="secondary" icon="rotate-ccw" @click="navigateTo(`/ask?again=${engagementId}`)">Request a new test</Button>
   </div>
 </template>

@@ -22,7 +22,7 @@ If you only test what is your own, you never meet any of this. There is no
 The report says **Prepared for** and the customer's name on the cover. In a header,
 a footer or a theme written as code, it is `{customer}`.
 
-Have you tested for them before? **⋯ → Move something here** on the customer's page
+Have you tested for them before? **⋯ → Move to this customer** on the customer's page
 takes systems and engagements that are already in Flawtrail. What hangs together moves together,
 and you see the whole list first.
 
@@ -39,12 +39,12 @@ For somebody who needs the report once and no account, there is
 
 | Role | What they see | What they do |
 |---|---|---|
-| **Customer contact** | Everything delivered to their company | Assign fixes, ask for retests, accept risk, comment |
+| **Customer contact** | Everything delivered to their company | Assign findings, request retests, accept risk, comment |
 | **System owner** | Findings on the systems they own | The same, for those systems |
-| **Developer** | Findings they were asked to fix, and those on systems they work on | Work on the fix, ask for a retest, comment |
+| **Developer** | Findings they were asked to fix, and those on systems they work on | Work on the fix, request a retest, comment |
 | **Viewer** | Everything delivered to their company | Reads |
 
-They can also [ask for a test](ASKING.md) of their own systems, once you turn that on.
+They can also [request a test](ASKING.md) of their own systems, once you turn that on.
 
 A customer can have as many people as it likes, in different roles. They choose who
 fixes what among their own people, one by one or [as a group](GROUPS.md). Email about new findings and deadlines goes to the
@@ -59,7 +59,7 @@ Whatever their role says, people at a customer never see:
 - your library, planner, themes, or anybody who works for another customer.
 
 Did you write an internal comment that they should read after all? **Share with owners and
-fixers**, in the menu of your own comment, shares that one, once the finding is released. What was
+assignees**, in the menu of your own comment, shares that one, once the finding is released. What was
 said around it stays internal: if it answers an internal comment, they are told that it
 does, but not what that says or who wrote it.
 
@@ -71,7 +71,7 @@ people of a customer under People before they sign in.
 
 A colleague normally gets in to every customer that their role lets them in to. For
 somebody who shouldn't, such as a freelancer or a hired consultancy, open them under
-**Settings → People** and set **Lets them in to** to **Some customers**.
+**Settings → People** and set **Customer access** to **Selected customers**.
 
 They then see those customers only: nothing of the others, and nothing that is your
 own organisation's. Whatever their role allows that reaches over every customer, such

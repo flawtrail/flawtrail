@@ -84,10 +84,10 @@ export function parseOutboundUrl(raw: string, allowed?: string, setting?: string
   // URL also turns the odd spellings of an IPv4 address (127.1, 0x7f000001,
   // 2130706433, 0177.0.0.1) into the plain one.
   const url = URL.parse(raw.trim());
-  if (!url || (url.protocol !== "https:" && url.protocol !== "http:")) throw new OutboundError("Enter a full address that starts with https://.", true);
-  if (url.username || url.password) throw new OutboundError("Leave user names and passwords out of the address.", true);
+  if (!url || (url.protocol !== "https:" && url.protocol !== "http:")) throw new OutboundError("Enter a full URL starting with https://.", true);
+  if (url.username || url.password) throw new OutboundError("Leave user names and passwords out of the URL.", true);
   if (isAllowedHost(url, allowed)) return url;
-  if (url.protocol === "http:") throw new OutboundError("The address must start with https://.", true);
+  if (url.protocol === "http:") throw new OutboundError("The URL must start with https://.", true);
   if (isIP(bare(url.hostname)) && !isPublicAddress(bare(url.hostname))) throw refused(setting);
   return url;
 }

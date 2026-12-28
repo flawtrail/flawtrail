@@ -31,7 +31,7 @@ export const isAskPlace = (v: string): v is AskPlace => Object.hasOwn(ASK_PLACES
 
 /** "Web app, in the test environment"; "" when neither is known. */
 export function askedKindText(kind: string, place: string): string {
-  const what = kind === "unsure" ? "Not sure which kind" : isAskKind(kind) ? ASK_KINDS[kind].label : "";
+  const what = kind === "unsure" ? "Not sure which type" : isAskKind(kind) ? ASK_KINDS[kind].label : "";
   const where = isAskPlace(place) ? ASK_PLACES[place].inside : "";
   if (what && where) return `${what}, ${where}`;
   return what || (where && where[0]!.toUpperCase() + where.slice(1));
@@ -109,9 +109,9 @@ export interface AskMessage {
 // ---------------------------------------------------------------------------
 // The organisation's own questions
 
-export const ASK_QUESTION_TYPES = { choice: "A choice", short: "Short text", long: "Long text" } as const;
+export const ASK_QUESTION_TYPES = { choice: "Multiple choice", short: "Short text", long: "Long text" } as const;
 export type AskQuestionType = keyof typeof ASK_QUESTION_TYPES;
-export const ASK_QUESTION_FOR = { everyone: "Everybody who asks", customers: "Only customers", own: "Only your own people" } as const;
+export const ASK_QUESTION_FOR = { everyone: "Everyone", customers: "Only customers", own: "Only your organisation" } as const;
 export type AskQuestionFor = keyof typeof ASK_QUESTION_FOR;
 
 export const askQuestionSchema = z
@@ -126,14 +126,14 @@ export const askQuestionSchema = z
   .superRefine((q, ctx) => {
     if (q.type !== "choice") return;
     if (q.options.length < 2) ctx.addIssue({ code: "custom", path: ["options"], message: "Write at least two answers to choose from." });
-    if (new Set(q.options).size !== q.options.length) ctx.addIssue({ code: "custom", path: ["options"], message: "The same answer is there twice." });
+    if (new Set(q.options).size !== q.options.length) ctx.addIssue({ code: "custom", path: ["options"], message: "Two of the answers are the same." });
   });
 export type AskQuestion = z.infer<typeof askQuestionSchema>;
 
 export const askQuestionsSchema = z
   .array(askQuestionSchema)
   .max(ASK_LIMITS.questions)
-  .refine((list) => new Set(list.map((q) => q.id)).size === list.length, "One of the questions is there twice.");
+  .refine((list) => new Set(list.map((q) => q.id)).size === list.length, "Two of the questions are the same.");
 
 /** What was kept, as questions. Anything else in there is left out. */
 export const readAskQuestions = (kept: unknown): AskQuestion[] => (Array.isArray(kept) ? kept : []).flatMap((q) => askQuestionSchema.safeParse(q).data ?? []);
@@ -141,11 +141,11 @@ export const readAskQuestions = (kept: unknown): AskQuestion[] => (Array.isArray
 /** Those somebody gets, whether they work at a customer or here. */
 export const askQuestionsFor = (questions: AskQuestion[], outside: boolean): AskQuestion[] => questions.filter((q) => q.for === "everyone" || (q.for === "customers") === outside);
 
-/** "A choice of 3. Has to be answered." */
+/** "Multiple choice, 3 options. Required." */
 export function askQuestionText(q: Pick<AskQuestion, "type" | "options" | "required" | "for">): string {
   return [
-    q.type === "choice" ? `A choice of ${q.options.length}.` : `${ASK_QUESTION_TYPES[q.type]}.`,
-    ...(q.required ? ["Has to be answered."] : []),
+    q.type === "choice" ? `Multiple choice, ${q.options.length} options.` : `${ASK_QUESTION_TYPES[q.type]}.`,
+    ...(q.required ? ["Required."] : []),
     ...(q.for === "customers" ? ["Only for customers."] : q.for === "own" ? ["Only for your own people."] : []),
   ].join(" ");
 }
@@ -192,7 +192,7 @@ export function earlierAnswer(q: AskQuestion, earlier: AskAnswer[]): string {
 
 /** What new and updated installations ask. An administrator can change or remove it. */
 export const STANDARD_ASK_QUESTIONS: AskQuestion[] = [
-  { id: "personal-data", question: "Does it hold personal data?", type: "choice", options: ["No", "Yes, names and contact details", "Yes, also sensitive data"], required: true, for: "everyone" },
+  { id: "personal-data", question: "Does it contain personal data?", type: "choice", options: ["No", "Yes, names and contact details", "Yes, also sensitive data"], required: true, for: "everyone" },
 ];
 
 // ---------------------------------------------------------------------------

@@ -92,7 +92,7 @@ function openPrint(n: number) {
     <aside class="shrink-0 border-b border-line bg-bg [@media(max-height:500px)]:max-lg:max-h-24 [@media(max-height:500px)]:max-lg:overflow-y-auto lg:w-72 lg:border-b-0 lg:border-r">
       <div class="px-4 pb-2 pt-4">
         <h2 class="text-sm font-semibold text-ink">Delivered report</h2>
-        <p class="mt-0.5 text-xs leading-relaxed text-muted [@media(max-height:500px)]:hidden">Each version as the testers delivered it. Findings for your systems are under Findings, with their deadlines.</p>
+        <p class="mt-0.5 text-xs leading-relaxed text-muted [@media(max-height:500px)]:hidden">All delivered versions. Findings for your systems, with due dates, are on the Findings page.</p>
       </div>
       <ol v-if="versions.length" class="flex gap-1 overflow-x-auto px-2 pb-3 lg:flex-col lg:overflow-visible">
         <li v-for="(v, i) in versions" :key="v.number" class="shrink-0">
@@ -123,7 +123,7 @@ function openPrint(n: number) {
         v-if="!versions.length"
         icon="file-clock"
         title="Not delivered yet"
-        description="The report appears here once the testers deliver it. Findings for your systems are released to you at the same time."
+        description="The report appears here when the testers deliver it, together with the findings for your systems."
       />
       <template v-else-if="selected">
         <div class="sticky top-0 z-10 flex min-h-11 [@media(max-height:500px)]:static flex-wrap items-center gap-x-2 gap-y-1 max-lg:py-2 border-b border-line bg-[color-mix(in_oklab,var(--sk-bg)_92%,transparent)] px-4 text-sm backdrop-blur">

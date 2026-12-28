@@ -21,7 +21,7 @@ const ENGAGEMENT = {
     { kind: "ip_range", value: "192.0.2.0/24", notes: "", inScope: false },
   ],
   systems: [{ id: "s1", key: "PORTAL", name: "Portal" }],
-  team: [{ id: "u1", name: "Ada Holm", role: "lead" }, { id: "u2", name: "Per Dahl", role: "reviewer" }],
+  team: [{ id: "u1", name: "Ada Holm", role: "lead" }, { id: "u2", name: "Per Dahl", role: "reviewer" }, { id: "a1", name: "Scout", role: "agent" }],
 };
 const finding = (n: number, more: object = {}) => ({ id: `f${n}`, ref: `PT-26-014-F${String(n).padStart(2, "0")}`, title: `Finding ${n}`, engagement: ENGAGEMENT, ...more });
 
@@ -155,6 +155,12 @@ it("gives the text of the delivered report", async () => {
   const files = await run({ findings: [finding(1)], reports: { e1: { title: "Penetration test", subtitle: "Nordlys Energi", sections: [{ title: "", markdown: "Before the first heading." }, { title: "Summary", markdown: "## Result\n\nGood." }] } } });
   expect(files.get("README.md")).toContain("[report.md](report.md)");
   expect(files.get("report.md")).toMatch(/^# Penetration test\n\nNordlys Energi\n\n> The text of the delivered report\..*\n\nBefore the first heading\.\n\n## Summary\n\n### Result\n\nGood\.\n$/);
+});
+
+it("has the people under Team, and no AI agents", async () => {
+  expect((await run({ findings: [finding(1)] })).get("README.md")).toContain("## Team\n\n- Ada Holm, Lead\n- Per Dahl, QA reviewer\n\n## Findings");
+  const agents = [{ ...ENGAGEMENT, team: [{ id: "a1", name: "Scout", role: "agent" as const }] }];
+  expect((await run({ engagements: agents, findings: [finding(1)] })).get("README.md")).not.toMatch(/## Team|Scout/);
 });
 
 it("puts everything in one file", async () => {

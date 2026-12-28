@@ -68,7 +68,7 @@ async function saveEdit() {
 }
 async function setArchived(v: { id: string; name: string }, value: boolean) {
   await api(`/api/vendors/${v.id}`, { method: "PATCH", body: { archived: value } });
-  toast.success(value ? `Archived ${v.name}` : `Restored ${v.name}`, { description: value ? "It no longer shows up when you pick a consultancy. Its people keep their accounts: deactivate them under People when the contract ends." : undefined });
+  toast.success(value ? `Archived ${v.name}` : `Restored ${v.name}`, { description: value ? "You can no longer choose it. Its consultants keep their accounts. Deactivate them under People when the contract ends." : undefined });
   selectedId.value = null;
   await refresh();
 }
@@ -76,7 +76,7 @@ const activePeople = computed(() => detail.value?.people.filter((p) => p.isActiv
 </script>
 
 <template>
-  <AppPage title="Consultancies" description="Firms you hire to test. Their consultants sign in like everyone else, but only see the engagements they're added to. Reports name the consultancy that did the work.">
+  <AppPage title="Consultancies" description="Companies you hire to do tests. Their consultants only see the engagements they're added to. Reports name the consultancy that did the work.">
     <template #actions>
       <Button variant="primary" icon="plus" @click="startCreate">Add consultancy</Button>
     </template>
@@ -121,7 +121,7 @@ const activePeople = computed(() => detail.value?.people.filter((p) => p.isActiv
       v-else-if="!pending"
       icon="handshake"
       :title="archived ? 'Nothing archived' : 'No consultancies yet'"
-      :description="archived ? 'Consultancies you stop working with show up here.' : 'Add the firms you hire for penetration tests, then add their consultants under People.'"
+      :description="archived ? 'Archived consultancies are listed here.' : 'Add the companies you hire for pentests, then add their consultants under People.'"
       compact
     >
       <Button v-if="!archived" variant="primary" icon="plus" @click="startCreate">Add consultancy</Button>
@@ -185,15 +185,15 @@ const activePeople = computed(() => detail.value?.people.filter((p) => p.isActiv
               </NuxtLink>
             </li>
           </ul>
-          <p v-else class="text-sm text-muted">Not on an engagement yet. Choose the consultancy when you plan one.</p>
+          <p v-else class="text-sm text-muted">No engagements yet. Choose the consultancy when you create one.</p>
         </section>
 
         <section class="flex flex-col items-start gap-2 border-t border-line pt-5">
           <template v-if="!detail.archived">
             <Button variant="ghost" icon="archive" @click="setArchived(detail, true)">Archive</Button>
             <p class="text-xs text-muted">
-              Hides it when picking a consultancy. Delivered reports keep its name.
-              <template v-if="activePeople"> {{ plural(activePeople, "consultant") }} can still sign in; deactivate them under People.</template>
+              You can no longer choose it for new engagements. Delivered reports keep its name.
+              <template v-if="activePeople"> {{ plural(activePeople, "consultant") }} can still sign in. Deactivate them under People.</template>
             </p>
           </template>
           <Button v-else variant="secondary" icon="archive-restore" @click="setArchived(detail, false)">Restore</Button>

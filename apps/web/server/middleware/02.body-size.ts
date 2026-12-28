@@ -14,7 +14,7 @@ const OPEN: [string, number][] = [
 ];
 const WITH_BODY = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
-const tooLarge = () => createError({ statusCode: 413, statusMessage: "That is too much to send at once." });
+const tooLarge = () => createError({ statusCode: 413, statusMessage: "The request is too large." });
 
 export default defineEventHandler(async (event) => {
   if (!WITH_BODY.has(event.method)) return;
@@ -46,6 +46,6 @@ function readUpTo(request: IncomingMessage, max: number): Promise<Buffer> {
     });
     request.on("end", () => resolve(Buffer.concat(parts)));
     request.on("error", reject);
-    request.on("close", () => reject(createError({ statusCode: 400, statusMessage: "The request was cut off." })));
+    request.on("close", () => reject(createError({ statusCode: 400, statusMessage: "The request was incomplete." })));
   });
 }

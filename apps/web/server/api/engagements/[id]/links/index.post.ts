@@ -18,12 +18,12 @@ export default defineEventHandler(async (event) => {
   const b = await readValid(event, body);
   const expiresAt = new Date(b.until);
   const ahead = expiresAt.getTime() - Date.now();
-  if (ahead <= 0) throw createError({ statusCode: 400, statusMessage: "Choose a day that isn't over." });
+  if (ahead <= 0) throw createError({ statusCode: 400, statusMessage: "Choose today or a later date." });
   // People choose a day, and that one lasts until it is over where they are.
-  if (ahead > (org.reportLinkDays + 1) * DAY) throw createError({ statusCode: 400, statusMessage: `A link can work for ${org.reportLinkDays === 1 ? "one day" : `${org.reportLinkDays} days`} at most.` });
+  if (ahead > (org.reportLinkDays + 1) * DAY) throw createError({ statusCode: 400, statusMessage: `A link can be valid for at most ${org.reportLinkDays === 1 ? "one day" : `${org.reportLinkDays} days`}.` });
   const version = await prisma.reportVersion.findUnique({ where: { engagementId_number: { engagementId: id, number: b.version } }, select: { id: true, kind: true, pdfAssetId: true } });
   if (version?.kind !== "delivery") notFound("That version");
-  if (e.status !== "delivered" && e.status !== "closed") throw createError({ statusCode: 409, statusMessage: "The report is being worked on again. Deliver it first." });
+  if (e.status !== "delivered" && e.status !== "closed") throw createError({ statusCode: 409, statusMessage: "The report is being edited. Deliver it first." });
   await throttle(event, `report-link:${user.id}`, { limit: 30, windowMs: 10 * 60_000, lockMs: 10 * 60_000 });
   const { token, password, stored } = await newLinkSecrets();
   const link = await prisma.reportLink.create({ data: { ...stored, versionId: version.id, recipient: b.recipient, createdById: user.id, expiresAt }, include: LINK_FACTS });

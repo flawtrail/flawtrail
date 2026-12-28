@@ -339,7 +339,7 @@ describe("trying the connection", () => {
   it("has Azure DevOps check a work item, and makes none", async () => {
     const server = azure();
     const p = await plugin(server, { person: ADA, settings: { areaPath: "Web", progress: "active", done: "Closed" } });
-    expect(await p.action("test")).toEqual({ message: "Flawtrail can make a Task in Security." });
+    expect(await p.action("test")).toEqual({ message: "Flawtrail can create a Task in Security." });
     expect(p.seen.requests.some((r) => r.url.includes("validateOnly=true"))).toBe(true);
     expect(server.items).toHaveLength(0);
   });

@@ -50,7 +50,7 @@ const linkedStatus = () => STATUS_FILTER[one(route.query.status) ?? ""] ?? stand
 const status = ref<StatusFilter>(linkedStatus());
 const type = ref<string>(one(route.query.type) ?? "all");
 const customer = ref<string>(one(route.query.customer) ?? "all");
-const customerOptions = computed(() => [{ value: "all", label: "Every customer" }, ...customerChoices.value]);
+const customerOptions = computed(() => [{ value: "all", label: "All customers" }, ...customerChoices.value]);
 const mine = ref(one(route.query.mine) === "1");
 const query = ref(one(route.query.q) ?? "");
 const q = refDebounced(query, 250);
@@ -90,11 +90,11 @@ const filtered = computed(() => type.value !== "all" || customer.value !== "all"
 const statusOptions = computed(() => [
   ...(isTester.value ? [{ value: "open" as const, label: "In progress" }, { value: "delivered" as const, label: "Delivered" }] : []),
   { value: "all" as const, label: "All" },
-  ...(decides ? [{ value: "asked" as const, label: "Asked for", count: waiting.value.asks }] : asks || status.value === "asked" ? [{ value: "asked" as const, label: "Asked for", count: waiting.value.askedBack }] : []),
+  ...(decides ? [{ value: "asked" as const, label: "Test requests", count: waiting.value.asks }] : asks || status.value === "asked" ? [{ value: "asked" as const, label: "Test requests", count: waiting.value.askedBack }] : []),
 ]);
 // A link from the home page or an email, while this page is open already.
 watch(() => route.query.status, () => route.path === "/engagements" && linkedStatus() !== status.value && (status.value = linkedStatus()));
-const typeOptions = [{ value: "all", label: "Every type" }, ...ENGAGEMENT_TYPES.map((t) => ({ value: t, label: ENGAGEMENT_TYPE_META[t].label, icon: ENGAGEMENT_TYPE_META[t].icon }))];
+const typeOptions = [{ value: "all", label: "All types" }, ...ENGAGEMENT_TYPES.map((t) => ({ value: t, label: ENGAGEMENT_TYPE_META[t].label, icon: ENGAGEMENT_TYPE_META[t].icon }))];
 
 const creating = ref(false);
 const start = ref<{ title?: string; type?: string }>({});
@@ -119,7 +119,7 @@ function windowHint(e: Row): { text: string; tone: string } | null {
   if (e.status === "delivered" || e.status === "closed") return e.deliveredAt ? { text: `Delivered ${formatDate(e.deliveredAt, { day: "numeric", month: "short" })}`, tone: "text-muted" } : null;
   if (e.status === "planned" && e.startDate) {
     const d = daysFrom(e.startDate);
-    return d > 0 ? { text: `Starts in ${plural(d, "day")}`, tone: "text-muted" } : d === 0 ? { text: "Starts today", tone: "text-accent" } : { text: `Was due to start ${plural(-d, "day")} ago`, tone: "text-warning" };
+    return d > 0 ? { text: `Starts in ${plural(d, "day")}`, tone: "text-muted" } : d === 0 ? { text: "Starts today", tone: "text-accent" } : { text: `Planned to start ${plural(-d, "day")} ago`, tone: "text-warning" };
   }
   if (e.status === "active" && e.endDate) {
     const d = daysFrom(e.endDate);
@@ -132,8 +132,8 @@ const go = (e: Row) => navigateTo(`/engagements/${e.id}`);
 
 <template>
   <PageBody width="xl">
-    <PageHeader title="Engagements" :description="isTester ? 'Every test, from planning to the delivered report.' : 'Tests of your systems whose reports were delivered to you.'">
-      <Button v-if="asks && !data.canCreate" variant="primary" icon="plus" @click="navigateTo('/ask')">Ask for a test</Button>
+    <PageHeader title="Engagements" :description="isTester ? 'All tests, from planning to the delivered report.' : 'Delivered tests of your systems.'">
+      <Button v-if="asks && !data.canCreate" variant="primary" icon="plus" @click="navigateTo('/ask')">Request a test</Button>
       <Button v-if="data.canCreate" variant="primary" icon="plus" @click="creating = true">New engagement</Button>
     </PageHeader>
 
@@ -142,7 +142,7 @@ const go = (e: Row) => navigateTo(`/engagements/${e.id}`);
       <template v-if="status !== 'asked'">
         <Select v-model="type" :options="typeOptions" class="w-40" aria-label="Type of test" />
         <Select v-if="severalCustomers" v-model="customer" :options="customerOptions" class="w-48" aria-label="Customer" />
-        <Button v-if="isTester" variant="secondary" size="sm" :pressed="mine" :icon="mine ? 'check' : 'user-round'" :class="mine && 'border-accent text-accent'" @click="mine = !mine">Only mine</Button>
+        <Button v-if="isTester" variant="secondary" size="sm" :pressed="mine" :icon="mine ? 'check' : 'user-round'" :class="mine && 'border-accent text-accent'" @click="mine = !mine">My engagements</Button>
         <TextField v-model="query" icon="search" placeholder="Search by title or code" class="ml-auto w-full sm:w-52" aria-label="Search engagements" />
       </template>
     </div>
@@ -153,7 +153,7 @@ const go = (e: Row) => navigateTo(`/engagements/${e.id}`);
         <thead>
           <tr>
             <th class="w-full">Engagement</th>
-            <th class="hidden w-[10.5rem] md:table-cell">Test window</th>
+            <th class="hidden w-[10.5rem] md:table-cell">Testing window</th>
             <th class="hidden w-[8rem] xl:table-cell">Team</th>
             <th class="hidden w-[15.625rem] sm:table-cell">Findings</th>
             <th class="hidden w-[6rem] text-right xl:table-cell">Updated</th>
@@ -214,8 +214,8 @@ const go = (e: Row) => navigateTo(`/engagements/${e.id}`);
     <EmptyState
       v-else
       icon="crosshair"
-      :title="filtered ? 'No engagement matches' : status === 'delivered' ? 'Nothing delivered yet' : isTester ? 'No engagements in progress' : 'Nothing delivered to you yet'"
-      :description="filtered ? 'Try another type or search, or clear the filters.' : isTester ? 'Plan an engagement to start testing: scope, team, dates and checklists.' : 'When the security team delivers a report on one of your systems, it shows up here with its findings.'"
+      :title="filtered ? 'No engagements match' : status === 'delivered' ? 'No delivered engagements yet' : isTester ? 'No engagements in progress' : 'No delivered reports yet'"
+      :description="filtered ? 'Change your search or clear the filters.' : isTester ? 'Create an engagement to set the scope, team, dates and checklists.' : 'When a report on one of your systems is delivered, you find it here with its findings.'"
     >
       <Button v-if="filtered" variant="secondary" @click="type = 'all'; customer = 'all'; mine = false; query = ''">Clear filters</Button>
       <Button v-else-if="data.canCreate" variant="primary" icon="plus" @click="creating = true">New engagement</Button>

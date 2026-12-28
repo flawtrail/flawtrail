@@ -42,10 +42,10 @@ export const inboxScope = (user: SessionUser) => rules.inboxScope(user);
 export function lockWords(lock: string): string | null {
   const words: Record<LockState, string | null> = {
     "": null,
-    locking: "This engagement is being locked away, so nobody can change it.",
-    locked: "This engagement is locked away. Whoever has its passphrase can unlock it.",
+    locking: "This engagement is being locked, so it can't be changed.",
+    locked: "This engagement is locked. Anyone on the team with the passphrase can unlock it.",
     unlocking: "This engagement is being unlocked. Try again in a moment.",
-    reading: "This engagement was unlocked for reading only, so nobody can change it.",
+    reading: "This engagement is unlocked as read-only, so it can't be changed.",
   };
   return words[lock as LockState] ?? null;
 }
@@ -77,7 +77,7 @@ export async function requireEngagement(event: H3Event, id: string, need?: "full
   if (need === "write" && !access.canWrite) deny(rules.isClosedEngagement(access.engagement.status) ? "This engagement is closed. Reopen it to make changes." : "Only the engagement's testers can change this.");
   if (need === "manage" && !access.canManage) deny("Only the engagement lead or a security lead can change this.");
   if (need === "review" && !access.canReview) deny("Only the engagement's QA reviewers can do this.");
-  if (need === "deliver" && !access.canDeliver) deny("Only the engagement lead or reviewer with delivery rights can deliver the report.");
+  if (need === "deliver" && !access.canDeliver) deny("Only the engagement lead, or a reviewer who can deliver reports, can deliver the report.");
   return access;
 }
 

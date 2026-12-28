@@ -30,7 +30,7 @@ const KEEPING = [
   { title: "Updates", text: "Administrators are told when there is a new version. Swap the compose file and start it again: the database is brought up to date first." },
   { title: "Monitoring", text: "A status page inside, and OpenTelemetry for the outside. There is a finished Grafana dashboard, and no finding's text ends up in a trace." },
   { title: "Files in S3", text: "Evidence and reports can live in a bucket instead of on a disk. They are encrypted before they get there." },
-  { title: "Your sign-in", text: "Entra ID or any OpenID Connect provider, passkeys, and a second step you can demand of everyone." },
+  { title: "Your sign-in", text: "Entra ID or any OpenID Connect provider, passkeys, and two-factor authentication you can require for everyone." },
   { title: "Without internet", text: "It works in a closed network. Plugins come with it, or from a folder of your own." },
 ];
 

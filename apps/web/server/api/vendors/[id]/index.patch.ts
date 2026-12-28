@@ -4,7 +4,7 @@ export default defineEventHandler(async (event) => {
   const user = await requirePermission(event, "users.manage");
   const id = param(event);
   const before = await prisma.vendor.findUnique({ where: { id } });
-  if (!before) notFound("That vendor");
+  if (!before) notFound("That consultancy");
   const b = await readValid(event, vendorPatchSchema);
   if (b.name) await assertVendorNameFree(b.name, id);
   const v = await prisma.vendor.update({ where: { id }, data: b, include: { _count: { select: { users: true, engagements: true } } } });

@@ -36,7 +36,7 @@ export function encodeCursor(row: { createdAt: Date; id: string }): string {
 export function decodeCursor(c: string): { t: Date; id: string } {
   const [t, id] = Buffer.from(c, "base64url").toString("utf8").split("|");
   const d = new Date(t ?? "");
-  if (!id || Number.isNaN(d.getTime())) throw createError({ statusCode: 400, statusMessage: "That page link is out of date. Reload the list." });
+  if (!id || Number.isNaN(d.getTime())) throw createError({ statusCode: 400, statusMessage: "The list has changed. Reload it." });
   return { t: d, id };
 }
 

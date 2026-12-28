@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        **A security hole? Please don't write it here.** Use *Report a vulnerability* under the Security tab.
+        **A security vulnerability? Please don't write it here.** Use *Report a vulnerability* under the Security tab.
 
         Leave out real findings, names, addresses and tokens, in screenshots too.
   - type: textarea

@@ -26,7 +26,7 @@ on how to set it up.
 | [Microsoft Teams](../plugins/teams/README.md) | The same as Slack, in a Teams channel | Microsoft Teams |
 | [HackerOne](../plugins/hackerone/README.md) | Brings accepted bug bounty reports to the inbox or an engagement, and shows on the finding where they stand | HackerOne |
 | [Bugcrowd](../plugins/bugcrowd/README.md) | The same for submissions on Bugcrowd | Bugcrowd |
-| [Bug bounty](../plugins/bounty/README.md) | For hunters: follows your own reports on HackerOne and Bugcrowd, and helps you and your agents hand in the next one | HackerOne, Bugcrowd |
+| [Bug bounty](../plugins/bounty/README.md) | For hunters: follows your own reports on HackerOne and Bugcrowd, and helps you and your agents submit the next one | HackerOne, Bugcrowd |
 | [CVE lookup](../plugins/cve-lookup/README.md) | Severity, likelihood of attacks and known attacks for the CVEs in a finding | NVD, FIRST, CISA; they get only the CVE numbers |
 | [MITRE ATT&CK](../plugins/attack/README.md) | Techniques on findings, and what a test covers: on the engagement, in the report and in the ATT&CK Navigator | Nothing |
 | [More scanners](../plugins/scanners/README.md) | Imports Nmap, testssl.sh, OpenVAS / Greenbone, Qualys, InsightVM / Nexpose, Acunetix, Invicti / Netsparker, Nikto, Prowler, ScoutSuite and PingCastle, and [any CSV file](../plugins/scanners/README.md#any-other-csv-file) that you describe | Nothing |
@@ -38,7 +38,7 @@ on how to set it up.
 
 ## Installing
 
-1. Open **Browse** and choose **Look at it**.
+1. Open **Browse** and choose **View**.
 2. Read what it may do and which systems it contacts. Flawtrail enforces both
    lists: the plugin can't go beyond them.
 3. **Allow and install.** If it needs settings, such as an address and a token,
@@ -47,7 +47,7 @@ on how to set it up.
 ## New versions
 
 A number beside **Settings** and **Plugins** says how many of your plugins have a newer
-version. **Get …** shows what is new and the same page again. What the new version
+version. **Update to …** shows what is new and the same page again. What the new version
 asks for on top is marked as new. The last ten versions you used are kept, so you can
 go back.
 
@@ -102,7 +102,7 @@ new versions**.
 - A version that turned out to be harmful is withdrawn there, and stops by itself in
   every Flawtrail that reads the list.
 
-To turn it off, switch **Look for new versions** off under **Sources**. You keep what you
+To turn it off, switch **Check for new versions automatically** off under **Sources**. You keep what you
 have, and the plugins that come with Flawtrail can still be installed. Whoever runs the
 server can turn it off for good, or choose [another list](#for-operators).
 
@@ -159,7 +159,7 @@ it.
   which refuses addresses on your private network unless the operator allows
   them (below).
 - **AI agents:** only the tools you approved, and only in the engagements the agent is on.
-  **Agents may use this plugin** on the plugin's page keeps agents away from all of them.
+  **Let agents use this plugin** on the plugin's page keeps agents away from all of them.
 - **Tokens and passwords:** Flawtrail stores them encrypted and adds them to the
   request itself. The plugin never sees them.
 - **Screens:** shown in a closed frame. It has no cookies, can't get at the page
@@ -177,17 +177,17 @@ nothing to read, or keep it out of the engagements that matter.
 
 ### Keeping an engagement out
 
-**Keep plugins out of this engagement** under the engagement's settings
+**Turn off plugins for this engagement** under the engagement's settings
 closes it to all plugins: they can't read or change it, and they don't hear
 that anything happened in it.
 
 ## When something goes wrong
 
-- **Latest runs** on the plugin's page shows what it did, what it logged and
+- **Recent runs** on the plugin's page shows what it did, what it logged and
   why it failed.
 - The switch turns one plugin off. **Turn all off** stops every one at once.
 - A plugin that fails never holds up a page, QA or a delivery.
-- **It was made for another version of Flawtrail:** the file you installed is
+- **It was built for another version of Flawtrail:** the file you installed is
   still the one you approved, but this Flawtrail can't read it. Install the
   version its page names. The settings stay. Tokens and passwords have to be
   filled in again, because Flawtrail can't tell any more where they were meant to

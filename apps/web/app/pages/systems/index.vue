@@ -16,7 +16,7 @@ if (severalCustomers.value) onMounted(() => void load());
 const show = ref<"all" | "mine">(route.query.mine === "1" || (isOwner.value && !atCustomer.value && route.query.mine !== "0") ? "mine" : "all");
 const archived = ref(route.query.archived === "1");
 const customer = ref(typeof route.query.customer === "string" ? route.query.customer : "all");
-const customerOptions = computed(() => [{ value: "all", label: "Every customer" }, ...customerChoices.value]);
+const customerOptions = computed(() => [{ value: "all", label: "All customers" }, ...customerChoices.value]);
 const search = ref(typeof route.query.q === "string" ? route.query.q : "");
 const q = ref(search.value);
 let timer: ReturnType<typeof setTimeout> | undefined;
@@ -49,9 +49,10 @@ const totalOpen = (s: { risk: { open: Record<string, number> } }) => Object.valu
 
 <template>
   <PageBody width="xl">
-    <PageHeader title="Systems" :description="atCustomer ? 'What we test for you, and what is still open on it.' : 'What gets tested, who owns it and what is still open on it.'">
-      <Button v-if="me?.asking?.may" :variant="canManage ? 'secondary' : 'primary'" icon="clipboard" @click="navigateTo('/ask')">Ask for a test</Button>
-      <Button v-if="canManage" variant="primary" icon="plus" @click="creating = true">New system</Button>
+    <PageHeader title="Systems" :description="atCustomer ? 'Your systems and their open findings.' : 'Everything you test, with owners and open findings.'">
+      <!-- Without their icons the two fit beside the title on a phone. -->
+      <Button v-if="me?.asking?.may" :variant="canManage ? 'secondary' : 'primary'" icon="clipboard" class="max-sm:[&_svg]:hidden" @click="navigateTo('/ask')">Request a test</Button>
+      <Button v-if="canManage" variant="primary" icon="plus" class="max-sm:[&_svg]:hidden" @click="creating = true">New system</Button>
     </PageHeader>
 
     <div class="flex flex-wrap items-center gap-2 pb-4">
@@ -75,7 +76,7 @@ const totalOpen = (s: { risk: { open: Record<string, number> } }) => Object.valu
             <div class="flex items-center gap-2">
               <Icon :name="kind(s.kind).icon" :size="17" class="shrink-0 text-accent" />
               <span class="text-base font-semibold [overflow-wrap:anywhere]">{{ s.name }}</span>
-              <Icon v-if="s.mine" name="user-round-check" :size="15" title="You look after this system" />
+              <Icon v-if="s.mine" name="user-round-check" :size="15" title="You own this system" />
               <span v-if="s.archived" class="text-xs text-muted">Archived</span>
               <Icon name="chevron-right" class="ml-auto shrink-0 text-muted md:hidden" :size="16" />
             </div>
@@ -89,7 +90,7 @@ const totalOpen = (s: { risk: { open: Record<string, number> } }) => Object.valu
               <span v-if="s.risk.overdue" class="font-semibold text-danger">{{ s.risk.overdue }} overdue</span>
               <span>{{ plural(s.engagements, "engagement") }}</span>
               <span>{{ s.lastTested ? "Last tested " + formatDate(s.lastTested, { day: "numeric", month: "short", year: "numeric" }) : "Never tested" }}</span>
-              <span v-if="s.testAgain" class="font-medium text-warning">Time to test it again</span>
+              <span v-if="s.testAgain" class="font-medium text-warning">Due for a new test</span>
             </div>
           </div>
         </NuxtLink>
@@ -100,7 +101,7 @@ const totalOpen = (s: { risk: { open: Record<string, number> } }) => Object.valu
         <thead>
           <tr>
             <th class="w-full min-w-48">System</th>
-            <th class="w-40">Kind</th>
+            <th class="w-40">Type</th>
             <th class="w-24">Criticality</th>
             <th class="w-40">Owners</th>
             <th class="w-52">Open findings</th>
@@ -115,7 +116,7 @@ const totalOpen = (s: { risk: { open: Record<string, number> } }) => Object.valu
               <NuxtLink :to="`/systems/${s.id}`" class="flex min-w-0 items-center gap-2 outline-none focus-visible:underline" @click.stop>
                 <span class="w-16 shrink-0 font-mono text-[0.75rem] font-medium text-ink-2 [overflow-wrap:anywhere]">{{ s.key }}</span>
                 <span class="min-w-0"><span class="block font-medium text-ink [overflow-wrap:anywhere]">{{ s.name }}</span><span v-if="s.customer" class="block text-xs text-muted [overflow-wrap:anywhere]">{{ s.customer.name }}</span></span>
-                <Tooltip v-if="s.mine" content="You look after this system"><Icon name="user-round-check" :size="14" class="shrink-0 text-accent" /></Tooltip>
+                <Tooltip v-if="s.mine" content="You own this system"><Icon name="user-round-check" :size="14" class="shrink-0 text-accent" /></Tooltip>
                 <Tag v-if="s.archived" class="shrink-0">Archived</Tag>
               </NuxtLink>
             </td>
@@ -131,13 +132,13 @@ const totalOpen = (s: { risk: { open: Record<string, number> } }) => Object.valu
             </td>
             <td>
               <SeverityBar v-if="totalOpen(s)" :counts="s.risk.open" />
-              <span v-else class="text-xs text-faint">Nothing open</span>
+              <span v-else class="text-xs text-faint">None</span>
             </td>
             <td :class="['text-right tabular-nums', s.risk.overdue ? 'font-semibold text-danger' : 'text-faint']">{{ s.risk.overdue }}</td>
             <td class="text-xs whitespace-nowrap text-muted">
               <template v-if="s.lastTested">{{ formatDate(s.lastTested, { day: "numeric", month: "short", year: "numeric" }) }}</template>
               <span v-else class="text-faint">Never</span>
-              <span v-if="s.testAgain" class="block font-medium whitespace-normal text-warning">Time to test again</span>
+              <span v-if="s.testAgain" class="block font-medium whitespace-normal text-warning">Due for a new test</span>
             </td>
             <td class="text-right tabular-nums text-ink-2">{{ s.engagements }}</td>
           </tr>
@@ -148,8 +149,8 @@ const totalOpen = (s: { risk: { open: Record<string, number> } }) => Object.valu
     <EmptyState
       v-else-if="!pending"
       icon="server"
-      :title="q ? `No systems match “${q}”` : customer !== 'all' ? 'No systems here' : show === 'mine' ? 'You don\'t look after any systems' : archived ? 'No archived systems' : 'No systems yet'"
-      :description="q ? 'Try the key, part of the name, or a tag.' : show === 'mine' ? 'A security lead adds you as an owner, or an owner adds you as somebody technical, when a system is yours.' : 'Add the applications and networks you test, and who owns them. Findings attach to a system, so owners see them across every engagement.'"
+      :title="q ? `No systems match “${q}”` : customer !== 'all' ? 'No systems for this customer' : show === 'mine' ? 'You don\'t own any systems' : archived ? 'No archived systems' : 'No systems yet'"
+      :description="q ? 'Search for the key, a part of the name or a tag.' : show === 'mine' ? 'A security lead can add you as an owner, or an owner can add you as a technical contact.' : 'Add the applications and networks you test, and their owners. Owners can follow the findings on their systems across all engagements.'"
     >
       <Button v-if="show === 'mine' && !q" size="sm" variant="secondary" @click="show = 'all'">Show all systems</Button>
       <Button v-else-if="canManage && !q && !archived" size="sm" variant="primary" icon="plus" @click="creating = true">New system</Button>

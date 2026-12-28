@@ -64,7 +64,7 @@ export interface Details extends Listed {
   messages: Message[];
   paid: Payment[];
   closed: string;
-  /** Only begun there, and not handed in. */
+  /** Only begun there, and not submitted. */
   draft: boolean;
   text: { description: string; impact: string; /** Whoever rated it. */ severity: Severity | null; cwe: string; cvss: string; affected: string[] };
 }
@@ -90,7 +90,7 @@ export interface Rules {
   text: string;
   inside: Asset[];
   outside: Asset[];
-  /** What isn't worth reporting, and other rules by kind of flaw. */
+  /** What isn't worth reporting, and other rules by kind of vulnerability. */
   exceptions: string[];
   news: { title: string; at: string; text: string }[];
 }
@@ -116,15 +116,15 @@ export interface Platform {
   tellsAll?: boolean;
   /** Its list has what was only begun there too, and only the report itself says so. */
   listsDrafts?: boolean;
-  /** One page of everything that was handed in with this account. */
+  /** One page of everything that was submitted with this account. */
   list(page: number): Promise<{ reports: Listed[]; more: boolean }>;
   get(id: string): Promise<Details | null>;
   /** By its handle or the address of its page. */
   programme(name: string): Promise<Programme | null>;
   rules(programme: Programme): Promise<Rules>;
-  /** The kinds of flaw a report can be filed under. Empty where only their form has them. */
+  /** The kinds of vulnerability a report can be filed under. Empty where only their form has them. */
   weaknesses(programme: Programme): Promise<Weakness[]>;
-  /** Only where a program may hand in. Elsewhere people do it on the platform's own form. */
+  /** Only where a program may submit. Elsewhere people do it on the platform's own form. */
   handIn?(report: HandIn): Promise<{ id: string; href: string }>;
 }
 

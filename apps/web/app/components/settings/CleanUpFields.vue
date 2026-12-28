@@ -14,9 +14,9 @@ const toggle = (k: CleanUp, on: boolean) => (what.value = CLEAN_UP_KEYS.filter((
 
 <template>
   <div class="flex flex-col gap-4">
-    <NumberField v-model="months" label="Months after the report was delivered" :min="1" :max="CLEAN_UP_MONTHS_MAX" unit="months" class="max-w-60" />
+    <NumberField v-model="months" label="Time after delivery" :min="1" :max="CLEAN_UP_MONTHS_MAX" unit="months" class="max-w-60" />
     <fieldset class="flex flex-col gap-3">
-      <legend class="mb-2 text-xs font-medium text-ink-2">What happens then</legend>
+      <legend class="mb-2 text-xs font-medium text-ink-2">What to do</legend>
       <Checkbox v-for="k in CLEAN_UP_KEYS" :key="k" :model-value="covered(k) || what.includes(k)" :disabled="covered(k)" :label="CLEAN_UPS[k].label" :help="CLEAN_UPS[k].help" @update:model-value="(v: boolean) => toggle(k, v)" />
     </fieldset>
   </div>

@@ -20,7 +20,7 @@ const MAX_PACKETS = 100_000;
 const MAX_DEPTH = 12;
 const TOO_LARGE = "The repository is too large to read. Its author can put the plugin in a repository of its own.";
 const BROKEN = "The server's answer can't be read.";
-const NOT_FOUND = "There is no public git repository at that address.";
+const NOT_FOUND = "There is no public git repository at that URL.";
 
 // ── Lines: four hex digits with the length, then the text ──
 

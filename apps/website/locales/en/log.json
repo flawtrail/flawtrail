@@ -13,11 +13,11 @@
       "text": "Something in the log is about that address, within 15 minutes of it."
     },
     "other": {
-      "title": "We were working then, but not on that address",
+      "title": "Our team was active then, but not on that address",
       "text": "The log only has what somebody wrote down, so ask the team before you say no."
     },
     "working": {
-      "title": "We were working then",
+      "title": "Our team was active then",
       "text": "Compare it with what the customer saw."
     },
     "maybe": {
@@ -25,7 +25,7 @@
       "text": "Something that started before has no end in the log, so it may still have been going on."
     },
     "nothing": {
-      "title": "Nothing in the log then",
+      "title": "No activity logged then",
       "text": "The log only has what somebody wrote down, so ask the team before you say no."
     }
   }

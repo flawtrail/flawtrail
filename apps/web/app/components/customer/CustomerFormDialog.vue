@@ -34,7 +34,7 @@ watch(
 );
 const keyError = computed(() => (form.key && !/^[A-Za-z][A-Za-z0-9]{1,9}$/.test(form.key.trim()) ? "Use 2–10 letters or digits, starting with a letter." : null));
 const example = computed(() => `${(form.key.trim() || "NORD").toUpperCase()}-${String(new Date().getFullYear()).slice(2)}-001`);
-const themeOptions = computed(() => [{ value: "none", label: "The default theme" }, ...(ws.value?.themes ?? []).map((t) => ({ value: t.id, label: t.name }))]);
+const themeOptions = computed(() => [{ value: "none", label: "Default theme" }, ...(ws.value?.themes ?? []).map((t) => ({ value: t.id, label: t.name }))]);
 
 async function save() {
   if (!form.name.trim() || !form.key.trim() || keyError.value || saving.value) return;
@@ -58,7 +58,7 @@ async function save() {
 </script>
 
 <template>
-  <Dialog v-model:open="open" :title="customer ? `Edit ${customer.name}` : 'New customer'" :description="customer ? undefined : 'Its people see only what you deliver to it, and nothing of your other customers.'" size="md">
+  <Dialog v-model:open="open" :title="customer ? `Edit ${customer.name}` : 'New customer'" :description="customer ? undefined : 'People at this customer only see what you deliver to them, never your other customers.'" size="md">
     <form id="customer-form" class="flex flex-col gap-4" @submit.prevent="save">
       <div class="grid gap-3 sm:grid-cols-[minmax(0,1fr)_10rem]">
         <TextField v-model="form.name" label="Name" placeholder="e.g. Nordlys Energi" autofocus required />
@@ -68,8 +68,8 @@ async function save() {
         <TextField v-model="form.contactName" label="Contact person" />
         <TextField v-model="form.contactEmail" label="Contact email" type="email" />
       </div>
-      <Select v-model="form.themeId" label="Report theme" :options="themeOptions" help="New engagements for this customer start with it." />
-      <TextArea v-model="form.notes" label="Notes" :rows="3" autosize placeholder="Contract, rates, how they want the report" help="Only your own people see these." />
+      <Select v-model="form.themeId" label="Report theme" :options="themeOptions" help="Used for new engagements for this customer." />
+      <TextArea v-model="form.notes" label="Notes" :rows="3" autosize placeholder="Contract, rates, report preferences" help="Only visible to your organisation." />
       <p v-if="error" class="text-sm text-danger" role="alert">{{ error }}</p>
     </form>
     <template #footer>

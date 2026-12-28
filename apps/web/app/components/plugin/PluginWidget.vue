@@ -18,7 +18,7 @@ const shown = computed({
   set: (now) => now !== undefined && (kept.value = { ...kept.value, [props.id]: { at: Date.now(), shown: now } }),
 });
 const { error, loading, load } = usePluginAnswer(async () => {
-  if (!from.value) throw new Error("The plugin this is from isn't there any more.");
+  if (!from.value) throw new Error("The plugin for this widget was removed.");
   // "Nothing to show" comes as an empty reply, which isn't the same as no reply yet.
   return (await runPlugin<WidgetResult | undefined>(from.value.plugin.id, "widget", from.value.widget.id, {})) ?? null;
 }, shown);
@@ -38,6 +38,6 @@ const headingId = useId();
     <p v-if="error" class="text-sm text-muted [overflow-wrap:anywhere]">{{ error }} <button type="button" class="font-medium text-accent hover:underline" @click="load">Try again</button></p>
     <LoadingText v-else-if="shown === undefined" class="min-h-24 items-start">Loading…</LoadingText>
     <PluginBlocks v-else-if="shown && (shown.blocks.length || shown.actions.length)" :blocks="shown.blocks" :actions="shown.actions" :plugin="from!.plugin" @changed="load" />
-    <p v-else class="text-sm text-muted">There is nothing here now.</p>
+    <p v-else class="text-sm text-muted">Nothing to show.</p>
   </section>
 </template>

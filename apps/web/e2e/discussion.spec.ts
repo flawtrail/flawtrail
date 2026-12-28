@@ -49,7 +49,7 @@ test("everything that was said is one line, and internal comments stand out", as
     await box.getByPlaceholder("Reply").fill("No, only their roles.");
     await box.getByPlaceholder("Reply").press("Control+Enter");
     await expect(said(page)).toHaveCount(3);
-    await expect(said(page).nth(2)).toContainText("Answers Admin: “Do we name the test accounts?”");
+    await expect(said(page).nth(2)).toContainText("Replies to Admin: “Do we name the test accounts?”");
     await expect(said(page).nth(2).getByText("Internal", { exact: true })).toBeVisible();
     await expect(said(page).nth(0).getByRole("button", { name: "Reply" })).toHaveCount(0);
     expect(await box.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
@@ -71,7 +71,7 @@ test("everything that was said is one line, and internal comments stand out", as
     // And whoever began it can take it away, answers and all.
     await said(page).nth(0).hover();
     await said(page).nth(0).getByRole("button", { name: "Comment actions" }).click();
-    await page.getByRole("menuitem", { name: "Delete with the answers" }).click();
+    await page.getByRole("menuitem", { name: "Delete with replies" }).click();
     await expect(said(page)).toHaveCount(1);
   } finally {
     // What was delivered can only be closed.
@@ -116,17 +116,17 @@ test("an internal comment can be shared later, and what it answers stays with th
     const mine = said(page).nth(1);
     await mine.hover();
     await mine.getByRole("button", { name: "Comment actions" }).click();
-    await page.getByRole("menuitem", { name: "Share with owners and fixers" }).click();
-    const dialog = page.getByRole("dialog", { name: "Share this comment with the owners and fixers?" });
+    await page.getByRole("menuitem", { name: "Share with owners and assignees" }).click();
+    const dialog = page.getByRole("dialog", { name: "Share this comment with the owners and assignees?" });
     await expect(dialog.getByText("Turn on the check in the gateway first.")).toBeVisible();
-    await expect(dialog.getByText("Answers an internal comment", { exact: true })).toBeVisible();
+    await expect(dialog.getByText("Replies to an internal comment", { exact: true })).toBeVisible();
     await expect(dialog.getByText("Kelpie")).toHaveCount(0);
     await dialog.getByRole("button", { name: "Share", exact: true }).click();
     await expect(dialog).toHaveCount(0);
 
     // It stays where it was said, no longer internal, and those around it are.
     await expect(said(page)).toHaveCount(3);
-    await expect(mine.getByText("shared later")).toBeVisible();
+    await expect(mine.getByText("was internal")).toBeVisible();
     await expect(mine.getByText("Internal", { exact: true })).toHaveCount(0);
     for (const n of [0, 2]) await expect(said(page).nth(n).getByText("Internal", { exact: true })).toBeVisible();
     const [internal, shared] = await threads(admin);
@@ -146,7 +146,7 @@ test("an internal comment can be shared later, and what it answers stays with th
     const p = await context.newPage();
     await p.goto(`/findings/${f.id}`);
     const read = p.getByRole("article").filter({ hasText: "Turn on the check in the gateway first." });
-    await expect(read.getByText("Answers an internal comment", { exact: true })).toBeVisible();
+    await expect(read.getByText("Replies to an internal comment", { exact: true })).toBeVisible();
     await expect(p.getByText("Kelpie")).toHaveCount(0);
     await context.close();
 

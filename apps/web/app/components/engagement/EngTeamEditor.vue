@@ -46,15 +46,15 @@ const change = (id: string, role: MemberRole) => (team.value = team.value.map((m
         <PersonAvatar :person="m" :size="28" />
         <div class="min-w-0 flex-1">
           <p class="text-sm font-semibold text-ink [overflow-wrap:anywhere]">{{ m.name }}</p>
-          <p class="text-xs text-muted [overflow-wrap:anywhere]">{{ m.kind === "agent" ? "AI agent. Its findings arrive in triage." : [m.title, m.vendor].filter(Boolean).join(", ") || "No title" }}</p>
+          <p class="text-xs text-muted [overflow-wrap:anywhere]">{{ m.kind === "agent" ? "AI agent. Its findings go to triage." : [m.title, m.vendor].filter(Boolean).join(", ") || "No job title" }}</p>
           <p v-if="warning?.(m)" class="mt-0.5 flex items-start gap-1 text-xs text-warning [overflow-wrap:anywhere]"><Icon name="triangle-alert" :size="12" class="mt-0.5 shrink-0" />{{ warning(m) }}</p>
         </div>
         <Select v-if="m.kind !== 'agent' && canEdit" :model-value="m.role" :options="humanRoles" size="xs" class="w-full max-sm:order-last sm:w-36" :aria-label="`Role of ${m.name}`" @update:model-value="(r) => r && change(m.id, r)" />
         <span v-else class="w-full text-xs text-muted max-sm:order-last sm:w-36 sm:px-2">{{ MEMBER_ROLE_META[m.role]?.label ?? m.role }}</span>
-        <Button v-if="canEdit" variant="ghost" size="sm" icon="x" square class="max-sm:size-9" :aria-label="`Take ${m.name} off the team`" @click="team = team.filter((x) => x.id !== m.id)" />
+        <Button v-if="canEdit" variant="ghost" size="sm" icon="x" square class="max-sm:size-9" :aria-label="`Remove ${m.name} from the team`" @click="team = team.filter((x) => x.id !== m.id)" />
       </li>
     </ul>
-    <p v-if="noLead" class="text-sm text-danger">Choose a lead: someone has to run the engagement and deliver the report.</p>
+    <p v-if="noLead" class="text-sm text-danger">Choose a lead. The lead runs the engagement and delivers the report.</p>
     <div v-if="canEdit" :class="['grid gap-3', agents?.length && 'sm:grid-cols-2']">
       <Select v-model="person" :options="personOptions" placeholder="Add a person" aria-label="Add a person to the team" />
       <Select v-if="agentOptions.length" v-model="agent" :options="agentOptions" placeholder="Add an agent" aria-label="Add an agent to the team" />

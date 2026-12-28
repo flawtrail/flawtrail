@@ -14,7 +14,7 @@ const range = useCookie<Range>("sk-insights-range", { default: () => "12m" });
 if (!["30d", "90d", "12m", "all"].includes(range.value)) range.value = "12m";
 const { several: severalCustomers, choices: customerChoices } = useCustomers();
 const customer = ref("all");
-const customerOptions = computed(() => [{ value: "all", label: "Every customer" }, ...customerChoices.value]);
+const customerOptions = computed(() => [{ value: "all", label: "All customers" }, ...customerChoices.value]);
 const only = computed(() => (customer.value === "all" ? undefined : customer.value));
 /** The same choice in a link from here. */
 const also = computed(() => (only.value ? `&customer=${only.value}` : ""));
@@ -70,15 +70,15 @@ const retestRate = computed(() => {
 });
 
 const exportItems = computed<MenuEntry[]>(() => [
-  { label: "All findings", icon: "file-down", description: "Every numbered finding you can see, one row each", onSelect: () => downloadFile(`/api/insights/export?${also.value.slice(1)}`) },
-  { label: "Released findings", icon: "file-down", description: "Only what has been released to the owners", onSelect: () => downloadFile(`/api/insights/export?released=1${also.value}`) },
-  { label: "Overdue findings", icon: "alarm-clock", description: "Open findings past their deadline", onSelect: () => downloadFile(`/api/insights/export?overdue=1${also.value}`) },
+  { label: "All findings", icon: "file-down", description: "All findings you can access, one per row", onSelect: () => downloadFile(`/api/insights/export?${also.value.slice(1)}`) },
+  { label: "Released findings", icon: "file-down", description: "Only findings released to system owners", onSelect: () => downloadFile(`/api/insights/export?released=1${also.value}`) },
+  { label: "Overdue findings", icon: "alarm-clock", description: "Open findings past their due date", onSelect: () => downloadFile(`/api/insights/export?overdue=1${also.value}`) },
 ]);
 </script>
 
 <template>
   <PageBody width="xl">
-    <PageHeader title="Insights" description="Open risk, deadlines and how fast fixes land, across every system you can see.">
+    <PageHeader title="Insights" description="Open risk, due dates and remediation times across the systems you can access.">
       <Select v-if="severalCustomers" v-model="customer" :options="customerOptions" class="w-52" aria-label="Customer" />
       <Menu :items="exportItems" placement="bottom-end" width="w-80">
         <Button variant="secondary" icon="download" icon-right="chevron-down">Export CSV</Button>
@@ -97,7 +97,7 @@ const exportItems = computed<MenuEntry[]>(() => [
             <dd class="order-1 font-display text-[2rem] font-extrabold leading-none tracking-[-0.02em] text-ink">{{ fmt(data.open.total) }}</dd>
           </NuxtLink>
           <NuxtLink :to="`/findings?overdue=1${also}`" class="sk-card relative flex flex-col gap-2 p-4 hover:border-accent sm:p-5">
-            <dt class="order-2 text-sm font-medium text-muted">Past the deadline <Icon name="alarm-clock" :size="33" class="absolute right-4 top-4 rounded-md bg-danger-soft p-2 text-danger" /></dt>
+            <dt class="order-2 text-sm font-medium text-muted">Overdue <Icon name="alarm-clock" :size="33" class="absolute right-4 top-4 rounded-md bg-danger-soft p-2 text-danger" /></dt>
             <dd :class="['order-1 font-display text-[2rem] font-extrabold leading-none tracking-[-0.02em]', data.overdue.total ? 'text-danger' : 'text-ink']">{{ fmt(data.overdue.total) }}</dd>
           </NuxtLink>
           <NuxtLink :to="`/findings?scope=accepted${also}`" class="sk-card relative flex flex-col gap-2 p-4 hover:border-accent sm:p-5">
@@ -113,7 +113,7 @@ const exportItems = computed<MenuEntry[]>(() => [
         <div class="mt-5 grid gap-5 lg:grid-cols-2">
           <div class="sk-card flex flex-col p-4 sm:p-5">
             <h3 class="sk-card-title mb-1">Open by severity</h3>
-            <p class="mb-3 text-xs text-muted">Released findings that are open, being fixed or waiting for a retest.</p>
+            <p class="mb-3 text-xs text-muted">Released findings that are open, in progress or ready for retest.</p>
             <table class="sk-table h-full max-sm:[&_td]:px-1 max-sm:[&_th]:px-1">
               <thead>
                 <tr>
@@ -142,7 +142,7 @@ const exportItems = computed<MenuEntry[]>(() => [
           <div class="grid gap-5">
             <div class="sk-card p-4 sm:p-5">
               <h3 class="sk-card-title mb-1">Systems with the most open risk</h3>
-              <p class="mb-3 text-xs text-muted">Each open finding counts by severity: critical 10, high 5, medium 2, low 1.</p>
+              <p class="mb-3 text-xs text-muted">Risk score: points per open finding. Critical 10, high 5, medium 2, low 1.</p>
               <BarList :items="systems" unit="point" name-width="14rem" empty="No open findings on any system." />
             </div>
             <div class="sk-card p-4 sm:p-5">
@@ -151,8 +151,8 @@ const exportItems = computed<MenuEntry[]>(() => [
             </div>
           </div>
           <div class="sk-card p-4 lg:col-span-2 sm:p-5">
-            <h3 class="sk-card-title mb-1">Risk acceptances ending within 30 days</h3>
-            <p class="mb-3 text-xs text-muted">The finding reopens when its acceptance ends, unless the owner renews it.</p>
+            <h3 class="sk-card-title mb-1">Risk acceptances expiring within 30 days</h3>
+            <p class="mb-3 text-xs text-muted">The finding reopens when the acceptance expires, unless the owner renews it.</p>
             <ul v-if="data.riskAcceptances.expiringSoon.length" class="border-t border-line">
               <li v-for="f in data.riskAcceptances.expiringSoon" :key="f.id" class="border-b border-line">
                 <NuxtLink :to="`/findings/${f.id}`" class="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-2 py-2 outline-none hover:bg-hover focus-visible:bg-hover sm:-mx-2">
@@ -163,12 +163,12 @@ const exportItems = computed<MenuEntry[]>(() => [
                   </span>
                   <span class="flex items-center gap-3 text-xs whitespace-nowrap text-muted">
                     <span v-if="f.system" class="font-mono text-[0.75rem]">{{ f.system.key }}</span>
-                    Ends {{ formatDate(f.riskUntil) }}
+                    Expires {{ formatDate(f.riskUntil) }}
                   </span>
                 </NuxtLink>
               </li>
             </ul>
-            <p v-else class="border-y border-line py-3 text-sm text-muted">None end in the next 30 days.</p>
+            <p v-else class="border-y border-line py-3 text-sm text-muted">None expire in the next 30 days.</p>
           </div>
         </div>
       </section>
@@ -186,14 +186,14 @@ const exportItems = computed<MenuEntry[]>(() => [
             { label: 'All time', value: 'all' },
           ]"
         />
-        <span class="text-xs text-muted max-sm:sr-only">Figures below cover {{ RANGE_LABEL[range] }}.</span>
+        <span class="text-xs text-muted max-sm:sr-only">Showing {{ RANGE_LABEL[range] }}.</span>
         <Spinner v-if="pending" :size="13" />
       </div>
 
       <div :class="['transition-opacity', pending && 'opacity-60']">
         <section class="sk-card mb-5 p-4 sm:p-5" aria-label="Findings over time">
           <StackedColumns :title="`Findings released per ${data.unit}, by severity`" :data="chart" :series="sevSeries()" />
-          <p class="mt-2 text-xs text-muted">Informational findings are in the table view but not drawn.</p>
+          <p class="mt-2 text-xs text-muted">Informational findings are only shown in the table.</p>
           <dl class="mt-6 grid grid-cols-2 gap-y-5 border-y border-line py-4 sm:grid-cols-4 sm:divide-x sm:divide-line">
             <div class="pr-1 sm:pr-5">
               <dt class="text-xs text-muted">Released</dt>
@@ -204,7 +204,7 @@ const exportItems = computed<MenuEntry[]>(() => [
               <dd class="mt-1 text-xl font-semibold text-ink">{{ fmt(data.resolvedTotal) }}</dd>
             </div>
             <div class="px-1 sm:px-5">
-              <dt class="text-xs text-muted">Fixed before the deadline</dt>
+              <dt class="text-xs text-muted">Fixed on time</dt>
               <dd class="mt-1 text-xl font-semibold text-ink">{{ data.sla.overall.rate === null ? "—" : `${data.sla.overall.rate} %` }}</dd>
             </div>
             <div class="px-1 sm:px-5">
@@ -215,20 +215,20 @@ const exportItems = computed<MenuEntry[]>(() => [
         </section>
 
         <section class="sk-card @container mb-5 scroll-mt-20 p-4 sm:p-5" aria-labelledby="h-sla">
-          <h2 id="h-sla" class="sk-card-title mb-1">Deadlines and time to fix</h2>
+          <h2 id="h-sla" class="sk-card-title mb-1">Time to fix</h2>
           <p class="mb-3 text-xs text-muted">
-            On time counts findings whose deadline fell in the period or that were closed in it. Time to fix runs from release to the verified retest.
+            “On time” covers findings that were due or closed in the period. Time to fix is counted from release to verified retest.
           </p>
           <div class="divide-y divide-line border-t border-line @[54rem]:hidden">
             <details v-for="row in deadlineRows" :key="row.severity ?? 'all'" class="group" :open="!row.severity">
               <summary class="flex cursor-pointer list-none flex-wrap items-center gap-2 py-3 text-sm">
                 <SeverityBadge v-if="row.severity" :severity="row.severity" />
                 <span v-else class="font-semibold">All severities</span>
-                <span class="ml-auto text-xs tabular-nums text-muted">{{ row.sla.rate === null ? "No deadlines" : `${row.sla.rate}% on time` }}</span>
+                <span class="ml-auto text-xs tabular-nums text-muted">{{ row.sla.rate === null ? "None due" : `${row.sla.rate}% on time` }}</span>
                 <Icon name="chevron-down" :size="15" class="text-muted group-open:rotate-180" />
               </summary>
               <dl class="mb-3 grid grid-cols-3 gap-3 rounded-lg bg-bg p-3 text-xs text-muted [&_dd]:mt-1 [&_dd]:text-sm [&_dd]:font-semibold [&_dd]:tabular-nums [&_dd]:text-ink">
-                <div><dt>Deadline</dt><dd>{{ row.severity && workspace?.sla?.[row.severity] ? `${workspace.sla[row.severity]} days` : row.severity ? "None" : "Varies" }}</dd></div>
+                <div><dt>Time limit</dt><dd>{{ row.severity && workspace?.sla?.[row.severity] ? `${workspace.sla[row.severity]} days` : row.severity ? "None" : "Varies" }}</dd></div>
                 <div><dt>On time</dt><dd>{{ row.sla.met }}</dd></div>
                 <div><dt>Late</dt><dd>{{ row.sla.missed }}</dd></div>
                 <div><dt>Fixed</dt><dd>{{ row.fixes.count }}</dd></div>
@@ -242,10 +242,10 @@ const exportItems = computed<MenuEntry[]>(() => [
               <thead>
                 <tr>
                   <th class="w-32">Severity</th>
-                  <th class="w-24 text-right">Deadline</th>
+                  <th class="w-24 text-right">Time limit</th>
                   <th class="w-20 text-right">On time</th>
                   <th class="w-20 text-right">Late</th>
-                  <th class="w-48">Share on time</th>
+                  <th class="w-48">% on time</th>
                   <th class="w-20 text-right">Fixed</th>
                   <th class="w-28 text-right">Mean days</th>
                   <th class="w-28 text-right">Median days</th>
@@ -264,7 +264,7 @@ const exportItems = computed<MenuEntry[]>(() => [
                       <span class="h-1 w-24 overflow-hidden rounded-full bg-sunken"><span class="block h-full rounded-full bg-ink-2/70" :style="{ width: `${data.sla.bySeverity[s].rate}%` }" /></span>
                       <span class="text-xs tabular-nums text-ink">{{ data.sla.bySeverity[s].rate }} %</span>
                     </span>
-                    <span v-else class="text-xs text-faint">No deadlines</span>
+                    <span v-else class="text-xs text-faint">None due</span>
                   </td>
                   <td class="text-right tabular-nums">{{ data.mttr.bySeverity[s].count }}</td>
                   <td class="text-right tabular-nums">{{ days(data.mttr.bySeverity[s].meanDays) }}</td>
@@ -289,7 +289,7 @@ const exportItems = computed<MenuEntry[]>(() => [
 
         <section :class="['mb-6 grid gap-5', data.sources && 'md:grid-cols-2']">
           <div v-if="data.sources" class="sk-card p-4 sm:p-5">
-            <h2 class="sk-card-title mb-1">Where findings came from</h2>
+            <h2 class="sk-card-title mb-1">Finding sources</h2>
             <p class="mb-3 text-xs text-muted">Findings that passed QA in the period.</p>
             <BarList :items="sourceItems" name-width="12rem" empty="No findings passed QA in this period." />
           </div>

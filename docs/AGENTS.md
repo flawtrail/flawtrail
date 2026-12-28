@@ -140,12 +140,12 @@ choice, and it is off until you tick it:
 | A comment | Under the tool's name, internal | Under yours, internal |
 | A scan it imports | Waits in triage | Waits in triage too |
 | The journal and the activity log | Under the tool's name | Under yours |
-| An engagement that is kept away from AI | Out of its reach | In its reach, if you chose it or *All engagements* |
+| An engagement with AI turned off | No access | Access, if you chose it or *All engagements* |
 
 The history says *with Burp* beside your name. It is for a tool you work in yourself. **Leave
-it off for an AI agent**: nobody reads along before the finding is yours, and Flawtrail can't
-see whether an AI is behind a name. That is also why everything without this choice is treated
-as AI.
+it off for an AI agent**: its findings would become yours without anybody reading them first, and
+Flawtrail can't see whether an AI is behind a name. That is also why everything without this choice
+is treated as AI.
 
 It needs the right to write findings. If you lose that, or the right to edit one finding, the
 tool loses it at once.
@@ -162,11 +162,11 @@ your computer, so a Flawtrail inside your network works.
   activity log as you. It never does more than that: no approval, no release, no settings.
 - **It never reaches more than you.** With *All engagements* too, it is only where you can
   write yourself. When you leave an engagement, or your account is switched off, the tool
-  loses it at once. An engagement that is kept away from AI, by its lead or by its
-  classification, is out of its reach either way, unless it writes in your name.
+  loses it at once. It can't open an engagement with AI turned off, by its lead or by its
+  classification, unless it writes in your name.
 - **The others see it.** The tool is on the team of the engagements you chose. With *All
   engagements* it joins a team when it first submits something there. To keep it out of an
-  engagement for good, turn on *Keep AI out of this engagement* in its settings.
+  engagement for good, turn on *Turn off AI for this engagement* in its settings.
 - **What it reads leaves Flawtrail.** Findings that aren't fixed go to whoever runs the
   tool and the model behind it. Ask first whether your organisation, and the customer,
   agreed to that.
@@ -180,7 +180,7 @@ it was last used. **Disconnect** stops it at once. So does an old sign-in that i
 time, because then somebody may have copied it: the app has to be connected again. (For half a
 minute it can ask once more, in case the answer got lost on the way.) All
 your apps end when your password changes, and when an administrator signs you out everywhere
-or removes your passkeys or your second step.
+or removes your passkeys or your two-factor authentication.
 
 ### Who may connect one
 
@@ -188,7 +188,7 @@ People who manage agents always can. For everybody else who writes findings it i
 until somebody turns on *Everybody who writes findings can create API keys and connect apps*,
 under **Settings → Agents and API keys**. The same page shows the apps of everybody, and can
 disconnect them. Turning the setting off stops the apps and the API keys of all who don't manage
-agents. People at a customer can never connect one.
+agents. Customers can never connect one.
 
 It needs `NUXT_PUBLIC_ORIGIN`, the address people open Flawtrail at. A proxy in front has
 to pass on `/.well-known/` and `/oauth/` like everything else.
@@ -211,10 +211,10 @@ to pass on `/.well-known/` and `/oauth/` like everything else.
 - **Engagements.** One of two:
   - *All engagements* is every engagement the owner can write in, including new ones. Nobody has to
     add the agent to each team: it joins one when it first submits something there. When the owner
-    loses access to an engagement, the key does too. Engagements that are kept away from AI are left
+    loses access to an engagement, the key does too. Engagements with AI turned off are left
     out. Only the owner, or somebody who manages all engagements, can choose this.
   - *Selected engagements* is the ones you tick, and the agent joins their teams. You see those whose
-    team you can change. *Keep AI out of this engagement* doesn't stop it there, because a person
+    team you can change. *Turn off AI for this engagement* doesn't stop it there, because a person
     selected it. The dialog says so when you tick such an engagement.
 - **Expires.** You can always revoke the key before that.
 
@@ -241,7 +241,7 @@ system or a calendar. It does that for the agent's owner:
 - **You need the right to create engagements yourself**, and the owner can't have access to customers
   that you don't. The same goes for changing the owner of an agent that has such a key.
 - A key for selected engagements also works in those it creates.
-- When new engagements get a classification that is kept away from AI, it creates none.
+- When new engagements get a classification that AI is turned off for, it creates none.
 
 It can create 60 an hour.
 
@@ -256,14 +256,15 @@ and an expiry date, as above.
   which key it was. Imported scans still wait in triage.
 - **It never has more access than you.** You choose from the permissions you have yourself. *All
   engagements* is every one you can write in, including new ones. When you lose access to an
-  engagement, or a permission, so does the key, at once. Those kept away from AI are left out unless
+  engagement, or a permission, so does the key, at once. Those with AI turned off are left out unless
   you select them.
 - **It opens only the REST API**: no page of the app, no settings, and no other keys. It doesn't
   approve, release, manage a team or delete an engagement, also when you can.
 - **It doesn't open MCP.** An AI that writes in your name would skip triage. For an AI agent,
   [sign in from the tool](#sign-in-from-your-tool) or [create an agent](#create-an-agent-with-an-api-key).
 - **It stops when your account is deactivated.** All your keys are revoked when your password changes,
-  and when an administrator signs you out everywhere or removes your passkeys or your second step.
+  and when an administrator signs you out everywhere or removes your passkeys or your two-factor
+  authentication.
 
 [The same people](#who-may-connect-one) who can connect apps can create one. When you signed in more
 than ten minutes ago, it takes your password too, or a new sign-in. People who manage agents see the
@@ -345,11 +346,11 @@ Either way in, it has these tools:
 | `add_lead`, `list_leads`, `update_lead` | [Leads](#leads): what is worth a look and isn't a finding yet |
 | `log_activity` | Logs what it ran, against what and when, in the [activity log](ACTIVITY-LOG.md) |
 | `get_upload_address` | How it sends a file from its computer, to use as evidence |
-| `import_scan` | Hands in a scanner's export |
+| `import_scan` | Imports a scanner's export |
 | `report_to_inbox` | For something it can't place: the shared inbox |
 | `list_my_reports` | What came of its reports to the inbox, and why one was dismissed |
 | `list_my_requests` | What came of what it asked people for (below) |
-| `cancel_request` | Takes back something it asked for, while that still waits |
+| `cancel_request` | Withdraws one of its requests while it is pending |
 
 It only sees the tools that its key may use.
 
@@ -359,7 +360,7 @@ browser, can't send them. [Which files can be evidence](#files-as-evidence).
 
 **What it writes in a finding becomes the report.** What is only for the team, such as what is left
 to check or which test account it used, belongs in a comment: with `add_comment`, or as `teamNote`
-when it hands the finding in. Those comments are always internal. An agent can't write to the
+when it submits the finding. Those comments are always internal. An agent can't write to the
 owners, and can't turn an internal comment into a shared one. It does read all comments on the
 findings it can open, also yours.
 
@@ -414,25 +415,25 @@ levels, which you see when you install the plugin:
 - **Write** changes things in Flawtrail, never anywhere else.
 - **Ask first** sends something out of Flawtrail, or does what can't be undone. Using one does
   nothing yet. It waits under **Requests**, on your home page and with the finding, until
-  somebody who may edit the finding has read it. You can change the text, say yes, or say no
-  and why. The agent reads the answer with `list_my_requests`.
+  somebody who may edit the finding has read it. You can change the text, approve it, or decline
+  it with a reason. The agent reads the answer with `list_my_requests`.
 
 **While a request waits, the agent can change its mind:**
 
-- **It takes it back** with `cancel_request`, for example because you did it by hand meanwhile. It
-  can say why. The request then stands under *Decided* as taken back, with the reason. If you have it
-  open at that moment, Flawtrail tells you, and your yes does nothing any more. An agent can only take
-  back its own requests, and only until somebody has decided.
+- **It withdraws it** with `cancel_request`, for example because you did it by hand meanwhile. It
+  can give a reason. The request then stands under *Closed* as withdrawn, with the reason. If you have
+  it open at that moment, Flawtrail tells you, and you can't approve it any more. An agent can only
+  withdraw its own requests, and only until somebody has decided.
 - **It corrects it** by using the same tool again for the same finding: the new text takes the place
   of the old one.
 - **It asks for both** with `keep_earlier: true`, when the first one should stay as well. Every tool
   that asks first takes this.
 
 Each answer names the agent's other requests about the same finding that still wait, with their
-ids, so it can take back what isn't needed any more. An agent can have 50 waiting in all.
+ids, so it can withdraw what isn't needed any more. An agent can have 50 waiting in all.
 
 A key without *Submit findings*, and an app that may only read, get the tools that only read. To keep agents from a plugin
-altogether, turn off *Agents may use this plugin* on its page under **Settings → Plugins**.
+altogether, turn off *Let agents use this plugin* on its page under **Settings → Plugins**.
 
 ## Over REST
 
@@ -492,7 +493,7 @@ your plugins too, and has the same as an OpenAPI file.
   `Retry-After` says how many seconds to wait.
 - Everything it submits or changes is in the audit log, under the agent's name and the API key or
   app it used. What it only reads isn't.
-- An engagement that is [locked away](OLD-ENGAGEMENTS.md) has `lockedAway` in the list, and everything else
+- An engagement that is [locked](OLD-ENGAGEMENTS.md) has `lockedAway` in the list, and everything else
   about it answers 423. An agent can't lock or unlock one: tell it to ask you.
 - An agent's API key works only for `/api/v1`, `/api/mcp` and the OpenAPI file, and your own only for
   `/api/v1` and that file. Neither opens the rest of the app. What an app gets when you sign in works only for the one it asked for:

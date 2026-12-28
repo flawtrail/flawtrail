@@ -20,7 +20,7 @@ test("the page says how to set backups up, or how they are doing, and always wha
   await worker();
   const { plan } = await read();
   await page.goto("/settings/backups");
-  await expect(page.getByText("Without SECRETS_KEY a backup is useless")).toBeVisible();
+  await expect(page.getByText("The key is never included in a backup.")).toBeVisible();
   if (plan.place) {
     await expect(page.getByText(plan.place.label)).toBeVisible();
     await expect(page.getByRole("button", { name: "Back up now" })).toBeEnabled();

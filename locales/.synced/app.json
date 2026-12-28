@@ -35,8 +35,8 @@
   },
   "demo": {
     "label": "About this demo",
-    "sharedShort": "Shared demo, starts over every night",
-    "shared": "Everyone shares this demo, and it starts over every night. <part>Don't write anything real in it.</part>",
+    "sharedShort": "Shared demo, resets every night",
+    "shared": "This demo is shared with everyone and resets every night. <part>Don't enter anything confidential.</part>",
     "youAre": "You are {{name}}, {{role}}",
     "switch": "Switch person",
     "runYourOwn": "Run your own"
@@ -49,11 +49,11 @@
     "openFindings": "Open findings",
     "toCheck": "Awaiting review or changes",
     "inbox": "Inbox",
-    "toSort": "Reports to sort",
+    "toSort": "Reports to triage",
     "myReports": "My reports",
     "retests": "Retests",
     "requests": "Requests",
-    "waitingForYes": "Waiting for a yes",
+    "waitingForYes": "Waiting for approval",
     "systems": "Systems",
     "customers": "Customers",
     "templates": "Finding templates",
@@ -92,7 +92,7 @@
   "about": {
     "title": "About {{name}}",
     "version": "Version {{version}}",
-    "askForSource": "Whoever runs it here can give you the source code.",
+    "askForSource": "Ask your server administrator for the source code.",
     "source": "Source code",
     "free": "Flawtrail is free software under the <link>GNU Affero General Public License, version 3</link>. You may use, study, share and change it.",
     "freeAs": "{{name}} runs on Flawtrail, which is free software under the <link>GNU Affero General Public License, version 3</link>. You may use, study, share and change it."
@@ -109,7 +109,7 @@
     "systems": "Go to systems",
     "insights": "Go to insights",
     "library": "Go to the library",
-    "list": "This list",
+    "list": "Show keyboard shortcuts",
     "next": "Next in the list",
     "previous": "Previous in the list",
     "open": "Open the finding",
@@ -142,7 +142,7 @@
     "select": "Select",
     "addMark": "Add a mark in the middle",
     "larger": "Make the mark larger",
-    "wholePicture": "See all of the picture",
+    "wholePicture": "Fit to screen",
     "actualSize": "Actual size",
     "title": "Keyboard shortcuts"
   },
@@ -150,20 +150,20 @@
     "workspace": "Search workspace"
   },
   "person": {
-    "looksAfter": "Looks after",
+    "looksAfter": "Systems",
     "andMore": "and {{count}} more",
-    "whoIsIn": "Who is in {{name}}",
+    "whoIsIn": "Members of {{name}}",
     "groupWith_one": "Group with {{count}} person",
     "groupWith_other": "Group with {{count}} people",
     "group": "Group",
-    "nobodyInGroup": "Nobody you work with is in it.",
+    "nobodyInGroup": "You don't work with anyone in this group.",
     "agent": "Agent",
     "plugin": "Plugin",
-    "noReach": "You don't work together on anything, so how to reach them isn't shown.",
-    "howToReach": "How to reach {{name}}",
+    "noReach": "Contact details are only shown for people you work with.",
+    "howToReach": "Contact details for {{name}}",
     "awayUntil": "Away until {{date}}",
     "noAccount": "No longer has an account.",
-    "answersFor": "{{name}} answers for it.",
+    "answersFor": "Owner: {{name}}",
     "inGroups": "In {{groups}}",
     "openProfile": "Open profile",
     "copyEmail": "Copy the email address",
@@ -189,16 +189,16 @@
   "error": {
     "home": "To the home page",
     "missing": {
-      "title": "There is nothing here",
-      "text": "The address may be wrong, or what was here is deleted. It can also be something that isn't shared with you."
+      "title": "Page not found",
+      "text": "The address may be wrong, the page may have been deleted, or you don't have access to it."
     },
     "closed": {
-      "title": "This isn't open to you",
-      "text": "Your role or your place in the team doesn't include it. Ask an administrator if you need it."
+      "title": "You don't have access",
+      "text": "Your role or team doesn't have access to this page. Ask an administrator if you need it."
     },
     "broken": {
-      "title": "This page didn't open",
-      "text": "Something went wrong on the server, and it wasn't you. Try again. If that doesn't help, tell whoever runs it."
+      "title": "Something went wrong",
+      "text": "There was an error on the server. Try again. If it keeps happening, contact your administrator."
     }
   }
 }

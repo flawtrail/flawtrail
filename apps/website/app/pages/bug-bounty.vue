@@ -9,9 +9,9 @@ const WAY = [
 ];
 const NEVER = ["Close a report", "Write to a researcher", "Pay a bounty", "Tell the platform about your other findings"];
 const HUNT = [
-  { title: "See whose turn it is", text: "Questions from a triager, fixes that don't hold and reports you haven't tried for weeks are in one list, for every programme you hunt in." },
-  { title: "Read what they wrote", text: "HackerOne's side of the conversation arrives in the discussion of the finding. Bugcrowd only tells that somebody wrote." },
-  { title: "Hand in the next one", text: "The platform's form is filled in from your finding and its proof, and says what is missing before a triager has to ask." },
+  { title: "See what to do next", text: "Questions from a triager, fixes that don't work and reports you haven't tried for weeks are in one list, for every programme you hunt in." },
+  { title: "Read what they wrote", text: "HackerOne's side of the conversation arrives in the discussion of the finding. Bugcrowd only says that somebody wrote." },
+  { title: "Submit the next one", text: "The platform's form is filled in from your finding and its proof, and says what is missing before a triager has to ask." },
   { title: "Let agents do the legwork", text: "They read the rules, check old reports again and get new ones ready. You read everything before it goes to a programme." },
 ];
 
@@ -26,7 +26,7 @@ usePage({
   <div>
     <section class="site-wide pb-10 pt-12 lg:pb-14 lg:pt-20">
       <h1 class="site-h1 max-w-[20ch]">Your bug bounty and your pentests, in one list</h1>
-      <p class="mt-6 max-w-[60ch] text-lead text-ink-2">It is the same system with the same owner, whether a hired tester found the hole or somebody on HackerOne or Bugcrowd did. Whoever fixes it shouldn't need three accounts to see what is left.</p>
+      <p class="mt-6 max-w-[60ch] text-lead text-ink-2">It is the same system with the same owner, whether a hired tester found the vulnerability or somebody on HackerOne or Bugcrowd did. Whoever fixes it shouldn't need three accounts to see what is left.</p>
       <div class="mt-8 flex flex-wrap gap-3">
         <GoTo to="/plugins/hackerone" variant="primary">The plugin for HackerOne</GoTo>
         <GoTo to="/plugins/bugcrowd" variant="primary">The plugin for Bugcrowd</GoTo>
@@ -68,7 +68,7 @@ usePage({
             </div>
           </dl>
         </div>
-        <LazyAppPicture hydrate-never class="mt-14" name="hunting" focus="40% top" alt="The Bug bounty page with what waits for the hunter, and every report with where it stands and what it paid" />
+        <LazyAppPicture hydrate-never class="mt-14" name="hunting" focus="40% top" alt="The Bug bounty page with what there is to do, and every report with its status and what it paid" />
       </div>
     </section>
 

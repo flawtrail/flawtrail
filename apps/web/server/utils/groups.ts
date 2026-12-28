@@ -60,7 +60,7 @@ export async function groupsSeen(p: ResolvedProvider): Promise<(SeenGroup & { pe
 /** Refuse a second one of the same name for the same customer: nobody could tell them apart. */
 export async function assertGroupNameFree(name: string, customerId: string | null, selfId: string | null) {
   const clash = await prisma.group.count({ where: { name: { equals: name, mode: "insensitive" }, customerId, ...(selfId ? { id: { not: selfId } } : {}) } });
-  if (clash) throw createError({ statusCode: 409, statusMessage: `There is a group called "${name}" already.` });
+  if (clash) throw createError({ statusCode: 409, statusMessage: `A group called "${name}" already exists.` });
 }
 
 /** Refuse a change to who is in a group that gets at something this person can't open: they could let themselves in. */
@@ -74,13 +74,13 @@ export async function assertGroupWithinReach(actor: SessionUser, groupId: string
     prisma.finding.count({ where: fixes }),
     prisma.finding.count({ where: { AND: [fixes, await findingScope(actor)] } }),
   ]);
-  if (seen < all || seenToFix < toFix) deny("This group works on something that you can't open, so an administrator has to change it.");
+  if (seen < all || seenToFix < toFix) deny("This group works on something you don't have access to, so only an administrator can change it.");
 }
 
 /** The people for a group, all of them, or it is refused. */
 export async function requireMembers(ids: string[], customerId: string | null) {
   const people = await prisma.user.findMany({ where: { AND: [{ id: { in: ids }, isActive: true }, membersFor(customerId)] }, select: { id: true, name: true } });
-  if (people.length !== new Set(ids).size) throw createError({ statusCode: 400, statusMessage: customerId ? "Choose active people of this customer, or of yours who work for it." : "Choose active people of your own organisation." });
+  if (people.length !== new Set(ids).size) throw createError({ statusCode: 400, statusMessage: customerId ? "Choose active people at this customer, or people in your organisation with access to it." : "Choose active people in your organisation." });
   return people;
 }
 
@@ -109,7 +109,7 @@ export async function membersFrom(b: { source?: string; externalId?: string; mem
   }
   const p = (await loadAuthProviders()).find((x) => x.id === b.source);
   const externalId = cleanGroupId(b.source, b.externalId ?? "");
-  if (!p?.groupSync) throw createError({ statusCode: 409, statusMessage: "Turn on reading groups under Settings → Sign-in first." });
-  if (!externalId) throw createError({ statusCode: 400, statusMessage: "Say which group it is there." });
+  if (!p?.groupSync) throw createError({ statusCode: 409, statusMessage: "Turn on Sync groups under Settings → Sign-in first." });
+  if (!externalId) throw createError({ statusCode: 400, statusMessage: "Enter the group's ID or name in the sign-in service." });
   return { source: b.source, externalId, members: (tx: Prisma.TransactionClient) => membersSeen(tx, p, externalId, customerId) };
 }

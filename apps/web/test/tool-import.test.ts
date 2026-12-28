@@ -134,11 +134,11 @@ describe("the wrong place or the wrong file", () => {
       ["cut.json", json(sysreptorProject()).slice(0, 500), "The file is damaged or cut off"],
       ["empty.json", json(sysreptorProject({ findings: [] })), "but there are no findings in it"],
       ["design.tar.gz", tarGz({ "x.json": { format: "projecttypes/v2", id: "x", name: "Design" } }), "design"],
-      ["photo.png", png(4, 4), "nothing in there that Flawtrail can read"],
+      ["photo.png", png(4, 4), "No files Flawtrail can read"],
       ["empty.tar.gz", gzipSync(Buffer.alloc(10240)), "is empty, or isn't an archive"],
       ["text.gz", gzipSync("hello"), "is empty, or isn't an archive"],
       ["text2.gz", gzipSync("hello".repeat(500)), "isn't an archive Flawtrail can open"],
-      ["empty", "", "nothing in there that Flawtrail can read"],
+      ["empty", "", "No files Flawtrail can read"],
     ];
     for (const [name, data, says] of tries) await expect(findFindings([file(name, data)]), name).rejects.toThrow(says);
   });
@@ -203,7 +203,7 @@ describe("a tar", () => {
     data = tarGz({ "in.tar.gz": data });
     expect((await findFindings([file("x.tar.gz", data)])).findings[0]!.title).toBe("Deep");
     data = tarGz({ "in2.tar.gz": data });
-    await expect(findFindings([file("x.tar.gz", data)])).rejects.toThrow("nothing in there");
+    await expect(findFindings([file("x.tar.gz", data)])).rejects.toThrow("No files Flawtrail can read");
   });
 
   it("is told from other files by its content", async () => {

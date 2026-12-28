@@ -7,7 +7,7 @@ Makes ServiceNow records for released findings and keeps the two in step. They g
 - **Create ServiceNow ticket** on a released finding makes a record and saves its number, such as INC0010023, on the finding. It can also happen automatically when a finding is released.
 - **The ServiceNow panel** on the finding shows the ticket, its state and who has it. System owners see it too.
 - **The ServiceNow tickets widget** for your home page counts the open findings with and without a ticket. It lists the most serious ones without, and those whose ticket is done but that are still open here. It asks ServiceNow nothing: it goes by what the plugin last heard.
-- **From Flawtrail to ServiceNow:** a work note on the ticket when the status changes, a retest is asked for, passes or fails, a risk is accepted or that ends, or the finding turns out to be a false positive.
+- **From Flawtrail to ServiceNow:** a work note on the ticket when the status changes, a retest is requested, passes or fails, a risk is accepted or the acceptance expires, or the finding turns out to be a false positive.
 - **From ServiceNow to Flawtrail:** when a ticket moves to a state that means in progress, an open finding becomes in progress. When it moves to one that means done, Flawtrail asks for a retest, if you left that on. It looks every 15 minutes, or hears it at once through a business rule. Only a retest closes a finding.
 
 You can also link a ticket that is already there: type its number or its address in the finding's **Ticket** field. It has to be in the table from the settings.
@@ -18,7 +18,7 @@ Before it makes a ticket, the plugin looks at the finding, at what it remembers,
 
 ### No ping-pong
 
-The plugin acts when a ticket **moves**, not on where it stands, and once for each move. If a retest fails while the ticket is still resolved, nothing is asked for again until someone reopens the ticket and resolves it again. If someone sets a finding back to open, it stays open. What the plugin changes in Flawtrail doesn't come back to ServiceNow as a work note.
+The plugin acts when a ticket **moves**, not on where it stands, and once for each move. If a retest fails while the ticket is still resolved, no new retest is requested until someone reopens the ticket and resolves it again. If someone sets a finding back to open, it stays open. What the plugin changes in Flawtrail doesn't come back to ServiceNow as a work note.
 
 A ticket that was already done when you linked it doesn't ask for a retest.
 
@@ -41,9 +41,9 @@ Everything goes to the instance you fill in, and nowhere else. Only released fin
 | Title, severity, targets and a link (the default) | Title, reference, severity, CVSS, system, date to fix it by, up to 20 targets, a link to Flawtrail |
 | The full write-up as well | Also the description, impact, steps to reproduce, recommendation and references, as far as there is room |
 
-Work notes that Flawtrail writes automatically say what changed, with a link. They don't have the reason for accepting a risk, or anyone's name. A comment that an agent asked for says what the person who agreed to it had in front of them. Evidence, screenshots and discussions are never sent. Everything is plain text, and `[code]` in a finding, which ServiceNow would show as HTML, is broken up.
+Work notes that Flawtrail writes automatically say what changed, with a link. They don't have the reason for accepting a risk, or anyone's name. A comment that an agent wrote is sent as the person who approved it saw it. Evidence, screenshots and discussions are never sent. Everything is plain text, and `[code]` in a finding, which ServiceNow would show as HTML, is broken up.
 
-**Everyone who can read the table can read the ticket,** and ServiceNow may send it by e-mail. The write-up says how to exploit the hole, so choose the full text only when few people can read the table. In many organisations everybody in IT can read incidents.
+**Everyone who can read the table can read the ticket,** and ServiceNow may send it by email. The write-up says how to exploit the vulnerability, so choose the full text only when few people can read the table. In many organisations everybody in IT can read incidents.
 
 From ServiceNow, the plugin reads the number, state, assignee and mark of a ticket, and the sys_id of the assignment group.
 
@@ -76,8 +76,8 @@ If the instance is on your own network, the operator also has to allow its host 
 
 You can leave it out. With it, a change is noticed at once. ServiceNow has to reach Flawtrail for this.
 
-1. Make up a long, random text of letters and digits and fill it in as **Secret for incoming calls**. Save.
-2. Copy the address under **Incoming calls** on the plugin's page.
+1. Make up a long, random text of letters and digits and fill it in as **Webhook secret**. Save.
+2. Copy the address under **Incoming webhooks** on the plugin's page.
 3. In ServiceNow, open **System Web Services → Outbound → REST Message** and make one called `Flawtrail`, with the address as its endpoint. Under **Authentication**, choose **Basic**, and make a basic auth profile with the user name `flawtrail` and the secret as the password.
 4. In that REST message, make an HTTP method called `changed`: **POST**, with the same endpoint.
 5. Make a business rule on the table. Tick **Advanced**, choose **async** and **Update**, and set the condition to **State changes** and **Correlation ID starts with** `flawtrail-`. Give it this script:
@@ -95,7 +95,7 @@ The plugin checks the secret, uses the call only to know which ticket to look at
 
 ## When something fails
 
-The message says what to do, with ServiceNow's own words where they help. When a ticket couldn't be made automatically, the finding's ServiceNow panel says why and has the button to try again. Everything else is under **Latest runs** on the plugin's page.
+The message says what to do, with ServiceNow's own words where they help. When a ticket couldn't be made automatically, the finding's ServiceNow panel says why and has the button to try again. Everything else is under **Recent runs** on the plugin's page.
 
 - **ServiceNow left out impact, urgency.** ServiceNow says nothing when a table doesn't have a field, or when the account may not fill it in. The plugin compares, and the ticket is made without it. Take the field out of the settings, or give the account the right.
 - **ServiceNow wants something in “Business service”.** A data policy says that a field must be filled in. Add it under **Other fields**.

@@ -20,7 +20,7 @@ const facts = computed(() =>
       ["From", props.entry.source, true],
       ["Against", props.entry.target, true],
       ["Account", props.entry.account, true],
-      ["What came of it", props.entry.outcome, false],
+      ["Outcome", props.entry.outcome, false],
     ] as const
   ).filter(([, v]) => v),
 );
@@ -30,8 +30,8 @@ const writtenBy = computed(() => {
   return [e.imported ? `Imported${by ? ` by ${by}` : ""}` : by ? `Logged by ${by}` : "", e.app ? `Logged with ${e.app}` : "", e.editedAt ? `Changed by ${e.editedBy ?? "somebody"} on ${fullDate(e.editedAt)}` : ""].filter(Boolean);
 });
 const actions = computed(() => [
-  ...(props.entry.endedAt ? [] : [{ label: "End it now", icon: "timer", onSelect: () => emit("end") }]),
-  { label: "Change", icon: "pencil-line", onSelect: () => emit("edit") },
+  ...(props.entry.endedAt ? [] : [{ label: "Set end time to now", icon: "timer", onSelect: () => emit("end") }]),
+  { label: "Edit", icon: "pencil-line", onSelect: () => emit("edit") },
   { label: "Delete", icon: "trash-2", danger: true, onSelect: () => emit("remove") },
 ]);
 </script>
@@ -66,8 +66,8 @@ const actions = computed(() => [
     </div>
     <div v-if="open" :id="id" class="flex flex-col gap-3 px-2 pt-1 pb-4 @2xl/page:pl-[7.75rem]">
       <Notice v-if="holds.length">
-        This looks like it holds {{ inWords(holds) }}. Everybody in the security team can read it.
-        <TextButton v-if="entry.canChange && !quiet" class="ml-1" @click="emit('clean')">Take that out</TextButton>
+        This may contain {{ inWords(holds) }}. Everybody in the security team can read it.
+        <TextButton v-if="entry.canChange && !quiet" class="ml-1" @click="emit('clean')">Remove</TextButton>
       </Notice>
       <p v-if="entry.description" class="whitespace-pre-wrap text-sm text-ink-2 [overflow-wrap:anywhere]">{{ entry.description }}</p>
       <FindingEvidenceText v-if="entry.command" :model-value="entry.command" label="Command" />
@@ -82,7 +82,7 @@ const actions = computed(() => [
         <span v-if="entry.tags.length" class="flex flex-wrap gap-1"><Tag v-for="t in entry.tags" :key="t">{{ t }}</Tag></span>
         <span v-for="w in writtenBy" :key="w">{{ w }}</span>
       </p>
-      <p v-if="!entry.description && !entry.command && !facts.length && !entry.output" class="text-sm text-muted">Nothing more was written down.</p>
+      <p v-if="!entry.description && !entry.command && !facts.length && !entry.output" class="text-sm text-muted">No other details.</p>
     </div>
   </div>
 </template>

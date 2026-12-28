@@ -37,22 +37,22 @@ const commands = computed<CommandItem[]>(() => {
   const list: CommandItem[] = [...allCommands()];
 
   if (can("engagements.manage")) list.push({ id: "new-engagement", label: "New engagement", icon: "plus", group: "Create", keywords: ["create", "pentest", "test"], run: () => void navigateTo("/engagements?new=1") });
-  if (me.value?.asking?.may) list.push({ id: "ask-for-test", label: "Ask for a test", hint: "The security team plans it", icon: "clipboard", group: "Create", keywords: ["request", "pentest", "new", "again"], run: () => void navigateTo("/ask") });
-  if ((can("findings.write") || can("inbox.triage")) && !["/findings", "/inbox"].includes(route.path)) list.push({ id: "new-finding", label: "New finding", hint: "Also when you don't know where it belongs", icon: "plus", group: "Create", keywords: ["create", "report", "vulnerability", "inbox"], run: () => void navigateTo("/findings?new=1") });
+  if (me.value?.asking?.may) list.push({ id: "ask-for-test", label: "Request a test", hint: "From the security team", icon: "clipboard", group: "Create", keywords: ["request", "pentest", "new", "again"], run: () => void navigateTo("/ask") });
+  if ((can("findings.write") || can("inbox.triage")) && !["/findings", "/inbox"].includes(route.path)) list.push({ id: "new-finding", label: "New finding", hint: "In an engagement or the inbox", icon: "plus", group: "Create", keywords: ["create", "report", "vulnerability", "inbox"], run: () => void navigateTo("/findings?new=1") });
   if (offersAway.value) list.push({ id: "time-away", label: "Time away", hint: "Your holidays, conferences and training", icon: "calendar-off", group: "Create", keywords: ["add", "holiday", "vacation", "leave", "conference", "training", "absence", "off"], run: () => void showAway() });
   if (can("systems.manage")) list.push({ id: "new-system", label: "New system", icon: "server", group: "Create", keywords: ["create", "asset", "application"], run: () => void navigateTo("/systems?new=1") });
   if (can("imports.run")) {
     const here = currentEngagement.value;
     list.push(
       here
-        ? { id: "import", label: "Import scan…", hint: "Into this engagement's triage", icon: "file-up", group: "Create", keywords: ["scanner", "nessus", "burp", "zap", "nuclei", "upload"], run: () => void navigateTo(`/engagements/${here}/triage?import=1`) }
+        ? { id: "import", label: "Import scan…", hint: "To this engagement's triage", icon: "file-up", group: "Create", keywords: ["scanner", "nessus", "burp", "zap", "nuclei", "upload"], run: () => void navigateTo(`/engagements/${here}/triage?import=1`) }
         : { id: "import", label: "Import scan…", icon: "file-up", group: "Create", keywords: ["scanner", "nessus", "burp", "zap", "nuclei", "upload"], childrenPlaceholder: "Import into which engagement?", children: () => importTargets("triage") },
     );
   }
   if (can("findings.write")) {
     const here = currentEngagement.value;
     const command = { id: "import-findings", label: "Import findings…", icon: "file-input", group: "Create", keywords: ["markdown", "md", "zip", "folder", "upload", "obsidian", "notion", "sysreptor", "ghostwriter"] };
-    list.push(here ? { ...command, hint: "Into this engagement", run: () => void navigateTo(`/engagements/${here}/findings?import=1`) } : { ...command, childrenPlaceholder: "Import into which engagement?", children: () => importTargets("findings") });
+    list.push(here ? { ...command, hint: "To this engagement", run: () => void navigateTo(`/engagements/${here}/findings?import=1`) } : { ...command, childrenPlaceholder: "Import into which engagement?", children: () => importTargets("findings") });
   }
 
   list.push(
@@ -139,7 +139,7 @@ function onQuery(q: string) {
         ...r.engagements.map((e) => ({
           id: `e:${e.id}`,
           label: `${e.code} ${e.title}`,
-          hint: e.locked ? "Locked away" : engagementStatusMeta(e.status).label,
+          hint: e.locked ? "Locked" : engagementStatusMeta(e.status).label,
           icon: engagementTypeMeta(e.type).icon,
           group: "Engagements",
           run: () => void navigateTo(`/engagements/${e.id}`),

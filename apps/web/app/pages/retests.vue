@@ -14,15 +14,15 @@ const overdue = computed(() => items.value.filter((i) => i.overdue).length);
 
 <template>
   <PageBody>
-    <PageHeader title="Retests" description="Findings the owners have fixed. Verify each fix and record whether it holds.">
+    <PageHeader title="Retests" description="Findings marked as fixed. Verify each fix and record the result.">
       <Button size="sm" variant="ghost" icon="refresh-cw" :loading="pending" @click="refresh()">Refresh</Button>
     </PageHeader>
 
-    <EmptyState v-if="!can('retests.perform')" icon="repeat" title="Retests are for the testing team" description="Ask a security lead to add you to an engagement as a tester or reviewer." />
+    <EmptyState v-if="!can('retests.perform')" icon="repeat" title="Only testers can do retests" description="Ask a security lead to add you to an engagement as a tester or reviewer." />
 
     <template v-else-if="items.length">
       <p class="mb-3 text-sm text-ink-2">
-        {{ plural(items.length, "fix", "fixes") }} to verify<template v-if="overdue">, <span class="font-medium text-danger">{{ overdue }} past the deadline</span></template>.
+        {{ plural(items.length, "fix", "fixes") }} to verify<template v-if="overdue">, <span class="font-medium text-danger">{{ overdue }} overdue</span></template>.
       </p>
       <ul class="sk-card divide-y divide-line overflow-hidden">
         <li v-for="i in items" :key="i.id" class="min-w-0">
@@ -51,6 +51,6 @@ const overdue = computed(() => items.value.filter((i) => i.overdue).length);
       </ul>
     </template>
 
-    <EmptyState v-else-if="!pending" icon="repeat" title="No fixes waiting for a retest" description="When an owner marks a finding as fixed, it lands here with their note." />
+    <EmptyState v-else-if="!pending" icon="repeat" title="No retests waiting" description="When an owner requests a retest, the finding appears here with their note." />
   </PageBody>
 </template>

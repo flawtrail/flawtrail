@@ -5,7 +5,7 @@ import { Button, Icon, StatusMark } from "@flawtrail/ui";
 const props = defineProps<{ pluginId: string }>();
 const { data: runs, refresh, status } = useLazyFetch<PluginRunRow[]>(() => `/api/plugins/${props.pluginId}/runs`, { default: () => [], server: false });
 const openId = ref<string | null>(null);
-const KIND: Record<string, string> = { event: "Event", schedule: "Schedule", action: "Button", panel: "Panel", widget: "Widget", call: "Screen", check: "Check", importer: "Import", exporter: "Export", hook: "Incoming call" };
+const KIND: Record<string, string> = { event: "Event", schedule: "Schedule", action: "Button", panel: "Panel", widget: "Widget", call: "Page", check: "Check", importer: "Import", exporter: "Export", hook: "Incoming webhook" };
 defineExpose({ refresh });
 </script>
 
@@ -28,6 +28,6 @@ defineExpose({ refresh });
         </div>
       </li>
     </ul>
-    <Button size="sm" variant="ghost" icon="refresh-cw" class="mt-2" @click="refresh()">Load again</Button>
+    <Button size="sm" variant="ghost" icon="refresh-cw" class="mt-2" @click="refresh()">Reload</Button>
   </div>
 </template>

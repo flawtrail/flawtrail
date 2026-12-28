@@ -68,7 +68,7 @@ async function make() {
     recipient.value = "";
     await load();
   } catch (e) {
-    error.value = errorMessage(e, "The link couldn't be made.");
+    error.value = errorMessage(e, "The link couldn't be created.");
   } finally {
     busy.value = false;
   }
@@ -81,7 +81,7 @@ async function end(l: LinkRow) {
   try {
     await api(`${base.value}/${l.id}`, { method: "DELETE" });
     if (made.value?.link.id === l.id) made.value = null;
-    toast.success(`The link for ${l.recipient} has ended`);
+    toast.success(`Revoked the link for ${l.recipient}`);
     await load();
   } catch {
     // api() said why.
@@ -92,12 +92,12 @@ async function end(l: LinkRow) {
 const long = (iso: string) => formatDate(iso, { day: "numeric", month: "short", year: "numeric" });
 const stateOf = (l: LinkRow): string =>
   ({
-    open: `Works until ${long(l.endsAt)}`,
-    ended: `Ended ${long(l.endsAt)}`,
-    expired: `Ended ${long(l.endsAt)}`,
-    off: "Off for the whole organisation",
-    undelivered: "Doesn't work while the report is being worked on",
-    orphaned: `Doesn't work: ${l.by || "whoever made it"} has no account here any more`,
+    open: `Expires ${long(l.endsAt)}`,
+    ended: `Revoked ${long(l.endsAt)}`,
+    expired: `Expired ${long(l.endsAt)}`,
+    off: "Report links are turned off for the organisation",
+    undelivered: "Paused while the report is being edited",
+    orphaned: `Doesn't work: ${l.by || "the person who created it"} no longer has an account`,
   })[l.state];
 /** It doesn't come back. */
 const over = (l: LinkRow) => l.state === "ended" || l.state === "expired";
@@ -105,28 +105,28 @@ const useOf = (l: LinkRow) => (l.opened ? `Downloaded ${l.opened === 1 ? "once" 
 </script>
 
 <template>
-  <Dialog v-model:open="open" :title="`Share version ${version?.versionLabel || version?.number} by link`" description="For somebody without an account. They get the PDF of this version and nothing else from here." size="md">
+  <Dialog v-model:open="open" :title="`Share version ${version?.versionLabel || version?.number} by link`" description="For people without an account. The link only gives access to the PDF of this version." size="md">
     <div class="flex flex-col gap-5 text-sm">
       <section v-if="made" class="flex flex-col gap-3 rounded-lg border border-line p-4" aria-live="polite">
         <div>
-          <h3 class="font-semibold text-ink [overflow-wrap:anywhere]">The link for {{ made.link.recipient }}</h3>
-          <p class="mt-0.5 text-xs text-muted">Copy both now: you can't see them again.</p>
+          <h3 class="font-semibold text-ink [overflow-wrap:anywhere]">Link for {{ made.link.recipient }}</h3>
+          <p class="mt-0.5 text-xs text-muted">Copy both now. You won't be able to see them again.</p>
         </div>
-        <SecretToCopy label="Address" :value="made.address" />
-        <SecretToCopy label="Password for the link" :value="made.password" whole />
-        <p class="flex gap-2 text-xs text-ink-2"><Icon name="info" :size="14" class="mt-px shrink-0 text-muted" />Send the password another way than the link: by phone or text message, not in the same email.</p>
+        <SecretToCopy label="Link" :value="made.address" />
+        <SecretToCopy label="Link password" :value="made.password" whole />
+        <p class="flex gap-2 text-xs text-ink-2"><Icon name="info" :size="14" class="mt-px shrink-0 text-muted" />Send the password separately from the link, for example by phone or text message.</p>
         <template v-if="engagement.pdf.protected">
           <PdfPassword :engagement-id="engagement.id" />
-          <p class="text-xs text-ink-2">The PDF has a password of its own. They need that one too, to open the file.</p>
+          <p class="text-xs text-ink-2">The PDF itself also has a password, which they need to open the file.</p>
         </template>
       </section>
 
-      <Notice v-else-if="!delivered">The report is being worked on again, so its links don't work. They do again once you deliver it.</Notice>
+      <Notice v-else-if="!delivered">The report is being edited, so its links are paused. They work again when you deliver it.</Notice>
 
       <form v-else id="report-link" class="flex flex-col gap-3" @submit.prevent="make">
-        <TextField v-model="recipient" label="Who it is for" placeholder="e.g. Ingrid Solberg, Mossgate" help="A note for you and your colleagues. They don't see it." :maxlength="120" autofocus autocomplete="off" />
-        <DatePicker v-model="until" label="Works until" :min="day(0)" :max="day(longest)" required :help="`At most ${plural(longest, 'day')} from today.`" />
-        <p v-if="engagement.pdf.protected" class="flex gap-2 text-xs text-ink-2"><Icon name="lock" :size="14" class="mt-px shrink-0 text-muted" />The PDF keeps the password of this engagement. Whoever gets the link needs both.</p>
+        <TextField v-model="recipient" label="Recipient" placeholder="e.g. Ingrid Solberg, Mossgate" help="Only shown to your team." :maxlength="120" autofocus autocomplete="off" />
+        <DatePicker v-model="until" label="Expires" :min="day(0)" :max="day(longest)" required :help="`At most ${plural(longest, 'day')} from today.`" />
+        <p v-if="engagement.pdf.protected" class="flex gap-2 text-xs text-ink-2"><Icon name="lock" :size="14" class="mt-px shrink-0 text-muted" />The PDF is protected with this engagement's password. The recipient needs both passwords.</p>
         <ErrorText v-if="error">{{ error }}</ErrorText>
       </form>
 
@@ -134,24 +134,24 @@ const useOf = (l: LinkRow) => (l.opened ? `Downloaded ${l.opened === 1 ? "once" 
         <h3 id="links-made" class="mb-1 text-xs font-medium text-muted">Links to this version</h3>
         <p v-if="failed" class="py-2 text-danger">{{ failed }}</p>
         <div v-else-if="!links" class="grid place-items-center py-4"><Spinner :size="16" /></div>
-        <p v-else-if="!here.length" class="py-1 text-faint">None yet.</p>
+        <p v-else-if="!here.length" class="py-1 text-faint">No links yet.</p>
         <ul v-else class="flex flex-col divide-y divide-line">
           <li v-for="l in here" :key="l.id" class="flex items-start gap-3 py-2.5">
             <Icon :name="l.state === 'open' ? 'link' : 'link-2-off'" :size="15" :class="['mt-0.5 shrink-0', l.state === 'open' ? 'text-accent' : 'text-faint']" />
             <div class="min-w-0 flex-1">
               <p :class="['font-medium [overflow-wrap:anywhere]', l.state === 'open' ? 'text-ink' : 'text-muted']">{{ l.recipient }}</p>
               <p class="text-xs text-muted">{{ stateOf(l) }}. {{ useOf(l) }}.</p>
-              <p class="text-xs text-faint" :title="fullDate(l.createdAt)">Made {{ timeAgo(l.createdAt) }}<template v-if="l.by"> by {{ l.by }}</template></p>
+              <p class="text-xs text-faint" :title="fullDate(l.createdAt)">Created {{ timeAgo(l.createdAt) }}<template v-if="l.by"> by {{ l.by }}</template></p>
             </div>
-            <Button v-if="!over(l)" size="xs" variant="secondary" :loading="ending === l.id" :aria-label="`End the link for ${l.recipient} now`" @click="end(l)">End now</Button>
+            <Button v-if="!over(l)" size="xs" variant="secondary" :loading="ending === l.id" :aria-label="`Revoke the link for ${l.recipient}`" @click="end(l)">Revoke</Button>
           </li>
         </ul>
       </section>
     </div>
     <template #footer>
       <Button variant="ghost" @click="open = false">Close</Button>
-      <Button v-if="made" variant="secondary" icon="plus" @click="made = null">Make another</Button>
-      <Button v-else-if="delivered" type="submit" form="report-link" variant="primary" icon="link" :loading="busy" :disabled="!recipient.trim() || !until">Make the link</Button>
+      <Button v-if="made" variant="secondary" icon="plus" @click="made = null">Create another link</Button>
+      <Button v-else-if="delivered" type="submit" form="report-link" variant="primary" icon="link" :loading="busy" :disabled="!recipient.trim() || !until">Create link</Button>
     </template>
   </Dialog>
 </template>

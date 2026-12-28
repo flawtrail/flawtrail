@@ -106,11 +106,11 @@ async function save() {
         <FindingEvidenceText ref="requestEl" v-model="request" label="Request" http editable :rows="9" placeholder="GET /api/invoices/1043 HTTP/1.1&#10;Host: …" />
         <FindingEvidenceText ref="responseEl" v-model="response" label="Response" http editable :rows="9" placeholder="HTTP/1.1 200 OK&#10;Content-Type: …" />
       </div>
-      <Checkbox v-model="strip" label="Leave out cookies and headers nobody needs when I paste" />
-      <p class="text-xs text-faint">Other tokens and personal data stay: take them out before you save.</p>
+      <Checkbox v-model="strip" label="Remove cookies and unnecessary headers when I paste" />
+      <p class="text-xs text-faint">Other tokens and personal data aren't removed. Remove them yourself before you save.</p>
     </template>
     <TextArea v-else-if="kind === 'text'" v-model="body" label="Output" mono :rows="10" placeholder="Paste the relevant part of the tool output." />
-    <TextArea v-else-if="kind === 'note'" v-model="body" label="Text" :rows="6" placeholder="What you saw, what somebody told you, or anything else that shows it." />
+    <TextArea v-else-if="kind === 'note'" v-model="body" label="Text" :rows="6" placeholder="What you saw or were told, or other evidence." />
     <div
       v-else
       :class="['grid min-h-28 place-items-center rounded-md border border-dashed px-4 py-5 text-center transition-colors', dragging ? 'border-accent bg-accent-soft' : 'border-line-strong']"
@@ -135,7 +135,7 @@ async function save() {
     </div>
 
     <div class="flex flex-wrap items-center gap-3">
-      <Checkbox v-if="allowInternal !== false" v-model="internal" label="Internal: keep it out of the report and away from the system owner" />
+      <Checkbox v-if="allowInternal !== false" v-model="internal" label="Internal: not in the report or visible to system owners" />
       <div class="ml-auto flex gap-3">
         <Button size="sm" variant="ghost" @click="emit('cancel')">Cancel</Button>
         <Button size="sm" variant="primary" type="submit" :loading="busy" :disabled="!ready">Add evidence</Button>

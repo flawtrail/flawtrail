@@ -36,7 +36,7 @@ export async function lookAfterLocks(now = new Date()): Promise<void> {
       else {
         // The key went with the job. Nothing had changed yet.
         await setLock(tx, e.id, "locked");
-        await tx.engagementLock.updateMany({ where: { engagementId: e.id }, data: { error: "Unlocking was interrupted. Give the passphrase again." } });
+        await tx.engagementLock.updateMany({ where: { engagementId: e.id }, data: { error: "Unlocking was interrupted. Enter the passphrase again." } });
       }
     });
   }

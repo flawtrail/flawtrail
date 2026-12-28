@@ -73,7 +73,7 @@ usePage({
       <div class="site-wide grid gap-x-14 gap-y-8 py-20 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)] lg:py-28">
         <div>
           <h2 id="help" class="site-h2 max-w-[14ch]">What you can do</h2>
-          <p class="mt-4 max-w-[44ch] text-body text-ink-2">Most of it needs no code. Found a security hole? <NuxtLink to="/docs/security" class="site-link">Tell us in private</NuxtLink> instead.</p>
+          <p class="mt-4 max-w-[44ch] text-body text-ink-2">Most of it needs no code. Found a security vulnerability? <NuxtLink to="/docs/security" class="site-link">Tell us in private</NuxtLink> instead.</p>
         </div>
         <div class="divide-y divide-line border-y border-line">
           <div v-for="h in HELP" :key="h.title" class="grid gap-x-10 gap-y-1 py-6 sm:grid-cols-[13rem_1fr]">

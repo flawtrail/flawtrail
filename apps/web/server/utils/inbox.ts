@@ -30,7 +30,7 @@ export async function requireInboxItem(event: H3Event, id: string): Promise<{ us
 
 export async function assertRoomInInbox(reporterId: string): Promise<void> {
   if ((await prisma.inboxItem.count({ where: { reporterId, state: "waiting" } })) >= INBOX_WAITING_MAX) {
-    throw createError({ statusCode: 409, statusMessage: `${INBOX_WAITING_MAX} of your reports are already waiting in the inbox. Wait until some of them are sorted.` });
+    throw createError({ statusCode: 409, statusMessage: `${INBOX_WAITING_MAX} of your reports are already waiting in the inbox. Wait until some of them are triaged.` });
   }
 }
 
@@ -103,8 +103,8 @@ function mayRestore(user: SessionUser, i: Pick<InboxItem, "state" | "decidedById
 
 export function assertMayRestore(user: SessionUser, item: InboxItem): void {
   if (item.state === "waiting") throw createError({ statusCode: 409, statusMessage: "This report is already waiting in the inbox." });
-  if (item.state === "accepted" && item.findingId) throw createError({ statusCode: 409, statusMessage: "This report is a finding now. Dismiss the finding instead." });
-  if (!mayRestore(user, item)) deny("Only people who sort the inbox can put this back.");
+  if (item.state === "accepted" && item.findingId) throw createError({ statusCode: 409, statusMessage: "This report is already a finding. Dismiss the finding instead." });
+  if (!mayRestore(user, item)) deny("Only people who triage the inbox can move this back.");
 }
 
 export async function inboxDetail(user: SessionUser, id: string) {
@@ -179,7 +179,7 @@ type Tx = Prisma.TransactionClient;
 /** Take the decision, unless somebody else just did. Until the transaction ends nobody can add to it either. */
 export async function decideInboxItem(tx: Tx, id: string, data: { state: "accepted" | "dismissed"; decidedById: string; reason?: string }): Promise<void> {
   const { count } = await tx.inboxItem.updateMany({ where: { id, state: "waiting" }, data: { ...data, decidedAt: new Date() } });
-  if (!count) throw createError({ statusCode: 409, statusMessage: "Somebody else just sorted this report. Reload the inbox." });
+  if (!count) throw createError({ statusCode: 409, statusMessage: "Somebody else just triaged this report. Reload the inbox." });
 }
 
 /** Its evidence, as a finding takes it. The files were checked when it was reported. */

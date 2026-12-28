@@ -132,7 +132,7 @@ test("an agent finds a plugin's tools beside Flawtrail's own, as far as it may u
   // One that only reads.
   const read = (await toolsOf(reader)).map((t) => t.name);
   expect(read.filter((n) => n.startsWith(`${ID}_`))).toEqual([`${ID}_listen`]);
-  expect((await use(reader, `${ID}_write_down`, { finding: findingId, text: "x" })).error).toMatch(/can only read/);
+  expect((await use(reader, `${ID}_write_down`, { finding: findingId, text: "x" })).error).toMatch(/is read-only/);
   // The same over REST.
   expect(((await (await agent.get("/api/v1/tools")).json()) as { name: string }[]).map((t) => t.name)).toEqual(mine.map((t) => t.name));
   expect((await (await agent.post(`/api/v1/tools/${ID}_listen`, { data: {} })).json()).answer).toMatchObject({ who: { name: "Recon agent", agent: true } });
@@ -211,9 +211,9 @@ test("what an agent wants to send waits for a person, who can change it", async 
 
   await page.goto("/requests");
   const row = page.getByRole("listitem").filter({ hasText: "Mayday, please" });
-  await expect(row).toContainText("Recon agent asks");
+  await expect(row).toContainText("Requested by Recon agent");
   await expectNoHorizontalOverflow(page);
-  await row.getByRole("button", { name: "Read and send" }).click();
+  await row.getByRole("button", { name: "Review and send" }).click();
   const dialog = page.getByRole("dialog", { name: "Call out" });
   await expect(dialog.getByText("Everybody hears it.")).toBeVisible();
   await dialog.getByRole("textbox", { name: "What to say" }).fill("Mayday, thank you");
@@ -256,7 +256,7 @@ test("it only sends what the person was shown, and once", async () => {
   await ask("Second");
   const approve = (version: string, text = "Second") => tester.post(`/api/requests/${requestId}/approve`, { data: { version, input: { text } } });
   const late = await approve(read, "First");
-  expect([late.status(), (await late.json()).statusMessage]).toEqual([409, expect.stringMatching(/changed this while you were reading/)]);
+  expect([late.status(), (await late.json()).statusMessage]).toEqual([409, expect.stringMatching(/changed this request while you were reading/)]);
   const empty = await approve(await versionOf(requestId), "");
   expect([empty.status(), (await empty.json()).data]).toEqual([400, { field: "text" }]);
   // The other side fails: it waits again, and says why.
@@ -285,7 +285,7 @@ test("the plugin fills in what the agent left out, or says no at once", async ()
   const mine = `/api/plugins/${ID}/tools/call_out`;
   expect((await (await tester.post(`${mine}/review`, { data: { input: { finding: findingId } } })).json()).fields).toEqual([expect.objectContaining({ key: "text", value: "Radio check" })]);
   const empty = await tester.post(mine, { data: { input: { finding: findingId } } });
-  expect([empty.status(), (await empty.json()).statusMessage]).toEqual([400, "What to say: Fill this in."]);
+  expect([empty.status(), (await empty.json()).statusMessage]).toEqual([400, "What to say: This is required."]);
   expect(said).toEqual([]);
   await tester.post(`/api/requests/${asked.requestId}/refuse`, { data: { note: "" } });
 });
@@ -308,15 +308,15 @@ test("a person says no, and the agent reads why", async ({ page }) => {
   const { requestId } = await ask("Hello?");
   await page.goto(`/requests?read=${requestId}`);
   const dialog = page.getByRole("dialog", { name: "Call out" });
-  await dialog.getByRole("button", { name: "Say no" }).click();
-  await dialog.getByRole("textbox", { name: /Why not/ }).fill("Not today");
-  await dialog.getByRole("button", { name: "Say no" }).click();
-  await expect(page.getByText("Nothing was sent")).toBeVisible();
+  await dialog.getByRole("button", { name: "Decline" }).click();
+  await dialog.getByRole("textbox", { name: /Reason/ }).fill("Not today");
+  await dialog.getByRole("button", { name: "Decline" }).click();
+  await expect(page.getByText("Request declined")).toBeVisible();
   expect(said).toEqual([]);
   expect((await use(agent, "list_my_requests", { state: "refused" })).value).toMatchObject({ requests: expect.arrayContaining([expect.objectContaining({ requestId, answer: "Not today" })]) });
 });
 
-test("an agent takes back what it asked for, and whoever is reading it hears why", async ({ page }) => {
+test("an agent withdraws what it asked for, and whoever is reading it hears why", async ({ page }) => {
   const { requestId } = await ask("Is anybody there?");
   await page.goto(`/requests?read=${requestId}`);
   const dialog = page.getByRole("dialog", { name: "Call out" });
@@ -325,8 +325,8 @@ test("an agent takes back what it asked for, and whoever is reading it hears why
   expect((await cancel(requestId, reason)).value).toMatchObject({ requestId, state: "cancelled" });
 
   await dialog.getByRole("button", { name: "Send", exact: true }).click();
-  await expect(dialog.getByText(`Recon agent took this back, so there is nothing left to decide. The reason: ${reason}`)).toBeVisible();
-  for (const name of ["Send", "Say no", "Not now"]) await expect(dialog.getByRole("button", { name, exact: true })).toHaveCount(0);
+  await expect(dialog.getByText(`Recon agent withdrew this request. Reason: ${reason}`)).toBeVisible();
+  for (const name of ["Send", "Decline", "Cancel"]) await expect(dialog.getByRole("button", { name, exact: true })).toHaveCount(0);
   await expectNoHorizontalOverflow(page);
   const row = page.getByRole("listitem").filter({ hasText: "Call out" });
   await dialog.getByRole("button", { name: "Close", exact: true }).last().click();
@@ -334,12 +334,12 @@ test("an agent takes back what it asked for, and whoever is reading it hears why
   await expect(row.filter({ hasText: "Is anybody there?" })).toHaveCount(0);
   expect(said).toEqual([]);
 
-  await page.getByText("Decided", { exact: true }).click();
-  await expect(row.filter({ hasText: reason })).toContainText("Recon agent took this back");
+  await page.getByRole("main").getByText("Closed", { exact: true }).click();
+  await expect(row.filter({ hasText: reason })).toContainText("Withdrawn by Recon agent");
   // Somebody who follows an old link finds out as well.
   await page.goto(`/requests?read=${requestId}`);
-  await expect(page.getByRole("dialog").getByText(/^Recon agent took this back/)).toBeVisible();
-  await expect(page.getByRole("dialog").getByRole("button", { name: "Look again" })).toHaveCount(0);
+  await expect(page.getByRole("dialog").getByText(/^Recon agent withdrew this request/)).toBeVisible();
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Check again" })).toHaveCount(0);
 
   expect((await use(agent, "list_my_requests", { state: "cancelled" })).value).toMatchObject({ requests: expect.arrayContaining([expect.objectContaining({ requestId, state: "cancelled", answer: reason, decidedBy: null })]) });
   const { items } = (await (await tester.get(`/api/findings/${findingId}/activity`)).json()) as { items: { action: string; metadata: Record<string, unknown> }[] };
@@ -347,7 +347,7 @@ test("an agent takes back what it asked for, and whoever is reading it hears why
   expect(JSON.stringify(items[0])).not.toContain("Rowan");
   await page.goto(`/findings/${findingId}`);
   await page.getByRole("tab", { name: "Activity" }).click();
-  await expect(page.getByText("took back its request to use “Call out” from Radio").first()).toBeVisible();
+  await expect(page.getByText("withdrew its request to use “Call out” from Radio").first()).toBeVisible();
 });
 
 test("only the agent that asked can take it back, and only while it waits", async ({ playwright, baseURL }) => {
@@ -367,7 +367,7 @@ test("only the agent that asked can take it back, and only while it waits", asyn
     await other.dispose();
     await prisma.user.delete({ where: { id: made.id } });
   }
-  expect((await cancel(requestId, "x", reader)).error).toMatch(/can only read/);
+  expect((await cancel(requestId, "x", reader)).error).toMatch(/is read-only/);
   expect((await toolsOf(reader)).map((t) => t.name)).not.toContain("cancel_request");
   expect((await toolsOf(agent)).map((t) => t.name)).toContain("cancel_request");
   expect((await tester.post(`/api/v1/requests/${requestId}/cancel`)).status()).toBe(401);
@@ -380,16 +380,16 @@ test("only the agent that asked can take it back, and only while it waits", asyn
   // The same over REST, where a reason isn't needed either.
   const back = await agent.post(`/api/v1/requests/${requestId}/cancel`);
   expect([back.status(), await back.json()]).toEqual([200, { requestId, state: "cancelled", message: expect.any(String) }]);
-  expect((await cancel(requestId)).error).toMatch(/You took this back already/);
+  expect((await cancel(requestId)).error).toMatch(/You already withdrew this/);
   const late = await tester.post(`/api/requests/${requestId}/refuse`, { data: { note: "No" } });
-  expect([late.status(), (await late.json()).statusMessage]).toEqual([409, "Recon agent took this back, so there is nothing left to decide."]);
+  expect([late.status(), (await late.json()).statusMessage]).toEqual([409, "Recon agent withdrew this request."]);
 
   const no = await ask("No, please");
   await tester.post(`/api/requests/${no.requestId}/refuse`, { data: { note: "" } });
-  expect((await cancel(no.requestId)).error).toMatch(/ said no to this already/);
+  expect((await cancel(no.requestId)).error).toMatch(/ already declined this/);
   const yes = await ask("Yes, please");
   expect((await tester.post(`/api/requests/${yes.requestId}/approve`, { data: { version: await versionOf(yes.requestId), input: { text: "Yes, please" } } })).status()).toBe(200);
-  expect((await cancel(yes.requestId)).error).toMatch(/ said yes to this already, and it is done/);
+  expect((await cancel(yes.requestId)).error).toMatch(/ already approved this, and it is done/);
 });
 
 test("a yes and a cancel in the same moment never both get through", async () => {
@@ -447,12 +447,12 @@ test("what can't be shown can't be sent, and can still be refused", async ({ pag
   expect((await run(admin, ID, { name: "waits" })).body.value).toBe(1);
   await page.goto(`/requests?read=${requestId}`);
   const dialog = page.getByRole("dialog", { name: "Call out" });
-  await expect(dialog.getByText("Nobody can say yes to this right now. Radio: The tower is closed.")).toBeVisible();
+  await expect(dialog.getByText("This can't be approved right now. Radio: The tower is closed.")).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Send", exact: true })).toHaveCount(0);
-  await expect(dialog.getByRole("button", { name: "Look again" })).toBeVisible();
-  await dialog.getByRole("button", { name: "Say no" }).click();
-  await dialog.getByRole("button", { name: "Say no" }).click();
-  await expect(page.getByText("Nothing was sent")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Check again" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Decline" }).click();
+  await dialog.getByRole("button", { name: "Decline" }).click();
+  await expect(page.getByText("Request declined")).toBeVisible();
   expect(await waiting(tester)).toEqual([]);
 });
 
@@ -466,7 +466,7 @@ test("an administrator approves the tools too, and can keep them from agents", a
   expect(about.fresh.tools).toEqual(["write:listen"]);
 
   await page.goto(`/settings/plugins/${ID}`);
-  const off = page.getByRole("checkbox", { name: "Agents may use this plugin" });
+  const off = page.getByRole("checkbox", { name: "Let agents use this plugin" });
   await expect(off).toBeChecked();
   await off.locator("xpath=ancestor-or-self::label").first().click();
   await expect(off).not.toBeChecked();

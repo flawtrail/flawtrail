@@ -21,6 +21,7 @@ export function overview({ engagement: e, findings }: Gathered, names?: Names): 
   const facts = [["Customer", e.customer ? plain(e.customer) : ""], ["Type", label(e.type)], ["Status", label(e.status)], ["Dates", dates], ["Delivered", day(e.deliveredAt)], ["Systems", e.systems.map((s) => plain(`${s.name} (${s.key})`)).join(", ")], ["Exported", day(new Date().toISOString())]];
   const counts = ["critical", "high", "medium", "low", "info"].map((s) => [label(s), String(findings.filter((f) => f.severity === s).length)]);
   const without = findings.filter((f) => !f.evidence).length;
+  const people = e.team.filter((m) => m.role !== "agent");
   const ref = (f: Finding) => (names ? `[${plain(f.ref ?? "Finding")}](findings/${names.get(f)}.md)` : plain(f.ref ?? "Finding"));
   return join(
     heading(1, `${e.code}: ${e.title}`),
@@ -28,7 +29,7 @@ export function overview({ engagement: e, findings }: Gathered, names?: Names): 
     facts.filter(([, v]) => v).map(([k, v]) => `- **${k}:** ${v}`).join("\n"),
     e.summary.trim() && join(heading(2, "Summary"), paragraphs(e.summary)).trim(),
     scope(e),
-    e.team.length > 0 && join(heading(2, "Team"), e.team.map((m) => `- ${plain(m.name)}, ${label(m.role)}`).join("\n")).trim(),
+    people.length > 0 && join(heading(2, "Team"), people.map((m) => `- ${plain(m.name)}, ${label(m.role)}`).join("\n")).trim(),
     heading(2, "Findings"),
     findings.length ? table(counts.map(([s]) => s!), [counts.map(([, n]) => n!)]) : "There are no released findings.",
     findings.length > 0 && table(["Number", "Title", "Severity", "CVSS", "Status"], findings.map((f) => [ref(f), plain(f.title), label(f.severity), f.cvss ? String(f.cvss.score) : "", label(f.status ?? "")])),

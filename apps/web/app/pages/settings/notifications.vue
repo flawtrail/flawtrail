@@ -21,17 +21,17 @@ async function set(kind: EmailKind, on: boolean) {
 </script>
 
 <template>
-  <AppPage title="Notifications" description="An email when something waits for you, so you don't have to look. Never about what you did yourself, and what happens within a couple of minutes arrives as one.">
+  <AppPage title="Notifications" description="Choose when to get an email. You are never emailed about your own changes, and events within a couple of minutes are sent as one email.">
 
     <template v-if="data && kinds.length">
       <Notice v-if="!data.enabled" class="mb-5">
-        <template v-if="can('settings.manage')">Email isn't turned on, so nothing is sent yet. <NuxtLink to="/settings/email" class="font-medium text-accent underline">Set it up</NuxtLink></template>
-        <template v-else>Email isn't turned on here, so nothing is sent yet. What you choose counts once an administrator does.</template>
+        <template v-if="can('settings.manage')">Email is off, so nothing is sent. <NuxtLink to="/settings/email" class="font-medium text-accent underline">Set it up</NuxtLink></template>
+        <template v-else>Email is off, so nothing is sent. Your choices take effect when an administrator turns it on.</template>
       </Notice>
-      <SettingsSection title="Email me about" :description="`Sent to ${data.email}. Saved as you choose.`">
+      <SettingsSection title="Email me about" :description="`Sent to ${data.email}. Changes are saved automatically.`">
         <Switch v-for="k in kinds" :key="k.key" :model-value="!data.off.includes(k.key)" :label="k.label" :help="k.help" @update:model-value="(v: boolean) => set(k.key, v)" />
       </SettingsSection>
     </template>
-    <EmptyState v-else-if="data" icon="bell" title="Nothing to choose" description="Emails are about things that wait for someone to do something. Your role reads, so nothing waits for you." compact />
+    <EmptyState v-else-if="data" icon="bell" title="No notifications for your role" description="Emails are only sent about things to do. Your role can only read, so there is nothing to send." compact />
   </AppPage>
 </template>

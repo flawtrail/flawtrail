@@ -62,7 +62,7 @@ test("findings come in from a ZIP and go out again", async ({ page, playwright, 
     const dialog = dialogOf(page);
 
     await pick(page, "notes.txt", "text/plain", Buffer.from("x"));
-    await expect(dialog.getByRole("alert")).toContainText("There is nothing in there that Flawtrail can read");
+    await expect(dialog.getByRole("alert")).toContainText("No files Flawtrail can read.");
     await pick(page, "notes.zip", "application/zip", notes());
 
     // What is in it, before anything is saved.

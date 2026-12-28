@@ -23,7 +23,7 @@ const repository = computed(() => props.plugin.repository);
     <div class="flex items-center justify-between gap-2 border-t border-line pt-3 text-xs text-muted">
       <span class="min-w-0">{{ version?.version }}<template v-if="!plugin.newest && version?.refused">. {{ version.refused }}</template></span>
       <NuxtLink v-if="plugin.installed" :to="`/settings/plugins/${plugin.id}`" class="flex shrink-0 items-center gap-1 text-sm font-medium text-success hover:underline"><Icon name="circle-check" :size="14" />Installed</NuxtLink>
-      <Button v-else size="sm" variant="secondary" :disabled="!plugin.newest" :aria-label="`Look at ${plugin.name}${repository ? `, untrusted, from ${shortAddress(repository.url)}` : ''}`" @click="emit('look')">Look at it</Button>
+      <Button v-else size="sm" variant="secondary" :disabled="!plugin.newest" :aria-label="`View ${plugin.name}${repository ? `, untrusted, from ${shortAddress(repository.url)}` : ''}`" @click="emit('look')">View</Button>
     </div>
   </li>
 </template>

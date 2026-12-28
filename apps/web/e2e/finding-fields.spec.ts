@@ -52,7 +52,7 @@ test("the designer adds a field, and the pages beside it show it", async ({ page
   await expect(dialog.getByLabel("Key")).toHaveValue("floor");
   await dialog.getByText("Required", { exact: true }).click();
   await dialog.getByRole("button", { name: "Add field" }).click();
-  await expect(page.getByRole("button", { name: "Change Floor" })).toContainText("Text, required");
+  await expect(page.getByRole("button", { name: "Edit Floor" })).toContainText("Text, required");
   await expect(page.locator(".sk-preview-pages .sk-page:visible .sk-c-finding-meta").first()).toContainText("Floor");
 
   await page.getByRole("button", { name: "Publish", exact: true }).click();
@@ -61,21 +61,21 @@ test("the designer adds a field, and the pages beside it show it", async ({ page
   const { themes } = await ok<{ themes: { id: string; asks: string[] }[] }>(await admin.get("/api/workspace"));
   expect(themes.find((t) => t.id === theme)!.asks).toEqual(["Floor"]);
 
-  await page.getByRole("button", { name: "Change Floor" }).click();
+  await page.getByRole("button", { name: "Edit Floor" }).click();
   await expect(dialog.getByLabel("Key")).toBeDisabled();
   await dialog.getByRole("button", { name: "Remove" }).click();
-  await expect(page.getByRole("button", { name: "Change Floor" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Edit Floor" })).toHaveCount(0);
 });
 
 test("a finding can't go to QA without it, and the report prints it", async ({ page, isMobile }) => {
   await ask([FLOOR, WING]);
   const id = await finding("Door to the server room was propped open");
   await page.goto(`/engagements/${engagement}/settings`);
-  await expect(page.getByText("Also asks for Floor and Wing on every finding.")).toBeVisible();
+  await expect(page.getByText("Adds Floor and Wing to every finding.")).toBeVisible();
 
   await page.goto(`/engagements/${engagement}/findings/${id}`);
-  await expect(page.getByText(/Asked for by the report theme On site/)).toBeVisible();
-  await expect(page.getByText("Needed before QA.")).toBeVisible();
+  await expect(page.getByText(/Required by the report theme On site/)).toBeVisible();
+  await expect(page.getByText("Required before QA.")).toBeVisible();
   await expectNoHorizontalOverflow(page);
   await page.getByRole("button", { name: "Send to QA" }).first().click();
   await expect(page.getByText("Fill in Floor first.").first()).toBeVisible();
@@ -103,7 +103,7 @@ test("a finding can't go to QA without it, and the report prints it", async ({ p
   await ask([FLOOR, { ...WING, required: true }]);
   await ok(await admin.post(`/api/engagements/${engagement}/status`, { data: { status: "reporting" } }));
   await page.goto(`/engagements/${engagement}/report?deliver=1`);
-  await expect(page.getByRole("dialog")).toContainText("Not filled in: Wing, on F-01.");
+  await expect(page.getByRole("dialog")).toContainText("Missing Wing on F-01.");
   await expect(page.getByRole("dialog").getByRole("link", { name: "F-01" })).toHaveAttribute("href", `/engagements/${engagement}/findings/${id}`);
 });
 

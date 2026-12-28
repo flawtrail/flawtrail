@@ -102,7 +102,7 @@ const rows = computed(() => {
     { key: "cwe", label: "Weakness", has: !!f.cwe, why: f.why.cwe },
     { key: "owasp", label: "OWASP", has: !!f.owasp, why: f.why.owasp },
     { key: "affected", label: "Affected", has: !!added.value.affected.length, why: f.why.affected },
-    { key: "references", label: "References", has: !!added.value.references.length, why: "To read more about the weakness and the category." },
+    { key: "references", label: "References", has: !!added.value.references.length, why: "Further reading about the weakness and category." },
     { key: "tags", label: "Tags", has: !!added.value.tags.length, why: f.why.tags },
   ] as const;
   return all.filter((r) => r.has);
@@ -115,19 +115,19 @@ const short = (v: string) => v.replace(/^https?:\/\//, "");
 </script>
 
 <template>
-  <Dialog v-model:open="open" size="lg" title="Suggested facts" description="Nothing changes until you use them.">
+  <Dialog v-model:open="open" size="lg" title="Suggested facts" description="Nothing changes until you accept them.">
     <p v-if="error" class="text-sm text-danger" role="alert">{{ error }}</p>
     <div v-else-if="!fresh" class="flex min-h-40 flex-col items-center justify-center gap-3" role="status">
       <Spinner :size="20" />
       <p class="text-sm text-ink-2">Reading the finding</p>
     </div>
-    <p v-else-if="!rows.length" class="text-sm text-ink-2">Nothing to suggest. The facts fit already, or the finding says too little to tell.</p>
+    <p v-else-if="!rows.length" class="text-sm text-ink-2">No suggestions. The facts are already correct, or the finding has too little detail.</p>
     <div v-else>
-      <div :class="[ROW, 'pb-1.5 text-xs text-muted max-sm:hidden']" aria-hidden="true"><span class="col-start-2">Now</span><span>Suggested</span></div>
+      <div :class="[ROW, 'pb-1.5 text-xs text-muted max-sm:hidden']" aria-hidden="true"><span class="col-start-2">Current</span><span>Suggested</span></div>
       <section v-for="r in rows" :key="r.key" :class="[ROW, 'border-t border-line py-3 max-sm:first-of-type:border-t-0']" :aria-label="r.label">
         <h3 class="text-xs leading-5 text-muted max-sm:font-medium max-sm:text-ink">{{ r.label }}</h3>
         <div class="min-w-0 text-sm text-muted">
-          <span class="sm:sr-only">Now: </span>
+          <span class="sm:sr-only">Current: </span>
           <template v-if="r.key === 'severity'">{{ SEVERITY_META[now.severity as Severity].label }}</template>
           <CvssBadge v-else-if="r.key === 'cvssVector' && finding.cvss" :cvss="finding.cvss" />
           <template v-else-if="r.key === 'cwe' && now.cwe"><span class="font-mono text-xs">CWE-{{ now.cwe }}</span> {{ cweName(now.cwe) }}</template>
@@ -169,13 +169,13 @@ const short = (v: string) => v.replace(/^https?:\/\//, "");
       </section>
     </div>
     <p v-if="!error" class="mt-3 border-t border-line pt-3 text-xs text-muted">
-      Your organisation's AI provider reads the text of the finding and its evidence, with credentials we recognise shortened. Screenshots and internal evidence aren't sent.
+      The text of the finding and its evidence is sent to your organisation's AI provider. Credentials that are recognised are shortened first. Screenshots and internal evidence aren't sent.
       <template v-if="notice">{{ notice }}</template>
     </p>
     <template #footer>
       <Button variant="ghost" @click="open = false">{{ error || (fresh && !rows.length) ? "Close" : "Cancel" }}</Button>
       <Button v-if="error" variant="primary" icon="refresh-cw" @click="ask">Try again</Button>
-      <Button v-else-if="rows.length" variant="primary" :loading="saving" :disabled="!Object.keys(patch).length" @click="save">Use these</Button>
+      <Button v-else-if="rows.length" variant="primary" :loading="saving" :disabled="!Object.keys(patch).length" @click="save">Accept</Button>
     </template>
   </Dialog>
 </template>

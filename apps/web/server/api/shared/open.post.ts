@@ -10,7 +10,7 @@ export default defineEventHandler(async (event) => {
   const { engagementId, number, pdfAsset } = link.version;
   if (!pdfAsset) {
     await askForPdf(engagementId, number, link.createdById);
-    throw createError({ statusCode: 409, statusMessage: "The PDF is still being made. Try again in a minute." });
+    throw createError({ statusCode: 409, statusMessage: "The PDF is still being generated. Try again in a minute." });
   }
   await throttleKey(`shared-file:${link.id}`, { limit: 20, windowMs: 10 * 60_000, lockMs: 10 * 60_000 });
   const file = await readAsset(pdfAsset.path)
@@ -18,7 +18,7 @@ export default defineEventHandler(async (event) => {
     .catch((e: Error) => {
       // What is wrong is for the team, not for somebody outside.
       console.error("[shared] a report by link could not be sent", e.message);
-      throw createError({ statusCode: 503, statusMessage: "The report can't be sent right now. Tell whoever gave you the link." });
+      throw createError({ statusCode: 503, statusMessage: "The report can't be downloaded right now. Contact the person who sent you the link." });
     });
 
   // Only now, so that nothing counts that nobody got. And not when somebody ended it in the meantime.

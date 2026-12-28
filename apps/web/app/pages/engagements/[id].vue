@@ -12,7 +12,7 @@ const route = useRoute();
 const { can } = useMe();
 const id = computed(() => String(route.params.id));
 const { data, refresh, error } = await useFetch<EngagementDetail>(() => `/api/engagements/${id.value}`, { key: `engagement-${id.value}` });
-if (error.value) throw createError({ statusCode: error.value.statusCode ?? 404, statusMessage: error.value.statusMessage ?? "That engagement doesn't exist." });
+if (error.value) throw createError({ statusCode: error.value.statusCode ?? 404, statusMessage: error.value.statusMessage ?? "This engagement doesn't exist or was deleted." });
 provide(ENGAGEMENT_KEY, { engagement: data as Ref<EngagementDetail | null>, refresh: async () => void (await refresh()) });
 
 const e = computed(() => data.value!);
@@ -79,15 +79,15 @@ const menu = computed<MenuEntry[]>(() => {
   if (e.value.access.canManage) {
     const moves: Record<string, string[]> = { planned: ["cancelled"], active: ["planned", "cancelled"], reporting: ["active", "cancelled"], delivered: ["reporting", "closed"], closed: ["delivered"], cancelled: ["planned"] };
     for (const s of moves[e.value.status] ?? []) {
-      m.push({ label: s === "closed" ? "Close engagement" : s === "cancelled" ? "Cancel engagement" : `Back to ${ENGAGEMENT_STATUS_META[s as EngagementStatus].label.toLowerCase()}`, icon: s === "cancelled" ? "circle-slash" : "rotate-ccw", onSelect: () => setStatus(s) });
+      m.push({ label: s === "closed" ? "Close engagement" : s === "cancelled" ? "Cancel engagement" : `Move back to ${ENGAGEMENT_STATUS_META[s as EngagementStatus].label.toLowerCase()}`, icon: s === "cancelled" ? "circle-slash" : "rotate-ccw", onSelect: () => setStatus(s) });
     }
   }
-  if (e.value.again?.may) m.push({ label: "Test again", icon: "repeat", description: "The form to ask for a test, filled in from this one", onSelect: () => navigateTo(`/ask?again=${id.value}`) });
+  if (e.value.again?.may) m.push({ label: "Request a new test", icon: "repeat", description: "Opens the request form, filled in from this engagement", onSelect: () => navigateTo(`/ask?again=${id.value}`) });
   if (full.value) {
     m.push({ label: "Export findings as CSV", icon: "sheet", onSelect: () => window.open(`/api/insights/export?engagement=${id.value}`, "_blank") });
-    m.push({ label: "Download findings", icon: "file-down", description: "Markdown and evidence, to keep or to import elsewhere", onSelect: () => window.open(`/api/engagements/${id.value}/findings/export`, "_blank") });
+    m.push({ label: "Download findings", icon: "file-down", description: "As Markdown files with evidence", onSelect: () => window.open(`/api/engagements/${id.value}/findings/export`, "_blank") });
   }
-  if (lock.value.canLock) m.push({ label: "Lock away…", icon: "lock-keyhole", description: "Encrypt all of it with a passphrase, and delete it here", onSelect: () => (locking.value = true) });
+  if (lock.value.canLock) m.push({ label: "Lock…", icon: "lock-keyhole", description: "Encrypt the engagement with a passphrase", onSelect: () => (locking.value = true) });
   if (e.value.pluginsExcluded) return m;
   if (full.value) for (const p of plugins.value) for (const x of p.exporters) m.push({ label: x.label, icon: x.icon, description: x.description, onSelect: () => exportWith(p, x) });
   const { access } = e.value;
@@ -174,7 +174,7 @@ function toggleNavigation() {
           </p>
         </div>
         <div class="ml-auto flex flex-wrap items-center gap-2" :class="!overview && 'max-sm:gap-0'">
-          <Tooltip v-if="full && e.findings.overdue" :content="`${e.findings.overdue} released findings are past their deadline`">
+          <Tooltip v-if="full && e.findings.overdue" :content="`${e.findings.overdue} released findings are overdue`">
             <span class="inline-flex items-center gap-1 text-xs font-semibold text-danger"><Icon name="alarm-clock" :size="14" />{{ e.findings.overdue }} overdue</span>
           </Tooltip>
           <template v-if="next">

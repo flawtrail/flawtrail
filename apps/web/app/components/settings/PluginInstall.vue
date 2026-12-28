@@ -41,10 +41,10 @@ const risk = computed(() => {
   const writes = a.permissions.some((p) => p.key.startsWith("write:"));
   const hosts = a.hosts.map((h) => hostWords(h, a.settings)).join(", ");
   if (reads && hosts) return `It can read what is listed below, for every engagement that allows plugins, and send it to ${hosts}.`;
-  if (reads && a.screens) return "It can read what is listed below, for every engagement that allows plugins. It names no system to send that to, but it has a screen, and a dishonest one can find a way.";
-  if (reads) return "It can read what is listed below, for every engagement that allows plugins, and shape what people see from it.";
+  if (reads && a.screens) return "It can read what is listed below, for every engagement that allows plugins. It lists no systems it connects to, but it has its own page, and a malicious plugin could use that to send data out.";
+  if (reads) return "It can read what is listed below, for every engagement that allows plugins, and decides how that is shown to people.";
   if (writes) return "It can change what is listed below.";
-  return hosts ? `It can't read anything in Flawtrail, but it contacts ${hosts}.` : "It asks for nothing in Flawtrail, but what it shows people can still be wrong or misleading.";
+  return hosts ? `It can't read anything in Flawtrail, but it contacts ${hosts}.` : "It has no access to your data, but what it shows can still be wrong or misleading.";
 });
 const title = computed(() => (!about.value ? "Plugin" : update.value ? `Change ${about.value.name} to ${about.value.version}` : `Install ${about.value.name}`));
 
@@ -76,15 +76,15 @@ async function install() {
           <p class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">Version {{ about.version }}, {{ untrusted ? "says it's by" : "by" }} {{ about.publisher }} <PluginTrust :trust="about.trust" /></p>
         </div>
       </div>
-      <PluginUntrusted v-if="untrusted" title="Untrusted: nobody checked this plugin">
-        <p>It comes from <strong class="font-semibold text-ink">{{ shortAddress(about.repository) }}</strong>. Whoever controls that repository decides what it does, and its name, publisher and description are only what they wrote. {{ risk }}</p>
-        <p>Flawtrail holds it to the list below. It can't tell you whether the plugin is honest.</p>
-        <Checkbox v-model="sure" label="I know who runs this repository, and I trust them with this" class="pt-1" />
+      <PluginUntrusted v-if="untrusted" title="Untrusted: nobody has reviewed this plugin">
+        <p>It comes from <strong class="font-semibold text-ink">{{ shortAddress(about.repository) }}</strong>. Whoever controls that repository decides what it does. The name, publisher and description are written by them and aren't verified. {{ risk }}</p>
+        <p>Flawtrail limits the plugin to the permissions below, but can't tell whether it is malicious.</p>
+        <Checkbox v-model="sure" label="I know who runs this repository, and I trust them with this data" class="pt-1" />
       </PluginUntrusted>
-      <Notice v-else-if="about.trust === 'private'">This comes from {{ about.source === "folder" ? "the folder on this server" : "a file" }}, so nobody has checked it for you. Install it only if you know who made it.</Notice>
-      <Notice v-else-if="about.trust === 'unreviewed'">No person has read this version, it only passed the automatic checks.</Notice>
-      <Notice v-if="asksMore" icon="shield-alert">This version asks for more than version {{ about.replaces }} did. What is new is marked below.</Notice>
-      <p v-else-if="update" class="text-sm text-muted">You have version {{ about.replaces }}. This one asks for nothing new.</p>
+      <Notice v-else-if="about.trust === 'private'">This comes from {{ about.source === "folder" ? "the folder on this server" : "a file" }}, so nobody has reviewed it. Install it only if you know who made it.</Notice>
+      <Notice v-else-if="about.trust === 'unreviewed'">Nobody has reviewed this version. It has only passed the automatic checks.</Notice>
+      <Notice v-if="asksMore" icon="shield-alert">This version asks for more permissions than version {{ about.replaces }}. New ones are marked below.</Notice>
+      <p v-else-if="update" class="text-sm text-muted">You have version {{ about.replaces }}. This one asks for no new permissions.</p>
       <section v-if="update && props.notes" class="rounded-md bg-sunken px-4 py-3" aria-labelledby="plugin-news">
         <h3 id="plugin-news" class="mb-1 text-sm font-semibold text-ink">What is new</h3>
         <PluginNews :notes="props.notes" />
@@ -94,13 +94,13 @@ async function install() {
           <PluginAbout :about="about" :fresh="update ? about.fresh : null" />
           <PluginFacts :about="about" :repository="about.repository" class="border-t border-line pt-4" />
         </div>
-        <section v-if="about.readme.trim()" class="min-w-0 max-lg:border-t max-lg:border-line max-lg:pt-5" aria-label="From its author"><PluginReadme :readme="about.readme" :images="about.images" /></section>
+        <section v-if="about.readme.trim()" class="min-w-0 max-lg:border-t max-lg:border-line max-lg:pt-5" aria-label="From the publisher"><PluginReadme :readme="about.readme" :images="about.images" /></section>
       </div>
     </div>
     <ErrorText v-if="error" class="mt-3">{{ error }}</ErrorText>
     <template #footer>
       <Button variant="ghost" @click="open = false">Cancel</Button>
-      <Button v-if="error && !busy" variant="secondary" @click="look">Look again</Button>
+      <Button v-if="error && !busy" variant="secondary" @click="look">Reload</Button>
       <Button v-if="about" :variant="untrusted ? 'danger' : 'primary'" :loading="busy" :disabled="untrusted && !sure" @click="install">{{ update ? "Allow and change version" : untrusted ? "Install untrusted plugin" : about.permissions.length || about.hosts.length || about.tools.length ? "Allow and install" : "Install" }}</Button>
     </template>
   </Dialog>

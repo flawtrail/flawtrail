@@ -18,12 +18,12 @@ watch(open, () => {
   choice.value = reading.value ? "good" : "reading";
 });
 const CHOICES = computed(() => [
-  { value: "reading" as const, label: reading.value ? `${READING_HOURS} hours more` : `To read, for ${READING_HOURS} hours` },
-  { value: "good" as const, label: "For good" },
+  { value: "reading" as const, label: reading.value ? `${READING_HOURS} hours more` : `Read-only for ${READING_HOURS} hours` },
+  { value: "good" as const, label: "Permanently" },
 ]);
 const HELP = {
-  reading: "The same people as before can read everything, and nobody can change anything. After that it is locked away again, with the same passphrase.",
-  good: "Everything is as it was, and work can go on. This passphrase is of no use after that: you get a new one if you lock it away again.",
+  reading: "The same people as before can read everything, but nobody can make changes. After that it locks again with the same passphrase.",
+  good: "The engagement works as before. This passphrase stops working, and you get a new one if you lock it again.",
 };
 
 const slip = computed(() => (typed.value.trim() ? passphraseProblem(typed.value) : null));
@@ -45,18 +45,18 @@ async function unlock() {
 </script>
 
 <template>
-  <Dialog v-model:open="open" :title="reading ? `Keep ${engagement.code} open` : `Unlock ${engagement.code}`" size="md">
+  <Dialog v-model:open="open" :title="reading ? `Keep ${engagement.code} unlocked` : `Unlock ${engagement.code}`" size="md">
     <form id="unlock-form" class="flex flex-col gap-4" @submit.prevent="unlock">
       <div>
-        <Segmented v-model="choice" :options="CHOICES" aria-label="How long" />
+        <Segmented v-model="choice" :options="CHOICES" aria-label="Unlock for" />
         <p class="mt-2 text-sm text-ink-2">{{ HELP[choice] }}</p>
       </div>
-      <TextArea v-model="typed" label="Passphrase" autofocus :rows="2" mono :error="problem" help="Seven groups of five, as they were shown when it was locked away." />
+      <TextArea v-model="typed" label="Passphrase" autofocus :rows="2" mono :error="problem" help="Seven groups of five characters." />
       <ErrorText v-if="error">{{ error }}</ErrorText>
     </form>
     <template #footer>
       <Button variant="ghost" @click="open = false">Cancel</Button>
-      <Button variant="primary" type="submit" form="unlock-form" :loading="busy" :disabled="!typed.trim() || !!slip">{{ reading ? "Keep it open" : "Unlock" }}</Button>
+      <Button variant="primary" type="submit" form="unlock-form" :loading="busy" :disabled="!typed.trim() || !!slip">{{ reading ? "Keep unlocked" : "Unlock" }}</Button>
     </template>
   </Dialog>
 </template>

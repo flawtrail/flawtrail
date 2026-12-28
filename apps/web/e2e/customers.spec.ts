@@ -305,19 +305,19 @@ test("what belongs together stays with one customer", async () => {
     expect(res.ok(), res.url()).toBe(false);
     expect(((await res.json()) as { statusMessage: string }).statusMessage).toMatch(why);
   };
-  await refused(await admin.put(`/api/engagements/${alder.engagement}/systems`, { data: { systemIds: [zebra.system] } }), /belongs to somebody else/);
-  await refused(await admin.post("/api/engagements", { data: { title: "Mixed", type: "api", customerId: alder.customer, systemIds: [zebra.system] } }), /belongs to somebody else/);
-  await refused(await admin.patch(`/api/findings/${alder.draft}`, { data: { systemId: zebra.system } }), /belongs to somebody else/);
+  await refused(await admin.put(`/api/engagements/${alder.engagement}/systems`, { data: { systemIds: [zebra.system] } }), /doesn't belong to the same customer/);
+  await refused(await admin.post("/api/engagements", { data: { title: "Mixed", type: "api", customerId: alder.customer, systemIds: [zebra.system] } }), /doesn't belong to the same customer/);
+  await refused(await admin.patch(`/api/findings/${alder.draft}`, { data: { systemId: zebra.system } }), /doesn't belong to the same customer/);
   await refused(await admin.post(`/api/inbox/${zebra.ids.inbox}/accept`, { data: { engagementId: alder.engagement, systemId: zebra.system } }), /same customer|still open/);
-  await refused(await admin.put(`/api/systems/${alder.system}/owners`, { data: { owners: [{ kind: "person", id: people.stranger!.id, role: "owner" }] } }), /people and groups of this customer/);
-  await refused(await admin.put(`/api/systems/${alder.system}/owners`, { data: { owners: [{ kind: "group", id: zebra.ids.groups, role: "owner" }] } }), /people and groups of this customer/);
-  await refused(await admin.post(`/api/findings/${alder.finding}/remediation`, { data: { fixers: { add: [{ kind: "group", id: zebra.ids.groups }] } } }), /people and groups of this customer/);
-  await refused(await admin.patch(`/api/groups/${alder.ids.groups}`, { data: { memberIds: [people.stranger!.id] } }), /people of this customer/);
-  await refused(await admin.patch(`/api/groups/${alder.ours}`, { data: { memberIds: [people.contact!.id] } }), /your own organisation/);
-  await refused(await admin.post(`/api/findings/${alder.finding}/remediation`, { data: { fixers: { add: [{ kind: "person", id: people.stranger!.id }] } } }), /people and groups of this customer/);
+  await refused(await admin.put(`/api/systems/${alder.system}/owners`, { data: { owners: [{ kind: "person", id: people.stranger!.id, role: "owner" }] } }), /people or groups at this customer/);
+  await refused(await admin.put(`/api/systems/${alder.system}/owners`, { data: { owners: [{ kind: "group", id: zebra.ids.groups, role: "owner" }] } }), /people or groups at this customer/);
+  await refused(await admin.post(`/api/findings/${alder.finding}/remediation`, { data: { fixers: { add: [{ kind: "group", id: zebra.ids.groups }] } } }), /people or groups at this customer/);
+  await refused(await admin.patch(`/api/groups/${alder.ids.groups}`, { data: { memberIds: [people.stranger!.id] } }), /people at this customer/);
+  await refused(await admin.patch(`/api/groups/${alder.ours}`, { data: { memberIds: [people.contact!.id] } }), /people in your organisation/);
+  await refused(await admin.post(`/api/findings/${alder.finding}/remediation`, { data: { fixers: { add: [{ kind: "person", id: people.stranger!.id }] } } }), /people or groups at this customer/);
   const { team } = await json<{ team: { id: string; role: string }[] }>(admin, `/api/engagements/${zebra.engagement}`);
   const members = team.map((m) => ({ userId: m.id, role: m.role }));
-  for (const who of ["contact", "stranger", "tester"]) await refused(await admin.put(`/api/engagements/${zebra.engagement}/team`, { data: { members: [...members, { userId: people[who]!.id, role: "observer" }] } }), /doesn't work for this customer/);
+  for (const who of ["contact", "stranger", "tester"]) await refused(await admin.put(`/api/engagements/${zebra.engagement}/team`, { data: { members: [...members, { userId: people[who]!.id, role: "observer" }] } }), /doesn't have access to this customer/);
   // Their codes say nothing about how many others there are.
   expect((await json<{ code: string }>(admin, `/api/engagements/${zebra.engagement}`)).code).toMatch(/^ZEB\w{3}-\d\d-001$/);
 });
@@ -330,7 +330,7 @@ test("somebody at a customer can't get a role for your own people", async () => 
   const maria = (await json<{ items: { id: string; name: string }[] }>(admin, "/api/people?q=maria")).items[0]!;
   const res = await admin.patch(`/api/users/${maria.id}`, { data: { customerId: alder.customer } });
   expect(res.status()).toBe(409);
-  expect(((await res.json()) as { statusMessage: string }).statusMessage).toMatch(/lose sight of it/);
+  expect(((await res.json()) as { statusMessage: string }).statusMessage).toMatch(/lose access to it/);
 });
 
 test("moving takes along what hangs together, and asks first", async () => {

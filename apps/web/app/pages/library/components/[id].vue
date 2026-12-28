@@ -152,7 +152,7 @@ async function save() {
     savedJson.value = snapshot;
     data.value = { ...data.value!, ...row, usedIn: data.value!.usedIn };
     await load(true);
-    toast.success("Saved", { description: data.value!.usedIn ? `${plural(data.value!.usedIn, "place")} that use it show the change.` : undefined });
+    toast.success("Saved", { description: data.value!.usedIn ? `${plural(data.value!.usedIn, "place")} updated.` : undefined });
   } catch (e) {
     const d = (e as { data?: { data?: { errors?: { line: number; column: number; message: string }[] } } }).data?.data;
     if (d?.errors && JSON.stringify(draft) === snapshot) {
@@ -225,13 +225,13 @@ const editorRef = ref<{ insert: (text: string) => void; goTo: (line: number, col
       <div class="ml-auto flex items-center gap-1.5">
         <Button class="max-lg:size-9 lg:hidden" size="sm" variant="secondary" square :icon="mobilePreview ? 'pencil-line' : 'eye'" :aria-label="mobilePreview ? 'Back to editor' : 'Show preview'" :pressed="mobilePreview" @click="mobilePreview = !mobilePreview" />
         <span v-if="data!.usedIn" class="mr-2 hidden text-xs text-muted md:inline">Used in {{ plural(data!.usedIn, "place") }}</span>
-        <Button v-if="canAsk" size="sm" variant="ghost" icon="sparkles" :pressed="asking" @click="asking = !asking">Describe</Button>
+        <Button v-if="canAsk" size="sm" variant="ghost" icon="sparkles" :pressed="asking" @click="asking = !asking">Design assistant</Button>
         <Button v-if="dirty && canEdit" size="sm" variant="ghost" :disabled="saving" @click="revert">Revert</Button>
         <Button v-if="canEdit" size="sm" variant="primary" :disabled="!dirty || !!errors.length" :loading="saving" shortcut="Mod+S" @click="save">Save</Button>
       </div>
     </header>
     <p v-if="data!.plugin" class="flex items-center gap-2 border-b border-line bg-sunken px-3 py-2 text-sm text-ink-2 sm:px-5">
-      <Icon name="blocks" :size="15" class="shrink-0 text-muted" />This comes with the plugin {{ data!.plugin }} and changes with it. To change it yourself, make a copy from the list of components.
+      <Icon name="blocks" :size="15" class="shrink-0 text-muted" />This component comes with the plugin {{ data!.plugin }} and is read-only. To edit it, make a copy from the component list.
     </p>
 
     <div class="flex min-h-0 flex-1 flex-col lg:flex-row">
@@ -298,7 +298,7 @@ const editorRef = ref<{ insert: (text: string) => void; goTo: (line: number, col
             </div>
             <div v-show="tab === 'css'" class="flex h-full min-h-[24rem] flex-col gap-2 p-4">
               <CodeEditor v-model="draft.css" language="css" :completions="cssCompletions" :readonly="!canEdit" aria-label="CSS" min-height="20rem" class="flex-1" />
-              <p class="text-xs text-muted">Rules apply inside this component only. Use the theme’s colours, such as var(--d-primary) or var(--d-sev-high), so the component follows each report’s theme. Remote URLs and @import are removed.</p>
+              <p class="text-xs text-muted">These styles only apply inside this component. Use the theme’s colours, such as var(--d-primary) or var(--d-sev-high), so the component follows each report’s theme. Remote URLs and @import are removed.</p>
             </div>
             <div v-if="tab === 'properties'" class="max-w-3xl p-4 sm:p-5">
               <p class="mb-4 text-sm text-muted">Define the fields people can edit when they insert this component. Try out their values in Preview.</p>
@@ -332,7 +332,7 @@ const editorRef = ref<{ insert: (text: string) => void; goTo: (line: number, col
                   </button>
                 </div>
               </Field>
-              <Switch v-model="draft.enabled" label="Testers can insert it" help="Turned off, it stays where it is already used but leaves the picker." />
+              <Switch v-model="draft.enabled" label="Available to testers" help="When this is off, it is hidden from the picker but still works where it is already used." />
             </div>
           </div>
         </section>
@@ -445,8 +445,8 @@ const editorRef = ref<{ insert: (text: string) => void; goTo: (line: number, col
         :body="() => ({ label: draft.label, ...written() })"
         class="border-line max-lg:order-first max-lg:max-h-[60%] max-lg:border-b lg:w-[340px] lg:border-l lg:[&>header]:h-[49px]"
         placeholder="e.g. A table of open findings by owner, with the oldest due date first"
-        files-hint="A screenshot or PDF of something it should look like."
-        sends="This component's code, and the files you add, go to the AI provider. Nothing else does."
+        files-hint="Add a screenshot or PDF as an example."
+        sends="Only this component's code and the files you add are sent to the AI provider."
         @propose="(c) => propose(c as Written)"
         @keep="before = null"
         @discard="discardProposal"
@@ -457,7 +457,7 @@ const editorRef = ref<{ insert: (text: string) => void; goTo: (line: number, col
     <Dialog v-model:open="confirmLeave" title="Leave without saving?" size="sm">
       <p class="text-sm text-ink-2">Your changes to {{ draft.label }} haven’t been saved.</p>
       <template #footer>
-        <Button variant="ghost" @click="confirmLeave = false">Stay</Button>
+        <Button variant="ghost" @click="confirmLeave = false">Keep editing</Button>
         <Button variant="danger" @click="leave">Discard changes</Button>
       </template>
     </Dialog>

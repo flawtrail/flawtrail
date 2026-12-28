@@ -20,8 +20,8 @@ export default defineEventHandler(async (event) => {
   const move = await prisma.$transaction(async (tx) => {
     const move = await whatMoves(tx, b, b.to);
     const ids = [...move.systems, ...move.engagements].map((x) => x.id);
-    if (!sameSet(b.confirm!, ids)) throw createError({ statusCode: 409, statusMessage: "Something else hangs together with it by now. Look at the list again." });
-    if (move.shutOut.length) throw createError({ statusCode: 409, statusMessage: `${move.shutOut.slice(0, 3).join(", ")}${move.shutOut.length > 3 ? ` and ${move.shutOut.length - 3} more` : ""} would lose sight of what they work on. Take them off it first, or let them in to ${customer?.name ?? "your own organisation"}.` });
+    if (!sameSet(b.confirm!, ids)) throw createError({ statusCode: 409, statusMessage: "The list of items to move has changed. Review it again." });
+    if (move.shutOut.length) throw createError({ statusCode: 409, statusMessage: `${move.shutOut.slice(0, 3).join(", ")}${move.shutOut.length > 3 ? ` and ${move.shutOut.length - 3} more` : ""} would lose access to what they work on. Remove them from it first, or give them access to ${customer?.name ?? "your own organisation"}.` });
     await tx.system.updateMany({ where: { id: { in: move.systems.map((s) => s.id) } }, data: { customerId: b.to } });
     await tx.engagement.updateMany({ where: { id: { in: move.engagements.map((e) => e.id) } }, data: { customerId: b.to } });
     await moveAsks(tx, move.systems.map((s) => s.id), b.to);

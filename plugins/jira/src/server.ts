@@ -23,7 +23,7 @@ export default definePlugin({
       const { finding, jira, issue, why } = await ticketOf(id, flawtrail);
       if (!issue) throw new Error(why);
       await jira.comment(issue.id, wordsOf(text, finding));
-      return { message: `Written on ${issue.key}`, href: jira.browse(issue.key) };
+      return { message: `Commented on ${issue.key}`, href: jira.browse(issue.key) };
     },
   },
 
@@ -33,8 +33,8 @@ export default definePlugin({
       if (ticket) throw new Error(already(ticket));
       const { project } = connect(flawtrail);
       const full = flawtrail.settings.content === "full";
-      const gets = full ? "the full write-up, which says how to exploit the hole" : "the finding's title, severity, CVSS, targets and a link";
-      return { notes: [{ tone: full ? "warning" : "info", text: `The ticket gets ${gets}. Everyone who can read the project ${project} in Jira can read it, and Jira may send it by e-mail.` }] };
+      const gets = full ? "the full write-up, which says how to exploit the vulnerability" : "the finding's title, severity, CVSS, targets and a link";
+      return { notes: [{ tone: full ? "warning" : "info", text: `The ticket gets ${gets}. Everyone who can read the project ${project} in Jira can read it, and Jira may send it by email.` }] };
     },
 
     async comment({ finding }, flawtrail) {
@@ -42,7 +42,7 @@ export default definePlugin({
       if (!issue) throw new Error(why);
       return {
         notes: [
-          { tone: "warning", text: `Everyone who can read ${issue.key} in Jira can read this, and Jira may send it by e-mail.` },
+          { tone: "warning", text: `Everyone who can read ${issue.key} in Jira can read this, and Jira may send it by email.` },
           ...(issue.stage === "done" ? [{ tone: "info" as const, text: `${issue.key} is ${statusOf(issue)} in Jira. A comment doesn't open it again.` }] : []),
         ],
       };
@@ -68,11 +68,11 @@ export default definePlugin({
       // Also comes when only the ticket was changed.
       return from === to ? undefined : tell(event, flawtrail, () => `The status in Flawtrail changed from ${WORDS[from!] ?? from} to ${WORDS[to!] ?? to}.`);
     },
-    requested_retest: (event, flawtrail) => tell(event, flawtrail, () => "Someone asked for a retest of the fix."),
+    requested_retest: (event, flawtrail) => tell(event, flawtrail, () => "Somebody requested a retest."),
     retest_passed: (event, flawtrail) => tell(event, flawtrail, () => "The retest shows that the fix works. The finding is resolved."),
     retest_failed: (event, flawtrail) => tell(event, flawtrail, () => "The retest shows that the finding is still open. The fix needs more work."),
     accepted_risk: (event, flawtrail) => tell(event, flawtrail, (f) => `The risk is accepted${f.riskUntil ? ` until ${f.riskUntil.slice(0, 10)}` : ""}.`),
-    risk_acceptance_expired: (event, flawtrail) => tell(event, flawtrail, () => "The time the risk was accepted for is over. The finding is open again."),
+    risk_acceptance_expired: (event, flawtrail) => tell(event, flawtrail, () => "The risk acceptance expired. The finding is open again."),
     marked_false_positive: (event, flawtrail) => tell(event, flawtrail, () => "The testers marked the finding as a false positive. Nothing has to be fixed."),
   },
 

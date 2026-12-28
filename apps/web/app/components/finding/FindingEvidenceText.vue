@@ -40,7 +40,7 @@ const left = ref<{ before: string; after: string; removed: string[] } | null>(nu
 const said = computed(() => {
   if (!left.value || left.value.after !== text.value) return "";
   const names = left.value.removed;
-  return `Left out ${names.length > 3 ? `${names.slice(0, 2).join(", ")} and ${names.length - 2} more` : names.join(", ").replace(/, ([^,]*)$/, " and $1")}.`;
+  return `Removed ${names.length > 3 ? `${names.slice(0, 2).join(", ")} and ${names.length - 2} more` : names.join(", ").replace(/, ([^,]*)$/, " and $1")}.`;
 });
 function strip() {
   const now = stripHttp(text.value);
@@ -80,7 +80,7 @@ defineExpose({ strip, putBack });
     <div v-if="!quiet" class="flex h-7 items-center gap-1 border-b border-line pl-3 pr-1 text-xs text-muted pointer-coarse:h-10">
       <span class="mr-auto">{{ label }}</span>
       <slot name="state" />
-      <Button v-if="stripped?.removed.length" variant="ghost" size="xs" icon="eraser" :title="`Leaves out ${stripped.removed.join(', ')}`" @click="strip(), emit('done')">Strip cookies and extra headers</Button>
+      <Button v-if="stripped?.removed.length" variant="ghost" size="xs" icon="eraser" :title="`Removes ${stripped.removed.join(', ')}`" @click="strip(), emit('done')">Remove cookies and extra headers</Button>
       <Button v-if="text" variant="ghost" size="xs" square icon="copy" :aria-label="`Copy the ${label.toLowerCase()}`" @click="copy" />
     </div>
     <Button v-else-if="text" variant="ghost" size="xs" square icon="copy" :aria-label="`Copy the ${label.toLowerCase()}`" class="absolute right-1 top-1 z-10 bg-sunken opacity-0 group-hover/code:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100" @click="copy" />
@@ -111,7 +111,7 @@ defineExpose({ strip, putBack });
     </button>
     <p v-if="said" role="status" class="flex items-center gap-2 border-t border-line px-3 py-1.5 text-xs text-muted">
       <span class="min-w-0 flex-1" :title="left!.removed.join(', ')">{{ said }}</span>
-      <TextButton @click="putBack(), emit('done')">Put back</TextButton>
+      <TextButton @click="putBack(), emit('done')">Undo</TextButton>
     </p>
   </div>
 </template>

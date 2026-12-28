@@ -26,7 +26,7 @@ export default defineEventHandler(async (event) => {
   const id = param(event);
   const { user, engagement } = await requireEngagement(event, id, "write");
   await throttle(event, `import-findings:${user.id}`, { limit: 20, windowMs: 10 * 60_000, lockMs: 60_000 });
-  if (Number(getHeader(event, "content-length") ?? 0) > MAX_BYTES) throw createError({ statusCode: 413, statusMessage: "That is too much text at once. Import fewer findings at a time." });
+  if (Number(getHeader(event, "content-length") ?? 0) > MAX_BYTES) throw createError({ statusCode: 413, statusMessage: "The import is too large. Import fewer findings at a time." });
   const { findings } = await readValid(event, body);
 
   await requireSystems(user, findings.map((f) => f.systemId), engagement.customerId);

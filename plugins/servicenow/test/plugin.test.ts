@@ -244,9 +244,9 @@ describe("trying the connection", () => {
   it("says what it can see, and makes nothing", async () => {
     const server = serviceNow();
     const p = await plugin(server, { person: ADA, settings: { group: GROUP } });
-    expect(await p.action("test")).toEqual({ message: "Flawtrail can read incident in ServiceNow. It shows no records, so check that the account may see them. Whether it may make a ticket shows with the first one." });
+    expect(await p.action("test")).toEqual({ message: "Flawtrail can read incident in ServiceNow. It shows no records, so check that the account may see them. Whether it can create a ticket shows with the first one." });
     server.add();
-    expect(await p.action("test")).toEqual({ message: "Flawtrail can read incident in ServiceNow. Whether it may make a ticket shows with the first one." });
+    expect(await p.action("test")).toEqual({ message: "Flawtrail can read incident in ServiceNow. Whether it can create a ticket shows with the first one." });
     expect(p.seen.requests.every((r) => r.method === "GET")).toBe(true);
   });
 

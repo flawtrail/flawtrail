@@ -25,8 +25,8 @@ interface ComponentRow {
 const { me, can } = useMe();
 const canDescribe = computed(() => can("ai.use") && !!me.value?.ai?.enabled);
 const starts = computed(() => [
-  ...(canDescribe.value ? [{ id: "describe", label: "Describe it", icon: "sparkles", description: "Say what it should show and let the assistant write it." }] : []),
-  { id: "blank", label: "Blank component", icon: "file-text", description: "Start with just a title." },
+  ...(canDescribe.value ? [{ id: "describe", label: "Describe it to the assistant", icon: "sparkles", description: "Describe what it should show, and AI writes it." }] : []),
+  { id: "blank", label: "Blank component", icon: "file-text", description: "Starts with only a title." },
   ...STARTER_EXAMPLES,
 ]);
 const canEdit = computed(() => can("components.manage"));
@@ -108,7 +108,7 @@ function openNew() {
 async function setEnabled(c: ComponentRow, enabled: boolean) {
   const full = await api<Record<string, unknown>>(`/api/components/${c.id}`);
   await api(`/api/components/${c.id}`, { method: "PUT", body: { ...full, enabled } });
-  toast.success(enabled ? `${c.label} can be inserted again` : `${c.label} is turned off`, { description: enabled ? undefined : "Reports and findings that use it still show it." });
+  toast.success(enabled ? `${c.label} is turned on` : `${c.label} is turned off`, { description: enabled ? undefined : "Reports and findings that use it still show it." });
   await Promise.all([refresh(), load(true)]);
 }
 async function remove(c: ComponentRow) {
@@ -130,22 +130,22 @@ async function copy(c: ComponentRow) {
 function rowMenu(c: ComponentRow) {
   if (c.plugin)
     return [
-      { label: "Look at it", icon: "eye", onSelect: () => navigateTo(`/library/components/${c.id}`) },
-      { label: "Make a copy", icon: "copy", description: "To change it yourself", onSelect: () => copy(c) },
+      { label: "View", icon: "eye", onSelect: () => navigateTo(`/library/components/${c.id}`) },
+      { label: "Make a copy", icon: "copy", description: "To edit your own version", onSelect: () => copy(c) },
     ];
   return [
     { label: "Open designer", icon: "pencil-line", onSelect: () => navigateTo(`/library/components/${c.id}`) },
-    c.enabled ? { label: "Turn off", icon: "eye-off", description: "Hide it from the picker", onSelect: () => setEnabled(c, false) } : { label: "Turn on", icon: "eye", onSelect: () => setEnabled(c, true) },
+    c.enabled ? { label: "Turn off", icon: "eye-off", description: "Hides it from the picker", onSelect: () => setEnabled(c, false) } : { label: "Turn on", icon: "eye", onSelect: () => setEnabled(c, true) },
     { label: "Make a copy", icon: "copy", onSelect: () => copy(c) },
     { separator: true as const },
-    { label: "Delete", icon: "trash-2", danger: true, disabled: c.usedIn > 0, description: c.usedIn ? "In use: turn it off instead" : undefined, onSelect: () => (pendingDelete.value = c) },
+    { label: "Delete", icon: "trash-2", danger: true, disabled: c.usedIn > 0, description: c.usedIn ? "In use. Turn it off instead" : undefined, onSelect: () => (pendingDelete.value = c) },
   ];
 }
 </script>
 
 <template>
   <PageBody width="lg">
-    <PageHeader title="Components" description="Build reusable sections and inline values for reports and findings. Type {{ in the editor to insert one.">
+    <PageHeader title="Components" description="Reusable sections and inline values for reports and findings. Type {{ in the editor to insert one.">
       <Button v-if="canEdit" variant="primary" icon="plus" @click="openNew">New component</Button>
     </PageHeader>
 
@@ -217,7 +217,7 @@ function rowMenu(c: ComponentRow) {
 
     <Dialog v-model:open="creating" title="New component" size="lg">
       <form class="flex flex-col gap-4" @submit.prevent="create">
-        <TextField v-model="form.label" label="Name" placeholder="e.g. Risk matrix" autofocus :error="nameError" :help="name ? `Inserted as {{${name}}}` : 'Testers find it by this name.'" />
+        <TextField v-model="form.label" label="Name" placeholder="e.g. Risk matrix" autofocus :error="nameError" :help="name ? `Inserted as {{${name}}}` : 'Testers search for it by this name.'" />
         <Field label="Start from">
           <div class="grid gap-2 sm:grid-cols-2">
             <button

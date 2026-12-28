@@ -29,9 +29,9 @@ it("a message is a heading, sections and a link", async () => {
   const p = await plugin();
   await p.event("retest_failed", { findingId: "f1" });
   expect(message(bodies(p)[0]!)).toEqual({
-    text: "The retest failed, it is still open: PT-26-001-F01",
+    text: "Retest failed, the finding is still open: PT-26-001-F01",
     blocks: [
-      { type: "header", text: { type: "plain_text", text: "The retest failed, it is still open" } },
+      { type: "header", text: { type: "plain_text", text: "Retest failed, the finding is still open" } },
       { type: "section", text: { type: "mrkdwn", verbatim: true, text: "<https://flawtrail.test/findings/f1|PT-26-001-F01> · High · Customer portal" } },
       { type: "context", elements: [{ type: "mrkdwn", verbatim: true, text: "<https://flawtrail.test/findings/f1|Open in Flawtrail>" }] },
     ],

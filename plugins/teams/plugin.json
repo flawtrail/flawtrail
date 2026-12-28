@@ -1,7 +1,7 @@
 {
   "id": "teams",
   "name": "Microsoft Teams",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "api": 1,
   "description": "Posts in a Microsoft Teams channel what happens to findings, with a daily list of deadlines.",
   "publisher": "Flawtrail",
@@ -13,11 +13,11 @@
   "hosts": ["*.environment.api.powerplatform.com"],
   "settings": [
     { "key": "webhook", "label": "Webhook", "type": "secretUrl", "hosts": ["*.environment.api.powerplatform.com"], "required": true, "placeholder": "https://….environment.api.powerplatform.com/…", "help": "The address of a workflow that posts to a channel. The old connector addresses (webhook.office.com) no longer work." },
-    { "key": "delivered", "label": "A report is delivered", "type": "boolean", "default": true, "help": "One message, with how many findings were released." },
-    { "key": "released", "label": "Findings are released", "type": "boolean", "default": true, "help": "Findings released with a report are listed in one message." },
+    { "key": "delivered", "label": "Report delivered", "type": "boolean", "default": true, "help": "One message, with how many findings were released." },
+    { "key": "released", "label": "Findings released", "type": "boolean", "default": true, "help": "Findings released with a report are listed in one message." },
     {
       "key": "releasedFrom",
-      "label": "Name released findings from",
+      "label": "List released findings from",
       "type": "select",
       "options": [
         { "value": "critical", "label": "Critical" },
@@ -28,21 +28,21 @@
       ],
       "default": "high"
     },
-    { "key": "retestAsked", "label": "A retest is asked for", "type": "boolean", "default": true },
-    { "key": "retestDone", "label": "A retest passed or failed", "type": "boolean", "default": true },
-    { "key": "risk", "label": "A risk is accepted, or that is about to end", "type": "boolean", "default": true },
-    { "key": "deadlines", "label": "Deadlines, once a day", "type": "boolean", "default": true, "help": "One message with what is overdue or due soon. None when there is nothing." },
-    { "key": "days", "label": "How many days ahead", "type": "number", "required": true, "default": 7, "min": 1, "max": 90 },
-    { "key": "titles", "label": "Say the titles of findings and engagements", "type": "boolean", "default": false, "help": "A title like “SQL injection in search” tells everyone in the channel where the hole is." }
+    { "key": "retestAsked", "label": "Retest requested", "type": "boolean", "default": true },
+    { "key": "retestDone", "label": "Retest passed or failed", "type": "boolean", "default": true },
+    { "key": "risk", "label": "Risk accepted, or the acceptance expired", "type": "boolean", "default": true },
+    { "key": "deadlines", "label": "Daily list of deadlines", "type": "boolean", "default": true, "help": "One message with what is overdue or due soon. None when there is nothing." },
+    { "key": "days", "label": "Days ahead", "type": "number", "required": true, "default": 7, "min": 1, "max": 90 },
+    { "key": "titles", "label": "Include the titles of findings and engagements", "type": "boolean", "default": false, "help": "A title like “SQL injection in search” tells everyone in the channel where the vulnerability is." }
   ],
   "events": ["delivered_report", "released_finding", "requested_retest", "retest_passed", "retest_failed", "accepted_risk", "risk_acceptance_expired"],
-  "schedules": [{ "id": "deadlines", "label": "Post deadlines that are close", "every": "1d" }],
+  "schedules": [{ "id": "deadlines", "label": "Post upcoming deadlines", "every": "1d" }],
   "actions": [{ "id": "test", "label": "Send a test message to Teams", "icon": "message-square-text", "places": ["palette"], "who": "edit" }],
   "tools": [
     {
       "id": "post_message",
       "title": "Post a message in Teams",
-      "description": "Posts a short message in the one Teams channel that an administrator chose. Use it when people have to know something now, such as a system that stopped answering or a question that holds up the test. Releases, retests and deadlines are posted already, so don't repeat those. The message says which engagement or finding it is about, with a link. Everyone in the channel can read it: leave out where a hole is and how to exploit it.",
+      "description": "Posts a short message in the one Teams channel that an administrator chose. Use it when people have to know something now, such as a system that stopped answering or a question that holds up the test. Releases, retests and deadlines are posted already, so don't repeat those. The message says which engagement or finding it is about, with a link. Everyone in the channel can read it: leave out where a vulnerability is and how to exploit it.",
       "level": "ask",
       "button": "Post in Teams",
       "input": [

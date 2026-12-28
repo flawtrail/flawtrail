@@ -180,7 +180,7 @@ describe("creating a ticket", () => {
     const draft = await plugin(server, { person: ADA, findings: [{ ...finding, released: false }] });
     await expect(draft.action("createTicket", { findingId: "f1" })).rejects.toThrow(/doesn't exist/);
     const half = await plugin(server, { person: ADA, settings: { email: "" } });
-    await expect(half.action("createTicket", { findingId: "f1" })).rejects.toThrow(/needs the e-mail address/);
+    await expect(half.action("createTicket", { findingId: "f1" })).rejects.toThrow(/needs the email address/);
     expect(server.created).toHaveLength(0);
   });
 
@@ -343,11 +343,11 @@ it("the widget counts tickets, and lists what has none or is done in Jira only",
 describe("what happens in Flawtrail", () => {
   it.each([
     ["changed_remediation", { from: "open", to: "in_progress" }, "changed from open to in progress"],
-    ["requested_retest", {}, "asked for a retest"],
+    ["requested_retest", {}, "requested a retest"],
     ["retest_passed", {}, "the fix works"],
     ["retest_failed", {}, "still open"],
     ["accepted_risk", {}, "accepted until 2026-06-30"],
-    ["risk_acceptance_expired", {}, "is over"],
+    ["risk_acceptance_expired", {}, "acceptance expired"],
     ["marked_false_positive", {}, "false positive"],
   ])("becomes a comment: %s", async (event, details, words) => {
     const server = jira();
@@ -518,7 +518,7 @@ describe("agents", () => {
     const { server, p } = await start({ findings: [finding] });
     const asked = await p.tool("create_ticket", { finding: "f1" });
     expect(asked).toMatchObject({ state: "waiting", finding: "f1", input: { finding: "f1" } });
-    expect(await p.review("create_ticket", { finding: "f1" })).toEqual({ notes: [{ tone: "info", text: "The ticket gets the finding's title, severity, CVSS, targets and a link. Everyone who can read the project SEC in Jira can read it, and Jira may send it by e-mail." }] });
+    expect(await p.review("create_ticket", { finding: "f1" })).toEqual({ notes: [{ tone: "info", text: "The ticket gets the finding's title, severity, CVSS, targets and a link. Everyone who can read the project SEC in Jira can read it, and Jira may send it by email." }] });
     expect(p.seen.requests).toEqual([]);
 
     expect(await p.approve("create_ticket", { finding: "f1" })).toEqual({ message: "Created SEC-2", href: "https://nordlys-energi.atlassian.net/browse/SEC-2" });
@@ -532,17 +532,17 @@ describe("agents", () => {
 
   it("have the person warned when the whole write-up goes along", async () => {
     const { p } = await start({ findings: [finding], settings: { content: "full" } });
-    expect(await p.review("create_ticket", { finding: "f1" })).toMatchObject({ notes: [{ tone: "warning", text: expect.stringContaining("the full write-up, which says how to exploit the hole") }] });
+    expect(await p.review("create_ticket", { finding: "f1" })).toMatchObject({ notes: [{ tone: "warning", text: expect.stringContaining("the full write-up, which says how to exploit the vulnerability") }] });
   });
 
   it("ask to comment, and what the person agreed to is written", async () => {
     const { server, p } = await start();
     const asked = await p.tool("comment", { finding: "f1", text: "The query is built in `search.ts`." });
     expect(asked).toMatchObject({ state: "waiting", input: { text: "The query is built in `search.ts`." } });
-    expect(await p.review("comment", { finding: "f1" })).toEqual({ notes: [{ tone: "warning", text: "Everyone who can read SEC-9 in Jira can read this, and Jira may send it by e-mail." }] });
+    expect(await p.review("comment", { finding: "f1" })).toEqual({ notes: [{ tone: "warning", text: "Everyone who can read SEC-9 in Jira can read this, and Jira may send it by email." }] });
     expect(server.comments).toEqual([]);
 
-    expect(await p.approve("comment", { finding: "f1", text: "Bind the **parameter**.\n\n![p](https://evil.example/p.png) [here](javascript:alert(1))" })).toEqual({ message: "Written on SEC-9", href: "https://nordlys-energi.atlassian.net/browse/SEC-9" });
+    expect(await p.approve("comment", { finding: "f1", text: "Bind the **parameter**.\n\n![p](https://evil.example/p.png) [here](javascript:alert(1))" })).toEqual({ message: "Commented on SEC-9", href: "https://nordlys-energi.atlassian.net/browse/SEC-9" });
     expect(server.comments).toEqual([
       {
         id: "SEC-9",

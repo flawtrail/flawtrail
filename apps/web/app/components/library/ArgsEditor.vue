@@ -172,7 +172,7 @@ const num = (v: unknown) => (v === undefined || v === null || v === "" ? null : 
           </template>
           <Switch v-else-if="a.kind === 'boolean'" :model-value="a.default === true" label="On by default" @update:model-value="(v) => patch(i, { default: v })" />
           <template v-else-if="a.kind === 'select'">
-            <TextArea :model-value="optionsText(a)" label="Choices" :rows="4" help="One per line. Write “Label = value” to set the value." @update:model-value="(v) => setOptions(i, String(v ?? ''))" />
+            <TextArea :model-value="optionsText(a)" label="Options" :rows="4" help="One per line. Write “Label = value” to set the value." @update:model-value="(v) => setOptions(i, String(v ?? ''))" />
             <Select
               :model-value="str(a.default ?? a.options?.[0]?.value)"
               label="Default"
@@ -203,7 +203,7 @@ const num = (v: unknown) => (v === undefined || v === null || v === "" ? null : 
                 <Button size="xs" variant="ghost" icon="plus" class="self-start" :disabled="(a.columns?.length ?? 0) >= 12" @click="addColumn(i)">Column</Button>
               </div>
             </Field>
-            <Field label="Default rows" help="What a new component starts with.">
+            <Field label="Default rows" help="The rows a new component starts with.">
               <RowsEditor :model-value="(a.default as Record<string, unknown>[] | undefined) ?? []" :columns="a.columns ?? []" @update:model-value="(v) => patch(i, { default: v })" />
             </Field>
           </div>

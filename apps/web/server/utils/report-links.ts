@@ -23,9 +23,9 @@ const factsOf = (l: LinkRow): ReportLinkFacts => ({ createdAt: l.createdAt, expi
 export async function requireLinks(event: H3Event, id: string) {
   const a = await requireEngagement(event, id, "full");
   const org = await orgSettings();
-  if (!org.reportLinks) throw createError({ statusCode: 404, statusMessage: "Sharing reports by link is turned off in Settings." });
+  if (!org.reportLinks) throw createError({ statusCode: 404, statusMessage: "Report links are turned off in Settings." });
   if (a.engagement.lock) deny(lockWords(a.engagement.lock)!);
-  if (!a.canSendLetter) deny("Only the engagement lead or reviewer with delivery rights can share the report by link.");
+  if (!a.canSendLetter) deny("Only the engagement lead, or a reviewer who can deliver reports, can share the report by link.");
   return { ...a, org };
 }
 
@@ -58,7 +58,7 @@ export async function workingLink(token: string): Promise<LinkRow | null> {
 }
 
 /** The same for one that has ended and one that never was. */
-export const linkGone = () => createError({ statusCode: 404, statusMessage: "This link doesn't work. It has ended, or a part of the address is missing." });
+export const linkGone = () => createError({ statusCode: 404, statusMessage: "This link doesn't work. It has expired or been revoked, or part of it is missing." });
 
 /** The link, for whoever has its password as well. Wrong ones count: few from one address, and more for a link from all of them together. */
 export async function unlock(event: H3Event, token: string, password: string): Promise<LinkRow> {
@@ -69,7 +69,7 @@ export async function unlock(event: H3Event, token: string, password: string): P
   tries.push(await throttleKey(`shared:${link.id}`, { limit: 40, windowMs: 60 * MINUTE, lockMs: 60 * MINUTE }));
   if (!(await verifyPassword(link.passwordHash, plain(password)))) {
     await recordActivity(event, { actor: null, action: "report_link_refused", entityType: "engagement", entityId: link.version.engagementId, engagementId: link.version.engagementId, metadata: aboutLink(link) });
-    throw createError({ statusCode: 401, statusMessage: "That password isn't right." });
+    throw createError({ statusCode: 401, statusMessage: "Wrong password." });
   }
   await Promise.all(tries.map((takeBack) => takeBack()));
   return link;

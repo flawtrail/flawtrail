@@ -146,7 +146,7 @@ test("connect an app: sign in with a second step, choose, allow, and it works un
   // Exactly the page they were sent to.
   await expect(page.getByRole("heading", { level: 1, name: "Connect Claude Code?" })).toBeVisible();
   expect([...new URL(page.url()).searchParams]).toEqual([...new URL(url).searchParams]);
-  await expect(page.getByText("Nobody has checked that name")).toBeVisible();
+  await expect(page.getByText("Flawtrail can't check that name")).toBeVisible();
   await expect(page.getByText("this computer", { exact: true })).toBeVisible();
   await expect(page.getByText(p.name)).toBeVisible();
   await expectNoHorizontalOverflow(page);
@@ -160,7 +160,7 @@ test("connect an app: sign in with a second step, choose, allow, and it works un
   await page.getByText(engagements[0]!.title).click();
   // What it says fits what is chosen.
   const waits = page.getByText("What it submits waits in triage"), cannot = page.getByText("It can't submit or change anything.");
-  await page.getByText("Read only", { exact: true }).click();
+  await page.getByText("Read-only", { exact: true }).click();
   await expect(cannot).toBeVisible();
   await expect(waits).toHaveCount(0);
   await page.getByText("Read and submit", { exact: true }).click();
@@ -245,7 +245,7 @@ test("a new installation: they let the app in to everything, and it makes the fi
     await expect(page.getByText("Every engagement you can write in, including new ones.")).toBeVisible();
     await expect(page.getByText("It can create engagements. You become the lead.")).toBeVisible();
     await expectNoHorizontalOverflow(page);
-    await page.getByText("Read only", { exact: true }).click();
+    await page.getByText("Read-only", { exact: true }).click();
     await expect(page.getByText("It can create engagements.")).toHaveCount(0);
     await page.getByText("Read and submit", { exact: true }).click();
     await page.getByRole("button", { name: "Allow", exact: true }).click();
@@ -616,7 +616,7 @@ test.describe("what somebody could try", () => {
       expect(new Set(many.map((m) => m.code)).size, JSON.stringify(many.map((m) => (m as { error?: string }).error))).toBe(10);
       const twice = await Promise.all([make({ customer: "own" }), make({ customer: "OWN", title: title.toUpperCase() })]);
       expect(twice.filter((r) => r.engagementId)).toHaveLength(1);
-      expect(twice.find((r) => r.error)!.error).toContain("There is one already");
+      expect(twice.find((r) => r.error)!.error).toContain("It already exists");
 
       const made = await prisma.engagement.findUniqueOrThrow({ where: { id: twice.find((r) => r.engagementId)!.engagementId }, include: { members: true, scope: true, sections: true } });
       const agentId = (await connectionOf(p)).agentId;
@@ -628,7 +628,7 @@ test.describe("what somebody could try", () => {
       const { aiBlockedLabels } = await prisma.orgSettings.findUniqueOrThrow({ where: { id: "org" } });
       await prisma.orgSettings.update({ where: { id: "org" }, data: { aiBlockedLabels: [...aiBlockedLabels, made.label] } });
       try {
-        expect((await make({ customer: "own", title: `${title} secret` })).error).toContain("kept away from AI");
+        expect((await make({ customer: "own", title: `${title} secret` })).error).toContain("AI is turned off for");
       } finally {
         await prisma.orgSettings.update({ where: { id: "org" }, data: { aiBlockedLabels } });
       }
@@ -883,13 +883,13 @@ test.describe("what somebody could try", () => {
       else await expect(link).toHaveCount(0);
     };
     await wrong({ client_id: "made-up" }, /isn't registered/, null);
-    await wrong({ redirect_uri: "https://evil.example/cb" }, /another address/, null);
-    await wrong({ client_id: other.clientId }, /another address/, null);
+    await wrong({ redirect_uri: "https://evil.example/cb" }, /an address it hasn't registered/, null);
+    await wrong({ client_id: other.clientId }, /an address it hasn't registered/, null);
     await wrong({ code_challenge: null }, /PKCE/, "invalid_request");
     await wrong({ code_challenge_method: "plain" }, /PKCE/, "invalid_request");
     await wrong({ resource: null }, /didn't say/, "invalid_target");
     await wrong({ resource: "https://evil.example/mcp" }, /didn't say/, "invalid_target");
-    await wrong({ response_type: "token" }, /other than a code/, "unsupported_response_type");
+    await wrong({ response_type: "token" }, /kind of sign-in that Flawtrail doesn't support/, "unsupported_response_type");
   });
 
   test("an app signs out, and browsers may talk to what is meant for them", async () => {

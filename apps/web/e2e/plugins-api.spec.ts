@@ -274,7 +274,7 @@ test("Flawtrail adds secrets itself, to their own host only", async () => {
   }
 });
 
-test("the example plugin: import, export, checks and incoming calls", async () => {
+test("the example plugin: import, export, checks and incoming webhooks", async () => {
   await remove(admin, "example");
   await installBundled(admin, "example");
   try {

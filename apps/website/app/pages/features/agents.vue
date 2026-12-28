@@ -18,7 +18,7 @@ const CANT = [
 const SKILLS = `claude plugin marketplace add flawtrail/flawtrail
 claude plugin install flawtrail@flawtrail`;
 const CHOICES = [
-  { title: "Which engagements", text: "All you can write in, or only the ones you select. When you lose access to one, so does the tool. What is kept away from AI stays out." },
+  { title: "Which engagements", text: "All you can write in, or only the ones you select. When you lose access to one, so does the tool. Engagements with AI turned off are left out." },
   { title: "Read, or read and submit", text: "What it submits waits in triage, under a name of its own. It never becomes you." },
   { title: "For how long", text: "30 days, 90 days, a year, or until you disconnect it. That takes one click and works at once." },
 ];
@@ -83,7 +83,7 @@ usePage({
           <p class="mt-4 max-w-[48ch] text-body text-ink-2">There is a command line tool for the tests you do yourself, and libraries for the tools you write in Python and Go. They sign in the same way, and nobody pastes a key into them.</p>
           <p class="mt-4"><NuxtLink to="/features/your-own-tools" class="site-link text-body">The command line, Python and Go</NuxtLink></p>
         </div>
-        <TerminalLines class="self-start overflow-hidden rounded-xl border border-line" label="A scan that is handed in from the terminal" :steps="SCAN.steps" />
+        <TerminalLines class="self-start overflow-hidden rounded-xl border border-line" label="A scan that is imported from the terminal" :steps="SCAN.steps" />
       </div>
     </section>
 

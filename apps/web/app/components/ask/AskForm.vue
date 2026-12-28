@@ -40,10 +40,10 @@ const scopeText = computed(() => {
 const foundText = computed(() => {
   if (!last) return "";
   const { total, fixed, open } = last.findings;
-  if (!total) return "It found nothing that had to be fixed.";
+  if (!total) return "No findings to fix.";
   const findings = plural(total, "finding");
-  if (!open) return `${findings}, and none of them is still open.`;
-  return open === 1 ? `${findings}, ${fixed} fixed and 1 still open. The testers look at that one first.` : `${findings}, ${fixed} fixed and ${open} still open. The testers look at those first.`;
+  if (!open) return `${findings}, all closed.`;
+  return open === 1 ? `${findings}, ${fixed} fixed and 1 still open, which the testers check first.` : `${findings}, ${fixed} fixed and ${open} still open, which the testers check first.`;
 });
 
 // ── Keeping it ──
@@ -91,7 +91,7 @@ async function keepNow() {
   try {
     if (saving) await saving;
     await store(false);
-    toast.success("Saved as a draft", { description: "It is under Engagements when you want to go on." });
+    toast.success("Saved as a draft", { description: "Continue it from Engagements, Test requests." });
     await navigateTo("/engagements?status=asked");
   } catch (e) {
     error.value = errorMessage(e);
@@ -106,7 +106,7 @@ async function send() {
   try {
     if (saving) await saving;
     await store(true);
-    toast.success(sent.value ? "Your changes are with the security team" : "Sent to the security team");
+    toast.success(sent.value ? "Changes sent to the security team" : "Sent to the security team");
     await navigateTo(`/ask/${id.value}`);
   } catch (e) {
     error.value = errorMessage(e);
@@ -137,63 +137,63 @@ async function send() {
 
     <div class="sk-card overflow-hidden">
       <template v-if="last">
-        <AskSection title="What changed since then" help="Two or three sentences are enough.">
+        <AskSection title="What has changed since?" help="Two or three sentences are enough.">
           <AskSystems v-if="last && (form.values.systemIds.length > 1 || v.newSystems.length || v.systemIds.length !== 1)" v-model="v.systemIds" v-model:names="v.newSystems" :systems="systems" label="Systems" />
-          <TextArea v-model="v.worries" aria-label="What changed since then" :rows="3" autosize />
+          <TextArea v-model="v.worries" aria-label="What has changed since?" :rows="3" autosize />
         </AskSection>
-        <AskSection title="When" :help="form.months ? `Your organisation tests this system ${everyMonths(form.months).toLowerCase()}.` : 'The team may suggest other days.'">
+        <AskSection title="Dates" :help="form.months ? `Your organisation tests this system ${everyMonths(form.months).toLowerCase()}.` : 'The security team may suggest other dates.'">
           <div class="grid gap-4 sm:grid-cols-2">
-            <DatePicker v-model="v.readyFrom" label="Ready from" />
-            <DatePicker v-model="v.neededBy" label="Needed by" :min="v.readyFrom ?? undefined" />
+            <DatePicker v-model="v.readyFrom" label="Ready for testing from" />
+            <DatePicker v-model="v.neededBy" label="Report needed by" :min="v.readyFrom ?? undefined" />
           </div>
         </AskSection>
-        <AskSection v-if="known.kind || known.scope || known.contact || known.answers" title="The same as last time" help="Take away what no longer fits.">
+        <AskSection v-if="known.kind || known.scope || known.contact || known.answers" title="Same as last time" help="Untick what has changed.">
           <div class="grid gap-x-6 gap-y-4 sm:grid-cols-2">
-            <Checkbox v-if="known.kind" v-model="same.kind" label="Kind of test" :help="askedKindText(form.values.kind, form.values.place)" />
+            <Checkbox v-if="known.kind" v-model="same.kind" label="Type of test" :help="askedKindText(form.values.kind, form.values.place)" />
             <Checkbox v-if="known.scope" v-model="v.sameScope" label="Scope" :help="scopeText" />
             <Checkbox v-if="known.contact" v-model="same.contact" label="Technical contact" :help="form.contact!.name" />
             <Checkbox v-if="known.answers" v-model="same.answers" :label="`Answers to ${form.organisation}`" :help="given" />
           </div>
-          <p v-if="known.scope && !v.sameScope" class="text-sm text-muted">Write under “What changed since then” what is new and what is gone.</p>
+          <p v-if="known.scope && !v.sameScope" class="text-sm text-muted">Write under “What has changed since?” what was added and removed.</p>
         </AskSection>
-        <AskSection v-if="!same.kind" title="Kind of test" help="So the right people test it.">
-          <Segmented v-model="kind" :options="kindOptions" full aria-label="Kind of test" />
-          <Field label="Where"><Segmented v-model="place" :options="placeOptions" full aria-label="Where" /></Field>
+        <AskSection v-if="!same.kind" title="Type of test" help="Helps us assign the right testers.">
+          <Segmented v-model="kind" :options="kindOptions" full aria-label="Type of test" />
+          <Field label="Location"><Segmented v-model="place" :options="placeOptions" full aria-label="Location" /></Field>
         </AskSection>
-        <AskSection v-if="!same.contact" title="Getting in" help="So the testers can start on the first day.">
-          <AskPerson v-model="contact" :customer="customer" label="Who can answer technical questions" help="They see the test as soon as it is planned." />
+        <AskSection v-if="!same.contact" title="Access" help="So the testers can start on day one.">
+          <AskPerson v-model="contact" :customer="customer" label="Technical contact" help="Answers the testers' questions. They can see the test once it is planned." />
         </AskSection>
       </template>
 
       <template v-else>
-        <AskSection title="What to test" help="One system, or a few that belong together.">
+        <AskSection title="What to test" help="One system, or several that belong together.">
           <AskSystems v-model="v.systemIds" v-model:names="v.newSystems" :systems="systems" />
-          <Field label="Kind of test"><Segmented v-model="kind" :options="kindOptions" full aria-label="Kind of test" /></Field>
-          <TextArea v-model="v.worries" label="What is new or worries you?" :rows="3" autosize />
+          <Field label="Type of test"><Segmented v-model="kind" :options="kindOptions" full aria-label="Type of test" /></Field>
+          <TextArea v-model="v.worries" label="What has changed, or what concerns you?" :rows="3" autosize />
         </AskSection>
-        <AskSection title="When" help="The team may suggest other days.">
+        <AskSection title="Dates" help="The security team may suggest other dates.">
           <div class="grid gap-4 sm:grid-cols-2">
-            <DatePicker v-model="v.readyFrom" label="Ready from" />
-            <DatePicker v-model="v.neededBy" label="Needed by" :min="v.readyFrom ?? undefined" />
+            <DatePicker v-model="v.readyFrom" label="Ready for testing from" />
+            <DatePicker v-model="v.neededBy" label="Report needed by" :min="v.readyFrom ?? undefined" />
           </div>
-          <TextField v-if="v.neededBy || v.why" v-model="v.why" label="Why then?" placeholder="For example a launch, or a rule that sets the day" :maxlength="300" />
-          <TextField v-model="v.notOn" label="Days you can't be tested" placeholder="For example 24 to 28 February, when we move servers" :maxlength="300" />
+          <TextField v-if="v.neededBy || v.why" v-model="v.why" label="Reason for the dates" placeholder="e.g. a launch or a compliance deadline" :maxlength="300" />
+          <TextField v-model="v.notOn" label="Dates to avoid" placeholder="e.g. 24 to 28 February, when we move servers" :maxlength="300" />
         </AskSection>
-        <AskSection title="Getting in" help="So the testers can start on the first day.">
-          <Field label="Where"><Segmented v-model="place" :options="placeOptions" full aria-label="Where" /></Field>
-          <AskPerson v-model="contact" :customer="customer" label="Who can answer technical questions" help="They see the test as soon as it is planned." />
+        <AskSection title="Access" help="So the testers can start on day one.">
+          <Field label="Location"><Segmented v-model="place" :options="placeOptions" full aria-label="Location" /></Field>
+          <AskPerson v-model="contact" :customer="customer" label="Technical contact" help="Answers the testers' questions. They can see the test once it is planned." />
         </AskSection>
       </template>
-      <AskSection v-if="questions.length && !same.answers" :title="`From ${form.organisation}`" :help="atCustomer ? 'They ask these about every test.' : 'Your organisation asks everybody these.'">
+      <AskSection v-if="questions.length && !same.answers" :title="`Questions from ${form.organisation}`" :help="atCustomer ? 'Asked for every test.' : 'Asked for every test in your organisation.'">
         <AskQuestions v-model="v.answers" :questions="questions" />
       </AskSection>
     </div>
 
     <ErrorText v-if="error" class="mt-4">{{ error }}</ErrorText>
-    <div v-if="preview" class="mt-5 text-sm text-muted">This is how the form looks. Nothing is sent from here.</div>
+    <div v-if="preview" class="mt-5 text-sm text-muted">This is a preview. Nothing is sent.</div>
     <div v-else class="mt-5 flex flex-wrap items-center gap-x-3 gap-y-2">
-      <Button type="submit" variant="primary" size="md" :loading="busy === 'send'">{{ sent ? "Send the changes" : "Send to the security team" }}</Button>
-      <Button v-if="!sent" variant="ghost" size="md" :loading="busy === 'keep'" @click="keepNow">Save for later</Button>
+      <Button type="submit" variant="primary" size="md" :loading="busy === 'send'">{{ sent ? "Send changes" : "Send to the security team" }}</Button>
+      <Button v-if="!sent" variant="ghost" size="md" :loading="busy === 'keep'" @click="keepNow">Save as draft</Button>
       <Button v-else variant="ghost" size="md" @click="navigateTo(`/ask/${id}`)">Cancel</Button>
       <p v-if="status" class="text-xs text-muted" role="status">{{ status }}</p>
     </div>

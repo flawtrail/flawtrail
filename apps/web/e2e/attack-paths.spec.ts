@@ -26,8 +26,8 @@ test("a path is written, shown in the report and found again from its finding", 
   await form.getByLabel("Step 1: what happens").fill("Collect the names of the staff");
 
   // Nothing is lost by saving too early, and it says what is missing.
-  await form.getByRole("button", { name: "Add the path" }).click();
-  await expect(form.getByText("Choose a finding, or say what happens here.")).toHaveCount(1);
+  await form.getByRole("button", { name: "Add path" }).click();
+  await expect(form.getByText("Choose a finding or describe the step.")).toHaveCount(1);
 
   const pick = async (step: number, title: string) => {
     await form.getByRole("button", { name: new RegExp(`^Finding for step ${step}`) }).click();
@@ -37,12 +37,12 @@ test("a path is written, shown in the report and found again from its finding", 
   };
   await pick(1, titles[1]!);
   // The severity follows the worst finding, until someone chooses it.
-  await expect(form.getByRole("combobox", { name: "Severity as a whole" })).toContainText("Low");
+  await expect(form.getByRole("combobox", { name: "Overall severity" })).toContainText("Low");
   await pick(2, titles[0]!);
-  await expect(form.getByRole("combobox", { name: "Severity as a whole" })).toContainText("Critical");
-  await form.getByLabel("What it led to").fill("Access to every account");
+  await expect(form.getByRole("combobox", { name: "Overall severity" })).toContainText("Critical");
+  await form.getByLabel("Result").fill("Access to every account");
   await expectNoHorizontalOverflow(page);
-  await form.getByRole("button", { name: "Add the path" }).click();
+  await form.getByRole("button", { name: "Add path" }).click();
 
   const path = page.getByRole("article", { name: "From the staff list to every account" });
   await expect(path.getByRole("listitem")).toHaveCount(2);
@@ -51,9 +51,9 @@ test("a path is written, shown in the report and found again from its finding", 
   await expect(path.getByRole("listitem").nth(1)).toContainText(titles[0]!);
   await expectNoHorizontalOverflow(page);
 
-  await page.getByRole("button", { name: "Add them to the report" }).click();
+  await page.getByRole("button", { name: "Add section" }).click();
   await expect(page.getByText("Added to the report")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Add them to the report" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Add section" })).toHaveCount(0);
   const { sections } = (await (await api.get(`/api/engagements/${id}/report`)).json()) as { sections: { title: string }[] };
   const order = sections.map((s) => s.title);
   expect(order.indexOf("Attack paths")).toBe(order.indexOf("Findings") - 1);
@@ -78,16 +78,16 @@ test("unsaved changes aren't lost, and paths can be moved, left out and deleted"
   await act("Second", "Move up");
   await expect(names).toHaveText(["Second", "First"]);
 
-  await act("First", "Leave out of the report");
+  await act("First", "Exclude from report");
   await expect(page.getByRole("article", { name: "First" })).toContainText("Not in the report");
-  await page.getByRole("article", { name: "First" }).getByRole("button", { name: "Put in the report" }).click();
+  await page.getByRole("article", { name: "First" }).getByRole("button", { name: "Include in report" }).click();
   await expect(page.getByText("Not in the report")).toHaveCount(0);
 
   await act("First", "Edit");
   await page.getByLabel("Name").fill("First, better");
   await page.getByRole("link", { name: "Overview" }).click();
-  await expect(page.getByRole("dialog", { name: "Leave without saving?" })).toBeVisible();
-  await page.getByRole("button", { name: "Keep writing" }).click();
+  await expect(page.getByRole("dialog", { name: "Discard unsaved changes?" })).toBeVisible();
+  await page.getByRole("button", { name: "Keep editing" }).click();
   await expect(page.getByLabel("Name")).toHaveValue("First, better");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(names).toHaveText(["Second", "First, better"]);
@@ -106,6 +106,6 @@ test("whoever saves second is told, and keeps what they wrote", async ({ page })
   const { items } = (await (await api.get(`/api/engagements/${id}/attack-paths`)).json()) as { items: { updatedAt: string }[] };
   await api.put(`/api/attack-paths/${path}`, { data: { title: "Theirs", severity: "low", steps: [{ title: "Two" }], known: items[0]!.updatedAt } });
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByRole("alert").filter({ hasText: "Somebody else changed this path" })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "Somebody else has changed this path" })).toBeVisible();
   await expect(page.getByLabel("Name")).toHaveValue("Mine");
 });

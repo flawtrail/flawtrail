@@ -95,7 +95,7 @@ function menu(t: ReportThread): MenuEntry[] {
       compact
       icon="message-square"
       title="No open comments"
-      :description="canComment ? 'Select text in a section and choose Comment in the toolbar. Only the team sees report comments.' : undefined"
+      :description="canComment ? 'Select text in a section and choose Comment in the toolbar. Only the testing team can see report comments.' : undefined"
     />
 
     <div v-for="g in groups" :key="g.id" class="flex flex-col gap-2">
@@ -108,7 +108,7 @@ function menu(t: ReportThread): MenuEntry[] {
         :class="t.id === active ? 'border-attention shadow-[0_0_0_3px_var(--sk-attention-soft)]' : 'border-line hover:border-line-strong'"
         @click="emit('select', t.id)"
       >
-        <p v-if="t.quote" class="mb-2.5 line-clamp-2 border-l-2 pl-2 text-xs" :class="orphaned.has(t.id) ? 'border-line-strong text-faint line-through' : 'border-attention text-muted'" :title="orphaned.has(t.id) ? 'The text this comment was on has been removed' : undefined">
+        <p v-if="t.quote" class="mb-2.5 line-clamp-2 border-l-2 pl-2 text-xs" :class="orphaned.has(t.id) ? 'border-line-strong text-faint line-through' : 'border-attention text-muted'" :title="orphaned.has(t.id) ? 'The commented text was removed' : undefined">
           {{ t.quote }}
         </p>
         <div v-for="(c, i) in t.comments" :key="c.id" :class="i > 0 && 'mt-3 border-t border-line pt-3'">

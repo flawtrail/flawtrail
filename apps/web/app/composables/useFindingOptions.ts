@@ -9,7 +9,7 @@ export async function useFindingOptions() {
     immediate: e.value.access.canWrite,
   });
   return computed(() => [
-    { value: "none", label: "Not about one finding" },
+    { value: "none", label: "No specific finding" },
     ...data.value.items.filter((f) => f.state !== "dismissed").map((f) => ({ value: f.id, label: f.ref ? `${f.ref}  ${f.title}` : f.title })),
   ]);
 }

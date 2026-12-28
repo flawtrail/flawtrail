@@ -5,7 +5,7 @@ import { z } from "zod";
 const PORT = "The port is a number from 1 to 65535.";
 const body = z.object({
   enabled: z.boolean().optional(),
-  host: z.union([z.literal(""), z.string().trim().toLowerCase().max(253).regex(/^[a-z0-9]([a-z0-9._-]*[a-z0-9])?$/, "Give only the server's name or address, such as mail.example.com.")]).optional(),
+  host: z.union([z.literal(""), z.string().trim().toLowerCase().max(253).regex(/^[a-z0-9]([a-z0-9._-]*[a-z0-9])?$/, "Enter only the server's host name or IP address, such as mail.example.com.")]).optional(),
   port: z.number({ error: PORT }).int(PORT).min(1, PORT).max(65535, PORT).optional(),
   security: z.enum(Object.keys(SMTP_SECURITY) as [SmtpSecurity]).optional(),
   user: z.string().trim().max(200).regex(/^\P{C}*$/u).optional(),

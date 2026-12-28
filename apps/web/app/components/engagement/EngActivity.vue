@@ -47,8 +47,8 @@ const CHECKS = ["untested", "in_progress", "pass", "fail", "na"] as const;
 const isCheck = (s: unknown): s is (typeof CHECKS)[number] => (CHECKS as readonly unknown[]).includes(s);
 /** Nobody, when Flawtrail did it by itself. */
 const by = (i: FeedItem) => i.actor?.name ?? (FROM_OUTSIDE.has(i.action) ? $t("activity.feed.someone") : "");
-/** Making it is said without its name: this is its own page. */
-const told = (i: FeedItem) => (i.action === "created_engagement" ? "activity.feed.created" : (`activity.did.${i.action}` as const));
+/** Making it is said without its name: this is its own page. A deleted finding is nowhere to link to. */
+const told = (i: FeedItem) => (i.action === "created_engagement" ? "activity.feed.created" : i.action === "deleted_finding" ? "activity.feed.deletedFinding" : (`activity.did.${i.action}` as const));
 </script>
 
 <template>

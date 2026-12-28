@@ -10,15 +10,15 @@ export const PLUGIN_PERMISSIONS = {
   "read:drafts": "Read findings that are still in triage or QA",
   "read:evidence": "Read evidence: requests, responses, tool output, plain text and screenshots",
   "read:report": "Read the text of reports",
-  "write:remediation": "Set tickets and remediation status, and ask for retests",
+  "write:remediation": "Set tickets and remediation status, and request retests",
   "write:comments": "Comment on findings",
   "write:notes": "Write in the journal of an engagement",
-  "write:engagements": "Make an engagement when somebody who may plan them asks for it",
+  "write:engagements": "Create engagements when requested by somebody who can plan them",
   "write:triage": "Add findings to triage",
-  "write:accept": "Take findings out of triage, so that nobody has to accept them first",
-  "write:inbox": "Report findings to the shared inbox, and see what became of its own reports",
+  "write:accept": "Accept findings from triage without a person's approval",
+  "write:inbox": "Report findings to the shared inbox, and follow the status of its own reports",
   "write:templates": "Add finding templates",
-  "write:away": "Keep up to date when people are away, for people it finds by their email address",
+  "write:away": "Update people's time away, matched by email address",
 } as const;
 
 export type PluginPermission = keyof typeof PLUGIN_PERMISSIONS;

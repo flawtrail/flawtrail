@@ -44,12 +44,12 @@ export async function scanFiles(fileName: string, data: Buffer<ArrayBuffer>, ext
   if (!isZip(data)) return reader([{ name: fileName, size: data.length, read: async () => data }]);
   const wanted = (e: ZipEntry) => extensions.some((x) => x !== ".zip" && e.path.toLowerCase().endsWith(x));
   const entries = (await openZip(new Blob([data]), fileName).catch((e: Error) => Promise.reject(new ImportError(e.message)))).filter(wanted);
-  if (!entries.length) throw new ImportError(`There is nothing in ${fileName} that this tool makes (${extensions.filter((x) => x !== ".zip").join(", ")}).`);
+  if (!entries.length) throw new ImportError(`${fileName} has no files from this tool (${extensions.filter((x) => x !== ".zip").join(", ")}).`);
   if (entries.some((e) => e.locked)) throw new ImportError(`${fileName} has a password. Unpack it, and choose a ZIP without one.`);
-  if (entries.length > SCAN_FILE_LIMITS.files) throw new ImportError(`${fileName} has more than ${SCAN_FILE_LIMITS.files} files. Import a part of it at a time.`);
+  if (entries.length > SCAN_FILE_LIMITS.files) throw new ImportError(`${fileName} has more than ${SCAN_FILE_LIMITS.files} files. Split it and import the parts one by one.`);
   const large = entries.find((e) => e.size > SCAN_FILE_LIMITS.file);
   if (large) throw new ImportError(`${large.path} is larger than ${mb(SCAN_FILE_LIMITS.file)} unpacked. Export less at a time.`);
-  if (entries.reduce((sum, e) => sum + e.size, 0) > SCAN_FILE_LIMITS.total) throw new ImportError(`${fileName} is larger than ${mb(SCAN_FILE_LIMITS.total)} unpacked. Import a part of it at a time.`);
+  if (entries.reduce((sum, e) => sum + e.size, 0) > SCAN_FILE_LIMITS.total) throw new ImportError(`${fileName} is larger than ${mb(SCAN_FILE_LIMITS.total)} unpacked. Split it and import the parts one by one.`);
   return reader(entries.map((e) => ({ name: e.path, size: e.size, read: () => e.read().catch((x: Error) => Promise.reject(new ImportError(x.message))) })));
 }
 

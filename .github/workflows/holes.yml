@@ -1,6 +1,6 @@
-# New holes are found in old versions. Once a week this looks at everything again: what
+# New vulnerabilities are found in old versions. Once a week this looks at everything again: what
 # an installation runs, built today, and the packages it is made of.
-name: Known holes
+name: Known vulnerabilities
 on:
   schedule: [{ cron: "23 5 * * 1" }]
   workflow_dispatch:

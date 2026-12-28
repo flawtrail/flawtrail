@@ -258,11 +258,11 @@ export function trackerSuite<T extends Item>(s: Suite<T>) {
   describe("what happens in Flawtrail", () => {
     it.each([
       ["changed_remediation", { from: "open", to: "in_progress" }, "changed from open to in progress"],
-      ["requested_retest", {}, "asked for a retest"],
+      ["requested_retest", {}, "requested a retest"],
       ["retest_passed", {}, "the fix works"],
       ["retest_failed", {}, "still open"],
       ["accepted_risk", {}, "accepted until 2026-06-30"],
-      ["risk_acceptance_expired", {}, "is over"],
+      ["risk_acceptance_expired", {}, "acceptance expired"],
       ["marked_false_positive", {}, "false positive"],
     ])("becomes a comment: %s", async (event, details, words) => {
       const server = s.make();
@@ -444,7 +444,7 @@ export function trackerSuite<T extends Item>(s: Suite<T>) {
       const server = s.make();
       const p = await plugin(server, { person: ADA });
       expect(await p.tool("create_ticket", { finding: "f1" })).toMatchObject({ state: "waiting", finding: "f1" });
-      expect(await p.review("create_ticket", { finding: "f1" })).toEqual({ notes: [{ tone: "info", text: `The ticket gets the finding's title, severity, CVSS, targets and a link. Everyone who can read ${s.place} in ${s.name} can read it, and ${s.name} may send it by e-mail.` }] });
+      expect(await p.review("create_ticket", { finding: "f1" })).toEqual({ notes: [{ tone: "info", text: `The ticket gets the finding's title, severity, CVSS, targets and a link. Everyone who can read ${s.place} in ${s.name} can read it, and ${s.name} may send it by email.` }] });
       expect(p.seen.requests).toEqual([]);
       expect(await p.approve("create_ticket", { finding: "f1" })).toMatchObject({ message: `Created ${s.label(server.items[0]!)}` });
       expect(await p.approve("create_ticket", { finding: "f1" })).toMatchObject({ message: expect.stringContaining("already has the ticket") });
@@ -452,7 +452,7 @@ export function trackerSuite<T extends Item>(s: Suite<T>) {
       expect(server.created).toHaveLength(1);
 
       const full = await plugin(server, { person: ADA, settings: { content: "full" } });
-      expect(await full.review("create_ticket", { finding: "f1" })).toMatchObject({ notes: [{ tone: "warning", text: expect.stringContaining("the full write-up, which says how to exploit the hole") }] });
+      expect(await full.review("create_ticket", { finding: "f1" })).toMatchObject({ notes: [{ tone: "warning", text: expect.stringContaining("the full write-up, which says how to exploit the vulnerability") }] });
     });
 
     it("ask to comment, and what the person agreed to is written", async () => {
@@ -463,12 +463,12 @@ export function trackerSuite<T extends Item>(s: Suite<T>) {
       const name = s.label(item);
       expect(await p.review("comment", { finding: "f1" })).toEqual({
         notes: [
-          { tone: "warning", text: `Everyone who can read ${name} in ${s.name} can read this, and ${s.name} may send it by e-mail.` },
+          { tone: "warning", text: `Everyone who can read ${name} in ${s.name} can read this, and ${s.name} may send it by email.` },
           { tone: "info", text: `${name} is ${s.status.done} in ${s.name}. A comment doesn't open it again.` },
         ],
       });
       expect(server.comments).toEqual([]);
-      expect(await p.approve("comment", { finding: "f1", text: "Bind the parameter instead." })).toEqual({ message: `Written on ${name}`, href: s.url(item) });
+      expect(await p.approve("comment", { finding: "f1", text: "Bind the parameter instead." })).toEqual({ message: `Commented on ${name}`, href: s.url(item) });
       expect(server.comments).toEqual([{ id: item.id, text: expect.stringContaining("Bind the parameter instead.") }]);
       expect(server.comments[0]!.text).toContain("https://flawtrail.test/findings/f1");
     });

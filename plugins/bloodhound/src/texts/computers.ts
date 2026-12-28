@@ -64,7 +64,7 @@ export const COMPUTERS = {
   "unsupported-windows": {
     title: "Computers run versions of Windows without support",
     description: "Microsoft no longer makes free security updates for the version of Windows on these computers. They were in use in the 90 days before the data was collected. For some versions, extended updates can be bought for up to three years. BloodHound can't see whether you have those.",
-    impact: "Holes that are found now stay open on these machines. There are ready-made attacks for several of these versions that give full control over the network.",
+    impact: "Vulnerabilities that are found now stay unpatched on these machines. There are ready-made attacks for several of these versions that give full control over the network.",
     recommendation: [
       "1. Replace or upgrade them, domain controllers and machines that others can reach first.",
       "2. Until then, buy the extended updates where they exist, and check that they are installed.",

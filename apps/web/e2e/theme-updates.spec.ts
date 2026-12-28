@@ -71,40 +71,40 @@ test("a new version is seen on the pages before it is published, and one report 
 
   // One report is nearly done, so it stays.
   await page.goto(`/engagements/${stays}/settings#theme`);
-  await expect(page.getByText("Keep this version", { exact: true })).toBeInViewport();
-  const keep = page.getByRole("checkbox", { name: "Keep this version" });
-  const flip = () => page.getByText("Keep this version", { exact: true }).click();
+  await expect(page.getByText("Don't update the theme", { exact: true })).toBeInViewport();
+  const keep = page.getByRole("checkbox", { name: "Don't update the theme" });
+  const flip = () => page.getByText("Don't update the theme", { exact: true }).click();
   await expect(keep).not.toBeChecked();
   await flip();
-  await expect(page.getByText(`The report stays on version 1 of E2E Consultancy ${stamp}, whatever is published later.`)).toBeVisible();
+  await expect(page.getByText(`The report stays on version 1 of E2E Consultancy ${stamp}, even when a newer version is published.`)).toBeVisible();
   await page.getByRole("button", { name: "Save details" }).click();
   await expect.poll(async () => ((await (await admin.get(`/api/engagements/${stays}`)).json()) as { keeps: unknown }).keeps).toMatchObject({ version: 1 });
 
   // All new versions in one place, and only the ones that are ticked are taken.
   await page.goto("/settings/themes");
   await page.getByRole("button", { name: "See what's new" }).click();
-  const updates = page.getByRole("dialog", { name: "New versions of your themes" });
+  const updates = page.getByRole("dialog", { name: "Theme updates" });
   const row = updates.getByRole("listitem").filter({ hasText: `E2E Consultancy ${stamp}` });
-  await expect(row).toContainText(`Version 9.0.0. You have ${HAVE}.`);
+  await expect(row).toContainText(`Version ${HAVE} to 9.0.0`);
   await expect(row).toContainText("More room beside the text.");
   for (const other of await updates.getByRole("listitem").all()) {
     if (!(await other.innerText()).includes("E2E Consultancy")) await other.locator("label").click();
   }
   await expectNoHorizontalOverflow(page);
-  await updates.getByRole("button", { name: "Put it in the draft" }).click();
-  await row.getByRole("link", { name: "See what changes" }).click();
+  await updates.getByRole("button", { name: "Update draft" }).click();
+  await row.getByRole("link", { name: "View changes" }).click();
   await page.waitForURL(`**/settings/themes/${id}?compare=1`);
 
   // Before and after, on the report that will change.
   const compare = page.getByRole("region", { name: "What changes on the pages" });
   await expect(compare.getByRole("combobox", { name: "Report to compare" })).toContainText(`Follows ${stamp}`);
   await expect(compare.getByText(/^\d+ of \d+ pages? looks? different/)).toBeVisible({ timeout: 60_000 });
-  await expect(compare.getByText("Looks different").first()).toBeVisible();
+  await expect(compare.getByText("Changed").first()).toBeVisible();
   const pages = compare.locator(".sk-page:visible");
   await expect(pages.first()).toBeVisible();
   if (isMobile(page)) {
     const before = await pages.first().screenshot();
-    await compare.getByText("Now", { exact: true }).click();
+    await compare.getByText("Current", { exact: true }).click();
     expect((await pages.first().screenshot()).equals(before)).toBe(false);
   } else {
     const [a, b] = [await pages.nth(0).boundingBox(), await compare.locator(".sk-paged").nth(1).locator(".sk-page:visible").first().boundingBox()];
@@ -116,13 +116,13 @@ test("a new version is seen on the pages before it is published, and one report 
 
   await page.getByRole("button", { name: "Publish", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Publish version 2?" });
-  await expect(dialog.getByRole("heading", { name: "1 report being worked on will look like version 2" })).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: "1 draft report will switch to version 2" })).toBeVisible();
   const gets = dialog.getByRole("checkbox", { name: `Follows ${stamp}` });
   await expect(gets).toBeChecked();
-  await expect(dialog.getByRole("heading", { name: "1 stays on the version it has already" })).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: "1 report keeps its version" })).toBeVisible();
   // Unticked, it would stay as well.
   await dialog.getByText(`Follows ${stamp}`).click();
-  await expect(dialog.getByRole("heading", { name: "No report being worked on will change" })).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: "No draft reports will change" })).toBeVisible();
   await dialog.getByText(`Follows ${stamp}`).click();
   await expect(gets).toBeChecked();
   await expect(dialog.getByRole("listitem").filter({ hasText: `Stays ${stamp}` })).toContainText("version 1");
@@ -136,7 +136,7 @@ test("a new version is seen on the pages before it is published, and one report 
 
   // The one that stayed says so, and can come along later.
   await page.goto(`/engagements/${stays}/settings`);
-  await expect(page.getByText(`The report stays on version 1 of E2E Consultancy ${stamp}. The newest is version 2: turn this off to get it.`)).toBeVisible();
+  await expect(page.getByText(`The report will stay on version 1 of E2E Consultancy ${stamp}. Version 2 is available. Turn this off to get it.`)).toBeVisible();
   await flip();
   await page.getByRole("button", { name: "Save details" }).click();
   await expect.poll(() => accent(stays)).toBe("#7a1f3d");
@@ -149,9 +149,9 @@ test("changes made here are compared too, and a report where nothing changes say
   await admin.patch(`/api/themes/${id}`, { data: { draft: { ...draft, labels: [...draft.labels, { key: "e2e", name: "On no page", color: "#111111" }] } } });
   await page.goto(`/settings/themes/${id}`);
   await page.getByRole("button", { name: "More", exact: true }).click();
-  await page.getByRole("menuitem", { name: "See what changes" }).click();
+  await page.getByRole("menuitem", { name: "View changes" }).click();
   const compare = page.getByRole("region", { name: "What changes on the pages" });
-  await expect(compare.getByText("This report looks the same in both versions.")).toBeVisible({ timeout: 60_000 });
+  await expect(compare.getByText("The report looks the same in both versions.")).toBeVisible({ timeout: 60_000 });
 
   await admin.patch(`/api/themes/${id}`, { data: { draft: { ...draft, colors: { ...draft.colors, heading: "#aa0000" } } } });
   await page.reload();
@@ -162,7 +162,7 @@ test("changes made here are compared too, and a report where nothing changes say
   );
   expect(elsewhere).toBe(0);
   expect(await compare.locator('.sk-paged [fill^="url("]').count()).toBeGreaterThan(0);
-  await compare.getByRole("button", { name: "Back to the designer" }).click();
+  await compare.getByRole("button", { name: "Back to designer" }).click();
   await expect(compare).toBeHidden();
   await expect(page).toHaveURL(new RegExp(`/settings/themes/${id}$`));
 });
@@ -171,7 +171,7 @@ test("a version that needs a newer Flawtrail is named, not offered", async ({ pa
   const id = await theme("Later");
   await list({ text: newer({ minFlawtrail: "99.0.0" }), trust: "official", notes: "Needs more." });
   await page.goto(`/settings/themes/${id}`);
-  await expect(page.getByText(`Flawtrail made version 9.0.0, which needs Flawtrail 99.0.0 or newer. You have ${HAVE}.`)).toBeVisible();
+  await expect(page.getByText(`Version 9.0.0 from Flawtrail is available, but needs Flawtrail 99.0.0 or newer. You have ${HAVE}.`)).toBeVisible();
   await expect(page.getByRole("button", { name: "See what's new" })).toBeHidden();
   const data = { sha256: readTheme(newer({ minFlawtrail: "99.0.0" })).hash };
   expect((await admin.post(`/api/themes/${id}/update`, { data })).status()).toBe(404);

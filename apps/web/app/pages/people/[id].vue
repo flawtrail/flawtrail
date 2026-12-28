@@ -8,7 +8,7 @@ import { Button, Icon } from "@flawtrail/ui";
 const id = String(useRoute().params.id);
 const { user: me } = useMe();
 const [{ data, error }, { data: work, refresh: refreshWork }] = await Promise.all([useFetch(`/api/people/${id}`), useFetch(`/api/people/${id}/work`)]);
-if (error.value || !data.value || !work.value) throw createError({ statusCode: error.value?.statusCode ?? 404, statusMessage: "That person doesn't exist, or you don't work together on anything.", fatal: true });
+if (error.value || !data.value || !work.value) throw createError({ statusCode: error.value?.statusCode ?? 404, statusMessage: "That person doesn't exist, or you don't have access to their profile.", fatal: true });
 const p = computed(() => data.value!);
 const w = computed(() => work.value!);
 useHead(() => ({ title: p.value.name }));
@@ -21,7 +21,7 @@ const agent = computed(() => p.value.kind === "agent");
 const about = computed(() => [agent.value ? "Agent" : p.value.title, p.value.worksAt].filter(Boolean).join(", "));
 const lists = computed(() => [
   { key: "now", title: "Engagements", items: w.value.engagements.now },
-  { key: "before", title: "Earlier", items: w.value.engagements.before },
+  { key: "before", title: "Past engagements", items: w.value.engagements.before },
 ].filter((l) => l.items.length));
 type Item = (typeof w.value.engagements.now)[number];
 const when = (e: Item) => {
@@ -50,7 +50,7 @@ const nothing = computed(() => !lists.value.length && !w.value.fixes.items.lengt
       <!-- First on a phone: most who come here want to reach them. -->
       <aside class="flex min-w-0 flex-col gap-8 lg:order-2">
         <section v-if="p.reach || p.answersFor" aria-labelledby="h-reach">
-          <h2 id="h-reach" class="mb-2 text-sm font-semibold text-ink">{{ p.answersFor ? "Answers for it" : "Contact" }}</h2>
+          <h2 id="h-reach" class="mb-2 text-sm font-semibold text-ink">{{ p.answersFor ? "Owner" : "Contact" }}</h2>
           <PersonName v-if="p.answersFor" :person="p.answersFor" class="mb-1 text-sm" />
           <PersonReach v-if="p.reach ?? p.answersFor?.reach" :reach="(p.reach ?? p.answersFor?.reach)!" class="-mx-2" />
         </section>
@@ -64,13 +64,13 @@ const nothing = computed(() => !lists.value.length && !w.value.fixes.items.lengt
             </li>
           </ul>
           <template v-if="addsAway">
-            <p v-if="!w.away.length" class="text-sm text-muted">Tell the others about a holiday, a conference or training, so that nobody books you.</p>
-            <Button size="sm" variant="secondary" icon="calendar-off" class="mt-3" @click="showAway()">{{ w.away.length ? "Change" : "Add time away" }}</Button>
+            <p v-if="!w.away.length" class="text-sm text-muted">Add holidays, conferences and training so nobody books you for a test.</p>
+            <Button size="sm" variant="secondary" icon="calendar-off" class="mt-3" @click="showAway()">{{ w.away.length ? "Edit" : "Add time away" }}</Button>
           </template>
         </section>
 
         <section v-if="w.systems.length" aria-labelledby="h-systems">
-          <h2 id="h-systems" class="mb-2 text-sm font-semibold text-ink">Looks after</h2>
+          <h2 id="h-systems" class="mb-2 text-sm font-semibold text-ink">Systems</h2>
           <ul class="flex flex-col gap-3">
             <li v-for="s in w.systems" :key="s.id">
               <NuxtLink :to="`/systems/${s.id}`" class="group block">
@@ -80,7 +80,7 @@ const nothing = computed(() => !lists.value.length && !w.value.fixes.items.lengt
                 </span>
                 <span class="flex flex-wrap items-baseline gap-x-2 text-xs text-muted">
                   <span class="font-mono">{{ s.key }}</span>
-                  <span>{{ open(s) ? plural(open(s), "open finding") : "Nothing open" }}</span>
+                  <span>{{ open(s) ? plural(open(s), "open finding") : "No open findings" }}</span>
                   <span v-if="s.risk.overdue" class="font-medium text-danger">{{ s.risk.overdue }} overdue</span>
                 </span>
               </NuxtLink>
@@ -94,7 +94,7 @@ const nothing = computed(() => !lists.value.length && !w.value.fixes.items.lengt
         </section>
 
         <section v-if="w.agents.length" aria-labelledby="h-agents">
-          <h2 id="h-agents" class="mb-2 text-sm font-semibold text-ink">Agents they answer for</h2>
+          <h2 id="h-agents" class="mb-2 text-sm font-semibold text-ink">Agents</h2>
           <ul class="flex flex-col gap-2 text-sm"><li v-for="a in w.agents" :key="a.id"><PersonCard :person="a" /></li></ul>
         </section>
       </aside>
@@ -103,7 +103,7 @@ const nothing = computed(() => !lists.value.length && !w.value.fixes.items.lengt
         <section v-if="w.fixes.items.length" aria-labelledby="h-fixes">
           <h2 id="h-fixes" class="mb-2 text-sm font-semibold text-ink">Open findings</h2>
           <div class="sk-card overflow-hidden [&>ul]:border-t-0"><HomeFindingList :items="w.fixes.items" meta="due" /></div>
-          <p v-if="w.fixes.total > w.fixes.items.length" class="mt-2 text-xs text-muted">and {{ w.fixes.total - w.fixes.items.length }} more with a later deadline</p>
+          <p v-if="w.fixes.total > w.fixes.items.length" class="mt-2 text-xs text-muted">and {{ w.fixes.total - w.fixes.items.length }} more due later</p>
         </section>
 
         <section v-for="l in lists" :key="l.key" :aria-labelledby="`h-${l.key}`">
@@ -126,8 +126,8 @@ const nothing = computed(() => !lists.value.length && !w.value.fixes.items.lengt
           <p v-if="l.key === 'before' && w.engagements.more" class="mt-2 text-xs text-muted">and {{ w.engagements.more }} older</p>
         </section>
 
-        <p v-if="nothing" class="sk-card p-5 text-sm text-muted">{{ mine ? "You aren't on an engagement, and no fix is yours." : `${p.name} works on nothing that you can open.` }}</p>
-        <p v-else-if="!mine" class="text-xs text-muted">Only what you can open yourself is listed.</p>
+        <p v-if="nothing" class="sk-card p-5 text-sm text-muted">{{ mine ? "You aren't on any engagements and have no findings to fix." : `${p.name} isn't working on anything you have access to.` }}</p>
+        <p v-else-if="!mine" class="text-xs text-muted">Only shows what you have access to.</p>
       </div>
     </div>
   </PageBody>

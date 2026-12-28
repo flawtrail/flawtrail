@@ -50,10 +50,10 @@ async function look(url: string) {
 /** Adds a repository after reading it once. Throws GitError or OutboundError when that doesn't work. */
 export async function addRepository(typed: string, addedById: string): Promise<PluginRepository> {
   const url = repositoryAddress(typed);
-  if (await prisma.pluginRepository.findUnique({ where: { url } })) throw new GitError("That repository is added already.");
-  if ((await prisma.pluginRepository.count()) >= MOST_REPOSITORIES) throw new GitError(`Flawtrail keeps at most ${MOST_REPOSITORIES} repositories. Remove one first.`);
+  if (await prisma.pluginRepository.findUnique({ where: { url } })) throw new GitError("That repository is already added.");
+  if ((await prisma.pluginRepository.count()) >= MOST_REPOSITORIES) throw new GitError(`You can add at most ${MOST_REPOSITORIES} repositories. Remove one first.`);
   const found = await look(url);
-  if (!found.plugins.length) throw new GitError(found.problems[0] ?? `There is no plugin in it. Its author has to put the built file, which ends in ${PACKAGE_ENDING}, in the repository.`);
+  if (!found.plugins.length) throw new GitError(found.problems[0] ?? `The repository contains no plugin. Its author has to add the built file, which ends in ${PACKAGE_ENDING}.`);
   return prisma.pluginRepository.create({ data: { url, addedById, ...found } });
 }
 

@@ -118,7 +118,7 @@ test("a plugin from the server's folder", async ({ page }) => {
     await page.getByRole("dialog").getByText("Allow your own plugins", { exact: true }).click();
     await page.getByRole("button", { name: "Save rules" }).click();
     await page.getByRole("tab", { name: "Browse" }).click();
-    await page.getByRole("button", { name: "Look at Tour" }).click();
+    await page.getByRole("button", { name: "View Tour" }).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByText(/comes from the folder on this server/)).toBeVisible();
     await expect.poll(() => dialog.getByRole("img", { name: "The panel on a finding" }).evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(300);
@@ -146,13 +146,13 @@ test("an untrusted repository says so at every step", async ({ page, isMobile })
     await page.goto("/settings/plugins?tab=sources");
     await page.getByRole("button", { name: "Change the rules" }).click();
     await page.getByRole("dialog").getByText("Allow untrusted git repositories", { exact: true }).click();
-    await expect(page.getByRole("region", { name: "This lets in plugins from people you may not know" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "This allows plugins from people you may not know" })).toBeVisible();
     await page.getByRole("button", { name: "Save rules" }).click();
 
     await page.getByRole("button", { name: "Add repository" }).click();
     let dialog = page.getByRole("dialog");
-    await expect(dialog.getByRole("region", { name: "Nobody will check these plugins for you" })).toBeVisible();
-    await dialog.getByRole("textbox", { name: "Address of the repository" }).fill(url);
+    await expect(dialog.getByRole("region", { name: "Nobody reviews these plugins" })).toBeVisible();
+    await dialog.getByRole("textbox", { name: "Repository URL" }).fill(url);
     const add = dialog.getByRole("button", { name: "Add untrusted repository" });
     await expect(add).toBeDisabled();
     await dialog.getByText("I understand that this repository is untrusted").click();
@@ -165,12 +165,12 @@ test("an untrusted repository says so at every step", async ({ page, isMobile })
     const section = page.getByRole("region", { name: "Untrusted repositories" });
     await expect(section.getByText(`Untrusted, from ${repository}`)).toHaveCount(2);
     await expect(section.getByText("Says it's by The Flawtrail project")).toBeVisible();
-    await expect(section.getByRole("button", { name: /Look at Jira/ })).toBeDisabled();
+    await expect(section.getByRole("button", { name: /View Jira/ })).toBeDisabled();
     await expectNoHorizontalOverflow(page);
 
-    await section.getByRole("button", { name: /Look at Tour/ }).click();
+    await section.getByRole("button", { name: /View Tour/ }).click();
     dialog = page.getByRole("dialog");
-    const warning = dialog.getByRole("region", { name: "Untrusted: nobody checked this plugin" });
+    const warning = dialog.getByRole("region", { name: "Untrusted: nobody has reviewed this plugin" });
     await expect(warning).toContainText(repository);
     await expect(warning).toContainText("send it to hooks.example.com");
     const install = dialog.getByRole("button", { name: "Install untrusted plugin" });
@@ -183,7 +183,7 @@ test("an untrusted repository says so at every step", async ({ page, isMobile })
     await expect(row).toContainText(`untrusted, from ${repository}`);
     if (!isMobile) await expect(row.getByText("Untrusted", { exact: true })).toBeVisible();
     await row.click();
-    await expect(page.getByRole("region", { name: "Untrusted: nobody checked this plugin" })).toContainText(repository);
+    await expect(page.getByRole("region", { name: "Untrusted: nobody has reviewed this plugin" })).toContainText(repository);
     await expectNoHorizontalOverflow(page);
 
     // Without the tick, the server says no as well.

@@ -1,7 +1,7 @@
 {
   "id": "example",
   "name": "Example",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "api": 1,
   "description": "Uses every way a plugin can extend Flawtrail, once. For people who write plugins.",
   "publisher": "Flawtrail",

@@ -38,7 +38,7 @@ const { stop } = useIntersectionObserver(
       </h3>
       <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">{{ by }} <slot /></p>
       <p class="line-clamp-3 text-sm leading-relaxed text-ink-2">{{ description }}</p>
-      <p v-if="installed" class="mt-auto flex items-center gap-1 pt-1.5 text-xs font-medium text-success"><Icon name="circle-check" :size="13" />You have this</p>
+      <p v-if="installed" class="mt-auto flex items-center gap-1 pt-1.5 text-xs font-medium text-success"><Icon name="circle-check" :size="13" />Added</p>
     </div>
   </li>
 </template>

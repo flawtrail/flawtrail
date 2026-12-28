@@ -76,22 +76,22 @@ function itemsOf(r: Row, { now, checkAfter }: Choice): Item[] {
   const title = quote(f.title, 90);
   const items: Item[] = [];
   for (const a of r.asked) {
-    if (a.tool === "hand_in" && !report) items.push({ ...base, id: a.id, kind: "send", title: `Hand in ${title}`, text: `Ready for ${placed(r.programme)}. ${a.askedBy} filled in their form.`, button: "Read and hand in", opens: { request: a.id } });
-    if (a.tool === "reply") items.push({ ...base, id: a.id, kind: "send", title: `Answer ${names(r)}`, text: `${report?.theirs ? `They wrote${wroteLine(report)} ` : `About ${title}. `}${a.askedBy} wrote an answer, and it goes out when you say so.`, button: "Read and send", opens: { request: a.id } });
+    if (a.tool === "hand_in" && !report) items.push({ ...base, id: a.id, kind: "send", title: `Submit ${title}`, text: `Ready for ${placed(r.programme)}. ${a.askedBy} filled in their form.`, button: "Review and submit", opens: { request: a.id } });
+    if (a.tool === "reply") items.push({ ...base, id: a.id, kind: "send", title: `Answer ${names(r)}`, text: `${report?.theirs ? `They wrote${wroteLine(report)} ` : `About ${title}. `}${a.askedBy} wrote an answer. Nothing is sent until you approve it.`, button: "Review and send", opens: { request: a.id } });
   }
   const written = r.asked.some((a) => a.tool === "reply");
   const wrote = unread(r, now);
   const broken = brokenFix(r);
   if (!report) {
-    if (isReady(r) && !r.asked.some((a) => a.tool === "hand_in")) items.push({ ...base, id: `handIn:${f.id}`, kind: "handIn", title: `Hand in ${title}`, text: `Ready for ${placed(r.programme)}.${r.form?.missing.length ? ` Still missing: ${r.form.missing[0]}` : ""}`, button: "Read and hand in", opens: { tool: "hand_in" } });
+    if (isReady(r) && !r.asked.some((a) => a.tool === "hand_in")) items.push({ ...base, id: `handIn:${f.id}`, kind: "handIn", title: `Submit ${title}`, text: `Ready for ${placed(r.programme)}.${r.form?.missing.length ? ` Still missing: ${r.form.missing[0]}` : ""}`, button: "Review and submit", opens: { tool: "hand_in" } });
     return items;
   }
   if (waitsForAnswer(r, now)) {
     if (!written) items.push({ ...base, id: `answer:${f.id}`, kind: "answer", title: `Answer ${names(r)}`, text: `About ${title}. ${report.theirs ? `They wrote${wroteLine(report)}` : `They wait for something from you. Read it on ${placeOf(r.programme)}.`}`, button: "Write an answer", opens: { tool: "reply" }, untold: !report.theirs || isUntold(report.theirs.text) });
   } else if (broken && !written && answeredAt(r, now) < broken.at) {
-    items.push({ ...base, id: `broken:${f.id}`, kind: "broken", title: `Tell ${names(r)} that the fix doesn’t hold`, text: `${title} still worked ${ago(broken.at, now)}, after they closed it as resolved.`, button: "Write to them", opens: { tool: "reply" } });
+    items.push({ ...base, id: `broken:${f.id}`, kind: "broken", title: `Tell ${names(r)} that the fix doesn’t work`, text: `${title} still worked ${ago(broken.at, now)}, after they closed it as resolved.`, button: "Write to the programme", opens: { tool: "reply" } });
   } else if (wrote && !written) {
-    const read = { ...base, id: `read:${f.id}`, kind: "read" as const, title: `Read what ${names(r)} wrote`, putAway: "Nothing to answer" };
+    const read = { ...base, id: `read:${f.id}`, kind: "read" as const, title: `Read what ${names(r)} wrote`, putAway: "No answer needed" };
     items.push(isUntold(wrote.text) ? { ...read, text: `About ${title}. They wrote${wroteLine(report)}`, button: "Paste what they wrote", opens: { tool: "record_report" }, untold: true } : { ...read, text: `About ${title}${wroteLine(report, ": ")}`, button: "Write an answer", opens: { tool: "reply" } });
   }
   const fixChecked = (lastCheck(r)?.at ?? "") > (report.closed || report.theirs?.at || report.handedIn.at);
@@ -99,7 +99,7 @@ function itemsOf(r: Row, { now, checkAfter }: Choice): Item[] {
   else if (report.stand === "resolved" && report.closed && !fixChecked && daysBetween(report.closed, now) <= FIX_DAYS) items.push({ ...base, id: `fix:${f.id}`, kind: "fix", title: `Check the fix of ${title}`, text: `${names(r)} closed it as resolved ${ago(report.closed, now)}.`, button: "Record a check", opens: { tool: "record_check" } });
   else if (isOpen(report.stand) && sinceCheck(r, now) >= checkAfter && lastCheck(r)?.works !== false) {
     const check = lastCheck(r);
-    const seen = check ? `Last seen working ${ago(check.at, now)}` : `Handed in ${ago(report.handedIn.at, now)} and not tried again since`;
+    const seen = check ? `Last seen working ${ago(check.at, now)}` : `Submitted ${ago(report.handedIn.at, now)} and not tried again since`;
     items.push({ ...base, id: `check:${f.id}`, kind: "check", title: `Check ${title} again`, text: `${seen}${report.stand === "new" ? `, and ${names(r)} hasn’t decided about it yet` : ""}.`, button: "Record a check", opens: { tool: "record_check" } });
   }
   return items;
@@ -111,8 +111,8 @@ function itemOf(t: TodoRow): Item | null {
   if (!met(t)) return null;
   const base = { id: `todo:${t.id}`, finding: t.finding, engagement: t.engagement, opens: null };
   const name = t.programme.name;
-  if (t.until) return { ...base, kind: "remove", title: `Remove ${t.what} at ${name}`, text: t.until === "seen" ? "It was left there until they had seen it. They have now." : t.until === "fixed" ? "It was left there until they were done with it. They are now." : t.why || "It was left there while testing.", button: "It’s removed" };
-  return { ...base, kind: "ask", title: t.what, text: [t.why, t.by && `${t.by} asks for this, for ${name}.`].filter(Boolean).join(" "), button: "It’s done" };
+  if (t.until) return { ...base, kind: "remove", title: `Remove ${t.what} at ${name}`, text: t.until === "seen" ? "They have seen the report, so this can be removed now." : t.until === "fixed" ? "They are done with the report, so this can be removed now." : t.why || "It was left there while testing.", button: "Mark as removed" };
+  return { ...base, kind: "ask", title: t.what, text: [t.why, t.by && `${t.by} asks for this, for ${name}.`].filter(Boolean).join(" "), button: "Mark as done" };
 }
 
 export const triagePage = (engagement: string): string => `/engagements/${engagement}/triage`;
@@ -142,7 +142,7 @@ export function turn(kept: Pick<Kept, "rows" | "todos">, choice: Choice): Item[]
 /** More than this many of the same kind would push away everything else. */
 const ALIKE = 3;
 const FOLDED: Partial<Record<Kind, (n: number) => Pick<Item, "title" | "text">>> = {
-  check: (n) => ({ title: `Check ${n} reports again`, text: "Nobody has tried them for a while. A report that still works when they look at it is worth more." }),
+  check: (n) => ({ title: `Check ${n} reports again`, text: "Nobody has tried them for a while. Check that they still work." }),
   triage: (n) => ({ title: `Findings wait in triage in ${n} engagements`, text: "Accept what is right, and dismiss the rest." }),
 };
 /** For people: many alike become one line, with the rest in it. */
@@ -161,27 +161,27 @@ export function setBy(report: Report | null): string {
   return set?.over ? sentences(set.by && `Set by ${set.by}`, `${PLATFORMS[report!.platform]} still says ${set.over}`) : "";
 }
 
-/** A finding that isn't handed in yet, by where it is in Flawtrail. */
-const DRAFTS: Record<string, string> = { triage: "In triage", in_review: "In review", changes_requested: "Changes asked for" };
+/** A finding that isn't submitted yet, by where it is in Flawtrail. */
+const DRAFTS: Record<string, string> = { triage: "In triage", in_review: "In review", changes_requested: "Changes requested" };
 
 /** Where a report stands, and the line under it. */
 export function standing(r: Row, choice: Choice): { word: string; tone: Tone; line: string; lineTone: Tone; mine: boolean } {
   const { report } = r;
   const { now } = choice;
-  if (!report) return isReady(r) ? { word: "Ready", tone: "info", line: "Your turn", lineTone: "warning", mine: true } : { word: DRAFTS[r.finding.state ?? ""] ?? "Draft", tone: "neutral", line: r.begun ? `Only a draft on ${PLATFORMS[r.begun.platform]}` : "Not handed in", lineTone: "neutral", mine: false };
+  if (!report) return isReady(r) ? { word: "Ready", tone: "info", line: "Waiting for you", lineTone: "warning", mine: true } : { word: DRAFTS[r.finding.state ?? ""] ?? "Draft", tone: "neutral", line: r.begun ? `Only a draft on ${PLATFORMS[r.begun.platform]}` : "Not submitted", lineTone: "neutral", mine: false };
   const { word, stand } = report;
   const at = (tone: Tone, line: string, lineTone: Tone = "neutral", mine = false) => ({ word, tone, line, lineTone, mine });
-  if (waitsForAnswer(r, now)) return at("warning", "Your turn", "warning", true);
-  if (brokenFix(r)) return at("danger", "The fix doesn’t hold", "danger", true);
+  if (waitsForAnswer(r, now)) return at("warning", "Waiting for you", "warning", true);
+  if (brokenFix(r)) return at("danger", "The fix doesn’t work", "danger", true);
   if (stand === "resolved") {
     const check = lastCheck(r);
-    if (check && check.at > report.closed) return at("success", "The fix holds", "success");
+    if (check && check.at > report.closed) return at("success", "The fix works", "success");
     return report.closed && daysBetween(report.closed, now) <= FIX_DAYS ? at("success", "Fix not checked", "warning", true) : at("success", "Closed");
   }
   if (stand === "closed") return at("neutral", setBy(report) || "Closed");
-  if (stand === "retest") return at("warning", "Your turn", "warning", true);
+  if (stand === "retest") return at("warning", "Waiting for you", "warning", true);
   const since = theirTurnSince(report, r.ours.answered);
-  return at(stand === "accepted" ? "success" : "info", since ? `Their turn, ${days(daysBetween(since, now))}`.replace(", 0 days", " since today") : "Their turn");
+  return at(stand === "accepted" ? "success" : "info", since ? `Waiting for them, ${days(daysBetween(since, now))}`.replace(", 0 days", " since today") : "Waiting for them");
 }
 /** Since we last did something. */
 const theirTurnSince = (report: Report, answered = ""): string => [report.handedIn.at, report.ours, answered].sort().at(-1) ?? "";
@@ -191,10 +191,10 @@ export function checked(r: Row, choice: Choice): { text: string; tone: Tone } {
   const check = lastCheck(r);
   if (!check) return { text: "", tone: "neutral" };
   const when = ago(check.at, choice.now);
-  if (!check.works) return { text: `Gone, ${when}`, tone: r.report && isOpen(r.report.stand) ? "warning" : "success" };
+  if (!check.works) return { text: `No longer works, ${when}`, tone: r.report && isOpen(r.report.stand) ? "warning" : "success" };
   const old = !!r.report && isOpen(r.report.stand) && sinceCheck(r, choice.now) >= choice.checkAfter;
   return { text: `Still works, ${when}`, tone: brokenFix(r) ? "danger" : old ? "warning" : "neutral" };
 }
 
 /** Their rating, when it says something we don't: another severity, or another scale. */
-export const theySay = (r: Row): string => (r.report?.rating && (r.report.rating.severity !== r.finding.severity || r.programme.platform === "bugcrowd") ? `They say ${r.report.rating.word}` : "");
+export const theySay = (r: Row): string => (r.report?.rating && (r.report.rating.severity !== r.finding.severity || r.programme.platform === "bugcrowd") ? `They rated it ${r.report.rating.word}` : "");

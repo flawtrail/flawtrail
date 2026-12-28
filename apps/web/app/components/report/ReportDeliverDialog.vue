@@ -119,17 +119,17 @@ async function deliver(force = false) {
           <Icon name="bug" :size="16" class="mt-0.5 shrink-0 text-muted" />
           <span>
             <strong class="font-semibold text-ink">{{ plural(f.ready, "finding") }}</strong> passed QA and {{ f.ready === 1 ? "goes" : "go" }} into the report.
-            <template v-if="redelivery"> Findings released before keep their dates; new ones are released now.</template>
-            <template v-else> {{ f.ready === 1 ? "It is" : "They are" }} released to {{ engagement.customer ? engagement.customer.name : "the owners of their systems" }}, and {{ f.ready === 1 ? "its fix deadline starts" : "their fix deadlines start" }} today.</template>
+            <template v-if="redelivery"> Findings you already released keep their dates. New ones are released now.</template>
+            <template v-else> {{ f.ready === 1 ? "It is" : "They are" }} released to {{ engagement.customer ? engagement.customer.name : "the owners of their systems" }}, and {{ f.ready === 1 ? "its due date is counted" : "their due dates are counted" }} from today.</template>
           </span>
         </li>
         <li class="flex gap-2.5">
           <Icon name="file-check-2" :size="16" class="mt-0.5 shrink-0 text-muted" />
-          <span>The report is frozen as version {{ engagement.reports.length + 1 }} with {{ engagement.keeps ? `version ${engagement.keeps.version} of the theme ${engagement.keeps.name}, which it stays on` : "today's theme" }}, and its PDF is rendered. Later edits don't change it.</span>
+          <span>The report is saved as version {{ engagement.reports.length + 1 }} with {{ engagement.keeps ? `version ${engagement.keeps.version} of the theme ${engagement.keeps.name}` : "the current theme" }}, with a PDF. Later edits don't change it.</span>
         </li>
         <li class="flex gap-2.5">
           <Icon name="users" :size="16" class="mt-0.5 shrink-0 text-muted" />
-          <span>{{ engagement.customer ? `Everybody who works at ${engagement.customer.name}` : "System owners" }} can read the delivered report. Report comments and drafts stay with the team.</span>
+          <span>{{ engagement.customer ? `Everybody who works at ${engagement.customer.name}` : "System owners" }} can read the delivered report. Comments and drafts stay internal.</span>
         </li>
       </ul>
 
@@ -141,7 +141,7 @@ async function deliver(force = false) {
       <p v-if="f.noSystem" class="flex gap-2 rounded-md bg-[var(--sk-attention-soft)] px-3 py-2 text-warning">
         <Icon name="triangle-alert" :size="15" class="mt-0.5 shrink-0" />
         <span>
-          {{ plural(f.noSystem, "finding") }} {{ f.noSystem === 1 ? "has" : "have" }} no system. {{ f.noSystem === 1 ? "It goes" : "They go" }} into the report, but no owner gets {{ f.noSystem === 1 ? "it" : "them" }} to fix.
+          {{ plural(f.noSystem, "finding") }} {{ f.noSystem === 1 ? "has" : "have" }} no system. {{ f.noSystem === 1 ? "It goes" : "They go" }} into the report, but no owner is asked to fix {{ f.noSystem === 1 ? "it" : "them" }}.
           <NuxtLink :to="`/engagements/${engagement.id}/findings?system=none&state=ready`" class="font-medium underline underline-offset-2" @click="open = false">Choose a system first</NuxtLink>
         </span>
       </p>
@@ -149,16 +149,16 @@ async function deliver(force = false) {
       <p v-if="left.length" class="flex gap-2 rounded-md bg-[var(--sk-attention-soft)] px-3 py-2 text-warning">
         <Icon name="triangle-alert" :size="15" class="mt-0.5 shrink-0" />
         <span>
-          {{ left.length === 1 ? `The attack path “${left[0]!.title}” uses` : `${left.length} attack paths use` }} findings that won't be in the report. Those steps lose their finding, and one without words of its own is left out.
-          <NuxtLink :to="`/engagements/${engagement.id}/paths`" class="font-medium underline underline-offset-2" @click="open = false">Look at {{ left.length === 1 ? "it" : "them" }}</NuxtLink>
+          {{ left.length === 1 ? `The attack path “${left[0]!.title}” uses` : `${left.length} attack paths use` }} findings that won't be in the report. Those steps are shown without the finding, and steps without their own text are left out.
+          <NuxtLink :to="`/engagements/${engagement.id}/paths`" class="font-medium underline underline-offset-2" @click="open = false">Review {{ left.length === 1 ? "it" : "them" }}</NuxtLink>
         </span>
       </p>
 
       <p v-if="incomplete.length" class="flex gap-2 rounded-md bg-[var(--sk-attention-soft)] px-3 py-2 text-warning">
         <Icon name="triangle-alert" :size="15" class="mt-0.5 shrink-0" />
         <span>
-          Not filled in: {{ missing }}, on
-          <template v-for="(x, i) in incomplete.slice(0, 5)" :key="x.id">{{ i ? ", " : "" }}<NuxtLink :to="`/engagements/${engagement.id}/findings/${x.id}`" class="whitespace-nowrap font-medium underline underline-offset-2" @click="open = false">{{ x.ref }}</NuxtLink></template><template v-if="incomplete.length > 5"> and {{ incomplete.length - 5 }} more</template>. The report leaves out what is missing.
+          Missing {{ missing }} on
+          <template v-for="(x, i) in incomplete.slice(0, 5)" :key="x.id">{{ i ? ", " : "" }}<NuxtLink :to="`/engagements/${engagement.id}/findings/${x.id}`" class="whitespace-nowrap font-medium underline underline-offset-2" @click="open = false">{{ x.ref }}</NuxtLink></template><template v-if="incomplete.length > 5"> and {{ incomplete.length - 5 }} more</template>. Empty fields are left out of the report.
         </span>
       </p>
 
@@ -170,14 +170,14 @@ async function deliver(force = false) {
         <TextField v-model="versionLabel" label="Version" placeholder="1.0" />
         <div />
       </div>
-      <TextArea v-model="note" label="Note for the record" placeholder="What this version covers, or what changed since the last one" :rows="3" autosize />
+      <TextArea v-model="note" label="Version note" placeholder="What this version covers, or what changed since the last one" :rows="3" autosize />
 
       <div v-if="unapproved" class="rounded-md border border-[color-mix(in_oklab,var(--sk-attention)_45%,transparent)] bg-[var(--sk-attention-soft)] px-3 py-2.5 text-warning">
         <p class="flex gap-2 font-medium"><Icon name="triangle-alert" :size="15" class="mt-0.5 shrink-0" />{{ unapproved.message }}</p>
         <ul class="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 pl-6 text-xs">
           <li v-for="(n, s) in unapproved.byState" :key="s">{{ stateMeta(String(s)).label }}: {{ n }}</li>
         </ul>
-        <p class="mt-1.5 pl-6 text-xs">Deliver anyway to leave them out of this version; they can go into the next one.</p>
+        <p class="mt-1.5 pl-6 text-xs">If you deliver now, they are left out. They can go into the next version.</p>
       </div>
       <p v-if="error" class="flex gap-2 rounded-md bg-danger/5 px-3 py-2 text-danger"><Icon name="circle-alert" :size="15" class="mt-0.5 shrink-0" />{{ error }}</p>
     </div>

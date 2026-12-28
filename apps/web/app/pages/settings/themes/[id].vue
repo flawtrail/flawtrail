@@ -325,7 +325,7 @@ const afterCtx = computed(() => contextFor(parseThemeTokens(tokens.value)));
 /** The reports being worked on that get the next version. They are what someone wants to look at first. */
 const affected = ref<ThemeReports["change"]["items"]>([]);
 const compareOptions = computed(() => {
-  const changing = affected.value.map((e) => ({ label: `${e.code} ${e.title}`, value: e.id, description: "Changes when you publish" }));
+  const changing = affected.value.map((e) => ({ label: `${e.code} ${e.title}`, value: e.id, description: "Updated when you publish" }));
   return [...changing, { label: "Sample report", value: "sample" }, ...engagementOptions.value.filter((o) => !affected.value.some((e) => e.id === o.value))];
 });
 watch(
@@ -346,7 +346,7 @@ async function publish(note: string, keep: string[]): Promise<boolean> {
   if (comparing.value) comparing.value = false;
   await refresh();
   unpublished.value = false;
-  toast.success(`Published version ${data.value?.version?.number}`, { description: "Reports being worked on have it from now on, except those that stay on another." });
+  toast.success(`Published version ${data.value?.version?.number}`, { description: "Draft reports now use it, except those set to keep another version." });
   return true;
 }
 /** The draft as the server has it now. */
@@ -395,13 +395,13 @@ async function share() {
 const updating = ref(false);
 async function updated(r: { version: string; nothingNew: boolean }) {
   await reload();
-  if (r.nothingNew) toast.success(`You have version ${r.version}`, { description: "Nothing changes: you had changed all that is new in it." });
-  else toast.success(`Version ${r.version} is in the draft`, { description: "Look at what changes, then publish." });
+  if (r.nothingNew) toast.success(`Updated to version ${r.version}`, { description: "Nothing changed, because you had already edited everything it updates." });
+  else toast.success(`Draft updated to version ${r.version}`, { description: "Review the changes, then publish." });
 }
 async function undoUpdate() {
   await api(`/api/themes/${id}/update`, { method: "DELETE" });
   await reload();
-  toast.success("The draft is as it was before the update");
+  toast.success("Update undone");
 }
 async function leaveTodo() {
   await api(`/api/themes/${id}`, { method: "PATCH", body: { settled: true } });
@@ -412,12 +412,12 @@ const showVersions = ref(false);
 const editingName = ref(false);
 
 const menu = computed(() => [
-  { label: "See what changes", icon: "eye", disabled: !unpublished.value || !comparable.value, onSelect: () => (comparing.value = true) },
+  { label: "View changes", icon: "eye", disabled: !unpublished.value || !comparable.value, onSelect: () => (comparing.value = true) },
   { label: "Versions", icon: "history", onSelect: () => (showVersions.value = true) },
-  { label: "Rename and describe", icon: "pencil-line", onSelect: () => (editingName.value = true) },
+  { label: "Edit name and description", icon: "pencil-line", onSelect: () => (editingName.value = true) },
   tokens.value.code
-    ? { label: "Go back to the built-in layout", icon: "undo-2", onSelect: () => (removingCode.value = true) }
-    : { label: "Write as code", icon: "code", onSelect: writeAsCode },
+    ? { label: "Switch to the built-in layout", icon: "undo-2", onSelect: () => (removingCode.value = true) }
+    : { label: "Edit as code", icon: "code", onSelect: writeAsCode },
   { label: "Duplicate", icon: "copy", onSelect: duplicate },
   { label: "Export file", icon: "download", onSelect: exportFile },
   { label: "Share this theme", icon: "share-2", disabled: !!codeProblems.value || data.value?.archived, onSelect: share },
@@ -464,7 +464,7 @@ onKeyStroke((e) => mod(e) && e.key.toLowerCase() === "s", (e) => {
         <Tooltip content="Redo" shortcut="Mod+Shift+Z">
           <Button variant="ghost" size="sm" square icon="redo-2" aria-label="Redo" class="max-md:size-10" :disabled="!canRedo || designing" @mousedown.prevent @click="step(redo)" />
         </Tooltip>
-        <Button v-if="canAsk" variant="ghost" size="sm" icon="sparkles" class="max-md:hidden" :pressed="asking" :disabled="settingsBroken" @click="asking = !asking">Describe</Button>
+        <Button v-if="canAsk" variant="ghost" size="sm" icon="sparkles" class="max-md:hidden" :pressed="asking" :disabled="settingsBroken" @click="asking = !asking">Design assistant</Button>
         <Button variant="ghost" size="sm" icon="history" class="max-md:hidden" @click="showVersions = true">Versions</Button>
         <Menu :items="menu" placement="bottom-end">
           <Button variant="ghost" size="sm" square icon="ellipsis" aria-label="More" class="max-md:size-10" />
@@ -475,27 +475,27 @@ onKeyStroke((e) => mod(e) && e.key.toLowerCase() === "s", (e) => {
 
     <!-- A theme someone else shared: what there is to know or do about that. -->
     <template v-if="data!.origin && !data!.archived">
-      <ThemeNotice v-if="data!.withdrawn" tone="danger" icon="shield-alert">Version {{ data!.origin.version }} was withdrawn: {{ data!.withdrawn }} Delivered reports stay as they are.
+      <ThemeNotice v-if="data!.withdrawn" tone="danger" icon="shield-alert">Version {{ data!.origin.version }} was withdrawn: {{ data!.withdrawn }} Delivered reports don't change.
         <template v-if="data!.update" #action><Button size="xs" variant="secondary" @click="updating = true">See version {{ data!.update.version }}</Button></template>
       </ThemeNotice>
-      <ThemeNotice v-if="data!.undoable" icon="circle-arrow-up">The draft has version {{ data!.origin.version }} of {{ data!.origin.name }}.<template v-if="data!.kept.length"> Both of you changed {{ listed(data!.kept) }}, and yours stayed.</template> Reports use it once you publish.
+      <ThemeNotice v-if="data!.undoable" icon="circle-arrow-up">The draft is updated to version {{ data!.origin.version }} of {{ data!.origin.name }}.<template v-if="data!.kept.length"> Your own changes to {{ listed(data!.kept) }} were kept.</template> Reports use it once you publish.
         <template #action>
-          <Button v-if="!comparing" size="xs" variant="secondary" :disabled="designing || !comparable" @click="comparing = true">See what changes</Button>
-          <Button size="xs" variant="ghost" :disabled="designing" @click="undoUpdate">Undo the update</Button>
+          <Button v-if="!comparing" size="xs" variant="secondary" :disabled="designing || !comparable" @click="comparing = true">View changes</Button>
+          <Button size="xs" variant="ghost" :disabled="designing" @click="undoUpdate">Undo update</Button>
         </template>
       </ThemeNotice>
-      <ThemeNotice v-else-if="data!.update && !data!.withdrawn" icon="circle-arrow-up">{{ data!.origin.publisher }} made version {{ data!.update.version }}. You have {{ data!.origin.version }}.
+      <ThemeNotice v-else-if="data!.update && !data!.withdrawn" icon="circle-arrow-up">Version {{ data!.update.version }} from {{ data!.origin.publisher }} is available. You have {{ data!.origin.version }}.
         <template #action><Button size="xs" variant="secondary" :disabled="designing" @click="updating = true">See what's new</Button></template>
       </ThemeNotice>
-      <ThemeNotice v-else-if="data!.later" icon="circle-arrow-up">{{ data!.origin.publisher }} made version {{ data!.later.version }}, which needs {{ appName }} {{ data!.later.needs }} or newer. You have {{ data!.origin.version }}.</ThemeNotice>
-      <ThemeNotice v-if="data!.todo.length" icon="pencil-line">Left for you to fill in: {{ listed(data!.todo) }}.
-        <template #action><Button size="xs" variant="ghost" @click="leaveTodo">Leave as is</Button></template>
+      <ThemeNotice v-else-if="data!.later" icon="circle-arrow-up">Version {{ data!.later.version }} from {{ data!.origin.publisher }} is available, but needs {{ appName }} {{ data!.later.needs }} or newer. You have {{ data!.origin.version }}.</ThemeNotice>
+      <ThemeNotice v-if="data!.todo.length" icon="pencil-line">Still to fill in: {{ listed(data!.todo) }}.
+        <template #action><Button size="xs" variant="ghost" @click="leaveTodo">Dismiss</Button></template>
       </ThemeNotice>
     </template>
 
     <ClientOnly v-if="comparing">
-      <ThemeCompare :doc="previewDoc" :before="beforeCtx" :after="afterCtx" :before-label="`Now, version ${data!.version!.number}`" after-label="With the draft" :loading="loadingDoc">
-        <Button size="sm" variant="ghost" icon="chevron-left" @click="comparing = false">Back to the designer</Button>
+      <ThemeCompare :doc="previewDoc" :before="beforeCtx" :after="afterCtx" :before-label="`Current, version ${data!.version!.number}`" after-label="Draft" :loading="loadingDoc">
+        <Button size="sm" variant="ghost" icon="chevron-left" @click="comparing = false">Back to designer</Button>
         <Select v-model="docChoice" size="sm" :options="compareOptions" class="w-full sm:w-72" aria-label="Report to compare" />
       </ThemeCompare>
     </ClientOnly>
@@ -562,7 +562,7 @@ onKeyStroke((e) => mod(e) && e.key.toLowerCase() === "s", (e) => {
             />
           </div>
           <div v-if="coding && pane === 'reference'" class="sk-scroll min-h-0 flex-1 overflow-y-auto bg-panel"><ThemeCodeReference :file="file" /></div>
-          <p v-if="!proposal && issues.length && view === 'draft'" role="status" class="shrink-0 border-b border-line bg-warning-soft px-4 py-2 text-xs text-ink-2">{{ workingCode ? "Showing the last version of the code that worked." : "The code has mistakes. Fix them to see the pages as they'll print." }}</p>
+          <p v-if="!proposal && issues.length && view === 'draft'" role="status" class="shrink-0 border-b border-line bg-warning-soft px-4 py-2 text-xs text-ink-2">{{ workingCode ? "The code has errors. Showing the last version that worked." : "The code has errors. Fix them to see the preview." }}</p>
           <div v-show="!coding || pane === 'preview'" ref="scroller" class="sk-scroll min-h-0 flex-1 overflow-auto">
             <div class="sk-preview-pages py-6" :style="{ '--sk-preview-scale': scale }">
               <ClientOnly>
@@ -580,7 +580,7 @@ onKeyStroke((e) => mod(e) && e.key.toLowerCase() === "s", (e) => {
         class="w-[340px] border-l border-line max-md:hidden"
         placeholder="e.g. A dark cover with a thin gold line, and finding titles in small capitals"
         files-hint="Your logo as SVG or PNG, or a screenshot or PDF of a document it should look like."
-        sends="This theme's code and settings, and the files you add, go to the AI provider. Nothing else does."
+        sends="Only this theme's code and settings, and the files you add, are sent to the AI provider."
         @propose="propose"
         @keep="keepProposal"
         @discard="proposal = null"
@@ -603,17 +603,17 @@ onKeyStroke((e) => mod(e) && e.key.toLowerCase() === "s", (e) => {
     />
 
     <!-- Back to the built-in layout -->
-    <Dialog v-model:open="removingCode" title="Go back to the built-in layout?" size="sm">
-      <p class="text-sm text-ink-2">The theme's templates, CSS and own settings are removed from the draft. Colours, typography and the other built-in values stay. Published versions keep their code, and you can copy one back from Versions.</p>
+    <Dialog v-model:open="removingCode" title="Switch to the built-in layout?" size="sm">
+      <p class="text-sm text-ink-2">The theme's templates, CSS and own settings are removed from the draft. Colours, typography and other built-in settings are kept. Published versions keep their code, and you can restore it from Versions.</p>
       <template #footer>
         <Button variant="ghost" @click="removingCode = false">Cancel</Button>
-        <Button variant="danger" @click="removeCode">Remove the code</Button>
+        <Button variant="danger" @click="removeCode">Remove code</Button>
       </template>
     </Dialog>
 
     <!-- Leaving with something that isn't saved -->
     <Dialog v-model:open="confirmLeave" :title="save === 'error' ? 'Leave without your latest changes?' : 'Leave without the settings.json changes?'" size="sm">
-      <p class="text-sm text-ink-2">{{ save === "error" ? "They couldn't be saved. Stay, and Flawtrail tries again when you change something or press Ctrl+S." : "settings.json has mistakes, so your latest changes to it aren't saved. Everything else is." }}</p>
+      <p class="text-sm text-ink-2">{{ save === "error" ? "Your latest changes couldn't be saved. Keep editing and press Ctrl+S to try again." : "settings.json has errors, so your latest changes to it aren't saved. Everything else is saved." }}</p>
       <template #footer>
         <Button variant="ghost" @click="leave">Leave</Button>
         <Button variant="primary" @click="confirmLeave = false">Keep editing</Button>
@@ -635,7 +635,7 @@ onKeyStroke((e) => mod(e) && e.key.toLowerCase() === "s", (e) => {
     <!-- Versions -->
     <Sheet v-model:open="showVersions" side="right" title="Versions" width-class="w-[min(92vw,400px)]">
       <div class="px-5 py-4">
-      <p class="mb-4 text-sm text-muted">Each published version is kept. A report delivered with a version keeps using it.</p>
+      <p class="mb-4 text-sm text-muted">All published versions are kept. Delivered reports keep the version they were delivered with.</p>
       <ol class="flex flex-col">
         <li v-for="v in data!.versions" :key="v.number" class="flex gap-3 border-b border-line py-3 last:border-b-0">
           <span class="w-7 shrink-0 pt-0.5 text-sm font-medium tabular-nums text-muted">{{ v.number }}</span>
@@ -646,7 +646,7 @@ onKeyStroke((e) => mod(e) && e.key.toLowerCase() === "s", (e) => {
             </p>
             <p class="text-xs text-muted">{{ fullDate(v.date) }}{{ v.author ? ` by ${v.author}` : "" }}</p>
             <p v-if="v.pinnedBy" class="text-xs text-muted">Used by {{ plural(v.pinnedBy, "delivered report") }}</p>
-            <p v-if="v.keptBy" class="text-xs text-muted">{{ plural(v.keptBy, "engagement") }} {{ v.keptBy === 1 ? "stays" : "stay" }} on it</p>
+            <p v-if="v.keptBy" class="text-xs text-muted">{{ plural(v.keptBy, "engagement") }} {{ v.keptBy === 1 ? "keeps" : "keep" }} this version</p>
           </div>
           <Button size="xs" variant="ghost" :disabled="v.current && !unpublished" @click="restoreVersion(v.number)">Copy to draft</Button>
         </li>

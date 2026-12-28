@@ -155,15 +155,15 @@ describe("a log from elsewhere", () => {
     const f = read(["start,end,tool", ",,nmap", "soon,,nmap", "2027-01-01 10:00,,nmap", "1999-01-01 10:00,,nmap", "2026-12-04 10:00,2026-12-04 09:00,nmap", "2026-03-29 02:30,,nmap", "2026-12-04 10:00,,", "2026-12-04 10:00,,nmap"].join("\n"));
     expect(f.rows).toHaveLength(1);
     expect(f.problems).toEqual([
-      { row: 2, why: "It doesn't say when." },
+      { row: 2, why: "The time is missing." },
       { row: 3, why: "“soon” isn't a time." },
       { row: 4, why: "It starts in the future." },
       { row: 5, why: "It starts before the year 2000." },
       { row: 6, why: "It ends before it starts." },
       { row: 7, why: "“2026-03-29 02:30” isn't a time." },
-      { row: 8, why: "It says nothing of what was done." },
+      { row: 8, why: "It has no tool, command, target or description." },
     ]);
-    expect(read("tool,command\nnmap,x").problems).toEqual([{ row: 1, why: "No column says when. Name one of them Start." }]);
+    expect(read("tool,command\nnmap,x").problems).toEqual([{ row: 1, why: "No column has the time. Name one of the columns Start." }]);
     expect(read("").rows).toEqual([]);
   });
 
@@ -195,6 +195,6 @@ describe("was this us", () => {
     expect(verdict({ during: 3, matching: 0, open: 1 })).toBe("maybe");
     expect(verdict({ open: 1 })).toBe("maybe");
     expect(verdict({ matching: 0 })).toBe("nothing");
-    expect(answerFrom({ during: 0, matching: null, open: 0, minutes: 15 }).text).toContain("ask the team before you say no");
+    expect(answerFrom({ during: 0, matching: null, open: 0, minutes: 15 }).text).toContain("ask the team before you rule it out");
   });
 });

@@ -62,7 +62,7 @@ const orderWarning = computed(() => {
   for (let i = 1; i < set.length; i++) {
     const hi = set[i - 1]!;
     const lo = set[i]!;
-    if ((sla.value[hi] ?? 0) > (sla.value[lo] ?? 0)) return `${SEVERITY_META[hi].label} findings get longer than ${SEVERITY_META[lo].label.toLowerCase()} ones. Is that intended?`;
+    if ((sla.value[hi] ?? 0) > (sla.value[lo] ?? 0)) return `${SEVERITY_META[hi].label} findings have more time than ${SEVERITY_META[lo].label.toLowerCase()} ones. Is that intended?`;
   }
   return null;
 });
@@ -99,7 +99,7 @@ async function save() {
     if (form.reportLinkDays !== d.reportLinkDays) body.reportLinkDays = Math.round(form.reportLinkDays);
     await api("/api/settings", { method: "PATCH", body });
     await Promise.all([refresh(), refreshMe(), load(true)]);
-    toast.success("Settings saved", { description: body.slaDays ? "New deadlines apply to findings released from now on." : undefined });
+    toast.success("Settings saved", { description: body.slaDays ? "New due dates apply to findings released from now on." : undefined });
   } finally {
     saving.value = false;
   }
@@ -113,9 +113,9 @@ function resetSla() {
 }
 const list = (names: string[]) => new Intl.ListFormat("en-GB").format(names);
 const PDF_MODES: Record<PdfPasswordMode, string> = {
-  never: "PDFs open without a password. What engagements chose is kept, in case you change this back.",
-  choose: "Whoever leads an engagement turns it on in its settings.",
-  always: "Every PDF of a report gets one, from now on, also of versions delivered before. Nobody can turn it off for an engagement.",
+  never: "PDFs open without a password. The choices made on engagements are kept in case you change this back.",
+  choose: "The engagement lead turns it on in the engagement's settings.",
+  always: "Every report PDF downloaded from now on has a password, including versions already delivered. Nobody can turn it off for an engagement.",
 };
 const example = computed(() => {
   const days = sla.value.high;
@@ -127,13 +127,13 @@ const example = computed(() => {
 </script>
 
 <template>
-  <AppPage title="Organisation and SLAs" description="Settings that apply to everyone: your name, the default report language, how long owners have to fix findings, how long a risk may be accepted, which words mark a TODO, passwords on PDFs, links to reports, the customer letter, and whether people can add when they are away.">
+  <AppPage title="Organisation and SLAs" description="Settings that apply to everyone: name, languages, time to fix, risk acceptance, TODOs, report sharing and time away.">
     <form @submit.prevent="save">
-      <SettingsSection title="Name" description="Shown in the workspace header, on the sign-in page and in notifications. Report themes carry their own company name.">
+      <SettingsSection title="Name" description="Shown in the sidebar, on the sign-in page and in emails. Report themes have their own company name.">
         <TextField v-model="form.orgName" label="Organisation name" :error="form.orgName.trim() ? null : 'Enter a name.'" />
       </SettingsSection>
 
-      <SettingsSection title="Report language" description="New engagements write their reports in this language. The engagement lead can change it; headings, dates and hyphenation follow it.">
+      <SettingsSection title="Report language" description="The default for new engagements. The engagement lead can change it. Headings, dates and hyphenation follow the language.">
         <Select v-model="form.defaultLanguage" :options="languageOptions('reports', data!.defaultLanguage)" aria-label="Report language" class="sm:w-1/2" />
       </SettingsSection>
 
@@ -142,7 +142,7 @@ const example = computed(() => {
         <p v-if="languages?.pagesInEnglish" class="text-xs text-muted">{{ $t("app.languages.partly") }}</p>
       </SettingsSection>
 
-      <SettingsSection title="Fix deadlines" description="Days from release to fix, by severity. When a report is delivered, each released finding gets a due date; owners see it, and overdue findings stand out everywhere. Changes apply to findings released from now on.">
+      <SettingsSection title="Time to fix" description="Days to fix a finding after it is released, by severity. Each finding gets a due date when the report is delivered. Changes apply to findings released from now on.">
         <div class="@container">
           <table class="sk-table @max-sm:table-fixed @max-sm:[&_:is(th,td)]:px-1">
             <thead>
@@ -150,7 +150,7 @@ const example = computed(() => {
                 <th class="@max-sm:w-[6.5rem] @sm:w-52">Severity</th>
                 <th>Days to fix</th>
                 <th class="w-11 text-right @[19rem]:w-16 @sm:w-20">
-                  <span class="@max-[19rem]:sr-only">Deadline</span>
+                  <span class="@max-[19rem]:sr-only">Due date</span>
                   <span aria-hidden="true" class="@[19rem]:hidden">On</span>
                 </th>
               </tr>
@@ -160,11 +160,11 @@ const example = computed(() => {
                 <td><SeverityBadge :severity="s" /></td>
                 <td class="py-1.5">
                   <NumberField v-if="!form.off[s]" v-model="form.days[s]" class="w-full max-w-36 @max-[19rem]:[&_.sk-input>span]:hidden" :min="1" :max="3650" unit="days" :aria-label="`Days to fix ${SEVERITY_META[s].label.toLowerCase()} findings`" />
-                  <span v-else class="text-sm text-muted">No deadline</span>
+                  <span v-else class="text-sm text-muted">No due date</span>
                   <p v-if="slaErrors[s]" class="text-xs text-danger">{{ slaErrors[s] }}</p>
                 </td>
                 <td class="text-right">
-                  <Switch :model-value="!form.off[s]" :aria-label="`Deadline for ${SEVERITY_META[s].label.toLowerCase()} findings`" class="inline-flex min-h-11" @update:model-value="(v: boolean) => (form.off[s] = !v)" />
+                  <Switch :model-value="!form.off[s]" :aria-label="`Due date for ${SEVERITY_META[s].label.toLowerCase()} findings`" class="inline-flex min-h-11" @update:model-value="(v: boolean) => (form.off[s] = !v)" />
                 </td>
               </tr>
             </tbody>
@@ -172,26 +172,26 @@ const example = computed(() => {
         </div>
         <p v-if="orderWarning" class="flex items-start gap-1.5 text-xs text-warning"><Icon name="triangle-alert" :size="13" class="mt-px shrink-0" />{{ orderWarning }}</p>
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <p class="text-xs text-muted">{{ example ?? "High findings have no deadline." }}</p>
-          <Button size="xs" variant="ghost" :disabled="isDefault" @click="resetSla">Use the defaults ({{ SEVERITIES.map((s) => data!.defaultSlaDays[s] ?? "none").join(", ") }})</Button>
+          <p class="text-xs text-muted">{{ example ?? "High findings have no due date." }}</p>
+          <Button size="xs" variant="ghost" :disabled="isDefault" @click="resetSla">Reset to defaults ({{ SEVERITIES.map((s) => data!.defaultSlaDays[s] ?? "none").join(", ") }})</Button>
         </div>
       </SettingsSection>
 
-      <SettingsSection title="TODOs" description="Words in findings and reports that mean something is still to be written. They are highlighted and counted, and there is a warning before QA and before a report is delivered.">
-        <TextField v-model="form.todoWords" label="Words that count" :placeholder="DEFAULT_TODO_WORDS" :maxlength="200" :help="todoWords(form.todoWords).length ? 'With commas between them, in the capitals you write them in. Code is left alone.' : 'Without any words, nothing is highlighted.'" />
+      <SettingsSection title="TODOs" description="Words that mark unfinished text in findings and reports. They are highlighted and counted, and you are warned before QA and before a report is delivered.">
+        <TextField v-model="form.todoWords" label="Words" :placeholder="DEFAULT_TODO_WORDS" :maxlength="200" :help="todoWords(form.todoWords).length ? 'Separate them with commas. Upper and lower case matter, and code is ignored.' : 'Nothing is highlighted without any words.'" />
       </SettingsSection>
 
-      <SettingsSection title="Risk acceptance" description="A system owner can accept the risk of a finding instead of fixing it, with a reason and an end date. When it ends, the finding opens again and its owner is asked to decide anew.">
-        <NumberField v-model="form.riskAcceptanceMaxDays" class="sm:w-1/2" label="Longest acceptance" :min="1" :max="1825" unit="days" help="Owners choose an end date up to this many days ahead." />
+      <SettingsSection title="Risk acceptance" description="A system owner can accept the risk of a finding instead of fixing it, with a reason and an expiry date. When it expires, the finding reopens and the owner has to decide again.">
+        <NumberField v-model="form.riskAcceptanceMaxDays" class="sm:w-1/2" label="Maximum duration" :min="1" :max="1825" unit="days" help="Owners choose an expiry date up to this many days ahead." />
         <p v-if="riskError" class="-mt-2 text-xs text-danger">{{ riskError }}</p>
       </SettingsSection>
 
-      <SettingsSection title="PDF passwords" description="A PDF is easily sent on, or sent to the wrong address. With a password nobody can open it without knowing that too. Each engagement has its own, which the team and those who can open the delivered report can look up.">
+      <SettingsSection title="PDF passwords" description="Protects report PDFs that are forwarded or sent to the wrong person. Each engagement has its own password. The team, and everyone who can open the delivered report, can look it up.">
         <Segmented
           v-model="form.pdfPasswords"
           :options="[
             { label: 'Never', value: 'never' },
-            { label: 'Each engagement decides', value: 'choose' },
+            { label: 'Per engagement', value: 'choose' },
             { label: 'Always', value: 'always' },
           ]"
           aria-label="Whether PDFs have a password"
@@ -200,27 +200,27 @@ const example = computed(() => {
         <p class="text-xs text-muted">{{ PDF_MODES[form.pdfPasswords] }}</p>
         <Notice v-if="form.pdfPasswords !== 'never'">
           Word files have no password. {{ data!.wordRoles.length ? `These roles can download reports as Word: ${list(data!.wordRoles)}.` : "No role can download reports as Word." }}
-          <NuxtLink v-if="can('users.manage')" to="/settings/roles" class="font-medium underline underline-offset-2">Change that under Roles</NuxtLink>
+          <NuxtLink v-if="can('users.manage')" to="/settings/roles" class="font-medium underline underline-offset-2">Change this under Roles</NuxtLink>
         </Notice>
       </SettingsSection>
 
-      <SettingsSection title="Reports by link" description="Off unless you turn it on. Whoever delivers a report can then make a link to it for somebody without an account. It asks for a password, gives them that one PDF, and ends on a date.">
-        <Switch v-model="form.reportLinks" label="Delivered reports can be shared by link" />
+      <SettingsSection title="Report links" description="Lets the people who deliver a report share it with somebody who has no account. The link has a password and an expiry date, and gives access to that one PDF only.">
+        <Switch v-model="form.reportLinks" label="Allow sharing delivered reports by link" />
         <template v-if="form.reportLinks">
-          <NumberField v-model="form.reportLinkDays" class="sm:w-1/2" label="Longest time a link works" :min="1" :max="REPORT_LINK_DAYS_MAX" unit="days" :help="`${Math.min(REPORT_LINK_DAYS, form.reportLinkDays || REPORT_LINK_DAYS)} days are suggested. Links that exist end sooner too when you make this shorter.`" />
+          <NumberField v-model="form.reportLinkDays" class="sm:w-1/2" label="Maximum link duration" :min="1" :max="REPORT_LINK_DAYS_MAX" unit="days" :help="`${Math.min(REPORT_LINK_DAYS, form.reportLinkDays || REPORT_LINK_DAYS)} days is the default. If you lower the maximum, existing links expire sooner too.`" />
           <p v-if="linkError" class="-mt-2 text-xs text-danger">{{ linkError }}</p>
         </template>
-        <p v-else-if="data!.reportLinks" class="text-xs text-muted">Links that exist stop working at once. Those that haven't ended by then work again when you turn this back on.</p>
+        <p v-else-if="data!.reportLinks" class="text-xs text-muted">Existing links stop working at once. If you turn this back on, links that haven't expired work again.</p>
       </SettingsSection>
 
-      <SettingsSection title="Customer letter" description="Off unless you turn it on. Whoever delivers a report can then make a letter to go with it: what was tested, when, and how many findings are fixed. It has none of the details, so the customer can show it to others who ask for a pentest.">
-        <Switch v-model="form.customerLetter" label="Reports can have a customer letter" />
-        <p class="text-xs text-muted">It is under the three dots on the Report tab, once the report is delivered.</p>
+      <SettingsSection title="Customer letter" description="A letter the customer can show to others as proof of the pentest. It says what was tested, when, and how many findings are fixed, without any details about them.">
+        <Switch v-model="form.customerLetter" label="Allow customer letters" />
+        <p class="text-xs text-muted">You find it in the ⋯ menu on the Report tab once the report is delivered.</p>
       </SettingsSection>
 
-      <SettingsSection title="Time away" description="Off unless you turn it on. Everybody who tests can then add their holidays, conferences and training, from the menu under their name, or a plugin brings it from your HR system. Whoever plans tests sees it in the calendar.">
-        <Switch v-model="form.timeAway" label="People can add when they are away" />
-        <p class="text-xs text-muted">It is deleted {{ AWAY_KEPT_DAYS }} days after it ends. There is no place for a reason, and it isn't for sick leave: in many countries that is health information with rules of its own.</p>
+      <SettingsSection title="Time away" description="Testers add their holidays, conferences and training from the menu under their name, or a plugin syncs them from your HR system. The people who plan tests see them in the calendar.">
+        <Switch v-model="form.timeAway" label="Let testers add time away" />
+        <p class="text-xs text-muted">Deleted {{ AWAY_KEPT_DAYS }} days after it ends. Don't use it for sick leave: in many countries that is health information with its own legal rules.</p>
       </SettingsSection>
 
       <SaveBar :dirty="dirty" :disabled="!valid" :saving="saving" />

@@ -12,7 +12,7 @@ export default defineEventHandler(async (event) => {
   const a = await requireEngagement(event, id);
   const { format, version, ...b } = await readValid(event, body);
   if (!version && a.view !== "full") notFound("That engagement");
-  if (format === "docx" && !can(a.user, "reports.word")) deny("Your role gets reports as PDF.");
+  if (format === "docx" && !can(a.user, "reports.word")) deny("Your role can only download reports as PDF.");
   /** They hear that they need one to open it. */
   const hasPassword = async () => pdfIsProtected((await orgSettings()).pdfPasswords, a.engagement.pdfProtected);
   const action = format === "pdf" ? "exported_pdf" : "exported_word";

@@ -35,17 +35,17 @@ test("an administrator sets up the mail server, tests it and turns email on", as
 
   await page.getByLabel("Server", { exact: true }).fill("127.0.0.1");
   await page.getByText("None", { exact: true }).click();
-  await expect(page.getByText("Anybody on the way to the mail server can read the emails")).toBeVisible();
+  await expect(page.getByText("Without encryption, anyone on the network path can read and change the emails")).toBeVisible();
   await expect(page.getByLabel("Port")).toHaveValue("25");
   await page.getByLabel("Port").fill(String(server.port));
-  await page.getByLabel("Emails come from").fill("pentest@nordlys.example");
-  await expect(page.getByRole("button", { name: "Send a test to me" })).toBeDisabled();
+  await page.getByLabel("From address").fill("pentest@nordlys.example");
+  await expect(page.getByRole("button", { name: "Send me a test email" })).toBeDisabled();
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByText("Ready. Send yourself a test first.")).toBeVisible();
   await expectNoHorizontalOverflow(page);
 
-  await page.getByRole("button", { name: "Send a test to me" }).click();
-  await expect(page.getByText("The mail server took it")).toBeVisible();
+  await page.getByRole("button", { name: "Send me a test email" }).click();
+  await expect(page.getByText("Test email sent")).toBeVisible();
   expect(server.received).toHaveLength(1);
   expect(server.received[0]).toMatchObject({ from: "pentest@nordlys.example", to: [seedAdmin().email.toLowerCase()] });
   expect(textOf(server.received[0]!.data)).toContain("/settings/notifications");
@@ -61,8 +61,8 @@ test("a failed test says why without repeating the server", async ({ page }) => 
   server = await mailServer({ answer: (c) => (c.startsWith("RCPT") ? "550 relay-7.internal doesn't know them" : undefined) });
   await admin.patch("/api/settings/email", { data: { host: "127.0.0.1", port: server.port, security: "none", from: "pentest@nordlys.example" } });
   await page.goto("/settings/email");
-  await page.getByRole("button", { name: "Send a test to me" }).click();
-  await expect(page.getByText("The mail server refuses this person's address (550).")).toBeVisible();
+  await page.getByRole("button", { name: "Send me a test email" }).click();
+  await expect(page.getByText("The mail server refused the recipient's address (550).")).toBeVisible();
   await expect(page.getByText("relay-7")).toHaveCount(0);
 });
 
@@ -92,7 +92,7 @@ test("a password stays with the server it was given for, and never comes back", 
   await page.goto("/settings/email");
   await expect(page.getByLabel("Password")).toHaveAttribute("placeholder", "Stored. Type to replace.");
   await page.getByLabel("Server", { exact: true }).fill("mail.other.invalid");
-  await expect(page.getByText("Fill it in again.")).toBeVisible();
+  await expect(page.getByText("Enter the password again.")).toBeVisible();
 });
 
 test("only administrators reach the settings, and nothing odd can be saved", async ({ playwright, baseURL }) => {
@@ -117,14 +117,14 @@ test("everybody chooses what they hear about, among what their role can get", as
   try {
     await page.goto("/settings/notifications");
     await page.locator("html[data-hydrated]").waitFor({ state: "attached" });
-    await expect(page.getByText("What you choose counts once an administrator does.")).toBeVisible();
+    await expect(page.getByText("Your choices take effect when an administrator turns it on.")).toBeVisible();
     await expect(page.getByRole("checkbox", { name: "New findings to fix" })).toBeChecked();
     await expect(page.getByRole("checkbox", { name: "Findings to review" })).toHaveCount(0);
     const saved = page.waitForResponse((r) => r.url().endsWith("/api/account/notifications") && r.request().method() === "PATCH");
-    await page.getByText("Deadlines", { exact: true }).click();
+    await page.getByText("Due dates", { exact: true }).click();
     expect((await saved).ok()).toBe(true);
     await page.reload();
-    await expect(page.getByRole("checkbox", { name: "Deadlines" })).not.toBeChecked();
+    await expect(page.getByRole("checkbox", { name: "Due dates" })).not.toBeChecked();
     await expectNoHorizontalOverflow(page);
     expect((await owner.patch("/api/account/notifications", { data: { kind: "everything", on: false } })).status()).toBe(400);
   } finally {

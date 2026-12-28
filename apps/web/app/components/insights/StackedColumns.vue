@@ -151,7 +151,7 @@ const summary = computed(() => `${props.title}. ${props.data.map(describe).join(
         </tbody>
       </table>
       <p class="mt-2 text-xs text-muted @xl:hidden">{{ series.map((s) => s.name[0] + " = " + s.name).join(" · ") }}</p>
-      <p class="mt-2 text-xs text-muted">{{ plural(data.reduce((n, d) => n + d.values.reduce((a, b) => a + b, 0), 0), unit[0], unit[1]) }} in all.</p>
+      <p class="mt-2 text-xs text-muted">{{ plural(data.reduce((n, d) => n + d.values.reduce((a, b) => a + b, 0), 0), unit[0], unit[1]) }} in total.</p>
     </div>
   </figure>
 </template>

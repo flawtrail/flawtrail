@@ -11,7 +11,7 @@ const body = z.object({ templates: z.array(findingTemplateSchema).min(1).max(TEM
 export default defineEventHandler(async (event) => {
   const user = await requireLibraryWrite(event);
   await throttle(event, `import-templates:${user.id}`, { limit: 20, windowMs: 10 * 60_000, lockMs: 60_000 });
-  if (Number(getHeader(event, "content-length") ?? 0) > MAX_BYTES) throw createError({ statusCode: 413, statusMessage: "That is too much text at once. Import fewer templates at a time." });
+  if (Number(getHeader(event, "content-length") ?? 0) > MAX_BYTES) throw createError({ statusCode: 413, statusMessage: "The import is too large. Import fewer templates at a time." });
   const { templates } = await readValid(event, body);
   const { count } = await prisma.findingTemplate.createMany({ data: templates.map((t) => ({ ...templateData(t), createdById: user.id })) });
   await recordActivity(event, { actor: user, action: "imported_templates", entityType: "template", metadata: { created: count } });

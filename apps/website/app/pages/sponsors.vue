@@ -10,7 +10,7 @@ const many = lit > 12;
 
 const BUYS = [
   { title: "Fixing what you report", text: "A bug report takes minutes to write, and an evening to understand, fix and test on every system it runs on." },
-  { title: "Staying safe to run", text: "Every Monday the packages and the finished images are checked for new holes. When something is found, somebody has to be there and send out a new version." },
+  { title: "Staying safe to run", text: "Every Monday the packages and the finished images are checked for new vulnerabilities. When something is found, somebody has to be there and send out a new version." },
   { title: "The next part", text: "What people ask for, and what pentesters still have to do by hand. The changelog has what came last.", link: "What is new", to: "/changelog" },
 ];
 

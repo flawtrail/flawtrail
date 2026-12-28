@@ -124,7 +124,7 @@ export function connect(flawtrail: Flawtrail): Platform {
     resolve: async (id) => void (await request(at(id, "/state_changes"), { method: "POST", body: { data: { type: "state-change", attributes: { message: THANKS, state: "resolved" } } } })),
     notes: {
       comment: "It is an internal comment: only your team on HackerOne can read it.",
-      resolve: `The reporter gets the message “${THANKS}” and reputation. It can't be taken back from here.`,
+      resolve: `The reporter gets the message “${THANKS}” and reputation. You can't undo this from Flawtrail.`,
     },
   };
 }

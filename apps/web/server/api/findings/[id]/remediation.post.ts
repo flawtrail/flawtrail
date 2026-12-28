@@ -13,10 +13,10 @@ const body = z.object({
 
 export default defineEventHandler(async (event) => {
   const a = await requireFinding(event, param(event));
-  if (!a.canRemediate) deny("Only the system's owners can change this.");
+  if (!a.canRemediate) deny("Only owners and assignees can change this.");
   const { fixers, ...b } = await readValid(event, body);
   const { customerId } = a.engagement.engagement;
-  const add = fixers ? await requireParties(a.user, fixers.add, customerId, customerId ? "Choose active people and groups of this customer, or of yours who work for it." : "Choose active people and groups of your own organisation.") : [];
+  const add = fixers ? await requireParties(a.user, fixers.add, customerId, customerId ? "Choose active people or groups at this customer, or in your organisation with access to it." : "Choose active people or groups in your organisation.") : [];
   const audits = await changeRemediation(a.finding, { ...b, fixers: fixers && { add, remove: fixers.remove } }, a.user.id);
   for (const audit of audits) await recordActivity(event, { actor: a.user, ...audit });
   return { ok: true };

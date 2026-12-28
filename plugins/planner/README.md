@@ -53,7 +53,7 @@ These cover all your open engagements, also the ones outside the time you are lo
 Two engagements with the same person as **lead or tester**, on at least one day in common. The last day of a test counts as a working day. When one test ends on Friday and the next starts on Monday, that is fine.
 
 - **Leads count, because they test.** In Flawtrail, leads and testers are the roles that write findings, and many tests have only a lead.
-- **QA reviewers and observers don't count.** A reviewer's work comes after the testing, and an observer reads along. Their bars have a dashed outline and never give a warning.
+- **QA reviewers and observers don't count.** A reviewer's work comes after the testing, and an observer only reads. Their bars have a dashed outline and never give a warning.
 - **Agents have no row.** An AI agent can test several things at once. It is named with the rest of the team.
 - **Reporting counts.** The days were planned for that test, until they are over.
 - **Delivered and closed don't count.** The testing is done.

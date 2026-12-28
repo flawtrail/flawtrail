@@ -22,7 +22,7 @@ const kept = (g: GroupItem) => (g.source ? (data.value.services.find((s) => s.id
 </script>
 
 <template>
-  <AppPage title="Groups" description="People who work together, like a team of developers. Put a group on a system or ask it to fix a finding, and everybody in it sees it and can work on it. Their role still decides what they may do.">
+  <AppPage title="Groups" description="Teams, such as a group of developers. Make a group an owner of a system or assign a finding to it, and everyone in the group gets access. What they can do there depends on their role.">
     <template #actions>
       <Button variant="primary" icon="plus" @click="edit(null)">New group</Button>
     </template>
@@ -32,9 +32,9 @@ const kept = (g: GroupItem) => (g.source ? (data.value.services.find((s) => s.id
       <thead>
         <tr>
           <th>Group</th>
-          <th class="w-20 text-right @[34rem]/page:w-52 @[34rem]/page:text-left @[52rem]/page:w-80">People</th>
+          <th class="w-20 text-right @[34rem]/page:w-52 @[34rem]/page:text-left @[52rem]/page:w-80">Members</th>
           <th class="hidden w-28 text-right @[44rem]/page:table-cell">Systems</th>
-          <th class="hidden w-24 text-right @[44rem]/page:table-cell">To fix</th>
+          <th class="hidden w-24 text-right @[44rem]/page:table-cell">Findings</th>
         </tr>
       </thead>
       <tbody>
@@ -50,15 +50,15 @@ const kept = (g: GroupItem) => (g.source ? (data.value.services.find((s) => s.id
           </td>
           <td class="text-right @[34rem]/page:text-left">
             <span class="tabular-nums text-ink-2 @[34rem]/page:hidden">{{ active(g).length }}</span>
-            <span class="hidden truncate text-ink-2 @[34rem]/page:block" :title="active(g).map((m) => m.name).join(', ')">{{ active(g).map((m) => m.name).join(", ") || "Nobody yet" }}</span>
-            <span v-if="g.source" class="hidden truncate text-xs text-muted @[34rem]/page:block">From {{ kept(g) }}</span>
+            <span class="hidden truncate text-ink-2 @[34rem]/page:block" :title="active(g).map((m) => m.name).join(', ')">{{ active(g).map((m) => m.name).join(", ") || "No members yet" }}</span>
+            <span v-if="g.source" class="hidden truncate text-xs text-muted @[34rem]/page:block">Synced from {{ kept(g) }}</span>
           </td>
           <td class="hidden text-right tabular-nums text-ink-2 @[44rem]/page:table-cell">{{ g.systems.length || "" }}<span v-if="!g.systems.length" class="text-faint">—</span></td>
           <td class="hidden text-right tabular-nums text-ink-2 @[44rem]/page:table-cell">{{ g.fixes || "" }}<span v-if="!g.fixes" class="text-faint">—</span></td>
         </tr>
       </tbody>
     </table>
-    <EmptyState v-else icon="users-round" :title="query ? 'No group matches' : 'No groups yet'" :description="query ? 'Try the name of the group, or of somebody in it.' : 'Add the teams who fix things. You choose the people, or Microsoft Entra ID or another sign-in service says who is in one.'" compact>
+    <EmptyState v-else icon="users-round" :title="query ? 'No group matches' : 'No groups yet'" :description="query ? 'Search by group name or member.' : 'Add the teams that fix findings. Choose the members yourself, or sync them from Microsoft Entra ID or another identity provider.'" compact>
       <Button v-if="!query" variant="primary" icon="plus" @click="edit(null)">New group</Button>
     </EmptyState>
 

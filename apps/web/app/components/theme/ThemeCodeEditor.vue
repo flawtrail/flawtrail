@@ -130,7 +130,7 @@ function remove() {
   delete code.value.templates[name];
   file.value = files.value[0]!;
   toast.success(`Removed ${fileLabel(name)}`, {
-    description: isEntry(name) ? "The built-in one is used instead." : undefined,
+    description: isEntry(name) ? "The built-in template is used instead." : undefined,
     action: { label: "Undo", onClick: () => ((code.value.templates[name] = source), (file.value = name)) },
   });
 }

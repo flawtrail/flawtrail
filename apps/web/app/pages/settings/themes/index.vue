@@ -85,7 +85,7 @@ async function importTheme(e: Event) {
   }
   const t = await api<ThemeRow>("/api/themes/import", { method: "POST", body: json as Record<string, unknown> });
   if (t.version) toast.success(`Imported ${t.name}`);
-  else toast.warning(`Imported ${t.name} as a draft`, { description: "Its code has mistakes here. Open it to fix them, then publish." });
+  else toast.warning(`Imported ${t.name} as a draft`, { description: "The code has errors. Open the theme to fix them, then publish." });
   await refresh();
 }
 
@@ -107,7 +107,7 @@ function menu(t: ThemeRow) {
 </script>
 
 <template>
-  <AppPage title="Report themes" description="How reports look on paper and in PDF: branding, severity colours, typography, page layout and covers. Each engagement uses one theme; a delivered report keeps the theme version it was delivered with.">
+  <AppPage title="Report themes" description="How reports look: branding, colours, typography, layout and cover. Each engagement uses one theme. Delivered reports keep the version they were delivered with.">
     <template #actions>
       <Button variant="secondary" icon="upload" @click="fileInput?.click()">Import</Button>
       <input ref="fileInput" type="file" accept=".json,application/json" class="hidden" @change="importTheme" />
@@ -124,7 +124,7 @@ function menu(t: ThemeRow) {
 
     <div v-if="updatable.length > 1" role="status" class="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg bg-accent-soft px-4 py-3 text-sm text-ink-2">
       <Icon name="circle-arrow-up" :size="16" class="text-accent" />
-      <p class="min-w-0 flex-1">{{ plural(updatable.length, "theme") }} have a new version. Reports stay as they are until you publish it.</p>
+      <p class="min-w-0 flex-1">{{ plural(updatable.length, "theme") }} have updates. Reports don't change until you publish them.</p>
       <Button size="sm" variant="secondary" @click="updatingAll = true">See what's new</Button>
     </div>
 
@@ -141,7 +141,7 @@ function menu(t: ThemeRow) {
               <Badge v-if="t.withdrawn" tone="danger" :title="t.withdrawn">Withdrawn</Badge>
             </p>
             <p class="line-clamp-2 text-xs text-muted [overflow-wrap:anywhere]">
-              {{ t.description || (t.usesCode ? "Laid out by its own templates" : COVER_LAYOUT_META[t.coverLayout]?.label + " cover") }}
+              {{ t.description || (t.usesCode ? "Custom templates" : COVER_LAYOUT_META[t.coverLayout]?.label + " cover") }}
             </p>
           </div>
         </NuxtLink>
@@ -150,13 +150,13 @@ function menu(t: ThemeRow) {
           <p v-if="t.origin" class="max-w-48 truncate">From {{ t.origin.publisher }}</p>
           <p>{{ t.engagements ? `Used by ${plural(t.engagements, "engagement")}` : "Not used yet" }}</p>
         </div>
-        <Button v-if="t.update && !t.archived" size="sm" variant="secondary" :aria-label="`Get version ${t.update.version} of ${t.name}`" @click="updating = t">Get {{ t.update.version }}</Button>
+        <Button v-if="t.update && !t.archived" size="sm" variant="secondary" :aria-label="`Update ${t.name} to version ${t.update.version}`" @click="updating = t">Update to {{ t.update.version }}</Button>
         <Menu :items="menu(t)" placement="bottom-end">
           <Button variant="ghost" size="sm" square icon="ellipsis" aria-label="Theme actions" />
         </Menu>
       </li>
     </ul>
-    <EmptyState v-else-if="!pending" icon="palette" :title="showArchived ? 'No archived themes' : 'No themes yet'" :description="showArchived ? 'Archived themes show up here.' : 'Create a theme to brand your reports.'">
+    <EmptyState v-else-if="!pending" icon="palette" :title="showArchived ? 'No archived themes' : 'No themes yet'" :description="showArchived ? 'Archived themes are listed here.' : 'Create a theme to brand your reports.'">
       <Button v-if="!showArchived" variant="primary" icon="plus" @click="creating = true">New theme</Button>
     </EmptyState>
     </template>

@@ -39,7 +39,7 @@ const keptAway = computed(() => {
   const codes = (ask.value?.keptAway ?? []).map((e) => e.code);
   if (!codes.length) return "";
   const some = codes.length > 5 ? `${codes.slice(0, 4).join(", ")} and ${codes.length - 4} others` : new Intl.ListFormat("en-GB").format(codes);
-  return `${some} ${codes.length === 1 ? "is" : "are"} kept away from AI, by the lead or by classification.`;
+  return `AI is turned off for ${some}, by the lead or by classification.`;
 });
 
 const makesNew = computed(() => reach.value === "all" && scope.value === "write" && can("engagements.manage"));
@@ -98,7 +98,7 @@ async function signInAgain() {
 <template>
   <SignInFrame v-if="ask && app" :title="`Connect ${app.name}?`">
     <p class="mt-3 text-sm text-ink-2 [overflow-wrap:anywhere]">
-      An app that calls itself <strong class="font-semibold text-ink">{{ app.name }}</strong> wants to work in {{ orgName }}. Nobody has checked that name.
+      An app that calls itself <strong class="font-semibold text-ink">{{ app.name }}</strong> wants to work in {{ orgName }}. Flawtrail can't check that name.
     </p>
     <dl class="mt-5 divide-y divide-line rounded-xl border border-line px-3.5 text-sm">
       <div class="flex items-baseline justify-between gap-4 py-2.5">
@@ -148,14 +148,14 @@ async function signInAgain() {
           <p v-if="!shown.length" class="px-3.5 py-3 text-sm text-muted">No engagement matches.</p>
         </div>
         <p v-if="(keptAway && !direct) || (reach === 'some' && engagements.length)" class="mt-1.5 text-xs text-muted">{{ direct ? "" : keptAway }} {{ reach === "some" ? "To add more later, connect the app again." : "" }}</p>
-        <Notice v-if="keptAway && direct" tone="warning" class="mt-2.5">{{ keptAway }} An app that writes in your name can open {{ ask.keptAway.length === 1 ? "it" : "them" }} too. Allow that only if no AI reads along.</Notice>
+        <Notice v-if="keptAway && direct" tone="warning" class="mt-2.5">{{ keptAway }} An app that writes in your name can open {{ ask.keptAway.length === 1 ? "it" : "them" }} too. Only allow that if the app doesn't send data to an AI.</Notice>
       </div>
       <div>
         <Field label="Permissions">
-          <Segmented v-if="!ask.readOnly" v-model="scope" full :options="[{ label: 'Read and submit', value: 'write' }, { label: 'Read only', value: 'read' }]" />
+          <Segmented v-if="!ask.readOnly" v-model="scope" full :options="[{ label: 'Read and submit', value: 'write' }, { label: 'Read-only', value: 'read' }]" />
         </Field>
         <ul class="mt-2.5 flex flex-col gap-1.5 text-sm text-ink-2">
-          <li class="flex gap-2"><Icon name="eye" :size="15" class="mt-0.5 shrink-0 text-muted" />It can read scope, team and findings, drafts included. Whoever runs the app gets to see them.</li>
+          <li class="flex gap-2"><Icon name="eye" :size="15" class="mt-0.5 shrink-0 text-muted" />It can read scope, team and findings, drafts included. Whoever runs the app can see them too.</li>
           <li v-if="makesNew" class="flex gap-2"><Icon name="folder-plus" :size="15" class="mt-0.5 shrink-0 text-muted" />It can create engagements. You become the lead.</li>
           <li v-if="direct" class="flex gap-2"><Icon name="user-round" :size="15" class="mt-0.5 shrink-0 text-muted" />What it submits has your name on it. The audit log also shows that it came through this app.</li>
           <li v-else-if="scope === 'write'" class="flex gap-2"><Icon name="inbox" :size="15" class="mt-0.5 shrink-0 text-muted" />What it submits waits in triage until a person accepts it. It works as an agent, not as you.</li>

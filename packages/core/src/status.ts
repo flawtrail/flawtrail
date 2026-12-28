@@ -2,14 +2,14 @@
 // checks the first group and the worker the second, once a minute.
 
 export const SERVICES = {
-  database: { label: "Database", description: "PostgreSQL answers.", by: "web" },
-  storage: { label: "File storage", description: "Screenshots, logos and PDFs can be saved.", by: "web" },
-  spelling: { label: "Spelling and grammar", description: "The LanguageTool server answers.", by: "web" },
-  plugins: { label: "Plugin host", description: "Runs the code of plugins, closed off from everything else.", by: "web" },
-  worker: { label: "Worker", description: "Renders PDFs, sends webhooks and email, starts plugins, makes backups and ends expired risk acceptances.", by: "worker" },
-  browser: { label: "PDF browser", description: "The Chrome that lays out PDFs is available.", by: "worker" },
+  database: { label: "Database", description: "PostgreSQL responds.", by: "web" },
+  storage: { label: "File storage", description: "Stores screenshots, logos and PDFs.", by: "web" },
+  spelling: { label: "Spelling and grammar", description: "The LanguageTool server responds.", by: "web" },
+  plugins: { label: "Plugin host", description: "Runs plugin code in a sandbox.", by: "web" },
+  worker: { label: "Worker", description: "Creates PDFs, sends webhooks and email, runs plugins on schedule, makes backups and expires risk acceptances.", by: "worker" },
+  browser: { label: "PDF browser", description: "The Chrome browser that creates PDFs is available.", by: "worker" },
   backup: { label: "Backups", description: "Every night, an encrypted copy of everything.", by: "worker" },
-  email: { label: "Email", description: "The mail server takes what is sent. Shown while email is on.", by: "worker" },
+  email: { label: "Email", description: "The mail server accepts email. Shown while email is on.", by: "worker" },
 } as const;
 
 export type ServiceKey = keyof typeof SERVICES;

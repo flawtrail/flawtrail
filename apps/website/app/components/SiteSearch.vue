@@ -37,7 +37,7 @@ const PAGES: CommandItem[] = [
   ["/features/activity-log", "The activity log", "scroll-text", "Who ran what, and an answer to “was that you?”"],
   ["/features/your-own-tools", "Your own tools", "square-terminal", "Your terminal, Burp Suite, a pipeline, Python and Go"],
   ["/features/reports", "Reports", "file-text", "PDF and Word, in your own theme"],
-  ["/features/report-security", "Keeping reports safe", "lock-keyhole", "Passwords, links that end, and old tests locked away"],
+  ["/features/report-security", "Keeping reports safe", "lock-keyhole", "Passwords, links that expire, and locked engagements"],
   ["/features/retests", "Fixes and retests", "repeat", "Deadlines, accepted risks and tested fixes"],
   ["/features/customers", "Testing for customers", "building-2", "Many in one place, with a wall between them"],
   ["/features/planning", "Planning and numbers", "calendar-days", "Who tests what, and whether it gets better"],

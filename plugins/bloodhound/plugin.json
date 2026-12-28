@@ -1,7 +1,7 @@
 {
   "id": "bloodhound",
   "name": "BloodHound",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "api": 1,
   "description": "Turns BloodHound data about Active Directory into findings in triage, and proposes attack paths.",
   "publisher": "Flawtrail",

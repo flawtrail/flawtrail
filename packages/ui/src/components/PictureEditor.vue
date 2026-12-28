@@ -59,8 +59,8 @@ const emit = defineEmits<{ close: [] }>();
 
 type Tool = MarkKind | "select";
 const TOOLS: { id: Tool; label: string; key: string; icon: Component; solid?: boolean; hint: string }[] = [
-  { id: "blackout", label: "Black out", key: "B", icon: RectangleHorizontal, solid: true, hint: "Drag over what nobody should see. In the saved picture it is gone, not covered." },
-  { id: "blur", label: "Blur", key: "L", icon: Droplets, hint: "For passwords use black out. A blur still shows the rough colour of what is under it." },
+  { id: "blackout", label: "Black out", key: "B", icon: RectangleHorizontal, solid: true, hint: "Drag over what nobody should see. It is removed from the saved picture, not just covered." },
+  { id: "blur", label: "Blur", key: "L", icon: Droplets, hint: "Use Black out for passwords. A blur still shows roughly which colours were there." },
   { id: "box", label: "Box", key: "R", icon: Square, hint: "Drag around what matters." },
   { id: "arrow", label: "Arrow", key: "A", icon: ArrowUpRight, hint: "Drag towards what it should point at." },
   { id: "crop", label: "Crop", key: "C", icon: Crop, hint: "Drag over the part to keep. The rest isn't in the saved picture." },
@@ -138,7 +138,7 @@ function travel(from: typeof past, to: typeof past, word: string) {
   said.value = `${word}. ${count(target.length)}.`;
 }
 const undo = () => travel(past, future, "Undone");
-const redo = () => travel(future, past, "Done again");
+const redo = () => travel(future, past, "Redone");
 const count = (n: number) => (n === 1 ? "1 mark" : `${n} marks`);
 
 function removeSelected() {
@@ -444,7 +444,7 @@ async function finish() {
     await props.save(marks.value.length ? await markedUp(picture.value!, marks.value, { name: props.name, maxBytes: props.maxBytes }) : null);
     open.value = false;
   } catch (e) {
-    error.value = e instanceof PictureError || (e instanceof Error && e.message) ? (e as Error).message : "Saving didn't work. Try again.";
+    error.value = e instanceof PictureError || (e instanceof Error && e.message) ? (e as Error).message : "Couldn't save. Try again.";
   } finally {
     busy.value = false;
   }
@@ -452,7 +452,7 @@ async function finish() {
 
 const advice = computed(() => {
   const list: { text: string; warning?: boolean }[] = [];
-  if (picture.value?.moved) list.push({ text: "This picture moves. With marks on it, only its first frame is kept.", warning: true });
+  if (picture.value?.moved) list.push({ text: "This picture is animated. If you edit it, only the first frame is kept.", warning: true });
   return [...list, ...(props.notes ?? [])];
 });
 
@@ -596,7 +596,7 @@ const holds = computed(() => {
               </div>
               <div role="group" aria-label="Zoom" class="sk-float absolute bottom-2.5 right-2.5 flex items-center gap-0.5 p-1">
                 <Button variant="ghost" size="xs" square class="pointer-coarse:hidden" :icon="ZoomOut" aria-label="Zoom out" @click="zoomTo(scale / 1.25)" />
-                <Tooltip content="All of it" shortcut="0"><Button variant="ghost" size="xs" class="pointer-coarse:h-9" :pressed="zoom === 'fit'" @click="zoom = 'fit'">Fit</Button></Tooltip>
+                <Tooltip content="Fit to window" shortcut="0"><Button variant="ghost" size="xs" class="pointer-coarse:h-9" :pressed="zoom === 'fit'" @click="zoom = 'fit'">Fit</Button></Tooltip>
                 <Tooltip content="Actual size" shortcut="1"><Button variant="ghost" size="xs" class="tabular-nums pointer-coarse:h-9" :pressed="scale === 1 && zoom !== 'fit'" aria-label="100%, actual size" @click="zoomTo(1)">100%</Button></Tooltip>
                 <Button variant="ghost" size="xs" square class="pointer-coarse:hidden" :icon="ZoomIn" aria-label="Zoom in" @click="zoomTo(scale * 1.25)" />
               </div>
@@ -624,11 +624,11 @@ const holds = computed(() => {
     </Teleport>
   </ArkDialog.Root>
 
-  <Dialog v-model:open="asking" size="sm" title="Throw away your marks?">
-    <p class="text-sm text-ink-2">The picture stays as it was.</p>
+  <Dialog v-model:open="asking" size="sm" title="Discard your changes?">
+    <p class="text-sm text-ink-2">The original picture isn't changed.</p>
     <template #footer>
       <Button variant="ghost" @click="asking = false">Keep editing</Button>
-      <Button variant="danger" @click="throwAway">Throw away</Button>
+      <Button variant="danger" @click="throwAway">Discard</Button>
     </template>
   </Dialog>
 </template>

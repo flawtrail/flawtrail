@@ -28,7 +28,7 @@ const shift = computed(() => cvssShift(f.value.severity, f.value.cvss?.score));
 const cweItems: PickerItem[] = CWE_COMMON.map((c) => ({ value: c.id, label: `CWE-${c.id}`, hint: c.name, mono: true }));
 function cweCustom(q: string): PickerItem | null {
   const n = q.replace(/^cwe-?/i, "").trim();
-  return /^\d{1,6}$/.test(n) ? { value: n, label: `CWE-${n}`, hint: "Use this number", mono: true } : null;
+  return /^\d{1,6}$/.test(n) ? { value: n, label: `CWE-${n}`, hint: "Use this CWE", mono: true } : null;
 }
 const owaspItems: PickerItem[] = OWASP_CATEGORIES.map((o) => ({ value: o.id, label: o.name, hint: o.id }));
 const systemItems = computed<PickerItem[]>(() => (ws.value?.systems ?? []).filter((s) => s.customerId === f.value.engagement.customerId).map((s) => ({ value: s.id, label: s.name, hint: s.key })));
@@ -142,22 +142,22 @@ const setField = (key: string, value: unknown) => emit("patch", { fields: { [key
     </dl>
 
     <div v-if="askedFields.length" class="border-t border-line py-3">
-      <p v-if="f.theme" class="pb-1 text-xs text-muted">Asked for by the report theme {{ f.theme }}</p>
+      <p v-if="f.theme" class="pb-1 text-xs text-muted">Required by the report theme {{ f.theme }}</p>
       <FindingFields :defs="askedFields" :values="f.fields" :editable="editable" @change="setField" />
     </div>
 
     <dl class="flex flex-col gap-0.5 border-t border-line py-3">
       <div v-if="f.access.view === 'full'" class="sk-fact">
-        <dt>Assignee</dt>
+        <dt>Tester</dt>
         <dd class="flex items-center">
-          <FindingSearchPicker v-if="editable" :items="teamItems" :value="f.assignee?.id" placeholder="Search the team" clear-label="Unassigned" @select="(v) => emit('patch', { assigneeId: v })">
+          <FindingSearchPicker v-if="editable" :items="teamItems" :value="f.assignee?.id" placeholder="Search the team" clear-label="No tester" @select="(v) => emit('patch', { assigneeId: v })">
             <button type="button" class="sk-fact-btn">
               <PersonName v-if="f.assignee" :person="f.assignee" :size="18" />
-              <span v-else class="text-sm text-muted">Assign someone</span>
+              <span v-else class="text-sm text-muted">Choose a tester</span>
             </button>
           </FindingSearchPicker>
           <PersonCard v-if="editable && f.assignee" :person="f.assignee" icon class="ml-auto" />
-          <p v-if="!editable" class="sk-fact-text text-sm"><PersonCard v-if="f.assignee" :person="f.assignee" :size="18" /><span v-else class="text-faint">Unassigned</span></p>
+          <p v-if="!editable" class="sk-fact-text text-sm"><PersonCard v-if="f.assignee" :person="f.assignee" :size="18" /><span v-else class="text-faint">None</span></p>
         </dd>
       </div>
       <div v-if="source" class="sk-fact">

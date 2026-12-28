@@ -18,13 +18,13 @@ export interface SaveState {
 /** One answer for every page with a live text. */
 export function saveState(p: CollabProvider): SaveState {
   const pending = p.pending.value;
-  if (p.status.value === "offline") return { key: "offline", icon: "cloud-off", text: "Offline", hint: `${p.error.value || "Not connected."}${pending ? " Your last changes aren't saved. Copy them before you close this page." : ""}`, bad: true };
-  if (!p.synced.value) return { key: "connecting", icon: "loader", text: "Connecting", hint: "Connecting to the live editing room." };
-  if (p.status.value !== "connected") return { key: "reconnecting", icon: "loader", text: "Reconnecting", hint: pending ? "Your last changes are only on this page. They are sent when the connection is back, so keep it open." : "The connection is gone. It is tried again by itself.", bad: pending };
-  if (!p.canEdit.value) return { key: "readonly", icon: "lock", text: "Read only", hint: pending ? "You can't change this any more, and your last changes aren't saved. Copy them before you close this page." : "You can't change this any more.", bad: pending };
-  if (p.failing.value) return { key: "failing", icon: "cloud-off", text: "Not saved", hint: "The server can't save right now. It goes on trying, so keep this page open.", bad: true };
-  if (pending) return { key: "saving", icon: "loader", text: "Saving", hint: "Your last changes are being saved." };
-  return { key: "saved", icon: "cloud-check", text: "Saved", hint: "Everything is saved. Others see your changes as you type." };
+  if (p.status.value === "offline") return { key: "offline", icon: "cloud-off", text: "Offline", hint: `${p.error.value || "Not connected."}${pending ? " Your latest changes aren't saved. Copy them before you close this page." : ""}`, bad: true };
+  if (!p.synced.value) return { key: "connecting", icon: "loader", text: "Connecting", hint: "Connecting to live editing." };
+  if (p.status.value !== "connected") return { key: "reconnecting", icon: "loader", text: "Reconnecting", hint: pending ? "Your latest changes aren't saved yet. Keep this page open, and they are saved when the connection is back." : "Connection lost. Reconnecting automatically.", bad: pending };
+  if (!p.canEdit.value) return { key: "readonly", icon: "lock", text: "Read-only", hint: pending ? "You can no longer edit this, and your latest changes aren't saved. Copy them before you close this page." : "You can no longer edit this.", bad: pending };
+  if (p.failing.value) return { key: "failing", icon: "cloud-off", text: "Not saved", hint: "The server can't save right now. Keep this page open while it retries.", bad: true };
+  if (pending) return { key: "saving", icon: "loader", text: "Saving", hint: "Saving your latest changes." };
+  return { key: "saved", icon: "cloud-check", text: "Saved", hint: "All changes are saved. Others see your changes as you type." };
 }
 
 export type CollabStatus = "connecting" | "connected" | "reconnecting" | "offline" | "closed";

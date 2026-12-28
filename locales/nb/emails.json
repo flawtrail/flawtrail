@@ -1,23 +1,23 @@
 {
   "waits": "Dette venter på deg:",
   "open": "Åpne {{app}}",
-  "choose": "Velg hva du vil få",
+  "choose": "Endre varsler",
   "quoted": "«{{name}}»",
-  "becauseOne": "Du får dette fordi {{kinds}} er slått på for kontoen din.",
-  "becauseMany": "Du får dette fordi {{kinds}} er slått på for kontoen din.",
+  "becauseOne": "Du får denne e-posten fordi {{kinds}} er slått på i varslene dine.",
+  "becauseMany": "Du får denne e-posten fordi {{kinds}} er slått på i varslene dine.",
   "andMore": "{{first}}, og mer",
   "andSecond": "{{first}}, {{second}}",
   "more_one": "og {{count}} til",
   "more_other": "og {{count}} til",
-  "late_one": "{{count}} frist er gått ut",
-  "late_other": "{{count}} frister er gått ut",
+  "late_one": "{{count}} funn er over fristen",
+  "late_other": "{{count}} funn er over fristen",
   "fixBy": "Rettes innen {{date}}",
   "wasDue": "Fristen var {{date}}",
   "fixed": "Rettet",
   "notFixed": "Ikke rettet ennå",
   "cleanUp": {
     "willGo": "{{what}} blir slettet {{date}}",
-    "canLock": "Du kan låse det bort nå",
+    "canLock": "Du kan låse det nå for å beholde en kopi",
     "evidence": "bevis",
     "comments": "kommentarer, notater og utkast",
     "log": "aktivitetsloggen",
@@ -31,14 +31,14 @@
       "heading_other": "{{count}} nye funn å rette"
     },
     "assigned": {
-      "label": "Funn du har fått å rette",
-      "heading_one": "Du har fått {{count}} funn å rette",
-      "heading_other": "Du har fått {{count}} funn å rette"
+      "label": "Funn du har fått tildelt",
+      "heading_one": "Du har fått tildelt {{count}} funn",
+      "heading_other": "Du har fått tildelt {{count}} funn"
     },
     "deadline": {
       "label": "Frister",
-      "heading_one": "{{count}} frist innen en uke",
-      "heading_other": "{{count}} frister innen en uke"
+      "heading_one": "{{count}} funn med frist innen en uke",
+      "heading_other": "{{count}} funn med frist innen en uke"
     },
     "retest_result": {
       "label": "Resultater av retester",
@@ -66,24 +66,24 @@
       "heading_other": "Nye kommentarer på {{count}} funn"
     },
     "link_opened": {
-      "label": "Rapporter du har delt med lenke",
+      "label": "Rapportlenker som blir åpnet",
       "heading_one": "En rapport du har delt med lenke, ble lastet ned",
       "heading_other": "{{count}} rapporter du har delt med lenke, ble lastet ned"
     },
     "test_asked": {
-      "label": "Tester noen ber om",
-      "heading_one": "Noen ber om en test",
-      "heading_other": "{{count}} tester noen ber om"
+      "label": "Testforespørsler",
+      "heading_one": "{{count}} testforespørsel",
+      "heading_other": "{{count}} testforespørsler"
     },
     "test_answer": {
-      "label": "Tester du har bedt om",
-      "heading_one": "Nytt om en test du ba om",
-      "heading_other": "Nytt om {{count}} tester du ba om"
+      "label": "Nytt om testforespørslene dine",
+      "heading_one": "Nytt om en test du har bedt om",
+      "heading_other": "Nytt om {{count}} tester du har bedt om"
     },
     "test_due": {
-      "label": "På tide å teste igjen",
-      "heading_one": "{{count}} system bør snart testes igjen",
-      "heading_other": "{{count}} systemer bør snart testes igjen"
+      "label": "Systemer som bør testes igjen",
+      "heading_one": "{{count}} system bør testes igjen",
+      "heading_other": "{{count}} systemer bør testes igjen"
     },
     "inbox": {
       "label": "Nye rapporter i den felles innboksen",
@@ -91,18 +91,18 @@
       "heading_other": "{{count}} nye rapporter i den felles innboksen"
     },
     "backup": {
-      "label": "Sikkerhetskopier som feiler eller mangler filer",
-      "heading": "Noe er galt med den siste sikkerhetskopien"
+      "label": "Sikkerhetskopier som feiler eller er ufullstendige",
+      "heading": "Det er et problem med den siste sikkerhetskopien"
     },
     "clean_up": {
-      "label": "Data som skal slettes",
-      "heading_one": "{{count}} oppdrag er gammelt nok til å ryddes",
-      "heading_other": "{{count}} oppdrag er gamle nok til å ryddes"
+      "label": "Data som snart slettes",
+      "heading_one": "{{count}} oppdrag er gammelt nok til at data slettes",
+      "heading_other": "{{count}} oppdrag er gamle nok til at data slettes"
     }
   },
   "test": {
-    "subject": "E-posten virker",
-    "intro": "Dette er en test. E-posttjeneren tok imot den, og lenken nedenfor skal åpne denne installasjonen.",
-    "because": "Du får dette fordi du sendte en test fra innstillingene for e-post."
+    "subject": "Test-e-post",
+    "intro": "Dette er en test. E-post fra Flawtrail virker. Åpne lenken nedenfor for å sjekke at den fører til installasjonen deres.",
+    "because": "Du får denne e-posten fordi du sendte en test fra innstillingene for e-post."
   }
 }

@@ -49,7 +49,7 @@ export function filesProblem(files: DesignFile[]): string {
   const bad = files.find((f) => f.pages && !pagesFrom(f.range, f.pages));
   if (bad) return `Write the pages of ${bad.name} as 1-3, 8. It has ${bad.pages}.`;
   const n = pictureCount(files);
-  return n > DESIGN_PICTURES_MAX ? `That is ${n} pictures and pages. The assistant can look at ${DESIGN_PICTURES_MAX}.` : "";
+  return n > DESIGN_PICTURES_MAX ? `That is ${n} pictures and pages. The assistant can read ${DESIGN_PICTURES_MAX}.` : "";
 }
 
 /**

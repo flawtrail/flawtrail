@@ -140,7 +140,7 @@ test.describe("arranging it", () => {
 
     await keep(api, { main: [{ id: "worst" }], side: [] });
     await edit(page);
-    await page.getByRole("button", { name: "Standard view" }).click();
+    await page.getByRole("button", { name: "Reset to default" }).click();
     expect([await column(page, "main"), await column(page, "side")]).toEqual(ids(standard));
     // What came back is filled in too, though only to look at for now.
     await expect(widget(page, "queue").getByRole("heading", { name: "Waiting for you", includeHidden: true })).toBeAttached();
@@ -290,7 +290,7 @@ test.describe("widgets of plugins", () => {
         await expect(card.getByText("<b>raw</b>")).toBeVisible();
         await expect(card.getByText("4 of 10")).toBeVisible();
         await expect(card.getByRole("link", { name: "View all" })).toHaveAttribute("href", "/findings");
-        await expect(page.getByRole("region", { name: "Quiet" }).getByText("There is nothing here now.")).toBeVisible();
+        await expect(page.getByRole("region", { name: "Quiet" }).getByText("Nothing to show.")).toBeVisible();
         const broken = page.getByRole("region", { name: "Broken" });
         await expect(broken.getByText("The other system said no.")).toBeVisible();
         await expect(broken.getByRole("button", { name: "Try again" })).toBeVisible();
@@ -356,7 +356,7 @@ test.describe("in a demo", () => {
     const enter = async (visitor: Page) => {
       await visitor.goto(`${DEMO}/login`);
       await visitor.getByRole("button", { name: /^Security lead/ }).click();
-      await expect(visitor.getByRole("heading", { name: "Reported by agents" })).toBeVisible();
+      await expect(visitor.getByRole("heading", { name: "Findings from agents" })).toBeVisible();
     };
     await enter(page);
     expect((await column(page, "main")).slice(0, 2)).toEqual(["queue", "agents"]);

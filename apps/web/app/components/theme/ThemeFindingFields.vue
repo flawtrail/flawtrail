@@ -56,10 +56,10 @@ const about = (f: AskedField) => [FIELD_TYPE_LABEL[f.type], f.required && "requi
 </script>
 
 <template>
-  <ThemeGroup title="Asked for on every finding" help="Testers fill these in beside the severity and the other facts, in every engagement whose report has this theme. The report prints them with the finding.">
+  <ThemeGroup title="Finding fields" help="Extra fields testers fill in on each finding when the engagement uses this theme. They are included in the report.">
     <ul v-if="fields.length" class="divide-y divide-line rounded-sm border border-line">
       <li v-for="(f, i) in fields" :key="f.key" class="flex items-center gap-0.5 pr-1.5">
-        <button type="button" class="min-w-0 flex-1 rounded-sm px-3 py-2 text-left hover:bg-hover" :aria-label="`Change ${f.label}`" @click="edit(i)">
+        <button type="button" class="min-w-0 flex-1 rounded-sm px-3 py-2 text-left hover:bg-hover" :aria-label="`Edit ${f.label}`" @click="edit(i)">
           <span class="block text-sm font-medium text-ink [overflow-wrap:anywhere]">{{ f.label }}</span>
           <span class="block text-xs text-muted">{{ about(f) }}</span>
         </button>
@@ -67,7 +67,7 @@ const about = (f: AskedField) => [FIELD_TYPE_LABEL[f.type], f.required && "requi
         <Button size="xs" variant="ghost" square icon="arrow-down" :aria-label="`Move ${f.label} down`" :disabled="i === fields.length - 1" @click="move(i, 1)" />
       </li>
     </ul>
-    <p v-else class="text-sm text-muted">Nothing yet. A test of a building could ask for the floor, and a phishing test for the department.</p>
+    <p v-else class="text-sm text-muted">No fields yet. For example, a physical test could ask for the floor, and a phishing test for the department.</p>
     <Menu v-if="add.length && !full" :items="add" placement="bottom-start" width="w-60">
       <Button size="sm" variant="secondary" icon="plus" class="self-start">Add field</Button>
     </Menu>
@@ -76,17 +76,17 @@ const about = (f: AskedField) => [FIELD_TYPE_LABEL[f.type], f.required && "requi
     <div v-if="unprinted.length" class="flex gap-2 rounded-md bg-[var(--sk-attention-soft)] px-3 py-2 text-xs text-warning">
       <Icon name="triangle-alert" :size="14" class="mt-0.5 shrink-0" />
       <p class="min-w-0 [overflow-wrap:anywhere]">
-        This theme's finding.vue doesn't print {{ unprinted.map((f) => f.label).join(", ") }} yet. Put
-        <code class="font-mono">{{ `\{\{ finding.fields.${unprinted[0]!.key} \}\}` }}</code> where it belongs, or loop over <code class="font-mono">finding.asked</code> for all of them.
+        This theme's finding.vue doesn't show {{ unprinted.map((f) => f.label).join(", ") }} yet. Add
+        <code class="font-mono">{{ `\{\{ finding.fields.${unprinted[0]!.key} \}\}` }}</code> where you want it, or loop over <code class="font-mono">finding.asked</code> for all of them.
       </p>
     </div>
 
     <FieldFormDialog
       v-model:open="open"
-      :title="editing === null ? 'New field on findings' : 'Edit field'"
+      :title="editing === null ? 'New finding field' : 'Edit field'"
       :field="editing === null ? null : (fields[editing] ?? null)"
       :taken="taken"
-      key-help="A template reads it as finding.fields.key. It can't change later."
+      key-help="Used in templates as finding.fields.key. It can't be changed later."
       required-help="A finding can't go to QA until it's filled in."
       @save="save"
       @remove="remove"

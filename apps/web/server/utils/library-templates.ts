@@ -14,7 +14,7 @@ const narrative = z
     if (v === null || v === undefined) return;
     if (JSON.stringify(v).length > 1024 * 1024) ctx.addIssue({ code: "custom", message: "That text is too long." });
     const r = isValidDocument(v);
-    if (!r.ok) ctx.addIssue({ code: "custom", message: `Not valid rich text: ${r.error}`.slice(0, 200) });
+    if (!r.ok) ctx.addIssue({ code: "custom", message: `The text's format isn't valid: ${r.error}`.slice(0, 200) });
   });
 
 const OWASP_IDS = new Set(OWASP_CATEGORIES.map((c) => c.id));

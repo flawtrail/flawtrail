@@ -33,9 +33,9 @@ test("a new version is shown in Settings, to administrators only", async ({ page
   // Which versions they hear about is kept for everybody who manages the settings.
   const saved = page.waitForResponse((r) => r.url().endsWith("/api/settings") && r.request().method() === "PATCH");
   answer.channel = "beta";
-  await page.getByText("Betas too").click();
+  await page.getByText("Stable and beta").click();
   expect((await (await saved).json()).updateChannel).toBe("beta");
-  await expect(page.getByText("Also versions that are nearly finished.")).toBeVisible();
+  await expect(page.getByText("Betas are nearly finished, but can still have bugs.")).toBeVisible();
   const admin = await apiAs(playwright, baseURL!, "admin");
   expect((await admin.patch("/api/settings", { data: { updateChannel: "nightly" } })).status()).toBe(400);
   expect((await admin.patch("/api/settings", { data: { updateChannel: "stable" } })).ok()).toBe(true);

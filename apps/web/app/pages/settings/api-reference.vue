@@ -104,12 +104,12 @@ async function copy(text: string) {
         <section id="connect" class="scroll-mt-6">
           <h2 class="sk-card-title">Connect</h2>
           <p class="mt-1.5 max-w-prose text-sm text-ink-2">
-            Create an API key: your own under <NuxtLink to="/settings/account" class="text-accent hover:underline">Your account</NuxtLink>, or one for an agent under <NuxtLink to="/settings/agents" class="text-accent hover:underline">Agents and API keys</NuxtLink>. You choose its permissions and engagements there. Send it with every call:
+            Create an API key: your own under <NuxtLink to="/settings/account" class="text-accent hover:underline">Your account</NuxtLink>, or one for an agent under <NuxtLink to="/settings/agents" class="text-accent hover:underline">Agents and API keys</NuxtLink>. You choose its permissions and engagements there. Send the key with every request:
           </p>
           <CodeSample class="mt-3">Authorization: Bearer sk_…</CodeSample>
-          <p class="mt-3 max-w-prose text-sm text-ink-2">A key opens all engagements its owner can write in, or only the selected ones. What an agent submits waits in triage. What you submit with your own key becomes your drafts. Every key can read. What else a call needs is beside it.</p>
+          <p class="mt-3 max-w-prose text-sm text-ink-2">A key opens all engagements its owner can write in, or only selected ones. What an agent submits waits in triage. What you submit with your own key becomes your drafts. Every key can read. Any other permission a request needs is shown next to it.</p>
           <p class="mt-3 max-w-prose text-sm text-ink-2">
-            A tool that a person works in can let them sign in with the browser instead, so nobody has to copy a key. It uses OAuth with PKCE and asks for <code class="font-mono text-xs [overflow-wrap:anywhere]">resource={{ origin }}/api/v1</code>. The addresses are at
+            A tool that people work in themselves can let them sign in through the browser instead of using an API key. It uses OAuth with PKCE and asks for <code class="font-mono text-xs [overflow-wrap:anywhere]">resource={{ origin }}/api/v1</code>. The addresses are at
             <code class="font-mono text-xs [overflow-wrap:anywhere]">/.well-known/oauth-protected-resource/api/v1</code>. These are the scopes:
           </p>
           <dl class="mt-3 divide-y divide-line border-y border-line text-sm">
@@ -147,7 +147,7 @@ async function copy(text: string) {
               <CodeSample class="max-h-80">{{ curl(e) }}</CodeSample>
             </div>
             <div class="min-w-0">
-              <p class="mb-1 flex h-7 items-center text-xs text-muted">Answer, {{ e.status }}</p>
+              <p class="mb-1 flex h-7 items-center text-xs text-muted">Response, {{ e.status }}</p>
               <CodeSample class="max-h-80">{{ json(e.example) }}</CodeSample>
             </div>
           </div>
@@ -155,7 +155,7 @@ async function copy(text: string) {
 
         <section id="errors" class="scroll-mt-6">
           <h2 class="sk-card-title">Errors</h2>
-          <p class="mt-1.5 text-sm text-ink-2">A failed call answers with JSON whose <code class="font-mono text-xs">statusMessage</code> says what went wrong.</p>
+          <p class="mt-1.5 text-sm text-ink-2">A failed request returns JSON. <code class="font-mono text-xs">statusMessage</code> says what went wrong.</p>
           <dl class="mt-3 divide-y divide-line border-y border-line text-sm">
             <div v-for="x in data.errors" :key="x.status" class="flex gap-4 py-2">
               <dt class="w-10 shrink-0 font-mono text-xs leading-5 text-ink">{{ x.status }}</dt>
@@ -166,7 +166,7 @@ async function copy(text: string) {
 
         <section id="mcp" class="scroll-mt-6">
           <h2 class="sk-card-title">MCP server</h2>
-          <p class="mt-1.5 max-w-prose text-sm text-ink-2">AI agents that speak the Model Context Protocol can do the same through tools, over HTTP. They use the key of an agent, or sign in from the app. The key of a person doesn't work here.</p>
+          <p class="mt-1.5 max-w-prose text-sm text-ink-2">AI agents that support the Model Context Protocol get the same functions as tools, over HTTP. They use an agent's API key, or sign in from the app. A person's own API key doesn't work here.</p>
           <CodeSample class="mt-3">{{ origin }}/api/mcp</CodeSample>
           <dl class="mt-3 divide-y divide-line border-y border-line text-sm">
             <div v-for="t in data.tools" :key="t.name" class="grid gap-x-4 gap-y-0.5 py-2 sm:grid-cols-[minmax(0,200px)_minmax(0,1fr)]">

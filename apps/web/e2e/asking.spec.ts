@@ -30,11 +30,11 @@ test("somebody asks for a test, the team asks back and plans it, and they see th
     const own = await context.newPage();
     await own.goto("/systems");
     await hydrated(own);
-    await own.getByRole("button", { name: "Ask for a test" }).click();
-    await expect(own.getByRole("heading", { name: "Ask for a test", level: 1 })).toBeVisible();
+    await own.getByRole("button", { name: "Request a test" }).click();
+    await expect(own.getByRole("heading", { name: "Request a test", level: 1 })).toBeVisible();
     await own.getByRole("button", { name: "Add", exact: true }).click();
     await own.getByRole("dialog").getByRole("button", { name: /^Mobile app/ }).click();
-    await own.getByLabel("What is new or worries you?").fill(worry);
+    await own.getByLabel("What has changed, or what concerns you?").fill(worry);
     await expect(own.getByText("Saved as a draft.")).toBeVisible();
     request = new URL(own.url()).searchParams.get("request")!;
     expect(request).toBeTruthy();
@@ -44,15 +44,15 @@ test("somebody asks for a test, the team asks back and plans it, and they see th
     await hydrated(own);
     expect((await admin.get(`/api/test-requests/${request}`)).status()).toBe(404);
     await own.locator(`[data-ask="${request}"]`).click();
-    await expect(own.getByLabel("What is new or worries you?")).toHaveValue(worry);
+    await expect(own.getByLabel("What has changed, or what concerns you?")).toHaveValue(worry);
 
     // Everything that has to be there is asked for before it goes out.
     await own.getByRole("button", { name: "Send to the security team" }).click();
     await expect(own.getByRole("alert")).toBeVisible();
-    await own.getByRole("radiogroup", { name: "Kind of test" }).getByText("Mobile app").click();
-    await own.getByRole("radiogroup", { name: "Where" }).getByText("Test environment").click();
-    await chooseDay(own, "Needed by", day(80));
-    await own.getByRole("combobox", { name: "Does it hold personal data?" }).click();
+    await own.getByRole("radiogroup", { name: "Type of test" }).getByText("Mobile app").click();
+    await own.getByRole("radiogroup", { name: "Location" }).getByText("Test environment").click();
+    await chooseDay(own, "Report needed by", day(80));
+    await own.getByRole("combobox", { name: "Does it contain personal data?" }).click();
     await own.getByRole("option", { name: "No", exact: true }).click();
     await own.getByLabel("Cost centre").fill("4410");
     await expectNoHorizontalOverflow(own);
@@ -69,15 +69,15 @@ test("somebody asks for a test, the team asks back and plans it, and they see th
     await expect(detail.getByText(worry)).toBeVisible();
     await detail.getByRole("button", { name: "Ask a question" }).click();
     await detail.getByLabel("Your question").fill("Is there a test build we can install?");
-    await detail.getByRole("button", { name: "Send the question" }).click();
-    await expect(inList).toContainText("Waits for them");
+    await detail.getByRole("button", { name: "Send question" }).click();
+    await expect(inList).toContainText("Waiting for them");
 
     // ── The owner answers ──
     await own.reload();
     await hydrated(own);
-    await expect(own.getByText("Waits for you", { exact: true })).toBeVisible();
+    await expect(own.getByText("Waiting for you", { exact: true })).toBeVisible();
     await own.getByLabel("Your answer").fill("Yes, in the internal store.");
-    await own.getByRole("button", { name: "Send the answer" }).click();
+    await own.getByRole("button", { name: "Send answer" }).click();
     await expect(own.getByText("With the security team", { exact: true })).toBeVisible();
 
     // ── The team plans it ──
@@ -85,8 +85,8 @@ test("somebody asks for a test, the team asks back and plans it, and they see th
     await expect(inList).toContainText("Answered");
     await expect(detail.getByText("Yes, in the internal store.")).toBeVisible();
     await expectNoHorizontalOverflow(page);
-    await detail.getByLabel("Test window").click();
-    const calendar = page.getByRole("dialog", { name: "Test window" });
+    await detail.getByLabel("Testing window").click();
+    const calendar = page.getByRole("dialog", { name: "Testing window" });
     await writeDays(calendar, day(60), day(67));
     await calendar.getByRole("button", { name: "Apply" }).click();
     await detail.getByRole("combobox", { name: "Lead" }).click();
@@ -95,10 +95,10 @@ test("somebody asks for a test, the team asks back and plans it, and they see th
     await page.getByRole("button", { name: /Jonas Berg.*Free/ }).click();
     await expect(detail.getByText("Jonas Berg, free")).toBeVisible();
     const answer = page.waitForResponse((r) => r.url().endsWith("/plan"));
-    await detail.getByRole("button", { name: "Plan the test" }).click();
+    await detail.getByRole("button", { name: "Create engagement" }).click();
     engagement = ((await (await answer).json()) as { id: string }).id;
     await expect(page).toHaveURL(new RegExp(`/engagements/${engagement}$`));
-    await expect(page.getByRole("heading", { name: "What Maria Haugen asked for" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Requested by Maria Haugen" })).toBeVisible();
     await expect(page.getByText(worry)).toBeVisible();
     await expectNoHorizontalOverflow(page);
 
@@ -127,18 +127,18 @@ test("an administrator decides who can ask, and what they are asked", async ({ p
   const question = `Which supplier runs it? (e2e ${Date.now()})`;
   try {
     await page.goto("/settings/asking");
-    await page.getByRole("button", { name: "Add a question" }).click();
-    const dialog = page.getByRole("dialog", { name: "Add a question" });
+    await page.getByRole("button", { name: "Add question" }).click();
+    const dialog = page.getByRole("dialog", { name: "Add question" });
     await dialog.getByLabel("Question").fill(question);
-    await dialog.getByRole("combobox", { name: "Answer" }).click();
-    await page.getByRole("option", { name: "A choice" }).click();
-    await dialog.getByLabel("Answers to choose from").fill("Ourselves\nSomebody else");
-    await dialog.getByRole("button", { name: "Add the question" }).click();
+    await dialog.getByRole("combobox", { name: "Answer type" }).click();
+    await page.getByRole("option", { name: "Multiple choice" }).click();
+    await dialog.getByLabel("Options").fill("Ourselves\nSomebody else");
+    await dialog.getByRole("button", { name: "Add question" }).click();
     await expect(dialog).toHaveCount(0);
-    await expect(page.getByRole("listitem").filter({ hasText: question })).toContainText("A choice of 2.");
+    await expect(page.getByRole("listitem").filter({ hasText: question })).toContainText("Multiple choice, 2 options.");
     await expectNoHorizontalOverflow(page);
 
-    await page.getByRole("button", { name: "See the form" }).click();
+    await page.getByRole("button", { name: "Preview form" }).click();
     await expect(page.getByRole("combobox", { name: `${question} (optional)` })).toBeVisible();
     await expect(page.getByRole("button", { name: "Send to the security team" })).toHaveCount(0);
 

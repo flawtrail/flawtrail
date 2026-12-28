@@ -5,10 +5,10 @@ import type { Permission } from "./permissions";
 
 /** Who visitors can be. They are people of the example data (packages/db/src/seed/org.ts). */
 export const DEMO_PEOPLE = [
-  { as: "lead", email: "ingrid.solberg@nordlys.example", name: "Ingrid Solberg", role: "Security lead", says: "Plans the tests, sorts what agents report, reviews findings and delivers the report." },
+  { as: "lead", email: "ingrid.solberg@nordlys.example", name: "Ingrid Solberg", role: "Security lead", says: "Plans the tests, triages findings from agents, reviews findings and delivers the report." },
   { as: "tester", email: "aisha.rahman@nordlys.example", name: "Aisha Rahman", role: "Pentester", says: "Writes findings with evidence, works with two AI agents and retests the fixes." },
-  { as: "owner", email: "maria.haugen@nordlys.example", name: "Maria Haugen", role: "System owner", says: "Follows the fixes on two systems, asks for a retest or accepts a risk." },
-  { as: "customer", email: "kari.vik@fjellnett.example", name: "Kari Vik", role: "Customer contact", says: "Works at a customer, and sees only what was delivered there." },
+  { as: "owner", email: "maria.haugen@nordlys.example", name: "Maria Haugen", role: "System owner", says: "Tracks the fixes on two systems, requests retests and accepts risk." },
+  { as: "customer", email: "kari.vik@fjellnett.example", name: "Kari Vik", role: "Customer contact", says: "Works at a customer, and only sees what was delivered to them." },
 ] as const;
 export type DemoPerson = (typeof DEMO_PEOPLE)[number]["as"];
 

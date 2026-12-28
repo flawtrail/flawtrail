@@ -69,7 +69,7 @@ function clear() {
 </script>
 
 <template>
-  <Dialog v-model:open="open" size="lg" title="CVSS base score" description="Rate how the vulnerability can be exploited and what it affects. The severity of the finding stays your call.">
+  <Dialog v-model:open="open" size="lg" title="CVSS base score" description="Choose how the vulnerability can be exploited and what it affects. You can still set a different severity.">
     <div class="flex flex-col gap-5">
       <div class="flex flex-wrap items-center gap-4">
         <Segmented :model-value="version" size="xs" :options="[{ label: 'CVSS 4.0', value: '4.0' }, { label: 'CVSS 3.1', value: '3.1' }]" @update:model-value="(v) => v && setVersion(v as CvssVersion)" />
@@ -78,7 +78,7 @@ function clear() {
             <span :class="['font-mono text-2xl font-semibold tabular-nums', SEV_TEXT[result.severity]]">{{ result.score.toFixed(1) }}</span>
             <SeverityBadge :severity="result.severity" />
           </template>
-          <span v-else class="text-sm text-muted">{{ missing }} of {{ metrics.length }} metrics to go</span>
+          <span v-else class="text-sm text-muted">{{ missing }} of {{ metrics.length }} metrics left</span>
         </div>
       </div>
 

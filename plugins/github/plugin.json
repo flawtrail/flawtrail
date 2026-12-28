@@ -1,7 +1,7 @@
 {
   "id": "github",
   "name": "GitHub",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "api": 1,
   "description": "Links findings to source code and to the pull request that fixes them. For GitHub.com and GitHub Enterprise Server.",
   "publisher": "Flawtrail",
@@ -23,15 +23,15 @@
       "help": "One on each line. “PORTAL = acme/portal” is only for findings on the system with the key PORTAL. “acme/api” is for all findings, and “acme/*” stands for every repository of acme that has no line of its own. Nothing else can be linked or shown."
     },
     { "key": "showCode", "label": "Show code to system owners too", "type": "boolean", "default": false, "help": "Off: only people who can open the engagement in full see the code under a finding. Owners see the link, and GitHub decides whether they may follow it." },
-    { "key": "retest", "label": "Ask for a retest when the fix is merged", "type": "boolean", "default": false, "help": "Once every linked pull request is merged or closed. Without this, the finding offers a button. Merged isn't always deployed, so choose what fits the way you release." },
+    { "key": "retest", "label": "Request a retest when the fix is merged", "type": "boolean", "default": false, "help": "Once every linked pull request is merged or closed. Without this, the finding offers a button. Merged isn't always deployed, so choose what fits the way you release." },
     { "key": "hookSecret", "label": "Webhook secret", "type": "secret", "hosts": [], "help": "Only for the webhook. The same long, random text as in GitHub. Without a webhook, Flawtrail looks every 15 minutes." }
   ],
   "events": ["retest_failed"],
-  "schedules": [{ "id": "follow", "label": "Look at the pull requests of open findings", "every": "15m" }],
+  "schedules": [{ "id": "follow", "label": "Check the pull requests of open findings", "every": "15m" }],
   "hooks": [{ "id": "changed", "label": "Webhook for GitHub", "help": "Paste it as the payload URL of a webhook in the repository or the organisation, with the content type application/json and only the event “Pull requests”." }],
   "actions": [
-    { "id": "askRetest", "label": "Ask for a retest", "icon": "repeat", "who": "remediate", "confirm": "The testers get the finding back to verify the fix, with a note that says which pull request was merged." },
-    { "id": "test", "label": "Try the connection to GitHub", "icon": "plug", "places": ["palette"], "who": "edit" }
+    { "id": "askRetest", "label": "Request a retest", "icon": "repeat", "who": "remediate", "confirm": "The testers get the finding back to verify the fix, with a note that says which pull request was merged." },
+    { "id": "test", "label": "Test the connection to GitHub", "icon": "plug", "places": ["palette"], "who": "edit" }
   ],
   "tools": [
     {

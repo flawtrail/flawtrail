@@ -55,12 +55,12 @@ test("a newer version shows in the menu, and is there once somebody allows it", 
   await expect(row).toContainText("1.2.0 needs Flawtrail 99.0.0");
   if (!isMobile) for (const menu of ["Main", "Settings"]) await expect(page.getByRole("navigation", { name: menu }).getByRole("link", { name: `${waiting.length} plugin` })).toBeVisible();
   await expectNoHorizontalOverflow(page);
-  await row.getByRole("button", { name: "Get 1.1.0" }).click();
+  await row.getByRole("button", { name: "Update to 1.1.0" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toContainText("Counts boats too.");
   await dialog.getByRole("button", { name: /^Allow/ }).click();
   await expect(row).toContainText("1.1.0,");
-  await expect(row.getByRole("button", { name: "Get 1.1.0" })).toHaveCount(0);
+  await expect(row.getByRole("button", { name: "Update to 1.1.0" })).toHaveCount(0);
   await expect(row).toContainText("1.2.0 needs Flawtrail 99.0.0");
   expect(await (await admin.get("/api/plugins/updates")).json()).not.toContainEqual(expect.objectContaining({ id: ID }));
 });
@@ -72,17 +72,17 @@ test("the plugin's own page says what is new, and what waits for a newer Flawtra
   await expect(news).toContainText("Counts boats too.");
   await expect(news).toContainText("Version 1.2.0 needs Flawtrail 99.0.0");
   await expectNoHorizontalOverflow(page);
-  await news.getByRole("link", { name: "Get 1.1.0" }).click();
+  await news.getByRole("link", { name: "Update to 1.1.0" }).click();
   await expect(page.getByRole("dialog")).toContainText("Counts boats too.");
 });
 
 test("the list can be turned off, and then nothing is asked or offered", async ({ page }) => {
   await list(first, second);
   await page.goto("/settings/plugins?tab=sources");
-  const look = page.getByRole("checkbox", { name: "Look for new versions" });
+  const look = page.getByRole("checkbox", { name: "Check for new versions automatically" });
   await expect(look).toBeChecked();
   try {
-    await page.getByText("Look for new versions", { exact: true }).click();
+    await page.getByText("Check for new versions automatically", { exact: true }).click();
     await expect(look).not.toBeChecked();
     await expect.poll(async () => (await plugins()).catalog.on).toBe(false);
     expect(await (await admin.get("/api/plugins/updates")).json()).not.toContainEqual(expect.objectContaining({ id: ID }));
@@ -91,7 +91,7 @@ test("the list can be turned off, and then nothing is asked or offered", async (
     await expect(look).not.toBeChecked();
     // Back on, it is read again at once: what was published meanwhile is there.
     publish([first, second, { text: version("1.1.1") }]);
-    await page.getByText("Look for new versions", { exact: true }).click();
+    await page.getByText("Check for new versions automatically", { exact: true }).click();
     await expect.poll(async () => (await (await admin.get("/api/plugins/updates")).json()) as object[]).toContainEqual({ id: ID, version: "1.1.1" });
   } finally {
     await readList(true);

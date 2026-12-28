@@ -6,7 +6,7 @@ import { z } from "zod";
 // back. The signing secret is only in the answers that create one.
 
 export const webhookBody = z.object({
-  name: z.string().trim().min(1, "Give it a name.").max(80),
+  name: z.string().trim().min(1, "Enter a name.").max(80),
   url: z.string().trim().max(2000),
   // "all" is spelled out, so a list that ends up empty can't mean everything.
   events: z.union([z.literal("all"), z.array(z.enum(WEBHOOK_EVENTS)).min(1, "Choose at least one event.").max(WEBHOOK_EVENTS.length)]),

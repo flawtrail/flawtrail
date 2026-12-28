@@ -39,10 +39,10 @@ watch(open, async (o) => {
 const toInbox = computed(() => engagementId.value === "inbox");
 const engagement = computed(() => engagements.value.find((e) => e.id === engagementId.value));
 const sevOptions = SEVERITIES.map((s) => ({ value: s, label: SEVERITY_META[s].label }));
-const engagementOptions = computed<SelectOption[]>(() => [{ value: "inbox", label: "Not sure (inbox)", icon: "inbox" }, ...engagements.value.map((e) => ({ value: e.id, label: `${e.code}  ${e.title}` }))]);
+const engagementOptions = computed<SelectOption[]>(() => [{ value: "inbox", label: "Not sure (send to inbox)", icon: "inbox" }, ...engagements.value.map((e) => ({ value: e.id, label: `${e.code}  ${e.title}` }))]);
 const systemOptions = computed<SelectOption[]>(() => {
   const inIt = (id: string) => !engagement.value || engagement.value.systems.some((s) => s.id === id);
-  return [{ value: "none", label: toInbox.value ? "Not sure" : "Not tied to a system" }, ...(ws.value?.systems ?? []).filter((s) => inIt(s.id)).map((s) => ({ value: s.id, label: `${s.key}  ${s.name}` }))];
+  return [{ value: "none", label: toInbox.value ? "Not sure" : "No system" }, ...(ws.value?.systems ?? []).filter((s) => inIt(s.id)).map((s) => ({ value: s.id, label: `${s.key}  ${s.name}` }))];
 });
 watch(systemOptions, (list) => {
   if (!list.some((s) => s.value === systemId.value)) systemId.value = "none";
@@ -69,7 +69,7 @@ async function create() {
     if (toInbox.value) {
       const { id } = await api<{ id: string }>("/api/inbox", { method: "POST", quiet: true, body: { ...body, hint: hint.value } });
       finish();
-      toast.success("Sent to the inbox", { description: "Someone who sorts it will put it in the right engagement. You can follow it there.", action: { label: "Open", onClick: () => navigateTo(`/inbox?item=${id}`) } });
+      toast.success("Sent to the inbox", { description: "The team will triage it and move it to the right engagement. You can track it in the inbox.", action: { label: "Open", onClick: () => navigateTo(`/inbox?item=${id}`) } });
       emit("reported", id);
     } else {
       const r = await api<{ id: string; number: number }>(`/api/engagements/${engagementId.value}/findings`, { method: "POST", quiet: true, body: { ...body, earlierId: earlierId.value ?? undefined } });
@@ -98,7 +98,7 @@ onBeforeUnmount(() => forgetProof(proof.value));
 </script>
 
 <template>
-  <Dialog v-model:open="open" title="New finding" description="You don't need to know where it belongs. Without an engagement it goes to the inbox, and someone places it." size="lg">
+  <Dialog v-model:open="open" title="New finding" description="If you don't know the engagement, the finding goes to the inbox for triage." size="lg">
     <form id="new-finding" class="flex flex-col gap-4" @submit.prevent="create" @paste="box?.pasteFiles($event)" @keydown.ctrl.enter.prevent="create" @keydown.meta.enter.prevent="create">
       <TextField v-model="title" label="Title" placeholder="e.g. Admin login open to the internet" autofocus required />
       <div class="grid gap-3 sm:grid-cols-[8.5rem_minmax(0,1fr)_minmax(0,1fr)]">
@@ -107,11 +107,11 @@ onBeforeUnmount(() => forgetProof(proof.value));
         <Select v-model="systemId" label="System" :options="systemOptions" />
       </div>
       <FindingEarlierPick v-if="!toInbox" v-model="earlierId" :engagement-id="engagementId" :title="title" :system-id="systemId === 'none' ? null : systemId" />
-      <TextField v-if="toInbox" v-model="hint" label="Where might it belong? (optional)" placeholder="e.g. Linked from the customer portal. The certificate says Payments." />
-      <TextArea v-model="summary" label="What did you find?" :rows="4" placeholder="What is wrong, how you saw it and what someone could do with it" />
-      <TextArea v-model="affected" label="Affected addresses, one on each line" :rows="2" mono placeholder="https://admin.example.com/login" />
-      <FindingProofBox ref="box" v-model="proof" v-model:text="pasted" label="Proof" :max-images="PROOF_MAX" @error="error = $event" />
-      <Checkbox v-if="pasted.trim() || proof.some((p) => p.kind === 'http' || p.kind === 'text')" v-model="shortenSecrets" label="Shorten passwords, tokens and cookies in the proof" />
+      <TextField v-if="toInbox" v-model="hint" label="Where could this belong? (optional)" placeholder="e.g. Linked from the customer portal. The certificate says Payments." />
+      <TextArea v-model="summary" label="What did you find?" :rows="4" placeholder="What is wrong, how you found it and what an attacker could do" />
+      <TextArea v-model="affected" label="Affected targets, one per line" :rows="2" mono placeholder="https://admin.example.com/login" />
+      <FindingProofBox ref="box" v-model="proof" v-model:text="pasted" label="Evidence" :max-images="PROOF_MAX" @error="error = $event" />
+      <Checkbox v-if="pasted.trim() || proof.some((p) => p.kind === 'http' || p.kind === 'text')" v-model="shortenSecrets" label="Shorten passwords, tokens and cookies in the evidence" />
       <p v-if="error" class="text-sm text-danger" role="alert">{{ error }}</p>
     </form>
     <template #footer>

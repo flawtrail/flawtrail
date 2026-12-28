@@ -13,7 +13,7 @@ export default defineEventHandler(async (event) => {
   const about = { actor: a.user, entityType: "engagement", entityId: id, engagementId: id } as const;
   if (!(await orConflict(askToUnlock(prisma, { engagementId: id, userId: a.user.id, ...b })))) {
     await recordActivity(event, { ...about, action: "wrong_passphrase", metadata: { code } });
-    throw createError({ statusCode: 400, statusMessage: "This isn't the passphrase of this engagement. Each one has its own, and a new one each time it is locked away." });
+    throw createError({ statusCode: 400, statusMessage: "Wrong passphrase. Each engagement has its own, and gets a new one each time it is locked." });
   }
   await recordActivity(event, { ...about, action: "asked_to_unlock", metadata: { code, reading: b.reading } });
   return { ok: true };

@@ -7,8 +7,8 @@ const body = z.object({ reason: z.string().trim().min(5).max(4000) });
 export default defineEventHandler(async (event) => {
   const id = param(event);
   const a = await requireFinding(event, id);
-  if (!a.canRetest && !a.canReview) deny("Only the testing team can mark a finding a false positive.");
-  if (!a.finding.releasedAt) throw createError({ statusCode: 409, statusMessage: "Dismiss it in QA instead: it hasn't been released." });
+  if (!a.canRetest && !a.canReview) deny("Only the testing team can mark a finding as a false positive.");
+  if (!a.finding.releasedAt) throw createError({ statusCode: 409, statusMessage: "This finding hasn't been released. Dismiss it instead." });
   const b = await readValid(event, body);
   const f = a.finding;
   const now = new Date();

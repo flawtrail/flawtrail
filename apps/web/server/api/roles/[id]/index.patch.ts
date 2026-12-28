@@ -11,12 +11,12 @@ export default defineEventHandler(async (event) => {
   const actor = await requirePermission(event, "users.manage");
   const role = await prisma.role.findUnique({ where: { id: param(event) } });
   if (!role || role.key === PLUGIN_ROLE) notFound("That role");
-  assertWithinReach(actor, role.permissions, "That role may do more than you, so an administrator has to change it.");
+  assertWithinReach(actor, role.permissions, "That role has more permissions than you, so only an administrator can change it.");
   const b = await readValid(event, body);
   // Agents act through tokens capped to AGENT_PERMISSIONS; their role can't promise more.
   const agentRole = BUILTIN_ROLES.some((r) => r.agent && r.key === role.key);
   const permissions = b.permissions?.filter(isPermission).filter((p) => !agentRole || (AGENT_PERMISSIONS as readonly string[]).includes(p));
-  if (permissions) assertWithinReach(actor, permissions, "You can't give a role more than you may do yourself.");
+  if (permissions) assertWithinReach(actor, permissions, "You can't give a role more permissions than you have yourself.");
   if (permissions) await assertAdminRemains({ rolePermissions: { roleId: role.id, permissions } });
   await prisma.role.update({ where: { id: role.id }, data: { name: b.name, description: b.description, permissions } });
   // Permissions are read on every request, so people with this role get the change at once. A live editor that is open asks here.

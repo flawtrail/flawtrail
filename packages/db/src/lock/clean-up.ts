@@ -95,9 +95,9 @@ async function waitsFor(db: Client, id: string, what: CleanUp[]): Promise<string
     if (open) return `${open} ${open === 1 ? "finding is" : "findings are"} still open.`;
   }
   // Until its PDF is made, what is printed in a delivered report is only here.
-  if ((what.includes("evidence") || what.includes("log")) && (await one(`SELECT count(*)::int AS n FROM "ReportVersion" WHERE "engagementId" = :id AND kind = 'delivery' AND "pdfAssetId" IS NULL`))) return "The PDF of a delivered report isn't made yet. Download it once.";
+  if ((what.includes("evidence") || what.includes("log")) && (await one(`SELECT count(*)::int AS n FROM "ReportVersion" WHERE "engagementId" = :id AND kind = 'delivery' AND "pdfAssetId" IS NULL`))) return "The PDF of a delivered report hasn't been generated yet. Download it once.";
   const jobs = deleted.find((t) => t.name === "Job")!;
-  if (await one(`SELECT count(*)::int AS n FROM "Job" WHERE ${jobs.rows} AND status = 'running'`)) return "A file of it is being made right now.";
+  if (await one(`SELECT count(*)::int AS n FROM "Job" WHERE ${jobs.rows} AND status = 'running'`)) return "A file for this engagement is being generated right now.";
   return "";
 }
 

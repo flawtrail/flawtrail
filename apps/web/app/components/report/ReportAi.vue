@@ -179,7 +179,7 @@ onBeforeUnmount(() => abort?.abort());
 
 <template>
   <div class="flex flex-col gap-4 px-4 py-4">
-    <EmptyState v-if="blockedReason" compact icon="shield" title="The assistant is off for this engagement" :description="blockedReason" />
+    <EmptyState v-if="blockedReason" compact icon="shield" title="The assistant is turned off for this engagement" :description="blockedReason" />
 
     <template v-else-if="phase === 'idle'">
       <div class="rounded-lg border border-line bg-sunken/60 p-3">
@@ -187,7 +187,7 @@ onBeforeUnmount(() => abort?.abort());
           <Icon name="list-collapse" :size="15" class="text-accent" />
           <span class="text-sm font-medium text-ink">Executive summary</span>
         </div>
-        <p class="mt-1 text-xs leading-relaxed text-muted">Written from the current findings, including those still in QA. You can read it before it replaces anything.</p>
+        <p class="mt-1 text-xs leading-relaxed text-muted">Uses the current findings, including those still in QA. You can read the draft before it replaces anything.</p>
         <Select v-if="sections.length > 1" class="mt-2.5" size="xs" label="Section" :model-value="summaryIn?.id" :options="sections.map((s) => ({ value: s.id, label: s.title }))" @update:model-value="chosen = $event ?? null" />
         <Button size="sm" variant="secondary" icon="sparkles" class="mt-2.5" :disabled="!summaryEditor?.isEditable" @click="run('summarize')">Write summary</Button>
       </div>
@@ -217,7 +217,7 @@ onBeforeUnmount(() => abort?.abort());
         </button>
       </div>
       <p class="text-xs leading-relaxed text-faint">
-        {{ notice || "Proposals appear here first. Nothing changes in the report until you accept." }}
+        {{ notice || "Suggestions appear here first. The report doesn't change until you accept." }}
         <template v-if="!sendsContext"> For rewrites, only the selected text is sent.</template>
       </p>
     </template>

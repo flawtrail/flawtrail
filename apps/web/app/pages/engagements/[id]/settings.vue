@@ -60,7 +60,7 @@ watch(
 const pinned = computed(() => (draft.keep ? e.value.keeps : null));
 const themeAsks = computed(() => {
   const asks = pinned.value?.asks ?? ws.value?.themes.find((t) => (draft.themeId === "none" ? t.isDefault : t.id === draft.themeId))?.asks ?? [];
-  return asks.length ? `Also asks for ${new Intl.ListFormat("en-GB").format(asks)} on every finding.` : undefined;
+  return asks.length ? `Adds ${new Intl.ListFormat("en-GB").format(asks)} to every finding.` : undefined;
 });
 
 const vendors = ref<{ id: string; name: string }[]>(e.value.vendor ? [e.value.vendor] : []);
@@ -81,10 +81,10 @@ const { data: theme } = await useFetch(() => `/api/themes/${labelThemeId.value}`
 const keepHelp = computed(() => {
   if (pinned.value) {
     const { name, version, newest } = pinned.value;
-    return `The report stays on version ${version} of ${name}. ${newest > version ? `The newest is version ${newest}: turn this off to get it.` : "Turn this off to get new versions again."}`;
+    return `The report will stay on version ${version} of ${name}. ${newest > version ? `Version ${newest} is available. Turn this off to get it.` : "Turn this off to get new versions automatically."}`;
   }
   const now = `version ${theme.value?.version} of ${theme.value?.name}`;
-  return draft.keep ? `The report stays on ${now}, whatever is published later.` : `The report has ${now}. It gets each new version when that is published.`;
+  return draft.keep ? `The report stays on ${now}, even when a newer version is published.` : `The report has ${now}. It updates automatically when a new version is published.`;
 });
 const labelOptions = computed(() => {
   const opts = (pinned.value?.labels ?? theme.value?.labels ?? []).map((l) => ({ value: l.key, label: l.name }));
@@ -163,7 +163,7 @@ async function saveTeam() {
       savedTeam.value = JSON.stringify(team.value.map((m) => [m.id, m.role]));
     }
     if (reportDirty.value) await api(`/api/engagements/${e.value.id}`, { method: "PATCH", body: { agentsInReport: agentsInReport.value } });
-    toast.success("Team saved", { description: people ? "People taken off the team lost access at once." : undefined });
+    toast.success("Team saved", { description: people ? "People you removed no longer have access." : undefined });
     await refresh();
   } finally {
     savingTeam.value = false;
@@ -202,25 +202,25 @@ async function destroy() {
       <Icon name="lock" :size="14" />Only the engagement lead or a security lead can change these settings.
     </p>
 
-    <SettingsSection title="Details" description="The title, dates and classification print on the report's cover and in every page header.">
+    <SettingsSection title="Details" description="The title, dates and classification are printed on the report's cover and in the page headers.">
       <TextField v-model="draft.title" label="Title" :disabled="!canEdit" required />
       <div class="grid gap-3 sm:grid-cols-2">
         <Select v-model="draft.type" label="Type of test" :options="typeOptions" :disabled="!canEdit" />
         <TextField v-model="draft.subtitle" label="Subtitle" placeholder="e.g. API penetration test" :disabled="!canEdit" />
       </div>
-      <DatePicker v-model="draft.startDate" v-model:end="draft.endDate" range label="Testing window" :disabled="!canEdit" :error="datesWrong ? 'Ends before it starts.' : null" />
+      <DatePicker v-model="draft.startDate" v-model:end="draft.endDate" range label="Testing window" :disabled="!canEdit" :error="datesWrong ? 'The end date is before the start date.' : null" />
       <div class="grid gap-3 sm:grid-cols-2">
-        <Select v-model="draft.vendorId" label="Who tests" :options="vendorOptions" :disabled="!canEdit" />
-        <TextField v-model="draft.versionLabel" label="Report version" placeholder="1.0" help="The next delivered version is labelled with this." :disabled="!canEdit" />
+        <Select v-model="draft.vendorId" label="Testing done by" :options="vendorOptions" :disabled="!canEdit" />
+        <TextField v-model="draft.versionLabel" label="Report version" placeholder="1.0" help="The version number of the next delivered report." :disabled="!canEdit" />
       </div>
       <div class="grid gap-3 sm:grid-cols-2">
         <Select v-model="draft.themeId" label="Report theme" :options="themeOptions" :help="themeAsks" :disabled="!canEdit" />
         <Select v-model="draft.label" label="Classification" :options="labelOptions" :disabled="!canEdit" placeholder="Choose a label" />
       </div>
-      <div v-if="pinned || theme?.version" id="theme" class="scroll-mt-24"><Switch v-model="draft.keep" label="Keep this version" :help="keepHelp" :disabled="!canEdit" /></div>
+      <div v-if="pinned || theme?.version" id="theme" class="scroll-mt-24"><Switch v-model="draft.keep" label="Don't update the theme" :help="keepHelp" :disabled="!canEdit" /></div>
       <Select v-model="draft.language" label="Report language" :options="languageOptions('reports', e.language)" :disabled="!canEdit" class="sm:w-1/2" />
-      <Switch v-model="draft.aiExcluded" label="Keep AI out of this engagement" help="Nothing from here is sent to the AI assistant, whatever the classification, and no app that somebody connected can read it. Agents that you put on the team still can." :disabled="!canEdit" />
-      <Switch v-model="draft.pluginsExcluded" label="Keep plugins out of this engagement" help="Plugins can't read or change anything in here, and don't hear about it. Scans can only be imported with the formats Flawtrail reads itself." :disabled="!canEdit" />
+      <Switch v-model="draft.aiExcluded" label="Turn off AI for this engagement" help="Nothing here is sent to the AI assistant, and connected apps can't read it. Agents you add to the team still have access." :disabled="!canEdit" />
+      <Switch v-model="draft.pluginsExcluded" label="Turn off plugins for this engagement" help="Plugins can't read, change or get events from this engagement. Import formats from plugins aren't available either." :disabled="!canEdit" />
 
       <template v-if="customFields.length">
         <div class="mt-2 border-t border-line pt-4">
@@ -250,7 +250,7 @@ async function destroy() {
       </div>
     </SettingsSection>
 
-    <SettingsSection id="team" title="Team" description="Who works on this engagement. Only the team (and security leads) can open it before delivery.">
+    <SettingsSection id="team" title="Team" description="Until the report is delivered, only the team and security leads can open this engagement.">
       <EngTeamEditor v-model="team" :people="colleagues" :agents="ws?.agents ?? []" :can-edit="canEdit" />
       <Switch v-if="hasAgents || agentsInReport" v-model="agentsInReport" label="List AI agents in the report" help="Listed after the people and marked as AI agents. When this is off, the report names only the people." :disabled="!canEdit" />
       <dl class="grid grid-cols-[96px_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-xs">
@@ -268,33 +268,33 @@ async function destroy() {
 
     <EngPdfPassword v-if="e.pdf.mode !== 'never' && !me?.demo" :engagement="e" :can-edit="canEdit" @changed="refresh" />
 
-    <SettingsSection v-if="e.lock.canLock || cleanUp" title="When it is old" description="The report is delivered, and everything that was found is still in here.">
+    <SettingsSection v-if="e.lock.canLock || cleanUp" title="Data retention" description="What happens to the data in this engagement after the report is delivered.">
       <div v-if="e.lock.canLock">
-        <p class="mb-3 text-sm text-ink-2">Lock it away: everything secret becomes one encrypted file, and only a passphrase opens it again.</p>
-        <Button variant="secondary" icon="lock-keyhole" @click="locking = true">Lock away…</Button>
+        <p class="mb-3 text-sm text-ink-2">Lock the engagement to encrypt its findings, evidence and report with a passphrase.</p>
+        <Button variant="secondary" icon="lock-keyhole" @click="locking = true">Lock…</Button>
       </div>
       <div v-if="cleanUp" class="text-sm text-ink-2" :class="e.lock.canLock && 'border-t border-line pt-4'">
         <p v-if="cleanUp.next">{{ cleanUpSentence(cleanUp.next, e.deliveredAt) }}</p>
-        <p v-if="cleanUp.done && gone" class="mt-1">Deleted already, on {{ longDay(cleanUp.done.at) }}: {{ gone }}.</p>
+        <p v-if="cleanUp.done && gone" class="mt-1">Deleted on {{ longDay(cleanUp.done.at) }}: {{ gone }}.</p>
         <p v-if="kept" class="mt-1 [overflow-wrap:anywhere]">Kept until {{ longDay(kept) }}: {{ cleanUp.keepReason }}</p>
-        <Button v-if="cleanUp.canKeep && (cleanUp.next || kept)" variant="secondary" size="sm" class="mt-3" @click="keeping = true">{{ kept ? "Change that" : "Keep it longer" }}</Button>
+        <Button v-if="cleanUp.canKeep && (cleanUp.next || kept)" variant="secondary" size="sm" class="mt-3" @click="keeping = true">{{ kept ? "Change" : "Keep longer" }}</Button>
       </div>
     </SettingsSection>
     <EngLockDialog v-model:open="locking" :engagement="e" @locked="refresh()" />
     <EngKeepDialog v-model:open="keeping" :engagement="{ id: e.id, code: e.code, keepUntil: cleanUp?.keepUntil ?? null, keepReason: cleanUp?.keepReason ?? '' }" @saved="refresh()" />
 
-    <SettingsSection v-if="canEdit" title="Delete engagement" description="For mistakes only. An engagement whose findings were released can't be deleted: close or cancel it instead.">
+    <SettingsSection v-if="canEdit" title="Delete engagement" description="Only for engagements created by mistake. If findings have been released, close or cancel the engagement instead.">
       <div>
         <Button variant="secondary" icon="trash-2" class="text-danger" @click="(confirmCode = ''), (deleteOpen = true)">Delete {{ e.code }}</Button>
       </div>
     </SettingsSection>
 
-    <Dialog v-model:open="deleteOpen" :title="`Delete ${e.code}?`" description="Its findings, evidence, scope, checklists, journal and report go with it. This can't be undone." size="sm">
+    <Dialog v-model:open="deleteOpen" :title="`Delete ${e.code}?`" description="This also deletes its findings, evidence, scope, checklists, journal and report. This can't be undone." size="sm">
       <form class="flex flex-col gap-3" @submit.prevent="destroy">
         <TextField v-model="confirmCode" :label="`Type ${e.code} to confirm`" autofocus autocomplete="off" input-class="font-mono" />
       </form>
       <template #footer>
-        <Button variant="ghost" @click="deleteOpen = false">Keep it</Button>
+        <Button variant="ghost" @click="deleteOpen = false">Cancel</Button>
         <Button variant="danger" :loading="deleting" :disabled="confirmCode.trim().toUpperCase() !== e.code" @click="destroy">Delete engagement</Button>
       </template>
     </Dialog>

@@ -86,7 +86,7 @@ test("a theme is seen on real pages, then added with this organisation in it", a
   await dialog.getByRole("button", { name: "Add to your themes" }).click();
 
   await page.waitForURL(/\/settings\/themes\/c/);
-  await expect(page.getByText("Left for you to fill in: Logo and Contact address.")).toBeVisible();
+  await expect(page.getByText("Still to fill in: Logo and Contact address.")).toBeVisible();
   const { draft, version } = await (await admin.get(`/api/themes/${page.url().split("/").at(-1)}`)).json();
   const org = await (await admin.get("/api/settings")).json();
   expect(draft.identity).toMatchObject({ companyName: org.orgName, logo: null });
@@ -94,10 +94,10 @@ test("a theme is seen on real pages, then added with this organisation in it", a
   expect(version.number).toBe(1);
 
   // Filled in, or left empty on purpose: then it stops asking.
-  await page.getByRole("button", { name: "Leave as is" }).click();
-  await expect(page.getByText("Left for you to fill in")).toBeHidden();
+  await page.getByRole("button", { name: "Dismiss" }).click();
+  await expect(page.getByText("Still to fill in")).toBeHidden();
   await page.goto("/settings/themes?tab=browse");
-  await expect(page.getByRole("listitem").filter({ hasText: "E2E Harbour" })).toContainText("You have this");
+  await expect(page.getByRole("listitem").filter({ hasText: "E2E Harbour" })).toContainText("Added");
 });
 
 test("a new version keeps what was changed here, and can be undone", async ({ page }) => {
@@ -113,15 +113,15 @@ test("a new version keeps what was changed here, and can be undone", async ({ pa
 
   await list({ text: harbour("1.1.0", { accent: "#ff0000", css: "letter-spacing: 1px;" }), notes: "More room in the footer." }, { text: first });
   await page.goto("/settings/themes");
-  await page.getByRole("button", { name: `Get version 1.1.0 of ${added.name}` }).click();
+  await page.getByRole("button", { name: `Update ${added.name} to version 1.1.0` }).click();
   const dialog = page.getByRole("dialog", { name: "Version 1.1.0 of" });
   await expect(dialog).toContainText("More room in the footer.");
   await expect(dialog).toContainText("Accent and Contact address");
-  await dialog.getByRole("button", { name: "Put it in the draft" }).click();
+  await dialog.getByRole("button", { name: "Update draft" }).click();
   // What changes on the pages is there at once.
   await page.waitForURL(`**/settings/themes/${added.id}?compare=1`);
   await expect(page.getByRole("region", { name: "What changes on the pages" })).toBeVisible();
-  await expect(page.getByText(`The draft has version 1.1.0 of ${theme.name}.`)).toBeVisible();
+  await expect(page.getByText(`The draft is updated to version 1.1.0 of ${theme.name}.`)).toBeVisible();
   let now = await read();
   expect(now.draft.colors.accent).toBe("#123456");
   expect(now.draft.settings).toEqual({ contact: "us@nordlys.example" });
@@ -132,16 +132,16 @@ test("a new version keeps what was changed here, and can be undone", async ({ pa
   expect(now.published.colors.accent).toBe("#123456");
   expect(now.unpublished).toBe(true);
 
-  await page.getByRole("button", { name: "Undo the update" }).click();
-  await expect(page.getByText("Fjord Studio made version 1.1.0. You have 1.0.0.")).toBeVisible();
+  await page.getByRole("button", { name: "Undo update" }).click();
+  await expect(page.getByText("Version 1.1.0 from Fjord Studio is available. You have 1.0.0.")).toBeVisible();
   expect((await read()).draft.code.styles).not.toContain("letter-spacing");
 
   await page.getByRole("button", { name: "See what's new" }).click();
-  await page.getByRole("button", { name: "Put it in the draft" }).click();
-  await expect(page.getByText("Both of you changed Accent, and yours stayed.")).toBeVisible();
+  await page.getByRole("button", { name: "Update draft" }).click();
+  await expect(page.getByText("Your own changes to Accent were kept.")).toBeVisible();
   await page.getByRole("button", { name: "Publish", exact: true }).click();
   await page.getByRole("button", { name: "Publish version 3" }).click();
-  await expect(page.getByText("The draft has version 1.1.0")).toBeHidden();
+  await expect(page.getByText("The draft is updated to version 1.1.0")).toBeHidden();
   now = await read();
   expect(now).toMatchObject({ unpublished: false, undoable: false });
 });
@@ -192,19 +192,19 @@ test("our own theme is shared without our name in it", async ({ page }) => {
   await page.getByRole("menuitem", { name: "Share this theme" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Made by").fill("A friend");
-  await dialog.getByRole("button", { name: "Make the file" }).click();
+  await dialog.getByRole("button", { name: "Create file" }).click();
   await expect(dialog.locator(".sk-paged .sk-page").first()).toBeVisible();
   await expect(dialog).toContainText("{company}, +47 00 00 00 00");
   await expectNoHorizontalOverflow(page);
 
   // What is written in the code is for a person to decide.
   await expect(dialog.getByText(/^styles\.css, line \d+$/)).toBeVisible();
-  const save = dialog.getByRole("button", { name: "Save the file" });
+  const save = dialog.getByRole("button", { name: "Download file" });
   await expect(save).toBeDisabled();
-  await dialog.getByText("Everyone may see these").click();
+  await dialog.getByText("These can be public").click();
   const [download] = await Promise.all([page.waitForEvent("download"), save.click()]);
   expect(download.suggestedFilename()).toBe("e2e-share-me-1.0.0.report-theme.json");
-  await expect(dialog.getByRole("heading", { name: "Hand it in" })).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: "Submit it" })).toBeVisible();
 
   const text = readFileSync(await download.path(), "utf8");
   const { theme } = readTheme(text);
@@ -228,8 +228,8 @@ test("a theme named after us needs another name to be shared", async ({ page }) 
     await page.getByRole("button", { name: "More", exact: true }).click();
     await page.getByRole("menuitem", { name: "Share this theme" }).click();
     const dialog = page.getByRole("dialog");
-    await expect(dialog).toContainText("named after your company");
-    for (const field of ["Name", "Short id", "What it is like"]) await expect(dialog.getByLabel(field)).toHaveValue("");
+    await expect(dialog).toContainText("contains your company name");
+    for (const field of ["Name", "ID", "Description"]) await expect(dialog.getByLabel(field)).toHaveValue("");
   } finally {
     await admin.post(`/api/themes/${id}/archive`, { data: { archived: true } });
   }
@@ -242,7 +242,7 @@ test("someone else's theme is shared under an id of its own", async () => {
   expect(form.madeBy).toMatchObject({ publisher: "Fjord Studio", license: "MIT" });
   const r = await admin.post(`/api/themes/${id}/share`, { data: { ...form.details, id: "harbour", publisher: "Nordlys" } });
   expect(r.status()).toBe(400);
-  expect((await r.json()).statusMessage).toBe('"harbour" belongs to Fjord Studio. Choose another short id.');
+  expect((await r.json()).statusMessage).toBe('"harbour" belongs to Fjord Studio. Choose another ID.');
 });
 
 test("only people who manage themes get to any of it", async ({ playwright, baseURL }) => {
@@ -269,6 +269,6 @@ test("a file that isn't the listed one is never used", async () => {
   const { hash } = readTheme(file);
   for (const r of [await admin.get(`/api/themes/market/${hash}`), await admin.post("/api/themes/market/install", { data: { sha256: hash } })]) {
     expect(r.status()).toBe(502);
-    expect((await r.json()).statusMessage).toBe("The file isn't the one on the list, so it isn't used.");
+    expect((await r.json()).statusMessage).toBe("The file doesn't match the reviewed version, so it wasn't used.");
   }
 });

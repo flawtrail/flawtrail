@@ -121,8 +121,8 @@ async function app() {
       name: "plan", who: ingrid, path: `/engagements?status=asked&ask=${maria}`, viewport: TALL,
       then: async (page) => {
         const request = page.getByRole("article", { name: "Customer portal" }).filter({ visible: true });
-        await request.getByLabel("Test window").click();
-        const calendar = page.getByRole("dialog", { name: "Test window" });
+        await request.getByLabel("Testing window").click();
+        const calendar = page.getByRole("dialog", { name: "Testing window" });
         await calendar.getByLabel("Start date").fill("2027-02-08");
         await calendar.getByLabel("End date").fill("2027-02-19");
         await calendar.getByRole("button", { name: "Apply" }).click();
@@ -141,7 +141,7 @@ async function app() {
       then: async (page) => {
         await page.getByLabel("Your answer").fill("The test environment, from 15 February. Production gets them in March.");
         await page.getByLabel("Your answer").blur();
-        return at(page.getByText("Waits for you", { exact: true }), 22);
+        return at(page.getByText("Waiting for you", { exact: true }), 22);
       },
     },
     { name: "locked", who: ingrid, path: `/engagements/${old}`, viewport: { width: 860, height: 900 }, then: async () => ({ x: 0, y: 64 }) },
@@ -162,8 +162,8 @@ async function app() {
         await calendar.getByLabel("Date").fill(worked.startedAt.slice(0, 10));
         await calendar.getByRole("button", { name: "Apply" }).click();
         await box.getByLabel("Time", { exact: true }).fill("13:35");
-        await box.getByRole("button", { name: "Look in the log" }).click();
-        await box.getByRole("heading", { name: "We were working then" }).waitFor();
+        await box.getByRole("button", { name: "Search the log" }).click();
+        await box.getByRole("heading", { name: "Our team was active then" }).waitFor();
         return at(box);
       },
     },
@@ -188,7 +188,7 @@ async function app() {
     {
       name: "permissions", who: SEED_ADMIN_EMAIL, path: "/settings/plugins?tab=browse", viewport: { width: 520, height: 800 },
       then: async (page) => {
-        await page.getByRole("button", { name: "Look at GitHub Issues" }).click();
+        await page.getByRole("button", { name: "View GitHub Issues" }).click();
         await page.waitForTimeout(1200);
         return at(page.getByRole("dialog"));
       },
@@ -200,13 +200,13 @@ async function app() {
         if ((await versions.getAttribute("aria-pressed")) !== "true") await versions.click();
         await page.getByRole("button", { name: /^Share by link: version/ }).first().click();
         const box = page.getByRole("dialog", { name: /by link$/ });
-        await box.getByLabel("Who it is for").fill("Nora Vik, auditor");
-        await box.getByRole("button", { name: "Make the link" }).click();
+        await box.getByLabel("Recipient").fill("Nora Vik, auditor");
+        await box.getByRole("button", { name: "Create link" }).click();
         await page.waitForTimeout(1500);
         // The links of earlier pictures are left out, and so is the address of this copy.
         await box.locator("li").evaluateAll((all) => all.slice(1).forEach((el) => el.remove()));
         await box.locator("code").first().evaluate((el, from) => { el.textContent = el.textContent!.replace(from, "https://pentest.nordlys.example"); }, APP);
-        await box.getByText("The link for").scrollIntoViewIfNeeded();
+        await box.getByText("Link for").scrollIntoViewIfNeeded();
         return at(box);
       },
     },

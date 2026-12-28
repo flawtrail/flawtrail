@@ -10,7 +10,7 @@ export default defineEventHandler(async (event) => {
       engagements: { where: seen, orderBy: { updatedAt: "desc" }, take: 50, select: { id: true, code: true, title: true, status: true, startDate: true, endDate: true } },
     },
   });
-  if (!v) notFound("That vendor");
+  if (!v) notFound("That consultancy");
   return {
     ...vendorRow(v),
     people: v.users,

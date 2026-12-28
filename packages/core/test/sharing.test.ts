@@ -23,10 +23,10 @@ describe("a password somebody writes for the PDFs", () => {
     ["pentest-report-2026", "common password"],
     ["NordlysEnergi2026!", "common password"],
     ["mossgate-portal-1", "common password"],
-    ["aaaaaaaaaaaaaaaa", "repeats"],
-    ["abababababababab", "repeats"],
-    ["1234567890123456", "repeats"],
-    ["abcdefghijklmnop", "repeats"],
+    ["aaaaaaaaaaaaaaaa", "repeated or consecutive"],
+    ["abababababababab", "repeated or consecutive"],
+    ["1234567890123456", "repeated or consecutive"],
+    ["abcdefghijklmnop", "repeated or consecutive"],
   ])("refuses %j", (p, why) => expect(pdfPasswordProblem(p, names)).toContain(why));
 });
 

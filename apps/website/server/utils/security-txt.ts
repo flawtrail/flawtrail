@@ -1,6 +1,6 @@
 import { SITE } from "../../site";
 
-/** How to tell us about a security hole, as tools look for it (RFC 9116). It has to say when to ask again, within a year. */
+/** How to tell us about a security vulnerability, as tools look for it (RFC 9116). It has to say when to ask again, within a year. */
 export function securityTxt(now = new Date()) {
   const expires = new Date(now);
   expires.setUTCMonth(expires.getUTCMonth() + 11);

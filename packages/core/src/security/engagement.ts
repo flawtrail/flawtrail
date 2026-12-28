@@ -31,11 +31,11 @@ export const OPEN_ENGAGEMENTS: EngagementStatus[] = ["planned", "active", "repor
 
 export const ENGAGEMENT_STATUS_META: Record<EngagementStatus, { label: string; description: string; tone: Tone }> = {
   planned: { label: "Planned", description: "Scoped and scheduled. Testing hasn't started.", tone: "neutral" },
-  active: { label: "Testing", description: "Testing is under way. Agents may submit findings.", tone: "accent" },
+  active: { label: "Testing", description: "Testing is under way. Agents can submit findings.", tone: "accent" },
   reporting: { label: "Reporting", description: "Testing is done. Findings are in QA and the report is being written.", tone: "info" },
-  delivered: { label: "Delivered", description: "The report went out and the findings were released to the owners.", tone: "success" },
-  closed: { label: "Closed", description: "Every finding is resolved, accepted or retested.", tone: "muted" },
-  cancelled: { label: "Cancelled", description: "Didn't go ahead.", tone: "muted" },
+  delivered: { label: "Delivered", description: "The report was delivered and the findings were released to the owners.", tone: "success" },
+  closed: { label: "Closed", description: "Every finding is resolved or has its risk accepted.", tone: "muted" },
+  cancelled: { label: "Cancelled", description: "The test won't take place.", tone: "muted" },
 };
 
 export const MEMBER_ROLES = ["lead", "tester", "reviewer", "agent", "observer"] as const;
@@ -45,8 +45,8 @@ export const MEMBER_ROLE_META: Record<MemberRole, { label: string; description: 
   lead: { label: "Lead", description: "Runs the engagement, writes the summary, delivers the report." },
   tester: { label: "Tester", description: "Tests and writes findings." },
   reviewer: { label: "QA reviewer", description: "Approves findings before they go in the report." },
-  agent: { label: "AI agent", description: "An AI agent. Its findings arrive in triage." },
-  observer: { label: "Observer", description: "Reads along." },
+  agent: { label: "AI agent", description: "An AI agent. Its findings go to triage." },
+  observer: { label: "Observer", description: "Read-only access." },
 };
 
 /** Member roles that may write findings and notes. */

@@ -3,13 +3,13 @@ import { z } from "zod";
 
 const text = (max: number, message: string) => z.string().trim().min(1, message).max(max);
 const body = z.object({
-  id: z.string().trim().min(2, "Give it a short id.").max(40).regex(PLUGIN_ID, "Use small letters, digits and dashes, like quiet-serif."),
-  name: text(60, "Give it a name."),
+  id: z.string().trim().min(2, "Enter an ID.").max(40).regex(PLUGIN_ID, "Use lowercase letters, digits and dashes, like quiet-serif."),
+  name: text(60, "Enter a name."),
   version: z.string().trim().regex(/^\d{1,6}\.\d{1,6}\.\d{1,6}$/, "Use a version like 1.4.0."),
-  description: text(300, "Say in a sentence what it is like."),
-  publisher: text(80, "Say who made it."),
+  description: text(300, "Enter a description."),
+  publisher: text(80, "Enter who made it."),
   license: text(60, "Choose a licence."),
-  source: z.union([z.literal(""), z.url({ protocol: /^https$/, error: "Use an address that starts with https://." }).max(300)]).default(""),
+  source: z.union([z.literal(""), z.url({ protocol: /^https$/, error: "Use a URL that starts with https://." }).max(300)]).default(""),
   fonts: z.record(z.string().max(80), z.string().max(80)).default({}),
   pictures: z.array(z.string().max(120)).max(40).default([]),
 });

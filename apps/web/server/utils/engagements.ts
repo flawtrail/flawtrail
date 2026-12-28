@@ -58,7 +58,7 @@ interface MadeFrom {
 
 /** Makes an engagement with the rights of `planner`, who leads it unless they named somebody else. */
 export async function createEngagement(planner: SessionUser, b: z.infer<typeof newEngagementSchema>, { by, ask, status = "planned" }: MadeFrom = {}): Promise<{ id: string; code: string; audit: Omit<ActivityInput, "actor"> }> {
-  if (b.startDate && b.endDate && b.endDate < b.startDate) throw createError({ statusCode: 400, statusMessage: "The test period ends before it starts." });
+  if (b.startDate && b.endDate && b.endDate < b.startDate) throw createError({ statusCode: 400, statusMessage: "The testing window ends before it starts." });
   if (b.language) checkReportLanguage(b.language, (await orgSettings()).defaultLanguage);
   const customer = await requireCustomer(planner, b.customerId);
   const themeId = b.themeId === undefined ? customer?.themeId : b.themeId;
@@ -71,20 +71,20 @@ export async function createEngagement(planner: SessionUser, b: z.infer<typeof n
     orgSettings(),
     prisma.checklistTemplate.findMany({ where: { id: { in: b.checklistTemplateIds }, archived: false } }),
   ]);
-  if (b.leadId && !lead) throw createError({ statusCode: 400, statusMessage: customer ? `Choose an active person who works for ${customer.name} as lead.` : "Choose an active person as lead." });
+  if (b.leadId && !lead) throw createError({ statusCode: 400, statusMessage: customer ? `Choose an active person with access to ${customer.name} as lead.` : "Choose an active person as lead." });
   if (b.vendorId && !vendor) throw createError({ statusCode: 400, statusMessage: "That consultancy doesn't exist." });
 
   const labels = theme ? parseThemeTokens(theme.latestVersion?.tokens ?? theme.draft).labels : [];
   const label = b.label ?? labels.find((l) => l.key === "confidential")?.key ?? labels[0]?.key ?? "confidential";
   // It doesn't get to work in one that nobody put it on, nor to choose a lower classification.
-  if (by && by.agent.actsFor?.aiBlockedLabels !== null && org.aiBlockedLabels.includes(label)) throw createError({ statusCode: 409, statusMessage: "New engagements here have a classification that is kept away from AI. Ask a person to make it." });
+  if (by && by.agent.actsFor?.aiBlockedLabels !== null && org.aiBlockedLabels.includes(label)) throw createError({ statusCode: 409, statusMessage: "New engagements get a classification that AI is turned off for. Ask the user to create it." });
 
   const e = await prisma.$transaction(async (tx) => {
     // One at a time: two at once would get the same code.
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('new engagement'))`;
     if (by) {
       const same = await tx.engagement.findFirst({ where: { AND: [teamScope(by.agent), { status: { in: OPEN_ENGAGEMENTS }, type: b.type, customerId: customer?.id ?? null, title: { equals: b.title, mode: "insensitive" } }] }, select: { id: true, code: true } });
-      if (same) throw createError({ statusCode: 409, statusMessage: `There is one already: ${same.code}, with the id ${same.id}. Use that.` });
+      if (same) throw createError({ statusCode: 409, statusMessage: `It already exists: ${same.code}, with the id ${same.id}. Use that.` });
     }
     const made = await tx.engagement.create({
       data: {

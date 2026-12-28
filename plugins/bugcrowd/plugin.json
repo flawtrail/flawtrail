@@ -1,9 +1,9 @@
 {
   "id": "bugcrowd",
   "name": "Bugcrowd",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "api": 1,
-  "description": "Brings accepted submissions from your Bugcrowd programme, and shows on the finding where the submission stands.",
+  "description": "Imports accepted submissions from your Bugcrowd programme, and shows on the finding where the submission stands.",
   "publisher": "Flawtrail",
   "license": "MIT",
   "source": "https://github.com/flawtrail/flawtrail/tree/main/plugins/bugcrowd",
@@ -12,22 +12,22 @@
   "permissions": ["read:engagements", "read:findings", "read:drafts", "write:inbox", "write:triage"],
   "hosts": ["api.bugcrowd.com"],
   "settings": [
-    { "key": "username", "label": "API token username", "type": "text", "required": true, "help": "Bugcrowd shows two parts when you make a token. This is the first, before the colon." },
+    { "key": "username", "label": "API token username", "type": "text", "required": true, "help": "Bugcrowd shows two parts when you create a token. This is the first, before the colon." },
     { "key": "token", "label": "API token password", "type": "secret", "required": true, "help": "The second part, after the colon. Bugcrowd shows it once." },
     { "key": "program", "label": "Programme code", "type": "text", "required": true, "placeholder": "acme", "help": "The last part of its address on Bugcrowd." },
     {
       "key": "which",
-      "label": "Which submissions",
+      "label": "Submissions to import",
       "type": "select",
       "options": [
-        { "value": "accepted", "label": "Triaged and unresolved ones" },
-        { "value": "open", "label": "New ones too, before anybody looked at them" }
+        { "value": "accepted", "label": "Triaged and unresolved submissions" },
+        { "value": "open", "label": "New submissions too" }
       ],
       "default": "accepted"
     },
     { "key": "engagement", "label": "Engagement", "type": "text", "placeholder": "PT-27-003", "help": "With the code of an engagement in Flawtrail, submissions go to its triage. Leave it empty for the shared inbox." },
     { "key": "hookSecret", "label": "Webhook secret", "type": "secret", "help": "Only for the webhook. Bugcrowd shows it on the webhook's edit page." },
-    { "key": "comment", "label": "Comment on the submission when a retest passed", "type": "boolean", "default": false, "help": "A comment with the finding's number and address, for your own team only. The researcher and Bugcrowd can't read it. AI agents can then ask to write one too." },
+    { "key": "comment", "label": "Comment on the submission when a retest passes", "type": "boolean", "default": false, "help": "A comment with the finding's number and address, for your own team only. The researcher and Bugcrowd can't read it. AI agents can then ask to write one too." },
     { "key": "resolve", "label": "Let testers mark a submission as resolved", "type": "boolean", "default": false, "help": "Adds a button under the finding, which asks first. AI agents can then ask for it too." }
   ],
   "events": ["retest_passed"],
@@ -40,14 +40,14 @@
       "label": "Mark resolved on Bugcrowd",
       "icon": "circle-check",
       "who": "edit",
-      "confirm": "This moves the finding's submission to Resolved on Bugcrowd, or all of them if it has several. The researcher can see it. It pays nobody. It can't be taken back from here."
+      "confirm": "This moves the finding's submission to Resolved on Bugcrowd, or all of them if it has several. The researcher can see it. It pays nobody. You can't undo this from Flawtrail."
     }
   ],
   "tools": [
     {
       "id": "find_report",
       "title": "Find the submission of a finding",
-      "description": "Says which Bugcrowd submission a finding came from and where it stands there now: its status, whether it is still open, when it was sent in, and a link. An empty list means that the finding didn't come from Bugcrowd. Look here before you ask to comment on a submission or to mark it as resolved.",
+      "description": "Says which Bugcrowd submission a finding came from and where it stands there now: its status, whether it is still open, when it was submitted, and a link. An empty list means that the finding didn't come from Bugcrowd. Look here before you ask to comment on a submission or to mark it as resolved.",
       "level": "read",
       "input": [{ "key": "finding", "label": "Finding", "type": "finding", "description": "The finding to look up." }]
     },

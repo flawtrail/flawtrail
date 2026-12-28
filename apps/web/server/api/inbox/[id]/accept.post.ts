@@ -13,13 +13,13 @@ const body = z.object({
 
 export default defineEventHandler(async (event) => {
   const { user, item } = await requireInboxItem(event, param(event));
-  if (!maySortInbox(user)) deny("Only people who sort the inbox can accept a report.");
+  if (!maySortInbox(user)) deny("Only people who triage the inbox can accept a report.");
   const { engagementId, systemId, into } = await readValid(event, body);
   const engagement = await prisma.engagement.findFirst({ where: { AND: [{ id: engagementId }, await sortScope(user)] } });
   if (!engagement) throw createError({ statusCode: 400, statusMessage: "Choose an engagement that is still open." });
   const system = systemId ? await prisma.system.findFirst({ where: { ...wall(user), id: systemId, archived: false }, select: { id: true, name: true, customerId: true } }) : null;
   if (systemId && !system) throw createError({ statusCode: 400, statusMessage: "That system doesn't exist." });
-  if (system && system.customerId !== engagement.customerId) throw createError({ statusCode: 400, statusMessage: `${system.name} belongs to somebody else than ${engagement.code}. Choose an engagement and a system of the same customer.` });
+  if (system && system.customerId !== engagement.customerId) throw createError({ statusCode: 400, statusMessage: `${system.name} doesn't belong to the same customer as ${engagement.code}. Choose an engagement and a system for the same customer.` });
 
   const writes = !!(await engagementAccessFor(user, engagement))?.canWrite;
 

@@ -134,7 +134,7 @@ async function save() {
       const ed = editors[k];
       if (ed) narrBase[k] = narrNow[k] = JSON.stringify(ed.getJSON());
     }
-    toast.success("Template saved", { description: row.usedBy ? "Findings written earlier keep their own text." : undefined });
+    toast.success("Template saved", { description: row.usedBy ? "Existing findings aren't changed." : undefined });
     void load(true);
     return true;
   } finally {
@@ -166,7 +166,7 @@ useEventListener(import.meta.client ? window : null, "beforeunload", (e: BeforeU
 async function setArchived(archived: boolean) {
   const row = await api<TemplateDetail>(`/api/finding-templates/${id}`, { method: "PATCH", body: { archived } });
   data.value = row;
-  toast.success(archived ? "Template archived" : "Template restored", { description: archived ? "Testers no longer see it. Findings written from it keep their text." : undefined });
+  toast.success(archived ? "Template archived" : "Template restored", { description: archived ? "It is hidden from testers. Existing findings aren't changed." : undefined });
   void load(true);
 }
 const confirmDelete = ref(false);
@@ -182,14 +182,14 @@ async function removeForGood() {
 const menu = computed(() => [
   data.value!.archived
     ? { label: "Restore", icon: "archive-restore", onSelect: () => setArchived(false) }
-    : { label: "Archive", icon: "archive", description: "Hide it from testers", onSelect: () => setArchived(true) },
+    : { label: "Archive", icon: "archive", description: "Hides it from testers", onSelect: () => setArchived(true) },
   { separator: true as const },
   {
-    label: "Delete for good",
+    label: "Delete permanently",
     icon: "trash-2",
     danger: true,
     disabled: data.value!.usedBy > 0,
-    description: data.value!.usedBy ? "Findings came from it: archive it instead" : undefined,
+    description: data.value!.usedBy ? "Used by findings. Archive it instead" : undefined,
     onSelect: () => (confirmDelete.value = true),
   },
 ]);
@@ -247,7 +247,7 @@ const mobilePanel = ref<"content" | "classification">("content");
           <p class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
             <SeverityBadge :severity="form.severity" :score="cvss?.score ?? null" />
             <span>{{ form.category || "No category" }}</span>
-            <span v-if="data!.usedBy">Started {{ plural(data!.usedBy, "finding") }}.{{ canEdit ? " Changes apply to findings written from now on." : "" }}</span>
+            <span v-if="data!.usedBy">Used in {{ plural(data!.usedBy, "finding") }}.{{ canEdit ? " Changes only apply to new findings." : "" }}</span>
             <span v-else>Not used in a finding yet.</span>
           </p>
 
@@ -314,7 +314,7 @@ const mobilePanel = ref<"content" | "classification">("content");
               <span>scores as {{ SEVERITY_META[cvss.severity].label.toLowerCase() }}</span>
               <Button v-if="cvssHint" size="xs" variant="ghost" @click="form.severity = cvss.severity">Use {{ SEVERITY_META[cvss.severity].label }}</Button>
             </div>
-            <p v-else-if="!cvssError" class="sk-help">Optional. Paste a CVSS 3.1 or 4.0 base vector; the score follows.</p>
+            <p v-else-if="!cvssError" class="sk-help">Optional. Paste a CVSS 3.1 or 4.0 base vector to calculate the score.</p>
           </div>
 
           <TextField v-model="form.cwe" label="CWE" placeholder="639" input-class="font-mono text-xs" :error="cweError" :help="cweHelp" />
@@ -322,8 +322,8 @@ const mobilePanel = ref<"content" | "classification">("content");
 
           <div class="border-t border-line" />
 
-          <TextField v-model="form.category" label="Category" placeholder="e.g. Access control" :error="form.category.trim() ? null : 'Choose a category.'" help="Groups the library. Testers browse by it." />
-          <TextField v-model="form.tags" label="Tags" placeholder="headers, tls" help="Comma separated. Searchable." />
+          <TextField v-model="form.category" label="Category" placeholder="e.g. Access control" :error="form.category.trim() ? null : 'Choose a category.'" help="Used to group templates in the library." />
+          <TextField v-model="form.tags" label="Tags" placeholder="headers, tls" help="Separate tags with commas." />
           <Field label="Language" help="Used for spelling and hyphenation.">
             <Select v-model="form.language" :options="languageOptions('reports', data!.language)" aria-label="Language" />
           </Field>
@@ -355,7 +355,7 @@ const mobilePanel = ref<"content" | "classification">("content");
     </Dialog>
 
     <Dialog v-model:open="confirmDelete" title="Delete template" size="sm">
-      <p class="text-sm text-ink-2">Delete “{{ data!.title }}” for good? No finding was written from it, so nothing else changes.</p>
+      <p class="text-sm text-ink-2">Delete “{{ data!.title }}” permanently? It isn't used by any findings.</p>
       <template #footer>
         <Button variant="ghost" @click="confirmDelete = false">Cancel</Button>
         <Button variant="danger" @click="removeForGood">Delete</Button>

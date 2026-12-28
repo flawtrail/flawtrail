@@ -5,5 +5,5 @@ import { Icon } from "@flawtrail/ui";
 </script>
 
 <template>
-  <span class="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-ink-2"><Icon name="lock-keyhole" :size="12" class="text-muted" />Locked away</span>
+  <span class="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-ink-2"><Icon name="lock-keyhole" :size="12" class="text-muted" />Locked</span>
 </template>

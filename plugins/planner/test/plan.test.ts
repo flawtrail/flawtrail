@@ -61,7 +61,7 @@ describe("rows of people", () => {
   it("has no agents, but names them with the team", () => {
     const [ingrid, ...others] = rows(engagement("A", "2027-01-18", "2027-01-22", "Ingrid lead, Scout agent"));
     expect(others).toEqual([]);
-    expect(ingrid!.bars[0]!.facts).toContainEqual({ label: "Team", value: "Ingrid (lead), Scout (agent)" });
+    expect(ingrid!.bars[0]!.facts).toContainEqual({ label: "Team", value: "Ingrid (lead), Scout (AI agent)" });
   });
 
   it("puts someone's own tests above what they only review, and shows delivered ones quietly", () => {
@@ -76,7 +76,7 @@ describe("rows of people", () => {
 
   it("reads a bar out in full, starting with the words on it", () => {
     const [, ingrid] = rows(engagement("PT-27-014", "2027-01-18", "2027-01-22", "Ingrid lead, Jonas tester, Amina reviewer", { title: "Customer portal", status: "active" }));
-    expect(barWords(ingrid!.bars[0]!)).toBe("PT-27-014 Customer portal. Test window: 18–22 January. Status: Testing. Role: Lead. Type: Web application. Team: Ingrid (lead), Jonas, Amina (QA reviewer)");
+    expect(barWords(ingrid!.bars[0]!)).toBe("PT-27-014 Customer portal. Testing window: 18–22 January. Status: Testing. Role: Lead. Type: Web application. Team: Ingrid (lead), Jonas, Amina (QA reviewer)");
   });
 });
 
@@ -85,7 +85,7 @@ describe("rows of engagements", () => {
 
   it("has the ones in this time, the first to start on top", () => {
     const all = rows(engagement("B", "2027-02-01", "2027-02-05", "Ingrid lead, Jonas tester, Amina reviewer"), engagement("A", "2026-12-14", "2027-01-04"), engagement("C", "2027-08-02", "2027-08-06"), engagement("D", null, null));
-    expect(all.map((r) => [r.title, r.detail, r.bars[0]!.rest])).toEqual([["Test A", "A · Web application", "Nobody to test it"], ["Test B", "B · Web application", "Ingrid, Jonas"]]);
+    expect(all.map((r) => [r.title, r.detail, r.bars[0]!.rest])).toEqual([["Test A", "A · Web application", "No tester"], ["Test B", "B · Web application", "Ingrid, Jonas"]]);
   });
 
   it("says where the people are at the same time, and only for the days that count here", () => {

@@ -151,19 +151,19 @@ test("an administrator turns time away on, and adds a conference for somebody", 
   await turn(false);
   await page.goto("/settings");
   // The box itself is out of sight, under what is drawn for it.
-  await page.getByRole("checkbox", { name: "People can add when they are away" }).press("Space");
+  await page.getByRole("checkbox", { name: "Let testers add time away" }).press("Space");
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect.poll(async () => (await list(admin, jonas)).offered).toBe(true);
   await page.reload();
-  await expect(page.getByRole("checkbox", { name: "People can add when they are away" })).toBeChecked();
+  await expect(page.getByRole("checkbox", { name: "Let testers add time away" })).toBeChecked();
 
   await page.goto("/settings/people");
   await page.getByRole("row", { name: /Jonas Berg/ }).click();
   const sheet = page.getByRole("dialog").filter({ hasText: "Jonas Berg" });
-  await expect(sheet.getByText("Nothing added.")).toBeVisible();
-  await sheet.getByRole("combobox", { name: "Kind" }).click();
+  await expect(sheet.getByText("No time away added.")).toBeVisible();
+  await sheet.getByRole("combobox", { name: "Type" }).click();
   await page.getByRole("option", { name: "Conference" }).click();
-  await sheet.getByRole("textbox", { name: "Which one" }).fill("DEF CON");
+  await sheet.getByRole("textbox", { name: "Event name" }).fill("DEF CON");
   await sheet.getByRole("button", { name: /Days away/ }).click();
   const calendar = page.getByRole("dialog", { name: "Days away" });
   await writeDays(calendar, day(5), day(9));
@@ -194,7 +194,7 @@ test("people find it in the menu under their name, and an administrator turns it
     await page.getByRole("menuitem", { name: "Time away" }).click();
     const dialog = page.getByRole("dialog", { name: "Time away" });
     await dialog.getByRole("button", { name: "Turn it on" }).click();
-    await expect(dialog.getByText("Nothing added.")).toBeVisible();
+    await expect(dialog.getByText("No time away added.")).toBeVisible();
     await dialog.getByRole("button", { name: /Days away/ }).click();
     const calendar = page.getByRole("dialog", { name: "Days away" });
     await writeDays(calendar, day(12), day(15));
@@ -207,9 +207,9 @@ test("people find it in the menu under their name, and an administrator turns it
     await page.goto(`/people/${me}`);
     const away = page.getByRole("region", { name: "Away" });
     await expect(away.getByRole("listitem")).toContainText("Holiday");
-    await away.getByRole("button", { name: "Change" }).click();
+    await away.getByRole("button", { name: "Edit" }).click();
     await dialog.getByRole("button", { name: /^Remove Holiday/ }).click();
-    await expect(dialog.getByText("Nothing added.")).toBeVisible();
+    await expect(dialog.getByText("No time away added.")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(away.getByRole("listitem")).toHaveCount(0);
     await expect(away.getByRole("button", { name: "Add time away" })).toBeVisible();
@@ -218,7 +218,7 @@ test("people find it in the menu under their name, and an administrator turns it
     await theirs.reload();
     await menu(theirs, "Pentester");
     await theirs.getByRole("menuitem", { name: "Time away" }).click();
-    await expect(theirs.getByRole("dialog", { name: "Time away" }).getByText("Nothing added.")).toBeVisible();
+    await expect(theirs.getByRole("dialog", { name: "Time away" }).getByText("No time away added.")).toBeVisible();
   } finally {
     await context.close();
   }

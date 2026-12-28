@@ -1,10 +1,10 @@
 {
   "id": "azure-devops",
   "name": "Azure DevOps",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "api": 1,
   "minFlawtrail": "0.1.0-beta.12",
-  "description": "Makes Azure DevOps work items for released findings and keeps the two in step. For Azure DevOps Services and Azure DevOps Server.",
+  "description": "Creates Azure DevOps work items for released findings and keeps the two in step. For Azure DevOps Services and Azure DevOps Server.",
   "publisher": "Flawtrail",
   "license": "MIT",
   "source": "https://github.com/flawtrail/flawtrail/tree/main/plugins/azure-devops",
@@ -31,21 +31,21 @@
     { "key": "done", "label": "States that mean done", "type": "text", "placeholder": "Resolved, Closed", "help": "With commas between them. Empty: the states that Azure DevOps itself counts as resolved or completed." },
     {
       "key": "content",
-      "label": "What a ticket says",
+      "label": "Work item content",
       "type": "select",
       "options": [
         { "value": "short", "label": "Title, severity, targets and a link" },
         { "value": "full", "label": "The full write-up as well" }
       ],
       "default": "short",
-      "help": "The write-up says how to exploit the hole. Choose the full text only when everyone who can read the project may know that."
+      "help": "The write-up says how to exploit the vulnerability. Choose the full text only when everyone who can read the project may know that."
     },
     { "key": "onRelease", "label": "Create a work item when a finding is released", "type": "boolean", "default": false, "help": "Without this, people press “Create work item” on the finding." },
-    { "key": "retest", "label": "Ask for a retest when the work item is done", "type": "boolean", "default": true, "help": "Flawtrail looks at the work items every 15 minutes, or hears it at once through a service hook." },
+    { "key": "retest", "label": "Request a retest when the work item is done", "type": "boolean", "default": true, "help": "Flawtrail looks at the work items every 15 minutes, or hears it at once through a service hook." },
     { "key": "hookSecret", "label": "Service hook secret", "type": "secret", "hosts": [], "help": "Only for the service hook. The same long, random text as the password there. Use letters and digits. Without a service hook, Flawtrail looks every 15 minutes." }
   ],
   "events": ["released_finding", "changed_remediation", "requested_retest", "retest_passed", "retest_failed", "accepted_risk", "risk_acceptance_expired", "marked_false_positive"],
-  "schedules": [{ "id": "follow", "label": "Look at the tickets of open findings", "every": "15m" }],
+  "schedules": [{ "id": "follow", "label": "Check the work items of open findings", "every": "15m" }],
   "hooks": [{ "id": "changed", "label": "Service hook for Azure DevOps", "help": "Paste it as the URL of a “Web Hooks” subscription for “Work item updated”, with the service hook secret as the password under Basic authentication." }],
   "actions": [
     {
@@ -56,20 +56,20 @@
       "who": "remediate",
       "confirm": "This sends the finding's title, severity, CVSS, targets and a link to Azure DevOps, and the write-up if an administrator chose that. Everyone who can read the project can read the work item."
     },
-    { "id": "test", "label": "Try the connection to Azure DevOps", "icon": "plug", "places": ["palette"], "who": "edit" }
+    { "id": "test", "label": "Test the connection to Azure DevOps", "icon": "plug", "places": ["palette"], "who": "edit" }
   ],
   "tools": [
     {
       "id": "find_ticket",
       "title": "Look up the Azure DevOps ticket",
-      "description": "Says which work item in Azure DevOps follows a finding and where it stands: its name and address, its status, whether the work is to do, in progress or done, and who has it. Use it before you say that nobody works on a finding, and before you ask for a ticket. A ticket that is done doesn't mean that the hole is gone; only a retest shows that. When there is no ticket to look at, \"why\" says so.",
+      "description": "Says which work item in Azure DevOps follows a finding and where it stands: its name and address, its status, whether the work is to do, in progress or done, and who has it. Use it before you say that nobody works on a finding, and before you ask for a ticket. A ticket that is done doesn't mean that the vulnerability is fixed; only a retest shows that. When there is no ticket to look at, \"why\" says so.",
       "level": "read",
       "input": [{ "key": "finding", "label": "Finding", "type": "finding", "description": "Whose ticket to look up." }]
     },
     {
       "id": "create_ticket",
       "title": "Create an Azure DevOps ticket",
-      "description": "Makes a work item in Azure DevOps for a released finding and saves it on the finding. Use it when a finding has to be fixed and has no ticket yet. The ticket is written from the finding, so there is nothing to fill in: title, severity, targets and a link, and the write-up if an administrator chose that. A finding gets one ticket.",
+      "description": "Creates a work item in Azure DevOps for a released finding and saves it on the finding. Use it when a finding has to be fixed and has no ticket yet. The ticket is written from the finding, so there is nothing to fill in: title, severity, targets and a link, and the write-up if an administrator chose that. A finding gets one ticket.",
       "level": "ask",
       "button": "Create ticket",
       "who": "remediate",
@@ -78,7 +78,7 @@
     {
       "id": "comment",
       "title": "Comment on the Azure DevOps ticket",
-      "description": "Writes on the Azure DevOps ticket of a finding, for the people who fix it: where the cause is, what a fix has to cover, a question. A link to the finding is added. Flawtrail already writes there automatically when the status changes and when a retest is asked for, passes or fails, so don't repeat that.",
+      "description": "Writes on the Azure DevOps ticket of a finding, for the people who fix it: where the cause is, what a fix has to cover, a question. A link to the finding is added. Flawtrail already writes there automatically when the status changes and when a retest is requested, passes or fails, so don't repeat that.",
       "level": "ask",
       "button": "Send to Azure DevOps",
       "who": "remediate",

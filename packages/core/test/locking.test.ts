@@ -44,9 +44,9 @@ describe("a passphrase", () => {
 
   it("says what is missing rather than that it is wrong", () => {
     const p = made();
-    expect(passphraseProblem("")).toMatch(/7 groups of 5\. Something is missing/);
-    expect(passphraseProblem(p.slice(0, 20))).toMatch(/Something is missing/);
-    expect(passphraseProblem(`${p}-${passphraseGroup(7, [1, 2, 3, 4])}`)).toMatch(/too long/);
+    expect(passphraseProblem("")).toMatch(/7 groups of 5\. Some characters are missing/);
+    expect(passphraseProblem(p.slice(0, 20))).toMatch(/Some characters are missing/);
+    expect(passphraseProblem(`${p}-${passphraseGroup(7, [1, 2, 3, 4])}`)).toMatch(/too many characters/);
     // Letters that aren't on the paper because they look like others.
     expect(passphraseProblem(p.replace(/^./, "0"))).toMatch(/^Group 1, /);
   });
@@ -58,8 +58,8 @@ it("only what is delivered can be locked away", () => {
 });
 
 it("says how much is in it, without what there is none of", () => {
-  expect(lockedWords({ findings: 1, evidence: 1200, files: 0, log: 2, reports: 2 })).toEqual(["1 finding", "1,200 pieces of evidence", "2 entries of the activity log", "2 delivered reports"]);
-  expect(cleanUpWords(["activity", "evidence", "nonsense"])).toBe("Evidence and details in the audit log");
+  expect(lockedWords({ findings: 1, evidence: 1200, files: 0, log: 2, reports: 2 })).toEqual(["1 finding", "1,200 pieces of evidence", "2 activity log entries", "2 delivered reports"]);
+  expect(cleanUpWords(["activity", "evidence", "nonsense"])).toBe("Evidence and audit log details");
 });
 
 it("counts months as people do", () => {

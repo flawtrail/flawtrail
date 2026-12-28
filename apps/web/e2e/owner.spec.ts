@@ -23,7 +23,7 @@ test("an owner sees their released findings and can act on them", async ({ page 
   // Owners fix; they don't edit the write-up or take part in QA.
   await expect(page.getByRole("button", { name: "Send to QA" })).toHaveCount(0);
   await expect(page.getByRole("textbox", { name: "Title" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /Accept the risk|Ask for a retest/ }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: /Accept risk|Request a retest/ }).first()).toBeVisible();
   await expectNoHorizontalOverflow(page);
 });
 

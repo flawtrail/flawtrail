@@ -104,13 +104,13 @@ describe("what went wrong, in our own words", () => {
 
   it.each([
     ["AUTH", "535 5.7.8 robot@10.1.2.3 bad password", "The mail server refused the user name or password (535).", "retry"],
-    ["MAIL", "550 relay-7.internal says no", "The mail server refuses the address emails come from (550).", "retry"],
-    ["RCPT", "550 no such user at relay-7.internal", "The mail server refuses this person's address (550).", "refused"],
-    ["RCPT", "451 come back later", "The mail server refuses this person's address (451).", "retry"],
-    [".", "554 looks like spam to relay-7.internal", "The mail server refused it (554).", "refused"],
-    [".", "452 full", "The mail server refused it (452).", "retry"],
+    ["MAIL", "550 relay-7.internal says no", "The mail server refused the sender address (550).", "retry"],
+    ["RCPT", "550 no such user at relay-7.internal", "The mail server refused the recipient's address (550).", "refused"],
+    ["RCPT", "451 come back later", "The mail server refused the recipient's address (451).", "retry"],
+    [".", "554 looks like spam to relay-7.internal", "The mail server refused the email (554).", "refused"],
+    [".", "452 full", "The mail server refused the email (452).", "retry"],
     [".", null, "The connection broke while it was being sent. It may have arrived.", "unknown"],
-    ["RCPT", null, "The connection to the mail server broke.", "retry"],
+    ["RCPT", null, "The connection to the mail server was lost.", "retry"],
   ])("%s → %s", async (command, answer, words, outcome) => {
     await start({ answer: said({ [command]: answer }) });
     const e = await failure(send(secret()));

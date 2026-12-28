@@ -41,7 +41,7 @@ test("somebody signs in in the language of their browser, and chooses Norwegian 
   const p = await newPerson();
   await signIn(page, { ...p, password: "something else" });
   await language(page, "nb");
-  await expect(page.getByText("E-posten og passordet passer ikke til noen konto.")).toBeVisible();
+  await expect(page.getByText("Feil e-post eller passord.")).toBeVisible();
   await expectNoHorizontalOverflow(page);
 
   // The organisation has English, and they haven't chosen yet.
@@ -77,7 +77,7 @@ test("the organisation's language is for everybody who hasn't chosen one", async
     expect((await admin.patch("/api/settings", { data: { appLanguage: "nb" } })).ok()).toBe(true);
     await signIn(page, p);
     await heading(page, "Kontoen din");
-    await expect(page.getByRole("combobox", { name: "Språk" })).toContainText("Som organisasjonen: Norsk bokmål");
+    await expect(page.getByRole("combobox", { name: "Språk" })).toContainText("Samme som organisasjonen: Norsk bokmål");
   } finally {
     await admin.patch("/api/settings", { data: { appLanguage: "en" } });
     await admin.dispose();

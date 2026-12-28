@@ -68,14 +68,14 @@ async function removePassword() {
 async function setEnabled(on: boolean) {
   await api("/api/settings/email", { method: "PATCH", body: { enabled: on } }).catch(() => undefined);
   await refresh();
-  if (data.value?.enabled === on) toast.success(on ? "Email is on" : "Email is off", on ? undefined : { description: "What was waiting to go out isn't sent." });
+  if (data.value?.enabled === on) toast.success(on ? "Email is on" : "Email is off", on ? undefined : { description: "Emails in the queue won't be sent." });
 }
 const testing = ref(false);
 async function test() {
   testing.value = true;
   try {
     const r = await api<{ ok: boolean; to: string; error?: string }>("/api/settings/email-test", { method: "POST" });
-    if (r.ok) toast.success("The mail server took it", { description: `Look for it in ${r.to}, also among spam.` });
+    if (r.ok) toast.success("Test email sent", { description: `Check the inbox and spam folder of ${r.to}, also among spam.` });
     else toast.error("The test wasn't sent", { description: r.error });
   } finally {
     testing.value = false;
@@ -91,14 +91,14 @@ const RESULT: Record<string, { label: string; tone: Tone }> = {
 </script>
 
 <template>
-  <AppPage title="Email" description="Tell people when something waits for them: a finding to fix, a deadline, a retest, a review. What happens within a couple of minutes arrives as one email, and everyone chooses under Notifications what they want to hear about.">
+  <AppPage title="Email" description="Email people when they have something to do, such as a finding to fix, a due date, a retest or a review. Events within a couple of minutes are sent as one email. Each person chooses what to get under Notifications.">
 
     <template v-if="data">
-      <SettingsSection title="Status" description="Emails go out as soon as this is on.">
+      <SettingsSection title="Status" description="Emails are sent as soon as this is on.">
         <div class="flex items-center justify-between gap-4 rounded-sm border border-line px-4 py-3">
           <div>
             <p class="text-sm font-medium text-ink">{{ data.enabled ? "On" : "Off" }}</p>
-            <p class="text-xs text-muted">{{ data.problem ?? (data.enabled ? "People hear about what waits for them." : "Ready. Send yourself a test first.") }}</p>
+            <p class="text-xs text-muted">{{ data.problem ?? (data.enabled ? "Emails are being sent." : "Ready. Send yourself a test first.") }}</p>
           </div>
           <Switch :model-value="data.enabled" :disabled="!data.enabled && !!data.problem" size="md" aria-label="Email on" @update:model-value="setEnabled" />
         </div>
@@ -109,7 +109,7 @@ const RESULT: Record<string, { label: string; tone: Tone }> = {
       </SettingsSection>
 
       <form @submit.prevent="save">
-        <SettingsSection title="Mail server" description="Any server that takes mail over SMTP. Its certificate is checked, and the password is stored encrypted and never shown again.">
+        <SettingsSection title="Mail server" description="Any SMTP server. Its certificate is checked. The password is stored encrypted and never shown again.">
           <div class="grid grid-cols-[minmax(0,1fr)_6.5rem] gap-4">
             <TextField v-model="form.host" label="Server" placeholder="mail.example.com" autocomplete="off" spellcheck="false" />
             <TextField v-model="form.port" label="Port" autocomplete="off" />
@@ -118,10 +118,10 @@ const RESULT: Record<string, { label: string; tone: Tone }> = {
             <Segmented :model-value="form.security" aria-label="Encryption" class="self-start" :options="securities" @update:model-value="(v) => v && chooseSecurity(v as SmtpSecurity)" />
           </Field>
           <Notice v-if="form.security === 'none'" role="status">
-            Anybody on the way to the mail server can read the emails{{ form.user.trim() ? ", the user name and the password" : "" }}, and change them. Use this only for a server on the same machine or in a closed network.
+            Without encryption, anyone on the network path can read and change the emails{{ form.user.trim() ? ", and read the user name and password" : "" }}. Use this only for a server on the same machine or in a closed network.
           </Notice>
           <div class="grid items-start gap-4 @lg/fields:grid-cols-2">
-            <TextField v-model="form.user" label="User name" autocomplete="off" spellcheck="false" help="Leave empty when the server doesn't ask for one." />
+            <TextField v-model="form.user" label="User name" autocomplete="off" spellcheck="false" help="Leave empty if the server doesn't need one." />
             <div class="flex items-start gap-2">
               <TextField
                 v-model="form.password"
@@ -130,34 +130,34 @@ const RESULT: Record<string, { label: string; tone: Tone }> = {
                 label="Password"
                 class="flex-1"
                 :placeholder="data.passwordSet && !moved ? 'Stored. Type to replace.' : ''"
-                :help="needsPassword ? 'Fill it in again. The stored one was given for another server, port or encryption, and is never sent anywhere else.' : 'Changing the server, port or encryption clears it.'"
+                :help="needsPassword ? 'Enter the password again. The stored one is only used with the server, port and encryption it was saved for.' : 'If you change the server, port or encryption, you have to enter it again.'"
               />
               <Button v-if="data.passwordSet && !data.enabled" variant="ghost" class="mt-6.5" @click="removePassword">Remove</Button>
             </div>
           </div>
-          <TextField v-model="form.from" type="email" label="Emails come from" placeholder="pentest@example.com" autocomplete="off" help="An address the mail server lets you send as. Replies go there, not to this app, so choose one that somebody reads." />
+          <TextField v-model="form.from" type="email" label="From address" placeholder="pentest@example.com" autocomplete="off" help="An address the mail server lets you send from. Replies go there, so use one that somebody reads." />
         </SettingsSection>
 
-        <SettingsSection title="What an email says" description="An inbox is not a safe place for open weaknesses: mail is copied, forwarded and kept for years.">
-          <Switch v-model="form.details" label="Name the findings" help="Adds each finding's number, title, severity and deadline. Titles are written by people, so they can give away what is wrong and where. Without this an email says only what kind of thing waits, how many, and for which system or engagement code." />
-          <p class="text-xs text-muted">Descriptions, evidence, comments and the list of affected addresses are never in an email. Everything else is behind a link, where people sign in.</p>
+        <SettingsSection title="Email content" description="Mailboxes are not a safe place for details about open vulnerabilities: email is copied, forwarded and kept for years.">
+          <Switch v-model="form.details" label="Include finding titles" help="Adds each finding's number, title, severity and due date. A title can reveal what the vulnerability is and where. When off, emails only say what needs doing, how many, and for which system or engagement code." />
+          <p class="text-xs text-muted">Descriptions, evidence, comments and affected targets are never included. People follow a link and sign in to see them.</p>
         </SettingsSection>
 
         <SaveBar :dirty="dirty" :saving="saving" class="mb-5">
-          <Button variant="secondary" :disabled="!!data.problem || dirty" :loading="testing" @click="test">Send a test to me</Button>
-          <p v-if="dirty" class="text-xs text-muted">Save first: a test uses the saved settings.</p>
+          <Button variant="secondary" :disabled="!!data.problem || dirty" :loading="testing" @click="test">Send me a test email</Button>
+          <p v-if="dirty" class="text-xs text-muted">Save first. The test uses the saved settings.</p>
         </SaveBar>
       </form>
 
-      <SettingsSection title="Latest emails" description="Whether they got through to the mail server. What happens after that, only the mail server knows. Kept for 30 days.">
+      <SettingsSection title="Latest emails" description="Shows whether the mail server accepted each email, not whether it was delivered. Kept for 30 days.">
         <ul v-if="data.latest.length" class="divide-y divide-line">
           <li v-for="(e, i) in data.latest" :key="i" class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 py-2 first:pt-0 last:pb-0">
             <span class="min-w-0 truncate text-sm text-ink">{{ e.person.name }}</span>
             <span class="flex items-center gap-3 text-xs text-muted">{{ timeAgo(e.at) }}<StatusMark :tone="RESULT[e.status]!.tone" :label="RESULT[e.status]!.label" /></span>
-            <span class="w-full text-xs text-muted">{{ plural(e.about, "thing") }} in it{{ e.error ? `. ${e.error}` : "" }}</span>
+            <span class="w-full text-xs text-muted">{{ plural(e.about, "event") }}{{ e.error ? `. ${e.error}` : "" }}</span>
           </li>
         </ul>
-        <p v-else class="text-sm text-muted">Nothing sent yet.</p>
+        <p v-else class="text-sm text-muted">No emails sent yet.</p>
       </SettingsSection>
     </template>
   </AppPage>

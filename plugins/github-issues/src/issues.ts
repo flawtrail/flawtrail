@@ -134,7 +134,7 @@ export function issuesOf(flawtrail: Flawtrail) {
 
     async create(repository: string, issue: { title: string; body: string; labels: string[]; assignees: string[] }): Promise<Issue> {
       const made = read(await json<RawIssue>(`/repos/${repository}/issues`, { method: "POST", body: issue }));
-      if (!made) throw new GitHubError("GitHub didn't say which issue it made.", 200);
+      if (!made) throw new GitHubError("GitHub didn't say which issue it created.", 200);
       return made;
     },
     async comment({ repository, number }: Place, body: string): Promise<void> {

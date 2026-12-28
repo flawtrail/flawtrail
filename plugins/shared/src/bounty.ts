@@ -167,7 +167,7 @@ export const bounty = (connect: (flawtrail: Flawtrail) => Platform, webhook: Web
         const platform = connect(flawtrail);
         const word = platform.word[0]!.toUpperCase() + platform.word.slice(1);
         const shown = await standing(ids, platform);
-        const facts = (r: Report) => [{ label: "Status", value: r.state, tone: r.tone }, { label: "Reporter", value: r.reporter || "Not known" }, { label: "Bounty", value: r.paid || "None yet" }, { label: "Sent in", value: r.sent.slice(0, 10) }];
+        const facts = (r: Report) => [{ label: "Status", value: r.state, tone: r.tone }, { label: "Reporter", value: r.reporter || "Unknown" }, { label: "Bounty", value: r.paid || "None yet" }, { label: "Submitted", value: r.sent.slice(0, 10) }];
         return {
           blocks: shown.flatMap(({ link, report, problem }) => [
             { type: "facts" as const, items: [{ label: word, value: link.name, href: link.href }, ...(report ? facts(report) : [])] },

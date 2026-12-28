@@ -14,10 +14,10 @@ export const reading = shallowRef<{ what: Reading; done: (decided: boolean) => v
 
 /** Opens the window. Resolves when it closes, with whether it was decided, by them or by somebody else meanwhile. */
 export function readFirst(what: Reading): Promise<boolean> {
-  if (reading.value) throw new Error("That window is open already.");
+  if (reading.value) throw new Error("That window is already open.");
   return new Promise((done) => (reading.value = { what, done }));
 }
-export const askedButton = (a: Pick<AskedRow, "button">) => (a.button ? `Read and ${a.button.charAt(0).toLowerCase()}${a.button.slice(1)}` : "Read and decide");
+export const askedButton = (a: Pick<AskedRow, "button">) => (a.button ? `Review and ${a.button.charAt(0).toLowerCase()}${a.button.slice(1)}` : "Review");
 
 /** What waits at one finding or engagement. Asked for in the browser, and only when a plugin has such tools. */
 export function useAsked(at: () => { finding?: string; engagement?: string }) {

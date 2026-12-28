@@ -14,7 +14,7 @@ const SAYS = [
 const FILLED = [
   { title: "From your terminal", text: "Put flawtrail run -- in front of a command. It runs as always, and is in the log with its target, its times and how it went.", more: { to: "/features/your-own-tools", label: "The command line tool" } },
   { title: "By agents and tools", text: "An agent logs what it runs under its own name, over MCP or the REST API. Sent twice, it is there once." },
-  { title: "From the log you keep now", text: "Bring in a CSV file with the columns you have. You see what was understood before anything is saved, and can take the file back." },
+  { title: "From the log you keep now", text: "Import a CSV file with the columns you have. You see what was understood before anything is saved, and can take the file back." },
   { title: "By hand", text: "The form stays open with the same tool, target and address, so the next entry is only a command." },
 ];
 

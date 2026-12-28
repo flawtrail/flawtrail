@@ -62,8 +62,8 @@ than half of what the originals do.
 - **Agents can keep leads** with `add_lead`, `list_leads` and `update_lead`. All of this works over MCP and REST.
 - A file that an agent sends has its name in the address now: `PUT /api/uploads/<name>`. The command it gets does that by
   itself, and pictures and PDFs still come in without a name.
-- **Agents can take back what they asked for.** With `cancel_request`, over MCP and REST, an agent takes
-  back a request that still waits, and can say why. You see it under *Decided*.
+- **Agents can withdraw what they asked for.** With `cancel_request`, over MCP and REST, an agent withdraws
+  a request that is still pending, and can say why. You see it under *Closed*.
 - **Agents can ask for more than one thing about the same finding** with `keep_earlier`, and always hear
   what else of theirs waits. Without it, a new request takes the place of the old one, as before.
 - **Bug bounty 1.4.0: the same report isn't sent to HackerOne twice.** Flawtrail looks for one with the
@@ -79,6 +79,14 @@ than half of what the originals do.
   report, turn on *List AI agents in the report* under the engagement's **Settings → Team**: they then
   come after the people, marked as AI agents. Reports that are delivered already don't change.
 - The titles of sections no longer show a small scroll bar with some typefaces.
+
+### Wording
+
+- **Texts all over the app are shorter and use the usual names**, in English and Norwegian. The ones you will
+  notice most: a finding has an *Assignee* and a *Due date*, and you *Request a retest*; the second step is
+  called *Two-factor authentication*; *Old engagements* in Settings is now *Data retention*; an engagement that
+  was locked away is *Locked*; and *Turn off AI for this engagement* says what that switch does. The official
+  plugins got the same words. Nothing works differently, and names in the API are the same.
 
 ### Pictures
 
@@ -525,7 +533,7 @@ The first version of Flawtrail, to try before the finished one. This is what it 
 - It runs with [Docker](docs/OPERATIONS.md), without it, or on
   [Kubernetes](docs/KUBERNETES.md), also with several web servers. The database is
   PostgreSQL 19 in its official image.
-- Its images are looked through for known security holes at every change and every week.
+- Its images are looked through for known vulnerabilities at every change and every week.
   [SECURITY.md](SECURITY.md) says what a scanner still finds in what others made.
 - Uploads are encrypted, in a folder or an S3 bucket. The database isn't.
 - [Backups](docs/OPERATIONS.md#back-up) are made every night once you say where to. Without

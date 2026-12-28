@@ -67,7 +67,7 @@ const stepMenu = (i: number): MenuEntry[] => [
 // ── Saving ──
 const tried = ref(false);
 const titleError = computed(() => (tried.value && !title.value.trim() ? "Give the path a name." : null));
-const stepError = (s: Row) => (tried.value && !s.findingId && !s.title.trim() ? "Choose a finding, or say what happens here." : null);
+const stepError = (s: Row) => (tried.value && !s.findingId && !s.title.trim() ? "Choose a finding or describe the step." : null);
 function save() {
   tried.value = true;
   if (!draft.value.title || draft.value.steps.some((s) => !s.findingId && !s.title)) return;
@@ -79,12 +79,12 @@ function save() {
   <form class="flex flex-col gap-5" :aria-label="isNew ? 'New attack path' : `Edit ${draft.title}`" @submit.prevent="save">
     <div class="grid gap-4 sm:grid-cols-[minmax(0,1fr)_11rem]">
       <TextField v-model="title" label="Name" placeholder="From a forwarded email to every invoice" :error="titleError" :maxlength="200" :autofocus="isNew" />
-      <Select :model-value="severity" label="Severity as a whole" :options="severityOptions" @update:model-value="(v) => v && ((severity = v), (chosen = true))" />
+      <Select :model-value="severity" label="Overall severity" :options="severityOptions" @update:model-value="(v) => v && ((severity = v), (chosen = true))" />
     </div>
 
     <fieldset class="min-w-0">
       <legend class="text-sm font-medium text-ink">Steps</legend>
-      <p class="mt-0.5 text-xs text-muted">What the attacker does, in order. Choose the finding that makes a step possible, or describe it in your own words.</p>
+      <p class="mt-0.5 text-xs text-muted">What the attacker does, in order. Link each step to a finding, or describe it yourself.</p>
       <ol ref="list" class="mt-3">
         <li v-for="(s, i) in steps" :key="s.key" :data-step="s.key" class="relative flex gap-3 pb-5 before:absolute before:bottom-0 before:left-3 before:top-7 before:w-px before:bg-line-strong">
           <span class="mt-1 grid size-6 shrink-0 place-items-center rounded-full border border-line-strong bg-panel text-2xs font-semibold tabular-nums text-ink-2" aria-hidden="true">{{ i + 1 }}</span>
@@ -95,7 +95,7 @@ function save() {
                 <Button variant="ghost" size="sm" icon="ellipsis" square :aria-label="`Actions for step ${i + 1}`" />
               </Menu>
             </div>
-            <FindingSearchPicker :items="items" :value="s.findingId" placeholder="Search by title or ID" clear-label="No finding" empty="No finding here matches." width="w-[min(26rem,calc(100vw-2rem))]" @select="(v) => (s.findingId = v)">
+            <FindingSearchPicker :items="items" :value="s.findingId" placeholder="Search by title or ID" clear-label="No finding" empty="No findings match." width="w-[min(26rem,calc(100vw-2rem))]" @select="(v) => (s.findingId = v)">
               <button type="button" class="-ml-1.5 inline-flex min-h-7 max-w-full items-center gap-2 self-start rounded-md px-1.5 text-left text-sm hover:bg-hover pointer-coarse:min-h-10" :aria-label="`Finding for step ${i + 1}: ${byId.get(s.findingId ?? '')?.title ?? 'none'}`">
                 <template v-if="byId.get(s.findingId ?? '')">
                   <SeverityBadge :severity="byId.get(s.findingId!)!.severity" variant="square" />
@@ -105,7 +105,7 @@ function save() {
                 <span v-else class="text-muted">Choose a finding</span>
               </button>
             </FindingSearchPicker>
-            <TextArea v-model="s.text" :aria-label="`Step ${i + 1}: details`" placeholder="How it was done, if the finding doesn't say it" :rows="1" autosize />
+            <TextArea v-model="s.text" :aria-label="`Step ${i + 1}: details`" placeholder="How it was done, if the finding doesn't explain it" :rows="1" autosize />
           </div>
         </li>
       </ol>
@@ -113,13 +113,13 @@ function save() {
       <p v-if="full" class="mt-1 text-xs text-muted">A path can have at most {{ MAX_STEPS }} steps.</p>
     </fieldset>
 
-    <TextArea v-model="outcome" label="What it led to" placeholder="Read access to the invoices of every customer" :rows="1" autosize />
-    <Switch v-model="inReport" label="In the report" help="Off keeps it with the team." />
+    <TextArea v-model="outcome" label="Result" placeholder="Read access to the invoices of every customer" :rows="1" autosize />
+    <Switch v-model="inReport" label="Include in the report" help="When off, only the testing team sees it." />
 
     <ErrorText v-if="error">{{ error }}</ErrorText>
     <div class="flex justify-end gap-2">
       <Button type="button" variant="ghost" @click="emit('cancel')">Cancel</Button>
-      <Button type="submit" variant="primary" :loading="saving">{{ isNew ? "Add the path" : "Save" }}</Button>
+      <Button type="submit" variant="primary" :loading="saving">{{ isNew ? "Add path" : "Save" }}</Button>
     </div>
   </form>
 </template>

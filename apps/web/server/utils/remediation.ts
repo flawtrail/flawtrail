@@ -23,7 +23,7 @@ const MAX_FIXERS = 30;
 
 export async function changeRemediation(f: Finding, change: RemediationChange, byId: string): Promise<Audit[]> {
   const { status, fixers, ticket } = change;
-  if (status && f.status === "ready_for_retest") throw conflict("A retest is waiting. Cancel it first.");
+  if (status && f.status === "ready_for_retest") throw conflict("A retest is already requested. Cancel it first.");
   if (status && (f.status === "resolved" || f.status === "false_positive")) throw conflict(`This finding is ${REMEDIATION_META[f.status as RemediationStatus].label.toLowerCase()}.`);
   const now = new Date();
   const { comment, ...changed } = await prisma.$transaction(async (tx) => {
@@ -36,14 +36,14 @@ export async function changeRemediation(f: Finding, change: RemediationChange, b
         ...(fixers?.add.length && f.status === "open" && !status ? { status: "in_progress", statusChangedAt: now } : {}),
       },
     });
-    if (!count) throw conflict("Somebody changed its status at the same moment. Look at it again.");
+    if (!count) throw conflict("Somebody else just changed the status. Reload the page.");
     const comment = await remediationNote(tx, f, byId, change.note);
     if (!fixers) return { comment, added: [], gone: [], after: [] };
     const before = fixerList(await tx.finding.findUniqueOrThrow({ where: { id: f.id }, select: fixersSelect }));
     const gone = before.filter((p) => fixers.remove.some((r) => sameParty(r, p)));
     const added = fixers.add.filter((p, i, all) => !before.some((b) => sameParty(b, p)) && all.findIndex((x) => sameParty(x, p)) === i);
     const after = [...before.filter((p) => !gone.includes(p)), ...added];
-    if (after.length > MAX_FIXERS) throw createError({ statusCode: 400, statusMessage: `At most ${MAX_FIXERS} people and groups can fix one finding. Make a group of them.` });
+    if (after.length > MAX_FIXERS) throw createError({ statusCode: 400, statusMessage: `At most ${MAX_FIXERS} people and groups can be assigned to a finding. Assign a group instead.` });
     await tx.findingFixer.deleteMany({ where: { findingId: f.id, userId: { in: idsOf(gone, "person") } } });
     await tx.findingFixerGroup.deleteMany({ where: { findingId: f.id, groupId: { in: idsOf(gone, "group") } } });
     await tx.findingFixer.createMany({ data: idsOf(added, "person").map((userId) => ({ findingId: f.id, userId })), skipDuplicates: true });
@@ -62,13 +62,13 @@ export async function changeRemediation(f: Finding, change: RemediationChange, b
 
 /** Asks the testers to check the fix. */
 export async function requestRetest(f: Finding, note: string, byId: string): Promise<{ id: string; audit: Audit }> {
-  if (!f.releasedAt) throw conflict("Retests start after the finding is released.");
+  if (!f.releasedAt) throw conflict("You can request a retest after the finding is released.");
   if (f.status === "resolved" || f.status === "false_positive") throw conflict("This finding is closed.");
   const id = await prisma.$transaction(async (tx) => {
     // First, because it makes a second request at the same moment wait for this one.
     const { count } = await tx.finding.updateMany({ where: { id: f.id, status: { notIn: ["resolved", "false_positive"] } }, data: { status: "ready_for_retest", statusChangedAt: new Date() } });
     if (!count) throw conflict("This finding is closed.");
-    if (await tx.retest.findFirst({ where: { findingId: f.id, result: "pending" }, select: { id: true } })) throw conflict("A retest is already waiting.");
+    if (await tx.retest.findFirst({ where: { findingId: f.id, result: "pending" }, select: { id: true } })) throw conflict("A retest is already requested.");
     return (await tx.retest.create({ data: { findingId: f.id, engagementId: f.engagementId, requestedById: byId, requestNote: note } })).id;
   });
   return { id, audit: { ...about(f), action: "requested_retest", metadata: { number: f.number, title: f.title, retest: id } } };

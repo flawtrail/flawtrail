@@ -15,7 +15,7 @@ const LOCKED = [
 const PASSPHRASE = ["7kq4m", "x9twp", "h3drv", "c6yfn", "2bjge", "m8ktx", "w4pqh"];
 
 usePage({
-  title: "Pentest reports with a password, by link, or locked away",
+  title: "Pentest reports with a password, by link, or locked",
   description: "Put a password on every pentest PDF, share one version by a link that ends, keep customers apart on the server, and lock old engagements away in one encrypted file.",
   name: "Keeping reports safe", under: { name: "Features", path: "/features" }, picture: "share",
 });
@@ -61,7 +61,7 @@ usePage({
       </div>
       <p class="mt-10 flex flex-wrap gap-x-[0.9em] gap-y-1 border-y border-line py-8 font-mono text-[1.375rem] font-medium leading-snug tracking-[-0.01em] text-ink sm:text-[2rem] lg:justify-between lg:py-10" aria-label="An example of a passphrase"><span v-for="g in PASSPHRASE" :key="g">{{ g }}</span></p>
       <p class="mt-6 max-w-[68ch] text-body text-ink-2">{{ SITE.name }} shows it once and doesn't keep it. If you lose it, the engagement is gone for good, and neither whoever runs the server nor we can open it.</p>
-      <LazyAppPicture hydrate-never name="locked" alt="The page of an engagement that is locked away: who did it and why, a button to unlock it, what is in the encrypted file, and what can still be read" class="mx-auto mt-14 w-full max-w-4xl" />
+      <LazyAppPicture hydrate-never name="locked" alt="The page of a locked engagement: who locked it and why, a button to unlock it, what is in the encrypted file, and what can still be read" class="mx-auto mt-14 w-full max-w-4xl" />
       <div class="mt-14 grid gap-x-14 gap-y-10 md:grid-cols-2">
         <div v-for="side in LOCKED" :key="side.title">
           <h3 class="site-h3">{{ side.title }}</h3>
@@ -73,7 +73,7 @@ usePage({
       <div class="mt-12 grid gap-x-14 gap-y-8 md:grid-cols-2">
         <div>
           <h3 class="site-h3">Open it for a day</h3>
-          <p class="mt-1.5 max-w-[54ch] text-body text-ink-2">Unlock it to read, and it is locked away again after 24 hours, with the same passphrase. Or unlock it for good, and go on working in it.</p>
+          <p class="mt-1.5 max-w-[54ch] text-body text-ink-2">Unlock it to read, and it is locked again after 24 hours, with the same passphrase. Or keep it unlocked, and go on working in it.</p>
         </div>
         <div>
           <h3 class="site-h3">Or delete parts after a time</h3>

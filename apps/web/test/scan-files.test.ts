@@ -46,7 +46,7 @@ describe("the files of an import", () => {
   }, 30_000); // it unpacks more than a gigabyte before it is stopped
 
   it("says what is wrong with a ZIP before anything is unpacked", async () => {
-    await expect(scanFiles("x.zip", pack({ "readme.txt": "hi" }), ENDINGS)).rejects.toThrow("nothing in x.zip that this tool makes (.json)");
+    await expect(scanFiles("x.zip", pack({ "readme.txt": "hi" }), ENDINGS)).rejects.toThrow("x.zip has no files from this tool (.json)");
     await expect(scanFiles("x.zip", pack({ "a.json": "[]" }).subarray(0, 40), ENDINGS)).rejects.toThrow("couldn't be opened");
     await expect(scanFiles("x.zip", pack(Object.fromEntries(Array.from({ length: SCAN_FILE_LIMITS.files + 1 }, (_, i) => [`${i}.json`, "[]"]))), ENDINGS)).rejects.toThrow("more than 200 files");
 

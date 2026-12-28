@@ -109,7 +109,7 @@ describe("when one is due", () => {
     const ago = (h: number) => ({ finishedAt: new Date(now - h * 3_600_000) });
     const done = { status: "done", error: null, missing: 0 };
     expect(backupProblem({ problem: null, last: done, good: ago(30) }, now)).toBeNull();
-    expect(backupProblem({ problem: null, last: done, good: ago(37) }, now)).toContain("day and a half");
+    expect(backupProblem({ problem: null, last: done, good: ago(37) }, now)).toContain("last 36 hours");
     expect(backupProblem({ problem: null, last: { status: "failed", error: "No room.", missing: 0 }, good: ago(1) }, now)).toBe("The last backup failed. No room.");
     expect(backupProblem({ problem: null, last: { ...done, missing: 2 }, good: ago(1) }, now)).toContain("2 uploaded files couldn't be read");
     expect(backupProblem({ problem: null, last: { ...done, error: "Old backups couldn't be removed." }, good: ago(1) }, now)).toBe("Old backups couldn't be removed.");
@@ -618,7 +618,7 @@ describe.skipIf(!testDb)("a backup", () => {
   it("is made by one at a time, and leaves no half-finished files for long", async () => {
     const results = await Promise.allSettled([makeBackup(settings()), makeBackup(settings()), makeBackup(settings())]);
     expect(results.filter((r) => r.status === "fulfilled").length).toBeGreaterThanOrEqual(1);
-    for (const r of results) if (r.status === "rejected") expect(String(r.reason)).toContain("being made right now");
+    for (const r of results) if (r.status === "rejected") expect(String(r.reason)).toContain("already running");
     const part = join(dir, "daily", `x.${crypto.randomUUID()}.part`);
     await mkdir(dirname(part), { recursive: true });
     await writeFile(part, "half");

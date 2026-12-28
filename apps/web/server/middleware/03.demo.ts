@@ -22,7 +22,7 @@ export default defineEventHandler(async (event) => {
   if (state === "none") throw createError({ statusCode: 503, statusMessage: "DEMO is set, but this installation isn't a demo. See docs/OPERATIONS.md." });
   if (state === "filling") {
     setResponseHeader(event, "Retry-After", 10);
-    if (!READS.has(event.method) || path.startsWith("/api/")) throw createError({ statusCode: 503, statusMessage: "The demo is starting over. Try again in half a minute." });
+    if (!READS.has(event.method) || path.startsWith("/api/")) throw createError({ statusCode: 503, statusMessage: "The demo is being reset. Try again in half a minute." });
     setResponseStatus(event, 503);
     setResponseHeader(event, "Content-Type", "text/html; charset=utf-8");
     return WAIT;
@@ -31,9 +31,9 @@ export default defineEventHandler(async (event) => {
 
   if (/^multipart\//i.test(getHeader(event, "content-type") ?? "")) throw createError({ statusCode: 403, statusMessage: "Files can't be uploaded in the demo." });
   const route = demoRoute(event.method, path);
-  if (!route) throw createError({ statusCode: 403, statusMessage: "That is off in the demo. It works in an installation of your own." });
+  if (!route) throw createError({ statusCode: 403, statusMessage: "This is turned off in the demo. It works in your own installation." });
   // Browsers say how much they send.
-  if (getHeader(event, "transfer-encoding") || Number(getHeader(event, "content-length") ?? 0) > MAX_BYTES) throw createError({ statusCode: 413, statusMessage: "That is too much for the demo." });
+  if (getHeader(event, "transfer-encoding") || Number(getHeader(event, "content-length") ?? 0) > MAX_BYTES) throw createError({ statusCode: 413, statusMessage: "That is too large for the demo." });
   await throttle(event, "demo", { limit: 120, windowMs: MINUTE, lockMs: MINUTE });
   if (!route.heavy) return;
   await throttle(event, "demo-file", { limit: 6, windowMs: 10 * MINUTE, lockMs: 5 * MINUTE });

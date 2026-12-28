@@ -103,7 +103,7 @@ describe("a PDF with a password", () => {
   });
 
   it("isn't made of one that has a password already", async () => {
-    await expect(protectPdf(await protectPdf(samplePdf(), "first-password-x"), "second-password")).rejects.toThrow("password of its own");
+    await expect(protectPdf(await protectPdf(samplePdf(), "first-password-x"), "second-password")).rejects.toThrow("already has a password");
   });
 
   it("gets one that is easy to read aloud and long enough", () => {
@@ -308,7 +308,7 @@ describe.skipIf(!hasDb)("who gets what", () => {
       await show();
       const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
       await prisma.pdfPassword.update({ where: { engagementId: E }, data: { password: "enc:v1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" } });
-      expect(await file("lead")).toMatchObject({ status: 409, said: expect.stringContaining("Make a new one") });
+      expect(await file("lead")).toMatchObject({ status: 409, said: expect.stringContaining("Generate a new password") });
       error.mockRestore();
       await ask(PASSWORD, { who: "lead", body: { password: null } });
       expect((await file("lead")).status).toBe(200);
@@ -337,7 +337,7 @@ describe.skipIf(!hasDb)("who gets what", () => {
     const look = (token: string) => ask<{ works: boolean; pdfPassword?: boolean }>("shared/look.post", { body: { token } });
     const fetch = (token: string, password: string, ip?: string) => ask<Buffer>("shared/open.post", { body: { token, password }, ip });
     const list = async () => (await ask<{ items: { id: string; state: string; opened: number; firstOpenedAt: string | null; recipient: string; by: string }[] }>(`${LINKS}.get`, { who: "lead" })).got.items;
-    const GONE = { status: 404, said: "This link doesn't work. It has ended, or a part of the address is missing." };
+    const GONE = { status: 404, said: "This link doesn't work. It has expired or been revoked, or part of it is missing." };
 
     it("gives the PDF to whoever has the password, and says so in the log", async () => {
       const { token, password, id } = await made();
@@ -415,7 +415,7 @@ describe.skipIf(!hasDb)("who gets what", () => {
 
     it("lasts no longer than the organisation lets one, and needs a version that was delivered", async () => {
       await org({ reportLinkDays: 7 });
-      expect(await make({ days: 9 })).toMatchObject({ status: 400, said: "A link can work for 7 days at most." });
+      expect(await make({ days: 9 })).toMatchObject({ status: 400, said: "A link can be valid for at most 7 days." });
       const { token } = await made({ days: 7 });
       expect((await make({ days: -1 })).status).toBe(400);
       expect((await make({ days: 7, recipient: "  " })).status).toBe(400);
@@ -429,7 +429,7 @@ describe.skipIf(!hasDb)("who gets what", () => {
     it("can't be guessed at for long, and one who guesses doesn't lock the others out at once", async () => {
       const { token, password } = await made();
       const wrong = (ip: string) => fetch(token, "aaaa-bbbb-cccc", ip);
-      for (let i = 0; i < 8; i++) expect(await wrong("203.0.113.5")).toMatchObject({ status: 401, said: "That password isn't right." });
+      for (let i = 0; i < 8; i++) expect(await wrong("203.0.113.5")).toMatchObject({ status: 401, said: "Wrong password." });
       expect((await wrong("203.0.113.5")).status).toBe(429);
       expect((await fetch(token, password, "203.0.113.5")).status).toBe(429);
       expect((await fetch(token, password, "203.0.113.6")).status).toBe(200);
@@ -458,7 +458,7 @@ describe.skipIf(!hasDb)("who gets what", () => {
       await prisma.reportVersion.update({ where: { id: version }, data: { pdfAssetId: null } });
       const waiting = () => prisma.job.findMany({ where: { type: "pdf", payload: { path: ["engagementId"], equals: E } } });
       const { token, password } = await made();
-      expect(await fetch(token, password)).toMatchObject({ status: 409, said: expect.stringContaining("still being made") });
+      expect(await fetch(token, password)).toMatchObject({ status: 409, said: expect.stringContaining("still being generated") });
       expect((await waiting()).map((j) => j.payload)).toEqual([{ engagementId: E, version: 1, attach: true }]);
       expect(await list()).toMatchObject([{ opened: 0, firstOpenedAt: null }]);
       await prisma.job.deleteMany({ where: { id: { in: (await waiting()).map((j) => j.id) } } });

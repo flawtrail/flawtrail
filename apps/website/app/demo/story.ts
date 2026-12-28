@@ -2,7 +2,7 @@ import { markdownToDoc } from "@flawtrail/core";
 import type { FindingAccessFlags, FindingDetail, FindingEvidence, FindingRetest } from "~/utils/finding-types";
 
 // The one finding the website follows, from the agent that found it to the fix that
-// was tested. The company, the people and the hole are made up.
+// was tested. The company, the people and the vulnerability are made up.
 
 const DAY = 86_400_000;
 /** Tuesday 10 November 2026, half past nine in Oslo. */

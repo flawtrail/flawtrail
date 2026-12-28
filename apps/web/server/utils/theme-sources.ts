@@ -153,11 +153,11 @@ export async function themeFile(sha256: string): Promise<{ theme: SharedTheme; v
   try {
     text = await fetchListed(file, MAX_THEME_BYTES);
   } catch (e) {
-    throw http(502, e instanceof OutboundError ? e.message : "The theme couldn't be fetched.");
+    throw http(502, e instanceof OutboundError ? e.message : "The theme couldn't be downloaded.");
   }
-  if (hashOf(text) !== sha256) throw http(502, "The file isn't the one on the list, so it isn't used.");
+  if (hashOf(text) !== sha256) throw http(502, "The file doesn't match the reviewed version, so it wasn't used.");
   const { theme } = openTheme(text, flawtrailVersion());
-  if (theme.id !== known.id || theme.version !== version.version) throw http(502, "The file is another theme than the list says, so it isn't used.");
+  if (theme.id !== known.id || theme.version !== version.version) throw http(502, "The file contains a different theme than the list says, so it wasn't used.");
   read.set(sha256, { theme, size: text.length });
   let total = 0;
   for (const [key, v] of [...read].reverse()) if ((total += v.size) > MAX_KEPT) read.delete(key);

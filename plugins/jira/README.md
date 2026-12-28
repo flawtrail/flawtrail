@@ -9,7 +9,7 @@ Creates Jira tickets for released findings and keeps the two in step. Works with
 - **Create Jira ticket** on a released finding makes a ticket and saves its key on the finding. It can also happen by itself when a finding is released.
 - **The Jira panel** on the finding shows the ticket, its status and who has it. System owners see it too.
 - **The Jira tickets widget** for your home page counts the open findings with and without a ticket. It lists the most serious ones without, and those whose ticket is done in Jira but that are still open here. Tickets in other trackers count for nothing. It asks Jira nothing: it goes by what the last look brought, which is at most 15 minutes old.
-- **From Flawtrail to Jira:** a comment on the ticket when the status changes, a retest is asked for, passes or fails, a risk is accepted or that ends, or the finding turns out to be a false positive.
+- **From Flawtrail to Jira:** a comment on the ticket when the status changes, a retest is requested, passes or fails, a risk is accepted or the acceptance expires, or the finding turns out to be a false positive.
 - **From Jira to Flawtrail,** every 15 minutes: when a ticket moves to an “in progress” status, an open finding becomes in progress. When it moves to a “done” status, Flawtrail asks for a retest, if you left that on. Only a retest closes a finding.
 
 You can also link a ticket that is already there: type its key or address in the finding's **Ticket** field. A key has to belong to the project in the settings, because other trackers have keys that look the same.
@@ -20,7 +20,7 @@ Before it makes a ticket, the plugin looks at the finding, at what it remembers,
 
 ### No ping-pong
 
-The plugin acts when a ticket **moves**, not on where it stands, and once for each move. If a retest fails while the ticket is still done, nothing is asked for again until someone reopens the ticket and finishes it again. If someone sets a finding back to open, it stays open. What the plugin changes in Flawtrail doesn't come back to Jira as a comment.
+The plugin acts when a ticket **moves**, not on where it stands, and once for each move. If a retest fails while the ticket is still done, no new retest is requested until someone reopens the ticket and finishes it again. If someone sets a finding back to open, it stays open. What the plugin changes in Flawtrail doesn't come back to Jira as a comment.
 
 A ticket that was already done when you linked it doesn't ask for a retest.
 
@@ -43,9 +43,9 @@ Everything goes to the site address you fill in, and nowhere else.
 | Title, severity, targets and a link (the default) | Title, reference, severity, CVSS, system, date to fix it by, up to 20 targets, a link to Flawtrail |
 | The full write-up as well | Also the description, impact, steps to reproduce, recommendation and references |
 
-Comments that Flawtrail writes by itself say what changed, with a link. They don't have the reason for accepting a risk, or anyone's name. A comment that an agent asked for says what the person who agreed to it had in front of them. Evidence, screenshots and discussions are never sent.
+Comments that Flawtrail writes by itself say what changed, with a link. They don't have the reason for accepting a risk, or anyone's name. A comment that an agent wrote is sent as the person who approved it saw it. Evidence, screenshots and discussions are never sent.
 
-**Everyone who can read the Jira project can read the ticket,** and Jira may send it by e-mail. The write-up says how to exploit the hole, so choose the full text only for a project with few readers.
+**Everyone who can read the Jira project can read the ticket,** and Jira may send it by email. The write-up says how to exploit the vulnerability, so choose the full text only for a project with few readers.
 
 From Jira, the plugin reads the ticket's status, resolution and assignee.
 
@@ -55,7 +55,7 @@ From Jira, the plugin reads the ticket's status, resolution and assignee.
 
 1. Make an account for Flawtrail, or choose one. It needs **Browse projects**, **Create issues** and **Add comments** in the project, and nothing more.
 2. Sign in with it at <https://id.atlassian.com/manage-profile/security/api-tokens> and choose **Create API token**. Don't choose “with scopes”: those tokens only work on another address. A token lasts at most a year, so write down when it ends.
-3. In the plugin's settings, fill in the site (`https://your-site.atlassian.net`), the account's e-mail address, the token, the project key and the issue type.
+3. In the plugin's settings, fill in the site (`https://your-site.atlassian.net`), the account's email address, the token, the project key and the issue type.
 
 ### Jira Data Center
 
@@ -71,7 +71,7 @@ From Jira, the plugin reads the ticket's status, resolution and assignee.
 
 ## When something fails
 
-The message has Jira's own words. When a ticket couldn't be made by itself, the finding's Jira panel says why and has the button to try again. Everything else is under **Latest runs** on the plugin's page.
+The message has Jira's own words. When a ticket couldn't be made by itself, the finding's Jira panel says why and has the button to try again. Everything else is under **Recent runs** on the plugin's page.
 
 If Jira refuses a ticket with the write-up in it, the plugin makes one without it, with a link to Flawtrail.
 

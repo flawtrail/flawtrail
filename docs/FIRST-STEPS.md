@@ -68,7 +68,7 @@ It isn't for sick leave.
 
 **Do people ask you for tests?** They can do that in Flawtrail instead of by email. You ask
 back there, and plan it with one button. An administrator turns it on under **Settings →
-Asking for tests**. [How it works](ASKING.md).
+Test requests**. [How it works](ASKING.md).
 
 Then fill in the **Scope** tab: what is in, what is out, and the rules. Agents read
 it too. Press **Start testing** when it begins.
@@ -77,8 +77,8 @@ it too. Press **Start testing** when it begins.
 
 **New finding** in the engagement. Start blank, or from a template.
 
-While you type the title, **Found before** shows the same problem in earlier
-engagements, and how it ended there. **Use its text** starts the new finding with the
+While you type the title, **Similar findings** shows the same problem in earlier
+engagements, and how it ended there. **Reuse text** starts the new finding with the
 description, impact and recommendation from then. You find it beside every finding too,
 where it only fills what is still empty. It shows engagements that you may open, and no
 others. If the text comes from another customer, read it for names first.
@@ -90,7 +90,7 @@ others. If the text comes from another customer, read it for names first.
 
 A request or response is changed where it stands: click in the text and type. One that
 you paste loses its cookies and the headers that every browser sends, before it leaves
-your browser. **Put back** undoes that, and a tick beside new evidence turns it off.
+your browser. **Undo** brings it back, and a tick beside new evidence turns it off.
 
 Others can write in the same finding at the same time.
 
@@ -160,7 +160,7 @@ SLAs** you choose for everybody:
 | | |
 |---|---|
 | **Never** | PDFs open without a password. |
-| **Each engagement decides** | Whoever leads it turns it on under the engagement's **Settings**. This is how it starts. |
+| **Per engagement** | Whoever leads it turns it on under the engagement's **Settings**. This is how it starts. |
 | **Always** | Every PDF has one, and nobody can turn it off for an engagement. |
 
 Each engagement has one password. It is made for you: four groups of four letters and digits,
@@ -192,29 +192,29 @@ They get a page with your organisation's name and look. It asks for the password
 of that version, and shows nothing else: no names, no findings, no other versions. If your PDFs
 have a password, they need that one as well.
 
-The same place lists the links to a version, who made them, when they end and how often the report
-was downloaded. **End now** stops one at once. You get an email the first time a link of yours
+The same place lists the links to a version, who created them, when they expire and how often the
+report was downloaded. **Revoke** stops one at once. You get an email the first time a link of yours
 is used, if email is on. A link also stops working:
 
 - while the report is taken back to be worked on, until it is delivered again;
 - when the account of whoever made it is turned off;
 - while links are turned off for the organisation;
-- when the engagement is deleted or [locked away](OLD-ENGAGEMENTS.md).
+- when the engagement is deleted or [locked](OLD-ENGAGEMENTS.md).
 
 Wrong passwords are counted, and stop the link for a while. Links aren't in backups.
 
 ## Until it is fixed
 
-The owner opens the finding, says who fixes it (people, a group, or both), and presses **Ask for a retest** when it
+The owner opens the finding, assigns who fixes it (people, a group, or both), and presses **Request a retest** when it
 is done. Under **Retests** a tester sees what is waiting, tries again, and records what
 happened. If it holds, the finding is resolved. If not, it is open again, and the
 owner sees why.
 
-An owner who can't fix something can **accept the risk**, with a reason and an end
+An owner who can't fix something can **accept the risk**, with a reason and an expiry
 date. After that date the finding is open again.
 
-Years later all of this is still a description of how to get in. [Old engagements](OLD-ENGAGEMENTS.md)
-can be locked away with a passphrase, or lose their evidence after a time.
+Years later all of this is still a description of how to get in. Old engagements can
+be [locked with a passphrase, or lose their evidence after a time](OLD-ENGAGEMENTS.md).
 
 ## Make the home page yours
 
@@ -223,7 +223,7 @@ change it: add widgets, take some away, and drag them to where you want them. Th
 on each one do the same without dragging, and so do the arrow keys. In the wide column a
 widget can be half as wide, so that two stand beside each other.
 
-You are only offered what you may see, and nobody else's page changes. **Standard view**
+You are only offered what you may see, and nobody else's page changes. **Reset to default**
 brings back the page you started with.
 
 [Plugins](PLUGINS.md) can bring widgets of their own. They are at the end of the list, under

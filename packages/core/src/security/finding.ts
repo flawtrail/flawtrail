@@ -12,12 +12,12 @@ export const FINDING_STATES = ["triage", "draft", "in_review", "changes_requeste
 export type FindingState = (typeof FINDING_STATES)[number];
 
 export const FINDING_STATE_META: Record<FindingState, { label: string; description: string; tone: Tone }> = {
-  triage: { label: "Triage", description: "Proposed by an agent or a scanner import. Someone has to accept it.", tone: "accent" },
+  triage: { label: "Triage", description: "Submitted by an agent or a scanner import. Someone has to accept or dismiss it.", tone: "accent" },
   draft: { label: "Draft", description: "Being written.", tone: "neutral" },
   in_review: { label: "In review", description: "Waiting for QA.", tone: "info" },
   changes_requested: { label: "Changes requested", description: "QA sent it back.", tone: "warning" },
   ready: { label: "Ready", description: "Passed QA. Goes into the report.", tone: "success" },
-  dismissed: { label: "Dismissed", description: "Not a finding. Kept so imports don't propose it again.", tone: "muted" },
+  dismissed: { label: "Dismissed", description: "Not a finding. Kept so that imports don't add it again.", tone: "muted" },
 };
 
 export type Tone = "neutral" | "info" | "warning" | "success" | "danger" | "accent" | "muted";

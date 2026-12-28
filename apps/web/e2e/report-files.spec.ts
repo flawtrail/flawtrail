@@ -59,7 +59,7 @@ async function made(api: APIRequestContext, engagement: string, body: { format: 
 test("the report as it stands goes out as Word and as PDF", async ({ page, playwright, baseURL }) => {
   const admin = await apiAs(playwright, baseURL!, "admin");
   await page.goto(`/engagements/${(await engagementIds(admin))["PT-26-011"]}/report`);
-  const [button, word, pdf] = isMobile(page) ? ["More report actions", "Download as Word", "Download PDF"] : ["Download the report as it stands", "Word", "PDF"];
+  const [button, word, pdf] = isMobile(page) ? ["More report actions", "Download as Word", "Download PDF"] : ["Download the current report", "Word", "PDF"];
 
   const first = await saved(page, button!, word!);
   await expect(page.getByText("Word file ready")).toBeVisible();
@@ -80,9 +80,9 @@ test("says what to do when the Word file can't be made", async ({ page, playwrig
   await page.route("**/report/file", (r) => r.fulfill({ json: { assetId: null, jobId: "j1" } }));
   await page.route("**/api/jobs/j1", (r) => r.fulfill({ json: { status: "failed", result: null, error: "Not every picture in the report could be read" } }));
   await page.goto(`/engagements/${id}/report`);
-  await page.getByRole("button", { name: isMobile(page) ? "More report actions" : "Download the report as it stands" }).click();
+  await page.getByRole("button", { name: isMobile(page) ? "More report actions" : "Download the current report" }).click();
   await page.getByRole("menuitem", { name: isMobile(page) ? "Download as Word" : "Word" }).click();
-  await expect(page.getByText("Couldn't make the Word file")).toBeVisible();
+  await expect(page.getByText("Couldn't generate the Word file")).toBeVisible();
   await expect(page.getByText("Not every picture in the report could be read")).toBeVisible();
   const again = page.waitForRequest("**/report/file");
   await page.getByRole("button", { name: "Try again" }).click();
@@ -120,7 +120,7 @@ test("a delivered version stays as it was, and its files are for its readers onl
 
     // Word is something to edit, so a role has to have it. A system owner's hasn't.
     const refused = await owner!.post(`/api/engagements/${engagement}/report/file`, { data: { format: "docx", version: 1 } });
-    expect([refused.status(), ((await refused.json()) as { statusMessage: string }).statusMessage]).toEqual([403, "Your role gets reports as PDF."]);
+    expect([refused.status(), ((await refused.json()) as { statusMessage: string }).statusMessage]).toEqual([403, "Your role can only download reports as PDF."]);
     await made(owner!, engagement, { format: "pdf", version: 1 });
 
     await wordForOwners(true);
@@ -188,7 +188,7 @@ test.describe("as a system owner", () => {
 test("large screenshots stay sharp in the PDF, and wait on the screen until they are near", async ({ page, playwright, baseURL }) => {
   test.skip(isMobile(page), "The pages are the same on a phone");
   const admin = await apiAs(playwright, baseURL!, "admin");
-  const { items: systems } = (await (await admin.get("/api/systems")).json()) as { items: { id: string }[] };
+  const { items: systems } = (await (await admin.get("/api/systems", { params: { q: "Customer portal" } })).json()) as { items: { id: string }[] };
   const r = await admin.post("/api/engagements", { data: { title: `Screenshots ${Date.now()}`, type: "web_app", systemIds: [systems[0]!.id] } });
   expect(r.ok(), await r.text()).toBe(true);
   const { id: engagement } = (await r.json()) as { id: string };

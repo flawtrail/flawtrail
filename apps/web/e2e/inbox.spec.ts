@@ -39,7 +39,7 @@ test("a tester reports a finding without an engagement, and it shows up in Findi
     const dialog = own.getByRole("dialog");
     await dialog.getByLabel("Title").fill(title);
     await dialog.getByLabel("What did you find?").fill("The folder **/backup** lists database dumps.\n\n- Friday\n- Saturday");
-    await dialog.getByLabel("Affected addresses").fill("https://files.meter-api.nordlys.example/backup/\n");
+    await dialog.getByLabel("Affected targets, one per line").fill("https://files.meter-api.nordlys.example/backup/\n");
     await expectNoHorizontalOverflow(own);
     await dialog.getByRole("button", { name: "Send to the inbox" }).click();
     await expect(own.getByText("Sent to the inbox")).toBeVisible();
@@ -57,7 +57,7 @@ test("a tester reports a finding without an engagement, and it shows up in Findi
     await page.goto("/inbox");
     await page.getByRole("option").filter({ hasText: title }).click();
     const preview = isMobile(page) ? page.getByRole("dialog") : page.getByRole("region", { name: "Selected report" });
-    await expect(preview.getByText("Looks like")).toContainText("Smart meter backend");
+    await expect(preview.getByText("Probably")).toContainText("Smart meter backend");
     await expect(preview.getByText("lists database dumps")).toBeVisible();
     await expectNoHorizontalOverflow(page);
     await preview.getByRole("button", { name: "Accept…" }).click();
@@ -101,7 +101,7 @@ test("a finding with an engagement opens as a draft at once", async ({ page, pla
     await dialog.getByLabel("Title").fill("Straight into the engagement (e2e)");
     await dialog.getByRole("combobox", { name: "Engagement" }).click();
     await page.getByRole("option", { name: /PT-26-016/ }).click();
-    await expect(dialog.getByLabel("Where might it belong?")).toHaveCount(0);
+    await expect(dialog.getByLabel("Where could this belong? (optional)")).toHaveCount(0);
     await dialog.getByRole("button", { name: "Create finding" }).click();
     await page.waitForURL(new RegExp(`/engagements/${id}/findings/c`));
     findingId = page.url().split("/").pop()!.split("?")[0]!;
@@ -182,10 +182,10 @@ test.describe("rules", () => {
       const dialog = page.getByRole("dialog", { name: "Accept this report" });
       await dialog.getByRole("combobox", { name: "Engagement" }).click();
       await page.getByRole("option", { name: /PT-26-016/ }).click();
-      await dialog.getByText("Add to one that is there").click();
+      await dialog.getByText("Add to existing finding").click();
       await dialog.getByPlaceholder("Search by title or ID").fill(`merge (e2e ${stamp})`);
       await dialog.getByText(`Target of a merge (e2e ${stamp})`).click();
-      await dialog.getByRole("button", { name: "Add to the finding" }).click();
+      await dialog.getByRole("button", { name: "Add to finding" }).click();
       await expect(page.getByText(/^Added to /)).toBeVisible();
       const f = (await (await admin.get(`/api/findings/${created.id}`)).json()) as { affected: string[]; evidence: { body: string }[] };
       expect(f.affected).toEqual(["a.example", "b.example"]);
@@ -219,7 +219,7 @@ test.describe("rules", () => {
       const dialog = page.getByRole("dialog", { name: "Dismiss this report" });
       await dialog.getByRole("textbox").fill("Taken down last week");
       await dialog.getByRole("button", { name: "Dismiss" }).click();
-      await expect(page.getByText("Dismissed", { exact: true })).toBeVisible();
+      await expect(page.getByText("Report dismissed", { exact: true })).toBeVisible();
       const told = (await (await agent.post("/api/v1/inbox", { data: body })).json()) as { state: string; message: string };
       expect(told.state).toBe("dismissed");
       expect(told.message).toContain("Taken down last week");
@@ -240,7 +240,7 @@ test.describe("rules", () => {
       expect((await admin.patch(`/api/findings/${f.id}`, { data: { systemId: null } })).status()).toBe(200);
       await page.goto(`/engagements/${engagementId}/report?deliver=1`);
       const warning = page.getByRole("dialog").getByText("1 finding has no system");
-      await expect(warning).toContainText("no owner gets it to fix");
+      await expect(warning).toContainText("no owner is asked to fix it");
       await page.getByRole("link", { name: "Choose a system first" }).click();
       await expect(page).toHaveURL(/system=none/);
       await expect(page.locator(`a[href$="/findings/${f.id}"]`).first()).toBeVisible();

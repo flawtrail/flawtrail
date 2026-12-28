@@ -44,7 +44,7 @@ export async function repositoryFor(finding: FindingDetail, github: Issues, flaw
   if (!name) throw new Error(`The settings don't say which repository findings ${finding.system ? `on ${line(finding.system.name, 60)}` : "without a system"} go to. ${ASK}`);
   const repository = await github.repository(name);
   if (repository.open && !flawtrail.settings.public) throw new Error(refusal(repository));
-  if (repository.archived) throw new Error(`${repository.name} is archived, so nobody can make issues in it. ${ASK}`);
+  if (repository.archived) throw new Error(`${repository.name} is archived, so nobody can create issues in it. ${ASK}`);
   if (!repository.issues) throw new Error(`Issues are switched off in ${repository.name}. Switch them on in its settings on GitHub, or choose another repository.`);
   return repository;
 }
@@ -69,7 +69,7 @@ export async function issueFor(finding: FindingDetail, github: Issues, flawtrail
   await flawtrail.findings.update(finding.id, {});
 
   // Two runs can get here together. Only one of them goes on.
-  if (!(await flawtrail.storage.add("making", true, { ...at, ttl: BUSY_SECONDS }))) throw new Error("An issue for this finding is being made right now. Look again in a few minutes.");
+  if (!(await flawtrail.storage.add("making", true, { ...at, ttl: BUSY_SECONDS }))) throw new Error("An issue for this finding is being created right now. Look again in a few minutes.");
   try {
     const kept = await flawtrail.storage.get<Kept>("issue", at);
     const known = kept?.ours && (await issueAt(kept, kept, kept.ticket, github));

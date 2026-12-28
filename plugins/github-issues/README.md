@@ -9,7 +9,7 @@ Makes GitHub issues for released findings and keeps the two in step. Works with 
 - **Create GitHub issue** on a released finding makes an issue and saves its address in the finding's **Ticket** field. It can also happen by itself when a finding is released.
 - **The GitHub issue panel** on the finding shows the issue, whether it is open and who has it. System owners see it too.
 - **The GitHub issues widget** for your home page counts the open findings with and without an issue. It lists the most serious ones without, and those whose issue is closed but that are still open here. It asks GitHub nothing: it goes by what the plugin last heard.
-- **From Flawtrail to GitHub:** a comment on the issue when the status changes, a retest is asked for, passes or fails, a risk is accepted or that ends, or the finding turns out to be a false positive. When a retest fails, or an accepted risk ends, a closed issue is opened again.
+- **From Flawtrail to GitHub:** a comment on the issue when the status changes, a retest is requested, passes or fails, a risk is accepted or the acceptance expires, or the finding turns out to be a false positive. When a retest fails, or an accepted risk ends, a closed issue is opened again.
 - **From GitHub to Flawtrail:** when the issue is closed, Flawtrail asks for a retest, if you left that on. It looks every 15 minutes, or hears it at once through a webhook. Only a retest closes a finding.
 
 An issue that is closed as *not planned* or as a *duplicate* asks for nothing. The finding stays open, and the panel says that somebody has to accept the risk if it won't be fixed.
@@ -36,7 +36,7 @@ Before it makes an issue, the plugin looks at the finding and at what it remembe
 
 ### No ping-pong
 
-The plugin acts when an issue is **closed or reopened**, not on where it stands. If somebody sets a finding back to open while the issue is closed, nothing is asked for again until someone reopens the issue and closes it again. What the plugin changes in Flawtrail doesn't come back to GitHub as a comment. An issue that was already closed when you linked it doesn't ask for a retest.
+The plugin acts when an issue is **closed or reopened**, not on where it stands. If somebody sets a finding back to open while the issue is closed, no new retest is requested until someone reopens the issue and closes it again. What the plugin changes in Flawtrail doesn't come back to GitHub as a comment. An issue that was already closed when you linked it doesn't ask for a retest.
 
 ## For AI agents
 
@@ -57,9 +57,9 @@ Everything goes to GitHub.com or to the server you fill in, and nowhere else. On
 | Title, severity, targets and a link (the default) | Title, reference, severity, CVSS, system, date to fix it by, up to 20 targets, a link to Flawtrail |
 | The full write-up as well | Also the description, impact, steps to reproduce, recommendation and references |
 
-A comment that an agent asked for says what the person who agreed to it had in front of them.
+A comment that an agent wrote is sent as the person who approved it saw it.
 
-**Everyone who can read the repository can read the issue,** and GitHub sends it by e-mail to whoever watches the repository. An *internal* repository is open to everybody in your GitHub enterprise. The write-up says how to exploit the hole, so choose the full text only for a repository with few readers.
+**Everyone who can read the repository can read the issue,** and GitHub sends it by email to whoever watches the repository. An *internal* repository is open to everybody in your GitHub enterprise. The write-up says how to exploit the vulnerability, so choose the full text only for a repository with few readers.
 
 From GitHub, the plugin reads whether an issue is open, why it was closed, who has it, and its labels.
 
@@ -95,7 +95,7 @@ Then open the search (Ctrl K) and choose **Try the connection to GitHub Issues**
 You can leave it out. With it, a closed issue is noticed at once.
 
 1. Make up a long, random text and fill it in as **Webhook secret**. Save.
-2. Copy the address under **Incoming calls** on the plugin's page.
+2. Copy the address under **Incoming webhooks** on the plugin's page.
 3. In the repository or the organisation on GitHub, open **Settings → Webhooks → Add webhook**. Paste the address as **Payload URL**, choose **application/json**, and fill in the same secret.
 4. Choose **Let me select individual events**, tick **Issues** and nothing else.
 
@@ -103,7 +103,7 @@ GitHub has to reach Flawtrail for this. The plugin checks GitHub's signature, us
 
 ## When something fails
 
-The message says what to do, with GitHub's own words. When an issue couldn't be made by itself, the finding's panel says why and has the button to try again. Everything else is under **Latest runs** on the plugin's page.
+The message says what to do, with GitHub's own words. When an issue couldn't be made by itself, the finding's panel says why and has the button to try again. Everything else is under **Recent runs** on the plugin's page.
 
 - **GitHub can't find this, or the token may not see it.** GitHub says “not found” about private repositories that a token has no access to.
 - **GitHub is getting too many requests.** The plugin then leaves GitHub alone for as long as it asks. Issues for many findings released at once can take a while because of this: GitHub takes 80 in a minute and 500 in an hour.

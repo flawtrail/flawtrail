@@ -15,7 +15,7 @@ export default defineEventHandler(async (event) => {
   const f = a.finding;
   const target = await prisma.finding.findFirst({ where: { id: into, engagementId: f.engagementId } });
   if (!target) throw createError({ statusCode: 400, statusMessage: "That finding isn't part of this engagement." });
-  if (f.releasedAt) throw createError({ statusCode: 409, statusMessage: "A released finding can't be merged away." });
+  if (f.releasedAt) throw createError({ statusCode: 409, statusMessage: "A released finding can't be merged into another." });
   if (target.state === "dismissed") throw createError({ statusCode: 409, statusMessage: "Merge into a finding that isn't dismissed." });
 
   await prisma.$transaction(async (tx) => {
@@ -30,7 +30,7 @@ export default defineEventHandler(async (event) => {
     await tx.pluginStore.updateMany({ where: { findingId: id, NOT: { OR: kept } }, data: { findingId: into, scope: `finding:${into}` } });
     // Not when it was released a moment ago: its owners have it then.
     const { count } = await tx.finding.updateMany({ where: { id, releasedAt: null }, data: { state: "dismissed", duplicateOfId: into } });
-    if (!count) throw createError({ statusCode: 409, statusMessage: "A released finding can't be merged away." });
+    if (!count) throw createError({ statusCode: 409, statusMessage: "A released finding can't be merged into another." });
   });
   await recordActivity(event, { actor: a.user, action: "merged_finding", entityType: "finding", entityId: id, engagementId: f.engagementId, findingId: into, metadata: { from: f.title, into: target.title, intoNumber: target.number } });
   return { ok: true, into };

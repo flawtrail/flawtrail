@@ -7,21 +7,21 @@
 // scoping (server/utils/access.ts); this file only names what can be granted.
 
 export const PERMISSIONS = {
-  "engagements.view_all": "See every engagement, not only the ones you're on",
-  "engagements.manage": "Plan engagements: scope, team, dates and status",
-  "engagements.lock": "Lock delivered engagements away with a passphrase and unlock them, where they are the lead or manage every engagement",
-  "findings.write": "Write findings, evidence and notes on your engagements",
+  "engagements.view_all": "See all engagements, not only the ones they're on",
+  "engagements.manage": "Create and manage engagements: scope, team, dates and status",
+  "engagements.lock": "Lock and unlock delivered engagements they lead, or all of them if they manage all engagements",
+  "findings.write": "Write findings, evidence and notes on their engagements",
   "findings.review": "Approve findings in QA",
   "reports.deliver": "Deliver reports and release findings to system owners",
-  "reports.word": "Download reports as Word, to go on writing in. Everybody else gets the PDF",
+  "reports.word": "Download reports as Word. Everyone else can only download the PDF",
   "retests.perform": "Retest fixes and record the result",
   "imports.run": "Import scanner results into triage",
-  "inbox.triage": "Sort the shared inbox: give what was reported an engagement and a system, or dismiss it",
-  "agent.submit": "Submit findings, evidence and notes through the agent API (they land in triage)",
-  "systems.view_all": "See every system and its released findings",
+  "inbox.triage": "Triage the shared inbox: move reports to an engagement and system, or dismiss them",
+  "agent.submit": "Submit findings, evidence and notes through the agent API. Findings go to triage",
+  "systems.view_all": "See all systems and their released findings",
   "systems.manage": "Add systems and choose their owners",
-  "remediation.manage": "Track remediation on findings for your systems",
-  "risk.accept": "Accept the risk of a finding on your systems",
+  "remediation.manage": "Track remediation of findings on their systems",
+  "risk.accept": "Accept the risk of findings on their systems",
   "comments.write": "Comment on findings",
   "library.manage": "Maintain finding templates, checklists, snippets and search synonyms",
   "components.manage": "Build report components",
@@ -31,9 +31,9 @@ export const PERMISSIONS = {
   "insights.view": "See statistics and export CSV",
   "audit.view": "Read the audit log",
   "agents.manage": "Create AI agents and manage API keys",
-  "users.manage": "Manage people, vendors and roles, up to what they may do themselves",
-  "settings.manage": "Manage organisation settings, SLAs, sign-in, AI providers, email and webhooks, and see the status page",
-  "plugins.manage": "Install plugins, decide what they may do and fill in their settings",
+  "users.manage": "Manage people, consultancies and roles, up to their own permissions",
+  "settings.manage": "Manage organisation settings, SLAs, sign-in, AI providers, email, webhooks and backups, and see the status page",
+  "plugins.manage": "Install plugins, approve their permissions and change their settings",
 } as const;
 
 export type Permission = keyof typeof PERMISSIONS;
@@ -43,7 +43,7 @@ export const PERMISSION_GROUPS: { label: string; permissions: Permission[] }[] =
   { label: "Testing", permissions: ["engagements.view_all", "engagements.manage", "engagements.lock", "findings.write", "findings.review", "reports.deliver", "reports.word", "retests.perform", "imports.run", "inbox.triage", "agent.submit"] },
   { label: "Systems and remediation", permissions: ["systems.view_all", "systems.manage", "remediation.manage", "risk.accept", "comments.write"] },
   { label: "Library and design", permissions: ["library.manage", "components.manage", "fields.manage", "themes.manage"] },
-  { label: "Assistance and insight", permissions: ["ai.use", "insights.view", "audit.view"] },
+  { label: "AI and insights", permissions: ["ai.use", "insights.view", "audit.view"] },
   { label: "Administration", permissions: ["agents.manage", "users.manage", "settings.manage", "plugins.manage"] },
 ];
 
@@ -79,7 +79,7 @@ export const BUILTIN_ROLES: BuiltinRole[] = [
   {
     key: "security_lead",
     name: "Security lead",
-    description: "Plans engagements, runs QA, delivers reports, keeps the library and agents.",
+    description: "Plans engagements, reviews findings, delivers reports, and manages the library and agents.",
     permissions: [
       "engagements.view_all", "engagements.manage", "engagements.lock", "findings.write", "findings.review", "reports.deliver", "reports.word", "retests.perform", "imports.run", "inbox.triage",
       "systems.view_all", "systems.manage", "remediation.manage", "comments.write",
@@ -89,7 +89,7 @@ export const BUILTIN_ROLES: BuiltinRole[] = [
   {
     key: "pentester",
     name: "Pentester",
-    description: "In-house tester. Sees every engagement, writes findings on the ones they're on.",
+    description: "In-house tester. Sees all engagements and writes findings on the ones they're on.",
     permissions: [
       "engagements.view_all", "findings.write", "reports.word", "retests.perform", "imports.run", "systems.view_all", "comments.write", "library.manage", "ai.use", "insights.view",
     ],
@@ -97,7 +97,7 @@ export const BUILTIN_ROLES: BuiltinRole[] = [
   {
     key: "consultant",
     name: "External consultant",
-    description: "Tester from a hired consultancy. Only the engagements they're on.",
+    description: "Tester from a consultancy. Only sees the engagements they're on.",
     permissions: ["findings.write", "reports.word", "retests.perform", "imports.run", "comments.write", "ai.use"],
   },
   {
@@ -109,26 +109,26 @@ export const BUILTIN_ROLES: BuiltinRole[] = [
   {
     key: "developer",
     name: "Developer",
-    description: "Fixes findings: sees those they were asked to fix, themselves or in a group, and those on systems they work on. Can't accept a risk.",
+    description: "Fixes findings. Sees the findings assigned to them or their groups, and those on their systems. Can't accept risk.",
     permissions: ["remediation.manage", "comments.write"],
   },
   {
     key: "customer",
     name: "Customer contact",
-    description: "Somebody at a customer. Sees everything delivered to their company, tracks the fixes, requests retests and accepts risk.",
+    description: "A contact at a customer. Sees everything delivered to their company, tracks the fixes, requests retests and accepts risk.",
     permissions: ["systems.view_all", "remediation.manage", "risk.accept", "comments.write", "insights.view"],
   },
   {
     key: "agent",
     name: "AI agent",
-    description: "Machine account. Submits findings, evidence and notes to its engagements through the API; a person triages them.",
+    description: "Machine account. Submits findings, evidence and notes to its engagements through the API. A person triages the findings.",
     permissions: ["agent.submit", "imports.run"],
     agent: true,
   },
   {
     key: "viewer",
     name: "Viewer",
-    description: "Reads released findings, systems and statistics. For management.",
+    description: "Sees released findings, systems and statistics. For management.",
     permissions: ["systems.view_all", "insights.view"],
   },
 ];

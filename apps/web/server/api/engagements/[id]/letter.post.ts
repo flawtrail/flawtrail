@@ -9,7 +9,7 @@ export default defineEventHandler(async (event) => {
   const id = param(event);
   const { user, engagement } = await requireLetter(event, id);
   const { format, ...choices } = await readValid(event, body);
-  if (format === "docx" && !can(user, "reports.word")) deny("Your role gets reports as PDF.");
+  if (format === "docx" && !can(user, "reports.word")) deny("Your role can only download reports as PDF.");
   await throttle(event, `report-file:${user.id}`, { limit: 20, windowMs: 60_000, lockMs: 60_000 });
   await prisma.engagement.update({ where: { id }, data: { letter: choices } });
   const job = await enqueueJob(format, { engagementId: id, letter: true }, user.id);

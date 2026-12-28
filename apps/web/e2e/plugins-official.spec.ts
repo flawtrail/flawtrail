@@ -149,7 +149,7 @@ test("a Jira ticket is made from a finding, shown beside it and not made twice",
     await page.getByLabel("Site address").fill("http://localhost:3066");
     await page.getByLabel("Token").fill("a-jira-token");
     await page.getByLabel("Project key").fill("SEC");
-    await page.getByRole("combobox", { name: "Kind of Jira" }).click();
+    await page.getByRole("combobox", { name: "Jira edition" }).click();
     await page.getByRole("option", { name: /Data Center/ }).click();
     await page.getByRole("button", { name: "Save settings" }).click();
     await expect(page.getByText("Settings saved")).toBeVisible();
@@ -328,8 +328,8 @@ test("a finding shows its code to the team and its links to the owner, and a mer
       expect((await run(owner, "github", { name: "code", findingId: finding.id, input: { key: value.links[0].key } })).status).toBe(422);
 
       const panel = other.getByRole("region", { name: "Merged on GitHub" });
-      await panel.getByRole("button", { name: "Ask for a retest" }).click();
-      await other.getByRole("dialog").getByRole("button", { name: "Ask for a retest" }).click();
+      await panel.getByRole("button", { name: "Request a retest" }).click();
+      await other.getByRole("dialog").getByRole("button", { name: "Request a retest" }).click();
       await expect(panel).toHaveCount(0);
       expect(await finding.status()).toBe("ready_for_retest");
     } finally {

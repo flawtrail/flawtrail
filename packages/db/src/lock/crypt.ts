@@ -87,13 +87,13 @@ export function newFile(o: { engagement: string; stretch: Stretch; publicKey: st
   return { key, header: Buffer.concat([MARKER, Buffer.of(VERSION), length, json]) };
 }
 
-const damaged = (cause?: unknown) => new LockError("The locked file is damaged or was changed: it can't be opened as it was written. Your operator can look for it in a backup.", false, { cause });
+const damaged = (cause?: unknown) => new LockError("The locked file is damaged or was changed, so it can't be opened. Ask your server administrator to look for it in a backup.", false, { cause });
 
 /** What a header says, and how many bytes it takes. */
 export function readHeader(start: Buffer): { header: Header; bytes: number } {
   const at = MARKER.length + 5;
   if (start.length < at || !start.subarray(0, MARKER.length).equals(MARKER)) throw damaged();
-  if (start[MARKER.length] !== VERSION) throw new LockError("A newer version of Flawtrail locked this. Update this one first.");
+  if (start[MARKER.length] !== VERSION) throw new LockError("This was locked by a newer version of Flawtrail. Update Flawtrail first.");
   const bytes = at + start.readUInt32BE(at - 4);
   if (bytes > 64 * 1024 || start.length < bytes) throw damaged();
   return { header: JSON.parse(start.subarray(at, bytes).toString("utf8")) as Header, bytes };

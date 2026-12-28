@@ -39,7 +39,7 @@ export default defineEventHandler(async (event) => {
       },
     });
     // Thrown in the transaction, so nothing of it is kept.
-    if (saved.aiEnabled && !aiConfigured(saved)) throw createError({ statusCode: 409, statusMessage: moved && now.aiApiKey && !b.apiKey ? "The service changed, so enter its key too." : "Add the provider's key (and endpoint) before turning the assistant on." });
+    if (saved.aiEnabled && !aiConfigured(saved)) throw createError({ statusCode: 409, statusMessage: moved && now.aiApiKey && !b.apiKey ? "You changed the provider, so enter its API key too." : "Add the provider's key (and endpoint) before turning the assistant on." });
     return saved;
   });
   await recordActivity(event, {

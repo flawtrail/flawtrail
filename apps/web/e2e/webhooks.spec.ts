@@ -16,18 +16,18 @@ test("a webhook can be created, tested, changed and deleted", async ({ page, pla
     await dialog.getByLabel("Name").fill(name);
 
     // An internal address is refused where it was typed.
-    await dialog.getByLabel("Address").fill("https://169.254.169.254/latest");
+    await dialog.getByLabel("URL").fill("https://169.254.169.254/latest");
     await dialog.getByRole("button", { name: "Create webhook" }).click();
     await expect(dialog.getByText(/internal network/)).toBeVisible();
-    await dialog.getByLabel("Address").fill(URL);
+    await dialog.getByLabel("URL").fill(URL);
     await expect(dialog.getByText(/internal network/)).toHaveCount(0);
 
-    // "Only some" with nothing chosen can't be saved: it would read as "every".
-    await dialog.getByText("Only some", { exact: true }).click();
+    // "Selected events" with nothing chosen can't be saved: it would read as "every".
+    await dialog.getByText("Selected events", { exact: true }).click();
     await expect(dialog.getByRole("button", { name: "Create webhook" })).toBeDisabled();
     await dialog.getByRole("button", { name: /^Reports/ }).click();
     await dialog.getByText("Delivered report").click();
-    await dialog.getByRole("button", { name: "Choose all of Remediation" }).click();
+    await dialog.getByRole("button", { name: "Select all in Remediation" }).click();
     await dialog.getByRole("button", { name: "Create webhook" }).click();
 
     // The secret shows once.
@@ -53,7 +53,7 @@ test("a webhook can be created, tested, changed and deleted", async ({ page, pla
     await expectNoHorizontalOverflow(page);
 
     await page.getByRole("button", { name: "Edit" }).click();
-    await expect(page.getByRole("dialog", { name: "Edit webhook" }).getByLabel("Address")).toHaveValue(URL);
+    await expect(page.getByRole("dialog", { name: "Edit webhook" }).getByLabel("URL")).toHaveValue(URL);
     await page.getByRole("dialog", { name: "Edit webhook" }).getByLabel("Name").fill(`${name} renamed`);
     await page.getByRole("button", { name: "Save changes" }).click();
     await expect(page.getByRole("dialog", { name: `${name} renamed` })).toBeVisible();

@@ -14,7 +14,7 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 409, statusMessage: "There are no changes to publish." });
   }
   const staying = keep.length && t.latestVersion ? (await reportsOn(t, user, { id: { in: keep }, themeVersionId: null })).filter((e) => e.may).map((e) => e.id) : [];
-  if (new Set(keep).size !== staying.length) throw createError({ statusCode: 409, statusMessage: "One of the reports you keep back has changed. Look at the list again." });
+  if (new Set(keep).size !== staying.length) throw createError({ statusCode: 409, statusMessage: "One of the reports you left out has changed. Review the list again." });
   await requireWorkingCode(validTokens(t.draft));
   const v = await publishThemeVersion(t.id, note, user.id, staying);
   await prisma.theme.update({ where: { id: t.id }, data: { origin: publishedOrigin(t.origin) } });

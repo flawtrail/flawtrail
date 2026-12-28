@@ -33,10 +33,10 @@ export function useRoom(room: Ref<string | null>, onChanged?: () => void) {
   let anyway = false;
   function mayLeave(to: { fullPath: string; path: string }, from: { path: string }) {
     if (anyway || to.path === from.path || !provider.value?.unsaved.value) return true;
-    toast.warning("Your last changes aren't saved", {
+    toast.warning("Your latest changes aren't saved", {
       id: "unsaved-text",
-      description: "They are only on this page.",
-      action: { label: "Leave anyway", onClick: () => ((anyway = true), void navigateTo(to.fullPath)) },
+      description: "They will be lost if you leave this page.",
+      action: { label: "Leave without saving", onClick: () => ((anyway = true), void navigateTo(to.fullPath)) },
     });
     return false;
   }

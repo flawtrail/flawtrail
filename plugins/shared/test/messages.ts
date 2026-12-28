@@ -53,7 +53,7 @@ export function testMessages(platform: Platform) {
       const p = await plugin();
       await p.event("retest_failed", { findingId: "f1" });
       expect(p.seen.requests).toMatchObject([{ url: webhook, method: "POST", secrets: ["webhook"] }]);
-      expect(read(p)).toEqual([["The retest failed, it is still open", "PT-26-001-F01 · High · Customer portal", "Open in Flawtrail"]]);
+      expect(read(p)).toEqual([["Retest failed, the finding is still open", "PT-26-001-F01 · High · Customer portal", "Open in Flawtrail"]]);
       expect(platform.links(bodies(p)[0]!)).toEqual(["https://flawtrail.test/findings/f1", "https://flawtrail.test/findings/f1"]);
       expect(bodies(p).join()).not.toContain("SQL injection");
     });
@@ -65,11 +65,11 @@ export function testMessages(platform: Platform) {
     });
 
     it.each([
-      ["requested_retest", "retestAsked", "A retest is asked for"],
-      ["retest_passed", "retestDone", "The retest passed"],
-      ["retest_failed", "retestDone", "The retest failed"],
+      ["requested_retest", "retestAsked", "Retest requested"],
+      ["retest_passed", "retestDone", "Retest passed"],
+      ["retest_failed", "retestDone", "Retest failed"],
       ["accepted_risk", "risk", "until 2026-06-30"],
-      ["risk_acceptance_expired", "risk", "A risk acceptance has ended"],
+      ["risk_acceptance_expired", "risk", "Risk acceptance expired"],
     ])("%s follows the setting %s", async (event, setting, words) => {
       const findings = [finding(1, { riskUntil: "2026-06-30T00:00:00.000Z", riskReason: "The old portal closes soon." })];
       const on = await plugin({ findings });
@@ -139,7 +139,7 @@ export function testMessages(platform: Platform) {
       const p = await plugin({ findings });
       await p.event("released_finding", { findingId: "f1" });
       await p.event("released_finding", { findingId: "f2" });
-      expect(read(p)).toEqual([["A finding is released", "PT-26-001-F01 · High · Customer portal", "Open in Flawtrail"]]);
+      expect(read(p)).toEqual([["Finding released", "PT-26-001-F01 · High · Customer portal", "Open in Flawtrail"]]);
     });
   });
 
@@ -167,7 +167,7 @@ export function testMessages(platform: Platform) {
           `PT-26-001-F01 · High · Customer portal · due ${date(-3)}`,
           "Due within 7 days: 1 finding",
           `PT-26-001-F03 · High · Customer portal · due ${date(5)}`,
-          "Accepted risk that ends within 7 days: 1 finding",
+          "Accepted risk that expires within 7 days: 1 finding",
           `PT-26-001-F06 · High · Customer portal · until ${date(2)}`,
           "Open the findings in Flawtrail",
         ],
@@ -235,7 +235,7 @@ export function testMessages(platform: Platform) {
 
     it("comes with a warning about who reads it", async () => {
       const notes = async (o: TestOptions = {}) => (await (await plugin(o)).review("post_message", { engagement: "e1", text }))!.notes.map((n) => n.text);
-      expect(await notes()).toEqual([`Everyone in the channel can read this, and ${name} keeps it. Titles of findings are kept out of it, so don't say where a hole is.`]);
+      expect(await notes()).toEqual([`Everyone in the channel can read this, and ${name} keeps it. Titles of findings are kept out of it, so don't say where a vulnerability is.`]);
       expect(await notes({ settings: { titles: true }, engagements: [{ ...engagement, deliveredAt: null }] })).toEqual([`Everyone in the channel can read this, and ${name} keeps it.`, "The report on PT-26-001 isn't delivered yet, so say nothing about findings that aren't released."]);
     });
 

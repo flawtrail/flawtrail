@@ -70,7 +70,7 @@ export async function folderPlugins(): Promise<{ plugins: FolderPlugin[]; proble
   try {
     paths = await find(root);
   } catch {
-    return { plugins: [], problems: [`${root} can't be read. Does the folder exist, and may Flawtrail read it?`] };
+    return { plugins: [], problems: [`${root} can't be read. Check that the folder exists and that Flawtrail has access to it.`] };
   }
   const read_ = await Promise.all(paths.slice(0, MOST).map((p) => read(root, p)));
   for (const file of known.keys()) if (!paths.some((p) => join(root, p) === file)) known.delete(file);

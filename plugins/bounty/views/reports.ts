@@ -2,7 +2,7 @@ import { flawtrail } from "@flawtrail/plugin-kit/view";
 import type { Overview, ShownProgramme, ShownRow } from "../src/server.ts";
 import type { Item } from "../src/turn.ts";
 
-// Whose turn it is, and where every report stands. The thinking is in ../src;
+// What has to be done, and where every report stands. The thinking is in ../src;
 // this draws it, and opens Flawtrail's own window for whatever has to be read.
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -29,9 +29,9 @@ const settled = new Map<string, Item>();
 const failed = (e: unknown) => flawtrail.toast((e as Error).message, "error");
 const newEngagement = () => flawtrail.open("/engagements?new=1&kind=bug_bounty");
 
-// ── Your turn ──
+// ── To do ──
 
-const DONE: Partial<Record<Item["kind"], string>> = { read: "Put away", remove: "Removed", ask: "Done" };
+const DONE: Partial<Record<Item["kind"], string>> = { read: "Removed from the list", remove: "Removed", ask: "Done" };
 
 async function settle(item: Item, done: boolean): Promise<void> {
   try {
@@ -72,7 +72,7 @@ function drawTurn({ items, programmes }: Overview): void {
     if (item.rest && unfolded.has(item.id)) for (const one of item.rest) all.push(Object.assign(line(one, false), { className: "rest" }));
     return all;
   });
-  const nothing = () => make("li", {}, make("div", {}, make("b", { textContent: "Nothing waits for you" }), make("p", { textContent: "Questions, checks and reports that are ready show up here." })));
+  const nothing = () => make("li", {}, make("div", {}, make("b", { textContent: "Nothing to do" }), make("p", { textContent: "Questions, checks and reports that are ready to submit appear here." })));
   $("items").replaceChildren(...lines, ...back, ...(lines.length || back.length ? [] : programmes.length ? [nothing()] : start()));
 }
 
@@ -82,7 +82,7 @@ function start(): HTMLElement[] {
   const { platforms, loose, settings } = seen!;
   return [
     ...(platforms.length ? [] : [step("Add your HackerOne or Bugcrowd token", "Flawtrail then fetches where your reports stand. An administrator does this once, in the settings of this plugin.", button("Open the settings", () => flawtrail.open(settings), "primary"))]),
-    step("Make an engagement for each programme", loose.length ? "The programmes you handed something in to are below. One press makes the engagement and brings its reports in." : "Choose Bug bounty as its type. It keeps the findings, scope and notes of one programme together.", ...(loose.length ? [] : [button("New engagement", () => newEngagement(), platforms.length ? "primary" : "")])),
+    step("Create an engagement for each programme", loose.length ? "The programmes you submitted reports to are below. One press creates the engagement and imports its reports." : "Choose Bug bounty as its type. It keeps the findings, scope and notes of one programme together.", ...(loose.length ? [] : [button("New engagement", () => newEngagement(), platforms.length ? "primary" : "")])),
   ];
 }
 
@@ -101,7 +101,7 @@ const row = (r: ShownRow) =>
     "tr",
     {},
     make("td", {}, button(r.title, () => flawtrail.open(`/findings/${r.finding}`), "link"), make("small", { textContent: r.where })),
-    make("td", {}, make("div", { className: "standing" }, make("span", { className: `stands ${r.tone}`, textContent: r.word }), ...(r.canChange ? [Object.assign(button("Change", () => record(r), "link quiet"), { ariaLabel: `Change where “${r.title}” stands` })] : [])), make("small", { className: r.lineTone, textContent: r.line }), ...(r.setBy ? [make("small", { textContent: r.setBy })] : [])),
+    make("td", {}, make("div", { className: "standing" }, make("span", { className: `stands ${r.tone}`, textContent: r.word }), ...(r.canChange ? [Object.assign(button("Change", () => record(r), "link quiet"), { ariaLabel: `Change the status of “${r.title}”` })] : [])), make("small", { className: r.lineTone, textContent: r.line }), ...(r.setBy ? [make("small", { textContent: r.setBy })] : [])),
     make("td", {}, make("span", { className: `severity ${r.severity}`, textContent: r.rating }), ...(r.theySay ? [make("small", { textContent: r.theySay })] : [])),
     make("td", { className: `check ${r.check.tone}`, textContent: r.check.text }),
     make("td", { className: r.paid ? "paid" : "paid none", textContent: r.paid || "–" }),
@@ -114,8 +114,8 @@ function drawReports({ rows, counts, programmes }: Overview): void {
   const shown = rows.filter((r) => !closed || which === "all" || r.open === (which === "open"));
   for (const b of $("which").querySelectorAll("button")) b.ariaPressed = String(b.dataset.value === which);
   const strong = (text: string | number) => make("strong", { textContent: String(text) });
-  $("counts").replaceChildren(strong(counts.open), " open, ", strong(counts.accepted), " accepted", ...(counts.paid ? [", ", strong(counts.paid), " paid this year"] : counts.paidEver ? [", ", strong(counts.paidEver), " paid in all"] : []));
-  const head = make("tr", {}, ...["Finding", "Where it stands", "Rating", "Last check", "Paid"].map((textContent) => make("th", { textContent, scope: "col" })));
+  $("counts").replaceChildren(strong(counts.open), " open, ", strong(counts.accepted), " accepted", ...(counts.paid ? [", ", strong(counts.paid), " paid this year"] : counts.paidEver ? [", ", strong(counts.paidEver), " paid in total"] : []));
+  const head = make("tr", {}, ...["Finding", "Status", "Rating", "Last check", "Paid"].map((textContent) => make("th", { textContent, scope: "col" })));
   $("table").replaceChildren(shown.length ? make("table", {}, make("thead", {}, head), make("tbody", {}, ...shown.map(row))) : make("p", { className: "none-here", textContent: rows.length ? `No ${which} reports.` : "The findings of your programmes show up here, from the first draft to the bounty." }));
 }
 
@@ -126,21 +126,21 @@ const busy = new Map<string, string>();
 const SHOWN = 6;
 let allShown = false;
 const some = (n: number) => (n === 1 ? "1 report" : `${n} reports`);
-const every = (n: number, what = "") => (n === 2 ? "Bring in both" : `Bring in all ${n}`) + what;
+const every = (n: number, what = "") => (n === 2 ? "Import both" : `Import all ${n}`) + what;
 
 /** Brings in what has no finding, a few at a time. Flawtrail does the rest by itself when somebody leaves the page. */
 async function bring(engagement: string, name: string, total: number): Promise<void> {
   let left = total;
   try {
     while (left) {
-      busy.set(engagement, total === 1 ? "Bringing it in…" : `${total - left} of ${total} are in…`);
+      busy.set(engagement, total === 1 ? "Importing…" : `Imported ${total - left} of ${total}…`);
       draw();
       const now = await flawtrail.call<{ left: number }>("bring", { engagement });
       if (now.left >= left) break;
       left = now.left;
       await load();
     }
-    if (left < total) flawtrail.toast(`${some(total - left)} of ${name} ${total - left === 1 ? "is" : "are"} in Flawtrail now.`);
+    if (left < total) flawtrail.toast(`Imported ${some(total - left)} of ${name}.`);
   } catch (e) {
     failed(e);
   } finally {
@@ -152,7 +152,7 @@ async function bring(engagement: string, name: string, total: number): Promise<v
 async function setUp(which: Overview["loose"]): Promise<void> {
   for (const l of which) busy.set(l.key, "Waiting…");
   for (const { key, name } of which) {
-    busy.set(key, "Making the engagement…");
+    busy.set(key, "Creating the engagement…");
     draw();
     try {
       const { engagement, reports } = await flawtrail.call<{ engagement: string; reports: number }>("setUp", { key });
@@ -172,7 +172,7 @@ async function change(p: ShownProgramme, way: "auto" | "accept"): Promise<void> 
   draw();
   try {
     const { accepted } = await flawtrail.call<{ accepted: number }>("setWays", { engagement: p.engagement, [way]: p[way] });
-    if (accepted) flawtrail.toast(`${some(accepted)} of ${p.name} ${accepted === 1 ? "is" : "are"} out of triage.`);
+    if (accepted) flawtrail.toast(`Accepted ${some(accepted)} of ${p.name}.`);
     if (way === "auto" && p.auto && p.unfiled) return await bring(p.engagement, p.name, p.unfiled);
   } catch (e) {
     failed(e);
@@ -187,13 +187,13 @@ function toggle(p: ShownProgramme, way: "auto" | "accept", label: string): HTMLE
   b.addEventListener("click", () => void change(p, way));
   return b;
 }
-const LABELS = ["Bring in new reports", "Skip triage"] as const;
+const LABELS = ["Import new reports", "Skip triage"] as const;
 function programme(p: ShownProgramme): HTMLElement {
   const said = make("p", { textContent: p.where });
   if (p.closed) said.append(". The engagement is closed");
   if (p.unfiled) said.append(`. ${some(p.unfiled)} there ${p.unfiled === 1 ? "has" : "have"} no finding yet`);
   if (p.triage) said.append(". ", button(`${p.triage} ${p.triage === 1 ? "waits" : "wait"} in triage`, () => flawtrail.open(`/engagements/${p.engagement}/triage`), "link quiet"));
-  const act = busy.has(p.engagement) ? [working(p.engagement)] : p.unfiled && p.canChange ? [button(p.unfiled === 1 ? "Bring it in" : `Bring in ${p.unfiled}`, () => bring(p.engagement, p.name, p.unfiled), "small")] : [];
+  const act = busy.has(p.engagement) ? [working(p.engagement)] : p.unfiled && p.canChange ? [button(p.unfiled === 1 ? "Import" : `Import ${p.unfiled}`, () => bring(p.engagement, p.name, p.unfiled), "small")] : [];
   return make(
     "li",
     {},
@@ -203,8 +203,8 @@ function programme(p: ShownProgramme): HTMLElement {
   );
 }
 function loose(l: Overview["loose"][number], primary: boolean): HTMLElement {
-  const text = `${some(l.reports)} on ${l.platform}, and no engagement here. This makes one and brings ${l.reports === 1 ? "it" : l.reports === 2 ? "both" : "them all"} in.`;
-  const act = busy.has(l.key) ? working(l.key) : button(l.reports === 1 ? "Bring it in" : every(l.reports), () => setUp([l]), primary ? "primary" : "");
+  const text = `${some(l.reports)} on ${l.platform} without an engagement here. This creates one and imports ${l.reports === 1 ? "it" : l.reports === 2 ? "both" : "them all"}.`;
+  const act = busy.has(l.key) ? working(l.key) : button(l.reports === 1 ? "Import" : every(l.reports), () => setUp([l]), primary ? "primary" : "");
   return make("li", { className: "loose" }, make("div", {}, make("b", { textContent: l.name }), make("p", { textContent: text })), make("div", { className: "act" }, act));
 }
 function drawProgrammes({ programmes, loose: without, items }: Overview): void {
@@ -249,7 +249,7 @@ async function fetchNow(): Promise<void> {
   $("fetched").textContent = "Fetching…";
   try {
     const { started } = await flawtrail.call<{ started: boolean }>("fetchNow");
-    if (!started) $("fetched").textContent = "Fetched a moment ago. Once more within a minute…";
+    if (!started) $("fetched").textContent = "Fetched a moment ago. Fetching again within a minute…";
     for (let tries = started ? 20 : 45; tries && (seen?.fetched?.at ?? "") <= before; tries--) {
       await pause(2_000);
       await load();

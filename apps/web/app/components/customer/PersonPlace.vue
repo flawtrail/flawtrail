@@ -37,14 +37,14 @@ const toggle = (id: string, on: boolean) => set({ worksFor: on ? [...place.value
 
 <template>
   <div class="flex flex-col gap-4">
-    <Select :model-value="place.at || 'own'" label="Works at" :options="options" :help="atCustomer ? 'They see what was delivered to this customer, and nothing else.' : help" @update:model-value="(v) => v && set({ at: v === 'own' ? '' : v })" />
+    <Select :model-value="place.at || 'own'" label="Works at" :options="options" :help="atCustomer ? 'They only see what is delivered to this customer.' : help" @update:model-value="(v) => v && set({ at: v === 'own' ? '' : v })" />
     <fieldset v-if="customers.length && !atCustomer" class="flex flex-col gap-2">
-      <legend class="sk-label mb-1.5">Lets them in to</legend>
+      <legend class="sk-label mb-1.5">Customer access</legend>
       <Segmented
         :model-value="place.some ? 'some' : 'all'"
         :options="[
-          { label: 'Everything', value: 'all' },
-          { label: 'Some customers', value: 'some' },
+          { label: 'All customers', value: 'all' },
+          { label: 'Selected customers', value: 'some' },
         ]"
         @update:model-value="(v) => set({ some: v === 'some' })"
       />
@@ -53,8 +53,8 @@ const toggle = (id: string, on: boolean) => set({ worksFor: on ? [...place.value
           <Checkbox v-for="c in customers" :key="c.id" :model-value="place.worksFor.includes(c.id)" :label="c.name" @update:model-value="(v: boolean) => toggle(c.id, v)" />
         </div>
         <p class="sk-help">
-          {{ place.worksFor.length ? "They see nothing of your other customers, nor of what is your own." : "Without a customer they see nothing at all." }}
-          <template v-if="everywhere?.length"> Left out of their role, because it reaches over every customer: {{ everywhere.map((e) => e.charAt(0).toLowerCase() + e.slice(1)).join("; ") }}.</template>
+          {{ place.worksFor.length ? "They can't see your other customers or your own organisation's engagements." : "Select at least one customer, or they won't see anything." }}
+          <template v-if="everywhere?.length"> Permissions from their role that they don't get, because they apply to all customers: {{ everywhere.map((e) => e.charAt(0).toLowerCase() + e.slice(1)).join("; ") }}.</template>
         </p>
       </template>
     </fieldset>

@@ -63,9 +63,9 @@ async function more() {
 }
 
 const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-const groupOptions = computed<SelectOption[]>(() => [{ label: "All kinds", value: "" }, ...(data.value?.filters.groups ?? []).map((g) => ({ label: g.label, value: g.key }))]);
+const groupOptions = computed<SelectOption[]>(() => [{ label: "All types", value: "" }, ...(data.value?.filters.groups ?? []).map((g) => ({ label: g.label, value: g.key }))]);
 const actionOptions = computed<SelectOption[]>(() => [
-  { label: "Any action", value: "" },
+  { label: "All actions", value: "" },
   ...(data.value?.filters.actions ?? []).filter((a) => !filters.group || a.group === filters.group).map((a) => ({ label: sentence(a.label), value: a.key })),
 ]);
 // An action from another group would match nothing.
@@ -80,7 +80,7 @@ const actorOptions = computed<SelectOption[]>(() => [
   ...(ws.value?.people ?? []).map((p) => ({ label: p.name, value: p.id, icon: p.kind === "agent" ? "bot" : undefined })),
   ...(ws.value?.agents ?? []).filter((a) => !ws.value?.people.some((p) => p.id === a.id)).map((a) => ({ label: a.name, value: a.id, icon: "bot" })),
 ]);
-const engagementOptions = computed<SelectOption[]>(() => [{ label: "Any engagement", value: "" }, ...(names.value?.engagements ?? []).map((e) => ({ label: `${e.code}  ${e.title}`, value: e.id }))]);
+const engagementOptions = computed<SelectOption[]>(() => [{ label: "All engagements", value: "" }, ...(names.value?.engagements ?? []).map((e) => ({ label: `${e.code}  ${e.title}`, value: e.id }))]);
 
 function dayLabel(iso: string) {
   const d = daysFrom(iso);
@@ -136,7 +136,7 @@ const SKIP = new Set(["name", "title", "label", "key", "number", "code", "retest
 const LABELS: Record<string, string> = {
   versionLabel: "Version",
   visibility: "Visible to",
-  slaAfter: "Deadline after",
+  slaAfter: "Due date after",
 };
 const looksLikeId = (v: string) => /^c[a-z0-9]{20,}$/.test(v);
 const human = (k: string) => LABELS[k] ?? sentence(k.replace(/([A-Z])/g, " $1").replace(/_/g, " ").toLowerCase());
@@ -146,7 +146,7 @@ function details(e: Row): string[] {
   const out: string[] = [];
   if (typeof m.from === "string" && typeof m.to === "string") out.push(`From ${word(m.from)} to ${word(m.to)}`);
   if (typeof m.until === "string") out.push(`Until ${formatDate(m.until, { day: "numeric", month: "short", year: "numeric" })}`);
-  if (typeof m.renamedFrom === "string") out.push(`Was ${m.renamedFrom}`);
+  if (typeof m.renamedFrom === "string") out.push(`Previously ${m.renamedFrom}`);
   if (typeof m.of === "string") out.push(`Logged by ${m.of}`);
   if (typeof m.startedAt === "string") out.push(`From ${formatDate(m.startedAt, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}`);
   for (const [k, v] of Object.entries(m)) {
@@ -177,16 +177,16 @@ function clear() {
 
 <template>
   <PageBody width="xl">
-    <PageHeader title="Audit log" description="Review sign-ins and workspace changes by person, source and time.">
+    <PageHeader title="Audit log" description="Sign-ins and changes, by person, source and time.">
       <Tooltip content="Download the entries that match these filters as CSV">
         <Button variant="secondary" icon="download" :as="'a'" :href="exportUrl" download>Export CSV</Button>
       </Tooltip>
     </PageHeader>
 
     <div class="mb-3 grid grid-cols-2 items-center gap-2 @2xl/page:grid-cols-4 @5xl/page:grid-cols-[1fr_1.1fr_1fr_1.2fr_16rem_auto]">
-      <div class="min-w-0"><Select v-model="filters.group" :options="groupOptions" aria-label="Kind of activity" /></div>
+      <div class="min-w-0"><Select v-model="filters.group" :options="groupOptions" aria-label="Type of activity" /></div>
       <div class="min-w-0"><Select v-model="filters.action" :options="actionOptions" aria-label="Action" /></div>
-      <div class="min-w-0"><Select v-model="filters.actor" :options="actorOptions" aria-label="Who" /></div>
+      <div class="min-w-0"><Select v-model="filters.actor" :options="actorOptions" aria-label="Person" /></div>
       <div class="min-w-0"><Select v-model="filters.engagement" :options="engagementOptions" aria-label="Engagement" /></div>
       <DatePicker v-model="filters.from" v-model:end="filters.to" range presets aria-label="Date range" placeholder="All dates" class="col-span-2 @5xl/page:col-span-1" />
       <Button v-if="hasFilters" size="sm" variant="ghost" icon="x" class="justify-self-start" @click="clear">Clear</Button>
@@ -221,7 +221,7 @@ function clear() {
               </p>
               <p v-if="details(e).length || e.token" class="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted">
                 <span v-if="e.token" class="inline-flex items-center gap-1">
-                  <Icon :name="e.token.app ? 'plug' : 'key-round'" :size="12" />Through {{ e.token.app ? "connected app" : "API key" }}<span v-if="e.token.name">{{ ` ${e.token.name}` }}</span>
+                  <Icon :name="e.token.app ? 'plug' : 'key-round'" :size="12" />Via {{ e.token.app ? "connected app" : "API key" }}<span v-if="e.token.name">{{ ` ${e.token.name}` }}</span>
                   <span v-if="e.token.prefix" class="font-mono text-[0.6875rem]">{{ e.token.prefix }}…</span>
                 </span>
                 <span v-for="x in details(e)" :key="x">{{ x }}</span>
@@ -246,8 +246,8 @@ function clear() {
       v-if="data && !rows.length && !pending && !error"
       icon="activity"
       compact
-      :title="hasFilters ? 'Nothing matches these filters' : 'Nothing recorded yet'"
-      :description="hasFilters ? 'Widen the dates or clear a filter.' : 'Sign-ins, changes and agent submissions are recorded here as they happen.'"
+      :title="hasFilters ? 'No entries match these filters' : 'No entries yet'"
+      :description="hasFilters ? 'Choose a wider date range or clear a filter.' : 'Sign-ins, changes and agent submissions are recorded here.'"
     >
       <Button v-if="hasFilters" size="sm" variant="secondary" @click="clear">Clear filters</Button>
     </EmptyState>

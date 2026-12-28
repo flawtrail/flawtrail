@@ -13,11 +13,11 @@
       "text": "Noe i loggen handler om den adressen, innenfor et kvarter."
     },
     "other": {
-      "title": "Vi jobbet da, men ikke mot den adressen",
+      "title": "Teamet vårt var aktivt da, men ikke mot den adressen",
       "text": "Loggen har bare det noen har skrevet ned, så spør teamet før du sier nei."
     },
     "working": {
-      "title": "Vi jobbet da",
+      "title": "Teamet vårt var aktivt da",
       "text": "Sammenlign med det kunden så."
     },
     "maybe": {
@@ -25,7 +25,7 @@
       "text": "Noe som begynte tidligere, har ingen slutt i loggen, så det kan ha pågått fortsatt."
     },
     "nothing": {
-      "title": "Ingenting i loggen da",
+      "title": "Ingen aktivitet logget da",
       "text": "Loggen har bare det noen har skrevet ned, så spør teamet før du sier nei."
     }
   }

@@ -29,7 +29,7 @@ const PAGES: [string, string | RegExp][] = [
   ["/settings/ai", "AI assistant"],
   ["/settings/email", "Email"],
   ["/settings/backups", "Backups"],
-  ["/settings/old-engagements", "Old engagements"],
+  ["/settings/old-engagements", "Data retention"],
   ["/settings/notifications", "Notifications"],
   ["/settings/account", "Your account"],
   ["/settings/themes", "Report themes"],
@@ -60,9 +60,9 @@ test("every tab of an engagement loads", async ({ page, playwright, baseURL }) =
 test("an address with nothing behind it says so, and leads home", async ({ page }) => {
   for (const [path, says] of [["/no-such-page", /The address may be wrong/], ["/settings/themes/no-such-theme", "That theme doesn't exist or was deleted."]] as const) {
     expect((await page.goto(path))!.status()).toBe(404);
-    await expect(page.getByRole("heading", { level: 1, name: "There is nothing here" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Page not found" })).toBeVisible();
     await expect(page.getByText(says)).toBeVisible();
-    await expect(page).toHaveTitle(/^There is nothing here · /);
+    await expect(page).toHaveTitle(/^Page not found · /);
     await expectNoHorizontalOverflow(page);
   }
   await page.locator("html[data-hydrated]").waitFor();

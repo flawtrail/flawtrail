@@ -29,9 +29,9 @@ const { load } = useWorkspace();
 const route = useRoute();
 const router = useRouter();
 const ENTITIES: { value: Entity; label: string; record: string; where: string; required: string; key: string }[] = [
-  { value: "engagement", label: "Engagement", record: "engagement", where: "Shown in engagement settings. Report covers, headers and components can show them.", required: "The report can't be delivered until it's filled in.", key: "Used in {field:key} and by components. It can't change later." },
-  { value: "finding", label: "Finding", record: "finding", where: "Shown beside each finding, for the team and, once released, for system owners. A report theme can ask for more.", required: "The finding can't go to QA until it's filled in.", key: "A report theme can ask for it by this key. It can't change later." },
-  { value: "system", label: "System", record: "system", where: "Shown on each system's page, for its owners and the security team.", required: "The system can't be saved until it's filled in.", key: "It can't change later." },
+  { value: "engagement", label: "Engagement", record: "engagement", where: "Shown in the engagement settings. Can be used on report covers, in headers and in components.", required: "The report can't be delivered until it's filled in.", key: "Used in {field:key} and by components. It can't be changed later." },
+  { value: "finding", label: "Finding", record: "finding", where: "Shown on each finding, also to system owners once it is released. A report theme can add more fields.", required: "The finding can't go to QA until it's filled in.", key: "Report themes can use this key to require the field. It can't be changed later." },
+  { value: "system", label: "System", record: "system", where: "Shown on each system's page, for its owners and the security team.", required: "The system can't be saved until it's filled in.", key: "It can't be changed later." },
 ];
 const entity = ref<Entity>(ENTITIES.some((e) => e.value === route.query.entity) ? (route.query.entity as Entity) : "engagement");
 watch(entity, (e) => router.replace({ query: e === "engagement" ? {} : { entity: e } }));
@@ -75,7 +75,7 @@ async function move(i: number, dir: -1 | 1) {
 
 <template>
   <PageBody width="lg">
-    <PageHeader title="Fields" description="Properties your organisation tracks beyond the built-in ones, such as cost centre, ticket queue or data classification.">
+    <PageHeader title="Fields" description="Custom fields for engagements, findings and systems, such as cost centre or ticket queue.">
       <Button v-if="canEdit" variant="primary" icon="plus" @click="edit(null)">New {{ current.record }} field</Button>
     </PageHeader>
 
@@ -88,7 +88,7 @@ async function move(i: number, dir: -1 | 1) {
           <th>Field</th>
           <th class="w-28">Type</th>
           <th class="hidden w-36 @[44rem]/page:table-cell @[54rem]/page:w-44">Key</th>
-          <th v-if="canEdit" class="hidden w-36 text-right @[36rem]/page:table-cell">Filled in on</th>
+          <th v-if="canEdit" class="hidden w-36 text-right @[36rem]/page:table-cell">Values</th>
           <th v-if="canEdit" class="w-20"><span class="sr-only">Order</span></th>
         </tr>
       </thead>
@@ -118,7 +118,7 @@ async function move(i: number, dir: -1 | 1) {
       v-else
       icon="list"
       :title="`No ${current.record} fields yet`"
-      :description="canEdit ? `Add what your organisation needs to know about each ${current.record}.` : `People who manage fields can add them.`"
+      :description="canEdit ? `Add custom information to each ${current.record}.` : `People who manage fields can add them.`"
       compact
     >
       <Button v-if="canEdit" variant="secondary" icon="plus" @click="edit(null)">New {{ current.record }} field</Button>

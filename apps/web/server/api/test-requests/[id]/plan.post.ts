@@ -3,7 +3,7 @@ import { z } from "zod";
 
 // Plan what somebody asked for: this makes the engagement. The dates in the
 // request are wishes, these are the days of the test.
-const day = z.iso.date("Choose the days of the test.").transform((d) => new Date(`${d}T00:00:00Z`));
+const day = z.iso.date("Choose the dates of the test.").transform((d) => new Date(`${d}T00:00:00Z`));
 const body = z.object({
   /** What the planner read: refused when whoever asked changed it meanwhile. */
   revision: z.number().int(),
@@ -22,15 +22,15 @@ export default defineEventHandler(async (event) => {
   const { user, ask, sides } = await requireAsk(event, param(event));
   if (!sides.team) deny("Only people who plan tests can do this.");
   const b = await readValid(event, body);
-  const already = () => createError({ statusCode: 409, statusMessage: "This request was planned, declined or changed meanwhile. Reload the page to see it." });
+  const already = () => createError({ statusCode: 409, statusMessage: "This request has been planned, declined or changed. Reload the page." });
   if (!OPEN_ASKS.some((s) => s === ask.state) || ask.revision !== b.revision) throw already();
 
   const asked = await askAudit(ask);
   const systems = await visibleSystems(user, ask.systemIds, ask.customerId);
-  if (systems.length < (await prisma.system.count({ where: { id: { in: ask.systemIds }, customerId: ask.customerId } }))) deny("You can't see all of these systems. Ask somebody who can to plan it.");
+  if (systems.length < (await prisma.system.count({ where: { id: { in: ask.systemIds }, customerId: ask.customerId } }))) deny("You don't have access to all of these systems. Ask somebody who does to plan the test.");
   const testerIds = [...new Set(b.testerIds)].filter((id) => id !== b.leadId);
   const testers = await prisma.user.count({ where: { AND: [{ id: { in: testerIds }, isActive: true, kind: "human" }, staffFor(ask.customerId)] } });
-  if (testers !== testerIds.length) throw createError({ statusCode: 400, statusMessage: "One of the testers is no longer active, or doesn't work for this customer." });
+  if (testers !== testerIds.length) throw createError({ statusCode: 400, statusMessage: "One of the testers is no longer active or doesn't have access to this customer." });
 
   const before = Object.values(b.bring).some(Boolean) ? await testedBefore(user, ask) : null;
   const { id, code, audit } = await createEngagement(

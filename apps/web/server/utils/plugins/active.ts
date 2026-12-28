@@ -44,7 +44,7 @@ export function openVersion(v: { sha256: string; file: string }): OpenPlugin | n
 
 /** Why the file of a version can't be used. It was only tampered with when its contents aren't the approved ones. */
 export const fileProblem = (v: { sha256: string; file: string }) =>
-  hashOf(v.file) === v.sha256 ? "It was made for another version of Flawtrail." : "Its file isn't the one that was approved. Install it again.";
+  hashOf(v.file) === v.sha256 ? "It was built for another version of Flawtrail." : "Its file has changed since it was approved. Install it again.";
 
 /** Turns a plugin off for a reason people see in Settings. */
 export async function stopPlugin(id: string, reason: string): Promise<void> {

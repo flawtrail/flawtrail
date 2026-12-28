@@ -25,7 +25,7 @@ export type BackupStatus = "queued" | "running" | "done" | "failed";
 /** Longer than from one night to the next, with time for a slow one. */
 export const BACKUP_LATE_MS = 36 * 3_600_000;
 
-export const missingWords = (n: number) => `The last backup isn't complete: ${n === 1 ? "1 uploaded file" : `${n} uploaded files`} couldn't be read on this server.`;
+export const missingWords = (n: number) => `The last backup is incomplete: ${n === 1 ? "1 uploaded file" : `${n} uploaded files`} couldn't be read on this server.`;
 
 /** What is wrong with the backups, in one sentence, or null. `last` is the latest that ended, `good` the latest that worked. */
 export function backupProblem(o: { problem: string | null; last: { status: string; error: string | null; missing: number } | null; good: { finishedAt: Date | null } | null }, now = Date.now()): string | null {
@@ -33,6 +33,6 @@ export function backupProblem(o: { problem: string | null; last: { status: strin
   if (o.last?.status === "failed") return `The last backup failed. ${o.last.error ?? ""}`.trim();
   if (o.last?.missing) return missingWords(o.last.missing);
   if (o.last?.error) return o.last.error;
-  if (o.good?.finishedAt && now - o.good.finishedAt.getTime() > BACKUP_LATE_MS) return "No backup was made in the last day and a half.";
+  if (o.good?.finishedAt && now - o.good.finishedAt.getTime() > BACKUP_LATE_MS) return "There is no backup from the last 36 hours.";
   return null;
 }

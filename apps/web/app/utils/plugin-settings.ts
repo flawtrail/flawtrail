@@ -21,7 +21,7 @@ export function pluginState(p: Pick<InstalledPlugin, "enabled" | "stopped" | "mi
   return allOff ? { label: "Paused", tone: "neutral" } : { label: "On", tone: "success" };
 }
 
-export const PLUGIN_CATEGORIES: Record<string, string> = { tickets: "Tickets", messages: "Messages", scanners: "Scanners", bounty: "Bug bounty", export: "Export", intelligence: "Intelligence", tools: "Tools", other: "Other" };
+export const PLUGIN_CATEGORIES: Record<string, string> = { tickets: "Tickets", messages: "Messages", scanners: "Scanners", bounty: "Bug bounty", export: "Export", intelligence: "Threat intelligence", tools: "Tools", other: "Other" };
 /** An address as people say it: github.com/team/plugin. */
 export const shortAddress = (url: string) => url.replace(/^https?:\/\//, "").replace(/\/$/, "");
 /** "the plugin Jira", or what everyone who uses it has to know. */

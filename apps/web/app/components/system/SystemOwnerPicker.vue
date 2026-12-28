@@ -43,9 +43,9 @@ const roleOptions = OWNER_ROLES.map((r) => ({ label: OWNER_ROLE_META[r].label, v
         <span v-else class="size-6 shrink-0" aria-hidden="true" />
       </li>
     </ul>
-    <PartySearch :label="technicalOnly ? 'Add somebody technical' : 'Add an owner'" placeholder="Add a person or a group" :customer="customer" :except="model" @pick="add" />
+    <PartySearch :label="technicalOnly ? 'Add a technical contact' : 'Add an owner'" placeholder="Add a person or a group" :customer="customer" :except="model" @pick="add" />
     <p v-if="!technicalOnly && model.length && (!customer || customer === OWN_CUSTOMER) && !model.some((o) => o.role === 'owner')" class="flex items-center gap-1.5 text-xs text-warning">
-      <Icon name="triangle-alert" :size="13" />Without an owner, nobody can accept risk on this system.
+      <Icon name="triangle-alert" :size="13" />Without an owner, nobody can accept risks on this system.
     </p>
   </div>
 </template>

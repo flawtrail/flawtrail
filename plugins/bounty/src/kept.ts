@@ -9,7 +9,7 @@ import type { Payment, Severity } from "./words.ts";
 /** With a finding, as "report": what the platform says, as of the last look. */
 export interface Report {
   platform: PlatformId;
-  /** "" when it was handed in by hand and nobody knows its number yet. */
+  /** "" when it was submitted by hand and nobody knows its number yet. */
   id: string;
   href: string;
   handedIn: { at: string; /** "" when only the platform knows. */ by: string };
@@ -77,7 +77,7 @@ export interface Form {
   /** What was still missing then. Also kept by itself, as "missing", for the lists. */
   missing: string[];
 }
-/** With a finding, as "draft": its report is begun on the platform, and not handed in. */
+/** With a finding, as "draft": its report is begun on the platform, and not submitted. */
 export interface Begun {
   platform: PlatformId;
   id: string;
@@ -132,7 +132,7 @@ export interface Kept {
   unfiled: { engagement: string; name: string; platform: PlatformId; count: number }[];
 }
 
-/** Ones the team threw out, or that were never real, aren't handed in. */
+/** Ones the team threw out, or that were never real, aren't submitted. */
 const GONE = ["dismissed", "false_positive"];
 export const isGone = (f: { state: string | null; status: string | null }): boolean => GONE.includes(f.state ?? "") || GONE.includes(f.status ?? "");
 const HISTORY = 50;
@@ -152,7 +152,7 @@ export const programmeOf = (flawtrail: Flawtrail, engagement: string) => flawtra
 export interface Ways {
   /** Its new reports come in automatically. */
   auto: boolean;
-  /** Findings that were handed in don't wait in triage. */
+  /** Findings that were submitted don't wait in triage. */
   accept: boolean;
 }
 export async function waysOf(flawtrail: Flawtrail, engagement: string): Promise<Ways> {
@@ -237,7 +237,7 @@ export async function readRow(flawtrail: Flawtrail, id: string): Promise<(Row & 
 
 /** Nobody tests there any more. */
 export const isOver = ({ status }: { status: string }): boolean => ["closed", "cancelled"].includes(status);
-export const NO_PROGRAMME = "This engagement isn't tied to a programme yet. Use bounty_connect_programme.";
+export const NO_PROGRAMME = "This engagement isn't connected to a programme yet. Use bounty_connect_programme.";
 /** The same, for what only makes sense with a programme. */
 export async function rowOf(flawtrail: Flawtrail, finding: string) {
   const row = await readRow(flawtrail, finding);
@@ -257,7 +257,7 @@ export async function addTodo(flawtrail: Flawtrail, todo: Todo, at: At): Promise
 }
 
 const MONTH_SECONDS = 30 * 86_400;
-/** Puts something from "Your turn" away, or back. Says whether it was there. */
+/** Puts something from "Waiting for you" away, or back. Says whether it was there. */
 export async function settle(flawtrail: Flawtrail, item: string, done: boolean): Promise<boolean> {
   const now = new Date().toISOString();
   const [kind, id] = item.split(":", 2) as [string, string | undefined];

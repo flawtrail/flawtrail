@@ -207,9 +207,9 @@ const peers = computed(() => (provider.value?.peers.value ?? []).filter((p) => p
 const me = computed(() => (user.value ? { name: user.value.name, color: colorFor(user.value.id) } : null));
 const sync = computed<Omit<SaveState, "key">>(() => {
   const p = provider.value;
-  if (!canWrite.value && !p?.pending.value) return { icon: "lock", text: "Read only", hint: "You can read this report but not change it." };
-  if (liveFailed.value) return { icon: "cloud-off", text: "Offline", hint: "Live editing isn't connected, so the text can't be changed right now.", bad: true };
-  return p ? saveState(p) : { icon: "loader", text: "Connecting", hint: "Connecting to the live editing room." };
+  if (!canWrite.value && !p?.pending.value) return { icon: "lock", text: "Read-only", hint: "You can read this report but not edit it." };
+  if (liveFailed.value) return { icon: "cloud-off", text: "Offline", hint: "Not connected, so you can't edit right now.", bad: true };
+  return p ? saveState(p) : { icon: "loader", text: "Connecting", hint: "Connecting to the live report." };
 });
 
 const editors = shallowRef<Record<string, Editor>>({});
@@ -225,8 +225,8 @@ const aiStatus = ref<{ enabled: boolean; blockedLabels: string[]; sendsContext: 
 const aiEnabled = computed(() => !!aiStatus.value?.enabled && canWrite.value);
 const aiBlocked = computed(() => {
   const e = engagement.value;
-  if (e.aiExcluded) return "This engagement is kept away from AI. A lead can change that under Settings.";
-  if (e.label && aiStatus.value?.blockedLabels.includes(e.label)) return `Engagements classified “${e.label}” stay away from the AI provider.`;
+  if (e.aiExcluded) return "AI is turned off for this engagement. A lead can change that in its settings.";
+  if (e.label && aiStatus.value?.blockedLabels.includes(e.label)) return `Engagements classified “${e.label}” aren't sent to the AI provider.`;
   return null;
 });
 const aiFocus = ref(0);
@@ -659,7 +659,7 @@ const outlineSections = computed(() => sectionInputs.value.map((s) => ({ id: s.i
         </Tooltip>
 
         <div class="mx-1 hidden h-5 w-px bg-line sm:block" />
-        <ReportDownload class="max-sm:hidden" label="Download the report as it stands" shortcut="Mod+Shift+E" :busy="fileBusy === 'live'" :disabled="!!fileBusy" :password="engagement.pdf.protected" @download="downloadLive" />
+        <ReportDownload class="max-sm:hidden" label="Download the current report" shortcut="Mod+Shift+E" :busy="fileBusy === 'live'" :disabled="!!fileBusy" :password="engagement.pdf.protected" @download="downloadLive" />
         <!-- In reporting, the engagement header carries the Deliver button. -->
         <Button v-if="canDeliver && engagement.status !== 'reporting'" class="max-sm:hidden" size="sm" variant="secondary" icon="send" @click="deliverOpen = true">
           {{ engagement.reports.length ? "Deliver again" : "Deliver" }}
@@ -675,14 +675,14 @@ const outlineSections = computed(() => sectionInputs.value.map((s) => ({ id: s.i
     <!-- State of the report -->
     <div v-if="liveFailed && canWrite" class="flex shrink-0 items-center gap-2 border-b border-line bg-[var(--sk-attention-soft)] px-4 py-1.5 text-xs text-warning">
       <Icon name="cloud-off" :size="14" />
-      {{ provider?.error.value || "Can't reach the live report. Showing the last saved text, read-only, and trying again." }}
+      {{ provider?.error.value || "Can't connect to the live report. Showing the last saved version, read-only, while reconnecting." }}
     </div>
     <div v-else-if="engagement.status === 'delivered' && delivered" class="flex shrink-0 items-center gap-2 border-b border-line bg-accent-soft px-4 py-1.5 text-xs text-accent">
       <Icon name="badge-check" :size="14" />
-      <span>Version {{ delivered.versionLabel || delivered.number }} was delivered {{ formatDate(delivered.createdAt, { day: "numeric", month: "short" }) }}. Changes here go into the next version when you deliver again.</span>
+      <span>Version {{ delivered.versionLabel || delivered.number }} was delivered {{ formatDate(delivered.createdAt, { day: "numeric", month: "short" }) }}. Changes you make now are included the next time you deliver.</span>
     </div>
     <div v-else-if="!canWrite" class="flex shrink-0 items-center gap-2 border-b border-line bg-sunken px-4 py-1.5 text-xs text-muted">
-      <Icon name="lock" :size="13" /> Read only: only the engagement's testers write the report.
+      <Icon name="lock" :size="13" /> Read-only. Only the engagement's testers can edit the report.
     </div>
 
     <div class="flex min-h-0 flex-1">
@@ -755,10 +755,10 @@ const outlineSections = computed(() => sectionInputs.value.map((s) => ({ id: s.i
           <div class="sticky top-0 z-10 flex h-12 items-center gap-2 border-b border-line bg-panel/95 pl-4 pr-1.5 text-xs font-semibold text-muted backdrop-blur">
             <span>Page preview</span>
             <span v-if="pages" class="font-medium tabular-nums @max-[22rem]/pages:hidden">{{ plural(pages, "page") }}</span>
-            <Tooltip v-if="engagement.keeps" :content="`${engagement.keeps.name} is at version ${engagement.keeps.newest}. This report stays on version ${engagement.keeps.version} until somebody changes that in its settings.`">
+            <Tooltip v-if="engagement.keeps" :content="`${engagement.keeps.name} is at version ${engagement.keeps.newest}. This report stays on version ${engagement.keeps.version} until somebody changes it in the engagement's settings.`">
               <NuxtLink :to="`/engagements/${engagement.id}/settings#theme`" class="inline-flex min-w-0 items-center gap-1 font-medium text-ink-2 hover:text-ink hover:underline @max-[26rem]/pages:hidden"><Icon name="lock" :size="12" />Theme version {{ engagement.keeps.version }}</NuxtLink>
             </Tooltip>
-            <Tooltip :content="layout.drafts ? 'Findings still in QA are shown. The delivered report leaves them out.' : 'Only findings that passed QA, as the delivered report will have them.'">
+            <Tooltip :content="layout.drafts ? 'Includes findings still in QA. They aren\'t in the delivered report.' : 'Only findings that passed QA, as in the delivered report.'">
               <button
                 type="button"
                 class="ml-auto inline-flex h-6 items-center gap-1 rounded-full border px-2 text-2xs font-medium"

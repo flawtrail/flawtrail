@@ -231,7 +231,7 @@ describe("the website", () => {
     }
   });
 
-  it("says where to report a security hole, for less than a year", () => {
+  it("says where to report a security vulnerability, for less than a year", () => {
     const now = new Date("2027-01-31T10:00:00.123Z");
     const lines = securityTxt(now).trimEnd().split("\n");
     const of = (name: string) => lines.filter((l) => l.startsWith(`${name}: `)).map((l) => l.slice(name.length + 2));

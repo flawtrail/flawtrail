@@ -155,7 +155,7 @@ async function save(): Promise<boolean> {
     description.value = r.description;
     rows.value = toRows(r.items);
     base.value = snapshot();
-    toast.success("Checklist saved", { description: r.usedBy ? "Engagements that started it keep their copy." : undefined });
+    toast.success("Checklist saved", { description: r.usedBy ? "Engagements that already use it keep their own copy." : undefined });
     return true;
   } finally {
     saving.value = false;
@@ -185,7 +185,7 @@ useEventListener(import.meta.client ? window : null, "beforeunload", (e: BeforeU
 async function setArchived(archived: boolean) {
   const r = await api<ChecklistDetail>(`/api/checklist-templates/${id}`, { method: "PATCH", body: { archived } });
   data.value = { ...data.value!, archived: r.archived, updatedAt: r.updatedAt };
-  toast.success(archived ? "Checklist archived" : "Checklist restored", { description: archived ? "Engagements can no longer start it. Copies in use stay." : undefined });
+  toast.success(archived ? "Checklist archived" : "Checklist restored", { description: archived ? "It can't be added to new engagements. Existing copies are kept." : undefined });
 }
 const confirmDelete = ref(false);
 async function removeForGood() {
@@ -199,14 +199,14 @@ const menu = computed(() => [
   { label: "Paste items", icon: "clipboard-paste", onSelect: startImport },
   data.value!.archived
     ? { label: "Restore", icon: "archive-restore", onSelect: () => setArchived(false) }
-    : { label: "Archive", icon: "archive", description: "Engagements can no longer start it", onSelect: () => setArchived(true) },
+    : { label: "Archive", icon: "archive", description: "Can't be added to new engagements", onSelect: () => setArchived(true) },
   { separator: true as const },
   {
-    label: "Delete for good",
+    label: "Delete permanently",
     icon: "trash-2",
     danger: true,
     disabled: data.value!.usedBy > 0,
-    description: data.value!.usedBy ? "Engagements use it: archive it instead" : undefined,
+    description: data.value!.usedBy ? "Used by engagements. Archive it instead" : undefined,
     onSelect: () => (confirmDelete.value = true),
   },
 ]);
@@ -273,7 +273,7 @@ const cell =
         <div class="mb-2 flex flex-wrap items-center gap-2">
           <h2 class="text-sm font-semibold text-ink">Items</h2>
           <span class="text-xs tabular-nums text-muted">{{ rows.length }} of at most {{ MAX_ITEMS }}</span>
-          <span v-if="data!.usedBy" class="text-xs text-muted">{{ data!.usedBy === 1 ? "1 engagement started this checklist and keeps its own copy." : `${data!.usedBy} engagements started this checklist and keep their own copy.` }}</span>
+          <span v-if="data!.usedBy" class="text-xs text-muted">{{ data!.usedBy === 1 ? "Used by 1 engagement, which has its own copy." : `${data!.usedBy} engagements, which have their own copies.` }}</span>
           <Select
             v-if="sections.length > 1"
             v-model="filter"
@@ -331,7 +331,7 @@ const cell =
                       rows="2"
                       maxlength="2000"
                       class="field-sizing-content min-h-14 w-full resize-none rounded-xs bg-sunken px-2 py-1.5 text-xs leading-relaxed text-ink-2 outline-none placeholder:text-faint focus:ring-1 focus:ring-line-strong"
-                      placeholder="How to test it, tools, what a pass looks like"
+                      placeholder="How to test it, which tools to use and what counts as a pass"
                       aria-label="Guidance"
                     />
                   </td>
@@ -405,7 +405,7 @@ const cell =
     </Dialog>
 
     <Dialog v-model:open="confirmDelete" title="Delete checklist" size="sm">
-      <p class="text-sm text-ink-2">Delete “{{ data!.name }}” for good? No engagement has started it, so nothing else changes.</p>
+      <p class="text-sm text-ink-2">Delete “{{ data!.name }}” permanently? It isn't used by any engagements.</p>
       <template #footer>
         <Button variant="ghost" @click="confirmDelete = false">Cancel</Button>
         <Button variant="danger" @click="removeForGood">Delete</Button>

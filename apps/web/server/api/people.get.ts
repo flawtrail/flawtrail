@@ -12,7 +12,7 @@ const query = z.object({
 
 export default defineEventHandler(async (event) => {
   const user = await requireUser(event);
-  if (!looksUp(user)) deny("Your role can't look people up.");
+  if (!looksUp(user)) deny("Your role can't search for people.");
   const q = queryValid(event, query);
   const at = q.customer ? ofCustomer(q.customer) : null;
   const find = q.q ? { contains: q.q, mode: "insensitive" as const } : undefined;

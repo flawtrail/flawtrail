@@ -237,7 +237,7 @@ describe("when GitHub says no", () => {
   });
 
   it.each([
-    [{ archived: true }, "acme/security is archived, so nobody can make issues in it."],
+    [{ archived: true }, "acme/security is archived, so nobody can create issues in it."],
     [{ issuesOn: false }, "Issues are switched off in acme/security."],
   ])("explains a repository that can't take issues: %o", async (o, message) => {
     const server = github();
@@ -366,11 +366,11 @@ it("the widget counts issues, and leaves out systems without a repository", asyn
 describe("Flawtrail to GitHub", () => {
   it.each([
     ["changed_remediation", { from: "open", to: "in_progress" }, "The status in Flawtrail changed from open to in progress."],
-    ["requested_retest", {}, "Someone asked for a retest of the fix."],
+    ["requested_retest", {}, "Somebody requested a retest."],
     ["retest_passed", {}, "The retest shows that the fix works. The finding is resolved."],
     ["retest_failed", {}, "The retest shows that the finding is still open. The fix needs more work."],
     ["accepted_risk", {}, "The risk is accepted until 2026-06-30."],
-    ["risk_acceptance_expired", {}, "The time the risk was accepted for is over. The finding is open again."],
+    ["risk_acceptance_expired", {}, "The risk acceptance expired. The finding is open again."],
     ["marked_false_positive", {}, "The testers marked the finding as a false positive. Nothing has to be fixed."],
   ])("comments on %s, once", async (event, details, text) => {
     const { p, repository, create } = await quietly({ findings: [{ ...finding, riskReason: "The old portal closes soon.", riskUntil: "2026-06-30T00:00:00.000Z" }] });
@@ -530,7 +530,7 @@ describe("trying the connection", () => {
   it("says that all is well, and makes nothing", async () => {
     const { server, security } = ready();
     const { p } = await start({ settings }, server);
-    expect(await p.action("test")).toEqual({ message: "The token can make issues in acme/portal, acme/security." });
+    expect(await p.action("test")).toEqual({ message: "The token can create issues in acme/portal, acme/security." });
     expect(security.issues).toEqual([]);
   });
 
@@ -539,7 +539,7 @@ describe("trying the connection", () => {
     const { p } = await start({ settings }, server);
     const wrong = async () => p.action("test").then(() => "", (e: Error) => e.message.split("\n")[0]);
     server.rights.issues = "read";
-    expect(await wrong()).toBe("acme/portal: The token may not do this. It needs “Issues: Read and write”. An administrator checks this in Settings → Plugins. And 1 more, under Latest runs on the plugin's page.");
+    expect(await wrong()).toBe("acme/portal: The token may not do this. It needs “Issues: Read and write”. An administrator checks this in Settings → Plugins. And 1 more, under Recent runs on the plugin's page.");
     server.rights.issues = "write";
     security.visibility = "public";
     expect(await wrong()).toContain("acme/security is a public repository");
@@ -584,7 +584,7 @@ describe("agents", () => {
     const s = await start();
     const { p, repository } = s;
     expect(await p.tool("create_issue", { finding: "f1" })).toMatchObject({ state: "waiting", finding: "f1" });
-    const text = "The issue goes to acme/security and gets the finding's title, severity, CVSS, targets and a link. Everyone who can read acme/security can read it, and GitHub sends it by e-mail to whoever watches the repository.";
+    const text = "The issue goes to acme/security and gets the finding's title, severity, CVSS, targets and a link. Everyone who can read acme/security can read it, and GitHub sends it by email to whoever watches the repository.";
     expect(await p.review("create_issue", { finding: "f1" })).toEqual({ notes: [{ tone: "info", text }] });
     expect(asked(s)).toEqual([]);
 
@@ -599,7 +599,7 @@ describe("agents", () => {
     const { p, repository } = await start({ settings: { content: "full", public: true } });
     const note = async () => (await p.review("create_issue", { finding: "f1" }))!.notes;
     repository.visibility = "internal";
-    expect(await note()).toMatchObject([{ tone: "warning", text: expect.stringMatching(/the full write-up, which says how to exploit the hole\. Everybody in your GitHub enterprise can read it/) }]);
+    expect(await note()).toMatchObject([{ tone: "warning", text: expect.stringMatching(/the full write-up, which says how to exploit the vulnerability\. Everybody in your GitHub enterprise can read it/) }]);
     repository.visibility = "public";
     expect(await note()).toEqual([{ tone: "warning", text: "acme/security is public, so everybody can read the issue. It gets only the finding's number and a link, never its title or text." }]);
   });
@@ -622,10 +622,10 @@ describe("agents", () => {
     await create();
     const before = asked(s).length;
     expect(await p.tool("comment", { finding: "f1", text: "The query is built in `search.ts`." })).toMatchObject({ state: "waiting", input: { text: "The query is built in `search.ts`." } });
-    expect(await p.review("comment", { finding: "f1" })).toEqual({ notes: [{ tone: "warning", text: "Everyone who can read acme/security can read it, and GitHub sends it by e-mail to whoever watches the repository." }] });
+    expect(await p.review("comment", { finding: "f1" })).toEqual({ notes: [{ tone: "warning", text: "Everyone who can read acme/security can read it, and GitHub sends it by email to whoever watches the repository." }] });
     expect(asked(s)).toHaveLength(before);
 
-    expect(await p.approve("comment", { finding: "f1", text: "Bind the parameter, @octocat, as in #12.\n\n`@code`" })).toEqual({ message: "Written on acme/security#1", href: "https://github.com/acme/security/issues/1" });
+    expect(await p.approve("comment", { finding: "f1", text: "Bind the parameter, @octocat, as in #12.\n\n`@code`" })).toEqual({ message: "Commented on acme/security#1", href: "https://github.com/acme/security/issues/1" });
     expect(repository.comments).toEqual([{ number: 1, body: "Bind the parameter, @&#8203;octocat, as in #&#8203;12.\n\n`@code`\n\n[PT-26-001-F01 in Flawtrail](https://flawtrail.test/findings/f1)" }]);
     s.server.close(repository.issues[0]!);
     expect((await p.review("comment", { finding: "f1" }))!.notes).toMatchObject([{ tone: "warning" }, { tone: "info", text: "acme/security#1 is closed. A comment doesn't open it again." }]);

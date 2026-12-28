@@ -26,7 +26,7 @@ export default defineEventHandler(async (event) => {
   const saved = await prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT 1 FROM "Engagement" WHERE id = ${id} FOR UPDATE`;
     const now = await tx.scopeItem.findMany({ where: { engagementId: id }, select: { id: true } });
-    if (before && !sameSet(before, now.map((i) => i.id))) throw createError({ statusCode: 409, statusMessage: "Somebody else changed the scope meanwhile. Copy what you need, then reload the page." });
+    if (before && !sameSet(before, now.map((i) => i.id))) throw createError({ statusCode: 409, statusMessage: "Somebody else has changed the scope. Copy your changes, then reload the page." });
     await tx.scopeItem.deleteMany({ where: { engagementId: id } });
     const rows = await tx.scopeItem.createManyAndReturn({ select: { id: true }, data: items.map((i, order) => ({ ...i, systemId: i.systemId && systems.has(i.systemId) ? i.systemId : null, engagementId: id, order })) });
     // Systems named in the scope belong to the engagement.

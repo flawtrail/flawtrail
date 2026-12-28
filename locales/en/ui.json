@@ -34,7 +34,7 @@
     "format": "YYYY-MM-DD"
   },
   "time": {
-    "wrongFormat": "Write a time like 14:05.",
+    "wrongFormat": "Enter a time like 14:05.",
     "placeholder": "14:05"
   },
   "palette": {
@@ -44,7 +44,7 @@
     "back": "Go back",
     "close": "Close search",
     "searching": "Searching…",
-    "nothing": "Nothing matches “{{query}}”.",
+    "nothing": "No matches for “{{query}}”.",
     "move": "to move",
     "open": "to open",
     "goBack": "to go back",
@@ -54,12 +54,12 @@
     "color": "Colour",
     "none": "no colour",
     "nothing": "No colour chosen",
-    "chooseOne": "Choose one, or paste its code",
-    "seeThrough": "What is behind it shows through",
-    "contrastUnknown": "So its contrast isn't known",
+    "chooseOne": "Choose a colour, or paste a colour code",
+    "seeThrough": "Partly transparent",
+    "contrastUnknown": "Contrast depends on the background",
     "against": "Against {{what}}",
-    "whiteReadsBest": "White text reads best on it",
-    "blackReadsBest": "Black text reads best on it",
+    "whiteReadsBest": "White text is easiest to read on it",
+    "blackReadsBest": "Black text is easiest to read on it",
     "enough": {
       "text": "Contrast {{contrast}}, enough for text",
       "large": "Contrast {{contrast}}, enough for large text only",
@@ -67,7 +67,7 @@
     },
     "area": "{{label}}, saturation and brightness",
     "areaValue": "{{hex}}, saturation {{saturation}} %, brightness {{brightness}} %",
-    "pipette": "Take a colour from the screen",
+    "pipette": "Pick a colour from the screen",
     "opacity": "Opacity",
     "red": "Red",
     "green": "Green",
@@ -77,10 +77,10 @@
     "lightness": "Lightness",
     "before": "Before: {{color}}",
     "now": "Now: {{color}}",
-    "backTo": "Back to {{color}}, as it was before",
-    "writtenAs": "Written as",
+    "backTo": "Reset to {{color}}",
+    "writtenAs": "Format",
     "code": "Colour code",
     "codeOf": "{{what}}, colour code",
-    "unreadable": "Write it like #5b3fd6, rgb(91 63 214) or hsl(251 65% 54%)."
+    "unreadable": "Enter a colour like #5b3fd6, rgb(91 63 214) or hsl(251 65% 54%)."
   }
 }

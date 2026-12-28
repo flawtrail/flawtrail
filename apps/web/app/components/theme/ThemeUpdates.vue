@@ -58,27 +58,27 @@ async function take() {
 </script>
 
 <template>
-  <Dialog v-model:open="open" title="New versions of your themes" description="They go into the drafts, and what you changed stays. Reports see nothing of it until you publish." size="lg">
-    <LoadingText v-if="loading" class="py-4">Looking at the new versions…</LoadingText>
+  <Dialog v-model:open="open" title="Theme updates" description="Updates are added to the theme drafts, and your own changes are kept. Reports don't change until you publish." size="lg">
+    <LoadingText v-if="loading" class="py-4">Loading updates…</LoadingText>
     <ul v-else class="divide-y divide-line border-y border-line text-sm">
       <li v-for="r in rows" :key="r.id" class="flex flex-wrap items-start gap-x-3 gap-y-1 py-3">
         <component :is="r.state ? 'div' : Checkbox" v-model="r.chosen" class="min-w-0 flex-1">
           <span class="font-medium text-ink [overflow-wrap:anywhere]">{{ r.name }}</span>
-          <span v-if="r.about" class="mt-0.5 block text-ink-2">Version {{ r.about.to }}. You have {{ r.about.from }}.</span>
+          <span v-if="r.about" class="mt-0.5 block text-ink-2">Version {{ r.about.from }} to {{ r.about.to }}</span>
           <span v-for="n in r.about?.notes" :key="n.version" class="mt-1 block whitespace-pre-line text-muted [overflow-wrap:anywhere]"><template v-if="r.about!.notes.length > 1">{{ n.version }}: </template>{{ n.notes }}</span>
         </component>
         <p v-if="r.state" role="status" :class="['flex items-center gap-1.5', r.state === 'failed' ? 'text-danger' : 'text-ink-2']">
           <Spinner v-if="r.state === 'busy'" :size="12" />
           <Icon v-else :name="r.state === 'failed' ? 'circle-alert' : 'circle-check'" :size="14" :class="r.state !== 'failed' && 'text-success'" />
-          <template v-if="r.state === 'busy'">Putting it in the draft</template>
-          <NuxtLink v-else-if="r.state === 'done'" :to="`/settings/themes/${r.id}?compare=1`" class="font-medium text-accent hover:underline">See what changes</NuxtLink>
-          <template v-else>{{ r.state === "nothing" ? "Nothing changes: you had changed all that is new" : r.problem }}</template>
+          <template v-if="r.state === 'busy'">Updating draft</template>
+          <NuxtLink v-else-if="r.state === 'done'" :to="`/settings/themes/${r.id}?compare=1`" class="font-medium text-accent hover:underline">View changes</NuxtLink>
+          <template v-else>{{ r.state === "nothing" ? "No changes: you have already changed everything this version updates" : r.problem }}</template>
         </p>
       </li>
     </ul>
     <template #footer>
-      <Button variant="ghost" @click="open = false">{{ finished ? "Close" : "Not now" }}</Button>
-      <Button v-if="!finished || waiting.length" variant="primary" :loading="busy" :disabled="!waiting.length" @click="take">{{ waiting.length === 1 ? "Put it in the draft" : `Put ${waiting.length} in their drafts` }}</Button>
+      <Button variant="ghost" @click="open = false">{{ finished ? "Close" : "Cancel" }}</Button>
+      <Button v-if="!finished || waiting.length" variant="primary" :loading="busy" :disabled="!waiting.length" @click="take">{{ waiting.length === 1 ? "Update draft" : `Update ${waiting.length} drafts` }}</Button>
     </template>
   </Dialog>
 </template>

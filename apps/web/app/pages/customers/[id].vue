@@ -44,12 +44,12 @@ const timing = ref(false);
 const cleanUp = computed(() => {
   const { cleanUpMonths, cleanUpWhat, cleanUpElsewhere: org } = c.value;
   const [months, what] = cleanUpMonths === null ? [org.months, org.what] : [cleanUpMonths, cleanUpWhat];
-  return `${months ? `${plural(months, "month")} after delivery: ${cleanUpWords(what).toLowerCase()}.` : "Nothing is deleted because of its age."}${cleanUpMonths === null && org.months ? " As for every customer." : ""}`;
+  return `${months ? `${plural(months, "month")} after delivery: ${cleanUpWords(what).toLowerCase()}.` : "Nothing is deleted automatically."}${cleanUpMonths === null && org.months ? " Organisation default." : ""}`;
 });
 
 async function archive(value: boolean) {
   await api(`/api/customers/${id.value}`, { method: "PATCH", body: { archived: value } });
-  toast.success(value ? `Archived ${c.value.name}` : `Restored ${c.value.name}`, value ? { description: "Nothing new can be started for it. Its people can still sign in and see their reports: deactivate them under People when that should end." } : undefined);
+  toast.success(value ? `Archived ${c.value.name}` : `Restored ${c.value.name}`, value ? { description: "You can't create new engagements for it. People there can still sign in and see their reports. To stop that, deactivate them under People." } : undefined);
   await Promise.all([again(), refreshMe(), load(true)]);
 }
 async function remove() {
@@ -62,7 +62,7 @@ const menu = computed<MenuEntry[]>(() => {
   const a = c.value.access;
   if (!a.canManage) return [];
   return [
-    ...(c.value.archived ? [] : [{ label: "Move something here…", icon: "arrow-right-left", description: "Systems and engagements you already have", onSelect: () => (moving.value = true) }, { separator: true as const }]),
+    ...(c.value.archived ? [] : [{ label: "Move to this customer…", icon: "arrow-right-left", description: "Existing systems and engagements", onSelect: () => (moving.value = true) }, { separator: true as const }]),
     c.value.archived ? { label: "Restore", icon: "archive-restore", onSelect: () => archive(false) } : { label: "Archive", icon: "archive", onSelect: () => archive(true) },
     ...(a.canDelete ? [{ label: "Delete…", icon: "trash-2", danger: true, onSelect: () => (deleting.value = true) }] : []),
   ];
@@ -106,7 +106,7 @@ const when = (e: Engagement) => {
         <section aria-labelledby="h-engagements">
           <div class="mb-2 flex items-baseline justify-between gap-3">
             <h2 id="h-engagements" class="text-sm font-semibold text-ink">Engagements</h2>
-            <NuxtLink v-if="engagements.items.length" :to="`/engagements?status=all&customer=${c.id}`" class="text-xs text-muted hover:text-ink">Open as a list</NuxtLink>
+            <NuxtLink v-if="engagements.items.length" :to="`/engagements?status=all&customer=${c.id}`" class="text-xs text-muted hover:text-ink">View all</NuxtLink>
           </div>
           <ul v-if="engagements.items.length" class="sk-card divide-y divide-line overflow-hidden">
             <li v-for="e in engagements.items" :key="e.id">
@@ -126,22 +126,22 @@ const when = (e: Engagement) => {
             </li>
           </ul>
           <p v-else class="border-y border-line py-4 text-sm text-muted">
-            Nothing planned for {{ c.name }} yet.
-            <template v-if="c.access.canManage && !c.archived">Have you tested for them before? <button type="button" class="text-ink-2 underline underline-offset-2 hover:text-ink" @click="moving = true">Move what you have here</button>.</template>
+            No engagements for {{ c.name }} yet.
+            <template v-if="c.access.canManage && !c.archived">Already tested something for them? <button type="button" class="text-ink-2 underline underline-offset-2 hover:text-ink" @click="moving = true">Move existing engagements here</button>.</template>
           </p>
         </section>
 
         <section aria-labelledby="h-systems">
           <div class="mb-2 flex items-baseline justify-between gap-3">
             <h2 id="h-systems" class="text-sm font-semibold text-ink">Systems</h2>
-            <button v-if="c.access.canAddSystems && !c.archived" type="button" class="text-xs text-muted hover:text-ink" @click="adding = true">Add a system</button>
+            <button v-if="c.access.canAddSystems && !c.archived" type="button" class="text-xs text-muted hover:text-ink" @click="adding = true">Add system</button>
           </div>
           <ul v-if="systems.items.length" class="sk-card divide-y divide-line overflow-hidden">
             <li v-for="s in systems.items" :key="s.id">
               <NuxtLink :to="`/systems/${s.id}`" class="grid items-center gap-x-6 gap-y-2 px-4 py-3 hover:bg-hover sm:grid-cols-[minmax(0,1fr)_16rem]">
                 <span class="flex min-w-0 items-baseline gap-2.5"><span class="font-mono text-xs text-muted">{{ s.key }}</span><span class="text-sm font-medium text-ink [overflow-wrap:anywhere]">{{ s.name }}</span></span>
                 <SeverityBar v-if="totalOpen(s)" :counts="s.risk.open" />
-                <span v-else class="text-xs text-faint">Nothing open</span>
+                <span v-else class="text-xs text-faint">No open findings</span>
               </NuxtLink>
             </li>
           </ul>
@@ -151,14 +151,14 @@ const when = (e: Engagement) => {
         <section v-if="c.notes" aria-labelledby="h-notes">
           <h2 id="h-notes" class="mb-2 text-sm font-semibold text-ink">Notes</h2>
           <p class="max-w-3xl text-sm whitespace-pre-line text-ink-2 [overflow-wrap:anywhere]">{{ c.notes }}</p>
-          <p class="mt-2 text-xs text-muted">Only your own people see these.</p>
+          <p class="mt-2 text-xs text-muted">Only visible to your organisation.</p>
         </section>
       </div>
 
       <aside class="flex min-w-0 flex-col gap-8">
         <section aria-labelledby="h-people">
           <div class="mb-2 flex items-baseline justify-between">
-            <h2 id="h-people" class="text-sm font-semibold text-ink">Works at {{ c.name }}</h2>
+            <h2 id="h-people" class="text-sm font-semibold text-ink">People at {{ c.name }}</h2>
             <NuxtLink v-if="c.access.canManagePeople && !c.archived" :to="`/settings/people?new=${c.id}`" class="shrink-0 text-xs text-muted hover:text-ink">Add</NuxtLink>
           </div>
           <ul v-if="c.people.length" class="flex flex-col gap-3">
@@ -173,21 +173,21 @@ const when = (e: Engagement) => {
             </li>
           </ul>
           <template v-else>
-            <p class="text-sm text-muted">Nobody here can sign in yet. Whoever you add sees the delivered reports and works on the fixes with you.</p>
-            <LinkButton v-if="c.access.canManagePeople && !c.archived" :to="`/settings/people?new=${c.id}`" size="sm" variant="secondary" icon="user-plus" class="mt-3">Add somebody</LinkButton>
+            <p class="text-sm text-muted">No accounts yet. People you add can see delivered reports and work on remediation.</p>
+            <LinkButton v-if="c.access.canManagePeople && !c.archived" :to="`/settings/people?new=${c.id}`" size="sm" variant="secondary" icon="user-plus" class="mt-3">Add person</LinkButton>
           </template>
         </section>
 
         <section v-if="c.access.canManage && !me?.demo" aria-labelledby="h-old">
           <div class="mb-2 flex items-baseline justify-between">
-            <h2 id="h-old" class="text-sm font-semibold text-ink">Old engagements</h2>
-            <button type="button" class="shrink-0 text-xs text-muted hover:text-ink" @click="timing = true">Change</button>
+            <h2 id="h-old" class="text-sm font-semibold text-ink">Data retention</h2>
+            <button type="button" class="shrink-0 text-xs text-muted hover:text-ink" @click="timing = true">Edit</button>
           </div>
           <p class="text-sm text-muted">{{ cleanUp }}</p>
         </section>
 
         <section aria-labelledby="h-staff">
-          <h2 id="h-staff" class="mb-2 text-sm font-semibold text-ink">Works for {{ c.name }}</h2>
+          <h2 id="h-staff" class="mb-2 text-sm font-semibold text-ink">Your team</h2>
           <ul v-if="c.staff.length" class="mb-3 flex flex-col gap-3">
             <li v-for="p in c.staff" :key="p.id">
               <PersonCard :person="p" class="flex items-start gap-2.5">
@@ -199,7 +199,7 @@ const when = (e: Engagement) => {
               </PersonCard>
             </li>
           </ul>
-          <p class="text-sm text-muted">{{ c.staff.length ? "And" : "" }} {{ c.staff.length ? "everybody" : "Everybody" }} of yours who isn't limited to some customers.</p>
+          <p class="text-sm text-muted">{{ c.staff.length ? "And everybody" : "Everybody" }} in your organisation with access to all customers.</p>
         </section>
       </aside>
     </div>
@@ -210,7 +210,7 @@ const when = (e: Engagement) => {
     <EngNewEngagementDialog v-if="c.access.canPlan" v-model:open="planning" :customer="c.id" />
     <SystemFormDialog v-if="c.access.canAddSystems" v-model:open="adding" :customer="c.id" @saved="refreshSystems()" />
     <Dialog v-model:open="deleting" :title="`Delete ${c.name}?`" size="sm">
-      <p class="text-sm text-ink-2">Nothing belongs to it, so nothing else goes with it.</p>
+      <p class="text-sm text-ink-2">It has no systems, engagements or people, so nothing else is deleted.</p>
       <template #footer>
         <Button variant="ghost" @click="deleting = false">Cancel</Button>
         <Button variant="danger" @click="remove">Delete</Button>

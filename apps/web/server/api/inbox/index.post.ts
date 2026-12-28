@@ -4,7 +4,7 @@ import { z } from "zod";
 // Report a finding without knowing where it belongs. It waits in the shared
 // inbox until someone gives it an engagement.
 const body = z.object({
-  title: z.string().trim().min(1, "Give it a title.").max(300),
+  title: z.string().trim().min(1, "Enter a title.").max(300),
   severity: z.enum(SEVERITIES).default("medium"),
   description: z.looseObject({ type: z.literal("doc") }).nullable().default(null),
   affected: z.array(z.string().trim().min(1).max(500)).max(500).default([]),

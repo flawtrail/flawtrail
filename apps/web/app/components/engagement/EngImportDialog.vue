@@ -50,7 +50,7 @@ function choose(f: File | null | undefined) {
   error.value = null;
   if (!f) return;
   if (/\.(?:md|markdown)$/i.test(f.name) && !accept.value.includes(".md")) {
-    error.value = "That is a Markdown file, not a scan. Bring in findings you wrote from the Findings page, with New finding and then Import from files.";
+    error.value = "That is a Markdown file, not a scan. To import findings you wrote, use New finding, Import from files on the Findings page.";
     return;
   }
   if (f.size > MAX) {
@@ -84,7 +84,7 @@ async function upload() {
 </script>
 
 <template>
-  <Dialog v-model:open="open" title="Import scan results" description="Each issue lands in triage for the team to accept, merge or dismiss. Issues imported before are updated, not repeated." size="md">
+  <Dialog v-model:open="open" title="Import scan results" description="Each issue goes to triage, where the team accepts, merges or dismisses it. Issues you have imported before are updated, not duplicated." size="md">
     <div v-if="!result" class="flex flex-col gap-4">
       <label
         class="flex cursor-pointer flex-col items-center gap-2 rounded-lg border border-dashed px-4 py-7 text-center transition-colors focus-within:outline-2 focus-within:outline-accent"
@@ -106,9 +106,9 @@ async function upload() {
       </label>
       <div>
         <Select v-model="tool" label="Scanner" :options="tools" />
-        <p v-for="d in describe" :key="d.to" class="mt-1.5 text-xs text-muted">A CSV file from another tool? <NuxtLink :to="d.to" class="font-medium text-accent hover:underline">Describe it once in {{ d.name }}</NuxtLink>.</p>
+        <p v-for="d in describe" :key="d.to" class="mt-1.5 text-xs text-muted">Importing a CSV file from another tool? <NuxtLink :to="d.to" class="font-medium text-accent hover:underline">Describe it once in {{ d.name }}</NuxtLink>.</p>
       </div>
-      <Switch v-model="informational" label="Include informational issues" help="Usually noise: missing headers, banners, version strings. Off keeps triage short." />
+      <Switch v-model="informational" label="Include informational issues" help="Mostly noise, such as missing headers, banners and version strings." />
       <p v-if="error" class="text-sm text-danger" role="alert">{{ error }}</p>
     </div>
     <div v-else class="flex flex-col gap-4">
@@ -125,7 +125,7 @@ async function upload() {
       </dl>
       <p v-if="result.attackPaths" class="flex items-start gap-2 text-sm text-ink-2">
         <Icon name="route" :size="15" class="mt-0.5 shrink-0 text-muted" />
-        <span>{{ plural(result.attackPaths, "attack path") }} proposed. <NuxtLink :to="`/engagements/${engagementId}/paths`" class="font-medium text-accent hover:underline" @click="open = false">Read {{ result.attackPaths === 1 ? "it" : "them" }}</NuxtLink> before {{ result.attackPaths === 1 ? "it goes" : "they go" }} into the report.</span>
+        <span>{{ plural(result.attackPaths, "attack path") }} proposed. <NuxtLink :to="`/engagements/${engagementId}/paths`" class="font-medium text-accent hover:underline" @click="open = false">Review {{ result.attackPaths === 1 ? "it" : "them" }}</NuxtLink> before you include {{ result.attackPaths === 1 ? "it" : "them" }} in the report.</span>
       </p>
       <div v-if="result.warnings.length" class="rounded-md bg-warning-soft px-3 py-2 text-sm text-ink-2">
         <p class="font-medium text-warning">{{ plural(result.warnings.length, "warning") }}</p>

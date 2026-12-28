@@ -7,7 +7,7 @@ Makes Azure DevOps work items for released findings and keeps the two in step. W
 - **Create work item** on a released finding makes a work item and saves its address in the finding's **Ticket** field. It can also happen automatically when a finding is released.
 - **The Azure DevOps panel** on the finding shows the work item, its state and who has it. System owners see it too.
 - **The Azure DevOps work items widget** for your home page counts the open findings with and without a work item. It lists the most serious ones without, and those whose work item is done but that are still open here. It asks Azure DevOps nothing: it goes by what the plugin last heard.
-- **From Flawtrail to Azure DevOps:** a comment in the work item's discussion when the status changes, a retest is asked for, passes or fails, a risk is accepted or that ends, or the finding turns out to be a false positive.
+- **From Flawtrail to Azure DevOps:** a comment in the work item's discussion when the status changes, a retest is requested, passes or fails, a risk is accepted or the acceptance expires, or the finding turns out to be a false positive.
 - **From Azure DevOps to Flawtrail:** when a work item moves to a state that means in progress, an open finding becomes in progress. When it moves to one that means done, Flawtrail asks for a retest, if you left that on. It looks every 15 minutes, or hears it at once through a service hook. Only a retest closes a finding.
 
 You can also link a work item that is already there: type its address in the finding's **Ticket** field, or `AB#123`.
@@ -24,7 +24,7 @@ Before it makes a work item, the plugin looks at the finding, at what it remembe
 
 ### No ping-pong
 
-The plugin acts when a work item **moves**, not on where it stands, and once for each move. If a retest fails while the work item is still closed, nothing is asked for again until someone reopens it and finishes it again. If someone sets a finding back to open, it stays open. What the plugin changes in Flawtrail doesn't come back to Azure DevOps as a comment.
+The plugin acts when a work item **moves**, not on where it stands, and once for each move. If a retest fails while the work item is still closed, no new retest is requested until someone reopens it and finishes it again. If someone sets a finding back to open, it stays open. What the plugin changes in Flawtrail doesn't come back to Azure DevOps as a comment.
 
 A work item that was already done when you linked it doesn't ask for a retest.
 
@@ -47,9 +47,9 @@ Everything goes to the address you fill in, and nowhere else. Only released find
 | Title, severity, targets and a link (the default) | Title, reference, severity, CVSS, system, date to fix it by, up to 20 targets, a link to Flawtrail |
 | The full write-up as well | Also the description, impact, steps to reproduce, recommendation and references |
 
-Comments that Flawtrail writes automatically say what changed, with a link. They don't have the reason for accepting a risk, or anyone's name. A comment that an agent asked for says what the person who agreed to it had in front of them. Evidence, screenshots and discussions are never sent. Text from a finding stays text: HTML in it is shown and not run, and a picture becomes its description.
+Comments that Flawtrail writes automatically say what changed, with a link. They don't have the reason for accepting a risk, or anyone's name. A comment that an agent wrote is sent as the person who approved it saw it. Evidence, screenshots and discussions are never sent. Text from a finding stays text: HTML in it is shown and not run, and a picture becomes its description.
 
-**Everyone who can read the project can read the work item,** and Azure DevOps may send it by e-mail. The write-up says how to exploit the hole, so choose the full text only for a project with few readers, or for an area path that few people can open.
+**Everyone who can read the project can read the work item,** and Azure DevOps may send it by email. The write-up says how to exploit the vulnerability, so choose the full text only for a project with few readers, or for an area path that few people can open.
 
 From Azure DevOps, the plugin reads the type, project, state, reason and assignee of a work item, and which fields and states a type has.
 
@@ -80,7 +80,7 @@ Then open the search (Ctrl K) and choose **Try the connection to Azure DevOps**.
 You can leave it out. With it, a change is noticed at once. Azure DevOps has to reach Flawtrail over HTTPS for this, and you have to be an administrator of the project.
 
 1. Make up a long, random text of letters and digits and fill it in as **Service hook secret**. Save.
-2. Copy the address under **Incoming calls** on the plugin's page.
+2. Copy the address under **Incoming webhooks** on the plugin's page.
 3. In Azure DevOps, open **Project settings → Service hooks → Create subscription** and choose **Web Hooks**.
 4. Choose the event **Work item updated**. Under **Field**, choose **State**.
 5. Paste the address as **URL**. Under **Basic authentication username**, type `flawtrail`. Under **Basic authentication password**, paste the secret. Don't put the secret in **HTTP headers**: everyone who can see the subscription can read those.
@@ -90,7 +90,7 @@ The plugin checks the secret, uses the call only to know which work item to look
 
 ## When something fails
 
-The message says what to do, with Azure DevOps' own words where they help. When a work item couldn't be made automatically, the finding's Azure DevOps panel says why and has the button to try again. Everything else is under **Latest runs** on the plugin's page.
+The message says what to do, with Azure DevOps' own words where they help. When a work item couldn't be made automatically, the finding's Azure DevOps panel says why and has the button to try again. Everything else is under **Recent runs** on the plugin's page.
 
 - **Azure DevOps doesn't accept the token.** It is wrong, has expired, or belongs to another organisation.
 - **The project wants something in “Team”.** Your process has a rule that a field must be filled in. Add it under **Other fields**.

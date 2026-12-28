@@ -18,7 +18,7 @@ export default defineEventHandler(async (event) => {
   const known = plugin && (await prisma.plugin.findUnique({ where: { id }, select: { hookToken: true } }));
   const right = !!known && sameSecret(token, known.hookToken);
   const declared = plugin?.package.manifest.hooks.find((h) => h.id === hook);
-  if (!plugin || !right || !declared) notFound("That address");
+  if (!plugin || !right || !declared) notFound("That URL");
   const method = event.method === "HEAD" ? "GET" : event.method;
   if (!(declared.methods as string[]).includes(method)) throw createError({ statusCode: 405, statusMessage: `Use ${declared.methods.join(" or ")}.` });
   await throttleKey(`plugin-hook:${id}`, { limit: 600, windowMs: 60_000, lockMs: 60_000 });

@@ -120,7 +120,7 @@ describe("reading the answer", () => {
     expect(d.checks).toEqual(["Confirm the amount."]);
   });
   it("tells how far it is", () => {
-    expect(draftProgress("")).toBe("Reading the proof");
+    expect(draftProgress("")).toBe("Reading the evidence");
     expect(draftProgress(ANSWER.slice(0, ANSWER.indexOf("1. Send")))).toBe("Writing the steps");
   });
 });

@@ -51,10 +51,10 @@ export function passphraseProblem(typed: string): string | null {
     const n = [...g].map((c) => LETTERS.indexOf(c));
     return n.includes(-1) || n.reduce((s, x, i) => s + (i + 1) * x, at + 1) % LETTERS.length !== 0;
   });
-  if (wrong !== -1) return `Group ${wrong + 1}, "${groups[wrong]}", isn't as it was written down. Compare it letter by letter.`;
+  if (wrong !== -1) return `Group ${wrong + 1}, "${groups[wrong]}", isn't right. Compare it with your copy, letter by letter.`;
   const all = PASSPHRASE_GROUPS * PASSPHRASE_GROUP;
   const there = groups.join("").length;
-  if (there !== all) return `The passphrase has ${PASSPHRASE_GROUPS} groups of ${PASSPHRASE_GROUP}. ${there < all ? "Something is missing." : "This is too long."}`;
+  if (there !== all) return `The passphrase has ${PASSPHRASE_GROUPS} groups of ${PASSPHRASE_GROUP}. ${there < all ? "Some characters are missing." : "There are too many characters."}`;
   return null;
 }
 
@@ -87,8 +87,8 @@ export function lockedWords(c: Partial<LockedContents>): string[] {
     [c.files, "file"],
     [c.comments, "comment"],
     [c.notes, "note"],
-    [c.log, "entry of the activity log", "entries of the activity log"],
-    [c.versions, "earlier version of a text", "earlier versions of texts"],
+    [c.log, "activity log entry", "activity log entries"],
+    [c.versions, "earlier version", "earlier versions"],
     [c.reports, "delivered report"],
   ];
   return all.flatMap(([n, one, more]) => (n ? [many(n, one, more)] : []));
@@ -97,12 +97,12 @@ export function lockedWords(c: Partial<LockedContents>): string[] {
 // ── Deleting after a time ──
 
 export const CLEAN_UPS = {
-  evidence: { label: "Evidence", help: "Screenshots, requests, tool output and other files on findings and on what was reported to the inbox. The delivered PDFs stay, with the pictures printed in them." },
+  evidence: { label: "Evidence", help: "Screenshots, requests, tool output and other files on findings and inbox reports. Delivered PDFs are kept, including the images in them." },
   comments: { label: "Comments, notes and drafts", help: "Discussions, the journal, and earlier versions of the findings." },
-  log: { label: "The activity log", help: "Commands, targets and output that testers and agents wrote down. The delivered PDFs stay, with the entries printed in them." },
-  activity: { label: "Details in the audit log", help: "The audit log keeps who did what kind of thing and when. Names of findings and everything else in it go." },
-  engagement: { label: "The whole engagement", help: "Everything about it: findings, reports, evidence and the engagement itself. Also when it is locked away. Not while findings are still open." },
-  remind: { label: "Remind to lock it away", help: "Deletes nothing. Locking away needs somebody to keep the passphrase, so the lead and the administrators are asked to do it." },
+  log: { label: "Activity log", help: "Commands, targets and output logged by testers and agents. Delivered PDFs are kept, including the entries in them." },
+  activity: { label: "Audit log details", help: "The audit log still shows who did what and when, but finding titles and all other details are deleted." },
+  engagement: { label: "Entire engagement", help: "Findings, reports, evidence and the engagement itself, even if it is locked. Engagements with open findings are kept." },
+  remind: { label: "Reminder to lock it", help: "Doesn't delete anything. Emails the lead and the administrators a reminder to lock the engagement." },
 } as const;
 export type CleanUp = keyof typeof CLEAN_UPS;
 export const CLEAN_UP_KEYS = Object.keys(CLEAN_UPS) as CleanUp[];

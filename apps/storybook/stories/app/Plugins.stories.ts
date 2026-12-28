@@ -80,7 +80,7 @@ export const PluginAbout = show(`<div class="max-w-xl"><PluginAbout :about="abou
       { key: "write:link_ticket", name: "jira_link_ticket", title: "Link a ticket to a finding", description: "Keeps the number with the finding.", level: "write" },
       { key: "ask:comment", name: "jira_comment", title: "Comment on the ticket", description: "Writes on the issue.", level: "ask" },
     ],
-    hosts: ["jira.nordlys-energi.example"], settings: [], secrets: [{ label: "API token", hosts: ["jira.nordlys-energi.example"] }], events: ["A finding was released"], schedules: [{ label: "Look at the tickets", every: "15m" }], hooks: [], adds: [], screens: false,
+    hosts: ["jira.nordlys-energi.example"], settings: [], secrets: [{ label: "API token", hosts: ["jira.nordlys-energi.example"] }], events: ["A finding was released"], schedules: [{ label: "Check the tickets of open findings", every: "15m" }], hooks: [], adds: [], screens: false,
     fresh: { permissions: [], hosts: [], tools: ["ask:comment"] },
   },
 }));

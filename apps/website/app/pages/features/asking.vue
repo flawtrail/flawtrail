@@ -3,14 +3,14 @@ import { SITE } from "#about";
 
 const STANDS = [
   { title: "With the security team", text: "You have it. They can still change it or take it back." },
-  { title: "Waits for you", text: "You asked something back. They answer in the same place, and it returns to your list." },
+  { title: "Waiting for you", text: "You asked something back. They answer in the same place, and it returns to your list." },
   { title: "Planned", text: "They see the days and who leads the test. The engagement opens for them when its report is delivered." },
   { title: "Declined", text: "You can't do it, and you had to say why." },
 ];
 const AGAIN = [
-  { title: "Test again", text: "The same form, filled in from last time. They say what has changed, and take away what no longer fits." },
+  { title: "Repeat test", text: "The same form, filled in from last time. They say what has changed, and take away what no longer fits." },
   { title: "A rhythm for each system", text: "Say how often a system is tested. When it is time, its owner and the lead of the last test get one reminder." },
-  { title: "Your own questions", text: "Add what you always have to ask for. Some can be for customers only, and others only for your own people." },
+  { title: "Custom questions", text: "Add what you always have to ask for. Some can be for customers only, and others only for your own people." },
 ];
 
 usePage({

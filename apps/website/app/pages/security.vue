@@ -17,7 +17,7 @@ const KEPT = [
 const SIGN_IN = [
   { title: "Passkeys", text: "Nothing to type on a fake page. They work beside a password or instead of one." },
   { title: "Your own provider", text: "Entra ID, or anything that speaks OpenID Connect." },
-  { title: "A second step", text: "Codes from an app for whoever uses a password. You can demand it of everyone." },
+  { title: "Two-factor authentication", text: "Codes from an app for whoever uses a password. You can require it for everyone." },
 ];
 const HOSTILE = [
   { title: "Plugins", text: "Run in a sandbox, in a container without internet, files or a key to anything. What they fetch, the app fetches for them, from addresses you allowed." },
@@ -91,7 +91,7 @@ usePage({
         </div>
         <div>
           <h2 class="site-h2">Where it stops</h2>
-          <p class="mt-4 max-w-[56ch] text-body text-ink-2">Whoever runs the server can read everything on it. Whoever may change settings is as powerful as an administrator. A plugin that you let read findings can pass them on if it is dishonest. And no outside firm has tested it yet. If you find a hole, please tell us in private first.</p>
+          <p class="mt-4 max-w-[56ch] text-body text-ink-2">Whoever runs the server can read everything on it. Whoever may change settings is as powerful as an administrator. A plugin that you let read findings can pass them on if it is dishonest. And no outside firm has tested it yet. If you find a vulnerability, please tell us in private first.</p>
           <p class="mt-4"><NuxtLink to="/docs/security" class="site-link text-body">Report a vulnerability</NuxtLink></p>
         </div>
       </div>

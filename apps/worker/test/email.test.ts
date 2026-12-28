@@ -330,7 +330,7 @@ describe.skipIf(!hasDb)("sending", () => {
       expect(await who()).toEqual(["manager"]);
       expect(await work("manager")).toMatchObject({ result: { sent: 1 } });
       const { data } = server.received[0]!;
-      expect(data).toMatch(/^Subject: Somebody asks for a test/m);
+      expect(data).toMatch(/^Subject: 1 test request/m);
       expect(textOf(data)).toContain(`https://reports.nordlys.example/engagements?status=asked&ask=${r.id}`);
       expect(data + textOf(data)).not.toMatch(/login|passwords/);
       // Withdrawn before the email went out.
@@ -477,7 +477,7 @@ describe.skipIf(!hasDb)("when it goes wrong", () => {
     const rows = await real.email.findMany({ where: { userId: id("owner") }, orderBy: { createdAt: "asc" } });
     // What came after the attempts began gets attempts of its own.
     expect(rows.map((r) => r.status)).toEqual(["failed", "queued"]);
-    expect(rows[0]!.error).toContain("refuses the address emails come from (451)");
+    expect(rows[0]!.error).toContain("refused the sender address (451)");
     await answering(() => undefined);
     expect(await work("owner")).toMatchObject({ result: { sent: 1 } });
   });

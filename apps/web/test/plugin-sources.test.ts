@@ -94,7 +94,7 @@ describe("the server's folder", () => {
     expect(updateFor({ id: "alpha", version: "1.0.0", sha256: hashOf(before) }, await all())?.sha256).toBe(hashOf(after));
     org.pluginFiles = false;
     expect(updateFor({ id: "alpha", version: "1.0.0", sha256: hashOf(before) }, await all())).toBeNull();
-    await expect(fromFolder(after, "alpha")).rejects.toThrow(/doesn't install plugins from files/);
+    await expect(fromFolder(after, "alpha")).rejects.toThrow(/doesn't allow plugins from files/);
   });
 
   it("says so when it can't be read, and is fine when there is none", async () => {
@@ -113,14 +113,14 @@ describe("an untrusted repository", () => {
     expect(offer).toMatchObject({ publisher: "The Flawtrail project", repository: { id: r.id, url: `${server.url}/one` }, versions: [{ trust: "untrusted", refused: "" }] });
     expect(repos[0]!.problems).toEqual([expect.stringContaining("bad.flawtrail-plugin.json")]);
     expect(await fromRepository(r, plugin("extra"), "extra")).toMatchObject({ trust: "untrusted", source: "repository", repository: `${server.url}/one` });
-    await expect(addRepository(`${server.url}/one`, "u1")).rejects.toThrow(/added already/);
+    await expect(addRepository(`${server.url}/one`, "u1")).rejects.toThrow(/already added/);
     org.pluginRepositories = false;
     await expect(fromRepository(r, plugin("extra"), "extra")).rejects.toThrow(/untrusted repositories/);
   });
 
   it("isn't added without a plugin in it", async () => {
     server.commit("none", { "README.md": "Hi" });
-    await expect(addRepository(`${server.url}/none`, "u1")).rejects.toThrow(/no plugin in it/);
+    await expect(addRepository(`${server.url}/none`, "u1")).rejects.toThrow(/contains no plugin/);
     expect(repos).toHaveLength(0);
   });
 
@@ -129,13 +129,13 @@ describe("an untrusted repository", () => {
     server.commit("evil", { "jira.flawtrail-plugin.json": fake, "alpha.flawtrail-plugin.json": plugin("alpha", "9.0.0") });
     const r = await addRepository(`${server.url}/evil`, "u1");
     expect((await bundledPlugins()).map((p) => p.package.manifest.id)).toEqual(["jira"]);
-    await expect(fromRepository(r, fake, "jira")).rejects.toThrow(/Its id belongs to Jira/);
-    await expect(openChoice({ source: "file", file: fake })).rejects.toThrow(/Its id belongs to Jira/);
+    await expect(fromRepository(r, fake, "jira")).rejects.toThrow(/Its ID belongs to Jira/);
+    await expect(openChoice({ source: "file", file: fake })).rejects.toThrow(/Its ID belongs to Jira/);
     installed = [{ id: "jira", version: { source: "bundled", repository: "" } }, { id: "alpha", version: { source: "folder", repository: "" } }];
     expect(updateFor({ id: "jira", version: "1.0.0", sha256: hashOf(official) }, await all())).toBeNull();
     expect(updateFor({ id: "alpha", version: "1.0.0", sha256: "x" }, await all())).toBeNull();
-    await expect(fromRepository(r, plugin("alpha", "9.0.0"), "alpha")).rejects.toThrow(/another plugin with the same id/);
-    await expect(openChoice({ source: "file", file: fake })).rejects.toThrow(/Its id belongs to Jira, which comes with Flawtrail/);
+    await expect(fromRepository(r, plugin("alpha", "9.0.0"), "alpha")).rejects.toThrow(/another plugin with the same ID/);
+    await expect(openChoice({ source: "file", file: fake })).rejects.toThrow(/Its ID belongs to Jira, which comes with Flawtrail/);
     await expect(openChoice({ source: "file", file: plugin("alpha", "9.0.0") })).resolves.toMatchObject({ trust: "private" });
   });
 
@@ -147,8 +147,8 @@ describe("an untrusted repository", () => {
     installed = [{ id: "extra", version: { source: "repository", repository: mine.url } }];
     const now = { id: "extra", version: "1.0.0", sha256: hashOf(plugin("extra")) };
     expect(updateFor(now, await all())).toBeNull();
-    await expect(fromRepository(other, plugin("extra", "5.0.0"), "extra")).rejects.toThrow(/another plugin with the same id/);
-    await expect(openChoice({ source: "file", file: plugin("extra", "6.0.0") })).rejects.toThrow(/another plugin with the same id/);
+    await expect(fromRepository(other, plugin("extra", "5.0.0"), "extra")).rejects.toThrow(/another plugin with the same ID/);
+    await expect(openChoice({ source: "file", file: plugin("extra", "6.0.0") })).rejects.toThrow(/another plugin with the same ID/);
     server.commit("mine", { "x.flawtrail-plugin.json": plugin("extra", "1.1.0") });
     await refreshRepositories();
     expect(updateFor(now, await all())).toMatchObject({ version: "1.1.0", trust: "untrusted" });
@@ -158,7 +158,7 @@ describe("an untrusted repository", () => {
     server.commit("moving", { "x.flawtrail-plugin.json": plugin("extra") });
     const r = await addRepository(`${server.url}/moving`, "u1");
     repos[0]!.plugins[0]!.sha256 = hashOf(plugin("extra", "2.0.0"));
-    await expect(fromRepository(r, plugin("extra", "2.0.0"), "extra")).rejects.toThrow(/changed since Flawtrail looked/);
+    await expect(fromRepository(r, plugin("extra", "2.0.0"), "extra")).rejects.toThrow(/file has changed/);
     repos[0]!.url = `${server.url}/away`;
     await refreshRepositories();
     expect(repos[0]).toMatchObject({ error: expect.stringContaining("no public git repository"), plugins: [expect.objectContaining({ path: "x.flawtrail-plugin.json" })] });

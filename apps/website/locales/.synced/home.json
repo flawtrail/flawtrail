@@ -16,7 +16,7 @@
     "stops": {
       "agent": {
         "title": "An agent finds something",
-        "text": "It tests beside the team and hands in what it found, with proof. That is all it can do: it can't release a finding, or read an engagement it isn't on."
+        "text": "It tests beside the team and submits what it found, with evidence. That is all it can do: it can't release a finding, or read an engagement it isn't on."
       },
       "pentester": {
         "title": "Aisha decides whether it's real",
@@ -113,7 +113,7 @@
     "link": "Look at all the plugins",
     "all": "All of them",
     "seen": {
-      "bounty": "Every report you handed in to HackerOne and Bugcrowd: whose turn it is, whether the hole is still there, and what it paid.",
+      "bounty": "Every report you submitted to HackerOne and Bugcrowd: which ones need something from you, whether the vulnerability is still there, and what it paid.",
       "attack": "Put techniques on the findings, and the overview is in the report.",
       "jira": "One press makes a ticket, and its status shows beside the finding. When the ticket is done, a retest is asked for.",
       "scanners": "A tool nobody has heard of? If it can save a CSV file, show one to the plugin once. After that its files are imported like any other scan."
@@ -158,7 +158,7 @@
       },
       "signIn": {
         "title": "Your sign-in",
-        "text": "Entra ID, OpenID Connect or passkeys. Passwords can ask for a second step."
+        "text": "Entra ID, OpenID Connect or passkeys. You can require two-factor authentication for passwords."
       },
       "own": {
         "title": "Everyone sees their own",
@@ -186,7 +186,7 @@
     },
     "ai": {
       "ask": "Do we have to use AI?",
-      "answer": "No. The assistant and the agents are off until you set them up. The assistant uses your own account at Anthropic, OpenAI or Azure, shows every change before it is saved, and can be kept away from single engagements, and from classifications you choose."
+      "answer": "No. The assistant and the agents are off until you set them up. The assistant uses your own account at Anthropic, OpenAI or Azure, shows every change before it is saved, and can be turned off for single engagements, and for classifications you choose."
     },
     "customers": {
       "ask": "We test for customers. Can they sign in?",

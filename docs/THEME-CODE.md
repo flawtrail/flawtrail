@@ -4,14 +4,14 @@ A report theme can carry its own templates, CSS and settings. People still
 change the theme in the visual designer; the theme decides which sections and
 fields they see there, such as Brand, Identity, Company name.
 
-Open **Settings → Report themes → a theme → ⋯ → Write as code** to turn the
+Open **Settings → Report themes → a theme → ⋯ → Edit as code** to turn the
 built-in layout into templates you can change, or create a theme from the
 **Assurance** preset to start from a finished example. **Fathom** shows how far
 it goes: its cover is a sea chart that the templates draw from the findings. The
 designer then has two views: **Settings** and **Code**. Code has a reference
 panel for whatever file is open.
 
-With an AI provider set up, **Describe** in the designer opens a panel beside
+With an AI provider set up, **Design assistant** in the designer opens a panel beside
 the pages, and writes or changes the code from a description. You see the pages
 before you keep it.
 

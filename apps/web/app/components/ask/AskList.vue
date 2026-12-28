@@ -21,7 +21,7 @@ const [{ data, refresh, pending }, { data: own, refresh: refreshOwn }] = await P
 ]);
 const drafts = computed(() => (team && !decided.value ? own.value.items.filter((r) => r.state === "draft") : []));
 const items = computed(() => [...drafts.value, ...data.value.items]);
-const other = computed(() => (decided.value ? "Show what is open" : team ? "Show what was planned or declined" : "Show what is done"));
+const other = computed(() => (decided.value ? "Show open requests" : team ? "Show planned and declined" : "Show closed requests"));
 const sideOf = (r: AskItem) => (r.state === "draft" ? "asker" : props.side);
 
 // ── The one beside the list ──
@@ -60,7 +60,7 @@ const who = (r: AskItem) => [...(r.mine ? [] : [r.askedBy, r.customer?.name]), t
   <div>
     <div v-if="items.length" class="grid items-start gap-5 lg:grid-cols-[minmax(0,21rem)_minmax(0,1fr)]" :class="!team && 'lg:!grid-cols-[minmax(0,46rem)]'">
       <div>
-        <ul class="sk-card overflow-hidden" :aria-busy="pending" :aria-label="team ? 'Tests people ask for' : 'Tests you asked for'">
+        <ul class="sk-card overflow-hidden" :aria-busy="pending" :aria-label="team ? 'Test requests' : 'Your test requests'">
           <li v-for="r in items" :key="r.id" class="border-t border-line first:border-t-0">
             <button
               type="button"
@@ -70,7 +70,7 @@ const who = (r: AskItem) => [...(r.mine ? [] : [r.askedBy, r.customer?.name]), t
               @click="open(r)"
             >
               <span class="min-w-0 flex-1">
-                <span class="block text-sm font-semibold text-ink [overflow-wrap:anywhere]">{{ r.title || "Nothing chosen yet" }}</span>
+                <span class="block text-sm font-semibold text-ink [overflow-wrap:anywhere]">{{ r.title || "No system chosen" }}</span>
                 <span class="mt-0.5 block text-xs text-muted">{{ who(r) }}</span>
                 <span v-if="askLine(r, sideOf(r))" class="mt-1 line-clamp-2 text-xs text-ink-2 [overflow-wrap:anywhere]">{{ askLine(r, sideOf(r)) }}</span>
               </span>
@@ -83,20 +83,20 @@ const who = (r: AskItem) => [...(r.mine ? [] : [r.askedBy, r.customer?.name]), t
       <div v-if="team" class="sk-card hidden min-h-40 overflow-hidden lg:block">
         <AskPreview v-if="detail" :key="detail.id" :ask="detail" @changed="changed" @planned="planned" />
         <div v-else-if="status === 'pending'" class="grid h-40 place-items-center"><Spinner /></div>
-        <p v-else class="p-6 text-sm text-muted">Choose a request to read it.</p>
+        <p v-else class="p-6 text-sm text-muted">Select a request.</p>
       </div>
     </div>
     <EmptyState
       v-else-if="!pending"
       icon="clipboard"
-      :title="decided ? 'Nothing decided yet' : team ? 'Nobody waits for a test' : 'You have asked for nothing yet'"
-      :description="team ? 'When somebody asks for a test, you plan it here.' : 'Tell the security team what you need tested, and follow it here.'"
+      :title="decided ? 'No closed requests' : team ? 'No open test requests' : 'No test requests yet'"
+      :description="team ? 'When somebody requests a test, you plan it here.' : 'Tell the security team what you need tested, and track the request here.'"
     >
-      <Button v-if="me?.asking?.may && !team" variant="primary" icon="plus" @click="navigateTo('/ask')">Ask for a test</Button>
+      <Button v-if="me?.asking?.may && !team" variant="primary" icon="plus" @click="navigateTo('/ask')">Request a test</Button>
       <Button variant="ghost" @click="decided = !decided">{{ other }}</Button>
     </EmptyState>
 
-    <Sheet v-if="team" v-model:open="sheet" side="bottom" title="Asked for">
+    <Sheet v-if="team" v-model:open="sheet" side="bottom" title="Test request">
       <div class="sk-scroll max-h-[80vh] overflow-y-auto">
         <AskPreview v-if="detail" :key="detail.id" :ask="detail" @changed="((sheet = false), changed())" @planned="planned" />
       </div>

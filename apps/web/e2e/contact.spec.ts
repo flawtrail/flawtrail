@@ -44,14 +44,14 @@ test("the card leads to a page of its own", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1, name: "Maria Haugen" })).toBeVisible();
   await expect(page).toHaveURL(/\/people\//);
   await expect(page.getByRole("region", { name: "Contact" }).getByRole("link", { name: MARIA })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Looks after" }).getByRole("link", { name: /Customer portal/ })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Systems" }).getByRole("link", { name: /Customer portal/ })).toBeVisible();
   await expect(page.getByRole("region", { name: "Open findings" }).getByRole("link").first()).toBeVisible();
   await expectNoHorizontalOverflow(page);
   // Rendered on the server, so a link to it can be shared.
   expect(await (await page.request.get(page.url())).text()).toContain(MARIA);
   await page.goto("/people/nobody");
-  await expect(page.getByRole("heading", { name: "There is nothing here" })).toBeVisible();
-  await expect(page.getByText("That person doesn't exist, or you don't work together on anything.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+  await expect(page.getByText("That person doesn't exist, or you don't have access to their profile.")).toBeVisible();
 });
 
 test("somebody's page lists only what the one who looks can open", async ({ playwright, baseURL }) => {

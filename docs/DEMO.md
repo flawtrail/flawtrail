@@ -137,9 +137,9 @@ reporting.
   retests and deadlines. Each item links to the work itself.
 - **Engagements → PT-26-014 Payments API** has these tabs: Overview,
   Findings, Triage, Report, Attack paths, Scope, Checklists, Journal and Settings.
-- **Engagements → Asked for** has three tests that people ask for: a new one, one to test
-  again, and one that waits for an answer. Choose days and testers and press *Plan the
-  test*. The new engagement lists what is still open from last time. *SCADA historian*
+- **Engagements → Test requests** has three tests that people ask for: a new one, one to test
+  again, and one that waits for an answer. Choose days and testers and press *Create
+  engagement*. The new engagement lists what is still open from last time. *SCADA historian*
   should have been tested again already, and says so.
 - **Journal → Activity log** in PT-26-014 has what the team ran. Add an entry, search,
   and press *Was this us?*.
@@ -147,7 +147,7 @@ reporting.
   - Open one, edit its text, and wait for *Saved*. A reload keeps the change.
   - *Send to QA* moves a draft to review. A reviewer marks it *Ready*.
 - **New finding:** start blank or from a template. Type *Stored XSS in the chat* as the
-  title and *Found before* shows the one from PT-26-011, with its text to start from. CVSS, CWE, OWASP, affected
+  title and *Similar findings* shows the one from PT-26-011, with its text to start from. CVSS, CWE, OWASP, affected
   targets and evidence (HTTP requests and screenshots) are all on the finding
   page.
 - **Black out a password:** paste a screenshot on a finding page (click beside
@@ -183,18 +183,18 @@ reporting.
   - Settings shows what the theme declares: Brand, Cover, Pages, Contact page.
   - In *Code*, change `footer.vue` and watch the pages. Type a mistake: the
     preview keeps the last working version and *Publish* is off.
-- **What a change does to reports:** change a colour in a theme, then ⋯ → *See what
+- **What a change does to reports:** change a colour in a theme, then ⋯ → *View
   changes*. Each page is shown before and after, and *Publish* says which reports get it.
-  Untick one there, and it stays as it is. *Keep this version* in its Settings does the same.
+  Untick one there, and it stays as it is. *Don't update the theme* in its Settings does the same.
 - **Appearance** (administrator): Settings → Appearance. Pick a colour, warm greys, a menu in
   your colour or sharp corners, and see the example follow in light and in
-  dark. Severity colours stay as they are. *Back to the usual look* undoes it.
+  dark. Severity colours stay as they are. *Reset to default* undoes it.
   Settings → Display has each person's own text size, spacing and contrast.
 - **Sharing a theme:** Settings → Report themes → a theme → ⋯ → *Share this
   theme*. The pages show Fjellvakt Security, an invented company, instead of
   yours. *Browse* shows the built-in themes, and those of others when
   Settings → Plugins → Sources looks for them.
-- **Locking away:** in PT-26-003 or another delivered engagement, ⋯ → *Lock away…*. Type
+- **Locking:** in PT-26-003 or another delivered engagement, ⋯ → *Lock…*. Type
   the passphrase back with one letter wrong: it says in which group. Afterwards its
   findings can't be opened or searched for, and old links lead to a page that says so. *Unlock* brings
   everything back. If you lose the passphrase, only starting over does, as in section 6.
@@ -226,8 +226,8 @@ reporting.
     going by its address. *Invoice PDFs open for anyone with the link* has a
     system but no open engagement. Nobody knows the third.
   - *Accept…* asks for the engagement and the system. The report becomes a
-    draft with a number, and is in **Findings** from then on. *Add to one that
-    is there* gives its targets and evidence to an existing finding instead.
+    draft with a number, and is in **Findings** from then on. *Add to
+    existing finding* gives its targets and evidence to an existing finding instead.
   - *Dismiss* takes a reason, which Jonas can read.
   - Keys: `j`, `k`, `x`, `a` and `d`, as in triage.
 
@@ -284,15 +284,15 @@ reporting.
 - **Home** and **Findings** show *My findings*: released findings for the
   customer portal and the mobile app only.
 - **A finding:**
-  - ask people or a group to fix it;
+  - assign people or a group to fix it;
   - see the deadline set by severity;
-  - *Ask for a retest*;
-  - *Accept the risk* with a reason and an end date;
+  - *Request a retest*;
+  - *Accept risk* with a reason and an expiry date;
   - comment.
-- **Systems → Ask for a test**: write something, leave the page, and find the draft again
-  under **Engagements → Asked for**. Her request for the customer portal is there too, with
+- **Systems → Request a test**: write something, leave the page, and find the draft again
+  under **Engagements → Test requests**. Her request for the customer portal is there too, with
   where it stands.
-- **Systems → Customer portal → Add somebody** makes a colleague or a group technical there.
+- **Systems → Customer portal → Add** makes a colleague or a group a technical contact there.
 - Owners can't edit the finding text and can't send it to QA.
 - PT-26-011 shows the delivered report with *Download PDF*. Only roles that may download
   Word get to choose between the two.
@@ -316,7 +316,7 @@ Delivered reports and insights only. Nothing can be edited.
 - **Passkeys:** add one under **Account and sessions** in the account menu (it asks for the
   password), sign out, and use *Sign in with a passkey*. An administrator can
   turn passkeys off under **Settings → Sign-in**.
-- **Second step:** turn it on under **Account and sessions** with any
+- **Two-factor authentication:** turn it on under **Account and sessions** with any
   authenticator app, sign out, and sign in with the password and a code. The
   people in the seed have none. Once an administrator has one, they can ask
   everyone for it under **Settings → Sign-in**.
@@ -330,8 +330,8 @@ Delivered reports and insights only. Nothing can be edited.
   `docker run --rm -p 127.0.0.1:1025:1025 -p 127.0.0.1:8025:8025 axllent/mailpit:v1.27`.
   Fill in server `127.0.0.1`, port `1025`, encryption *None* and any address to
   send from. When the app itself runs in Docker, the server is
-  `host.docker.internal`, and `127.0.0.1:` has to go from the command. *Send a
-  test to me*, turn email on, then deliver PT-26-014 and read two or three minutes
+  `host.docker.internal`, and `127.0.0.1:` has to go from the command. *Send me a
+  test email*, turn email on, then deliver PT-26-014 and read two or three minutes
   later at http://localhost:8025 what the owners of its system get. Everyone
   chooses under **Settings → Notifications** what they hear about.
 - **Webhooks** (administrator): **Settings → Webhooks**. Addresses on this
@@ -351,7 +351,7 @@ Don't report those as bugs.
 The **AI assistant** is off until someone sets up a provider in **Settings →
 AI assistant**. That also adds *Draft with AI* under **New finding**,
 *Suggest facts with AI* to the details of a finding, and
-*Describe* to the theme and component designers, where a logo, screenshots and
+*Design assistant* to the theme and component designers, where a logo, screenshots and
 PDFs can go with the description. It needs an API key, and real calls are
 billed. Leave it off unless you were asked to test it. The end-to-end suite
 tests it against a local stand-in, so nothing is billed.

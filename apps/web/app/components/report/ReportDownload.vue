@@ -27,8 +27,8 @@ const emit = defineEmits<{ download: [format: ReportFormat] }>();
 const { can } = useMe();
 const word = computed(() => can("reports.word"));
 const items = computed<MenuEntry[]>(() => [
-  { label: "PDF", description: props.pdfPending ? "Being made, a moment" : props.password ? "To read and send. Has a password" : "To read and send", icon: "file-text", shortcut: props.shortcut, disabled: props.pdfPending, onSelect: () => emit("download", "pdf") },
-  { label: "Word", description: props.password ? "To edit. Has no password" : "To edit. Looks a little different", icon: "pencil-line", onSelect: () => emit("download", "docx") },
+  { label: "PDF", description: props.pdfPending ? "Generating…" : props.password ? "For reading and sharing. Password protected" : "For reading and sharing", icon: "file-text", shortcut: props.shortcut, disabled: props.pdfPending, onSelect: () => emit("download", "pdf") },
+  { label: "Word", description: props.password ? "For editing. Not password protected" : "For editing. The layout differs slightly", icon: "pencil-line", onSelect: () => emit("download", "docx") },
 ]);
 </script>
 

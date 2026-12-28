@@ -14,7 +14,7 @@ const props = withDefaults(
     color?: string;
     nameWidth?: string;
   }>(),
-  { unit: "finding", empty: "Nothing yet.", color: "var(--sk-accent)", nameWidth: "10rem" },
+  { unit: "finding", empty: "No data yet.", color: "var(--sk-accent)", nameWidth: "10rem" },
 );
 const max = computed(() => Math.max(1, ...props.items.map((i) => i.count)));
 const total = computed(() => props.items.reduce((s, i) => s + i.count, 0));

@@ -80,7 +80,7 @@ async function save() {
   try {
     if (g) await api(`/api/groups/${g.id}`, { method: "PATCH", body, quiet: true });
     else await api("/api/groups", { method: "POST", body: { ...body, customerId: customerId(form.customer) }, quiet: true });
-    toast.success(g ? `Saved ${body.name}` : `Added ${body.name}`, g ? undefined : { description: "Add it to a system, or ask it to fix a finding." });
+    toast.success(g ? `Saved ${body.name}` : `Added ${body.name}`, g ? undefined : { description: "You can now add it to a system or assign findings to it." });
     open.value = false;
     emit("changed");
   } catch (e) {
@@ -108,29 +108,29 @@ const loses = computed(() => {
     <div class="flex flex-col gap-6 px-5 py-5">
       <form class="flex flex-col gap-4" @submit.prevent="save">
         <TextField v-model="form.name" label="Name" placeholder="Portal developers" :autofocus="!group" required />
-        <TextField v-model="form.description" label="Description" placeholder="What they do" />
-        <Select v-if="customers.length && !group" v-model="form.customer" label="Belongs to" :options="customerOptions" help="A customer's group has its own people in it, and yours who work for it. This can't be changed later." />
+        <TextField v-model="form.description" label="Description" placeholder="What the group works on" />
+        <Select v-if="customers.length && !group" v-model="form.customer" label="Belongs to" :options="customerOptions" help="A customer's group can have the customer's people in it, and your people who work for that customer. You can't change this later." />
         <p v-else-if="group?.customer" class="text-xs text-muted">Belongs to {{ group.customer.name }}.</p>
 
         <div class="flex flex-col gap-2">
-          <span class="sk-label">Who says who is in it</span>
-          <Segmented v-if="offered.length" v-model="form.source" full :options="sources" aria-label="Who says who is in it" />
-          <p v-else class="text-xs text-muted">You do. It can also be Microsoft Entra ID or another sign-in service: turn on reading groups under <NuxtLink to="/settings/sign-in" class="font-medium text-accent hover:underline">Sign-in</NuxtLink>.</p>
+          <span class="sk-label">Membership</span>
+          <Segmented v-if="offered.length" v-model="form.source" full :options="sources" aria-label="Membership" />
+          <p v-else class="text-xs text-muted">Managed here. To sync members from Microsoft Entra ID or another identity provider, turn on group sync under <NuxtLink to="/settings/sign-in" class="font-medium text-accent hover:underline">Sign-in</NuxtLink>.</p>
         </div>
 
         <template v-if="service">
           <div class="flex flex-col gap-2">
             <TextField
               v-model="form.externalId"
-              :label="form.source === 'microsoft' ? 'Object ID of the group' : 'What it is called there'"
+              :label="form.source === 'microsoft' ? 'Object ID of the group' : 'Group name or ID in the provider'"
               autocomplete="off"
               spellcheck="false"
               input-class="font-mono text-xs"
               :placeholder="form.source === 'microsoft' ? '00000000-0000-0000-0000-000000000000' : 'portal-developers'"
-              :help="form.source === 'microsoft' ? 'In the Entra admin centre, under Groups. People in groups inside this one count too.' : 'The name, path or ID, exactly as the service sends it.'"
+              :help="form.source === 'microsoft' ? 'Find it in the Entra admin centre under Groups. Members of nested groups are included.' : 'The name, path or ID, exactly as the provider sends it.'"
             />
             <div v-if="seen.length">
-              <p class="mb-1 text-xs text-muted">Seen when people signed in</p>
+              <p class="mb-1 text-xs text-muted">Groups seen when people signed in</p>
               <ul class="flex flex-col">
                 <li v-for="g in seen" :key="g.id">
                   <button type="button" class="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left hover:bg-hover" @click="form.externalId = g.id">
@@ -140,18 +140,18 @@ const loses = computed(() => {
                 </li>
               </ul>
             </div>
-            <p v-else-if="known && !same" class="text-xs text-muted">{{ known.name ? `${known.name}, with ` : "" }}{{ plural(known.people, "person", "people") }} so far.</p>
+            <p v-else-if="known && !same" class="text-xs text-muted">{{ known.name ? `${known.name}: ` : "" }}{{ plural(known.people, "person", "people") }} seen so far.</p>
           </div>
           <p class="flex items-start gap-2 rounded-md bg-sunken px-3 py-2.5 text-xs text-ink-2">
             <Icon name="info" :size="14" class="mt-px shrink-0 text-muted" />
-            <span>{{ service.on ? `People get in, or out, when they sign in with ${service.label}. Somebody who hasn't since you turned this on isn't in it yet.` : `Reading groups from ${service.label} is turned off, so who is in this one no longer changes.` }}</span>
+            <span>{{ service.on ? `Members are added and removed when they sign in with ${service.label}. People who haven't signed in since you turned this on aren't in the group yet.` : `Group sync from ${service.label} is turned off, so the members no longer change.` }}</span>
           </p>
           <div v-if="same">
-            <p class="sk-label mb-1.5">In it now</p>
+            <p class="sk-label mb-1.5">Current members</p>
             <ul v-if="members.length" class="divide-y divide-line rounded-md border border-line">
               <li v-for="m in members" :key="m.id" class="flex min-h-10 items-center gap-2.5 px-2.5 py-1.5 text-sm"><PersonCard :person="m" :size="22" /></li>
             </ul>
-            <p v-else class="text-sm text-muted">Nobody yet.</p>
+            <p v-else class="text-sm text-muted">No members yet.</p>
           </div>
         </template>
 
@@ -179,14 +179,14 @@ const loses = computed(() => {
 
       <template v-if="group">
         <section class="border-t border-line pt-5">
-          <h3 class="mb-2 text-sm font-semibold text-ink">What it works on</h3>
+          <h3 class="mb-2 text-sm font-semibold text-ink">Systems and findings</h3>
           <ul v-if="group.systems.length" class="divide-y divide-line border-y border-line">
             <li v-for="s in group.systems" :key="s.id">
               <NuxtLink :to="`/systems/${s.id}`" class="flex items-center justify-between gap-3 py-2 text-sm hover:bg-hover"><span class="min-w-0 truncate text-ink">{{ s.name }}</span><span class="shrink-0 text-xs text-muted">{{ s.role === "owner" ? "Owner" : "Technical" }}</span></NuxtLink>
             </li>
           </ul>
-          <p v-if="group.fixes" :class="['text-sm text-ink-2', group.systems.length && 'mt-2']">Asked to fix {{ plural(group.fixes, "open finding") }}.</p>
-          <p v-if="!loses" class="text-sm text-muted">Nothing yet. Add it under Owners on a system, or as a fixer on a finding.</p>
+          <p v-if="group.fixes" :class="['text-sm text-ink-2', group.systems.length && 'mt-2']">Assigned to {{ plural(group.fixes, "open finding") }}.</p>
+          <p v-if="!loses" class="text-sm text-muted">Nothing yet. Add the group as an owner of a system, or assign a finding to it.</p>
         </section>
         <section class="border-t border-line pt-5">
           <Button variant="ghost" icon="trash-2" class="text-danger" @click="deleting = true">Delete group</Button>
@@ -196,7 +196,7 @@ const loses = computed(() => {
   </Sheet>
 
   <Dialog v-model:open="deleting" title="Delete group" size="sm">
-    <p class="text-sm text-ink-2">Delete {{ group?.name }}? The people in it keep their accounts. <template v-if="loses">But whoever isn't on them otherwise no longer sees the {{ loses }} it works on.</template></p>
+    <p class="text-sm text-ink-2">Delete {{ group?.name }}? Its members keep their accounts. <template v-if="loses">Members who don't have access in another way will no longer see the {{ loses }} it works on.</template></p>
     <template #footer>
       <Button variant="ghost" @click="deleting = false">Cancel</Button>
       <Button variant="danger" @click="destroy">Delete</Button>

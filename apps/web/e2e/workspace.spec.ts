@@ -88,7 +88,7 @@ test("report focus mode keeps the live section and restores the workspace", asyn
   }
 });
 
-test("deadline controls stay inside the settings card at narrow widths", async ({ page }) => {
+test("due date controls stay inside the settings card at narrow widths", async ({ page }) => {
   await page.goto("/settings");
   const table = page.getByRole("table");
   const row = table.getByRole("row").filter({ hasText: "Critical" });
@@ -102,9 +102,9 @@ test("deadline controls stay inside the settings card at narrow widths", async (
     expect(await table.evaluate((el) => el.offsetWidth <= el.parentElement!.clientWidth)).toBe(true);
     expect(await days.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   }
-  const toggle = row.getByRole("checkbox", { name: "Deadline for critical findings" }).locator("xpath=..");
+  const toggle = row.getByRole("checkbox", { name: "Due date for critical findings" }).locator("xpath=..");
   await toggle.click();
-  await expect(row.getByText("No deadline")).toBeVisible();
+  await expect(row.getByText("No due date")).toBeVisible();
   await toggle.click();
   await expect(days).toHaveValue(/3\D?650/);
 });

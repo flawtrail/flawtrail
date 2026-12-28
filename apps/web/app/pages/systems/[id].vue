@@ -10,7 +10,7 @@ const route = useRoute();
 const id = computed(() => String(route.params.id));
 const { can, atCustomer } = useMe();
 const { data, error, refresh } = await useFetch(() => `/api/systems/${id.value}`, { key: `system-${id.value}` });
-if (error.value) throw createError({ statusCode: error.value.statusCode ?? 404, statusMessage: error.value.statusMessage ?? "That system doesn't exist, or it isn't yours to see." });
+if (error.value) throw createError({ statusCode: error.value.statusCode ?? 404, statusMessage: error.value.statusMessage ?? "That system doesn't exist, or you don't have access to it." });
 const s = computed(() => data.value!);
 useHead(() => ({ title: s.value ? `${s.value.key} ${s.value.name}` : "System" }));
 
@@ -70,7 +70,7 @@ const dataLabelText = computed(() => {
 const asking = computed(() => {
   const last = s.value.tested.last;
   if (!s.value.access.canAsk || s.value.archived) return null;
-  return last ? { label: "Test again", icon: "rotate-ccw", to: `/ask?again=${last.id}&system=${id.value}` } : { label: "Ask for a test", icon: "clipboard", to: `/ask?system=${id.value}` };
+  return last ? { label: "Request a new test", icon: "rotate-ccw", to: `/ask?again=${last.id}&system=${id.value}` } : { label: "Request a test", icon: "clipboard", to: `/ask?system=${id.value}` };
 });
 /** How often it is tested, and the day of the next one. */
 const rhythm = computed(() => {
@@ -101,15 +101,15 @@ const window_ = (e: { startDate: string | null; endDate: string | null }) => {
         </div>
         <dl class="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-sm text-ink-2">
           <div v-if="s.customer" class="flex items-center gap-1.5"><dt class="sr-only">Customer</dt><Icon name="building-2" :size="14" class="text-muted" /><dd><NuxtLink :to="`/customers/${s.customer.id}`" class="font-medium hover:text-ink hover:underline">{{ s.customer.name }}</NuxtLink></dd></div>
-          <div class="flex items-center gap-1.5"><dt class="sr-only">Kind</dt><Icon :name="kind.icon" :size="14" class="text-muted" /><dd>{{ kind.label }}</dd></div>
+          <div class="flex items-center gap-1.5"><dt class="sr-only">Type</dt><Icon :name="kind.icon" :size="14" class="text-muted" /><dd>{{ kind.label }}</dd></div>
           <div class="flex items-center gap-1.5" :title="crit?.description">
             <dt class="text-muted">Criticality</dt>
             <dd :class="s.criticality === 'critical' || s.criticality === 'high' ? 'font-medium text-ink' : ''">{{ crit?.label ?? s.criticality }}</dd>
           </div>
           <div v-if="s.environment" class="flex items-center gap-1.5"><dt class="text-muted">Environment</dt><dd>{{ s.environment }}</dd></div>
-          <div v-if="s.dataLabel" class="flex items-center gap-1.5"><dt class="text-muted">Data</dt><dd>{{ dataLabelText }}</dd></div>
+          <div v-if="s.dataLabel" class="flex items-center gap-1.5"><dt class="text-muted">Data classification</dt><dd>{{ dataLabelText }}</dd></div>
           <div v-if="s.url" class="flex min-w-0 items-center gap-1.5">
-            <dt class="sr-only">Address</dt>
+            <dt class="sr-only">URL</dt>
             <dd class="min-w-0"><a v-if="/^https?:\/\//i.test(s.url)" :href="s.url" target="_blank" rel="noopener noreferrer" class="inline-flex max-w-full items-center gap-1 truncate font-mono text-[0.75rem] text-muted hover:text-ink">{{ s.url.replace(/^https?:\/\//i, "") }}<Icon name="external-link" :size="12" /></a><span v-else class="block truncate font-mono text-[0.75rem]">{{ s.url }}</span></dd>
           </div>
         </dl>
@@ -187,8 +187,8 @@ const window_ = (e: { startDate: string | null; endDate: string | null }) => {
                   <th class="w-10"><span class="sr-only">Severity</span></th>
                   <th>Finding</th>
                   <th class="w-32">Status</th>
-                  <th class="w-32">Deadline</th>
-                  <th class="w-36">Fixers</th>
+                  <th class="w-32">Due date</th>
+                  <th class="w-36">Assignees</th>
                 </tr>
               </thead>
               <tbody>
@@ -211,7 +211,7 @@ const window_ = (e: { startDate: string | null; endDate: string | null }) => {
             </table>
           </div>
           <p v-else class="border-y border-line py-4 text-sm text-muted">
-            {{ show === "open" ? "Nothing open on this system." : "No findings released on this system yet." }}
+            {{ show === "open" ? "No open findings on this system." : "No findings released on this system yet." }}
             <button v-if="show === 'open' && s.findings.length" type="button" class="text-ink-2 underline-offset-2 hover:underline" @click="show = 'all'">Show all released findings</button>
           </p>
           <p v-if="underway.length" class="mt-2 flex items-center gap-1.5 text-xs text-muted">
@@ -239,7 +239,7 @@ const window_ = (e: { startDate: string | null; endDate: string | null }) => {
               </NuxtLink>
             </li>
           </ol>
-          <p v-else class="text-sm text-muted">Not tested yet. Engagements that include this system show up here.</p>
+          <p v-else class="text-sm text-muted">Not tested yet. Engagements that include this system are listed here.</p>
         </section>
       </div>
 
@@ -247,7 +247,7 @@ const window_ = (e: { startDate: string | null; endDate: string | null }) => {
         <section aria-labelledby="h-tested">
           <h2 id="h-tested" class="mb-2 text-sm font-semibold text-ink">Last tested</h2>
           <p v-if="s.tested.last" class="text-sm text-ink-2">{{ formatDate(s.tested.last.deliveredAt, { day: "numeric", month: "long", year: "numeric" }) }}, <NuxtLink :to="`/engagements/${s.tested.last.id}`" class="text-accent hover:underline">{{ s.tested.last.code }}</NuxtLink></p>
-          <p v-else class="text-sm text-muted">No test of it has been delivered yet.</p>
+          <p v-else class="text-sm text-muted">No tests delivered yet.</p>
           <p v-if="s.tested.again" class="mt-1.5 flex items-start gap-1.5 text-sm text-warning"><Icon name="calendar-clock" :size="14" class="mt-0.5 shrink-0" />{{ againText("It", s.tested.nextBy!, s.tested.again) }}</p>
           <p v-else-if="rhythm" class="mt-1 text-xs text-muted">{{ rhythm }}</p>
         </section>
@@ -255,7 +255,7 @@ const window_ = (e: { startDate: string | null; endDate: string | null }) => {
         <section aria-labelledby="h-owners">
           <div class="mb-2 flex items-baseline justify-between">
             <h2 id="h-owners" class="text-sm font-semibold text-ink">Owners</h2>
-            <button v-if="s.access.canManage || s.access.canAddTechnical" type="button" class="text-xs text-muted hover:text-ink" @click="changingOwners = true">{{ s.access.canManage ? "Change" : "Add somebody" }}</button>
+            <button v-if="s.access.canManage || s.access.canAddTechnical" type="button" class="text-xs text-muted hover:text-ink" @click="changingOwners = true">{{ s.access.canManage ? "Edit" : "Add" }}</button>
           </div>
           <ul v-if="s.owners.length" class="flex flex-col gap-3">
             <li v-for="o in s.owners" :key="partyKey(o)">
@@ -271,10 +271,10 @@ const window_ = (e: { startDate: string | null; endDate: string | null }) => {
               </PersonCard>
             </li>
           </ul>
-          <p v-else-if="atCustomer" class="text-sm text-muted">Nobody in particular.</p>
-          <p v-else-if="s.customer" class="text-sm text-muted">Nobody in particular. Whoever follows the fixes at {{ s.customer.name }} gets the findings.</p>
-          <p v-else class="text-sm text-warning">Nobody owns this system, so findings on it have nobody to fix them or accept risk.</p>
-          <p v-if="s.mine" class="mt-3 flex items-center gap-1.5 text-xs text-accent"><Icon name="user-round-check" :size="13" />You're on this system.</p>
+          <p v-else-if="atCustomer" class="text-sm text-muted">No owners.</p>
+          <p v-else-if="s.customer" class="text-sm text-muted">No owners. Everybody at {{ s.customer.name }} who handles remediation gets the findings.</p>
+          <p v-else class="text-sm text-warning">No owners, so nobody can fix findings or accept risks on this system.</p>
+          <p v-if="s.mine" class="mt-3 flex items-center gap-1.5 text-xs text-accent"><Icon name="user-round-check" :size="13" />You're an owner or technical contact.</p>
         </section>
 
         <section v-if="s.tags.length" aria-labelledby="h-tags">
@@ -294,8 +294,8 @@ const window_ = (e: { startDate: string | null; endDate: string | null }) => {
 
     <Dialog v-model:open="confirming" :title="hasHistory ? `Archive ${s.key}?` : `Delete ${s.key}?`" size="sm">
       <p class="text-sm text-ink-2">
-        <template v-if="hasHistory">It disappears from lists and can't be added to new engagements. Its findings and engagements keep pointing at it, and you can restore it later.</template>
-        <template v-else>Nothing has been tested on it yet, so it's removed for good.</template>
+        <template v-if="hasHistory">It is hidden from lists and can't be added to new engagements. Its findings and history are kept, and you can restore it later.</template>
+        <template v-else>It has never been tested, so it is deleted permanently.</template>
       </p>
       <template #footer>
         <Button variant="ghost" @click="confirming = false">Cancel</Button>

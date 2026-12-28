@@ -74,7 +74,7 @@ export async function similarFindings(user: SessionUser, engagement: { id: strin
 /** What an earlier finding gives a new one. Not its steps, addresses, rating or proof: those are of the other test. */
 export async function earlierText(user: SessionUser, engagementId: string, from: string) {
   const f = await prisma.finding.findFirst({ where: { AND: [earlierScope(user, engagementId), { id: from }] } });
-  if (!f) throw createError({ statusCode: 400, statusMessage: "That earlier finding doesn't exist, or you can't open it." });
+  if (!f) throw createError({ statusCode: 400, statusMessage: "That finding doesn't exist, or you don't have access to it." });
   await collabRooms.flush(`finding:${from}`);
   const { cwe, owasp, references, tags, ...text } = await prisma.finding.findUniqueOrThrow({ where: { id: from }, select: { cwe: true, owasp: true, references: true, tags: true, description: true, impact: true, recommendation: true } });
   const narrative = Object.fromEntries(NARRATIVE_KEYS.map((k) => [k, null])) as Record<NarrativeField, DocNode | null>;

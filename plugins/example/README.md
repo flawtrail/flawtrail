@@ -10,7 +10,7 @@ Uses every way a plugin can extend Flawtrail, once. It is meant to be read next 
 - **Import and export:** a small text list, and a list of titles.
 - **Before delivery:** a warning about long titles.
 - **Report components:** a stamp.
-- **Incoming calls:** adds a note to an engagement when the sender signs it with your secret.
+- **Incoming webhooks:** adds a note to an engagement when the sender signs it with your secret.
 - **AI agents:** two tools, one that reads and one that asks first.
 
 It contacts nothing, unless you fill in a test address and press “Send to the test address”, or say yes to a note that an agent wants to send there.

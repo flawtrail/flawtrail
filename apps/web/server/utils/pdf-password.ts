@@ -34,7 +34,7 @@ export async function pdfLock(engagementId: string): Promise<PdfLock | null> {
   } catch (e) {
     console.error("[pdf] a password can't be read", (e as Error).message);
   }
-  if (!password) throw createError({ statusCode: 409, statusMessage: "The password for these PDFs can't be read any more, so no PDF goes out. Make a new one in the settings of the engagement." });
+  if (!password) throw createError({ statusCode: 409, statusMessage: "The saved PDF password can't be read, so PDFs can't be downloaded. Generate a new password in the engagement's settings." });
   return { password, tag: createHash("sha256").update(kept).digest("base64url").slice(0, 16) };
 }
 
@@ -43,7 +43,7 @@ export async function lockFor(asset: { id: string; engagementId: string | null }
   if (asset.engagementId) return pdfLock(asset.engagementId);
   // From before files said whose they are, and not found when the database was updated.
   if ((await orgSettings()).pdfPasswords === "never") return null;
-  throw createError({ statusCode: 409, statusMessage: "This PDF is too old to say which engagement it is of, so it can't get its password. Download the report again." });
+  throw createError({ statusCode: 409, statusMessage: "This PDF is outdated and can't be password protected. Download the report again." });
 }
 
 let last: Promise<unknown> = Promise.resolve();
@@ -61,14 +61,14 @@ export function protectPdf(file: Uint8Array, password: string): Promise<Buffer> 
 async function encrypt(file: Uint8Array, password: string): Promise<Buffer> {
   const { PDF } = await import("@libpdf/core");
   const pdf = await PDF.load(file);
-  if (pdf.isEncrypted) throw new Error("This PDF has a password of its own.");
+  if (pdf.isEncrypted) throw new Error("This PDF already has a password.");
   pdf.upgradeVersion("2.0");
   // Without a second, "owner" password it makes up a random one that nobody gets.
   pdf.setProtection({ userPassword: password, algorithm: "AES-256" });
   // Its streams are packed already.
   const made = await pdf.save({ compressStreams: false });
   const out = Buffer.from(made.buffer, made.byteOffset, made.byteLength);
-  if (!out.includes("/Encrypt")) throw new Error("The PDF came out without its password.");
+  if (!out.includes("/Encrypt")) throw new Error("The PDF couldn't be password protected.");
   return out;
 }
 

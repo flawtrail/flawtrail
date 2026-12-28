@@ -8,7 +8,7 @@ export default defineEventHandler(async (event) => {
   const user = await requirePermission(event, "plugins.manage");
   const { choice, approved, untrusted } = await readValid(event, z.object({ choice: choiceSchema, approved: approvalSchema, untrusted: z.boolean().default(false) }));
   const file = await openChoice(choice);
-  if (file.trust === "untrusted" && !untrusted) throw createError({ statusCode: 409, statusMessage: "This plugin is from an untrusted repository. Confirm that you want it anyway." });
+  if (file.trust === "untrusted" && !untrusted) throw createError({ statusCode: 409, statusMessage: "This plugin is from an untrusted repository. Confirm that you want to install it." });
   const m = file.package.manifest;
   assertApproved(m, approved);
   const { plugin, before, missing } = await installPlugin(file, user.id);

@@ -29,7 +29,7 @@ export default defineEventHandler(async (event) => {
       newFiles: r.newFiles,
       missing: r.missing,
       error: r.error,
-      startedBy: r.startedById ? (people.get(r.startedById) ?? "Somebody who was removed") : null,
+      startedBy: r.startedById ? (people.get(r.startedById) ?? "Deleted user") : null,
       at: (r.finishedAt ?? r.createdAt).toISOString(),
     })),
     commands: { check: commandLine("backup:check"), restore: commandLine("backup:restore") },

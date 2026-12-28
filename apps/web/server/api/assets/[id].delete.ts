@@ -3,7 +3,7 @@
 export default defineEventHandler(async (event) => {
   const user = await requireUser(event);
   const asset = await prisma.asset.findFirst({ where: { id: param(event), kind: "evidence", createdById: user.id }, select: { id: true, size: true } });
-  if (!asset || !(await deleteUnusedEvidence(asset.id))) notFound("An upload of yours that nothing uses");
+  if (!asset || !(await deleteUnusedEvidence(asset.id))) notFound("That upload");
   await recordActivity(event, { actor: user, action: "deleted_upload", entityType: "asset", entityId: asset.id, metadata: { kind: "evidence", size: asset.size } });
   return { ok: true };
 });

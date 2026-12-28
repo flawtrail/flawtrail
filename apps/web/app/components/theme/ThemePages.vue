@@ -50,6 +50,6 @@ function onPaginated(r: PaginateResult) {
     <div v-if="state === 'busy'" class="absolute inset-x-0 top-0 flex justify-center gap-3" aria-hidden="true">
       <span v-for="n in brief ? 2 : 1" :key="n" class="aspect-[210/297] flex-1 bg-white/80 dark:bg-white/20" />
     </div>
-    <p v-else-if="state === 'failed'" class="absolute inset-0 grid place-items-center text-sm text-muted">The pages couldn't be drawn.</p>
+    <p v-else-if="state === 'failed'" class="absolute inset-0 grid place-items-center text-sm text-muted">The preview couldn't be loaded.</p>
   </div>
 </template>

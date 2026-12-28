@@ -9,8 +9,8 @@ const text = ref("");
 const busy = ref(false);
 const error = ref<string | null>(null);
 const WORDS = {
-  team: { label: "Your question", placeholder: "For example: can we use an account of our own?", button: "Send the question", done: "Your question is on its way" },
-  asker: { label: "Your answer", placeholder: "", button: "Send the answer", done: "Your answer is with the security team" },
+  team: { label: "Your question", placeholder: "e.g. Can we use our own test account?", button: "Send question", done: "Question sent" },
+  asker: { label: "Your answer", placeholder: "", button: "Send answer", done: "Answer sent to the security team" },
 };
 async function say() {
   if (!props.write || !text.value.trim() || busy.value) return;
@@ -35,7 +35,7 @@ async function say() {
       <li v-for="m in messages" :key="m.id" class="flex gap-2.5">
         <PersonAvatar :person="{ name: m.by || '?' }" :size="24" />
         <div class="min-w-0 flex-1">
-          <p class="text-xs text-muted"><span class="font-medium text-ink-2">{{ m.by || "Somebody who left" }}</span> {{ m.from === "team" ? "asked" : "answered" }} <time :datetime="m.at" :title="fullDate(m.at)">{{ timeAgo(m.at) }}</time></p>
+          <p class="text-xs text-muted"><span class="font-medium text-ink-2">{{ m.by || "Former user" }}</span> {{ m.from === "team" ? "asked" : "answered" }} <time :datetime="m.at" :title="fullDate(m.at)">{{ timeAgo(m.at) }}</time></p>
           <p class="mt-0.5 whitespace-pre-line text-sm text-ink [overflow-wrap:anywhere]">{{ m.text }}</p>
         </div>
       </li>

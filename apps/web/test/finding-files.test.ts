@@ -78,7 +78,7 @@ describe("choosing files", () => {
   });
 
   it("says why there is nothing to import", async () => {
-    await expect(findFindings([file("a.docx")])).rejects.toThrow("There is nothing in there that Flawtrail can read.");
+    await expect(findFindings([file("a.docx")])).rejects.toThrow("No files Flawtrail can read.");
     await expect(findFindings([file("a.md", " \n")])).rejects.toThrow("a.md is empty.");
     expect(chosenFiles([{ name: "a.md", webkitRelativePath: "n/a.md" }, { name: "b.md", webkitRelativePath: "n/.git/b.md" }] as unknown as FileList).map((f) => f.path)).toEqual(["n/a.md"]);
   });

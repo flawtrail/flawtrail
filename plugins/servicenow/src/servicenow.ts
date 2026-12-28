@@ -62,7 +62,7 @@ export function serviceNow(flawtrail: Flawtrail): Tracker {
       id,
       name: line(valueOf(raw.number).value, 60) || `${table} ${id.slice(0, 8)}`,
       url: linkTo(id),
-      status: line(at.shown || at.value, 100) || "Not known",
+      status: line(at.shown || at.value, 100) || "Unknown",
       stage: stageOf([at.value, at.shown], states),
       assignee: line(valueOf(raw.assigned_to).shown, 100),
     };
@@ -155,7 +155,7 @@ export function serviceNow(flawtrail: Flawtrail): Tracker {
       }
       Object.assign(body, { short_description: plain(line(ticket.title, TITLE)).slice(0, TITLE), description: fit(toText(ticket.content), Number(flawtrail.settings.longest) || 4000), [mark]: ticket.mark });
       const raw = await request<RawRecord>(table, { sysparm_fields: [...new Set([...NEEDED, ...Object.keys(body)])].join(","), ...VIEW }, { method: "POST", body });
-      if (!ID.test(valueOf(raw.sys_id).value)) throw new TrackerError("ServiceNow didn't say which record it made.", 200);
+      if (!ID.test(valueOf(raw.sys_id).value)) throw new TrackerError("ServiceNow didn't say which record it created.", 200);
       const left = Object.keys(body).filter((name) => body[name] && !valueOf(raw[name]).value);
       return { ticket: read(raw), left: left.length ? `ServiceNow left out ${left.join(", ")}: ${table} doesn't have that, or the account may not fill it in.` : "" };
     },
@@ -172,7 +172,7 @@ export function serviceNow(flawtrail: Flawtrail): Tracker {
       const [raw] = await request<RawRecord[]>(table, { sysparm_fields: [...NEEDED, notes].join(","), sysparm_limit: 1, ...VIEW });
       const missing = raw && [state, mark, notes].find((name) => !(name in raw));
       if (missing) throw noField(missing);
-      return `Flawtrail can read ${table} in ServiceNow.${raw ? "" : " It shows no records, so check that the account may see them."} Whether it may make a ticket shows with the first one.`;
+      return `Flawtrail can read ${table} in ServiceNow.${raw ? "" : " It shows no records, so check that the account may see them."} Whether it can create a ticket shows with the first one.`;
     },
 
     idIn(message) {

@@ -166,7 +166,7 @@ describe.skipIf(!hasDb)("locking away, on the web server", () => {
       expect(await ask("engagements/[id]/lock/index.post", { who: "lead" })).toMatchObject({ status: 409, said: expect.stringContaining("delivered") });
       await prisma.engagement.update({ where: { id: e.id }, data: { status: "closed" } });
       await locked();
-      expect(await ask("engagements/[id]/lock/index.post", { who: "lead" })).toMatchObject({ status: 403, said: expect.stringContaining("locked away") });
+      expect(await ask("engagements/[id]/lock/index.post", { who: "lead" })).toMatchObject({ status: 403, said: expect.stringContaining("is locked") });
     });
   });
 
@@ -207,7 +207,7 @@ describe.skipIf(!hasDb)("locking away, on the web server", () => {
       for (let i = 0; i < 12; i++) expect((await ask("engagements/[id]/lock/unlock.post", { who: "lead", body: { passphrase: "hunter2", reading: false } })).status).toBe(400);
       expect(await events("wrong_passphrase")).toHaveLength(0);
       // One was used up when it was typed back.
-      for (let i = 0; i < 9; i++) expect(await ask("engagements/[id]/lock/unlock.post", { who: "lead", body: { passphrase: newPassphrase(), reading: false } })).toMatchObject({ status: 400, said: expect.stringContaining("isn't the passphrase") });
+      for (let i = 0; i < 9; i++) expect(await ask("engagements/[id]/lock/unlock.post", { who: "lead", body: { passphrase: newPassphrase(), reading: false } })).toMatchObject({ status: 400, said: expect.stringContaining("Wrong passphrase") });
       expect((await ask("engagements/[id]/lock/unlock.post", { who: "lead", body: { passphrase: right, reading: false } })).status).toBe(429);
       const wrong = await events("wrong_passphrase");
       expect(wrong).toHaveLength(9);
@@ -341,7 +341,7 @@ describe.skipIf(!hasDb)("locking away, on the web server", () => {
       const agent = { ...(utils as typeof import("../server/utils/auth")).accountOf(await prisma.user.findUniqueOrThrow({ where: { id: bot.id }, select: (utils as typeof import("../server/utils/auth")).ACCOUNT })), rights: ["findings", "log"] };
       const { listEngagementsFor, engagementBrief, addEvidence } = utils as typeof import("../server/utils/agent");
       expect(await listEngagementsFor(agent as never, true)).toMatchObject([{ id: e.id, lockedAway: true, acceptsSubmissions: false }]);
-      await expect(engagementBrief(agent as never, e.id)).rejects.toMatchObject({ statusCode: 423, message: expect.stringContaining("locked away") });
+      await expect(engagementBrief(agent as never, e.id)).rejects.toMatchObject({ statusCode: 423, message: expect.stringContaining("is locked") });
       await expect(addEvidence(agent as never, e.first.id, { evidence: [], affected: [] } as never)).rejects.toMatchObject({ statusCode: 423 });
 
       const { agentLogActivity } = utils as typeof import("../server/utils/activity-log");
@@ -350,7 +350,7 @@ describe.skipIf(!hasDb)("locking away, on the web server", () => {
       const { answerCall } = await import("../server/utils/plugins/calls");
       const plugin = { id: w.plugin.id, accountId: w.agent.id, secrets: {}, package: { manifest: { name: "Tracker", permissions: ["read:findings", "read:engagements", "read:drafts", "write:comments", "write:findings", "write:notes", "read:reports"], settings: [], schedules: [], report: [], importers: [] } } };
       const call = async (method: string, ...args: unknown[]) => JSON.parse(await answerCall({ plugin, person: null, event: null, fetches: 0 } as never, method, JSON.stringify(args))) as { error?: { message: string; code: string } };
-      for (const [method, about] of [["engagements.get", e.id], ["findings.get", e.first.id]] as const) expect(await call(method, about), method).toEqual({ error: { code: "conflict", message: "This engagement is locked away." } });
+      for (const [method, about] of [["engagements.get", e.id], ["findings.get", e.first.id]] as const) expect(await call(method, about), method).toEqual({ error: { code: "conflict", message: "This engagement is locked." } });
     });
 
     it("the parts of the file can't be downloaded by anybody", async () => {

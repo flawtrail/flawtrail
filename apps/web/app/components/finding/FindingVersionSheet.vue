@@ -94,7 +94,7 @@ async function restore() {
   restoring.value = true;
   try {
     await api(`/api/findings/${props.finding.id}/versions/${selected.value}/restore`, { method: "POST" });
-    toast.success(`Version ${selected.value} restored. The previous text was saved as a version first.`);
+    toast.success(`Version ${selected.value} restored. The previous text is saved as a version.`);
     open.value = false;
     emit("restored");
   } finally {
@@ -129,8 +129,8 @@ async function restore() {
 
       <div class="flex min-h-0 min-w-0 flex-1 flex-col">
         <div v-if="selected != null" class="flex flex-wrap items-center gap-2 border-b border-line px-5 py-2.5">
-          <span class="text-sm text-muted">Version {{ selected }} compared with now</span>
-          <Segmented v-model="mode" size="xs" class="ml-auto" :options="[{ label: 'Changes', value: 'changes' }, { label: 'Everything', value: 'all' }]" />
+          <span class="text-sm text-muted">Version {{ selected }} compared with the current text</span>
+          <Segmented v-model="mode" size="xs" class="ml-auto" :options="[{ label: 'Changes', value: 'changes' }, { label: 'Full text', value: 'all' }]" />
           <Button v-if="canRestore" size="xs" variant="secondary" icon="history" :loading="restoring" @click="restore">Restore this version</Button>
         </div>
         <div class="sk-scroll min-h-0 flex-1 overflow-y-auto px-5 py-4">

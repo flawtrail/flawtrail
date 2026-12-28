@@ -58,7 +58,7 @@ async function look() {
 watch(reading, look);
 
 const byHand = computed(() => shown.value?.review?.byHand);
-const yes = computed(() => (byHand.value ? shown.value!.tool.button || "Copy and open their page" : shown.value?.tool.button || "Yes, do this"));
+const yes = computed(() => (byHand.value ? shown.value!.tool.button || "Copy and open their page" : shown.value?.tool.button || "Approve"));
 /** The ids of files that are shown themselves. */
 const isFiles = ({ value }: ToRead["fields"][number]) => Array.isArray(value) && value.length > 0 && value.every((id) => shown.value!.files.some((f) => f.id === id));
 /** For a form somebody fills in on another page, what is empty is nothing to copy. */
@@ -103,7 +103,7 @@ async function refuse() {
   error.value = "";
   try {
     await $fetch(`${path.value}/refuse`, { method: "POST", body: { note: note.value } });
-    toast.success("Nothing was sent", { description: `${shown.value!.askedBy!.name} can read why.` });
+    toast.success("Request declined", { description: `${shown.value!.askedBy!.name} can see your reason.` });
     decided();
   } catch (e) {
     failed(e);
@@ -119,41 +119,41 @@ function decided() {
 </script>
 
 <template>
-  <Dialog v-model:open="open" size="lg" :title="shown?.tool.title ?? 'Read and decide'">
+  <Dialog v-model:open="open" size="lg" :title="shown?.tool.title ?? 'Review request'">
     <LoadingText v-if="!shown && !error" class="py-6">Loading…</LoadingText>
     <div v-if="shown" class="flex flex-col gap-4">
       <div class="flex items-start gap-3">
         <PluginIcon :plugin="shown.plugin" :size="36" />
         <div class="min-w-0 text-sm">
           <p v-if="about" class="font-medium text-ink [overflow-wrap:anywhere]"><NuxtLink :to="about.to" class="hover:underline" @click="close(false)">{{ about.text }}</NuxtLink></p>
-          <p :class="['[overflow-wrap:anywhere]', shown.plugin.repository ? 'text-danger' : 'text-muted']"><template v-if="shown.askedBy">{{ shown.askedBy.name }} asks for this, {{ timeAgo(shown.askedBy.at) }}, with</template><template v-else>With</template> {{ pluginOrigin(shown.plugin) }}.</p>
+          <p :class="['[overflow-wrap:anywhere]', shown.plugin.repository ? 'text-danger' : 'text-muted']"><template v-if="shown.askedBy">Requested by {{ shown.askedBy.name }}, {{ timeAgo(shown.askedBy.at) }}. Uses</template><template v-else>Uses</template> {{ pluginOrigin(shown.plugin) }}.</p>
         </div>
       </div>
-      <Notice v-if="shown.blocked" tone="warning">Nobody can say yes to this right now. {{ shown.blocked }}</Notice>
-      <Notice v-if="shown.problem" tone="danger">Last time: {{ shown.problem }}</Notice>
+      <Notice v-if="shown.blocked" tone="warning">This can't be approved right now. {{ shown.blocked }}</Notice>
+      <Notice v-if="shown.problem" tone="danger">Last attempt failed: {{ shown.problem }}</Notice>
       <p v-for="(n, i) in shown.review?.notes ?? []" :key="i" :class="['flex gap-2 rounded-md px-3 py-2 text-sm', { neutral: 'bg-sunken text-ink-2', info: 'bg-info-soft text-info', success: 'bg-success-soft text-success', warning: 'bg-warning-soft text-warning', danger: 'bg-danger-soft text-danger' }[n.tone]]">
         <Icon :name="n.tone === 'success' ? 'circle-check' : n.tone === 'warning' ? 'triangle-alert' : n.tone === 'danger' ? 'circle-alert' : 'info'" :size="15" class="mt-0.5 shrink-0" />{{ n.text }}
       </p>
       <RequestFields v-model="values" :fields="fields" :wrong="wrong" :disabled="!!busy || refusing || over || !!shown.blocked" />
       <RequestFiles v-if="shown.files.length" :files="shown.files" />
-      <TextArea v-if="refusing && !over" v-model="note" :label="`Why not? ${shown.askedBy?.name} reads this.`" :rows="2" autofocus />
+      <TextArea v-if="refusing && !over" v-model="note" :label="`Reason (visible to ${shown.askedBy?.name})`" :rows="2" autofocus />
     </div>
     <ErrorText v-if="error" class="mt-3">{{ error }}</ErrorText>
     <template #footer>
       <Button v-if="over" variant="secondary" @click="open = false">Close</Button>
       <template v-else-if="refusing">
         <Button variant="ghost" :disabled="!!busy" @click="refusing = false">Back</Button>
-        <Button variant="danger" :loading="busy === 'no'" @click="refuse">Say no</Button>
+        <Button variant="danger" :loading="busy === 'no'" @click="refuse">Decline</Button>
       </template>
       <template v-else-if="opened">
-        <p class="mr-auto text-sm text-ink-2">Have you sent it there?</p>
+        <p class="mr-auto text-sm text-ink-2">Have you submitted it there?</p>
         <Button variant="ghost" :disabled="!!busy" @click="opened = false">Not yet</Button>
-        <Button variant="primary" :loading="busy === 'yes'" @click="send">It's sent</Button>
+        <Button variant="primary" :loading="busy === 'yes'" @click="send">Yes, submitted</Button>
       </template>
       <template v-else>
-        <Button v-if="shown?.id" variant="ghost" class="mr-auto text-danger" :disabled="!!busy" @click="refusing = true">Say no</Button>
-        <Button variant="ghost" @click="open = false">{{ shown ? "Not now" : "Close" }}</Button>
-        <Button v-if="shown ? shown.blocked : error" variant="secondary" @click="look">Look again</Button>
+        <Button v-if="shown?.id" variant="ghost" class="mr-auto text-danger" :disabled="!!busy" @click="refusing = true">Decline</Button>
+        <Button variant="ghost" @click="open = false">{{ shown ? "Cancel" : "Close" }}</Button>
+        <Button v-if="shown ? shown.blocked : error" variant="secondary" @click="look">Check again</Button>
         <Button v-else-if="shown" variant="primary" :icon="byHand ? 'copy' : undefined" :loading="busy === 'yes'" @click="byHand ? copyAndOpen() : send()">{{ yes }}</Button>
       </template>
     </template>

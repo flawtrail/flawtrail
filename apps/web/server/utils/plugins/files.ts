@@ -70,7 +70,7 @@ export async function detectImporter(text: string, { fileName = "", zipped = fal
   if (known.length > 1) throw new ImportError(`${new Intl.ListFormat("en-GB").format(known.slice(0, 4).map((k) => `“${nameOf(k)}”`))} ${known.length === 2 ? "both" : "all"} fit this file. Choose the right one under Scanner and import it again.`);
   if (!known.length) {
     const table = plugins.find((p) => p.package.manifest.importers.some((i) => i.formats && i.extensions.some((x) => fileName.toLowerCase().endsWith(x))));
-    if (table) throw new ImportError(`Flawtrail doesn't know the columns of this file. An administrator can describe them once: in Settings, Plugins, ${table.package.manifest.name}. If a scanner in the list made it, choose that one and import it again.`);
+    if (table) throw new ImportError(`Flawtrail doesn't recognise the columns in this file. If the file is from a scanner in the list, choose that scanner and import it again. Otherwise an administrator can add the format in Settings, Plugins, ${table.package.manifest.name}.`);
   }
   return known[0] ?? null;
 }
@@ -121,7 +121,7 @@ const TYPES: Record<string, string> = { md: "text/markdown; charset=utf-8", txt:
 const made = (file: Buffer, engagementId: string) =>
   asItLeaves(file, engagementId).catch((e) => {
     if ((e as { statusCode?: number }).statusCode) throw e;
-    throw new PluginError("It made a PDF that can't get the password of this engagement.", false);
+    throw new PluginError("It created a PDF that can't be protected with this engagement's password.", false);
   });
 
 /** What an exporter made: the one file, or a ZIP. Flawtrail adds the evidence itself, so files never go through the plugin. */
@@ -130,7 +130,7 @@ export async function buildExport(plugin: ActivePlugin, place: Place, r: { fileN
   if (new Set(paths).size !== paths.length) throw new PluginError("Two files in its export have the same name.", false);
   const ids = r.files.flatMap((f) => ("evidence" in f ? [f.evidence] : []));
   const permissions = plugin.package.manifest.permissions;
-  if (ids.length && !permissions.includes("read:evidence")) throw new PluginError("It doesn't have the permission to read evidence.", false);
+  if (ids.length && !permissions.includes("read:evidence")) throw new PluginError("It doesn't have permission to read evidence.", false);
   const all = place.engagement!.view === "full" && permissions.includes("read:drafts");
   const evidence = await prisma.evidence.findMany({
     where: {

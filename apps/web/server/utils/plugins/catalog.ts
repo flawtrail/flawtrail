@@ -91,7 +91,7 @@ export async function bundledPlugins(): Promise<Bundled[]> {
 
 /** Which list the operator wants, or null and why there is none. */
 export function catalogConfig(): { url: string; keys: string[]; home: string } | { url: null; why: string } {
-  if (demoOn()) return { url: null, why: "Turned off in a demo, which asks nobody anything." };
+  if (demoOn()) return { url: null, why: "Turned off in the demo." };
   const url = process.env.PLUGIN_CATALOG_URL?.trim();
   if (!url) return PUBLIC_CATALOG;
   if (url === "off") return { url: null, why: "Turned off on this server, with PLUGIN_CATALOG_URL." };
@@ -149,11 +149,11 @@ export async function refreshCatalog(): Promise<boolean> {
   try {
     const [text, signature] = await Promise.all([fetchText(config.url, MAX_CATALOG_BYTES), fetchText(`${config.url}.sig`, 10_000)]);
     const catalog = openCatalog(text, signature, config.keys, same ? row.sequence : 0);
-    await save({ text, signature, sequence: catalog.sequence, fetchedAt: new Date(), error: isExpired(catalog) ? "The list is out of date. Its keeper has to publish a new one." : "" });
+    await save({ text, signature, sequence: catalog.sequence, fetchedAt: new Date(), error: isExpired(catalog) ? "The list is out of date. Its publisher has to release a new one." : "" });
   } catch (e) {
     read = false;
     if (!(e instanceof CatalogError || e instanceof OutboundError)) console.error("[plugins] could not fetch the catalogue", e);
-    await save({ error: e instanceof CatalogError || e instanceof OutboundError ? e.message : "The list couldn't be fetched." });
+    await save({ error: e instanceof CatalogError || e instanceof OutboundError ? e.message : "The list couldn't be downloaded." });
   }
   await stopWithdrawn();
   return read;
@@ -195,18 +195,18 @@ async function stopWithdrawn(): Promise<void> {
  * could name a plugin "jira" and get the real one's.
  */
 const homeOf = (v: { source: string; repository: string } | null | undefined) => (v?.source === "repository" ? v.repository : "");
-const ELSEWHERE = "You have another plugin with the same id. Remove that one first.";
+const ELSEWHERE = "You already have another plugin with the same ID. Remove it first.";
 const installedHomes = async () => new Map((await prisma.plugin.findMany({ select: { id: true, version: { select: { source: true, repository: true } } } })).map((p) => [p.id, homeOf(p.version)]));
 
 /** Why nothing else can be called this, or "". The ones that have a keeper can't be replaced by somebody's own, also not by a file. */
 function taken(id: string, bundled: Bundled[], catalog: Catalog | null): string {
   const own = bundled.find((b) => b.package.manifest.id === id)?.package.manifest;
   const name = own?.name ?? catalog?.plugins.find((p) => p.id === id)?.name;
-  return name ? `Its id belongs to ${name}, which ${own ? "comes with Flawtrail" : "is on the list of plugins"}. Its author has to choose another.` : "";
+  return name ? `Its ID belongs to ${name}, which ${own ? "comes with Flawtrail" : "is on the list of plugins"}. Its author has to choose another ID.` : "";
 }
 
-const NO_FILES = "Your organisation doesn't install plugins from files.";
-const NO_REPOSITORIES = "Your organisation doesn't install plugins from untrusted repositories.";
+const NO_FILES = "Your organisation doesn't allow plugins from files.";
+const NO_REPOSITORIES = "Your organisation doesn't allow plugins from untrusted repositories.";
 
 type Listed = Pick<PluginManifest, "id" | "name" | "description" | "publisher" | "icon" | "category" | "license" | "homepage" | "source"> & { iconSvg?: string };
 const offer = (m: Listed, versions: OfferedVersion[], repository: Offer["repository"] = null): Offer => ({
@@ -230,12 +230,12 @@ export async function offers(org: OrgSettings): Promise<Offer[]> {
         : expired
           ? "The list of plugins is out of date."
           : RANK[v.trust] < RANK[trustLevel(org)]
-            ? `Your organisation doesn't install ${TRUST_LEVELS[v.trust].label.toLowerCase()} plugins.`
+            ? `Your organisation doesn't allow ${TRUST_LEVELS[v.trust].label.toLowerCase()} plugins.`
             : "";
       const needs = !refused && v.minFlawtrail && !worksIn(here, v.minFlawtrail) ? v.minFlawtrail : "";
       return {
         version: v.version, sha256: v.sha256, trust: v.trust, source: "catalog", published: v.published, notes: v.notes, needs,
-        refused: refused || (needs ? needsWords(needs) : v.api !== PLUGIN_API ? "It needs another version of Flawtrail." : ""),
+        refused: refused || (needs ? needsWords(needs) : v.api !== PLUGIN_API ? "It requires another version of Flawtrail." : ""),
       };
     });
     const own = out.get(p.id);
@@ -302,7 +302,7 @@ export type PluginChoice = { source: "bundled" | "catalog" | "folder"; id: strin
 export async function openChoice(choice: PluginChoice): Promise<PluginFile> {
   const org = await orgSettings();
   if (choice.source === "file") {
-    if (!org.pluginFiles) throw http(403, "Your organisation doesn't install plugins from files. An administrator can allow it under Settings → Plugins.");
+    if (!org.pluginFiles) throw http(403, "Your organisation doesn't allow plugins from files. An administrator can allow it under Settings → Plugins.");
     const { package: pkg, hash } = open(choice.file, flawtrailVersion());
     const reason = await withdrawnReason({ id: pkg.manifest.id, version: pkg.manifest.version, sha256: hash, source: "file" });
     if (reason) throw http(409, `This version was withdrawn: ${reason}`);
@@ -319,10 +319,10 @@ export async function openChoice(choice: PluginChoice): Promise<PluginFile> {
   const reason = await withdrawnReason({ ...offered, id: from.id });
   if (reason) throw http(409, `This version was withdrawn: ${reason}`);
   const text = await fetchOffered(from, offered);
-  if (hashOf(text) !== offered.sha256) throw http(502, offered.source === "catalog" ? "The file isn't the one that was reviewed, so it wasn't installed." : "The file changed since Flawtrail looked. Check for new versions and try again.");
+  if (hashOf(text) !== offered.sha256) throw http(502, offered.source === "catalog" ? "The file doesn't match the reviewed version, so it wasn't installed." : "The file has changed. Check for new versions and try again.");
   // What comes with this Flawtrail was made for it, whatever version it is called between two releases.
   const pkg = open(text, offered.source === "bundled" ? undefined : flawtrailVersion()).package;
-  if (pkg.manifest.id !== choice.id || pkg.manifest.version !== offered.version) throw http(502, "The file holds another plugin than the list says.");
+  if (pkg.manifest.id !== choice.id || pkg.manifest.version !== offered.version) throw http(502, "The file contains a different plugin than the list says, so it wasn't installed.");
   return { text, sha256: offered.sha256, package: pkg, source: offered.source, repository: from.repository?.url ?? "", trust: offered.trust };
 }
 
@@ -337,7 +337,7 @@ async function fetchOffered(from: Offer, v: OfferedVersion): Promise<string> {
     const { file } = (await currentCatalog())!.plugins.find((p) => p.id === from.id)!.versions.find((x) => x.sha256 === v.sha256)!;
     return await fetchListed(file, MAX_PACKAGE_BYTES);
   } catch (e) {
-    throw http(502, repositoryProblem(e) ?? "The plugin couldn't be fetched.");
+    throw http(502, repositoryProblem(e) ?? "The plugin couldn't be downloaded.");
   }
 }
 

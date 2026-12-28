@@ -202,7 +202,7 @@ export class CollabProvider {
     if (others.length) awarenessProtocol.removeAwarenessStates(this.awareness, others, this);
     if (this.closed) return;
     if (this.refused) {
-      this.error.value = "This text has become too large.";
+      this.error.value = "This text is too long.";
       this.status.value = "offline";
       return;
     }

@@ -313,7 +313,7 @@ describe.skipIf(!testDb)("an engagement", () => {
     it("waits for a PDF that is being made", async () => {
       await prepare();
       await p().job.create({ data: { type: "pdf", status: "running", payload: { engagementId: e.id } } });
-      await expect(lockAway(e.id)).rejects.toMatchObject({ message: expect.stringContaining("being made right now"), again: true });
+      await expect(lockAway(e.id)).rejects.toMatchObject({ message: expect.stringContaining("being generated right now"), again: true });
       expect(await p().finding.count()).toBe(3);
     });
 
@@ -348,7 +348,7 @@ describe.skipIf(!testDb)("an engagement", () => {
       const at = async (s: Step) => {
         if (s === "written") await damage((await p().asset.findFirstOrThrow({ where: { kind: "locked" } })).path);
       };
-      await expect(lockAway(e.id, { at })).rejects.toThrow("can't be read from the storage");
+      await expect(lockAway(e.id, { at })).rejects.toThrow("can't be read from storage");
       expect({ ...(await everything()), Engagement: [] }).toEqual({ ...before, Engagement: [] });
     });
 
@@ -374,7 +374,7 @@ describe.skipIf(!testDb)("an engagement", () => {
       const { parts } = await p().engagementLock.findUniqueOrThrow({ where: { engagementId: e.id } });
       const last = await p().asset.findUniqueOrThrow({ where: { id: parts.at(-1)! } });
       await damage(last.path);
-      await expect(open(passphrase, false)).rejects.toThrow("Your operator can look for it in a backup.");
+      await expect(open(passphrase, false)).rejects.toThrow("Ask your server administrator to look for it in a backup.");
       expect(await state()).toBe("unlocking");
       expect(await p().finding.count()).toBe(0);
       expect(await p().asset.count({ where: { kind: "locked" } })).toBe(parts.length);
@@ -598,7 +598,7 @@ describe.skipIf(!testDb)("an engagement", () => {
       await run("lock");
       await p().asset.deleteMany({ where: { kind: "locked" } });
       await askToUnlock(p(), { engagementId: e.id, userId: w.kari.id, passphrase, reading: false });
-      expect(await run("unlock")).toMatchObject({ value: { error: expect.stringContaining("isn't there") } });
+      expect(await run("unlock")).toMatchObject({ value: { error: expect.stringContaining("is missing") } });
       expect(await state()).toBe("locked");
       expect(JSON.stringify(await p().job.findMany({ where: { type: "unlock" } }))).not.toContain("enc:v1:");
       expect(await p().activityEvent.count({ where: { action: "unlock_failed" } })).toBe(1);
@@ -618,14 +618,14 @@ describe.skipIf(!testDb)("an engagement", () => {
       await p().job.deleteMany();
       await lookAfterLocks();
       expect(await state()).toBe("locked");
-      expect((await p().engagementLock.findUniqueOrThrow({ where: { engagementId: e.id } })).error).toContain("Give the passphrase again");
+      expect((await p().engagementLock.findUniqueOrThrow({ where: { engagementId: e.id } })).error).toContain("Enter the passphrase again");
     });
 
     it("forgets a passphrase that nobody typed back", async () => {
       const passphrase = await newLock(p(), { engagementId: e.id, userId: w.kari.id, reason: "" });
       await lookAfterLocks();
       expect(await p().engagementLock.count()).toBe(1);
-      await expect(confirmLock(p(), { engagementId: e.id, userId: w.ola.id, passphrase })).rejects.toThrow("counts no more");
+      await expect(confirmLock(p(), { engagementId: e.id, userId: w.ola.id, passphrase })).rejects.toThrow("is no longer valid");
       expect(await confirmLock(p(), { engagementId: e.id, userId: w.kari.id, passphrase: await newLock(p(), { engagementId: e.id, userId: w.kari.id, reason: "" }) })).toBe(true);
       await p().engagement.update({ where: { id: e.id }, data: { lock: "" } });
       await newLock(p(), { engagementId: e.id, userId: w.kari.id, reason: "" });

@@ -21,7 +21,7 @@ defineProps<{
 <template>
   <dl class="facts">
     <template v-if="askedKindText(ask.kind, ask.place)">
-      <dt>Kind of test</dt>
+      <dt>Type of test</dt>
       <dd>{{ askedKindText(ask.kind, ask.place) }}</dd>
     </template>
     <template v-if="ask.newSystems?.length">
@@ -29,19 +29,19 @@ defineProps<{
       <dd>{{ ask.newSystems.join(", ") }}</dd>
     </template>
     <template v-if="ask.worries">
-      <dt>New or worrying</dt>
+      <dt>Changes and concerns</dt>
       <dd class="whitespace-pre-line">{{ ask.worries }}</dd>
     </template>
     <template v-if="wishedFor(ask)">
-      <dt>When</dt>
+      <dt>Dates</dt>
       <dd>{{ wishedFor(ask) }}</dd>
     </template>
     <template v-if="ask.why">
-      <dt>Why then</dt>
+      <dt>Reason for the dates</dt>
       <dd>{{ ask.why }}</dd>
     </template>
     <template v-if="ask.notOn">
-      <dt>Can't be tested</dt>
+      <dt>Not possible on</dt>
       <dd>{{ ask.notOn }}</dd>
     </template>
     <template v-if="ask.contact">

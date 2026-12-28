@@ -40,7 +40,7 @@ flawtrail: logged in PT-26-016.`,
   ],
 };
 export const SCAN: Session = {
-  does: "Bring in a scan",
+  does: "Import a scan",
   steps: [
     {
       typed: "nuclei -l hosts.txt -jsonl | flawtrail import -",
@@ -60,7 +60,7 @@ What is new waits in triage.`,
 export const SESSIONS: Session[] = [
   RUN,
   {
-    does: "Hand in a finding",
+    does: "Submit a finding",
     steps: [
       {
         typed: "cat finding.md",

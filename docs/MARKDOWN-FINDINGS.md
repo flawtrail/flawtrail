@@ -22,7 +22,7 @@ draft of yours with the next number, and goes through QA like any other.
 It is all or nothing: when something goes wrong, no finding is made, and you
 can try again without choosing the files again.
 
-`flawtrail new finding.md` hands in the same file from [your terminal](COMMAND-LINE.md).
+`flawtrail new finding.md` submits the same file from [your terminal](COMMAND-LINE.md).
 
 The same files can become templates: **Library → Finding templates → Import**.
 What only a finding has, such as targets and evidence, is then left out.

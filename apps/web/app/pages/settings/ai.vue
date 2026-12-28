@@ -84,7 +84,7 @@ function toggleLabel(key: string, on: boolean) {
 </script>
 
 <template>
-  <AppPage title="AI assistant" description="Testers can ask the assistant to tighten wording, explain a finding for non-specialists, draft impact and recommendations, suggest a score and a CWE, and draft the executive summary. Every suggestion is shown first and can be undone. AI agents that test are set up under Agents and API keys.">
+  <AppPage title="AI assistant" description="Helps testers rewrite text, explain findings to non-specialists, draft the impact, recommendation and executive summary, and suggest CVSS and CWE. Every suggestion is shown first and can be undone. AI agents that test are set up under Agents and API keys.">
 
     <SettingsSection title="Status" description="Turn the assistant on for everyone whose role allows it.">
       <div class="flex items-center justify-between gap-4 rounded-sm border border-line px-4 py-3">
@@ -119,9 +119,9 @@ function toggleLabel(key: string, on: boolean) {
         </div>
       </SettingsSection>
 
-      <SettingsSection title="Privacy" description="What leaves your organisation. Text is sent only when someone asks the assistant for help, and the audit log records that it happened, never the text. Findings can describe live vulnerabilities: choose a provider your security policy allows.">
-        <Switch v-model="form.sendContext" label="Send the finding or report for context" help="Gives drafts the facts they need (title, severity, affected hosts, the other parts). When off, only what somebody asks about is sent: the selected text, the proof of a draft, or the finding they want facts for." />
-        <Field v-if="data?.labels.length" label="Never send engagements labelled" help="Their findings and reports never reach the provider.">
+      <SettingsSection title="Privacy" description="Text is sent to the provider only when someone uses the assistant. The audit log records that it was used, not the text. Findings can describe live vulnerabilities: choose a provider your security policy allows.">
+        <Switch v-model="form.sendContext" label="Send the finding or report for context" help="Makes suggestions more accurate. When off, only what the request needs is sent: the selected text, the evidence for a draft, or the finding to suggest facts for." />
+        <Field v-if="data?.labels.length" label="Never send engagements classified as" help="Their findings and reports never reach the provider.">
           <div class="flex flex-col gap-2">
             <Checkbox v-for="l in data.labels" :key="l.key" :model-value="form.blockedLabels.includes(l.key)" :label="l.name" @update:model-value="(v: boolean) => toggleLabel(l.key, v)" />
           </div>
@@ -131,7 +131,7 @@ function toggleLabel(key: string, on: boolean) {
 
       <SaveBar :dirty="dirty" :saving="saving">
         <Button variant="secondary" :disabled="!data?.configured || dirty" :loading="testing" @click="test">Test connection</Button>
-        <p v-if="dirty" class="text-xs text-muted">Save first: a test uses the saved settings.</p>
+        <p v-if="dirty" class="text-xs text-muted">Save first. The test uses the saved settings.</p>
       </SaveBar>
     </form>
   </AppPage>

@@ -37,10 +37,10 @@ export const findingDraftRequestSchema = z
   .object({
     summary: z.string().trim().max(8000).default(""),
     systemId: z.string().max(64).nullable().default(null),
-    proof: z.array(proofSchema).max(PROOF_MAX, `Use up to ${PROOF_MAX} pieces of proof.`).default([]),
+    proof: z.array(proofSchema).max(PROOF_MAX, `Use up to ${PROOF_MAX} pieces of evidence.`).default([]),
   })
   .refine((r) => r.proof.filter((p) => p.kind === "image").length <= PROOF_IMAGES_MAX, `Use up to ${PROOF_IMAGES_MAX} screenshots.`)
-  .refine((r) => r.summary || r.proof.some((p) => p.kind !== "file" || p.body), "Say what you found, or add some proof.");
+  .refine((r) => r.summary || r.proof.some((p) => p.kind !== "file" || p.body), "Describe what you found, or add evidence.");
 export type FindingDraftRequest = z.infer<typeof findingDraftRequestSchema>;
 
 export interface FindingDraft extends Record<NarrativeField, DocNode | null> {
@@ -214,7 +214,7 @@ const PART_LABEL: Partial<Record<(typeof PARTS)[number], string>> = { title: "th
 /** What the model is writing right now, for the progress line. */
 export function draftProgress(answer: string): string {
   const last = [...answer.matchAll(/<finding-([a-z]+)/g)].reverse().find((m) => m[1]! in PART_LABEL)?.[1];
-  return last ? `Writing ${PART_LABEL[last as (typeof PARTS)[number]]}` : "Reading the proof";
+  return last ? `Writing ${PART_LABEL[last as (typeof PARTS)[number]]}` : "Reading the evidence";
 }
 
 /** The parts an answer has, without their content; for the log. */

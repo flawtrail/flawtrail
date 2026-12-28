@@ -53,7 +53,7 @@ page:
   is a plugin for it with skills for testing, bug bounties, writing plugins and
   making report themes, also from your Word template ([guide](docs/AGENTS.md)).
 - **Your terminal and your own code:** with `flawtrail run --` in front of a command it is
-  in the activity log. The tool also hands in findings and scans, and there are libraries for
+  in the activity log. The tool also submits findings and imports scans, and there are libraries for
   Python and Go ([guide](docs/COMMAND-LINE.md)).
 - **The report** is composed from the findings that passed QA, plus the
   sections the team writes (executive summary, scope, methodology). Delivery
@@ -62,11 +62,11 @@ page:
   The PDF can have [a password](docs/FIRST-STEPS.md#a-password-on-the-pdf), and somebody
   without an account can get it [by link](docs/FIRST-STEPS.md#a-report-by-link).
 - **System owners** see the findings released for their systems. They assign
-  someone to fix each one, track deadlines set by severity, ask for a retest,
+  someone to fix each one, track deadlines set by severity, request a retest,
   accept a risk with a reason and an end date, and discuss findings with the
   testers. Internal comments, triage and evidence marked internal stay with
   the team.
-- **Asking for a test**: system owners and customers say what they need tested, and
+- **Test requests**: system owners and customers say what they need tested, and
   the security team asks back and plans it. When a system is due again, its owner is
   reminded, and the form is filled in from the last test ([guide](docs/ASKING.md)).
 - **Customers** each have systems, engagements and people of their own, with a wall
@@ -84,8 +84,8 @@ page:
   bounty plugin follows your own reports. Tickets in Jira, Azure DevOps, ServiceNow
   and GitHub keep step with the fix, and a finding can show the code and the pull
   request it is about, or its MITRE ATT&CK techniques.
-- **Around the work**: spelling and grammar checks while writing, passkeys, a
-  second step for passwords, encrypted uploads, email about what waits for you,
+- **Around the work**: spelling and grammar checks while writing, passkeys,
+  two-factor authentication, encrypted uploads, email about what waits for you,
   signed webhooks, search that knows synonyms, and a status page.
 
 The organisation name, logos, report themes, fix deadlines, roles and sign-in
@@ -293,19 +293,19 @@ that want it in code (see `.env.example`):
 | How Flawtrail itself looks: colour, greys, menu, corners, typeface, light or dark to start with, its name and logo, the sign-in page | Settings → Appearance |
 | Each person's own text size, spacing and contrast | Settings → Display, for everyone |
 | Customers, their people, and colleagues who work for some of them only | Settings → Customers and Settings → People ([guide](docs/CUSTOMERS.md)) |
-| Who can ask for a test, what they are asked, and how often systems are tested | Settings → Asking for tests; off unless you turn it on ([guide](docs/ASKING.md)) |
+| Who can request a test, what they are asked, and how often systems are tested | Settings → Test requests; off unless you turn it on ([guide](docs/ASKING.md)) |
 | Whether people can add holidays, conferences and training, so nobody books them for a test | Settings → Organisation and SLAs; off unless you turn it on. A plugin can bring it from an HR system ([guide](docs/PLUGIN-DEVELOPMENT.md#what-flawtrail-offers)) |
 | Passwords on the PDFs of reports | Settings → Organisation and SLAs, for everybody or for each engagement ([guide](docs/FIRST-STEPS.md#a-password-on-the-pdf)) |
 | Reports by link, and a letter about a test that a customer can show to others | Settings → Organisation and SLAs; off unless you turn them on ([guide](docs/FIRST-STEPS.md#a-letter-the-customer-can-show-to-others)) |
 | Report themes, fonts, logos, labels, severity colours | Settings → Report themes. **Browse** has themes others made ([guide](docs/THEMES.md)) |
-| A report layout of your own, as Vue-style templates and CSS | Settings → Report themes → a theme → Write as code ([guide](docs/THEME-CODE.md)) |
+| A report layout of your own, as Vue-style templates and CSS | Settings → Report themes → a theme → Edit as code ([guide](docs/THEME-CODE.md)) |
 | People, groups, consultancies, agents and API keys, roles | Settings → People, Groups, Consultancies, Agents and API keys, Roles |
 | Microsoft Entra ID, OpenID Connect, and [groups from them](docs/GROUPS.md) | Settings → Sign-in, or `NUXT_OAUTH_*`. Register `<origin>/api/auth/oauth/microsoft` (or `/oidc`) as the redirect URL; the page shows the exact value. |
 | AI provider and privacy | Settings → AI assistant, or `ANTHROPIC_API_KEY`, `OPENAI_*`, `AZURE_OPENAI_*` |
 | Where uploads are kept | In a folder, `UPLOADS_DIR`, unless you choose a bucket with the `S3_` settings ([guide](docs/OPERATIONS.md#where-uploads-are-kept)) |
-| Old engagements: lock them away with a passphrase, and delete evidence after a time | Settings → Old engagements; off unless you turn it on ([guide](docs/OLD-ENGAGEMENTS.md)) |
+| Data retention: lock old engagements with a passphrase, and delete evidence after a time | Settings → Data retention; off unless you turn it on ([guide](docs/OLD-ENGAGEMENTS.md)) |
 | Encrypted backups every night, to a folder or a bucket | `BACKUP_DIR` or the `BACKUP_S3_` settings ([guide](docs/OPERATIONS.md#back-up)); Settings → Backups shows how they went |
-| A second step after the password, for yourself or for everyone | Settings → Your account; Settings → Sign-in |
+| Two-factor authentication, for yourself or for everyone | Settings → Your account; Settings → Sign-in |
 | Finding templates, checklists, snippets, search synonyms, report components, custom fields | Library |
 | Whether the database, storage, worker, PDF browser and backups are fine, and how they did over 30 days | Settings → Status |
 | Traces and metrics for Grafana, Datadog and others, over OpenTelemetry | `OTEL_EXPORTER_OTLP_ENDPOINT` ([guide](docs/MONITORING.md)) |
@@ -348,7 +348,7 @@ one stands next to what is there now, with the reason, and you tick the ones
 to use. Internal evidence and screenshots aren't sent.
 
 People who manage themes or components can also describe what they want
-(**Describe** in the theme and component designers). The assistant writes the
+(**Design assistant** in the theme and component designers). The assistant writes the
 code, the same compiler that checks hand-written code checks it, and you see
 the result before you keep it. They can add a logo to use, or a screenshot or
 PDF of a document to follow. Only the theme or component and those files are
@@ -430,7 +430,7 @@ belongs in Flawtrail and what in a plugin, and
 
 ## Taking part
 
-[CONTRIBUTING.md](CONTRIBUTING.md) gets you started. Found a security hole? Please
+[CONTRIBUTING.md](CONTRIBUTING.md) gets you started. Found a security vulnerability? Please
 report it privately: [SECURITY.md](SECURITY.md).
 
 ## Licence

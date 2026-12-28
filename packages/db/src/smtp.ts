@@ -53,14 +53,14 @@ function inWords(e: SmtpFailure, security: string): string {
   if (UNTRUSTED.has(cause) || /self.signed certificate|unable to (verify|get)/.test(e.message)) return "The mail server's certificate isn't from an authority this server trusts.";
   if ((e.command === "STARTTLS" && e.responseCode) || (security === "starttls" && e.command === "EHLO")) return "The mail server doesn't offer STARTTLS on this port.";
   if (e.code === "EDNS") return "The mail server's name can't be found.";
-  if (e.code === "EAUTH") return e.responseCode ? `The mail server refused the user name or password${answered}.` : "The mail server doesn't let anybody sign in this way.";
-  if (e.command === "MAIL FROM") return `The mail server refuses the address emails come from${answered}.`;
-  if (e.command === "RCPT TO") return `The mail server refuses this person's address${answered}.`;
-  if (e.responseCode) return `The mail server refused it${answered}.`;
-  if (/^ERR_SSL|EPROTO/.test(cause) || e.code === "ETLS") return "The mail server doesn't speak TLS on this port. Check the port and the encryption.";
+  if (e.code === "EAUTH") return e.responseCode ? `The mail server refused the user name or password${answered}.` : "The mail server doesn't support this sign-in method.";
+  if (e.command === "MAIL FROM") return `The mail server refused the sender address${answered}.`;
+  if (e.command === "RCPT TO") return `The mail server refused the recipient's address${answered}.`;
+  if (e.responseCode) return `The mail server refused the email${answered}.`;
+  if (/^ERR_SSL|EPROTO/.test(cause) || e.code === "ETLS") return "The mail server doesn't support TLS on this port. Check the port and the encryption.";
   if (cause === "ECONNREFUSED") return "The mail server refuses connections on this port.";
   if (e.code === "ETIMEDOUT" || cause === "ETIMEDOUT") return "The mail server didn't answer in time. Check the port and the encryption.";
-  return "The connection to the mail server broke.";
+  return "The connection to the mail server was lost.";
 }
 
 export interface MailConnection {
@@ -106,7 +106,7 @@ export async function openMail(s: MailSettings, app: string): Promise<MailConnec
     try {
       password = decryptSecret(s.smtpPassword);
     } catch {
-      throw new MailError("The saved password can't be read any more, because SECRETS_KEY changed. Fill it in again.");
+      throw new MailError("The saved password can't be read any more, because SECRETS_KEY changed. Enter it again.");
     }
   }
   try {

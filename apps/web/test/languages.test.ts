@@ -91,7 +91,7 @@ describe("what the server refuses with", () => {
   afterEach(() => void startLanguage("en"));
 
   it("is a sentence in English, and a name for the page", () => {
-    expect(sayError(401, "signIn.wrong")).toMatchObject({ statusCode: 401, statusMessage: "That email and password don't match an account.", data: { say: { key: "errors.signIn.wrong" } } });
+    expect(sayError(401, "signIn.wrong")).toMatchObject({ statusCode: 401, statusMessage: "Wrong email or password.", data: { say: { key: "errors.signIn.wrong" } } });
   });
   it("is in the language of the page, and in English where that isn't known", () => {
     const { statusMessage, data } = sayError(401, "signIn.wrong");

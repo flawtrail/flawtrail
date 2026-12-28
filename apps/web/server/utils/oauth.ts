@@ -142,7 +142,7 @@ export function registerClient(metadata: unknown): Client {
   const name = readableName(client_name);
   const body = Buffer.from(JSON.stringify({ n: name, r: redirectUris })).toString("base64url");
   const id = `${body}.${sign(body).toString("base64url")}`;
-  if (id.length > MAX_ID) throw new OAuthError("invalid_client_metadata", "The name and the redirect_uris are too long together.");
+  if (id.length > MAX_ID) throw new OAuthError("invalid_client_metadata", "The name and the redirect_uris are too long.");
   return { id, name, redirectUris };
 }
 
@@ -195,7 +195,7 @@ export function readAuthorizeRequest(search: string, origin: string): ReadReques
 
   const client = twice ? null : readClient(q.client_id);
   if (!client) return { ok: false, back: null, problem: "The app that sent you here isn't registered with this Flawtrail. Remove the connection in the app and add it again." };
-  if (!mayReturnTo(client, q.redirect_uri)) return { ok: false, back: null, problem: "The app wants the answer sent to another address than the one it registered. Don't go on with it." };
+  if (!mayReturnTo(client, q.redirect_uri)) return { ok: false, back: null, problem: "The app asked to be sent back to an address it hasn't registered. Don't continue." };
 
   const answer = (params: Record<string, string>) => {
     const url = new URL(q.redirect_uri);
@@ -205,8 +205,8 @@ export function readAuthorizeRequest(search: string, origin: string): ReadReques
   };
   const problem = (code: string, text: string): ReadRequest => ({ ok: false, problem: text, back: { to: answer({ error: code, error_description: text }), address: q.redirect_uri } });
 
-  if (q.state.length > 2000) return { ok: false, back: null, problem: "The app sent more than it may. Update it and try again." };
-  if (q.response_type !== "code") return problem("unsupported_response_type", "The app asked for something other than a code. Update it and try again.");
+  if (q.state.length > 2000) return { ok: false, back: null, problem: "The app sent too much data. Update it and try again." };
+  if (q.response_type !== "code") return problem("unsupported_response_type", "The app asked for a kind of sign-in that Flawtrail doesn't support. Update it and try again.");
   if (q.code_challenge_method !== "S256" || !/^[\w-]{43}$/.test(q.code_challenge)) return problem("invalid_request", "The app didn't protect its request with PKCE (S256). Update it and try again.");
   // Without it, somebody else's server could send people here and be handed a token for this one.
   const resource = resourceAt(q.resource, origin);
@@ -221,7 +221,7 @@ export function readAuthorizeRequest(search: string, origin: string): ReadReques
 export function askedResource(address: string, origin: string): Resource | undefined {
   if (!address) return undefined;
   const resource = resourceAt(address, origin);
-  if (!resource) throw new OAuthError("invalid_target", `Tokens from here are only for ${bothAddresses(origin)}.`);
+  if (!resource) throw new OAuthError("invalid_target", `Tokens from this Flawtrail are only for ${bothAddresses(origin)}.`);
   return resource;
 }
 

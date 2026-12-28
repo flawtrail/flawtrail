@@ -169,13 +169,13 @@ can't be turned on. Save, send yourself a test, then turn it on.
   closed network.
 - **The password** is stored encrypted, never shown, and only used for the
   server, port and encryption it was given for. Changing one of them clears it.
-- **What an email says:** only what kind of thing waits, how many, and for which
+- **Email content:** only what kind of thing waits, how many, and for which
   system or engagement code. One about
   [old data that will be deleted](OLD-ENGAGEMENTS.md#delete-after-a-time) also says what
-  goes, and when. *Name the findings* adds number, title, severity and deadline.
+  goes, and when. *Include finding titles* adds number, title, severity and due date.
   Think twice: mail is forwarded and kept, and a title often says where the weakness is.
   The subject never names a finding.
-- **Who gets it:** active people with something to do, never about what they did
+- **Recipients:** active people with something to do, never about what they did
   themselves. Everyone chooses under **Settings → Notifications**. Just before
   sending, the worker checks that they may still open what it is about. An email
   that has left can't be taken back when somebody loses access later.
@@ -198,7 +198,7 @@ connected out. With several, add the
 address of the one who needs it. When password sign-in is turned off and single
 sign-on doesn't work, add `--turn-on-passwords`.
 
-An administrator with a second step still needs a code after the new password.
+An administrator with two-factor authentication still needs a code after the new password.
 When the phone and the recovery codes are both gone, remove it too:
 
 ```sh
@@ -210,10 +210,10 @@ The audit log shows all of this.
 ### Somebody lost their phone
 
 1. They sign in with a recovery code: **Use a recovery code instead**, below the
-   code. Then they turn the second step off and on again under **Your account**,
+   code. Then they turn two-factor authentication off and on again under **Your account**,
    with the new phone.
 2. Without recovery codes, an administrator opens them under **Settings → People**
-   and chooses **Remove second step**. That signs them out everywhere. Make sure it
+   and chooses **Remove two-factor authentication**. That signs them out everywhere. Make sure it
    really is them asking: afterwards their password is enough. If the phone was
    stolen, set a new password there as well.
 3. For the only administrator, use the command above.
@@ -301,7 +301,7 @@ readings on the status page.
 A picture that was blacked out in Flawtrail, or evidence that was deleted, is still in
 the backups from before. In a folder it is gone when the last of those is. In a
 bucket it stays, see below. The same goes for an engagement that is
-[locked away](#what-is-locked-away-or-deleted).
+[locked](#what-is-locked-or-deleted).
 
 ### By hand
 
@@ -348,9 +348,9 @@ no right to delete:
 Rules count days, also when no new backups come in. After a month without one, the
 last one is gone. So look at that email.
 
-### What is locked away or deleted
+### What is locked or deleted
 
-[Locking an engagement away](OLD-ENGAGEMENTS.md) and deleting after a time reach what is in
+[Locking an engagement](OLD-ENGAGEMENTS.md) and deleting after a time reach what is in
 Flawtrail now. What was copied before still has all of it:
 
 - **Backups in a folder:** until the last one from before is removed, after about four weeks unless you
@@ -532,9 +532,9 @@ Settings → Plugins → Sources, and `PLUGIN_CATALOG_URL=off` in `.env` turns i
 
 Under Settings → Status you choose which versions you hear about, or turn it off:
 
-- **Finished ones**, for daily work. This is what a new installation has.
-- **Betas too**: nearly finished, to try before everybody gets them.
-- **Alphas too**: early, and not for real findings.
+- **Stable**, for daily work. This is what a new installation has.
+- **Stable and beta**: nearly finished, to try before everybody gets them.
+- **Stable, beta and alpha**: early, and not for real findings.
 
 Nothing is installed by itself, and new versions of plugins and
 [report themes](THEMES.md#new-versions) wait until you take them. The way back from a trial

@@ -52,13 +52,13 @@ const emit = defineEmits<{ accept: []; dismiss: []; merge: [into?: string] }>();
       <div v-if="detail.duplicateOf" class="flex flex-wrap items-center gap-3 rounded-md border border-attention/40 bg-attention-soft px-3 py-2.5 text-sm">
         <Icon name="copy" :size="15" class="text-warning" />
         <p class="min-w-0 flex-1 text-ink-2">
-          Looks like a repeat of
+          Possible duplicate of
           <NuxtLink :to="`/engagements/${engagementId}/findings/${detail.duplicateOf.id}`" class="font-medium text-ink hover:underline"><RefTag :value="detail.duplicateOf.ref" class="mr-1" />{{ detail.duplicateOf.title }}</NuxtLink>
         </p>
         <Button v-if="detail.access.canEdit" size="xs" variant="secondary" icon="git-merge" :disabled="busy" @click="emit('merge', detail.duplicateOf.id)">Merge into {{ detail.duplicateOf.ref ?? "it" }}</Button>
       </div>
 
-      <FindingContents :key="detail.id" :detail="detail" :empty="`The ${detail.source === 'agent' ? 'agent' : 'scanner'} sent no write-up.`" />
+      <FindingContents :key="detail.id" :detail="detail" :empty="`The ${detail.source === 'agent' ? 'agent' : 'scanner'} sent no description.`" />
     </div>
   </article>
 </template>

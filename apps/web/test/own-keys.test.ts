@@ -221,7 +221,7 @@ describe.skipIf(!hasDb)("an API key of a person", () => {
 
     it("doesn't work over MCP, where an AI writes", async () => {
       const { secret } = await make("aisha");
-      await expect(requireApiKey(event(secret), secret, "mcp")).rejects.toMatchObject(refused(403, "only with the REST API"));
+      await expect(requireApiKey(event(secret), secret, "mcp")).rejects.toMatchObject(refused(403, "only works with the REST API"));
       await expect(requireApiKey(event(secret), secret, "v1")).resolves.toMatchObject({ id: "aisha" });
     });
   });
@@ -232,7 +232,7 @@ describe.skipIf(!hasDb)("an API key of a person", () => {
     expect(await prisma.finding.findUnique({ where: { id: findingId } })).toMatchObject({ createdById: "jonas", state: "draft" });
     await expect(agentLogActivity(await key.call(), shop, agentLogSchema.parse({ entries: [{ startedAt: "2026-12-04T13:05:10Z", tool: "nmap" }] }))).rejects.toMatchObject({ statusCode: 403 });
     const reads = await make("jonas", { rights: [] });
-    await expect(submitFinding(await reads.call(), shop, agentFindingSchema.parse({ title: "X" }))).rejects.toMatchObject(refused(403, "can only read"));
+    await expect(submitFinding(await reads.call(), shop, agentFindingSchema.parse({ title: "X" }))).rejects.toMatchObject(refused(403, "is read-only"));
     await expect(reads.call("findings")).rejects.toMatchObject({ statusCode: 403 });
     // The engagement still has the team it had.
     expect(await prisma.engagementMember.count({ where: { engagementId: shop } })).toBe(2);

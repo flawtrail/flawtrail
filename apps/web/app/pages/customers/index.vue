@@ -33,7 +33,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <AppPage title="Customers" description="Who you test for. Each one's people see only what you delivered to them.">
+  <AppPage title="Customers" description="The organisations you test for. Each customer only sees what you deliver to them.">
     <template #actions>
       <Button v-if="data.canManage" variant="primary" icon="plus" @click="creating = true">New customer</Button>
     </template>
@@ -55,9 +55,9 @@ onMounted(() => {
             <SeverityBar v-if="totalOpen(c)" :counts="c.open" />
             <span class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
               <span v-if="c.overdue" class="font-semibold text-danger">{{ c.overdue }} overdue</span>
-              <span>{{ c.running ? `${plural(c.running, "test")} under way` : c.engagements ? "No test under way" : "Not tested yet" }}</span>
+              <span>{{ c.running ? `${plural(c.running, "test")} in progress` : c.engagements ? "No tests in progress" : "Not tested yet" }}</span>
               <span>{{ plural(c.systems, "system") }}</span>
-              <span>{{ c.people ? plural(c.people, "person", "people") : "Nobody can sign in" }}</span>
+              <span>{{ c.people ? plural(c.people, "person", "people") : "No accounts" }}</span>
             </span>
           </NuxtLink>
         </li>
@@ -68,7 +68,7 @@ onMounted(() => {
             <th class="w-full">Customer</th>
             <th class="w-52">Open findings</th>
             <th class="w-20 text-right">Overdue</th>
-            <th class="w-24 text-right">Under way</th>
+            <th class="w-24 text-right">In progress</th>
             <th class="w-20 text-right">Systems</th>
             <th class="w-20 text-right">People</th>
             <th class="w-32">Last delivered</th>
@@ -83,7 +83,7 @@ onMounted(() => {
                 <Tag v-if="c.archived" class="shrink-0">Archived</Tag>
               </NuxtLink>
             </td>
-            <td><SeverityBar v-if="totalOpen(c)" :counts="c.open" /><span v-else class="text-xs text-faint">Nothing open</span></td>
+            <td><SeverityBar v-if="totalOpen(c)" :counts="c.open" /><span v-else class="text-xs text-faint">None</span></td>
             <td :class="['text-right tabular-nums', c.overdue ? 'font-semibold text-danger' : 'text-faint']">{{ c.overdue }}</td>
             <td :class="['text-right tabular-nums', c.running ? 'text-ink-2' : 'text-faint']">{{ c.running }}</td>
             <td class="text-right tabular-nums text-ink-2">{{ c.systems }}</td>
@@ -96,8 +96,8 @@ onMounted(() => {
     <EmptyState
       v-else-if="!pending"
       icon="building-2"
-      :title="search ? `No customer matches “${search}”` : archived ? 'No archived customers' : data.canManage ? 'No customers yet' : 'You work for no customer yet'"
-      :description="search ? 'Try part of the name, or the key.' : archived ? 'Customers you stop working for show up here.' : data.canManage ? 'Do you test for others? Add each of them. Their systems, engagements, findings and people are kept apart, and nobody at one learns about another.' : 'Ask a security lead to let you in to the customers you test for.'"
+      :title="search ? `No customer matches “${search}”` : archived ? 'No archived customers' : data.canManage ? 'No customers yet' : 'No customers assigned to you'"
+      :description="search ? 'Search for a part of the name or the key.' : archived ? 'Archived customers are listed here.' : data.canManage ? 'Add the organisations you test for. Their systems, engagements, findings and people are kept separate, and customers never see each other.' : 'Ask a security lead to give you access to the customers you test for.'"
     >
       <Button v-if="data.canManage && !search && !archived" variant="primary" icon="plus" @click="creating = true">New customer</Button>
     </EmptyState>

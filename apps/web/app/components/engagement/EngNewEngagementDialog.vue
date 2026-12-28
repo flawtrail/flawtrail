@@ -95,7 +95,7 @@ async function create() {
       },
     });
     open.value = false;
-    toast.success(`Created ${r.code}`, { description: "Add the scope and the team next." });
+    toast.success(`Created ${r.code}`, { description: "Next, add the scope and team." });
     await navigateTo(`/engagements/${r.id}`);
   } catch (e) {
     error.value = errorMessage(e);
@@ -106,25 +106,25 @@ async function create() {
 </script>
 
 <template>
-  <Dialog v-model:open="open" title="New engagement" description="It starts as planned. You can change all of this later." size="lg">
+  <Dialog v-model:open="open" title="New engagement" description="You can change everything later." size="lg">
     <form class="flex flex-col gap-4" @submit.prevent="create">
       <TextField v-model="draft.title" label="Title" placeholder="e.g. Customer portal, spring release" autofocus required />
-      <Select v-if="anyCustomer" v-model="draft.customer" label="For" :options="customerChoices" placeholder="Choose a customer" />
+      <Select v-if="anyCustomer" v-model="draft.customer" label="Customer" :options="customerChoices" placeholder="Choose a customer" />
       <div class="grid gap-3 sm:grid-cols-2">
         <Select v-model="draft.type" label="Type of test" :options="typeOptions" />
         <Select v-model="draft.leadId" label="Lead" :options="leadOptions" placeholder="Choose the lead" />
       </div>
-      <DatePicker v-model="draft.startDate" v-model:end="draft.endDate" range label="Testing window" :error="datesWrong ? 'Ends before it starts.' : null" />
+      <DatePicker v-model="draft.startDate" v-model:end="draft.endDate" range label="Testing window" :error="datesWrong ? 'The end date is before the start date.' : null" />
       <EngSystemPicker v-model="draft.systemIds" :systems="systems" label="Systems under test" :help="forCustomer ? 'Only systems of this customer.' : 'Their owners get the findings once the report is delivered.'" />
       <div class="grid gap-3 sm:grid-cols-2">
-        <Select v-model="draft.vendorId" label="Who tests" :options="vendorOptions" />
+        <Select v-model="draft.vendorId" label="Testing done by" :options="vendorOptions" />
         <Select v-model="draft.themeId" label="Report theme" :options="themeOptions" />
       </div>
       <fieldset v-if="checklists.length" class="flex flex-col gap-2">
         <legend class="sk-label mb-1.5">Checklists</legend>
         <Checkbox v-for="c in checklists" :key="c.id" :model-value="draft.checklistTemplateIds.includes(c.id)" :label="c.name" :help="`${plural(c.items, 'check')}. ${c.description}`" @update:model-value="(v: boolean) => toggleChecklist(c.id, v)" />
       </fieldset>
-      <TextArea v-model="draft.summary" label="Summary" placeholder="What's being tested and why. Shown to the team and in the report." :rows="3" autosize />
+      <TextArea v-model="draft.summary" label="Summary" placeholder="What is being tested and why. Shown to the team and in the report." :rows="3" autosize />
       <p v-if="error" class="text-sm text-danger" role="alert">{{ error }}</p>
       <button type="submit" class="hidden" />
     </form>

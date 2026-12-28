@@ -103,14 +103,14 @@ test("a pasted request loses its cookies and spare headers, and gets them back",
   await page.keyboard.press("ControlOrMeta+a");
   await paste(page, REQUEST.join("\n"));
   await expect(request).toHaveValue(STRIPPED);
-  await expect(region.getByText("Left out Cookie, User-Agent and Accept-Encoding.")).toBeVisible();
+  await expect(region.getByText("Removed Cookie, User-Agent and Accept-Encoding.")).toBeVisible();
   await region.getByRole("textbox", { name: "Caption" }).click();
   await expect.poll(async () => (await evidence())[0]!.request).toBe(STRIPPED);
   expect(sent.join()).not.toContain("abc123");
 
-  await region.getByRole("button", { name: "Put back" }).click();
+  await region.getByRole("button", { name: "Undo" }).click();
   await expect.poll(async () => (await evidence())[0]!.request).toBe(REQUEST.join("\n"));
-  await region.getByRole("button", { name: "Strip cookies and extra headers" }).click();
+  await region.getByRole("button", { name: "Remove cookies and extra headers" }).click();
   await expect.poll(async () => (await evidence())[0]!.request).toBe(STRIPPED);
 
   // A line pasted into it is there for a reason.
@@ -127,13 +127,13 @@ test("new evidence keeps everything when that is asked for", async ({ page }) =>
   const region = page.getByRole("region", { name: "Evidence" });
   await region.getByRole("button", { name: "Add" }).first().click();
   await page.getByRole("menuitem", { name: /HTTP/ }).click();
-  const leave = region.getByRole("checkbox", { name: /Leave out cookies/ });
+  const leave = region.getByRole("checkbox", { name: /Remove cookies/ });
   await expect(leave).toBeChecked();
   await leave.press("Space");
   await region.getByRole("textbox", { name: "Request" }).click();
   await paste(page, REQUEST.join("\n"));
   await expect(region.getByRole("textbox", { name: "Request" })).toHaveValue(REQUEST.join("\n"));
-  await region.getByRole("button", { name: "Strip cookies and extra headers" }).click();
+  await region.getByRole("button", { name: "Remove cookies and extra headers" }).click();
   await expect(region.getByRole("textbox", { name: "Request" })).toHaveValue(STRIPPED);
   await region.getByRole("button", { name: /^Add/ }).last().click();
   await expect.poll(async () => (await evidence())[0]?.request).toBe(STRIPPED);

@@ -76,7 +76,7 @@ const counts = computed(() => {
   return c;
 });
 const severityOptions = computed(() => [
-  { label: "Any severity", value: "" },
+  { label: "All severities", value: "" },
   ...SEVERITIES.map((s) => ({ label: `${SEVERITY_META[s].label}${counts.value[s] ? ` (${counts.value[s]})` : ""}`, value: s })),
 ]);
 
@@ -115,7 +115,7 @@ function open(t: TemplateRow) {
 
 <template>
   <PageBody width="xl">
-    <PageHeader title="Finding templates" description="Findings your team writes again and again. A tester starts from a template and gets their own copy, so changing a template never changes findings already written.">
+    <PageHeader title="Finding templates" description="Prewritten findings that testers can start from. Each finding gets its own copy, so changes to a template don't affect existing findings.">
       <template v-if="canEdit">
         <Button variant="secondary" icon="file-input" @click="importing = true">Import</Button>
         <Button variant="primary" icon="plus" @click="startNew">New template</Button>
@@ -186,15 +186,15 @@ function open(t: TemplateRow) {
     <EmptyState
       v-else-if="!pending"
       icon="file-text"
-      :title="query || severity ? 'No templates match' : archived ? 'Nothing archived' : 'No templates yet'"
+      :title="query || severity ? 'No templates match' : archived ? 'No archived templates' : 'No templates yet'"
       :description="
         query || severity
-          ? 'Try another word, or clear the filters.'
+          ? 'Try another search, or clear the filters.'
           : archived
-            ? 'Archived templates show up here. Testers no longer see them.'
+            ? 'Archived templates are listed here. They are hidden from testers.'
             : canEdit
-              ? 'Write up a finding you report often, such as missing security headers, once. Testers can then start from it.'
-              : 'People who keep the library add templates here.'
+              ? 'Create a template for a finding you report often, such as missing security headers. Testers can then start from it.'
+              : 'Templates are added by people who manage the library.'
       "
     >
       <Button v-if="query || severity" variant="secondary" @click="(query = ''), (severity = '')">Clear filters</Button>
@@ -208,7 +208,7 @@ function open(t: TemplateRow) {
 
     <Dialog v-model:open="creating" title="New finding template" size="md">
       <form class="flex flex-col gap-4" @submit.prevent="create">
-        <TextField v-model="form.title" label="Title" placeholder="e.g. Missing HTTP security headers" autofocus required help="Write it the way it should read in a report." />
+        <TextField v-model="form.title" label="Title" placeholder="e.g. Missing HTTP security headers" autofocus required help="The title as it should appear in reports." />
         <div class="grid gap-3 sm:grid-cols-2">
           <div class="flex flex-col gap-1.5">
             <TextField v-model="form.category" label="Category" placeholder="e.g. Configuration" required />

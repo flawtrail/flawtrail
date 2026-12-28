@@ -62,7 +62,7 @@ jobs:
       - run: pnpm test --concurrency=2 -- --testTimeout=30000
       - name: The website builds, and every link in it leads somewhere
         run: pnpm --filter @flawtrail/website build
-      - name: Known security holes in dependencies
+      - name: Known vulnerabilities in dependencies
         run: pnpm audit
 
   # In the finished app, as people install it: that is twice as fast as the development
@@ -185,7 +185,7 @@ jobs:
           curl -fsS http://localhost:3000/api/health
           docker compose run --rm tools admin:password > /dev/null
       # In what we make, and in what others made for it.
-      - name: Known security holes in the images
+      - name: Known vulnerabilities in the images
         run: |
           docker builder prune -af > /dev/null # or the disk is full
           node scripts/scan-images.mjs local 0.0.0

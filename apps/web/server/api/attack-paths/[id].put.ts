@@ -9,7 +9,7 @@ export default defineEventHandler(async (event) => {
   const rows = await stepRows(path.engagementId, steps);
   await prisma.$transaction(async (tx) => {
     const { count } = await tx.attackPath.updateMany({ where: { id, updatedAt: new Date(known) }, data: change });
-    if (!count) throw createError({ statusCode: 409, statusMessage: "Somebody else changed this path meanwhile. Copy what you need, then reload the page." });
+    if (!count) throw createError({ statusCode: 409, statusMessage: "Somebody else has changed this path. Copy your changes, then reload the page." });
     await tx.attackStep.deleteMany({ where: { pathId: id } });
     await tx.attackStep.createMany({ data: rows.map((s) => ({ ...s, pathId: id })) });
   });

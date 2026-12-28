@@ -66,7 +66,7 @@ onBeforeUnmount(() => TEXTS.forEach((t) => void save(t)));
 
 async function setInternal(internal: boolean) {
   await patch({ internal });
-  toast.success(internal ? "Now internal: kept out of the report." : "Now part of the report.");
+  toast.success(internal ? "Marked as internal. It isn't in the report." : "Included in the report.");
 }
 async function remove() {
   await api(`/api/evidence/${props.item.id}`, { method: "DELETE" });
@@ -124,7 +124,7 @@ const blocks = computed<{ key: Text; label: string; placeholder: string }[]>(() 
         @keydown.esc.stop="undo('caption')"
       />
       <span v-else :class="['min-w-0 flex-1 py-1 text-sm leading-5 [overflow-wrap:anywhere]', item.caption ? 'font-medium text-ink-2' : 'text-faint']">{{ item.caption || meta.label }}</span>
-      <span v-if="item.internal" class="mt-1 inline-flex shrink-0 items-center gap-1 rounded bg-hover px-1.5 text-2xs font-medium leading-5 text-muted" title="Team only. Never in the report or shown to the system owner.">
+      <span v-if="item.internal" class="mt-1 inline-flex shrink-0 items-center gap-1 rounded bg-hover px-1.5 text-2xs font-medium leading-5 text-muted" title="Only visible to the testing team. Not in the report.">
         <Icon name="lock" :size="11" />Internal
       </span>
       <span v-if="item.from" class="mt-1 inline-flex max-w-40 shrink-0 items-center gap-1 text-2xs leading-5 text-muted" :title="`Added by the agent ${item.from}`">

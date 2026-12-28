@@ -7,7 +7,7 @@ export default defineEventHandler(async (event) => {
   const target = await prisma.user.findUnique({ where: { id }, select: { name: true } });
   if (!target) notFound("That person");
   await assertPersonWithinReach(actor, id);
-  if (id === actor.id && (await orgSettings()).passkeyLogin && !(await canSignInWithoutPasskey(id))) throw createError({ statusCode: 409, statusMessage: "A passkey is your only way to sign in. Set a password or link another sign-in first." });
+  if (id === actor.id && (await orgSettings()).passkeyLogin && !(await canSignInWithoutPasskey(id))) throw createError({ statusCode: 409, statusMessage: "A passkey is your only way to sign in. Set a password or link another sign-in method first." });
   const { count } = await prisma.passkey.deleteMany({ where: { userId: id } });
   if (!count) throw createError({ statusCode: 409, statusMessage: "They have no passkeys." });
   const sessionsEnded = await revokeUserSessions(id, id === actor.id ? currentSessionId(event) : null);

@@ -24,7 +24,7 @@ const [{ data, refresh, error }, { data: threadData, refresh: refreshThreads }] 
   useFetch<{ items: FindingThread[]; canComment: boolean; canSeeInternal: boolean }>(() => `/api/findings/${fid.value}/threads`, { key: `finding-threads-${fid.value}` }),
   loadWorkspace(),
 ]);
-if (error.value) throw createError({ statusCode: error.value.statusCode ?? 404, statusMessage: error.value.statusMessage ?? "That finding doesn't exist." });
+if (error.value) throw createError({ statusCode: error.value.statusCode ?? 404, statusMessage: error.value.statusMessage ?? "This finding doesn't exist or was deleted." });
 const f = computed(() => data.value!);
 if (f.value.access.view !== "full") await navigateTo(`/findings/${f.value.id}`, { replace: true });
 else if (f.value.engagement.id !== engagement.value.id) await navigateTo(`/engagements/${f.value.engagement.id}/findings/${f.value.id}`, { replace: true });
@@ -216,7 +216,7 @@ function transition(t: { to: string; label: string }) {
   }
   void move(t.to);
 }
-const DONE: Record<string, string> = { in_review: "Sent to QA.", ready: "Approved. It goes into the report.", changes_requested: "Sent back to the writer with your note.", dismissed: "Dismissed.", draft: "Back in draft." };
+const DONE: Record<string, string> = { in_review: "Sent to QA.", ready: "Approved. It goes into the report.", changes_requested: "Changes requested. The tester sees your note.", dismissed: "Dismissed.", draft: "Moved back to draft." };
 // What is unfinished shows before QA, and what plugins have to say. It's advice: the person decides.
 const { checks, run: runChecks } = usePluginChecks("qa", () => engagement.value.id);
 const advice = ref<{ to: string; note?: string } | null>(null);
@@ -341,9 +341,9 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onModEnter, true));
 
 const banner = computed(() => {
   const x = f.value;
-  if (x.state === "triage") return { icon: x.source === "agent" ? "bot" : "inbox", text: `${x.source === "agent" ? `Proposed by ${x.createdBy?.name ?? "an agent"}` : x.source === "import" ? `Imported from ${x.sourceDetail || "a scan"}` : "Waiting in triage"}. Accept it to give it a number and start writing, or dismiss it.` };
-  if (x.state === "dismissed") return { icon: "circle-slash", text: x.duplicateOf ? "Dismissed as a duplicate." : "Dismissed. It stays out of the report and imports won't propose it again." };
-  if (released.value) return { icon: "send-to-back", text: `Released to the system owner ${formatDate(x.releasedAt!, { day: "numeric", month: "long", year: "numeric" })}. Edits show in the owner's view at once.` };
+  if (x.state === "triage") return { icon: x.source === "agent" ? "bot" : "inbox", text: `${x.source === "agent" ? `Submitted by ${x.createdBy?.name ?? "an agent"}` : x.source === "import" ? `Imported from ${x.sourceDetail || "a scan"}` : "Waiting in triage"}. Accept it to give it a number and start writing, or dismiss it.` };
+  if (x.state === "dismissed") return { icon: "circle-slash", text: x.duplicateOf ? "Dismissed as a duplicate." : "Dismissed. It isn't in the report, and imports won't add it again." };
+  if (released.value) return { icon: "send-to-back", text: `Released to the system owner ${formatDate(x.releasedAt!, { day: "numeric", month: "long", year: "numeric" })}. The owner sees any changes right away.` };
   return null;
 });
 const team = computed(() => engagement.value.team);
@@ -506,7 +506,7 @@ const team = computed(() => engagement.value.team);
 
     <FindingVersionSheet v-model:open="versionsOpen" :finding="f" @restored="reload(true)" />
 
-    <Dialog :open="!!noteFor" size="md" :title="noteFor?.to === 'dismissed' ? 'Dismiss this finding' : 'Request changes'" :description="noteFor?.to === 'dismissed' ? 'Say why it is not a finding. The reason stays with it as an internal comment.' : 'Say what needs to change. The writer sees your note as an internal comment.'" @update:open="(v) => !v && (noteFor = null)">
+    <Dialog :open="!!noteFor" size="md" :title="noteFor?.to === 'dismissed' ? 'Dismiss this finding' : 'Request changes'" :description="noteFor?.to === 'dismissed' ? 'Explain why this isn\'t a finding. Your reason is saved as an internal comment.' : 'Describe what needs to change. Your note is saved as an internal comment.'" @update:open="(v) => !v && (noteFor = null)">
       <form id="sk-transition-note" @submit.prevent="note.trim() && noteFor && move(noteFor.to, note.trim())">
         <TextArea v-model="note" :rows="4" autofocus :placeholder="noteFor?.to === 'dismissed' ? 'For example: out of scope, the host belongs to the CDN provider.' : 'For example: add the exact request that returns the other customer’s invoice.'" @keydown.meta.enter.prevent="note.trim() && noteFor && move(noteFor.to, note.trim())" @keydown.ctrl.enter.prevent="note.trim() && noteFor && move(noteFor.to, note.trim())" />
       </form>
@@ -516,7 +516,7 @@ const team = computed(() => engagement.value.team);
       </template>
     </Dialog>
 
-    <Dialog :open="!!advice" size="md" :title="advice?.to === 'ready' ? 'Before you approve it' : 'Before you send it to QA'" @update:open="(v) => !v && (advice = null)">
+    <Dialog :open="!!advice" size="md" :title="advice?.to === 'ready' ? 'Check before you approve' : 'Check before you send to QA'" @update:open="(v) => !v && (advice = null)">
       <div class="flex flex-col gap-3">
         <UnfinishedWarning :items="unfinished" @go="leaveAdvice" />
         <PluginChecks :checks="checks" />
@@ -527,9 +527,9 @@ const team = computed(() => engagement.value.team);
       </template>
     </Dialog>
 
-    <Dialog v-model:open="deleteOpen" size="sm" :title="`Delete ${f.ref ?? 'this finding'}?`" description="The finding, its evidence and its discussion are removed for everyone. Its number is not reused. This can't be undone.">
+    <Dialog v-model:open="deleteOpen" size="sm" :title="`Delete ${f.ref ?? 'this finding'}?`" description="The finding, its evidence and its discussion are deleted for everyone. Its number isn't reused. This can't be undone.">
       <template #footer>
-        <Button variant="ghost" @click="deleteOpen = false">Keep it</Button>
+        <Button variant="ghost" @click="deleteOpen = false">Cancel</Button>
         <Button variant="danger" icon="trash-2" :loading="deleting" @click="remove">Delete finding</Button>
       </template>
     </Dialog>

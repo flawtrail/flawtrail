@@ -7,10 +7,10 @@ const period = (page: Page, label: string) => page.getByRole("radiogroup").filte
 test("the period control reloads the figures", async ({ page }) => {
   await page.goto("/insights");
   await period(page, "12 months").click();
-  await expect(page.getByText("Figures below cover the last 12 months.")).toBeVisible();
+  await expect(page.getByText("Showing the last 12 months.")).toBeVisible();
   await expect(page.getByRole("figure").getByText(/Findings released per month, by severity/)).toBeVisible();
   await period(page, "30 days").click();
-  await expect(page.getByText("Figures below cover the last 30 days.")).toBeVisible();
+  await expect(page.getByText("Showing the last 30 days.")).toBeVisible();
 });
 
 test("the chart has a table view", async ({ page }) => {

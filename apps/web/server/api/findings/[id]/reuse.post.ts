@@ -15,7 +15,7 @@ export default defineEventHandler(async (event) => {
   const f = await prisma.finding.findUniqueOrThrow({ where: { id } });
   const written = new Set(writtenParts(f));
   const parts = REUSED_PARTS.filter((k) => !written.has(k) && narrative[k]);
-  if (!parts.length) throw createError({ statusCode: 409, statusMessage: "Every part it could fill has a text already." });
+  if (!parts.length) throw createError({ statusCode: 409, statusMessage: "All the fields it could fill in already have text." });
   await createFindingVersion(id, "manual", a.user.id);
   const docs = cleanNarrative(narrative);
   await prisma.finding.update({

@@ -168,7 +168,7 @@ Every engagement and finding request goes through one function that answers
 | `engagements.view_all` (pentester, security lead, admin) | Full | By permission |
 | `systems.view_all` (viewer, customer contact) | Released, on every system they can see | Customer contacts remediate and accept risk |
 | Owner or technical contact of a system with released findings | Released | Remediate; owners also accept risk and add technical contacts |
-| Fixer | Released, that finding | Remediate |
+| Assignee | Released, that finding | Remediate |
 
 Somebody is one of the last two by name or through a group. Nothing asks a group for its
 members on its own: `lookedAfterBy`, `givenTo`, `ownersOf` and `fixersOf` cover both ways, and
@@ -270,8 +270,8 @@ belong to. The activity feed says that an earlier text was used, not which one.
     adds to the teams the agent is on. It can only take away. An engagement that such a key creates is
     added to its list in the same transaction.
   - *All engagements* (`followsOwner`) is what the owner can write in now, through the same `actsFor` as a
-    [connected app](#connected-apps-signing-in-from-a-tool) that got everything: nothing that is kept away
-    from AI, no team needed, and the agent joins one with the first thing it does there. Only the
+    [connected app](#connected-apps-signing-in-from-a-tool) that got everything: nothing with AI
+    turned off, no team needed, and the agent joins one with the first thing it does there. Only the
     owner, or somebody who opens at least as much, can create one (`mayFollow`) or make somebody the
     owner of an agent that has one.
   - `everywhere` is every team the agent is on. Only keys from before there was *All engagements* have it.
@@ -359,7 +359,7 @@ database, and `server/utils/connections.ts` what is stored. The page is
 - **It makes engagements**, over MCP and REST, only when it was let in to everything, may
   submit, and the person plans engagements. `createEngagement` runs with the person's rights,
   and they lead it. The agent can't change it afterwards, and can't pick a classification:
-  when new ones get one that is kept away from AI, it is refused.
+  when new ones get one that AI is turned off for, it is refused.
 - **Tokens** are random, stored as SHA-256 hashes, and work only at the address they were
   asked for: a code for a minute, an access token for an hour, a refresh token once. A code or refresh
   token that comes back ends the connection. Only a refresh token has half a minute more, for an
@@ -400,7 +400,7 @@ database, and `server/utils/connections.ts` what is stored. The page is
 - **It grows fast**, so there are limits: 200 entries in a call, 5,000 rows in a file, 20,000 in
   an engagement. The list is read a page at a time by `(engagementId, startedAt, id)`.
 - Adding and changing entries is in the audit log, without what they say. It isn't in the news
-  on the overview, nor in a webhook for *Every event* (`QUIET_ACTIONS` in core): an agent can do
+  on the overview, nor in a webhook for *All events* (`QUIET_ACTIONS` in core): an agent can do
   it a hundred times a day.
 - **In the report** it is a component, `activity-log`. The entries go with the report's data only
   while a section has it, with only what it shows, so a delivered version holds no commands that
@@ -663,7 +663,7 @@ enough. That is an ordinary lock, so what happened meanwhile isn't lost.
 `TABLES` in `lock/tables.ts` says for every table whether its rows go into the file, stay without
 their text, stay, or are deleted. A test reads the Prisma schema and fails when a table isn't in it, or
 when a column that points at an engagement, a finding, a report version or an upload isn't accounted
-for. The database helps too: a trigger refuses new rows for an engagement that is locked away, and a check
+for. The database helps too: a trigger refuses new rows for an engagement that is locked, and a check
 refuses text in its own row, so a request that was already on its way can't put anything back.
 
 The file says which migrations its rows are from. A newer Flawtrail makes those tables in a
@@ -808,7 +808,7 @@ under People. Nobody can remove their own last way to sign in. Settings → Sign
 turns passkeys off for everyone: they are kept, but the server refuses to use or
 add them.
 
-A **second step** (`server/utils/second-step.ts`, `totp.ts`) follows the password,
+**Two-factor authentication** (`server/utils/second-step.ts`, `totp.ts`) follows the password,
 never a passkey or single sign-on: a code from an authenticator app (RFC 6238,
 SHA-1, six digits, 30 seconds, one step of drift each way) or one of ten recovery
 codes. People turn it on themselves; Settings → Sign-in can ask everyone who signs
@@ -821,8 +821,8 @@ in with a password.
   minutes for a code and 30 for setting one up, and is replaced by a session with
   a new secret. `signed_in` is recorded only then.
 - What is left comes in a fixed order: the code, then a password of their own
-  after a one-time one, then setting up a second step. A session that began with
-  a password alone never counts for someone with a second step, however old it is.
+  after a one-time one, then setting up two-factor authentication. A session that began with
+  a password alone never counts for someone who has it, however old it is.
 - A time step and a recovery code each work once. A conditional update in the
   database decides between two requests at the same moment.
 - Guesses count per address and per person: 10 in half an hour and 50 a day.
@@ -841,7 +841,7 @@ in with a password.
 What it doesn't cover: a fake sign-in page can ask for the code too and use it at
 once; only passkeys stop that. Until someone has set theirs up, whoever knows their
 password can do it in their place. It protects signing in, not a session that is
-already open on a stolen computer. Agents use tokens and have no second step. And
+already open on a stolen computer. Agents use API keys and have no two-factor authentication. And
 whoever has `users.manage` can remove it for people within their reach, which is
 recorded.
 
@@ -1043,7 +1043,7 @@ vectors, HTTP evidence.
   first two and `tools` carry `THIRD-PARTY-LICENSES.txt`. A fifth, `website`, is
   flawtrail.com, which nobody needs to run Flawtrail.
 - They are built on Debian and run on Alpine, without npm. `scripts/scan-images.mjs`
-  stops a release when an update would fix a known hole in one of them, and
+  stops a release when an update would fix a known vulnerability in one of them, and
   `holes.yml` looks again every week.
 - The build installs dependencies with pnpm's hoisted layout: Nitro's server
   bundle must find every package by its plain name. `@ark-ui/vue` is bundled

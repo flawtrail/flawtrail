@@ -38,7 +38,7 @@ async function checkFindings(engagementId: string, ids: (string | null | undefin
 /** Adds entries. Those that were sent before, by their key, stay as they are. `sender`: whose keys they are. */
 export async function addToLog(engagementId: string, author: SessionUser, entries: NewLogEntry[], o: { sender?: string; importId?: string } = {}) {
   await checkFindings(engagementId, entries.map((e) => e.findingId));
-  if ((await prisma.logEntry.count({ where: { engagementId } })) + entries.length > LOG_MAX) throw createError({ statusCode: 409, statusMessage: `The activity log of an engagement holds ${LOG_MAX.toLocaleString("en")} entries, and this would be more. Log one entry for a whole scan rather than one for each request.` });
+  if ((await prisma.logEntry.count({ where: { engagementId } })) + entries.length > LOG_MAX) throw createError({ statusCode: 409, statusMessage: `An activity log can have at most ${LOG_MAX.toLocaleString("en")} entries. Log one entry per scan, not one per request.` });
 
   const keyOf = (e: NewLogEntry) => (e.key ? createHash("sha256").update(JSON.stringify([o.sender ?? author.id, e.key])).digest("hex") : null);
   const rows = entries.map((e) => ({
@@ -317,7 +317,7 @@ export async function agentFinishEntry(agent: SessionUser, engagementId: string,
   await agentEngagement(agent, engagementId, "log");
   const entry = await prisma.logEntry.findFirst({ where: { id: entryId, engagementId } });
   if (!entry) return notFound("That entry");
-  if (!isFrom(agent, entry)) deny("You can only finish your own entries.");
+  if (!isFrom(agent, entry)) deny("You can only end your own entries.");
   const why = whyNotThen(entry.startedAt, body.endedAt === undefined ? entry.endedAt : body.endedAt ? new Date(body.endedAt) : null);
   if (why) throw createError({ statusCode: 400, statusMessage: `endedAt: ${why}` });
   await checkFindings(engagementId, [body.findingId]);

@@ -161,7 +161,7 @@ export function readLogFile(text: string, zone: string, now: Date): LogFile {
   const FIELD: Record<Column, string> = { start: "Start", end: "End", date: "Start", time: "Start", endtime: "End", who: "Who", tool: "Tool", command: "Command", source: "Source", target: "Target", account: "Account", description: "Description", output: "Output", outcome: "Outcome", tags: "Tags", finding: "Finding" };
   file.columns = [...at].sort((a, b) => a[1] - b[1]).map(([c, i]) => ({ field: FIELD[c], from: head[i]!.trim().slice(0, 60) }));
   if (!at.has("start") && !at.has("date")) {
-    file.problems.push({ row: 1, why: "No column says when. Name one of them Start." });
+    file.problems.push({ row: 1, why: "No column has the time. Name one of the columns Start." });
     return file;
   }
 
@@ -176,7 +176,7 @@ export function readLogFile(text: string, zone: string, now: Date): LogFile {
     const cell = (c: Column) => unguarded((line[at.get(c) ?? -1] ?? "").trim());
     const no = (why: string) => void file.problems.push({ row, why });
     const when = at.has("start") ? cell("start") : `${cell("date")} ${cell("time")}`.trim();
-    if (!when) return no("It doesn't say when.");
+    if (!when) return no("The time is missing.");
     const startedAt = moment(when, zone, monthFirst);
     if (!startedAt) return no(`“${when.slice(0, 40)}” isn't a time.`);
     if (startedAt.getTime() > now.getTime() + LOG_AHEAD_MS) return no("It starts in the future.");
@@ -191,7 +191,7 @@ export function readLogFile(text: string, zone: string, now: Date): LogFile {
       if (whole.length > LOG_TEXT[k]) file.cut++;
       texts[k] = whole.length > LOG_TEXT[k] ? `${whole.slice(0, LOG_TEXT[k] - 1)}…` : whole;
     }
-    if (!texts.tool && !texts.command && !texts.description && !texts.target) return no("It says nothing of what was done.");
+    if (!texts.tool && !texts.command && !texts.description && !texts.target) return no("It has no tool, command, target or description.");
     if (secretsIn(texts).length) file.secrets++;
     const tags = [...new Set(cell("tags").split(/[,;]/).map((t) => t.trim().slice(0, LOG_TAG_LENGTH)).filter(Boolean))].slice(0, LOG_TAGS_MAX);
     file.rows.push({ ...texts, startedAt, endedAt, tags, who: plainOutput(cell("who")).slice(0, 120), finding: cell("finding").slice(0, 40) });
@@ -215,11 +215,11 @@ export interface LogAnswer {
  */
 export function answerFrom(o: { during: number; matching: number | null; open: number; minutes: number }): LogAnswer {
   const entries = (n: number) => (n === 1 ? "One entry" : `${n} entries`);
-  const within = `within ${o.minutes} minutes of it`;
-  const ask = "The log only has what somebody wrote down, so ask the team before you say no.";
+  const within = `within ${o.minutes} minutes of that time`;
+  const ask = "The log only has what was recorded, so ask the team before you rule it out.";
   if (o.matching) return { verdict: "yes", title: "Yes, this looks like us", text: `${entries(o.matching)} about that address ${within}.` };
-  if (o.matching === null && o.during) return { verdict: "working", title: "We were working then", text: `${entries(o.during)} ${within}. Compare ${o.during === 1 ? "it" : "them"} with what the customer saw.` };
-  if (o.open) return { verdict: "maybe", title: "Maybe", text: `${o.during ? `Nothing about that address ${within}` : `Nothing starts or ends ${within}`}, but ${o.open === 1 ? "something" : `${o.open} things`} started in the ${LOG_OPEN_HOURS} hours before and ${o.open === 1 ? "has" : "have"} no end in the log. ${o.open === 1 ? "It" : "They"} may still have been going on.` };
-  if (o.during) return { verdict: "other", title: "We were working then, but not on that address", text: `${entries(o.during)} ${within}, none about that address. ${ask}` };
-  return { verdict: "nothing", title: "Nothing in the log then", text: `Nobody logged anything ${within}. ${ask}` };
+  if (o.matching === null && o.during) return { verdict: "working", title: "Our team was active then", text: `${entries(o.during)} ${within}. Compare ${o.during === 1 ? "it" : "them"} with what the customer saw.` };
+  if (o.open) return { verdict: "maybe", title: "Maybe", text: `${o.during ? `Nothing about that address ${within}` : `No entries ${within}`}, but ${o.open === 1 ? "one entry" : `${o.open} entries`} started in the ${LOG_OPEN_HOURS} hours before and ${o.open === 1 ? "has" : "have"} no end time. ${o.open === 1 ? "It" : "They"} may still have been running.` };
+  if (o.during) return { verdict: "other", title: "Our team was active then, but not on that address", text: `${entries(o.during)} ${within}, none about that address. ${ask}` };
+  return { verdict: "nothing", title: "No activity logged then", text: `Nothing was logged ${within}. ${ask}` };
 }

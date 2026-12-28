@@ -28,12 +28,12 @@ a command.
 **Account, tags, output and finding** has the rest. A finding you choose there is a link, and
 the entries are easy to find again from it.
 
-Leave the end time empty while something is running. **End it now** is in the entry's menu.
+Leave the end time empty while something is running. **Set end time to now** is in the entry's menu.
 
 ### Passwords in a command
 
 A command often holds a password or a token: `curl -u`, a cookie, an address with a key in it.
-Flawtrail says when it sees one, and **Take that out** replaces only the secret with `…`. It
+Flawtrail says when it sees one, and **Remove** replaces only the secret with `…`. It
 never changes your text unless you ask, and it doesn't see everything.
 
 ## Was this us?
@@ -45,10 +45,10 @@ address from the alert, give that too: yours or theirs, or a host name.
 | It says | When |
 |---|---|
 | **Yes, this looks like us** | Something was running then, on or from that address |
-| **We were working then** | Something was running then. Without an address it can't say more |
-| **We were working then, but not on that address** | The team was busy with something else |
+| **Our team was active then** | Something was running then. Without an address it can't say more |
+| **Our team was active then, but not on that address** | The team was busy with something else |
 | **Maybe** | An entry has no end time, so it may still have been running |
-| **Nothing in the log then** | And what came last before it, and first after |
+| **No activity logged then** | And what came last before it, and first after |
 
 It knows what is in the log and nothing else. Ask the team before you tell a customer that it
 wasn't you: that somebody else is in there is the one thing you don't want to get wrong.
@@ -79,7 +79,7 @@ before you import. You see what was understood first: how many entries, which co
 out, and which rows have a problem. If a row looks like it holds a password or a token, you can
 have it taken out.
 
-The same file twice adds nothing. **Take back** in the same place removes what a file added.
+The same file twice adds nothing. **Undo import** in the same place removes what a file added.
 
 **Download as CSV** has what your filters show, in UTC, and the same columns, so it can be
 imported again. A cell that a spreadsheet would read as a formula starts with `'`.

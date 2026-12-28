@@ -34,16 +34,16 @@ function choose(f: SimilarFinding) {
 </script>
 
 <template>
-  <section v-if="items.length" aria-label="Found before" class="rounded-md border border-line px-3 py-2.5">
-    <h3 class="mb-2 text-xs font-medium text-muted">Found before</h3>
+  <section v-if="items.length" aria-label="Similar findings" class="rounded-md border border-line px-3 py-2.5">
+    <h3 class="mb-2 text-xs font-medium text-muted">Similar findings</h3>
     <FindingEarlier :items="items">
       <template #default="{ item }">
-        <Button v-if="item.parts.length" size="xs" :variant="picked === item.id ? 'primary' : 'secondary'" :icon="picked === item.id ? 'check' : undefined" :aria-pressed="picked === item.id" @click="choose(item)">Use its text</Button>
+        <Button v-if="item.parts.length" size="xs" :variant="picked === item.id ? 'primary' : 'secondary'" :icon="picked === item.id ? 'check' : undefined" :aria-pressed="picked === item.id" @click="choose(item)">Reuse text</Button>
       </template>
     </FindingEarlier>
     <p v-if="chosen" class="mt-2 border-t border-line pt-2 text-xs text-muted">
-      The new finding starts with its description, impact and recommendation. The steps, addresses and proof stay where they are.
-      <span v-if="chosen.customer" class="text-warning">The text is from another customer: read it for names before you send it on.</span>
+      Copies the description, impact and recommendation. Steps, targets and evidence aren't copied.
+      <span v-if="chosen.customer" class="text-warning">The text is from another customer, so check it for names.</span>
     </p>
   </section>
 </template>

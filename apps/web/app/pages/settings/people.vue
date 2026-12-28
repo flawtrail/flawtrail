@@ -69,7 +69,7 @@ const query = ref("");
 const roleFilter = ref(typeof route.query.role === "string" ? route.query.role : "");
 const placeFilter = ref("");
 const placeOptions = computed(() => [
-  { label: "Wherever they work", value: "" },
+  { label: "All organisations", value: "" },
   { label: "Your own organisation", value: "own" },
   ...data.value.vendors.map((v) => ({ label: v.name, value: v.id, group: "Consultancies" })),
   ...data.value.customers.map((c) => ({ label: c.name, value: c.id, group: "Customers" })),
@@ -82,7 +82,7 @@ const roleCounts = computed(() => {
   return c;
 });
 const roleFilterOptions = computed(() => [
-  { label: "Every role", value: "" },
+  { label: "All roles", value: "" },
   ...humanRoles.value.map((r) => ({ label: `${r.name}${roleCounts.value[r.key] ? ` (${roleCounts.value[r.key]})` : ""}`, value: r.key })),
 ]);
 const inactiveCount = computed(() => data.value.users.filter((u) => !u.isActive).length);
@@ -163,14 +163,14 @@ async function saveEdit() {
   if (!samePlace(edit.place, placeOf(u))) Object.assign(body, placeBody(edit.place));
   if (edit.password) body.password = edit.password;
   const { leftGroups } = await api<{ leftGroups: string[] }>(`/api/users/${u.id}`, { method: "PATCH", body });
-  if (leftGroups.length) toast.info(`${edit.name} is no longer in ${leftGroups.join(", ")}`, { description: "Those groups are for people who work somewhere else." });
-  toast.success(`Saved ${edit.name}`, { description: body.password ? "They were signed out everywhere. Apps they connected have to connect again." : body.roleId ? "They were signed out and sign in again with the change." : undefined });
+  if (leftGroups.length) toast.info(`${edit.name} is no longer in ${leftGroups.join(", ")}`, { description: "Those groups belong to a different organisation." });
+  toast.success(`Saved ${edit.name}`, { description: body.password ? "They were signed out everywhere, their apps were disconnected and their API keys were revoked." : body.roleId ? "They were signed out. The change applies when they sign in again." : undefined });
   editing.value = null;
   await refresh();
 }
 async function setActive(u: Person, isActive: boolean) {
   await api(`/api/users/${u.id}`, { method: "PATCH", body: { isActive } });
-  toast.success(isActive ? `${u.name} can sign in again` : `${u.name} is deactivated`, isActive ? undefined : { description: "Their sessions were ended. Their findings, comments and history stay." });
+  toast.success(isActive ? `${u.name} can sign in again` : `${u.name} is deactivated`, isActive ? undefined : { description: "They were signed out everywhere. Their findings, comments and history are kept." });
   editing.value = null;
   await refresh();
 }
@@ -185,7 +185,7 @@ const confirmPasskeys = ref(false);
 async function removePasskeys(u: Person) {
   confirmPasskeys.value = false;
   const r = await api<{ removed: number }>(`/api/users/${u.id}/passkeys`, { method: "DELETE" });
-  toast.success(`Removed ${plural(r.removed, "passkey")}`, { description: "Their sessions, connected apps and API keys were ended too." });
+  toast.success(`Removed ${plural(r.removed, "passkey")}`, { description: "This also signed them out everywhere, disconnected their apps and revoked their API keys." });
   await refresh();
   if (editing.value?.id === u.id) editing.value = data.value.users.find((x) => x.id === u.id) ?? null;
 }
@@ -193,7 +193,7 @@ const confirmSecondStep = ref(false);
 async function removeSecondStep(u: Person) {
   confirmSecondStep.value = false;
   await api(`/api/users/${u.id}/second-step`, { method: "DELETE" });
-  toast.success("Removed the second step", { description: `${u.name} was signed out everywhere.` });
+  toast.success("Two-factor authentication removed", { description: `${u.name} was signed out everywhere.` });
   await refresh();
   if (editing.value?.id === u.id) editing.value = data.value.users.find((x) => x.id === u.id) ?? null;
 }
@@ -202,15 +202,15 @@ const lastSeen = (u: Person) => u.lastSeenAt ?? u.lastLoginAt;
 </script>
 
 <template>
-  <AppPage title="People" description="Everyone who signs in: your security team, consultants from hired consultancies, the owners of systems and the people of your customers. A role decides what each person can do; engagement membership and system ownership decide where.">
+  <AppPage title="People" description="Everyone who can sign in: your security team, external consultants, system owners and customer contacts. Roles decide what people can do. Engagements and systems decide where.">
     <template #actions>
       <Button variant="primary" icon="user-plus" @click="startAdd()">Add person</Button>
     </template>
 
     <div class="mb-3 flex flex-wrap items-center gap-2">
-      <TextField v-model="query" size="sm" icon="search" placeholder="Search name, email or where they work" class="w-full @[31rem]/page:w-72" aria-label="Search people" />
+      <TextField v-model="query" size="sm" icon="search" placeholder="Search name, email or organisation" class="w-full @[31rem]/page:w-72" aria-label="Search people" />
       <Select v-model="roleFilter" size="sm" :options="roleFilterOptions" class="min-w-32 max-w-56 flex-1" aria-label="Role" />
-      <Select v-if="data.customers.length" v-model="placeFilter" size="sm" :options="placeOptions" class="min-w-32 max-w-56 flex-1" aria-label="Where they work" />
+      <Select v-if="data.customers.length" v-model="placeFilter" size="sm" :options="placeOptions" class="min-w-32 max-w-56 flex-1" aria-label="Organisation" />
       <span class="ml-auto text-xs tabular-nums text-muted">{{ plural(rows.length, "person", "people") }}</span>
       <Switch v-if="inactiveCount" v-model="showInactive" :label="`Show deactivated (${inactiveCount})`" />
     </div>
@@ -221,7 +221,7 @@ const lastSeen = (u: Person) => u.lastSeenAt ?? u.lastLoginAt;
           <th>Name</th>
           <th class="w-[38%] @[28rem]/page:w-40 @[56rem]/page:w-44">Role</th>
           <th class="hidden w-28 text-right @[44rem]/page:table-cell">Engagements</th>
-          <th class="hidden w-20 text-right @[44rem]/page:table-cell">Owns</th>
+          <th class="hidden w-20 text-right @[44rem]/page:table-cell">Systems</th>
           <th class="hidden w-32 @[56rem]/page:table-cell">Signs in with</th>
           <th class="hidden w-24 text-right @[32rem]/page:table-cell">Last seen</th>
         </tr>
@@ -246,7 +246,7 @@ const lastSeen = (u: Person) => u.lastSeenAt ?? u.lastLoginAt;
               <Badge v-if="!u.isActive" tone="muted">Deactivated</Badge>
             </p>
             <p v-if="u.customer ?? u.vendor" class="truncate text-xs text-muted">{{ (u.customer ?? u.vendor)!.name }}</p>
-            <p v-if="u.someCustomers" class="text-xs text-muted">{{ u.worksFor.length ? `Works for ${plural(u.worksFor.length, "customer")}` : "Works for no customer yet" }}</p>
+            <p v-if="u.someCustomers" class="text-xs text-muted">{{ u.worksFor.length ? `Works for ${plural(u.worksFor.length, "customer")}` : "No customers yet" }}</p>
           </td>
           <td class="hidden text-right tabular-nums text-ink-2 @[44rem]/page:table-cell">{{ u.engagements || "" }}<span v-if="!u.engagements" class="text-faint">—</span></td>
           <td class="hidden whitespace-nowrap text-right text-xs tabular-nums text-muted @[44rem]/page:table-cell">{{ u.systems ? plural(u.systems, "system") : "" }}<span v-if="!u.systems" class="text-faint">—</span></td>
@@ -255,7 +255,7 @@ const lastSeen = (u: Person) => u.lastSeenAt ?? u.lastLoginAt;
         </tr>
       </tbody>
     </table>
-    <EmptyState v-else icon="users" :title="query || roleFilter || placeFilter ? 'Nobody matches' : 'Nobody here yet'" :description="query || roleFilter || placeFilter ? 'Try another name, or show every role.' : 'Add the people who test, review and own your systems.'" compact>
+    <EmptyState v-else icon="users" :title="query || roleFilter || placeFilter ? 'Nobody matches' : 'Nobody here yet'" :description="query || roleFilter || placeFilter ? 'Try another name, or show every role.' : 'Add testers, reviewers and system owners.'" compact>
       <Button v-if="query || roleFilter || placeFilter" variant="secondary" @click="(query = ''), (roleFilter = ''), (placeFilter = '')">Clear filters</Button>
     </EmptyState>
 
@@ -268,7 +268,7 @@ const lastSeen = (u: Person) => u.lastSeenAt ?? u.lastLoginAt;
         <TextField v-model="draft.title" label="Title" placeholder="e.g. Senior penetration tester" />
         <PersonPlace v-model="draft.place" :vendors="data.vendors" :customers="data.customers" :everywhere="everywhereOf(draft.roleId)" :help="draftRole?.key === 'consultant' && !draft.place.at ? 'Consultants usually belong to a consultancy.' : undefined" />
         <Select v-model="draft.roleId" label="Role" :options="roleOptions(draft.place)" :help="draftRole?.description" />
-        <TextField v-model="draft.password" label="Password" type="password" autocomplete="new-password" :error="pwError(draft.password)" help="At least 10 characters. Leave empty for people who sign in with Microsoft or single sign-on." />
+        <TextField v-model="draft.password" label="Password" type="password" autocomplete="new-password" :error="pwError(draft.password)" help="At least 10 characters. Leave empty if they sign in with Microsoft or single sign-on." />
       </form>
       <template #footer>
         <Button variant="ghost" @click="adding = false">Cancel</Button>
@@ -284,13 +284,13 @@ const lastSeen = (u: Person) => u.lastSeenAt ?? u.lastLoginAt;
           <dt class="text-muted">Engagements</dt>
           <dd class="text-ink-2">{{ editing.engagements ? `Member of ${editing.engagements}` : "None" }}</dd>
           <dt class="text-muted">Systems</dt>
-          <dd class="text-ink-2">{{ editing.systems ? `Owns ${plural(editing.systems, "system")}` : "Owns none" }}</dd>
+          <dd class="text-ink-2">{{ editing.systems ? `Owns ${plural(editing.systems, "system")}` : "None" }}</dd>
           <dt class="text-muted">Groups</dt>
           <dd class="text-ink-2">{{ editing.groups.map((g) => (g.systems ? `${g.name} (${plural(g.systems, "system")})` : g.name)).join(", ") || "None" }}</dd>
           <dt class="text-muted">Signs in with</dt>
           <dd class="text-ink-2">{{ signsInWith(editing) }}</dd>
           <template v-if="editing.signIn.includes('password') || editing.secondStepSince">
-            <dt class="text-muted">Second step</dt>
+            <dt class="text-muted">Two-factor authentication</dt>
             <dd class="text-ink-2">{{ editing.secondStepSince ? `On since ${formatDate(editing.secondStepSince, { day: "numeric", month: "long", year: "numeric" })}` : "Not set up" }}</dd>
           </template>
           <dt class="text-muted">Added</dt>
@@ -304,7 +304,7 @@ const lastSeen = (u: Person) => u.lastSeenAt ?? u.lastLoginAt;
         <TextField v-model="edit.phone" label="Phone" type="tel" autocomplete="off" />
         <PersonPlace v-model="edit.place" :vendors="data.vendors" :customers="data.customers" :everywhere="everywhereOf(edit.roleId)" />
         <Select v-model="edit.roleId" label="Role" :options="roleOptions(edit.place)" :help="humanRoles.find((r) => r.id === edit.roleId)?.description" />
-        <p v-if="editing.id === me?.id" class="text-xs text-muted">Your password and second step are under <NuxtLink to="/settings/account" class="font-medium text-accent hover:underline">Your account</NuxtLink>.</p>
+        <p v-if="editing.id === me?.id" class="text-xs text-muted">Your password and two-factor authentication are under <NuxtLink to="/settings/account" class="font-medium text-accent hover:underline">Your account</NuxtLink>.</p>
         <TextField
           v-else
           v-model="edit.password"
@@ -312,7 +312,7 @@ const lastSeen = (u: Person) => u.lastSeenAt ?? u.lastLoginAt;
           type="password"
           autocomplete="new-password"
           :error="pwError(edit.password)"
-          :help="editing.signIn.includes('password') ? 'Leave empty to keep the current one. Setting one signs them out everywhere, disconnects their apps and revokes their API keys.' : 'Optional. Lets them sign in with a password too.'"
+          :help="editing.signIn.includes('password') ? 'Leave empty to keep the current one. A new password signs them out everywhere, disconnects their apps and revokes their API keys.' : 'Optional. Lets them sign in with a password too.'"
         />
         <div class="flex justify-end gap-2">
           <Button variant="ghost" @click="editing = null">Cancel</Button>
@@ -326,10 +326,10 @@ const lastSeen = (u: Person) => u.lastSeenAt ?? u.lastLoginAt;
           <Button variant="secondary" icon="log-out" :disabled="!editing.sessions && !editing.apps && !editing.keys" @click="signOutEverywhere(editing)">Sign out everywhere</Button>
           <p v-if="editing.sessions || editing.apps || editing.keys" class="-mt-1 mb-1 text-xs text-muted">Ends {{ formatList([editing.sessions && plural(editing.sessions, "session"), editing.apps && plural(editing.apps, "connected app"), editing.keys && plural(editing.keys, "API key")].filter((x) => !!x) as string[]) }}.</p>
           <Button v-if="editing.passkeys" variant="secondary" icon="fingerprint" @click="confirmPasskeys = true">Remove passkeys ({{ editing.passkeys }})</Button>
-          <Button v-if="editing.secondStepSince && editing.id !== me?.id" variant="secondary" icon="smartphone" @click="confirmSecondStep = true">Remove second step</Button>
+          <Button v-if="editing.secondStepSince && editing.id !== me?.id" variant="secondary" icon="smartphone" @click="confirmSecondStep = true">Remove two-factor authentication</Button>
           <template v-if="editing.isActive">
             <Button variant="ghost" icon="user-x" class="text-danger" :disabled="editing.id === me?.id" @click="setActive(editing, false)">Deactivate</Button>
-            <p class="text-xs text-muted">{{ editing.id === me?.id ? "You can't deactivate yourself." : "They can no longer sign in. What they wrote stays, with their name on it." }}</p>
+            <p class="text-xs text-muted">{{ editing.id === me?.id ? "You can't deactivate yourself." : "They can no longer sign in. Everything they wrote is kept, with their name on it." }}</p>
           </template>
           <Button v-else variant="secondary" icon="user-check" @click="setActive(editing, true)">Reactivate</Button>
         </div>
@@ -344,9 +344,9 @@ const lastSeen = (u: Person) => u.lastSeenAt ?? u.lastLoginAt;
       </template>
     </Dialog>
 
-    <Dialog v-model:open="confirmSecondStep" title="Remove second step" size="sm">
-      <p class="text-sm text-ink-2">Remove {{ editing?.name }}'s second step and recovery codes? This also signs them out everywhere, disconnects their apps and revokes their API keys. Do this when they have lost both the phone and the codes, and you are sure it is them asking.</p>
-      <p class="mt-2 text-sm text-ink-2">After that the password is enough to get in, or to set up a new second step if you ask everyone for one. If the phone was stolen, set a new password too.</p>
+    <Dialog v-model:open="confirmSecondStep" title="Remove two-factor authentication" size="sm">
+      <p class="text-sm text-ink-2">Remove {{ editing?.name }}'s two-factor authentication and recovery codes? This also signs them out everywhere, disconnects their apps and revokes their API keys. Only do this when they have lost both their phone and their codes, and you are sure the request is from them.</p>
+      <p class="mt-2 text-sm text-ink-2">After this, their password alone is enough to sign in, or to set up two-factor authentication again if you require it. If the phone was stolen, set a new password too.</p>
       <template #footer>
         <Button variant="ghost" @click="confirmSecondStep = false">Cancel</Button>
         <Button variant="danger" @click="removeSecondStep(editing!)">Remove</Button>

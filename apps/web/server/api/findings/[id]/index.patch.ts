@@ -17,7 +17,7 @@ export default defineEventHandler(async (event) => {
   }
   if (b.assigneeId) {
     const m = await prisma.engagementMember.findUnique({ where: { engagementId_userId: { engagementId: f.engagementId, userId: b.assigneeId } } });
-    if (!m || m.role === "observer") throw createError({ statusCode: 400, statusMessage: "Assign the finding to someone on the testing team." });
+    if (!m || m.role === "observer") throw createError({ statusCode: 400, statusMessage: "The tester must be on the testing team." });
   }
   await prisma.finding.update({ where: { id }, data: { ...data, ...(await deadlineAfter(f, b.severity)), lastEditedAt: new Date(), lastEditedById: a.user.id } });
   const severityChanged = !!b.severity && b.severity !== f.severity;

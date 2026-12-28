@@ -56,7 +56,7 @@ usePage({
       <li>The disk with your data is encrypted. Evidence and reports are encrypted once more, with your key, before they are stored.</li>
       <li>Everything travels encrypted, and straight to the server. No other company stands in between and reads along.</li>
       <li>Backups are encrypted with your key on the server, and then kept with another provider. The server can add backups but not delete them.</li>
-      <li>You can demand passkeys or a second step from everyone, or your own sign-in.</li>
+      <li>You can require passkeys, two-factor authentication or your own sign-in for everyone.</li>
       <li>Security updates are put in when they come out. The installation is watched day and night.</li>
     </ul>
     <p>What the software does is on the page about <NuxtLink to="/security">security</NuxtLink>. We may change how we protect it, but not to something weaker.</p>

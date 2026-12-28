@@ -31,14 +31,14 @@ const rows = computed(() => (pairs.value ?? []).filter((p) => show.value === "al
 const more = computed(() => (sides.before && sides.after ? sides.after.pages.length - sides.before.pages.length : 0));
 const summary = computed(() => {
   if (!pairs.value) return "";
-  if (!changed.value) return "No page looks different";
+  if (!changed.value) return "No pages change";
   const longer = more.value ? `, and the report gets ${plural(Math.abs(more.value), "page")} ${more.value > 0 ? "longer" : "shorter"}` : "";
   return `${changed.value} of ${plural(pairs.value.length, "page")} ${changed.value === 1 ? "looks" : "look"} different${longer}`;
 });
 const about = (p: PagePair) => {
-  if (p.after === null) return { page: `Page ${p.before! + 1} now`, what: "Not there any more" };
+  if (p.after === null) return { page: `Page ${p.before! + 1} now`, what: "Removed" };
   if (p.before === null) return { page: `Page ${p.after + 1}`, what: "New page" };
-  return { page: p.before === p.after ? `Page ${p.after + 1}` : `Page ${p.after + 1}, now page ${p.before + 1}`, what: p.same ? "" : "Looks different" };
+  return { page: p.before === p.after ? `Page ${p.after + 1}` : `Page ${p.after + 1}, now page ${p.before + 1}`, what: p.same ? "" : "Changed" };
 };
 
 // The pages are cells of one grid, so those that belong together stay beside each other.
@@ -73,8 +73,8 @@ const scale = computed(() => {
       <slot />
       <p role="status" class="min-w-0 text-ink-2">{{ summary }}</p>
       <div class="flex flex-wrap items-center gap-2 md:ml-auto">
-        <Segmented v-if="!wide" v-model="side" size="xs" aria-label="Version" :options="[{ label: 'Now', value: 'before' }, { label: 'With the draft', value: 'after' }]" />
-        <Segmented v-if="changed" v-model="show" size="xs" aria-label="Pages" :options="[{ label: 'Pages that change', value: 'changed' }, { label: 'All pages', value: 'all' }]" />
+        <Segmented v-if="!wide" v-model="side" size="xs" aria-label="Version" :options="[{ label: 'Current', value: 'before' }, { label: 'Draft', value: 'after' }]" />
+        <Segmented v-if="changed" v-model="show" size="xs" aria-label="Pages" :options="[{ label: 'Changed pages', value: 'changed' }, { label: 'All pages', value: 'all' }]" />
       </div>
     </div>
     <div class="sk-scroll min-h-0 flex-1 overflow-y-auto bg-sunken" tabindex="0" aria-label="Pages">
@@ -83,9 +83,9 @@ const scale = computed(() => {
           <p>{{ beforeLabel }}</p>
           <p>{{ afterLabel }}</p>
         </div>
-        <p v-if="failed" role="alert" class="py-16 text-center text-sm text-muted">The pages couldn't be drawn.</p>
-        <LoadingText v-else-if="!pairs || loading" class="py-16 text-center">Laying out the pages…</LoadingText>
-        <p v-else-if="!changed" class="py-10 text-center text-sm text-muted">This report looks the same in both versions.</p>
+        <p v-if="failed" role="alert" class="py-16 text-center text-sm text-muted">The preview couldn't be loaded.</p>
+        <LoadingText v-else-if="!pairs || loading" class="py-16 text-center">Loading the pages…</LoadingText>
+        <p v-else-if="!changed" class="py-10 text-center text-sm text-muted">The report looks the same in both versions.</p>
         <div ref="host" :class="['sk-preview sk-preview-pages sk-compare', (!pairs || loading || failed) && 'h-0 overflow-hidden opacity-0']" :style="{ '--sk-preview-scale': scale, 'columnGap': `${GAP}px` }">
           <p v-for="(p, i) in rows" :key="`${p.before}-${p.after}`" :style="{ gridRow: i * 2 + 1 }" class="col-span-full flex items-center justify-center gap-2 pt-5 pb-2 text-xs text-muted">
             {{ about(p).page }}

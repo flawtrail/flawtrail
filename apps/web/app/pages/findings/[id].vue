@@ -84,7 +84,7 @@ const lang = computed(() => f.value.engagement.language);
 
     <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] xl:gap-10">
       <div class="flex min-w-0 flex-col gap-7">
-        <FindingNarrativeField v-for="nf in NARRATIVE_FIELDS" :key="nf.key" :field="nf" :doc="f[nf.key]" :lang="lang" empty-text="The testers didn't write this part." />
+        <FindingNarrativeField v-for="nf in NARRATIVE_FIELDS" :key="nf.key" :field="nf" :doc="f[nf.key]" :lang="lang" empty-text="Not filled in." />
         <FindingEvidenceSection :finding-id="f.id" :evidence="f.evidence" :can-edit="false" :can-see-internal="false" />
 
         <section class="mt-3">

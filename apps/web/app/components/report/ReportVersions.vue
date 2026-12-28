@@ -58,7 +58,7 @@ onBeforeUnmount(() => timer && clearTimeout(timer));
     <div v-if="items === null && !failed" class="grid place-items-center py-10"><Spinner :size="16" /></div>
     <p v-else-if="failed" class="px-1 py-6 text-sm text-danger">The versions couldn't be loaded. <button type="button" class="underline" @click="load">Try again</button></p>
     <template v-else-if="items && !items.length">
-      <EmptyState compact icon="history" title="Not delivered yet" description="Delivering freezes the report as version 1, renders its PDF and releases the findings that passed QA to their system owners." />
+      <EmptyState compact icon="history" title="Not delivered yet" description="Delivering saves the report as version 1 with a PDF, and releases the findings that passed QA to the system owners." />
       <Button v-if="canDeliver" size="sm" variant="secondary" icon="send" class="mx-auto" @click="emit('deliver')">Deliver report…</Button>
     </template>
     <PdfPassword v-if="password && items?.length" :engagement-id="engagementId" class="mb-2" />
@@ -81,7 +81,7 @@ onBeforeUnmount(() => timer && clearTimeout(timer));
     </ol>
     <p class="mt-4 flex gap-2 px-1 text-xs leading-relaxed text-faint">
       <Icon name="info" :size="13" class="mt-0.5 shrink-0" />
-      System owners see these versions, never the working draft.
+      System owners can see these versions, but not the draft.
     </p>
   </div>
 </template>

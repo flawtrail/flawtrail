@@ -15,10 +15,10 @@ export default defineEventHandler(async (event) => {
   const { user, engagement: e } = await requireEngagement(event, id, "manage");
   const b = await readValid(event, body);
   const { pdfPasswords: mode, orgName } = await orgSettings();
-  if (mode === "never") throw createError({ statusCode: 409, statusMessage: "Passwords for PDFs are turned off in Settings." });
-  if (mode === "always" && b.on === false) throw createError({ statusCode: 409, statusMessage: "Your organisation puts a password on every PDF, so it can't be turned off here." });
+  if (mode === "never") throw createError({ statusCode: 409, statusMessage: "PDF passwords are turned off in Settings." });
+  if (mode === "always" && b.on === false) throw createError({ statusCode: 409, statusMessage: "Your organisation requires a password on every PDF, so you can't turn it off here." });
   const on = pdfIsProtected(mode, b.on ?? e.pdfProtected);
-  if (b.password !== undefined && !on) throw createError({ statusCode: 409, statusMessage: "Turn on the password first." });
+  if (b.password !== undefined && !on) throw createError({ statusCode: 409, statusMessage: "Turn on the PDF password first." });
   // An empty one is a bad one, not a wish for a new one.
   if (typeof b.password === "string") {
     const customer = e.customerId ? await prisma.customer.findUnique({ where: { id: e.customerId }, select: { name: true } }) : null;

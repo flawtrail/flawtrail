@@ -27,7 +27,7 @@ export default defineEventHandler(async (event) => {
   if (!checked.ok) throw createError({ statusCode: 400, statusMessage: checked.problems[0]!.slice(0, 300) });
   const given = validTokens(file.tokens);
   const taken = given.fonts.custom.find((f) => isBuiltinFontName(f.family));
-  if (taken) throw createError({ statusCode: 400, statusMessage: `The font "${taken.family}" in this theme is built in already.` });
+  if (taken) throw createError({ statusCode: 400, statusMessage: `The font "${taken.family}" in this theme is already built in.` });
   const { tokens, components } = await placeTheme(user, { tokens: given, components: checked.theme.components }, file.assets);
   const existing = await prisma.theme.count({ where: { name: file.name } });
   const theme = await prisma.theme.create({ data: { name: existing ? `${file.name} (imported)` : file.name, description: file.description, draft: tokens as object, createdById: user.id } });

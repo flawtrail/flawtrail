@@ -21,7 +21,7 @@ function add(item: ProofItem) {
     forgetProof([item]);
     throw new Error(message);
   };
-  if (items.value.length >= PROOF_MAX) refuse(`Use up to ${PROOF_MAX} pieces of proof.`);
+  if (items.value.length >= PROOF_MAX) refuse(`Use up to ${PROOF_MAX} pieces of evidence.`);
   if (item.kind === "image" && items.value.filter((p) => p.kind === "image").length >= props.maxImages) refuse(`Use up to ${props.maxImages} screenshots.`);
   items.value = [...items.value, item];
 }
@@ -101,7 +101,7 @@ function remove(p: ProofItem) {
       @dragleave="dragging = false"
       @drop.prevent="onDrop"
     >
-      <ul v-if="items.length" class="divide-y divide-line border-b border-line" aria-label="Added proof">
+      <ul v-if="items.length" class="divide-y divide-line border-b border-line" aria-label="Added evidence">
         <li v-for="p in items" :key="p.id" class="flex items-center gap-2.5 px-3 py-2">
           <img v-if="p.preview" :src="p.preview" alt="" class="h-9 w-14 shrink-0 rounded border border-line object-cover" />
           <Icon v-else :name="EVIDENCE_META[p.kind].icon" :size="15" class="shrink-0 text-muted" />

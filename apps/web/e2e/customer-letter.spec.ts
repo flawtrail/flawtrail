@@ -36,7 +36,7 @@ test("nobody sees it until it is turned on in Settings", async ({ page }) => {
   await expect(page.getByRole("menuitem", { name: "Customer letter…" })).toHaveCount(0);
 
   await page.goto("/settings");
-  await page.getByText("Reports can have a customer letter").click();
+  await page.getByText("Allow customer letters").click();
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByText("Settings saved")).toBeVisible();
   expect((await admin.get(`/api/engagements/${ids["PT-26-011"]}/letter`)).status()).toBe(200);
@@ -66,8 +66,8 @@ test("shows the letter while it is written, and makes it as a file", async ({ pa
   await expect(dialog.getByText("2 findings are still open, and the letter says so.")).toBeVisible();
 
   await dialog.getByLabel("Addressed to").fill("Skarvbanken");
-  await dialog.getByLabel("Something to add").fill("Only the pages for customers were tested.");
-  await dialog.getByText("Say how many findings there are").click();
+  await dialog.getByLabel("Additional text (optional)").fill("Only the pages for customers were tested.");
+  await dialog.getByText("Include the number of findings").click();
   await expect(letter).toContainText("Skarvbanken");
   await expect(letter).toContainText("Only the pages for customers were tested.");
   await expect(letter).not.toContainText("3 findings");

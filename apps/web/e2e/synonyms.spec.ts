@@ -20,7 +20,7 @@ test("a synonym finds what the other term finds", async ({ page, request, playwr
 
   await page.goto("/library/synonyms");
   await page.getByRole("button", { name: "New group" }).click();
-  await page.getByLabel("Terms that mean the same").fill(`${word}\ndelivery note`);
+  await page.getByLabel("Terms with the same meaning").fill(`${word}\ndelivery note`);
   await page.getByRole("button", { name: "Add group" }).click();
   await expect(page.getByRole("listitem").filter({ hasText: word })).toContainText("delivery note");
   await expectNoHorizontalOverflow(page);

@@ -171,8 +171,8 @@ test("another key is one press from its row, and stops when it is revoked", asyn
   expect(await codes(agent)).toEqual([shop.code]);
   const res = await agent.post(`/api/v1/engagements/${shop.id}/findings`, { data: { title: "X", severity: "low", description: "x" } });
   expect(res.status()).toBe(403);
-  expect(await res.text()).toContain("can only read");
-  expect((await use(agent, "create_engagement", { title: "X", type: "api" })).error).toContain("can only read");
+  expect(await res.text()).toContain("is read-only");
+  expect((await use(agent, "create_engagement", { title: "X", type: "api" })).error).toContain("is read-only");
 
   await page.getByRole("row", { name: new RegExp(NAME) }).getByText(NAME).click();
   const sheet = page.getByRole("dialog", { name: NAME });
@@ -298,7 +298,7 @@ test("nobody gives a key more than they have, or has it create engagements for s
     expect(await r.text()).toContain(part);
   };
   await refused(403, { rights: ["engagements"], engagementIds: [] }, "You can't create engagements yourself");
-  await refused(409, {}, "You can't add the agent");
+  await refused(409, {}, "You can no longer add the agent");
   await refused(400, { engagementIds: [] }, "Select at least one engagement");
   // All that somebody else can write in is theirs to give away.
   await refused(403, { all: true, engagementIds: [] }, "can give this agent access to all their engagements");

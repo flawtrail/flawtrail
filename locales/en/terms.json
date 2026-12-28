@@ -37,7 +37,7 @@
   "ownerRole": {
     "owner": {
       "label": "System owner",
-      "about": "Accountable for the system and its risks. Can accept risk."
+      "about": "Responsible for the system and its risks. Can accept risk."
     },
     "technical": {
       "label": "Technical contact",
@@ -64,7 +64,7 @@
     },
     "active": {
       "label": "Testing",
-      "about": "Testing is under way. Agents may submit findings."
+      "about": "Testing is under way. Agents can submit findings."
     },
     "reporting": {
       "label": "Reporting",
@@ -72,15 +72,15 @@
     },
     "delivered": {
       "label": "Delivered",
-      "about": "The report went out and the findings were released to the owners."
+      "about": "The report was delivered and the findings were released to the owners."
     },
     "closed": {
       "label": "Closed",
-      "about": "Every finding is resolved, accepted or retested."
+      "about": "Every finding is resolved or has its risk accepted."
     },
     "cancelled": {
       "label": "Cancelled",
-      "about": "Didn't go ahead."
+      "about": "The test won't take place."
     }
   },
   "memberRole": {
@@ -98,11 +98,11 @@
     },
     "agent": {
       "label": "AI agent",
-      "about": "An AI agent. Its findings arrive in triage."
+      "about": "An AI agent. Its findings go to triage."
     },
     "observer": {
       "label": "Observer",
-      "about": "Reads along."
+      "about": "Read-only access."
     }
   },
   "scopeKind": {
@@ -119,7 +119,7 @@
   "findingState": {
     "triage": {
       "label": "Triage",
-      "about": "Proposed by an agent or a scanner import. Someone has to accept it."
+      "about": "Submitted by an agent or a scanner import. Someone has to accept or dismiss it."
     },
     "draft": {
       "label": "Draft",
@@ -139,7 +139,7 @@
     },
     "dismissed": {
       "label": "Dismissed",
-      "about": "Not a finding. Kept so imports don't propose it again."
+      "about": "Not a finding. Kept so that imports don't add it again."
     }
   },
   "findingStep": {
@@ -210,11 +210,11 @@
     "none": "No CVSS",
     "raised": "Raised from CVSS",
     "lowered": "Lowered from CVSS",
-    "raisedAbout": "CVSS scores the flaw by itself. The testers rated this one higher, for what it means here.",
-    "loweredAbout": "CVSS scores the flaw by itself. The testers rated this one lower, for what it means here."
+    "raisedAbout": "CVSS doesn't take the context into account. The testers rated this finding higher because of its impact here.",
+    "loweredAbout": "CVSS doesn't take the context into account. The testers rated this finding lower because of its impact here."
   },
   "due": {
-    "none": "No deadline",
+    "none": "No due date",
     "on": "Due {{date}}",
     "daysLate_one": "{{count}}d late",
     "daysLate_other": "{{count}}d late",

@@ -46,7 +46,7 @@ const upload = async (buffer: Buffer, tool?: string, name = "export.csv") => {
 
 test("a format goes from an example to an import", async ({ page }) => {
   // Nobody knows the file, and the message says where to go.
-  expect(await upload(PHISHING)).toMatchObject({ status: 400, body: { message: "Flawtrail doesn't know the columns of this file. An administrator can describe them once: in Settings, Plugins, More scanners. If a scanner in the list made it, choose that one and import it again." } });
+  expect(await upload(PHISHING)).toMatchObject({ status: 400, body: { message: "Flawtrail doesn't recognise the columns in this file. If the file is from a scanner in the list, choose that scanner and import it again. Otherwise an administrator can add the format in Settings, Plugins, More scanners." } });
   await page.goto(`/engagements/${engagement}/triage?import=1`);
   await page.getByRole("dialog").getByRole("link", { name: "Describe it once in More scanners" }).click();
   await expect(page).toHaveURL(SETTINGS);

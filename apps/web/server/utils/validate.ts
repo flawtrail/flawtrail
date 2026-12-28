@@ -24,7 +24,7 @@ export const webLink = z
   .string()
   .trim()
   .max(1000)
-  .pipe(z.url({ protocol: /^https?$/, error: "Use a full link that starts with https://" }));
+  .pipe(z.url({ protocol: /^https?$/, error: "Enter a full URL starting with https://" }));
 
 export async function readValid<T extends z.ZodType>(event: H3Event, schema: T): Promise<z.infer<T>> {
   const body = await readBody(event).catch(() => undefined);

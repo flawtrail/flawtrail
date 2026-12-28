@@ -70,8 +70,8 @@ const command = ref<{ focus: () => void } | null>(null);
 async function save() {
   if (busy.value) return;
   const { startedAt, endedAt } = times.value;
-  if (!startedAt) return void (error.value = "Choose the day and the time it started. When the clocks are set forward, an hour is missing.");
-  if (end.value && !endedAt) return void (error.value = "There is no such time for the end.");
+  if (!startedAt) return void (error.value = "Enter a valid start day and time. An hour is skipped when the clocks are set forward.");
+  if (end.value && !endedAt) return void (error.value = "Enter a valid end time.");
   busy.value = true;
   error.value = "";
   const list = [...new Set(tags.value.split(",").map((t) => t.trim().slice(0, LOG_TAG_LENGTH)).filter(Boolean))].slice(0, LOG_TAGS_MAX);
@@ -96,7 +96,7 @@ defineExpose({ focus: () => tool.value?.focus() });
 </script>
 
 <template>
-  <form class="flex flex-col gap-3" :aria-label="entry ? 'Change the entry' : 'New entry'" @submit.prevent="save" @keydown.meta.enter.prevent="save" @keydown.ctrl.enter.prevent="save">
+  <form class="flex flex-col gap-3" :aria-label="entry ? 'Edit entry' : 'New entry'" @submit.prevent="save" @keydown.meta.enter.prevent="save" @keydown.ctrl.enter.prevent="save">
     <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
       <DatePicker v-model="day" label="Day" class="max-sm:col-span-2" required />
       <TimeField v-model="start" label="Started" required />
@@ -106,7 +106,7 @@ defineExpose({ focus: () => tool.value?.focus() });
       <DatePicker v-if="endDay" v-model="endDay" label="Ended on" :min="day" class="max-sm:col-span-2" />
       <p v-else class="self-end text-xs leading-snug text-muted max-sm:col-span-2 sm:pb-1">
         <template v-if="end && usualEnd !== day">Ended the next day. </template>
-        <template v-else-if="!end">No end: it took a moment, or still runs. </template>
+        <template v-else-if="!end">Leave the end time empty if it was instant or is still running. </template>
         <TextButton v-if="end" class="text-xs" @click="endDay = usualEnd">Another day</TextButton>
       </p>
     </div>
@@ -117,23 +117,23 @@ defineExpose({ focus: () => tool.value?.focus() });
     <TextArea ref="command" v-model="f.command" label="Command or request" :rows="1" mono autosize />
     <div class="grid gap-3 sm:grid-cols-2">
       <SuggestField v-model="f.source" label="From address" :suggestions="known.sources" :maxlength="LOG_TEXT.source" placeholder="As the target sees it" />
-      <TextField v-model="f.outcome" label="What came of it" :maxlength="LOG_TEXT.outcome" autocomplete="off" />
+      <TextField v-model="f.outcome" label="Outcome" :maxlength="LOG_TEXT.outcome" autocomplete="off" />
     </div>
     <template v-if="more">
       <div class="grid gap-3 sm:grid-cols-2">
-        <SuggestField v-model="f.account" label="Account used" :suggestions="known.accounts" :maxlength="LOG_TEXT.account" placeholder="Its name, not its password" />
+        <SuggestField v-model="f.account" label="Account used" :suggestions="known.accounts" :maxlength="LOG_TEXT.account" placeholder="User name only, never the password" />
         <TextField v-model="tags" label="Tags" placeholder="recon, web" autocomplete="off" />
       </div>
-      <TextArea v-model="f.description" label="What it was for" :rows="1" autosize />
+      <TextArea v-model="f.description" label="Description" :rows="1" autosize />
       <TextArea v-model="f.output" label="Output" :rows="2" mono autosize placeholder="The lines that matter" />
       <Select v-model="findingId" label="Finding" :options="findings" />
     </template>
 
     <Notice v-if="holds.length">
-      This looks like it holds {{ inWords(holds) }}. Everybody in the security team can read the log, and it goes into backups.
-      <TextButton class="ml-1" @click="takeOut">Take that out</TextButton>
+      This may contain {{ inWords(holds) }}. Everyone on the security team can read the log, and it is included in backups.
+      <TextButton class="ml-1" @click="takeOut">Remove</TextButton>
     </Notice>
-    <p v-else-if="takenOut" role="status" class="text-sm text-muted">Took out {{ inWords(taken!.found) }}. <TextButton @click="putBack">Put back</TextButton></p>
+    <p v-else-if="takenOut" role="status" class="text-sm text-muted">Removed {{ inWords(taken!.found) }}. <TextButton @click="putBack">Undo</TextButton></p>
     <ErrorText v-if="error">{{ error }}</ErrorText>
 
     <div class="flex flex-wrap items-center gap-2">

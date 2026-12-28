@@ -87,7 +87,7 @@ export default definePlugin({
       return {
         notes: [
           { tone: "info", text: `This is ${line(title, 200)} (${detail}${state}). Everyone who can open the finding sees the link, system owners too once it is released.` },
-          ...(asks ? [{ tone: "warning" as const, text: "When it is merged and nothing else is open, Flawtrail asks the testers for a retest by itself." }] : []),
+          ...(asks ? [{ tone: "warning" as const, text: "When it is merged and nothing else is open, Flawtrail requests a retest automatically." }] : []),
         ],
       };
     },
@@ -104,7 +104,7 @@ export default definePlugin({
         throw e;
       });
       if (!news.length) return null;
-      const text = `${names(news)} ${news.length === 1 ? "is" : "are"} merged.${waiting.length ? ` ${names(waiting)} ${waiting.length === 1 ? "is" : "are"} still open.` : ""} Ask for a retest when the fix is in place.`;
+      const text = `${names(news)} ${news.length === 1 ? "is" : "are"} merged.${waiting.length ? ` ${names(waiting)} ${waiting.length === 1 ? "is" : "are"} still open.` : ""} Request a retest when the fix is in place.`;
       return { blocks: [{ type: "note", tone: waiting.length ? "info" : "success", text }], actions: ["askRetest"] };
     },
   },
@@ -115,7 +115,7 @@ export default definePlugin({
       const { news } = await fixes(finding, linksOf(flawtrail), flawtrail);
       if (!news.length) throw new Error("No linked pull request was merged since the last retest.");
       await ask(finding, news, flawtrail);
-      return { message: "The testers were asked for a retest." };
+      return { message: "Retest requested." };
     },
 
     /** Everything that would go wrong later, for each repository in the settings. */
@@ -148,7 +148,7 @@ export default definePlugin({
         }
       }
       for (const w of wrong) flawtrail.log.warn(w);
-      if (wrong.length) throw new Error(`${wrong[0]}${wrong.length > 1 ? ` And ${wrong.length - 1} more, under Latest runs on the plugin's page.` : ""}`);
+      if (wrong.length) throw new Error(`${wrong[0]}${wrong.length > 1 ? ` And ${wrong.length - 1} more, under Recent runs on the plugin's page.` : ""}`);
       return { message: `The token can read ${named.slice(0, 3).join(", ")}${named.length > 3 ? ` and ${named.length - 3} more` : ""}.` };
     },
   },
@@ -193,7 +193,7 @@ export default definePlugin({
       } catch {
         return { status: 400, body: "Choose application/json as the content type of the webhook." };
       }
-      if (!flawtrail.settings.retest) return { body: "Flawtrail doesn't ask for retests by itself, so there is nothing to do." };
+      if (!flawtrail.settings.retest) return { body: "Flawtrail doesn't request retests automatically, so there is nothing to do." };
       const about = given?.action === "closed" ? (await pulls(flawtrail)).filter((p) => p.link.id === given.pull_request?.id) : [];
       if (!about.length) return { body: "Nothing to do." };
       await look([about], (id) => flawtrail.findings.get(id), flawtrail);

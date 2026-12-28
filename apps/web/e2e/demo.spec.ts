@@ -20,7 +20,7 @@ async function enter(page: Page, role: string) {
 
 test("a visitor chooses who to be, comes where the link went, and can be somebody else", async ({ page }) => {
   await page.goto("/engagements");
-  await expect(page.getByRole("heading", { name: "Choose who to be" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Choose a person to sign in as" })).toBeVisible();
   await expect(page.getByLabel("Password")).toHaveCount(0);
   await enter(page, "Security lead");
   await expect(page).toHaveURL(/\/engagements$/);

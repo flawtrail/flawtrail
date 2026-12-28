@@ -140,7 +140,7 @@ watch(systemIds, async (ids, old) => {
 onBeforeRouteLeave((to) => {
   if (!dirty.value) return true;
   toast.warning("Your scope changes aren't saved", {
-    description: "Save them, or leave and lose them.",
+    description: "Save your changes, or leave without saving.",
     action: { label: "Leave anyway", onClick: () => (discard(), navigateTo(to.fullPath)) },
   });
   return false;
@@ -151,25 +151,25 @@ onBeforeRouteLeave((to) => {
   <PageBody width="xl">
     <section class="mb-10" aria-labelledby="scope-systems">
       <h2 id="scope-systems" class="text-sm font-semibold text-ink">Systems under test</h2>
-      <p class="mb-3 mt-0.5 text-sm text-muted">Findings attach to these systems, and their owners get them when the report is delivered.</p>
+      <p class="mb-3 mt-0.5 text-sm text-muted">Findings are linked to these systems. The system owners get them when the report is delivered.</p>
       <EngSystemPicker v-if="canEdit" v-model="systemIds" :systems="choice" />
       <ul v-else-if="e.systems.length" class="flex flex-wrap gap-2">
         <li v-for="s in e.systems" :key="s.id" class="inline-flex h-7 items-center gap-1.5 rounded-md border border-line px-2 text-sm">
           <span class="font-mono text-[0.75rem] font-medium text-ink-2">{{ s.key }}</span>{{ s.name }}
         </li>
       </ul>
-      <p v-else class="text-sm text-faint">None yet.</p>
+      <p v-else class="text-sm text-faint">No systems yet.</p>
     </section>
 
     <div class="mb-3 flex flex-wrap items-end justify-between gap-3">
       <div>
         <h2 class="text-sm font-semibold text-ink">Targets</h2>
-        <p class="mt-0.5 text-sm text-muted">{{ canEdit ? "What the team may test, and what it must leave alone. Targets show in the report's scope section." : "What the team may test, and what it must leave alone." }}</p>
+        <p class="mt-0.5 text-sm text-muted">{{ canEdit ? "What the team may test, and what it must not. Shown in the scope section of the report." : "What the team may test, and what it must not." }}</p>
       </div>
       <Button v-if="canEdit" variant="secondary" size="sm" icon="list-plus" @click="openBulk">Paste a list</Button>
     </div>
 
-    <EmptyState v-if="!rows.length" icon="crosshair" title="Nothing in scope yet" :description="canEdit ? 'Add the URLs, hosts, ranges and apps the team may test. Paste a list to add many at once.' : 'The engagement lead hasn\'t set the scope yet.'" compact>
+    <EmptyState v-if="!rows.length" icon="crosshair" title="No targets yet" :description="canEdit ? 'Add the URLs, hosts, IP ranges and apps the team may test. Paste a list to add several at once.' : 'The engagement lead hasn\'t set the scope yet.'" compact>
       <template v-if="canEdit">
         <Button variant="primary" icon="plus" @click="add(true)">Add a target</Button>
         <Button variant="secondary" icon="list-plus" @click="openBulk">Paste a list</Button>
@@ -183,13 +183,13 @@ onBeforeRouteLeave((to) => {
             <Icon :name="section.icon" :size="15" :class="section.tone" />{{ section.title }}
             <span class="text-xs tabular-nums text-faint">{{ section.list.length }}</span>
           </h3>
-          <p v-if="!section.inScope" class="mb-2 text-xs text-muted">Don't touch these, even when they're reachable from the targets above.</p>
+          <p v-if="!section.inScope" class="mb-2 text-xs text-muted">Don't test these, even if they can be reached from the targets above.</p>
 
           <div class="@container">
             <table v-if="section.list.length" class="sk-table scope-rows">
               <thead>
                 <tr>
-                  <th class="w-40">Kind</th>
+                  <th class="w-40">Type</th>
                   <th>Target</th>
                   <th class="hidden md:table-cell">Notes</th>
                   <th class="hidden w-44 sm:table-cell">System</th>
@@ -199,11 +199,11 @@ onBeforeRouteLeave((to) => {
               <tbody>
                 <tr v-for="r in section.list" :key="r.key" :data-scope-row="r.key">
                   <template v-if="canEdit">
-                    <td class="py-1.5"><Select v-model="r.kind" :options="kindOptions" size="xs" :aria-label="`Kind of ${r.value || 'target'}`" /></td>
+                    <td class="py-1.5"><Select v-model="r.kind" :options="kindOptions" size="xs" :aria-label="`Type of ${r.value || 'target'}`" /></td>
                     <td class="py-1.5">
                       <TextField v-model="r.value" :placeholder="SCOPE_KIND_META[r.kind].placeholder" input-class="font-mono text-[0.75rem]" :error="showErrors && !r.value.trim() ? 'Fill in the target or remove the row.' : null" aria-label="Target" />
                     </td>
-                    <td class="hidden py-1.5 md:table-cell"><TextField v-model="r.notes" placeholder="Accounts, limits, test windows" aria-label="Notes" /></td>
+                    <td class="hidden py-1.5 md:table-cell"><TextField v-model="r.notes" placeholder="Accounts, restrictions, testing hours" aria-label="Notes" /></td>
                     <td class="hidden py-1.5 sm:table-cell"><Select v-model="r.systemId" :options="systemOptions" size="xs" aria-label="System" /></td>
                     <td class="py-1.5 text-right scope-actions">
                       <Menu :items="rowMenu(r, section.list)" placement="bottom-end">
@@ -237,11 +237,11 @@ onBeforeRouteLeave((to) => {
       </div>
     </div>
 
-    <Dialog v-model:open="bulkOpen" title="Paste a list of targets" description="One target per line. The kind is guessed from each line (URL, host, IP range); the choice below is used when it can't tell." size="md">
+    <Dialog v-model:open="bulkOpen" title="Paste a list of targets" description="One target per line. The type (URL, host, IP range) is detected automatically." size="md">
       <div class="flex flex-col gap-4">
         <TextArea v-model="bulk.text" :rows="7" mono autofocus placeholder="https://portal.example.com&#10;api.example.com&#10;10.20.0.0/24" />
         <div class="grid gap-3 sm:grid-cols-2">
-          <Select v-model="bulk.kind" label="Otherwise treat as" :options="kindOptions" />
+          <Select v-model="bulk.kind" label="Type if not detected" :options="kindOptions" />
           <Select v-model="bulk.systemId" label="System" :options="systemOptions" />
         </div>
         <Segmented v-model="bulk.inScope" :options="[{ value: 'in', label: 'In scope' }, { value: 'out', label: 'Out of scope' }]" />

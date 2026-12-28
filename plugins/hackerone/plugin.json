@@ -1,9 +1,9 @@
 {
   "id": "hackerone",
   "name": "HackerOne",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "api": 1,
-  "description": "Brings accepted reports from your HackerOne programme, and shows on the finding where the report stands.",
+  "description": "Imports accepted reports from your HackerOne programme, and shows on the finding where the report stands.",
   "publisher": "Flawtrail",
   "license": "MIT",
   "source": "https://github.com/flawtrail/flawtrail/tree/main/plugins/hackerone",
@@ -12,22 +12,22 @@
   "permissions": ["read:engagements", "read:findings", "read:drafts", "write:inbox", "write:triage"],
   "hosts": ["api.hackerone.com"],
   "settings": [
-    { "key": "identifier", "label": "API token identifier", "type": "text", "required": true, "placeholder": "flawtrail", "help": "The name the token got when it was made." },
-    { "key": "token", "label": "API token", "type": "secret", "required": true, "help": "HackerOne shows it once, when it is made." },
+    { "key": "identifier", "label": "API token identifier", "type": "text", "required": true, "placeholder": "flawtrail", "help": "The name you gave the token." },
+    { "key": "token", "label": "API token", "type": "secret", "required": true, "help": "HackerOne shows it once, when you create it." },
     { "key": "program", "label": "Programme", "type": "text", "required": true, "placeholder": "acme", "help": "Its handle, the last part of its address: acme in hackerone.com/acme." },
     {
       "key": "which",
-      "label": "Which reports",
+      "label": "Reports to import",
       "type": "select",
       "options": [
-        { "value": "accepted", "label": "Triaged ones" },
-        { "value": "open", "label": "New ones too, before anybody looked at them" }
+        { "value": "accepted", "label": "Triaged reports" },
+        { "value": "open", "label": "New reports too" }
       ],
       "default": "accepted"
     },
     { "key": "engagement", "label": "Engagement", "type": "text", "placeholder": "PT-27-003", "help": "With the code of an engagement, reports go to its triage. Leave it empty for the shared inbox." },
     { "key": "hookSecret", "label": "Webhook secret", "type": "secret", "help": "Only for the webhook. The same long, random text as in HackerOne." },
-    { "key": "comment", "label": "Comment on the report when a retest passed", "type": "boolean", "default": false, "help": "An internal comment with the finding's number and address. Only your team on HackerOne can read it. AI agents can then ask to write one too." },
+    { "key": "comment", "label": "Comment on the report when a retest passes", "type": "boolean", "default": false, "help": "An internal comment with the finding's number and address. Only your team on HackerOne can read it. AI agents can then ask to write one too." },
     { "key": "resolve", "label": "Let testers mark a report as resolved", "type": "boolean", "default": false, "help": "Adds a button under the finding, which asks first. AI agents can then ask for it too. The token needs the right to manage reports." }
   ],
   "events": ["retest_passed"],
@@ -40,14 +40,14 @@
       "label": "Mark resolved on HackerOne",
       "icon": "circle-check",
       "who": "edit",
-      "confirm": "This closes the finding's report on HackerOne as resolved, or all of them if it has several. The reporter gets the message “This is fixed. Thank you for your report.” and reputation. It can't be taken back from here."
+      "confirm": "This closes the finding's report on HackerOne as resolved, or all of them if it has several. The reporter gets the message “This is fixed. Thank you for your report.” and reputation. You can't undo this from Flawtrail."
     }
   ],
   "tools": [
     {
       "id": "find_report",
       "title": "Find the report of a finding",
-      "description": "Says which HackerOne report a finding came from and where it stands there now: its status, whether it is still open, when it was sent in, and a link. An empty list means that the finding didn't come from HackerOne. Look here before you ask to comment on a report or to mark it as resolved.",
+      "description": "Says which HackerOne report a finding came from and where it stands there now: its status, whether it is still open, when it was submitted, and a link. An empty list means that the finding didn't come from HackerOne. Look here before you ask to comment on a report or to mark it as resolved.",
       "level": "read",
       "input": [{ "key": "finding", "label": "Finding", "type": "finding", "description": "The finding to look up." }]
     },

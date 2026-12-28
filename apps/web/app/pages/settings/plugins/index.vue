@@ -24,7 +24,7 @@ async function setEnabled(p: InstalledPlugin, enabled: boolean) {
 // ── Browse ──
 const search = ref("");
 const category = ref("");
-const categories = computed(() => [{ label: "All kinds", value: "" }, ...[...new Set((data.value?.available ?? []).map((a) => a.category))].map((c) => ({ label: PLUGIN_CATEGORIES[c] ?? c, value: c }))]);
+const categories = computed(() => [{ label: "All categories", value: "" }, ...[...new Set((data.value?.available ?? []).map((a) => a.category))].map((c) => ({ label: PLUGIN_CATEGORIES[c] ?? c, value: c }))]);
 const offers = computed(() => {
   const q = search.value.trim().toLowerCase();
   return (data.value?.available ?? []).filter((a) => (!category.value || a.category === category.value) && (!q || [a.name, a.description, a.publisher, a.repository?.url ?? ""].some((t) => t.toLowerCase().includes(q))));
@@ -40,7 +40,7 @@ async function lookAgain() {
     await api("/api/plugins/refresh", { method: "POST" });
     await Promise.all([refresh(), refreshCount()]);
     const failed = [data.value!.catalog.error && "the signed list", ...(policy.value.repositories ? data.value!.repositories.filter((r) => r.error).map((r) => shortAddress(r.url)) : [])].filter(Boolean);
-    if (failed.length) toast.error("Not everything could be read", { description: `See Sources for ${failed.slice(0, 3).join(", ")}.` });
+    if (failed.length) toast.error("Some sources couldn't be read", { description: `See Sources for ${failed.slice(0, 3).join(", ")}.` });
     else toast.success(updates.value ? `${plural(updates.value, "plugin")} ${updates.value === 1 ? "has" : "have"} a newer version` : "Everything is up to date");
   } finally {
     refreshing.value = false;
@@ -70,7 +70,7 @@ async function pickFile(e: Event) {
   const file = input.files?.[0];
   input.value = "";
   if (!file) return;
-  if (file.size > 10 * 1024 * 1024) return void toast.error("That file is too large to be a plugin");
+  if (file.size > 10 * 1024 * 1024) return void toast.error("That file is too large for a plugin");
   notes.value = "";
   choice.value = { source: "file", file: await file.text() };
 }
@@ -99,16 +99,16 @@ async function saveRules() {
     saving.value = false;
   }
 }
-const RULE = { official: "Only plugins made by the Flawtrail project.", reviewed: "Also other people's plugins, when a maintainer read that exact version.", unreviewed: "Every plugin on the list, also versions no person has read." } as const;
+const RULE = { official: "Only plugins made by the Flawtrail project.", reviewed: "Also plugins from others, when a Flawtrail maintainer has reviewed that exact version.", unreviewed: "Every plugin on the list, including versions that nobody has reviewed." } as const;
 async function setAll(enabled: boolean) {
   await api("/api/plugins/policy", { method: "PATCH", body: { enabled } });
   await reload();
-  toast.success(enabled ? "Plugins are on" : "All plugins are off", { description: enabled ? "Each one is as you left it." : "Nothing runs until you turn them on again." });
+  toast.success(enabled ? "Plugins are on" : "All plugins are off", { description: enabled ? "Each plugin is on or off as before." : "Nothing runs until you turn them on again." });
 }
 </script>
 
 <template>
-  <AppPage v-if="data" title="Plugins" description="Add ticket systems, chat, scanners and tools. A plugin runs closed off from Flawtrail and gets only what you allow here.">
+  <AppPage v-if="data" title="Plugins" description="Connect ticket systems, chat, scanners and other tools. Plugins run in a sandbox and only get the permissions you allow.">
     <template #actions>
       <Button variant="secondary" icon="shield-check" @click="openRules">Rules</Button>
       <Button v-if="policy.files" variant="secondary" icon="file-up" @click="fileInput?.click()">Install from a file</Button>
@@ -116,7 +116,7 @@ async function setAll(enabled: boolean) {
     </template>
 
     <div v-if="!policy.enabled" class="mb-5 flex flex-wrap items-center gap-3 rounded-lg bg-warning-soft px-4 py-3 text-sm text-ink-2">
-      <Icon name="power" :size="16" class="shrink-0 text-warning" /><span class="min-w-0 flex-1">All plugins are turned off. Nothing runs and nothing of theirs is shown.</span>
+      <Icon name="power" :size="16" class="shrink-0 text-warning" /><span class="min-w-0 flex-1">All plugins are turned off. Nothing runs, and their content is hidden.</span>
       <Button size="sm" variant="primary" @click="setAll(true)">Turn on</Button>
     </div>
     <Notice v-else-if="installed.some((p) => p.enabled) && (!data.host.configured || data.host.problem)" tone="danger" icon="circle-alert" size="md" class="mb-5" role="alert">
@@ -126,14 +126,14 @@ async function setAll(enabled: boolean) {
     <Tabs v-model="tab" list-class="px-0!" :tabs="[{ label: 'Installed', value: 'installed', count: installed.length }, { label: 'Browse', value: 'browse' }, { label: 'Sources', value: 'sources' }]" />
 
     <section v-if="tab === 'installed'" class="pt-5" aria-label="Installed plugins">
-      <p v-if="updates" class="mb-3 text-sm text-muted">{{ plural(updates, "plugin") }} {{ updates === 1 ? "has" : "have" }} a newer version. Nothing changes until you allow it.</p>
+      <p v-if="updates" class="mb-3 text-sm text-muted">{{ plural(updates, "plugin") }} {{ updates === 1 ? "has" : "have" }} a newer version. Nothing is updated until you allow it.</p>
       <table v-if="installed.length" class="sk-table sk-directory table-fixed">
         <thead>
           <tr>
             <th>Plugin</th>
             <th class="hidden w-32 @[40rem]/page:table-cell">Trust</th>
-            <th class="hidden w-36 @[31rem]/page:table-cell">State</th>
-            <th class="hidden w-28 @[46rem]/page:table-cell"><span class="sr-only">Update</span></th>
+            <th class="hidden w-36 @[31rem]/page:table-cell">Status</th>
+            <th class="hidden w-40 @[46rem]/page:table-cell"><span class="sr-only">Update</span></th>
             <th class="w-16 text-right">On</th>
           </tr>
         </thead>
@@ -148,23 +148,23 @@ async function setAll(enabled: boolean) {
                   <p v-if="p.waiting" class="text-xs text-muted">{{ p.waiting.version }} needs Flawtrail {{ p.waiting.needs }}</p>
                   <div :class="['mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-2', p.update ? '@[46rem]/page:hidden' : '@[31rem]/page:hidden']">
                     <StatusMark :tone="pluginState(p, !policy.enabled).tone" :label="pluginState(p, !policy.enabled).label" size="xs" class="@[31rem]/page:hidden" />
-                    <Button v-if="p.update" size="sm" variant="secondary" @click.stop="update(p)">Get {{ p.update.version }}</Button>
+                    <Button v-if="p.update" size="sm" variant="secondary" @click.stop="update(p)">Update to {{ p.update.version }}</Button>
                   </div>
                 </div>
               </div>
             </td>
             <td class="hidden @[40rem]/page:table-cell"><PluginTrust :trust="p.trust" /></td>
             <td class="hidden @[31rem]/page:table-cell"><StatusMark :tone="pluginState(p, !policy.enabled).tone" :label="pluginState(p, !policy.enabled).label" :title="p.stopped || undefined" /></td>
-            <td class="hidden text-right @[46rem]/page:table-cell" @click.stop><Button v-if="p.update" size="sm" variant="secondary" @click="update(p)">Get {{ p.update.version }}</Button></td>
+            <td class="hidden text-right @[46rem]/page:table-cell" @click.stop><Button v-if="p.update" size="sm" variant="secondary" @click="update(p)">Update to {{ p.update.version }}</Button></td>
             <td class="text-right" @click.stop><Switch :model-value="p.enabled" :disabled="!!p.missing.length" :aria-label="`${p.name} on`" class="justify-end" @update:model-value="(v: boolean) => setEnabled(p, v)" /></td>
           </tr>
         </tbody>
       </table>
-      <EmptyState v-else icon="blocks" title="No plugins yet" description="See what is there. You decide what each one may read and which systems it may contact." compact>
+      <EmptyState v-else icon="blocks" title="No plugins yet" description="Browse the plugins you can install. You decide what each one can read and which systems it can contact." compact>
         <Button variant="primary" @click="tab = 'browse'">Browse plugins</Button>
       </EmptyState>
       <div v-if="policy.enabled && installed.length" class="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
-        <p class="text-sm text-muted">If something is wrong and you don't know which plugin it is, stop them all at once.</p>
+        <p class="text-sm text-muted">If something is wrong and you don't know which plugin causes it, turn them all off.</p>
         <Button size="sm" variant="secondary" icon="power" @click="setAll(false)">Turn all off</Button>
       </div>
     </section>
@@ -172,7 +172,7 @@ async function setAll(enabled: boolean) {
     <section v-else-if="tab === 'browse'" class="pt-5" aria-label="Plugins to install">
       <div class="mb-4 flex flex-wrap items-center gap-2">
         <TextField v-model="search" icon="search" type="search" placeholder="Search plugins" aria-label="Search plugins" class="w-full sm:w-72" />
-        <Select v-model="category" :options="categories" aria-label="Kind" class="w-40" />
+        <Select v-model="category" :options="categories" aria-label="Category" class="w-40" />
         <span class="flex-1" />
         <Button v-if="canRefresh" size="sm" variant="ghost" icon="refresh-cw" :loading="refreshing" @click="lookAgain">Check for new versions</Button>
       </div>
@@ -182,35 +182,35 @@ async function setAll(enabled: boolean) {
       <EmptyState v-else-if="!untrusted.length" icon="search" title="No plugins match" compact />
       <section v-if="untrusted.length" :class="checked.length ? 'mt-8' : ''" aria-labelledby="untrusted-heading">
         <h2 id="untrusted-heading" class="flex items-center gap-2 text-md font-semibold text-danger"><Icon name="shield-alert" :size="18" />Untrusted repositories</h2>
-        <p class="mt-1 mb-3 max-w-2xl text-sm leading-relaxed text-ink-2">Nobody checked these plugins. Everything on the cards is what their authors wrote, and it doesn't have to be true.</p>
+        <p class="mt-1 mb-3 max-w-2xl text-sm leading-relaxed text-ink-2">Nobody has reviewed these plugins. The descriptions are written by the authors and may not be true.</p>
         <ul class="grid gap-3 @2xl/page:grid-cols-2 @6xl/page:grid-cols-3">
           <PluginCard v-for="a in untrusted" :key="`${a.repository!.id} ${a.id}`" :plugin="a" @look="pick(a.id, a.newest, a.repository)" />
         </ul>
       </section>
-      <p class="mt-5 text-xs text-muted">Looking for more? See where plugins come from under <button type="button" class="font-medium text-accent hover:underline" @click="tab = 'sources'">Sources</button>.</p>
+      <p class="mt-5 text-xs text-muted">Looking for more? Add sources under <button type="button" class="font-medium text-accent hover:underline" @click="tab = 'sources'">Sources</button>.</p>
     </section>
 
-    <section v-else class="pt-5" aria-label="Where plugins come from">
+    <section v-else class="pt-5" aria-label="Plugin sources">
       <div v-if="canRefresh" class="mb-3 flex justify-end"><Button size="sm" variant="ghost" icon="refresh-cw" :loading="refreshing" @click="lookAgain">Check for new versions</Button></div>
       <PluginSources :data="data" @changed="reload" @rules="openRules" />
     </section>
 
     <PluginInstall v-model:choice="choice" :notes="notes" @installed="done" />
 
-    <Dialog v-model:open="rulesOpen" title="Rules for plugins" description="What administrators may install. Plugins that are installed already stay as they are." size="md">
+    <Dialog v-model:open="rulesOpen" title="Plugin rules" description="What administrators can install. Plugins that are already installed aren't affected." size="md">
       <div class="flex flex-col gap-5">
-        <Field label="From the list">
-          <Segmented v-model="rules.trust" full :options="[{ label: 'Official', value: 'official' }, { label: 'And reviewed', value: 'reviewed' }, { label: 'Everything', value: 'unreviewed' }]" />
+        <Field label="From the plugin list">
+          <Segmented v-model="rules.trust" full :options="[{ label: 'Official', value: 'official' }, { label: 'Official and reviewed', value: 'reviewed' }, { label: 'All', value: 'unreviewed' }]" />
           <p class="mt-1.5 text-xs text-muted">{{ RULE[rules.trust] }}</p>
         </Field>
-        <Switch v-model="rules.files" label="Allow your own plugins" help="From a file, or from the folder on this server. Nobody else has checked them." />
+        <Switch v-model="rules.files" label="Allow your own plugins" help="From a file, or from the plugin folder on this server. Nobody else has reviewed them." />
         <div class="flex flex-col gap-3">
-          <Switch v-model="rules.repositories" label="Allow untrusted git repositories" help="Administrators can add any public repository. Nobody checks what is in it." />
-          <PluginUntrusted v-if="rules.repositories" title="This lets in plugins from people you may not know">
-            <p>A plugin from a repository can send away everything an administrator lets it read. Leave this off unless you need it. Your own plugins are safer in the folder on this server.</p>
+          <Switch v-model="rules.repositories" label="Allow untrusted git repositories" help="Administrators can add any public repository. Nobody reviews what is in it." />
+          <PluginUntrusted v-if="rules.repositories" title="This allows plugins from people you may not know">
+            <p>A plugin from a repository can leak everything an administrator lets it read. Leave this off unless you need it. For your own plugins, the plugin folder on this server is safer.</p>
           </PluginUntrusted>
         </div>
-        <p class="text-xs leading-relaxed text-muted">Trust is about one exact version and its file. It never gives a plugin more freedom: official ones run closed off with the same limits as the rest.</p>
+        <p class="text-xs leading-relaxed text-muted">Trust applies to one exact version. It doesn't give a plugin more access: official plugins run in the same sandbox as the others.</p>
       </div>
       <template #footer>
         <Button variant="ghost" @click="rulesOpen = false">Cancel</Button>

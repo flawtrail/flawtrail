@@ -98,7 +98,7 @@ export const migrationsOf = async (db: Client): Promise<string[]> =>
 /** Throws while the database and this version aren't the same age: an update is on its way. */
 export async function mustMatch(db: Client, known = migrations()): Promise<string[]> {
   const there = await migrationsOf(db);
-  if (there.length !== known.length || there.some((m, i) => m !== known[i])) throw new LockError("Flawtrail is being updated right now. This goes on when that is done.", true);
+  if (there.length !== known.length || there.some((m, i) => m !== known[i])) throw new LockError("Flawtrail is being updated right now. This continues when the update is done.", true);
   return there;
 }
 
@@ -225,7 +225,7 @@ export class Scratch {
 
   /** Makes the tables of that time. The connection works in here until `back`. */
   async make(then: string[]): Promise<void> {
-    if (then.some((m) => !this.known.names.includes(m))) throw new LockError("A newer version of Flawtrail locked this. Update this one first.");
+    if (then.some((m) => !this.known.names.includes(m))) throw new LockError("This was locked by a newer version of Flawtrail. Update Flawtrail first.");
     // The migrations it had are the first ones of ours: they only ever run in their order.
     this.newer = this.known.names.filter((m) => !then.includes(m));
     await this.db.query(`DROP SCHEMA IF EXISTS ${quoted(this.schema)} CASCADE; CREATE SCHEMA ${quoted(this.schema)}; SET LOCAL search_path TO ${quoted(this.schema)}`);
@@ -302,7 +302,7 @@ export async function putBack(db: Client, scratch: string, shape: Shape, engagem
         const n = (await db.query(sql, how === "leftOut" ? [] : [how === "standIn" ? by : null])).rowCount ?? 0;
         if (n) result.touched.add(t.name);
         if (how !== "empty") result[how] += n;
-      } else if ((await db.query(`SELECT 1 FROM ${from} s WHERE ${missing} LIMIT 1`)).rowCount) throw new LockError(`Something this engagement can't be without isn't there any more (${r.table}, ${r.column}).`);
+      } else if ((await db.query(`SELECT 1 FROM ${from} s WHERE ${missing} LIMIT 1`)).rowCount) throw new LockError(`Something this engagement needs was deleted (${r.table}, ${r.column}).`);
     }
     if (t.fate === "cut") {
       const set = Object.keys(t.empty).map((c) => `${quoted(c)} = s.${quoted(c)}`);
@@ -315,7 +315,7 @@ export async function putBack(db: Client, scratch: string, shape: Shape, engagem
     const there = ["Asset", "PluginStore", "Email"].includes(t.name) ? " ON CONFLICT DO NOTHING" : "";
     const wanted = (await db.query(`SELECT count(*)::int AS n FROM ${from}`)).rows[0].n as number;
     const put = (await db.query(`INSERT INTO ${to} (${columns}) SELECT ${columns} FROM ${from}${there}`)).rowCount ?? 0;
-    if (put !== wanted && !there) throw new LockError(`Only ${put} of ${wanted} rows came back for ${t.name}.`);
+    if (put !== wanted && !there) throw new LockError(`Only ${put} of ${wanted} rows were restored for ${t.name}.`);
     result.rows += put;
   }
   if (!(await db.query(`SELECT 1 FROM ${at(scratch, "Engagement")} WHERE id = $1`, [engagementId])).rowCount) throw new LockError("This file is from another engagement.");

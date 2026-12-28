@@ -28,7 +28,7 @@ const id = useId();
             <span class="font-semibold text-ink">{{ e.actor?.name ?? $t("home.activity.automatic") }}</span>
             <span v-if="e.actor?.kind === 'agent'" class="ml-1 rounded-xs bg-accent-soft px-1 py-px text-2xs font-medium text-accent">{{ $t("home.activity.agent") }}</span>
             {{ " " }}
-            <TextParts :text="`activity.did.${e.action}`">
+            <TextParts :text="e.action === 'deleted_finding' ? 'activity.feed.deletedFindingIn' : `activity.did.${e.action}`">
               <template #what>
                 <NuxtLink v-if="e.finding" :to="`/findings/${e.finding.id}`" class="text-ink hover:underline">{{ e.finding.title }}</NuxtLink>
                 <NuxtLink v-else-if="e.engagement" :to="`/engagements/${e.engagement.id}`" class="whitespace-nowrap font-mono text-[0.75rem] text-ink hover:underline">{{ e.engagement.code }}</NuxtLink>

@@ -62,7 +62,7 @@ const id = useId();
                 <Icon v-if="p.id === person?.id" name="check" :size="14" class="text-accent" />
               </button>
             </li>
-            <li v-if="!found.length" class="px-2 py-2 text-sm text-muted">{{ searching ? "Looking…" : "Nobody matches that." }}</li>
+            <li v-if="!found.length" class="px-2 py-2 text-sm text-muted">{{ searching ? "Loading…" : "No matches." }}</li>
           </ul>
         </template>
       </Popover>

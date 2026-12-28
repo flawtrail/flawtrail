@@ -29,15 +29,15 @@ watch(form, () => round.value++);
 
 const preview = computed(() => query.value.preview === "1");
 const names = computed(() => form.value?.values.systemIds.flatMap((id) => form.value!.systems.find((s) => s.id === id)?.name ?? []) ?? []);
-const title = computed(() => (form.value?.last ? `Test ${askTitle(names.value)} again` : "Ask for a test"));
-const description = computed(() => (form.value?.last ? "Filled in from the last test. Change what is different now." : "Tell the security team what you need tested. They answer here, and you get an email when it is planned."));
+const title = computed(() => (form.value?.last ? `Request a new test of ${askTitle(names.value)}` : "Request a test"));
+const description = computed(() => (form.value?.last ? "Filled in from the last test. Change what is different." : "Tell the security team what you need tested. You get an email when it is planned or if they have questions."));
 useHead({ title: () => title.value });
 </script>
 
 <template>
   <PageBody width="xl">
     <PageHeader :title="title" :description="description">
-      <Button v-if="preview" variant="secondary" icon="arrow-left" @click="navigateTo('/settings/asking')">Back to the settings</Button>
+      <Button v-if="preview" variant="secondary" icon="arrow-left" @click="navigateTo('/settings/asking')">Back to settings</Button>
     </PageHeader>
     <AskForm v-if="form" :key="round" :form="form" :preview="preview" @kept="kept" />
   </PageBody>

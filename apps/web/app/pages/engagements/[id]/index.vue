@@ -45,12 +45,12 @@ async function save() {
 const pipeline = computed(() => {
   const f = e.value.findings;
   const steps = [
-    { key: "triage", label: "Triage", count: f.triage, to: `${base.value}/triage`, hint: "Agent and scanner results waiting for a person" },
+    { key: "triage", label: "Triage", count: f.triage, to: `${base.value}/triage`, hint: "Submitted by agents and scanners, waiting to be accepted" },
     { key: "draft", label: "Draft", count: f.draft, to: `${base.value}/findings?state=draft,changes_requested`, hint: "Being written, or sent back by QA" },
     { key: "in_review", label: "In review", count: f.inReview, to: `${base.value}/findings?state=in_review`, hint: "Waiting for a QA reviewer" },
-    { key: "ready", label: "Ready", count: f.ready, to: `${base.value}/findings?state=ready`, hint: "Passed QA, goes in the report" },
+    { key: "ready", label: "Ready", count: f.ready, to: `${base.value}/findings?state=ready`, hint: "Passed QA, included in the report" },
   ];
-  if (e.value.deliveredAt) steps.push({ key: "open", label: "Open with owners", count: f.open, to: `${base.value}/findings?status=open,in_progress,ready_for_retest`, hint: "Released and not fixed yet" });
+  if (e.value.deliveredAt) steps.push({ key: "open", label: "Open", count: f.open, to: `${base.value}/findings?status=open,in_progress,ready_for_retest`, hint: "Released and not fixed yet" });
   return steps;
 });
 const severityTotal = computed(() => Object.values(e.value.findings.severity).reduce((a, b) => a + b, 0));
@@ -101,7 +101,7 @@ const openMine = computed(() => mine.value.items.filter((f) => f.status && !reme
             </div>
           </div>
           <p v-else-if="e.summary" class="max-w-prose whitespace-pre-line text-sm leading-relaxed text-ink-2">{{ e.summary }}</p>
-          <p v-else class="text-sm text-faint">{{ e.access.canManage ? "No summary yet. Say what's being tested and why." : "No summary." }}</p>
+          <p v-else class="text-sm text-faint">{{ e.access.canManage ? "No summary yet. Describe what is being tested and why." : "No summary." }}</p>
         </section>
 
         <EngAsked v-if="e.asked" :asked="e.asked" />
@@ -146,7 +146,7 @@ const openMine = computed(() => mine.value.items.filter((f) => f.status && !reme
               </span>
             </div>
             <table v-if="openMine.length" class="sk-table">
-              <thead class="sr-only"><tr><th>Severity</th><th>Finding</th><th>Status</th><th>Due</th></tr></thead>
+              <thead class="sr-only"><tr><th>Severity</th><th>Finding</th><th>Status</th><th>Due date</th></tr></thead>
               <tbody>
                 <tr v-for="f in openMine" :key="f.id" data-href @click="navigateTo(findingHref(f.id))">
                   <td class="w-[1%]"><SeverityBadge :severity="f.severity" /></td>
@@ -160,7 +160,7 @@ const openMine = computed(() => mine.value.items.filter((f) => f.status && !reme
                 </tr>
               </tbody>
             </table>
-            <p v-else class="text-sm text-muted">Every finding on your systems is closed.</p>
+            <p v-else class="text-sm text-muted">All findings on your systems are closed.</p>
           </template>
           <p v-else class="text-sm text-faint">No findings on your systems in this engagement.</p>
         </section>
@@ -173,8 +173,8 @@ const openMine = computed(() => mine.value.items.filter((f) => f.status && !reme
 
       <!-- Side column -->
       <aside class="flex min-w-0 flex-col gap-8 text-sm">
-        <dl class="grid grid-cols-[96px_minmax(0,1fr)] gap-x-3 gap-y-2.5">
-          <dt class="text-muted">Test window</dt>
+        <dl class="grid grid-cols-[104px_minmax(0,1fr)] gap-x-3 gap-y-2.5">
+          <dt class="text-muted">Testing window</dt>
           <dd class="tabular-nums text-ink-2">{{ dates }}</dd>
           <dt class="text-muted">Type</dt>
           <dd class="text-ink-2">{{ engagementTypeMeta(e.type).label }}</dd>
@@ -204,21 +204,21 @@ const openMine = computed(() => mine.value.items.filter((f) => f.status && !reme
                 <span class="shrink-0 text-xs text-muted" :title="`Criticality: ${CRITICALITY_META[s.criticality as Criticality]?.description ?? s.criticality}`">{{ critLabel(s.criticality) }}</span>
               </div>
               <p class="mt-0.5 text-xs text-muted">
-                <template v-if="s.owners.length">Owned by <template v-for="(o, i) in s.owners" :key="partyKey(o)">{{ !i ? "" : i === s.owners.length - 1 ? " and " : ", " }}<PersonCard :person="o" class="hover:text-ink hover:underline">{{ o.name }}</PersonCard></template></template>
-                <template v-else>{{ e.customer ? `${e.customer.name} has no owner for it` : "No owner set" }}</template>
+                <template v-if="s.owners.length">Owners: <template v-for="(o, i) in s.owners" :key="partyKey(o)">{{ !i ? "" : i === s.owners.length - 1 ? " and " : ", " }}<PersonCard :person="o" class="hover:text-ink hover:underline">{{ o.name }}</PersonCard></template></template>
+                <template v-else>{{ e.customer ? `${e.customer.name} hasn't added an owner` : "No owner" }}</template>
               </p>
             </li>
           </ul>
           <p v-else class="text-faint">
             No systems yet.
-            <NuxtLink v-if="e.access.canManage" :to="`${base}/scope`" class="text-accent hover:underline">Add them in the scope</NuxtLink>
+            <NuxtLink v-if="e.access.canManage" :to="`${base}/scope`" class="text-accent hover:underline">Add systems under Scope</NuxtLink>
           </p>
         </section>
 
         <section v-if="full" aria-labelledby="ov-team">
           <div class="mb-2 flex items-center justify-between">
             <h2 id="ov-team" class="text-sm font-semibold text-ink">Team</h2>
-            <NuxtLink v-if="e.access.canManage" :to="`${base}/settings#team`" class="text-xs font-medium text-muted hover:text-ink">Change</NuxtLink>
+            <NuxtLink v-if="e.access.canManage" :to="`${base}/settings#team`" class="text-xs font-medium text-muted hover:text-ink">Edit</NuxtLink>
           </div>
           <ul class="flex flex-col gap-2">
             <li v-for="m in team" :key="m.id" class="flex min-w-0 items-center justify-between gap-2">
@@ -230,7 +230,7 @@ const openMine = computed(() => mine.value.items.filter((f) => f.status && !reme
         <section v-else-if="lead" aria-labelledby="ov-contact">
           <h2 id="ov-contact" class="mb-2 text-sm font-semibold text-ink">Contact</h2>
           <PersonCard :person="lead" />
-          <p class="mt-1 text-xs text-muted">Leads the engagement. Questions about a finding fit best in its discussion.</p>
+          <p class="mt-1 text-xs text-muted">Engagement lead. For questions about a finding, use the discussion on that finding.</p>
         </section>
 
         <section v-if="full" aria-labelledby="ov-scope">
@@ -247,7 +247,7 @@ const openMine = computed(() => mine.value.items.filter((f) => f.status && !reme
             </ul>
             <p class="mt-2 text-xs text-muted">{{ plural(inScope.length, "target") }} in scope{{ outOfScope.length ? `, ${outOfScope.length} out of scope` : "" }}</p>
           </template>
-          <p v-else class="text-faint">Nothing in scope yet.</p>
+          <p v-else class="text-faint">No targets yet.</p>
         </section>
 
         <section v-if="full && e.checklists.length" aria-labelledby="ov-checklists">

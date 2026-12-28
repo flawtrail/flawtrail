@@ -125,9 +125,9 @@ function groupLabel(k: string) {
   return k in REMEDIATION_META ? (full.value ? `Released: ${REMEDIATION_META[k as RemediationStatus].label.toLowerCase()}` : remediationMeta(k).label) : stateMeta(k).label;
 }
 const groupingOptions = computed(() => [
-  { value: "state" as const, label: full.value ? "By state" : "By status" },
+  { value: "state" as const, label: full.value ? "By QA status" : "By remediation status" },
   { value: "system" as const, label: "By system" },
-  { value: "none" as const, label: "No groups" },
+  { value: "none" as const, label: "Don't group" },
 ]);
 const visible = computed(() => groups.value.flatMap((g) => g.items));
 
@@ -135,7 +135,7 @@ const visible = computed(() => groups.value.flatMap((g) => g.items));
 /** Said where the severity in the same row isn't what this score gives. */
 function ratedApart(f: Item) {
   const shift = cvssShift(f.severity, f.cvssScore);
-  return shift ? `${SEVERITY_META[shift.from].label} by CVSS alone. The testers rated it ${SEVERITY_META[f.severity as Severity].label}.` : "";
+  return shift ? `${SEVERITY_META[shift.from].label} from CVSS. The testers rated it ${SEVERITY_META[f.severity as Severity].label}.` : "";
 }
 const href = (f: Item) => (full.value ? `/engagements/${e.value.id}/findings/${f.id}` : `/findings/${f.id}`);
 
@@ -149,10 +149,10 @@ const { me, can } = useMe();
 const aiEnabled = computed(() => !!me.value?.ai?.enabled && can("ai.use"));
 const aiBlocked = computed(() => e.value.aiExcluded || (!!e.value.label && !!me.value?.ai?.blockedLabels.includes(e.value.label)));
 const newMenu = computed<MenuEntry[]>(() => [
-  { label: "Blank finding", icon: "file-plus-2", description: "Title and severity, then write it up", onSelect: () => (newMode.value = "blank") },
-  { label: "From a template", icon: "layout-template", description: "Start from the library's write-up", onSelect: () => (newMode.value = "template") },
+  { label: "Blank finding", icon: "file-plus-2", description: "Start with a title and severity", onSelect: () => (newMode.value = "blank") },
+  { label: "From a template", icon: "layout-template", description: "Start with text from the library", onSelect: () => (newMode.value = "template") },
   ...(aiEnabled.value
-    ? [{ label: "Draft with AI", icon: "sparkles", description: aiBlocked.value ? "This engagement is kept away from AI" : "Drop in your proof and say what you found", disabled: aiBlocked.value, onSelect: () => (draftOpen.value = true) }]
+    ? [{ label: "Draft with AI", icon: "sparkles", description: aiBlocked.value ? "AI is turned off for this engagement" : "Add evidence and describe what you found", disabled: aiBlocked.value, onSelect: () => (draftOpen.value = true) }]
     : []),
   ...(me.value?.demo ? [] : [{ label: "Import from files", icon: "file-input", description: "Markdown, SysReptor or Ghostwriter", onSelect: () => (importOpen.value = true) }]),
 ]);
@@ -200,12 +200,12 @@ watch(rows, () => (active.value = Math.min(active.value, visible.value.length - 
 <template>
   <PageBody width="xl">
     <div class="mb-4 flex flex-wrap items-center gap-2">
-      <TextField ref="search" v-model="query" icon="search" placeholder="Search titles, write-ups and targets" class="w-full sm:w-72" aria-label="Search findings">
+      <TextField ref="search" v-model="query" icon="search" placeholder="Search titles, descriptions and targets" class="w-full sm:w-72" aria-label="Search findings">
         <template #suffix><span class="hidden sm:inline-flex pointer-coarse:hidden"><Kbd shortcut="/" /></span></template>
       </TextField>
       <EngFilterChip v-model="severities" label="Severity" :options="severityOptions" />
-      <EngFilterChip v-if="full" v-model="states" label="State" :options="stateOptions" />
-      <EngFilterChip v-if="!full || released" v-model="statuses" label="Status" :options="statusOptions" />
+      <EngFilterChip v-if="full" v-model="states" label="QA status" :options="stateOptions" />
+      <EngFilterChip v-if="!full || released" v-model="statuses" label="Remediation status" :options="statusOptions" />
       <EngFilterChip v-if="systemOptions.length > 1" v-model="systems" label="System" :options="systemOptions" />
       <EngFilterChip v-if="full && sourceOptions.length > 1" v-model="sources" label="Source" :options="sourceOptions" />
       <Button v-if="full && (todoCount || withTodos)" size="xs" variant="secondary" icon="list-todo" class="min-h-7 max-sm:min-h-9" :pressed="withTodos" @click="withTodos = !withTodos">{{ $t("findings.todos.filter") }}</Button>
@@ -221,7 +221,7 @@ watch(rows, () => (active.value = Math.min(active.value, visible.value.length - 
 
     <NuxtLink v-if="full && data.counts.triage" :to="`/engagements/${e.id}/triage`" class="mb-4 flex items-center gap-2.5 rounded-md border border-line bg-panel px-3 py-2 text-sm text-ink-2 hover:bg-hover">
       <Icon name="inbox" :size="15" class="text-accent" />
-      <span class="flex-1">{{ plural(data.counts.triage, "result") }} from agents and scans {{ data.counts.triage === 1 ? "is" : "are" }} waiting in triage.</span>
+      <span class="flex-1">{{ plural(data.counts.triage, "finding") }} from agents and scans {{ data.counts.triage === 1 ? "is" : "are" }} waiting in triage.</span>
       <span class="text-xs font-medium text-accent">Review</span>
     </NuxtLink>
 
@@ -234,9 +234,9 @@ watch(rows, () => (active.value = Math.min(active.value, visible.value.length - 
             <th class="w-full">Finding</th>
             <th class="hidden w-[5.25rem] md:table-cell">System</th>
             <th v-if="full" class="hidden w-[4rem] text-right lg:table-cell">CVSS</th>
-            <th v-if="grouping !== 'state'" class="hidden w-[9.375rem] sm:table-cell">{{ full ? "State" : "Status" }}</th>
-            <th class="hidden w-[10rem] @[52rem]/page:table-cell">{{ full ? "Writer" : "Fixers" }}</th>
-            <th v-if="!full || released" class="hidden w-[6.25rem] lg:table-cell">Due</th>
+            <th v-if="grouping !== 'state'" class="hidden w-[9.375rem] sm:table-cell">{{ full ? "QA status" : "Status" }}</th>
+            <th class="hidden w-[10rem] @[52rem]/page:table-cell">{{ full ? "Tester" : "Assignees" }}</th>
+            <th v-if="!full || released" class="hidden w-[6.25rem] lg:table-cell">Due date</th>
             <th class="hidden w-[2.75rem] text-right xl:table-cell"><span class="sr-only">Evidence</span><Icon name="paperclip" :size="13" aria-hidden="true" /></th>
             <th class="hidden w-[6rem] text-right xl:table-cell">Updated</th>
           </tr>
@@ -315,8 +315,7 @@ watch(rows, () => (active.value = Math.min(active.value, visible.value.length - 
     <EmptyState
       v-else-if="filtered"
       icon="list-filter"
-      title="No finding matches"
-      description="Change or clear the filters to see more."
+      title="No findings match" description="Change your search or clear the filters."
     >
       <Button variant="secondary" @click="clearFilters">Clear filters</Button>
     </EmptyState>
@@ -324,7 +323,7 @@ watch(rows, () => (active.value = Math.min(active.value, visible.value.length - 
       v-else
       icon="bug"
       :title="full ? 'No findings yet' : 'No findings on your systems'"
-      :description="full ? 'Write the first finding, or import what you already have. Scans go to triage for the team to accept.' : 'Nothing from this engagement was released on the systems you own.'"
+      :description="full ? 'Create a finding, or import findings from a file. Scan results go to triage first.' : 'No findings from this engagement have been released for the systems you own.'"
     >
       <template v-if="e.access.canWrite">
         <Button variant="primary" icon="plus" @click="newMode = 'blank'">New finding</Button>

@@ -74,7 +74,7 @@ const through = (from: AsyncIterable<Buffer>, by: Transform): AsyncIterable<Buff
 export const packed = (from: AsyncIterable<Buffer>): AsyncIterable<Buffer> => through(from, createGzip());
 export const unpacked = (from: AsyncIterable<Buffer>): AsyncIterable<Buffer> => through(from, createGunzip());
 
-const broken = (cause?: unknown) => new LockError("What is in the locked file isn't as it was written.", false, { cause });
+const broken = (cause?: unknown) => new LockError("The locked file is damaged or was changed.", false, { cause });
 
 export interface Reading {
   head(head: Head): Promise<void> | void;
@@ -121,7 +121,7 @@ export async function readRecords(from: AsyncIterable<Buffer>, use: Reading): Pr
     const first = await next();
     if (first?.kind !== "H") throw broken();
     const head = json<Head>(first.data);
-    if (head.format !== 1) throw new LockError("A newer version of Flawtrail locked this. Update this one first.");
+    if (head.format !== 1) throw new LockError("This was locked by a newer version of Flawtrail. Update Flawtrail first.");
     await use.head(head);
     let tables = 0;
     for (;;) {

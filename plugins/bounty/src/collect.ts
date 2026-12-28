@@ -49,15 +49,15 @@ interface Known {
   engagements: Map<string, string[]>;
   /** Findings by "hackerone:2900104". */
   reports: Map<string, { finding: string; report: Report }>;
-  /** Findings that were handed in by hand, where nobody knows the number yet. */
+  /** Findings that were submitted by hand, where nobody knows the number yet. */
   waiting: Map<string, Report>;
-  /** The title a finding was handed in with, when that is another one than its own. */
+  /** The title a finding was submitted with, when that is another one than its own. */
   sent: Map<string, string>;
   /** Engagements where new reports come in automatically. */
   auto: Set<string>;
-  /** Engagements where nobody has to accept what was handed in. */
+  /** Engagements where nobody has to accept what was submitted. */
   accept: Set<string>;
-  /** "<engagement> <report>" of the ones that were brought in before. */
+  /** "<engagement> <report>" of the ones that were imported before. */
   brought: Set<string>;
 }
 const keyOf = (platform: string, id: string) => `${platform}:${id}`;
@@ -119,7 +119,7 @@ export async function collect(flawtrail: Flawtrail): Promise<{ changed: number; 
 
 /** Stored for nobody in particular, as "looked:<platform>": what its list doesn't say about reports that nobody there has decided about. */
 interface Looked {
-  /** Handed in, which stays so. */
+  /** Submitted, which stays so. */
   sent: string[];
   /** Only begun. Looked at again when it changed, or a day later. */
   drafts: { id: string; stamp: string; at: string }[];
@@ -127,7 +127,7 @@ interface Looked {
 /** As many as one stored value has room for. */
 const LOOKED = 1_000;
 
-/** Everything that was handed in with this account, as the platform's list has it, and apart from it what was only begun there. `more`: some have to be looked at first. */
+/** Everything that was submitted with this account, as the platform's list has it, and apart from it what was only begun there. `more`: some have to be looked at first. */
 async function listAll(flawtrail: Flawtrail, platform: Platform, room: Room): Promise<{ reports: Listed[]; drafts: Listed[]; more: boolean }> {
   const all: Listed[] = [];
   for (let page = 1; page <= PAGES; page++) {
@@ -168,7 +168,7 @@ async function listAll(flawtrail: Flawtrail, platform: Platform, room: Room): Pr
   return { reports, drafts, more };
 }
 
-/** A finding whose report is only a draft there isn't handed in. Once the draft is, the finding gets its report. */
+/** A finding whose report is only a draft there isn't submitted. Once the draft is, the finding gets its report. */
 async function followDrafts(flawtrail: Flawtrail, platform: Platform, known: Known, { reports, drafts, more }: Awaited<ReturnType<typeof listAll>>): Promise<void> {
   for (const { id, href } of drafts) {
     const mine = known.reports.get(keyOf(platform.id, id));
@@ -206,7 +206,7 @@ export async function lookFor(flawtrail: Flawtrail, platform: Platform, programm
 /** Somebody waits for the window, so this looks no longer than that. */
 const LOOK_MS = 8_000;
 /**
- * A report that was handed in to this programme with this account, has one of
+ * A report that was submitted to this programme with this account, has one of
  * these titles and belongs to no finding here: somebody wrote it on the platform
  * itself. The last fetch may know it already, or else the platform is asked.
  * `asked`: it answered. Of a long list it may have shown only the first pages
@@ -325,7 +325,7 @@ export async function bringIn(flawtrail: Flawtrail, platform: Platform, engageme
     const { description, impact, severity, cwe, cvss, affected } = found.text;
     const { findings } = await flawtrail.triage.add(
       engagement,
-      [{ rule: r.id, title: r.title, severity: severity ?? r.rating?.severity ?? "info", cvss: cvss || undefined, cwe: cwe || undefined, affected, description: readable(description) || `Handed in on ${PLATFORMS[platform.id]}, which doesn’t give the text to other programs. Copy it from there: ${r.href}`, impact: readable(impact), references: [r.href] }],
+      [{ rule: r.id, title: r.title, severity: severity ?? r.rating?.severity ?? "info", cvss: cvss || undefined, cwe: cwe || undefined, affected, description: readable(description) || `Submitted on ${PLATFORMS[platform.id]}, which doesn’t give the text to other programs. Copy it from there: ${r.href}`, impact: readable(impact), references: [r.href] }],
       { source: PLATFORMS[platform.id] },
     );
     room.calls -= 2;
@@ -360,7 +360,7 @@ async function adopt(flawtrail: Flawtrail, platform: Platform, known: Known, nam
   } while (after);
 }
 
-/** Reports that were handed in before Flawtrail knew about them. The same title in the same programme is the same report. */
+/** Reports that were submitted before Flawtrail knew about them. The same title in the same programme is the same report. */
 async function linkByTitle(flawtrail: Flawtrail, platform: Platform, known: Known, engagements: string[], reports: Listed[]): Promise<Listed[]> {
   const taken = new Set([...known.reports.values()].map((r) => r.finding));
   const findings = (await inTurn(engagements, (e) => findingsOf(flawtrail, e))).flat().filter((f) => !taken.has(f.id));

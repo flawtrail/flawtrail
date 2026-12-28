@@ -13,7 +13,7 @@ const KEEP_MS = 30 * 24 * 60 * 60_000;
 export const webhookPause = (attempt: number) => WEBHOOK_PAUSES[Math.min(attempt, WEBHOOK_PAUSES.length) - 1]!;
 
 function explain(status: number): string {
-  if (status >= 300 && status < 400) return "The receiver answered with a redirect, which isn't followed. Use the final address.";
+  if (status >= 300 && status < 400) return "The receiver answered with a redirect, which isn't followed. Use the final URL.";
   return `The receiver answered with status ${status}.`;
 }
 
@@ -69,7 +69,7 @@ function readSecret(stored: string): string {
   } catch {
     // SECRETS_KEY changed since it was stored.
   }
-  throw new OutboundError("The signing secret can't be read. Make a new one.", true);
+  throw new OutboundError("The signing secret can't be read. Generate a new one.", true);
 }
 
 /** Drops old deliveries, and closes those whose job is gone (its worker died on the last attempt). */

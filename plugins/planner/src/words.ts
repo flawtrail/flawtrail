@@ -6,7 +6,7 @@ import type { Clash, Missed, Reason } from "./people.ts";
 // later version may have more of them.
 
 const STATUS: Record<string, string> = { planned: "Planned", active: "Testing", reporting: "Reporting", delivered: "Delivered", closed: "Closed" };
-const ROLE: Record<string, string> = { lead: "Lead", tester: "Tester", reviewer: "QA reviewer", agent: "Agent", observer: "Observer" };
+const ROLE: Record<string, string> = { lead: "Lead", tester: "Tester", reviewer: "QA reviewer", agent: "AI agent", observer: "Observer" };
 const TYPE: Record<string, string> = {
   web_app: "Web application", api: "API", mobile_app: "Mobile app", external_network: "External infrastructure", internal_network: "Internal network",
   cloud: "Cloud configuration", ot: "Industrial control systems", code_review: "Source code review", red_team: "Red team", retest: "Retest",

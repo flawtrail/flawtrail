@@ -25,10 +25,10 @@ export default defineEventHandler(async (event) => {
   if (await prisma.user.findUnique({ where: { email: b.email } })) throw createError({ statusCode: 409, statusMessage: "Someone already has that email address." });
   const role = await prisma.role.findUnique({ where: { id: b.roleId } });
   if (!role || role.key === PLUGIN_ROLE) throw createError({ statusCode: 400, statusMessage: "Choose a role." });
-  if (AGENT_ROLES.has(role.key)) throw createError({ statusCode: 400, statusMessage: "That role is for AI agents. Create agents under Settings → Agents." });
-  assertWithinReach(actor, role.permissions, "You can't give somebody a role that may do more than your own.");
+  if (AGENT_ROLES.has(role.key)) throw createError({ statusCode: 400, statusMessage: "That role is for AI agents. Create agents under Settings → Agents and API keys." });
+  assertWithinReach(actor, role.permissions, "You can't give somebody a role with more permissions than your own.");
   const vendor = b.vendorId ? await prisma.vendor.findUnique({ where: { id: b.vendorId } }) : null;
-  if (b.vendorId && (!vendor || vendor.archived)) throw createError({ statusCode: 400, statusMessage: "Choose a vendor that exists." });
+  if (b.vendorId && (!vendor || vendor.archived)) throw createError({ statusCode: 400, statusMessage: "That consultancy doesn't exist." });
   const belongs = { customerId: b.customerId ?? null, someCustomers: !b.customerId && !!b.someCustomers, worksFor: b.worksFor ?? [] };
   await assertBelongs(belongs, role, vendor?.id ?? null);
   const user = await prisma.user.create({

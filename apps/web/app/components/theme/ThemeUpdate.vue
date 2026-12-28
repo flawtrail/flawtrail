@@ -42,22 +42,22 @@ async function take() {
 
 <template>
   <Dialog v-model:open="open" :title="about ? `Version ${about.to} of ${name}` : name" size="md">
-    <LoadingText v-if="!about && !problem" class="py-4">Looking at the new version…</LoadingText>
+    <LoadingText v-if="!about && !problem" class="py-4">Loading the new version…</LoadingText>
     <div v-if="about" class="flex flex-col gap-4 text-sm">
       <p class="flex flex-wrap items-center gap-2 text-muted">You have version {{ about.from }}. <PluginTrust :trust="about.trust" /></p>
       <section v-if="about.notes.length" aria-label="What is new" class="flex flex-col gap-3">
         <div v-for="n in about.notes" :key="n.version"><h3 class="font-semibold text-ink">New in {{ n.version }}</h3><p class="mt-0.5 whitespace-pre-line text-ink-2 [overflow-wrap:anywhere]">{{ n.notes }}</p></div>
       </section>
-      <section aria-label="What stays">
-        <h3 class="font-semibold text-ink">What you changed stays</h3>
-        <p class="mt-0.5 text-ink-2">Your name and logos<template v-if="about.changed.length">, and also: {{ listed(about.changed.slice(0, 12)) }}<template v-if="about.changed.length > 12"> and {{ about.changed.length - 12 }} more</template></template>. Everything else becomes as in the new version.</p>
+      <section aria-label="What is kept">
+        <h3 class="font-semibold text-ink">Your changes are kept</h3>
+        <p class="mt-0.5 text-ink-2">Your name, your logos<template v-if="about.changed.length">, {{ listed(about.changed.slice(0, 12)) }}<template v-if="about.changed.length > 12"> and {{ about.changed.length - 12 }} more</template></template>. Everything else is updated.</p>
       </section>
-      <p class="text-ink-2">It goes into the draft, so you can see what changes on your pages, and undo it. Reports being worked on get it when you publish, delivered reports never do.</p>
+      <p class="text-ink-2">The update is added to the draft, so you can compare the pages and undo it. Draft reports get it when you publish. Delivered reports don't change.</p>
     </div>
     <ErrorText v-if="problem" class="mt-3">{{ problem }}</ErrorText>
     <template #footer>
-      <Button variant="ghost" @click="open = false">Not now</Button>
-      <Button v-if="about" variant="primary" :loading="busy" @click="take">Put it in the draft</Button>
+      <Button variant="ghost" @click="open = false">Cancel</Button>
+      <Button v-if="about" variant="primary" :loading="busy" @click="take">Update draft</Button>
     </template>
   </Dialog>
 </template>

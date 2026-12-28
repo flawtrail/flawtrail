@@ -88,7 +88,7 @@ export function cleanNarrative(from: Partial<Narrative>): Narrative {
   try {
     return Object.fromEntries(NARRATIVE_KEYS.map((k) => [k, from[k] ? normalizeDocument(from[k] as DocNode) : null])) as Narrative;
   } catch {
-    throw createError({ statusCode: 400, statusMessage: "That write-up isn't a valid document." });
+    throw createError({ statusCode: 400, statusMessage: "The text couldn't be saved, because its format isn't valid." });
   }
 }
 

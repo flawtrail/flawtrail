@@ -16,9 +16,9 @@
     "failed": "Klarte ikke å lagre passordet. Prøv igjen.",
     "firstTitle": "Sett opp kontoen din",
     "firstAbout": "Du er den første administratoren. Passordet du brukte, slutter å virke når du lagrer.",
-    "about": "Det du logget inn med, ble laget til deg og virker bare til du har lagret ditt eget.",
+    "about": "Du logget inn med et midlertidig passord. Velg ditt eget for å fortsette.",
     "yourName": "Navnet ditt",
-    "emailHelp": "Du logger inn med den fra nå av.",
+    "emailHelp": "Du bruker denne til å logge inn.",
     "length": "Minst 10 tegn.",
     "repeat": "Gjenta passordet",
     "save": "Lagre og fortsett"
@@ -31,14 +31,14 @@
     "newPhone": "Ny telefon? Sett opp totrinnsinnlogging på nytt under Kontoen din.",
     "failed": "Klarte ikke å sjekke koden. Prøv igjen.",
     "recoveryTitle": "Bruk en gjenopprettingskode",
-    "recoveryAbout": "En av kodene du lagret da du satte opp totrinnsinnlogging. Hver av dem virker én gang.",
-    "about": "Passordet er riktig. Åpne autentiseringsappen og skriv inn de seks sifrene den viser.",
+    "recoveryAbout": "Skriv inn en av kodene du lagret da du satte opp totrinnsinnlogging. Hver kode virker én gang.",
+    "about": "Skriv inn den sekssifrede koden fra autentiseringsappen.",
     "recoveryCode": "Gjenopprettingskode",
     "code": "Kode",
-    "useApp": "Bruk en kode fra appen",
+    "useApp": "Bruk en kode fra appen i stedet",
     "useRecovery": "Bruk en gjenopprettingskode i stedet",
     "someoneElse": "Logg inn som en annen",
-    "lostCodes": "Har du mistet kodene også? En administrator kan slå av totrinnsinnloggingen din."
+    "lostCodes": "Har du mistet gjenopprettingskodene også? En administrator kan slå av totrinnsinnlogging for deg."
   },
   "setup": {
     "title": "Sett opp totrinnsinnlogging",
@@ -46,28 +46,28 @@
     "saved": "Jeg har lagret dem",
     "turnOn": "Slå på og fortsett",
     "making": "Lager en QR-kode…",
-    "asked": "Organisasjonen ber om en kode fra telefonen etter passordet, så det ikke holder å ha stjålet passordet.",
-    "askedBy": "{{organisation}} ber om en kode fra telefonen etter passordet, så det ikke holder å ha stjålet passordet."
+    "asked": "Organisasjonen krever en kode fra en autentiseringsapp i tillegg til passordet.",
+    "askedBy": "{{organisation}} krever en kode fra en autentiseringsapp i tillegg til passordet."
   },
   "demo": {
-    "title": "Velg hvem du vil være",
-    "about": "De ser hver sine ting. Du trenger ikke å registrere deg.",
-    "shared": "Alle deler denne demoen, og den starter på nytt hver natt. Ikke skriv noe ekte i den."
+    "title": "Velg hvem du vil logge inn som",
+    "about": "Hver person har sin egen rolle og ser forskjellige ting. Du trenger ikke å registrere deg.",
+    "shared": "Alle deler denne demoen, og den nullstilles hver natt. Ikke skriv inn noe konfidensielt."
   },
   "recovery": {
     "copied": "Gjenopprettingskodene er kopiert",
-    "copyByHand": "Merk kodene og kopier dem selv, eller last dem ned.",
-    "about": "Mister du telefonen, slipper en av disse deg inn i stedet for en kode. Hver av dem virker én gang. Oppbevar dem der du har passord, og ikke bare på telefonen: <strong>du får ikke se dem igjen.</strong>",
+    "copyByHand": "Merk kodene og kopier dem, eller last dem ned.",
+    "about": "Hvis du mister telefonen, kan du logge inn med en av disse kodene. Hver kode virker én gang. Oppbevar dem et trygt sted, for eksempel i en passordhåndterer, og ikke bare på telefonen. <strong>Du får ikke se dem igjen.</strong>",
     "title": "Gjenopprettingskoder"
   },
   "scan": {
     "copied": "Nøkkelen er kopiert",
     "copyByHand": "Merk nøkkelen og kopier den selv.",
     "scan": "1. Skann denne med en autentiseringsapp",
-    "anyApp": "Hvilken som helst, for eksempel den i passordhåndtereren eller på telefonen.",
+    "anyApp": "Alle autentiseringsapper virker, også den som er innebygd i telefonen eller passordhåndtereren.",
     "qrCode": "QR-kode med nøkkelen under",
-    "cantScan": "Kan du ikke skanne den, eller er den på denne enheten? Skriv eller lim inn denne nøkkelen i appen:",
+    "cantScan": "Kan du ikke skanne den? Skriv inn denne nøkkelen i appen i stedet:",
     "copy": "Kopier nøkkelen",
-    "type": "2. Skriv inn de seks sifrene appen viser"
+    "type": "2. Skriv inn den sekssifrede koden fra appen"
   }
 }

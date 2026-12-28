@@ -25,7 +25,7 @@ export default defineEventHandler(async (event) => {
   let size = 0;
   const add = (path: string, data: Buffer) => {
     size += data.length;
-    if (size > MAX_BYTES) throw createError({ statusCode: 413, statusMessage: "The findings and their evidence are more than 500 MB, which is too much for one download." });
+    if (size > MAX_BYTES) throw createError({ statusCode: 413, statusMessage: "The findings and their evidence are larger than 500 MB, which is the limit for one download." });
     files.push({ path, data });
   };
   /** The path of an upload in the ZIP, seen from a finding, or null when its file is gone. */

@@ -34,7 +34,7 @@ async function send(body: object, done: string) {
   errors.value = {};
   try {
     const { cleared } = await api<{ cleared: string[] }>(`/api/plugins/${props.plugin.id}`, { method: "PATCH", body, quiet: true });
-    if (cleared.length) toast.warning(`Type ${cleared.join(" and ")} again`, { description: "The address changed, so Flawtrail removed it rather than send it somewhere new." });
+    if (cleared.length) toast.warning(`Type ${cleared.join(" and ")} again`, { description: "The address changed. For security, Flawtrail doesn't send the stored secret to a new address." });
     else toast.success(done);
     emit("saved");
   } catch (e) {

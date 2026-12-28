@@ -26,28 +26,28 @@ export default defineEventHandler(async (event) => {
   if (b.password && b.password.length < PASSWORD_MIN) throw createError({ statusCode: 400, statusMessage: `Passwords need at least ${PASSWORD_MIN} characters.` });
   const role = b.roleId ? await prisma.role.findUnique({ where: { id: b.roleId } }) : null;
   if (b.roleId && (!role || role.key === PLUGIN_ROLE)) throw createError({ statusCode: 400, statusMessage: "Choose a role." });
-  if (role) assertWithinReach(actor, role.permissions, "You can't give somebody a role that may do more than your own.");
+  if (role) assertWithinReach(actor, role.permissions, "You can't give somebody a role with more permissions than your own.");
   const agentRole = !!role && !!BUILTIN_ROLES.find((r) => r.key === role.key)?.agent;
   if (role && agentRole !== (target.kind === "agent")) {
-    throw createError({ statusCode: 400, statusMessage: target.kind === "agent" ? "Agents keep an agent role." : "That role is for AI agents." });
+    throw createError({ statusCode: 400, statusMessage: target.kind === "agent" ? "Agents must have an agent role." : "That role is for AI agents." });
   }
   if (target.kind === "agent" && b.password !== undefined) throw createError({ statusCode: 400, statusMessage: "Agents don't have passwords. They use API keys." });
   // Your own asks for the current one first (api/account/password.post.ts).
   if (b.password !== undefined && id === actor.id) throw createError({ statusCode: 409, statusMessage: "Change your own password under Your account." });
   if (b.vendorId) {
     const vendor = await prisma.vendor.findUnique({ where: { id: b.vendorId } });
-    if (!vendor || vendor.archived) throw createError({ statusCode: 400, statusMessage: "Choose a vendor that exists." });
+    if (!vendor || vendor.archived) throw createError({ statusCode: 400, statusMessage: "That consultancy doesn't exist." });
   }
   const customerId = b.customerId === undefined ? target.customerId : b.customerId;
   const belongs = { customerId, someCustomers: !customerId && (b.someCustomers ?? target.someCustomers), worksFor: b.worksFor ?? target.worksFor.map((w) => w.customerId) };
   const moved = b.customerId !== undefined || b.someCustomers !== undefined || b.worksFor !== undefined;
-  if (moved && target.kind === "agent") throw createError({ statusCode: 400, statusMessage: "An agent reaches the engagements it is on, whoever those are for." });
+  if (moved && target.kind === "agent") throw createError({ statusCode: 400, statusMessage: "Agents only have access to the engagements they are added to." });
   if (moved || role || b.vendorId) await assertBelongs(belongs, role ?? target.role, b.vendorId === undefined ? target.vendorId : b.vendorId);
   if (moved) await assertNothingLeftBehind(id, belongs);
   if (b.isActive === false && id === actor.id) throw createError({ statusCode: 409, statusMessage: "You can't deactivate your own account." });
   const everywhere = !belongs.customerId && !belongs.someCustomers;
   if (b.isActive === false || b.roleId || !everywhere) await assertAdminRemains({ userId: id, active: b.isActive !== false && everywhere, roleId: b.roleId });
-  if (id === actor.id && !everywhere) throw createError({ statusCode: 409, statusMessage: "You can't shut yourself out of the other customers." });
+  if (id === actor.id && !everywhere) throw createError({ statusCode: 409, statusMessage: "You can't remove your own access to the other customers." });
 
   const passwordHash = b.password === undefined ? undefined : b.password ? await hashPassword(b.password) : null;
   const leftGroups = await prisma.$transaction(async (tx) => {

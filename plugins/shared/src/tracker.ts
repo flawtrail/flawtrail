@@ -99,7 +99,7 @@ export const tracker = (connect: (flawtrail: Flawtrail) => Tracker): PluginDefin
         const { finding, ticket, why } = await ticketOf(id, there, flawtrail);
         if (!ticket) throw new Error(why);
         await there.comment(ticket.id, wordsOf(text, finding));
-        return { message: `Written on ${ticket.name}`, href: ticket.url };
+        return { message: `Commented on ${ticket.name}`, href: ticket.url };
       },
     },
 
@@ -109,8 +109,8 @@ export const tracker = (connect: (flawtrail: Flawtrail) => Tracker): PluginDefin
         if (ticket) throw new Error(already(ticket));
         const { name, place } = connect(flawtrail);
         const full = flawtrail.settings.content === "full";
-        const gets = full ? "the full write-up, which says how to exploit the hole" : "the finding's title, severity, CVSS, targets and a link";
-        return { notes: [{ tone: full ? "warning" : "info", text: `The ticket gets ${gets}. Everyone who can read ${place} in ${name} can read it, and ${name} may send it by e-mail.` }] };
+        const gets = full ? "the full write-up, which says how to exploit the vulnerability" : "the finding's title, severity, CVSS, targets and a link";
+        return { notes: [{ tone: full ? "warning" : "info", text: `The ticket gets ${gets}. Everyone who can read ${place} in ${name} can read it, and ${name} may send it by email.` }] };
       },
 
       async comment({ finding }, flawtrail) {
@@ -119,7 +119,7 @@ export const tracker = (connect: (flawtrail: Flawtrail) => Tracker): PluginDefin
         if (!ticket) throw new Error(why);
         return {
           notes: [
-            { tone: "warning", text: `Everyone who can read ${ticket.name} in ${there.name} can read this, and ${there.name} may send it by e-mail.` },
+            { tone: "warning", text: `Everyone who can read ${ticket.name} in ${there.name} can read this, and ${there.name} may send it by email.` },
             ...(ticket.stage === "done" ? [{ tone: "info" as const, text: `${ticket.name} is ${ticket.status} in ${there.name}. A comment doesn't open it again.` }] : []),
           ],
         };
@@ -146,11 +146,11 @@ export const tracker = (connect: (flawtrail: Flawtrail) => Tracker): PluginDefin
         // Also comes when only the ticket was changed.
         return from === to ? undefined : tell(event, connect, flawtrail, () => `The status in Flawtrail changed from ${WORDS[from!] ?? from} to ${WORDS[to!] ?? to}.`);
       },
-      requested_retest: (event, flawtrail) => tell(event, connect, flawtrail, () => "Someone asked for a retest of the fix."),
+      requested_retest: (event, flawtrail) => tell(event, connect, flawtrail, () => "Somebody requested a retest."),
       retest_passed: (event, flawtrail) => tell(event, connect, flawtrail, () => "The retest shows that the fix works. The finding is resolved."),
       retest_failed: (event, flawtrail) => tell(event, connect, flawtrail, () => "The retest shows that the finding is still open. The fix needs more work."),
       accepted_risk: (event, flawtrail) => tell(event, connect, flawtrail, (f) => `The risk is accepted${f.riskUntil ? ` until ${f.riskUntil.slice(0, 10)}` : ""}.`),
-      risk_acceptance_expired: (event, flawtrail) => tell(event, connect, flawtrail, () => "The time the risk was accepted for is over. The finding is open again."),
+      risk_acceptance_expired: (event, flawtrail) => tell(event, connect, flawtrail, () => "The risk acceptance expired. The finding is open again."),
       marked_false_positive: (event, flawtrail) => tell(event, connect, flawtrail, () => "The testers marked the finding as a false positive. Nothing has to be fixed."),
     },
 
@@ -189,7 +189,7 @@ export const tracker = (connect: (flawtrail: Flawtrail) => Tracker): PluginDefin
        * from the system itself, so an old call that is sent again does no harm.
        */
       async changed({ headers, body }, flawtrail) {
-        if (!(await flawtrail.secrets.has("hookSecret"))) return { status: 403, body: "Fill in the secret for incoming calls in Flawtrail first." };
+        if (!(await flawtrail.secrets.has("hookSecret"))) return { status: 403, body: "Fill in the webhook secret in Flawtrail first." };
         if (!(await hasSecret(headers, "hookSecret", flawtrail))) return { status: 401, body: "The secret is wrong. Is it the same as in Flawtrail?" };
         const there = connect(flawtrail);
         let id: string | null;

@@ -46,7 +46,7 @@ function phrase(a: ActivityItem): string {
     case "removed_evidence":
       return m.what ? `removed the evidence “${m.what}”` : "removed evidence";
     case "marked_picture":
-      return "marked up a picture";
+      return "edited a picture";
     case "restored_finding_version":
       return m.version ? `restored version ${m.version}` : "restored an earlier version";
     case "agent_submitted_finding":
@@ -58,11 +58,11 @@ function phrase(a: ActivityItem): string {
     case "released_finding":
       return "released it to the system owner";
     case "changed_remediation":
-      return m.from && m.to && m.from !== m.to ? `changed the status from ${word(m.from)} to ${word(m.to)}` : m.ticket !== undefined ? "updated the ticket" : "updated the remediation";
+      return m.from && m.to && m.from !== m.to ? `changed the status from ${word(m.from)} to ${word(m.to)}` : m.ticket !== undefined ? "updated the ticket" : "updated the remediation status";
     case "assigned_finding":
-      return [m.added && `asked ${m.added} to fix it`, m.removed && `took ${m.removed} off the fix`].filter(Boolean).join(" and ") || (m.to ? `asked ${m.to} to fix it` : "changed who fixes it");
+      return [m.added && `assigned it to ${m.added}`, m.removed && `unassigned ${m.removed}`].filter(Boolean).join(" and ") || (m.to ? `assigned it to ${m.to}` : "changed the assignees");
     case "requested_retest":
-      return "asked for a retest";
+      return "requested a retest";
     case "retest_passed":
       return "verified the fix";
     case "retest_failed":
@@ -72,21 +72,21 @@ function phrase(a: ActivityItem): string {
     case "risk_acceptance_expired":
       return "risk acceptance expired";
     case "marked_false_positive":
-      return "marked it a false positive";
+      return "marked it as a false positive";
     case "commented":
-      return m.wasInternal ? "shared an internal comment with the owners and fixers" : m.visibility === "shared" ? "commented, shared with the owners and fixers" : "commented";
+      return m.wasInternal ? "shared an internal comment with the owners and assignees" : m.visibility === "shared" ? "commented to the owners and assignees" : "commented";
     case "used_plugin":
-      return m.used ? `used “${m.used}” from ${m.name}${m.askedBy ? `, as ${m.askedBy} asked` : ""}` : "used a plugin";
+      return m.used ? `used “${m.used}” from ${m.name}${m.askedBy ? `, requested by ${m.askedBy}` : ""}` : "used a plugin";
     case "changed_plugin_report":
       return `changed “${m.used}” from ${m.name}`;
     case "asked_plugin":
-      return `asked to use “${m.used}” from ${m.name}`;
+      return `asked for approval to use “${m.used}” from ${m.name}`;
     case "refused_plugin":
-      return `said no to ${m.askedBy ?? "an agent"}, who wanted to use “${m.used}” from ${m.name}`;
+      return `declined a request from ${m.askedBy ?? "an agent"} to use “${m.used}” from ${m.name}`;
     case "cancelled_plugin":
-      return `took back its request to use “${m.used}” from ${m.name}`;
+      return `withdrew its request to use “${m.used}” from ${m.name}`;
     case "used_ai":
-      return m.action === "suggest_facts" ? "had AI suggest the facts" : "used the writing assistant";
+      return m.action === "suggest_facts" ? "used AI to suggest facts" : "used the AI assistant";
     default:
       return a.label;
   }
@@ -95,7 +95,7 @@ function phrase(a: ActivityItem): string {
 
 <template>
   <div>
-    <p v-if="!items.length" class="py-1 text-sm text-faint">Nothing yet.</p>
+    <p v-if="!items.length" class="py-1 text-sm text-faint">No activity yet.</p>
     <ol v-else class="relative flex flex-col">
       <li v-for="a in shown" :key="a.id" class="relative flex gap-3 py-1.5 text-sm">
         <span class="relative z-10 mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-bg text-muted">

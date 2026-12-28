@@ -4,9 +4,9 @@
 
 - **What Bugcrowd answered can be kept.** Its API only tells that somebody wrote. Paste one answer or
   the whole conversation with *Paste what they wrote* on the finding, or let an agent save it. It goes
-  into the discussion with who pasted it and when, and *Your turn* knows what they asked. Paste the
+  into the discussion with who pasted it and when, and *To do* knows what they asked. Paste the
   conversation again later, and only what is new is added.
-- **Correct where a report stands**, also as *Not applicable*, *Informational*, *Not reproducible* or
+- **Correct the status of a report**, also as *Not applicable*, *Informational*, *Not reproducible* or
   *Out of scope*, and with a reason. An agent can do it too. The report says who set it and what the
   platform still says, and what the platform says next counts again.
 - **Rules for testing** on each engagement: the headers to send, the highest request rate, whether
@@ -14,8 +14,14 @@
   them in, and agents get them before they test. What looks like a password, a token or a key is
   refused.
 - Agents see which findings came in from a platform without a text, so that they can write it.
-- When an agent asks you to hand in a report with pictures, it knows that they don't go along and
+- When an agent asks you to submit a report with pictures, it knows that they don't go along and
   where you find them, and can tell you.
+
+## 1.4.1
+
+Usual words for what it does. You *submit* a report instead of handing it in, and *import* reports
+instead of bringing them in. *Your turn* is called *To do*, and a report shows its *Status* and whether
+it is waiting for you or for them. The names of the tools for agents are the same.
 
 ## 1.4.0
 

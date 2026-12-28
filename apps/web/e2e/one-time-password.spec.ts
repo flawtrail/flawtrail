@@ -51,7 +51,7 @@ test("a one-time password only lets people choose their own", async ({ page, pla
     await page.getByLabel("New password").fill(given!);
     await page.getByLabel("Repeat the password").fill(given!);
     await save.click();
-    await expect(page.getByRole("alert")).toHaveText(/another password than the one you were given/);
+    await expect(page.getByRole("alert")).toHaveText(/a different password from the one you were given/);
 
     await page.getByLabel("New password").fill("my-own-password-now");
     await page.getByLabel("Repeat the password").fill("my-own-password-now");

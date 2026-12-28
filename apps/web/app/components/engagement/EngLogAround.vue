@@ -18,10 +18,10 @@ const zone = ref(mine);
 const address = ref("");
 const minutes = ref("15");
 const MINUTES = [
-  { value: "5", label: "5 minutes around it" },
-  { value: "15", label: "15 minutes around it" },
-  { value: "60", label: "An hour around it" },
-  { value: "240", label: "Four hours around it" },
+  { value: "5", label: "Within 5 minutes" },
+  { value: "15", label: "Within 15 minutes" },
+  { value: "60", label: "Within an hour" },
+  { value: "240", label: "Within 4 hours" },
 ];
 
 const busy = ref(false);
@@ -35,9 +35,9 @@ async function look(second?: string) {
   error.value = "";
   const name = zone.value.trim();
   if (!isZone(name)) return void (error.value = "Choose a time zone from the list, such as Europe/Oslo.");
-  if (!day.value || !time.value) return void (error.value = "Say which day and what time it was.");
+  if (!day.value || !time.value) return void (error.value = "Enter the day and time.");
   const then = timeIn(name, `${day.value}T${time.value}`);
-  if (!then) return void (error.value = "The clocks there were set forward past that time, so it never was. Check the time zone.");
+  if (!then) return void (error.value = "That time doesn't exist, because the clocks were set forward. Check the time and time zone.");
   busy.value = true;
   const at = second ?? then.at.toISOString();
   try {
@@ -63,10 +63,10 @@ const lists = computed(() => {
   const about = !!asked.value?.address;
   return [
     { title: about ? `About ${asked.value!.address}` : "Around that time", items: about ? a.matching : a.others },
-    { title: "Started before, without an end", items: a.open },
-    { title: "Something else around that time", items: about ? a.others : [] },
-    { title: "The last before", items: a.before ? [a.before] : [] },
-    { title: "The first after", items: a.after ? [a.after] : [] },
+    { title: "Started earlier, no end time", items: a.open },
+    { title: "Other entries around that time", items: about ? a.others : [] },
+    { title: "Last entry before", items: a.before ? [a.before] : [] },
+    { title: "First entry after", items: a.after ? [a.after] : [] },
   ].filter((l) => l.items.length);
 });
 /** The same moment on the reader's own clock, when it was asked in another zone. */
@@ -75,7 +75,7 @@ const unread = computed(() => !!address.value.trim() && !addressesIn(address.val
 </script>
 
 <template>
-  <Dialog v-model:open="open" title="Was this us?" description="Somebody saw something and asks. See what the team had going on around that time." size="lg">
+  <Dialog v-model:open="open" title="Was this us?" description="When somebody asks about suspicious activity, check whether your team was active at that time." size="lg">
     <form class="flex flex-col gap-3" @submit.prevent="look()">
       <div class="grid grid-cols-2 gap-3 sm:grid-cols-[1fr_7.5rem_1.2fr]">
         <DatePicker v-model="day" label="Day" />
@@ -83,28 +83,28 @@ const unread = computed(() => !!address.value.trim() && !addressesIn(address.val
         <SuggestField v-model="zone" label="Time zone" :suggestions="zones" class="max-sm:col-span-2" />
       </div>
       <div class="grid items-start gap-3 sm:grid-cols-[1fr_13rem]">
-        <TextField v-model="address" label="Address, if they have one" placeholder="Where it came from, or what it hit" autocomplete="off" :help="unread ? 'That is no address, so it looks for the words.' : undefined" />
-        <Select v-model="minutes" label="How close" :options="MINUTES" />
+        <TextField v-model="address" label="Address (optional)" placeholder="Source or target IP address or host" autocomplete="off" :help="unread ? 'This isn\'t an address, so it is searched for as text.' : undefined" />
+        <Select v-model="minutes" label="Time range" :options="MINUTES" />
       </div>
       <ErrorText v-if="error">{{ error }}</ErrorText>
-      <div class="flex justify-end"><Button type="submit" variant="primary" icon="search" :loading="busy">Look in the log</Button></div>
+      <div class="flex justify-end"><Button type="submit" variant="primary" icon="search" :loading="busy">Search the log</Button></div>
     </form>
 
-    <section v-if="answer && asked" class="@container/page mt-4 border-t border-line pt-4" :class="busy && 'opacity-60'" aria-label="The answer">
+    <section v-if="answer && asked" class="@container/page mt-4 border-t border-line pt-4" :class="busy && 'opacity-60'" aria-label="Result">
       <div class="flex items-start gap-3" role="status">
         <span :class="['grid size-8 shrink-0 place-items-center rounded-lg', LOOKS[answer.answer.verdict].tone]"><Icon :name="LOOKS[answer.answer.verdict].icon" :size="16" /></span>
         <div class="min-w-0">
           <h3 class="text-md font-semibold text-ink">{{ answer.answer.title }}</h3>
           <p class="mt-0.5 text-sm text-ink-2">{{ answer.answer.text }}</p>
-          <p v-if="forMe" class="mt-1 text-sm text-muted">{{ asked.time }} in {{ asked.zone }} is {{ forMe.time }} on {{ formatDate(`${forMe.day}T00:00:00Z`, { day: "numeric", month: "long" }) }} for you. The times below are yours.</p>
-          <p v-if="asked.again" class="mt-1 text-sm text-muted">The clocks were set back then, so {{ asked.time }} came twice. This is about the first. <TextButton @click="look(asked!.again!)">Look at the second</TextButton></p>
+          <p v-if="forMe" class="mt-1 text-sm text-muted">{{ asked.time }} in {{ asked.zone }} is {{ forMe.time }} on {{ formatDate(`${forMe.day}T00:00:00Z`, { day: "numeric", month: "long" }) }} for you. Times below are in your time zone.</p>
+          <p v-if="asked.again" class="mt-1 text-sm text-muted">The clocks were set back, so {{ asked.time }} happened twice. These results are for the first. <TextButton @click="look(asked!.again!)">Show the second</TextButton></p>
         </div>
       </div>
       <div v-for="l in lists" :key="l.title" class="mt-4">
         <h4 class="mb-1 px-2 text-xs font-medium text-muted">{{ l.title }}</h4>
         <EngLogEntry v-for="e in l.items" :key="e.id" :entry="e" :engagement-id="engagementId" quiet with-day />
       </div>
-      <p v-if="answer.left" class="mt-3 px-2 text-sm text-muted">And {{ plural(answer.left, "more entry", "more entries") }}. Look closer to the time to see fewer.</p>
+      <p v-if="answer.left" class="mt-3 px-2 text-sm text-muted">And {{ plural(answer.left, "more entry", "more entries") }}. Choose a shorter time range to see fewer.</p>
     </section>
   </Dialog>
 </template>

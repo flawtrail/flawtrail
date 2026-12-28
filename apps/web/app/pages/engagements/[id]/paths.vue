@@ -94,7 +94,7 @@ const menu = (p: AttackPathData, i: number): MenuEntry[] =>
         { label: "Edit", icon: "pencil-line", onSelect: () => edit(p.id) },
         { label: "Move up", icon: "arrow-up", disabled: i === 0, onSelect: () => move(i, -1) },
         { label: "Move down", icon: "arrow-down", disabled: i === paths.value.length - 1, onSelect: () => move(i, 1) },
-        { label: p.inReport ? "Leave out of the report" : "Put in the report", icon: p.inReport ? "eye-off" : "file-check-2", onSelect: () => setInReport(p, !p.inReport) },
+        { label: p.inReport ? "Exclude from report" : "Include in report", icon: p.inReport ? "eye-off" : "file-check-2", onSelect: () => setInReport(p, !p.inReport) },
         { separator: true },
         { label: "Delete", icon: "trash-2", danger: true, onSelect: () => (removing.value = p) },
       ]
@@ -107,7 +107,7 @@ async function addSection() {
   adding.value = true;
   const added = await attempt(api(`${url}/report`, { method: "POST" }));
   adding.value = false;
-  if (added) toast.success("Added to the report", { description: "It stands before the findings, and you can move it.", action: { label: "Open the report", onClick: () => navigateTo(`/engagements/${e.value.id}/report`) } });
+  if (added) toast.success("Added to the report", { description: "It is placed before the findings. You can move it.", action: { label: "Open the report", onClick: () => navigateTo(`/engagements/${e.value.id}/report`) } });
 }
 
 // ── Leaving with unsaved changes ──
@@ -133,15 +133,15 @@ function discard() {
     <div class="mb-5 flex flex-wrap items-end justify-between gap-3">
       <div>
         <h2 class="text-sm font-semibold text-ink">Attack paths</h2>
-        <p class="mt-0.5 max-w-prose text-sm text-muted">How findings work together: each step an attacker takes, and what it leads to.</p>
+        <p class="mt-0.5 max-w-prose text-sm text-muted">How an attacker could combine findings, step by step.</p>
       </div>
       <Button v-if="canEdit && paths.length && editing !== NEW" variant="primary" size="sm" icon="plus" @click="edit(NEW)">New path</Button>
     </div>
 
     <Notice v-if="unseen" class="mb-5" icon="file-text">
       <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <p>The report doesn't show attack paths yet.</p>
-        <Button variant="secondary" size="sm" :loading="adding" @click="addSection">Add them to the report</Button>
+        <p>The report has no section for attack paths yet.</p>
+        <Button variant="secondary" size="sm" :loading="adding" @click="addSection">Add section</Button>
       </div>
     </Notice>
 
@@ -162,21 +162,21 @@ function discard() {
       v-else-if="editing !== NEW"
       icon="route"
       title="No attack paths yet"
-      :description="canEdit ? 'Show how small problems became a big one: put the findings in the order an attacker would use them, and say what it led to.' : 'The team hasn\'t written any for this engagement.'"
+      :description="canEdit ? 'Show how several findings together lead to a serious attack. Add the findings in the order an attacker would use them.' : 'The team hasn\'t added any attack paths to this engagement.'"
       compact
     >
       <Button v-if="canEdit" variant="primary" icon="plus" @click="edit(NEW)">New path</Button>
     </EmptyState>
 
-    <Dialog v-model:open="removeOpen" title="Delete this attack path?" :description="`“${removing?.title}” and its steps are deleted for good. The findings stay.`" size="sm">
+    <Dialog v-model:open="removeOpen" title="Delete this attack path?" :description="`“${removing?.title}” and its steps are deleted permanently. The findings are kept.`" size="sm">
       <template #footer>
         <Button variant="ghost" @click="removing = null">Cancel</Button>
         <Button variant="danger" @click="remove">Delete</Button>
       </template>
     </Dialog>
-    <Dialog v-model:open="askOpen" title="Leave without saving?" description="The attack path you are writing has changes that aren't saved." size="sm">
+    <Dialog v-model:open="askOpen" title="Discard unsaved changes?" description="Your changes to this attack path aren't saved." size="sm">
       <template #footer>
-        <Button variant="ghost" @click="pending = null">Keep writing</Button>
+        <Button variant="ghost" @click="pending = null">Keep editing</Button>
         <Button variant="danger" @click="discard">Discard changes</Button>
       </template>
     </Dialog>

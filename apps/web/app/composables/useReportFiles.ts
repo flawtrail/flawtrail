@@ -25,9 +25,9 @@ export function useReportFiles(engagementId: () => string) {
       await new Promise((r) => setTimeout(r, i < 6 ? 700 : 1500));
       const j = await $fetch<JobState>(`/api/jobs/${jobId}`);
       if (j.status === "done" && j.result?.assetId) return j.result.assetId;
-      if (j.status === "failed") throw new Error(j.error || "The worker couldn't make it.");
+      if (j.status === "failed") throw new Error(j.error || "The file couldn't be generated.");
     }
-    throw new Error("It is taking unusually long. Is the worker running?");
+    throw new Error("This is taking longer than usual. Ask an administrator to check that the worker is running.");
   }
 
   /** Makes (or fetches) the file and saves it. `version` = a delivered version; `letter` = not the report but the customer letter; none = the live report. */
@@ -35,7 +35,7 @@ export function useReportFiles(engagementId: () => string) {
     if (busy.value) return;
     busy.value = opts.version ? `v${opts.version}` : opts.letter ? "letter" : "live";
     const name = NAME[format];
-    const t = toast.loading(`Making the ${name}…`);
+    const t = toast.loading(`Generating the ${name}…`);
     try {
       const r = await api<{ assetId: string | null; jobId: string | null; password: boolean }>(`/api/engagements/${engagementId()}/${opts.letter ? "letter" : "report/file"}`, {
         method: "POST",
@@ -46,11 +46,11 @@ export function useReportFiles(engagementId: () => string) {
       if (!assetId) throw new Error("The server didn't return a file.");
       toast.dismiss(t);
       // Not for the letter: its dialog stays open, and on a phone this would lie over the buttons for the next file.
-      if (!opts.letter) toast.success(`${name} ready`, format === "docx" ? { description: "It says the same as the PDF. Page breaks and your own designs can look a little different.", duration: 8000 } : r.password ? { description: "It asks for its password when you open it.", duration: 12_000, action: { label: "Copy password", onClick: () => void copyPdfPassword(engagementId()) } } : undefined);
+      if (!opts.letter) toast.success(`${name} ready`, format === "docx" ? { description: "Same content as the PDF. Page breaks and custom designs can look slightly different.", duration: 8000 } : r.password ? { description: "You need the password to open it.", duration: 12_000, action: { label: "Copy password", onClick: () => void copyPdfPassword(engagementId()) } } : undefined);
       downloadFile(`/api/assets/${encodeURIComponent(assetId)}?download=1`);
     } catch (e) {
       toast.dismiss(t);
-      toast.error(`Couldn't make the ${name}`, { description: errorMessage(e, (e as Error).message), action: { label: "Try again", onClick: () => void download(format, opts) } });
+      toast.error(`Couldn't generate the ${name}`, { description: errorMessage(e, (e as Error).message), action: { label: "Try again", onClick: () => void download(format, opts) } });
     } finally {
       busy.value = null;
     }

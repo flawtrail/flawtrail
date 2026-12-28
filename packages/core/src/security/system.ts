@@ -29,7 +29,7 @@ export const OWNER_ROLES = ["owner", "technical"] as const;
 export type OwnerRole = (typeof OWNER_ROLES)[number];
 
 export const OWNER_ROLE_META: Record<OwnerRole, { label: string; description: string }> = {
-  owner: { label: "System owner", description: "Accountable for the system and its risks. Can accept risk." },
+  owner: { label: "System owner", description: "Responsible for the system and its risks. Can accept risk." },
   technical: { label: "Technical contact", description: "Fixes findings and requests retests." },
 };
 

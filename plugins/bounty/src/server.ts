@@ -10,7 +10,7 @@ import { type Severity, SEVERITIES, sum } from "./words.ts";
 
 // Everything about one's own bug bounty reports. An engagement belongs to a
 // programme, and a finding to a report. Flawtrail fetches where the reports
-// stand; agents prepare and check; a person hands in and answers.
+// stand; agents prepare and check; a person submits and answers.
 
 /** What the screen shows. */
 export interface Overview {
@@ -59,7 +59,7 @@ export interface ShownRow {
   paid: string;
   /** Where the platform doesn't tell everything, whoever is looking can change where it stands. */
   canChange: boolean;
-  /** For the filter: neither closed nor resolved, or not handed in yet. */
+  /** For the filter: neither closed nor resolved, or not submitted yet. */
   open: boolean;
 }
 
@@ -111,7 +111,7 @@ async function overview(flawtrail: Flawtrail): Promise<Overview> {
     const shown: ShownRow = {
       finding: finding.id,
       title: finding.title,
-      where: `${programme.name}, ${!report ? "not handed in yet" : programme.platform === "other" ? report.id || "handed in" : nameOfReport(report)}`,
+      where: `${programme.name}, ${!report ? "not submitted yet" : programme.platform === "other" ? report.id || "submitted" : nameOfReport(report)}`,
       ...stand,
       setBy: by === stand.line ? "" : by,
       severity: finding.severity,
@@ -152,7 +152,7 @@ async function fetchNow(flawtrail: Flawtrail): Promise<{ started: boolean }> {
 
 /** On the home page. */
 const SHOWN = 5;
-/** Reports that one press brings in before the screen hears about it. */
+/** Reports that one press imports before the screen hears about it. */
 const A_FEW = 6;
 const engagementIn = (input: unknown): string => {
   const { engagement } = (input ?? {}) as { engagement?: unknown };
@@ -181,7 +181,7 @@ export default definePlugin({
   actions: {
     async fetch(_place, flawtrail) {
       const { started } = await fetchNow(flawtrail);
-      return { message: started ? "Fetching. What is new shows up in a moment." : "It was fetched a moment ago. It is done once more within a minute.", href: here(flawtrail) };
+      return { message: started ? "Fetching. What is new shows up in a moment." : "Fetched a moment ago. Flawtrail fetches again within a minute.", href: here(flawtrail) };
     },
     connect: opens("connect_programme"),
     settings: opens("connect_programme"),

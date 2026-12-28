@@ -72,15 +72,15 @@
     },
     "delivered": {
       "label": "Levert",
-      "about": "Rapporten er sendt, og eierne har fått funnene."
+      "about": "Rapporten er levert, og eierne har fått funnene."
     },
     "closed": {
       "label": "Avsluttet",
-      "about": "Alle funn er rettet, akseptert eller retestet."
+      "about": "Alle funn er rettet, eller risikoen er akseptert."
     },
     "cancelled": {
       "label": "Avlyst",
-      "about": "Det ble ikke noe av."
+      "about": "Testen blir ikke gjennomført."
     }
   },
   "memberRole": {
@@ -98,11 +98,11 @@
     },
     "agent": {
       "label": "AI-agent",
-      "about": "En AI-agent. Funnene dens kommer til triage."
+      "about": "En AI-agent. Funnene dens går til triage."
     },
     "observer": {
       "label": "Observatør",
-      "about": "Leser med."
+      "about": "Har bare lesetilgang."
     }
   },
   "scopeKind": {
@@ -119,7 +119,7 @@
   "findingState": {
     "triage": {
       "label": "Triage",
-      "about": "Foreslått av en agent eller en import fra en skanner. Noen må godta det."
+      "about": "Sendt inn av en agent eller en import fra en skanner. Noen må godta eller avvise det."
     },
     "draft": {
       "label": "Utkast",
@@ -139,7 +139,7 @@
     },
     "dismissed": {
       "label": "Avvist",
-      "about": "Ikke et funn. Beholdes, så importer ikke foreslår det igjen."
+      "about": "Ikke et funn. Beholdes, så importer ikke legger det til igjen."
     }
   },
   "findingStep": {
@@ -210,8 +210,8 @@
     "none": "Ingen CVSS",
     "raised": "Hevet fra CVSS",
     "lowered": "Senket fra CVSS",
-    "raisedAbout": "CVSS vurderer feilen alene. Testerne har satt den høyere, ut fra hva den betyr her.",
-    "loweredAbout": "CVSS vurderer feilen alene. Testerne har satt den lavere, ut fra hva den betyr her."
+    "raisedAbout": "CVSS tar ikke hensyn til sammenhengen. Testerne har satt dette funnet høyere på grunn av konsekvensen her.",
+    "loweredAbout": "CVSS tar ikke hensyn til sammenhengen. Testerne har satt dette funnet lavere på grunn av konsekvensen her."
   },
   "due": {
     "none": "Ingen frist",

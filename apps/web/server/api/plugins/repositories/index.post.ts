@@ -3,12 +3,12 @@ import { addRepository, repositoryProblem } from "../../../utils/plugins/reposit
 
 // Add a git repository to get plugins from. Nobody checks what is in it, so
 // the organisation has to allow it, and whoever adds one has to say they know.
-const body = z.object({ url: z.string().trim().min(1).max(500), untrusted: z.literal(true, { error: "Confirm that you know nobody checks this repository." }) });
+const body = z.object({ url: z.string().trim().min(1).max(500), untrusted: z.literal(true, { error: "Confirm that you know nobody reviews this repository." }) });
 
 export default defineEventHandler(async (event) => {
   const user = await requirePermission(event, "plugins.manage");
   const { url } = await readValid(event, body);
-  if (!(await orgSettings()).pluginRepositories) throw createError({ statusCode: 403, statusMessage: "Your organisation doesn't use untrusted repositories. An administrator can allow them under Rules." });
+  if (!(await orgSettings()).pluginRepositories) throw createError({ statusCode: 403, statusMessage: "Your organisation doesn't allow untrusted repositories. An administrator can allow them under Rules." });
   await throttle(event, `plugin-repository:${user.id}`, { limit: 20, windowMs: 60_000, lockMs: 60_000 });
   try {
     const r = await addRepository(url, user.id);

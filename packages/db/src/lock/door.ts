@@ -48,20 +48,20 @@ export async function newLock(prisma: PrismaClient, o: { engagementId: string; u
 /** Only one that is as usual, and delivered. Holds it until the transaction ends. */
 async function openOnly(tx: Prisma.TransactionClient, engagementId: string): Promise<void> {
   const [e] = await tx.$queryRaw<{ lock: string; status: string }[]>`SELECT lock, status FROM "Engagement" WHERE id = ${engagementId} FOR UPDATE`;
-  if (!e || e.lock) throw new LockError("This engagement is locked away already, or is being locked right now.");
-  if (!canBeLockedAway(e.status)) throw new LockError("Only an engagement whose report is delivered can be locked away.");
+  if (!e || e.lock) throw new LockError("This engagement is already locked, or is being locked right now.");
+  if (!canBeLockedAway(e.status)) throw new LockError("You can only lock an engagement after its report is delivered.");
 }
 
 /** They typed it back: from here on nobody can change the engagement, and the worker locks it. False when it isn't the right one. */
 export async function confirmLock(prisma: PrismaClient, o: { engagementId: string; userId: string; passphrase: string }): Promise<boolean> {
   const row = await prisma.engagementLock.findUnique({ where: { engagementId: o.engagementId } });
-  if (!row || row.confirmedAt || row.lockedById !== o.userId || Date.now() - row.madeAt.getTime() > PASSPHRASE_MINUTES * MINUTE) throw new LockError("This passphrase counts no more. Start again to get a new one.");
+  if (!row || row.confirmedAt || row.lockedById !== o.userId || Date.now() - row.madeAt.getTime() > PASSPHRASE_MINUTES * MINUTE) throw new LockError("This passphrase is no longer valid. Start again to get a new one.");
   if (!(await rightKeys(o.passphrase, { stretch: row.stretch as unknown as Stretch, publicKey: row.publicKey }))) return false;
   await prisma.$transaction(async (tx) => {
     await openOnly(tx, o.engagementId);
     // The one that was typed back, not another that was made in the meantime.
     const { count } = await tx.engagementLock.updateMany({ where: { engagementId: o.engagementId, publicKey: row.publicKey, confirmedAt: null }, data: { confirmedAt: new Date() } });
-    if (!count) throw new LockError("This passphrase counts no more. Start again to get a new one.");
+    if (!count) throw new LockError("This passphrase is no longer valid. Start again to get a new one.");
     await setLock(tx, o.engagementId, "locking");
     await queueLock(tx, o.engagementId, SETTLE_MS);
   });
@@ -71,7 +71,7 @@ export async function confirmLock(prisma: PrismaClient, o: { engagementId: strin
 /** Opens a locked engagement, for good or for reading. False when the passphrase isn't the right one. */
 export async function askToUnlock(prisma: PrismaClient, o: { engagementId: string; userId: string; passphrase: string; reading: boolean }): Promise<boolean> {
   const row = await prisma.engagementLock.findUnique({ where: { engagementId: o.engagementId }, include: { engagement: { select: { lock: true } } } });
-  if (!row?.header || !["locked", "reading"].includes(row.engagement.lock)) throw new LockError("This engagement isn't locked away.");
+  if (!row?.header || !["locked", "reading"].includes(row.engagement.lock)) throw new LockError("This engagement isn't locked.");
   const keys = await rightKeys(o.passphrase, { stretch: row.stretch as unknown as Stretch, publicKey: row.publicKey });
   if (!keys) return false;
   const key = openBox(Buffer.from(row.header), keys);
@@ -86,7 +86,7 @@ export async function askToUnlock(prisma: PrismaClient, o: { engagementId: strin
       }
       return;
     }
-    if (e?.lock !== "locked") throw new LockError("This engagement isn't locked away any more.");
+    if (e?.lock !== "locked") throw new LockError("This engagement is no longer locked.");
     await setLock(tx, o.engagementId, "unlocking");
     await tx.engagementLock.update({ where: { engagementId: o.engagementId }, data: { error: "" } });
     await tx.job.create({ data: { type: "unlock", payload: { engagementId: o.engagementId, key: encryptSecret(key.toString("base64")), reading: o.reading, by: o.userId } satisfies UnlockJob, maxAttempts: LOCK_PAUSES.length + 1, createdById: o.userId } });

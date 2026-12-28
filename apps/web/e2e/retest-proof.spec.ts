@@ -25,10 +25,10 @@ test("a retest is recorded together with its proof", async ({ page, playwright, 
     expect((await finding()).retests, "nothing is saved halfway").toHaveLength(before.retests.length);
 
     await page.goto(`/findings/${id}`);
-    await page.getByRole("button", { name: "Record a retest" }).click();
+    await page.getByRole("button", { name: "Record retest result" }).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByText("Still open", { exact: true }).click();
-    await dialog.getByLabel("Proof (optional)").evaluate((el) => {
+    await dialog.getByLabel("Evidence (optional)").evaluate((el) => {
       const data = new DataTransfer();
       data.setData("text/plain", "GET /api/invoices/1043 HTTP/1.1\nHost: portal.example\nCookie: session=0123456789abcdef\n\nHTTP/1.1 200 OK\n\n{}");
       el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));

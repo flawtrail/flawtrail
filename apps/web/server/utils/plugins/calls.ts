@@ -64,7 +64,7 @@ const dayOf = (d: Date) => d.toISOString().slice(0, 10);
 
 const drafts = (s: CallScope) => s.plugin.package.manifest.permissions.includes("read:drafts");
 const NOT_EXCLUDED = { pluginsExcluded: false } as const;
-const LOCKED_AWAY = "This engagement is locked away.";
+const LOCKED_AWAY = "This engagement is locked.";
 
 /** The engagement and, for a person, what they may do in it. */
 async function engagementOf(s: CallScope, id: string): Promise<{ engagement: Engagement; access: EngagementAccess | null }> {
@@ -221,11 +221,11 @@ function secretOf(s: CallScope, key: string, kind?: "secret" | "secretUrl"): str
   const setting = s.plugin.package.manifest.settings.find((x) => x.key === key);
   if (!setting || !isSecret(setting) || (kind && setting.type !== kind)) throw new Refusal("invalid", `The plugin has no secret "${key}".`);
   const stored = s.plugin.secrets[key];
-  if (!stored) throw new Refusal("invalid", `${setting.label} isn't filled in. An administrator does that in Settings → Plugins.`);
+  if (!stored) throw new Refusal("invalid", `${setting.label} isn't set. An administrator can set it in Settings → Plugins.`);
   try {
     return decryptSecret(stored);
   } catch {
-    throw new Refusal("invalid", `${setting.label} can't be read any more. An administrator has to fill it in again.`);
+    throw new Refusal("invalid", `${setting.label} can't be read any more. An administrator has to enter it again.`);
   }
 }
 
@@ -263,7 +263,7 @@ async function httpFetch(s: CallScope, [target, o]: z.infer<typeof fetchInput>) 
     url = URL.parse(secretOf(s, target.secret, "secretUrl"));
     if (url) secretFor(target.secret, url, "secretUrl");
   }
-  if (!url) throw new Refusal("invalid", "That isn't a full address.");
+  if (!url) throw new Refusal("invalid", "That isn't a full URL.");
   if (!hostAllowed(manifest.hosts, s.plugin.settings, url)) throw new Refusal("forbidden", `The plugin may not contact ${url.host}.`);
 
   const headers: Record<string, string> = { "user-agent": "Flawtrail-Plugin/1" };
@@ -324,7 +324,7 @@ const CALLS: Record<PluginMethod, { input: z.ZodType; work: (s: CallScope, args:
     };
   }),
   "engagements.create": call(z.tuple([z.strictObject({ title: z.string().trim().min(1).max(200), type: z.enum(ENGAGEMENT_TYPES), summary: z.string().trim().max(4000).optional(), status: z.enum(["planned", "active"]).default("planned") })]), async (s, [{ status, ...e }]) => {
-    if (!s.person || s.person.kind === "agent" || !can(s.person, "engagements.manage")) throw new Refusal("forbidden", "Only somebody who can plan engagements can have one made.");
+    if (!s.person || s.person.kind === "agent" || !can(s.person, "engagements.manage")) throw new Refusal("forbidden", "Only people who can plan engagements can create one.");
     const { id, code, audit } = await createEngagement(s.person, newEngagementSchema.parse(e), { status });
     await record(s, audit);
     return { id, code };
@@ -358,7 +358,7 @@ const CALLS: Record<PluginMethod, { input: z.ZodType; work: (s: CallScope, args:
         .max(200),
     ]),
     async (s, [given]) => {
-      if (s.person && !can(s.person, "users.manage")) throw new Refusal("forbidden", "Your role doesn't allow changing when other people are away.");
+      if (s.person && !can(s.person, "users.manage")) throw new Refusal("forbidden", "Your role doesn't allow changing other people's time away.");
       if (!(await orgSettings()).timeAway) throw new Refusal("conflict", "Time away is turned off. An administrator can turn it on under Settings → Organisation and SLAs.");
       const oldest = dayOf(new Date(Date.now() - AWAY_KEPT_DAYS * 86_400_000));
       const byEmail = new Map(
@@ -556,7 +556,7 @@ const CALLS: Record<PluginMethod, { input: z.ZodType; work: (s: CallScope, args:
   "inbox.add": call(z.tuple([inboxInput]), async (s, [reports]) => {
     if (s.person && !mayReport(s.person)) throw new Refusal("forbidden", "Your role doesn't allow reporting findings.");
     const { added, known, room } = await reportFromPlugin(s.plugin, reports);
-    if (!room) throw new Refusal("limit", `${INBOX_WAITING_MAX} of the plugin's reports are already waiting in the inbox. Sort some of them first.`);
+    if (!room) throw new Refusal("limit", `${INBOX_WAITING_MAX} of the plugin's reports are already waiting in the inbox. Triage some of them first.`);
     for (const r of added) await record(s, { action: "reported_finding", entityType: "inbox", entityId: r.id, metadata: { title: r.title, severity: r.severity } });
     return { added: added.length, known };
   }),
@@ -669,7 +669,7 @@ const CALLS: Record<PluginMethod, { input: z.ZodType; work: (s: CallScope, args:
   // What flawtrail.files.text() is put together from.
   "files.part": call(z.tuple([z.string().max(1000), z.int().min(0)]), async (s, [name, from]) => {
     const part = await s.files?.part(name, from).catch((e: Error) => Promise.reject(e instanceof ImportError ? new Refusal("invalid", e.message) : e));
-    if (!part) throw new Refusal("not_found", "There is no such file in what is being imported.");
+    if (!part) throw new Refusal("not_found", "That file isn't part of the import.");
     return part;
   }),
 
@@ -753,5 +753,5 @@ function explain(e: unknown, what: string): { message: string; code: string } {
   const { statusCode, statusMessage } = e as { statusCode?: number; statusMessage?: string };
   if (statusCode && statusCode < 500) return { message: statusMessage ?? "Refused.", code: CODES[statusCode] ?? "failed" };
   console.error("[plugins]", what, e);
-  return { message: "Something went wrong in Flawtrail. Its log has the details.", code: "failed" };
+  return { message: "Something went wrong. See the server log for details.", code: "failed" };
 }

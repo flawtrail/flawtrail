@@ -43,7 +43,7 @@ the example data's shared password, and the limits listed in the README.
 
 ## What a scanner says
 
-The images of Flawtrail are built with the newest fixes, and one with a known hole
+The images of Flawtrail are built with the newest fixes, and one with a known vulnerability
 that an update would close isn't released. Every week they are looked at again. Three
 images are made by others, and there a scanner still finds something:
 

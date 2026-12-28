@@ -74,61 +74,61 @@ const places = computed(() => {
 </script>
 
 <template>
-  <Dialog v-model:open="open" :title="result ? `Check ${details.name}` : 'Share this theme'" :description="result ? undefined : 'Makes a file other organisations can use. Your company is taken out of it, and nothing is sent anywhere.'" :size="result ? '2xl' : 'lg'" :body-class="result ? 'px-0 flex max-lg:flex-col lg:overflow-hidden!' : 'px-5 pb-5'">
+  <Dialog v-model:open="open" :title="result ? `Check ${details.name}` : 'Share this theme'" :description="result ? undefined : 'Creates a file that other organisations can use. Your company name and logo are removed, and nothing is sent anywhere.'" :size="result ? '2xl' : 'lg'" :body-class="result ? 'px-0 flex max-lg:flex-col lg:overflow-hidden!' : 'px-5 pb-5'">
     <LoadingText v-if="!form && !problem" class="py-6">Reading the theme…</LoadingText>
 
     <form v-else-if="form && !result" id="share-theme" class="flex flex-col gap-4" @submit.prevent="make">
-      <Notice v-if="form.madeBy">This started as {{ form.madeBy.name }} by {{ form.madeBy.publisher }} ({{ form.madeBy.license }}). Keep to that licence, and name them in the description.</Notice>
+      <Notice v-if="form.madeBy">This theme is based on {{ form.madeBy.name }} by {{ form.madeBy.publisher }} ({{ form.madeBy.license }}). Follow that licence, and credit them in the description.</Notice>
       <div class="grid gap-4 sm:grid-cols-2">
-        <TextField v-model="details.name" label="Name" :help="form.namedAfterUs ? 'Yours is named after your company, so give it another name here.' : undefined" required :maxlength="60" />
-        <TextField v-model="details.publisher" label="Made by" placeholder="You, or your company" required :maxlength="80" />
+        <TextField v-model="details.name" label="Name" :help="form.namedAfterUs ? 'The current name contains your company name, so choose another.' : undefined" required :maxlength="60" />
+        <TextField v-model="details.publisher" label="Made by" placeholder="Your name or company" required :maxlength="80" />
       </div>
-      <TextArea v-model="details.description" label="What it is like" :rows="2" placeholder="e.g. A quiet serif theme with a dark cover, made for long reports" :maxlength="300" />
+      <TextArea v-model="details.description" label="Description" :rows="2" placeholder="e.g. A quiet serif theme with a dark cover, made for long reports" :maxlength="300" />
       <div class="grid gap-4 sm:grid-cols-2">
-        <TextField v-model="details.id" label="Short id" help="Stays the same for every version." required :maxlength="40" />
-        <TextField v-model="details.version" label="Version" :help="form.before ? `The last file you made was ${form.before}.` : undefined" required />
+        <TextField v-model="details.id" label="ID" help="Stays the same for every version." required :maxlength="40" />
+        <TextField v-model="details.version" label="Version" :help="form.before ? `The previous version was ${form.before}.` : undefined" required />
       </div>
-      <Select v-model="details.license" label="Licence of the theme" :options="themeLicenses" />
-      <TextField v-model="details.source" label="Web page (optional)" type="url" placeholder="https://" />
-      <Field v-if="form.fonts.length" label="Uploaded fonts" help="Many fonts may not be passed on. Choose the licence that allows it, or leave the font out and the theme uses a built-in one.">
+      <Select v-model="details.license" label="Licence" :options="themeLicenses" />
+      <TextField v-model="details.source" label="Website (optional)" type="url" placeholder="https://" />
+      <Field v-if="form.fonts.length" label="Uploaded fonts" help="Many fonts can't be redistributed. Choose the licence that allows it, or leave the font out to use a built-in one.">
         <ul class="flex flex-col gap-2">
           <li v-for="f in form.fonts" :key="f" class="flex items-center gap-3"><span class="min-w-0 flex-1 truncate text-sm text-ink">{{ f }}</span><Select :model-value="details.fonts[f] ?? ''" :options="fontLicenses" :aria-label="`Licence of ${f}`" class="w-56" @update:model-value="(v) => (details.fonts[f] = v ?? '')" /></li>
         </ul>
       </Field>
-      <Field v-if="form.pictures.length" label="Pictures" help="A drawn picture takes the place of those you don't tick.">
+      <Field v-if="form.pictures.length" label="Pictures" help="Pictures you don't tick are replaced with a placeholder.">
         <ul class="flex flex-col gap-2">
           <li v-for="p in form.pictures" :key="p.path" class="flex items-center gap-3">
             <img :src="`/api/assets/${p.assetId}`" alt="" class="h-10 w-14 shrink-0 rounded-xs border border-line bg-sunken object-cover" />
-            <Checkbox :model-value="details.pictures.includes(p.path)" :label="`Share ${p.label}. Everyone may use it, and it shows nothing private`" @update:model-value="(v) => keep(p.path, v)" />
+            <Checkbox :model-value="details.pictures.includes(p.path)" :label="`Share ${p.label}. Anyone may use it, and it shows nothing confidential`" @update:model-value="(v) => keep(p.path, v)" />
           </li>
         </ul>
       </Field>
-      <p v-if="form.components.length" class="text-sm text-muted">Goes along because the theme uses {{ form.components.length === 1 ? "it" : "them" }}: {{ listed(form.components) }}.</p>
+      <p v-if="form.components.length" class="text-sm text-muted">Included because the theme uses {{ form.components.length === 1 ? "it" : "them" }}: {{ listed(form.components) }}.</p>
     </form>
 
     <template v-else-if="result">
-      <div class="min-w-0 flex-1 border-line bg-sunken px-4 py-5 sm:px-8 lg:h-[72dvh] lg:overflow-y-auto lg:border-t" tabindex="0" aria-label="The theme as others get it">
+      <div class="min-w-0 flex-1 border-line bg-sunken px-4 py-5 sm:px-8 lg:h-[72dvh] lg:overflow-y-auto lg:border-t" tabindex="0" aria-label="Preview of the shared theme">
         <LazyThemePages :look="result.preview" class="mx-auto max-w-[540px]" />
       </div>
       <div class="flex shrink-0 flex-col gap-5 border-line px-5 pt-1 pb-5 text-sm max-lg:order-first lg:h-[72dvh] lg:w-[23rem] lg:overflow-y-auto lg:border-t lg:border-l lg:pt-5">
         <section v-if="places.length" aria-labelledby="share-check">
-          <h3 id="share-check" class="flex items-center gap-2 font-semibold text-ink"><Icon name="triangle-alert" :size="15" class="text-warning" />Look at these yourself</h3>
-          <p class="mt-1 text-muted">They are still in the file. If one gives your company away, go back or change the theme's code first.</p>
+          <h3 id="share-check" class="flex items-center gap-2 font-semibold text-ink"><Icon name="triangle-alert" :size="15" class="text-warning" />Check these before sharing</h3>
+          <p class="mt-1 text-muted">These texts are still in the file. If any of them reveal your company, go back or edit the theme's code first.</p>
           <ul class="mt-2 divide-y divide-line border-y border-line">
             <li v-for="p in places" :key="p.text" class="py-2 [overflow-wrap:anywhere]"><p class="font-medium text-ink">{{ p.text }}</p><p class="text-xs text-muted">{{ p.where }}</p></li>
           </ul>
-          <Checkbox v-model="looked" class="mt-3" label="Everyone may see these" />
+          <Checkbox v-model="looked" class="mt-3" label="These can be public" />
         </section>
         <section aria-labelledby="share-changes">
           <h3 id="share-changes" class="font-semibold text-ink">Replaced</h3>
           <dl class="mt-2 flex flex-col gap-2">
             <div v-for="(c, i) in result.changes" :key="i" class="[overflow-wrap:anywhere]"><dt class="text-xs text-muted">{{ c.label }}</dt><dd class="text-ink">{{ c.to }}</dd></div>
           </dl>
-          <p class="mt-3 text-xs leading-relaxed text-muted">Whoever adds the theme gets their own name and logo there. Notes inside picture files, such as where a photo was taken, are removed.</p>
+          <p class="mt-3 text-xs leading-relaxed text-muted">Replaced with the name and logo of whoever adds the theme. Metadata in pictures, such as location, is removed.</p>
         </section>
         <section v-if="saved" ref="next" role="status" aria-labelledby="share-next" class="rounded-lg bg-accent-soft px-4 py-3">
-          <h3 id="share-next" class="font-semibold text-ink">Hand it in</h3>
-          <p class="mt-1 leading-relaxed text-ink-2 [overflow-wrap:anywhere]">Saved. Put {{ result.name }} in the <code class="font-mono text-xs">themes</code> folder of the list, as a pull request. Someone looks at it before it is listed.</p>
+          <h3 id="share-next" class="font-semibold text-ink">Submit it</h3>
+          <p class="mt-1 leading-relaxed text-ink-2 [overflow-wrap:anywhere]">The file is saved. Add {{ result.name }} to the <code class="font-mono text-xs">themes</code> folder on GitHub with a pull request. It is reviewed before it is listed.</p>
           <Button v-if="result.upload" as="a" :href="result.upload" target="_blank" rel="noopener noreferrer" size="sm" variant="secondary" icon="external-link" class="mt-2">Open the folder on GitHub</Button>
         </section>
       </div>
@@ -139,12 +139,12 @@ const places = computed(() => {
       <template v-if="result">
         <span class="mr-auto text-xs text-muted">{{ fileSize(result.size) }}</span>
         <Button variant="ghost" @click="result = null">Back</Button>
-        <Button :variant="saved ? 'secondary' : 'primary'" icon="download" :disabled="!looked" @click="download">{{ saved ? "Save again" : "Save the file" }}</Button>
+        <Button :variant="saved ? 'secondary' : 'primary'" icon="download" :disabled="!looked" @click="download">{{ saved ? "Download again" : "Download file" }}</Button>
         <Button v-if="saved" variant="primary" @click="open = false">Done</Button>
       </template>
       <template v-else>
         <Button variant="ghost" @click="open = false">Cancel</Button>
-        <Button v-if="form" variant="primary" type="submit" form="share-theme" :loading="busy">Make the file</Button>
+        <Button v-if="form" variant="primary" type="submit" form="share-theme" :loading="busy">Create file</Button>
       </template>
     </template>
   </Dialog>

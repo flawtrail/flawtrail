@@ -55,10 +55,10 @@ export async function lockAway(engagementId: string, o: Options = {}): Promise<{
     let contents: LockedContents | null = null;
     // Done already, by a job that was stopped before it could say so.
     if (e?.lock === "locking") {
-      if (!e.stretch || !e.publicKey || !e.confirmedAt) throw new LockError("Nobody has typed the passphrase back yet.");
+      if (!e.stretch || !e.publicKey || !e.confirmedAt) throw new LockError("The passphrase hasn't been confirmed yet.");
       const migrations = await mustMatch(db, o.known?.names);
       for (let n = 1; !event; n++) {
-        if (n > TRIES) throw new LockError("Something in this engagement keeps changing, so it can't be locked away now.", true);
+        if (n > TRIES) throw new LockError("Something in this engagement keeps changing, so it can't be locked right now.", true);
         await removeLeftovers(db, engagementId);
         const written = await write(db, { ...e, stretch: e.stretch, publicKey: e.publicKey, id: engagementId, migrations }, o);
         await o.at?.("written");
@@ -93,8 +93,8 @@ async function contentOf(path: string): Promise<Buffer | null> {
     if (!(e instanceof AssetError)) throw e;
     // Lost before, so there is nothing to lose now.
     if (e.status === 404) return null;
-    if (e.status === 503) throw new LockError("The storage for uploads doesn't answer.", true, { cause: e });
-    throw new LockError("An upload in this engagement can't be opened: it is damaged, or it was encrypted with another SECRETS_KEY. Locking it away would lose it for good. The Status page in Settings says more.", false, { cause: e });
+    if (e.status === 503) throw new LockError("The file storage isn't responding.", true, { cause: e });
+    throw new LockError("An upload in this engagement can't be opened: it is damaged, or it was encrypted with another SECRETS_KEY. Locking would lose it permanently. See Settings, Status.", false, { cause: e });
   }
 }
 
@@ -163,19 +163,19 @@ export async function* partsOf(ids: string[]): AsyncGenerator<Buffer> {
   const rows = await getPrisma().asset.findMany({ where: { id: { in: ids }, kind: "locked" }, select: { id: true, path: true } });
   for (const id of ids) {
     const row = rows.find((r) => r.id === id);
-    if (!row) throw new LockError("A part of the locked file isn't there. Your operator can look for it in a backup.");
+    if (!row) throw new LockError("Part of the locked file is missing. Ask your server administrator to look for it in a backup.");
     try {
       yield await readAssetFile(row.path);
     } catch (e) {
       if (!(e instanceof AssetError)) throw e;
-      throw new LockError(e.status === 503 ? "The storage for uploads doesn't answer." : "A part of the locked file can't be read from the storage. Your operator can look for it in a backup.", e.status === 503, { cause: e });
+      throw new LockError(e.status === 503 ? "The file storage isn't responding." : "Part of the locked file can't be read from storage. Ask your server administrator to look for it in a backup.", e.status === 503, { cause: e });
     }
   }
 }
 
 /** Reads all of it back, and unlocks it once in a schema that is thrown away again. */
 async function check(db: Client, engagementId: string, w: Written, o: Options): Promise<void> {
-  const differs = () => new LockError("What was written didn't come back as it was. Nothing was deleted.", true);
+  const differs = () => new LockError("The locked file couldn't be verified. Nothing was deleted.", true);
   await db.query("BEGIN");
   try {
     const scratch = new Scratch(db, o.known);
@@ -213,9 +213,9 @@ async function remove(db: Client, id: string, w: Written, o: Options): Promise<s
     return await transaction(db, "ISOLATION LEVEL READ COMMITTED", async () => {
       // Whoever wants to add something to it waits from here on, and is refused after that.
       const e = (await db.query<{ lock: string; code: string }>(`SELECT lock, code FROM "Engagement" WHERE id = $1 FOR UPDATE`, [id])).rows[0];
-      if (e?.lock !== "locking") throw new LockError("This engagement isn't being locked away any more.");
+      if (e?.lock !== "locking") throw new LockError("This engagement is no longer being locked.");
       const jobs = deleted.find((t) => t.name === "Job")!;
-      if ((await db.query(`SELECT 1 FROM "Job" WHERE ${rowsOf(jobs.rows, id)} AND status = 'running' LIMIT 1`)).rowCount) throw new LockError("Something about this engagement is being made right now, such as a PDF.", true);
+      if ((await db.query(`SELECT 1 FROM "Job" WHERE ${rowsOf(jobs.rows, id)} AND status = 'running' LIMIT 1`)).rowCount) throw new LockError("A file for this engagement, such as a PDF, is being generated right now.", true);
 
       for (const t of (await selectionOf(db, id)).tables) await db.query(`SELECT count(*) FROM (SELECT 1 FROM ${quoted(t.name)} WHERE ${t.where} FOR UPDATE) held`);
       // Once more, now that they are held: is each of them in the file as it is?

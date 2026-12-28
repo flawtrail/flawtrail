@@ -46,7 +46,7 @@ The researcher's name and the link are in the inbox and in the panel, not in the
 
 Agents on the engagement get three tools:
 
-- **Find the submission of a finding** says which submission is behind a finding, its status, when it was sent in, and the link. It leaves out who sent it in and what was paid.
+- **Find the submission of a finding** says which submission is behind a finding, its status, when it was submitted, and the link. It leaves out who sent it in and what was paid.
 - **Comment on the submission** asks to write a comment that only your own team can read.
 - **Mark the submission as resolved** asks for the same as the button.
 
@@ -97,7 +97,7 @@ If the engagement is closed later, submissions go to the shared inbox, and the p
 
 You can leave this out. Submissions then take up to 15 minutes.
 
-1. On the plugin's page, copy the address under **Incoming calls**. Bugcrowd has to be able to reach it from the internet.
+1. On the plugin's page, copy the address under **Incoming webhooks**. Bugcrowd has to be able to reach it from the internet.
 2. In Bugcrowd, open the programme's **Settings → Integrations**, and add an integration under **Outgoing Webhooks**. Choose **Add webhook**, paste the address, and choose the events `submission.created` and `submission.updated`.
 3. Open the webhook's edit page and copy its secret. Fill it in as **Webhook secret** in the plugin's settings.
 
@@ -105,7 +105,7 @@ The plugin checks Bugcrowd's signature on every message and refuses one that is 
 
 ## When something fails
 
-The panel and the button say what to do, with Bugcrowd's own words. Everything else is under **Latest runs** on the plugin's page.
+The panel and the button say what to do, with Bugcrowd's own words. Everything else is under **Recent runs** on the plugin's page.
 
 | Message | What to do |
 |---|---|

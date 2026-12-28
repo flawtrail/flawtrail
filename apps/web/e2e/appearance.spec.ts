@@ -73,8 +73,8 @@ test("an administrator gives Flawtrail the organisation's colour and logo", asyn
 
 test("a colour too light to read is used a shade darker", async ({ page, request, playwright, baseURL }) => {
   await page.goto("/settings/appearance");
-  await page.getByLabel("Your own, colour code").fill("#ffe14d");
-  await page.getByLabel("Your own, colour code").press("Enter");
+  await page.getByLabel("Custom, colour code").fill("#ffe14d");
+  await page.getByLabel("Custom, colour code").press("Enter");
   await expect(page.getByText("too light to read as text")).toBeVisible();
   await save(page);
   expect(((await (await request.get("/api/brand")).json()) as { accent: string }).accent).toBe("#ffe14d");
@@ -97,17 +97,17 @@ test("a colour too light to read is used a shade darker", async ({ page, request
 
 test("an administrator changes the name, the menu, the greys, the corners and the sign-in page", async ({ page, browser, baseURL }, info) => {
   await page.goto("/settings/appearance");
-  await expect(page.getByRole("button", { name: "Back to the usual look" })).toBeDisabled();
-  await page.getByRole("group", { name: "Your colour" }).getByRole("button", { name: "Teal" }).click();
+  await expect(page.getByRole("button", { name: "Reset to default" })).toBeDisabled();
+  await page.getByRole("group", { name: "Brand colour" }).getByRole("button", { name: "Teal" }).click();
   await page.getByRole("group", { name: "Backgrounds and greys" }).getByRole("button", { name: "Warm" }).click();
-  await page.getByRole("group", { name: "Menu" }).getByRole("button", { name: "In your colour" }).click();
+  await page.getByRole("group", { name: "Sidebar" }).getByRole("button", { name: "Brand colour" }).click();
   await page.getByRole("group", { name: "Corners" }).getByRole("button", { name: "Sharp" }).click();
-  await page.getByRole("combobox", { name: "Typeface" }).click();
+  await page.getByRole("combobox", { name: "Font" }).click();
   await page.getByRole("option", { name: "IBM Plex Sans" }).click();
-  await page.getByLabel("What it is called here").fill("Nordlys Findings");
+  await page.getByLabel("Product name").fill("Nordlys Findings");
   await picture(page, "Tab icon").locator("input").setInputFiles({ name: "icon.svg", mimeType: "image/svg+xml", buffer: LOGO("#0f6e75") });
-  await picture(page, "Picture").locator("input").setInputFiles({ name: "wall.svg", mimeType: "image/svg+xml", buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 9" width="1600" height="900"><defs><linearGradient id="a" y2="1"><stop stop-color="#9fc7c9"/><stop offset="1" stop-color="#0c3b40"/></linearGradient></defs><path fill="url(#a)" d="M0 0h16v9H0z"/></svg>') });
-  await page.getByLabel("A line of text").fill("Trouble signing in? Call the <b>service desk</b>.");
+  await picture(page, "Background image").locator("input").setInputFiles({ name: "wall.svg", mimeType: "image/svg+xml", buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 9" width="1600" height="900"><defs><linearGradient id="a" y2="1"><stop stop-color="#9fc7c9"/><stop offset="1" stop-color="#0c3b40"/></linearGradient></defs><path fill="url(#a)" d="M0 0h16v9H0z"/></svg>') });
+  await page.getByLabel("Message").fill("Trouble signing in? Call the <b>service desk</b>.");
   await page.getByText("Sign-in page", { exact: true }).last().click();
   await expect(page.getByRole("img", { name: "Your sign-in picture" })).toHaveCount(2);
   await expectNoHorizontalOverflow(page);
@@ -141,12 +141,12 @@ test("an administrator changes the name, the menu, the greys, the corners and th
 
   // Only the form changes until it is saved.
   await page.goto("/settings/appearance");
-  await page.getByRole("button", { name: "Back to the usual look" }).click();
+  await page.getByRole("button", { name: "Reset to default" }).click();
   await expect(page.getByRole("group", { name: "Corners" }).getByRole("button", { name: "Standard" })).toHaveAttribute("aria-pressed", "true");
   expect(await token(page, "radius-lg")).toBe("2px");
   await save(page);
   await expect.poll(() => token(page, "radius-lg")).toBe("14px");
-  await expect(page.getByLabel("What it is called here")).toHaveValue("Nordlys Findings");
+  await expect(page.getByLabel("Product name")).toHaveValue("Nordlys Findings");
 });
 
 test("people start in the organisation's appearance until they choose one", async ({ browser, baseURL, playwright }) => {

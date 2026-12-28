@@ -90,7 +90,7 @@ test("a colour is written as hex, RGB and HSL, or pasted", async ({ page }) => {
   }
   await code.fill("sort of blue");
   await code.press("Enter");
-  await expect(panel.getByRole("alert")).toHaveText("Write it like #5b3fd6, rgb(91 63 214) or hsl(251 65% 54%).");
+  await expect(panel.getByRole("alert")).toHaveText("Enter a colour like #5b3fd6, rgb(91 63 214) or hsl(251 65% 54%).");
 
   await panel.getByText("RGB", { exact: true }).click();
   await expect(panel.getByRole("spinbutton", { name: "Green" })).toHaveValue("110");
@@ -111,11 +111,11 @@ test("a colour is written as hex, RGB and HSL, or pasted", async ({ page }) => {
   });
   await expect(swatch(page, "Primary")).toHaveAccessibleName("Primary, #5b3fd6");
   await expect(panel.getByRole("spinbutton", { name: "Hue" })).toHaveValue("251");
-  await expect(panel).toContainText("White text reads best on it");
+  await expect(panel).toContainText("White text is easiest to read on it");
   await expect(panel).toContainText("Contrast 6.7, enough for text");
   await expect.poll(() => saved("primary")).toBe("#5b3fd6");
 
-  await panel.getByRole("button", { name: "Back to #1f5a6e, as it was before" }).click();
+  await panel.getByRole("button", { name: "Reset to #1f5a6e" }).click();
   await expect(swatch(page, "Primary")).toHaveAccessibleName("Primary, #1f5a6e");
   await panel.getByRole("group", { name: "This theme" }).getByRole("button", { name: START.text }).click();
   await page.keyboard.press("Escape");

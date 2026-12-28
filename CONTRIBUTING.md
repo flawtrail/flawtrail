@@ -4,7 +4,7 @@ Thank you for helping. Bug reports, fixes, documentation, translations and plugi
 are all welcome. [Translating Flawtrail](docs/TRANSLATING.md) says how to add a
 language or put a word right.
 
-Found a security hole? Please follow [SECURITY.md](SECURITY.md) instead of
+Found a security vulnerability? Please follow [SECURITY.md](SECURITY.md) instead of
 opening an issue.
 
 ## Before you write code

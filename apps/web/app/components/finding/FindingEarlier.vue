@@ -11,8 +11,8 @@ const day = (d: string) => formatDate(d, { day: "numeric", month: "short", year:
 const where = (f: SimilarFinding) => [f.ref, f.system?.name ?? f.engagement.title, f.customer, f.language && languageName(f.language)].filter(Boolean).join(", ");
 const back = (f: SimilarFinding) => f.sameSystem && !!f.fixedAt;
 function ended(f: SimilarFinding) {
-  if (f.fixedAt) return back(f) ? `Fixed ${day(f.fixedAt)}, and here again` : `Fixed ${day(f.fixedAt)}`;
-  if (f.status === "risk_accepted") return "The risk was accepted";
+  if (f.fixedAt) return back(f) ? `Fixed ${day(f.fixedAt)}, found again` : `Fixed ${day(f.fixedAt)}`;
+  if (f.status === "risk_accepted") return "Risk accepted";
   return f.status ? `Open since ${day(f.date)}` : "Not delivered yet";
 }
 </script>

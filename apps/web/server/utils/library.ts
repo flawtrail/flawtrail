@@ -86,7 +86,7 @@ export const docContentSchema = z
     try {
       return normalizeDocument(d);
     } catch {
-      ctx.addIssue({ code: "custom", message: "That isn't a text the editor can open." });
+      ctx.addIssue({ code: "custom", message: "The editor can't open that text." });
       return z.NEVER;
     }
   });

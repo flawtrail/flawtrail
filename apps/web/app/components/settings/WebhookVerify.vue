@@ -28,6 +28,6 @@ async function copy() {
       <Button size="xs" variant="ghost" icon="copy" @click="copy">Copy</Button>
     </div>
     <CodeSample class="max-h-64">{{ WEBHOOK_EXAMPLES[language] }}</CodeSample>
-    <p class="mt-1.5 text-xs text-muted">Check the raw body, before anything parses it. Requests older than five minutes are refused, so a copied one can't be sent again later.</p>
+    <p class="mt-1.5 text-xs text-muted">Verify the raw body, before it is parsed. The example rejects requests older than five minutes, to prevent replay attacks.</p>
   </div>
 </template>

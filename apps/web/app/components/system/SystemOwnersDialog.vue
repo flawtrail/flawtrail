@@ -25,7 +25,7 @@ async function save() {
   error.value = "";
   try {
     await api(`/api/systems/${props.system.id}/owners`, { method: "PUT", body: { owners: owners.value.map(({ kind, id, role }) => ({ kind, id, role })) }, quiet: true });
-    toast.success("Saved. Everybody on it sees its findings now.");
+    toast.success("Owners saved. They can now see the system's findings.");
     open.value = false;
     emit("saved");
   } catch (e) {
@@ -37,7 +37,7 @@ async function save() {
 </script>
 
 <template>
-  <Dialog v-model:open="open" :title="`Who looks after ${system.name}`" :description="all ? 'They see every finding that was released on it. An owner can also accept a risk.' : 'Add the people or groups who fix things here. They see every finding that was released on it, like you, and can work on the fixes.'">
+  <Dialog v-model:open="open" :title="`Owners of ${system.name}`" :description="all ? 'They can see all released findings on the system. Owners can also accept risks.' : 'Add the people or groups who fix findings on this system. They can see all its released findings and update the remediation.'">
     <SystemOwnerPicker v-model="owners" :customer="customer" :technical-only="!all" />
     <p v-if="error" class="mt-3 text-sm text-danger" role="alert">{{ error }}</p>
     <template #footer>

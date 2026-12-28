@@ -222,7 +222,7 @@ test("a finding is drafted from proof, read, and created with its evidence", asy
   await dialog.getByLabel("What did you find?").fill("Refunds aren't checked against the merchant.");
 
   // Pasted text becomes proof by itself; a request and response are told apart.
-  await dialog.getByLabel("Proof", { exact: true }).evaluate((el, text) => {
+  await dialog.getByLabel("Evidence", { exact: true }).evaluate((el, text) => {
     const data = new DataTransfer();
     data.setData("text/plain", text);
     el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
@@ -317,7 +317,7 @@ test("facts are suggested beside what is there, picked, and taken back", async (
     await fact("Weakness").getByText("CWE-639").click();
     await expect(fact("References")).toContainText("definitions/639.html");
     await fact("Severity").getByText("High", { exact: true }).click();
-    await dialog.getByRole("button", { name: "Use these" }).click();
+    await dialog.getByRole("button", { name: "Accept" }).click();
     await expect(dialog).toBeHidden();
     await expect.poll(now).toMatchObject({ severity: "high", cvss: { vector: "CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:N/VI:H/VA:N/SC:N/SI:N/SA:N" }, cwe: "639", affected: ["POST /v2/payments/{paymentId}/refunds"], references: ["https://cwe.mitre.org/data/definitions/639.html"], tags: ["payments", "idor"] });
     await expect(page.getByLabel("Details").getByText("CWE-639")).toBeVisible();
@@ -363,7 +363,7 @@ test("a described theme is a preview until it is kept", async ({ page, baseURL }
     const first = await cover();
     expect(first).toBe("#ffffff");
     await page.goto(`/settings/themes/${theme.id}`);
-    await page.getByRole("button", { name: "Describe" }).click();
+    await page.getByRole("button", { name: "Design assistant" }).click();
     const box = page.getByLabel("Describe what you want");
     await box.fill("Make the cover green");
     await page.getByRole("button", { name: /^Create/ }).click();
@@ -378,7 +378,7 @@ test("a described theme is a preview until it is kept", async ({ page, baseURL }
     await page.getByRole("button", { name: "Discard", exact: true }).click();
     await expect(box).toHaveValue("Make the cover green");
     await page.getByRole("button", { name: /^Create/ }).click();
-    await page.getByRole("button", { name: "Keep", exact: true }).click();
+    await page.getByRole("button", { name: "Accept", exact: true }).click();
     await expect.poll(cover).toBe("#0b3d2e");
     // Keeping it is one change, like any other.
     await page.getByRole("button", { name: "Undo", exact: true }).click();
@@ -424,7 +424,7 @@ test("a logo and pages of a document go with the description", async ({ page, ba
   try {
     const before = await logoId();
     await page.goto(`/settings/themes/${theme.id}`);
-    await page.getByRole("button", { name: "Describe" }).click();
+    await page.getByRole("button", { name: "Design assistant" }).click();
     const panel = page.getByRole("region", { name: "Design assistant" });
     const add = panel.locator("input[type=file]");
     await add.setInputFiles({ name: "notes.docx", mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", buffer: Buffer.from("x") });
@@ -459,7 +459,7 @@ test("a logo and pages of a document go with the description", async ({ page, ba
     // Only the logo is kept, as the file it was.
     expect(uploads).toHaveLength(1);
     await expect(page.locator(".sk-page:visible").first().locator("img").first()).toHaveAttribute("src", /\/api\/assets\//);
-    await panel.getByRole("button", { name: "Keep", exact: true }).click();
+    await panel.getByRole("button", { name: "Accept", exact: true }).click();
     await expect.poll(logoId).not.toBe(before);
     expect(await (await page.request.get(`/api/assets/${await logoId()}`)).text()).toBe(logo);
     // Ready for the next request.
@@ -483,7 +483,7 @@ test("a described component is repaired, tried out and saved by hand", async ({ 
     await page.getByRole("button", { name: /^Create/ }).click();
     await expect(page.getByText("Counts the findings.")).toBeVisible();
     await expect(page.getByLabel("Component preview").getByText(/Total findings: \d+/)).toBeVisible();
-    await page.getByRole("button", { name: "Keep", exact: true }).click();
+    await page.getByRole("button", { name: "Accept", exact: true }).click();
     const stored = async () => ((await (await page.request.get(`/api/components/${id}`)).json()) as { template: string }).template;
     expect(await stored()).not.toContain("Total findings");
     await page.getByRole("button", { name: /^Save/ }).click();

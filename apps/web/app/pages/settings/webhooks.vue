@@ -9,12 +9,12 @@ useHead({ title: "Webhooks" });
 
 const { data: webhooks, refresh } = await useFetch<WebhookItem[]>("/api/webhooks", { default: () => [] });
 
-const sends = (w: WebhookItem) => (w.events === "all" ? "Every event" : w.events.length === 1 ? eventName(w.events[0]!) : plural(w.events.length, "event"));
+const sends = (w: WebhookItem) => (w.events === "all" ? "All events" : w.events.length === 1 ? eventName(w.events[0]!) : plural(w.events.length, "event"));
 
 async function setEnabled(w: WebhookItem, enabled: boolean) {
   await api(`/api/webhooks/${w.id}`, { method: "PATCH", body: { enabled } }).catch(() => undefined);
   await refresh();
-  if (webhooks.value.find((x) => x.id === w.id)?.enabled === enabled) toast.success(enabled ? `${w.name} is on` : `${w.name} is off`, enabled ? undefined : { description: "What was waiting to go out isn't sent." });
+  if (webhooks.value.find((x) => x.id === w.id)?.enabled === enabled) toast.success(enabled ? `${w.name} is on` : `${w.name} is off`, enabled ? undefined : { description: "Events in the queue won't be sent." });
 }
 
 // ── Create and edit ──
@@ -98,7 +98,7 @@ async function confirmed() {
 </script>
 
 <template>
-  <AppPage title="Webhooks" description="Tell another system when something happens here: a chat channel when a report is delivered, a ticket when a finding is released, a SIEM about every change.">
+  <AppPage title="Webhooks" description="Notify another system when something happens in Flawtrail, such as a chat channel when a report is delivered, or a SIEM about every change.">
     <template #actions>
       <Button variant="primary" icon="plus" @click="startEdit('new')">New webhook</Button>
     </template>
@@ -134,9 +134,9 @@ async function confirmed() {
           </tr>
         </tbody>
       </table>
-      <p class="mt-4 flex items-start gap-2 text-sm text-muted"><Icon name="shield-check" :size="15" class="mt-0.5 shrink-0" />Requests say what happened, who did it and where, with a link. They never carry a finding's title or text, comments, evidence or IP addresses.</p>
+      <p class="mt-4 flex items-start gap-2 text-sm text-muted"><Icon name="shield-check" :size="15" class="mt-0.5 shrink-0" />Each request says what happened, who did it and where, with a link. It never includes the title or text of a finding, comments, evidence or IP addresses.</p>
     </template>
-    <EmptyState v-else icon="webhook" title="No webhooks yet" description="A webhook sends a short signed message to an address you choose whenever something happens, such as a finding being released or a risk accepted. It carries references and links, never a finding's title or text." compact>
+    <EmptyState v-else icon="webhook" title="No webhooks yet" description="A webhook sends a signed request to a URL you choose when something happens, such as a finding being released. It contains references and links, never the title or text of a finding." compact>
       <Button variant="primary" icon="plus" @click="startEdit('new')">New webhook</Button>
     </EmptyState>
 
@@ -149,14 +149,14 @@ async function confirmed() {
             <dd class="font-mono text-xs leading-5 text-ink [overflow-wrap:anywhere]">{{ selected.host }}</dd>
             <dt class="text-muted">Sends</dt>
             <dd class="text-ink">
-              <template v-if="selected.events === 'all'">Every event, except sign-ins and administration</template>
+              <template v-if="selected.events === 'all'">All events except sign-ins and administration</template>
               <span v-else class="flex flex-wrap gap-1"><Badge v-for="e in selected.events" :key="e">{{ eventName(e) }}</Badge></span>
             </dd>
           </dl>
           <div class="flex flex-wrap items-center gap-2">
             <Button size="sm" variant="primary" icon="send" :disabled="!selected.enabled" :loading="testing" @click="test(selected)">Send test event</Button>
             <Button size="sm" variant="secondary" icon="pencil-line" @click="startEdit(selected)">Edit</Button>
-            <Button size="sm" variant="ghost" icon="key-round" @click="confirming = { what: 'secret', webhook: selected }">New secret</Button>
+            <Button size="sm" variant="ghost" icon="key-round" @click="confirming = { what: 'secret', webhook: selected }">Generate new secret</Button>
             <Button size="sm" variant="ghost" icon="trash-2" class="text-danger" @click="confirming = { what: 'delete', webhook: selected }">Delete</Button>
           </div>
           <p v-if="!selected.enabled" class="text-xs text-muted">This webhook is off. Nothing is sent until you turn it on.</p>
@@ -164,12 +164,12 @@ async function confirmed() {
 
         <section>
           <h3 class="text-sm font-semibold text-ink">Deliveries</h3>
-          <p class="mt-0.5 mb-2 text-xs text-muted">Kept for 30 days. A delivery that fails is tried eight times over about 21 hours; a test only once.</p>
+          <p class="mt-0.5 mb-2 text-xs text-muted">Kept for 30 days. Failed deliveries are tried eight times over about 21 hours. Test events are only sent once.</p>
           <WebhookDeliveries ref="deliveries" :key="selected.id" :webhook-id="selected.id" :enabled="selected.enabled" @settled="refresh" />
         </section>
 
         <section>
-          <h3 class="mb-2 text-sm font-semibold text-ink">Checking that a request is genuine</h3>
+          <h3 class="mb-2 text-sm font-semibold text-ink">Verify requests</h3>
           <WebhookVerify />
         </section>
       </div>
@@ -179,19 +179,19 @@ async function confirmed() {
     <Dialog v-model:open="editOpen" :title="editing === 'new' ? 'New webhook' : 'Edit webhook'" size="md">
       <form class="flex flex-col gap-4" @submit.prevent="save">
         <TextField v-model="form.name" label="Name" placeholder="e.g. Security channel" autofocus required />
-        <TextField v-model="form.url" label="Address" placeholder="https://" autocomplete="off" inputmode="url" required :error="urlError" help="Where to send. The audit log records only the host, because the rest can hold a secret." />
+        <TextField v-model="form.url" label="URL" placeholder="https://" autocomplete="off" inputmode="url" required :error="urlError" help="The audit log only records the host, because the rest of the URL can contain a secret." />
         <Field label="Events">
           <Segmented
             v-model="form.every"
             :options="[
-              { label: 'Every event', value: 'all' },
-              { label: 'Only some', value: 'some' },
+              { label: 'All events', value: 'all' },
+              { label: 'Selected events', value: 'some' },
             ]"
           />
         </Field>
-        <p v-if="form.every === 'all'" class="-mt-2 text-xs text-muted">Everything that happens to engagements, findings, reports, systems and the library. Sign-ins and administration are sent only when you choose them under “Only some”.</p>
+        <p v-if="form.every === 'all'" class="-mt-2 text-xs text-muted">Everything that happens to engagements, findings, reports, systems and the library. To send sign-ins and administration, choose them under “Selected events”.</p>
         <WebhookEvents v-else v-model="form.events" />
-        <Switch v-model="form.enabled" label="On" help="Send events from now on." />
+        <Switch v-model="form.enabled" label="On" help="Start sending events right away." />
         <button type="submit" class="hidden" tabindex="-1" aria-hidden="true" />
       </form>
       <template #footer>
@@ -221,12 +221,12 @@ async function confirmed() {
     </Dialog>
 
     <!-- Confirm -->
-    <Dialog v-model:open="confirmOpen" :title="confirming?.what === 'secret' ? 'Make a new secret' : 'Delete webhook'" size="sm">
-      <p v-if="confirming?.what === 'secret'" class="text-sm text-ink-2">The current secret stops signing at once, so the receiver refuses requests until it has the new one. What it refuses is tried again later.</p>
-      <p v-else class="text-sm text-ink-2">Delete “{{ confirming?.webhook.name }}” and its delivery history? What is waiting to go out isn't sent. This can't be undone.</p>
+    <Dialog v-model:open="confirmOpen" :title="confirming?.what === 'secret' ? 'Generate new secret' : 'Delete webhook'" size="sm">
+      <p v-if="confirming?.what === 'secret'" class="text-sm text-ink-2">The current secret stops working at once. The receiver rejects requests until you give it the new one. Rejected deliveries are tried again later.</p>
+      <p v-else class="text-sm text-ink-2">Delete “{{ confirming?.webhook.name }}” and its delivery history? Events in the queue won't be sent. This can't be undone.</p>
       <template #footer>
         <Button variant="ghost" @click="confirming = null">Cancel</Button>
-        <Button :variant="confirming?.what === 'secret' ? 'primary' : 'danger'" @click="confirmed">{{ confirming?.what === "secret" ? "Make a new secret" : "Delete" }}</Button>
+        <Button :variant="confirming?.what === 'secret' ? 'primary' : 'danger'" @click="confirmed">{{ confirming?.what === "secret" ? "Generate new secret" : "Delete" }}</Button>
       </template>
     </Dialog>
   </AppPage>

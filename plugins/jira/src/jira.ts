@@ -67,7 +67,7 @@ export function connect(flawtrail: Flawtrail) {
   const api = `${site}/rest/api/${cloud ? 3 : 2}`;
   const project = setting("project").toUpperCase();
   const email = setting("email");
-  if (cloud && !email) throw new Error("Jira Cloud needs the e-mail address of the account. An administrator fills it in under Settings → Plugins.");
+  if (cloud && !email) throw new Error("Jira Cloud needs the email address of the account. An administrator fills it in under Settings → Plugins.");
 
   async function request<T>(path: string, body?: unknown): Promise<T> {
     const answer = await flawtrail.fetch(api + path, {
@@ -156,7 +156,7 @@ export function connect(flawtrail: Flawtrail) {
       const made = await request<{ id?: string; key?: string }>("/issue", {
         fields: { project: { key: project }, issuetype: { name: setting("type") }, summary: line(o.title, 250), labels: o.labels, description: write(fit(o.content)) },
       });
-      if (!made.id || !made.key) throw new JiraError("Jira didn't say which ticket it made.", 200);
+      if (!made.id || !made.key) throw new JiraError("Jira didn't say which ticket it created.", 200);
       return { id: made.id, key: made.key };
     },
 

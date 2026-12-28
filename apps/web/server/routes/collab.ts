@@ -33,7 +33,7 @@ export default defineWebSocketHandler({
     const data = message.uint8Array();
     if (demoOn()) {
       const sent = ((peer.context.sent as number | undefined) ?? 0) + data.length;
-      if (sent > DEMO_BYTES) return peer.close(TOO_MUCH, "Too much for the demo");
+      if (sent > DEMO_BYTES) return peer.close(TOO_MUCH, "Too large for the demo");
       peer.context.sent = sent;
     }
     try {

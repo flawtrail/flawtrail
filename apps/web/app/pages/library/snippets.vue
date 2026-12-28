@@ -127,7 +127,7 @@ const confirmDelete = ref(false);
             </p>
           </button>
         </li>
-        <li v-if="!list.length" class="px-3 py-6 text-sm text-muted">{{ query ? "Nothing matches." : "No snippets yet." }}</li>
+        <li v-if="!list.length" class="px-3 py-6 text-sm text-muted">{{ query ? "No matches." : "No snippets yet." }}</li>
       </ul>
     </section>
 
@@ -149,13 +149,13 @@ const confirmDelete = ref(false);
         <h2 v-else class="mb-4 text-xl font-semibold text-ink">{{ selected.name }}</h2>
         <p class="mb-3 text-xs text-muted">In a finding or a report section, type / and choose Snippet, or press {{ "{" + "{" }} and search for it.</p>
         <div class="overflow-hidden rounded-sm border border-line">
-          <LocalEditor v-if="canEdit && editorContent" :content="editorContent" :numbered="false" compact placeholder="Write the passage people should reuse" @update="onContent" />
+          <LocalEditor v-if="canEdit && editorContent" :content="editorContent" :numbered="false" compact placeholder="Write the text to reuse" @update="onContent" />
           <ContinuousPreview v-else :doc="selected.content" />
         </div>
       </div>
     </section>
     <div v-else class="hidden flex-1 md:grid md:place-items-center">
-      <EmptyState icon="text-quote" title="Choose a snippet" :description="canEdit ? 'Or create one for wording your team repeats: methodology, scope disclaimers, standard remediation advice.' : 'Snippets are passages your team reuses in findings and reports.'" compact />
+      <EmptyState icon="text-quote" title="Choose a snippet" :description="canEdit ? 'Or create one for text your team reuses, such as methodology, scope disclaimers or standard remediation advice.' : 'Snippets are texts your team reuses in findings and reports.'" compact />
     </div>
 
     <Dialog v-model:open="confirmDelete" title="Delete snippet" size="sm">

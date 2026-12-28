@@ -27,20 +27,20 @@ const soon = computed(() => !!next.value && (next.value.announced || daysFrom(ne
 
 <template>
   <div v-if="lock.state === 'locking'" class="flex items-start gap-2.5 border-b border-line bg-sunken px-4 py-2.5 text-sm text-ink-2 sm:px-6 xl:px-9" role="status">
-    <Spinner class="mt-0.5 shrink-0" /><p>This engagement is being locked away, so nobody can change it. It can take some minutes, and you can close this page.<template v-if="lock.error"> The last attempt failed and is repeated: {{ lock.error }}</template></p>
+    <Spinner class="mt-0.5 shrink-0" /><p>This engagement is being locked, so nobody can change it. This can take a few minutes, and you can close this page.<template v-if="lock.error"> The last attempt failed and will be retried: {{ lock.error }}</template></p>
   </div>
   <div v-else-if="lock.state === 'reading'" class="flex items-center gap-x-4 gap-y-2 border-b border-line bg-info-soft max-sm:flex-col max-sm:items-start px-4 py-2.5 text-sm text-ink-2 sm:px-6 xl:px-9">
-    <p class="flex min-w-0 flex-1 gap-2.5"><Icon name="lock-open" :size="16" class="mt-0.5 shrink-0 text-info" /><span>Open for reading until {{ lock.readUntil ? fullDate(lock.readUntil) : "it is locked again" }}. Nobody can change anything, and then it is locked away again.</span></p>
+    <p class="flex min-w-0 flex-1 gap-2.5"><Icon name="lock-open" :size="16" class="mt-0.5 shrink-0 text-info" /><span>Unlocked as read-only until {{ lock.readUntil ? fullDate(lock.readUntil) : "it is locked again" }}. Nobody can make changes, and it locks again automatically.</span></p>
     <div v-if="lock.canUnlock" class="flex shrink-0 gap-2 max-sm:ml-6">
-      <Button size="xs" variant="ghost" @click="$emit('keepOpen')">Keep it open</Button>
-      <Button size="xs" variant="secondary" icon="lock-keyhole" :loading="busy" @click="again">Lock it now</Button>
+      <Button size="xs" variant="ghost" @click="$emit('keepOpen')">Keep unlocked</Button>
+      <Button size="xs" variant="secondary" icon="lock-keyhole" :loading="busy" @click="again">Lock now</Button>
     </div>
   </div>
   <div v-else-if="!lock.state && lock.error && overview" class="flex items-start gap-2.5 border-b border-line bg-danger-soft px-4 py-2.5 text-sm text-ink-2 sm:px-6 xl:px-9">
-    <Icon name="triangle-alert" :size="16" class="mt-0.5 shrink-0 text-danger" /><p>This engagement couldn't be locked away: {{ lock.error }} Nothing was deleted, and the passphrase you got counts for nothing.</p>
+    <Icon name="triangle-alert" :size="16" class="mt-0.5 shrink-0 text-danger" /><p>Couldn't lock this engagement: {{ lock.error }} Nothing was deleted. The passphrase you got isn't valid.</p>
   </div>
   <div v-if="soon && (overview || lock.away)" class="flex items-center gap-x-4 gap-y-2 border-b border-line bg-warning-soft max-sm:flex-col max-sm:items-start px-4 py-2.5 text-sm text-ink-2 sm:px-6 xl:px-9">
-    <p class="flex min-w-0 flex-1 gap-2.5"><Icon name="calendar-clock" :size="16" class="mt-0.5 shrink-0 text-warning" /><span>{{ cleanUpSentence(next!, e.deliveredAt) }}<template v-if="next!.waits"> It waits: {{ next!.waits }}</template></span></p>
-    <Button v-if="e.cleanUp!.canKeep" size="xs" variant="secondary" class="shrink-0 max-sm:ml-6" @click="$emit('keepLonger')">Keep it longer</Button>
+    <p class="flex min-w-0 flex-1 gap-2.5"><Icon name="calendar-clock" :size="16" class="mt-0.5 shrink-0 text-warning" /><span>{{ cleanUpSentence(next!, e.deliveredAt) }}<template v-if="next!.waits"> On hold: {{ next!.waits }}</template></span></p>
+    <Button v-if="e.cleanUp!.canKeep" size="xs" variant="secondary" class="shrink-0 max-sm:ml-6" @click="$emit('keepLonger')">Keep longer</Button>
   </div>
 </template>

@@ -36,7 +36,7 @@ export default defineEventHandler(async (event) => {
     return { to: request.answer({ error: "access_denied" }) };
   }
   if (!b.everywhere && !b.engagementIds.length) throw createError({ statusCode: 400, statusMessage: "Choose at least one engagement." });
-  if (!(await mayConnect(me))) throw createError({ statusCode: 403, statusMessage: "You may not connect apps. Ask an administrator." });
+  if (!(await mayConnect(me))) throw createError({ statusCode: 403, statusMessage: "You don't have permission to connect apps. Ask an administrator." });
   await confirmUnlessRecent(event, me, b.password);
   const code = await allowConnection(event, me, request, { everywhere: b.everywhere, engagementIds: b.engagementIds, scope: request.readOnly ? "read" : b.scope, direct: b.direct, days: b.days });
   return { to: request.answer({ code }) };

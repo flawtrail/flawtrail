@@ -15,9 +15,9 @@ const state = computed(() => askState(props.ask.state, "team", props.ask.news));
 
 const askedBy = computed(() => {
   const by = props.ask.askedBy;
-  if (!by) return "Asked for by somebody who left";
-  if (props.ask.customer) return `Asked for by ${by.name}, ${props.ask.customer.name}`;
-  return by.owner ? `Asked for by ${by.name}, system owner` : `Asked for by ${by.name}`;
+  if (!by) return "Requested by a former user";
+  if (props.ask.customer) return `Requested by ${by.name}, ${props.ask.customer.name}`;
+  return by.owner ? `Requested by ${by.name}, system owner` : `Requested by ${by.name}`;
 });
 const stillOpen = computed(() => {
   const n = props.ask.before?.open ?? 0;
@@ -57,14 +57,14 @@ async function decline() {
     <section v-if="ask.messages.length || asking" class="border-t border-line p-5 sm:px-6" aria-label="Questions and answers">
       <AskTalk :id="ask.id" :messages="ask.messages" :write="asking ? 'team' : null" @said="((asking = false), emit('changed'))" @cancel="asking = false" />
     </section>
-    <section class="border-t border-line p-5 sm:px-6" aria-label="What was asked for">
+    <section class="border-t border-line p-5 sm:px-6" aria-label="Request details">
       <AskFacts :ask="ask">
         <template v-if="ask.before">
           <dt>Last tested</dt>
           <dd>{{ formatDate(ask.before.deliveredAt, { day: "numeric", month: "long", year: "numeric" }) }}, <NuxtLink :to="`/engagements/${ask.before.id}`" class="text-accent hover:underline">{{ ask.before.code }}</NuxtLink>. {{ stillOpen }}</dd>
         </template>
         <template v-if="ask.reason">
-          <dt>Why it was declined</dt>
+          <dt>Reason for declining</dt>
           <dd class="whitespace-pre-line">{{ ask.reason }}</dd>
         </template>
         <template v-if="ask.engagement">
@@ -78,7 +78,7 @@ async function decline() {
     </section>
 
     <Dialog v-model:open="declining" size="sm" title="Decline this request" :description="ask.askedBy ? `${ask.askedBy.name} can read your reason.` : undefined">
-      <TextArea v-model="reason" label="Why" placeholder="For example: this system is replaced in May. Ask for a test of the new one." :rows="3" autofocus @keydown.meta.enter="decline" @keydown.ctrl.enter="decline" />
+      <TextArea v-model="reason" label="Reason" placeholder="e.g. This system is being replaced in May. Please request a test of the new one." :rows="3" autofocus @keydown.meta.enter="decline" @keydown.ctrl.enter="decline" />
       <ErrorText v-if="error" class="mt-3">{{ error }}</ErrorText>
       <template #footer>
         <Button variant="ghost" @click="declining = false">Cancel</Button>

@@ -59,7 +59,7 @@ test.describe("in the journal", () => {
   test("log by hand, find it again, and answer whether it was you", async ({ page }) => {
     await page.goto(`/engagements/${work.id}/journal`);
     await page.getByText("Activity log", { exact: true }).click();
-    await expect(page.getByText("Nothing logged yet")).toBeVisible();
+    await expect(page.getByText("No entries yet")).toBeVisible();
     await expect(page).toHaveURL(/view=log/);
 
     await page.getByRole("button", { name: "Add entry" }).click();
@@ -72,14 +72,14 @@ test.describe("in the journal", () => {
     await command.fill("curl -u admin:Hunter2-e2e https://shop.example/admin");
 
     // It says so, and changes nothing until they ask.
-    await expect(form.getByText("This looks like it holds a password.")).toBeVisible();
+    await expect(form.getByText("This may contain a password.")).toBeVisible();
     await expect(command).toHaveValue(/Hunter2-e2e/);
-    await form.getByRole("button", { name: "Take that out" }).click();
+    await form.getByRole("button", { name: "Remove" }).click();
     await expect(command).toHaveValue("curl -u admin:… https://shop.example/admin");
-    await form.getByRole("button", { name: "Put back" }).click();
+    await form.getByRole("button", { name: "Undo" }).click();
     await expect(command).toHaveValue(/Hunter2-e2e/);
-    await form.getByRole("button", { name: "Take that out" }).click();
-    await form.getByLabel("What came of it").fill("Let in");
+    await form.getByRole("button", { name: "Remove" }).click();
+    await form.getByLabel("Outcome").fill("Let in");
     await form.getByRole("button", { name: "Account, tags, output and finding" }).click();
     await form.getByRole("combobox", { name: "Finding" }).click();
     await page.getByRole("option", { name: /F-03/ }).click();
@@ -105,13 +105,13 @@ test.describe("in the journal", () => {
 
     // Changing one keeps the rest of it.
     await row.getByRole("button", { name: "Actions for this entry" }).click();
-    await page.getByRole("menuitem", { name: "End it now" }).click();
-    await expect(page.getByText("Ended", { exact: true }).first()).toBeVisible();
+    await page.getByRole("menuitem", { name: "Set end time to now" }).click();
+    await expect(page.getByText("Entry ended", { exact: true }).first()).toBeVisible();
     await row.getByRole("button", { name: "Actions for this entry" }).click();
-    await page.getByRole("menuitem", { name: "Change" }).click();
-    const edit = page.getByRole("dialog", { name: "Change the entry" });
+    await page.getByRole("menuitem", { name: "Edit" }).click();
+    const edit = page.getByRole("dialog", { name: "Edit entry" });
     await expect(edit.getByLabel("Command or request")).toHaveValue("curl -u admin:… https://shop.example/admin");
-    await edit.getByLabel("What came of it").fill("Let in as an administrator");
+    await edit.getByLabel("Outcome").fill("Let in as an administrator");
     await edit.getByRole("button", { name: "Save" }).click();
     await expect(row).toContainText("Let in as an administrator");
     await row.getByRole("button", { expanded: false }).first().click();
@@ -140,8 +140,8 @@ test.describe("in the journal", () => {
     const ask = async (time: string, zone: string, address = "") => {
       await dialog.getByLabel("Time", { exact: true }).fill(time);
       await dialog.getByLabel("Time zone").fill(zone);
-      await dialog.getByLabel("Address, if they have one").fill(address);
-      await dialog.getByRole("button", { name: "Look in the log" }).click();
+      await dialog.getByLabel("Address (optional)").fill(address);
+      await dialog.getByRole("button", { name: "Search the log" }).click();
     };
     await dialog.getByLabel("Day").click();
     const calendar = page.getByRole("dialog", { name: "Day" });
@@ -150,17 +150,17 @@ test.describe("in the journal", () => {
 
     await ask("14:10", "Europe/Oslo", "10.20.3.14");
     await expect(dialog.getByRole("heading", { name: "Yes, this looks like us" })).toBeVisible();
-    await expect(dialog.getByText("Something else around that time")).toBeVisible();
+    await expect(dialog.getByText("Other entries around that time")).toBeVisible();
     await ask("14:10", "Europe/Oslo");
-    await expect(dialog.getByRole("heading", { name: "We were working then" })).toBeVisible();
+    await expect(dialog.getByRole("heading", { name: "Our team was active then" })).toBeVisible();
     await ask("14:10", "Europe/Oslo", "10.99.0.1");
-    await expect(dialog.getByRole("heading", { name: "We were working then, but not on that address" })).toBeVisible();
+    await expect(dialog.getByRole("heading", { name: "Our team was active then, but not on that address" })).toBeVisible();
     // The same clock elsewhere is another moment.
     await ask("14:10", "America/New_York");
-    await expect(dialog.getByRole("heading", { name: "Nothing in the log then" })).toBeVisible();
-    await expect(dialog.getByText("ask the team before you say no")).toBeVisible();
+    await expect(dialog.getByRole("heading", { name: "No activity logged then" })).toBeVisible();
+    await expect(dialog.getByText("ask the team before you rule it out")).toBeVisible();
     await expect(dialog.getByText("14:10 in America/New_York is 20:10 on 4 December for you.")).toBeVisible();
-    await expect(dialog.getByText("The last before")).toBeVisible();
+    await expect(dialog.getByText("Last entry before")).toBeVisible();
     await ask("23:30", "America/New_York");
     await expect(dialog.getByRole("heading", { name: "Maybe" })).toBeVisible();
     await ask("14:10", "Nowhere/City");
@@ -192,14 +192,14 @@ test.describe("in the journal", () => {
     await dialog.locator("input[type=file]").setInputFiles({ name: "log.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
     await dialog.getByLabel("Time zone").fill("Pacific/Auckland");
     await expect(dialog.getByText("2 entries, 4 December 2026")).toBeVisible();
-    await expect(dialog.getByText("The times below are yours, in Europe/Oslo.")).toBeVisible();
-    await expect(dialog.getByRole("list", { name: "The first entries" })).toContainText("02:05");
+    await expect(dialog.getByText("Times below are in your time zone, Europe/Oslo.")).toBeVisible();
+    await expect(dialog.getByRole("list", { name: "First entries" })).toContainText("02:05");
     await dialog.getByLabel("Time zone").fill("Europe/Oslo");
-    await expect(dialog.getByRole("list", { name: "The first entries" })).toContainText("14:05");
+    await expect(dialog.getByRole("list", { name: "First entries" })).toContainText("14:05");
     await expect(dialog.getByText("Left out: Odd.")).toBeVisible();
     await expect(dialog.getByText("Row 4: “soon” isn't a time.")).toBeVisible();
     await expect(dialog.getByText("1 row looks like it holds a password or a token.")).toBeVisible();
-    await dialog.getByText("Take out what looks like passwords and tokens").click();
+    await dialog.getByText("Remove what looks like passwords and tokens").click();
     await dialog.getByRole("button", { name: "Import 2 entries" }).click();
     await expect(page.getByText("2 entries imported")).toBeVisible();
     const row = page.getByRole("main").getByRole("listitem").filter({ hasText: "10.20.3.0/24" });
@@ -229,7 +229,7 @@ test.describe("in the journal", () => {
     }
 
     await open();
-    await dialog.getByRole("button", { name: "Take back" }).click();
+    await dialog.getByRole("button", { name: "Undo import" }).click();
     await expect(page.getByText("2 entries removed")).toBeVisible();
     expect(await prisma.logEntry.count({ where: { engagementId: work.id } })).toBe(0);
   });

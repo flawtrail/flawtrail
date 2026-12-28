@@ -105,12 +105,12 @@ test.describe("an owner", () => {
       await page.getByRole("option", { name }).click();
       await expect(panel.getByRole("button", { name, exact: false }).first()).toBeVisible();
     };
-    await ask("Ask someone to fix it", alone.name);
-    await ask("Add another", g.name);
+    await ask("Assign", alone.name);
+    await ask("Add assignee", g.name);
     await expectNoHorizontalOverflow(page);
     await expect(panel).toContainText("In progress");
     // The card behind a group says who is in it.
-    await panel.getByRole("button", { name: `Who is in ${g.name}` }).or(panel.getByTitle(`Who is in ${g.name}`)).first().click();
+    await panel.getByRole("button", { name: `Members of ${g.name}` }).or(panel.getByTitle(`Members of ${g.name}`)).first().click();
     await expect(page.getByRole("dialog").getByRole("link", { name: /Ida Nygaard/ })).toBeVisible();
     await page.keyboard.press("Escape");
 
@@ -118,10 +118,10 @@ test.describe("an owner", () => {
     expect(mine.items.find((f) => f.id === before.id)?.fixers.map((p) => [p.kind, p.name])).toEqual([["person", alone.name], ["group", g.name]]);
     expect((await ida.post(`/api/findings/${before.id}/remediation`, { data: { ticket: `WEB-${stamp}` } })).ok()).toBe(true);
 
-    await panel.getByRole("button", { name: `${alone.name} no longer fixes it` }).click();
+    await panel.getByRole("button", { name: `Unassign ${alone.name}` }).click();
     await expect(panel.getByText(alone.name)).toHaveCount(0);
     await page.getByRole("tab", { name: "Activity" }).click();
-    await expect(page.getByText(`took ${alone.name} off the fix`).first()).toBeVisible();
+    await expect(page.getByText(`unassigned ${alone.name}`).first()).toBeVisible();
     expect(await prisma.findingFixer.count({ where: { findingId: before.id } })).toBe(0);
     expect(await prisma.findingFixerGroup.count({ where: { findingId: before.id } })).toBe(1);
   });
@@ -131,9 +131,9 @@ test.describe("an owner", () => {
     const system = await prisma.system.findUniqueOrThrow({ where: { key: "PORTAL" }, include: { owners: true, ownerGroups: true } });
     await page.goto(`/systems/${system.id}`);
     const owners = page.getByRole("region", { name: "Owners" });
-    await owners.getByRole("button", { name: "Add somebody" }).click();
+    await owners.getByRole("button", { name: "Add" }).click();
     const dialog = page.getByRole("dialog");
-    await dialog.getByRole("textbox", { name: "Add somebody technical" }).fill("Robin");
+    await dialog.getByRole("textbox", { name: "Add a technical contact" }).fill("Robin");
     await dialog.getByRole("option", { name: alone.name }).click();
     // Who owns it stays as it is.
     await expect(dialog.getByRole("button", { name: "Remove Maria Haugen" })).toHaveCount(0);

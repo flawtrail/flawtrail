@@ -102,7 +102,7 @@ describe.skipIf(!hasDb)("an API key of an agent", () => {
       const agent = await withToken([]);
       const f = await finding(shop);
       expect(await agentReadFinding(agent, f.id)).toMatchObject({ id: f.id });
-      for (const acts of Object.values(DO)) for (const act of acts) await expect(act(agent, f.id)).rejects.toMatchObject({ statusCode: 403, message: expect.stringContaining("can only read") });
+      for (const acts of Object.values(DO)) for (const act of acts) await expect(act(agent, f.id)).rejects.toMatchObject({ statusCode: 403, message: expect.stringContaining("is read-only") });
       await expect(make(agent)).rejects.toMatchObject({ statusCode: 403 });
       expect(await prisma.engagement.count()).toBe(2);
     });
@@ -207,7 +207,7 @@ describe.skipIf(!hasDb)("an API key of an agent", () => {
 
     it("makes none that is kept away from AI by its classification", async () => {
       await prisma.orgSettings.create({ data: { id: "org", aiBlockedLabels: ["confidential"] } });
-      await expect(make(await withToken(["engagements"]))).rejects.toMatchObject({ statusCode: 409, message: expect.stringContaining("kept away from AI") });
+      await expect(make(await withToken(["engagements"]))).rejects.toMatchObject({ statusCode: 409, message: expect.stringContaining("AI is turned off for") });
     });
 
     it("is somebody's own when the app writes in their name", async () => {

@@ -34,7 +34,7 @@ function toggle(v: string, on: boolean) {
             <Checkbox :model-value="model.includes(o.value)" :label="o.label" class="min-w-0 flex-1 cursor-pointer" @update:model-value="(v: boolean) => toggle(o.value, v)" />
             <span v-if="o.count !== undefined" class="text-xs tabular-nums text-faint">{{ o.count }}</span>
           </div>
-          <p v-if="!options.length" class="px-2 py-3 text-sm text-muted">Nothing to filter by.</p>
+          <p v-if="!options.length" class="px-2 py-3 text-sm text-muted">No options.</p>
         </div>
       </template>
     </Popover>

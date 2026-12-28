@@ -54,10 +54,10 @@ test("nobody can share one until it is turned on in Settings", async ({ page }) 
   expect((await admin.get(`/api/engagements/${id}/links`)).status()).toBe(404);
 
   await page.goto("/settings");
-  await page.getByText("Delivered reports can be shared by link").click();
-  await page.getByLabel("Longest time a link works").fill("120");
+  await page.getByText("Allow sharing delivered reports by link").click();
+  await page.getByLabel("Maximum link duration").fill("120");
   await expect(page.getByText("Between 1 and 90 days.")).toBeVisible();
-  await page.getByLabel("Longest time a link works").fill("30");
+  await page.getByLabel("Maximum link duration").fill("30");
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByText("Settings saved")).toBeVisible();
   expect((await admin.get(`/api/engagements/${id}/links`)).status()).toBe(200);
@@ -69,27 +69,27 @@ test("somebody without an account gets that one PDF, until the link is ended", a
   await versions(page);
   await page.getByRole("button", { name: /^Share by link: version/ }).first().click();
   const dialog = page.getByRole("dialog", { name: /by link$/ });
-  await dialog.getByLabel("Who it is for").fill(WHO);
+  await dialog.getByLabel("Recipient").fill(WHO);
   const row = dialog.getByRole("listitem").filter({ hasText: WHO });
-  await dialog.getByRole("button", { name: "Make the link" }).click();
+  await dialog.getByRole("button", { name: "Create link" }).click();
   await expect(dialog.locator("code")).toHaveCount(2);
   const [address, password] = await dialog.locator("code").allInnerTexts();
   expect(address).toMatch(/\/shared#[\w-]{43}$/);
   expect(password).toMatch(/^[a-z2-9]{4}(-[a-z2-9]{4}){2}$/);
-  await expect(row.getByText(/^Works until .* Not used yet\.$/)).toBeVisible();
+  await expect(row.getByText(/^Expires .* Not used yet\.$/)).toBeVisible();
 
   const { page: outside, asked, answer } = await stranger(browser, address!);
   expect(answer.headers()).toMatchObject({ "referrer-policy": "no-referrer", "x-robots-tag": expect.stringContaining("noindex"), "x-frame-options": "DENY", "cache-control": expect.stringContaining("no-store") });
-  await expect(outside.getByRole("heading", { name: "A report for you" })).toBeVisible();
+  await expect(outside.getByRole("heading", { name: "A report has been shared with you" })).toBeVisible();
   await expect(outside.getByText(CODE)).toHaveCount(0);
   await expectNoHorizontalOverflow(outside);
-  await outside.getByLabel("Password for the link").fill("aaaa-bbbb-cccc");
-  await outside.getByRole("button", { name: "Download the report" }).click();
-  await expect(outside.getByText("That password isn't right.")).toBeVisible();
-  await outside.getByLabel("Password for the link").fill(password!);
-  const [file] = await Promise.all([outside.waitForEvent("download", { timeout: 90_000 }), outside.getByRole("button", { name: "Download the report" }).click()]);
+  await outside.getByLabel("Link password").fill("aaaa-bbbb-cccc");
+  await outside.getByRole("button", { name: "Download report" }).click();
+  await expect(outside.getByText("Wrong password.")).toBeVisible();
+  await outside.getByLabel("Link password").fill(password!);
+  const [file] = await Promise.all([outside.waitForEvent("download", { timeout: 90_000 }), outside.getByRole("button", { name: "Download report" }).click()]);
   expect((await readFile(await file.path())).subarray(0, 5).toString()).toBe("%PDF-");
-  await expect(outside.getByRole("heading", { name: "The report is on its way" })).toBeVisible();
+  await expect(outside.getByRole("heading", { name: "Downloading the report" })).toBeVisible();
   // What opens the link is in no address that was asked for, and nothing went to another site.
   const secret = address!.split("#")[1]!;
   expect(asked.filter((a) => a.includes(secret) || !a.startsWith(new URL(address!).origin))).toEqual([]);
@@ -99,9 +99,9 @@ test("somebody without an account gets that one PDF, until the link is ended", a
   await page.getByRole("button", { name: /^Share by link: version/ }).first().click();
   await expect(row.getByText(/Downloaded once, last /)).toBeVisible();
   await expect(dialog.locator("code")).toHaveCount(0);
-  await row.getByRole("button", { name: `End the link for ${WHO} now` }).click();
-  await expect(page.getByText(`The link for ${WHO} has ended`)).toBeVisible();
-  await expect(row.getByText(/^Ended /)).toBeVisible();
+  await row.getByRole("button", { name: `Revoke the link for ${WHO}` }).click();
+  await expect(page.getByText(`Revoked the link for ${WHO}`)).toBeVisible();
+  await expect(row.getByText(/^Revoked /)).toBeVisible();
 
   await outside.reload();
   await expect(outside.getByRole("heading", { name: "This link doesn't work" })).toBeVisible();
@@ -114,7 +114,7 @@ test("somebody without an account gets that one PDF, until the link is ended", a
 test("an address that was never one says the same as one that has ended", async ({ browser, baseURL }) => {
   const { page } = await stranger(browser, `${baseURL}/shared#${"a".repeat(43)}`);
   await expect(page.getByRole("heading", { name: "This link doesn't work" })).toBeVisible();
-  await expect(page.getByText("It has ended, or a part of the address is missing.")).toBeVisible();
+  await expect(page.getByText("It has expired or been revoked, or part of the link is missing.")).toBeVisible();
   // Nothing on the page leads into the app.
   await expect(page.getByRole("link")).toHaveCount(0);
   await page.context().close();

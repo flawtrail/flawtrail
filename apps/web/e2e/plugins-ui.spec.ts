@@ -24,9 +24,9 @@ test.afterAll(async () => {
 test("an administrator installs a plugin, fills it in and removes it", async ({ page }) => {
   await remove(admin, "example");
   await page.goto("/settings/plugins?tab=browse");
-  await page.getByRole("button", { name: "Look at Example" }).click();
+  await page.getByRole("button", { name: "View Example" }).click();
   const dialog = page.getByRole("dialog");
-  await expect(dialog.getByRole("heading", { name: "It may" })).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: "Permissions" })).toBeVisible();
   await expect(dialog.getByText("the address you fill in under “Test address”")).toBeVisible();
   await expect(dialog.getByText("Official")).toBeVisible();
   await expect.poll(() => dialog.locator(OWN_ICON).evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(true);
@@ -275,7 +275,7 @@ test("a scan for a plugin's importer, and a plugin's advice before QA", async ({
 
     await page.goto(`/engagements/${e.id}/findings/${made}`);
     await page.getByRole("button", { name: /Send to QA/ }).click();
-    const advice = page.getByRole("dialog", { name: "Before you send it to QA" });
+    const advice = page.getByRole("dialog", { name: "Check before you send to QA" });
     await expect(advice.getByText("Say what an attacker gains.")).toBeVisible();
     await advice.getByRole("button", { name: "Go back" }).click();
     expect((await (await admin.get(`/api/findings/${made}`)).json()).state).toBe("draft");
