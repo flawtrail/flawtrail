@@ -39,7 +39,7 @@
     "nodemailer": "^11.1.0",
     "pg": "^8.16.3",
     "pg-copy-streams": "^7.0.0",
-    "prisma": "^7.10.1"
+    "prisma": "^8.0.1"
   },
   "devDependencies": {
     "@flawtrail/plugin-kit": "workspace:*",
