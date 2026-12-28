@@ -13,6 +13,9 @@ updates:
     cooldown: { default-days: 5 }
     open-pull-requests-limit: 5
     groups:
+      # These only work together, in the same version.
+      prisma:
+        patterns: ["prisma", "@prisma/*"]
       minor-and-patch:
         update-types: [minor, patch]
     # The types of Node.js follow the version we run, which is in the Dockerfile. TypeScript 7
