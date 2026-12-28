@@ -21,6 +21,8 @@ const scope = ref<"read" | "write">(ask.value?.readOnly ? "read" : "write");
 // Only a tool that asks for it is offered this, and it is never chosen for them.
 const inMyName = ref(false);
 const direct = computed(() => !!ask.value?.direct && scope.value === "write" && inMyName.value);
+// Nor is this, whatever the app asks for.
+const report = ref(false);
 
 // The broad one is only chosen for them when there is nothing else to choose.
 const reach = ref<"all" | "some">(ask.value?.engagements.length ? "some" : "all");
@@ -75,7 +77,7 @@ async function send(answer: "allow" | "refuse") {
   try {
     const { to } = await $fetch("/api/oauth/authorize", {
       method: "POST",
-      body: answer === "allow" ? { answer, request, everywhere: reach.value === "all", engagementIds: reach.value === "all" ? [] : chosen.value, scope: scope.value, direct: direct.value, days: days.value === "never" ? null : Number(days.value), password: password.value } : { answer, request },
+      body: answer === "allow" ? { answer, request, everywhere: reach.value === "all", engagementIds: reach.value === "all" ? [] : chosen.value, scope: scope.value, direct: direct.value, report: scope.value === 'write' && report.value, days: days.value === "never" ? null : Number(days.value), password: password.value } : { answer, request },
     });
     window.location.replace(to);
   } catch (e) {
@@ -162,13 +164,16 @@ async function signInAgain() {
           <li v-if="scope === 'write' && ask.withTools.length" class="flex gap-2"><Icon name="blocks" :size="15" class="mt-0.5 shrink-0 text-muted" />It can use the agent tools of {{ listed(ask.withTools) }}. Before anything is sent to another service, a person has to approve it.</li>
           <li v-if="scope === 'read'" class="flex gap-2"><Icon name="lock" :size="15" class="mt-0.5 shrink-0 text-muted" />It can't submit or change anything.</li>
         </ul>
-        <Checkbox
-          v-if="ask.direct && scope === 'write'"
-          v-model="inMyName"
-          label="Write in my name"
-          help="For a tool you work in yourself, such as Burp Suite. New findings become your drafts instead of waiting in triage. Leave this off for an AI agent."
-          class="mt-3 rounded-xl border border-line px-3.5 py-2.5"
-        />
+        <div v-if="scope === 'write'" class="mt-3 divide-y divide-line rounded-xl border border-line">
+          <Checkbox v-model="report" label="Edit the report" help="It can write in the report until it is delivered, and change findings that others wrote until they go to review. Earlier texts are kept, and you see what it changed." class="px-3.5 py-2.5" />
+          <Checkbox
+            v-if="ask.direct"
+            v-model="inMyName"
+            label="Write in my name"
+            help="For a tool you work in yourself, such as Burp Suite. New findings become your drafts instead of waiting in triage. Leave this off for an AI agent."
+            class="px-3.5 py-2.5"
+          />
+        </div>
       </div>
       <Select v-model="days" label="Expires" :options="DAYS" help="You can disconnect it before that under Your account." />
       <TextField v-if="needs === 'password'" v-model="password" label="Your password" type="password" autocomplete="current-password" help="To confirm it's you. You signed in a while ago, and an app stays connected after you have signed out." />

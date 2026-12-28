@@ -131,7 +131,7 @@ describe("a Ghostwriter report", () => {
     });
     expect(second).toMatchObject({ severity: "info", cvssVector: "" });
     const text = md(first.description);
-    for (const part of ["### Background", "Any user of **Nordlys**", "| svc\\_scada | Domain Admins |", "**Host detection techniques:** Event `4769` with RC4.", "### Attack path\n\nPhish\n\nRoast", "**In scope:** Yes", "- The green book"]) expect(text).toContain(part);
+    for (const part of ["### Background", "Any user of **Nordlys**", "| svc_scada | Domain Admins |", "**Host detection techniques:** Event `4769` with RC4.", "### Attack path\n\nPhish\n\nRoast", "**In scope:** Yes", "- The green book"]) expect(text).toContain(part);
   });
 
   it("makes our own document of its HTML, with links only where they may go", () => {
@@ -143,7 +143,7 @@ describe("a Ghostwriter report", () => {
 
   it("shows evidence where the text points at it, text as text", () => {
     expect(pictureFiles(first)).toEqual(["evidence/7/cracked.png"]);
-    expect(md(first.description)).toContain("see “The password of svc\\_scada”.\n\n![The password of svc_scada](evidence/7/cracked.png)");
+    expect(md(first.description)).toContain("see “The password of svc_scada”.\n\n![The password of svc_scada](evidence/7/cracked.png)");
     expect(md(first.steps)).toContain("443/tcp open\n   ```\n\n   *Open ports*");
     // Not there: its name is all we have, for saying which one is missing.
     expect(pictureFiles(read(ghostwriterReport()).findings[0]!)).toContain("evidence/7/nmap.txt");

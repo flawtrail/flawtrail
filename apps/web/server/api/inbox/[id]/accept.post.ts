@@ -9,12 +9,13 @@ const body = z.object({
   engagementId: z.string().max(64),
   systemId: z.string().max(64).nullable().default(null),
   into: z.string().max(64).nullable().default(null),
+  revision: seenRevision,
 });
 
 export default defineEventHandler(async (event) => {
   const { user, item } = await requireInboxItem(event, param(event));
   if (!maySortInbox(user)) deny("Only people who triage the inbox can accept a report.");
-  const { engagementId, systemId, into } = await readValid(event, body);
+  const { engagementId, systemId, into, revision } = await readValid(event, body);
   const engagement = await prisma.engagement.findFirst({ where: { AND: [{ id: engagementId }, await sortScope(user)] } });
   if (!engagement) throw createError({ statusCode: 400, statusMessage: "Choose an engagement that is still open." });
   const system = systemId ? await prisma.system.findFirst({ where: { ...wall(user), id: systemId, archived: false }, select: { id: true, name: true, customerId: true } }) : null;
@@ -24,7 +25,7 @@ export default defineEventHandler(async (event) => {
   const writes = !!(await engagementAccessFor(user, engagement))?.canWrite;
 
   const f = await prisma.$transaction(async (tx) => {
-    await decideInboxItem(tx, item.id, { state: "accepted", decidedById: user.id });
+    await decideInboxItem(tx, item.id, revision, { state: "accepted", decidedById: user.id });
     // Read after that, so that what an agent added a moment ago comes along.
     const report = await tx.inboxItem.findUniqueOrThrow({ where: { id: item.id } });
     const evidence = await inboxEvidence(tx, item.id);

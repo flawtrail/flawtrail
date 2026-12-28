@@ -289,8 +289,8 @@ export interface Flawtrail {
     /**
      * Takes findings out of triage, up to 100 at a time: they become drafts and
      * get their numbers in this order. For what was checked elsewhere already,
-     * and where somebody said that it may. Ones that aren't in triage are left
-     * as they are. Not for agents: their findings wait for a person.
+     * and where somebody said that it may. Ones that aren't in triage, or that an
+     * agent changed there, are left as they are. Not for agents: their findings wait for a person.
      */
     accept(findingIds: string[]): Promise<{ accepted: number }>;
   };

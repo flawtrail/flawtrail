@@ -134,7 +134,8 @@
     "endTheirs": "Disconnect {{app}} of {{person}}? It stops working at once. What it submitted stays.",
     "endYours": "Disconnect {{app}}? It stops working at once. What it submitted stays.",
     "about": "Apps you signed in to Flawtrail from, such as Claude Code. An app works as an agent of its own, unless you let it write in your name.",
-    "end": "Disconnect"
+    "end": "Disconnect",
+    "editsReport": "Edits the report"
   },
   "profile": {
     "saved": "Profile saved",

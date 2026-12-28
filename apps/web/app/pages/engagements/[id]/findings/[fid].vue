@@ -150,6 +150,27 @@ async function showOthersChanges() {
   }
 }
 
+// ── What an agent changed ───────────────────────────────────────────
+// Whoever sends it on, approves or dismisses it has read what agents changed: the server
+// compares with this. A change that comes in while the page is open counts as read when
+// they looked at it.
+const seen = ref(f.value.changedByAgent?.version ?? 0);
+const since = ref<number | null>(null);
+const versionsOpen = ref(false);
+watch(fid, () => (seen.value = -1));
+watch(data, (d) => {
+  if (seen.value < 0 && d?.id === fid.value) seen.value = d.changedByAgent?.version ?? 0;
+});
+function showChanges(from = f.value.changedByAgent?.since) {
+  since.value = from ?? null;
+  seen.value = f.value.changedByAgent?.version ?? 0;
+  versionsOpen.value = true;
+}
+function showVersions() {
+  since.value = null;
+  versionsOpen.value = true;
+}
+
 // ── Title ───────────────────────────────────────────────────────────
 const title = ref(f.value.title);
 const titleEl = ref<HTMLTextAreaElement | null>(null);
@@ -252,10 +273,17 @@ async function move(to: string, withNote?: string, checked = false) {
   }
   advice.value = null;
   try {
-    const r = await api<{ state: string; number: number | null }>(`/api/findings/${f.value.id}/transition`, { method: "POST", body: { to, note: withNote || undefined } });
+    const r = await api<{ state: string; number: number | null }>(`/api/findings/${f.value.id}/transition`, { method: "POST", quiet: true, body: { to, note: withNote || undefined, seen: Math.max(0, seen.value) } });
     toast.success(f.value.state === "triage" && to === "draft" && r.number ? `Accepted as F-${String(r.number).padStart(2, "0")}.` : (DONE[to] ?? "Done."));
     noteFor.value = null;
     await reload(true);
+  } catch (e) {
+    const from = unreadSince(e);
+    if (from === null) return void toast.error("That didn't work", { description: errorMessage(e) });
+    noteFor.value = null;
+    await reload();
+    toast.warning($t("findings.changes.unread"), { description: $t("findings.changes.readFirst") });
+    showChanges(from);
   } finally {
     moving.value = null;
   }
@@ -271,14 +299,13 @@ const pluginScreens = computed(() => (f.value.plugins ? pluginViews("finding").f
 useCommandSource(() => pluginButtons.value.flatMap((b, i) => ("label" in b ? { id: `finding-plugin:${i}`, label: b.label, icon: b.icon, group: "This finding", run: () => b.onSelect?.() } : [])));
 
 // ── Menu ────────────────────────────────────────────────────────────
-const versionsOpen = ref(false);
 const deleteOpen = ref(false);
 const menu = computed<MenuEntry[]>(() => {
   const m: MenuEntry[] = [];
   const hidden = transitions.value.filter((t) => !isVisible(t.to));
   for (const t of hidden) m.push({ label: t.label, icon: TRANSITION_ICON[t.to] ?? "arrow-right", onSelect: () => transition(t) });
   if (hidden.length) m.push({ separator: true });
-  m.push({ label: "Version history", icon: "history", onSelect: () => (versionsOpen.value = true) });
+  m.push({ label: "Version history", icon: "history", onSelect: showVersions });
   m.push({ label: "Activity", icon: "activity", onSelect: () => showActivity() });
   m.push({ label: "Copy link", icon: "link", onSelect: () => void copy(location.href, "Link copied.") });
   if (f.value.fullRef) m.push({ label: `Copy ${f.value.fullRef}`, icon: "copy", onSelect: () => void copy(f.value.fullRef!, "Reference copied.") });
@@ -424,6 +451,8 @@ const team = computed(() => engagement.value.team);
             </span>
           </p>
 
+          <ChangedNote v-if="f.changedByAgent" :change="f.changedByAgent" class="mt-3" @view="showChanges()" />
+
           <div class="mt-6 flex flex-col gap-7">
             <FindingNarrativeField
               v-for="nf in NARRATIVE_FIELDS"
@@ -504,7 +533,7 @@ const team = computed(() => engagement.value.team);
       </aside>
     </div>
 
-    <FindingVersionSheet v-model:open="versionsOpen" :finding="f" @restored="reload(true)" />
+    <FindingVersionSheet v-model:open="versionsOpen" :finding="f" :since="since" @restored="reload(true)" />
 
     <Dialog :open="!!noteFor" size="md" :title="noteFor?.to === 'dismissed' ? 'Dismiss this finding' : 'Request changes'" :description="noteFor?.to === 'dismissed' ? 'Explain why this isn\'t a finding. Your reason is saved as an internal comment.' : 'Describe what needs to change. Your note is saved as an internal comment.'" @update:open="(v) => !v && (noteFor = null)">
       <form id="sk-transition-note" @submit.prevent="note.trim() && noteFor && move(noteFor.to, note.trim())">

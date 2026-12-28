@@ -67,20 +67,18 @@ describe.skipIf(!hasDb)("an agent on an engagement", () => {
       expect(said, state).toMatchObject({ addedEvidence: 1, addedAffected: 0, audit: { action: "agent_added_evidence" } });
       expect(said).not.toHaveProperty("message");
       expect(await evidenceOf(f.id)).toEqual([{ id: evidenceIds[0], caption: "The order of somebody else", internal: false, createdById: "recon" }]);
-      expect(await prisma.finding.findUnique({ where: { id: f.id } })).toMatchObject({ state, affected: f.affected, lastEditedById: state === "triage" ? "recon" : null });
+      expect(await prisma.finding.findUnique({ where: { id: f.id } })).toMatchObject({ state, affected: f.affected, lastEditedById: null });
     }
   });
 
-  it("adds to what a finding affects only when it is its own or in triage", async () => {
+  it("adds to what a finding affects until somebody checked it, and people see that it did", async () => {
     const more = evidence("Here too", { affected: ["https://shop.example/b"] });
-    for (const f of [await finding("triage"), await finding("draft", { createdById: "recon" })]) {
+    for (const f of [await finding("triage"), await finding("draft", { createdById: "recon" }), await finding("draft"), await finding("changes_requested")]) {
       expect(await addEvidence(agent, f.id, more)).toMatchObject({ addedEvidence: 1, addedAffected: 1 });
-      expect(await prisma.finding.findUnique({ where: { id: f.id } })).toMatchObject({ affected: ["https://shop.example/a", "https://shop.example/b"] });
+      expect(await prisma.finding.findUnique({ where: { id: f.id } })).toMatchObject({ affected: ["https://shop.example/a", "https://shop.example/b"], lastEditedById: "recon" });
+      expect(await prisma.findingVersion.findMany({ where: { findingId: f.id }, orderBy: { number: "asc" }, select: { kind: true, createdById: true } })).toEqual([{ kind: "first", createdById: null }, { kind: "agent", createdById: "recon" }]);
     }
-    const theirs = await finding("draft");
-    await expect(addEvidence(agent, theirs.id, more)).rejects.toMatchObject({ statusCode: 409, message: expect.stringContaining("somebody else's") });
-    expect(await evidenceOf(theirs.id)).toEqual([]);
-    expect(await addEvidence(asPerson, theirs.id, more)).toMatchObject({ addedAffected: 1 });
+    expect(await addEvidence(asPerson, (await finding("draft")).id, more)).toMatchObject({ addedAffected: 1 });
   });
 
   it("leaves what somebody checked as it was: more proof is internal until a person takes it in", async () => {

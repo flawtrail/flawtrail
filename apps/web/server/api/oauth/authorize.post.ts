@@ -13,6 +13,8 @@ const body = z.discriminatedUnion("answer", [
     scope: z.enum(["read", "write"]),
     /** Write in my name. */
     direct: z.boolean().default(false),
+    /** Edit the report. */
+    report: z.boolean().default(false),
     days: z.union([z.literal(30), z.literal(90), z.literal(365)]).nullable(),
     /** When they signed in a while ago: an app stays connected for longer than a session, so an open one isn't enough. */
     password: z.string().max(500).default(""),
@@ -38,6 +40,6 @@ export default defineEventHandler(async (event) => {
   if (!b.everywhere && !b.engagementIds.length) throw createError({ statusCode: 400, statusMessage: "Choose at least one engagement." });
   if (!(await mayConnect(me))) throw createError({ statusCode: 403, statusMessage: "You don't have permission to connect apps. Ask an administrator." });
   await confirmUnlessRecent(event, me, b.password);
-  const code = await allowConnection(event, me, request, { everywhere: b.everywhere, engagementIds: b.engagementIds, scope: request.readOnly ? "read" : b.scope, direct: b.direct, days: b.days });
+  const code = await allowConnection(event, me, request, { everywhere: b.everywhere, engagementIds: b.engagementIds, scope: request.readOnly ? "read" : b.scope, direct: b.direct, report: b.report, days: b.days });
   return { to: request.answer({ code }) };
 });

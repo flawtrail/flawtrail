@@ -11,6 +11,7 @@ import ReportSection from "./ReportSection.vue";
 import type { ReportThread } from "./ReportComments.vue";
 import type { OutlineFinding } from "./ReportOutline.vue";
 import type { ReportVersionRow } from "./ReportVersions.vue";
+import type { AgentChange } from "~/utils/finding-types";
 
 // The team's report workspace. The report is its sections (written here,
 // live, one shared room per engagement) and the findings, scope and team
@@ -94,6 +95,7 @@ interface SectionRow {
   content: DocNode | null;
   updatedAt: string;
   openThreads: number;
+  changedByAgent: AgentChange | null;
 }
 interface ReportResponse {
   sections: SectionRow[];
@@ -440,6 +442,33 @@ async function removeSection() {
   await Promise.all([refresh(), loadThreads()]);
 }
 
+// ── What agents changed ─────────────────────────────────────────────
+const changesOf = ref<string | null>(null);
+const changesOpen = ref(false);
+/** With the text as it is in the editor right now. */
+const compared = computed(() => {
+  const s = sections.value.find((x) => x.id === changesOf.value);
+  return s && { ...s, content: live.value[s.id] ?? s.content };
+});
+function showChanges(sid: string) {
+  changesOf.value = sid;
+  changesOpen.value = true;
+}
+/** From the dialog that delivers the report, which can know of a change before this page does. */
+async function readBeforeDelivery(sid: string) {
+  await refresh();
+  jump(sid);
+  const change = sections.value.find((x) => x.id === sid)?.changedByAgent;
+  if (change?.since) showChanges(sid);
+}
+async function markRead(sid: string) {
+  const s = sections.value.find((x) => x.id === sid);
+  if (!s?.changedByAgent) return;
+  await api(`/api/sections/${sid}/read`, { method: "POST", body: { version: s.changedByAgent.version } });
+  changesOpen.value = false;
+  await refresh();
+}
+
 // ── Preview ─────────────────────────────────────────────────────────
 const pages = ref<number | null>(null);
 const previewHost = ref<HTMLElement | null>(null);
@@ -594,7 +623,8 @@ const tabs = computed(() =>
   ].filter(Boolean) as { label: string; value: PanelTab; count?: number }[],
 );
 const delivered = computed(() => engagement.value.reports[0] ?? null);
-const outlineSections = computed(() => sectionInputs.value.map((s) => ({ id: s.id, title: s.title, openThreads: threadsBySection.value[s.id] ?? 0, todos: findTodos(s.content, todoWords.value).length })));
+const agentChanged = computed(() => new Set(sections.value.filter((s) => s.changedByAgent).map((s) => s.id)));
+const outlineSections = computed(() => sectionInputs.value.map((s) => ({ id: s.id, title: s.title, openThreads: threadsBySection.value[s.id] ?? 0, todos: findTodos(s.content, todoWords.value).length, changed: agentChanged.value.has(s.id) })));
 </script>
 
 <template>
@@ -743,6 +773,8 @@ const outlineSections = computed(() => sectionInputs.value.map((s) => ({ id: s.i
               @add="addSection(s.id)"
               @remove="askRemove(s.id)"
               @comments="showPanel('comments')"
+              @changes="showChanges(s.id)"
+              @read="markRead(s.id)"
             />
           </ClientOnly>
         </div>
@@ -914,7 +946,8 @@ const outlineSections = computed(() => sectionInputs.value.map((s) => ({ id: s.i
       />
     </Sheet>
 
-    <ReportDeliverDialog v-if="canDeliver" v-model:open="deliverOpen" :engagement="engagement" @delivered="onDelivered" @todo="jumpToTodo" />
+    <ReportDeliverDialog v-if="canDeliver" v-model:open="deliverOpen" :engagement="engagement" @delivered="onDelivered" @todo="jumpToTodo" @changes="readBeforeDelivery" />
+    <LazyReportSectionVersions v-if="compared" v-model:open="changesOpen" :section="compared" :can-write="canWrite" @restored="refresh()" @read="markRead(compared.id)" />
     <LazyReportLetterDialog v-if="canSendLetter" v-model:open="letterOpen" :engagement-id="id" :busy="fileBusy === 'letter'" :password="engagement.pdf.protected" @download="(format, letter) => download(format, { letter })" />
 
     <LazyReportLinkDialog v-if="engagement.access.canShare" v-model:version="sharing" :engagement="engagement" />

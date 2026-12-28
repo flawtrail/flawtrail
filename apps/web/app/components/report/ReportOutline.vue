@@ -11,6 +11,8 @@ export interface OutlineSection {
   title: string;
   openThreads: number;
   todos: number;
+  /** An agent changed it, and nobody has read that yet. */
+  changed: boolean;
 }
 export interface OutlineFinding {
   id: string;
@@ -136,6 +138,9 @@ function menu(s: OutlineSection, i: number): MenuEntry[] {
               <span class="py-1 [overflow-wrap:anywhere]">{{ s.title || "Untitled section" }}</span>
             </button>
             <TodoBadge v-if="s.todos" :count="s.todos" @click="emit('todo', s.id)" />
+            <Tooltip v-if="s.changed" :content="$t('findings.changes.waits')">
+              <span class="grid size-5 shrink-0 place-items-center text-muted" role="img" :aria-label="$t('findings.changes.waits')"><Icon name="bot" :size="13" /></span>
+            </Tooltip>
             <Tooltip v-if="s.openThreads" :content="`${plural(s.openThreads, 'open comment')}`">
               <span class="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-[var(--sk-attention-soft)] px-1.5 text-2xs font-semibold leading-4 tabular-nums text-warning">
                 <Icon name="message-square" :size="10" />{{ s.openThreads }}

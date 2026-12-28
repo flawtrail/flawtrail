@@ -200,5 +200,27 @@
       "title": "Something went wrong",
       "text": "There was an error on the server. Try again. If it keeps happening, contact your administrator."
     }
+  },
+  "versions": {
+    "title": "Version history",
+    "number": "Version {{number}}",
+    "compared": "Version {{number}} compared with the current text",
+    "changes": "Changes",
+    "everything": "Full text",
+    "restore": "Restore this version",
+    "restored": "Version {{number}} restored. The previous text is saved as a version.",
+    "choose": "Choose a version to compare.",
+    "by": "{{what}} by {{who}}",
+    "byApp": "{{what}} by {{app}} for {{who}}",
+    "kind": {
+      "first": "Original",
+      "before": "Before a change",
+      "agent": "Changed",
+      "auto": "Saved while editing",
+      "manual": "Saved before a restore",
+      "review": "Approved in QA",
+      "release": "Released to the owner",
+      "restore": "Restored"
+    }
   }
 }

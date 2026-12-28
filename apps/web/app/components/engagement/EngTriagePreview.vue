@@ -1,23 +1,25 @@
 <script setup lang="ts">
 import { Button, Icon, Tooltip } from "@flawtrail/ui";
 import type { FindingContentsData } from "~/components/finding/FindingContents.vue";
+import type { AgentChange } from "~/utils/finding-types";
 
 // A triage item in full: what the agent or scanner reported, with the
 // evidence it brought, and the three decisions a person makes about it.
 export interface TriageDetail extends FindingContentsData {
   id: string;
   title: string;
-  createdAt: string;
+  createdAt: string | null;
   source: string | null;
   sourceDetail: string;
   createdBy: { id: string; name: string; kind: string } | null;
   system: { id: string; key: string; name: string } | null;
   duplicateOf: { id: string; ref: string | null; title: string } | null;
   access: { canEdit: boolean };
+  changedByAgent?: AgentChange | null;
 }
 
 defineProps<{ detail: TriageDetail; engagementId: string; busy?: boolean; keys?: boolean; /** Some are ticked: the filled button is the one for those. */ ticked?: boolean }>();
-const emit = defineEmits<{ accept: []; dismiss: []; merge: [into?: string] }>();
+const emit = defineEmits<{ accept: []; dismiss: []; merge: [into?: string]; changes: [] }>();
 </script>
 
 <template>
@@ -41,13 +43,15 @@ const emit = defineEmits<{ accept: []; dismiss: []; merge: [into?: string] }>();
             <Icon :name="detail.source === 'agent' ? 'bot' : 'file-input'" :size="14" />
             <template v-if="detail.source === 'agent'">Submitted by {{ detail.createdBy?.name ?? detail.sourceDetail }}</template>
             <template v-else>Imported by {{ detail.createdBy?.name ?? "someone" }}<span v-if="detail.sourceDetail" class="font-mono text-[0.75rem]">&nbsp;{{ detail.sourceDetail }}</span></template>
-            <time :datetime="detail.createdAt" :title="fullDate(detail.createdAt)">{{ timeAgo(detail.createdAt) }}</time>
+            <time :datetime="detail.createdAt ?? undefined" :title="fullDate(detail.createdAt)">{{ timeAgo(detail.createdAt) }}</time>
           </span>
           <span v-if="detail.system" class="inline-flex items-baseline gap-1.5 text-muted">
             <span class="font-mono text-[0.75rem] text-ink-2">{{ detail.system.key }}</span>{{ detail.system.name }}
           </span>
         </div>
       </header>
+
+      <ChangedNote v-if="detail.changedByAgent" :change="detail.changedByAgent" @view="emit('changes')" />
 
       <div v-if="detail.duplicateOf" class="flex flex-wrap items-center gap-3 rounded-md border border-attention/40 bg-attention-soft px-3 py-2.5 text-sm">
         <Icon name="copy" :size="15" class="text-warning" />

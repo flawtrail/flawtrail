@@ -188,7 +188,9 @@
     "exported_csv": "exported CSV",
     "updated_time_away": "changed the time away of {{what}}",
     "synced_time_away": "synced time away with {{what}}",
-    "updated_profile": "updated their profile"
+    "updated_profile": "updated their profile",
+    "edited_inbox_report": "changed the report {{what}} in the inbox",
+    "read_section": "marked an agent's text as read in the report of {{what}}"
   },
   "groups": {
     "auth": "Sign-in",

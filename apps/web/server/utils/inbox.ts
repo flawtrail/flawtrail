@@ -1,6 +1,7 @@
 import { OPEN_ENGAGEMENTS, cweName, findingRef, matchPlaces, owaspName, type DocNode, type Place } from "@flawtrail/core";
 import type { InboxItem, Prisma } from "@flawtrail/db";
 import type { H3Event } from "h3";
+import { z } from "zod";
 import type { SessionUser } from "./auth";
 import { FILE_FACTS, type EvidenceInput } from "./evidence";
 
@@ -45,6 +46,8 @@ export const inboxListSelect = {
   source: true,
   reason: true,
   findingId: true,
+  revision: true,
+  changedAt: true,
   createdAt: true,
   decidedAt: true,
   reporter: { select: { id: true, name: true, kind: true } },
@@ -77,6 +80,9 @@ export function inboxListItem(i: InboxListRow, outcomes: Map<string, InboxOutcom
     state: i.state as "waiting" | "accepted" | "dismissed",
     source: i.source as "manual" | "agent" | "plugin",
     reason: i.reason,
+    /** Goes up with each change by whoever reported it. */
+    revision: i.revision,
+    changedAt: i.changedAt?.toISOString() ?? null,
     createdAt: i.createdAt.toISOString(),
     decidedAt: i.decidedAt?.toISOString() ?? null,
     reporter: i.reporter,
@@ -112,6 +118,8 @@ export async function inboxDetail(user: SessionUser, id: string) {
   const sorts = maySortInbox(user);
   return {
     ...inboxListItem(i, await inboxOutcomes(user, [i.findingId])),
+    /** As it was first sent, when it was changed since. */
+    original: i.original as Record<string, unknown> | null,
     hint: i.hint,
     cvss: cvssOf(i),
     cwe: i.cwe,
@@ -176,10 +184,16 @@ async function suggestPlace(user: SessionUser, item: Pick<InboxItem, "affected" 
 
 type Tx = Prisma.TransactionClient;
 
-/** Take the decision, unless somebody else just did. Until the transaction ends nobody can add to it either. */
-export async function decideInboxItem(tx: Tx, id: string, data: { state: "accepted" | "dismissed"; decidedById: string; reason?: string }): Promise<void> {
-  const { count } = await tx.inboxItem.updateMany({ where: { id, state: "waiting" }, data: { ...data, decidedAt: new Date() } });
-  if (!count) throw createError({ statusCode: 409, statusMessage: "Somebody else just triaged this report. Reload the inbox." });
+/** The revision that was on the screen of whoever decides. */
+export const seenRevision = z.number().int().min(0).default(0);
+
+/** Take the decision, unless somebody else just did, or the report was changed after it was opened. Until the transaction ends nobody can add to it either. */
+export async function decideInboxItem(tx: Tx, id: string, seen: number, data: { state: "accepted" | "dismissed"; decidedById: string; reason?: string }): Promise<void> {
+  const { count } = await tx.inboxItem.updateMany({ where: { id, state: "waiting", revision: seen }, data: { ...data, decidedAt: new Date() } });
+  if (count) return;
+  const now = await tx.inboxItem.findUnique({ where: { id }, select: { state: true } });
+  if (now?.state === "waiting") throw sayError(409, "changed.report", undefined, { code: "changed" });
+  throw createError({ statusCode: 409, statusMessage: "Somebody else just triaged this report. Reload the inbox." });
 }
 
 /** Its evidence, as a finding takes it. The files were checked when it was reported. */

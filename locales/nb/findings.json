@@ -22,5 +22,42 @@
     "download": "Last ned",
     "text": "Teksten i filen",
     "start": "Dette er starten av filen. Last den ned for å lese resten."
+  },
+  "field": {
+    "title": "Tittel",
+    "severity": "Alvorlighetsgrad",
+    "cvss": "CVSS",
+    "cwe": "CWE",
+    "owasp": "OWASP",
+    "system": "System",
+    "affected": "Berørt",
+    "references": "Referanser",
+    "hint": "Hvor det hører til",
+    "description": "Beskrivelse",
+    "impact": "Konsekvens",
+    "steps": "Fremgangsmåte",
+    "recommendation": "Anbefaling"
+  },
+  "changes": {
+    "title": "Hva som er endret",
+    "by": "Endret av {{who}} {{when}}",
+    "byApp": "Endret av {{app}} for {{who}} {{when}}",
+    "unknown": "en agent",
+    "changed": "Endret",
+    "view": "Vis endringer",
+    "unread": "En agent endret dette etter at du åpnet det",
+    "readFirst": "Ingenting ble godtatt eller avvist. Les endringene først.",
+    "skipped_one": "{{count}} ble endret av en agent og venter fortsatt",
+    "skipped_other": "{{count}} ble endret av en agent og venter fortsatt",
+    "details": "Detaljer",
+    "same": "Ingen forskjeller.",
+    "unchanged": "{{field}} (uendret)",
+    "empty": "(tom)",
+    "added": "Lagt til av {{who}} {{when}}",
+    "addedByApp": "Lagt til av {{app}} for {{who}} {{when}}",
+    "markRead": "Merk som lest",
+    "waits": "En agent endret dette, og ingen har lest det ennå",
+    "noVersions": "Ingen versjoner ennå. En lagres etter hver time med redigering, ved godkjenning i QA og ved frigivelse.",
+    "noSectionVersions": "Ingen versjoner ennå. Teksten lagres når en agent endrer den."
   }
 }

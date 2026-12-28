@@ -37,15 +37,29 @@ export interface Change {
   all: Fragments;
   /** Who edited which fragments. The last one was last. */
   editors: [userId: string, fragments: string[]][];
+  /** Somebody else says who it was, and keeps the versions (Edit). */
+  byEdit?: boolean;
 }
 
 /** A row that nobody else can write until the transaction ends. */
 export interface Row {
+  readonly tx: Prisma.TransactionClient;
   /** Differs as soon as anything in it does. Knowing it takes no fetching of the text. */
   print: string;
   read(): Promise<Stored>;
   /** Returns the print it has now. */
   write(c: Change): Promise<string>;
+}
+
+/**
+ * A change from outside the editors, made while nobody else can write or decide about the
+ * row. What throws in here leaves everything as it was, and nobody has seen any of it.
+ */
+export interface Edit<T> {
+  /** Everything that was written until now, saved. Returns the fragments that become something else. */
+  change(tx: Prisma.TransactionClient, now: Fragments): Promise<Fragments>;
+  /** When that is saved too. */
+  done(tx: Prisma.TransactionClient): Promise<T>;
 }
 
 export interface Store {
@@ -110,14 +124,17 @@ function findingStore(id: string): Store {
         const first = await print();
         if (first === undefined) return work(null);
         return work({
+          tx,
           print: first,
           async read() {
             const f = await tx.finding.findUniqueOrThrow({ where: { id }, select: { yjsState: true, description: true, impact: true, steps: true, recommendation: true } });
             return { state: f.yjsState, fragments: Object.fromEntries(NARRATIVE_KEYS.map((k) => [k, normalizeDocument(f[k])])) };
           },
-          async write({ state, changed, all, editors }) {
+          async write({ state, changed, all, editors, byEdit }) {
             const written = Object.keys(changed).length > 0;
             const last = editors.at(-1)?.[0];
+            const versions = (written || !!last) && !byEdit;
+            if (versions) await keepFirst(tx, id);
             const f = await tx.finding.update({
               where: { id },
               data: {
@@ -133,7 +150,7 @@ function findingStore(id: string): Store {
               record({ actor, action: "edited_finding", entityType: "finding", entityId: id, engagementId: f.engagementId, findingId: id, systemId: f.systemId, metadata: { number: f.number, title: f.title, fields } });
             }
             const newest = f.versions[0];
-            if ((written || last) && (!newest || Date.now() - newest.createdAt.getTime() > AUTO_VERSION_MS)) await createFindingVersion(id, "auto", last ?? null, tx);
+            if (versions && (!newest || Date.now() - newest.createdAt.getTime() > AUTO_VERSION_MS)) await createFindingVersion(id, "auto", last ?? null, tx);
             return (await print())!;
           },
         });
@@ -155,6 +172,7 @@ function reportStore(engagementId: string): Store {
         const [there] = await tx.$queryRaw<{ lock: string }[]>`SELECT "lock" FROM "Engagement" WHERE "id" = ${engagementId} FOR NO KEY UPDATE`;
         if (!there || isAway(there.lock)) return work(null);
         return work({
+          tx,
           print: await print(),
           async read() {
             const e = await tx.engagement.findUniqueOrThrow({ where: { id: engagementId }, select: { reportYjs: true, sections: { select: { id: true, content: true } } } });

@@ -9,15 +9,12 @@ export default defineEventHandler(async (event) => {
   await collabRooms.flush(`report:${id}`);
   const content = attackPathSection();
   const section = await prisma.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT 1 FROM "Engagement" WHERE id = ${id} FOR UPDATE`;
+    await tx.$queryRaw`SELECT 1 FROM "Engagement" WHERE id = ${id} FOR NO KEY UPDATE`;
     const all = await tx.reportSection.findMany({ where: { engagementId: id }, orderBy: { order: "asc" }, select: { id: true, title: true, content: true } });
     const there = all.find((s) => showsAttackPaths(s.content as DocNode | null));
     if (there) return { id: there.id, title: there.title, added: false };
-    if (all.length >= 60) throw createError({ statusCode: 409, statusMessage: "A report can have at most 60 sections." });
     const details = all.findIndex((s) => (s.content as DocNode | null)?.content?.some((b) => b.type === "componentBlock" && b.attrs?.name === FINDING_DETAILS));
-    const at = details < 0 ? all.length : details;
-    const created = await tx.reportSection.create({ data: { engagementId: id, title: "Attack paths", content: content as object, order: at } });
-    for (const [i, s] of all.entries()) if (i >= at) await tx.reportSection.update({ where: { id: s.id }, data: { order: i + 1 } });
+    const created = await insertSection(tx, id, "Attack paths", content, () => (details < 0 ? all.length : details));
     return { id: created.id, title: created.title, added: true };
   });
   if (section.added) {

@@ -1,4 +1,5 @@
 import type { TokenRight } from "@flawtrail/core";
+import type { McpToolName } from "./agent-tools";
 import type { SessionUser } from "./auth";
 import { sayError } from "./say";
 
@@ -8,13 +9,13 @@ import { sayError } from "./say";
 // question: agentEngagement in agent.ts. An API key of a person is treated the
 // same: it does what an agent does, and never more than they may themselves.
 
-const NOT_THIS = { findings: "agent.noFindings", log: "agent.noLog", imports: "agent.noImports", engagements: "agent.noEngagements" } as const satisfies Record<TokenRight, string>;
+const NOT_THIS = { findings: "agent.noFindings", report: "agent.noReport", log: "agent.noLog", imports: "agent.noImports", engagements: "agent.noEngagements" } as const satisfies Record<TokenRight, string>;
 
 /** Why this agent may not do that, as the error to answer with. Null: it may. */
 export function agentRefusal(agent: SessionUser, right: TokenRight) {
   const person = agent.actsFor;
   if (!agent.rights?.includes(right)) {
-    if (person?.via === "app") return sayError(403, agent.rights?.length ? "agent.someEngagements" : "agent.connectionReadOnly");
+    if (person?.via === "app") return sayError(403, !agent.rights?.length ? "agent.connectionReadOnly" : right === "report" ? "agent.connectionNoReport" : "agent.someEngagements");
     return sayError(403, agent.rights?.length ? NOT_THIS[right] : "agent.readOnly");
   }
   if (!can(agent, "agent.submit")) return sayError(403, "agent.role");
@@ -22,11 +23,17 @@ export function agentRefusal(agent: SessionUser, right: TokenRight) {
   if (right === "engagements" && person && !can(person, "engagements.manage")) return sayError(403, "agent.personMayNotPlan", { name: person.name });
   return null;
 }
-export const agentMay = (agent: SessionUser, right: TokenRight): boolean => !agentRefusal(agent, right);
+/** One of these is enough. */
+export const agentMay = (agent: SessionUser, ...rights: readonly TokenRight[]): boolean => rights.some((r) => !agentRefusal(agent, r));
 
-export function assertAgentMay(agent: SessionUser, right: TokenRight): void {
-  const no = agentRefusal(agent, right);
-  if (no) throw no;
+/** Whether a tool is in its list: one that only reads, or that its key or connection allows. */
+export const agentMayUse = (agent: SessionUser, tool: McpToolName): boolean => {
+  const needs = toolNeeds(tool);
+  return !needs || agentMay(agent, ...needs);
+};
+
+export function assertAgentMay(agent: SessionUser, ...rights: readonly [TokenRight, ...TokenRight[]]): void {
+  if (!agentMay(agent, ...rights)) throw agentRefusal(agent, rights[0])!;
 }
 
 /**

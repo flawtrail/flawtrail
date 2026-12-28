@@ -16,6 +16,6 @@ export default defineEventHandler(async (event) => {
   });
   const i = siblings.findIndex((s) => s.id === id);
   const near = (s: (typeof siblings)[number] | undefined) => (s ? { id: s.id, ref: s.number ? findingRef(s.number) : null, title: s.title } : null);
-  const [attackPaths, more] = await Promise.all([a.view === "full" ? attackPathsWith(id) : [], findingFieldsFor(prisma, a.engagement.engagement)]);
-  return { ...out, fieldDefs: more.fields, theme: a.view === "full" ? more.theme : "", attackPaths, plugins: !f.engagement.pluginsExcluded, prev: near(siblings[i - 1]), next: near(siblings[i + 1]), presence: a.view === "full" ? collabRooms.presence(`finding:${id}`) : [] };
+  const [attackPaths, more, changes] = await Promise.all([a.view === "full" ? attackPathsWith(id) : [], findingFieldsFor(prisma, a.engagement.engagement), a.view === "full" ? agentChanges({ id }) : null]);
+  return { ...out, fieldDefs: more.fields, theme: a.view === "full" ? more.theme : "", attackPaths, changedByAgent: changes?.get(id) ?? null, plugins: !f.engagement.pluginsExcluded, prev: near(siblings[i - 1]), next: near(siblings[i + 1]), presence: a.view === "full" ? collabRooms.presence(`finding:${id}`) : [] };
 });

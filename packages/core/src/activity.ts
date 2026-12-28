@@ -76,6 +76,7 @@ export const ACTIVITY = {
   restored_finding_version: { label: "restored an earlier version of", icon: "history", group: "finding" },
   // the shared inbox
   reported_finding: { label: "reported to the inbox", icon: "inbox", group: "inbox" },
+  edited_inbox_report: { label: "changed the report in the inbox", icon: "pencil-line", group: "inbox" },
   dismissed_report: { label: "dismissed from the inbox", icon: "circle-slash", group: "inbox" },
   restored_report: { label: "moved back to the inbox", icon: "rotate-ccw", group: "inbox" },
   // agents and scanners
@@ -95,6 +96,7 @@ export const ACTIVITY = {
   marked_false_positive: { label: "marked as false positive:", icon: "circle-off", group: "remediation" },
   // reports
   edited_report: { label: "edited the report of", icon: "file-text", group: "report" },
+  read_section: { label: "marked an agent's text as read in the report of", icon: "file-check-2", group: "report" },
   delivered_report: { label: "delivered the report of", icon: "badge-check", group: "report" },
   exported_pdf: { label: "exported a PDF of", icon: "file-down", group: "report" },
   exported_word: { label: "exported a Word file of", icon: "file-down", group: "report" },

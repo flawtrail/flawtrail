@@ -33,7 +33,7 @@ const narrative = (what: string) =>
     .union([z.string().max(AGENT_TEXT_MAX), z.looseObject({ type: z.literal("doc") })])
     .nullable()
     .optional()
-    .describe(`${what} Plain text (blank lines separate paragraphs, lines starting with "- " become a list) or a ProseMirror document.`);
+    .describe(`${what} Markdown: lists, numbered steps, \`code\`, code blocks, **bold**, links and tables. No HTML and no pictures. Or a ProseMirror document.`);
 
 export const agentEvidenceSchema = z.object({
   kind: z.enum(["http", "text", "note", "image", "file"]).default("text").describe('"http" for a raw request/response pair, "text" for tool output (shown as code), "note" for plain text that you wrote, "image" for a screenshot, "file" for a PDF, a text file (a script, a page, a log, an HTTP export) or a network capture.'),
@@ -60,7 +60,7 @@ export const agentFindingSchema = z.object({
   fields: z.record(z.string().max(41), z.union([z.string().max(2000), z.number(), z.boolean()])).optional().describe('What the engagement also wants filled in, by key: see findingFields in get_engagement, e.g. {"floor": "3"}. Dates as YYYY-MM-DD.'),
   description: narrative("What the vulnerability is and where it was found. This, impact, steps and recommendation are the text of the report, so nothing that is only for the team."),
   impact: narrative("What an attacker could do with it."),
-  steps: narrative("Steps to reproduce, numbered or one per line."),
+  steps: narrative("Steps to reproduce, as a numbered list. Requests go in code blocks."),
   recommendation: narrative("How to fix it."),
   evidence: z.array(agentEvidenceSchema).max(AGENT_EVIDENCE_MAX).default([]).describe(`Up to ${AGENT_EVIDENCE_MAX} pieces of evidence.`),
   fingerprint: z.string().trim().max(128).optional().describe("A stable id for this issue (e.g. rule id + host). A later submission with the same fingerprint is merged into the existing finding instead of creating a duplicate."),
@@ -69,12 +69,48 @@ export const agentFindingSchema = z.object({
 });
 export type AgentFindingInput = z.infer<typeof agentFindingSchema>;
 
+// Changing what is there. Only what is sent changes, and a list takes the place of the one before.
+const change = agentFindingSchema.shape;
+const text = (what: string) => z.string().max(AGENT_TEXT_MAX).nullable().optional().describe(`${what} All of it, as Markdown. A line such as {{keep 1: Figure}} stands for something that stays as it is: leave it where it belongs.`);
+const changes = {
+  revision: z.string().min(1).max(40).describe("The revision you read. When somebody changed it since, nothing is written and you get what it says now."),
+  title: change.title.optional(),
+  severity: change.severity.describe("Left out: it follows a new CVSS vector."),
+  cvssVector: change.cvssVector.describe('CVSS 3.1 or 4.0 base vector. "" clears it.'),
+  cwe: change.cwe,
+  owasp: change.owasp,
+  system: z.string().max(200).nullable().optional().describe("Key, name or id of the affected system. null: none."),
+  affected: change.affected.unwrap().optional().describe("All affected URLs, endpoints, hosts or components, not only new ones."),
+  references: change.references.unwrap().optional().describe("All http(s) links, not only new ones."),
+  description: text("What the vulnerability is and where it was found."),
+  impact: text("What an attacker could do with it."),
+  steps: text("Steps to reproduce."),
+  recommendation: text("How to fix it."),
+};
+export const agentFindingUpdateSchema = z.object({ ...changes, fields: z.record(z.string().max(41), z.union([z.string().max(2000), z.number(), z.boolean(), z.null()])).optional().describe("Extra fields by key, see findingFields in get_engagement. null empties one.") });
+
 export const agentReportSchema = agentFindingSchema.omit({ templateId: true, fields: true, teamNote: true }).extend({
   system: z.string().max(200).optional().describe("The system you think it is: its key, name or address, as far as you know it. A guess is fine."),
   hint: z.string().trim().max(500).optional().describe("Where you came across it and who might own it, e.g. \"Linked from the login page of the customer portal; the certificate says Payments\"."),
   fingerprint: z.string().trim().max(128).optional().describe("A stable id for this issue (e.g. rule id + host). Reporting it again with the same fingerprint adds to your report instead of making another."),
 });
 export type AgentReportInput = z.infer<typeof agentReportSchema>;
+
+const words = (what: string) => z.string().max(AGENT_TEXT_MAX).refine((s) => s.trim(), "Write something.").describe(`${what} Markdown: paragraphs, lists, \`code\`, **bold**, links and tables. No HTML and no pictures. The report prints the title above it, so start with the first sentence.`);
+/** What an agent writes in a section of the report. */
+export const agentSectionSchema = z.object({
+  revision: changes.revision,
+  text: words("replace: all of the text. A line such as {{keep 1: Component, findings-table}} stands for something that stays as it is: leave it where it belongs. append: only what comes after what is there."),
+  mode: z.enum(["replace", "append"]).default("replace").describe("replace: this instead of the text that is there. append: this after it."),
+});
+export const agentNewSectionSchema = z.object({
+  title: z.string().trim().min(1).max(200).transform((s) => s.replace(/\s+/g, " ")).describe("The heading of the section."),
+  text: words("What it says."),
+  after: z.string().min(1).max(64).optional().describe('The sectionId of the section it comes after, or "start". Left out: it comes last.'),
+});
+
+/** The same for a report in the inbox. */
+export const agentReportUpdateSchema = z.object({ ...changes, hint: agentReportSchema.shape.hint });
 
 export const agentEvidenceBatchSchema = z.object({
   evidence: z.array(agentEvidenceSchema).min(1).max(AGENT_EVIDENCE_MAX),
@@ -242,6 +278,10 @@ export const MCP_INPUTS = {
     .extend({ includeOwn: z.boolean().default(false).describe("Also what you changed yourself."), engagementId: engagementId.optional(), findingId: findingId.optional().describe("Only what happened to this finding. Send this or engagementId.") })
     .refine((a) => !a.engagementId !== !a.findingId, "Send engagementId or findingId, one of them."),
   submit_finding: agentFindingSchema.extend({ engagementId }),
+  update_finding: agentFindingUpdateSchema.extend({ findingId }),
+  get_report: z.object({ engagementId, sectionId: z.string().min(1).max(64).optional().describe("Only this section.") }),
+  write_report_section: agentSectionSchema.extend({ sectionId: z.string().min(1).max(64).describe("The sectionId from get_report.") }),
+  add_report_section: agentNewSectionSchema.extend({ engagementId }),
   add_evidence: agentEvidenceBatchSchema.extend({ findingId }),
   read_evidence: agentEvidenceQuery.extend({ evidenceId }),
   update_evidence: evidencePatch.partial().extend({ evidenceId }).refine(({ evidenceId: _, ...b }) => somethingToChange[0](b), somethingToChange[1]),
@@ -255,14 +295,15 @@ export const MCP_INPUTS = {
   import_scan: agentImportSchema.extend({ engagementId, content: agentImportSchema.shape.content.optional().describe("The export's full text. Leave it out for a file: you get a command that sends it.") }),
   get_upload_address: z.object({}),
   report_to_inbox: agentReportSchema,
+  update_inbox_report: agentReportUpdateSchema.extend({ reportId: z.string().min(1).max(64).describe("The reportId from report_to_inbox or list_my_reports.") }),
   list_my_reports: z.object({ state: z.enum(["waiting", "accepted", "dismissed"]).optional().describe("Only reports in this state.") }),
   list_my_requests: z.object({ state: z.enum(REQUEST_STATES).optional().describe("Only requests in this state.") }),
   cancel_request: agentCancelSchema.extend({ requestId: z.string().min(1).max(64).describe("The requestId from when you asked, or from list_my_requests.") }),
 } as const;
 export type McpToolName = keyof typeof MCP_INPUTS;
 
-/** `needs`: what the token has to allow. Null: it only reads. */
-const DESCRIPTIONS: Record<McpToolName, { title: string; description: string; needs: TokenRight | null }> = {
+/** `needs`: what the token has to allow, or one of them. Null: it only reads. */
+const DESCRIPTIONS: Record<McpToolName, { title: string; description: string; needs: TokenRight | readonly TokenRight[] | null }> = {
   list_engagements: {
     title: "List engagements",
     needs: null,
@@ -283,13 +324,13 @@ const DESCRIPTIONS: Record<McpToolName, { title: string; description: string; ne
   list_findings: {
     title: "List findings",
     needs: null,
-    description: "Findings recorded in an engagement, with their state (triage, draft, in review, ready …), severity, source and how many TODOs are left in the text.",
+    description: "Findings recorded in an engagement, with their state (triage, draft, in review, ready …), severity, source and how many TODOs are left in the text. canUpdate names the fields you can change with update_finding, and empty those that nobody has filled in.",
   },
   get_finding: {
     title: "Get finding",
     needs: null,
     description:
-      "All of one finding: its text as Markdown, its rating, how far it is, its evidence with their ids, the comments on it, and the TODOs that are left in the text. read_evidence gives what is in a piece of evidence. Read it before you add to a finding, and to see what people answered. A comment with \"internal\" is the team's own; one with \"shared\" is read by the system owners too.",
+      "All of one finding: its text as Markdown, its rating, how far it is, its evidence with their ids, the comments on it, and the TODOs that are left in the text. read_evidence gives what is in a piece of evidence. Read it before you add to a finding, and to see what people answered. canUpdate names the fields you can change with update_finding, and empty those that nobody has filled in. update_finding needs its revision. A comment with \"internal\" is the team's own; one with \"shared\" is read by the system owners too.",
   },
   list_changes: {
     title: "List changes",
@@ -319,13 +360,36 @@ const DESCRIPTIONS: Record<McpToolName, { title: string; description: string; ne
     title: "Submit finding",
     needs: "findings",
     description:
-      "Propose a vulnerability you confirmed. It goes to the engagement's triage queue as a draft a human tester reviews, rates and edits before anything reaches the report or the system owners. Include the affected assets, clear steps to reproduce and evidence (raw HTTP request/response, tool output or a screenshot). Redact real credentials, tokens and personal data. What you write becomes the text of the report: put what is only for the team in teamNote. Pass a fingerprint to merge repeat sightings of the same issue.",
+      "Propose a vulnerability you confirmed. It goes to the engagement's triage queue as a draft a human tester reviews, rates and edits before anything reaches the report or the system owners. Include the affected assets, clear steps to reproduce and evidence (raw HTTP request/response, tool output or a screenshot). Redact real credentials, tokens and personal data. What you write becomes the text of the report: put what is only for the team in teamNote. Pass a fingerprint to merge repeat sightings of the same issue: that adds evidence and affected assets, and never changes the text. To correct what you submitted, use update_finding instead of submitting it again.",
+  },
+  update_finding: {
+    title: "Update finding",
+    needs: ["findings", "report"],
+    description:
+      "Change a finding: its title, rating, texts, affected assets, references, system or extra fields. Your own, while it waits in triage: all of it. Others, until they go to review: what nobody has written yet, such as the empty description, impact or steps of an imported finding, and you can add affected assets. With the permission \"Edit the report\" also what others wrote. Call get_finding first: canUpdate names the fields you can change, and revision goes along with your change. Send only what should be different. What it said before is kept, and people see what you changed. In review, approved, released or dismissed it can't be changed: use add_comment.",
+  },
+  get_report: {
+    title: "Get report",
+    needs: "report",
+    description:
+      "The report of an engagement around its findings: its sections in order, such as the executive summary, each with its text as Markdown and a revision. The findings themselves aren't in it: read those with list_findings and get_finding, and change them with update_finding. A line such as {{keep 1: Component, findings-table}} is a part that the report fills in itself. guideOnly: the text only says what belongs there, and nobody has written it yet. Write in the language it says.",
+  },
+  write_report_section: {
+    title: "Write report section",
+    needs: "report",
+    description:
+      "Write the text of a section of the report, or add to the end of it. Only when the user or the team asked for it. Call get_report first: it has the sectionId, the text and the revision. Keep the {{keep …}} lines where they belong. When somebody changed the section since you read it, nothing is written and you get what it says now. The text from before is kept, and people see what you changed and can restore it. After the report was delivered it can't be changed. Only people can rename, move and delete sections.",
+  },
+  add_report_section: {
+    title: "Add report section",
+    needs: "report",
+    description: "Add a section to the report, with its title and text. Only when the user or the team asked for it, and after get_report showed that no section is about the same thing already: then use write_report_section.",
   },
   add_evidence: {
     title: "Add evidence",
     needs: "findings",
     description:
-      "Attach more evidence (and affected assets) to a finding, also one that a person accepted already. Once it is in review or approved, what you add is internal until a person puts it in the report. What it affects can be added to only on findings you submitted or ones in triage, before review. Released findings can't be changed at all: use add_comment.",
+      "Attach more evidence (and affected assets) to a finding, also one that somebody else wrote. Once it is in review or approved, what you add is internal until a person puts it in the report, and affected assets can't be added. Released findings can't be changed at all: use add_comment.",
   },
   add_comment: {
     title: "Add comment",
@@ -378,10 +442,15 @@ const DESCRIPTIONS: Record<McpToolName, { title: string; description: string; ne
     description:
       "For something you came across but can't place: you don't know which system it is, or no engagement you are on covers it. It goes to the security team's shared inbox, where a person gives it an engagement and a system, or dismisses it. Use submit_finding when you do know the engagement. This is for what you already saw, not permission to test anything outside a scope. Say in hint where you came across it.",
   },
+  update_inbox_report: {
+    title: "Update inbox report",
+    needs: "findings",
+    description: "Correct one of your own reports while it waits in the shared inbox, instead of sending it again. Send only what should be different, with the revision from list_my_reports. Once it is accepted it is a finding: then use update_finding.",
+  },
   list_my_reports: {
     title: "List my reports",
     needs: null,
-    description: "What you reported to the inbox and what came of it: waiting, accepted as a finding, or dismissed and why. Look here before you report the same kind of thing again.",
+    description: "What you reported to the inbox and what came of it: waiting, accepted as a finding, or dismissed and why. One with canUpdate you can still correct, with update_inbox_report. Look here before you report the same kind of thing again.",
   },
   list_my_requests: {
     title: "List my requests",
@@ -410,35 +479,16 @@ export const MCP_TOOLS = (Object.keys(MCP_INPUTS) as McpToolName[]).map((name) =
   };
 });
 
-/** What the token or connection has to allow for a tool. Null: every one of them may use it. */
-export const toolNeeds = (name: McpToolName): TokenRight | null => DESCRIPTIONS[name].needs;
+/** What the token or connection has to allow for a tool, or one of these. Null: every one of them may use it. */
+export const toolNeeds = (name: McpToolName): readonly TokenRight[] | null => {
+  const { needs } = DESCRIPTIONS[name];
+  return typeof needs === "string" ? [needs] : needs;
+};
 
 // ---------------------------------------------------------------------------
 // Conversions
 
 const isEmptyDoc = (d: DocNode) => !docPlainText(d).trim() && !JSON.stringify(d).includes('"image"');
-
-/**
- * An agent's narrative field as a stored document: text through textToDoc,
- * JSON through the editor schema. Invalid JSON is an error (the agent can
- * fix it); empty text is null.
- */
-export function agentNarrative(value: unknown, field: string): DocNode | null {
-  if (value === null || value === undefined) return null;
-  if (typeof value === "string") {
-    if (!value.trim()) return null;
-    const doc = normalizeDocument(textToDoc(value));
-    return isEmptyDoc(doc) ? null : doc;
-  }
-  if (JSON.stringify(value).length > AGENT_TEXT_MAX * 2) throw new AgentInputError(`${field} is too long.`);
-  let doc: DocNode;
-  try {
-    doc = normalizeDocument(value);
-  } catch (e) {
-    throw new AgentInputError(`${field} isn't a valid document (${e instanceof Error ? e.message : "unknown node"}). Send plain text instead.`);
-  }
-  return isEmptyDoc(doc) ? null : doc;
-}
 
 /** A scanner's document, kept when the editor accepts it, else rebuilt from its text. */
 export function importedNarrative(doc: DocNode | null): DocNode | null {
@@ -528,6 +578,8 @@ export const MCP_INSTRUCTIONS =
   "Flawtrail is the security team's penetration testing platform. You work inside the engagements you were let in to. " +
   "Call list_engagements, then get_engagement to read the scope before you test anything: test only in-scope targets during the test period. " +
   "Findings you submit go to a triage queue; a human tester reviews, rates and edits them before they reach the report or the system owners. " +
+  "While yours waits there, correct it with update_finding instead of submitting it again or writing a correction in a comment. update_finding also fills in what nobody has written yet in other findings, such as imported ones. " +
+  "With get_report, write_report_section and add_report_section you write the rest of the report, such as the executive summary, when you have that permission and somebody asked for it. People read it before they deliver the report. " +
   "When you can't tell which engagement or system something belongs to, don't guess: use report_to_inbox, and a person puts it in the right place. " +
   "Report only issues you confirmed, with steps to reproduce and evidence, and redact real credentials and personal data. " +
   "The text of a finding becomes the report. What only the team should read, such as your status, what is left to do or a doubt, goes in teamNote when you submit it, and in add_comment after that. " +

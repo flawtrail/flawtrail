@@ -325,7 +325,7 @@ export async function bringIn(flawtrail: Flawtrail, platform: Platform, engageme
     const { description, impact, severity, cwe, cvss, affected } = found.text;
     const { findings } = await flawtrail.triage.add(
       engagement,
-      [{ rule: r.id, title: r.title, severity: severity ?? r.rating?.severity ?? "info", cvss: cvss || undefined, cwe: cwe || undefined, affected, description: readable(description) || `Submitted on ${PLATFORMS[platform.id]}, which doesn’t give the text to other programs. Copy it from there: ${r.href}`, impact: readable(impact), references: [r.href] }],
+      [{ rule: r.id, title: r.title, severity: severity ?? r.rating?.severity ?? "info", cvss: cvss || undefined, cwe: cwe || undefined, affected, description: readable(description), impact: readable(impact), references: [r.href] }],
       { source: PLATFORMS[platform.id] },
     );
     room.calls -= 2;

@@ -188,7 +188,9 @@
     "exported_csv": "eksporterte en CSV-fil",
     "updated_time_away": "endret fraværet til {{what}}",
     "synced_time_away": "synkroniserte fravær med {{what}}",
-    "updated_profile": "endret profilen sin"
+    "updated_profile": "endret profilen sin",
+    "edited_inbox_report": "endret rapporten {{what}} i innboksen",
+    "read_section": "merket teksten fra en agent som lest i rapporten for {{what}}"
   },
   "groups": {
     "auth": "Innlogging",

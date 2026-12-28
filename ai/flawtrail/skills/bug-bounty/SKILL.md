@@ -6,8 +6,10 @@ license: MIT
 
 # Hunt bugs with Flawtrail
 
-An engagement in Flawtrail is one programme, and a finding in it is one report. You find,
-prove and prepare. A person submits and answers, with one press after reading it.
+An engagement in Flawtrail is one programme, and a finding in it is one report: you write it with
+`submit_finding` and `update_finding`. The report of the engagement itself (`get_report`) is for
+customers of a pentest, so leave it alone unless the user asks for it. You find, prove and prepare.
+A person submits and answers, with one press after reading it.
 
 The tools come from the MCP server `flawtrail`. If it isn't there, or answers that you must
 sign in, ask the user to type `/mcp`, choose *flawtrail* and *Authenticate*. If only the
@@ -87,6 +89,10 @@ the user.
    says that the platform has a report with this title already, ask the user whether it is the same
    one, and link it if it is.
 
+Was something wrong in the finding? Correct it with `update_finding`, don't submit it again or write
+"correction" in a comment. `canUpdate` in `get_finding` says which fields you can change, and the
+texts are Markdown: write file names and headers as they are, without backslashes.
+
 More proof later goes to the same finding with `add_evidence`, also when a person has accepted
 it. One bug, one report. Before you submit, look whether another finding has the same cause.
 
@@ -129,6 +135,18 @@ programme, find its engagement or make one as above, and for each report:
 After that, `bounty_bring_in` makes findings of the reports that are on the platform and
 not in the files. Not before it, or you get some of them twice. Ask the user whether new reports
 should come in automatically from then on, and give `auto` with their answer.
+
+## Fill in what was brought in
+
+A platform doesn't always give the text of a report, so what `bounty_bring_in` made can be without
+one. Do this right after, and whenever the user asks for it:
+
+1. `list_findings`. What is under `empty` says nothing yet, and `canUpdate` names what you may fill in.
+2. Find the text that was sent: `bounty_read_report`, the user's files, or ask them for it.
+3. `update_finding` with `description`, `steps` and `impact` as they were sent, each in its own field.
+   Don't make them better: this is what the programme read. Leave out what you don't have, and say so.
+
+What a person wrote stays as it is, and the answer names what it left alone.
 
 Leave out of the text what was only a note to themselves, and put it in `teamNote`. The same
 goes for when it was last tried: don't record a check for something you didn't try just now.

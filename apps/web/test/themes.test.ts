@@ -217,7 +217,7 @@ describe.skipIf(!hasDb)("in an organisation", () => {
     prisma = db.getPrisma();
     ({ markShippedThemes } = await import("../../../packages/db/src/setup/themes"));
     // As Nuxt has them: known everywhere. In this order, because some read others at once.
-    const names = ["admin", "access", "activity", "assets", "auth", "client-ip", "customers", "parties", "insights", "systems", "engagements", "findings", "asking", "leads", "locking", "letter", "report", "required-fields", "shared-themes", "themes", "validate"];
+    const names = ["admin", "access", "activity", "assets", "auth", "client-ip", "customers", "parties", "insights", "systems", "engagements", "findings", "asking", "leads", "locking", "letter", "report", "report-sections", "required-fields", "shared-themes", "themes", "validate"];
     for (const n of names) for (const [name, value] of Object.entries(await import(/* @vite-ignore */ join(import.meta.dirname, `../server/utils/${n}.ts`)))) vi.stubGlobal(name, value);
     const { accountOf, ACCOUNT } = await import("../server/utils/auth");
     const user = async (e: Ev) => accountOf(await prisma.user.findUniqueOrThrow({ where: { id: pid(e.who!) }, select: ACCOUNT }));

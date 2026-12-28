@@ -14,7 +14,7 @@ import { sayError } from "./say";
 export const newOwnKeySchema = newTokenSchema.extend({ password: z.string().max(500).default("") });
 
 /** Besides reading: what they could let a key do. */
-export const ownRights = (me: SessionUser): NewToken["rights"] => [...(can(me, "findings.write") ? (["findings", "log"] as const) : []), ...(can(me, "imports.run") ? (["imports"] as const) : []), ...(can(me, "engagements.manage") ? (["engagements"] as const) : [])];
+export const ownRights = (me: SessionUser): NewToken["rights"] => [...(can(me, "findings.write") ? (["findings", "report", "log"] as const) : []), ...(can(me, "imports.run") ? (["imports"] as const) : []), ...(can(me, "engagements.manage") ? (["engagements"] as const) : [])];
 
 /** Refuses what they can't do themselves. */
 export async function checkOwnKey(me: SessionUser, b: NewToken): Promise<void> {

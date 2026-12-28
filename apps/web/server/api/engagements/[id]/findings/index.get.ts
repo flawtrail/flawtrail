@@ -45,5 +45,6 @@ export default defineEventHandler(async (event) => {
     const g = await prisma.finding.groupBy({ by: ["state"], where: { engagementId: id }, _count: true });
     for (const r of g) counts[r.state] = r._count;
   }
-  return { items: rows.map((f) => findingListItem(f, a.view)), counts, view: a.view };
+  const changes = full ? await agentChanges({ engagementId: id }) : null;
+  return { items: rows.map((f) => ({ ...findingListItem(f, a.view), changedByAgent: changes?.get(f.id) ?? null })), counts, view: a.view };
 });

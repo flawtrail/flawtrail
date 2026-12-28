@@ -286,6 +286,13 @@ belong to. The activity feed says that an earlier text was used, not which one.
 - Agent findings always arrive in triage; the agent never decides severity
   for the report. `log_note` writes to the engagement journal, `log_activity` to its
   activity log, and `add_comment` to the discussion of a finding, always internal.
+- With the `report` right it writes in the report too (`agent-edit.ts` for findings, `agent-report.ts` for
+  the sections). Both go through `collabRooms.change`: in one transaction that holds the row, the live
+  document is saved, compared with the revision that the agent read, changed and saved again, and only then
+  do the people who have it open see it. Each change leaves a version from before and one from after.
+  `assertSeen` and `assertSectionsKnown` stop a decision or a delivery about a text that the person wasn't shown.
+- Text from an agent is Markdown (`agent-text.ts`). What Markdown can't say, such as a component, is a
+  `{{keep n}}` line, and a block that comes back unchanged keeps the node it had, with its comments.
 - An agent can add evidence to a finding until it is released. Once it went to QA, what comes
   in is internal, so what somebody checked stays as it was until a person puts it in.
 - What an agent can't place goes to the shared inbox. The answer never says

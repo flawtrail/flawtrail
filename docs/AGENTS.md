@@ -2,8 +2,8 @@
 
 An AI agent can test beside your people, and submit what it finds. It works over
 [MCP](https://modelcontextprotocol.io), which most agent tools speak, or over a REST
-API. What it sends waits in triage until a person has accepted it. It never writes in a
-report, and never reaches a system owner.
+API. What it sends waits in triage until a person has accepted it. If you let it, it also writes
+in the report. It never reaches a system owner: only people deliver a report.
 
 There are three ways in:
 
@@ -23,7 +23,8 @@ claude mcp add --transport http flawtrail https://pentest.example.com/api/mcp
 
 Then type `/mcp`, choose *flawtrail* and *Authenticate*, or run `claude mcp login flawtrail`.
 Your browser opens. Sign in as you always do, choose the engagements, whether it may
-submit or only read, and when it expires, and press **Allow**. There is no key to copy.
+submit or only read, whether it may edit the report, and when it expires, and press **Allow**.
+There is no key to copy.
 
 There are two ways to let it in:
 
@@ -157,8 +158,8 @@ your computer, so a Flawtrail inside your network works.
 ### Before you press Allow
 
 - **The tool doesn't become you.** It gets an agent of its own, called for example
-  *Claude Code, for Aisha Rahman*, and can do what agents can: read, and submit to
-  triage. Only one that you let *write in your name* also writes findings, evidence and the
+  *Claude Code, for Aisha Rahman*, and can do what agents can: read, submit to
+  triage, and write in the report if you tick that. Only one that you let *write in your name* also writes findings, evidence and the
   activity log as you. It never does more than that: no approval, no release, no settings.
 - **It never reaches more than you.** With *All engagements* too, it is only where you can
   write yourself. When you leave an engagement, or your account is switched off, the tool
@@ -204,6 +205,7 @@ to pass on `/.well-known/` and `/oauth/` like everything else.
   | | The key can |
   |---|---|
   | *Submit findings* | Submit findings, add evidence and comments, send files and report to the inbox. Also use the tools of [plugins](#tools-of-plugins) that change something or ask people |
+  | *Edit the report* | Write in the report until it is delivered, and change what others wrote in findings until they go to review. Off until you tick it: see [findings](#what-it-can-change) and [the report](#when-it-writes-the-report) |
   | *Write to the activity log* | Write in the activity log and the journal |
   | *Import scans* | Import what a scanner exported |
   | *Create engagements* | Create new ones. Off until you tick it: see [below](#when-it-creates-engagements) |
@@ -228,6 +230,47 @@ and can deactivate one without the others.
 Older keys may say *All engagements where the agent is on the team*. They keep working: add the agent to a
 team under the engagement's **Settings**, and such a key works there too. New ones have the two choices
 above.
+
+### What it can change
+
+| The finding | With *Submit findings* | With *Edit the report* too |
+|---|---|---|
+| Its own, while it waits in triage | Everything it could send, with `update_finding` | The same |
+| Any other, until it goes to review | It fills in what is empty, or what an import brought and nobody has edited. It adds to what is affected | Everything |
+| In review, approved, released or dismissed | Nothing | Nothing |
+
+- **Its own** is what the same agent submitted, with whichever of its keys. An API key of your own, and an
+  app that writes in your name, can change the drafts that came in with it, until they were sent to review once.
+- **It never writes over what somebody just wrote.** It has to say which text it read. If that was changed
+  since, nothing happens and it gets the new one.
+- **You see what it changed.** The finding says who and when, with *View changes*, and the version history
+  has the text from before. *Restore this version* puts it back.
+- **You never accept what you haven't read.** If an agent changes a finding after you opened it, *Accept*,
+  *Dismiss* and *Merge* do nothing, and show you what changed. When you accept several at once, those stay behind.
+- *Edit the report* has no effect in an engagement with AI turned off, except for an API key of your own.
+
+A report that waits in the inbox works the same way: the agent that sent it can correct it until somebody
+has accepted or dismissed it.
+
+### When it writes the report
+
+With *Edit the report* an agent can also write the rest of the report: ask it for the executive summary, or
+to describe the scope and what you did. It reads the sections, writes in one, and adds new ones.
+
+- **It writes in the open report.** If you have the section open, you see the text arrive. What you write
+  at the same time stays: if you changed that section since the agent read it, nothing happens and it
+  has to read it again.
+- **Tables, charts, components and pictures stay.** It writes text, lists and simple tables. It can't put in
+  a picture: those come with the findings, as evidence.
+- **You see what it changed.** The section and the outline show it, with *View changes* and the text from
+  before, which you can restore. Press *Mark as read* when it is fine.
+- **Nothing is delivered unseen.** *Deliver* lists the sections that an agent changed and nobody has marked
+  as read. If one is changed while you look at that list, the report isn't delivered until you have seen it too.
+- **It can't** rename, move or delete a section, or approve or deliver anything. After the report is delivered it
+  can't write in it any more, only read it.
+
+It can make 120 changes to reports an hour. Where AI is turned off it can't open the report at all,
+except with an API key of your own.
 
 ### When it creates engagements
 
@@ -337,6 +380,10 @@ Either way in, it has these tools:
 | `list_findings` | The findings of an engagement, how far they are and how many TODOs each has |
 | `get_finding` | One finding with its text, its evidence, the comments on it, and which TODOs are left |
 | `submit_finding` | Submits a finding, with evidence, and with a note for the team if there is something to say |
+| `update_finding` | Corrects a finding, or fills in what is empty in one: [what it can change](#what-it-can-change) |
+| `get_report` | The sections of the report with their texts. This and the next two need [*Edit the report*](#when-it-writes-the-report) |
+| `write_report_section` | Writes a section of the report, or adds to the end of it |
+| `add_report_section` | Adds a section to the report |
 | `add_evidence` | Adds evidence or more targets to a finding, also after you accepted it |
 | `read_evidence` | Reads one piece of evidence: request and response, text, the content of a text file, or the picture |
 | `update_evidence`, `remove_evidence` | Corrects or removes evidence it added itself, until the finding is in review |
@@ -348,6 +395,7 @@ Either way in, it has these tools:
 | `get_upload_address` | How it sends a file from its computer, to use as evidence |
 | `import_scan` | Imports a scanner's export |
 | `report_to_inbox` | For something it can't place: the shared inbox |
+| `update_inbox_report` | Corrects a report of its own that still waits in the inbox |
 | `list_my_reports` | What came of its reports to the inbox, and why one was dismissed |
 | `list_my_requests` | What came of what it asked people for (below) |
 | `cancel_request` | Withdraws one of its requests while it is pending |
@@ -357,6 +405,9 @@ It only sees the tools that its key may use.
 Evidence and exports go straight from the computer the agent runs on, with `curl`
 and a pass that works for ten minutes. An agent without a command line, such as a chat in a
 browser, can't send them. [Which files can be evidence](#files-as-evidence).
+
+**Texts are Markdown**: lists, numbered steps, code, tables, bold and links become what they are in the
+editor. HTML shows as text, and links go only to `http` and `https`.
 
 **What it writes in a finding becomes the report.** What is only for the team, such as what is left
 to check or which test account it used, belongs in a comment: with `add_comment`, or as `teamNote`
@@ -484,7 +535,8 @@ your plugins too, and has the same as an OpenAPI file.
 ## Good to know
 
 - **Send a `fingerprint`** that stays the same for the same problem. The second time, the
-  new targets are added to the finding there is, instead of making another.
+  new targets are added to the finding there is, instead of making another. Its text stays, and the
+  answer says how to change it.
 - **Real passwords and tokens** don't belong in a finding. Tell the agent to leave them
   out. Pictures can be blacked out afterwards.
 - **What it reads is written by people**, and what it sends may quote what an attacker

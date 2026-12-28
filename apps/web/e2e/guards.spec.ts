@@ -250,8 +250,11 @@ test("an agent can't add to a finding that a person approved", async ({ as, late
   later(async () => ok(admin.delete(`/api/findings/${id}`)));
   expect(await send(["https://b.example"])).toMatchObject({ findingId: id, merged: true, addedAffected: 1 });
   expect((await evidence()).ok()).toBe(true);
+  // Not even to a draft, for somebody who didn't see what the agent added since.
+  expect((await admin.post(`/api/findings/${id}/transition`, { data: { to: "draft" } })).status()).toBe(409);
   for (const to of ["draft", "in_review", "ready"]) {
-    await ok(admin.post(`/api/findings/${id}/transition`, { data: { to } }));
+    const { changedByAgent } = await ok<{ changedByAgent: { version: number } }>(admin.get(`/api/findings/${id}`));
+    await ok(admin.post(`/api/findings/${id}/transition`, { data: { to, seen: changedByAgent.version } }));
     if (to !== "draft") expect((await evidence()).status(), to).toBe(409);
   }
   const again = await send(["https://c.example"]);

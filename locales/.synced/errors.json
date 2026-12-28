@@ -60,7 +60,9 @@
       "noField": "{{field}}: evidence of the kind {{kind}} doesn't have one.",
       "httpNeeds": "http evidence needs a request or a response. Use remove_evidence to remove it.",
       "bodyNeeds": "body: this evidence is nothing without it. Use remove_evidence to remove it."
-    }
+    },
+    "noReport": "This API key can't edit the report. Create one with the permission Edit the report in Settings.",
+    "connectionNoReport": "This connection can't edit the report. Ask the user to connect you again and turn on Edit the report."
   },
   "secondStep": {
     "onAlready": "Two-factor authentication is already on.",
@@ -111,7 +113,9 @@
     "evidence": "That evidence doesn't exist or was deleted.",
     "finding": "That finding doesn't exist or was deleted.",
     "file": "That file doesn't exist or was deleted.",
-    "lead": "That lead doesn't exist or was deleted."
+    "lead": "That lead doesn't exist or was deleted.",
+    "section": "That section doesn't exist or was deleted.",
+    "version": "That version doesn't exist or was deleted."
   },
   "useSignOut": "Use Sign out to end this session.",
   "away": {
@@ -136,5 +140,12 @@
     "tooShort_one": "{{field}}: use at least {{count}} character.",
     "tooShort_other": "{{field}}: use at least {{count}} characters.",
     "empty": "{{field}} can't be empty."
+  },
+  "changed": {
+    "finding": "An agent changed this finding after you opened it. Review the changes first.",
+    "report": "This report was changed after you opened it. Review the changes first.",
+    "tooLong": "This text is too long. Nothing more can be added.",
+    "sections": "An agent changed the report after you opened this. Review the changes first.",
+    "sectionsMax": "A report can have at most {{max}} sections."
   }
 }

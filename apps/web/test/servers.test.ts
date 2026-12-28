@@ -14,7 +14,7 @@ import * as model from "./limits";
 
 await testDatabase("_servers_test");
 const { getPrisma, openChannel } = await import("@flawtrail/db");
-const { createFindingVersion, narrativeFacts } = await import("../server/utils/findings");
+const { createFindingVersion, keepFirst, narrativeFacts } = await import("../server/utils/findings");
 const { hashSecret } = await import("../server/utils/sessions");
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -37,7 +37,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("several web servers and one dat
   beforeEach(async () => {
     stubServer();
     vi.stubGlobal("createError", (o: { statusMessage: string }) => Object.assign(new Error(o.statusMessage), o));
-    for (const [name, value] of Object.entries({ ...rateLimit, ...clientIpModule, prisma, hashSecret, narrativeFacts, createFindingVersion })) vi.stubGlobal(name, value);
+    for (const [name, value] of Object.entries({ ...rateLimit, ...clientIpModule, prisma, hashSecret, narrativeFacts, createFindingVersion, keepFirst })) vi.stubGlobal(name, value);
     vi.stubGlobal("getHeader", () => undefined);
     vi.stubGlobal("getRequestIP", (e: { ip: string }) => e.ip);
     vi.stubGlobal("recordActivity", async (_: unknown, a: (typeof recorded)[number]) => void recorded.push(a));
@@ -261,7 +261,54 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("several web servers and one dat
       expect(await text(ids.section)).toEqual(ann.lines(ids.section));
       expect(await text(added.id)).toEqual(["Drawn", "By Carol"]);
       expect(bob.lines(added.id)).toEqual(["Drawn", "By Carol"]);
+      // One that an agent adds is there in one go with its text, while somebody goes on in another.
+      let id = "";
+      bob.write("Still typing", ids.section);
+      await one.change(room, {
+        change: async (tx) => {
+          ({ id } = await tx.reportSection.create({ data: { engagementId: ids.engagement, title: "By an agent", content: doc() as object } }));
+          return { [id]: doc("From an agent") };
+        },
+        done: async () => undefined,
+      });
+      await until(() => [ann, bob].every((b) => `${b.lines(id)}` === "From an agent" && b.lines(ids.section).length === 4));
+      expect(await text(id)).toEqual(["From an agent"]);
       expect(recorded.filter((r) => r.action === "edited_report").map((r) => r.actor).sort()).toEqual(["ann", "bob", "carol"]);
+    });
+
+    it("changed from outside come to everybody who has them open, after what they wrote last", async () => {
+      const [one, other] = await two();
+      const room = `finding:${ids.finding}`;
+      const [ann, bob] = [browser("ann"), browser("bob")];
+      await Promise.all([ann.open(one, room), bob.open(other, room)]);
+      ann.write("Ann's last words");
+      const read: string[][] = [];
+      const write = (text: string, then?: () => void) =>
+        other.change(room, {
+          change: async (_tx, now) => {
+            read.push(linesOf(now.description));
+            then?.();
+            return { impact: doc(text) };
+          },
+          done: async (tx) => (await tx.finding.findUniqueOrThrow({ where: { id: ids.finding } })).plainText,
+        });
+      // What Ann just wrote on the other server is in what the edit looks at.
+      await until(() => bob.lines().length === 2);
+      expect((await write("By an agent"))!.result).toContain("By an agent");
+      expect(read).toEqual([["The original", "Ann's last words"]]);
+      // It goes together with what somebody writes at the same moment.
+      await Promise.all([write("By an agent, better"), ...Array.from({ length: 20 }, async (_, i) => (ann.write(`line ${i}`), bob.write(`row ${i}`, "steps")))]);
+      await until(() => [ann, bob].every((b) => `${b.lines("impact").filter(Boolean)}` === "By an agent, better" && b.lines().length === 22 && b.lines("steps").filter(Boolean).length === 20));
+      await Promise.all([one.flush(room), other.flush(room)]);
+      const f = await finding();
+      expect(linesOf(f.description)).toEqual(ann.lines());
+      expect(linesOf(f.steps).filter(Boolean)).toHaveLength(20);
+      expect(linesOf(f.impact).filter(Boolean)).toEqual(["By an agent, better"]);
+      // One that is refused leaves nothing behind, and nobody sees any of it.
+      await expect(write("Never", () => { throw new Error("no"); })).rejects.toThrow("no");
+      await wait(100);
+      expect(ann.lines("impact").filter(Boolean)).toEqual(["By an agent, better"]);
+      expect(linesOf((await finding()).impact).filter(Boolean)).toEqual(["By an agent, better"]);
     });
 
     it("survive that the servers can't hear each other for a while", async () => {

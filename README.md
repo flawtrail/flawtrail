@@ -42,7 +42,7 @@ page:
 - **Screenshots** can be blacked out and marked up in the app, before or after
   they are uploaded. What you hide is gone from the picture, not covered.
 - **The inbox** takes findings nobody can place yet. People and agents report
-  them without an engagement or a system; whoever sorts the inbox puts each one
+  them without an engagement or a system; whoever triages the inbox puts each one
   where it belongs, and from then on it is a finding like any other.
 - **Agents and scanners** are members with their own identity. Agents submit
   findings, evidence and notes over a REST API or MCP; Burp, Nessus, Nuclei,
@@ -110,10 +110,10 @@ sponsors pay for more hours of work on it. Every sponsor lights a window:
 | Role | Sees | Does |
 |---|---|---|
 | Admin | Everything | Everything, including people, sign-in, plugins and settings |
-| Security lead | Everything | Plans engagements, sorts the inbox, reviews findings, delivers reports, manages the library, report themes and agents |
+| Security lead | Everything | Plans engagements, triages the inbox, reviews findings, delivers reports, manages the library, report themes and agents |
 | Pentester | Every engagement | Writes findings, imports scans, works triage and records retests in the engagements they are on |
 | External consultant | Only the engagements they are on | Same as a pentester, inside those engagements |
-| AI agent | Only its engagements, through the API | Submits findings (to triage, or to the inbox when it can't place them), evidence and log notes; imports scans |
+| AI agent | Only its engagements, through the API | Submits findings (to triage, or to the inbox when it can't place them), evidence and log notes; imports scans; writes in the report if its key can |
 | System owner | Released findings for their systems, delivered reports | Asks people and groups to fix them, tracks deadlines, requests retests, accepts risk, discusses |
 | Developer | Released findings they were asked to fix, and those on systems they work on | Works on the fixes, requests retests, discusses |
 | Customer contact | Everything delivered to their company | Asks people and groups to fix findings, requests retests, accepts risk, discusses |

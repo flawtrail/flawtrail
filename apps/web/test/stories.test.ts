@@ -26,6 +26,7 @@ const WITHOUT_STORY: Record<string, string> = {
   AppSidebar: "One for the whole app, and it needs someone signed in. Its links are SidebarLink.",
   DesignAssistant: "Works with the AI on the server.",
   ShortcutsDialog: "One for the whole app.",
+  VersionSheet: "Gets the versions from the server. What it compares with is DocCompare.",
   TimeAwayDialog: "One for the whole app. The inside is AwayList, in Your account too.",
 };
 

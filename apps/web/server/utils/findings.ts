@@ -35,10 +35,10 @@ export async function allocateFindingNumber(tx: Tx, engagementId: string): Promi
   return e.findingSeq - 1;
 }
 
-/** Takes a finding out of triage: it becomes a draft with a number, for whoever accepted it to write up. null when somebody else was faster. */
+/** Takes a finding out of triage: it becomes a draft with a number, for whoever accepted it to write up. null when somebody else was faster, or when an agent changed it and a person has to read that first. */
 export const acceptFinding = (f: Pick<Finding, "id" | "engagementId" | "number" | "assigneeId">, byId: string | null): Promise<number | null> =>
   prisma.$transaction(async (tx) => {
-    const { count } = await tx.finding.updateMany({ where: { id: f.id, state: "triage", releasedAt: null }, data: { state: "draft", ...(byId && !f.assigneeId ? { assigneeId: byId } : {}) } });
+    const { count } = await tx.finding.updateMany({ where: { id: f.id, state: "triage", releasedAt: null, versions: { none: { kind: "agent" } } }, data: { state: "draft", ...(byId && !f.assigneeId ? { assigneeId: byId } : {}) } });
     if (!count) return null;
     const number = f.number ?? (await allocateFindingNumber(tx, f.engagementId));
     await tx.finding.update({ where: { id: f.id }, data: { number } });
@@ -54,14 +54,26 @@ export function narrativeFacts(f: Partial<Record<NarrativeField, unknown>>, word
   return { plainText, todos: findingTodos(f, words).length };
 }
 
-const SNAPSHOT_FIELDS = ["title", "severity", "cvssVector", "cvssScore", "cwe", "owasp", "affected", "references", "systemId", ...NARRATIVE_KEYS] as const;
+const SNAPSHOT_FIELDS = ["title", "severity", "cvssVector", "cvssScore", "cwe", "owasp", "affected", "references", "systemId", "fields", ...NARRATIVE_KEYS] as const;
 
-export async function createFindingVersion(findingId: string, kind: "auto" | "manual" | "review" | "release" | "restore", userId: string | null, tx: Tx = prisma) {
+/** The same text for the same value, in whatever order the database gives its keys. */
+export const steadyJson = (value: unknown): string =>
+  JSON.stringify(value, (_, v: unknown) => (v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v));
+
+type VersionKind = "first" | "auto" | "manual" | "agent" | "review" | "release" | "restore";
+
+/** `via`: the app or API key that did it in this person's name. */
+export async function createFindingVersion(findingId: string, kind: VersionKind, userId: string | null, tx: Tx = prisma, via = "") {
   const f = await tx.finding.findUniqueOrThrow({ where: { id: findingId } });
   const snapshot = Object.fromEntries(SNAPSHOT_FIELDS.map((k) => [k, f[k]]));
   const last = await tx.findingVersion.findFirst({ where: { findingId }, orderBy: { number: "desc" }, select: { number: true, snapshot: true } });
-  if (last && kind === "auto" && JSON.stringify(last.snapshot) === JSON.stringify(snapshot)) return null;
-  return tx.findingVersion.create({ data: { findingId, number: (last?.number ?? 0) + 1, kind, snapshot: snapshot as object, createdById: userId } });
+  if (last && kind === "auto" && steadyJson(last.snapshot) === steadyJson(snapshot)) return null;
+  return tx.findingVersion.create({ data: { findingId, number: (last?.number ?? 0) + 1, kind, snapshot: snapshot as object, createdById: userId, via: via.slice(0, 120) } });
+}
+
+/** Before a finding is changed for the first time: how it came in. What agents and scans bring has no version until then. */
+export async function keepFirst(tx: Tx, findingId: string): Promise<void> {
+  if (!(await tx.findingVersion.findFirst({ where: { findingId }, select: { id: true } }))) await createFindingVersion(findingId, "first", null, tx);
 }
 
 type Narrative = Record<NarrativeField, unknown>;

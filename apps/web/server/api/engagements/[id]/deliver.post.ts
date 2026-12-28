@@ -9,6 +9,8 @@ const body = z.object({
   versionLabel: z.string().trim().max(20).optional(),
   note: z.string().trim().max(2000).default(""),
   force: z.boolean().default(false),
+  /** What an agent changed and nobody has read, that they were told: the number of the version, by section. */
+  unread: z.record(z.string().max(64), z.number().int()).default({}),
 });
 
 export default defineEventHandler(async (event) => {
@@ -38,6 +40,7 @@ export default defineEventHandler(async (event) => {
     async (tx) => {
       // First, so that a second delivery at the same time waits for this one.
       await tx.engagement.update({ where: { id }, data: { status: "delivered", deliveredAt: now, closedAt: null, ...(b.versionLabel ? { versionLabel: b.versionLabel } : {}) } });
+      await assertSectionsKnown(tx, id, b.unread);
       const ready = await tx.finding.findMany({ where: { engagementId: id, state: "ready", releasedAt: null }, select: { id: true } });
       const released = await releaseFindings(tx, ready.map((f) => f.id), a.user.id, now);
       const r = await liveReport(id, { final: true, db: tx });

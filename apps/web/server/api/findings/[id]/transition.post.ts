@@ -4,7 +4,8 @@ import { z } from "zod";
 
 // QA: triage → draft → in review → ready (or changes requested / dismissed).
 // A finding gets its number when it leaves triage; numbers are never reused.
-const body = z.object({ to: z.enum(FINDING_STATES), note: z.string().trim().max(4000).optional() });
+// `seen` is the last change by an agent that was on the screen (changedByAgent.version).
+const body = z.object({ to: z.enum(FINDING_STATES), note: z.string().trim().max(4000).optional(), seen: seenVersion });
 
 const ACTION: Partial<Record<FindingState, ActivityAction>> = {
   in_review: "submitted_finding",
@@ -16,7 +17,7 @@ const ACTION: Partial<Record<FindingState, ActivityAction>> = {
 export default defineEventHandler(async (event) => {
   const id = param(event);
   const a = await requireFinding(event, id);
-  const { to, note } = await readValid(event, body);
+  const { to, note, seen } = await readValid(event, body);
   const f = a.finding;
   if (f.releasedAt) throw createError({ statusCode: 409, statusMessage: "This finding was released to the system owner. You can edit it directly." });
   const from = f.state as FindingState;
@@ -35,6 +36,7 @@ export default defineEventHandler(async (event) => {
     const number = f.number ?? (to !== "dismissed" ? await allocateFindingNumber(tx, f.engagementId) : null);
     const { count } = await tx.finding.updateMany({ where: { id, state: from, releasedAt: null }, data: { state: to, number, ...(from === "triage" && to === "draft" && !f.assigneeId ? { assigneeId: a.user.id } : {}) } });
     if (!count) throw createError({ statusCode: 409, statusMessage: "Somebody just changed the status of this finding. Reload to see it." });
+    await assertSeen(tx, id, seen);
     // The reason travels with the finding as an internal comment.
     const reason = note
       ? await tx.commentThread.create({

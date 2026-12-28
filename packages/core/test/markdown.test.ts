@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { build, docToMarkdown, markdownToBlocks, type DocNode } from "../src/index";
+import { build, docToMarkdown, markdownToBlocks, markdownToDoc, type DocNode } from "../src/index";
 import { stopwatch } from "./worked";
 
 // The assistant answers in a small markdown subset; it becomes document blocks.
@@ -27,7 +27,7 @@ describe("assistant markdown", () => {
     // Within code, and before anything else, it is just a backslash.
     expect(text("`a\\*b` C:\\temp")).toEqual([{ type: "text", text: "a\\*b", marks: [{ type: "code" }] }, { type: "text", text: " C:\\temp" }]);
   });
-  it.each(["*.example.com and *.test.com", "__init__ and svc_admin_", "\\\\server\\share", "# not a heading", "- not a list", "1. not a list", "[x](y) <b> `code`"])("gives back %s after writing and reading it", (words) => {
+  it.each(["*.example.com and *.test.com", "__init__ and svc_admin_", "\\\\server\\share", "# not a heading", "- not a list", "7. not a list", "[x](y) <b> `code`"])("gives back %s after writing and reading it", (words) => {
     const doc: DocNode = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: words }] }] };
     expect(markdownToBlocks(docToMarkdown(doc))).toEqual(doc.content);
   });
@@ -147,9 +147,37 @@ describe("content as Markdown", () => {
     );
   });
   it("keeps text from turning into formatting", () => {
-    expect(docToMarkdown(doc(p("# not a heading"), p("1. not a list"), p("<script> *x* [y](z)"), p(text("a`b", "code"))))).toBe("\\# not a heading\n\n1\\. not a list\n\n\\<script\\> \\*x\\* \\[y\\](z)\n\n``a`b``");
+    expect(docToMarkdown(doc(p("# not a heading"), p("7. not a list"), p("<script> *x* [y](z)"), p(text("a`b", "code"))))).toBe("\\# not a heading\n\n7\\. not a list\n\n\\<script> \\*x* [y\\](z)\n\n``a`b``");
     expect(docToMarkdown(doc(code("http", "a\n```\nb")))).toBe("````http\na\n```\nb\n````");
     expect(docToMarkdown(doc(p(link("x", "javascript:alert(1)"))))).toBe("x");
+  });
+  it("puts no backslash where nothing would change", () => {
+    const same = ["__data.json and _app", "Open snake_case_name in src/__init.py", "*.example.com and 2 * 3 * 4", "https://a.example/_x_/a_b?q=*&r=*1", "Set-Cookie: __Host-id=1; Path=/", "a < b, List [1] (see 2) & more", "Try ~/a and C:\\Users\\kim", "It costs 5. No - 6!", "| not a table |"];
+    for (const words of same) expect(docToMarkdown(doc(p(words))), words).toBe(words);
+    expect(docToMarkdown(doc(p("__init__.py"), p("*.a.example and api*.b.example"), p("--- "), p("C:\\*"), p("&lt;")))).toBe("\\_\\_init__.py\n\n\\*.a.example and api*.b.example\n\n\\---\n\nC:\\\\*\n\n\\&lt;");
+  });
+  it("writes steps that were numbered by hand as steps", () => {
+    const br = { type: "hardBreak" };
+    expect(docToMarkdown(doc(p("1. Open the page"), p("2. Send:"), code("http", "GET / HTTP/1.1"), p("3. Look"), p("5. In 2026."), p("2026. A year")))).toBe("1. Open the page\n\n2. Send:\n\n```http\nGET / HTTP/1.1\n```\n\n3. Look\n\n5\\. In 2026.\n\n2026\\. A year");
+    expect(docToMarkdown(doc({ type: "paragraph", content: [text("1. Sign in"), br, text("2. Wait"), br, text("- a dash")] }))).toBe("1. Sign in  \n2. Wait  \n\\- a dash");
+  });
+  it.each([
+    "Files: __data.json, __init__.py, snake_case, _private_ and *.example.com, *.example.org",
+    "See https://a.example/_next_/a_b?q=*&r=*1 and [the *docs*](https://b.example/x_y_).",
+    "Host: a.example\nX-Forwarded-For: 127.0.0.1\nSet-Cookie: __Secure-a=_b_; Path=/*",
+    "It writes <script>alert(`1`)</script> and <img src=x onerror=alert(1)>, or &lt;b&gt; as text.",
+    "1. Open `/a_b`.\n2. Send:\n\n```http\nGET /*?a=_b_ HTTP/1.1\n\n# *x*\n```\n\n3. Look at **the answer**.\n   It says ***yes***.",
+    "## What\n\n- one\n  - two_a_\n- ~~three~~ \\*four\\*\n\n> A quote\n> 1. with a step\n\n---\n\nC:\\temp\\*.log and \\\\server\\share",
+    "| Name | Value |\n|---|---|\n| `a|b` | x \\| y |\n| *.a_b_ | **z** |",
+    "2 * 3 * 4 = 24, a*b*c, ~5 ~6~ and `` a`b `` with a lone ` too",
+  ])("says the same after writing and reading it: %s", (md) => {
+    const once = markdownToDoc(md, { full: true, breaks: true });
+    expect(markdownToDoc(docToMarkdown(once), { full: true, breaks: true })).toEqual(once);
+  });
+  it("isn't kept busy by a long text full of signs", () => {
+    const worked = stopwatch();
+    for (const s of ["*a ", "_a", "a_ ", "`", "a` ", "~~", "\\", "[", "](", "https://", "1. ", "&", "<a", "- : | "]) docToMarkdown(doc(p(s.repeat(100_000 / s.length)), p(...Array.from({ length: 5000 }, () => b(s)))));
+    expect(worked()).toBeLessThan(2000);
   });
   it("lets the caller place pictures, and copes with nothing", () => {
     expect(docToMarkdown(doc(figure({ assetId: "a1", caption: "Login" })), (n) => `![${n.attrs?.caption}](${n.attrs?.assetId}.png)`)).toBe("![Login](a1.png)");

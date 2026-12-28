@@ -99,10 +99,10 @@ export const bearerOf = (event: H3Event): string | undefined => /^Bearer\s+(\S+)
  * the rest of the API accepts only browser sessions. `need`: what the route
  * does. Every key may read.
  */
-export async function requireApiToken(event: H3Event, need: "read" | TokenRight): Promise<SessionUser> {
+export async function requireApiToken(event: H3Event, need: "read" | TokenRight, ...or: TokenRight[]): Promise<SessionUser> {
   const token = bearerOf(event);
   const agent = token?.startsWith(TOKEN_PREFIX) ? await requireApiKey(event, token, "v1") : await requireConnection(event, token, "v1");
-  if (need !== "read") assertAgentMay(agent, need);
+  if (need !== "read") assertAgentMay(agent, need, ...or);
   return agent;
 }
 

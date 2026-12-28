@@ -134,7 +134,8 @@
     "endTheirs": "Vil du koble fra {{app}} for {{person}}? Den slutter å virke med en gang. Det den har sendt inn, blir værende.",
     "endYours": "Vil du koble fra {{app}}? Den slutter å virke med en gang. Det den har sendt inn, blir værende.",
     "about": "Apper du har logget inn på Flawtrail fra, som Claude Code. En app arbeider som en egen agent, med mindre du lar den skrive i ditt navn.",
-    "end": "Koble fra"
+    "end": "Koble fra",
+    "editsReport": "Redigerer rapporten"
   },
   "profile": {
     "saved": "Profilen er lagret",

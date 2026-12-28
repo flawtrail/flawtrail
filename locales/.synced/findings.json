@@ -22,5 +22,42 @@
     "download": "Download",
     "text": "Text of the file",
     "start": "This is the start of the file. Download it to read the rest."
+  },
+  "field": {
+    "title": "Title",
+    "severity": "Severity",
+    "cvss": "CVSS",
+    "cwe": "CWE",
+    "owasp": "OWASP",
+    "system": "System",
+    "affected": "Affected",
+    "references": "References",
+    "hint": "Where it belongs",
+    "description": "Description",
+    "impact": "Impact",
+    "steps": "Steps to reproduce",
+    "recommendation": "Recommendation"
+  },
+  "changes": {
+    "title": "What changed",
+    "by": "Changed by {{who}} {{when}}",
+    "byApp": "Changed by {{app}} for {{who}} {{when}}",
+    "unknown": "an agent",
+    "changed": "Changed",
+    "view": "View changes",
+    "unread": "An agent changed this after you opened it",
+    "readFirst": "Nothing was accepted or dismissed. Review the changes first.",
+    "skipped_one": "{{count}} was changed by an agent and is still waiting",
+    "skipped_other": "{{count}} were changed by an agent and are still waiting",
+    "details": "Details",
+    "same": "No differences.",
+    "unchanged": "{{field}} (unchanged)",
+    "empty": "(empty)",
+    "added": "Added by {{who}} {{when}}",
+    "addedByApp": "Added by {{app}} for {{who}} {{when}}",
+    "markRead": "Mark as read",
+    "waits": "An agent changed this, and nobody has read it yet",
+    "noVersions": "No versions yet. One is saved after each hour of editing, at QA approval and at release.",
+    "noSectionVersions": "No versions yet. The text is kept when an agent changes it."
   }
 }

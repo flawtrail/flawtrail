@@ -4,13 +4,13 @@ import { z } from "zod";
 // and references move to the other finding, and so do its place in attack
 // paths, the inbox report it came from and what plugins stored with it. Then
 // it is dismissed as a duplicate.
-const body = z.object({ into: z.string().max(64) });
+const body = z.object({ into: z.string().max(64), seen: seenVersion });
 
 export default defineEventHandler(async (event) => {
   const id = param(event);
   const a = await requireFinding(event, id);
   if (!a.canEdit) deny("Only the engagement's testers can merge findings.");
-  const { into } = await readValid(event, body);
+  const { into, seen } = await readValid(event, body);
   if (into === id) throw createError({ statusCode: 400, statusMessage: "Choose another finding." });
   const f = a.finding;
   const target = await prisma.finding.findFirst({ where: { id: into, engagementId: f.engagementId } });
@@ -19,6 +19,8 @@ export default defineEventHandler(async (event) => {
   if (target.state === "dismissed") throw createError({ statusCode: 409, statusMessage: "Merge into a finding that isn't dismissed." });
 
   await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT 1 FROM "Finding" WHERE "id" = ${id} FOR UPDATE`;
+    await assertSeen(tx, id, seen);
     const last = await tx.evidence.aggregate({ where: { findingId: into }, _max: { order: true } });
     const moved = await tx.evidence.findMany({ where: { findingId: id }, orderBy: { order: "asc" }, select: { id: true } });
     for (const [i, e] of moved.entries()) await tx.evidence.update({ where: { id: e.id }, data: { findingId: into, order: (last._max.order ?? 0) + i + 1 } });

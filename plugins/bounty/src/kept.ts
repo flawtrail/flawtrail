@@ -241,7 +241,7 @@ export const NO_PROGRAMME = "This engagement isn't connected to a programme yet.
 /** The same, for what only makes sense with a programme. */
 export async function rowOf(flawtrail: Flawtrail, finding: string) {
   const row = await readRow(flawtrail, finding);
-  if (!row) throw new Error("Its engagement isn't tied to a bug bounty programme yet. Do that first, with Bug bounty programme on the engagement (bounty_connect_programme).");
+  if (!row) throw new Error("Its engagement isn't connected to a bug bounty programme yet. Connect it first, with Bug bounty programme on the engagement (bounty_connect_programme).");
   return row;
 }
 export const who = (flawtrail: Flawtrail): string => flawtrail.person?.name ?? flawtrail.organisation;

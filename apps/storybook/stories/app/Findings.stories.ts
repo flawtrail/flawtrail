@@ -1,6 +1,6 @@
 import type { Meta } from "@storybook/vue3-vite";
 import { ref } from "vue";
-import { build } from "@flawtrail/core";
+import { build, diffDocuments } from "@flawtrail/core";
 import { show } from "../show";
 
 const meta: Meta = { title: "App/Findings" };
@@ -69,5 +69,23 @@ export const EngEvidence = show(
       { ...PICTURE, id: "e4", kind: "note", caption: "", body: "Their support confirmed on the phone that the refund had left.\nThe merchant got no notice of it.\n\nWe stopped there, and returned the money the same day." },
       { ...PICTURE, id: "e3", kind: "file", caption: "Everything the scan found", assetId: "a1" },
     ],
+  }),
+);
+
+/** An agent, an app or an API key changed a text. On findings, reports in the inbox and sections of the report. */
+export const ChangedNote = show(
+  `<div class="grid max-w-xl gap-3"><ChangedNote :change="{ by: 'Recon agent', via: '', at }" /><ChangedNote :change="{ by: 'Aisha Rahman', via: 'Claude Code', at }"><Button size="xs" variant="secondary" icon="check">Mark as read</Button></ChangedNote><ChangedNote :change="{ by: 'Recon agent', via: '', at }" added /></div>`,
+  () => ({ at: new Date(Date.now() - 5 * 60_000).toISOString() }),
+);
+
+/** Two versions of a text, paragraph by paragraph: only what differs, or all of it. */
+export const DocCompare = show(
+  `<div class="grid max-w-xl gap-4"><Switch v-model="all" label="Full text" /><DocCompare :rows="rows" :all="all" /></div>`,
+  () => ({
+    all: ref(true),
+    rows: diffDocuments(
+      build.doc(build.p("The portal was tested in November."), build.p("Any customer can read the invoices of others."), build.p("Nothing else was found.")),
+      build.doc(build.p("The portal was tested in November and December."), build.p("Any customer can read the invoices of others."), build.p("Fix that first.")),
+    ),
   }),
 );

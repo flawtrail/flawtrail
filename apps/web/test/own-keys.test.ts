@@ -41,7 +41,7 @@ vi.stubGlobal("recordActivity", async (_e: unknown, r: object) => void recorded.
 const recorded: object[] = [];
 const event = (secret?: string) => ({ headers: secret ? { authorization: `Bearer ${secret}` } : {}, context: {} }) as unknown as H3Event;
 
-const ALL: TokenRight[] = ["findings", "log", "imports", "engagements"];
+const ALL: TokenRight[] = ["findings", "report", "log", "imports", "engagements"];
 
 describe.skipIf(!hasDb)("an API key of a person", () => {
   let prisma: PrismaClient;
@@ -108,7 +108,7 @@ describe.skipIf(!hasDb)("an API key of a person", () => {
 
   describe("does no more than its person", () => {
     it("can't be made with a permission they don't have", async () => {
-      expect([ownRights(await person("jonas")), ownRights(await person("aisha"))]).toEqual([["findings", "log"], ALL]);
+      expect([ownRights(await person("jonas")), ownRights(await person("aisha"))]).toEqual([["findings", "report", "log"], ALL]);
       for (const right of ["imports", "engagements"] as const) await expect(make("jonas", { rights: [right] }), right).rejects.toMatchObject(refused(403, "can't do more than you can"));
       // Nor for an engagement they can't write in, one they only watch, or one that isn't there.
       await expect(make("jonas", { rights: ["findings"], all: false, engagementIds: [shop, bank] })).rejects.toMatchObject(refused(409));

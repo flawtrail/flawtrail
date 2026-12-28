@@ -107,7 +107,8 @@
       "findings": "submit findings",
       "log": "write to the activity log",
       "imports": "import scans",
-      "engagements": "create engagements"
+      "engagements": "create engagements",
+      "report": "edit the report"
     },
     "worksIn": "The key works in {{where}}.",
     "worksInAll": "The key works in every engagement {{name}} can write in.",
@@ -159,7 +160,9 @@
     "revokeAgents": "Revoke “{{key}}”? {{agent}} can't use it any more. This can't be undone.",
     "revokeYours": "Revoke “{{key}}”? What uses it stops working at once. This can't be undone.",
     "revokeTheirs": "Revoke “{{key}}” of {{person}}? What uses it stops working at once. This can't be undone.",
-    "isRevoked": "Revoked {{name}}"
+    "isRevoked": "Revoked {{name}}",
+    "report": "Edit the report",
+    "reportHelp": "Write in the report until it is delivered, and change findings that others wrote until they go to review. Off unless you turn it on."
   },
   "agents": {
     "about": "Let AI agents, scanners and scripts work in Flawtrail. What an agent submits waits in triage until a person accepts it.",

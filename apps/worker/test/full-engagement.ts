@@ -47,7 +47,12 @@ export async function fullEngagement(p: PrismaClient, w: People, o: { code?: str
   const report = await storeAsset(pdf(), { kind: "pdf", originalName: "report.pdf", userId: w.kari.id, engagementId: e.id });
   await p.pdfPassword.create({ data: { engagementId: e.id, password: encryptSecret(secret) } });
   await p.scopeItem.create({ data: { engagementId: e.id, kind: "url", value: `https://portal.example/${secret}`, notes: text, systemId: w.system.id } });
-  await p.reportSection.create({ data: { engagementId: e.id, title: secret, content: { type: "doc", content: [{ type: "image", attrs: { src: `/api/assets/${inText.id}` } }] } } });
+  await p.reportSection.create({
+    data: {
+      engagementId: e.id, title: secret, content: { type: "doc", content: [{ type: "image", attrs: { src: `/api/assets/${inText.id}` } }] },
+      versions: { create: [{ number: 1, kind: "before", title: secret, content: doc() }, { number: 2, kind: "agent", title: secret, content: doc(), createdById: w.agent.id, via: secret, readAt: at(12) }] },
+    },
+  });
   const batch = await p.importBatch.create({ data: { engagementId: e.id, tool: "zap", fileName: `${secret}.xml`, stats: { found: 3 }, createdById: w.ola.id } });
 
   const base = { engagementId: e.id, systemId: w.system.id, description: doc(), impact: doc(), steps: doc(), recommendation: doc(), affected: [`https://portal.example/${secret}`, ODD], references: ["https://owasp.example"], tags: ["idor"], plainText: text, createdById: w.kari.id };
@@ -67,7 +72,7 @@ export async function fullEngagement(p: PrismaClient, w: People, o: { code?: str
   const retest = await p.retest.create({ data: { findingId: first.id, engagementId: e.id, requestedById: w.siri.id, requestNote: text, result: "passed", resultNote: text, testerId: w.ola.id, performedAt: at(20) } });
   await p.evidence.create({ data: { findingId: first.id, retestId: retest.id, kind: "image", caption: text, assetId: shots[0]!.id, request: text, response: text, body: text, internal: true, createdById: w.kari.id, tokenId: "token" } });
   await p.evidence.create({ data: { findingId: second.id, kind: "image", assetId: shots[1]!.id } });
-  const item = await p.inboxItem.create({ data: { title: secret, description: doc(), impact: doc(), steps: doc(), recommendation: doc(), hint: text, source: "agent", fingerprint: secret, reporterId: w.agent.id, state: "accepted", decidedById: w.kari.id, decidedAt: at(3), findingId: first.id, systemId: w.system.id } });
+  const item = await p.inboxItem.create({ data: { title: secret, description: doc(), impact: doc(), steps: doc(), recommendation: doc(), hint: text, source: "agent", fingerprint: secret, reporterId: w.agent.id, state: "accepted", decidedById: w.kari.id, decidedAt: at(3), findingId: first.id, systemId: w.system.id, original: { title: secret, description: doc() }, changedAt: at(2) } });
   await p.inboxEvidence.create({ data: { itemId: item.id, kind: "text", body: text, assetId: shots[0]!.id } });
   const path = await p.attackPath.create({ data: { engagementId: e.id, title: secret, outcome: text, fingerprint: secret, createdById: w.agent.id } });
   await p.attackStep.create({ data: { pathId: path.id, findingId: first.id, title: secret, text } });

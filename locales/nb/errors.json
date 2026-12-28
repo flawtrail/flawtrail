@@ -60,7 +60,9 @@
       "noField": "{{field}}: bevis av typen {{kind}} har ikke dette feltet.",
       "httpNeeds": "http-bevis trenger en forespørsel eller et svar. Bruk remove_evidence for å fjerne det.",
       "bodyNeeds": "body: beviset er ingenting uten. Bruk remove_evidence for å fjerne det."
-    }
+    },
+    "noReport": "API-nøkkelen kan ikke redigere rapporten. Lag en med tillatelsen Redigere rapporten i Innstillinger.",
+    "connectionNoReport": "Tilkoblingen kan ikke redigere rapporten. Be brukeren om å koble deg til på nytt og slå på Redigere rapporten."
   },
   "secondStep": {
     "onAlready": "Totrinnsinnlogging er allerede på.",
@@ -111,7 +113,9 @@
     "evidence": "Beviset finnes ikke eller er slettet.",
     "finding": "Funnet finnes ikke eller er slettet.",
     "file": "Filen finnes ikke eller er slettet.",
-    "lead": "Sporet finnes ikke eller er slettet."
+    "lead": "Sporet finnes ikke eller er slettet.",
+    "section": "Seksjonen finnes ikke eller er slettet.",
+    "version": "Versjonen finnes ikke eller er slettet."
   },
   "useSignOut": "Bruk Logg ut for å avslutte denne økten.",
   "away": {
@@ -136,5 +140,12 @@
     "tooShort_one": "{{field}}: Bruk minst {{count}} tegn.",
     "tooShort_other": "{{field}}: Bruk minst {{count}} tegn.",
     "empty": "{{field}} kan ikke være tomt."
+  },
+  "changed": {
+    "finding": "En agent endret dette funnet etter at du åpnet det. Les endringene først.",
+    "report": "Denne rapporten ble endret etter at du åpnet den. Les endringene først.",
+    "tooLong": "Teksten er for lang. Det kan ikke legges til mer.",
+    "sections": "En agent endret rapporten etter at du åpnet dette. Les endringene først.",
+    "sectionsMax": "En rapport kan ha høyst {{max}} seksjoner."
   }
 }

@@ -24,6 +24,23 @@ than half of what the originals do.
 - The API keys you have keep working. A script that creates them with `POST /api/agents/{id}/tokens` has to
   send `all` in place of `everywhere`: `true` for all engagements of the owner, or `false` with `engagementIds`.
 
+- **Agents can correct a finding they submitted**, as long as it waits in triage, with `update_finding`:
+  title, texts, rating and what is affected. Every key and connected app that submits findings can do it,
+  and nothing has to be connected again. The same goes for reports that wait in the inbox.
+- **They can also fill in findings that came without a text**, such as those the plugin Bug bounty brings in
+  from a platform. They write only where nobody has written yet, and can add to what is affected.
+- **Agents can write the report**, with the new permission *Edit the report*: the executive summary, any other
+  section, or a new one. The text arrives while you have the report open, and tables and components stay. With it
+  they can also change what others wrote in a finding, until it goes to review. It is off until you tick it,
+  also for the keys and apps you have. [How it works](docs/AGENTS.md#when-it-writes-the-report).
+- **Nobody delivers what an agent wrote without knowing.** *Deliver* lists the sections that an agent changed and
+  nobody has marked as read.
+- **You see what an agent changed**, with *View changes* and the earlier text to restore. If it changes a
+  finding after you opened it, accepting, dismissing or merging does nothing until you have read what is new.
+- **What agents write is Markdown**: lists, steps, code, tables and links look right in the finding. Names such
+  as `__init__.py` no longer come back with backslashes, in what agents read or in what goes to HackerOne.
+- Agents can add affected addresses to any finding until it goes to review, not only to their own.
+
 ### Settings
 
 - **Every page in Settings uses the whole width**, with the title of each part beside its fields on a wide

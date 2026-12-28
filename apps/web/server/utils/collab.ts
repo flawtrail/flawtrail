@@ -10,7 +10,7 @@ import { isAway, type DocNode } from "@flawtrail/core";
 import { demoOn, openChannel, type Channel, type ChannelListener } from "@flawtrail/db";
 import type { SessionUser } from "./auth";
 import { Servers, type ServerPart } from "./collab-servers";
-import { digestOf, parseRoom, storeOf, textIn, together, type Fragments, type Store } from "./collab-store";
+import { digestOf, parseRoom, storeOf, textIn, together, type Edit, type Fragments, type Store } from "./collab-store";
 
 // Live collaboration over the websocket at /collab (server/routes/collab.ts),
 // with the y-websocket framing (0 sync, 1 awareness, 3 query awareness, and 4 and 5 of our own).
@@ -543,6 +543,28 @@ class Room {
     await this.persisting;
   }
 
+  /** Change it from outside the editors, with everything here saved first. Null: it was deleted, or locked away. */
+  async change<T>(edit: Edit<T>): Promise<{ result: T } | null> {
+    await this.loaded;
+    while (this.persisting) await this.persisting;
+    let result: { result: T } | null = null;
+    const work = this.save({ change: edit.change, done: async (tx) => void (result = { result: await edit.done(tx) }) });
+    // Whoever else wants to save waits, and hears nothing of what went wrong here.
+    this.persisting = work.then(
+      () => undefined,
+      () => undefined,
+    ).finally(() => (this.persisting = null));
+    try {
+      if (!(await work)) return null;
+    } catch (e) {
+      // What people wrote is still to be saved, whatever came of this.
+      if (this.dirty) this.saveSoon();
+      throw e;
+    }
+    if (!this.dirty) this.tellSaved(true);
+    return result;
+  }
+
   private async persist() {
     try {
       const there = await this.save();
@@ -563,8 +585,11 @@ class Room {
    * What only the database could say changes the document here after it is written, never
    * before. If the JSON were written into a document twice, by two servers or by one that
    * tried again, a tab that stayed open would have every paragraph twice.
+   *
+   * An `edit` goes the same way: into the database first, and to the people here and at
+   * other servers when it is there.
    */
-  private async save(): Promise<boolean> {
+  private async save(edit?: Edit<void>): Promise<boolean> {
     const { known, dirty, touched, editors } = this;
     if (this.saveTimer) clearTimeout(this.saveTimer);
     this.saveTimer = null;
@@ -578,7 +603,7 @@ class Room {
     try {
       const found = await this.store.locked(async (row) => {
         if (!row) return null;
-        if (row.print === known?.print) {
+        if (!edit && row.print === known?.print) {
           if (!dirty) return { known, theirs: null };
           const changed = Object.fromEntries(Object.entries(all).filter(([name, json]) => documentHash(json) !== known.hashes.get(name)));
           const print = await row.write({ state: mine, changed, all, editors: whoChanged(editors, known, all) });
@@ -587,8 +612,17 @@ class Room {
         const t = together(await row.read(), mine, touched);
         // Another server may have saved the text already. Who wrote it here still has to be known.
         const by = whoChanged(t.grew ? editors : new Map([...editors].filter(([, e]) => e.here)), known, t.all);
-        const print = t.grew || by.length ? await row.write({ state: new Uint8Array(Y.encodeStateAsUpdate(t.doc)), changed: t.changed, all: t.all, editors: by }) : row.print;
-        return { known: { print, hashes: hashesOf(t.all) }, theirs: t };
+        let print = t.grew || by.length ? await row.write({ state: new Uint8Array(Y.encodeStateAsUpdate(t.doc)), changed: t.changed, all: t.all, editors: by }) : row.print;
+        if (!edit) return { known: { print, hashes: hashesOf(t.all) }, theirs: t };
+        const wanted = await edit.change(row.tx, t.all);
+        for (const [name, json] of Object.entries(wanted)) writeJsonToFragment(t.doc.getXmlFragment(name), json, "edit");
+        const state = new Uint8Array(Y.encodeStateAsUpdate(t.doc));
+        if (state.length > mayGrowTo().text) throw sayError(413, "changed.tooLong");
+        const text = { ...t.all, ...textIn(t.doc, Object.keys(wanted)) };
+        const changed = Object.fromEntries(Object.entries(text).filter(([name, json]) => !t.all[name] || documentHash(json) !== documentHash(t.all[name])));
+        if (Object.keys(changed).length) print = await row.write({ state, changed, all: text, editors: [], byEdit: true });
+        await edit.done(row.tx);
+        return { known: { print, hashes: hashesOf(text) }, theirs: { ...t, seeded: t.seeded || Object.keys(changed).length > 0 } };
       });
       if (!found && !known) throw new Error(`${this.id} doesn't exist`);
       if (!found) return false;
@@ -858,6 +892,20 @@ export class Rooms implements Around {
       await room.flush(true);
       room.replace(name, content, userId);
       await room.flush();
+    });
+  }
+
+  /**
+   * Change a text from outside the editors in one go with everything else about it, and only
+   * when it may be: `edit` looks at it while nobody else can write or decide. Everyone who
+   * has it open sees it when it is saved. Null: it was deleted, or locked away.
+   */
+  change<T>(id: string, edit: Edit<T>): Promise<{ result: T } | null> {
+    return this.inside(id, async (room) => {
+      // What others are still writing has to be there: the edit is about the text as it is.
+      await room.loaded;
+      await this.savedElsewhere(id);
+      return room.change(edit);
     });
   }
 

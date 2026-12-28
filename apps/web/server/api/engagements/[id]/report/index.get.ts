@@ -15,9 +15,10 @@ export default defineEventHandler(async (event) => {
     reportVersions(id),
     prisma.commentThread.groupBy({ by: ["field"], where: { engagementId: id, findingId: null, resolved: false }, _count: true }),
   ]);
+  const unread = await unreadSections(id);
   const sections = await prisma.reportSection.findMany({ where: { engagementId: id }, orderBy: { order: "asc" }, select: { id: true, title: true, order: true, content: true, updatedAt: true } });
   return {
-    sections: sections.map((s) => ({ ...s, updatedAt: s.updatedAt.toISOString(), openThreads: threads.find((t) => t.field === s.id)?._count ?? 0 })),
+    sections: sections.map((s) => ({ ...s, changedByAgent: unread.get(s.id) ?? null, updatedAt: s.updatedAt.toISOString(), openThreads: threads.find((t) => t.field === s.id)?._count ?? 0 })),
     content: r.content,
     data: r.data,
     meta: r.meta,

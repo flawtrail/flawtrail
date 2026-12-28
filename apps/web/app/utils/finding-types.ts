@@ -51,6 +51,17 @@ export interface FindingAccessFlags {
   transitions: { to: string; label: string }[];
 }
 
+/** The last change by an agent, app or API key, while nobody has released the finding. */
+export interface AgentChange {
+  version: number;
+  /** The version to compare with, to see what changed. */
+  since: number;
+  by: string;
+  /** The app or API key, when it was done in somebody's name. */
+  via: string;
+  at: string;
+}
+
 export interface FindingNeighbour {
   id: string;
   ref: string | null;
@@ -112,6 +123,7 @@ export interface FindingDetail {
   templateId: string | null;
   prev: FindingNeighbour | null;
   next: FindingNeighbour | null;
+  changedByAgent: AgentChange | null;
   presence: { id: string; name: string }[];
 }
 

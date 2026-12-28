@@ -578,6 +578,17 @@ describe("reports that were there before", () => {
     expect(o.rows).toContainEqual(expect.objectContaining({ title: "The reset link works twice", word: "Accepted" }));
   });
 
+  it("come without a text when the platform keeps it, and link to the report", async () => {
+    const { p, one } = await set();
+    one.add({ title: "The reset link works twice", text: "" });
+    await p.schedule("fetch");
+    await p.approve("bring_in", { engagement: "k" });
+    const [issue] = p.seen.triage[0]!.issues;
+    // Nothing made up stands where somebody will write: an agent sees that it is empty, and fills it in.
+    expect([issue!.description, issue!.impact]).toEqual(["", ""]);
+    expect(issue!.references).toEqual([expect.stringContaining("2900100")]);
+  });
+
   it("come in automatically where somebody wants that, and only there", async () => {
     const { p, one, crowd, kept, overview } = await set();
     one.add({ title: "The reset link works twice", state: "triaged" });
@@ -895,7 +906,7 @@ describe("what is left to do", () => {
     expect(next.waiting.find((w) => w.id === "triage:k")).toMatchObject({ how: "Only a person can accept or dismiss them. They are under inTriage." });
     expect(next.inTriage).toHaveLength(3);
     expect(next.inTriage[0]).toEqual({ finding: "t1", title: "Coupons never run out", severity: "high", engagement: "PT-27-001", programme: "Kelpie Pay on HackerOne" });
-    expect(await p.tool("list_reports", { which: "Not handed in", engagement: "k" })).toMatchObject({ all: 4, reports: expect.arrayContaining([expect.objectContaining({ finding: "t1", stands: "In triage" })]) });
+    expect(await p.tool("list_reports", { which: "Not submitted", engagement: "k" })).toMatchObject({ all: 4, reports: expect.arrayContaining([expect.objectContaining({ finding: "t1", stands: "In triage" })]) });
   });
 
   it("triage in many engagements is a single line", async () => {
@@ -938,7 +949,7 @@ describe("what is left to do", () => {
     one.say(report, "Which of the shops is yours?");
     await p.tool("record_check", { finding: "f1", result: "It still works", note: "Asked for shop B again." });
     expect(await p.tool("read_report", { finding: "f1" })).toMatchObject({ programme: "Kelpie Pay on HackerOne", report: "HackerOne 2900100", conversation: [{ from: "kelpie-anna", ours: false, text: "Which of the shops is yours?" }], checks: [{ by: "Claude Code", works: true, note: "Asked for shop B again." }] });
-    expect(await p.tool("list_reports", { which: "Not handed in" })).toMatchObject({ all: 1, reports: [{ finding: "f2", stands: "Ready" }] });
+    expect(await p.tool("list_reports", { which: "Not submitted" })).toMatchObject({ all: 1, reports: [{ finding: "f2", stands: "Ready" }] });
     expect(await p.tool("list_reports", { which: "Open", engagement: "k" })).toMatchObject({ all: 1, reports: [{ finding: "f1", theySay: "Medium", lastCheck: { works: true } }] });
   });
 });
@@ -976,7 +987,7 @@ describe("a status that somebody here gives", () => {
   it("one that is open still says whose turn it is, with who gave it", async () => {
     const { p, row, submission } = await followed();
     await p.approve("record_report", { finding: "f2", stands: "Accepted" });
-    expect(await row()).toMatchObject({ word: "Accepted", line: "Their turn, 4 days", setBy: "Set by Aisha R. Bugcrowd still says New", open: true });
+    expect(await row()).toMatchObject({ word: "Accepted", line: "Waiting for them, 4 days", setBy: "Set by Aisha R. Bugcrowd still says New", open: true });
     await p.approve("record_report", { finding: "f2", stands: "Resolved" });
     expect(await row()).toMatchObject({ word: "Resolved", line: "Fix not checked" });
     // What Bugcrowd says counts once it is something else than it was then.
@@ -1018,7 +1029,7 @@ describe("a status that somebody here gives", () => {
     keep("report", { ...report(), word: "Duplicate", stand: "closed", duplicate: "New" }, { finding: "f2" });
     submission.severity = "p3_moderate";
     await p.schedule("fetch");
-    expect(await row()).toMatchObject({ word: "Duplicate", line: "Bugcrowd still says New", theySay: "They say P3" });
+    expect(await row()).toMatchObject({ word: "Duplicate", line: "Bugcrowd still says New", theySay: "They rated it P3" });
     expect(report()).not.toHaveProperty("duplicate");
     expect(await p.panel("report", { findingId: "f2" })).toMatchObject({ blocks: [{ items: expect.arrayContaining([{ label: "Set by hand", value: "Bugcrowd still says New" }]) }] });
   });
@@ -1050,7 +1061,7 @@ describe("a status that somebody here gives", () => {
     expect(await item()).toMatchObject({ kind: "answer", text: expect.stringContaining("They wrote on Bugcrowd, which doesn’t give the text to other programs.") });
     await p.approve("reply", { finding: "f2", text: "The second one." });
     expect(await item()).toBeUndefined();
-    expect(await row()).toMatchObject({ word: "Asked for more", line: "Their turn since today" });
+    expect(await row()).toMatchObject({ word: "Asked for more", line: "Waiting for them since today" });
     expect(report().byHand).toMatchObject({ stand: "asked" });
   });
 });
@@ -1070,7 +1081,7 @@ describe("what they wrote, pasted", () => {
     expect(report()).toMatchObject({ word: "New", theirs: { at: wroteAt, from: "Brinefox", text: QUESTION } });
     expect(pasted()).toMatchObject([{ findingId: "f2", text: QUESTION, visibility: "internal", thread: `bugcrowd:${submission.id}`, from: expect.stringMatching(/^Brinefox, pasted by Aisha R\. on \d+ \w+$/) }]);
     expect(Date.parse(pasted()[0]!.at!)).toBe(Date.parse(wroteAt) + 1);
-    expect(await item()).toMatchObject({ kind: "read", text: expect.stringContaining("“Thanks for this one. Which role"), button: "Write an answer", opens: { tool: "reply" }, putAway: "Nothing to answer" });
+    expect(await item()).toMatchObject({ kind: "read", text: expect.stringContaining("“Thanks for this one. Which role"), button: "Write an answer", opens: { tool: "reply" }, putAway: "No answer needed" });
     expect((await p.panel("report", { findingId: "f2" }))!.actions).toEqual(["answer", "check", "update"]);
     expect((await p.review("reply", { finding: "f2" }))!.notes[0]).toMatchObject({ text: expect.stringMatching(/^Brinefox wrote today: “Thanks for this one\./) });
 
@@ -1228,7 +1239,7 @@ describe("the rules for testing", () => {
     expect(await p.tool("programme", { engagement: "k" })).toMatchObject({ programme: "Mossgate on HackerOne", testingRules: null });
     await p.approve("connect_programme", { engagement: "k", platform: "HackerOne", programme: "kelpie-pay" });
     expect(await p.tool("programme", { engagement: "k" })).toMatchObject({ testingRules: { never: RULES.never } });
-    await expect(p.approve("record_rules", { engagement: "n", rate: "1 a second" })).rejects.toThrow("This engagement isn't tied to a programme yet.");
+    await expect(p.approve("record_rules", { engagement: "n", rate: "1 a second" })).rejects.toThrow("This engagement isn't connected to a programme yet.");
     const none = await set({ secrets: {}, settings: { hackeroneUser: "" } });
     await none.p.approve("record_rules", { engagement: "b", ...RULES });
     expect(await none.p.tool("programme", { engagement: "b" })).toMatchObject({ testingRules: { sendTheseHeaders: RULES.headers }, note: expect.stringContaining("can't read the rules") });

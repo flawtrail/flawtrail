@@ -34,6 +34,8 @@ export default defineEventHandler(async (event) => {
       owasp: pick("owasp", str, f.owasp),
       affected: pick("affected", arr, f.affected),
       references: pick("references", arr, f.references),
+      // Versions from before they were kept have none.
+      ...(s.fields && typeof s.fields === "object" ? { fields: s.fields } : {}),
       lastEditedAt: new Date(),
       lastEditedById: a.user.id,
     },

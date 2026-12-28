@@ -152,6 +152,7 @@ export function findingFor(who: Who): FindingDetail {
     templateId: null,
     prev: null,
     next: null,
+    changedByAgent: null,
     presence: [],
   };
 }

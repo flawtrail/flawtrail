@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { Button, Checkbox, Dialog, EmptyState, Icon, Kbd, Sheet, Spinner, TextArea } from "@flawtrail/ui";
 import { onKeyStroke } from "@vueuse/core";
-import type { TriageDetail } from "~/components/engagement/EngTriagePreview.vue";
 import type { PickableFinding } from "~/components/engagement/EngFindingPicker.vue";
+import type { AgentChange, FindingDetail } from "~/utils/finding-types";
 
 // What agents and scanner imports proposed, waiting for a person: accept it
 // as a finding (it gets its number), merge it into one the team already has,
@@ -19,6 +19,7 @@ interface Item {
   system: { id: string; key: string; name: string } | null;
   createdBy: { id: string; name: string; kind: string } | null;
   evidenceCount: number;
+  changedByAgent: AgentChange | null;
 }
 
 const { engagement: e, refresh: refreshEngagement } = useEngagement();
@@ -48,11 +49,11 @@ function toggle(id: string, on: boolean) {
 }
 
 // ── The preview (cached, the next one fetched ahead) ──
-const cache = new Map<string, TriageDetail>();
-const detail = ref<TriageDetail | null>(null);
+const cache = new Map<string, FindingDetail>();
+const detail = ref<FindingDetail | null>(null);
 const loadingDetail = ref(false);
 async function fetchDetail(id: string) {
-  if (!cache.has(id)) cache.set(id, await $fetch<TriageDetail>(`/api/findings/${id}`));
+  if (!cache.has(id)) cache.set(id, await $fetch<FindingDetail>(`/api/findings/${id}`));
   return cache.get(id)!;
 }
 async function show(id: string | null) {
@@ -60,7 +61,10 @@ async function show(id: string | null) {
   loadingDetail.value = !cache.has(id);
   try {
     const d = await fetchDetail(id);
-    if (current.value === id) detail.value = d;
+    if (current.value === id) {
+      detail.value = d;
+      read.set(id, d.changedByAgent?.version ?? 0);
+    }
     const next = items.value[index.value + 1];
     if (next) fetchDetail(next.id).catch(() => {});
   } catch (err) {
@@ -73,10 +77,55 @@ watch(current, show);
 // After mount, not during setup: the server renders no preview, so the first
 // one (and its spinner) must not appear before hydration.
 onMounted(() => void show(current.value));
+async function restored() {
+  if (!current.value) return;
+  cache.delete(current.value);
+  await Promise.all([show(current.value), refresh()]);
+}
 const mobilePreview = ref(false);
 function select(id: string) {
   current.value = id;
   if (import.meta.client && window.matchMedia("(max-width: 1023px)").matches) mobilePreview.value = true;
+}
+
+// ── What an agent changed ──
+// A decision goes along with the last change that was on the screen. The server refuses it
+// when there is a newer one, and that is shown instead.
+const read = new Map<string, number>();
+const seen = (id: string) => read.get(id) ?? items.value.find((i) => i.id === id)?.changedByAgent?.version ?? 0;
+const changesOpen = ref(false);
+const since = ref<number | null>(null);
+function showChanges(from = detail.value?.changedByAgent?.since) {
+  since.value = from ?? null;
+  changesOpen.value = true;
+}
+/** One after the other. Those that an agent changed in the meantime stay where they are. */
+async function decide(ids: string[], decision: (id: string) => Promise<unknown>): Promise<{ done: string[]; changed: { id: string; since: number }[] }> {
+  const done: string[] = [];
+  const changed: { id: string; since: number }[] = [];
+  for (const id of ids) {
+    try {
+      await decision(id);
+      done.push(id);
+    } catch (err) {
+      const from = unreadSince(err);
+      if (from === null) {
+        toast.error("That didn't work", { description: errorMessage(err) });
+        break;
+      }
+      changed.push({ id, since: from });
+    }
+  }
+  return { done, changed };
+}
+async function sayChanged(changed: { id: string; since: number }[]) {
+  if (!changed.length) return;
+  const names = changed.map((c) => items.value.find((i) => i.id === c.id)?.title ?? "").filter(Boolean);
+  if (changed.length === 1) toast.warning($t("findings.changes.unread"), { description: $t("findings.changes.readFirst") });
+  else toast.warning($t("findings.changes.skipped", { count: changed.length }), { description: new Intl.ListFormat(appLocale()).format(names) });
+  current.value = changed[0]!.id;
+  await show(current.value);
+  showChanges(changed[0]!.since);
 }
 
 // ── Decisions ──
@@ -95,20 +144,18 @@ async function accept() {
   if (!ids.length || busy.value) return;
   busy.value = true;
   const numbers: number[] = [];
-  try {
-    for (const id of ids) {
-      const r = await api<{ number: number | null }>(`/api/findings/${id}/transition`, { method: "POST", body: { to: "draft" } });
-      if (r.number) numbers.push(r.number);
-    }
-  } finally {
-    const fref = (n: number) => `F-${String(n).padStart(2, "0")}`;
-    const opened = `/engagements/${e.value.id}/findings/${ids[0]}`;
-    if (numbers.length === 1) toast.success(`Accepted as ${fref(numbers[0]!)}`, { description: "It is now a draft.", action: { label: "Open", onClick: () => navigateTo(opened) } });
-    else if (numbers.length) toast.success(`Accepted ${numbers.length} findings`, { description: `${fref(numbers[0]!)} to ${fref(numbers[numbers.length - 1]!)} are drafts now.` });
-    busy.value = false;
-    mobilePreview.value = false;
-    await after(ids);
-  }
+  const { done, changed } = await decide(ids, async (id) => {
+    const r = await api<{ number: number | null }>(`/api/findings/${id}/transition`, { method: "POST", quiet: true, body: { to: "draft", seen: seen(id) } });
+    if (r.number) numbers.push(r.number);
+  });
+  const fref = (n: number) => `F-${String(n).padStart(2, "0")}`;
+  const opened = `/engagements/${e.value.id}/findings/${done[0]}`;
+  if (numbers.length === 1) toast.success(`Accepted as ${fref(numbers[0]!)}`, { description: "It is now a draft.", action: { label: "Open", onClick: () => navigateTo(opened) } });
+  else if (numbers.length) toast.success(`Accepted ${numbers.length} findings`, { description: `${fref(numbers[0]!)} to ${fref(numbers[numbers.length - 1]!)} are drafts now.` });
+  busy.value = false;
+  if (!changed.length) mobilePreview.value = false;
+  await after(ids);
+  await sayChanged(changed);
 }
 
 const dismissOpen = ref(false);
@@ -124,19 +171,13 @@ async function dismiss() {
   if (busy.value) return;
   busy.value = true;
   const ids = dismissIds.value;
-  let done = 0;
-  try {
-    for (const id of ids) {
-      await api(`/api/findings/${id}/transition`, { method: "POST", body: { to: "dismissed", ...(dismissNote.value.trim() ? { note: dismissNote.value.trim() } : {}) } });
-      done++;
-    }
-  } finally {
-    if (done) toast.success(done === 1 ? "Dismissed" : `Dismissed ${done} findings`, { description: "Later imports won't add them again." });
-    busy.value = false;
-    dismissOpen.value = false;
-    mobilePreview.value = false;
-    await after(ids);
-  }
+  const { done, changed } = await decide(ids, (id) => api(`/api/findings/${id}/transition`, { method: "POST", quiet: true, body: { to: "dismissed", seen: seen(id), ...(dismissNote.value.trim() ? { note: dismissNote.value.trim() } : {}) } }));
+  if (done.length) toast.success(done.length === 1 ? "Dismissed" : `Dismissed ${done.length} findings`, { description: "Later imports won't add them again." });
+  busy.value = false;
+  dismissOpen.value = false;
+  if (!changed.length) mobilePreview.value = false;
+  await after(ids);
+  await sayChanged(changed);
 }
 
 const mergeOpen = ref(false);
@@ -155,7 +196,11 @@ async function merge(into: string) {
   if (!id || busy.value) return;
   busy.value = true;
   try {
-    await api(`/api/findings/${id}/merge`, { method: "POST", body: { into } });
+    const { done, changed } = await decide([id], () => api(`/api/findings/${id}/merge`, { method: "POST", quiet: true, body: { into, seen: seen(id) } }));
+    if (!done.length) {
+      mergeOpen.value = false;
+      return await sayChanged(changed);
+    }
     const target = candidates.value.find((c) => c.id === into) ?? (detail.value?.duplicateOf?.id === into ? detail.value.duplicateOf : null);
     toast.success(`Merged into ${target?.ref ?? "the finding"}`, { description: "Its targets, evidence and references were added to that finding." });
     mergeOpen.value = false;
@@ -252,6 +297,7 @@ onKeyStroke(true, (ev) => {
               <span v-if="i.system" class="shrink-0 font-mono text-[0.6875rem] text-ink-2">{{ i.system.key }}</span>
               <span class="ml-auto shrink-0 tabular-nums text-faint">{{ timeAgo(i.createdAt) }}</span>
             </p>
+            <p v-if="i.changedByAgent" class="mt-1 flex items-center gap-1 text-xs text-ink-2"><Icon name="bot" :size="12" class="shrink-0" /><span class="truncate">{{ changedBy(i.changedByAgent) }}</span></p>
             <p v-if="i.duplicateOfId" class="mt-1 inline-flex items-center gap-1 text-xs font-medium text-warning"><Icon name="copy" :size="12" />Possible duplicate</p>
           </div>
         </li>
@@ -259,7 +305,7 @@ onKeyStroke(true, (ev) => {
 
       <!-- The preview -->
       <section class="sk-scroll hidden min-w-0 flex-1 overflow-y-auto bg-panel lg:block" aria-label="Selected finding">
-        <EngTriagePreview v-if="detail" :detail="detail" :engagement-id="e.id" :busy="busy" :ticked="!!checked.length" keys @accept="accept" @dismiss="askDismiss" @merge="askMerge" />
+        <EngTriagePreview v-if="detail" :detail="detail" :engagement-id="e.id" :busy="busy" :ticked="!!checked.length" keys @accept="accept" @dismiss="askDismiss" @merge="askMerge" @changes="showChanges()" />
         <div v-else-if="loadingDetail" class="grid h-40 place-items-center"><Spinner /></div>
         <p class="hidden px-7 pb-6 text-xs text-faint lg:flex lg:items-center lg:gap-3">
           <span class="inline-flex items-center gap-1"><Kbd shortcut="J" /><Kbd shortcut="K" /> move</span>
@@ -283,7 +329,7 @@ onKeyStroke(true, (ev) => {
     <!-- Small screens: the preview slides up -->
     <Sheet v-model:open="mobilePreview" side="bottom" :title="detail?.title">
       <div class="sk-scroll max-h-[75vh] overflow-y-auto">
-        <EngTriagePreview v-if="detail" :detail="detail" :engagement-id="e.id" :busy="busy" @accept="accept" @dismiss="askDismiss" @merge="askMerge" />
+        <EngTriagePreview v-if="detail" :detail="detail" :engagement-id="e.id" :busy="busy" @accept="accept" @dismiss="askDismiss" @merge="askMerge" @changes="showChanges()" />
       </div>
     </Sheet>
 
@@ -299,6 +345,7 @@ onKeyStroke(true, (ev) => {
       <EngFindingPicker :findings="candidates" placeholder="Search by title or ID" empty="No other findings to merge into." @pick="merge" />
     </Dialog>
 
+    <FindingVersionSheet v-if="detail" v-model:open="changesOpen" :finding="detail" :since="since" @restored="restored" />
     <EngImportDialog v-model:open="importing" :engagement-id="e.id" :plugins="!e.pluginsExcluded" @imported="imported" />
   </div>
 </template>

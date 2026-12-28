@@ -20,7 +20,7 @@ describe("the API reference", () => {
   it("names what each route asks of a token", () => {
     for (const f of files) {
       const e = API_ENDPOINTS.find((x) => `${x.method} ${x.path}` === routeOf(f))!;
-      expect(readFileSync(f, "utf8"), e.path).toContain(`requireApiToken(event, "${e.needs}")`);
+      expect(readFileSync(f, "utf8"), e.path).toContain(`requireApiToken(event, "${e.needs}"`);
     }
   });
 

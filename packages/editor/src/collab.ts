@@ -1,6 +1,6 @@
 import * as Y from "yjs";
 import { getSchema } from "@tiptap/core";
-import { Node as PmNode, type Schema } from "@tiptap/pm/model";
+import { Mark, Node as PmNode, type Schema } from "@tiptap/pm/model";
 import { prosemirrorToYXmlFragment, yXmlFragmentToProseMirrorRootNode } from "@tiptap/y-tiptap";
 import { EMPTY_DOC, type DocNode } from "@flawtrail/core";
 import { schemaExtensions } from "./schema";
@@ -27,6 +27,13 @@ export function normalizeDocument(json: unknown): DocNode {
   const node = PmNode.fromJSON(documentSchema(), json);
   node.check();
   return node.toJSON() as DocNode;
+}
+
+/** Marks as the schema wants them: each once, in its order, and none beside code. Markdown can say otherwise (**`x`**). */
+export function tidyMarks(node: DocNode): DocNode {
+  const { marks } = documentSchema();
+  const set = node.marks?.reduce<readonly Mark[]>((all, m) => marks[m.type]!.create(m.attrs).addToSet(all), Mark.none);
+  return { ...node, ...(set && { marks: set.map((m) => m.toJSON() as { type: string }) }), ...(node.content && { content: node.content.map(tidyMarks) }) };
 }
 
 /** Whether JSON fits the schema (for API validation). */

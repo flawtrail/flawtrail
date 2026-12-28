@@ -96,34 +96,53 @@ async function reload() {
   await show(current.value);
 }
 
+// ── What was changed since it was first reported ──
+const changesOpen = ref(false);
+/** Somebody decided about reports that were changed after they opened them: nothing happened to those. */
+async function changed(ids: string[]) {
+  const names = ids.map((id) => items.value.find((i) => i.id === id)?.title ?? detail.value?.title ?? "");
+  if (ids.length === 1) toast.warning($t("findings.changes.unread"), { description: $t("findings.changes.readFirst") });
+  else toast.warning($t("findings.changes.skipped", { count: ids.length }), { description: new Intl.ListFormat(appLocale()).format(names) });
+  await reload();
+  current.value = ids[0]!;
+  await show(ids[0]!);
+  changesOpen.value = !!detail.value?.original;
+}
+
 const accepting = ref(false);
-const acceptItems = ref<{ id: string; title: string }[]>([]);
+const acceptItems = ref<{ id: string; title: string; revision: number }[]>([]);
 const guess = computed(() => (acceptItems.value.length === 1 && detail.value?.id === acceptItems.value[0]!.id ? detail.value : null));
 function askAccept() {
-  acceptItems.value = targets().map(({ id, title }) => ({ id, title }));
+  acceptItems.value = targets().map(({ id, title, revision }) => ({ id, title, revision }));
   accepting.value = acceptItems.value.length > 0;
 }
 
 const dismissing = ref(false);
-const dismissIds = ref<string[]>([]);
+const dismissItems = ref<{ id: string; revision: number }[]>([]);
 const reason = ref("");
 const error = ref("");
 const withdraws = computed(() => !sorts.value);
 function askDismiss() {
-  dismissIds.value = targets().map((i) => i.id);
+  dismissItems.value = targets().map(({ id, revision }) => ({ id, revision }));
   reason.value = "";
   error.value = "";
-  dismissing.value = dismissIds.value.length > 0;
+  dismissing.value = dismissItems.value.length > 0;
 }
 async function dismiss() {
   if (busy.value) return;
   busy.value = true;
   error.value = "";
   let done = 0;
+  const unread: string[] = [];
   try {
-    for (const id of dismissIds.value) {
-      await api(`/api/inbox/${id}/dismiss`, { method: "POST", quiet: true, body: { reason: reason.value } });
-      done++;
+    for (const { id, revision } of dismissItems.value) {
+      try {
+        await api(`/api/inbox/${id}/dismiss`, { method: "POST", quiet: true, body: { reason: reason.value, revision } });
+        done++;
+      } catch (e) {
+        if (unreadSince(e) === null) throw e;
+        unread.push(id);
+      }
     }
     dismissing.value = false;
   } catch (e) {
@@ -131,9 +150,9 @@ async function dismiss() {
   } finally {
     busy.value = false;
   }
-  if (!done) return;
-  toast.success(withdraws.value ? "Report withdrawn" : done === 1 ? "Report dismissed" : `Dismissed ${done} reports`);
-  await reload();
+  if (done) toast.success(withdraws.value ? "Report withdrawn" : done === 1 ? "Report dismissed" : `Dismissed ${done} reports`);
+  if (unread.length) await changed(unread);
+  else if (done) await reload();
 }
 async function restore() {
   if (busy.value || !detail.value) return;
@@ -225,6 +244,7 @@ const EMPTY = computed(() => ({
             <p class="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
               <SeverityBadge :severity="i.severity" variant="dot" />
               <span v-if="i.reporter && sorts" class="inline-flex min-w-0 items-center gap-1"><Icon :name="REPORTER_ICONS[i.source]" :size="12" class="shrink-0" /><span class="truncate">{{ i.reporter.name }}</span></span>
+              <span v-if="i.changedAt && i.state === 'waiting'" class="inline-flex items-center gap-1"><Icon name="pencil-line" :size="12" />{{ $t("findings.changes.changed") }}</span>
               <RefTag v-if="i.finding" :value="i.finding.ref" muted />
               <span v-else-if="i.system" class="font-mono text-[0.6875rem] text-ink-2">{{ i.system.key }}</span>
               <span v-if="i.evidenceCount" class="inline-flex items-center gap-1" :title="plural(i.evidenceCount, 'piece of evidence', 'pieces of evidence')"><Icon name="paperclip" :size="12" />{{ i.evidenceCount }}</span>
@@ -235,7 +255,7 @@ const EMPTY = computed(() => ({
       </ul>
 
       <section class="sk-scroll hidden min-w-0 flex-1 overflow-y-auto bg-panel lg:block" aria-label="Selected report">
-        <InboxPreview v-if="detail" :detail="detail" :busy="busy" :ticked="!!checked.length" keys @accept="askAccept" @dismiss="askDismiss" @restore="restore" />
+        <InboxPreview v-if="detail" :detail="detail" :busy="busy" :ticked="!!checked.length" keys @accept="askAccept" @dismiss="askDismiss" @restore="restore" @changes="changesOpen = true" />
         <div v-else-if="loadingDetail" class="grid h-40 place-items-center"><Spinner /></div>
         <p class="flex items-center gap-3 px-7 pb-6 text-xs text-faint">
           <span class="inline-flex items-center gap-1"><Kbd shortcut="J" /><Kbd shortcut="K" /> move</span>
@@ -249,17 +269,20 @@ const EMPTY = computed(() => ({
 
     <Sheet v-model:open="mobilePreview" side="bottom" title="Report">
       <div class="sk-scroll max-h-[75vh] overflow-y-auto">
-        <InboxPreview v-if="detail" :detail="detail" :busy="busy" @accept="askAccept" @dismiss="askDismiss" @restore="restore" />
+        <InboxPreview v-if="detail" :detail="detail" :busy="busy" @accept="askAccept" @dismiss="askDismiss" @restore="restore" @changes="changesOpen = true" />
       </div>
     </Sheet>
 
-    <InboxAcceptDialog v-model:open="accepting" :items="acceptItems" :guess="guess" @accepted="reload" />
+    <InboxAcceptDialog v-model:open="accepting" :items="acceptItems" :guess="guess" @accepted="reload" @changed="changed" />
+    <Sheet v-if="detail?.original" v-model:open="changesOpen" :title="$t('findings.changes.title')" width-class="w-[min(96vw,720px)]">
+      <div class="px-5 py-4"><FindingCompare :before="detail.original" :now="detail" /></div>
+    </Sheet>
     <FindingNewDialog v-model:open="creating" @reported="reported" />
 
     <Dialog
       v-model:open="dismissing"
       size="sm"
-      :title="withdraws ? 'Withdraw this report' : dismissIds.length > 1 ? `Dismiss ${dismissIds.length} reports` : 'Dismiss this report'"
+      :title="withdraws ? 'Withdraw this report' : dismissItems.length > 1 ? `Dismiss ${dismissItems.length} reports` : 'Dismiss this report'"
       :description="withdraws ? 'It is removed from the inbox. You can move it back later.' : 'It is kept under Dismissed. If an agent or plugin reports it again, it won\'t come back to the inbox.'"
     >
       <TextArea v-model="reason" :label="withdraws ? 'Reason (optional)' : 'Reason (optional, visible to the reporter)'" :placeholder="withdraws ? 'e.g. It was my own test server.' : 'e.g. That server was taken down last week.'" :rows="3" autofocus @keydown.meta.enter="dismiss" @keydown.ctrl.enter="dismiss" />

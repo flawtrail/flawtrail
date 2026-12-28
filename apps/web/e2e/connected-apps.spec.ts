@@ -151,9 +151,9 @@ test("connect an app: sign in with a second step, choose, allow, and it works un
   await expect(page.getByText(p.name)).toBeVisible();
   await expectNoHorizontalOverflow(page);
 
-  // Nothing is chosen for them, and only what they can write in is offered.
-  const boxes = page.getByRole("checkbox");
-  await expect(boxes).toHaveCount(2);
+  // Nothing is chosen for them, and only what they can write in is offered. The third is about the report.
+  const boxes = page.getByRole("checkbox"), report = page.getByRole("checkbox", { name: "Edit the report" });
+  await expect(boxes).toHaveCount(3);
   for (const box of await boxes.all()) await expect(box).not.toBeChecked();
   const allow = page.getByRole("button", { name: "Allow", exact: true });
   await expect(allow).toBeDisabled();
@@ -163,7 +163,9 @@ test("connect an app: sign in with a second step, choose, allow, and it works un
   await page.getByText("Read-only", { exact: true }).click();
   await expect(cannot).toBeVisible();
   await expect(waits).toHaveCount(0);
+  await expect(report).toHaveCount(0);
   await page.getByText("Read and submit", { exact: true }).click();
+  await expect(report).not.toBeChecked();
   await expect(waits).toBeVisible();
   await expect(cannot).toHaveCount(0);
   await allow.click();
@@ -172,7 +174,8 @@ test("connect an app: sign in with a second step, choose, allow, and it works un
   await app.keep(await app.redeem(answer.get("code")!));
   expect(app.tokens).toMatchObject({ expires_in: 3600, scope: "read submit" });
 
-  // It works in what was chosen, as an agent.
+  // It works in what was chosen, as an agent, and the report was not.
+  expect((await app.tool("get_report", { engagementId: engagements[0]!.id })).error).toBeTruthy();
   expect(await listed(app)).toEqual([expect.objectContaining({ code: engagements[0]!.code, myRole: "agent", acceptsSubmissions: true })]);
   const title = `Session cookie without Secure (e2e ${Date.now()})`;
   const submitted = await app.tool<{ findingId: string; state: string }>("submit_finding", { engagementId: engagements[0]!.id, title, severity: "low", description: "Seen over plain HTTP." });

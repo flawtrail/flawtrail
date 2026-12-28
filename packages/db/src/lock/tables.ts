@@ -41,6 +41,7 @@ export const TABLES: Record<Prisma.ModelName, Fate> = {
   PdfPassword: { fate: "file", points: ["engagementId"], rows: `"engagementId" = :id` },
   ScopeItem: { fate: "file", points: ["engagementId"], rows: `"engagementId" = :id` },
   ReportSection: { fate: "file", points: ["engagementId"], rows: `"engagementId" = :id` },
+  ReportSectionVersion: { fate: "file", rows: `"sectionId" IN (SELECT id FROM "ReportSection" WHERE "engagementId" = :id)`, cleanUp: "comments" },
   ImportBatch: { fate: "file", points: ["engagementId"], rows: `"engagementId" = :id` },
   Finding: { fate: "file", points: ["engagementId", "duplicateOfId"], rows: `"engagementId" = :id` },
   FindingFixer: { fate: "file", points: ["findingId"], rows: `"findingId" IN (${FINDINGS})`, without: "leave out" },

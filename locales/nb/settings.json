@@ -107,7 +107,8 @@
       "findings": "sende inn funn",
       "log": "skrive i aktivitetsloggen",
       "imports": "importere skanninger",
-      "engagements": "opprette oppdrag"
+      "engagements": "opprette oppdrag",
+      "report": "redigere rapporten"
     },
     "worksIn": "Nøkkelen virker i {{where}}.",
     "worksInAll": "Nøkkelen virker i alle oppdrag {{name}} kan skrive i.",
@@ -159,7 +160,9 @@
     "revokeAgents": "Vil du trekke tilbake «{{key}}»? {{agent}} kan ikke bruke den lenger. Dette kan ikke angres.",
     "revokeYours": "Vil du trekke tilbake «{{key}}»? Det som bruker den, slutter å virke med en gang. Dette kan ikke angres.",
     "revokeTheirs": "Vil du trekke tilbake «{{key}}» for {{person}}? Det som bruker den, slutter å virke med en gang. Dette kan ikke angres.",
-    "isRevoked": "{{name}} er trukket tilbake"
+    "isRevoked": "{{name}} er trukket tilbake",
+    "report": "Redigere rapporten",
+    "reportHelp": "Skrive i rapporten til den er levert, og endre funn andre har skrevet til de går til kvalitetssikring. Av til du slår det på."
   },
   "agents": {
     "about": "La AI-agenter, skannere og skript arbeide i Flawtrail. Det en agent sender inn, venter i triage til et menneske godtar det.",

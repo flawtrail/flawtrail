@@ -2,17 +2,18 @@
 import type { DocNode } from "@flawtrail/core";
 import { DocumentRoot } from "@flawtrail/renderer";
 import { FlawtrailEditor, useEditorEnv } from "@flawtrail/editor";
-import { Icon, Menu, Tooltip, type MenuEntry } from "@flawtrail/ui";
+import { Button, Icon, Menu, Tooltip, type MenuEntry } from "@flawtrail/ui";
 import type { Editor } from "@tiptap/core";
 import type * as Y from "yjs";
 import type { Awareness } from "y-protocols/awareness";
+import type { AgentChange } from "~/utils/finding-types";
 
 // One section of the report on its own sheet: its title (the level-1
 // heading it becomes in the report) and its text, edited live in the
 // report room's fragment for this section.
 
 const props = defineProps<{
-  section: { id: string; title: string; content: DocNode | null };
+  section: { id: string; title: string; content: DocNode | null; changedByAgent?: AgentChange | null };
   index: number;
   numbered: boolean;
   /** The live document of the report room; null = local, read-only rendering of `section.content`. */
@@ -33,6 +34,9 @@ const emit = defineEmits<{
   add: [];
   remove: [];
   comments: [];
+  /** Look at what an agent changed. */
+  changes: [];
+  read: [];
 }>();
 
 const env = useEditorEnv();
@@ -76,6 +80,9 @@ const menu = computed<MenuEntry[]>(() => [
 
 <template>
   <section class="sk-rep-sec group/sec" :data-section="section.id" :data-active="active || undefined" :aria-label="section.title">
+    <ChangedNote v-if="section.changedByAgent" class="sk-rep-note" :change="section.changedByAgent" :added="!section.changedByAgent.since" @view="emit('changes')">
+      <Button v-if="canWrite" size="xs" variant="secondary" icon="check" @click="emit('read')">{{ $t("findings.changes.markRead") }}</Button>
+    </ChangedNote>
     <DocumentRoot :ctx="env.renderCtx.value" class="sk-rep-sheet">
       <div class="sk-rep-head sk-prose">
         <!-- A report heading (h1 styles), under the page's own h1 for assistive tech. -->
@@ -148,6 +155,11 @@ const menu = computed<MenuEntry[]>(() => [
     0 1px 2px rgb(16 24 28 / 0.06),
     0 2px 10px -4px rgb(16 24 28 / 0.1);
   transition: box-shadow 120ms ease;
+}
+.sk-rep-note {
+  width: var(--d-page-w, 210mm);
+  max-width: 100%;
+  margin: 0 auto 0.5rem;
 }
 .dark .sk-rep-sheet {
   box-shadow: 0 0 0 1px rgb(255 255 255 / 0.05);

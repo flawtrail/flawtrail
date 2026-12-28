@@ -21,8 +21,8 @@ export interface KeyEngagement {
   keptFromAi?: boolean;
 }
 
-/** The most that most keys need. Creating engagements is for somebody to turn on. */
-export const usualRights = (may: readonly TokenRight[] = TOKEN_RIGHTS): TokenRight[] => may.filter((r) => r !== "engagements");
+/** The most that most keys need. Creating engagements, and changing what others wrote, is for somebody to turn on. */
+export const usualRights = (may: readonly TokenRight[] = TOKEN_RIGHTS): TokenRight[] => may.filter((r) => r !== "engagements" && r !== "report");
 
 export const keyExpiry = () => [
   { label: $t("settings.keys.in30"), value: "30" },

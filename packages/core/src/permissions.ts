@@ -48,7 +48,7 @@ export const PERMISSION_GROUPS: { label: string; permissions: Permission[] }[] =
 ];
 
 /** What an API key can be allowed besides reading, which it always is. Whoever creates the key chooses. */
-export const TOKEN_RIGHTS = ["findings", "log", "imports", "engagements"] as const;
+export const TOKEN_RIGHTS = ["findings", "report", "log", "imports", "engagements"] as const;
 export type TokenRight = (typeof TOKEN_RIGHTS)[number];
 
 /**

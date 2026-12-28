@@ -6,10 +6,10 @@ import type { InboxDetail } from "~/components/inbox/InboxPreview.vue";
 // Where a report belongs: the engagement that numbers and delivers it, and
 // the system whose owners get it to fix. Several at once go to the same place.
 
-const props = defineProps<{ items: { id: string; title: string }[]; guess: Pick<InboxDetail, "suggestion" | "system"> | null }>();
+const props = defineProps<{ items: { id: string; title: string; revision: number }[]; guess: Pick<InboxDetail, "suggestion" | "system"> | null }>();
 const open = defineModel<boolean>("open", { default: false });
-/** After each run, also when only some of them went through. */
-const emit = defineEmits<{ accepted: [ids: string[]] }>();
+/** After each run, also when only some of them went through. `changed`: these were changed after they were opened, and still wait. */
+const emit = defineEmits<{ accepted: [ids: string[]]; changed: [ids: string[]] }>();
 
 interface Engagement { id: string; code: string; title: string; systems: { id: string; key: string; name: string }[]; customer: { id: string } | null }
 const engagements = ref<Engagement[] | null>(null);
@@ -68,11 +68,17 @@ async function accept() {
   error.value = "";
   const done: { id: string; ref: string | null }[] = [];
   const ids: string[] = [];
+  const unread: string[] = [];
   try {
     for (const item of props.items) {
-      const body = { engagementId: engagementId.value, systemId: systemId.value === "none" ? null : systemId.value, into: as.value === "existing" ? into.value!.id : null };
-      done.push(await api<{ id: string; ref: string | null }>(`/api/inbox/${item.id}/accept`, { method: "POST", quiet: true, body }));
-      ids.push(item.id);
+      const body = { engagementId: engagementId.value, systemId: systemId.value === "none" ? null : systemId.value, into: as.value === "existing" ? into.value!.id : null, revision: item.revision };
+      try {
+        done.push(await api<{ id: string; ref: string | null }>(`/api/inbox/${item.id}/accept`, { method: "POST", quiet: true, body }));
+        ids.push(item.id);
+      } catch (e) {
+        if (unreadSince(e) === null) throw e;
+        unread.push(item.id);
+      }
     }
     open.value = false;
   } catch (e) {
@@ -80,13 +86,14 @@ async function accept() {
   } finally {
     saving.value = false;
   }
+  if (unread.length) emit("changed", unread);
   if (!done.length) return;
   const first = done[0]!;
   const action = { label: "Open", onClick: () => navigateTo(done.length === 1 ? `/findings/${first.id}` : `/engagements/${engagementId.value}/findings`) };
   if (as.value === "existing") toast.success(`Added to ${into.value?.ref ?? "the finding"}`, { description: "Its targets, evidence and references were added to the finding.", action });
   else if (done.length === 1) toast.success(`Accepted as ${first.ref}`, { description: "It is now a draft finding.", action });
   else toast.success(`Accepted ${done.length} reports`, { description: `They are now draft findings in ${engagement.value?.code}.`, action });
-  emit("accepted", ids);
+  if (!unread.length) emit("accepted", ids);
 }
 </script>
 

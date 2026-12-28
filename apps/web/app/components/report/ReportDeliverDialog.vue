@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { NARRATIVE_FIELDS, findTodos, findingTodos, type DocNode, type ReportData } from "@flawtrail/core";
 import { Button, Dialog, Icon, TextArea, TextField } from "@flawtrail/ui";
+import type { AgentChange } from "~/utils/finding-types";
 
 // Delivering the report: the findings that passed QA are released to their
 // system owners (remediation and the SLA clock start), the report is frozen
@@ -9,7 +10,13 @@ import { Button, Dialog, Icon, TextArea, TextField } from "@flawtrail/ui";
 
 const props = defineProps<{ engagement: EngagementDetail }>();
 const open = defineModel<boolean>("open", { default: false });
-const emit = defineEmits<{ delivered: [r: { version: number; released: number; jobId: string }]; /** To one of the TODOs in a section, counted from 0. */ todo: [section: string, n: number] }>();
+const emit = defineEmits<{
+  delivered: [r: { version: number; released: number; jobId: string }];
+  /** To one of the TODOs in a section, counted from 0. */
+  todo: [section: string, n: number];
+  /** Look at what an agent changed in this section. */
+  changes: [section: string];
+}>();
 
 const versionLabel = ref("");
 const note = ref("");
@@ -34,6 +41,7 @@ function start() {
   void checkTodos();
   void checkPaths();
   void checkFields();
+  void checkSections();
   versionLabel.value = nextLabel();
   note.value = "";
   error.value = "";
@@ -82,6 +90,17 @@ async function checkFields() {
   const r = await $fetch<{ items: { id: string; ref: string; labels: string[] }[] }>(`/api/engagements/${props.engagement.id}/findings/incomplete`).catch(() => null);
   if (r) incomplete.value = r.items;
 }
+// What agents wrote in the report itself has no QA. So whoever delivers it hears what nobody has read.
+const unread = ref<{ id: string; title: string; change: AgentChange }[]>([]);
+async function checkSections() {
+  unread.value = [];
+  const r = await $fetch<{ items: { id: string; title: string; change: AgentChange }[] }>(`/api/engagements/${props.engagement.id}/sections/unread`).catch(() => null);
+  if (r) unread.value = r.items;
+}
+function look(section: string) {
+  open.value = false;
+  emit("changes", section);
+}
 const missing = computed(() => new Intl.ListFormat("en-GB").format(new Set(incomplete.value.flatMap((x) => x.labels))));
 
 const f = computed(() => props.engagement.findings);
@@ -95,7 +114,7 @@ async function deliver(force = false) {
   try {
     const r = await api<{ version: number; released: number; jobId: string }>(`/api/engagements/${props.engagement.id}/deliver`, {
       method: "POST",
-      body: { versionLabel: versionLabel.value.trim() || undefined, note: note.value.trim(), force },
+      body: { versionLabel: versionLabel.value.trim() || undefined, note: note.value.trim(), force, unread: Object.fromEntries(unread.value.map((s) => [s.id, s.change.version])) },
       quiet: true,
     });
     open.value = false;
@@ -105,6 +124,7 @@ async function deliver(force = false) {
     const data = err.data?.data;
     if (err.statusCode === 409 && data?.code === "unapproved") unapproved.value = { message: errorMessage(e), byState: data.byState ?? {} };
     else error.value = errorMessage(e, "The report couldn't be delivered.");
+    if (err.statusCode === 409 && data?.code === "sections") await checkSections();
   } finally {
     busy.value = false;
   }
@@ -163,6 +183,19 @@ async function deliver(force = false) {
       </p>
 
       <UnfinishedWarning :items="todos" @go="goTo" />
+
+      <div v-if="unread.length" class="flex gap-2 rounded-md bg-[var(--sk-attention-soft)] px-3 py-2 text-warning">
+        <Icon name="bot" :size="15" class="mt-0.5 shrink-0" />
+        <div class="min-w-0">
+          <p>Agents changed {{ plural(unread.length, "section") }} that nobody has marked as read. Delivering includes {{ unread.length === 1 ? "it" : "them" }} as {{ unread.length === 1 ? "it is" : "they are" }}.</p>
+          <ul class="mt-1 flex flex-col gap-1">
+            <li v-for="s in unread" :key="s.id" class="[overflow-wrap:anywhere]">
+              <button type="button" class="text-left font-medium underline underline-offset-2" @click="look(s.id)">{{ s.title }}</button>
+              <span class="ml-1.5 text-xs">{{ s.change.since ? changedBy(s.change) : addedBy(s.change) }}</span>
+            </li>
+          </ul>
+        </div>
+      </div>
 
       <PluginChecks :checks="checks" :loading="checking" />
 

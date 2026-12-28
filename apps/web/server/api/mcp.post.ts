@@ -6,8 +6,8 @@ import { describeTool, toolsFor, useTool } from "../utils/plugins/tools";
 // MCP server for AI pentest agents (Streamable HTTP, stateless, JSON
 // responses). Somebody lets an app in by signing in (utils/connections.ts), or
 // it brings an agent's API token: Authorization: Bearer sk_…. The tools mirror
-// /api/v1: read the engagement, submit findings to triage, attach evidence, log
-// work, import scans, report what has no engagement yet to the shared inbox, and
+// /api/v1: read the engagement, submit findings to triage and correct them there,
+// attach evidence, log work, import scans, report what has no engagement yet to the shared inbox, and
 // make engagements. What a caller may not do isn't in its list of tools.
 // Plugins add tools of their own (utils/plugins/tools.ts).
 
@@ -23,7 +23,11 @@ function parseArgs<T extends z.ZodType>(schema: T, args: Record<string, unknown>
 function toolFailure(e: unknown): McpToolResult {
   if (e instanceof AgentInputError) return mcpToolError(e.message);
   const h = e as Partial<H3Error> | null;
-  if (h && typeof h === "object" && typeof h.statusCode === "number" && h.statusCode < 500) return mcpToolError(h.statusMessage || h.message || "Refused.");
+  if (h && typeof h === "object" && typeof h.statusCode === "number" && h.statusCode < 500) {
+    // When somebody else was faster: what it says now, to go on from.
+    const now = (h.data as { now?: object } | undefined)?.now;
+    return mcpToolError(`${h.statusMessage || h.message || "Refused."}${now ? `\n\n${JSON.stringify(now, null, 2)}` : ""}`);
+  }
   console.error("[mcp] tool failed", e);
   return mcpToolError("Something went wrong on the server. Try again later.");
 }
@@ -45,7 +49,7 @@ export default defineEventHandler(async (event) => {
     async listTools() {
       const added = await toolsFor(me);
       const asks = added.some((t) => t.tool.level === "ask");
-      const mine = MCP_TOOLS.filter(({ name }) => (name === "list_my_requests" || name === "cancel_request" ? asks : !toolNeeds(name) || agentMay(me, toolNeeds(name)!)));
+      const mine = MCP_TOOLS.filter(({ name }) => (name === "list_my_requests" || name === "cancel_request" ? asks : agentMayUse(me, name)));
       return [...mine, ...added.map((t) => mcpPluginTool(describeTool(t)))];
     },
     async callTool(name, args) {
@@ -55,8 +59,8 @@ export default defineEventHandler(async (event) => {
           if (!used) throw unknownTool(name);
           return used.level === "ask" ? mcpToolText(used.request) : mcpPluginText(used.from, used.answer);
         }
-        const need = toolNeeds(name);
-        if (need) assertAgentMay(me, need);
+        const [need, ...or] = toolNeeds(name) ?? [];
+        if (need) assertAgentMay(me, need, ...or);
         switch (name) {
           case "list_engagements": {
             const a = parseArgs(MCP_INPUTS.list_engagements, args);
@@ -102,6 +106,28 @@ export default defineEventHandler(async (event) => {
           case "submit_finding": {
             const { engagementId, ...a } = parseArgs(MCP_INPUTS.submit_finding, args);
             const { audit, ...result } = await submitFinding(me, engagementId, a);
+            await recordActivity(event, { actor: me, ...audit });
+            return mcpToolText(result);
+          }
+          case "update_finding": {
+            const { findingId, ...a } = parseArgs(MCP_INPUTS.update_finding, args);
+            const { audit, ...result } = await updateFinding(me, findingId, a);
+            if (audit) await recordActivity(event, { actor: me, ...audit });
+            return mcpToolText(result);
+          }
+          case "get_report": {
+            const a = parseArgs(MCP_INPUTS.get_report, args);
+            return mcpToolText(await agentReadReport(me, a.engagementId, a.sectionId));
+          }
+          case "write_report_section": {
+            const { sectionId, ...a } = parseArgs(MCP_INPUTS.write_report_section, args);
+            const { audit, ...result } = await writeSection(me, sectionId, a);
+            if (audit) await recordActivity(event, { actor: me, ...audit });
+            return mcpToolText(result);
+          }
+          case "add_report_section": {
+            const { engagementId, ...a } = parseArgs(MCP_INPUTS.add_report_section, args);
+            const { audit, ...result } = await addSection(me, engagementId, a);
             await recordActivity(event, { actor: me, ...audit });
             return mcpToolText(result);
           }
@@ -163,6 +189,12 @@ export default defineEventHandler(async (event) => {
           case "report_to_inbox": {
             const { audit, ...result } = await reportToInbox(me, parseArgs(MCP_INPUTS.report_to_inbox, args));
             await recordActivity(event, { actor: me, ...audit });
+            return mcpToolText(result);
+          }
+          case "update_inbox_report": {
+            const { reportId, ...a } = parseArgs(MCP_INPUTS.update_inbox_report, args);
+            const { audit, ...result } = await updateInboxReport(me, reportId, a);
+            if (audit) await recordActivity(event, { actor: me, ...audit });
             return mcpToolText(result);
           }
           case "list_my_reports": {

@@ -64,6 +64,8 @@ export const DEMO_CAN = [
   "retests/[id]/result.post",
   "sections/[id].delete",
   "sections/[id].patch",
+  "sections/[id]/read.post",
+  "sections/[id]/versions/[n]/restore.post",
   "test-requests/index.post",
   "test-requests/[id]/index.delete",
   "test-requests/[id]/index.put",

@@ -7,9 +7,10 @@ const CAN = [
   "Add proof to what is in triage, and to its own findings until QA has them",
   "Write in the journal what it tried",
   "Report something it can't place to the shared inbox",
+  "Write in the report, such as the executive summary, if you allow that",
 ];
 const CANT = [
-  "Put anything into a report",
+  "Approve a finding, or deliver a report",
   "Show anything to a system owner",
   "Change a finding that has been released",
   "Open an engagement it isn't on",
@@ -19,7 +20,7 @@ const SKILLS = `claude plugin marketplace add flawtrail/flawtrail
 claude plugin install flawtrail@flawtrail`;
 const CHOICES = [
   { title: "Which engagements", text: "All you can write in, or only the ones you select. When you lose access to one, so does the tool. Engagements with AI turned off are left out." },
-  { title: "Read, or read and submit", text: "What it submits waits in triage, under a name of its own. It never becomes you." },
+  { title: "What it can do", text: "Read only, or submit too. What it submits waits in triage, under a name of its own. Editing the report is a separate permission, and you see what it wrote before you deliver." },
   { title: "For how long", text: "30 days, 90 days, a year, or until you disconnect it. That takes one click and works at once." },
 ];
 

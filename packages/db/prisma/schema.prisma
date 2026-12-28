@@ -261,7 +261,7 @@ model ApiToken {
   tokenHash     String    @unique
   userId        String
   user          User      @relation("TokenUser", fields: [userId], references: [id], onDelete: Cascade)
-  /// What it may do besides reading (TOKEN_RIGHTS in core): findings | log | imports | engagements
+  /// What it may do besides reading (TOKEN_RIGHTS in core): findings | report | log | imports | engagements
   rights        String[]
   /// It opens all that its owner can write in, now and later: whoever's key it is, or who owns the agent.
   followsOwner  Boolean   @default(false)
@@ -303,6 +303,8 @@ model AgentConnection {
   scope         String
   /// "Write in my name": what it sends is theirs, not an agent's. Only for v1, with write.
   direct        Boolean                @default(false)
+  /// "Edit the report": it may change what others wrote, too. Only with write.
+  report        Boolean                @default(false)
   /// It reaches all they can write in, also what comes later.
   everywhere    Boolean                @default(false)
   /// Otherwise the engagements they chose for it. No relation: one that is gone matches nothing.
@@ -911,8 +913,29 @@ model ReportSection {
   order        Int        @default(0)
   updatedAt    DateTime   @updatedAt
   createdAt    DateTime   @default(now())
+  versions     ReportSectionVersion[]
 
   @@index([engagementId, order])
+}
+
+/// What a section said around a change by an agent, app or key, and before something was restored.
+model ReportSectionVersion {
+  id          String        @id @default(cuid())
+  sectionId   String
+  section     ReportSection @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  number      Int
+  /// before (what people had written) | agent | restore
+  kind        String
+  title       String
+  content     Json
+  createdById String?
+  /// The app or API key it was done with, when that writes in somebody's name.
+  via         String        @default("")
+  /// agent: when a person said that they read it, or delivered the report with it.
+  readAt      DateTime?
+  createdAt   DateTime      @default(now())
+
+  @@unique([sectionId, number])
 }
 
 /// How findings together lead somewhere worse than each of them alone.
@@ -1191,10 +1214,12 @@ model FindingVersion {
   findingId   String
   finding     Finding  @relation(fields: [findingId], references: [id], onDelete: Cascade)
   number      Int
-  /// auto | manual | review | release | restore
+  /// first (as it came in, kept before the first change) | auto | manual | agent (an agent, app or key changed it) | review | release | restore
   kind        String
   snapshot    Json
   createdById String?
+  /// The app or API key it was done with, when that writes in somebody's name.
+  via         String   @default("")
   createdAt   DateTime @default(now())
 
   @@unique([findingId, number])
@@ -1243,6 +1268,11 @@ model InboxItem {
   /// The finding it became or was added to.
   findingId      String?
   finding        Finding?  @relation(fields: [findingId], references: [id], onDelete: SetNull)
+  /// Goes up each time whoever reported it changes it, with when that was last.
+  revision       Int       @default(0)
+  changedAt      DateTime?
+  /// As it was first sent, once it was changed.
+  original       Json?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 

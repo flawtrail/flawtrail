@@ -17,6 +17,10 @@ export interface InboxDetail extends FindingContentsData {
   decidedBy: { id: string; name: string } | null;
   system: { id: string; key: string; name: string } | null;
   finding: { id: string; ref: string | null; title: string; engagementId: string } | null;
+  revision: number;
+  changedAt: string | null;
+  /** As it was first sent, when it was changed since. */
+  original: Record<string, unknown> | null;
   suggestion: { system: { id: string; key: string; name: string } | null; engagement: { id: string; code: string; title: string } | null; because: string } | null;
   access: { canSort: boolean; canWithdraw: boolean; canRestore: boolean };
 }
@@ -24,7 +28,7 @@ export interface InboxDetail extends FindingContentsData {
 defineProps<{ detail: InboxDetail; busy?: boolean; keys?: boolean; /** Some are ticked: the filled button is the one for those. */ ticked?: boolean }>();
 /** A plugin's report says where the original is. */
 const withLinks = (text: string) => text.split(/(https?:\/\/[^\s<>"]+)/).map((part, i) => ({ text: part, link: i % 2 === 1 }));
-const emit = defineEmits<{ accept: []; dismiss: []; restore: [] }>();
+const emit = defineEmits<{ accept: []; dismiss: []; restore: []; changes: [] }>();
 </script>
 
 <template>
@@ -50,6 +54,8 @@ const emit = defineEmits<{ accept: []; dismiss: []; restore: [] }>();
           </span>
         </div>
       </header>
+
+      <ChangedNote v-if="detail.original && detail.changedAt" :change="{ by: detail.reporter?.name ?? '', via: '', at: detail.changedAt }" @view="emit('changes')" />
 
       <div v-if="detail.state !== 'waiting'" class="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-line bg-sunken px-3 py-2.5 text-sm" role="status">
         <Icon :name="detail.state === 'accepted' ? 'circle-check' : 'circle-slash'" :size="16" :class="detail.state === 'accepted' ? 'text-success' : 'text-muted'" class="shrink-0" />

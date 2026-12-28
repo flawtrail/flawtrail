@@ -4,7 +4,7 @@ Five skills, and the connection to your own Flawtrail.
 
 | | |
 |---|---|
-| `/flawtrail:pentest` | Reads the scope, looks at what is known, tests inside it and submits findings with evidence. A person accepts them in triage |
+| `/flawtrail:pentest` | Reads the scope, looks at what is known, tests inside it and submits findings with evidence. A person accepts them in triage. Writes the executive summary when you ask for it |
 | `/flawtrail:bug-bounty` | Hunts for bug bounty programmes, gets reports ready for HackerOne and Bugcrowd, and follows them. For the plugin [Bug bounty](../../plugins/bounty/README.md) |
 | `/flawtrail:write-plugin` | Writes a plugin for Flawtrail, with tests |
 | `/flawtrail:make-theme` | Makes or changes a report theme: the cover, colours, fonts and layout of reports |

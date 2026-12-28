@@ -200,5 +200,27 @@
       "title": "Noe gikk galt",
       "text": "Det oppstod en feil på serveren. Prøv igjen. Kontakt administratoren hvis det fortsetter."
     }
+  },
+  "versions": {
+    "title": "Versjonshistorikk",
+    "number": "Versjon {{number}}",
+    "compared": "Versjon {{number}} sammenlignet med teksten nå",
+    "changes": "Endringer",
+    "everything": "Hele teksten",
+    "restore": "Gjenopprett denne versjonen",
+    "restored": "Versjon {{number}} er gjenopprettet. Den forrige teksten er lagret som en versjon.",
+    "choose": "Velg en versjon å sammenligne.",
+    "by": "{{what}} av {{who}}",
+    "byApp": "{{what}} av {{app}} for {{who}}",
+    "kind": {
+      "first": "Opprinnelig",
+      "before": "Før en endring",
+      "agent": "Endret",
+      "auto": "Lagret under redigering",
+      "manual": "Lagret før en gjenoppretting",
+      "review": "Godkjent i QA",
+      "release": "Frigitt til eieren",
+      "restore": "Gjenopprettet"
+    }
   }
 }

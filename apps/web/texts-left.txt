@@ -76,7 +76,6 @@ apps/web/app/components/finding/FindingProofBox.vue
 apps/web/app/components/finding/FindingRemediationPanel.vue
 apps/web/app/components/finding/FindingRetestList.vue
 apps/web/app/components/finding/FindingSearchPicker.vue
-apps/web/app/components/finding/FindingVersionSheet.vue
 apps/web/app/components/inbox/InboxAcceptDialog.vue
 apps/web/app/components/inbox/InboxPreview.vue
 apps/web/app/components/insights/BarList.vue
@@ -264,7 +263,6 @@ apps/web/server/api/customers/index.get.ts
 apps/web/server/api/customers/move.post.ts
 apps/web/server/api/engagements/[id]/attack-paths/index.post.ts
 apps/web/server/api/engagements/[id]/attack-paths/order.post.ts
-apps/web/server/api/engagements/[id]/attack-paths/report.post.ts
 apps/web/server/api/engagements/[id]/checklists/index.post.ts
 apps/web/server/api/engagements/[id]/deliver.post.ts
 apps/web/server/api/engagements/[id]/exports.post.ts
@@ -288,7 +286,6 @@ apps/web/server/api/engagements/[id]/pdf-password/show.post.ts
 apps/web/server/api/engagements/[id]/plugin-checks.get.ts
 apps/web/server/api/engagements/[id]/report/file.post.ts
 apps/web/server/api/engagements/[id]/scope.put.ts
-apps/web/server/api/engagements/[id]/sections/index.post.ts
 apps/web/server/api/engagements/[id]/sections/order.post.ts
 apps/web/server/api/engagements/[id]/status.post.ts
 apps/web/server/api/engagements/[id]/team.put.ts
@@ -351,8 +348,6 @@ apps/web/server/api/retests/[id]/index.delete.ts
 apps/web/server/api/retests/[id]/result.post.ts
 apps/web/server/api/roles/[id]/index.delete.ts
 apps/web/server/api/roles/[id]/index.patch.ts
-apps/web/server/api/sections/[id].delete.ts
-apps/web/server/api/sections/[id].patch.ts
 apps/web/server/api/settings/ai-test.post.ts
 apps/web/server/api/settings/ai.patch.ts
 apps/web/server/api/settings/backups/index.post.ts

@@ -679,7 +679,8 @@ await flawtrail.inbox.add([
 - `triage.accept(ids)` takes findings out of triage, up to 100 at a time. They
   become drafts and get their numbers, in the order you give. People read
   triage to keep out what isn't real, so do this only for what was checked
-  somewhere else, and only where a person turned it on. It throws `forbidden`
+  somewhere else, and only where a person turned it on. One that an agent changed
+  since it came in stays in triage until a person has read it. It throws `forbidden`
   when an agent started the run.
 - When somebody merges two findings, the one that stays gets the reports of
   both, and what you stored with them. If you store something for each report,

@@ -8,8 +8,10 @@ export interface Agent {
   tokenId: string;
   api: APIRequestContext;
 }
-/** What a new key is asked for with: all that an agent does in these engagements, or only reading. "all": in every one its owner can write in. */
-export const tokenFor = (name: string, where: "all" | string[], access: "read" | "write" = "write") => ({ name, rights: access === "write" ? ["findings", "log", "imports"] : [], all: where === "all", engagementIds: where === "all" ? [] : where, expiresInDays: 1 });
+const RIGHTS = { read: [], write: ["findings", "log", "imports"], report: ["findings", "report"] };
+type Access = keyof typeof RIGHTS;
+/** What a new key is asked for with: only reading, what an agent usually does, or also writing the report. "all": in every engagement its owner can write in. */
+export const tokenFor = (name: string, where: "all" | string[], access: Access = "write") => ({ name, rights: RIGHTS[access], all: where === "all", engagementIds: where === "all" ? [] : where, expiresInDays: 1 });
 
 export interface Recon {
   id: string;
@@ -22,7 +24,7 @@ export async function reconAgent(admin: APIRequestContext): Promise<Recon> {
 }
 
 /** `more`: engagements it is put on for this, besides those it is on. */
-export async function agentWith(playwright: PlaywrightWorkerArgs["playwright"], baseURL: string, admin: APIRequestContext, access: "read" | "write", more: string[] = []): Promise<Agent> {
+export async function agentWith(playwright: PlaywrightWorkerArgs["playwright"], baseURL: string, admin: APIRequestContext, access: Access, more: string[] = []): Promise<Agent> {
   const { id, on } = await reconAgent(admin);
   const issued = await admin.post(`/api/agents/${id}/tokens`, { data: tokenFor(`e2e ${access}`, [...on, ...more], access) });
   expect(issued.status(), await issued.text()).toBe(201);
