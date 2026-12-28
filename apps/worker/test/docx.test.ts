@@ -97,7 +97,11 @@ describe("its pictures", () => {
   });
   it("keep what they are when Chrome can't make them smaller, but one that says where it was taken never goes in", async () => {
     const pictures = await loadPictures(["/api/assets/heavy", "/api/assets/camera"], origin, async () => new Map());
-    expect([...pictures]).toMatchObject([["/api/assets/heavy", { type: "png", width: 100, height: 100, data: FILES.heavy }]]);
+    expect([...pictures.keys()]).toEqual(["/api/assets/heavy"]);
+    const { data, ...heavy } = pictures.get("/api/assets/heavy")!;
+    expect(heavy).toEqual({ type: "png", width: 100, height: 100 });
+    // Not toEqual: for 4 MB it takes so many seconds that the server here hangs up, and the next test loses its connection.
+    expect(Buffer.compare(data, FILES.heavy as Buffer)).toBe(0);
   });
   it("share the room there is, so that a report with many of them can still be kept", async () => {
     const asked: { list: number; pixels: number; small: boolean }[] = [];
