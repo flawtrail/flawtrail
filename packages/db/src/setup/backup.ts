@@ -1,5 +1,6 @@
 // `pnpm backup`, `backup:list`, `backup:check` and `backup:restore`: for whoever
 // runs the server. The nightly ones are made by the worker, in the same way.
+import { fileSize } from "@flawtrail/core";
 import { getPrisma } from "../client";
 import { commandLine } from "../command";
 import { backupSettings, listBackups, madeAt, pathOf, type BackupSettings, type Found, type Shelf } from "../backup/place";
@@ -13,7 +14,6 @@ import { migrate } from "./migrate";
 
 const SHOW = 20;
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-const size = (bytes: number) => (bytes < 1e6 ? `${Math.max(1, Math.round(bytes / 1e3))} KB` : bytes < 1e9 ? `${(bytes / 1e6).toFixed(1)} MB` : `${(bytes / 1e9).toFixed(1)} GB`);
 const when = (d: Date) => `${d.toLocaleString("en-GB", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "UTC" })} UTC`;
 const listed = (lines: string[]) => [...lines.slice(0, SHOW), ...(lines.length > SHOW ? [`and ${lines.length - SHOW} more`] : [])].map((l) => `  ${l}`).join("\n");
 const KIND: Record<Shelf, string> = { daily: "kept for days", weekly: "kept for weeks", "before-restore": "made before a restore" };
@@ -54,7 +54,7 @@ async function make() {
   const s = settings();
   const made = await makeBackup(s);
   await getPrisma().backup.create({ data: { status: "done", path: made.path, bytes: made.bytes, files: made.files, newFiles: made.newFiles, missing: made.missing, error: made.error, finishedAt: new Date() } });
-  console.log(`Made ${made.path} in ${s.place.label}: ${size(made.bytes)}, and ${count(made.newFiles, "new uploaded file")}.`);
+  console.log(`Made ${made.path} in ${s.place.label}: ${fileSize(made.bytes)}, and ${count(made.newFiles, "new uploaded file")}.`);
   if (made.missing) console.log(`${count(made.missing, "upload")} couldn't be read, so ${made.missing === 1 ? "it isn't" : "they aren't"} in it.`);
   if (made.error) console.log(made.error);
 }

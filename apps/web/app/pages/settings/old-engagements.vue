@@ -6,7 +6,6 @@ import { Button, EmptyState, Icon, Notice, StatusMark, Switch, toast } from "@fl
 // administrator turns it on, and nothing goes that wasn't announced for 30 days.
 
 useHead({ title: "Data retention" });
-definePageMeta({ middleware: [() => (useMe().can("settings.manage") ? undefined : navigateTo("/settings"))] });
 
 interface Row {
   what: CleanUp[];

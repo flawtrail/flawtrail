@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { AI_ACTIONS, diffWords, markdownToDoc, summarySection, type AiAction, type DocNode } from "@flawtrail/core";
 import { applyAiText, insertAiTextAfter, replaceWrittenText, selectionMarkdown, surroundingText, writtenText } from "@flawtrail/editor";
-import { Button, EmptyState, Icon, Select, Spinner, TextArea, toast } from "@flawtrail/ui";
+import { Button, Checkbox, EmptyState, Icon, Select, Spinner, TextArea, toast } from "@flawtrail/ui";
 import type { Editor } from "@tiptap/core";
 
 // The writing assistant for the report. It proposes; the writer decides. A
@@ -254,9 +254,7 @@ onBeforeUnmount(() => abort?.abort());
           <Button size="sm" variant="ghost" @click="reset">Discard</Button>
         </template>
         <Button v-else size="sm" variant="secondary" @click="reset">Back</Button>
-        <label v-if="phase === 'done' && range?.text" class="ml-auto flex items-center gap-1.5 text-xs text-muted">
-          <input v-model="showDiff" type="checkbox" class="accent-[var(--sk-accent)]" /> Show changes
-        </label>
+        <Checkbox v-if="phase === 'done' && range?.text" v-model="showDiff" label="Show changes" class="ml-auto" />
       </div>
       <form v-if="isSummary && phase === 'done'" class="flex flex-col gap-2 border-t border-line pt-3" @submit.prevent="again">
         <TextArea v-model="instruction" label="What should be different?" :rows="2" placeholder="Shorter, or more about the customer portal" @keydown.enter.exact.prevent="again" />

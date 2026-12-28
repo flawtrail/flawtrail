@@ -671,7 +671,6 @@ export const ICONS: Record<string, Component> = {
   "blocks": Blocks,
 };
 
-export type IconName = keyof typeof ICONS;
 export const ICON_NAMES = Object.keys(ICONS).sort();
 
 const warned = new Set<string>();

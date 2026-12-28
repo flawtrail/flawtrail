@@ -1,6 +1,6 @@
 import { severityFromScore, type Severity } from "../severity";
 import { textToDoc } from "./html";
-import { Group, cweOf, finish } from "./util";
+import { Group, cweOf, finish, isObj, str, type Json } from "./util";
 import { ImportError, type ImportOptions, type ImportResult } from "./types";
 
 // SARIF 2.1.0 from code scanners (CodeQL, Semgrep, …). One proposed finding
@@ -12,9 +12,6 @@ import { ImportError, type ImportOptions, type ImportResult } from "./types";
 
 const LEVEL: Record<string, Severity> = { error: "high", warning: "medium", note: "low", none: "info" };
 
-type Json = Record<string, unknown>;
-const isObj = (v: unknown): v is Json => !!v && typeof v === "object" && !Array.isArray(v);
-const str = (v: unknown) => (typeof v === "string" ? v : typeof v === "number" ? String(v) : "");
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 const textField = (v: unknown) => (isObj(v) ? str(v.text) || str(v.markdown) : "");
 

@@ -13,7 +13,6 @@ export const THEME_CODE_FORMAT = "flawtrail-theme-code@1" as const;
 
 /** Templates the engine looks for by name; every other template is a partial. */
 export const THEME_ENTRY_TEMPLATES = ["document", "header", "footer", "background", "finding"] as const;
-export type ThemeEntryTemplate = (typeof THEME_ENTRY_TEMPLATES)[number];
 
 export const THEME_TEMPLATE_NAME_RE = /^[a-z][a-z0-9-]{0,40}$/;
 export const MAX_THEME_TEMPLATE_CHARS = 128 * 1024;

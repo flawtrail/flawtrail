@@ -141,4 +141,3 @@ export function tidyAiOutput(s: string, { titled = false } = {}): string {
 }
 
 export const AI_PROVIDERS = ["anthropic", "openai", "azure"] as const;
-export type AiProviderKind = (typeof AI_PROVIDERS)[number];

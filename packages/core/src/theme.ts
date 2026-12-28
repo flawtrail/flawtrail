@@ -54,7 +54,6 @@ export const PAGE_SIZES = {
   A5: { width: 148, height: 210 },
   Letter: { width: 215.9, height: 279.4 },
 } as const;
-export type PageSize = keyof typeof PAGE_SIZES;
 
 export const documentLabelSchema = z.object({
   key: z.string().regex(/^[a-z0-9-]{1,40}$/),
@@ -62,7 +61,6 @@ export const documentLabelSchema = z.object({
   color: hex.default("#ffffff"),
   background: hex.default("#1f2937"),
 });
-export type DocumentLabel = z.infer<typeof documentLabelSchema>;
 
 export const customFontSchema = z.object({
   family: z.string().min(1).max(80),

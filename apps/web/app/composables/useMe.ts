@@ -44,7 +44,12 @@ export function useMe() {
     const { language } = (await refresh()) ?? {};
     await navigateTo(path, { external: !!language && language !== appLanguage() });
   }
+  async function signOut() {
+    await $fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+    me.value = null;
+    await navigateTo("/login");
+  }
   /** They work at a customer: what they see is what was delivered to it. */
   const atCustomer = computed(() => !!user.value?.outside);
-  return { me, user, can, isTester, isOwner, atCustomer, refresh, goOn };
+  return { me, user, can, isTester, isOwner, atCustomer, refresh, goOn, signOut };
 }

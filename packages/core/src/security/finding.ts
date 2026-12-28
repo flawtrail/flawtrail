@@ -100,7 +100,6 @@ export type NarrativeField = (typeof NARRATIVE_FIELDS)[number]["key"];
 export const NARRATIVE_KEYS = NARRATIVE_FIELDS.map((f) => f.key) as NarrativeField[];
 
 export const FINDING_SOURCES = ["manual", "ai", "template", "agent", "import"] as const;
-export type FindingSource = (typeof FINDING_SOURCES)[number];
 
 export const EVIDENCE_KINDS = ["image", "http", "text", "note", "file"] as const;
 export type EvidenceKind = (typeof EVIDENCE_KINDS)[number];

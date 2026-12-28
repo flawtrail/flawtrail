@@ -1,6 +1,6 @@
 import type { Severity } from "../severity";
 import { richText } from "./html";
-import { Group, joinDocs, cweOf, finish, hostOf, hrefs } from "./util";
+import { Group, joinDocs, cweOf, finish, hostOf, hrefs, isObj, str, list, type Json } from "./util";
 import { ImportError, type ImportConfidence, type ImportOptions, type ImportResult } from "./types";
 import { arr, attr, obj, parseXml, textOf } from "./xml";
 
@@ -41,10 +41,6 @@ interface ZapSite {
   alerts: ZapAlert[];
 }
 
-type Json = Record<string, unknown>;
-const isObj = (v: unknown): v is Json => !!v && typeof v === "object" && !Array.isArray(v);
-const str = (v: unknown) => (typeof v === "string" ? v : typeof v === "number" ? String(v) : "");
-const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : v === undefined || v === null || v === "" ? [] : [v]);
 
 function fromJson(doc: unknown): ZapSite[] {
   if (!isObj(doc) || !("site" in doc)) throw new ImportError("This doesn't look like a ZAP report. Generate the \"Traditional JSON Report\" (or XML) in ZAP and upload that file.");

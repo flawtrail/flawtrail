@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { BackupPlan, BackupStatus } from "@flawtrail/core";
+import { fileSize, type BackupPlan, type BackupStatus } from "@flawtrail/core";
 import { Button, CodeSample, Icon, Notice, StatusMark, toast, type Tone } from "@flawtrail/ui";
 import { useIntervalFn } from "@vueuse/core";
 
@@ -51,12 +51,11 @@ const RESULT: Record<BackupStatus, { label: string; tone: Tone }> = {
   done: { label: "Done", tone: "success" },
   failed: { label: "Failed", tone: "danger" },
 };
-const size = (bytes: number) => (bytes < 1e6 ? `${Math.max(1, Math.round(bytes / 1e3))} KB` : bytes < 1e9 ? `${(bytes / 1e6).toFixed(1)} MB` : `${(bytes / 1e9).toFixed(1)} GB`);
 function about(b: Backups["latest"][number]): string {
   if (b.status === "failed") return b.error ?? "";
   if (b.status !== "done") return b.error ? `Trying again. ${b.error}` : "";
   const files = b.newFiles ? `, and ${plural(b.newFiles, "new uploaded file")}` : "";
-  return `${b.path} · ${size(b.bytes)}${files}.${b.missing ? ` ${plural(b.missing, "upload")} couldn't be read and ${b.missing === 1 ? "is" : "are"} missing from this backup.` : ""}${b.error ? ` ${b.error}` : ""}`;
+  return `${b.path} · ${fileSize(b.bytes)}${files}.${b.missing ? ` ${plural(b.missing, "upload")} couldn't be read and ${b.missing === 1 ? "is" : "are"} missing from this backup.` : ""}${b.error ? ` ${b.error}` : ""}`;
 }
 
 const FOLDER = "BACKUP_DIR=/mnt/backups/pentest";

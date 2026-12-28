@@ -8,7 +8,7 @@ definePageMeta({ layout: "bare" });
 useHead({ title: $t("signin.newPassword.title") });
 
 const route = useRoute();
-const { me, goOn } = useMe();
+const { me, goOn, signOut } = useMe();
 const first = computed(() => !!me.value?.newPassword?.first);
 const form = reactive({ name: "", email: "", next: "", repeat: "" });
 const busy = ref(false);
@@ -33,11 +33,6 @@ async function save() {
   } finally {
     busy.value = false;
   }
-}
-async function signOut() {
-  await $fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
-  me.value = null;
-  await navigateTo("/login");
 }
 </script>
 

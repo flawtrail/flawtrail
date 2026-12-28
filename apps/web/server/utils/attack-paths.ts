@@ -38,7 +38,6 @@ const show = (p: Prisma.AttackPathGetPayload<{ include: typeof include }>) => ({
   updatedAt: p.updatedAt.toISOString(),
   steps: p.steps.map((s) => ({ id: s.id, title: s.title, text: s.text, finding: s.finding && { id: s.finding.id, ref: s.finding.number ? findingRef(s.finding.number) : null, title: s.finding.title, severity: s.finding.severity, state: s.finding.state } })),
 });
-export type AttackPathItem = ReturnType<typeof show>;
 
 export async function attackPathsOf(engagementId: string) {
   const [paths, sections] = await Promise.all([

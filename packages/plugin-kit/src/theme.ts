@@ -41,7 +41,6 @@ const themeSchema = z.strictObject({
   demo: z.array(z.string().regex(/^[A-Za-z][\w.]{0,120}$/)).max(80).default([]),
 });
 export type SharedTheme = z.infer<typeof themeSchema>;
-export type SharedThemeAsset = SharedTheme["assets"][number];
 
 /** What kind of picture or font this is, by its first bytes; null when it is neither. */
 export function assetType(b: Uint8Array): string | null {

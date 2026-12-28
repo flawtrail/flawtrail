@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { lockedWords, type LockedContents } from "@flawtrail/core";
+import { fileSize, lockedWords, type LockedContents } from "@flawtrail/core";
 import { Button, Icon, Notice, Spinner } from "@flawtrail/ui";
 
 // What there is of an engagement while it is locked away. In place of all its tabs, so an
@@ -12,7 +12,6 @@ const full = computed(() => e.value.access.view === "full");
 const opening = computed(() => lock.value.state === "unlocking");
 const inside = computed(() => (lock.value.contents ? lockedWords(lock.value.contents as LockedContents) : []));
 const long = (iso: string) => formatDate(iso, { day: "numeric", month: "long", year: "numeric" });
-const size = (bytes: number) => (bytes < 1e6 ? `${Math.max(1, Math.round(bytes / 1e3))} kB` : bytes < 1e9 ? `${(bytes / 1e6).toFixed(1)} MB` : `${(bytes / 1e9).toFixed(1)} GB`);
 </script>
 
 <template>
@@ -36,7 +35,7 @@ const size = (bytes: number) => (bytes < 1e6 ? `${Math.max(1, Math.round(bytes /
         </div>
       </div>
       <dl v-if="inside.length" class="mt-6 border-t border-line pt-4 text-sm">
-        <dt class="text-xs text-muted">In the encrypted file<template v-if="lock.bytes">, {{ size(lock.bytes) }}</template></dt>
+        <dt class="text-xs text-muted">In the encrypted file<template v-if="lock.bytes">, {{ fileSize(lock.bytes) }}</template></dt>
         <dd class="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-ink-2"><span v-for="w in inside" :key="w">{{ w }}</span></dd>
       </dl>
     </section>

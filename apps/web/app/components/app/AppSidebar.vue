@@ -9,7 +9,7 @@ import type { MenuEntry } from "@flawtrail/ui";
 defineProps<{ mobile?: boolean }>();
 const emit = defineEmits<{ navigate: []; collapse: [] }>();
 
-const { me, user, can, isOwner, atCustomer } = useMe();
+const { me, user, can, isOwner, atCustomer, signOut } = useMe();
 const { brand, look } = useBrand();
 const config = useRuntimeConfig();
 const libraryOpen = ref(true);
@@ -104,12 +104,6 @@ const accountMenu = computed<MenuEntry[]>(() => [
 ]);
 
 const avatar = computed(() => (look.value.menu === "colour" ? "var(--sk-raised)" : brand.value.accent ? accentShades(brand.value.accent).light["--sk-accent"] : "#6952cb"));
-
-async function signOut() {
-  await $fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
-  me.value = null;
-  await navigateTo("/login");
-}
 
 // The layout fetches them with the first page.
 const cameWithPage = useNuxtApp().isHydrating;

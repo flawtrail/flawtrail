@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { diffWords } from "@flawtrail/core";
-import { Button, Icon, Spinner } from "@flawtrail/ui";
+import { Button, Checkbox, Icon, Spinner } from "@flawtrail/ui";
 
 // A proposal from the writing assistant: streamed in, then shown as a word
 // diff against the passage it would replace. Accepting is one undoable step.
@@ -48,10 +48,7 @@ const parts = computed(() => (props.original && props.output && props.phase === 
         <Button size="xs" variant="ghost" @click="emit('discard')">Discard</Button>
       </template>
       <Button v-else size="xs" variant="secondary" @click="emit('discard')">Close</Button>
-      <label v-if="phase === 'done' && parts.length" class="ml-auto flex items-center gap-1.5 text-xs text-muted">
-        <input v-model="showDiff" type="checkbox" class="accent-[var(--sk-accent)]" />
-        Show changes
-      </label>
+      <Checkbox v-if="phase === 'done' && parts.length" v-model="showDiff" label="Show changes" class="ml-auto" />
     </div>
     <p v-if="notice && phase !== 'running'" class="text-xs text-faint">{{ notice }}</p>
   </div>

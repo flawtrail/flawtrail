@@ -11,7 +11,6 @@ export const AWAY_KINDS = {
 } as const;
 export type AwayKind = keyof typeof AWAY_KINDS;
 export const AWAY_KIND_KEYS = Object.keys(AWAY_KINDS) as [AwayKind, ...AwayKind[]];
-export const isAwayKind = (kind: string): kind is AwayKind => Object.hasOwn(AWAY_KINDS, kind);
 
 /** How long it stays after it has ended. */
 export const AWAY_KEPT_DAYS = 30;

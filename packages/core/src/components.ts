@@ -36,7 +36,6 @@ export const componentArgSchema = z.object({
 });
 export type ComponentArg = z.infer<typeof componentArgSchema>;
 
-export type PropValue = string | number | boolean | null | Record<string, unknown>[];
 export type Props = Record<string, unknown>;
 
 export const COMPONENT_CATEGORIES = ["Report", "Data", "Status", "Structure", "People", "Text", "Custom"] as const;

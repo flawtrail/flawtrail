@@ -28,7 +28,9 @@ const ANSWER_MAX = 200_000;
 /** The same as long as nobody changes the text. What a person does elsewhere in the report is of no concern. */
 const revisionOfSection = (doc: DocNode): string => createHash("sha256").update(isBlank(doc) ? "" : steadyJson(doc)).digest("base64url").slice(0, 16);
 
-const guides = new Set(defaultReportSections().map((s) => docPlainText(s.content).trim()).filter(Boolean));
+/** What a new report says about what somebody has to write, with or without the TODO around it: older reports have none. */
+const guide = (doc: DocNode) => docPlainText(doc).trim().replace(/^\[TODO: ([^]*)\]$/, "$1");
+const guides = new Set(defaultReportSections().filter((s) => docPlainText(s.content).includes("[TODO: ")).map((s) => guide(s.content)));
 
 /** Why nobody but people changes this report now, or null. */
 function shut(e: Pick<Engagement, "status">): string | null {
@@ -58,7 +60,7 @@ const show = (s: { id: string; title: string }, doc: DocNode) => {
     keeps: kept.map((k) => k.label),
     revision: revisionOfSection(doc),
     /** The text only says what belongs here: nobody has written it yet. */
-    ...(guides.has(docPlainText(doc).trim()) && { guideOnly: true }),
+    ...(guides.has(guide(doc)) && { guideOnly: true }),
   };
 };
 

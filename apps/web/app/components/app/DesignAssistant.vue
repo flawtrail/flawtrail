@@ -156,7 +156,7 @@ onBeforeUnmount(() => {
                 <p class="truncate text-sm text-ink" :title="f.name">{{ f.name }}</p>
                 <label v-if="f.pages && f.pages > 1" class="mt-0.5 flex items-center gap-1.5 text-xs text-muted">
                   Pages
-                  <input v-model="f.range" :disabled="phase === 'busy'" :aria-label="`Pages of ${f.name}`" class="h-6 w-16 min-w-0 rounded border border-line-strong bg-panel px-1.5 text-xs text-ink outline-none focus:border-accent" />
+                  <TextField v-model="f.range" :disabled="phase === 'busy'" :aria-label="`Pages of ${f.name}`" class="w-20" />
                   of {{ f.pages }}
                 </label>
               </div>

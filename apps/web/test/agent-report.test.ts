@@ -86,7 +86,9 @@ describe.skipIf(!hasDb)("an agent that writes the report", () => {
     const got = await agentReadReport(recon, shop);
     expect(got).toMatchObject({ engagementId: shop, language: "nb", canWrite: true });
     expect(got.sections.map((s) => s.title)).toEqual(await titles());
-    expect(got.sections[0]).toMatchObject({ title: "Executive summary", guideOnly: true, keeps: ["Component, severity-summary"], text: expect.stringMatching(/first\.\n\n\{\{keep 1: Component, severity-summary\}\}$/) });
+    expect(got.sections[0]).toMatchObject({ title: "Executive summary", guideOnly: true, keeps: ["Component, severity-summary"], text: expect.stringMatching(/first\.\]\n\n\{\{keep 1: Component, severity-summary\}\}$/) });
+    // The text about the ratings is one to keep.
+    expect(got.sections.filter((s) => "guideOnly" in s).map((s) => s.title)).toEqual(["Executive summary", "Scope and approach"]);
     expect(got.sections[0]).not.toHaveProperty("changedBy");
     expect((await agentReadReport(recon, shop, got.sections[1]!.sectionId)).sections).toEqual([got.sections[1]]);
     await expect(agentReadReport(recon, shop, (await sections(await session("fuzz"), bank))[0]!.sectionId)).rejects.toMatchObject(refused(404));

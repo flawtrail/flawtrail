@@ -213,3 +213,10 @@ export function finish<T extends string>(tool: T, groups: Iterable<Group>, opts:
   }
   return { tool, issues: sorted.slice(0, max), skipped, warnings };
 }
+
+// Reading JSON that somebody else's tool wrote.
+export type Json = Record<string, unknown>;
+export const isObj = (v: unknown): v is Json => !!v && typeof v === "object" && !Array.isArray(v);
+export const str = (v: unknown) => (typeof v === "string" ? v : typeof v === "number" ? String(v) : "");
+/** One thing is a list of one: some tools leave out the brackets. */
+export const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : v === undefined || v === null || v === "" ? [] : [v]);

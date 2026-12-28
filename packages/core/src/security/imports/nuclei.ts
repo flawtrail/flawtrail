@@ -1,6 +1,6 @@
 import type { Severity } from "../severity";
 import { textToDoc } from "./html";
-import { Group, cveLink, cweOf, finish, hostOf, normaliseCvss } from "./util";
+import { Group, cveLink, cweOf, finish, hostOf, normaliseCvss, isObj, str, list, type Json } from "./util";
 import { ImportError, type ImportOptions, type ImportResult } from "./types";
 
 // Nuclei results: JSON Lines (-jsonl, one result per line) or a JSON array
@@ -9,10 +9,6 @@ import { ImportError, type ImportOptions, type ImportResult } from "./types";
 
 const SEVERITY: Record<string, Severity> = { critical: "critical", high: "high", medium: "medium", low: "low", info: "info", unknown: "info" };
 
-type Json = Record<string, unknown>;
-const isObj = (v: unknown): v is Json => !!v && typeof v === "object" && !Array.isArray(v);
-const str = (v: unknown) => (typeof v === "string" ? v : typeof v === "number" ? String(v) : "");
-const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : v === undefined || v === null || v === "" ? [] : [v]);
 
 /** Rows of a Nuclei export; malformed lines are counted, not fatal. */
 export function readNucleiRows(text: string): { rows: unknown[]; bad: number } {

@@ -69,7 +69,6 @@ export const SCOPE_KIND_META: Record<ScopeKind, { label: string; icon: string; p
 
 /** Journal entries: what was tested when, written by people and agents. */
 export const NOTE_KINDS = ["note", "agent_log", "import"] as const;
-export type NoteKind = (typeof NOTE_KINDS)[number];
 
 /** Next engagement code for a prefix and year: PT-26-014. */
 export function engagementCode(prefix: string, year: number, sequence: number): string {

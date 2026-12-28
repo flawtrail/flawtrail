@@ -14,7 +14,6 @@ import {
   TextRun,
   VerticalAlignTable,
   WidthType,
-  type IBorderOptions,
   type IParagraphOptions,
   type IRunOptions,
   type ITableBordersOptions,
@@ -260,7 +259,6 @@ export function table(spec: TableSpec, place: Pick<Place, "width" | "indent">): 
   });
 }
 
-export const NO_LINE: IBorderOptions = { style: "nil" };
 
 // --- pictures ----------------------------------------------------------------------
 

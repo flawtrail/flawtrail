@@ -8,7 +8,7 @@ definePageMeta({ layout: "bare" });
 useHead({ title: $t("signin.setup.title") });
 
 const route = useRoute();
-const { me, refresh, goOn: enter } = useMe();
+const { refresh, goOn: enter, signOut } = useMe();
 const { data: options } = await useFetch("/api/auth/providers");
 const setup = ref<{ secret: string; address: string } | null>(null);
 const recoveryCodes = ref<string[]>([]);
@@ -51,11 +51,6 @@ async function turnOn() {
 async function goOn() {
   busy.value = true;
   await enter(safePath(route.query.next));
-}
-async function signOut() {
-  await $fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
-  me.value = null;
-  await navigateTo("/login");
 }
 </script>
 

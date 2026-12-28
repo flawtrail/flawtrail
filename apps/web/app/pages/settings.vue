@@ -39,8 +39,11 @@ const visible = computed(() => sections.filter((s) => (!s.need || can(s.need)) &
 const groups = computed(() => [...new Set(visible.value.map((s) => s.group))].map((g) => ({ label: $t(`settings.menu.${g}`), items: visible.value.filter((s) => s.group === g) })));
 const isActive = (to: string) => (to === "/settings" ? route.path === "/settings" : route.path.startsWith(to));
 
-/** /settings for someone who can't manage the organisation, or a page that isn't for them: that page isn't even loaded. */
-const elsewhere = computed(() => sections.some((s) => s.when && !s.when() && s.to === route.path) || (route.path === "/settings" && !can("settings.manage")));
+/** A page that isn't for them, such as /settings for someone who can't manage the organisation. It isn't even loaded. */
+const elsewhere = computed(() => {
+  const at = sections.find((s) => route.path === s.to || (s.to !== "/settings" && route.path.startsWith(`${s.to}/`)));
+  return !!at && !visible.value.some((s) => s.to === at.to);
+});
 // They go to the first page they can open.
 watchEffect(() => {
   if (elsewhere.value) navigateTo(visible.value.find((s) => s.to.startsWith("/settings"))?.to ?? "/settings/display", { replace: true });
@@ -49,7 +52,7 @@ const fullBleed = computed(() => !!route.meta.fullBleed);
 </script>
 
 <template>
-  <NuxtPage v-if="fullBleed" />
+  <NuxtPage v-if="fullBleed && !elsewhere" />
   <div v-else class="flex h-full min-h-0">
     <nav :lang="route.meta.inEnglish ? appLanguage() : undefined" class="sk-scroll hidden w-[13rem] shrink-0 overflow-y-auto border-r border-line bg-panel px-2 py-6 md:block xl:w-[15rem] xl:px-3" :aria-label="$t('app.menu.settings')">
       <p class="mb-4 px-2.5 font-display text-lg font-bold tracking-tight text-ink">{{ $t("app.menu.settings") }}</p>
