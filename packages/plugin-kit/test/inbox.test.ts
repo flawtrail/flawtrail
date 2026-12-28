@@ -32,7 +32,32 @@ async function bounty(options: TestOptions = {}) {
   return { ...p, ask: (name: string, ...args: unknown[]) => p.call("ask", [name, ...args]) };
 }
 
+describe("what a plugin asks for", () => {
+  it("lists what it keeps for itself only when it says so, for a person too", async () => {
+    const p = await bounty({ person: { id: "u1", name: "Aisha R.", agent: false }, findings: [{ id: "f1", title: "One" }, { id: "f2", title: "Two" }] });
+    await p.ask("storage.set", "a:1", "mine");
+    await p.ask("storage.set", "a:2", "theirs", { finding: "f1" });
+    expect(await p.ask("storage.list", "a:")).toMatchObject([{ key: "a:2" }]);
+    expect(await p.ask("storage.list", "a:", "shared")).toMatchObject([{ key: "a:1", finding: null }]);
+    expect(await p.ask("findings.list", { ids: ["f2", "gone"] })).toMatchObject({ items: [{ id: "f2" }] });
+  });
+});
+
 describe("the shared inbox", () => {
+  it("dismisses one of its reports only for a person who triages", async () => {
+    const triager = { id: "u1", name: "Aisha R.", agent: false, canTriage: true };
+    for (const person of [undefined, { ...triager, canTriage: false }, { ...triager, agent: true }]) {
+      const p = await bounty({ person });
+      await p.ask("inbox.add", [report("one")]);
+      expect(await p.ask("inbox.dismiss", { rule: "one" }, "Not one")).toBe("forbidden");
+    }
+    const p = await bounty({ person: triager });
+    await p.ask("inbox.add", [report("one")]);
+    expect(await p.ask("inbox.dismiss", { rule: "two" })).toBe("not_found");
+    expect(await p.ask("inbox.dismiss", { rule: "one" }, "Not one")).toEqual({ dismissed: true });
+    expect(await p.ask("inbox.dismiss", { rule: "one" })).toEqual({ dismissed: false });
+    expect(p.seen.inbox).toMatchObject([{ state: "dismissed", reason: "Not one" }]);
+  });
   it.each<[unknown[], string]>([
     [[], "none at all"],
     [Array.from({ length: 101 }, (_, i) => report(String(i))), "more than 100"],
@@ -48,11 +73,26 @@ describe("the shared inbox", () => {
     expect(p.seen.inbox).toEqual([]);
   });
 
+  it("finds one report by what the plugin called it", async () => {
+    const p = await bounty();
+    await p.ask("inbox.add", [report("1"), report("1", { group: "b" }), report("2")]);
+    expect(await p.ask("inbox.list", { report: { rule: "1" } })).toMatchObject({ items: [{ rule: "1", group: "" }] });
+    expect(await p.ask("inbox.list", { report: { rule: "1", group: "b" } })).toMatchObject({ items: [{ rule: "1", group: "b" }] });
+    expect(await p.ask("inbox.list", { report: { rule: "3" } })).toMatchObject({ items: [] });
+  });
+
+  it("shows a person who doesn't triage only what became a finding of theirs", async () => {
+    const p = await bounty({ person: { id: "u1", name: "Ada", canTriage: false }, findings: [{ id: "f1" }] });
+    p.seen.inbox.push({ id: "r1", rule: "1", group: "", state: "waiting", finding: null } as never, { id: "r2", rule: "2", group: "", state: "accepted", finding: "f1" } as never);
+    expect(await p.ask("inbox.list")).toMatchObject({ items: [{ rule: "2", finding: "f1" }] });
+    expect(await p.ask("inbox.list", { report: { rule: "1" } })).toMatchObject({ items: [] });
+  });
+
   it("takes each report once, also after somebody dismissed it", async () => {
     const p = await bounty();
-    expect(await p.ask("inbox.add", [report("1"), report("2", { hint: "From the web shop." }), report("1"), report("1", { group: "b" })])).toEqual({ added: 3, known: 1 });
+    expect(await p.ask("inbox.add", [report("1"), report("2", { hint: "From the web shop." }), report("1"), report("1", { group: "b" })])).toEqual({ added: 3, known: 1, refused: [] });
     p.seen.inbox[0]!.state = "dismissed";
-    expect(await p.ask("inbox.add", [report("1"), report("3")])).toEqual({ added: 1, known: 1 });
+    expect(await p.ask("inbox.add", [report("1"), report("3")])).toEqual({ added: 1, known: 1, refused: [] });
     expect(await p.ask("inbox.list")).toMatchObject({ items: [{ rule: "1", group: "", state: "dismissed", finding: null }, { rule: "2" }, { rule: "1", group: "b" }, { rule: "3", state: "waiting" }], next: null });
   });
 
@@ -62,9 +102,9 @@ describe("the shared inbox", () => {
     await p.ask("inbox.add", many(0, 100));
     await p.ask("inbox.add", many(100, 99));
     expect(await p.ask("inbox.add", many(199, 2))).toBe("limit");
-    expect(await p.ask("inbox.add", many(199, 1))).toEqual({ added: 1, known: 0 });
+    expect(await p.ask("inbox.add", many(199, 1))).toEqual({ added: 1, known: 0, refused: [] });
     // What it has already needs no room.
-    expect(await p.ask("inbox.add", many(0, 50))).toEqual({ added: 0, known: 50 });
+    expect(await p.ask("inbox.add", many(0, 50))).toEqual({ added: 0, known: 50, refused: [] });
   });
 
   it("says which finding a report became, if the plugin may read that", async () => {

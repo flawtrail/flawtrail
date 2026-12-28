@@ -1,4 +1,4 @@
-import { CAPTURE_MIME, OTHER_FILE_MAX, TEXT_MIME, otherFile } from "@flawtrail/core";
+import { CAPTURE_MIME, OTHER_FILE_MAX, TEXT_MIME, UNKNOWN_MIME, otherFile, unknownName } from "@flawtrail/core";
 import { getPrisma } from "./client";
 import type { Prisma } from "./generated/client";
 import { AssetError } from "./files/error";
@@ -79,12 +79,13 @@ export function imageSize(buf: Buffer, mime: string): { width: number; height: n
   return null;
 }
 
-/** What a file is kept as. Refuses what this kind of upload can't be. */
-function typeFor(buf: Buffer, kind: AssetKind, name: string): string {
+/** What a file is kept as. Refuses what this kind of upload can't be, unless evidence can be `anything`. */
+function typeFor(buf: Buffer, kind: AssetKind, name: string, anything = false): string {
   const mime = sniffMime(buf);
   if (mime && kindAllows(kind, mime)) return mime;
   if (kind === "evidence") {
     const other = otherFile(name, buf);
+    if (anything && ("why" in other || buf.length > OTHER_FILE_MAX)) return UNKNOWN_MIME;
     if ("why" in other) throw new AssetError(415, other.why);
     if (buf.length > OTHER_FILE_MAX) throw new AssetError(413, `That file is too large. Text files and network captures can be ${OTHER_FILE_MAX / 1024 / 1024} MB: use the part that shows the problem.`);
     return other.mime;
@@ -93,12 +94,18 @@ function typeFor(buf: Buffer, kind: AssetKind, name: string): string {
   throw new AssetError(415, `That file isn't ${want}.`);
 }
 
-/** Validate and store a file; returns the (possibly existing) Asset row. */
-export async function storeAsset(buf: Buffer, o: { kind: AssetKind; originalName?: string; userId: string | null; engagementId?: string | null }) {
+/**
+ * Validate and store a file; returns the (possibly existing) Asset row.
+ * `anything`: evidence that somebody outside sent, so what Flawtrail doesn't
+ * know is kept too, only for downloading.
+ */
+export async function storeAsset(buf: Buffer, o: { kind: AssetKind; originalName?: string; userId: string | null; engagementId?: string | null; anything?: boolean }) {
   if (buf.length > ASSET_LIMITS[o.kind]) throw new AssetError(413, `That file is too large (max ${Math.round(ASSET_LIMITS[o.kind] / 1024 / 1024)} MB).`);
-  const mime = typeFor(buf, o.kind, o.originalName ?? "");
-  const other = mime === TEXT_MIME || mime === CAPTURE_MIME;
-  const originalName = (o.originalName ?? "").slice(0, 200);
+  const mime = typeFor(buf, o.kind, o.originalName ?? "", o.anything);
+  const other = [TEXT_MIME, CAPTURE_MIME, UNKNOWN_MIME].includes(mime);
+  const named = o.originalName ?? "";
+  // The end of a long name, because that says what it is.
+  const originalName = (mime === UNKNOWN_MIME ? unknownName(named) : named).slice(-200);
   const prisma = getPrisma();
   const hash = sha256(buf);
   // Evidence is read by whoever may read where it is attached, and a Word file by whoever asked for it, so the same one from somebody else is a record of its own.
@@ -112,7 +119,7 @@ export async function storeAsset(buf: Buffer, o: { kind: AssetKind; originalName
     return existing;
   }
   // The path never has an ending that somebody chose.
-  const ext = mime === DOCX ? "docx" : other ? (mime === TEXT_MIME ? "txt" : "pcap") : mime.split("/")[1]!.replace("svg+xml", "svg").replace("jpeg", "jpg");
+  const ext = mime === DOCX ? "docx" : other ? { [TEXT_MIME]: "txt", [CAPTURE_MIME]: "pcap" }[mime] ?? "bin" : mime.split("/")[1]!.replace("svg+xml", "svg").replace("jpeg", "jpg");
   const path = `${o.kind}/${hash.slice(0, 2)}/${hash}.${ext}`;
   const size = mime.startsWith("image/") ? imageSize(buf, mime) : null;
   // The record first, and never while the same file is being deleted: whoever deletes it then sees that it is still needed.

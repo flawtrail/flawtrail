@@ -9,6 +9,8 @@ export interface ViewContext {
   person: { name: string; timeAway: boolean };
   /** The language of the person's browser, like en-GB. */
   language: string;
+  /** Where in the screen they are, as `flawtrail.go` was told. "" at the start. */
+  at: string;
 }
 
 export interface FlawtrailView {
@@ -19,6 +21,15 @@ export interface FlawtrailView {
   toast(message: string, tone?: "success" | "error"): void;
   /** A page in Flawtrail (/findings/…), or an https address, which people confirm first. */
   open(href: string): void;
+  /**
+   * Goes to a place in a screen that is a page, such as a tab or a record. `at`
+   * is up to 200 characters of your own. It stands in the address as ?at=…, so
+   * Back works, a reload stays there, and /plugins/<plugin>/<screen>?at=… links
+   * to it. Draw in `onGo`, which hears of it however somebody got there.
+   * `replace`: without a step for Back.
+   */
+  go(at: string, o?: { replace?: boolean }): void;
+  onGo(draw: (at: string) => void): void;
   /**
    * Opens Flawtrail's own window for who tests an engagement and when. The person
    * who looks chooses and saves there, with their own rights, so this needs no
@@ -40,6 +51,14 @@ export interface FlawtrailView {
    * Resolves when it closes, with whether it was decided. Only right after a click.
    */
   review(o: { tool: string; input?: Record<string, unknown> } | { request: string }): Promise<boolean>;
+  /**
+   * Opens Flawtrail's own window where somebody accepts one of the plugin's
+   * reports in the shared inbox as a finding. `report` is its id from
+   * `inbox.list`. They need the right to triage the inbox (`person.canTriage`
+   * in the backend), and choose the engagement and the rest themselves. Resolves
+   * when it closes, with whether it was accepted. Only right after a click.
+   */
+  accept(report: string): Promise<boolean>;
   /** Tells the page around it that something changed, so that the number in the menu is asked for again, and in Settings the formats for importing. */
   changed(): void;
   /** Only right after a click. */

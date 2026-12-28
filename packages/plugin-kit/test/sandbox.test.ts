@@ -55,6 +55,18 @@ describe("a plugin run", () => {
     expect(value(await go(`__call("findings.get", { length: 1, toString: () => "[]" });`))).toMatchObject({ kind: "handler" });
   });
 
+  it("scores CVSS the way Flawtrail does, and says so when a vector isn't whole", async () => {
+    const r = await go(`return ["CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H", "cvss:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N/E:P", "CVSS:3.1/AV:N", "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:X", "high", null].map((v) => flawtrail.cvss(v));`);
+    expect(value(r)).toEqual([
+      { vector: "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H", score: 9.8, severity: "critical" },
+      { vector: "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N", score: 9.3, severity: "critical" },
+      null,
+      null,
+      null,
+      null,
+    ]);
+  });
+
   it("sees a refusal as an error it can catch", async () => {
     const r = await go(`try { await flawtrail.findings.list(); } catch (e) { return [e.name, e.code, e.message]; }`, { answers: { "findings.list": new Error("Not allowed.") } });
     expect(value(r)).toEqual(["FlawtrailError", "forbidden", "Not allowed."]);

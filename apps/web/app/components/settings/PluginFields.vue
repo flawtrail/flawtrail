@@ -11,8 +11,10 @@ const values = reactive<Record<string, Value>>({});
 const secrets = reactive<Record<string, string>>({});
 const errors = ref<Record<string, string>>({});
 const secret = (f: PluginSetting) => f.type === "secret" || f.type === "secretUrl";
+/** Keys aren't filled in: PluginKeys has them. */
+const fields = computed(() => props.plugin.fields.filter((f) => f.type !== "keys"));
 function reset() {
-  for (const f of props.plugin.fields) {
+  for (const f of fields.value) {
     if (secret(f)) secrets[f.key] = "";
     else values[f.key] = props.plugin.settings[f.key] ?? null;
   }
@@ -21,8 +23,8 @@ function reset() {
 watch(() => props.plugin, reset, { immediate: true });
 
 const changed = computed(() => ({
-  settings: Object.fromEntries(props.plugin.fields.filter((f) => !secret(f) && (values[f.key] ?? "") !== (props.plugin.settings[f.key] ?? "")).map((f) => [f.key, values[f.key] ?? null])),
-  secrets: Object.fromEntries(props.plugin.fields.filter((f) => secret(f) && secrets[f.key]).map((f) => [f.key, secrets[f.key]!])),
+  settings: Object.fromEntries(fields.value.filter((f) => !secret(f) && (values[f.key] ?? "") !== (props.plugin.settings[f.key] ?? "")).map((f) => [f.key, values[f.key] ?? null])),
+  secrets: Object.fromEntries(fields.value.filter((f) => secret(f) && secrets[f.key]).map((f) => [f.key, secrets[f.key]!])),
 }));
 const dirty = computed(() => !!Object.keys(changed.value.settings).length || !!Object.keys(changed.value.secrets).length);
 const required = (f: PluginSetting) => "required" in f && f.required;
@@ -49,7 +51,7 @@ async function send(body: object, done: string) {
 
 <template>
   <form class="flex flex-col gap-4" @submit.prevent="dirty && send(changed, 'Settings saved')">
-    <template v-for="f in plugin.fields" :key="f.key">
+    <template v-for="f in fields" :key="f.key">
       <div v-if="secret(f)" class="flex items-start gap-2">
         <TextField v-model="secrets[f.key]" type="password" autocomplete="new-password" class="flex-1" :label="label(f)" :placeholder="plugin.secrets[f.key] ? `Stored (${plugin.secrets[f.key]}). Type to replace.` : f.placeholder" :help="f.help ?? 'Stored encrypted. It is never shown again.'" :error="errors[f.key]" />
         <Button v-if="plugin.secrets[f.key]" variant="ghost" class="mt-6.5" :aria-label="`Remove ${f.label}`" @click="send({ secrets: { [f.key]: null } }, `${f.label} removed`)">Remove</Button>

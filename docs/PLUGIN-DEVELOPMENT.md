@@ -68,8 +68,8 @@ a version is one file for good.
 | Import, export | 60 s | 2 min | 768 MB | 2,000 |
 
 Code time is the time your code computes, without waiting. A run can send at
-most 200 web requests, and each answer can be 5 MB. A request waits 15 seconds,
-or up to 30 with `timeout`. An incoming call can bring 1 MB. A stored value can
+most 200 web requests, and each answer can be 5 MB, or 64 MB [as bytes](#files-and-bytes).
+A request waits 15 seconds, or up to 30 with `timeout` (100 for bytes). An incoming call can bring 1 MB. A stored value can
 be 64 kB, and a plugin can store 20,000 of them. The plugin file can be 4 MB.
 
 ## plugin.json
@@ -195,7 +195,7 @@ things people want to know.
 | `write:engagements` | Making an engagement, for a person who may plan them |
 | `write:triage` | New findings in triage |
 | `write:accept` | Taking findings out of triage, so nobody has to accept them. Needs `read:findings` and `read:drafts`. |
-| `write:inbox` | Reports in the shared inbox, for people to sort, and what became of the plugin's own ones |
+| `write:inbox` | Reports in the shared inbox, for people to sort, and following, adding to or dismissing the plugin's own ones |
 | `write:templates` | New finding templates |
 | `write:away` | Bringing that from another system, for people it knows by email address |
 
@@ -229,6 +229,7 @@ optionally `help` and `placeholder`.
 | `select` | `options: [{ value, label }]`, `default` | the value |
 | `secret` | `required`, `hosts` | not there |
 | `secretUrl` | `required`, `hosts` | not there |
+| `keys` | | not there: see [Keys](#keys) |
 
 A plugin can't be turned on while something `required` is empty.
 
@@ -590,12 +591,15 @@ HMAC-SHA256 in hex. Some systems send the secret itself in a header instead:
 | `flawtrail.triage.accept` | Taking findings out of triage (below) |
 | `flawtrail.requests.list` | What agents asked your tools for that a person has to say yes to. Each is `waiting`, `done`, `refused` or `cancelled`, which means that the agent withdrew it |
 | `flawtrail.schedules.start(id)` | Running one of your own schedules now, for a "Fetch now" button. Flawtrail starts it as always, at most once a minute. Called sooner, it runs once more when that minute is over |
-| `flawtrail.inbox.add / list` | Findings nobody has placed yet, and what became of them (below) |
-| `flawtrail.storage.get / set / add / delete / list` | Remembering things. `add` stores only when nothing is there and says whether it did: use it for what may happen once |
+| `flawtrail.inbox.add / attach / dismiss / list` | Findings nobody has placed yet, and what became of them (below) |
+| `flawtrail.storage.get / set / add / delete / list` | Remembering things. `add` stores only when nothing is there and says whether it did: use it for what may happen once. `list(prefix, "shared")` has only what belongs to no finding or engagement |
 | `flawtrail.secrets.has / matches / sign / verify` | Using a secret without seeing it |
+| `flawtrail.keys.public / sign / verify / encrypt / decrypt` | [Keys](#keys) that Flawtrail keeps for the plugin |
+| `flawtrail.bytes.from / join / slice / read / drop` | [Files and other bytes](#files-and-bytes) |
 | `flawtrail.fetch(url, options)` | Web requests |
-| `flawtrail.xml`, `flawtrail.sha256`, `flawtrail.sleep`, `flawtrail.log` | Tools |
-| `flawtrail.settings`, `flawtrail.person`, `flawtrail.organisation`, `flawtrail.url(path)` | Where it runs. `person.canPlan` says whether they can make engagements |
+| `flawtrail.cvss(vector)` | The score and severity of a CVSS 3.1 or 4.0 vector, or `null` when it isn't a whole one |
+| `flawtrail.xml`, `flawtrail.sha256`, `flawtrail.uuid`, `flawtrail.sleep`, `flawtrail.log` | Tools |
+| `flawtrail.settings`, `flawtrail.person`, `flawtrail.organisation`, `flawtrail.url(path)` | Where it runs. `person.canPlan` says whether they can make engagements, `person.canTriage` whether they triage the shared inbox, and `person.managesPlugins` whether they may change the plugin's settings |
 
 Lists come in pages of up to 200: pass `next` back as `after` until it is
 `null`.
@@ -672,7 +676,17 @@ await flawtrail.inbox.add([
   `state` (`waiting`, `accepted` or `dismissed`) and the `finding` it became.
   `finding` is `null` as long as there is none, and when the plugin or the
   person may not read it. `inbox.list({ finding })` goes the other way: which
-  of your reports are behind this finding.
+  of your reports are behind this finding. `inbox.list({ report: { rule, group } })`
+  has only that one.
+- `evidence` can have files: `{ caption, file, name }`, where `file` is
+  [bytes](#files-and-bytes). Any kind, up to 25 MB each. A file that can't be kept is in `refused`,
+  with the reason, and the rest is added all the same.
+- `inbox.attach({ rule, group }, evidence)` adds evidence later. It goes to the
+  finding that the report became, for the team only, or to the report itself while
+  it waits or when that finding can't be changed any more. `to` says which.
+- `inbox.dismiss({ rule, group }, reason)` dismisses a report for the person who
+  pressed your button. They need `person.canTriage`, so an event, a schedule or an
+  agent can't do it.
 - `triage.add` answers with `findings`, the id of each issue's finding in the
   same order. Most plugins need `read:drafts` for that, because a finding in
   triage is a draft.
@@ -713,6 +727,47 @@ that it came through your plugin, and nobody gets a message about one that is ol
 Errors from these calls have a `code`: `forbidden`, `not_found`, `invalid`,
 `conflict`, `limit`, `network` or `failed`.
 
+### Files and bytes
+
+Your code never holds a file. It gets something to call it by, Flawtrail keeps the bytes while the
+run lasts, and you pass it on:
+
+```ts
+const res = await flawtrail.fetch(`${site}/files/${id}`, { as: "bytes" });
+if (!res.bytes) throw new Error(`The server answered ${res.status}.`);
+res.bytes.size;                                            // and .sha256
+await flawtrail.inbox.attach({ rule: id }, [{ caption: "From the reporter", file: res.bytes, name: "screen.png" }]);
+await flawtrail.fetch(`${site}/files`, { method: "POST", body: res.bytes });
+```
+
+- `bytes.from(text, "base64")` makes bytes of text. The form is `"text"` (UTF-8), `"hex"` or `"base64"`.
+- `bytes.read(b, "text", from, to)` reads up to 5 million characters. `bytes.slice` takes a part of it
+  and `bytes.join` puts several after one another, without reading them.
+- One run can hold 256 MB at the same time. `bytes.drop(b)` lets go of what you are done with.
+- None of it lasts longer than the run. To keep a file, make it evidence.
+
+### Keys
+
+For a plugin that encrypts, decrypts or signs. `{ "key": "keys", "label": "Keys", "type": "keys" }` in
+`settings` is enough: Flawtrail makes the keys when the plugin is installed, stores them encrypted, and
+your code uses them by the name of the setting. It never sees a private key.
+
+```ts
+const { encryption, signing } = await flawtrail.keys.public("keys");   // for others to know
+const { content } = await flawtrail.keys.decrypt("keys", res.bytes);
+const sealed = await flawtrail.keys.encrypt(recipient, "Thank you, we see it too.");
+const signature = await flawtrail.keys.sign("keys", sealed);
+await flawtrail.keys.verify(signer, sealed, signature);                // somebody else's signature
+```
+
+- Encryption has the format of [age](https://age-encryption.org), with its post-quantum keys. A public key
+  begins with `age1pq1`. Signatures are Ed25519, as hex, and that public key begins with `flawtrail1`.
+- `encrypt` and `sign` take bytes or text, and `decrypt` answers with bytes.
+- Administrators get buttons in the settings of the plugin: to save a copy of the private keys, to use a
+  saved one, and to create a new key for encryption. The old ones are kept and still decrypt, so ask for
+  `keys.public` each time and don't store it. The signing key only changes when somebody uses a saved copy.
+- Removing the plugin deletes its keys.
+
 ## Screens
 
 For what panels can't show. `views/<id>.html` is the page's content,
@@ -744,6 +799,8 @@ flawtrail.open("/findings");                       // or an https address, which
 await flawtrail.assign({ engagement: id });        // right after a click: Flawtrail's window for its team and dates
 await flawtrail.timeAway();                        // right after a click: Flawtrail's window for their own time away
 await flawtrail.review({ tool: "comment", input });  // right after a click: read, change and send (Tools for AI agents)
+await flawtrail.accept(report.id);                 // right after a click: Flawtrail's window for accepting a report in the inbox
+flawtrail.go("report-12");                         // to another place in this screen (below)
 flawtrail.changed();                               // the number in the menu is asked for again, and the formats for importing
 await flawtrail.copy(text);                        // right after a click
 await flawtrail.download("list.csv", text);        // right after a click
@@ -757,6 +814,23 @@ nothing else. Show the button where `canManage` is true.
 `timeAway` opens the window where people add their own holidays, conferences and
 training, and says whether something changed. Show its button only when
 `person.timeAway` is true, in what `flawtrail.ready` gives you.
+
+`accept` takes the `id` of one of your reports from `inbox.list`, and opens the window where somebody
+accepts it as a finding. They choose the engagement and the rest themselves, and it says whether they did.
+Show the button where `person.canTriage` is true in the backend.
+
+**Places in a screen.** A screen that is a page can have tabs or records of its own. `flawtrail.go("report-12")`
+puts that behind `?at=` in the address, so that Back and reloading work, and
+`/plugins/<plugin>/<screen>?at=report-12` links to it, also from a panel or a widget. Draw in one place:
+
+```ts
+const { at } = await flawtrail.ready;
+flawtrail.onGo(draw);     // hears of it however somebody got there: go, Back or a link
+draw(at);                 // "" at the start
+```
+
+`at` is up to 200 characters of your own. Anybody can write an address, so check it. `go(at, { replace: true })`
+leaves no step for Back.
 
 `"about"` on a screen in the sidebar is the line under its title. `"count": "waits"` on one
 puts a number beside its name: what your call `waits` answers for whoever is looking. Count
@@ -878,7 +952,8 @@ it("creates a ticket", async () => {
 
 `p.event`, `p.schedule`, `p.panel`, `p.widget`, `p.call`, `p.check`, `p.import`,
 `p.export` and `p.hook` run the other handlers. `p.tool` uses a tool as an agent
-would, within its level; for one that asks first, `p.review` and `p.approve` are
+would, within its level; `p.keys` has the keys of its settings, for a test that plays
+the other side; for a tool that asks first, `p.review` and `p.approve` are
 what a person does. `p.seen` has the requests, updates, comments, notes, storage,
 what agents asked for and log lines.
 

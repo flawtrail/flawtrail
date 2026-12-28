@@ -9,6 +9,7 @@ export const VIEW_RUNTIME = /* js */ String.raw`(() => {
   let port;
   let next = 1;
   let measure = () => {};
+  let went = () => {};
   const waiting = new Map();
   const ask = async (type, data) => {
     await ready;
@@ -62,6 +63,7 @@ export const VIEW_RUNTIME = /* js */ String.raw`(() => {
       port.onmessage = ({ data }) => {
         if (data.type === "theme") return theme(data.theme);
         if (data.type === "page") return page(data.page);
+        if (data.type === "at") return went(data.at);
         if (data.type === "typeface") return void typeface(data.data).catch(() => undefined);
         const w = waiting.get(data.id);
         if (!w) return;
@@ -82,9 +84,12 @@ export const VIEW_RUNTIME = /* js */ String.raw`(() => {
       call: (name, input) => ask("call", { name, input: input === undefined ? null : JSON.parse(JSON.stringify(input)) }),
       toast: (message, tone = "success") => void ask("toast", { message: String(message), tone }).catch(() => undefined),
       open: (href) => void ask("open", { href: String(href) }).catch(() => undefined),
+      go: (at, { replace = false } = {}) => void ask("go", { at: String(at), replace: !!replace }).catch(() => undefined),
+      onGo: (draw) => void (went = draw),
       assign: ({ engagement = "", person = "" } = {}) => ask("assign", { engagement: String(engagement), person: String(person) }),
       timeAway: () => ask("timeAway", {}),
       review: (o) => ask("review", JSON.parse(JSON.stringify(o ?? {}))),
+      accept: (report) => ask("accept", { report: String(report) }),
       changed: () => void ask("changed", {}).catch(() => undefined),
       copy: (text) => ask("copy", { text: String(text) }),
       download: (fileName, text) => ask("download", { fileName: String(fileName), text: String(text) }),

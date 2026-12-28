@@ -130,6 +130,65 @@ test("a screen is in the column of the page, and scrolls at the edge of the wind
   }
 });
 
+test("a screen has places of its own in the address, and lets a person accept its reports", async ({ page }) => {
+  const id = "e2e-places";
+  const stamp = Date.now();
+  const title = `Report from a screen (e2e ${stamp})`;
+  const script = `
+    const ctx = await flawtrail.ready;
+    const where = document.getElementById("where"), said = document.getElementById("said");
+    where.textContent = "At: " + ctx.at;
+    flawtrail.onGo((at) => { where.textContent = "At: " + at; });
+    document.getElementById("two").onclick = () => flawtrail.go("two");
+    document.getElementById("three").onclick = () => flawtrail.go("three", { replace: true });
+    const [report] = await flawtrail.call("report");
+    document.getElementById("accept").onclick = async () => { try { said.textContent = "Accepted: " + (await flawtrail.accept(report.id)); } catch (e) { said.textContent = e.message; } };`;
+  await installFile(
+    admin,
+    pluginFile(
+      { id, permissions: ["read:findings", "read:drafts", "write:inbox"], views: [{ id: "main", title: "Places", place: "sidebar" }], calls: ["report"] },
+      `{ calls: { report: async (_, s) => { await s.inbox.add([{ rule: "${stamp}", title: ${JSON.stringify(title)}, severity: "low" }]); return (await s.inbox.list({ report: { rule: "${stamp}" } })).items; } } }`,
+      { main: { html: '<p id="where"></p><button id="two">Two</button><button id="three">Three</button><button id="accept">Accept</button><p id="said"></p>', css: "", script } },
+    ),
+  );
+  const { id: engagement } = await (await admin.post("/api/engagements", { data: { title: `Places (e2e ${stamp})`, type: "web_app", systemIds: [] } })).json();
+  const mine = async () => ((await (await admin.get("/api/inbox")).json()).items as { id: string; title: string }[]).find((i) => i.title === title);
+  try {
+    await page.goto(`/plugins/${id}/main?at=one`);
+    const screen = page.frameLocator("iframe");
+    await expect(screen.getByText("At: one")).toBeVisible();
+    await screen.getByRole("button", { name: "Two" }).click();
+    await expect(screen.getByText("At: two")).toBeVisible();
+    await expect(page).toHaveURL(/\?at=two$/);
+    await screen.getByRole("button", { name: "Three" }).click();
+    await expect(page).toHaveURL(/\?at=three$/);
+    // Three took the place of two.
+    await page.goBack();
+    await expect(screen.getByText("At: one")).toBeVisible();
+
+    await expect.poll(mine).toBeTruthy();
+    const accept = screen.getByRole("button", { name: "Accept" });
+    await accept.click();
+    const dialog = page.getByRole("dialog", { name: "Accept this report" });
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(screen.getByText("Accepted: false")).toBeVisible();
+    await accept.click();
+    await expect(dialog).toContainText(title);
+    await dialog.getByRole("combobox", { name: "Engagement" }).click();
+    await page.getByRole("option", { name: `Places (e2e ${stamp})` }).click();
+    await dialog.getByRole("button", { name: "Accept", exact: true }).click();
+    await expect(screen.getByText("Accepted: true")).toBeVisible();
+    expect(await mine()).toBeUndefined();
+    await accept.click();
+    await expect(screen.getByText("Somebody else just triaged this report.")).toBeVisible();
+  } finally {
+    const left = await mine();
+    if (left) await admin.post(`/api/inbox/${left.id}/dismiss`, { data: { reason: "e2e" } });
+    await admin.delete(`/api/engagements/${engagement}`);
+    await remove(admin, id);
+  }
+});
+
 test("a screen can't get out of its frame", async ({ page, problems }) => {
   const got: string[] = [];
   const outside = createServer((req, res) => {
@@ -163,6 +222,7 @@ test("a screen can't get out of its frame", async ({ page, problems }) => {
       await new Promise((r) => setTimeout(r, 6000));
       await attempt("copy", () => flawtrail.copy("without a click"));
       await attempt("assign", () => flawtrail.assign({}));
+      await attempt("accept", () => flawtrail.accept("a-report"));
       await attempt("script", () => flawtrail.open("javascript:alert(1)"));
       await attempt("otherPlugin", () => flawtrail.call("nothing"));
       new Image().src = "http://localhost:3066/image";
@@ -176,7 +236,7 @@ test("a screen can't get out of its frame", async ({ page, problems }) => {
     await page.goto(`/plugins/${id}/main`);
     await page.waitForTimeout(8500);
     const out = JSON.parse((await page.frameLocator("iframe").locator("#out").textContent())!) as Record<string, string>;
-    for (const what of ["cookie", "storage", "parent", "api", "fetch", "popup", "rtc", "rtcBlank", "rtcCopied", "copy", "assign", "otherPlugin"]) expect(out[what], what).toBe("stopped");
+    for (const what of ["cookie", "storage", "parent", "api", "fetch", "popup", "rtc", "rtcBlank", "rtcCopied", "copy", "assign", "accept", "otherPlugin"]) expect(out[what], what).toBe("stopped");
     await page.waitForTimeout(6000);
     expect(new URL(page.url()).pathname).toBe(`/plugins/${id}/main`);
     expect(got).toEqual([]);

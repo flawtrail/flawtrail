@@ -63,6 +63,13 @@ const runs = computed(() => [
       <p v-else class="text-muted">No other systems. The data it reads stays in Flawtrail.</p>
       <p v-if="about.secrets.length" class="mt-2 text-xs text-muted">Flawtrail keeps {{ about.secrets.map((s) => `“${s.label}”`).join(" and ") }} for it. The plugin can use {{ about.secrets.length === 1 ? "it" : "them" }} but never sees {{ about.secrets.length === 1 ? "it" : "them" }}.</p>
     </section>
+    <section v-if="about.keys.length">
+      <h3 class="mb-1.5 font-semibold text-ink">Encryption</h3>
+      <p class="flex gap-2 text-ink-2">
+        <Icon name="key-round" :size="15" class="mt-0.5 shrink-0 text-muted" />
+        <span>Flawtrail makes and keeps private keys for it. The plugin can encrypt, decrypt and sign with them but never sees them.</span>
+      </p>
+    </section>
     <section v-if="runs.length">
       <h3 class="mb-1.5 font-semibold text-ink">Runs automatically</h3>
       <ul class="flex flex-col gap-1 text-ink-2"><li v-for="r in runs" :key="r">{{ r }}</li></ul>

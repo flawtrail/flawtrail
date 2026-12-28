@@ -25,6 +25,14 @@
   const sync = (name, text) => open(__sync(name, String(text)));
   const group = (name, methods) => Object.freeze(Object.fromEntries(methods.map((m) => [m, (...args) => call(`${name}.${m}`, ...args)])));
 
+  // Bytes stay with Flawtrail. In here is only what to call them by.
+  const held = new WeakSet();
+  const hold = ({ bytes, size, sha256 }) => {
+    const b = Object.freeze({ bytes, size, sha256 });
+    held.add(b);
+    return b;
+  };
+
   const show = (v) => {
     if (typeof v === "string") return v;
     if (v instanceof Error) return `${v.name}: ${v.message}`;
@@ -54,10 +62,22 @@
     schedules: group("schedules", ["start"]),
     notes: group("notes", ["add"]),
     triage: group("triage", ["add", "accept"]),
-    inbox: group("inbox", ["add", "list"]),
+    inbox: group("inbox", ["add", "list", "attach", "dismiss"]),
     templates: group("templates", ["add"]),
     storage: group("storage", ["get", "set", "add", "delete", "list"]),
     secrets: group("secrets", ["has", "matches", "sign", "verify"]),
+    keys: Object.freeze({
+      ...group("keys", ["public", "sign", "verify"]),
+      encrypt: async (recipient, content) => hold(await call("keys.encrypt", recipient, content)),
+      decrypt: async (key, bytes) => {
+        const { content, recipient } = await call("keys.decrypt", key, bytes);
+        return Object.freeze({ content: hold(content), recipient });
+      },
+    }),
+    bytes: Object.freeze({
+      ...group("bytes", ["read", "drop"]),
+      ...Object.fromEntries(["from", "join", "slice"].map((m) => [m, async (...args) => hold(await call(`bytes.${m}`, ...args))])),
+    }),
     files: Object.freeze({
       // It comes in parts, so nobody on the way has to hold a large file several times.
       text: async (name) => {
@@ -72,12 +92,15 @@
     }),
     fetch: async (url, options = {}) => {
       const { body, ...rest } = options;
-      const json = body !== undefined && body !== null && typeof body !== "string";
+      const bytes = held.has(body);
+      const json = !bytes && body !== undefined && body !== null && typeof body !== "string";
       const r = await call("http.fetch", url, { ...rest, body: json ? stringify(body) : (body ?? null), json });
-      return Object.freeze({ ...r, ok: r.status >= 200 && r.status < 300, json: () => parse(r.text) });
+      return Object.freeze({ ...r, ok: r.status >= 200 && r.status < 300, bytes: r.bytes ? hold(r.bytes) : null, json: () => parse(r.text) });
     },
     xml: (text) => sync("xml", text),
     sha256: (text) => sync("sha256", text),
+    uuid: () => sync("uuid", ""),
+    cvss: (vector) => sync("cvss", vector),
     sleep: (ms) => call("sleep", ms),
     log: Object.freeze({ info: log("info"), warn: log("warn"), error: log("error") }),
   });

@@ -182,6 +182,8 @@
     "added_plugin_repository": "added the untrusted plugin repository {{what}}",
     "removed_plugin_repository": "removed the plugin repository {{what}}",
     "changed_plugin": "changed plugin {{what}}",
+    "copied_plugin_keys": "saved a copy of the private keys of plugin {{what}}",
+    "changed_plugin_keys": "changed the keys of plugin {{what}}",
     "renewed_plugin_address": "generated new webhook URLs for plugin {{what}}",
     "stopped_plugin": "stopped plugin {{what}}",
     "removed_plugin": "removed plugin {{what}}",

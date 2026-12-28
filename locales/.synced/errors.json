@@ -147,5 +147,10 @@
     "tooLong": "This text is too long. Nothing more can be added.",
     "sections": "An agent changed the report after you opened this. Review the changes first.",
     "sectionsMax": "A report can have at most {{max}} sections."
+  },
+  "plugin": {
+    "gone": "That plugin isn't installed.",
+    "noKeys": "The plugin has no such keys.",
+    "keysUnread": "These keys can't be read any more. Add a saved copy instead."
   }
 }

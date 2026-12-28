@@ -5,6 +5,8 @@ import { z } from "zod";
 // words and numbers, never markup.
 
 const text = (max: number) => z.string().max(max);
+/** Bytes that Flawtrail holds for the plugin while it runs (bytes.ts). */
+export const heldBytes = z.object({ bytes: z.string().max(12) });
 /** Where people can be sent: a page in Flawtrail, or an https address. */
 const href = z.string().max(2000).refine((v) => /^\/(?![/\\])/.test(v) || URL.parse(v)?.protocol === "https:" || URL.parse(v)?.protocol === "http:", "Use a path in Flawtrail (/findings/…) or a full address.");
 const tone = z.enum(["neutral", "info", "success", "warning", "danger"]);
@@ -71,6 +73,7 @@ export const reviewResult = z
   })
   .nullish();
 
+const proof = z.object({ caption: text(300).default(""), text: text(200_000).optional(), request: text(200_000).optional(), response: text(200_000).optional() });
 const issue = z.object({
   /** The scanner's own name for the rule. With the target it decides what counts as the same finding. */
   rule: text(200),
@@ -84,10 +87,7 @@ const issue = z.object({
   impact: text(60_000).optional(),
   recommendation: text(60_000).optional(),
   references: z.array(text(2000)).max(200).default([]),
-  evidence: z
-    .array(z.object({ caption: text(300).default(""), text: text(200_000).optional(), request: text(200_000).optional(), response: text(200_000).optional() }))
-    .max(20)
-    .default([]),
+  evidence: z.array(proof).max(20).default([]),
   /** What else sets this finding apart, usually the host. Leave out to group the rule across hosts. */
   group: text(300).optional(),
   /** How sure the scanner is. Anything but "certain" is shown with the finding. */
@@ -125,11 +125,17 @@ export const importResult = z.object({
 });
 export const triageInput = z.object({ engagementId: z.string().max(64), issues: z.array(issue).min(1).max(500), source: text(80).optional() });
 
+/** Also a file, by the name it came with. */
+const fileOrProof = proof.extend({ file: heldBytes.optional(), name: text(300).min(1).optional() }).refine((e) => !e.file || (!!e.name && !e.text && !e.request && !e.response), "A file has a name, and stands by itself.");
+export type PluginEvidence = z.input<typeof fileOrProof>;
+export const evidenceInput = z.array(fileOrProof).min(1).max(50);
+
 const report = issue.extend({
   /** What sets this report apart from the plugin's others, such as its number elsewhere. */
   rule: text(200).min(1),
   /** What is known about where it came from and belongs. People who sort the inbox read it; the finding doesn't get it. */
   hint: text(500).optional(),
+  evidence: z.array(fileOrProof).max(50).default([]),
 });
 export type PluginReport = z.input<typeof report>;
 export const inboxInput = z.array(report).min(1).max(100);

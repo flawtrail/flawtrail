@@ -1,6 +1,7 @@
-import { isSecret } from "@flawtrail/plugin-kit";
+import { isSecret, keySettings } from "@flawtrail/plugin-kit";
 import { openVersion } from "../../../utils/plugins/active";
 import { laterVersion, offers, updateFor } from "../../../utils/plugins/catalog";
+import { keyFacts } from "../../../utils/plugins/keys";
 import { describePlugin, findPlugin, hookAddress, installedRow, storedImages } from "../../../utils/plugins/manage";
 
 // One installed plugin: what it is, its settings, versions and addresses.
@@ -24,6 +25,8 @@ export default defineEventHandler(async (event) => {
     settings: p.settings as Record<string, string | number | boolean | null>,
     /** The end of each secret that is set. */
     secrets: Object.fromEntries((pkg?.manifest.settings ?? []).filter((s) => isSecret(s) && secrets[s.key]).map((s) => [s.key, maskSecret(secrets[s.key])])),
+    /** What others may know of its keys, and when they were made. */
+    keys: Object.fromEntries(await Promise.all((pkg ? keySettings(pkg.manifest) : []).map(async (s) => [s.key, await keyFacts((p.keys as Record<string, string>)[s.key])] as const))),
     hooks: (pkg?.manifest.hooks ?? []).map((h) => ({ id: h.id, label: h.label, help: h.help ?? "", methods: h.methods, address: hookAddress(p, h.id) })),
     versions: versions.map((v) => ({ ...v, createdAt: v.createdAt.toISOString(), current: v.id === p.versionId })),
     installedAt: p.createdAt.toISOString(),

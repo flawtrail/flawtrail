@@ -129,7 +129,7 @@ function failure(e: unknown, timeoutMs: number): OutboundError {
 interface RequestOptions extends OutboundOptions {
   method: string;
   headers: Record<string, string>;
-  body: string | null;
+  body: string | Uint8Array | null;
   timeoutMs: number;
 }
 

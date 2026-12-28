@@ -1,10 +1,11 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { parentPort } from "node:worker_threads";
 import variant from "@jitl/quickjs-wasmfile-release-sync";
 import { newQuickJSWASMModuleFromVariant, type QuickJSContext, type QuickJSDeferredPromise, type QuickJSHandle } from "quickjs-emscripten-core";
 import { MAX_ASKED_CHARS, MAX_LOG_CHARS, MAX_LOG_LINES } from "./limits.ts";
 import type { FromPlugin, RunFailureKind, RunRequest, ToPlugin } from "./protocol.ts";
+import { cvssScore } from "./cvss.ts";
 import { parseXml } from "./xml.ts";
 
 // The thread one run of a plugin happens in. The plugin's code is executed by
@@ -21,6 +22,8 @@ const send = (m: FromPlugin) => port.postMessage(m);
 const SYNC: Record<string, (text: string) => unknown> = {
   xml: parseXml,
   sha256: (s) => createHash("sha256").update(s).digest("hex"),
+  uuid: () => randomUUID(),
+  cvss: cvssScore,
   btoa: (s) => {
     if (/[^\x00-\xff]/.test(s)) throw new Error("btoa only takes characters up to 255. Encode the text first.");
     return Buffer.from(s, "latin1").toString("base64");

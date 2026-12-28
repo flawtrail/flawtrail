@@ -1,5 +1,6 @@
 import type { H3Event } from "h3";
-import { PLUGIN_RESULTS, isSecret, type PluginRunKind, type ToolLevel } from "@flawtrail/plugin-kit";
+import { PLUGIN_RESULTS, plainSettings, type PluginRunKind, type ToolLevel } from "@flawtrail/plugin-kit";
+import { RunBytes } from "@flawtrail/plugin-kit/bytes";
 import { RUN_LIMITS } from "@flawtrail/plugin-kit/limits";
 import { timed } from "@flawtrail/telemetry";
 import type { SessionUser } from "../auth";
@@ -45,7 +46,7 @@ async function run<K extends PluginRunKind>(plugin: ActivePlugin, o: Run<K>): Pr
   const org = await orgSettings();
   const started = Date.now();
   const log: { level: string; message: string }[] = [];
-  const scope = { plugin, person: o.person, event: o.event, files: o.files, level: o.level, fetches: 0 };
+  const scope = { plugin, person: o.person, event: o.event, files: o.files, level: o.level, fetches: 0, bytes: new RunBytes() };
   let calls = 0;
   const outcome = await runOnHost(
     {
@@ -56,8 +57,8 @@ async function run<K extends PluginRunKind>(plugin: ActivePlugin, o: Run<K>): Pr
       limits: RUN_LIMITS[o.kind]!,
       context: {
         plugin: { id: plugin.id, version: manifest.version },
-        settings: Object.fromEntries(manifest.settings.filter((s) => !isSecret(s)).map((s) => [s.key, plugin.settings[s.key] ?? null])),
-        person: o.person && { id: o.person.id, name: o.person.name, agent: o.person.kind === "agent", canPlan: can(o.person, "engagements.manage") },
+        settings: Object.fromEntries(plainSettings(manifest).map((s) => [s.key, plugin.settings[s.key] ?? null])),
+        person: o.person && { id: o.person.id, name: o.person.name, agent: o.person.kind === "agent", canPlan: can(o.person, "engagements.manage"), canTriage: maySortInbox(o.person), managesPlugins: can(o.person, "plugins.manage") },
         organisation: org.orgName,
         origin: publicOrigin(),
       },

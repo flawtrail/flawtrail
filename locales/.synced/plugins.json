@@ -5,5 +5,32 @@
     "open": "Open {{name}}",
     "copy": "Copy {{name}}",
     "save": "Save {{name}}"
+  },
+  "keys": {
+    "signing": "Public signing key",
+    "copyKey": "Copy",
+    "keyCopied": "Key copied",
+    "signingHelp": "This one isn't secret. Others use it to check what {{name}} signs.",
+    "made": "Encryption key created {{day}}.",
+    "older_one": "{{count}} older key is kept, to decrypt what was sent before.",
+    "older_other": "{{count}} older keys are kept, to decrypt what was sent before.",
+    "noCopy": "There is no saved copy of these private keys yet. If you lose Flawtrail's database or its encryption key, nothing sent to {{name}} can be decrypted without one.",
+    "copied": "A copy was saved {{day}}.",
+    "broken": "These keys can't be read any more, because Flawtrail's own encryption key was changed. Add a saved copy to go on.",
+    "save": "Save a copy",
+    "saved": "Copy saved",
+    "savedHelp": "Keep it in a password manager. Whoever has the file can read everything that is encrypted for the plugin.",
+    "use": "Use a saved copy",
+    "file": "A saved copy of {{label}}",
+    "used": "Keys replaced by the saved copy",
+    "replace": "New encryption key",
+    "replaced": "New encryption key created",
+    "replacedHelp": "Save a new copy too: the one you have doesn't include it.",
+    "replaceTitle": "Create a new encryption key?",
+    "replaceText": "Do this if somebody may have got hold of the private key. The old key is kept, so {{name}} can still read what was sent before. The signing key stays the same.",
+    "replaceDo": "Create a new key",
+    "useTitle": "Use the keys in this file?",
+    "useText": "{{file}} replaces the signing key and the encryption key. The encryption keys you have now are kept, to read what was sent before. The signing key you have now is not.",
+    "useDo": "Use these keys"
   }
 }

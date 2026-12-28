@@ -1868,6 +1868,8 @@ model Plugin {
   settings      Json             @default("{}")
   /// Secrets by key, each encrypted.
   secrets       Json             @default("{}")
+  /// Keys that Flawtrail makes and uses for it, by setting, each encrypted. They never leave Flawtrail, other than as a copy for an administrator.
+  keys          Json             @default("{}")
   /// The events it listens to, from its manifest.
   events        String[]
   /// The keys in its store that reports show, from its manifest.

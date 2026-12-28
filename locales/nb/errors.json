@@ -147,5 +147,10 @@
     "tooLong": "Teksten er for lang. Det kan ikke legges til mer.",
     "sections": "En agent endret rapporten etter at du åpnet dette. Les endringene først.",
     "sectionsMax": "En rapport kan ha høyst {{max}} seksjoner."
+  },
+  "plugin": {
+    "gone": "Den utvidelsen er ikke installert.",
+    "noKeys": "Utvidelsen har ingen slike nøkler.",
+    "keysUnread": "Disse nøklene kan ikke leses lenger. Legg inn en lagret kopi i stedet."
   }
 }

@@ -6,7 +6,13 @@ import type { PluginManifest, SettingDefinition } from "./manifest.ts";
 export type SettingValue = string | number | boolean | null;
 export type SettingValues = Record<string, SettingValue>;
 
-export const isSecret = (s: SettingDefinition) => s.type === "secret" || s.type === "secretUrl";
+export const isSecret = (s: SettingDefinition): s is Extract<SettingDefinition, { type: "secret" | "secretUrl" }> => s.type === "secret" || s.type === "secretUrl";
+/** Something people fill in that the plugin can read. */
+const isPlain = (s: SettingDefinition): s is Exclude<SettingDefinition, { type: "secret" | "secretUrl" | "keys" }> => !isSecret(s) && s.type !== "keys";
+/** The settings the plugin reads, and those only. */
+export const plainSettings = (manifest: Pick<PluginManifest, "settings">) => manifest.settings.filter(isPlain);
+/** The settings that hold keys. */
+export const keySettings = (manifest: Pick<PluginManifest, "settings">) => manifest.settings.filter((s) => s.type === "keys");
 
 export class SettingError extends Error {
   key: string;
@@ -24,7 +30,7 @@ function readUrl(s: { key: string; label: string }, raw: string): string {
   return raw.replace(/\/+$/, "");
 }
 
-function readValue(s: SettingDefinition, raw: unknown): SettingValue {
+function readValue(s: ReturnType<typeof plainSettings>[number], raw: unknown): SettingValue {
   if (s.type === "boolean") return z.boolean().safeParse(raw).data ?? s.default;
   if (s.type === "number") {
     if (raw === null || raw === "" || raw === undefined) return null;
@@ -45,13 +51,13 @@ function readValue(s: SettingDefinition, raw: unknown): SettingValue {
 
 /** The values a plugin starts with. */
 export function defaultSettings(manifest: Pick<PluginManifest, "settings">): SettingValues {
-  return Object.fromEntries(manifest.settings.filter((s) => !isSecret(s)).map((s) => [s.key, ("default" in s ? s.default : undefined) ?? (s.type === "number" ? null : "")]));
+  return Object.fromEntries(plainSettings(manifest).map((s) => [s.key, ("default" in s ? s.default : undefined) ?? (s.type === "number" ? null : "")]));
 }
 
 /** What someone saved, on top of what was there. Unknown keys are dropped. */
 export function readSettings(manifest: Pick<PluginManifest, "settings">, input: Record<string, unknown>, before: SettingValues = {}): SettingValues {
   const known = { ...defaultSettings(manifest), ...before };
-  return Object.fromEntries(manifest.settings.filter((s) => !isSecret(s)).map((s) => [s.key, s.key in input ? readValue(s, input[s.key]) : (known[s.key] ?? null)]));
+  return Object.fromEntries(plainSettings(manifest).map((s) => [s.key, s.key in input ? readValue(s, input[s.key]) : (known[s.key] ?? null)]));
 }
 
 /** Checks one secret. An address has to be on one of its hosts. */

@@ -126,8 +126,12 @@ async function remove() {
 
     <div class="grid items-start gap-x-5 @4xl/page:grid-cols-[minmax(0,1fr)_21rem]">
       <div class="min-w-0">
-        <SettingsSection v-if="p.fields.length" title="Settings" description="These apply to everyone in your organisation.">
+        <SettingsSection v-if="p.fields.some((f) => f.type !== 'keys')" title="Settings" description="These apply to everyone in your organisation.">
           <PluginFields :plugin="p" @saved="reload" />
+        </SettingsSection>
+
+        <SettingsSection v-for="f in p.fields.filter((x) => x.type === 'keys')" :id="f.key" :key="f.key" :title="f.label" :description="f.help">
+          <PluginKeys :plugin="p" :field="f" @changed="reload" />
         </SettingsSection>
 
         <section v-for="s in p.screens" :key="s.id" class="sk-card mb-5 flex flex-wrap items-center justify-between gap-x-8 gap-y-3 p-5 sm:p-6">
@@ -212,6 +216,7 @@ async function remove() {
 
     <Dialog v-model:open="removing" :title="`Remove ${p.name}?`" size="sm">
       <p class="text-sm text-ink-2">The plugin's settings, secrets and stored data are deleted. This can't be undone.</p>
+      <p v-if="Object.keys(p.keys).length" class="mt-2 text-sm text-ink-2">So are its private keys. Without a saved copy, nobody can read what is encrypted for them.</p>
       <template #footer>
         <Button variant="ghost" @click="removing = false">Keep it</Button>
         <Button variant="danger" :loading="busy" @click="remove">Remove plugin</Button>

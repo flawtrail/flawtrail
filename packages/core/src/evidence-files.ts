@@ -2,6 +2,8 @@
 // (packages/db/src/storage.ts) and can be shown. Everything else is only ever kept,
 // downloaded and read as plain text: a page or a script that proves something could
 // also do something. It needs a name that is in these lists and content that fits it.
+// What somebody sends along with a report, which a plugin brings, can be anything.
+// Of that Flawtrail says nothing but its name, and it is only for downloading.
 
 /** Text, by the ending of its name. What Windows starts at a double click isn't here, apart from scripts for the web. */
 const TEXT =
@@ -9,16 +11,19 @@ const TEXT =
 /** Network traffic, by the first four bytes: libpcap in either byte order and with nanoseconds, and pcapng. */
 const CAPTURE = "pcap pcapng cap".split(" ");
 const CAPTURE_STARTS = ["d4c3b2a1", "a1b2c3d4", "4d3cb2a1", "a1b23c4d", "0a0d0d0a"];
+/** Endings that a file Flawtrail knows nothing about may keep, next to the ones above: no computer runs them. */
+const HARMLESS = "png jpg jpeg gif webp avif heic bmp tif tiff pdf zip 7z rar tar gz tgz bz2 xz zst mp4 m4v mov webm mkv avi mp3 m4a wav ogg docx xlsx pptx odt ods odp rtf epub sqlite db bin dat".split(" ");
 
 export const TEXT_MIME = "text/plain";
 export const CAPTURE_MIME = "application/vnd.tcpdump.pcap";
+export const UNKNOWN_MIME = "application/octet-stream";
 /** Pictures and PDFs can be 25 MB (ASSET_LIMITS). */
 export const OTHER_FILE_MAX = 10 * 1024 * 1024;
 export const EVIDENCE_FILES = "pictures (PNG, JPEG, GIF, WebP) and PDFs up to 25 MB, and text files such as .txt, .html, .py and .har and network captures up to 10 MB";
 
 /** What evidence with a file looks like to people. */
-export type FileShape = "picture" | "pdf" | "text" | "capture";
-export const fileShape = (mime: string): FileShape => (mime.startsWith("image/") ? "picture" : mime === "application/pdf" ? "pdf" : mime === TEXT_MIME ? "text" : "capture");
+export type FileShape = "picture" | "pdf" | "text" | "capture" | "unknown";
+export const fileShape = (mime: string): FileShape => (mime.startsWith("image/") ? "picture" : mime === "application/pdf" ? "pdf" : mime === TEXT_MIME ? "text" : mime === UNKNOWN_MIME ? "unknown" : "capture");
 
 /** "proof.of.HTML" → "html" */
 export const endingOf = (name: string): string => /\.([a-z0-9]{1,10})$/i.exec(name)?.[1]?.toLowerCase() ?? "";
@@ -27,7 +32,9 @@ export const isOtherFile = (name: string): boolean => TEXT.includes(endingOf(nam
 /** One that can be read as text. */
 export const isTextFile = (name: string): boolean => TEXT.includes(endingOf(name));
 /** Whether a stored one may have this name: a capture stays a capture, and nothing becomes a program. */
-export const mayBeCalled = (mime: string, name: string): boolean => (mime === TEXT_MIME ? TEXT : mime === CAPTURE_MIME ? CAPTURE : [endingOf(name)]).includes(endingOf(name));
+export const mayBeCalled = (mime: string, name: string): boolean => (mime === TEXT_MIME ? TEXT : mime === CAPTURE_MIME ? CAPTURE : mime === UNKNOWN_MIME ? [...TEXT, ...CAPTURE, ...HARMLESS] : [endingOf(name)]).includes(endingOf(name));
+/** What a file that Flawtrail knows nothing about is called: a program gets an ending that nothing opens, so that nobody starts it by accident. */
+export const unknownName = (name: string): string => (mayBeCalled(UNKNOWN_MIME, name) ? name : `${name || "file"}.bin`);
 
 /** What a file field takes. */
 export const EVIDENCE_ACCEPT = ["image/png", "image/jpeg", "image/gif", "image/webp", "application/pdf", ...[...TEXT, ...CAPTURE].map((e) => `.${e}`)].join(",");
@@ -57,7 +64,7 @@ export function storedEnding(mime: string, name: string): string {
   const shape = fileShape(mime);
   if (shape === "picture") return mime.split("/")[1]!.replace("svg+xml", "svg").replace("jpeg", "jpg");
   if (shape === "pdf") return "pdf";
-  return mayBeCalled(mime, name) ? endingOf(name) : shape === "text" ? "txt" : "pcap";
+  return mayBeCalled(mime, name) ? endingOf(name) : shape === "text" ? "txt" : shape === "capture" ? "pcap" : "bin";
 }
 
 export const fileSize = (bytes: number): string => (bytes < 1024 ? `${bytes} B` : bytes < 1024 * 1024 ? `${Math.round(bytes / 1024)} KB` : bytes < 1024 ** 3 ? `${(bytes / 1024 ** 2).toFixed(1)} MB` : `${(bytes / 1024 ** 3).toFixed(1)} GB`);

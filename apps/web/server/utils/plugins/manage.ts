@@ -1,11 +1,12 @@
 import { randomBytes } from "node:crypto";
 import { PLUGIN_ROLE } from "@flawtrail/core";
 import type { Plugin, PluginVersion } from "@flawtrail/db";
-import { PLUGIN_EVENTS, PLUGIN_PERMISSIONS, SettingError, everyMs, isSecret, missingSettings, readSecret, readSettings, secretHosts, toolName, type PluginManifest, type SettingValues, type ToolLevel } from "@flawtrail/plugin-kit";
+import { PLUGIN_EVENTS, PLUGIN_PERMISSIONS, SettingError, everyMs, isSecret, keySettings, missingSettings, readSecret, readSettings, secretHosts, toolName, type PluginManifest, type SettingValues, type ToolLevel } from "@flawtrail/plugin-kit";
 import { iconSource } from "@flawtrail/plugin-kit/icon";
 import { fileProblem, openVersion } from "./active";
 import { publicOrigin } from "./calls";
 import { withdrawnReason, type PluginFile } from "./catalog";
+import { keysFor } from "./keys";
 
 // Installing, updating, setting up and removing plugins.
 
@@ -43,6 +44,8 @@ export interface Description {
   settings: { key: string; label: string }[];
   /** Where each secret is sent. */
   secrets: { label: string; hosts: string[] }[];
+  /** Keys that Flawtrail makes and uses for it. */
+  keys: string[];
   events: string[];
   schedules: { label: string; every: string }[];
   hooks: string[];
@@ -79,6 +82,7 @@ export function describePlugin(pkg: { manifest: PluginManifest; readme: string; 
     hosts: m.hosts,
     settings: m.settings.map(({ key, label }) => ({ key, label })),
     secrets: m.settings.filter(isSecret).map((s) => ({ label: s.label, hosts: [...secretHosts(m, s.key)] })),
+    keys: keySettings(m).map((s) => s.label),
     events: m.events.map((e) => PLUGIN_EVENTS[e].label),
     schedules: m.schedules.map((s) => ({ label: s.label, every: s.every })),
     hooks: m.hooks.map((h) => h.label),
@@ -176,13 +180,14 @@ export async function installPlugin(file: Omit<PluginFile, "package"> & { packag
   }
   const secrets = Object.fromEntries(Object.entries((existing?.secrets ?? {}) as Record<string, string>).filter(([k]) => m.settings.some((s) => s.key === k && isSecret(s))));
   if (existing) for (const key of movedSecrets({ manifest: old?.manifest ?? { ...m, hosts: [], settings: [] }, settings: existing.settings as SettingValues }, { manifest: m, settings }, Object.keys(secrets))) delete secrets[key];
+  const keys = await keysFor(m, (existing?.keys ?? {}) as Record<string, string>);
   const missing = missingSettings(m, settings, Object.keys(secrets));
   // On from the start when there is nothing to fill in. An update doesn't turn on what someone turned off.
   const enabled = !missing.length && (existing ? existing.enabled || !!existing.stopped : true);
   const stopped = missing.length && existing?.enabled ? `Enter ${missing.join(", ")} to turn it on again.` : "";
 
   const plugin = await prisma.$transaction(async (tx) => {
-    const data = { enabled, stopped, settings, secrets, events: m.events, reportKeys: m.report.map((r) => r.key), accountId };
+    const data = { enabled, stopped, settings, secrets, keys, events: m.events, reportKeys: m.report.map((r) => r.key), accountId };
     await tx.plugin.upsert({ where: { id: m.id }, update: data, create: { id: m.id, ...data, hookToken: newHookToken(), installedById: byId } });
     const version = await tx.pluginVersion.upsert({
       where: { pluginId_sha256: { pluginId: m.id, sha256: file.sha256 } },

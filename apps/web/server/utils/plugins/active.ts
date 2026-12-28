@@ -19,6 +19,8 @@ export interface ActivePlugin {
   settings: SettingValues;
   /** Encrypted, by key. */
   secrets: Record<string, string>;
+  /** The same of the settings that hold keys. */
+  keys: Record<string, string>;
   package: OpenPlugin;
 }
 
@@ -66,7 +68,7 @@ async function activate(row: Row): Promise<ActivePlugin | null> {
     await stopPlugin(row.id, fileProblem({ sha256: row.version.sha256, file }));
     return null;
   }
-  return { id: row.id, repository: row.version.repository, accountId: row.accountId, agentTools: row.agentTools, settings: row.settings as SettingValues, secrets: row.secrets as Record<string, string>, package: pkg };
+  return { id: row.id, repository: row.version.repository, accountId: row.accountId, agentTools: row.agentTools, settings: row.settings as SettingValues, secrets: row.secrets as Record<string, string>, keys: row.keys as Record<string, string>, package: pkg };
 }
 
 /** Plugins that are on. None while the master switch is off. */

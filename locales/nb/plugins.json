@@ -5,5 +5,32 @@
     "open": "Åpne {{name}}",
     "copy": "Kopier {{name}}",
     "save": "Lagre {{name}}"
+  },
+  "keys": {
+    "signing": "Offentlig signeringsnøkkel",
+    "copyKey": "Kopier",
+    "keyCopied": "Nøkkelen er kopiert",
+    "signingHelp": "Denne er ikke hemmelig. Andre bruker den for å kontrollere det {{name}} signerer.",
+    "made": "Krypteringsnøkkelen ble opprettet {{day}}.",
+    "older_one": "{{count}} eldre nøkkel er beholdt, for å dekryptere det som ble sendt før.",
+    "older_other": "{{count}} eldre nøkler er beholdt, for å dekryptere det som ble sendt før.",
+    "noCopy": "Det finnes ingen lagret kopi av disse private nøklene ennå. Mister dere databasen eller krypteringsnøkkelen til Flawtrail, kan ingenting som er sendt til {{name}}, dekrypteres uten en kopi.",
+    "copied": "En kopi ble lagret {{day}}.",
+    "broken": "Disse nøklene kan ikke leses lenger, fordi krypteringsnøkkelen til Flawtrail er byttet. Legg inn en lagret kopi for å fortsette.",
+    "save": "Lagre en kopi",
+    "saved": "Kopien er lagret",
+    "savedHelp": "Oppbevar den i et passordprogram. Den som har filen, kan lese alt som er kryptert for utvidelsen.",
+    "use": "Bruk en lagret kopi",
+    "file": "En lagret kopi av {{label}}",
+    "used": "Nøklene er erstattet av den lagrede kopien",
+    "replace": "Ny krypteringsnøkkel",
+    "replaced": "Ny krypteringsnøkkel er opprettet",
+    "replacedHelp": "Lagre en ny kopi også: Den du har, inneholder ikke den nye nøkkelen.",
+    "replaceTitle": "Opprette en ny krypteringsnøkkel?",
+    "replaceText": "Gjør dette hvis noen kan ha fått tak i den private nøkkelen. Den gamle nøkkelen beholdes, så {{name}} fortsatt kan lese det som ble sendt før. Signeringsnøkkelen er den samme.",
+    "replaceDo": "Opprett en ny nøkkel",
+    "useTitle": "Bruke nøklene i denne filen?",
+    "useText": "{{file}} erstatter signeringsnøkkelen og krypteringsnøkkelen. Krypteringsnøklene dere har nå, beholdes for å lese det som ble sendt før. Signeringsnøkkelen dere har nå, beholdes ikke.",
+    "useDo": "Bruk disse nøklene"
   }
 }

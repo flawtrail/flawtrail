@@ -121,7 +121,7 @@ describe("what a tool may do", () => {
 
   it("reads and writes at once, and waits for a person before anything is sent", async () => {
     const plugin = await testPlugin(folder(SERVER), options);
-    expect(await plugin.tool("listen", { channel: 3 })).toEqual({ channel: 3, who: { id: "a1", name: "Scout", agent: true, canPlan: false }, on: "static" });
+    expect(await plugin.tool("listen", { channel: 3 })).toEqual({ channel: 3, who: { id: "a1", name: "Scout", agent: true, canPlan: false, canTriage: false, managesPlugins: false }, on: "static" });
     expect(await plugin.tool("write_down", { finding: "f1", text: "Heard it" })).toEqual({ written: true });
     await plugin.tool("write_down", { finding: "f1", text: "Heard it" });
     expect(plugin.seen.comments).toEqual([{ findingId: "f1", text: "Heard it", visibility: "internal", thread: "air", key: "Heard it", from: "Tower" }]);

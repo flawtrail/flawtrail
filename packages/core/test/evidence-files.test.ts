@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CAPTURE_MIME, EVIDENCE_ACCEPT, TEXT_MIME, endingOf, fileShape, fileSize, isOtherFile, mayBeCalled, otherFile, storedEnding } from "@flawtrail/core";
+import { CAPTURE_MIME, EVIDENCE_ACCEPT, TEXT_MIME, endingOf, fileShape, fileSize, isOtherFile, mayBeCalled, otherFile, storedEnding, UNKNOWN_MIME, unknownName } from "@flawtrail/core";
 
 const text = (s: string) => new TextEncoder().encode(s);
 const CAPTURE = new Uint8Array([0xd4, 0xc3, 0xb2, 0xa1, 2, 0, 4, 0]);
@@ -36,6 +36,12 @@ describe("files that can be evidence", () => {
     expect(mayBeCalled(CAPTURE_MIME, "a.txt")).toBe(false);
     expect([storedEnding("image/jpeg", "a.png"), storedEnding("application/pdf", ""), storedEnding(TEXT_MIME, "x.PY"), storedEnding(TEXT_MIME, "x.exe"), storedEnding(CAPTURE_MIME, "x")]).toEqual(["jpg", "pdf", "py", "txt", "pcap"]);
     expect(["image/png", "application/pdf", TEXT_MIME, CAPTURE_MIME].map(fileShape)).toEqual(["picture", "pdf", "text", "capture"]);
+  });
+
+  it("can be something Flawtrail knows nothing about, by a name that starts nothing", () => {
+    for (const name of ["poc.zip", "video.MP4", "notes.txt", "scan.pcap", "letter.docx"]) expect(unknownName(name)).toBe(name);
+    expect(["poc.exe", "run.bat", "a.zip.scr", "link.lnk", "disk.iso", "macro.docm", "noending", ""].map(unknownName)).toEqual(["poc.exe.bin", "run.bat.bin", "a.zip.scr.bin", "link.lnk.bin", "disk.iso.bin", "macro.docm.bin", "noending.bin", "file.bin"]);
+    expect([mayBeCalled(UNKNOWN_MIME, "a.exe"), mayBeCalled(UNKNOWN_MIME, "a.zip"), storedEnding(UNKNOWN_MIME, "a.zip"), storedEnding(UNKNOWN_MIME, "a.exe"), fileShape(UNKNOWN_MIME)]).toEqual([false, true, "zip", "bin", "unknown"]);
   });
 
   it("are offered by every file field", () => {

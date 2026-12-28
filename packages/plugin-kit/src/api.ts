@@ -1,6 +1,6 @@
 import type { z } from "zod";
 import type { PluginEventName } from "./events.ts";
-import type { actionResult, checkResult, exportResult, hookResult, importResult, panelResult, PluginIssue, PluginReport, reviewResult, widgetResult } from "./results.ts";
+import type { actionResult, checkResult, exportResult, hookResult, importResult, panelResult, PluginEvidence, PluginIssue, PluginReport, reviewResult, widgetResult } from "./results.ts";
 import type { SettingValue } from "./settings.ts";
 import type { RequestState, ToolInput } from "./tools.ts";
 
@@ -142,6 +142,11 @@ export interface EvidenceItem {
   internal: boolean;
   createdAt: string;
 }
+/** A file that Flawtrail couldn't keep, and why. */
+export interface RefusedFile {
+  name: string;
+  why: string;
+}
 /** What became of something the plugin reported to the shared inbox. */
 export interface InboxReport {
   id: string;
@@ -183,32 +188,50 @@ export type StorageScope = { finding: string } | { engagement: string };
 export interface FetchOptions {
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   headers?: Record<string, string>;
-  /** Text, or anything else to send as JSON. */
+  /** Text, bytes, or anything else to send as JSON. */
   body?: unknown;
+  /** "bytes": the answer stays with Flawtrail and is in `bytes`, up to 64 MB. As text it can be 5 MB. */
+  as?: "text" | "bytes";
   /**
    * How to sign in, by the keys of secrets in the plugin's settings. Flawtrail
    * fills them in; the plugin never sees them. `before` is what the header has
    * in front of the secret, for "Authorization: Token …" and the like.
    */
   auth?: { bearer: string } | { basic: [user: string, secret: string] } | { header: [name: string, secret: string, before?: string] };
-  /** Seconds to wait, up to 30. */
+  /** Seconds to wait, up to 30, or 100 for bytes. */
   timeout?: number;
 }
 export interface FetchResponse {
   status: number;
   ok: boolean;
   headers: Record<string, string>;
+  /** Empty when it was fetched as bytes. */
   text: string;
+  bytes: Bytes | null;
   json<T = unknown>(): T;
 }
+
+/**
+ * A file, an encrypted message or anything else that isn't text. The plugin
+ * never holds it: this is what to call it by while the plugin runs, and
+ * afterwards it is gone.
+ */
+export interface Bytes {
+  readonly bytes: string;
+  readonly size: number;
+  /** Hex. */
+  readonly sha256: string;
+}
+/** How bytes are written as text. */
+export type BytesForm = "text" | "hex" | "base64";
 
 export interface Flawtrail {
   readonly api: number;
   readonly plugin: { id: string; version: string };
   /** What an administrator filled in. Secrets aren't here. */
   readonly settings: Record<string, SettingValue>;
-  /** Who started this, or null when Flawtrail did. `agent`: an AI agent, by using one of the plugin's tools. `canPlan`: they can make engagements. */
-  readonly person: { id: string; name: string; agent: boolean; canPlan: boolean } | null;
+  /** Who started this, or null when Flawtrail did. `agent`: an AI agent, by using one of the plugin's tools. `canPlan`: they can make engagements. `canTriage`: they triage the shared inbox. `managesPlugins`: they may change the plugin's settings. */
+  readonly person: { id: string; name: string; agent: boolean; canPlan: boolean; canTriage: boolean; managesPlugins: boolean } | null;
   readonly organisation: string;
   /** A full address of a page in Flawtrail, for messages that leave it. */
   url(path: string): string;
@@ -250,7 +273,8 @@ export interface Flawtrail {
   };
   readonly systems: { list(o?: Paging): Promise<Page<SystemRecord>>; get(id: string): Promise<SystemRecord> };
   readonly findings: {
-    list(o?: { engagementId?: string; status?: RemediationStatus[]; updatedAfter?: string; ticket?: boolean } & Paging): Promise<Page<FindingSummary>>;
+    /** `ids`: only these, up to 200. Ones that can't be read are left out. */
+    list(o?: { ids?: string[]; engagementId?: string; status?: RemediationStatus[]; updatedAfter?: string; ticket?: boolean } & Paging): Promise<Page<FindingSummary>>;
     get(id: string): Promise<FindingDetail>;
     update(id: string, change: { ticket?: string; status?: "open" | "in_progress" }): Promise<void>;
     requestRetest(id: string, note?: string): Promise<void>;
@@ -300,10 +324,25 @@ export interface Flawtrail {
      * Up to 100 at a time, all of them or none. The same rule and group is one
      * report for good: `known` ones are left as they are, also when somebody
      * dismissed them. Throws `limit` while 200 of the plugin's reports wait.
+     * Evidence can be a file of any kind, up to 25 MB: what Flawtrail doesn't
+     * know is only ever downloaded. `refused` are the files it couldn't keep.
      */
-    add(reports: PluginReport[]): Promise<{ added: number; known: number }>;
-    /** The plugin's own reports. With `finding`, the ones that became that finding or were added to it. */
-    list(o?: { finding?: string } & Paging): Promise<Page<InboxReport>>;
+    add(reports: PluginReport[]): Promise<{ added: number; known: number; refused: (RefusedFile & { rule: string; group: string })[] }>;
+    /**
+     * More evidence for one of the plugin's reports. It goes to the finding that
+     * the report became, for the team only, or to the report itself while it
+     * waits, or when that finding is released or can't be changed any more.
+     */
+    attach(report: { rule: string; group?: string }, evidence: PluginEvidence[]): Promise<{ to: "report" | "finding"; refused: RefusedFile[] }>;
+    /**
+     * Dismisses one of the plugin's reports, for whoever started this: they need
+     * the right to triage the inbox (`person.canTriage`), so an event, a schedule
+     * or an agent can't. For a button that also tells the other system. `false`
+     * when somebody has decided about it already.
+     */
+    dismiss(report: { rule: string; group?: string }, reason?: string): Promise<{ dismissed: boolean }>;
+    /** The plugin's own reports. With `finding`, the ones that became that finding or were added to it. With `report`, only that one. */
+    list(o?: { finding?: string; report?: { rule: string; group?: string } } & Paging): Promise<Page<InboxReport>>;
   };
   readonly templates: {
     add(
@@ -325,9 +364,11 @@ export interface Flawtrail {
      * What is stored with one finding or engagement. Without a scope, everything
      * the plugin stored; when a person started the run, only what is stored with
      * the findings and engagements they can open, and the formats of importers.
+     * `"shared"`: only what belongs to no finding or engagement, for anybody who
+     * started the run. Decide yourself what they may see of it.
      * The newest 5,000 first.
      */
-    list<T = unknown>(prefix?: string, scope?: StorageScope): Promise<{ key: string; value: T; finding: string | null; engagement: string | null }[]>;
+    list<T = unknown>(prefix?: string, scope?: StorageScope | "shared"): Promise<{ key: string; value: T; finding: string | null; engagement: string | null }[]>;
   };
   readonly secrets: {
     has(key: string): Promise<boolean>;
@@ -337,6 +378,34 @@ export interface Flawtrail {
     sign(key: string, text: string): Promise<string>;
     verify(key: string, text: string, hexSignature: string): Promise<boolean>;
   };
+  /**
+   * A setting of type "keys": Flawtrail makes the keys and keeps them, and the
+   * plugin uses them by the name of the setting. `content` is bytes, or text to
+   * use as UTF-8. Encryption is the format of age (age-encryption.org), and a
+   * signature is Ed25519, as hex.
+   */
+  readonly keys: {
+    /** `encryption` (age1pq1…) and `signing` (flawtrail1…) are for others to know. `made`: the day of the first one. It can be replaced, `signing` never is. */
+    public(key: string): Promise<{ encryption: string; signing: string; made: string }>;
+    sign(key: string, content: Bytes | string): Promise<string>;
+    /** `signer`: somebody's public key for signing, flawtrail1…. */
+    verify(signer: string, content: Bytes | string, signature: string): Promise<boolean>;
+    /** For whoever has this public key. */
+    encrypt(recipient: string, content: Bytes | string): Promise<Bytes>;
+    /** `recipient`: which of its own public keys it was encrypted for. Older ones still work. Throws `invalid` when none does. */
+    decrypt(key: string, bytes: Bytes): Promise<{ content: Bytes; recipient: string }>;
+  };
+  /** Up to 256 MB at the same time. */
+  readonly bytes: {
+    from(text: string, as?: BytesForm): Promise<Bytes>;
+    /** One after the other. Text goes in as UTF-8. */
+    join(parts: (Bytes | string)[]): Promise<Bytes>;
+    /** From one place up to, and not including, another. */
+    slice(b: Bytes, from: number, to?: number): Promise<Bytes>;
+    read(b: Bytes, as?: BytesForm, from?: number, to?: number): Promise<string>;
+    /** Lets go of them before the run ends. */
+    drop(b: Bytes): Promise<void>;
+  };
   /** What someone is importing, for an importer with `archive`. Read one, keep what you need of it, then read the next. */
   readonly files: { text(name: string): Promise<string> };
   fetch(url: string | { secret: string }, options?: FetchOptions): Promise<FetchResponse>;
@@ -344,6 +413,10 @@ export interface Flawtrail {
   /** Reads XML. Elements are always lists; attributes start with "@"; see xmlText and xmlAttr. */
   xml(text: string): Record<string, XmlNode[]>;
   sha256(text: string): string;
+  /** A new random one. */
+  uuid(): string;
+  /** What a vector amounts to, as Flawtrail counts it. Null unless it is CVSS 3.1 or 4.0 with every base value. */
+  cvss(vector: string): { vector: string; score: number; severity: Severity } | null;
   sleep(ms: number): Promise<void>;
   readonly log: Record<"info" | "warn" | "error", (message: string, details?: unknown) => void>;
 }

@@ -8,6 +8,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./package": "./src/package.ts",
+    "./bytes": "./src/bytes.ts",
+    "./keys": "./src/keys.ts",
     "./permissions": "./src/permissions.ts",
     "./icon": "./src/icon.ts",
     "./levels": "./src/levels.ts",
@@ -34,6 +36,9 @@
   },
   "dependencies": {
     "@jitl/quickjs-wasmfile-release-sync": "0.32.0",
+    "@scure/base": "^2.5.1",
+    "ae-cvss-calculator": "1.0.13",
+    "age-encryption": "^0.4.0",
     "esbuild": "^0.28.0",
     "fast-xml-parser": "^5.12.1",
     "quickjs-emscripten-core": "0.32.0",

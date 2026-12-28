@@ -29,9 +29,10 @@ export const canCorrect = (agent: SessionUser, f: { state: string; releasedAt: D
 // ---------------------------------------------------------------------------
 // Reading
 
-const PDF_AND_CAPTURE: Partial<Record<FileShape, string>> = {
+const NOT_READ: Partial<Record<FileShape, string>> = {
   pdf: "A PDF can't be read here. Ask a person what is in it.",
   capture: "A network capture can't be read here. Ask a person what is in it.",
+  unknown: "This file can't be read here. Ask a person what is in it.",
 };
 
 async function pictureFor(asset: Asset): Promise<{ picture: { mimeType: string; data: string } } | { message: string }> {
@@ -66,7 +67,7 @@ export async function readEvidence(agent: SessionUser, id: string, { from, limit
     next,
     ...(next !== null && { message: `There is more: the longest text has ${longest} characters. Read on with from: ${next}.` }),
     ...(shape === "picture" && (await pictureFor(e.asset!))),
-    ...(shape && PDF_AND_CAPTURE[shape] && { message: PDF_AND_CAPTURE[shape] }),
+    ...(shape && NOT_READ[shape] && { message: NOT_READ[shape] }),
   };
 }
 

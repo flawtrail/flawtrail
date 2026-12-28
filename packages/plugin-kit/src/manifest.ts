@@ -42,6 +42,8 @@ export const settingSchema = z.discriminatedUnion("type", [
   z.strictObject({ ...field, type: z.literal("secret"), required: z.boolean().default(false), hosts: z.array(host).max(10).optional() }),
   // A whole address that is itself the secret (an incoming webhook).
   z.strictObject({ ...field, type: z.literal("secretUrl"), required: z.boolean().default(false), hosts: z.array(host).min(1).max(10) }),
+  // Keys that Flawtrail makes and keeps. The plugin encrypts, decrypts and signs with them (flawtrail.keys) and never sees them.
+  z.strictObject({ key: id, label: line(80), help: z.string().max(300).optional(), type: z.literal("keys") }),
 ]);
 export type SettingDefinition = z.infer<typeof settingSchema>;
 

@@ -16,7 +16,7 @@ export const PLUGIN_PERMISSIONS = {
   "write:engagements": "Create engagements when requested by somebody who can plan them",
   "write:triage": "Add findings to triage",
   "write:accept": "Accept findings from triage without a person's approval",
-  "write:inbox": "Report findings to the shared inbox, and follow the status of its own reports",
+  "write:inbox": "Report findings to the shared inbox, and follow or dismiss its own reports there",
   "write:templates": "Add finding templates",
   "write:away": "Update people's time away, matched by email address",
 } as const;
@@ -46,6 +46,8 @@ export const PLUGIN_METHODS = {
   "triage.accept": ["read:findings", "read:drafts", "write:accept"],
   "inbox.add": ["write:inbox"],
   "inbox.list": ["write:inbox"],
+  "inbox.attach": ["write:inbox"],
+  "inbox.dismiss": ["write:inbox"],
   "templates.add": ["write:templates"],
   "storage.get": [],
   "storage.set": [],
@@ -59,6 +61,17 @@ export const PLUGIN_METHODS = {
   "secrets.matches": [],
   "secrets.sign": [],
   "secrets.verify": [],
+  // Its own keys, and what it holds during this run.
+  "keys.public": [],
+  "keys.sign": [],
+  "keys.verify": [],
+  "keys.encrypt": [],
+  "keys.decrypt": [],
+  "bytes.from": [],
+  "bytes.join": [],
+  "bytes.slice": [],
+  "bytes.read": [],
+  "bytes.drop": [],
   // What the person chose to import, and nothing else.
   "files.part": [],
   // The hosts in the manifest decide what this may reach.

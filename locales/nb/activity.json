@@ -182,6 +182,8 @@
     "added_plugin_repository": "la til plugin-kilden {{what}}, som ikke er klarert",
     "removed_plugin_repository": "fjernet plugin-kilden {{what}}",
     "changed_plugin": "endret pluginen {{what}}",
+    "copied_plugin_keys": "lagret en kopi av de private nøklene til pluginen {{what}}",
+    "changed_plugin_keys": "endret nøklene til pluginen {{what}}",
     "renewed_plugin_address": "laget nye webhook-adresser for pluginen {{what}}",
     "stopped_plugin": "stoppet pluginen {{what}}",
     "removed_plugin": "fjernet pluginen {{what}}",

@@ -2,6 +2,7 @@
 import { VIEW_COLORS } from "@flawtrail/plugin-kit/view/document";
 import type { ViewContext } from "@flawtrail/plugin-kit/view";
 import { Button, Dialog, toast } from "@flawtrail/ui";
+import type { InboxDetail } from "~/components/inbox/InboxPreview.vue";
 
 // A plugin's own screen, in a frame with an origin of its own: no cookies,
 // nothing loaded or fetched, no way into this page. It asks for things over a message channel,
@@ -17,11 +18,15 @@ const props = defineProps<{
 }>();
 
 const { me, user } = useMe();
+const route = useRoute();
+/** Where in a screen that is a page somebody is. The rest of the address belongs to Flawtrail. */
+const at = computed(() => (props.page && typeof route.query.at === "string" ? route.query.at.slice(0, 200) : ""));
 const { offered: offersAway, show: showAway } = useTimeAway();
 const colorMode = useColorMode();
 const { look } = useBrand();
 const { load: loadCounts } = usePluginCounts();
 const { load: loadPlugins } = usePlugins();
+const { load: loadWaiting } = useWaiting();
 const frame = ref<HTMLIFrameElement | null>(null);
 const height = ref(80);
 // The frame loads after this page listens, so its first message isn't missed.
@@ -45,7 +50,7 @@ function connect(e: MessageEvent) {
   const channel = new MessageChannel();
   port = channel.port1;
   port.onmessage = ({ data }) => void receive(channel.port1, data);
-  const context: ViewContext = { engagementId: props.place?.engagementId ?? null, findingId: props.place?.findingId ?? null, person: { name: user.value?.name ?? "", timeAway: offersAway.value }, language: navigator.language };
+  const context: ViewContext = { engagementId: props.place?.engagementId ?? null, findingId: props.place?.findingId ?? null, person: { name: user.value?.name ?? "", timeAway: offersAway.value }, language: navigator.language, at: at.value };
   // "*": the frame has no origin to name. The check above made sure it is ours.
   frame.value.contentWindow.postMessage({ flawtrail: 1, theme: theme(), page: props.page, context }, "*", [channel.port2]);
   void sendTypeface();
@@ -78,6 +83,8 @@ async function answer(m: Record<string, unknown>): Promise<unknown> {
       return null;
     case "open":
       return open(text(m.href, 2000));
+    case "go":
+      return go(text(m.at, 200), m.replace === true);
     case "assign":
       needsClick();
       return assign(text(m.engagement, 64), text(m.person, 64));
@@ -88,6 +95,9 @@ async function answer(m: Record<string, unknown>): Promise<unknown> {
     case "review":
       needsClick();
       return readFirst(m.request ? { request: text(m.request, 64) } : { plugin: props.plugin.id, tool: text(m.tool, 40), input: (m.input ?? {}) as Record<string, unknown> });
+    case "accept":
+      needsClick();
+      return accept(text(m.report, 64));
     case "changed":
       void loadCounts();
       // The formats that people make are in the import window.
@@ -105,6 +115,13 @@ async function answer(m: Record<string, unknown>): Promise<unknown> {
       throw new Error("Flawtrail doesn't know this request.");
   }
 }
+
+// A step in the address for each place in the screen, so Back works there too.
+function go(to: string, replace: boolean) {
+  if (!props.page) port?.postMessage({ type: "at", at: to });
+  else void navigateTo({ query: { ...route.query, at: to || undefined }, hash: route.hash }, { replace });
+}
+watch(at, (at) => port?.postMessage({ type: "at", at }));
 
 // Another site only opens when the person sees where it goes and agrees.
 const leaving = ref("");
@@ -136,6 +153,33 @@ watch(assignOpen, (open) => {
   assigning.value = null;
 });
 
+// The same goes for a report that becomes a finding: that happens in the window
+// of the inbox, with the rights of whoever looks.
+const accepting = ref<{ item: InboxDetail; accepted: boolean; done: (accepted: boolean) => void } | null>(null);
+const acceptOpen = ref(false);
+async function accept(report: string) {
+  if (accepting.value) throw new Error("That window is already open.");
+  const item = await api<InboxDetail>(`/api/inbox/${encodeURIComponent(report)}`, { quiet: true });
+  if (item.source !== "plugin" || !item.access.canSort) throw new Error("Only people who triage the inbox can accept this report.");
+  if (item.state !== "waiting") throw new Error("Somebody else just triaged this report.");
+  if (accepting.value) throw new Error("That window is already open.");
+  return new Promise<boolean>((done) => {
+    accepting.value = { item, accepted: false, done };
+    acceptOpen.value = true;
+  });
+}
+const accepted = () => accepting.value && (accepting.value.accepted = true);
+const readAgain = () => toast.warning($t("findings.changes.unread"), { description: $t("findings.changes.readFirst") });
+watch(acceptOpen, async (o) => {
+  if (o) return;
+  // The window closes a moment before it says how it went.
+  await nextTick();
+  const a = accepting.value;
+  accepting.value = null;
+  a?.done(a.accepted);
+  if (a?.accepted) void loadWaiting();
+});
+
 onMounted(() => {
   window.addEventListener("message", connect);
   src.value = `/api/plugins/${props.plugin.id}/views/${props.view.id}`;
@@ -164,6 +208,7 @@ watch(() => props.page, (page) => port?.postMessage({ type: "page", page }));
     :style="fit ? { height: `${height}px` } : undefined"
   />
   <EngAssignDialog v-model:open="assignOpen" :engagement="assigning?.engagement" :person="assigning?.person" @saved="assigning && (assigning.saved = true)" />
+  <InboxAcceptDialog v-model:open="acceptOpen" :items="accepting ? [accepting.item] : []" :guess="accepting?.item ?? null" @accepted="accepted" @changed="readAgain" />
   <Dialog v-model:open="leavingOpen" size="sm" title="Open external site?">
     <p class="text-sm text-ink-2">This link from {{ pluginOrigin(plugin) }} opens in a new tab:</p>
     <p class="mt-2 rounded-md bg-sunken px-3 py-2 font-mono text-xs text-ink [overflow-wrap:anywhere]">{{ leaving }}</p>

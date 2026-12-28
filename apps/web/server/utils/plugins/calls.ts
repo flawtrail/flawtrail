@@ -5,14 +5,17 @@ import { AWAY_KEPT_DAYS, AWAY_KIND_KEYS, AWAY_MAX, AWAY_NAME_MAX, ENGAGEMENT_TYP
 import { ImportError, issueFingerprint, issuesToImport } from "@flawtrail/core/imports";
 import { SOURCE, text as textIn } from "@flawtrail/i18n";
 import { OutboundError, queuePluginSchedules, requestOutbound, type Engagement, type Finding, type Prisma } from "@flawtrail/db";
-import { formatKeys, formatProblem, hostAllowed, isPluginMethod, isSecret, inboxInput, MAX_FORMATS, missingPermissions, readFormat, refusedAt, REPORT_VALUE_MAX, REQUEST_STATES, secretHosts, triageInput, type AwayRecord, type EngagementDetail, type EngagementSummary, type EvidenceItem, type FindingDetail, type FindingSummary, type InboxReport, type PersonRecord, type PluginMethod, type SystemRecord, type TeamMember, type ToolInput, type ToolLevel, type ToolRequest } from "@flawtrail/plugin-kit";
+import { formatKeys, formatProblem, hostAllowed, isPluginMethod, isSecret, evidenceInput, heldBytes, inboxInput, MAX_FORMATS, missingPermissions, readFormat, refusedAt, REPORT_VALUE_MAX, REQUEST_STATES, secretHosts, triageInput, type AwayRecord, type EngagementDetail, type EngagementSummary, type EvidenceItem, type FindingDetail, type FindingSummary, type InboxReport, type PersonRecord, type PluginMethod, type SystemRecord, type TeamMember, type ToolInput, type ToolLevel, type ToolRequest } from "@flawtrail/plugin-kit";
+import { BYTES_CALLS, CallError, MAX_BYTES, MAX_FETCHED_BYTES, type RunBytes } from "@flawtrail/plugin-kit/bytes";
+import { KEYS_CALLS } from "@flawtrail/plugin-kit/keys";
 import { z } from "zod";
 import { lockWords, type EngagementAccess, type FindingAccess } from "../access";
 import type { SessionUser } from "../auth";
 import { ownerList, ownersSelect } from "../parties";
 import { webLink } from "../validate";
 import type { ActivePlugin } from "./active";
-import { issueOf, reportFromPlugin } from "./inbox";
+import { attachFromPlugin, dismissFromPlugin, issueOf, markOf, reportFromPlugin } from "./inbox";
+import { ringOf } from "./keys";
 import type { ScanFiles } from "./scan-files";
 
 // Everything a plugin can ask Flawtrail for. Each call has to pass three checks:
@@ -35,6 +38,8 @@ export interface CallScope {
   /** An agent uses one of the plugin's tools: how far that goes. */
   level?: ToolLevel;
   fetches: number;
+  /** What it holds that isn't text: files, encrypted messages. */
+  bytes: RunBytes;
   /** What the person is importing, for an importer that reads its files itself. */
   files?: ScanFiles;
 }
@@ -44,7 +49,7 @@ const MAX_RESPONSE = 5 * 1024 * 1024;
 const MAX_VALUE = 64 * 1024;
 const MAX_VALUES = 20_000;
 
-class Refusal extends Error {
+export class Refusal extends Error {
   constructor(
     readonly code: "forbidden" | "not_found" | "invalid" | "conflict" | "limit" | "network",
     message: string,
@@ -232,18 +237,31 @@ function secretOf(s: CallScope, key: string, kind?: "secret" | "secretUrl"): str
 const headerName = z.string().regex(/^[A-Za-z0-9-]{1,60}$/, "That isn't a header name.");
 const headerValue = z.string().max(4000).regex(/^[\t\x20-\x7e\x80-\xff]*$/, "A header can't have line breaks.");
 /** What the connection itself needs, or what would say more about Flawtrail than the plugin was given. */
+/** One of its own reports in the inbox, by the names it gave it. */
+const whichReport = z.object({ rule: z.string().min(1).max(200), group: z.string().max(500).optional() });
 const OWN_HEADERS = new Set(["host", "content-length", "connection", "transfer-encoding", "upgrade", "te", "trailer", "expect", "cookie", "proxy-authorization", "accept-encoding"]);
 const fetchInput = z.tuple([
   z.union([z.string().max(4000), z.object({ secret: z.string().max(40) })]),
   z.object({
     method: z.enum(["GET", "POST", "PUT", "PATCH", "DELETE"]).default("GET"),
     headers: z.record(headerName, headerValue).default({}),
-    body: z.string().max(MAX_RESPONSE).nullish(),
+    body: z.union([z.string().max(MAX_RESPONSE), heldBytes]).nullish(),
+    /** Bytes stay here, so an answer can be a file. */
+    as: z.enum(["text", "bytes"]).default("text"),
     json: z.boolean().default(false),
     auth: z.union([z.object({ bearer: z.string().max(40) }), z.object({ basic: z.tuple([z.string().max(300), z.string().max(40)]) }), z.object({ header: z.tuple([headerName.refine((name) => !OWN_HEADERS.has(name.toLowerCase()), "Flawtrail sets that header itself."), z.string().max(40), headerValue.optional()]) })]).optional(),
-    timeout: z.number().min(1).max(30).default(15),
+    timeout: z.number().min(1).max(100).optional(),
   }),
 ]);
+
+/** Nor in what comes back as a file. Its length stays, because other places in it can count on that. */
+function blackOut(body: Buffer, secrets: string[]): Buffer {
+  for (const secret of secrets) {
+    if (secret.length <= 3) continue;
+    for (let at = body.indexOf(secret); at >= 0; at = body.indexOf(secret, at + 1)) body.fill("*", at, at + Buffer.byteLength(secret));
+  }
+  return body;
+}
 
 async function httpFetch(s: CallScope, [target, o]: z.infer<typeof fetchInput>) {
   if (++s.fetches > MAX_FETCHES) throw new Refusal("limit", `A plugin can send ${MAX_FETCHES} requests in one run.`);
@@ -278,10 +296,14 @@ async function httpFetch(s: CallScope, [target, o]: z.infer<typeof fetchInput>) 
       headers.authorization = `Basic ${encoded}`;
     }
   }
-  const r = await requestOutbound(url.href, { method: o.method, headers, body: o.method === "GET" ? null : (o.body ?? null), timeoutMs: o.timeout * 1000, maxBytes: MAX_RESPONSE, allowed: process.env.PLUGIN_ALLOWED_HOSTS ?? "", setting: "PLUGIN_ALLOWED_HOSTS" });
+  const asBytes = o.as === "bytes";
+  const sent = o.body && typeof o.body !== "string" ? s.bytes.get(o.body) : (o.body ?? null);
+  // Files take longer. Text doesn't, and somebody may be waiting for it.
+  const longest = asBytes || sent instanceof Uint8Array ? 100 : 30;
+  const r = await requestOutbound(url.href, { method: o.method, headers, body: o.method === "GET" ? null : sent, timeoutMs: Math.min(o.timeout ?? longest / 2, longest) * 1000, maxBytes: asBytes ? MAX_FETCHED_BYTES : MAX_RESPONSE, allowed: process.env.PLUGIN_ALLOWED_HOSTS ?? "", setting: "PLUGIN_ALLOWED_HOSTS" });
   // An echo service would otherwise hand the plugin what it isn't given.
   const hide = (text: string) => used.reduce((t, secret) => (secret.length > 3 ? t.replaceAll(secret, "[secret]") : t), text);
-  return { status: r.status, headers: Object.fromEntries(Object.entries(r.headers).filter(([k]) => k !== "set-cookie").map(([k, v]) => [k, hide(v)])), text: hide(r.body.toString("utf8")) };
+  return { status: r.status, headers: Object.fromEntries(Object.entries(r.headers).filter(([k]) => k !== "set-cookie").map(([k, v]) => [k, hide(v)])), text: asBytes ? "" : hide(r.body.toString("utf8")), ...(asBytes && { bytes: s.bytes.hold(blackOut(r.body, used)) }) };
 }
 
 // ── The calls ──
@@ -291,6 +313,13 @@ const text = (max: number) => z.string().trim().min(1).max(max);
 const CLOSED = new Set(["closed", "cancelled"]);
 const outsideName = z.string().trim().min(1).max(200);
 const commentOptions = z.object({ visibility: z.enum(["internal", "shared"]).default("internal"), thread: outsideName.optional(), key: outsideName.optional(), from: z.string().trim().max(120).transform((v) => v.replace(/\s+/g, " ")).optional(), at: z.iso.datetime({ offset: true }).optional() }).nullish();
+
+// The kit answers these, here as in the test harness.
+type Shared = Record<string, { input: z.ZodType; work: (s: never, args: never) => unknown }>;
+type Calls<K> = Record<keyof K, { input: z.ZodType; work: (s: CallScope, args: never) => Promise<unknown> }>;
+const handing = <K extends Shared>(calls: K, scope: (s: CallScope) => unknown) => Object.fromEntries(Object.entries(calls).map(([name, { input, work }]) => [name, { input, work: async (s: CallScope, args: never) => work(scope(s) as never, args) }])) as Calls<K>;
+const forBytes = <K extends Shared>(calls: K) => handing(calls, (s) => s.bytes);
+const forKeys = <K extends Shared>(calls: K) => handing(calls, (s) => ({ bytes: s.bytes, keys: (name: string) => ringOf(s.plugin, name) }));
 
 const CALLS: Record<PluginMethod, { input: z.ZodType; work: (s: CallScope, args: never) => Promise<unknown> }> = {
   "engagements.list": call(z.tuple([options({ ...paging, status: z.array(z.string().max(40)).max(10).optional(), updatedAfter: z.iso.datetime().optional(), team: z.boolean().optional() })]), async (s, [o]) => {
@@ -401,7 +430,7 @@ const CALLS: Record<PluginMethod, { input: z.ZodType; work: (s: CallScope, args:
   }),
 
   "findings.list": call(
-    z.tuple([options({ ...paging, engagementId: id.optional(), status: z.array(z.string().max(40)).max(10).optional(), updatedAfter: z.iso.datetime().optional(), ticket: z.boolean().optional() })]),
+    z.tuple([options({ ...paging, ids: z.array(id).max(200).optional(), engagementId: id.optional(), status: z.array(z.string().max(40)).max(10).optional(), updatedAfter: z.iso.datetime().optional(), ticket: z.boolean().optional() })]),
     async (s, [o]) => {
       const { idAfter, ...rest } = from(o);
       const where: Prisma.FindingWhereInput = {
@@ -409,7 +438,7 @@ const CALLS: Record<PluginMethod, { input: z.ZodType; work: (s: CallScope, args:
           await readable(s),
           drafts(s) ? { state: { not: "dismissed" } } : {},
           idAfter,
-          { engagementId: o.engagementId, status: o.status && { in: o.status }, updatedAt: o.updatedAfter ? { gt: new Date(o.updatedAfter) } : undefined, ticket: o.ticket === undefined ? undefined : o.ticket ? { not: "" } : "" },
+          { id: o.ids && { in: o.ids }, engagementId: o.engagementId, status: o.status && { in: o.status }, updatedAt: o.updatedAfter ? { gt: new Date(o.updatedAfter) } : undefined, ticket: o.ticket === undefined ? undefined : o.ticket ? { not: "" } : "" },
         ],
       };
       // What a connected app can read at all, it reads in full.
@@ -555,17 +584,39 @@ const CALLS: Record<PluginMethod, { input: z.ZodType; work: (s: CallScope, args:
   }),
   "inbox.add": call(z.tuple([inboxInput]), async (s, [reports]) => {
     if (s.person && !mayReport(s.person)) throw new Refusal("forbidden", "Your role doesn't allow reporting findings.");
-    const { added, known, room } = await reportFromPlugin(s.plugin, reports);
+    const { added, known, room, refused } = await reportFromPlugin(s.plugin, reports, s.bytes);
     if (!room) throw new Refusal("limit", `${INBOX_WAITING_MAX} of the plugin's reports are already waiting in the inbox. Triage some of them first.`);
     for (const r of added) await record(s, { action: "reported_finding", entityType: "inbox", entityId: r.id, metadata: { title: r.title, severity: r.severity } });
-    return { added: added.length, known };
+    return { added: added.length, known, refused };
   }),
-  "inbox.list": call(z.tuple([options({ ...paging, finding: id.optional() })]), async (s, [o]) => {
+  "inbox.attach": call(z.tuple([whichReport, evidenceInput]), async (s, [which, evidence]) => {
+    if (s.person && !mayReport(s.person)) throw new Refusal("forbidden", "Your role doesn't allow reporting findings.");
+    const r = await attachFromPlugin(s.plugin, which, evidence, s.bytes, async (findingId) => {
+      const finding = await prisma.finding.findUnique({ where: { id: findingId }, include: { engagement: { select: { status: true, lock: true } } } });
+      if (!finding || finding.releasedAt || finding.engagement.lock || CLOSED.has(finding.engagement.status)) return false;
+      if (s.person) await writable(s, finding.engagementId);
+      return true;
+    });
+    if (!r) throw new Refusal("not_found", "The plugin has no such report in the inbox.");
+    if (r.finding && r.kinds.length) {
+      const { id: findingId, engagementId, systemId, number, title } = r.finding;
+      for (const kind of r.kinds) await record(s, { action: "added_evidence", entityType: "finding", entityId: findingId, engagementId, findingId, systemId, metadata: { number, title, kind, internal: true, retest: false } });
+    }
+    return { to: r.finding ? "finding" : "report", refused: r.refused };
+  }),
+  "inbox.dismiss": call(z.tuple([whichReport, z.string().trim().max(2000).default("")]), async (s, [which, reason]) => {
+    if (!s.person || s.person.kind === "agent" || !maySortInbox(s.person)) throw new Refusal("forbidden", "Only people who triage the inbox can dismiss a report.");
+    const r = await dismissFromPlugin(s.plugin, which, s.person.id, reason);
+    if (!r) throw new Refusal("not_found", "The plugin has no such report in the inbox.");
+    if (r.dismissed) await record(s, { action: "dismissed_report", entityType: "inbox", entityId: r.id, metadata: { title: r.title } });
+    return { dismissed: r.dismissed };
+  }),
+  "inbox.list": call(z.tuple([options({ ...paging, finding: id.optional(), report: whichReport.optional() })]), async (s, [o]) => {
     const { idAfter, ...rest } = from(o);
     const mayRead = await readable(s);
     // What waits is for those who sort the inbox. Anyone else learns only about findings they can open.
     const some: Prisma.InboxItemWhereInput = o.finding ? { finding: { AND: [{ id: o.finding }, mayRead] } } : s.person && !maySortInbox(s.person) ? { finding: mayRead } : {};
-    const { items, next } = await page(o, prisma.inboxItem.findMany({ where: { AND: [{ reporterId: s.plugin.accountId, source: "plugin" }, some, idAfter] }, ...rest }), (r) => r);
+    const { items, next } = await page(o, prisma.inboxItem.findMany({ where: { AND: [{ reporterId: s.plugin.accountId, source: "plugin", fingerprint: o.report && markOf(s.plugin.id, o.report) }, some, idAfter] }, ...rest }), (r) => r);
     const open = new Set((await prisma.finding.findMany({ where: { AND: [{ id: { in: items.flatMap((r) => r.findingId ?? []) } }, mayRead] }, select: { id: true } })).map((f) => f.id));
     return { items: items.map((r): InboxReport => ({ id: r.id, ...issueOf(r.fingerprint!), state: r.state as InboxReport["state"], finding: r.findingId && open.has(r.findingId) ? r.findingId : null })), next };
   }),
@@ -644,7 +695,11 @@ const CALLS: Record<PluginMethod, { input: z.ZodType; work: (s: CallScope, args:
     if (count) await report?.changed();
     return null;
   }),
-  "storage.list": call(z.tuple([z.string().max(200).nullish(), storageScope]), async (s, [prefix, at]) => {
+  "storage.list": call(z.tuple([z.string().max(200).nullish(), z.union([storageScope, z.literal("shared")])]), async (s, [prefix, at]) => {
+    if (at === "shared") {
+      const rows = await prisma.pluginStore.findMany({ where: { AND: [{ pluginId: s.plugin.id, scope: "", key: { startsWith: prefix ?? "" } }, alive()] }, orderBy: { id: "desc" }, take: 5000 });
+      return rows.map((r) => ({ key: r.key, value: r.value, finding: null, engagement: null }));
+    }
     const { scope } = await place(s, at);
     // Somebody gets what is about the findings and engagements they can open, and of what is about neither only the formats for importing.
     const formats = formatKeys(s.plugin.package.manifest).map((start) => ({ scope: "", key: { startsWith: start } }));
@@ -672,6 +727,9 @@ const CALLS: Record<PluginMethod, { input: z.ZodType; work: (s: CallScope, args:
     if (!part) throw new Refusal("not_found", "That file isn't part of the import.");
     return part;
   }),
+
+  ...forBytes(BYTES_CALLS),
+  ...forKeys(KEYS_CALLS),
 
   "http.fetch": call(fetchInput, httpFetch),
 };
@@ -747,7 +805,7 @@ export async function answerCall(s: CallScope, method: string, args: string): Pr
 }
 
 function explain(e: unknown, what: string): { message: string; code: string } {
-  if (e instanceof Refusal) return { message: e.message, code: e.code };
+  if (e instanceof Refusal || e instanceof CallError) return { message: e.message, code: e.code };
   if (e instanceof OutboundError) return { message: e.message, code: "network" };
   if (e instanceof z.ZodError) return { message: `${e.issues[0]?.path.slice(1).join(".") || "The input"}: ${e.issues[0]?.message ?? "isn't right"}`, code: "invalid" };
   const { statusCode, statusMessage } = e as { statusCode?: number; statusMessage?: string };

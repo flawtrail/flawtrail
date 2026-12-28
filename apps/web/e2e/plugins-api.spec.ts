@@ -1,4 +1,4 @@
-import { createHmac } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
 import { createServer } from "node:http";
 import type { APIRequestContext } from "@playwright/test";
 import { test, expect } from "@playwright/test";
@@ -233,6 +233,38 @@ test("runaway plugins are stopped and wrong answers refused", async () => {
   }
 });
 
+test("what a plugin fetches as bytes stays with Flawtrail", async () => {
+  test.skip(!process.env.PLUGIN_ALLOWED_HOSTS?.includes("localhost:3066"), "The server has to be allowed to reach localhost:3066 (PLUGIN_ALLOWED_HOSTS).");
+  const raw = Buffer.from(Array.from({ length: 300_000 }, (_, i) => i % 251));
+  const sent: Buffer[] = [];
+  const server = createServer((req, res) => {
+    const got: Buffer[] = [];
+    req.on("data", (d: Buffer) => got.push(d)).on("end", () => (sent.push(Buffer.concat(got)), res.end(req.method === "GET" ? raw : "ok")));
+  });
+  await new Promise<void>((r) => server.listen(3066, r));
+  const id = "e2e-bytes";
+  try {
+    await installFile(
+      admin,
+      pluginFile(
+        { id, hosts: ["{site}"], settings: [{ key: "site", label: "Site", type: "url" }], calls: ["go", "after"], ...screen },
+        `{ calls: { go: async (_, s) => { const { bytes, text } = await s.fetch(s.settings.site + "/file", { as: "bytes" }); const part = await s.bytes.slice(bytes, 100_000, 200_000); await s.fetch(s.settings.site + "/back", { method: "POST", body: part }); return { bytes, text, start: await s.bytes.read(part, "hex", 0, 4) }; }, after: ({ input }, s) => s.bytes.read(input) } }`,
+        page,
+      ),
+    );
+    await admin.patch(`/api/plugins/${id}`, { data: { settings: { site: "http://localhost:3066" } } });
+    const { value } = (await run(admin, id, { name: "go" })).body;
+    expect(value).toMatchObject({ text: "", start: raw.subarray(100_000, 100_004).toString("hex"), bytes: { size: raw.length, sha256: createHash("sha256").update(raw).digest("hex") } });
+    expect(sent[1]!.equals(raw.subarray(100_000, 200_000))).toBe(true);
+    // Its name means nothing in the next run.
+    expect((await run(admin, id, { name: "after", input: value.bytes })).status).toBe(422);
+  } finally {
+    await remove(admin, id);
+    server.closeAllConnections();
+    server.close();
+  }
+});
+
 test("Flawtrail adds secrets itself, to their own host only", async () => {
   test.skip(!process.env.PLUGIN_ALLOWED_HOSTS?.includes("localhost:3066"), "The server has to be allowed to reach localhost:3066 (PLUGIN_ALLOWED_HOSTS).");
   const got: (string | undefined)[] = [];
@@ -374,7 +406,7 @@ test("a plugin's reports wait in the inbox, each of them once, and it can follow
     // Five runs bring the same one at once.
     const together = await Promise.all(Array.from({ length: 5 }, () => call("add", [report(1, { cvss: "CVSS:3.0/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:N", cwe: "cwe-89", affected: ["shop.example"], description: "**Bold** <script>alert(1)</script>\n\n![x](https://evil.example/x.png)", hint: "Report 1 by alice\nhttps://bounty.example/1", evidence: [{ caption: "Request", request: "GET / HTTP/1.1" }] })])));
     expect(together.reduce((n, r) => n + r.added, 0)).toBe(1);
-    expect(await call("add", [report(1, { title: "Another title" }), report(2), report(3)])).toEqual({ added: 2, known: 1 });
+    expect(await call("add", [report(1, { title: "Another title" }), report(2), report(3)])).toEqual({ added: 2, known: 1, refused: [] });
     expect(await waiting()).toHaveLength(3);
     const shown = await (await admin.get(`/api/inbox/${await idOf(1)}`)).json();
     expect(shown).toMatchObject({ source: "plugin", reporter: { name: id }, severity: "high", cwe: "89", affected: ["shop.example"], hint: "Report 1 by alice\nhttps://bounty.example/1", evidence: [{ kind: "http", request: "GET / HTTP/1.1" }] });
@@ -392,7 +424,7 @@ test("a plugin's reports wait in the inbox, each of them once, and it can follow
     // One is dismissed, one is accepted, and neither comes again.
     await admin.post(`/api/inbox/${await idOf(3)}/dismiss`, { data: { reason: "e2e" } });
     const accepted = await (await admin.post(`/api/inbox/${await idOf(1)}/accept`, { data: { engagementId: engagement } })).json();
-    expect(await call("add", [report(1), report(3)])).toEqual({ added: 0, known: 2 });
+    expect(await call("add", [report(1), report(3)])).toEqual({ added: 0, known: 2, refused: [] });
     expect(await call("list")).toEqual(expect.arrayContaining([{ rule: `${stamp}-1`, group: "", state: "accepted", finding: accepted.id }, { rule: `${stamp}-2`, group: "", state: "waiting", finding: null }, { rule: `${stamp}-3`, group: "", state: "dismissed", finding: null }]));
     expect(await call("list", { finding: accepted.id })).toMatchObject([{ rule: `${stamp}-1` }]);
     expect(await call("list", { finding: accepted.id }, owner)).toEqual([]);
@@ -484,17 +516,115 @@ test("a plugin makes an engagement and accepts findings only for whoever may do 
   }
 });
 
+test("a plugin adds files to its reports, wherever they are, and dismisses one for a person who triages", async () => {
+  const id = "e2e-files";
+  const stamp = Date.now();
+  await installFile(
+    admin,
+    pluginFile(
+      { id, permissions: ["read:findings", "read:drafts", "write:inbox"], calls: ["add", "attach", "dismiss"], ...screen },
+      `{ calls: {
+        add: async ({ input }, s) => s.inbox.add([1, 2].map((n) => ({ rule: input + n, title: "Files " + n + " (e2e " + input + ")", severity: "low", evidence: [{ caption: "First", text: "One" }] }))),
+        attach: async ({ input }, s) => s.inbox.attach({ rule: input }, [{ file: await s.bytes.join([await s.bytes.from("AAEC", "base64"), "three"]), name: "raw.bin", caption: "Sent later" }, { file: await s.bytes.join(Array(27).fill(await s.bytes.from("a".repeat(1_000_000)))), name: "large.bin" }, { text: "A note" }]),
+        dismiss: ({ input }, s) => s.inbox.dismiss({ rule: input }, "Known"),
+      } }`,
+      page,
+    ),
+  );
+  const call = (name: string, input: string, as = admin) => run(as, id, { name, input });
+  const waiting = async () => ((await (await admin.get("/api/inbox")).json()).items as { id: string; title: string }[]).filter((i) => i.title.endsWith(`(e2e ${stamp})`));
+  const { id: engagement } = await (await admin.post("/api/engagements", { data: { title: `Files (e2e ${stamp})`, type: "web_app", systemIds: [] } })).json();
+  try {
+    expect((await call("add", String(stamp))).body.value).toEqual({ added: 2, known: 0, refused: [] });
+    const first = (await waiting()).find((i) => i.title.startsWith("Files 1"))!.id;
+    // One that is too large stays outside, and the rest is kept.
+    expect((await call("attach", `${stamp}1`)).body.value).toMatchObject({ to: "report", refused: [{ name: "large.bin", why: expect.stringMatching(/large|MB/) }] });
+    expect((await (await admin.get(`/api/inbox/${first}`)).json()).evidence).toMatchObject([{ kind: "text", caption: "First" }, { kind: "file", caption: "Sent later" }, { kind: "text", caption: "" }]);
+    const accepted = await (await admin.post(`/api/inbox/${first}/accept`, { data: { engagementId: engagement } })).json();
+    expect((await call("attach", `${stamp}1`)).body.value).toMatchObject({ to: "finding" });
+    const { evidence } = (await (await admin.get(`/api/findings/${accepted.id}`)).json()) as { evidence: { id: string; kind: string; caption: string }[] };
+    expect(evidence.filter((e) => e.caption === "Sent later")).toHaveLength(2);
+    expect((await call("attach", "unknown")).status).toBe(422);
+
+    // Whoever can't triage can't have the plugin do it for them.
+    expect((await call("dismiss", `${stamp}2`, owner)).status).toBe(422);
+    expect(await waiting()).toHaveLength(1);
+    expect((await call("dismiss", `${stamp}2`)).body.value).toEqual({ dismissed: true });
+    expect((await call("dismiss", `${stamp}2`)).body.value).toEqual({ dismissed: false });
+    expect(await waiting()).toHaveLength(0);
+  } finally {
+    for (const i of await waiting()) await admin.post(`/api/inbox/${i.id}/dismiss`, { data: { reason: "e2e" } });
+    await admin.delete(`/api/engagements/${engagement}`);
+    await remove(admin, id);
+  }
+});
+
+test("Flawtrail keeps a plugin's keys, and administrators can save, replace and bring back a copy", async () => {
+  const id = "e2e-keys";
+  await installFile(
+    admin,
+    pluginFile(
+      { id, settings: [{ key: "keys", label: "Keys", type: "keys" }], calls: ["seal", "unseal", "all"], ...screen },
+      `{ calls: {
+        seal: async ({ input }, s) => { const { encryption } = await s.keys.public("keys"); return s.bytes.read(await s.keys.encrypt(encryption, input), "base64"); },
+        unseal: async ({ input }, s) => s.bytes.read((await s.keys.decrypt("keys", await s.bytes.from(input, "base64"))).content),
+        all: async (_, s) => ({ settings: s.settings, keys: await s.keys.public("keys") }),
+      } }`,
+      page,
+    ),
+  );
+  const keys = `/api/plugins/${id}/keys/keys`;
+  const facts = async () => ((await (await admin.get(`/api/plugins/${id}`)).json()) as { keys: Record<string, { signing: string; older: number; copied: string; broken: boolean }> }).keys.keys!;
+  const call = async (name: string, input: unknown = null) => (await run(admin, id, { name, input })).body.value;
+  try {
+    const before = await facts();
+    expect(before).toMatchObject({ signing: expect.stringMatching(/^flawtrail1/), older: 0, copied: "", broken: false });
+    const sent = await call("seal", "Only for them");
+    expect(await call("unseal", sent)).toBe("Only for them");
+    // Neither the plugin nor the settings page gets the private ones.
+    const secret = /AGE-SECRET|FLAWTRAIL-SECRET/;
+    expect(JSON.stringify(await call("all"))).not.toMatch(secret);
+    expect(await (await admin.get(`/api/plugins/${id}`)).text()).not.toMatch(secret);
+
+    for (const api of [tester, owner]) for (const [path, data] of [[`${keys}/copy`, {}], [keys, { file: null }]] as const) expect((await api.post(path, { data })).status()).toBe(403);
+    expect((await admin.post(`/api/plugins/${id}/keys/other/copy`)).status()).toBe(404);
+
+    const { name, file } = (await (await admin.post(`${keys}/copy`)).json()) as { name: string; file: string };
+    expect([name, file]).toEqual([`${id}-keys.json`, expect.stringMatching(secret)]);
+    expect((await facts()).copied).toBe(new Date().toISOString().slice(0, 10));
+
+    // A new key: the old one still opens what was sent, and the copy doesn't have everything any more.
+    const { encryption } = (await call("all")).keys;
+    expect((await admin.post(keys, { data: { file: null } })).status()).toBe(200);
+    expect((await call("all")).keys.encryption).not.toBe(encryption);
+    expect(await facts()).toMatchObject({ signing: before.signing, older: 1, copied: "" });
+    const later = await call("seal", "With the new one");
+
+    expect((await admin.post(keys, { data: { file: "{}" } })).status()).toBe(400);
+    expect((await admin.post(keys, { data: { file } })).status()).toBe(200);
+    expect((await call("all")).keys.encryption).toBe(encryption);
+    expect([await call("unseal", sent), await call("unseal", later)]).toEqual(["Only for them", "With the new one"]);
+
+    const log = await (await admin.get("/api/activity?limit=50")).text();
+    expect(log).toContain("copied_plugin_keys");
+    expect(log).toContain("changed_plugin_keys");
+    expect(log).not.toMatch(secret);
+  } finally {
+    await remove(admin, id);
+  }
+});
+
 test("a plugin's reports don't fill the inbox without end", async () => {
   const id = "e2e-inbox-full";
   const stamp = Date.now();
   await installFile(admin, pluginFile({ id, permissions: ["write:inbox"], calls: ["add"], ...screen }, `{ calls: { add: async ({ input }, s) => { try { return await s.inbox.add(Array.from({ length: input.count }, (_, i) => ({ rule: "${stamp}-" + (input.from + i), title: "Many (e2e ${stamp})", severity: "info" }))); } catch (e) { return e.code; } } } }`, page));
   const add = async (from: number, count: number) => (await run(admin, id, { name: "add", input: { from, count } })).body.value;
   try {
-    expect(await add(0, 100)).toEqual({ added: 100, known: 0 });
-    expect(await add(100, 99)).toEqual({ added: 99, known: 0 });
+    expect(await add(0, 100)).toEqual({ added: 100, known: 0, refused: [] });
+    expect(await add(100, 99)).toEqual({ added: 99, known: 0, refused: [] });
     expect(await add(199, 2)).toBe("limit");
-    expect(await add(199, 1)).toEqual({ added: 1, known: 0 });
-    expect(await add(0, 100), "these are there").toEqual({ added: 0, known: 100 });
+    expect(await add(199, 1)).toEqual({ added: 1, known: 0, refused: [] });
+    expect(await add(0, 100), "these are there").toEqual({ added: 0, known: 100, refused: [] });
   } finally {
     for (let left = 1; left; ) {
       const { items } = (await (await admin.get("/api/inbox")).json()) as { items: { id: string; title: string }[] };

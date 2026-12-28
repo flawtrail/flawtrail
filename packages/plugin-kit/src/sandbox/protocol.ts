@@ -10,7 +10,7 @@ export const toLine = (message: object): string => `${JSON.stringify(message).re
 export interface RunContext {
   plugin: { id: string; version: string };
   settings: Record<string, unknown>;
-  person: { id: string; name: string; agent: boolean; canPlan: boolean } | null;
+  person: { id: string; name: string; agent: boolean; canPlan: boolean; canTriage: boolean; managesPlugins: boolean } | null;
   organisation: string;
   origin: string;
 }

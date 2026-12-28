@@ -28,7 +28,7 @@ async function show() {
 <template>
   <div class="min-w-0">
     <div class="flex min-w-0 items-center gap-2 rounded-md border border-line py-1 pl-2.5 pr-1 text-sm text-ink-2">
-      <Icon :name="file?.shape === 'text' ? 'file-code-2' : file?.shape === 'capture' ? 'activity' : 'file-text'" :size="14" class="shrink-0 text-muted" />
+      <Icon :name="file?.shape === 'text' ? 'file-code-2' : file?.shape === 'capture' ? 'activity' : file?.shape === 'unknown' ? 'file' : 'file-text'" :size="14" class="shrink-0 text-muted" />
       <span class="min-w-0 truncate" :title="file?.name">{{ file?.name || $t("findings.evidenceFile.attached") }}</span>
       <span v-if="file" class="mr-auto shrink-0 text-xs tabular-nums text-faint">{{ fileSize(file.size) }}</span>
       <Button v-if="file?.shape === 'text'" size="xs" variant="ghost" :icon="open ? 'chevron-up' : 'chevron-down'" :loading="loading" :aria-expanded="open" @click="show">{{ open ? $t("findings.evidenceFile.hide") : $t("findings.evidenceFile.show") }}</Button>

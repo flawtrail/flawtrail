@@ -203,6 +203,8 @@ export const ACTIVITY = {
   added_plugin_repository: { label: "added the untrusted plugin repository", icon: "shield-alert", group: "admin" },
   removed_plugin_repository: { label: "removed the plugin repository", icon: "blocks", group: "admin" },
   changed_plugin: { label: "changed plugin", icon: "blocks", group: "admin" },
+  copied_plugin_keys: { label: "saved a copy of the private keys of plugin", icon: "key-round", group: "admin" },
+  changed_plugin_keys: { label: "changed the keys of plugin", icon: "key-round", group: "admin" },
   renewed_plugin_address: { label: "generated new webhook URLs for plugin", icon: "blocks", group: "admin" },
   stopped_plugin: { label: "stopped plugin", icon: "blocks", group: "admin" },
   removed_plugin: { label: "removed plugin", icon: "blocks", group: "admin" },

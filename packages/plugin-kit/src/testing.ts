@@ -1,13 +1,15 @@
 import { createHmac } from "node:crypto";
-import type { AwayRecord, EngagementDetail, EvidenceItem, FindingDetail, InboxReport, PersonRecord, SystemRecord, TimeAway, ToolRequest } from "./api.ts";
+import type { AwayRecord, EngagementDetail, EvidenceItem, FindingDetail, InboxReport, PersonRecord, RefusedFile, SystemRecord, TimeAway, ToolRequest } from "./api.ts";
 import { buildPlugin } from "./build.ts";
+import { BYTES_CALLS, MAX_FETCHED_BYTES, RunBytes, type SharedCalls } from "./bytes.ts";
 import { formatKeys, formatProblem, MAX_FORMATS } from "./formats.ts";
+import { KEYS_CALLS, makeKeys, type KeyRing, type KeysScope } from "./keys.ts";
 import { REPORT_VALUE_MAX } from "./manifest.ts";
 import { readPackage } from "./package.ts";
 import { isPluginMethod, missingPermissions } from "./permissions.ts";
-import { actionResult, inboxInput, PLUGIN_RESULTS, type PluginIssue, type PluginReport, type PluginRunKind } from "./results.ts";
+import { actionResult, evidenceInput, inboxInput, PLUGIN_RESULTS, type PluginEvidence, type PluginIssue, type PluginReport, type PluginRunKind } from "./results.ts";
 import { RUN_LIMITS, Sandbox } from "./sandbox/index.ts";
-import { hostAllowed, isSecret, readSettings, secretHosts, type SettingValues } from "./settings.ts";
+import { hostAllowed, isSecret, keySettings, readSettings, secretHosts, type SettingValues } from "./settings.ts";
 import { refusedAt, toolInputSchema, toolPlace, type ToolInput, type ToolLevel } from "./tools.ts";
 
 // Tests a plugin the way Flawtrail runs it: built, in the real sandbox, with the
@@ -19,21 +21,25 @@ export interface FakeRequest {
   method: string;
   headers: Record<string, string>;
   body: string | null;
+  /** Only when it was sent as bytes. */
+  bytes?: Uint8Array;
   /** The secrets Flawtrail would have filled in. */
   secrets: string[];
 }
 export interface FakeResponse {
   status?: number;
   headers?: Record<string, string>;
-  /** Text, or anything else to answer as JSON. */
+  /** Text, bytes, or anything else to answer as JSON. */
   body?: unknown;
 }
 
 export interface TestOptions {
   settings?: Record<string, unknown>;
   secrets?: Record<string, string>;
+  /** For settings of type "keys". Without them, new ones are made. */
+  keys?: Record<string, KeyRing>;
   /** Who started it; null for Flawtrail itself (the default), which starts events, schedules and incoming calls in any case. */
-  person?: { id: string; name: string; agent?: boolean; canPlan?: boolean; managesPlugins?: boolean } | null;
+  person?: { id: string; name: string; agent?: boolean; canPlan?: boolean; canTriage?: boolean; managesPlugins?: boolean } | null;
   /** `canEdit`: the person may change it, and with it what reports show. */
   findings?: (Partial<FindingDetail> & { id: string })[];
   engagements?: (Partial<EngagementDetail> & { id: string })[];
@@ -75,6 +81,12 @@ export async function testPlugin(folder: string, options: TestOptions = {}) {
   sandboxes.add(sandbox);
   const settings: SettingValues = readSettings(manifest, options.settings ?? {});
   const secrets = options.secrets ?? {};
+  const keys = new Map(await Promise.all(keySettings(manifest).map(async (s) => [s.key, options.keys?.[s.key] ?? (await makeKeys())] as const)));
+  const ringOf = (name: string) => {
+    const ring = keys.get(name);
+    if (!ring) throw refuse(`The plugin has no keys "${name}".`, "invalid");
+    return ring;
+  };
 
   /** Everything the plugin did, for the test to look at. */
   const seen = {
@@ -91,7 +103,10 @@ export async function testPlugin(folder: string, options: TestOptions = {}) {
     triage: [] as { engagementId: string; issues: Record<string, unknown>[]; source: string }[],
     templates: [] as Record<string, unknown>[],
     /** The plugin's reports in the shared inbox. Change `state` and `finding` to sort one. */
-    inbox: [] as (InboxReport & { report: PluginReport })[],
+    inbox: [] as (InboxReport & { report: PluginReport; reason?: string })[],
+    /** Files that came with those reports, and evidence that was added to them later. */
+    files: [] as { report: string; name: string; caption: string; data: Uint8Array }[],
+    attached: [] as { report: string; to: "report" | "finding"; evidence: PluginEvidence[] }[],
     /** By email address, as the last sync left them. */
     away: new Map<string, TimeAway[]>(),
     storage: new Map<string, { value: unknown; finding: string | null; engagement: string | null; key: string; until: number }>(),
@@ -164,7 +179,7 @@ export async function testPlugin(folder: string, options: TestOptions = {}) {
     return secrets[key];
   };
 
-  async function http(target: string | { secret: string }, o: { method?: string; headers?: Record<string, string>; body?: string | null; json?: boolean; auth?: { bearer?: string; basic?: [string, string]; header?: [string, string, string?] } }) {
+  async function http(held: RunBytes, target: string | { secret: string }, o: { method?: string; headers?: Record<string, string>; body?: string | { bytes: string } | null; as?: "text" | "bytes"; json?: boolean; auth?: { bearer?: string; basic?: [string, string]; header?: [string, string, string?] } }) {
     const url = new URL(typeof target === "string" ? target : secret(target.secret));
     if (!hostAllowed(manifest.hosts, settings, url)) throw refuse(`The plugin may not contact ${url.host}. Add it to "hosts" in plugin.json.`, "forbidden");
     const used = [typeof target === "object" ? target.secret : null, o.auth?.bearer, o.auth?.basic?.[1], o.auth?.header?.[1]].filter((k): k is string => !!k);
@@ -174,18 +189,32 @@ export async function testPlugin(folder: string, options: TestOptions = {}) {
     }
     const headers = Object.fromEntries(Object.entries(o.headers ?? {}).map(([k, v]) => [k.toLowerCase(), v]));
     if (o.json) headers["content-type"] ??= "application/json";
-    const request: FakeRequest = { url: url.href, method: o.method ?? "GET", headers, body: o.body ?? null, secrets: used };
+    const sent = o.body ?? null;
+    const request: FakeRequest = { url: url.href, method: o.method ?? "GET", headers, body: typeof sent === "string" ? sent : null, ...(sent && typeof sent !== "string" && { bytes: held.get(sent) }), secrets: used };
     seen.requests.push(request);
     if (!options.fetch) throw refuse("The host couldn't be found.", "network");
     const r = await options.fetch(request);
-    return { status: r.status ?? 200, headers: r.headers ?? {}, text: typeof r.body === "string" ? r.body : r.body === undefined ? "" : JSON.stringify(r.body) };
+    const answer = r.body instanceof Uint8Array ? r.body : Buffer.from(typeof r.body === "string" ? r.body : r.body === undefined ? "" : JSON.stringify(r.body));
+    if (o.as !== "bytes") return { status: r.status ?? 200, headers: r.headers ?? {}, text: Buffer.from(answer).toString("utf8") };
+    if (answer.length > MAX_FETCHED_BYTES) throw refuse("The answer is larger than 64 MB.", "network");
+    return { status: r.status ?? 200, headers: r.headers ?? {}, text: "", bytes: held.hold(answer) };
   }
+
+  /** Like Flawtrail: a file that is too large is said no to, and the rest goes on. */
+  const keepFiles = (held: RunBytes, report: string, evidence: PluginEvidence[]): RefusedFile[] =>
+    evidence.flatMap((e) => {
+      if (!e.file) return [];
+      const data = Uint8Array.from(held.get(e.file));
+      if (data.length > 25 * 1024 * 1024) return [{ name: e.name!, why: "That file is too large (max 25 MB)." }];
+      seen.files.push({ report, name: e.name!, caption: e.caption ?? "", data });
+      return [];
+    });
 
   /** `imported`: the files of this run, by name. */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const methods = (person: TestOptions["person"], imported: ReadonlyMap<string, string>): Record<string, (...args: any[]) => unknown> => ({
+  const methods = (person: TestOptions["person"], imported: ReadonlyMap<string, string>, held: RunBytes): Record<string, (...args: any[]) => unknown> => ({
     sleep: (ms: number) => void (seen.slept += ms),
-    "http.fetch": http,
+    "http.fetch": (target, o) => http(held, target, o),
     "engagements.list": (o = {}) => page([...engagements.values()].filter((e) => !o.status || o.status.includes(e.status)).map(({ team, canManage, canWrite, summary: _s, language: _l, scope: _c, systems: _y, ...e }) => (o.team ? { ...e, team, canManage, canWrite } : e)), o),
     "engagements.get": (id) => one(engagements, id, "That engagement"),
     "engagements.create": ({ title, type, summary = "", status = "planned" }) => {
@@ -210,7 +239,7 @@ export async function testPlugin(folder: string, options: TestOptions = {}) {
     "systems.get": (id) => one(systems, id, "That system"),
     "findings.list": (o = {}) =>
       page(
-        [...findings.values()].filter((f) => (f.released || manifest.permissions.includes("read:drafts")) && (!o.engagementId || f.engagement.id === o.engagementId) && (!o.status || o.status.includes(f.status)) && (o.ticket === undefined || !!f.ticket === o.ticket) && (!o.updatedAfter || f.updatedAt > o.updatedAfter)),
+        [...findings.values()].filter((f) => (f.released || manifest.permissions.includes("read:drafts")) && (!o.ids || o.ids.includes(f.id)) && (!o.engagementId || f.engagement.id === o.engagementId) && (!o.status || o.status.includes(f.status)) && (o.ticket === undefined || !!f.ticket === o.ticket) && (!o.updatedAfter || f.updatedAt > o.updatedAfter)),
         o,
       ),
     "findings.get": (id) => mayRead(one(findings, id, "That finding")),
@@ -273,10 +302,33 @@ export async function testPlugin(folder: string, options: TestOptions = {}) {
       const reports: PluginReport[] = read.data;
       const fresh = reports.filter((r, i) => !seen.inbox.some((x) => sameIssue(x, r)) && reports.findIndex((x) => sameIssue(x, r)) === i);
       if (fresh.length + seen.inbox.filter((r) => r.state === "waiting").length > 200) throw refuse("200 of its reports are already waiting in the inbox.", "limit");
-      for (const report of fresh) seen.inbox.push({ id: `report-${seen.inbox.length + 1}`, rule: report.rule, group: report.group ?? "", state: "waiting", finding: null, report });
-      return { added: fresh.length, known: reports.length - fresh.length };
+      const refused = fresh.flatMap((report) => {
+        const id = `report-${seen.inbox.length + 1}`;
+        const { rule, group = "" } = report;
+        seen.inbox.push({ id, rule, group, state: "waiting", finding: null, report });
+        return keepFiles(held, id, report.evidence ?? []).map((f) => ({ ...f, rule, group }));
+      });
+      return { added: fresh.length, known: reports.length - fresh.length, refused };
     },
-    "inbox.list": (o = {}) => page(seen.inbox.map(({ report: _report, ...r }) => ({ ...r, finding: shown(r.finding) })).filter((r) => !o.finding || r.finding === o.finding), o),
+    "inbox.attach": (which: { rule: string; group?: string }, given) => {
+      const read = evidenceInput.safeParse(given);
+      if (!read.success) throw refuse(read.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join(" "), "invalid");
+      const report = seen.inbox.find((r) => sameIssue(r, which));
+      if (!report) throw refuse("The plugin has no such report in the inbox.", "not_found");
+      const f = report.finding ? findings.get(report.finding) : undefined;
+      const to = f && !f.released ? "finding" : "report";
+      seen.attached.push({ report: report.id, to, evidence: read.data });
+      return { to, refused: keepFiles(held, report.id, read.data) };
+    },
+    "inbox.dismiss": (which: { rule: string; group?: string }, reason = "") => {
+      const report = seen.inbox.find((r) => sameIssue(r, which));
+      if (!report) throw refuse("The plugin has no such report in the inbox.", "not_found");
+      if (!options.person?.canTriage || options.person.agent) throw refuse("Only people who triage the inbox can dismiss a report.", "forbidden");
+      if (report.state !== "waiting") return { dismissed: false };
+      Object.assign(report, { state: "dismissed", reason: String(reason) });
+      return { dismissed: true };
+    },
+    "inbox.list": (o = {}) => page(seen.inbox.map(({ report: _report, reason: _reason, ...r }) => ({ ...r, finding: shown(r.finding) })).filter((r) => (!o.finding || r.finding === o.finding) && (!o.report || sameIssue(r, o.report)) && (!person || person.canTriage || !!r.finding)), o),
     "templates.add": (list) => (seen.templates.push(...list), { created: list.length, skipped: 0 }),
     "storage.get": (key, scope) => stored(place(key, scope))?.value ?? null,
     "storage.set": (key, value, o) => {
@@ -296,8 +348,9 @@ export async function testPlugin(folder: string, options: TestOptions = {}) {
       seen.storage.delete(place(key, scope));
     },
     "storage.list": (prefix, scope) => {
-      const { finding, engagement } = scope ?? {};
-      const theirs = (s: { key: string; finding: string | null; engagement: string | null }) => !person || (s.finding ? !!shown(s.finding) : !!s.engagement || isFormat(s.key));
+      const shared = scope === "shared";
+      const { finding, engagement } = shared ? {} : (scope ?? {});
+      const theirs = (s: { key: string; finding: string | null; engagement: string | null }) => (shared ? !s.finding && !s.engagement : !person || (s.finding ? !!shown(s.finding) : !!s.engagement || isFormat(s.key)));
       return [...seen.storage.values()]
         .filter(theirs)
         .filter((s) => s.key.startsWith(prefix ?? "") && s.until > Date.now() && (!finding || s.finding === finding) && (finding || !engagement || s.engagement === engagement)).map(({ until: _until, ...s }) => s).reverse();
@@ -309,7 +362,8 @@ export async function testPlugin(folder: string, options: TestOptions = {}) {
     "files.part": (name) => ({ text: one(imported, name, "That file"), next: null }),
   });
 
-  async function answer(person: TestOptions["person"], imported: ReadonlyMap<string, string>, level: ToolLevel | undefined, method: string, args: string): Promise<string> {
+  const shared: SharedCalls<KeysScope> = { ...KEYS_CALLS, ...Object.fromEntries(Object.entries(BYTES_CALLS).map(([name, { input, work }]) => [name, { input, work: (s: KeysScope, args: never) => work(s.bytes, args) }])) };
+  async function answer(person: TestOptions["person"], imported: ReadonlyMap<string, string>, held: RunBytes, level: ToolLevel | undefined, method: string, args: string): Promise<string> {
     try {
       if (method !== "sleep") {
         if (!isPluginMethod(method)) throw refuse(`There is no ${method}.`, "invalid");
@@ -317,8 +371,10 @@ export async function testPlugin(folder: string, options: TestOptions = {}) {
         if (missing.length) throw refuse(`This needs the permission ${missing.join(" and ")} in plugin.json.`, "forbidden");
         const refused = refusedAt(level, method, JSON.parse(args), forReports);
         if (refused) throw refuse(refused, "forbidden");
+        const same = shared[method];
+        if (same) return JSON.stringify({ value: (await same.work({ bytes: held, keys: ringOf }, same.input.parse(JSON.parse(args)) as never)) ?? null });
       }
-      return JSON.stringify({ value: (await methods(person, imported)[method]!(...(JSON.parse(args) as unknown[]).map((a) => a ?? undefined))) ?? null });
+      return JSON.stringify({ value: (await methods(person, imported, held)[method]!(...(JSON.parse(args) as unknown[]).map((a) => a ?? undefined))) ?? null });
     } catch (e) {
       return JSON.stringify({ error: { message: (e as Error).message, code: (e as { code?: string }).code ?? "failed" } });
     }
@@ -327,10 +383,11 @@ export async function testPlugin(folder: string, options: TestOptions = {}) {
   /** Runs a handler and returns its checked answer. Throws when it fails, as Flawtrail would report it. */
   async function run<K extends PluginRunKind>(kind: K, name: string, input: unknown, level?: ToolLevel, imported: ReadonlyMap<string, string> = new Map()): Promise<unknown> {
     const given = OWN_RUNS.has(kind) ? null : options.person;
-    const person = given ? { agent: level === "read" || level === "write", canPlan: false, ...given } : null;
+    const person = given ? { agent: level === "read" || level === "write", canPlan: false, canTriage: false, managesPlugins: false, ...given } : null;
+    const held = new RunBytes();
     const outcome = await sandbox.run(
       { code: pkg.server, kind, name, input: JSON.stringify(input), limits: RUN_LIMITS[kind]!, context: { plugin: { id: manifest.id, version: manifest.version }, settings, person, organisation: "Nordlys", origin: "https://flawtrail.test" } },
-      { answer: (method, args) => answer(person, imported, level, method, args), log: (level, message) => seen.logs.push(`${level}: ${message}`) },
+      { answer: (method, args) => answer(person, imported, held, level, method, args), log: (level, message) => seen.logs.push(`${level}: ${message}`) },
     );
     if (!outcome.ok) throw new Error(outcome.stack ? `${outcome.message}\n${outcome.stack}` : outcome.message);
     return PLUGIN_RESULTS[kind].parse(JSON.parse(outcome.result));
@@ -355,6 +412,8 @@ export async function testPlugin(folder: string, options: TestOptions = {}) {
   const at = (p: { findingId?: string; engagementId?: string } = {}) => ({ findingId: p.findingId ?? null, engagementId: p.engagementId ?? (p.findingId ? (findings.get(p.findingId)?.engagement.id ?? null) : null) });
   return {
     manifest,
+    /** The keys of its settings, for a test that plays the other side. */
+    keys,
     /** The records as the plugin left them. */
     findings,
     engagements,
