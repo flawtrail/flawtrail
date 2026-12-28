@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { EVIDENCE_META } from "@flawtrail/core";
-import { buttonClass } from "@flawtrail/ui/button";
+import { buttonClass } from "@flawtrail/design/button";
 import { FileCode2, Image, RotateCcw, Sparkles } from "@lucide/vue";
 import { DRAFTED } from "#site/demo/story";
 

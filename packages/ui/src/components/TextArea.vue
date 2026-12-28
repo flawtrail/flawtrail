@@ -36,7 +36,7 @@ defineExpose({ focus: () => el.value?.focus(), select: () => el.value?.select() 
       :aria-label="ariaLabel"
       :aria-describedby="aboutField(id, error || help)"
       :aria-invalid="error ? 'true' : undefined"
-      :class="['sk-input h-auto py-1.5 leading-relaxed', autosize ? 'resize-none overflow-hidden' : 'resize-y', mono ? 'font-mono text-xs' : '']"
+      :class="['sk-input', autosize ? 'resize-none overflow-hidden' : '', mono ? 'font-mono text-xs leading-relaxed' : '']"
       @input="fit"
     />
   </Field>

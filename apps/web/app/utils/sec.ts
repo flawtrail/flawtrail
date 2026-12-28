@@ -10,7 +10,7 @@ import { daysFrom } from "./format";
 import { $t } from "./text";
 
 // Display helpers for the security vocabulary (labels, tones, colour classes).
-// Colour roles (see packages/ui/src/styles/index.css): SEV_BG for marks,
+// Colour roles (see packages/design/src/styles/tokens.css): SEV_BG for marks,
 // SEV_TEXT for coloured text on the page, SEV_SOFT for tinted badges,
 // SEV_SOLID for filled badges. Tailwind needs the class names spelled out.
 

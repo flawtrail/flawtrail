@@ -1,0 +1,4 @@
+/* How Flawtrail looks, for any page. README.md says how to use it. */
+@import "./tokens.css";
+@import "./base.css";
+@import "./parts.css";

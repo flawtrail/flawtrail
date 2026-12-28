@@ -3,23 +3,23 @@
 // moved lighter or darker until text in it, on it and beside it can be read.
 // Severity and status colours never change.
 
-import { alpha, readable, toHex, toLch } from "./oklch";
+import { alpha, readable, toHex, toLch } from "./oklch.ts";
 
-export { contrast, mix, readableOn, sixDigits } from "./oklch";
+export { contrast, mix, readableOn, sixDigits } from "./oklch.ts";
 
-/** The colour of an installation that chose none. packages/ui has its shades. */
+/** The colour of an installation that chose none. Its shades are in styles/tokens.css. */
 export const DEFAULT_ACCENT = "#6046d8";
 export const ACCENT_RE = /^#[0-9a-f]{6}$/;
 
 export type AccentShades = Record<"--sk-accent" | "--sk-accent-hover" | "--sk-accent-soft" | "--sk-accent-ink" | "--sk-active" | "--sk-hover" | "--sk-focus", string>;
 
-/** The usual colour's own shades, picked by eye. The same as in packages/ui/src/styles/index.css. */
+/** The usual colour's own shades, picked by eye. The same as in styles/tokens.css. */
 const USUAL: { light: AccentShades; dark: AccentShades } = {
   light: { "--sk-accent": DEFAULT_ACCENT, "--sk-accent-hover": "#5035c8", "--sk-accent-soft": "#efecff", "--sk-accent-ink": "#ffffff", "--sk-active": "#eeebff", "--sk-hover": "rgb(92 78 188 / 0.055)", "--sk-focus": "#8974ed" },
   dark: { "--sk-accent": "#b6a7ff", "--sk-accent-hover": "#cabfff", "--sk-accent-soft": "#302b50", "--sk-accent-ink": "#201742", "--sk-active": "#302b50", "--sk-hover": "rgb(188 178 255 / 0.075)", "--sk-focus": "#ae9af9" },
 };
 
-/** The shades for both appearances. The neutral colours they are measured against are those in packages/ui. */
+/** The shades for both appearances. The neutral colours they are measured against are those in styles/tokens.css. */
 export function accentShades(hex: string): { light: AccentShades; dark: AccentShades } {
   if (hex === DEFAULT_ACCENT) return USUAL;
   const [l, c, h] = toLch(hex);

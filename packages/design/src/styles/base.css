@@ -1,0 +1,51 @@
+/* What every page starts from. */
+@layer base {
+  *,
+  ::before,
+  ::after {
+    box-sizing: border-box;
+  }
+  html {
+    font-family: var(--sk-font-sans);
+    color: var(--sk-ink);
+    background: var(--sk-bg);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    font-feature-settings: "ss01" on;
+  }
+  body {
+    font-size: var(--sk-text-base);
+    line-height: var(--sk-leading-base);
+  }
+  /* Addresses, ids and code are read sign by sign: no two of them are drawn as one. */
+  :is(code, pre, kbd, samp, .font-mono) {
+    font-variant-ligatures: none;
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--sk-accent) 22%, transparent);
+  }
+  :focus-visible {
+    outline: 2px solid var(--sk-focus);
+    outline-offset: 1px;
+  }
+  button,
+  [role="button"] {
+    cursor: pointer;
+    transition: color 140ms, background-color 140ms, border-color 140ms, box-shadow 140ms;
+  }
+  button:disabled, [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--sk-faint);
+  }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--sk-line-strong) transparent;
+  }
+  hr {
+    border-color: var(--sk-line);
+  }
+}

@@ -9,8 +9,8 @@ withDefaults(defineProps<{ tone?: "warning" | "danger"; icon?: string | Componen
 </script>
 
 <template>
-  <div :class="['flex gap-2 text-sm text-ink-2', size === 'md' ? 'rounded-lg px-4 py-3' : 'rounded-md px-3 py-2', tone === 'danger' ? 'bg-danger-soft' : 'bg-warning-soft']">
-    <Icon :name="icon" :size="size === 'md' ? 16 : 15" :class="['mt-0.5', tone === 'danger' ? 'text-danger' : 'text-warning']" />
-    <div class="min-w-0 flex-1"><slot /></div>
+  <div :class="['sk-notice', size === 'md' && 'sk-notice-md', tone === 'danger' && 'sk-notice-danger']">
+    <Icon :name="icon" :size="size === 'md' ? 16 : 15" />
+    <div><slot /></div>
   </div>
 </template>

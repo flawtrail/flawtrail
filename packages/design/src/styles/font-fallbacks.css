@@ -3,7 +3,7 @@
  * that every computer has, stretched to the same width and height. So nothing
  * moves when the real one takes over. Two of each, because bold letters are
  * wider. The numbers were measured in Chrome with a few lines of the app's own
- * text; a typeface that becomes a choice in packages/core/src/look.ts needs
+ * text; a typeface that becomes a choice in look.ts needs
  * them too.
  */
 @font-face {

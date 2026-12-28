@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Bot, Check, ChevronDown, Copy, FileText, Plug } from "@lucide/vue";
-import { buttonClass } from "@flawtrail/ui/button";
+import { buttonClass } from "@flawtrail/design/button";
 import { onClickOutside } from "@vueuse/core";
 
 /** Hands over the page to whoever reads along: a person's notes, or their agent. */

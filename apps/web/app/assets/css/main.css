@@ -2,16 +2,11 @@
 @import "@flawtrail/ui/styles.css";
 @import "@flawtrail/renderer/styles.css";
 @import "@flawtrail/editor/styles.css";
-@import "./font-fallbacks.css";
+@import "@flawtrail/design/font-fallbacks.css";
 @import "./parts.css";
 
 @source "../../../../../packages/ui/src";
 @source "../../../../../packages/editor/src";
-
-:root {
-  --sk-font-sans: "Inter Variable", "Inter Fallback", ui-sans-serif, system-ui, sans-serif;
-  --sk-font-display: "Manrope Variable", "Manrope Fallback", ui-sans-serif, system-ui, sans-serif;
-}
 
 html,
 body,

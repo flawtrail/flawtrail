@@ -37,6 +37,7 @@ COPY apps/plugin-host/package.json apps/plugin-host/
 COPY apps/website/package.json apps/website/
 COPY apps/video/package.json apps/video/
 COPY packages/core/package.json packages/core/
+COPY packages/design/package.json packages/design/
 COPY packages/db/package.json packages/db/
 COPY packages/editor/package.json packages/editor/
 COPY packages/i18n/package.json packages/i18n/
@@ -110,6 +111,7 @@ CMD ["node", "dist/main.mjs"]
 FROM packages AS tools-deps
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
 COPY packages/core/package.json packages/core/
+COPY packages/design/package.json packages/design/
 COPY packages/db/package.json packages/db/
 COPY packages/i18n/package.json packages/i18n/
 COPY packages/telemetry/package.json packages/telemetry/

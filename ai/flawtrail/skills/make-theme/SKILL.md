@@ -57,7 +57,7 @@ What people get wrong most:
 
 - **A value whose name doesn't exist is left out without a word.** Compare each name with
   `theme.ts`. One that is wrong, such as a colour that isn't hex, is refused.
-- **A font needs a file.** The built-in ones are in `packages/core/src/fonts.ts`. Any other goes
+- **A font needs a file.** The built-in ones are in `packages/design/src/fonts.ts`. Any other goes
   in `assets/` and in `fonts.custom`. If you only name it, it looks right on a computer that
   has it, and wrong in the PDF.
 - **Not every font may go into a theme.** Ask which licence allows it. Those that came with

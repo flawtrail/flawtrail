@@ -1,5 +1,5 @@
 import { localeOf, SOURCE, text as textIn } from "@flawtrail/i18n";
-import { accentShades, DEFAULT_ACCENT } from "./accent";
+import { accentShades, DEFAULT_ACCENT } from "@flawtrail/design";
 import { hasPermission, type Permission } from "./permissions";
 import { bySeverity, type Severity } from "./security";
 

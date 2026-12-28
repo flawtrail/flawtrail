@@ -1,8 +1,7 @@
 import type { Component } from "vue";
 
 export type Tone = "neutral" | "info" | "warning" | "success" | "accent" | "muted" | "danger" | "attention";
-export type ButtonVariant = "primary" | "secondary" | "ghost" | "subtle" | "danger" | "accent";
-export type ButtonSize = "xs" | "sm" | "md";
+export type { ButtonSize, ButtonVariant } from "@flawtrail/design/button";
 
 export interface SelectOption<V extends string = string> {
   label: string;

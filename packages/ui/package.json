@@ -9,7 +9,6 @@
   ],
   "exports": {
     ".": "./src/index.ts",
-    "./button": "./src/button.ts",
     "./colors": "./src/colors.ts",
     "./styles.css": "./src/styles/index.css"
   },
@@ -27,6 +26,7 @@
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.44.3",
     "@flawtrail/core": "workspace:*",
+    "@flawtrail/design": "workspace:*",
     "@flawtrail/i18n": "workspace:*",
     "@lezer/highlight": "^1.2.5",
     "@lucide/vue": "^1.94.0"

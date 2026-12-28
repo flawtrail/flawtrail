@@ -79,7 +79,7 @@ const font = (name: string, file: string) => {
 
 function page({ says, shows, style }: Banner, dark: boolean): string {
   return `<!doctype html><html class="${dark ? "dark" : "light"}"><style>
-    ${readFileSync(here("../packages/ui/src/styles/index.css"), "utf8")}
+    ${readFileSync(here("../packages/design/src/styles/tokens.css"), "utf8")}
     ${font("Inter", "inter")}${font("Manrope", "manrope")}${font("JetBrains Mono", "jetbrains-mono")}
     * { margin: 0; box-sizing: border-box; }
     body { position: relative; width: 1600px; height: 400px; overflow: hidden; background: ${dark ? "#1c1d38" : "#eeedff"}; color: var(--sk-ink); font-family: "Inter Variable"; }

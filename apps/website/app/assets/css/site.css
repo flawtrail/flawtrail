@@ -1,18 +1,13 @@
 @import "tailwindcss";
 @import "@flawtrail/ui/styles.css";
 @import "@flawtrail/renderer/styles.css";
-@import "../../../../web/app/assets/css/font-fallbacks.css";
+@import "@flawtrail/design/font-fallbacks.css";
 @import "../../../../web/app/assets/css/parts.css";
 
 @source "../../../../../packages/ui/src";
 @source "../../../../web/app/components";
 @source "../../../../web/app/utils";
 @source "../../../guides.ts";
-
-:root {
-  --sk-font-sans: "Inter Variable", "Inter Fallback", ui-sans-serif, system-ui, sans-serif;
-  --sk-font-display: "Manrope Variable", "Manrope Fallback", ui-sans-serif, system-ui, sans-serif;
-}
 /* The parts of the app that are shown here have small words in its faintest grey, which is hard to read on white. */
 html:not(.dark) {
   --sk-faint: var(--sk-muted);

@@ -1,0 +1,27 @@
+{
+  "name": "@flawtrail/design",
+  "version": "0.1.0",
+  "private": true,
+  "description": "How Flawtrail looks: colours, sizes and simple parts as plain CSS, and one company colour turned into a whole look.",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "exports": {
+    ".": "./src/index.ts",
+    "./button": "./src/button.ts",
+    "./styles.css": "./src/styles/index.css",
+    "./system.css": "./src/styles/system.css",
+    "./font-fallbacks.css": "./src/styles/font-fallbacks.css"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.1",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  }
+}

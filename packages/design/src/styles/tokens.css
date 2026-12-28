@@ -1,0 +1,216 @@
+/*
+ * Every colour, size and shape. One colour is for what can be done, violet unless the
+ * organisation chose its own (accent.ts); status and severity keep theirs, and never
+ * stand without a word.
+ *
+ * .light and .dark also work on a part of a page, to show how something looks in both.
+ */
+:root,
+.light {
+  --sk-bg: #f6f7fb;
+  --sk-panel: #ffffff;
+  --sk-raised: #ffffff;
+  --sk-sunken: #eef0f6;
+  --sk-hover: rgb(92 78 188 / 0.055);
+  --sk-active: #eeebff;
+  --sk-ink: #1c2035;
+  --sk-ink-2: #42485e;
+  --sk-muted: #636a81;
+  --sk-faint: #757c90;
+  --sk-line: #e3e5ef;
+  --sk-line-strong: #c6cada;
+  --sk-accent: #6046d8;
+  --sk-accent-hover: #5035c8;
+  --sk-accent-soft: #efecff;
+  --sk-accent-ink: #ffffff;
+  --sk-focus: #8974ed;
+  --sk-attention: #f1b345;
+  --sk-attention-soft: #fff4d9;
+  --sk-success: #087857;
+  --sk-success-soft: #e0f7ee;
+  --sk-warning: #925406;
+  --sk-warning-soft: #fff1d8;
+  --sk-danger: #bf334e;
+  --sk-danger-soft: #ffebef;
+  --sk-danger-ink: #ffffff;
+  --sk-info: #2a61b8;
+  --sk-info-soft: #e8f1ff;
+  /* The logo: the path, and the finding on it when it is found, being fixed and fixed. */
+  --sk-mark: #6046d8;
+  --sk-mark-found: #db4439;
+  --sk-mark-fixing: #f0a830;
+  --sk-mark-fixed: #0e9a6b;
+  --sk-primary: var(--sk-accent);
+  --sk-primary-hover: var(--sk-accent-hover);
+  --sk-primary-ink: var(--sk-accent-ink);
+  /* Marks (dots, bars, charts), tinted badges and their text, filled badges and their text.
+     A filled badge is deeper than the mark, so that white can be read on it. */
+  --sk-sev-critical: #bb377d;
+  --sk-sev-critical-soft: #f6e4ed;
+  --sk-sev-critical-ink: #8f1f55;
+  --sk-sev-critical-solid: var(--sk-sev-critical);
+  --sk-sev-critical-on: #ffffff;
+  --sk-sev-high: #db4439;
+  --sk-sev-high-soft: #ffebe9;
+  --sk-sev-high-ink: #b43329;
+  --sk-sev-high-solid: #cf382d;
+  --sk-sev-high-on: #ffffff;
+  --sk-sev-medium: #efa930;
+  --sk-sev-medium-soft: #fff3d7;
+  --sk-sev-medium-ink: #8b5602;
+  --sk-sev-medium-solid: var(--sk-sev-medium);
+  --sk-sev-medium-on: #3a2300;
+  --sk-sev-low: #4885df;
+  --sk-sev-low-soft: #e3edf8;
+  --sk-sev-low-ink: #2a5f97;
+  --sk-sev-low-solid: #2f6bcb;
+  --sk-sev-low-on: #ffffff;
+  --sk-sev-info: #7b868c;
+  --sk-sev-info-soft: #eceff0;
+  --sk-sev-info-ink: #5c666b;
+  --sk-sev-info-solid: #647077;
+  --sk-sev-info-on: #ffffff;
+  --sk-shadow-float: 0 1px 2px rgb(16 24 28 / 0.06), 0 8px 24px -6px rgb(16 24 28 / 0.14), 0 0 0 1px rgb(16 24 28 / 0.06);
+  --sk-shadow-panel: 0 1px 2px rgb(16 24 28 / 0.04), 0 0 0 1px rgb(16 24 28 / 0.05);
+  /* Syntax colours in code */
+  --sk-code-tag: #7c2fb5;
+  --sk-code-name: #1a5ca8;
+  --sk-code-string: #1b7046;
+  --sk-code-number: #a84a0c;
+  --sk-code-quiet: #5f667d;
+  --sk-scrim: rgb(14 19 22 / 0.32);
+  color-scheme: light;
+}
+
+.dark {
+  --sk-bg: #11121c;
+  --sk-panel: #191b29;
+  --sk-raised: #222535;
+  --sk-sunken: #131522;
+  --sk-hover: rgb(188 178 255 / 0.075);
+  --sk-active: #302b50;
+  --sk-ink: #f2f2fb;
+  --sk-ink-2: #cacde0;
+  --sk-muted: #a2a7bf;
+  --sk-faint: #9095ad;
+  --sk-line: #2c3043;
+  --sk-line-strong: #44495f;
+  --sk-accent: #b6a7ff;
+  --sk-accent-hover: #cabfff;
+  --sk-accent-soft: #302b50;
+  --sk-accent-ink: #201742;
+  --sk-focus: #ae9af9;
+  --sk-attention: #f0b85a;
+  --sk-attention-soft: #40311f;
+  --sk-success: #65d8b5;
+  --sk-success-soft: #153936;
+  --sk-warning: #f2bf66;
+  --sk-warning-soft: #3d3022;
+  --sk-danger: #ff8da0;
+  --sk-danger-soft: #472332;
+  --sk-danger-ink: #0e1316;
+  --sk-info: #8bb9ff;
+  --sk-info-soft: #202f50;
+  --sk-mark: #b6a7ff;
+  --sk-mark-found: #ec6659;
+  --sk-mark-fixing: #f0b85a;
+  --sk-mark-fixed: #4fd1a5;
+  --sk-code-tag: #cba6ff;
+  --sk-code-name: #8bb9ff;
+  --sk-code-string: #7fd9ac;
+  --sk-code-number: #f4b26c;
+  --sk-code-quiet: #9095ad;
+  --sk-primary: var(--sk-accent);
+  --sk-primary-hover: var(--sk-accent-hover);
+  --sk-primary-ink: var(--sk-accent-ink);
+  --sk-sev-critical: #c94995;
+  --sk-sev-critical-soft: #36182d;
+  --sk-sev-critical-ink: #ea93cf;
+  --sk-sev-critical-solid: #bd3f88;
+  --sk-sev-critical-on: #ffffff;
+  --sk-sev-high: #ec6659;
+  --sk-sev-high-soft: #3a1d15;
+  --sk-sev-high-ink: #f3937a;
+  --sk-sev-high-solid: #cf4034;
+  --sk-sev-high-on: #ffffff;
+  --sk-sev-medium: #eab24e;
+  --sk-sev-medium-soft: #332a10;
+  --sk-sev-medium-ink: #e6c66d;
+  --sk-sev-medium-solid: var(--sk-sev-medium);
+  --sk-sev-medium-on: #3a2300;
+  --sk-sev-low: #5998fa;
+  --sk-sev-low-soft: #15273a;
+  --sk-sev-low-ink: #8dbcf0;
+  --sk-sev-low-solid: #3570d2;
+  --sk-sev-low-on: #ffffff;
+  --sk-sev-info: #8a959b;
+  --sk-sev-info-soft: #1f282c;
+  --sk-sev-info-ink: #aab4b9;
+  --sk-sev-info-solid: #667279;
+  --sk-sev-info-on: #ffffff;
+  --sk-shadow-float: 0 1px 2px rgb(0 0 0 / 0.4), 0 12px 32px -8px rgb(0 0 0 / 0.6), 0 0 0 1px rgb(255 255 255 / 0.06);
+  --sk-shadow-panel: 0 0 0 1px rgb(255 255 255 / 0.04);
+  --sk-scrim: rgb(0 0 0 / 0.5);
+  color-scheme: dark;
+}
+
+/* Corners and typefaces, which an organisation can change (look.ts). */
+:root {
+  --sk-radius-xs: 3px;
+  --sk-radius-sm: 6px;
+  --sk-radius-md: 9px;
+  --sk-radius-lg: 14px;
+  --sk-radius-xl: 12px;
+  --sk-radius-2xl: 16px;
+  --sk-radius-3xl: 24px;
+  --sk-font-sans: "Inter Variable", "Inter Fallback", ui-sans-serif, system-ui, sans-serif;
+  --sk-font-display: "Manrope Variable", "Manrope Fallback", ui-sans-serif, system-ui, sans-serif;
+  --sk-font-mono: "JetBrains Mono Variable", "JetBrains Mono Fallback", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* Sizes of text, each with the height of its lines. */
+:root {
+  --sk-text-2xs: 0.6875rem;
+  --sk-leading-2xs: 1rem;
+  --sk-text-xs: 0.75rem;
+  --sk-leading-xs: 1.1rem;
+  --sk-text-sm: 0.8125rem;
+  --sk-leading-sm: 1.25rem;
+  --sk-text-base: 0.875rem;
+  --sk-leading-base: 1.4rem;
+  --sk-text-md: 0.9375rem;
+  --sk-leading-md: 1.45rem;
+  /* All space is a number of these. Tailwind has the same one, under this name. */
+  --spacing: 0.25rem;
+}
+
+/*
+ * How each person wants to see it, as attributes on <html>. Text and spacing
+ * are in rem, so the size of the page's text carries everything with it.
+ */
+html[data-text-size="small"] {
+  font-size: 93.75%;
+}
+html[data-text-size="large"] {
+  font-size: 112.5%;
+}
+html[data-text-size="larger"] {
+  font-size: 125%;
+}
+/* On a touch screen things stay big enough to tap. */
+@media not (pointer: coarse) {
+  html[data-density="compact"] {
+    --spacing: 0.21875rem;
+    --sk-row-height: 2.375rem;
+    --sk-head-height: 2rem;
+  }
+}
+/* Everything written gets closer to the main text colour, and lines can be told apart from what they divide. */
+html[data-contrast="high"]:root,
+html[data-contrast="high"]:root :is(.light, .dark) {
+  --sk-ink-2: color-mix(in srgb, var(--sk-ink) 94%, var(--sk-panel));
+  --sk-muted: color-mix(in srgb, var(--sk-ink) 86%, var(--sk-panel));
+  --sk-faint: color-mix(in srgb, var(--sk-ink) 82%, var(--sk-panel));
+  --sk-line: color-mix(in srgb, var(--sk-ink) 34%, var(--sk-panel));
+  --sk-line-strong: color-mix(in srgb, var(--sk-ink) 62%, var(--sk-panel));
+}

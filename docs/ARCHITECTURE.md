@@ -496,13 +496,18 @@ published version of the engagement's theme asks for. The values are all in
 for goes into a report's data; the organisation's own fields stay out.
 
 ### How the app looks
-`packages/core/src/look.ts` turns the organisation's choices (colour, greys,
+Colours, sizes and the simple parts (button, field, badge, notice, a choice of a few)
+are plain CSS in `packages/design`, which uses nothing else of ours, so a page outside
+the app can look the same: its `README.md` says how. `packages/ui` has the components,
+and gives Tailwind the same names.
+
+`packages/design/src/look.ts` turns the organisation's choices (colour, greys,
 menu, corners, typeface) into CSS variables, and `app.vue` puts what differs
 from the usual look in the head. A value is always one of a fixed set, or made
 from a checked colour, so nothing a person typed becomes CSS. Text is moved
 lighter or darker until it reads at least as well as in the usual look; the
 tests go through every tone and a range of colours. The usual values stand in
-`packages/ui/src/styles/index.css` too, and a test keeps the two the same.
+`packages/design/src/styles/tokens.css` too, and a test keeps the two the same.
 
 What each person chose (text size, spacing, contrast) is an attribute on
 `<html>` from the server's first byte, and the style sheet does the rest. Text

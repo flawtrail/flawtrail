@@ -3,8 +3,7 @@ import { computed, type Component } from "vue";
 import Icon from "./Icon.vue";
 import Spinner from "./Spinner.vue";
 import Kbd from "./Kbd.vue";
-import { buttonClass } from "../button";
-import type { ButtonSize, ButtonVariant } from "../types";
+import { buttonClass, type ButtonSize, type ButtonVariant } from "@flawtrail/design/button";
 
 const props = withDefaults(
   defineProps<{

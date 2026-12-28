@@ -384,7 +384,9 @@ apps/video         The product film on it, made with Remotion
 packages/core      Security vocabulary (severity, CVSS, CWE, OWASP, finding states,
                    remediation), scanner parsers, permissions, schemas (Zod)
 packages/db        Prisma schema, client, storage and seed
-packages/ui        Design system: Tailwind tokens, Ark UI behaviour, Lucide icons
+packages/design    How everything looks: colours, sizes and simple parts as plain CSS,
+                   for pages outside the app too
+packages/ui        The components: Tailwind, Ark UI behaviour, Lucide icons
 packages/editor    Tiptap schema, node views, menus, live editing helpers
 packages/renderer  Vue report renderer, paginator, themes, report components,
                    safe custom components

@@ -1,0 +1,75 @@
+/* Written by test/styles.test.ts from the dark colours in tokens.css: they are used on
+   <html class="sk-system"> when the browser is dark. */
+@media (prefers-color-scheme: dark) {
+  :root.sk-system {
+    --sk-bg: #11121c;
+    --sk-panel: #191b29;
+    --sk-raised: #222535;
+    --sk-sunken: #131522;
+    --sk-hover: rgb(188 178 255 / 0.075);
+    --sk-active: #302b50;
+    --sk-ink: #f2f2fb;
+    --sk-ink-2: #cacde0;
+    --sk-muted: #a2a7bf;
+    --sk-faint: #9095ad;
+    --sk-line: #2c3043;
+    --sk-line-strong: #44495f;
+    --sk-accent: #b6a7ff;
+    --sk-accent-hover: #cabfff;
+    --sk-accent-soft: #302b50;
+    --sk-accent-ink: #201742;
+    --sk-focus: #ae9af9;
+    --sk-attention: #f0b85a;
+    --sk-attention-soft: #40311f;
+    --sk-success: #65d8b5;
+    --sk-success-soft: #153936;
+    --sk-warning: #f2bf66;
+    --sk-warning-soft: #3d3022;
+    --sk-danger: #ff8da0;
+    --sk-danger-soft: #472332;
+    --sk-danger-ink: #0e1316;
+    --sk-info: #8bb9ff;
+    --sk-info-soft: #202f50;
+    --sk-mark: #b6a7ff;
+    --sk-mark-found: #ec6659;
+    --sk-mark-fixing: #f0b85a;
+    --sk-mark-fixed: #4fd1a5;
+    --sk-code-tag: #cba6ff;
+    --sk-code-name: #8bb9ff;
+    --sk-code-string: #7fd9ac;
+    --sk-code-number: #f4b26c;
+    --sk-code-quiet: #9095ad;
+    --sk-primary: var(--sk-accent);
+    --sk-primary-hover: var(--sk-accent-hover);
+    --sk-primary-ink: var(--sk-accent-ink);
+    --sk-sev-critical: #c94995;
+    --sk-sev-critical-soft: #36182d;
+    --sk-sev-critical-ink: #ea93cf;
+    --sk-sev-critical-solid: #bd3f88;
+    --sk-sev-critical-on: #ffffff;
+    --sk-sev-high: #ec6659;
+    --sk-sev-high-soft: #3a1d15;
+    --sk-sev-high-ink: #f3937a;
+    --sk-sev-high-solid: #cf4034;
+    --sk-sev-high-on: #ffffff;
+    --sk-sev-medium: #eab24e;
+    --sk-sev-medium-soft: #332a10;
+    --sk-sev-medium-ink: #e6c66d;
+    --sk-sev-medium-solid: var(--sk-sev-medium);
+    --sk-sev-medium-on: #3a2300;
+    --sk-sev-low: #5998fa;
+    --sk-sev-low-soft: #15273a;
+    --sk-sev-low-ink: #8dbcf0;
+    --sk-sev-low-solid: #3570d2;
+    --sk-sev-low-on: #ffffff;
+    --sk-sev-info: #8a959b;
+    --sk-sev-info-soft: #1f282c;
+    --sk-sev-info-ink: #aab4b9;
+    --sk-sev-info-solid: #667279;
+    --sk-sev-info-on: #ffffff;
+    --sk-shadow-float: 0 1px 2px rgb(0 0 0 / 0.4), 0 12px 32px -8px rgb(0 0 0 / 0.6), 0 0 0 1px rgb(255 255 255 / 0.06);
+    --sk-shadow-panel: 0 0 0 1px rgb(255 255 255 / 0.04);
+    --sk-scrim: rgb(0 0 0 / 0.5);
+    color-scheme: dark;
+  }
+}

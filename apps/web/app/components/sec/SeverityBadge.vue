@@ -26,8 +26,8 @@ const shift = computed(() => cvssShift(props.severity, props.score));
   >
     {{ meta.short }}
   </span>
-  <span v-else class="inline-flex h-[1.375rem] items-stretch overflow-hidden rounded-md text-xs whitespace-nowrap">
-    <span :class="['inline-flex items-center gap-1 px-2 font-semibold', variant === 'solid' ? SEV_SOLID[sev] : SEV_SOFT[sev]]">
+  <span v-else class="inline-flex overflow-hidden rounded-md text-xs whitespace-nowrap">
+    <span :class="['sk-severity rounded-none', variant === 'solid' ? SEV_SOLID[sev] : `sk-severity-${sev}`]">
       {{ short ? meta.short : meta.label }}
       <span v-if="score != null && !shift" class="font-mono font-medium opacity-80"><span class="sr-only">CVSS </span>{{ score.toFixed(1) }}</span>
     </span>

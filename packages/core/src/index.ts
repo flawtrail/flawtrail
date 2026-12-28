@@ -1,5 +1,5 @@
 export * from "./document";
-export * from "./fonts";
+export * from "@flawtrail/design";
 export * from "./theme";
 export * from "./theme-code";
 export * from "./theme-packages";
@@ -9,9 +9,7 @@ export * from "./permissions";
 export * from "./about";
 export * from "./demo";
 export * from "./updates";
-export * from "./accent";
 export * from "./color";
-export * from "./look";
 export * from "./dashboard";
 export * from "./activity";
 export * from "./activity-log";

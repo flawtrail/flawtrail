@@ -6,7 +6,7 @@ import { $t } from "./text";
 // What the charts of Insights and the home page have in common.
 
 // Severity colours for charts: the app's severity marks, validated as a set
-// for colour-blind separation in both modes (packages/ui/src/styles/index.css).
+// for colour-blind separation in both modes (packages/design/src/styles/tokens.css).
 // Medium sits under 3:1 on the light page, so every chart prints its numbers
 // or has a table view.
 export const SEV_CHART: Record<Severity, string> = {

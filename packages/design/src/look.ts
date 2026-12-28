@@ -1,6 +1,6 @@
-import { ACCENT_RE, DEFAULT_ACCENT, accentShades } from "./accent";
-import { BUILTIN_FONTS, builtinFont, fontStack } from "./fonts";
-import { alpha, contrast, readable, toHex, toLch, type Lch } from "./oklch";
+import { ACCENT_RE, DEFAULT_ACCENT, accentShades } from "./accent.ts";
+import { BUILTIN_FONTS, builtinFont, fontStack } from "./fonts.ts";
+import { alpha, contrast, readable, toHex, toLch, type Lch } from "./oklch.ts";
 
 // How the platform itself looks. An organisation picks a colour, the tint of
 // the greys, the menu, corners and a typeface; each person picks text size,
@@ -50,7 +50,7 @@ export function lookOf(v: Partial<Record<keyof Look, unknown>>): Look {
 }
 
 // ---------------------------------------------------------------------------
-// Each person's choices. packages/ui/src/styles/index.css has what they do.
+// Each person's choices. styles/tokens.css has what they do.
 
 export const TEXT_SIZES = ["small", "standard", "large", "larger"] as const;
 export const DENSITIES = ["comfortable", "compact"] as const;
@@ -72,7 +72,7 @@ const SURFACES = ["bg", "panel", "raised", "sunken", "line", "line-strong"] as c
 const TEXTS = ["ink", "ink-2", "muted", "faint"] as const;
 type Greys = Record<(typeof SURFACES)[number] | (typeof TEXTS)[number], string>;
 
-/** The usual greys. The same as in packages/ui/src/styles/index.css. */
+/** The usual greys. The same as in styles/tokens.css. */
 export const COOL_GREYS: { light: Greys; dark: Greys } = {
   light: { bg: "#f6f7fb", panel: "#ffffff", raised: "#ffffff", sunken: "#eef0f6", line: "#e3e5ef", "line-strong": "#c6cada", ink: "#1c2035", "ink-2": "#42485e", muted: "#636a81", faint: "#757c90" },
   dark: { bg: "#11121c", panel: "#191b29", raised: "#222535", sunken: "#131522", line: "#2c3043", "line-strong": "#44495f", ink: "#f2f2fb", "ink-2": "#cacde0", muted: "#a2a7bf", faint: "#9095ad" },
@@ -132,20 +132,20 @@ export const menuClass = (menu: Look["menu"]): string => ({ light: "", dark: "da
 // Corners and type
 
 const RADII = ["xs", "sm", "md", "lg", "xl", "2xl", "3xl"] as const;
-/** The usual corners are the kit's own, in packages/ui/src/styles/index.css. */
+/** The usual corners are the same as in styles/tokens.css. */
 export const CORNER_SIZES: Record<Look["corners"], readonly number[]> = {
   sharp: [0, 1, 2, 2, 2, 3, 3],
   standard: [3, 6, 9, 14, 12, 16, 24],
   round: [6, 10, 14, 20, 20, 26, 34],
 };
-/** Text and headings when nobody chose a typeface. The same as in apps/web/app/assets/css/main.css. */
+/** Text and headings when nobody chose a typeface. The same as in styles/tokens.css. */
 export const USUAL_FONTS = { "--sk-font-sans": '"Inter Variable", "Inter Fallback", ui-sans-serif, system-ui, sans-serif', "--sk-font-display": '"Manrope Variable", "Manrope Fallback", ui-sans-serif, system-ui, sans-serif' };
 /** The families a page of the app is set in: for text and for headings. */
 export const uiFonts = (typeface: string): string[] => (TYPEFACES.includes(typeface) ? [typeface] : ["Inter", "Manrope"]);
 
 function fontVars(family: string): Vars {
   if (!TYPEFACES.includes(family)) return USUAL_FONTS;
-  // What stands in for it until it has arrived is in apps/web/app/assets/css/font-fallbacks.css.
+  // What stands in for it until it has arrived is in styles/font-fallbacks.css.
   const { css } = builtinFont(family)!;
   const stack = fontStack(family).replace(css, `${css}, '${family} Fallback'`);
   return { "--sk-font-sans": stack, "--sk-font-display": stack };
@@ -169,8 +169,11 @@ export function lookVars(v: Look, mode: "light" | "dark"): { page: Vars; menu: V
 
 const rule = (selector: string, vars: Vars) => (Object.keys(vars).length ? `${selector}{${Object.entries(vars).map(([k, v]) => `${k}:${v}`).join(";")}}` : "");
 
-/** What differs from the usual look, as CSS that is stronger than the kit's own; "" when nothing does. */
-export function lookCss(look: Look): string {
+/**
+ * What differs from the usual look, as CSS that is stronger than the style sheet's own; "" when
+ * nothing does. With `system`, it also follows the browser on a page with styles/system.css.
+ */
+export function lookCss(look: Look, { system = false } = {}): string {
   const v = lookOf(look);
   const all = { light: lookVars(v, "light").page, dark: lookVars(v, "dark").page };
   const usual = { light: lookVars(USUAL_LOOK, "light").page, dark: lookVars(USUAL_LOOK, "dark").page };
@@ -179,10 +182,12 @@ export function lookCss(look: Look): string {
   const differs = Object.keys(all.light).filter((k) => all.light[k] !== usual.light[k] || all.dark[k] !== usual.dark[k]);
   const isShared = (k: string) => /^--sk-(radius|font)-/.test(k);
   const changed = (m: "light" | "dark", shared: boolean) => Object.fromEntries(differs.filter((k) => isShared(k) === shared).map((k) => [k, all[m][k]!]));
+  const dark = changed("dark", false);
   return [
     rule("html:root", changed("light", true)),
     rule("html:root,html .light", changed("light", false)),
-    rule("html.dark,html .dark", changed("dark", false)),
+    rule("html.dark,html .dark", dark),
+    system && Object.keys(dark).length ? `@media (prefers-color-scheme:dark){${rule("html:root.sk-system", dark)}}` : "",
     rule("html .dark.sk-menu-colour", v.menu === "colour" ? colouredMenu(v.accent) : {}),
   ].join("");
 }

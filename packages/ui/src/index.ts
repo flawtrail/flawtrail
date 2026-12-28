@@ -46,4 +46,4 @@ export { toast, toaster } from "./toast";
 export { rememberColor, usedColors } from "./colors";
 export { ICONS, ICON_NAMES, iconComponent } from "./icons";
 export { cx, shortcutKeys, isMac, uid } from "./utils";
-export { buttonClass } from "./button";
+export { buttonClass } from "@flawtrail/design/button";

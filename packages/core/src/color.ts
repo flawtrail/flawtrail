@@ -1,6 +1,6 @@
 // Colours as people write and paste them, and how well text reads on one.
 
-import { contrast } from "./oklch";
+import { contrast } from "@flawtrail/design";
 
 const NUMBER = /^[+-]?(?:\d+\.?\d*|\.\d+)(%|deg)?$/;
 const clamp = (v: number, max: number) => Math.min(max, Math.max(0, v));

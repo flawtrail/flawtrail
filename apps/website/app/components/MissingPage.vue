@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { buttonClass } from "@flawtrail/ui/button";
+import { buttonClass } from "@flawtrail/design/button";
 import { RotateCcw } from "@lucide/vue";
 import { SITE } from "#about";
 import { NOTHING_LOST } from "#site/utils/missing";

@@ -33,6 +33,7 @@
     "@simplewebauthn/browser": "^14.2.0",
     "@simplewebauthn/server": "^14.2.1",
     "@flawtrail/core": "workspace:*",
+    "@flawtrail/design": "workspace:*",
     "@flawtrail/db": "workspace:*",
     "@flawtrail/editor": "workspace:*",
     "@flawtrail/i18n": "workspace:*",
