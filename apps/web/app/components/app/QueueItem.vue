@@ -10,7 +10,7 @@ const emit = defineEmits<{ open: []; reach: []; tick: [on: boolean] }>();
   <li :data-queue="id" :data-current="current || undefined" class="relative flex gap-3 border-b border-line px-4 py-3 hover:bg-hover data-current:bg-active">
     <span v-if="current" class="absolute inset-y-0 left-0 hidden w-0.5 bg-accent lg:block" aria-hidden="true" />
     <div v-if="tickable" class="relative z-1 pt-0.5">
-      <Checkbox :model-value="ticked" :aria-label="`Select ${title}`" @update:model-value="(v: boolean) => emit('tick', v)" />
+      <Checkbox :model-value="ticked" :aria-label="$t('app.common.selectThis', { name: title })" @update:model-value="(v: boolean) => emit('tick', v)" />
     </div>
     <div class="min-w-0 flex-1">
       <button

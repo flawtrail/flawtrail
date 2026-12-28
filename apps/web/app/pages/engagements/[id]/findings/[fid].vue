@@ -307,8 +307,8 @@ const menu = computed<MenuEntry[]>(() => {
   if (hidden.length) m.push({ separator: true });
   m.push({ label: "Version history", icon: "history", onSelect: showVersions });
   m.push({ label: "Activity", icon: "activity", onSelect: () => showActivity() });
-  m.push({ label: "Copy link", icon: "link", onSelect: () => void copy(location.href, "Link copied.") });
-  if (f.value.fullRef) m.push({ label: `Copy ${f.value.fullRef}`, icon: "copy", onSelect: () => void copy(f.value.fullRef!, "Reference copied.") });
+  m.push({ label: "Copy link", icon: "link", onSelect: () => void copyText(location.href, "Link copied.") });
+  if (f.value.fullRef) m.push({ label: `Copy ${f.value.fullRef}`, icon: "copy", onSelect: () => void copyText(f.value.fullRef!, "Reference copied.") });
   if (access.value.canEdit) m.push(...spelling.menuEntries(lang.value));
   if (pluginButtons.value.length) m.push({ separator: true }, ...pluginButtons.value);
   if (access.value.canEdit && !released.value) {
@@ -320,10 +320,6 @@ const menu = computed<MenuEntry[]>(() => {
 function showActivity() {
   tab.value = "activity";
   void nextTick(() => document.getElementById("finding-discussion")?.scrollIntoView({ behavior: "smooth", block: "start" }));
-}
-async function copy(text: string, done: string) {
-  await navigator.clipboard.writeText(text);
-  toast.success(done);
 }
 const deleting = ref(false);
 async function remove() {

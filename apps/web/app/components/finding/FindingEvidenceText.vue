@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { stripHttp } from "@flawtrail/core";
-import { Button, Icon, TextButton, toast } from "@flawtrail/ui";
+import { Button, Icon, TextButton } from "@flawtrail/ui";
 
 // The text of a request, a response, tool output or a note. Whoever may change it types
 // straight into it: a text field without a colour of its own lies on top of the
@@ -68,10 +68,7 @@ function onInput(e: Event) {
 function onFocusOut(e: FocusEvent) {
   if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node | null)) emit("done");
 }
-async function copy() {
-  await navigator.clipboard.writeText(text.value);
-  toast.success("Copied.");
-}
+const copy = () => copyText(text.value);
 defineExpose({ strip, putBack });
 </script>
 

@@ -60,14 +60,7 @@ async function resend(d: DeliveryItem) {
   await api(`/api/webhooks/${props.webhookId}/deliveries/${d.id}/resend`, { method: "POST" });
   await refresh();
 }
-async function copy(d: DeliveryItem) {
-  try {
-    await navigator.clipboard.writeText(JSON.stringify(d.payload, null, 2));
-    toast.success("Payload copied");
-  } catch {
-    toast.error("Couldn't copy", { description: "Select the text and copy it by hand." });
-  }
-}
+const copy = (d: DeliveryItem) => copyText(JSON.stringify(d.payload, null, 2), "Payload copied");
 defineExpose({ refresh });
 </script>
 

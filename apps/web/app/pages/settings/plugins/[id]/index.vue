@@ -24,14 +24,7 @@ async function setAgentTools(agentTools: boolean) {
   await api(`/api/plugins/${p.value.id}`, { method: "PATCH", body: { agentTools } }).then(() => toast.success(agentTools ? "AI agents can use it" : "AI agents can no longer use it")).catch(() => undefined);
   await reload();
 }
-async function copyAddress(address: string) {
-  try {
-    await navigator.clipboard.writeText(address);
-    toast.success("URL copied");
-  } catch {
-    toast.error("Couldn't copy", { description: "Select the text and copy it by hand." });
-  }
-}
+const copyAddress = (address: string) => copyText(address, "URL copied");
 
 const busy = ref(false);
 const renewing = ref(false);

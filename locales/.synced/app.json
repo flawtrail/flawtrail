@@ -25,6 +25,7 @@
     "renameThis": "Rename {{name}}",
     "rename": "Rename",
     "removeThis": "Remove {{name}}",
+    "selectThis": "Select {{name}}",
     "name": "Name",
     "end": "End",
     "added": "Added",

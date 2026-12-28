@@ -119,6 +119,11 @@ Update the plugin under *Settings → Plugins*. It says what each version brough
 - Every field has a name that screen readers say, also the ones without a visible label.
 - A settings page that isn't for you takes you to one that is, instead of an empty page.
 
+### Small things
+
+- Every *Copy* button says so when the browser doesn't allow it, such as at an address without HTTPS. Some did nothing.
+- *Reuse text* leaves a section alone that has only a picture in it.
+
 ### Pictures
 
 - **Screenshots in PDF and Word reports keep every detail**, so small text has no smudges around it any

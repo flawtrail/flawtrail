@@ -1,13 +1,13 @@
 import { toast } from "@flawtrail/ui";
 
-/** Copies and says so. False when the browser doesn't allow it. */
-export async function copyText(text: string, said = "Copied"): Promise<boolean> {
+/** Copies and says so. When the browser doesn't allow it, such as at an address without HTTPS, it says how to do it by hand. */
+export async function copyText(text: string, said = "Copied", byHand = $t("account.apps.copyByHand")): Promise<boolean> {
   try {
     await navigator.clipboard.writeText(text);
     if (said) toast.success(said);
     return true;
   } catch {
-    toast.error($t("app.common.copyFailed"), { description: $t("account.apps.copyByHand") });
+    toast.error($t("app.common.copyFailed"), { description: byHand });
     return false;
   }
 }

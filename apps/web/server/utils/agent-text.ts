@@ -1,4 +1,4 @@
-import { EMPTY_DOC, docPlainText, docToMarkdown, markdownToBlocks, nodeText, type DocNode } from "@flawtrail/core";
+import { EMPTY_DOC, docToMarkdown, isWritten, markdownToBlocks, nodeText, type DocNode } from "@flawtrail/core";
 import { normalizeDocument, tidyMarks } from "@flawtrail/editor/collab";
 import { AGENT_TEXT_MAX, AgentInputError } from "./agent-tools";
 
@@ -186,7 +186,7 @@ export function agentNarrative(value: unknown, field: string): DocNode | null {
       throw new AgentInputError(`${field} isn't a valid document (${e instanceof Error ? e.message : "unknown node"}). Send Markdown instead.`);
     }
   }
-  return docPlainText(doc).trim() || JSON.stringify(doc).includes('"figure"') ? doc : null;
+  return isWritten(doc) ? doc : null;
 }
 
 /** Of the new ones, which old one each is: the longest row that both have in the same order. */

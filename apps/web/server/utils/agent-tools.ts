@@ -1,7 +1,7 @@
 import { version } from "../../package.json";
 import { REQUEST_STATES } from "@flawtrail/plugin-kit";
 import { z } from "zod";
-import { ENGAGEMENT_TYPES, LOG_AHEAD_MS, LOG_CALL_MAX, LOG_TAGS_MAX, LOG_TAG_LENGTH, LOG_TEXT, SCOPE_KINDS, SEVERITIES, docPlainText, logText, type DocNode, type LogText, type TokenRight } from "@flawtrail/core";
+import { ENGAGEMENT_TYPES, LOG_AHEAD_MS, LOG_CALL_MAX, LOG_TAGS_MAX, LOG_TAG_LENGTH, LOG_TEXT, SCOPE_KINDS, SEVERITIES, isWritten, logText, type DocNode, type LogText, type TokenRight } from "@flawtrail/core";
 import { IMPORT_LIMITS, IMPORT_TOOLS, textToDoc } from "@flawtrail/core/imports";
 import { normalizeDocument } from "@flawtrail/editor/collab";
 
@@ -488,14 +488,12 @@ export const toolNeeds = (name: McpToolName): readonly TokenRight[] | null => {
 // ---------------------------------------------------------------------------
 // Conversions
 
-const isEmptyDoc = (d: DocNode) => !docPlainText(d).trim() && !JSON.stringify(d).includes('"image"');
-
 /** A scanner's document, kept when the editor accepts it, else rebuilt from its text. */
 export function importedNarrative(doc: DocNode | null): DocNode | null {
   if (!doc) return null;
   try {
     const d = normalizeDocument(doc);
-    return isEmptyDoc(d) ? null : d;
+    return isWritten(d) ? d : null;
   } catch {
     const text = anyText(doc);
     return text.trim() ? normalizeDocument(textToDoc(text)) : null;

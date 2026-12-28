@@ -1,5 +1,5 @@
 import { NARRATIVE_KEYS, type NarrativeField } from "./security/finding";
-import { docPlainText, type DocNode } from "./document";
+import { docPlainText, isWritten, type DocNode } from "./document";
 import { withoutSynonyms } from "./synonyms";
 
 // Has this been found before? Findings of other engagements that are about the
@@ -59,4 +59,4 @@ export function reusableText(doc: DocNode | null | undefined): DocNode | null {
 }
 
 type WriteUp = Partial<Record<NarrativeField, unknown>>;
-export const writtenParts = (f: WriteUp): NarrativeField[] => NARRATIVE_KEYS.filter((k) => !!docPlainText((f[k] ?? null) as DocNode | null).trim());
+export const writtenParts = (f: WriteUp): NarrativeField[] => NARRATIVE_KEYS.filter((k) => isWritten(f[k] as DocNode | null | undefined));

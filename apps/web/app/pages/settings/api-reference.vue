@@ -74,14 +74,7 @@ function curl(e: Endpoint): string {
 }
 const json = (v: unknown) => JSON.stringify(v, null, 2);
 
-async function copy(text: string) {
-  try {
-    await navigator.clipboard.writeText(text);
-    toast.success("Command copied");
-  } catch {
-    toast.error("Couldn't copy", { description: "Select the text and copy it by hand." });
-  }
-}
+const copy = (text: string) => copyText(text, "Command copied");
 </script>
 
 <template>

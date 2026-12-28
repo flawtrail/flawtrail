@@ -1,17 +1,10 @@
 <script setup lang="ts">
-import { Button, CodeSample, Segmented, toast } from "@flawtrail/ui";
+import { Button, CodeSample, Segmented } from "@flawtrail/ui";
 
 // How a receiver checks that a request came from here. The same code is in
 // docs/WEBHOOKS.md, and a test runs it.
 const language = ref<keyof typeof WEBHOOK_EXAMPLES>("node");
-async function copy() {
-  try {
-    await navigator.clipboard.writeText(WEBHOOK_EXAMPLES[language.value]);
-    toast.success("Example copied");
-  } catch {
-    toast.error("Couldn't copy", { description: "Select the text and copy it by hand." });
-  }
-}
+const copy = () => copyText(WEBHOOK_EXAMPLES[language.value], "Example copied");
 </script>
 
 <template>

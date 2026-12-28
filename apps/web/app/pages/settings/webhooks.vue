@@ -55,14 +55,7 @@ async function save() {
 const secret = ref<{ value: string; name: string; renewed: boolean } | null>(null);
 // Dropped from memory as soon as the dialog closes.
 const secretOpen = computed({ get: () => !!secret.value, set: (v) => !v && (secret.value = null) });
-async function copySecret() {
-  try {
-    await navigator.clipboard.writeText(secret.value!.value);
-    toast.success("Secret copied");
-  } catch {
-    toast.error("Couldn't copy", { description: "Select the text and copy it by hand." });
-  }
-}
+const copySecret = () => copyText(secret.value!.value, "Secret copied");
 
 // ── Detail ──
 const selectedId = ref<string | null>(null);

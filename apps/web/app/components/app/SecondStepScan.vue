@@ -14,14 +14,7 @@ const readable = computed(() => props.secret.match(/.{4}/g)!.join(" "));
 const steps = useTemplateRef<HTMLElement>("steps");
 onMounted(() => steps.value?.focus());
 
-async function copy() {
-  try {
-    await navigator.clipboard.writeText(props.secret);
-    toast.success($t("signin.scan.copied"));
-  } catch {
-    toast.error($t("app.common.copyFailed"), { description: $t("signin.scan.copyByHand") });
-  }
-}
+const copy = () => copyText(props.secret, $t("signin.scan.copied"), $t("signin.scan.copyByHand"));
 </script>
 
 <template>

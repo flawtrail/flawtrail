@@ -25,6 +25,7 @@
     "renameThis": "Gi {{name}} et nytt navn",
     "rename": "Gi nytt navn",
     "removeThis": "Fjern {{name}}",
+    "selectThis": "Velg {{name}}",
     "name": "Navn",
     "end": "Avslutt",
     "added": "Lagt til",

@@ -57,5 +57,7 @@ describe("found before", () => {
     expect(reusableText({ type: "doc", content: [build.figure({ assetId: "a1", caption: "Only a picture" })] })).toBeNull();
     expect(reusableText(null)).toBeNull();
     expect(writtenParts({ description: text, impact: { type: "doc", content: [{ type: "paragraph" }] }, steps: null })).toEqual(["description"]);
+    // A picture without a caption is something that somebody put there.
+    expect(writtenParts({ impact: { type: "doc", content: [build.figure({ assetId: "a1" })] } })).toEqual(["impact"]);
   });
 });

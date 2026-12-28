@@ -6,14 +6,7 @@ const { title } = useBrand();
 const intro = useTemplateRef<HTMLElement>("intro");
 onMounted(() => intro.value?.focus());
 
-async function copy() {
-  try {
-    await navigator.clipboard.writeText(props.codes.join("\n"));
-    toast.success($t("signin.recovery.copied"));
-  } catch {
-    toast.error($t("app.common.copyFailed"), { description: $t("signin.recovery.copyByHand") });
-  }
-}
+const copy = () => copyText(props.codes.join("\n"), $t("signin.recovery.copied"), $t("signin.recovery.copyByHand"));
 function download() {
   const text = [`Recovery codes for ${title.value} (${window.location.host})`, "Each works once, instead of a code from the app.", "", ...props.codes, ""].join("\r\n");
   saveFile(new Blob([text], { type: "text/plain" }), "recovery-codes.txt");

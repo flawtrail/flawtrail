@@ -67,10 +67,6 @@ const passkeyHint = computed(() => {
   if (d.passkeyLogin) return `${people} a passkey. Add yours under Your account.`;
   return d.passkeyPeople ? `${people} a passkey. They are kept and work again when you turn this on.` : "";
 });
-async function copy(text: string) {
-  await navigator.clipboard.writeText(text);
-  toast.success("Copied");
-}
 </script>
 
 <template>
@@ -123,7 +119,7 @@ async function copy(text: string) {
       <Field label="Redirect URL" help="Register this in your identity provider.">
         <div class="flex items-center gap-1">
           <code class="sk-input flex min-w-0 flex-1 items-center truncate font-mono text-xs">{{ p.callbackUrl }}</code>
-          <Button variant="ghost" size="sm" square icon="copy" aria-label="Copy" @click="copy(p.callbackUrl)" />
+          <Button variant="ghost" size="sm" square icon="copy" aria-label="Copy" @click="copyText(p.callbackUrl)" />
         </div>
       </Field>
 

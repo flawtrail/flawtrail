@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Button, Icon, toast } from "@flawtrail/ui";
+import { Button, Icon } from "@flawtrail/ui";
 
 // How to reach somebody: a click writes or calls, the button beside it copies.
 const props = defineProps<{ reach: { email: string; phone: string } }>();
@@ -7,10 +7,7 @@ const ways = computed(() => [
   { icon: "mail", copy: $t("app.person.copyEmail"), copied: $t("app.person.emailCopied"), value: props.reach.email, href: `mailto:${props.reach.email}` },
   ...(props.reach.phone ? [{ icon: "phone", copy: $t("app.person.copyPhone"), copied: $t("app.person.phoneCopied"), value: props.reach.phone, href: `tel:${props.reach.phone.replace(/[^+\d]/g, "")}` }] : []),
 ]);
-async function copy(w: { copied: string; value: string }) {
-  await navigator.clipboard.writeText(w.value);
-  toast.success(w.copied);
-}
+const copy = (w: { copied: string; value: string }) => copyText(w.value, w.copied);
 </script>
 
 <template>
