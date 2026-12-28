@@ -55,6 +55,10 @@ page:
 - **Your terminal and your own code:** with `flawtrail run --` in front of a command it is
   in the activity log. The tool also submits findings and imports scans, and there are libraries for
   Python and Go ([guide](docs/COMMAND-LINE.md)).
+- **Reports from anyone:** [Flawtrail VDP](https://github.com/flawtrail/vdp) is a page of your
+  own where people outside the company can report a vulnerability, without an account and
+  encrypted in their browser. It is a server of its own, and new: nobody outside the project
+  has reviewed the encryption yet ([guide](docs/VDP.md)).
 - **The report** is composed from the findings that passed QA, plus the
   sections the team writes (executive summary, scope, methodology). Delivery
   freezes a numbered version with its theme and renders the PDF. It can be

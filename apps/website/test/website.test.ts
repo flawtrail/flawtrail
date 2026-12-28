@@ -12,6 +12,7 @@ import plugins from "../locales/en/plugins.json";
 import themeTexts from "../locales/en/themes.json";
 import { AI_TOOLS } from "../app/utils/ai-tools";
 import { FIRST_MINUTE, HIDDEN, INSTALLS, LIBRARIES, RELEASES, SESSIONS } from "../app/utils/terminal";
+import { FETCHED, SEALED, TRY_VDP, WRITTEN } from "../app/utils/vdp";
 import { type Contributor, type Contributors, saysOf } from "../app/utils/contributors";
 import { ASKED } from "../app/utils/asked";
 import { DOCS_MCP, askAgent, pageToCopy } from "../app/utils/page-copy";
@@ -103,6 +104,19 @@ describe("the website", () => {
     for (const language of ["yaml", ...LIBRARIES.map((l) => l.language)]) expect(guide.split(`\`\`\`${language}\n`), language).toHaveLength(2);
     // What is typed in the pictures of a terminal is something the tool knows.
     for (const { typed } of [...SESSIONS.flatMap((s) => s.steps), HIDDEN]) expect(typed).toMatch(/^cat |(^|\| )flawtrail (run|new|import|log at) /);
+  });
+
+  it("shows the page for vulnerability reports as its guide does", () => {
+    const guide = readFileSync(here("../../docs/VDP.md"), "utf8").replaceAll("\r\n", "\n");
+    for (const line of [...TRY_VDP.split("\n"), ...FETCHED.map((s) => s.typed)]) expect(guide, line).toContain(line);
+    expect(guide.split("```yaml\n")).toHaveLength(2);
+    // What stands on the server is not what was written, and what the company reads is.
+    const said = FETCHED[0]!.answer.replaceAll(/\s+/g, " ");
+    for (const w of Object.values(WRITTEN)) {
+      expect(said).toContain(w);
+      expect(SEALED).not.toContain(w);
+    }
+    expect(SEALED).toMatch(/^age-encryption\.org\/v1\n-> mlkem768x25519 /);
   });
 
   it("installs the chart from where it is published", () => {

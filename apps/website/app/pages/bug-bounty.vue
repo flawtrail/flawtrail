@@ -47,6 +47,7 @@ usePage({
       <div>
         <h2 id="never" class="site-h2">What they never do on their own</h2>
         <p class="mt-4 max-w-[46ch] text-body text-ink-2">A programme lives from how you treat the people who report to it. That part stays with you.</p>
+        <p class="mt-4 max-w-[46ch] text-body text-ink-2">Not on a platform? Anyone can report to you on <NuxtLink to="/vdp" class="site-link">a page of your own</NuxtLink>.</p>
       </div>
       <ul class="divide-y divide-line self-start border-y border-line">
         <li v-for="n in NEVER" :key="n" class="py-3.5 text-body text-ink">{{ n }}</li>

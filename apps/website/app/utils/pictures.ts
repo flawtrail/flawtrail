@@ -21,6 +21,8 @@ export const CUTS = {
   connect: [412, 468],
   // From `./gradlew pictures` in flawtrail-burp, where the screens are.
   burp: [390, 227],
+  // From `pnpm test:browser pictures` in the repository vdp, as the whole screens of it are: vdp and vdp-private.
+  "vdp-score": [826, 742],
 } as const satisfies Record<string, readonly [number, number]>;
 
 /** A page of a report is on white paper in the dark too, and this one is a picture of the plugin's own. */

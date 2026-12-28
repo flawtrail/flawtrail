@@ -42,6 +42,7 @@ const PAGES: CommandItem[] = [
   ["/features/customers", "Testing for customers", "building-2", "Many in one place, with a wall between them"],
   ["/features/planning", "Planning and numbers", "calendar-days", "Who tests what, and whether it gets better"],
   ["/plugins", "All plugins", "blocks", "Tickets, messages, bug bounties, scanners and tools"],
+  ["/vdp", "VDP page", "globe", "Where anyone can report a vulnerability to you"],
   ["/bug-bounty", "Bug bounty", "bug", "HackerOne and Bugcrowd, for programmes and for hunters"],
   ["/self-host", "Self-host", "server", "What it needs, and how to start"],
   ["/security", "Security", "shield-check", "How your findings are protected"],

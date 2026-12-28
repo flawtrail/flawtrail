@@ -74,6 +74,9 @@ takes something away from people, so when in doubt start with a plugin.
 
 Not all of these exist yet: [the official plugins](PLUGINS.md#the-official-ones) are the ones that do.
 
+**Some things are neither.** [The page for vulnerability reports](VDP.md) is open to the whole internet, so
+it is a server of its own, in its own repository. If somebody breaks into it, they are not in Flawtrail.
+
 ## What follows from it
 
 - Core never depends on a plugin. All tests of core pass with plugins off.

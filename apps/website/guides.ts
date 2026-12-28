@@ -33,6 +33,7 @@ export const GUIDES: { title: string; guides: Guide[] }[] = [
     guides: [
       { file: "docs/AGENTS.md", label: "Connect an AI agent", icon: "bot", logo: "simple-icons:modelcontextprotocol", says: "Let an agent submit findings over MCP or REST, with an API key that can do nothing more." },
       { file: "docs/COMMAND-LINE.md", label: "The command line and your own code", icon: "square-terminal", says: "Log what you run and submit findings from your terminal, a pipeline, Python or Go." },
+      { file: "docs/VDP.md", label: "A page for vulnerability reports", icon: "globe", says: "A VDP page of your own, where anyone can report a vulnerability and only you can read it." },
       { file: "docs/MARKDOWN-FINDINGS.md", label: "Findings as Markdown", icon: "file-down", logo: "simple-icons:markdown", says: "Write findings as Markdown files with pictures, bring them in, and take them out again." },
       { file: "docs/IMPORTING.md", label: "Move from SysReptor or Ghostwriter", icon: "file-input", says: "Bring findings and finding templates along, with their pictures." },
       { file: "docs/ACTIVITY-LOG.md", label: "The activity log", icon: "scroll-text", says: "Who ran what, from where and when, and an answer when a customer asks whether an alert was you." },

@@ -17,7 +17,7 @@ const PAGES = computed(() => [
 const FOOTER = computed(() => [
   {
     title: t("footer.product"),
-    links: [...PAGES.value.filter((p) => p.to !== "/docs"), to("/plugins/custom", "links.customPlugins"), to("/custom-report-template", "links.customReport"), to("/bug-bounty", "links.bounty"), to("/security", "links.security")],
+    links: [...PAGES.value.filter((p) => p.to !== "/docs"), to("/plugins/custom", "links.customPlugins"), to("/custom-report-template", "links.customReport"), to("/bug-bounty", "links.bounty"), to("/vdp", "links.vdp"), to("/security", "links.security")],
   },
   {
     title: t("footer.guides"),

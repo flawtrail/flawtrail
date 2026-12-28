@@ -4,7 +4,7 @@ import { SITE } from "#about";
 type Shown = { to: string; label: string; says: string; picture?: { name: string; alt: string; focus?: string } };
 const page = (to: (typeof FEATURES)[number]["to"], picture?: Shown["picture"]): Shown => ({ ...FEATURES.find((f) => f.to === to)!, picture });
 /** For each part of a test the feature it begins with, and what stands beside or below that. */
-const PARTS: Record<Time, { first: Shown; beside?: Shown; below?: Shown[]; /** With a terminal, over the whole width. */ last?: Shown }> = {
+const PARTS: Record<Time, { first: Shown; beside?: Shown; below?: Shown[]; /** Over the whole width, with a terminal unless it has a picture. */ last?: Shown }> = {
   before: {
     first: page("/features/planning", { name: "planner", alt: "The planner: who tests what over the next months, who is away, and a warning that somebody is booked then" }),
     beside: page("/features/asking"),
@@ -27,6 +27,7 @@ const PARTS: Record<Time, { first: Shown; beside?: Shown; below?: Shown[]; /** W
       page("/features/customers", { name: "customers", alt: "The page of one customer: its engagements, open findings by severity, its systems and who works there" }),
       { to: "/features/planning#numbers", label: "Numbers over all tests", says: "Open risk, deadlines and time to fix, by severity, system and customer.", picture: { name: "insights", alt: "Insights: open findings by severity, the systems with the most risk, and engagements by status" } },
     ],
+    last: { to: "/vdp", label: "Reports from anyone", says: "Between the tests, somebody outside the company may find something. Give them a page where they can tell you, and only you can read it.", picture: { name: "vdp", alt: "A page of an invented power company where anyone can report a vulnerability, with response times by severity" } },
   },
 };
 const ALSO = [
@@ -56,7 +57,7 @@ usePage({
 
     <section v-for="t in TIMES" :key="t.key" class="site-wide pt-16 lg:pt-24" :aria-labelledby="t.key">
       <h2 :id="t.key" class="site-h2">{{ t.label }}</h2>
-      <div class="mt-8 grid gap-x-10 gap-y-12 md:grid-cols-2 lg:grid-cols-12">
+      <div class="mt-8 grid grid-cols-1 gap-x-10 gap-y-12 md:grid-cols-2 lg:grid-cols-12">
         <FeatureSeen v-bind="PARTS[t.key].first" large :class="['md:col-span-2', PARTS[t.key].beside ? 'lg:col-span-8' : 'lg:col-span-12']" />
         <FeatureSeen v-if="PARTS[t.key].beside" v-bind="PARTS[t.key].beside!" class="md:col-span-2 md:max-lg:max-w-lg lg:col-span-4">
           <template v-if="!PARTS[t.key].beside!.picture" #default>
@@ -68,7 +69,9 @@ usePage({
         </FeatureSeen>
         <FeatureSeen v-for="f in PARTS[t.key].below" :key="f.to" v-bind="f" class="lg:col-span-6" />
         <FeatureSeen v-if="PARTS[t.key].last" v-bind="PARTS[t.key].last!" class="md:col-span-2 lg:col-span-12">
-          <TerminalLines class="overflow-hidden rounded-xl border border-line" label="A tool that is run from the terminal, and is in the log" :steps="RUN.steps" />
+          <template v-if="!PARTS[t.key].last!.picture" #default>
+            <TerminalLines class="overflow-hidden rounded-xl border border-line" label="A tool that is run from the terminal, and is in the log" :steps="RUN.steps" />
+          </template>
         </FeatureSeen>
       </div>
     </section>
