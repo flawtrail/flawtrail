@@ -150,6 +150,7 @@ export function hackerone(flawtrail: Flawtrail): Platform {
 
   return {
     id: "hackerone",
+    tellsAll: true,
 
     async list(page) {
       const { data = [], links } = await request<{ data?: RawReport[]; links?: { next?: string } }>(`/hackers/me/reports?page[number]=${page}&page[size]=${PAGE}`);

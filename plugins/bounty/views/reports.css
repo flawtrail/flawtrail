@@ -92,6 +92,7 @@ small.danger, td.check.danger { color: var(--sk-danger); }
   li { flex-wrap: wrap; }
   li > div:first-child { flex-basis: 100%; }
   li.rest { padding-left: 16px; }
+  li .buttons { flex: 0 1 auto; }
   li .buttons button { padding: 0 16px; }
   #counts { margin-left: 0; }
   #list li, #list li.loose { grid-template-columns: minmax(0, 1fr); gap: 6px; }

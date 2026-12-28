@@ -15,19 +15,40 @@ export interface Report {
   handedIn: { at: string; /** "" when only the platform knows. */ by: string };
   word: string;
   stand: Stand;
-  /** Somebody here said that it is a duplicate, while the platform called it this. */
+  /** Somebody here said where it stands. It counts until the platform says something new. */
+  byHand?: ByHand;
+  /** Before 1.5.0 only a duplicate could be: what the platform called it then. */
   duplicate?: string;
   rating: Rating | null;
   paid: Payment[];
   closed: string;
   /** The last thing somebody there wrote, and when we last wrote. */
   theirs: { at: string; from: string; text: string } | null;
+  /** The start of the newest one that somebody pasted here, and up to when it is all that they wrote. */
+  pasted?: { at: string; from: string; text: string; until: string };
   ours: string;
   /** From when on Flawtrail has followed it. What they wrote before is old news. */
   since: string;
   stamp: string;
   /** Up to where their messages are in the discussion. */
   synced: string;
+}
+export interface ByHand {
+  word: string;
+  stand: Stand;
+  /** What the platform called it then, or "" where Flawtrail can't ask it. */
+  over: string;
+  by: string;
+  at: string;
+  why: string;
+}
+/** With a finding, as "pasted:<key>": what they wrote, where the platform keeps the text to itself. */
+export interface Pasted {
+  /** When they wrote it, as far as that is known. */
+  at: string;
+  text: string;
+  by: string;
+  pasted: string;
 }
 /** With a finding, as "ours": what the platform doesn't know, or not yet. */
 export interface Ours {
@@ -75,6 +96,10 @@ export interface Todo {
   /** Kept a while after it was done, so that it can be put back. */
   done?: string;
 }
+
+/** A platform that has no word for it lets people say so. */
+export const DUPLICATE = { word: "Duplicate", stand: "closed" } as const;
+export const byHandOf = (report: Pick<Report, "byHand" | "duplicate"> | null): ByHand | undefined => report?.byHand ?? (report?.duplicate === undefined ? undefined : { ...DUPLICATE, over: report.duplicate, by: "", at: "", why: "" });
 
 export interface Row {
   finding: { id: string; title: string; severity: Severity; state: string | null; engagement: { id: string; code: string } };
@@ -209,6 +234,17 @@ export async function readRow(flawtrail: Flawtrail, id: string): Promise<(Row & 
   ]);
   return { finding: { id, title: f.title, severity: f.severity, state: f.state, engagement: { id: f.engagement.id, code: f.engagement.code } }, programme, report, begun, ours: ours ?? {}, checks: checks ?? [], form, asked };
 }
+
+/** Nobody tests there any more. */
+export const isOver = ({ status }: { status: string }): boolean => ["closed", "cancelled"].includes(status);
+export const NO_PROGRAMME = "This engagement isn't tied to a programme yet. Use bounty_connect_programme.";
+/** The same, for what only makes sense with a programme. */
+export async function rowOf(flawtrail: Flawtrail, finding: string) {
+  const row = await readRow(flawtrail, finding);
+  if (!row) throw new Error("Its engagement isn't tied to a bug bounty programme yet. Do that first, with Bug bounty programme on the engagement (bounty_connect_programme).");
+  return row;
+}
+export const who = (flawtrail: Flawtrail): string => flawtrail.person?.name ?? flawtrail.organisation;
 
 export async function addCheck(flawtrail: Flawtrail, finding: string, check: Check): Promise<void> {
   const checks = (await flawtrail.storage.get<Check[]>("checks", { finding })) ?? [];

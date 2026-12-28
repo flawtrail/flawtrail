@@ -1,7 +1,7 @@
 import type { Flawtrail, FlawtrailError } from "@flawtrail/plugin-kit";
 import { readable } from "../../shared/src/bounty.ts";
-import { type Begun, findingsOf, inTurn, isGone, type Report, type Unfiled } from "./kept.ts";
-import { type Details, isOpen, type Listed, type Platform, type PlatformId, PLATFORMS, type Programme, sameTitle } from "./platform.ts";
+import { type Begun, byHandOf, findingsOf, inTurn, isGone, type Report, type Unfiled } from "./kept.ts";
+import { type Details, isOpen, isUntold, type Listed, type Platform, type PlatformId, PLATFORMS, type Programme, sameTitle } from "./platform.ts";
 import { hackerone } from "./hackerone.ts";
 import { bugcrowd } from "./bugcrowd.ts";
 import { DAY } from "./words.ts";
@@ -378,8 +378,12 @@ async function linkByTitle(flawtrail: Flawtrail, platform: Platform, known: Know
   return left;
 }
 
-/** A platform that has no word for it lets people say so. */
-export const DUPLICATE = { word: "Duplicate", stand: "closed" } as const;
+/** What they last wrote. What somebody pasted stands for everything up to when they did. */
+export const theirsOf = (told: Report["theirs"], pasted: Report["pasted"]): Report["theirs"] => {
+  if (!pasted || (told && told.at > (isUntold(told.text) ? pasted.until : pasted.at))) return told;
+  const { at, from, text } = pasted;
+  return { at, from, text };
+};
 
 export const blank = (platform: PlatformId): Report => ({ platform, id: "", href: "", handedIn: { at: "", by: "" }, word: "New", stand: "new", rating: null, paid: [], closed: "", theirs: null, ours: "", since: "", stamp: "", synced: "" });
 
@@ -389,24 +393,26 @@ export async function refresh(flawtrail: Flawtrail, platform: Platform, { findin
   const found = read ?? (await platform.get(report.id || listed!.id));
   if (!found) return false;
   const { synced, all } = await bringMessages(flawtrail, finding, platform.id, found, report.synced, room);
-  const theirs = found.messages.filter((m) => !m.ours && m.personal).at(-1);
+  const told = found.messages.filter((m) => !m.ours && m.personal).at(-1);
   // What somebody here said counts until the platform says something new.
-  const duplicate = report.duplicate === found.word ? report.duplicate : undefined;
-  const { word, stand } = duplicate === undefined ? found : DUPLICATE;
+  const said = byHandOf(report);
+  const byHand = said?.over === found.word ? said : undefined;
+  const { word, stand } = byHand ?? found;
+  const { duplicate: _, ...before } = report;
   const now: Report = {
-    ...report,
+    ...before,
     since: report.since || report.handedIn.at || new Date().toISOString(),
     id: found.id,
     href: found.href,
     handedIn: { at: report.handedIn.at || found.sent, by: report.handedIn.by },
     word,
     stand,
-    duplicate,
+    byHand,
     rating: found.rating ?? listed?.rating ?? report.rating,
     // A platform that doesn't tell leaves what people filled in.
     paid: found.paid.length ? found.paid : report.paid,
     closed: isOpen(stand) ? "" : report.closed || found.closed || new Date().toISOString(),
-    theirs: theirs ? { at: theirs.at, from: theirs.from, text: theirs.text.slice(0, 1_000).toWellFormed() } : null,
+    theirs: theirsOf(told ? { at: told.at, from: told.from, text: told.text.slice(0, 1_000).toWellFormed() } : null, report.pasted),
     ours: found.messages.filter((m) => m.ours).at(-1)?.at ?? report.ours,
     // Without it the next run comes back for the rest.
     stamp: all ? (listed?.stamp ?? report.stamp) : "",

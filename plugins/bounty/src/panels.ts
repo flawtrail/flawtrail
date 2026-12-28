@@ -1,15 +1,23 @@
 import type { Flawtrail, PluginDefinition } from "@flawtrail/plugin-kit";
 import { platformOf } from "./collect.ts";
-import { programmeOf, readKept, readRow, type Unfiled, waysOf } from "./kept.ts";
-import { placed, placeOf, PLATFORMS } from "./platform.ts";
-import { choiceOf, counts, nameOfReport } from "./tools.ts";
-import { checked, standing } from "./turn.ts";
-import { date, quote, SEVERITIES, sum } from "./words.ts";
+import { byHandOf, programmeOf, readKept, readRow, type Report, type Unfiled, waysOf } from "./kept.ts";
+import { isUntold, nameOfReport, placed, placeOf, PLATFORMS } from "./platform.ts";
+import { readRules, type Rules } from "./rules.ts";
+import { choiceOf, counts } from "./tools.ts";
+import { checked, setBy, standing } from "./turn.ts";
+import { date, quote, sentences, SEVERITIES, sum } from "./words.ts";
 
 // Beside a finding: where its report stands. Beside an engagement: its programme.
 
 type Fact = { label: string; value: string; href?: string; tone?: "neutral" | "info" | "success" | "warning" | "danger" };
 const fact = (label: string, value: string, more: Pick<Fact, "href" | "tone"> = {}): Fact => ({ label, value: value.slice(0, 500), ...more });
+
+/** Who gave it the status it has here, why, and what the platform says. */
+function byHand(report: Report, now: string): Fact[] {
+  const set = byHandOf(report);
+  if (!set) return [];
+  return [fact("Set by hand", sentences(set.by && `By ${set.by}, ${date(set.at, now)}`, set.over && `${PLATFORMS[report.platform]} still says ${set.over}`, set.why))];
+}
 
 async function report({ findingId }: { findingId: string | null }, flawtrail: Flawtrail) {
   const row = await readRow(flawtrail, findingId!);
@@ -30,24 +38,42 @@ async function report({ findingId }: { findingId: string | null }, flawtrail: Fl
     };
   }
   const { rating, paid, handedIn, href, theirs } = row.report;
-  const followed = programme.platform === "hackerone" && !!(await platformOf(flawtrail, "hackerone"));
+  const platform = await platformOf(flawtrail, programme.platform);
+  const untold = !!theirs && isUntold(theirs.text);
+  const stands = line === "Closed" || line === "Fix not checked" ? line.toLowerCase() : line.replace(/^(Your|Their|The)/, (w) => w.toLowerCase());
   return {
     blocks: [
       {
         type: "facts" as const,
         items: [
           fact("Report", nameOfReport(row.report), { href: href || undefined }),
-          fact("Stands at", `${word}, ${line === "Closed" || line === "Fix not checked" ? line.toLowerCase() : line.replace(/^(Your|Their|The)/, (w) => w.toLowerCase())}`.replace(/^(Closed|Resolved), closed$/, "$1"), { tone: lineTone }),
+          fact("Stands at", line === setBy(row.report) ? word : `${word}, ${stands}`.replace(/^(Closed|Resolved), closed$/, "$1"), { tone: lineTone }),
+          ...byHand(row.report, choice.now),
           ...(rating ? [fact("They say", rating.severity === finding.severity ? rating.word : `${rating.word}. You rated it ${SEVERITIES[finding.severity]}`)] : []),
           ...(handedIn.at ? [fact("Handed in", `${date(handedIn.at, choice.now)}${handedIn.by ? `, by ${handedIn.by}` : ""}`)] : []),
           ...lastCheck,
           fact("Paid", sum(paid) || "Nothing yet"),
         ],
       },
-      ...(theirs && !row.asked.some((a) => a.tool === "reply") ? [{ type: "text" as const, text: `${theirs.from} wrote on ${date(theirs.at, choice.now)}: ${quote(theirs.text, 500)}` }] : []),
+      ...(theirs && !row.asked.some((a) => a.tool === "reply") ? [{ type: "text" as const, text: `${theirs.from} wrote on ${date(theirs.at, choice.now)}${untold ? `. ${placeOf(programme)} doesn’t give the text to other programs.` : `: ${quote(theirs.text, 500)}`}` }] : []),
     ],
-    actions: ["answer", "check", ...(followed ? [] : ["update"])],
+    actions: ["answer", "check", ...(untold ? ["paste"] : []), ...(platform?.tellsAll ? [] : ["update"])],
   };
+}
+
+/** How somebody may test there. The list is what never to do. */
+function rulesBlocks(rules: Rules | null, now: string) {
+  if (!rules) return [{ type: "note" as const, tone: "warning" as const, text: "The rules for testing aren’t filled in yet. Agents ask for them before they test." }];
+  const { headers, rate, scanning, accounts, never, link, by, at } = rules;
+  const facts = [
+    ...headers.map((h, i) => fact(i ? "" : headers.length === 1 ? "Header to send" : "Headers to send", h)),
+    ...(rate ? [fact("Highest request rate", rate)] : []),
+    ...(scanning ? [fact("Automated scanning", scanning, { tone: scanning === "Allowed" ? "neutral" : "warning" })] : []),
+    ...(accounts ? [fact("Accounts to use", accounts)] : []),
+    ...(link ? [fact("Rules", URL.parse(link)?.hostname ?? link, { href: link })] : []),
+    fact("Filled in", `${date(at, now)}, by ${by}`),
+  ];
+  return [{ type: "facts" as const, items: facts }, ...(never.length ? [{ type: "list" as const, title: "Never do this", items: never.map((text) => ({ text })) }] : [])];
 }
 
 async function programme({ engagementId }: { engagementId: string | null }, flawtrail: Flawtrail) {
@@ -58,15 +84,17 @@ async function programme({ engagementId }: { engagementId: string | null }, flaw
     if ((await flawtrail.engagements.get(engagement)).type !== "bug_bounty") return null;
     return { blocks: [{ type: "text" as const, text: "Say which programme this engagement is for. Its findings can then be handed in there, and its reports are followed." }], actions: ["connect"] };
   }
-  const [kept, unfiled, { auto, accept }] = await Promise.all([readKept(flawtrail, { engagement }), flawtrail.storage.get<Unfiled>("unfiled", { engagement }), waysOf(flawtrail, engagement)]);
-  const { open, accepted, paidEver } = counts(kept, new Date().toISOString());
+  const [kept, unfiled, { auto, accept }, rules] = await Promise.all([readKept(flawtrail, { engagement }), flawtrail.storage.get<Unfiled>("unfiled", { engagement }), waysOf(flawtrail, engagement), readRules(flawtrail, engagement, known)]);
+  const now = new Date().toISOString();
+  const { open, accepted, paidEver } = counts(kept, now);
   const left = unfiled?.reports.length ?? 0;
   return {
     blocks: [
       { type: "facts" as const, items: [fact("Programme", placed(known), { href: known.href || undefined }), fact("Reports", `${kept.rows.filter((r) => r.report).length} handed in, ${open} open, ${accepted} accepted`), fact("Paid", paidEver || "Nothing yet"), ...(known.platform === "other" ? [] : [fact("New reports", auto ? "Come in automatically" : "Wait until you bring them in"), fact("Triage", accept ? "Skipped for what is handed in" : "You accept each report")])] },
       ...(left ? [{ type: "note" as const, text: `${left === 1 ? "One report" : `${left} reports`} on ${placeOf(known)} ${left === 1 ? "has" : "have"} no finding here yet.` }] : []),
+      ...rulesBlocks(rules, now),
     ],
-    actions: [...(left ? ["bring"] : []), "settings"],
+    actions: [...(left ? ["bring"] : []), "rules", "settings"],
   };
 }
 

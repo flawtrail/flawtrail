@@ -1,7 +1,7 @@
 {
   "id": "bounty",
   "name": "Bug bounty",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "api": 1,
   "minFlawtrail": "0.1.0-beta.13",
   "description": "Your reports to HackerOne and Bugcrowd in one place: where each stands, whose turn it is, and what it paid.",
@@ -30,7 +30,9 @@
     { "id": "answer", "label": "Write to them", "icon": "message-square", "who": "edit" },
     { "id": "check", "label": "Record a check", "icon": "circle-check", "who": "edit" },
     { "id": "record", "label": "It is handed in already", "icon": "link", "who": "edit" },
-    { "id": "update", "label": "Update", "icon": "pencil-line", "who": "edit" }
+    { "id": "paste", "label": "Paste what they wrote", "icon": "clipboard-paste", "who": "edit" },
+    { "id": "update", "label": "Update", "icon": "pencil-line", "who": "edit" },
+    { "id": "rules", "label": "Rules for testing", "icon": "list-checks", "who": "edit" }
   ],
   "panels": [
     { "id": "report", "title": "Bug bounty", "icon": "target", "place": "finding", "audience": "team" },
@@ -43,7 +45,7 @@
     {
       "id": "next",
       "title": "See what waits, and for whom",
-      "description": "What has to be done about the bug bounty reports now, the most pressing first: questions from programmes, fixes that don't hold, flaws to check again, findings that are ready to hand in, findings that wait in triage, and things only a person can do. Each one says which tool to use for it. Start here.",
+      "description": "What has to be done about the bug bounty reports now, the most pressing first: questions from programmes, fixes that don't hold, flaws to check again, findings that are ready to hand in, findings that wait in triage, and things only a person can do. Each one says which tool to use for it. It also has the rules for testing of each programme, and collected findings that still have no text. Start here.",
       "level": "read"
     },
     {
@@ -59,14 +61,14 @@
     {
       "id": "read_report",
       "title": "Read a report and its conversation",
-      "description": "Everything known about the report of one finding: what the programme wrote (from HackerOne; Bugcrowd's API only tells that somebody wrote), every check, what was prepared, and what is missing. Read it before you write an answer.",
+      "description": "Everything known about the report of one finding: what the programme wrote (from HackerOne, and what somebody pasted from Bugcrowd, whose API only tells that somebody wrote), every check, what was prepared, and what is missing. Read it before you write an answer.",
       "level": "read",
       "input": [{ "key": "finding", "label": "Finding", "description": "The finding the report is about.", "type": "finding" }]
     },
     {
       "id": "programme",
       "title": "Read the rules of a programme",
-      "description": "What is in scope and out of scope, what the programme doesn't want, its rewards, its latest news, and its own names for the weaknesses. Read this before you test anything, and stay inside it.",
+      "description": "What is in scope and out of scope, what the programme doesn't want, its rewards, its latest news, and its own names for the weaknesses. First of all testingRules: the headers to send, the highest request rate, whether scanning is allowed, which accounts to use, and what never to do. Read this before you test anything, and stay inside it.",
       "level": "read",
       "input": [{ "key": "engagement", "label": "Engagement", "description": "The engagement for the programme.", "type": "engagement" }]
     },
@@ -148,15 +150,34 @@
     {
       "id": "record_report",
       "title": "Note what is known about a report",
-      "description": "For a finding that was handed in outside Flawtrail, and for what the platform doesn't tell by itself. Bugcrowd's API doesn't say what it paid, or that a report is a duplicate: such a report looks new for good until you record it here. With a number on HackerOne or Bugcrowd the rest is fetched.",
+      "description": "Links a finding to its report, and saves what the platform doesn't tell by itself. Use it as soon as a report was submitted outside Flawtrail: with a number on HackerOne or Bugcrowd the rest is fetched. Bugcrowd's API doesn't give out what they wrote, what they paid, or that a report is a duplicate. When the user tells or pastes it, save it here. The status you give is shown as set by you, and stays until the platform says something new.",
       "level": "write",
       "button": "Save",
       "input": [
         { "key": "finding", "label": "Finding", "description": "The finding the report is about.", "type": "finding" },
         { "key": "report", "label": "Number or address of the report", "description": "As the platform shows it.", "type": "text", "max": 500, "optional": true },
-        { "key": "stands", "label": "Where it stands", "description": "For a platform that isn't fetched. On Bugcrowd only Duplicate counts, and it stays until Bugcrowd says something new.", "type": "choice", "options": ["New", "Asked for more", "Accepted", "Resolved", "Closed", "Duplicate"], "optional": true },
+        { "key": "stands", "label": "Where it stands", "description": "Only when the platform's own page says something else than Flawtrail. Asked for more: they wait for an answer. HackerOne always tells this itself. Leave it out to keep it as it is.", "type": "choice", "options": ["New", "Asked for more", "Accepted", "Resolved", "Closed", "Duplicate", "Not applicable", "Informational", "Not reproducible", "Out of scope"], "optional": true },
+        { "key": "why", "label": "Reason for that status", "description": "What their page says about it, in a sentence, such as which report it is a duplicate of.", "type": "text", "max": 500, "optional": true },
+        { "key": "wrote", "label": "What they wrote", "description": "One answer or the whole conversation, word for word as the user pasted it. Not your own summary. It goes into the discussion of the finding, with who pasted it and when. What is saved already isn't saved twice. Not for HackerOne, which gives all of it.", "type": "text", "long": true, "max": 30000, "optional": true },
+        { "key": "wroteOn", "label": "When they wrote it", "description": "The day. Leave it out for something new.", "type": "date", "optional": true },
         { "key": "paid", "label": "Paid in all", "description": "Everything they paid for it so far.", "type": "number", "min": 0, "max": 10000000, "optional": true },
         { "key": "currency", "label": "Currency", "description": "Three letters, like USD.", "type": "text", "max": 3, "optional": true }
+      ]
+    },
+    {
+      "id": "record_rules",
+      "title": "Save the rules for testing",
+      "description": "Saves how a programme lets people test, so that everybody on the engagement and every agent has it before testing. Read the programme's own rules first, with programme or on its page, and write only what they say. What you leave out stays as it is, and an empty text or list removes it. Never put a password, a token or a key in here.",
+      "level": "write",
+      "button": "Save",
+      "input": [
+        { "key": "engagement", "label": "Engagement", "description": "The engagement for the programme.", "type": "engagement" },
+        { "key": "headers", "label": "Headers to send with every request", "description": "Each as its name and value, like X-Bug-Bounty: aisha. Never a header that signs somebody in, such as Authorization or Cookie.", "type": "list", "max": 10, "optional": true },
+        { "key": "rate", "label": "Highest request rate", "description": "As they say it: 5 requests a second.", "type": "text", "max": 200, "optional": true },
+        { "key": "scanning", "label": "Automated scanning", "description": "Whether scanners and other automated tests are allowed. Leave it out when the rules don't say.", "type": "choice", "options": ["Allowed", "Only within limits", "Not allowed"], "optional": true },
+        { "key": "accounts", "label": "Accounts to use (no passwords)", "description": "Which accounts to test with, and the email address or alias to register them with. Never a password, a token or a key: say where it is kept.", "type": "text", "long": true, "max": 1000, "optional": true },
+        { "key": "never", "label": "What never to do", "description": "Each in a short sentence: Don't test the payment provider.", "type": "list", "max": 30, "optional": true },
+        { "key": "link", "label": "Link to the rules", "description": "The page they are on. It starts with https://.", "type": "text", "max": 500, "optional": true }
       ]
     },
     {
@@ -174,7 +195,7 @@
     {
       "id": "hand_in",
       "title": "Hand in a report",
-      "description": "Asks a person to hand a finding in to its programme. Use prepare first, and record_check: this refuses while something is missing. The programme reads all of the text, so nothing in it may be for the team only. The finding's pictures and files are shown to the person, who adds them there.",
+      "description": "Asks a person to hand a finding in to its programme. Use prepare first, and record_check: this refuses while something is missing. The programme reads all of the text, so nothing in it may be for the team only. No picture or file goes along: the person finds them in the window of the request, and adds them on the platform once the report is sent. Tell them that.",
       "level": "ask",
       "button": "Hand it in",
       "input": [

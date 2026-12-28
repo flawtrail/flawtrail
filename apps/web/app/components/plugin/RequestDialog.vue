@@ -36,6 +36,9 @@ function failed(e: unknown) {
   over.value = !!(e as { data?: { data?: { over?: boolean } } }).data?.data?.over;
 }
 
+/** In a long window the reason can be further down than anybody sees. */
+watch([error, wrong], () => document.querySelector('[role="dialog"] :is([role="alert"], .sk-error)')?.scrollIntoView({ block: "center" }), { flush: "post" });
+
 async function look() {
   shown.value = null;
   error.value = note.value = "";

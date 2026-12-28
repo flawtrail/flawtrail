@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.5.0
+
+- **What Bugcrowd answered can be kept.** Its API only tells that somebody wrote. Paste one answer or
+  the whole conversation with *Paste what they wrote* on the finding, or let an agent save it. It goes
+  into the discussion with who pasted it and when, and *Your turn* knows what they asked. Paste the
+  conversation again later, and only what is new is added.
+- **Correct where a report stands**, also as *Not applicable*, *Informational*, *Not reproducible* or
+  *Out of scope*, and with a reason. An agent can do it too. The report says who set it and what the
+  platform still says, and what the platform says next counts again.
+- **Rules for testing** on each engagement: the headers to send, the highest request rate, whether
+  scanning is allowed, which accounts to use, what never to do, and the link. You or an agent fill
+  them in, and agents get them before they test. What looks like a password, a token or a key is
+  refused.
+- Agents see which findings came in from a platform without a text, so that they can write it.
+- When an agent asks you to hand in a report with pictures, it knows that they don't go along and
+  where you find them, and can tell you.
+
 ## 1.4.0
 
 - **The same report isn't sent twice.** Did somebody hand it in on HackerOne while it waited for your

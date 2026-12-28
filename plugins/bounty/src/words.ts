@@ -38,8 +38,21 @@ export function sum(payments: Payment[]): string {
   return [...totals].filter(([, amount]) => amount > 0).map(([currency, amount]) => money(amount, currency)).join(" and ");
 }
 
+/** Somebody else's text with its lines, and without the characters that turn text around or do something else. */
+export const lines = (text: string | undefined): string =>
+  (text ?? "")
+    .toWellFormed()
+    .replace(/\r\n?/g, "\n")
+    .replace(/[\u202a-\u202e\u2066-\u2069]|(?![\n\t])\p{Cc}/gu, "")
+    .replace(/[^\S\n]+$/gm, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+
+/** Sentences after each other. A name like Aisha R. has its full stop already. */
+export const sentences = (...all: (string | false | undefined)[]): string => all.filter((one) => !!one).reduce<string>((said, one) => (said ? `${said}${/[.!?]$/.test(said) ? "" : "."} ${one}` : `${one}`), "");
+
 /** The start of a longer text, on one line and between quotation marks. */
 export function quote(text: string, longest = 140): string {
-  const plain = text.replace(/[*_`#>]+/g, "").replace(/\s+/g, " ").trim();
+  const plain = text.replace(/^\s*(?:>+\s*)*(?:#+\s+)?/gm, "").replace(/[*_`]+/g, "").replace(/\s+/g, " ").trim();
   return `“${plain.length > longest ? `${plain.slice(0, longest - 1).trimEnd()}…` : plain}”`;
 }

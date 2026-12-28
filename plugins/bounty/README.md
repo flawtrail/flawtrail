@@ -39,17 +39,27 @@ Flawtrail does as much as their APIs allow, and for the rest it copies the text 
 | | HackerOne | Bugcrowd | Somewhere else |
 |---|---|---|---|
 | Where a report stands | By itself | By itself, but not that it is a duplicate | You record it |
-| What they write | The whole conversation | Only that somebody wrote. Read it there | You read it there |
+| What they write | The whole conversation | Only that somebody wrote. You paste it | You paste it |
 | Scope and rules | Yes | Yes | No |
 | Handing in | From Flawtrail | You paste it in their form | You paste it in their form |
 | Answering | You paste it there | You paste it there | You paste it there |
 | What it paid | By itself | You fill it in | You fill it in |
 
-### Duplicates and drafts on Bugcrowd
+### What Bugcrowd doesn't tell
 
-**Duplicates.** Bugcrowd's API doesn't say that a report is a duplicate. It looks like any other that nobody has decided about. Press **Change** beside the report, or **Update** on its finding, and choose *Duplicate*. An agent can do the same with `record_report`. The report counts as closed then, and Flawtrail shows what Bugcrowd still says. When Bugcrowd says something new, that counts again.
+**What they wrote.** Bugcrowd's API only tells that somebody wrote. Press **Paste what they wrote** on the finding, and paste one answer or the whole conversation. It goes into the discussion of the finding as an internal comment, with who pasted it and when. Paste the conversation again after the next answer, and only what is new is added.
+
+**Where it really stands.** The API doesn't say that a report is a duplicate, for example. It looks like any other that nobody has decided about. Press **Change** beside the report, or **Update** on its finding, choose where it stands, and add the reason if you like. Flawtrail shows who set it and what Bugcrowd still says. When Bugcrowd says something new, that counts again.
+
+An agent can do both with `record_report`.
 
 **Drafts.** What you only began on Bugcrowd isn't a report, so Flawtrail leaves it out until you hand it in there. Did an earlier version make a finding of a draft? The finding stays, and says that it is only a draft on Bugcrowd.
+
+## Rules for testing
+
+Every programme has its own: a header that each request has to have, a highest request rate, no scanners. They stand somewhere in a long text. Press **Rules for testing** on the engagement and fill in what theirs say, or let an agent read the page and do it. Everybody on the engagement sees them, and every agent gets them before it tests.
+
+Write which accounts to use, and never their passwords. Flawtrail refuses what looks like a password, a token or a key.
 
 ## For AI agents
 
@@ -57,16 +67,18 @@ This plugin is made to be used by agents. One that is on the engagement gets the
 
 | Tool | What it does |
 |---|---|
-| `next` | What has to be done now and with which tool, and which findings wait in triage |
+| `next` | What has to be done now and with which tool, which findings wait in triage or have no text yet, and the rules for testing |
 | `list_reports`, `read_report` | Where reports stand, and one with its whole conversation |
-| `programme` | What is in scope, what they don't want, rewards, news, and their names for the weaknesses. To be read before anything is tested |
+| `programme` | The rules for testing, what is in scope, what they don't want, rewards, news, and their names for the weaknesses. To be read before anything is tested |
+| `record_rules` | Saves the rules for testing |
 | `connect_programme` | Says which programme an engagement is for, what to call it, and whether new reports come in automatically. Only you can have them skip triage |
 | `prepare` | Fills in the form for a finding, and says what is still missing |
 | `record_check` | Notes that it was tried again, and whether it still works |
 | `left_behind` | Remembers test data that has to be removed later |
 | `ask_person` | Asks you for what an agent can't do: a login, a phone number, a decision |
 | `done` | Takes something off the list |
-| `record_report`, `bring_in` | Notes a report that was handed in elsewhere or that is a duplicate, or makes findings of them |
+| `record_report` | Links a finding to a report that was handed in elsewhere, corrects where it stands, and saves what they wrote |
+| `bring_in` | Makes findings of reports that have none |
 | `hand_in`, `reply` | Ask you to hand in a report, or to send an answer, with pictures if it needs them |
 
 An agent never hands in or answers by itself. What it wrote waits under **Your turn** and **Requests** until you have read it, changed it if it needs that, and said yes. Handing in is refused while something is missing, so you don't get half a report to read.

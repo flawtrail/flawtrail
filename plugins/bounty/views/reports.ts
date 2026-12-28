@@ -88,7 +88,7 @@ function start(): HTMLElement[] {
 
 // ── Reports ──
 
-/** For what their API doesn't tell, such as that it is a duplicate. */
+/** For what their API doesn't tell, such as that it is a duplicate, or what they wrote. */
 async function record(r: ShownRow): Promise<void> {
   try {
     if (await flawtrail.review({ tool: "record_report", input: { finding: r.finding } })) await load();
@@ -101,7 +101,7 @@ const row = (r: ShownRow) =>
     "tr",
     {},
     make("td", {}, button(r.title, () => flawtrail.open(`/findings/${r.finding}`), "link"), make("small", { textContent: r.where })),
-    make("td", {}, make("div", { className: "standing" }, make("span", { className: `stands ${r.tone}`, textContent: r.word }), ...(r.canChange ? [Object.assign(button("Change", () => record(r), "link quiet"), { ariaLabel: `Change where “${r.title}” stands` })] : [])), make("small", { className: r.lineTone, textContent: r.line })),
+    make("td", {}, make("div", { className: "standing" }, make("span", { className: `stands ${r.tone}`, textContent: r.word }), ...(r.canChange ? [Object.assign(button("Change", () => record(r), "link quiet"), { ariaLabel: `Change where “${r.title}” stands` })] : [])), make("small", { className: r.lineTone, textContent: r.line }), ...(r.setBy ? [make("small", { textContent: r.setBy })] : [])),
     make("td", {}, make("span", { className: `severity ${r.severity}`, textContent: r.rating }), ...(r.theySay ? [make("small", { textContent: r.theySay })] : [])),
     make("td", { className: `check ${r.check.tone}`, textContent: r.check.text }),
     make("td", { className: r.paid ? "paid" : "paid none", textContent: r.paid || "–" }),

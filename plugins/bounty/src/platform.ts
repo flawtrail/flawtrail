@@ -105,8 +105,15 @@ export interface HandIn {
   asset: Asset | null;
 }
 
+/** How a message starts that the platform only tells of, without its text. */
+const UNTOLD = "Wrote something on Bugcrowd.";
+export const untold = (href: string): string => `${UNTOLD} Its API doesn’t hand out the text, so read it there: ${href}`;
+export const isUntold = (text: string): boolean => text.startsWith(UNTOLD);
+
 export interface Platform {
   id: Exclude<PlatformId, "other">;
+  /** It has a word for everything a report can be, and gives what was written. Nobody here has to add to that. */
+  tellsAll?: boolean;
   /** Its list has what was only begun there too, and only the report itself says so. */
   listsDrafts?: boolean;
   /** One page of everything that was handed in with this account. */
@@ -126,6 +133,11 @@ export const formOf = ({ platform, id, href }: Programme): string =>
   platform === "hackerone" ? `https://hackerone.com/${encodeURIComponent(id)}/reports/new` : platform === "bugcrowd" ? `${href}/submissions/new` : href;
 /** "Kelpie Pay on HackerOne", or only the name where nobody knows the place. */
 export const placed = (p: Programme): string => (p.platform === "other" ? p.name : `${p.name} on ${PLATFORMS[p.platform]}`);
+/** The platform with the number of the report: "HackerOne 2900104". A long id is shortened, as Bugcrowd does itself. */
+export const nameOfReport = ({ platform, id }: { platform: PlatformId; id: string }): string => {
+  const where = platform === "other" ? "Report" : PLATFORMS[platform];
+  return id ? `${where} ${id.length > 20 ? id.slice(0, 8) : id}` : where;
+};
 /** Where people go to write to them. */
 export const placeOf = (p: Pick<Programme, "platform">): string => (p.platform === "other" ? "their page" : PLATFORMS[p.platform]);
 

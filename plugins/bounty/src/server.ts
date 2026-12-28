@@ -1,11 +1,11 @@
 import { definePlugin, type Flawtrail } from "@flawtrail/plugin-kit";
 import { acceptHandedIn, collect, connect, type Fetched, type Loose, ONCE } from "./collect.ts";
-import { type Kept, readKept, settle, type Ways } from "./kept.ts";
+import { isOver, type Kept, readKept, settle, type Ways } from "./kept.ts";
 import { panels } from "./panels.ts";
-import { type PlatformId, PLATFORMS } from "./platform.ts";
+import { nameOfReport, type PlatformId, PLATFORMS } from "./platform.ts";
 import { bringNext, looseKey, setUp, setWays } from "./programmes.ts";
-import { choiceOf, counts, nameOfReport, reviews, tools } from "./tools.ts";
-import { checked, fold, type Item, standing, theySay, type Tone, turn } from "./turn.ts";
+import { choiceOf, counts, reviews, tools } from "./tools.ts";
+import { checked, fold, type Item, setBy, standing, theySay, type Tone, turn } from "./turn.ts";
 import { type Severity, SEVERITIES, sum } from "./words.ts";
 
 // Everything about one's own bug bounty reports. An engagement belongs to a
@@ -50,6 +50,8 @@ export interface ShownRow {
   tone: Tone;
   line: string;
   lineTone: Tone;
+  /** Who gave it this status, where the platform says another one and the line doesn't tell. */
+  setBy: string;
   severity: Severity;
   rating: string;
   theySay: string;
@@ -87,7 +89,7 @@ async function programmesOf(flawtrail: Flawtrail, { programmes, unfiled, rows }:
         triage: rows.filter((r) => r.finding.engagement.id === e.id && r.finding.state === "triage").length,
         followed: followed.includes(programme.platform),
         canChange: e.canWrite,
-        closed: ["closed", "cancelled"].includes(e.status),
+        closed: isOver(e),
       });
     }
     after = page.next ?? undefined;
@@ -99,22 +101,25 @@ async function overview(flawtrail: Flawtrail): Promise<Overview> {
   const [kept, fetched, { platforms }, loose] = await Promise.all([readKept(flawtrail), flawtrail.storage.get<Fetched>("fetched"), connect(flawtrail), flawtrail.person?.canPlan ? flawtrail.storage.get<Loose[]>("loose") : null]);
   const choice = choiceOf(flawtrail);
   const programmes = await programmesOf(flawtrail, kept, platforms.map((p) => p.id));
+  const told = platforms.filter((p) => p.tellsAll).map((p): PlatformId => p.id);
   const mayChange = new Set(programmes.filter((p) => p.canChange && !p.closed).map((p) => p.engagement));
   const rows = kept.rows.map((r) => {
     const { mine, ...stand } = standing(r, choice);
     const { report, finding, programme } = r;
     const open = !report || !["resolved", "closed"].includes(report.stand);
+    const by = setBy(report);
     const shown: ShownRow = {
       finding: finding.id,
       title: finding.title,
       where: `${programme.name}, ${!report ? "not handed in yet" : programme.platform === "other" ? report.id || "handed in" : nameOfReport(report)}`,
       ...stand,
+      setBy: by === stand.line ? "" : by,
       severity: finding.severity,
       rating: SEVERITIES[finding.severity],
       theySay: theySay(r),
       check: checked(r, choice),
       paid: report ? sum(report.paid) : "",
-      canChange: !!report && programme.platform !== "hackerone" && mayChange.has(finding.engagement.id),
+      canChange: !!report && !told.includes(programme.platform) && mayChange.has(finding.engagement.id),
       open: open || mine,
     };
     return { shown, order: ORDER({ mine, open, report: !!report }), at: report?.handedIn.at ?? "" };
@@ -186,6 +191,8 @@ export default definePlugin({
     check: opens("record_check"),
     record: opens("record_report"),
     update: opens("record_report"),
+    paste: opens("record_report"),
+    rules: opens("record_rules"),
   },
 
   panels,

@@ -1,6 +1,6 @@
-import type { Check, Kept, Report, Row, TodoRow } from "./kept.ts";
-import { isOpen, placed, placeOf, PLATFORMS } from "./platform.ts";
-import { ago, days, daysBetween, quote } from "./words.ts";
+import { byHandOf, type Check, type Kept, type Report, type Row, type TodoRow } from "./kept.ts";
+import { isOpen, isUntold, placed, placeOf, PLATFORMS } from "./platform.ts";
+import { ago, days, daysBetween, quote, sentences } from "./words.ts";
 
 // Whose turn it is, and what to do about it. Only thinking: everything it needs
 // is given to it, so it can be read and tested by itself.
@@ -21,6 +21,8 @@ export interface Item {
   opens: { tool: string } | { request: string } | { page: string } | null;
   /** For one that can also be put away. */
   putAway?: string;
+  /** They wrote something, and only their page has it. */
+  untold?: boolean;
 }
 
 export interface Choice {
@@ -44,15 +46,26 @@ export const brokenFix = (r: Pick<Row, "report" | "checks">): Check | null => {
 /** An answer from here counts until the platform has had time to show it. From then on the platform knows best, where it can. */
 function answeredAt(r: Row, now: string): string {
   const { answered = "" } = r.ours;
-  const fresh = r.programme.platform === "other" || Date.parse(now) - Date.parse(answered) < ARRIVES_MS;
+  const fresh = r.programme.platform === "other" || !!askedByHand(r) || Date.parse(now) - Date.parse(answered) < ARRIVES_MS;
   return [r.report?.ours ?? "", fresh ? answered : ""].sort().at(-1)!;
 }
-export const answered = (r: Row, now: string): boolean => answeredAt(r, now) > (r.report?.theirs?.at ?? "") && !!answeredAt(r, now);
+/** When somebody here said that they wait for an answer. */
+const askedByHand = ({ report }: Row): string => {
+  const set = byHandOf(report);
+  return set?.stand === "asked" ? set.at : "";
+};
+export const answered = (r: Row, now: string): boolean => {
+  const at = answeredAt(r, now);
+  return !!at && at > (r.report?.theirs?.at ?? "") && at > askedByHand(r);
+};
 const waitsForAnswer = (r: Row, now: string) => r.report?.stand === "asked" && !answered(r, now);
 const unread = (r: Row, now: string) => {
-  const theirs = r.report?.theirs;
-  return !!theirs && theirs.at > r.report!.since && theirs.at > (r.ours.seen ?? "") && !answered(r, now) ? theirs : null;
+  const { theirs, pasted, since = "" } = r.report ?? {};
+  // From before Flawtrail followed the report it isn't news, unless somebody pasted it now.
+  return !!theirs && (theirs.at > since || (pasted?.at === theirs.at && pasted.until > since)) && theirs.at > (r.ours.seen ?? "") && !answered(r, now) ? theirs : null;
 };
+/** What follows "wrote": the text, or that only the platform has it. */
+export const wroteLine = ({ theirs, platform }: Report, before = " ", longest?: number): string => (!theirs ? "" : isUntold(theirs.text) ? ` on ${PLATFORMS[platform]}, which doesn’t give the text to other programs.` : `${before}${quote(theirs.text, longest)}`);
 /** Ready to go: QA said so, or its form is complete. In triage somebody has to accept it first. */
 const isReady = (r: Row) => !r.report && r.finding.state !== "triage" && (r.finding.state === "ready" || (!!r.form && !r.form.missing.length));
 const sinceCheck = (r: Row, now: string) => daysBetween(lastCheck(r)?.at ?? r.report!.handedIn.at, now);
@@ -64,7 +77,7 @@ function itemsOf(r: Row, { now, checkAfter }: Choice): Item[] {
   const items: Item[] = [];
   for (const a of r.asked) {
     if (a.tool === "hand_in" && !report) items.push({ ...base, id: a.id, kind: "send", title: `Hand in ${title}`, text: `Ready for ${placed(r.programme)}. ${a.askedBy} filled in their form.`, button: "Read and hand in", opens: { request: a.id } });
-    if (a.tool === "reply") items.push({ ...base, id: a.id, kind: "send", title: `Answer ${names(r)}`, text: `${report?.theirs ? `They wrote ${quote(report.theirs.text)} ` : `About ${title}. `}${a.askedBy} wrote an answer, and it goes out when you say so.`, button: "Read and send", opens: { request: a.id } });
+    if (a.tool === "reply") items.push({ ...base, id: a.id, kind: "send", title: `Answer ${names(r)}`, text: `${report?.theirs ? `They wrote${wroteLine(report)} ` : `About ${title}. `}${a.askedBy} wrote an answer, and it goes out when you say so.`, button: "Read and send", opens: { request: a.id } });
   }
   const written = r.asked.some((a) => a.tool === "reply");
   const wrote = unread(r, now);
@@ -74,11 +87,12 @@ function itemsOf(r: Row, { now, checkAfter }: Choice): Item[] {
     return items;
   }
   if (waitsForAnswer(r, now)) {
-    if (!written) items.push({ ...base, id: `answer:${f.id}`, kind: "answer", title: `Answer ${names(r)}`, text: `About ${title}. ${report.theirs ? `They wrote ${quote(report.theirs.text)}` : `They wait for something from you. Read it on ${placeOf(r.programme)}.`}`, button: "Write an answer", opens: { tool: "reply" } });
+    if (!written) items.push({ ...base, id: `answer:${f.id}`, kind: "answer", title: `Answer ${names(r)}`, text: `About ${title}. ${report.theirs ? `They wrote${wroteLine(report)}` : `They wait for something from you. Read it on ${placeOf(r.programme)}.`}`, button: "Write an answer", opens: { tool: "reply" }, untold: !report.theirs || isUntold(report.theirs.text) });
   } else if (broken && !written && answeredAt(r, now) < broken.at) {
     items.push({ ...base, id: `broken:${f.id}`, kind: "broken", title: `Tell ${names(r)} that the fix doesn’t hold`, text: `${title} still worked ${ago(broken.at, now)}, after they closed it as resolved.`, button: "Write to them", opens: { tool: "reply" } });
   } else if (wrote && !written) {
-    items.push({ ...base, id: `read:${f.id}`, kind: "read", title: `Read what ${names(r)} wrote`, text: `About ${title}: ${quote(wrote.text)}`, button: "Write an answer", opens: { tool: "reply" }, putAway: "Nothing to answer" });
+    const read = { ...base, id: `read:${f.id}`, kind: "read" as const, title: `Read what ${names(r)} wrote`, putAway: "Nothing to answer" };
+    items.push(isUntold(wrote.text) ? { ...read, text: `About ${title}. They wrote${wroteLine(report)}`, button: "Paste what they wrote", opens: { tool: "record_report" }, untold: true } : { ...read, text: `About ${title}${wroteLine(report, ": ")}`, button: "Write an answer", opens: { tool: "reply" } });
   }
   const fixChecked = (lastCheck(r)?.at ?? "") > (report.closed || report.theirs?.at || report.handedIn.at);
   if (report.stand === "retest" && !fixChecked) items.push({ ...base, id: `fix:${f.id}`, kind: "fix", title: `Check the fix of ${title}`, text: `${names(r)} asks you to.`, button: "Record a check", opens: { tool: "record_check" } });
@@ -141,6 +155,12 @@ export function fold(items: Item[]): (Item & { rest?: Item[] })[] {
   });
 }
 
+/** "Set by Aisha R. Bugcrowd still says New", or "" for what the platform says itself. */
+export function setBy(report: Report | null): string {
+  const set = byHandOf(report);
+  return set?.over ? sentences(set.by && `Set by ${set.by}`, `${PLATFORMS[report!.platform]} still says ${set.over}`) : "";
+}
+
 /** A finding that isn't handed in yet, by where it is in Flawtrail. */
 const DRAFTS: Record<string, string> = { triage: "In triage", in_review: "In review", changes_requested: "Changes asked for" };
 
@@ -158,7 +178,7 @@ export function standing(r: Row, choice: Choice): { word: string; tone: Tone; li
     if (check && check.at > report.closed) return at("success", "The fix holds", "success");
     return report.closed && daysBetween(report.closed, now) <= FIX_DAYS ? at("success", "Fix not checked", "warning", true) : at("success", "Closed");
   }
-  if (stand === "closed") return at("neutral", report.duplicate ? `${PLATFORMS[report.platform]} still says ${report.duplicate}` : "Closed");
+  if (stand === "closed") return at("neutral", setBy(report) || "Closed");
   if (stand === "retest") return at("warning", "Your turn", "warning", true);
   const since = theirTurnSince(report, r.ours.answered);
   return at(stand === "accepted" ? "success" : "info", since ? `Their turn, ${days(daysBetween(since, now))}`.replace(", 0 days", " since today") : "Their turn");

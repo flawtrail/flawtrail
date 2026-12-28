@@ -1,7 +1,7 @@
 import type { Flawtrail } from "@flawtrail/plugin-kit";
 import { client, lastPart, orNull } from "../../shared/src/api.ts";
 import { line } from "../../shared/src/text.ts";
-import type { Asset, Details, Listed, Message, Platform, Programme, Rating, Stand } from "./platform.ts";
+import { type Asset, type Details, type Listed, type Message, type Platform, type Programme, type Rating, type Stand, untold } from "./platform.ts";
 import { money } from "./words.ts";
 
 // Bugcrowd's API for hackers. It only reads, and it tells that somebody wrote,
@@ -181,5 +181,5 @@ function messageOf({ id, attributes: a }: NonNullable<RawSubmission["included"]>
   if (!/comment|message|blocker/.test(a.key) || /delet|remov|resolv/.test(a.key)) return null;
   const ours = a.actor_type === "self";
   const from = FROM[a.actor_type] ?? "Bugcrowd";
-  return { key: String(id), at: iso(a.created_at), changed: iso(a.created_at), from, ours, personal: true, text: ours ? "" : `Wrote something on Bugcrowd. Its API doesn’t hand out the text, so read it there: ${href}` };
+  return { key: String(id), at: iso(a.created_at), changed: iso(a.created_at), from, ours, personal: true, text: ours ? "" : untold(href) };
 }
