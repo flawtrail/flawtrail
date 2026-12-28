@@ -17,7 +17,7 @@ const PAGE = [
 
 usePage({
   title: "A page where anyone can report a vulnerability to you",
-  description: "An open source VDP page to host yourself. No account needed, reports are encrypted in the browser, and only your company can read them.",
+  description: "An open source VDP page to host yourself. Nobody needs an account, and only your company can read the reports.",
   name: "VDP page", picture: "vdp",
 });
 </script>
