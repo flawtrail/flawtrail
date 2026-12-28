@@ -4,14 +4,28 @@ What changes for people who use or run Flawtrail. Versions follow
 [semantic versioning](https://semver.org); until 1.0, a new minor version can
 need something from you, and says so here.
 
-## Unreleased
+## 0.1.0-beta.17
 
+Flawtrail moves to Prisma 8, the newest version of the library that it asks the database with, and a number of small
+things are put right.
+
+**Nothing has to be done when you update, unless you run a database server of your own: Flawtrail needs PostgreSQL 15
+or newer now.** On an older one the update stops before it changes anything, and says so. The Compose file of a release
+brings PostgreSQL 19.
+
+- Insights opens faster when there are many findings.
+- A search for `%` or `_` finds those characters, instead of everything.
 - A checklist shows a status that you set with the keys 1 to 5 right away, not only when you move on.
 - The activity log shows an end time right away. Secrets that you remove from an entry are gone from the screen too,
   not only from the database.
 - When somebody adds a ticket to a finding, the activity on the home page and the engagement no longer says that they
   changed its status.
 - Changing what the role of AI agents may do works again. It ended in an error.
+- The home page also shows what happened without a person, such as an accepted risk that expired or a report that
+  somebody opened by link.
+- Moving a system or an engagement to another customer now also names your colleagues who would lose access to it, so
+  that you can sort that out first.
+- Somebody whose account moves to a customer leaves the groups of your own organisation.
 
 ## 0.1.0-beta.16
 
