@@ -57,8 +57,9 @@ page:
   Python and Go ([guide](docs/COMMAND-LINE.md)).
 - **Reports from anyone:** [Flawtrail VDP](https://github.com/flawtrail/vdp) is a page of your
   own where people outside the company can report a vulnerability, without an account and
-  encrypted in their browser. It is a server of its own, and new: nobody outside the project
-  has reviewed the encryption yet ([guide](docs/VDP.md)).
+  encrypted in their browser. The plugin Letterbox brings the reports into the inbox, and you
+  reply from Flawtrail. It is new: nobody outside the project has reviewed the encryption
+  yet ([guide](docs/VDP.md)).
 - **The report** is composed from the findings that passed QA, plus the
   sections the team writes (executive summary, scope, methodology). Delivery
   freezes a numbered version with its theme and renders the PDF. It can be

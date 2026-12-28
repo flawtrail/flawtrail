@@ -4,6 +4,28 @@ What changes for people who use or run Flawtrail. Versions follow
 [semantic versioning](https://semver.org); until 1.0, a new minor version can
 need something from you, and says so here.
 
+## Unreleased
+
+Vulnerability reports from your own page come into Flawtrail, and you reply from here.
+
+Nothing has to be done when you update.
+
+### Vulnerability reports from anyone
+
+- **The new plugin Letterbox** connects Flawtrail to [your own page for vulnerability reports](docs/VDP.md).
+  New reports arrive in the inbox with their files, decrypted. Reply, change the status and the severity, write
+  internal notes, and see which of the dates you promised are close. The page is edited in Flawtrail too, with a preview.
+  The page is version 0.1, and nobody outside the project has reviewed its encryption yet.
+- Agents can read the reports that became findings they work on, and suggest replies. A person sends them.
+
+### Plugins
+
+- **Plugins can have keys.** Flawtrail makes and keeps them, and the plugin never sees the private ones. Under the
+  settings of the plugin you save a copy, use a saved one, or create a new encryption key. The audit log says who did.
+- For people who write plugins: files and other bytes, encryption and signatures, evidence with files in the inbox,
+  tabs and records with an address of their own, and accepting a report from a screen.
+  [The guide](docs/PLUGIN-DEVELOPMENT.md#files-and-bytes) has all of it.
+
 ## 0.1.0-beta.15
 
 Agents can correct what they submitted, read evidence and write the report, TODOs are part of Flawtrail, and

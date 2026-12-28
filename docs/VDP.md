@@ -5,7 +5,9 @@ Somebody outside your company finds a vulnerability in one of your systems. Wher
 account, they can stay anonymous, and the report is encrypted in their browser, so that only you can
 read it. A page like this is often called a VDP, for *vulnerability disclosure policy*.
 
-It is a small server of its own, with its own repository. You can use it without Flawtrail.
+It is a small server of its own, with its own repository. With the plugin
+[Letterbox](../plugins/letterbox/README.md) the reports come into Flawtrail, where you reply to them and edit
+the page. You can also use it without Flawtrail, with a command line tool.
 
 > **This is version 0.1, and no one outside the project has reviewed the encryption yet.** Try it out,
 > but don't use it for real reports before that has happened.
@@ -62,9 +64,31 @@ messages:
 - **Your own CSS, logo and typeface** go next to the file.
 
 [Everything you can set](https://github.com/flawtrail/vdp/blob/main/docs/PAGE.md) is in the page's own
-documentation.
+documentation. In Flawtrail you don't need the file: Letterbox has a form for all of it, with a preview, and
+can import and download `page.yaml`.
 
 ## Put it online
+
+Run the page on a server of its own, not next to Flawtrail. If somebody breaks in, encrypted files are all
+they find. The server is one container and one folder, without a database.
+[Hosting](https://github.com/flawtrail/vdp/blob/main/docs/HOSTING.md) has the details: Docker, certificates,
+your own proxy, limits and backups.
+
+### With Flawtrail
+
+This needs Flawtrail 0.1.0-beta.16 or newer.
+
+1. Install **Letterbox** under **Settings → Plugins → Browse**. Flawtrail makes the keys.
+2. Press **Save a copy** in its settings, and keep the file in a password manager. Without a copy, nobody can
+   read the reports if Flawtrail's database or its `SECRETS_KEY` is lost, and that includes us.
+3. Open **Letterbox → Setup** and follow the steps. It has the commands for the server, with your public key in
+   them, and finds the page when it runs.
+4. Fill in the page under **Letterbox → Page**, and publish it.
+
+Flawtrail asks the page for reports every 5 minutes. The page doesn't know where Flawtrail is, so nothing has to
+be opened in your firewall.
+
+### With the command line tool
 
 Your keys are made on your own computer, and stay there:
 
@@ -73,19 +97,21 @@ pnpm desk setup https://security.example.com "Example"
 ```
 
 This makes the keys and a page to start from, and prints the two settings that the server needs. Neither
-of them is secret. The server is one container and one folder, without a database.
-[Hosting](https://github.com/flawtrail/vdp/blob/main/docs/HOSTING.md) has the rest: Docker, certificates,
-your own proxy, limits and backups.
+of them is secret.
 
-- **Keep a copy of `desk/keys.json` in a safe place**, such as a password manager. Without it nobody can
-  read the reports, and that includes us.
-- **Run the page on a server of its own**, not next to Flawtrail. If somebody breaks in, encrypted files
-  are all they find.
+**Keep a copy of `desk/keys.json` in a safe place**, such as a password manager. Without it nobody can
+read the reports, and that includes us. Letterbox can use the same file, if you want to
+[move to Flawtrail later](../plugins/letterbox/README.md#set-it-up).
 
 ## Read a report and reply
 
-A plugin that brings the reports into Flawtrail is on its way. Until then there is a command line tool, on
-the computer that has the keys:
+**In Flawtrail**, a new report lands in the [inbox](DEMO.md#the-inbox-jonas-then-ingrid) with its files. Accept
+it there as a finding, or dismiss it. Under **Letterbox** you reply, change the status and the severity, and see
+what waits for you and which of the dates you promised are close.
+
+![A report in Letterbox: what the reporter wrote, the conversation, and both severities side by side](images/letterbox.png)
+
+**With the command line tool**, on the computer that has the keys:
 
 ```sh
 pnpm desk fetch
@@ -97,17 +123,19 @@ The first one downloads and decrypts what is new, attachments too. The second on
 got a private link when they sent the report, and sees your reply there, with the status, your rating
 next to theirs, and when they will hear from you again.
 
-To follow the vulnerability in Flawtrail, choose *Findings → New finding*, paste the text, and leave the
-engagement on *Not sure*. It then waits in the [inbox](DEMO.md#the-inbox-jonas-then-ingrid) until somebody
-has decided where it belongs.
+Use one of the two, not both: each deletes a report from the server when it has fetched it.
 
 ## What the encryption protects
 
 | If somebody breaks into the server | |
 |---|---|
 | Can they read the reports that are there? | No. They are encrypted with a key that only you have |
-| Can they reply in your name? | Not to anybody who has sent a report already. Your replies are signed on your computer |
+| Can they reply in your name? | Not to anybody who has sent a report already. Your replies are signed where the keys are |
 | Can they read what is written later? | **Yes, if they change the code that the page sends to browsers.** That is true of every page that encrypts in the browser |
+
+The keys are in Flawtrail if you use Letterbox, and on your own computer if you use the command line tool. In
+Flawtrail they are stored encrypted, and not even the plugin sees them. Whoever runs Flawtrail can get at them,
+as at everything else in it.
 
 People who don't want to rely on the page can encrypt their report themselves, with
 [age](https://age-encryption.org) and the public key that the page shows.

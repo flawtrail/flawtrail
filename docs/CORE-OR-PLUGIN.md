@@ -76,6 +76,7 @@ Not all of these exist yet: [the official plugins](PLUGINS.md#the-official-ones)
 
 **Some things are neither.** [The page for vulnerability reports](VDP.md) is open to the whole internet, so
 it is a server of its own, in its own repository. If somebody breaks into it, they are not in Flawtrail.
+The plugin Letterbox fetches the reports from there.
 
 ## What follows from it
 

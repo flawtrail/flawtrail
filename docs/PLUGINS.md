@@ -26,6 +26,7 @@ on how to set it up.
 | [Microsoft Teams](../plugins/teams/README.md) | The same as Slack, in a Teams channel | Microsoft Teams |
 | [HackerOne](../plugins/hackerone/README.md) | Brings accepted bug bounty reports to the inbox or an engagement, and shows on the finding where they stand | HackerOne |
 | [Bugcrowd](../plugins/bugcrowd/README.md) | The same for submissions on Bugcrowd | Bugcrowd |
+| [Letterbox](../plugins/letterbox/README.md) | Brings the reports from [your own page for vulnerability reports](VDP.md) into the inbox, decrypted, and lets you reply and edit the page | Your page's server |
 | [Bug bounty](../plugins/bounty/README.md) | For hunters: follows your own reports on HackerOne and Bugcrowd, and helps you and your agents submit the next one | HackerOne, Bugcrowd |
 | [CVE lookup](../plugins/cve-lookup/README.md) | Severity, likelihood of attacks and known attacks for the CVEs in a finding | NVD, FIRST, CISA; they get only the CVE numbers |
 | [MITRE ATT&CK](../plugins/attack/README.md) | Techniques on findings, and what a test covers: on the engagement, in the report and in the ATT&CK Navigator | Nothing |
@@ -43,6 +44,20 @@ on how to set it up.
    lists: the plugin can't go beyond them.
 3. **Allow and install.** If it needs settings, such as an address and a token,
    it stays off until they are filled in.
+
+## Keys of a plugin
+
+Some plugins encrypt or sign, such as [Letterbox](../plugins/letterbox/README.md). Flawtrail makes their keys, keeps
+them encrypted, and never gives the plugin the private ones. Under the plugin's settings you can:
+
+- **Save a copy** of the private keys. Do it once, and keep the file in a password manager. Whoever has the file can
+  read everything that is encrypted for the plugin.
+- **Use a saved copy**, such as after you lost Flawtrail's `SECRETS_KEY` or moved to a new installation.
+- Create a **new encryption key**, if somebody may have got hold of the old one. The old ones are kept, to read
+  what was sent before. Save a new copy afterwards.
+
+Only people who manage plugins see these buttons, and the audit log says who used them. Removing the
+plugin deletes its keys, so save a copy first if you may need them again.
 
 ## New versions
 
