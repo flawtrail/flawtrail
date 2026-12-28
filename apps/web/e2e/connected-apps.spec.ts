@@ -757,7 +757,7 @@ test.describe("what somebody could try", () => {
       const kept = await prisma.evidence.findMany({ where: { findingId }, orderBy: { order: "asc" }, include: { asset: { select: { mime: true, originalName: true, createdById: true } } } });
       const { agentId } = await connectionOf(p);
       expect(kept.map((e) => [e.kind, e.caption, e.body, e.asset])).toEqual([
-        ["image", "What they see", "", { mime: "image/png", originalName: "", createdById: agentId }],
+        ["image", "What they see", "", { mime: "image/png", originalName: "shot of it.png", createdById: agentId }],
         ["file", "Their answer", "Page 1", { mime: "application/pdf", originalName: "answer.pdf", createdById: agentId }],
       ]);
 

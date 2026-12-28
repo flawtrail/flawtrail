@@ -97,12 +97,16 @@ export async function runPluginImport({ plugin, importer, format }: Importer, o:
   const r = await runPlugin(plugin, { kind: "importer", name: importer.id, input, person: user, event, files }).catch((e) => {
     throw e instanceof PluginError ? new ImportError(e.message) : e;
   });
-  const outcome = await saveImport({ ...issuesToImport(plugin.id, r.issues, r), toolLabel: format?.label ?? importer.label, tag: format?.id ?? importer.id, engagementId, userId: user.id, fileName });
+  const parsed = { ...issuesToImport(plugin.id, r.issues, r), toolLabel: format?.label ?? importer.label, tag: format?.id ?? importer.id, engagementId, userId: user.id, fileName };
+  const outcome = await saveImport(parsed);
   const attackPaths = await proposeAttackPaths(
     { engagementId, userId: user.id, source: format?.label ?? importer.label },
     (r.attackPaths ?? []).map((p) => ({ ...p, fingerprint: fingerprint([`plugin:${plugin.id}`, p.title, ...p.steps.map((s) => s.title)]), steps: p.steps.map(({ issue, ...s }) => ({ ...s, finding: issue ? issueFingerprint(plugin.id, issue.rule, issue.group) : null })) })),
   );
-  return { ...outcome, attackPaths, audit: { ...outcome.audit, metadata: { ...outcome.audit.metadata, attackPaths, plugin: plugin.id } } };
+  // Its issues can all be known while an attack path is new.
+  const { created, updated, unchanged, skipped, warnings } = outcome;
+  const recorded = outcome.audit || !attackPaths ? outcome : await recordImport(prisma, parsed, { total: parsed.issues.length, created, updated, unchanged, skipped, attackPaths, warnings });
+  return { ...outcome, batchId: recorded.batchId, attackPaths, audit: recorded.audit && { ...recorded.audit, metadata: { ...recorded.audit.metadata, attackPaths, plugin: plugin.id } } };
 }
 
 export interface ExportFile {
@@ -155,7 +159,7 @@ export async function buildExport(plugin: ActivePlugin, place: Place, r: { fileN
   const base = r.fileName.replace(/[\\/:*?"<>|\p{Cc}]+/gu, "-").replace(/^\.+/, "") || "export";
   if (files.length === 1) {
     const ending = /\.([a-z0-9]{1,8})$/i.exec(files[0]!.path)?.[1]?.toLowerCase() ?? "txt";
-    return { name: `${base}.${ending}`, type: TYPES[ending] ?? "application/octet-stream", data: files[0]!.data };
+    return { name: `${base}.${ending}`, type: ("text" in r.files[0]! && TYPES[ending]) || "application/octet-stream", data: files[0]!.data };
   }
   return { name: `${base}.zip`, type: "application/zip", data: zip(files) };
 }

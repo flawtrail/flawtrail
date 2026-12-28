@@ -32,6 +32,8 @@
     "updated_team": "endret teamet i {{what}}",
     "updated_scope": "endret omfanget av {{what}}",
     "added_note": "la til et notat i {{what}}",
+    "added_lead": "la til et spor i {{what}}",
+    "changed_lead": "endret et spor i {{what}}",
     "deleted_note": "slettet et notat i {{what}}",
     "logged_activity": "skrev i aktivitetsloggen til {{what}}",
     "changed_log": "endret en oppføring i aktivitetsloggen til {{what}}",

@@ -37,6 +37,8 @@ export const ACTIVITY = {
   updated_team: { label: "changed the team of", icon: "users", group: "engagement" },
   updated_scope: { label: "changed the scope of", icon: "crosshair", group: "engagement" },
   added_note: { label: "added a note to", icon: "notebook-pen", group: "engagement" },
+  added_lead: { label: "added a lead to", icon: "lightbulb", group: "engagement" },
+  changed_lead: { label: "changed a lead in", icon: "lightbulb", group: "engagement" },
   deleted_note: { label: "deleted a note from", icon: "notebook-pen", group: "engagement" },
   logged_activity: { label: "wrote in the activity log of", icon: "scroll-text", group: "engagement" },
   changed_log: { label: "changed an entry in the activity log of", icon: "scroll-text", group: "engagement" },

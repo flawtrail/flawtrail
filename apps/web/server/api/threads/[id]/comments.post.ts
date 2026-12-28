@@ -9,6 +9,6 @@ export default defineEventHandler(async (event) => {
   const c = await prisma.comment.create({ data: { threadId: t.thread.id, authorId: t.user.id, body: b.body } });
   // Replying reopens a resolved thread.
   await prisma.commentThread.update({ where: { id: t.thread.id }, data: { resolved: false, resolvedAt: null, resolvedById: null } });
-  await recordActivity(event, { actor: t.user, action: "commented", entityType: t.finding ? "finding" : "engagement", entityId: t.finding?.id ?? t.thread.engagementId, engagementId: t.thread.engagementId, findingId: t.finding?.id ?? null, systemId: t.finding?.systemId ?? null, metadata: { number: t.finding?.number, title: t.finding?.title, visibility: t.thread.visibility, thread: t.thread.id } });
+  await recordActivity(event, { actor: t.user, action: "commented", entityType: t.finding ? "finding" : "engagement", entityId: t.finding?.id ?? t.thread.engagementId, engagementId: t.thread.engagementId, findingId: t.finding?.id ?? null, systemId: t.finding?.systemId ?? null, metadata: { number: t.finding?.number, title: t.finding?.title, visibility: t.thread.visibility, thread: t.thread.id, comment: c.id } });
   return { id: c.id };
 });

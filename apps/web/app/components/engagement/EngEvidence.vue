@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { Badge, Icon } from "@flawtrail/ui";
+import type { FindingEvidence } from "~/utils/finding-types";
 
 // One piece of evidence, read-only: a screenshot, an HTTP exchange, tool
 // output, plain text or a file.
 const props = defineProps<{
-  item: { id: string; kind: string; caption: string; assetId: string | null; width?: number | null; height?: number | null; request: string; response: string; body: string; internal: boolean };
+  item: { id: string; kind: string; caption: string; assetId: string | null; width?: number | null; height?: number | null; file?: FindingEvidence["file"]; request: string; response: string; body: string; internal: boolean };
 }>();
 const open = ref(false);
 const lines = computed(() => [props.item.request, props.item.response, props.item.body].filter(Boolean).join("\n").split("\n").length);
@@ -22,9 +23,7 @@ const { there, room } = usePictureRoom(() => props.item);
     <a v-if="item.kind === 'image' && item.assetId" :href="findingAssetUrl(item.assetId)" target="_blank" rel="noopener" class="block bg-sunken">
       <img ref="shown" :src="lightAssetUrl(item.assetId)" :alt="item.caption || 'Screenshot'" :width="item.width ?? undefined" :height="item.height ?? undefined" :style="room" loading="lazy" class="mx-auto h-auto max-h-80 w-auto max-w-full object-contain" @load="there = true" />
     </a>
-    <a v-else-if="item.kind === 'file' && item.assetId" :href="`/api/assets/${item.assetId}?download=1`" class="flex items-center gap-2 px-3 py-2.5 text-sm text-accent hover:underline">
-      <Icon name="file-down" :size="15" />Download the file
-    </a>
+    <FindingEvidenceFile v-else-if="item.kind === 'file' && item.assetId" class="m-2" :asset-id="item.assetId" :file="item.file ?? null" />
     <div v-else :class="!open && long ? 'max-h-72 overflow-hidden' : ''">
       <pre v-if="item.request" class="sk-scroll overflow-x-auto whitespace-pre-wrap [overflow-wrap:anywhere] px-3 py-2 font-mono text-[0.75rem] leading-relaxed text-ink"><HttpMessage :text="item.request" /></pre>
       <pre v-if="item.response" class="sk-scroll overflow-x-auto whitespace-pre-wrap [overflow-wrap:anywhere] border-t border-line px-3 py-2 font-mono text-[0.75rem] leading-relaxed text-ink-2"><HttpMessage :text="item.response" /></pre>

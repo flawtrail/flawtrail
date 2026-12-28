@@ -101,7 +101,7 @@ describe.skipIf(!hasDb)("asking for a test", () => {
     const stub = (all: object) => Object.entries(all).forEach(([name, value]) => vi.stubGlobal(name, value));
     stub(nitro);
     // What others need while they load comes first.
-    for (const file of ["validate", "admin", "client-ip", "rate-limit", "auth", "access", "customers", "parties", "activity", "insights", "systems", "engagements", "findings", "asking", "locking", "themes"]) stub(await import(`../server/utils/${file}.ts`));
+    for (const file of ["validate", "admin", "client-ip", "rate-limit", "auth", "access", "customers", "parties", "activity", "insights", "systems", "engagements", "findings", "asking", "leads", "locking", "themes"]) stub(await import(`../server/utils/${file}.ts`));
     const { accountOf, ACCOUNT } = await import("../server/utils/auth");
     const requireUser = async (e: Ev) => (e.who ? accountOf(await prisma.user.findUniqueOrThrow({ where: { id: pid(e.who) }, select: ACCOUNT })) : Promise.reject(refused({ statusCode: 401, statusMessage: "Sign in to continue." })));
     stub({ requireUser });

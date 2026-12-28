@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { fileSize } from "@flawtrail/core";
 import type { InternalApi } from "nitropack/types";
 import { Button, Checkbox, Dialog, ErrorText, Field, Icon, LoadingText, Notice, Select, TextArea, TextField } from "@flawtrail/ui";
 

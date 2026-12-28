@@ -1,1 +1,10 @@
-{}
+{
+  "lead": {
+    "done": "Ferdig",
+    "reopen": "Åpne igjen",
+    "outcome": "Hva det førte til",
+    "outcomeHint": "Hva førte det til? Dette kan stå tomt.",
+    "markDone": "Merk som ferdig",
+    "createFinding": "Opprett funn"
+  }
+}

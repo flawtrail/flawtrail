@@ -84,7 +84,7 @@ test("what agents reported and some plugins are there, to use but not to set up"
   const { items } = (await (await page.request.get(`/api/engagements/${engagement}/findings`)).json()) as { items: { id: string }[] };
   await page.goto(`/engagements/${engagement}/findings/${items[0]!.id}`);
   await page.getByRole("region", { name: "Evidence" }).getByRole("button", { name: "Add" }).click();
-  await expect(page.getByRole("menuitem", { name: /Screenshot or PDF/ })).toBeDisabled();
+  await expect(page.getByRole("menuitem", { name: /Screenshot or file/ })).toBeDisabled();
   await page.keyboard.press("Escape");
 
   // The planner is for those who plan.

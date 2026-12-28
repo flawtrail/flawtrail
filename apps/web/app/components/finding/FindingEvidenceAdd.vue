@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import type { EvidenceKind } from "@flawtrail/core";
+import { EVIDENCE_ACCEPT, type EvidenceKind } from "@flawtrail/core";
 import { Button, Checkbox, Icon, Segmented, TextArea, TextField } from "@flawtrail/ui";
 import type { EvidenceForm } from "~/utils/finding-types";
 import type FindingEvidenceText from "./FindingEvidenceText.vue";
 
 // Add one piece of evidence: an HTTP exchange, tool output, plain text, or a
-// screenshot or PDF. Internal evidence stays with the team and never reaches the report.
+// screenshot or another file. Internal evidence stays with the team and never reaches the report.
 
 /** `picked`: a file that was dropped or pasted on the page. */
 const props = defineProps<{ findingId: string; kind?: EvidenceForm; picked?: File | null; retestId?: string | null; allowInternal?: boolean }>();
@@ -16,7 +16,7 @@ const kinds = [
   { label: "HTTP exchange", value: "http" as const, icon: "arrow-left-right" },
   { label: "Tool output", value: "text" as const, icon: "terminal" },
   { label: "Plain text", value: "note" as const, icon: "text" },
-  { label: "Screenshot or PDF", value: "file" as const, icon: "image" },
+  { label: "Screenshot or file", value: "file" as const, icon: "image" },
 ];
 const kind = ref<EvidenceForm>(props.kind ?? "http");
 const caption = ref("");
@@ -42,10 +42,7 @@ onBeforeUnmount(() => {
 function choose(f: File | null | undefined) {
   if (!f) return;
   if (me.value?.demo) return void toast.error(NO_UPLOADS);
-  if (!f.type.startsWith("image/") && f.type !== "application/pdf") {
-    toast.error("Attach a PNG, JPEG, GIF or WebP screenshot, or a PDF.");
-    return;
-  }
+  if (!evidenceKind(f)) return void toast.error(notEvidence(f.name));
   kind.value = "file";
   use(f);
   if (!caption.value) caption.value = f.name.replace(/\.[a-z0-9]+$/i, "").replace(/[-_]+/g, " ").slice(0, 120);
@@ -131,10 +128,10 @@ async function save() {
       </div>
       <div v-else class="flex flex-col items-center gap-1.5 text-sm text-muted">
         <Icon name="image-plus" :size="20" class="text-faint" />
-        <span>Drop a screenshot or PDF here, or <button type="button" class="font-medium text-accent hover:underline" @click="picker?.click()">choose a file</button>.</span>
-        <span class="text-xs text-faint">Up to 25 MB.</span>
+        <span>Drop a screenshot or another file here, or <button type="button" class="font-medium text-accent hover:underline" @click="picker?.click()">choose a file</button>.</span>
+        <span class="text-xs text-faint">Pictures and PDFs up to 25 MB. Text files such as .txt, .html, .py and .har, and network captures, up to 10 MB.</span>
       </div>
-      <input ref="picker" type="file" accept="image/png,image/jpeg,image/gif,image/webp,application/pdf" class="hidden" @change="choose(($event.target as HTMLInputElement).files?.[0])" />
+      <input ref="picker" type="file" :accept="EVIDENCE_ACCEPT" class="hidden" @change="choose(($event.target as HTMLInputElement).files?.[0])" />
     </div>
 
     <div class="flex flex-wrap items-center gap-3">

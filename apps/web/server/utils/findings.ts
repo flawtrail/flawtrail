@@ -19,6 +19,7 @@ import { parseSla, todoWordsNow, type Finding, type Prisma } from "@flawtrail/db
 import { normalizeDocument } from "@flawtrail/editor/collab";
 import { z } from "zod";
 import type { FindingAccess } from "./access";
+import { FILE_FACTS } from "./evidence";
 import { fixersSelect, ownersSelect } from "./parties";
 import { webLink } from "./validate";
 
@@ -191,7 +192,7 @@ export const findingInclude = {
   ...fixersSelect,
   createdBy: { select: { id: true, name: true, kind: true } },
   duplicateOf: { select: { id: true, number: true, title: true } },
-  evidence: { orderBy: [{ order: "asc" }, { createdAt: "asc" }], include: { asset: { select: { width: true, height: true } } } },
+  evidence: { orderBy: [{ order: "asc" }, { createdAt: "asc" }], include: { asset: { select: FILE_FACTS } } },
   retests: { orderBy: { requestedAt: "desc" }, include: { requestedBy: { select: { id: true, name: true } }, tester: { select: { id: true, name: true } } } },
 } satisfies Prisma.FindingInclude;
 
@@ -242,7 +243,7 @@ export function serializeFinding(f: FindingWithRelations, access: Pick<FindingAc
     createdAt: iso(f.createdAt),
     evidence: f.evidence
       .filter((e) => full || !e.internal)
-      .map((e) => ({ id: e.id, kind: e.kind, caption: e.caption, assetId: e.assetId, width: e.asset?.width ?? null, height: e.asset?.height ?? null, request: e.request, response: e.response, body: e.body, internal: e.internal, /** An agent that added it to a finding of somebody else. */ from: (full && e.createdById !== f.createdById && agents.get(e.createdById ?? "")) || null, retestId: e.retestId, order: e.order, createdAt: iso(e.createdAt) })),
+      .map((e) => ({ id: e.id, kind: e.kind, caption: e.caption, assetId: e.assetId, width: e.asset?.width ?? null, height: e.asset?.height ?? null, file: fileOf(e.asset), request: e.request, response: e.response, body: e.body, internal: e.internal, /** An agent that added it to a finding of somebody else. */ from: (full && e.createdById !== f.createdById && agents.get(e.createdById ?? "")) || null, retestId: e.retestId, order: e.order, createdAt: iso(e.createdAt) })),
     retests: f.retests.map((r) => ({
       id: r.id,
       result: r.result,

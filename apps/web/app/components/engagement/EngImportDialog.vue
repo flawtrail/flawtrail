@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { fileSize } from "@flawtrail/core";
 import { Button, Dialog, Icon, Select, Switch } from "@flawtrail/ui";
 
 // Upload a scanner export. Every issue becomes a triage item; issues seen
@@ -7,7 +8,8 @@ const props = defineProps<{ engagementId: string; plugins?: boolean }>();
 const open = defineModel<boolean>("open", { default: false });
 const emit = defineEmits<{ imported: [] }>();
 
-interface ImportResult { batchId: string; tool: string; toolLabel: string; created: number; updated: number; unchanged: number; skipped: number; attackPaths?: number; warnings: string[] }
+/** `batchId` is null when nothing in the file was new: then the journal has no record of it. */
+interface ImportResult { batchId: string | null; tool: string; toolLabel: string; created: number; updated: number; unchanged: number; skipped: number; attackPaths?: number; warnings: string[] }
 
 const { plugins } = usePlugins();
 const importers = computed(() => (props.plugins ? plugins.value.flatMap((p) => p.importers) : []));
@@ -61,7 +63,6 @@ function onDrop(e: DragEvent) {
   dragging.value = false;
   choose(e.dataTransfer?.files?.[0]);
 }
-const size = (n: number) => (n > 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 
 async function upload() {
   if (!file.value || busy.value) return;
@@ -95,7 +96,7 @@ async function upload() {
         <Icon :name="file ? 'file-check-2' : 'file-up'" :size="22" :class="file ? 'text-success' : 'text-faint'" />
         <template v-if="file">
           <span class="max-w-full truncate text-sm font-medium text-ink">{{ file.name }}</span>
-          <span class="text-xs text-muted">{{ size(file.size) }}. Drop another file to replace it.</span>
+          <span class="text-xs text-muted">{{ fileSize(file.size) }}. Drop another file to replace it.</span>
         </template>
         <template v-else>
           <span class="text-sm font-medium text-ink">Drop a scan export here, or choose a file</span>
@@ -111,9 +112,10 @@ async function upload() {
       <p v-if="error" class="text-sm text-danger" role="alert">{{ error }}</p>
     </div>
     <div v-else class="flex flex-col gap-4">
-      <p class="text-sm text-ink">
-        <Icon name="circle-check" :size="15" class="-mt-0.5 mr-1 inline text-success" />
-        Imported {{ file?.name }} as {{ result.toolLabel }} results.
+      <p class="flex items-start gap-1.5 text-sm text-ink">
+        <Icon :name="result.batchId ? 'circle-check' : 'info'" :size="15" :class="['mt-0.5 shrink-0', result.batchId ? 'text-success' : 'text-muted']" />
+        <span v-if="result.batchId" class="min-w-0 [overflow-wrap:anywhere]">Imported {{ file?.name }} as {{ result.toolLabel }} results.</span>
+        <span v-else class="min-w-0 [overflow-wrap:anywhere]">Nothing in {{ file?.name }} is new, so nothing was imported and the journal has no record of it.</span>
       </p>
       <dl class="grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-4">
         <div><dt class="text-xs text-muted">New in triage</dt><dd class="text-lg font-semibold tabular-nums text-ink">{{ result.created }}</dd></div>
@@ -140,7 +142,7 @@ async function upload() {
       </template>
       <template v-else>
         <Button variant="ghost" @click="result = null; file = null">Import another</Button>
-        <Button variant="primary" @click="open = false">Review in triage</Button>
+        <Button variant="primary" @click="open = false">{{ result.batchId ? "Review in triage" : "Close" }}</Button>
       </template>
     </template>
   </Dialog>

@@ -96,8 +96,9 @@ export function shareComment({ id, threadId }: { id: string; threadId: string })
   });
 }
 
-/** A note that goes with a remediation step, as a shared comment both sides see. */
+/** A note that goes with a remediation step, as a shared comment both sides see. Its id goes in the activity. */
 export async function remediationNote(tx: Prisma.TransactionClient, f: { id: string; engagementId: string }, userId: string, body: string | undefined) {
-  if (!body?.trim()) return;
-  await tx.commentThread.create({ data: { engagementId: f.engagementId, findingId: f.id, visibility: "shared", createdById: userId, comments: { create: { authorId: userId, body: body.trim() } } } });
+  if (!body?.trim()) return undefined;
+  const t = await tx.commentThread.create({ data: { engagementId: f.engagementId, findingId: f.id, visibility: "shared", createdById: userId, comments: { create: { authorId: userId, body: body.trim() } } }, select: { comments: { select: { id: true } } } });
+  return t.comments[0]!.id;
 }

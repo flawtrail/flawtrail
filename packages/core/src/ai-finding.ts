@@ -40,7 +40,7 @@ export const findingDraftRequestSchema = z
     proof: z.array(proofSchema).max(PROOF_MAX, `Use up to ${PROOF_MAX} pieces of proof.`).default([]),
   })
   .refine((r) => r.proof.filter((p) => p.kind === "image").length <= PROOF_IMAGES_MAX, `Use up to ${PROOF_IMAGES_MAX} screenshots.`)
-  .refine((r) => r.summary || r.proof.some((p) => p.kind !== "file"), "Say what you found, or add some proof.");
+  .refine((r) => r.summary || r.proof.some((p) => p.kind !== "file" || p.body), "Say what you found, or add some proof.");
 export type FindingDraftRequest = z.infer<typeof findingDraftRequestSchema>;
 
 export interface FindingDraft extends Record<NarrativeField, DocNode | null> {
@@ -191,8 +191,8 @@ export function findingDraftPrompt(r: FindingDraftRequest, o: { mark: string; la
   const proof = r.proof.map((p, i) => {
     const attrs = ` number="${i + 1}" kind="${p.kind}"`;
     if (p.kind === "image") return tag("proof", attrs, `Screenshot ${++image}, attached as an image.`);
-    if (p.kind === "file") return tag("proof", attrs, "A PDF you can't see. Give it no caption.");
-    if (p.kind === "text") return tag("proof", attrs, shorten(maskSecrets(p.body)));
+    if (p.kind === "file" && !p.body) return tag("proof", attrs, "A file you can't see. Give it no caption.");
+    if (p.kind !== "http") return tag("proof", attrs, shorten(maskSecrets(p.body)));
     return tag("proof", attrs, [p.request && `Request:\n${shorten(maskSecrets(p.request))}`, p.response && `Response:\n${shorten(maskSecrets(p.response))}`].filter(Boolean).join("\n\n"));
   });
   return [

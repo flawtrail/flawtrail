@@ -18,13 +18,13 @@ export default defineEventHandler(async (event) => {
   if (b.until <= new Date()) throw createError({ statusCode: 400, statusMessage: "Choose a date in the future." });
   if (b.until > max) throw createError({ statusCode: 400, statusMessage: `Risk can be accepted for at most ${org.riskAcceptanceMaxDays} days.` });
   const now = new Date();
-  await prisma.$transaction(async (tx) => {
+  const comment = await prisma.$transaction(async (tx) => {
     // Somebody may have closed it since it was read.
     const { count } = await tx.finding.updateMany({ where: { id, status: { notIn: ["resolved", "false_positive"] } }, data: { status: "risk_accepted", statusChangedAt: now, riskReason: b.reason, riskUntil: b.until, riskAcceptedById: a.user.id } });
     if (!count) throw closed();
     await tx.retest.updateMany({ where: { findingId: id, result: "pending" }, data: { result: "cancelled" } });
-    await remediationNote(tx, f, a.user.id, `Risk accepted until ${b.until.toISOString().slice(0, 10)}: ${b.reason}`);
+    return remediationNote(tx, f, a.user.id, `Risk accepted until ${b.until.toISOString().slice(0, 10)}: ${b.reason}`);
   });
-  await recordActivity(event, { actor: a.user, action: "accepted_risk", entityType: "finding", entityId: id, engagementId: f.engagementId, findingId: id, systemId: f.systemId, metadata: { number: f.number, title: f.title, until: b.until.toISOString(), severity: f.severity } });
+  await recordActivity(event, { actor: a.user, action: "accepted_risk", entityType: "finding", entityId: id, engagementId: f.engagementId, findingId: id, systemId: f.systemId, metadata: { number: f.number, title: f.title, until: b.until.toISOString(), severity: f.severity, comment } });
   return { ok: true };
 });

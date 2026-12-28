@@ -1,6 +1,6 @@
-import { FINDING_FILES_MAX, TEMPLATE_FILES_MAX, pictureFiles, readFindings, readToolCsv, readToolJson, type FileFinding, type Language, type ToolFile } from "@flawtrail/core";
+import { EVIDENCE_FILES, FINDING_FILES_MAX, OTHER_FILE_MAX, TEMPLATE_FILES_MAX, endingOf, isOtherFile, otherFile, pictureFiles, readFindings, readToolCsv, readToolJson, type FileFinding, type Language, type ToolFile } from "@flawtrail/core";
 import { JUNK } from "@flawtrail/core/unzip";
-import { FILES_MAX, MARKDOWN, TYPES, ending, kindOf, newBudget, untar, unzip, type FoundFile } from "./archives";
+import { FILES_MAX, MARKDOWN, TYPES, kindOf, newBudget, untar, unzip, type FoundFile } from "./archives";
 import { plural } from "./format";
 
 // Findings in files: Markdown, a folder or ZIP of it, and the exports of
@@ -119,13 +119,13 @@ export async function findFindings(chosen: FoundFile[], into: "engagement" | "li
   const budget = newBudget();
   const open = async (files: FoundFile[], depth: number) => {
     for (const f of files) {
-      if (MARKDOWN.test(f.path) || ending(f.path) in TYPES) {
+      if (MARKDOWN.test(f.path) || endingOf(f.path) in TYPES) {
         all.push(f);
         continue;
       }
       const kind = await kindOf(f);
       if (kind === "json" || kind === "csv") exports.push(f);
-      if (kind === "text" || TEXT_FILE.test(f.path)) all.push(f);
+      if (kind === "text" || isOtherFile(f.path)) all.push(f);
       if (kind !== "zip" && kind !== "gzip" && kind !== "tar") continue;
       // Notion puts a ZIP in a ZIP. Deeper than that isn't somebody's notes.
       if (depth < 2) {
@@ -137,7 +137,7 @@ export async function findFindings(chosen: FoundFile[], into: "engagement" | "li
   await open(chosen, 0);
   if (budget.tooLarge.length) notes.add(`Larger than 100 MB, so not read: ${some(budget.tooLarge)}.`);
 
-  const tools = await readExports(exports, all, notes, languages);
+  const { tools, unknown } = await readExports(exports, all, notes, languages);
   const wanted = tools.filter(({ read }) => read.kind === (into === "library" ? "templates" : "findings"));
   if (tools.length && !wanted.length) {
     const { read } = tools[0]!;
@@ -195,6 +195,10 @@ export async function findFindings(chosen: FoundFile[], into: "engagement" | "li
   }
   if (empty.length) notes.add(`${names(empty)} ${empty.length === 1 ? "is" : "are"} empty.`);
   if (partly.length) notes.add(`Text outside the findings, such as an introduction, isn't imported (${names(partly)}).`);
+  // One that a finding points at is its evidence.
+  const used = new Set(findings.flatMap((f) => [...f.files.values()]));
+  const other = unknown.filter((f) => !used.has(f.file));
+  if (other.length) notes.add(`${names(other)} ${other.length === 1 ? "isn't" : "aren't"} from SysReptor or Ghostwriter, so ${other.length === 1 ? "it wasn't" : "they weren't"} read.`);
   const max = into === "library" ? TEMPLATE_FILES_MAX : FINDING_FILES_MAX;
   for (const p of projects) if (p.count > max) p.notes.push(`There are ${p.count} ${into === "library" ? "templates" : "findings"}. At most ${max} can be imported at a time, so only the first are chosen.`);
   if (!findings.length) throw new Error(wanted.length ? `This is a ${wanted[0]!.read.label}, but there are no ${into === "library" ? "templates" : "findings"} in it.` : ([...notes][0] ?? NOTHING));
@@ -215,14 +219,14 @@ function hintFor(tool: ToolFile["tool"] | undefined, all: FoundFile[]): string {
 }
 
 /** The JSON and CSV files that one of the tools made. */
-async function readExports(files: FoundFile[], all: FoundFile[], notes: Set<string>, languages: readonly Language[]): Promise<{ read: ToolFile; folder: string }[]> {
+async function readExports(files: FoundFile[], all: FoundFile[], notes: Set<string>, languages: readonly Language[]): Promise<{ tools: { read: ToolFile; folder: string }[]; /** JSON and CSV of something else. */ unknown: FoundFile[] }> {
   const out: { read: ToolFile; folder: string }[] = [];
-  if (!files.length) return out;
+  if (!files.length) return { tools: out, unknown: [] };
   // Evidence can be the output of a tool. The reader wants it at once.
   const texts: [string, string][] = [];
   for (const f of all.filter((x) => TEXT_FILE.test(x.path) && x.file.size <= 1024 * 1024).slice(0, 1000)) texts.push([f.path, decodeText(await f.file.arrayBuffer())]);
   const findText = finder(texts, files.length > 1);
-  const unknown: string[] = [];
+  const unknown: FoundFile[] = [];
   let failed = "";
   for (const { path, file } of files) {
     const folder = path.split("/").slice(0, -1).join("/");
@@ -233,15 +237,14 @@ async function readExports(files: FoundFile[], all: FoundFile[], notes: Set<stri
       const text = decodeText(await file.arrayBuffer());
       const read = /^\s*[{[]/.test(text) ? readToolJson(text, languages, (address) => findText(address, folder) ?? undefined) : readToolCsv(text);
       if (read) out.push({ read, folder });
-      else if (!isText) unknown.push(path);
+      else if (!isText) unknown.push({ path, file });
     } catch (e) {
       if (!isText) failed ||= `${path}: ${(e as Error).message}`;
     }
   }
   if (failed && !out.length) throw new Error(failed);
   if (failed) notes.add(failed);
-  if (unknown.length) notes.add(`${some(unknown)} ${unknown.length === 1 ? "isn't" : "aren't"} from SysReptor or Ghostwriter, so ${unknown.length === 1 ? "it wasn't" : "they weren't"} read.`);
-  return out;
+  return { tools: out, unknown };
 }
 
 /** Looks up what came along by the address in a text. With `strict`, only a file that lies on its own is found by its name alone. */
@@ -293,6 +296,9 @@ async function typeOf(file: File): Promise<string> {
   return type ?? (/^RIFF[^]{4}WEBP/.test(start) ? "image/webp" : "");
 }
 
+/** Text and network captures, by the same rules as the upload. */
+const isEvidence = async (file: File) => isOtherFile(file.name) && file.size <= OTHER_FILE_MAX && "mime" in otherFile(file.name, new Uint8Array(await file.arrayBuffer()));
+
 /** Looks up what a finding points at, and says what it can't have. */
 async function withFiles(f: FoundFinding, find: (address: string) => File | null): Promise<FoundFinding> {
   const missing = new Set<string>();
@@ -305,8 +311,9 @@ async function withFiles(f: FoundFinding, find: (address: string) => File | null
     else {
       const file = address.startsWith("data:") ? embedded(address) : find(address);
       const type = file && file.size <= max ? await typeOf(file) : "";
-      if (file && type && (!picture || type.startsWith("image/"))) return !!f.files.set(address, file);
-      (file || address.startsWith("data:") || !/\.(?:png|jpe?g|gif|webp|pdf|txt|log|md)$/i.test(decoded(address)) ? unusable : missing).add(shown(address));
+      if (file && (type ? !picture || type.startsWith("image/") : !picture && (await isEvidence(file)))) return !!f.files.set(address, file);
+      const known = endingOf(decoded(address)) in TYPES || isOtherFile(decoded(address));
+      (file || address.startsWith("data:") || !known ? unusable : missing).add(shown(address));
     }
     return false;
   };
@@ -315,7 +322,7 @@ async function withFiles(f: FoundFinding, find: (address: string) => File | null
   for (const e of f.evidence) if (!e.file || (await look(e.file, e.kind === "image", EVIDENCE_MAX))) evidence.push(e);
   const warnings = [...f.warnings];
   if (missing.size) warnings.push(`Not found, so left out: ${some([...missing])}.`);
-  if (unusable.size) warnings.push(`Left out: ${some([...unusable])}. Flawtrail keeps PNG, JPEG, GIF, WebP and PDF files up to 25 MB, and pictures in the text up to 15 MB.`);
+  if (unusable.size) warnings.push(`Left out: ${some([...unusable])}. Evidence can be ${EVIDENCE_FILES}. Pictures in the text can be 15 MB.`);
   if (onWeb.size) warnings.push(onWeb.size === 1 ? "A picture is on another site, so it became a link." : `${onWeb.size} pictures are on other sites, so they became links.`);
   return { ...f, evidence, warnings, missing: [...missing] };
 }

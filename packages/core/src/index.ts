@@ -25,6 +25,7 @@ export * from "./chrome";
 export * from "./ai";
 export * from "./ai-design";
 export * from "./ai-finding";
+export * from "./evidence-files";
 export * from "./ai-facts";
 export * from "./http-message";
 export * from "./markdown";

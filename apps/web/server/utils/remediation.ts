@@ -26,7 +26,7 @@ export async function changeRemediation(f: Finding, change: RemediationChange, b
   if (status && f.status === "ready_for_retest") throw conflict("A retest is waiting. Cancel it first.");
   if (status && (f.status === "resolved" || f.status === "false_positive")) throw conflict(`This finding is ${REMEDIATION_META[f.status as RemediationStatus].label.toLowerCase()}.`);
   const now = new Date();
-  const changed = await prisma.$transaction(async (tx) => {
+  const { comment, ...changed } = await prisma.$transaction(async (tx) => {
     const { count } = await tx.finding.updateMany({
       where: { id: f.id, status: f.status },
       data: {
@@ -37,8 +37,8 @@ export async function changeRemediation(f: Finding, change: RemediationChange, b
       },
     });
     if (!count) throw conflict("Somebody changed its status at the same moment. Look at it again.");
-    await remediationNote(tx, f, byId, change.note);
-    if (!fixers) return null;
+    const comment = await remediationNote(tx, f, byId, change.note);
+    if (!fixers) return { comment, added: [], gone: [], after: [] };
     const before = fixerList(await tx.finding.findUniqueOrThrow({ where: { id: f.id }, select: fixersSelect }));
     const gone = before.filter((p) => fixers.remove.some((r) => sameParty(r, p)));
     const added = fixers.add.filter((p, i, all) => !before.some((b) => sameParty(b, p)) && all.findIndex((x) => sameParty(x, p)) === i);
@@ -48,15 +48,15 @@ export async function changeRemediation(f: Finding, change: RemediationChange, b
     await tx.findingFixerGroup.deleteMany({ where: { findingId: f.id, groupId: { in: idsOf(gone, "group") } } });
     await tx.findingFixer.createMany({ data: idsOf(added, "person").map((userId) => ({ findingId: f.id, userId })), skipDuplicates: true });
     await tx.findingFixerGroup.createMany({ data: idsOf(added, "group").map((groupId) => ({ findingId: f.id, groupId })), skipDuplicates: true });
-    return { added, gone, after };
+    return { comment, added, gone, after };
   });
   const audits: Audit[] = [];
-  if (changed?.added.length || changed?.gone.length) {
+  if (changed.added.length || changed.gone.length) {
     const { added, gone, after } = changed;
     // The ids are for the emails: only who was asked now gets one (packages/db/src/email.ts).
-    audits.push({ ...about(f), action: "assigned_finding", metadata: { number: f.number, title: f.title, to: partyNames(after) || null, added: partyNames(added), removed: partyNames(gone), people: idsOf(added, "person"), groups: idsOf(added, "group") } });
+    audits.push({ ...about(f), action: "assigned_finding", metadata: { number: f.number, title: f.title, to: partyNames(after) || null, added: partyNames(added), removed: partyNames(gone), people: idsOf(added, "person"), groups: idsOf(added, "group"), comment } });
   }
-  if ((status && status !== f.status) || ticket !== undefined) audits.push({ ...about(f), action: "changed_remediation", metadata: { number: f.number, title: f.title, from: f.status, to: status ?? f.status, ticket } });
+  if ((status && status !== f.status) || ticket !== undefined) audits.push({ ...about(f), action: "changed_remediation", metadata: { number: f.number, title: f.title, from: f.status, to: status ?? f.status, ticket, comment } });
   return audits;
 }
 

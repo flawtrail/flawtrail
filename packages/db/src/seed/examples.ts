@@ -13,6 +13,7 @@ import {
   type DocNode,
   type Severity,
 } from "@flawtrail/core";
+import { IMPORT_TOOL_META, type ImportTool } from "@flawtrail/core/imports";
 import type { PrismaClient } from "../generated/client";
 import { loadReportSource, parseSla } from "../report";
 import { addRoles, addStarterLibrary } from "../setup/install";
@@ -316,8 +317,8 @@ export async function addExamples(prisma: PrismaClient, { passwordHash }: { pass
     }
     if (spec.checklists?.length) log({ action: "updated_checklist", actorId: people[lead]!, ...ectx, createdAt: at(Math.min(spec.end, -1)) });
 
-    for (const [who, kind, body, when] of spec.notes ?? []) {
-      await prisma.engagementNote.create({ data: { engagementId: e.id, authorId: people[who]!, kind, body, createdAt: at(when) } });
+    for (const [who, kind, body, when, outcome] of spec.notes ?? []) {
+      await prisma.engagementNote.create({ data: { engagementId: e.id, authorId: people[who]!, kind, body, createdAt: at(when), ...(outcome && { outcome, doneAt: at(when + 1) }) } });
       if (kind === "agent_log") log({ action: "agent_logged", actorId: people[who]!, ...ectx, createdAt: at(when), tokenId: tokenIds[who] });
       else if (kind === "note") log({ action: "added_note", actorId: people[who]!, ...ectx, createdAt: at(when) });
     }
@@ -327,7 +328,9 @@ export async function addExamples(prisma: PrismaClient, { passwordHash }: { pass
       await prisma.logEntry.create({ data: { ...entry, engagementId: e.id, authorId: people[who]!, who: nameOf(who), tokenId: tokenIds[who], startedAt, endedAt, findingId: finding ? byNumber[finding]! : null, createdAt: endedAt ?? startedAt } });
     }
     for (const imp of spec.imports ?? []) {
-      await prisma.importBatch.create({ data: { engagementId: e.id, tool: imp.tool, fileName: imp.fileName, stats: imp.stats, createdById: people[imp.by]!, createdAt: at(imp.at) } });
+      const { id: importId } = await prisma.importBatch.create({ data: { engagementId: e.id, tool: imp.tool, fileName: imp.fileName, stats: imp.stats, createdById: people[imp.by]!, createdAt: at(imp.at) } });
+      const body = `Imported ${imp.fileName} from ${IMPORT_TOOL_META[imp.tool as ImportTool].label}: ${imp.stats.created} new in triage, ${imp.stats.updated} updated, ${imp.stats.unchanged} already known, ${imp.stats.skipped} skipped.`;
+      await prisma.engagementNote.create({ data: { engagementId: e.id, authorId: people[imp.by]!, kind: "import", importId, body, createdAt: at(imp.at) } });
       log({ action: "imported_scan", actorId: people[imp.by]!, ...ectx, metadata: { tool: imp.tool, fileName: imp.fileName, ...imp.stats }, createdAt: at(imp.at) });
     }
 

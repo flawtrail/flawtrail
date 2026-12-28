@@ -4,6 +4,7 @@ import {
   activityAsked,
   bySeverity,
   defaultMeta,
+  fileSize,
   findingRef,
   isSeverity,
   reportFields,
@@ -119,7 +120,7 @@ export async function loadReportSource(prisma: PrismaClient | Prisma.Transaction
           where: opts.includeUnapproved ? { state: { in: ["draft", "in_review", "changes_requested", "ready"] }, number: { not: null } } : { state: "ready", number: { not: null } },
           include: {
             system: true,
-            evidence: { where: { internal: false, retestId: null }, orderBy: [{ order: "asc" }, { createdAt: "asc" }] },
+            evidence: { where: { internal: false, retestId: null }, orderBy: [{ order: "asc" }, { createdAt: "asc" }], include: { asset: { select: { originalName: true, size: true } } } },
             retests: { where: { result: { in: ["passed", "failed"] } }, orderBy: { performedAt: "desc" }, take: 1, include: { tester: true } },
           },
         },
@@ -163,7 +164,8 @@ export async function loadReportSource(prisma: PrismaClient | Prisma.Transaction
           assetId: x.assetId,
           request: x.request,
           response: x.response,
-          body: x.body,
+          // A file is named, for whoever has the finding in front of them. What is in it isn't printed.
+          body: x.kind === "file" && x.asset ? [`${x.asset.originalName} (${fileSize(x.asset.size)})`, x.body].filter(Boolean).join("\n") : x.body,
         })),
         status: (f.releasedAt ? f.status : null) as RemediationStatus | null,
         retest: r ? { result: r.result as "passed" | "failed", date: isoDate(r.performedAt), note: r.resultNote ? { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: r.resultNote }] }] } : null, tester: r.tester?.name ?? "" } : null,

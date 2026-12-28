@@ -10,6 +10,6 @@ export default defineEventHandler(async (event) => {
   if (!t.finding.releasedAt) throw createError({ statusCode: 409, statusMessage: "You can share it when the finding is released to the system owner." });
   const thread = t.thread.visibility === "internal" ? await shareComment(c) : null;
   if (!thread) throw createError({ statusCode: 409, statusMessage: "It is shared already." });
-  await recordActivity(event, { actor: t.user, action: "commented", entityType: "finding", entityId: t.finding.id, engagementId: t.thread.engagementId, findingId: t.finding.id, systemId: t.finding.systemId, metadata: { number: t.finding.number, title: t.finding.title, visibility: "shared", thread, wasInternal: true } });
+  await recordActivity(event, { actor: t.user, action: "commented", entityType: "finding", entityId: t.finding.id, engagementId: t.thread.engagementId, findingId: t.finding.id, systemId: t.finding.systemId, metadata: { number: t.finding.number, title: t.finding.title, visibility: "shared", thread, comment: id, wasInternal: true } });
   return { thread };
 });

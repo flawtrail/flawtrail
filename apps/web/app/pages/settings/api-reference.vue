@@ -18,7 +18,7 @@ interface Schema {
 }
 interface Endpoint {
   id: string;
-  method: "get" | "post" | "patch";
+  method: "get" | "post" | "patch" | "delete";
   path: string;
   summary: string;
   description: string;
@@ -61,6 +61,9 @@ const SAMPLE: Record<string, unknown> = {
   "create-engagement": { title: "Customer portal, spring release", type: "web_app", startDate: "2027-02-01", endDate: "2027-02-12", scope: [{ kind: "url", value: "https://portal.example.com" }] },
   "submit-finding": { title: "SQL injection in order search", severity: "critical", affected: ["https://api.example.com/orders?q="], description: "The q parameter reaches the database unescaped.", fingerprint: "sqli:orders:q" },
   "add-evidence": { evidence: [{ kind: "http", caption: "The database error", request: "GET /orders?q=%27 HTTP/1.1", response: "HTTP/1.1 500 Internal Server Error" }] },
+  "update-evidence": { caption: "The database error, with the name of the table" },
+  "add-lead": { text: "The staging API answers OPTIONS on /internal/billing with 200. Look at what is behind it." },
+  "update-lead": { done: true, outcome: "Only a generic error page." },
   "log-note": { body: "Tested rate limiting on the login endpoint. No findings." },
   "import-scan": { fileName: "scan.jsonl", content: "…" },
 };

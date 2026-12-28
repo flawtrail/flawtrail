@@ -13,5 +13,14 @@
     "sections_one": "{{count}} tom del",
     "sections_other": "{{count}} tomme deler",
     "both": "{{todos}} igjen og {{empty}}"
+  },
+  "evidenceFile": {
+    "attached": "Vedlagt fil",
+    "show": "Vis",
+    "hide": "Skjul",
+    "open": "Åpne",
+    "download": "Last ned",
+    "text": "Teksten i filen",
+    "start": "Dette er starten av filen. Last den ned for å lese resten."
   }
 }

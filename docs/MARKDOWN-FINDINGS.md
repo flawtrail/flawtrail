@@ -107,14 +107,15 @@ stays in the description, with its heading.
   from the file, and otherwise by the name of the picture. Choose the whole
   folder or a ZIP: from a single `.md` file, the browser can't reach the
   pictures next to it.
-- **Under Evidence,** each block of code, picture and linked PDF becomes a
-  piece of evidence. The heading or the line above it is its caption. A
+- **Under Evidence,** each block of code, picture and linked file, such as
+  `[The page](evidence/csrf.html)`, becomes a piece of evidence. The heading or the line above it is its caption. A
   request and a response become one piece. Other text becomes evidence in plain
   text.
 - **Under Internal evidence,** the same, but only for the team. It isn't in
   the report.
 - PNG, JPEG, GIF, WebP and PDF files are kept, up to 25 MB each (15 MB for a
-  picture in the text). Pictures on other websites aren't fetched. They become
+  picture in the text), and [text files and network captures](AGENTS.md#files-as-evidence)
+  up to 10 MB. Pictures on other websites aren't fetched. They become
   links.
 
 Up to 200 findings can be imported at a time, from Markdown files of up to 5 MB

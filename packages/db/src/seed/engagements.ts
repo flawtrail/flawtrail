@@ -124,7 +124,8 @@ export interface EngagementSpec {
   /** How findings work together. A step's `finding` is its number. */
   paths?: { title: string; severity: string; outcome: string; by: Who; at: number; steps: { title?: string; text?: string; finding?: number }[] }[];
   checklists?: { template: string; results: [ref: string, status: string, note?: string, finding?: number][] }[];
-  notes?: [Who, "note" | "agent_log" | "import", string, number][];
+  /** `outcome`: of a lead that somebody is done with. */
+  notes?: [who: Who, kind: "note" | "agent_log" | "lead", body: string, day: number, outcome?: string][];
   /** The activity log: what was run against which target. */
   log?: LogSpec[];
   imports?: { tool: string; fileName: string; by: Who; at: number; stats: Record<string, number> }[];
@@ -679,9 +680,8 @@ const payments: EngagementSpec = {
       ],
     },
   ],
-  imports: [{ tool: "nuclei", fileName: "pay-api-nuclei.jsonl", by: "lars", at: -22, stats: { issues: 23, created: 3, duplicates: 0, skipped: 20 } }],
+  imports: [{ tool: "nuclei", fileName: "pay-api-nuclei.jsonl", by: "lars", at: -22, stats: { total: 23, created: 3, updated: 0, unchanged: 0, skipped: 20 } }],
   notes: [
-    ["lars", "import", "Imported 23 Nuclei results: 3 proposed for triage, 20 informational skipped.", -22],
     ["sofie", "note", "Webhook endpoint parses the body before looking at X-Signature, and never compares it. Confirmed in test with a zeroed signature.", -16],
     ["lars", "note", "Refund endpoint: merchant check missing. Captures and cancellations share the lookup, all three affected. Erik informed.", -19],
   ],
@@ -896,6 +896,9 @@ const meter: EngagementSpec = {
     ["recon", "agent_log", "Enumerated 41 hosts under meter-api.nordlys.example from certificate transparency and DNS. 3 respond on 443: api, staging, metrics (401). Swagger UI on staging is open; proposed a finding.", -8],
     ["aisha", "note", "Kick-off done. Test households A and B set up by Nina's team. Agents added to the engagement; recon runs nightly, the fuzzer runs on the readings and alerts endpoints only.", -10],
     ["fuzzer", "agent_log", "Fuzzed 37 operations from openapi-v2.json with households A and B (6 400 requests). 2 authorization differences, 1 server error. Proposed 2 findings for triage.", -3],
+    ["recon", "lead", "The staging API answers OPTIONS on /internal/billing with 200. Look at what is behind it, with the test account of household A.", -8],
+    ["fuzzer", "lead", "Meter ids are counted up. Check whether the reading history takes the id of somebody else's meter.", -3],
+    ["fuzzer", "lead", "A 500 from /v1/tariffs when the date is empty: does it say more than it should?", -4, "Only a generic error page. Nothing in it."],
     ["jonas", "note", "Android: refresh token in plain shared prefs, 180 days. iOS uses the Keychain. Written up as F-02.", -6],
     ["aisha", "note", "Readings endpoint: no ownership check on meterId. Confirmed manually; the fuzzer's array variant is the same bug.", -4],
   ],

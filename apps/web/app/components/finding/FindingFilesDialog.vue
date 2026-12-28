@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { EVIDENCE_META, FINDING_FILES_MAX, NARRATIVE_FIELDS, TEMPLATE_FILES_MAX, cweLabel, pictureFiles } from "@flawtrail/core";
+import { EVIDENCE_ACCEPT, EVIDENCE_META, FINDING_FILES_MAX, NARRATIVE_FIELDS, TEMPLATE_FILES_MAX, cweLabel, pictureFiles } from "@flawtrail/core";
 import { languageName } from "@flawtrail/i18n";
 import { Button, Checkbox, Dialog, Icon, Select, Spinner } from "@flawtrail/ui";
 import type { FoundFile } from "~/utils/archives";
@@ -261,8 +261,8 @@ async function send() {
       >
         <Icon name="file-up" :size="22" class="text-faint" />
         <span class="text-sm font-medium text-ink"><span class="pointer-coarse:hidden">Drop files, a folder or an export here</span><span class="hidden pointer-coarse:inline">Choose files or an export</span></span>
-        <span class="text-xs text-muted">Pictures that are with them come along.<span class="pointer-coarse:hidden"> Or click to choose files.</span></span>
-        <input type="file" class="sr-only" multiple accept=".md,.markdown,.mdown,.zip,.tar,.gz,.tgz,.json,.csv,.png,.jpg,.jpeg,.gif,.webp,.pdf,.txt,.log" @change="pick" />
+        <span class="text-xs text-muted">Pictures and other files they point at come along.<span class="pointer-coarse:hidden"> Or click to choose files.</span></span>
+        <input type="file" class="sr-only" multiple :accept="`.mdown,.zip,.tar,.gz,.tgz,${EVIDENCE_ACCEPT}`" @change="pick" />
       </label>
       <p v-if="error" class="text-sm text-danger [overflow-wrap:anywhere]" role="alert">{{ error }}</p>
       <div class="flex flex-wrap gap-2">
@@ -300,7 +300,7 @@ async function send() {
             <span class="font-medium text-ink">{{ missing.length === 1 ? "One file isn't" : `${missing.length} files aren't` }} in there:</span> {{ missing.slice(0, 6).join(", ") }}<template v-if="missing.length > 6"> and {{ missing.length - 6 }} more</template>. {{ found.hint }}
           </p>
           <Button size="xs" icon="image-plus" :loading="adding" :disabled="step === 'saving'" @click="missingInput?.click()">Add {{ missing.length === 1 ? "it" : "them" }}</Button>
-          <input ref="missingInput" type="file" class="hidden" multiple accept=".png,.jpg,.jpeg,.gif,.webp,.pdf,.txt,.log" aria-hidden="true" tabindex="-1" data-missing @change="addMissing" />
+          <input ref="missingInput" type="file" class="hidden" multiple :accept="EVIDENCE_ACCEPT" aria-hidden="true" tabindex="-1" data-missing @change="addMissing" />
         </div>
         <slot name="options" :disabled="step === 'saving'" :findings="listed" />
         <div class="min-w-0">

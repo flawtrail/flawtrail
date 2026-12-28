@@ -1,13 +1,13 @@
 <script setup lang="ts">
-import { EVIDENCE_META, PROOF_MAX } from "@flawtrail/core";
+import { EVIDENCE_ACCEPT, EVIDENCE_META, PROOF_MAX } from "@flawtrail/core";
 import { Button, Icon } from "@flawtrail/ui";
 
 // One box for proof: paste or drop requests, tool output, screenshots and
-// PDFs, or choose files. Nothing is uploaded until the form around it saves.
+// other files, or choose them. Nothing is uploaded until the form around it saves.
 // The form owns the items; it calls `flush` before it reads them, and passes
 // its own paste events on so a screenshot can be pasted anywhere in it.
 
-const props = withDefaults(defineProps<{ label: string; maxImages?: number; pdfNote?: string; disabled?: boolean }>(), { maxImages: PROOF_MAX, pdfNote: "", disabled: false });
+const props = withDefaults(defineProps<{ label: string; maxImages?: number; /** About a file the assistant can't read. */ unreadNote?: string; disabled?: boolean }>(), { maxImages: PROOF_MAX, unreadNote: "", disabled: false });
 const items = defineModel<ProofItem[]>({ required: true });
 const pasted = defineModel<string>("text", { default: "" });
 const emit = defineEmits<{ error: [message: string] }>();
@@ -107,7 +107,7 @@ function remove(p: ProofItem) {
           <Icon v-else :name="EVIDENCE_META[p.kind].icon" :size="15" class="shrink-0 text-muted" />
           <span class="min-w-0 flex-1">
             <span :class="['block truncate text-ink', p.kind === 'image' || p.kind === 'file' ? 'text-sm' : 'font-mono text-xs']">{{ proofLabel(p) }}</span>
-            <span v-if="p.kind === 'file' && pdfNote" class="block text-xs text-muted">{{ pdfNote }}</span>
+            <span v-if="p.kind === 'file' && !p.body && unreadNote" class="block text-xs text-muted">{{ unreadNote }}</span>
           </span>
           <Button v-if="canMarkUp(p.file)" size="xs" variant="ghost" icon="eye-off" :disabled="disabled" :aria-label="`Black out or mark up ${proofLabel(p)}`" @click="markUp(p)">Black out</Button>
           <Button size="xs" variant="ghost" square icon="x" :disabled="disabled" :aria-label="`Remove ${proofLabel(p)}`" @click="remove(p)" />
@@ -124,7 +124,7 @@ function remove(p: ProofItem) {
       />
       <div class="flex items-center px-2 pb-2">
         <Button size="xs" variant="ghost" icon="paperclip" :disabled="disabled" @click="picker?.click()">Choose files</Button>
-        <input ref="picker" type="file" multiple class="hidden" tabindex="-1" aria-hidden="true" @change="choose" />
+        <input ref="picker" type="file" multiple :accept="EVIDENCE_ACCEPT" class="hidden" tabindex="-1" aria-hidden="true" @change="choose" />
       </div>
     </div>
   </div>

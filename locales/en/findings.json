@@ -13,5 +13,14 @@
     "sections_one": "{{count}} empty section",
     "sections_other": "{{count}} empty sections",
     "both": "{{todos}} left and {{empty}}"
+  },
+  "evidenceFile": {
+    "attached": "Attached file",
+    "show": "Show",
+    "hide": "Hide",
+    "open": "Open",
+    "download": "Download",
+    "text": "Text of the file",
+    "start": "This is the start of the file. Download it to read the rest."
   }
 }

@@ -21,6 +21,7 @@ function phrase(a: ActivityItem): string {
     case "created_finding":
       return m.import ? "imported the finding from a file" : m.inbox ? "accepted it from the inbox" : "created the finding";
     case "edited_finding": {
+      if (Array.isArray(m.evidence)) return "changed evidence";
       const fields = Array.isArray(m.fields) ? (m.fields as string[]).map((k) => FIELD[k] ?? k.replace(/Id$/, "").toLowerCase()) : [];
       return fields.length ? `edited the ${fields.slice(0, 3).join(", ")}` : "edited the finding";
     }
@@ -43,7 +44,7 @@ function phrase(a: ActivityItem): string {
     case "added_evidence":
       return m.retest ? "added retest evidence" : "added evidence";
     case "removed_evidence":
-      return "removed evidence";
+      return m.what ? `removed the evidence “${m.what}”` : "removed evidence";
     case "marked_picture":
       return "marked up a picture";
     case "restored_finding_version":

@@ -41,11 +41,27 @@ describe("choosing files", () => {
     ]);
     expect(findings[0]!.warnings).toEqual([
       "Not found, so left out: a.png, same.png, gone.png.",
-      "Left out: b.svg, fake.png, report.docx. Flawtrail keeps PNG, JPEG, GIF, WebP and PDF files up to 25 MB, and pictures in the text up to 15 MB.",
+      "Left out: b.svg, fake.png, report.docx. Evidence can be pictures (PNG, JPEG, GIF, WebP) and PDFs up to 25 MB, and text files such as .txt, .html, .py and .har and network captures up to 10 MB. Pictures in the text can be 15 MB.",
       "A picture is on another site, so it became a link.",
     ]);
     expect(findings[0]!.evidence.map((e) => e.body)).toEqual(["kept"]);
     expect(findings[0]!.files.size).toBe(0);
+  });
+
+  it("takes other files as evidence when they are what their name says", async () => {
+    const { findings, notes } = await findFindings([
+      file("one.md", F("One", "![A](page.html)\n## Evidence\n[The page](poc/page.html)\n[The script](poc/run.py)\n[The session](session.har)\n[Not a page](fake.html)\n[Program](tool.exe)\n[Not here](gone.log)")),
+      file("poc/page.html", "<script>alert(1)</script>"),
+      file("poc/run.py", "print(1)"),
+      file("session.har", '{"log": {}}'),
+      file("fake.html", Buffer.from("MZ\0\0")),
+      file("tool.exe", "MZ"),
+    ]);
+    expect(findings[0]!.evidence.map((e) => [e.kind, e.caption, e.file])).toEqual([["file", "The page", "poc/page.html"], ["file", "The script", "poc/run.py"], ["file", "The session", "session.har"]]);
+    expect(findings[0]!.warnings).toEqual(["Not found, so left out: gone.log.", expect.stringMatching(/^Left out: page\.html, fake\.html, tool\.exe\. Evidence can be /)]);
+    // The HAR is JSON, but not an export that somebody meant to import.
+    expect(notes).toEqual([]);
+    expect((await findFindings([file("a.md", F("A")), file("other.json", '{"a": 1}')])).notes).toEqual(["other.json isn't from SysReptor or Ghostwriter, so it wasn't read."]);
   });
 
   it("takes pictures that are in the text itself, and files in UTF-16", async () => {
@@ -70,7 +86,7 @@ describe("choosing files", () => {
 
 describe("a ZIP", () => {
   it("is read with its pictures, also inside another ZIP", async () => {
-    const inner = pack({ "a.md": F("One", "![A](img/a.png)"), "img/a.png": PNG, "__MACOSX/._a.md": "junk", "tool.exe": "junk" });
+    const inner = pack({ "a.md": F("One", "![A](img/a.png)"), "img/a.png": PNG, "__MACOSX/._a.md": "junk", "tool.exe": "junk", "../../evil.html": "<b>" });
     const outer = pack({ "part 1.zip": Buffer.from(await inner.arrayBuffer()) });
     const { findings } = await findFindings([{ path: "export.zip", file: outer }]);
     expect(findings[0]).toMatchObject({ title: "One", from: "a.md", warnings: [] });

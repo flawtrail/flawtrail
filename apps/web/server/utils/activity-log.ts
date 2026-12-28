@@ -282,14 +282,14 @@ const agentItem = (r: LogItem, agent: SessionUser, own: boolean) => ({
   own: own && agentMay(agent, "log"),
 });
 
-/** Whether this agent wrote it, or a person through this same app or key. */
-const wrote = (agent: SessionUser, r: { authorId: string | null; tokenId: string | null }) => (r.authorId === agent.id && !isOwnKey(agent)) || (!!agent.actsFor?.direct && r.authorId === agent.actsFor.id && r.tokenId === agent.tokenId);
+/** Whether this agent wrote or added it, or a person through this same app or key. */
+export const isFrom = (agent: SessionUser, r: { authorId: string | null; tokenId: string | null }) => (r.authorId === agent.id && !isOwnKey(agent)) || (!!agent.actsFor?.direct && r.authorId === agent.actsFor.id && r.tokenId === agent.tokenId);
 
 export async function agentReadLog(agent: SessionUser, engagementId: string, q: z.infer<typeof agentLogQuery>) {
   await agentEngagement(agent, engagementId);
   const { rows, next } = await logPage(engagementId, q);
   const shown = await items(rows, null);
-  return { entries: shown.map((e, i) => agentItem(e, agent, wrote(agent, rows[i]!))), next };
+  return { entries: shown.map((e, i) => agentItem(e, agent, isFrom(agent, rows[i]!))), next };
 }
 
 const READABLE = "The whole team can read it. Leave that out next time, and ask a person on the team to take it out in the journal.";
@@ -317,7 +317,7 @@ export async function agentFinishEntry(agent: SessionUser, engagementId: string,
   await agentEngagement(agent, engagementId, "log");
   const entry = await prisma.logEntry.findFirst({ where: { id: entryId, engagementId } });
   if (!entry) return notFound("That entry");
-  if (!wrote(agent, entry)) deny("You can only finish your own entries.");
+  if (!isFrom(agent, entry)) deny("You can only finish your own entries.");
   const why = whyNotThen(entry.startedAt, body.endedAt === undefined ? entry.endedAt : body.endedAt ? new Date(body.endedAt) : null);
   if (why) throw createError({ statusCode: 400, statusMessage: `endedAt: ${why}` });
   await checkFindings(engagementId, [body.findingId]);

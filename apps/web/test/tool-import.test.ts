@@ -255,6 +255,6 @@ describe("files that aren't what they seem", () => {
   it("uses a PDF as evidence, not as a picture in the text", async () => {
     const files = { ...projectFiles(), "5e1f2c84-7d0b-4a53-9a57-1f1d7c0f2b11-images/proof.png": PDF };
     const r = await findFindings([file("a.tar", tar(files))]);
-    expect(r.findings[0]!.warnings).toEqual(["Left out: proof.png. Flawtrail keeps PNG, JPEG, GIF, WebP and PDF files up to 25 MB, and pictures in the text up to 15 MB."]);
+    expect(r.findings[0]!.warnings).toEqual(["Left out: proof.png. Evidence can be pictures (PNG, JPEG, GIF, WebP) and PDFs up to 25 MB, and text files such as .txt, .html, .py and .har and network captures up to 10 MB. Pictures in the text can be 15 MB."]);
   });
 });

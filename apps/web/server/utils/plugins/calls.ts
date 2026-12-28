@@ -1,7 +1,7 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import type { H3Event } from "h3";
-import { AWAY_KEPT_DAYS, AWAY_KIND_KEYS, AWAY_MAX, AWAY_NAME_MAX, ENGAGEMENT_TYPES, NARRATIVE_KEYS, awayProblem, docToMarkdown, findingRef, isAway, isPlannerRole, isSeverity, isTesterRole, joinAway, languageSchema, markdownToDoc, type DocNode, type Severity, type TokenRight } from "@flawtrail/core";
+import { AWAY_KEPT_DAYS, AWAY_KIND_KEYS, AWAY_MAX, AWAY_NAME_MAX, ENGAGEMENT_TYPES, NARRATIVE_KEYS, awayProblem, docToMarkdown, findingRef, isAway, isPlannerRole, isSeverity, isTesterRole, joinAway, languageSchema, markdownToDoc, storedEnding, type DocNode, type Severity, type TokenRight } from "@flawtrail/core";
 import { ImportError, issueFingerprint, issuesToImport } from "@flawtrail/core/imports";
 import { SOURCE, text as textIn } from "@flawtrail/i18n";
 import { OutboundError, queuePluginSchedules, requestOutbound, type Engagement, type Finding, type Prisma } from "@flawtrail/db";
@@ -456,7 +456,7 @@ const CALLS: Record<PluginMethod, { input: z.ZodType; work: (s: CallScope, args:
 
   "evidence.list": call(z.tuple([id]), async (s, [findingId]): Promise<EvidenceItem[]> => {
     const { full } = await findingOf(s, findingId);
-    const rows = await prisma.evidence.findMany({ where: { findingId, ...(!full && { internal: false }) }, orderBy: [{ order: "asc" }, { createdAt: "asc" }], include: { asset: { select: { mime: true } } } });
+    const rows = await prisma.evidence.findMany({ where: { findingId, ...(!full && { internal: false }) }, orderBy: [{ order: "asc" }, { createdAt: "asc" }], include: { asset: { select: { mime: true, originalName: true } } } });
     return rows.map((e, i) => ({
       id: e.id,
       kind: e.kind as EvidenceItem["kind"],
@@ -464,7 +464,7 @@ const CALLS: Record<PluginMethod, { input: z.ZodType; work: (s: CallScope, args:
       request: e.request,
       response: e.response,
       text: e.body,
-      fileName: e.asset ? `evidence-${i + 1}${EVIDENCE_ENDINGS[e.asset.mime] ?? ""}` : null,
+      fileName: e.asset ? `evidence-${i + 1}.${storedEnding(e.asset.mime, e.asset.originalName)}` : null,
       internal: e.internal,
       createdAt: e.createdAt.toISOString(),
     }));
@@ -500,9 +500,9 @@ const CALLS: Record<PluginMethod, { input: z.ZodType; work: (s: CallScope, args:
       if (visibility === "shared") throw new Refusal("forbidden", "An agent can't write to the owners. Only the team sees what it leaves.");
     } else if (access && !access.canComment) throw new Refusal("forbidden", "You can't comment on this finding.");
     if (visibility === "shared" && !f.releasedAt) throw new Refusal("conflict", "Shared comments open when the finding is released.");
-    const { thread, added } = await saveComment(s, f, body, { ...o, visibility });
+    const { thread, comment, added } = await saveComment(s, f, body, { ...o, visibility });
     // What is brought along from a while ago isn't news.
-    if (added && !(o?.at && Date.parse(o.at) < Date.now() - 86_400_000)) await record(s, { action: "commented", entityType: "finding", entityId: findingId, engagementId: f.engagementId, findingId, systemId: f.systemId, metadata: { number: f.number, title: f.title, visibility, thread } });
+    if (added && !(o?.at && Date.parse(o.at) < Date.now() - 86_400_000)) await record(s, { action: "commented", entityType: "finding", entityId: findingId, engagementId: f.engagementId, findingId, systemId: f.systemId, metadata: { number: f.number, title: f.title, visibility, thread, comment } });
     return { added };
   }),
   "requests.list": call(z.tuple([options({ finding: id.optional(), state: z.array(z.enum(REQUEST_STATES)).max(REQUEST_STATES.length).optional() })]), async (s, [o]): Promise<ToolRequest[]> => {
@@ -531,7 +531,7 @@ const CALLS: Record<PluginMethod, { input: z.ZodType; work: (s: CallScope, args:
     const input = triageInput.parse({ engagementId, issues, source: o?.source });
     const { manifest } = s.plugin.package;
     const r = await saveImport({ ...issuesToImport(s.plugin.id, input.issues), engagementId, userId: s.person?.id ?? s.plugin.accountId, toolLabel: input.source || manifest.name, fileName: "" });
-    if (r.batchId) await record(s, r.audit);
+    if (r.audit) await record(s, r.audit);
     const marks = input.issues.map((i) => issueFingerprint(s.plugin.id, i.rule, i.group));
     const rows = await prisma.finding.findMany({ where: { AND: [{ engagementId, fingerprint: { in: marks } }, await readable(s)] }, orderBy: { createdAt: "asc" }, select: { id: true, fingerprint: true } });
     // The newest, when an earlier one was dismissed or released.
@@ -677,11 +677,14 @@ const CALLS: Record<PluginMethod, { input: z.ZodType; work: (s: CallScope, args:
 };
 
 /** A comment always stands under the plugin's name, also when somebody else wrote it elsewhere. One with a key comes in once. */
-async function saveComment(s: CallScope, f: Finding, body: string, o: { visibility: string; thread?: string; key?: string; from?: string; at?: string }): Promise<{ thread: string; added: boolean }> {
+async function saveComment(s: CallScope, f: Finding, body: string, o: { visibility: string; thread?: string; key?: string; from?: string; at?: string }): Promise<{ thread: string; comment: string; added: boolean }> {
   const by = s.plugin.accountId;
   const outsideKey = o.thread ?? o.key ?? null;
   const row = { authorId: by, body, from: o.from ?? "", outsideKey: o.key ?? null, ...(o.at && { createdAt: new Date(Math.min(Date.parse(o.at), Date.now())) }) };
-  if (!outsideKey) return { thread: (await prisma.commentThread.create({ data: { engagementId: f.engagementId, findingId: f.id, visibility: o.visibility, createdById: by, comments: { create: row } } })).id, added: true };
+  if (!outsideKey) {
+    const t = await prisma.commentThread.create({ data: { engagementId: f.engagementId, findingId: f.id, visibility: o.visibility, createdById: by, comments: { create: row } }, select: { id: true, comments: { select: { id: true } } } });
+    return { thread: t.id, comment: t.comments[0]!.id, added: true };
+  }
   return prisma.$transaction(async (tx) => {
     const where = { findingId_createdById_outsideKey: { findingId: f.id, createdById: by, outsideKey } };
     // Two runs can bring the same one at the same time: the second waits here.
@@ -689,16 +692,14 @@ async function saveComment(s: CallScope, f: Finding, body: string, o: { visibili
     const known = o.key ? await tx.comment.findUnique({ where: { threadId_outsideKey: { threadId: t.id, outsideKey: o.key } } }) : null;
     if (known) {
       if (known.body !== body) await tx.comment.update({ where: { id: known.id }, data: { body, editedAt: new Date() } });
-      return { thread: t.id, added: false };
+      return { thread: t.id, comment: known.id, added: false };
     }
-    await tx.comment.create({ data: { ...row, threadId: t.id } });
+    const { id: comment } = await tx.comment.create({ data: { ...row, threadId: t.id }, select: { id: true } });
     // Something new in a discussion that was finished.
     if (t.resolved) await tx.commentThread.update({ where: { id: t.id }, data: { resolved: false, resolvedAt: null, resolvedById: null } });
-    return { thread: t.id, added: true };
+    return { thread: t.id, comment, added: true };
   });
 }
-
-const EVIDENCE_ENDINGS: Record<string, string> = { "image/png": ".png", "image/jpeg": ".jpg", "image/gif": ".gif", "image/webp": ".webp" };
 
 /** Its own runs have no access that says so: nothing changes in one that is on its way out, or open for reading. */
 async function stillOpen(engagementId: string) {

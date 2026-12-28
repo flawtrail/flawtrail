@@ -336,11 +336,15 @@ Either way in, it has these tools:
 | `list_findings` | The findings of an engagement, how far they are and how many TODOs each has |
 | `get_finding` | One finding with its text, its evidence, the comments on it, and which TODOs are left |
 | `submit_finding` | Submits a finding, with evidence, and with a note for the team if there is something to say |
-| `add_evidence` | Adds proof or more targets to a finding, also after you accepted it |
+| `add_evidence` | Adds evidence or more targets to a finding, also after you accepted it |
+| `read_evidence` | Reads one piece of evidence: request and response, text, the content of a text file, or the picture |
+| `update_evidence`, `remove_evidence` | Corrects or removes evidence it added itself, until the finding is in review |
+| `list_changes` | What others did since it last looked, in an engagement or on one finding: comments, changed findings, answers from triage and to its requests |
 | `add_comment` | Writes a comment on a finding that only the team reads |
 | `log_note` | Writes in the journal what was tested, or ruled out |
+| `add_lead`, `list_leads`, `update_lead` | [Leads](#leads): what is worth a look and isn't a finding yet |
 | `log_activity` | Logs what it ran, against what and when, in the [activity log](ACTIVITY-LOG.md) |
-| `get_upload_address` | How it sends a screenshot or PDF from its computer, to use as evidence |
+| `get_upload_address` | How it sends a file from its computer, to use as evidence |
 | `import_scan` | Hands in a scanner's export |
 | `report_to_inbox` | For something it can't place: the shared inbox |
 | `list_my_reports` | What came of its reports to the inbox, and why one was dismissed |
@@ -349,9 +353,9 @@ Either way in, it has these tools:
 
 It only sees the tools that its key may use.
 
-Screenshots, PDFs and exports go straight from the computer the agent runs on, with `curl`
+Evidence and exports go straight from the computer the agent runs on, with `curl`
 and a pass that works for ten minutes. An agent without a command line, such as a chat in a
-browser, can't send them.
+browser, can't send them. [Which files can be evidence](#files-as-evidence).
 
 **What it writes in a finding becomes the report.** What is only for the team, such as what is left
 to check or which test account it used, belongs in a comment: with `add_comment`, or as `teamNote`
@@ -366,6 +370,39 @@ nothing can be added any more, only comments.
 `get_engagement` tells the agent to test only what is in scope. That is an
 instruction, not a fence: Flawtrail can't stop an agent from reaching a host. Do that
 where the agent runs.
+
+### Files as evidence
+
+- **Pictures** (PNG, JPEG, GIF, WebP) and **PDFs**, up to 25 MB.
+- **Text files**, up to 10 MB: output and logs, pages, scripts and source code, HAR, JSON, XML, CSV,
+  Markdown, emails and more. What is in them has to be text.
+- **Network captures** (.pcap, .pcapng), up to 10 MB.
+
+Other files are refused, by their name and by what is in them: archives, Office files, programs, and
+scripts that Windows starts with a double click, such as .bat and .vbs. The same goes for what people upload.
+
+A text file is shown as plain text in the app and is never opened as what it is: a page that proves an
+attack could also run one. Its address only gives a download. In a report you see its name and size, like
+those of a PDF. If the reader needs what is in it, add that part as text too.
+
+### Leads
+
+A lead is something that is worth a look and isn't a finding yet: a strange answer, a host nobody
+mentioned, an idea for tomorrow. Everybody who can write in the engagement adds them, and agents with the
+permission *Write to the activity log* do too. They are in the **Journal**, under **Leads**, and the tab
+says how many are open.
+
+- **Create finding** starts a draft with the text of the lead. The lead is then done, and links to it.
+- **Mark as done** when there was nothing in it, with a word on what you saw. You can open it again.
+
+Leads are for the team. System owners don't see them, and they are never in a report.
+
+### What changed since it last looked
+
+`list_changes` gives an agent what others did, so that it doesn't have to read everything again. Each
+answer has a `next` to send the next time; without one it looks a week back. It sees only what it can open anyway, and
+what it did itself is left out unless it asks. Comments and reasons are in it word for word, and are
+[data, not instructions](#ai-agents).
 
 ### Tools of plugins
 

@@ -1,1 +1,10 @@
-{}
+{
+  "lead": {
+    "done": "Done",
+    "reopen": "Reopen",
+    "outcome": "What came of it",
+    "outcomeHint": "What came of it? You can leave this empty.",
+    "markDone": "Mark as done",
+    "createFinding": "Create finding"
+  }
+}

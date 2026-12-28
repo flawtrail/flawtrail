@@ -42,7 +42,7 @@ const tabs = computed(() => {
     t.push({ to: `${base.value}/paths`, label: "Attack paths", icon: "route", count: e.value.counts.attackPaths });
     t.push({ to: `${base.value}/scope`, label: "Scope", icon: "crosshair", count: e.value.scope.length });
     t.push({ to: `${base.value}/checklists`, label: "Checklists", icon: "list-checks" });
-    t.push({ to: `${base.value}/journal`, label: "Journal", icon: "notebook-pen" });
+    t.push({ to: `${base.value}/journal`, label: "Journal", icon: "notebook-pen", count: e.value.counts.openLeads });
   } else {
     t.push({ to: `${base.value}/report`, label: "Report", icon: "file-text" });
   }

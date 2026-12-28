@@ -1,4 +1,4 @@
-import { NARRATIVE_FIELDS, findingRef, walk, writeFinding, type DocNode, type EvidenceKind } from "@flawtrail/core";
+import { NARRATIVE_FIELDS, findingRef, storedEnding, walk, writeFinding, type DocNode, type EvidenceKind } from "@flawtrail/core";
 
 const MAX_BYTES = 500 * 1024 * 1024;
 
@@ -29,8 +29,8 @@ export default defineEventHandler(async (event) => {
     files.push({ path, data });
   };
   /** The path of an upload in the ZIP, seen from a finding, or null when its file is gone. */
-  const addUpload = async (asset: { id: string; path: string; mime: string }, name: string) => {
-    const path = `evidence/${name}.${asset.mime.split("/")[1]!.replace("svg+xml", "svg").replace("jpeg", "jpg")}`;
+  const addUpload = async (asset: { id: string; path: string; mime: string; originalName: string }, name: string) => {
+    const path = `evidence/${name}.${storedEnding(asset.mime, asset.originalName)}`;
     const data = await readAsset(asset.path).catch((e) => {
       // A storage that doesn't answer is no reason to leave evidence out without a word.
       if (e.statusCode === 404) return null;

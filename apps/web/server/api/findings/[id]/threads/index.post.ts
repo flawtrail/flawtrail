@@ -18,7 +18,8 @@ export default defineEventHandler(async (event) => {
   if (visibility === "shared" && !a.finding.releasedAt) throw createError({ statusCode: 409, statusMessage: "Shared threads open when the finding is released to the system owner." });
   const t = await prisma.commentThread.create({
     data: { engagementId: a.finding.engagementId, findingId: id, field: b.field, quote: b.quote, visibility, createdById: a.user.id, comments: { create: { authorId: a.user.id, body: b.body } } },
+    select: { id: true, comments: { select: { id: true } } },
   });
-  await recordActivity(event, { actor: a.user, action: "commented", entityType: "finding", entityId: id, engagementId: a.finding.engagementId, findingId: id, systemId: a.finding.systemId, metadata: { number: a.finding.number, title: a.finding.title, visibility, thread: t.id } });
+  await recordActivity(event, { actor: a.user, action: "commented", entityType: "finding", entityId: id, engagementId: a.finding.engagementId, findingId: id, systemId: a.finding.systemId, metadata: { number: a.finding.number, title: a.finding.title, visibility, thread: t.id, comment: t.comments[0]!.id } });
   return { id: t.id };
 });

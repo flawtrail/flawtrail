@@ -56,6 +56,7 @@ export const DEMO_CAN = [
   "log/[id].delete",
   "log/[id].patch",
   "notes/[id].delete",
+  "notes/[id].patch",
   "plugins/[id]/run.post",
   "requests/[id]/approve.post",
   "requests/[id]/refuse.post",

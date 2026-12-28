@@ -19,6 +19,6 @@ export default defineEventHandler(async (event) => {
   if (e.retestId ? !a.canRetest : !a.canEdit) deny("Only the engagement's testers can change evidence.");
   const b = await readValid(event, body);
   await prisma.evidence.update({ where: { id }, data: b });
-  await recordActivity(event, { actor: a.user, action: "edited_finding", entityType: "finding", entityId: e.findingId, engagementId: a.finding.engagementId, findingId: e.findingId, metadata: { number: a.finding.number, title: a.finding.title, evidence: Object.keys(b) } });
+  await recordActivity(event, { actor: a.user, ...evidenceChanged(a.finding, Object.keys(b)) });
   return { ok: true };
 });

@@ -3,6 +3,7 @@
 // what its own list says or beyond these limits, and its names are only ever
 // compared, never used as a place to write to.
 
+import { endingOf, isOtherFile } from "@flawtrail/core";
 import { JUNK, cleanPath, isZip, openZip } from "@flawtrail/core/unzip";
 
 export interface FoundFile {
@@ -25,14 +26,13 @@ export interface Budget {
 }
 export const newBudget = (): Budget => ({ bytes: TOTAL_MAX, files: FILES_MAX, tooLarge: [] });
 
-/** What Flawtrail keeps, by ending. */
+/** Pictures and PDFs, by ending. */
 export const TYPES: Record<string, string> = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", pdf: "application/pdf" };
 export const MARKDOWN = /\.(?:md|markdown|mdown)$/i;
 
-export const ending = (path: string) => /\.([a-z0-9]{1,10})$/i.exec(path)?.[1]?.toLowerCase() ?? "";
 /** The rest isn't unpacked. Pictures in a SysReptor export can have any name. */
-const wanted = (path: string) => MARKDOWN.test(path) || /\.(?:zip|tar|gz|tgz|json|csv|txt|log)$/i.test(path) || ending(path) in TYPES || /-(?:images|assets)\/[^/]+$/.test(path);
-const toFile = (bytes: BlobPart, path: string) => new File([bytes], path.split("/").pop()!, { type: TYPES[ending(path)] ?? "" });
+const wanted = (path: string) => MARKDOWN.test(path) || /\.(?:zip|tar|gz|tgz)$/i.test(path) || isOtherFile(path) || endingOf(path) in TYPES || /-(?:images|assets)\/[^/]+$/.test(path);
+const toFile = (bytes: BlobPart, path: string) => new File([bytes], path.split("/").pop()!, { type: TYPES[endingOf(path)] ?? "" });
 
 const damaged = (name: string) => new Error(`${name} is damaged or cut off. Export or download it again.`);
 const spend = (budget: Budget, bytes: number, name: string) => {

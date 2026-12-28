@@ -353,7 +353,7 @@ database, and `server/utils/connections.ts` what is stored. The page is
   the first thing it does there. Nothing has to be cleaned up when they leave. Their account, their right to connect apps and
   the agent are looked up at every request too. Such an agent can't get `sk_` keys,
   which wouldn't have that limit.
-- **Files** come to `PUT /api/uploads` with a pass from `get_upload_address` or `import_scan`:
+- **Files** come to `PUT /api/uploads/<name>` with a pass from `get_upload_address` or `import_scan`:
   signed, for ten minutes, good for nothing else. It names the token or connection that asked,
   which is looked up again when the file comes. A file is the agent's own until it is on a finding.
 - **It makes engagements**, over MCP and REST, only when it was let in to everything, may

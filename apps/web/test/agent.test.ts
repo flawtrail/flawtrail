@@ -44,7 +44,7 @@ describe("MCP dispatch", () => {
 
   it("lists every tool with an object input schema", async () => {
     const r = (await handleMcpPayload(call("tools/list"), ctx())) as { result: { tools: typeof MCP_TOOLS } };
-    expect(r.result.tools.map((t) => t.name).sort()).toEqual(["add_comment", "add_evidence", "cancel_request", "create_engagement", "get_engagement", "get_finding", "get_upload_address", "import_scan", "list_engagements", "list_findings", "list_my_reports", "list_my_requests", "log_activity", "log_note", "report_to_inbox", "submit_finding"]);
+    expect(r.result.tools.map((t) => t.name).sort()).toEqual(["add_comment", "add_evidence", "add_lead", "cancel_request", "create_engagement", "get_engagement", "get_finding", "get_upload_address", "import_scan", "list_changes", "list_engagements", "list_findings", "list_leads", "list_my_reports", "list_my_requests", "log_activity", "log_note", "read_evidence", "remove_evidence", "report_to_inbox", "submit_finding", "update_evidence", "update_lead"]);
     for (const t of r.result.tools) {
       expect(t.inputSchema.type).toBe("object");
       expect(t.description.length).toBeGreaterThan(40);
@@ -62,11 +62,11 @@ describe("MCP dispatch", () => {
 
   it("knows what a token needs for each tool", () => {
     const needing = (need: string | null) => MCP_TOOLS.map((t) => t.name).filter((name) => toolNeeds(name) === need).sort();
-    expect(needing("findings")).toEqual(["add_comment", "add_evidence", "cancel_request", "get_upload_address", "report_to_inbox", "submit_finding"]);
-    expect(needing("log")).toEqual(["log_activity", "log_note"]);
+    expect(needing("findings")).toEqual(["add_comment", "add_evidence", "cancel_request", "get_upload_address", "remove_evidence", "report_to_inbox", "submit_finding", "update_evidence"]);
+    expect(needing("log")).toEqual(["add_lead", "log_activity", "log_note", "update_lead"]);
     expect(needing("imports")).toEqual(["import_scan"]);
     expect(needing("engagements")).toEqual(["create_engagement"]);
-    expect(needing(null)).toEqual(["get_engagement", "get_finding", "list_engagements", "list_findings", "list_my_reports", "list_my_requests"]);
+    expect(needing(null)).toEqual(["get_engagement", "get_finding", "list_changes", "list_engagements", "list_findings", "list_leads", "list_my_reports", "list_my_requests", "read_evidence"]);
   });
 
   it("passes tool calls through with their arguments", async () => {

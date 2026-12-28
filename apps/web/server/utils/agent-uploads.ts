@@ -8,7 +8,8 @@ import type { SessionUser } from "./auth";
 
 // Files from agents. A model would have to write out a picture or a scanner's
 // export letter by letter, so it gets a pass instead, and the computer it runs
-// on sends the file: curl --upload-file shot.png. A pass is signed, works for ten
+// on sends the file: curl --upload-file shot.png. The address ends with a slash, so
+// curl puts the name of the file after it. A pass is signed, works for ten
 // minutes and only here, and says which token or connection asked for it. That
 // is looked up again when the file comes, so a pass ends with it.
 
@@ -17,7 +18,7 @@ const PREFIX = "agent-upload:";
 
 const passSchema = z.object({
   tokenId: z.string(),
-  /** An export that is imported when it comes. Otherwise a picture or PDF, kept until the agent attaches it. */
+  /** An export that is imported when it comes. Otherwise a file, kept as evidence until the agent attaches it. */
   scan: agentImportSchema.omit({ content: true }).extend({ engagementId: z.string() }).optional(),
 });
 type Pass = z.infer<typeof passSchema>;
@@ -25,7 +26,7 @@ type Pass = z.infer<typeof passSchema>;
 /** How this agent sends a file. */
 export function uploadPass(agent: SessionUser, scan?: Pass["scan"]) {
   const pass = signToken(PREFIX + JSON.stringify({ tokenId: agent.tokenId!, scan } satisfies Pass), MINUTES * 60_000);
-  const address = `${requireOrigin()}/api/uploads`;
+  const address = `${requireOrigin()}/api/uploads/`;
   return { address, method: "PUT", header: `Authorization: Bearer ${pass}`, command: `curl --upload-file "<file>" -H "Authorization: Bearer ${pass}" ${address}`, worksForMinutes: MINUTES };
 }
 
@@ -37,8 +38,8 @@ async function readPass(event: H3Event): Promise<{ agent: SessionUser; scan: Pas
   return { agent, scan: pass.scan };
 }
 
-/** Takes the file an agent has a pass for: imports it, or keeps it as evidence. */
-export async function receiveUpload(event: H3Event) {
+/** Takes the file an agent has a pass for: imports it, or keeps it as evidence. `name`: from the end of the address. */
+export async function receiveUpload(event: H3Event, name = "") {
   const { agent, scan } = await readPass(event);
   assertAgentMay(agent, scan ? "imports" : "findings");
   await throttle(event, `upload:${agent.id}`, { limit: 100, windowMs: MINUTES * 60_000, lockMs: 60_000 });
@@ -51,7 +52,11 @@ export async function receiveUpload(event: H3Event) {
     const { engagementId, ...about } = scan;
     return { agent, ...(await importForAgent(event, agent, engagementId, { ...about, content: file.toString("utf8") })) };
   }
-  const asset = await storeAsset(file, { kind: "evidence", userId: agent.id });
+  const originalName = name.replace(/^.*[\\/]/, "").replace(/\p{Cc}/gu, "").slice(-200);
+  const asset = await storeAsset(file, { kind: "evidence", originalName, userId: agent.id }).catch((e) => {
+    if (!name && e.statusCode === 415) throw createError({ statusCode: 415, statusMessage: `That isn't a picture or a PDF, so its name has to come along. Send it to ${requireOrigin()}/api/uploads/ followed by the name, such as poc.html.` });
+    throw e;
+  });
   const kind = asset.mime.startsWith("image/") ? "image" : "file";
   return {
     agent,
@@ -59,7 +64,7 @@ export async function receiveUpload(event: H3Event) {
     kind,
     width: asset.width,
     height: asset.height,
-    message: `Nobody sees it yet. Put it in the evidence of submit_finding, add_evidence or report_to_inbox: {"kind": "${kind}", "fileId": "${asset.id}", "fileName": "…", "caption": "…"}.`,
+    message: `Nobody sees it yet. Put it in the evidence of submit_finding, add_evidence or report_to_inbox: {"kind": "${kind}", "fileId": "${asset.id}", ${asset.originalName ? "" : '"fileName": "…", '}"caption": "…"}.`,
     audit: { action: "uploaded_asset", entityType: "asset", entityId: asset.id, metadata: { kind: "evidence", size: asset.size } } satisfies AgentAudit,
   };
 }

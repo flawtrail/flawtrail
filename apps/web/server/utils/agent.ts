@@ -137,7 +137,8 @@ export async function engagementBrief(agent: SessionUser, id: string) {
       members: { include: { user: { select: { name: true, kind: true } } } },
     },
   });
-  const [templates, findings, more] = await Promise.all([
+  const [leads, templates, findings, more] = await Promise.all([
+    openLeads(id),
     prisma.findingTemplate.findMany({ where: { archived: false }, orderBy: [{ category: "asc" }, { title: "asc" }], select: { id: true, title: true, category: true, severity: true, cwe: true } }),
     prisma.finding.findMany({
       where: { engagementId: id, state: { not: "dismissed" } },
@@ -164,6 +165,7 @@ export async function engagementBrief(agent: SessionUser, id: string) {
     systems: e.systems.map((s) => s.system),
     team: e.members.map((m) => ({ name: m.user.name, role: m.role, kind: m.user.kind })),
     templates,
+    openLeads: leads,
     findingFields: more.fields.map((f) => ({ key: f.key, label: f.label, type: f.type, ...(f.type === "select" && { options: f.options }), required: f.required, help: f.help })),
     findings: findings.map((f) => ({
       id: f.id,
@@ -197,7 +199,7 @@ export async function agentReadFinding(agent: SessionUser, id: string) {
     include: {
       system: { select: { key: true, name: true } },
       createdBy: { select: { name: true, kind: true } },
-      evidence: { orderBy: [{ order: "asc" }, { createdAt: "asc" }], select: { id: true, kind: true, caption: true, internal: true, createdAt: true, asset: { select: { originalName: true } } } },
+      evidence: { orderBy: [{ order: "asc" }, { createdAt: "asc" }], select: { id: true, kind: true, caption: true, internal: true, createdAt: true, createdById: true, tokenId: true, asset: { select: { originalName: true, size: true } } } },
       threads: { select: { visibility: true, resolved: true, quote: true, comments: { select: { id: true, body: true, from: true, createdAt: true, author: { select: { name: true, kind: true } } } } } },
     },
   });
@@ -225,7 +227,7 @@ export async function agentReadFinding(agent: SessionUser, id: string) {
     ...(Object.fromEntries(NARRATIVE_KEYS.map((k) => [k, docToMarkdown(f[k] as DocNode | null)])) as Record<NarrativeField, string>),
     /** What is still to be written in it. */
     todos: findingTodos(f, words).map(({ section, text }) => ({ section, text })),
-    evidence: f.evidence.map((e) => ({ id: e.id, kind: e.kind, caption: e.caption, fileName: e.asset?.originalName ?? null, internal: e.internal, createdAt: e.createdAt.toISOString() })),
+    evidence: f.evidence.map((e) => ({ id: e.id, kind: e.kind, caption: e.caption, fileName: e.asset?.originalName ?? null, fileSize: e.asset?.size ?? null, internal: e.internal, createdAt: e.createdAt.toISOString(), canUpdate: canCorrect(agent, f, e) })),
     /** The oldest first. `from`: who wrote it in another system, when a plugin brought it here. */
     comments: comments.map((c) => ({ id: c.id, visibility: c.thread.visibility, by: c.author, from: c.from || null, about: c.thread.quote || null, resolved: c.thread.resolved, text: c.body, createdAt: c.createdAt.toISOString() })),
     source: f.source,
@@ -284,7 +286,7 @@ async function evidenceRows(agent: SessionUser, list: AgentEvidenceInput[], star
     if ((ev.kind === "image" && ev.fileId) || ev.kind === "file") {
       if (!ev.fileId) agentError(400, `evidence.${k}.fileId: send the file first, get_upload_address says how.`);
       await assertEvidence(agent.id, [evidenceSchema.parse({ kind: ev.kind, assetId: ev.fileId })]);
-      if (ev.fileName) await prisma.asset.update({ where: { id: ev.fileId }, data: { originalName: ev.fileName } });
+      if (ev.fileName) await renameEvidence(ev.fileId, ev.fileName);
       rows.push({ ...base, kind: ev.kind, assetId: ev.fileId, body: ev.kind === "file" ? ev.body : "" });
     } else if (ev.kind === "image") {
       if (!ev.imageBase64) agentError(400, `evidence.${k}.fileId: send the picture first, get_upload_address says how.`);
@@ -303,7 +305,7 @@ async function evidenceRows(agent: SessionUser, list: AgentEvidenceInput[], star
   return rows;
 }
 
-const by = (author: SessionUser, rows: Prisma.InboxEvidenceCreateManyItemInput[]): Prisma.EvidenceCreateManyFindingInput[] => rows.map((r) => ({ ...r, createdById: author.id }));
+const by = (author: SessionUser, rows: Prisma.InboxEvidenceCreateManyItemInput[]): Prisma.EvidenceCreateManyFindingInput[] => rows.map((r) => ({ ...r, createdById: author.id, tokenId: author.tokenId }));
 
 /** What an agent wrote about a finding, as the columns of one. A template fills in what it left out. */
 function agentWriteUp(body: Omit<AgentFindingInput, "templateId" | "fields" | "teamNote">, template: FindingTemplate | null = null) {
@@ -433,7 +435,7 @@ export async function submitFinding(agent: SessionUser, engagementId: string, bo
         sourceDetail: agent.actsFor!.app,
         fingerprint: body.fingerprint,
         templateId: template?.id ?? null,
-        evidence,
+        evidence: by(person, evidence),
       }),
     );
     await note(made.id);
@@ -581,23 +583,20 @@ export async function addComment(agent: SessionUser, findingId: string, body: z.
       engagementId: f.engagementId,
       findingId: f.id,
       systemId: f.systemId,
-      metadata: { number: f.number, title: f.title, visibility: "internal", thread },
+      metadata: { number: f.number, title: f.title, visibility: "internal", thread, comment: comments[0]!.id },
     } satisfies AgentAudit,
   };
 }
 
 export async function logNote(agent: SessionUser, engagementId: string, body: z.infer<typeof agentNoteSchema>) {
   await agentEngagement(agent, engagementId, "log");
-  if (body.findingId) {
-    const f = await prisma.finding.findFirst({ where: { id: body.findingId, engagementId }, select: { id: true } });
-    if (!f) agentError(400, "findingId: no such finding in this engagement.");
-  }
+  const findingId = await findingOfNote(engagementId, body.findingId);
   const person = writerOf(agent);
-  const note = await prisma.engagementNote.create({ data: { engagementId, authorId: (person ?? agent).id, kind: person ? "note" : "agent_log", body: body.body, findingId: body.findingId ?? null } });
+  const note = await prisma.engagementNote.create({ data: { engagementId, authorId: (person ?? agent).id, kind: person ? "note" : "agent_log", body: body.body, findingId } });
   return {
     noteId: note.id,
     createdAt: note.createdAt.toISOString(),
-    audit: { ...(person ? { actor: person, action: "added_note" as const } : { action: "agent_logged" as const }), entityType: "engagement", entityId: engagementId, engagementId, findingId: body.findingId ?? null, metadata: { chars: body.body.length } } satisfies AgentAudit,
+    audit: { ...(person ? { actor: person, action: "added_note" as const } : { action: "agent_logged" as const }), entityType: "engagement", entityId: engagementId, engagementId, findingId, metadata: { chars: body.body.length } } satisfies AgentAudit,
   };
 }
 
@@ -607,7 +606,11 @@ export async function agentImport(agent: SessionUser, engagementId: string, body
   const person = writerOf(agent);
   // What a scanner found waits in triage either way, as when somebody imports it in the browser.
   const { audit, ...done } = await runImport({ engagementId, user: person ?? agent, fileName: body.fileName, text: body.content, tool: body.tool, includeInformational: body.includeInformational });
-  return { ...done, audit: { ...audit, ...(person && { actor: person }) } satisfies AgentAudit };
+  return {
+    ...done,
+    ...(!audit && { message: done.unchanged ? "Nothing in it is new: all of it is in this engagement already. The import left no record." : "There was nothing in it to import. The import left no record." }),
+    audit: audit && ({ ...audit, ...(person && { actor: person }) } satisfies AgentAudit),
+  };
 }
 
 // ---------------------------------------------------------------------------

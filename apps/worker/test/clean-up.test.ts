@@ -84,7 +84,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("deleting after a time", () => {
     expect((await round("2031-01-01"))[0]).toMatchObject(["announced_clean_up", { due: "2031-01-08T10:00:00.000Z", again: true }]);
     expect(await round("2031-01-07")).toEqual([]);
     expect(await p().evidence.count()).toBe(2);
-    expect((await round("2031-01-08"))[0]).toMatchObject(["cleaned_up", { evidence: 2, comments: 3, notes: 1, versions: 1 }]);
+    expect((await round("2031-01-08"))[0]).toMatchObject(["cleaned_up", { evidence: 2, comments: 3, notes: 2, versions: 1 }]);
   });
 
   it("deletes the evidence everywhere, and nothing else", async () => {
@@ -109,7 +109,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("deleting after a time", () => {
   it("deletes comments, notes and earlier versions, and the details in the audit log", async () => {
     await organisation(6, "comments", "activity");
     const said = await until();
-    expect(said[0]).toMatchObject(["cleaned_up", { what: ["comments", "activity"], comments: 3, notes: 1, versions: 1, events: 3 }]);
+    expect(said[0]).toMatchObject(["cleaned_up", { what: ["comments", "activity"], comments: 3, notes: 2, versions: 1, events: 3 }]);
     expect([await p().comment.count(), await p().commentThread.count(), await p().engagementNote.count(), await p().findingVersion.count()]).toEqual([0, 0, 0, 0]);
     expect(await p().activityEvent.findFirst({ where: { action: "created_finding" } })).toMatchObject({ actorId: w.kari.id, metadata: {}, findingId: null });
     expect(await p().evidence.count()).toBe(2);
@@ -121,7 +121,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("deleting after a time", () => {
     expect((await until())[0]).toMatchObject(["cleaned_up", { what: ["log"], log: 1 }]);
     expect(await p().logEntry.count()).toBe(0);
     expect((await p().reportVersion.findFirstOrThrow()).data).toEqual({ findings: [{ title: e.secret, evidence: [{ assetId: e.replaced.id }] }] });
-    expect([await p().engagementNote.count(), await p().testRequest.count(), await p().evidence.count()]).toEqual([1, 1, 2]);
+    expect([await p().engagementNote.count(), await p().testRequest.count(), await p().evidence.count()]).toEqual([2, 1, 2]);
   });
 
   describe("the whole engagement", () => {

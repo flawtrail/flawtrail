@@ -48,7 +48,7 @@ export async function fullEngagement(p: PrismaClient, w: People, o: { code?: str
   await p.pdfPassword.create({ data: { engagementId: e.id, password: encryptSecret(secret) } });
   await p.scopeItem.create({ data: { engagementId: e.id, kind: "url", value: `https://portal.example/${secret}`, notes: text, systemId: w.system.id } });
   await p.reportSection.create({ data: { engagementId: e.id, title: secret, content: { type: "doc", content: [{ type: "image", attrs: { src: `/api/assets/${inText.id}` } }] } } });
-  await p.importBatch.create({ data: { engagementId: e.id, tool: "zap", fileName: `${secret}.xml`, stats: { found: 3 }, createdById: w.ola.id } });
+  const batch = await p.importBatch.create({ data: { engagementId: e.id, tool: "zap", fileName: `${secret}.xml`, stats: { found: 3 }, createdById: w.ola.id } });
 
   const base = { engagementId: e.id, systemId: w.system.id, description: doc(), impact: doc(), steps: doc(), recommendation: doc(), affected: [`https://portal.example/${secret}`, ODD], references: ["https://owasp.example"], tags: ["idor"], plainText: text, createdById: w.kari.id };
   const first = await p.finding.create({
@@ -65,7 +65,7 @@ export async function fullEngagement(p: PrismaClient, w: People, o: { code?: str
 
   await p.findingVersion.create({ data: { findingId: first.id, number: 1, kind: "release", snapshot: { title: secret }, createdById: w.kari.id } });
   const retest = await p.retest.create({ data: { findingId: first.id, engagementId: e.id, requestedById: w.siri.id, requestNote: text, result: "passed", resultNote: text, testerId: w.ola.id, performedAt: at(20) } });
-  await p.evidence.create({ data: { findingId: first.id, retestId: retest.id, kind: "image", caption: text, assetId: shots[0]!.id, request: text, response: text, body: text, internal: true, createdById: w.kari.id } });
+  await p.evidence.create({ data: { findingId: first.id, retestId: retest.id, kind: "image", caption: text, assetId: shots[0]!.id, request: text, response: text, body: text, internal: true, createdById: w.kari.id, tokenId: "token" } });
   await p.evidence.create({ data: { findingId: second.id, kind: "image", assetId: shots[1]!.id } });
   const item = await p.inboxItem.create({ data: { title: secret, description: doc(), impact: doc(), steps: doc(), recommendation: doc(), hint: text, source: "agent", fingerprint: secret, reporterId: w.agent.id, state: "accepted", decidedById: w.kari.id, decidedAt: at(3), findingId: first.id, systemId: w.system.id } });
   await p.inboxEvidence.create({ data: { itemId: item.id, kind: "text", body: text, assetId: shots[0]!.id } });
@@ -73,7 +73,7 @@ export async function fullEngagement(p: PrismaClient, w: People, o: { code?: str
   await p.attackStep.create({ data: { pathId: path.id, findingId: first.id, title: secret, text } });
   await p.logEntry.create({ data: { engagementId: e.id, authorId: w.agent.id, who: "Agent", tokenId: "token", key: "k", importId: "file", startedAt: at(2), endedAt: at(3), tool: "sqlmap", command: text, source: "203.0.113.4", target: `portal.example/${secret}`, account: secret, description: text, output: text, outcome: text, tags: [secret], findingId: first.id, editedAt: at(3), editedById: w.ola.id } });
   const ask = await p.testRequest.create({ data: { engagementId: e.id, state: "planned", askedById: w.siri.id, customerId: w.customer.id, systemIds: [w.system.id], newSystems: [secret], kind: "web_app", place: "test", worries: text, readyFrom: at(1), neededBy: at(20), why: text, notOn: text, contactId: w.siri.id, answers: [{ id: "a", question: "Accounts", answer: text }], messages: [{ id: "m", from: "team", userId: w.kari.id, text, at: at(0).toISOString() }], reason: text, decidedById: w.kari.id, decidedAt: at(0), sentAt: at(0) } });
-  await p.engagementNote.create({ data: { engagementId: e.id, authorId: w.ola.id, body: text, findingId: second.id } });
+  await p.engagementNote.createMany({ data: [{ engagementId: e.id, authorId: w.ola.id, kind: "lead", body: text, findingId: second.id, doneAt: at(4), outcome: text }, { engagementId: e.id, authorId: w.ola.id, kind: "import", body: text, importId: batch.id }] });
   const list = await p.engagementChecklist.create({ data: { engagementId: e.id, templateId: w.checklist.id, name: "Web" } });
   await p.checklistItem.create({ data: { checklistId: list.id, title: "Access control", note: text, status: "fail", findingId: first.id, updatedById: w.ola.id } });
   const thread = await p.commentThread.create({ data: { engagementId: e.id, findingId: first.id, field: "impact", quote: text, visibility: "shared", createdById: w.siri.id, outsideKey: "k" } });

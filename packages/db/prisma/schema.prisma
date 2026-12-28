@@ -969,19 +969,27 @@ model EngagementView {
   @@index([userId, openedAt])
 }
 
-/// The testing journal: what was tried when, by people and agents.
+/// The testing journal: what was tried when, and what is still worth a look, by people and agents.
 model EngagementNote {
-  id           String     @id @default(cuid())
+  id           String       @id @default(cuid())
   engagementId String
-  engagement   Engagement @relation(fields: [engagementId], references: [id], onDelete: Cascade)
+  engagement   Engagement   @relation(fields: [engagementId], references: [id], onDelete: Cascade)
   authorId     String?
-  author       User?      @relation(fields: [authorId], references: [id], onDelete: SetNull)
-  /// note | agent_log | import
-  kind         String     @default("note")
+  author       User?        @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  /// note | agent_log | import | lead
+  kind         String       @default("note")
   body         String
+  /// lead: when somebody was done with it. Null: it is open.
+  doneAt       DateTime?
+  /// lead: what came of it.
+  outcome      String       @default("")
+  /// What it is about. lead: the finding it became.
   findingId    String?
-  finding      Finding?   @relation(fields: [findingId], references: [id], onDelete: SetNull)
-  createdAt    DateTime   @default(now())
+  finding      Finding?     @relation(fields: [findingId], references: [id], onDelete: SetNull)
+  /// import: what it is the record of.
+  importId     String?      @unique
+  import       ImportBatch? @relation(fields: [importId], references: [id], onDelete: SetNull)
+  createdAt    DateTime     @default(now())
 
   @@index([engagementId, createdAt])
 }
@@ -1169,6 +1177,8 @@ model Evidence {
   internal    Boolean  @default(false)
   order       Int      @default(0)
   createdById String?
+  /// The token or connected app it came with.
+  tokenId     String?
   createdAt   DateTime @default(now())
 
   @@index([findingId, order])
@@ -1468,18 +1478,19 @@ model FieldDefinition {
 // Scanner imports
 
 model ImportBatch {
-  id           String     @id @default(cuid())
+  id           String          @id @default(cuid())
   engagementId String
-  engagement   Engagement @relation(fields: [engagementId], references: [id], onDelete: Cascade)
+  engagement   Engagement      @relation(fields: [engagementId], references: [id], onDelete: Cascade)
   /// burp | nessus | nuclei | zap | sarif, or a plugin's id
   tool         String
   /// What a plugin calls the format.
-  toolLabel    String     @default("")
-  fileName     String     @default("")
+  toolLabel    String          @default("")
+  fileName     String          @default("")
   /// { issues, created, duplicates, skipped }
-  stats        Json       @default("{}")
+  stats        Json            @default("{}")
   createdById  String?
-  createdAt    DateTime   @default(now())
+  createdAt    DateTime        @default(now())
+  note         EngagementNote?
 
   @@index([engagementId, createdAt])
 }

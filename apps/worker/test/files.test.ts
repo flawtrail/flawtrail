@@ -372,6 +372,33 @@ describe.skipIf(!hasDb).each(["folder", "bucket"])("an upload, in a %s", (where)
     expect(await readAssetFile(first.path)).toEqual(data);
   });
 
+  it("of text or network traffic is kept with its name, and never under a name that opens it", async () => {
+    const page = Buffer.from("<script>alert(document.domain)</script>");
+    const named = (data: Buffer, originalName: string) => storeAsset(data, { kind: "evidence", originalName, userId: ME });
+    const a = await named(page, "steal.html");
+    expect(a).toMatchObject({ mime: "text/plain", originalName: "steal.html", size: page.length });
+    expect(a.path).toMatch(/^evidence\/.+\.txt$/);
+    expect(await stored(a.path)).not.toContain("script");
+    expect(await readAssetFile(a.path)).toEqual(page);
+    // The same bytes under another name are another piece of evidence, on the same stored file.
+    const b = await named(page, "copy.txt");
+    expect([b.id === a.id, b.path === a.path, b.originalName, (await named(page, "copy.txt")).id === b.id]).toEqual([false, true, "copy.txt", true]);
+    expect((await named(Buffer.from("d4c3b2a102000400", "hex"), "login.pcap")).mime).toBe("application/vnd.tcpdump.pcap");
+  });
+
+  it("that isn't what it says, or too large, is refused", async () => {
+    const no = (data: Buffer, originalName: string, kind: "evidence" | "image" = "evidence") => expect(storeAsset(data, { kind, originalName, userId: ME }), originalName).rejects;
+    await no(Buffer.from("MZ\0\0"), "notes.txt").toMatchObject({ status: 415 });
+    await no(Buffer.from("hello"), "run.bat").toMatchObject({ status: 415 });
+    await no(Buffer.from("hello"), "page.html.exe").toMatchObject({ status: 415 });
+    await no(Buffer.alloc(10 * 1024 * 1024 + 1, 32), "long.log").toMatchObject({ status: 413 });
+    // Only as evidence: what is shown in a text or as a logo has to be a picture.
+    await no(Buffer.from("hello"), "notes.txt", "image").toMatchObject({ status: 415 });
+    // A picture stays one, whatever it is called.
+    expect(await storeAsset(picture(), { kind: "evidence", originalName: "page.html", userId: ME })).toMatchObject({ mime: "image/png" });
+    expect(await prisma.asset.count({ where: { createdById: ME } })).toBe(1);
+  });
+
   it("of the largest PDF works", async () => {
     const data = randomBytes(ASSET_LIMITS.pdf);
     data.write("%PDF-1.7\n");

@@ -14,7 +14,7 @@ export const PLUGIN_ID = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 /** Words Flawtrail uses in its own addresses under /api/plugins. */
 const RESERVED = new Set(["catalog", "checks", "hooks", "inspect", "jobs", "new", "policy", "refresh", "repositories", "ui", "updates"]);
 /** What the names of Flawtrail's own tools for agents start with. A plugin's tool can't pass for one of them. */
-export const CORE_TOOL_WORDS: ReadonlySet<string> = new Set(["add", "cancel", "create", "get", "import", "list", "log", "report", "submit", "flawtrail"]);
+export const CORE_TOOL_WORDS: ReadonlySet<string> = new Set(["add", "cancel", "create", "get", "import", "list", "log", "read", "remove", "report", "submit", "update", "flawtrail"]);
 
 const line = (max: number) => z.string().trim().min(1).max(max);
 const id = z.string().regex(/^[a-z][a-zA-Z0-9]{0,39}$/, "Start with a small letter; then only letters and digits (createTicket).");

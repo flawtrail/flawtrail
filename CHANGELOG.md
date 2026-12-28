@@ -37,8 +37,31 @@ than half of what the originals do.
   the empty sections, and Flawtrail reminds you before QA and before you deliver. New reports start with
   TODOs where the summary and the approach belong. Choose the words under *Settings → Organisation and SLAs*.
 
+### Evidence
+
+- **Text files and network captures can be evidence**, up to 10 MB: .txt, .html, .py, .sh, .har, .log, .json, .pcap
+  and others. Drop, paste or upload them, take them along in an import, or let an agent send them. The app shows
+  text files as plain text and never opens them as what they are. Reports name the file and its size, now also for PDFs.
+  [Which files](docs/AGENTS.md#files-as-evidence).
+- The activity on a finding says which evidence was removed.
+
+### Journal
+
+- **Leads**: write down what is worth a look and isn't a finding yet. The Journal has them under *Leads*, and the tab
+  says how many are open. Create a finding from one, or mark it as done and say what came of it. They are never in a report.
+- **An import that finds nothing new leaves nothing behind**, and says so. Entries of earlier imports that brought
+  nothing can be removed by everybody who writes in the engagement.
+
 ### AI agents
 
+- **Agents can read evidence**: with `read_evidence` they get requests, responses and texts, a part at a time, the
+  content of text files, and pictures.
+- **Agents can correct and remove evidence they added themselves**, until the finding is in review.
+- **Agents can ask what changed since they last looked**, with `list_changes`: comments, changed findings, answers from
+  triage with the reason, and what people decided about their requests.
+- **Agents can keep leads** with `add_lead`, `list_leads` and `update_lead`. All of this works over MCP and REST.
+- A file that an agent sends has its name in the address now: `PUT /api/uploads/<name>`. The command it gets does that by
+  itself, and pictures and PDFs still come in without a name.
 - **Agents can take back what they asked for.** With `cancel_request`, over MCP and REST, an agent takes
   back a request that still waits, and can say why. You see it under *Decided*.
 - **Agents can ask for more than one thing about the same finding** with `keep_earlier`, and always hear

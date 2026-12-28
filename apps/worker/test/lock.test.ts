@@ -137,7 +137,7 @@ describe.skipIf(!testDb)("an engagement", () => {
     const passphrase = await prepare();
     expect(await found(passphrase)).toEqual([]);
     const { contents } = await lockAway(e.id, { partBytes: 1_000_000 });
-    expect(contents).toMatchObject({ findings: 3, evidence: 2, comments: 3, notes: 1, log: 1, versions: 1, reports: 1, files: 5, missing: 0 });
+    expect(contents).toMatchObject({ findings: 3, evidence: 2, comments: 3, notes: 2, log: 1, versions: 1, reports: 1, files: 5, missing: 0 });
     expect(await state()).toBe("locked");
 
     // Not a word of it, and not a file, except what another engagement has too.

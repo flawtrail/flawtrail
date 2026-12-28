@@ -2,7 +2,7 @@ import { OPEN_ENGAGEMENTS, cweName, findingRef, matchPlaces, owaspName, type Doc
 import type { InboxItem, Prisma } from "@flawtrail/db";
 import type { H3Event } from "h3";
 import type { SessionUser } from "./auth";
-import type { EvidenceInput } from "./evidence";
+import { FILE_FACTS, type EvidenceInput } from "./evidence";
 
 // The shared inbox: findings that nobody could place yet. Testers, agents and
 // plugins report here without choosing an engagement or a system; people with
@@ -92,7 +92,7 @@ const inboxInclude = {
   decidedBy: inboxListSelect.decidedBy,
   system: inboxListSelect.system,
   _count: inboxListSelect._count,
-  evidence: { orderBy: [{ order: "asc" }, { createdAt: "asc" }], include: { asset: { select: { width: true, height: true } } } },
+  evidence: { orderBy: [{ order: "asc" }, { createdAt: "asc" }], include: { asset: { select: FILE_FACTS } } },
 } satisfies Prisma.InboxItemInclude;
 
 /** Who may take a decision back: whoever sorts, and people who withdrew their own report. Never while its finding is there. */
@@ -124,7 +124,7 @@ export async function inboxDetail(user: SessionUser, id: string) {
     impact: i.impact as DocNode | null,
     steps: i.steps as DocNode | null,
     recommendation: i.recommendation as DocNode | null,
-    evidence: i.evidence.map((e) => ({ id: e.id, kind: e.kind, caption: e.caption, assetId: e.assetId, width: e.asset?.width ?? null, height: e.asset?.height ?? null, request: e.request, response: e.response, body: e.body, internal: e.internal })),
+    evidence: i.evidence.map((e) => ({ id: e.id, kind: e.kind, caption: e.caption, assetId: e.assetId, width: e.asset?.width ?? null, height: e.asset?.height ?? null, file: fileOf(e.asset), request: e.request, response: e.response, body: e.body, internal: e.internal })),
     suggestion: sorts && i.state === "waiting" ? await suggestPlace(user, i) : null,
     access: {
       canSort: sorts,

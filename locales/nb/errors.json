@@ -48,7 +48,19 @@
     "switchedOff": "Agenten er deaktivert. Aktiver den før du lager en API-nøkkel til den.",
     "roleMissing": "Agentrollen mangler. Gjenopprett den under Roller først.",
     "ownerOpensMore": "Bare {{name}}, eller noen som administrerer alle oppdrag, kan gi agenten tilgang til alle oppdragene deres. Velg oppdragene i stedet.",
-    "keyFollowsOwner": "En API-nøkkel for denne agenten åpner alle oppdrag eieren kan skrive i. Bare {{name}}, eller noen som administrerer alle oppdrag, kan gjøre {{name}} til eier."
+    "keyFollowsOwner": "En API-nøkkel for denne agenten åpner alle oppdrag eieren kan skrive i. Bare {{name}}, eller noen som administrerer alle oppdrag, kan gjøre {{name}} til eier.",
+    "since": "since: send et tidspunkt som {{time}}, eller next fra forrige svar.",
+    "notInEngagement": "findingId: funnet finnes ikke i dette oppdraget.",
+    "evidence": {
+      "notYours": "Du kan bare endre og fjerne bevis du har lagt til selv. Skriv en kommentar i stedet.",
+      "dismissed": "Funnet er avvist.",
+      "checked": "Funnet er til kvalitetssikring eller godkjent, så bevisene kan ikke endres. Skriv en kommentar i stedet.",
+      "mayNot": "{{name}} kan ikke endre dette funnet.",
+      "movedOn": "Noen flyttet funnet videre akkurat nå, så bevisene kan ikke endres lenger.",
+      "noField": "{{field}}: bevis av typen {{kind}} har ikke dette feltet.",
+      "httpNeeds": "http-bevis trenger en forespørsel eller et svar. Bruk remove_evidence for å fjerne det.",
+      "bodyNeeds": "body: beviset er ingenting uten. Bruk remove_evidence for å fjerne det."
+    }
   },
   "secondStep": {
     "onAlready": "Totrinnsinnlogging er allerede på.",
@@ -95,7 +107,11 @@
     "session": "Økten finnes ikke eller er slettet.",
     "page": "Siden finnes ikke eller er slettet.",
     "person": "Personen finnes ikke eller er slettet.",
-    "this": "Dette finnes ikke eller er slettet."
+    "this": "Dette finnes ikke eller er slettet.",
+    "evidence": "Beviset finnes ikke eller er slettet.",
+    "finding": "Funnet finnes ikke eller er slettet.",
+    "file": "Filen finnes ikke eller er slettet.",
+    "lead": "Sporet finnes ikke eller er slettet."
   },
   "useSignOut": "Bruk Logg ut for å avslutte denne økten.",
   "away": {

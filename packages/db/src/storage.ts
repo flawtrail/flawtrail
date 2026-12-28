@@ -1,3 +1,4 @@
+import { CAPTURE_MIME, OTHER_FILE_MAX, TEXT_MIME, otherFile } from "@flawtrail/core";
 import { getPrisma } from "./client";
 import type { Prisma } from "./generated/client";
 import { AssetError } from "./files/error";
@@ -10,10 +11,12 @@ import { HEAD_BYTES, seal, sealedState, sha256, unseal } from "./files/seal";
 // deduplicated by content hash. Encrypted before they are stored (files/seal.ts)
 // in the folder UPLOADS_DIR or an S3 bucket (files/places.ts). Shared by the web
 // app and the worker; nothing else reads or writes them. The type is decided
-// from the bytes, never from the file name.
+// from the bytes, never from the file name. Only evidence that isn't a picture or a
+// PDF needs a name that fits as well (evidence-files.ts in core).
 
 /**
- * evidence: screenshots and PDFs attached to findings — served only to people who can see the finding.
+ * evidence: files attached to findings — served only to people who can see the finding, and never as
+ * what they are unless it is a picture or a PDF.
  * pdf, docx: reports. A Word file is for whoever asked for it, and goes again after a day.
  */
 export type AssetKind = "image" | "font" | "logo" | "pdf" | "docx" | "evidence";
@@ -76,18 +79,31 @@ export function imageSize(buf: Buffer, mime: string): { width: number; height: n
   return null;
 }
 
+/** What a file is kept as. Refuses what this kind of upload can't be. */
+function typeFor(buf: Buffer, kind: AssetKind, name: string): string {
+  const mime = sniffMime(buf);
+  if (mime && kindAllows(kind, mime)) return mime;
+  if (kind === "evidence") {
+    const other = otherFile(name, buf);
+    if ("why" in other) throw new AssetError(415, other.why);
+    if (buf.length > OTHER_FILE_MAX) throw new AssetError(413, `That file is too large. Text files and network captures can be ${OTHER_FILE_MAX / 1024 / 1024} MB: use the part that shows the problem.`);
+    return other.mime;
+  }
+  const want = kind === "font" ? "a WOFF2, WOFF, TTF or OTF font" : kind === "pdf" ? "a PDF" : kind === "docx" ? "a Word file" : "a PNG, JPEG, GIF, WebP or SVG image";
+  throw new AssetError(415, `That file isn't ${want}.`);
+}
+
 /** Validate and store a file; returns the (possibly existing) Asset row. */
 export async function storeAsset(buf: Buffer, o: { kind: AssetKind; originalName?: string; userId: string | null; engagementId?: string | null }) {
   if (buf.length > ASSET_LIMITS[o.kind]) throw new AssetError(413, `That file is too large (max ${Math.round(ASSET_LIMITS[o.kind] / 1024 / 1024)} MB).`);
-  const mime = sniffMime(buf);
-  if (!mime || !kindAllows(o.kind, mime)) {
-    const want = o.kind === "font" ? "a WOFF2, WOFF, TTF or OTF font" : o.kind === "pdf" ? "a PDF" : o.kind === "docx" ? "a Word file" : o.kind === "evidence" ? "a PNG, JPEG, GIF or WebP screenshot or a PDF" : "a PNG, JPEG, GIF, WebP or SVG image";
-    throw new AssetError(415, `That file isn't ${want}.`);
-  }
+  const mime = typeFor(buf, o.kind, o.originalName ?? "");
+  const other = mime === TEXT_MIME || mime === CAPTURE_MIME;
+  const originalName = (o.originalName ?? "").slice(0, 200);
   const prisma = getPrisma();
   const hash = sha256(buf);
   // Evidence is read by whoever may read where it is attached, and a Word file by whoever asked for it, so the same one from somebody else is a record of its own.
-  const existing = await prisma.asset.findFirst({ where: { sha256: hash, kind: o.kind, engagementId: o.engagementId ?? null, ...((o.kind === "evidence" || o.kind === "docx") && { createdById: o.userId }) } });
+  // What isn't shown as what it is goes by its name, so with another name it is another file.
+  const existing = await prisma.asset.findFirst({ where: { sha256: hash, kind: o.kind, engagementId: o.engagementId ?? null, ...((o.kind === "evidence" || o.kind === "docx") && { createdById: o.userId }), ...(other && { originalName }) } });
   const { main, before } = places();
   if (existing) {
     // After a lost folder or key, uploading a file again brings it back.
@@ -95,14 +111,15 @@ export async function storeAsset(buf: Buffer, o: { kind: AssetKind; originalName
     if (!head || ["other-key", "broken"].includes(sealedState(head))) await main.write(existing.path, seal(existing.path, buf));
     return existing;
   }
-  const ext = mime === DOCX ? "docx" : mime.split("/")[1]!.replace("svg+xml", "svg").replace("jpeg", "jpg");
+  // The path never has an ending that somebody chose.
+  const ext = mime === DOCX ? "docx" : other ? (mime === TEXT_MIME ? "txt" : "pcap") : mime.split("/")[1]!.replace("svg+xml", "svg").replace("jpeg", "jpg");
   const path = `${o.kind}/${hash.slice(0, 2)}/${hash}.${ext}`;
   const size = mime.startsWith("image/") ? imageSize(buf, mime) : null;
   // The record first, and never while the same file is being deleted: whoever deletes it then sees that it is still needed.
   const [, asset] = await prisma.$transaction([
     holdPath(prisma, path),
     prisma.asset.create({
-      data: { kind: o.kind, mime, size: buf.length, sha256: hash, path, originalName: (o.originalName ?? "").slice(0, 200), width: size?.width ?? null, height: size?.height ?? null, createdById: o.userId, engagementId: o.engagementId ?? null },
+      data: { kind: o.kind, mime, size: buf.length, sha256: hash, path, originalName, width: size?.width ?? null, height: size?.height ?? null, createdById: o.userId, engagementId: o.engagementId ?? null },
     }),
   ]);
   try {

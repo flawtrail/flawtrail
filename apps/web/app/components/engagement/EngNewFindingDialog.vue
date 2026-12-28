@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { SEVERITIES, SEVERITY_META } from "@flawtrail/core";
+import { SEVERITIES, SEVERITY_META, markdownToBlocks } from "@flawtrail/core";
 import { Button, Dialog, Icon, Select, TextField } from "@flawtrail/ui";
 
 // A new finding: blank (title and severity, the rest in the editor, with the
 // text of an earlier one about the same thing if they want it), or from a
-// library template (its write-up, CVSS, CWE and references come along).
-const props = defineProps<{ engagementId: string; systems: { id: string; key: string; name: string }[] }>();
+// library template (its write-up, CVSS, CWE and references come along). A lead
+// brings its text, and is done once there is a finding of it.
+const props = defineProps<{ engagementId: string; systems: { id: string; key: string; name: string }[]; lead?: { id: string; body: string } | null }>();
 const mode = defineModel<"blank" | "template" | null>("mode", { default: null });
 const open = computed({ get: () => !!mode.value, set: (v) => !v && (mode.value = null) });
 
@@ -21,7 +22,7 @@ const error = ref<string | null>(null);
 
 watch(mode, async (m) => {
   if (!m) return;
-  title.value = "";
+  title.value = props.lead?.body.split("\n")[0]!.trim().slice(0, 300) ?? "";
   severity.value = "medium";
   earlierId.value = null;
   systemId.value = props.systems.length === 1 ? props.systems[0]!.id : "none";
@@ -62,8 +63,10 @@ async function create(templateId?: string) {
     const r = await api<{ id: string; number: number }>(`/api/engagements/${props.engagementId}/findings`, {
       method: "POST",
       quiet: true,
-      body: { ...(templateId ? { templateId } : { title: title.value, severity: severity.value, earlierId: earlierId.value ?? undefined }), systemId: systemId.value === "none" ? null : systemId.value },
+      body: { ...(templateId ? { templateId } : { title: title.value, severity: severity.value, earlierId: earlierId.value ?? undefined, ...(props.lead && { description: { type: "doc", content: markdownToBlocks(props.lead.body) } }) }), systemId: systemId.value === "none" ? null : systemId.value },
     });
+    // The finding is there, so what goes wrong here is only said.
+    if (props.lead) await api(`/api/notes/${props.lead.id}`, { method: "PATCH", body: { findingId: r.id } }).catch(() => {});
     mode.value = null;
     toast.success(`Created F-${String(r.number).padStart(2, "0")}`);
     await navigateTo(`/engagements/${props.engagementId}/findings/${r.id}`);
@@ -76,7 +79,7 @@ async function create(templateId?: string) {
 </script>
 
 <template>
-  <Dialog v-model:open="open" :title="mode === 'template' ? 'New finding from a template' : 'New finding'" :description="mode === 'template' ? 'The template\'s write-up, CVSS vector, CWE and references are copied in. Adapt them to what you found.' : 'It starts as a draft with the next number. Write it up in the editor.'" :size="mode === 'template' ? 'lg' : 'md'">
+  <Dialog v-model:open="open" :title="mode === 'template' ? 'New finding from a template' : 'New finding'" :description="mode === 'template' ? 'The template\'s write-up, CVSS vector, CWE and references are copied in. Adapt them to what you found.' : lead ? 'It starts as a draft with the text of the lead, and the lead is marked as done.' : 'It starts as a draft with the next number. Write it up in the editor.'" :size="mode === 'template' ? 'lg' : 'md'">
     <form v-if="mode === 'blank'" class="flex flex-col gap-4" @submit.prevent="create()">
       <TextField v-model="title" label="Title" placeholder="e.g. Any merchant can refund another merchant's payments" autofocus required />
       <div class="grid gap-3 sm:grid-cols-2">

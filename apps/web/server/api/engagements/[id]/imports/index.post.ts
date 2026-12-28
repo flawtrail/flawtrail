@@ -29,7 +29,7 @@ export default defineEventHandler(async (event) => {
   if (toolField && !builtIn && !plugin) throw createError({ statusCode: 400, statusMessage: "Unknown scanner." });
   if (zipped && !plugin?.importer.archive) throw createError({ statusCode: 400, statusMessage: toolField ? "That is a ZIP. Unpack it and choose the scan that is in it." : "Flawtrail doesn't know what is in this ZIP. Unpack it and choose the scan that is in it, or choose the scanner yourself." });
   const outcome = await (plugin ? runPluginImport(plugin, { ...scan, data, event }) : runImport({ ...scan, text, tool: builtIn })).catch(importHttpError);
-  await recordActivity(event, { actor: user, ...outcome.audit });
-  const { audit: _audit, ...result } = outcome;
+  const { audit, ...result } = outcome;
+  if (audit) await recordActivity(event, { actor: user, ...audit });
   return result;
 });

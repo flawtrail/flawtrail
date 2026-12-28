@@ -36,15 +36,16 @@ export default defineEventHandler(async (event) => {
     const { count } = await tx.finding.updateMany({ where: { id, state: from, releasedAt: null }, data: { state: to, number, ...(from === "triage" && to === "draft" && !f.assigneeId ? { assigneeId: a.user.id } : {}) } });
     if (!count) throw createError({ statusCode: 409, statusMessage: "Somebody just moved this finding on. Reload to see where it is now." });
     // The reason travels with the finding as an internal comment.
-    if (note) {
-      await tx.commentThread.create({
-        data: { engagementId: f.engagementId, findingId: id, visibility: "internal", createdById: a.user.id, comments: { create: { authorId: a.user.id, body: note } } },
-      });
-    }
+    const reason = note
+      ? await tx.commentThread.create({
+          data: { engagementId: f.engagementId, findingId: id, visibility: "internal", createdById: a.user.id, comments: { create: { authorId: a.user.id, body: note } } },
+          select: { comments: { select: { id: true } } },
+        })
+      : null;
     if (to === "ready") await createFindingVersion(id, "review", a.user.id, tx);
-    return { state: to, number };
+    return { state: to, number, comment: reason?.comments[0]!.id };
   });
   const action: ActivityAction = from === "triage" && to === "draft" ? "accepted_triage" : (ACTION[to] ?? "reopened_finding");
-  await recordActivity(event, { actor: a.user, action, entityType: "finding", entityId: id, engagementId: f.engagementId, findingId: id, systemId: f.systemId, metadata: { number: updated.number, title: f.title, from, to } });
+  await recordActivity(event, { actor: a.user, action, entityType: "finding", entityId: id, engagementId: f.engagementId, findingId: id, systemId: f.systemId, metadata: { number: updated.number, title: f.title, from, to, comment: updated.comment } });
   return { state: updated.state, number: updated.number };
 });

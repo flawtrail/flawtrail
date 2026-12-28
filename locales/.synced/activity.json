@@ -32,6 +32,8 @@
     "updated_team": "changed the team of {{what}}",
     "updated_scope": "changed the scope of {{what}}",
     "added_note": "added a note to {{what}}",
+    "added_lead": "added a lead to {{what}}",
+    "changed_lead": "changed a lead in {{what}}",
     "deleted_note": "deleted a note from {{what}}",
     "logged_activity": "wrote in the activity log of {{what}}",
     "changed_log": "changed an entry in the activity log of {{what}}",

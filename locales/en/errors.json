@@ -48,7 +48,19 @@
     "switchedOff": "This agent is deactivated. Activate it before you create an API key for it.",
     "roleMissing": "The agent role is missing. Restore it under Roles first.",
     "ownerOpensMore": "Only {{name}}, or somebody who manages all engagements, can give this agent access to all their engagements. Select the engagements instead.",
-    "keyFollowsOwner": "An API key of this agent opens every engagement its owner can write in. Only {{name}}, or somebody who manages all engagements, can make {{name}} the owner."
+    "keyFollowsOwner": "An API key of this agent opens every engagement its owner can write in. Only {{name}}, or somebody who manages all engagements, can make {{name}} the owner.",
+    "since": "since: send a time such as {{time}}, or the next of the last answer.",
+    "notInEngagement": "findingId: no such finding in this engagement.",
+    "evidence": {
+      "notYours": "You can change and remove only evidence that you added yourself. Write a comment instead.",
+      "dismissed": "This finding was dismissed.",
+      "checked": "This finding is in review or approved, so its evidence can't be changed. Write a comment instead.",
+      "mayNot": "{{name}} can't change this finding.",
+      "movedOn": "Somebody moved this finding on just now, so its evidence can't be changed any more.",
+      "noField": "{{field}}: evidence of the kind {{kind}} doesn't have one.",
+      "httpNeeds": "http evidence needs a request or a response. Use remove_evidence to remove it.",
+      "bodyNeeds": "body: this evidence is nothing without it. Use remove_evidence to remove it."
+    }
   },
   "secondStep": {
     "onAlready": "Your second step is on already.",
@@ -95,7 +107,11 @@
     "session": "That session doesn't exist or was deleted.",
     "page": "That page doesn't exist or was deleted.",
     "person": "That person doesn't exist or was deleted.",
-    "this": "That doesn't exist or was deleted."
+    "this": "That doesn't exist or was deleted.",
+    "evidence": "That evidence doesn't exist or was deleted.",
+    "finding": "That finding doesn't exist or was deleted.",
+    "file": "That file doesn't exist or was deleted.",
+    "lead": "That lead doesn't exist or was deleted."
   },
   "useSignOut": "Use Sign out to end this session.",
   "away": {

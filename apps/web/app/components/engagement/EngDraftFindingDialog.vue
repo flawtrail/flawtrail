@@ -25,7 +25,7 @@ const used = shallowRef<ProofItem[]>([]);
 const shortenSecrets = ref(true);
 let abort: AbortController | null = null;
 
-const ready = computed(() => !!summary.value.trim() || !!pasted.value.trim() || proof.value.some((p) => p.kind !== "file"));
+const ready = computed(() => !!summary.value.trim() || !!pasted.value.trim() || proof.value.some((p) => p.kind !== "file" || p.body));
 
 const box = ref<{ flush: () => boolean; pasteFiles: (e: ClipboardEvent) => void } | null>(null);
 
@@ -120,12 +120,12 @@ onBeforeUnmount(() => {
     <form v-if="step === 'compose'" id="draft-finding" class="flex flex-col gap-4" @submit.prevent="write" @paste="box?.pasteFiles($event)" @keydown.ctrl.enter.prevent="write" @keydown.meta.enter.prevent="write">
       <TextArea v-model="summary" label="What did you find?" :rows="3" autofocus placeholder="In a sentence or two, e.g. The refund endpoint never checks whose payment it is. With merchant A's key I refunded merchant B's payment." />
 
-      <FindingProofBox ref="box" v-model="proof" v-model:text="pasted" label="Proof" :max-images="PROOF_IMAGES_MAX" pdf-note="Attached as evidence. The assistant can't read PDFs." @error="error = $event" />
+      <FindingProofBox ref="box" v-model="proof" v-model:text="pasted" label="Proof" :max-images="PROOF_IMAGES_MAX" unread-note="Attached as evidence. The assistant can't read it." @error="error = $event" />
 
       <Select v-if="systems.length" v-model="systemId" label="System" :options="systemOptions" />
       <p v-if="error" class="text-sm text-danger" role="alert">{{ error }}</p>
       <p class="text-xs text-muted">
-        This goes to your organisation's AI provider. Passwords, tokens and cookies we recognise in text are shortened first. Screenshots are sent as they are, so crop out anything that shouldn't leave.
+        This goes to your organisation's AI provider. Passwords, tokens and cookies we recognise in text are shortened first. Screenshots are sent as they are, so crop out anything that shouldn't leave. Of a text file, only the start is sent.
         <template v-if="notice">{{ notice }}</template>
       </p>
     </form>

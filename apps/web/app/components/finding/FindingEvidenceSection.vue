@@ -22,33 +22,34 @@ const addMenu = computed<MenuEntry[]>(() => [
   { label: "HTTP request and response", icon: "arrow-left-right", onSelect: () => (adding.value = "http") },
   { label: "Tool output", icon: "terminal", onSelect: () => (adding.value = "text") },
   { label: "Plain text", icon: "text", onSelect: () => (adding.value = "note") },
-  { label: "Screenshot or PDF", icon: "image", disabled: me.value?.demo, description: me.value?.demo ? NO_UPLOADS : undefined, onSelect: () => (adding.value = "file") },
+  { label: "Screenshot or file", icon: "image", disabled: me.value?.demo, description: me.value?.demo ? NO_UPLOADS : undefined, onSelect: () => (adding.value = "file") },
 ]);
 
 async function addFiles(files: File[]) {
   if (me.value?.demo && files.length) return void toast.error(NO_UPLOADS);
-  const ok = files.filter((f) => f.type.startsWith("image/") || f.type === "application/pdf");
-  if (!ok.length) {
-    if (files.length) toast.error("Attach a PNG, JPEG, GIF or WebP screenshot, or a PDF.");
-    return;
-  }
+  const ok = files.filter(evidenceKind);
+  const other = files.find((f) => !evidenceKind(f));
+  if (other) toast.error(notEvidence(other.name));
+  if (!ok.length) return;
   if (ok.length === 1) {
     picked.value = ok[0]!;
     adding.value = "file";
     return;
   }
+  let added = 0;
   for (const f of ok) {
     uploading.value++;
     try {
       const a = await uploadEvidence(f);
       await api(`/api/findings/${props.findingId}/evidence`, { method: "POST", body: { kind: a.mime.startsWith("image/") ? "image" : "file", assetId: a.id, caption: "" } });
+      added++;
     } catch (e) {
-      if (e instanceof Error && !("statusCode" in e)) toast.error("Couldn't add the screenshot", { description: e.message });
+      if (e instanceof Error && !("statusCode" in e)) toast.error(`Couldn't add ${f.name}`, { description: e.message });
     } finally {
       uploading.value--;
     }
   }
-  toast.success(`${ok.length} files added.`);
+  if (added) toast.success(`${plural(added, "file")} added.`);
   emit("changed");
 }
 
@@ -61,7 +62,7 @@ function onPaste(e: ClipboardEvent) {
   // A dialog in front has its own use for what is pasted.
   if (!props.canEdit || isWriting(e.target) || hasOverlay()) return;
   const files = [...(e.clipboardData?.files ?? [])];
-  if (!files.some((f) => f.type.startsWith("image/"))) return;
+  if (!files.length) return;
   e.preventDefault();
   void addFiles(files);
 }

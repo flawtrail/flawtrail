@@ -1,4 +1,4 @@
-import { LIGHT_WIDTH, type DocNode, type FindingField, type NarrativeField } from "@flawtrail/core";
+import { EVIDENCE_FILES, LIGHT_WIDTH, isOtherFile, type DocNode, type FileShape, type FindingField, type NarrativeField } from "@flawtrail/core";
 import type { Party } from "./parties";
 
 // The finding as GET /api/findings/:id returns it (server/utils/findings.ts
@@ -16,6 +16,8 @@ export interface FindingEvidence {
   /** Of a picture, so that the page keeps room for it. */
   width: number | null;
   height: number | null;
+  /** What was uploaded for it. */
+  file: { name: string; size: number; shape: FileShape } | null;
   request: string;
   response: string;
   body: string;
@@ -185,7 +187,11 @@ export const lightAssetUrl = (id: string) => `${findingAssetUrl(id)}?w=${LIGHT_W
 
 export const NO_UPLOADS = "Files can't be uploaded in the demo.";
 
-/** Upload a screenshot or PDF as finding evidence. Throws an Error with a readable message. */
+/** What a chosen file becomes as evidence, or null when it can't be any. Its content is looked at when it is uploaded. */
+export const evidenceKind = (file: File): "image" | "file" | null => (/^image\/(png|jpeg|gif|webp)$/.test(file.type) ? "image" : file.type === "application/pdf" || isOtherFile(file.name) ? "file" : null);
+export const notEvidence = (name: string) => `${name} can't be evidence. That can be ${EVIDENCE_FILES}.`;
+
+/** Upload a file as finding evidence. Throws an Error with a readable message. */
 export async function uploadEvidence(file: File): Promise<{ id: string; url: string; mime: string; width: number | null; height: number | null; name: string }> {
   const form = new FormData();
   form.append("file", file);

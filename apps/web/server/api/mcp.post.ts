@@ -80,6 +80,25 @@ export default defineEventHandler(async (event) => {
             const a = parseArgs(MCP_INPUTS.get_finding, args);
             return mcpToolText(await agentReadFinding(me, a.findingId));
           }
+          case "list_changes": {
+            const { engagementId, findingId, ...a } = parseArgs(MCP_INPUTS.list_changes, args);
+            return mcpToolText(await agentListChanges(me, findingId ? { findingId } : { engagementId: engagementId! }, a));
+          }
+          case "read_evidence": {
+            const { evidenceId, ...a } = parseArgs(MCP_INPUTS.read_evidence, args);
+            return mcpEvidence(await readEvidence(me, evidenceId, a));
+          }
+          case "update_evidence": {
+            const { evidenceId, ...a } = parseArgs(MCP_INPUTS.update_evidence, args);
+            const { audit, ...result } = await updateEvidence(me, evidenceId, a);
+            await recordActivity(event, { actor: me, ...audit });
+            return mcpToolText(result);
+          }
+          case "remove_evidence": {
+            const { audit, ...result } = await removeOwnEvidence(me, parseArgs(MCP_INPUTS.remove_evidence, args).evidenceId);
+            await recordActivity(event, { actor: me, ...audit });
+            return mcpToolText(result);
+          }
           case "submit_finding": {
             const { engagementId, ...a } = parseArgs(MCP_INPUTS.submit_finding, args);
             const { audit, ...result } = await submitFinding(me, engagementId, a);
@@ -110,6 +129,22 @@ export default defineEventHandler(async (event) => {
             if (audit) await recordActivity(event, { actor: me, ...audit });
             return mcpToolText(result);
           }
+          case "add_lead": {
+            const { engagementId, ...a } = parseArgs(MCP_INPUTS.add_lead, args);
+            const { audit, ...result } = await agentAddLead(me, engagementId, a);
+            await recordActivity(event, { actor: me, ...audit });
+            return mcpToolText(result);
+          }
+          case "list_leads": {
+            const a = parseArgs(MCP_INPUTS.list_leads, args);
+            return mcpToolText({ leads: await agentListLeads(me, a.engagementId, a.done) });
+          }
+          case "update_lead": {
+            const { leadId, ...a } = parseArgs(MCP_INPUTS.update_lead, args);
+            const { audit, ...result } = await agentChangeLead(me, leadId, a);
+            await recordActivity(event, { actor: me, ...audit });
+            return mcpToolText(result);
+          }
           case "import_scan": {
             const { engagementId, content, ...a } = parseArgs(MCP_INPUTS.import_scan, args);
             if (content === undefined) {
@@ -118,7 +153,7 @@ export default defineEventHandler(async (event) => {
               return mcpToolText(uploadPass(me, { ...a, engagementId }));
             }
             const { audit, ...result } = await importForAgent(event, me, engagementId, { ...a, content });
-            await recordActivity(event, { actor: me, ...audit });
+            if (audit) await recordActivity(event, { actor: me, ...audit });
             return mcpToolText(result);
           }
           case "get_upload_address": {

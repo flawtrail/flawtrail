@@ -29,7 +29,8 @@ export interface ImportInput {
 }
 
 export interface ImportOutcome {
-  batchId: string;
+  /** Null: nothing in it was new, so it left no record. */
+  batchId: string | null;
   tool: string;
   toolLabel: string;
   created: number;
@@ -37,7 +38,8 @@ export interface ImportOutcome {
   unchanged: number;
   skipped: number;
   warnings: string[];
-  audit: Omit<ActivityInput, "actor">;
+  /** Null: there is nothing to record. */
+  audit: Omit<ActivityInput, "actor"> | null;
 }
 
 /** Upload bytes as text, whatever the program that made them writes. */
@@ -119,9 +121,31 @@ export function saveImport(parsed: ParsedImport): Promise<ImportOutcome> {
   );
 }
 
+type ImportStats = { total: number; created: number; updated: number; unchanged: number; skipped: number; attackPaths?: number; warnings: string[] };
+
+/** That something came in: the import, its line in the journal, and what goes in the activity. */
+export async function recordImport(db: Prisma.TransactionClient, o: Pick<ParsedImport, "engagementId" | "userId" | "tool" | "toolLabel" | "fileName">, stats: ImportStats) {
+  const { engagementId, userId, tool } = o;
+  const fileName = o.fileName.slice(0, 200);
+  const toolLabel = o.toolLabel.slice(0, 80);
+  const summary =
+    `Imported ${fileName || "issues"} from ${toolLabel}: ${stats.created} new in triage, ${stats.updated} updated, ${stats.unchanged} already known` +
+    (stats.skipped ? `, ${stats.skipped} skipped` : "") +
+    "." +
+    (stats.warnings.length ? `\n${stats.warnings.map((w) => `- ${w}`).join("\n")}` : "");
+  const { id: batchId } = await db.importBatch.create({ data: { engagementId, tool, toolLabel, fileName, stats, createdById: userId } });
+  await db.engagementNote.create({ data: { engagementId, authorId: userId, kind: "import", importId: batchId, body: summary } });
+  return { batchId, audit: { action: "imported_scan", entityType: "engagement", entityId: engagementId, engagementId, metadata: { batchId, tool, fileName, ...stats, warnings: stats.warnings.length } } satisfies ImportOutcome["audit"] };
+}
+
+/** An import that added and changed nothing: it leaves no record, and one that has a record from before can be removed. Without numbers nobody knows. */
+export const broughtNothing = (stats: unknown): boolean => {
+  const s = (stats ?? {}) as Partial<Record<"created" | "updated" | "attackPaths", number>>;
+  return s.created === 0 && s.updated === 0 && !s.attackPaths;
+};
+
 async function save(tx: Prisma.TransactionClient, parsed: ParsedImport): Promise<ImportOutcome> {
   const { engagementId, userId, tool } = parsed;
-  const fileName = parsed.fileName.slice(0, 200);
   const label = parsed.toolLabel.slice(0, 80);
 
   const fps = [...new Set(parsed.issues.map((i) => i.fingerprint))];
@@ -185,25 +209,12 @@ async function save(tx: Prisma.TransactionClient, parsed: ParsedImport): Promise
   }
 
   const stats = { total: parsed.issues.length, created: creates.length, updated: updates.size, unchanged, skipped: parsed.skipped, warnings: parsed.warnings.slice(0, 20) };
-  const summary =
-    `Imported ${fileName || "issues"} from ${label}: ${stats.created} new in triage, ${stats.updated} updated, ${stats.unchanged} already known` +
-    (stats.skipped ? `, ${stats.skipped} skipped` : "") +
-    "." +
-    (stats.warnings.length ? `\n${stats.warnings.map((w) => `- ${w}`).join("\n")}` : "");
-
-  // A plugin may look again every few minutes: finding nothing new isn't worth a line in the journal.
-  const quiet = !fileName && !creates.length && !updates.size;
-  let batchId = "";
-  if (!quiet) {
-    if (creates.length) await tx.finding.createMany({ data: creates });
-    if (evidence.length) await tx.evidence.createMany({ data: evidence });
-    for (const [id, affected] of updates) await tx.finding.updateMany({ where: { id, ...UNCHECKED }, data: { affected } });
-    batchId = (await tx.importBatch.create({ data: { engagementId, tool, toolLabel: label, fileName, stats, createdById: userId } })).id;
-    await tx.engagementNote.create({ data: { engagementId, authorId: userId, kind: "import", body: summary } });
-  }
+  if (creates.length) await tx.finding.createMany({ data: creates });
+  if (evidence.length) await tx.evidence.createMany({ data: evidence });
+  for (const [id, affected] of updates) await tx.finding.updateMany({ where: { id, ...UNCHECKED }, data: { affected } });
 
   return {
-    batchId,
+    ...(broughtNothing(stats) ? { batchId: null, audit: null } : await recordImport(tx, parsed, stats)),
     tool,
     toolLabel: label,
     created: stats.created,
@@ -211,7 +222,6 @@ async function save(tx: Prisma.TransactionClient, parsed: ParsedImport): Promise
     unchanged: stats.unchanged,
     skipped: stats.skipped,
     warnings: stats.warnings,
-    audit: { action: "imported_scan", entityType: "engagement", entityId: engagementId, engagementId, metadata: { batchId, tool, fileName, ...stats, warnings: stats.warnings.length } },
   };
 }
 

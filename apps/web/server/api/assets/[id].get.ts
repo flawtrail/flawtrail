@@ -1,4 +1,4 @@
-import { LIGHT_WIDTH } from "@flawtrail/core";
+import { LIGHT_WIDTH, fileShape } from "@flawtrail/core";
 import { canHaveLight, hasLight, sniffMime } from "@flawtrail/db";
 import type { SessionUser } from "../../utils/auth";
 
@@ -7,7 +7,9 @@ import type { SessionUser } from "../../utils/auth";
 // engagement are different: only people who can see the finding or
 // engagement get them (internal evidence: the team only), and the renderer
 // only for the engagement it prints. With ?w=1600 it is the light copy of a
-// large picture, for looking at, once there is one.
+// large picture, for looking at, once there is one. Evidence that isn't a picture
+// or a PDF only ever leaves as a download that no browser opens: it can be a page
+// with a script. Its text is in [id]/text.get.ts.
 export default defineEventHandler(async (event) => {
   const user = await resolveSessionUser(event);
   const pt = getQuery(event).pt;
@@ -45,43 +47,17 @@ export default defineEventHandler(async (event) => {
   const buf = lock ? await protectPdf(stored, lock.password) : stored;
   const mime = light ? sniffMime(light)! : asset.mime;
   const name = asset.originalName || asset.path.split("/").at(-1)!;
+  const onlyKept = asset.kind === "evidence" && !["picture", "pdf"].includes(fileShape(asset.mime));
   setResponseHeaders(event, {
-    "Content-Type": mime,
+    "Content-Type": onlyKept ? "application/octet-stream" : mime,
     "Content-Length": String(buf.length),
     ...cache(!!light),
     // An SVG opened directly must not run script, nor show a form that looks like ours. Browsers show no PDF in a sandbox.
     "Content-Security-Policy": `default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; form-action 'none'; base-uri 'none'; frame-ancestors 'self'${asset.mime === "application/pdf" ? "" : "; sandbox"}`,
-    "Content-Disposition": contentDisposition(light ? `${name.replace(/\.\w+$/, "")}-${LIGHT_WIDTH}.${mime.split("/")[1]}` : name, asset.kind === "docx" || (asset.mime === "application/pdf" && getQuery(event).download) ? "attachment" : "inline"),
+    "Content-Disposition": contentDisposition(light ? `${name.replace(/\.\w+$/, "")}-${LIGHT_WIDTH}.${mime.split("/")[1]}` : name, onlyKept || asset.kind === "docx" || (asset.mime === "application/pdf" && getQuery(event).download) ? "attachment" : "inline"),
   });
   return buf;
 });
-
-async function mayReadEvidence(asset: { id: string; createdById: string | null }, user: SessionUser | null, printing: string | null): Promise<boolean> {
-  const uses = await prisma.evidence.findMany({ where: { assetId: asset.id }, select: { internal: true, finding: true } });
-  const delivered = async () => [...new Set((await deliveredWith(asset.id)).map((v) => v.engagementId))];
-  if (!user) {
-    return uses.some((u) => !u.internal && u.finding.engagementId === printing) || (await delivered()).some((id) => id === printing);
-  }
-  const inbox = { evidence: { some: { assetId: asset.id } } };
-  const reports = await prisma.inboxItem.count({ where: inbox });
-  if (reports && (await prisma.inboxItem.count({ where: { AND: [inbox, inboxScope(user)] } }))) return true;
-  for (const u of uses) {
-    const a = await findingAccessFor(user, u.finding);
-    if (a && (a.view === "full" || !u.internal)) return true;
-  }
-  // A delivered report is read whole and stays as it was: whoever may open it
-  // sees the evidence printed in it, also on findings for other systems in the
-  // engagement, and also when the picture on the finding was replaced since. Not
-  // when the testers made it internal afterwards.
-  const inReports = await delivered();
-  for (const id of inReports) {
-    if (uses.some((u) => u.internal && u.finding.engagementId === id)) continue;
-    const engagement = await prisma.engagement.findUnique({ where: { id } });
-    if (engagement && (await engagementAccessFor(user, engagement))) return true;
-  }
-  // Just uploaded, not attached yet: only the uploader.
-  return !uses.length && !reports && !inReports.length && asset.createdById === user.id;
-}
 
 /** Images pasted into a finding or report section: whoever can open the engagement, and its print renderer. */
 async function mayReadEngagementImage(engagementId: string, user: SessionUser | null, printing: string | null): Promise<boolean> {

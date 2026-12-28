@@ -160,11 +160,7 @@ const blocks = computed<{ key: Text; label: string; placeholder: string }[]>(() 
       <img ref="shown" :src="lightAssetUrl(item.assetId!)" :alt="item.caption" :width="item.width ?? undefined" :height="item.height ?? undefined" :style="room" loading="lazy" class="h-auto max-h-80 w-auto max-w-full object-contain" @load="there = true" />
     </button>
 
-    <a v-else-if="item.assetId" :href="findingAssetUrl(item.assetId)" target="_blank" rel="noopener" class="mt-1 inline-flex items-center gap-1.5 rounded-md border border-line px-2.5 py-1.5 text-sm text-ink-2 hover:bg-hover">
-      <Icon name="paperclip" :size="14" />
-      Open the attached file
-      <Icon name="external-link" :size="12" class="text-faint" />
-    </a>
+    <FindingEvidenceFile v-else-if="item.assetId" class="mt-1" :asset-id="item.assetId" :file="item.file" />
 
     <Dialog v-model:open="zoom" size="xl" :title="item.caption || 'Screenshot'" body-class="p-0">
       <div class="sk-scroll max-h-[78vh] overflow-auto bg-sunken p-3">
