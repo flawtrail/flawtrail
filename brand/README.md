@@ -50,6 +50,6 @@ front of the same shore. `banners.ts` draws them, light and dark, 1600 × 400:
 node brand/banners.ts flawtrail-go ../flawtrail-go/.github
 ```
 
-The other names are `plugins`, `flawtrail-python`, `flawtrail-burp` and `hosting`. They use the
+The other names are `plugins`, `flawtrail-python`, `flawtrail-burp`, `vdp` and `hosting`. They use the
 icons in `plugins/`, the covers on the website and the shore of `github-readme-*.png`, so draw
 them again when those change.

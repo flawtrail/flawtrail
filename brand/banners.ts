@@ -60,6 +60,21 @@ const BANNERS: Record<string, Banner> = {
       .finding p { font: 700 36px/1.2 "Manrope Variable"; letter-spacing: -0.035em; }
       .finding span { display: inline-block; margin-top: 18px; padding: 4px 18px; border-radius: 10px; background: var(--sk-sev-medium-soft); color: var(--sk-sev-medium-ink); font: 600 32px/1.3 "Inter Variable"; }`,
   },
+  // Two parts of the page, as whoever found something sees them.
+  "vdp": {
+    says: "Security reports from anyone",
+    shows: () => `
+      <div class="panel page"><h2>Found a<br>vulnerability?</h2><b>Report it</b></div>
+      <div class="panel times"><p>Fixed within</p>${[["critical", "Critical", "7 days"], ["high", "High", "30 days"], ["medium", "Medium", "90 days"]].map(([s, word, time]) => `<div><span style="background:var(--sk-sev-${s}-soft);color:var(--sk-sev-${s}-ink)">${word}</span>${time}</div>`).join("")}</div>`,
+    style: `
+      .page { left: 728px; top: 66px; width: 420px; height: 268px; padding: 42px 38px; }
+      .page h2 { font: 800 49px/1.1 "Manrope Variable"; letter-spacing: -0.045em; }
+      .page b { display: inline-block; margin-top: 24px; padding: 0 26px; border-radius: 14px; background: var(--sk-accent); color: var(--sk-accent-ink); font: 600 32px/62px "Inter Variable"; letter-spacing: -0.02em; }
+      .times { left: 1176px; top: 40px; width: 376px; height: 320px; padding: 22px 0 0; font: 600 32px/1.2 "Inter Variable"; letter-spacing: -0.02em; }
+      .times p { padding: 0 30px 16px; font-weight: 500; color: var(--sk-muted); }
+      .times div { display: flex; align-items: center; justify-content: space-between; height: 78px; padding: 0 30px; border-top: 2px solid var(--sk-line); }
+      .times span { padding: 4px 16px; border-radius: 10px; }`,
+  },
   // One server, and on it an installation of its own for each customer.
   "hosting": {
     says: "Hosted for customers",
