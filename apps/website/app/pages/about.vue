@@ -27,7 +27,7 @@ const FACTS = [
   ...(COMPANY.address ? [{ what: t("company.address"), text: COMPANY.address }] : []),
   { what: t("company.country"), text: frame("country") },
   { what: t("company.mail"), text: SITE.mail, to: writeTo(t("subject")) },
-  { what: t("company.holes"), text: t("company.how"), to: "/docs/security" },
+  { what: t("company.security"), text: t("company.how"), to: "/docs/security" },
 ];
 
 usePage({

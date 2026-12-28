@@ -36,7 +36,7 @@
     "address": "Address",
     "country": "Country",
     "mail": "Mail",
-    "holes": "Security vulnerabilities",
+    "security": "Security vulnerabilities",
     "how": "How to tell us",
     "agreements": "Agreements for <link>hosting and help</link> are with this company."
   },

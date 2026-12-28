@@ -36,7 +36,7 @@
     "address": "Adresse",
     "country": "Land",
     "mail": "E-post",
-    "holes": "Sårbarheter",
+    "security": "Sårbarheter",
     "how": "Slik sier du fra",
     "agreements": "Avtaler om <link>drift og hjelp</link> er med dette selskapet."
   },

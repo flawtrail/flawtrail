@@ -34,7 +34,7 @@ the guides of that version on flawtrail.com.
 A version with something after it, such as `v0.3.0-beta.1`, is marked as a
 trial and doesn't become `latest`.
 
-Every Monday, `holes.yml` looks for new vulnerabilities in the packages and the images as they are on `main`.
+Every Monday, `vulnerabilities.yml` looks for new vulnerabilities in the packages and the images as they are on `main`.
 When it fails, fix what it names and release a new version.
 
 ## Change the website

@@ -34,7 +34,7 @@ if (!images || !version || (monitoring && monitoring !== "--monitoring")) {
 const known = fileURLToPath(new URL("../.trivyignore.yaml", import.meta.url));
 const named = (file) => [...readFileSync(new URL(`../${file}`, import.meta.url), "utf8").matchAll(/^ +image: (\S+)/gm)].map((m) => m[1]);
 
-const HOLES = 3;
+const FOUND = 3;
 
 /**
  * Whether it is clean. Trivy keeps its list of vulnerabilities in the volume between two images. What
@@ -45,11 +45,11 @@ function clean(image, options) {
   const r = spawnSync(
     "docker",
     ["run", "--rm", "-v", "/var/run/docker.sock:/var/run/docker.sock", "-v", "flawtrail-trivy:/root/.cache", "-v", `${known}:/known.yaml:ro`, TRIVY]
-      .concat(["image", "--quiet", "--scanners", "vuln", "--ignore-unfixed", "--table-mode", "detailed", "--exit-code", String(HOLES)], options, image),
+      .concat(["image", "--quiet", "--scanners", "vuln", "--ignore-unfixed", "--table-mode", "detailed", "--exit-code", String(FOUND)], options, image),
     { stdio: "inherit" },
   );
   if (r.error) throw r.error;
-  if (r.status !== 0 && r.status !== HOLES) {
+  if (r.status !== 0 && r.status !== FOUND) {
     console.error(`\nCouldn't look into ${image}. That says nothing about vulnerabilities in it.`);
     process.exit(2);
   }

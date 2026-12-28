@@ -1051,7 +1051,7 @@ vectors, HTTP evidence.
   flawtrail.com, which nobody needs to run Flawtrail.
 - They are built on Debian and run on Alpine, without npm. `scripts/scan-images.mjs`
   stops a release when an update would fix a known vulnerability in one of them, and
-  `holes.yml` looks again every week.
+  `vulnerabilities.yml` looks again every week.
 - The build installs dependencies with pnpm's hoisted layout: Nitro's server
   bundle must find every package by its plain name. `@ark-ui/vue` is bundled
   into the server build for the same reason.
