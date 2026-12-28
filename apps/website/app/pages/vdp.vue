@@ -40,7 +40,7 @@ usePage({
     <section class="border-y border-line bg-panel" aria-labelledby="sealed">
       <div class="site-wide py-20 lg:py-28">
         <h2 id="sealed" class="site-h2">Only you can read it</h2>
-        <p class="mt-4 max-w-[62ch] text-body text-ink-2">The report is encrypted before it leaves their browser, attachments too. The key that opens it is on your computer, and never on the server.</p>
+        <p class="mt-4 max-w-[62ch] text-body text-ink-2">The report is encrypted before it leaves their browser, attachments too. Only you have the key that decrypts it, and it is never on the server.</p>
         <SealedReport class="mt-10" />
         <p class="mt-10 max-w-[68ch] text-body text-ink-2">Somebody who breaks into the server finds files they can't decrypt, and can't reply in your name. They could change the page itself, and read what people write from then on. That is true of every page that encrypts in the browser, so there is a public key for people who would rather encrypt the report themselves. <a :href="`${VDP}/blob/main/docs/PROTOCOL.md`" class="site-link">How the encryption works</a></p>
       </div>
@@ -68,7 +68,16 @@ usePage({
       </div>
     </section>
 
-    <section class="site-wide grid grid-cols-1 items-start gap-x-14 gap-y-10 py-20 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:py-28" aria-labelledby="yours">
+    <section class="site-wide py-20 lg:py-28" aria-labelledby="letterbox">
+      <h2 id="letterbox" class="site-h2">You reply from {{ SITE.name }}</h2>
+      <div class="mt-4 grid gap-x-14 gap-y-3 text-body text-ink-2 lg:grid-cols-2">
+        <p class="max-w-[58ch]">The plugin <NuxtLink to="/plugins/letterbox" class="site-link">Letterbox</NuxtLink> fetches new reports every five minutes, decrypts them and puts them in the inbox, files included. Accept one as a finding, and it goes through the same steps as every other.</p>
+        <p class="max-w-[58ch]">Write a reply, change the status or the severity, and see which of the dates you promised are close. The page is edited there too, with a preview. If you don't use {{ SITE.name }}, there is a command line tool.</p>
+      </div>
+      <LazyAppPicture hydrate-never class="mt-12" name="letterbox" alt="A report in Letterbox: what the reporter wrote, whether it is in scope, both severities side by side, and the dates that were promised" />
+    </section>
+
+    <section class="site-wide grid grid-cols-1 items-start gap-x-14 gap-y-10 border-t border-line py-20 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:py-28" aria-labelledby="yours">
       <div>
         <h2 id="yours" class="site-h2">One file is the whole page</h2>
         <p class="mt-4 max-w-[58ch] text-body text-ink-2">Your policy, what is in scope, how fast you answer and what it looks like are all in <code class="font-mono text-[0.92em] text-ink">page.yaml</code>. Mistakes are found before the page changes.</p>
@@ -82,8 +91,7 @@ usePage({
       <div class="site-wide grid grid-cols-1 items-start gap-x-14 gap-y-10 py-20 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:py-28">
         <div>
           <h2 id="run" class="site-h2">A small server of its own</h2>
-          <p class="mt-4 max-w-[52ch] text-body text-ink-2">It is one container and one folder of encrypted files, without a database. It is open to the whole internet, so it doesn't stand next to {{ SITE.name }} and doesn't know where that is.</p>
-          <p class="mt-3 max-w-[52ch] text-body text-ink-2">A plugin that brings the reports into {{ SITE.name }} is on its way. Until then you read and answer them with a command line tool.</p>
+          <p class="mt-4 max-w-[52ch] text-body text-ink-2">It is one container and one folder of encrypted files, without a database. It is open to the whole internet, so it doesn't stand next to {{ SITE.name }} and doesn't know where that is. {{ SITE.name }} asks it for reports, and never the other way round.</p>
         </div>
         <div>
           <h3 class="site-h3">Try it with an invented company</h3>
