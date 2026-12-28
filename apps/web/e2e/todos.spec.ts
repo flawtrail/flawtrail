@@ -90,3 +90,27 @@ test("a new report says what is left to write, also before it is delivered", asy
   await expect(dialog).toHaveCount(0);
   await expect.poll(() => selected(page)).toContain("[TODO: Describe");
 });
+
+test("a check before the delivery that fails says so, and nobody delivers before they have answered", async ({ page }) => {
+  const fields = `**/api/engagements/${engagement}/findings/incomplete`;
+  let answer = () => {};
+  const held = new Promise<void>((done) => (answer = done));
+  await page.route(fields, async (route) => {
+    await held;
+    await route.abort();
+  });
+  await page.goto(`/engagements/${engagement}/report?deliver=1`);
+  const dialog = page.getByRole("dialog", { name: "Deliver the report" });
+  const deliver = dialog.getByRole("button", { name: /Deliver version/ });
+  await expect(dialog.getByText(/left in the text/)).toBeVisible();
+  await expect(deliver).toBeDisabled();
+  answer();
+  await expect(dialog.getByRole("alert")).toContainText("Couldn't check the report for missing fields.");
+  await expect(deliver).toBeEnabled();
+  await expectNoHorizontalOverflow(page);
+
+  await page.unroute(fields);
+  await dialog.getByRole("button", { name: "Try again" }).click({ delay: 100 });
+  await expect(dialog.getByRole("alert")).toHaveCount(0);
+  await expect(deliver).toBeEnabled();
+});

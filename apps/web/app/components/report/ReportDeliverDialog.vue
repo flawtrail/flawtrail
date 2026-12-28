@@ -34,14 +34,39 @@ function nextLabel(): string {
   return m[2] !== undefined ? `${m[1]}.${Number(m[2]) + 1}` : String(Number(m[1]) + 1);
 }
 
-const { checks, loading: checking, run: runChecks } = usePluginChecks("delivery", () => props.engagement.id);
+const { checks, loading: checking, failed: pluginsFailed, run: runChecks } = usePluginChecks("delivery", () => props.engagement.id);
+
+// What is looked at before each delivery, in the words of the message for when that couldn't be done.
+const CHECKS = {
+  "unfinished text": checkTodos,
+  "missing fields": checkFields,
+  "attack paths with missing findings": checkPaths,
+  "changes by agents": checkSections,
+};
+type Check = keyof typeof CHECKS;
+const unchecked = ref<Check[]>([]);
+const looking = ref(false);
+let turn = 0;
+/** No warning must mean that there is nothing to warn about: until they have answered, nobody can deliver, and one that fails says so. */
+async function look(which = Object.keys(CHECKS) as Check[]) {
+  const mine = ++turn;
+  looking.value = true;
+  const done = await Promise.allSettled(which.map((w) => CHECKS[w]()));
+  if (mine !== turn) return;
+  unchecked.value = which.filter((_, i) => done[i]!.status === "rejected");
+  looking.value = false;
+}
+const failed = computed(() => [...unchecked.value, ...(pluginsFailed.value ? ["what the plugins check"] : [])]);
+function lookAgain() {
+  if (pluginsFailed.value) void runChecks();
+  if (unchecked.value.length) void look(unchecked.value);
+}
+const wait = { timeout: 30_000 };
 function start() {
   if (!open.value) return;
   if (!props.engagement.pluginsExcluded) void runChecks();
-  void checkTodos();
-  void checkPaths();
-  void checkFields();
-  void checkSections();
+  unchecked.value = [];
+  void look();
   versionLabel.value = nextLabel();
   note.value = "";
   error.value = "";
@@ -56,11 +81,11 @@ const { data: ws } = useWorkspace();
 const todos = ref<{ where: string; text: string; to?: string; section?: string; n: number }[]>([]);
 async function checkTodos() {
   todos.value = [];
-  const words = ws.value?.todoWords ?? [];
+  if (!ws.value) throw new Error("The words to look for aren't loaded.");
+  const words = ws.value.todoWords;
   if (!words.length) return;
   const at = `/engagements/${props.engagement.id}`;
-  const r = await $fetch<{ sections: { id: string; title: string; content: DocNode | null }[]; data: ReportData }>(`/api${at}/report`, { query: { drafts: "0" } }).catch(() => null);
-  if (!r) return;
+  const r = await $fetch<{ sections: { id: string; title: string; content: DocNode | null }[]; data: ReportData }>(`/api${at}/report`, { query: { drafts: "0" }, ...wait });
   const part = (key: string) => NARRATIVE_FIELDS.find((x) => x.key === key)!.label;
   todos.value = [
     ...r.sections.flatMap((s) => findTodos(s.content, words).map((t, n) => ({ where: s.title, text: t.text, section: s.id, n }))),
@@ -79,7 +104,7 @@ const left = ref<{ title: string; n: number }[]>([]);
 async function checkPaths() {
   left.value = [];
   if (!props.engagement.counts.attackPaths) return;
-  const { items, section } = await $fetch<{ items: AttackPathData[]; section: unknown }>(`/api/engagements/${props.engagement.id}/attack-paths`).catch(() => ({ items: [], section: null }));
+  const { items, section } = await $fetch<{ items: AttackPathData[]; section: unknown }>(`/api/engagements/${props.engagement.id}/attack-paths`, wait);
   if (section) left.value = items.filter((p) => p.inReport).map((p) => ({ title: p.title, n: notInReport(p).length })).filter((p) => p.n);
 }
 
@@ -87,17 +112,17 @@ async function checkPaths() {
 const incomplete = ref<{ id: string; ref: string; labels: string[] }[]>([]);
 async function checkFields() {
   incomplete.value = [];
-  const r = await $fetch<{ items: { id: string; ref: string; labels: string[] }[] }>(`/api/engagements/${props.engagement.id}/findings/incomplete`).catch(() => null);
-  if (r) incomplete.value = r.items;
+  const r = await $fetch<{ items: { id: string; ref: string; labels: string[] }[] }>(`/api/engagements/${props.engagement.id}/findings/incomplete`, wait);
+  incomplete.value = r.items;
 }
 // What agents wrote in the report itself has no QA. So whoever delivers it hears what nobody has read.
 const unread = ref<{ id: string; title: string; change: AgentChange }[]>([]);
 async function checkSections() {
   unread.value = [];
-  const r = await $fetch<{ items: { id: string; title: string; change: AgentChange }[] }>(`/api/engagements/${props.engagement.id}/sections/unread`).catch(() => null);
-  if (r) unread.value = r.items;
+  const r = await $fetch<{ items: { id: string; title: string; change: AgentChange }[] }>(`/api/engagements/${props.engagement.id}/sections/unread`, wait);
+  unread.value = r.items;
 }
-function look(section: string) {
+function showChanges(section: string) {
   open.value = false;
   emit("changes", section);
 }
@@ -124,7 +149,7 @@ async function deliver(force = false) {
     const data = err.data?.data;
     if (err.statusCode === 409 && data?.code === "unapproved") unapproved.value = { message: errorMessage(e), byState: data.byState ?? {} };
     else error.value = errorMessage(e, "The report couldn't be delivered.");
-    if (err.statusCode === 409 && data?.code === "sections") await checkSections();
+    if (err.statusCode === 409 && data?.code === "sections") await look(["changes by agents"]);
   } finally {
     busy.value = false;
   }
@@ -190,7 +215,7 @@ async function deliver(force = false) {
           <p>Agents changed {{ plural(unread.length, "section") }} that nobody has marked as read. Delivering includes {{ unread.length === 1 ? "it" : "them" }} as {{ unread.length === 1 ? "it is" : "they are" }}.</p>
           <ul class="mt-1 flex flex-col gap-1">
             <li v-for="s in unread" :key="s.id" class="[overflow-wrap:anywhere]">
-              <button type="button" class="text-left font-medium underline underline-offset-2" @click="look(s.id)">{{ s.title }}</button>
+              <button type="button" class="text-left font-medium underline underline-offset-2" @click="showChanges(s.id)">{{ s.title }}</button>
               <span class="ml-1.5 text-xs">{{ s.change.since ? changedBy(s.change) : addedBy(s.change) }}</span>
             </li>
           </ul>
@@ -198,6 +223,14 @@ async function deliver(force = false) {
       </div>
 
       <PluginChecks :checks="checks" :loading="checking" />
+
+      <p v-if="failed.length" role="alert" class="flex gap-2 rounded-md bg-[var(--sk-attention-soft)] px-3 py-2 text-warning">
+        <Icon name="triangle-alert" :size="15" class="mt-0.5 shrink-0" />
+        <span>
+          Couldn't check the report for {{ new Intl.ListFormat("en-GB").format(failed) }}.
+          <button type="button" class="font-medium underline underline-offset-2" @click="lookAgain">Try again</button>
+        </span>
+      </p>
 
       <div class="grid gap-3 sm:grid-cols-[9rem_1fr]">
         <TextField v-model="versionLabel" label="Version" placeholder="1.0" />
@@ -216,8 +249,8 @@ async function deliver(force = false) {
     </div>
     <template #footer>
       <Button variant="ghost" @click="open = false">Cancel</Button>
-      <Button v-if="unapproved" variant="primary" icon="send" :loading="busy" @click="deliver(true)">Deliver without them</Button>
-      <Button v-else variant="primary" icon="send" :loading="busy" @click="deliver(false)">Deliver version {{ versionLabel || engagement.reports.length + 1 }}</Button>
+      <Button v-if="unapproved" variant="primary" icon="send" :loading="busy || looking" @click="deliver(true)">Deliver without them</Button>
+      <Button v-else variant="primary" icon="send" :loading="busy || looking" @click="deliver(false)">Deliver version {{ versionLabel || engagement.reports.length + 1 }}</Button>
     </template>
   </Dialog>
 </template>

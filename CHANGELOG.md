@@ -9,6 +9,8 @@ need something from you, and says so here.
 - *Accept* on the page of a new finding has a check mark, as in triage. It had the icon for taking something back.
 - Checklists can be added to an engagement again. Its two *Add checklist* buttons opened each other's menu, and
   the menus closed before a choice counted.
+- *Deliver report* waits until its checks have answered, and says when one of them failed. Before, a check that failed
+  looked the same as one that had found nothing.
 - A dialog that opens from a side panel lies on top of it. *New API key* had its *Create* button behind the panel.
 - A very long word in a name no longer runs out of a dialog, a message or the checklists on a phone.
 - When the list of checklists can't be loaded, its menu says so. It said that the library was empty.

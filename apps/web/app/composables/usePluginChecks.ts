@@ -7,9 +7,12 @@ export function usePluginChecks(at: "qa" | "delivery", engagementId: () => strin
   const { plugins } = usePlugins();
   const checks = ref<PluginCheck[]>([]);
   const loading = ref(false);
+  /** They were asked and didn't answer: no advice isn't the same as nothing to say. */
+  const failed = ref(false);
   const any = computed(() => plugins.value.some((p) => p.checks.some((c) => c.at === at)));
   async function run(findingId?: string): Promise<PluginCheck[]> {
     checks.value = [];
+    failed.value = false;
     if (!any.value) return [];
     loading.value = true;
     try {
@@ -17,10 +20,11 @@ export function usePluginChecks(at: "qa" | "delivery", engagementId: () => strin
     } catch {
       // Advice that didn't come must not get in the way.
       checks.value = [];
+      failed.value = true;
     } finally {
       loading.value = false;
     }
     return checks.value;
   }
-  return { checks, loading, run };
+  return { checks, loading, failed, run };
 }
