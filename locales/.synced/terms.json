@@ -97,7 +97,7 @@
       "about": "Approves findings before they go in the report."
     },
     "agent": {
-      "label": "Agent",
+      "label": "AI agent",
       "about": "An AI agent. Its findings arrive in triage."
     },
     "observer": {

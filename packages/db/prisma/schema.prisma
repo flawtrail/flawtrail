@@ -661,6 +661,8 @@ model Engagement {
   aiExcluded      Boolean       @default(false)
   /// Plugins never see it.
   pluginsExcluded Boolean       @default(false)
+  /// The report lists the AI agents on the team too, after the people.
+  agentsInReport  Boolean       @default(false)
   /// Its PDFs have a password, where the organisation leaves that to each engagement.
   pdfProtected    Boolean       @default(false)
   pdfPassword     PdfPassword?

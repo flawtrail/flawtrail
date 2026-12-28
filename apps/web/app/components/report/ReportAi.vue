@@ -1,19 +1,22 @@
 <script setup lang="ts">
-import { AI_ACTIONS, diffWords, type AiAction } from "@flawtrail/core";
-import { applyAiText, insertAiTextAfter, selectionMarkdown, surroundingText } from "@flawtrail/editor";
-import { Button, EmptyState, Icon, Spinner, TextArea, toast } from "@flawtrail/ui";
+import { AI_ACTIONS, diffWords, markdownToDoc, summarySection, type AiAction, type DocNode } from "@flawtrail/core";
+import { applyAiText, insertAiTextAfter, replaceWrittenText, selectionMarkdown, surroundingText, writtenText } from "@flawtrail/editor";
+import { Button, EmptyState, Icon, Select, Spinner, TextArea, toast } from "@flawtrail/ui";
 import type { Editor } from "@tiptap/core";
 
 // The writing assistant for the report. It proposes; the writer decides. A
-// rewrite is shown as a word diff against the selected passage; the
-// executive summary is drafted from the findings on the server (never from
-// what the browser sends) and goes in at the cursor. Either is one step, so
-// Ctrl+Z takes it back.
+// rewrite is shown as a word diff against the selected passage. The
+// executive summary is written from the findings, which the server reads
+// itself, and takes the place of what its section says; tables and figures
+// there stay. Either is one step, so Ctrl+Z takes it back.
 
 const props = defineProps<{
   /** The editor of the section being written (the one last focused). */
   editor: Editor | null;
   sectionTitle: string | null;
+  sections: { id: string; title: string; content: DocNode | null }[];
+  /** The editors of the sections, by their id. */
+  editors: Record<string, Editor>;
   engagementId: string;
   language: string;
   blockedReason: string | null;
@@ -32,6 +35,12 @@ const error = ref("");
 const range = ref<{ from: number; to: number; text: string } | null>(null);
 const target = shallowRef<Editor | null>(null);
 const showDiff = ref(true);
+/** Whether what is shown is a summary, which replaces the text of a whole section. */
+const isSummary = computed(() => action.value === "summarize");
+/** The section somebody chose for the summary, when it isn't the one that was found. */
+const chosen = ref<string | null>(null);
+const summaryIn = computed(() => props.sections.find((s) => s.id === chosen.value) ?? summarySection(props.sections));
+const summaryEditor = computed(() => (summaryIn.value ? (props.editors[summaryIn.value.id] ?? null) : null));
 let abort: AbortController | null = null;
 const prompt = ref<{ focus: () => void } | null>(null);
 
@@ -63,12 +72,13 @@ const selectionActions = computed(() => (Object.keys(AI_ACTIONS) as AiAction[]).
 /** For `translate`: the language to translate to. */
 const to = ref<string>();
 
-async function run(a: AiAction, into?: string) {
-  const ed = props.editor;
+/** `draft`: the summary to change, instead of what the section says. */
+async function run(a: AiAction, into?: string, draft?: string) {
+  const summary = a === "summarize";
+  const ed = summary ? summaryEditor.value : props.editor;
   if (!ed || props.blockedReason) return;
-  const reportScope = AI_ACTIONS[a].scope === "report";
-  const sel = selectionMarkdown(ed);
-  if (!reportScope && !sel.text) {
+  const sel = summary ? { from: 0, to: 0, text: writtenText(ed) } : selectionMarkdown(ed);
+  if (!summary && !sel.text) {
     toast.info("Select the text you want help with first.");
     return;
   }
@@ -77,7 +87,9 @@ async function run(a: AiAction, into?: string) {
   action.value = a;
   to.value = into;
   target.value = ed;
-  range.value = reportScope ? { from: sel.to, to: sel.to, text: "" } : sel;
+  range.value = sel;
+  // A summary is written anew, so word by word there would be little left to read.
+  showDiff.value = !summary;
   output.value = "";
   error.value = "";
   phase.value = "running";
@@ -89,9 +101,9 @@ async function run(a: AiAction, into?: string) {
       body: JSON.stringify({
         action: a,
         target: { kind: "report", id: props.engagementId },
-        text: reportScope ? "" : sel.text,
+        text: draft ?? sel.text,
         instruction: instruction.value,
-        context: props.sendsContext && !reportScope ? surroundingText(ed, sel.from, sel.to) : "",
+        context: props.sendsContext && !summary ? surroundingText(ed, sel.from, sel.to) : "",
         language: props.language,
         to: into,
       }),
@@ -139,12 +151,14 @@ function reset() {
   output.value = "";
   action.value = null;
   target.value = null;
+  instruction.value = "";
 }
 function accept(mode: "replace" | "below") {
   const ed = target.value;
   if (!ed || ed.isDestroyed || !range.value || !output.value) return;
   const { from, to } = range.value;
-  if (mode === "replace" && range.value.text) applyAiText(ed, from, to, output.value);
+  if (mode === "replace" && isSummary.value) replaceWrittenText(ed, output.value);
+  else if (mode === "replace" && range.value.text) applyAiText(ed, from, to, output.value);
   else insertAiTextAfter(ed, to, output.value);
   toast.success(mode === "replace" ? "Replaced. Ctrl+Z undoes it." : "Inserted. Ctrl+Z undoes it.");
   reset();
@@ -153,7 +167,12 @@ function ask() {
   if (!instruction.value.trim()) return;
   void run("custom");
 }
+/** A summary that has been read, once more and with a wish. */
+function again() {
+  if (instruction.value.trim()) void run("summarize", undefined, output.value);
+}
 
+const shown = computed(() => markdownToDoc(output.value));
 const parts = computed(() => (range.value?.text && output.value ? diffWords(range.value.text, output.value) : []));
 onBeforeUnmount(() => abort?.abort());
 </script>
@@ -166,11 +185,11 @@ onBeforeUnmount(() => abort?.abort());
       <div class="rounded-lg border border-line bg-sunken/60 p-3">
         <div class="flex items-center gap-2">
           <Icon name="list-collapse" :size="15" class="text-accent" />
-          <span class="text-sm font-medium text-ink">Draft the executive summary</span>
+          <span class="text-sm font-medium text-ink">Executive summary</span>
         </div>
-        <p class="mt-1 text-xs leading-relaxed text-muted">From the findings as they stand, including those still in QA. It goes in at the cursor<template v-if="sectionTitle"> in “{{ sectionTitle }}”</template>.</p>
-        <Button size="sm" variant="secondary" icon="sparkles" class="mt-2.5" :disabled="!editor" @click="run('summarize')">Draft summary</Button>
-        <p v-if="!editor" class="mt-1.5 text-xs text-faint">Click into the section where it belongs first.</p>
+        <p class="mt-1 text-xs leading-relaxed text-muted">Written from the current findings, including those still in QA. You can read it before it replaces anything.</p>
+        <Select v-if="sections.length > 1" class="mt-2.5" size="xs" label="Section" :model-value="summaryIn?.id" :options="sections.map((s) => ({ value: s.id, label: s.title }))" @update:model-value="chosen = $event ?? null" />
+        <Button size="sm" variant="secondary" icon="sparkles" class="mt-2.5" :disabled="!summaryEditor?.isEditable" @click="run('summarize')">Write summary</Button>
       </div>
 
       <div>
@@ -216,14 +235,21 @@ onBeforeUnmount(() => abort?.abort());
         <template v-if="showDiff && parts.length && phase === 'done'">
           <span v-for="(p, i) in parts" :key="i" :class="p.added ? 'sk-diff-add' : p.removed ? 'sk-diff-del' : ''" class="whitespace-pre-wrap">{{ p.value }}</span>
         </template>
-        <span v-else class="whitespace-pre-wrap">{{ output }}</span>
+        <EngDocText v-else :doc="shown" />
       </div>
+      <p v-if="isSummary && phase === 'done'" class="-mt-1 text-xs leading-relaxed text-muted">
+        <template v-if="range?.text">Replaces the text in “{{ summaryIn?.title }}”. Tables and figures there stay.</template>
+        <template v-else>Goes into “{{ summaryIn?.title }}”.</template>
+      </p>
 
       <div class="flex flex-wrap items-center gap-2">
         <Button v-if="phase === 'running'" size="sm" variant="secondary" icon="square" @click="stop">Stop</Button>
         <template v-else-if="phase === 'done'">
-          <Button v-if="range?.text" size="sm" variant="primary" icon="check" @click="accept('replace')">Replace selection</Button>
-          <Button size="sm" :variant="range?.text ? 'secondary' : 'primary'" icon="arrow-down-to-line" @click="accept('below')">{{ range?.text ? "Insert below" : "Insert" }}</Button>
+          <Button v-if="isSummary" size="sm" variant="primary" icon="check" @click="accept('replace')">{{ range?.text ? "Replace text" : "Insert" }}</Button>
+          <template v-else>
+            <Button size="sm" variant="primary" icon="check" @click="accept('replace')">Replace selection</Button>
+            <Button size="sm" variant="secondary" icon="arrow-down-to-line" @click="accept('below')">Insert below</Button>
+          </template>
           <Button size="sm" variant="ghost" icon="refresh-cw" @click="action && run(action, to)">Try again</Button>
           <Button size="sm" variant="ghost" @click="reset">Discard</Button>
         </template>
@@ -232,6 +258,10 @@ onBeforeUnmount(() => abort?.abort());
           <input v-model="showDiff" type="checkbox" class="accent-[var(--sk-accent)]" /> Show changes
         </label>
       </div>
+      <form v-if="isSummary && phase === 'done'" class="flex flex-col gap-2 border-t border-line pt-3" @submit.prevent="again">
+        <TextArea v-model="instruction" label="What should be different?" :rows="2" placeholder="Shorter, or more about the customer portal" @keydown.enter.exact.prevent="again" />
+        <Button size="sm" variant="secondary" icon="sparkles" type="submit" class="self-start" :disabled="!instruction.trim()">Write it again</Button>
+      </form>
     </template>
   </div>
 </template>

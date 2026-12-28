@@ -19,6 +19,7 @@ const body = z
     fields: z.record(z.string(), z.unknown()),
     aiExcluded: z.boolean(),
     pluginsExcluded: z.boolean(),
+    agentsInReport: z.boolean(),
   })
   .partial();
 

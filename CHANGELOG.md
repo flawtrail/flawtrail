@@ -39,6 +39,17 @@ than half of what the originals do.
 - **Bug bounty 1.4.0: the same report isn't sent to HackerOne twice.** Flawtrail looks for one with the
   same title before it sends, and says which one it is. The window also says why files don't go along.
 
+### Reports
+
+- **The AI assistant writes a better executive summary, and replaces the old one.** It takes the place of
+  the text in the section, and the tables and figures there stay. It is a short text for management
+  without a title of its own, instead of a list of every finding. You can say what should be different
+  and have it written again before you accept it.
+- **Reports name only the people on the team.** AI agents were listed among them. If you want them in the
+  report, turn on *List AI agents in the report* under the engagement's **Settings → Team**: they then
+  come after the people, marked as AI agents. Reports that are delivered already don't change.
+- The titles of sections no longer show a small scroll bar with some typefaces.
+
 ### Pictures
 
 - **Screenshots in PDF and Word reports keep every detail**, so small text has no smudges around it any

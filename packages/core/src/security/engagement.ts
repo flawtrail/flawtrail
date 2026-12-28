@@ -45,7 +45,7 @@ export const MEMBER_ROLE_META: Record<MemberRole, { label: string; description: 
   lead: { label: "Lead", description: "Runs the engagement, writes the summary, delivers the report." },
   tester: { label: "Tester", description: "Tests and writes findings." },
   reviewer: { label: "QA reviewer", description: "Approves findings before they go in the report." },
-  agent: { label: "Agent", description: "An AI agent. Its findings arrive in triage." },
+  agent: { label: "AI agent", description: "An AI agent. Its findings arrive in triage." },
   observer: { label: "Observer", description: "Reads along." },
 };
 

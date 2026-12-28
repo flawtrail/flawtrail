@@ -196,10 +196,11 @@ export async function loadReportSource(prisma: PrismaClient | Prisma.Transaction
       customer: e.customer?.name ?? "",
       lead: lead?.name ?? "",
     },
-    team: e.members.map((m) => ({
+    team: [...e.members.filter((m) => m.user.kind !== "agent"), ...(e.agentsInReport ? e.members.filter((m) => m.user.kind === "agent") : [])].map((m) => ({
       name: m.user.name,
       role: roleIn(language, m.role),
       organisation: m.user.vendor?.name ?? orgName,
+      agent: m.user.kind === "agent",
     })),
     systems: e.systems.map(({ system: s }) => ({
       key: s.key,

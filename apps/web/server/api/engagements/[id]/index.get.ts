@@ -45,6 +45,7 @@ export default defineEventHandler(async (event) => {
     fields: e.fields,
     aiExcluded: e.aiExcluded,
     pluginsExcluded: e.pluginsExcluded,
+    agentsInReport: e.agentsInReport,
     pdf: { mode: org.pdfPasswords, protected: pdfIsProtected(org.pdfPasswords, e.pdfProtected) },
     startDate: iso(e.startDate),
     endDate: iso(e.endDate),

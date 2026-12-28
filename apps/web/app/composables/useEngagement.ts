@@ -21,6 +21,7 @@ export interface EngagementDetail {
   fields: Record<string, unknown>;
   aiExcluded: boolean;
   pluginsExcluded: boolean;
+  agentsInReport: boolean;
   /** Whether its PDFs have a password, and who decided that. */
   pdf: { mode: PdfPasswordMode; protected: boolean };
   startDate: string | null;

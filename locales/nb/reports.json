@@ -124,7 +124,7 @@
     "lead": "Testleder",
     "tester": "Tester",
     "reviewer": "Kvalitetssikrer",
-    "agent": "Agent",
+    "agent": "AI-agent",
     "observer": "Observatør"
   },
   "testType": {

@@ -144,15 +144,26 @@ watch(
     savedTeam.value = JSON.stringify(team.value.map((m) => [m.id, m.role]));
   },
 );
+const agentsInReport = ref(e.value.agentsInReport);
+watch(
+  () => e.value.agentsInReport,
+  (on, before) => agentsInReport.value === before && (agentsInReport.value = on),
+);
+const reportDirty = computed(() => agentsInReport.value !== e.value.agentsInReport);
+const hasAgents = computed(() => team.value.some((m) => m.kind === "agent"));
 const noLead = computed(() => !team.value.some((m) => m.role === "lead"));
 const savingTeam = ref(false);
 async function saveTeam() {
   if (noLead.value) return;
   savingTeam.value = true;
   try {
-    await api(`/api/engagements/${e.value.id}/team`, { method: "PUT", body: { members: team.value.map((m) => ({ userId: m.id, role: m.role })), known: (JSON.parse(savedTeam.value) as string[][]).map((m) => m.join(":")) } });
-    savedTeam.value = JSON.stringify(team.value.map((m) => [m.id, m.role]));
-    toast.success("Team saved", { description: "People taken off the team lost access at once." });
+    const people = teamDirty.value;
+    if (people) {
+      await api(`/api/engagements/${e.value.id}/team`, { method: "PUT", body: { members: team.value.map((m) => ({ userId: m.id, role: m.role })), known: (JSON.parse(savedTeam.value) as string[][]).map((m) => m.join(":")) } });
+      savedTeam.value = JSON.stringify(team.value.map((m) => [m.id, m.role]));
+    }
+    if (reportDirty.value) await api(`/api/engagements/${e.value.id}`, { method: "PATCH", body: { agentsInReport: agentsInReport.value } });
+    toast.success("Team saved", { description: people ? "People taken off the team lost access at once." : undefined });
     await refresh();
   } finally {
     savingTeam.value = false;
@@ -241,6 +252,7 @@ async function destroy() {
 
     <SettingsSection id="team" title="Team" description="Who works on this engagement. Only the team (and security leads) can open it before delivery.">
       <EngTeamEditor v-model="team" :people="colleagues" :agents="ws?.agents ?? []" :can-edit="canEdit" />
+      <Switch v-if="hasAgents || agentsInReport" v-model="agentsInReport" label="List AI agents in the report" help="Listed after the people and marked as AI agents. When this is off, the report names only the people." :disabled="!canEdit" />
       <dl class="grid grid-cols-[96px_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-xs">
         <template v-for="r in MEMBER_ROLES" :key="r">
           <dt class="font-medium text-ink-2">{{ MEMBER_ROLE_META[r].label }}</dt>
@@ -248,9 +260,9 @@ async function destroy() {
         </template>
       </dl>
       <div v-if="canEdit" class="flex flex-wrap items-center justify-end gap-2">
-        <span v-if="teamDirty" class="mr-auto text-xs text-muted">Unsaved changes</span>
-        <Button v-if="teamDirty" variant="ghost" size="sm" @click="team = teamFrom()">Discard</Button>
-        <Button variant="primary" size="sm" :loading="savingTeam" :disabled="!teamDirty || noLead" @click="saveTeam">Save team</Button>
+        <span v-if="teamDirty || reportDirty" class="mr-auto text-xs text-muted">Unsaved changes</span>
+        <Button v-if="teamDirty || reportDirty" variant="ghost" size="sm" @click="(team = teamFrom()), (agentsInReport = e.agentsInReport)">Discard</Button>
+        <Button variant="primary" size="sm" :loading="savingTeam" :disabled="!(teamDirty || reportDirty) || noLead" @click="saveTeam">Save team</Button>
       </div>
     </SettingsSection>
 

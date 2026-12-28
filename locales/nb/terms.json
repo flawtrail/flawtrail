@@ -97,7 +97,7 @@
       "about": "Godkjenner funn før de kommer med i rapporten."
     },
     "agent": {
-      "label": "Agent",
+      "label": "AI-agent",
       "about": "En AI-agent. Funnene dens kommer til triage."
     },
     "observer": {

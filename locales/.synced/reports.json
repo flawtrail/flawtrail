@@ -124,7 +124,7 @@
     "lead": "Lead",
     "tester": "Tester",
     "reviewer": "QA reviewer",
-    "agent": "Agent",
+    "agent": "AI agent",
     "observer": "Observer"
   },
   "testType": {

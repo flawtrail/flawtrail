@@ -10,6 +10,8 @@ test.skip(!/^http:\/\/localhost[:/]/.test(process.env.E2E_BASE_URL ?? "http://lo
 
 const BEFORE = "The results was very good this quarter.";
 const AFTER = "The results were excellent this quarter.";
+/** With the title that some models add, though nobody asked for one. */
+const SUMMARY = "## Executive summary\n\nAnybody could open the invoices of others.\n\nCheck who asks before anything else.";
 
 /** A component whose first version has a mistake, repaired once the compiler's message comes back. */
 const designed = (user: string) =>
@@ -95,7 +97,9 @@ test.beforeAll(async ({ playwright, baseURL }) => {
           : '<summary>A green cover.</summary><value name="cover.background">#0b3d2e</value>'
         : messages[0].content.startsWith("You write report components")
           ? designed(user)
-          : passage.replace("was very good", "were excellent");
+          : user.includes("<findings>")
+            ? SUMMARY
+            : passage.replace("was very good", "were excellent");
       res.writeHead(200, { "content-type": "text/event-stream" });
       for (const piece of answer.match(/[\s\S]{1,10}/g) ?? []) res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: piece } }] })}\n\n`);
       res.write(`data: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: "stop" }] })}\n\n`);
@@ -158,6 +162,49 @@ test("the assistant proposes a change, the writer accepts it, and undo brings th
     expect(last.user).toContain(`<passage>\n${BEFORE}\n</passage>`);
   } finally {
     await page.request.delete(`/api/findings/${id}`, { headers });
+  }
+});
+
+test("a new executive summary takes the place of the old one, without a second title", async ({ page, baseURL }) => {
+  const headers = { origin: baseURL! };
+  const made = await page.request.post("/api/engagements", { data: { title: `Summary check ${Date.now()}`, type: "web_app" }, headers });
+  expect(made.ok(), await made.text()).toBe(true);
+  const { id } = (await made.json()) as { id: string };
+  try {
+    await page.request.post(`/api/engagements/${id}/findings`, { data: { title: "Invoices of others can be read", severity: "high" }, headers });
+    await page.goto(`/engagements/${id}/report`);
+    const section = page.locator(".ProseMirror").first();
+    await expect(section).toHaveAttribute("contenteditable", "true");
+    await section.locator("p").first().click();
+    await page.keyboard.press("Control+Home");
+    await page.keyboard.type("Written by hand. ");
+    // Edits right after each other undo as one step.
+    await page.waitForTimeout(600);
+    const overview = section.locator('[data-name="severity-summary"]');
+    await expect(overview).toBeVisible();
+
+    await page.getByRole("button", { name: "Assistant", exact: true }).click();
+    await page.getByRole("button", { name: "Write summary" }).click();
+    await expect(page.getByText("Anybody could open the invoices of others.")).toBeVisible();
+    await expect(page.getByText("Replaces the text in “Executive summary”.")).toBeVisible();
+    await expect(section, "nothing changes before the writer accepts").toContainText("Written by hand.");
+    expect(received.at(-1)!.user).toContain("F-01 High: Invoices of others can be read");
+    expect(received.at(-1)!.user).toMatch(/<passage>\n[\s\S]*Written by hand\./);
+
+    await page.getByLabel("What should be different?").fill("Shorter");
+    await page.getByRole("button", { name: "Write it again" }).click();
+    await expect(page.getByRole("button", { name: "Replace text" })).toBeVisible();
+    expect(received.at(-1)!.user, "a wish is about what was just proposed").toMatch(/<passage>\nAnybody could open[\s\S]*Shorter$/);
+
+    await page.getByRole("button", { name: "Replace text" }).click();
+    await expect(section.locator("p").first()).toHaveText("Anybody could open the invoices of others.");
+    await expect(section).not.toContainText("Written by hand.");
+    await expect(section).not.toContainText("Executive summary");
+    await expect(overview, "the overview by severity stays").toBeVisible();
+    await page.keyboard.press("Control+z");
+    await expect(section).toContainText("Written by hand.");
+  } finally {
+    await page.request.delete(`/api/engagements/${id}`, { headers });
   }
 });
 

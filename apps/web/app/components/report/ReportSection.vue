@@ -175,6 +175,8 @@ const menu = computed<MenuEntry[]>(() => [
 .sk-rep-title {
   field-sizing: content;
   resize: none;
+  /* As tall as its text. Without this, a typeface with tall letters gets a scroll bar. */
+  overflow: hidden;
   overflow-wrap: anywhere;
   flex: 1;
   min-width: 0;

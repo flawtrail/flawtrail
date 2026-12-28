@@ -1,5 +1,6 @@
 import type { Editor } from "@tiptap/core";
 import type { Node as PMNode } from "@tiptap/pm/model";
+import { TextSelection } from "@tiptap/pm/state";
 import { markdownToBlocks } from "@flawtrail/core";
 
 // The bridge between the editor and the writing assistant: the selection
@@ -98,6 +99,35 @@ export function applyAiText(editor: Editor, from: number, to: number, md: string
   } else {
     chain.insertContentAt({ from, to }, blocks).run();
   }
+}
+
+const TEXT = new Set(["paragraph", "heading", "bulletList", "orderedList", "taskList", "blockquote", "callout"]);
+/** The blocks somebody wrote. Not components, tables, figures and code, or a list with one of them in it. */
+function writtenBlocks(doc: PMNode): { node: PMNode; from: number; to: number }[] {
+  const out: { node: PMNode; from: number; to: number }[] = [];
+  doc.forEach((node, from) => {
+    let text = TEXT.has(node.type.name);
+    node.descendants((n) => void (text &&= n.isInline || TEXT.has(n.type.name) || n.type.name === "listItem" || n.type.name === "taskItem"));
+    if (text) out.push({ node, from, to: from + node.nodeSize });
+  });
+  return out;
+}
+
+/** What is written in the whole document, as light markdown. */
+export const writtenText = (editor: Editor): string => writtenBlocks(editor.state.doc).flatMap((b) => blockMarkdown(b.node)).filter((t) => t.trim()).join("\n\n");
+
+/** Put the answer where that text was, as one undoable step. Everything else in the document stays. */
+export function replaceWrittenText(editor: Editor, md: string): void {
+  const blocks = markdownToBlocks(md);
+  if (!blocks.length) return;
+  const { tr, doc, schema } = editor.state;
+  const [first, ...rest] = writtenBlocks(doc);
+  for (const b of rest.reverse()) tr.delete(b.from, b.to);
+  const at = first?.from ?? 0;
+  tr.replaceWith(at, first?.to ?? 0, blocks.map((b) => schema.nodeFromJSON(b)));
+  tr.setSelection(TextSelection.near(tr.doc.resolve(at + 1))).scrollIntoView();
+  editor.view.dispatch(tr);
+  editor.view.focus();
 }
 
 /** Insert the answer as new blocks after the selection's last block. */

@@ -12,4 +12,4 @@ export type { InsertItem } from "./blocks";
 export { schemaExtensions, CALLOUT_TONES } from "./schema";
 export { FRAGMENT } from "./collab";
 export { setHeadingNumbers } from "./extensions/heading-numbers";
-export { selectionMarkdown, surroundingText, applyAiText, insertAiTextAfter } from "./ai";
+export { selectionMarkdown, surroundingText, applyAiText, insertAiTextAfter, writtenText, replaceWrittenText } from "./ai";

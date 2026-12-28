@@ -113,7 +113,8 @@ export interface ReportData {
     /** Who it is made for, when that is a customer. */
     customer: string;
   };
-  team: { name: string; role: string; organisation: string }[];
+  /** The people, and after them the AI agents when the engagement shows them. Reports from before have no `agent`. */
+  team: { name: string; role: string; organisation: string; agent?: boolean }[];
   systems: { key: string; name: string; criticality: string; owner: string }[];
   scope: ReportScopeItem[];
   findings: ReportFinding[];
@@ -178,6 +179,15 @@ export function activityAsked(contents: (DocNode | null | undefined)[]): { comma
   if (!shown.length) return null;
   const tags = shown.map((s) => String(s.tag ?? "").trim());
   return { commands: shown.some((s) => s.showCommands === true), who: shown.some((s) => s.showWho !== false), source: shown.some((s) => s.showSource !== false), all: !tags.every(Boolean), tags: [...new Set(tags.filter(Boolean))] };
+}
+
+/** The section an executive summary belongs in: the one with the overview by severity, or else the one that is called something like it. */
+export function summarySection<T extends { title: string; content: DocNode | null }>(sections: T[]): T | undefined {
+  return (
+    sections.find((s) => s.content?.content?.some((b) => isComponent(b, "severity-summary"))) ??
+    sections.find((s) => /summary|sammendrag|sammanfattning|resum|résum|zusammenfassung/i.test(s.title)) ??
+    sections[0]
+  );
 }
 
 /** Whether a section shows the attack paths. */
