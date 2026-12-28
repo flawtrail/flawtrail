@@ -55,7 +55,7 @@ defineExpose({ focus: () => input.value?.focus(), select: () => input.value?.sel
         :aria-label="ariaLabel"
         :aria-describedby="aboutField(id, error || help)"
         :aria-invalid="error ? 'true' : undefined"
-        :class="['h-full min-w-0 flex-1 bg-transparent outline-none', inputClass]"
+        :class="['h-full min-w-0 flex-1 text-ellipsis bg-transparent outline-none', inputClass]"
         @keydown.enter="emit('enter')"
         @blur="emit('blur')"
       />

@@ -6,15 +6,16 @@ const model = defineModel<boolean>({ default: false });
 </script>
 
 <template>
-  <Switch.Root v-model:checked="model" :disabled="disabled" class="group relative flex items-center justify-between gap-3 data-[disabled]:opacity-50">
+  <!-- The help stays as it is when it can't be changed: it says why. -->
+  <Switch.Root v-model:checked="model" :disabled="disabled" class="group relative flex items-center justify-between gap-3">
     <span v-if="label || help" class="min-w-0">
-      <Switch.Label class="block text-sm text-ink">{{ label }}</Switch.Label>
+      <Switch.Label class="block text-sm text-ink data-[disabled]:opacity-50">{{ label }}</Switch.Label>
       <span v-if="help" class="block text-xs text-muted">{{ help }}</span>
     </span>
     <!-- All of it in spacing units, so the knob keeps its distance to both ends with compact spacing and larger text. -->
     <Switch.Control
       :class="[
-        'relative inline-flex shrink-0 items-center rounded-full bg-line-strong transition-colors duration-150 data-[state=checked]:bg-accent',
+        'relative inline-flex shrink-0 items-center rounded-full bg-line-strong transition-colors duration-150 data-[state=checked]:bg-accent data-[disabled]:opacity-50',
         size === 'md' ? 'h-5 w-9' : 'h-4.5 w-8',
       ]"
     >
