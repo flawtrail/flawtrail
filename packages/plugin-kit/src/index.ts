@@ -10,3 +10,4 @@ export * from "./tools.ts";
 export * from "./manifest.ts";
 export * from "./settings.ts";
 export * from "./results.ts";
+export * from "./scope.ts";

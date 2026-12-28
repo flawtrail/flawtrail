@@ -4,11 +4,12 @@ import { type Begun, byHandOf, findingsOf, inTurn, isGone, type Report, type Unf
 import { type Details, isOpen, isUntold, type Listed, type Platform, type PlatformId, PLATFORMS, type Programme, sameTitle } from "./platform.ts";
 import { hackerone } from "./hackerone.ts";
 import { bugcrowd } from "./bugcrowd.ts";
+import { followScopes } from "./scope.ts";
 import { DAY } from "./words.ts";
 
 // Fetches where reports stand. The list of a platform says which reports have
 // changed; only those are read in full. What they wrote goes into the
-// discussion of the finding.
+// discussion of the finding. The scope of a programme follows along (scope.ts).
 
 /** The platforms with a token, and what is wrong with the others that somebody began to fill in. */
 export async function connect(flawtrail: Flawtrail): Promise<{ platforms: Platform[]; problems: string[] }> {
@@ -113,8 +114,11 @@ export async function collect(flawtrail: Flawtrail): Promise<{ changed: number; 
     }
     if (!problems.length) await flawtrail.storage.set("loose", loose);
   }
+  // After the reports, because one of those may just have told which programme an engagement is for.
+  const scopes = await followScopes(flawtrail, platforms);
+  for (const problem of scopes.problems) if (!problems.includes(problem)) problems.push(problem);
   await flawtrail.storage.set("fetched", { at: new Date().toISOString(), problems } satisfies Fetched);
-  return { changed, more: more && room.kept > 0, problems, platforms: platforms.length };
+  return { changed, more: (more && room.kept > 0) || scopes.more, problems, platforms: platforms.length };
 }
 
 /** Stored for nobody in particular, as "looked:<platform>": what its list doesn't say about reports that nobody there has decided about. */

@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.6.0
+
+- **The scope of a programme is in its engagement.** What is in scope and what isn't comes from HackerOne
+  or Bugcrowd as soon as an engagement belongs to a programme, with what the programme says about each
+  target and whether it pays for it. Engagements that you have already get theirs with the first fetch.
+- **It follows when the programme changes it**, within an hour. *To do* and the panel on the engagement say
+  what is out of scope now and what is new, and it stays there until you have seen it.
+- What you wrote in the scope yourself stays as it is. *Keep the scope up to date*, in *Programme settings*
+  and under *Programmes*, turns it off for one programme. Its targets then stay, and you can change them.
+- The plugin asks for a new permission, to keep the scope of engagements up to date. It needs Flawtrail
+  0.1.0-beta.18.
+
 ## 1.5.0
 
 - **What Bugcrowd answered can be kept.** Its API only tells that somebody wrote. Paste one answer or

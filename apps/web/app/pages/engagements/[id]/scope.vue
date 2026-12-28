@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { SCOPE_KINDS, SCOPE_KIND_META, type ScopeKind } from "@flawtrail/core";
+import { targetKey } from "@flawtrail/plugin-kit/scope";
 import { Button, Dialog, EmptyState, Icon, Menu, Segmented, Select, TextArea, TextField, type MenuEntry } from "@flawtrail/ui";
 
 // What the team may test, and what it must leave alone. The lead edits the
-// list as a table and saves it whole; everyone else reads it.
+// list as a table and saves it whole; everyone else reads it. What a plugin
+// keeps up to date comes and goes by itself: of that, only the system is chosen.
 
 const { engagement: e, refresh } = useEngagement();
 const { data: ws, load } = useWorkspace();
@@ -11,27 +13,64 @@ const canEdit = computed(() => e.value.access.canManage);
 useHead({ title: () => `Scope: ${e.value.code}` });
 if (canEdit.value) await load();
 
-interface Row { key: string; kind: ScopeKind; value: string; notes: string; inScope: boolean; systemId: string }
+interface Target { key: string; kind: ScopeKind; value: string; notes: string; inScope: boolean; systemId: string }
+interface Row extends Target { /** Written here just now. */ fresh?: boolean }
 let seq = 0;
-const toRows = () => e.value.scope.map((s) => ({ key: `r${seq++}`, kind: s.kind as ScopeKind, value: s.value, notes: s.notes, inScope: s.inScope, systemId: s.system?.id ?? "none" }));
+const asTarget = (s: EngagementDetail["scope"][number], key: string): Target => ({ key, kind: s.kind as ScopeKind, value: s.value, notes: s.notes, inScope: s.inScope, systemId: s.system?.id ?? "none" });
+const theirs = () => e.value.scope.filter((s) => !s.from);
+const toRows = (): Row[] => theirs().map((s) => asTarget(s, `r${seq++}`));
 const rows = ref<Row[]>(toRows());
-const snapshot = (r: Row[]) => JSON.stringify(r.map(({ key: _k, ...x }) => x));
+const snapshot = (r: Row[]) => JSON.stringify(r.map(({ key: _k, fresh: _f, ...x }) => x));
 const saved = ref(snapshot(rows.value));
 /** The rows as the server had them, so that it notices when somebody else saved others. */
-const known = ref(e.value.scope.map((s) => s.id));
-const dirty = computed(() => snapshot(rows.value) !== saved.value);
-watch(
-  () => e.value.scope,
-  () => {
-    if (dirty.value) return;
-    rows.value = toRows();
-    saved.value = snapshot(rows.value);
-    known.value = e.value.scope.map((s) => s.id);
-  },
-);
+const known = ref(theirs().map((s) => s.id));
+/** The systems chosen here for targets of a plugin, by the target. */
+const chosen = ref<Record<string, string>>({});
+const changed = computed(() => e.value.scope.filter((s) => s.from && chosen.value[s.id] !== undefined && chosen.value[s.id] !== (s.system?.id ?? "none")).map((s) => s.id));
+const edited = computed(() => snapshot(rows.value) !== saved.value);
+const dirty = computed(() => edited.value || !!changed.value.length);
+function start() {
+  rows.value = toRows();
+  saved.value = snapshot(rows.value);
+  known.value = theirs().map((s) => s.id);
+}
+watch(() => e.value.scope, () => void (edited.value || start()));
 
-const inRows = computed(() => rows.value.filter((r) => r.inScope));
-const outRows = computed(() => rows.value.filter((r) => !r.inScope));
+// ── What a plugin keeps up to date ──
+type Brought = Target & { from: EngagementDetail["scopeFrom"][number] };
+const brought = computed(() => e.value.scope.flatMap((s): Brought[] => {
+  const from = e.value.scopeFrom.find((p) => p.id === s.from);
+  return from ? [{ ...asTarget(s, s.id), from }] : [];
+}));
+const { plugins } = usePlugins();
+/** Each plugin, how many targets are its own, and its button for this engagement, where it is told what to keep. */
+const keepers = computed(() => e.value.scopeFrom.map((from) => {
+  const plugin = plugins.value.find((p) => p.id === from.id);
+  const action = canEdit.value ? plugin?.actions.find((a) => a.places.includes("engagement")) : undefined;
+  return { from, count: brought.value.filter((t) => t.from.id === from.id).length, press: plugin && action ? { label: action.label, run: () => pressPlugin({ plugin, action, place: { engagementId: e.value.id }, done: refresh }) } : null };
+}));
+
+// ── Both sides ──
+/** Targets on a side that show before somebody asks for all of them. A bug bounty programme can have many hundreds. */
+const SHOWN = 100;
+const whole = reactive({ in: false, out: false });
+const sides = computed(() => {
+  const keys = (inScope: boolean) => new Set([...rows.value, ...brought.value].filter((t) => t.inScope === inScope && t.value.trim()).map((t) => targetKey(t.value)));
+  const keysIn = keys(true), keysOut = keys(false);
+  const side = (inScope: boolean) => {
+    /** People and a plugin don't agree about it, or two plugins don't. */
+    const both = (t: Target) => (inScope ? keysOut : keysIn).has(targetKey(t.value));
+    const own = rows.value.filter((r) => r.inScope === inScope);
+    const others = brought.value.filter((t) => t.inScope === inScope).map((t) => ({ t, both: both(t) })).sort((a, b) => Number(b.both) - Number(a.both));
+    const all = [...own.map((t) => ({ t, row: t, from: null, both: both(t) })), ...others.map(({ t, both }) => ({ t, row: null, from: t.from, both }))];
+    return { inScope, own, all, shown: whole[inScope ? "in" : "out"] ? all : all.filter((x, i) => i < SHOWN || x.row?.fresh) };
+  };
+  return [
+    { ...side(true), title: "In scope", icon: "circle-check", tone: "text-success" },
+    { ...side(false), title: "Out of scope", icon: "circle-slash", tone: "text-danger" },
+  ];
+});
+const BOTH = (t: Target) => (t.inScope ? "Also listed as out of scope. Find out before you test it." : "Also listed as in scope.");
 const kindOptions = SCOPE_KINDS.map((k) => ({ value: k, label: SCOPE_KIND_META[k].label, icon: SCOPE_KIND_META[k].icon }));
 /** What can be tested here: systems of whoever the engagement is for. */
 const choice = computed(() => ws.value?.systems.filter((s) => s.customerId === (e.value.customer?.id ?? null)) ?? e.value.systems);
@@ -42,7 +81,7 @@ const systemKey = (id: string) => (ws.value?.systems ?? e.value.systems).find((s
 const showErrors = ref(false);
 function add(inScope: boolean) {
   const last = [...rows.value].reverse().find((r) => r.inScope === inScope);
-  const row: Row = { key: `r${seq++}`, kind: last?.kind ?? "url", value: "", notes: "", inScope, systemId: last?.systemId ?? (e.value.systems.length === 1 ? e.value.systems[0]!.id : "none") };
+  const row: Row = { key: `r${seq++}`, kind: last?.kind ?? "url", value: "", notes: "", inScope, systemId: last?.systemId ?? (e.value.systems.length === 1 ? e.value.systems[0]!.id : "none"), fresh: true };
   rows.value.push(row);
   nextTick(() => document.querySelector<HTMLInputElement>(`[data-scope-row="${row.key}"] input`)?.focus());
 }
@@ -69,9 +108,8 @@ function rowMenu(r: Row, list: Row[]): MenuEntry[] {
   ];
 }
 function discard() {
-  rows.value = toRows();
-  saved.value = snapshot(rows.value);
-  known.value = e.value.scope.map((s) => s.id);
+  start();
+  chosen.value = {};
   showErrors.value = false;
 }
 
@@ -85,16 +123,18 @@ async function save() {
   }
   saving.value = true;
   try {
-    const ordered = [...inRows.value, ...outRows.value];
+    const ordered = sides.value.flatMap((s) => s.own);
+    const systemOf = (id: string) => (id === "none" ? null : id);
     const r = await api<{ known: string[] }>(`/api/engagements/${e.value.id}/scope`, {
       method: "PUT",
-      body: { items: ordered.map((r) => ({ kind: r.kind, value: r.value.trim(), notes: r.notes.trim(), inScope: r.inScope, systemId: r.systemId === "none" ? null : r.systemId })), known: known.value },
+      body: { items: ordered.map((r) => ({ kind: r.kind, value: r.value.trim(), notes: r.notes.trim(), inScope: r.inScope, systemId: systemOf(r.systemId) })), systems: changed.value.map((id) => ({ id, systemId: systemOf(chosen.value[id]!) })), known: known.value },
     });
     known.value = r.known;
     saved.value = snapshot(rows.value);
     showErrors.value = false;
     toast.success("Scope saved");
     await refresh();
+    chosen.value = {};
   } finally {
     saving.value = false;
   }
@@ -116,7 +156,7 @@ function guessKind(v: string): ScopeKind {
   return bulk.kind;
 }
 function addBulk() {
-  for (const v of bulkLines.value) rows.value.push({ key: `r${seq++}`, kind: guessKind(v), value: v, notes: "", inScope: bulk.inScope === "in", systemId: bulk.systemId });
+  for (const v of bulkLines.value) rows.value.push({ key: `r${seq++}`, kind: guessKind(v), value: v, notes: "", inScope: bulk.inScope === "in", systemId: bulk.systemId, fresh: true });
   bulkOpen.value = false;
 }
 
@@ -169,7 +209,15 @@ onBeforeRouteLeave((to) => {
       <Button v-if="canEdit" variant="secondary" size="sm" icon="list-plus" @click="openBulk">Paste a list</Button>
     </div>
 
-    <EmptyState v-if="!rows.length" icon="crosshair" title="No targets yet" :description="canEdit ? 'Add the URLs, hosts, IP ranges and apps the team may test. Paste a list to add several at once.' : 'The engagement lead hasn\'t set the scope yet.'" compact>
+    <p v-for="k in keepers" :key="k.from.id" class="mb-5 flex items-start gap-3 rounded-lg border border-line bg-raised px-4 py-3 text-sm text-ink-2">
+      <PluginIcon :plugin="k.from" :size="20" class="mt-px" />
+      <span class="min-w-0">
+        The plugin {{ k.from.name }} keeps {{ plural(k.count, "target") }} here up to date.
+        <template v-if="canEdit">You can choose {{ k.count === 1 ? "its system" : "their systems" }}, but nothing else about {{ k.count === 1 ? "it" : "them" }}, because the next update would undo it.<template v-if="k.press"> To stop the updates, open <button type="button" class="font-medium sk-link" @click="k.press.run">{{ k.press.label }}</button>.</template></template>
+      </span>
+    </p>
+
+    <EmptyState v-if="!rows.length && !brought.length" icon="crosshair" title="No targets yet" :description="canEdit ? 'Add the URLs, hosts, IP ranges and apps the team may test. Paste a list to add several at once.' : 'The engagement lead hasn\'t set the scope yet.'" compact>
       <template v-if="canEdit">
         <Button variant="primary" icon="plus" @click="add(true)">Add a target</Button>
         <Button variant="secondary" icon="list-plus" @click="openBulk">Paste a list</Button>
@@ -177,16 +225,16 @@ onBeforeRouteLeave((to) => {
     </EmptyState>
 
     <template v-else>
-      <template v-for="section in [{ inScope: true, list: inRows, title: 'In scope', icon: 'circle-check', tone: 'text-success' }, { inScope: false, list: outRows, title: 'Out of scope', icon: 'circle-slash', tone: 'text-danger' }]" :key="section.title">
-        <section v-if="section.list.length || canEdit" class="mb-8" :aria-label="section.title">
+      <template v-for="section in sides" :key="section.title">
+        <section v-if="section.all.length || canEdit" class="mb-8" :aria-label="section.title">
           <h3 class="mb-1 flex items-center gap-2 text-sm font-medium text-ink">
             <Icon :name="section.icon" :size="15" :class="section.tone" />{{ section.title }}
-            <span class="text-xs tabular-nums text-faint">{{ section.list.length }}</span>
+            <span class="text-xs tabular-nums text-faint">{{ section.all.length }}</span>
           </h3>
           <p v-if="!section.inScope" class="mb-2 text-xs text-muted">Don't test these, even if they can be reached from the targets above.</p>
 
           <div class="@container">
-            <table v-if="section.list.length" class="sk-table scope-rows">
+            <table v-if="section.all.length" class="sk-table scope-rows">
               <thead>
                 <tr>
                   <th class="w-40">Type</th>
@@ -197,32 +245,39 @@ onBeforeRouteLeave((to) => {
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="r in section.list" :key="r.key" :data-scope-row="r.key">
-                  <template v-if="canEdit">
+                <tr v-for="{ t, row: r, from, both } in section.shown" :key="t.key" :data-scope-row="t.key">
+                  <template v-if="canEdit && r">
                     <td class="py-1.5"><Select v-model="r.kind" :options="kindOptions" size="xs" :aria-label="`Type of ${r.value || 'target'}`" /></td>
                     <td class="py-1.5">
                       <TextField v-model="r.value" :placeholder="SCOPE_KIND_META[r.kind].placeholder" input-class="font-mono text-[0.75rem]" :error="showErrors && !r.value.trim() ? 'Fill in the target or remove the row.' : null" aria-label="Target" />
+                      <p v-if="both" class="mt-1 flex items-center gap-1.5 text-xs text-warning"><Icon name="triangle-alert" :size="12" />{{ BOTH(r) }}</p>
                     </td>
                     <td class="hidden py-1.5 md:table-cell"><TextField v-model="r.notes" placeholder="Accounts, restrictions, testing hours" aria-label="Notes" /></td>
                     <td class="hidden py-1.5 sm:table-cell"><Select v-model="r.systemId" :options="systemOptions" size="xs" aria-label="System" /></td>
                     <td class="py-1.5 text-right scope-actions">
-                      <Menu :items="rowMenu(r, section.list)" placement="bottom-end">
+                      <Menu :items="rowMenu(r, section.own)" placement="bottom-end">
                         <Button variant="ghost" size="sm" icon="ellipsis" square :aria-label="`Actions for ${r.value || 'this target'}`" />
                       </Menu>
                     </td>
                   </template>
                   <template v-else>
                     <td class="text-ink-2">
-                      <span class="inline-flex items-center gap-1.5"><Icon :name="SCOPE_KIND_META[r.kind]?.icon ?? 'box'" :size="14" class="text-faint" />{{ SCOPE_KIND_META[r.kind]?.label ?? r.kind }}</span>
+                      <span class="inline-flex items-center gap-1.5"><Icon :name="SCOPE_KIND_META[t.kind]?.icon ?? 'box'" :size="14" class="text-faint" />{{ SCOPE_KIND_META[t.kind]?.label ?? t.kind }}</span>
                     </td>
-                    <td class="py-2 font-mono text-[0.75rem] text-ink"><TechText :text="r.value" /></td>
-                    <td class="hidden py-2 text-muted md:table-cell">{{ r.notes }}</td>
-                    <td class="hidden font-mono text-[0.75rem] text-ink-2 sm:table-cell">{{ r.systemId !== "none" ? systemKey(r.systemId) : "" }}</td>
+                    <td class="py-2">
+                      <TechText :text="t.value" class="font-mono text-[0.75rem] text-ink" />
+                      <p v-if="both" class="mt-1 flex items-center gap-1.5 text-xs text-warning"><Icon name="triangle-alert" :size="12" />{{ BOTH(t) }}</p>
+                    </td>
+                    <td class="hidden py-2 text-muted md:table-cell">{{ t.notes }}</td>
+                    <td v-if="canEdit" class="hidden py-1.5 sm:table-cell"><Select :model-value="chosen[t.key] ?? t.systemId" :options="systemOptions" size="xs" :aria-label="`System of ${t.value}`" @update:model-value="chosen[t.key] = $event ?? 'none'" /></td>
+                    <td v-else class="hidden font-mono text-[0.75rem] text-ink-2 sm:table-cell">{{ t.systemId !== "none" ? systemKey(t.systemId) : "" }}</td>
+                    <td v-if="canEdit" class="py-1.5 scope-actions"><template v-if="from"><PluginIcon :plugin="from" :size="18" class="mx-auto" :title="`From ${pluginOrigin(from)}`" /><span class="sr-only">From {{ pluginOrigin(from) }}</span></template></td>
                   </template>
                 </tr>
               </tbody>
             </table>
           </div>
+          <Button v-if="section.shown.length < section.all.length" variant="secondary" size="sm" class="mt-3" @click="whole[section.inScope ? 'in' : 'out'] = true">Show all {{ section.all.length }}</Button>
           <Button v-if="canEdit" variant="ghost" size="sm" icon="plus" class="mt-2" @click="add(section.inScope)">{{ section.inScope ? "Add a target" : "Add an exclusion" }}</Button>
         </section>
       </template>

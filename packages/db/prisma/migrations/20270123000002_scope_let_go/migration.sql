@@ -1,0 +1,5 @@
+BEGIN;
+
+ALTER TABLE "ScopeItem" ADD COLUMN "letGo" bool DEFAULT false NOT NULL;
+
+COMMIT;

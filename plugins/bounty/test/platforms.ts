@@ -31,7 +31,7 @@ export function hackerone() {
     scopes: [
       { asset_type: "WILDCARD", asset_identifier: "*.kelpie.example", eligible_for_bounty: true, eligible_for_submission: true, instruction: "Our shops", max_severity: "critical" },
       { asset_type: "URL", asset_identifier: "blog.kelpie-news.example", eligible_for_bounty: false, eligible_for_submission: false, instruction: "Run by somebody else" },
-    ],
+    ] as { asset_type: string; asset_identifier: string; eligible_for_bounty: boolean; eligible_for_submission: boolean; instruction?: string | null; max_severity?: string }[],
     weaknesses: [
       { id: "60", name: "Insecure Direct Object Reference (IDOR)", external_id: "cwe-639" },
       { id: "75", name: "Improper Authorization", external_id: "cwe-285" },
@@ -110,6 +110,10 @@ export function bugcrowd() {
   const submissions: Submission[] = [];
   const it = {
     submissions,
+    scope: {
+      in_scope: [{ id: "t1", type: "website", value: "https://app.brinefox.example", description: "The app", categories: [], reward_range: { p1: { min_cents: 400_000, max_cents: 700_000 }, p5: null } }] as { id: string; type: string; value: string; description?: string; categories?: string[]; reward_range?: Record<string, { min_cents: number; max_cents: number } | null> }[],
+      out_of_scope: [{ type: "website", value: "status.brinefox.example", reason: "Not ours" }],
+    },
     instead: (_r: FakeRequest): FakeResponse | undefined | void => undefined,
     add(s: Partial<Submission> = {}): Submission {
       submissions.push({ id: `7c1e04a2-0000-4000-8000-${String(submissions.length + 1).padStart(12, "0")}`, engagement: BRINEFOX, title: `Submission ${submissions.length + 1}`, state: "new", severity: null, needsAction: false, sent: daysAgo(10), activities: [], ...s });
@@ -138,8 +142,7 @@ export function bugcrowd() {
       if (rest === "/scope")
         return {
           body: {
-            in_scope: [{ id: "t1", type: "website", value: "https://app.brinefox.example", description: "The app", categories: [], reward_range: { p1: { min_cents: 400_000, max_cents: 700_000 }, p5: null } }],
-            out_of_scope: [{ type: "website", value: "status.brinefox.example", reason: "Not ours" }],
+            ...it.scope,
             vrt_exclusions: [{ vrt_ids: [{ id: "server_security_misconfiguration.no_rate_limiting_on_form" }], exclusion_type: "out_of_scope", notes: "Known" }],
           },
         };

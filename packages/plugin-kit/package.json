@@ -13,6 +13,7 @@
     "./permissions": "./src/permissions.ts",
     "./icon": "./src/icon.ts",
     "./levels": "./src/levels.ts",
+    "./scope": "./src/scope.ts",
     "./theme": "./src/theme.ts",
     "./theme-files": "./src/theme-files.ts",
     "./theme-folder": "./src/theme-folder.ts",

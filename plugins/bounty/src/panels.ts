@@ -1,11 +1,12 @@
 import type { Flawtrail, PluginDefinition } from "@flawtrail/plugin-kit";
 import { platformOf } from "./collect.ts";
-import { byHandOf, programmeOf, readKept, readRow, type Report, type Unfiled, waysOf } from "./kept.ts";
+import { byHandOf, programmeOf, readKept, readRow, type Report, type Scoped, type Unfiled, waysOf } from "./kept.ts";
 import { isUntold, nameOfReport, placed, placeOf, PLATFORMS } from "./platform.ts";
 import { readRules, type Rules } from "./rules.ts";
+import { scopeWords } from "./scope.ts";
 import { choiceOf, counts } from "./tools.ts";
-import { checked, setBy, standing } from "./turn.ts";
-import { date, quote, sentences, SEVERITIES, sum } from "./words.ts";
+import { checked, scopeNews, scopePage, setBy, standing } from "./turn.ts";
+import { ago, date, quote, sentences, SEVERITIES, sum } from "./words.ts";
 
 // Beside a finding: where its report stands. Beside an engagement: its programme.
 
@@ -84,13 +85,15 @@ async function programme({ engagementId }: { engagementId: string | null }, flaw
     if ((await flawtrail.engagements.get(engagement)).type !== "bug_bounty") return null;
     return { blocks: [{ type: "text" as const, text: "Say which programme this engagement is for. Its findings can then be submitted there, and its reports are followed." }], actions: ["connect"] };
   }
-  const [kept, unfiled, { auto, accept }, rules] = await Promise.all([readKept(flawtrail, { engagement }), flawtrail.storage.get<Unfiled>("unfiled", { engagement }), waysOf(flawtrail, engagement), readRules(flawtrail, engagement, known)]);
+  const [kept, unfiled, { auto, accept, scope }, rules, scoped] = await Promise.all([readKept(flawtrail, { engagement }), flawtrail.storage.get<Unfiled>("unfiled", { engagement }), waysOf(flawtrail, engagement), readRules(flawtrail, engagement, known), flawtrail.storage.get<Scoped>("scoped", { engagement })]);
   const now = new Date().toISOString();
   const { open, accepted, paidEver } = counts(kept, now);
   const left = unfiled?.reports.length ?? 0;
+  const follows = scopeWords(scoped, scope, known, (at) => ago(at, now));
   return {
     blocks: [
-      { type: "facts" as const, items: [fact("Programme", placed(known), { href: known.href || undefined }), fact("Reports", `${kept.rows.filter((r) => r.report).length} submitted, ${open} open, ${accepted} accepted`), fact("Paid", paidEver || "Nothing yet"), ...(known.platform === "other" ? [] : [fact("New reports", auto ? "Imported automatically" : "Not imported automatically"), fact("Triage", accept ? "Skipped for submitted reports" : "You accept each report")])] },
+      ...kept.scopes.map(({ news }) => ({ type: "note" as const, tone: news.out.length || news.gone.length ? ("warning" as const) : ("info" as const), text: `${known.name} changed its scope. ${scopeNews(news)}`.slice(0, 1_000) })),
+      { type: "facts" as const, items: [fact("Programme", placed(known), { href: known.href || undefined }), fact("Reports", `${kept.rows.filter((r) => r.report).length} submitted, ${open} open, ${accepted} accepted`), fact("Paid", paidEver || "Nothing yet"), ...(known.platform === "other" ? [] : [fact("New reports", auto ? "Imported automatically" : "Not imported automatically"), fact("Triage", accept ? "Skipped for submitted reports" : "You accept each report"), fact("Scope", follows.value, { href: scopePage(engagement), tone: follows.warning ? "warning" : undefined })])] },
       ...(left ? [{ type: "note" as const, text: `${left === 1 ? "One report" : `${left} reports`} on ${placeOf(known)} ${left === 1 ? "has" : "have"} no finding here yet.` }] : []),
       ...rulesBlocks(rules, now),
     ],

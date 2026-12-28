@@ -133,6 +133,7 @@ The line itself is new in 0.1.0-beta.11. Older versions don't know it and refuse
 
 New in 0.1.0-beta.12, besides what this page marks: `engagements.create`, `triage.accept`,
 their permissions, `canWrite`, `secrets.matches`, and the events about tests that people ask for.
+New in 0.1.0-beta.18: `engagements.syncScope`, `engagements.leaveScope` and their permission.
 
 ### An icon of its own
 
@@ -193,6 +194,7 @@ things people want to know.
 | `write:comments` | Comments on findings. Needs `read:findings`. |
 | `write:notes` | The journal of an engagement |
 | `write:engagements` | Making an engagement, for a person who may plan them |
+| `write:scope` | Keeping targets in the scope of an engagement up to date. What people wrote there stays theirs. |
 | `write:triage` | New findings in triage |
 | `write:accept` | Taking findings out of triage, so nobody has to accept them. Needs `read:findings` and `read:drafts`. |
 | `write:inbox` | Reports in the shared inbox, for people to sort, and following, adding to or dismissing the plugin's own ones |
@@ -583,6 +585,7 @@ HMAC-SHA256 in hex. Some systems send the secret itself in a header instead:
 | `flawtrail.findings.list / get / update / requestRetest` | Findings. With `get`, `canEdit` and `canRemediate` say whether whoever started the run may change the write-up, or follow the fix, and `fixers` are the people and groups who were asked to fix it |
 | `flawtrail.engagements.list / get`, `flawtrail.systems.list / get` | Engagements and systems. `customer` is the name of the customer an engagement is for, or `null`. `list({ team: true })` brings the people along, `canManage` says whether whoever started the run may change the team and dates, and `canWrite` whether they may add findings |
 | `flawtrail.engagements.create` | Making an engagement when somebody presses a button for it. They lead it. Only for people where `person.canPlan` is true, so not in a schedule or for an agent |
+| `flawtrail.engagements.syncScope / leaveScope` | Keeping the scope of an engagement up to date from somewhere else (below) |
 | `flawtrail.people.list` | The people who work here, not those at a customer, and what they can do: `canTest`, `canPlan`. Organisations make roles of their own, so go by these and not by the role's name |
 | `flawtrail.people.away`, `flawtrail.people.syncAway` | When people can't be booked for a test, and keeping that up to date from another system (below) |
 | `flawtrail.files.text(name)` | What someone is importing, for an importer with `archive` |
@@ -647,6 +650,55 @@ export default definePlugin({
 
 A system that can call out itself is faster: give it the address of a
 [hook](#incoming-webhooks) and call `syncAway` there.
+
+**The scope of an engagement.** When another system knows what may be tested,
+`syncScope` brings it into the engagement and follows when it changes:
+
+```ts
+import { definePlugin } from "@flawtrail/plugin-kit";
+
+interface Asset { host: string; owner: string; tested: boolean }
+
+export default definePlugin({
+  schedules: {
+    async scope(_, flawtrail) {
+      const { items } = await flawtrail.engagements.list({ limit: 200 });
+      for (const { id, code, status } of items) {
+        if (status !== "active") continue;
+        const res = await flawtrail.fetch(`${flawtrail.settings.site}/api/tests/${code}/assets`);
+        if (!res.ok) throw new Error(`The list of assets answered ${res.status}.`);
+        const assets = res.json<Asset[]>();
+        // An empty list takes everything away, and is more likely a mistake.
+        if (!assets.length) throw new Error(`There are no assets for ${code}.`);
+        await flawtrail.engagements.syncScope(id, assets.map((a) => ({ kind: "host", value: a.host, notes: `Owner: ${a.owner}`, inScope: a.tested })));
+      }
+    },
+  },
+});
+```
+
+- `kind` is `url`, `domain`, `host`, `ip_range`, `api`, `mobile_app`,
+  `repository`, `cloud_account` or `other`. A wildcard like `*.example.com` is a
+  `domain`. With `inScope: false` nobody may test it.
+- What you give **takes the place of** what your plugin gave for the engagement
+  before, so send all of it each time, up to 1,000 targets. An empty list takes
+  all of it away, so never send one because the other system didn't answer. When
+  nothing is different, nothing happens.
+- What people wrote stays. A target that they have on the same side isn't added
+  again. When they have it out of scope and you say in scope, both are there, and
+  the page says so.
+- People see which targets are from your plugin, and can only choose the system
+  for them. A target keeps its system when you send it again, also when it moves
+  to the other side. A plugin with a button for `engagement` gets a link to it
+  there, so let people stop the updates behind it.
+- When somebody turns the updates off, call `leaveScope` once: the targets stay,
+  and people can change them. The ones they left as they were are your plugin's
+  again with the next `syncScope`. When the plugin is removed, all of them stay
+  and are people's.
+- What came and went is in the activity of the engagement. The answer has the
+  numbers: `added`, `removed` and `changed`.
+- A schedule can do it, and a person who can change the scope themselves, but no
+  agent. It throws `conflict` in an engagement that is delivered or closed.
 
 **Findings from another system.** When you know the engagement, use
 `triage.add`. When people should decide where something belongs, put it in the

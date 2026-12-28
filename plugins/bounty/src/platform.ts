@@ -75,7 +75,7 @@ export interface Asset {
   kind: string;
   /** What the programme says about it. */
   note: string;
-  /** "Up to $5,000", "No bounty" */
+  /** "P1 $5,000 to $10,000", "No bounty" */
   pays: string;
 }
 export interface Weakness {
@@ -84,12 +84,16 @@ export interface Weakness {
   /** cwe-639, or "". */
   cwe: string;
 }
-export interface Rules {
+export interface Scope {
+  inside: Asset[];
+  outside: Asset[];
+  /** It has more than Flawtrail reads. */
+  more: boolean;
+}
+export interface Rules extends Scope {
   /** Whether it takes reports now, in the platform's word. */
   state: string;
   text: string;
-  inside: Asset[];
-  outside: Asset[];
   /** What isn't worth reporting, and other rules by kind of vulnerability. */
   exceptions: string[];
   news: { title: string; at: string; text: string }[];
@@ -122,6 +126,8 @@ export interface Platform {
   /** By its handle or the address of its page. */
   programme(name: string): Promise<Programme | null>;
   rules(programme: Programme): Promise<Rules>;
+  /** Only what may be tested and what mustn't. Fails when the platform doesn't know the programme any more. */
+  scope(programme: Programme): Promise<Scope>;
   /** The kinds of vulnerability a report can be filed under. Empty where only their form has them. */
   weaknesses(programme: Programme): Promise<Weakness[]>;
   /** Only where a program may submit. Elsewhere people do it on the platform's own form. */

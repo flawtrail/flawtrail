@@ -1,4 +1,4 @@
-import { byHandOf, type Check, type Kept, type Report, type Row, type TodoRow } from "./kept.ts";
+import { byHandOf, type Check, type Kept, type Report, type Rescoped, type Row, type TodoRow } from "./kept.ts";
 import { isOpen, isUntold, placed, placeOf, PLATFORMS } from "./platform.ts";
 import { ago, days, daysBetween, quote, sentences } from "./words.ts";
 
@@ -6,7 +6,7 @@ import { ago, days, daysBetween, quote, sentences } from "./words.ts";
 // is given to it, so it can be read and tested by itself.
 
 export type Tone = "neutral" | "info" | "success" | "warning" | "danger";
-export type Kind = "send" | "answer" | "broken" | "fix" | "handIn" | "triage" | "read" | "ask" | "remove" | "check";
+export type Kind = "send" | "answer" | "broken" | "fix" | "handIn" | "triage" | "read" | "ask" | "remove" | "check" | "stop" | "scope";
 
 /** One thing that waits for somebody here. */
 export interface Item {
@@ -131,11 +131,23 @@ function triageOf(rows: Row[]): Item[] {
   }));
 }
 
-const ORDER: Kind[] = ["send", "answer", "broken", "fix", "handIn", "triage", "read", "ask", "remove", "check"];
+const NAMED = 3;
+const some = (targets: string[]) => (targets.length > NAMED + 1 ? `${targets.slice(0, NAMED).join(", ")} and ${targets.length - NAMED} more` : targets.join(", "));
+/** What a programme changed about its scope. What nobody may test any more comes first. */
+export const scopeNews = ({ out, gone, fresh, more }: Rescoped): string =>
+  `${sentences(!!out.length && `Out of scope now: ${some(out)}`, !!gone.length && `Not in the scope any more: ${some(gone)}`, !!fresh.length && `New in scope: ${some(fresh)}`, !!more && `${more} more changed`)}.`;
+export const scopePage = (engagement: string): string => `/engagements/${engagement}/scope`;
+const scopeItems = (scopes: Kept["scopes"]): Item[] =>
+  scopes.map(({ engagement, programme: { name }, news }) => {
+    const stop = !!(news.out.length || news.gone.length);
+    return { id: `scope:${engagement}`, kind: stop ? "stop" : "scope", title: stop ? `${name} took targets out of scope` : `${name} has new targets in scope`, text: `${scopeNews(news)}${stop ? " Don’t test what is out any more." : ""}`, finding: null, engagement, button: "Open the scope", opens: { page: scopePage(engagement) }, putAway: "Got it" };
+  });
+
+const ORDER: Kind[] = ["stop", "send", "answer", "broken", "fix", "handIn", "triage", "read", "ask", "remove", "scope", "check"];
 
 /** Everything that waits, the most pressing first. */
-export function turn(kept: Pick<Kept, "rows" | "todos">, choice: Choice): Item[] {
-  const items = [...kept.rows.flatMap((r) => itemsOf(r, choice)), ...triageOf(kept.rows), ...kept.todos.flatMap((t) => itemOf(t) ?? [])];
+export function turn(kept: Pick<Kept, "rows" | "todos" | "scopes">, choice: Choice): Item[] {
+  const items = [...scopeItems(kept.scopes), ...kept.rows.flatMap((r) => itemsOf(r, choice)), ...triageOf(kept.rows), ...kept.todos.flatMap((t) => itemOf(t) ?? [])];
   return items.map((item, i) => ({ item, i })).sort((a, b) => ORDER.indexOf(a.item.kind) - ORDER.indexOf(b.item.kind) || a.i - b.i).map(({ item }) => item);
 }
 

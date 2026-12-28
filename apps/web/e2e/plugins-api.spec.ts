@@ -65,6 +65,8 @@ test("a plugin can't go beyond its permissions and hosts", async () => {
       people: "flawtrail.people.list()",
       away: "flawtrail.people.away()",
       changeAway: `flawtrail.people.syncAway([{ email: "x@example.com", away: [] }])`,
+      scope: `flawtrail.engagements.syncScope("x", [])`,
+      leaveScope: `flawtrail.engagements.leaveScope("x")`,
       systems: "flawtrail.systems.list()",
       findings: "flawtrail.findings.list()",
       report: `flawtrail.report.get("x")`,

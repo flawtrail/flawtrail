@@ -16,7 +16,7 @@
     "db:setup": "tsx src/setup/index.ts",
     "db:seed": "tsx src/seed.ts",
     "db:reset": "tsx src/dev/reset.ts",
-    "db:migration": "tsx src/dev/new-migration.ts",
+    "db:migration": "node src/dev/prisma.ts && tsx src/dev/new-migration.ts",
     "db:check": "tsx src/dev/check.ts",
     "admin:password": "tsx src/setup/admin-password.ts",
     "files:move": "tsx src/setup/files-move.ts",

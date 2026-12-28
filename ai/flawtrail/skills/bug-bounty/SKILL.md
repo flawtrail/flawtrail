@@ -39,6 +39,10 @@ the text to other programs: write it from what the user has, and don't guess.
    a key in there. Then read the rest: scope, what is out of scope, what they don't want, rewards,
    news, and their names for weaknesses. Do it each time you come back after a while. Programmes
    change their rules.
+   From version 1.6 of the plugin, the scope is in `get_engagement` too, with what people added
+   to it, and follows the programme within an hour. What anybody put out of scope counts. In a
+   long one, `alsoIn` and `alsoOut` count just as much as `in` and `out`. When `bounty_next` says
+   that the programme took a target out, stop testing it at once and tell the user.
 3. `bounty_list_reports`, beside `list_findings`: what was sent already, and what came of it.
 4. The plan, and a yes to it. What the programme says it doesn't want isn't in the plan.
 

@@ -1,7 +1,7 @@
 import type { Flawtrail } from "@flawtrail/plugin-kit";
 import { client, lastPart, orNull } from "../../shared/src/api.ts";
 import { line } from "../../shared/src/text.ts";
-import { type Asset, type Details, type Listed, type Message, type Platform, type Programme, type Rating, type Stand, untold } from "./platform.ts";
+import { type Asset, type Details, type Listed, type Message, type Platform, type Programme, type Rating, type Scope, type Stand, untold } from "./platform.ts";
 import { money } from "./words.ts";
 
 // Bugcrowd's API for hackers. It only reads, and it tells that somebody wrote,
@@ -90,6 +90,16 @@ export function bugcrowd(flawtrail: Flawtrail): Platform {
     return needed ? { word: "Asked for more", stand: "asked" as const } : { word, stand };
   };
 
+  const readScope = (id: string) => request<RawScope>(one(id, "/scope"));
+  const assetsOf = (raw: RawScope | null): Scope => {
+    const asset = (x: { id?: string; type?: string; value?: string | null }, note: (string | null | undefined)[], pays = ""): Asset => ({ id: x.id ?? "", name: line(x.value, 500), kind: line(x.type, 60).replaceAll("_", " "), note: note.filter(Boolean).join("\n").trim(), pays });
+    return {
+      inside: (raw?.in_scope ?? []).map((x) => asset(x, [x.description, x.target_group_description], rewards(x.reward_range))),
+      outside: (raw?.out_of_scope ?? []).map((x) => asset(x, [x.reason])),
+      more: false,
+    };
+  };
+
   return {
     id: "bugcrowd",
     listsDrafts: true,
@@ -143,19 +153,19 @@ export function bugcrowd(flawtrail: Flawtrail): Platform {
       return found ? programmeOf(found) : null;
     },
 
+    scope: async ({ id }) => assetsOf(await readScope(id)),
+
     async rules({ id }) {
       const [engagement, scope, brief, news] = await Promise.all([
         orNull(request<{ data: RawEngagement }>(one(id))),
-        orNull(request<RawScope>(one(id, "/scope"))),
+        orNull(readScope(id)),
         orNull(request<RawBrief>(one(id, "/brief"))),
         orNull(request<Listing<{ attributes: { title?: string; body?: string; published_at?: string } }>>(one(id, "/announcements?limit=5"))),
       ]);
-      const asset = (x: { id?: string; type?: string; value?: string | null }, note: (string | null | undefined)[], pays = ""): Asset => ({ id: x.id ?? "", name: line(x.value, 500), kind: line(x.type, 60).replaceAll("_", " "), note: note.filter(Boolean).join("\n").trim(), pays });
       return {
+        ...assetsOf(scope),
         state: line(engagement?.data.attributes.state, 40).replaceAll("_", " "),
         text: [brief?.description, brief?.targets_overview, brief?.additional_information].filter(Boolean).join("\n\n"),
-        inside: (scope?.in_scope ?? []).map((x) => asset(x, [x.description, x.target_group_description], rewards(x.reward_range))),
-        outside: (scope?.out_of_scope ?? []).map((x) => asset(x, [x.reason])),
         exceptions: (scope?.vrt_exclusions ?? []).map((x) => `${x.exclusion_type === "out_of_scope" ? "Out of scope" : "Only under conditions"}: ${(x.vrt_ids ?? []).map((v) => v.id).join(", ")}${x.notes ? `. ${x.notes}` : ""}`),
         news: (news?.data ?? []).map(({ attributes: n }) => ({ title: line(n.title, 200), at: iso(n.published_at), text: n.body ?? "" })),
       };

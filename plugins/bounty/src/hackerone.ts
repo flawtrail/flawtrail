@@ -1,7 +1,7 @@
 import type { Flawtrail } from "@flawtrail/plugin-kit";
 import { client, lastPart, orNull } from "../../shared/src/api.ts";
 import { line } from "../../shared/src/text.ts";
-import type { Asset, Details, Listed, Message, Platform, Programme, Rating, Stand } from "./platform.ts";
+import type { Asset, Details, Listed, Message, Platform, Programme, Rating, Scope, Stand } from "./platform.ts";
 import { money, type Payment, SEVERITIES } from "./words.ts";
 
 // HackerOne's API for hackers. It takes new reports, but has no way to answer
@@ -105,14 +105,14 @@ export function hackerone(flawtrail: Flawtrail): Platform {
   const request = client(flawtrail, "HackerOne", "https://api.hackerone.com/v1", { headers: { accept: "application/json" }, auth: { basic: [String(flawtrail.settings.hackeroneUser ?? "").trim(), "hackeroneToken"] } });
   const at = (handle: string, rest = "") => `/hackers/programs/${encodeURIComponent(handle)}${rest}`;
 
-  async function all<T>(path: string): Promise<{ id: string; attributes: T }[]> {
+  async function all<T>(path: string): Promise<{ found: { id: string; attributes: T }[]; more: boolean }> {
     const found: { id: string; attributes: T }[] = [];
     for (let page = 1; page <= PAGES; page++) {
       const { data = [], links } = await request<Many<T>>(`${path}?page[number]=${page}&page[size]=${PAGE}`);
       found.push(...data);
-      if (!links?.next) break;
+      if (!links?.next) return { found, more: false };
     }
-    return found;
+    return { found, more: true };
   }
   /** The document for one programme has come both with and without a "data" around it. */
   const readProgram = (handle: string) => orNull(request<{ data?: RawProgram } & Partial<RawProgram>>(at(handle))).then((p) => (p && (p.data ?? (p as RawProgram))) || null);
@@ -146,6 +146,22 @@ export function hackerone(flawtrail: Flawtrail): Platform {
     if (!text) return null;
     const ours = !!name && name.toLowerCase() === reporter.toLowerCase();
     return { key: String(raw.id), at: iso(a.created_at), changed: iso(a.updated_at || a.created_at), from: name || "HackerOne", ours, personal: !!a.message?.trim() && !a.automated_response, text };
+  }
+
+  async function scope({ id }: Programme): Promise<Scope> {
+    const { found, more } = await all<RawScope>(at(id, "/structured_scopes"));
+    const assets = found.map(({ id, attributes: s }) => ({
+      asset: {
+        id: String(id),
+        name: line(s.asset_identifier, 500),
+        kind: line(s.asset_type, 60).toLowerCase().replaceAll("_", " "),
+        note: (s.instruction ?? "").trim(),
+        pays: s.eligible_for_bounty === false ? "No bounty" : s.max_severity && s.max_severity !== "critical" ? `Severity up to ${s.max_severity}` : "",
+      } satisfies Asset,
+      inside: s.eligible_for_submission !== false,
+    }));
+    const on = (inside: boolean) => assets.filter((x) => x.inside === inside).map((x) => x.asset);
+    return { inside: on(true), outside: on(false), more };
   }
 
   return {
@@ -186,28 +202,15 @@ export function hackerone(flawtrail: Flawtrail): Platform {
       return { platform: "hackerone", id: a.handle.toLowerCase(), name: line(a.name || a.handle, 100), href: `https://hackerone.com/${encodeURIComponent(a.handle)}` };
     },
 
-    async rules({ id }) {
-      const [program, scopes] = await Promise.all([readProgram(id), all<RawScope>(at(id, "/structured_scopes"))]);
-      const assets = scopes.map(({ id, attributes: s }): Asset & { inside: boolean } => ({
-        id: String(id),
-        name: line(s.asset_identifier, 500),
-        kind: line(s.asset_type, 60).toLowerCase().replaceAll("_", " "),
-        note: (s.instruction ?? "").trim(),
-        pays: s.eligible_for_bounty === false ? "No bounty" : s.max_severity && s.max_severity !== "critical" ? `Up to ${s.max_severity}` : "",
-        inside: s.eligible_for_submission !== false,
-      }));
-      return {
-        state: line(program?.attributes.submission_state, 40),
-        text: program?.attributes.policy ?? "",
-        inside: assets.filter((x) => x.inside).map(({ inside: _, ...x }) => x),
-        outside: assets.filter((x) => !x.inside).map(({ inside: _, ...x }) => x),
-        exceptions: [],
-        news: [],
-      };
+    scope,
+
+    async rules(programme) {
+      const [program, assets] = await Promise.all([readProgram(programme.id), scope(programme)]);
+      return { ...assets, state: line(program?.attributes.submission_state, 40), text: program?.attributes.policy ?? "", exceptions: [], news: [] };
     },
 
     async weaknesses({ id }) {
-      const found = await all<{ name: string; external_id?: string | null }>(at(id, "/weaknesses"));
+      const { found } = await all<{ name: string; external_id?: string | null }>(at(id, "/weaknesses"));
       return found.map(({ id, attributes: w }) => ({ id: String(id), name: line(w.name, 200), cwe: (w.external_id ?? "").toLowerCase() }));
     },
 

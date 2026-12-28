@@ -1,16 +1,16 @@
 {
   "id": "bounty",
   "name": "Bug bounty",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "api": 1,
-  "minFlawtrail": "0.1.0-beta.13",
+  "minFlawtrail": "0.1.0-beta.18",
   "description": "Your reports to HackerOne and Bugcrowd in one place: their status, what you have to do, and what they paid.",
   "publisher": "Flawtrail",
   "license": "MIT",
   "source": "https://github.com/flawtrail/flawtrail/tree/main/plugins/bounty",
   "icon": "target",
   "category": "bounty",
-  "permissions": ["read:engagements", "read:findings", "read:drafts", "read:evidence", "write:engagements", "write:comments", "write:triage", "write:accept"],
+  "permissions": ["read:engagements", "read:findings", "read:drafts", "read:evidence", "write:engagements", "write:scope", "write:comments", "write:triage", "write:accept"],
   "hosts": ["api.hackerone.com", "hacker-api.bugcrowd.com"],
   "settings": [
     { "key": "hackeroneUser", "label": "HackerOne username", "type": "text", "placeholder": "aisha", "help": "Yours, as a hacker. Leave both empty if you don't use HackerOne." },
@@ -84,6 +84,7 @@
         { "key": "programme", "label": "Programme", "description": "Its handle or the address of its page. For one somewhere else, its name.", "type": "text", "max": 300, "optional": true },
         { "key": "address", "label": "Address, for one somewhere else", "description": "The page where reports are submitted, for a programme that isn't on HackerOne or Bugcrowd.", "type": "text", "max": 500, "optional": true },
         { "key": "name", "label": "What to call it", "description": "A name of your own, for a programme whose name on HackerOne or Bugcrowd says too little. Leave it out to use theirs.", "type": "text", "max": 100, "optional": true },
+        { "key": "scope", "label": "Keep the scope up to date", "description": "Whether the targets of the programme are in the scope of the engagement, and follow when the programme changes them. They do unless a person turns it off, so leave it out.", "type": "boolean", "optional": true },
         { "key": "auto", "label": "Import new reports automatically", "description": "Whether a report that turns up on the platform becomes a finding in triage automatically, within 15 minutes. Leave it out to keep it as it is.", "type": "boolean", "optional": true },
         { "key": "accept", "label": "Skip triage for submitted reports", "description": "Whether a finding with a report on the platform is accepted without anybody looking at it first. Only a person can turn this on, so leave it out.", "type": "boolean", "optional": true }
       ]

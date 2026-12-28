@@ -919,6 +919,14 @@ model ScopeItem {
   inScope Boolean @default(true)
   systemId String?
   system System? @relation(fields: [systemId], references: [id], onDelete: SetNull, onUpdate: Cascade, index: false)
+  /// The plugin that brought it and keeps it up to date, such as from a bug
+  /// bounty programme; null when a person wrote it. Without the plugin it
+  /// stays, because somebody tests by it.
+  pluginId String?
+  plugin Plugin? @relation(fields: [pluginId], references: [id], onDelete: SetNull, onUpdate: Cascade, index: false)
+  /// The plugin doesn't keep it up to date any more, so people can change it.
+  /// One that nobody changed is the plugin's again when it comes back.
+  letGo Boolean @default(false)
   order Int @default(0)
   createdAt CreatedAt
 
@@ -1925,6 +1933,7 @@ model Plugin {
   schedules PluginSchedule[]
   requests PluginRequest[]
   away TimeAway[]
+  scope ScopeItem[]
 
   @@index([versionId], map: "Plugin_versionId_key", unique: true)
   @@index([accountId], map: "Plugin_accountId_key", unique: true)

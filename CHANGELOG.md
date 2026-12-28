@@ -21,6 +21,11 @@ need something from you, and says so here.
   open, and tries to prove a finding wrong before it submits it.
 - The activity log also sees a password in JSON when its quotes are written as `\"`, and no longer takes `[removed]` for
   a secret.
+- The plugin *Bug bounty* brings the scope of a programme into its engagement and keeps it up to date. When a programme
+  takes something out of scope, *To do* and the activity of the engagement say so. Targets that you wrote yourself stay
+  as they are. Other plugins can do the same with `engagements.syncScope`.
+- A form of a plugin says which choice, number or date is missing. It did nothing when you pressed the button, such as
+  *Save* for the programme of an engagement.
 
 ## 0.1.0-beta.17
 

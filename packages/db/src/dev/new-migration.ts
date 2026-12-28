@@ -1,12 +1,13 @@
 // `pnpm db:migration --name what-it-does`: writes the SQL for what changed in
 // prisma/schema.prisma since the last migration. Read it before anybody runs it.
+// The command makes src/generated from the schema first, because this reads it.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { parseArgs } from "node:util";
 import { loadEnv, run } from "../setup/cli";
 import { SetupError } from "../setup/error";
 import { folder, migrations } from "../setup/migration-files";
-import { makeContract } from "./prisma";
+import { planFor, withFreshDatabase } from "./schema";
 
 loadEnv();
 
@@ -14,10 +15,6 @@ await run(async () => {
   const { values } = parseArgs({ options: { name: { type: "string" } } });
   const name = values.name?.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
   if (!name) throw new SetupError("Say what it does: pnpm db:migration --name what-it-does");
-  const made = makeContract();
-  if (made.code) throw new SetupError(made.output);
-  // Only now: it reads what was just made.
-  const { planFor, withFreshDatabase } = await import("./schema");
   const plan = await withFreshDatabase("_migration", planFor);
   if (!plan.statements.length) return console.log("The migrations already make what the schema says. Nothing was written.");
 

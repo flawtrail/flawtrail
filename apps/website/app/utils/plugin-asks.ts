@@ -14,6 +14,7 @@ const ASKS: Record<PluginPermission, { reads: string } | { changes: string }> = 
   "write:comments": { changes: "comments" },
   "write:notes": { changes: "the journal" },
   "write:engagements": { changes: "engagements" },
+  "write:scope": { changes: "the scope" },
   "write:triage": { changes: "triage" },
   "write:accept": { changes: "triage" },
   "write:inbox": { changes: "the inbox" },

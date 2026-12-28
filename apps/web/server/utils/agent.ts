@@ -1,6 +1,7 @@
 import { NARRATIVE_KEYS, OPEN_ENGAGEMENTS, emptyFields, findingRef, findingTodos, isAway, severityFromScore, type DocNode, type FindingField, type NarrativeField, type Severity, type TokenRight } from "@flawtrail/core";
 import { findingFieldsFor, publicOrigin, todoWordsNow, addAll, always, and, count, each, everything, isTaken, json, type New, or, type Row, same, sql, there, type Where } from "@flawtrail/db";
 import { normalizeDocument } from "@flawtrail/editor/collab";
+import { targetKey } from "@flawtrail/plugin-kit/scope";
 import type { ActivityInput } from "./activity";
 import type { EngagementAccess } from "./access";
 import type { SessionUser } from "./auth";
@@ -116,6 +117,9 @@ export async function listEngagementsFor(agent: SessionUser, includeClosed = fal
   }));
 }
 
+/** Targets on each side of a scope that agents get with their notes. A bug bounty programme can have many hundreds. */
+const FULL_TARGETS = 100;
+
 export async function engagementBrief(agent: SessionUser, id: string) {
   const access = await agentEngagement(agent, id);
   const e = there(await db.Engagement.where({ id })
@@ -135,7 +139,13 @@ export async function engagementBrief(agent: SessionUser, id: string) {
       .all(),
     findingFieldsFor(db, e),
   ]);
-  const scope = (inScope: boolean) => e.scope.filter((s) => s.inScope === inScope).map((s) => ({ kind: s.kind, value: s.value, notes: s.notes, system: s.system?.key ?? null }));
+  const out = new Set(e.scope.filter((s) => !s.inScope).map((s) => targetKey(s.value)));
+  /** Where a plugin and people don't agree, the side that is safe. A long list goes on with the bare targets. */
+  const scope = (inScope: boolean) => {
+    const targets = e.scope.filter((s) => s.inScope === inScope && !(inScope && out.has(targetKey(s.value))));
+    return { full: targets.slice(0, FULL_TARGETS).map((s) => ({ kind: s.kind, value: s.value, notes: s.notes, system: s.system?.key ?? null })), rest: targets.slice(FULL_TARGETS).map((s) => s.value) };
+  };
+  const [may, mayNot] = [scope(true), scope(false)];
   return {
     id: e.id,
     code: e.code,
@@ -148,7 +158,11 @@ export async function engagementBrief(agent: SessionUser, id: string) {
     myRole: access.role,
     acceptsSubmissions: takesWork(agent, e.status) && !!access.role && can(agent, "agent.submit"),
     rules: `Test only the in-scope targets, never the out-of-scope ones, and only during the test period. ${agent.actsFor?.direct ? `Submitted findings become drafts of ${agent.actsFor.name}.` : "Submitted findings go to triage for a human to review."}`,
-    scope: { in: scope(true), out: scope(false) },
+    scope: {
+      in: may.full,
+      out: mayNot.full,
+      ...((may.rest.length || mayNot.rest.length) && { alsoIn: may.rest, alsoOut: mayNot.rest, note: "alsoIn and alsoOut count just as much. The list is long, so their kinds and notes are left out here: ask a person what the notes on the Scope page say about one before you test it." }),
+    },
     systems: e.systems.map((s) => s.system),
     team: e.members.map((m) => ({ name: m.user.name, role: m.role, kind: m.user.kind })),
     templates,

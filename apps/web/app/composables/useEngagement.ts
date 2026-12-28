@@ -38,7 +38,8 @@ export interface EngagementDetail {
   keeps: { id: string; name: string; version: number; newest: number; labels: { key: string; name: string }[]; asks: string[] } | null;
   team: { id: string; name: string; title: string; kind: string; vendor: string | null; role: string }[];
   systems: { id: string; key: string; name: string; criticality: string; owners: Party[] }[];
-  scope: { id: string; kind: string; value: string; notes: string; inScope: boolean; system: { id: string; key: string; name: string } | null; order: number }[];
+  scope: { id: string; kind: string; value: string; notes: string; inScope: boolean; system: { id: string; key: string; name: string } | null; order: number; /** The plugin that keeps it up to date, so that nobody changes it here. */ from: string | null }[];
+  scopeFrom: { id: string; repository: string; name: string; icon: string; iconImage: string }[];
   reports: { id: string; number: number; kind: string; versionLabel: string; note: string; createdAt: string; hasPdf: boolean; author: string }[];
   checklists: { id: string; name: string; total: number; done: number; failed: number }[];
   counts: { notes: number; imports: number; openLeads: number; attackPaths: number };

@@ -51,7 +51,7 @@
     person: context.person && Object.freeze(context.person),
     organisation: context.organisation,
     url: (path) => context.origin + (String(path).startsWith("/") ? path : `/${path}`),
-    engagements: group("engagements", ["list", "get", "create"]),
+    engagements: group("engagements", ["list", "get", "create", "syncScope", "leaveScope"]),
     people: group("people", ["list", "away", "syncAway"]),
     systems: group("systems", ["list", "get"]),
     findings: group("findings", ["list", "get", "update", "requestRetest"]),

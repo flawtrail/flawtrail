@@ -168,7 +168,7 @@ describe("programmes", () => {
 
   it("are tied by their address, and checked first", async () => {
     const { p, kept } = await set();
-    expect(await p.approve("connect_programme", { engagement: "n", platform: "HackerOne", programme: "https://hackerone.com/mossgate?type=team" })).toMatchObject({ message: "This engagement is for Mossgate on HackerOne now." });
+    expect(await p.approve("connect_programme", { engagement: "n", platform: "HackerOne", programme: "https://hackerone.com/mossgate?type=team" })).toMatchObject({ message: "This engagement is for Mossgate on HackerOne now. Its scope comes in within a minute." });
     expect(p.seen.started).toEqual(["fetch"]);
     await p.approve("connect_programme", { engagement: "n", platform: "Bugcrowd", programme: "https://bugcrowd.com/engagements/brinefox-mbb" });
     expect(kept("programme", { engagement: "n" })).toEqual(BRINE);
@@ -181,7 +181,7 @@ describe("programmes", () => {
   it("can have a name of their own, which everything uses", async () => {
     const { p, one, kept, overview } = await set();
     const input = { engagement: "k", platform: "HackerOne", programme: KELPIE.href };
-    expect((await p.review("connect_programme", { engagement: "k" }))!.input).toEqual({ ...input, name: "Kelpie Pay", auto: false, accept: false });
+    expect((await p.review("connect_programme", { engagement: "k" }))!.input).toEqual({ ...input, name: "Kelpie Pay", scope: true, auto: false, accept: false });
     expect(await p.approve("connect_programme", { ...input, name: " Kelpie,\nthe shops " })).toMatchObject({ message: "This engagement is for Kelpie, the shops on HackerOne now." });
     one.add({ title: PAYOUTS.title });
     one.add({ title: "The reset link works twice" });
@@ -775,7 +775,7 @@ describe("less to press", () => {
     expect(made).toMatchObject({ reports: 8 });
     expect(p.engagements.get(made.engagement)).toMatchObject({ title: "Mossgate", type: "bug_bounty", status: "active", team: [{ id: "u1", role: "lead" }] });
     expect(await overview()).toMatchObject({ loose: [] });
-    expect(await shown(overview, made.engagement)).toEqual({ engagement: made.engagement, name: "Mossgate", where: `HackerOne, ${made.code}`, auto: true, accept: true, unfiled: 8, triage: 0, followed: true, canChange: true, closed: false });
+    expect(await shown(overview, made.engagement)).toEqual({ engagement: made.engagement, name: "Mossgate", where: `HackerOne, ${made.code}`, scope: true, auto: true, accept: true, unfiled: 8, triage: 0, followed: true, canChange: true, closed: false });
 
     // The screen asks again until nothing is left.
     expect(await p.call("bring", { engagement: made.engagement })).toEqual({ added: 6, accepted: 6, left: 2 });
@@ -835,19 +835,19 @@ describe("less to press", () => {
     expect(kept("accept", { engagement: "k" })).toBeNull();
   });
 
-  it("the window of the engagement has the same two settings", async () => {
+  it("the window of the engagement has the same settings", async () => {
     const { p, one, overview } = await set();
     const input = { engagement: "k", platform: "HackerOne", programme: KELPIE.href, name: "Kelpie Pay" };
     one.add({ title: "The reset link works twice" });
     await p.schedule("fetch");
     expect(await p.approve("bring_in", { engagement: "k", accept: true })).toEqual({ message: "1 report is a finding now.", href: "/engagements/k/findings" });
-    expect((await p.review("connect_programme", { engagement: "k" }))!.input).toEqual({ ...input, auto: false, accept: true });
-    expect(await p.approve("connect_programme", { ...input, auto: true, accept: true })).toMatchObject({ message: "Saved." });
-    expect(await shown(overview, "k")).toMatchObject({ auto: true, accept: true });
+    expect((await p.review("connect_programme", { engagement: "k" }))!.input).toEqual({ ...input, scope: true, auto: false, accept: true });
+    expect(await p.approve("connect_programme", { ...input, scope: false, auto: true, accept: true })).toMatchObject({ message: "Saved." });
+    expect(await shown(overview, "k")).toMatchObject({ scope: false, auto: true, accept: true });
     // Nothing stays behind when it belongs to no programme any more.
     await p.approve("connect_programme", { engagement: "k", platform: "None" });
     await p.approve("connect_programme", input);
-    expect(await shown(overview, "k")).toMatchObject({ auto: false, accept: false });
+    expect(await shown(overview, "k")).toMatchObject({ scope: true, auto: false, accept: false });
   });
 
   it("an agent can't turn triage off, and what it imports waits for Flawtrail", async () => {
@@ -939,7 +939,7 @@ describe("what is left to do", () => {
     const facts = (await p.panel("report", { findingId: "f1" }))!;
     expect(facts.actions).toEqual(["answer", "check"]);
     expect(facts.blocks[0]).toMatchObject({ type: "facts", items: [{ label: "Report", value: "HackerOne 2900100", href: "https://hackerone.com/reports/2900100" }, { label: "Status", value: "Asked for more, waiting for you", tone: "warning" }, { label: "Their rating", value: "Medium. You rated it High" }, { label: "Submitted" }, { label: "Paid", value: "Nothing yet" }] });
-    expect((await p.panel("programme", { engagementId: "k" }))!.blocks[0]).toMatchObject({ items: [{ value: "Kelpie Pay on HackerOne" }, { value: "1 submitted, 1 open, 0 accepted" }, { value: "Nothing yet" }, { label: "New reports", value: "Not imported automatically" }, { label: "Triage", value: "You accept each report" }] });
+    expect((await p.panel("programme", { engagementId: "k" }))!.blocks[0]).toMatchObject({ items: [{ value: "Kelpie Pay on HackerOne" }, { value: "1 submitted, 1 open, 0 accepted" }, { value: "Nothing yet" }, { label: "New reports", value: "Not imported automatically" }, { label: "Triage", value: "You accept each report" }, { label: "Scope", value: "Kept up to date from HackerOne, last fetched today", href: "/engagements/k/scope" }] });
     expect((await p.panel("programme", { engagementId: "n" }))!.actions).toEqual(["connect"]);
     expect(await p.action("handIn", { findingId: "f2" })).toEqual({ review: { tool: "hand_in", input: { finding: "f2" } } });
   });

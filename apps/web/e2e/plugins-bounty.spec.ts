@@ -2,6 +2,7 @@ import { createHmac } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createServer, type IncomingMessage } from "node:http";
 import type { APIRequestContext } from "@playwright/test";
+import { closeDb, db } from "@flawtrail/db";
 import { readPackage, writePackage } from "@flawtrail/plugin-kit/package";
 import { expect, expectNoHorizontalOverflow, isMobile, test } from "./fixtures";
 import { bugcrowd as pretendBugcrowd, daysAgo, hackerone as pretendHackerone } from "../../../plugins/bounty/test/platforms";
@@ -29,6 +30,7 @@ test.beforeAll(async ({ playwright }) => {
 test.afterAll(async () => {
   await admin.patch("/api/plugins/policy", { data: { files: filesWere } });
   await Promise.all([admin, owner].map((c) => c.dispose()));
+  await closeDb();
 });
 test.beforeEach(() => test.skip(!process.env.PLUGIN_ALLOWED_HOSTS?.includes(STAND_IN), `The server has to be allowed to reach ${STAND_IN} (PLUGIN_ALLOWED_HOSTS).`));
 
@@ -37,7 +39,7 @@ function pluginFor(id: string, ...hosts: string[]): string {
   const { package: p } = readPackage(readFileSync(new URL(`../../../plugins/dist/${id}.json`, import.meta.url), "utf8"));
   expect(p.manifest.hosts).toEqual(hosts);
   const settings = [...p.manifest.settings.map((s) => ("hosts" in s && s.hosts ? { ...s, hosts: ["{standIn}"] } : s)), { key: "standIn", label: "Stand-in", type: "url" as const }];
-  return writePackage({ ...p, manifest: { ...p.manifest, id: `e2e-${id}`, hosts: ["{standIn}"], settings }, server: hosts.reduce((code, host) => code.replaceAll(`https://${host}`, `http://${STAND_IN}`), p.server) });
+  return writePackage({ ...p, manifest: { ...p.manifest, minFlawtrail: undefined, id: `e2e-${id}`, hosts: ["{standIn}"], settings }, server: hosts.reduce((code, host) => code.replaceAll(`https://${host}`, `http://${STAND_IN}`), p.server) });
 }
 
 interface Sent { method: string; path: string; body: unknown }
@@ -354,6 +356,94 @@ test("one press makes the engagement for a programme, with every report, and eac
   } finally {
     await remove(admin, id);
     for (const e of [kelpie, engagement]) if (e) await admin.delete(`/api/engagements/${e}`);
+    await close();
+  }
+});
+
+test("the scope of a programme is in its engagement, and follows when the programme changes it", async ({ page }) => {
+  const { services } = await (await admin.get("/api/status")).json();
+  test.skip(services.find((s: { key: string }) => s.key === "worker").state !== "up", "The worker fetches the scope.");
+  const { one, close } = await platforms();
+  const id = HUNTER;
+  await remove(admin, id);
+  await installFile(admin, pluginFor("bounty", "api.hackerone.com", "hacker-api.bugcrowd.com"));
+  test.setTimeout(120_000);
+  const { id: engagement } = await (await admin.post("/api/engagements", { data: { title: `Shops (e2e ${Date.now()})`, type: "bug_bounty" } })).json();
+  const about = page.getByRole("region", { name: "Bug bounty" });
+  const target = (value: string) => page.getByRole("row").filter({ hasText: value });
+  const news = async () => ((await run(admin, id, { name: "overview" })).body.value as { items: { id: string }[] }).items.map((i) => i.id);
+  try {
+    await hunt();
+    // The team leaves the shops alone this week, whatever the programme says.
+    await admin.put(`/api/engagements/${engagement}/scope`, { data: { items: [{ kind: "domain", value: "*.kelpie.example", notes: "Not this week", inScope: false }] } });
+
+    // Somebody says which programme it is, and the scope is there.
+    await page.goto(`/engagements/${engagement}`);
+    await page.getByRole("button", { name: "More actions" }).first().click({ delay: 100 });
+    await page.getByRole("menuitem", { name: "Bug bounty programme" }).click({ delay: 100 });
+    const which = page.getByRole("dialog", { name: "Set up the programme of an engagement" });
+    const where = which.getByRole("combobox", { name: "Where it is" });
+    // Too early: the field says what is missing.
+    await which.getByRole("button", { name: "Save" }).click({ delay: 100 });
+    await expect(where).toHaveAttribute("aria-invalid", "true");
+    await expect(where).toHaveAccessibleDescription(/\S/);
+    await expectNoHorizontalOverflow(page);
+    await where.click({ delay: 100 });
+    await page.getByRole("option", { name: "HackerOne" }).click({ delay: 100 });
+    await which.getByRole("textbox", { name: /^Programme/ }).fill("https://hackerone.com/kelpie-pay");
+    await expect(which.getByRole("checkbox", { name: "Keep the scope up to date" })).toBeChecked();
+    await expectNoHorizontalOverflow(page);
+    await which.getByRole("button", { name: "Save" }).click({ delay: 100 });
+    await expect(page.getByText("Its scope is on the Scope page.")).toBeVisible();
+    expect(await news()).not.toContain(`scope:${engagement}`);
+
+    // Its targets are beside the team's own, and only their system can be chosen.
+    await page.goto(`/engagements/${engagement}/scope`);
+    await expect(page.getByText("The plugin Bug bounty keeps 2 targets here up to date.")).toBeVisible();
+    await expect(target("blog.kelpie-news.example")).toContainText("No bounty. Run by somebody else.");
+    await expect(target("blog.kelpie-news.example").getByRole("textbox")).toHaveCount(0);
+    await expect(page.getByText("Also listed as out of scope. Find out before you test it.")).toBeVisible();
+    await expect(page.getByText("Also listed as in scope.")).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+    // Saving the team's own rows leaves the others where they are.
+    await page.getByRole("textbox", { name: "Notes" }).first().fill("Not before May");
+    await page.getByRole("button", { name: "Save" }).click({ delay: 100 });
+    await expect(page.getByText("Scope saved")).toBeVisible();
+    await expect(target("blog.kelpie-news.example")).toBeVisible();
+
+    // The programme takes the shops out and adds something, and an hour goes by.
+    one.scopes[0]!.eligible_for_submission = false;
+    one.scopes.push({ asset_type: "URL", asset_identifier: "https://pay.kelpie-news.example", eligible_for_bounty: true, eligible_for_submission: true });
+    const scoped = (await db.PluginStore.first({ pluginId: id, key: "scoped" }))!;
+    await db.PluginStore.where({ id: scoped.id }).updateAndCount({ value: { ...(scoped.value as object), at: new Date(Date.now() - 3_600_000).toISOString() } });
+    await db.PluginSchedule.where({ pluginId: id }).updateAndCount({ nextRunAt: new Date() });
+    await expect.poll(news, { timeout: 30_000 }).toContain(`scope:${engagement}`);
+    await page.goto(`/engagements/${engagement}`);
+    await expect(page.getByText("no longer in scope: *.kelpie.example; now in scope: https://pay.kelpie-news.example")).toBeVisible();
+    await expect(page.getByRole("region", { name: "Bug bounty" })).toContainText("Out of scope now: *.kelpie.example.");
+
+    // Whoever hunts there finds it under To do, looks, and takes it off.
+    await page.goto(`/plugins/${id}/reports`);
+    const todo = page.frameLocator("iframe").getByRole("listitem").filter({ hasText: "took targets out of scope" });
+    await expect(todo).toContainText("Out of scope now: *.kelpie.example. New in scope: https://pay.kelpie-news.example.");
+    await expectNoHorizontalOverflow(page);
+    await todo.getByRole("button", { name: "Open the scope" }).click({ delay: 100 });
+    await expect(page).toHaveURL(new RegExp(`/engagements/${engagement}/scope$`));
+    await expect(page.getByText("Also listed as")).toHaveCount(0);
+    await expect(target("pay.kelpie-news.example")).toBeVisible();
+    await page.goBack();
+    await todo.getByRole("button", { name: "Got it" }).click({ delay: 100 });
+    await expect(todo.getByRole("button", { name: "Undo" })).toBeVisible();
+    expect(await news()).not.toContain(`scope:${engagement}`);
+
+    // Turned off, everything stays and belongs to the team.
+    await page.frameLocator("iframe").getByRole("switch", { name: /^Keep the scope up to date, / }).click();
+    await expect.poll(async () => (await (await admin.get(`/api/engagements/${engagement}`)).json()).scopeFrom).toEqual([]);
+    await page.goto(`/engagements/${engagement}/scope`);
+    await expect(target("pay.kelpie-news.example").getByRole("textbox")).toHaveCount(2);
+  } finally {
+    await remove(admin, id);
+    await admin.delete(`/api/engagements/${engagement}`);
     await close();
   }
 });

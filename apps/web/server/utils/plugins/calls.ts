@@ -4,8 +4,8 @@ import type { H3Event } from "h3";
 import { AWAY_KEPT_DAYS, AWAY_KIND_KEYS, AWAY_MAX, AWAY_NAME_MAX, ENGAGEMENT_TYPES, NARRATIVE_KEYS, awayProblem, docToMarkdown, findingRef, isAway, isPlannerRole, isSeverity, isTesterRole, joinAway, languageSchema, markdownToDoc, storedEnding, type DocNode, type Severity, type TokenRight } from "@flawtrail/core";
 import { ImportError, issueFingerprint, issuesToImport } from "@flawtrail/core/imports";
 import { SOURCE, text as textIn } from "@flawtrail/i18n";
-import { addAll, allOf, always, and, type CollectionRowOf, count, dayOf, everything, type JsonValue, nothing, type On, or, OutboundError, queuePluginSchedules, requestOutbound, type Row, startsWith, there, type Where } from "@flawtrail/db";
-import { formatKeys, formatProblem, hostAllowed, isPluginMethod, isSecret, evidenceInput, heldBytes, inboxInput, MAX_FORMATS, missingPermissions, readFormat, refusedAt, refusedInKind, REPORT_VALUE_MAX, REQUEST_STATES, secretHosts, triageInput, type AwayRecord, type EngagementDetail, type EngagementSummary, type EvidenceItem, type FindingDetail, type FindingSummary, type InboxReport, type PersonRecord, type PluginMethod, type PluginRunKind, type SystemRecord, type TeamMember, type ToolInput, type ToolLevel, type ToolRequest } from "@flawtrail/plugin-kit";
+import { addAll, allOf, always, and, type CollectionRowOf, count, dayOf, everything, type JsonValue, nothing, type On, or, OutboundError, queuePluginSchedules, requestOutbound, type Row, sql, startsWith, there, type Where } from "@flawtrail/db";
+import { countScope, formatKeys, formatProblem, hostAllowed, isPluginMethod, isSecret, evidenceInput, heldBytes, inboxInput, MAX_FORMATS, missingPermissions, readFormat, refusedAt, refusedInKind, REPORT_VALUE_MAX, REQUEST_STATES, scopeDiff, scopeInput, secretHosts, triageInput, type AwayRecord, type EngagementDetail, type EngagementSummary, type EvidenceItem, type FindingDetail, type FindingSummary, type InboxReport, type PersonRecord, type PluginMethod, type PluginRunKind, type ScopeDiff, type SystemRecord, type Target, type TeamMember, type ToolInput, type ToolLevel, type ToolRequest } from "@flawtrail/plugin-kit";
 import { BYTES_CALLS, CallError, MAX_FETCHED_BYTES, type RunBytes } from "@flawtrail/plugin-kit/bytes";
 import { KEYS_CALLS } from "@flawtrail/plugin-kit/keys";
 import { z } from "zod";
@@ -311,6 +311,17 @@ async function httpFetch(s: CallScope, [target, o]: z.infer<typeof fetchInput>) 
 const call = <S extends z.ZodType>(input: S, work: (s: CallScope, args: z.infer<S>) => Promise<unknown>) => ({ input, work });
 const text = (max: number) => z.string().trim().min(1).max(max);
 const CLOSED = new Set(["closed", "cancelled"]);
+/** The list that people keep comes first. */
+const AFTER_PEOPLE = 1_000;
+const scopeCount = (targets: Target[]) => ({ inScope: targets.filter((t) => t.inScope).length, outOfScope: targets.filter((t) => !t.inScope).length });
+/** For the activity of the engagement: what is on which side now and wasn't before, and what isn't there any more. */
+function scopeNews({ added, removed, change }: Pick<ScopeDiff<Target>, "added" | "removed" | "change">) {
+  const all = Object.entries({ nowOutOfScope: added.filter((t) => !t.inScope), noLongerInScope: removed.filter((t) => t.inScope), nowInScope: added.filter((t) => t.inScope), noLongerOutOfScope: removed.filter((t) => !t.inScope) }).filter(([, targets]) => targets.length);
+  if (!all.length) return { otherNotes: change.length };
+  const andMore = all.reduce((n, [, targets]) => n + Math.max(0, targets.length - SCOPE_TOLD), 0);
+  return { ...Object.fromEntries(all.map(([name, targets]) => [name, targets.slice(0, SCOPE_TOLD).map((t) => t.value.slice(0, 200))])), ...(andMore && { andMore }) };
+}
+const SCOPE_TOLD = 20;
 const outsideName = z.string().trim().min(1).max(200);
 const commentOptions = z.object({ visibility: z.enum(["internal", "shared"]).default("internal"), thread: outsideName.optional(), key: outsideName.optional(), from: z.string().trim().max(120).transform((v) => v.replace(/\s+/g, " ")).optional(), at: z.iso.datetime({ offset: true }).optional() }).nullish();
 
@@ -362,6 +373,28 @@ const CALLS: Record<PluginMethod, { input: z.ZodType; work: (s: CallScope, args:
     const { id, code, audit } = await createEngagement(s.person, newEngagementSchema.parse(e), { status });
     await record(s, audit);
     return { id, code };
+  }),
+  "engagements.syncScope": call(z.tuple([id, scopeInput]), async (s, [engagementId, given]) => {
+    await scopeAt(s, engagementId);
+    const pluginId = s.plugin.id;
+    const { first, ...plan } = await db.transaction(async (tx) => {
+      // One after the other, also with whoever saves the list just now.
+      await tx.run(sql`SELECT 1 FROM "Engagement" WHERE id = ${engagementId} FOR UPDATE`);
+      const rows = await tx.ScopeItem.where({ engagementId }).orderBy([(i) => i.order.asc(), (i) => i.createdAt.asc()]).all();
+      const mine = rows.filter((i) => i.pluginId === pluginId);
+      const plan = scopeDiff(rows.filter((i) => i.pluginId !== pluginId), mine, given);
+      await tx.ScopeItem.where((i) => i.id.in(plan.remove.map((r) => r.id))).deleteAndCount();
+      for (const { row, target } of plan.change) await tx.ScopeItem.where({ id: row.id }).updateAndCount(target);
+      await addAll(tx, "ScopeItem", plan.add.map(({ target, at }) => ({ ...target, engagementId, pluginId, order: AFTER_PEOPLE + at })));
+      if (mine.some((i) => i.letGo)) await tx.ScopeItem.where({ engagementId, pluginId }).updateAndCount({ letGo: false });
+      return { ...plan, first: !mine.length && plan.add.length === given.length };
+    });
+    if (plan.add.length || plan.change.length || plan.removed.length) await record(s, { action: "updated_scope", entityType: "engagement", entityId: engagementId, engagementId, metadata: first ? scopeCount(plan.added) : scopeNews(plan) });
+    return countScope(plan);
+  }),
+  "engagements.leaveScope": call(z.tuple([id]), async (s, [engagementId]) => {
+    await scopeAt(s, engagementId);
+    await db.ScopeItem.where({ engagementId, pluginId: s.plugin.id }).updateAndCount({ letGo: true });
   }),
 
   "people.list": call(z.tuple([options(paging)]), async (s, [o]) => {
@@ -822,6 +855,13 @@ async function writable(s: CallScope, engagementId: string, right: TokenRight = 
   if (s.person?.kind === "agent") await agentEngagement(s.person, engagementId, right);
   else if (e.access && !e.access.canWrite) throw new Refusal("forbidden", "Only the engagement's testers can change this.");
   return e;
+}
+
+/** The scope is for whoever may change it on its page, and for Flawtrail by itself. */
+async function scopeAt(s: CallScope, engagementId: string): Promise<void> {
+  const { engagement, access } = await writable(s, engagementId);
+  if (s.person?.kind === "agent" || (access && !access.canManage)) throw new Refusal("forbidden", "Only somebody who can change the scope of the engagement can do this.");
+  if (engagement.status === "delivered") throw new Refusal("conflict", "This engagement is delivered, so its scope stays as it is.");
 }
 
 /** Answers one call, as the JSON the sandbox reads: { value } or { error }. */

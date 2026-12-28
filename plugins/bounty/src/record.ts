@@ -192,7 +192,7 @@ export async function recordReport(flawtrail: Flawtrail, input: Recorded, choice
     ...(!wrote ? [] : pasted ? ["What they wrote is in the discussion of the finding now."] : ["What they wrote was saved already."]),
   ];
   const mine = { ...row, report: kept, ours };
-  const [waits] = turn({ rows: [mine], todos: [] }, choice);
+  const [waits] = turn({ rows: [mine], todos: [], scopes: [] }, choice);
   return { message: said.join(" ").slice(0, 300), ...(agent && { turn: waits ? `Yours. ${waits.title}` : standing(mine, choice).line, ...(waits && { id: waits.id }) }) };
 }
 

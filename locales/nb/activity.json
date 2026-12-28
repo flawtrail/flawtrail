@@ -231,6 +231,14 @@
       "na": "({{item}} ikke aktuelt)"
     },
     "forSomebody": "(til {{name}})",
+    "scope": {
+      "nowOutOfScope": "nå utenfor omfanget: {{targets}}",
+      "noLongerInScope": "ikke lenger i omfanget: {{targets}}",
+      "nowInScope": "nå i omfanget: {{targets}}",
+      "noLongerOutOfScope": "ikke lenger ført opp som utenfor omfanget: {{targets}}",
+      "more_one": "og {{count}} til",
+      "more_other": "og {{count}} til"
+    },
     "times_one": "({{count}} gang)",
     "times_other": "({{count}} ganger)",
     "withApp": "med {{app}}",

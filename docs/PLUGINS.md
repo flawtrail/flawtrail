@@ -27,7 +27,7 @@ on how to set it up.
 | [HackerOne](../plugins/hackerone/README.md) | Brings accepted bug bounty reports to the inbox or an engagement, and shows on the finding where they stand | HackerOne |
 | [Bugcrowd](../plugins/bugcrowd/README.md) | The same for submissions on Bugcrowd | Bugcrowd |
 | [Letterbox](../plugins/letterbox/README.md) | Brings the reports from [your own page for vulnerability reports](VDP.md) into the inbox, decrypted, and lets you reply and edit the page | Your page's server |
-| [Bug bounty](../plugins/bounty/README.md) | For hunters: follows your own reports on HackerOne and Bugcrowd, and helps you and your agents submit the next one | HackerOne, Bugcrowd |
+| [Bug bounty](../plugins/bounty/README.md) | For hunters: keeps the scope of a programme up to date in its engagement, follows your own reports on HackerOne and Bugcrowd, and helps you and your agents submit the next one | HackerOne, Bugcrowd |
 | [CVE lookup](../plugins/cve-lookup/README.md) | Severity, likelihood of attacks and known attacks for the CVEs in a finding | NVD, FIRST, CISA; they get only the CVE numbers |
 | [MITRE ATT&CK](../plugins/attack/README.md) | Techniques on findings, and what a test covers: on the engagement, in the report and in the ATT&CK Navigator | Nothing |
 | [More scanners](../plugins/scanners/README.md) | Imports Nmap, testssl.sh, OpenVAS / Greenbone, Qualys, InsightVM / Nexpose, Acunetix, Invicti / Netsparker, Nikto, Prowler, ScoutSuite and PingCastle, and [any CSV file](../plugins/scanners/README.md#any-other-csv-file) that you describe | Nothing |

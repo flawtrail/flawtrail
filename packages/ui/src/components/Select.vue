@@ -14,6 +14,7 @@ const props = withDefaults(
     /** Its name for screen readers, when there is no label to see. */
     ariaLabel?: string;
     help?: string;
+    error?: string | null;
     placeholder?: string;
     disabled?: boolean;
     size?: "xs" | "sm";
@@ -64,7 +65,8 @@ const arr = computed({
       </Select.Control>
       <Select.Control v-else>
         <Select.Trigger
-          :aria-describedby="help ? helpId : undefined"
+          :aria-describedby="error || help ? helpId : undefined"
+          :aria-invalid="error ? 'true' : undefined"
           :class="[
             'flex w-full items-center gap-2 text-left',
             variant === 'input' ? 'sk-input' : 'h-7 rounded-md px-2 text-sm hover:bg-hover',
@@ -79,7 +81,8 @@ const arr = computed({
           <ChevronsUpDown :size="13" class="shrink-0 text-faint" />
         </Select.Trigger>
       </Select.Control>
-      <p v-if="help" :id="helpId" class="sk-help">{{ help }}</p>
+      <p v-if="error" :id="helpId" class="sk-error">{{ error }}</p>
+      <p v-else-if="help" :id="helpId" class="sk-help">{{ help }}</p>
       <Teleport to="body">
         <Select.Positioner>
           <Select.Content :class="['sk-float sk-pop z-[75] max-h-[min(20rem,70dvh)] max-w-[calc(100vw-1rem)] overflow-y-auto p-1 outline-none', contentClass]">

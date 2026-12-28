@@ -1,6 +1,7 @@
 import type { z } from "zod";
 import type { PluginEventName } from "./events.ts";
 import type { actionResult, checkResult, exportResult, hookResult, importResult, panelResult, PluginEvidence, PluginIssue, PluginReport, reviewResult, widgetResult } from "./results.ts";
+import type { Target } from "./scope.ts";
 import type { SettingValue } from "./settings.ts";
 import type { RequestState, ToolInput } from "./tools.ts";
 
@@ -27,7 +28,7 @@ export interface EngagementSummary {
 export interface EngagementDetail extends EngagementSummary {
   summary: string;
   language: string;
-  scope: { kind: string; value: string; notes: string; inScope: boolean }[];
+  scope: Target[];
   systems: { id: string; key: string; name: string }[];
   team: TeamMember[];
   /** Whoever started this may change its team and dates. false when Flawtrail started it. */
@@ -53,6 +54,16 @@ export interface PersonRecord {
   canTest: boolean;
   /** Can plan engagements. */
   canPlan: boolean;
+}
+/** Something that may be tested, or must not be. */
+export interface ScopeTarget {
+  kind: "url" | "domain" | "host" | "ip_range" | "api" | "mobile_app" | "repository" | "cloud_account" | "other";
+  /** "https://shop.example.com", "*.example.com", or what it is called when it has no address. */
+  value: string;
+  /** What to know about it, in a line or two. */
+  notes?: string;
+  /** false: nobody may test it. */
+  inScope?: boolean;
 }
 /** What keeps somebody from testing. Flawtrail may get more of these, never sick leave. */
 export type AwayKind = "holiday" | "conference" | "training";
@@ -252,6 +263,29 @@ export interface Flawtrail {
      * when the work goes on already; else it is planned.
      */
     create(e: { title: string; type: string; summary?: string; status?: "planned" | "active" }): Promise<{ id: string; code: string }>;
+    /**
+     * Keeps the scope up to date from somewhere else. Give everything each
+     * time, up to 1,000: it takes the place of what this plugin gave for the
+     * engagement before, and an empty list takes it all away. What people wrote
+     * themselves stays, and a target they have already isn't added again.
+     * People can't change what a plugin brought. A person has to be able to
+     * change the scope themselves, an agent can't, and in an engagement that is
+     * delivered or closed nobody can.
+     */
+    syncScope(engagementId: string, targets: ScopeTarget[]): Promise<{
+      /** Targets that are on this side of the scope now, and weren't before. */
+      added: number;
+      /** Targets that aren't in it any more. */
+      removed: number;
+      /** Targets that are where they were, with another kind or other notes. */
+      changed: number;
+    }>;
+    /**
+     * Stops keeping it up to date. What this plugin brought stays, and people
+     * can change it from then on. What they left as it was is the plugin's
+     * again with the next `syncScope`.
+     */
+    leaveScope(engagementId: string): Promise<void>;
   };
   /** Active people, no agents. Somebody who can't look people up in Flawtrail gets only themselves. */
   readonly people: {

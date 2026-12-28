@@ -22,7 +22,7 @@ const TOLD = [
   "imported_scan", "imported_findings", "added_lead", "changed_lead", "updated_scope", "updated_engagement", "changed_engagement_status", "delivered_report",
 ] as const satisfies ActivityAction[];
 /** Of an activity's details, those that say something without the app around them. */
-const DETAILS = ["from", "to", "severity", "fields", "evidence", "affected", "kind", "what", "merged", "visibility", "until", "changed", "created", "updated", "fileName", "done"] as const;
+const DETAILS = ["from", "to", "severity", "fields", "evidence", "affected", "kind", "what", "merged", "visibility", "until", "changed", "created", "updated", "fileName", "done", "nowInScope", "nowOutOfScope", "noLongerInScope", "noLongerOutOfScope", "andMore"] as const;
 
 const WEEK_MS = 7 * 86_400_000;
 /** What happened in the last moment waits for the next time: it may not all be saved yet. */

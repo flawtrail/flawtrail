@@ -1,4 +1,6 @@
 import { z } from "zod";
+import type { ScopeTarget } from "./api.ts";
+import { MAX_SCOPE } from "./scope.ts";
 
 // What plugin code hands back. Flawtrail checks every answer against these
 // before it uses it, and draws panels and messages itself: a plugin sends
@@ -124,6 +126,9 @@ export const importResult = z.object({
   warnings: z.array(text(300)).max(20).default([]),
 });
 export const triageInput = z.object({ engagementId: z.string().max(64), issues: z.array(issue).min(1).max(500), source: text(80).optional() });
+
+export const SCOPE_TARGET_KINDS = ["url", "domain", "host", "ip_range", "api", "mobile_app", "repository", "cloud_account", "other"] as const satisfies ScopeTarget["kind"][];
+export const scopeInput = z.array(z.strictObject({ kind: z.enum(SCOPE_TARGET_KINDS), value: z.string().trim().min(1).max(500), notes: z.string().trim().max(2000).default(""), inScope: z.boolean().default(true) })).max(MAX_SCOPE);
 
 /** Also a file, by the name it came with. */
 const fileOrProof = proof.extend({ file: heldBytes.optional(), name: text(300).min(1).optional() }).refine((e) => !e.file || (!!e.name && !e.text && !e.request && !e.response), "A file has a name, and stands by itself.");

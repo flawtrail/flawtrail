@@ -9,6 +9,7 @@ import { cweName, formOf, isOpen, nameOfReport, placed, placeOf, type PlatformId
 import { acceptWaiting, bringNext, setWays } from "./programmes.ts";
 import { pastedOf, type Recorded, recordReport, reviewRecord } from "./record.ts";
 import { type GivenRules, readRules, recordRules, reviewRules, rulesOf, type Rules, saysHow, tellRules } from "./rules.ts";
+import { bringScope, stopFollowing } from "./scope.ts";
 import { brokenFix, type Choice, DAYS_BETWEEN_CHECKS, type Item, type Kind, standing, triagePage, turn, wroteLine } from "./turn.ts";
 import { ago, date, quote, SEVERITIES, type Severity, sum } from "./words.ts";
 
@@ -20,6 +21,8 @@ export const choiceOf = (flawtrail: Flawtrail): Choice => ({ now: new Date().toI
 
 /** For agents: which tool helps with what. */
 const HOW: Record<Kind, string> = {
+  stop: "Don't test these any more. get_engagement has the scope as it is now. The person takes this off the list.",
+  scope: "You may test these now, by the rules of the programme. get_engagement has the scope as it is now. The person takes this off the list.",
   send: "A person has to say yes to this. There is nothing for you to do.",
   answer: "Read it with bounty_read_report, then use bounty_reply.",
   broken: "Use bounty_reply.",
@@ -183,7 +186,8 @@ async function reply(flawtrail: Flawtrail, { finding, text, pictures }: { findin
 }
 
 const reports = (n: number) => (n === 1 ? "1 report" : `${n} reports`);
-async function bringThem(flawtrail: Flawtrail, { engagement, ...ways }: { engagement: string } & Partial<Ways>) {
+type BringIn = { engagement: string } & Partial<Pick<Ways, "auto" | "accept">>;
+async function bringThem(flawtrail: Flawtrail, { engagement, ...ways }: BringIn) {
   if (!(await flawtrail.storage.get<Unfiled>("unfiled", { engagement }))?.reports.length && ways.auto === undefined && ways.accept === undefined) throw new Error("Every report that Flawtrail knows of already has a finding.");
   await setWays(flawtrail, engagement, ways);
   const { added, accepted, left } = await bringNext(flawtrail, engagement, { ...ONCE });
@@ -328,11 +332,12 @@ export const tools: PluginDefinition["tools"] = {
     };
   },
 
-  async connect_programme({ engagement, platform: where, name = "", auto, accept, ...given }: { engagement: string; platform: string; programme?: string; address?: string; name?: string } & Partial<Ways>, flawtrail) {
+  async connect_programme({ engagement, platform: where, name = "", auto, accept, scope, ...given }: { engagement: string; platform: string; programme?: string; address?: string; name?: string } & Partial<Ways>, flawtrail) {
     const at = { engagement };
     const platform = WHERE[where] ?? null;
     if (!platform) {
-      await Promise.all([...["programme", "unfiled", "auto", "accept"].map((key) => flawtrail.storage.delete(key, at)), flawtrail.storage.set("apart", true, at)]);
+      await Promise.all([...["programme", "unfiled", "auto", "accept", "noScope"].map((key) => flawtrail.storage.delete(key, at)), flawtrail.storage.set("apart", true, at)]);
+      await stopFollowing(flawtrail, engagement);
       return { message: "Saved. This engagement belongs to no programme." };
     }
     const [before, found] = await Promise.all([programmeOf(flawtrail, engagement), programmeFor(flawtrail, platform, given)]);
@@ -340,13 +345,18 @@ export const tools: PluginDefinition["tools"] = {
     const called = before && before.id !== found.id && before.name === name.trim() ? "" : line(name, 100);
     const programme = { ...found, ...(called && { name: called }) };
     await Promise.all([flawtrail.storage.set("programme", programme, at), flawtrail.storage.delete("apart", at)]);
-    if (platform === "other") return { message: `This engagement is for ${placed(programme)} now.` };
-    await setWays(flawtrail, engagement, { auto, accept });
+    if (platform === "other") {
+      await stopFollowing(flawtrail, engagement);
+      return { message: `This engagement is for ${placed(programme)} now.` };
+    }
+    await setWays(flawtrail, engagement, { auto, accept, scope });
     const accepted = await acceptWaiting(flawtrail, engagement);
-    await flawtrail.schedules.start("fetch");
     // Most of the time somebody only changes how it works.
-    const same = before?.platform === programme.platform && before.id === programme.id && before.name === programme.name;
-    return { message: `${same ? "Saved." : `This engagement is for ${placed(programme)} now.`}${auto && !same ? " New reports are imported automatically." : ""}${accepted ? ` ${reports(accepted)} that waited in triage ${accepted === 1 ? "is" : "are"} accepted.` : ""}` };
+    const same = before?.platform === programme.platform && before.id === programme.id;
+    const follows = !same && (await waysOf(flawtrail, engagement)).scope && (await platformOf(flawtrail, platform));
+    const scoped = follows ? ` ${await bringScope(flawtrail, follows, engagement, programme)}` : "";
+    await flawtrail.schedules.start("fetch");
+    return { message: `${same && before.name === programme.name ? "Saved." : `This engagement is for ${placed(programme)} now.`}${scoped}${auto && !same ? " New reports are imported automatically." : ""}${accepted ? ` ${reports(accepted)} that waited in triage ${accepted === 1 ? "is" : "are"} accepted.` : ""}` };
   },
 
   async prepare({ finding, ...input }: { finding: string } & Record<string, string | undefined>, flawtrail) {
@@ -399,7 +409,7 @@ export const tools: PluginDefinition["tools"] = {
 
   record_report: (input: Recorded, flawtrail) => recordReport(flawtrail, input, choiceOf(flawtrail)),
   record_rules: (input: GivenRules, flawtrail) => recordRules(flawtrail, input),
-  bring_in: (input: { engagement: string } & Partial<Ways>, flawtrail) => bringThem(flawtrail, input),
+  bring_in: (input: BringIn, flawtrail) => bringThem(flawtrail, input),
   hand_in: (input, flawtrail) => handIn(flawtrail, input),
   reply: (input, flawtrail) => reply(flawtrail, input),
 };
@@ -463,7 +473,7 @@ export const reviews: PluginDefinition["reviews"] = {
   record_report: (input: { finding: string }, flawtrail) => reviewRecord(flawtrail, input),
   record_rules: (input: GivenRules, flawtrail) => reviewRules(flawtrail, input),
 
-  async bring_in(input: { engagement: string } & Partial<Ways>, flawtrail) {
+  async bring_in(input: BringIn, flawtrail) {
     const at = { engagement: input.engagement };
     const [unfiled, programme, ways] = await Promise.all([flawtrail.storage.get<Unfiled>("unfiled", at), programmeOf(flawtrail, input.engagement), waysOf(flawtrail, input.engagement)]);
     const found = unfiled?.reports ?? [];
@@ -471,7 +481,7 @@ export const reviews: PluginDefinition["reviews"] = {
     const shown = found.slice(0, 10).map((r) => quote(r.title, 70));
     const one = found.length === 1;
     const then = ways.accept ? `${one ? "It becomes a finding" : "They become findings"} right away.` : `${one ? "It goes" : "They go"} to triage, where you accept ${one ? "it" : "each one"}.`;
-    return { input: { ...ways, ...input }, notes: [{ tone: "neutral", text: `${one ? "One report" : `${found.length} reports`} at ${programme?.name ?? unfiled!.programme.name} without a finding: ${shown.join(", ")}${found.length > shown.length ? ` and ${found.length - shown.length} more` : ""}. ${found.length > AT_ONCE ? `The first ${AT_ONCE} come in now. ` : ""}${then}` }] };
+    return { input: { auto: ways.auto, accept: ways.accept, ...input }, notes: [{ tone: "neutral", text: `${one ? "One report" : `${found.length} reports`} at ${programme?.name ?? unfiled!.programme.name} without a finding: ${shown.join(", ")}${found.length > shown.length ? ` and ${found.length - shown.length} more` : ""}. ${found.length > AT_ONCE ? `The first ${AT_ONCE} come in now. ` : ""}${then}` }] };
   },
 };
 

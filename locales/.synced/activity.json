@@ -231,6 +231,14 @@
       "na": "({{item}} not applicable)"
     },
     "forSomebody": "(for {{name}})",
+    "scope": {
+      "nowOutOfScope": "now out of scope: {{targets}}",
+      "noLongerInScope": "no longer in scope: {{targets}}",
+      "nowInScope": "now in scope: {{targets}}",
+      "noLongerOutOfScope": "no longer listed as out of scope: {{targets}}",
+      "more_one": "and {{count}} more",
+      "more_other": "and {{count}} more"
+    },
     "times_one": "({{count}} time)",
     "times_other": "({{count}} times)",
     "withApp": "with {{app}}",

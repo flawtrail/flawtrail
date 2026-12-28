@@ -7,8 +7,9 @@ import { KEYS_CALLS, makeKeys, type KeyRing, type KeysScope } from "./keys.ts";
 import { REPORT_VALUE_MAX } from "./manifest.ts";
 import { readPackage } from "./package.ts";
 import { isPluginMethod, missingPermissions } from "./permissions.ts";
-import { actionResult, evidenceInput, inboxInput, PLUGIN_RESULTS, type PluginEvidence, type PluginIssue, type PluginReport, type PluginRunKind } from "./results.ts";
+import { actionResult, evidenceInput, inboxInput, PLUGIN_RESULTS, scopeInput, type PluginEvidence, type PluginIssue, type PluginReport, type PluginRunKind } from "./results.ts";
 import { RUN_LIMITS, Sandbox } from "./sandbox/index.ts";
+import { countScope, scopeDiff, type Target } from "./scope.ts";
 import { hostAllowed, isSecret, keySettings, readSettings, secretHosts, type SettingValues } from "./settings.ts";
 import { refusedAt, refusedInKind, toolInputSchema, toolPlace, type ToolInput, type ToolLevel } from "./tools.ts";
 
@@ -42,6 +43,7 @@ export interface TestOptions {
   person?: { id: string; name: string; agent?: boolean; canPlan?: boolean; canTriage?: boolean; managesPlugins?: boolean } | null;
   /** `canEdit`: the person may change it, and with it what reports show. */
   findings?: (Partial<FindingDetail> & { id: string })[];
+  /** The scope they start with is what people wrote. `canManage`: the person may change it, and with it what a plugin keeps there. */
   engagements?: (Partial<EngagementDetail> & { id: string })[];
   people?: (Partial<PersonRecord> & { id: string })[];
   away?: AwayRecord[];
@@ -114,6 +116,15 @@ export async function testPlugin(folder: string, options: TestOptions = {}) {
   };
   const findings = new Map((options.findings ?? []).map((f) => [f.id, finding(f)]));
   const engagements = new Map((options.engagements ?? []).map((e) => [e.id, engagement(e)]));
+  /** What the plugin brought into a scope, and what of it it doesn't keep up to date any more. The rest is what people wrote. */
+  const brought = new Set<Target>();
+  const letGo = new Set<Target>();
+  const scopeAt = (person: TestOptions["person"], id: string) => {
+    const e = openEngagement(id);
+    if (person && (person.agent || !e.canManage)) throw refuse("Only somebody who can change the scope of the engagement can do this.", "forbidden");
+    if (e.status === "delivered") throw refuse("This engagement is delivered, so its scope stays as it is.", "conflict");
+    return e;
+  };
   const systems = new Map((options.systems ?? []).map((s) => [s.id, system(s)]));
   const one = <T>(map: ReadonlyMap<string, T>, id: unknown, what: string): T => {
     const v = map.get(String(id));
@@ -222,6 +233,23 @@ export async function testPlugin(folder: string, options: TestOptions = {}) {
       const e = engagement({ id: `engagement-${engagements.size + 1}`, code: `PT-26-${String(engagements.size + 1).padStart(3, "0")}`, title, type, summary, status, team: [{ id: person.id, name: person.name, role: "lead" }], canManage: true });
       engagements.set(e.id, e);
       return { id: e.id, code: e.code };
+    },
+    "engagements.syncScope": (id, targets) => {
+      const e = scopeAt(person, id);
+      const mine = e.scope.filter((t) => brought.has(t));
+      const given = scopeInput.safeParse(targets);
+      if (!given.success) throw refuse(`${given.error.issues[0]!.path.join(".") || "The targets"}: ${given.error.issues[0]!.message}`, "invalid");
+      const plan = scopeDiff(e.scope.filter((t) => !brought.has(t)), mine, given.data);
+      const done = countScope(plan);
+      const added = plan.add.map(({ target }) => ({ ...target }));
+      for (const t of added) brought.add(t);
+      for (const t of mine) letGo.delete(t);
+      for (const { row, target } of plan.change) Object.assign(row, target);
+      e.scope = [...e.scope.filter((t) => !plan.remove.includes(t)), ...added];
+      return done;
+    },
+    "engagements.leaveScope": (id) => {
+      for (const t of scopeAt(person, id).scope) if (brought.has(t)) letGo.add(t);
     },
     "people.list": (o) => page((options.people ?? []).map(human), o),
     "people.away": (o) => page(options.away ?? [], o),
@@ -417,6 +445,8 @@ export async function testPlugin(folder: string, options: TestOptions = {}) {
     /** The records as the plugin left them. */
     findings,
     engagements,
+    /** The targets it keeps in the scope of an engagement, without what people wrote there. */
+    scopeOf: (id: string): Target[] => one(engagements, id, "That engagement").scope.filter((t) => brought.has(t) && !letGo.has(t)),
     seen,
     event: (event: string, e: { findingId?: string; engagementId?: string; systemId?: string; details?: Record<string, string | number> } = {}) =>
       run("event", event, { id: "a1", event, time: "2026-01-02T09:00:00.000Z", actor: { name: "Ada", kind: "human" }, systemId: e.systemId ?? null, details: e.details ?? {}, ...at(e) }),

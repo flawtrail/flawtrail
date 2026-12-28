@@ -2,21 +2,31 @@ import type { Flawtrail } from "@flawtrail/plugin-kit";
 import { acceptHandedIn, bringIn, type Loose, lookFor, platformOf, type Room } from "./collect.ts";
 import { type Unfiled, type Ways, waysOf } from "./kept.ts";
 import { PLATFORMS } from "./platform.ts";
+import { bringScope, stopFollowing } from "./scope.ts";
 
 // What happens by itself with the reports of a programme, and setting one up
 // with a single click. All of it can be changed again on the screen, in the
 // engagement, and through the tools.
 
-/** Changes only what is given. An agent can have reports imported, but not decide that nobody looks at them. */
-export async function setWays(flawtrail: Flawtrail, engagement: string, { auto, accept }: Partial<Ways>): Promise<void> {
+/** Changes only what is given. An agent can have reports imported, but not decide that nobody looks at them, or that it tests by an old scope. */
+export async function setWays(flawtrail: Flawtrail, engagement: string, { auto, accept, scope }: Partial<Ways>): Promise<void> {
   const at = { engagement };
   const before = await waysOf(flawtrail, engagement);
   if (accept && !before.accept && flawtrail.person?.agent) throw new Error("Only a person can turn off triage for reports. Leave accept out.");
+  if (scope === false && before.scope && flawtrail.person?.agent) throw new Error("Only a person can stop the scope from following the programme. Leave scope out.");
   const now = { at: new Date().toISOString(), by: flawtrail.person?.name ?? "" };
   for (const [key, on] of [["auto", auto], ["accept", accept]] as const) {
     if (on === undefined || on === before[key]) continue;
     if (on) await flawtrail.storage.set(key, now, at);
     else await flawtrail.storage.delete(key, at);
+  }
+  if (scope === undefined || scope === before.scope) return;
+  if (scope) {
+    await flawtrail.storage.delete("noScope", at);
+    await flawtrail.schedules.start("fetch");
+  } else {
+    await flawtrail.storage.set("noScope", now, at);
+    await stopFollowing(flawtrail, engagement);
   }
 }
 
@@ -56,5 +66,6 @@ export async function setUp(flawtrail: Flawtrail, key: string): Promise<{ engage
   await setWays(flawtrail, engagement, { auto: true, accept: true });
   if (unfiled.reports.length) await flawtrail.storage.set("unfiled", unfiled, at);
   await flawtrail.storage.set("loose", loose.filter((l) => l !== found));
+  await bringScope(flawtrail, platform, engagement, programme);
   return { engagement, code, reports: unfiled.reports.length };
 }

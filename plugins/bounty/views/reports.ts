@@ -31,7 +31,7 @@ const newEngagement = () => flawtrail.open("/engagements?new=1&kind=bug_bounty")
 
 // ── To do ──
 
-const DONE: Partial<Record<Item["kind"], string>> = { read: "Removed from the list", remove: "Removed", ask: "Done" };
+const DONE: Partial<Record<Item["kind"], string>> = { read: "Removed from the list", stop: "Removed from the list", scope: "Removed from the list", remove: "Removed", ask: "Done" };
 
 async function settle(item: Item, done: boolean): Promise<void> {
   try {
@@ -166,8 +166,9 @@ async function setUp(which: Overview["loose"]): Promise<void> {
     }
   }
 }
+type Way = "scope" | "auto" | "accept";
 /** Shows at once what was pressed, and takes it back when that doesn't work. */
-async function change(p: ShownProgramme, way: "auto" | "accept"): Promise<void> {
+async function change(p: ShownProgramme, way: Way): Promise<void> {
   p[way] = !p[way];
   draw();
   try {
@@ -181,13 +182,13 @@ async function change(p: ShownProgramme, way: "auto" | "accept"): Promise<void> 
 }
 
 const working = (id: string) => make("p", { className: "working", role: "status", textContent: busy.get(id)! });
-function toggle(p: ShownProgramme, way: "auto" | "accept", label: string): HTMLElement {
+function toggle(p: ShownProgramme, way: Way, label: string): HTMLElement {
   const b = make("button", { className: "toggle", role: "switch", ariaChecked: String(p[way]), ariaLabel: `${label}, ${p.name}`, disabled: !p.canChange }, make("span", { textContent: label }), make("i"));
   b.dataset.at = `${p.engagement} ${way}`;
   b.addEventListener("click", () => void change(p, way));
   return b;
 }
-const LABELS = ["Import new reports", "Skip triage"] as const;
+const WAYS: [Way, string][] = [["scope", "Keep the scope up to date"], ["auto", "Import new reports"], ["accept", "Skip triage"]];
 function programme(p: ShownProgramme): HTMLElement {
   const said = make("p", { textContent: p.where });
   if (p.closed) said.append(". The engagement is closed");
@@ -199,7 +200,7 @@ function programme(p: ShownProgramme): HTMLElement {
     {},
     make("div", {}, make("b", {}, button(p.name, () => flawtrail.open(`/engagements/${p.engagement}`), "link")), said),
     make("div", { className: "act" }, ...act),
-    ...(p.followed && !p.closed ? [toggle(p, "auto", LABELS[0]), toggle(p, "accept", LABELS[1])] : [make("p", { className: "by-hand", textContent: p.closed ? "" : "You record its reports yourself" })]),
+    ...(p.followed && !p.closed ? WAYS.map(([way, label]) => toggle(p, way, label)) : [make("p", { className: "by-hand", textContent: p.closed ? "" : "You record its reports yourself" })]),
   );
 }
 function loose(l: Overview["loose"][number], primary: boolean): HTMLElement {
@@ -217,7 +218,7 @@ function drawProgrammes({ programmes, loose: without, items }: Overview): void {
   $("all").replaceChildren(...(idle.length > 1 ? [button(every(idle.length, " programmes"), () => setUp(idle), "small")] : []));
   $("list").replaceChildren(
     ...without.map((l, i) => loose(l, !i && idle.length === 1 && !items.length)),
-    ...(ways ? [make("li", { className: "names", ariaHidden: "true" }, ...LABELS.map((textContent) => make("span", { textContent })))] : []),
+    ...(ways ? [make("li", { className: "names", ariaHidden: "true" }, ...WAYS.map(([, textContent]) => make("span", { textContent })))] : []),
     ...shown.map(programme),
     ...(shown.length < programmes.length ? [make("li", { className: "more" }, button(`Show all ${programmes.length}`, () => ((allShown = true), draw()), "small"))] : []),
   );

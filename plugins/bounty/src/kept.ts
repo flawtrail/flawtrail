@@ -130,6 +130,8 @@ export interface Kept {
   todos: TodoRow[];
   programmes: { engagement: string; programme: Programme }[];
   unfiled: { engagement: string; name: string; platform: PlatformId; count: number }[];
+  /** Programmes with another scope than before, that nobody has looked at yet. */
+  scopes: { engagement: string; programme: Programme; news: Rescoped }[];
 }
 
 /** Ones the team threw out, or that were never real, aren't submitted. */
@@ -148,24 +150,50 @@ export async function inTurn<T, R>(items: T[], run: (item: T) => Promise<R>): Pr
 
 /** With an engagement, as "apart": somebody said that it belongs to no programme. */
 export const programmeOf = (flawtrail: Flawtrail, engagement: string) => flawtrail.storage.get<Programme>("programme", { engagement });
-/** What happens by itself in an engagement. With it, as "auto" and "accept": who turned that on, and when. */
+/** What happens by itself in an engagement. With it, as "auto" and "accept": who turned that on, and when. The scope follows unless there is a "noScope". */
 export interface Ways {
   /** Its new reports come in automatically. */
   auto: boolean;
   /** Findings that were submitted don't wait in triage. */
   accept: boolean;
+  /** Its scope is the one of the programme, and follows it. */
+  scope: boolean;
 }
 export async function waysOf(flawtrail: Flawtrail, engagement: string): Promise<Ways> {
-  const [auto, accept] = await Promise.all([flawtrail.storage.get("auto", { engagement }), flawtrail.storage.get("accept", { engagement })]);
-  return { auto: !!auto, accept: !!accept };
+  const [auto, accept, noScope] = await Promise.all(["auto", "accept", "noScope"].map((key) => flawtrail.storage.get(key, { engagement })));
+  return { auto: !!auto, accept: !!accept, scope: !noScope };
+}
+/** With an engagement, as "scoped": whose scope it has. */
+export interface Scoped {
+  /** "hackerone:kelpie-pay" */
+  programme: string;
+  /** When the platform was last asked. */
+  at: string;
+  /** Why there was nothing to bring then, in words for people. */
+  problem: string;
+}
+/** With an engagement, as "rescoped": how the programme changed its scope since somebody looked. */
+export const RESCOPED = "rescoped";
+export interface Rescoped {
+  at: string;
+  /** Out of scope now. */
+  out: string[];
+  /** Was in scope, and isn't mentioned any more. */
+  gone: string[];
+  /** In scope now. */
+  fresh: string[];
+  /** Others that didn't fit. */
+  more: number;
+  /** Kept a while after somebody looked, so that it can be put back. */
+  seen?: string;
 }
 
 /** Everything whoever is looking may see: the engagements that belong to a programme, their findings and what is known about each. */
 export async function readKept(flawtrail: Flawtrail, only: { engagement?: string } = {}): Promise<Kept> {
   const at = only.engagement ? { engagement: only.engagement } : undefined;
   const programmes = (await flawtrail.storage.list<Programme>("programme", at)).flatMap((p) => (p.engagement ? [{ engagement: p.engagement, programme: p.value }] : []));
-  if (!programmes.length) return { rows: [], todos: [], programmes, unfiled: [] };
-  const [reports, begun, ours, checks, forms, todos, unfiled, asked, findings] = await Promise.all([
+  if (!programmes.length) return { rows: [], todos: [], programmes, unfiled: [], scopes: [] };
+  const [reports, begun, ours, checks, forms, todos, unfiled, rescoped, asked, findings] = await Promise.all([
     byFinding<Report>(flawtrail, "report"),
     byFinding<Begun>(flawtrail, "draft"),
     byFinding<Ours>(flawtrail, "ours"),
@@ -173,6 +201,7 @@ export async function readKept(flawtrail: Flawtrail, only: { engagement?: string
     byFinding<{ missing: string[] }>(flawtrail, "missing"),
     flawtrail.storage.list<Todo>("todo:"),
     flawtrail.storage.list<Unfiled>("unfiled", at),
+    flawtrail.storage.list<Rescoped>(RESCOPED, at),
     flawtrail.requests.list({ state: ["waiting"] }),
     inTurn(programmes, async ({ engagement, programme }) => (await findingsOf(flawtrail, engagement)).map((f) => ({ f, programme }))),
   ]);
@@ -199,6 +228,10 @@ export async function readKept(flawtrail: Flawtrail, only: { engagement?: string
     }),
     programmes,
     unfiled: unfiled.flatMap(({ value, engagement }) => (engagement && value.reports.length ? [{ engagement, name: programmeAt.get(engagement)?.name ?? value.programme.name, platform: value.programme.platform, count: value.reports.length }] : [])),
+    scopes: rescoped.flatMap(({ value, engagement }) => {
+      const programme = engagement && programmeAt.get(engagement);
+      return programme && !value.seen ? [{ engagement, programme, news: value }] : [];
+    }),
   };
 }
 
@@ -266,6 +299,15 @@ export async function settle(flawtrail: Flawtrail, item: string, done: boolean):
     const [known, report] = await Promise.all([flawtrail.storage.get<Ours>("ours", at), flawtrail.storage.get<Report>("report", at)]);
     const { seen: _, ...ours } = known ?? {};
     await flawtrail.storage.set("ours", { ...ours, ...(done && { seen: report?.theirs?.at ?? now }) } satisfies Ours, at);
+    return true;
+  }
+  if (kind === "scope" && id) {
+    if (flawtrail.person?.agent) throw new Error("Only a person can take this off the list, so that they hear about it.");
+    const at = { engagement: id };
+    const known = await flawtrail.storage.get<Rescoped>(RESCOPED, at);
+    if (!known) return false;
+    const { seen: _, ...news } = known;
+    await flawtrail.storage.set(RESCOPED, { ...news, ...(done && { seen: now }) } satisfies Rescoped, { ...at, ...(done && { ttl: MONTH_SECONDS }) });
     return true;
   }
   const found = kind === "todo" && id ? (await flawtrail.storage.list<Todo>(`todo:${id}`)).find((t) => t.key === item) : undefined;

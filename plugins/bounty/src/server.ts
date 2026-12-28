@@ -71,7 +71,7 @@ const ORDER = (r: { mine: boolean; open: boolean; report: boolean }) => (r.mine 
 async function programmesOf(flawtrail: Flawtrail, { programmes, unfiled, rows }: Kept, followed: PlatformId[]): Promise<ShownProgramme[]> {
   if (!programmes.length) return [];
   const at = new Map(programmes.map((p) => [p.engagement, p.programme]));
-  const [auto, accept] = (await Promise.all([flawtrail.storage.list("auto"), flawtrail.storage.list("accept")])).map((all) => new Set(all.map((s) => s.engagement)));
+  const [auto, accept, noScope] = (await Promise.all(["auto", "accept", "noScope"].map((key) => flawtrail.storage.list(key)))).map((all) => new Set(all.map((s) => s.engagement)));
   const shown: ShownProgramme[] = [];
   let after: string | undefined;
   do {
@@ -85,6 +85,7 @@ async function programmesOf(flawtrail: Flawtrail, { programmes, unfiled, rows }:
         where: `${programme.platform === "other" ? "" : `${PLATFORMS[programme.platform]}, `}${e.code}`,
         auto: auto!.has(e.id),
         accept: accept!.has(e.id),
+        scope: !noScope!.has(e.id),
         unfiled: unfiled.find((u) => u.engagement === e.id)?.count ?? 0,
         triage: rows.filter((r) => r.finding.engagement.id === e.id && r.finding.state === "triage").length,
         followed: followed.includes(programme.platform),
@@ -217,9 +218,10 @@ export default definePlugin({
     bring: ({ input }, flawtrail) => bringNext(flawtrail, engagementIn(input), { ...ONCE, details: A_FEW }),
     async setWays({ input }, flawtrail) {
       const engagement = engagementIn(input);
-      const { auto, accept } = input as { auto?: unknown; accept?: unknown };
+      const { auto, accept, scope } = input as { auto?: unknown; accept?: unknown; scope?: unknown };
+      const given = (way: unknown) => (typeof way === "boolean" ? way : undefined);
       if (!(await flawtrail.engagements.get(engagement)).canWrite) throw new Error("Only the engagement's testers can change this.");
-      await setWays(flawtrail, engagement, { auto: typeof auto === "boolean" ? auto : undefined, accept: typeof accept === "boolean" ? accept : undefined });
+      await setWays(flawtrail, engagement, { auto: given(auto), accept: given(accept), scope: given(scope) });
       // Whoever turns triage off doesn't want to go through what waits there either.
       return { accepted: accept === true ? await acceptHandedIn(flawtrail, engagement) : 0 };
     },

@@ -91,7 +91,8 @@ async function send() {
     decided();
   } catch (e) {
     const field = (e as { data?: { data?: { field?: string } } }).data?.data?.field;
-    if (field) wrong.value = { field, message: errorMessage(e) };
+    // One that isn't shown can't say it itself.
+    if (field && fields.value.some((f) => f.key === field)) wrong.value = { field, message: errorMessage(e) };
     else failed(e);
     opened.value = false;
   } finally {

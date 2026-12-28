@@ -40,8 +40,18 @@ function detail(i: FeedItem): string {
   if (i.action === "imported_findings" && typeof m.created === "number") return $t("activity.feed.drafts", { count: m.created });
   if (["used_plugin", "asked_plugin", "refused_plugin", "cancelled_plugin", "changed_plugin_report"].includes(i.action) && typeof m.used === "string") return `(${m.name}: ${m.used})`;
   if (i.action === "updated_checklist" && typeof m.ref === "string" && isCheck(m.status)) return $t(`activity.feed.checked.${m.status}`, { item: m.ref });
+  if (i.action === "updated_scope") return scopeNews(m);
   if (i.action.includes("report_link") && typeof m.recipient === "string") return $t("activity.feed.forSomebody", { name: m.recipient });
   return "";
+}
+/** Above all what nobody may test any more. */
+const SCOPE_NEWS = ["nowOutOfScope", "noLongerInScope", "nowInScope", "noLongerOutOfScope"] as const;
+const SCOPE_SHOWN = 5;
+function scopeNews(m: Record<string, unknown>): string {
+  const lists = SCOPE_NEWS.map((k) => ({ k, targets: Array.isArray(m[k]) ? (m[k] as unknown[]).map(String) : [] })).filter((l) => l.targets.length);
+  const more = lists.reduce((n, l) => n + Math.max(0, l.targets.length - SCOPE_SHOWN), typeof m.andMore === "number" ? m.andMore : 0);
+  const told = [...lists.map(({ k, targets }) => $t(`activity.feed.scope.${k}`, { targets: targets.slice(0, SCOPE_SHOWN).join(", ") })), ...(more ? [$t("activity.feed.scope.more", { count: more })] : [])];
+  return told.length ? `(${told.join("; ")})` : "";
 }
 const CHECKS = ["untested", "in_progress", "pass", "fail", "na"] as const;
 const isCheck = (s: unknown): s is (typeof CHECKS)[number] => (CHECKS as readonly unknown[]).includes(s);
@@ -67,7 +77,7 @@ const told = (i: FeedItem) => (i.action === "created_engagement" ? "activity.fee
             <template v-else>{{ $t("activity.feed.theEngagement") }}</template>
           </template>
         </TextParts>
-        <span v-if="detail(i)" class="text-muted">{{ " " }}{{ detail(i) }}</span>
+        <span v-if="detail(i)" class="text-muted [overflow-wrap:anywhere]">{{ " " }}{{ detail(i) }}</span>
         <span v-if="i.times > 1" class="text-muted">{{ " " }}{{ $t("activity.feed.times", { count: i.times }) }}</span>
         <span v-if="i.app" class="ml-1 text-xs text-faint">{{ $t("activity.feed.withApp", { app: i.app }) }}</span>
         <span v-else-if="i.viaToken" class="ml-1 text-xs text-faint">{{ $t("activity.feed.viaApi") }}</span>
