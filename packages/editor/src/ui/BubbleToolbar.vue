@@ -34,7 +34,7 @@ const turnInto = computed<MenuEntry[]>(() => [
   { separator: true },
   { label: "Bulleted list", icon: "list", checked: props.editor.isActive("bulletList"), onSelect: () => e().toggleBulletList().run() },
   { label: "Numbered list", icon: "list-ordered", checked: props.editor.isActive("orderedList"), onSelect: () => e().toggleOrderedList().run() },
-  { label: "Checklist", icon: "list-todo", checked: props.editor.isActive("taskList"), onSelect: () => e().toggleTaskList().run() },
+  { label: "Checklist", icon: "list-checks", checked: props.editor.isActive("taskList"), onSelect: () => e().toggleTaskList().run() },
   { label: "Quote", icon: "quote", checked: props.editor.isActive("blockquote"), onSelect: () => e().toggleBlockquote().run() },
   { label: "Callout", icon: "info", checked: props.editor.isActive("callout"), onSelect: () => e().toggleCallout("info").run() },
 ]);

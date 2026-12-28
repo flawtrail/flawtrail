@@ -10,6 +10,7 @@ export interface OutlineSection {
   id: string;
   title: string;
   openThreads: number;
+  todos: number;
 }
 export interface OutlineFinding {
   id: string;
@@ -17,6 +18,7 @@ export interface OutlineFinding {
   title: string;
   severity: string;
   state: string | null;
+  todos: number | null;
 }
 
 const props = defineProps<{
@@ -33,6 +35,8 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{
   jump: [id: string];
+  /** To the first TODO of a section. */
+  todo: [id: string];
   reorder: [ids: string[]];
   add: [after: string | null];
   rename: [id: string];
@@ -131,6 +135,7 @@ function menu(s: OutlineSection, i: number): MenuEntry[] {
               <span v-if="numbered" class="w-4 shrink-0 text-right text-xs tabular-nums" :class="active === s.id ? 'text-accent' : 'text-muted'">{{ i + 1 }}</span>
               <span class="py-1 [overflow-wrap:anywhere]">{{ s.title || "Untitled section" }}</span>
             </button>
+            <TodoBadge v-if="s.todos" :count="s.todos" @click="emit('todo', s.id)" />
             <Tooltip v-if="s.openThreads" :content="`${plural(s.openThreads, 'open comment')}`">
               <span class="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-[var(--sk-attention-soft)] px-1.5 text-2xs font-semibold leading-4 tabular-nums text-warning">
                 <Icon name="message-square" :size="10" />{{ s.openThreads }}
@@ -152,10 +157,10 @@ function menu(s: OutlineSection, i: number): MenuEntry[] {
               <span v-if="pendingQa" class="ml-auto text-faint">{{ pendingQa }} in QA</span>
             </button>
             <ul v-if="findingsOpen" class="flex flex-col">
-              <li v-for="f in findings" :key="f.id">
+              <li v-for="f in findings" :key="f.id" class="flex items-center gap-1 pr-1">
                 <NuxtLink
                   :to="`/engagements/${engagementId}/findings/${f.id}`"
-                  class="flex min-h-7 items-center gap-2 max-lg:min-h-11 py-1.5 rounded-md px-1.5 text-xs hover:bg-hover"
+                  class="flex min-h-7 min-w-0 flex-1 items-center gap-2 max-lg:min-h-11 py-1.5 rounded-md px-1.5 text-xs hover:bg-hover"
                   :class="f.state === 'ready' ? 'text-ink-2 hover:text-ink' : 'text-muted'"
                   :title="f.state && f.state !== 'ready' ? `${f.title} (${FINDING_STATE_META[f.state as FindingState].label}: not in the delivered report until it passes QA)` : f.title"
                 >
@@ -164,6 +169,7 @@ function menu(s: OutlineSection, i: number): MenuEntry[] {
                   <span class="[overflow-wrap:anywhere] lg:line-clamp-2">{{ f.title }}</span>
                   <Icon v-if="f.state && f.state !== 'ready'" name="file-clock" :size="12" class="ml-auto shrink-0 text-faint" />
                 </NuxtLink>
+                <TodoBadge v-if="f.todos" :count="f.todos" :to="`/engagements/${engagementId}/findings/${f.id}?todo=1`" />
               </li>
             </ul>
           </div>

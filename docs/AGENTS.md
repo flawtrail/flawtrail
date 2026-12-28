@@ -333,8 +333,8 @@ Either way in, it has these tools:
 | `list_engagements` | The tests the agent is on |
 | `create_engagement` | Creates a new one, with its scope. Only for a key with [that permission](#when-it-creates-engagements), or a tool you gave *All engagements* when you can create them yourself |
 | `get_engagement` | Scope, systems, test period, templates, the extra fields its findings have and what is known already |
-| `list_findings` | The findings of an engagement and how far they are |
-| `get_finding` | One finding with its text, its evidence, and the comments on it |
+| `list_findings` | The findings of an engagement, how far they are and how many TODOs each has |
+| `get_finding` | One finding with its text, its evidence, the comments on it, and which TODOs are left |
 | `submit_finding` | Submits a finding, with evidence, and with a note for the team if there is something to say |
 | `add_evidence` | Adds proof or more targets to a finding, also after you accepted it |
 | `add_comment` | Writes a comment on a finding that only the team reads |

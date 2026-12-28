@@ -1,5 +1,5 @@
 import { h, type VNode, type VNodeChild } from "vue";
-import type { DocNode, OutlineItem } from "@flawtrail/core";
+import { markTodos, type DocNode, type OutlineItem } from "@flawtrail/core";
 import { highlightCode } from "../highlight";
 import type { RenderContext } from "../context";
 import { columnWidths, span } from "./columns";
@@ -66,6 +66,8 @@ function wrapMark(mark: { type: string; attrs?: Record<string, unknown> }, child
         ? h("mark", { "data-color": color, style: { "--mark-color": color } }, [child])
         : h("mark", [child]);
     }
+    case "todo":
+      return h("mark", { class: "sk-todo" }, [child]);
     case "link": {
       const href = safeHref(mark.attrs?.href);
       return href ? h("a", { href }, [child]) : child;
@@ -80,11 +82,11 @@ function wrapMark(mark: { type: string; attrs?: Record<string, unknown> }, child
   }
 }
 
-const MARK_ORDER = ["link", "textStyle", "highlight", "bold", "italic", "underline", "strike", "subscript", "superscript", "code", "comment"];
+const MARK_ORDER = ["todo", "link", "textStyle", "highlight", "bold", "italic", "underline", "strike", "subscript", "superscript", "code", "comment"];
 
 function renderInline(nodes: DocNode[] | undefined, st: State): VNodeChild[] {
   const out: VNodeChild[] = [];
-  for (const n of nodes ?? []) {
+  for (const n of markTodos(nodes, st.opts.ctx.todoWords)) {
     if (n.type === "text") {
       let child: VNodeChild = words(n);
       const marks = [...(n.marks ?? [])].sort((a, b) => MARK_ORDER.indexOf(b.type) - MARK_ORDER.indexOf(a.type));
@@ -216,7 +218,7 @@ function renderBlock(n: DocNode, st: State, topLevel: boolean, key: number): VNo
       const src = n.attrs?.assetId ? st.opts.ctx.assetUrl(String(n.attrs.assetId)) : safeImgSrc(n.attrs?.src);
       return h("figure", { key, class: "sk-figure", "data-align": String(n.attrs?.align ?? "center"), style: { width: `${width}%` } }, [
         src ? h("img", { src, alt: String(n.attrs?.alt ?? caption), decoding: "sync" }) : null,
-        caption ? h("figcaption", caption) : null,
+        caption ? h("figcaption", renderInline([{ type: "text", text: caption }], st)) : null,
       ]);
     }
     case "image":

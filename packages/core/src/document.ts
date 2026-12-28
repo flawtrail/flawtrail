@@ -103,6 +103,14 @@ export function docPlainText(doc: DocNode | null | undefined): string {
   return lines.join("\n");
 }
 
+/** Whether there is anything in it. A picture says something as well, also without a caption. */
+export function isWritten(doc: DocNode | null | undefined): boolean {
+  if (docPlainText(doc).trim()) return true;
+  let found = false;
+  walk(doc, (n) => void (found ||= n.type === "figure" || n.type === "componentBlock"));
+  return found;
+}
+
 export function wordCount(text: string): number {
   const m = text.match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu);
   return m ? m.length : 0;

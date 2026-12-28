@@ -94,6 +94,13 @@ your browser. **Put back** undoes that, and a tick beside new evidence turns it 
 
 Others can write in the same finding at the same time.
 
+**Something still missing?** Type `/todo` where it belongs, and a note if you like:
+`[TODO: ask which version]`. A `TODO`, `TBD` or `FIXME` that you type yourself counts too, in
+capitals. They are highlighted while you write and in drafts of the report. The list of findings
+shows how many each finding has, and **With TODOs** shows only those. **Unfinished** beside the
+finding lists them with the sections that are still empty: click one to go there. An
+administrator chooses the words under **Settings → Organisation and SLAs**.
+
 **Keep a log of what you run**, under **Journal → Activity log**. When the customer sees an
 alert and asks whether it was you, **Was this us?** has the answer.
 [How it works](ACTIVITY-LOG.md).
@@ -111,17 +118,20 @@ Qualys and others, and CSV files from any tool. There is also
 ## Have it checked
 
 **Send to QA** passes the finding to a reviewer. They approve it, or send it back with
-a comment. Only a finding that is *Ready* goes into the report.
+a comment. Only a finding that is *Ready* goes into the report. If there are TODOs or empty
+sections left, Flawtrail says so first, and you can send it anyway.
 
 ## Deliver the report
 
 Open the **Report** tab. The findings are there already. Write the summary, and look at
 the pages beside the text: they are what the PDF will be. Drag the divider between them
-to give either more room, or hide the pages while you write.
+to give either more room, or hide the pages while you write. The first sections of a new
+report start with a TODO that says what belongs there.
 
 **Deliver report…** makes a version with a number. That version never changes again,
 whatever happens to the findings. At the same moment the owners get the findings for
-their systems, each with a deadline.
+their systems, each with a deadline. If TODOs are left in the text, you see them before you
+deliver: in the delivered report they are ordinary text, without the highlight.
 
 **Download** gives you the report as a PDF to send, or as a Word file to go on writing
 in. Word is a right of its own under **Settings → Roles**: customers and system owners

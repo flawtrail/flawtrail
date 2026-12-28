@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { scoreCvss } from "@flawtrail/core";
 import { IMPORT_LIMITS, IMPORT_TOOLS, IMPORT_TOOL_META, ImportError, detectImportTool, parseScan, type ImportTool, type ImportedIssue } from "@flawtrail/core/imports";
-import type { Prisma } from "@flawtrail/db";
+import { todoWordsNow, type Prisma } from "@flawtrail/db";
 import { decodeText } from "@flawtrail/plugin-kit";
 import type { ActivityInput } from "./activity";
 import type { SessionUser } from "./auth";
@@ -55,7 +55,7 @@ function sourceDetail(issue: ImportedIssue, label: string): string {
   return `${label}${bits.length ? ` (${bits.join(", ")})` : ""}`.slice(0, 200);
 }
 
-function findingData(issue: ImportedIssue, id: string, engagementId: string, affected: string[], userId: string, label: string, tag: string): Prisma.FindingCreateManyInput {
+function findingData(issue: ImportedIssue, id: string, engagementId: string, affected: string[], userId: string, label: string, tag: string, words: string[]): Prisma.FindingCreateManyInput {
   const cvss = issue.cvssVector ? scoreCvss(issue.cvssVector) : null;
   const narrative = {
     description: importedNarrative(issue.description),
@@ -75,7 +75,7 @@ function findingData(issue: ImportedIssue, id: string, engagementId: string, aff
     description: (narrative.description ?? undefined) as Prisma.InputJsonValue | undefined,
     impact: (narrative.impact ?? undefined) as Prisma.InputJsonValue | undefined,
     recommendation: (narrative.recommendation ?? undefined) as Prisma.InputJsonValue | undefined,
-    plainText: narrativeText(narrative),
+    ...narrativeFacts(narrative, words),
     tags: [tag],
     state: "triage",
     source: "import",
@@ -138,6 +138,7 @@ async function save(tx: Prisma.TransactionClient, parsed: ParsedImport): Promise
   const creates: Prisma.FindingCreateManyInput[] = [];
   const evidence: Prisma.EvidenceCreateManyInput[] = [];
   const updates = new Map<string, string[]>();
+  const words = await todoWordsNow(tx);
   let unchanged = 0;
 
   for (const issue of parsed.issues) {
@@ -157,7 +158,7 @@ async function save(tx: Prisma.TransactionClient, parsed: ParsedImport): Promise
       continue;
     }
     const id = newId();
-    creates.push(findingData(issue, id, engagementId, fresh.slice(0, IMPORT_LIMITS.maxAffected), userId, label, parsed.tag ?? issue.tool));
+    creates.push(findingData(issue, id, engagementId, fresh.slice(0, IMPORT_LIMITS.maxAffected), userId, label, parsed.tag ?? issue.tool, words));
     // A later issue in the same file with this fingerprint merges into this one.
     byFp.set(issue.fingerprint, [{ id, fingerprint: issue.fingerprint, affected: fresh, state: "triage", releasedAt: null }, ...matches]);
     // One more than the most: the last can be the note about what was left out.

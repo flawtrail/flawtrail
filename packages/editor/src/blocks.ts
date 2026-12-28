@@ -31,7 +31,7 @@ export function textBlockItems(): InsertItem[] {
     { id: "h4", title: "Heading 4", description: "Unnumbered heading", icon: "heading-4", group: "Text", keywords: ["h4"], run: (e, r) => chain(e, r).setHeading({ level: 4 }).run() },
     { id: "bullets", title: "Bulleted list", icon: "list", group: "Lists", keywords: ["ul", "bullet", "unordered"], shortcut: "Mod+Shift+8", run: (e, r) => chain(e, r).toggleBulletList().run() },
     { id: "numbers", title: "Numbered list", icon: "list-ordered", group: "Lists", keywords: ["ol", "ordered", "numbered"], shortcut: "Mod+Shift+7", run: (e, r) => chain(e, r).toggleOrderedList().run() },
-    { id: "tasks", title: "Checklist", icon: "list-todo", group: "Lists", keywords: ["todo", "task", "check"], shortcut: "Mod+Shift+9", run: (e, r) => chain(e, r).toggleTaskList().run() },
+    { id: "tasks", title: "Checklist", icon: "list-checks", group: "Lists", keywords: ["todo", "task", "check"], shortcut: "Mod+Shift+9", run: (e, r) => chain(e, r).toggleTaskList().run() },
     { id: "quote", title: "Quote", icon: "quote", group: "Blocks", keywords: ["blockquote", "citation"], run: (e, r) => chain(e, r).toggleBlockquote().run() },
     { id: "callout", title: "Callout", description: "Highlighted note or warning", icon: "info", group: "Blocks", keywords: ["note", "warning", "info", "admonition", "box"], run: (e, r) => chain(e, r).toggleCallout("info").run() },
     { id: "table", title: "Table", description: "3 × 3 with a header row", icon: "table", group: "Blocks", keywords: ["grid", "rows"], run: (e, r) => chain(e, r).insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run() },
@@ -39,6 +39,26 @@ export function textBlockItems(): InsertItem[] {
     { id: "code", title: "Code", icon: "square-code", group: "Blocks", keywords: ["code block", "snippet", "pre"], run: (e, r) => chain(e, r).toggleCodeBlock().run() },
     { id: "divider", title: "Divider", icon: "minus", group: "Blocks", keywords: ["hr", "rule", "line"], run: (e, r) => chain(e, r).setHorizontalRule().run() },
     { id: "pagebreak", title: "Page break", description: "Start a new page in print", icon: "separator-horizontal", group: "Blocks", keywords: ["new page", "break"], shortcut: "Mod+Enter", run: (e, r) => chain(e, r).insertPageBreak().run() },
+  ];
+}
+
+/** A place for what is still to be written, with the caret where the note goes. It can stand in the middle of a sentence. */
+export function todoItem(words: string[]): InsertItem[] {
+  if (!words[0]) return [];
+  const [before, after] = [`[${words[0]}: `, "]"];
+  return [
+    {
+      id: "todo",
+      title: "To-do",
+      description: "Something still to be written",
+      icon: "list-todo",
+      group: "Text",
+      keywords: ["todo", "tbd", "fixme", "note to self"],
+      run: (e, r) => {
+        const at = r?.from ?? e.state.selection.from;
+        chain(e, r).insertContentAt(at, { type: "text", text: before + after }).setTextSelection(at + before.length).run();
+      },
+    },
   ];
 }
 

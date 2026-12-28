@@ -19,7 +19,8 @@ import { SuggestMenu } from "./extensions/suggest";
 import { FileDrop } from "./extensions/file-drop";
 import { HeadingNumbers, setHeadingNumbers } from "./extensions/heading-numbers";
 import { Spelling, ignoreKey, refreshSpelling } from "./extensions/spelling";
-import { componentItems, snippetItems, textBlockItems } from "./blocks";
+import { Todos, refreshTodos } from "./extensions/todos";
+import { componentItems, snippetItems, textBlockItems, todoItem } from "./blocks";
 import FigureView from "./views/FigureView.vue";
 import CalloutView from "./views/CalloutView.vue";
 import PageBreakView from "./views/PageBreakView.vue";
@@ -59,6 +60,7 @@ const emit = defineEmits<{ ready: [editor: Editor]; update: [doc: DocNode]; sele
 
 const env = useEditorEnv();
 const editor = shallowRef<Editor | null>(null);
+const todoWords = () => env.todoWords?.value ?? [];
 
 const spelling = env.spelling;
 const checksSpelling = computed(() => !!spelling && props.editable && spelling.on.value && spelling.languages.value.includes(props.lang));
@@ -114,7 +116,7 @@ function build(): Editor {
       SlashMenu.configure({
         char: "/",
         pluginKey: "slashMenu",
-        items: () => [...textBlockItems(), ...componentItems(env.components.value), ...snippetItems(env.snippets?.value ?? [])],
+        items: () => [...todoItem(todoWords()), ...textBlockItems(), ...componentItems(env.components.value), ...snippetItems(env.snippets?.value ?? [])],
       }),
       ComponentPicker.configure({
         char: "{{",
@@ -133,6 +135,7 @@ function build(): Editor {
         onOpen: (mark, fromKeyboard) => spellingPopover.value?.show(mark, fromKeyboard),
         onNone: () => toast.info("No marked words in this text."),
       }),
+      Todos.configure({ words: todoWords }),
       ...(collab
         ? [
             Collaboration.configure({ document: props.ydoc!, field: props.field ?? FRAGMENT }),
@@ -170,6 +173,7 @@ watch(
   (v) => editor.value && setHeadingNumbers(editor.value as never, v),
 );
 watch([checksSpelling, () => spelling?.ignored.value], () => editor.value && refreshSpelling(editor.value));
+watch(todoWords, () => editor.value && refreshTodos(editor.value));
 watch(
   () => props.content,
   (c) => {

@@ -35,6 +35,8 @@ export interface EditorEnv {
   ai?: () => void;
   /** Whether AI is available for this document. */
   aiEnabled?: Ref<boolean>;
+  /** Which words in the text say that something is still to be written. */
+  todoWords?: Ref<string[]>;
   /** Spelling and grammar checks. Without it the browser's own spell checker is used. */
   spelling?: SpellingEnv;
 }

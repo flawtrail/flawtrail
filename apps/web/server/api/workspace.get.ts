@@ -1,3 +1,4 @@
+import { DEFAULT_TODO_WORDS, todoWords } from "@flawtrail/core";
 import { parseSla, themesAsking } from "@flawtrail/db";
 
 // Shared data every working view needs, loaded once per session on the
@@ -30,7 +31,7 @@ export default defineEventHandler(async (event) => {
         })
       : [],
     team ? prisma.user.findMany({ where: { isActive: true, kind: "agent" }, orderBy: { name: "asc" }, select: { id: true, name: true } }) : [],
-    prisma.orgSettings.findUnique({ where: { id: "org" }, select: { slaDays: true, riskAcceptanceMaxDays: true } }),
+    prisma.orgSettings.findUnique({ where: { id: "org" }, select: { slaDays: true, riskAcceptanceMaxDays: true, todoWords: true } }),
     team ? themesAsking(prisma) : [],
   ]);
 
@@ -57,5 +58,6 @@ export default defineEventHandler(async (event) => {
     agents,
     sla: parseSla(org?.slaDays),
     riskAcceptanceMaxDays: org?.riskAcceptanceMaxDays ?? 365,
+    todoWords: writer || team ? todoWords(org?.todoWords ?? DEFAULT_TODO_WORDS) : [],
   };
 });

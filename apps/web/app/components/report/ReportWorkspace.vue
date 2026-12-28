@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { activityAsked, commentThreadIds, composeReport, docPlainText, pageDimensions, wordCount, FINDING_DETAILS, type DocNode, type DocumentMeta, type FieldDefinition, type ReportData, type ThemeTokens } from "@flawtrail/core";
+import { activityAsked, commentThreadIds, composeReport, docPlainText, findTodos, pageDimensions, wordCount, FINDING_DETAILS, type DocNode, type DocumentMeta, type FieldDefinition, type ReportData, type ThemeTokens } from "@flawtrail/core";
 import { PagedDocument, createRenderContext, type PaginateResult, type RenderContext, type VersionEntry } from "@flawtrail/renderer";
 import type { CustomComponentSource } from "@flawtrail/renderer/custom";
 import { reportTexts } from "@flawtrail/renderer/texts";
-import { ComponentInspector, FigureInspector, provideEditorEnv, useSelectedNode } from "@flawtrail/editor";
+import { ComponentInspector, FigureInspector, goToTodo, provideEditorEnv, useSelectedNode } from "@flawtrail/editor";
 import { AvatarStack, Button, Dialog, EmptyState, Icon, Kbd, Menu, Sheet, Spinner, Tabs, Tooltip, toast, type MenuEntry } from "@flawtrail/ui";
 import type { Editor } from "@tiptap/core";
 import { onKeyStroke, useElementSize, useEventListener, useMediaQuery, useResizeObserver, useSSRWidth, watchDebounced } from "@vueuse/core";
@@ -132,11 +132,14 @@ const titleOf = (sid: string | null) => sections.value.find((s) => s.id === sid)
 const live = shallowRef<Record<string, DocNode>>({});
 function onSectionUpdate(sid: string, json: DocNode) {
   live.value = { ...live.value, [sid]: json };
+  retry();
 }
 const sectionInputs = computed(() => sections.value.map((s) => ({ id: s.id, title: s.title, content: live.value[s.id] ?? s.content })));
 const composed = computed(() => composeReport(sectionInputs.value, data.value!.data));
 const words = computed(() => wordCount(sectionInputs.value.map((s) => docPlainText(s.content)).join(" ")));
 const findingsAt = computed(() => sectionInputs.value.find((s) => s.content?.content?.some((b) => b.type === "componentBlock" && b.attrs?.name === FINDING_DETAILS))?.id ?? null);
+
+const todoWords = computed(() => ws.value?.todoWords ?? []);
 
 const renderCtx = computed<RenderContext>(() =>
   createRenderContext({
@@ -148,6 +151,7 @@ const renderCtx = computed<RenderContext>(() =>
     versions: data.value!.versions,
     assetUrl: lightAssetUrl,
     mode: "editor",
+    todoWords: todoWords.value,
   }),
 );
 const nearPictures = useNearPictures(() => data.value?.pictures);
@@ -168,6 +172,7 @@ interface FindingItem {
   title: string;
   severity: string;
   state: string | null;
+  todos: number | null;
 }
 async function loadFindings() {
   const r = await $fetch<{ items: FindingItem[] }>(`/api/engagements/${id.value}/findings`).catch(() => null);
@@ -318,6 +323,7 @@ provideEditorEnv({
   },
   aiEnabled,
   spelling: spelling.env,
+  todoWords,
 });
 
 // The block inspector follows the selection in the section being edited.
@@ -354,6 +360,13 @@ function jump(sid: string) {
   const el = sectionEl(sid);
   if (el && canvas.value) canvas.value.scrollTo({ top: el.offsetTop - 16, behavior: reduceMotion.value ? "auto" : "smooth" });
   mobileOutline.value = false;
+}
+const { soon, retry } = useSoon();
+/** To one of the TODOs in a section, counted from 0. */
+function jumpToTodo(sid: string, n = 0) {
+  const there = soon(() => !!editors.value[sid] && goToTodo(editors.value[sid], n));
+  if (there) mobileOutline.value = false;
+  else jump(sid);
 }
 function selectThread(threadId: string) {
   activeThread.value = threadId;
@@ -581,7 +594,7 @@ const tabs = computed(() =>
   ].filter(Boolean) as { label: string; value: PanelTab; count?: number }[],
 );
 const delivered = computed(() => engagement.value.reports[0] ?? null);
-const outlineSections = computed(() => sections.value.map((s) => ({ id: s.id, title: s.title, openThreads: threadsBySection.value[s.id] ?? 0 })));
+const outlineSections = computed(() => sectionInputs.value.map((s) => ({ id: s.id, title: s.title, openThreads: threadsBySection.value[s.id] ?? 0, todos: findTodos(s.content, todoWords.value).length })));
 </script>
 
 <template>
@@ -686,6 +699,7 @@ const outlineSections = computed(() => sections.value.map((s) => ({ id: s.id, ti
           :words="words"
           :pages="pages"
           @jump="jump"
+          @todo="jumpToTodo"
           @reorder="reorder"
           @add="addSection"
           @rename="renameFromOutline"
@@ -855,6 +869,7 @@ const outlineSections = computed(() => sections.value.map((s) => ({ id: s.id, ti
         :words="words"
         :pages="pages"
         @jump="jump"
+        @todo="jumpToTodo"
         @reorder="reorder"
         @add="addSection"
         @rename="renameFromOutline"
@@ -899,7 +914,7 @@ const outlineSections = computed(() => sections.value.map((s) => ({ id: s.id, ti
       />
     </Sheet>
 
-    <ReportDeliverDialog v-if="canDeliver" v-model:open="deliverOpen" :engagement="engagement" @delivered="onDelivered" />
+    <ReportDeliverDialog v-if="canDeliver" v-model:open="deliverOpen" :engagement="engagement" @delivered="onDelivered" @todo="jumpToTodo" />
     <LazyReportLetterDialog v-if="canSendLetter" v-model:open="letterOpen" :engagement-id="id" :busy="fileBusy === 'letter'" :password="engagement.pdf.protected" @download="(format, letter) => download(format, { letter })" />
 
     <LazyReportLinkDialog v-if="engagement.access.canShare" v-model:version="sharing" :engagement="engagement" />

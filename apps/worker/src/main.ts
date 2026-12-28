@@ -2,7 +2,7 @@ import { hostname } from "node:os";
 import { randomUUID } from "node:crypto";
 import { CHECK_EVERY_MS, reportText } from "@flawtrail/core";
 import { loadTexts } from "@flawtrail/i18n/files";
-import { asking, backupPlan, getPrisma, latestBackups, pruneChecks, queueDeadlines, queueEmailJobs, queueLightCopies, queuePluginEvents, queuePluginSchedules, queueWebhooks, printSubject, recordCheck, s3Settings, demoOn, demoResetAt, signToken, tidyEmails, tidyPlugins, tidyWordFiles, storeAsset, tidyAway, type Job } from "@flawtrail/db";
+import { asking, backupPlan, countTodos, getPrisma, latestBackups, pruneChecks, queueDeadlines, queueEmailJobs, queueLightCopies, queuePluginEvents, queuePluginSchedules, queueWebhooks, printSubject, recordCheck, s3Settings, demoOn, demoResetAt, signToken, tidyEmails, tidyPlugins, tidyWordFiles, storeAsset, tidyAway, type Job } from "@flawtrail/db";
 import { startOverWhenDue } from "@flawtrail/db/demo";
 import { lookAfterCleanUps, lookAfterLocks } from "@flawtrail/db/lock";
 import { startTelemetry, stopTelemetry, telemetryWanted, timed, watch } from "@flawtrail/telemetry";
@@ -207,6 +207,7 @@ async function start() {
         await queuePluginSchedules(prisma);
         await queueEmailJobs(prisma);
         await queueLightCopies(prisma);
+        await countTodos(prisma);
       }
       if (Date.now() - lastCheck > CHECK_EVERY_MS) {
         lastCheck = Date.now();

@@ -68,6 +68,8 @@ export interface RenderContext {
   /** The engagement's data: findings, scope, systems, team. Report components read it. */
   report: ReportData;
   versions: VersionEntry[];
+  /** Which words in the text are a TODO and highlighted. None in a report that was delivered. */
+  todoWords: string[];
   mode: RenderMode;
   now: Date;
   /** Displayable value of a custom field (formatted per type and language). */
@@ -84,6 +86,7 @@ export interface RenderContextInput {
   components?: ComponentDef[];
   report?: ReportData;
   versions?: VersionEntry[];
+  todoWords?: string[];
   mode?: RenderMode;
   now?: Date;
 }
@@ -105,6 +108,7 @@ export function createRenderContext(input: RenderContextInput): RenderContext {
     components: input.components ?? [],
     report: input.report ?? emptyReportData(),
     versions: input.versions ?? [],
+    todoWords: input.todoWords ?? [],
     mode: input.mode ?? "preview",
     now: input.now ?? new Date(),
     field: (key) => displayFieldValue(fieldDefs.find((d) => d.key === key), meta.fields?.[key], lang),

@@ -88,6 +88,7 @@ test("a finding can't go to QA without it, and the report prints it", async ({ p
   // Sent on while it is still being saved.
   await floor.fill("3rd, by the lift");
   await page.getByRole("button", { name: "Send to QA" }).first().click();
+  await page.getByRole("button", { name: "Send anyway" }).click();
   await expect(page.getByText("In review").or(page.getByText("In QA")).first()).toBeVisible();
   await ok(await admin.post(`/api/findings/${id}/transition`, { data: { to: "ready" } }));
 

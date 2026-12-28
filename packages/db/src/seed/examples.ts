@@ -16,6 +16,7 @@ import {
 import type { PrismaClient } from "../generated/client";
 import { loadReportSource, parseSla } from "../report";
 import { addRoles, addStarterLibrary } from "../setup/install";
+import { countTodos } from "../todos";
 import { ASKS, ASK_QUESTIONS } from "./asks";
 import { ENGAGEMENTS, type EngagementSpec, type FindingSpec } from "./engagements";
 import { INBOX } from "./inbox";
@@ -573,6 +574,8 @@ export async function addExamples(prisma: PrismaClient, { passwordHash }: { pass
       await prisma.engagementView.create({ data: { userId: people[who]!, engagementId: e.id, openedAt: at(-i - 0.1), pinned: i === 0 && who !== "admin" } });
     }
   }
+
+  await countTodos(prisma);
 
   events.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
   await prisma.activityEvent.createMany({

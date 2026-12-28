@@ -30,6 +30,13 @@ than half of what the originals do.
   screen, and *Save changes* in the same place on every form.
 - Switches look right with compact spacing and with larger text.
 
+### Writing
+
+- **TODOs are highlighted.** Type `/todo`, or just TODO, TBD or FIXME, in a finding or a report. The list
+  of findings shows how many are left and can show only those, *Unfinished* beside a finding lists them with
+  the empty sections, and Flawtrail reminds you before QA and before you deliver. New reports start with
+  TODOs where the summary and the approach belong. Choose the words under *Settings → Organisation and SLAs*.
+
 ### AI agents
 
 - **Agents can take back what they asked for.** With `cancel_request`, over MCP and REST, an agent takes

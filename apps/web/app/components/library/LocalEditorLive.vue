@@ -27,6 +27,7 @@ provideEditorEnv({
     return { assetId: a.id, src: a.url, width: a.width, height: a.height };
   },
   spelling: useSpelling().env,
+  todoWords: computed(() => ws.value?.todoWords ?? []),
 });
 
 const editor = shallowRef<Editor | null>(null);

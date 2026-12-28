@@ -40,6 +40,7 @@ export * from "./similar";
 export * from "./status";
 export * from "./backup";
 export * from "./spelling";
+export * from "./todos";
 export * from "./security";
 export * from "./report";
 export * from "./report-pictures";

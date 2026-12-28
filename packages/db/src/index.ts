@@ -19,6 +19,7 @@ export { CheckError, checkHttp, pruneChecks, recordCheck } from "./health";
 export { findingFieldsFor, keptAsking, themesAsking, type ThemeChoice } from "./finding-fields";
 export { loadReportSource, parseSla, type ReportSource, type LoadReportOptions } from "./report";
 export { loadLetter, type Letter } from "./letter";
+export { countTodos, forgetTodos, todoWordsNow } from "./todos";
 export { encryptSecret, decryptSecret } from "./secrets";
 export { OutboundError, isAllowedHost, isPublicAddress, parseOutboundUrl, resolveOutbound, postOutbound, requestOutbound, type OutboundResponse } from "./outbound";
 export { WEBHOOK_PAUSES, newWebhookSecret, signWebhook, webhookPayload, queueWebhooks, queuePing, requeueDelivery } from "./webhooks";

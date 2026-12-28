@@ -929,6 +929,17 @@ en-GB, which also accepts "-ize". Texts in a language LanguageTool doesn't know,
 such as Norwegian, and all text while the server is down, keep the browser's own
 spell checker.
 
+### TODOs in the text
+A TODO is ordinary text, not a node, so typing, agents, imports and exports need nothing
+special. `packages/core/src/todos.ts` is the only place that finds them, for the editor's
+decorations, the lists, the checks before QA and delivery, agents and the renderer. The words
+are `OrgSettings.todoWords`. `Finding.todos` is the count for lists, written with the text
+in `collab-store.ts`. Null means not counted yet: the worker counts those
+(`packages/db/src/todos.ts`), which is how findings from before got theirs. Changing the words counts
+all again. Report sections have no stored count, since the report page has their texts
+anyway. A released view gets neither the count nor the words. The renderer highlights only
+what it is given words for: the live report, never a delivered version.
+
 ### Languages (`locales`, `packages/i18n`)
 Every text people read is in `locales/en`, one JSON file for each area, and a language
 is a folder beside it: no code names one. [TRANSLATING.md](TRANSLATING.md) is the guide

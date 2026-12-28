@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AWAY_KEPT_DAYS, REPORT_LINK_DAYS, REPORT_LINK_DAYS_MAX, SEVERITIES, SEVERITY_META, type PdfPasswordMode, type Severity, type SlaDays } from "@flawtrail/core";
+import { AWAY_KEPT_DAYS, DEFAULT_TODO_WORDS, REPORT_LINK_DAYS, REPORT_LINK_DAYS_MAX, SEVERITIES, SEVERITY_META, todoWords, type PdfPasswordMode, type Severity, type SlaDays } from "@flawtrail/core";
 
 useHead({ title: "Organisation and SLAs" });
 
@@ -11,6 +11,7 @@ interface Org {
   slaDays: SlaDays;
   defaultSlaDays: SlaDays;
   riskAcceptanceMaxDays: number;
+  todoWords: string;
   timeAway: boolean;
   customerLetter: boolean;
   pdfPasswords: PdfPasswordMode;
@@ -30,6 +31,7 @@ interface Form {
   days: Record<Severity, number>;
   off: Record<Severity, boolean>;
   riskAcceptanceMaxDays: number;
+  todoWords: string;
   timeAway: boolean;
   customerLetter: boolean;
   pdfPasswords: PdfPasswordMode;
@@ -43,7 +45,7 @@ function toForm(o: Org): Form {
     days[s] = o.slaDays[s] ?? o.defaultSlaDays[s] ?? 365;
     off[s] = o.slaDays[s] === null;
   }
-  return { orgName: o.orgName, defaultLanguage: o.defaultLanguage, appLanguage: o.appLanguage, days, off, riskAcceptanceMaxDays: o.riskAcceptanceMaxDays, timeAway: o.timeAway, customerLetter: o.customerLetter, pdfPasswords: o.pdfPasswords, reportLinks: o.reportLinks, reportLinkDays: o.reportLinkDays };
+  return { orgName: o.orgName, defaultLanguage: o.defaultLanguage, appLanguage: o.appLanguage, days, off, riskAcceptanceMaxDays: o.riskAcceptanceMaxDays, todoWords: o.todoWords, timeAway: o.timeAway, customerLetter: o.customerLetter, pdfPasswords: o.pdfPasswords, reportLinks: o.reportLinks, reportLinkDays: o.reportLinkDays };
 }
 const form = reactive<Form>(toForm(data.value!));
 watch(data, (d) => d && Object.assign(form, toForm(d)));
@@ -71,7 +73,7 @@ const linkError = computed(() => (!(form.reportLinkDays >= 1 && form.reportLinkD
 const dirty = computed(
   () =>
     !!data.value &&
-    (form.orgName.trim() !== data.value.orgName || form.defaultLanguage !== data.value.defaultLanguage || form.appLanguage !== data.value.appLanguage || slaChanged.value || form.riskAcceptanceMaxDays !== data.value.riskAcceptanceMaxDays || form.timeAway !== data.value.timeAway || form.customerLetter !== data.value.customerLetter || form.pdfPasswords !== data.value.pdfPasswords || form.reportLinks !== data.value.reportLinks || form.reportLinkDays !== data.value.reportLinkDays),
+    (form.orgName.trim() !== data.value.orgName || form.defaultLanguage !== data.value.defaultLanguage || form.appLanguage !== data.value.appLanguage || slaChanged.value || form.riskAcceptanceMaxDays !== data.value.riskAcceptanceMaxDays || form.todoWords.trim() !== data.value.todoWords || form.timeAway !== data.value.timeAway || form.customerLetter !== data.value.customerLetter || form.pdfPasswords !== data.value.pdfPasswords || form.reportLinks !== data.value.reportLinks || form.reportLinkDays !== data.value.reportLinkDays),
 );
 const valid = computed(() => !!form.orgName.trim() && !riskError.value && !linkError.value && SEVERITIES.every((s) => !slaErrors.value[s]));
 const saving = ref(false);
@@ -89,6 +91,7 @@ async function save() {
     if (form.appLanguage !== d.appLanguage) body.appLanguage = form.appLanguage;
     if (slaChanged.value) body.slaDays = sla.value;
     if (form.riskAcceptanceMaxDays !== d.riskAcceptanceMaxDays) body.riskAcceptanceMaxDays = Math.round(form.riskAcceptanceMaxDays);
+    if (form.todoWords.trim() !== d.todoWords) body.todoWords = form.todoWords;
     if (form.timeAway !== d.timeAway) body.timeAway = form.timeAway;
     if (form.customerLetter !== d.customerLetter) body.customerLetter = form.customerLetter;
     if (form.pdfPasswords !== d.pdfPasswords) body.pdfPasswords = form.pdfPasswords;
@@ -124,7 +127,7 @@ const example = computed(() => {
 </script>
 
 <template>
-  <AppPage title="Organisation and SLAs" description="Settings that apply to everyone: your name, the default report language, how long owners have to fix findings, how long a risk may be accepted, passwords on PDFs, links to reports, the customer letter, and whether people can add when they are away.">
+  <AppPage title="Organisation and SLAs" description="Settings that apply to everyone: your name, the default report language, how long owners have to fix findings, how long a risk may be accepted, which words mark a TODO, passwords on PDFs, links to reports, the customer letter, and whether people can add when they are away.">
     <form @submit.prevent="save">
       <SettingsSection title="Name" description="Shown in the workspace header, on the sign-in page and in notifications. Report themes carry their own company name.">
         <TextField v-model="form.orgName" label="Organisation name" :error="form.orgName.trim() ? null : 'Enter a name.'" />
@@ -172,6 +175,10 @@ const example = computed(() => {
           <p class="text-xs text-muted">{{ example ?? "High findings have no deadline." }}</p>
           <Button size="xs" variant="ghost" :disabled="isDefault" @click="resetSla">Use the defaults ({{ SEVERITIES.map((s) => data!.defaultSlaDays[s] ?? "none").join(", ") }})</Button>
         </div>
+      </SettingsSection>
+
+      <SettingsSection title="TODOs" description="Words in findings and reports that mean something is still to be written. They are highlighted and counted, and there is a warning before QA and before a report is delivered.">
+        <TextField v-model="form.todoWords" label="Words that count" :placeholder="DEFAULT_TODO_WORDS" :maxlength="200" :help="todoWords(form.todoWords).length ? 'With commas between them, in the capitals you write them in. Code is left alone.' : 'Without any words, nothing is highlighted.'" />
       </SettingsSection>
 
       <SettingsSection title="Risk acceptance" description="A system owner can accept the risk of a finding instead of fixing it, with a reason and an end date. When it ends, the finding opens again and its owner is asked to decide anew.">

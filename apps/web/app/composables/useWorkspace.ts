@@ -18,6 +18,8 @@ export interface WorkspaceData {
   agents: { id: string; name: string }[];
   sla: SlaDays;
   riskAcceptanceMaxDays: number;
+  /** Which words in a text say that something is still to be written. Empty for those who don't write. */
+  todoWords: string[];
 }
 
 /** Library data shared by every editing view; fetched once, refreshed after library edits. */

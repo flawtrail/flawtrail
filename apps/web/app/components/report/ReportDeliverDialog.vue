@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { NARRATIVE_FIELDS, findTodos, findingTodos, type DocNode, type ReportData } from "@flawtrail/core";
 import { Button, Dialog, Icon, TextArea, TextField } from "@flawtrail/ui";
 
 // Delivering the report: the findings that passed QA are released to their
@@ -8,7 +9,7 @@ import { Button, Dialog, Icon, TextArea, TextField } from "@flawtrail/ui";
 
 const props = defineProps<{ engagement: EngagementDetail }>();
 const open = defineModel<boolean>("open", { default: false });
-const emit = defineEmits<{ delivered: [r: { version: number; released: number; jobId: string }] }>();
+const emit = defineEmits<{ delivered: [r: { version: number; released: number; jobId: string }]; /** To one of the TODOs in a section, counted from 0. */ todo: [section: string, n: number] }>();
 
 const versionLabel = ref("");
 const note = ref("");
@@ -30,6 +31,7 @@ const { checks, loading: checking, run: runChecks } = usePluginChecks("delivery"
 function start() {
   if (!open.value) return;
   if (!props.engagement.pluginsExcluded) void runChecks();
+  void checkTodos();
   void checkPaths();
   void checkFields();
   versionLabel.value = nextLabel();
@@ -40,6 +42,29 @@ function start() {
 watch(open, start);
 // A link can open the page with this dialog already up.
 onMounted(start);
+
+// What somebody still had to write, in what this version will hold.
+const { data: ws } = useWorkspace();
+const todos = ref<{ where: string; text: string; to?: string; section?: string; n: number }[]>([]);
+async function checkTodos() {
+  todos.value = [];
+  const words = ws.value?.todoWords ?? [];
+  if (!words.length) return;
+  const at = `/engagements/${props.engagement.id}`;
+  const r = await $fetch<{ sections: { id: string; title: string; content: DocNode | null }[]; data: ReportData }>(`/api${at}/report`, { query: { drafts: "0" } }).catch(() => null);
+  if (!r) return;
+  const part = (key: string) => NARRATIVE_FIELDS.find((x) => x.key === key)!.label;
+  todos.value = [
+    ...r.sections.flatMap((s) => findTodos(s.content, words).map((t, n) => ({ where: s.title, text: t.text, section: s.id, n }))),
+    ...r.data.findings.flatMap((x) => findingTodos(x, words).map((t, n) => ({ where: `${x.ref}, ${part(t.section)}`, text: t.text, to: `${at}/findings/${x.id}?todo=${n + 1}`, n }))),
+  ];
+}
+function goTo(i: number) {
+  open.value = false;
+  const { section, n } = todos.value[i]!;
+  // After this turn, because a dialog that closes keeps the focus to itself until then.
+  if (section) setTimeout(() => emit("todo", section, n));
+}
 
 // A step whose finding isn't in the report keeps its own words, but the reader can't look it up.
 const left = ref<{ title: string; n: number }[]>([]);
@@ -136,6 +161,8 @@ async function deliver(force = false) {
           <template v-for="(x, i) in incomplete.slice(0, 5)" :key="x.id">{{ i ? ", " : "" }}<NuxtLink :to="`/engagements/${engagement.id}/findings/${x.id}`" class="whitespace-nowrap font-medium underline underline-offset-2" @click="open = false">{{ x.ref }}</NuxtLink></template><template v-if="incomplete.length > 5"> and {{ incomplete.length - 5 }} more</template>. The report leaves out what is missing.
         </span>
       </p>
+
+      <UnfinishedWarning :items="todos" @go="goTo" />
 
       <PluginChecks :checks="checks" :loading="checking" />
 

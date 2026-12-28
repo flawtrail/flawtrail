@@ -1,5 +1,5 @@
-import { NARRATIVE_KEYS, OPEN_ENGAGEMENTS, docToMarkdown, emptyFields, findingRef, isAway, severityFromScore, type DocNode, type FindingField, type NarrativeField, type Severity, type TokenRight } from "@flawtrail/core";
-import { findingFieldsFor, publicOrigin, type Engagement, type FindingTemplate, type Prisma } from "@flawtrail/db";
+import { NARRATIVE_KEYS, OPEN_ENGAGEMENTS, docToMarkdown, emptyFields, findingRef, findingTodos, isAway, severityFromScore, type DocNode, type FindingField, type NarrativeField, type Severity, type TokenRight } from "@flawtrail/core";
+import { findingFieldsFor, publicOrigin, todoWordsNow, type Engagement, type FindingTemplate, type Prisma } from "@flawtrail/db";
 import type { ActivityInput } from "./activity";
 import type { EngagementAccess } from "./access";
 import type { SessionUser } from "./auth";
@@ -203,6 +203,7 @@ export async function agentReadFinding(agent: SessionUser, id: string) {
   });
   if (!f) return notFound("That finding");
   await agentEngagement(agent, f.engagementId, undefined, "That finding");
+  const words = await todoWordsNow(prisma);
   const comments = f.threads.flatMap((t) => t.comments.map((c) => ({ ...c, thread: t }))).sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
   return {
     id: f.id,
@@ -222,6 +223,8 @@ export async function agentReadFinding(agent: SessionUser, id: string) {
     tags: f.tags,
     fields: f.fields,
     ...(Object.fromEntries(NARRATIVE_KEYS.map((k) => [k, docToMarkdown(f[k] as DocNode | null)])) as Record<NarrativeField, string>),
+    /** What is still to be written in it. */
+    todos: findingTodos(f, words).map(({ section, text }) => ({ section, text })),
     evidence: f.evidence.map((e) => ({ id: e.id, kind: e.kind, caption: e.caption, fileName: e.asset?.originalName ?? null, internal: e.internal, createdAt: e.createdAt.toISOString() })),
     /** The oldest first. `from`: who wrote it in another system, when a plugin brought it here. */
     comments: comments.map((c) => ({ id: c.id, visibility: c.thread.visibility, by: c.author, from: c.from || null, about: c.thread.quote || null, resolved: c.thread.resolved, text: c.body, createdAt: c.createdAt.toISOString() })),
@@ -455,7 +458,7 @@ export async function submitFinding(agent: SessionUser, engagementId: string, bo
       systemId,
       ...columns,
       fields: fields as Prisma.InputJsonObject,
-      plainText: narrativeText(narrative),
+      ...narrativeFacts(narrative, await todoWordsNow(prisma)),
       state: "triage",
       source: "agent",
       sourceDetail: agent.name.slice(0, 200),

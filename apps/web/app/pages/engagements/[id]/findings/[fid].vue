@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { NARRATIVE_FIELDS, emptyFields, type NarrativeField } from "@flawtrail/core";
+import { NARRATIVE_FIELDS, emptyFields, emptySections, findingTodos, type DocNode, type NarrativeField } from "@flawtrail/core";
 import { provideEditorEnv } from "@flawtrail/editor";
 import { createRenderContext } from "@flawtrail/renderer";
 import { AvatarStack, Button, Dialog, Icon, Menu, Spinner, Tabs, TextArea, Tooltip, type MenuEntry } from "@flawtrail/ui";
@@ -48,7 +48,7 @@ const sync = computed(() => (provider.value ? saveState(provider.value) : null))
 // ── Editor environment ──────────────────────────────────────────────
 const spelling = useSpelling();
 const activeField = ref<NarrativeField>("description");
-const fieldRefs: Partial<Record<NarrativeField, { openAi: () => void; focus: () => void } | null>> = {};
+const fieldRefs: Partial<Record<NarrativeField, { openAi: () => void; goToTodo: (n: number) => Promise<void> } | null>> = {};
 const discussion = ref<{ start: (d: ThreadDraft) => void } | null>(null);
 const tab = ref<"discussion" | "activity">("discussion");
 
@@ -79,7 +79,45 @@ provideEditorEnv({
   ai: () => fieldRefs[activeField.value]?.openAi(),
   aiEnabled,
   spelling: spelling.env,
+  todoWords: computed(() => ws.value?.todoWords ?? []),
 });
+
+// ── What is unfinished ──────────────────────────────────────────────
+/** The write-up as it is on the screen: it reaches the database a moment later. */
+const typed = shallowRef<Partial<Record<NarrativeField, DocNode>>>({});
+const texts = computed(() => ({ ...f.value, ...typed.value }));
+const labelOf = Object.fromEntries(NARRATIVE_FIELDS.map((n) => [n.key, n.label])) as Record<NarrativeField, string>;
+const unfinished = computed(() => {
+  const todos = findingTodos(texts.value, ws.value?.todoWords ?? []);
+  return [
+    ...todos.map((t, i) => ({ section: t.section, n: i - todos.findIndex((x) => x.section === t.section), where: labelOf[t.section], text: t.text })),
+    ...emptySections(texts.value).map((section) => ({ section, n: 0, where: labelOf[section], text: "" })),
+  ];
+});
+function goToUnfinished(i: number) {
+  const at = unfinished.value[i];
+  if (at) void fieldRefs[at.section]?.goToTodo(at.n);
+}
+function leaveAdvice(i: number) {
+  advice.value = null;
+  // After this turn, because a dialog that closes keeps the focus to itself until then.
+  setTimeout(() => goToUnfinished(i));
+}
+// ?todo=2 goes to the second one, as soon as there is something to go to.
+const { soon, retry } = useSoon();
+onMounted(() => {
+  const i = Number(route.query.todo) - 1;
+  soon(() => {
+    const at = unfinished.value[i];
+    if (!at?.text || (access.value.canEdit && !typed.value[at.section])) return false;
+    goToUnfinished(i);
+    return true;
+  });
+});
+function onTyped(field: NarrativeField, doc: DocNode) {
+  typed.value = { ...typed.value, [field]: doc };
+  retry();
+}
 
 // ── Threads and activity ────────────────────────────────────────────
 const threads = computed(() => threadData.value?.items ?? []);
@@ -179,7 +217,7 @@ function transition(t: { to: string; label: string }) {
   void move(t.to);
 }
 const DONE: Record<string, string> = { in_review: "Sent to QA.", ready: "Approved. It goes into the report.", changes_requested: "Sent back to the writer with your note.", dismissed: "Dismissed.", draft: "Back in draft." };
-// Plugins may have something to say before QA. It's advice: the person decides.
+// What is unfinished shows before QA, and what plugins have to say. It's advice: the person decides.
 const { checks, run: runChecks } = usePluginChecks("qa", () => engagement.value.id);
 const advice = ref<{ to: string; note?: string } | null>(null);
 /** Takes whoever wants to send it on to the first thing that is still empty. */
@@ -202,10 +240,15 @@ async function move(to: string, withNote?: string, checked = false) {
       return;
     }
   }
-  if (!checked && (to === "in_review" || to === "ready") && !engagement.value.pluginsExcluded && (await runChecks(f.value.id)).some((c) => c.messages.length)) {
-    moving.value = null;
-    advice.value = { to, note: withNote };
-    return;
+  if (!checked && (to === "in_review" || to === "ready")) {
+    const said = !engagement.value.pluginsExcluded && (await runChecks(f.value.id)).some((c) => c.messages.length);
+    // Whoever approves it has the empty sections in front of them, and the writer was asked. Only a TODO is asked about again.
+    const asks = f.value.state === "in_review" ? unfinished.value.some((x) => x.text) : unfinished.value.length > 0;
+    if (said || asks) {
+      moving.value = null;
+      advice.value = { to, note: withNote };
+      return;
+    }
   }
   advice.value = null;
   try {
@@ -395,6 +438,7 @@ const team = computed(() => engagement.value.team);
               :threads="threadsOn(nf.key)"
               @focus="(k) => (activeField = k as NarrativeField)"
               @show-threads="showThreads"
+              @update="onTyped(nf.key, $event)"
             />
             <FindingEvidenceSection :finding-id="f.id" :evidence="f.evidence" :can-edit="access.canEdit" :can-see-internal="access.canSeeInternal" @changed="reload()" />
           </div>
@@ -431,6 +475,10 @@ const team = computed(() => engagement.value.team);
           <FindingRemediationPanel :finding="f" @changed="reload(true)" />
         </div>
         <FindingFacts :finding="f" :editable="access.canEdit" :team="team" :ai="ai" @patch="patch" @changed="reload(true)" />
+        <section v-if="access.canEdit && unfinished.length" class="border-t border-line py-4" aria-labelledby="finding-unfinished">
+          <h2 id="finding-unfinished" class="mb-1.5 text-[0.8125rem] font-semibold text-ink">{{ $t("findings.unfinished.title") }}</h2>
+          <UnfinishedList :items="unfinished" @go="goToUnfinished" />
+        </section>
         <section v-if="f.attackPaths.length" class="border-t border-line py-4">
           <h2 class="mb-1.5 text-[0.8125rem] font-semibold text-ink">Attack paths</h2>
           <ul class="-mx-2">
@@ -469,7 +517,10 @@ const team = computed(() => engagement.value.team);
     </Dialog>
 
     <Dialog :open="!!advice" size="md" :title="advice?.to === 'ready' ? 'Before you approve it' : 'Before you send it to QA'" @update:open="(v) => !v && (advice = null)">
-      <PluginChecks :checks="checks" />
+      <div class="flex flex-col gap-3">
+        <UnfinishedWarning :items="unfinished" @go="leaveAdvice" />
+        <PluginChecks :checks="checks" />
+      </div>
       <template #footer>
         <Button variant="ghost" @click="advice = null">Go back</Button>
         <Button variant="primary" :loading="!!moving" @click="advice && move(advice.to, advice.note, true)">{{ advice?.to === "ready" ? "Approve anyway" : "Send anyway" }}</Button>

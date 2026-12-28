@@ -28,6 +28,8 @@ interface Item {
   fixers: Party[];
   createdBy: { id: string; name: string; kind: string } | null;
   evidenceCount: number;
+  /** Null for owners: only the team is told. */
+  todos: number | null;
 }
 
 const { engagement: e } = useEngagement();
@@ -43,18 +45,20 @@ const statuses = ref<string[]>(listOf(route.query.status));
 const severities = ref<string[]>(listOf(route.query.severity));
 const systems = ref<string[]>(listOf(route.query.system));
 const sources = ref<string[]>(listOf(route.query.source));
+const withTodos = ref(route.query.todos === "1");
 const query = ref(typeof route.query.q === "string" ? route.query.q : "");
 const q = refDebounced(query, 250);
 type Grouping = "state" | "system" | "none";
 const grouping = ref<Grouping>("state");
 
-watch([states, statuses, severities, systems, sources, q], () => {
+watch([states, statuses, severities, systems, sources, withTodos, q], () => {
   const next: Record<string, string> = {};
   if (states.value.length) next.state = states.value.join(",");
   if (statuses.value.length) next.status = statuses.value.join(",");
   if (severities.value.length) next.severity = severities.value.join(",");
   if (systems.value.length) next.system = systems.value.join(",");
   if (sources.value.length) next.source = sources.value.join(",");
+  if (withTodos.value) next.todos = "1";
   if (q.value.trim()) next.q = q.value.trim();
   router.replace({ query: next });
 });
@@ -73,16 +77,18 @@ const rows = computed(() =>
       (!statuses.value.length || statuses.value.includes(f.status ?? "")) &&
       (!severities.value.length || severities.value.includes(f.severity)) &&
       (!systems.value.length || systems.value.includes(f.system?.id ?? "none")) &&
-      (!sources.value.length || sources.value.includes(f.source ?? "")),
+      (!sources.value.length || sources.value.includes(f.source ?? "")) &&
+      (!withTodos.value || !!f.todos),
   ),
 );
-const filtered = computed(() => !!(states.value.length || statuses.value.length || severities.value.length || systems.value.length || sources.value.length || q.value.trim()));
+const filtered = computed(() => !!(states.value.length || statuses.value.length || severities.value.length || systems.value.length || sources.value.length || withTodos.value || q.value.trim()));
 function clearFilters() {
   states.value = [];
   statuses.value = [];
   severities.value = [];
   systems.value = [];
   sources.value = [];
+  withTodos.value = false;
   query.value = "";
 }
 
@@ -99,6 +105,7 @@ const systemOptions = computed(() => {
 });
 const SOURCE_LABEL: Record<string, string> = { manual: "Written by hand", ai: "Drafted with AI", template: "From a template", agent: "From an agent", import: "Imported" };
 const sourceOptions = computed(() => Object.keys(SOURCE_LABEL).map((s) => ({ value: s, label: SOURCE_LABEL[s]!, count: count((f) => f.source === s) })).filter((o) => o.count));
+const todoCount = computed(() => count((f) => !!f.todos));
 const released = computed(() => all.value.some((f) => f.status));
 
 // ── Grouping ──
@@ -201,6 +208,7 @@ watch(rows, () => (active.value = Math.min(active.value, visible.value.length - 
       <EngFilterChip v-if="!full || released" v-model="statuses" label="Status" :options="statusOptions" />
       <EngFilterChip v-if="systemOptions.length > 1" v-model="systems" label="System" :options="systemOptions" />
       <EngFilterChip v-if="full && sourceOptions.length > 1" v-model="sources" label="Source" :options="sourceOptions" />
+      <Button v-if="full && (todoCount || withTodos)" size="xs" variant="secondary" icon="list-todo" class="min-h-7 max-sm:min-h-9" :pressed="withTodos" @click="withTodos = !withTodos">{{ $t("findings.todos.filter") }}</Button>
       <TextButton v-if="filtered" class="h-7 px-1.5" @click="clearFilters">Clear</TextButton>
       <div class="ml-auto flex min-w-0 flex-wrap items-center gap-2 max-md:w-full max-md:justify-between">
         <div class="hidden md:block"><Segmented v-model="grouping" :options="groupingOptions" size="xs" /></div>
@@ -256,7 +264,10 @@ watch(rows, () => (active.value = Math.min(active.value, visible.value.length - 
             <td class="hidden sm:table-cell"><SeverityBadge :severity="f.severity" /></td>
             <td class="hidden sm:table-cell"><RefTag :value="f.ref" /></td>
             <td class="max-w-0 py-2 max-sm:py-3">
-              <NuxtLink :to="href(f)" class="block font-medium text-ink hover:underline focus-visible:outline-2 focus-visible:outline-accent max-sm:text-sm [overflow-wrap:anywhere]" @focus="active = visible.indexOf(f)" @click.stop>{{ f.title }}</NuxtLink>
+              <div class="flex items-start gap-2">
+                <NuxtLink :to="href(f)" class="min-w-0 font-medium text-ink hover:underline focus-visible:outline-2 focus-visible:outline-accent max-sm:text-sm [overflow-wrap:anywhere]" @focus="active = visible.indexOf(f)" @click.stop>{{ f.title }}</NuxtLink>
+                <TodoBadge v-if="f.todos" :count="f.todos" :to="`${href(f)}?todo=1`" class="mt-0.5" @click.stop />
+              </div>
               <div class="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-muted sm:hidden">
                 <SeverityBadge :severity="f.severity" />
                 <RefTag :value="f.ref" muted />

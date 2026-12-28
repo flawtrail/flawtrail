@@ -1,5 +1,5 @@
 import { composeLetter, emptyReportData, letterTokens, parseThemeTokens, type DocNode, type ReportData } from "@flawtrail/core";
-import { loadLetter } from "@flawtrail/db";
+import { loadLetter, todoWordsNow } from "@flawtrail/db";
 import { z } from "zod";
 
 // Everything the /print page needs to render a report: a delivered version
@@ -32,5 +32,6 @@ export default defineEventHandler(async (event) => {
     return { content: v.content as unknown as DocNode, meta: v.meta, data: v.data, tokens, ...lib, components: pinComponents(lib.components, v.components as unknown as LibraryComponent[]), versions: versions.filter((x) => x.number <= v.number), pictures: await pictureSizes(v.data as unknown as ReportData) };
   }
   const r = await liveReport(id, { drafts: q.drafts === "1" });
-  return { content: r.content, meta: r.meta, data: r.data, tokens: r.tokens, ...lib, versions };
+  // Whoever proofreads a draft sees what is still to be written.
+  return { content: r.content, meta: r.meta, data: r.data, tokens: r.tokens, ...lib, versions, todoWords: await todoWordsNow(prisma) };
 });

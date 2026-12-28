@@ -4,6 +4,7 @@ import {
   cweName,
   docPlainText,
   dueDate,
+  findingTodos,
   fingerprint,
   findingRef,
   isOverdue,
@@ -14,7 +15,7 @@ import {
   type NarrativeField,
   type Severity,
 } from "@flawtrail/core";
-import { parseSla, type Finding, type Prisma } from "@flawtrail/db";
+import { parseSla, todoWordsNow, type Finding, type Prisma } from "@flawtrail/db";
 import { normalizeDocument } from "@flawtrail/editor/collab";
 import { z } from "zod";
 import type { FindingAccess } from "./access";
@@ -43,11 +44,13 @@ export const acceptFinding = (f: Pick<Finding, "id" | "engagementId" | "number" 
     return number;
   });
 
-export function narrativeText(f: Partial<Record<(typeof NARRATIVE_KEYS)[number], unknown>>): string {
-  return NARRATIVE_KEYS.map((k) => docPlainText((f[k] ?? null) as DocNode | null))
+/** What is kept beside a narrative, so that the search and the lists don't have to read it. `words`: from todoWordsNow. */
+export function narrativeFacts(f: Partial<Record<NarrativeField, unknown>>, words: string[]): { plainText: string; todos: number } {
+  const plainText = NARRATIVE_KEYS.map((k) => docPlainText((f[k] ?? null) as DocNode | null))
     .filter(Boolean)
     .join("\n")
     .slice(0, 200_000);
+  return { plainText, todos: findingTodos(f, words).length };
 }
 
 const SNAPSHOT_FIELDS = ["title", "severity", "cvssVector", "cvssScore", "cwe", "owasp", "affected", "references", "systemId", ...NARRATIVE_KEYS] as const;
@@ -97,7 +100,7 @@ export async function createFinding(tx: Tx, { engagementId, userId, assigneeId =
       ...docs,
       engagementId,
       number: await allocateFindingNumber(tx, engagementId),
-      plainText: narrativeText(narrative),
+      ...narrativeFacts(narrative, await todoWordsNow(tx)),
       state: "draft",
       fingerprint: given || fingerprint(["manual", rest.title, rest.systemId ?? ""]),
       createdById: userId,
@@ -296,6 +299,7 @@ export const findingListSelect = {
   updatedAt: true,
   createdAt: true,
   duplicateOfId: true,
+  todos: true,
   ticket: true,
   engagement: { select: { id: true, code: true, title: true } },
   system: { select: { id: true, key: true, name: true } },
@@ -331,6 +335,8 @@ export function findingListItem(f: FindingListRow, view: "full" | "released") {
     updatedAt: iso(f.updatedAt),
     createdAt: iso(f.createdAt),
     duplicateOfId: full ? f.duplicateOfId : null,
+    /** How many TODOs are in its text. For the team: its owners read what was released as it is. */
+    todos: full ? (f.todos ?? 0) : null,
     engagement: f.engagement,
     system: f.system,
     assignee: full ? f.assignee : null,

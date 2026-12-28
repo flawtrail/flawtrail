@@ -225,20 +225,20 @@ function expandFindings(data: ReportData, props: Record<string, unknown>): DocNo
   return list.flatMap((f) => [h(2, `${f.ref} ${f.title}`), cmp("finding", { id: f.id })]);
 }
 
-/** Sections a new engagement's report starts with. */
+/** Sections a new engagement's report starts with. What somebody has to write is a TODO, so it can't be overlooked. */
 export function defaultReportSections(): { title: string; content: DocNode }[] {
   return [
     {
       title: "Executive summary",
       content: doc(
-        p("Summarise the overall security posture in two or three short paragraphs for a reader who will not read the rest: what was tested, the most serious problems, and what to do first."),
+        p("[TODO: Summarise the overall security posture in two or three short paragraphs for a reader who will not read the rest: what was tested, the most serious problems, and what to do first.]"),
         cmp("severity-summary", {}),
       ),
     },
     {
       title: "Scope and approach",
       content: doc(
-        p("Describe the objective of the test, the test period, the accounts and access the testers were given, and anything that limited the testing."),
+        p("[TODO: Describe the objective of the test, the test period, the accounts and access the testers were given, and anything that limited the testing.]"),
         cmp("scope-table", {}),
       ),
     },

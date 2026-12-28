@@ -47,6 +47,7 @@ takes something away from people, so when in doubt start with a plugin.
 | Webhooks | General: any system, no product named |
 | AI assistant | Reads drafts and writes into findings; the provider is a setting |
 | Spelling and grammar, search, live editing | Part of writing |
+| TODOs in the text, and what is still empty before QA | Part of writing. A team's own rules for a text are a plugin's check |
 | CSV export, insights | Works with no other product |
 | Burp, Nessus, Nuclei, ZAP and SARIF imports | Nearly every team has one of them |
 | Findings in and out as Markdown files | A team's own findings, drafts too. Nobody should be stuck with them, in Flawtrail or outside it |

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AI_ACTIONS, docPlainText, type AiAction, type DocNode } from "@flawtrail/core";
+import { AI_ACTIONS, docPlainText, isWritten, type AiAction, type DocNode } from "@flawtrail/core";
 import { DocumentBody, DocumentRoot, createRenderContext } from "@flawtrail/renderer";
 import { Button, Icon, Menu, TextArea, toast, type MenuEntry } from "@flawtrail/ui";
 import type { Editor } from "@tiptap/core";
@@ -23,7 +23,7 @@ const props = defineProps<{
   threads?: number;
   emptyText?: string;
 }>();
-const emit = defineEmits<{ focus: [field: string]; showThreads: [field: string] }>();
+const emit = defineEmits<{ focus: [field: string]; showThreads: [field: string]; /** What it says now, first when somebody can write here. */ update: [doc: DocNode] }>();
 
 const { me } = useMe();
 const editorFor = async () => {
@@ -37,8 +37,8 @@ const canType = computed(() => !!props.editable && live.value && props.provider!
 
 const { data: ws } = useWorkspace();
 const registry = useComponentRegistry();
-const ctx = computed(() => createRenderContext({ components: registry.value, fieldDefs: (ws.value?.fields ?? []) as never, mode: "preview", meta: { language: props.lang }, assetUrl: lightAssetUrl }));
-const isEmpty = computed(() => !docPlainText(props.doc).trim() && !JSON.stringify(props.doc ?? {}).includes('"figure"'));
+const ctx = computed(() => createRenderContext({ components: registry.value, fieldDefs: (ws.value?.fields ?? []) as never, mode: "preview", meta: { language: props.lang }, assetUrl: lightAssetUrl, todoWords: ws.value?.todoWords }));
+const isEmpty = computed(() => !isWritten(props.doc));
 
 const editor = shallowRef<Editor | null>(null);
 function onReady(e: Editor) {
@@ -185,11 +185,19 @@ function ask() {
 }
 onBeforeUnmount(() => abort?.abort());
 
-defineExpose({ editor, openAi, focus: () => editor.value?.commands.focus("end") });
+const root = ref<HTMLElement | null>(null);
+/** Goes to one of the TODOs in here, counted from 0, or to where the text goes on. */
+async function goToTodo(n: number) {
+  if (!editor.value) return root.value?.scrollIntoView({ block: "center" });
+  const { goToTodo } = await import("~/live/editor");
+  if (!goToTodo(editor.value, n)) editor.value.commands.focus("end");
+}
+
+defineExpose({ editor, openAi, goToTodo });
 </script>
 
 <template>
-  <section class="sk-fnarr group/field" :aria-label="field.label">
+  <section ref="root" class="sk-fnarr group/field" :aria-label="field.label">
     <div class="flex h-7 items-center gap-2">
       <h2 class="text-[0.8125rem] font-semibold text-ink">{{ field.label }}</h2>
       <button
@@ -223,6 +231,7 @@ defineExpose({ editor, openAi, focus: () => editor.value?.commands.focus("end") 
       :trailing-node="false"
       compact
       @ready="onReady"
+      @update="emit('update', $event)"
     />
     <p v-else-if="isEmpty" class="py-1 text-sm text-faint">{{ editable ? field.placeholder : (emptyText ?? "Not written.") }}</p>
     <DocumentRoot v-else :ctx="ctx" class="sk-fnarr-static">

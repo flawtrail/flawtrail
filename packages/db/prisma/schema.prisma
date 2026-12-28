@@ -488,6 +488,8 @@ model OrgSettings {
   slaDays               Json     @default("{\"critical\":7,\"high\":30,\"medium\":90,\"low\":180,\"info\":null}")
   /// Longest a risk acceptance may run before it has to be renewed.
   riskAcceptanceMaxDays Int      @default(365)
+  /// Which words in a text say that something is still to be written, with commas between; "" for none.
+  todoWords             String   @default("TODO, TBD, FIXME")
   aiEnabled             Boolean  @default(false)
   aiProvider            String   @default("anthropic")
   aiModel               String   @default("")
@@ -1057,6 +1059,8 @@ model Finding {
   /// Yjs state: fragments description, impact, steps, recommendation.
   yjsState       Bytes?
   plainText      String     @default("")
+  /// How many TODOs are in the narrative; null: not counted yet (countTodos).
+  todos          Int?
 
   // QA
   /// triage | draft | in_review | changes_requested | ready | dismissed
@@ -1119,6 +1123,7 @@ model Finding {
   @@index([systemId, status])
   @@index([status, dueAt])
   @@index([fingerprint])
+  @@index([todos])
 }
 
 model FindingFixer {

@@ -29,6 +29,8 @@ interface PrintData {
   components: CustomComponentSource[];
   fields: FieldDefinition[];
   versions: VersionEntry[];
+  /** What to highlight as unfinished; nothing in a delivered version. */
+  todoWords?: string[];
 }
 const headers = import.meta.server ? useRequestHeaders(["cookie"]) : undefined;
 const { data, error } = await useFetch<PrintData>(`/api/print/${id}`, {
@@ -51,6 +53,7 @@ const ctx = computed(() =>
     components: buildComponentRegistry(BUILTIN_COMPONENTS, data.value!.components),
     report: data.value!.data,
     versions: data.value!.versions,
+    todoWords: data.value!.todoWords,
     // Evidence images are read with the same token the page was opened with.
     assetUrl: (assetId) => pictures.value?.get(assetId) ?? address(assetId),
     mode: "print",

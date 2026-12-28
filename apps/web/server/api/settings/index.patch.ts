@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { askQuestionsSchema, languageSchema, PDF_PASSWORD_MODES, REPORT_LINK_DAYS_MAX, slaDaysSchema, updateChannelSchema } from "@flawtrail/core";
-import { forgetAnnounced, parseSla } from "@flawtrail/db";
+import { askQuestionsSchema, languageSchema, PDF_PASSWORD_MODES, REPORT_LINK_DAYS_MAX, slaDaysSchema, todoWords, updateChannelSchema } from "@flawtrail/core";
+import { countTodos, forgetAnnounced, forgetTodos, parseSla } from "@flawtrail/db";
 
 const body = z.object({
   orgName: z.string().trim().min(1).max(120).optional(),
@@ -12,6 +12,7 @@ const body = z.object({
   twoFactorRequired: z.boolean().optional(),
   slaDays: slaDaysSchema.optional(),
   riskAcceptanceMaxDays: z.number().int().min(1).max(1825).optional(),
+  todoWords: z.string().max(200).transform((s) => todoWords(s).join(", ")).optional(),
   updateCheck: z.boolean().optional(),
   updateChannel: updateChannelSchema.optional(),
   timeAway: z.boolean().optional(),
@@ -51,8 +52,10 @@ export default defineEventHandler(async (event) => {
     const saved = await tx.orgSettings.update({ where: { id: "org" }, data });
     if (b.passwordLogin === false && !(await loadAuthProviders(tx)).some((p) => p.enabled && p.ready)) throw createError({ statusCode: 409, statusMessage: "Set up another way to sign in before turning off passwords." });
     if (b.cleanUpMonths !== undefined || b.cleanUpWhat) await forgetAnnounced(tx);
+    if (saved.todoWords !== before.todoWords) await forgetTodos(tx, todoWords(saved.todoWords));
     return saved;
   });
+  if (o.todoWords !== before.todoWords) await countTodos(prisma);
   const cleansUp = b.cleanUpMonths !== undefined || !!b.cleanUpWhat;
   await recordActivity(event, {
     actor: user,
@@ -61,5 +64,5 @@ export default defineEventHandler(async (event) => {
     entityId: "org",
     metadata: { changed: Object.keys(b), ...(b.pdfPasswords && { pdfPasswords: { from: before.pdfPasswords, to: b.pdfPasswords } }), ...(cleansUp && { cleanUpBefore: { months: before.cleanUpMonths, what: before.cleanUpWhat }, cleanUpAfter: { months: o.cleanUpMonths, what: o.cleanUpWhat } }), ...(b.slaDays ? { slaBefore: parseSla(before.slaDays), slaAfter: b.slaDays } : {}) },
   });
-  return { orgName: o.orgName, ...appearanceSettings(o), defaultLanguage: o.defaultLanguage, appLanguage: o.appLanguage, passwordLogin: o.passwordLogin, passkeyLogin: o.passkeyLogin, twoFactorRequired: o.twoFactorRequired, slaDays: parseSla(o.slaDays), riskAcceptanceMaxDays: o.riskAcceptanceMaxDays, updateCheck: o.updateCheck, updateChannel: o.updateChannel, timeAway: o.timeAway, customerLetter: o.customerLetter, pdfPasswords: o.pdfPasswords, reportLinks: o.reportLinks, reportLinkDays: o.reportLinkDays, cleanUpMonths: o.cleanUpMonths, cleanUpWhat: o.cleanUpWhat };
+  return { orgName: o.orgName, ...appearanceSettings(o), defaultLanguage: o.defaultLanguage, appLanguage: o.appLanguage, passwordLogin: o.passwordLogin, passkeyLogin: o.passkeyLogin, twoFactorRequired: o.twoFactorRequired, slaDays: parseSla(o.slaDays), riskAcceptanceMaxDays: o.riskAcceptanceMaxDays, todoWords: o.todoWords, updateCheck: o.updateCheck, updateChannel: o.updateChannel, timeAway: o.timeAway, customerLetter: o.customerLetter, pdfPasswords: o.pdfPasswords, reportLinks: o.reportLinks, reportLinkDays: o.reportLinkDays, cleanUpMonths: o.cleanUpMonths, cleanUpWhat: o.cleanUpWhat };
 });

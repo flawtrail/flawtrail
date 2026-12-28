@@ -1,1 +1,17 @@
-{}
+{
+  "todos": {
+    "count_one": "{{count}} TODO",
+    "count_other": "{{count}} TODOs",
+    "filter": "With TODOs"
+  },
+  "unfinished": {
+    "title": "Unfinished",
+    "empty": "Nothing written yet",
+    "all": "Show all {{count}}",
+    "todos_one": "{{count}} TODO left in the text",
+    "todos_other": "{{count}} TODOs left in the text",
+    "sections_one": "{{count}} empty section",
+    "sections_other": "{{count}} empty sections",
+    "both": "{{todos}} left and {{empty}}"
+  }
+}

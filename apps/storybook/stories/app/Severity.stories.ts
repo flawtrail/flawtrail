@@ -43,6 +43,9 @@ export const CvssBadge = show(`
 /** Where a finding is on its way to the report. Only the team sees it. */
 export const FindingStateBadge = show(`<div class="flex flex-wrap gap-5"><FindingStateBadge v-for="s in states" :key="s" :state="s" /></div>`, () => ({ states: Object.keys(FINDING_STATE_META) }));
 
+/** How many TODOs are left in a text. It goes to the first one. */
+export const TodoBadge = show(`<div class="flex gap-3"><TodoBadge :count="1" /><TodoBadge :count="12" to="#" /></div>`);
+
 /** What the owner of the system does about it. */
 export const RemediationBadge = show(`<div class="flex flex-wrap gap-2"><RemediationBadge v-for="s in statuses" :key="s" :status="s" /></div>`, () => ({ statuses: Object.keys(REMEDIATION_META) }));
 

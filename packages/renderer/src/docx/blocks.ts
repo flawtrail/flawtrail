@@ -1,6 +1,6 @@
 import { CheckBox, HeadingLevel, SimpleField, Tab, TextRun } from "docx";
 import type { VNodeChild } from "vue";
-import type { DocNode } from "@flawtrail/core";
+import { markTodos, type DocNode } from "@flawtrail/core";
 import { highlightCode } from "../highlight";
 import { columnWidths } from "../nodes/columns";
 import { safeImgSrc } from "../nodes/safe";
@@ -15,6 +15,9 @@ import { ALIGN, alignment, gap, heading, linkTo, paragraph, picture, pictureWidt
 // --- inline ----------------------------------------------------------------------
 
 type Mark = NonNullable<DocNode["marks"]>[number];
+
+/** The colour behind a TODO in a draft, as in document.css. */
+const TODO = "#f1b345";
 
 /** Run properties of a mark. Links are put around the run instead. */
 function marked(w: Word, run: Run, m: Mark): Run {
@@ -35,6 +38,8 @@ function marked(w: Word, run: Run, m: Mark): Run {
       return { ...run, superScript: true };
     case "highlight":
       return { ...run, shading: { fill: hex(m.attrs?.color, w.colors.paper) ?? mix(w.colors.accent, 0.26, w.colors.paper) } };
+    case "todo":
+      return { ...run, shading: { fill: mix(TODO, 0.5, w.colors.paper) } };
     case "textStyle": {
       const color = hex(m.attrs?.color, w.colors.paper);
       return color ? { ...run, color } : run;
@@ -45,7 +50,7 @@ function marked(w: Word, run: Run, m: Mark): Run {
 }
 
 export function inline(w: Word, nodes: DocNode[] | undefined, run: Run = {}): Inline[] {
-  return (nodes ?? []).flatMap((n): Inline[] => {
+  return markTodos(nodes, w.ctx.todoWords).flatMap((n): Inline[] => {
     if (n.type === "text") {
       const marks = n.marks ?? [];
       const look = marks.reduce((r, m) => marked(w, r, m), run);
@@ -99,14 +104,14 @@ export function codeParagraph(runs: Inline[], place: Place, style: string): Bloc
 // --- figures ---------------------------------------------------------------------
 
 /** "Figure 3" and the caption, numbered by Word itself. */
-export function caption(w: Word, s: string, look: Look = {}): Block {
+export function caption(w: Word, s: Inline[], look: Look = {}): Block {
   const number: Inline[] = w.ctx.tokens.components.captionNumbering
     ? [text(`${w.ctx.t("figure")} `, { bold: true, color: w.colors.heading }), new SimpleField("SEQ Figure \\* MERGEFORMAT", { text: String(w.newFigure()), bold: true, color: w.colors.heading }), text("  ")]
     : [];
-  return paragraph([...number, text(s)], { ...look, style: S.caption });
+  return paragraph([...number, ...s], { ...look, style: S.caption });
 }
 
-export function figure(w: Word, src: string | null | undefined, alt: string, title: string, place: Place, look: { share?: number; align?: unknown; fill?: boolean; tall?: number; frame?: boolean } = {}): Block[] {
+export function figure(w: Word, src: string | null | undefined, alt: string, title: string, place: Place, look: { share?: number; align?: unknown; fill?: boolean; tall?: number; frame?: boolean; title?: Inline[] } = {}): Block[] {
   const room = place.width - (place.indent ?? 0);
   const max = { width: room * (look.share ?? 1), height: w.height * (look.tall ?? 0.85), fill: look.fill, frame: look.frame };
   const image = picture(w, src, alt || title, max);
@@ -116,7 +121,7 @@ export function figure(w: Word, src: string | null | undefined, alt: string, tit
   const left = Math.round((place.indent ?? 0) + beside);
   return [
     ...(image.length ? [paragraph(image, { alignment: ALIGN[align], indent: { left: place.indent }, keepNext: !!title, spacing: title ? { after: mm(2), line: 240 } : { line: 240 } })] : []),
-    ...(title ? [caption(w, title, { indent: { left } })] : []),
+    ...(title ? [caption(w, look.title ?? [text(title)], { indent: { left } })] : []),
   ];
 }
 
@@ -222,7 +227,8 @@ function block(w: Word, n: DocNode, place: Place, look: Look): Block[] {
       return docTable(w, n, place);
     case "figure": {
       const share = Math.min(Math.max(Number(n.attrs?.width ?? 100) || 100, 10), 100) / 100;
-      return figure(w, pictureSource(w, n), String(n.attrs?.alt ?? ""), String(n.attrs?.caption ?? "").trim(), place, { share, align: n.attrs?.align, fill: true });
+      const title = String(n.attrs?.caption ?? "").trim();
+      return figure(w, pictureSource(w, n), String(n.attrs?.alt ?? ""), title, place, { share, align: n.attrs?.align, fill: true, title: inline(w, [{ type: "text", text: title }]) });
     }
     case "image":
       return figure(w, pictureSource(w, n), String(n.attrs?.alt ?? ""), "", place);

@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import * as Y from "yjs";
 import { documentHash, fragmentToJson, normalizeDocument, writeJsonToFragment } from "@flawtrail/editor/collab";
 import { NARRATIVE_KEYS, isAway, type DocNode } from "@flawtrail/core";
-import type { Prisma } from "@flawtrail/db";
+import { todoWordsNow, type Prisma } from "@flawtrail/db";
 import type { ActivityInput } from "./activity";
 
 // Where the live texts (utils/collab.ts) are kept: the JSON of each field or section,
@@ -122,7 +122,7 @@ function findingStore(id: string): Store {
               where: { id },
               data: {
                 yjsState: state,
-                ...(written && { ...(changed as object), plainText: narrativeText(all) }),
+                ...(written && { ...(changed as object), ...narrativeFacts(all, await todoWordsNow(tx)) }),
                 ...((written || last) && { lastEditedAt: new Date() }),
                 ...(last && { lastEditedById: last }),
               },

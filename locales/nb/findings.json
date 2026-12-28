@@ -1,1 +1,17 @@
-{}
+{
+  "todos": {
+    "count_one": "{{count}} TODO",
+    "count_other": "{{count}} TODO-er",
+    "filter": "Med TODO-er"
+  },
+  "unfinished": {
+    "title": "Ikke ferdig",
+    "empty": "Ikke skrevet ennå",
+    "all": "Vis alle {{count}}",
+    "todos_one": "{{count}} TODO igjen i teksten",
+    "todos_other": "{{count}} TODO-er igjen i teksten",
+    "sections_one": "{{count}} tom del",
+    "sections_other": "{{count}} tomme deler",
+    "both": "{{todos}} igjen og {{empty}}"
+  }
+}

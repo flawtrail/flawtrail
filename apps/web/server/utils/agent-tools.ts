@@ -238,13 +238,13 @@ const DESCRIPTIONS: Record<McpToolName, { title: string; description: string; ne
   list_findings: {
     title: "List findings",
     needs: null,
-    description: "Findings recorded in an engagement, with their state (triage, draft, in review, ready …), severity and source.",
+    description: "Findings recorded in an engagement, with their state (triage, draft, in review, ready …), severity, source and how many TODOs are left in the text.",
   },
   get_finding: {
     title: "Get finding",
     needs: null,
     description:
-      "All of one finding: its text as Markdown, its rating, how far it is, its evidence with their ids, and the comments on it. Read it before you add to a finding, and to see what people answered. A comment with \"internal\" is the team's own; one with \"shared\" is read by the system owners too.",
+      "All of one finding: its text as Markdown, its rating, how far it is, its evidence with their ids, the comments on it, and the TODOs that are left in the text. Read it before you add to a finding, and to see what people answered. A comment with \"internal\" is the team's own; one with \"shared\" is read by the system owners too.",
   },
   submit_finding: {
     title: "Submit finding",

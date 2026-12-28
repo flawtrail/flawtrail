@@ -41,14 +41,30 @@ const doc: DocNode = {
   ],
 };
 
-async function render(d: DocNode, components = BUILTIN_COMPONENTS, numbered = true) {
+async function render(d: DocNode, components = BUILTIN_COMPONENTS, numbered = true, todoWords?: string[]) {
   const tokens = parseThemeTokens({ typography: { numberedHeadings: numbered } });
-  const ctx = createRenderContext({ tokens, components, meta: { title: "Q4 review", language: "en" } });
+  const ctx = createRenderContext({ tokens, components, meta: { title: "Q4 review", language: "en" }, todoWords });
   const app = createSSRApp({ render: () => h(ContinuousDocument, { doc: d, ctx }) });
   return renderToString(app);
 }
 
 describe("document renderer", () => {
+  it("highlights what is still to be written in a draft, and only there", async () => {
+    const unfinished: DocNode = {
+      type: "doc",
+      content: [
+        { type: "paragraph", content: [{ type: "text", text: "Runs [TODO: " }, { type: "text", text: "which", marks: [{ type: "bold" }] }, { type: "text", text: "] of it" }] },
+        { type: "codeBlock", attrs: { language: "bash" }, content: [{ type: "text", text: "# TODO: theirs" }] },
+      ],
+    };
+    const draft = await render(unfinished, BUILTIN_COMPONENTS, false, ["TODO"]);
+    expect(draft).toContain('Runs <mark class="sk-todo">[TODO: </mark><mark class="sk-todo"><strong>which</strong></mark><mark class="sk-todo">]</mark> of it');
+    expect(draft.match(/sk-todo/g)).toHaveLength(3);
+    const delivered = await render(unfinished, BUILTIN_COMPONENTS, false);
+    expect(delivered).toContain("Runs [TODO: <strong>which</strong>] of it");
+    expect(delivered).not.toContain("sk-todo");
+  });
+
   it("renders headings with ids and numbers, marks and safe links", async () => {
     const html = await render(doc);
     expect(html).toContain('id="h-summary"');

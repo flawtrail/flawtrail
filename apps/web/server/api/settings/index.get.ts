@@ -15,6 +15,8 @@ export default defineEventHandler(async (event) => {
     defaultSlaDays: DEFAULT_SLA_DAYS,
     /** The longest a risk acceptance may run before it has to be renewed. */
     riskAcceptanceMaxDays: o.riskAcceptanceMaxDays,
+    /** Which words in a text say that something is still to be written, with commas between. */
+    todoWords: o.todoWords,
     /** People can add when they are away. */
     timeAway: o.timeAway,
     /** Whoever delivers a report can make a letter about it for the customer. */

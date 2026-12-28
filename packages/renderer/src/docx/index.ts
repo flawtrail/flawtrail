@@ -30,6 +30,8 @@ export interface PrintedReport {
   components: CustomComponentSource[];
   fields: FieldDefinition[];
   versions: VersionEntry[];
+  /** While it is a draft: which words are a TODO and highlighted. */
+  todoWords?: string[];
 }
 
 export interface WordOptions {
@@ -112,6 +114,7 @@ export async function wordFile(report: PrintedReport, options: WordOptions): Pro
     components: buildComponentRegistry(BUILTIN_CATALOGUE.map((d) => ({ ...d, component: {} })), report.components),
     report: report.data,
     versions: report.versions,
+    todoWords: report.todoWords,
     assetUrl: options.assetUrl,
     mode: "print",
     now: options.now,

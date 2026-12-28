@@ -70,6 +70,17 @@ describe("a Word file of the example report", () => {
     for (const s of ["Executive summary", "any signed-in customer can download every other customer's invoices", "CWE-639", "https://minside.example.com/api/v3", "GET /api/v3/invoices/88123412/pdf HTTP/1.1", "Set SameSite=Lax on the session cookie.", "7 days", "Rated higher by the testers. CVSS alone gives Medium."]) expect(text).toContain(s);
   });
 
+  it("shades what is still to be written in a draft, and only there", async () => {
+    const content = doc(p("Runs [TODO: which version] of it"), { type: "figure", attrs: { assetId: "a", caption: "The page, TBD" } });
+    const shaded = (xml: string) => [...xml.matchAll(/<w:shd [^>]*w:fill="F8D9A2"[^>]*><\/w:rPr><w:t[^>]*>([^<]*)/gi)].map((m) => m[1]);
+    const pictures = async () => new Map([["a", picture]]);
+    const draft = (await parts(report(content, { todoWords: ["TODO", "TBD"] }), { pictures }))["word/document.xml"]!;
+    expect(shaded(draft)).toEqual(["[TODO: which version]", "TBD"]);
+    const delivered = (await parts(report(content), { pictures }))["word/document.xml"]!;
+    expect(shaded(delivered)).toEqual([]);
+    expect(words(delivered)).toContain("Runs [TODO: which version] of it");
+  });
+
   it("has headings, contents, lists and tables Word knows as such", async () => {
     const all = await parts(report(SAMPLE_DOCUMENT));
     const xml = all["word/document.xml"]!;

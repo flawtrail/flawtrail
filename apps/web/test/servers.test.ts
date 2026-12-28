@@ -14,7 +14,7 @@ import * as model from "./limits";
 
 await testDatabase("_servers_test");
 const { getPrisma, openChannel } = await import("@flawtrail/db");
-const { createFindingVersion, narrativeText } = await import("../server/utils/findings");
+const { createFindingVersion, narrativeFacts } = await import("../server/utils/findings");
 const { hashSecret } = await import("../server/utils/sessions");
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -37,7 +37,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("several web servers and one dat
   beforeEach(async () => {
     stubServer();
     vi.stubGlobal("createError", (o: { statusMessage: string }) => Object.assign(new Error(o.statusMessage), o));
-    for (const [name, value] of Object.entries({ ...rateLimit, ...clientIpModule, prisma, hashSecret, narrativeText, createFindingVersion })) vi.stubGlobal(name, value);
+    for (const [name, value] of Object.entries({ ...rateLimit, ...clientIpModule, prisma, hashSecret, narrativeFacts, createFindingVersion })) vi.stubGlobal(name, value);
     vi.stubGlobal("getHeader", () => undefined);
     vi.stubGlobal("getRequestIP", (e: { ip: string }) => e.ip);
     vi.stubGlobal("recordActivity", async (_: unknown, a: (typeof recorded)[number]) => void recorded.push(a));
@@ -216,9 +216,20 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("several web servers and one dat
       for (const k of NARRATIVE_KEYS.slice(0, 3)) expect(linesOf(f[k]).filter(Boolean), k).toEqual(ann.lines(k).filter(Boolean));
       expect(linesOf(f.description).filter((l) => l === "The original")).toHaveLength(1);
       expect(f.plainText).toContain("line 59");
+      expect(f.todos).toBe(0);
       expect(ann.saved.at(-1)?.[0]).toBe(1);
       expect(recorded.map((r) => r.actor).sort()).toEqual(["ann", "bob"]);
       expect(await prisma.findingVersion.count({ where: { findingId: ids.finding } })).toBe(1);
+    });
+
+    it("have their TODOs counted as they are saved", async () => {
+      const one = await server();
+      const room = `finding:${ids.finding}`;
+      const ann = browser("ann");
+      await ann.open(one, room);
+      ann.write("Runs version [TODO: which one].");
+      ann.write("TBD", "impact");
+      await until(async () => (await one.flush(room), (await finding()).todos === 2));
     });
 
     it("are made into a document once when both open them for the first time", async () => {

@@ -167,6 +167,13 @@
 .sk-prose mark[data-color] {
   background: var(--mark-color);
 }
+/* What is still to be written: in the editor and in drafts, never in what was delivered. */
+.sk-prose .sk-todo,
+.sk-prose .sk-todo-caption .sk-ed-caption {
+  background: color-mix(in srgb, #f1b345 50%, transparent);
+  color: inherit;
+  border-radius: 2px;
+}
 
 .sk-prose sub,
 .sk-prose sup {

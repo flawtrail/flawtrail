@@ -53,7 +53,7 @@ export async function fullEngagement(p: PrismaClient, w: People, o: { code?: str
   const base = { engagementId: e.id, systemId: w.system.id, description: doc(), impact: doc(), steps: doc(), recommendation: doc(), affected: [`https://portal.example/${secret}`, ODD], references: ["https://owasp.example"], tags: ["idor"], plainText: text, createdById: w.kari.id };
   const first = await p.finding.create({
     data: {
-      ...base, number: 1, title: `${secret} in invoices`, severity: "high", cvssVector: "CVSS:4.0/AV:N", cvssScore: 8.7, cwe: "639", owasp: "A01", fields: { a: text }, yjsState: randomBytes(300), state: "ready", source: "template", sourceDetail: text, fingerprint: secret,
+      ...base, number: 1, title: `${secret} in invoices`, severity: "high", cvssVector: "CVSS:4.0/AV:N", cvssScore: 8.7, cwe: "639", owasp: "A01", fields: { a: text }, yjsState: randomBytes(300), state: "ready", source: "template", sourceDetail: text, fingerprint: secret, todos: 1,
       templateId: w.template.id, assigneeId: w.ola.id, lastEditedById: w.ola.id, releasedAt: at(12), releasedById: w.kari.id, status: "resolved", dueAt: at(30), ticket: `https://tickets.example/${secret}`, riskReason: text, riskUntil: at(31), riskAcceptedById: w.siri.id, resolvedAt: at(20), statusChangedAt: at(20),
       fixers: { create: { userId: w.siri.id } }, fixerGroups: { create: { groupId: w.group.id } },
     },
