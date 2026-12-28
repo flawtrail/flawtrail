@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { BUILTIN_ROLES, PLUGIN_ROLE, isPermission } from "@flawtrail/core";
+import { AGENT_PERMISSIONS } from "../../../utils/auth";
 
 const body = z.object({
   name: z.string().trim().min(1).max(60).optional(),

@@ -11,6 +11,7 @@ need something from you, and says so here.
   not only from the database.
 - When somebody adds a ticket to a finding, the activity on the home page and the engagement no longer says that they
   changed its status.
+- Changing what the role of AI agents may do works again. It ended in an error.
 
 ## 0.1.0-beta.16
 

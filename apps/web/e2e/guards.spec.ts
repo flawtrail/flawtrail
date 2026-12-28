@@ -75,8 +75,15 @@ const move = (api: APIRequestContext, id: string, to: string) => api.post(`/api/
 test("whoever may manage people can't make anyone more than themselves", async ({ as, later }) => {
   const admin = await as("admin");
   const stamp = Date.now();
-  const { roles } = await ok<{ roles: { id: string; key: string }[] }>(admin.get("/api/roles"));
+  const { roles } = await ok<{ roles: { id: string; key: string; permissions: string[] }[] }>(admin.get("/api/roles"));
   const byKey = (k: string) => roles.find((r) => r.key === k)!.id;
+
+  // The role of the agents can be changed, but never gets more than agents may do.
+  const agentRole = roles.find((r) => r.key === "agent")!;
+  later(async () => ok(admin.patch(`/api/roles/${agentRole.id}`, { data: { permissions: agentRole.permissions } })));
+  await ok(admin.patch(`/api/roles/${agentRole.id}`, { data: { permissions: ["agent.submit", "users.manage"] } }));
+  const after = await ok<{ roles: { id: string; permissions: string[] }[] }>(admin.get("/api/roles"));
+  expect(after.roles.find((r) => r.id === agentRole.id)!.permissions).toEqual(["agent.submit"]);
 
   const clerkRole = await ok<{ id: string }>(admin.post("/api/roles", { data: { name: `Clerk ${stamp}`, permissions: ["users.manage", "comments.write"] } }));
   later(async () => ok(admin.delete(`/api/roles/${clerkRole.id}`)));
