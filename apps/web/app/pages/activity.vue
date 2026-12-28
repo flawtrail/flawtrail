@@ -221,7 +221,7 @@ function clear() {
               </p>
               <p v-if="details(e).length || e.token" class="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted">
                 <span v-if="e.token" class="inline-flex items-center gap-1">
-                  <Icon :name="e.token.app ? 'plug' : 'key-round'" :size="12" />Through {{ e.token.app ? "connected app" : "API token" }}<span v-if="e.token.name">{{ ` ${e.token.name}` }}</span>
+                  <Icon :name="e.token.app ? 'plug' : 'key-round'" :size="12" />Through {{ e.token.app ? "connected app" : "API key" }}<span v-if="e.token.name">{{ ` ${e.token.name}` }}</span>
                   <span v-if="e.token.prefix" class="font-mono text-[0.6875rem]">{{ e.token.prefix }}…</span>
                 </span>
                 <span v-for="x in details(e)" :key="x">{{ x }}</span>

@@ -3,9 +3,10 @@ import type { SessionUser } from "./auth";
 import { sayError } from "./say";
 
 // What an agent may do here is decided in one place, for the REST API, the MCP
-// endpoint, the tools of plugins and files that come later. Its token or
+// endpoint, the tools of plugins and files that come later. Its key or
 // connection has to allow it, and its role too. Where it may do it is another
-// question: agentEngagement in agent.ts.
+// question: agentEngagement in agent.ts. An API key of a person is treated the
+// same: it does what an agent does, and never more than they may themselves.
 
 const NOT_THIS = { findings: "agent.noFindings", log: "agent.noLog", imports: "agent.noImports", engagements: "agent.noEngagements" } as const satisfies Record<TokenRight, string>;
 
@@ -13,7 +14,7 @@ const NOT_THIS = { findings: "agent.noFindings", log: "agent.noLog", imports: "a
 export function agentRefusal(agent: SessionUser, right: TokenRight) {
   const person = agent.actsFor;
   if (!agent.rights?.includes(right)) {
-    if (person) return sayError(403, agent.rights?.length ? "agent.someEngagements" : "agent.connectionReadOnly");
+    if (person?.via === "app") return sayError(403, agent.rights?.length ? "agent.someEngagements" : "agent.connectionReadOnly");
     return sayError(403, agent.rights?.length ? NOT_THIS[right] : "agent.readOnly");
   }
   if (!can(agent, "agent.submit")) return sayError(403, "agent.role");
@@ -30,7 +31,7 @@ export function assertAgentMay(agent: SessionUser, right: TokenRight): void {
 
 /**
  * Who an engagement that this agent makes belongs to: they lead it, and it is made with their rights, as those are now.
- * For a connected app that is who connected it, for a token who looks after its agent.
+ * That is who connected the app, who owns the agent, or whose own key it is.
  */
 export async function plannerFor(agent: SessionUser): Promise<SessionUser> {
   assertAgentMay(agent, "engagements");
@@ -46,6 +47,9 @@ export function reachesMore(owner: Parameters<typeof accountOf>[0], actor: Sessi
   const { customers } = accountOf(owner);
   return !!actor.customers && (!customers || customers.some((id) => !actor.customers!.includes(id)));
 }
+
+/** Whether somebody may let an agent into all that its owner can write in: the owner, and whoever can open all of that too. */
+export const mayFollow = (owner: Parameters<typeof accountOf>[0], actor: SessionUser): boolean => owner.isActive && (owner.id === actor.id || (managesAll(actor) && !reachesMore(owner, actor)));
 
 /** Whether they can lead what an agent of theirs makes. */
 export const mayLeadFor = (owner: Parameters<typeof accountOf>[0]): boolean => owner.isActive && owner.kind === "human" && can(accountOf(owner), "engagements.manage");

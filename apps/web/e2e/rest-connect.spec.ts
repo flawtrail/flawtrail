@@ -81,13 +81,13 @@ test("sign in from a tool, choose to write in your own name, and what it sends i
   const mine = page.getByRole("checkbox", { name: "Write in my name" });
   await expect(mine).not.toBeChecked();
   await expect(page.getByText("What it submits waits in triage")).toBeVisible();
-  await expect(page.getByText("Leave it off for an AI agent.")).toBeVisible();
+  await expect(page.getByText("Leave this off for an AI agent.")).toBeVisible();
   await expect(page.getByText(`${kept.code} is kept away from AI, by the lead or by classification.`)).toBeVisible();
   await expect(page.getByText(kept.title)).toHaveCount(0);
   await page.getByText("Write in my name", { exact: true }).click();
-  await expect(page.getByText("What it sends has your name on it.")).toBeVisible();
+  await expect(page.getByText("What it submits has your name on it.")).toBeVisible();
   await expect(page.getByText("What it submits waits in triage")).toHaveCount(0);
-  await expect(page.getByText("Only allow that when no AI reads along.")).toBeVisible();
+  await expect(page.getByText("Allow that only if no AI reads along.")).toBeVisible();
   await expect(page.getByText(kept.title)).toBeVisible();
   // It is part of submitting: one that only reads has nothing to put a name on.
   await page.getByText("Read only", { exact: true }).click();
@@ -125,9 +125,9 @@ test("sign in from a tool, choose to write in your own name, and what it sends i
   await expect(row).toContainText("Writes in your name");
   await expect(row).toContainText("over the REST API");
   await expectNoHorizontalOverflow(page);
-  await row.getByRole("button", { name: "End Burp Suite" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "End the connection" }).click();
-  await expect(page.getByText("No app is connected.")).toBeVisible();
+  await row.getByRole("button", { name: "Disconnect Burp Suite" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Disconnect", exact: true }).click();
+  await expect(page.getByText("No apps are connected.")).toBeVisible();
   expect((await tool.call("GET", "/me")).status()).toBe(401);
   const events = await prisma.activityEvent.findMany({ where: { findingId: sent.findingId }, select: { action: true, actorId: true, tokenId: true } });
   expect(events).toEqual([{ action: "created_finding", actorId: person.id, tokenId: expect.any(String) }]);

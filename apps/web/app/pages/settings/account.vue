@@ -19,11 +19,14 @@ interface Account {
   secondStep: { since: string | null; recoveryCodesLeft: number; offered: boolean; required: boolean };
   sessions: { id: string; method: string; ip: string; device: string; signedInAt: string; lastSeenAt: string; current: boolean }[];
 }
-const [{ data, refresh }, { data: away, refresh: refreshAway }, { data: connected, refresh: refreshConnected }] = await Promise.all([
+const [{ data, refresh }, { data: away, refresh: refreshAway }, { data: connected, refresh: refreshConnected }, { data: keys, refresh: refreshKeys }] = await Promise.all([
   useFetch<Account>("/api/account"),
   useFetch<{ items: AwayItem[] }>("/api/away"),
   useFetch("/api/account/connections"),
+  useFetch("/api/account/keys"),
 ]);
+const makingKey = ref(false);
+const origin = useAppOrigin();
 const { refresh: refreshMe } = useMe();
 const { offered: offersAway, changes: awayChanges } = useTimeAway();
 watch(awayChanges, () => refreshAway());
@@ -40,10 +43,11 @@ async function saveProfile() {
 const pw = reactive({ current: "", next: "", repeat: "" });
 const pwError = computed(() => (pw.next && pw.next.length < 10 ? $t("signin.newPassword.tooShort") : pw.repeat && pw.repeat !== pw.next ? $t("signin.newPassword.differs") : null));
 async function changePassword() {
-  const r = await api<{ signedOut: number; apps: number }>("/api/account/password", { method: "POST", body: { current: pw.current, next: pw.next } });
+  const r = await api<{ signedOut: number; apps: number; keys: number }>("/api/account/password", { method: "POST", body: { current: pw.current, next: pw.next } });
   Object.assign(pw, { current: "", next: "", repeat: "" });
-  await refresh();
-  toast.success(data.value?.hasPassword ? $t("account.password.changed") : $t("account.password.isSet"), r.signedOut + r.apps ? { description: [r.signedOut && $t("account.password.sessionsEnded", { count: r.signedOut }), r.apps && $t("account.password.appsEnded", { count: r.apps })].filter(Boolean).join(" ") } : undefined);
+  await Promise.all([refresh(), refreshConnected(), refreshKeys()]);
+  const ended = [r.signedOut && $t("account.password.sessionsEnded", { count: r.signedOut }), r.apps && $t("account.password.appsEnded", { count: r.apps }), r.keys && $t("account.password.keysRevoked", { count: r.keys })].filter(Boolean).join(" ");
+  toast.success(data.value?.hasPassword ? $t("account.password.changed") : $t("account.password.isSet"), ended ? { description: ended } : undefined);
 }
 async function endSession(id: string) {
   await api(`/api/account/sessions/${id}`, { method: "DELETE" });
@@ -54,7 +58,7 @@ const METHOD: Record<string, string> = { password: $t("app.common.password"), "p
 </script>
 
 <template>
-  <AppPage kind="form" :title="$t('settings.menu.account')" :description="data ? $t('account.signedInAs', { email: data.email, role: data.role }) : undefined">
+  <AppPage :title="$t('settings.menu.account')" :description="data ? $t('account.signedInAs', { email: data.email, role: data.role }) : undefined">
 
     <form @submit.prevent="saveProfile">
       <SettingsSection :title="$t('account.profile.title')" :description="$t('account.profile.about')">
@@ -116,6 +120,12 @@ const METHOD: Record<string, string> = { password: $t("app.common.password"), "p
           <Button v-if="!s.current" size="xs" variant="ghost" @click="endSession(s.id)">{{ $t("app.common.end") }}</Button>
         </li>
       </ul>
+    </SettingsSection>
+
+    <SettingsSection v-if="keys?.may || keys?.items.length" :title="$t('settings.keys.title')" :description="$t('settings.keys.about')">
+      <OwnKeys :keys="keys.items" @changed="refreshKeys()" />
+      <div v-if="keys.may" class="flex justify-end"><Button variant="secondary" icon="plus" @click="makingKey = true">{{ $t("settings.keys.newKey") }}</Button></div>
+      <OwnKeyDialog v-model:open="makingKey" :origin="origin" @made="refreshKeys()" />
     </SettingsSection>
 
     <SettingsSection v-if="connected?.mayConnect || connected?.items.length" :title="$t('account.apps.title')" :description="$t('account.apps.about')">

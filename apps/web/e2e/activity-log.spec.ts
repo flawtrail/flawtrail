@@ -28,7 +28,7 @@ test.beforeEach(async ({ playwright, baseURL: url }) => {
   recon = (await (await admin.get("/api/agents")).json()).find((a: { name: string }) => a.name === "Recon agent");
   tester = await prisma.user.findUniqueOrThrow({ where: { email: PEOPLE.tester }, select: { id: true, name: true } });
   withToken = async (access = "write") => {
-    const { secret } = await (await admin.post(`/api/agents/${recon.id}/tokens`, { data: tokenFor(`log ${mark}`, access) })).json();
+    const { secret } = await (await admin.post(`/api/agents/${recon.id}/tokens`, { data: tokenFor(`log ${mark}`, [work.id], access) })).json();
     return keep(await playwright.request.newContext({ baseURL, storageState: { cookies: [], origins: [] }, extraHTTPHeaders: { authorization: `Bearer ${secret}` } }));
   };
   work = await prisma.engagement.create({

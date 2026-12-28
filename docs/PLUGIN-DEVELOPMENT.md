@@ -417,7 +417,7 @@ they like and press your `button`, and only then the tool runs: with what they h
 them, and as them. `list_my_requests` tells the agent what came of it, and with
 `cancel_request` it takes a request back that still waits. With
 `"who": "remediate"` the ones to ask are those who fix the finding. Without a finding or
-engagement it is whoever looks after the agent.
+engagement it is the owner of the agent.
 
 An agent that asks again about the same finding or engagement replaces what it asked before. With
 `keep_earlier: true` in the input it wants an answer to both. Flawtrail adds that field to every tool

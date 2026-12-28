@@ -30,6 +30,6 @@ it.each(beside)("%s is an AppPage", (file) => {
 });
 
 it.each(beside)("%s doesn't choose how wide it is", (file) => {
-  const own = read(file).match(/<PageBody\b|\bPAGE_(?:WIDTH|COLUMN|KIND)\b|<AppPage[^>]*\s:?(?:width|class|style)=/g) ?? [];
-  expect(own, "Say what the page is with `kind`, and AppPage knows the rest").toEqual([]);
+  const own = read(file).match(/<PageBody\b|\bPAGE_(?:WIDTH|COLUMN)\b|<AppPage[^>]*\s:?(?:kind|width|class|style)=/g) ?? [];
+  expect(own, "Every page has the whole column. What is on a form goes in a SettingsSection, which keeps it readable").toEqual([]);
 });

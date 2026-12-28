@@ -39,8 +39,8 @@ export async function feed(where: Prisma.ActivityEventWhereInput, { view, user }
       createdAt: e.createdAt.toISOString(),
       actor: e.actor,
       viaToken: !!e.tokenId,
-      /** The connected app a person did it with. An agent's own name says that already. */
-      app: e.actor?.kind === "human" && e.tokenId && tokens.get(e.tokenId)?.app ? tokens.get(e.tokenId)!.name : null,
+      /** The connected app or API key a person did it with. An agent's own name says that already. */
+      app: (e.actor?.kind === "human" && e.tokenId && tokens.get(e.tokenId)?.name) || null,
       finding: e.finding ? { id: e.finding.id, ref: e.finding.number ? findingRef(e.finding.number) : null, title: e.finding.title } : null,
       metadata: view === "full" ? activityMetadata(e.metadata) : forOwners(e),
     }));

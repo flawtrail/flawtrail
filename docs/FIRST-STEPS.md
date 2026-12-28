@@ -222,6 +222,6 @@ brings back the page you started with.
 ## Next
 
 - [Back it up](OPERATIONS.md#back-up). Do this before the first real test.
-- [Let an AI agent hand in findings](AGENTS.md)
+- [Let an AI agent submit findings](AGENTS.md)
 - [Install a plugin](PLUGINS.md), for example for Jira or Slack
 - [Choose or make a report theme](THEMES.md)

@@ -256,19 +256,33 @@ Steps, addresses, rating, evidence, comments and pictures stay with the test the
 belong to. The activity feed says that an earlier text was used, not which one.
 
 ### Agents and imports
-- An agent is a `User` with `kind: "agent"`, an owner, and bearer tokens
-  (`sk_` + 32 random bytes; only a SHA-256 hash is stored). Tokens work only
+- An agent is a `User` with `kind: "agent"`, an owner, and API keys: bearer tokens, `ApiToken` in the
+  database (`sk_` + 32 random bytes; only a SHA-256 hash is stored). They work only
   on `/api/v1/**` and `/api/mcp`, have an optional expiry, are rate limited, and their
   permissions are capped to `agent.submit` and `imports.run` whatever role the agent has.
-- What a token may do besides reading is a list (`TOKEN_RIGHTS` in core): `findings`, `log`,
+- What a key may do besides reading is a list (`TOKEN_RIGHTS` in core): `findings`, `log`,
   `imports`, `engagements`. A connected app gets the same list from what the person chose
   (`rightsOf`). Every operation asks `assertAgentMay` for the one it needs, and each route and
   each MCP tool names it, so the API reference and `tools/list` say the same.
-- Where it works is `onlyIn` on the viewer, which every scope in `packages/db/src/access.ts` adds to
-  the teams the agent is on. It can only take away. An engagement that a limited token makes is added
-  to its list in the same transaction.
-- `engagements` makes them with the rights of the agent's owner, who leads them. The owner is looked up
-  at each use (`plannerFor`), not kept with the token.
+- `callerOfKey` in `server/utils/auth.ts` turns the row into who is asking, at every request, and is
+  the only place that does. Where the key works is one of these:
+  - *Selected engagements* is `onlyIn` on the viewer, which every scope in `packages/db/src/access.ts`
+    adds to the teams the agent is on. It can only take away. An engagement that such a key creates is
+    added to its list in the same transaction.
+  - *All engagements* (`followsOwner`) is what the owner can write in now, through the same `actsFor` as a
+    [connected app](#connected-apps-signing-in-from-a-tool) that got everything: nothing that is kept away
+    from AI, no team needed, and the agent joins one with the first thing it does there. Only the
+    owner, or somebody who opens at least as much, can create one (`mayFollow`) or make somebody the
+    owner of an agent that has one.
+  - `everywhere` is every team the agent is on. Only keys from before there was *All engagements* have it.
+- `engagements` creates them with the rights of the agent's owner, who leads them. The owner is looked up
+  at each use (`plannerFor`), not kept with the key.
+- A **key of a person** is the same row on a human `User`, made in `server/utils/own-keys.ts`. Its caller
+  is an agent in all but name: the capped permissions above, so no page's right comes along, and
+  `actsFor` is the person themselves with `direct`, so it writes as a tool that
+  [writes in their name](#connected-apps-signing-in-from-a-tool). The same rule decides who may have one
+  (`mayHaveKeys`), looked up at every request. It is refused at `/api/mcp`. No page and nothing a page asks
+  takes a key, so a key can't create a key.
 - Agent findings always arrive in triage; the agent never decides severity
   for the report. `log_note` writes to the engagement journal, `log_activity` to its
   activity log, and `add_comment` to the discussion of a finding, always internal.
@@ -311,7 +325,7 @@ database, and `server/utils/connections.ts` what is stored. The page is
 - **An app finds the way in.** `/api/mcp` answers `401` with the address of
   `/.well-known/oauth-protected-resource/api/mcp`, and `/api/v1` with its own. Both lead to
   `/.well-known/oauth-authorization-server`. All addresses come from
-  `NUXT_PUBLIC_ORIGIN`; without it there is only the way with a token.
+  `NUXT_PUBLIC_ORIGIN`; without it there is only the way with an API key.
 - **A key opens one of the two.** `AgentConnection.resource` says which, and it is checked for
   the code, at every renewal and at every request. A server that somebody was tricked into
   using for one can't use what it got at the other.
@@ -337,7 +351,7 @@ database, and `server/utils/connections.ts` what is stored. The page is
   the page, the agent is on the team, and the person may write there now. One that was
   let in to everything (`everywhere`) needs only the last of these, and joins a team with
   the first thing it does there. Nothing has to be cleaned up when they leave. Their account, their right to connect apps and
-  the agent are looked up at every request too. Such an agent can't get `sk_` tokens,
+  the agent are looked up at every request too. Such an agent can't get `sk_` keys,
   which wouldn't have that limit.
 - **Files** come to `PUT /api/uploads` with a pass from `get_upload_address` or `import_scan`:
   signed, for ten minutes, good for nothing else. It names the token or connection that asked,
@@ -354,7 +368,7 @@ database, and `server/utils/connections.ts` what is stored. The page is
 - **An app outlives the session**, so an open session isn't enough to let one in:
   more than ten minutes after signing in it takes the password, or a new sign-in
   (`confirmUnlessRecent`). A new password, and signing somebody out everywhere, end all
-  their connections (`endConnectionsOf`).
+  their connections and revoke the keys they made for themselves (`endConnectionsOf`).
 - **The page can't be talked into anything.** It isn't shown in a frame, chooses
   no engagement beforehand, and offers everything first only to somebody who has none to
   choose. Only a `POST` from our own origin with a session counts. The

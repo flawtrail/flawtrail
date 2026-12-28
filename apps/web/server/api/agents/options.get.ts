@@ -1,5 +1,5 @@
-// What somebody can choose when they make an agent or a token: the engagements
-// whose team they may change, and who can look after it. Those that an agent is
+// What somebody can choose when they make an agent or an API key for one: the
+// engagements whose team they may change, and who can own it. Those that an agent is
 // on already come with the agent.
 export default defineEventHandler(async (event) => {
   const me = await requirePermission(event, "agents.manage");
@@ -10,8 +10,8 @@ export default defineEventHandler(async (event) => {
   ]);
   return {
     engagements: engagements.map(({ aiExcluded, label, customer, ...e }) => ({ ...e, customer: customer?.name ?? null, keptFromAi: aiExcluded || org.aiBlockedLabels.includes(label) })),
-    people: people.map((p) => ({ id: p.id, name: p.name, title: p.title, plans: mayLeadFor(p), reachesMore: reachesMore(p, me) })),
-    /** Whoever can't make engagements can't make a token that does. */
+    people: people.map((p) => ({ id: p.id, name: p.name, title: p.title, isActive: p.isActive, plans: mayLeadFor(p), reachesMore: reachesMore(p, me), mayFollow: mayFollow(p, me) })),
+    /** Whoever can't make engagements can't make a key that does. */
     plans: can(me, "engagements.manage"),
   };
 });

@@ -160,8 +160,8 @@ export async function addExamples(prisma: PrismaClient, { passwordHash }: { pass
   }
   const nameOf = (key: string) => (GROUPS.find((g) => g.key === key) ?? PEOPLE.find((p) => p.key === key))!.name;
 
-  // Agent tokens. The secrets are random and thrown away: these rows only show
-  // what issued tokens look like. Real ones are issued in Settings → Agents.
+  // API keys of agents. The secrets are random and thrown away: these rows only show
+  // what keys look like. Real ones are created in Settings → Agents and API keys.
   const tokenIds: Record<string, string> = {};
   for (const [key, name, created, by] of [["recon", "Recon runner", -30, "ingrid"], ["fuzzer", "Fuzzer CI", -60, "aisha"]] as const) {
     const secret = `sk_${randomBytes(24).toString("base64url")}`;

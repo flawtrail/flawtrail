@@ -124,7 +124,7 @@ const example = computed(() => {
 </script>
 
 <template>
-  <AppPage kind="form" title="Organisation and SLAs" description="Settings that apply to everyone: your name, the default report language, how long owners have to fix findings, how long a risk may be accepted, passwords on PDFs, links to reports, the customer letter, and whether people can add when they are away.">
+  <AppPage title="Organisation and SLAs" description="Settings that apply to everyone: your name, the default report language, how long owners have to fix findings, how long a risk may be accepted, passwords on PDFs, links to reports, the customer letter, and whether people can add when they are away.">
     <form @submit.prevent="save">
       <SettingsSection title="Name" description="Shown in the workspace header, on the sign-in page and in notifications. Report themes carry their own company name.">
         <TextField v-model="form.orgName" label="Organisation name" :error="form.orgName.trim() ? null : 'Enter a name.'" />
@@ -144,8 +144,8 @@ const example = computed(() => {
           <table class="sk-table @max-sm:table-fixed @max-sm:[&_:is(th,td)]:px-1">
             <thead>
               <tr>
-                <th class="@max-sm:w-[6.5rem]">Severity</th>
-                <th class="@sm:w-44">Days to fix</th>
+                <th class="@max-sm:w-[6.5rem] @sm:w-52">Severity</th>
+                <th>Days to fix</th>
                 <th class="w-11 text-right @[19rem]:w-16 @sm:w-20">
                   <span class="@max-[19rem]:sr-only">Deadline</span>
                   <span aria-hidden="true" class="@[19rem]:hidden">On</span>
@@ -175,7 +175,7 @@ const example = computed(() => {
       </SettingsSection>
 
       <SettingsSection title="Risk acceptance" description="A system owner can accept the risk of a finding instead of fixing it, with a reason and an end date. When it ends, the finding opens again and its owner is asked to decide anew.">
-        <NumberField v-model="form.riskAcceptanceMaxDays" label="Longest acceptance" :min="1" :max="1825" unit="days" help="Owners choose an end date up to this many days ahead." />
+        <NumberField v-model="form.riskAcceptanceMaxDays" class="sm:w-1/2" label="Longest acceptance" :min="1" :max="1825" unit="days" help="Owners choose an end date up to this many days ahead." />
         <p v-if="riskError" class="-mt-2 text-xs text-danger">{{ riskError }}</p>
       </SettingsSection>
 
@@ -188,6 +188,7 @@ const example = computed(() => {
             { label: 'Always', value: 'always' },
           ]"
           aria-label="Whether PDFs have a password"
+          class="self-start"
         />
         <p class="text-xs text-muted">{{ PDF_MODES[form.pdfPasswords] }}</p>
         <Notice v-if="form.pdfPasswords !== 'never'">
@@ -199,7 +200,7 @@ const example = computed(() => {
       <SettingsSection title="Reports by link" description="Off unless you turn it on. Whoever delivers a report can then make a link to it for somebody without an account. It asks for a password, gives them that one PDF, and ends on a date.">
         <Switch v-model="form.reportLinks" label="Delivered reports can be shared by link" />
         <template v-if="form.reportLinks">
-          <NumberField v-model="form.reportLinkDays" label="Longest time a link works" :min="1" :max="REPORT_LINK_DAYS_MAX" unit="days" :help="`${Math.min(REPORT_LINK_DAYS, form.reportLinkDays || REPORT_LINK_DAYS)} days are suggested. Links that exist end sooner too when you make this shorter.`" />
+          <NumberField v-model="form.reportLinkDays" class="sm:w-1/2" label="Longest time a link works" :min="1" :max="REPORT_LINK_DAYS_MAX" unit="days" :help="`${Math.min(REPORT_LINK_DAYS, form.reportLinkDays || REPORT_LINK_DAYS)} days are suggested. Links that exist end sooner too when you make this shorter.`" />
           <p v-if="linkError" class="-mt-2 text-xs text-danger">{{ linkError }}</p>
         </template>
         <p v-else-if="data!.reportLinks" class="text-xs text-muted">Links that exist stop working at once. Those that haven't ended by then work again when you turn this back on.</p>
@@ -215,10 +216,7 @@ const example = computed(() => {
         <p class="text-xs text-muted">It is deleted {{ AWAY_KEPT_DAYS }} days after it ends. There is no place for a reason, and it isn't for sick leave: in many countries that is health information with rules of its own.</p>
       </SettingsSection>
 
-      <div class="sticky bottom-0 flex items-center justify-end gap-3 border-t border-line bg-bg/95 py-4 backdrop-blur">
-        <span v-if="dirty" class="text-xs text-muted">Unsaved changes</span>
-        <Button type="submit" variant="primary" :disabled="!dirty || !valid" :loading="saving">Save changes</Button>
-      </div>
+      <SaveBar :dirty="dirty" :disabled="!valid" :saving="saving" />
     </form>
   </AppPage>
 </template>

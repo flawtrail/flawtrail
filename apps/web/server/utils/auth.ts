@@ -2,6 +2,8 @@ import { createHash, randomBytes } from "node:crypto";
 import type { H3Event } from "h3";
 import { DEMO_PERMISSIONS, TOKEN_RIGHTS, hasPermission, type Permission, type TokenRight } from "@flawtrail/core";
 import { access as rules, demoOn, type Prisma } from "@flawtrail/db";
+import type { ConnectionRules } from "./connections";
+import type { Resource } from "./oauth";
 
 export interface SessionUser {
   id: string;
@@ -23,10 +25,15 @@ export interface SessionUser {
   tokenId?: string;
   /** Agent requests: what the token or connection may do besides reading. agentRefusal in agent-rights.ts decides with it. */
   rights?: readonly TokenRight[];
-  /** Agent requests: the only engagements this token opens. Missing: all that the agent is on. */
+  /** Agent requests: the only engagements this key opens. Missing: all that the agent is on. */
   onlyIn?: readonly string[];
-  /** A connected app: what it calls itself, who connected it, and what they let it in to: everything, or the engagements they chose. It never reaches more than they do. `direct`: it writes in their name (writerOf in connections.ts). */
-  actsFor?: SessionUser & { app: string; everywhere: boolean; engagementIds: string[]; direct: boolean; endsAt: Date | null; aiBlockedLabels: string[] };
+  /**
+   * Whose access it is held to, as that is now: whoever connected an app, owns the agent whose key opens all of theirs, or made
+   * the API key for themselves. `via` says which. It never reaches more than they do: everything they can write in, or the
+   * engagements they chose (Viewer in packages/db/src/access.ts). `app`: what the app calls itself, or the name of the key.
+   * `direct`: it writes in their name (writerOf in connections.ts).
+   */
+  actsFor?: SessionUser & { via: "app" | "agent" | "own"; app: string; everywhere: boolean; engagementIds: string[]; direct: boolean; endsAt: Date | null; aiBlockedLabels: string[] | null };
 }
 
 /** The most an agent can ever do. */
@@ -73,8 +80,8 @@ export async function requirePermission(event: H3Event, p: Permission): Promise<
 }
 
 // ---------------------------------------------------------------------------
-// API tokens (agents and scripts): "sk_" + 32 random bytes, base64url. Only
-// the sha256 is stored; the secret is shown once when it is issued.
+// API keys (agents, and people for their scripts): "sk_" + 32 random bytes,
+// base64url. Only the sha256 is stored; the secret is shown once when it is made.
 
 export const TOKEN_PREFIX = "sk_";
 
@@ -87,25 +94,27 @@ export function newApiToken(): { secret: string; prefix: string; hash: string } 
 export const bearerOf = (event: H3Event): string | undefined => /^Bearer\s+(\S+)$/i.exec(getHeader(event, "authorization") ?? "")?.[1];
 
 /**
- * The agent (or script) behind a bearer token, or an app that somebody let in to
- * /api/v1 by signing in (utils/connections.ts). Used only by /api/v1 and the MCP
- * endpoint; the rest of the API accepts only browser sessions. `need`: what the
- * route does. Every token may read.
+ * Who an API key belongs to, or an app that somebody let in to /api/v1 by
+ * signing in (utils/connections.ts). Used only by /api/v1 and the MCP endpoint;
+ * the rest of the API accepts only browser sessions. `need`: what the route
+ * does. Every key may read.
  */
 export async function requireApiToken(event: H3Event, need: "read" | TokenRight): Promise<SessionUser> {
   const token = bearerOf(event);
-  const agent = token?.startsWith(TOKEN_PREFIX) ? await requireAgentToken(event, token) : await requireConnection(event, token, "v1");
+  const agent = token?.startsWith(TOKEN_PREFIX) ? await requireApiKey(event, token, "v1") : await requireConnection(event, token, "v1");
   if (need !== "read") assertAgentMay(agent, need);
   return agent;
 }
 
-/** The agent whose token this is. */
-export async function requireAgentToken(event: H3Event, token: string): Promise<SessionUser> {
+/** The agent or the person whose key this is. */
+export async function requireApiKey(event: H3Event, token: string, resource: Resource): Promise<SessionUser> {
   await throttle(event, "api-token", { limit: 600, windowMs: 60_000, lockMs: 60_000 });
   const hash = createHash("sha256").update(token).digest("hex");
-  const t = await prisma.apiToken.findUnique({ where: { tokenHash: hash }, include: { user: { select: ACCOUNT } } });
-  const agent = agentOfToken(t);
-  if (!t || !agent) throw sayError(401, "token.unknown");
+  const [t, rules] = await Promise.all([prisma.apiToken.findUnique({ where: { tokenHash: hash }, include: withOwner() }), connectionRules()]);
+  const agent = callerOfKey(t, rules);
+  if (!t || !agent) throw sayError(401, t && !isOver(t) ? "token.stopped" : "token.unknown");
+  // Over MCP it is an AI that writes, and what an AI writes waits in triage. So there it comes in as an agent.
+  if (isOwnKey(agent) && resource === "mcp") throw sayError(403, "token.notMcp");
   const now = new Date();
   if (!t.lastUsedAt || now.getTime() - t.lastUsedAt.getTime() > 60_000) {
     prisma.apiToken.update({ where: { id: t.id }, data: { lastUsedAt: now, lastUsedIp: keptIp(event) } }).catch(() => {});
@@ -113,8 +122,36 @@ export async function requireAgentToken(event: H3Event, token: string): Promise<
   return agent;
 }
 
-/** The agent a token belongs to. Null when it doesn't work any more. */
-export function agentOfToken(t: Prisma.ApiTokenGetPayload<{ include: { user: { select: typeof ACCOUNT } } }> | null): SessionUser | null {
-  if (!t || t.revokedAt || (t.expiresAt && t.expiresAt < new Date()) || !t.user.isActive) return null;
-  return { ...accountOf(t.user), tokenId: t.id, rights: TOKEN_RIGHTS.filter((r) => t.rights.includes(r)), ...(!t.everywhere && { onlyIn: t.engagementIds }) };
+/** What `callerOfKey` needs of a key. */
+export const withOwner = () => ({ user: { select: { ...ACCOUNT, owner: { select: ACCOUNT } } } }) satisfies Prisma.ApiTokenInclude;
+type ApiKey = Prisma.ApiTokenGetPayload<{ include: ReturnType<typeof withOwner> }>;
+
+/** An API key that somebody made for themselves. Its account is theirs, so what it does is their own. */
+export const isOwnKey = (caller: SessionUser): boolean => caller.actsFor?.via === "own";
+
+/** For good: it was revoked, or its time is up. */
+export const isOver = (t: { revokedAt: Date | null; expiresAt: Date | null }): boolean => !!t.revokedAt || (!!t.expiresAt && t.expiresAt < new Date());
+
+/**
+ * Who comes in with a key, held to what it was made for. Null when it doesn't work: it is over, its agent or its person was
+ * switched off, or whoever it follows may not write findings any more. All of that is looked up at every request.
+ */
+export function callerOfKey(t: ApiKey | null, rules: ConnectionRules): SessionUser | null {
+  if (!t || isOver(t) || !t.user.isActive) return null;
+  const account = accountOf(t.user);
+  const caller = { ...account, tokenId: t.id, rights: TOKEN_RIGHTS.filter((r) => t.rights.includes(r)) };
+  // Ticked by a person, so it opens those that are kept away from AI too. What just follows somebody doesn't.
+  const reach = { app: t.name, everywhere: t.followsOwner, engagementIds: t.engagementIds, endsAt: t.expiresAt, aiBlockedLabels: t.followsOwner ? rules.aiBlockedLabels : null };
+  if (account.kind === "human") {
+    if (!mayHaveKeys(account, rules)) return null;
+    // It does what an agent does and nothing else, whatever they may do in the app.
+    const permissions = AGENT_PERMISSIONS.filter((p) => p !== "imports.run" || can(account, p));
+    return { ...caller, kind: "agent", permissions, actsFor: { ...account, ...reach, via: "own", direct: true } };
+  }
+  if (t.followsOwner) {
+    const { owner } = t.user;
+    if (!owner?.isActive || owner.kind !== "human") return null;
+    return { ...caller, actsFor: { ...accountOf(owner), ...reach, via: "agent", direct: false } };
+  }
+  return { ...caller, ...(!t.everywhere && { onlyIn: t.engagementIds }) };
 }

@@ -14,7 +14,7 @@ export default defineEventHandler(async (event) => {
   });
   const tokens = await tokensFor(rows);
   const csv = toCsv(
-    ["Time (UTC)", "Actor", "Actor kind", "API token", "Action", "Entity type", "Entity id", "Engagement", "Finding", "System", "IP", "Device", "HTTP method", "Details"],
+    ["Time (UTC)", "Actor", "Actor kind", "API key", "Action", "Entity type", "Entity id", "Engagement", "Finding", "System", "IP", "Device", "HTTP method", "Details"],
     rows.map((raw) => {
       const r = auditRow(raw, tokens);
       return [

@@ -15,7 +15,8 @@ import { OAuthError, RESOURCES, isThisComputer, provesChallenge, signInChallenge
 //
 // A tool that somebody works in themselves, such as Burp, can ask to write in
 // their name. When they choose that, what it sends is theirs (writerOf): their
-// draft, not something that waits in triage.
+// draft, not something that waits in triage. An API key that somebody makes for
+// themselves does the same (callerOfKey in auth.ts), by the same rules.
 
 const CODE_MS = 60_000;
 const ACCESS_MS = 60 * 60_000;
@@ -43,13 +44,13 @@ export const isConnectedApp = (email: string): boolean => /^app-[0-9a-f]{32}@age
 // ---------------------------------------------------------------------------
 // Who may
 
-interface Rules {
-  /** The setting under Settings > Agents and tokens: everybody who writes findings, or only those who manage agents. */
+export interface ConnectionRules {
+  /** The setting under Settings > Agents and API keys: everybody who writes findings, or only those who manage agents. */
   everybody: boolean;
   /** Classifications that are kept away from AI. */
   aiBlockedLabels: string[];
 }
-export async function connectionRules(): Promise<Rules> {
+export async function connectionRules(): Promise<ConnectionRules> {
   const org = await prisma.orgSettings.findUnique({ where: { id: "org" }, select: { connectApps: true, aiBlockedLabels: true } });
   return { everybody: !!org?.connectApps, aiBlockedLabels: org?.aiBlockedLabels ?? [] };
 }
@@ -59,18 +60,21 @@ const may = (user: SessionUser, everybody: boolean) => can(user, "agents.manage"
 /** Connecting an app sends findings to whoever runs it, so not everybody decides that for themselves. */
 export const mayConnect = async (user: SessionUser): Promise<boolean> => may(user, (await connectionRules()).everybody);
 
+/** The same for an API key of one's own. It writes findings in their name, so they have to write findings themselves. */
+export const mayHaveKeys = (user: SessionUser, { everybody }: ConnectionRules): boolean => !user.outside && can(user, "findings.write") && may(user, everybody);
+
 /** Prisma filter: the engagements somebody can choose for an app. One that writes in their name also reaches those that are kept away from AI. */
 export const connectScope = async (user: SessionUser, direct = false): Promise<Prisma.EngagementWhereInput> => ({ AND: [writeScope(user), direct ? {} : aiMayRead((await connectionRules()).aiBlockedLabels)] });
 
 /** Whether it works right now. Being deactivated or losing the right stops it, and getting that back starts it again. Ending it is for good. */
-const works = (c: Connection, { everybody }: Rules): boolean =>
+const works = (c: Connection, { everybody }: ConnectionRules): boolean =>
   !c.endedAt && (!c.expiresAt || c.expiresAt > new Date()) && c.agent.isActive && c.user.isActive && c.user.kind === "human" && may(accountOf(c.user), everybody);
 
 /** What it may do besides reading. Only one that was let in to everything makes engagements. */
 const rightsOf = (c: Connection): TokenRight[] => (c.scope === "write" ? ["findings", "log", "imports", ...(c.everywhere ? ["engagements" as const] : [])] : []);
 
 /** The agent it acts as, held to what the person can do. */
-function callerOf(c: Connection, { aiBlockedLabels }: Rules): SessionUser {
+function callerOf(c: Connection, { aiBlockedLabels }: ConnectionRules): SessionUser {
   const person = accountOf(c.user);
   const agent = accountOf(c.agent);
   // Whoever may no longer write findings has no name to write them in.
@@ -80,17 +84,17 @@ function callerOf(c: Connection, { aiBlockedLabels }: Rules): SessionUser {
     permissions: agent.permissions.filter((p) => p !== "imports.run" || can(person, "imports.run")),
     tokenId: c.id,
     rights: rightsOf(c),
-    actsFor: { ...person, app: c.clientName, everywhere: c.everywhere, engagementIds: c.engagementIds, direct, endsAt: c.expiresAt, aiBlockedLabels },
+    actsFor: { ...person, via: "app", app: c.clientName, everywhere: c.everywhere, engagementIds: c.engagementIds, direct, endsAt: c.expiresAt, aiBlockedLabels: direct ? null : aiBlockedLabels },
   };
 }
 
 /** Whose name it writes in, when they chose "Write in my name": theirs, as they are now. What it does is recorded with the app beside it. Null: its own, as an agent. */
 export const writerOf = (agent: SessionUser): SessionUser | null => (agent.actsFor?.direct ? { ...agent.actsFor, tokenId: agent.tokenId } : null);
 
-/** Who calls the MCP endpoint: an agent with a token of its own, or a connected app. */
+/** Who calls the MCP endpoint: an agent with a key, or a connected app. */
 export async function requireMcpCaller(event: H3Event): Promise<SessionUser> {
   const token = bearerOf(event);
-  return token?.startsWith(TOKEN_PREFIX) ? requireAgentToken(event, token) : requireConnection(event, token, "mcp");
+  return token?.startsWith(TOKEN_PREFIX) ? requireApiKey(event, token, "mcp") : requireConnection(event, token, "mcp");
 }
 
 /** A connected app with a token for this address. One for the other address is as good as none. */
@@ -112,11 +116,11 @@ export async function requireConnection(event: H3Event, token: string | undefine
   return callerOf(c, rules);
 }
 
-/** Who made an earlier request, by the token or connection it came with, as they are now. Null when that has ended. */
+/** Who made an earlier request, by the key or connection it came with, as they are now. Null when that has ended. */
 export async function callerAgain(tokenId: string): Promise<SessionUser | null> {
-  const [c, token, rules] = await Promise.all([prisma.agentConnection.findUnique({ where: { id: tokenId }, include: withAccounts() }), prisma.apiToken.findUnique({ where: { id: tokenId }, include: { user: { select: ACCOUNT } } }), connectionRules()]);
+  const [c, token, rules] = await Promise.all([prisma.agentConnection.findUnique({ where: { id: tokenId }, include: withAccounts() }), prisma.apiToken.findUnique({ where: { id: tokenId }, include: withOwner() }), connectionRules()]);
   if (c) return works(c, rules) ? callerOf(c, rules) : null;
-  return agentOfToken(token);
+  return callerOfKey(token, rules);
 }
 
 // ---------------------------------------------------------------------------
@@ -214,7 +218,7 @@ const LOST_MS = 30_000;
 const NOT_GOOD = "That is unknown, spent or expired. Sign in again.";
 
 /** What the tokens of a connection are good for, in the words an app knows. */
-const scopeOf = (c: Connection, rules: Rules): string => ["read", ...(c.scope === "write" ? ["submit"] : []), ...(callerOf(c, rules).actsFor?.direct ? ["direct"] : [])].join(" ");
+const scopeOf = (c: Connection, rules: ConnectionRules): string => ["read", ...(c.scope === "write" ? ["submit"] : []), ...(callerOf(c, rules).actsFor?.direct ? ["direct"] : [])].join(" ");
 
 /**
  * Trades a code or a refresh token for new tokens. Each works once: whoever brings one again may have stolen it, so then everything ends.
@@ -268,12 +272,18 @@ async function endConnection(id: string, by: "person" | "admin" | "app" | "reuse
   return count > 0;
 }
 
-/** All that somebody let in. When a password is changed or a device is lost, whoever had it may have connected an app too. */
-export async function endConnectionsOf(userId: string, by: "person" | "admin"): Promise<number> {
-  const all = await prisma.agentConnection.findMany({ where: { userId, endedAt: null }, select: { id: true, startedAt: true } });
+/** All that somebody let in, and their own API keys. When a password is changed or a device is lost, whoever had it may have connected an app or made a key too. */
+export async function endConnectionsOf(userId: string, by: "person" | "admin"): Promise<{ apps: number; keys: number }> {
+  const [all, keys] = await Promise.all([
+    prisma.agentConnection.findMany({ where: { userId, endedAt: null }, select: { id: true, startedAt: true } }),
+    prisma.apiToken.updateMany({ where: { userId, AND: stillOpen() }, data: { revokedAt: new Date() } }),
+  ]);
   for (const c of all) await endConnection(c.id, by);
-  return all.filter((c) => c.startedAt).length;
+  return { apps: all.filter((c) => c.startedAt).length, keys: keys.count };
 }
+
+/** Prisma filter: keys that weren't revoked, and whose time isn't up. */
+export const stillOpen = (): Prisma.ApiTokenWhereInput => ({ revokedAt: null, OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] });
 
 /** The app signs out (RFC 7009). It never hears whether the token was known. */
 export async function revokeToken(event: H3Event, clientId: string, token: string): Promise<void> {

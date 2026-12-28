@@ -39,6 +39,10 @@ const baseUrlHint = computed(() =>
 );
 
 const { refresh: refreshMe } = useMe();
+const dirty = computed(() => {
+  const d = data.value;
+  return !!d && (!!form.apiKey || (["provider", "model", "baseUrl", "azureDeployment", "azureApiVersion", "sendContext", "notice"] as const).some((k) => form[k] !== d[k]) || [...form.blockedLabels].sort().join() !== [...d.blockedLabels].sort().join());
+});
 const saving = ref(false);
 async function save() {
   saving.value = true;
@@ -80,7 +84,7 @@ function toggleLabel(key: string, on: boolean) {
 </script>
 
 <template>
-  <AppPage kind="form" title="AI assistant" description="Testers can ask the assistant to tighten wording, explain a finding for non-specialists, draft impact and recommendations, suggest a score and a CWE, and draft the executive summary. Every suggestion is shown first and can be undone. AI agents that test are set up under Agents and tokens.">
+  <AppPage title="AI assistant" description="Testers can ask the assistant to tighten wording, explain a finding for non-specialists, draft impact and recommendations, suggest a score and a CWE, and draft the executive summary. Every suggestion is shown first and can be undone. AI agents that test are set up under Agents and API keys.">
 
     <SettingsSection title="Status" description="Turn the assistant on for everyone whose role allows it.">
       <div class="flex items-center justify-between gap-4 rounded-sm border border-line px-4 py-3">
@@ -96,7 +100,7 @@ function toggleLabel(key: string, on: boolean) {
       <SettingsSection title="Provider" description="Use Anthropic, any service with an OpenAI-compatible API (including models you host yourself) or Azure OpenAI in your own tenant.">
         <Segmented v-model="form.provider" :options="[...PROVIDERS]" full />
         <TextField v-model="form.baseUrl" autocomplete="off" :label="form.provider === 'azure' ? 'Endpoint' : 'Base URL'" :help="baseUrlHint" placeholder="https://" />
-        <div v-if="form.provider === 'azure'" class="grid grid-cols-2 gap-3">
+        <div v-if="form.provider === 'azure'" class="grid grid-cols-2 gap-4">
           <TextField v-model="form.azureDeployment" label="Deployment" />
           <TextField v-model="form.azureApiVersion" label="API version" />
         </div>
@@ -125,10 +129,10 @@ function toggleLabel(key: string, on: boolean) {
         <TextArea v-model="form.notice" label="Notice for testers" :rows="2" placeholder="e.g. Text is processed by Azure OpenAI in Norway East and isn't stored." help="Shown in the assistant panel." />
       </SettingsSection>
 
-      <div class="flex items-center justify-end gap-2 border-t border-line pt-5">
-        <Button variant="ghost" :disabled="!data?.configured" :loading="testing" @click="test">Test connection</Button>
-        <Button type="submit" variant="primary" :loading="saving">Save changes</Button>
-      </div>
+      <SaveBar :dirty="dirty" :saving="saving">
+        <Button variant="secondary" :disabled="!data?.configured || dirty" :loading="testing" @click="test">Test connection</Button>
+        <p v-if="dirty" class="text-xs text-muted">Save first: a test uses the saved settings.</p>
+      </SaveBar>
     </form>
   </AppPage>
 </template>

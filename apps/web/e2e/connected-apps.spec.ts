@@ -147,7 +147,7 @@ test("connect an app: sign in with a second step, choose, allow, and it works un
   await expect(page.getByRole("heading", { level: 1, name: "Connect Claude Code?" })).toBeVisible();
   expect([...new URL(page.url()).searchParams]).toEqual([...new URL(url).searchParams]);
   await expect(page.getByText("Nobody has checked that name")).toBeVisible();
-  await expect(page.getByText("This computer", { exact: true })).toBeVisible();
+  await expect(page.getByText("this computer", { exact: true })).toBeVisible();
   await expect(page.getByText(p.name)).toBeVisible();
   await expectNoHorizontalOverflow(page);
 
@@ -194,9 +194,9 @@ test("connect an app: sign in with a second step, choose, allow, and it works un
   await expect(section.getByRole("link", { name: engagements[0]!.code })).toBeVisible();
   await expect(section.getByText(`claude mcp add --transport http flawtrail ${baseURL}/api/mcp`)).toBeVisible();
   await expectNoHorizontalOverflow(page);
-  await section.getByRole("button", { name: "End Claude Code" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "End the connection" }).click();
-  await expect(section.getByText("No app is connected.")).toBeVisible();
+  await section.getByRole("button", { name: "Disconnect Claude Code" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Disconnect", exact: true }).click();
+  await expect(section.getByText("No apps are connected.")).toBeVisible();
   expect(await app.status()).toBe(401);
   expect(await problem(await app.refresh())).toBe("invalid_grant");
 
@@ -242,11 +242,11 @@ test("a new installation: they let the app in to everything, and it makes the fi
     await page.goto(app.authorizeUrl());
     await typePassword(page, p);
     // There is nothing to choose, so the other one is chosen.
-    await expect(page.getByText("Every engagement you can write in, now and later.")).toBeVisible();
-    await expect(page.getByText("It can make new engagements. You lead them")).toBeVisible();
+    await expect(page.getByText("Every engagement you can write in, including new ones.")).toBeVisible();
+    await expect(page.getByText("It can create engagements. You become the lead.")).toBeVisible();
     await expectNoHorizontalOverflow(page);
     await page.getByText("Read only", { exact: true }).click();
-    await expect(page.getByText("It can make new engagements.")).toHaveCount(0);
+    await expect(page.getByText("It can create engagements.")).toHaveCount(0);
     await page.getByText("Read and submit", { exact: true }).click();
     await page.getByRole("button", { name: "Allow", exact: true }).click();
     await page.getByText("You can close this page.").waitFor();
@@ -266,7 +266,7 @@ test("a new installation: they let the app in to everything, and it makes the fi
     await expect(page.locator("section", { has: page.getByRole("heading", { level: 2, name: "Scope" }) })).toContainText("*.kelpie.example");
     expect(await prisma.scopeItem.findMany({ where: { engagementId: made.engagementId, inScope: false }, select: { value: true } })).toEqual([{ value: "status.kelpie.example" }]);
     await page.goto("/settings/account");
-    await expect(page.getByText("Reaches every engagement you can write in, 1 now")).toBeVisible();
+    await expect(page.getByText("All engagements you can write in, 1 now")).toBeVisible();
   });
 });
 
@@ -276,8 +276,8 @@ test("only what they choose: the first engagement is made in another tab, and th
     const app = await newClient();
     await page.goto(app.authorizeUrl());
     await typePassword(page, p);
-    await page.getByText("Only what I choose", { exact: true }).click();
-    await expect(page.getByText("There is no engagement to choose yet. Make one, and come back to this page.")).toBeVisible();
+    await page.getByText("Selected engagements", { exact: true }).click();
+    await expect(page.getByText("There are no open engagements that you can write in. Create one, and come back to this page.")).toBeVisible();
     await expect(page.getByRole("button", { name: "Allow", exact: true })).toBeDisabled();
     await expectNoHorizontalOverflow(page);
 
@@ -299,7 +299,7 @@ test("only what they choose: the first engagement is made in another tab, and th
     expect(await listed(app)).toEqual([expect.objectContaining({ acceptsSubmissions: true })]);
     // It reaches that one and makes no others.
     expect(await app.toolNames()).not.toContain("create_engagement");
-    expect((await app.tool("create_engagement", { title: "Another", type: "api" })).error).toContain("choose All of Flawtrail");
+    expect((await app.tool("create_engagement", { title: "Another", type: "api" })).error).toContain("choose All engagements");
   });
 });
 
@@ -308,9 +308,10 @@ test("administrators let everybody in, see all apps and end one", async ({ page,
   contexts.push(admin);
   await page.context().addCookies((await admin.storageState()).cookies);
   await page.goto("/settings/agents");
-  const everybody = page.getByRole("checkbox", { name: "Everybody who writes findings can connect an app" });
+  const RULE = "Everybody who writes findings can create API keys and connect apps";
+  const everybody = page.getByRole("checkbox", { name: RULE });
   await expect(everybody).not.toBeChecked();
-  await page.getByText("Everybody who writes findings can connect an app").click();
+  await page.getByText(RULE).first().click();
   await expect(everybody).toBeChecked();
   await expect.poll(async () => (await prisma.orgSettings.findUniqueOrThrow({ where: { id: "org" } })).connectApps).toBe(true);
 
@@ -321,16 +322,16 @@ test("administrators let everybody in, see all apps and end one", async ({ page,
   await expectNoHorizontalOverflow(page);
 
   // Turning it off stops it, turning it on again starts it.
-  await page.getByText("Everybody who writes findings can connect an app").click();
-  await expect(row).toContainText("Stopped");
+  await page.getByText(RULE).first().click();
+  await expect(row).toContainText("Not working");
   expect(await app.status()).toBe(401);
   expect(await problem(await app.refresh())).toBe("invalid_grant");
-  await page.getByText("Everybody who writes findings can connect an app").click();
+  await page.getByText(RULE).first().click();
   await expect(row).toContainText("Read and submit");
   expect(await app.status()).toBe(200);
 
-  await row.getByRole("button", { name: "End Claude Code" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "End the connection" }).click();
+  await row.getByRole("button", { name: "Disconnect Claude Code" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Disconnect", exact: true }).click();
   await expect(row).toHaveCount(0);
   expect(await app.status()).toBe(401);
 });
@@ -592,7 +593,7 @@ test.describe("what somebody could try", () => {
 
     // A pentester plans no engagements, so neither does their app.
     expect(await app.toolNames()).not.toContain("create_engagement");
-    expect((await app.tool("create_engagement", { title: "Mine", type: "api" })).error).toContain("may not make engagements");
+    expect((await app.tool("create_engagement", { title: "Mine", type: "api" })).error).toContain("can't create engagements");
     // Nothing chosen is never everything.
     expect((await press(me, app.authorizeUrl(), choice({ engagementIds: [] }))).status()).toBe(400);
     expect((await press(me, app.authorizeUrl(), { answer: "allow", scope: "write", days: 90 })).status()).toBe(400);
@@ -640,7 +641,7 @@ test.describe("what somebody could try", () => {
 
       const { roleId } = await prisma.user.findUniqueOrThrow({ where: { id: p.id } });
       await prisma.role.update({ where: { id: roleId }, data: { permissions: ["findings.write"] } });
-      expect((await make({ customer: "own", title: `${title} late` })).error).toContain("may not make engagements");
+      expect((await make({ customer: "own", title: `${title} late` })).error).toContain("can't create engagements");
     });
   });
 
@@ -858,7 +859,7 @@ test.describe("what somebody could try", () => {
     expect((await stranger.patch("/api/agents/connections", { data: { everybody: true } })).status()).toBe(403);
     expect(((await (await stranger.get("/api/account/connections")).json()) as { items: unknown[] }).items).toEqual([]);
     const lead = await signedIn(await newPerson({ role: "security_lead" }));
-    expect((await lead.post(`/api/agents/${c.agentId}/tokens`, { data: tokenFor("x") })).status()).toBe(409);
+    expect((await lead.post(`/api/agents/${c.agentId}/tokens`, { data: tokenFor("x", "all") })).status()).toBe(409);
     expect(await app.status()).toBe(200);
   });
 

@@ -1,13 +1,17 @@
 # Connect an AI agent
 
-An AI agent can test beside your people, and hand in what it finds. It works over
+An AI agent can test beside your people, and submit what it finds. It works over
 [MCP](https://modelcontextprotocol.io), which most agent tools speak, or over a REST
 API. What it sends waits in triage until a person has accepted it. It never writes in a
 report, and never reaches a system owner.
 
-There are two ways in. A person who uses a tool signs in from it. That can be an AI agent,
-or a tool you work in yourself, such as Burp or [the command line](COMMAND-LINE.md). A script, a scanner or a
-pipeline gets an agent with a token.
+There are three ways in:
+
+| | For |
+|---|---|
+| [Sign in from the tool](#sign-in-from-your-tool) | An AI agent somebody uses, or a tool they work in, such as Burp or [the command line](COMMAND-LINE.md) |
+| [An agent with an API key](#create-an-agent-with-an-api-key) | An AI agent, a scanner or a pipeline that runs without a person. What it submits waits in triage |
+| [An API key of your own](#create-an-api-key-of-your-own) | Your own scripts. They work as you |
 
 ## Sign in from your tool
 
@@ -18,15 +22,15 @@ claude mcp add --transport http flawtrail https://pentest.example.com/api/mcp
 ```
 
 Then type `/mcp`, choose *flawtrail* and *Authenticate*, or run `claude mcp login flawtrail`.
-Your browser opens. Sign in as you always do, choose what the tool may reach, whether it may
-submit or only read, and for how long, and press **Allow**. There is no token to copy.
+Your browser opens. Sign in as you always do, choose the engagements, whether it may
+submit or only read, and when it expires, and press **Allow**. There is no key to copy.
 
 There are two ways to let it in:
 
-- **All of Flawtrail** is every engagement you can write in, now and later. If you plan
-  engagements, the tool can make new ones too when you ask it to. You lead those, and it can't
+- **All engagements** is every engagement you can write in, including new ones. If you can create
+  engagements, the tool can create them too when you ask it to. You lead those, and it can't
   change them afterwards.
-- **Only what I choose** is the engagements you tick. For one you make later, connect again.
+- **Selected engagements** is the ones you tick. To add more later, connect again.
 
 ### With the plugin for Claude Code
 
@@ -118,7 +122,7 @@ change often: when a name here isn't what you see, their own guide has the new o
 
 ### In a tool that uses the REST API
 
-A Burp extension or a command line signs in the same way, and nobody has to paste a token.
+A Burp extension or a command line signs in the same way, and nobody has to paste a key.
 [The command line tool](COMMAND-LINE.md) does it with `flawtrail login`, and the libraries for
 Python and Go have it ready for a tool of your own. Without them:
 The address it needs is `https://pentest.example.com`: it finds the rest at
@@ -136,7 +140,7 @@ choice, and it is off until you tick it:
 | A comment | Under the tool's name, internal | Under yours, internal |
 | A scan it imports | Waits in triage | Waits in triage too |
 | The journal and the activity log | Under the tool's name | Under yours |
-| An engagement that is kept away from AI | Out of its reach | In its reach, if you chose it or *All of Flawtrail* |
+| An engagement that is kept away from AI | Out of its reach | In its reach, if you chose it or *All engagements* |
 
 The history says *with Burp* beside your name. It is for a tool you work in yourself. **Leave
 it off for an AI agent**: nobody reads along before the finding is yours, and Flawtrail can't
@@ -153,15 +157,15 @@ your computer, so a Flawtrail inside your network works.
 ### Before you press Allow
 
 - **The tool doesn't become you.** It gets an agent of its own, called for example
-  *Claude Code, for Aisha Rahman*, and can do what agents can: read, and hand in for
+  *Claude Code, for Aisha Rahman*, and can do what agents can: read, and submit to
   triage. Only one that you let *write in your name* also writes findings, evidence and the
   activity log as you. It never does more than that: no approval, no release, no settings.
-- **It never reaches more than you.** With *All of Flawtrail* too, it is only where you can
+- **It never reaches more than you.** With *All engagements* too, it is only where you can
   write yourself. When you leave an engagement, or your account is switched off, the tool
   loses it at once. An engagement that is kept away from AI, by its lead or by its
   classification, is out of its reach either way, unless it writes in your name.
-- **The others see it.** The tool is on the team of the engagements you chose. With *All of
-  Flawtrail* it joins a team when it first hands something in there. To keep it out of an
+- **The others see it.** The tool is on the team of the engagements you chose. With *All
+  engagements* it joins a team when it first submits something there. To keep it out of an
   engagement for good, turn on *Keep AI out of this engagement* in its settings.
 - **What it reads leaves Flawtrail.** Findings that aren't fixed go to whoever runs the
   tool and the model behind it. Ask first whether your organisation, and the customer,
@@ -172,7 +176,7 @@ your computer, so a Flawtrail inside your network works.
   password too, or a new sign-in.
 
 **Your account → Connected apps** shows what you connected, what each app reaches and when
-it was last used. **End** stops it at once. So does an old token that is used a second
+it was last used. **Disconnect** stops it at once. So does an old sign-in that is used a second
 time, because then somebody may have copied it: the app has to be connected again. (For half a
 minute it can ask once more, in case the answer got lost on the way.) All
 your apps end when your password changes, and when an administrator signs you out everywhere
@@ -181,66 +185,94 @@ or removes your passkeys or your second step.
 ### Who may connect one
 
 People who manage agents always can. For everybody else who writes findings it is off
-until somebody turns it on, under **Settings → Agents and tokens → Connected apps**. The
-same page shows the apps of everybody, and can end them. Turning the setting off stops the
-apps of all who don't manage agents. People at a customer can never connect one.
+until somebody turns on *Everybody who writes findings can create API keys and connect apps*,
+under **Settings → Agents and API keys**. The same page shows the apps of everybody, and can
+disconnect them. Turning the setting off stops the apps and the API keys of all who don't manage
+agents. People at a customer can never connect one.
 
 It needs `NUXT_PUBLIC_ORIGIN`, the address people open Flawtrail at. A proxy in front has
 to pass on `/.well-known/` and `/oauth/` like everything else.
 
-## Make an agent with a token
+## Create an agent with an API key
 
-**Settings → Agents and tokens → New agent.** One dialog makes both:
+**Settings → Agents and API keys → New agent.** One dialog creates both:
 
-- **A name** that says what it does. It is on everything the agent submits. And somebody who
-  looks after it.
-- **What it may do.** Every token reads. The rest you tick:
+- **Name.** It is on everything the agent submits.
+- **Owner.** The person responsible for the agent.
+- **Permissions.** Every key can read. The rest you tick:
 
-  | | The token can |
+  | | The key can |
   |---|---|
-  | *Hand in findings* | Submit findings, add proof and comments, send files and report to the inbox. Also use the tools of [plugins](#tools-of-plugins) that change something or ask people |
-  | *Keep the activity log* | Write in the activity log and the journal |
-  | *Import scans* | Hand in what a scanner exported |
-  | *Make engagements* | Make new ones. Off until you tick it: see [below](#when-it-makes-engagements) |
+  | *Submit findings* | Submit findings, add evidence and comments, send files and report to the inbox. Also use the tools of [plugins](#tools-of-plugins) that change something or ask people |
+  | *Write to the activity log* | Write in the activity log and the journal |
+  | *Import scans* | Import what a scanner exported |
+  | *Create engagements* | Create new ones. Off until you tick it: see [below](#when-it-creates-engagements) |
 
-- **Where it works.** Tick the engagements, and the agent joins their teams. You see those whose
-  team you can change. With *Also those it is added to later* the token follows the agent: add it
-  to a team under the engagement's **Settings**, and it works there too. Turn that off, and the
-  token works only where you ticked, wherever else the agent is.
-- **When it ends.** You can always revoke it before that.
+- **Engagements.** One of two:
+  - *All engagements* is every engagement the owner can write in, including new ones. Nobody has to
+    add the agent to each team: it joins one when it first submits something there. When the owner
+    loses access to an engagement, the key does too. Engagements that are kept away from AI are left
+    out. Only the owner, or somebody who manages all engagements, can choose this.
+  - *Selected engagements* is the ones you tick, and the agent joins their teams. You see those whose
+    team you can change. *Keep AI out of this engagement* doesn't stop it there, because a person
+    selected it. The dialog says so when you tick such an engagement.
+- **Expires.** You can always revoke the key before that.
 
-Then you see the token, once, with what to paste for Claude Code, for other agents and for a script.
+Then you see the key, once, with what to paste for Claude Code, for other agents and for a script.
 
-An agent never reaches more than the engagements it is on, whatever its token says. *Keep AI out of
-this engagement* doesn't stop it there: you put it on the team yourself. The dialog says so when you
-tick such an engagement.
+For another key, press **Add API key** on the agent's row: one that only reads for a dashboard, or one
+for a single engagement. A key can't be changed afterwards. Create a new one and revoke the old.
+Create an agent for each tool, rather than one for all. You then see in the audit log who did what,
+and can deactivate one without the others.
 
-For another token, press **New token** on the agent's row: one that only reads for a dashboard, or one
-for a single engagement. What a token may do can't be changed afterwards. Make a new one and revoke
-the old. Make an agent for each tool, rather than one for all. You then see in the audit log who did
-what, and can switch one off without the others.
+Older keys may say *All engagements where the agent is on the team*. They keep working: add the agent to a
+team under the engagement's **Settings**, and such a key works there too. New ones have the two choices
+above.
 
-### When it makes engagements
+### When it creates engagements
 
-A token with *Make engagements* can plan a new test with its scope, for example from your ticket
-system or a calendar. It does that for whoever looks after the agent:
+A key with *Create engagements* can plan a new test with its scope, for example from your ticket
+system or a calendar. It does that for the agent's owner:
 
 - **They lead it**, and the agent is on the team. The agent can't change it afterwards.
-- **They have to be allowed to plan engagements**, when you make the token and each time it is used.
-  If they no longer are, or nobody looks after the agent, it is refused, and the answer says so.
-- **It reaches the customers that they reach**, and no others.
-- **You can only give it to a token when you plan engagements yourself**, and whoever looks after the
-  agent reaches no customers that you don't. The same goes for choosing somebody else to look after an
-  agent that has such a token.
-- A token that works only in some engagements also works in those it makes.
-- When new engagements get a classification that is kept away from AI, it makes none.
+- **They must have the right to create engagements**, when you create the key and each time it is used.
+  If they lose it, or the agent has no owner, it is refused, and the answer says so.
+- **It has access to the same customers as they do**, and no others.
+- **You need the right to create engagements yourself**, and the owner can't have access to customers
+  that you don't. The same goes for changing the owner of an agent that has such a key.
+- A key for selected engagements also works in those it creates.
+- When new engagements get a classification that is kept away from AI, it creates none.
 
-It can make 60 an hour.
+It can create 60 an hour.
+
+## Create an API key of your own
+
+For a script or a tool of yours there is no need for an agent. Under **Your account → API keys**, or
+**Settings → Agents and API keys**, press **New API key**. Give it a name, permissions, engagements
+and an expiry date, as above.
+
+- **It works as you.** A finding it submits is your own draft and goes through QA like the others you
+  write, instead of waiting in triage. What it writes has your name on it, and the audit log says
+  which key it was. Imported scans still wait in triage.
+- **It never has more access than you.** You choose from the permissions you have yourself. *All
+  engagements* is every one you can write in, including new ones. When you lose access to an
+  engagement, or a permission, so does the key, at once. Those kept away from AI are left out unless
+  you select them.
+- **It opens only the REST API**: no page of the app, no settings, and no other keys. It doesn't
+  approve, release, manage a team or delete an engagement, also when you can.
+- **It doesn't open MCP.** An AI that writes in your name would skip triage. For an AI agent,
+  [sign in from the tool](#sign-in-from-your-tool) or [create an agent](#create-an-agent-with-an-api-key).
+- **It stops when your account is deactivated.** All your keys are revoked when your password changes,
+  and when an administrator signs you out everywhere or removes your passkeys or your second step.
+
+[The same people](#who-may-connect-one) who can connect apps can create one. When you signed in more
+than ten minutes ago, it takes your password too, or a new sign-in. People who manage agents see the
+keys of everybody under **Settings → Agents and API keys**, never the secrets, and can revoke them.
 
 ## Over MCP
 
-The address is `https://<your address>/api/mcp`, and the token goes in the header
-`Authorization: Bearer <token>`. The transport is Streamable HTTP.
+The address is `https://<your address>/api/mcp`, and the agent's API key goes in the header
+`Authorization: Bearer <API key>`. The transport is Streamable HTTP.
 
 In Claude Code, for a run that nobody sits beside:
 
@@ -249,8 +281,8 @@ claude mcp add --transport http flawtrail https://pentest.example.com/api/mcp \
   --header "Authorization: Bearer $FLAWTRAIL_TOKEN"
 ```
 
-In Codex, the settings file has the name of the variable that holds the token, and not the
-token:
+In Codex, the settings file has the name of the variable that holds the key, and not the
+key:
 
 ```toml
 [mcp_servers.flawtrail]
@@ -273,7 +305,7 @@ In Cursor, and in most tools with a settings file like it:
 
 Copilot in VS Code writes the variable as `${FLAWTRAIL_TOKEN}` and wants `"type": "http"`
 beside the address, in `~/.copilot/mcp-config.json`. A tool that doesn't know variables needs
-the token itself in the file. Keep that file out of Git.
+the key itself in the file. Keep that file out of Git.
 
 In a program of your own, OpenAI's Responses API connects for the model. It does so from
 OpenAI's servers, so Flawtrail has to be on the internet:
@@ -299,11 +331,11 @@ Either way in, it has these tools:
 | Tool | What it does |
 |---|---|
 | `list_engagements` | The tests the agent is on |
-| `create_engagement` | Makes a new one, with its scope. Only for a token that [may](#when-it-makes-engagements), or a tool you let in to *All of Flawtrail* when you plan engagements yourself |
+| `create_engagement` | Creates a new one, with its scope. Only for a key with [that permission](#when-it-creates-engagements), or a tool you gave *All engagements* when you can create them yourself |
 | `get_engagement` | Scope, systems, test period, templates, the extra fields its findings have and what is known already |
 | `list_findings` | The findings of an engagement and how far they are |
 | `get_finding` | One finding with its text, its evidence, and the comments on it |
-| `submit_finding` | Hands in a finding, with evidence, and with a note for the team if there is something to say |
+| `submit_finding` | Submits a finding, with evidence, and with a note for the team if there is something to say |
 | `add_evidence` | Adds proof or more targets to a finding, also after you accepted it |
 | `add_comment` | Writes a comment on a finding that only the team reads |
 | `log_note` | Writes in the journal what was tested, or ruled out |
@@ -315,7 +347,7 @@ Either way in, it has these tools:
 | `list_my_requests` | What came of what it asked people for (below) |
 | `cancel_request` | Takes back something it asked for, while that still waits |
 
-It only sees the tools that its token may use.
+It only sees the tools that its key may use.
 
 Screenshots, PDFs and exports go straight from the computer the agent runs on, with `curl`
 and a pass that works for ten minutes. An agent without a command line, such as a chat in a
@@ -362,7 +394,7 @@ levels, which you see when you install the plugin:
 Each answer names the agent's other requests about the same finding that still wait, with their
 ids, so it can take back what isn't needed any more. An agent can have 50 waiting in all.
 
-A token without *Hand in findings*, and an app that may only read, get the tools that only read. To keep agents from a plugin
+A key without *Submit findings*, and an app that may only read, get the tools that only read. To keep agents from a plugin
 altogether, turn off *Agents may use this plugin* on its page under **Settings → Plugins**.
 
 ## Over REST
@@ -384,7 +416,7 @@ curl -X POST https://pentest.example.com/api/v1/engagements/<id>/findings \
   }'
 ```
 
-And a new engagement, with a token or a tool that may make them:
+And a new engagement, with a key or a tool that can create them:
 
 ```sh
 curl -X POST https://pentest.example.com/api/v1/engagements \
@@ -405,7 +437,8 @@ The answer has its code, its ID and who leads it. Leave out `customer` when you 
 
 Some things are only here. `GET /api/v1/engagements/<id>/log` reads the [activity log](ACTIVITY-LOG.md), and
 `PATCH /api/v1/engagements/<id>/log/<entry id>` finishes an entry in it. `GET /api/v1/me` says
-whether a token works, what it may do and where.
+whether a key works, what it can do (`may`) and where: `engagementIds` has the selected ones, and is
+`null` for all engagements.
 
 **Settings → API reference** lists every call with its fields and an example, the tools of
 your plugins too, and has the same as an OpenAPI file.
@@ -420,10 +453,10 @@ your plugins too, and has the same as an OpenAPI file.
   wrote. Read a submission as you would read a stranger's.
 - Up to 600 calls a minute can come from one address. After that the answer is 429, and
   `Retry-After` says how many seconds to wait.
-- Everything it hands in or changes is in the audit log, under the agent's name and the token or
+- Everything it submits or changes is in the audit log, under the agent's name and the API key or
   app it used. What it only reads isn't.
 - An engagement that is [locked away](OLD-ENGAGEMENTS.md) has `lockedAway` in the list, and everything else
   about it answers 423. An agent can't lock or unlock one: tell it to ask you.
-- A token works only for `/api/v1`, `/api/mcp` and the OpenAPI file, never for the rest
-  of the app. What an app gets when you sign in works only for the one it asked for:
+- An agent's API key works only for `/api/v1`, `/api/mcp` and the OpenAPI file, and your own only for
+  `/api/v1` and that file. Neither opens the rest of the app. What an app gets when you sign in works only for the one it asked for:
   `/api/mcp`, or `/api/v1` with the OpenAPI file.

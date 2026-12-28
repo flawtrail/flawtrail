@@ -282,8 +282,8 @@ const agentItem = (r: LogItem, agent: SessionUser, own: boolean) => ({
   own: own && agentMay(agent, "log"),
 });
 
-/** Whether this agent wrote it, or a person through this same app. */
-const wrote = (agent: SessionUser, r: { authorId: string | null; tokenId: string | null }) => r.authorId === agent.id || (!!agent.actsFor?.direct && r.authorId === agent.actsFor.id && r.tokenId === agent.tokenId);
+/** Whether this agent wrote it, or a person through this same app or key. */
+const wrote = (agent: SessionUser, r: { authorId: string | null; tokenId: string | null }) => (r.authorId === agent.id && !isOwnKey(agent)) || (!!agent.actsFor?.direct && r.authorId === agent.actsFor.id && r.tokenId === agent.tokenId);
 
 export async function agentReadLog(agent: SessionUser, engagementId: string, q: z.infer<typeof agentLogQuery>) {
   await agentEngagement(agent, engagementId);

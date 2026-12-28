@@ -23,14 +23,15 @@ import type { z } from "zod";
 
 // What agents (and scripts with an API token) can do, shared by the REST API
 // under /api/v1 and the MCP endpoint at /api/mcp. Agents work only inside
-// engagements they are members of, or that the person who connected them let
-// them in to, and do what their token allows (agent-rights.ts). Everything they write lands as a triage
-// item or a journal entry for a human to review; they never touch released
-// findings, the report or remediation. What they can't place goes to the
-// shared inbox (utils/inbox.ts).
+// engagements they are members of, or that the person who connected or owns them
+// let them in to, and do what their key allows (agent-rights.ts). Everything they
+// write lands as a triage item or a journal entry for a human to review; they
+// never touch released findings, the report or remediation. What they can't place
+// goes to the shared inbox (utils/inbox.ts).
 //
-// A tool that writes in somebody's name (writerOf) is the exception: what it
-// sends is that person's own work, under the rules for what they do in the app.
+// A tool or an API key that writes in somebody's name (writerOf) is the
+// exception: what it sends is that person's own work, under the rules for what
+// they do in the app.
 //
 // Writes return `audit` (what to record); the routes call recordActivity, so
 // the record carries the token that was used.
@@ -65,12 +66,12 @@ export async function agentEngagement(agent: SessionUser, id: string, right?: To
   if (right) {
     assertAgentMay(agent, right);
     await assertAgentCanWrite(agent, access, e);
-    if (agent.actsFor?.everywhere) await joinTeam(agent, id);
+    if (agent.actsFor?.everywhere && !isOwnKey(agent)) await joinTeam(agent, id);
   }
   return access;
 }
 
-/** An app that was let in everywhere is on the team from the first thing it does there, so that the others see who works with them. */
+/** An agent or app that was let in everywhere is on the team from the first thing it does there, so that the others see who works with them. */
 async function joinTeam(agent: SessionUser, engagementId: string) {
   const { count } = await prisma.engagementMember.createMany({ data: { engagementId, userId: agent.id, role: "agent" }, skipDuplicates: true });
   if (count) await recordActivity(null, { actor: agent, action: "updated_team", entityType: "engagement", entityId: engagementId, engagementId, metadata: { added: [agent.name] } });
@@ -119,9 +120,9 @@ export async function listEngagementsFor(agent: SessionUser, includeClosed = fal
     lockedAway: isAway(e.lock),
     startDate: e.startDate?.toISOString() ?? null,
     endDate: e.endDate?.toISOString() ?? null,
-    myRole: e.members[0]?.role ?? (agent.actsFor?.everywhere ? "agent" : null),
+    myRole: needsNoTeam(agent) ? "agent" : (e.members[0]?.role ?? null),
     systems: e.systems.map((s) => s.system),
-    acceptsSubmissions: takesWork(agent, e.status) && (!!e.members[0] || !!agent.actsFor?.everywhere),
+    acceptsSubmissions: takesWork(agent, e.status) && (needsNoTeam(agent) || !!e.members[0]),
   }));
 }
 
@@ -238,8 +239,8 @@ export async function agentReadFinding(agent: SessionUser, id: string) {
 export async function agentCreateEngagement(agent: SessionUser, body: AgentNewEngagementInput) {
   const person = await plannerFor(agent);
   await throttleKey(`new-engagement:${agent.id}`, { limit: 60, windowMs: 60 * 60_000, lockMs: 60_000 });
-  // Somebody sits beside an app. A script has whoever looks after it.
-  const them = agent.actsFor ? "the user" : person.name;
+  // Somebody sits beside an app. A script has its owner.
+  const them = agent.actsFor?.via === "app" ? "the user" : person.name;
   const { scope, customer, startDate, endDate, ...b } = body;
   const made = await createEngagement(person, { ...newEngagementSchema.parse(b), startDate: startDate ? new Date(startDate) : null, endDate: endDate ? new Date(endDate) : null, customerId: await customerCalled(person, customer) }, { by: { agent, scope } });
   return {
@@ -655,7 +656,7 @@ export async function reportToInbox(agent: SessionUser, body: AgentReportInput):
         // A system nobody knows by that name is still a lead for whoever sorts it.
         hint: [wanted && !system ? `System: ${wanted}` : "", body.hint ?? ""].filter(Boolean).join("\n"),
         systemId: system?.id ?? null,
-        source: "agent",
+        source: isOwnKey(agent) ? "manual" : "agent",
         fingerprint,
         reporterId: agent.id,
         ...(evidence.length ? { evidence: { createMany: { data: evidence } } } : {}),
@@ -678,7 +679,9 @@ export async function reportToInbox(agent: SessionUser, body: AgentReportInput):
 }
 
 export async function listReportsOf(agent: SessionUser, state?: string) {
-  const rows = await prisma.inboxItem.findMany({ where: { reporterId: agent.id, ...(state ? { state } : {}) }, orderBy: { createdAt: "desc" }, take: 500, select: { ...inboxListSelect, fingerprint: true } });
+  // The key of a person shows what came in with it, not what they reported in the app.
+  const withIt = isOwnKey(agent) ? await prisma.activityEvent.findMany({ where: { tokenId: agent.tokenId, action: "reported_finding" }, distinct: ["entityId"], orderBy: { createdAt: "desc" }, take: 500, select: { entityId: true } }) : null;
+  const rows = await prisma.inboxItem.findMany({ where: { reporterId: agent.id, ...(withIt && { id: { in: withIt.flatMap((r) => r.entityId ?? []) } }), ...(state ? { state } : {}) }, orderBy: { createdAt: "desc" }, take: 500, select: { ...inboxListSelect, fingerprint: true } });
   // The finding only when the agent is on its engagement.
   const outcomes = await inboxOutcomes(agent, rows.map((r) => r.findingId));
   return rows.map((r) => {

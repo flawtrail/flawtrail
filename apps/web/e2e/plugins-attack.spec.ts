@@ -122,7 +122,7 @@ test("an agent sets techniques on what it submitted, and only there", async ({ p
     submitted = (sent.value as { findingId: string }).findingId;
     expect((await set(agent, submitted, ["T1110.003"])).value).toMatchObject({ techniques: [{ id: "T1110.003" }] });
     expect((await use(reader, "attack_read_finding", { finding: submitted })).value).toMatchObject({ techniques: [{ id: "T1110.003" }] });
-    expect((await set(reader, submitted, [])).error).toMatch(/read-only/);
+    expect((await set(reader, submitted, [])).error).toMatch(/can only read/);
     expect((await set(agent, submitted, ["T0000"])).error).toMatch(/T0000 isn't in the list/);
     expect((await set(agent, ours, ["T1110.003"])).error).toMatch(/only to findings you submitted/);
     expect((await set(agent, submitted, [])).value).toEqual({ techniques: [] });

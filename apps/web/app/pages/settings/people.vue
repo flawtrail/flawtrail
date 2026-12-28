@@ -5,7 +5,7 @@ import type { AwayItem } from "~/components/settings/AwayList.vue";
 useHead({ title: "People" });
 
 // Everyone who signs in: the security team, hired consultants and system
-// owners. AI agents live under Agents and tokens.
+// owners. AI agents live under Agents and API keys.
 
 interface Person {
   id: string;
@@ -30,8 +30,9 @@ interface Person {
   groups: { id: string; name: string; systems: number }[];
   engagements: number;
   sessions: number;
-  /** Apps they connected. */
+  /** Apps they connected, and their own API keys. */
   apps: number;
+  keys: number;
   passkeys: number;
   secondStepSince: string | null;
 }
@@ -174,9 +175,9 @@ async function setActive(u: Person, isActive: boolean) {
   await refresh();
 }
 async function signOutEverywhere(u: Person) {
-  const r = await api<{ revoked: number; apps: number }>(`/api/users/${u.id}/sessions`, { method: "DELETE" });
-  const ended = [r.revoked && plural(r.revoked, "session"), r.apps && plural(r.apps, "connected app")].filter(Boolean).join(" and ");
-  toast.success(ended ? `Ended ${ended}` : "Nothing was open");
+  const r = await api<{ revoked: number; apps: number; keys: number }>(`/api/users/${u.id}/sessions`, { method: "DELETE" });
+  const ended = formatList([r.revoked && plural(r.revoked, "session"), r.apps && plural(r.apps, "connected app"), r.keys && plural(r.keys, "API key")].filter((x) => !!x) as string[]);
+  toast.success(`${u.name} is signed out everywhere`, ended ? { description: `Ended ${ended}.` } : undefined);
   await refresh();
   if (editing.value?.id === u.id) editing.value = data.value.users.find((x) => x.id === u.id) ?? null;
 }
@@ -184,7 +185,7 @@ const confirmPasskeys = ref(false);
 async function removePasskeys(u: Person) {
   confirmPasskeys.value = false;
   const r = await api<{ removed: number }>(`/api/users/${u.id}/passkeys`, { method: "DELETE" });
-  toast.success(`Removed ${plural(r.removed, "passkey")}`, { description: "Their sessions and connected apps were ended too." });
+  toast.success(`Removed ${plural(r.removed, "passkey")}`, { description: "Their sessions, connected apps and API keys were ended too." });
   await refresh();
   if (editing.value?.id === u.id) editing.value = data.value.users.find((x) => x.id === u.id) ?? null;
 }
@@ -208,8 +209,8 @@ const lastSeen = (u: Person) => u.lastSeenAt ?? u.lastLoginAt;
 
     <div class="mb-3 flex flex-wrap items-center gap-2">
       <TextField v-model="query" size="sm" icon="search" placeholder="Search name, email or where they work" class="w-full @[31rem]/page:w-72" aria-label="Search people" />
-      <Select v-model="roleFilter" size="sm" :options="roleFilterOptions" class="min-w-0 flex-1 max-w-56" aria-label="Role" />
-      <Select v-if="data.customers.length" v-model="placeFilter" size="sm" :options="placeOptions" class="min-w-0 max-w-56 flex-1" aria-label="Where they work" />
+      <Select v-model="roleFilter" size="sm" :options="roleFilterOptions" class="min-w-32 max-w-56 flex-1" aria-label="Role" />
+      <Select v-if="data.customers.length" v-model="placeFilter" size="sm" :options="placeOptions" class="min-w-32 max-w-56 flex-1" aria-label="Where they work" />
       <span class="ml-auto text-xs tabular-nums text-muted">{{ plural(rows.length, "person", "people") }}</span>
       <Switch v-if="inactiveCount" v-model="showInactive" :label="`Show deactivated (${inactiveCount})`" />
     </div>
@@ -311,7 +312,7 @@ const lastSeen = (u: Person) => u.lastSeenAt ?? u.lastLoginAt;
           type="password"
           autocomplete="new-password"
           :error="pwError(edit.password)"
-          :help="editing.signIn.includes('password') ? 'Leave empty to keep the current one. Setting one signs them and the apps they connected out everywhere.' : 'Optional. Lets them sign in with a password too.'"
+          :help="editing.signIn.includes('password') ? 'Leave empty to keep the current one. Setting one signs them out everywhere, disconnects their apps and revokes their API keys.' : 'Optional. Lets them sign in with a password too.'"
         />
         <div class="flex justify-end gap-2">
           <Button variant="ghost" @click="editing = null">Cancel</Button>
@@ -322,7 +323,8 @@ const lastSeen = (u: Person) => u.lastSeenAt ?? u.lastLoginAt;
           <AwayList :items="away.items" :person="editing" @changed="loadAway(editing.id)" />
         </section>
         <div class="mt-2 flex flex-col items-start gap-2 border-t border-line pt-5">
-          <Button variant="secondary" icon="log-out" :disabled="!editing.sessions && !editing.apps" @click="signOutEverywhere(editing)">Sign out everywhere{{ editing.sessions + editing.apps ? ` (${editing.sessions + editing.apps})` : "" }}</Button>
+          <Button variant="secondary" icon="log-out" :disabled="!editing.sessions && !editing.apps && !editing.keys" @click="signOutEverywhere(editing)">Sign out everywhere</Button>
+          <p v-if="editing.sessions || editing.apps || editing.keys" class="-mt-1 mb-1 text-xs text-muted">Ends {{ formatList([editing.sessions && plural(editing.sessions, "session"), editing.apps && plural(editing.apps, "connected app"), editing.keys && plural(editing.keys, "API key")].filter((x) => !!x) as string[]) }}.</p>
           <Button v-if="editing.passkeys" variant="secondary" icon="fingerprint" @click="confirmPasskeys = true">Remove passkeys ({{ editing.passkeys }})</Button>
           <Button v-if="editing.secondStepSince && editing.id !== me?.id" variant="secondary" icon="smartphone" @click="confirmSecondStep = true">Remove second step</Button>
           <template v-if="editing.isActive">
@@ -335,7 +337,7 @@ const lastSeen = (u: Person) => u.lastSeenAt ?? u.lastLoginAt;
     </Sheet>
 
     <Dialog v-model:open="confirmPasskeys" title="Remove passkeys" size="sm">
-      <p class="text-sm text-ink-2">Remove every passkey {{ editing?.name }} has, and sign them and the apps they connected out everywhere? Do this when a device is lost or stolen. {{ editing?.signIn.some((m) => m !== "passkey") ? `After that they need their password or your organisation's sign-in.` : "They have no other way to sign in, so set a password for them first." }}</p>
+      <p class="text-sm text-ink-2">Remove every passkey {{ editing?.name }} has? This also signs them out everywhere, disconnects their apps and revokes their API keys. Do this when a device is lost or stolen. {{ editing?.signIn.some((m) => m !== "passkey") ? `After that they need their password or your organisation's sign-in.` : "They have no other way to sign in, so set a password for them first." }}</p>
       <template #footer>
         <Button variant="ghost" @click="confirmPasskeys = false">Cancel</Button>
         <Button variant="danger" @click="removePasskeys(editing!)">Remove</Button>
@@ -343,7 +345,7 @@ const lastSeen = (u: Person) => u.lastSeenAt ?? u.lastLoginAt;
     </Dialog>
 
     <Dialog v-model:open="confirmSecondStep" title="Remove second step" size="sm">
-      <p class="text-sm text-ink-2">Remove {{ editing?.name }}'s second step and recovery codes, and sign them and the apps they connected out everywhere? Do this when they have lost both the phone and the codes, and you are sure it is them asking.</p>
+      <p class="text-sm text-ink-2">Remove {{ editing?.name }}'s second step and recovery codes? This also signs them out everywhere, disconnects their apps and revokes their API keys. Do this when they have lost both the phone and the codes, and you are sure it is them asking.</p>
       <p class="mt-2 text-sm text-ink-2">After that the password is enough to get in, or to set up a new second step if you ask everyone for one. If the phone was stolen, set a new password too.</p>
       <template #footer>
         <Button variant="ghost" @click="confirmSecondStep = false">Cancel</Button>

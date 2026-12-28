@@ -18,7 +18,7 @@ interface Group {
   label: string;
   permissions: { key: string; label: string }[];
 }
-// What an agent's API token can ever do, whatever its role grants.
+// What an agent's API key can ever do, whatever its role grants.
 const AGENT_CAP = ["agent.submit", "imports.run"];
 
 const { data, refresh } = await useFetch<{ roles: Role[]; groups: Group[] }>("/api/roles", { default: () => ({ roles: [], groups: [] }) });
@@ -41,7 +41,7 @@ function toggle(p: string, on: boolean) {
   form.permissions = on ? [...new Set([...form.permissions, p])] : form.permissions.filter((x) => x !== p);
 }
 async function save() {
-  // An agent role only ever holds what agent tokens can use.
+  // An agent role only ever holds what agents' keys can use.
   const permissions = selected.value?.agent ? form.permissions.filter((p) => AGENT_CAP.includes(p)) : form.permissions;
   await api(`/api/roles/${selected.value!.id}`, { method: "PATCH", body: { name: form.name.trim(), description: form.description.trim(), permissions } });
   await refresh();
@@ -109,7 +109,7 @@ async function remove() {
         </div>
         <p v-if="selected.agent" class="flex items-start gap-2 rounded-sm bg-sunken px-3 py-2.5 text-sm text-ink-2">
           <Icon name="bot" :size="15" class="mt-0.5 shrink-0 text-muted" />
-          Agents sign in only with API tokens, and a token can at most submit to triage and import scans, whatever the role says. Manage agents under Agents and tokens.
+          Agents get in only with an API key or a connected app, and can at most submit to triage, write to the activity log, import scans and create engagements, whatever the role says. Manage them under Agents and API keys.
         </p>
         <div v-for="g in groups" :key="g.label" class="border-t border-line pt-4">
           <p class="mb-3 text-xs font-medium text-muted">{{ g.label }}</p>

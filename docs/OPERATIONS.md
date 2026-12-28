@@ -419,9 +419,9 @@ restore starts the database itself.
 - A backup from an older version is brought up to date. One from a newer version
   needs that version of Flawtrail.
 
-**Before you let people in:** accounts, roles, passwords and API tokens are as they
+**Before you let people in:** accounts, roles, passwords and API keys are as they
 were when the backup was made. Somebody who has left since can sign in again, and a
-token that was revoked since works again. Everybody has to sign in again.
+key that was revoked since works again. Everybody has to sign in again.
 
 **Try it once before you need it**, on another machine, and add `--trial`. That turns
 off email, webhooks and plugins, or the copy writes to your people and changes things
@@ -622,7 +622,7 @@ other host. What is off, on the server and not only in the pages:
 - uploading files, and importing scans and findings;
 - installing, setting up and removing plugins;
 - report themes, components, webhooks, email and AI;
-- accounts, roles, agents, tokens and all settings;
+- accounts, roles, agents, API keys and all settings;
 - reports by link, locking engagements away, and deleting after a time;
 - the API and MCP.
 

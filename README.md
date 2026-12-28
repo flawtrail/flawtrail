@@ -120,7 +120,7 @@ sponsors pay for more hours of work on it. Every sponsor lights a window:
 | Viewer | Delivered reports and insights | Reads |
 
 Roles are permission sets; administrators can edit them or add more. Agent
-tokens are capped to submitting and importing, whatever role the agent has.
+API keys are capped to submitting and importing, whatever role the agent has.
 
 ## Requirements
 
@@ -187,19 +187,21 @@ to sign in as, what to try, the automated tests, and resetting the data.
 
 ## Agents and scanners
 
-Make an agent under **Settings → Agents and tokens**. The same dialog makes its token: you
-choose what it may do, in which engagements, and for how long. The token is shown once.
+Create an agent under **Settings → Agents and API keys**. The same dialog creates its API key: you
+choose its permissions, all engagements or selected ones, and when it expires. The key is shown
+once. For your own scripts you can [create a key without an agent](docs/AGENTS.md#create-an-api-key-of-your-own),
+which works as you with the REST API.
 
 - **MCP**: point an MCP client at `<origin>/api/mcp` with the header
-  `Authorization: Bearer <token>`. Tools: `list_engagements`,
+  `Authorization: Bearer <API key>`. Tools: `list_engagements`,
   `get_engagement`, `list_findings`, `get_finding`, `submit_finding`, `add_evidence`,
   `add_comment`, `log_note`, `log_activity`, `get_upload_address`, `import_scan`, `report_to_inbox`,
   `list_my_reports`, and [those of plugins](docs/AGENTS.md#tools-of-plugins), with
   `list_my_requests` and `cancel_request` for what they ask people first.
-  Or sign in from the tool, [without a token](docs/AGENTS.md#sign-in-from-your-tool). It
-  can make engagements too, with `create_engagement`, when
-  [its token may](docs/AGENTS.md#when-it-makes-engagements), or when you plan them yourself
-  and let the tool in to all of Flawtrail.
+  Or sign in from the tool, [without a key](docs/AGENTS.md#sign-in-from-your-tool). It
+  can create engagements too, with `create_engagement`, when
+  [its key has that permission](docs/AGENTS.md#when-it-creates-engagements), or when you can create
+  them yourself and gave the tool all engagements.
 - **REST**: the same operations under `<origin>/api/v1`
   (`/me`, `/engagements`, `/engagements/:id`, `/engagements/:id/findings`,
   `/findings/:id`, `/findings/:id/evidence`, `/findings/:id/comments`, `/engagements/:id/notes`,
@@ -297,7 +299,7 @@ that want it in code (see `.env.example`):
 | Reports by link, and a letter about a test that a customer can show to others | Settings → Organisation and SLAs; off unless you turn them on ([guide](docs/FIRST-STEPS.md#a-letter-the-customer-can-show-to-others)) |
 | Report themes, fonts, logos, labels, severity colours | Settings → Report themes. **Browse** has themes others made ([guide](docs/THEMES.md)) |
 | A report layout of your own, as Vue-style templates and CSS | Settings → Report themes → a theme → Write as code ([guide](docs/THEME-CODE.md)) |
-| People, groups, consultancies, agents and their tokens, roles | Settings → People, Groups, Consultancies, Agents and tokens, Roles |
+| People, groups, consultancies, agents and API keys, roles | Settings → People, Groups, Consultancies, Agents and API keys, Roles |
 | Microsoft Entra ID, OpenID Connect, and [groups from them](docs/GROUPS.md) | Settings → Sign-in, or `NUXT_OAUTH_*`. Register `<origin>/api/auth/oauth/microsoft` (or `/oidc`) as the redirect URL; the page shows the exact value. |
 | AI provider and privacy | Settings → AI assistant, or `ANTHROPIC_API_KEY`, `OPENAI_*`, `AZURE_OPENAI_*` |
 | Where uploads are kept | In a folder, `UPLOADS_DIR`, unless you choose a bucket with the `S3_` settings ([guide](docs/OPERATIONS.md#where-uploads-are-kept)) |
@@ -320,7 +322,7 @@ Secrets entered in Settings (OAuth client secrets, AI keys, plugins' tokens, the
 mail server's password)
 and webhook signing secrets are encrypted with `SECRETS_KEY` and never shown again once
 set. Uploaded files are encrypted with it too, so a lost `SECRETS_KEY` means lost
-evidence. Agent tokens are stored as hashes.
+evidence. API keys are stored as hashes.
 
 The optional AI assistant drafts impact and recommendation text, an executive
 summary from the findings, and improves, shortens, explains or translates a

@@ -33,7 +33,7 @@ export default defineEventHandler(async (event) => {
         owner: { select: { id: true, name: true } },
         identities: { select: { provider: true } },
         groups: { orderBy: { group: { name: "asc" } }, select: { group: { select: { id: true, name: true, _count: { select: { systems: true } } } } } },
-        _count: { select: { ownedSystems: true, memberships: true, sessions: { where: { waitsFor: "" } }, tokens: true, passkeys: true, connectedApps: { where: { startedAt: { not: null }, endedAt: null } } } },
+        _count: { select: { ownedSystems: true, memberships: true, sessions: { where: { waitsFor: "" } }, tokens: { where: stillOpen() }, passkeys: true, connectedApps: { where: { startedAt: { not: null }, endedAt: null } } } },
       },
     }),
     prisma.role.findMany({ where: { key: { not: PLUGIN_ROLE } }, orderBy: { name: "asc" }, select: { id: true, key: true, name: true, description: true, permissions: true } }),
@@ -60,7 +60,8 @@ export default defineEventHandler(async (event) => {
       /** Apps they let in by signing in. */
       apps: _count.connectedApps,
       passkeys: _count.passkeys,
-      tokens: _count.tokens,
+      /** API keys that still work: their own, or of an agent. */
+      keys: _count.tokens,
     })),
   };
 });

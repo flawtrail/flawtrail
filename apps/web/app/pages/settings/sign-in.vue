@@ -74,7 +74,7 @@ async function copy(text: string) {
 </script>
 
 <template>
-  <AppPage kind="form" title="Sign-in" description="How people get in. Agents don't sign in: they use tokens from Agents and tokens. Settings from environment variables take precedence and are shown read-only.">
+  <AppPage title="Sign-in" description="How people get in. Agents don't sign in: they use API keys, made under Agents and API keys. Settings from environment variables take precedence and are shown read-only.">
 
     <SettingsSection title="Email and password" description="For accounts you create under People with a password, such as consultants outside your directory.">
       <div class="flex items-center justify-between gap-4 rounded-sm border border-line px-4 py-3">
@@ -128,7 +128,7 @@ async function copy(text: string) {
       </Field>
 
       <form v-if="forms[p.id]" class="flex flex-col gap-4" @submit.prevent="saveProvider(p)">
-        <fieldset :disabled="p.fromEnv" class="flex flex-col gap-4 disabled:opacity-70">
+        <fieldset :disabled="p.fromEnv" class="grid items-start gap-4 disabled:opacity-70 @lg/fields:grid-cols-2">
           <TextField v-if="p.id === 'oidc'" v-model="forms[p.id]!.label" label="Button text" placeholder="Single sign-on" />
           <TextField v-if="p.id === 'microsoft'" v-model="forms[p.id]!.tenant" label="Tenant ID" autocomplete="off" help="The directory (tenant) ID, or your domain." />
           <TextField v-else v-model="forms[p.id]!.issuer" label="Issuer URL" autocomplete="off" placeholder="https://login.example.com" />
@@ -137,10 +137,10 @@ async function copy(text: string) {
           <TextField v-if="p.id === 'oidc'" v-model="forms[p.id]!.scopes" label="Extra scopes" placeholder="openid email profile are always requested" />
         </fieldset>
         <Switch v-model="forms[p.id]!.autoProvision" label="Create accounts on first sign-in" help="Otherwise only people already added under People can sign in." />
-        <template v-if="forms[p.id]!.autoProvision">
+        <div v-if="forms[p.id]!.autoProvision" class="grid items-start gap-4 @lg/fields:grid-cols-2">
           <Select v-model="forms[p.id]!.defaultRoleKey" label="Role for new accounts" :options="(data?.roles ?? []).filter((r) => r.key !== 'agent').map((r) => ({ label: r.name, value: r.key }))" help="System owner or viewer is a safe start; give testers their role under People." />
           <TextField v-model="forms[p.id]!.allowedDomains" label="Allowed email domains" placeholder="example.com, example.no" help="Leave empty to allow any account the provider accepts." />
-        </template>
+        </div>
         <Switch v-model="forms[p.id]!.groupSync" label="Read which groups people are in" :help="p.id === 'microsoft' ? 'Each time somebody signs in with it, for the groups under Settings → Groups that follow one in Entra ID. The permission User.Read, which signing in needs anyway, is enough.' : 'Each time somebody signs in with it, for the groups under Settings → Groups that follow one of this service.'" />
         <TextField v-if="p.id === 'oidc' && forms[p.id]!.groupSync" v-model="forms[p.id]!.groupsClaim" label="Claim with the groups" placeholder="groups" autocomplete="off" input-class="font-mono text-xs" help="Its name, or the path to it, like realm_access.roles. Some services only send it when you ask for an extra scope." />
         <div class="flex justify-end">

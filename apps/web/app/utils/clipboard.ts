@@ -7,7 +7,7 @@ export async function copyText(text: string, said = "Copied"): Promise<boolean> 
     if (said) toast.success(said);
     return true;
   } catch {
-    toast.error("Couldn't copy", { description: "Select the text and copy it by hand." });
+    toast.error($t("app.common.copyFailed"), { description: $t("account.apps.copyByHand") });
     return false;
   }
 }

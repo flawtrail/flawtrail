@@ -1,7 +1,7 @@
 // `pnpm admin:password [email] [--turn-on-passwords] [--remove-second-step]`:
 // the way back in when nobody can sign in any more. Gives someone a new
-// one-time password, and signs them and the apps they connected out everywhere. Only for whoever runs the
-// server.
+// one-time password, signs them out everywhere, disconnects their apps and
+// revokes their own API keys. Only for whoever runs the server.
 import { parseArgs } from "node:util";
 import { getPrisma } from "../client";
 import { commandLine } from "../command";
@@ -46,6 +46,7 @@ await run(prisma, async () => {
     prisma.userSession.deleteMany({ where: { userId: person.id } }),
     prisma.agentConnection.updateMany({ where: { userId: person.id, endedAt: null }, data: { endedAt: new Date(), endedBy: "admin" } }),
     prisma.agentConnectionToken.deleteMany({ where: { connection: { userId: person.id } } }),
+    prisma.apiToken.updateMany({ where: { userId: person.id, revokedAt: null }, data: { revokedAt: new Date() } }),
     ...(passwordsOff ? [prisma.orgSettings.update({ where: { id: "org" }, data: { passwordLogin: true } })] : []),
     ...(removing
       ? [

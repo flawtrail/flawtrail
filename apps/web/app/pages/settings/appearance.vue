@@ -82,8 +82,8 @@ async function save() {
 </script>
 
 <template>
-  <AppPage kind="split" title="Appearance" description="How Flawtrail looks for everyone here. How reports look is set under Report themes, and text size and contrast are each person's own, under Display.">
-    <form class="grid items-start gap-x-6 @[54rem]/page:grid-cols-[minmax(0,1fr)_21rem]" @submit.prevent="save">
+  <AppPage title="Appearance" description="How Flawtrail looks for everyone here. How reports look is set under Report themes, and text size and contrast are each person's own, under Display.">
+    <form class="grid items-start gap-x-6 @[54rem]/page:grid-cols-[minmax(0,1fr)_21rem] @[100rem]/page:grid-cols-[minmax(0,1fr)_30rem]" @submit.prevent="save">
       <div class="min-w-0">
         <SettingsSection title="Colours" stacked>
           <LookChoice v-slot="{ value }" v-model="form.look.accent" label="Your colour" :options="COLORS" help="For buttons, links and what is selected. Severities and warnings keep their own colours, so critical looks the same everywhere.">
@@ -120,7 +120,7 @@ async function save() {
 
         <SettingsSection title="Sign-in page" description="Anyone who can reach the address sees it, also without an account." stacked>
           <ThemeAssetField v-model="form.signInImage" label="Picture" kind="logo" help="Fills the page behind the sign-in card, in place of the fjord. At most 5 MB." />
-          <TextField v-model="form.signInText" label="A line of text" :maxlength="SIGN_IN_TEXT_MAX" placeholder="Trouble signing in? Ask the security team." />
+          <TextField v-model="form.signInText" label="A line of text" class="max-w-3xl" :maxlength="SIGN_IN_TEXT_MAX" placeholder="Trouble signing in? Ask the security team." />
         </SettingsSection>
       </div>
 
@@ -133,11 +133,9 @@ async function save() {
         </SettingsSection>
       </div>
 
-      <div class="sticky bottom-0 z-10 col-span-full flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line bg-bg/95 py-4 backdrop-blur">
+      <SaveBar :dirty="dirty" :saving="saving" class="col-span-full">
         <Button variant="ghost" icon="rotate-ccw" :disabled="usual" @click="form.look = { ...USUAL_LOOK }">Back to the usual look</Button>
-        <span v-if="dirty" class="ml-auto text-xs text-muted">Unsaved changes</span>
-        <Button type="submit" variant="primary" :class="!dirty && 'ml-auto'" :disabled="!dirty" :loading="saving">Save changes</Button>
-      </div>
+      </SaveBar>
     </form>
   </AppPage>
 </template>

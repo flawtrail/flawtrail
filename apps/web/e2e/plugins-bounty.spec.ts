@@ -5,7 +5,7 @@ import type { APIRequestContext } from "@playwright/test";
 import { readPackage, writePackage } from "@flawtrail/plugin-kit/package";
 import { expect, expectNoHorizontalOverflow, isMobile, test } from "./fixtures";
 import { bugcrowd as pretendBugcrowd, daysAgo, hackerone as pretendHackerone } from "../../../plugins/bounty/test/platforms";
-import { agentWith, use } from "./agent-helpers";
+import { type Agent, agentWith, use } from "./agent-helpers";
 import { apiAs } from "./helpers";
 import { paint } from "./picture-helpers";
 import { installFile, remove, run } from "./plugin-helpers";
@@ -371,16 +371,14 @@ test("a hunter's reports are followed, answered and handed in from one page", as
   const id = HUNTER;
   await remove(admin, id);
   await installFile(admin, pluginFor("bounty", "api.hackerone.com", "hacker-api.bugcrowd.com"));
-  const agent = await agentWith(playwright, baseURL!, admin, "write");
+  let agent: Agent | undefined;
   let engagement = "";
   try {
     // An engagement called like the programme belongs to it. The agent is on the team.
     const made = await admin.post("/api/engagements", { data: { title: "Kelpie Pay", type: "bug_bounty" } });
     engagement = (await made.json()).id;
     await admin.post(`/api/engagements/${engagement}/status`, { data: { status: "active" } });
-    const { team } = await (await admin.get(`/api/engagements/${engagement}`)).json();
-    const members = [...team.map((m: { id: string; role: string }) => ({ userId: m.id, role: m.role })), { userId: agent.id, role: "agent" }];
-    expect((await admin.put(`/api/engagements/${engagement}/team`, { data: { members } })).ok()).toBe(true);
+    const { api } = (agent = await agentWith(playwright, baseURL!, admin, "write", [engagement]));
     const finding = async (title: string, evidence: object[] = []) => (await (await admin.post(`/api/engagements/${engagement}/findings`, { data: { title, severity: "high", affected: ["https://api.kelpie.example/receipts"], evidence } })).json()).id as string;
     const [first, second] = [await finding(known), await finding(ready, [{ kind: "http", request: "GET /receipts/1002 HTTP/1.1\nHost: api.kelpie.example", response: "HTTP/1.1 200 OK" }])];
 

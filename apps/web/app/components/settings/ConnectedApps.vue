@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { InternalApi } from "nitropack/types";
 
-// Apps that were let in by signing in, instead of with a token: my own under
-// Your account, everybody's under Agents and tokens.
+// Apps that were let in by signing in, instead of with an API key: my own under
+// Your account, everybody's under Agents and API keys.
 type App = InternalApi["/api/account/connections"]["get"]["items"][number];
 
 const props = defineProps<{
@@ -36,14 +36,6 @@ async function end() {
 
 // It stays English: a command.
 const command = computed(() => `claude mcp add --transport http flawtrail ${props.address}`);
-async function copy() {
-  try {
-    await navigator.clipboard.writeText(command.value);
-    toast.success($t("account.apps.commandCopied"));
-  } catch {
-    toast.error($t("app.common.copyFailed"), { description: $t("account.apps.copyByHand") });
-  }
-}
 </script>
 
 <template>
@@ -70,7 +62,7 @@ async function copy() {
           <template v-else>{{ $t("account.apps.reachesNone") }}</template>
         </p>
       </div>
-      <Button v-if="!a.endedAt" size="xs" variant="ghost" :aria-label="$t('account.apps.endThis', { name: a.name })" @click="ending = a">{{ $t("app.common.end") }}</Button>
+      <Button v-if="!a.endedAt" size="xs" variant="ghost" :aria-label="$t('account.apps.endThis', { name: a.name })" @click="ending = a">{{ $t("account.apps.end") }}</Button>
     </li>
   </ul>
   <p v-else class="text-sm text-muted">{{ $t("account.apps.none") }}</p>
@@ -79,10 +71,13 @@ async function copy() {
     <p><TextParts text="account.apps.connectWith"><template #code><code class="font-mono text-xs">/mcp</code></template></TextParts></p>
     <div class="mt-1.5 flex items-center gap-1">
       <code class="sk-input flex min-w-0 flex-1 items-center overflow-x-auto whitespace-nowrap font-mono text-xs select-all">{{ command }}</code>
-      <Button variant="secondary" size="sm" icon="copy" @click="copy">{{ $t("app.common.copy") }}</Button>
+      <Button variant="secondary" size="sm" icon="copy" @click="copyText(command, $t('account.apps.commandCopied'))">{{ $t("app.common.copy") }}</Button>
     </div>
-    <p class="mt-1.5 text-xs text-muted"><TextParts text="account.apps.address"><template #code><code class="font-mono select-all [overflow-wrap:anywhere]">{{ address }}</code></template></TextParts></p>
-    <p class="mt-1.5 text-xs text-muted"><TextParts text="account.apps.restAddress"><template #code><code class="font-mono select-all [overflow-wrap:anywhere]">{{ address.replace(/mcp$/, "v1") }}</code></template></TextParts></p>
+    <!-- Agents and API keys has both at the top. -->
+    <template v-if="!everybody">
+      <p class="mt-1.5 text-xs text-muted"><TextParts text="account.apps.address"><template #code><code class="font-mono select-all [overflow-wrap:anywhere]">{{ address }}</code></template></TextParts></p>
+      <p class="mt-1.5 text-xs text-muted"><TextParts text="account.apps.restAddress"><template #code><code class="font-mono select-all [overflow-wrap:anywhere]">{{ address.replace(/mcp$/, "v1") }}</code></template></TextParts></p>
+    </template>
   </div>
   <p v-else class="text-sm text-muted">{{ $t("account.apps.noAddress") }}</p>
 
@@ -90,7 +85,7 @@ async function copy() {
     <p class="text-sm text-ink-2">{{ everybody ? $t("account.apps.endTheirs", { app: ending?.name, person: ending?.person.name }) : $t("account.apps.endYours", { app: ending?.name }) }}</p>
     <template #footer>
       <Button variant="ghost" @click="ending = null">{{ $t("app.common.cancel") }}</Button>
-      <Button variant="danger" @click="end">{{ $t("account.apps.endTitle") }}</Button>
+      <Button variant="danger" @click="end">{{ $t("account.apps.end") }}</Button>
     </template>
   </Dialog>
 </template>

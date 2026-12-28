@@ -30,7 +30,7 @@ const contrast = choice("contrast");
 </script>
 
 <template>
-  <AppPage kind="form" title="Display" description="How you see it, wherever you sign in. Nobody else is affected, and reports look the same whatever you choose.">
+  <AppPage title="Display" description="How you see it, wherever you sign in. Nobody else is affected, and reports look the same whatever you choose.">
 
     <SettingsSection title="Text and spacing" :description="me?.demo ? 'In this demo it lasts until you load the page again.' : 'Saved as you choose.'">
       <Field label="Text size" help="Everything around the text grows and shrinks with it.">

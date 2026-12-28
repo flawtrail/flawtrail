@@ -68,7 +68,7 @@ test("the title stays where it is from one settings page to the next", async ({ 
     await expect(title("Organisation and SLAs")).toBeVisible();
     const { x, y } = (await title("Organisation and SLAs").boundingBox())!;
     // A form, a form with something beside it, lists, and the customers, that are outside Settings as well.
-    for (const name of ["Appearance", "Report themes", "People", "Groups", "Customers", "Agents and tokens", "Sign-in"]) {
+    for (const name of ["Appearance", "Report themes", "People", "Groups", "Customers", "Agents and API keys", "Email", "Status", "Sign-in"]) {
       await menu.getByRole("link", { name, exact: true }).click();
       await expect(title(name)).toBeVisible();
       const box = (await title(name).boundingBox())!;

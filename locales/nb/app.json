@@ -29,7 +29,9 @@
     "end": "Avslutt",
     "added": "Lagt til",
     "add": "Legg til",
-    "optional": "Valgfritt"
+    "optional": "Valgfritt",
+    "unsaved": "Endringer som ikke er lagret",
+    "saveChanges": "Lagre endringer"
   },
   "demo": {
     "label": "Om denne demoen",

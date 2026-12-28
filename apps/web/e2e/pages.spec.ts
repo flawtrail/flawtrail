@@ -22,7 +22,7 @@ const PAGES: [string, string | RegExp][] = [
   ["/settings/people", "People"],
   ["/settings/groups", "Groups"],
   ["/settings/customers", "Customers"],
-  ["/settings/agents", "Agents and tokens"],
+  ["/settings/agents", "Agents and API keys"],
   ["/settings/vendors", "Consultancies"],
   ["/settings/roles", "Roles"],
   ["/settings/sign-in", "Sign-in"],

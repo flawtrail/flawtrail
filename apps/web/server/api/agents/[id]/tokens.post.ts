@@ -1,4 +1,4 @@
-// Issue an API token for an agent. The secret is shown once, in this
+// Make an API key for an agent. The secret is shown once, in this
 // response; only its hash is stored.
 export default defineEventHandler(async (event) => {
   const actor = await requirePermission(event, "agents.manage");

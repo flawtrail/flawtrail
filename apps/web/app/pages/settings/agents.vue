@@ -2,34 +2,44 @@
 import type { InternalApi } from "nitropack/types";
 
 // AI agents and scanners: machine accounts that work through the REST API or
-// MCP, with a bearer token or because somebody signed in from an app. What they submit lands in triage for a person to
-// accept; every call is in the audit log under the agent and its token.
+// MCP, with an API key or because somebody signed in from an app. What they
+// submit waits in triage for a person; every call is in the audit log under the
+// agent and its key. Beside them the keys that people made for themselves.
 
-useHead({ title: "Agents and tokens" });
+useHead({ title: $t("settings.menu.agents") });
 
 type Agent = InternalApi["/api/agents"]["get"][number];
-type Token = Agent["tokens"][number];
+type Key = Agent["tokens"][number];
 
-const [{ data: agents, refresh }, { data: connected, refresh: refreshConnected }] = await Promise.all([useFetch("/api/agents", { default: (): Agent[] => [] }), useFetch("/api/agents/connections")]);
+const [{ data: agents, refresh }, { data: keys, refresh: refreshKeys }, { data: connected, refresh: refreshConnected }] = await Promise.all([
+  useFetch("/api/agents", { default: (): Agent[] => [] }),
+  useFetch("/api/agents/keys", { default: () => [] }),
+  useFetch("/api/agents/connections"),
+]);
 // Only for the dialogs, so nobody waits for it to see the page.
 const { data: options, refresh: refreshOptions } = useFetch("/api/agents/options", { lazy: true, server: false });
-// Signing in from an app works at the address the server knows as its own.
-const origin = useRuntimeConfig().public.origin.replace(/\/+$/, "") || useRequestURL().origin;
+const { can } = useMe();
+const origin = useAppOrigin();
+const ADDRESSES = [
+  { label: $t("settings.agents.mcp"), copy: $t("settings.agents.copyMcp"), address: `${origin}/api/mcp` },
+  { label: $t("settings.agents.rest"), copy: $t("settings.agents.copyRest"), address: `${origin}/api/v1` },
+];
 const ownerOptions = computed(() => (options.value?.people ?? []).map((p) => ({ label: p.name, value: p.id, description: p.title || undefined })));
 
 const showInactive = ref(false);
 const inactive = computed(() => agents.value.filter((a) => !a.isActive).length);
 const rows = computed(() => agents.value.filter((a) => showInactive.value || a.isActive));
-const activeTokens = (a: Agent) => a.tokens.filter((t) => t.active);
+const activeKeys = (a: Agent) => a.tokens.filter((t) => t.active).length;
 
-// ── A token, with an agent when there is none yet ──
+// ── A new key: of an agent, made with it when there is none yet, or one's own ──
 const making = ref(false);
 const makingFor = ref<Agent | null>(null);
-function makeToken(a: Agent | null) {
+function makeKey(a: Agent | null) {
   makingFor.value = a;
   making.value = true;
 }
 const madeOne = () => Promise.all([refresh(), refreshOptions()]);
+const makingOwn = ref(false);
 
 // ── Detail ──
 const selectedId = ref<string | null>(null);
@@ -41,104 +51,81 @@ const editDirty = computed(() => !!selected.value && (edit.name.trim() !== selec
 async function saveEdit() {
   const a = selected.value!;
   await api(`/api/agents/${a.id}`, { method: "PATCH", body: { name: edit.name.trim(), description: edit.description.trim(), ownerId: edit.ownerId || null } });
-  toast.success(`Saved ${edit.name.trim()}`);
+  toast.success($t("settings.agents.saved", { name: edit.name.trim() }));
   await refresh();
 }
 async function setActive(a: Agent, isActive: boolean) {
   await api(`/api/agents/${a.id}`, { method: "PATCH", body: { isActive } });
-  toast.success(isActive ? `${a.name} is on` : `${a.name} is off`, { description: isActive ? "Its unrevoked tokens and connections work again." : "It stops working at once. Its findings and notes stay." });
+  toast.success($t(isActive ? "settings.agents.isActive" : "settings.agents.isOff", { name: a.name }), { description: $t(isActive ? "settings.agents.isActiveAbout" : "settings.agents.deactivateHelp") });
   await Promise.all([refresh(), refreshConnected()]);
 }
 
-// ── Connected apps ──
+// ── Who may let programs in for themselves ──
 async function letEverybody(everybody: boolean) {
   await api("/api/agents/connections", { method: "PATCH", body: { everybody } });
-  await refreshConnected();
-  toast.success(everybody ? "Everybody who writes findings can connect apps" : "Only people who manage agents can connect apps");
+  await Promise.all([refreshConnected(), refreshKeys()]);
+  toast.success($t(everybody ? "settings.agents.everybody" : "settings.agents.everybodyOff"));
 }
 
-// ── Tokens ──
-async function copy(text: string, what: string) {
-  try {
-    await navigator.clipboard.writeText(text);
-    toast.success(`${what} copied`);
-  } catch {
-    toast.error("Couldn't copy", { description: "Select the text and copy it by hand." });
-  }
-}
-
-const revoking = ref<{ agent: Agent; token: Token } | null>(null);
+// ── The keys of an agent ──
+const revoking = ref<{ agent: Agent; key: Key } | null>(null);
 const revokeOpen = computed({ get: () => !!revoking.value, set: (v) => !v && (revoking.value = null) });
 async function revoke() {
-  const { agent, token } = revoking.value!;
-  await api(`/api/agents/tokens/${token.id}`, { method: "DELETE" });
+  const { key } = revoking.value!;
+  await api(`/api/agents/tokens/${key.id}`, { method: "DELETE" });
   revoking.value = null;
-  toast.success(`Revoked ${token.name}`, { description: `${agent.name} can no longer use it.` });
+  toast.success($t("settings.keys.isRevoked", { name: key.name }));
   await refresh();
 }
-const day = (iso: string) => formatDate(iso, { day: "numeric", month: "short", year: "numeric" });
-const tokenFacts = (t: Token) =>
-  [
-    t.revokedAt ? `Revoked ${timeAgo(t.revokedAt)}` : t.expiresAt ? `${t.active ? "Ends" : "Ended"} ${day(t.expiresAt)}` : "Never ends",
-    t.lastUsedAt ? `last used ${timeAgo(t.lastUsedAt)}${t.lastUsedIp ? ` from ${t.lastUsedIp}` : ""}` : "never used",
-  ].join(", ");
-/** Where it works. The agent has to be on the team as well. */
-function tokenReach(a: Agent, t: Token): string {
-  if (t.everywhere) return $t("settings.tokens.everywhere");
+/** Where it works. */
+function reachOfKey(a: Agent, t: Key): string {
+  if (t.reach === "owner") return $t("settings.keys.reach.owner", { name: a.owner?.name ?? "" });
+  if (t.reach === "teams") return $t("settings.keys.reach.teams");
   const codes = a.engagements.filter((e) => t.engagementIds.includes(e.id)).map((e) => e.code);
-  return codes.length ? $t("settings.tokens.onlyIn", { where: formatList(codes) }) : $t(t.rights.includes("engagements") ? "settings.tokens.onlyOwn" : "settings.tokens.nowhere");
+  return codes.length ? $t("settings.keys.reach.some", { where: formatList(codes) }) : $t(t.rights.includes("engagements") ? "settings.keys.reach.own" : "settings.keys.reach.none");
 }
-/** It may make engagements, and nobody could lead them. */
-const cantLead = (a: Agent, t: Token) => t.active && t.rights.includes("engagements") && !a.owner?.plans;
+/** What about its owner is in the way. */
+function problemOf(a: Agent, t: Key): string {
+  if (!t.active) return "";
+  if (t.reach === "owner" && !a.owner?.isActive) return $t("settings.agents.needsOwner");
+  if (!t.rights.includes("engagements") || a.owner?.plans) return "";
+  return a.owner ? $t("settings.agents.cantLead", { name: a.owner.name }) : $t("settings.agents.nobodyLeads");
+}
 </script>
 
 <template>
-  <AppPage title="Agents and tokens" description="AI agents and scanners that test alongside your team, only on engagements they're added to. They come in with a token, or somebody signs in from an app.">
+  <AppPage :title="$t('settings.menu.agents')" :description="$t('settings.agents.about')">
     <template #actions>
-        <Button variant="primary" icon="plus" @click="makeToken(null)">New agent</Button>
+      <Button v-if="can('findings.write')" variant="secondary" icon="key-round" @click="makingOwn = true">{{ $t("settings.keys.newKey") }}</Button>
+      <Button variant="primary" icon="plus" @click="makeKey(null)">{{ $t("settings.keys.newAgent") }}</Button>
     </template>
 
-    <section class="mb-8 grid gap-x-10 gap-y-4 border-y border-line py-5 @[48rem]/page:grid-cols-2">
-      <div class="flex flex-col gap-2 text-sm text-ink-2">
-        <p class="flex items-start gap-2"><Icon name="inbox" :size="15" class="mt-0.5 shrink-0 text-muted" />Findings an agent submits arrive in the engagement's triage. A person accepts, merges or dismisses each one before it can reach a report.</p>
-        <p class="flex items-start gap-2"><Icon name="scroll-text" :size="15" class="mt-0.5 shrink-0 text-muted" />What an agent hands in or changes is in the audit log, under its name and the token or app it used.</p>
-        <p class="flex items-start gap-2"><Icon name="users" :size="15" class="mt-0.5 shrink-0 text-muted" /><span>An agent reaches only engagements it's on the team of. What it finds without knowing where it belongs, it can send to the <NuxtLink to="/inbox" class="text-accent hover:underline">inbox</NuxtLink>.</span></p>
+    <dl class="mb-8 flex flex-wrap gap-x-10 gap-y-2 border-y border-line py-3 text-sm">
+      <div v-for="a in ADDRESSES" :key="a.address" class="flex min-w-0 items-center gap-2">
+        <dt class="shrink-0 text-muted">{{ a.label }}</dt>
+        <dd class="flex min-w-0 items-center gap-1">
+          <code class="min-w-0 truncate font-mono text-xs text-ink">{{ a.address }}</code>
+          <Button size="xs" variant="ghost" square icon="copy" :aria-label="a.copy" @click="copyText(a.address, $t('settings.agents.addressCopied'))" />
+        </dd>
       </div>
-      <dl class="flex flex-col gap-2 text-sm">
-        <div>
-          <dt class="text-xs text-muted">MCP endpoint (Streamable HTTP)</dt>
-          <dd class="flex items-center gap-1">
-            <code class="min-w-0 truncate font-mono text-xs text-ink">{{ origin }}/api/mcp</code>
-            <Button size="xs" variant="ghost" square icon="copy" aria-label="Copy MCP endpoint" @click="copy(`${origin}/api/mcp`, 'Endpoint')" />
-          </dd>
-        </div>
-        <div>
-          <dt class="text-xs text-muted">REST API</dt>
-          <dd class="flex items-center gap-1">
-            <code class="min-w-0 truncate font-mono text-xs text-ink">{{ origin }}/api/v1</code>
-            <Button size="xs" variant="ghost" square icon="copy" aria-label="Copy REST endpoint" @click="copy(`${origin}/api/v1`, 'Endpoint')" />
-          </dd>
-        </div>
-        <p class="text-xs text-muted">Both take <code class="font-mono">Authorization: Bearer &lt;token&gt;</code>. An app can also sign in without one.</p>
-      </dl>
-    </section>
+    </dl>
 
     <div class="mb-3 flex items-center gap-2">
-      <h2 class="text-sm font-semibold text-ink">Agents</h2>
+      <h2 class="text-sm font-semibold text-ink">{{ $t("settings.agents.agents") }}</h2>
       <span class="text-xs tabular-nums text-muted">{{ rows.length }}</span>
-      <Switch v-if="inactive" v-model="showInactive" :label="`Show switched off (${inactive})`" class="ml-auto" />
+      <Switch v-if="inactive" v-model="showInactive" :label="$t('settings.agents.showOff', { count: inactive })" class="ml-auto" />
     </div>
 
     <table v-if="rows.length" class="sk-table sk-directory table-fixed">
       <thead>
         <tr>
-          <th>Agent</th>
-          <th class="hidden w-40 @[31rem]/page:table-cell">Looked after by</th>
-          <th class="hidden w-28 text-right @[54rem]/page:table-cell">Engagements</th>
-          <th class="hidden w-28 text-right @[66rem]/page:table-cell">Submitted</th>
-          <th class="w-28 text-right">Tokens</th>
-          <th class="hidden w-28 text-right @[40rem]/page:table-cell">Last active</th>
-          <th class="w-13 @[54rem]/page:w-32"><span class="sr-only">New token</span></th>
+          <th>{{ $t("settings.agents.agent") }}</th>
+          <th class="hidden w-40 @[31rem]/page:table-cell">{{ $t("settings.keys.owner") }}</th>
+          <th class="hidden w-28 text-right @[54rem]/page:table-cell">{{ $t("settings.keys.where") }}</th>
+          <th class="hidden w-28 text-right @[66rem]/page:table-cell">{{ $t("settings.agents.findings") }}</th>
+          <th class="w-28 text-right">{{ $t("settings.keys.title") }}</th>
+          <th class="hidden w-28 text-right @[40rem]/page:table-cell">{{ $t("settings.agents.lastActive") }}</th>
+          <th class="w-13 @[54rem]/page:w-36"><span class="sr-only">{{ $t("settings.keys.addKey") }}</span></th>
         </tr>
       </thead>
       <tbody>
@@ -149,97 +136,98 @@ const cantLead = (a: Agent, t: Token) => t.active && t.rights.includes("engageme
               <div class="min-w-0">
                 <p class="flex flex-wrap items-center gap-1 font-medium text-ink [overflow-wrap:anywhere]">
                   {{ a.name }}
-                  <Badge v-if="!a.isActive" tone="muted">Off</Badge>
+                  <Badge v-if="!a.isActive" tone="muted">{{ $t("settings.agents.deactivated") }}</Badge>
                 </p>
-                <p class="line-clamp-2 text-xs text-muted [overflow-wrap:anywhere]" :title="a.description || undefined">{{ a.description || "No description" }}</p>
+                <p class="line-clamp-2 text-xs text-muted [overflow-wrap:anywhere]" :title="a.description || undefined">{{ a.description || $t("settings.agents.noDescription") }}</p>
               </div>
             </div>
           </td>
-          <td class="hidden @[31rem]/page:table-cell"><PersonCard v-if="a.owner" :person="a.owner" @click.stop /><span v-else class="text-faint">—</span></td>
+          <td class="hidden @[31rem]/page:table-cell"><PersonCard v-if="a.owner" :person="a.owner" @click.stop /><span v-else class="text-xs text-faint">{{ $t("settings.agents.none") }}</span></td>
           <td class="hidden text-right @[54rem]/page:table-cell">
             <Tooltip v-if="a.engagements.length" :content="a.engagements.map((e) => e.code).join(', ')">
               <span class="tabular-nums text-ink-2">{{ a.engagements.length }}</span>
             </Tooltip>
-            <span v-else class="text-xs text-faint">None yet</span>
+            <span v-else class="text-xs text-faint">{{ $t("settings.agents.none") }}</span>
           </td>
-          <td class="hidden text-right text-xs tabular-nums text-muted @[66rem]/page:table-cell">{{ plural(a.findingsSubmitted, "finding") }}</td>
+          <td class="hidden text-right tabular-nums text-ink-2 @[66rem]/page:table-cell">{{ a.findingsSubmitted }}</td>
           <td class="text-right">
-            <span v-if="a.connectedApp" class="text-xs text-muted">Connected app</span>
-            <span v-else-if="activeTokens(a).length" class="text-xs tabular-nums text-ink-2">{{ activeTokens(a).length }} active</span>
-            <span v-else class="text-xs text-warning">No active token</span>
+            <span v-if="a.connectedApp" class="text-xs text-muted">{{ $t("settings.agents.connectedApp") }}</span>
+            <span v-else-if="activeKeys(a)" class="text-xs tabular-nums text-ink-2">{{ $t("settings.agents.active", { count: activeKeys(a) }) }}</span>
+            <span v-else class="text-xs text-warning">{{ $t("settings.agents.noKey") }}</span>
           </td>
-          <td class="hidden text-right text-xs tabular-nums text-muted @[40rem]/page:table-cell">{{ a.lastActiveAt ? timeAgo(a.lastActiveAt) : "Never" }}</td>
+          <td class="hidden text-right text-xs tabular-nums text-muted @[40rem]/page:table-cell">{{ a.lastActiveAt ? timeAgo(a.lastActiveAt) : $t("settings.agents.never") }}</td>
           <td class="text-right">
-            <Button v-if="a.isActive && !a.connectedApp" size="xs" variant="secondary" icon="key-round" :aria-label="`New token for ${a.name}`" class="max-w-full" @click.stop="makeToken(a)" @keydown.enter.stop><span class="hidden @[54rem]/page:inline">{{ $t("settings.tokens.newToken") }}</span></Button>
+            <Button v-if="a.isActive && !a.connectedApp" size="xs" variant="secondary" icon="key-round" :aria-label="$t('settings.keys.newFor', { agent: a.name })" class="max-w-full" @click.stop="makeKey(a)" @keydown.enter.stop><span class="hidden @[54rem]/page:inline">{{ $t("settings.keys.addKey") }}</span></Button>
           </td>
         </tr>
       </tbody>
     </table>
-    <EmptyState v-else icon="bot" title="No agents yet" description="Create an agent for each AI tester or scanner, so its work is labelled and every call can be traced to it." compact>
-      <Button variant="primary" icon="plus" @click="makeToken(null)">New agent</Button>
+    <EmptyState v-else icon="bot" :title="$t('settings.agents.emptyTitle')" :description="$t('settings.agents.emptyAbout')" compact>
+      <Button variant="primary" icon="plus" @click="makeKey(null)">{{ $t("settings.keys.newAgent") }}</Button>
     </EmptyState>
 
-    <section v-if="connected" class="mt-10">
-      <div class="mb-3 flex items-center gap-2">
-        <h2 class="text-sm font-semibold text-ink">Connected apps</h2>
-        <span class="text-xs tabular-nums text-muted">{{ connected.items.length }}</span>
-      </div>
-      <div class="flex flex-col gap-4">
-        <p class="max-w-3xl text-sm text-ink-2">An app such as Claude Code can sign in instead of using a token. Whoever connects it chooses the engagements. It works as an agent of its own, unless they let a tool they work in write in their name, and never reaches more than they do.</p>
-        <Switch
-          :model-value="connected.everybody"
-          class="[&>span]:max-w-3xl"
-          label="Everybody who writes findings can connect an app"
-          help="Otherwise only people who manage agents. What an app reads goes to whoever runs it. Turning this off stops the apps of everybody else at once."
-          @update:model-value="letEverybody"
-        />
-        <ConnectedApps :apps="connected.items" :address="connected.address" everybody @changed="refreshConnected()" />
-      </div>
+    <Switch v-if="connected" :model-value="connected.everybody" class="mt-10 rounded-xl border border-line px-4 py-3" :label="$t('settings.agents.everybody')" :help="$t('settings.agents.everybodyHelp')" @update:model-value="letEverybody" />
+
+    <section class="mt-8 flex flex-col gap-3">
+      <header>
+        <h2 class="text-sm font-semibold text-ink">{{ $t("settings.agents.personal") }} <span class="ml-1 text-xs font-normal tabular-nums text-muted">{{ keys.length }}</span></h2>
+        <p class="mt-0.5 text-sm text-ink-2">{{ $t("settings.agents.personalAbout") }}</p>
+      </header>
+      <OwnKeys :keys="keys" everybody @changed="refreshKeys()" />
     </section>
 
-    <TokenDialog v-model:open="making" :agent="makingFor" :options="options ?? null" :origin="origin" @made="madeOne" />
+    <section v-if="connected" class="mt-8 flex flex-col gap-3">
+      <header>
+        <h2 class="text-sm font-semibold text-ink">{{ $t("account.apps.title") }} <span class="ml-1 text-xs font-normal tabular-nums text-muted">{{ connected.items.length }}</span></h2>
+        <p class="mt-0.5 text-sm text-ink-2">{{ $t("settings.agents.appsAbout") }}</p>
+      </header>
+      <ConnectedApps :apps="connected.items" :address="connected.address" everybody @changed="refreshConnected()" />
+    </section>
+
+    <AgentKeyDialog v-model:open="making" :agent="makingFor" :options="options ?? null" :origin="origin" @made="madeOne" />
+    <OwnKeyDialog v-model:open="makingOwn" :origin="origin" @made="refreshKeys()" />
 
     <!-- Detail -->
     <Sheet v-model:open="sheetOpen" :title="selected?.name" width-class="w-[min(94vw,560px)]">
       <div v-if="selected" class="flex flex-col gap-6 px-5 py-5">
         <form class="flex flex-col gap-4" @submit.prevent="saveEdit">
-          <TextField v-model="edit.name" label="Name" />
-          <TextArea v-model="edit.description" label="What it does" :rows="2" />
-          <Select v-model="edit.ownerId" label="Looked after by" :options="ownerOptions" />
+          <TextField v-model="edit.name" :label="$t('app.common.name')" />
+          <TextArea v-model="edit.description" :label="$t('settings.agents.description')" :rows="2" />
+          <Select v-model="edit.ownerId" :label="$t('settings.keys.owner')" :options="ownerOptions" />
           <div class="flex justify-end">
-            <Button type="submit" variant="primary" size="sm" :disabled="!editDirty || !edit.name.trim()">Save</Button>
+            <Button type="submit" variant="primary" size="sm" :disabled="!editDirty || !edit.name.trim()">{{ $t("app.common.save") }}</Button>
           </div>
         </form>
 
         <section v-if="selected.connectedApp">
-          <h3 class="mb-2 text-sm font-semibold text-ink">Tokens</h3>
-          <p class="text-sm text-muted">None. It belongs to an app that {{ selected.owner?.name ?? "somebody" }} connected by signing in. You can end that under Connected apps.</p>
+          <h3 class="mb-2 text-sm font-semibold text-ink">{{ $t("settings.keys.title") }}</h3>
+          <p class="text-sm text-muted">{{ selected.owner ? $t("settings.agents.ofApp", { name: selected.owner.name }) : $t("settings.agents.ofSomebodysApp") }}</p>
         </section>
         <section v-else>
           <div class="mb-2 flex items-center justify-between gap-2">
-            <h3 class="text-sm font-semibold text-ink">Tokens</h3>
-            <Button size="sm" variant="secondary" icon="key-round" :disabled="!selected.isActive" @click="makeToken(selected)">{{ $t("settings.tokens.newToken") }}</Button>
+            <h3 class="text-sm font-semibold text-ink">{{ $t("settings.keys.title") }}</h3>
+            <Button size="sm" variant="secondary" icon="key-round" :disabled="!selected.isActive" @click="makeKey(selected)">{{ $t("settings.keys.addKey") }}</Button>
           </div>
           <ul v-if="selected.tokens.length" class="divide-y divide-line border-y border-line">
             <li v-for="t in selected.tokens" :key="t.id" class="flex items-start gap-3 py-2.5">
               <div :class="['min-w-0 flex-1 [overflow-wrap:anywhere]', !t.active && 'opacity-60']">
                 <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink">
                   {{ t.name }} <span class="font-mono text-xs text-muted">{{ t.prefix }}…</span>
-                  <Badge v-if="t.revokedAt" tone="muted">Revoked</Badge>
-                  <Badge v-else-if="!t.active" tone="danger">Expired</Badge>
+                  <Badge v-if="t.revokedAt" tone="muted">{{ $t("settings.keys.revoked") }}</Badge>
+                  <Badge v-else-if="!t.active" tone="danger">{{ $t("settings.keys.expired") }}</Badge>
                 </p>
-                <p class="mt-0.5 text-sm text-ink-2">May {{ rightsInWords(t.rights) }}. {{ tokenReach(selected, t) }}.</p>
-                <p class="mt-0.5 text-xs text-muted">{{ tokenFacts(t) }}</p>
-                <p v-if="cantLead(selected, t)" class="mt-0.5 text-xs text-warning">It can't make engagements now: {{ selected.owner ? `${selected.owner.name} can't plan any.` : "nobody looks after the agent." }} Choose somebody who can above.</p>
+                <p class="mt-0.5 text-sm text-ink-2">{{ $t("settings.keys.canDo", { what: rightsInWords(t.rights) }) }} {{ reachOfKey(selected, t) }}.</p>
+                <p class="mt-0.5 text-xs text-muted">{{ keyFacts(t) }}</p>
+                <p v-if="problemOf(selected, t)" class="mt-0.5 text-xs text-warning">{{ problemOf(selected, t) }}</p>
               </div>
-              <Button v-if="!t.revokedAt" size="xs" variant="ghost" :aria-label="`Revoke ${t.name}`" @click="revoking = { agent: selected, token: t }">Revoke</Button>
+              <Button v-if="t.active" size="xs" variant="ghost" :aria-label="$t('settings.keys.revokeThis', { name: t.name })" @click="revoking = { agent: selected, key: t }">{{ $t("settings.keys.revoke") }}</Button>
             </li>
           </ul>
-          <p v-else class="text-sm text-muted">No tokens yet. The agent needs one to come in.</p>
+          <p v-else class="text-sm text-muted">{{ $t("settings.agents.noKeys") }}</p>
         </section>
 
         <section>
-          <h3 class="mb-2 text-sm font-semibold text-ink">Engagements</h3>
+          <h3 class="mb-2 text-sm font-semibold text-ink">{{ $t("settings.keys.where") }}</h3>
           <ul v-if="selected.engagements.length" class="divide-y divide-line border-y border-line">
             <li v-for="e in selected.engagements" :key="e.id">
               <NuxtLink :to="`/engagements/${e.id}`" class="flex items-center gap-3 py-2 text-sm hover:bg-hover">
@@ -249,27 +237,27 @@ const cantLead = (a: Agent, t: Token) => t.active && t.rights.includes("engageme
               </NuxtLink>
             </li>
           </ul>
-          <p v-if="selected.beyond" class="mt-2 text-sm text-muted">It is also on {{ plural(selected.beyond, "engagement") }} that you can't open. You choose where a token you make works.</p>
-          <p v-else-if="!selected.engagements.length" class="text-sm text-muted">Not on any engagement. Choose some when you make a token, or add it to a team in the settings of an engagement.</p>
-          <p class="mt-2 text-xs text-muted">{{ plural(selected.findingsSubmitted, "finding") }} submitted. Created {{ fullDate(selected.createdAt) }}.</p>
+          <p v-if="selected.beyond" class="mt-2 text-sm text-muted">{{ $t("settings.agents.beyond", { count: selected.beyond }) }}</p>
+          <p v-else-if="!selected.engagements.length" class="text-sm text-muted">{{ $t("settings.agents.noEngagements") }}</p>
+          <p class="mt-2 text-xs text-muted">{{ $t("settings.agents.submitted", { count: selected.findingsSubmitted, date: fullDate(selected.createdAt) }) }}</p>
         </section>
 
         <section class="flex flex-col items-start gap-2 border-t border-line pt-5">
           <template v-if="selected.isActive">
-            <Button variant="ghost" icon="power" class="text-danger" @click="setActive(selected, false)">Switch off</Button>
-            <p class="text-xs text-muted">It stops working at once. What it submitted stays.</p>
+            <Button variant="ghost" icon="power" class="text-danger" @click="setActive(selected, false)">{{ $t("settings.agents.deactivate") }}</Button>
+            <p class="text-xs text-muted">{{ $t("settings.agents.deactivateHelp") }}</p>
           </template>
-          <Button v-else variant="secondary" icon="power" @click="setActive(selected, true)">Switch on</Button>
+          <Button v-else variant="secondary" icon="power" @click="setActive(selected, true)">{{ $t("settings.agents.activate") }}</Button>
         </section>
       </div>
     </Sheet>
 
     <!-- Revoke -->
-    <Dialog v-model:open="revokeOpen" title="Revoke token" size="sm">
-      <p class="text-sm text-ink-2">Revoke “{{ revoking?.token.name }}”? {{ revoking?.agent.name }} can no longer use it, and this can't be undone.</p>
+    <Dialog v-model:open="revokeOpen" :title="$t('settings.keys.revokeTitle')" size="sm">
+      <p class="text-sm text-ink-2">{{ $t("settings.keys.revokeAgents", { key: revoking?.key.name, agent: revoking?.agent.name }) }}</p>
       <template #footer>
-        <Button variant="ghost" @click="revoking = null">Cancel</Button>
-        <Button variant="danger" @click="revoke">Revoke</Button>
+        <Button variant="ghost" @click="revoking = null">{{ $t("app.common.cancel") }}</Button>
+        <Button variant="danger" @click="revoke">{{ $t("settings.keys.revoke") }}</Button>
       </template>
     </Dialog>
   </AppPage>

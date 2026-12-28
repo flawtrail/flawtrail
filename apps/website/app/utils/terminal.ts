@@ -135,7 +135,7 @@ export const RELEASES = "https://github.com/flawtrail/flawtrail-go/releases";
 export const FIRST_MINUTE = `flawtrail login https://pentest.example.com   # opens your browser: press Allow
 flawtrail use PT-26-014                       # the engagement for this folder
 flawtrail run -- nmap -sV app.example         # runs as always, and is in the activity log
-flawtrail new finding.md                      # hands in a finding`;
+flawtrail new finding.md                      # submits a finding`;
 
 /** The libraries, each with a heading of its own in the guide, where the code is taken from. */
 export const LIBRARIES = [

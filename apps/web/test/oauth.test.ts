@@ -296,15 +296,15 @@ describe("what a connected app reaches", () => {
 
   it("takes in what is kept away from AI only for a tool that writes in somebody's name, and nothing else more", () => {
     for (const everywhere of [false, true]) {
-      const scope = both({ direct: true, everywhere });
+      const scope = both({ direct: true, aiBlockedLabels: null, everywhere });
       expect(scope).not.toContain("aiExcluded");
       expect(JSON.parse(scope)).toEqual({ AND: JSON.parse(both({ everywhere })).AND.filter((x: object) => !("aiExcluded" in x)) });
       expect(scope).toContain('"userId":"p","role":{"in":["lead","tester","reviewer"]}');
-      expect(both({ direct: true, everywhere, customers: ["c1"], permissions: ["findings.write", "engagements.manage", "engagements.view_all"] })).toContain('"customerId":{"in":["c1"]}');
-      expect(both({ direct: true, everywhere, permissions: ["engagements.view_all"] })).toContain('{"id":{"in":[]}}');
+      expect(both({ direct: true, aiBlockedLabels: null, everywhere, customers: ["c1"], permissions: ["findings.write", "engagements.manage", "engagements.view_all"] })).toContain('"customerId":{"in":["c1"]}');
+      expect(both({ direct: true, aiBlockedLabels: null, everywhere, permissions: ["engagements.view_all"] })).toContain('{"id":{"in":[]}}');
     }
     // Somebody at a customer writes nothing, and neither does a tool of theirs.
-    expect(both({ direct: true, outside: true })).toContain('{"id":{"in":[]}}');
+    expect(both({ direct: true, aiBlockedLabels: null, outside: true })).toContain('{"id":{"in":[]}}');
   });
 
   it("is no more for somebody who manages everything", () => {

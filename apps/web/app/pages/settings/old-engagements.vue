@@ -58,7 +58,7 @@ const keepOpen = computed({ get: () => !!keeping.value, set: (v) => !v && (keepi
 </script>
 
 <template>
-  <AppPage kind="form" title="Old engagements" description="Engagements from years ago still hold ways into your systems. Lock them away with a passphrase, and have what nobody needs deleted after a time.">
+  <AppPage title="Old engagements" description="Engagements from years ago still hold ways into your systems. Lock them away with a passphrase, and have what nobody needs deleted after a time.">
 
     <template v-if="data">
       <SettingsSection title="Lock away" description="One at a time, by somebody who keeps the passphrase.">

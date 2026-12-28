@@ -45,10 +45,10 @@ const keptAway = computed(() => {
 const makesNew = computed(() => reach.value === "all" && scope.value === "write" && can("engagements.manage"));
 const days = ref("90");
 const DAYS = [
-  { label: "After 30 days", value: "30" },
-  { label: "After 90 days", value: "90" },
-  { label: "After a year", value: "365" },
-  { label: "When I end it", value: "never" },
+  { label: "In 30 days", value: "30" },
+  { label: "In 90 days", value: "90" },
+  { label: "In a year", value: "365" },
+  { label: "Never", value: "never" },
 ];
 
 // An app stays connected for longer than somebody stays signed in, so whoever
@@ -102,8 +102,8 @@ async function signInAgain() {
     </p>
     <dl class="mt-5 divide-y divide-line rounded-xl border border-line px-3.5 text-sm">
       <div class="flex items-baseline justify-between gap-4 py-2.5">
-        <dt class="shrink-0 text-muted">Goes back to</dt>
-        <dd class="min-w-0 text-right font-medium [overflow-wrap:anywhere]">{{ app.address ?? "This computer" }}</dd>
+        <dt class="shrink-0 text-muted">The app runs at</dt>
+        <dd class="min-w-0 text-right font-medium [overflow-wrap:anywhere]">{{ app.address ?? "this computer" }}</dd>
       </div>
       <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 py-2.5">
         <dt class="shrink-0 text-muted">Signed in as</dt>
@@ -112,8 +112,8 @@ async function signInAgain() {
       </div>
     </dl>
     <Notice class="mt-4">
-      <template v-if="app.address">Only go on if you just started this at {{ app.address }}.</template>
-      <template v-else>Any program on this computer can ask for this. Only go on if you just started it yourself.</template>
+      <template v-if="app.address">Continue only if you just started this at {{ app.address }}.</template>
+      <template v-else>Any program on this computer can ask for this. Continue only if you just started it yourself.</template>
     </Notice>
 
     <template v-if="needs === 'sign-in'">
@@ -126,16 +126,16 @@ async function signInAgain() {
     </template>
     <form v-else class="mt-6 flex flex-col gap-5" method="post" @submit.prevent="send('allow')">
       <div class="min-w-0">
-        <Field label="What it can reach">
-          <Segmented v-model="reach" full :options="[{ label: 'All of Flawtrail', value: 'all' }, { label: 'Only what I choose', value: 'some' }]" />
+        <Field label="Engagements">
+          <Segmented v-model="reach" full :options="[{ label: 'All engagements', value: 'all' }, { label: 'Selected engagements', value: 'some' }]" />
         </Field>
-        <p v-if="reach === 'all'" class="mt-2.5 text-sm text-ink-2">Every engagement you can write in, now and later.</p>
+        <p v-if="reach === 'all'" class="mt-2.5 text-sm text-ink-2">Every engagement you can write in, including new ones.</p>
         <template v-else-if="!engagements.length">
-          <p class="mt-2.5 text-sm text-ink-2">There is no engagement to choose yet. {{ can("engagements.manage") ? "Make one, and come back to this page." : "Ask the lead of an open one to add you to its team." }}</p>
+          <p class="mt-2.5 text-sm text-ink-2">There are no open engagements that you can write in. {{ can("engagements.manage") ? "Create one, and come back to this page." : "Ask the lead of an open one to add you to its team." }}</p>
           <Button v-if="can('engagements.manage')" as="a" href="/engagements?new=1" target="_blank" variant="secondary" size="sm" icon="plus" class="mt-2.5">New engagement</Button>
         </template>
         <TextField v-if="reach === 'some' && engagements.length > 8" v-model="find" icon="search" placeholder="Find an engagement" aria-label="Find an engagement" class="mt-2.5" />
-        <div v-if="reach === 'some' && engagements.length" role="group" aria-label="Engagements it can reach" class="mt-2.5 max-h-60 overflow-y-auto rounded-xl border border-line">
+        <div v-if="reach === 'some' && engagements.length" role="group" aria-label="Engagements the app can work in" class="mt-2.5 max-h-60 overflow-y-auto rounded-xl border border-line">
           <Checkbox
             v-for="e in shown"
             :key="e.id"
@@ -147,47 +147,47 @@ async function signInAgain() {
           />
           <p v-if="!shown.length" class="px-3.5 py-3 text-sm text-muted">No engagement matches.</p>
         </div>
-        <p v-if="(keptAway && !direct) || (reach === 'some' && engagements.length)" class="mt-1.5 text-xs text-muted">{{ direct ? "" : keptAway }} {{ reach === "some" ? "To add one later, connect the app again." : "" }}</p>
-        <Notice v-if="keptAway && direct" tone="warning" class="mt-2.5">{{ keptAway }} An app that writes in your name reaches {{ ask.keptAway.length === 1 ? "it" : "them" }} too. Only allow that when no AI reads along.</Notice>
+        <p v-if="(keptAway && !direct) || (reach === 'some' && engagements.length)" class="mt-1.5 text-xs text-muted">{{ direct ? "" : keptAway }} {{ reach === "some" ? "To add more later, connect the app again." : "" }}</p>
+        <Notice v-if="keptAway && direct" tone="warning" class="mt-2.5">{{ keptAway }} An app that writes in your name can open {{ ask.keptAway.length === 1 ? "it" : "them" }} too. Allow that only if no AI reads along.</Notice>
       </div>
       <div>
-        <Field label="What it can do">
+        <Field label="Permissions">
           <Segmented v-if="!ask.readOnly" v-model="scope" full :options="[{ label: 'Read and submit', value: 'write' }, { label: 'Read only', value: 'read' }]" />
         </Field>
         <ul class="mt-2.5 flex flex-col gap-1.5 text-sm text-ink-2">
-          <li class="flex gap-2"><Icon name="eye" :size="15" class="mt-0.5 shrink-0 text-muted" />It reads the scope, team and findings there, drafts too. That goes to whoever runs the app.</li>
-          <li v-if="makesNew" class="flex gap-2"><Icon name="folder-plus" :size="15" class="mt-0.5 shrink-0 text-muted" />It can make new engagements. You lead them, and only people can change them afterwards.</li>
-          <li v-if="direct" class="flex gap-2"><Icon name="user-round" :size="15" class="mt-0.5 shrink-0 text-muted" />What it sends has your name on it. The activity also says that it came with this app.</li>
+          <li class="flex gap-2"><Icon name="eye" :size="15" class="mt-0.5 shrink-0 text-muted" />It can read scope, team and findings, drafts included. Whoever runs the app gets to see them.</li>
+          <li v-if="makesNew" class="flex gap-2"><Icon name="folder-plus" :size="15" class="mt-0.5 shrink-0 text-muted" />It can create engagements. You become the lead.</li>
+          <li v-if="direct" class="flex gap-2"><Icon name="user-round" :size="15" class="mt-0.5 shrink-0 text-muted" />What it submits has your name on it. The audit log also shows that it came through this app.</li>
           <li v-else-if="scope === 'write'" class="flex gap-2"><Icon name="inbox" :size="15" class="mt-0.5 shrink-0 text-muted" />What it submits waits in triage until a person accepts it. It works as an agent, not as you.</li>
-          <li v-if="scope === 'write' && ask.withTools.length" class="flex gap-2"><Icon name="blocks" :size="15" class="mt-0.5 shrink-0 text-muted" />It can also use what {{ listed(ask.withTools) }} {{ ask.withTools.length === 1 ? "has" : "have" }} for agents. What those would send somewhere else waits until a person says yes.</li>
+          <li v-if="scope === 'write' && ask.withTools.length" class="flex gap-2"><Icon name="blocks" :size="15" class="mt-0.5 shrink-0 text-muted" />It can use the agent tools of {{ listed(ask.withTools) }}. Before anything is sent to another service, a person has to approve it.</li>
           <li v-if="scope === 'read'" class="flex gap-2"><Icon name="lock" :size="15" class="mt-0.5 shrink-0 text-muted" />It can't submit or change anything.</li>
         </ul>
         <Checkbox
           v-if="ask.direct && scope === 'write'"
           v-model="inMyName"
           label="Write in my name"
-          help="What it sends becomes your own draft, without triage, and it can add evidence to findings you may edit. For a tool you work in yourself. Leave it off for an AI agent."
+          help="For a tool you work in yourself, such as Burp Suite. New findings become your drafts instead of waiting in triage. Leave this off for an AI agent."
           class="mt-3 rounded-xl border border-line px-3.5 py-2.5"
         />
       </div>
-      <Select v-model="days" label="Ends" :options="DAYS" help="Or earlier, when you end it under Your account or can no longer write in an engagement." />
+      <Select v-model="days" label="Expires" :options="DAYS" help="You can disconnect it before that under Your account." />
       <TextField v-if="needs === 'password'" v-model="password" label="Your password" type="password" autocomplete="current-password" help="To confirm it's you. You signed in a while ago, and an app stays connected after you have signed out." />
       <ErrorText v-if="problem">{{ problem }}</ErrorText>
       <div class="flex flex-col gap-2">
         <Button type="submit" variant="primary" size="md" :loading="busy === 'allow'" :disabled="!ready || (reach === 'some' && !chosen.length) || (needs === 'password' && !password) || !!busy" class="h-11 w-full justify-center text-base">Allow</Button>
         <Button variant="secondary" size="md" :loading="busy === 'refuse'" :disabled="!ready || !!busy" class="h-11 w-full justify-center text-base" @click="send('refuse')">Don't allow</Button>
       </div>
-      <p v-if="ready && reach === 'some' && !chosen.length && engagements.length" class="-mt-2 text-center text-xs text-muted">Choose at least one engagement to allow it.</p>
+      <p v-if="ready && reach === 'some' && !chosen.length && engagements.length" class="-mt-2 text-center text-xs text-muted">Select at least one engagement.</p>
     </form>
   </SignInFrame>
 
   <SignInFrame v-else-if="data?.state === 'may-not'" title="You can't connect apps">
     <p class="mt-3 text-sm text-ink-2 [overflow-wrap:anywhere]">
-      An app that calls itself <strong class="font-semibold text-ink">{{ data.app.name }}</strong> wants to connect. In {{ orgName }} only people who manage agents may allow that.
+      An app that calls itself <strong class="font-semibold text-ink">{{ data.app.name }}</strong> wants to connect. In {{ orgName }} only people who manage agents can allow that.
     </p>
     <p class="mt-3 text-sm text-ink-2">
       {{ data.ask.length ? `Ask ${new Intl.ListFormat("en-GB", { type: "disjunction" }).format(data.ask)}.` : "Ask an administrator." }}
-      <template v-if="data.writes">They can let everybody who writes findings connect apps, under Settings, Agents and tokens.</template>
+      <template v-if="data.writes">They can let everybody who writes findings connect apps, under Settings, Agents and API keys.</template>
     </p>
     <div class="mt-6 flex flex-col gap-2">
       <Button as="a" :href="data.back" variant="secondary" size="md" class="h-11 w-full justify-center text-base">Back to the app</Button>

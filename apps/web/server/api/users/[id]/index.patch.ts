@@ -31,7 +31,7 @@ export default defineEventHandler(async (event) => {
   if (role && agentRole !== (target.kind === "agent")) {
     throw createError({ statusCode: 400, statusMessage: target.kind === "agent" ? "Agents keep an agent role." : "That role is for AI agents." });
   }
-  if (target.kind === "agent" && b.password !== undefined) throw createError({ statusCode: 400, statusMessage: "Agents don't have passwords. They use API tokens." });
+  if (target.kind === "agent" && b.password !== undefined) throw createError({ statusCode: 400, statusMessage: "Agents don't have passwords. They use API keys." });
   // Your own asks for the current one first (api/account/password.post.ts).
   if (b.password !== undefined && id === actor.id) throw createError({ statusCode: 409, statusMessage: "Change your own password under Your account." });
   if (b.vendorId) {

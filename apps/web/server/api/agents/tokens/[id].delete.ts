@@ -1,10 +1,7 @@
-// Revoke an agent's API token. It stops working at once.
+// Revoke an API key, of an agent or of a person. It stops working at once.
+// revokeKey() calls recordActivity().
 export default defineEventHandler(async (event) => {
   const actor = await requirePermission(event, "agents.manage");
-  const id = param(event);
-  const t = await prisma.apiToken.findUnique({ where: { id }, include: { user: { select: { id: true, name: true, kind: true } } } });
-  if (!t || t.user.kind !== "agent") notFound("That token");
-  if (!t.revokedAt) await prisma.apiToken.update({ where: { id }, data: { revokedAt: new Date() } });
-  await recordActivity(event, { actor, action: "revoked_token", entityType: "token", entityId: id, metadata: { agent: t.user.name, agentId: t.user.id, name: t.name, prefix: t.prefix } });
+  await revokeKey(event, actor, { id: param(event) });
   return { ok: true };
 });

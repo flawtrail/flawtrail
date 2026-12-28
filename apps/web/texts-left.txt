@@ -189,7 +189,6 @@ apps/web/app/pages/plugins/[id]/[view].vue
 apps/web/app/pages/print/[id].vue
 apps/web/app/pages/requests.vue
 apps/web/app/pages/retests.vue
-apps/web/app/pages/settings/agents.vue
 apps/web/app/pages/settings/ai.vue
 apps/web/app/pages/settings/api-reference.vue
 apps/web/app/pages/settings/appearance.vue
@@ -238,7 +237,6 @@ apps/web/app/utils/webhook-examples.ts
 apps/web/app/utils/webhook-types.ts
 apps/web/server/api/agents/[id]/index.patch.ts
 apps/web/server/api/agents/[id]/tokens.post.ts
-apps/web/server/api/agents/tokens/[id].delete.ts
 apps/web/server/api/ai/facts.post.ts
 apps/web/server/api/ai/run.post.ts
 apps/web/server/api/assets/[id].delete.ts

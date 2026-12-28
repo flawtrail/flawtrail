@@ -1,9 +1,9 @@
-import { tokenFor, use } from "./agent-helpers";
+import { reconAgent, tokenFor, use } from "./agent-helpers";
 import { test, expect } from "./fixtures";
 import { apiAs, engagementIds } from "./helpers";
 
 // The agent flow end to end: an agent submits a finding over its own API
-// with a token, it lands in triage, a tester accepts it with one key, and
+// with a key, it lands in triage, a tester accepts it with one key, and
 // it becomes a numbered draft. The test issues its own token and finding and
 // removes both afterwards.
 test.skip(({ isMobile }) => isMobile, "keyboard flow; the API part doesn't depend on the screen");
@@ -11,9 +11,8 @@ test.skip(({ isMobile }) => isMobile, "keyboard flow; the API part doesn't depen
 test("an agent's finding lands in triage and a person accepts it", async ({ page, playwright, baseURL }) => {
   const admin = await apiAs(playwright, baseURL!, "admin");
   const engagementId = (await engagementIds(admin))["PT-26-016"]!;
-  const agents = (await (await admin.get("/api/agents")).json()) as { id: string; name: string }[];
-  const recon = agents.find((a) => a.name === "Recon agent")!;
-  const issued = await admin.post(`/api/agents/${recon.id}/tokens`, { data: tokenFor("e2e") });
+  const recon = await reconAgent(admin);
+  const issued = await admin.post(`/api/agents/${recon.id}/tokens`, { data: tokenFor("e2e", recon.on) });
   expect(issued.ok()).toBe(true);
   const token = (await issued.json()) as { id: string; secret: string };
   // Only the token: inside a test, new contexts otherwise start with the admin's session.

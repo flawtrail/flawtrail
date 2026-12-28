@@ -109,9 +109,8 @@ test("a finding can't go to QA without it, and the report prints it", async ({ p
 test("an agent is told what to fill in", async ({ playwright, baseURL, isMobile }) => {
   test.skip(isMobile, "Nothing on a screen");
   await ask([FLOOR, WING]);
-  const agent = await agentWith(playwright, baseURL!, admin, "write");
+  const agent = await agentWith(playwright, baseURL!, admin, "write", [engagement]);
   try {
-    await prisma.engagementMember.create({ data: { engagementId: engagement, userId: agent.id, role: "tester" } });
     const brief = await use(agent.api, "get_engagement", { engagementId: engagement });
     expect(brief.value!.findingFields).toEqual(expect.arrayContaining([
       { key: "floor", label: "Floor", type: "text", required: true, help: FLOOR.help },

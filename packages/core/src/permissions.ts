@@ -30,7 +30,7 @@ export const PERMISSIONS = {
   "ai.use": "Use the AI writing assistant",
   "insights.view": "See statistics and export CSV",
   "audit.view": "Read the audit log",
-  "agents.manage": "Create AI agents and issue API tokens",
+  "agents.manage": "Create AI agents and manage API keys",
   "users.manage": "Manage people, vendors and roles, up to what they may do themselves",
   "settings.manage": "Manage organisation settings, SLAs, sign-in, AI providers, email and webhooks, and see the status page",
   "plugins.manage": "Install plugins, decide what they may do and fill in their settings",
@@ -47,7 +47,7 @@ export const PERMISSION_GROUPS: { label: string; permissions: Permission[] }[] =
   { label: "Administration", permissions: ["agents.manage", "users.manage", "settings.manage", "plugins.manage"] },
 ];
 
-/** What an agent's token can be allowed besides reading, which it always is. Whoever makes the token chooses. */
+/** What an API key can be allowed besides reading, which it always is. Whoever creates the key chooses. */
 export const TOKEN_RIGHTS = ["findings", "log", "imports", "engagements"] as const;
 export type TokenRight = (typeof TOKEN_RIGHTS)[number];
 
@@ -65,7 +65,7 @@ export interface BuiltinRole {
   name: string;
   description: string;
   permissions: Permission[];
-  /** Only for agent accounts (API tokens, no sign-in). */
+  /** Only for agent accounts (API keys, no sign-in). */
   agent?: boolean;
 }
 

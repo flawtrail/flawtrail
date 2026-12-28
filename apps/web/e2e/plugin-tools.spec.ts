@@ -132,7 +132,7 @@ test("an agent finds a plugin's tools beside Flawtrail's own, as far as it may u
   // One that only reads.
   const read = (await toolsOf(reader)).map((t) => t.name);
   expect(read.filter((n) => n.startsWith(`${ID}_`))).toEqual([`${ID}_listen`]);
-  expect((await use(reader, `${ID}_write_down`, { finding: findingId, text: "x" })).error).toMatch(/read-only/);
+  expect((await use(reader, `${ID}_write_down`, { finding: findingId, text: "x" })).error).toMatch(/can only read/);
   // The same over REST.
   expect(((await (await agent.get("/api/v1/tools")).json()) as { name: string }[]).map((t) => t.name)).toEqual(mine.map((t) => t.name));
   expect((await (await agent.post(`/api/v1/tools/${ID}_listen`, { data: {} })).json()).answer).toMatchObject({ who: { name: "Recon agent", agent: true } });
@@ -352,7 +352,7 @@ test("an agent takes back what it asked for, and whoever is reading it hears why
 
 test("only the agent that asked can take it back, and only while it waits", async ({ playwright, baseURL }) => {
   const { requestId } = await ask("Mine");
-  const made = await (await admin.post("/api/agents", { data: { name: "Brinefox agent", token: { ...tokenFor("e2e other"), everywhere: false, engagementIds: [engagementId] } } })).json();
+  const made = await (await admin.post("/api/agents", { data: { name: "Brinefox agent", token: tokenFor("e2e other", [engagementId]) } })).json();
   const other = await playwright.request.newContext({ baseURL, storageState: { cookies: [], origins: [] }, extraHTTPHeaders: { authorization: `Bearer ${made.token.secret}` } });
   try {
     // It can open the finding, and still the request isn't there for it.
@@ -367,7 +367,7 @@ test("only the agent that asked can take it back, and only while it waits", asyn
     await other.dispose();
     await prisma.user.delete({ where: { id: made.id } });
   }
-  expect((await cancel(requestId, "x", reader)).error).toMatch(/read-only/);
+  expect((await cancel(requestId, "x", reader)).error).toMatch(/can only read/);
   expect((await toolsOf(reader)).map((t) => t.name)).not.toContain("cancel_request");
   expect((await toolsOf(agent)).map((t) => t.name)).toContain("cancel_request");
   expect((await tester.post(`/api/v1/requests/${requestId}/cancel`)).status()).toBe(401);

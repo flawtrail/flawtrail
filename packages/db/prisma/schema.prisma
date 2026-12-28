@@ -251,7 +251,8 @@ model Vendor {
   engagements  Engagement[]
 }
 
-/// Bearer token for agents and scripts. Only the sha256 is stored; the secret is shown once.
+/// An API key: of an agent, or of a person, who then does with it what they do
+/// in the app. Only the sha256 is stored; the secret is shown once.
 model ApiToken {
   id            String    @id @default(cuid())
   name          String
@@ -262,9 +263,11 @@ model ApiToken {
   user          User      @relation("TokenUser", fields: [userId], references: [id], onDelete: Cascade)
   /// What it may do besides reading (TOKEN_RIGHTS in core): findings | log | imports | engagements
   rights        String[]
-  /// It opens every engagement its agent is on, also those that come later.
+  /// It opens all that its owner can write in, now and later: whoever's key it is, or who owns the agent.
+  followsOwner  Boolean   @default(false)
+  /// It opens every engagement its agent is on the team of, also those that come later.
   everywhere    Boolean   @default(false)
-  /// Otherwise only these, for as long as the agent is on them, and those it made itself. No relation: one that is gone matches nothing.
+  /// Otherwise only these, and those it made itself. The agent has to be on the team too, or the person has to be able to write there. No relation: one that is gone matches nothing.
   engagementIds String[]
   lastUsedAt    DateTime?
   lastUsedIp    String?

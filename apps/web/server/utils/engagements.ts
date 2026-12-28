@@ -77,7 +77,7 @@ export async function createEngagement(planner: SessionUser, b: z.infer<typeof n
   const labels = theme ? parseThemeTokens(theme.latestVersion?.tokens ?? theme.draft).labels : [];
   const label = b.label ?? labels.find((l) => l.key === "confidential")?.key ?? labels[0]?.key ?? "confidential";
   // It doesn't get to work in one that nobody put it on, nor to choose a lower classification.
-  if (by && !by.agent.actsFor?.direct && org.aiBlockedLabels.includes(label)) throw createError({ statusCode: 409, statusMessage: "New engagements here have a classification that is kept away from AI. Ask a person to make it." });
+  if (by && by.agent.actsFor?.aiBlockedLabels !== null && org.aiBlockedLabels.includes(label)) throw createError({ statusCode: 409, statusMessage: "New engagements here have a classification that is kept away from AI. Ask a person to make it." });
 
   const e = await prisma.$transaction(async (tx) => {
     // One at a time: two at once would get the same code.
@@ -101,7 +101,7 @@ export async function createEngagement(planner: SessionUser, b: z.infer<typeof n
         label,
         language: b.language ?? org.defaultLanguage,
         createdById: (by && !by.agent.actsFor?.direct ? by.agent : planner).id,
-        members: { create: [{ userId: lead?.id ?? planner.id, role: "lead" }, ...(by ? [{ userId: by.agent.id, role: "agent" }] : []), ...(ask?.testerIds.map((userId) => ({ userId, role: "tester" })) ?? [])] },
+        members: { create: [{ userId: lead?.id ?? planner.id, role: "lead" }, ...(by && !isOwnKey(by.agent) ? [{ userId: by.agent.id, role: "agent" }] : []), ...(ask?.testerIds.map((userId) => ({ userId, role: "tester" })) ?? [])] },
         earlierId: ask?.earlierId ?? null,
         systems: { create: systems.map((s) => ({ systemId: s.id })) },
         scope: { create: (by?.scope ?? ask?.scope ?? []).map((s, order) => ({ ...s, order })) },
@@ -113,8 +113,8 @@ export async function createEngagement(planner: SessionUser, b: z.infer<typeof n
       select: { id: true, code: true },
     });
     await ask?.claim(tx, made.id);
-    // A token that opens only some engagements opens those it made too.
-    if (by?.agent.onlyIn) await tx.apiToken.update({ where: { id: by.agent.tokenId! }, data: { engagementIds: { push: made.id } } });
+    // A key that opens only some engagements opens those it made too.
+    if (by && (by.agent.onlyIn || (isOwnKey(by.agent) && !by.agent.actsFor!.everywhere))) await tx.apiToken.update({ where: { id: by.agent.tokenId! }, data: { engagementIds: { push: made.id } } });
     return made;
   });
   return { ...e, audit: { action: "created_engagement", entityType: "engagement", entityId: e.id, engagementId: e.id, metadata: { code: e.code, title: b.title, type: b.type, ...(customer ? { customer: customer.name } : {}) } } };

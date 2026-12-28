@@ -5,15 +5,15 @@ import type { TokenRight } from "@flawtrail/core";
 import type { PrismaClient } from "@flawtrail/db";
 import { testDatabase } from "../../worker/test/database";
 
-// What a token of an agent may do and where, tried the way somebody would who
+// What an API key of an agent may do and where, tried the way somebody would who
 // wants more of it: from the row in the database to the finding or engagement it
 // makes. Against a real PostgreSQL in a database of its own; skipped without
-// DATABASE_URL.
+// DATABASE_URL. The keys that people make for themselves are in own-keys.test.ts.
 
 await testDatabase("_agent_tokens_test");
 const hasDb = !!process.env.TEST_DATABASE_URL;
 
-// As on a server that doesn't know its own address: every token works there too.
+// As on a server that doesn't know its own address: every key works there too.
 vi.stubEnv("NUXT_PUBLIC_ORIGIN", "");
 vi.stubGlobal("createError", (o: { statusCode: number; statusMessage: string }) => Object.assign(new Error(o.statusMessage), o));
 vi.stubGlobal("defineEventHandler", <T>(fn: T) => fn);
@@ -26,13 +26,15 @@ for (const f of ["insights.ts", "customers.ts", ...(await readdir(UTILS))]) {
 const { addComment, agentCreateEngagement, agentImport, agentReadFinding, engagementBrief, listEngagementsFor, logNote, reportToInbox, submitFinding } = utils as typeof import("../server/utils/agent");
 const { agentCommentSchema, agentFindingSchema, agentImportSchema, agentLogSchema, agentNewEngagementSchema, agentNoteSchema, agentReportSchema } = utils as typeof import("../server/utils/agent-tools");
 const { agentLogActivity, agentReadLog } = utils as typeof import("../server/utils/activity-log");
-const { ACCOUNT, accountOf, agentOfToken } = utils as typeof import("../server/utils/auth");
-const { checkToken, issueToken, newTokenSchema } = utils as typeof import("../server/utils/agent-tokens");
+const { ACCOUNT, accountOf, callerOfKey, withOwner } = utils as typeof import("../server/utils/auth");
+const { mayFollow } = utils as typeof import("../server/utils/agent-rights");
+const { checkToken, issueToken, newTokenSchema, reachOf } = utils as typeof import("../server/utils/agent-tokens");
+const { callerAgain, connectionRules } = utils as typeof import("../server/utils/connections");
 type Agent = Parameters<typeof addComment>[0];
 
 const PLANNER = ["findings.write", "engagements.manage", "agents.manage"];
 
-describe.skipIf(!hasDb)("a token of an agent", () => {
+describe.skipIf(!hasDb)("an API key of an agent", () => {
   let prisma: PrismaClient;
   let shop: string;
   let bank: string;
@@ -40,11 +42,11 @@ describe.skipIf(!hasDb)("a token of an agent", () => {
 
   const engagement = (code: string, more: object = {}) => prisma.engagement.create({ data: { code, title: `Test ${code}`, type: "web_app", status: "active", createdById: "aisha", members: { create: [{ userId: "aisha", role: "lead" }, { userId: "recon", role: "agent" }] }, ...more } });
   const finding = (engagementId: string) => prisma.finding.create({ data: { engagementId, title: "Orders of others", severity: "high", state: "draft", createdById: "aisha" } });
-  /** The agent, as a request with a new token of it is. */
+  /** The agent, as a request with a new key of it is. Without `onlyIn` it is one from before 2027, that opens all the agent is on. */
   const withToken = async (rights: TokenRight[], onlyIn?: string[], more: object = {}): Promise<Agent & { again: () => Promise<Agent | null> }> => {
     const n = ++nextToken;
     const row = await prisma.apiToken.create({ data: { name: `t${n}`, prefix: "sk_", tokenHash: `hash-${n}`, userId: "recon", rights, everywhere: !onlyIn, engagementIds: onlyIn ?? [], ...more } });
-    const again = async () => agentOfToken(await prisma.apiToken.findUniqueOrThrow({ where: { id: row.id }, include: { user: { select: ACCOUNT } } }));
+    const again = async () => callerOfKey(await prisma.apiToken.findUniqueOrThrow({ where: { id: row.id }, include: withOwner() }), await connectionRules());
     return { ...(await again())!, again };
   };
   const person = async (id: string) => accountOf(await prisma.user.findUniqueOrThrow({ where: { id }, select: ACCOUNT }));
@@ -93,14 +95,14 @@ describe.skipIf(!hasDb)("a token of an agent", () => {
           else await expect(act(agent, f.id), other).rejects.toMatchObject({ statusCode: 403 });
         }
       }
-      await expect(make(agent)).rejects.toMatchObject({ statusCode: 403, message: expect.stringContaining("may not make engagements") });
+      await expect(make(agent)).rejects.toMatchObject({ statusCode: 403, message: expect.stringContaining("can't create engagements") });
     });
 
     it("reads with every one, and nothing more without a right", async () => {
       const agent = await withToken([]);
       const f = await finding(shop);
       expect(await agentReadFinding(agent, f.id)).toMatchObject({ id: f.id });
-      for (const acts of Object.values(DO)) for (const act of acts) await expect(act(agent, f.id)).rejects.toMatchObject({ statusCode: 403, message: expect.stringContaining("read-only") });
+      for (const acts of Object.values(DO)) for (const act of acts) await expect(act(agent, f.id)).rejects.toMatchObject({ statusCode: 403, message: expect.stringContaining("can only read") });
       await expect(make(agent)).rejects.toMatchObject({ statusCode: 403 });
       expect(await prisma.engagement.count()).toBe(2);
     });
@@ -182,12 +184,12 @@ describe.skipIf(!hasDb)("a token of an agent", () => {
       const agent = await withToken(["engagements"]);
       const refused = async (part: string) => expect(make(agent)).rejects.toMatchObject({ statusCode: 403, message: expect.stringContaining(part) });
       await prisma.user.update({ where: { id: "recon" }, data: { ownerId: null } });
-      await refused("Nobody looks after this agent");
+      await refused("This agent has no owner");
       await prisma.user.update({ where: { id: "recon" }, data: { ownerId: "jonas" } });
-      await refused("Jonas looks after this agent and can't plan engagements");
+      await refused("Jonas owns this agent and can't create engagements");
       await prisma.user.update({ where: { id: "recon" }, data: { ownerId: "aisha" } });
       await prisma.user.update({ where: { id: "aisha" }, data: { isActive: false } });
-      await refused("Aisha looks after this agent and can't plan engagements");
+      await refused("Aisha owns this agent and can't create engagements");
       expect(await prisma.engagement.count()).toBe(2);
       await prisma.user.update({ where: { id: "aisha" }, data: { isActive: true } });
       await make(agent);
@@ -209,21 +211,89 @@ describe.skipIf(!hasDb)("a token of an agent", () => {
     });
 
     it("is somebody's own when the app writes in their name", async () => {
-      const app = { ...(await withToken([])), rights: ["findings", "log", "imports", "engagements"], onlyIn: undefined, actsFor: { ...(await person("aisha")), app: "Burp", everywhere: true, engagementIds: [], direct: true, endsAt: null, aiBlockedLabels: [] } } as Agent;
+      const app = { ...(await withToken([])), rights: ["findings", "log", "imports", "engagements"], onlyIn: undefined, actsFor: { ...(await person("aisha")), via: "app", app: "Burp", everywhere: true, engagementIds: [], direct: true, endsAt: null, aiBlockedLabels: null } } as Agent;
       const made = await make(app);
       expect(made.audit).toMatchObject({ actor: { id: "aisha" } });
       expect(await prisma.engagement.findUnique({ where: { id: made.engagementId } })).toMatchObject({ createdById: "aisha" });
     });
   });
 
+  // "All engagements": what the owner can write in, as that is at every request.
+  describe("that opens all engagements", () => {
+    const follows = (rights: TokenRight[] = ["findings", "log", "imports"]) => withToken(rights, [], { followsOwner: true });
+    const opens = async (agent: Agent) => (await listEngagementsFor(agent, true)).map((e) => e.code).sort();
+
+    it("opens what its owner can write in, without being put on each team", async () => {
+      const agent = await follows();
+      await prisma.engagementMember.deleteMany({ where: { userId: "recon" } });
+      await engagement("PT-26-003", { members: { create: [{ userId: "jonas", role: "lead" }] } });
+      const [lab, own] = [await engagement("PT-26-004", { members: { create: [{ userId: "aisha", role: "tester" }] } }), await engagement("PT-26-005", { members: { create: [{ userId: "aisha", role: "lead" }] } })];
+      expect(await opens((await agent.again())!)).toEqual(["PT-26-001", "PT-26-002", "PT-26-004", "PT-26-005"]);
+      // It is on the team from the first thing it does there, and looking isn't that.
+      await engagementBrief(agent, own.id);
+      expect(await prisma.engagementMember.count({ where: { userId: "recon" } })).toBe(0);
+      await submitFinding(agent, lab.id, agentFindingSchema.parse({ title: "Open redirect" }));
+      expect(await prisma.engagementMember.findMany({ where: { userId: "recon" } })).toMatchObject([{ engagementId: lab.id, role: "agent" }]);
+    });
+
+    it("opens nothing that its owner can't, also where the agent is on the team", async () => {
+      const agent = await follows();
+      await prisma.user.update({ where: { id: "recon" }, data: { ownerId: "jonas" } });
+      expect(await opens((await agent.again())!)).toEqual([]);
+      await prisma.engagementMember.create({ data: { engagementId: shop, userId: "jonas", role: "tester" } });
+      expect(await opens((await agent.again())!)).toEqual(["PT-26-001"]);
+      await expect(engagementBrief((await agent.again())!, bank)).rejects.toMatchObject({ statusCode: 404 });
+      // Watching isn't writing.
+      await prisma.engagementMember.update({ where: { engagementId_userId: { engagementId: shop, userId: "jonas" } }, data: { role: "observer" } });
+      expect(await opens((await agent.again())!)).toEqual([]);
+    });
+
+    it("stays out of customers its owner isn't let in to, and of what is kept away from AI", async () => {
+      const [nord, vest] = [await prisma.customer.create({ data: { key: "NORD", name: "Nord Bank" } }), await prisma.customer.create({ data: { key: "VEST", name: "Vest Energi" } })];
+      await prisma.engagement.update({ where: { id: bank }, data: { customerId: nord.id } });
+      await prisma.engagement.update({ where: { id: shop }, data: { customerId: vest.id } });
+      const agent = await follows();
+      expect(await opens((await agent.again())!)).toEqual(["PT-26-001", "PT-26-002"]);
+      await prisma.user.update({ where: { id: "aisha" }, data: { someCustomers: true, worksFor: { create: { customerId: vest.id } } } });
+      expect(await opens((await agent.again())!)).toEqual(["PT-26-001"]);
+      await prisma.engagement.update({ where: { id: shop }, data: { aiExcluded: true } });
+      expect(await opens((await agent.again())!)).toEqual([]);
+      await prisma.engagement.update({ where: { id: shop }, data: { aiExcluded: false, label: "strict" } });
+      await prisma.orgSettings.create({ data: { id: "org", aiBlockedLabels: ["strict"] } });
+      expect(await opens((await agent.again())!)).toEqual([]);
+      // Ticked by a person, it opens that one all the same.
+      expect(await opens(await withToken([], [shop]))).toEqual(["PT-26-001"]);
+    });
+
+    it("stops with its owner: switched off, gone, or without the right to write findings", async () => {
+      const agent = await follows();
+      await prisma.user.update({ where: { id: "aisha" }, data: { isActive: false } });
+      expect(await agent.again()).toBeNull();
+      expect(await callerAgain(agent.tokenId!)).toBeNull();
+      await prisma.user.update({ where: { id: "aisha" }, data: { isActive: true } });
+      expect(await agent.again()).not.toBeNull();
+      await prisma.role.update({ where: { id: "planner" }, data: { permissions: ["engagements.manage", "agents.manage"] } });
+      expect(await opens((await agent.again())!)).toEqual([]);
+      await prisma.user.update({ where: { id: "recon" }, data: { ownerId: null } });
+      expect(await agent.again()).toBeNull();
+    });
+
+    it("works as the agent, never in its owner's name or with their rights", async () => {
+      const agent = await follows();
+      expect(agent).toMatchObject({ id: "recon", kind: "agent", permissions: ["agent.submit", "imports.run"], actsFor: { via: "agent", direct: false } });
+      const { findingId } = await submitFinding(agent, shop, agentFindingSchema.parse({ title: "Open redirect" }));
+      expect(await prisma.finding.findUnique({ where: { id: findingId } })).toMatchObject({ createdById: "recon", state: "triage" });
+    });
+  });
+
   describe("is made by somebody who", () => {
-    const wants = (more: object = {}) => newTokenSchema.parse({ name: "CI", rights: ["findings"], everywhere: true, ...more });
+    const wants = (more: object = {}) => newTokenSchema.parse({ name: "CI", rights: ["findings"], all: false, engagementIds: [shop], ...more });
     const check = async (who: string, b: ReturnType<typeof wants>, agentId: string | null = "recon", owner = "aisha") => checkToken(await person(who), b, agentId, await account(owner));
 
     it("plans engagements, when the token may make them", async () => {
       const b = wants({ rights: ["engagements"] });
       expect(await check("aisha", b)).toEqual([]);
-      await expect(check("jonas", b)).rejects.toMatchObject({ statusCode: 403, message: expect.stringContaining("You can't plan engagements yourself") });
+      await expect(check("jonas", b)).rejects.toMatchObject({ statusCode: 403, message: expect.stringContaining("You can't create engagements yourself") });
       // Nor in the name of somebody who can't.
       await expect(check("aisha", b, null, "jonas")).rejects.toMatchObject({ statusCode: 409, message: expect.stringContaining("Jonas") });
       await expect(checkToken(await person("aisha"), b, "recon", null)).rejects.toMatchObject({ statusCode: 409 });
@@ -235,22 +305,40 @@ describe.skipIf(!hasDb)("a token of an agent", () => {
       await limited("kari", [nord.id]);
       await limited("per", [nord.id]);
       await limited("lisa", [nord.id, vest.id]);
-      const b = wants({ rights: ["engagements"], everywhere: false });
+      const b = wants({ rights: ["engagements"], engagementIds: [] });
       for (const [who, owner] of [["kari", "kari"], ["kari", "per"], ["lisa", "kari"], ["aisha", "lisa"]] as const) expect(await check(who, b, null, owner), `${who} for ${owner}`).toEqual([]);
-      for (const owner of ["aisha", "lisa"]) await expect(check("kari", b, null, owner), owner).rejects.toMatchObject({ statusCode: 403, message: expect.stringContaining("reaches customers that you don't") });
+      for (const owner of ["aisha", "lisa"]) await expect(check("kari", b, null, owner), owner).rejects.toMatchObject({ statusCode: 403, message: expect.stringContaining("has access to customers that you don't") });
     });
 
     it("sees all that it opens", async () => {
       await prisma.engagementMember.create({ data: { engagementId: shop, userId: "jonas", role: "tester" } });
-      await expect(check("jonas", wants())).rejects.toMatchObject({ statusCode: 403, message: expect.stringContaining("that you can't open") });
-      expect(await check("jonas", wants({ everywhere: false, engagementIds: [shop] }))).toEqual([]);
-      await expect(check("jonas", wants({ everywhere: false, engagementIds: [shop, bank] }))).rejects.toMatchObject({ statusCode: 409 });
+      expect(await check("jonas", wants())).toEqual([]);
+      await expect(check("jonas", wants({ engagementIds: [shop, bank] }))).rejects.toMatchObject({ statusCode: 409 });
+    });
+
+    it("is the owner, or opens all that the owner does, when it opens all engagements", async () => {
+      const all = wants({ all: true, engagementIds: [] });
+      expect(await check("aisha", all)).toEqual([]);
+      // Whoever manages agents and nothing else: only for an agent of their own.
+      await expect(check("jonas", all)).rejects.toMatchObject({ statusCode: 403, message: expect.stringContaining("Only Aisha") });
+      expect(await check("jonas", all, "recon", "jonas")).toEqual([]);
+      // Planning engagements isn't managing all of them.
+      await expect(check("aisha", all, "recon", "jonas")).rejects.toMatchObject({ statusCode: 403 });
+      await prisma.role.create({ data: { id: "chief", key: "chief", name: "chief", permissions: [...PLANNER, "engagements.view_all"] } });
+      await prisma.user.create({ data: { id: "ingrid", email: "ingrid@fjord.example", name: "Ingrid", roleId: "chief" } });
+      for (const owner of ["jonas", "aisha"]) expect(await check("ingrid", all, "recon", owner)).toEqual([]);
+      await expect(checkToken(await person("aisha"), all, "recon", null)).rejects.toMatchObject({ statusCode: 409 });
+      // Whoever works for some customers doesn't open those of an owner who works for all.
+      await prisma.user.create({ data: { id: "kari", email: "kari@fjord.example", name: "Kari", roleId: "chief", someCustomers: true } });
+      expect([mayFollow(await account("aisha"), await person("kari")), mayFollow(await account("kari"), await person("ingrid")), mayFollow(await account("kari"), await person("kari"))]).toEqual([false, true, true]);
+      await prisma.user.update({ where: { id: "kari" }, data: { isActive: false } });
+      expect(mayFollow(await account("kari"), await person("ingrid"))).toBe(false);
     });
 
     it("may change the team, where the agent isn't on it yet", async () => {
       const lab = (await engagement("PT-26-003", { members: { create: [{ userId: "jonas", role: "lead" }] } })).id;
       const cloud = (await engagement("PT-26-004", { members: { create: [{ userId: "aisha", role: "lead" }, { userId: "jonas", role: "tester" }] } })).id;
-      const b = (engagementIds: string[]) => wants({ everywhere: false, engagementIds });
+      const b = (engagementIds: string[]) => wants({ engagementIds });
       expect(await check("jonas", b([lab, lab]))).toEqual([lab]);
       await expect(check("jonas", b([cloud]))).rejects.toMatchObject({ statusCode: 409 });
       await expect(check("jonas", b(["made-up"]))).rejects.toMatchObject({ statusCode: 409 });
@@ -261,19 +349,20 @@ describe.skipIf(!hasDb)("a token of an agent", () => {
     });
 
     it("says where it works, unless it makes its own", async () => {
-      await expect(check("aisha", wants({ everywhere: false }))).rejects.toMatchObject({ statusCode: 400 });
-      expect(await check("aisha", wants({ everywhere: false, rights: ["engagements"] }))).toEqual([]);
-      for (const bad of [{ rights: ["everything"] }, { rights: undefined }, { everywhere: undefined }, { expiresInDays: 4000 }]) expect(newTokenSchema.safeParse({ name: "CI", rights: [], everywhere: true, ...bad }).success, JSON.stringify(bad)).toBe(false);
+      await expect(check("aisha", wants({ engagementIds: [] }))).rejects.toMatchObject({ statusCode: 400 });
+      expect(await check("aisha", wants({ engagementIds: [], rights: ["engagements"] }))).toEqual([]);
+      for (const bad of [{ rights: ["everything"] }, { rights: undefined }, { all: undefined }, { expiresInDays: 4000 }]) expect(newTokenSchema.safeParse({ name: "CI", rights: [], all: true, ...bad }).success, JSON.stringify(bad)).toBe(false);
     });
 
     it("gets the secret once: only its hash is kept, and the agent joins the teams", async () => {
       const lab = (await engagement("PT-26-003", { members: { create: [{ userId: "aisha", role: "lead" }] } })).id;
-      const b = wants({ everywhere: false, engagementIds: [shop, lab], expiresInDays: 30 });
+      const b = wants({ engagementIds: [shop, lab], expiresInDays: 30 });
       const actor = await person("aisha");
       const join = await check("aisha", b);
       const { row, secret } = await prisma.$transaction((tx) => issueToken(tx, actor, "recon", b, join));
       expect(JSON.stringify(row)).not.toContain(secret);
-      expect(row).toMatchObject({ rights: ["findings"], everywhere: false, engagementIds: [shop, lab], createdById: "aisha" });
+      expect(row).toMatchObject({ rights: ["findings"], everywhere: false, followsOwner: false, engagementIds: [shop, lab], createdById: "aisha" });
+      expect(reachOf(row)).toBe("some");
       expect(await prisma.engagementMember.findUnique({ where: { engagementId_userId: { engagementId: lab, userId: "recon" } } })).toMatchObject({ role: "agent" });
     });
   });

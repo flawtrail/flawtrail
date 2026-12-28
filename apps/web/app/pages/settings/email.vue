@@ -91,7 +91,7 @@ const RESULT: Record<string, { label: string; tone: Tone }> = {
 </script>
 
 <template>
-  <AppPage kind="form" title="Email" description="Tell people when something waits for them: a finding to fix, a deadline, a retest, a review. What happens within a couple of minutes arrives as one email, and everyone chooses under Notifications what they want to hear about.">
+  <AppPage title="Email" description="Tell people when something waits for them: a finding to fix, a deadline, a retest, a review. What happens within a couple of minutes arrives as one email, and everyone chooses under Notifications what they want to hear about.">
 
     <template v-if="data">
       <SettingsSection title="Status" description="Emails go out as soon as this is on.">
@@ -110,7 +110,7 @@ const RESULT: Record<string, { label: string; tone: Tone }> = {
 
       <form @submit.prevent="save">
         <SettingsSection title="Mail server" description="Any server that takes mail over SMTP. Its certificate is checked, and the password is stored encrypted and never shown again.">
-          <div class="grid grid-cols-[minmax(0,1fr)_6.5rem] gap-3">
+          <div class="grid grid-cols-[minmax(0,1fr)_6.5rem] gap-4">
             <TextField v-model="form.host" label="Server" placeholder="mail.example.com" autocomplete="off" spellcheck="false" />
             <TextField v-model="form.port" label="Port" autocomplete="off" />
           </div>
@@ -120,18 +120,20 @@ const RESULT: Record<string, { label: string; tone: Tone }> = {
           <Notice v-if="form.security === 'none'" role="status">
             Anybody on the way to the mail server can read the emails{{ form.user.trim() ? ", the user name and the password" : "" }}, and change them. Use this only for a server on the same machine or in a closed network.
           </Notice>
-          <TextField v-model="form.user" label="User name" autocomplete="off" spellcheck="false" help="Leave empty when the server doesn't ask for one." />
-          <div class="flex items-start gap-2">
-            <TextField
-              v-model="form.password"
-              type="password"
-              autocomplete="new-password"
-              label="Password"
-              class="flex-1"
-              :placeholder="data.passwordSet && !moved ? 'Stored. Type to replace.' : ''"
-              :help="needsPassword ? 'Fill it in again. The stored one was given for another server, port or encryption, and is never sent anywhere else.' : 'Changing the server, port or encryption clears it.'"
-            />
-            <Button v-if="data.passwordSet && !data.enabled" variant="ghost" class="mt-6.5" @click="removePassword">Remove</Button>
+          <div class="grid items-start gap-4 @lg/fields:grid-cols-2">
+            <TextField v-model="form.user" label="User name" autocomplete="off" spellcheck="false" help="Leave empty when the server doesn't ask for one." />
+            <div class="flex items-start gap-2">
+              <TextField
+                v-model="form.password"
+                type="password"
+                autocomplete="new-password"
+                label="Password"
+                class="flex-1"
+                :placeholder="data.passwordSet && !moved ? 'Stored. Type to replace.' : ''"
+                :help="needsPassword ? 'Fill it in again. The stored one was given for another server, port or encryption, and is never sent anywhere else.' : 'Changing the server, port or encryption clears it.'"
+              />
+              <Button v-if="data.passwordSet && !data.enabled" variant="ghost" class="mt-6.5" @click="removePassword">Remove</Button>
+            </div>
           </div>
           <TextField v-model="form.from" type="email" label="Emails come from" placeholder="pentest@example.com" autocomplete="off" help="An address the mail server lets you send as. Replies go there, not to this app, so choose one that somebody reads." />
         </SettingsSection>
@@ -141,11 +143,10 @@ const RESULT: Record<string, { label: string; tone: Tone }> = {
           <p class="text-xs text-muted">Descriptions, evidence, comments and the list of affected addresses are never in an email. Everything else is behind a link, where people sign in.</p>
         </SettingsSection>
 
-        <div class="mb-5 flex flex-wrap items-center justify-end gap-2 border-t border-line pt-5">
-          <p v-if="dirty" class="mr-auto text-xs text-muted">A test uses the saved settings, so save first.</p>
-          <Button variant="ghost" :disabled="!!data.problem || dirty" :loading="testing" @click="test">Send a test to me</Button>
-          <Button type="submit" variant="primary" :loading="saving">Save changes</Button>
-        </div>
+        <SaveBar :dirty="dirty" :saving="saving" class="mb-5">
+          <Button variant="secondary" :disabled="!!data.problem || dirty" :loading="testing" @click="test">Send a test to me</Button>
+          <p v-if="dirty" class="text-xs text-muted">Save first: a test uses the saved settings.</p>
+        </SaveBar>
       </form>
 
       <SettingsSection title="Latest emails" description="Whether they got through to the mail server. What happens after that, only the mail server knows. Kept for 30 days.">

@@ -5,26 +5,27 @@ import { z } from "zod";
 import { ACCOUNT, type SessionUser } from "./auth";
 import { sayError } from "./say";
 
-// Making a token for an agent: what it may do, where it works and for how long,
-// chosen in one go (Settings > Agents and tokens). Whoever makes one can't give
-// more than they have themselves: they see every engagement that it opens, can
-// change the team of those the agent isn't on yet, and when the token may make
-// engagements, they plan them too and reach the customers it reaches.
+// Making an API key: what it may do, where it works and for how long, chosen in
+// one go (Settings > Agents and API keys). This is for the key of an agent; own-keys.ts
+// has those that people make for themselves. Whoever makes one can't give more
+// than they have themselves: they see every engagement that it opens, can change
+// the team of those the agent isn't on yet, and when it may create engagements,
+// they plan them too and reach the customers it reaches.
 
 export const newTokenSchema = z.object({
   name: z.string().trim().min(1).max(80),
   /** Besides reading. */
   rights: z.array(z.enum(TOKEN_RIGHTS)).max(TOKEN_RIGHTS.length),
-  /** It opens all that the agent is on, also what comes later. Otherwise only `engagementIds`. */
-  everywhere: z.boolean(),
-  /** The agent goes on the team of those it isn't on yet. */
+  /** It opens all that its owner can write in, now and later. Otherwise only `engagementIds`, and what it makes. Said in so many words: nothing chosen is never everything. */
+  all: z.boolean(),
+  /** An agent goes on the team of those it isn't on yet. */
   engagementIds: z.array(z.string().max(64)).max(200).default([]),
   expiresInDays: z.number().int().min(1).max(365).optional(),
 });
 export type NewToken = z.infer<typeof newTokenSchema>;
 type Owner = Prisma.UserGetPayload<{ select: typeof ACCOUNT }>;
 
-/** Who can look after an agent: somebody of ours. */
+/** Who can own an agent: somebody of ours. */
 export async function requireOwner(id: string): Promise<Owner> {
   const owner = await prisma.user.findFirst({ where: { id, kind: "human", isActive: true, customerId: null }, select: ACCOUNT });
   if (!owner) throw sayError(400, "agent.chooseOwner");
@@ -40,8 +41,13 @@ export async function checkToken(actor: SessionUser, b: NewToken, agentId: strin
     if (!mayLeadFor(owner)) throw sayError(409, "agent.ownerMayNotPlan", { name: owner.name });
     if (reachesMore(owner, actor)) throw sayError(403, "agent.ownerReachesMore", { name: owner.name });
   }
-  if (!b.everywhere && !b.engagementIds.length && !makes) throw sayError(400, "agent.chooseEngagement");
-  if (b.everywhere && agentId && (await engagementsBeyond(actor, agentId))) throw sayError(403, "agent.beyondYou");
+  if (b.all) {
+    // It isn't put on any team now: it joins one when it starts to work there.
+    if (!owner) throw sayError(409, "agent.chooseOwner");
+    if (!mayFollow(owner, actor)) throw sayError(403, "agent.ownerOpensMore", { name: owner.name });
+    return [];
+  }
+  if (!b.engagementIds.length && !makes) throw sayError(400, "agent.chooseEngagement");
 
   const ids = [...new Set(b.engagementIds)];
   const on = agentId ? await prisma.engagement.findMany({ where: { AND: [{ id: { in: ids } }, { members: { some: { userId: agentId } } }, fullScope(actor)] }, select: { id: true } }) : [];
@@ -50,19 +56,19 @@ export async function checkToken(actor: SessionUser, b: NewToken, agentId: strin
   return join;
 }
 
-/** Makes the token that `checkToken` let through. The secret is only in what this answers. */
-export async function issueToken(tx: Prisma.TransactionClient, actor: SessionUser, agentId: string, b: NewToken, join: string[]) {
+/** Makes the key that `checkToken` or `checkOwnKey` let through, for an agent or a person. The secret is only in what this answers. */
+export async function issueToken(tx: Prisma.TransactionClient, actor: SessionUser, userId: string, b: NewToken, join: string[] = []) {
   const t = newApiToken();
-  await tx.engagementMember.createMany({ data: join.map((engagementId) => ({ engagementId, userId: agentId, role: "agent" })), skipDuplicates: true });
+  await tx.engagementMember.createMany({ data: join.map((engagementId) => ({ engagementId, userId, role: "agent" })), skipDuplicates: true });
   const row = await tx.apiToken.create({
     data: {
       name: b.name,
       prefix: t.prefix,
       tokenHash: t.hash,
-      userId: agentId,
+      userId,
       rights: TOKEN_RIGHTS.filter((r) => b.rights.includes(r)),
-      everywhere: b.everywhere,
-      engagementIds: b.everywhere ? [] : [...new Set(b.engagementIds)],
+      followsOwner: b.all,
+      engagementIds: b.all ? [] : [...new Set(b.engagementIds)],
       expiresAt: b.expiresInDays ? new Date(Date.now() + b.expiresInDays * 86_400_000) : null,
       createdById: actor.id,
     },
@@ -71,10 +77,13 @@ export async function issueToken(tx: Prisma.TransactionClient, actor: SessionUse
 }
 type Issued = Awaited<ReturnType<typeof issueToken>>;
 
-/** Writes it down, and says what the person gets to see. */
-export async function tokenIssued(event: H3Event, actor: SessionUser, agent: { id: string; name: string }, { row, secret }: Issued, join: string[]) {
+/** Writes it down, and says what the person gets to see. `agent`: whose key it is, when it isn't their own. */
+export async function tokenIssued(event: H3Event, actor: SessionUser, agent: { id: string; name: string } | null, { row, secret }: Issued, join: string[] = []) {
   const expiresAt = row.expiresAt?.toISOString() ?? null;
-  await recordActivity(event, { actor, action: "issued_token", entityType: "token", entityId: row.id, metadata: { agent: agent.name, agentId: agent.id, name: row.name, may: ["read", ...row.rights], engagements: row.everywhere ? "all it is on" : row.engagementIds.length, expiresAt } });
-  for (const engagementId of join) await recordActivity(event, { actor, action: "updated_team", entityType: "engagement", entityId: engagementId, engagementId, metadata: { added: [agent.name] } });
-  return { id: row.id, name: row.name, prefix: row.prefix, rights: row.rights, everywhere: row.everywhere, engagementIds: row.engagementIds, expiresAt, createdAt: row.createdAt.toISOString(), secret };
+  await recordActivity(event, { actor, action: "issued_token", entityType: "token", entityId: row.id, metadata: { ...(agent && { agent: agent.name, agentId: agent.id }), name: row.name, may: ["read", ...row.rights], engagements: row.followsOwner ? `all that ${agent ? "its owner" : "they"} can write in` : row.engagementIds.length, expiresAt } });
+  for (const engagementId of join) await recordActivity(event, { actor, action: "updated_team", entityType: "engagement", entityId: engagementId, engagementId, metadata: { added: [agent!.name] } });
+  return { id: row.id, name: row.name, prefix: row.prefix, rights: row.rights, reach: reachOf(row), engagementIds: row.engagementIds, expiresAt, createdAt: row.createdAt.toISOString(), secret };
 }
+
+/** Where a key works. owner: in all that its owner can write in. teams: wherever its agent is on the team, which no new key does. some: in those chosen for it. */
+export const reachOf = (t: { followsOwner: boolean; everywhere: boolean }): "owner" | "teams" | "some" => (t.followsOwner ? "owner" : t.everywhere ? "teams" : "some");

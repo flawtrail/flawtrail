@@ -227,7 +227,7 @@ const DESCRIPTIONS: Record<McpToolName, { title: string; description: string; ne
     title: "Create engagement",
     needs: "engagements",
     description:
-      "Make a new engagement: one test, or one bug bounty programme. Only when the user asked for it or said yes, and after list_engagements showed that there is none yet. The person who connected you leads it, or whoever looks after you when you came with a token. You can't change it afterwards, they can. Tell them what you put in the scope, and wait for their yes before you test anything.",
+      "Make a new engagement: one test, or one bug bounty programme. Only when the user asked for it or said yes, and after list_engagements showed that there is none yet. The person who connected you leads it, or your owner when you use an API key. You can't change it afterwards, they can. Tell them what you put in the scope, and wait for their yes before you test anything.",
   },
   get_engagement: {
     title: "Get engagement",

@@ -49,7 +49,7 @@ export { expect };
  */
 export async function expectNoHorizontalOverflow(page: Page) {
   const offenders = await page.evaluate(() => {
-    const deliberate = /(^|\s)(overflow-x-auto|overflow-auto|overflow-x-scroll|cm-scroller|ProseMirror)(\s|$)/;
+    const deliberate = /(^|\s)(overflow-x-auto|overflow-auto|overflow-x-scroll|cm-scroller|sk-code-sample|ProseMirror)(\s|$)/;
     const out: string[] = [];
     for (const el of [document.documentElement, ...document.querySelectorAll("body *")]) {
       if (el.scrollWidth <= el.clientWidth + 1 || el.clientWidth === 0) continue;

@@ -77,11 +77,11 @@ export interface UsedToken {
   id: string;
   name: string;
   prefix: string;
-  /** An app that somebody connected, instead of an API token. */
+  /** An app that somebody connected, instead of an API key. */
   app: boolean;
 }
 
-/** What agents and scripts came in with, as far as the rows name it: API tokens and connected apps. */
+/** What agents and scripts came in with, as far as the rows name it: API keys and connected apps. */
 export async function tokensFor(rows: { tokenId: string | null }[]): Promise<Map<string, UsedToken>> {
   const ids = [...new Set(rows.map((r) => r.tokenId).filter((x): x is string => !!x))];
   if (!ids.length) return new Map();

@@ -118,8 +118,8 @@ export function requestScope(user: SessionUser): Prisma.PluginRequestWhereInput 
     OR: [
       { who: "edit", engagement: { AND: [editScope(user), { pluginsExcluded: false }] } },
       { who: "remediate", engagement: { pluginsExcluded: false }, finding: remediateScope(user) },
-      // About nothing in particular: whoever looks after the agent.
-      ...(can(user, "findings.write") ? [{ engagementId: null, ...(can(user, "agents.manage") ? {} : { askedBy: { ownerId: user.id } }) }] : []),
+      // About nothing in particular: the owner of the agent or of the key.
+      ...(can(user, "findings.write") ? [{ engagementId: null, ...(can(user, "agents.manage") ? {} : { OR: [{ askedById: user.id }, { askedBy: { ownerId: user.id } }] }) }] : []),
     ],
   };
 }

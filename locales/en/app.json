@@ -29,7 +29,9 @@
     "end": "End",
     "added": "Added",
     "add": "Add",
-    "optional": "Optional"
+    "optional": "Optional",
+    "unsaved": "Unsaved changes",
+    "saveChanges": "Save changes"
   },
   "demo": {
     "label": "About this demo",

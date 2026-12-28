@@ -65,7 +65,7 @@ sent.
 *Every event* means everything that happens to engagements, tests people ask for, the inbox,
 findings, reports, remediation, discussion, systems, customers, themes and the
 library, and what agents, plugins and the AI assistant do. Sign-ins and administration (people, roles,
-tokens, settings, webhooks) say who has access and when they were here, so
+API keys, settings, webhooks) say who has access and when they were here, so
 they are sent only by a webhook that names them. So are `logged_activity` and
 `changed_log`, because an agent can write in the activity log many times an hour.
 Events added in later versions follow the same rule.

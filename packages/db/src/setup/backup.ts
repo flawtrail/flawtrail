@@ -123,8 +123,8 @@ async function restore(wanted: string | undefined, options: Set<string>) {
 
   if (files.missing.length) console.log(`\n${count(files.missing.length, "uploaded file")} couldn't be read from the backup:\n${listed(files.missing)}`);
   console.log(`
-Before you let people in: accounts, roles, passwords and API tokens are as they
-were then. Somebody who has left since can sign in again, and a token that was
+Before you let people in: accounts, roles, passwords and API keys are as they
+were then. Somebody who has left since can sign in again, and a key that was
 revoked since works again. Everybody has to sign in again.`);
 }
 

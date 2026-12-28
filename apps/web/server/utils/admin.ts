@@ -23,7 +23,7 @@ export function assertWithinReach(actor: SessionUser, permissions: readonly stri
  * twice, here and below: whoever sees everything has an empty filter, and Prisma
  * leaves out a NOT around one.
  */
-export async function engagementsBeyond(user: SessionUser, userId: string): Promise<number> {
+async function engagementsBeyond(user: SessionUser, userId: string): Promise<number> {
   const [on, open] = await Promise.all([prisma.engagementMember.count({ where: { userId } }), prisma.engagementMember.count({ where: { userId, engagement: fullScope(user) } })]);
   return on - open;
 }

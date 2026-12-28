@@ -16,10 +16,11 @@ import type { Engagement, Finding, Prisma, PrismaClient } from "./generated/clie
 // - A group (Group in the schema) can own a system or fix a finding like a person
 //   does, and then everybody in it does.
 // - Consultants (no view_all) see only engagements they are members of.
-// - Agents see the engagements they are members of, through the API. A token can
-//   be limited to some of those. An agent that somebody connected by signing in
-//   sees what they chose for it, and only while they could still choose it. That
-//   can be everything they write in.
+// - Agents see the engagements they are members of, through the API. A key can
+//   be limited to some of those, or open all that the owner of the agent writes
+//   in. An agent that somebody connected by signing in sees what they chose for
+//   it, and only while they could still choose it. An API key of a person opens
+//   what they chose for it, of what they write in themselves.
 //
 // Around all of that are the walls between customers. An engagement and a system
 // belong to one customer, or to the organisation itself. Whoever isn't let in
@@ -35,10 +36,14 @@ export interface Viewer {
   customers: readonly string[] | null;
   /** They work at a customer, not here. */
   outside: boolean;
-  /** An agent's token that was limited: the only engagements it opens, of those the agent is on. */
+  /** An agent's key that was limited: the only engagements it opens, of those the agent is on. */
   onlyIn?: readonly string[];
-  /** A connected app: the person who connected it, as they are now, what they let it in to (everything, or the engagements they chose), whether it writes in their name, and the classifications kept away from AI. */
-  actsFor?: Viewer & { everywhere: boolean; engagementIds: string[]; direct: boolean; aiBlockedLabels: readonly string[] };
+  /**
+   * Whose access it is held to, as that is now: who connected an app, who owns an agent with a key for all of theirs, or whose
+   * own API key it is. Then that is the same account as the viewer. `everywhere`: all they can write in, or else the engagements
+   * they chose. `aiBlockedLabels`: what is kept away from AI stays closed, by the lead or by these classifications. Null: a person decided that it is open.
+   */
+  actsFor?: Viewer & { everywhere: boolean; engagementIds: string[]; direct: boolean; aiBlockedLabels: readonly string[] | null };
 }
 const can = (user: Viewer, p: Permission) => hasPermission(user.permissions, p);
 
@@ -98,8 +103,13 @@ export const managesEngagement = (user: Viewer, status: string, role: string | n
 
 const NONE = { id: { in: [] as string[] } };
 
-/** A connected app, or a token that was limited: it sees what `teamScope` says, and nothing beside that. */
+/** An app or a key that is held to somebody's access, or to some engagements: it sees what `teamScope` says, and nothing beside that. */
 const heldToTeams = (user: Viewer): boolean => !!user.actsFor || !!user.onlyIn;
+
+/** An API key of a person. It is on no team itself: they are. */
+const ownKey = (user: Viewer): boolean => user.actsFor?.id === user.id;
+/** It works in an engagement without being on the team. */
+export const needsNoTeam = (user: Viewer): boolean => !!user.actsFor?.everywhere || ownKey(user);
 
 /** Prisma filter: engagements this person can write findings in, as long as those are open. */
 function writerIn(user: Viewer): Prisma.EngagementWhereInput {
@@ -111,22 +121,24 @@ function writerIn(user: Viewer): Prisma.EngagementWhereInput {
 export const aiMayRead = (blockedLabels: readonly string[]): Prisma.EngagementWhereInput => ({ aiExcluded: false, label: { notIn: [...blockedLabels] } });
 
 /**
- * Prisma filter: engagements this account is on the team of. For a connected
- * app they must also be among those chosen for it, unless it was let in
- * everywhere. Either way the person who connected it must still be able to write
- * there, and nobody keeps them away from AI. So it loses an engagement the
- * moment one of these changes, without anybody having to think of the app.
+ * Prisma filter: engagements this account is on the team of. For one that is held
+ * to somebody's access (`actsFor`) they must also be among those chosen for it,
+ * unless it was let in everywhere. Either way that person must still be able to
+ * write there, and nobody keeps them away from AI. So it loses an engagement the
+ * moment one of these changes, without anybody having to think of the app or key.
  *
  * Nobody can tell whether an app is an AI: its name is only what it says. So each
  * one is kept out like an agent, except one that writes in somebody's name: they
- * said that they work in it themselves.
+ * said that they work in it themselves. A key that opens everything is kept out
+ * too, and one for some engagements isn't: a person ticked those.
  */
 export function teamScope(user: Viewer): Prisma.EngagementWhereInput {
   if (user.outside) return NONE;
   const member = { ...wall(user), members: { some: { userId: user.id } }, ...(user.onlyIn && { id: { in: [...user.onlyIn] } }) };
   const person = user.actsFor;
   if (!person) return member;
-  return { AND: [...(person.everywhere ? [wall(user)] : [member, { id: { in: person.engagementIds } }]), ...(person.direct ? [] : [aiMayRead(person.aiBlockedLabels)]), writerIn(person)] };
+  const chosen = { id: { in: person.engagementIds } };
+  return { AND: [...(person.everywhere ? [wall(user)] : ownKey(user) ? [chosen] : [member, chosen]), ...(person.aiBlockedLabels ? [aiMayRead(person.aiBlockedLabels)] : []), writerIn(person)] };
 }
 
 /** Prisma filter: engagements this person sees all of. The other ones they can open show what was delivered. */
@@ -134,7 +146,7 @@ export const fullScope = (user: Viewer): Prisma.EngagementWhereInput => (!heldTo
 
 /** Prisma filter: open engagements whose team and dates this person can change. */
 export function planScope(user: Viewer): Prisma.EngagementWhereInput {
-  if (user.outside) return NONE;
+  if (user.outside || heldToTeams(user)) return NONE;
   return { status: { in: OPEN_ENGAGEMENTS }, lock: "", ...wall(user), ...(managesAll(user) ? {} : { members: { some: { userId: user.id, role: "lead" } } }) };
 }
 
@@ -266,9 +278,10 @@ export async function ownedSystemIds(prisma: PrismaClient, user: Viewer): Promis
 export async function engagementAccessFor(prisma: PrismaClient, user: Viewer, engagement: Engagement): Promise<EngagementAccess | null> {
   if (!letIn(user, engagement.customerId)) return null;
   if (heldToTeams(user) && !(await prisma.engagement.count({ where: { AND: [{ id: engagement.id }, teamScope(user)] } }))) return null;
-  const member = user.outside ? null : await prisma.engagementMember.findUnique({ where: { engagementId_userId: { engagementId: engagement.id, userId: user.id } } });
-  // An app that was let in everywhere works there before it is on the team.
-  const role = (member?.role ?? (user.actsFor?.everywhere ? "agent" : null)) as MemberRole | null;
+  // Somebody's own key works like an agent there, whatever they are on the team themselves.
+  const member = user.outside || ownKey(user) ? null : await prisma.engagementMember.findUnique({ where: { engagementId_userId: { engagementId: engagement.id, userId: user.id } } });
+  // What was let in everywhere works there before it is on the team.
+  const role = (member?.role ?? (needsNoTeam(user) ? "agent" : null)) as MemberRole | null;
   const all = managesAll(user);
   // While it is locked away, on its way there or open for reading, nothing in it changes.
   const still = !engagement.lock;
@@ -405,6 +418,8 @@ export async function findingAccessFor(prisma: PrismaClient, user: Viewer, findi
   const engagement = await prisma.engagement.findUnique({ where: { id: finding.engagementId } });
   if (!engagement || !letIn(user, engagement.customerId)) return null;
   const ea = await engagementAccessFor(prisma, user, engagement);
+  // Not what the person behind it owns or fixes elsewhere.
+  if (!ea && heldToTeams(user)) return null;
   const isReleased = !!finding.releasedAt;
   const owner = finding.systemId ? await ownerRoleOn(prisma, user.id, finding.systemId) : null;
   const all = managesAll(user);

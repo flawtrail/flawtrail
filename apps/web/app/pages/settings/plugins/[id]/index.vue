@@ -83,7 +83,7 @@ async function remove() {
 </script>
 
 <template>
-  <AppPage v-if="data" kind="split" :back="{ to: '/settings/plugins', label: 'Plugins' }">
+  <AppPage v-if="data" :back="{ to: '/settings/plugins', label: 'Plugins' }">
     <template #header>
       <header class="mb-6 flex flex-wrap items-start gap-4">
         <PluginIcon :plugin="p" :size="48" />

@@ -25,9 +25,9 @@ go on with something else.
 
 1. `list_engagements`, and the one for this programme. If there is none, ask the user, and
    make it with `create_engagement`: "bug_bounty" as the type, and the programme's name as
-   the title. Don't have that tool? Then they let you in to some engagements only, or your token
-   may not make any. They can make it themselves, and choose *Authenticate* under `/mcp` again to let
-   you in to it, or to *All of Flawtrail*. With a token, they add your agent to its team. If it isn't
+   the title. Don't have that tool? Then they gave you selected engagements only, or your API key
+   can't create any. They can create it themselves, and choose *Authenticate* under `/mcp` again to
+   select it, or *All engagements*. With an API key, they create another key that has it. If it isn't
    tied to a programme yet, `bounty_connect_programme`.
 2. `bounty_programme`: scope, what is out of scope, what they don't want, rewards, news, and
    their names for weaknesses. Read all of it, each time you come back after a while.

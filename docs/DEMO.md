@@ -248,9 +248,9 @@ reporting.
 
 ### Agents, through the API
 
-1. As Ingrid or the administrator: **Settings → Agents and tokens**, and **New token** on
-   the row of Recon agent. The token is shown once.
-2. Call the API with `Authorization: Bearer <token>`:
+1. As Ingrid or the administrator: **Settings → Agents and API keys**, and **Add API key** on
+   the row of Recon agent. The key is shown once.
+2. Call the API with `Authorization: Bearer <API key>`:
 
    ```sh
    curl -H "Authorization: Bearer $TOKEN" http://localhost:3000/api/v1/me
@@ -270,9 +270,9 @@ reporting.
    (`/api/...` outside `/api/v1`). Those calls are refused.
 5. The same tools are available over MCP at `http://localhost:3000/api/mcp`
    with the same header.
-6. Revoke the token afterwards on the same settings page.
+6. Revoke the key afterwards on the same settings page.
 
-`/api/v1` refuses a browser session (401) by design: it accepts tokens only.
+`/api/v1` refuses a browser session (401) by design: it accepts API keys and connected apps only.
 
 ### Consultant (Lars)
 

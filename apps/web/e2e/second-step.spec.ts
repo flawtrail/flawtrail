@@ -311,7 +311,7 @@ test("an administrator sees who has one, and removes it when the phone is gone",
   const sheet = page.getByRole("dialog", { name: "Second Step" });
   await expect(sheet.getByText("Password and code")).toBeVisible();
   await expect(sheet.getByText(/^On since /)).toBeVisible();
-  await expect(sheet.getByRole("button", { name: "Sign out everywhere (1)" })).toBeVisible();
+  await expect(sheet.getByRole("button", { name: "Sign out everywhere" })).toBeVisible();
   await sheet.getByRole("button", { name: "Remove second step" }).click();
   await page.getByRole("dialog", { name: "Remove second step" }).getByRole("button", { name: "Remove", exact: true }).click();
   await expect(sheet.getByText("Not set up")).toBeVisible();

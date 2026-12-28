@@ -1,4 +1,4 @@
-// AI agents and scanner accounts: who looks after them, their API tokens
+// AI agents and scanner accounts: who owns them, their API keys
 // (never the secrets) and the engagements they work in.
 export default defineEventHandler(async (event) => {
   const me = await requirePermission(event, "agents.manage");
@@ -8,14 +8,13 @@ export default defineEventHandler(async (event) => {
     include: {
       owner: { select: ACCOUNT },
       role: { select: { key: true, name: true } },
-      tokens: { orderBy: { createdAt: "desc" }, select: { id: true, name: true, prefix: true, rights: true, everywhere: true, engagementIds: true, lastUsedAt: true, lastUsedIp: true, expiresAt: true, revokedAt: true, createdAt: true } },
+      tokens: { orderBy: { createdAt: "desc" }, select: { id: true, name: true, prefix: true, rights: true, followsOwner: true, everywhere: true, engagementIds: true, lastUsedAt: true, lastUsedIp: true, expiresAt: true, revokedAt: true, createdAt: true } },
       memberships: { where: { engagement: fullScope(me) }, orderBy: { addedAt: "desc" }, select: { role: true, engagement: { select: { id: true, code: true, title: true, status: true } } } },
       connections: { orderBy: { lastUsedAt: { sort: "desc", nulls: "last" } }, take: 1, select: { lastUsedAt: true } },
       _count: { select: { findingsCreated: true, memberships: true } },
     },
   });
   const iso = (d: Date | null) => d?.toISOString() ?? null;
-  const now = Date.now();
   return agents.map((a) => {
     const used = [...a.tokens, ...a.connections].map((t) => t.lastUsedAt?.getTime() ?? 0).reduce((m, t) => Math.max(m, t), 0);
     return {
@@ -25,8 +24,8 @@ export default defineEventHandler(async (event) => {
       isActive: a.isActive,
       /** Made for an app that somebody connected by signing in. */
       connectedApp: isConnectedApp(a.email),
-      /** `plans`: they can lead the engagements that a token of it makes. `reachesMore`: for customers that you don't reach. */
-      owner: a.owner && { id: a.owner.id, name: a.owner.name, plans: mayLeadFor(a.owner), reachesMore: reachesMore(a.owner, me) },
+      /** `plans`: they can lead the engagements that a key of it makes. `reachesMore`: for customers that you don't reach. `mayFollow`: you can make a key that opens all of theirs. */
+      owner: a.owner && { id: a.owner.id, name: a.owner.name, isActive: a.owner.isActive, plans: mayLeadFor(a.owner), reachesMore: reachesMore(a.owner, me), mayFollow: mayFollow(a.owner, me) },
       role: a.role,
       createdAt: a.createdAt.toISOString(),
       lastActiveAt: used ? new Date(used).toISOString() : null,
@@ -36,7 +35,7 @@ export default defineEventHandler(async (event) => {
         name: t.name,
         prefix: t.prefix,
         rights: t.rights,
-        everywhere: t.everywhere,
+        reach: reachOf(t),
         /** What it was limited to, as far as you can open those and the agent is still on them. */
         engagementIds: t.engagementIds.filter((id) => a.memberships.some((m) => m.engagement.id === id)),
         lastUsedAt: iso(t.lastUsedAt),
@@ -44,10 +43,10 @@ export default defineEventHandler(async (event) => {
         expiresAt: iso(t.expiresAt),
         revokedAt: iso(t.revokedAt),
         createdAt: t.createdAt.toISOString(),
-        active: !t.revokedAt && (!t.expiresAt || t.expiresAt.getTime() > now),
+        active: !isOver(t),
       })),
       engagements: a.memberships.map((m) => ({ ...m.engagement, role: m.role })),
-      /** Others it is on, which you don't see all of. So you can't give it a token that opens everything it is on. */
+      /** Others it is on, which you don't see all of. */
       beyond: a._count.memberships - a.memberships.length,
     };
   });

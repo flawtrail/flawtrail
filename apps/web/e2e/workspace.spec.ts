@@ -133,7 +133,7 @@ test("one button is filled at a time: the engagement's next step, or what one is
   const ids = await engagementIds(api);
   const { items } = (await (await api.get(`/api/engagements/${ids["PT-26-014"]}/findings`)).json()) as { items: { id: string; state: string }[] };
   await api.dispose();
-  const filled = () => page.locator(".bg-primary:visible").evaluateAll((all) => all.flatMap((b) => (b.getBoundingClientRect().top < innerHeight ? [(b.getAttribute("aria-label") ?? b.textContent ?? "").trim()] : [])));
+  const filled = () => page.locator(".sk-button-primary:visible").evaluateAll((all) => all.flatMap((b) => (b.getBoundingClientRect().top < innerHeight ? [(b.getAttribute("aria-label") ?? b.textContent ?? "").trim()] : [])));
   const reporting = `/engagements/${ids["PT-26-014"]}`;
   const active = `/engagements/${ids["PT-26-016"]}`;
 

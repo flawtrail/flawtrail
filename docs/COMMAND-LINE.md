@@ -29,14 +29,14 @@ your `PATH`.
 
 ## The first minute
 
-Somebody who manages agents first lets everybody connect apps, under *Settings → Agents and
-tokens → Connected apps*. Then:
+Somebody who manages agents first lets everybody who writes findings connect apps, under *Settings →
+Agents and API keys*. Then:
 
 ```sh
 flawtrail login https://pentest.example.com   # opens your browser: press Allow
 flawtrail use PT-26-014                       # the engagement for this folder
 flawtrail run -- nmap -sV app.example         # runs as always, and is in the activity log
-flawtrail new finding.md                      # hands in a finding
+flawtrail new finding.md                      # submits a finding
 ```
 
 You choose in the browser which engagements it reaches. The key goes into the password store of
@@ -65,7 +65,7 @@ When a customer asks about something they saw, ask the log:
 flawtrail log at "2027-02-09 14:05" --target 10.0.4.12
 ```
 
-## Hand in findings and scans
+## Submit findings and scans
 
 `flawtrail new finding.md` takes a Markdown file with its pictures. `flawtrail new` alone opens
 your editor. `flawtrail import` takes what Burp Suite, Nessus, Nuclei and ZAP export, and SARIF:
@@ -78,8 +78,8 @@ nuclei -u https://app.example -jsonl | flawtrail import -
 
 ## In a pipeline
 
-Nobody can press *Allow* there. [Make an agent with a token](AGENTS.md#make-an-agent-with-a-token)
-that works in the engagement, and give the token to the pipeline as a secret. In GitHub Actions:
+Nobody can press *Allow* there. [Create an agent with an API key](AGENTS.md#create-an-agent-with-an-api-key)
+for the engagement, and give the key to the pipeline as a secret. In GitHub Actions:
 
 ```yaml
 - run: pipx install flawtrail-cli
@@ -112,7 +112,7 @@ with test.log("order check", target="shop.example") as entry:
 ```
 
 The block is an entry in the activity log, with its start, its end and a link to the finding.
-`Flawtrail()` takes the address and a token from `FLAWTRAIL_URL` and `FLAWTRAIL_TOKEN` instead.
+`Flawtrail()` takes the address and an API key from `FLAWTRAIL_URL` and `FLAWTRAIL_TOKEN` instead.
 `AsyncFlawtrail` has the same with `await`. [All of it](https://github.com/flawtrail/flawtrail-python#readme).
 
 ## In Go

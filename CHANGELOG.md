@@ -6,8 +6,29 @@ need something from you, and says so here.
 
 ## Unreleased
 
-Nothing has to be done when you update. The light copies below take some room beside your uploads,
-usually less than half of what the originals do.
+Nothing has to be done when you update, unless a script of yours creates API keys for agents: see the last
+point under *Agents and API keys*. The light copies below take some room beside your uploads, usually less
+than half of what the originals do.
+
+### Agents and API keys
+
+- **You can create an API key without an agent**, for your own scripts, under *Your account* or *Settings →
+  Agents and API keys*. It works as you with the REST API, and never has more access than you do. Administrators
+  see everybody's keys and can revoke them. [How it works](docs/AGENTS.md#create-an-api-key-of-your-own).
+- **An API key of an agent can open all engagements**: every one its owner can write in, including new ones,
+  without adding the agent to each team. Or select the engagements, as before.
+- Everybody who writes findings can create API keys, if you let everybody connect apps. It is the same
+  setting. It is off unless you turned it on, and people who manage agents always can.
+- A new password, or being signed out everywhere, revokes the API keys of that person, as it disconnects their apps.
+- The words on these pages say what things do: *Owner*, *Permissions*, *Engagements*, *Expires*.
+- The API keys you have keep working. A script that creates them with `POST /api/agents/{id}/tokens` has to
+  send `all` in place of `everywhere`: `true` for all engagements of the owner, or `false` with `engagementIds`.
+
+### Settings
+
+- **Every page in Settings uses the whole width**, with the title of each part beside its fields on a wide
+  screen, and *Save changes* in the same place on every form.
+- Switches look right with compact spacing and with larger text.
 
 ### AI agents
 
@@ -47,7 +68,7 @@ API of the app, see the last point under *Agents and tokens*.
   agent's row. The token comes with what to paste for Claude Code, for other agents and for a script.
 - **Agents can make engagements with a token**, when you let them. Whoever looks after the agent leads
   what it makes, has to be allowed to plan engagements, and decides with that which customers it reaches.
-  [How it works](docs/AGENTS.md#when-it-makes-engagements).
+  [How it works](docs/AGENTS.md#when-it-creates-engagements).
 - **The REST API makes engagements too**: `POST /api/v1/engagements`, with such a token or from a tool that
   signed in to all of Flawtrail. When that tool writes in your name, the engagement is made by you.
 - An agent only sees the tools that its token may use.

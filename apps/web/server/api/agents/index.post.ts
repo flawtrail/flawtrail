@@ -1,8 +1,8 @@
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
 
-// Create an agent account, with its first token when that comes along. It
-// signs in only with API tokens (no password).
+// Create an agent account, with its first API key when that comes along. It
+// comes in only with API keys (no password).
 const body = z.object({
   name: z.string().trim().min(1).max(120),
   description: z.string().trim().max(1000).default(""),
