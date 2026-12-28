@@ -9,8 +9,9 @@ Work with Flawtrail without opening it: from your terminal, a pipeline or a prog
 | [The library for Python](https://github.com/flawtrail/flawtrail-python) | Your own scripts and tools | `pip install "flawtrail[sign-in]"` |
 | [The library for Go](https://pkg.go.dev/github.com/flawtrail/flawtrail-go) | The same, in Go | `go get github.com/flawtrail/flawtrail-go` |
 
-They need Flawtrail 0.1.0-beta.12 or newer. They talk only to the address you give them, send no
-statistics, and have the MIT licence. In another language, use [REST](AGENTS.md#over-rest).
+They need Flawtrail 0.1.0-beta.12 or newer, and for leads, changes and correcting findings
+0.1.0-beta.15. They talk only to the address you give them, send no statistics, and have the MIT
+licence. In another language, use [REST](AGENTS.md#over-rest).
 
 ## Install the command line tool
 
@@ -74,7 +75,41 @@ your editor. `flawtrail import` takes what Burp Suite, Nessus, Nuclei and ZAP ex
 nuclei -u https://app.example -jsonl | flawtrail import -
 ```
 
+`flawtrail edit` corrects a finding while it waits in triage, `flawtrail evidence add` sends more proof,
+and `flawtrail comment` is for what only the team should read.
+
 `flawtrail --help` lists all commands, and each has examples in its own help.
+
+## Know where you are
+
+```sh
+flawtrail changes                             # what others did since you last looked
+flawtrail scope                               # what you may test, and what not
+flawtrail scope https://app.example/admin     # whether an address is part of it
+flawtrail leads                               # what is worth a look, for the whole team
+flawtrail leads add "/api/export takes any customer id. Not tried with two accounts."
+```
+
+`flawtrail scope` compares what is written in the scope. It stops nothing: an address that is on neither
+list is one to ask about.
+
+## For an AI agent
+
+An agent that tests from a terminal can use the same command. With `flawtrail run --` in front of what
+reaches a target, the activity log keeps itself. The skill
+[command-line](../ai/flawtrail/skills/command-line/SKILL.md) tells it how, and [the plugin for Claude
+Code](AGENTS.md#with-the-plugin-for-claude-code) brings it. [Codex, Cursor and Gemini
+CLI](../ai/flawtrail/README.md#in-codex-cursor-and-gemini-cli) read it too.
+
+You sign in for it, with `flawtrail login`. Do you use the tool yourself, with *Write in my name*? Then
+give the agent a sign-in of its own, so that what it submits still waits in triage:
+
+```sh
+flawtrail login https://pentest.example.com --server agent
+flawtrail use PT-26-014 --server agent        # in the folder where the agent works
+```
+
+Folders where you ran `flawtrail use` before keep your own.
 
 ## In a pipeline
 

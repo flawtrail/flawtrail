@@ -40,6 +40,7 @@ describe("the plugin for Claude Code", () => {
 
   it("names tools that exist, and all of them", () => {
     expect([...toolsIn(whole("pentest"))].sort()).toEqual(Object.keys(MCP_INPUTS).sort());
+    for (const tool of toolsIn(whole("command-line"))) expect(Object.keys(MCP_INPUTS), tool).toContain(tool);
   });
 
   it.each(skills)("%s links to files that are there, and to all it brings", (name) => {

@@ -18,7 +18,8 @@ need something from you, and says so here.
 - An agent that submits a finding and has logged nothing in the activity log for a day is reminded of it, and the skills
   for Claude Code say more clearly what belongs there. The guide has a prompt for other agents.
 - The skill for pentests makes a plan first, says of everything it looked at whether it was found, ruled out or is still
-  open, and tries to prove a finding wrong before it submits it.
+  open, and tries to prove a finding wrong before it submits it. A new skill does the same with the command `flawtrail`,
+  so that the activity log keeps itself. The guide says how to use them in Codex, Cursor and Gemini CLI.
 - The activity log also sees a password in JSON when its quotes are written as `\"`, and no longer takes `[removed]` for
   a secret.
 - The plugin *Bug bounty* brings the scope of a programme into its engagement and keeps it up to date. When a programme
