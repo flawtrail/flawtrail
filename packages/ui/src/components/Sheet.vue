@@ -3,6 +3,7 @@ import { computed } from "vue";
 import { Dialog } from "@ark-ui/vue/dialog";
 import { X } from "@lucide/vue";
 import { $t } from "@flawtrail/i18n/say";
+import { useLayer } from "../layers";
 
 const props = withDefaults(defineProps<{
   side?: "right" | "left" | "bottom";
@@ -15,6 +16,7 @@ const props = withDefaults(defineProps<{
   widthClass: "w-[min(92vw,380px)]",
 });
 const open = defineModel<boolean>("open", { default: false });
+const layer = useLayer(open);
 const placement = computed(() =>
   props.side === "bottom"
     ? "inset-x-0 bottom-0 max-h-[85dvh] rounded-t-lg sk-sheet-bottom"
@@ -27,12 +29,12 @@ const placement = computed(() =>
 <template>
   <Dialog.Root v-model:open="open" lazy-mount unmount-on-exit>
     <Teleport to="body">
-      <Dialog.Backdrop class="sk-fade fixed inset-0 z-[60] bg-[var(--sk-scrim)]" />
-      <Dialog.Positioner class="fixed inset-0 z-[61] pointer-events-none">
+      <Dialog.Backdrop :style="{ zIndex: layer }" class="sk-fade fixed inset-0 bg-[var(--sk-scrim)]" />
+      <Dialog.Positioner :style="{ zIndex: layer }" class="fixed inset-0 pointer-events-none">
         <Dialog.Content :aria-label="title ? undefined : label" :class="['pointer-events-auto fixed flex max-w-full flex-col bg-panel shadow-float outline-none', placement]">
           <div v-if="side === 'bottom'" class="mx-auto mt-2 h-1 w-9 shrink-0 rounded-full bg-line-strong" />
           <header v-if="title" class="flex h-12 shrink-0 items-center gap-2 border-b border-line px-4">
-            <Dialog.Title class="flex-1 text-sm font-semibold">{{ title }}</Dialog.Title>
+            <Dialog.Title class="flex-1 text-sm font-semibold [overflow-wrap:anywhere]">{{ title }}</Dialog.Title>
             <Dialog.CloseTrigger class="grid size-7 shrink-0 place-items-center max-sm:size-10 rounded-md text-muted hover:bg-hover hover:text-ink" :aria-label="$t('ui.close')">
               <X :size="16" />
             </Dialog.CloseTrigger>

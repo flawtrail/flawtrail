@@ -7,6 +7,7 @@ import Dialog from "./Dialog.vue";
 import Kbd from "./Kbd.vue";
 import Spinner from "./Spinner.vue";
 import Tooltip from "./Tooltip.vue";
+import { useLayer } from "../layers";
 import { EDGE, PictureError, blurCanvas, blurredBlocks, closePicture, edgeWidth, markedUp, openPicture, type OpenPicture } from "../picture/canvas";
 import {
   MARK_COLORS,
@@ -69,6 +70,7 @@ const TOOLS: { id: Tool; label: string; key: string; icon: Component; solid?: bo
 const NAMES: Record<MarkKind, string> = { blackout: "Black out", blur: "Blur", box: "Box", arrow: "Arrow", crop: "Crop" };
 
 const open = ref(true);
+const layer = useLayer(open);
 const picture = shallowRef<OpenPicture | null>(null);
 const failed = ref("");
 const error = ref("");
@@ -491,8 +493,8 @@ const holds = computed(() => {
 <template>
   <ArkDialog.Root :open="open" lazy-mount unmount-on-exit :close-on-escape="false" :close-on-interact-outside="false" @exit-complete="emit('close')">
     <Teleport to="body">
-      <ArkDialog.Backdrop class="sk-fade fixed inset-0 z-[60] bg-[var(--sk-scrim)] backdrop-blur-[1px]" />
-      <ArkDialog.Positioner class="fixed inset-0 z-[61] flex items-center justify-center sm:p-4">
+      <ArkDialog.Backdrop :style="{ zIndex: layer }" class="sk-fade fixed inset-0 bg-[var(--sk-scrim)] backdrop-blur-[1px]" />
+      <ArkDialog.Positioner :style="{ zIndex: layer }" class="fixed inset-0 flex items-center justify-center sm:p-4">
         <ArkDialog.Content
           class="sk-float sk-dialog relative flex h-dvh w-full min-w-0 flex-col overflow-hidden outline-none max-sm:rounded-none sm:h-[min(94dvh,68rem)] sm:max-w-[96rem]"
           @keydown="onKey"

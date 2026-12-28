@@ -124,12 +124,20 @@ async function link(item: Item, findingId: string) {
 // ── Checklists ──
 interface Template { id: string; name: string; items: number; archived: boolean }
 const templates = ref<Template[] | null>(null);
+const templatesFailed = ref(false);
 async function loadTemplates() {
-  if (!templates.value) templates.value = await $fetch<Template[]>("/api/checklist-templates").catch(() => []);
+  if (templates.value) return;
+  templatesFailed.value = false;
+  try {
+    templates.value = await $fetch<Template[]>("/api/checklist-templates");
+  } catch {
+    templatesFailed.value = true;
+  }
 }
 const addMenu = computed<MenuEntry[]>(() => {
   const used = new Set(data.value.items.map((c) => c.templateId));
   const list = (templates.value ?? []).filter((t) => !t.archived);
+  if (templatesFailed.value) return [{ label: "Couldn't load the checklists. Close this and try again.", disabled: true }];
   if (!templates.value) return [{ label: "Loading…", disabled: true }];
   if (!list.length) return [{ label: "The library has no checklists yet", disabled: true }];
   return list.map((t) => ({ label: t.name, description: `${plural(t.items, "check")}${used.has(t.id) ? ", already added" : ""}`, icon: "list-checks", onSelect: () => addChecklist(t) }));
@@ -195,7 +203,7 @@ onKeyStroke(true, (ev) => {
     <section v-for="c in data.items" :key="c.id" class="mb-12" :aria-labelledby="`cl-${c.id}`">
       <header class="mb-3 flex flex-wrap items-start gap-x-4 gap-y-2">
         <div class="min-w-0 flex-1 max-sm:basis-full">
-          <h2 :id="`cl-${c.id}`" class="text-md font-semibold text-ink">{{ c.name }}</h2>
+          <h2 :id="`cl-${c.id}`" class="text-md font-semibold text-ink [overflow-wrap:anywhere]">{{ c.name }}</h2>
           <p class="mt-0.5 text-sm text-muted">
             <span>{{ progress(c).done }} of {{ progress(c).total }} checked</span><span v-if="progress(c).fail">, <span class="font-medium text-danger">{{ progress(c).fail }} failed</span></span><span v-if="progress(c).progress">, {{ progress(c).progress }} in progress</span>
           </p>
@@ -222,7 +230,7 @@ onKeyStroke(true, (ev) => {
           @click="toggleSection(`${c.id}:${s.name}`)"
         >
           <Icon :name="collapsed.has(`${c.id}:${s.name}`) ? 'chevron-right' : 'chevron-down'" :size="14" class="text-faint" />
-          <span class="flex-1">{{ s.name || "Checks" }}</span>
+          <span class="flex-1 [overflow-wrap:anywhere]">{{ s.name || "Checks" }}</span>
           <span class="text-xs font-normal tabular-nums text-muted">{{ s.done }}/{{ s.total }}</span>
         </button>
         <ul v-if="!collapsed.has(`${c.id}:${s.name}`)" class="pb-2">
@@ -247,18 +255,18 @@ onKeyStroke(true, (ev) => {
             </span>
 
             <div class="min-w-0 flex-1 max-md:col-span-2 max-md:row-start-2">
-              <p class="text-sm leading-6 text-ink">
+              <p class="text-sm leading-6 text-ink [overflow-wrap:anywhere]">
                 <span v-if="i.ref" class="mr-2 font-mono text-[0.75rem] text-muted">{{ i.ref }}</span>{{ i.title }}
                 <TextButton v-if="i.guidance" class="ml-1.5 align-middle" :aria-expanded="guidanceOpen.has(i.id)" @click.stop="toggleGuidance(i.id)">
                   {{ guidanceOpen.has(i.id) ? "Hide instructions" : "How to test" }}
                 </TextButton>
               </p>
-              <p v-if="guidanceOpen.has(i.id)" class="mt-1 max-w-prose whitespace-pre-line rounded-md bg-sunken px-3 py-2 text-sm leading-relaxed text-ink-2">{{ i.guidance }}</p>
+              <p v-if="guidanceOpen.has(i.id)" class="mt-1 max-w-prose whitespace-pre-line rounded-md bg-sunken px-3 py-2 text-sm leading-relaxed text-ink-2 [overflow-wrap:anywhere]">{{ i.guidance }}</p>
 
               <div v-if="noteFor === i.id" :data-note="i.id" class="mt-1.5" @click.stop>
                 <TextField v-model="noteText" placeholder="What you tested, how, and what you saw" @enter="saveNote(i)" @blur="saveNote(i)" @keydown.esc="noteFor = null" />
               </div>
-              <p v-else-if="i.note" class="mt-0.5 cursor-text whitespace-pre-line text-sm text-muted" @click.stop="editNote(i)">{{ i.note }}</p>
+              <p v-else-if="i.note" class="mt-0.5 cursor-text whitespace-pre-line text-sm text-muted [overflow-wrap:anywhere]" @click.stop="editNote(i)">{{ i.note }}</p>
 
               <NuxtLink v-if="i.finding" :to="`/engagements/${e.id}/findings/${i.finding.id}`" class="mt-1 inline-flex max-w-full items-center gap-1.5 rounded-md border border-line bg-panel px-1.5 py-0.5 text-xs hover:bg-hover" @click.stop>
                 <SeverityBadge :severity="i.finding.severity" variant="dot" short />

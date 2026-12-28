@@ -9,6 +9,9 @@ need something from you, and says so here.
 - *Accept* on the page of a new finding has a check mark, as in triage. It had the icon for taking something back.
 - Checklists can be added to an engagement again. Its two *Add checklist* buttons opened each other's menu, and
   the menus closed before a choice counted.
+- A dialog that opens from a side panel lies on top of it. *New API key* had its *Create* button behind the panel.
+- A very long word in a name no longer runs out of a dialog, a message or the checklists on a phone.
+- When the list of checklists can't be loaded, its menu says so. It said that the library was empty.
 - Notes, leads and the activity log are equally wide, so nothing jumps when you change between them.
 - An agent that submits a finding and has logged nothing in the activity log for a day is reminded of it, and the skills
   for Claude Code say more clearly what belongs there. The guide has a prompt for other agents.

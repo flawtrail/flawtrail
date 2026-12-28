@@ -17,8 +17,8 @@ import { toaster } from "../toast";
         <Info v-else :size="16" class="text-info" />
       </span>
       <div class="min-w-0 flex-1">
-        <Toast.Title class="text-sm font-medium text-ink">{{ t.title }}</Toast.Title>
-        <Toast.Description v-if="t.description" class="mt-0.5 text-xs text-muted">{{ t.description }}</Toast.Description>
+        <Toast.Title class="text-sm font-medium text-ink [overflow-wrap:anywhere]">{{ t.title }}</Toast.Title>
+        <Toast.Description v-if="t.description" class="mt-0.5 text-xs text-muted [overflow-wrap:anywhere]">{{ t.description }}</Toast.Description>
       </div>
       <Toast.ActionTrigger v-if="t.action" class="h-6 shrink-0 rounded-md px-2 text-xs font-medium text-accent hover:bg-accent-soft">{{ t.action.label }}</Toast.ActionTrigger>
       <Toast.CloseTrigger class="grid size-6 shrink-0 place-items-center rounded-md text-faint hover:bg-hover hover:text-ink" :aria-label="$t('ui.close')"><X :size="14" /></Toast.CloseTrigger>
