@@ -4,10 +4,14 @@ What changes for people who use or run Flawtrail. Versions follow
 [semantic versioning](https://semver.org); until 1.0, a new minor version can
 need something from you, and says so here.
 
-## Unreleased
+## 0.1.0-beta.15
+
+Agents can correct what they submitted, read evidence and write the report, TODOs are part of Flawtrail, and
+the words in the app are the usual ones.
 
 Nothing has to be done when you update, unless a script of yours creates API keys for agents: see the last
-point under *Agents and API keys*. The light copies below take some room beside your uploads, usually less
+point under *Agents and API keys*. An API key you have doesn't get the new permission *Edit the report* by itself.
+Findings with large screenshots get lighter copies, which take some room beside your uploads, usually less
 than half of what the originals do.
 
 ### Agents and API keys
@@ -116,7 +120,7 @@ Update the plugin under *Settings → Plugins*. It says what each version brough
 - **The triage list and the inbox work with the keyboard alone**: Tab goes from line to line, and J, K and Enter take
   the focus along.
 - Grey text is a little darker, so that all of it is easy to read, and links in a sentence are underlined.
-- Every field has a name that screen readers say, also the ones without a visible label.
+- Fields without a visible label have a name that screen readers say.
 - A settings page that isn't for you takes you to one that is, instead of an empty page.
 
 ### Small things
