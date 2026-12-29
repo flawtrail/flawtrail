@@ -4,11 +4,6 @@ What changes for people who use or run Flawtrail. Versions follow
 [semantic versioning](https://semver.org); until 1.0, a new minor version can
 need something from you, and says so here.
 
-## Unreleased
-
-- A report theme that asks for the data of a large built-in component over and over is stopped after half a second, not after
-  several.
-
 ## 0.1.0-beta.19
 
 - A report theme can draw any built-in component in its own way, such as the severity summary as a ring, and bring components
