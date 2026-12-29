@@ -5,36 +5,49 @@ body:
   - type: markdown
     attributes:
       value: |
-        **A security vulnerability? Please don't write it here.** Use *Report a vulnerability* under the Security tab.
+        **A security vulnerability? Please don't write it here.** [Report it in private](https://github.com/flawtrail/flawtrail/security/advisories/new).
 
         Leave out real findings, names, addresses and tokens, in screenshots too.
   - type: textarea
     id: what
     attributes:
       label: What happens, and what did you expect?
+      description: A screenshot helps, with example data in it.
     validations:
       required: true
   - type: textarea
     id: steps
     attributes:
       label: How can we see it ourselves?
-      description: Steps with the example data (docs/DEMO.md) help the most.
+      description: Steps in the [demo](https://demo.flawtrail.com) or with the [example data](https://flawtrail.com/docs/demo) help the most.
+      placeholder: |
+        1. Open the report of an engagement
+        2. …
     validations:
       required: true
   - type: input
     id: version
     attributes:
       label: Version
-      description: Under your name in the sidebar, choose About Flawtrail.
+      description: Under your name in the sidebar, choose *About Flawtrail*.
+      placeholder: 0.1.0-beta.19
+    validations:
+      required: true
+  - type: dropdown
+    id: installed
+    attributes:
+      label: How it runs
+      options: [Docker with compose.yaml, Kubernetes with the Helm chart, From the source, The public demo, Something else]
     validations:
       required: true
   - type: input
     id: setup
     attributes:
-      label: Where it runs
-      placeholder: Docker on Ubuntu 24.04, Firefox 140
+      label: System and browser
+      placeholder: Ubuntu 24.04, Firefox 140
   - type: textarea
     id: logs
     attributes:
       label: Messages from the browser's console or the server
+      description: "`docker compose logs web worker` has those of the server. Read them first, and take out names and addresses."
       render: text

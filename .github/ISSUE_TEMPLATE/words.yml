@@ -1,0 +1,29 @@
+name: A text or a translation
+description: A word that is wrong, hard to understand or missing, in the app, the guides or on the website
+labels: [documentation]
+body:
+  - type: input
+    id: where
+    attributes:
+      label: Where is it?
+      description: The address of the page, or the name of the guide.
+    validations:
+      required: true
+  - type: input
+    id: language
+    attributes:
+      label: Language
+      placeholder: Norwegian
+  - type: textarea
+    id: now
+    attributes:
+      label: What does it say?
+    validations:
+      required: true
+  - type: textarea
+    id: better
+    attributes:
+      label: What should it say, or what don't you understand?
+      description: You can also change it yourself. [Translating Flawtrail](https://flawtrail.com/docs/translating) says how, without knowing how to code.
+    validations:
+      required: true

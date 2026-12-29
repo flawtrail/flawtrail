@@ -5,7 +5,7 @@ are all welcome. [Translating Flawtrail](docs/TRANSLATING.md) says how to add a
 language or put a word right.
 
 Found a security vulnerability? Please follow [SECURITY.md](SECURITY.md) instead of
-opening an issue.
+opening an issue. Everybody who takes part follows the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## Before you write code
 

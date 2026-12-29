@@ -11,6 +11,10 @@ keeps the scope, the findings and the evidence of a pentest, makes the report
 Pentesters, hired consultants, AI agents and system owners work on the same
 findings.
 
+**It is a beta.** It can be used for real work, and its data comes along with every new version. But
+it is new, few people have used it, and no outside firm has tested its security yet. Keep
+[backups](docs/OPERATIONS.md#back-up), and [tell us](https://github.com/flawtrail/flawtrail/issues/new/choose) what doesn't work.
+
 - Look around in the [demo](https://demo.flawtrail.com), or [try it yourself with example data](#getting-started)
 - Install it with [Docker](docs/OPERATIONS.md) or on [Kubernetes](docs/KUBERNETES.md),
   then follow the [first steps](docs/FIRST-STEPS.md)

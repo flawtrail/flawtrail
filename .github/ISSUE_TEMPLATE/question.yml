@@ -1,0 +1,24 @@
+name: A question
+description: You can't find how to do something
+labels: [question]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Leave out real findings, names, addresses and tokens, in screenshots too.
+  - type: textarea
+    id: question
+    attributes:
+      label: What do you want to do?
+    validations:
+      required: true
+  - type: textarea
+    id: tried
+    attributes:
+      label: Where did you look, and what did you try?
+      description: Then we also know which [guide](https://flawtrail.com/docs) to make better.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Under your name in the sidebar, choose *About Flawtrail*.
