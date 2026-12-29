@@ -1,4 +1,5 @@
 import type { InternalApi } from "nitropack/types";
+import { toast } from "@flawtrail/ui";
 import type { ThemeTokens } from "@flawtrail/core";
 import type { CustomComponentSource } from "@flawtrail/renderer/custom";
 
@@ -6,6 +7,13 @@ import type { CustomComponentSource } from "@flawtrail/renderer/custom";
 
 export type ThemeMarket = InternalApi["/api/themes/market"]["get"];
 export type ThemeOffer = ThemeMarket["themes"][number];
+
+/** Adds a theme as it is, with this organisation's name in it. */
+export async function addTheme(offer: Pick<ThemeOffer, "sha256">, { tell = true } = {}) {
+  const t = await api<{ id: string; name: string; todo: string[] }>("/api/themes/market/install", { method: "POST", body: { sha256: offer.sha256 }, quiet: true });
+  if (tell) toast.success(`${t.name} is ready to use`, { description: t.todo.length ? "Your organisation's name is added. Some details still need to be filled in." : "Your organisation's name is added." });
+  return t;
+}
 
 /** Everything to draw a theme that isn't stored here. */
 export interface ThemeLook {

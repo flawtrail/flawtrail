@@ -74,7 +74,7 @@ test("a theme is seen on real pages, then added with this organisation in it", a
   await expect(card.locator(".sk-page:visible")).toHaveCount(2);
   await expectNoHorizontalOverflow(page);
 
-  await card.getByRole("button", { name: "E2E Harbour" }).click();
+  await card.getByRole("button", { name: "E2E Harbour", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "E2E Harbour" });
   await expect(dialog.getByRole("button", { name: "Add to your themes" })).toBeInViewport();
   await expect(dialog.locator(".sk-paged .sk-page").nth(3)).toBeAttached();

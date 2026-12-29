@@ -96,10 +96,10 @@ export const STARTER_EXAMPLES: StarterExample[] = [
   </table>
 </section>`,
     css: `.title { margin: 0 0 2mm; }
-table { width: 100%; border-collapse: collapse; font-family: var(--d-font-heading); font-size: var(--d-table-size); }
+table { width: 100%; table-layout: auto; border-collapse: collapse; font-family: var(--d-font-heading); font-size: var(--d-table-size); }
 th { text-align: left; font-weight: 600; color: var(--d-muted); padding: 1.4mm 2mm 1.4mm 0; border-bottom: 0.75pt solid var(--d-heading); }
 td { padding: 1.6mm 2mm 1.6mm 0; border-bottom: 0.5pt solid var(--d-border); }
-.num { text-align: right; font-variant-numeric: tabular-nums; width: 14mm; }
+.num { text-align: right; font-variant-numeric: tabular-nums; width: 1%; white-space: nowrap; }
 .total { font-weight: 650; color: var(--d-heading); }
 .sev-critical { color: var(--d-sev-critical); font-weight: 650; }
 .sev-high { color: var(--d-sev-high); font-weight: 650; }`,

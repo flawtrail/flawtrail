@@ -46,7 +46,7 @@ async function take() {
     <div v-if="about" class="flex flex-col gap-4 text-sm">
       <p class="flex flex-wrap items-center gap-2 text-muted">You have version {{ about.from }}. <PluginTrust :trust="about.trust" /></p>
       <section v-if="about.notes.length" aria-label="What is new" class="flex flex-col gap-3">
-        <div v-for="n in about.notes" :key="n.version"><h3 class="font-semibold text-ink">New in {{ n.version }}</h3><p class="mt-0.5 whitespace-pre-line text-ink-2 [overflow-wrap:anywhere]">{{ n.notes }}</p></div>
+        <div v-for="n in about.notes" :key="n.version"><h3 class="font-semibold text-ink">New in {{ n.version }}</h3><PluginNews :notes="n.notes" class="mt-0.5" /></div>
       </section>
       <section aria-label="What is kept">
         <h3 class="font-semibold text-ink">Your changes are kept</h3>

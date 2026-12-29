@@ -3,7 +3,7 @@ import { Button, Dialog, EmptyState, ErrorText, LoadingText, Notice, TextField, 
 
 // Report themes → Browse: the themes of Flawtrail itself and those other
 // organisations share, each on real pages before anyone chooses one.
-const emit = defineEmits<{ start: [preset: string]; added: [] }>();
+const emit = defineEmits<{ start: [preset: string]; changed: [] }>();
 const appName = useRuntimeConfig().public.appName;
 
 const { data, error, refresh } = canFail(await useFetch<ThemeMarket>("/api/themes/market"));
@@ -14,7 +14,7 @@ const ours = (t: ThemeOffer) => t.builtIn || t.trust === "official";
 const groups = computed(() =>
   [
     { key: "shared-themes", title: "Shared by others", about: "Themes from other organisations. Your name and logo are added when you add the theme.", themes: found.value.filter((t) => !ours(t)) },
-    { key: "official-themes", title: `Made by ${appName}`, about: "Starting points for your own theme.", themes: found.value.filter(ours) },
+    { key: "official-themes", title: `Made by ${appName}`, about: "Add one as it is, or start your own theme from it.", themes: found.value.filter(ours) },
   ].filter((g) => g.themes.length),
 );
 
@@ -51,16 +51,33 @@ async function add() {
   busy.value = true;
   problem.value = "";
   try {
-    const t = await api<{ id: string; name: string; todo: string[] }>("/api/themes/market/install", { method: "POST", body: { sha256: offer.value!.sha256 }, quiet: true });
+    const t = await addTheme(offer.value!);
     offer.value = null;
-    toast.success(`${t.name} is ready to use`, { description: t.todo.length ? "Your organisation's name is added. Some details still need to be filled in." : "Your organisation's name is added." });
-    emit("added");
+    emit("changed");
     await navigateTo(`/settings/themes/${t.id}`);
   } catch (e) {
     problem.value = errorMessage(e);
   } finally {
     busy.value = false;
   }
+}
+// From its card, one after the other, without leaving the page.
+const adding = ref(new Set<string>());
+async function onCard(t: ThemeOffer, what: () => Promise<unknown>) {
+  adding.value.add(t.sha256);
+  try {
+    await what();
+    emit("changed");
+    await refresh();
+  } catch (e) {
+    toast.error(`${t.name} couldn't be added`, { description: errorMessage(e) });
+  } finally {
+    adding.value.delete(t.sha256);
+  }
+}
+async function restore({ archived: [t] }: ThemeOffer) {
+  await api(`/api/themes/${t!.id}/archive`, { method: "POST", body: { archived: false }, quiet: true });
+  toast.success(`Restored ${t!.name}`);
 }
 function start() {
   const { id } = offer.value!;
@@ -95,7 +112,7 @@ async function lookAgain() {
       <h2 :id="g.key" class="text-md font-semibold text-ink">{{ g.title }}</h2>
       <p class="mt-0.5 mb-3 max-w-2xl text-sm text-muted">{{ g.about }}</p>
       <ul class="grid gap-4 @xl/page:grid-cols-2 @5xl/page:grid-cols-3">
-        <ThemeCard v-for="t in g.themes" :key="t.sha256" :name="t.name" :by="t.builtIn ? `Comes with ${appName}` : t.publisher" :description="t.description" :look="() => lookOf(t.sha256)" :installed="!!t.installed.length" @open="offer = t"><PluginTrust v-if="!t.builtIn" :trust="t.trust" /></ThemeCard>
+        <ThemeCard v-for="t in g.themes" :key="t.sha256" :name="t.name" :by="t.builtIn ? `Comes with ${appName}` : t.publisher" :description="t.description" :look="() => lookOf(t.sha256)" :installed="t.installed" :archived="!!t.archived.length" :refused="t.refused" :busy="adding.has(t.sha256)" @open="offer = t" @add="onCard(t, () => addTheme(t))" @restore="onCard(t, () => restore(t))"><PluginTrust v-if="!t.builtIn" :trust="t.trust" /></ThemeCard>
       </ul>
     </section>
     <LoadFailed v-if="error" title="Couldn't load the themes" :again="refresh" compact />
@@ -119,13 +136,15 @@ async function lookAgain() {
             <template v-if="look?.includes.length"><dt>Components</dt><dd>{{ listed(look.includes) }}</dd></template>
             <template v-if="offer.url"><dt>Source</dt><dd><a :href="offer.url" target="_blank" rel="noopener noreferrer nofollow" class="sk-link">{{ shortAddress(offer.url) }}</a></dd></template>
           </dl>
-          <p v-if="offer.notes" class="rounded-md bg-sunken px-3 py-2 whitespace-pre-line text-ink-2 [overflow-wrap:anywhere]">{{ offer.notes }}</p>
+          <PluginNews v-if="offer.notes" :notes="offer.notes" class="rounded-md bg-sunken px-3 py-2" />
           <p class="text-xs leading-relaxed text-muted">Themes only change how reports look. They can't run code, read your findings or connect to other systems.</p>
           <p v-if="offer.installed.length" class="text-ink-2">Already added as <template v-for="(t, i) in offer.installed" :key="t.id"><template v-if="i">, </template><NuxtLink :to="`/settings/themes/${t.id}`" class="font-medium sk-link">{{ t.name }}</NuxtLink></template>.</p>
         </template>
         <ErrorText v-if="problem || offer?.refused">{{ problem || offer?.refused }}</ErrorText>
-        <Button v-if="offer?.builtIn" variant="primary" class="w-full" :disabled="!!offer.refused" @click="start">Use as starting point</Button>
-        <Button v-else-if="offer" variant="primary" class="w-full" :loading="busy" :disabled="!look || !!offer.refused" @click="add">{{ offer.installed.length ? "Add another copy" : "Add to your themes" }}</Button>
+        <div v-if="offer" class="flex flex-col gap-2">
+          <Button v-if="!(offer.builtIn && offer.installed.length)" variant="primary" class="w-full" :loading="busy" :disabled="!look || !!offer.refused" @click="add">{{ offer.installed.length ? "Add another copy" : "Add to your themes" }}</Button>
+          <Button v-if="offer.builtIn" :variant="offer.installed.length ? 'primary' : 'secondary'" class="w-full" :disabled="!!offer.refused" @click="start">Start your own from it</Button>
+        </div>
       </div>
     </Dialog>
   </section>

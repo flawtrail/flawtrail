@@ -4,6 +4,18 @@ What changes for people who use or run Flawtrail. Versions follow
 [semantic versioning](https://semver.org); until 1.0, a new minor version can
 need something from you, and says so here.
 
+## Unreleased
+
+- New report themes are easy to add. Each card under Settings → Report themes → Browse has an *Add* button, for the themes
+  that come with Flawtrail too, and *Your themes* names those that an update brought and you haven't added. Until now, the
+  only way was to open the theme and start one of your own from it.
+- A theme that you add, rename, publish, archive or make the default shows at once wherever a theme is chosen: beside the
+  preview of a component, in *New engagement*, and in the settings of engagements and customers. They kept an old list
+  until the page was loaded again.
+- A theme that you made from another says *Based on Perimeter*, not *From Flawtrail*.
+- The example component *Findings by system* keeps its headings on one line. It broke *Critical* and *Total* in two.
+- Moving uploads between a folder and S3 reports no error for a picture that was deleted in the meantime.
+
 ## 0.1.0-beta.18
 
 Long reports are fast, a bug bounty programme brings its own scope, and many small things from everyday work are put

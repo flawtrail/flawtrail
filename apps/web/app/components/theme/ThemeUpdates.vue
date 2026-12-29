@@ -65,7 +65,7 @@ async function take() {
         <component :is="r.state ? 'div' : Checkbox" v-model="r.chosen" class="min-w-0 flex-1">
           <span class="font-medium text-ink [overflow-wrap:anywhere]">{{ r.name }}</span>
           <span v-if="r.about" class="mt-0.5 block text-ink-2">Version {{ r.about.from }} to {{ r.about.to }}</span>
-          <span v-for="n in r.about?.notes" :key="n.version" class="mt-1 block whitespace-pre-line text-muted [overflow-wrap:anywhere]"><template v-if="r.about!.notes.length > 1">{{ n.version }}: </template>{{ n.notes }}</span>
+          <span v-for="n in r.about?.notes" :key="n.version" class="mt-1 block whitespace-pre-line text-muted [overflow-wrap:anywhere]"><template v-if="r.about!.notes.length > 1">{{ n.version }}: </template>{{ n.notes.replace(/^[-*] /gm, "• ") }}</span>
         </component>
         <p v-if="r.state" role="status" :class="['flex items-center gap-1.5', r.state === 'failed' ? 'text-danger' : 'text-ink-2']">
           <Spinner v-if="r.state === 'busy'" :size="12" />

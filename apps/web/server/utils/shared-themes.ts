@@ -33,15 +33,18 @@ export function withoutTodo(v: unknown): JsonValue | undefined {
 
 /** What someone can add: each theme in its newest version. */
 export async function themeOffers() {
-  const installed = await db.Theme.where((t) => and(t.archived.eq(false), t.origin.isNotNull())).select("id", "name", "origin").all();
+  const here = await db.Theme.where((t) => t.origin.isNotNull()).orderBy((t) => t.createdAt.asc()).select("id", "name", "origin", "archived").all();
   return (await knownThemes()).flatMap(({ versions, ...t }) => {
     const v = versions.find(canBeHad) ?? versions.find((x) => x.source === "catalog" && !x.withdrawn);
     if (!v) return [];
     const hashes = new Set(versions.map((x) => x.sha256));
+    const from = here.filter((x) => hashes.has(originOf(x.origin)!.sha256));
+    const names = (archived: boolean) => from.filter((x) => x.archived === archived).map((x) => ({ id: x.id, name: x.name }));
     return {
       ...t, version: v.version, sha256: v.sha256, trust: v.trust, published: v.published, notes: v.notes, size: v.size,
       refused: canBeHad(v) ? "" : v.needs ? needsWords(v.needs) : "The list is out of date.",
-      installed: installed.filter((x) => hashes.has(originOf(x.origin)!.sha256)).map((x) => ({ id: x.id, name: x.name })),
+      installed: names(false),
+      archived: names(true),
     };
   });
 }

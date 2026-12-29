@@ -22,17 +22,29 @@ export interface WorkspaceData {
   todoWords: string[];
 }
 
-/** Library data shared by every editing view; fetched once, refreshed after library edits. */
+/** How long the lists are taken as they are. Then the next page that needs them asks again, for what colleagues and agents changed. */
+const FRESH = 60_000;
+
+/** Library data shared by every editing view; fetched once, refreshed after library edits and now and then. */
 export function useWorkspace() {
   const data = useState<WorkspaceData | null>("workspace", () => null);
   const loading = useState("workspace-loading", () => false);
+  const since = useState<number | null>("workspace-since", () => null);
 
   async function load(force = false) {
-    if (data.value && !force) return data.value;
+    if (data.value && !force) {
+      if (import.meta.client) {
+        since.value ??= Date.now();
+        // Nobody waits for it, and what is there still works without it.
+        if (Date.now() - since.value > FRESH && !loading.value) void fetchAgain();
+      }
+      return data.value;
+    }
     loading.value = true;
     try {
       const headers = import.meta.server ? useRequestHeaders(["cookie"]) : undefined;
       data.value = await $fetch<WorkspaceData>("/api/workspace", { headers });
+      if (import.meta.client) since.value = Date.now();
     } catch (e) {
       if (data.value) sayStale(e as { statusCode?: number });
       // After a change it is only brought up to date. Whoever needs it later asks again.
@@ -41,6 +53,13 @@ export function useWorkspace() {
       loading.value = false;
     }
     return data.value;
+  }
+  async function fetchAgain() {
+    since.value = Date.now();
+    const was = data.value;
+    const now = await $fetch<WorkspaceData>("/api/workspace").catch(() => null);
+    // Somebody's own change came in meanwhile, and that is newer.
+    if (now && data.value === was && JSON.stringify(now) !== JSON.stringify(was)) data.value = now;
   }
 
   /** A search and its synonym variants, for lists that are filtered in the browser. */

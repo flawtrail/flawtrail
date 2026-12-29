@@ -104,6 +104,7 @@ async function saveName() {
   }
   if (n === data.value!.name && description.value === data.value!.description) return;
   await api(`/api/themes/${id}`, { method: "PATCH", body: { name: n, description: description.value } });
+  void load(true);
   data.value!.name = n;
   data.value!.description = description.value;
 }
@@ -345,6 +346,7 @@ async function publish(note: string, keep: string[]): Promise<boolean> {
   await api(`/api/themes/${id}/publish`, { method: "POST", body: { note, keep } });
   if (comparing.value) comparing.value = false;
   await refresh();
+  void load(true);
   unpublished.value = false;
   toast.success(`Published version ${data.value?.version?.number}`, { description: "Draft reports now use it, except those set to keep another version." });
   return true;
@@ -373,13 +375,14 @@ async function discardDraft() {
 }
 async function makeDefault() {
   await api(`/api/themes/${id}/default`, { method: "POST" });
-  await refresh();
+  await Promise.all([refresh(), load(true)]);
   toast.success(`${data.value?.name} is now the default theme`);
 }
 async function duplicate() {
   if (!(await persist())) return;
   const copy = await api<{ id: string; name: string }>(`/api/themes/${id}/duplicate`, { method: "POST" });
   toast.success(`Created ${copy.name}`);
+  void load(true);
   await navigateTo(`/settings/themes/${copy.id}`);
 }
 async function exportFile() {

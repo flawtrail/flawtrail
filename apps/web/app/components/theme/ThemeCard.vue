@@ -1,11 +1,25 @@
 <script setup lang="ts">
 import { useIntersectionObserver } from "@vueuse/core";
-import { Icon } from "@flawtrail/ui";
+import { Button, Icon } from "@flawtrail/ui";
 
 // A theme someone could use, with two pages of a report in it. The pages are
 // drawn when the card comes into view.
-const props = defineProps<{ name: string; by: string; description: string; look: () => ThemeLook | Promise<ThemeLook>; installed?: boolean }>();
-const emit = defineEmits<{ open: [] }>();
+const props = defineProps<{
+  name: string;
+  by: string;
+  description: string;
+  look: () => ThemeLook | Promise<ThemeLook>;
+  /** The themes here that came from it. */
+  installed?: { id: string; name: string }[];
+  /** It was here, and somebody archived it. */
+  archived?: boolean;
+  /** Why it can't be added. */
+  refused?: string;
+  busy?: boolean;
+}>();
+const emit = defineEmits<{ open: []; add: []; restore: [] }>();
+/** What somebody made from it goes by a name of its own. */
+const added = computed(() => props.installed?.find((t) => t.name === props.name) ?? props.installed?.[0]);
 
 const card = useTemplateRef<HTMLElement>("card");
 const pages = shallowRef<ThemeLook | null>(null);
@@ -38,7 +52,14 @@ const { stop } = useIntersectionObserver(
       </h3>
       <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">{{ by }} <slot /></p>
       <p class="line-clamp-3 text-sm leading-relaxed text-ink-2">{{ description }}</p>
-      <p v-if="installed" class="mt-auto flex items-center gap-1 pt-1.5 text-xs font-medium text-success"><Icon name="circle-check" :size="13" />Added</p>
+      <div class="relative mt-auto flex min-h-8 w-fit max-w-full items-center pt-1.5">
+        <NuxtLink v-if="added" :to="`/settings/themes/${added.id}`" class="flex min-h-6 items-center gap-1 rounded-sm text-xs font-medium text-success hover:underline">
+          <Icon name="circle-check" :size="13" />{{ added.name === name ? "Added" : `Added as ${added.name}` }}
+        </NuxtLink>
+        <Button v-else-if="archived" size="sm" variant="secondary" icon="archive-restore" :loading="busy" :aria-label="`Restore ${name}`" @click="emit('restore')">Restore</Button>
+        <p v-else-if="refused" class="text-xs text-muted">{{ refused }}</p>
+        <Button v-else size="sm" variant="secondary" icon="plus" :loading="busy" :aria-label="`Add ${name}`" @click="emit('add')">Add</Button>
+      </div>
     </div>
   </li>
 </template>
