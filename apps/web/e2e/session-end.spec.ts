@@ -36,7 +36,12 @@ const session = async () => there(await db.UserSession.where({ userId: id }).fir
 /** As if nothing had happened for so long that this is left. */
 const lastSeen = (leaves: number) => db.UserSession.where({ userId: id }).updateAndCount({ lastSeenAt: new Date(Date.now() - limit + leaves) });
 const lasts = (ms: number) => db.UserSession.where({ userId: id }).updateAndCount({ expiresAt: new Date(Date.now() + ms) });
-const later = (page: Page) => page.clock.fastForward(limit);
+/** Moves the page on until it asks how much is left, and waits for the answer: before it has one, it doesn't know when to ask again. */
+const later = (page: Page) =>
+  expect(async () => {
+    const [answer] = await Promise.all([page.waitForResponse("**/api/auth/session", { timeout: 2_000 }), page.clock.fastForward(limit)]);
+    await answer.finished();
+  }).toPass({ timeout: 15_000 });
 
 test("two minutes before, one press keeps them signed in", async ({ page }) => {
   const dialog = page.getByRole("dialog", { name: "Are you still there?" });
