@@ -1,18 +1,29 @@
-import { readFile } from "node:fs/promises";
-import { basename, join } from "node:path";
+import { basename } from "node:path";
 import { env, Uri, ViewColumn, window, type WebviewPanel } from "vscode";
 import { Stopped, type Kit } from "./kit";
 import { previewPage, waitingPage } from "./pages";
+import type { Reports } from "./reports";
+import { nameOf } from "./watch";
 
 /** The theme on real pages beside its code, as the kit shows it. One panel for each theme. */
 export class Previews {
   readonly #open = new Map<string, WebviewPanel>();
   readonly #kit: Kit;
+  readonly #reports: Reports;
   readonly #icon: { light: Uri; dark: Uri };
 
-  constructor(kit: Kit, extension: Uri) {
+  constructor(kit: Kit, reports: Reports, extension: Uri) {
     this.#kit = kit;
+    this.#reports = reports;
     this.#icon = { light: Uri.joinPath(extension, "mark-light.svg"), dark: Uri.joinPath(extension, "mark-dark.svg") };
+  }
+
+  /** Once more from the start, if it is open: with another report. */
+  async again(theme: string): Promise<void> {
+    const there = this.#open.get(theme);
+    if (!there) return;
+    there.dispose();
+    await this.open(theme);
   }
 
   async open(theme: string): Promise<void> {
@@ -32,7 +43,7 @@ export class Previews {
 
     let why: string | undefined;
     try {
-      const running = await this.#kit.dev(theme, closed.signal);
+      const running = await this.#kit.dev(theme, closed.signal, this.#reports.args(theme));
       closed.signal.addEventListener("abort", () => void running.stop());
       if (closed.signal.aborted) return void (await running.stop());
       // Elsewhere when VS Code works on another computer.
@@ -49,14 +60,3 @@ export class Previews {
 }
 
 const START_AGAIN = "Start Again";
-
-/** What the theme calls itself. */
-async function nameOf(theme: string): Promise<string | undefined> {
-  const text = await readFile(join(theme, "theme.json"), "utf8").catch(() => "");
-  const [, name] = /"name"\s*:\s*"((?:[^"\\]|\\.)+)"/.exec(text) ?? [];
-  try {
-    return name && (JSON.parse(`"${name}"`) as string).slice(0, 60);
-  } catch {
-    return undefined;
-  }
-}

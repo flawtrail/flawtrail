@@ -4,6 +4,7 @@ import { Diagnostic, DiagnosticSeverity, Disposable, languages, ProgressLocation
 import { KitError, Stopped, type Kit } from "./kit";
 import { pageProblemsOf, problemsOf, progressOf, summary, type Check, type Problem } from "./problems";
 import { sheetsPage } from "./pages";
+import type { Reports } from "./reports";
 import { inside, isPart } from "./themes";
 import { watchTheme, type Themes } from "./watch";
 
@@ -14,16 +15,18 @@ const PAUSE = 300;
 /** Says what is wrong with a theme: whenever it changes, and on all of its pages when somebody asks. */
 export class Checks extends Disposable {
   readonly #kit: Kit;
+  readonly #reports: Reports;
   readonly #pictures: string;
   readonly #quick = languages.createDiagnosticCollection("flawtrail");
   /** These stay until all pages are checked again: they are a list to work through. */
   readonly #pages = languages.createDiagnosticCollection("flawtrail-pages");
   readonly #watched = new Map<string, { again: () => void; stop: Disposable }>();
 
-  constructor(kit: Kit, themes: Themes, context: ExtensionContext) {
+  constructor(kit: Kit, themes: Themes, reports: Reports, context: ExtensionContext) {
     const parts: { dispose(): unknown }[] = [];
     super(() => parts.forEach((p) => void p.dispose()));
     this.#kit = kit;
+    this.#reports = reports;
     this.#pictures = (context.storageUri ?? context.globalStorageUri).fsPath;
     const look = () => workspace.textDocuments.forEach((doc) => this.#open(themes.around(doc.uri)));
     parts.push(
@@ -85,7 +88,7 @@ export class Checks extends Disposable {
         const p = progressOf(line);
         if (p) progress.report({ message: p.message, increment: 100 / p.of });
       };
-      return this.#kit.run<Check>(["check", theme, "--visual", `--out=${pictures}`], { signal: stop.signal, told });
+      return this.#kit.run<Check>(["check", theme, "--visual", `--out=${pictures}`, ...this.#reports.args(theme)], { signal: stop.signal, told });
     });
     if (!found.visual) {
       this.#show(this.#quick, theme, problemsOf(found));

@@ -44,7 +44,8 @@ Only your own computer can open the page. A theme can't run code or load anythin
 ## In VS Code
 
 [Flawtrail Report Themes](https://marketplace.visualstudio.com/items?itemName=Flawtrail.flawtrail-themes) is an extension with the kit inside it. It shows the pages beside the code, marks what is wrong on its line, and
-completes components, their properties and everything a report has. New themes, the PDF, the Word file, `check --visual`
+completes components, their properties and everything a report has. Press the Flawtrail icon in the bar at the side to see all
+of it. New themes, the PDF, the Word file, `check --visual`
 and the file for Flawtrail are commands, and nobody has to install the kit or Node.js for it.
 
 Search for *Flawtrail* in the Extensions view. [What it does](../packages/vscode/README.md).
@@ -99,9 +100,9 @@ flawtrail-theme reference severity-summary     # one component, and what your ow
 ```
 
 `init` puts a `$schema` line in the JSON files, so an editor such as VS Code completes them and marks
-mistakes. It isn't part of the theme. VS Code asks first whether it may load the schema from the
-address in that line. The Flawtrail extension for VS Code does the same without loading anything, and
-`init --no-schema` leaves the line out.
+mistakes. It isn't part of the theme. Without our extension, VS Code says that the address is untrusted
+until you allow it: hold the pointer over the line and choose **Configure Trusted Domains**. With the extension it just works,
+and `init --no-schema` leaves the line out.
 
 ## In a pipeline
 

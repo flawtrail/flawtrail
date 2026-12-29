@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { pageProblemsOf, problemsOf, progressOf, summary, type Check, type PageFinding } from "../src/problems";
@@ -80,11 +81,18 @@ describe("the schemas", () => {
     const ours = "https://raw.githubusercontent.com/flawtrail/flawtrail/main/packages/theme-kit/schemas/theme.schema.json";
     const vscode = (settings: Record<string, unknown>) => ({ get: <T>(key: string) => settings[key] as T });
     const now = vscode({ enable: true, trustedDomains: { "https://json-schema.org/": true } });
+    const theirs = "https://example.com/schemas/theme.schema.json";
     expect(namesItsSchema('{ "id": "x" }', now)).toBe(false);
-    expect(namesItsSchema(names(ours), now)).toBe(false);
+    expect(namesItsSchema(names(ours), now)).toBe(true);
+    expect(namesItsSchema(names(theirs), now)).toBe(false);
     expect(namesItsSchema(names("../schemas/theme.schema.json"), now)).toBe(true);
-    expect(namesItsSchema(names(ours), vscode({ trustedDomains: { "https://raw.githubusercontent.com/flawtrail/": true } }))).toBe(true);
-    expect(namesItsSchema(names(ours), vscode({}))).toBe(true);
+    expect(namesItsSchema(names(theirs), vscode({ trustedDomains: { "https://example.com/": true } }))).toBe(true);
+    expect(namesItsSchema(names(theirs), vscode({}))).toBe(true);
     expect(namesItsSchema(names(ours), vscode({ enable: false }))).toBe(false);
+  });
+  it("are at addresses that VS Code trusts, since package.json names them, and match no file of any project there", () => {
+    const { contributes } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { contributes: { jsonValidation: { fileMatch: string; url: string }[] } };
+    expect(contributes.jsonValidation.map((v) => v.url).sort()).toEqual(["component", "report", "settings", "theme"].map((name) => `https://raw.githubusercontent.com/flawtrail/flawtrail/main/packages/theme-kit/schemas/${name}.schema.json`));
+    expect(new Set(contributes.jsonValidation.map((v) => v.fileMatch))).toEqual(new Set(["!/**"]));
   });
 });

@@ -53,9 +53,9 @@ export class Kit {
   }
 
   /** Shows a theme on a page of its own until it is stopped. */
-  async dev(folder: string, signal?: AbortSignal): Promise<Running> {
+  async dev(folder: string, signal?: AbortSignal, more: string[] = []): Promise<Running> {
     signal?.throwIfAborted();
-    const { child, ended } = this.#start(["dev", folder, "--in-editor", "--port=0"]);
+    const { child, ended } = this.#start(["dev", folder, "--in-editor", "--port=0", ...more]);
     const said = lastWords(child);
     let stopped = false;
     const stop = () => ((stopped = true), this.#stop(child));

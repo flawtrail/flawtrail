@@ -69,11 +69,14 @@ export class Code {
       env: clean,
       timeout: 60_000,
     });
-    // Without this a download asks with a dialog of the system, on somebody's screen.
-    await app.evaluate(({ session }, to) => void session.defaultSession.on("will-download", (_: unknown, item: { setSavePath(path: string): void; getFilename(): string }) => item.setSavePath(`${to}/${item.getFilename()}`)), profile);
     const page = await app.firstWindow();
-    await app.evaluate(({ BrowserWindow }, s) => BrowserWindow.getAllWindows()[0]!.setContentSize(s.width, s.height), size);
     await page.locator(".monaco-workbench").waitFor({ timeout: 60_000 });
+    // While VS Code starts, an answer can get lost ("garbage collected"), so this waits for the window.
+    await app.evaluate(({ BrowserWindow, session }, { size, to }) => {
+      BrowserWindow.getAllWindows()[0]!.setContentSize(size.width, size.height);
+      // Without this a download asks with a dialog of the system, on somebody's screen.
+      session.defaultSession.on("will-download", (_: unknown, item: { setSavePath(path: string): void; getFilename(): string }) => item.setSavePath(`${to}/${item.getFilename()}`));
+    }, { size, to: profile });
     return new Code(app, page, profile);
   }
 
@@ -99,8 +102,8 @@ export class Code {
   }
 
   /** Chooses from the list at the top of the window. Right after the start it isn't complete. */
-  async #choose(key: string, text: string, label: string): Promise<void> {
-    const row = this.page.locator(".quick-input-list .monaco-list-row", { hasText: label }).first();
+  async #choose(key: string, text: string, label: string, folder = ""): Promise<void> {
+    const row = this.page.locator(".quick-input-list .monaco-list-row", { hasText: label }).filter({ hasText: folder }).first();
     for (let tries = 5; ; tries--) {
       await this.page.keyboard.press(key);
       const box = this.page.locator(".quick-input-widget input.input");
@@ -112,8 +115,9 @@ export class Code {
   }
 
   async openFile(path: string): Promise<void> {
-    const name = path.split("/").at(-1)!;
-    await this.#choose("Control+P", path, name);
+    const [name = "", folder] = path.split("/").reverse();
+    // The list has files with the same name in other folders until it is filtered.
+    await this.#choose("Control+P", path, name, folder);
     await this.page.locator(`.tab.active[data-resource-name="${name}"]`).waitFor();
   }
 

@@ -5,6 +5,8 @@ import { jsonSupport } from "./json";
 import { Kit } from "./kit";
 import { templateSupport } from "./language";
 import { Previews } from "./preview";
+import { Reports } from "./reports";
+import { themesView } from "./view";
 import { Themes } from "./watch";
 
 let kit: Kit | undefined;
@@ -16,9 +18,10 @@ export async function activate(context: ExtensionContext): Promise<void> {
     return chrome ? { CHROME_PATH: chrome } : {};
   });
   const themes = new Themes();
-  const checks = new Checks(kit, themes, context);
-  const previews = new Previews(kit, context.extensionUri);
-  context.subscriptions.push(themes, checks, templateSupport(kit, themes), jsonSupport(at("kit/schemas"), themes), registerCommands({ kit, themes, previews, checks, shipped: at("kit/themes") }));
+  const reports = new Reports(context.workspaceState);
+  const checks = new Checks(kit, themes, reports, context);
+  const previews = new Previews(kit, reports, context.extensionUri);
+  context.subscriptions.push(themes, reports, checks, themesView(themes, reports), reports.onDidChange((theme) => previews.again(theme)), templateSupport(kit, themes), jsonSupport(at("kit/schemas"), themes), registerCommands({ kit, themes, reports, previews, checks, shipped: at("kit/themes") }));
   await themes.find();
 }
 

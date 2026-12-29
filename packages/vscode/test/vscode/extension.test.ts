@@ -106,6 +106,41 @@ describe("the preview", () => {
   });
 });
 
+describe("the view at the side", () => {
+  const rows = () => code!.page.locator('.pane-body [role="treeitem"]');
+  const row = (name: string) => rows().filter({ hasText: name }).first();
+  const show = () => code!.press(code!.page.locator('.activitybar [aria-label="Flawtrail"]').first());
+
+  it("has every theme with what can be done with it, but no copies that a program left, and shows a report of one's own", async () => {
+    const folder = await open("work", { fernlight: shipped("fathom"), ".checks/copy": shipped("fathom") });
+    writeFileSync(join(folder, "portal.json"), JSON.stringify({ title: "Kelpie portal", findings: [] }));
+    await show();
+    await soon(async () => expect(await rows().allInnerTexts()).toEqual(["Fathomfernlight", "Open Preview", "Reportmade-up", "Check All Pages", "Make a PDF", "Make a Word File", "Pack for Flawtrail"]));
+
+    await code!.press(row("Open Preview"));
+    const title = (text: string) => soon(async () => expect(await code!.previews()[0]!.locator(".cover-title h1, .fa-map-head h1").first().innerText()).toContain(text));
+    await title("Customer");
+    await code!.press(row("Report"));
+    await code!.answer("A file of your own");
+    await code!.answer(join(folder, "portal.json"));
+    await title("Kelpie portal");
+    expect(code!.previews()).toHaveLength(1);
+    await row("portal.json").waitFor();
+    await code!.press(row("Report"));
+    await code!.answer("Made-up reports");
+    await title("Customer");
+    await soon(() => expect(kits(folder)).toHaveLength(1), 8000);
+  });
+
+  it("says how to begin in a folder without a theme", async () => {
+    await open("empty", {});
+    await show();
+    await code!.page.getByText("There is no report theme in this folder yet.").waitFor();
+    await code!.press(code!.page.locator(".pane-body").getByRole("button", { name: "New Theme" }));
+    await code!.page.locator(".quick-input-widget:visible", { hasText: "A small theme" }).waitFor();
+  });
+});
+
 describe("problems", () => {
   it("are at their line, whoever changes the file, and go when it is right again", async () => {
     const folder = await open("Mine og dine æøå", { "deeper/fernlight": shipped("fathom") });
@@ -134,6 +169,9 @@ describe("the JSON files of a theme", () => {
     const folder = await open("work", { fernlight: shipped("fathom") });
     change(join(folder, "fernlight/theme.json"), "{", `{\n${line}`);
     await code!.openFile("fernlight/theme.json");
+    await code!.page.waitForTimeout(1500);
+    expect((await code!.problems()).filter((p) => /schema/.test(p))).toEqual([]);
+    await code!.press(code!.page.locator('.tab[data-resource-name="theme.json"]'));
     const keys = code!.page.keyboard;
     await keys.press("Control+Home");
     await keys.press("End");
@@ -187,8 +225,8 @@ describe("styles.css", () => {
 });
 
 describe("commands", () => {
-  const THEME = ["Check All Pages", "Make a PDF", "Make a Word File", "Open Preview", "Pack for Flawtrail"];
-  const ALWAYS = ["New Theme", "Open a Theme File as a Folder"];
+  const THEME = ["Check All Pages", "Choose the Report", "Make a PDF", "Make a Word File", "Open Preview", "Pack for Flawtrail"];
+  const ALWAYS = ["Focus on Report Themes View", "New Theme", "Open a Theme File as a Folder"];
   const named = (names: string[]) => names.map((n) => `Flawtrail: ${n}`).sort();
 
   it("make a theme in a folder without one, pack it, and open the file again", async () => {

@@ -22,17 +22,21 @@ The file is then in `packages/vscode/dist`: choose **Install from VSIX** in the 
 
 ## The first theme
 
-1. Open a folder, press F1 and choose **Flawtrail: New Theme**. Start from a small theme or from one that comes with Flawtrail.
-2. Its pages open beside it. Change something and save: the page follows, and stays where you were.
-3. When you are done, choose **Flawtrail: Pack for Flawtrail**, and add the file in Flawtrail under **Settings → Report
-   themes → Import**.
+Press the Flawtrail icon in the bar at the side of VS Code. All you can do with a theme is there.
 
-To change a theme you already have, export it from Flawtrail and choose **Flawtrail: Open a Theme File as a Folder**.
+1. Choose **New Theme**, and start from a small one or from one that comes with Flawtrail. To change a theme you already
+   have, export it from Flawtrail and choose **Open a Theme File** instead, or open its folder.
+2. Choose **Open Preview**. Its pages come up beside the code. Change something and save: the page follows, and stays where you were.
+3. When you are done, choose **Pack for Flawtrail**, and add the file in Flawtrail under **Settings → Report themes → Import**.
+
+![The themes of the open folder at the side, with all that can be done with them](pictures/view-dark.png)
 
 ## What it does
 
 - **Open Preview**, at the top right of a theme's files, shows a made-up report with 0, 5, 50 or 200 findings, all
   components, and the PDF and Word files.
+- **Report** shows the theme with a report of your own instead: a JSON file that you or an agent wrote. The preview, the PDF,
+  the Word file and **Check All Pages** use it. `flawtrail-theme reference report` in the [theme kit](../../docs/THEME-KIT.md) says how to write one.
 - **Problems** are at their file and line, each time you save.
 - **Check All Pages** lays out ten reports and finds text that is cut off or hard to read, missing pictures, empty
   pages, dead links and more. It takes about half a minute. **Show Pages** then shows all of them: look at them too.
@@ -44,7 +48,8 @@ To change a theme you already have, export it from Flawtrail and choose **Flawtr
 
 ![The fields of a finding, suggested in a template](pictures/completion-dark.png)
 
-The commands are also in the menu that a theme's folder has in the Explorer. Several themes in one folder work, at any depth.
+The commands are also in the menu that a theme's folder has in the Explorer, and in the list you get with F1. Several themes in
+one folder work, at any depth. Folders whose name starts with a dot are left out.
 
 ## Good to know
 
@@ -53,8 +58,8 @@ The commands are also in the menu that a theme's folder has in the Explorer. Sev
 - After a click in the preview the keyboard belongs to that page. Click in the code before you press F1 again.
 - A theme can't run code or load anything from elsewhere. Still, in a folder you haven't trusted nothing starts by itself:
   you choose the commands, and problems and completion wait.
-- If VS Code asks whether it may load a schema from GitHub, you don't need it: the extension has the same one. Take the
-  line `$schema` out, and the question goes away.
+- When a JSON file has a line `$schema` with an address at GitHub, VS Code gets the schema from there. Without the line, the
+  extension uses the same one that it has with it, and nothing is loaded.
 - To put a theme straight into Flawtrail, use [`flawtrail theme push`](../../docs/COMMAND-LINE.md#report-themes) in a terminal.
 
 The licence is [AGPL-3.0](../../LICENSE).

@@ -42,7 +42,7 @@ writeFileSync(join(out, "readme.md"), onGitHub(readFileSync(join(here, "README.m
 cpSync(join(root, "LICENSE"), join(out, "LICENSE.txt"));
 cpSync(join(root, "brand/social/avatar.png"), join(out, manifest.icon));
 for (const mark of ["mark-light.svg", "mark-dark.svg"]) cpSync(join(root, "brand/logo", mark), join(out, mark));
-for (const file of ["css.language.json", "css.grammar.json", "src/start-kit.mjs"]) cpSync(join(here, file), join(out, file.split("/").at(-1)));
+for (const file of ["view.svg", "css.language.json", "css.grammar.json", "src/start-kit.mjs"]) cpSync(join(here, file), join(out, file.split("/").at(-1)));
 cpSync(kit, join(out, "kit"), { recursive: true });
 
 // The licences of what is in the program ask to come along. The kit has its own list.

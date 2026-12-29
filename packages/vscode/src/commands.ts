@@ -4,19 +4,21 @@ import { commands, Disposable, env, ProgressLocation, Uri, window, workspace } f
 import type { Checks } from "./checks";
 import { Stopped, type Kit } from "./kit";
 import type { Previews } from "./preview";
+import type { Reports } from "./reports";
 import { folderName, inside } from "./themes";
 import type { Themes } from "./watch";
 
 interface Parts {
   kit: Kit;
   themes: Themes;
+  reports: Reports;
   previews: Previews;
   checks: Checks;
   /** The themes that come with the kit. */
   shipped: string;
 }
 
-export function registerCommands({ kit, themes, previews, checks, shipped }: Parts): Disposable {
+export function registerCommands({ kit, themes, reports, previews, checks, shipped }: Parts): Disposable {
   /** A command about one theme: the one it was pressed on, or the one that is open. */
   const onTheme = (name: string, work: (theme: string) => Promise<unknown>) => command(name, async (uri) => {
     const theme = await themes.choose(uri);
@@ -26,8 +28,26 @@ export function registerCommands({ kit, themes, previews, checks, shipped }: Par
   const make = (format: "pdf" | "docx", what: string) => async (theme: string) => {
     const to = await window.showSaveDialog({ defaultUri: beside(theme, `${basename(theme)}.${format}`), filters: { [what]: [format] } });
     if (!to) return;
-    await busy(`Making ${basename(to.fsPath)}`, (signal) => kit.run(["render", theme, `--format=${format}`, `--out=${to.fsPath}`], { signal }));
-    if ((await window.showInformationMessage(`${basename(to.fsPath)} is ready, with a made-up report of 5 findings.`, "Open")) === "Open") await env.openExternal(to);
+    await busy(`Making ${basename(to.fsPath)}`, (signal) => kit.run(["render", theme, `--format=${format}`, `--out=${to.fsPath}`, ...reports.args(theme)], { signal }));
+    const own = reports.of(theme);
+    if ((await window.showInformationMessage(`${basename(to.fsPath)} is ready, with ${own ? basename(own) : "a made-up report of 5 findings"}.`, "Open")) === "Open") await env.openExternal(to);
+  };
+
+  /** A report of one's own, to see a theme with what it will be used for. */
+  const chooseReport = async (theme: string) => {
+    const MADE_UP = "Made-up reports";
+    const from = await window.showQuickPick(
+      [
+        { label: MADE_UP, detail: "With 0, 5, 50 or 200 findings" },
+        { label: "A file of your own…", detail: "A report written as JSON, by you or by an agent" },
+      ],
+      { title: "Report", placeHolder: "Show the theme with" },
+    );
+    if (!from) return;
+    if (from.label === MADE_UP) return reports.choose(theme, undefined);
+    const now = reports.of(theme);
+    const [file] = (await window.showOpenDialog({ title: "Choose a report", openLabel: "Choose", defaultUri: now ? Uri.file(now) : Uri.file(dirname(theme)), filters: { Report: ["json"] } })) ?? [];
+    if (file) await reports.choose(theme, file.fsPath);
   };
 
   const pack = async (theme: string) => {
@@ -77,6 +97,7 @@ export function registerCommands({ kit, themes, previews, checks, shipped }: Par
 
   return Disposable.from(
     onTheme("openPreview", (theme) => previews.open(theme)),
+    onTheme("chooseReport", chooseReport),
     onTheme("checkPages", (theme) => checks.allPages(theme)),
     onTheme("makePdf", make("pdf", "PDF")),
     onTheme("makeWord", make("docx", "Word")),

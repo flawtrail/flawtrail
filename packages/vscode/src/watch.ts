@@ -1,8 +1,9 @@
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { commands, Disposable, EventEmitter, RelativePattern, Uri, window, workspace, type TextDocument } from "vscode";
-import { inside, isThemeJson, themeAround } from "./themes";
+import { inside, isPart, isThemeJson, themeAround } from "./themes";
 
-/** The themes in the open folders, at any depth. */
+/** The themes in the open folders, at any depth. In a folder whose name starts with a dot are copies that a program made. */
 export class Themes extends Disposable {
   readonly #found = new Set<string>();
   readonly #changed = new EventEmitter<void>();
@@ -28,7 +29,7 @@ export class Themes extends Disposable {
 
   async find(): Promise<void> {
     this.#found.clear();
-    await this.#look(await workspace.findFiles("**/theme.json", "**/node_modules/**", 1000));
+    await this.#look(await workspace.findFiles("**/theme.json", "{**/node_modules/**,**/.*/**}", 1000));
   }
 
   /** The theme that a file is in. */
@@ -53,6 +54,7 @@ export class Themes extends Disposable {
 
   async #look(uris: Uri[]): Promise<void> {
     for (const uri of uris) {
+      if (!isPart(workspace.asRelativePath(uri, false))) continue;
       const text = await workspace.fs.readFile(uri).then((b) => new TextDecoder().decode(b), () => "");
       // Once a theme it stays one while its file is there, also when that is empty for a moment.
       if (isThemeJson(text)) this.#found.add(Uri.joinPath(uri, "..").fsPath);
@@ -69,6 +71,17 @@ export class Themes extends Disposable {
     void commands.executeCommand("setContext", "flawtrail.themes", this.all);
     void commands.executeCommand("setContext", "flawtrail.themeFolders", this.all.flatMap((t) => [t, ...["templates", "components", "assets"].map((part) => join(t, part))]));
     this.#changed.fire();
+  }
+}
+
+/** What the theme calls itself. */
+export async function nameOf(theme: string): Promise<string | undefined> {
+  const text = await readFile(join(theme, "theme.json"), "utf8").catch(() => "");
+  const [, name] = /"name"\s*:\s*"((?:[^"\\]|\\.)+)"/.exec(text) ?? [];
+  try {
+    return name && (JSON.parse(`"${name}"`) as string).slice(0, 60);
+  } catch {
+    return undefined;
   }
 }
 
