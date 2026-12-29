@@ -1,7 +1,7 @@
 {
   "id": "flawtrail",
   "name": "Flawtrail",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "The product's own look: every finding is a dot on the logo's trail, red until somebody works on it and green when it is fixed.",
   "publisher": "Flawtrail",
   "license": "MIT",
@@ -36,6 +36,6 @@
     },
     "tables": { "style": "minimal", "borderColor": "#d9d6f5", "headerBackground": "#f1f0ff", "headerText": "#1c1d38", "stripe": "#f8f7ff" },
     "components": { "radius": 6, "calloutStyle": "tinted", "info": "#6046d8", "success": "#0e9a6b", "warning": "#b87a10", "danger": "#db4439" },
-    "severity": { "critical": "#241a66", "high": "#4c34b8", "medium": "#7b66e3", "low": "#b3a7f2", "info": "#dcd7fa", "style": "solid" }
+    "severity": { "critical": "#241a66", "high": "#4c34b8", "medium": "#7863dd", "low": "#b3a7f2", "info": "#dcd7fa", "style": "solid" }
   }
 }

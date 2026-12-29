@@ -110,7 +110,8 @@
       "log": "skrive i aktivitetsloggen",
       "imports": "importere skanninger",
       "engagements": "opprette oppdrag",
-      "report": "redigere rapporten"
+      "report": "redigere rapporten",
+      "themes": "opprette og redigere rapporttemaer"
     },
     "worksIn": "Nøkkelen virker i {{where}}.",
     "worksInAll": "Nøkkelen virker i alle oppdrag {{name}} kan skrive i.",
@@ -134,7 +135,8 @@
       "unseen_one": "{{count}} oppdrag du ikke kan åpne",
       "unseen_other": "{{count}} oppdrag du ikke kan åpne",
       "own": "Bare oppdrag den oppretter",
-      "none": "Ingen oppdrag lenger"
+      "none": "Ingen oppdrag lenger",
+      "themes": "Bare rapporttemaer, ingen oppdrag"
     },
     "canDo": "Kan {{what}}.",
     "of": "{{key}}, for {{person}}",
@@ -164,7 +166,12 @@
     "revokeTheirs": "Vil du trekke tilbake «{{key}}» for {{person}}? Det som bruker den, slutter å virke med en gang. Dette kan ikke angres.",
     "isRevoked": "{{name}} er trukket tilbake",
     "report": "Redigere rapporten",
-    "reportHelp": "Skrive i rapporten til den er levert, og endre funn andre har skrevet til de går til kvalitetssikring. Av til du slår det på."
+    "reportHelp": "Skrive i rapporten til den er levert, og endre funn andre har skrevet til de går til kvalitetssikring. Av til du slår det på.",
+    "themes": "Opprette og redigere rapporttemaer",
+    "themesHelp": "Alle rapporttemaene i organisasjonen, uansett hvilke oppdrag du velger. Det den endrer, er et utkast til et menneske publiserer det. Av hvis du ikke slår det på.",
+    "youMayNotDesign": "Du kan ikke administrere rapporttemaer selv.",
+    "notForConsultancies": "{{name}} jobber i et konsulentselskap, så agentene deres kan ikke redigere rapporttemaene deres.",
+    "worksOnThemes": "Nøkkelen virker på rapporttemaer, og ikke i noe oppdrag."
   },
   "agents": {
     "about": "La AI-agenter, skannere og skript arbeide i Flawtrail. Det en agent sender inn, venter i triage til et menneske godtar det.",
@@ -212,6 +219,7 @@
     "activate": "Aktiver",
     "isActive": "{{name}} er aktiv",
     "isActiveAbout": "API-nøklene og tilkoblingene virker igjen.",
-    "isOff": "{{name}} er deaktivert"
+    "isOff": "{{name}} er deaktivert",
+    "cantDesign": "Den kan ikke redigere rapporttemaer nå, fordi den som opprettet nøkkelen, ikke kan administrere dem lenger. Opprett en ny nøkkel."
   }
 }

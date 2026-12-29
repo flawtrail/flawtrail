@@ -1,8 +1,7 @@
 import { loadTexts } from "@flawtrail/i18n/files";
 import { describe, expect, it } from "vitest";
-import { COVER_LAYOUTS, SAMPLE_DOCUMENT, SAMPLE_META, SAMPLE_REPORT_DATA, STANDARD_THEME_CODE, build, defaultMeta, parseThemeTokens, type DocNode, type ReportData } from "@flawtrail/core";
+import { BUILTIN_CATALOGUE, COVER_LAYOUTS, SAMPLE_DOCUMENT, SAMPLE_META, SAMPLE_REPORT_DATA, STANDARD_THEME_CODE, build, defaultMeta, parseThemeTokens, type DocNode, type ReportData } from "@flawtrail/core";
 import { openZip } from "@flawtrail/core/unzip";
-import { BUILTIN_CATALOGUE } from "../src/components/catalogue";
 import { STARTER_EXAMPLES, type CustomComponentSource } from "../src/custom";
 import { DRAWN } from "../src/docx/components";
 import { wordFile, type Picture, type PrintedReport, type WordOptions } from "../src/docx";
@@ -105,6 +104,25 @@ describe("a Word file of the example report", () => {
     expect(kept).toEqual(kept.map((_, i) => i < kept.length - 1));
   });
 
+  it("says Internal, Confidential, Draft and DRAFT in the language of the report, until the theme has words of its own", async () => {
+    const info = doc(p("Text"), cmp("doc-info", {}));
+    const said = async (label: string, look = {}, meta: Partial<PrintedReport["meta"]> = {}) => {
+      const all = await parts(report(info, { look, meta: { ...SAMPLE_META, language: "nb", label, ...meta } as PrintedReport["meta"] }));
+      return Object.entries(all).filter(([k]) => /(document|header\d*|footer\d*)\.xml$/.test(k)).map(([, v]) => `${words(v)}\n${[...v.matchAll(/string="([^"]*)"/g)].map((m) => m[1]).join("\n")}`).join("\n");
+    };
+    const draft = await said("strictly-confidential", {}, { status: "draft" });
+    for (const s of ["Strengt konfidensielt", "Utkast", "UTKAST"]) expect(draft).toContain(s);
+    expect(draft).not.toMatch(/confidential|draft/i);
+    expect(await said("internal", {}, { status: "final" })).toMatch(/Intern\b[^]*Endelig/);
+    const own = { labels: [{ key: "confidential", name: "TLP:AMBER" }], watermark: { text: "Not finished" } };
+    const theirs = await said("confidential", own, { status: "draft" });
+    expect(theirs).toContain("TLP:AMBER");
+    expect(theirs).toContain("Not finished");
+    expect(theirs).not.toMatch(/Konfidensielt|UTKAST/);
+    // A key that every object has is no classification of ours.
+    expect(await said("constructor", { labels: [{ key: "constructor", name: "Confidential" }] })).toContain("Confidential");
+  });
+
   it("carries the theme, the classification and the page numbers", async () => {
     const look = { colors: { heading: "#123456" }, fonts: { heading: "Inter" }, typography: { h1: { size: 23 } }, page: { size: "Letter" }, identity: { companyName: "Nordlys & Co" } };
     const all = await parts(report(SAMPLE_DOCUMENT, { look }));
@@ -156,6 +174,20 @@ describe("a Word file of the example report", () => {
     expect(longest).toBeGreaterThan(500);
   });
 
+  it("writes a title with a long word in smaller letters, as on the pages", async () => {
+    const LONG = "Personopplysningsbehandlingssystem";
+    const size = async (title: string, look = {}) => Number(/w:styleId="Title".*?<w:sz w:val="(\d+)"/s.exec((await parts(report(SAMPLE_DOCUMENT, { look, meta: { ...SAMPLE_META, title } as never })))["word/styles.xml"]!)![1]) / 2;
+    expect(await size("The customer platform and everything that belongs to it")).toBe(34);
+    expect(await size("web-app-backend-and-mobile-app")).toBe(34);
+    const wide = await size(`The ${LONG} of Kelpie Pay`);
+    expect(wide).toBeLessThan(25);
+    expect(wide).toBeGreaterThan(18);
+    // Beside the coloured part there is less room, and every letter of a monospaced font is a wide one.
+    expect(await size(LONG, { cover: { layout: "split" } })).toBeLessThan(wide * 0.7);
+    expect(await size("Utilitarian-illicitilliberalities", { fonts: { heading: "JetBrains Mono" } })).toBeLessThan(await size("Utilitarian-illicitilliberalities"));
+    expect(await size("x".repeat(300))).toBe(12);
+  });
+
   it.each(COVER_LAYOUTS)("has the %s cover on one page", async (layout) => {
     const look = { cover: { layout, image: { assetId: "photo" }, footerText: "Not public" }, identity: { companyName: "Acme", logo: { assetId: "logo" } } };
     const all = await parts(report(SAMPLE_DOCUMENT, { look }), { pictures: async (s) => new Map(s.map((x) => [x, picture])) });
@@ -199,10 +231,13 @@ describe("components", () => {
 
   it("makes charts Word can open and change", async () => {
     const chart = (type: string) => cmp("chart", { type, title: `As a ${type}`, rows: [{ label: "A & B", value: 3, value2: 5 }, { label: "C", value: "4,5" }, { label: "D", value: -2, value2: 1 }] });
-    const all = await parts(report(doc(...["column", "line", "bar", "donut"].map(chart), cmp("chart", { rows: [] }))));
+    const all = await parts(report(doc(...["column", "line", "bar", "donut", "gauge"].map(chart), cmp("chart", { rows: [] }))));
     const charts = Object.keys(all).filter((k) => /^word\/charts\/chart\d+\.xml$/.test(k));
-    expect(charts).toHaveLength(4);
+    expect(charts).toHaveLength(5);
     expect(all[charts[0]!]).toContain("A &amp; B");
+    // A gauge is half a ring: 3 of 100, the rest of it, and as much again that can't be seen.
+    const gauge = Object.values(all).find((x) => x.includes("<c:firstSliceAng val=\"270\"/>"))!;
+    expect([...gauge.matchAll(/<c:val>.*?<\/c:val>/gs)].flatMap((m) => [...m[0].matchAll(/<c:v>([\d.]+)<\/c:v>/g)].map((v) => Number(v[1])))).toEqual([0.03, 0.97, 1]);
   });
 
   const custom = (name: string, template: string, extra: Partial<CustomComponentSource> = {}): CustomComponentSource => ({ name, label: name, description: "", icon: "box", inline: false, args: [], template, css: ".x { color: red }", version: 1, ...extra }) as CustomComponentSource;

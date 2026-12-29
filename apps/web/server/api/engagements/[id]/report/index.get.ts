@@ -16,13 +16,15 @@ export default defineEventHandler(async (event) => {
     db.CommentThread.where({ engagementId: id, findingId: null, resolved: false }).groupBy("field").aggregate((all) => ({ n: all.count() })),
   ]);
   const unread = await unreadSections(id);
-  const sections = await db.ReportSection.where({ engagementId: id }).orderBy((r) => r.order.asc()).select("id", "title", "order", "content", "updatedAt").all();
+  const sections = await db.ReportSection.where({ engagementId: id }).orderBy((r) => r.order.asc()).select("id", "title", "role", "order", "content", "updatedAt").all();
   return {
     sections: sections.map((s) => ({ ...s, changedByAgent: unread.get(s.id) ?? null, updatedAt: s.updatedAt.toISOString(), openThreads: threads.find((t) => t.field === s.id)?.n ?? 0 })),
     content: r.content,
     data: r.data,
     meta: r.meta,
     tokens: r.tokens,
+    /** What its theme is called. */
+    theme: r.themeName,
     ...lib,
     versions,
     pictures: await pictureSizes(r.data),

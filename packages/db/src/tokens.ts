@@ -23,6 +23,9 @@ export function secretKey(): Buffer {
 /** What a print token opens: one engagement's report as it is printed, which is a version, the live report, or that with drafts. Or its customer letter. */
 export const printSubject = (engagementId: string, o: { version?: number | null; drafts?: boolean; letter?: boolean }): string => `print:${engagementId}:${o.letter ? "letter" : o.version ? `v${o.version}` : o.drafts ? "drafts" : "live"}`;
 
+/** The draft of a theme, as it was at that revision, with a made-up report. */
+export const themePrintSubject = (themeId: string, revision: string): string => `print:theme-${themeId}:${revision}`;
+
 /** The engagement a print token is for, or null. */
 export const printedEngagement = (token: string | null | undefined): string | null => /^print:([^:]+):/.exec(verifyToken(token) ?? "")?.[1] ?? null;
 

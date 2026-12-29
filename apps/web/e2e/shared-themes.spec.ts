@@ -113,7 +113,7 @@ test("a new version keeps what was changed here, and can be undone", async ({ pa
 
   await list({ text: harbour("1.1.0", { accent: "#ff0000", css: "letter-spacing: 1px;" }), notes: "More room in the footer." }, { text: first });
   await page.goto("/settings/themes");
-  await page.getByRole("button", { name: `Update ${added.name} to version 1.1.0` }).click();
+  await page.getByRole("button", { name: `Update to 1.1.0: ${added.name}` }).click();
   const dialog = page.getByRole("dialog", { name: "Version 1.1.0 of" });
   await expect(dialog).toContainText("More room in the footer.");
   await expect(dialog).toContainText("Accent and Contact address");

@@ -10,6 +10,11 @@
     "author": "Author",
     "reference": "Reference",
     "classification": "Classification",
+    "internal": "Internal",
+    "confidential": "Confidential",
+    "strictlyConfidential": "Strictly confidential",
+    "final": "Final",
+    "watermark": "DRAFT",
     "status": "Status",
     "title": "Title",
     "approvedBy": "Approved by",
@@ -417,6 +422,16 @@
     "allFixed": "All of them are fixed, and shown as rings.",
     "ringsFixed_one": "The ring is fixed.",
     "ringsFixed_other": "The {{count}} rings are fixed."
+  },
+  "sections": {
+    "summary": "Executive summary",
+    "summaryGuide": "[TODO: Summarise the overall security posture in two or three short paragraphs for a reader who will not read the rest: what was tested, the most serious problems, and what to do first.]",
+    "scope": "Scope and approach",
+    "scopeGuide": "[TODO: Describe the objective of the test, the test period, the accounts and access the testers were given, and anything that limited the testing.]",
+    "overview": "Summary of findings",
+    "findings": "Findings",
+    "ratings": "Severity ratings",
+    "ratingsText": "Each finding is rated with CVSS where it applies, then adjusted for the system's role in the organisation. The rating decides how quickly the owner has to fix it."
   },
   "starters": {
     "lead": "Lead",

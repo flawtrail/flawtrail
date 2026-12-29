@@ -46,7 +46,7 @@ export function emptyCounts(): SeverityCounts {
   return { critical: 0, high: 0, medium: 0, low: 0, info: 0 };
 }
 
-export function countBySeverity(items: { severity: string }[]): SeverityCounts {
+export function countBySeverity(items: readonly { severity: string }[]): SeverityCounts {
   const c = emptyCounts();
   for (const i of items) if (isSeverity(i.severity)) c[i.severity]++;
   return c;

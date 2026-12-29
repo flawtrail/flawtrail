@@ -1,6 +1,8 @@
+import { z } from "zod";
 import { cmp, doc, h, p } from "./build";
 import { walk, type DocNode } from "./document";
 import { displayFieldValue, type FieldDefinitionInput, type FieldType, type FindingField } from "./fields";
+import { reportText } from "./labels";
 import type { CvssVersion } from "./security/cvss";
 import type { EvidenceKind, RemediationStatus } from "./security/finding";
 import type { ScopeKind } from "./security/engagement";
@@ -151,10 +153,19 @@ export function emptyReportData(): ReportData {
   };
 }
 
+/** What a section of a report is, whatever it is called and in whichever language. More than one can be the same. */
+export const SECTION_ROLES = ["executive-summary", "introduction", "scope", "method", "findings", "recommendations", "conclusion", "appendix"] as const;
+export type SectionRole = (typeof SECTION_ROLES)[number];
+/** "" for none of them. */
+export const sectionRoleSchema = z.enum([...SECTION_ROLES, ""]);
+/** A stored value as a role. */
+export const sectionRole = (value: unknown): SectionRole | "" => sectionRoleSchema.catch("").parse(value);
+
 export interface ReportSectionInput {
   id: string;
   title: string;
   content: DocNode | null;
+  role?: SectionRole | "";
 }
 
 /** The block that expands into one heading plus one `finding` block per finding. */
@@ -181,9 +192,10 @@ export function activityAsked(contents: (DocNode | null | undefined)[]): { comma
   return { commands: shown.some((s) => s.showCommands === true), who: shown.some((s) => s.showWho !== false), source: shown.some((s) => s.showSource !== false), all: !tags.every(Boolean), tags: [...new Set(tags.filter(Boolean))] };
 }
 
-/** The section an executive summary belongs in: the one with the overview by severity, or else the one that is called something like it. */
-export function summarySection<T extends { title: string; content: DocNode | null }>(sections: T[]): T | undefined {
+/** The section an executive summary belongs in: the one that is said to be it, or else the one with the overview by severity or a name like it. */
+export function summarySection<T extends { title: string; content: DocNode | null; role?: string }>(sections: T[]): T | undefined {
   return (
+    sections.find((s) => s.role === "executive-summary") ??
     sections.find((s) => s.content?.content?.some((b) => isComponent(b, "severity-summary"))) ??
     sections.find((s) => /summary|sammendrag|sammanfattning|resum|résum|zusammenfassung/i.test(s.title)) ??
     sections[0]
@@ -199,11 +211,14 @@ export const showsAttackPaths = (content: DocNode | null | undefined): boolean =
  * level-2 heading and a `finding` component per finding, so every finding is
  * in the table of contents and numbered like any other heading. The attack
  * paths work the same way, and a section with nothing but them stays out of
- * the report while there are none.
+ * the report while there are none. What a section is goes along on its heading,
+ * and on others as large in its text: a theme takes those for sections too.
  */
 export function composeReport(sections: ReportSectionInput[], data: ReportData): DocNode {
   const blocks: DocNode[] = [];
   for (const s of sections) {
+    const role = sectionRole(s.role);
+    const as = (b: DocNode): DocNode => (role && b.type === "heading" && b.attrs?.level === 1 ? { ...b, attrs: { ...b.attrs, role } } : b);
     const written = (s.content?.content ?? []).filter((b) => !(b.type === "paragraph" && !b.content?.length));
     const body = written.flatMap((b) => {
       if (isComponent(b, FINDING_DETAILS)) return expandFindings(data, (b.attrs?.props ?? {}) as Record<string, unknown>);
@@ -211,7 +226,7 @@ export function composeReport(sections: ReportSectionInput[], data: ReportData):
       return [b];
     });
     if (written.length && !body.length) continue;
-    blocks.push(h(1, s.title || "Untitled section"), ...body);
+    blocks.push(...[h(1, s.title || "Untitled section"), ...body].map(as));
   }
   return doc(...(blocks.length ? blocks : [p()]));
 }
@@ -225,29 +240,33 @@ function expandFindings(data: ReportData, props: Record<string, unknown>): DocNo
   return list.flatMap((f) => [h(2, `${f.ref} ${f.title}`), cmp("finding", { id: f.id })]);
 }
 
-/** Sections a new engagement's report starts with. What somebody has to write is a TODO, so it can't be overlooked. */
-export function defaultReportSections(): { title: string; content: DocNode }[] {
+/** Sections a new engagement's report starts with, in its language. What somebody has to write is a TODO, so it can't be overlooked. */
+export function defaultReportSections(lang?: string): { title: string; role: SectionRole | ""; content: DocNode }[] {
+  const says = (key: Parameters<typeof reportText>[1]) => reportText(lang, key);
   return [
     {
-      title: "Executive summary",
+      title: says("sections.summary"),
+      role: "executive-summary",
       content: doc(
-        p("[TODO: Summarise the overall security posture in two or three short paragraphs for a reader who will not read the rest: what was tested, the most serious problems, and what to do first.]"),
+        p(says("sections.summaryGuide")),
         cmp("severity-summary", {}),
       ),
     },
     {
-      title: "Scope and approach",
+      title: says("sections.scope"),
+      role: "scope",
       content: doc(
-        p("[TODO: Describe the objective of the test, the test period, the accounts and access the testers were given, and anything that limited the testing.]"),
+        p(says("sections.scopeGuide")),
         cmp("scope-table", {}),
       ),
     },
-    { title: "Summary of findings", content: doc(cmp("findings-table", {})) },
-    { title: "Findings", content: doc(cmp(FINDING_DETAILS, {})) },
+    { title: says("sections.overview"), role: "", content: doc(cmp("findings-table", {})) },
+    { title: says("sections.findings"), role: "findings", content: doc(cmp(FINDING_DETAILS, {})) },
     {
-      title: "Severity ratings",
+      title: says("sections.ratings"),
+      role: "appendix",
       content: doc(
-        p("Each finding is rated with CVSS where it applies, then adjusted for the system's role in the organisation. The rating decides how quickly the owner has to fix it."),
+        p(says("sections.ratingsText")),
         cmp("severity-scale", {}),
       ),
     },

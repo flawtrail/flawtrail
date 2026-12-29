@@ -82,13 +82,15 @@ export function insertComponent(editor: Editor, def: ComponentDef, range?: Range
   if (found >= 0) editor.commands.setNodeSelection(found);
 }
 
-export function componentItems(components: ComponentDef[]): InsertItem[] {
-  return components.filter((def) => !def.hidden).map((def) => ({
+/** The ones of the document's theme come first: they are few, and made for this document. */
+export function componentItems(components: ComponentDef[], themeName = ""): InsertItem[] {
+  const shown = components.filter((def) => !def.hidden);
+  return [...shown.filter((def) => def.fromTheme), ...shown.filter((def) => !def.fromTheme)].map((def) => ({
     id: `cmp:${def.name}`,
     title: def.label,
     description: def.description,
     icon: def.icon,
-    group: def.custom ? "Custom components" : `Components`,
+    group: def.fromTheme ? themeName || "Report theme" : def.custom ? "Custom components" : `Components`,
     keywords: [def.name, def.category, ...(def.keywords ?? [])],
     run: (e, r) => insertComponent(e, def, r),
   }));
@@ -106,8 +108,8 @@ export function snippetItems(snippets: SnippetItem[]): InsertItem[] {
   }));
 }
 
-/** Rank items for a query; keeps group order for an empty query. */
-export function filterItems(items: InsertItem[], query: string, limit = 60): InsertItem[] {
+/** Rank items for a query; keeps group order for an empty query. The limit is above what a theme can bring along and all of our own. */
+export function filterItems(items: InsertItem[], query: string, limit = 120): InsertItem[] {
   const q = query.trim();
   if (!q) return items.slice(0, limit);
   return items

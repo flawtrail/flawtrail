@@ -13,7 +13,7 @@ export default defineEventHandler(async (event) => {
     // Turned-off components still render where they are used; the picker hides them.
     db.ComponentDefinition.orderBy((c) => c.label.asc()).select("id", "name", "label", "description", "icon", "inline", "template", "css", "args", "enabled").all(),
     db.FieldDefinition.orderBy([(f) => f.entity.asc(), (f) => f.order.asc(), (f) => f.label.asc()]).all(),
-    db.Theme.where(themeScope(user)).where({ archived: false }).orderBy([yesFirst((t) => t.isDefault), (t) => t.name.asc()]).select("id", "name", "description", "isDefault", "latestVersionId").all(),
+    db.Theme.where(themesToChoose(user)).orderBy([yesFirst((t) => t.isDefault), (t) => t.name.asc()]).select("id", "name", "description", "isDefault", "latestVersionId").all(),
     writer || can(user, "library.manage") ? db.Snippet.orderBy((s) => s.name.asc()).select("id", "name", "description", "content", "tags").all() : [],
     writer
       ? db.FindingTemplate.where({ archived: false }).orderBy([(f) => f.category.asc(), (f) => f.title.asc()]).select("id", "title", "category", "severity").all()

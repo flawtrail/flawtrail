@@ -16,17 +16,22 @@ const props = withDefaults(
     offered?: readonly TokenRight[];
     /** Why it can't be allowed to create engagements. */
     cantCreate?: string;
+    /** Why it can't be allowed to edit report themes. */
+    cantDesign?: string;
     /** Why it can't open all engagements. */
     cantAll?: string;
   }>(),
-  { owner: null, offered: () => TOKEN_RIGHTS, cantCreate: "", cantAll: "" },
+  { owner: null, offered: () => TOKEN_RIGHTS, cantCreate: "", cantDesign: "", cantAll: "" },
 );
 const choice = defineModel<KeyChoice>({ required: true });
 const change = (c: Partial<KeyChoice>) => (choice.value = { ...choice.value, ...c });
 
 const allow = (r: TokenRight, on: boolean) => change({ rights: on ? [...choice.value.rights, r] : choice.value.rights.filter((x) => x !== r) });
+/** Why this one can't be chosen. */
+const cant = (r: TokenRight) => (r === "engagements" ? props.cantCreate : r === "themes" ? props.cantDesign : "");
 const helpOf = (r: TokenRight) => {
-  if (r === "engagements") return props.cantCreate || (props.own ? $t("settings.keys.ownEngagementsHelp") : $t("settings.keys.engagementsHelp", { name: props.owner ?? "" }));
+  if (cant(r)) return cant(r);
+  if (r === "engagements") return props.own ? $t("settings.keys.ownEngagementsHelp") : $t("settings.keys.engagementsHelp", { name: props.owner ?? "" });
   return $t(r === "findings" && props.own ? "settings.keys.ownFindingsHelp" : `settings.keys.${r}Help`);
 };
 
@@ -56,7 +61,7 @@ const keptFromAi = computed(() => (choice.value.all ? [] : (props.engagements ??
           v-for="r in offered"
           :key="r"
           :model-value="choice.rights.includes(r)"
-          :disabled="r === 'engagements' && !!cantCreate"
+          :disabled="!!cant(r)"
           :label="$t(`settings.keys.${r}`)"
           :help="helpOf(r)"
           class="px-3.5 py-2.5"

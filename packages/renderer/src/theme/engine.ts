@@ -3,7 +3,7 @@ import { docOutline, type DocNode } from "@flawtrail/core";
 import type { RenderContext } from "../context";
 import { sanitizeComponentCss, scopedCss } from "../custom/css";
 import { MAX_THEME_CSS_BYTES } from "../custom/limits";
-import { ThemeTemplateError, customErrorVNode } from "../custom/runtime";
+import { InTemplate, ThemeTemplateError, customErrorVNode } from "../custom/runtime";
 import type { PageInfo } from "../layout/paginate";
 import { renderBlocks, renderDocument } from "../nodes/render";
 import { renderCssProgram } from "./css-template";
@@ -23,8 +23,8 @@ export type BlockPlaces = (range: [from: number, to: number]) => VNodeChild[];
 
 /** Report content inside a theme: numbered and addressable like the built-in body. */
 function reportBlocks(ctx: RenderContext, places?: BlockPlaces): RenderInput["blocks"] {
-  return (doc, range) => {
-    if (!range) return doc ? renderBlocks(doc, ctx) : [];
+  return (doc, budget, range) => {
+    if (!range) return doc ? [h(InTemplate, { budget }, () => renderBlocks(doc, ctx))] : [];
     if (places) return places(range);
     return renderDocument(doc, { ctx, outline: docOutline(doc, 6), numbered: ctx.tokens.typography.numberedHeadings, idAttr: "data-hid", range });
   };
@@ -40,6 +40,9 @@ export function renderThemeDocument(ctx: RenderContext, doc: DocNode | null, pla
  * built-in layout, so a finding template that lists findings can't go on forever.
  */
 export const IN_THEMED_FINDING: InjectionKey<boolean> = Symbol("flawtrail-themed-finding");
+
+/** The findings that something is written in, see endlessFinding(). */
+export const FINDINGS_AROUND: InjectionKey<() => readonly string[]> = Symbol("flawtrail-findings-around");
 
 /** One finding as the theme's `finding` template prints it. A mistake shows in place of that finding. */
 export const ThemedFinding = defineComponent({

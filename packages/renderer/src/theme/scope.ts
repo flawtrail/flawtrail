@@ -1,4 +1,4 @@
-import { cweLabel, docOutline, owaspName, ownFields, settingValue, type DocNode, type ReportFinding, type ThemeTokens } from "@flawtrail/core";
+import { cweLabel, docOutline, owaspName, ownFields, sectionRole, settingValue, type DocNode, type ReportFinding, type SectionRole, type ThemeTokens } from "@flawtrail/core";
 import type { RenderContext } from "../context";
 import { buildTemplateScope } from "../custom/scope";
 import { richText } from "../custom/evaluate";
@@ -87,6 +87,8 @@ export interface ThemeSection {
   id: string;
   number: string;
   title: string;
+  /** What the section is for, or "" when nobody said. */
+  role: SectionRole | "";
   /** Range of top-level blocks. */
   from: number;
   to: number;
@@ -99,8 +101,8 @@ export function themeSections(doc: DocNode | null): ThemeSection[] {
   let heading = 0;
   (doc?.content ?? []).forEach((n, i) => {
     const item = n.type === "heading" ? outline[heading++] : undefined;
-    if (item?.level === 1) out.push({ id: item.id, number: item.number, title: item.text, from: i, to: i + 1 });
-    else if (!out.length) out.push({ id: "start", number: "", title: "", from: i, to: i + 1 });
+    if (item?.level === 1) out.push({ id: item.id, number: item.number, title: item.text, role: sectionRole(n.attrs?.role), from: i, to: i + 1 });
+    else if (!out.length) out.push({ id: "start", number: "", title: "", role: "", from: i, to: i + 1 });
     else out[out.length - 1]!.to = i + 1;
   });
   return out;
@@ -116,7 +118,7 @@ export function buildThemeScope(ctx: RenderContext, doc: DocNode | null): Record
     toc: docOutline(doc, t.toc.depth)
       .filter((o) => o.text)
       .map((o) => ({ id: o.id, href: `#${o.id}`, level: o.level, number: t.typography.numberedHeadings && o.level <= 3 ? o.number : "", title: o.text })),
-    sections: themeSections(doc).map(({ id, number, title }) => ({ id, number: t.typography.numberedHeadings ? number : "", title })),
+    sections: themeSections(doc).map(({ id, number, title, role }) => ({ id, number: t.typography.numberedHeadings ? number : "", title, role })),
     findings: orderFindings(ctx.report.findings).map((f) => findingScope(f, ctx)),
     watermark: watermarkText(ctx),
     // Filled in where they apply: header, footer and background; finding.

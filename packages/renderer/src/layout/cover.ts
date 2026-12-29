@@ -1,4 +1,4 @@
-import type { RenderContext } from "../context";
+import { classificationOf, type RenderContext } from "../context";
 
 /** What the cover shows, worked out once for the built-in cover and for theme templates. */
 export function coverView(ctx: RenderContext) {
@@ -7,7 +7,7 @@ export function coverView(ctx: RenderContext) {
   const m = ctx.meta;
   const inverse = c.useInverseLogo || c.layout === "fullBleed";
   const logoId = (inverse ? t.identity.logoInverse?.assetId : null) ?? t.identity.logo?.assetId ?? null;
-  const label = t.labels.find((l) => l.key === m.label) ?? null;
+  const label = classificationOf(ctx);
   const rows: { label: string; value: string; chip: boolean }[] = [];
   const row = (on: boolean, l: string, value: string, chip = false) => {
     if (on && value) rows.push({ label: l, value, chip });
@@ -26,7 +26,7 @@ export function coverView(ctx: RenderContext) {
     layout: c.layout,
     logo: logoId ? ctx.assetUrl(logoId) : null,
     image: c.image?.assetId ? ctx.assetUrl(c.image.assetId) : null,
-    label: label ? { name: label.name, color: label.color, background: label.background } : null,
+    label,
     rows,
   };
 }

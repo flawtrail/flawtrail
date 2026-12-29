@@ -68,7 +68,7 @@ export async function assertCustomerFree(c: { name?: string; key?: string }, sel
 }
 
 export async function assertThemeThere(user: SessionUser, themeId: string | null | undefined) {
-  if (themeId && !(await count(db.Theme.where({ id: themeId, archived: false }).where(themeScope(user))))) throw createError({ statusCode: 400, statusMessage: "That theme doesn't exist." });
+  if (themeId && !(await count(db.Theme.where({ id: themeId }).where(themesToChoose(user))))) throw createError({ statusCode: 400, statusMessage: "That theme doesn't exist." });
 }
 
 // ---------------------------------------------------------------------------

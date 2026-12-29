@@ -72,7 +72,8 @@ describe.skipIf(!hasDb)("an API key of an agent", () => {
   });
 
   describe("does only what was chosen for it", () => {
-    const DO: Record<Exclude<TokenRight, "engagements">, ((agent: Agent, findingId: string) => Promise<unknown>)[]> = {
+    // Text of reports and themes: agent-report.test.ts and agent-themes.test.ts.
+    const DO: Record<Exclude<TokenRight, "engagements" | "report" | "themes">, ((agent: Agent, findingId: string) => Promise<unknown>)[]> = {
       findings: [
         (a) => submitFinding(a, shop, agentFindingSchema.parse({ title: "Open redirect" })),
         (a, f) => addComment(a, f, agentCommentSchema.parse({ text: "Again" })),

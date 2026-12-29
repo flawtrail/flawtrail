@@ -1,0 +1,13 @@
+{
+  "id": "rings",
+  "name": "Rings",
+  "version": "1.0.0",
+  "description": "For tests: a component drawn another way, one of its own, and a cover for Word.",
+  "publisher": "Kelpie Pay",
+  "license": "CC0-1.0",
+  "minFlawtrail": "0.1.0-beta.19",
+  "values": {
+    "identity": { "companyName": "Kelpie Pay" },
+    "colors": { "primary": "#25506b", "accent": "#c9872c", "heading": "#1b2f3b" }
+  }
+}

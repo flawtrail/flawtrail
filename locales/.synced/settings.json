@@ -110,7 +110,8 @@
       "log": "write to the activity log",
       "imports": "import scans",
       "engagements": "create engagements",
-      "report": "edit the report"
+      "report": "edit the report",
+      "themes": "make and edit report themes"
     },
     "worksIn": "The key works in {{where}}.",
     "worksInAll": "The key works in every engagement {{name}} can write in.",
@@ -134,7 +135,8 @@
       "unseen_one": "{{count}} engagement that you can't open",
       "unseen_other": "{{count}} engagements that you can't open",
       "own": "Only engagements it creates",
-      "none": "No engagements any more"
+      "none": "No engagements any more",
+      "themes": "Only report themes, no engagements"
     },
     "canDo": "Can {{what}}.",
     "of": "{{key}}, for {{person}}",
@@ -164,7 +166,12 @@
     "revokeTheirs": "Revoke “{{key}}” of {{person}}? What uses it stops working at once. This can't be undone.",
     "isRevoked": "Revoked {{name}}",
     "report": "Edit the report",
-    "reportHelp": "Write in the report until it is delivered, and change findings that others wrote until they go to review. Off unless you turn it on."
+    "reportHelp": "Write in the report until it is delivered, and change findings that others wrote until they go to review. Off unless you turn it on.",
+    "themes": "Make and edit report themes",
+    "themesHelp": "All of your organisation's report themes, whatever engagements you select. What it changes is a draft until a person publishes it. Off unless you turn it on.",
+    "youMayNotDesign": "You can't manage report themes yourself.",
+    "notForConsultancies": "{{name}} works for a consultancy, so their agents can't edit your report themes.",
+    "worksOnThemes": "The key works on report themes, and in no engagement."
   },
   "agents": {
     "about": "Let AI agents, scanners and scripts work in Flawtrail. What an agent submits waits in triage until a person accepts it.",
@@ -212,6 +219,7 @@
     "activate": "Activate",
     "isActive": "{{name}} is active",
     "isActiveAbout": "Its API keys and connections work again.",
-    "isOff": "{{name}} is deactivated"
+    "isOff": "{{name}} is deactivated",
+    "cantDesign": "It can't edit report themes now, because whoever created the key can't manage them any more. Create a new key."
   }
 }

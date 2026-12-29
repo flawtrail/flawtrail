@@ -22,6 +22,12 @@ export interface SuggestMenuOptions {
 
 type MenuExposed = { onKeyDown: (e: KeyboardEvent) => boolean };
 
+/** Moves a menu that would stick out at the right of the screen, as on a phone. */
+const onScreen: NonNullable<NonNullable<SuggestionOptions["floatingUi"]>["middleware"]>[number] = {
+  name: "onScreen",
+  fn: ({ x, rects }) => ({ x: Math.max(8, Math.min(x, document.documentElement.clientWidth - rects.floating.width - 8)) }),
+};
+
 function suggestionFor(editor: Editor, o: SuggestMenuOptions): Omit<SuggestionOptions<InsertItem, InsertItem>, "editor"> {
   return {
     char: o.char,
@@ -32,6 +38,7 @@ function suggestionFor(editor: Editor, o: SuggestMenuOptions): Omit<SuggestionOp
     // Not inside code, not while someone else's caret is here.
     shouldShow: ({ editor: e }) => !e.isActive("codeBlock") && e.isEditable,
     items: ({ query }) => filterItems(o.items(), query),
+    floatingUi: { middleware: [onScreen] },
     command: ({ editor: e, range, props }) => props.run(e, range),
     render: () => {
       let renderer: VueRenderer | null = null;

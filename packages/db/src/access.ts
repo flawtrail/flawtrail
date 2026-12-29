@@ -285,11 +285,14 @@ export function customerScope(user: Viewer): Where<"Customer"> {
   return wide ? among : (c) => and(among(c), c.engagements.some(teamScope(user)));
 }
 
-/** Prisma filter: report themes. One that is made for a customer can carry their name. */
+/** Prisma filter: report themes. One that is made for a customer can carry their name, and one that was never published is a draft for whoever makes themes. */
 export const themeScope = (user: Viewer): Where<"Theme"> => (t) => {
   const { customers } = user;
-  return user.outside ? nothing() : customers ? or(t.customers.none(), t.customers.some((c) => c.id.in([...customers]))) : everything();
+  if (user.outside) return nothing();
+  return and(can(user, "themes.manage") ? everything() : t.latestVersionId.isNotNull(), customers ? or(t.customers.none(), t.customers.some((c) => c.id.in([...customers]))) : everything());
 };
+/** The ones a report can be given: a draft that nobody published yet isn't among them. */
+export const themesToChoose = (user: Viewer): Where<"Theme"> => (t) => and(themeScope(user)(t), and(t.archived.eq(false), t.latestVersionId.isNotNull()));
 
 export async function ownedSystemIds(db: Db, user: Viewer): Promise<string[]> {
   const rows = await db.System.where(wall(user)).where(lookedAfterBy(user.id)).select("id").all();

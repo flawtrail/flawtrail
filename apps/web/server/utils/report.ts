@@ -1,22 +1,30 @@
 import { composeReport, parseThemeTokens, walk, type DocNode, type ReportData, type ThemeTokens } from "@flawtrail/core";
-import { loadReportSource, type ThemeChoice, and, type Db } from "@flawtrail/db";
+import { always, loadReportSource, type ThemeChoice, and, type Db } from "@flawtrail/db";
+import { usedComponents } from "@flawtrail/renderer/custom";
 
 // The report of an engagement: theme, data and composed document, shared by
 // the live preview, the print page (PDF) and delivery.
 
-/** The tokens a report renders with: the version it stays on, or else its theme's latest published one (the draft before the first). */
-export async function themeTokensFor({ themeId, themeVersionId }: ThemeChoice): Promise<{ tokens: ThemeTokens; themeVersionId: string | null }> {
-  const kept = themeVersionId ? await db.ThemeVersion.where({ id: themeVersionId }).select("id", "tokens").first() : null;
-  if (kept) return { tokens: parseThemeTokens(kept.tokens), themeVersionId: kept.id };
+export interface ReportTheme {
+  tokens: ThemeTokens;
+  themeVersionId: string | null;
+  /** What the theme is called; empty when there is none. */
+  name: string;
+}
+
+/** The theme a report renders with: the version it stays on, or else its theme's latest published one (the draft before the first). */
+export async function themeTokensFor({ themeId, themeVersionId }: ThemeChoice): Promise<ReportTheme> {
+  const kept = themeVersionId ? await db.ThemeVersion.where({ id: themeVersionId }).select("id", "tokens").include("theme", (t) => always(t.select("name"))).first() : null;
+  if (kept) return { tokens: parseThemeTokens(kept.tokens), themeVersionId: kept.id, name: kept.theme.name };
   const theme =
     (themeId ? await db.Theme.where({ id: themeId }).include("latestVersion").first() : null) ??
     (await db.Theme.where({ isDefault: true, archived: false }).include("latestVersion").first());
-  if (theme?.latestVersion) return { tokens: parseThemeTokens(theme.latestVersion.tokens), themeVersionId: theme.latestVersion.id };
-  if (theme) return { tokens: parseThemeTokens(theme.draft), themeVersionId: null };
+  if (theme?.latestVersion) return { tokens: parseThemeTokens(theme.latestVersion.tokens), themeVersionId: theme.latestVersion.id, name: theme.name };
+  if (theme) return { tokens: parseThemeTokens(theme.draft), themeVersionId: null, name: theme.name };
   const org = await orgSettings();
   const tokens = parseThemeTokens({});
   tokens.identity.companyName = org.orgName;
-  return { tokens, themeVersionId: null };
+  return { tokens, themeVersionId: null, name: "" };
 }
 
 /** `db`: the transaction that delivers it, to see what that changed. */
@@ -24,8 +32,8 @@ export async function liveReport(engagementId: string, opts: { drafts?: boolean;
   if (!opts.db) await collabRooms.flush(`report:${engagementId}`);
   const src = await loadReportSource(opts.db ?? db, engagementId, { includeUnapproved: opts.drafts, final: opts.final });
   if (!src) notFound("That engagement");
-  const { tokens, themeVersionId } = await themeTokensFor(src.theme);
-  return { ...src, content: composeReport(src.sections, src.data) as DocNode, tokens, themeVersionId };
+  const { tokens, themeVersionId, name } = await themeTokensFor(src.theme);
+  return { ...src, content: composeReport(src.sections, src.data) as DocNode, tokens, themeVersionId, themeName: name };
 }
 
 /**
@@ -52,9 +60,10 @@ export type LibraryComponent = Awaited<ReturnType<typeof renderingLibrary>>["com
 /**
  * The custom components a report uses, to keep with a delivered version: a
  * component someone edits or a plugin updates later must not change what was
- * delivered. Components can hold others, so what those use comes along.
+ * delivered. Components can hold others, so what those use comes along, and
+ * so does what the code of its theme uses.
  */
-export async function componentsOf(report: { content: DocNode; data: unknown }): Promise<LibraryComponent[]> {
+export async function componentsOf(report: { content: DocNode; data: unknown; tokens?: ThemeTokens }): Promise<LibraryComponent[]> {
   const { components } = await renderingLibrary();
   const byName = new Map(components.map((c) => [c.name, c]));
   const used = new Map<string, LibraryComponent>();
@@ -68,6 +77,7 @@ export async function componentsOf(report: { content: DocNode; data: unknown }):
   walk({ type: "doc", content: [report.content] }, (n) => void (n.attrs?.name && add(String(n.attrs.name))));
   const text = JSON.stringify(report.data);
   for (const name of byName.keys()) if (text.includes(`"name":"${name}"`)) add(name);
+  for (const name of usedComponents(report.tokens?.code ?? null, components)) add(name);
   return [...used.values()];
 }
 

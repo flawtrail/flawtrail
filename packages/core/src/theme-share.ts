@@ -1,4 +1,4 @@
-import { ownFields, readToken, THEME_TOKEN_FIELDS, writeToken, type ThemeCode, type ThemeOwnField } from "./theme-code";
+import { ownFields, readToken, themeComponentFile, themePlace, THEME_TOKEN_FIELDS, writeToken, type ThemeCode, type ThemeOwnField } from "./theme-code";
 import { DEFAULT_THEME_TOKENS, parseThemeTokens, type AssetRef, type ThemeTokens } from "./theme";
 
 // Report themes on their way between organisations.
@@ -74,8 +74,19 @@ export function findMentions(files: Record<string, string>, names: readonly stri
 }
 
 /** The code of a theme as the files people see in the designer. */
-export const themeCodeFiles = (code: ThemeCode | null): Record<string, string> =>
-  code ? { ...Object.fromEntries(Object.entries(code.templates).map(([n, s]) => [`${n}.vue`, s])), "styles.css": code.styles, "settings.json": JSON.stringify(code.settings, null, 2) } : {};
+export function themeCodeFiles(code: ThemeCode | null): Record<string, string> {
+  if (!code) return {};
+  const components = Object.entries(code.components ?? {}).flatMap(([name, c]) => {
+    const { template, css, docx, args, ...about } = c;
+    const said = { ...about, ...(args && { properties: args }) };
+    return [
+      [`components/${name}.vue`, themeComponentFile({ template, css })],
+      ...(docx === undefined ? [] : [[`components/${name}.docx.vue`, docx]]),
+      ...(Object.keys(said).length ? [[`components/${name}.json`, JSON.stringify(said, null, 2)]] : []),
+    ];
+  });
+  return { ...Object.fromEntries(Object.entries(code.templates).map(([n, s]) => [`${n}.vue`, s])), ...Object.fromEntries(components), "styles.css": code.styles, "settings.json": JSON.stringify(code.settings, null, 2) };
+}
 
 // ── Sharing ──
 
@@ -112,6 +123,7 @@ const words = (path: string) => path.replace(/([A-Z])/g, " $1").replace(/\./g, "
 export function themeValueLabel(path: string, code: ThemeCode | null): string {
   if (path.startsWith("settings.")) return ownFields(code).find((f) => f.key === path.slice(9))?.label ?? words(path.slice(9));
   if (path.startsWith("code.templates.")) return `${path.slice(15)}.vue`;
+  if (path.startsWith("code.components.")) return themePlace(path.split(".")).file;
   const fixed: Record<string, string> = { code: "The layout written as code", "code.styles": "styles.css", "code.settings": "settings.json", labels: "Classification", findingFields: "Fields on findings", "colors.palette": "Chart colours", "fonts.custom": "Uploaded fonts", settings: "The theme's own settings" };
   return fixed[path] ?? THEME_TOKEN_FIELDS[path]?.label ?? words(path);
 }
@@ -223,7 +235,7 @@ export interface ThemeOrigin {
   /** What lets others pass its fonts on, by family. */
   fonts: Record<string, string>;
   /** The theme before the last update, until that is published, and what stayed although both sides had changed it. */
-  previous?: { draft: unknown; origin: Omit<ThemeOrigin, "previous">; kept: string[] };
+  previous?: { draft: unknown; origin: Omit<ThemeOrigin, "previous"> | null; kept: string[] };
 }
 
 interface ThemeFile extends Pick<ThemeOrigin, "id" | "name" | "version" | "publisher" | "license"> {

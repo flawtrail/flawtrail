@@ -120,7 +120,7 @@ function build(): Editor {
       SlashMenu.configure({
         char: "/",
         pluginKey: "slashMenu",
-        items: () => [...todoItem(todoWords()), ...textBlockItems(), ...componentItems(env.components.value), ...snippetItems(env.snippets?.value ?? [])],
+        items: () => [...todoItem(todoWords()), ...textBlockItems(), ...componentItems(env.components.value, env.themeName?.value), ...snippetItems(env.snippets?.value ?? [])],
       }),
       ComponentPicker.configure({
         char: "{{",
@@ -128,7 +128,7 @@ function build(): Editor {
         title: "Insert component",
         allowSpaces: true,
         allowedPrefixes: null,
-        items: () => componentItems(env.components.value),
+        items: () => componentItems(env.components.value, env.themeName?.value),
       }),
       FileDrop.configure({ upload: env.upload ?? null, onError: (m) => toast.error("Couldn't add the image", { description: m }) }),
       Shortcuts,

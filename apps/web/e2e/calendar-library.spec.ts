@@ -71,9 +71,10 @@ test("range selection supports leap dates, reverse order, keyboard and nested fo
 
 test("component search, preview overrides and single date input", async ({ page, isMobile }) => {
   await page.goto("/library/components");
-  await page.getByPlaceholder("Search all components").fill("handover");
-  await expect(page.locator('main a[href^="/library/components/"]')).toHaveCount(1);
-  await page.getByRole("link", { name: "Handover note" }).click();
+  await page.getByPlaceholder("Search components").fill("handover");
+  await expect(page.getByRole("tab", { name: "All 1" })).toBeVisible();
+  await page.getByRole("button", { name: "Handover note", exact: true }).click();
+  await page.getByRole("link", { name: "Open designer" }).click();
   if (isMobile) await page.getByRole("button", { name: "Show preview" }).click();
   const preview = page.getByRole("complementary", { name: "Component preview" });
   await preview.getByText("Select date").click();
@@ -88,7 +89,8 @@ test("component search, preview overrides and single date input", async ({ page,
 test("editing while a component save is in flight keeps later edits dirty", async ({ page, isMobile }) => {
   test.skip(isMobile, "Uses desktop keyboard shortcuts");
   await page.goto("/library/components");
-  await page.getByRole("link", { name: "Finding count", exact: true }).click();
+  await page.getByRole("button", { name: "Finding count", exact: true }).click();
+  await page.getByRole("link", { name: "Open designer" }).click();
   await expect(page.locator(".sk-prose")).toContainText("4 of 4 findings");
   const code = page.locator(".cm-content:visible");
   await code.click();

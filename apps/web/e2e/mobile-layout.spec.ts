@@ -35,7 +35,9 @@ test("checklist item text, guidance and actions fit without scrolling sideways",
 
 test("component preview and editor remain reachable on short screens", async ({ page }) => {
   await page.goto("/library/components");
-  await page.locator('main a[href^="/library/components/"]').first().tap();
+  await page.getByRole("button", { name: "Handover note", exact: true }).tap();
+  await expectNoHorizontalOverflow(page);
+  await page.getByRole("dialog").getByRole("link", { name: "Open designer" }).tap();
   await page.getByRole("tab", { name: /Properties/ }).tap();
   await page.getByRole("button", { name: "Show preview" }).tap();
   await expect(page.getByRole("complementary", { name: "Component preview" })).toBeVisible();

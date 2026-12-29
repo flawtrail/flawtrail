@@ -1,0 +1,2 @@
+.mo-cover { padding: 26mm 24mm; border-left: 6mm solid var(--d-primary); }
+.mo-cover h1 { margin: 60mm 0 4mm; font-family: var(--d-font-heading); font-size: 34pt; line-height: 1.1; color: var(--d-heading); overflow-wrap: break-word; }

@@ -159,7 +159,7 @@ your computer, so a Flawtrail inside your network works.
 
 - **The tool doesn't become you.** It gets an agent of its own, called for example
   *Claude Code, for Aisha Rahman*, and can do what agents can: read, submit to
-  triage, and write in the report if you tick that. Only one that you let *write in your name* also writes findings, evidence and the
+  triage, and write in the report or make report themes if you tick that. Only one that you let *write in your name* also writes findings, evidence and the
   activity log as you. It never does more than that: no approval, no release, no settings.
 - **It never reaches more than you.** With *All engagements* too, it is only where you can
   write yourself. When you leave an engagement, or your account is switched off, the tool
@@ -209,6 +209,7 @@ to pass on `/.well-known/` and `/oauth/` like everything else.
   | *Write to the activity log* | Write in the activity log and the journal |
   | *Import scans* | Import what a scanner exported |
   | *Create engagements* | Create new ones. Off until you tick it: see [below](#when-it-creates-engagements) |
+  | *Make and edit report themes* | Write drafts of report themes. Off until you tick it, and only there if you manage themes: see [below](#when-it-makes-report-themes) |
 
 - **Engagements.** One of two:
   - *All engagements* is every engagement the owner can write in, including new ones. Nobody has to
@@ -255,7 +256,9 @@ has accepted or dismissed it.
 ### When it writes the report
 
 With *Edit the report* an agent can also write the rest of the report: ask it for the executive summary, or
-to describe the scope and what you did. It reads the sections, writes in one, and adds new ones.
+to describe the scope and what you did. It reads the sections, writes in one, and adds new ones. It can also
+say what a section is, such as the executive summary: a theme can put that on a page of its own, whatever its
+title and language. You find and change the same under *Section type* in the menu of a section.
 
 - **It writes in the open report.** If you have the section open, you see the text arrive. What you write
   at the same time stays: if you changed that section since the agent read it, nothing happens and it
@@ -287,6 +290,30 @@ system or a calendar. It does that for the agent's owner:
 - When new engagements get a classification that AI is turned off for, it creates none.
 
 It can create 60 an hour.
+
+### When it makes report themes
+
+With *Make and edit report themes* an agent can write a new theme or change one you have: colours and fonts,
+templates, CSS, components, logos and pictures. Ask it for a cover with your new logo, or for a table that
+fits on the page.
+
+- **It only writes drafts.** No report changes before a person publishes the theme, and a new theme can't be
+  chosen for an engagement until then. An agent can't publish, archive or delete a theme, or make it the default.
+- **You see what it changed.** The list of themes and the theme itself say which agent it was and when. *View
+  changes* shows the pages before and after, *Publish* takes it, and *Undo* brings back your draft from before.
+- **It doesn't write over your work.** When somebody changed the draft since the agent read it, nothing
+  happens, and it has to read it again. If you have the theme open meanwhile, you are asked before anything of either is lost.
+- **A theme with a mistake can be saved, but not published.** The answer says what is wrong, with the file, line
+  and column.
+- **It can look at the pages.** Flawtrail lays out a made-up report with the draft and gives a picture of it, so nothing
+  from an engagement is in it.
+- **It never adds to your library of components.** What a theme needs goes into the theme.
+
+You need the right to manage themes to give this permission, and it stops working when you lose it. It belongs to no
+engagement, so a key that has only this one needs none. People from a customer or a consultancy, and those who only
+work for some customers, can't give it: every theme is there for the whole organisation.
+
+Without the permission nothing of a theme can be read, not even its name.
 
 ## Create an API key of your own
 
@@ -381,9 +408,13 @@ Either way in, it has these tools:
 | `get_finding` | One finding with its text, its evidence, the comments on it, and which TODOs are left |
 | `submit_finding` | Submits a finding, with evidence, and with a note for the team if there is something to say |
 | `update_finding` | Corrects a finding, or fills in what is empty in one: [what it can change](#what-it-can-change) |
-| `get_report` | The sections of the report with their texts. This and the next two need [*Edit the report*](#when-it-writes-the-report) |
-| `write_report_section` | Writes a section of the report, or adds to the end of it |
+| `get_report` | The sections of the report with their texts and what each one is. This and the next two need [*Edit the report*](#when-it-writes-the-report) |
+| `write_report_section` | Writes a section of the report, adds to the end of it, or says what it is |
 | `add_report_section` | Adds a section to the report |
+| `list_themes`, `read_theme` | The report themes, and the draft of one as files. `read_theme` also says how the files are written. This and the next three need [*Make and edit report themes*](#when-it-makes-report-themes) |
+| `write_theme` | Writes a new theme, or a few files or values of one, as a draft |
+| `check_theme` | Says what is wrong with a theme, by file and line, and saves nothing |
+| `preview_theme` | A picture of the pages that a draft makes of a made-up report |
 | `add_evidence` | Adds evidence or more targets to a finding, also after you accepted it |
 | `read_evidence` | Reads one piece of evidence: request and response, text, the content of a text file, or the picture |
 | `update_evidence`, `remove_evidence` | Corrects or removes evidence it added itself, until the finding is in review |
@@ -392,7 +423,7 @@ Either way in, it has these tools:
 | `log_note` | Writes in the journal what was tested, or ruled out |
 | `add_lead`, `list_leads`, `update_lead` | [Leads](#leads): what is worth a look and isn't a finding yet |
 | `log_activity` | Logs what it ran, against what and when, in the [activity log](ACTIVITY-LOG.md) |
-| `get_upload_address` | How it sends a file from its computer, to use as evidence |
+| `get_upload_address` | How it sends a file from its computer, to use as evidence, or as a picture or font in a theme |
 | `import_scan` | Imports a scanner's export |
 | `report_to_inbox` | For something it can't place: the shared inbox |
 | `update_inbox_report` | Corrects a report of its own that still waits in the inbox |
@@ -528,6 +559,11 @@ Some things are only here. `GET /api/v1/engagements/<id>/log` reads the [activit
 `PATCH /api/v1/engagements/<id>/log/<entry id>` finishes an entry in it. `GET /api/v1/me` says
 whether a key works, what it can do (`may`) and where: `engagementIds` has the selected ones, and is
 `null` for all engagements.
+
+Themes are files there: `GET /api/v1/themes/<id>` has the texts and says which pictures and fonts there are,
+and `PATCH` takes the ones that change, with the `revision` you read. `POST /api/v1/themes/check` says what is wrong and
+saves nothing, which a build can use. The command [`flawtrail theme`](COMMAND-LINE.md#report-themes) does all of that
+with a folder.
 
 **Settings → API reference** lists every call with its fields and an example, the tools of
 your plugins too, and has the same as an OpenAPI file.

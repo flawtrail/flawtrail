@@ -1,0 +1,11 @@
+// Screenshots of a customer portal that doesn't exist, for the made-up reports.
+
+const line = (x: number, y: number, w: number, color = "#d8dee3") => `<rect x="${x}" y="${y}" width="${w}" height="12" rx="6" fill="${color}"/>`;
+
+const wide = `<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="810" viewBox="0 0 1440 810"><rect width="1440" height="810" fill="#f4f6f8"/><rect width="1440" height="64" fill="#1f3a4d"/><circle cx="40" cy="32" r="12" fill="#8fc1d4"/>${line(66, 26, 130, "#e8eff3")}<rect x="0" y="64" width="240" height="746" fill="#fff"/>${[0, 1, 2, 3, 4].map((i) => line(32, 110 + i * 44, 120 + (i % 3) * 24, i === 1 ? "#1f7a99" : undefined)).join("")}<rect x="280" y="104" width="1120" height="660" rx="10" fill="#fff" stroke="#d8dee3"/><text x="312" y="152" font-family="sans-serif" font-size="26" font-weight="700" fill="#1f3a4d">Invoice 88123412</text>${[0, 1, 2, 3, 4, 5, 6].map((i) => `<path d="M312 ${196 + i * 66}h1056" stroke="#e6eaed"/>${line(312, 224 + i * 66, 180 + ((i * 47) % 140))}${line(720, 224 + i * 66, 120 + ((i * 31) % 90))}${line(1240, 224 + i * 66, 110, "#b9c4cb")}`).join("")}</svg>`;
+const tall = `<svg xmlns="http://www.w3.org/2000/svg" width="390" height="844" viewBox="0 0 390 844"><rect width="390" height="844" fill="#f4f6f8"/><rect width="390" height="96" fill="#1f3a4d"/><text x="24" y="66" font-family="sans-serif" font-size="22" font-weight="700" fill="#fff">Sign in</text><rect x="24" y="136" width="342" height="52" rx="8" fill="#fff" stroke="#b9c4cb"/>${line(44, 156, 150)}<rect x="24" y="208" width="342" height="52" rx="8" fill="#fff" stroke="#c0392b" stroke-width="2"/>${line(44, 228, 90)}<text x="24" y="288" font-family="sans-serif" font-size="15" fill="#a3281c">No account has this address.</text><rect x="24" y="320" width="342" height="52" rx="8" fill="#1f7a99"/>${line(150, 340, 90, "#e8f4f8")}${line(110, 410, 170)}</svg>`;
+
+export const SAMPLE_PICTURES = [
+  { id: "sample-screenshot-wide", svg: wide, caption: { en: "Somebody else's invoice, opened with an ordinary account", nb: "En annens faktura, åpnet med en vanlig konto" } },
+  { id: "sample-screenshot-tall", svg: tall, caption: { en: "The page tells which addresses have an account", nb: "Siden forteller hvilke adresser som har en konto" } },
+];

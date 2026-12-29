@@ -14,6 +14,7 @@
     "@flawtrail/core": "workspace:*",
     "@flawtrail/db": "workspace:*",
     "@flawtrail/i18n": "workspace:*",
+    "@flawtrail/print": "workspace:*",
     "@flawtrail/renderer": "workspace:*",
     "@flawtrail/telemetry": "workspace:*",
     "puppeteer": "^26.3.0",

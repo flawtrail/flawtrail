@@ -1,5 +1,31 @@
 {
   "block": {
     "inSection": "I «{{section}}»"
+  },
+  "sectionType": {
+    "title": "Seksjonstype",
+    "about": "For temaet og agentene",
+    "executiveSummary": "Sammendrag",
+    "introduction": "Innledning",
+    "scope": "Omfang",
+    "method": "Metode",
+    "findings": "Funn",
+    "recommendations": "Anbefalinger",
+    "conclusion": "Konklusjon",
+    "appendix": "Vedlegg",
+    "none": "Ingen"
+  },
+  "missing": {
+    "inTheme": "Rapportens tema har ingen komponent som heter «{{name}}». Velg et tema som har den, eller slett den her.",
+    "noTheme": "«{{name}}» hører til et rapporttema og virker bare i rapporter med det temaet.",
+    "gone": "Det finnes ikke lenger en komponent som heter «{{name}}». Slett den her, eller legg den til i biblioteket igjen.",
+    "inReport_one": "{{count}} sted bruker en komponent som denne rapporten ikke har",
+    "inReport_other": "{{count}} steder bruker komponenter som denne rapporten ikke har",
+    "inReportNote": "Rapporten viser en merknad der i stedet.",
+    "withTheme_one": "{{count}} sted i rapporten bruker en komponent som det nye temaet ikke har",
+    "withTheme_other": "{{count}} steder i rapporten bruker komponenter som det nye temaet ikke har",
+    "withThemeNote": "Tekstene dine blir som de er. Rapporten viser en merknad der i stedet.",
+    "more": "og {{count}} til",
+    "notChecked": "Kunne ikke sjekke om rapporten bruker komponenter som det nye temaet ikke har."
   }
 }

@@ -2,9 +2,11 @@
 // validated program and interpreted safely (no eval, no Vue template
 // compiler at runtime). See ./compile.ts and ./evaluate.ts for the rules.
 import { markRaw } from "vue";
-import { COMPONENT_NAME_RE, componentArgSchema, type ComponentArg, type ComponentCategory } from "@flawtrail/core";
+import { COMPONENT_NAME_RE, THEME_COMPONENT_PREFIX, componentArgSchema, themeComponents, type ComponentArg, type ComponentCategory, type ThemeCode, type ThemeComponent } from "@flawtrail/core";
 import type { ComponentDef } from "../context";
-import { compileCustomTemplate, type CompileOptions } from "./compile";
+import { themeComponentDef } from "../theme/components";
+import type { ReportBlocks } from "../theme/program";
+import { breaksAcrossPages, compileCustomTemplate, type CompileOptions } from "./compile";
 import { createCustomComponent, drawCustomComponent } from "./runtime";
 
 export { compileCustomTemplate } from "./compile";
@@ -12,13 +14,16 @@ export type { CompileOptions, CompileResult, Program, TemplateError } from "./co
 export { createCustomComponent, renderProgram, customErrorVNode } from "./runtime";
 export { buildTemplateScope } from "./scope";
 export { TEMPLATE_REFERENCE, SCOPE_REFERENCE, STARTER_EXAMPLES, type StarterExample } from "./reference";
+export { REPLACEMENT_STARTERS } from "./replacement-starters";
 export { buildCustomComponentCss, sanitizeComponentCss } from "./css";
 export { HELPER_NAMES, METHOD_NAMES } from "./expr";
 export * from "./limits";
 // Here too because the server checks themes and can't load .vue files.
-export { THEME_HELPERS, checkThemeCode, type ThemeIssue } from "../theme/program";
+export { THEME_HELPERS, type ThemeIssue } from "../theme/program";
+export { checkThemeCode } from "../theme/check";
 export { THEME_REFERENCE } from "../theme/reference";
-export { checkSharedTheme, renameComponents, usedComponents, type CheckedTheme } from "../theme/shared";
+export { themeComponentForLibrary, type LibraryCopy } from "../theme/library";
+export { checkSharedTheme, renameComponents, renameThemeComponents, themeProblems, usedComponents, type CheckedTheme, type ThemeProblem } from "../theme/shared";
 
 /** A custom component as stored (ComponentDefinition row) or sent to the client. */
 export interface CustomComponentSource {
@@ -59,8 +64,6 @@ function safeJson(s: string): unknown {
 export function createCustomComponentDef(src: CustomComponentSource, opts: CompileOptions = {}): ComponentDef {
   const compiled = compileCustomTemplate(src.template, opts);
   const meta = { name: src.name, inline: !!src.inline };
-  // Its author says so on the outermost element: kept whole, a long one would be made smaller to fit.
-  const flow = !src.inline && compiled.ok && compiled.program.nodes.some((n) => n.t === "el" && n.attrs.some((a) => a.name === "data-flow"));
   return {
     name: src.name,
     label: src.label,
@@ -68,7 +71,7 @@ export function createCustomComponentDef(src: CustomComponentSource, opts: Compi
     icon: src.icon || "puzzle",
     category: ((src.category as ComponentCategory) || "Custom") as ComponentCategory,
     inline: !!src.inline,
-    flow,
+    flow: !src.inline && compiled.ok && breaksAcrossPages(compiled.program),
     args: parseComponentArgs(src.args),
     keywords: src.keywords ?? [],
     custom: true,
@@ -79,9 +82,24 @@ export function createCustomComponentDef(src: CustomComponentSource, opts: Compi
   };
 }
 
-/** Built-ins plus the organisation's custom components, compiled against each other. */
-export function buildComponentRegistry(builtins: ComponentDef[], custom: CustomComponentSource[] | null | undefined): ComponentDef[] {
-  const valid = (custom ?? []).filter((c) => COMPONENT_NAME_RE.test(c.name) && !builtins.some((b) => b.name === c.name));
+export interface RegistryOptions {
+  /** The code of the report's theme, for the components it brings along and the built-in ones it draws its own way. */
+  code?: ThemeCode | null;
+  /** Components of the theme to leave out, by what a report calls them: a built-in one is then drawn as it comes. */
+  without?: readonly string[];
+  /** Draws report content that a component of the theme prints. */
+  blocks?: ReportBlocks;
+}
+
+/** Every component a report can have: the built-in ones, the organisation's own, compiled against each other, and those of its theme. */
+export function buildComponentRegistry(builtins: ComponentDef[], custom: CustomComponentSource[] | null | undefined, { code, without = [], blocks }: RegistryOptions = {}): ComponentDef[] {
+  const valid = (custom ?? []).filter((c) => COMPONENT_NAME_RE.test(c.name) && !c.name.startsWith(THEME_COMPONENT_PREFIX) && !builtins.some((b) => b.name === c.name));
   const names = [...builtins.map((b) => b.name), ...valid.map((c) => c.name)];
-  return [...builtins, ...valid.map((c) => createCustomComponentDef(c, { componentNames: names }))];
+  const themed = new Map(themeComponents(code).filter((c) => !without.includes(c.tag)).map((c) => [c.tag, c]));
+  const drawn = (c: ThemeComponent, builtin?: ComponentDef) => themeComponentDef(c, code!, blocks, builtin);
+  return [
+    ...builtins.map((b) => (themed.has(b.name) ? drawn(themed.get(b.name)!, b) : b)),
+    ...valid.map((c) => createCustomComponentDef(c, { componentNames: names })),
+    ...[...themed.values()].filter((c) => !c.overrides).map((c) => drawn(c)),
+  ];
 }

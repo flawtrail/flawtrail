@@ -76,6 +76,10 @@ const states: [what: string, path: string, open: (page: Page) => Promise<unknown
   ["a new agent", "/settings/agents", (page) => button(page, "New agent").click()],
   ["a new API key", "/settings/account", (page) => button(page, "New API key").click()],
   ["a new field", "/library/fields", (page) => button(page, /^New engagement field/).click()],
+  ["the themes to add", "/settings/themes", (page) => page.getByRole("tab", { name: /^Browse/ }).click()],
+  ["the components of themes", "/library/components", (page) => page.getByRole("tab", { name: /^From themes/ }).click()],
+  ["a component beside the list", "/library/components?from=builtin", (page) => button(page, "Severity summary").click()],
+  ["a new component", "/library/components", (page) => button(page, "New component").click()],
   ["a colour", "/settings/appearance", (page) => button(page, /^Custom/).click()],
   ["the plugins to install", "/settings/plugins", (page) => page.getByRole("tab", { name: "Browse" }).click()],
 ];

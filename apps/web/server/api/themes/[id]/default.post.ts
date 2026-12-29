@@ -5,6 +5,7 @@ export default defineEventHandler(async (event) => {
   const user = await requireThemes(event);
   const t = await getTheme(param(event));
   if (t.archived) throw createError({ statusCode: 409, statusMessage: "An archived theme can't be the default." });
+  if (!t.latestVersion) throw sayError(409, "theme.publishFirst");
   await db.transaction(async (tx) => {
     await tx.Theme.where({ isDefault: true }).updateAndCount({ isDefault: false });
     there(await tx.Theme.where({ id: t.id }).updateFirst({ isDefault: true }));

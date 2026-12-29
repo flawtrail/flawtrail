@@ -23,6 +23,9 @@ const inMyName = ref(false);
 const direct = computed(() => !!ask.value?.direct && scope.value === "write" && inMyName.value);
 // Nor is this, whatever the app asks for.
 const report = ref(false);
+const themes = ref(false);
+/** They belong to no engagement, so an app can be let in to work on those alone. */
+const onlyThemes = computed(() => scope.value === "write" && themes.value && !chosen.value.length);
 
 // The broad one is only chosen for them when there is nothing else to choose.
 const reach = ref<"all" | "some">(ask.value?.engagements.length ? "some" : "all");
@@ -77,7 +80,7 @@ async function send(answer: "allow" | "refuse") {
   try {
     const { to } = await $fetch("/api/oauth/authorize", {
       method: "POST",
-      body: answer === "allow" ? { answer, request, everywhere: reach.value === "all", engagementIds: reach.value === "all" ? [] : chosen.value, scope: scope.value, direct: direct.value, report: scope.value === 'write' && report.value, days: days.value === "never" ? null : Number(days.value), password: password.value } : { answer, request },
+      body: answer === "allow" ? { answer, request, everywhere: reach.value === "all", engagementIds: reach.value === "all" ? [] : chosen.value, scope: scope.value, direct: direct.value, report: scope.value === "write" && report.value, themes: scope.value === "write" && themes.value, days: days.value === "never" ? null : Number(days.value), password: password.value } : { answer, request },
     });
     window.location.replace(to);
   } catch (e) {
@@ -166,6 +169,7 @@ async function signInAgain() {
         </ul>
         <div v-if="scope === 'write'" class="mt-3 divide-y divide-line rounded-xl border border-line">
           <Checkbox v-model="report" label="Edit the report" help="It can write in the report until it is delivered, and change findings that others wrote until they go to review. Earlier texts are kept, and you see what it changed." class="px-3.5 py-2.5" />
+          <Checkbox v-if="ask.themes" v-model="themes" label="Make and edit report themes" help="All your organisation's report themes, whatever engagements you select. What it changes is a draft until a person publishes it." class="px-3.5 py-2.5" />
           <Checkbox
             v-if="ask.direct"
             v-model="inMyName"
@@ -179,10 +183,10 @@ async function signInAgain() {
       <TextField v-if="needs === 'password'" v-model="password" label="Your password" type="password" autocomplete="current-password" help="To confirm it's you. You signed in a while ago, and an app stays connected after you have signed out." />
       <ErrorText v-if="problem">{{ problem }}</ErrorText>
       <div class="flex flex-col gap-2">
-        <Button type="submit" variant="primary" size="md" :loading="busy === 'allow'" :disabled="!ready || (reach === 'some' && !chosen.length) || (needs === 'password' && !password) || !!busy" class="h-11 w-full justify-center text-base">Allow</Button>
+        <Button type="submit" variant="primary" size="md" :loading="busy === 'allow'" :disabled="!ready || (reach === 'some' && !chosen.length && !onlyThemes) || (needs === 'password' && !password) || !!busy" class="h-11 w-full justify-center text-base">Allow</Button>
         <Button variant="secondary" size="md" :loading="busy === 'refuse'" :disabled="!ready || !!busy" class="h-11 w-full justify-center text-base" @click="send('refuse')">Don't allow</Button>
       </div>
-      <p v-if="ready && reach === 'some' && !chosen.length && engagements.length" class="-mt-2 text-center text-xs text-muted">Select at least one engagement.</p>
+      <p v-if="ready && reach === 'some' && !chosen.length && !onlyThemes && engagements.length" class="-mt-2 text-center text-xs text-muted">Select at least one engagement.</p>
     </form>
   </SignInFrame>
 

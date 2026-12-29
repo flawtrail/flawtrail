@@ -276,7 +276,7 @@ model ApiToken {
   tokenHash String
   userId String
   user User @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
-  /// What it may do besides reading (TOKEN_RIGHTS in core): findings | report | log | imports | engagements
+  /// What it may do besides reading (TOKEN_RIGHTS in core): findings | report | log | imports | engagements | themes
   rights String[] @default([])
   /// It opens all that its owner can write in, now and later: whoever's key it is, or who owns the agent.
   followsOwner Boolean @default(false)
@@ -321,6 +321,8 @@ model AgentConnection {
   direct Boolean @default(false)
   /// "Edit the report": it may change what others wrote, too. Only with write.
   report Boolean @default(false)
+  /// "Make and edit report themes", whatever engagements it reaches. Only with write.
+  themes Boolean @default(false)
   /// It reaches all they can write in, also what comes later.
   everywhere Boolean @default(false)
   /// Otherwise the engagements they chose for it. No relation: one that is gone matches nothing.
@@ -940,6 +942,8 @@ model ReportSection {
   engagementId String
   engagement Engagement @relation(fields: [engagementId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "ReportSection_engagementId_order_idx")
   title String
+  /// What it is, whatever it is called: SECTION_ROLES in packages/core, or nothing.
+  role String @default("")
   /// ProseMirror JSON projection of the section's Yjs fragment.
   content Jsonb
   order Int @default(0)
@@ -1641,6 +1645,9 @@ model Theme {
   origin Jsonb?
   /// What the last file made for sharing said: id, version, publisher, licence.
   shared Jsonb?
+  /// What agents did to the draft that no person published or undid yet, and the
+  /// draft from before it (server/utils/agent-themes.ts).
+  agentChange Jsonb?
   isDefault Boolean @default(false)
   archived Boolean @default(false)
   latestVersionId String?

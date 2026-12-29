@@ -44,7 +44,7 @@ describe("MCP dispatch", () => {
 
   it("lists every tool with an object input schema", async () => {
     const r = (await handleMcpPayload(call("tools/list"), ctx())) as { result: { tools: typeof MCP_TOOLS } };
-    expect(r.result.tools.map((t) => t.name).sort()).toEqual(["add_comment", "add_evidence", "add_lead", "add_report_section", "cancel_request", "create_engagement", "get_engagement", "get_finding", "get_report", "get_upload_address", "import_scan", "list_changes", "list_engagements", "list_findings", "list_leads", "list_my_reports", "list_my_requests", "log_activity", "log_note", "read_evidence", "remove_evidence", "report_to_inbox", "submit_finding", "update_evidence", "update_finding", "update_inbox_report", "update_lead", "write_report_section"]);
+    expect(r.result.tools.map((t) => t.name).sort()).toEqual(["add_comment", "add_evidence", "add_lead", "add_report_section", "cancel_request", "check_theme", "create_engagement", "get_engagement", "get_finding", "get_report", "get_upload_address", "import_scan", "list_changes", "list_engagements", "list_findings", "list_leads", "list_my_reports", "list_my_requests", "list_themes", "log_activity", "log_note", "preview_theme", "read_evidence", "read_theme", "remove_evidence", "report_to_inbox", "submit_finding", "update_evidence", "update_finding", "update_inbox_report", "update_lead", "write_report_section", "write_theme"]);
     for (const t of r.result.tools) {
       expect(t.inputSchema.type).toBe("object");
       expect(t.description.length).toBeGreaterThan(40);
@@ -53,7 +53,7 @@ describe("MCP dispatch", () => {
     expect(submit.inputSchema.required).toEqual(expect.arrayContaining(["engagementId", "title"]));
     expect(Object.keys(submit.inputSchema.properties as object)).toEqual(expect.arrayContaining(["evidence", "fingerprint", "cvssVector", "steps"]));
     expect(submit.annotations.readOnlyHint).toBe(false);
-    expect(r.result.tools.find((t) => t.name === "get_engagement")!.annotations.readOnlyHint).toBe(true);
+    expect(r.result.tools.filter((t) => ["get_engagement", "list_themes", "read_theme", "preview_theme"].includes(t.name)).map((t) => t.annotations.readOnlyHint)).toEqual([true, true, true, true]);
   });
 
   it("starts every tool with a word that plugins can't start theirs with", () => {
@@ -62,8 +62,10 @@ describe("MCP dispatch", () => {
 
   it("knows what a token needs for each tool", () => {
     const needing = (...needs: string[]) => MCP_TOOLS.map((t) => t.name).filter((name) => (toolNeeds(name) ?? []).join() === needs.join()).sort();
-    expect(needing("findings")).toEqual(["add_comment", "add_evidence", "cancel_request", "get_upload_address", "remove_evidence", "report_to_inbox", "submit_finding", "update_evidence", "update_inbox_report"]);
+    expect(needing("findings")).toEqual(["add_comment", "add_evidence", "cancel_request", "remove_evidence", "report_to_inbox", "submit_finding", "update_evidence", "update_inbox_report"]);
+    expect(needing("findings", "themes")).toEqual(["get_upload_address"]);
     expect(needing("findings", "report")).toEqual(["update_finding"]);
+    expect(needing("themes")).toEqual(["check_theme", "list_themes", "preview_theme", "read_theme", "write_theme"]);
     expect(needing("report")).toEqual(["add_report_section", "get_report", "write_report_section"]);
     expect(needing("log")).toEqual(["add_lead", "log_activity", "log_note", "update_lead"]);
     expect(needing("imports")).toEqual(["import_scan"]);

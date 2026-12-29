@@ -17,6 +17,7 @@
     "./theme": "./src/theme.ts",
     "./theme-files": "./src/theme-files.ts",
     "./theme-folder": "./src/theme-folder.ts",
+    "./json-line": "./src/json-line.ts",
     "./catalog": "./src/catalog.ts",
     "./listing": "./src/listing.ts",
     "./trust": "./src/trust.ts",

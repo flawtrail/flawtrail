@@ -1,13 +1,15 @@
 import {
   BUILTIN_COMPONENT_NAMES, DEMO_ASSETS, demoAsset, findMentions, mergeTheme, moveThemeAssets, openTodo, ownFields, parseThemeTokens, prepareForSharing, sameValues, settledOrigin, settleTheme, themeAssetIds, themeChanges, themeCodeFiles, themeOrigin, themeValueLabel,
-  type CustomComponentInput, type Mention, type ThemeForSharing, type ThemeOrigin, type ThemeTokens,
+  isBuiltinFontName, themeExportSchema, type CustomComponentInput, type Mention, type ThemeExport, type ThemeForSharing, type ThemeOrigin, type ThemeTokens,
 } from "@flawtrail/core";
 import { type AssetKind, type JsonValue, addAll, and, count, there } from "@flawtrail/db";
 import { compareVersions, needsWords } from "@flawtrail/plugin-kit";
-import { assetType, writeTheme, type SharedTheme } from "@flawtrail/plugin-kit/theme";
-import { checkSharedTheme, checkThemeCode, renameComponents, usedComponents, type CheckedTheme } from "@flawtrail/renderer/custom";
+import { hashOf } from "@flawtrail/plugin-kit/package";
+import { THEME_FORMAT, assetType, writeTheme, type SharedTheme } from "@flawtrail/plugin-kit/theme";
+import { checkSharedTheme, checkThemeCode, renameComponents, renameThemeComponents, usedComponents, type CheckedTheme } from "@flawtrail/renderer/custom";
 import type { SessionUser } from "./auth";
 import { catalogInUse } from "./plugins/catalog";
+import { flawtrailVersion } from "./plugins/version";
 import { canBeHad, knownThemes, openTheme, themeFile, versionsFor, type KnownTheme } from "./theme-sources";
 
 // Report themes that weren't made here: added, updated without losing what was
@@ -101,6 +103,30 @@ export async function themeComponents(tokens: ThemeTokens): Promise<CustomCompon
   return all.filter((c) => used.has(c.name)).map(asInput);
 }
 
+/** A theme as one file, with every logo, picture and font in it. */
+export async function themeExportOf(t: { name: string; description: string; draft: unknown }): Promise<ThemeExport> {
+  const tokens = parseThemeTokens(t.draft);
+  const assets = await db.Asset.where((a) => a.id.in(themeAssetIds(tokens))).all();
+  return {
+    format: "flawtrail-theme",
+    formatVersion: 1,
+    name: t.name,
+    description: t.description,
+    exportedAt: new Date().toISOString(),
+    tokens,
+    components: await themeComponents(tokens),
+    assets: await Promise.all(assets.map(async (a) => ({ id: a.id, name: a.originalName, mime: a.mime, data: (await readAsset(a.path)).toString("base64") }))),
+  };
+}
+
+/** What a component does. What it is called and whether it is turned on is up to whoever manages the library. */
+const what = ({ template, css, args, inline }: CustomComponentInput) => ({ template, css, args, inline });
+/** Whether the library has this component, exactly the same. */
+export async function librarySame(c: CustomComponentInput): Promise<boolean> {
+  const here = await db.ComponentDefinition.first({ name: c.name });
+  return !!here && sameValues(what(asInput(here)), what(c));
+}
+
 /**
  * Adds a theme's components. One that is here already, exactly the same, is
  * used as it is. One that differs never replaces it, since reports may use it:
@@ -114,7 +140,6 @@ async function placeComponents(user: SessionUser, components: CustomComponentInp
     if (names.has(c.name) || inside.includes(c.name)) return;
     for (const name of usedComponents({ templates: { it: c.template } } as never, components)) place(components.find((x) => x.name === name)!, [...inside, c.name]);
     const mine = { ...c, template: renameComponents(c.template, names) };
-    const what = ({ template, css, args, inline }: CustomComponentInput) => ({ template, css, args, inline });
     for (let n = 1; ; n++) {
       const name = n === 1 ? c.name : `${c.name.slice(0, 38)}-${n}`;
       const other = here.get(name);
@@ -137,14 +162,14 @@ async function placeComponents(user: SessionUser, components: CustomComponentInp
 }
 
 const withComponents = (t: ThemeTokens, names: ReadonlyMap<string, string>): ThemeTokens =>
-  t.code && [...names].some(([a, b]) => a !== b) ? { ...t, code: { ...t.code, templates: Object.fromEntries(Object.entries(t.code.templates).map(([k, s]) => [k, renameComponents(s, names)])) } } : t;
+  t.code && [...names].some(([a, b]) => a !== b) ? { ...t, code: renameThemeComponents(t.code, names) } : t;
 
-/** Stores the pictures and fonts a theme uses, and points it at them. */
-export async function placeAssets(tokens: ThemeTokens, assets: { id: string; name: string; data: string }[], userId: string): Promise<ThemeTokens> {
+/** Stores the pictures and fonts a theme uses, and points it at them. `here`: the ones that are stored already, by what the theme calls them. */
+export async function placeAssets(tokens: ThemeTokens, assets: { id: string; name: string; data: string }[], userId: string, here: ReadonlyMap<string, string> = new Map()): Promise<ThemeTokens> {
   const used = new Set(themeAssetIds(tokens));
   const fonts = new Set(tokens.fonts.custom.map((f) => f.assetId));
   const logos = new Set([tokens.identity.logo?.assetId, tokens.identity.logoInverse?.assetId]);
-  const to = new Map<string, string>();
+  const to = new Map(here);
   for (const a of assets) {
     if (!used.has(a.id)) continue;
     const kind: AssetKind = fonts.has(a.id) ? "font" : logos.has(a.id) ? "logo" : "image";
@@ -182,9 +207,37 @@ export async function installTheme(user: SessionUser, file: SharedTheme, from: F
   return { theme, components };
 }
 
+// ── A theme from a file ──
+
+export type ThemeUpload = { shared: SharedTheme; from: From } | { exported: ThemeExport; theme: CheckedTheme };
+
+/** The theme in a file that somebody chose: one made for sharing, or one exported from here or another installation, as it was. */
+export function readThemeUpload(raw: unknown): ThemeUpload {
+  let sent = raw;
+  try {
+    if (typeof raw === "string") sent = JSON.parse(raw);
+  } catch {
+    throw http(400, "That isn't a theme file.");
+  }
+  if ((sent as { format?: unknown } | null)?.format === THEME_FORMAT) {
+    const { theme: shared } = openTheme(JSON.stringify(sent), flawtrailVersion());
+    // Written again it is the same file, so it is recognised when it is on the list.
+    return { shared, from: { source: "file", sha256: hashOf(writeTheme(shared)), trust: "private" } };
+  }
+  const parsed = themeExportSchema.safeParse(sent);
+  if (!parsed.success) throw http(400, "That isn't a theme file.");
+  const exported = parsed.data;
+  const checked = checkSharedTheme({ tokens: {}, components: exported.components, assets: [] });
+  if (!checked.ok) throw http(400, checked.problems[0]!);
+  const tokens = validTokens(exported.tokens);
+  const taken = tokens.fonts.custom.find((f) => isBuiltinFontName(f.family));
+  if (taken) throw http(400, `The font "${taken.family}" in this theme is already built in.`);
+  return { exported, theme: { tokens, components: checked.theme.components } };
+}
+
 // ── Taking a new version ──
 
-type Row = { id: string; draft: unknown; origin: unknown; latestVersion?: { tokens: unknown } | null };
+type Row = { id: string; draft: unknown; origin: unknown; agentChange?: unknown; latestVersion?: { tokens: unknown } | null };
 
 /** What a new version is about, and what stays because it was changed here. */
 export async function aboutUpdate(t: Row) {
@@ -209,38 +262,82 @@ const labels = (paths: string[], t: ThemeTokens) => [...new Set(paths.filter((p)
  * and reports see nothing of it until someone publishes. `nothingNew`: this
  * organisation changed all that is new in it, so there is nothing to publish.
  */
-export async function updateTheme(user: SessionUser, t: Row, sha256: string): Promise<{ version: string; kept: string[]; nothingNew: boolean }> {
+export async function updateTheme(user: SessionUser, t: Row, sha256: string): Promise<Updated> {
   const about = await aboutUpdate(t);
   if (about.sha256 !== sha256) throw http(409, "There is a newer version. Review it again.");
   const { theme: file, version } = await themeFile(sha256);
-  const { previous: _, ...old } = originOf(t.origin)!;
-  const mine = parseThemeTokens(t.draft);
-  const base = parseThemeTokens(old.base);
-  const { tokens: next, origin } = await bringIn(user, file, { source: version.source, sha256, trust: version.trust }, base.identity);
-  let { tokens, kept } = mergeTheme(base, next, mine);
-  // Files changed on both sides don't always fit together. Then the code stays as people here wrote it.
-  if (mine.code && !sameValues(tokens.code, mine.code) && !sameValues(tokens.code, next.code)) {
-    const names = [...BUILTIN_COMPONENT_NAMES, ...(await library()).map((c) => c.name)];
-    if (checkThemeCode(tokens, names).length) {
+  return takeVersion(user, t, file, { source: version.source, sha256, trust: version.trust });
+}
+
+export interface Updated {
+  version: string;
+  kept: string[];
+  nothingNew: boolean;
+  /** The draft is as it was: all of the file is in it. */
+  same: boolean;
+}
+
+/**
+ * The version of a theme that is in this file, put into the draft. A theme that
+ * was made here has nothing to compare it with: then the file replaces all but
+ * what every organisation fills in itself.
+ */
+export async function takeVersion(user: SessionUser, t: Row, file: SharedTheme, from: From): Promise<Updated> {
+  // Both together would be neither to look at nor to undo.
+  if (t.agentChange) throw sayError(409, "theme.agentFirst");
+  const old = originOf(t.origin);
+  const started = (mine: ThemeTokens) => (old ? parseThemeTokens(old.base) : settleTheme(mine, file.demo, mine.identity).tokens);
+  const { tokens: next, origin } = await bringIn(user, file, from, started(parseThemeTokens(t.draft)).identity);
+  const names = [...BUILTIN_COMPONENT_NAMES, ...(await library()).map((c) => c.name)];
+  let done!: Updated;
+  await changeTheme(t.id, (now) => {
+    if (now.agentChange) throw sayError(409, "theme.agentFirst");
+    if (!sameValues(now.origin, t.origin)) throw sayError(409, "changed.theme", undefined, { code: "changed" });
+    const mine = parseThemeTokens(now.draft);
+    let { tokens, kept } = mergeTheme(started(mine), next, mine);
+    // Files changed on both sides don't always fit together. Then the code stays as people here wrote it.
+    if (mine.code && !sameValues(tokens.code, mine.code) && !sameValues(tokens.code, next.code) && checkThemeCode(tokens, names).length) {
       tokens = { ...tokens, code: mine.code };
       kept = ["code", ...kept.filter((k) => !k.startsWith("code"))];
     }
-  }
-  const todo = [...old.todo, ...origin.todo.filter((p) => !old.asked.includes(p))];
-  const saved: ThemeOrigin = { ...origin, todo, asked: [...new Set([...old.asked, ...origin.asked])], previous: { draft: t.draft, origin: old, kept: labels(kept, tokens) } };
-  const nothingNew = !!t.latestVersion && sameTokens(tokens, t.latestVersion.tokens);
-  there(await db.Theme.where({ id: t.id }).updateFirst({ draft: json(tokens), origin: nothingNew ? publishedOrigin(saved) : json(saved) }));
-  return { version: file.version, kept: saved.previous!.kept, nothingNew };
+    const same = sameValues(tokens, mine);
+    const asked = old?.asked ?? [];
+    const { previous, ...before } = old ?? {};
+    const saved: ThemeOrigin = {
+      ...origin,
+      todo: [...(old?.todo ?? []), ...origin.todo.filter((p) => !asked.includes(p))],
+      asked: [...new Set([...asked, ...origin.asked])],
+      previous: same ? previous : { draft: now.draft, origin: old && (before as Omit<ThemeOrigin, "previous">), kept: labels(kept, tokens) },
+    };
+    const nothingNew = !!t.latestVersion && sameTokens(tokens, t.latestVersion.tokens);
+    done = { version: file.version, kept: labels(kept, tokens), nothingNew, same };
+    return { draft: json(tokens), origin: nothingNew ? publishedOrigin(saved) : json(saved) };
+  });
+  return done;
+}
+
+/** An exported theme in place of a draft. */
+export async function replaceDraft(user: SessionUser, t: Row, file: ThemeExport, theme: CheckedTheme): Promise<{ same: boolean }> {
+  const { tokens } = await placeTheme(user, theme, file.assets);
+  let same = false;
+  await changeTheme(t.id, (now) => {
+    same = sameTokens(tokens, now.draft);
+    return same ? {} : { draft: json(tokens), agentChange: null };
+  });
+  return { same };
 }
 
 /** The draft from before the update. */
 export async function undoUpdate(t: Row): Promise<void> {
   const previous = originOf(t.origin)?.previous;
   if (!previous) throw http(409, "There is no update to undo.");
-  there(await db.Theme.where({ id: t.id }).updateFirst({ draft: json(previous.draft), origin: json(previous.origin) }));
+  there(await db.Theme.where({ id: t.id }).updateFirst({ draft: json(previous.draft), origin: json(previous.origin), agentChange: null }));
 }
 
 // ── Sharing one of ours ──
+
+/** An id for a theme, from its name. */
+export const themeSlug = (name: string): string => name.normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^[^a-z]+|-+$/g, "").slice(0, 40).replace(/-+$/, "");
 
 export interface ShareDetails {
   id: string;
@@ -257,8 +354,10 @@ export interface ShareDetails {
 /** Everything the form needs: what it said last time, and what somebody has to decide. */
 export async function shareForm(t: { id: string; name: string; description: string; draft: unknown; shared: unknown; origin: unknown }) {
   const tokens = parseThemeTokens(t.draft);
-  const last = t.shared as (ShareDetails & { hash?: string }) | null;
-  const slug = t.name.normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^[^a-z]+|-+$/g, "").slice(0, 40);
+  // Only the licences of its fonts when it was never shared: they can come along with its files.
+  const said = t.shared as (Partial<ShareDetails> & { hash?: string }) | null;
+  const last = said?.version ? (said as ShareDetails & { hash?: string }) : null;
+  const slug = themeSlug(t.name);
   const origin = originOf(t.origin);
   const { orgName } = await orgSettings();
   /** A theme is often called after the company it was made for, and that name would go along. */
@@ -269,9 +368,9 @@ export async function shareForm(t: { id: string; name: string; description: stri
     ...(tokens.cover.image ? [{ path: "cover.image", label: "Cover image", assetId: tokens.cover.image.assetId }] : []),
     ...ownFields(tokens.code).filter((f) => f.type === "image" && tokens.settings[f.key]).map((f) => ({ path: `settings.${f.key}`, label: f.label, assetId: String(tokens.settings[f.key]) })),
   ];
-  const { hash: _, ...said } = last ?? { hash: "" };
+  const { hash: _, ...details } = said ?? {};
   return {
-    details: { id: namedAfterUs ? "" : slug === origin?.id ? `${slug.slice(0, 38)}-2` : slug, name: namedAfterUs ? "" : t.name.slice(0, 60), description: ours(t.description) ? "" : t.description.slice(0, 300), publisher: "", license: "MIT", source: "", fonts: origin?.fonts ?? {}, pictures: [], ...said, version: last ? `${major}.${minor}.${patch + 1}` : "1.0.0" } as ShareDetails,
+    details: { id: namedAfterUs ? "" : slug === origin?.id ? `${slug.slice(0, 38)}-2` : slug, name: namedAfterUs ? "" : t.name.slice(0, 60), description: ours(t.description) ? "" : t.description.slice(0, 300), publisher: "", license: "MIT", source: "", pictures: [], ...details, fonts: { ...origin?.fonts, ...details.fonts }, version: last ? `${major}.${minor}.${patch + 1}` : "1.0.0" } as ShareDetails,
     before: last?.version ?? null,
     namedAfterUs,
     fonts: [...new Set(tokens.fonts.custom.map((f) => f.family))],

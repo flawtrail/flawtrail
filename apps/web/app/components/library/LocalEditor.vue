@@ -34,6 +34,7 @@ const ctx = computed(() =>
     fieldDefs: ws.value?.fields ?? [],
     components: components.value,
     mode: "preview",
+    missing: missingWithoutTheme,
   }),
 );
 </script>

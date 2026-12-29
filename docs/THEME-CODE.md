@@ -8,12 +8,18 @@ Open **Settings → Report themes → a theme → ⋯ → Edit as code** to turn
 built-in layout into templates you can change, or create a theme from the
 **Assurance** preset to start from a finished example. **Fathom** shows how far
 it goes: its cover is a sea chart that the templates draw from the findings. The
-designer then has two views: **Settings** and **Code**. Code has a reference
-panel for whatever file is open.
+designer then has **Code** beside **Settings** and **Components**: the same files as
+the theme's folder, with a reference panel for whatever file is open.
+
+You don't need any of that to change how one component looks. **Components** is there in
+every theme. Choose **Add → Replace a built-in one**, and it starts with a template
+that shows what the built-in one says, with a preview beside it that you can compare with
+the built-in one. **New component** makes one that only this theme has.
 
 With an AI provider set up, **Design assistant** in the designer opens a panel beside
-the pages, and writes or changes the code from a description. You see the pages
-before you keep it.
+the pages, and writes or changes the code from a description: layout, components and
+templates for Word. You see the pages and which files it wants to change, and can open each
+of them, before you keep it.
 
 Add files to the description to show what you mean:
 
@@ -42,8 +48,15 @@ There is no JavaScript, `v-html`, event handler or remote URL in a theme.
 | `background.vue` | Behind every page, covers included | Nothing |
 | `finding.vue` | One finding, wherever it is printed | The built-in finding |
 | any other name | A partial: `<theme-NAME :x="…" />`, which reads `props.x` | |
+| `components/NAME.vue` | A [component](#components): a built-in one drawn your way, or one of your own | |
 | `styles.css` | CSS for this theme's reports only | The standard document styles |
 | `settings.json` | What the designer shows under Settings | |
+
+Any template can have a second one for Word, such as `cover.docx.vue`
+([more](#in-a-word-file)).
+
+As a folder on your computer, templates are in `templates/`, and fonts and pictures in `assets/`.
+[Make a theme on your own computer](THEME-KIT.md) shows such a folder while you write it.
 
 ## Pages
 
@@ -65,11 +78,15 @@ There is no JavaScript, `v-html`, event handler or remote URL in a theme.
 
 - `<report-page>` is one page. With `kind="cover"` it has no page number,
   header or footer. It takes `class`, `style` and `data-…`. Content taller
-  than the page is cut off.
+  than the page is cut off. When a report starts with a cover and a word in
+  its first `<h1>` is wider than the line, the whole title gets smaller, down
+  to 12 pt, until the word fits. A word with a hyphen or `&shy;` breaks there
+  instead, and a title that fits stays as you made it.
 - `<report-flow>` runs over as many pages as it needs, breaking between its
   direct children the way the report body does. Use `kind="toc"` for contents.
 - `<report-body />` prints the report as written. `:section="sections[0].id"`
-  prints one main section.
+  prints one main section, and `role="executive-summary"` the ones
+  [of that type](#sections-by-what-they-are-for).
 - `<report-rich :content="finding.description" />` prints formatted text.
 - `<report-code language="http" :content="e.request" />` colours code. Put it in
   `<pre><code class="hljs">`. Leave `language` out and it takes the one the code looks like;
@@ -79,6 +96,138 @@ There is no JavaScript, `v-html`, event handler or remote URL in a theme.
 - Report components (`<severity-summary />`, your own components) work too.
 
 Everything else in `document.vue` has to be inside a page or a flow.
+
+### Sections by what they are for
+
+People call the summary of a report *Executive summary*, *In short* or *Sammendrag*. Whatever it is
+called, `role` is what somebody chose under **Section type**: `executive-summary`, `introduction`,
+`scope`, `method`, `findings`, `recommendations`, `conclusion`, `appendix`, or empty. This gives the
+summary a page of its own, and prints the rest after it:
+
+```html
+<report-page v-if="sections.some(x => x.role === 'executive-summary')">
+  <div class="sk-page-body">
+    <report-body role="executive-summary" />
+  </div>
+</report-page>
+
+<report-flow>
+  <template v-for="x in sections">
+    <report-body v-if="x.role !== 'executive-summary'" :section="x.id" />
+  </template>
+</report-flow>
+```
+
+`sk-page-body` keeps the margins of the theme. What is too long for a `<report-page>` is cut off,
+so use a `<report-flow>` for a section that can be long.
+
+## Components
+
+### Draw a built-in one your way
+
+A file with the name of a [built-in component](#the-names-of-the-built-in-ones) decides how that one
+looks in reports with this theme. Testers use it as before, with the same properties. This is
+`components/severity-summary.vue` as a ring:
+
+```html
+<!-- components/severity-summary.vue -->
+<div class="ring">
+  <svg viewBox="0 0 100 100" width="170" height="170" role="img" :aria-label="component.summary">
+    <path v-if="!component.total" :d="arc(50, 50, 48, 0, 1, 31)" :fill="theme.border" />
+    <path v-for="x in component.figures" :d="arc(50, 50, 48, x.from, x.to, 31)" :fill="x.color" />
+    <text x="50" y="57" text-anchor="middle" font-size="20" :fill="theme.heading">{{ component.total }}</text>
+  </svg>
+  <ul>
+    <li v-for="x in component.figures.filter(x => x.count)">{{ x.count }} {{ x.label }}</li>
+  </ul>
+</div>
+
+<style>
+.ring { display: flex; align-items: center; gap: 10mm; }
+</style>
+```
+
+- `component` has what the built-in one works out, already chosen from by its properties: with
+  *Count: Open findings* the ring has only those. `component.values` has the properties themselves.
+- In a list whose items have a `share`, they also have `from` and `to`: where each one begins and
+  ends when they follow each other, from 0 to 1.
+- `<severity-summary />` in this file is still the built-in one. Put something around it that way.
+- The `<style>` goes last and reaches this component only. It can't have `{{ }}`: use `:style`,
+  or `styles.css`.
+- A finding is drawn by `finding.vue`. `finding-details` and `attack-paths` can't be replaced,
+  because they only put findings and paths after each other. Replace `attack-path` instead.
+
+### Make one of your own
+
+Any other name is a new component. It is `<theme-NAME />` in templates, and in the `{{` menu of
+reports with this theme. What people can set on it is in a second file:
+
+```json
+{
+  "label": "Key figure",
+  "description": "One number with what it is.",
+  "icon": "hash",
+  "properties": [
+    { "key": "label", "label": "Label", "kind": "text", "default": "Hosts tested" },
+    { "key": "value", "label": "Value", "kind": "number", "default": 12 }
+  ]
+}
+```
+
+```html
+<!-- components/key-figure.vue -->
+<p><b :style="{ color: s.accent }">{{ value }}</b> {{ label }}</p>
+
+<style>
+b { display: block; font-size: 30pt; line-height: 1; }
+</style>
+```
+
+Properties are read by their name, or as `props.value`. Kinds: `text`, `textarea`, `number`,
+`boolean`, `select` (with `options`), `color`, `date`, `rows` (with `columns`), `field`. Add
+`"inline": true` for one that goes in the middle of a sentence. A component longer than a page needs
+`data-flow` on its outermost element, or it is made smaller to fit.
+
+A report with another theme shows a note where such a component was, and the check before delivery
+[lists them](THEMES.md#components-and-section-types). One that every report should have belongs in the
+library: **Library → Components** shows what your themes bring along, with **Copy to organisation**.
+
+### What a built-in one works out
+
+Every template can ask, also in the library and in `document.vue`:
+
+```html
+<p>{{ builtin("severity-summary", { show: "open" }).total }} findings are still open.</p>
+```
+
+The designer lists what each component has, beside its file. So does
+`flawtrail-theme reference severity-summary`. These names stay the same in later versions of
+Flawtrail; new ones can come.
+
+### The names of the built-in ones
+
+| Name | `component.…` |
+|---|---|
+| `severity-summary` | `figures`, `total`, `bar`, `summary` |
+| `findings-table` | `columns`, `findings` |
+| `attack-path` | `title`, `severity`, `severityLabel`, `color`, `onColor`, `outcome`, `steps` |
+| `scope-table` | `columns`, `inScope`, `outOfScope` |
+| `activity-log` | `columns`, `days`, `notes` |
+| `severity-scale` | `columns`, `ratings` |
+| `metric` | `label`, `value`, `unit`, `delta`, `trend`, `arrow`, `good`, `color`, `note`, `size` |
+| `metric-row` | `metrics` |
+| `status` | `text`, `status`, `tone`, `color`, `variant` |
+| `progress` | `label`, `text`, `value`, `max`, `share`, `targetShare`, `tone`, `color`, `note` |
+| `chart` | `type`, `title`, `unit`, `caption`, `showValues`, `height`, `series`, `points`, `total`, `lowest`, `highest`, `max` |
+| `timeline` | `items` |
+| `people` | `columns`, `showInitials`, `people` |
+| `risk-matrix` | `rows`, `risks`, `showList` |
+| `key-takeaways` | `title`, `points` |
+| `quote` | `text`, `attribution`, `role` |
+| `doc-info` | `rows` |
+| `revision-history` | `title`, `columns`, `versions` |
+| `field` | `key`, `label`, `text`, `filled` |
+| `date` | `text`, `date` |
 
 ## Drawing
 
@@ -91,6 +240,22 @@ every finding, as long as its score:
     :width="f.cvss ? f.cvss.score * 10 : 1" :fill="'var(--d-sev-' + f.severity + ')'" />
 </svg>
 ```
+
+These do the sums. Shares and turns go from 0 to 1, clockwise from the top:
+
+| | |
+|---|---|
+| `arc(cx, cy, r, from, to, inner)` | The `d` of a `<path>`: a piece of a ring, or a slice without `inner`. `arc(50, 50, 40, 0, 0.25, 28)` is the first quarter |
+| `point(cx, cy, r, share)` | `x` and `y` of a point on a circle, for dots, ticks and labels |
+| `sin(x)`, `cos(x)`, `PI` | For other curves. `2 * PI` is a whole turn |
+| `clamp(min, value, max)` | Keeps a number between two others |
+| `groupBy(findings, "system")` | `[{ key, items }]`. Takes a function too: `groupBy(findings, f => f.cwe)` |
+| `severityCounts(findings)` | One for each severity: `severity`, `label`, `count`, `share`, `from`, `to`, `color`, `onColor` |
+| `fitSize(text, width, largest, smallest)` | The largest font size that gets a text into the width, both in the same unit. An estimate, because no font is measured: leave some room |
+| `contrast(hex, hex)` | From 1 to 21. Text needs 4.5, large text 3 |
+
+The built-in `chart` draws columns, bars, lines, a donut and a gauge. In Word they are charts
+whose numbers people can change, so use it when it does what you need.
 
 A template has no variables of its own. Loop over a list of one to keep a value:
 `<template v-for="wide in [100 / findings.length]">`. Fathom's `chart.vue`,
@@ -126,7 +291,6 @@ file gets the drawing as a picture, without the stylesheet. Give it `role="img"`
 `sections`, `findings`, `finding`, `page` and `watermark` describe the
 document, next to `doc`, `report`, `fields` and the helpers that component
 templates have. Themes also get `chrome(text)`, `fontStack(family)`,
-`onColor(hex)`, `mix(hex, hex, amount)`, `readable(hex, background)`, `letters(text)`,
 `cssUrl(image)` and `cssString(text)`.
 
 A theme can [ask for more on each finding](THEMES.md#ask-for-more-on-each-finding), such as
@@ -195,11 +359,12 @@ The theme's colours and fonts are also there as `var(--d-primary)`,
 Code is part of the theme, so it is saved with the draft, published as a
 version, pinned by delivered reports, and included in export and import. A
 theme that is [shared with others](THEMES.md) takes the components from your
-library that it uses along.
+library that it uses along. Its own are part of it.
 
 A draft can hold unfinished code; the preview shows the last version that
-worked. Publishing runs every template over a sample report and over one
-without findings, and is refused while anything fails. If a published theme
+worked. Publishing runs every template and component over a sample report and over one
+without findings, and components also with odd properties. It is refused while anything fails, with
+the file and the line. If a published theme
 still fails on a real report, the PDF job fails with the template's name
 instead of producing a broken report.
 
@@ -208,7 +373,20 @@ instead of producing a broken report.
 A report downloaded as Word goes through the same templates. Headings, text, tables,
 lists, pictures and the report's own components come along, in the colours and fonts
 from the theme's settings. `styles.css` doesn't: Word can't read it, so text that it
-hides is there in Word. Leave something out with `v-if` instead.
+hides is there in Word. Leave something out with `v-if="output.format !== 'docx'"` instead:
+`output.format` is `docx` for Word, and `pdf` for the PDF and in previews. To see the Word file,
+choose **Download draft as Word** in the theme's menu: it has the sample report in it.
+
+When the two are very different, write a second template. `cover.docx.vue` stands in for `cover.vue`
+in Word files, `document.docx.vue` for all pages, and `components/NAME.docx.vue` for a component:
+
+```html
+<!-- cover.docx.vue -->
+<report-page kind="cover">
+  <h1>{{ doc.title }}</h1>
+  <p>{{ tokens.identity.companyName }}, {{ formatDate(doc.date) }}</p>
+</report-page>
+```
 
 A drawing (`<svg>`) becomes a picture. Give it a `width` and `height` in pixels for its
 size in Word, colours as attributes (`fill="var(--d-sev-high)"`), and an `aria-label`
@@ -241,8 +419,9 @@ Before you change Fathom, Perimeter or Flawtrail, or draw a theme of your own:
 
 - **Drawings carry their colours and a size as attributes**, not in `styles.css`: a Word file gets
   them as pictures. The size is the one they have there.
-- **Templates have no sine and no loop of their own making.** Curves and places are worked out
-  beforehand and stand in the template as lists of numbers.
+- **Curves that aren't part of a circle**, such as a coast, are worked out beforehand and stand in the
+  template as lists of numbers. Rings, slices and places on a circle come from
+  [the helpers](#drawing).
 - A drawing has room for a certain number of findings. What doesn't fit is counted in words.
 
 **Fathom** draws how serious something is as how deep it lies: on the cover from above, on the next
@@ -266,5 +445,8 @@ is, is said in shades of purple and by size.
 - `themes/`: the themes that come with Flawtrail, each in a folder with its templates and
   CSS as files. Good to learn from: Assurance is a layout of its own, Fathom, Perimeter
   and Flawtrail draw their pages from the findings, and Stripes, Monogram and Mosaic make everything from one colour. [How they get a new version](RELEASING.md#publish-a-new-version-of-a-report-theme)
-- `packages/renderer/src/theme/`: engine, CSS templates, scope, check
+- `packages/renderer/src/theme/`: engine, components, CSS templates, scope, check
+- `packages/core/src/component-contract.ts`: what `component` has for each built-in component. A test
+  compares it with what they give
+- `packages/renderer/test/fixtures/rings`: a small theme with all of it
 - `apps/web/app/components/theme/`: the designer

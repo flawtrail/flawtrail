@@ -26,6 +26,7 @@ import {
   signToken,
   sql,
   storeAsset,
+  themePrintSubject,
   tidyAway,
   tidyEmails,
   tidyPlugins,
@@ -39,13 +40,14 @@ import { startTelemetry, stopTelemetry, telemetryWanted, timed, watch } from "@f
 import web from "../../web/package.json" with { type: "json" };
 import { backupPause, lookAfterBackups, runBackup } from "./backup";
 import { renderDocx } from "./docx";
-import { checkBrowser, closeBrowser, remoteBrowser, renderPdf } from "./pdf";
+import { checkBrowser, closeBrowser, remoteBrowser, renderPdf, renderSheet } from "./pdf";
 import { checkEmail, emailPause, sendEmails } from "./email";
 import { makeLightCopies } from "./light";
 import { lockPause, runLock, runUnlock, tell } from "./locks";
 import { log } from "./log";
 import { claimJob, completeJob, failJob, heartbeat, reclaimStaleJobs, releaseJob, type Pause } from "./queue";
 import { pluginPause, startPlugin } from "./plugins";
+import { runThemeFile, tidyThemeFiles } from "./theme-files";
 import { deliverWebhook, tidyWebhooks, webhookPause } from "./webhooks";
 
 // The Flawtrail worker: takes jobs from the Postgres queue (see queue.ts) and
@@ -98,6 +100,14 @@ async function runReport(job: Row<"Job">, kind: "pdf" | "docx") {
   return { assetId: asset.id, ...made, bytes: file.length };
 }
 
+/** The pages of a theme's draft for an agent that writes it (agentPreviewTheme in the web app, which takes the picture out again). */
+async function runThemeSheet(job: Row<"Job">) {
+  const p = job.payload as { themeId: string; revision: string; findings: number; from: number; page?: number };
+  const q = new URLSearchParams({ theme: "1", findings: String(p.findings), pt: signToken(themePrintSubject(p.themeId, p.revision), 10 * 60_000) });
+  const { picture, ...made } = await renderSheet(`${ORIGIN}/print/${encodeURIComponent(p.themeId)}?${q}`, ORIGIN, p);
+  return { ...made, data: picture.toString("base64") };
+}
+
 type Handler = (job: Row<"Job">) => Promise<object>;
 
 // Each lane works through its own job types, one at a time: a slow job in one
@@ -106,7 +116,7 @@ type Handler = (job: Row<"Job">) => Promise<object>;
 const webhooks: Record<string, Handler> = { webhook: (job) => deliverWebhook(db, job) };
 const plugins: Record<string, Handler> = { plugin: (job) => startPlugin(ORIGIN, job) };
 const email: Record<string, Handler> = { email: (job) => sendEmails(db, job) };
-const LANES: Record<string, Handler>[] = [{ pdf: (job) => runReport(job, "pdf") }, { docx: (job) => runReport(job, "docx") }, { backup: (job) => runBackup(db, job) }, { lock: (job) => runLock(db, job, { version: web.version }), unlock: (job) => runUnlock(db, job) }, { pictures: () => makeLightCopies(db) }, webhooks, webhooks, webhooks, plugins, plugins, email, email];
+const LANES: Record<string, Handler>[] = [{ pdf: (job) => runReport(job, "pdf") }, { docx: (job) => runReport(job, "docx") }, { "theme-sheet": runThemeSheet, "theme-pdf": (job) => runThemeFile(ORIGIN, job), "theme-docx": (job) => runThemeFile(ORIGIN, job) }, { backup: (job) => runBackup(db, job) }, { lock: (job) => runLock(db, job, { version: web.version }), unlock: (job) => runUnlock(db, job) }, { pictures: () => makeLightCopies(db) }, webhooks, webhooks, webhooks, plugins, plugins, email, email];
 
 // Job types that wait longer between attempts than the queue's own seconds.
 const PAUSES: Record<string, Pause> = { webhook: webhookPause, plugin: pluginPause, email: emailPause, backup: backupPause, lock: lockPause, unlock: lockPause };
@@ -227,6 +237,7 @@ async function start() {
         await tidyPlugins(db);
         await tidyAway(db);
         await tidyWordFiles();
+        await tidyThemeFiles(db);
         await pruneChecks(db);
         // In a demo everything is made up and starts over anyway.
         if (!demoOn()) for (const event of await lookAfterCleanUps()) await tell(db, event);

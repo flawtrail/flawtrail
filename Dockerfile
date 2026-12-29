@@ -43,6 +43,9 @@ COPY packages/editor/package.json packages/editor/
 COPY packages/i18n/package.json packages/i18n/
 COPY packages/renderer/package.json packages/renderer/
 COPY packages/ui/package.json packages/ui/
+COPY packages/print/package.json packages/print/
+COPY packages/theme-kit/package.json packages/theme-kit/
+COPY packages/vscode/package.json packages/vscode/
 COPY packages/plugin-kit/package.json packages/plugin-kit/
 COPY packages/telemetry/package.json packages/telemetry/
 COPY plugins/package.json plugins/

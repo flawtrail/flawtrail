@@ -1,7 +1,7 @@
 {
   "id": "fathom",
   "name": "Fathom",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "A sea chart of the findings: the deeper, the more serious. Attack paths are drawn as courses, scores are put in words.",
   "publisher": "Flawtrail",
   "license": "MIT",

@@ -20,5 +20,6 @@ setup((app) => void Object.assign(app.config.globalProperties, functions));
 export const components: Record<string, Component> = { NuxtLink };
 for (const [name, component] of Object.entries(kit)) if (/^[A-Z][a-z]/.test(name)) components[name] = component as Component;
 for (const [path, load] of Object.entries(import.meta.glob<Component>("../../web/app/components/**/*.{vue,ts}", { import: "default" }))) {
-  components[path.split("/").pop()!.replace(/\.\w+$/, "")] = defineAsyncComponent(async () => Object.assign(await load(), { components }));
+  const name = path.split("/").pop()!.replace(/\.\w+$/, "");
+  components[name] = components[`Lazy${name}`] = defineAsyncComponent(async () => Object.assign(await load(), { components }));
 }

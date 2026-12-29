@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AI_ACTIONS, docPlainText, isWritten, type AiAction, type DocNode } from "@flawtrail/core";
+import { AI_ACTIONS, DEFAULT_THEME_TOKENS, docPlainText, isWritten, type AiAction, type DocNode, type ThemeTokens } from "@flawtrail/core";
 import { DocumentBody, DocumentRoot, createRenderContext } from "@flawtrail/renderer";
 import { Button, Icon, Menu, TextArea, toast, type MenuEntry } from "@flawtrail/ui";
 import type { Editor } from "@tiptap/core";
@@ -22,6 +22,8 @@ const props = defineProps<{
   /** Open threads anchored on this field. */
   threads?: number;
   emptyText?: string;
+  /** Of the report it is in, for the components that this one has. */
+  theme?: ThemeTokens | null;
 }>();
 const emit = defineEmits<{ focus: [field: string]; showThreads: [field: string]; /** What it says now, first when somebody can write here. */ update: [doc: DocNode] }>();
 
@@ -36,8 +38,8 @@ const live = computed(() => !!LiveEditor.value && !!props.provider?.synced.value
 const canType = computed(() => !!props.editable && live.value && props.provider!.canEdit.value);
 
 const { data: ws } = useWorkspace();
-const registry = useComponentRegistry();
-const ctx = computed(() => createRenderContext({ components: registry.value, fieldDefs: (ws.value?.fields ?? []) as never, mode: "preview", meta: { language: props.lang }, assetUrl: lightAssetUrl, todoWords: ws.value?.todoWords }));
+const registry = useComponentRegistry(() => props.theme);
+const ctx = computed(() => createRenderContext({ tokens: props.theme ?? DEFAULT_THEME_TOKENS, components: registry.value, fieldDefs: (ws.value?.fields ?? []) as never, mode: "preview", meta: { language: props.lang }, assetUrl: lightAssetUrl, todoWords: ws.value?.todoWords, missing: props.editable ? missingComponentText : undefined }));
 const isEmpty = computed(() => !isWritten(props.doc));
 
 const editor = shallowRef<Editor | null>(null);

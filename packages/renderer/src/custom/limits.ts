@@ -24,6 +24,8 @@ export const MAX_CHECK_MS = 5_000;
 export const MAX_OUTPUT_CHARS = 2_000_000;
 /** Max nesting of custom components inside custom components. */
 export const MAX_COMPONENT_DEPTH = 3;
+/** Max nesting of findings written out in the texts of others. */
+export const MAX_FINDING_DEPTH = 3;
 /** Max nesting of a theme's templates inside each other (they may recurse). */
 export const MAX_PARTIAL_DEPTH = 32;
 /** Max size of one theme template and of a theme's CSS (UTF-8 bytes). */

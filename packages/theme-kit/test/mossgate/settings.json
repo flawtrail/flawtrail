@@ -1,0 +1,7 @@
+{
+  "$schema": "../../schemas/settings.schema.json",
+  "groups": [
+    { "title": "Cover", "fields": [{ "key": "motto", "label": "Motto", "type": "text", "default": "Quietly thorough" }] },
+    { "builtin": "colors" }
+  ]
+}

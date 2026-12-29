@@ -380,7 +380,7 @@ describe("packing a theme", () => {
     ["a picture nobody uses", { "theme.json": about({ values: {} }), "assets/logo.png": LOGO }, /Nothing in "values" uses/],
     ["a picture that isn't in the list", { "theme.json": about(), "assets/logo.png": LOGO, "assets/old.png": LOGO }, /assets\/old\.png isn't in the list/],
     ["something that isn't a picture", { "theme.json": about(), "assets/logo.png": "<html>" }, /isn't a picture or font/],
-    ["a stylesheet without a template", { "theme.json": about(), "assets/logo.png": LOGO, "styles.css": "p {}" }, /only work with a template/],
+    ["CSS of a component in its JSON", { "theme.json": about(), "assets/logo.png": LOGO, "components/seal.vue": "<p></p>", "components/seal.json": '{ "css": "p {}" }' }, /"css" goes in a \.vue file of its own/],
     ["a file with another name", { "theme.json": about(), "style.css": "p {}" }, /style\.css isn't a file a theme has/],
     ["a typing error", { "theme.json": `${about()},` }, /theme\.json isn't valid JSON/],
   ])("notices %s", (name, files, why) => {

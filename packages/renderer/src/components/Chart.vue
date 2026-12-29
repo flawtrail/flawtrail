@@ -2,9 +2,10 @@
 import { computed } from "vue";
 import type { RenderContext } from "../context";
 import { fmtCompact, fmtNumber, niceTicks, paletteColor } from "./util";
-import { chartView } from "./views";
+import { arcPath } from "../custom/draw";
+import { chartView, gaugeView } from "./views";
 
-// SVG charts that print crisply: column, bar, line and donut. One coordinate
+// SVG charts that print crisply: column, bar, line, donut and gauge. One coordinate
 // unit ≈ one CSS px at full content width, so type sizes stay consistent.
 
 const props = defineProps<{ values: Record<string, unknown>; ctx: RenderContext; inline?: boolean }>();
@@ -107,12 +108,20 @@ const donut = computed(() => {
   });
   return { segs, size, cx, cy, total };
 });
+
+// --- gauge: the first row, on half a ring ---
+const gauge = computed(() => {
+  const { value, share, max, label } = gaugeView(view.value);
+  const r = Math.min(H.value - 24, 200);
+  const ring = (to: number) => arcPath(r + 2, r + 2, r, -0.25, to / 2 - 0.25, r * 0.7);
+  return { r, label, value, max, track: ring(1), filled: ring(share) };
+});
 </script>
 
 <template>
   <figure class="sk-c-chart" :data-type="type">
     <figcaption v-if="view.title" class="sk-c-chart-title">{{ view.title }}<span v-if="unit && unit.length > 2" class="sk-c-chart-unit">{{ unit }}</span></figcaption>
-    <div v-if="hasB && type !== 'donut' && type !== 'bar'" class="sk-c-legend">
+    <div v-if="hasB && type !== 'donut' && type !== 'bar' && type !== 'gauge'" class="sk-c-legend">
       <span v-for="(name, s) in seriesNames" :key="s"><i :style="{ background: paletteColor(s) }" />{{ name || `Series ${s + 1}` }}</span>
     </div>
     <p v-if="!data.length" class="sk-c-empty">{{ ctx.t("noData") }}</p>
@@ -151,6 +160,17 @@ const donut = computed(() => {
         <rect :x="barRows.labelW" :y="r.y + 4" :width="r.w" :height="barRows.rowH - 9" :fill="paletteColor(0)" />
         <text v-if="showValues" :x="barRows.labelW + r.w + 6" :y="r.y + barRows.rowH / 2 + 3.5" class="sk-c-val">{{ f(r.v) }}</text>
       </g>
+    </svg>
+
+    <svg v-else-if="type === 'gauge'" :viewBox="`0 0 ${gauge.r * 2 + 4} ${gauge.r + 22}`" class="sk-c-svg sk-c-gauge" :style="{ width: `${(gauge.r * 2 + 4) / 3.86}mm` }" role="img" :aria-label="[view.title, gauge.label, `${f(gauge.value)} / ${f(gauge.max)}`].filter(Boolean).join(', ')">
+      <path :d="gauge.track" class="sk-c-gauge-track" />
+      <path v-if="gauge.filled" :d="gauge.filled" :fill="paletteColor(0)" />
+      <text :x="gauge.r + 2" :y="gauge.r - 4" text-anchor="middle" class="sk-c-donut-total">{{ f(gauge.value) }}</text>
+      <text :x="gauge.r + 2" :y="gauge.r + 18" text-anchor="middle" class="sk-c-label">{{ gauge.label }}</text>
+      <template v-if="showValues">
+        <text :x="gauge.r * 0.15 + 2" :y="gauge.r + 16" text-anchor="middle" class="sk-c-axis">0</text>
+        <text :x="gauge.r * 1.85 + 2" :y="gauge.r + 16" text-anchor="middle" class="sk-c-axis">{{ f(gauge.max) }}</text>
+      </template>
     </svg>
 
     <div v-else class="sk-c-donut">

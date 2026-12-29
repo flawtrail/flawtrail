@@ -135,7 +135,8 @@
     "endYours": "Disconnect {{app}}? It stops working at once. What it submitted stays.",
     "about": "Apps you signed in to Flawtrail from, such as Claude Code. An app works as an agent of its own, unless you let it write in your name.",
     "end": "Disconnect",
-    "editsReport": "Edits the report"
+    "editsReport": "Edits the report",
+    "editsThemes": "Edits report themes"
   },
   "profile": {
     "saved": "Profile saved",

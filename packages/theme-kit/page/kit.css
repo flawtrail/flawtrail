@@ -1,0 +1,67 @@
+html,
+body,
+#app {
+  height: 100%;
+}
+
+/* The pages, as in the app's preview (main.css there). */
+.kit-pages .sk-paged {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  padding: 24px 0 64px;
+}
+.kit-pages .sk-page {
+  zoom: var(--kit-scale);
+  box-shadow: 0 1px 2px rgb(16 24 28 / 0.08), 0 4px 18px -6px rgb(16 24 28 / 0.18);
+}
+.dark .kit-pages .sk-page {
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.05), 0 8px 24px -8px rgb(0 0 0 / 0.7);
+}
+
+/* All of them at a glance. The buttons to go to one lie over the pages in the same grid:
+ * the pages belong to the renderer, and nothing is put in them. */
+.kit-glance .sk-paged,
+.kit-glance-buttons {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, var(--kit-w));
+  grid-auto-rows: calc(var(--kit-h) + 28px);
+  justify-content: center;
+  align-items: start;
+  gap: 16px;
+  padding: 24px;
+}
+.kit-glance-buttons {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  list-style: none;
+}
+.kit-glance-buttons li,
+.kit-glance-buttons button {
+  height: 100%;
+}
+.kit-glance-buttons button {
+  display: flex;
+  width: 100%;
+  align-items: flex-end;
+  justify-content: center;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.kit-glance-buttons span {
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  line-height: 22px;
+  color: var(--sk-muted);
+  font-variant-numeric: tabular-nums;
+}
+.kit-glance-buttons button:hover {
+  box-shadow: 0 0 0 2px var(--sk-line-strong);
+}
+.kit-glance-buttons [aria-current] span {
+  background: var(--sk-accent);
+  color: var(--sk-accent-ink);
+}

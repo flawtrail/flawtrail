@@ -3,7 +3,6 @@
 //   * it loads nothing from outside this installation, because a request to
 //     another host can carry report content with it;
 //   * it styles only its own component or document (see scopedCss).
-import { COMPONENT_NAME_RE } from "@flawtrail/core";
 import { MAX_CSS_BYTES, byteLength } from "./limits";
 import { LOCAL_URL } from "./sanitize";
 
@@ -203,7 +202,7 @@ export type CustomCssSource = { name: string; css?: string | null };
 /** The CSS of every component that has some, each limited to its own output. */
 export function buildCustomComponentCss(list: CustomCssSource[]): string {
   return list
-    .filter((c) => COMPONENT_NAME_RE.test(c.name) && (c.css ?? "").trim())
+    .filter((c) => /^[a-z][a-z0-9-]*$/.test(c.name) && (c.css ?? "").trim())
     .map((c) => scopedCss(`.sk-doc .sk-custom--${c.name}`, sanitizeComponentCss(c.css ?? "")))
     .join("\n");
 }

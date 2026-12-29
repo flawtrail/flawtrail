@@ -63,7 +63,7 @@ const FIELDS = [
 const ASKED = { id: "1", title: "Comment on the ticket", button: "Send", text: "The fix is live, and the link from yesterday no longer works. Can you check the older ones too?\n\nThose were sent before the release.", askedBy: "Recon agent", askedAt: new Date(Date.now() - 720_000).toISOString(), answer: "" };
 
 /** What an agent wants to send, with the finding. With a button of its own, and where one stands beside it. */
-export const PluginAsked = show(`<div class="grid max-w-md gap-4"><PluginAsked :asked="asked" button /><PluginAsked :asked="{ ...asked, answer: 'Jira didn\'t answer.' }" /></div>`, () => ({ asked: ASKED }));
+export const PluginAsked = show(`<div class="grid max-w-md gap-4"><PluginAsked :asked="asked" button /><PluginAsked :asked="failed" /></div>`, () => ({ asked: ASKED, failed: { ...ASKED, answer: "Jira didn't answer." } }));
 
 /** The same, to read and change before it is sent. */
 export const RequestFields = show(
@@ -80,7 +80,7 @@ export const PluginAbout = show(`<div class="max-w-xl"><PluginAbout :about="abou
       { key: "write:link_ticket", name: "jira_link_ticket", title: "Link a ticket to a finding", description: "Keeps the number with the finding.", level: "write" },
       { key: "ask:comment", name: "jira_comment", title: "Comment on the ticket", description: "Writes on the issue.", level: "ask" },
     ],
-    hosts: ["jira.nordlys-energi.example"], settings: [], secrets: [{ label: "API token", hosts: ["jira.nordlys-energi.example"] }], events: ["A finding was released"], schedules: [{ label: "Check the tickets of open findings", every: "15m" }], hooks: [], adds: [], screens: false,
+    hosts: ["jira.nordlys-energi.example"], settings: [], secrets: [{ label: "API token", hosts: ["jira.nordlys-energi.example"] }], events: ["A finding was released"], schedules: [{ label: "Check the tickets of open findings", every: "15m" }], hooks: [], adds: [], keys: [], screens: false,
     fresh: { permissions: [], hosts: [], tools: ["ask:comment"] },
   },
 }));

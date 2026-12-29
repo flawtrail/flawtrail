@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import type { Editor } from "@tiptap/core";
-import type { FieldDefinition } from "@flawtrail/core";
+import { componentTitle, type FieldDefinition } from "@flawtrail/core";
 import { Button, Icon, Tooltip } from "@flawtrail/ui";
 import { useEditorEnv } from "../context";
 import { moveNode, neighbour, setNodeAttrs, type SelectedNode } from "../selection";
@@ -43,7 +43,7 @@ function reset() {
         <Icon :name="def?.icon ?? 'puzzle'" :size="15" />
       </span>
       <div class="min-w-0 flex-1">
-        <p class="text-sm font-semibold text-ink">{{ def?.label ?? name }}</p>
+        <p class="text-sm font-semibold text-ink [overflow-wrap:anywhere]">{{ def?.label ?? componentTitle(name) }}</p>
         <p v-if="def?.description" class="mt-0.5 text-xs text-muted">{{ def.description }}</p>
       </div>
       <div class="flex shrink-0 items-center">
@@ -70,6 +70,6 @@ function reset() {
         Reset to defaults
       </button>
     </div>
-    <p v-else class="px-4 py-4 text-sm text-danger">“{{ name }}” is not an available component. It may have been removed or renamed.</p>
+    <p v-else class="px-4 py-4 text-sm text-danger [overflow-wrap:anywhere]">{{ env.renderCtx.value.missing(name) }}</p>
   </div>
 </template>

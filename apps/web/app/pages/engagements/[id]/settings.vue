@@ -2,6 +2,7 @@
 import { cleanUpWords, ENGAGEMENT_TYPES, ENGAGEMENT_TYPE_META, MEMBER_ROLES, MEMBER_ROLE_META, type MemberRole } from "@flawtrail/core";
 import { Button, DatePicker, Dialog, Icon, Select, Switch, TextField } from "@flawtrail/ui";
 import type { TeamRow } from "~/components/engagement/EngTeamEditor.vue";
+import type { MissingInText } from "~/utils/report-components";
 
 // The engagement's details (what the report cover and header print), its
 // team and their roles, and deleting it when it was a mistake.
@@ -61,6 +62,20 @@ const pinned = computed(() => (draft.keep ? e.value.keeps : null));
 const themeAsks = computed(() => {
   const asks = pinned.value?.asks ?? ws.value?.themes.find((t) => (draft.themeId === "none" ? t.isDefault : t.id === draft.themeId))?.asks ?? [];
   return asks.length ? `Adds ${new Intl.ListFormat("en-GB").format(asks)} to every finding.` : undefined;
+});
+
+// The texts can hold components of the theme they were written with, which another one doesn't have.
+const newTheme = computed(() => (draft.themeId !== (e.value.theme?.id ?? "none") || (e.value.keeps && !draft.keep) ? draft.themeId : null));
+const lacking = ref<MissingInText[]>([]);
+const lackingState = ref<"known" | "looking" | "failed">("known");
+watch(newTheme, async (id) => {
+  lacking.value = [];
+  lackingState.value = id ? "looking" : "known";
+  if (!id) return;
+  const r = await $fetch<{ items: MissingInText[] }>(`/api/engagements/${e.value.id}/missing-components`, { query: { theme: id === "none" ? "default" : id }, timeout: 30_000 }).catch(() => null);
+  if (id !== newTheme.value) return;
+  lacking.value = r?.items ?? [];
+  lackingState.value = r ? "known" : "failed";
 });
 
 const vendors = ref<{ id: string; name: string }[]>(e.value.vendor ? [e.value.vendor] : []);
@@ -226,6 +241,8 @@ async function destroy() {
         <Select v-model="draft.themeId" label="Report theme" :options="themeOptions" :help="themeAsks" :disabled="!canEdit" />
         <Select v-model="draft.label" label="Classification" :options="labelOptions" :disabled="!canEdit" placeholder="Choose a label" />
       </div>
+      <ReportMissing :items="lacking" :title="$t('writing.missing.withTheme', { count: lacking.length })" :note="$t('writing.missing.withThemeNote')" />
+      <p v-if="lackingState === 'failed'" class="text-sm text-warning" role="alert">{{ $t("writing.missing.notChecked") }}</p>
       <div v-if="pinned || theme?.version" id="theme" class="scroll-mt-24"><Switch v-model="draft.keep" label="Don't update the theme" :help="keepHelp" :disabled="!canEdit" /></div>
       <Select v-model="draft.language" label="Report language" :options="languageOptions('reports', e.language)" :disabled="!canEdit" class="sm:w-1/2" />
       <Switch :model-value="draft.aiExcluded || !!aiOffFor" label="Turn off AI for this engagement" :help="aiHelp" :disabled="!canEdit || !!aiOffFor" @update:model-value="(v: boolean) => (draft.aiExcluded = v)" />
@@ -255,7 +272,7 @@ async function destroy() {
       <div v-if="canEdit" class="flex flex-wrap items-center justify-end gap-2">
         <span v-if="detailsDirty" class="mr-auto text-xs text-muted">Unsaved changes</span>
         <Button v-if="detailsDirty" variant="ghost" size="sm" @click="Object.assign(draft, fromEngagement())">Discard</Button>
-        <Button variant="primary" size="sm" :loading="savingDetails" :disabled="!detailsDirty || !draft.title.trim() || datesWrong" @click="saveDetails">Save details</Button>
+        <Button variant="primary" size="sm" :loading="savingDetails" :disabled="!detailsDirty || !draft.title.trim() || datesWrong || lackingState === 'looking'" @click="saveDetails">Save details</Button>
       </div>
     </SettingsSection>
 

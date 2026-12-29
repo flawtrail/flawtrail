@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { BUILTIN_COMPONENT_NAMES, SAMPLE_META, SAMPLE_REPORT_DATA, reportText, type ComponentArg, type ThemeTokens } from "@flawtrail/core";
-import { languageName, pieces } from "@flawtrail/i18n";
-import { BUILTIN_COMPONENTS, ComponentHost, DocumentRoot, createRenderContext } from "@flawtrail/renderer";
-import { HELPER_NAMES, METHOD_NAMES, SCOPE_REFERENCE, TEMPLATE_REFERENCE, buildComponentRegistry, compileCustomTemplate } from "@flawtrail/renderer/custom";
+import { BUILTIN_COMPONENT_NAMES, SAMPLE_META, SAMPLE_REPORT_DATA, type ComponentArg, type ThemeTokens } from "@flawtrail/core";
+import { languageName } from "@flawtrail/i18n";
+import { createRenderContext, reportComponents } from "@flawtrail/renderer";
+import { HELPER_NAMES, METHOD_NAMES, SCOPE_REFERENCE, TEMPLATE_REFERENCE, compileCustomTemplate } from "@flawtrail/renderer/custom";
 import { onKeyStroke, refDebounced, useEventListener } from "@vueuse/core";
 import type { CodeError } from "@flawtrail/ui";
 import { ComponentPropsForm } from "@flawtrail/editor";
@@ -69,15 +69,14 @@ const themeId = useCookie<string>("sk-cmp-theme", { default: () => "" });
 const previewThemeId = computed(() => (ws.value?.themes.some((t) => t.id === themeId.value) ? themeId.value : (ws.value?.themes.find((t) => t.isDefault)?.id ?? ws.value?.themes[0]?.id ?? "")));
 const { data: theme } = await useFetch<{ published: ThemeTokens | null; draft: ThemeTokens }>(() => `/api/themes/${previewThemeId.value}`, { immediate: !!previewThemeId.value, watch: [previewThemeId] });
 const lang = ref("en");
-const registry = computed(() =>
-  buildComponentRegistry(BUILTIN_COMPONENTS, [...otherCustom.value, { ...draft, template: lastGood.value, args: draft.args }]),
-);
+const tokens = computed(() => theme.value?.published ?? theme.value?.draft);
+const registry = computed(() => reportComponents(tokens.value, [...otherCustom.value, { ...draft, template: lastGood.value, args: draft.args }]));
 // Components show engagement fields (the report's properties).
 const engagementFields = computed(() => (ws.value?.fields ?? []).filter((f) => f.entity === "engagement"));
-const sampleFields = computed(() => Object.fromEntries(engagementFields.value.map((f) => [f.key, f.type === "number" ? 42 : f.type === "date" ? new Date().toISOString().slice(0, 10) : f.type === "select" ? (f.options[0] ?? "") : f.type === "boolean" ? true : f.label])));
+const sampleFields = computed(() => sampleFieldValues(engagementFields.value));
 const ctx = computed(() =>
   createRenderContext({
-    tokens: theme.value?.published ?? theme.value?.draft ?? undefined,
+    tokens: tokens.value,
     meta: { ...SAMPLE_META, language: lang.value, fields: sampleFields.value },
     report: SAMPLE_REPORT_DATA,
     fieldDefs: engagementFields.value,
@@ -113,8 +112,6 @@ const templateCompletions = computed(() => [
   ...METHOD_NAMES.map((m) => ({ label: m, type: "method" })),
   ...names.value.filter((n) => n !== draft.name).map((n) => ({ label: n, type: "type", detail: "component" })),
 ]);
-const CSS_VARS = ["--d-primary", "--d-secondary", "--d-accent", "--d-text", "--d-heading", "--d-muted", "--d-border", "--d-surface", "--d-bg", "--d-link", "--d-info", "--d-success", "--d-warning", "--d-danger", "--d-radius", "--d-font-body", "--d-font-heading", "--d-font-mono", "--d-size", "--d-table-head-bg", "--d-table-head-ink", "--d-table-border", "--d-table-stripe", "--d-sev-critical", "--d-sev-high", "--d-sev-medium", "--d-sev-low", "--d-sev-info"];
-const cssCompletions = CSS_VARS.map((v) => ({ label: `var(${v})`, type: "constant" }));
 
 // ---- Assistant ----
 type Written = Pick<Draft, "description" | "inline" | "args" | "template" | "css">;
@@ -198,7 +195,6 @@ if (import.meta.client) {
 }
 const placement = computed({ get: () => (draft.inline ? "inline" : "block"), set: (v: string) => (draft.inline = v === "inline") });
 
-const ICONS = ["puzzle", "hash", "gauge", "chart-column", "chart-line", "chart-pie", "table", "list", "users", "user-round", "shield-alert", "target", "flag", "calendar", "clock", "quote", "badge-check", "circle-check", "star", "tag", "briefcase", "building-2", "leaf", "zap", "scale", "trending-up", "map-pin", "mail", "link", "file-text", "layers", "milestone", "activity", "percent", "award"];
 const insert = (key: string) => editorRef.value?.insert("{{ " + key + " }}");
 const editorRef = ref<{ insert: (text: string) => void; goTo: (line: number, column?: number) => void } | null>(null);
 </script>
@@ -240,6 +236,7 @@ const editorRef = ref<{ insert: (text: string) => void; goTo: (line: number, col
         <section class="flex min-h-0 min-w-0 flex-1 flex-col border-line bg-panel lg:border-r" :class="mobilePreview && 'max-lg:hidden'">
           <Tabs
             v-model="tab"
+            aria-label="Parts of the component"
             class="shrink-0"
             list-class="sm:px-5 sm:gap-6 sm:[&>button]:h-12 max-sm:gap-3 max-sm:[&>button]:text-xs"
             :tabs="[
@@ -297,7 +294,7 @@ const editorRef = ref<{ insert: (text: string) => void; goTo: (line: number, col
               </section>
             </div>
             <div v-show="tab === 'css'" class="flex h-full min-h-[24rem] flex-col gap-2 p-4">
-              <CodeEditor v-model="draft.css" language="css" :completions="cssCompletions" :readonly="!canEdit" aria-label="CSS" min-height="20rem" class="flex-1" />
+              <CodeEditor v-model="draft.css" language="css" :completions="cssVariableSuggestions" :readonly="!canEdit" aria-label="CSS" min-height="20rem" class="flex-1" />
               <p class="text-xs text-muted">These styles only apply inside this component. Use the theme’s colours, such as var(--d-primary) or var(--d-sev-high), so the component follows each report’s theme. Remote URLs and @import are removed.</p>
             </div>
             <div v-if="tab === 'properties'" class="max-w-3xl p-4 sm:p-5">
@@ -318,20 +315,7 @@ const editorRef = ref<{ insert: (text: string) => void; goTo: (line: number, col
               <Field label="Placement">
                 <Segmented v-model="placement" :options="[{ label: 'Block', value: 'block' }, { label: 'Inline, in a sentence', value: 'inline' }]" size="xs" />
               </Field>
-              <Field label="Icon">
-                <div class="grid grid-cols-6 gap-1 sm:grid-cols-9">
-                  <button
-                    v-for="i in ICONS"
-                    :key="i"
-                    type="button"
-                    :aria-label="i"
-                    :class="['grid size-8 place-items-center rounded-sm transition-colors', draft.icon === i ? 'bg-active text-ink' : 'text-muted hover:bg-hover']"
-                    @click="draft.icon = i"
-                  >
-                    <Icon :name="i" :size="15" />
-                  </button>
-                </div>
-              </Field>
+              <ComponentIconField v-model="draft.icon" />
               <Switch v-model="draft.enabled" label="Available to testers" help="When this is off, it is hidden from the picker but still works where it is already used." />
             </div>
           </div>
@@ -342,6 +326,7 @@ const editorRef = ref<{ insert: (text: string) => void; goTo: (line: number, col
           <div class="flex min-h-[49px] shrink-0 flex-wrap items-center gap-2 border-b border-line bg-panel px-3 max-lg:py-2 sm:px-5">
             <Segmented
               v-model="pane"
+              aria-label="Beside the editor"
               size="xs"
               :options="[
                 { label: 'Preview', value: 'preview' },
@@ -369,30 +354,11 @@ const editorRef = ref<{ insert: (text: string) => void; goTo: (line: number, col
                 <span>{{ example.engagement.title }} · {{ plural(example.findings.length, "finding") }}</span>
               </div>
               <div v-if="allErrors.length" role="alert" class="mb-3 rounded-lg bg-warning-soft px-3 py-2 text-xs text-ink-2">Fix the template errors to update the preview.</div>
-              <div class="sk-scroll overflow-x-auto rounded-xl border border-line bg-white shadow-sm">
-                <DocumentRoot :ctx="ctx">
-                  <div class="sk-prose" style="padding: clamp(14px, 2vw, 9mm); background: var(--d-bg); overflow-wrap: anywhere">
-                    <template v-if="draft.inline">
-                      <div style="display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; color: var(--d-primary); font: 600 0.8em var(--d-font-heading); letter-spacing: 0.08em; text-transform: uppercase; border-bottom: 1px solid var(--d-border); padding-bottom: 3mm">
-                        <span>{{ example.engagement.code }}</span><span>{{ reportText(lang, "sample.summary") }}</span>
-                      </div>
-                      <h3 style="margin: 5mm 0 2mm; font-size: 1.5em">{{ example.engagement.title }}</h3>
-                      <p v-if="draft.name === 'finding-count'" style="margin: 0">
-                        <template v-for="(part, i) in pieces(reportText(lang, 'sample.match', { count: example.findings.length }), ['shown'])" :key="i">
-                          <strong v-if="'name' in part" style="color: var(--d-primary)"><ComponentHost :name="draft.name" :props="tryProps" inline :ctx="ctx" /></strong>
-                          <template v-else>{{ part.text }}</template>
-                        </template>
-                      </p>
-                      <p v-else style="margin: 0">{{ draft.label }} · <ComponentHost :name="draft.name" :props="tryProps" inline :ctx="ctx" /></p>
-                    </template>
-                    <ComponentHost v-else :name="draft.name" :props="tryProps" :inline="false" :ctx="ctx" />
-                  </div>
-                </DocumentRoot>
-              </div>
+              <ComponentPaper :ctx="ctx" :name="draft.name" :label="draft.label" :inline="draft.inline" :values="tryProps" :level="2" />
             </div>
             <div v-if="draft.args.length" class="sk-card mx-3 mb-4 p-4 sm:mx-5 sm:p-5">
               <div class="mb-1 flex min-h-7 items-center justify-between gap-2">
-                <h3 class="text-sm font-semibold text-ink">Try values</h3>
+                <h2 class="text-sm font-semibold text-ink">Try values</h2>
                 <Button size="xs" variant="ghost" :disabled="!Object.keys(tryProps).length" @click="tryProps = {}">Reset to defaults</Button>
               </div>
               <p class="mb-4 text-xs leading-relaxed text-muted">These values only affect the preview. Edit defaults in Properties.</p>
@@ -401,7 +367,7 @@ const editorRef = ref<{ insert: (text: string) => void; goTo: (line: number, col
           </div>
 
           <div v-else class="sk-scroll min-h-0 flex-1 overflow-y-auto px-5 py-4 text-sm [overflow-wrap:anywhere]">
-            <h3 class="mb-2 font-semibold text-ink">In scope</h3>
+            <h2 class="mb-2 font-semibold text-ink">In scope</h2>
             <dl class="mb-5 flex flex-col gap-2">
               <div v-if="draft.args.length">
                 <dt class="font-mono text-xs text-ink">{{ draft.args.map((a) => a.key).join(", ") }}</dt>
@@ -412,25 +378,25 @@ const editorRef = ref<{ insert: (text: string) => void; goTo: (line: number, col
                 <dd class="text-xs text-muted">{{ s.description }}</dd>
               </div>
             </dl>
-            <h3 class="mb-2 font-semibold text-ink">Template syntax</h3>
+            <h2 class="mb-2 font-semibold text-ink">Template syntax</h2>
             <dl class="mb-5 flex flex-col gap-2">
               <div v-for="d in TEMPLATE_REFERENCE.directives" :key="d.syntax">
                 <dt class="font-mono text-xs text-ink">{{ d.syntax }}</dt>
                 <dd class="text-xs text-muted">{{ d.description }}</dd>
               </div>
             </dl>
-            <h3 class="mb-2 font-semibold text-ink">Helpers</h3>
+            <h2 class="mb-2 font-semibold text-ink">Helpers</h2>
             <dl class="mb-5 flex flex-col gap-2">
               <div v-for="h in TEMPLATE_REFERENCE.helpers" :key="h.syntax">
                 <dt class="font-mono text-xs text-ink">{{ h.syntax }}</dt>
                 <dd class="text-xs text-muted">{{ h.description }}</dd>
               </div>
             </dl>
-            <h3 class="mb-1 font-semibold text-ink">Methods on values</h3>
+            <h2 class="mb-1 font-semibold text-ink">Methods on values</h2>
             <p class="mb-5 font-mono text-xs leading-relaxed text-ink-2">{{ METHOD_NAMES.join(", ") }}</p>
-            <h3 class="mb-1 font-semibold text-ink">Other components as tags</h3>
+            <h2 class="mb-1 font-semibold text-ink">Other components as tags</h2>
             <p class="mb-5 font-mono text-xs leading-relaxed text-ink-2">{{ names.filter((n) => n !== draft.name).join(", ") }}</p>
-            <h3 class="mb-1 font-semibold text-ink">Not allowed</h3>
+            <h2 class="mb-1 font-semibold text-ink">Not allowed</h2>
             <ul class="mb-2 list-disc pl-4 text-xs text-muted">
               <li v-for="n in TEMPLATE_REFERENCE.notAllowed" :key="n">{{ n }}</li>
             </ul>

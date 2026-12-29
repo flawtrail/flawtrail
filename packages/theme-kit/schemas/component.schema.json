@@ -1,0 +1,170 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/flawtrail/flawtrail/main/packages/theme-kit/schemas/component.schema.json",
+  "title": "components/NAME.json of a Flawtrail report theme",
+  "type": "object",
+  "description": "What one of the theme's own components is called and can be set to. A built-in one that the theme draws its own way has no such file",
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "Which schema an editor checks this file with"
+    },
+    "label": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 400
+    },
+    "icon": {
+      "type": "string",
+      "maxLength": 40
+    },
+    "inline": {
+      "type": "boolean",
+      "description": "It stands in a line of text"
+    },
+    "properties": {
+      "type": "array",
+      "maxItems": 40,
+      "description": "What a report can set",
+      "items": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{0,40}$"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "text",
+              "textarea",
+              "number",
+              "boolean",
+              "select",
+              "color",
+              "date",
+              "rows",
+              "field"
+            ]
+          },
+          "help": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "placeholder": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "default": {},
+          "options": {
+            "maxItems": 60,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "maxLength": 80
+                },
+                "value": {
+                  "type": "string",
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "label",
+                "value"
+              ]
+            }
+          },
+          "min": {
+            "type": "number"
+          },
+          "max": {
+            "type": "number"
+          },
+          "step": {
+            "type": "number"
+          },
+          "columns": {
+            "maxItems": 12,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,30}$"
+                },
+                "label": {
+                  "type": "string",
+                  "maxLength": 60
+                },
+                "kind": {
+                  "default": "text",
+                  "type": "string",
+                  "enum": [
+                    "text",
+                    "number",
+                    "select",
+                    "date",
+                    "color"
+                  ]
+                },
+                "options": {
+                  "maxItems": 40,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "label": {
+                        "type": "string",
+                        "maxLength": 80
+                      },
+                      "value": {
+                        "type": "string",
+                        "maxLength": 80
+                      }
+                    },
+                    "required": [
+                      "label",
+                      "value"
+                    ]
+                  }
+                },
+                "width": {
+                  "type": "number",
+                  "minimum": 0.3,
+                  "maximum": 4
+                }
+              },
+              "required": [
+                "key",
+                "label"
+              ]
+            }
+          },
+          "group": {
+            "type": "string",
+            "maxLength": 40
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "kind"
+        ]
+      }
+    }
+  },
+  "additionalProperties": false
+}

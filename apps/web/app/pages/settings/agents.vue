@@ -85,12 +85,13 @@ function reachOfKey(a: Agent, t: Key): string {
   if (t.reach === "owner") return $t("settings.keys.reach.owner", { name: a.owner?.name ?? "" });
   if (t.reach === "teams") return $t("settings.keys.reach.teams");
   const codes = a.engagements.filter((e) => t.engagementIds.includes(e.id)).map((e) => e.code);
-  return codes.length ? $t("settings.keys.reach.some", { where: formatList(codes) }) : $t(t.rights.includes("engagements") ? "settings.keys.reach.own" : "settings.keys.reach.none");
+  return codes.length ? $t("settings.keys.reach.some", { where: formatList(codes) }) : reachWithout(t.rights);
 }
 /** What about its owner is in the way. */
 function problemOf(a: Agent, t: Key): string {
   if (!t.active) return "";
   if (t.reach === "owner" && !a.owner?.isActive) return $t("settings.agents.needsOwner");
+  if (t.lostThemes) return $t("settings.agents.cantDesign");
   if (!t.rights.includes("engagements") || a.owner?.plans) return "";
   return a.owner ? $t("settings.agents.cantLead", { name: a.owner.name }) : $t("settings.agents.nobodyLeads");
 }

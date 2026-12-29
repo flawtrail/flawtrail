@@ -99,28 +99,66 @@ describe("themes", () => {
   });
 
   it("starts from the built-in layout when files change, and sets the theme's own settings", async () => {
-    const m = model('<file name="background.vue">\n<div class="bar"></div>\n</file><edit file="settings.json"><find>"groups": [</find><replace>"groups": [{ "title": "Bar", "fields": [{ "key": "bar", "label": "Bar", "type": "color", "default": "#000000" }] },</replace></edit><file name="styles.css">.bar { background: {{ s.bar }}; }</file><value name="s.bar">#ff0000</value>');
+    const m = model('<file name="templates/background.vue">\n<div class="bar"></div>\n</file><edit file="settings.json"><find>"groups": [</find><replace>"groups": [{ "title": "Bar", "fields": [{ "key": "bar", "label": "Bar", "type": "color", "default": "#000000" }] },</replace></edit><file name="styles.css">.bar { background: {{ s.bar }}; }</file><value name="s.bar">#ff0000</value>');
     const { result } = await theme(m.ask);
     expect(Object.keys(result.code!.templates)).toEqual(expect.arrayContaining([...Object.keys(STANDARD_THEME_CODE.templates), "background"]));
     expect(result.settings.bar).toBe("#ff0000");
   });
 
   it("hands mistakes back and returns the repaired theme", async () => {
-    const m = model('<file name="background.vue"><p>{{ window.location }}</p></file><value name="colors.nope">1</value>', '<remove file="background.vue" /><value name="colors.primary">#010203</value>');
+    const m = model('<file name="templates/background.vue"><p>{{ window.location }}</p></file><value name="colors.nope">1</value>', '<remove file="templates/background.vue" /><value name="colors.primary">#010203</value>');
     expect((await theme(m.ask)).result).toMatchObject({ code: null, colors: { primary: "#010203" } });
-    expect(m.asked[1]).toContain("background");
+    expect(m.asked[1]).toContain("templates/background.vue, line 1:");
     expect(m.asked[1]).toContain("colors.nope");
   });
 
   it("holds the model to the same rules as people", async () => {
     for (const bad of ['<script>alert(1)</script>', '<img src="https://evil.example/x.png" />', '<p onclick="x()">x</p>', '<div v-html="doc.title"></div>']) {
-      const answer = `<file name="background.vue">${bad}</file>`;
+      const answer = `<file name="templates/background.vue">${bad}</file>`;
       await expect(theme(model(answer, answer, answer).ask), bad).rejects.toThrow(/thrown away/);
     }
   });
 
   it("says so when nothing was suggested", async () => {
     await expect(theme(model("<summary>Which green do you mean?</summary>").ask)).rejects.toThrow("Which green do you mean?");
+  });
+
+  describe("with components", () => {
+    const risk = { template: "<p>{{ heading }}</p>", css: "p { color: red; }", docx: "<p>{{ heading }} in Word</p>", label: "Risk band", args: [{ key: "heading", label: "Heading", kind: "text", default: "Still open" }] };
+    const withRisk = () => parseThemeTokens({ code: { templates: {}, styles: "", settings: STANDARD_THEME_CODE.settings, components: { "risk-band": risk } } });
+
+    it("shows them as files, and changes one without a layout of its own", async () => {
+      const m = model('<edit file="components/risk-band.vue"><find>color: red</find><replace>color: var(--d-primary)</replace></edit><edit file="components/risk-band.json"><find>Risk band</find><replace>How bad it is</replace></edit>');
+      const { result } = await theme(m.ask, withRisk());
+      expect(m.asked[0]).toContain('<file name="components/risk-band.vue">\n<p>{{ heading }}</p>\n<style>\np { color: red; }\n</style>');
+      expect(m.asked[0]).toContain('<file name="components/risk-band.docx.vue">\n<p>{{ heading }} in Word</p>\n</file>');
+      expect(m.asked[0]).toContain('"properties": [');
+      expect(result.code).toMatchObject({ templates: {}, styles: "", components: { "risk-band": { ...risk, css: "p { color: var(--d-primary); }", label: "How bad it is" } } });
+    });
+
+    it("draws a built-in one another way, and says what is wrong with what it reads", async () => {
+      const m = model('<file name="components/severity-summary.vue"><p v-for="f in component.nothing">{{ f.label }}</p><p>{{ component.summary | upper }}</p></file>', '<file name="components/severity-summary.vue">\n<p v-for="f in component.figures">{{ f.label }} {{ f.count }}</p>\n<style>\np { margin: 0; }\n</style>\n</file>');
+      const { result } = await theme(m.ask);
+      expect(m.asked[1]).toContain("components/severity-summary.vue, line 1:");
+      expect(result.code).toMatchObject({ templates: {}, components: { "severity-summary": { template: '<p v-for="f in component.figures">{{ f.label }} {{ f.count }}</p>', css: "p { margin: 0; }" } } });
+    });
+
+    it("leaves them alone when the layout changes, and takes templates for Word", async () => {
+      const { result } = await theme(model('<file name="templates/cover.docx.vue"><report-page kind="cover" class="sk-cover"><h1>{{ doc.title }}</h1></report-page></file>').ask, withRisk());
+      expect(result.code!.components).toEqual(withRisk().code!.components);
+      expect(Object.keys(result.code!.templates)).toEqual(expect.arrayContaining(["document", "cover.docx"]));
+    });
+
+    it("takes one away with all of its files, and the code with the last one", async () => {
+      expect((await theme(model('<remove file="components/risk-band.vue" />').ask, withRisk())).result.code).toBeNull();
+    });
+
+    it("isn't handed files that a theme doesn't have", async () => {
+      const m = model('<file name="theme.json">{}</file>', '<remove file="theme.json" /><file name="components/risk-band.ts">1</file>', '<remove file="components/risk-band.ts" /><value name="colors.primary">#010203</value>');
+      expect((await theme(m.ask, withRisk())).result.code).toEqual(withRisk().code);
+      expect(m.asked[1]).toContain("theme.json: set values");
+      expect(m.asked[2]).toContain("components/risk-band.ts isn't a file a theme has.");
+    });
   });
 });
 

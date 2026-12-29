@@ -23,6 +23,8 @@ export const newTokenSchema = z.object({
   expiresInDays: z.number().int().min(1).max(365).optional(),
 });
 export type NewToken = z.infer<typeof newTokenSchema>;
+/** Whether a key is of use without an engagement: it makes them, or has report themes to work on, which belong to none. */
+export const worksWithout = (rights: NewToken["rights"]): boolean => rights.includes("engagements") || rights.includes("themes");
 type Owner = CollectionRowOf<ReturnType<typeof ACCOUNT>>;
 
 /** Who can own an agent: somebody of ours. */
@@ -41,13 +43,17 @@ export async function checkToken(actor: SessionUser, b: NewToken, agentId: strin
     if (!mayLeadFor(owner)) throw sayError(409, "agent.ownerMayNotPlan", { name: owner.name });
     if (reachesMore(owner, actor)) throw sayError(403, "agent.ownerReachesMore", { name: owner.name });
   }
+  if (b.rights.includes("themes")) {
+    if (!mayGiveThemes(actor)) throw sayError(403, "agent.youMayNotDesign");
+    if (owner?.vendorId) throw sayError(403, "agent.notForConsultancies");
+  }
   if (b.all) {
     // It isn't put on any team now: it joins one when it starts to work there.
     if (!owner) throw sayError(409, "agent.chooseOwner");
     if (!mayFollow(owner, actor)) throw sayError(403, "agent.ownerOpensMore", { name: owner.name });
     return [];
   }
-  if (!b.engagementIds.length && !makes) throw sayError(400, "agent.chooseEngagement");
+  if (!b.engagementIds.length && !worksWithout(b.rights)) throw sayError(400, "agent.chooseEngagement");
 
   const ids = [...new Set(b.engagementIds)];
   const on = agentId ? await db.Engagement.where((e) => e.id.in(ids)).where((e) => e.members.some({ userId: agentId })).where(fullScope(actor)).select("id").all() : [];

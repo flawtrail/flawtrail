@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import { CheckError, checkHttp } from "@flawtrail/db";
+import { BROWSER_ARGS, LIMITS_MS, contactSheet, mayLoad, onPage, openPrintView, pagePicture, printPdf, type Step } from "@flawtrail/print";
 import { step } from "@flawtrail/telemetry";
 import puppeteer, { type Browser, type Page } from "puppeteer";
 import { log } from "./log";
@@ -11,26 +12,8 @@ import { log } from "./log";
 // external fonts, images or scripts can reach a rendered document (or leak
 // from it).
 
-const ARGS = [
-  "--font-render-hinting=none",
-  // Chrome rewrites http:// to https:// for any host but localhost. Inside
-  // Docker the app is http://flawtrail-web:3000, which speaks no TLS.
-  "--disable-features=HttpsUpgrades,HttpsFirstBalancedMode,HttpsFirstModeIncognito",
-];
-/** What a render may take. Hundreds of screenshots are drawn again before the pages are laid out. */
-const LIMITS_MS = { load: 90_000, layOut: 150_000, print: 120_000 };
 /** The browser container has the same number in docker-compose.yml and the Helm chart. */
 const SESSION_MS = LIMITS_MS.load + LIMITS_MS.layOut + LIMITS_MS.print;
-
-/** Whether a page being printed may load this. Compares origins: "https://flawtrail.example.evil.com" starts like ours. */
-export function mayLoad(url: string, origin: string): boolean {
-  try {
-    const u = new URL(url);
-    return u.protocol === "data:" || u.protocol === "blob:" || u.origin === new URL(origin).origin;
-  } catch {
-    return false;
-  }
-}
 
 /** The address of the browser container with our launch flags, or null for a local Chrome. Throws when it is set up unsafely. */
 export function remoteBrowser(env: NodeJS.ProcessEnv = process.env): string | null {
@@ -42,7 +25,7 @@ export function remoteBrowser(env: NodeJS.ProcessEnv = process.env): string | nu
   }
   const url = new URL(endpoint);
   if (env.NODE_ENV === "production" && !url.searchParams.get("token")) throw new Error("The browser container needs a token. Set BROWSERLESS_TOKEN in .env (openssl rand -hex 32).");
-  if (!url.searchParams.has("launch")) url.searchParams.set("launch", JSON.stringify({ args: ARGS }));
+  if (!url.searchParams.has("launch")) url.searchParams.set("launch", JSON.stringify({ args: BROWSER_ARGS }));
   if (!url.searchParams.has("timeout")) url.searchParams.set("timeout", String(SESSION_MS));
   return url.toString();
 }
@@ -65,7 +48,7 @@ let local: Promise<Browser> | null = null;
 
 function launch(): Promise<Browser> {
   const start = (...more: string[]) =>
-    puppeteer.launch({ headless: true, executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || undefined, args: [...ARGS, "--disable-dev-shm-usage", "--disable-gpu", ...more] });
+    puppeteer.launch({ headless: true, executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || undefined, args: [...BROWSER_ARGS, "--disable-dev-shm-usage", "--disable-gpu", ...more] });
   const b = start().catch((e: unknown) => {
     // As root, and on some Linux systems, Chrome can't shut its pages in and doesn't start.
     if (!/sandbox/i.test(String(e))) throw e;
@@ -133,51 +116,30 @@ export function whyNotOpened(e: unknown, origin: string): unknown {
 /** Does something in a page of its own, which only loads what it may. */
 export async function withPage<T>(may: (url: string) => boolean, work: (page: Page) => Promise<T>): Promise<T> {
   const { browser, release } = await step("open the browser", {}, acquire);
-  let page: Page | undefined;
   try {
-    page = await browser.newPage();
-    await page.setRequestInterception(true);
-    page.on("request", (req) => {
-      if (may(req.url())) void req.continue();
-      else void req.abort("blockedbyclient");
-    });
-    return await work(page);
+    return await onPage(browser, may, work);
   } finally {
-    await page?.close().catch(() => undefined);
     await release();
   }
 }
 
-export const UNREAD_PICTURE = "Not every picture in the report could be read from the file storage.";
+const timed: Step = (name, run) => step(name, {}, run);
+
+/** Pictures of the pages for somebody who has to see them: twelve beside each other, still readable, or one that is larger. */
+export function renderSheet(url: string, origin: string, { from, page: number }: { from: number; page?: number }): Promise<{ picture: Buffer; pages: number; from: number; to: number }> {
+  return withPage((to) => mayLoad(to, origin), async (page) => {
+    const pages = await openPrintView(page, url, { step: timed, notOpened: (e) => whyNotOpened(e, origin) });
+    const first = number ?? from;
+    if (first > pages) throw new Error(`There is no page ${first}. The report has ${pages}.`);
+    if (number) return { picture: await pagePicture(page, number, 1.25), pages, from: number, to: number };
+    const { data, to } = await contactSheet(page, { columns: 4, pageWidth: 360, from, most: 12 });
+    return { picture: data, pages, from, to };
+  });
+}
 
 export function renderPdf(url: string, origin: string): Promise<{ file: Buffer; pages: number }> {
   return withPage((to) => mayLoad(to, origin), async (page) => {
-    await page.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
-    // Without one of its pictures a report still looks finished. So when the storage fails, so does the PDF, and it is tried again.
-    let unread = false;
-    page.on("response", (r) => {
-      if (r.status() >= 500 && new URL(r.url()).pathname.startsWith("/api/assets/")) unread = true;
-    });
-    await page.setViewport({ width: 1240, height: 1754 });
-    const res = await step("load the report", {}, () =>
-      page.goto(url, { waitUntil: "load", timeout: LIMITS_MS.load }).catch((e: unknown) => {
-        throw whyNotOpened(e, origin);
-      }),
-    );
-    if (!res || !res.ok()) throw new Error(`The print view answered ${res?.status() ?? "nothing"}.`);
-    const handle = await step("lay out the pages", {}, () =>
-      page.waitForFunction(
-        () => {
-          const w = window as unknown as { __FLAWTRAIL_READY?: { pages: number }; __FLAWTRAIL_ERROR?: string };
-          return w.__FLAWTRAIL_READY ?? (w.__FLAWTRAIL_ERROR ? { error: w.__FLAWTRAIL_ERROR } : false);
-        },
-        { timeout: LIMITS_MS.layOut, polling: 100 },
-      ),
-    );
-    const state = (await handle.jsonValue()) as { pages?: number; error?: string };
-    if (state.error) throw new Error(`Layout failed: ${state.error}`);
-    if (unread) throw new Error(UNREAD_PICTURE);
-    const pdf = await step("print", {}, () => page.pdf({ preferCSSPageSize: true, printBackground: true, displayHeaderFooter: false, tagged: true, outline: true, timeout: LIMITS_MS.print }));
-    return { file: Buffer.from(pdf), pages: state.pages ?? 0 };
+    const pages = await openPrintView(page, url, { step: timed, notOpened: (e) => whyNotOpened(e, origin) });
+    return { file: await printPdf(page, timed), pages };
   });
 }

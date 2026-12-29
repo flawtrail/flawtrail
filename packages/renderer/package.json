@@ -5,36 +5,52 @@
   "license": "AGPL-3.0-only",
   "type": "module",
   "sideEffects": [
-    "**/*.css"
+    "**/*.css",
+    "./src/fonts.ts"
   ],
   "exports": {
     ".": "./src/index.ts",
     "./texts": "./src/texts.ts",
     "./custom": "./src/custom/index.ts",
     "./docx": "./src/docx/index.ts",
+    "./fonts": "./src/fonts.ts",
+    "./theme-files": "./src/theme/files.ts",
+    "./theme-reference": "./src/theme/describe.ts",
+    "./editor-reference": "./src/theme/editor.ts",
+    "./print-pictures": "./src/print/pictures.ts",
     "./styles.css": "./src/styles/document.css",
     "./lowlight": "./src/lowlight.ts"
   },
   "scripts": {
     "test": "vitest run",
-    "theme:check": "tsx scripts/theme-check.ts",
-    "typecheck": "vue-tsc --noEmit && vue-tsc --noEmit -p scripts"
+    "typecheck": "vue-tsc --noEmit"
   },
   "dependencies": {
     "@flawtrail/core": "workspace:*",
     "@flawtrail/i18n": "workspace:*",
+    "@flawtrail/plugin-kit": "workspace:*",
+    "@fontsource-variable/fraunces": "^5.3.2",
+    "@fontsource-variable/hanken-grotesk": "^5.3.1",
+    "@fontsource-variable/ibm-plex-sans": "^5.3.1",
+    "@fontsource-variable/inter": "^5.3.2",
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
+    "@fontsource-variable/lora": "^5.3.1",
+    "@fontsource-variable/manrope": "^5.3.2",
+    "@fontsource-variable/playfair-display": "^5.3.1",
+    "@fontsource-variable/schibsted-grotesk": "^5.3.1",
+    "@fontsource-variable/source-sans-3": "^5.3.2",
+    "@fontsource-variable/source-serif-4": "^5.3.2",
     "@vue/compiler-dom": "^3.5.48",
     "docx": "^9.20.0",
-    "lowlight": "^3.3.0"
+    "lowlight": "^3.3.0",
+    "zod": "^4.6.7"
   },
   "peerDependencies": {
     "vue": "^3.5.0"
   },
   "devDependencies": {
-    "@flawtrail/plugin-kit": "workspace:*",
     "@vitejs/plugin-vue": "^6.1.2",
     "happy-dom": "^21.0.4",
-    "tsx": "^4.23.16",
     "typescript": "^5.9.3",
     "vitest": "^5.1.2",
     "vue": "^3.5.48",

@@ -1,7 +1,8 @@
-import { LIGHT_WIDTH } from "@flawtrail/core";
-import { AssetError, countTry, imageSize, keepLight, nextLight, readAssetFile, sniffMime, type Db } from "@flawtrail/db";
+import { LIGHT_WIDTH, imageSize } from "@flawtrail/core";
+import { AssetError, countTry, keepLight, nextLight, readAssetFile, sniffMime, type Db } from "@flawtrail/db";
+import { MAX_PIXELS, type Painter } from "@flawtrail/print";
 import { log } from "./log";
-import { MAX_PIXELS, withPainter, type Painter } from "./pictures";
+import { withPainter } from "./pictures";
 
 // Light copies of large pictures, for looking at (packages/db/src/files/light.ts). One
 // picture at a time, and a new page of Chrome now and then, so that it doesn't fill its memory.

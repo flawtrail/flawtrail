@@ -32,6 +32,7 @@ export const lockedFindingFor = (user: SessionUser, id: string) => rules.lockedF
 export const fixScope = (user: SessionUser) => rules.fixScope(user);
 export const customerScope = (user: SessionUser) => rules.customerScope(user);
 export const themeScope = (user: SessionUser) => rules.themeScope(user);
+export const themesToChoose = (user: SessionUser) => rules.themesToChoose(user);
 export const groupScope = (user: SessionUser) => rules.groupScope(user);
 export const ownerRoleOn = (user: SessionUser, systemId: string) => rules.ownerRoleOn(db, user.id, systemId);
 export const { aiMayRead, needsNoTeam, isClosedEngagement, letIn, wall, staffFor, peopleFor, groupsFor, groupsWith, membersFor, isContact, contactsAt, lookedAfterBy, givenTo } = rules;

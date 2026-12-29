@@ -13,9 +13,9 @@ import { publicOrigin, secretKey } from "@flawtrail/db";
 export const MCP_PATH = "/api/mcp";
 /** What a token can be for (RFC 8707). One for the first opens nothing at the second. */
 export const RESOURCES = {
-  mcp: { path: MCP_PATH, scopes: ["read", "submit", "report"] },
+  mcp: { path: MCP_PATH, scopes: ["read", "submit", "report", "themes"] },
   // "direct" is Write in my name: for a tool that a person works in, so an MCP client isn't offered it.
-  v1: { path: "/api/v1", scopes: ["read", "submit", "report", "direct"] },
+  v1: { path: "/api/v1", scopes: ["read", "submit", "report", "themes", "direct"] },
 } as const;
 export type Resource = keyof typeof RESOURCES;
 const EACH = Object.keys(RESOURCES) as Resource[];

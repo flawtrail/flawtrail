@@ -14,7 +14,7 @@ const props = defineProps<{
   /** The editor of the section being written (the one last focused). */
   editor: Editor | null;
   sectionTitle: string | null;
-  sections: { id: string; title: string; content: DocNode | null }[];
+  sections: { id: string; title: string; role?: string; content: DocNode | null }[];
   /** The editors of the sections, by their id. */
   editors: Record<string, Editor>;
   engagementId: string;

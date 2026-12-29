@@ -382,7 +382,7 @@ const chromeParts = ["header", "footer"] as const;
 
     <!-- ── Classification labels ── -->
     <template v-else-if="section === 'labels'">
-      <ThemeGroup title="Classification labels" help="The engagement lead picks one per engagement. It shows on the report cover and wherever {label} is used. The AI assistant can be blocked for chosen labels.">
+      <ThemeGroup title="Classification labels" help="The engagement lead picks one per engagement. It shows on the report cover and wherever {label} is used. Internal, Confidential and Strictly confidential follow the language of the report, until you change the name. The AI assistant can be blocked for chosen labels.">
         <div v-for="(l, i) in t.labels" :key="i" class="flex flex-col gap-2 rounded-sm border border-line p-3">
           <div class="flex items-center justify-between gap-2">
             <span class="rounded-[3px] px-1.5 py-0.5 text-xs font-medium" :style="{ background: l.background, color: l.color }">{{ l.name || "Label" }}</span>

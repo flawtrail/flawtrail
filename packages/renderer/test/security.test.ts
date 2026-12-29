@@ -2,10 +2,11 @@
 import { describe, expect, it } from "vitest";
 import { createSSRApp, h, type VNodeChild } from "vue";
 import { renderToString } from "vue/server-renderer";
-import { SAMPLE_DOCUMENT, SAMPLE_META, SAMPLE_REPORT_DATA, THEME_CODE_FORMAT, parseThemeTokens, type ThemeCode } from "@flawtrail/core";
-import { BUILTIN_COMPONENTS, DocumentBody, checkThemeCode, createRenderContext } from "../src/index";
+import { SAMPLE_DOCUMENT, SAMPLE_META, SAMPLE_REPORT_DATA, THEME_CODE_FORMAT, defaultMeta, parseThemeTokens, type DocNode, type ThemeCode } from "@flawtrail/core";
+import { BUILTIN_COMPONENTS, DocumentBody, DocumentRoot, checkThemeCode, createRenderContext, reportComponents, type RenderContext } from "../src/index";
 import { compileCustomTemplate, sanitizeComponentCss } from "../src/custom/index";
 import { sanitizeStyle } from "../src/custom/css";
+import { wordFile } from "../src/docx";
 import { compileCssTemplate } from "../src/theme/css-template";
 import { pageTemplates, renderThemeDocument, themeCodeCss } from "../src/theme/engine";
 import { stopwatch } from "../../core/test/worked";
@@ -166,6 +167,52 @@ describe("templates", () => {
   });
 });
 
+describe("helpers for drawing and for what built-in components know", () => {
+  const many = { ...SAMPLE_REPORT_DATA, findings: Array.from({ length: 1000 }, (_, i) => ({ ...SAMPLE_REPORT_DATA.findings[i % 4]!, id: `f${i}`, number: i + 1 })) };
+  const say = (expression: string, report = SAMPLE_REPORT_DATA) => {
+    const code = pack({ header: `<p>{{ ${expression} }}</p>` });
+    const ctx = createRenderContext({ tokens: parseThemeTokens({ code }), meta: SAMPLE_META, report, components: BUILTIN_COMPONENTS });
+    const text = (pageTemplates(ctx, SAMPLE_DOCUMENT)("header", page) as HTMLElement[]).map((n) => n.textContent).join("");
+    if (text.startsWith("Theme template header")) throw new Error(text);
+    return text;
+  };
+
+  it("read nothing but the report", () => {
+    for (const name of ["constructor", "__proto__", "toString", "finding", "finding-details", "attack-paths", "theme-x", ""]) expect(() => say(`builtin("${name}")`), name).toThrow(/has nothing for/);
+    for (const props of ['"x"', "[1]", "5"]) expect(() => say(`builtin("metric", ${props})`), props).toThrow(/as an object/);
+    for (const key of ["constructor", "__proto__", "prototype"]) expect(() => say(`groupBy(report.findings, "${key}")`), key).toThrow(/isn't allowed/);
+    expect(say('groupBy(report.findings, "toString").map(g => g.key + g.items.length)')).toBe(say('[ "" + report.findings.length ]'));
+    expect(say('groupBy([{ a: "__proto__" }, { a: "constructor" }], "a").map(g => g.key).join()')).toBe("__proto__,constructor");
+    expect(say('severityCounts(["critical", { severity: "__proto__" }, { severity: {} }, null, 7]).map(s => s.count).join()')).toBe("0,0,0,0,0");
+  });
+
+  it("give paths that are numbers and letters, whatever goes in", () => {
+    for (const odd of ["1e308 * 10", "0 / 0", "-1e308", "1e308", "null", '"5"', "undefined"]) {
+      for (let i = 0; i < 6; i++) expect(say(`arc(${Array.from({ length: 6 }, (_, j) => (i === j ? odd : `0.${j + 1}`)).join(", ")})`)).toMatch(/^[-MALZ\d., e+]*$/);
+    }
+    for (const bad of ['"M0 0"', "{}", "[1]", "true"]) expect(() => say(`arc(0, 0, ${bad}, 0, 1)`), bad).toThrow("arc() expects a number");
+    for (const color of ['"url(x)"', "null", '"red; x: y"', "{}"]) expect(say(`[mix(${color}, "#fff", 0.5), onColor(${color}), readable(${color}, "#fff"), contrast(${color}, "#fff")].join("|")`)).not.toMatch(/url|;/);
+  });
+
+  it("can't be used to hang a report", () => {
+    const list = `"${"x".repeat(1000)}".split("")`;
+    const long = `"${"x".repeat(10_000)}"`;
+    for (const [name, expression] of Object.entries({
+      builtin: `${list}.map(i => builtin("findings-table").findings.length).join()`,
+      "builtin with much in it": `${list}.map(i => builtin("chart", { rows: ${list}.map((_, j) => ({ label: ${long}, value: j })) }).total).join()`,
+      groupBy: `${list}.map(i => groupBy(report.findings, f => groupBy(report.findings, g => f.ref + g.ref).length).length).join()`,
+      severityCounts: `${list}.map(i => ${list}.map(j => severityCounts(report.findings).length)).join()`,
+      fitSize: `${list}.map(i => ${list}.map(j => fitSize(${long}, 10, 20, 5))).join()`,
+      arc: `${list}.map(i => ${list}.map((_, j) => arc(0, 0, 9, 0, j / 1000, 5))).join()`,
+      letters: `${list}.map(i => ${list}.map(j => letters(${long}).length)).join()`,
+    })) {
+      const worked = stopwatch();
+      expect(() => say(expression, many), name).toThrow(/limit/);
+      expect(worked(), name).toBeLessThan(8000);
+    }
+  });
+});
+
 describe("report content", () => {
   it("shows uploaded and inline images only", async () => {
     const image = (src: string) => ({ type: "image", attrs: { src } });
@@ -181,5 +228,58 @@ describe("report content", () => {
     ctx.report.findings[0] = { ...ctx.report.findings[0]!, title: `"><img src=x onerror=alert(1)>` };
     const titles = await ssr(() => renderThemeDocument(ctx, SAMPLE_DOCUMENT));
     expect(titles).not.toContain("<img");
+  });
+});
+
+describe("findings in the texts of findings", () => {
+  const written = (id: string): DocNode => ({ type: "componentBlock", attrs: { name: "finding", props: { id } } });
+  const text = (...ids: string[]): DocNode => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Text " + ids.join() }] }, ...ids.map(written)] });
+  const [a] = SAMPLE_REPORT_DATA.findings;
+  const finding = (id: string, more: DocNode) => ({ ...a!, id, ref: `REF-${id}`, description: more, impact: null, steps: null, recommendation: null, retest: null, evidence: [] });
+
+  it.each([
+    ["itself", [finding("a", text("a"))], 1],
+    ["one that has it", [finding("a", text("b")), finding("b", text("a"))], 2],
+    ["all the others", Array.from({ length: 9 }, (_, i) => finding(`f${i}`, text(...Array.from({ length: 9 }, (_, j) => `f${j}`)))), 1 + 8 + 8 * 7],
+  ])("come to an end: %s", async (_, findings, times) => {
+    const report = { ...SAMPLE_REPORT_DATA, findings } as typeof SAMPLE_REPORT_DATA;
+    const id = findings[0]!.id;
+    const doc: DocNode = { type: "doc", content: [written(id)] };
+    const tokens = parseThemeTokens({});
+    const html = await ssr(() => h(DocumentBody, { doc, ctx: createRenderContext({ tokens, meta: SAMPLE_META, report, components: BUILTIN_COMPONENTS }) }));
+    expect(html.match(/Text /g)).toHaveLength(times);
+    expect(html).toContain(`<p class="sk-c-empty">REF-${id} ${a!.title}</p>`);
+    await wordFile({ content: doc, meta: defaultMeta(SAMPLE_META), data: report, tokens, components: [], fields: [], versions: [] }, { pictures: async () => new Map() });
+  });
+});
+
+describe("components of a theme", () => {
+  const uses = (...names: string[]): DocNode => ({ type: "doc", content: names.map((name) => ({ type: "componentBlock", attrs: { name, props: { id: "f" } } })) });
+  // The text of a finding that uses the theme's components, printed again and again by them.
+  const report = { ...SAMPLE_REPORT_DATA, findings: [{ ...SAMPLE_REPORT_DATA.findings[0]!, id: "f", description: uses("theme-heavy", "theme-again", "theme-box", "finding") }] };
+  const again = '<report-rich v-for="i in 1000" :content="findings[0].description" />';
+  const heavy = `<p v-for="i in 1000">{{ "${"x".repeat(200)}".split("").map(x => x + i).join("") }}</p>`;
+
+  it.each([
+    ["theme-box", { box: again, heavy, again }, {}],
+    ["finding", { heavy, again }, { finding: again.replace("findings[0]", "finding") }],
+  ])("can't hang a report by printing each other: %s", async (name, components, templates) => {
+    const code = { ...pack(templates), components: Object.fromEntries(Object.entries(components).map(([k, template]) => [k, { template, css: "" }])) } as ThemeCode;
+    const tokens = parseThemeTokens({ code });
+    const worked = stopwatch();
+    const html = await ssr(() => h(DocumentBody, { doc: uses(name), ctx: createRenderContext({ tokens, meta: SAMPLE_META, report, components: reportComponents(tokens, []) }) }));
+    expect(html).toContain("limit");
+    await wordFile({ content: uses(name), meta: defaultMeta(SAMPLE_META), data: report, tokens, components: [], fields: [], versions: [] }, { pictures: async () => new Map() }).catch(() => {});
+    expect(worked()).toBeLessThan(15_000);
+  });
+
+  it("can't restyle what is around them, or load anything", async () => {
+    const tokens = parseThemeTokens({ code: { ...pack({}), components: { metric: { template: "<b />", css: "} body { display: none } @import url(https://evil.example/x); .a { background: url(https://evil.example/y); position: fixed }" } } } });
+    const html = await ssr(() => h(DocumentRoot, { ctx: createRenderContext({ tokens, report: SAMPLE_REPORT_DATA, components: reportComponents(tokens, []) }) }));
+    const css = html.slice(html.indexOf(".sk-doc .sk-custom--metric"));
+    expect(css).toContain(".a");
+    expect(css).not.toContain("evil");
+    expect(css).not.toMatch(/position:\s*fixed/);
+    expect(html).toContain("@scope (.sk-doc .sk-custom--metric) {\n:scope:scope {\n  body { display: none }");
   });
 });

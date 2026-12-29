@@ -3,6 +3,7 @@ import type { TokenRight } from "@flawtrail/core";
 import type { H3Event } from "h3";
 import { addAll, allOf, always, and, type CollectionRowOf, count, each, everything, or, there, type Where } from "@flawtrail/db";
 import { aiMayRead, engagementScope, teamScope, writeScope } from "./access";
+import { agentMay } from "./agent-rights";
 import { ACCOUNT, TOKEN_PREFIX, accountOf, type SessionUser } from "./auth";
 import { OAuthError, RESOURCES, isThisComputer, provesChallenge, signInChallenge, type AuthorizeRequest, type Resource } from "./oauth";
 
@@ -70,7 +71,7 @@ const works = (c: Connection, { everybody }: ConnectionRules): boolean =>
   !c.endedAt && (!c.expiresAt || c.expiresAt > new Date()) && c.agent.isActive && c.user.isActive && c.user.kind === "human" && may(accountOf(c.user), everybody);
 
 /** What it may do besides reading. Only one that was let in to everything makes engagements. */
-const rightsOf = (c: Connection): TokenRight[] => (c.scope === "write" ? ["findings", ...(c.report ? ["report" as const] : []), "log", "imports", ...(c.everywhere ? ["engagements" as const] : [])] : []);
+const rightsOf = (c: Connection): TokenRight[] => (c.scope === "write" ? ["findings", ...(c.report ? ["report" as const] : []), "log", "imports", ...(c.everywhere ? ["engagements" as const] : []), ...(c.themes ? ["themes" as const] : [])] : []);
 
 /** The agent it acts as, held to what the person can do. */
 function callerOf(c: Connection, { aiBlockedLabels }: ConnectionRules): SessionUser {
@@ -83,6 +84,7 @@ function callerOf(c: Connection, { aiBlockedLabels }: ConnectionRules): SessionU
     permissions: agent.permissions.filter((p) => p !== "imports.run" || can(person, "imports.run")),
     tokenId: c.id,
     rights: rightsOf(c),
+    givenBy: person,
     actsFor: { ...person, via: "app", app: c.clientName, everywhere: c.everywhere, engagementIds: c.engagementIds, direct, endsAt: c.expiresAt, aiBlockedLabels: direct ? null : aiBlockedLabels },
   };
 }
@@ -119,7 +121,7 @@ export async function requireConnection(event: H3Event, token: string | undefine
 export async function callerAgain(tokenId: string): Promise<SessionUser | null> {
   const [c, token, rules] = await Promise.all([db.AgentConnection.where({ id: tokenId }).with(withAccounts).first(), db.ApiToken.where({ id: tokenId }).with(withOwner).first(), connectionRules()]);
   if (c) return works(c, rules) ? callerOf(c, rules) : null;
-  return callerOfKey(token, rules);
+  return callerWithGiver(token, rules);
 }
 
 // ---------------------------------------------------------------------------
@@ -134,6 +136,8 @@ export interface Allowed {
   direct: boolean;
   /** Edit the report: also what others wrote. */
   report: boolean;
+  /** Make and edit report themes, whatever engagements are chosen. Holds only when they may do that themselves. */
+  themes: boolean;
   /** Null: until somebody ends it. */
   days: number | null;
 }
@@ -141,12 +145,14 @@ export interface Allowed {
 /** Only an app that asks for it can write in somebody's name, and only of people who write findings themselves. */
 export const mayWriteAs = (me: SessionUser, request: AuthorizeRequest): boolean => request.direct && can(me, "findings.write");
 
-const accessOf = (c: { scope: string; direct: boolean; report: boolean }) => `${c.direct ? "read, and write in their name" : c.scope === "write" ? "read and submit" : "read only"}${c.report ? ", and edit the report" : ""}`;
+const accessOf = (c: { scope: string; direct: boolean; report: boolean; themes: boolean }) => `${c.direct ? "read, and write in their name" : c.scope === "write" ? "read and submit" : "read only"}${c.report ? ", and edit the report" : ""}${c.themes ? ", and make and edit report themes" : ""}`;
 
 /** Makes the connection and the code for it. Returns the code. */
 export async function allowConnection(event: H3Event, me: SessionUser, request: AuthorizeRequest, allowed: Allowed): Promise<string> {
   const direct = mayWriteAs(me, request) && allowed.scope === "write" && allowed.direct;
   const report = allowed.scope === "write" && allowed.report;
+  const themes = allowed.scope === "write" && allowed.themes;
+  if (themes && !mayGiveThemes(me)) throw sayError(403, "agent.youMayNotDesign");
   const ids = allowed.everywhere ? [] : [...new Set(allowed.engagementIds)];
   const engagements = await db.Engagement.where((e) => e.id.in(ids)).where(await connectScope(me, direct)).select("id").all();
   if (engagements.length !== ids.length) throw createError({ statusCode: 409, statusMessage: "An app can no longer reach one of these engagements. Reload the page and choose again." });
@@ -177,6 +183,7 @@ export async function allowConnection(event: H3Event, me: SessionUser, request: 
       scope: allowed.scope,
       direct,
       report,
+      themes,
       everywhere: allowed.everywhere,
       engagementIds: ids,
       expiresAt: allowed.days ? new Date(Date.now() + allowed.days * 86_400_000) : null,
@@ -189,7 +196,7 @@ export async function allowConnection(event: H3Event, me: SessionUser, request: 
     action: "connected_app",
     entityType: "connection",
     entityId: connection.id,
-    metadata: { name: client.name, agentId: agent.id, access: accessOf({ scope: allowed.scope, direct, report }), for: RESOURCES[request.resource].path, engagements: allowed.everywhere ? "all" : ids.length, ends: connection.expiresAt?.toISOString().slice(0, 10) ?? "when somebody ends it", goesBackTo: placeOf(request.redirectUri) },
+    metadata: { name: client.name, agentId: agent.id, access: accessOf({ scope: allowed.scope, direct, report, themes }), for: RESOURCES[request.resource].path, engagements: allowed.everywhere ? "all" : ids.length, ends: connection.expiresAt?.toISOString().slice(0, 10) ?? "when somebody ends it", goesBackTo: placeOf(request.redirectUri) },
   });
   for (const engagementId of added) await recordActivity(event, { actor: me, action: "updated_team", entityType: "engagement", entityId: engagementId, engagementId, metadata: { added: [agent.name] } });
   return code.secret;
@@ -213,7 +220,7 @@ const LOST_MS = 30_000;
 const NOT_GOOD = "That is unknown, spent or expired. Sign in again.";
 
 /** What the tokens of a connection are good for, in the words an app knows. */
-const scopeOf = (c: Connection, rules: ConnectionRules): string => ["read", ...(c.scope === "write" ? ["submit"] : []), ...(c.report ? ["report"] : []), ...(callerOf(c, rules).actsFor?.direct ? ["direct"] : [])].join(" ");
+const scopeOf = (c: Connection, rules: ConnectionRules): string => ["read", ...(c.scope === "write" ? ["submit"] : []), ...(c.report ? ["report"] : []), ...(c.themes ? ["themes"] : []), ...(callerOf(c, rules).actsFor?.direct ? ["direct"] : [])].join(" ");
 
 /**
  * Trades a code or a refresh token for new tokens. Each works once: whoever brings one again may have stolen it, so then everything ends.
@@ -329,6 +336,8 @@ export async function listConnections(where: Where<"AgentConnection">, reader: S
         /** It writes in the person's name, and does so now. */
         direct: !!caller.actsFor?.direct,
         report: c.report,
+        /** It makes and edits report themes, and does so now. */
+        themes: agentMay(caller, "themes"),
         createdAt: c.createdAt.toISOString(),
         lastUsedAt: c.lastUsedAt?.toISOString() ?? null,
         expiresAt: c.expiresAt?.toISOString() ?? null,

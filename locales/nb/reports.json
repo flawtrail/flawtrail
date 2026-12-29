@@ -10,6 +10,11 @@
     "author": "Forfatter",
     "reference": "Referanse",
     "classification": "Gradering",
+    "internal": "Intern",
+    "confidential": "Konfidensielt",
+    "strictlyConfidential": "Strengt konfidensielt",
+    "final": "Endelig",
+    "watermark": "UTKAST",
     "status": "Status",
     "title": "Tittel",
     "approvedBy": "Godkjent av",
@@ -417,6 +422,16 @@
     "allFixed": "Alle er rettet, og vist som ringer.",
     "ringsFixed_one": "Ringen er rettet.",
     "ringsFixed_other": "De {{count}} ringene er rettet."
+  },
+  "sections": {
+    "summary": "Sammendrag",
+    "summaryGuide": "[TODO: Oppsummer sikkerhetstilstanden i to eller tre korte avsnitt for en som ikke leser resten: hva som ble testet, de alvorligste problemene og hva som bør gjøres først.]",
+    "scope": "Omfang og fremgangsmåte",
+    "scopeGuide": "[TODO: Beskriv formålet med testen, testperioden, hvilke kontoer og tilganger testerne fikk, og det som begrenset testingen.]",
+    "overview": "Oversikt over funn",
+    "findings": "Funn",
+    "ratings": "Alvorlighetsgrader",
+    "ratingsText": "Hvert funn er vurdert med CVSS der det passer, og deretter justert etter rollen systemet har i organisasjonen. Alvorlighetsgraden avgjør hvor raskt eieren må rette funnet."
   },
   "starters": {
     "lead": "Ansvarlig",

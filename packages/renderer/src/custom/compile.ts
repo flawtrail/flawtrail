@@ -5,6 +5,7 @@
 // and keep only constructs from a small allowlist; everything else is a
 // compile error with line / column. Expressions are parsed by our own
 // parser (./expr.ts). The resulting program is interpreted by ./runtime.ts.
+import { SECTION_ROLES, sectionRole } from "@flawtrail/core";
 import { parse, parserOptions } from "@vue/compiler-dom";
 import type { Expr } from "./expr";
 import { ExprError, isBlockedKey, localNameProblem, parseExpression } from "./expr";
@@ -15,9 +16,11 @@ export type TemplateError = { message: string; line: number; column: number };
 
 export type PAttr = { name: string; value: string };
 export type PBind = { name: string; e: Expr };
+/** Where it was written: line and column. */
+export type At = readonly [line: number, column: number];
 export type PNode =
   | { t: "text"; v: string }
-  | { t: "interp"; e: Expr }
+  | { t: "interp"; e: Expr; at: At }
   | {
       t: "el";
       tag: string;
@@ -26,14 +29,15 @@ export type PNode =
       show: Expr | null;
       text: Expr | null;
       children: PNode[];
+      at: At;
     }
   | { t: "frag"; children: PNode[] }
-  | { t: "if"; branches: { test: Expr | null; node: PNode }[] }
-  | { t: "for"; source: Expr; value: string; key: string | null; index: string | null; body: PNode }
-  | { t: "cmp"; name: string; attrs: PAttr[]; binds: PBind[]; show: Expr | null }
+  | { t: "if"; branches: { test: Expr | null; node: PNode; at: At }[] }
+  | { t: "for"; source: Expr; value: string; key: string | null; index: string | null; body: PNode; at: At }
+  | { t: "cmp"; name: string; attrs: PAttr[]; binds: PBind[]; show: Expr | null; at: At }
   // Theme templates only (CompileOptions.theme):
-  | { t: "partial"; name: string; attrs: PAttr[]; binds: PBind[] }
-  | { t: "engine"; name: EngineTag; attrs: PAttr[]; binds: PBind[]; children: PNode[] };
+  | { t: "partial"; name: string; attrs: PAttr[]; binds: PBind[]; at: At }
+  | { t: "engine"; name: EngineTag; attrs: PAttr[]; binds: PBind[]; children: PNode[]; at: At };
 
 /**
  * Tags the theme engine fills in: a page, a run of pages, the report's own
@@ -43,11 +47,13 @@ export type PNode =
 export const ENGINE_TAGS = {
   "report-page": { attrs: ["kind", "class", "style"], binds: ["class", "style"], children: true },
   "report-flow": { attrs: ["kind", "class", "style"], binds: ["class", "style"], children: true },
-  "report-body": { attrs: ["section"], binds: ["section"], children: false },
+  "report-body": { attrs: ["section", "role"], binds: ["section", "role"], children: false },
   "report-rich": { attrs: [], binds: ["content"], children: false },
   "report-code": { attrs: ["language"], binds: ["content", "language"], children: false },
 } as const;
 export type EngineTag = keyof typeof ENGINE_TAGS;
+/** The ones that also work in a component. A page can't be in one, and the report's body has components itself. */
+const IN_COMPONENTS: readonly string[] = ["report-rich", "report-code"];
 
 const ENGINE_KINDS: Partial<Record<EngineTag, readonly string[]>> = { "report-page": ["cover", "page"], "report-flow": ["toc", "body"] };
 
@@ -64,8 +70,8 @@ export type CompileOptions = {
   helpers?: string[];
   /** Source size limit in bytes (default MAX_TEMPLATE_BYTES). */
   maxBytes?: number;
-  /** Theme templates: allow <report-…> engine tags and `<theme-NAME>` for these templates. */
-  theme?: { partials: string[] };
+  /** Theme templates: allow <report-…> engine tags and `<theme-NAME>` for these templates. `component`: it is the template of a component. */
+  theme?: { partials: string[]; component?: boolean };
 };
 
 export const camelize = (s: string) => s.replace(/-([a-z0-9])/g, (_, c: string) => c.toUpperCase());
@@ -132,6 +138,8 @@ function advance(start: Pos, text: string, offset: number): { line: number; colu
   return { line, column };
 }
 
+const place = (n: any): At => [n.loc.start.line, n.loc.start.column];
+
 class Compiler {
   errors: TemplateError[] = [];
   components = new Set<string>();
@@ -188,7 +196,7 @@ class Compiler {
         flushWs();
         lastIf = null;
         const e = this.expr(n.content.content, n.content.loc.start);
-        if (e) out.push({ t: "interp", e });
+        if (e) out.push({ t: "interp", e, at: place(n) });
         continue;
       }
       if (n.type !== NT.ELEMENT) {
@@ -200,7 +208,7 @@ class Compiler {
       if (res.cond.kind === "else-if" || res.cond.kind === "else") pendingWs = null;
       else flushWs();
       if (res.cond.kind === "if") {
-        const node: PNode = { t: "if", branches: [{ test: res.cond.test, node: res.node }] };
+        const node: PNode = { t: "if", branches: [{ test: res.cond.test, node: res.node, at: place(n) }] };
         out.push(node);
         lastIf = node;
       } else if (res.cond.kind === "else-if" || res.cond.kind === "else") {
@@ -208,7 +216,7 @@ class Compiler {
           this.err(`v-${res.cond.kind} must directly follow an element with v-if or v-else-if`, n.loc.start);
           continue;
         }
-        lastIf.branches.push({ test: res.cond.kind === "else" ? null : res.cond.test, node: res.node });
+        lastIf.branches.push({ test: res.cond.kind === "else" ? null : res.cond.test, node: res.node, at: place(n) });
         if (res.cond.kind === "else") lastIf = null;
       } else {
         lastIf = null;
@@ -231,21 +239,31 @@ class Compiler {
     const lower = tag.toLowerCase();
     const kebabName = kebab(tag);
     if (BLOCKED_TAGS.has(lower) || BLOCKED_TAGS.has(kebabName)) {
-      this.err(`<${tag}> isn't allowed in custom components`, start);
+      const css = lower === "style" && this.opts.theme;
+      this.err(!css ? `<${tag}> isn't allowed in custom components` : this.opts.theme!.component ? "CSS goes in one <style> at the end of the file, with nothing after it" : "CSS goes in styles.css", start);
       return null;
     }
+    const at = place(n);
 
     const isTemplate = tag === "template";
     let kind: "el" | "frag" | "cmp" | "partial" | "engine";
     if (isTemplate) kind = "frag";
     else if (ALLOWED_TAGS.has(tag)) kind = "el";
     else if (this.opts.theme && kebabName.startsWith("theme-")) {
-      kind = "partial";
-      if (!this.opts.theme.partials.includes(kebabName.slice(6))) {
-        this.err(`There's no template called "${kebabName.slice(6)}" for <${tag}>. Templates: ${[...this.opts.theme.partials].sort().join(", ")}`, start);
+      const { partials } = this.opts.theme;
+      kind = partials.includes(kebabName.slice(6)) ? "partial" : "cmp";
+      if (kind === "cmp" && !this.known.has(kebabName)) {
+        const own = [...this.known].filter((n) => n.startsWith("theme-")).map((n) => n.slice(6));
+        this.err(`There's no template${own.length ? " or component" : ""} called "${kebabName.slice(6)}" for <${tag}>. Templates: ${[...partials].sort().join(", ") || "none"}${own.length ? `. Components: ${own.sort().join(", ")}` : ""}`, start);
         return null;
       }
-    } else if (this.opts.theme && Object.prototype.hasOwnProperty.call(ENGINE_TAGS, kebabName)) kind = "engine";
+    } else if (this.opts.theme && Object.prototype.hasOwnProperty.call(ENGINE_TAGS, kebabName)) {
+      kind = "engine";
+      if (this.opts.theme.component && !IN_COMPONENTS.includes(kebabName)) {
+        this.err(`<${tag}> doesn't work in a component. It goes in the templates of the pages`, start);
+        return null;
+      }
+    }
     else {
       kind = "cmp";
       if (!this.known.has(kebabName) && !this.opts.allowUnknownComponents) {
@@ -363,12 +381,12 @@ class Compiler {
     } else if (kind === "cmp") {
       if (n.children.length) fail(`Component tags like <${tag}> can't have children`, start);
       this.components.add(kebabName);
-      node = { t: "cmp", name: kebabName, attrs, binds, show };
+      node = { t: "cmp", name: kebabName, attrs, binds, show, at };
     } else if (kind === "partial") {
       if (n.children.length) fail(`<${tag}> can't have children. Pass data as attributes`, start);
       if (show) fail(`v-show doesn't work on <${tag}>, which has no element of its own. Use v-if`, start);
       for (const a of [...attrs, ...binds]) if (isBlockedKey(camelize(a.name))) fail(`"${a.name}" can't be used as a name here`, start);
-      node = { t: "partial", name: kebabName.slice(6), attrs, binds };
+      node = { t: "partial", name: kebabName.slice(6), attrs, binds, at };
     } else if (kind === "engine") {
       const name = kebabName as EngineTag;
       const spec = ENGINE_TAGS[name];
@@ -381,9 +399,11 @@ class Compiler {
       const kinds = ENGINE_KINDS[name];
       const k = attrs.find((a) => a.name === "kind")?.value;
       if (kinds && k !== undefined && !kinds.includes(k)) fail(`<${tag}> kind is "${kinds.join('" or "')}"`, start);
+      const role = name === "report-body" ? attrs.find((a) => a.name === "role")?.value : undefined;
+      if (role !== undefined && !sectionRole(role)) fail(`<${tag}> role is one of ${SECTION_ROLES.join(", ")}`, start);
       if (name === "report-code" && !binds.some((b) => b.name === "content")) fail('<report-code> needs :content="…", such as e.request', start);
       if (name === "report-rich" && !binds.length) fail('<report-rich> needs :content="…", such as finding.description', start);
-      node = { t: "engine", name, attrs, binds, children: this.children(n.children, depth) };
+      node = { t: "engine", name, attrs, binds, children: this.children(n.children, depth), at };
     } else {
       for (const b of binds) {
         if (b.e.k === "lit" && typeof b.e.v === "string" && isUrlAttr(b.name)) {
@@ -392,11 +412,11 @@ class Compiler {
         }
       }
       const children = this.children(n.children, depth);
-      node = { t: "el", tag, attrs, binds, show, text, children };
+      node = { t: "el", tag, attrs, binds, show, text, children, at };
     }
     if (!ok || !node) return null;
 
-    if (forDir) node = { t: "for", ...forDir, body: node };
+    if (forDir) node = { t: "for", ...forDir, body: node, at };
     return { node, cond };
   }
 
@@ -480,4 +500,14 @@ export function compileCustomTemplate(source: string, opts: CompileOptions = {})
   const nodes = c.children(ast.children, 0);
   if (c.errors.length) return { ok: false, errors: c.errors };
   return { ok: true, program: { v: 1, nodes, components: [...c.components] } };
+}
+
+/** Its author says so on the outermost element: kept whole, a long one would be made smaller to fit. */
+export function breaksAcrossPages({ nodes }: Pick<Program, "nodes">): boolean {
+  return nodes.some((n) => {
+    if (n.t === "el") return n.attrs.some((a) => a.name === "data-flow");
+    if (n.t === "for") return breaksAcrossPages({ nodes: [n.body] });
+    if (n.t === "if") return breaksAcrossPages({ nodes: n.branches.map((b) => b.node) });
+    return n.t === "frag" && breaksAcrossPages({ nodes: n.children });
+  });
 }

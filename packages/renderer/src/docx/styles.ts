@@ -16,7 +16,7 @@ import { localeOf } from "@flawtrail/i18n";
 import type { RenderContext } from "../context";
 import { labelOn, themeVars } from "../theme-css";
 import { severityLabel } from "../components/report";
-import { coverInk } from "./cover";
+import { coverInk, titleSize } from "./cover";
 import { eighth, half, hex, mix, mm, twip } from "./text";
 
 // The theme as Word styles: somebody who changes "Heading 1" in Word changes
@@ -336,7 +336,7 @@ export function styleSheet(ctx: RenderContext, fonts: Fonts, outline: OutlineIte
           run: { font: fonts.body, size: half(base), color: c.text, language: { value: localeOf(ctx.lang) } },
           paragraph: { alignment: t.typography.justify ? AlignmentType.JUSTIFIED : AlignmentType.LEFT, spacing: { after: twip(para), ...lines(lineHeight) } },
         },
-        title: { run: { font: fonts.heading, size: half(t.cover.titleSize), bold: t.typography.h1.weight >= 600, color: ink.title }, paragraph: { ...tight(0, 1.08), keepLines: true } },
+        title: { run: { font: fonts.heading, size: half(titleSize(ctx)), bold: t.typography.h1.weight >= 600, color: ink.title }, paragraph: { ...tight(0, 1.08), keepLines: true } },
         heading1: { ...h1, paragraph: { ...h1.paragraph, pageBreakBefore: t.page.h1NewPage, ...numbering(0) } },
         heading2: { ...heading(2), paragraph: { ...heading(2).paragraph, ...numbering(1) } },
         heading3: { ...heading(3), paragraph: { ...heading(3).paragraph, ...numbering(2) } },

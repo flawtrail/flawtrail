@@ -12,8 +12,10 @@ export default defineEventHandler(async (event) => {
   ]);
   return {
     engagements: engagements.map(({ aiExcluded, label, customer, ...e }) => ({ ...e, customer: customer?.name ?? null, keptFromAi: aiExcluded || org.aiBlockedLabels.includes(label) })),
-    people: people.map((p) => ({ id: p.id, name: p.name, title: p.title, isActive: p.isActive, plans: mayLeadFor(p), reachesMore: reachesMore(p, me), mayFollow: mayFollow(p, me) })),
+    people: people.map((p) => ({ id: p.id, name: p.name, title: p.title, isActive: p.isActive, plans: mayLeadFor(p), reachesMore: reachesMore(p, me), mayFollow: mayFollow(p, me), consultant: !!p.vendorId })),
     /** Whoever can't make engagements can't make a key that does. */
     plans: can(me, "engagements.manage"),
+    /** Nor can whoever can't manage report themes make one that edits them. */
+    designs: mayGiveThemes(me),
   };
 });

@@ -62,7 +62,12 @@
       "bodyNeeds": "body: this evidence is nothing without it. Use remove_evidence to remove it."
     },
     "noReport": "This API key can't edit the report. Create one with the permission Edit the report in Settings.",
-    "connectionNoReport": "This connection can't edit the report. Ask the user to connect you again and turn on Edit the report."
+    "connectionNoReport": "This connection can't edit the report. Ask the user to connect you again and turn on Edit the report.",
+    "noThemes": "This API key can't make or edit report themes. Create one with the permission Make and edit report themes in Settings.",
+    "connectionNoThemes": "This connection can't make or edit report themes. Ask the user to connect you again and turn on Make and edit report themes.",
+    "giverMayNotDesign": "Whoever gave you access to report themes can't manage them any more, so you can't either. Ask somebody who can.",
+    "youMayNotDesign": "You can't manage report themes yourself, so you can't let an app or an API key do it.",
+    "notForConsultancies": "This agent belongs to somebody from a consultancy, so it can't edit report themes. Choose another owner."
   },
   "secondStep": {
     "onAlready": "Two-factor authentication is already on.",
@@ -115,7 +120,9 @@
     "file": "That file doesn't exist or was deleted.",
     "lead": "That lead doesn't exist or was deleted.",
     "section": "That section doesn't exist or was deleted.",
-    "version": "That version doesn't exist or was deleted."
+    "version": "That version doesn't exist or was deleted.",
+    "theme": "That theme doesn't exist or was deleted.",
+    "component": "That component doesn't exist or was deleted."
   },
   "useSignOut": "Use Sign out to end this session.",
   "away": {
@@ -146,11 +153,20 @@
     "report": "This report was changed after you opened it. Review the changes first.",
     "tooLong": "This text is too long. Nothing more can be added.",
     "sections": "An agent changed the report after you opened this. Review the changes first.",
-    "sectionsMax": "A report can have at most {{max}} sections."
+    "sectionsMax": "A report can have at most {{max}} sections.",
+    "theme": "Somebody changed this theme after you opened it. Review the changes first."
   },
   "plugin": {
     "gone": "That plugin isn't installed.",
     "noKeys": "The plugin has no such keys.",
     "keysUnread": "These keys can't be read any more. Add a saved copy instead."
+  },
+  "theme": {
+    "publishFirst": "Publish this theme first. Only published themes can be used for reports.",
+    "agentFirst": "An agent changed the draft of this theme. Publish it or undo the changes first.",
+    "nothingToUndo": "There are no changes by an agent to undo.",
+    "restoreFirst": "Restore this theme before you update it.",
+    "otherFile": "This file is another theme than {{name}}. Add it as a new theme.",
+    "noWord": "Your role can only download reports as PDF."
   }
 }

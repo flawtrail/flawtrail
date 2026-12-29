@@ -138,16 +138,26 @@ export function compactProps(args: ComponentArg[], props: Props): Props {
 }
 
 export const COMPONENT_NAME_RE = /^[a-z][a-z0-9-]{1,40}$/;
+/** What a report calls the components of its theme: theme-NAME. */
+export const THEME_COMPONENT_PREFIX = "theme-";
+/** A component's name as people know it: risk-dashboard for theme-risk-dashboard. */
+export const componentTitle = (name: string): string => (name.startsWith(THEME_COMPONENT_PREFIX) ? name.slice(THEME_COMPONENT_PREFIX.length) : name);
+export const MAX_COMPONENT_TEMPLATE_CHARS = 64 * 1024;
+export const MAX_COMPONENT_CSS_CHARS = 32 * 1024;
+export const MAX_COMPONENT_ARGS = 40;
 
 export const customComponentInputSchema = z.object({
-  name: z.string().regex(COMPONENT_NAME_RE, "Lowercase letters, digits and dashes; starts with a letter"),
+  name: z
+    .string()
+    .regex(COMPONENT_NAME_RE, "Lowercase letters, digits and dashes; starts with a letter")
+    .refine((n) => !n.startsWith(THEME_COMPONENT_PREFIX), 'Names that start with "theme-" belong to the components of report themes'),
   label: z.string().min(1).max(80),
   description: z.string().max(400).default(""),
   icon: z.string().max(40).default("puzzle"),
   inline: z.boolean().default(false),
-  template: z.string().max(64 * 1024),
-  css: z.string().max(32 * 1024).default(""),
-  args: z.array(componentArgSchema).max(40).default([]),
+  template: z.string().max(MAX_COMPONENT_TEMPLATE_CHARS),
+  css: z.string().max(MAX_COMPONENT_CSS_CHARS).default(""),
+  args: z.array(componentArgSchema).max(MAX_COMPONENT_ARGS).default([]),
   enabled: z.boolean().default(true),
 });
 export type CustomComponentInput = z.infer<typeof customComponentInputSchema>;

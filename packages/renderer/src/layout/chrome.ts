@@ -1,5 +1,5 @@
 import { interpolateChrome, type ChromeContext } from "@flawtrail/core";
-import type { RenderContext } from "../context";
+import { classificationOf, type RenderContext } from "../context";
 import type { PageInfo } from "./paginate";
 
 /** What {title}, {page} … stand for on a page. */
@@ -16,7 +16,7 @@ export function chromeContext(ctx: RenderContext, info: PageInfo | null): Chrome
     reference: m.reference,
     author: m.author,
     customer: m.customer,
-    label: ctx.tokens.labels.find((l) => l.key === m.label)?.name ?? "",
+    label: classificationOf(ctx)?.name ?? "",
     page: info?.number ?? "",
     pages: info?.total ?? "",
     fields,

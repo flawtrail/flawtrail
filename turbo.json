@@ -51,6 +51,16 @@
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/themes/**"],
       "outputs": ["storybook-static/**"]
     },
+    "@flawtrail/theme-kit#build": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/themes/**", "$TURBO_ROOT$/locales/**", "$TURBO_ROOT$/docs/THEME-KIT.md", "$TURBO_ROOT$/scripts/licenses.mjs"],
+      "outputs": ["dist/**"]
+    },
+    "@flawtrail/vscode#build": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/brand/**", "$TURBO_ROOT$/LICENSE", "$TURBO_ROOT$/scripts/licenses.mjs"],
+      "outputs": ["dist/**"]
+    },
     "@flawtrail/web#build": {
       "dependsOn": ["^build", "@flawtrail/plugins#build"],
       "env": ["FLAWTRAIL_TEST_BUILD"],
@@ -95,6 +105,11 @@
     "@flawtrail/renderer#test": {
       "dependsOn": ["transit"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/themes/**"],
+      "outputs": []
+    },
+    "@flawtrail/theme-kit#test": {
+      "dependsOn": ["transit"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/themes/**", "$TURBO_ROOT$/ai/**"],
       "outputs": []
     },
     "@flawtrail/worker#test": {

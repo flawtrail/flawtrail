@@ -65,7 +65,7 @@ describe.skipIf(!hasDb)("an agent that writes the report", () => {
         await db.Engagement.create({
           code, title: code, type: "web_app", status: "reporting", language: "nb", createdById: "aisha",
           members: each(team.map((userId) => ({ userId, role: userId === "aisha" ? "lead" : "agent" }))),
-          sections: each(defaultReportSections().map((s, order) => ({ title: s.title, content: json(s.content), order }))),
+          sections: each(defaultReportSections().map((s, order) => ({ title: s.title, role: s.role, content: json(s.content), order }))),
         })
       ).id;
     shop = await engagement("PT-26-001", ["aisha", "recon"]);
@@ -87,6 +87,13 @@ describe.skipIf(!hasDb)("an agent that writes the report", () => {
     expect(got.sections[0]).not.toHaveProperty("changedBy");
     expect((await agentReadReport(recon, shop, got.sections[1]!.sectionId)).sections).toEqual([got.sections[1]]);
     await expect(agentReadReport(recon, shop, (await sections(await session("fuzz"), bank))[0]!.sectionId)).rejects.toMatchObject(refused(404));
+  });
+
+  it("knows what nobody has written in every language of reports", async () => {
+    await db.ReportSection.where({ engagementId: shop }).deleteAndCount();
+    for (const [order, s] of defaultReportSections("nb").entries()) await db.ReportSection.create({ engagementId: shop, title: s.title, role: s.role, content: json(s.content), order });
+    const got = await agentReadReport(await session(), shop);
+    expect(got.sections.map((s) => [s.title, "guideOnly" in s])).toEqual([["Sammendrag", true], ["Omfang og fremgangsmåte", true], ["Oversikt over funn", false], ["Funn", false], ["Alvorlighetsgrader", false]]);
   });
 
   it("writes in the live text, keeps the components, and leaves what was there as a version", async () => {
@@ -128,6 +135,31 @@ describe.skipIf(!hasDb)("an agent that writes the report", () => {
     await expect(add(recon, { after: "nowhere" })).rejects.toMatchObject(refused(404, "after"));
     await addAll(db, "ReportSection", Array.from({ length: 60 - (await titles()).length }, (_, i) => ({ engagementId: shop, title: `S${i}`, content: json(markdownToDoc("x")), order: 100 + i })));
     await expect(add(recon)).rejects.toMatchObject(refused(409, "60 sections"));
+  });
+
+  it("reads what a section is, and says it of its own and of others", async () => {
+    const recon = await session();
+    const roles = async () => (await sections(recon)).map((s) => s.role);
+    expect(await roles()).toEqual(["executive-summary", "scope", "", "findings", "appendix"]);
+    const { sectionId, revision, text } = await named(recon, "Summary of findings");
+    const only = async (role: unknown, more: object = {}) => writeSection(recon, sectionId, agentSectionSchema.parse({ role, revision, ...more }));
+    const { audit, ...said } = await only("findings");
+    expect(said).toMatchObject({ role: "findings", revision, text, changed: true });
+    expect(audit).toMatchObject({ action: "edited_report", metadata: { section: "Summary of findings", role: { from: "", to: "findings" } } });
+    // The text is what it was, so there is nothing to compare or to put back.
+    expect(await versions(sectionId)).toEqual([]);
+    expect(await only("findings")).toMatchObject({ changed: false, audit: null });
+    expect(await only("", { text: "New." })).toMatchObject({ role: "", changed: true });
+    expect(await versions(sectionId)).toHaveLength(2);
+    await expect(only("conclusion")).rejects.toMatchObject(refused(409, "Somebody changed this section"));
+    expect(await add(recon, { role: "method" })).toMatchObject({ role: "method" });
+    expect(await add(recon, { title: "Another" })).toMatchObject({ role: "" });
+    expect(await roles()).toEqual(["executive-summary", "scope", "", "findings", "appendix", "method", ""]);
+    const now = (await named(recon, "Summary of findings")).revision;
+    await expect(writeSection(recon, sectionId, agentSectionSchema.parse({ revision: now }))).rejects.toMatchObject(refused(400, "text, role or both"));
+    for (const role of ["Executive summary", "colophon", null, 1]) expect(agentSectionSchema.safeParse({ revision: now, role }).success).toBe(false);
+    await expect(writeSection(await session("recon", ["findings"]), sectionId, agentSectionSchema.parse({ revision: now, role: "scope" }))).rejects.toMatchObject(refused(403));
+    await expect(writeSection(await session("fuzz"), sectionId, agentSectionSchema.parse({ revision: now, role: "scope" }))).rejects.toMatchObject(refused(404));
   });
 
   it("writes over nothing that somebody changed since, wherever they are in it", async () => {

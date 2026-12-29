@@ -15,7 +15,7 @@ export default defineEventHandler(async (event) => {
     const there = all.find((s) => showsAttackPaths(s.content as DocNode | null));
     if (there) return { id: there.id, title: there.title, added: false };
     const details = all.findIndex((s) => (s.content as DocNode | null)?.content?.some((b) => b.type === "componentBlock" && b.attrs?.name === FINDING_DETAILS));
-    const created = await insertSection(tx, id, "Attack paths", content, () => (details < 0 ? all.length : details));
+    const created = await insertSection(tx, id, { title: "Attack paths", content }, () => (details < 0 ? all.length : details));
     return { id: created.id, title: created.title, added: true };
   });
   if (section.added) {

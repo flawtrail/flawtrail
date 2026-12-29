@@ -21,7 +21,6 @@ const neverAdded = (page: Page, ...ids: string[]) =>
     await route.fulfill({ response, json });
   });
 
-/** Null for a test that is skipped: what comes after a test is done then too. */
 let before: string[] | null = null;
 test.beforeAll(async ({ playwright, baseURL }) => {
   admin = await apiAs(playwright, baseURL!, "admin");
@@ -31,7 +30,8 @@ test.beforeEach(async ({}, info) => {
   before = (await themes()).map((t) => t.id);
 });
 test.afterEach(async () => {
-  for (const t of before ? await themes() : []) if (!before!.includes(t.id)) await archive(t.id, true);
+  // It runs for a skipped test too. Then there is no list, and every theme would look new.
+  if (before) for (const t of await themes()) if (!before.includes(t.id)) await archive(t.id, true);
 });
 test.afterAll(async () => admin?.dispose());
 
@@ -44,14 +44,10 @@ const toThemes = async (page: Page) => {
 async function inThePreview(page: Page) {
   if (!page.url().endsWith("/library/components")) await page.getByRole("link", { name: "Components", exact: true }).click();
   await page.waitForURL("**/library/components");
-  await page.locator('main a[href^="/library/components/"]').first().click();
   await page.getByRole("combobox", { name: "Theme" }).click();
   await expect(page.getByRole("option").first()).toBeVisible();
   const names = (await page.getByRole("option").allTextContents()).map((n) => n.trim());
   await page.keyboard.press("Escape");
-  // The designer has the window to itself.
-  await page.getByRole("link", { name: "Components", exact: true }).click();
-  await page.waitForURL("**/library/components");
   return names;
 }
 const cardOf = (page: Page, name: string) => page.getByRole("listitem").filter({ has: page.getByRole("button", { name, exact: true }) });

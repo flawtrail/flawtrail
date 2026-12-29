@@ -1,0 +1,9 @@
+{
+  "label": "Key figure",
+  "description": "One number with what it is.",
+  "icon": "hash",
+  "properties": [
+    { "key": "label", "label": "Label", "kind": "text", "default": "Findings" },
+    { "key": "value", "label": "Value", "kind": "number", "default": 12 }
+  ]
+}

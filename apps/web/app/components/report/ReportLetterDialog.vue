@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { composeLetter, letterTotals, pageDimensions, type LetterChoices, type LetterSource, type ThemeTokens } from "@flawtrail/core";
-import { BUILTIN_COMPONENTS, PagedDocument, createRenderContext } from "@flawtrail/renderer";
-import { buildComponentRegistry } from "@flawtrail/renderer/custom";
+import { PagedDocument, createRenderContext, reportComponents } from "@flawtrail/renderer";
 import { Button, Dialog, Spinner, Switch, TextArea, TextField } from "@flawtrail/ui";
 import { useResizeObserver } from "@vueuse/core";
 
@@ -36,7 +35,7 @@ const ctx = computed(
     createRenderContext({
       tokens: letter.value!.tokens,
       meta: made.value.meta,
-      components: buildComponentRegistry(BUILTIN_COMPONENTS, []),
+      components: reportComponents(letter.value!.tokens, []),
       assetUrl: lightAssetUrl,
       mode: "preview",
     }),

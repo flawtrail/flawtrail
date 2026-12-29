@@ -1,0 +1,15 @@
+{
+  "$schema": "../../schemas/theme.schema.json",
+  "id": "mossgate",
+  "name": "Mossgate",
+  "version": "1.2.0",
+  "description": "Draws two built-in components its own way, brings one of its own, and has another cover in Word.",
+  "publisher": "Mossgate",
+  "license": "MIT",
+  "values": {
+    "identity": { "companyName": "Mossgate", "logo": { "assetId": "logo" } },
+    "colors": { "primary": "#3d5a2a", "heading": "#1d2717", "link": "#3d5a2a" },
+    "fonts": { "heading": "Lora", "body": "Inter" }
+  },
+  "assets": [{ "id": "logo", "name": "Mossgate logo", "file": "assets/logo.svg" }]
+}

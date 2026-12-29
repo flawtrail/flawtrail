@@ -1,5 +1,4 @@
 import {
-  REPORT_STATUS_META,
   SEVERITIES,
   countBySeverity,
   isZone,
@@ -15,7 +14,7 @@ import {
   type ReportText,
   type Severity,
 } from "@flawtrail/core";
-import type { RenderContext } from "../context";
+import { classificationOf, type RenderContext } from "../context";
 import { CVSS_RANGES, atLeast, fmtScore, hasContent, orderFindings, ratingNote, safeUrl, scopeKindLabel, severityLabel, severityMeaning, statusLabel } from "./report";
 import { fmtNumber, num, rows, str } from "./util";
 
@@ -32,6 +31,7 @@ export function severitySummaryView(values: Values, ctx: RenderContext) {
   const counts = countBySeverity(findings);
   const figures = SEVERITIES.map((s) => ({ severity: s, label: severityLabel(ctx, s), count: counts[s] }));
   return {
+    findings,
     figures,
     total: findings.length,
     bar: values.bar !== false && findings.length > 0,
@@ -89,6 +89,7 @@ export function attackPathView(values: Values, ctx: RenderContext) {
   const path = ctx.report.attackPaths.find((x) => x.id === String(values.id ?? ""));
   if (!path) return null;
   return {
+    title: path.title,
     severity: path.severity,
     outcome: path.outcome || ctx.t("outcome"),
     steps: path.steps.map((s) => {
@@ -158,6 +159,7 @@ export function metricView(r: Values, better: unknown) {
     unit: str(r.unit),
     delta: str(r.delta),
     note: str(r.note),
+    trend: trend in ARROWS ? trend : "none",
     arrow: ARROWS[trend] ?? "",
     good: !moves ? "neutral" : (trend === "up") === (str(better) !== "down") ? "good" : "bad",
   };
@@ -174,6 +176,8 @@ export function progressView(values: Values, ctx: RenderContext) {
   return {
     label: str(values.label),
     text: values.showValue === false ? "" : str(values.format) === "value" ? `${fmtNumber(value, ctx.lang)} / ${fmtNumber(max, ctx.lang)}` : `${Math.round(pct)} %`,
+    value,
+    max,
     pct,
     target: target === null ? null : share(target),
     tone: str(values.tone) || "primary",
@@ -195,12 +199,20 @@ export function chartView(values: Values) {
     hasB: !!str(values.series2) && data.some((d) => d.b !== null),
     seriesNames: [str(values.series), str(values.series2)],
     showValues: values.showValues !== false,
+    /** Where a gauge ends. */
+    max: Math.max(num(values.max) ?? 100, 1),
     /** In millimetres, as wide as the text. */
     height: Math.min(Math.max(num(values.height) ?? 62, 30), 160),
   };
 }
 
-const STATUS: Record<string, { text: ReportText; tone: string }> = {
+/** The first row of a chart as a gauge shows it, with how far it is from 0 to 1. */
+export function gaugeView({ data, max }: ReturnType<typeof chartView>) {
+  const value = data[0]?.a ?? 0;
+  return { label: data[0]?.label ?? "", value, max, share: Math.min(Math.max(value / max, 0), 1) };
+}
+
+const STATUS: Record<string, { text: ReportText; tone: "primary" | "success" | "warning" | "danger" | "muted" }> = {
   on_track: { text: "status.onTrack", tone: "success" },
   at_risk: { text: "status.atRisk", tone: "warning" },
   off_track: { text: "status.offTrack", tone: "danger" },
@@ -210,20 +222,25 @@ const STATUS: Record<string, { text: ReportText; tone: string }> = {
 };
 
 export function statusView(values: Values, ctx: RenderContext) {
-  const s = STATUS[str(values.status)] ?? STATUS.on_track!;
-  return { text: str(values.text) || reportText(ctx.lang, s.text), tone: s.tone, variant: str(values.variant) || "dot" };
+  const status = Object.hasOwn(STATUS, str(values.status)) ? str(values.status) : "on_track";
+  const { text, tone } = STATUS[status]!;
+  return { status, text: str(values.text) || reportText(ctx.lang, text), tone, variant: str(values.variant) || "dot" };
 }
 
-const RISK_LEVELS = 5;
+export const RISK_LEVELS = 5;
 export const riskZone = (likelihood: number, impact: number) => (likelihood * impact >= 15 ? "high" : likelihood * impact >= 8 ? "medium" : "low");
+/** The theme's color for each, and how much of it is in a field that has text on it. */
+export const RISK_COLORS = { low: ["success", 0.16], medium: ["warning", 0.24], high: ["danger", 0.26] } as const;
 
 export function riskMatrixView(values: Values) {
   const level = (v: unknown) => Math.min(Math.max(Math.round(num(v) ?? 1), 1), RISK_LEVELS);
   const risks = rows(values.risks).map((r, i) => ({ id: str(r.id) || `R${i + 1}`, title: str(r.title), l: level(r.likelihood), i: level(r.impact), owner: str(r.owner) }));
+  const highestFirst = [...risks].sort((a, b) => b.l * b.i - a.l * a.i);
   return {
     at: (l: number, i: number) => risks.filter((r) => r.l === l && r.i === i),
-    /** Highest first; empty when the list is turned off. */
-    list: values.showList === false ? [] : [...risks].sort((a, b) => b.l * b.i - a.l * a.i),
+    risks: highestFirst,
+    /** Empty when the list is turned off. */
+    list: values.showList === false ? [] : highestFirst,
   };
 }
 
@@ -265,8 +282,8 @@ export function docInfoView(values: Values, ctx: RenderContext) {
     { k: t("date"), v: m.date ? ctx.date(m.date) : "" },
     { k: t("preparedFor"), v: m.customer },
     { k: t("author"), v: m.author },
-    { k: t("status"), v: REPORT_STATUS_META[m.status]?.label ?? m.status },
-    { k: t("classification"), v: ctx.tokens.labels.find((l) => l.key === m.label)?.name ?? "" },
+    { k: t("status"), v: t(m.status) },
+    { k: t("classification"), v: classificationOf(ctx)?.name ?? "" },
   ];
   if (values.showFields !== false) out.push(...ctx.fieldDefs.map((d) => ({ k: d.label, v: ctx.field(d.key) })));
   return out.filter((r) => r.v);
@@ -281,10 +298,11 @@ export function revisionsView(values: Values, ctx: RenderContext) {
     .map((v) => ({ version: v.name || String(v.number), date: v.date ? ctx.date(v.date, "short") : "", author: v.author, changes: v.note }));
 }
 
-export function dateText(values: Values, ctx: RenderContext): string {
-  const style = (str(values.format) || "long") as "long" | "short" | "iso";
+export function dateValue(values: Values, ctx: RenderContext): string | Date | null {
   const src = str(values.source) || "document";
-  if (src === "today") return ctx.date(ctx.now, style);
-  if (src === "custom") return ctx.date(str(values.value) || null, style);
-  return ctx.date(ctx.meta.date || ctx.now, style);
+  if (src === "today") return ctx.now;
+  if (src === "custom") return str(values.value) || null;
+  return ctx.meta.date || ctx.now;
 }
+
+export const dateText = (values: Values, ctx: RenderContext): string => ctx.date(dateValue(values, ctx), (str(values.format) || "long") as "long" | "short" | "iso");

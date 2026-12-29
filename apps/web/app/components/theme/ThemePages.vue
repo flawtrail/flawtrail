@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { SAMPLE_BRIEF, SAMPLE_DOCUMENT, SAMPLE_META, parseThemeTokens, sampleReport } from "@flawtrail/core";
-import { BUILTIN_COMPONENTS, PagedDocument, createRenderContext, type PaginateResult } from "@flawtrail/renderer";
-import { buildComponentRegistry } from "@flawtrail/renderer/custom";
+import { PagedDocument, createRenderContext, reportComponents, type PaginateResult } from "@flawtrail/renderer";
 import { useResizeObserver } from "@vueuse/core";
 
 // The sample report in a theme that isn't stored here, on real pages. Its
@@ -15,7 +14,7 @@ const ctx = computed(() =>
     tokens: tokens.value,
     meta: { ...SAMPLE_META, status: "final" },
     report: sampleReport(tokens.value),
-    components: buildComponentRegistry(BUILTIN_COMPONENTS, props.look.components),
+    components: reportComponents(tokens.value, props.look.components),
     assetUrl: (id) => props.look.assets[id] ?? "",
     mode: "preview",
   }),

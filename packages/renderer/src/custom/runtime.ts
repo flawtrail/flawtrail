@@ -2,10 +2,11 @@
 // into Vue VNodes with `h()`. The result is a regular Vue component, so custom
 // components render through the same pipeline as the built-ins — in the
 // editor, the print preview and the PDF.
-import { defineComponent, h, markRaw, type Component, type PropType, type VNode, type VNodeChild } from "vue";
-import { resolveProps, textForTheme } from "@flawtrail/core";
-import type { ComponentDef, DrawProps, RenderContext } from "../context";
-import { camelize, type EngineTag, type PAttr, type PBind, type PNode, type Program, type TemplateError } from "./compile";
+import { defineComponent, h, inject, markRaw, provide, type Component, type InjectionKey, type PropType, type VNode, type VNodeChild } from "vue";
+import { resolveProps, textForTheme, themeFilePath } from "@flawtrail/core";
+import { builtinData, severityFigures } from "../components/contract";
+import { findComponent, type Around, type ComponentDef, type DrawProps, type RenderContext } from "../context";
+import { camelize, type At, type EngineTag, type PAttr, type PBind, type PNode, type Program, type TemplateError } from "./compile";
 import type { Expr } from "./expr";
 import { Budget, evaluate, Scope, TemplateRuntimeError, toText, weigh, type EvalEnv } from "./evaluate";
 import { MAX_COMPONENT_DEPTH, MAX_LOOP_ITERATIONS, MAX_PARTIAL_DEPTH } from "./limits";
@@ -15,7 +16,8 @@ import { buildTemplateScope } from "./scope";
 
 /** What theme templates add to the interpreter (see ../theme/engine.ts). */
 export interface ThemeHost {
-  programs: Readonly<Record<string, Program>>;
+  /** The template with this name, and the file that is in: Word can have another one. Throws when there is none. */
+  template: (name: string) => { file: string; program: Program };
   /** Scope names available in every template. */
   root: Record<string, unknown>;
   /**
@@ -33,14 +35,16 @@ export interface ThemeHost {
 type RenderState = {
   env: EvalEnv;
   ctx: RenderContext;
-  depth: number;
-  self: string;
+  /** The components it is in, and the one it is. */
+  names: readonly string[];
   theme?: ThemeHost;
+  /** What is being rendered now, for error messages. */
+  place: { at: At };
 };
 
 /** A runtime error that knows which theme template it came from. */
 export class ThemeTemplateError extends TemplateRuntimeError {
-  constructor(message: string, readonly file: string) {
+  constructor(message: string, readonly file: string, readonly at: At = [1, 1]) {
     super(message);
   }
 }
@@ -94,14 +98,12 @@ function safeStyle(v: unknown, budget: Budget): any {
 }
 
 function renderComponent(node: Extract<PNode, { t: "cmp" }>, scope: Scope, st: RenderState): VNodeChild {
-  const def = st.ctx.components.find((d) => d.name === node.name);
+  const def = findComponent(st.ctx, node.name, st.names);
   // One missing component shouldn't take a whole themed report with it.
-  if (!def && st.theme) return customErrorVNode(`Unknown component “${node.name}”`);
+  if (!def && st.theme) return customErrorVNode(st.ctx.missing(node.name));
   if (!def) throw new TemplateRuntimeError(`unknown component <${node.name}>`);
-  if (def.custom && st.depth + 1 >= MAX_COMPONENT_DEPTH) {
-    throw new TemplateRuntimeError(`custom components nested too deeply (limit ${MAX_COMPONENT_DEPTH}) at <${node.name}>`);
-  }
-  if (def.name === st.self) throw new TemplateRuntimeError(`<${node.name}> can't contain itself`);
+  const nesting = nestingError(def, st.names);
+  if (nesting) throw new TemplateRuntimeError(nesting);
   const raw: Record<string, unknown> = {};
   let klass: unknown;
   let style: unknown;
@@ -123,9 +125,7 @@ function renderComponent(node: Extract<PNode, { t: "cmp" }>, scope: Scope, st: R
   if (klass !== undefined) weigh(klass, st.env.budget);
   if (style !== undefined) style = safeStyle(style, st.env.budget);
   const values = resolveProps(def.args, raw);
-  const vnode: VNode = def.custom
-    ? h(def.component, { values, ctx: st.ctx, def, inline: def.inline, depth: st.depth + 1, budget: st.env.budget })
-    : h(def.component, { values, ctx: st.ctx, def, inline: def.inline });
+  const vnode: VNode = h(def.component, { values, ctx: st.ctx, def, inline: def.inline });
   const hidden = node.show && !evaluate(node.show, scope, st.env);
   // In a theme, block components get the wrapper they have in the report
   // body, so the paginator keeps them whole or splits them the same way.
@@ -163,9 +163,10 @@ function tagValues(n: { attrs: PAttr[]; binds: PBind[] }, scope: Scope, st: Rend
 function renderNode(n: PNode, scope: Scope, st: RenderState, out: VNodeChild[]): void {
   const { budget } = st.env;
   const theme = st.theme;
+  if ("at" in n) st.place.at = n.at;
   if (theme?.zone === "document" && (n.t === "el" || n.t === "cmp" || n.t === "interp" || (n.t === "text" && n.v.trim()))) {
     const what = n.t === "el" ? `<${n.tag}>` : n.t === "cmp" ? `<${n.name}>` : "text";
-    throw new ThemeTemplateError(`${what} is outside a page. Put it inside <report-page> or <report-flow>`, theme.file);
+    throw new ThemeTemplateError(`${what} is outside a page. Put it inside <report-page> or <report-flow>`, theme.file, st.place.at);
   }
   switch (n.t) {
     case "text":
@@ -185,6 +186,7 @@ function renderNode(n: PNode, scope: Scope, st: RenderState, out: VNodeChild[]):
       return;
     case "if":
       for (const b of n.branches) {
+        st.place.at = b.at;
         if (b.test === null || evaluate(b.test, scope, st.env)) {
           renderNode(b.node, scope, st, out);
           return;
@@ -233,6 +235,7 @@ function renderNode(n: PNode, scope: Scope, st: RenderState, out: VNodeChild[]):
     case "el": {
       budget.node();
       const props = buildProps(n.tag, n.attrs, n.binds, n.show, scope, st);
+      if (st.ctx.trace && theme) props["data-from"] = fromOf(theme, n.at);
       if (n.text) {
         const s = toText(evaluate(n.text, scope, st.env), st.env.budget);
         budget.text(s);
@@ -251,21 +254,22 @@ function renderNode(n: PNode, scope: Scope, st: RenderState, out: VNodeChild[]):
     case "partial": {
       if (!theme) return;
       budget.step();
-      if (theme.depth + 1 > MAX_PARTIAL_DEPTH) throw new ThemeTemplateError(`templates are nested too deeply (limit ${MAX_PARTIAL_DEPTH}) at <theme-${n.name}>`, theme.file);
-      const program = theme.programs[n.name];
-      if (!program) throw new ThemeTemplateError(`there's no template called "${n.name}"`, theme.file);
+      if (theme.depth + 1 > MAX_PARTIAL_DEPTH) throw new ThemeTemplateError(`templates are nested too deeply (limit ${MAX_PARTIAL_DEPTH}) at <theme-${n.name}>`, theme.file, n.at);
+      const { file, program } = theme.template(n.name);
       const props = tagValues(n, scope, st);
-      renderThemeNodes(program, { ...theme.root, props }, { ...st, theme: { ...theme, file: n.name, depth: theme.depth + 1 } }, out);
+      renderThemeNodes(program, { ...theme.root, props }, { ...st, theme: { ...theme, file, depth: theme.depth + 1 } }, out);
       return;
     }
     case "engine": {
       if (!theme) return;
       budget.node();
       const isPage = n.name === "report-page" || n.name === "report-flow";
-      if (isPage && theme.zone !== "document") throw new ThemeTemplateError(`<${n.name}> can't be inside another element or page`, theme.file);
-      if (!isPage && theme.zone === "document") throw new ThemeTemplateError(`<${n.name}> is outside a page. Put it inside <report-flow>`, theme.file);
+      if (isPage && theme.zone !== "document") throw new ThemeTemplateError(`<${n.name}> can't be inside another element or page`, theme.file, n.at);
+      if (!isPage && theme.zone === "document") throw new ThemeTemplateError(`<${n.name}> is outside a page. Put it inside <report-flow>`, theme.file, n.at);
+      const values = tagValues(n, scope, st);
+      if (st.ctx.trace) values["data-from"] = fromOf(theme, n.at);
       out.push(
-        theme.engine(n.name, tagValues(n, scope, st), () => {
+        theme.engine(n.name, values, () => {
           const kids: VNodeChild[] = [];
           renderNodes(n.children, scope, { ...st, theme: { ...theme, zone: n.name === "report-flow" ? "flow" : "content" } }, kids);
           return kids;
@@ -276,21 +280,28 @@ function renderNode(n: PNode, scope: Scope, st: RenderState, out: VNodeChild[]):
   }
 }
 
+/** Where an element was written, for who looks at the pages: templates/cover.vue:12. */
+const fromOf = (theme: ThemeHost, at: At) => `${themeFilePath(theme.file)}:${at[0]}`;
+
 function renderThemeNodes(program: Program, root: Record<string, unknown>, st: RenderState, out: VNodeChild[]): void {
+  const around = st.place.at;
   try {
     renderNodes(program.nodes, Scope.root(root), st, out);
   } catch (err) {
     if (err instanceof ThemeTemplateError) throw err;
-    throw new ThemeTemplateError(errorText(err), st.theme?.file ?? "");
+    throw new ThemeTemplateError(errorText(err), st.theme?.file ?? "", st.place.at);
   }
+  st.place.at = around;
 }
 
-/** Render one theme template. Throws ThemeTemplateError naming the template that failed. */
-export function renderThemeProgram(name: string, ctx: RenderContext, env: EvalEnv, host: Omit<ThemeHost, "file" | "depth">): VNodeChild[] {
-  const program = host.programs[name];
-  if (!program) throw new ThemeTemplateError(`there's no template called "${name}"`, name);
+/**
+ * Render one theme template. Throws ThemeTemplateError naming the template that failed.
+ * A component is one too: `own` is what only that sees, and not the templates it uses.
+ */
+export function renderThemeProgram(name: string, ctx: RenderContext, env: EvalEnv, host: Omit<ThemeHost, "file" | "depth">, component?: { own: Record<string, unknown>; names: readonly string[] }): VNodeChild[] {
+  const { file, program } = host.template(name);
   const out: VNodeChild[] = [];
-  renderThemeNodes(program, host.root, { env, ctx, depth: 0, self: "", theme: { ...host, file: name, depth: 0 } }, out);
+  renderThemeNodes(program, { ...host.root, ...component?.own }, { env, ctx, names: component?.names ?? [], place: { at: [1, 1] }, theme: { ...host, file, depth: 0 } }, out);
   return out;
 }
 
@@ -307,6 +318,11 @@ export function templateEnv(ctx: RenderContext, budget?: Budget): EvalEnv {
     budget: budget ?? markRaw(new Budget()),
     lang: ctx.lang,
     t: (key, values) => textForTheme(ctx.lang, key, values),
+    report: {
+      builtin: (name, props) => builtinData(name, props, ctx),
+      severityCounts: (list) => severityFigures(ctx, list),
+      size: ctx.report.findings.length + (ctx.report.activity?.entries.length ?? 0),
+    },
   };
 }
 
@@ -315,11 +331,11 @@ export function renderProgram(
   program: Program,
   ctx: RenderContext,
   values: Record<string, unknown>,
-  opts: { depth?: number; self?: string; budget?: Budget } = {},
+  { names = [], budget }: Partial<Around> = {},
 ): VNodeChild[] {
-  const env = templateEnv(ctx, opts.budget);
+  const env = templateEnv(ctx, budget);
   env.budget.restart();
-  const st: RenderState = { env, ctx, depth: opts.depth ?? 0, self: opts.self ?? "" };
+  const st: RenderState = { env, ctx, names, place: { at: [1, 1] } };
   const scope = Scope.root(buildTemplateScope(ctx, values));
   const out: VNodeChild[] = [];
   renderNodes(program.nodes, scope, st, out);
@@ -339,25 +355,45 @@ type Compiled = { ok: true; program: Program } | { ok: false; errors: TemplateEr
  * sk-custom--<name>">` so its scoped CSS applies. Errors never escape: they
  * render an inline marker.
  */
-export function drawCustomComponent(compiled: Compiled, meta: CustomComponentMeta, { values, ctx, depth, budget }: DrawProps): VNode {
-  const wrap = (children: VNodeChild[]) => h(meta.inline ? "span" : "div", { class: `sk-custom sk-custom--${meta.name}` }, children);
+export function drawCustomComponent(compiled: Compiled, meta: CustomComponentMeta, { values, ctx, around }: DrawProps): VNode {
+  const wrap = (children: VNodeChild[]) => customWrap(meta, children);
   if (!compiled.ok) {
     const first = compiled.errors[0];
     return wrap([customErrorVNode(`${meta.name}: template error${first ? ` at ${first.line}:${first.column}: ${first.message}` : ""}`)]);
   }
   try {
-    return wrap(renderProgram(compiled.program, ctx, values ?? {}, { depth, self: meta.name, budget }));
+    return wrap(renderProgram(compiled.program, ctx, values ?? {}, { ...around, names: [...(around?.names ?? []), meta.name] }));
   } catch (err) {
     return wrap([customErrorVNode(`${meta.name}: ${errorText(err)}`)]);
   }
 }
 
-/**
- * Vue component for a compiled custom template. Props match the built-ins
- * (`{ values, ctx, def, inline }`) plus internal `depth` / `budget` for
- * custom-in-custom nesting.
- */
-export function createCustomComponent(compiled: Compiled, meta: CustomComponentMeta): Component {
+/** The element around what a template draws, for its CSS. */
+export const customWrap = (meta: CustomComponentMeta, children: VNodeChild[], attrs: Record<string, string> = {}): VNode => h(meta.inline ? "span" : "div", { class: `sk-custom sk-custom--${meta.name}`, ...attrs }, children);
+
+/** Why a component can't be drawn inside the ones with these names, or null. */
+export function nestingError(def: ComponentDef, names: readonly string[]): string | null {
+  if (!def.draw) return null;
+  if (names.includes(def.name)) return `<${def.name}> can't contain itself`;
+  return names.length >= MAX_COMPONENT_DEPTH ? `custom components nested too deeply (limit ${MAX_COMPONENT_DEPTH}) at <${def.name}>` : null;
+}
+
+/** What a component is in, also when report content is in between. The budget changes with every render. */
+export const AROUND: InjectionKey<{ names: readonly string[]; budget: () => Budget | undefined }> = Symbol("flawtrail-around");
+export const NOTHING_AROUND = { names: [], budget: () => undefined };
+
+/** Report content that a template prints: what is in it uses the template's budget. */
+export const InTemplate = defineComponent({
+  name: "InTemplate",
+  props: { budget: { type: Object as PropType<Budget>, required: true } },
+  setup(props, { slots }) {
+    provide(AROUND, { ...inject(AROUND, NOTHING_AROUND), budget: () => props.budget });
+    return () => slots.default?.();
+  },
+});
+
+/** Vue component for one that a template draws, with the props of a built-in one. */
+export function createTemplateComponent(meta: CustomComponentMeta, draw: (props: DrawProps) => VNode): Component {
   return defineComponent({
     name: "CustomComponent",
     props: {
@@ -365,13 +401,21 @@ export function createCustomComponent(compiled: Compiled, meta: CustomComponentM
       ctx: { type: Object as PropType<RenderContext>, required: true },
       def: { type: Object as PropType<ComponentDef>, default: undefined },
       inline: { type: Boolean, default: false },
-      depth: { type: Number, default: 0 },
-      budget: { type: Object as PropType<Budget>, default: undefined },
     },
     errorCaptured(err) {
       console.error(`[custom component ${meta.name}] render error:`, (err as Error)?.message);
       return false;
     },
-    setup: (props) => () => drawCustomComponent(compiled, meta, props),
+    setup(props) {
+      const { names, budget } = inject(AROUND, NOTHING_AROUND);
+      let shared: Budget | undefined;
+      provide(AROUND, { names: [...names, meta.name], budget: () => shared });
+      return () => {
+        shared = budget() ?? markRaw(new Budget());
+        return draw({ values: props.values, ctx: props.ctx, around: { names, budget: shared } });
+      };
+    },
   });
 }
+
+export const createCustomComponent = (compiled: Compiled, meta: CustomComponentMeta): Component => createTemplateComponent(meta, (props) => drawCustomComponent(compiled, meta, props));

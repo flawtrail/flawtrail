@@ -1,5 +1,4 @@
-import type { ComponentArg } from "@flawtrail/core";
-import type { ComponentDef } from "../context";
+import type { ComponentArg, ComponentMeta } from "./components";
 
 const trendArg: ComponentArg = {
   key: "trend",
@@ -31,16 +30,23 @@ const minSeverityArg: ComponentArg = {
   kind: "select",
   default: "info",
   options: [
-      { label: "Every finding", value: "info" },
-      { label: "Low and above", value: "low" },
-      { label: "Medium and above", value: "medium" },
-      { label: "High and above", value: "high" },
-      { label: "Critical only", value: "critical" },
-    ],
+    { label: "Every finding", value: "info" },
+    { label: "Low and above", value: "low" },
+    { label: "Medium and above", value: "medium" },
+    { label: "High and above", value: "high" },
+    { label: "Critical only", value: "critical" },
+  ],
 };
 
-/** The built-in components as data. The Vue half is in registry.ts, the Word half in ../docx. */
-export const BUILTIN_CATALOGUE: Omit<ComponentDef, "component">[] = [
+export interface BuiltinComponent extends ComponentMeta {
+  /** Breaks across pages like running text. */
+  flow?: boolean;
+  /** Can't be inserted: composeReport() places it. */
+  hidden?: boolean;
+}
+
+/** The built-in components as data. The renderer has what draws them, on the page and in Word. */
+export const BUILTIN_CATALOGUE: BuiltinComponent[] = [
   {
     name: "severity-summary",
     label: "Severity summary",
@@ -303,11 +309,11 @@ export const BUILTIN_CATALOGUE: Omit<ComponentDef, "component">[] = [
   {
     name: "chart",
     label: "Chart",
-    description: "Column, bar, line or donut chart from a small table.",
+    description: "Column, bar, line, donut or gauge chart from a small table.",
     icon: "chart-column",
     category: "Data",
     inline: false,
-    keywords: ["graph", "plot", "bar", "line", "pie", "donut", "visualisation"],
+    keywords: ["graph", "plot", "bar", "line", "pie", "donut", "gauge", "score", "visualisation"],
     args: [
       {
         key: "type",
@@ -319,6 +325,7 @@ export const BUILTIN_CATALOGUE: Omit<ComponentDef, "component">[] = [
           { label: "Bar", value: "bar" },
           { label: "Line", value: "line" },
           { label: "Donut", value: "donut" },
+          { label: "Gauge", value: "gauge" },
         ],
       },
       { key: "title", label: "Title", kind: "text", default: "Findings by test" },
@@ -341,6 +348,7 @@ export const BUILTIN_CATALOGUE: Omit<ComponentDef, "component">[] = [
       },
       { key: "series", label: "Series name", kind: "text", default: "Found", group: "Series" },
       { key: "series2", label: "Second series name", kind: "text", default: "", help: "Name it to show the Value 2 column.", group: "Series" },
+      { key: "max", label: "Gauge ends at", kind: "number", default: 100, min: 1, help: "A gauge shows the first row, from zero to this." },
       { key: "showValues", label: "Show values", kind: "boolean", default: true },
       { key: "height", label: "Height", kind: "number", default: 62, min: 30, max: 160, step: 2, help: "In millimetres." },
       { key: "caption", label: "Source note", kind: "text" },

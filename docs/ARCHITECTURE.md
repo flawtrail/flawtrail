@@ -57,6 +57,11 @@ packages/
                collaboration helpers (@flawtrail/editor/collab)
   renderer/    Vue report renderer: theme → CSS, node renderer, report components,
                cover/TOC/header/footer layouts, paginator, safe custom components
+  print/       From a laid out report to a PDF, pictures and a Word file, with Chrome: for the
+               worker and the theme kit
+  theme-kit/   flawtrail-theme: makes, shows and checks report themes on somebody's own computer
+  vscode/      The extension for VS Code: report themes shown, checked and completed by the theme
+               kit inside it
   plugin-kit/  The plugin contract: manifest, permissions, API types, results,
                sandbox, package and catalogue formats, test harness, command line
   telemetry/   Traces and metrics over OpenTelemetry; off without an address
@@ -260,8 +265,8 @@ belong to. The activity feed says that an earlier text was used, not which one.
   database (`sk_` + 32 random bytes; only a SHA-256 hash is stored). They work only
   on `/api/v1/**` and `/api/mcp`, have an optional expiry, are rate limited, and their
   permissions are capped to `agent.submit` and `imports.run` whatever role the agent has.
-- What a key may do besides reading is a list (`TOKEN_RIGHTS` in core): `findings`, `log`,
-  `imports`, `engagements`. A connected app gets the same list from what the person chose
+- What a key may do besides reading is a list (`TOKEN_RIGHTS` in core): `findings`, `report`, `log`,
+  `imports`, `engagements`, `themes`. A connected app gets the same list from what the person chose
   (`rightsOf`). Every operation asks `assertAgentMay` for the one it needs, and each route and
   each MCP tool names it, so the API reference and `tools/list` say the same.
 - `callerOfKey` in `server/utils/auth.ts` turns the row into who is asking, at every request, and is
@@ -277,6 +282,16 @@ belong to. The activity feed says that an earlier text was used, not which one.
   - `everywhere` is every team the agent is on. Only keys from before there was *All engagements* have it.
 - `engagements` creates them with the rights of the agent's owner, who leads them. The owner is looked up
   at each use (`plannerFor`), not kept with the key.
+- `themes` belongs to the organisation and to no engagement, so where the key works says nothing about it. It hangs on
+  who gave it (`agentMay` in `server/utils/agent-rights.ts`), who has to manage themes at every use. Nobody
+  from a consultancy or a customer, or with only some customers, can give it.
+- What an agent writes in a theme is its draft, never a version. `Theme.agentChange` keeps the draft from before the first
+  change that no person has published or undone, and a revision (a hash of the draft) stands for what the writer
+  read. `server/utils/theme-drafts.ts` turns a draft into the files of its folder and back. In place of a stored
+  picture or font a file only names it, and only what the theme has already can be named, so nobody gets a file by
+  guessing its id.
+- `preview_theme` is a job (`theme-sheet`) of a lane of its own: the worker opens the print view with a token for that theme
+  and that revision, and the picture goes when the agent has it.
 - A **key of a person** is the same row on a human `User`, made in `server/utils/own-keys.ts`. Its caller
   is an agent in all but name: the capped permissions above, so no page's right comes along, and
   `actsFor` is the person themselves with `direct`, so it writes as a tool that
@@ -473,8 +488,8 @@ contents → body → per-page header, footer and watermark.
   more pixels than paper shows is drawn again with fewer, still without loss, when that makes
   it lighter. If all of them together wouldn't fit in the largest file that can be kept, the
   largest get fewer pixels first, down to 1920 × 1080, then become JPEGs, and lose more pixels
-  only when that isn't enough (`report-pictures.ts` in core). The print page
-  (`utils/print-pictures.ts`) and the worker for Word (`worker/src/docx.ts`) share that. They
+  only when that isn't enough (`report-pictures.ts` in core). The print view
+  (`packages/renderer/src/print`) and the maker of Word files (`packages/print/src/word.ts`) share that. They
   differ in what a picture weighs: Chromium writes a JPEG into a PDF as it is, and of any other
   picture the colours of every pixel, compressed.
 - **On screen** the pages are laid out with empty pictures of the right size, and each
@@ -577,6 +592,16 @@ interprets them and hands the paginator the same marked-up parts
 Vue components in it, so the server runs the designer's full check before
 publishing. The built-in layout also exists as templates; tests hold the two
 to identical output. See `docs/THEME-CODE.md`.
+
+`packages/theme-kit` shows and checks a folder with a theme without the app. It lays reports out with
+the same `PrintView` and makes files with the same `packages/print`, so its pages are those of the
+app. Its own page answers only this computer (`src/server.ts` checks the Host), and its Chrome reaches
+nothing but that page. `check --visual` measures in the page (`page/inspect.ts`), and contrast from a
+picture without the text. `build.mjs` makes one npm package without dependencies. See `docs/THEME-KIT.md`.
+
+`packages/vscode` is that kit in VS Code. It knows nothing about themes itself: every answer comes from the kit's
+`--json`, run with VS Code's own Node (`src/kit.ts`), so nobody has to install anything else. The kit ends when VS Code
+lets go of it, however that happens (`src/start-kit.mjs`).
 
 ### Uploads
 `packages/db/src/storage.ts` is the only way to a file, for the web app and the

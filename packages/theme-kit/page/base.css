@@ -1,0 +1,20 @@
+/* As the app has it (apps/web/app/assets/css/main.css), or a report would look different here. */
+@import "tailwindcss";
+@import "@flawtrail/ui/styles.css";
+@import "@flawtrail/renderer/styles.css";
+@import "@flawtrail/editor/styles.css";
+@import "@flawtrail/design/font-fallbacks.css";
+
+@source "../../ui/src";
+@source "../../editor/src";
+/* A theme can use a class that the app happens to have. */
+@source "../../../apps/web/app";
+
+body {
+  background: var(--sk-bg);
+  color: var(--sk-ink);
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}

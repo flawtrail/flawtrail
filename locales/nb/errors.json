@@ -62,7 +62,12 @@
       "bodyNeeds": "body: beviset er ingenting uten. Bruk remove_evidence for å fjerne det."
     },
     "noReport": "API-nøkkelen kan ikke redigere rapporten. Lag en med tillatelsen Redigere rapporten i Innstillinger.",
-    "connectionNoReport": "Tilkoblingen kan ikke redigere rapporten. Be brukeren om å koble deg til på nytt og slå på Redigere rapporten."
+    "connectionNoReport": "Tilkoblingen kan ikke redigere rapporten. Be brukeren om å koble deg til på nytt og slå på Redigere rapporten.",
+    "noThemes": "API-nøkkelen kan ikke opprette eller redigere rapporttemaer. Opprett en med tillatelsen Opprette og redigere rapporttemaer i Innstillinger.",
+    "connectionNoThemes": "Tilkoblingen kan ikke opprette eller redigere rapporttemaer. Be brukeren om å koble deg til på nytt og slå på Opprette og redigere rapporttemaer.",
+    "giverMayNotDesign": "Den som ga deg tilgang til rapporttemaene, kan ikke administrere dem lenger, så da kan ikke du heller. Spør noen som kan.",
+    "youMayNotDesign": "Du kan ikke administrere rapporttemaer selv, så du kan ikke la en app eller en API-nøkkel gjøre det.",
+    "notForConsultancies": "Denne agenten tilhører noen i et konsulentselskap, så den kan ikke redigere rapporttemaer. Velg en annen eier."
   },
   "secondStep": {
     "onAlready": "Totrinnsinnlogging er allerede på.",
@@ -115,7 +120,9 @@
     "file": "Filen finnes ikke eller er slettet.",
     "lead": "Sporet finnes ikke eller er slettet.",
     "section": "Seksjonen finnes ikke eller er slettet.",
-    "version": "Versjonen finnes ikke eller er slettet."
+    "version": "Versjonen finnes ikke eller er slettet.",
+    "theme": "Temaet finnes ikke eller er slettet.",
+    "component": "Komponenten finnes ikke eller er slettet."
   },
   "useSignOut": "Bruk Logg ut for å avslutte denne økten.",
   "away": {
@@ -146,11 +153,20 @@
     "report": "Denne rapporten ble endret etter at du åpnet den. Les endringene først.",
     "tooLong": "Teksten er for lang. Det kan ikke legges til mer.",
     "sections": "En agent endret rapporten etter at du åpnet dette. Les endringene først.",
-    "sectionsMax": "En rapport kan ha høyst {{max}} seksjoner."
+    "sectionsMax": "En rapport kan ha høyst {{max}} seksjoner.",
+    "theme": "Noen har endret dette temaet etter at du åpnet det. Se på endringene først."
   },
   "plugin": {
     "gone": "Den utvidelsen er ikke installert.",
     "noKeys": "Utvidelsen har ingen slike nøkler.",
     "keysUnread": "Disse nøklene kan ikke leses lenger. Legg inn en lagret kopi i stedet."
+  },
+  "theme": {
+    "publishFirst": "Publiser dette temaet først. Bare publiserte temaer kan brukes til rapporter.",
+    "agentFirst": "En agent har endret utkastet til dette temaet. Publiser det eller angre endringene først.",
+    "nothingToUndo": "Det er ingen endringer fra en agent å angre.",
+    "restoreFirst": "Gjenopprett dette temaet før du oppdaterer det.",
+    "otherFile": "Filen er et annet tema enn {{name}}. Legg den til som et nytt tema.",
+    "noWord": "Rollen din kan bare laste ned rapporter som PDF."
   }
 }

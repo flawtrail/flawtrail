@@ -1,9 +1,10 @@
 import { Tab, TabStopType, TextDirection, TextRun } from "docx";
 import { ChartRun, type ChartFont, type ChartRunOptions } from "docx/charts";
 import { SEVERITIES, resolveProps } from "@flawtrail/core";
-import { findingAnchor, fmtScore, safeUrl, severityLabel, statusLabel } from "../components/report";
+import { endlessFinding, findingAnchor, fmtScore, safeUrl, severityLabel, statusLabel } from "../components/report";
 import { fmtNumber, str } from "../components/util";
 import {
+  RISK_COLORS,
   activityLogView,
   attackPathView,
   chartView,
@@ -12,6 +13,7 @@ import {
   findingDetailsView,
   findingView,
   findingsTableView,
+  gaugeView,
   metricRowView,
   metricView,
   peopleView,
@@ -26,9 +28,11 @@ import {
   takeaways,
   timelineView,
 } from "../components/views";
+import { findComponent, type ComponentDef } from "../context";
+import { nestingError } from "../custom/runtime";
 import { hasTemplate } from "../theme/program";
 import { blocks, codeBlock, figure, tablePadding } from "./blocks";
-import { nodeBlocks, nodeInline, themedFinding } from "./nodes";
+import { drawn, nodeBlocks, nodeInline, themedFinding } from "./nodes";
 import { BULLETS, S, TAKEAWAYS, rule, type Tone } from "./styles";
 import { half, line, mix, mm, px, twip } from "./text";
 import { ALIGN, gap, lines, linkTo, paragraph, severity, table, text, words, type Block, type Cell, type Inline, type Look, type Place, type Run, type Word } from "./word";
@@ -120,11 +124,13 @@ function findingsTable(w: Word, values: Values, place: Place): Block[] {
   return [table({ style: S.table, head: 1, widths: roomy(cols.map((c) => c.w), cols.map((c) => room(c.key)), place), rows: [head, ...body], padding: tablePadding(w) }, place), gap()];
 }
 
-function finding(w: Word, values: Values, place: Place): Block[] {
-  const { ctx, colors: c } = w;
+function finding(outer: Word, values: Values, place: Place): Block[] {
+  const { ctx, colors: c, findings = [] } = outer;
   const f = ctx.report.findings.find((x) => x.id === String(values.id ?? ""));
-  if (!f) return none(w, "noFindings");
-  if (!w.inFinding && hasTemplate(ctx, "finding")) return themedFinding(w, f, place);
+  if (!f) return none(outer, "noFindings");
+  if (!outer.inFinding && hasTemplate(ctx, "finding")) return themedFinding(outer, f, place);
+  if (endlessFinding(f.id, findings)) return [words(`${f.ref} ${f.title}`, S.empty)];
+  const w: Word = { ...outer, findings: [...findings, f.id] };
   const view = findingView(f, ctx);
   const value = (s: string) => [words(s, S.factValue)];
   const rows: { label: string; content: Block[] }[] = [{ label: ctx.t("severity"), content: [paragraph([...severity(w, f.severity), ...(view.ratingNote ? [text(`   ${view.ratingNote}`, { color: c.muted })] : [])], { style: S.factValue })] }];
@@ -345,6 +351,32 @@ function chart(w: Word, values: Values, place: Place): Block[] {
     return [...title, table({ style: S.layout, widths: [left, wide - left], rows: [[{ content: [ring] }, { content: legend, valign: "center" }]] }, place), gap(), ...captionLine];
   }
 
+  if (v.type === "gauge") {
+    const g = gaugeView(v);
+    const size = Math.min(px(mm(v.height)) * 1.6, 260);
+    // Half a ring is a ring whose lower half has the color of the page.
+    const ring = draw({
+      ...common,
+      altText: { name: "Chart", description: line(`${[v.title, g.label].filter(Boolean).join(", ")}: ${fmtNumber(g.value, ctx.lang)} / ${fmtNumber(g.max, ctx.lang)}`, 1000) },
+      type: "doughnut",
+      legend: false,
+      holeSize: 70,
+      firstSliceAngle: 270,
+      categories: [name(g.label), "–", " "],
+      series: [{ name: name(v.title), values: [g.share, 1 - g.share, 1], colors: [color(0), mix(c.border, 0.7, c.paper), c.paper] }],
+      transformation: { width: size, height: size },
+    });
+    const wide = place.width - (place.indent ?? 0);
+    const left = Math.min(size * 15 + mm(6), wide * 0.5);
+    const said = [
+      paragraph([text(fmtNumber(g.value, ctx.lang) + (unit && v.unit))], { style: S.figure }),
+      ...(g.label ? [words(g.label, S.factValue)] : []),
+      ...(v.showValues ? [words(`0–${fmtNumber(g.max, ctx.lang)}${unit && v.unit}`, S.small)] : []),
+    ];
+    // The row is as high as what can be seen of it, and cuts off the rest.
+    return [...title, table({ style: S.layout, widths: [left, wide - left], heights: [{ value: size * 15 * 0.54, exact: true }], rows: [[{ content: [ring] }, { content: said, margins: { top: mm(8) } }]] }, place), gap(), ...captionLine];
+  }
+
   const series = [
     { name: name(v.seriesNames[0] || v.title), values: data.map((d) => d.a), color: color(0) },
     ...(v.hasB && v.type !== "bar" ? [{ name: name(v.seriesNames[1]!), values: data.map((d) => d.b), color: color(1) }] : []),
@@ -368,13 +400,11 @@ function chart(w: Word, values: Values, place: Place): Block[] {
   return [...title, picture, ...captionLine];
 }
 
-const ZONES = { low: ["success", 0.16], medium: ["warning", 0.24], high: ["danger", 0.26] } as const;
-
 function riskMatrix(w: Word, values: Values, place: Place): Block[] {
   const { ctx, colors: c } = w;
   const view = riskMatrixView(values);
   const zone = (l: number, i: number) => {
-    const [tone, share] = ZONES[riskZone(l, i)];
+    const [tone, share] = RISK_COLORS[riskZone(l, i)];
     return mix(c.tone[tone], share, c.paper);
   };
   const small = (s: unknown, run: Run = {}) => words(s, S.small, { size: em(w, 0.78), ...run }, { alignment: ALIGN.center, spacing: { after: 0 } });
@@ -528,19 +558,29 @@ function problem(w: Word, s: string, run: Run = {}): Inline[] {
   return [text(s, { ...run, color: w.colors.tone.danger })];
 }
 
-/** A component as blocks: a built-in one, or the nodes an organisation's own draws. */
+/** A built-in component, with all its properties. */
+export const builtinBlocks = (w: Word, name: string, values: Values, place: Place): Block[] => BLOCK[name]?.(w, values, place) ?? [paragraph(builtinInline(w, name, values, {}), { style: place.style })];
+export const builtinInline = (w: Word, name: string, values: Values, run: Run): Inline[] => INLINE[name]?.(w, values, run) ?? problem(w, w.ctx.missing(name), run);
+
+/** The component a report names, or what is written in its place. */
+function componentOf(w: Word, name: string): ComponentDef | string {
+  const def = findComponent(w.ctx, name, w.around?.names);
+  if (!def) return w.ctx.missing(name);
+  const nesting = nestingError(def, w.around?.names ?? []);
+  return nesting ? `${def.label}: ${nesting}` : def;
+}
+
+/** A component as blocks: a built-in one, or the nodes that a template draws. */
 export function componentBlocks(w: Word, name: string, props: Values, place: Place): Block[] {
-  const def = w.ctx.components.find((c) => c.name === name);
-  if (!def) return [paragraph(problem(w, `Unknown component “${name}”`))];
+  const def = componentOf(w, name);
+  if (typeof def === "string") return [paragraph(problem(w, def))];
   const values = resolveProps(def.args, props);
-  if (def.draw) return nodeBlocks(w, [def.draw({ values, ctx: w.ctx })], place);
-  return BLOCK[name]?.(w, values, place) ?? [paragraph(componentInline(w, name, props, {}), { style: place.style })];
+  return def.draw ? nodeBlocks(...drawn(w, def, values), place) : builtinBlocks(w, name, values, place);
 }
 
 export function componentInline(w: Word, name: string, props: Values, run: Run): Inline[] {
-  const def = w.ctx.components.find((c) => c.name === name);
-  if (!def) return problem(w, `Unknown component “${name}”`, run);
+  const def = componentOf(w, name);
+  if (typeof def === "string") return problem(w, def, run);
   const values = resolveProps(def.args, props);
-  if (def.draw) return nodeInline(w, [def.draw({ values, ctx: w.ctx })], run);
-  return INLINE[name]?.(w, values, run) ?? problem(w, `Unknown component “${name}”`, run);
+  return def.draw ? nodeInline(...drawn(w, def, values), run) : builtinInline(w, name, values, run);
 }

@@ -10,25 +10,33 @@ import { Icon, LoadingText, Segmented } from "@flawtrail/ui";
 const props = defineProps<{ doc: DocNode; before: RenderContext; after: RenderContext; beforeLabel: string; afterLabel: string; loading?: boolean }>();
 
 const wide = useMediaQuery("(min-width: 768px)");
-const side = ref<"before" | "after">("after");
+const side = ref<Side>("after");
 const show = ref<"changed" | "all">("changed");
 
-type Side = { pages: HTMLElement[]; looks: PageLook[] };
-const sides = reactive<Record<"before" | "after", Side | null>>({ before: null, after: null });
+type Side = "before" | "after";
+const sides = shallowRef<Partial<Record<Side, HTMLElement[]>>>({});
+const pairs = shallowRef<PagePair[] | null>(null);
 const failed = ref(false);
-function onPaginated(which: "before" | "after", r: PaginateResult) {
+function onPaginated(which: Side, r: PaginateResult) {
   failed.value = false;
   ownIds(r.pages, which);
-  // Now, while every page is there to be measured.
-  sides[which] = markRaw({ pages: r.pages, looks: r.pages.map(lookOf) });
+  sides.value = { ...sides.value, [which]: r.pages };
+  const { before, after } = sides.value;
+  if (!before || !after) return;
+  // Both now: while the page is still opening, the next moment has another width, and lines of another thickness.
+  // Those that were left out are shown again for it.
+  for (const page of [...before, ...after]) page.style.display = "";
+  pairs.value = pairPages(before.map(lookOf), after.map(lookOf));
 }
 // Another report: what is on the screen until its pages are ready isn't it.
-watch(() => props.doc, () => ((sides.before = null), (sides.after = null)));
+watch(() => props.doc, () => {
+  sides.value = {};
+  pairs.value = null;
+});
 
-const pairs = computed(() => (sides.before && sides.after ? pairPages(sides.before.looks, sides.after.looks) : null));
 const changed = computed(() => pairs.value?.filter((p) => !p.same).length ?? 0);
 const rows = computed(() => (pairs.value ?? []).filter((p) => show.value === "all" || !p.same));
-const more = computed(() => (sides.before && sides.after ? sides.after.pages.length - sides.before.pages.length : 0));
+const more = computed(() => (sides.value.after?.length ?? 0) - (sides.value.before?.length ?? 0));
 const summary = computed(() => {
   if (!pairs.value) return "";
   if (!changed.value) return "No pages change";
@@ -45,7 +53,7 @@ const about = (p: PagePair) => {
 watchEffect(
   () => {
     for (const which of ["before", "after"] as const) {
-      sides[which]?.pages.forEach((page, n) => {
+      sides.value[which]?.forEach((page, n) => {
         const row = rows.value.findIndex((p) => p[which] === n);
         page.style.display = pairs.value && (row < 0 || (!wide.value && which !== side.value)) ? "none" : "";
         page.style.gridRow = String(row * 2 + 2);

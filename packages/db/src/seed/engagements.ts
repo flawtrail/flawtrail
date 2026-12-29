@@ -1,4 +1,4 @@
-import { build, type DocNode } from "@flawtrail/core";
+import { build, type DocNode, type SectionRole } from "@flawtrail/core";
 
 // Six engagements at different points of their life: one closed, two
 // delivered with remediation under way (one with overdue findings), one in
@@ -119,7 +119,7 @@ export interface EngagementSpec {
   delivered?: number;
   closed?: number;
   /** Narrative sections; missing ones come from defaultReportSections(). */
-  sections?: { title: string; content: DocNode }[];
+  sections?: { title: string; role: SectionRole | ""; content: DocNode }[];
   findings: FindingSpec[];
   /** How findings work together. A step's `finding` is its number. */
   paths?: { title: string; severity: string; outcome: string; by: Who; at: number; steps: { title?: string; text?: string; finding?: number }[] }[];
@@ -160,6 +160,7 @@ const portal: EngagementSpec = {
   sections: [
     {
       title: "Executive summary",
+      role: "executive-summary",
       content: doc(
         p(
           "Nordlys Energi asked the security team to test the customer portal before the new invoice archive went live. The portal is generally well built: sign-in, session handling and input handling held up against most of what we tried. ",
@@ -172,16 +173,18 @@ const portal: EngagementSpec = {
     },
     {
       title: "Scope and approach",
+      role: "scope",
       content: doc(
         p("The test ran for two weeks against production, following the OWASP Web Security Testing Guide. The testers had two customer accounts, one private and one business, and the API documentation. They had no access to source code or infrastructure."),
         cmp("scope-table", {}),
         callout("warning", p(b("Testing in production. "), "Testing was approved in change CHG-20931. Destructive tests were excluded.")),
       ),
     },
-    { title: "Summary of findings", content: doc(cmp("findings-table", {})) },
-    { title: "Findings", content: doc(cmp("finding-details", {})) },
+    { title: "Summary of findings", role: "", content: doc(cmp("findings-table", {})) },
+    { title: "Findings", role: "findings", content: doc(cmp("finding-details", {})) },
     {
       title: "Severity ratings",
+      role: "appendix",
       content: doc(
         p("Each finding is rated with CVSS 3.1 where it applies and then adjusted for the system's role and the data involved. The rating sets the deadline for fixing it."),
         cmp("severity-scale", {}),
@@ -470,6 +473,7 @@ const payments: EngagementSpec = {
   sections: [
     {
       title: "Executive summary",
+      role: "executive-summary",
       content: doc(
         p("Fjord Security tested the payments API for two weeks. The most serious problem is a missing tenant check in the refund endpoint: ", b("a merchant can refund payments that belong to other merchants"), ", up to the full amount, to any card."),
         p(i("Draft: the summary is finished when the remaining findings have passed QA.")),
@@ -478,15 +482,16 @@ const payments: EngagementSpec = {
     },
     {
       title: "Scope and approach",
+      role: "scope",
       content: doc(
         p("The test covered the merchant API, the internal API used by the portal and the app, and the webhook endpoint that receives callbacks from the card acquirer. The testers had two merchant accounts in the test environment and read-only access to one production merchant."),
         cmp("scope-table", {}),
       ),
     },
-    { title: "Summary of findings", content: doc(cmp("findings-table", {})) },
-    { title: "Attack paths", content: doc(cmp("attack-paths", {})) },
-    { title: "Findings", content: doc(cmp("finding-details", {})) },
-    { title: "Severity ratings", content: doc(cmp("severity-scale", {})) },
+    { title: "Summary of findings", role: "", content: doc(cmp("findings-table", {})) },
+    { title: "Attack paths", role: "", content: doc(cmp("attack-paths", {})) },
+    { title: "Findings", role: "findings", content: doc(cmp("finding-details", {})) },
+    { title: "Severity ratings", role: "appendix", content: doc(cmp("severity-scale", {})) },
   ],
   paths: [
     {
@@ -945,15 +950,16 @@ const scada: EngagementSpec = {
   sections: [
     {
       title: "Executive summary",
+      role: "executive-summary",
       content: doc(
         p("The historian is well separated from the internet, but once an attacker is on the corporate network, ", b("the historian's web console opens with the vendor's default password"), ". From there the testers could change retention settings and read all process data. We found no route from the historian to the controllers themselves."),
         cmp("severity-summary", {}),
       ),
     },
-    { title: "Scope and approach", content: doc(p("Testing was done from the corporate network and from the OT jump host, with the plant operators informed. Only passive and low-rate scanning was allowed in the OT DMZ."), cmp("scope-table", {})) },
-    { title: "Summary of findings", content: doc(cmp("findings-table", {})) },
-    { title: "Findings", content: doc(cmp("finding-details", {})) },
-    { title: "Severity ratings", content: doc(cmp("severity-scale", {})) },
+    { title: "Scope and approach", role: "scope", content: doc(p("Testing was done from the corporate network and from the OT jump host, with the plant operators informed. Only passive and low-rate scanning was allowed in the OT DMZ."), cmp("scope-table", {})) },
+    { title: "Summary of findings", role: "", content: doc(cmp("findings-table", {})) },
+    { title: "Findings", role: "findings", content: doc(cmp("finding-details", {})) },
+    { title: "Severity ratings", role: "appendix", content: doc(cmp("severity-scale", {})) },
   ],
   findings: [
     {
@@ -1063,10 +1069,10 @@ const intranet: EngagementSpec = {
   delivered: -272,
   closed: -180,
   sections: [
-    { title: "Executive summary", content: doc(p("The intranet holds up well. We found one cross-site scripting vulnerability in search and one missing frame protection; both are simple to fix."), cmp("severity-summary", {})) },
-    { title: "Scope and approach", content: doc(cmp("scope-table", {})) },
-    { title: "Summary of findings", content: doc(cmp("findings-table", {})) },
-    { title: "Findings", content: doc(cmp("finding-details", {})) },
+    { title: "Executive summary", role: "executive-summary", content: doc(p("The intranet holds up well. We found one cross-site scripting vulnerability in search and one missing frame protection; both are simple to fix."), cmp("severity-summary", {})) },
+    { title: "Scope and approach", role: "scope", content: doc(cmp("scope-table", {})) },
+    { title: "Summary of findings", role: "", content: doc(cmp("findings-table", {})) },
+    { title: "Findings", role: "findings", content: doc(cmp("finding-details", {})) },
   ],
   findings: [
     {

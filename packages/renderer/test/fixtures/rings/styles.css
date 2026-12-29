@@ -1,0 +1,4 @@
+.rings-cover { background: {{ tokens.colors.primary }}; color: {{ onColor(tokens.colors.primary) }}; }
+.rings-cover h1 { position: absolute; left: 20mm; right: 20mm; bottom: 60mm; margin: 0; color: inherit; line-height: 1.1; }
+.rings-cover p { position: absolute; left: 20mm; bottom: 40mm; margin: 0; }
+.rings-cover svg { position: absolute; right: 20mm; top: 20mm; }

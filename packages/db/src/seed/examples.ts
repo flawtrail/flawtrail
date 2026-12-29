@@ -242,7 +242,7 @@ export async function addExamples(db: Db, { passwordHash }: { passwordHash: stri
         order: i,
         createdAt: at(spec.created),
       }))),
-      sections: each((spec.sections ?? defaultReportSections()).map((s, i) => ({ title: s.title, content: json(s.content), order: i, createdAt: at(spec.created) }))),
+      sections: each((spec.sections ?? defaultReportSections()).map((s, i) => ({ title: s.title, role: s.role, content: json(s.content), order: i, createdAt: at(spec.created) }))),
     });
     const ectx = { engagementId: e.id, entityType: "engagement", entityId: e.id };
     log({ action: "created_engagement", actorId: people.ingrid!, ...ectx, metadata: { code: spec.code, title: spec.title }, createdAt: at(spec.created) });

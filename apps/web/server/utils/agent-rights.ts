@@ -9,18 +9,19 @@ import { sayError } from "./say";
 // question: agentEngagement in agent.ts. An API key of a person is treated the
 // same: it does what an agent does, and never more than they may themselves.
 
-const NOT_THIS = { findings: "agent.noFindings", report: "agent.noReport", log: "agent.noLog", imports: "agent.noImports", engagements: "agent.noEngagements" } as const satisfies Record<TokenRight, string>;
+const NOT_THIS = { findings: "agent.noFindings", report: "agent.noReport", log: "agent.noLog", imports: "agent.noImports", engagements: "agent.noEngagements", themes: "agent.noThemes" } as const satisfies Record<TokenRight, string>;
 
 /** Why this agent may not do that, as the error to answer with. Null: it may. */
 export function agentRefusal(agent: SessionUser, right: TokenRight) {
   const person = agent.actsFor;
   if (!agent.rights?.includes(right)) {
-    if (person?.via === "app") return sayError(403, !agent.rights?.length ? "agent.connectionReadOnly" : right === "report" ? "agent.connectionNoReport" : "agent.someEngagements");
+    if (person?.via === "app") return sayError(403, !agent.rights?.length ? "agent.connectionReadOnly" : right === "report" ? "agent.connectionNoReport" : right === "themes" ? "agent.connectionNoThemes" : "agent.someEngagements");
     return sayError(403, agent.rights?.length ? NOT_THIS[right] : "agent.readOnly");
   }
   if (!can(agent, "agent.submit")) return sayError(403, "agent.role");
   if (right === "imports" && !can(agent, "imports.run")) return sayError(403, "agent.roleImports");
   if (right === "engagements" && person && !can(person, "engagements.manage")) return sayError(403, "agent.personMayNotPlan", { name: person.name });
+  if (right === "themes" && !(agent.givenBy && mayGiveThemes(agent.givenBy))) return sayError(403, "agent.giverMayNotDesign");
   return null;
 }
 /** One of these is enough. */
@@ -57,6 +58,12 @@ export function reachesMore(owner: Parameters<typeof accountOf>[0], actor: Sessi
 
 /** Whether somebody may let an agent into all that its owner can write in: the owner, and whoever can open all of that too. */
 export const mayFollow = (owner: Parameters<typeof accountOf>[0], actor: SessionUser): boolean => owner.isActive && (owner.id === actor.id || (managesAll(actor) && !reachesMore(owner, actor)));
+
+/**
+ * Whether somebody can let an agent, a key or an app make and edit report themes: only who designs them here. They are the whole
+ * organisation's, so nobody from a consultancy can, and nobody who is let in to some customers only (viewerOf in packages/db).
+ */
+export const mayGiveThemes = (person: SessionUser): boolean => person.kind === "human" && !person.outside && !person.vendorId && can(person, "themes.manage");
 
 /** Whether they can lead what an agent of theirs makes. */
 export const mayLeadFor = (owner: Parameters<typeof accountOf>[0]): boolean => owner.isActive && owner.kind === "human" && can(accountOf(owner), "engagements.manage");

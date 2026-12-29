@@ -7,56 +7,58 @@ license: MIT
 # Make a report theme for Flawtrail
 
 A theme decides how reports look. It is a set of values, and where those aren't enough,
-templates and CSS. You write it as a folder and pack that into one file, which a person brings
-in under **Settings → Report themes → Import**. It can't run code or reach anything.
+templates, components and CSS. You write it as a folder. It can't run code or reach anything.
 
-## Before you write
+## Which way
 
-1. Find the Flawtrail source, to read and to check with. If you aren't in a copy, ask where
-   one is, or whether you may clone `https://github.com/flawtrail/flawtrail`, and run
-   `pnpm install` there. A company's own theme doesn't go into it: make its folder elsewhere.
-2. Read these there. They change with the version, so don't write from memory.
-   - `packages/core/src/theme.ts` has every value, its limits, and what it is if you leave it out.
-   - `docs/THEME-CODE.md` is about templates, CSS and settings, and
-     `packages/renderer/src/theme/reference.ts` lists what templates can use.
-   - `docs/THEMES.md` is about adding, sharing and new versions.
-3. Look at the theme in `themes/` that is most like what you want: `corporate` is only values,
-   `assurance` has a layout of its own, `stripes`, `monogram` and `mosaic` draw everything from
-   one colour, `fathom`, `perimeter` and `flawtrail` draw from the findings.
-4. Ask for what you can't know: the logo as SVG or a large PNG, and one for dark backgrounds,
-   the exact colours, the fonts and their licence, and a page that looks right to them.
+- **In a folder, with `flawtrail-theme`.** It shows the pages, finds mistakes and makes the PDF and
+  the Word file on this computer. See if it is there: `flawtrail-theme --help`. If not, ask whether you
+  may set it up, as in https://github.com/flawtrail/flawtrail/blob/main/docs/THEME-KIT.md. The rest of
+  this skill is about that way.
+- **In a Flawtrail you are connected to**, when it has the tools `list_themes` and `write_theme`. See
+  [Work on a theme that is in Flawtrail](#work-on-a-theme-that-is-in-flawtrail).
+- **With neither**, write the folder, and pack it with [theme-file.mjs](theme-file.mjs), which needs only
+  Node. The files to read are then in the source, `https://github.com/flawtrail/flawtrail`:
+  `docs/THEME-CODE.md`, `packages/core/src/theme.ts` for the values, and
+  `packages/renderer/src/theme/reference.ts`. `pnpm theme:check <folder>` there says what is wrong.
+
+Ask for what you can't know: the logo as SVG or a large PNG, and one for dark backgrounds, the exact
+colours, the fonts and their licence, and a page that looks right to them.
 
 Is it a small change to a theme they have? Then say where it is in the designer. That has undo,
 versions and *View changes*, and what you give them as a file becomes a theme of its own.
 
 ## Make it
 
+```sh
+flawtrail-theme init my-theme --name "Kelpie Pay" --company "Kelpie Pay" --colour "#0a7d5c"
+flawtrail-theme init my-theme --from stripes ...   # or from one that comes with Flawtrail
+flawtrail-theme reference                          # what there is; then one topic at a time
+flawtrail-theme check my-theme                     # after each change: file and line of what is wrong
+```
+
+Don't write from memory: `reference` says what this version has. Of the themes that come with it,
+`corporate` is only values, `assurance` has a layout of its own, `stripes`, `monogram` and `mosaic` draw
+everything from one colour, and `fathom`, `perimeter` and `flawtrail` draw from the findings.
+
 ```
 my-theme/
   theme.json      id, name, version, description, publisher, license, values, assets
   assets/         logos, pictures and fonts, each listed in theme.json
-  templates/      where values aren't enough: document.vue, cover.vue …
-  styles.css      only with templates
-  settings.json   only with templates
+  templates/      the layout: document.vue, cover.vue, footer.vue ...
+  components/     severity-summary.vue draws that one your way; any other name is a new component
+  styles.css      CSS for the report
+  settings.json   what people can change in the designer
 ```
 
-Start with values. If they aren't enough, take the standard layout and change that:
-`STANDARD_THEME_CODE` in `packages/core/src/theme-packages.ts`. `document.vue` is always there.
-The header, footer or finding stays the built-in one if you leave its template out. The classes
-of the built-in parts are in `packages/renderer/src/styles/document.css`.
-
-The script [theme-file.mjs](theme-file.mjs) needs only Node:
-
-```sh
-node theme-file.mjs pack my-theme            # my-theme.flawtrail-theme.json, to import
-node theme-file.mjs pack my-theme --share    # the file for others, which can be checked
-node theme-file.mjs open file.json my-theme  # the other way, from what "Export file" gave
-```
+Start with values. They are often enough. The header, footer or finding stays the built-in one if you
+leave its template out. To draw a built-in component another way, read
+`flawtrail-theme reference severity-summary` first: `component` holds what that one worked out.
 
 What people get wrong most:
 
-- **A value whose name doesn't exist is left out without a word.** Compare each name with
-  `theme.ts`. One that is wrong, such as a colour that isn't hex, is refused.
+- **A value whose name doesn't exist does nothing.** `check` lists those. A wrong value, such as a colour
+  that isn't hex, is refused.
 - **A font needs a file.** The built-in ones are in `packages/design/src/fonts.ts`. Any other goes
   in `assets/` and in `fonts.custom`. If you only name it, it looks right on a computer that
   has it, and wrong in the PDF.
@@ -64,14 +66,16 @@ What people get wrong most:
   Windows, macOS or Office don't.
 - **The two files aren't the same.** The one for your own Flawtrail keeps its name and logo. The
   one for others gets those of whoever adds it, so nobody's real ones should be in it.
-- **Each import makes a new theme.** Engagements stay on the one they have.
+- **Importing again can update.** Flawtrail asks whether the file is the new draft of the theme that is there or a
+  theme of its own. Only with *Update* do engagements get the change, once it is published.
 - **Without `settings.json` people can change almost nothing in the designer.** List at least
   the built-in sections: `{ "groups": [{ "builtin": "brand" }, { "builtin": "colors" }] }` and so on.
 - **Words come from Flawtrail.** Write `t("contents")`, not "Contents": the next report may be in
   another language. Titles, customers, dates and people come from the report, never from a theme.
-- **`styles.css` doesn't reach a Word file.** Drawings need their colours and size as attributes.
-  A cover of your own is plain there, and a white logo can't be seen. Give its `<report-page>`
-  the class `sk-cover` as well: Word files then get the built-in cover, from the values.
+- **`styles.css` doesn't reach a Word file.** Pictures and drawings need their colours and size as
+  attributes. What Word can't draw gets a file of its own: `templates/cover.docx.vue` stands in for
+  `cover.vue` there, and the same goes for components. Or give the cover's `<report-page>` the class
+  `sk-cover`: Word files then get the built-in cover, from the values.
 - **Other reports are different:** no findings at all, two hundred of them, a title of three
   lines, no customer.
 - **Text has to be readable.** Aim for a contrast of 4.5, and keep the five severities apart,
@@ -79,18 +83,60 @@ What people get wrong most:
 
 ## Prove that it works
 
-- Pack it with `--share`, and run `pnpm theme:check` in the source with the full path of that
-  file, also for a theme you won't share. It runs every template over a sample report and over
-  one without findings, and says what fails.
-- Have the user import the other file. If it says that it was imported as a draft, a template
-  is wrong. The designer shows a sample report: look at every page with them.
-- Have them give an engagement with made-up data the theme, and make its PDF and Word file. Look
-  at those yourself: the cover, the contents, a table, a finding and the last page. Only there you
-  see that a font is missing.
+```sh
+flawtrail-theme check my-theme --visual
+```
 
-To share it, they choose **Share this theme** in the designer. That takes out their name, logo and
+This lays out ten made-up reports, in English and Norwegian, with 0 to 200 findings, and says what is cut
+off, hard to read, missing, empty or the wrong size in the Word file, with file and line. Put it right and
+run it again. `--sample 0,5` makes it faster on the way.
+
+**Then look at the pictures yourself**, all of them, before you say that you are done. They are in
+`my-theme-pages`, with every page of each report. The check knows whether a text fits, not whether the page looks
+good. Look at a page more closely with
+`flawtrail-theme render my-theme --format png --pages 1-3`. Does something look odd? Change it, and look again.
+
+Make the Word file too, with `--format docx`, and look at its cover, header and a table if you can open one. A
+person can follow along while you work: `flawtrail-theme dev my-theme` shows the pages in a browser and follows every
+change.
+
+## Give it to them
+
+```sh
+flawtrail-theme pack my-theme            # my-theme.flawtrail-theme.json: their name and logo stay
+flawtrail-theme pack my-theme --share    # the file for others
+flawtrail-theme open file.json my-theme  # the other way, from what "Export file" gave
+```
+
+`theme-file.mjs` does the same: `node theme-file.mjs pack my-theme`.
+
+They import the first file under **Settings → Report themes → Import**. If it says that it was imported as a
+draft, a template is wrong. Have them give an engagement with made-up data the theme and look at its PDF.
+
+To share a theme, they choose **Share this theme** in the designer. That takes out their name, logo and
 texts, and says what is left to look at. A theme that should come with Flawtrail goes into
 `themes/`, as in `docs/RELEASING.md`, and can't be taken away again.
 
-Say at the end where the files are, what you looked at and what you couldn't, and which fonts or
+## Work on a theme that is in Flawtrail
+
+With the tools (the permission *Make and edit report themes*) there is nothing to import:
+
+- `read_theme` gives the draft as files, with a `revision`. With `reference` it says how they are
+  written, one topic at a time.
+- `write_theme` takes only what changes, and that revision. Without a `themeId` it makes a new theme.
+  Pictures and fonts go through `get_upload_address`, with `for: "theme"`.
+- `check_theme` says what is wrong and saves nothing. `preview_theme` gives a picture of the pages: look at it with
+  5 and with 50 findings.
+- Did somebody else change the theme meanwhile? Read it again and put your change into that. Never write theirs
+  away.
+
+In a folder, `flawtrail theme pull "Kelpie Pay"` and `flawtrail theme push kelpie-pay` do the same with the command
+`flawtrail`, 0.3 or newer.
+
+You only write a draft. A person looks at it with **View changes** and presses **Publish**: say so, with the link
+from the answer.
+
+## At the end
+
+Say where the files are, what you looked at and what you couldn't, and which fonts or
 pictures stand in for others.

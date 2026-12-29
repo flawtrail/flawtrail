@@ -25,8 +25,10 @@ async function axe(page: Page, only?: string[]) {
   // An open menu or list lies on top of the page and has the focus: it belongs to no part of the page.
   if (await page.locator("[data-part=positioner] > [data-state=open]").count()) builder.disableRules("region");
   const { violations } = await builder.analyze();
+  // A page of a report is shown as it is printed, only smaller, and its links with it. It can be made larger.
+  const printed = await page.evaluate((links) => links.filter((l) => document.querySelector(l)?.closest(".sk-doc")), violations.filter((v) => v.id === "target-size").flatMap((v) => v.nodes.map((n) => n.target.join(" "))));
   return violations.flatMap((v) =>
-    v.nodes.map((n) => `${v.id}: ${v.help}. ${n.target.join(" ")} ${n.html.slice(0, 160)}\n    ${n.failureSummary?.replace(/\s*\n\s*/g, " ")}\n    ${v.helpUrl.split("?")[0]}`),
+    v.nodes.filter((n) => v.id !== "target-size" || !printed.includes(n.target.join(" "))).map((n) => `${v.id}: ${v.help}. ${n.target.join(" ")} ${n.html.slice(0, 160)}\n    ${n.failureSummary?.replace(/\s*\n\s*/g, " ")}\n    ${v.helpUrl.split("?")[0]}`),
   );
 }
 
@@ -38,6 +40,7 @@ export async function expectUsable(page: Page, what: string) {
   // Only the colours are different then.
   await page.emulateMedia({ colorScheme: "dark" });
   await expect(page.locator("html")).toHaveClass(/dark/);
-  await page.waitForFunction(() => !document.getAnimations().some((a) => a instanceof CSSTransition));
+  // Chrome keeps some that are over on its list.
+  await page.waitForFunction(() => !document.getAnimations().some((a) => a instanceof CSSTransition && a.playState !== "finished"));
   expect.soft(await axe(page, ["color-contrast"]), `${what}, in the dark`).toEqual([]);
 }

@@ -2,6 +2,7 @@
 import { NARRATIVE_FIELDS, findTodos, findingTodos, type DocNode, type ReportData } from "@flawtrail/core";
 import { Button, Dialog, Icon, TextArea, TextField } from "@flawtrail/ui";
 import type { AgentChange } from "~/utils/finding-types";
+import type { MissingInText } from "~/utils/report-components";
 
 // Delivering the report: the findings that passed QA are released to their
 // system owners (remediation and the SLA clock start), the report is frozen
@@ -16,6 +17,7 @@ const emit = defineEmits<{
   todo: [section: string, n: number];
   /** Look at what an agent changed in this section. */
   changes: [section: string];
+  section: [section: string];
 }>();
 
 const versionLabel = ref("");
@@ -42,6 +44,7 @@ const CHECKS = {
   "missing fields": checkFields,
   "attack paths with missing findings": checkPaths,
   "changes by agents": checkSections,
+  "missing components": checkComponents,
 };
 type Check = keyof typeof CHECKS;
 const unchecked = ref<Check[]>([]);
@@ -126,6 +129,19 @@ function showChanges(section: string) {
   open.value = false;
   emit("changes", section);
 }
+
+// Another theme, or a newer version of the same one, doesn't have to have what somebody put in a text.
+const lacking = ref<MissingInText[]>([]);
+async function checkComponents() {
+  lacking.value = [];
+  const r = await $fetch<{ items: MissingInText[] }>(`/api/engagements/${props.engagement.id}/missing-components`, { query: { ready: "1" }, ...wait });
+  lacking.value = r.items;
+}
+function goToMissing({ kind, id }: MissingInText) {
+  open.value = false;
+  if (kind === "finding") void navigateTo(`/engagements/${props.engagement.id}/findings/${id}`);
+  else setTimeout(() => emit("section", id));
+}
 const missing = computed(() => new Intl.ListFormat("en-GB").format(new Set(incomplete.value.flatMap((x) => x.labels))));
 
 const f = computed(() => props.engagement.findings);
@@ -208,6 +224,7 @@ async function deliver(force = false) {
       </p>
 
       <UnfinishedWarning :items="todos" @go="goTo" />
+      <ReportMissing :items="lacking" :title="$t('writing.missing.inReport', { count: lacking.length })" :note="$t('writing.missing.inReportNote')" links @go="goToMissing" />
 
       <div v-if="unread.length" class="flex gap-2 rounded-md bg-[var(--sk-attention-soft)] px-3 py-2 text-warning">
         <Icon name="bot" :size="15" class="mt-0.5 shrink-0" />

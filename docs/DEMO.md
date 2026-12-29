@@ -175,7 +175,8 @@ reporting.
   - A table view is available.
   - CSV exports download.
 - **Library** (templates, checklists, snippets, search synonyms, report components, custom
-  fields), **Settings**, and the **Audit log**.
+  fields), **Settings**, and the **Audit log**. Under *Components*, choose one and look at it in another
+  theme or with 50 findings.
 - **Themes as code:** Settings → Report themes → New theme → *Assurance*, or
   *Fathom*, *Perimeter* or *Flawtrail* for ones that draw their pages from the
   findings. *Stripes*, *Monogram* and *Mosaic* do that with your name and one

@@ -4,9 +4,9 @@ import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { catalogProblems, parseCatalog } from "../src/catalog.ts";
 import { emptyCatalog, listFile } from "../src/listing.ts";
-import { themeFromFiles } from "../src/theme-files.ts";
+import { ThemeFileError, themeFromFiles, themeToFiles } from "../src/theme-files.ts";
 import { buildThemes, recordThemes } from "../src/theme-folder.ts";
-import { readTheme, writeTheme } from "../src/theme.ts";
+import { readTheme, themeNeeds, writeTheme } from "../src/theme.ts";
 
 // Themes as folders, and the rule that a version is one file for good.
 
@@ -37,10 +37,106 @@ describe("a theme in a folder", () => {
     expect(files({ "theme.json": "{" })).toThrow("theme.json isn't valid JSON.");
     expect(files({ "theme.json": JSON.stringify({ ...about, licence: "MIT" }) })).toThrow(/^theme\.json/);
     expect(files({ "theme.json": JSON.stringify({ ...about, values: { code: {} } }) })).toThrow("goes in templates/");
-    expect(files({ "styles.css": ".a {}" })).toThrow("there are none");
     expect(files({ "assets/wave.svg": SVG })).toThrow("isn't in the list of assets");
     expect(files({ "theme.json": JSON.stringify({ ...about, assets: [{ id: "wave", name: "Wave", file: "assets/wave.svg" }] }) })).toThrow("assets/wave.svg is missing.");
     expect(files({ "components/quiet-stamp/template.vue": "<b />" })).toThrow("needs a component.json");
+    expect(files({ "components/Stamp.vue": "" })).toThrow("Names are in small letters.");
+    expect(files({ "components/stamp.pdf.vue": "" })).toThrow("isn't a file a theme has");
+    expect(files({ "components/stamp.json": '{ "args": [] }' })).toThrow('goes in "properties"');
+    expect(files({ "components/stamp.json": '{ "css": "" }' })).toThrow("components/stamp.vue");
+    expect(files({ "components/stamp.json": "[]" })).toThrow("has to be an object");
+    expect(() => themeFromFiles({})).toThrow("theme.json is missing.");
+  });
+
+  it("says where, for tools that show it", () => {
+    const fails = (over: Record<string, string>): ThemeFileError => {
+      try {
+        themeFromFiles({ "theme.json": JSON.stringify(about), ...over });
+      } catch (e) {
+        return e as ThemeFileError;
+      }
+      throw new Error("It took it.");
+    };
+    expect(fails({ "settings.json": '{\n  "groups": [],\n}' })).toMatchObject({ name: "ThemeFileError", file: "settings.json", line: 3, message: "settings.json isn't valid JSON. Look at line 3." });
+    expect(fails({ "theme.json": JSON.stringify({ ...about, assets: [{ id: "a" }] }) })).toMatchObject({ file: "theme.json", path: ["assets", 0, "name"] });
+    expect(fails({ "templates/Cover.vue": "" }).file).toBe("templates/Cover.vue");
+  });
+
+  describe("with components of its own", () => {
+    const from = (over: Record<string, string>) => (themeFromFiles({ "theme.json": JSON.stringify(about), ...over }).tokens.code ?? null) as { templates: Record<string, string>; components?: Record<string, object> } | null;
+
+    it("reads a component, its CSS, its version for Word and what it is called", () => {
+      expect(
+        from({
+          "templates/cover.vue": "<p />",
+          "templates/cover.docx.vue": "<b />",
+          "components/severity-summary.vue": "<i />\r\n\r\n<style>\r\n.a { color: red; }\r\n</style>\r\n",
+          "components/dashboard.vue": "<u />\n",
+          "components/dashboard.docx.vue": "<s />",
+          "components/dashboard.json": '{ "$schema": "x", "label": "Dashboard", "inline": false, "properties": [{ "key": "title" }] }',
+        }),
+      ).toEqual({
+        format: "flawtrail-theme-code@1",
+        styles: "",
+        settings: { groups: [] },
+        templates: { cover: "<p />", "cover.docx": "<b />" },
+        components: {
+          dashboard: { template: "<u />\n", css: "", docx: "<s />", label: "Dashboard", inline: false, args: [{ key: "title" }] },
+          "severity-summary": { template: "<i />\n", css: ".a { color: red; }" },
+        },
+      });
+    });
+
+    it("takes only the last <style> as its CSS, and leaves the rest to the check", () => {
+      const read = (text: string) => from({ "components/box.vue": text })!.components!.box;
+      expect(read("<style>a</style><p /><style scoped>b</style>")).toEqual({ template: "<style>a</style><p />", css: "b" });
+      expect(read("<p />\n<style lang=\"scss\">b</style>")).toMatchObject({ css: "" });
+      expect(read("<p />\n<style>\n</style>\n")).toEqual({ template: "<p />", css: "" });
+      expect(read("</style>")).toEqual({ template: "</style>", css: "" });
+    });
+
+    it("doesn't stop at one that doesn't work yet", () => {
+      expect(from({ "components/box.json": '{ "label": 5 }' })!.components).toEqual({ box: { template: "", css: "", label: 5 } });
+      expect(from({ "components/constructor.vue": "<b />" })!.components).toEqual({ constructor: { template: "<b />", css: "" } });
+      expect(from({ "styles.css": ".a {}" })).toMatchObject({ styles: ".a {}", templates: {} });
+      expect(from({ "templates/a.vue": "<div", ".DS_Store": "x", ".git/config": "x", "assets/Thumbs.db": "x" })!.templates).toEqual({ a: "<div" });
+    });
+
+    it("reads a long file of nothing but tags quickly", () => {
+      const start = performance.now();
+      from({ "components/box.vue": "<style>".repeat(200_000) + "x</style>", "components/box2.vue": "</style>".repeat(200_000) });
+      themeNeeds({ code: { templates: { a: "{{".repeat(200_000), b: "<report-body ".repeat(20_000) + "<chart ".repeat(20_000), c: `{{ ${"section ".repeat(20_000)} }}` } } });
+      expect(performance.now() - start).toBeLessThan(1500);
+    });
+  });
+
+  it("goes back to the same files", async () => {
+    const t = themeFromFiles({
+      "theme.json": JSON.stringify({ ...about, source: "https://example.com/quiet", assets: [{ id: "wave", name: "Wave", file: "assets/some.svg" }] }),
+      "templates/cover.vue": "<p />\n",
+      "templates/cover.docx.vue": "",
+      "styles.css": ".a {}\n",
+      "settings.json": '{ "groups": [{ "builtin": "colors" }] }',
+      "components/box.vue": "<p>\n</p>\n\n<style>\n\n.a {}\n\n</style>\n",
+      "components/box.docx.vue": "<b />",
+      "components/box.json": '{ "label": "Box", "properties": [] }',
+      "components/chart.vue": "<p />",
+      "components/quiet-stamp/component.json": '{ "label": "Stamp" }',
+      "components/quiet-stamp/template.vue": "<b />",
+      "assets/some.svg": SVG,
+    });
+    const files = themeToFiles(t);
+    expect(Object.keys(files).sort()).toEqual([
+      "assets/wave.svg", "components/box.docx.vue", "components/box.json", "components/box.vue", "components/chart.vue", "components/quiet-stamp/component.json", "components/quiet-stamp/template.vue",
+      "settings.json", "styles.css", "templates/cover.docx.vue", "templates/cover.vue", "theme.json",
+    ]);
+    expect(files["components/box.vue"]).toBe("<p>\n</p>\n\n<style>\n\n.a {}\n\n</style>\n");
+    expect(themeFromFiles(files)).toEqual(t);
+    expect(Object.keys(themeToFiles(themeFromFiles({ "theme.json": JSON.stringify(about) })))).toEqual(["theme.json"]);
+    for (const { theme } of await buildThemes(OURS)) {
+      const { format: _, ...about } = theme;
+      expect(themeFromFiles(themeToFiles(about))).toEqual(about);
+    }
   });
 });
 
@@ -127,6 +223,17 @@ describe("a theme that needs a newer Flawtrail", () => {
     // One that is written in a way this Flawtrail doesn't know yet.
     const later = JSON.stringify({ ...JSON.parse(text), somethingNew: true });
     expect(() => readTheme(later, "0.1.0-beta.12")).toThrow("Needs Flawtrail 0.2.0 or newer.");
+  });
+
+  it("says it by itself when it has something that is new", () => {
+    const needs = (files: Record<string, string>, more: object = {}) => readTheme(writeTheme(themeFromFiles({ "theme.json": JSON.stringify({ ...about, ...more }), ...files }))).theme.minFlawtrail;
+    const since = "0.1.0-beta.19";
+    expect(needs({ "components/chart.vue": "<b />" })).toBe(since);
+    expect(needs({ "templates/cover.docx.vue": "<b />" })).toBe(since);
+    expect(needs({ "components/chart.vue": "<b />" }, { minFlawtrail: "0.1.0-beta.12" })).toBe(since);
+    expect(needs({ "components/chart.vue": "<b />" }, { minFlawtrail: "0.2.0" })).toBe("0.2.0");
+    for (const t of ['<path :d="arc(1, 1, 1, 0, 1, 0)" />', "{{ sin(0) }}", `<b v-if="output.format === 'docx'" />`, '<report-body role="scope" />', '<chart type="gauge" />', "{{ builtin('chart').total }}", "{{ sections.find((x) => x.role === 'scope').title }}"]) expect(needs({ "templates/a.vue": t }), t).toBe(since);
+    expect(needs({ "templates/a.vue": '<b style="width: clamp(1mm, 2mm, 3mm)">The point (or arc) {{ person.role }}</b>', "styles.css": ".a { width: clamp(1mm, 2mm, 3mm); }" })).toBeUndefined();
   });
 
   it("is on the list with the same word as in its file", () => {

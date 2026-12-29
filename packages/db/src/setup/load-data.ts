@@ -65,7 +65,7 @@ await run(async () => {
     made.push({ id: e, code: `LOAD-${String(n).padStart(4, "0")}`, title, type: pick(["web_app", "api", "mobile_app", "external_network", "internal_network", "cloud"]), status, summary: `What was agreed for ${title}.`, startDate: ago(started), endDate: ago(started - 14), findingSeq: findingsEach + 1, deliveredAt: out, closedAt: status === "closed" ? out : null, createdById: team[0]!.id, createdAt: ago(started + 10) });
     members.push(...team.map((p, i) => ({ engagementId: e, userId: p.id, role: i ? "tester" : "lead" })));
     links.push(...uses.map((s) => ({ engagementId: e, systemId: s.id })));
-    sections.push(...defaultReportSections().map((s, order) => ({ engagementId: e, title: s.title, content: json(s.content), order, updatedAt: ago(started) })));
+    sections.push(...defaultReportSections().map((s, order) => ({ engagementId: e, title: s.title, role: s.role, content: json(s.content), order, updatedAt: ago(started) })));
     if (out) delivered.push({ id: e, at: out, by: team[0]!.id });
     for (let i = 1; i <= findingsEach; i++) {
       const from = pick(texts);

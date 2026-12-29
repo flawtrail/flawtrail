@@ -1,5 +1,31 @@
 {
   "block": {
     "inSection": "In “{{section}}”"
+  },
+  "sectionType": {
+    "title": "Section type",
+    "about": "For the theme and agents",
+    "executiveSummary": "Executive summary",
+    "introduction": "Introduction",
+    "scope": "Scope",
+    "method": "Method",
+    "findings": "Findings",
+    "recommendations": "Recommendations",
+    "conclusion": "Conclusion",
+    "appendix": "Appendix",
+    "none": "None"
+  },
+  "missing": {
+    "inTheme": "This report's theme has no component called “{{name}}”. Use a theme that has it, or delete it here.",
+    "noTheme": "“{{name}}” belongs to a report theme and only works in reports with that theme.",
+    "gone": "There is no component called “{{name}}” any more. Delete it here, or add it to the library again.",
+    "inReport_one": "{{count}} place uses a component that this report doesn't have",
+    "inReport_other": "{{count}} places use components that this report doesn't have",
+    "inReportNote": "The report shows a note there instead.",
+    "withTheme_one": "{{count}} place in this report uses a component that the new theme doesn't have",
+    "withTheme_other": "{{count}} places in this report use components that the new theme doesn't have",
+    "withThemeNote": "Your texts stay as they are. The report shows a note there instead.",
+    "more": "and {{count}} more",
+    "notChecked": "Couldn't check if the report uses components that the new theme doesn't have."
   }
 }

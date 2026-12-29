@@ -344,6 +344,69 @@ function forceFit(el: HTMLElement, available: number) {
   }
 }
 
+/** The title of a cover gets no smaller than this, 12 pt: below that it is no larger than the text of a report. */
+const SMALLEST_TITLE = 16;
+
+/** From the first letter to the last on the widest line. */
+function textWidth(el: HTMLElement): number {
+  const doc = el.ownerDocument;
+  const range = doc.createRange();
+  const texts = doc.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  let left = Infinity;
+  let right = -Infinity;
+  while (texts.nextNode()) {
+    range.selectNodeContents(texts.currentNode);
+    for (const r of Array.from(range.getClientRects())) {
+      if (!r.width) continue;
+      left = Math.min(left, r.left);
+      right = Math.max(right, r.right);
+    }
+  }
+  return Math.max(right - left, 0);
+}
+
+/**
+ * A title with a word that is wider than its line: a browser cuts the word anywhere, without
+ * a hyphen, so the letters get smaller until it fits. A word that has a hyphen isn't cut.
+ */
+async function fitTitle(el: HTMLElement) {
+  const css = getComputedStyle(el);
+  const setStyle = (style: string | null) => {
+    // Set first in any case: Chrome leaves style="" when it removes one that it hasn't written out yet.
+    el.setAttribute("style", style ?? "");
+    if (style === null) el.removeAttribute("style");
+  };
+  // Other letters than the usual ones have a file of their own, which nothing has asked for yet.
+  await el.ownerDocument.fonts?.load(`${css.fontStyle} ${css.fontWeight} ${css.fontSize} ${css.fontFamily}`, el.textContent ?? "").catch(() => undefined);
+  const room = el.getBoundingClientRect().width - px(css.paddingLeft) - px(css.paddingRight) - px(css.borderLeftWidth) - px(css.borderRightWidth);
+  if (room <= 0) return;
+
+  /** How wide it is with whole words, or 0 when none is cut. */
+  const uncut = () => {
+    const now = textWidth(el);
+    const style = el.getAttribute("style");
+    if (css.wordBreak === "break-word") el.style.wordBreak = "normal";
+    el.style.overflowWrap = "normal";
+    const whole = textWidth(el);
+    setStyle(style);
+    return whole > now + EPS ? whole : 0;
+  };
+  const own = el.getAttribute("style");
+  let before = Infinity;
+  // More than once, because some fonts have other shapes in other sizes.
+  for (let i = 0; i < 4; i++) {
+    const wide = uncut();
+    if (!wide) return;
+    // Its size is set somewhere else, such as on an element in it.
+    if (wide >= before) return setStyle(own);
+    before = wide;
+    const size = px(css.fontSize);
+    const smaller = Math.max(Math.floor(size * (room / wide) * 100) / 100, SMALLEST_TITLE);
+    if (smaller >= size) return;
+    el.style.fontSize = `${smaller}px`;
+  }
+}
+
 // --- pages ---------------------------------------------------------------------
 
 interface Page {
@@ -606,6 +669,14 @@ export async function paginate(input: PaginateInput): Promise<PaginateResult | n
     }
     await prepare([block]);
     block.copy!.dataset.kind = kind;
+    // The first page only: a theme's back page has no number either.
+    const title = kind === "cover" && !all.length ? block.copy!.querySelector<HTMLElement>('h1, [role="heading"][aria-level="1"]') : null;
+    if (title) {
+      staging.append(block.copy!);
+      await fitTitle(title);
+      block.copy!.remove();
+      if (input.dropped?.()) throw DROPPED;
+    }
     const run: Run = { blocks: [block.html], taken: 1, last: false, figures, pages: [asPage(block.copy!, kind)] };
     keep(key, run);
     add(run.pages[0]!);

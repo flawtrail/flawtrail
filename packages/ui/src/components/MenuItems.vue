@@ -49,7 +49,7 @@ defineExpose({ onSelect });
     <Menu.ItemGroupLabel v-if="part.label" class="px-2 pt-2 pb-1 text-xs font-medium text-faint">{{ part.label }}</Menu.ItemGroupLabel>
     <template v-for="{ e, i } in part.entries" :key="i">
       <Menu.Separator v-if="isSeparator(e)" class="my-1 h-px border-0 bg-line" />
-      <Menu.Root v-else-if="!isGroup(e) && e.children?.length" :positioning="{ placement: 'right-start', gutter: 4 }" lazy-mount unmount-on-exit @select="(d) => onChildSelect(e, i, d)">
+      <Menu.Root v-else-if="!isGroup(e) && e.children?.length" :positioning="{ placement: 'right-start', gutter: 4, overlap: true }" lazy-mount unmount-on-exit @select="(d) => onChildSelect(e, i, d)">
         <Menu.TriggerItem class="sk-item">
           <Icon v-if="e.icon" :name="e.icon" :size="15" class="text-muted" />
           <span class="flex-1 truncate">{{ e.label }}</span>

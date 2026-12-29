@@ -176,7 +176,6 @@ apps/web/app/pages/insights.vue
 apps/web/app/pages/library/checklists/[id].vue
 apps/web/app/pages/library/checklists/index.vue
 apps/web/app/pages/library/components/[id].vue
-apps/web/app/pages/library/components/index.vue
 apps/web/app/pages/library/fields.vue
 apps/web/app/pages/library/snippets.vue
 apps/web/app/pages/library/synonyms.vue
@@ -381,7 +380,6 @@ apps/web/server/api/themes/[id]/index.patch.ts
 apps/web/server/api/themes/[id]/publish.post.ts
 apps/web/server/api/themes/[id]/update.post.ts
 apps/web/server/api/themes/[id]/versions/[n]/restore.post.ts
-apps/web/server/api/themes/import.post.ts
 apps/web/server/api/themes/market/install.post.ts
 apps/web/server/api/threads/[id]/comments.post.ts
 apps/web/server/api/threads/[id]/index.delete.ts

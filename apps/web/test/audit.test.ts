@@ -25,6 +25,7 @@ const CHANGE_NOTHING: Record<string, string> = {
   "api/oauth/register.post.ts": "hands out a signed client_id and stores nothing",
   "api/oauth/token.post.ts": "hands out tokens; allowing is recorded in authorize.post.ts and a token used twice in utils/connections.ts",
   "api/oauth/revoke.post.ts": "ending a connection is recorded in utils/connections.ts",
+  "api/v1/themes/check.post.ts": "says what is wrong with a theme and stores nothing",
   "api/v1/uploads/index.post.ts": "says how to send a file; the file is recorded in uploads/[...name].put.ts",
   "api/agents/connections/[id].delete.ts": "ending a connection is recorded in utils/connections.ts",
   "api/account/connections/[id].delete.ts": "ending a connection is recorded in utils/connections.ts",

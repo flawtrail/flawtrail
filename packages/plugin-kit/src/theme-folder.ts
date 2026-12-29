@@ -30,15 +30,31 @@ export interface BuiltTheme {
   isNew: boolean;
 }
 
+/** More than any theme has: somebody pointed at the wrong folder. */
+const MOST_FILES = 500;
+
+/** What is in a theme's folder, by path: text as text, what is in assets/ as base64. */
+export async function readThemeFolder(folder: string): Promise<Record<string, string>> {
+  const files: Record<string, string> = {};
+  const read = async (inside: string) => {
+    // What starts with a dot is an editor's or Git's.
+    const entries = (await readdir(join(folder, inside), { withFileTypes: true })).filter((e) => !e.name.startsWith("."));
+    for (const e of entries.sort((a, b) => (a.name < b.name ? -1 : 1))) {
+      const name = `${inside}${e.name}`;
+      if (e.isDirectory()) await read(`${name}/`);
+      else if (e.isFile()) {
+        if (Object.keys(files).length === MOST_FILES) throw new Error(`There are more than ${MOST_FILES} files in ${folder}. Is it the folder of a theme?`);
+        files[name] = await readFile(join(folder, name), name.startsWith("assets/") ? "base64" : "utf8");
+      }
+    }
+  };
+  await read("");
+  return files;
+}
+
 /** The file for the theme in this folder. The same content always gives the same bytes. */
 export async function buildTheme(folder: string): Promise<{ theme: SharedTheme; text: string; sha256: string; changelog: string }> {
-  const names = (await readdir(folder, { recursive: true, withFileTypes: true })).filter((f) => f.isFile()).map((f) => join(f.parentPath, f.name));
-  const files: Record<string, string> = {};
-  for (const path of names.sort()) {
-    const name = path.slice(join(folder, "/").length).replaceAll("\\", "/");
-    // Git can give text Windows line endings. The file is the same everywhere.
-    files[name] = name.startsWith("assets/") ? await readFile(path, "base64") : (await readFile(path, "utf8")).replaceAll("\r\n", "\n");
-  }
+  const files = await readThemeFolder(folder);
   const text = writeTheme(themeFromFiles(files));
   const { theme, hash } = readTheme(text);
   return { theme, text, sha256: hash, changelog: files["CHANGELOG.md"] ?? "" };

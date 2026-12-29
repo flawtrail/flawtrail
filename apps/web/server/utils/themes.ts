@@ -1,7 +1,9 @@
+import { createHash } from "node:crypto";
 import { BUILTIN_COMPONENT_NAMES, OPEN_ENGAGEMENTS, parseThemeTokens, safeParseThemeTokens, type ThemeTokens } from "@flawtrail/core";
-import { always, and, json, nothing, or, there, type Where, everything } from "@flawtrail/db";
+import { always, and, type Change, type Db, json, nothing, or, type Row, sql, there, type Where, everything } from "@flawtrail/db";
 import { checkThemeCode, type ThemeIssue } from "@flawtrail/renderer/custom";
 import type { H3Event } from "h3";
+import { themeChange } from "./agent-themes";
 import type { SessionUser } from "./auth";
 import type { KnownTheme } from "./theme-sources";
 
@@ -49,6 +51,24 @@ export async function reportsOn(t: { id: string; isDefault: boolean }, user: Ses
   return rows.map(({ themeVersion, members, lock, ...e }) => ({ ...e, version: themeVersion?.number ?? null, may: !lock && managesEngagement(user, e.status, members[0]?.role) }));
 }
 
+/** The same for a draft as long as nobody changes what is in it. Whoever saves one or publishes it says which they had in front of them. */
+export const themeRevision = (draft: unknown): string => createHash("sha256").update(steadyJson(parseThemeTokens(draft))).digest("base64url").slice(0, 16);
+
+export function assertSameDraft(now: { draft: unknown }, revision: string | undefined): void {
+  if (themeRevision(now.draft) !== revision) throw sayError(409, "changed.theme", undefined, { code: "changed" });
+}
+
+/** Changes a theme, one at a time: `change` gets it as it is now, says what becomes of it, and refuses by throwing. */
+export async function changeTheme(id: string, change: (now: Row<"Theme">, tx: Db) => Change<"Theme"> | Promise<Change<"Theme">>): Promise<Row<"Theme">> {
+  return db.transaction(async (tx) => {
+    await tx.run(sql`SELECT 1 FROM "Theme" WHERE id = ${id} FOR UPDATE`);
+    const now = await tx.Theme.first({ id });
+    if (!now) notFound("That theme");
+    const to = await change(now, tx);
+    return Object.values(to).some((v) => v !== undefined) ? there(await tx.Theme.where({ id }).updateFirst(to)) : now;
+  });
+}
+
 export function validTokens(input: unknown): ThemeTokens {
   const r = safeParseThemeTokens(input);
   if (!r.success) {
@@ -71,14 +91,16 @@ export async function requireWorkingCode(tokens: ThemeTokens) {
   if (first) throw createError({ statusCode: 400, statusMessage: `Fix the theme's code first. ${first.file}, line ${first.line}: ${first.message}`, data: { issues } });
 }
 
-/** Publish the draft as the next version and make it the one reports use, apart from the engagements in `keep`: they stay on the one before. */
-export async function publishThemeVersion(themeId: string, note: string, userId: string | null, keep: string[] = []) {
+/** Publish the draft as the next version and make it the one reports use, apart from the engagements in `keep`: they stay on the one before. `revision`: of the draft that was checked. */
+export async function publishThemeVersion(themeId: string, note: string, userId: string | null, keep: string[] = [], revision?: string) {
   return db.transaction(async (tx) => {
+    await tx.run(sql`SELECT 1 FROM "Theme" WHERE id = ${themeId} FOR UPDATE`);
     const theme = there(await tx.Theme.first({ id: themeId }));
+    if (revision) assertSameDraft(theme, revision);
     const last = await tx.ThemeVersion.where({ themeId }).orderBy((t) => t.number.desc()).select("number").first();
     const v = await tx.ThemeVersion.create({ themeId, number: (last?.number ?? 0) + 1, tokens: json(parseThemeTokens(theme.draft)), note: note.slice(0, 300), createdById: userId, origin: publishedOrigin(theme.origin) });
     if (keep.length) await tx.Engagement.where((e) => e.id.in(keep)).updateAndCount({ themeVersionId: theme.latestVersionId });
-    there(await tx.Theme.where({ id: themeId }).updateFirst({ latestVersionId: v.id }));
+    there(await tx.Theme.where({ id: themeId }).updateFirst({ latestVersionId: v.id, agentChange: null }));
     return v;
   });
 }
@@ -103,6 +125,9 @@ export async function themeSummary(id: string, reader: SessionUser, all?: KnownT
     updatedAt: t.updatedAt.toISOString(),
     version: t.latestVersion ? { number: t.latestVersion.number, date: t.latestVersion.createdAt.toISOString() } : null,
     unpublished: !t.latestVersion || !sameTokens(t.draft, t.latestVersion.tokens),
+    revision: themeRevision(draft),
+    /** What agents changed that no person published or undid yet. */
+    change: can(reader, "themes.manage") ? await themeChange(t) : null,
     engagements: t.engagements,
     ...(await originSummary(t.origin, draft, all)),
     primary: draft.colors.primary,

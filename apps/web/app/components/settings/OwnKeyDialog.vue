@@ -45,7 +45,7 @@ const picked = computed(() => (options.value?.engagements ?? []).filter((e) => c
 /** Why it can't be made yet. */
 const missing = computed(() => {
   if (!form.name.trim()) return $t("settings.keys.needsName");
-  if (!choice.value.all && !picked.value.length && !choice.value.rights.includes("engagements")) return $t("settings.keys.needsEngagement");
+  if (!choice.value.all && !picked.value.length && !worksWithout(choice.value.rights)) return $t("settings.keys.needsEngagement");
   return needs.value === "password" && !form.password ? $t("settings.keys.needsPassword") : "";
 });
 const ready = computed(() => !!options.value && !missing.value && needs.value !== "sign-in");

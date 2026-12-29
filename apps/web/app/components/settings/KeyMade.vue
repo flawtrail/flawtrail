@@ -18,7 +18,7 @@ const props = defineProps<{
 const worksIn = () => {
   if (props.all) return props.agent ? $t("settings.keys.worksInAll", { name: props.agent.owner }) : $t("settings.keys.ownWorksInAll");
   const { codes } = props;
-  return codes.length ? $t("settings.keys.worksIn", { where: formatList(codes.length > 6 ? [...codes.slice(0, 5), $t("app.common.more", { count: codes.length - 5 })] : codes) }) : $t("settings.keys.worksInOwn");
+  return codes.length ? $t("settings.keys.worksIn", { where: formatList(codes.length > 6 ? [...codes.slice(0, 5), $t("app.common.more", { count: codes.length - 5 })] : codes) }) : $t(props.rights.includes("engagements") ? "settings.keys.worksInOwn" : "settings.keys.worksOnThemes");
 };
 const summary = computed(() => {
   const what = rightsInWords(props.rights);

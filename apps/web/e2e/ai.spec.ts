@@ -19,6 +19,18 @@ const designed = (user: string) =>
     ? '<edit file="template.vue"><find>{{ window.count }}</find><replace>{{ report.findings.length }}</replace></edit>'
     : '<summary>Counts the findings.</summary><file name="template.vue">\n<p class="total">Total findings: {{ window.count }}</p>\n</file><file name="properties.json">\n[]\n</file>';
 
+/** Another severity summary, and a component of the theme's own. */
+const COMPONENTS = `<summary>The severities in one line, and a component that counts the findings.</summary>
+<file name="components/severity-summary.vue">
+<p class="line"><span v-for="f in component.figures">{{ f.label }}: {{ f.count }} </span></p>
+</file>
+<file name="components/finding-count.vue">
+<p>{{ report.findings.length }} findings in all</p>
+</file>
+<file name="components/finding-count.json">
+{ "label": "Finding count", "description": "How many there are.", "icon": "hash" }
+</file>`;
+
 let provider: http.Server;
 let providerUrl = "";
 /** A user message: text, or text around screenshots. */
@@ -94,7 +106,9 @@ test.beforeAll(async ({ playwright, baseURL }) => {
         : messages[0].content.startsWith("You design report themes")
         ? user.includes("<attachments>")
           ? '<summary>Your logo, and the green of the document.</summary><value name="identity.logo">attachment-1</value><value name="cover.background">#0b3d2e</value>'
-          : '<summary>A green cover.</summary><value name="cover.background">#0b3d2e</value>'
+          : user.includes("<request>\nCount them")
+            ? COMPONENTS
+            : '<summary>A green cover.</summary><value name="cover.background">#0b3d2e</value>'
         : messages[0].content.startsWith("You write report components")
           ? designed(user)
           : user.includes("<findings>")
@@ -414,6 +428,43 @@ test("a described theme is a preview until it is kept", async ({ page, baseURL }
     expect(received.at(-1)!.user).not.toContain("Stored cross-site scripting");
   } finally {
     await archive(theme.id, true);
+  }
+});
+
+test("suggested components are there to read and try before they are kept", async ({ page, baseURL }) => {
+  const headers = { origin: baseURL! };
+  const archive = (id: string, archived: boolean) => page.request.post(`/api/themes/${id}/archive`, { data: { archived }, headers });
+  const old = ((await (await page.request.get("/api/themes?archived=1")).json()) as { id: string; name: string }[]).find((t) => t.name === "Assistant components");
+  if (old) await archive(old.id, false);
+  const { id } = old ?? ((await (await page.request.post("/api/themes", { data: { name: "Assistant components" }, headers })).json()) as { id: string });
+  const code = async () => ((await (await page.request.get(`/api/themes/${id}`)).json()) as { draft: { code: { templates: object; components?: object } | null } }).draft.code;
+  try {
+    const { draft } = (await (await page.request.get(`/api/themes/${id}`)).json()) as { draft: object };
+    await page.request.patch(`/api/themes/${id}`, { data: { draft: { ...draft, code: null } }, headers });
+    await page.goto(`/settings/themes/${id}`);
+    await page.getByRole("button", { name: "Design assistant" }).click();
+    await page.getByLabel("Describe what you want").fill("Count them");
+    await page.getByRole("button", { name: /^Create/ }).click();
+    const files = page.getByRole("region", { name: "Files in this suggestion" });
+    await expect(files.getByRole("listitem")).toHaveText([/finding-count\.vue\s*New/, /finding-count\.json\s*New/, /severity-summary\.vue\s*New/]);
+    await files.getByRole("button", { name: /severity-summary\.vue/ }).click();
+    const paper = page.getByRole("complementary", { name: "Preview" }).getByRole("group", { name: "Preview" });
+    await expect(paper).toContainText("Critical: 1");
+    await expect(page.getByRole("textbox", { name: "Template" })).toHaveAttribute("contenteditable", "false");
+    await page.getByRole("radiogroup", { name: "Edit" }).getByText("Code", { exact: true }).click();
+    await expect(page.getByLabel("components/severity-summary.vue")).toHaveAttribute("contenteditable", "false");
+    expect(await code(), "nothing is saved before it is kept").toBeNull();
+
+    await page.getByRole("button", { name: "Discard", exact: true }).click();
+    await expect(page.getByRole("radiogroup", { name: "Edit" })).not.toContainText("Code");
+    await expect(page.getByText("No components in this theme")).toBeVisible();
+    await page.getByRole("button", { name: /^Create/ }).click();
+    await page.getByRole("button", { name: "Accept", exact: true }).click();
+    // The layout is still the built-in one.
+    await expect.poll(async () => { const c = await code(); return [Object.keys(c?.templates ?? {}), Object.keys(c?.components ?? {}).sort()]; }).toEqual([[], ["finding-count", "severity-summary"]]);
+    expect(received.at(-1)!.system).toContain("figures[].count number");
+  } finally {
+    await archive(id, true);
   }
 });
 

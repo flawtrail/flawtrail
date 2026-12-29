@@ -2,7 +2,7 @@ import { FINDING_STATES, type TokenRight } from "@flawtrail/core";
 import { REQUEST_STATES } from "@flawtrail/plugin-kit";
 import { z } from "zod";
 import { RESOURCES } from "./oauth";
-import { MCP_TOOLS, agentCancelSchema, agentChangesQuery, agentCommentSchema, agentEvidenceBatchSchema, agentEvidencePatchSchema, agentEvidenceQuery, agentFindingSchema, agentFindingUpdateSchema, agentImportSchema, agentLeadChangeSchema, agentLeadQuery, agentLeadSchema, agentLogPatchSchema, agentLogQuery, agentLogSchema, agentNewEngagementSchema, agentNewSectionSchema, agentNoteSchema, agentReportSchema, agentReportUpdateSchema, agentSectionSchema } from "./agent-tools";
+import { MCP_TOOLS, agentCancelSchema, agentChangesQuery, agentCommentSchema, agentEvidenceBatchSchema, agentEvidencePatchSchema, agentEvidenceQuery, agentFindingSchema, agentFindingUpdateSchema, agentImportSchema, agentLeadChangeSchema, agentLeadQuery, agentLeadSchema, agentLogPatchSchema, agentLogQuery, agentLogSchema, agentNewEngagementSchema, agentNewSectionSchema, agentNewThemeSchema, agentNoteSchema, agentReportSchema, agentReportUpdateSchema, agentSectionSchema, agentThemeCheckSchema, agentThemePreviewQuery, agentThemeQuery, agentThemeSchema, agentThemeReferenceQuery, agentUploadSchema } from "./agent-tools";
 
 // The agent API (/api/v1) described once, from the same zod schemas its routes
 // validate with. Settings → API reference shows it and /api/openapi serves it
@@ -27,6 +27,8 @@ export interface ApiEndpoint {
   /** What a successful call answers with. */
   status: number;
   example: unknown;
+  /** What kind of file it answers with, for a call that doesn't answer with JSON. */
+  file?: string;
 }
 
 function schemaOf(s: z.ZodType): Record<string, unknown> {
@@ -36,6 +38,7 @@ function schemaOf(s: z.ZodType): Record<string, unknown> {
 const engagementId: ApiParam = { name: "id", in: "path", description: "The engagement's id, from the list of engagements.", schema: { type: "string" } };
 const findingId: ApiParam = { name: "id", in: "path", description: "The finding's id.", schema: { type: "string" } };
 const evidenceId: ApiParam = { name: "id", in: "path", description: "The id of the evidence, from the finding or from evidenceIds when you added it.", schema: { type: "string" } };
+const themeId: ApiParam = { name: "id", in: "path", description: "The theme's id, from the list of themes.", schema: { type: "string" } };
 /** The query of a route, from what it validates with. */
 const queryOf = (s: z.ZodObject): ApiParam[] =>
   Object.entries(schemaOf(s).properties as Record<string, Record<string, unknown>>).map(([name, { description, ...schema }]) => ({ name, in: "query", description: String(description ?? ""), schema }));
@@ -49,13 +52,17 @@ const CHANGES_EXAMPLE = {
 };
 const LOG_EXAMPLE = { startedAt: "2026-12-04T13:05:10.000Z", endedAt: "2026-12-04T13:20:00.000Z", tool: "nmap", command: "nmap -sV 10.20.3.0/24", source: "10.8.0.4", target: "10.20.3.0/24", account: "", description: "Services on the server network", output: "", outcome: "Two web servers and an open Redis", tags: ["recon"] };
 
+const THEME_EXAMPLE = { id: "cm…", name: "Kelpie", description: "Reports for Kelpie Pay", isDefault: false, archived: false, published: { version: 3, date: "2026-12-04T10:02:00.000Z" }, unpublished: true, changedByAgent: { by: "Report designer", via: "", at: "2026-12-29T09:00:00.000Z" }, updatedAt: "2026-12-29T09:00:00.000Z", url: "https://pentest.example.com/settings/themes/cm…" };
+const THEME_ASSET = { id: "cm…", file: "assets/cm….woff2", name: "body-400.woff2", type: "font/woff2", size: 48256, sha256: "9f86d081…", license: "OFL-1.1" };
+const THEME_SAVED = { themeId: "cm…", name: "Kelpie", revision: "Zk3vN0qXb1_wT8aE", changed: ["templates/cover.vue", "theme.json"], works: true, issues: [], notes: [], assets: [{ id: "cm…", file: "assets/cm….woff2", name: "body-400.woff2", type: "font/woff2" }], url: "https://pentest.example.com/settings/themes/cm…" };
+
 export const API_ENDPOINTS: ApiEndpoint[] = [
   {
     id: "me",
     method: "get",
     path: "/api/v1/me",
     summary: "Check the API key",
-    description: "Who the API key belongs to and what it can do. kind is agent for an agent's key and human for a person's own key. token.may lists what the key can do besides reading: findings, log, imports and engagements. scope is write if that list has anything in it, otherwise read. engagementIds lists the selected engagements, or null if the key isn't limited to some. connection is null for an API key. For an app connected by signing in, it has the user, whether the app writes as that user (direct) and when the connection expires (endsAt, or null).",
+    description: "Who the API key belongs to and what it can do. kind is agent for an agent's key and human for a person's own key. token.may lists what the key can do besides reading: findings, report, log, imports, engagements and themes. scope is write if that list has anything in it, otherwise read. engagementIds lists the selected engagements, or null if the key isn't limited to some. connection is null for an API key. For an app connected by signing in, it has the user, whether the app writes as that user (direct) and when the connection expires (endsAt, or null).",
     needs: "read",
     params: [],
     body: null,
@@ -195,36 +202,36 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
     method: "get",
     path: "/api/v1/engagements/{id}/report",
     summary: "Read the report",
-    description: "The sections of the report in order, each with its text as Markdown. The findings aren't in it. A line such as {{keep 1: Component, findings-table}} is a part that the report fills in itself, and keeps names them. guideOnly: the text only says what belongs there. canWrite is false, and why says the reason, when the report can't be changed any more. Send the revision of a section along with a change to it. changedBy: an agent changed it, and nobody has marked that as read.",
+    description: "The sections of the report in order, each with its text as Markdown. role says what a section is, whatever its title says: executive-summary, introduction, scope, method, findings, recommendations, conclusion or appendix, and \"\" when nobody has said it. The findings aren't in it. A line such as {{keep 1: Component, findings-table}} is a part that the report fills in itself, and keeps names them. guideOnly: the text only says what belongs there. canWrite is false, and why says the reason, when the report can't be changed any more. Send the revision of a section along with a change to it. changedBy: an agent changed it, and nobody has marked that as read.",
     needs: "report",
     params: [engagementId, { name: "section", in: "query", description: "Only the section with this sectionId.", schema: { type: "string" } }],
     body: null,
     status: 200,
-    example: { engagementId: "cm…", title: "Payment API", language: "en", canWrite: true, sections: [{ sectionId: "cm…", title: "Executive summary", keeps: ["Component, severity-summary"], revision: "8sQh1yUoZr3nVbKa", guideOnly: true, text: "Summarise the overall security posture …\n\n{{keep 1: Component, severity-summary}}" }] },
+    example: { engagementId: "cm…", title: "Payment API", language: "en", canWrite: true, sections: [{ sectionId: "cm…", title: "Executive summary", role: "executive-summary", keeps: ["Component, severity-summary"], revision: "8sQh1yUoZr3nVbKa", guideOnly: true, text: "Summarise the overall security posture …\n\n{{keep 1: Component, severity-summary}}" }] },
   },
   {
     id: "write-section",
     method: "patch",
     path: "/api/v1/sections/{id}",
     summary: "Write a section of the report",
-    description: "Replaces the text of the section, or adds to the end of it. People who have the section open see it at once. Send the revision you read: when somebody changed the section since, it answers 409, writes nothing, and data.now has what it says now. The text from before is kept as a version, and whoever delivers the report is told which changes nobody has read. Refused when the engagement was delivered or closed, or AI is turned off for it. Up to 120 changes to reports an hour.",
+    description: "Replaces the text of the section, or adds to the end of it. With role you say what the section is, so that the report's theme finds it. Send text, role or both. People who have the section open see it at once. Send the revision you read: when somebody changed the section since, it answers 409, writes nothing, and data.now has what it says now. The text from before is kept as a version, and whoever delivers the report is told which changes nobody has read. Refused when the engagement was delivered or closed, or AI is turned off for it. Up to 120 changes to reports an hour.",
     needs: "report",
     params: [{ name: "id", in: "path", description: "The sectionId from the report.", schema: { type: "string" } }],
     body: schemaOf(agentSectionSchema),
     status: 200,
-    example: { sectionId: "cm…", title: "Executive summary", text: "The payment API was tested in December …\n\n{{keep 1: Component, severity-summary}}", keeps: ["Component, severity-summary"], revision: "Jd72hsPq0LmXc5Te", engagementId: "cm…", changed: true, message: "Changed. The text from before is kept, and people see what you changed before the report is delivered." },
+    example: { sectionId: "cm…", title: "Executive summary", role: "executive-summary", text: "The payment API was tested in December …\n\n{{keep 1: Component, severity-summary}}", keeps: ["Component, severity-summary"], revision: "Jd72hsPq0LmXc5Te", engagementId: "cm…", changed: true, message: "Changed. The text from before is kept, and people see what you changed before the report is delivered." },
   },
   {
     id: "add-section",
     method: "post",
     path: "/api/v1/engagements/{id}/sections",
     summary: "Add a section to the report",
-    description: "Adds a section with a title and text, after the one you name or at the end. A report has at most 60 sections. Only people can rename, move and delete sections.",
+    description: "Adds a section with a title, a text and a role, after the one you name or at the end. A report has at most 60 sections. Only people can rename, move and delete sections.",
     needs: "report",
     params: [engagementId],
     body: schemaOf(agentNewSectionSchema),
     status: 201,
-    example: { sectionId: "cm…", title: "What went well", text: "The team answered within minutes.", keeps: [], revision: "w4Nf8aTz1RkYb6Gu", engagementId: "cm…", message: "Added. People see that you wrote it before the report is delivered." },
+    example: { sectionId: "cm…", title: "What went well", role: "", text: "The team answered within minutes.", keeps: [], revision: "w4Nf8aTz1RkYb6Gu", engagementId: "cm…", message: "Added. People see that you wrote it before the report is delivered." },
   },
   {
     id: "add-evidence",
@@ -303,10 +310,10 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
     method: "post",
     path: "/api/v1/uploads",
     summary: "Upload a file",
-    description: "Returns an upload command that is valid for ten minutes. Running it uploads the file and returns a fileId to use as evidence for a finding or report. PNG, JPEG, GIF, WebP or PDF up to 25 MB, and text files such as .txt, .html, .py, .sh, .har and .log and network captures (.pcap, .pcapng) up to 10 MB. The URL ends with a slash followed by the file name, which curl adds automatically. A picture or PDF can be sent without a name.",
+    description: "Returns an upload command that is valid for ten minutes. Running it uploads the file and returns a fileId to use as evidence for a finding or report. With for: theme, which needs the permission Make and edit report themes instead, it takes a picture (SVG, PNG, JPEG, WebP or GIF, up to 15 MB) or a font (WOFF2, WOFF, TTF or OTF, up to 6 MB) for a report theme. As evidence: PNG, JPEG, GIF, WebP or PDF up to 25 MB, and text files such as .txt, .html, .py, .sh, .har and .log and network captures (.pcap, .pcapng) up to 10 MB. The URL ends with a slash followed by the file name, which curl adds automatically. A picture or PDF can be sent without a name.",
     needs: "findings",
     params: [],
-    body: null,
+    body: schemaOf(agentUploadSchema),
     status: 200,
     example: { address: "https://pentest.example.com/api/uploads/", method: "PUT", header: "Authorization: Bearer …", command: 'curl --upload-file "<file>" -H "Authorization: Bearer …" https://pentest.example.com/api/uploads/', worksForMinutes: 10 },
   },
@@ -490,6 +497,116 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
     status: 200,
     example: { requestId: "cm…", state: "cancelled", message: "Withdrawn. It can no longer be approved." },
   },
+  {
+    id: "list-themes",
+    method: "get",
+    path: "/api/v1/themes",
+    summary: "List report themes",
+    description: "All your organisation's report themes except archived ones, whatever engagements the key is limited to. published is the version reports use, or null if nobody has published the theme. unpublished is true if the draft differs from it. changedByAgent says which agent, app or API key last changed the draft, until a person publishes or undoes it.",
+    needs: "themes",
+    params: [],
+    body: null,
+    status: 200,
+    example: [THEME_EXAMPLE],
+  },
+  {
+    id: "create-theme",
+    method: "post",
+    path: "/api/v1/themes",
+    summary: "Create a report theme",
+    description: "Creates a theme as a draft. It can't be used for a report until a person publishes it. Start from the standard look, from another theme (from), from a theme exported as one file (file), or send all its files. A new theme gets your organisation's name and logo, unless its files have their own. Returns 409 with the existing id if a theme has the same name. Limit: 20 per hour.",
+    needs: "themes",
+    params: [],
+    body: schemaOf(agentNewThemeSchema),
+    status: 201,
+    example: { ...THEME_SAVED, message: "Made as a draft. Nobody can choose it for a report until a person publishes it at https://pentest.example.com/settings/themes/cm…. It works." },
+  },
+  {
+    id: "check-theme",
+    method: "post",
+    path: "/api/v1/themes/check",
+    summary: "Check a report theme",
+    description: "Checks a theme's draft, changes to it or a whole theme, without saving anything. issues are the problems that keep it from working, with the file, line and column. notes are the parts that have no effect, such as a value with a misspelled name.",
+    needs: "themes",
+    params: [],
+    body: schemaOf(agentThemeCheckSchema),
+    status: 200,
+    example: { works: false, issues: [{ file: "templates/cover.vue", line: 12, column: 8, message: "There is no setting called accnt." }], notes: [], message: "It doesn't work yet: one thing is wrong, see issues. Nobody can publish it before that is fixed." },
+  },
+  {
+    id: "theme-reference",
+    method: "get",
+    path: "/api/v1/themes/reference",
+    summary: "Read how themes are written",
+    description: "The reference for the files of a theme, one topic or one built-in component at a time, as text: values, settings, templates, tags, helpers, components and CSS. It describes the version of Flawtrail that answers.",
+    needs: "themes",
+    params: queryOf(agentThemeReferenceQuery),
+    body: null,
+    status: 200,
+    example: { topic: "files", text: "…" },
+  },
+  {
+    id: "get-theme",
+    method: "get",
+    path: "/api/v1/themes/{id}",
+    summary: "Read a report theme",
+    description: "The theme's draft as the files of a theme folder. files has the text of theme.json (its values, only those that differ from the standard), settings.json, styles.css, templates and components. assets lists its pictures and fonts with size and SHA-256. Send revision when you change the theme.",
+    needs: "themes",
+    params: [themeId, ...queryOf(agentThemeQuery)],
+    body: null,
+    status: 200,
+    example: { ...THEME_EXAMPLE, revision: "Zk3vN0qXb1_wT8aE", works: true, issues: [], files: { "theme.json": "{ … }", "templates/cover.vue": "<report-page kind=\"cover\">…</report-page>" }, assets: [THEME_ASSET] },
+  },
+  {
+    id: "update-theme",
+    method: "patch",
+    path: "/api/v1/themes/{id}",
+    summary: "Change a report theme",
+    description: "Changes the draft. Reports change only when a person publishes it. Send only the files and values that should be different, or all files with replace. Files are text, and files in assets/ are base64. A template with an error is saved, and issues says where the error is. A file that can't be read isn't saved: the request returns 400, and data.issues lists the problems. The previous draft is kept, and people see what changed and can undo it. If somebody changed the draft since you read it, returns 409: data.now has the new revision, the changed files if known, and the text of the files you tried to change.",
+    needs: "themes",
+    params: [themeId],
+    body: schemaOf(agentThemeSchema),
+    status: 200,
+    example: { ...THEME_SAVED, message: "Saved as a draft: reports don't change until a person publishes it at https://pentest.example.com/settings/themes/cm…. The draft from before is kept, so they can undo this. It works." },
+  },
+  {
+    id: "export-theme",
+    method: "get",
+    path: "/api/v1/themes/{id}/export",
+    summary: "Export a report theme",
+    description: "The theme's draft as one file with its pictures and fonts, to import in another installation or send as file when you create a theme. It contains your organisation's logo and name.",
+    needs: "themes",
+    params: [themeId],
+    body: null,
+    status: 200,
+    example: { format: "flawtrail-theme", formatVersion: 1, name: "Kelpie", description: "", exportedAt: "2026-12-29T09:00:00.000Z", tokens: {}, components: [], assets: [] },
+  },
+  {
+    id: "preview-theme",
+    method: "get",
+    path: "/api/v1/themes/{id}/preview",
+    summary: "See the pages of a theme",
+    description: "A picture (PNG) of the pages that the draft makes of a made-up report, 12 beside each other, or one page larger. The header `X-Pages` says which they are: `1-12/31`. It can take half a minute. 503 means that it isn't done yet: ask for the same again.",
+    needs: "themes",
+    params: [themeId, ...queryOf(agentThemePreviewQuery)],
+    body: null,
+    status: 200,
+    example: "(the picture)",
+    file: "image/png",
+  },
+  {
+    id: "get-theme-asset",
+    method: "get",
+    path: "/api/v1/themes/{id}/assets/{asset}",
+    summary: "Download a theme's picture or font",
+    description: "Returns the file itself, not JSON.",
+    needs: "themes",
+    params: [themeId, { name: "asset", in: "path", description: "The id of the picture or font, from the theme's assets.", schema: { type: "string" } }],
+    body: null,
+    status: 200,
+    example: "(the file)",
+    file: "application/octet-stream",
+  },
 ];
 
 /** What a key has to allow, in words. */
@@ -500,6 +617,7 @@ export const TOKEN_NEEDS: Record<ApiEndpoint["needs"], string> = {
   log: "Needs the permission Write to the activity log.",
   imports: "Needs the permission Import scans.",
   engagements: "Needs the permission Create engagements.",
+  themes: "Needs the permission Make and edit report themes.",
 };
 
 export const API_ERRORS: { status: number; meaning: string }[] = [
@@ -507,7 +625,7 @@ export const API_ERRORS: { status: number; meaning: string }[] = [
   { status: 401, meaning: "The API key is missing, unknown, revoked, expired or for another URL. WWW-Authenticate says where an app signs in." },
   { status: 403, meaning: "The API key or its owner doesn't have permission. statusMessage says which." },
   { status: 404, meaning: "It doesn't exist, or the API key has no access to that engagement." },
-  { status: 409, meaning: "The engagement, finding or request can no longer be changed, or somebody changed it since you read it." },
+  { status: 409, meaning: "The engagement, finding, request or theme can no longer be changed, or somebody changed it since you read it." },
   { status: 423, meaning: "The engagement is locked. Nothing in it can be read or changed until somebody unlocks it." },
   { status: 429, meaning: "Too many requests. The limit is 600 per minute from one IP address. Retry-After says how many seconds to wait." },
 ];
@@ -517,6 +635,7 @@ export const API_SCOPES = {
   read: "Read the engagements the user gives it access to, with their findings and activity log.",
   submit: "Submit findings, evidence, notes, log entries and scans. Findings go to triage. Can also create engagements, if the user can create them and gives access to all engagements.",
   report: "Change findings that others wrote, until they go to review. The user turns this on when they connect the app.",
+  themes: "Make and edit the organisation's report themes, as drafts that a person publishes. The user turns this on when they connect the app, if they can manage themes.",
   direct: "Write as the user, if they allow it: findings become their own drafts, and evidence can be added to findings they can edit.",
 };
 
@@ -530,11 +649,11 @@ export function openApiDocument(appName: string, origin: string) {
       operationId: e.id,
       summary: e.summary,
       description: `${e.description}\n\n${TOKEN_NEEDS[e.needs]}`,
-      security: [{ token: [] }, { signIn: [e.needs === "read" ? "read" : "submit"] }],
+      security: [{ token: [] }, { signIn: [e.needs === "read" || e.needs === "themes" ? e.needs : "submit"] }],
       parameters: e.params.map((p) => ({ ...p, required: p.in === "path" })),
       ...(e.body ? { requestBody: { required: true, content: { "application/json": { schema: e.body } } } } : {}),
       responses: {
-        [e.status]: { description: "Success", content: { "application/json": { example: e.example } } },
+        [e.status]: { description: "Success", content: e.file ? { [e.file]: {} } : { "application/json": { example: e.example } } },
         ...(e.id === "submit-finding" || e.id === "report-to-inbox" ? { 200: { description: "Added to the existing one with the same fingerprint" } } : {}),
         ...(e.id === "use-tool" ? { 202: { description: "Waiting for approval" } } : {}),
         ...Object.fromEntries(API_ERRORS.map((x) => [x.status, { description: x.meaning }])),

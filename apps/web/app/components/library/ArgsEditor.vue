@@ -64,8 +64,8 @@ function setLabel(i: number, label: string) {
 }
 function add() {
   const key = uniqueKey("value", -1);
+  open.value = args.value.length;
   args.value = [...args.value, { key, label: key === "value" ? "Value" : key, kind: "text" }];
-  open.value = args.value.length - 1;
 }
 function remove(i: number) {
   args.value = args.value.filter((_, j) => j !== i);

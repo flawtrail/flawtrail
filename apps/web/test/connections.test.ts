@@ -69,7 +69,7 @@ const request = (at: "mcp" | "v1", scope: string): AuthorizeRequest => {
   return r.request;
 };
 type Given = Partial<connections.Allowed>;
-const allow = async (at: "mcp" | "v1", scope: string, given: Given = {}) => connections.allowConnection(as(event()), await account("p"), request(at, scope), { everywhere: false, engagementIds: ["e1"], scope: "write", direct: false, report: false, days: 90, ...given });
+const allow = async (at: "mcp" | "v1", scope: string, given: Given = {}) => connections.allowConnection(as(event()), await account("p"), request(at, scope), { everywhere: false, engagementIds: ["e1"], scope: "write", direct: false, report: false, themes: false, days: 90, ...given });
 const redeem = async (at: "mcp" | "v1", scope: string, given?: Given) => connections.redeemCode(as(event()), client.id, at, await allow(at, scope, given), verifier, "http://localhost:1/cb");
 const problem = async (run: Promise<unknown>) =>
   run.then(
@@ -132,6 +132,28 @@ describeWithDb("what somebody allowed", () => {
     await sheMay("findings.write", "engagements.manage");
     expect(await v1(all.access_token, "engagements")).toMatchObject({ rights: ["findings", "log", "imports", "engagements"], actsFor: { everywhere: true } });
     for (const t of [some, reads]) expect(await problem(v1(t.access_token, "engagements"))).toBe(403);
+  });
+
+  it("is making report themes only when they ticked it, and for as long as they manage themes", async () => {
+    const plain = await redeem("v1", "read submit themes");
+    expect(plain.scope).toBe("read submit");
+    expect(await problem(v1(plain.access_token, "themes"))).toBe(403);
+    // Nobody gives away what they don't have.
+    expect(await problem(allow("v1", "read submit themes", { themes: true }))).toBe(403);
+    await sheMay("findings.write", "themes.manage");
+    const [t, reads] = [await redeem("v1", "read submit themes", { themes: true, engagementIds: [] }), await redeem("v1", "read", { themes: true, scope: "read" })];
+    expect([t.scope, reads.scope]).toEqual(["read submit themes", "read"]);
+    expect(await v1(t.access_token, "themes")).toMatchObject({ rights: expect.arrayContaining(["themes"]) });
+    expect(await problem(v1(reads.access_token, "themes"))).toBe(403);
+    expect(recorded.filter((r) => r.action === "connected_app").map((r) => r.metadata.access)).toEqual(["read and submit", expect.stringContaining("report themes"), "read only"]);
+    await sheMay("findings.write");
+    expect(await problem(v1(t.access_token, "themes"))).toBe(403);
+    expect(await v1(t.access_token)).toMatchObject({ id: "a" });
+    await sheMay("findings.write", "themes.manage");
+    await change("p", { someCustomers: true });
+    expect(await problem(v1(t.access_token, "themes"))).toBe(403);
+    await change("p", { someCustomers: false });
+    expect((await v1(t.access_token, "themes")).id).toBe("a");
   });
 
   it("is writing in their name only when the app asked for it and they chose it", async () => {

@@ -17,8 +17,10 @@
 //     the same list twice, over and over. Anything that walks a whole value
 //     (text, JSON, props, class and style) goes through weigh() first, and
 //     operations that multiply text reserve the result before making it.
-import type { DocNode } from "@flawtrail/core";
+import { contrast, mix, readableOn, sixDigits, type DocNode } from "@flawtrail/core";
 import { localeOf } from "@flawtrail/i18n";
+import { labelOn } from "../theme-css";
+import { arcPath, fitSize, pointOn } from "./draw";
 import type { Expr } from "./expr";
 import { isBlockedKey } from "./expr";
 import { MAX_EVAL_STEPS, MAX_LOOP_ITERATIONS, MAX_OUTPUT_CHARS, MAX_RENDERED_NODES, MAX_RENDER_MS } from "./limits";
@@ -70,6 +72,14 @@ export type EvalEnv = {
   /** Document language, for number and date formatting. */
   lang: string;
   t?: (key: string, values: Record<string, string | number>) => string | null;
+  /** What helpers read from the report and its theme. */
+  report?: {
+    /** What a built-in component works out, or null when there is no such one. */
+    builtin: (name: string, props: Record<string, unknown>) => object | null;
+    severityCounts: (list: { severity: string }[]) => object[];
+    /** How much there is to go through. */
+    size: number;
+  };
   /**
    * Additional helpers callable by name (theme templates: fontStack, cssString,
    * chrome, …). Names must also be passed to parseExpression() as
@@ -372,6 +382,10 @@ function listOf(v: unknown, what: string): unknown[] {
   throw new TemplateRuntimeError(`${what} expects a list`);
 }
 
+const LETTERS = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+/** For names and titles, not for whole texts. */
+const MAX_LETTERS = 500;
+
 type Helper = (args: unknown[], env: EvalEnv) => unknown;
 
 const HELPERS: Record<string, Helper> = {
@@ -441,9 +455,65 @@ const HELPERS: Record<string, Helper> = {
     return !!v;
   },
   keys: ([o]) => (isPlainData(o) ? Object.keys(o).filter((k) => !isBlockedKey(k)) : []),
+  sin: ([x]) => Math.sin(num(x, "sin()")),
+  cos: ([x]) => Math.cos(num(x, "cos()")),
+  clamp: ([min, value, max]) => Math.max(num(min, "clamp()"), Math.min(num(value, "clamp()"), num(max, "clamp()"))),
+  arc: (args, env) => {
+    const [cx, cy, r, from, to, inner] = [0, 1, 2, 3, 4].map((i) => num(args[i], "arc()")).concat(args[5] === undefined ? 0 : num(args[5], "arc()"));
+    env.budget.step(20);
+    return arcPath(cx!, cy!, r!, from!, to!, inner);
+  },
+  point: (args) => {
+    const [cx, cy, r, share] = [0, 1, 2, 3].map((i) => num(args[i], "point()"));
+    return pointOn(cx!, cy!, r!, share!);
+  },
+  onColor: ([hex], env) => labelOn(str(hex, env.budget)),
+  mix: ([from, to, amount], env) => mix(str(from, env.budget), str(to, env.budget), toNumber(amount)),
+  readable: ([hex, background, ratio], env) => {
+    env.budget.step(20);
+    return readableOn(str(hex, env.budget), str(background, env.budget), ratio === undefined ? undefined : toNumber(ratio) || 0);
+  },
+  letters: ([text], env) => {
+    const s = text !== null && typeof text === "object" ? "" : str(text, env.budget).slice(0, MAX_LETTERS);
+    env.budget.step(s.length);
+    return Array.from(LETTERS.segment(s), (x) => x.segment);
+  },
+  contrast: ([a, b], env) => Math.round(contrast(sixDigits(str(a, env.budget)), sixDigits(str(b, env.budget))) * 100) / 100,
+  fitSize: ([text, width, largest, smallest], env) => {
+    const s = str(text, env.budget);
+    env.budget.step(s.length);
+    return fitSize(s, num(width, "fitSize()"), num(largest, "fitSize()"), num(smallest, "fitSize()"));
+  },
+  groupBy: ([list, by], env) => {
+    const l = listOf(list, "groupBy()");
+    env.budget.step(l.length);
+    const groups = new Map<unknown, unknown[]>();
+    l.forEach((x, i) => {
+      const key = typeof by === "function" ? invoke(by, env, [x, i], "groupBy()") : x === null || typeof x !== "object" ? undefined : getMember(x, by);
+      const name = key ?? "";
+      const group = groups.get(name);
+      if (group) group.push(x);
+      else groups.set(name, [x]);
+    });
+    return [...groups].map(([key, items]) => ({ key, items }));
+  },
+  severityCounts: ([list], env) => {
+    const l = listOf(list, "severityCounts()");
+    env.budget.step(l.length);
+    return env.report?.severityCounts(l.map((f) => ({ severity: isPlainData(f) && typeof f.severity === "string" ? f.severity : "" }))) ?? [];
+  },
+  builtin: ([name, props], env) => {
+    const n = str(name, env.budget);
+    if (props !== undefined && props !== null && !isPlainData(props)) throw new TemplateRuntimeError("builtin() takes the properties as an object: builtin('severity-summary', { show: 'open' })");
+    weigh(props, env.budget, true);
+    env.budget.step(50 + 5 * (env.report?.size ?? 0));
+    const data = env.report?.builtin(n, isPlainData(props) ? props : {});
+    if (!data) throw new TemplateRuntimeError(`builtin() has nothing for "${n}". It takes the name of a built-in component that a theme can draw its own way`);
+    return data;
+  },
 };
 
-const HELPER_CALLBACK_SLOT: Record<string, number> = { count: 1, sum: 1 };
+const HELPER_CALLBACK_SLOT: Record<string, number> = { count: 1, sum: 1, groupBy: 1 };
 
 function callHelper(name: string, args: unknown[], env: EvalEnv): unknown {
   env.budget.checkTime();

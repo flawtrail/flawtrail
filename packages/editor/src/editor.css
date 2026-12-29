@@ -484,7 +484,8 @@
 .sk-ed-suggest {
   z-index: 60;
   display: flex;
-  width: 19.5rem;
+  min-width: min(19.5rem, calc(100vw - 16px));
+  max-width: min(33rem, calc(100vw - 16px));
   max-height: min(22rem, 60vh);
   flex-direction: column;
   overflow: hidden;

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { NARRATIVE_FIELDS, emptyFields, emptySections, findingTodos, type DocNode, type NarrativeField } from "@flawtrail/core";
+import { DEFAULT_THEME_TOKENS, NARRATIVE_FIELDS, emptyFields, emptySections, findingTodos, type DocNode, type NarrativeField, type ThemeTokens } from "@flawtrail/core";
 import { provideEditorEnv } from "@flawtrail/editor";
 import { createRenderContext } from "@flawtrail/renderer";
 import { AvatarStack, Button, Dialog, Icon, Menu, Spinner, Tabs, TextArea, Tooltip, type MenuEntry } from "@flawtrail/ui";
@@ -18,13 +18,15 @@ const { load: loadWaiting } = useWaiting();
 const base = computed(() => `/engagements/${engagement.value.id}`);
 const { me } = useMe();
 const { data: ws, load: loadWorkspace } = useWorkspace();
-const registry = useComponentRegistry();
 
-const [finding, comments] = await Promise.all([
+const [finding, comments, reportTheme] = await Promise.all([
   useFetch<FindingDetail>(() => `/api/findings/${fid.value}`, { key: `finding-${fid.value}` }),
   useFetch<{ items: FindingThread[]; canComment: boolean; canSeeInternal: boolean }>(() => `/api/findings/${fid.value}/threads`, { key: `finding-threads-${fid.value}` }),
+  useFetch<{ name: string; tokens: ThemeTokens | null }>(() => `/api/findings/${fid.value}/theme`, { key: `finding-theme-${fid.value}` }),
   loadWorkspace(),
 ]);
+const { data: theme } = canFail(reportTheme);
+const registry = useComponentRegistry(() => theme.value?.tokens);
 const { data, refresh } = mustLoad(finding);
 const { data: threadData, refresh: refreshThreads } = mustLoad(comments);
 const f = computed(() => data.value!);
@@ -65,9 +67,10 @@ const aiEnabled = computed(() => {
 });
 const ai = computed(() => (aiEnabled.value ? { findingId: f.value.id, sendsContext: !!aiStatus.value?.sendsContext, notice: aiStatus.value?.notice ?? "" } : null));
 
-const renderCtx = computed(() => createRenderContext({ components: registry.value, fieldDefs: (ws.value?.fields ?? []) as never, mode: "editor", meta: { language: lang.value }, assetUrl: lightAssetUrl }));
+const renderCtx = computed(() => createRenderContext({ tokens: theme.value?.tokens ?? DEFAULT_THEME_TOKENS, components: registry.value, fieldDefs: (ws.value?.fields ?? []) as never, mode: "editor", meta: { language: lang.value }, assetUrl: lightAssetUrl, missing: missingComponentText }));
 provideEditorEnv({
   components: registry,
+  themeName: computed(() => theme.value?.name ?? ""),
   renderCtx,
   snippets: computed(() => ws.value?.snippets ?? []),
   assetUrl: lightAssetUrl,
@@ -464,6 +467,7 @@ const team = computed(() => engagement.value.team);
               :provider="provider"
               :editable="access.canEdit"
               :lang="lang"
+              :theme="theme?.tokens"
               :ai="ai"
               :threads="threadsOn(nf.key)"
               @focus="(k) => (activeField = k as NarrativeField)"

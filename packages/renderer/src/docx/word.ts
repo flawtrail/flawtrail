@@ -22,7 +22,7 @@ import {
 } from "docx";
 import type { OutlineItem } from "@flawtrail/core";
 import { severityLabel } from "../components/report";
-import type { RenderContext } from "../context";
+import type { Around, RenderContext } from "../context";
 import { S, type Colors, type Fonts } from "./styles";
 import { clean, emu, line, px, webLink } from "./text";
 
@@ -76,6 +76,10 @@ export interface Word {
   measuring: boolean;
   /** Inside a finding the theme lays out: the ones printed there use the built-in layout. */
   inFinding?: boolean;
+  /** The findings that it is written in. */
+  findings?: readonly string[];
+  /** The components with a template that this is drawn in, and what they may use. */
+  around?: Around;
   /** On a cover the theme lays out: its largest heading is the report's title. */
   onCover?: boolean;
   /** Writes text in a header or footer, with fields for the page numbers. */

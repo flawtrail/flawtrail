@@ -49,15 +49,19 @@ const cantCreate = computed(() => {
   if (!owner.value.plans) return $t("settings.keys.leaderMayNotPlan", { name: owner.value.name });
   return owner.value.reachesMore ? $t("settings.keys.leaderReachesMore", { name: owner.value.name }) : "";
 });
+const cantDesign = computed(() => {
+  if (props.options && !props.options.designs) return $t("settings.keys.youMayNotDesign");
+  return owner.value?.consultant ? $t("settings.keys.notForConsultancies", { name: owner.value.name }) : "";
+});
 const cantAll = computed(() => (!owner.value?.isActive ? $t("settings.keys.allNeedsOwner") : owner.value.mayFollow ? "" : $t("settings.keys.allNotYours", { name: owner.value.name })));
-const rights = computed(() => choice.value.rights.filter((r) => r !== "engagements" || !cantCreate.value));
+const rights = computed(() => choice.value.rights.filter((r) => (r !== "engagements" || !cantCreate.value) && (r !== "themes" || !cantDesign.value)));
 const picked = computed(() => (engagements.value ?? []).filter((e) => choice.value.picked.includes(e.id)));
 
 /** Why it can't be made yet. */
 const missing = computed(() => {
   if (props.agent ? !form.name.trim() : !form.agentName.trim()) return $t("settings.keys.needsName");
   if (choice.value.all) return cantAll.value;
-  return picked.value.length || rights.value.includes("engagements") ? "" : $t("settings.keys.needsEngagement");
+  return picked.value.length || worksWithout(rights.value) ? "" : $t("settings.keys.needsEngagement");
 });
 async function make() {
   if (missing.value || busy.value) return;
@@ -89,7 +93,7 @@ async function make() {
           <Select v-model="form.ownerId" :label="$t('settings.keys.owner')" :options="(options?.people ?? []).map((p) => ({ label: p.name, value: p.id, description: p.title || undefined }))" :help="$t('settings.keys.ownerHelp')" />
         </template>
       </div>
-      <KeyChoices v-model="choice" :owner="owner?.name" :engagements="engagements" :cant-create="cantCreate" :cant-all="cantAll" />
+      <KeyChoices v-model="choice" :owner="owner?.name" :engagements="engagements" :cant-create="cantCreate" :cant-design="cantDesign" :cant-all="cantAll" />
       <div v-if="!agent" class="grid gap-x-5 sm:grid-cols-2">
         <Select v-model="form.expires" :label="$t('settings.keys.keyExpires')" :options="keyExpiry()" :help="$t('settings.keys.expiresHelp')" />
       </div>

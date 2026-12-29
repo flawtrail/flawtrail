@@ -49,6 +49,9 @@ export const HELPER_NAMES = [
   "formatDate", "formatNumber", "percent", "t",
   "upper", "lower", "count", "sum", "round", "floor", "ceil", "abs", "min", "max",
   "number", "int", "string", "bool", "keys",
+  "sin", "cos", "clamp", "arc", "point", "fitSize",
+  "mix", "onColor", "readable", "contrast", "letters",
+  "groupBy", "severityCounts", "builtin",
 ] as const;
 
 /** Methods callable on strings / arrays / numbers: `list.filter(f => …)`. */

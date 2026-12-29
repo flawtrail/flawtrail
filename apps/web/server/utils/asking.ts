@@ -274,7 +274,7 @@ export async function testedBefore(user: SessionUser, r: Pick<AskRow, "customerI
   const [open, away, theme] = await Promise.all([
     count(db.Finding.where(stillOpen)),
     count(db.LockedFinding.where(stillOpen)),
-    e.themeId ? count(db.Theme.where({ id: e.themeId, archived: false }).where(themeScope(user))) : 0,
+    e.themeId ? count(db.Theme.where({ id: e.themeId }).where(themesToChoose(user))) : 0,
   ]);
   return { id: e.id, code: e.code, type: e.type, deliveredAt: iso(e.deliveredAt)!, locked: isAway(e.lock), open: open + away, theme: theme ? e.theme : null, scope: e.scope, checklists: e.checklists };
 }

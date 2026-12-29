@@ -13,6 +13,14 @@ export type DocLabelKey = ReportText extends infer K ? (K extends `labels.${infe
 export const reportText = (lang: string | undefined, key: ReportText, values?: Values): string => text(lang ?? SOURCE, `reports.${key}`, values);
 export const docLabel = (key: DocLabelKey, lang: string | undefined): string => reportText(lang, `labels.${key}`);
 
+const CLASSIFICATIONS: Record<string, DocLabelKey> = { internal: "internal", confidential: "confidential", "strictly-confidential": "strictlyConfidential" };
+
+/** What a classification is called in a report: in the language of the report, unless the theme has a name of its own for it. */
+export function classificationName(label: { key: string; name: string }, lang: string | undefined): string {
+  const key = Object.hasOwn(CLASSIFICATIONS, label.key) ? CLASSIFICATIONS[label.key] : undefined;
+  return key && label.name === docLabel(key, "en") ? docLabel(key, lang) : label.name;
+}
+
 export function makeLabeler(lang: string | undefined) {
   return (key: DocLabelKey) => docLabel(key, lang);
 }

@@ -32,7 +32,7 @@ export default defineEventHandler(async (event) => {
   const end = b.endDate !== undefined ? b.endDate : a.engagement.endDate;
   if (start && end && end < start) throw createError({ statusCode: 400, statusMessage: "The testing window ends before it starts." });
   if (b.language) checkReportLanguage(b.language, a.engagement.language);
-  if (b.themeId && !(await db.Theme.where({ id: b.themeId, archived: false }).where(themeScope(a.user)).first())) throw createError({ statusCode: 400, statusMessage: "That theme doesn't exist." });
+  if (b.themeId && !(await db.Theme.where({ id: b.themeId }).where(themesToChoose(a.user)).first())) throw createError({ statusCode: 400, statusMessage: "That theme doesn't exist." });
   if (b.vendorId && !(await db.Vendor.first({ id: b.vendorId, archived: false }))) throw createError({ statusCode: 400, statusMessage: "That consultancy doesn't exist." });
   if (b.fields) b.fields = mergeFields(await ownFieldsOf("engagement"), a.engagement.fields, b.fields);
   // Another theme starts with its newest version.

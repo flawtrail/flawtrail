@@ -23,6 +23,8 @@ export interface SnippetItem {
 export interface EditorEnv {
   /** Every component the document may use (built-ins and custom). */
   components: Ref<ComponentDef[]>;
+  /** What the theme of the document is called. The menus list the components it brings along under it. */
+  themeName?: Ref<string>;
   /** The render context used for live component previews (theme, fields, language). */
   renderCtx: Ref<RenderContext>;
   snippets?: Ref<SnippetItem[]>;

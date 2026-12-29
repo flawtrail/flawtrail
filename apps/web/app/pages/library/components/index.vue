@@ -1,243 +1,251 @@
 <script setup lang="ts">
+import type { ThemeTokens } from "@flawtrail/core";
 import { BUILTIN_COMPONENTS } from "@flawtrail/renderer";
 import { STARTER_EXAMPLES } from "@flawtrail/renderer/custom";
+import type { MenuEntry } from "@flawtrail/ui";
+import { useMediaQuery } from "@vueuse/core";
 
-// Components testers insert with {{ in findings and report sections.
-// Built-ins ship with the platform (findings tables, severity charts, scope
-// lists …); the organisation's own are small templates written in the
-// component designer.
+// Components testers insert with {{ in findings and report sections: the
+// organisation's own, those of its themes and the built-in ones. The one that is
+// chosen shows beside the list, in a theme and with a report's findings.
 
-useHead({ title: "Components" });
+useHead({ title: $t("library.components.title") });
 
-interface ComponentRow {
-  id: string;
-  name: string;
-  label: string;
-  description: string;
-  icon: string;
-  inline: boolean;
-  enabled: boolean;
-  /** The plugin it comes with, while that is installed. */
-  plugin: string | null;
-  usedIn: number;
-  updatedAt: string;
-}
-const { me, can } = useMe();
-const canDescribe = computed(() => can("ai.use") && !!me.value?.ai?.enabled);
-const starts = computed(() => [
-  ...(canDescribe.value ? [{ id: "describe", label: "Describe it to the assistant", icon: "sparkles", description: "Describe what it should show, and AI writes it." }] : []),
-  { id: "blank", label: "Blank component", icon: "file-text", description: "Starts with only a title." },
-  ...STARTER_EXAMPLES,
-]);
+type Tab = "all" | LibraryEntry["source"];
+const { can } = useMe();
 const canEdit = computed(() => can("components.manage"));
-const { data: components, refresh } = mustLoad(await useFetch<ComponentRow[]>("/api/components", { default: () => [] }));
-const { load } = useWorkspace();
+const canTheme = computed(() => can("themes.manage"));
+const lists = await Promise.all([
+  useFetch<OwnComponent[]>("/api/components", { default: () => [] }),
+  useFetch<ThemeOfComponents[]>("/api/components/themes", { default: () => [] }),
+]);
+const { data: own, refresh } = mustLoad(lists[0]);
+const { data: ofThemes } = mustLoad(lists[1]);
+const { data: ws, load } = useWorkspace();
+await load();
 
-const builtins = computed(() => BUILTIN_COMPONENTS.map((c) => ({ name: c.name, label: c.label, description: c.description, icon: c.icon, inline: c.inline, category: c.category })));
+const iconOf = (c: OwnComponent) => (c.icon && c.icon !== "puzzle" ? c.icon : (STARTER_EXAMPLES.find((e) => e.name === c.name)?.icon ?? "puzzle"));
+const builtin = BUILTIN_COMPONENTS.filter((c) => !c.hidden).map(
+  (c): LibraryEntry => ({ key: c.name, source: "builtin", tag: c.name, label: c.label, description: c.description, icon: c.icon, inline: c.inline, args: c.args, kind: c.inline ? "inline" : "block" }),
+);
+const bySource = computed(() => ({ own: own.value.map((c) => ownEntry(c, iconOf(c))), theme: ofThemes.value.flatMap(themeEntries), builtin }));
 
-const search = ref("");
-const term = computed(() => search.value.trim().toLowerCase());
-const matches = (c: Pick<ComponentRow, "label" | "description" | "name">) =>
-  [c.name, c.label, c.description].some((part) => part.toLowerCase().includes(term.value));
-const owned = computed(() => components.value.filter(matches));
-const standard = computed(() => builtins.value.filter(matches));
-const pendingDelete = ref<ComponentRow | null>(null);
-const iconTone: Record<string, string> = {
-  briefcase: "bg-info-soft text-info", target: "bg-success-soft text-success",
-  table: "bg-sev-low-soft text-sev-low-ink", milestone: "bg-warning-soft text-warning",
-};
-function iconFor(c: ComponentRow) {
-  return c.icon && c.icon !== "puzzle" ? c.icon : STARTER_EXAMPLES.find((e) => e.name === c.name)?.icon || "puzzle";
+// ---- What the list shows ----
+const route = useRoute();
+const router = useRouter();
+const inAddress = (key: string) => (typeof route.query[key] === "string" ? (route.query[key] as string) : "");
+const tab = ref<Tab>((["own", "theme", "builtin"] as const).find((t) => t === inAddress("from")) ?? "all");
+const search = ref(inAddress("q"));
+const kind = ref<ComponentKind | "">("");
+const layout = useCookie<"list" | "cards">("sk-cmp-list", { default: () => "list", maxAge: 60 * 60 * 24 * 365 });
+const found = computed(() => ({
+  own: findEntries(bySource.value.own, search.value, kind.value),
+  theme: findEntries(bySource.value.theme, search.value, kind.value),
+  builtin: findEntries(bySource.value.builtin, search.value, kind.value),
+}));
+const shows = (source: LibraryEntry["source"]) => tab.value === "all" || tab.value === source;
+const groups = computed(() =>
+  [
+    { key: "own", title: $t("library.components.organisation"), entries: shows("own") ? found.value.own : [] },
+    ...ofThemes.value.map((t) => ({ key: t.id, title: t.name, theme: t, entries: shows("theme") ? found.value.theme.filter((c) => c.theme!.id === t.id) : [] })),
+    { key: "builtin", title: $t("library.components.builtin"), entries: shows("builtin") ? found.value.builtin : [] },
+  ].filter((g) => g.entries.length),
+);
+const listed = computed(() => groups.value.flatMap((g) => g.entries));
+const tabs = computed(() => [
+  { label: $t("library.components.tabs.all"), value: "all" as Tab, count: Object.values(found.value).flat().length },
+  { label: $t("library.components.organisation"), value: "own" as Tab, count: found.value.own.length },
+  { label: $t("library.components.themes"), value: "theme" as Tab, count: found.value.theme.length },
+  { label: $t("library.components.builtin"), value: "builtin" as Tab, count: found.value.builtin.length },
+]);
+
+// ---- The one that is shown ----
+const wide = useMediaQuery("(min-width: 1024px)", { ssrWidth: 1280 });
+const chosen = ref(inAddress("component"));
+const sheet = ref(false);
+/** Beside the list there is always one, so that the page starts with something to look at. */
+const entry = computed(() => listed.value.find((c) => c.key === chosen.value) ?? (wide.value ? (listed.value[0] ?? null) : null));
+function choose(c: LibraryEntry) {
+  chosen.value = c.key;
+  if (!wide.value) sheet.value = true;
 }
+watch([tab, search, chosen], () =>
+  router.replace({ query: { ...(tab.value === "all" ? {} : { from: tab.value }), ...(search.value ? { q: search.value } : {}), ...(chosen.value ? { component: chosen.value } : {}) } }),
+);
 
-// New component: blank or from a starter.
-const creating = ref(false);
-const form = reactive({ label: "", start: "blank" });
-const slug = (label: string) =>
-  label
-    .toLowerCase()
-    .normalize("NFKD")
-    .replace(/[̀-ͯ]/g, "")
-    .replace(/æ/g, "ae")
-    .replace(/ø/g, "o")
-    .replace(/å/g, "a")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^[^a-z]+|-+$/g, "")
-    .slice(0, 40)
-    .replace(/-+$/, "");
-const name = computed(() => slug(form.label));
-const taken = (tag: string) => [...builtins.value, ...components.value].some((c) => c.name === tag);
-const nameError = computed(() => {
-  if (!form.label.trim()) return null;
-  if (!name.value) return "Use a name that includes letters.";
-  if (form.label.trim().length > 80) return "Use at most 80 characters.";
-  if (taken(name.value)) return "This tag is in use. Choose another name.";
-  return null;
+const themes = computed(() => ws.value?.themes ?? []);
+const picked = useCookie<string>("sk-cmp-theme", { default: () => "" });
+const themeId = computed({
+  get: () => (themes.value.some((t) => t.id === picked.value) ? picked.value : (themes.value.find((t) => t.isDefault)?.id ?? themes.value[0]?.id ?? "")),
+  set: (id) => (picked.value = id),
 });
-let suggested = "";
-function startFrom(id: string) {
-  form.start = id;
-  if (form.label && form.label !== suggested) return;
-  const ex = STARTER_EXAMPLES.find((e) => e.id === id);
-  suggested = ex?.label ?? "";
-  for (let n = 2; ex && taken(slug(suggested)); n++) suggested = ex.label + " " + n;
-  form.label = suggested;
-}
-const busy = ref(false);
-async function create() {
-  if (!name.value || nameError.value || busy.value) return;
-  busy.value = true;
-  try {
-    const ex = STARTER_EXAMPLES.find((e) => e.id === form.start);
-    const body = ex
-      ? { name: name.value, label: form.label.trim(), icon: ex.icon, description: ex.description, inline: ex.inline, args: ex.args, template: ex.template, css: ex.css }
-      : { name: name.value, label: form.label.trim(), description: "", inline: false, args: [{ key: "title", label: "Title", kind: "text", default: form.label.trim() }], template: `<section>\n  <h4>{{ title }}</h4>\n</section>`, css: "h4 { margin: 0; }" };
-    const row = await api<{ id: string }>("/api/components", { method: "POST", body });
-    creating.value = false;
-    await load(true);
-    await navigateTo(`/library/components/${row.id}${form.start === "describe" ? "?describe" : ""}`);
-  } finally {
-    busy.value = false;
-  }
-}
-function openNew() {
-  Object.assign(form, { label: "", start: "blank" });
-  suggested = "";
-  creating.value = true;
-}
-async function setEnabled(c: ComponentRow, enabled: boolean) {
+const shownIn = computed(() => entry.value?.theme?.id ?? themeId.value);
+const { data: theme } = await useFetch<{ id: string; published: ThemeTokens | null; draft: ThemeTokens }>(() => `/api/themes/${shownIn.value}`, { immediate: !!shownIn.value });
+const tokens = computed(() => (theme.value?.id === shownIn.value ? (theme.value.published ?? theme.value.draft) : null));
+
+// ---- What can be done with one ----
+const creating = ref(false);
+const pendingDelete = ref<OwnComponent | null>(null);
+const isTaken = (tag: string) => builtin.some((c) => c.tag === tag) || own.value.some((c) => c.name === tag);
+const designer = (c: LibraryEntry) => (c.own ? `/library/components/${c.own.id}` : c.theme ? `/settings/themes/${c.theme.id}?component=${c.theme.component}` : null);
+const mayOpen = (c: LibraryEntry) => (c.own ? canEdit.value : !!c.theme && canTheme.value);
+const open = (c: LibraryEntry) => void (mayOpen(c) && navigateTo(designer(c)));
+
+async function setEnabled(c: OwnComponent, enabled: boolean) {
   const full = await api<Record<string, unknown>>(`/api/components/${c.id}`);
   await api(`/api/components/${c.id}`, { method: "PUT", body: { ...full, enabled } });
-  toast.success(enabled ? `${c.label} is turned on` : `${c.label} is turned off`, { description: enabled ? undefined : "Reports and findings that use it still show it." });
+  toast.success($t(enabled ? "library.components.isOn" : "library.components.isOff", { name: c.label }), { description: enabled ? undefined : $t("library.components.isOffAbout") });
   await Promise.all([refresh(), load(true)]);
 }
-async function remove(c: ComponentRow) {
+async function remove(c: OwnComponent) {
   await api(`/api/components/${c.id}`, { method: "DELETE" });
   pendingDelete.value = null;
-  toast.success(`Deleted ${c.label}`);
+  sheet.value = false;
+  toast.success($t("library.components.isDeleted", { name: c.label }));
   await Promise.all([refresh(), load(true)]);
 }
-/** A component of your own that starts as this one. */
-async function copy(c: ComponentRow) {
-  const full = await api<Record<string, unknown>>(`/api/components/${c.id}`);
-  let n = 1;
-  const label = () => `${c.label} copy${n > 1 ? ` ${n}` : ""}`;
-  while (taken(slug(label()))) n++;
-  const row = await api<{ id: string }>("/api/components", { method: "POST", body: { ...full, name: slug(label()), label: label(), enabled: true } });
+/** A component that only works in its theme, and why. */
+const bound = ref<{ entry: LibraryEntry; needs: string[] } | null>(null);
+/** A component of the organisation that starts as this one. */
+async function copy(c: LibraryEntry) {
+  const label = freeLabel(c.own ? $t("library.components.copyName", { name: c.label }) : c.label, isTaken);
+  const from = c.theme
+    ? await api<{ component: Record<string, unknown>; needs: string[]; loses: string[] }>(`/api/components/themes/${c.theme.id}/${c.theme.component}`)
+    : { component: await api<Record<string, unknown>>(`/api/components/${c.own!.id}`), needs: [], loses: [] };
+  if (from.needs.length) {
+    bound.value = { entry: c, needs: from.needs };
+    return;
+  }
+  const row = await api<{ id: string }>("/api/components", { method: "POST", body: { ...from.component, name: componentTag(label), label, enabled: true } });
+  if (c.theme) toast.success($t("library.components.copied", { name: label }), { description: from.loses.join(" ") || undefined });
   await load(true);
   await navigateTo(`/library/components/${row.id}`);
 }
-function rowMenu(c: ComponentRow) {
-  if (c.plugin)
+function actions(c: LibraryEntry) {
+  if (!mayOpen(c)) return [];
+  const label = c.theme ? $t("library.components.editInTheme") : $t(c.own?.plugin ? "library.components.view" : "library.components.openDesigner");
+  return [
+    { label, icon: c.own?.plugin ? "eye" : "pencil-line", to: designer(c)! },
+    ...(canEdit.value ? [{ label: $t(c.theme ? "library.components.toOrganisation" : "library.components.makeCopy"), icon: "copy", onSelect: () => void copy(c) }] : []),
+  ];
+}
+function menu(c: LibraryEntry): MenuEntry[] {
+  const tag = { label: $t("library.components.copyTag"), icon: "code", onSelect: () => copyText(`<${c.tag} />`) };
+  if (c.theme)
     return [
-      { label: "View", icon: "eye", onSelect: () => navigateTo(`/library/components/${c.id}`) },
-      { label: "Make a copy", icon: "copy", description: "To edit your own version", onSelect: () => copy(c) },
+      ...(canTheme.value ? [{ label: $t("library.components.editInTheme"), icon: "pencil-line", onSelect: () => open(c) }] : []),
+      ...(canEdit.value ? [{ label: $t("library.components.toOrganisation"), icon: "copy", onSelect: () => copy(c) }] : []),
+      tag,
+    ];
+  const o = c.own;
+  if (!o || !canEdit.value) return [tag];
+  if (o.plugin)
+    return [
+      { label: $t("library.components.view"), icon: "eye", onSelect: () => open(c) },
+      { label: $t("library.components.makeCopy"), icon: "copy", description: $t("library.components.makeCopyAbout"), onSelect: () => copy(c) },
+      tag,
     ];
   return [
-    { label: "Open designer", icon: "pencil-line", onSelect: () => navigateTo(`/library/components/${c.id}`) },
-    c.enabled ? { label: "Turn off", icon: "eye-off", description: "Hides it from the picker", onSelect: () => setEnabled(c, false) } : { label: "Turn on", icon: "eye", onSelect: () => setEnabled(c, true) },
-    { label: "Make a copy", icon: "copy", onSelect: () => copy(c) },
+    { label: $t("library.components.openDesigner"), icon: "pencil-line", onSelect: () => open(c) },
+    o.enabled
+      ? { label: $t("library.components.turnOff"), icon: "eye-off", description: $t("library.components.turnOffAbout"), onSelect: () => setEnabled(o, false) }
+      : { label: $t("library.components.turnOn"), icon: "eye", onSelect: () => setEnabled(o, true) },
+    { label: $t("library.components.makeCopy"), icon: "copy", onSelect: () => copy(c) },
+    tag,
     { separator: true as const },
-    { label: "Delete", icon: "trash-2", danger: true, disabled: c.usedIn > 0, description: c.usedIn ? "In use. Turn it off instead" : undefined, onSelect: () => (pendingDelete.value = c) },
+    { label: $t("library.components.delete"), icon: "trash-2", danger: true, disabled: o.usedIn > 0, description: o.usedIn ? $t("library.components.inUse") : undefined, onSelect: () => (pendingDelete.value = o) },
   ];
 }
 </script>
 
 <template>
-  <PageBody width="lg">
-    <PageHeader title="Components" description="Reusable sections and inline values for reports and findings. Type {{ in the editor to insert one.">
-      <Button v-if="canEdit" variant="primary" icon="plus" @click="openNew">New component</Button>
+  <PageBody width="xl">
+    <PageHeader :title="$t('library.components.title')" :description="$t('library.components.about', { braces: '{{' })">
+      <Button v-if="canEdit" variant="primary" icon="plus" @click="creating = true">{{ $t("library.components.new.button") }}</Button>
     </PageHeader>
 
-    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-      <h2 class="flex items-center gap-2 text-base font-semibold text-ink">Your components <Badge tone="muted">{{ owned.length }}</Badge></h2>
-      <label class="w-full sm:w-72">
-        <span class="sr-only">Search all components</span>
-        <TextField v-model="search" icon="search" type="search" placeholder="Search all components" />
-      </label>
+    <Tabs v-model="tab" :tabs="tabs" class="mb-5" list-class="px-0!" :aria-label="$t('library.components.title')" />
+
+    <div class="grid items-start gap-6 lg:grid-cols-2 2xl:grid-cols-[minmax(0,1fr)_minmax(0,40rem)]">
+      <div class="min-w-0">
+        <div class="mb-4 flex flex-wrap items-center gap-2">
+          <TextField v-model="search" size="sm" icon="search" type="search" class="min-w-0 flex-1 basis-48 max-sm:basis-full" :placeholder="$t('library.components.search')" :aria-label="$t('library.components.search')" />
+          <Select
+            v-model="kind"
+            size="sm"
+            class="w-36 max-sm:flex-1"
+            :aria-label="$t('library.components.type')"
+            :options="[
+              { label: $t('library.components.anyType'), value: '' },
+              { label: $t('library.components.kind.block'), value: 'block' },
+              { label: $t('library.components.kind.inline'), value: 'inline' },
+              { label: $t('library.components.kind.override'), value: 'override' },
+            ]"
+          />
+          <Segmented
+            v-model="layout"
+            icon-only
+            :aria-label="$t('library.components.layout')"
+            :options="[
+              { label: $t('library.components.asList'), value: 'list', icon: 'list' },
+              { label: $t('library.components.asCards'), value: 'cards', icon: 'layout-grid' },
+            ]"
+          />
+          <span role="status" class="sr-only">{{ $t("library.components.found", { count: listed.length }) }}</span>
+        </div>
+
+        <section v-for="g in groups" :key="g.key" class="mb-7">
+          <div v-if="tab === 'all' || 'theme' in g" class="mb-1.5 flex min-h-8 flex-wrap items-center gap-2 px-3">
+            <h2 class="text-sm font-semibold text-ink [overflow-wrap:anywhere]">{{ g.title }}</h2>
+            <span class="text-xs tabular-nums text-muted">{{ g.entries.length }}</span>
+            <template v-if="'theme' in g && g.theme">
+              <Badge v-if="!g.theme.published" tone="muted">{{ $t("library.components.notPublished") }}</Badge>
+              <LinkButton v-if="canTheme" size="xs" variant="ghost" class="ml-auto" :to="`/settings/themes/${g.theme.id}`" :aria-label="$t('library.components.manageThisTheme', { name: g.theme.name })">
+                {{ $t("library.components.manageTheme") }}
+              </LinkButton>
+            </template>
+          </div>
+          <ComponentRows :entries="g.entries" :chosen="entry?.key ?? null" :cards="layout === 'cards'" :menu="menu" @choose="choose" @open="open" />
+        </section>
+
+        <template v-if="!listed.length">
+          <EmptyState v-if="search || kind" icon="search" :title="$t('library.components.none.title')" :description="$t('library.components.none.about')" compact />
+          <EmptyState v-else-if="tab === 'theme'" icon="palette" :title="$t('library.components.none.themes')" :description="$t('library.components.none.themesAbout')" compact />
+          <EmptyState v-else icon="puzzle" :title="$t('library.components.none.own')" :description="$t('library.components.none.ownAbout')" compact>
+            <Button v-if="canEdit" icon="plus" @click="creating = true">{{ $t("library.components.new.button") }}</Button>
+          </EmptyState>
+        </template>
+      </div>
+
+      <aside v-if="wide && entry" class="sk-scroll sk-card sticky top-0 max-h-[calc(100dvh-6rem)] overflow-y-auto p-4 max-lg:hidden xl:p-5" :aria-label="$t('library.components.preview')">
+        <ComponentPreview v-model:theme="themeId" :entry="entry" :tokens="tokens" :themes="themes" :menu="menu(entry)" :actions="actions(entry)" />
+      </aside>
     </div>
 
-    <section class="mb-9">
-      <ul v-if="owned.length" class="grid gap-3 @xl/page:grid-cols-2 @4xl/page:grid-cols-3">
-        <li v-for="c in owned" :key="c.id" :class="['sk-card group relative flex min-w-0 flex-col p-4 transition duration-150', canEdit && 'hover:border-accent/60 hover:shadow-sm focus-within:border-accent']">
-          <div class="mb-3 flex items-center gap-2.5">
-            <span :class="['grid size-10 shrink-0 place-items-center rounded-xl', iconTone[iconFor(c)] || 'bg-accent-soft text-accent']"><Icon :name="iconFor(c)" :size="20" /></span>
-            <NuxtLink :to="canEdit ? `/library/components/${c.id}` : undefined" class="min-w-0 flex-1 font-semibold text-ink after:absolute after:inset-0 after:rounded-xl [overflow-wrap:anywhere]">
-              {{ c.label }}
-            </NuxtLink>
-            <Badge v-if="c.plugin" tone="muted" :title="`Comes with the plugin ${c.plugin}`">Plugin</Badge>
-            <Badge v-if="!c.enabled" tone="muted">Off</Badge>
-            <Menu v-if="canEdit" :items="rowMenu(c)" placement="bottom-end">
-              <Button size="sm" variant="ghost" square icon="ellipsis" class="relative -mr-1" :aria-label="'More options for ' + c.label" />
-            </Menu>
-          </div>
-          <p class="mb-4 flex-1 text-sm leading-relaxed text-muted [overflow-wrap:anywhere]">{{ c.description || "No description" }}</p>
-          <div class="flex items-center gap-2 border-t border-line pt-3 text-xs text-muted">
-            <code class="min-w-0 flex-1 truncate font-mono text-[0.6875rem] text-ink-2">{{ c.name }}</code>
-            <span class="shrink-0 rounded bg-sunken px-1.5 py-0.5">{{ c.inline ? "Inline" : "Block" }}</span>
-            <span class="shrink-0">{{ c.usedIn ? plural(c.usedIn, "use") : "Unused" }}</span>
-          </div>
-        </li>
-        <li v-if="canEdit && !term">
-          <button type="button" class="flex size-full min-h-24 flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-line-strong p-4 text-sm text-muted transition-colors hover:border-accent hover:bg-accent-soft hover:text-accent" @click="openNew">
-            <Icon name="plus" :size="20" />
-            <span class="font-medium text-ink">Create from a starter</span>
-            <span class="text-xs">{{ STARTER_EXAMPLES.length }} examples or a blank component</span>
-          </button>
-        </li>
-      </ul>
-      <p v-else-if="term" class="text-sm text-muted">No custom components match this search.</p>
-      <EmptyState v-else icon="puzzle" title="No custom components yet" description="Create a shared building block from a starter or a blank template." compact />
-    </section>
+    <!-- Where there is no room beside the list. -->
+    <Sheet v-model:open="sheet" :title="entry?.label" width-class="w-[min(100vw,560px)]">
+      <div v-if="entry" class="sk-scroll min-h-0 flex-1 overflow-y-auto p-4">
+        <ComponentPreview v-model:theme="themeId" :entry="entry" :tokens="tokens" :themes="themes" :menu="menu(entry)" :actions="actions(entry)" in-sheet />
+      </div>
+    </Sheet>
 
-    <section>
-      <h2 class="mb-2 flex items-center gap-2 text-base font-semibold text-ink">Built in <Badge tone="muted">{{ standard.length }}</Badge></h2>
-      <p class="mb-2 text-sm text-muted">Use these in any report or finding, or add their tags to a custom template.</p>
-      <ul v-if="standard.length" class="grid gap-x-8 @2xl/page:grid-cols-2">
-        <li v-for="c in standard" :key="c.name" class="flex items-start gap-3 border-b border-line py-3">
-          <span class="grid size-8 shrink-0 place-items-center rounded-lg border border-line bg-panel text-ink-2"><Icon :name="c.icon" :size="16" /></span>
-          <div class="min-w-0">
-            <p class="flex flex-wrap items-center gap-x-2 text-sm font-medium text-ink">
-              {{ c.label }} <code class="select-all font-mono text-xs font-normal text-muted">&lt;{{ c.name }} /&gt;</code>
-            </p>
-            <p class="mt-0.5 text-xs leading-relaxed text-muted">{{ c.description }}</p>
-          </div>
-        </li>
-      </ul>
-      <p v-else class="text-sm text-muted">No built-in components match this search.</p>
-    </section>
-
-    <Dialog :open="!!pendingDelete" title="Delete component?" size="sm" @update:open="(v) => { if (!v) pendingDelete = null }">
-      <p class="text-sm text-ink-2">This permanently removes {{ pendingDelete?.label }} from the library.</p>
+    <Dialog :open="!!pendingDelete" :title="$t('library.components.deleteTitle')" size="sm" @update:open="(v) => { if (!v) pendingDelete = null }">
+      <p class="text-sm text-ink-2">{{ $t("library.components.deleteAbout", { name: pendingDelete?.label ?? "" }) }}</p>
       <template #footer>
-        <Button variant="ghost" @click="pendingDelete = null">Cancel</Button>
-        <Button variant="danger" @click="pendingDelete && remove(pendingDelete)">Delete</Button>
+        <Button variant="ghost" @click="pendingDelete = null">{{ $t("app.common.cancel") }}</Button>
+        <Button variant="danger" @click="pendingDelete && remove(pendingDelete)">{{ $t("library.components.delete") }}</Button>
       </template>
     </Dialog>
-
-    <Dialog v-model:open="creating" title="New component" size="lg">
-      <form class="flex flex-col gap-4" @submit.prevent="create">
-        <TextField v-model="form.label" label="Name" placeholder="e.g. Risk matrix" autofocus :error="nameError" :help="name ? `Inserted as {{${name}}}` : 'Testers search for it by this name.'" />
-        <Field label="Start from">
-          <div class="grid gap-2 sm:grid-cols-2">
-            <button
-              v-for="o in starts"
-              :key="o.id"
-              type="button"
-              :class="['rounded-sm border px-3 py-2.5 text-left transition-colors', form.start === o.id ? 'border-accent bg-accent-soft' : 'border-line hover:bg-hover']"
-              :aria-pressed="form.start === o.id"
-              @click="startFrom(o.id)"
-            >
-              <p class="flex items-center gap-2 text-sm font-medium text-ink"><Icon :name="o.icon" :size="15" class="text-accent" />{{ o.label }}<Icon v-if="o.id === form.start" name="check" :size="15" class="ml-auto text-accent" /></p>
-              <p class="mt-0.5 text-xs text-muted">{{ o.description }}</p>
-            </button>
-          </div>
-        </Field>
-      </form>
+    <Dialog :open="!!bound" :title="$t('library.components.bound.title')" size="sm" @update:open="(v) => { if (!v) bound = null }">
+      <p class="text-sm leading-relaxed text-ink-2">{{ $t("library.components.bound.about", { name: bound?.entry.label ?? "", theme: bound?.entry.theme?.name ?? "" }) }}</p>
+      <ul class="mt-3 list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-ink-2">
+        <li v-for="n in bound?.needs" :key="n" class="[overflow-wrap:anywhere]">{{ n }}</li>
+      </ul>
       <template #footer>
-        <Button variant="ghost" @click="creating = false">Cancel</Button>
-        <Button variant="primary" :loading="busy" :disabled="!name || !!nameError" @click="create">Create and open</Button>
+        <Button variant="ghost" @click="bound = null">{{ $t("app.common.cancel") }}</Button>
+        <LinkButton v-if="bound && canTheme" variant="primary" :to="designer(bound.entry)!">{{ $t("library.components.editInTheme") }}</LinkButton>
       </template>
     </Dialog>
+    <NewComponentDialog v-model:open="creating" :taken="own.map((c) => c.name)" />
   </PageBody>
 </template>

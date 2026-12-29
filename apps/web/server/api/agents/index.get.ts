@@ -1,4 +1,4 @@
-import { always, yesFirst } from "@flawtrail/db";
+import { always, and, yesFirst } from "@flawtrail/db";
 
 // AI agents and scanner accounts: who owns them, their API keys
 // (never the secrets) and the engagements they work in.
@@ -8,12 +8,15 @@ export default defineEventHandler(async (event) => {
     .orderBy([yesFirst((u) => u.isActive), (u) => u.name.asc()])
     .include("owner", (u) => u.with(ACCOUNT))
     .include("role", (r) => always(r.select("key", "name")))
-    .include("tokens", (t) => t.orderBy((t) => t.createdAt.desc()).select("id", "name", "prefix", "rights", "followsOwner", "everywhere", "engagementIds", "lastUsedAt", "lastUsedIp", "expiresAt", "revokedAt", "createdAt"))
+    .include("tokens", (t) => t.orderBy((t) => t.createdAt.desc()).select("id", "name", "prefix", "rights", "followsOwner", "everywhere", "engagementIds", "lastUsedAt", "lastUsedIp", "expiresAt", "revokedAt", "createdAt", "createdById"))
     .include("memberships", (m) => m.orderBy((m) => m.addedAt.desc()).select("role", "engagementId").include("engagement", (e) => always(e.select("id", "code", "title", "status"))))
     .include("connections", (c) => c.orderBy((c) => c.lastUsedAt.desc({ nulls: "last" })).limit(1).select("lastUsedAt"))
     .include("findingsCreated", (f) => f.count())
     .all();
   const mine = new Set((await db.Engagement.where((e) => e.id.in(agents.flatMap((a) => a.memberships.map((m) => m.engagementId)))).where(fullScope(me)).select("id").all()).map((e) => e.id));
+  // A key can work on report themes while whoever made it can.
+  const makers = agents.flatMap((a) => a.tokens.flatMap((t) => (t.rights.includes("themes") && t.createdById ? [t.createdById] : [])));
+  const designers = new Set((await db.User.where((u) => and(u.id.in(makers), u.isActive.eq(true))).with(ACCOUNT).all()).filter((u) => mayGiveThemes(accountOf(u))).map((u) => u.id));
   const iso = (d: Date | null) => d?.toISOString() ?? null;
   return agents.map(({ memberships: on, ...a }) => {
     const memberships = on.filter((m) => mine.has(m.engagementId));
@@ -26,7 +29,7 @@ export default defineEventHandler(async (event) => {
       /** Made for an app that somebody connected by signing in. */
       connectedApp: isConnectedApp(a.email),
       /** `plans`: they can lead the engagements that a key of it makes. `reachesMore`: for customers that you don't reach. `mayFollow`: you can make a key that opens all of theirs. */
-      owner: a.owner && { id: a.owner.id, name: a.owner.name, isActive: a.owner.isActive, plans: mayLeadFor(a.owner), reachesMore: reachesMore(a.owner, me), mayFollow: mayFollow(a.owner, me) },
+      owner: a.owner && { id: a.owner.id, name: a.owner.name, isActive: a.owner.isActive, plans: mayLeadFor(a.owner), reachesMore: reachesMore(a.owner, me), mayFollow: mayFollow(a.owner, me), consultant: !!a.owner.vendorId },
       role: a.role,
       createdAt: a.createdAt.toISOString(),
       lastActiveAt: used ? new Date(used).toISOString() : null,
@@ -37,6 +40,8 @@ export default defineEventHandler(async (event) => {
         prefix: t.prefix,
         rights: t.rights,
         reach: reachOf(t),
+        /** It has the right to report themes, and nobody any more who gives it that. */
+        lostThemes: t.rights.includes("themes") && (!designers.has(t.createdById ?? "") || !!a.owner?.vendorId),
         /** What it was limited to, as far as you can open those and the agent is still on them. */
         engagementIds: t.engagementIds.filter((id) => memberships.some((m) => m.engagement.id === id)),
         lastUsedAt: iso(t.lastUsedAt),

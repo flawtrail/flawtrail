@@ -1,0 +1,17 @@
+{
+  "scopeName": "source.css.flawtrail",
+  "patterns": [{ "include": "#expression" }, { "include": "source.css" }],
+  "injections": {
+    "L:source.css.flawtrail -meta.embedded.expression.flawtrail": { "patterns": [{ "include": "#expression" }] }
+  },
+  "repository": {
+    "expression": {
+      "begin": "\\{\\{([#/]?(?:if|elif|else|each)\\b)?",
+      "beginCaptures": { "0": { "name": "punctuation.section.embedded.begin.flawtrail" }, "1": { "name": "keyword.control.flawtrail" } },
+      "end": "\\}\\}",
+      "endCaptures": { "0": { "name": "punctuation.section.embedded.end.flawtrail" } },
+      "name": "meta.embedded.expression.flawtrail",
+      "patterns": [{ "include": "source.js#expression" }]
+    }
+  }
+}

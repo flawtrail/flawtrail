@@ -176,7 +176,7 @@ describe("theme code", () => {
   it("shows a broken template in the preview but refuses to print it", async () => {
     const code = pack({ templates: { finding: "<p>{{ nope.title }}</p>", header: "<p>{{ nope.title }}</p>" } });
     const one = await ssr(() => h(ComponentHost, { name: "finding", props: { id: SAMPLE_REPORT_DATA.findings[0]!.id }, inline: false, ctx: context({ code }) }));
-    expect(one).toContain("Theme template finding: cannot read");
+    expect(one).toContain("Theme template finding, line 1: cannot read");
     expect(pageTemplates(context({ code }), null)("header", page)![0]!.textContent).toContain("Theme template header");
     expect(() => pageTemplates(context({ code }, {}, "print"), null)("header", page)).toThrow(/cannot read/);
   });
@@ -410,6 +410,9 @@ describe("Flawtrail", () => {
       expect(Math.min(d.x, d.y, 2100 - d.x, 2300 - d.y)).toBeGreaterThan(d.r);
       for (const e of lots.dots.slice(i + 1)) expect(Math.hypot(d.x - e.x, d.y - e.y)).toBeGreaterThan(d.r + e.r);
     }
+    // Small numbers need more than the colours of the logo give.
+    const small = [...lots.dots, ...(await drawn(many(400).map((f) => ({ ...f, status: "risk_accepted" as const })))).dots].filter((d) => d.r < 260);
+    for (const d of small) expect(contrast(d.fill!, "#ffffff")).toBeGreaterThanOrEqual(4.5);
     expect(lots.note).toContain("There isn’t room for all 400 here.");
     expect(lots.box.querySelectorAll(".fl-list tbody tr")).toHaveLength(10);
     expect(words(lots.box.querySelector(".fl-more"))).toBe("These are the first 10 of 400, the most serious ones. All of them are in the report.");

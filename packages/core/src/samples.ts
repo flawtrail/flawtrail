@@ -180,11 +180,12 @@ export const SAMPLE_SECTIONS: { id: string; title: string; content: DocNode }[] 
 ];
 
 export const SAMPLE_DOCUMENT: DocNode = composeReport(SAMPLE_SECTIONS, SAMPLE_REPORT_DATA);
-/** The sample with something in every field that a theme asks for. */
-export function sampleReport({ findingFields: asked }: { findingFields: AskedField[] }): ReportData {
-  if (!asked.length) return SAMPLE_REPORT_DATA;
-  const value = (f: AskedField, i: number) => ({ text: "Example", number: i + 1, date: `2026-11-${String(4 + i).padStart(2, "0")}`, select: f.options[i % f.options.length], boolean: i % 2 === 0, url: "https://example.com" })[f.type];
-  return { ...SAMPLE_REPORT_DATA, findings: SAMPLE_REPORT_DATA.findings.map((f, i) => ({ ...f, fields: asked.flatMap((a) => asPrinted(a, value(a, i), "en") ?? []) })) };
+/** Made-up data with something in every field that a theme asks for. */
+export function withAskedFields(data: ReportData, { findingFields: asked }: { findingFields: AskedField[] }, lang = "en"): ReportData {
+  if (!asked.length) return data;
+  const value = (f: AskedField, i: number) => ({ text: lang === "nb" ? "Et eksempel" : "Example", number: i + 1, date: `2026-11-${String(4 + (i % 26)).padStart(2, "0")}`, select: f.options[i % f.options.length], boolean: i % 2 === 0, url: "https://example.com" })[f.type];
+  return { ...data, findings: data.findings.map((f, i) => ({ ...f, fields: asked.flatMap((a) => asPrinted(a, value(a, i), lang) ?? []) })) };
 }
+export const sampleReport = (theme: { findingFields: AskedField[] }): ReportData => withAskedFields(SAMPLE_REPORT_DATA, theme);
 /** Enough of it to tell themes apart: the summary and the table of findings. */
 export const SAMPLE_BRIEF: DocNode = composeReport(SAMPLE_SECTIONS.filter((s) => s.id === "summary" || s.id === "overview"), SAMPLE_REPORT_DATA);

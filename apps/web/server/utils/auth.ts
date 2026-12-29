@@ -25,6 +25,8 @@ export interface SessionUser {
   tokenId?: string;
   /** Agent requests: what the token or connection may do besides reading. agentRefusal in agent-rights.ts decides with it. */
   rights?: readonly TokenRight[];
+  /** Agent requests: who made the key or connected the app, as they are now. For what ends when they may no longer do it themselves (agentRefusal). */
+  givenBy?: SessionUser;
   /** Agent requests: the only engagements this key opens. Missing: all that the agent is on. */
   onlyIn?: readonly string[];
   /**
@@ -113,7 +115,7 @@ export async function requireApiKey(event: H3Event, token: string, resource: Res
   await throttle(event, "api-token", { limit: 600, windowMs: 60_000, lockMs: 60_000 });
   const hash = createHash("sha256").update(token).digest("hex");
   const [t, rules] = await Promise.all([db.ApiToken.where({ tokenHash: hash }).with(withOwner).first(), connectionRules()]);
-  const agent = callerOfKey(t, rules);
+  const agent = await callerWithGiver(t, rules);
   if (!t || !agent) throw sayError(401, t && !isOver(t) ? "token.stopped" : "token.unknown");
   // Over MCP it is an AI that writes, and what an AI writes waits in triage. So there it comes in as an agent.
   if (isOwnKey(agent) && resource === "mcp") throw sayError(403, "token.notMcp");
@@ -148,7 +150,7 @@ export function callerOfKey(t: ApiKey | null, rules: ConnectionRules): SessionUs
     if (!mayHaveKeys(account, rules)) return null;
     // It does what an agent does and nothing else, whatever they may do in the app.
     const permissions = AGENT_PERMISSIONS.filter((p) => p !== "imports.run" || can(account, p));
-    return { ...caller, kind: "agent", permissions, actsFor: { ...account, ...reach, via: "own", direct: true } };
+    return { ...caller, kind: "agent", permissions, givenBy: account, actsFor: { ...account, ...reach, via: "own", direct: true } };
   }
   if (t.followsOwner) {
     const { owner } = t.user;
@@ -156,4 +158,12 @@ export function callerOfKey(t: ApiKey | null, rules: ConnectionRules): SessionUs
     return { ...caller, actsFor: { ...accountOf(owner), ...reach, via: "agent", direct: false } };
   }
   return { ...caller, ...(!t.everywhere && { onlyIn: t.engagementIds }) };
+}
+
+/** The same, with who made an agent's key when that counts. Without them it doesn't get what depends on them. */
+export async function callerWithGiver(t: ApiKey | null, rules: ConnectionRules): Promise<SessionUser | null> {
+  const caller = callerOfKey(t, rules);
+  if (!t?.createdById || !caller?.rights?.includes("themes") || caller.givenBy || t.user.owner?.vendorId) return caller;
+  const maker = await db.User.where({ id: t.createdById, isActive: true }).with(ACCOUNT).first();
+  return { ...caller, ...(maker && { givenBy: accountOf(maker) }) };
 }

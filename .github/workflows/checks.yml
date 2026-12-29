@@ -60,12 +60,44 @@ jobs:
       # Two at a time, as many as the machine has processors, and each test may take
       # longer than the five seconds that are plenty on a desk.
       - run: pnpm test --concurrency=2 --filter='!@flawtrail/plugins' -- --testTimeout=30000
+      # Tried on three systems below.
+      - run: pnpm --filter @flawtrail/theme-kit build
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: theme-kit, path: packages/theme-kit/dist/*.tgz, retention-days: 1 }
+      # With that kit inside.
+      - run: pnpm --filter @flawtrail/vscode build
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: vscode-extension, path: packages/vscode/dist/*.vsix }
       - name: The website builds, and every link in it leads somewhere
         run: pnpm --filter @flawtrail/website build
       - name: The website is accessible, as far as a program can tell
         run: pnpm --filter @flawtrail/website test:e2e
       - name: Known vulnerabilities in dependencies
         run: pnpm audit
+
+  # As people get it: one file, in an empty folder, with the browser that is there.
+  theme-kit:
+    name: The theme kit on ${{ matrix.system }}
+    needs: code
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix: { system: [ubuntu-24.04, macos-15, windows-2025] }
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: theme-kit }
+      - name: It starts a theme, looks at its pages and makes its files
+        shell: bash
+        run: |
+          kit() { npx --yes ./flawtrail-theme-kit-*.tgz "$@"; }
+          kit init kelpie --name "Kelpie Pay"
+          kit check kelpie --visual --sample 5
+          kit render kelpie --format pdf --out kelpie.pdf
+          kit render kelpie --format docx --out kelpie.docx
+          test "$(head -c 4 kelpie.pdf)" = %PDF
 
   # Each runs its plugin in the real sandbox, which takes a processor to itself. So they
   # have machines of their own.

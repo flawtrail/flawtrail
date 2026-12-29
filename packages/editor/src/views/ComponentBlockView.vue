@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { NodeViewWrapper, nodeViewProps } from "@tiptap/vue-3";
+import { componentTitle } from "@flawtrail/core";
 import { ComponentHost } from "@flawtrail/renderer";
 import { Icon } from "@flawtrail/ui";
 import { useEditorEnv } from "../context";
@@ -25,7 +26,7 @@ function select() {
   <NodeViewWrapper class="sk-cmp sk-ed-cmp" :data-name="name" :data-selected="selected || undefined">
     <div class="sk-ed-cmp-label" contenteditable="false" data-drag-handle @mousedown="select">
       <Icon :name="def?.icon ?? 'puzzle'" :size="12" />
-      <span>{{ def?.label ?? name }}</span>
+      <span>{{ def?.label ?? componentTitle(name) }}</span>
     </div>
     <div class="sk-ed-cmp-body" contenteditable="false" @dblclick="select">
       <ComponentHost :name="name" :props="(node.attrs.props as Record<string, unknown>) ?? {}" :inline="false" :ctx="env.renderCtx.value" />

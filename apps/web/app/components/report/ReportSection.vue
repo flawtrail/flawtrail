@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { DocNode } from "@flawtrail/core";
+import { SECTION_ROLES, type DocNode, type SectionRole } from "@flawtrail/core";
 import { DocumentRoot } from "@flawtrail/renderer";
 import { FlawtrailEditor, useEditorEnv } from "@flawtrail/editor";
 import { Button, Icon, Menu, Tooltip, type MenuEntry } from "@flawtrail/ui";
@@ -13,7 +13,7 @@ import type { AgentChange } from "~/utils/finding-types";
 // report room's fragment for this section.
 
 const props = defineProps<{
-  section: { id: string; title: string; content: DocNode | null; changedByAgent?: AgentChange | null };
+  section: { id: string; title: string; role: SectionRole | ""; content: DocNode | null; changedByAgent?: AgentChange | null };
   index: number;
   numbered: boolean;
   /** The live document of the report room; null = local, read-only rendering of `section.content`. */
@@ -31,6 +31,7 @@ const emit = defineEmits<{
   update: [doc: DocNode];
   focus: [];
   rename: [title: string];
+  role: [role: SectionRole | ""];
   add: [];
   remove: [];
   comments: [];
@@ -70,8 +71,15 @@ function focusText() {
 }
 defineExpose({ focusTitle, focusText });
 
+const roleItem = (role: SectionRole | ""): MenuEntry => ({
+  label: $t(`writing.sectionType.${role === "executive-summary" ? "executiveSummary" : role || "none"}`),
+  value: role || "none",
+  checked: props.section.role === role,
+  onSelect: () => emit("role", role),
+});
 const menu = computed<MenuEntry[]>(() => [
   { label: "Rename", icon: "pencil-line", onSelect: focusTitle },
+  { label: $t("writing.sectionType.title"), icon: "tag", children: [{ group: $t("writing.sectionType.about") }, ...SECTION_ROLES.map(roleItem), { separator: true }, roleItem("")] },
   { label: "Add section below", icon: "plus", onSelect: () => emit("add") },
   { separator: true },
   { label: "Delete section", icon: "trash-2", danger: true, onSelect: () => emit("remove") },

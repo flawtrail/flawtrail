@@ -1,0 +1,10 @@
+{
+  "$schema": "../../../schemas/component.schema.json",
+  "label": "Key figure",
+  "description": "One number, large, with what it counts",
+  "icon": "gauge",
+  "properties": [
+    { "key": "figure", "label": "Figure", "kind": "number", "default": 7 },
+    { "key": "label", "label": "What it counts", "kind": "text", "default": "systems tested" }
+  ]
+}

@@ -141,6 +141,7 @@ onBeforeUnmount(() => {
           <p class="text-sm text-ink [overflow-wrap:anywhere]">{{ summary || "Here is a suggestion." }}</p>
           <p class="mt-1.5 text-xs text-muted">You can see it in the preview. Nothing changes until you accept.</p>
         </div>
+        <slot name="proposed" />
         <div class="flex justify-end gap-2">
           <Button size="sm" variant="ghost" @click="decide(false)">Discard</Button>
           <Button size="sm" variant="primary" @click="decide(true)">Accept</Button>

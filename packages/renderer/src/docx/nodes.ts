@@ -1,14 +1,15 @@
 import { PageReference, TextRun } from "docx";
-import { Fragment, h, isVNode, normalizeClass, normalizeStyle, type FunctionalComponent, type VNode, type VNodeChild } from "vue";
+import { Fragment, h, isVNode, markRaw, normalizeClass, normalizeStyle, type FunctionalComponent, type VNode, type VNodeChild } from "vue";
 import { SEVERITIES, type DocNode, type ReportFinding } from "@flawtrail/core";
 import type { ComponentDef } from "../context";
+import { Budget } from "../custom/evaluate";
 import { safeImgSrc } from "../nodes/safe";
 import { renderTemplate, type RenderInput } from "../theme/program";
 import { buildThemeScope, findingScope } from "../theme/scope";
 import { themeVars } from "../theme-css";
 import { blocks, codeParagraph, codeRuns, documentBlocks, figure, tablePadding } from "./blocks";
-import { componentBlocks, componentInline, facts } from "./components";
-import { tall } from "./cover";
+import { builtinBlocks, builtinInline, facts } from "./components";
+import { tall, titleSize } from "./cover";
 import { BULLETS, S, cssColor, listStep, rule } from "./styles";
 import { mm } from "./text";
 import { alignment, gap, linkTo, paragraph, picture, severity, table, text, words, type Block, type Cell, type Inline, type Look, type Place, type Run, type Word } from "./word";
@@ -20,13 +21,19 @@ import { alignment, gap, linkTo, paragraph, picture, severity, table, text, word
 type Element = VNode & { type: string };
 
 /** Report content inside a template. Filled in by the document itself. */
-const Report: FunctionalComponent<{ doc: DocNode | null; range?: [number, number] }> = () => null;
-export const reportContent: RenderInput["blocks"] = (doc, range) => [h(Report, { doc, range })];
+const Report: FunctionalComponent<{ doc: DocNode | null; budget: Budget; range?: [number, number] }> = () => null;
+export const reportContent: NonNullable<RenderInput["blocks"]> = (doc, budget, range) => [h(Report, { doc, budget, range })];
 
 const BLOCKS = new Set("address article aside blockquote dd details div dl dt figcaption figure footer h1 h2 h3 h4 h5 h6 header hr li main nav ol p pre section summary table ul".split(" "));
 
 const isElement = (n: unknown): n is Element => isVNode(n) && typeof n.type === "string";
 export const childrenOf = (n: VNode): VNodeChild[] => (Array.isArray(n.children) ? (n.children as VNodeChild[]) : typeof n.children === "string" ? [n.children] : []);
+
+/** What a component with a template draws, and with what to go on inside it. */
+export function drawn(w: Word, def: ComponentDef, values: Record<string, unknown>): [Word, VNode[]] {
+  const around = { names: w.around?.names ?? [], budget: w.around?.budget ?? markRaw(new Budget()) };
+  return [{ ...w, around: { ...around, names: [...around.names, def.name] } }, [def.draw!({ values, ctx: w.ctx, around })]];
+}
 
 /** Fragments and lists opened up, empty values left out. */
 function flat(nodes: VNodeChild[]): (VNode | string)[] {
@@ -118,7 +125,7 @@ function piece(w: Word, n: VNode | string, run: Run): Piece[] {
   if (!isElement(n)) {
     const def = n.props?.def as ComponentDef | undefined;
     if (!def) return [];
-    return def.draw ? pieces(w, [def.draw(n.props as never)], run) : componentInline(w, def.name, n.props!.values, run);
+    return def.draw ? pieces(...drawn(w, def, n.props!.values), run) : builtinInline(w, def.name, n.props!.values, run);
   }
   if (n.type === "br") return [new TextRun({ break: 1 })];
   // Where a contents list of the theme's own shows the page of a heading.
@@ -219,17 +226,17 @@ export function nodeBlocks(w: Word, nodes: VNodeChild[], place: Place, look: Loo
 }
 
 /** The air over the title of a cover. A long title takes some of it, or what is below would end up on a second page. */
-const overTitle = ({ ctx, width }: Word) => Math.max(62 - tall(ctx.meta.title, ctx.tokens.cover.titleSize, width / mm(1), 1.08), 12);
+const overTitle = ({ ctx, width }: Word) => Math.max(62 - tall(ctx.meta.title, titleSize(ctx), width / mm(1), 1.08), 12);
 
 function nodeBlock(w: Word, n: VNode, place: Place, look: Look, run: Run): Block[] {
   if (n.type === Report) {
-    const { doc, range } = n.props as { doc: DocNode | null; range?: [number, number] };
-    return range ? documentBlocks(w, doc, range) : blocks(w, doc?.content, { ...place, shift: 3 });
+    const { doc, budget, range } = n.props as { doc: DocNode | null; budget: Budget; range?: [number, number] };
+    return range ? documentBlocks(w, doc, range) : blocks({ ...w, around: { names: w.around?.names ?? [], budget } }, doc?.content, { ...place, shift: 3 });
   }
   if (!isElement(n)) {
     const def = n.props?.def as ComponentDef | undefined;
     if (!def) return [];
-    return def.draw ? nodeBlocks(w, [def.draw(n.props as never)], place, look, run) : componentBlocks(w, def.name, n.props!.values, place);
+    return def.draw ? nodeBlocks(...drawn(w, def, n.props!.values), place, look, run) : builtinBlocks(w, def.name, n.props!.values, place);
   }
   const kids = childrenOf(n);
   const inner = runOf(w, n, run);
@@ -252,10 +259,12 @@ function nodeBlock(w: Word, n: VNode, place: Place, look: Look, run: Run): Block
     case "ol":
       return listOf(w, n, place, own, inner);
     case "figure": {
-      const inside = flat(kids);
-      const image = inside.find((k): k is Element => isElement(k) && (k.type === "img" || k.type === "svg"));
-      if (!image) break;
-      const title = nodeText(inside.filter((k) => isElement(k) && k.type === "figcaption"));
+      const inside = flat(kids).filter((k) => isElement(k) || nodeText([k]).trim());
+      const isCaption = (k: VNodeChild) => isElement(k) && k.type === "figcaption";
+      const [image, ...more] = inside.filter((k) => !isCaption(k));
+      // With a legend or a second picture it is no longer a picture with a caption, and all of it has to be there.
+      if (more.length || !isElement(image) || (image.type !== "img" && image.type !== "svg")) break;
+      const title = nodeText(inside.filter(isCaption));
       const src = image.type === "svg" ? svgSource(w, image) : safeImgSrc(image.props?.src);
       return figure(w, src, image.type === "svg" ? svgText(image) : attr(image, "alt"), title, place, { tall: 0.7, frame: has(n, "sk-c-evidence-img") });
     }

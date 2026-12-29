@@ -39,7 +39,7 @@ describe("the plugin for Claude Code", () => {
   });
 
   it("names tools that exist, and all of them", () => {
-    expect([...toolsIn(whole("pentest"))].sort()).toEqual(Object.keys(MCP_INPUTS).sort());
+    expect([...new Set([...toolsIn(whole("pentest")), ...toolsIn(whole("make-theme"))])].sort()).toEqual(Object.keys(MCP_INPUTS).sort());
     for (const tool of toolsIn(whole("command-line"))) expect(Object.keys(MCP_INPUTS), tool).toContain(tool);
   });
 
@@ -73,10 +73,12 @@ describe("the plugin for Claude Code", () => {
   it("knows the files, themes and commands for making a theme", () => {
     const text = read(`${HOME}/skills/make-theme/SKILL.md`);
     const paths = [...text.matchAll(/`((?:docs|packages|themes)\/[\w./-]*)`/g)].map((m) => m[1]!);
-    expect(paths.length).toBeGreaterThan(7);
+    expect(paths.length).toBeGreaterThan(4);
     for (const p of paths) expect(existsSync(root + p), p).toBe(true);
-    const named = /most like what you want: ([\s\S]+?)\n4\./.exec(text)![1]!;
+    const named = /Of the themes that come with it,\s+([^.]+)\./.exec(text)![1]!;
     for (const [, id] of named.matchAll(/`([a-z-]+)`/g)) expect(existsSync(`${root}themes/${id}/theme.json`), id).toBe(true);
+    const kit = /COMMANDS: Record<string, Command> = \{ (.+) \}/.exec(read("packages/theme-kit/src/cli.ts"))![1]!.split(", ");
+    for (const [, command] of text.matchAll(/flawtrail-theme ([a-z]+)/g)) expect(kit).toContain(command);
     for (const [, command] of text.matchAll(/pnpm ([a-z]+:[a-z]+)/g)) expect(json("package.json").scripts, command).toHaveProperty([command!]);
     for (const [, section] of text.matchAll(/"builtin": "(\w+)"/g)) expect(THEME_SECTIONS).toContain(section);
     expect(read("packages/core/src/theme-packages.ts")).toContain("export const STANDARD_THEME_CODE");
@@ -96,7 +98,7 @@ describe("the plugin for Claude Code", () => {
 
   it.each(skills)("%s has the scripts it names", (name) => {
     const text = read(`${HOME}/skills/${name}/SKILL.md`);
-    const scripts = [...text.matchAll(/^node (\S+\.mjs)/gm)].map((m) => m[1]!);
+    const scripts = [...text.matchAll(/\bnode ([\w-]+\.mjs)/g)].map((m) => m[1]!);
     // And what those are made of.
     for (const script of scripts) for (const [, part] of read(`${HOME}/skills/${name}/${script}`).matchAll(/ from "\.\/(\S+)"/g)) scripts.push(part!);
     expect(new Set(scripts)).toEqual(new Set(readdirSync(`${root}${HOME}/skills/${name}`).filter((f) => f !== "SKILL.md" && f !== "references")));

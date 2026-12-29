@@ -10,6 +10,7 @@ import {
   reportFields,
   reportSubtitle,
   roleIn,
+  sectionRole,
   testTypeIn,
   type CvssVersion,
   type DocNode,
@@ -236,7 +237,7 @@ export async function loadReportSource(db: Db, engagementId: string, opts: LoadR
     sla: parseSla(settings?.slaDays),
     ...(fromPlugins.has("") && { plugins: fromPlugins.get("") }),
   };
-  const sections: ReportSectionInput[] = e.sections.map((s) => ({ id: s.id, title: s.title, content: asDoc(s.content) }));
+  const sections: ReportSectionInput[] = e.sections.map((s) => ({ id: s.id, title: s.title, role: sectionRole(s.role), content: asDoc(s.content) }));
   const asked = activityAsked(sections.map((s) => s.content));
   if (asked) data.activity = await activityFor(db, engagementId, asked);
 

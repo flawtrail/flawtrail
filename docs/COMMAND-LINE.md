@@ -93,6 +93,22 @@ flawtrail leads add "/api/export takes any customer id. Not tried with two accou
 `flawtrail scope` compares what is written in the scope. It stops nothing: an address that is on neither
 list is one to ask about.
 
+## Report themes
+
+Work on a [report theme](THEMES.md) with your own editor, and keep it in Git:
+
+```sh
+flawtrail theme pull "Kelpie Pay"             # into the folder kelpie-pay
+flawtrail theme check kelpie-pay              # what is wrong, by file and line
+flawtrail theme push kelpie-pay               # sends it, as a draft
+```
+
+A person looks at what you pushed and publishes it, in Flawtrail. When somebody changed the theme since you pulled it,
+nothing is sent. This needs the permission [*Make and edit report themes*](AGENTS.md#when-it-makes-report-themes).
+
+`flawtrail theme init`, `dev`, `render` and `pack` start `flawtrail-theme`, which shows the pages on your computer
+while you write, also without a Flawtrail.
+
 ## For an AI agent
 
 An agent that tests from a terminal can use the same command. With `flawtrail run --` in front of what

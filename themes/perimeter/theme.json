@@ -1,7 +1,7 @@
 {
   "id": "perimeter",
   "name": "Perimeter",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "For firms that test others: a floor plan with every finding as an open door, how you got in, and a statement the customer can show.",
   "publisher": "Flawtrail",
   "license": "MIT",
@@ -36,6 +36,6 @@
     },
     "tables": { "style": "minimal", "borderColor": "#d9d5c8", "headerBackground": "#f6f4ec", "stripe": "#faf9f4" },
     "components": { "radius": 0, "calloutStyle": "tinted" },
-    "severity": { "critical": "#7d0d1c", "high": "#d9361a", "medium": "#f0922b", "low": "#4d7f92", "info": "#c2c8ca", "style": "solid" }
+    "severity": { "critical": "#7d0d1c", "high": "#d9361a", "medium": "#f0922b", "low": "#4c7d90", "info": "#c2c8ca", "style": "solid" }
   }
 }

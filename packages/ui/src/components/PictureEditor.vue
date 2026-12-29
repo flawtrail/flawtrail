@@ -516,7 +516,7 @@ const holds = computed(() => {
           class="sk-float sk-dialog relative flex h-dvh w-full min-w-0 flex-col overflow-hidden outline-none max-sm:rounded-none sm:h-[min(94dvh,68rem)] sm:max-w-[96rem]"
           @keydown="onKey"
         >
-          <header class="flex shrink-0 items-start gap-3 px-4 pb-2 pt-3 sm:px-5 sm:pt-4">
+          <div class="flex shrink-0 items-start gap-3 px-4 pb-2 pt-3 sm:px-5 sm:pt-4">
             <div class="min-w-0 flex-1">
               <ArkDialog.Title class="text-md font-semibold text-ink">{{ title }}</ArkDialog.Title>
               <!-- Two lines on a phone whatever it says, so that the picture doesn't jump. -->
@@ -525,7 +525,7 @@ const holds = computed(() => {
             <button type="button" class="-mr-1.5 grid size-7 shrink-0 place-items-center rounded-md text-muted hover:bg-hover hover:text-ink max-sm:size-9" aria-label="Close" :disabled="busy" @click="askToClose">
               <X :size="16" />
             </button>
-          </header>
+          </div>
 
           <div class="flex shrink-0 items-center gap-1 border-line px-2 py-1.5 max-sm:order-3 max-sm:justify-between max-sm:border-t sm:border-b sm:px-4 sm:pb-2.5">
             <div role="toolbar" aria-label="Tools" class="flex items-center gap-0.5 max-sm:min-w-0 max-sm:flex-1 sm:gap-1">

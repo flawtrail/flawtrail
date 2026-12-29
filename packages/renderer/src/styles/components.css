@@ -285,6 +285,12 @@
   font-weight: 650;
   fill: var(--d-heading);
 }
+.sk-doc .sk-c-gauge {
+  max-width: 100%;
+}
+.sk-doc .sk-c-gauge-track {
+  fill: color-mix(in srgb, var(--d-border) 70%, var(--d-bg));
+}
 .sk-doc .sk-c-donut-legend {
   flex: 1 1 60mm;
   border-collapse: collapse;

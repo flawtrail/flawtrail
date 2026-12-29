@@ -1,0 +1,495 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/flawtrail/flawtrail/main/packages/theme-kit/schemas/report.schema.json",
+  "title": "A made-up report to look at a Flawtrail report theme with",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 300
+    },
+    "subtitle": {
+      "default": "",
+      "type": "string",
+      "maxLength": 500
+    },
+    "language": {
+      "default": "en",
+      "type": "string",
+      "maxLength": 20,
+      "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8}){0,3}$"
+    },
+    "customer": {
+      "default": "",
+      "type": "string",
+      "maxLength": 200
+    },
+    "author": {
+      "default": "",
+      "type": "string",
+      "maxLength": 200
+    },
+    "reference": {
+      "default": "",
+      "type": "string",
+      "maxLength": 80
+    },
+    "version": {
+      "default": "1.0",
+      "type": "string",
+      "maxLength": 40
+    },
+    "date": {
+      "default": "2026-12-11",
+      "type": "string",
+      "pattern": "^\\d{4}-\\d\\d-\\d\\d$"
+    },
+    "label": {
+      "default": "",
+      "description": "The key of a classification in the theme: confidential",
+      "type": "string",
+      "maxLength": 60
+    },
+    "type": {
+      "default": "",
+      "description": "Web application penetration test",
+      "type": "string",
+      "maxLength": 300
+    },
+    "startDate": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d\\d-\\d\\d$"
+    },
+    "endDate": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d\\d-\\d\\d$"
+    },
+    "team": {
+      "default": [],
+      "maxItems": 50,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "role": {
+            "default": "",
+            "type": "string",
+            "maxLength": 300
+          },
+          "organisation": {
+            "default": "",
+            "type": "string",
+            "maxLength": 300
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "systems": {
+      "default": [],
+      "maxItems": 200,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "maxLength": 20
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "criticality": {
+            "default": "medium",
+            "type": "string",
+            "enum": [
+              "critical",
+              "high",
+              "medium",
+              "low"
+            ]
+          },
+          "owner": {
+            "default": "",
+            "type": "string",
+            "maxLength": 300
+          }
+        },
+        "required": [
+          "key",
+          "name"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "scope": {
+      "default": [],
+      "maxItems": 500,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "default": "url",
+            "type": "string",
+            "enum": [
+              "url",
+              "domain",
+              "host",
+              "ip_range",
+              "api",
+              "mobile_app",
+              "repository",
+              "cloud_account",
+              "other"
+            ]
+          },
+          "value": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "notes": {
+            "default": "",
+            "type": "string",
+            "maxLength": 1000
+          },
+          "inScope": {
+            "default": true,
+            "type": "boolean"
+          },
+          "system": {
+            "default": "",
+            "type": "string",
+            "maxLength": 300
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "findings": {
+      "default": [],
+      "maxItems": 500,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "severity": {
+            "description": "Left out: the one of its CVSS score, or else info",
+            "type": "string",
+            "enum": [
+              "critical",
+              "high",
+              "medium",
+              "low",
+              "info"
+            ]
+          },
+          "cvss": {
+            "default": "",
+            "description": "The vector: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+            "type": "string",
+            "maxLength": 300
+          },
+          "cwe": {
+            "default": "",
+            "description": "The number: 89",
+            "type": "string",
+            "maxLength": 10
+          },
+          "owasp": {
+            "default": "",
+            "description": "A03:2021",
+            "type": "string",
+            "maxLength": 20
+          },
+          "system": {
+            "default": "",
+            "type": "string",
+            "maxLength": 300
+          },
+          "affected": {
+            "default": [],
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          "description": {
+            "default": "",
+            "type": "string",
+            "maxLength": 100000,
+            "description": "Markdown"
+          },
+          "impact": {
+            "default": "",
+            "type": "string",
+            "maxLength": 100000,
+            "description": "Markdown"
+          },
+          "steps": {
+            "default": "",
+            "type": "string",
+            "maxLength": 100000,
+            "description": "Markdown"
+          },
+          "recommendation": {
+            "default": "",
+            "type": "string",
+            "maxLength": 100000,
+            "description": "Markdown"
+          },
+          "references": {
+            "default": [],
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 1000
+            }
+          },
+          "evidence": {
+            "default": [],
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "caption": {
+                  "default": "",
+                  "type": "string",
+                  "maxLength": 300
+                },
+                "picture": {
+                  "description": "A PNG, JPEG, WebP, GIF or SVG file beside this one, or in a folder there",
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "request": {
+                  "description": "A raw HTTP request",
+                  "type": "string",
+                  "maxLength": 100000
+                },
+                "response": {
+                  "description": "What the server answered",
+                  "type": "string",
+                  "maxLength": 100000
+                },
+                "output": {
+                  "description": "What a tool or a terminal said",
+                  "type": "string",
+                  "maxLength": 100000
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "in_progress",
+              "ready_for_retest",
+              "resolved",
+              "risk_accepted",
+              "false_positive"
+            ]
+          },
+          "retest": {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string",
+                "enum": [
+                  "passed",
+                  "failed"
+                ]
+              },
+              "date": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d\\d-\\d\\d$"
+              },
+              "note": {
+                "default": "",
+                "type": "string",
+                "maxLength": 100000,
+                "description": "Markdown"
+              },
+              "tester": {
+                "default": "",
+                "type": "string",
+                "maxLength": 300
+              }
+            },
+            "required": [
+              "result",
+              "date"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "attackPaths": {
+      "default": [],
+      "maxItems": 20,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "severity": {
+            "default": "high",
+            "type": "string",
+            "enum": [
+              "critical",
+              "high",
+              "medium",
+              "low",
+              "info"
+            ]
+          },
+          "outcome": {
+            "default": "",
+            "type": "string",
+            "maxLength": 1000
+          },
+          "steps": {
+            "maxItems": 30,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "default": "",
+                  "type": "string",
+                  "maxLength": 300
+                },
+                "text": {
+                  "default": "",
+                  "type": "string",
+                  "maxLength": 2000
+                },
+                "finding": {
+                  "description": "Its place in the list of findings, from 1",
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                }
+              },
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "title",
+          "steps"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "sections": {
+      "description": "Left out: a summary, the scope, the findings and the ratings",
+      "maxItems": 60,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "role": {
+            "default": "",
+            "description": "What it is, whatever it is called: a theme can print it in its own way",
+            "type": "string",
+            "enum": [
+              "executive-summary",
+              "introduction",
+              "scope",
+              "method",
+              "findings",
+              "recommendations",
+              "conclusion",
+              "appendix",
+              ""
+            ]
+          },
+          "content": {
+            "default": [],
+            "description": "Markdown, and components such as { \"component\": \"findings-table\" }. finding-details prints every finding",
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100000,
+                  "description": "Markdown"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "component": {
+                      "type": "string",
+                      "maxLength": 60
+                    },
+                    "properties": {
+                      "default": {},
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {}
+                    }
+                  },
+                  "required": [
+                    "component"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "title"
+  ],
+  "additionalProperties": false
+}

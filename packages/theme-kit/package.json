@@ -1,0 +1,43 @@
+{
+  "name": "@flawtrail/theme-kit",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Make, look at and check report themes for Flawtrail on your own computer.",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "exports": {
+    "./schemas": "./src/schemas.ts"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "kit": "tsx src/from-source.ts",
+    "schemas": "tsx src/write-schemas.ts",
+    "test": "vitest run",
+    "typecheck": "vue-tsc --noEmit"
+  },
+  "dependencies": {
+    "@flawtrail/core": "workspace:*",
+    "@flawtrail/design": "workspace:*",
+    "@flawtrail/editor": "workspace:*",
+    "@flawtrail/i18n": "workspace:*",
+    "@flawtrail/plugin-kit": "workspace:*",
+    "@flawtrail/print": "workspace:*",
+    "@flawtrail/renderer": "workspace:*",
+    "@flawtrail/ui": "workspace:*",
+    "puppeteer-core": "^26.3.0",
+    "vue": "^3.5.48",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^24.10.1",
+    "@vitejs/plugin-vue": "^6.1.2",
+    "esbuild": "^0.28.2",
+    "tailwindcss": "^4.3.5",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2",
+    "vue-tsc": "^3.4.4"
+  }
+}

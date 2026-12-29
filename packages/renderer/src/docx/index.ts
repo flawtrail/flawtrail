@@ -1,8 +1,7 @@
 import { Document, Packer, TableOfContents, type EstimatedPageNumbers, type PageNumberEstimator } from "docx";
 import { estimatePageNumbersWith } from "docx/layout";
-import { docOutline, pageDimensions, type DocNode, type DocumentMeta, type FieldDefinition, type ReportData, type ThemeTokens } from "@flawtrail/core";
+import { BUILTIN_CATALOGUE, docOutline, pageDimensions, type DocNode, type DocumentMeta, type FieldDefinition, type ReportData, type ThemeTokens } from "@flawtrail/core";
 import type { VNode } from "vue";
-import { BUILTIN_CATALOGUE } from "../components/catalogue";
 import { createRenderContext, type RenderContext, type VersionEntry } from "../context";
 import { buildComponentRegistry, type CustomComponentSource } from "../custom";
 import { hasTemplate, renderTemplate } from "../theme/program";
@@ -111,12 +110,13 @@ export async function wordFile(report: PrintedReport, options: WordOptions): Pro
     meta,
     fieldDefs: report.fields,
     // Drawn by components.ts and nodes.ts, not by Vue.
-    components: buildComponentRegistry(BUILTIN_CATALOGUE.map((d) => ({ ...d, component: {} })), report.components),
+    components: buildComponentRegistry(BUILTIN_CATALOGUE.map((d) => ({ ...d, component: {} })), report.components, { code: tokens.code, blocks: (d, _, budget) => reportContent(d, budget) }),
     report: report.data,
     versions: report.versions,
     todoWords: report.todoWords,
     assetUrl: options.assetUrl,
     mode: "print",
+    format: "docx",
     now: options.now,
   });
 

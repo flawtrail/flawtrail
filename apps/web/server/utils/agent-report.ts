@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { EMPTY_DOC, OPEN_ENGAGEMENTS, defaultReportSections, docPlainText, type DocNode } from "@flawtrail/core";
+import { OPEN_ENGAGEMENTS, defaultReportSections, docPlainText, type DocNode } from "@flawtrail/core";
 import { and, type Db, everything, type Row, there } from "@flawtrail/db";
 import { normalizeDocument } from "@flawtrail/editor/collab";
 import type { z } from "zod";
@@ -8,10 +8,11 @@ import { isBlank, textForAgent, writeForAgent, type Written } from "./agent-text
 import type { agentNewSectionSchema, agentSectionSchema } from "./agent-tools";
 import type { SessionUser } from "./auth";
 import { steadyJson } from "./findings";
+import { languages } from "./languages";
 import { sayError } from "./say";
 
 // What an agent does with the report around the findings: it reads the sections, writes in
-// one, and adds one. Only with the permission "Edit the report", only until the report is
+// one, says what it is, and adds one. Only with the permission "Edit the report", only until the report is
 // delivered, and never where AI is turned off. It can't delete, move or rename a section,
 // and it can't deliver.
 //
@@ -30,7 +31,9 @@ const revisionOfSection = (doc: DocNode): string => createHash("sha256").update(
 
 /** What a new report says about what somebody has to write, with or without the TODO around it: older reports have none. */
 const guide = (doc: DocNode) => docPlainText(doc).trim().replace(/^\[TODO: ([^]*)\]$/, "$1");
-const guides = new Set(defaultReportSections().filter((s) => docPlainText(s.content).includes("[TODO: ")).map((s) => guide(s.content)));
+const guides = (lang: string) => defaultReportSections(lang).filter((s) => docPlainText(s.content).includes("[TODO: ")).map((s) => guide(s.content));
+/** Whether nothing but that is there. In any language, because the report may have got another one since. */
+const isGuide = (doc: DocNode): boolean => { const text = guide(doc); return !!text && languages().some((l) => guides(l.code).includes(text)); };
 
 /** Why nobody but people changes this report now, or null. */
 function shut(e: Pick<Row<"Engagement">, "status">): string | null {
@@ -50,24 +53,25 @@ async function reportFor(agent: SessionUser, id: string, writes: boolean, what?:
   return engagement;
 }
 
-const show = (s: { id: string; title: string }, doc: DocNode) => {
+const show = (s: { id: string; title: string; role: string }, doc: DocNode) => {
   const { markdown, kept } = textForAgent(doc);
   return {
     sectionId: s.id,
     title: s.title,
+    role: s.role,
     text: markdown,
     /** What the {{keep n}} in the text stand for. */
     keeps: kept.map((k) => k.label),
     revision: revisionOfSection(doc),
     /** The text only says what belongs here: nobody has written it yet. */
-    ...(guides.has(guide(doc)) && { guideOnly: true }),
+    ...(isGuide(doc) && { guideOnly: true }),
   };
 };
 
 export async function agentReadReport(agent: SessionUser, engagementId: string, sectionId?: string) {
   const e = await reportFor(agent, engagementId, false);
   await collabRooms.flush(`report:${engagementId}`);
-  const rows = await db.ReportSection.where((r) => and(r.engagementId.eq(engagementId), sectionId ? r.id.eq(sectionId) : everything())).orderBy((r) => r.order.asc()).select("id", "title", "content").all();
+  const rows = await db.ReportSection.where((r) => and(r.engagementId.eq(engagementId), sectionId ? r.id.eq(sectionId) : everything())).orderBy((r) => r.order.asc()).select("id", "title", "role", "content").all();
   if (sectionId && !rows.length) throw sayError(404, "missing.section");
   const unread = await unreadSections(engagementId);
   const writable = await assertedOr(async () => {
@@ -106,7 +110,7 @@ async function assertedOr(check: () => Promise<void>): Promise<string | null> {
 const STALE = Symbol("stale");
 
 /** Whose words it is, for the version and the activity. */
-const authorOf = (agent: SessionUser) => {
+export const authorOf = (agent: SessionUser) => {
   const person = writerOf(agent);
   return { id: (person ?? agent).id, via: person ? agent.actsFor!.app : "", actor: person ? { actor: person } : {} };
 };
@@ -121,7 +125,8 @@ async function assertStillOpen(tx: Tx, agent: SessionUser, engagementId: string)
 
 const list = (names: readonly string[]) => new Intl.ListFormat("en-GB").format(names);
 
-export async function writeSection(agent: SessionUser, sectionId: string, { revision, text, mode }: z.infer<typeof agentSectionSchema>) {
+export async function writeSection(agent: SessionUser, sectionId: string, { revision, text, role, mode }: z.infer<typeof agentSectionSchema>) {
+  if (text === undefined && role === undefined) agentError(400, "Send text, role or both.");
   const known = await db.ReportSection.where({ id: sectionId }).select("engagementId").first();
   if (!known) throw sayError(404, "missing.section");
   const { engagementId } = known;
@@ -130,6 +135,7 @@ export async function writeSection(agent: SessionUser, sectionId: string, { revi
   const room = `report:${engagementId}`;
 
   let written: Written | null = null;
+  let other: { from: string; to: string } | null = null;
   const done = await collabRooms
     .change(room, {
       async change(tx, now) {
@@ -137,6 +143,12 @@ export async function writeSection(agent: SessionUser, sectionId: string, { revi
         const was = now[sectionId];
         if (!was) throw sayError(404, "missing.section");
         if (revisionOfSection(was) !== revision) throw STALE;
+        const had = there(await tx.ReportSection.where({ id: sectionId }).select("role").first()).role;
+        if (role !== undefined && role !== had) {
+          there(await tx.ReportSection.where({ id: sectionId }).updateFirst({ role }));
+          other = { from: had, to: role };
+        }
+        if (text === undefined) return {};
         const made = mode === "append" ? writeForAgent(text, null) : writeForAgent(text, was);
         const doc = mode === "append" ? after(was, made.doc) : made.doc;
         if (steadyJson(doc) === steadyJson(was)) return {};
@@ -146,7 +158,7 @@ export async function writeSection(agent: SessionUser, sectionId: string, { revi
       },
       async done(tx) {
         if (written) await keepSection(tx, sectionId, "agent", author.id, author.via);
-        return tx.ReportSection.where({ id: sectionId }).select("id", "title", "content").first().then(there);
+        return tx.ReportSection.where({ id: sectionId }).select("id", "title", "role", "content").first().then(there);
       },
     })
     .catch(async (e) => {
@@ -157,6 +169,11 @@ export async function writeSection(agent: SessionUser, sectionId: string, { revi
 
   const now = done.result;
   const w = written as Written | null;
+  const said = other as { from: string; to: string } | null;
+  const changed = [
+    w ? "Changed. The text from before is kept, and people see what you changed before the report is delivered." : "",
+    said ? (said.to ? `The section is now marked as ${said.to}.` : "The section has no role any more.") : "",
+  ].filter(Boolean);
   const notes = [
     w?.putBack.length ? `You didn't mention ${list(w.putBack)}, so ${w.putBack.length === 1 ? "it is" : "they are"} still there.` : "",
     w?.gone.length ? `${list(w.gone)} went with its sentence.` : "",
@@ -164,9 +181,9 @@ export async function writeSection(agent: SessionUser, sectionId: string, { revi
   return {
     ...show(now, normalizeDocument(now.content)),
     engagementId,
-    changed: !!w,
-    message: [w ? "Changed. The text from before is kept, and people see what you changed before the report is delivered." : "It already says that, so nothing was changed.", ...notes].filter(Boolean).join(" "),
-    audit: (w ? { ...author.actor, action: "edited_report", entityType: "engagement", entityId: engagementId, engagementId, metadata: { section: now.title } } : null) as AgentAudit | null,
+    changed: changed.length > 0,
+    message: [...(changed.length ? changed : ["It already says that, so nothing was changed."]), ...notes].filter(Boolean).join(" "),
+    audit: (changed.length ? { ...author.actor, action: "edited_report", entityType: "engagement", entityId: engagementId, engagementId, metadata: { section: now.title, ...(said && { role: said }) } } : null) as AgentAudit | null,
   };
 }
 
@@ -177,7 +194,7 @@ function after(first: DocNode, second: DocNode): DocNode {
   return normalizeDocument({ type: "doc", content: [...blocks, ...(second.content ?? [])] });
 }
 
-export async function addSection(agent: SessionUser, engagementId: string, { title, text, after }: z.infer<typeof agentNewSectionSchema>) {
+export async function addSection(agent: SessionUser, engagementId: string, { title, text, role, after }: z.infer<typeof agentNewSectionSchema>) {
   await reportFor(agent, engagementId, true);
   const author = authorOf(agent);
   let id = "";
@@ -187,13 +204,13 @@ export async function addSection(agent: SessionUser, engagementId: string, { tit
         await assertStillOpen(tx, agent, engagementId);
         if (after && after !== "start" && !now[after]) agentError(404, "after: that section doesn't exist. Call get_report for the ids.");
         const { doc } = writeForAgent(text, null);
-        const made = await insertSection(tx, engagementId, title, EMPTY_DOC, (all) => (after === "start" ? 0 : after ? all.findIndex((s) => s.id === after) + 1 : all.length));
+        const made = await insertSection(tx, engagementId, { title, role }, (all) => (after === "start" ? 0 : after ? all.findIndex((s) => s.id === after) + 1 : all.length));
         id = made.id;
         return { [id]: doc };
       },
       async done(tx) {
         await keepSection(tx, id, "agent", author.id, author.via);
-        return tx.ReportSection.where({ id }).select("id", "title", "content").first().then(there);
+        return tx.ReportSection.where({ id }).select("id", "title", "role", "content").first().then(there);
       },
     })
     .catch((e) => {

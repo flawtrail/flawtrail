@@ -66,7 +66,9 @@ git -C ../plugins add -A && git -C ../plugins commit -m "Bug bounty 1.2.0" && gi
 
 The script builds every official plugin, lists the versions that aren't there yet, and
 signs the list. A version that is listed already never changes. If its code did, the
-script says so: raise its version.
+script says so: raise its version. It also raises the version of Flawtrail that the check in
+that repository uses, so the check knows what your plugins use. After the push, look at the
+check: `gh run list -R flawtrail/plugins --limit 1`.
 
 - **The signature is good for 90 days.** Run the script again before then, also when nothing
   is new: with `--key` it signs the list anew. A check in that repository fails when there

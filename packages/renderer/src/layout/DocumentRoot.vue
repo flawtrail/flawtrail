@@ -25,7 +25,7 @@ const attrs = computed(() => ({
 }));
 const faces = computed(() => fontFaceCss(props.ctx.tokens, props.ctx.assetUrl));
 const FontFaces = () => (faces.value ? h("style", { "data-flawtrail-fonts": "" }, faces.value) : null);
-const componentCss = computed(() => buildCustomComponentCss(props.ctx.components.filter((c) => c.custom)));
+const componentCss = computed(() => buildCustomComponentCss(props.ctx.components));
 const ComponentStyles = () => (componentCss.value ? h("style", { "data-flawtrail-components": "" }, componentCss.value) : null);
 </script>
 

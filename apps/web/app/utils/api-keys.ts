@@ -21,8 +21,15 @@ export interface KeyEngagement {
   keptFromAi?: boolean;
 }
 
-/** The most that most keys need. Creating engagements, and changing what others wrote, is for somebody to turn on. */
-export const usualRights = (may: readonly TokenRight[] = TOKEN_RIGHTS): TokenRight[] => may.filter((r) => r !== "engagements" && r !== "report");
+/** The most that most keys need. Creating engagements, changing what others wrote and report themes are for somebody to turn on. */
+const RARE: readonly TokenRight[] = ["engagements", "report", "themes"];
+export const usualRights = (may: readonly TokenRight[] = TOKEN_RIGHTS): TokenRight[] => may.filter((r) => !RARE.includes(r));
+
+/** Whether a key is of use when no engagement is selected: it makes them, or works on report themes. */
+export const worksWithout = (rights: readonly string[]): boolean => rights.includes("engagements") || rights.includes("themes");
+
+/** Where one works that has no engagement now. */
+export const reachWithout = (rights: readonly string[]): string => $t(rights.includes("engagements") ? "settings.keys.reach.own" : rights.includes("themes") ? "settings.keys.reach.themes" : "settings.keys.reach.none");
 
 export const keyExpiry = () => [
   { label: $t("settings.keys.in30"), value: "30" },

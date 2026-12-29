@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { TokenRight } from "@flawtrail/core";
+
 // How agents and scripts talk to Flawtrail: the REST API and the MCP server,
 // described from the schemas the server validates with.
 
@@ -22,7 +24,7 @@ interface Endpoint {
   path: string;
   summary: string;
   description: string;
-  needs: "read" | "findings" | "log" | "imports" | "engagements";
+  needs: "read" | TokenRight;
   params: { name: string; in: "path" | "query"; description: string; schema: Schema }[];
   body: Schema | null;
   status: number;

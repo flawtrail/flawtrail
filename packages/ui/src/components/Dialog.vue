@@ -36,7 +36,7 @@ const head = computed<{ title?: string; description?: string; width: string }>((
       <Dialog.Backdrop :style="{ zIndex: layer }" class="sk-fade fixed inset-0 bg-[var(--sk-scrim)] backdrop-blur-[1px]" />
       <Dialog.Positioner :style="{ zIndex: layer }" class="fixed inset-0 flex items-start justify-center overflow-y-auto px-2 py-[4dvh] sm:items-center sm:px-4">
         <Dialog.Content :class="['sk-float sk-dialog relative flex max-h-[92dvh] w-full min-w-0 flex-col outline-none', head.width]">
-          <header v-if="head.title || !hideClose" class="flex shrink-0 items-start gap-3 px-5 pt-4 pb-3">
+          <div v-if="head.title || !hideClose" class="flex shrink-0 items-start gap-3 px-5 pt-4 pb-3">
             <div class="min-w-0 flex-1">
               <Dialog.Title v-if="head.title" class="text-md font-semibold text-ink [overflow-wrap:anywhere]">{{ head.title }}</Dialog.Title>
               <Dialog.Description v-if="head.description" class="mt-0.5 text-sm text-muted [overflow-wrap:anywhere]">{{ head.description }}</Dialog.Description>
@@ -44,7 +44,7 @@ const head = computed<{ title?: string; description?: string; width: string }>((
             <Dialog.CloseTrigger v-if="!hideClose" class="-mr-1.5 grid size-7 shrink-0 max-sm:size-9 place-items-center rounded-md text-muted hover:bg-hover hover:text-ink" :aria-label="$t('ui.close')">
               <X :size="16" />
             </Dialog.CloseTrigger>
-          </header>
+          </div>
           <div class="min-h-0 overflow-y-auto overscroll-contain" :class="bodyClass"><slot /></div>
           <footer v-if="$slots.footer" ref="buttons" :data-save-bar="open ? '' : undefined" class="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-line px-4 py-3 sm:px-5 max-sm:[&>button]:min-h-10">
             <slot name="footer" />

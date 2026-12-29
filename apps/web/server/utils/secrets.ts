@@ -17,4 +17,4 @@ export function maskSecret(stored: string | null | undefined): string {
 
 export { encryptSecret, decryptSecret } from "@flawtrail/db";
 /** A signed, expiring token: payload.exp.sig (used for print links the PDF worker opens). */
-export { printSubject, printedEngagement, signToken, verifyToken } from "@flawtrail/db";
+export { printSubject, printedEngagement, signToken, themePrintSubject, verifyToken } from "@flawtrail/db";

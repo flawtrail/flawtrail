@@ -1,6 +1,7 @@
 import { localeOf } from "@flawtrail/i18n";
 import { SEVERITIES, cvssShift, rank, slugify, type DocLabelKey, type DocNode, type ReportFinding, type Severity } from "@flawtrail/core";
 import type { RenderContext } from "../context";
+import { MAX_FINDING_DEPTH } from "../custom/limits";
 
 // Shared bits of the report components: labels in the report language,
 // score formatting, ordering and cross-references.
@@ -98,3 +99,6 @@ export function hasContent(d: DocNode | null | undefined): d is DocNode {
 export function safeUrl(s: string): string | undefined {
   return /^https?:\/\//i.test(s.trim()) ? s.trim() : undefined;
 }
+
+/** Whether a finding in the texts of these findings can't be written out: a text can have one in it, but not without end. */
+export const endlessFinding = (id: string, around: readonly string[]) => around.includes(id) || around.length >= MAX_FINDING_DEPTH;

@@ -32,8 +32,8 @@ archived isn't named again; its card has **Restore**.
 
 A theme only decides how pages look. It can't run code, read findings that
 aren't in the report, or contact anything ([why](THEME-CODE.md#what-theme-code-cant-do)).
-If it brings components of its own, they are added to your library. One of
-yours with the same name is never replaced: the theme's gets another name.
+Its own components stay in the theme. If it uses some from its maker's library, they are added to
+yours. One of yours with the same name is never replaced: the theme's gets another name.
 
 ## Make one from your Word template or a PDF
 
@@ -47,6 +47,28 @@ The Word template gives the best result. A PDF of an old report has a customer's
 the agent has to look at some of its pages, so use one with made-up data if you can.
 
 Fonts that came with Word or Windows may not be put in a theme. You choose what stands in for them.
+
+## Let an agent or a script write in it
+
+An agent, a script or [the command line](COMMAND-LINE.md#report-themes) can write a theme or change one, when somebody who
+manages themes gave its key *Make and edit report themes*. It writes the draft. The theme then says who changed it, with
+**View changes** and **Undo**, and reports get it when you press **Publish**.
+[What an agent can and can't do](AGENTS.md#when-it-makes-report-themes).
+
+## Components and section types
+
+A theme can bring components of its own. They are in the `{{` menu of a report with that theme and of its
+findings, under the theme's name. A component of Flawtrail that the theme draws in its own way is there once, as
+always. Templates and snippets are written for every report, so they don't offer the ones of a theme.
+
+Another theme may not have them. Then the settings of the engagement say how many places use such a component
+before you save the new theme, the text shows a note in its place, and the check before you deliver
+lists them. Your text stays as it is: with a theme that has the component, it is drawn again. A version that
+is delivered keeps the theme it was delivered with.
+
+**Section type** in the menu of a section says what it is: executive summary, introduction, scope, method, findings,
+recommendations, conclusion or appendix. A theme can draw a section by it, whatever its title is and in whichever
+language. Several sections can have the same type, and most need none.
 
 ## Choose colours that can be read
 
@@ -142,6 +164,11 @@ someone directly: they add it with **Import**.
 **Export** is something else. It keeps everything as it is, your logo and name
 too, and is meant for backups and for moving a theme between your own servers.
 
+When you import a theme that you already have, you can choose **Update** instead of adding it once
+more. The file then becomes the theme's draft, and you see at once which pages change. Reports use it
+when you press **Publish**. A theme made to be shared only brings along what is new in it, and
+what you changed yourself stays.
+
 ## In a Word file
 
 A report downloaded as Word uses the theme too: page size and margins, colours, logo,
@@ -166,3 +193,5 @@ Check files before you list them:
 ```sh
 pnpm theme:check my-theme-1.0.0.report-theme.json
 ```
+
+`flawtrail-theme check --visual` does the same and [looks at the pages](THEME-KIT.md#before-you-call-it-done) as well.

@@ -206,12 +206,13 @@ which works as you with the REST API.
   Or sign in from the tool, [without a key](docs/AGENTS.md#sign-in-from-your-tool). It
   can create engagements too, with `create_engagement`, when
   [its key has that permission](docs/AGENTS.md#when-it-creates-engagements), or when you can create
-  them yourself and gave the tool all engagements.
+  them yourself and gave the tool all engagements. With another permission it
+  [writes report themes](docs/AGENTS.md#when-it-makes-report-themes), as drafts that a person publishes.
 - **REST**: the same operations under `<origin>/api/v1`
   (`/me`, `/engagements`, `/engagements/:id`, `/engagements/:id/findings`,
   `/findings/:id`, `/findings/:id/evidence`, `/findings/:id/comments`, `/engagements/:id/notes`,
   `/engagements/:id/log`, `/engagements/:id/imports`, `/uploads`, `/inbox`,
-  `/requests`, `/tools`). A tool you work in can
+  `/themes`, `/requests`, `/tools`). A tool you work in can
   [sign in with the browser](docs/AGENTS.md#in-a-tool-that-uses-the-rest-api) too, as
   [the extension for Burp Suite](https://github.com/flawtrail/flawtrail-burp) does.
 - **On the command line, in Python and in Go**: a [tool and two libraries](docs/COMMAND-LINE.md)
@@ -303,7 +304,7 @@ that want it in code (see `.env.example`):
 | Passwords on the PDFs of reports | Settings → Organisation and SLAs, for everybody or for each engagement ([guide](docs/FIRST-STEPS.md#a-password-on-the-pdf)) |
 | Reports by link, and a letter about a test that a customer can show to others | Settings → Organisation and SLAs; off unless you turn them on ([guide](docs/FIRST-STEPS.md#a-letter-the-customer-can-show-to-others)) |
 | Report themes, fonts, logos, labels, severity colours | Settings → Report themes. **Browse** has themes others made ([guide](docs/THEMES.md)) |
-| A report layout of your own, as Vue-style templates and CSS | Settings → Report themes → a theme → Edit as code ([guide](docs/THEME-CODE.md)) |
+| A report layout of your own, as Vue-style templates and CSS | Settings → Report themes → a theme → Edit as code ([guide](docs/THEME-CODE.md)), or in your own editor ([guide](docs/THEME-KIT.md)) |
 | People, groups, consultancies, agents and API keys, roles | Settings → People, Groups, Consultancies, Agents and API keys, Roles |
 | Microsoft Entra ID, OpenID Connect, and [groups from them](docs/GROUPS.md) | Settings → Sign-in, or `NUXT_OAUTH_*`. Register `<origin>/api/auth/oauth/microsoft` (or `/oidc`) as the redirect URL; the page shows the exact value. |
 | AI provider and privacy | Settings → AI assistant, or `ANTHROPIC_API_KEY`, `OPENAI_*`, `AZURE_OPENAI_*` |

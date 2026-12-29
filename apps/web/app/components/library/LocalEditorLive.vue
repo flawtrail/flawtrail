@@ -15,7 +15,7 @@ const registry = useComponentRegistry();
 void load().catch(() => null);
 
 const renderCtx = computed(() =>
-  createRenderContext({ meta: { title: "Untitled", language: props.lang, status: "draft" }, fieldDefs: ws.value?.fields ?? [], components: registry.value, mode: "editor" }),
+  createRenderContext({ meta: { title: "Untitled", language: props.lang, status: "draft" }, fieldDefs: ws.value?.fields ?? [], components: registry.value, mode: "editor", missing: missingWithoutTheme }),
 );
 provideEditorEnv({
   components: registry,

@@ -1,21 +1,8 @@
-import { parseThemeTokens, themeAssetIds, type ThemeExport } from "@flawtrail/core";
-
 // A self-contained theme file: tokens plus every logo, image and font inline.
 export default defineEventHandler(async (event) => {
   const user = await requireThemes(event);
   const t = await getTheme(param(event));
-  const tokens = parseThemeTokens(t.draft);
-  const assets = await db.Asset.where((a) => a.id.in(themeAssetIds(tokens))).all();
-  const file: ThemeExport = {
-    format: "flawtrail-theme",
-    formatVersion: 1,
-    name: t.name,
-    description: t.description,
-    exportedAt: new Date().toISOString(),
-    tokens,
-    components: await themeComponents(tokens),
-    assets: await Promise.all(assets.map(async (a) => ({ id: a.id, name: a.originalName, mime: a.mime, data: (await readAsset(a.path)).toString("base64") }))),
-  };
+  const file = await themeExportOf(t);
   await recordActivity(event, { actor: user.id, action: "exported_theme", entityType: "theme", entityId: t.id, metadata: { name: t.name } });
   setResponseHeaders(event, {
     "Content-Type": "application/json; charset=utf-8",

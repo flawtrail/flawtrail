@@ -50,6 +50,7 @@ const command = computed(() => `claude mcp add --transport http flawtrail ${prop
           <Badge v-else-if="a.direct" tone="accent">{{ everybody ? $t("account.apps.inTheirName") : $t("account.apps.inYourName") }}</Badge>
           <Badge v-else :tone="a.scope === 'write' ? 'success' : 'muted'">{{ a.scope === "write" ? $t("account.apps.readAndSubmit") : $t("account.apps.readOnly") }}</Badge>
           <Badge v-if="!a.endedAt && a.works && a.report" tone="accent">{{ $t("account.apps.editsReport") }}</Badge>
+          <Badge v-if="!a.endedAt && a.works && a.themes" tone="accent">{{ $t("account.apps.editsThemes") }}</Badge>
         </p>
         <p class="mt-0.5 text-xs text-muted">{{ facts(a) }}</p>
         <p v-if="a.endedAt" class="mt-1 text-xs text-danger">{{ $t("account.apps.endedAbout", { when: timeAgo(a.endedAt) }) }}</p>

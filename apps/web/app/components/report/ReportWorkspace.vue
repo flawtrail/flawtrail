@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { activityAsked, commentThreadIds, composeReport, docPlainText, findTodos, pageDimensions, wordCount, FINDING_DETAILS, type DocNode, type DocumentMeta, type FieldDefinition, type ReportData, type ThemeTokens } from "@flawtrail/core";
+import { activityAsked, commentThreadIds, composeReport, docPlainText, findTodos, pageDimensions, wordCount, FINDING_DETAILS, type DocNode, type DocumentMeta, type FieldDefinition, type ReportData, type SectionRole, type ThemeTokens } from "@flawtrail/core";
 import { PagedDocument, breathe, createRenderContext, type RenderContext, type VersionEntry } from "@flawtrail/renderer";
 import type { CustomComponentSource } from "@flawtrail/renderer/custom";
 import { reportTexts } from "@flawtrail/renderer/texts";
@@ -25,7 +25,6 @@ const { engagement, refresh: refreshEngagement } = useEngagement();
 const id = computed(() => engagement.value.id);
 const { user, can } = useMe();
 const { data: ws, load: loadWorkspace } = useWorkspace();
-const registry = useComponentRegistry();
 // Together with the report: neither needs the other.
 const workspaceLoaded = loadWorkspace();
 
@@ -97,6 +96,7 @@ function showPanel(tab: PanelTab) {
 interface SectionRow {
   id: string;
   title: string;
+  role: SectionRole | "";
   order: number;
   content: DocNode | null;
   updatedAt: string;
@@ -109,6 +109,8 @@ interface ReportResponse {
   data: ReportData;
   meta: DocumentMeta;
   tokens: ThemeTokens;
+  /** What its theme is called. */
+  theme: string;
   components: CustomComponentSource[];
   fields: FieldDefinition[];
   versions: VersionEntry[];
@@ -123,11 +125,13 @@ const [found] = await Promise.all([
   workspaceLoaded,
 ]);
 const { data, refresh } = mustLoad(found);
+const tokens = useSteady(() => data.value!.tokens);
+const registry = useComponentRegistry(tokens);
 
 const access = computed(() => data.value!.access);
 const canWrite = computed(() => access.value.canWrite);
 const canDeliver = computed(() => access.value.canDeliver && ["active", "reporting", "delivered"].includes(engagement.value.status));
-const numbered = computed(() => data.value!.tokens.typography.numberedHeadings);
+const numbered = computed(() => tokens.value.typography.numberedHeadings);
 const language = computed(() => data.value!.meta.language);
 await reportTexts(language.value);
 
@@ -145,7 +149,7 @@ function onSectionUpdate(sid: string, json: DocNode) {
   live.value = { ...live.value, [sid]: json };
   retry();
 }
-const sectionInputs = computed(() => sections.value.map((s) => ({ id: s.id, title: s.title, content: live.value[s.id] ?? s.content })));
+const sectionInputs = computed(() => sections.value.map((s) => ({ id: s.id, title: s.title, role: s.role, content: live.value[s.id] ?? s.content })));
 const composed = computed(() => composeReport(sectionInputs.value, data.value!.data));
 const words = computed(() => wordCount(sectionInputs.value.map((s) => docPlainText(s.content)).join(" ")));
 const findingsAt = computed(() => sectionInputs.value.find((s) => s.content?.content?.some((b) => b.type === "componentBlock" && b.attrs?.name === FINDING_DETAILS))?.id ?? null);
@@ -154,7 +158,7 @@ const todoWords = computed(() => ws.value?.todoWords ?? []);
 
 const renderCtx = computed<RenderContext>(() =>
   createRenderContext({
-    tokens: data.value!.tokens,
+    tokens: tokens.value,
     meta: data.value!.meta,
     fieldDefs: data.value!.fields,
     components: registry.value,
@@ -163,6 +167,7 @@ const renderCtx = computed<RenderContext>(() =>
     assetUrl: lightAssetUrl,
     mode: "editor",
     todoWords: todoWords.value,
+    missing: missingComponentText,
   }),
 );
 const nearPictures = useNearPictures(() => data.value?.pictures);
@@ -342,6 +347,7 @@ async function removeComment(commentId: string) {
 const spelling = useSpelling();
 provideEditorEnv({
   components: registry,
+  themeName: computed(() => data.value!.theme),
   renderCtx,
   snippets: computed(() => ws.value?.snippets ?? []),
   assetUrl: lightAssetUrl,
@@ -450,6 +456,17 @@ async function renameSection(sid: string, title: string) {
     s.title = old;
   }
 }
+async function setRole(sid: string, role: SectionRole | "") {
+  const s = sections.value.find((x) => x.id === sid);
+  if (!s || s.role === role) return;
+  const old = s.role;
+  s.role = role;
+  try {
+    await api(`/api/sections/${sid}`, { method: "PATCH", body: { role } });
+  } catch {
+    s.role = old;
+  }
+}
 async function reorder(ids: string[]) {
   const old = sections.value;
   sections.value = ids.map((x) => old.find((s) => s.id === x)!).filter(Boolean);
@@ -510,7 +527,7 @@ const pages = ref<number | null>(null);
 const previewHost = ref<HTMLElement | null>(null);
 const previewId = useId();
 const previewScale = ref(0.5);
-const pagePx = computed(() => (pageDimensions(data.value!.tokens).width / 25.4) * 96);
+const pagePx = computed(() => (pageDimensions(tokens.value).width / 25.4) * 96);
 const previewLimits = computed(() => pagesLimits(columns.value.room, pagePx.value));
 const previewCss = computed(() => pagesWidthCss(layout.value.previewShare, columns.value.taken, pagePx.value));
 const previewWidth = computed({
@@ -817,6 +834,7 @@ const outlineSections = computed(() => sectionInputs.value.map((s) => ({ id: s.i
               @update="onSectionUpdate(s.id, $event)"
               @focus="activeId = s.id"
               @rename="renameSection(s.id, $event)"
+              @role="setRole(s.id, $event)"
               @add="addSection(s.id)"
               @remove="askRemove(s.id)"
               @comments="showPanel('comments')"
@@ -999,7 +1017,7 @@ const outlineSections = computed(() => sectionInputs.value.map((s) => ({ id: s.i
       />
     </Sheet>
 
-    <ReportDeliverDialog v-if="canDeliver" v-model:open="deliverOpen" :engagement="engagement" @delivered="onDelivered" @todo="jumpToTodo" @changes="readBeforeDelivery" />
+    <ReportDeliverDialog v-if="canDeliver" v-model:open="deliverOpen" :engagement="engagement" @delivered="onDelivered" @todo="jumpToTodo" @changes="readBeforeDelivery" @section="jump" />
     <LazyReportSectionVersions v-if="compared" v-model:open="changesOpen" :section="compared" :can-write="canWrite" @restored="refresh()" @read="markRead(compared.id)" />
     <LazyReportLetterDialog v-if="canSendLetter" v-model:open="letterOpen" :engagement-id="id" :busy="fileBusy === 'letter'" :password="engagement.pdf.protected" @download="(format, letter) => download(format, { letter })" />
 

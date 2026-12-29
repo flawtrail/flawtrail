@@ -20,6 +20,7 @@ interface ThemeRow {
   origin: { name: string; publisher: string; version: string } | null;
   update: { version: string } | null;
   withdrawn: string;
+  change: ThemeAgentChange | null;
 }
 
 const route = useRoute();
@@ -93,24 +94,6 @@ const updatable = computed(() => (showArchived.value ? [] : themes.value.filter(
 const updatingAll = ref(false);
 const updateOpen = computed({ get: () => !!updating.value, set: (v) => !v && (updating.value = null) });
 
-const fileInput = ref<HTMLInputElement>();
-async function importTheme(e: Event) {
-  const file = (e.target as HTMLInputElement).files?.[0];
-  (e.target as HTMLInputElement).value = "";
-  if (!file) return;
-  let json: unknown;
-  try {
-    json = JSON.parse(await file.text());
-  } catch {
-    toast.error("That file isn't a theme export.");
-    return;
-  }
-  const t = await api<ThemeRow>("/api/themes/import", { method: "POST", body: json as Record<string, unknown> });
-  if (t.version) toast.success(`Imported ${t.name}`);
-  else toast.warning(`Imported ${t.name} as a draft`, { description: "The code has errors. Open the theme to fix them, then publish." });
-  await again();
-}
-
 function menu(t: ThemeRow) {
   return [
     { label: "Open designer", icon: "palette", onSelect: () => navigateTo(`/settings/themes/${t.id}`) },
@@ -131,17 +114,16 @@ function menu(t: ThemeRow) {
 <template>
   <AppPage title="Report themes" description="How reports look: branding, colours, typography, layout and cover. Each engagement uses one theme. Delivered reports keep the version they were delivered with.">
     <template #actions>
-      <Button variant="secondary" icon="upload" @click="fileInput?.click()">Import</Button>
-      <input ref="fileInput" type="file" accept=".json,application/json" class="hidden" @change="importTheme" />
+      <ThemeImport @added="again" />
       <Button variant="primary" icon="plus" @click="creating = true">New theme</Button>
     </template>
 
-    <Tabs v-model="tab" list-class="px-0!" :tabs="[{ label: 'Your themes', value: 'yours' }, { label: 'Browse', value: 'browse', count: waiting.length }]" />
+    <Tabs v-model="tab" list-class="px-0!" aria-label="Report themes" :tabs="[{ label: 'Your themes', value: 'yours' }, { label: 'Browse', value: 'browse', count: waiting.length }]" />
 
     <ThemeMarket v-if="tab === 'browse'" @start="startFrom" @changed="again" />
     <template v-else>
     <div class="mt-4 mb-3 flex items-center justify-end">
-      <Segmented v-model="view" size="xs" :options="[{ label: 'Active', value: 'active' }, { label: 'Archived', value: 'archived' }]" />
+      <Segmented v-model="view" size="xs" aria-label="Which themes" :options="[{ label: 'Active', value: 'active' }, { label: 'Archived', value: 'archived' }]" />
     </div>
 
     <div v-if="updatable.length > 1" role="status" class="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg bg-accent-soft px-4 py-3 text-sm text-ink-2">
@@ -159,7 +141,8 @@ function menu(t: ThemeRow) {
               <span class="[overflow-wrap:anywhere]">{{ t.name }}</span>
               <Badge v-if="t.isDefault" tone="accent">Default</Badge>
               <Badge v-if="t.usesCode" tone="muted">Code</Badge>
-              <Badge v-if="t.unpublished && !t.archived" tone="warning">Unpublished changes</Badge>
+              <Badge v-if="t.change && !t.archived" tone="warning" :title="fullDate(t.change.at)">{{ t.change.added ? addedBy(t.change) : changedBy(t.change) }}</Badge>
+              <Badge v-else-if="t.unpublished && !t.archived" tone="warning">Unpublished changes</Badge>
               <Badge v-if="t.withdrawn" tone="danger" :title="t.withdrawn">Withdrawn</Badge>
             </p>
             <p class="line-clamp-2 text-xs text-muted [overflow-wrap:anywhere]">
@@ -172,7 +155,7 @@ function menu(t: ThemeRow) {
           <p v-if="t.origin" class="max-w-48 truncate">{{ t.origin.name === t.name ? `From ${t.origin.publisher}` : `Based on ${t.origin.name}` }}</p>
           <p>{{ t.engagements ? `Used by ${plural(t.engagements, "engagement")}` : "Not used yet" }}</p>
         </div>
-        <Button v-if="t.update && !t.archived" size="sm" variant="secondary" :aria-label="`Update ${t.name} to version ${t.update.version}`" @click="updating = t">Update to {{ t.update.version }}</Button>
+        <Button v-if="t.update && !t.archived" size="sm" variant="secondary" :aria-label="`Update to ${t.update.version}: ${t.name}`" @click="updating = t">Update to {{ t.update.version }}</Button>
         <Menu :items="menu(t)" placement="bottom-end">
           <Button variant="ghost" size="sm" square icon="ellipsis" aria-label="Theme actions" />
         </Menu>

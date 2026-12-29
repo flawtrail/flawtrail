@@ -1,6 +1,8 @@
 import { HorizontalPositionRelativeFrom, VerticalPositionRelativeFrom } from "docx";
 import { ShapeRun, type ShapeFill } from "docx/shapes";
-import { pageDimensions, type ThemeTokens } from "@flawtrail/core";
+import { builtinFont, pageDimensions, type ThemeTokens } from "@flawtrail/core";
+import type { RenderContext } from "../context";
+import { fitSize } from "../custom/draw";
 import { coverView } from "../layout/cover";
 import { S, rule } from "./styles";
 import { hex, mix, mm, px } from "./text";
@@ -20,8 +22,27 @@ export function coverInk(t: ThemeTokens) {
   const ink = hex(t.cover.textColor)!;
   const { layout } = t.cover;
   // The drawing of a theme's own cover becomes a picture, and its text stands on the paper.
-  if (t.code?.templates.document && !Object.values(t.code.templates).some((x) => /class="[^"]*\bsk-cover[\s"]/.test(x))) return { title: ink, text: ink };
+  const templates = t.code?.templates ?? {};
+  const inWord = Object.entries(templates).filter(([name]) => !(`${name}.docx` in templates));
+  if ((templates.document || templates["document.docx"]) && !inWord.some(([, x]) => /class="[^"]*\bsk-cover[\s"]/.test(x))) return { title: ink, text: ink };
   return { title: layout === "band" || layout === "fullBleed" ? WHITE : ink, text: layout === "fullBleed" ? WHITE : ink };
+}
+
+const PT = 0.3528;
+/** So much wider than fitSize() thinks are bold words in the widest font a reader may see. */
+const WIDER = 1.12;
+
+/**
+ * The size of the title in pt, smaller than the theme's when a word is wider than the line:
+ * Word cuts it anywhere, without a hyphen. On pages that is measured, here it is an estimate.
+ */
+export function titleSize({ tokens: t, meta }: RenderContext): number {
+  const { left, right } = t.page.margins;
+  const { width } = pageDimensions(t);
+  const line = t.cover.layout === "split" && !t.code ? width * (1 - SIDE) - 12 - right : width - left - right;
+  const mono = builtinFont(t.fonts.heading)?.category === "mono";
+  const sizes = meta.title.split(/[\s-]+/).map((word) => fitSize(mono ? "0".repeat(word.length) : word, line / PT / WIDER, t.cover.titleSize, 12));
+  return Math.min(...sizes);
 }
 
 interface Box {
@@ -63,7 +84,6 @@ function photo(w: Word, src: string, box: Box, page: { width: number; height: nu
   return [behind({ type: "picture", image: { type: p.type, data: p.data }, crop, transparency: Math.round((1 - imageOpacity) * 100) }, box, page)];
 }
 
-const PT = 0.3528;
 /** About how tall a text is, to share out the room on the page. */
 export const tall = (s: string, size: number, width: number, height = 1.35) => (s ? s.split("\n").reduce((n, l) => n + Math.max(Math.ceil((l.length * size * 0.52 * PT) / width), 1), 0) * size * height * PT : 0);
 

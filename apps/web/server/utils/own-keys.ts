@@ -14,7 +14,7 @@ import { sayError } from "./say";
 export const newOwnKeySchema = newTokenSchema.extend({ password: z.string().max(500).default("") });
 
 /** Besides reading: what they could let a key do. */
-export const ownRights = (me: SessionUser): NewToken["rights"] => [...(can(me, "findings.write") ? (["findings", "report", "log"] as const) : []), ...(can(me, "imports.run") ? (["imports"] as const) : []), ...(can(me, "engagements.manage") ? (["engagements"] as const) : [])];
+export const ownRights = (me: SessionUser): NewToken["rights"] => [...(can(me, "findings.write") ? (["findings", "report", "log"] as const) : []), ...(can(me, "imports.run") ? (["imports"] as const) : []), ...(can(me, "engagements.manage") ? (["engagements"] as const) : []), ...(mayGiveThemes(me) ? (["themes"] as const) : [])];
 
 /** Refuses what they can't do themselves. */
 export async function checkOwnKey(me: SessionUser, b: NewToken): Promise<void> {
@@ -22,7 +22,7 @@ export async function checkOwnKey(me: SessionUser, b: NewToken): Promise<void> {
   const may = ownRights(me);
   if (b.rights.some((r) => !may.includes(r))) throw sayError(403, "token.moreThanYou");
   if (b.all) return;
-  if (!b.engagementIds.length && !b.rights.includes("engagements")) throw sayError(400, "agent.chooseEngagement");
+  if (!b.engagementIds.length && !worksWithout(b.rights)) throw sayError(400, "agent.chooseEngagement");
   const ids = [...new Set(b.engagementIds)];
   if ((await count(db.Engagement.where((e) => e.id.in(ids)).where(writeScope(me)))) !== ids.length) throw sayError(409, "token.engagementsChanged");
 }

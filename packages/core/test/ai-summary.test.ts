@@ -64,6 +64,10 @@ describe("the section for the summary", () => {
     const [first, ...rest] = defaultReportSections();
     expect(summarySection([...rest, { ...first!, title: "For the board" }])?.title).toBe("For the board");
   });
+  it("is the one that is said to be it, before all others", () => {
+    const [first, ...rest] = defaultReportSections();
+    expect(summarySection([{ ...first!, role: "appendix" }, ...rest, { title: "Kort fortalt", role: "executive-summary", content: doc("x") }])?.title).toBe("Kort fortalt");
+  });
   it("is found by its name otherwise, and is the first one when nothing fits", () => {
     const plain = (title: string) => ({ title, content: doc("x") });
     expect(summarySection([plain("Approach"), plain("Sammendrag for ledelsen")])?.title).toBe("Sammendrag for ledelsen");

@@ -1,0 +1,15 @@
+{
+  "$schema": "../../schemas/theme.schema.json",
+  "id": "rough",
+  "name": "Rough",
+  "version": "1.0.0",
+  "description": "Everything here is wrong in a way that only shows on the pages. check.test.ts says what the check has to find.",
+  "publisher": "Kelpie Pay",
+  "license": "MIT",
+  "demo": ["identity.companyName"],
+  "values": {
+    "identity": { "companyName": "Kelpie Pay", "logo": { "assetId": "logo" }, "logoHeight": 12 },
+    "fonts": { "heading": "Hanken Grotesk", "body": "Source Sans 3" }
+  },
+  "assets": [{ "id": "logo", "name": "Kelpie logo", "file": "assets/logo.svg" }]
+}

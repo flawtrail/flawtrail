@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { pageDimensions, type DocNode, type DocumentMeta, type FieldDefinition, type ReportData, type ThemeTokens } from "@flawtrail/core";
-import { BUILTIN_COMPONENTS, PagedDocument, createRenderContext, type VersionEntry } from "@flawtrail/renderer";
-import { buildComponentRegistry, type CustomComponentSource } from "@flawtrail/renderer/custom";
+import { PagedDocument, createRenderContext, reportComponents, type VersionEntry } from "@flawtrail/renderer";
+import type { CustomComponentSource } from "@flawtrail/renderer/custom";
 import { Button, EmptyState, Icon, Spinner } from "@flawtrail/ui";
 import { useResizeObserver } from "@vueuse/core";
 
@@ -57,7 +57,7 @@ const ctx = computed(() =>
         tokens: doc.value.tokens,
         meta: doc.value.meta,
         fieldDefs: doc.value.fields,
-        components: buildComponentRegistry(BUILTIN_COMPONENTS, doc.value.components),
+        components: reportComponents(doc.value.tokens, doc.value.components),
         report: doc.value.data,
         versions: doc.value.versions,
         assetUrl: nearPictures.assetUrl,

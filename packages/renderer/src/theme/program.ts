@@ -1,35 +1,33 @@
 import { Fragment, h, markRaw, toRaw, type VNodeChild } from "vue";
 import {
-  SAMPLE_DOCUMENT,
-  SAMPLE_META,
   THEME_ENTRY_TEMPLATES,
-  emptyReportData,
   fontStack,
   interpolateChrome,
-  mix,
-  readableOn,
-  sampleReport,
+  linesBeforeCss,
+  themeComponents,
+  walk,
   type DocNode,
   type ThemeCode,
-  type ThemeTokens,
+  type ThemeComponent,
 } from "@flawtrail/core";
-import { createRenderContext, type ComponentDef, type RenderContext } from "../context";
-import { compileCustomTemplate, type EngineTag, type Program } from "../custom/compile";
-import { Budget, richDoc, TemplateRuntimeError, type EvalEnv, type ExtraHelper } from "../custom/evaluate";
-import { MAX_CHECK_MS, MAX_THEME_CSS_BYTES, MAX_THEME_TEMPLATE_BYTES } from "../custom/limits";
+import { builtinData } from "../components/contract";
+import type { DrawProps, OutputFormat, RenderContext } from "../context";
+import { compileCustomTemplate, type At, type EngineTag, type Program } from "../custom/compile";
+import { Budget, richDoc, type EvalEnv, type ExtraHelper } from "../custom/evaluate";
+import { MAX_THEME_CSS_BYTES, MAX_THEME_TEMPLATE_BYTES } from "../custom/limits";
 import { sanitizeStyle } from "../custom/css";
-import { ThemeTemplateError, renderThemeProgram, templateEnv } from "../custom/runtime";
+import { ThemeTemplateError, renderThemeProgram, templateEnv, type ThemeHost } from "../custom/runtime";
+import { plain } from "../custom/scope";
 import { highlightCode } from "../highlight";
 import { chromeContext } from "../layout/chrome";
 import type { PageInfo } from "../layout/paginate";
-import { labelOn } from "../theme-css";
 import { compileCssTemplate, renderCssProgram, type CssProgram } from "./css-template";
-import { buildThemeScope, findingScope, themeSections } from "./scope";
+import { buildThemeScope, themeSections } from "./scope";
 
 // Compiling, interpreting and checking a theme's code. This half needs no
 // Vue components, so the server runs the same check as the designer.
 
-/** Where a problem is: a template by name, "styles.css" or "settings.json". */
+/** Where a problem is: a template by name, "styles.css", "settings.json" or a component's file ("components/risk-dashboard.vue"). */
 export interface ThemeIssue {
   file: string;
   line: number;
@@ -40,18 +38,10 @@ export interface ThemeIssue {
 export const THEME_HELPERS = [
   { name: "chrome", syntax: "chrome(text)", description: "Fills in {title}, {company}, {page}, {pages}, {field:key} … as in the header and footer settings" },
   { name: "fontStack", syntax: "fontStack(family)", description: "A CSS font-family value for a font setting" },
-  { name: "onColor", syntax: "onColor(hex)", description: "White or near-black, whichever reads best on the colour" },
-  { name: "mix", syntax: "mix(hex, hex, amount)", description: "So much of the way from one colour to another, 0 to 1: a tint or a shade" },
-  { name: "readable", syntax: "readable(hex, background, contrast = 4.5)", description: "The colour, or the nearest shade of it that text can be read in on the background" },
-  { name: "letters", syntax: "letters(text)", description: "A list of the letters as people count them, with their accents" },
   { name: "cssUrl", syntax: "cssUrl(image)", description: "url(…) for a background image, from an image setting or logo" },
   { name: "cssString", syntax: "cssString(text)", description: "A quoted CSS string, for content:" },
 ] as const;
 const HELPER_LIST = THEME_HELPERS.map((x) => x.name);
-
-const LETTERS = new Intl.Segmenter(undefined, { granularity: "grapheme" });
-/** For names and titles, not for whole texts. */
-const MAX_LETTERS = 500;
 
 const str = (v: unknown) => (v === null || v === undefined || typeof v === "object" ? "" : String(v));
 
@@ -59,10 +49,6 @@ function helpers(ctx: RenderContext, page: PageInfo | null): Record<string, Extr
   return {
     chrome: ([text]) => interpolateChrome(str(text), chromeContext(ctx, page)).trim(),
     fontStack: ([family]) => fontStack(str(family)),
-    onColor: ([hex]) => labelOn(str(hex)),
-    mix: ([from, to, amount]) => mix(str(from), str(to), Number(amount)),
-    readable: ([hex, background, contrast]) => readableOn(str(hex), str(background), contrast === undefined ? undefined : Number(contrast) || 0),
-    letters: ([text]) => Array.from(LETTERS.segment(str(text).slice(0, MAX_LETTERS)), (x) => x.segment),
     cssUrl: ([u]) => {
       const url = str(u);
       return /^(\/api\/assets\/|data:image\/)/.test(url) ? `url("${url.replace(/["\\\s)]/g, "")}")` : "none";
@@ -80,44 +66,65 @@ export interface CompiledTheme {
   issues: ThemeIssue[];
 }
 
-/** Names a template reads as `s.name`, unless it reuses `s` for a loop variable. */
-function usedSettings(program: unknown): Set<string> {
-  const names = new Set<string>();
+/** Names a template reads as `s.name` and where it does so first, unless it reuses `s` for a loop variable. */
+function usedSettings(program: unknown): Map<string, At> {
+  const names = new Map<string, At>();
   let shadowed = false;
-  const visit = (v: unknown) => {
+  const visit = (v: unknown, around: At) => {
     if (!v || typeof v !== "object") return;
-    if (Array.isArray(v)) return v.forEach(visit);
+    if (Array.isArray(v)) return v.forEach((x) => visit(x, around));
     const o = v as Record<string, any>;
+    const at: At = o.at ?? around;
     if (o.t === "for" && [o.value, o.key, o.index].includes("s")) shadowed = true;
     if (o.t === "each" && o.item === "s") shadowed = true;
     if (o.k === "arrow" && o.ps.includes("s")) shadowed = true;
-    if (o.k === "mem" && o.o?.k === "id" && o.o.n === "s" && typeof o.p === "string") names.add(o.p);
-    Object.values(o).forEach(visit);
+    if (o.k === "mem" && o.o?.k === "id" && o.o.n === "s" && typeof o.p === "string" && !names.has(o.p)) names.set(o.p, at);
+    for (const [key, x] of Object.entries(o)) if (key !== "at") visit(x, at);
   };
-  visit(program);
-  return shadowed ? new Set() : names;
+  visit(program, [1, 1]);
+  return shadowed ? new Map() : names;
 }
+
+/** What a template or a component is called for Word. */
+export const inWord = (name: string) => `${name}.docx`;
+/** The file a component of a theme is in. Its programs and its mistakes go by that name. */
+export const componentFile = (name: string) => `components/${name}.vue`;
 
 export function compileTheme(code: ThemeCode, opts: { componentNames?: string[] } = {}): CompiledTheme {
   const issues: ThemeIssue[] = [];
   const programs: Record<string, Program> = {};
-  const partials = Object.keys(code.templates).filter((n) => !(THEME_ENTRY_TEMPLATES as readonly string[]).includes(n));
+  const isEntry = (n: string) => (THEME_ENTRY_TEMPLATES as readonly string[]).includes(n);
+  const partials = Object.keys(code.templates).filter((n) => !n.endsWith(".docx") && !isEntry(n));
+  const components = themeComponents(code);
+  const componentNames = [...(opts.componentNames ?? []), ...components.map((c) => c.tag)];
   const declared = new Set(code.settings.groups.flatMap((g) => ("fields" in g ? g.fields.flatMap((f) => ("key" in f ? [f.key] : [])) : [])));
   const checkSettings = (file: string, program: unknown) => {
-    for (const n of usedSettings(program)) if (!declared.has(n)) issues.push({ file, line: 1, column: 1, message: `s.${n} isn't declared in settings.json` });
+    for (const [n, [line, column]] of usedSettings(program)) if (!declared.has(n)) issues.push({ file, line, column, message: `s.${n} isn't declared in settings.json` });
   };
-  for (const [name, source] of Object.entries(code.templates)) {
+  const compile = (file: string, source: string, component = false) => {
     const r = compileCustomTemplate(source, {
-      theme: { partials },
+      theme: { partials, component },
       helpers: [...HELPER_LIST],
-      maxBytes: MAX_THEME_TEMPLATE_BYTES,
-      componentNames: opts.componentNames,
+      maxBytes: component ? undefined : MAX_THEME_TEMPLATE_BYTES,
+      componentNames,
       allowUnknownComponents: !opts.componentNames,
     });
     if (r.ok) {
-      programs[name] = r.program;
-      checkSettings(name, r.program);
-    } else issues.push(...r.errors.map((e) => ({ file: name, ...e })));
+      programs[file] = r.program;
+      checkSettings(file, r.program);
+    } else issues.push(...r.errors.map((e) => ({ file, ...e })));
+  };
+  for (const [name, source] of Object.entries(code.templates)) {
+    const plain = name.replace(/\.docx$/, "");
+    if (plain !== name && !isEntry(plain) && !partials.includes(plain)) issues.push({ file: name, line: 1, column: 1, message: `There is no ${plain}.vue for this to stand in for in Word` });
+    compile(name, source);
+  }
+  for (const c of components) {
+    if (!c.template.trim()) issues.push({ file: componentFile(c.name), line: 1, column: 1, message: "This file is missing or empty" });
+    else compile(componentFile(c.name), c.template, true);
+    if (c.docxTemplate !== undefined) compile(componentFile(inWord(c.name)), c.docxTemplate, true);
+    const inCss = c.css.indexOf("{{");
+    if (inCss >= 0) issues.push({ file: componentFile(c.name), line: linesBeforeCss(c.template) + c.css.slice(0, inCss).split("\n").length, column: 1, message: "The CSS of a component can't have {{ }}. Use :style in the template, or styles.css" });
   }
   const css = compileCssTemplate(code.styles, { helpers: [...HELPER_LIST], maxBytes: MAX_THEME_CSS_BYTES });
   if (css.ok) checkSettings("styles.css", css.program);
@@ -139,9 +146,23 @@ export function compiled(code: ThemeCode): CompiledTheme {
   return c;
 }
 
+const owns = (o: object, key: string) => Object.prototype.hasOwnProperty.call(o, key);
+
 /** Whether the theme has this template (a broken one counts: it shows its error). */
 export function hasTemplate(ctx: RenderContext, name: string): boolean {
-  return !!ctx.tokens.code && Object.prototype.hasOwnProperty.call(ctx.tokens.code.templates, name);
+  const { code } = ctx.tokens;
+  return !!code && (owns(code.templates, name) || (ctx.format === "docx" && owns(code.templates, inWord(name))));
+}
+
+/** Finds the programs of a theme. One that doesn't compile is missing among them; this says why. */
+export function templatesOf({ programs, issues }: CompiledTheme, code: ThemeCode, format: OutputFormat): ThemeHost["template"] {
+  return (name) => {
+    const file = format === "docx" && owns(code.templates, inWord(name)) ? inWord(name) : name;
+    const program = owns(programs, file) ? programs[file] : undefined;
+    if (program) return { file, program };
+    const i = issues.find((x) => x.file === file);
+    throw i ? new ThemeTemplateError(i.message, file, [i.line, i.column]) : new ThemeTemplateError(`there's no template called "${name}"`, file);
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -152,8 +173,8 @@ export interface RenderInput {
   doc: DocNode | null;
   root: Record<string, unknown>;
   page?: PageInfo | null;
-  /** Renders report content: the document (with a range of its blocks) or a piece of rich text. */
-  blocks?: (doc: DocNode | null, range?: [number, number]) => VNodeChild[];
+  /** Renders report content: the document (with a range of its blocks) or a piece of rich text, which uses the template's budget. */
+  blocks?: (doc: DocNode | null, budget: Budget, range?: [number, number]) => VNodeChild[];
   budget?: Budget;
 }
 
@@ -173,19 +194,31 @@ function docSize(d: DocNode): number {
   return n;
 }
 
+/** What that costs a template that prints it. A component in it draws a lot more than itself. */
+function docCost(d: DocNode): number {
+  let components = 0;
+  walk(d, (n) => void (components += n.type === "componentBlock" || n.type === "componentInline" ? 1 : 0));
+  return docSize(d) + components * 500;
+}
+
 function engineTag(input: RenderInput, budget: Budget) {
   const { doc, blocks } = input;
+  let onPage = false;
   return (name: EngineTag, p: Record<string, unknown>, children: () => VNodeChild[]): VNodeChild => {
     const look = { class: p.class, style: sanitizeStyle(p.style) as string | undefined };
     switch (name) {
-      case "report-page":
-        return h("div", { ...dataAttrs(p), ...look, class: ["sk-page", look.class], "data-sheet": p.kind ?? "page" }, children());
+      case "report-page": {
+        onPage = true;
+        const inside = children();
+        onPage = false;
+        return h("div", { ...dataAttrs(p), ...look, class: ["sk-page", look.class], "data-sheet": p.kind ?? "page" }, inside);
+      }
       case "report-flow":
-        return h("div", { ...look, class: look.class as string, "data-flow-src": p.kind ?? "body" }, children());
+        return h("div", { ...dataAttrs(p), ...look, class: look.class as string, "data-flow-src": p.kind ?? "body" }, children());
       case "report-rich": {
         const d = richDoc(p.content);
-        if (d) budget.step(docSize(d));
-        return d && blocks ? h(Fragment, blocks(d)) : null;
+        if (d) budget.step(docCost(d));
+        return d && blocks ? h(Fragment, blocks(d, budget)) : null;
       }
       case "report-code":
         budget.text(str(p.content));
@@ -193,13 +226,13 @@ function engineTag(input: RenderInput, budget: Budget) {
         return h(Fragment, highlightCode(str(p.content), str(p.language)));
       case "report-body": {
         if (doc) budget.step(docSize(doc));
-        let range: [number, number] | undefined;
-        if (p.section !== undefined) {
-          const s = themeSections(doc).find((x) => x.id === p.section);
-          if (!s) return null;
-          range = [s.from, s.to];
-        }
-        return blocks ? h(Fragment, blocks(doc, range ?? [0, Infinity])) : null;
+        if (!blocks) return null;
+        // The pages of a flow are made for the report's text. On a page of the theme's own it needs that around it to look the same.
+        const text = (nodes: VNodeChild[]) => (onPage ? h("div", { class: "sk-prose" }, nodes) : h(Fragment, nodes));
+        if (p.section === undefined && p.role === undefined) return text(blocks(doc, budget, [0, Infinity]));
+        // Several sections can have the same role, such as two appendices.
+        const chosen = themeSections(doc).filter((x) => (p.section === undefined || x.id === p.section) && (p.role === undefined || (x.role !== "" && x.role === p.role)));
+        return chosen.length ? text(chosen.flatMap((x) => blocks(doc, budget, [x.from, x.to]))) : null;
       }
     }
   };
@@ -207,73 +240,38 @@ function engineTag(input: RenderInput, budget: Budget) {
 
 /** Render a template. Throws ThemeTemplateError. */
 export function renderTemplate(name: string, input: RenderInput): VNodeChild[] {
-  const c = compiled(input.ctx.tokens.code!);
-  if (!c.programs[name]) {
-    const i = c.issues.find((x) => x.file === name);
-    throw new ThemeTemplateError(i ? `line ${i.line}: ${i.message}` : `there's no template called "${name}"`, name);
-  }
-  // A partial that doesn't compile is missing here; say why.
-  const programs = new Proxy(c.programs, {
-    get(target, key) {
-      if (typeof key !== "string" || target[key]) return target[key as string];
-      const i = c.issues.find((x) => x.file === key);
-      if (i) throw new ThemeTemplateError(`line ${i.line}: ${i.message}`, key);
-      return undefined;
-    },
-  });
+  const code = input.ctx.tokens.code!;
   const budget = input.budget ?? markRaw(new Budget());
-  return renderThemeProgram(name, input.ctx, templateEnvFor({ ...input, budget }), { programs, root: input.root, zone: name === "document" ? "document" : "content", engine: engineTag(input, budget) });
+  return renderThemeProgram(name, input.ctx, templateEnvFor({ ...input, budget }), { template: templatesOf(compiled(code), code, input.ctx.format), root: input.root, zone: name === "document" ? "document" : "content", engine: engineTag(input, budget) });
 }
 
 export function themeErrorText(err: unknown): string {
-  if (err instanceof ThemeTemplateError) return `Theme template ${err.file}: ${err.message}`;
-  return `Theme: ${(err as Error)?.message ?? err}`;
+  if (!(err instanceof ThemeTemplateError)) return `Theme: ${(err as Error)?.message ?? err}`;
+  const component = /^components\/(.+)\.vue$/.exec(err.file);
+  return `Theme ${component ? `component ${component[1]}` : `template ${err.file}`}, line ${err.at[0]}: ${err.message}`;
 }
 
-// ---------------------------------------------------------------------------
-// Check
+/** What components of a theme need to print report content. In Word that is something else than on a page. */
+export type ReportBlocks = (doc: DocNode, ctx: RenderContext, budget: Budget) => VNodeChild[];
 
-/**
- * Everything wrong with a theme's code: what doesn't compile, and what fails
- * when the templates run over a sample report and over one without findings.
- */
-export function checkThemeCode(tokens: ThemeTokens, componentNames: string[]): ThemeIssue[] {
-  const code = tokens.code;
-  if (!code) return [];
-  const c = compileTheme(code, { componentNames });
-  const issues = [...c.issues];
-  if (issues.length) return issues;
-  // Nothing is mounted here, so a component only needs its name.
-  const components = componentNames.map((name): ComponentDef => ({ name, label: name, description: "", icon: "puzzle", category: "Custom", inline: false, args: [], component: {} }));
-  const seen = new Set<string>();
-  // One time limit for all of it: this runs on the server.
-  const latest = Date.now() + MAX_CHECK_MS;
-  const run = (what: string, file: string, f: () => void) => {
-    try {
-      f();
-    } catch (err) {
-      const where = err instanceof ThemeTemplateError ? err.file : file;
-      const text = err instanceof TemplateRuntimeError || err instanceof RangeError ? err.message : String((err as Error)?.message ?? err);
-      if (seen.has(where + text)) return;
-      seen.add(where + text);
-      issues.push({ file: where, line: 1, column: 1, message: `${text}${what}` });
-    }
-  };
-  for (const [report, doc, what] of [
-    [sampleReport(tokens), SAMPLE_DOCUMENT, ""],
-    [emptyReportData(), { type: "doc", content: [] } as DocNode, " (in a report without findings)"],
-  ] as const) {
-    const ctx = createRenderContext({ tokens, meta: { ...SAMPLE_META }, report, components });
-    const root = buildThemeScope(ctx, doc);
-    const page: PageInfo = { index: 1, kind: "body", number: 1, total: 3 };
-    if (code.templates.document !== undefined) run(what, "document", () => renderTemplate("document", { ctx, doc, root, budget: new Budget(latest) }));
-    for (const name of ["header", "footer", "background"]) {
-      if (code.templates[name] !== undefined) run(what, name, () => renderTemplate(name, { ctx, doc, page, root: { ...root, page }, budget: new Budget(latest) }));
-    }
-    if (code.templates.finding !== undefined) {
-      for (const f of report.findings) run(what, "finding", () => renderTemplate("finding", { ctx, doc: null, root: { ...root, finding: findingScope(f, ctx) }, budget: new Budget(latest) }));
-    }
-    run(what, "styles.css", () => renderCssProgram(c.styles!, root, templateEnvFor({ ctx, doc, root, budget: new Budget(latest) })));
-  }
-  return issues;
+/** What a component of a theme shows. Throws ThemeTemplateError. */
+export function renderThemeComponent(c: ThemeComponent, code: ThemeCode, { values, ctx, around }: DrawProps, blocks?: ReportBlocks): VNodeChild[] {
+  const word = ctx.format === "docx" && c.docxTemplate !== undefined;
+  const budget = around?.budget ?? markRaw(new Budget());
+  budget.restart();
+  // What the template sees is made for each one, and it is not little.
+  budget.step(100 + 10 * ctx.report.findings.length);
+  const root = buildThemeScope(ctx, null);
+  const props = plain(values) as Record<string, unknown>;
+  const own: Record<string, unknown> = { ...(c.overrides && { component: plain(builtinData(c.name, values, ctx)) }), props };
+  // By their bare names too, as in a component of the library.
+  for (const [k, v] of Object.entries(props)) if (!owns(root, k) && !owns(own, k)) own[k] = v;
+  const input: RenderInput = { ctx, doc: null, root, budget, blocks: blocks && ((doc) => (doc ? blocks(doc, ctx, budget) : [])) };
+  return renderThemeProgram(
+    componentFile(word ? inWord(c.name) : c.name),
+    ctx,
+    templateEnvFor(input),
+    { template: templatesOf(compiled(code), code, ctx.format), root, zone: "content", engine: engineTag(input, budget) },
+    { own, names: [...(around?.names ?? []), c.tag] },
+  );
 }

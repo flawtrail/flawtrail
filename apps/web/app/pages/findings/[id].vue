@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { NARRATIVE_FIELDS } from "@flawtrail/core";
+import { NARRATIVE_FIELDS, type ThemeTokens } from "@flawtrail/core";
 import { Button, Icon, Menu, Tabs, Tooltip } from "@flawtrail/ui";
 import { onKeyStroke } from "@vueuse/core";
 import type { ActivityItem, FindingDetail, FindingThread } from "~/utils/finding-types";
@@ -13,11 +13,13 @@ const route = useRoute();
 const id = computed(() => String(route.params.id));
 const { load: loadWorkspace } = useWorkspace();
 
-const [finding, comments] = await Promise.all([
+const [finding, comments, reportTheme] = await Promise.all([
   useFetch<FindingDetail>(() => `/api/findings/${id.value}`, { key: `finding-${id.value}` }),
   useFetch<{ items: FindingThread[]; canComment: boolean }>(() => `/api/findings/${id.value}/threads`, { key: `finding-threads-${id.value}` }),
+  useFetch<{ tokens: ThemeTokens | null }>(() => `/api/findings/${id.value}/theme`, { key: `finding-theme-${id.value}` }),
   loadWorkspace(),
 ]);
+const { data: theme } = canFail(reportTheme);
 // An old link to something that is locked away leads to what is left of it.
 const away = finding.error.value?.statusCode === 423 ? (finding.error.value.data as { data?: { engagement?: { id: string } } } | undefined)?.data?.engagement : undefined;
 if (away) await navigateTo(`/engagements/${away.id}`, { replace: true });
@@ -91,7 +93,7 @@ const lang = computed(() => f.value.engagement.language);
       </aside>
 
       <div class="flex min-w-0 flex-col gap-7 lg:col-start-1 lg:row-span-2 lg:row-start-1">
-        <FindingNarrativeField v-for="nf in NARRATIVE_FIELDS" :key="nf.key" :field="nf" :doc="f[nf.key]" :lang="lang" empty-text="Not filled in." />
+        <FindingNarrativeField v-for="nf in NARRATIVE_FIELDS" :key="nf.key" :field="nf" :doc="f[nf.key]" :lang="lang" :theme="theme?.tokens" empty-text="Not filled in." />
         <FindingEvidenceSection :finding-id="f.id" :evidence="f.evidence" :can-edit="false" :can-see-internal="false" />
 
         <section class="mt-3">

@@ -163,6 +163,15 @@ describe("report composition", () => {
     expect(titles([block], SAMPLE_REPORT_DATA)).toEqual(["Attack paths", "From a forwarded email to every customer's invoices", "Notes"]);
   });
 
+  it("says on the headings of a section what it is", () => {
+    const text = { type: "doc", content: [{ type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "Dates" }] }, { type: "heading", attrs: { level: 1 }, content: [{ type: "text", text: "Limits" }] }] };
+    const roles = (role?: string) => composeReport([{ id: "a", title: "Rammer", role: role as never, content: text }, { id: "b", title: "Notes", content: null }], SAMPLE_REPORT_DATA).content!.flatMap((n) => (n.type === "heading" ? [n.attrs] : []));
+    expect(roles("scope")).toEqual([{ level: 1, role: "scope" }, { level: 2 }, { level: 1, role: "scope" }, { level: 1 }]);
+    // What the database could hold after a newer version of Flawtrail wrote it.
+    for (const none of [undefined, "", "colophon"]) expect(roles(none)).toEqual([{ level: 1 }, { level: 2 }, { level: 1 }, { level: 1 }]);
+    expect(text.content[1]!.attrs).toEqual({ level: 1 });
+  });
+
   it("filters finding details by minimum severity", () => {
     const sections = [{ id: "f", title: "Findings", content: { type: "doc", content: [{ type: "componentBlock", attrs: { name: "finding-details", props: { minSeverity: "medium" } } }] } }];
     const out = composeReport(sections, SAMPLE_REPORT_DATA);

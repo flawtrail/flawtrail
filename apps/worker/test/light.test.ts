@@ -3,13 +3,13 @@ import { existsSync } from "node:fs";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { Painter } from "@flawtrail/print";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { db, hasLight, queueLightCopies, readAssetFile, readLight, removeUnusedEvidence, storeAsset, type AssetKind, all, closeDb, count, startsWith } from "@flawtrail/db";
 import { moveFiles } from "../../../packages/db/src/files/move";
 import { places } from "../../../packages/db/src/files/places";
 import { sealedState } from "../../../packages/db/src/files/seal";
 import { makeLightCopies, moves } from "../src/light";
-import type { Painter } from "../src/pictures";
 import { claimJob, completeJob, failJob } from "../src/queue";
 import { startS3, type S3 } from "./s3-server";
 

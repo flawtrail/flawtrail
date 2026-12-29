@@ -1,7 +1,9 @@
+import { execFileSync } from "node:child_process";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { catalogProblems, openCatalog, parseCatalog, PUBLIC_CATALOG, signCatalog } from "@flawtrail/plugin-kit/catalog";
+import { compareVersions } from "@flawtrail/plugin-kit";
 import { listFile, nextIssue } from "@flawtrail/plugin-kit/listing";
 import { PACKAGE_ENDING } from "@flawtrail/plugin-kit/package";
 import { THEME_ENDING } from "@flawtrail/plugin-kit/theme";
@@ -55,6 +57,17 @@ if (files.size || key) {
   for (const [file, contents] of files) await writeFile(at(file), contents);
   await writeFile(at("catalog.json"), text);
   if (signature) await writeFile(at("catalog.json.sig"), signature);
+}
+// The check in the list's repository reads the files with a Flawtrail of its own. An older
+// one doesn't know the newest permissions, and would call a plugin that asks for them wrong.
+const check = at(".github", "workflows", "check.yml");
+const workflow = files.size ? await readFile(check, "utf8").catch(() => "") : "";
+const git = (...args: string[]) => execFileSync("git", args, { cwd: import.meta.dirname, encoding: "utf8" }).trim();
+const released = workflow && git("describe", "--tags", "--abbrev=0", "--match", "v*").slice(1);
+const [pin, reads] = /ref: [0-9a-f]{40} # (\S+)/.exec(workflow) ?? [];
+if (pin && reads && compareVersions(released, reads) > 0) {
+  await writeFile(check, workflow.replace(pin, `ref: ${git("rev-parse", `v${released}^{commit}`)} # ${released}`));
+  console.log(`Its check reads the files with ${released} from now on, not ${reads}. Commit .github/workflows/check.yml too.`);
 }
 console.log(files.size ? `Listed ${names.join(", ")}.` : "Every official plugin and theme is on the list already.");
 if (key) console.log(`Signed, and good until ${parseCatalog(await readFile(at("catalog.json"), "utf8")).expires.slice(0, 10)}. Commit catalog.json, catalog.json.sig, plugins/ and themes/ together.`);

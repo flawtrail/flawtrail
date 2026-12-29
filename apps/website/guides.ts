@@ -45,6 +45,7 @@ export const GUIDES: { title: string; guides: Guide[] }[] = [
     guides: [
       { file: "docs/THEMES.md", label: "Report themes", icon: "palette", says: "Browse, add and share the look of a report." },
       { file: "docs/THEME-CODE.md", label: "Themes as code", icon: "square-code", logo: "simple-icons:css", colour: "text-[#663399] dark:text-[#a884d4]", says: "Write a whole report layout with templates and CSS, and see what it may not do." },
+      { file: "docs/THEME-KIT.md", label: "Make a theme on your computer", icon: "monitor", says: "See a theme on real pages while you write it, find what is wrong with it, and make the PDF and the Word file." },
     ],
   },
   {

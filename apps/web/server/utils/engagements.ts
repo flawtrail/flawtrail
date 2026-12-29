@@ -66,7 +66,7 @@ export async function createEngagement(planner: SessionUser, b: z.infer<typeof n
     b.leadId ? db.User.where({ id: b.leadId, isActive: true, kind: "human" }).where(staffFor(b.customerId)).first() : null,
     requireSystems(planner, b.systemIds, b.customerId),
     b.vendorId ? db.Vendor.first({ id: b.vendorId, archived: false }) : null,
-    (themeId ? await db.Theme.where({ id: themeId, archived: false }).where(themeScope(planner)).include("latestVersion", (t) => t.select("tokens")).first() : null) ??
+    (themeId ? await db.Theme.where({ id: themeId }).where(themesToChoose(planner)).include("latestVersion", (t) => t.select("tokens")).first() : null) ??
       db.Theme.where({ isDefault: true, archived: false }).include("latestVersion", (t) => t.select("tokens")).first(),
     orgSettings(),
     db.ChecklistTemplate.where((c) => and(c.id.in(b.checklistTemplateIds), c.archived.eq(false))).all(),
@@ -104,7 +104,7 @@ export async function createEngagement(planner: SessionUser, b: z.infer<typeof n
       earlierId: ask?.earlierId ?? null,
       systems: each(systems.map((s) => ({ systemId: s.id }))),
       scope: each((by?.scope ?? ask?.scope ?? []).map((s, order) => ({ ...s, order }))),
-      sections: each(defaultReportSections().map((s, i) => ({ title: s.title, content: json(s.content), order: i }))),
+      sections: each(defaultReportSections(b.language ?? org.defaultLanguage).map((s, i) => ({ title: s.title, role: s.role, content: json(s.content), order: i }))),
       checklists: each([...checklists.map((c) => ({ templateId: c.id, name: c.name, items: checklistItems(c.items) })), ...(ask?.checklists ?? [])].map((c) => ({ ...c, items: each(c.items.map((it, i) => ({ ...it, order: i }))) }))),
     });
     await ask?.claim(tx, made.id);

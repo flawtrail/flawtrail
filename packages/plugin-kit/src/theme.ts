@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { explainIssue, needsWords, PLUGIN_ID, versionSchema, worksIn } from "./manifest.ts";
+import { compareVersions, explainIssue, needsWords, PLUGIN_ID, versionSchema, worksIn } from "./manifest.ts";
 import { hashOf, imageType, PackageError } from "./package.ts";
 
 // A shared report theme: one JSON file with its values and templates, its
@@ -57,6 +57,7 @@ export function assetType(b: Uint8Array): string | null {
 
 /** What a drawing has no use for in a report. Flawtrail never runs it, but then it shouldn't be there either. */
 const ACTIVE_SVG = /<script|<foreignobject|<!entity|\son\w+\s*=|javascript:/i;
+export const holdsMoreThanADrawing = (svg: Uint8Array): boolean => ACTIVE_SVG.test(Buffer.from(svg).toString("utf8"));
 
 /** What the file says it needs. Read before the rest, which a newer Flawtrail may write in a way this one doesn't know. */
 const minimum = (json: unknown) => versionSchema.safeParse((json as { minFlawtrail?: unknown } | null)?.minFlawtrail).data;
@@ -84,7 +85,7 @@ export function readTheme(text: string, flawtrail?: string): { theme: SharedThem
     const type = assetType(bytes);
     if (!type) throw new PackageError(`${a.name} isn't a picture or a font.`);
     if (type.startsWith("font/") && !a.license) throw new PackageError(`The font ${a.name} doesn't say what licence lets others use it.`);
-    if (type === "image/svg+xml" && ACTIVE_SVG.test(bytes.toString("utf8"))) throw new PackageError(`${a.name} holds more than a drawing (a script or something like it).`);
+    if (type === "image/svg+xml" && holdsMoreThanADrawing(bytes)) throw new PackageError(`${a.name} holds more than a drawing (a script or something like it).`);
   }
   return { theme: t, hash: hashOf(text) };
 }
@@ -92,12 +93,30 @@ export function readTheme(text: string, flawtrail?: string): { theme: SharedThem
 const sorted = (v: unknown): unknown =>
   Array.isArray(v) ? v.map(sorted) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, x]) => [k, sorted(x)])) : v;
 
-/** The file for a theme. The same content always gives the same bytes. */
+/** What templates write in {{ }}, in :name="…" and in v-if="…". */
+const expressions = (text: string): string[] => [
+  ...text.split("{{").slice(1).map((part) => part.split("}}", 1)[0]!),
+  ...Array.from(text.matchAll(/\s(?::|v-)[\w.:-]*=(?:"([^"]*)"|'([^']*)')/g), (m) => m[1] ?? m[2] ?? ""),
+];
+/** What came with components in themes: the version a theme needs that has any of it. */
+const COMPONENTS_SINCE = "0.1.0-beta.19";
+const NEW_THERE = /\b(?:sin|cos|clamp|arc|point|groupBy|severityCounts|contrast|fitSize|builtin)\s*\(|\bPI\b|\boutput\s*\.\s*format\b|\bsections?\b.{0,200}\.role\b/;
+
+/** The oldest Flawtrail a theme with these values works in, as far as its code tells; undefined when any will do. */
+export function themeNeeds(tokens: Record<string, unknown>): string | undefined {
+  const { templates = {}, styles = "", components = {} } = ((tokens.code as object | null) ?? {}) as { templates?: Record<string, string>; styles?: string; components?: object };
+  if (Object.keys(components).length || Object.keys(templates).some((n) => n.endsWith(".docx"))) return COMPONENTS_SINCE;
+  const isNew = (text: string) => /<report-body\s[^<>]*\brole\b|<chart\s[^<>]*\bgauge\b/.test(text) || expressions(text).some((e) => NEW_THERE.test(e));
+  return [...Object.values(templates), styles].some(isNew) ? COMPONENTS_SINCE : undefined;
+}
+
+/** The file for a theme. The same content always gives the same bytes. Which Flawtrail it needs is in there, also when nobody said so. */
 export function writeTheme(t: Omit<SharedTheme, "format">): string {
+  const min = [t.minFlawtrail, themeNeeds(t.tokens)].filter((v) => v !== undefined).sort(compareVersions).at(-1);
   const by = <T>(list: T[], key: (x: T) => string) => [...list].sort((a, b) => (key(a) < key(b) ? -1 : 1));
   return `${JSON.stringify(
     {
-      format: THEME_FORMAT, id: t.id, name: t.name, version: t.version, description: t.description, publisher: t.publisher, license: t.license, ...(t.source && { source: t.source }), ...(t.minFlawtrail && { minFlawtrail: t.minFlawtrail }),
+      format: THEME_FORMAT, id: t.id, name: t.name, version: t.version, description: t.description, publisher: t.publisher, license: t.license, ...(t.source && { source: t.source }), ...(min && { minFlawtrail: min }),
       demo: [...t.demo].sort(),
       tokens: sorted(t.tokens),
       components: by(t.components, (c) => c.name).map(sorted),

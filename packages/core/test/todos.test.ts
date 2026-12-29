@@ -1,4 +1,6 @@
+import { addTexts } from "@flawtrail/i18n";
 import { describe, expect, it } from "vitest";
+import norwegian from "../../../locales/nb/reports.json" with { type: "json" };
 import { DEFAULT_TODO_WORDS, build, defaultReportSections, docToMarkdown, emptySections, findTodos, findingTodos, markTodos, markdownToDoc, todoWords, todosIn, type DocNode } from "../src";
 
 const words = todoWords(DEFAULT_TODO_WORDS);
@@ -84,5 +86,14 @@ describe("TODOs in a text", () => {
   it("is what a new report asks its author to write", () => {
     const found = defaultReportSections().map((s) => findTodos(s.content, words).map((t) => t.text.slice(0, 16)));
     expect(found).toEqual([["[TODO: Summarise"], ["[TODO: Describe "], [], [], []]);
+  });
+
+  it("is that in the language of the report too, with the same components and roles", () => {
+    addTexts("nb", "reports", norwegian);
+    const nb = defaultReportSections("nb");
+    expect(nb.map((s) => s.title)).toEqual(["Sammendrag", "Omfang og fremgangsmåte", "Oversikt over funn", "Funn", "Alvorlighetsgrader"]);
+    expect(nb.map((s) => findTodos(s.content, words).length)).toEqual([1, 1, 0, 0, 0]);
+    const shape = (of: ReturnType<typeof defaultReportSections>) => of.map((s) => [s.role, s.content.content!.map((b) => [b.type, b.attrs?.name])]);
+    expect(shape(nb)).toEqual(shape(defaultReportSections()));
   });
 });

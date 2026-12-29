@@ -1,0 +1,11 @@
+.front { padding: 20mm; }
+.stretched { display: block; width: 30mm; height: 30mm; }
+.pale { font-size: 40pt; color: #d5dbdd; }
+.brandon { font-family: "Brandon Grotesque", sans-serif; }
+.arrow { font-family: var(--d-font-heading); }
+.wide { position: absolute; left: 120mm; white-space: nowrap; font-size: 20pt; }
+.low { width: 60mm; height: 6mm; overflow: hidden; }
+.ground { position: relative; margin-top: 30mm; }
+.over { position: absolute; top: 20px; left: 10px; margin: 0; color: #ffffff; }
+.bottom { position: absolute; bottom: 11mm; left: 0; right: 0; background: var(--d-bg); }
+.narrow { width: 30mm; font-size: 24pt; overflow-wrap: anywhere; }

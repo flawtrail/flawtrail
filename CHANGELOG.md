@@ -6,6 +6,43 @@ need something from you, and says so here.
 
 ## Unreleased
 
+- A report theme can draw any built-in component in its own way, such as the severity summary as a ring, and bring components
+  of its own. Templates have helpers for drawing and can ask what a built-in component works out, and a theme can have
+  a template that is only for Word. [Themes as code](docs/THEME-CODE.md#components) has examples to start from.
+- The designer of a report theme has **Components**, beside Settings and Code: components that only this theme has, and
+  built-in ones that it draws in its own way. Each starts from something that works and shows how it looks as you
+  type, next to the built-in one if you like. Code shows the same files as the theme's folder. The assistant can write
+  all of them, and lists the files it wants to change before you accept.
+- **Download draft as PDF** and **Download draft as Word** in a theme's menu show what a theme makes before you publish it.
+- Importing the file of a theme that you already have can update that theme instead of adding it once more. It
+  becomes the draft, and you see which pages change.
+- You can make a report theme on your own computer, without Flawtrail. `flawtrail-theme` shows it on real pages that follow
+  every change you save, with made-up reports of 0 to 200 findings, and makes the PDF and the Word file. It finds text that is
+  cut off or hard to read, missing fonts and pictures, empty pages and wrong page numbers, and says in which file and on
+  which line. [How to get it](docs/THEME-KIT.md).
+- There is an extension for VS Code that does the same beside the code: the pages follow what you save, problems are on
+  their line, and components, properties and fields are completed as you type. It isn't on the Marketplace yet.
+  [How to get it](packages/vscode/README.md#get-it).
+- The component *Chart* has a gauge: one value on half a ring, from zero to a number you choose. In Word it is a chart whose
+  numbers can be changed, like the others.
+- A very long word in the title of a report makes the title on the cover smaller, instead of being cut in the middle. That goes
+  for every theme, also your own. A title that fits looks as it did.
+- A `<figure>` in a component or theme keeps everything in it in a Word file. Only the picture and its caption came along.
+- A finding whose text shows the finding itself no longer stops the report from being made. It is named there instead.
+- **Library → Components** shows a component beside the list as you choose it, without opening its designer: in any of your
+  themes, with 0, 5, 50 or 200 findings, and with other properties. *From themes* lists what your themes bring along, and
+  shows a component that a theme replaces next to the built-in one. Any of them can be copied to your organisation.
+- A section of a report says what it is: *Executive summary*, *Scope*, *Method* and so on, under **Section type** in its menu.
+  A theme can draw it by that, and agents and AI find it by that, whatever you call it and in whichever language. New reports
+  have it from the start, and so do sections that still have the title that Flawtrail gave them.
+- The components of a report's theme are in the `{{` menu of the report and its findings, under the theme's name. When a theme
+  doesn't have one that is in the text, it says so there, in the check before you deliver, and in the engagement's settings
+  before you save another theme. Nothing is taken out of what you wrote.
+- The menus that `/` and `{{` open, and a menu inside a menu, stay on the screen of a phone.
+- AI agents, API keys and connected apps can make and edit report themes, when somebody who manages themes ticks *Make and
+  edit report themes* for them. It is off everywhere until then. What they write is a draft: the theme says who changed it, with
+  *View changes* and *Undo*, and no report changes before a person presses *Publish*. There are tools for it over MCP, calls
+  under `/api/v1/themes`, and `flawtrail theme` on the command line. An agent can also look at the pages that its draft makes.
 - Flawtrail is easier to use with a keyboard, a screen reader, large text or a narrow window. Every page is tested against
   WCAG 2.2 at level AA, as far as a program can tell, in light and dark, on a computer and on a phone. Nobody has tried it
   with a real screen reader yet. Does something not work for you? [Tell us](https://github.com/flawtrail/flawtrail/issues).
@@ -24,6 +61,10 @@ need something from you, and says so here.
 - A theme that you made from another says *Based on Perimeter*, not *From Flawtrail*.
 - The example component *Findings by system* keeps its headings on one line. It broke *Critical* and *Total* in two.
 - Moving uploads between a folder and S3 reports no error for a picture that was deleted in the meantime.
+- Reports in Norwegian say *Konfidensielt*, *Utkast* and *UTKAST* where they said *Confidential*, *Draft* and *DRAFT*. The
+  names of classifications and the watermark follow the language of the report, until you change them in the theme.
+- A new report starts with headings and guidance in its own language. A Norwegian one started in English. Reports that
+  you have already keep their headings.
 
 ## 0.1.0-beta.18
 

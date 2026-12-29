@@ -1,0 +1,103 @@
+{
+  "name": "@flawtrail/vscode",
+  "displayName": "Flawtrail Report Themes",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Make report themes for Flawtrail: real pages beside the code, problems on their line, completion, and the PDF and Word file.",
+  "license": "AGPL-3.0-only",
+  "publisher": "flawtrail",
+  "homepage": "https://flawtrail.com",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/flawtrail/flawtrail.git",
+    "directory": "packages/vscode"
+  },
+  "bugs": "https://github.com/flawtrail/flawtrail/issues",
+  "categories": ["Programming Languages", "Linters", "Visualization"],
+  "keywords": ["pentest", "report", "theme", "pdf", "flawtrail"],
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "vitest run --exclude \"test/vscode/**\"",
+    "test:vscode": "vitest run --dir test/vscode --no-file-parallelism --testTimeout=120000 --hookTimeout=60000",
+    "typecheck": "tsc --noEmit"
+  },
+  "engines": {
+    "vscode": "^1.104.0"
+  },
+  "icon": "icon.png",
+  "galleryBanner": { "color": "#5e47d6", "theme": "dark" },
+  "extensionKind": ["workspace"],
+  "activationEvents": ["workspaceContains:**/theme.json", "onLanguage:json"],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "Nothing starts by itself: problems and completion wait until you trust the folder. The commands you choose work.",
+      "restrictedConfigurations": ["flawtrail.chromePath"]
+    },
+    "virtualWorkspaces": {
+      "supported": false,
+      "description": "A theme has to be on a disk to be drawn."
+    }
+  },
+  "contributes": {
+    "commands": [
+      { "command": "flawtrail.openPreview", "title": "Open Preview", "category": "Flawtrail", "icon": "$(open-preview)" },
+      { "command": "flawtrail.checkPages", "title": "Check All Pages", "category": "Flawtrail" },
+      { "command": "flawtrail.makePdf", "title": "Make a PDF", "category": "Flawtrail" },
+      { "command": "flawtrail.makeWord", "title": "Make a Word File", "category": "Flawtrail" },
+      { "command": "flawtrail.pack", "title": "Pack for Flawtrail", "category": "Flawtrail" },
+      { "command": "flawtrail.newTheme", "title": "New Theme", "category": "Flawtrail" },
+      { "command": "flawtrail.openThemeFile", "title": "Open a Theme File as a Folder", "category": "Flawtrail" }
+    ],
+    "menus": {
+      "commandPalette": [
+        { "command": "flawtrail.openPreview", "when": "flawtrail.hasThemes" },
+        { "command": "flawtrail.checkPages", "when": "flawtrail.hasThemes" },
+        { "command": "flawtrail.makePdf", "when": "flawtrail.hasThemes" },
+        { "command": "flawtrail.makeWord", "when": "flawtrail.hasThemes" },
+        { "command": "flawtrail.pack", "when": "flawtrail.hasThemes" }
+      ],
+      "editor/title": [
+        { "command": "flawtrail.openPreview", "when": "resourceDirname in flawtrail.themeFolders", "group": "navigation" },
+        { "submenu": "flawtrail.theme", "when": "resourceDirname in flawtrail.themeFolders", "group": "5_flawtrail" }
+      ],
+      "explorer/context": [
+        { "submenu": "flawtrail.theme", "when": "explorerResourceIsFolder && resourcePath in flawtrail.themes", "group": "3_flawtrail" },
+        { "command": "flawtrail.openThemeFile", "when": "resourceFilename =~ /\\.(flawtrail|report)-theme\\.json$/", "group": "3_flawtrail" }
+      ],
+      "flawtrail.theme": [
+        { "command": "flawtrail.openPreview", "group": "1_look@1" },
+        { "command": "flawtrail.checkPages", "group": "1_look@2" },
+        { "command": "flawtrail.makePdf", "group": "2_make@1" },
+        { "command": "flawtrail.makeWord", "group": "2_make@2" },
+        { "command": "flawtrail.pack", "group": "2_make@3" }
+      ]
+    },
+    "submenus": [{ "id": "flawtrail.theme", "label": "Flawtrail Theme" }],
+    "configuration": {
+      "title": "Flawtrail",
+      "properties": {
+        "flawtrail.chromePath": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "markdownDescription": "The Chrome, Edge or Chromium that makes PDF and Word files and checks all pages. Leave it empty to use the one that is installed the usual way. The preview needs none."
+        }
+      }
+    },
+    "languages": [{ "id": "flawtrail-theme-css", "aliases": ["Flawtrail Theme CSS"], "configuration": "./css.language.json" }],
+    "grammars": [{ "language": "flawtrail-theme-css", "scopeName": "source.css.flawtrail", "path": "./css.grammar.json", "embeddedLanguages": { "meta.embedded.expression.flawtrail": "javascript" } }]
+  },
+  "devDependencies": {
+    "@flawtrail/theme-kit": "workspace:*",
+    "@types/node": "^24.10.1",
+    "@types/vscode": "1.104.0",
+    "esbuild": "^0.28.2",
+    "fflate": "^0.8.4",
+    "playwright-core": "^1.66.1",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2",
+    "vscode-json-languageservice": "^5.7.2"
+  }
+}

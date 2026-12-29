@@ -1,17 +1,17 @@
 // The ONLY data a custom-component template can see, built field by field
 // from the render context. Database rows never pass through, so new columns
 // can't leak into templates by accident.
-import { REPORT_STATUS_META, type ReportData } from "@flawtrail/core";
-import type { RenderContext } from "../context";
+import type { ReportData } from "@flawtrail/core";
+import { classificationOf, type RenderContext } from "../context";
 import { findingAnchor } from "../components/report";
 
 export type TemplateScope = Record<string, unknown>;
 
 /** Names a prop can't take at the top level (they're scope objects). */
-export const RESERVED_SCOPE_NAMES = new Set(["props", "doc", "fields", "fieldValues", "theme", "report", "today", "lang"]);
+export const RESERVED_SCOPE_NAMES = new Set(["props", "doc", "fields", "fieldValues", "theme", "report", "today", "lang", "output", "PI"]);
 
 /** Deep copy to plain JSON data — drops functions, class instances and cycles. */
-function plain(v: unknown, depth = 0): unknown {
+export function plain(v: unknown, depth = 0): unknown {
   if (depth > 12) return null;
   if (v === null || v === undefined) return v ?? null;
   if (typeof v === "string" || typeof v === "boolean") return v;
@@ -92,9 +92,9 @@ export function buildTemplateScope(ctx: RenderContext, props: Record<string, unk
       author: m.author,
       customer: m.customer,
       status: m.status,
-      statusLabel: REPORT_STATUS_META[m.status]?.label ?? m.status,
+      statusLabel: ctx.t(m.status),
       language: m.language,
-      label: t.labels.find((l) => l.key === m.label)?.name ?? "",
+      label: classificationOf(ctx)?.name ?? "",
     },
     fields,
     fieldValues,
@@ -124,6 +124,8 @@ export function buildTemplateScope(ctx: RenderContext, props: Record<string, unk
     report: reportScope(ctx.report),
     today: ctx.now.toISOString(),
     lang: ctx.lang,
+    output: { format: ctx.format },
+    PI: Math.PI,
   };
   // Props are also reachable by bare name, like in a Vue template.
   for (const [k, v] of Object.entries(p)) if (!RESERVED_SCOPE_NAMES.has(k) && !(k in scope)) scope[k] = v;

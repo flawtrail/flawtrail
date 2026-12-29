@@ -1,6 +1,6 @@
 import { normalizeDocument } from "@flawtrail/editor/collab";
 import type { H3Event } from "h3";
-import type { DocNode } from "@flawtrail/core";
+import { EMPTY_DOC, type DocNode, type SectionRole } from "@flawtrail/core";
 import { and, type Db, everything, json, sql, there, type Where } from "@flawtrail/db";
 import type { AgentChange } from "./agent-edit";
 import { steadyJson } from "./findings";
@@ -13,20 +13,26 @@ type Tx = Db;
 
 /** The section of a request, for somebody on the team. With "write", for somebody who may change it. */
 export async function requireSection(event: H3Event, need: "full" | "write" = "full") {
-  const section = await db.ReportSection.where({ id: param(event) }).select("id", "engagementId", "title").first();
+  const section = await db.ReportSection.where({ id: param(event) }).select("id", "engagementId", "title", "role").first();
   if (!section) throw sayError(404, "missing.section");
   return { ...(await requireEngagement(event, section.engagementId, need, "That section")), section };
 }
 
 const MAX_SECTIONS = 60;
 
+export interface NewSection {
+  title: string;
+  role?: SectionRole | "";
+  content?: DocNode;
+}
+
 /** Puts a section in at this place, or at the end. Whoever else wants to add one at the same time waits. */
-export async function insertSection(tx: Tx, engagementId: string, title: string, content: DocNode, place: (sections: { id: string }[]) => number = (all) => all.length) {
+export async function insertSection(tx: Tx, engagementId: string, { title, role = "", content = EMPTY_DOC }: NewSection, place: (sections: { id: string }[]) => number = (all) => all.length) {
   await tx.run(sql`SELECT 1 FROM "Engagement" WHERE id = ${engagementId} FOR NO KEY UPDATE`);
   const all = await tx.ReportSection.where({ engagementId }).orderBy((r) => r.order.asc()).select("id").all();
   if (all.length >= MAX_SECTIONS) throw sayError(409, "changed.sectionsMax", { max: MAX_SECTIONS });
   const at = place(all);
-  const created = await tx.ReportSection.create({ engagementId, title, content: json(content), order: at });
+  const created = await tx.ReportSection.create({ engagementId, title, role, content: json(content), order: at });
   for (const [order, { id }] of [...all.slice(0, at), created, ...all.slice(at)].entries()) there(await tx.ReportSection.where({ id }).updateFirst({ order }));
   return created;
 }

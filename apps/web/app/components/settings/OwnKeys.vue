@@ -16,7 +16,7 @@ function reach(k: Key): string {
   if (k.reach === "owner") return props.everybody ? $t("settings.keys.reach.owner", { name: k.person.name }) : $t("settings.keys.reach.you");
   const where = formatList(k.engagements.map((e) => e.code));
   if (where) return $t(k.beyond ? "settings.keys.reach.someAndMore" : "settings.keys.reach.some", { where, count: k.beyond });
-  return k.beyond ? $t("settings.keys.reach.unseen", { count: k.beyond }) : $t(k.rights.includes("engagements") ? "settings.keys.reach.own" : "settings.keys.reach.none");
+  return k.beyond ? $t("settings.keys.reach.unseen", { count: k.beyond }) : reachWithout(k.rights);
 }
 
 const revoking = ref<Key | null>(null);

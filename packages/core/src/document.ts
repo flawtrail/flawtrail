@@ -15,11 +15,6 @@ export const EMPTY_DOC: DocNode = { type: "doc", content: [{ type: "paragraph" }
 export const REPORT_STATUSES = ["draft", "final"] as const;
 export type ReportStatus = (typeof REPORT_STATUSES)[number];
 
-export const REPORT_STATUS_META: Record<ReportStatus, { label: string }> = {
-  draft: { label: "Draft" },
-  final: { label: "Final" },
-};
-
 /** The code of a language: "en", "nb", "pt-BR". Which ones there are, the folders in /locales say. */
 export type Language = string;
 export const languageSchema = z.string().max(20).regex(/^[a-z]{2,3}(-[A-Za-z0-9]{2,8}){0,3}$/, "This isn't the code of a language");

@@ -1,13 +1,13 @@
 <script setup lang="ts">
-import { computed, inject } from "vue";
+import { computed, inject, provide } from "vue";
 import type { RenderContext } from "../context";
 import Blocks from "../nodes/Blocks";
 import { highlightCode } from "../highlight";
 import AddressText from "./AddressText.vue";
 import SeverityChip from "./SeverityChip.vue";
-import { fmtScore, safeUrl } from "./report";
+import { endlessFinding, fmtScore, safeUrl } from "./report";
 import { findingView } from "./views";
-import { IN_THEMED_FINDING, ThemedFinding, hasTemplate } from "../theme/engine";
+import { FINDINGS_AROUND, IN_THEMED_FINDING, ThemedFinding, hasTemplate } from "../theme/engine";
 
 // One finding in full, or as the theme's own "finding" template lays it out.
 // The parts are direct children of the root so a long
@@ -22,12 +22,16 @@ HttpMessage.props = ["text"];
 
 const nested = inject(IN_THEMED_FINDING, false);
 const themed = computed(() => !nested && hasTemplate(props.ctx, "finding"));
+const around = inject(FINDINGS_AROUND, () => []);
+provide(FINDINGS_AROUND, () => (f.value && !themed.value ? [...around(), f.value.id] : around()));
+const endless = computed(() => !!f.value && !themed.value && endlessFinding(f.value.id, around()));
 
 const view = computed(() => (f.value ? findingView(f.value, props.ctx) : null));
 </script>
 
 <template>
   <ThemedFinding v-if="f && themed" :id="f.id" :ctx="ctx" />
+  <p v-else-if="f && endless" class="sk-c-empty">{{ f.ref }} {{ f.title }}</p>
   <div v-else-if="f && view" class="sk-c-finding" :data-sev="f.severity">
     <div class="sk-table-wrap sk-c-finding-meta">
       <table class="sk-c-table">

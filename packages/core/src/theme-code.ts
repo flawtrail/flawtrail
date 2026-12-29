@@ -1,10 +1,13 @@
 import { z } from "zod";
+import { BUILTIN_CATALOGUE } from "./builtin-components";
+import { COMPONENT_NAME_RE, MAX_COMPONENT_ARGS, MAX_COMPONENT_CSS_CHARS, MAX_COMPONENT_TEMPLATE_CHARS, THEME_COMPONENT_PREFIX, componentArgSchema, type ComponentArg } from "./components";
+import { walk, type DocNode } from "./document";
 
 // Themes as code. A theme can carry a code package: Vue-syntax templates for
-// the document's pages, a CSS template, and a settings schema that declares
-// what the visual designer shows. The package and the values people set live
-// inside the theme's tokens, so drafts, versions, delivered reports, import
-// and export treat them like any other theme value.
+// the document's pages, components, a CSS template, and a settings schema that
+// declares what the visual designer shows. The package and the values people
+// set live inside the theme's tokens, so drafts, versions, delivered reports,
+// import and export treat them like any other theme value.
 //
 // Nothing here runs code: templates are parsed and interpreted by the safe
 // engine in @flawtrail/renderer (see docs/THEME-CODE.md).
@@ -14,10 +17,12 @@ export const THEME_CODE_FORMAT = "flawtrail-theme-code@1" as const;
 /** Templates the engine looks for by name; every other template is a partial. */
 export const THEME_ENTRY_TEMPLATES = ["document", "header", "footer", "background", "finding"] as const;
 
-export const THEME_TEMPLATE_NAME_RE = /^[a-z][a-z0-9-]{0,40}$/;
+/** "cover.docx" stands in for "cover" in Word. */
+export const THEME_TEMPLATE_NAME_RE = /^[a-z][a-z0-9-]{0,40}(?:\.docx)?$/;
 export const MAX_THEME_TEMPLATE_CHARS = 128 * 1024;
 export const MAX_THEME_CSS_CHARS = 256 * 1024;
 export const MAX_THEME_TEMPLATES = 40;
+export const MAX_THEME_COMPONENTS = 40;
 
 export const THEME_SETTING_TYPES = ["color", "font", "number", "boolean", "text", "textarea", "select", "corner", "sides", "image"] as const;
 export type ThemeSettingType = (typeof THEME_SETTING_TYPES)[number];
@@ -117,7 +122,7 @@ const optionSchema = z.object({ label: z.string().min(1).max(80), value: z.strin
 const label = z.string().trim().min(1).max(120);
 const help = z.string().max(400).optional();
 
-const tokenFieldSchema = z
+export const themeTokenFieldSchema = z
   .object({
     token: z.string().refine((t) => Object.prototype.hasOwnProperty.call(THEME_TOKEN_FIELDS, t), "isn't a built-in theme value"),
     label: label.optional(),
@@ -125,7 +130,7 @@ const tokenFieldSchema = z
   })
   .strict();
 
-const ownFieldSchema = z
+export const themeOwnFieldSchema = z
   .object({
     key: z
       .string()
@@ -152,22 +157,22 @@ const ownFieldSchema = z
   });
 
 /** One control: a built-in theme value, or a value of the theme's own. */
-export type ThemeTokenField = z.infer<typeof tokenFieldSchema>;
-export type ThemeOwnField = z.infer<typeof ownFieldSchema>;
+export type ThemeTokenField = z.infer<typeof themeTokenFieldSchema>;
+export type ThemeOwnField = z.infer<typeof themeOwnFieldSchema>;
 export type ThemeSettingField = ThemeTokenField | ThemeOwnField;
 
 // Picked by hand rather than with z.union, so errors name the wrong value
 // instead of "Invalid input".
 const fieldSchema = z.any().transform((v, ctx): ThemeSettingField => {
   const isToken = !!v && typeof v === "object" && "token" in v;
-  const r = isToken ? tokenFieldSchema.safeParse(v) : ownFieldSchema.safeParse(v);
+  const r = isToken ? themeTokenFieldSchema.safeParse(v) : themeOwnFieldSchema.safeParse(v);
   if (r.success) return r.data;
   for (const i of r.error.issues) ctx.addIssue({ code: "custom", path: i.path as (string | number)[], message: i.message });
   return z.NEVER;
 });
 
-const builtinGroupSchema = z.object({ builtin: z.enum(THEME_SECTIONS) }).strict();
-const ownGroupSchema = z
+export const themeBuiltinGroupSchema = z.object({ builtin: z.enum(THEME_SECTIONS) }).strict();
+export const themeOwnGroupSchema = z
   .object({
     /** Groups with the same section share one entry in the designer's menu. */
     section: label.optional(),
@@ -177,13 +182,13 @@ const ownGroupSchema = z
     fields: z.array(fieldSchema).max(80),
   })
   .strict();
-export type ThemeBuiltinGroup = z.infer<typeof builtinGroupSchema>;
-export type ThemeOwnGroup = z.infer<typeof ownGroupSchema>;
+export type ThemeBuiltinGroup = z.infer<typeof themeBuiltinGroupSchema>;
+export type ThemeOwnGroup = z.infer<typeof themeOwnGroupSchema>;
 export type ThemeSettingsGroup = ThemeBuiltinGroup | ThemeOwnGroup;
 
 const groupSchema = z.any().transform((v, ctx): ThemeSettingsGroup => {
   const isBuiltin = !!v && typeof v === "object" && "builtin" in v;
-  const r = isBuiltin ? builtinGroupSchema.safeParse(v) : ownGroupSchema.safeParse(v);
+  const r = isBuiltin ? themeBuiltinGroupSchema.safeParse(v) : themeOwnGroupSchema.safeParse(v);
   if (r.success) return r.data;
   for (const i of r.error.issues) ctx.addIssue({ code: "custom", path: i.path as (string | number)[], message: i.message });
   return z.NEVER;
@@ -205,6 +210,47 @@ export const themeSettingsSchema = z
   });
 export type ThemeSettingsSchema = z.infer<typeof themeSettingsSchema>;
 
+const themeComponentSchema = z.strictObject({
+  /** What it shows, written like the template of a component in the library. */
+  template: z.string().max(MAX_COMPONENT_TEMPLATE_CHARS),
+  css: z.string().max(MAX_COMPONENT_CSS_CHARS).default(""),
+  /** The template for Word, where that needs another one. */
+  docx: z.string().max(MAX_COMPONENT_TEMPLATE_CHARS).optional(),
+  label: z.string().trim().min(1).max(80).optional(),
+  description: z.string().max(400).optional(),
+  icon: z.string().max(40).optional(),
+  /** In a line of text. */
+  inline: z.boolean().optional(),
+  args: z.array(componentArgSchema).max(MAX_COMPONENT_ARGS).optional(),
+});
+
+/** Built-in components that a theme changes in another way, and how. */
+const NOT_OVERRIDDEN = new Map([
+  ["finding", "A finding is drawn by the template finding (templates/finding.vue)"],
+  ["finding-details", "A report prints each finding under a heading of its own. Change them with the template finding (templates/finding.vue)"],
+  ["attack-paths", "A report prints each attack path under a heading of its own. Change them with the component attack-path"],
+]);
+/** The built-in components that a theme can draw its own way. */
+export const OVERRIDABLE_COMPONENTS: readonly string[] = BUILTIN_CATALOGUE.map((c) => c.name).filter((n) => !NOT_OVERRIDDEN.has(n));
+const builtin = (name: string) => BUILTIN_CATALOGUE.find((c) => c.name === name);
+
+/** By name. The name of a built-in component changes how the theme draws that one; any other is the theme's own. */
+const themeComponentsSchema = z
+  .record(z.string().regex(COMPONENT_NAME_RE, "Names of components use two or more lower-case letters, digits and dashes"), themeComponentSchema)
+  .superRefine((components, ctx) => {
+    const names = Object.keys(components);
+    if (names.length > MAX_THEME_COMPONENTS) ctx.addIssue({ code: "custom", message: `A theme can have at most ${MAX_THEME_COMPONENTS} components` });
+    for (const name of names) {
+      const bad = (message: string, ...at: string[]) => ctx.addIssue({ code: "custom", path: [name, ...at], message });
+      const { template: _, css: __, docx: ___, ...about } = components[name]!;
+      const extra = Object.keys(about)[0];
+      const instead = NOT_OVERRIDDEN.get(name);
+      if (instead) bad(instead);
+      else if (builtin(name) && extra) bad(`${name} is a built-in component: only what it looks like can be changed`, extra);
+      if (name.startsWith(THEME_COMPONENT_PREFIX)) bad(`Leave out "${THEME_COMPONENT_PREFIX}": reports put it in front of the name themselves`);
+    }
+  });
+
 export const themeCodeSchema = z.object({
   format: z.literal(THEME_CODE_FORMAT).default(THEME_CODE_FORMAT),
   templates: z
@@ -212,8 +258,86 @@ export const themeCodeSchema = z.object({
     .refine((t) => Object.keys(t).length <= MAX_THEME_TEMPLATES, `A theme can have at most ${MAX_THEME_TEMPLATES} templates`),
   styles: z.string().max(MAX_THEME_CSS_CHARS).default(""),
   settings: themeSettingsSchema.default({ groups: [] }),
+  components: themeComponentsSchema.optional(),
+}).superRefine((code, ctx) => {
+  for (const name of Object.keys(code.components ?? {})) {
+    // Both would be written <theme-NAME>.
+    if (!builtin(name) && [name, `${name}.docx`].some((n) => Object.prototype.hasOwnProperty.call(code.templates, n))) ctx.addIssue({ code: "custom", path: ["components", name], message: `There is a template called ${name} too. Give one of them another name` });
+  }
 });
 export type ThemeCode = z.infer<typeof themeCodeSchema>;
+
+export interface ThemeComponent {
+  name: string;
+  /** What a report or a template calls it: severity-summary, or theme-risk-dashboard for one of the theme's own. */
+  tag: string;
+  label: string;
+  description: string;
+  icon: string;
+  inline: boolean;
+  args: ComponentArg[];
+  /** It changes how a built-in component is drawn. */
+  overrides: boolean;
+  template: string;
+  css: string;
+  /** In Word in place of `template`. */
+  docxTemplate?: string;
+}
+
+/** The components of a theme, by name. What a built-in one is called and can be set to stays as it is. */
+export function themeComponents(code: ThemeCode | null | undefined): ThemeComponent[] {
+  return Object.entries(code?.components ?? {})
+    .sort(([a], [b]) => (a < b ? -1 : 1))
+    .map(([name, { template, css, docx, ...own }]) => {
+      const over = builtin(name);
+      const words = name.replaceAll("-", " ");
+      const about = over ?? { label: `${words[0]!.toUpperCase()}${words.slice(1)}`, description: "", icon: "puzzle", inline: false, args: [], ...own };
+      const { label, description, icon, inline, args } = about;
+      return { name, tag: over ? name : `${THEME_COMPONENT_PREFIX}${name}`, label, description, icon, inline, args, overrides: !!over, template, css, ...(docx !== undefined && { docxTemplate: docx }) };
+    });
+}
+
+/** What a report in this theme can call its components. `library` are the organisation's own. */
+export function componentNames(code: ThemeCode | null | undefined, library: readonly { name: string }[]): string[] {
+  return [...new Set([...BUILTIN_CATALOGUE.map((c) => c.name), ...library.map((c) => c.name), ...themeComponents(code).map((c) => c.tag)])];
+}
+
+/** The components in a text that aren't among `names`, once each and in the order of the text. */
+export function missingComponents(doc: DocNode | null | undefined, names: readonly string[]): string[] {
+  const missing = new Set<string>();
+  walk(doc, (n) => {
+    if (n.type !== "componentBlock" && n.type !== "componentInline") return;
+    const name = String(n.attrs?.name ?? "");
+    if (!names.includes(name)) missing.add(name);
+  });
+  return [...missing];
+}
+
+
+// ---------------------------------------------------------------------------
+// As files. packages/plugin-kit/src/theme-files.ts reads and writes the folder.
+
+/** A component's file: its CSS is in a <style> at the end. */
+export const themeComponentFile = (c: { template: string; css: string }): string => (c.css ? `${c.template}\n<style>\n${c.css}\n</style>\n` : c.template);
+/** How many lines of that file come before the CSS. */
+export const linesBeforeCss = (template: string): number => template.split("\n").length + 1;
+
+/** The path in the theme's folder of the file an issue names: "footer" is templates/footer.vue. */
+export const themeFilePath = (file: string): string => (/[./]/.test(file.replace(/\.docx$/, "")) ? file : `templates/${file}.vue`);
+
+/** Where somebody who has the theme as files finds a value, from its path in the tokens. */
+export function themePlace(path: readonly PropertyKey[]): { file: string; path: PropertyKey[] } {
+  const [top, part, name, ...rest] = path;
+  if (top !== "code" || part === undefined) return { file: "theme.json", path: ["values", ...path] };
+  if (part === "styles") return { file: "styles.css", path: [] };
+  if (part === "settings") return { file: "settings.json", path: path.slice(2) };
+  if (part === "templates") return { file: name === undefined ? "templates" : themeFilePath(String(name)), path: [] };
+  if (part !== "components" || name === undefined) return { file: String(part), path: [] };
+  const at = `components/${String(name)}`;
+  if (rest[0] === "docx") return { file: `${at}.docx.vue`, path: [] };
+  if (rest[0] === undefined || rest[0] === "template" || rest[0] === "css") return { file: `${at}.vue`, path: [] };
+  return { file: `${at}.json`, path: [rest[0] === "args" ? "properties" : rest[0], ...rest.slice(1)] };
+}
 
 export const themeSettingValuesSchema = z.record(z.string().max(80), z.union([z.string().max(4000), z.number(), z.boolean()]));
 export type ThemeSettingValues = z.infer<typeof themeSettingValuesSchema>;
