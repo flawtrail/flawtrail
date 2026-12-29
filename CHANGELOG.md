@@ -32,6 +32,7 @@ need something from you, and says so here.
 - A very long word in the title of an engagement wraps on the cover of a report. In most themes it ran out of the page.
 - A tall row in a table no longer loses text in a report when the page ends in the middle of it.
 - When a theme has a page of its own with a section of the report, the contents have its page number. It was empty.
+- The activity log shows the whole name of an agent, such as *Shop agent, for Ragna Lie*. It was cut off in a wide window too.
 
 ## 0.1.0-beta.17
 

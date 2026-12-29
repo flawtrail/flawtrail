@@ -43,9 +43,9 @@ const actions = computed(() => [
         <span class="pt-px font-mono text-xs leading-5 tabular-nums text-muted">
           <span v-if="withDay" class="whitespace-nowrap">{{ `${day} ` }}</span><time :datetime="entry.startedAt" class="whitespace-nowrap">{{ when.time }}<template v-if="until">–</template></time><time v-if="until" :datetime="entry.endedAt!" class="inline-block whitespace-nowrap">{{ until }}</time>
         </span>
-        <span class="flex min-w-0 items-center gap-1.5 text-ink-2">
-          <Icon v-if="entry.author?.kind === 'agent' && entry.author.name === entry.who" name="bot" :size="14" class="shrink-0 text-accent" aria-hidden="true" />
-          <span class="truncate">{{ entry.who }}</span>
+        <span class="flex min-w-0 items-start gap-1.5 text-ink-2">
+          <Icon v-if="entry.author?.kind === 'agent' && entry.author.name === entry.who" name="bot" :size="14" class="mt-[3px] shrink-0 text-accent" aria-hidden="true" />
+          <span class="line-clamp-2 min-w-0 [overflow-wrap:anywhere]">{{ entry.who }}</span>
           <span v-if="entry.author?.kind === 'agent' && entry.author.name === entry.who" class="sr-only">, an agent</span>
         </span>
         <span class="w-full min-w-0">
