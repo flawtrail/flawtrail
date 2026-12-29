@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["apps/website/**"]
+    paths: ["apps/website/**", ".github/workflows/website.yml"]
   release:
     types: [published]
   schedule:
@@ -44,7 +44,8 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24, package-manager-cache: false }
       # People read them for the version they have, and main may be ahead of it. A guide that
-      # is only on main stays, because the pages list it.
+      # is only on main stays, because the pages list it. It can't link to a heading that is
+      # only on main too.
       - name: The guides of the newest version
         if: github.event_name != 'workflow_dispatch'
         run: |

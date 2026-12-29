@@ -105,3 +105,30 @@ test("somebody who writes findings sees the components without the buttons to ch
   const owner = await apiAs(playwright, baseURL!, "owner");
   expect((await owner.get("/api/components/themes")).status()).toBe(403);
 });
+
+test("no word is cut in a component on narrow paper", async ({ page, isMobile }) => {
+  await page.goto("/library/components?from=builtin");
+  for (const name of ["Severity summary", "Findings table", "Scope", "Activity log", "Severity ratings"]) {
+    await page.getByRole("button", { name, exact: true }).click();
+    const preview = isMobile ? page.getByRole("dialog") : page.getByRole("complementary", { name: "Preview" });
+    const paper = preview.getByRole("group", { name: "Preview" });
+    await expect(paper.locator(".sk-prose")).not.toBeEmpty();
+    const cut = await paper.evaluate((host) => {
+      const words: string[] = [];
+      const texts = document.createTreeWalker(host, NodeFilter.SHOW_TEXT);
+      for (let t = texts.nextNode() as Text | null; t; t = texts.nextNode() as Text | null) {
+        // The headings of a table whose rows are stacked are only for screen readers.
+        if (t.parentElement!.closest("thead")?.computedStyleMap().get("position")?.toString() === "absolute") continue;
+        for (const m of t.data.matchAll(/[\p{L}\d]{4,}/gu)) {
+          const word = new Range();
+          word.setStart(t, m.index);
+          word.setEnd(t, m.index + m[0].length);
+          if (new Set([...word.getClientRects()].filter((r) => r.width > 0.5).map((r) => Math.round(r.top))).size > 1) words.push(m[0]);
+        }
+      }
+      return words;
+    });
+    expect(cut, name).toEqual([]);
+    if (isMobile) await page.keyboard.press("Escape");
+  }
+});

@@ -4,6 +4,7 @@
 @import "@flawtrail/editor/styles.css";
 @import "@flawtrail/design/font-fallbacks.css";
 @import "./parts.css";
+@import "./narrow-paper.css";
 
 @source "../../../../../packages/ui/src";
 @source "../../../../../packages/editor/src";

@@ -78,7 +78,7 @@ Add the first file under **Settings → Report themes → Import**. Your company
 again after a change and choose **Update**: it becomes the draft of the theme that is there. The second is for [the public list](THEMES.md#share-a-theme): use a made-up company, and only fonts and pictures that
 others may have. `open` makes a folder again of a theme that you exported.
 
-With an API key that may edit themes, [`flawtrail theme push`](COMMAND-LINE.md#report-themes) puts the folder into Flawtrail
+With an API key that may edit themes, [`flawtrail theme push`](COMMAND-LINE.md) puts the folder into Flawtrail
 as a draft.
 
 ## The files alone

@@ -1,0 +1,60 @@
+/* A report's components on paper that is much narrower than a printed page: beside
+   the preview in the report editor, on a phone, and where a component is tried out. */
+.sk-narrow-paper {
+  container: paper / inline-size;
+}
+/* Badges, scores and short words come before the column that has the long text. */
+@container paper (max-width: 660px) {
+  .sk-narrow-paper .sk-prose :is(.sk-c-findings, .sk-c-scale, .sk-c-scope) table:not(.sk-c-table) {
+    table-layout: auto;
+  }
+  .sk-narrow-paper .sk-prose :is(.sk-c-findings, .sk-c-scale, .sk-c-scope) :is(th, td) {
+    padding-inline: 0.4em;
+  }
+  .sk-narrow-paper .sk-prose :is(.sk-c-findings, .sk-c-scale, .sk-c-scope) :is(th, td:first-child),
+  .sk-narrow-paper .sk-prose .sk-c-log td:not(:has(.sk-c-mono)) {
+    overflow-wrap: break-word;
+  }
+}
+@container paper (max-width: 560px) {
+  .sk-narrow-paper .sk-c-sevsum-figs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    row-gap: 14px;
+  }
+}
+@container paper (max-width: 370px) {
+  /* Stack each record. Printed tables keep their columns. */
+  .sk-narrow-paper .sk-prose :is(.sk-c-findings, .sk-c-scale) {
+    colgroup { display: none; }
+    thead { position: absolute; clip-path: inset(100%); width: 1px; height: 1px; overflow: hidden; }
+    table:not(.sk-c-table), tbody { display: block; }
+    tbody tr {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 0.45em 1em;
+      padding-block: 0.85em;
+      border-bottom: 1px solid var(--d-table-border);
+    }
+    table:not(.sk-c-table) td {
+      display: block;
+      min-width: 0;
+      padding: 0;
+      border: 0;
+      text-align: left;
+      white-space: normal;
+      font-size: 13px;
+    }
+    td[data-label]::before {
+      content: attr(data-label);
+      margin-right: 0.4em;
+      color: var(--d-muted);
+      font: 500 0.9em var(--d-font-heading);
+    }
+  }
+  .sk-narrow-paper .sk-c-findings td:nth-child(2),
+  .sk-narrow-paper .sk-c-scale td:nth-child(3) {
+    flex-basis: 100%;
+    overflow-wrap: anywhere;
+  }
+}

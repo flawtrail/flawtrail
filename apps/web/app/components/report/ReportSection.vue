@@ -87,7 +87,7 @@ const menu = computed<MenuEntry[]>(() => [
 </script>
 
 <template>
-  <section class="sk-rep-sec group/sec" :data-section="section.id" :data-active="active || undefined" :aria-label="section.title">
+  <section class="sk-rep-sec sk-narrow-paper group/sec" :data-section="section.id" :data-active="active || undefined" :aria-label="section.title">
     <ChangedNote v-if="section.changedByAgent" class="sk-rep-note" :change="section.changedByAgent" :added="!section.changedByAgent.since" @view="emit('changes')">
       <Button v-if="canWrite" size="xs" variant="secondary" icon="check" @click="emit('read')">{{ $t("findings.changes.markRead") }}</Button>
     </ChangedNote>
@@ -231,60 +231,9 @@ const menu = computed<MenuEntry[]>(() => [
   box-shadow: none;
   border-radius: 0 0 9px 9px;
 }
-.sk-rep-sec { container: section / inline-size; }
-/* A split editor can be much narrower than the printed page. Reserve
-   space for badges and scores before allocating the narrative column. */
-@container section (max-width: 660px) {
-  .sk-rep-sheet .sk-prose :is(.sk-c-findings, .sk-c-scale) table:not(.sk-c-table) {
-    table-layout: auto;
-  }
-  .sk-rep-sheet .sk-prose :is(.sk-c-findings, .sk-c-scale) :is(th, td) {
-    padding-inline: 0.4em;
-  }
-}
-@container section (max-width: 510px) {
+@container paper (max-width: 510px) {
   .sk-rep-head.sk-prose h1 {
     font-size: clamp(19px, 6cqi, 25px);
-  }
-  .sk-rep-sheet .sk-c-sevsum-figs {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    row-gap: 14px;
-  }
-}
-@container section (max-width: 370px) {
-  /* Stack each record in a narrow editor. Printed tables keep their columns. */
-  .sk-rep-sheet .sk-prose :is(.sk-c-findings, .sk-c-scale) {
-    colgroup { display: none; }
-    thead { position: absolute; clip-path: inset(100%); width: 1px; height: 1px; overflow: hidden; }
-    table:not(.sk-c-table), tbody { display: block; }
-    tbody tr {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: baseline;
-      gap: 0.45em 1em;
-      padding-block: 0.85em;
-      border-bottom: 1px solid var(--d-table-border);
-    }
-    table:not(.sk-c-table) td {
-      display: block;
-      min-width: 0;
-      padding: 0;
-      border: 0;
-      text-align: left;
-      white-space: normal;
-      font-size: 13px;
-    }
-    td[data-label]::before {
-      content: attr(data-label);
-      margin-right: 0.4em;
-      color: var(--d-muted);
-      font: 500 0.9em var(--d-font-heading);
-    }
-  }
-  .sk-rep-sheet .sk-c-findings td:nth-child(2),
-  .sk-rep-sheet .sk-c-scale td:nth-child(3) {
-    flex-basis: 100%;
-    overflow-wrap: anywhere;
   }
 }
 .sk-rep-sheet .sk-ed[data-compact] .sk-ed-content {

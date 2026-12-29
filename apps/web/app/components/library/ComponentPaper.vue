@@ -19,7 +19,7 @@ useNestedHeadings(paper, props.level);
 </script>
 
 <template>
-  <div ref="paper" class="sk-scroll overflow-x-auto rounded-xl border border-line bg-white shadow-sm">
+  <div ref="paper" class="sk-narrow-paper sk-scroll overflow-x-auto rounded-xl border border-line bg-white shadow-sm">
     <DocumentRoot :ctx="ctx">
       <div style="padding: clamp(14px, 2vw, 9mm); background: var(--d-bg); overflow-wrap: anywhere">
         <div v-if="inline" class="sk-prose">
