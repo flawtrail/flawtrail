@@ -1,7 +1,9 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
-import { describe, expect, it } from "vitest";
+import type { H3Event } from "h3";
+import { describe, expect, it, vi } from "vitest";
 import { activityMetadata } from "../server/utils/activity";
+import { askedForByPerson } from "../server/utils/download";
 
 // Every request that changes something leaves a line in the audit history
 // (Activity). A new route that forgets to call recordActivity fails here.
@@ -43,10 +45,10 @@ function walk(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)]));
 }
 
-const routes = [...walk(join(SERVER, "api")), ...walk(join(SERVER, "routes"))]
-  .filter((f) => /\.(post|put|patch|delete)\.ts$/.test(f))
-  .map((f) => relative(SERVER, f).split(sep).join("/"))
-  .sort();
+const files = [...walk(join(SERVER, "api")), ...walk(join(SERVER, "routes"))].map((f) => relative(SERVER, f).split(sep).join("/")).sort();
+const routes = files.filter((f) => /\.(post|put|patch|delete)\.ts$/.test(f));
+/** Programs bring a key to these, which a browser doesn't send along by itself. */
+const downloads = files.filter((f) => /\.get\.ts$/.test(f) && !f.startsWith("api/v1/") && /\brecordActivity\(/.test(readFileSync(join(SERVER, f), "utf8")));
 
 describe("audit history", () => {
   it("leaves private request context out of activity feed details", () => {
@@ -67,5 +69,18 @@ describe("audit history", () => {
 
   it.each(Object.keys(CHANGE_NOTHING))("the exception %s still exists", (route) => {
     expect(routes).toContain(route);
+  });
+
+  it.each(downloads)("%s is noted only when a person asks for it", (route) => {
+    expect(readFileSync(join(SERVER, route), "utf8")).toMatch(/defineEventHandler\(async \(event\) => \{\s+askedForByPerson\(event\);/);
+  });
+
+  it("knows a picture in a text from a person who downloads", () => {
+    vi.stubGlobal("createError", (o: { statusMessage: string }) => new Error(o.statusMessage));
+    vi.stubGlobal("getHeader", (e: { dest?: string }, name: string) => (name === "sec-fetch-dest" ? e.dest : undefined));
+    expect(downloads.length).toBeGreaterThan(4);
+    const ask = (dest?: string) => () => askedForByPerson({ dest } as unknown as H3Event);
+    for (const dest of ["image", "style", "font", "iframe", "script"]) expect(ask(dest), dest).toThrow("It can't be shown in a page.");
+    for (const dest of [undefined, "document", "empty"]) expect(ask(dest), dest).not.toThrow();
   });
 });

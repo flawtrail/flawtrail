@@ -3,6 +3,7 @@ import { LOG_COLUMNS } from "@flawtrail/core";
 // The activity log as CSV, with the same filters as the page. Written down who
 // took it: it can hold what the team would rather not see elsewhere.
 export default defineEventHandler(async (event) => {
+  askedForByPerson(event);
   const id = param(event);
   const a = await requireEngagement(event, id, "full");
   const rows = await allOfLog(id, queryValid(event, logFilterQuery));

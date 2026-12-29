@@ -8,6 +8,7 @@ const MAX_ROWS = 50_000;
 // The findings register as CSV: one row per numbered finding the person may
 // see. The QA state is filled in only where they see the whole engagement.
 export default defineEventHandler(async (event) => {
+  askedForByPerson(event);
   const user = await requirePermission(event, "insights.view");
   const q = queryValid(event, query);
   const now = new Date();

@@ -6,6 +6,7 @@ const MAX_BYTES = 500 * 1024 * 1024;
 // The team's findings as Markdown files, with their pictures and evidence, in
 // a ZIP. The import in any Flawtrail reads it back (docs/MARKDOWN-FINDINGS.md).
 export default defineEventHandler(async (event) => {
+  askedForByPerson(event);
   const id = param(event);
   const { user, engagement } = await requireEngagement(event, id, "full");
   await throttle(event, `export-findings:${user.id}`, { limit: 10, windowMs: 60_000, lockMs: 60_000 });

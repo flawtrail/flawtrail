@@ -1,5 +1,6 @@
 // A self-contained theme file: tokens plus every logo, image and font inline.
 export default defineEventHandler(async (event) => {
+  askedForByPerson(event);
   const user = await requireThemes(event);
   const t = await getTheme(param(event));
   const file = await themeExportOf(t);

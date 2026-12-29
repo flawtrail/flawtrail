@@ -4,6 +4,7 @@ const MAX_ROWS = 50_000;
 
 // The audit log as CSV, with the same filters as the page.
 export default defineEventHandler(async (event) => {
+  askedForByPerson(event);
   const user = await requirePermission(event, "audit.view");
   const q = queryValid(event, auditQuery);
   const rows = await db.ActivityEvent.where(auditWhere({ ...q, cursor: undefined }))
