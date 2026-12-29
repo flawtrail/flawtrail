@@ -35,7 +35,7 @@
   "demo": {
     "id": "demo",
     "title": "The public demo",
-    "shared": "The demo is one installation that everybody shares, with made-up companies in it. You come in without a name, a password or an email address. What you write there can be read by everyone else, so <strong>don't write anything real</strong>. All of it is wiped every night.",
+    "shared": "The demo is one installation that everybody shares, with made-up companies in it. You come in without a name, a password or an email address. What you write there can be read by everyone else, so <strong>don't write anything real</strong>. All of it is wiped every half hour.",
     "cookie": "One cookie keeps you signed in until then. Others remember how the demo looks best for you: your time zone, the width of your window and what you change under Display. They are used for nothing else. The demo doesn't store your IP address, but the log of the server does, as it does for this website."
   },
   "hosted": {

@@ -35,7 +35,7 @@
   "demo": {
     "id": "demo",
     "title": "Den åpne demoen",
-    "shared": "Demoen er én installasjon som alle deler, med oppdiktede bedrifter i. Du går inn uten navn, passord eller e-postadresse. Det du skriver der, kan alle andre lese, så <strong>ikke skriv noe ekte</strong>. Alt blir slettet hver natt.",
+    "shared": "Demoen er én installasjon som alle deler, med oppdiktede bedrifter i. Du går inn uten navn, passord eller e-postadresse. Det du skriver der, kan alle andre lese, så <strong>ikke skriv noe ekte</strong>. Alt blir slettet hver halvtime.",
     "cookie": "Én informasjonskapsel holder deg logget inn til da. Andre husker hvordan demoen ser best ut for deg: tidssonen din, bredden på vinduet og det du endrer under Visning. De brukes ikke til noe annet. Demoen lagrer ikke IP-adressen din, men det gjør loggen på serveren, som for dette nettstedet."
   },
   "hosted": {
