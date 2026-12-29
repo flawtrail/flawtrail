@@ -458,6 +458,7 @@ describe.skipIf(!testDb)("an engagement", () => {
       await open(passphrase, false);
       expect(there(await db.Finding.where({ id: e.first.id }).include("fixers").include("fixerGroups").first())).toMatchObject({ title: e.first.title, templateId: null, assigneeId: w.ola.id, fixers: [], fixerGroups: [], systemId: w.system.id });
       expect(await db.EngagementChecklist.first()).toMatchObject({ templateId: null });
+      expect(await db.ScopeItem.first({ value: `${e.secret}.example` })).toMatchObject({ pluginId: null });
       expect(await count(db.Comment)).toBe(3);
       expect((await db.Comment.where({ authorId: w.kari.id }).all()).length).toBe(3);
       expect(await db.Retest.first({ findingId: e.first.id })).toMatchObject({ requestedById: null, testerId: w.ola.id });

@@ -45,6 +45,7 @@ export async function fullEngagement(p: Db, w: People, o: { code?: string; secre
   const report = await storeAsset(pdf(), { kind: "pdf", originalName: "report.pdf", userId: w.kari.id, engagementId: e.id });
   await p.PdfPassword.create({ engagementId: e.id, password: encryptSecret(secret) });
   await p.ScopeItem.create({ engagementId: e.id, kind: "url", value: `https://portal.example/${secret}`, notes: text, systemId: w.system.id });
+  await p.ScopeItem.create({ engagementId: e.id, kind: "domain", value: `${secret}.example`, pluginId: w.plugin.id });
   await p.ReportSection.create({
     engagementId: e.id, title: secret, content: { type: "doc", content: [{ type: "image", attrs: { src: `/api/assets/${inText.id}` } }] },
     versions: (r) => r.create([{ number: 1, kind: "before", title: secret, content: doc() }, { number: 2, kind: "agent", title: secret, content: doc(), createdById: w.agent.id, via: secret, readAt: at(12) }]),

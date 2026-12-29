@@ -481,7 +481,7 @@ describe("submitting", () => {
 describe("answering", () => {
   it("is copied by hand, shows what they wrote, and counts at once", async () => {
     const { p, one, report, overview, kept } = await handedIn();
-    one.say(report, "Which of the shops is yours?", "kelpie-anna", { at: daysAgo(0, 5) });
+    one.say(report, "Which of the shops is yours?");
     report.state = "needs-more-info";
     await p.schedule("fetch");
     const [first] = (await overview()).items;
