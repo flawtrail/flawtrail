@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
 import { apiAs, engagementIds } from "./helpers";
 
@@ -46,6 +47,29 @@ test("a tester writes a finding and sends it to QA", async ({ page, playwright, 
     expect(saved.state).toBe("in_review");
   } finally {
     if (findingId) await admin.delete(`/api/findings/${findingId}`);
+    await admin.dispose();
+  }
+});
+
+test("nothing moves when the editors of an empty finding take their place", async ({ browser, page, playwright, baseURL }) => {
+  const admin = await apiAs(playwright, baseURL!, "admin");
+  const engagementId = (await engagementIds(admin))["PT-26-016"]!;
+  const { id } = (await (await admin.post(`/api/engagements/${engagementId}/findings`, { data: { title: `Not written yet ${Date.now()}`, severity: "low" } })).json()) as { id: string };
+  try {
+    const heights = (on: Page) => on.locator("section.sk-fnarr").evaluateAll((all) => all.map((e) => Math.round(e.getBoundingClientRect().height)));
+    // Without scripts, the page stays as the server drew it.
+    const still = await browser.newContext({ javaScriptEnabled: false });
+    const drawn = await still.newPage();
+    await drawn.goto(`/engagements/${engagementId}/findings/${id}`);
+    const before = await heights(drawn);
+    await still.close();
+    expect(before).toHaveLength(4);
+
+    await page.goto(`/engagements/${engagementId}/findings/${id}`);
+    await expect(page.locator("section.sk-fnarr .ProseMirror")).toHaveCount(4);
+    expect(await heights(page)).toEqual(before);
+  } finally {
+    await admin.delete(`/api/findings/${id}`);
     await admin.dispose();
   }
 });

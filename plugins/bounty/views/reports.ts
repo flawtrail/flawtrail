@@ -250,7 +250,7 @@ async function fetchNow(): Promise<void> {
   $("fetched").textContent = "Fetching…";
   try {
     const { started } = await flawtrail.call<{ started: boolean }>("fetchNow");
-    if (!started) $("fetched").textContent = "Fetched a moment ago. Fetching again within a minute…";
+    if (!started) $("fetched").textContent = "Fetching again within a minute…";
     for (let tries = started ? 20 : 45; tries && (seen?.fetched?.at ?? "") <= before; tries--) {
       await pause(2_000);
       await load();
@@ -267,8 +267,29 @@ async function fetchNow(): Promise<void> {
 
 // ── The page ──
 
+/** Drawing makes every button anew, and a press would miss the one it began on. So drawing waits until it is over. */
+let held = false;
+let late = false;
+let release: ReturnType<typeof setTimeout> | undefined;
+addEventListener("pointerdown", () => {
+  clearTimeout(release);
+  held = true;
+});
+const over = (after: number) => () => {
+  clearTimeout(release);
+  release = setTimeout(() => {
+    held = false;
+    if (late) draw();
+  }, after);
+};
+// A tap on a phone clicks a moment after the finger is up.
+addEventListener("pointerup", over(300));
+for (const end of ["click", "pointercancel", "blur"]) addEventListener(end, over(0));
+
 function draw(): void {
   if (!seen) return;
+  late = held;
+  if (late) return;
   drawTurn(seen);
   drawProgrammes(seen);
   drawReports(seen);

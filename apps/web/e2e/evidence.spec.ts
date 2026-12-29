@@ -78,6 +78,8 @@ test("what somebody saw goes in as plain text, and is changed in its place", asy
   await region.getByRole("button", { name: "Add evidence" }).click();
   await expect.poll(async () => (await evidence()).map(({ kind, body }) => ({ kind, body }))).toEqual([{ kind: "note", body: "The refund had left.\n\n  Nobody was told." }]);
 
+  // The form has the same field, until it is gone.
+  await expect(region.getByRole("button", { name: "Add evidence" })).toHaveCount(0);
   const text = region.getByRole("textbox", { name: "Text", exact: true });
   await text.click();
   await page.keyboard.press("ControlOrMeta+End");

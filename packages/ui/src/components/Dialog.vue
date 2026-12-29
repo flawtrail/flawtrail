@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, useTemplateRef, watch } from "vue";
 import { Dialog } from "@ark-ui/vue/dialog";
 import { X } from "@lucide/vue";
 import { $t } from "@flawtrail/i18n/say";
 import { useLayer } from "../layers";
+import { clearSaveBar } from "../toast";
 
 const props = withDefaults(
   defineProps<{
@@ -19,6 +20,8 @@ const props = withDefaults(
 );
 const open = defineModel<boolean>("open", { default: false });
 const layer = useLayer(open);
+const buttons = useTemplateRef("buttons");
+watch([open, buttons], clearSaveBar, { flush: "post" });
 const widths = { sm: "max-w-sm", md: "max-w-lg", lg: "max-w-2xl", xl: "max-w-4xl", "2xl": "max-w-6xl" } as const;
 /** As it was until it is gone: what it asked about is often forgotten before it has faded out. */
 const head = computed<{ title?: string; description?: string; width: string }>((was) => (open.value || !was ? { title: props.title, description: props.description, width: widths[props.size] } : was));
@@ -43,7 +46,7 @@ const head = computed<{ title?: string; description?: string; width: string }>((
             </Dialog.CloseTrigger>
           </header>
           <div class="min-h-0 overflow-y-auto overscroll-contain" :class="bodyClass"><slot /></div>
-          <footer v-if="$slots.footer" class="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-line px-4 py-3 sm:px-5 max-sm:[&>button]:min-h-10">
+          <footer v-if="$slots.footer" ref="buttons" :data-save-bar="open ? '' : undefined" class="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-line px-4 py-3 sm:px-5 max-sm:[&>button]:min-h-10">
             <slot name="footer" />
           </footer>
         </Dialog.Content>

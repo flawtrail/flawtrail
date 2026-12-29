@@ -4,10 +4,10 @@ import { createToaster } from "@ark-ui/vue/toast";
 const EDGE = "1rem";
 export const toaster = createToaster({ placement: "bottom-end", overlap: true, gap: 10, max: 4, offsets: { top: EDGE, left: EDGE, right: EDGE, bottom: `var(--sk-toast-bottom, ${EDGE})` } });
 
-/** Messages are above a bar with the button that saves ([data-save-bar]) when it is where they would be. For when the bar comes or goes. */
+/** Messages are above a bar with the button that saves ([data-save-bar]) when it is where they would be, or above the buttons of the dialog in front. For when the bar comes or goes. */
 export function clearSaveBar() {
   if (typeof document === "undefined") return;
-  const bar = document.querySelector("[data-save-bar]")?.getBoundingClientRect();
+  const bar = [...document.querySelectorAll("[data-save-bar]")].at(-1)?.getBoundingClientRect();
   const fromBottom = bar ? innerHeight - bar.top : 0;
   if (bar && fromBottom > 0 && innerHeight - bar.bottom < 120) document.documentElement.style.setProperty("--sk-toast-bottom", `${Math.round(fromBottom) + 8}px`);
   else document.documentElement.style.removeProperty("--sk-toast-bottom");

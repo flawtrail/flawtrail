@@ -341,7 +341,9 @@ test("one press makes the engagement for a programme, with every report, and eac
     await expect.poll(mossgate).toMatchObject({ auto: false, accept: true });
 
     // One without them: its report waits in triage, until skipping is turned on in the engagement.
-    await programmes.getByRole("listitem").filter({ hasText: "Kelpie Pay" }).getByRole("button", { name: "Import" }).click();
+    // The page looks for news every other second while it fetches, and a slow finger still gets what it pressed.
+    await page.frameLocator("iframe").getByRole("button", { name: "Fetch now" }).click();
+    await programmes.getByRole("listitem").filter({ hasText: "Kelpie Pay" }).getByRole("button", { name: "Import" }).click({ delay: 2_500 });
     await expect(programmes.getByRole("button", { name: "1 waits in triage" })).toBeVisible({ timeout: 15_000 });
     await page.goto(`/engagements/${kelpie}`);
     const about = page.getByRole("region", { name: "Bug bounty" });

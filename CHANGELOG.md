@@ -47,6 +47,10 @@ Plugins. It asks for one more permission, to write the scope of an engagement.
 - After a delivery, the list of versions says how many findings have no system, so that no system owner sees them, and leads
   to them. The message counted them as released to the system owners.
 - The bar with *Save changes* no longer lets the text behind it show through.
+- A message on a phone lies above the buttons of a dialog. It covered them, such as *Create API key* after a wrong
+  password.
+- Screen readers read messages out while a dialog is open. They were silent then.
+- The page of a finding with empty fields no longer moves right after it opens, when a tap on a phone could miss.
 - On a phone, the findings of a system owner in an engagement have room for their titles. They were one word wide.
 - People who only read, and people who have no systems yet, get texts that fit them: *Findings* instead of *Your findings*,
   and why a list is empty instead of advice that they can't follow.

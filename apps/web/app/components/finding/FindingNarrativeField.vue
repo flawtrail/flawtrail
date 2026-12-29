@@ -233,7 +233,7 @@ defineExpose({ editor, openAi, goToTodo });
       @ready="onReady"
       @update="emit('update', $event)"
     />
-    <p v-else-if="isEmpty" class="py-1 text-sm text-faint">{{ editable ? field.placeholder : (emptyText ?? "Not written.") }}</p>
+    <p v-else-if="isEmpty" class="sk-fnarr-empty text-faint">{{ editable ? field.placeholder : (emptyText ?? "Not written.") }}</p>
     <DocumentRoot v-else :ctx="ctx" class="sk-fnarr-static">
       <DocumentBody :doc="doc" :ctx="ctx" />
     </DocumentRoot>
@@ -302,8 +302,22 @@ defineExpose({ editor, openAi, goToTodo });
   min-height: 1.75rem;
   padding: 2px 0 6px;
 }
-.sk-fnarr .sk-fnarr-static {
+.sk-fnarr .sk-fnarr-static,
+.sk-fnarr .sk-fnarr-empty {
   padding: 2px 0 6px;
+}
+/* As high as the editor that takes its place, and the hint in it in the same letters. */
+.sk-fnarr .sk-fnarr-empty,
+.sk-fnarr .sk-ed .sk-ed-content p.is-empty::before {
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  line-height: 1.62;
+}
+.sk-fnarr .sk-fnarr-empty {
+  min-height: calc(0.875rem * 1.62 + 8px);
+}
+.sk-fnarr .sk-ed .sk-ed-content p.is-empty::before {
+  color: var(--sk-faint);
 }
 .sk-fnarr .sk-prose > :last-child {
   margin-bottom: 0;

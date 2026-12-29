@@ -13,7 +13,7 @@ ul { margin: 0; padding: 0; list-style: none; }
 .fetched { display: flex; align-items: center; gap: 10px; font-size: 12.5px; }
 .problem { margin-bottom: 10px; padding: 9px 12px; color: var(--sk-warning); background: var(--sk-warning-soft); border-radius: 8px; }
 .card { background: var(--sk-panel); border: 1px solid var(--sk-line); border-radius: 10px; }
-button.small { min-height: 28px; padding: 0 10px; font-size: 12.5px; }
+button.small { min-height: 28px; padding: 0 10px; font-size: 12.5px; white-space: nowrap; }
 button.link { display: inline; min-height: 0; padding: 0; color: var(--sk-ink); background: none; border: 0; font-weight: 540; line-height: 1.4; text-align: left; overflow-wrap: anywhere; }
 button.link:hover { text-decoration: underline; text-underline-offset: 3px; }
 

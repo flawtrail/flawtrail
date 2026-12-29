@@ -9,6 +9,8 @@
   what is out of scope now and what is new, and it stays there until you have seen it.
 - What you wrote in the scope yourself stays as it is. *Keep the scope up to date*, in *Programme settings*
   and under *Programmes*, turns it off for one programme. Its targets then stay, and you can change them.
+- A button always does what it says. When the page got news while you pressed one, such as *Import* during a
+  fetch, nothing happened.
 - The plugin asks for a new permission, to keep the scope of engagements up to date. It needs Flawtrail
   0.1.0-beta.18.
 

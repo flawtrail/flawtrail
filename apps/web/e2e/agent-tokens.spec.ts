@@ -206,7 +206,11 @@ test("a key of one's own acts as that person, and an administrator sees and revo
     await expect(dialog.getByText("Enter your password.")).toBeVisible();
     await dialog.getByLabel("Your password").fill("not this one");
     await dialog.getByRole("button", { name: "Create API key" }).click();
-    await expect(own.getByText(/password isn't right/).first()).toBeVisible();
+    const wrong = own.getByRole("status").filter({ hasText: "password isn't right" });
+    await expect(wrong).toBeVisible();
+    // It says so without covering the button that tries again.
+    const create = (await dialog.getByRole("button", { name: "Create API key" }).boundingBox())!;
+    await expect.poll(async () => { const at = (await wrong.boundingBox())!; return at.y + at.height <= create.y || at.x >= create.x + create.width; }).toBe(true);
     await dialog.getByLabel("Your password").fill(tester.password);
     await expectNoHorizontalOverflow(own);
     await dialog.getByRole("button", { name: "Create API key" }).click();

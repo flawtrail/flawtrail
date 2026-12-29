@@ -44,12 +44,17 @@
 
 /* Placeholder ------------------------------------------------------------- */
 .sk-ed .sk-ed-content .is-empty::before {
+  /* It takes no width, so the caret stands at its start. Its lines take their room. */
   content: attr(data-placeholder);
   float: left;
-  height: 0;
+  width: 100%;
+  margin-right: -100%;
   pointer-events: none;
   color: color-mix(in srgb, var(--d-muted) 70%, transparent);
   font-weight: inherit;
+}
+.sk-ed .sk-ed-content :is(p, h1, h2, h3, h4, h5, h6).is-empty {
+  display: flow-root;
 }
 .sk-ed .sk-ed-content p.is-empty::before {
   font-family: var(--ed-ui);
