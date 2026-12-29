@@ -47,6 +47,15 @@ describe("the command", () => {
     expect(kit(["pack", "kelpie"], dir)).toMatchObject({ code: 1 });
   }, 60_000);
 
+  it("keeps what a theme says from steering the terminal", () => {
+    const file = join(copyOf(mossgate, "loud"), "theme.json");
+    const theme = JSON.parse(readFileSync(file, "utf8")) as object;
+    writeFileSync(file, JSON.stringify({ ...theme, name: "Loud\u001b[2J\u009b2J\u202e" }));
+    expect(kit(["check", "loud"], dir)).toMatchObject({ code: 0, out: expect.stringContaining("Loud[2J2J 1.2.0 works.") });
+    writeFileSync(file, JSON.stringify({ ...theme, "loud\u001b[2J": 1 }));
+    expect(kit(["check", "loud"], dir)).toMatchObject({ code: 1, out: expect.stringContaining('Unrecognized key: "loud[2J"') });
+  }, 60_000);
+
   it("leaves the line for editors out when asked to", () => {
     for (const more of [[], ["--from", "stripes"]]) {
       const folder = `bare${more.length}`;

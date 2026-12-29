@@ -35,7 +35,9 @@ const { values: o, positionals } = parseArgs({
   allowPositionals: true,
   options: { out: { type: "string" }, watch: { type: "boolean" }, trust: { type: "string" }, notes: { type: "string" }, reason: { type: "string" }, key: { type: "string" }, days: { type: "string" }, before: { type: "string" }, "signed-by": { type: "string" }, "good-for": { type: "string" }, name: { type: "string" }, theme: { type: "boolean" }, "new-publisher": { type: "boolean" } },
 });
-const say = (s: string) => process.stdout.write(`${s}\n`);
+/** Without what a terminal would act on, such as clearing the screen: a plugin from somebody else can have that in its name. */
+const plain = (s: string) => `${s.replace(/[^\P{Cc}\n\t]|[\u202a-\u202e\u2066-\u2069]/gu, "")}\n`;
+const say = (s: string) => process.stdout.write(plain(s));
 const need = (v: string | undefined, what: string): string => {
   if (!v) throw new Error(`Missing: ${what}. Run flawtrail-plugin without anything after it for help.`);
   return v;
@@ -172,6 +174,6 @@ try {
   else if (command === "catalog") await catalog(rest);
   else say(HELP);
 } catch (e) {
-  process.stderr.write(`${(e as Error).message}\n`);
+  process.stderr.write(plain((e as Error).message));
   process.exitCode = 1;
 }

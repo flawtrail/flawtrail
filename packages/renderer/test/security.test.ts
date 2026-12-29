@@ -148,6 +148,8 @@ describe("templates", () => {
     ["sort()", `{{ [${twice}, ${twice}].sort().length }}`],
     ["flatMap()", `{{ [0]${".flatMap(a => [a, a])".repeat(40)}.length }}`],
     ["upper()", `{{ upper(${twice}) }}`],
+    ["a key", `{{ report[${twice}] }}`],
+    ["groupBy()", `{{ groupBy(findings, ${twice}).length }}`],
     ["class", `<p :class="${twice}">x</p>`],
     ["style", `<p :style="${twice}">x</p>`],
     ["a component's props", `<callout :title="${twice}" />`],
@@ -155,6 +157,20 @@ describe("templates", () => {
     ["code", `<pre v-for="i in 1000"><template v-for="j in 1000"><report-code language="json" :content="string(findings) + string(findings)" /></template></pre>`],
   ])("can't hang the server through %s", (_, body) => {
     quick(8_000, () => check(pack({ header: `<div class="sk-page-header"><template v-for="i in 1000">${body.startsWith("<") ? body : `<p>${body}</p>`}</template></div>` })));
+  });
+
+  it.each([["report-page", "class"], ["report-page", "style"], ["report-flow", "class"], ["report-flow", "style"]])("can't hang the server through <%s :%s>", (tag, attribute) => {
+    quick(8_000, () => expect(check(pack({ document: `<${tag} :${attribute}="${twice}"></${tag}>` }))[0]?.message).toMatch(/limit/));
+  });
+
+  // A quarter of a megabyte, which costs next to nothing to make.
+  const long = `["${"x".repeat(1000)}"]${".map(s => s + s)".repeat(8)}`;
+  it.each([
+    ["copies", `${long}.map(s => "${"y".repeat(1000)}".split("").map(i => upper(s))).length`],
+    ["comparisons in a list", `${long}.map(s => [[s + "a"]]${".map(l => l.concat(l))".repeat(16)}.map(l => l.includes(s + "b"))).length`],
+    ["comparisons to sort", `${long}.map(s => [s + "a", s + "b"]).map(q => "${"y".repeat(1000)}".split("").flatMap((_, i) => [q[i % 2], q[(i + 1) % 2]]).sort()).length`],
+  ])("counts the length of a text: %s", (_, expression) => {
+    quick(2_000, () => expect(check(pack({ header: `<p>{{ ${expression} }}</p>` }))[0]?.message).toMatch(/limit/));
   });
 
   it("stops the check after its time is up, whatever the templates do", () => {

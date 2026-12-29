@@ -9,9 +9,12 @@ export class Problem extends Error {
   }
 }
 
-export const say = (...lines: string[]): void => void process.stdout.write(`${lines.join("\n")}\n`);
+/** Without what a terminal would act on, such as clearing the screen: a theme from somebody else can have that in its texts. */
+const plain = (lines: string[]): string => `${lines.join("\n")}\n`.replace(/[^\P{Cc}\n\t]|[\u202a-\u202e\u2066-\u2069]/gu, "");
+
+export const say = (...lines: string[]): void => void process.stdout.write(plain(lines));
 /** What isn't the answer: with --json that goes on its own. */
-export const tell = (...lines: string[]): void => void process.stderr.write(`${lines.join("\n")}\n`);
+export const tell = (...lines: string[]): void => void process.stderr.write(plain(lines));
 
 export const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
 /** "templates/cover.vue:12" */

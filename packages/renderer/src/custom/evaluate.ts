@@ -142,6 +142,7 @@ function checkKey(key: string) {
 
 export function getMember(obj: unknown, key: unknown): unknown {
   if (typeof key === "symbol") throw new TemplateRuntimeError("symbol keys aren't allowed");
+  if (typeof key === "function" || (typeof key === "object" && key !== null)) throw new TemplateRuntimeError("a list or an object can't be a key");
   const k = typeof key === "number" ? String(key) : String(key ?? "");
   checkKey(k);
   if (obj === null || obj === undefined) {
@@ -265,8 +266,8 @@ const ARRAY_METHODS: Record<string, Method> = {
     env.budget.reserve(parts.reduce((n, p) => n + p.length + by.length, 0));
     return parts.join(by);
   },
-  includes: (a: unknown[], [v]) => a.includes(v),
-  indexOf: (a: unknown[], [v]) => a.indexOf(v),
+  includes: (a: unknown[], [v], env) => (chargeLookup(a, v, env), a.includes(v)),
+  indexOf: (a: unknown[], [v], env) => (chargeLookup(a, v, env), a.indexOf(v)),
   concat: (a: unknown[], args, env) => {
     const out = a.concat(...args.map((x) => (Array.isArray(x) ? x : [x])));
     env.budget.step(out.length);
@@ -317,6 +318,11 @@ function chargeSearch(s: string, needle: string, env: EvalEnv) {
   env.budget.checkTime();
 }
 
+/** Looking for a long text in a list compares it with every one that is as long. */
+function chargeLookup(list: unknown[], v: unknown, env: EvalEnv) {
+  if (typeof v === "string") env.budget.step(list.length * Math.floor(v.length / 4096));
+}
+
 function find(s: string, v: unknown, env: EvalEnv): number {
   const needle = str(v, env.budget);
   chargeSearch(s, needle, env);
@@ -340,6 +346,7 @@ function optInt(v: unknown): number | undefined {
 function cmpDefault(x: unknown, y: unknown, budget: Budget): number {
   if (typeof x === "number" && typeof y === "number") return x - y;
   const a = str(x, budget), b = str(y, budget);
+  budget.step(Math.floor(Math.min(a.length, b.length) / 256));
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
@@ -530,7 +537,7 @@ function callHelper(name: string, args: unknown[], env: EvalEnv): unknown {
   const extra = env.helpers && hasOwn(env.helpers, name) ? env.helpers[name] : undefined;
   if (extra) {
     noFunctions(args, `${name}()`);
-    return extra(args);
+    return made(extra(args), env);
   }
   const h = hasOwn(HELPERS, name) ? HELPERS[name] : undefined;
   if (!h) throw new TemplateRuntimeError(`unknown helper ${name}()`);
@@ -539,7 +546,13 @@ function callHelper(name: string, args: unknown[], env: EvalEnv): unknown {
       throw new TemplateRuntimeError(`${name}() doesn't take a function there`);
     }
   });
-  return h(args, env);
+  return made(h(args, env), env);
+}
+
+/** A helper can make a new text as long as the one it got. */
+function made(v: unknown, env: EvalEnv): unknown {
+  if (typeof v === "string") env.budget.step(Math.floor(v.length / 64));
+  return v;
 }
 
 // ---------------------------------------------------------------------------

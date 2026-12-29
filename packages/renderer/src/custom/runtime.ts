@@ -155,6 +155,7 @@ function tagValues(n: { attrs: PAttr[]; binds: PBind[] }, scope: Scope, st: Rend
   for (const b of n.binds) {
     const v = evaluate(b.e, scope, st.env);
     if (typeof v === "function") throw new TemplateRuntimeError(`can't pass a function as "${b.name}"`);
+    if (/^(class|style)$/.test(b.name)) weigh(v, st.env.budget, b.name === "style");
     out[key(b.name)] = v;
   }
   return out;
