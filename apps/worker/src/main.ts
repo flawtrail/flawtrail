@@ -10,7 +10,7 @@ import {
   countTodos,
   db,
   demoOn,
-  demoResetAt,
+  demoResetEvery,
   json,
   latestBackups,
   printSubject,
@@ -211,7 +211,7 @@ async function start() {
   // Fail at start, not at the first report.
   const remote = remoteBrowser();
   s3Settings(process.env);
-  if (demoOn()) demoResetAt();
+  if (demoOn()) demoResetEvery();
   await startTelemetry({ service: "worker", version: web.version });
   watchQueue();
   log.info("worker started", { id: WORKER_ID, origin: ORIGIN, browser: remote ? new URL(remote).host : "local", telemetry: telemetryWanted() });
@@ -219,6 +219,7 @@ async function start() {
   let lastSweep = 0;
   let lastCheck = 0;
   let lastSchedule = 0;
+  let lastDemo = 0;
   await reclaimStaleJobs(db, STALE_MS).catch(() => undefined);
   for (const handlers of LANES) void lane(handlers);
   while (!stopping) {
@@ -256,7 +257,11 @@ async function start() {
         await checkEmail(db);
         await lookAfterBackups(db);
         await lookAfterLocks();
-        if (demoOn() && (await startOverWhenDue(db))) log.info("the demo has started over");
+      }
+      // Visitors read at the top when it resets, so it does so soon after.
+      if (demoOn() && Date.now() - lastDemo > 5_000) {
+        lastDemo = Date.now();
+        if (await startOverWhenDue(db)) log.info("the demo has started over");
       }
     } catch (e) {
       log.error("upkeep error", { error: (e as Error).message });

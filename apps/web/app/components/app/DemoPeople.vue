@@ -3,7 +3,7 @@ import { Avatar, ErrorText, Icon } from "@flawtrail/ui";
 
 // The way into a demo: choose who to be. A plain form, so the page that opens
 // holds nothing of whoever somebody was before.
-defineProps<{ people: { as: string; name: string; role: string; says: string }[]; next: string; error?: string }>();
+defineProps<{ people: { as: string; name: string; role: string; says: string }[]; every: number; next: string; error?: string }>();
 </script>
 
 <template>
@@ -27,6 +27,6 @@ defineProps<{ people: { as: string; name: string; role: string; says: string }[]
       </button>
     </form>
     <ErrorText v-if="error" class="mt-3">{{ error }}</ErrorText>
-    <p class="mt-5 text-sm text-muted">{{ $t("signin.demo.shared") }}</p>
+    <p class="mt-5 text-sm text-muted">{{ $t("signin.demo.shared", { minutes: every }) }}</p>
   </SignInFrame>
 </template>

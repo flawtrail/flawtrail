@@ -36,9 +36,12 @@
   },
   "demo": {
     "label": "About this demo",
-    "sharedShort": "Shared demo, resets every night",
-    "shared": "This demo is shared with everyone and resets every night. <part>Don't enter anything confidential.</part>",
+    "sharedShort": "Shared demo, resets at {{time}}",
+    "shared": "This demo is shared with everyone and resets at {{time}}. <part>Don't enter anything confidential.</part>",
     "youAre": "You are {{name}}, {{role}}",
+    "over": "The demo has been reset",
+    "overAbout": "What people wrote is gone, and the examples are back. Choose a person to go on.",
+    "choose": "Choose a person",
     "switch": "Switch person",
     "runYourOwn": "Run your own"
   },

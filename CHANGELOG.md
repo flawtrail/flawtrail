@@ -4,6 +4,13 @@ What changes for people who use or run Flawtrail. Versions follow
 [semantic versioning](https://semver.org); until 1.0, a new minor version can
 need something from you, and says so here.
 
+## 0.1.1
+
+- [A public demo](docs/OPERATIONS.md#a-public-demo) is emptied and filled again every half hour, no longer once a night, so
+  what strangers write there doesn't stay long. Visitors see at the top when that is, and whoever is in the middle of
+  something is told that it has happened. `DEMO_RESET_EVERY` sets another number of minutes, `demo.resetEvery` in the Helm
+  chart. They replace `DEMO_RESET_AT` and `demo.resetAt`.
+
 ## 0.1.0
 
 The first version that isn't a trial. Flawtrail keeps the scope, the findings and the evidence of a pentest, makes the

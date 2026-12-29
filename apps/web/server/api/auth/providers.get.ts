@@ -1,5 +1,5 @@
 import { DEMO_PEOPLE } from "@flawtrail/core";
-import { demoOn } from "@flawtrail/db";
+import { demoOn, demoResetEvery } from "@flawtrail/db";
 
 // Public: which sign-in options the login page shows.
 export default defineEventHandler(async (event) => {
@@ -8,8 +8,8 @@ export default defineEventHandler(async (event) => {
     password: org?.passwordLogin ?? true,
     passkeys: !!passkeySite,
     orgName: org?.orgName ?? "",
-    /** In a demo: who visitors can be. */
-    demo: demoOn() ? DEMO_PEOPLE.map(({ email: _, ...p }) => p) : null,
+    /** In a demo: who visitors can be, and how many minutes it lasts. */
+    demo: demoOn() ? { people: DEMO_PEOPLE.map(({ email: _, ...p }) => p), every: demoResetEvery() } : null,
     providers: providers.filter((p) => p.enabled && p.ready).map((p) => ({ id: p.id, label: p.label, type: p.type })),
   };
 });

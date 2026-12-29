@@ -11,8 +11,8 @@ export interface Me {
   secondStep?: "code" | "setup";
   /** What Flawtrail is in for them. */
   language?: string;
-  /** This is a demo: everybody shares it, and files can't be uploaded. */
-  demo?: boolean;
+  /** This is a demo: everybody shares it, files can't be uploaded, and it resets at that time. */
+  demo?: { resets: string } | null;
   org?: { name: string; defaultLanguage: string };
   /** Customers: whether there are any they work for, whether this person has more than one to choose between, whether they may add and move, and whether they work for all. */
   customers?: { any: boolean; several: boolean; manage: boolean; everyone: boolean } | null;

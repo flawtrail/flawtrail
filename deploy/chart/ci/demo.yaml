@@ -4,4 +4,4 @@ image: { registry: local }
 origin: https://demo.example.com
 trustProxy: 1
 timezone: Europe/Oslo
-demo: { enabled: true, resetAt: "04:15" }
+demo: { enabled: true, resetEvery: 45 }

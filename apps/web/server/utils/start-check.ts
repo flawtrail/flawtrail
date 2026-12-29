@@ -1,4 +1,4 @@
-import { AssetError, demoOn, demoResetAt, s3Settings } from "@flawtrail/db";
+import { AssetError, demoOn, demoResetEvery, s3Settings } from "@flawtrail/db";
 
 const MIN = 32;
 
@@ -31,7 +31,7 @@ export function storageProblem(env: Record<string, string | undefined>): string 
 export function demoProblem(env: Record<string, string | undefined>): string | null {
   if (!demoOn(env)) return null;
   try {
-    demoResetAt(env);
+    demoResetEvery(env);
     return null;
   } catch (e) {
     return (e as Error).message;

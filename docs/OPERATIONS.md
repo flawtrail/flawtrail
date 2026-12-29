@@ -600,15 +600,15 @@ before that step.
 
 A demo is an installation with the example organisation that anybody may walk into.
 Visitors choose who they want to be: the security lead, a pentester, a system owner or
-somebody at a customer. There are no passwords, and every night it is emptied and
-filled again.
+somebody at a customer. There are no passwords, and every half hour it is emptied
+and filled again.
 
 **It needs an installation of its own**, with its own database and its own uploads. In
 `.env`:
 
 ```sh
 DEMO=true
-DEMO_RESET_AT=03:00      # in the time zone of TZ
+DEMO_RESET_EVERY=30      # minutes, from 10 to 1440
 ```
 
 Then start it as usual. `pnpm db:setup`, which the containers run first, marks the empty

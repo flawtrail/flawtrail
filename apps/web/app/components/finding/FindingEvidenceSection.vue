@@ -22,7 +22,7 @@ const addMenu = computed<MenuEntry[]>(() => [
   { label: "HTTP request and response", icon: "arrow-left-right", onSelect: () => (adding.value = "http") },
   { label: "Tool output", icon: "terminal", onSelect: () => (adding.value = "text") },
   { label: "Plain text", icon: "text", onSelect: () => (adding.value = "note") },
-  { label: "Screenshot or file", icon: "image", disabled: me.value?.demo, description: me.value?.demo ? NO_UPLOADS : undefined, onSelect: () => (adding.value = "file") },
+  { label: "Screenshot or file", icon: "image", disabled: !!me.value?.demo, description: me.value?.demo ? NO_UPLOADS : undefined, onSelect: () => (adding.value = "file") },
 ]);
 
 async function addFiles(files: File[]) {

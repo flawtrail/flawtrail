@@ -1,7 +1,7 @@
 import type { Permission } from "./permissions";
 
 // A demo is an installation with example data that anybody may walk into
-// (docs/OPERATIONS.md, "A public demo"). It starts over every night.
+// (docs/OPERATIONS.md, "A public demo"). It starts over every half hour.
 
 /** Who visitors can be. They are people of the example data (packages/db/src/seed/org.ts). */
 export const DEMO_PEOPLE = [

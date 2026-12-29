@@ -11,7 +11,8 @@ export default defineEventHandler(async (event) => {
   if (!demoOn()) throw sayError(404, "missing.page");
   const fields = await plainForm(event);
   if (!fields) return enter(event, (await readValid(event, body)).as);
-  const next = safePath(fields.next);
+  // What has an id was often made before the demo reset, and is gone: to the list it was in.
+  const next = safePath(fields.next).replace(/\/c[a-z0-9]{24}(?![a-z0-9]).*$/, "") || "/";
   try {
     await enter(event, body.parse(fields).as);
     return sendRedirect(event, next, 303);

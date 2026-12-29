@@ -1,4 +1,4 @@
-// `pnpm demo:reset`: a demo starts over now, not only at night. For when somebody
+// `pnpm demo:reset`: a demo starts over now, not only when it is due. For when somebody
 // wrote something there that shouldn't stay.
 import { db } from "../client";
 import { startOver } from "../demo";

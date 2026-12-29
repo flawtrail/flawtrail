@@ -36,9 +36,12 @@
   },
   "demo": {
     "label": "Om denne demoen",
-    "sharedShort": "Delt demo, nullstilles hver natt",
-    "shared": "Alle deler denne demoen, og den nullstilles hver natt. <part>Ikke skriv inn noe konfidensielt.</part>",
+    "sharedShort": "Delt demo, nullstilles kl. {{time}}",
+    "shared": "Alle deler denne demoen, og den nullstilles kl. {{time}}. <part>Ikke skriv inn noe konfidensielt.</part>",
     "youAre": "Du er {{name}}, {{role}}",
+    "over": "Demoen er nullstilt",
+    "overAbout": "Det folk har skrevet, er borte, og eksemplene er tilbake. Velg en person for å fortsette.",
+    "choose": "Velg en person",
     "switch": "Bytt person",
     "runYourOwn": "Kjør din egen"
   },

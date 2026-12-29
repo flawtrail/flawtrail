@@ -22,7 +22,7 @@ export const SignInFrame = {
 
 /** The way into a public demo. */
 export const DemoPeople = {
-  ...show(`<div @submit.prevent><DemoPeople :people="DEMO_PEOPLE" next="/" /></div>`, () => ({ DEMO_PEOPLE })),
+  ...show(`<div @submit.prevent><DemoPeople :people="DEMO_PEOPLE" :every="30" next="/" /></div>`, () => ({ DEMO_PEOPLE })),
   parameters: { layout: "fullscreen" },
 };
 

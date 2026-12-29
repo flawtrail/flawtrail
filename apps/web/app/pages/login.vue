@@ -93,7 +93,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <DemoPeople v-if="options?.demo" :people="options.demo" :next="next" :error="error" />
+  <DemoPeople v-if="options?.demo" :people="options.demo.people" :every="options.demo.every" :next="next" :error="error" />
   <SignInFrame v-else :title="$t('signin.login.title')" :description="options?.orgName ? $t('signin.login.continueTo', { organisation: options.orgName }) : $t('signin.login.continueToWorkspace')">
     <div v-if="options?.providers?.length || passkeys" class="mt-8 flex flex-col gap-2">
       <Button

@@ -371,7 +371,7 @@ a database of its own:
 ```yaml
 demo:
   enabled: true
-  resetAt: "03:00"      # in the time zone of `timezone`
+  resetEvery: 30      # minutes
 ```
 
 `tools demo:reset` starts it over at once.

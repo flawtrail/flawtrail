@@ -1,5 +1,5 @@
 import { displayOf, FIRST_ADMIN_EMAIL } from "@flawtrail/core";
-import { demoOn } from "@flawtrail/db";
+import { demoOn, demoResets } from "@flawtrail/db";
 
 export default defineEventHandler(async (event) => {
   const user = await resolveSessionUser(event);
@@ -20,7 +20,7 @@ export default defineEventHandler(async (event) => {
     session: sessionLeft(event),
     /** What Flawtrail is in for them. */
     language: await languageOf(event),
-    demo: demoOn(),
+    demo: demoOn() ? { resets: demoResets().next } : null,
     org: { name: org?.orgName ?? "Flawtrail", defaultLanguage: org?.defaultLanguage ?? "en" },
     display: displayOf(display),
     timeAway: !!org?.timeAway,

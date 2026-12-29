@@ -52,7 +52,7 @@
   "demo": {
     "title": "Velg hvem du vil logge inn som",
     "about": "Hver person har sin egen rolle og ser forskjellige ting. Du trenger ikke å registrere deg.",
-    "shared": "Alle deler denne demoen, og den nullstilles hver natt. Ikke skriv inn noe konfidensielt."
+    "shared": "Alle deler denne demoen, og den nullstilles hvert {{minutes}}. minutt. Ikke skriv inn noe konfidensielt."
   },
   "recovery": {
     "copied": "Gjenopprettingskodene er kopiert",

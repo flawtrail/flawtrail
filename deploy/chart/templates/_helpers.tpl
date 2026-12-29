@@ -176,8 +176,8 @@ imagePullPolicy: {{ $image.pullPolicy }}
 {{- if $v.demo.enabled }}
 - name: DEMO
   value: "true"
-- name: DEMO_RESET_AT
-  value: {{ $v.demo.resetAt | quote }}
+- name: DEMO_RESET_EVERY
+  value: {{ $v.demo.resetEvery | quote }}
 {{- end }}
 {{- if $v.caBundle.configMap }}
 - name: NODE_EXTRA_CA_CERTS

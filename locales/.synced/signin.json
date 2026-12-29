@@ -52,7 +52,7 @@
   "demo": {
     "title": "Choose a person to sign in as",
     "about": "Each person has a different role and sees different things. No sign-up needed.",
-    "shared": "This demo is shared with everyone and resets every night. Don't enter anything confidential."
+    "shared": "This demo is shared with everyone and resets every {{minutes}} minutes. Don't enter anything confidential."
   },
   "recovery": {
     "copied": "Recovery codes copied",

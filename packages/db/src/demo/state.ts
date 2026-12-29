@@ -1,13 +1,20 @@
 import type { Db } from "../client";
 
-/** A demo, as DEMO=true says: anybody comes in without a password, and it starts over every night. */
+/** A demo, as DEMO=true says: anybody comes in without a password, and it starts over every half hour. */
 export const demoOn = (env: Record<string, string | undefined> = process.env): boolean => env.DEMO?.trim() === "true";
 
-/** The minute of the day at which it starts over (DEMO_RESET_AT). */
-export function demoResetAt(env: Record<string, string | undefined> = process.env): number {
-  const [, hours, minutes] = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(env.DEMO_RESET_AT?.trim() || "03:00") ?? [];
-  if (!hours) throw new Error("DEMO_RESET_AT isn't a time like 03:00.");
-  return Number(hours) * 60 + Number(minutes);
+/** How many minutes it lasts before it starts over (DEMO_RESET_EVERY). */
+export function demoResetEvery(env: Record<string, string | undefined> = process.env): number {
+  const minutes = Number(env.DEMO_RESET_EVERY?.trim() || 30);
+  if (!Number.isInteger(minutes) || minutes < 10 || minutes > 1440) throw new Error("DEMO_RESET_EVERY isn't a number of minutes from 10 to 1440.");
+  return minutes;
+}
+
+/** When it was due last and when it is next. With 30 minutes that is at every whole and half hour. */
+export function demoResets(now = Date.now()): { last: Date; next: Date } {
+  const every = demoResetEvery() * 60_000;
+  const last = now - (now % every);
+  return { last: new Date(last), next: new Date(last + every) };
 }
 
 /** `none`: this database was never made a demo, so nobody is let in and nothing is emptied, whatever DEMO says. */

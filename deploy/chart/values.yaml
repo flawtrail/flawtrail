@@ -95,12 +95,12 @@ backup:
     prefix: ""
     virtualHosted: false
 
-# A demo that anybody may walk into, without a password. It is EMPTIED EVERY NIGHT, so
+# A demo that anybody may walk into, without a password. It is EMPTIED AGAIN AND AGAIN, so
 # it needs an installation of its own. It refuses to start in one that is in use.
 demo:
   enabled: false
-  # In the time zone above
-  resetAt: "03:00"
+  # In minutes
+  resetEvery: 30
 
 # OpenTelemetry from web and worker, over HTTP. Off without an address, such as
 # http://alloy.monitoring:4318
