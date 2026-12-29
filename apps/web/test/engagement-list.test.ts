@@ -23,7 +23,7 @@ const { ACCOUNT, accountOf } = utils as typeof import("../server/utils/auth");
 const DAY = 86_400_000;
 const PAST = new Date(Date.now() - DAY);
 const AHEAD = new Date(Date.now() + DAY);
-const none = { triage: 0, inReview: 0, draft: 0, ready: 0, noSystem: 0, open: 0, overdue: 0 };
+const none = { triage: 0, inReview: 0, draft: 0, ready: 0, noSystem: 0, unseen: 0, open: 0, overdue: 0 };
 
 interface Item {
   code: string;
@@ -58,6 +58,8 @@ describe.skipIf(!hasDb)("the list of engagements", () => {
       { severity: "low", state: "ready", systemId: "portal", releasedAt: PAST, status: "risk_accepted" },
       { severity: "medium", state: "ready", systemId: "portal" },
       { severity: "medium", state: "ready" },
+      // Released, but nobody was asked to fix it.
+      { severity: "medium", state: "ready", releasedAt: PAST, status: "open" },
       { severity: "info", state: "draft", systemId: "portal" },
       { severity: "info", state: "changes_requested" },
       { severity: "info", state: "in_review" },
@@ -81,7 +83,7 @@ describe.skipIf(!hasDb)("the list of engagements", () => {
   it("counts everything for the team, and for whoever sees all engagements", async () => {
     for (const who of ["tester", "viewer"]) {
       const { SHOP, EMPTY, AWAY } = await list(who);
-      expect(SHOP, who).toMatchObject({ view: "full", team: [{ id: "tester", role: "lead" }], findings: { severity: { critical: 1, high: 2, medium: 2, low: 2, info: 3 }, total: 10, triage: 1, inReview: 1, draft: 2, ready: 7, noSystem: 1, open: 3, overdue: 1 } });
+      expect(SHOP, who).toMatchObject({ view: "full", team: [{ id: "tester", role: "lead" }], findings: { severity: { critical: 1, high: 2, medium: 3, low: 2, info: 3 }, total: 11, triage: 1, inReview: 1, draft: 2, ready: 8, noSystem: 1, unseen: 1, open: 4, overdue: 1 } });
       expect(EMPTY!.findings, who).toEqual({ severity: { critical: 0, high: 0, medium: 0, low: 0, info: 0 }, total: 0, ...none });
       // Nobody can work on what is locked away.
       expect(AWAY!.findings, who).toEqual({ severity: { critical: 0, high: 1, medium: 0, low: 1, info: 0 }, total: 2, ...none });
@@ -93,6 +95,6 @@ describe.skipIf(!hasDb)("the list of engagements", () => {
     expect(SHOP).toMatchObject({ view: "released", systems: [{ id: "portal" }], findings: { severity: { critical: 1, high: 1, medium: 0, low: 1, info: 0 }, total: 3, ...none, ready: 3, open: 2, overdue: 1 } });
     expect(AWAY).toMatchObject({ view: "released", findings: { severity: { critical: 0, high: 1, medium: 0, low: 0, info: 0 }, total: 1, ...none } });
     expect((await list("neighbour")).SHOP).toMatchObject({ systems: [{ id: "intranet" }], findings: { severity: { critical: 0, high: 1, medium: 0, low: 1, info: 0 }, total: 2, ...none, ready: 2, open: 1 } });
-    expect((await list("reader")).SHOP).toMatchObject({ view: "released", findings: { severity: { critical: 1, high: 2, medium: 0, low: 2, info: 0 }, total: 5, ...none, ready: 5, open: 3, overdue: 1 } });
+    expect((await list("reader")).SHOP).toMatchObject({ view: "released", findings: { severity: { critical: 1, high: 2, medium: 1, low: 2, info: 0 }, total: 6, ...none, ready: 6, unseen: 1, open: 4, overdue: 1 } });
   });
 });

@@ -83,8 +83,14 @@ const lang = computed(() => f.value.engagement.language);
       </p>
     </header>
 
-    <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] xl:gap-10">
-      <div class="flex min-w-0 flex-col gap-7">
+    <!-- On a phone, how it stands and what to do about it come before the whole description. -->
+    <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[auto_1fr] xl:gap-x-10">
+      <aside class="flex min-w-0 flex-col gap-2 max-lg:border-b max-lg:border-line max-lg:pb-6 lg:col-start-2" aria-label="Remediation">
+        <h2 class="text-[0.8125rem] font-semibold text-ink">Remediation</h2>
+        <FindingRemediationPanel :finding="f" @changed="reload" />
+      </aside>
+
+      <div class="flex min-w-0 flex-col gap-7 lg:col-start-1 lg:row-span-2 lg:row-start-1">
         <FindingNarrativeField v-for="nf in NARRATIVE_FIELDS" :key="nf.key" :field="nf" :doc="f[nf.key]" :lang="lang" empty-text="Not filled in." />
         <FindingEvidenceSection :finding-id="f.id" :evidence="f.evidence" :can-edit="false" :can-see-internal="false" />
 
@@ -113,19 +119,15 @@ const lang = computed(() => f.value.engagement.language);
         </section>
       </div>
 
-      <aside class="flex min-w-0 flex-col gap-2" aria-label="Remediation">
-        <h2 class="text-[0.8125rem] font-semibold text-ink">Remediation</h2>
-        <FindingRemediationPanel :finding="f" @changed="reload" />
-        <div class="mt-4 border-t border-line">
-          <FindingFacts :finding="f" :editable="false" />
-          <template v-if="f.plugins">
-            <PluginPanels at="finding" :place="{ findingId: f.id }" :full="false" @changed="reload" />
-            <section v-for="v in pluginViews('finding', false)" :key="`${v.plugin.id}/${v.view.id}`" class="border-t border-line py-4">
-              <h2 class="mb-2 text-[0.8125rem] font-semibold text-ink">{{ v.view.title }}</h2>
-              <PluginView :plugin="v.plugin" :view="v.view" :place="{ findingId: f.id }" fit />
-            </section>
-          </template>
-        </div>
+      <aside class="min-w-0 border-t border-line lg:col-start-2" aria-label="Details">
+        <FindingFacts :finding="f" :editable="false" />
+        <template v-if="f.plugins">
+          <PluginPanels at="finding" :place="{ findingId: f.id }" :full="false" @changed="reload" />
+          <section v-for="v in pluginViews('finding', false)" :key="`${v.plugin.id}/${v.view.id}`" class="border-t border-line py-4">
+            <h2 class="mb-2 text-[0.8125rem] font-semibold text-ink">{{ v.view.title }}</h2>
+            <PluginView :plugin="v.plugin" :view="v.view" :place="{ findingId: f.id }" fit />
+          </section>
+        </template>
       </aside>
     </div>
   </PageBody>

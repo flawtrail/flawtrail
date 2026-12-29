@@ -3,7 +3,7 @@ import { activityAsked, commentThreadIds, composeReport, docPlainText, findTodos
 import { PagedDocument, breathe, createRenderContext, type RenderContext, type VersionEntry } from "@flawtrail/renderer";
 import type { CustomComponentSource } from "@flawtrail/renderer/custom";
 import { reportTexts } from "@flawtrail/renderer/texts";
-import { ComponentInspector, FigureInspector, goToTodo, provideEditorEnv, useSelectedNode } from "@flawtrail/editor";
+import { goToTodo, provideEditorEnv, useSelectedNode } from "@flawtrail/editor";
 import { AvatarStack, Button, Dialog, EmptyState, Icon, Kbd, Menu, Sheet, Spinner, Tabs, Tooltip, toast, type MenuEntry } from "@flawtrail/ui";
 import type { Editor } from "@tiptap/core";
 import { onKeyStroke, useElementSize, useEventListener, useMediaQuery, useResizeObserver, useSSRWidth, watchDebounced } from "@vueuse/core";
@@ -34,6 +34,8 @@ type PanelTab = "inspect" | "comments" | "versions" | "assistant";
 const DEFAULT_LAYOUT = { outline: true, preview: true, previewShare: null as number | null, panel: null as PanelTab | null, drafts: true, outlineWidth: 264, panelWidth: 340 };
 const layoutCookie = useCookie<Partial<typeof DEFAULT_LAYOUT>>("sk-report", { default: () => ({}), maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
 const layout = ref({ ...DEFAULT_LAYOUT, ...layoutCookie.value });
+// Nothing is selected when the page opens, so this panel would be empty.
+if (layout.value.panel === "inspect") layout.value.panel = null;
 watch(layout, (v) => (layoutCookie.value = { ...v }), { deep: true });
 const wide = useMediaQuery("(min-width: 1024px)");
 const mobileOutline = ref(false);
@@ -46,12 +48,15 @@ const reduceMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
 // Keep display preferences when writing in focus mode or temporarily making
 // space for a panel. The editor and its live collaboration stay mounted.
 const panelOpen = computed(() => wide.value && !!layout.value.panel);
-const columns = computed(() => {
+const columnsWith = (panel: boolean) => {
   const { outline, outlineWidth, panelWidth, preview } = layout.value;
-  return reportColumns({ width: width.value, outline: outline ? outlineWidth : 0, panel: panelOpen.value ? panelWidth : 0, pages: preview });
-});
+  return reportColumns({ width: width.value, outline: outline ? outlineWidth : 0, panel: panel ? panelWidth : 0, pages: preview });
+};
+const columns = computed(() => columnsWith(panelOpen.value));
 const outlineOpen = computed(() => wide.value && columns.value.outline);
 const previewOpen = computed(() => wide.value && columns.value.pages);
+/** The panel would take the place of the pages. */
+const panelOrPages = computed(() => previewOpen.value && !columnsWith(true).pages);
 function togglePreview() {
   if (!wide.value) return;
   const enable = !previewOpen.value;
@@ -357,10 +362,18 @@ const inspecting = computed(() => (selected.value && ["componentBlock", "compone
 watch(
   () => (inspecting.value ? `${activeId.value}:${inspecting.value.type}@${inspecting.value.pos}` : null),
   (key, prev) => {
-    if (!key || key === prev || !wide.value || focusMode.value) return;
+    if (!key || key === prev || !wide.value || focusMode.value || panelOrPages.value) return;
     if (layout.value.panel !== "assistant" && layout.value.panel !== "comments") layout.value.panel = "inspect";
   },
 );
+
+/** Without room for the panel, what can be set on a block stands above the pages. */
+const aboveThePages = computed(() => {
+  const node = inspecting.value;
+  if (!node || !panelOrPages.value) return false;
+  const def = registry.value.find((c) => c.name === node.attrs.name);
+  return node.type === "figure" || !def || def.args.length > 0;
+});
 
 // ── Scrolling and the outline ───────────────────────────────────────
 const canvas = ref<HTMLElement | null>(null);
@@ -544,8 +557,10 @@ watch(
   { immediate: true },
 );
 async function onDelivered(r: { version: number; released: number }) {
+  // The panel that opens says which ones nobody got.
+  const got = r.released - engagement.value.findings.noSystem;
   toast.success(`Delivered version ${r.version}`, {
-    description: r.released ? `${plural(r.released, "finding")} released to the system owners. The PDF is rendering.` : "The PDF is rendering.",
+    description: got > 0 ? `${plural(got, "finding")} released to the system owners. The PDF is rendering.` : "The PDF is rendering.",
   });
   versionsKey.value++;
   showPanel("versions");
@@ -807,36 +822,41 @@ const outlineSections = computed(() => sectionInputs.value.map((s) => ({ id: s.i
       <!-- Live page preview, and the divider that says how much of the room it gets -->
       <div v-if="previewOpen" v-show="!focusMode" class="@container/pages hidden shrink-0 lg:flex" :style="{ width: previewCss }">
         <ReportDivider v-model="previewWidth" v-bind="previewLimits" :room="columns.room" :controls="previewId" @reset="layout.previewShare = null" />
-        <section :id="previewId" ref="previewHost" class="sk-preview sk-scroll min-w-0 flex-1 overflow-y-auto" aria-label="Page preview">
-          <div class="sticky top-0 z-10 flex h-12 items-center gap-2 border-b border-line bg-panel/95 pl-4 pr-1.5 text-xs font-semibold text-muted backdrop-blur">
-            <span>Page preview</span>
-            <span v-if="pages" class="font-medium tabular-nums @max-[22rem]/pages:hidden">{{ plural(pages, "page") }}</span>
-            <Tooltip v-if="engagement.keeps" :content="`${engagement.keeps.name} is at version ${engagement.keeps.newest}. This report stays on version ${engagement.keeps.version} until somebody changes it in the engagement's settings.`">
-              <NuxtLink :to="`/engagements/${engagement.id}/settings#theme`" class="inline-flex min-w-0 items-center gap-1 font-medium text-ink-2 hover:text-ink hover:underline @max-[26rem]/pages:hidden"><Icon name="lock" :size="12" />Theme version {{ engagement.keeps.version }}</NuxtLink>
-            </Tooltip>
-            <Tooltip :content="layout.drafts ? 'Includes findings still in QA. They aren\'t in the delivered report.' : 'Only findings that passed QA, as in the delivered report.'">
-              <button
-                type="button"
-                class="ml-auto inline-flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-2 text-2xs font-medium"
-                :class="layout.drafts ? 'border-[color-mix(in_oklab,var(--sk-attention)_45%,transparent)] bg-[var(--sk-attention-soft)] text-warning' : 'border-line text-muted hover:text-ink'"
-                :aria-pressed="layout.drafts"
-                @click="layout.drafts = !layout.drafts"
-              >
-                <Icon :name="layout.drafts ? 'file-clock' : 'file-check-2'" :size="12" />
-                {{ layout.drafts ? "With QA drafts" : "As delivered" }}
-              </button>
-            </Tooltip>
-            <Tooltip content="Hide page preview" shortcut="Mod+Alt+P">
-              <button ref="hideButton" type="button" class="sk-icon-button" aria-label="Hide page preview" @click="pressPreview"><Icon name="x" :size="16" /></button>
-            </Tooltip>
-          </div>
-          <!-- A picture of the pages: the same text is in the editor, so assistive tech skips it. -->
-          <div class="sk-preview-pages pt-4" :style="{ '--sk-preview-scale': previewScale }" aria-hidden="true" inert>
-            <ClientOnly>
-              <PagedDocument :doc="composed" :ctx="previewCtx" :debounce="500" live @shown="nearPictures.onPages" @paginated="pages = $event.pages.length" />
-            </ClientOnly>
-          </div>
-        </section>
+        <div class="flex min-w-0 flex-1 flex-col">
+          <section v-if="aboveThePages && activeEditor" class="sk-scroll max-h-1/2 shrink-0 overflow-y-auto border-b border-line bg-panel" aria-label="Block">
+            <ReportBlock :editor="activeEditor" :node="inspecting!" :section="titleOf(activeId)" :field-defs="data!.fields" />
+          </section>
+          <section :id="previewId" ref="previewHost" class="sk-preview sk-scroll min-h-0 flex-1 overflow-y-auto" aria-label="Page preview">
+            <div class="sticky top-0 z-10 flex h-12 items-center gap-2 border-b border-line bg-panel/95 pl-4 pr-1.5 text-xs font-semibold text-muted backdrop-blur">
+              <span>Page preview</span>
+              <span v-if="pages" class="font-medium tabular-nums @max-[22rem]/pages:hidden">{{ plural(pages, "page") }}</span>
+              <Tooltip v-if="engagement.keeps" :content="`${engagement.keeps.name} is at version ${engagement.keeps.newest}. This report stays on version ${engagement.keeps.version} until somebody changes it in the engagement's settings.`">
+                <NuxtLink :to="`/engagements/${engagement.id}/settings#theme`" class="inline-flex min-w-0 items-center gap-1 font-medium text-ink-2 hover:text-ink hover:underline @max-[26rem]/pages:hidden"><Icon name="lock" :size="12" />Theme version {{ engagement.keeps.version }}</NuxtLink>
+              </Tooltip>
+              <Tooltip :content="layout.drafts ? 'Includes findings still in QA. They aren\'t in the delivered report.' : 'Only findings that passed QA, as in the delivered report.'">
+                <button
+                  type="button"
+                  class="ml-auto inline-flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-2 text-2xs font-medium"
+                  :class="layout.drafts ? 'border-[color-mix(in_oklab,var(--sk-attention)_45%,transparent)] bg-[var(--sk-attention-soft)] text-warning' : 'border-line text-muted hover:text-ink'"
+                  :aria-pressed="layout.drafts"
+                  @click="layout.drafts = !layout.drafts"
+                >
+                  <Icon :name="layout.drafts ? 'file-clock' : 'file-check-2'" :size="12" />
+                  {{ layout.drafts ? "With QA drafts" : "As delivered" }}
+                </button>
+              </Tooltip>
+              <Tooltip content="Hide page preview" shortcut="Mod+Alt+P">
+                <button ref="hideButton" type="button" class="sk-icon-button" aria-label="Hide page preview" @click="pressPreview"><Icon name="x" :size="16" /></button>
+              </Tooltip>
+            </div>
+            <!-- A picture of the pages: the same text is in the editor, so assistive tech skips it. -->
+            <div class="sk-preview-pages pt-4" :style="{ '--sk-preview-scale': previewScale }" aria-hidden="true" inert>
+              <ClientOnly>
+                <PagedDocument :doc="composed" :ctx="previewCtx" :debounce="500" live @shown="nearPictures.onPages" @paginated="pages = $event.pages.length" />
+              </ClientOnly>
+            </div>
+          </section>
+        </div>
       </div>
       <button
         v-else-if="wide && columns.strip"
@@ -858,11 +878,7 @@ const outlineSections = computed(() => sectionInputs.value.map((s) => ({ id: s.i
         </div>
         <div class="sk-scroll min-h-0 flex-1 overflow-y-auto">
           <template v-if="layout.panel === 'inspect'">
-            <template v-if="inspecting && activeEditor">
-              <p class="truncate border-b border-line px-4 py-2 text-xs text-muted">In “{{ titleOf(activeId) }}”</p>
-              <ComponentInspector v-if="inspecting.type !== 'figure'" :editor="activeEditor" :node="inspecting" :field-defs="data!.fields" />
-              <FigureInspector v-else :editor="activeEditor" :node="inspecting" />
-            </template>
+            <ReportBlock v-if="inspecting && activeEditor" :editor="activeEditor" :node="inspecting" :section="titleOf(activeId)" :field-defs="data!.fields" />
             <EmptyState v-else compact icon="component" title="Nothing selected" description="Select a component or an image in a section to change its settings. Type {{ in the text to insert a component." />
           </template>
           <ReportComments
@@ -892,6 +908,7 @@ const outlineSections = computed(() => sectionInputs.value.map((s) => ({ id: s.i
             :can-deliver="canDeliver"
             :password="engagement.pdf.protected"
             :can-share="engagement.access.canShare"
+            :unseen="engagement.findings.unseen"
             @share="sharing = $event"
             @download="(f, n) => download(f, { version: n })"
             @view="(n) => openPrint({ version: n })"
@@ -939,7 +956,7 @@ const outlineSections = computed(() => sectionInputs.value.map((s) => ({ id: s.i
         <Tabs class="min-w-0 flex-1" :model-value="layout.panel ?? 'comments'" :tabs="tabs.filter((t) => t.value !== 'inspect')" list-class="border-0" @update:model-value="layout.panel = $event as PanelTab" />
         <button type="button" aria-label="Close report panel" class="sk-icon-button mr-2" @click="mobilePanel = false"><Icon name="x" :size="16" /></button>
       </div>
-      <ReportVersions v-if="layout.panel === 'versions'" :engagement-id="id" :busy="fileBusy" :reload-key="versionsKey" :can-deliver="canDeliver" :password="engagement.pdf.protected" :can-share="engagement.access.canShare" @share="sharing = $event" @download="(f, n) => download(f, { version: n })" @view="(n) => openPrint({ version: n })" @deliver="deliverOpen = true" />
+      <ReportVersions v-if="layout.panel === 'versions'" :engagement-id="id" :busy="fileBusy" :reload-key="versionsKey" :can-deliver="canDeliver" :password="engagement.pdf.protected" :can-share="engagement.access.canShare" :unseen="engagement.findings.unseen" @share="sharing = $event" @download="(f, n) => download(f, { version: n })" @view="(n) => openPrint({ version: n })" @deliver="deliverOpen = true" />
       <ReportAi
         v-else-if="layout.panel === 'assistant'"
         :editor="activeEditor"

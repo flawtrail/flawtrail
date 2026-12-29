@@ -24,6 +24,8 @@ const props = defineProps<{
   /** Its PDFs have a password. */
   password: boolean;
   canShare: boolean;
+  /** Released findings without a system. */
+  unseen: number;
 }>();
 const emit = defineEmits<{ download: [format: ReportFormat, version: number]; view: [version: number]; deliver: []; share: [version: ReportVersionRow] }>();
 
@@ -61,6 +63,13 @@ onBeforeUnmount(() => timer && clearTimeout(timer));
       <EmptyState compact icon="history" title="Not delivered yet" description="Delivering saves the report as version 1 with a PDF, and releases the findings that passed QA to the system owners." />
       <Button v-if="canDeliver" size="sm" variant="secondary" icon="send" class="mx-auto" @click="emit('deliver')">Deliver report…</Button>
     </template>
+    <p v-if="unseen && items?.length" class="mb-2 flex gap-2 rounded-md bg-[var(--sk-attention-soft)] px-3 py-2 text-sm text-warning">
+      <Icon name="triangle-alert" :size="15" class="mt-0.5 shrink-0" />
+      <span>
+        {{ plural(unseen, "finding") }} {{ unseen === 1 ? "has" : "have" }} no system, so no system owner sees {{ unseen === 1 ? "it" : "them" }}.
+        <NuxtLink :to="`/engagements/${engagementId}/findings?system=none`" class="font-medium underline underline-offset-2">Show {{ unseen === 1 ? "it" : "them" }}</NuxtLink>
+      </span>
+    </p>
     <PdfPassword v-if="password && items?.length" :engagement-id="engagementId" class="mb-2" />
     <ol v-if="items?.length" class="flex flex-col gap-2">
       <li v-for="(v, i) in items" :key="v.number" class="rounded-lg border border-line bg-panel p-3">

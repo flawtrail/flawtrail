@@ -23,12 +23,13 @@ async function load() {
 
 const root = useTemplateRef("root");
 const said = ref("");
+const tileOf = (id: WidgetId) => root.value?.querySelector(`[data-widget="${id}"]`);
 /** After a move the widget is another element, so its button is focused again. */
 async function show(id: WidgetId, button = "grab") {
   const column = columnOf(layout.value, id);
   said.value = $t(column === "main" ? "home.edit.placeWide" : "home.edit.placeNarrow", { widget: about(id).label, place: layout.value[column].findIndex((w) => w.id === id) + 1, of: layout.value[column].length });
   await nextTick();
-  const tile = root.value?.querySelector(`[data-widget="${id}"]`);
+  const tile = tileOf(id);
   const find = (name: string) => tile?.querySelector<HTMLButtonElement>(`[data-do="${name}"]:not(:disabled)`);
   (find(button) ?? find("grab"))?.focus({ preventScroll: true });
   tile?.scrollIntoView({ block: "nearest" });
@@ -59,6 +60,7 @@ watch(gallery, (open) => {
   if (open || !added) return;
   const last = added;
   added = null;
+  tileOf(last)?.scrollIntoView({ block: "nearest" });
   setTimeout(() => show(last), 250);
 });
 function standard() {

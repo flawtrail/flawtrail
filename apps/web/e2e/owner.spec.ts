@@ -1,4 +1,4 @@
-import { test, expect, expectNoHorizontalOverflow } from "./fixtures";
+import { test, expect, expectNoHorizontalOverflow, isMobile } from "./fixtures";
 import { storageFor } from "./env";
 
 // A system owner's day: home shows what is waiting, the findings list holds
@@ -23,7 +23,12 @@ test("an owner sees their released findings and can act on them", async ({ page 
   // Owners fix; they don't edit the write-up or take part in QA.
   await expect(page.getByRole("button", { name: "Send to QA" })).toHaveCount(0);
   await expect(page.getByRole("textbox", { name: "Title" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /Accept risk|Request a retest/ }).first()).toBeVisible();
+  const retest = page.getByRole("button", { name: /Accept risk|Request a retest/ }).first();
+  await expect(retest).toBeVisible();
+  // On a phone they don't have to read all of it to get there.
+  const [act, read] = [(await retest.boundingBox())!, (await page.getByRole("heading", { name: "Description" }).boundingBox())!];
+  if (isMobile(page)) expect(act.y).toBeLessThan(read.y);
+  else expect(act.x).toBeGreaterThan(read.x + 300);
   await expectNoHorizontalOverflow(page);
 });
 

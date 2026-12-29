@@ -16,6 +16,13 @@ need something from you, and says so here.
   the page was loaded again.
 - The numbers in the menu are right as soon as you record a retest, or send a finding to QA or approve it. Before, they
   changed when you went to another page.
+- On a small laptop, the page preview of a report stays when you select a component. What you can set on it is above the
+  pages. Before, a panel took their place and stayed there, with *Nothing selected*.
+- On a phone, a system owner and whoever fixes a finding see its status, its due date and *Request a retest* before the
+  description, not after it.
+- After a delivery, the list of versions says how many findings have no system, so that no system owner sees them, and leads
+  to them. The message counted them as released to the system owners.
+- The bar with *Save changes* no longer lets the text behind it show through.
 - *Add evidence* adds a request and response with one tap on a phone or tablet. The button moved away under the finger, so
   it took two, and the evidence was missing for whoever left after the first.
 - On a phone, the findings of a system owner in an engagement have room for their titles. They were one word wide.

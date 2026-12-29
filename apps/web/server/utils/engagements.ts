@@ -139,12 +139,14 @@ export interface FindingTally {
   ready: number;
   /** Ready to be released, but without a system nobody gets them. */
   noSystem: number;
+  /** Released, still open and without a system, so nobody was asked to fix them. */
+  unseen: number;
   open: number;
   overdue: number;
 }
 
 export function emptyTally(): FindingTally {
-  return { severity: emptyCounts(), total: 0, triage: 0, inReview: 0, draft: 0, ready: 0, noSystem: 0, open: 0, overdue: 0 };
+  return { severity: emptyCounts(), total: 0, triage: 0, inReview: 0, draft: 0, ready: 0, noSystem: 0, unseen: 0, open: 0, overdue: 0 };
 }
 
 const CLOSED = REMEDIATION_STATUSES.filter(isClosed);
@@ -170,18 +172,19 @@ export async function findingTallies(engagementIds: string[], view: { releasedOn
         count(*) FILTER (WHERE state IN ('draft', 'changes_requested'))::int AS draft,
         count(*) FILTER (WHERE state = 'ready')::int AS ready,
         count(*) FILTER (WHERE state = 'ready' AND "releasedAt" IS NULL AND "systemId" IS NULL)::int AS "noSystem",
+        count(*) FILTER (WHERE ${open} AND "releasedAt" IS NOT NULL AND "systemId" IS NULL)::int AS unseen,
         count(*) FILTER (WHERE ${open})::int AS open,
         count(*) FILTER (WHERE ${open} AND "dueAt" < ${new Date()})::int AS overdue
       FROM "Finding" WHERE ${seen} AND state <> 'dismissed' GROUP BY 1
       UNION ALL
-      SELECT "engagementId", ${bySeverity}, count(*)::int, 0, 0, 0, 0, 0, 0, 0
+      SELECT "engagementId", ${bySeverity}, count(*)::int, 0, 0, 0, 0, 0, 0, 0, 0
       FROM "LockedFinding" WHERE ${seen} AND state NOT IN ('dismissed', 'triage') GROUP BY 1`,
-    { engagementId: "text", critical: "int", high: "int", medium: "int", low: "int", info: "int", total: "int", triage: "int", inReview: "int", draft: "int", ready: "int", noSystem: "int", open: "int", overdue: "int" },
+    { engagementId: "text", critical: "int", high: "int", medium: "int", low: "int", info: "int", total: "int", triage: "int", inReview: "int", draft: "int", ready: "int", noSystem: "int", unseen: "int", open: "int", overdue: "int" },
   );
   for (const { engagementId, ...n } of rows) {
     const t = out.get(engagementId)!;
     for (const s of SEVERITIES) t.severity[s] += n[s];
-    for (const k of ["total", "triage", "inReview", "draft", "ready", "noSystem", "open", "overdue"] as const) t[k] += n[k];
+    for (const k of ["total", "triage", "inReview", "draft", "ready", "noSystem", "unseen", "open", "overdue"] as const) t[k] += n[k];
   }
   return out;
 }

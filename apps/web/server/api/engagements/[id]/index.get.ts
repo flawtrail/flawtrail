@@ -28,7 +28,7 @@ export default defineEventHandler(async (event) => {
     await db.EngagementView.upsert({ create: { userId: a.user.id, engagementId: id }, update: { openedAt: new Date() }, conflictOn: ["userId", "engagementId"] });
   }
   // Whoever follows the fixes at a customer gets those without a system too.
-  const followed = full && !!e.customer && !!tally.noSystem && (await count(db.User.where(contactsAt(e.customer.id)))) > 0;
+  const followed = full && !!e.customer && !!(tally.noSystem || tally.unseen) && (await count(db.User.where(contactsAt(e.customer.id)))) > 0;
   const [leads, org, asked, lastTime, again] = await Promise.all([full ? openLeads(id) : 0, orgSettings(), full ? askedForIn(a.user, id) : null, full ? fromLastTime(a.user, e) : null, testAgainAfter(a.user, e)]);
   const keepers = full && e.scope.some(isKept) ? [...(await scopeKeepers(e)).values()].filter((p) => e.scope.some((s) => isKept(s) && s.pluginId === p.id)) : [];
   const iso = (d: Date | null) => (d ? d.toISOString() : null);
@@ -76,7 +76,7 @@ export default defineEventHandler(async (event) => {
     lastTime,
     /** Whether they can ask for the next test from here, and which systems should have one. */
     again,
-    findings: followed ? { ...tally, noSystem: 0 } : tally,
+    findings: followed ? { ...tally, noSystem: 0, unseen: 0 } : tally,
     access: { view: a.view, role: a.role, canWrite: a.canWrite, canReview: a.canReview, canManage: a.canManage, canDeliver: a.canDeliver, canShare: a.canSendLetter && org.reportLinks, canImport: a.canWrite && can(a.user, "imports.run") },
     lock: await lockOf(a),
     cleanUp: await cleanUpOf(a),

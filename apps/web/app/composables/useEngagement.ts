@@ -43,7 +43,7 @@ export interface EngagementDetail {
   reports: { id: string; number: number; kind: string; versionLabel: string; note: string; createdAt: string; hasPdf: boolean; author: string }[];
   checklists: { id: string; name: string; total: number; done: number; failed: number }[];
   counts: { notes: number; imports: number; openLeads: number; attackPaths: number };
-  findings: { severity: SeverityCounts; total: number; triage: number; inReview: number; draft: number; ready: number; noSystem: number; open: number; overdue: number };
+  findings: { severity: SeverityCounts; total: number; triage: number; inReview: number; draft: number; ready: number; noSystem: number; unseen: number; open: number; overdue: number };
   /** What somebody asked for when this was planned, and what was still open after the test before. For the team. */
   asked: {
     id: string | null;

@@ -8,7 +8,7 @@ onMounted(clearSaveBar);
 </script>
 
 <template>
-  <div data-save-bar class="sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-x-3 gap-y-2 border-t border-line bg-bg/95 py-4 backdrop-blur">
+  <div data-save-bar class="sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-x-3 gap-y-2 border-t border-line bg-bg py-4">
     <div v-if="$slots.default" class="mr-auto flex flex-wrap items-center gap-x-3 gap-y-2"><slot /></div>
     <span v-if="dirty" class="text-xs text-muted">{{ $t("app.common.unsaved") }}</span>
     <Button type="submit" variant="primary" :disabled="!dirty || disabled" :loading="saving">{{ $t("app.common.saveChanges") }}</Button>

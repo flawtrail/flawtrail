@@ -249,4 +249,37 @@ test.describe("rules", () => {
       await admin.dispose();
     }
   });
+
+  test("a delivery says which findings no owner got, until they have a system", async ({ page, playwright, baseURL }) => {
+    const admin = await apiAs(playwright, baseURL!, "admin");
+    const post = async (url: string, data: Record<string, unknown> = {}) => {
+      const r = await admin.post(url, { data });
+      expect(r.ok(), `${url} ${r.status()}`).toBe(true);
+      return (await r.json()) as { id: string };
+    };
+    const { systems } = (await (await admin.get("/api/workspace")).json()) as { systems: { id: string; key: string }[] };
+    const systemId = systems.find((s) => s.key === "PORTAL")!.id;
+    const e = await post("/api/engagements", { title: `Without a system (e2e ${Date.now()})`, type: "web_app", systemIds: [systemId] });
+    await post(`/api/engagements/${e.id}/status`, { status: "active" });
+    const ids: string[] = [];
+    for (const [title, system] of [["The invoice list is open", systemId], ["The backup host answers everybody", null]]) {
+      const f = await post(`/api/engagements/${e.id}/findings`, { title, severity: "high", systemId: system, description: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "x" }] }] } });
+      for (const to of ["in_review", "ready"]) await post(`/api/findings/${f.id}/transition`, { to });
+      ids.push(f.id);
+    }
+    await page.goto(`/engagements/${e.id}/report?deliver=1`);
+    await page.getByRole("dialog").getByRole("button", { name: /^Deliver version/ }).click();
+    await expect(page.getByText("1 finding released to the system owners.")).toBeVisible();
+    const said = page.getByText("1 finding has no system, so no system owner sees it.");
+    await expect(said).toBeVisible();
+    await page.getByRole("link", { name: "Show it" }).click();
+    await expect(page).toHaveURL(/system=none/);
+    await expect(page.locator(`a[href$="/findings/${ids[1]}"]`).first()).toBeVisible();
+    await expect(page.locator(`a[href$="/findings/${ids[0]}"]`)).toHaveCount(0);
+
+    expect((await admin.patch(`/api/findings/${ids[1]}`, { data: { systemId } })).ok()).toBe(true);
+    const { findings } = (await (await admin.get(`/api/engagements/${e.id}`)).json()) as { findings: { unseen: number } };
+    expect(findings.unseen).toBe(0);
+    await admin.dispose();
+  });
 });

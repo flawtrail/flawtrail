@@ -295,6 +295,30 @@ test.describe("the page preview of the report", () => {
     expect(await page.evaluate(() => (window as unknown as { seen: number[] }).seen)).toHaveLength(1);
   });
 
+  test("stays when a component is selected, below what can be set on it", async ({ page }) => {
+    const block = page.getByRole("region", { name: "Block", exact: true });
+    const press = (name: string) => page.locator(`.ProseMirror .sk-cmp[data-name="${name}"]`).first().click({ delay: 100 });
+    await press("scope-table");
+    await expect(block.getByRole("switch", { name: "List out-of-scope targets" }).or(block.getByLabel("List out-of-scope targets")).first()).toBeVisible();
+    await expect(preview(page)).toBeInViewport();
+    // This one has nothing to set.
+    await press("attack-paths");
+    await expect(page.locator('.sk-cmp[data-name="attack-paths"][data-selected]')).toBeVisible();
+    await expect(block).toHaveCount(0);
+    await expect(preview(page)).toBeInViewport();
+    await press("scope-table");
+    await expect(block).toBeVisible();
+    await page.locator(".ProseMirror p").first().click({ delay: 100 });
+    await expect(block).toHaveCount(0);
+
+    // With room for both, it is in the panel beside the pages.
+    await page.setViewportSize({ width: 1440, height: 720 });
+    await press("scope-table");
+    await expect(page.getByRole("button", { name: "Close report panel" })).toBeVisible();
+    await expect(page.getByRole("tab", { name: "Block" })).toHaveAttribute("aria-selected", "true");
+    await expect(preview(page)).toBeInViewport();
+  });
+
   test("keeps the editor when it opens and closes", async ({ page }) => {
     const title = (await page.getByRole("textbox", { name: "Title of section 1", exact: true }).elementHandle())!;
     await page.getByRole("button", { name: "Hide page preview" }).click();
