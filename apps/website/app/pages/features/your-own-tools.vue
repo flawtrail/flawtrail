@@ -49,7 +49,7 @@ usePage({
               <span class="block text-body text-ink-2 first-letter:uppercase">{{ means }}</span>
             </li>
           </ol>
-          <p class="mt-4 text-body text-ink-2">It needs version 0.1.0-beta.12 or newer of {{ SITE.name }}, where an administrator has let people connect apps. <NuxtLink to="/docs/command-line" class="site-link">The guide has the rest</NuxtLink></p>
+          <p class="mt-4 text-body text-ink-2">An administrator has to let people connect apps first. <NuxtLink to="/docs/command-line" class="site-link">The guide has the rest</NuxtLink></p>
         </div>
       </div>
     </section>

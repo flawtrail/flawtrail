@@ -129,12 +129,6 @@ older than the finished one: `0.3.0-beta.2` comes before `0.3.0`. Somebody with 
 Flawtrail reads *1.4.0 needs Flawtrail 0.3.0*, keeps the version they have, and is offered
 the newest one that does work. Without the line, they would install it and see it fail.
 
-The line itself is new in 0.1.0-beta.11. Older versions don't know it and refuse the file.
-
-New in 0.1.0-beta.12, besides what this page marks: `engagements.create`, `triage.accept`,
-their permissions, `canWrite`, `secrets.matches`, and the events about tests that people ask for.
-New in 0.1.0-beta.18: `engagements.syncScope`, `engagements.leaveScope` and their permission.
-
 ### An icon of its own
 
 Put a drawing called `icon.svg` beside `plugin.json`. People see it in the list
@@ -517,7 +511,7 @@ somebody chose.
 
 **Formats that people make.** Nobody can write an importer for every tool. With `formats`, people
 describe a file themselves in a screen of your plugin, and Flawtrail offers each description as a
-format of its own (needs Flawtrail 0.1.0-beta.12):
+format of its own:
 
 ```json
 "importers": [{ "id": "csv", "label": "CSV", "accepts": "A CSV file", "extensions": [".csv"], "formats": "format" }],
@@ -908,7 +902,7 @@ on the button: inside a `<form>`, Enter in a field clicks it too. Call
 
 For what an administrator sets up and that the [settings](#settings) in `plugin.json` have no field for,
 such as a list. With `"place": "settings"` it is a page behind the plugin's own page in Settings, and only
-people who may manage plugins can open it (needs Flawtrail 0.1.0-beta.12).
+people who may manage plugins can open it.
 
 Put what it calls in `settingsCalls` and not in `calls`. Everybody who can open one of your screens
 could use a call from `calls`, and Flawtrail checks for the others that whoever asks may manage plugins.
@@ -933,18 +927,16 @@ component with that name, so `plugin.json` only has the rest:
 A component stays in one piece, and one that is taller than a page is made
 smaller. For one that can get long, put `data-flow` on the outermost element, and
 a table in `<div class="sk-table-wrap">`: it breaks between the rows and repeats
-its head. The table also gets the look of the report's theme (Flawtrail
-0.1.0-beta.12).
+its head. The table also gets the look of the report's theme.
 
 ### What reports show
 
 A component sees the report's data, not your plugin: none of your code runs when
 a report is made. For something your plugin knows, say in `plugin.json` which
-values in its storage are for reports (needs Flawtrail 0.1.0-beta.12):
+values in its storage are for reports:
 
 ```json
-"report": [{ "key": "techniques", "label": "Techniques" }],
-"minFlawtrail": "0.1.0-beta.12"
+"report": [{ "key": "techniques", "label": "Techniques" }]
 ```
 
 Then store them with a finding or an engagement as usual:

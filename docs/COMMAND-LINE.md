@@ -9,9 +9,7 @@ Work with Flawtrail without opening it: from your terminal, a pipeline or a prog
 | [The library for Python](https://github.com/flawtrail/flawtrail-python) | Your own scripts and tools | `pip install "flawtrail[sign-in]"` |
 | [The library for Go](https://pkg.go.dev/github.com/flawtrail/flawtrail-go) | The same, in Go | `go get github.com/flawtrail/flawtrail-go` |
 
-They need Flawtrail 0.1.0-beta.12 or newer, and for leads, changes and correcting findings
-0.1.0-beta.15. They talk only to the address you give them, send no statistics, and have the MIT
-licence. In another language, use [REST](AGENTS.md#over-rest).
+They talk only to the address you give them, send no statistics, and have the MIT licence. In another language, use [REST](AGENTS.md#over-rest).
 
 ## Install the command line tool
 

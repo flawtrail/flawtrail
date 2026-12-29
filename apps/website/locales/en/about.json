@@ -34,6 +34,8 @@
     "title": "The company",
     "name": "Name",
     "address": "Address",
+    "register": "Registered in",
+    "registerName": "Foretaksregisteret, the Norwegian Register of Business Enterprises",
     "country": "Country",
     "mail": "Mail",
     "security": "Security vulnerabilities",

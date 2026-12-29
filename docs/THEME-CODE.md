@@ -427,7 +427,7 @@ Before you change Fathom, Perimeter or Flawtrail, or draw a theme of your own:
 **Fathom** draws how serious something is as how deep it lies: on the cover from above, on the next
 page from the side, and in the gauge of each finding. The chart is 1940 by 2230 tenths of a
 millimetre and has 11 places per severity, kept clear of the names on the water. Its sea floor was
-made by a script, `packages/core/scripts/fathom-chart.ts` in version 0.1.0-beta.11.
+made by a script.
 
 **Perimeter** draws a plan of 210 by 150 mm. Rooms are named by who belongs in them, and a finding is
 an open door in the wall that its CVSS vector says it opens: `PR:N` the outer one, `PR:L` the next,

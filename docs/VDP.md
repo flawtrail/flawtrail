@@ -76,8 +76,6 @@ your own proxy, limits and backups.
 
 ### With Flawtrail
 
-This needs Flawtrail 0.1.0-beta.16 or newer.
-
 1. Install **Letterbox** under **Settings → Plugins → Browse**. Flawtrail makes the keys.
 2. Press **Save a copy** in its settings, and keep the file in a password manager. Without a copy, nobody can
    read the reports if Flawtrail's database or its `SECRETS_KEY` is lost, and that includes us.

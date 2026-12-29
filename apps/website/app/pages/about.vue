@@ -24,6 +24,7 @@ const MORE = [{ name: "pentests", to: DANIEL.pentests }, { name: "talks", to: DA
 const FACTS = [
   { what: t("company.name"), text: COMPANY.name, to: COMPANY.url },
   { what: "Org.nr.", text: `${COMPANY.number} MVA` },
+  { what: t("company.register"), text: t("company.registerName") },
   ...(COMPANY.address ? [{ what: t("company.address"), text: COMPANY.address }] : []),
   { what: t("company.country"), text: frame("country") },
   { what: t("company.mail"), text: SITE.mail, to: writeTo(t("subject")) },

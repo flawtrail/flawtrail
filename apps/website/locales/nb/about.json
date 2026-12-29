@@ -34,6 +34,8 @@
     "title": "Selskapet",
     "name": "Navn",
     "address": "Adresse",
+    "register": "Registrert i",
+    "registerName": "Foretaksregisteret",
     "country": "Land",
     "mail": "E-post",
     "security": "Sårbarheter",
