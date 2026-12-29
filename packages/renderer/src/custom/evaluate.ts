@@ -193,6 +193,15 @@ export function weigh(v: unknown, budget: Budget, text = false, depth = 0): void
     }
 }
 
+/** What making a row of a built-in component takes, such as a finding with its colors and dates. */
+const ROW_STEPS = 25;
+
+/** How many rows there are in what a built-in component works out, also in groups such as the days of a log. */
+function rowsIn(v: unknown, depth = 0): number {
+  if (typeof v !== "object" || v === null || depth > 3) return 0;
+  return Object.values(v).reduce<number>((n, x) => n + rowsIn(x, depth + 1), Array.isArray(v) ? v.length : 0);
+}
+
 function json(v: object, budget: Budget): string {
   weigh(v, budget, true);
   return JSON.stringify(v);
@@ -509,6 +518,7 @@ const HELPERS: Record<string, Helper> = {
     env.budget.step(50 + 5 * (env.report?.size ?? 0));
     const data = env.report?.builtin(n, isPlainData(props) ? props : {});
     if (!data) throw new TemplateRuntimeError(`builtin() has nothing for "${n}". It takes the name of a built-in component that a theme can draw its own way`);
+    env.budget.step(ROW_STEPS * rowsIn(data));
     return data;
   },
 };
