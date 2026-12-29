@@ -4,6 +4,11 @@ What changes for people who use or run Flawtrail. Versions follow
 [semantic versioning](https://semver.org); until 1.0, a new minor version can
 need something from you, and says so here.
 
+## Unreleased
+
+- When a new version fixes a security vulnerability, administrators get an email about it too, if email is set up. Your own
+  installation sends it, once for each such version, and everybody can turn it off under Settings → Notifications.
+
 ## 0.1.1
 
 - [A public demo](docs/OPERATIONS.md#a-public-demo) is emptied and filled again every half hour, no longer once a night, so

@@ -26,7 +26,7 @@ export { encryptSecret, decryptSecret } from "./secrets";
 export { OutboundError, isAllowedHost, isPublicAddress, parseOutboundUrl, resolveOutbound, postOutbound, requestOutbound, type OutboundResponse } from "./outbound";
 export { WEBHOOK_PAUSES, newWebhookSecret, signWebhook, webhookPayload, queueWebhooks, queuePing, requeueDelivery } from "./webhooks";
 export { publicOrigin } from "./origin";
-export { EMAIL_PAUSES, canGetEmail, emailLook, queueEmails, queueDeadlines, queueEmailJobs, retryEmails, tidyEmails } from "./email";
+export { EMAIL_PAUSES, canGetEmail, emailLook, queueEmails, queueDeadlines, queueSecurityUpdate, queueEmailJobs, retryEmails, tidyEmails } from "./email";
 export { MailError, emailProblem, openMail, type MailConnection, type MailSettings } from "./smtp";
 export { PLUGIN_PAUSES, queuePluginEvents, queuePluginSchedules, tidyPlugins, type PluginJob, type PluginEventInput } from "./plugins";
 export { tidyAway } from "./away";

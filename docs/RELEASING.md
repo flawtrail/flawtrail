@@ -36,7 +36,7 @@ the guides of that version on flawtrail.com.
 Give the version a heading `### Security` in `CHANGELOG.md`, and say there what was wrong and who is affected. The heading
 is the signal: every Flawtrail that runs an older version shows its administrators a security update on their home page,
 about twelve hours after you publish the release at the latest. It stays there until they have updated, also when newer versions without
-the heading follow. Don't use the heading for anything else.
+the heading follow. An installation that has email set up also writes to its administrators, once for each version with the heading. Don't use the heading for anything else.
 
 Did you find out later that a version fixed one? Add the heading to the notes of that release on GitHub.
 

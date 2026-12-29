@@ -1,5 +1,5 @@
 import { updateChannelOf, type UpdateChannel } from "@flawtrail/core";
-import { OutboundError, requestOutbound } from "@flawtrail/db";
+import { db, OutboundError, queueSecurityUpdate, requestOutbound } from "@flawtrail/db";
 import { compareVersions } from "@flawtrail/plugin-kit";
 
 // Whether a newer version is out. Asked at most twice a day
@@ -50,14 +50,15 @@ function readRelease(r: Record<string, unknown> | null, repository: string): Rel
 
 const core = (version: string) => version.split("-")[0];
 
-/** The newest one worth telling somebody about who runs `version`, or null. */
-export function newerThan(version: string, releases: Release[], channel: UpdateChannel): Release | null {
+/** The newest one worth telling somebody about who runs `version`, or null. `fixedIn` is the newest that fixes a vulnerability, which can be an earlier one. */
+export function newerThan(version: string, releases: Release[], channel: UpdateChannel): (Release & { fixedIn: string | null }) | null {
   const wanted = (r: Release) =>
     !r.trial || channel === "alpha" || (channel === "beta" && r.trial === "beta") ||
     // Whoever runs a trial hears of the next one of the same version: it is the one that mends theirs.
     (version.includes("-") && core(r.version) === core(version));
   const newer = releases.filter((r) => compareVersions(r.version, version) > 0 && wanted(r)).sort((a, b) => compareVersions(b.version, a.version));
-  return newer[0] ? { ...newer[0], security: newer.some((r) => r.security) } : null;
+  const fixedIn = newer.find((r) => r.security)?.version ?? null;
+  return newer[0] ? { ...newer[0], security: !!fixedIn, fixedIn } : null;
 }
 
 const HOUR = 3_600_000;
@@ -125,6 +126,12 @@ export async function securityUpdate(): Promise<{ version: string; url: string }
   if (!enabled || !repository || last?.from !== listOf(repository)) return null;
   const newer = newerThan(version, last.releases, channel);
   return newer?.security ? { version: newer.version, url: newer.url } : null;
+}
+
+/** Looks for a new version, and tells administrators by email when one fixes a vulnerability in this one. */
+export async function lookForUpdate(): Promise<void> {
+  const { version, newer } = await updateStatus();
+  if (newer?.fixedIn) await queueSecurityUpdate(db, { from: version, to: newer.version, fixedIn: newer.fixedIn });
 }
 
 export type UpdateStatus = Awaited<ReturnType<typeof updateStatus>>;

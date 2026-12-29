@@ -3,6 +3,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import type { Permission } from "@flawtrail/core";
 import { addAll, always, and, closeDb, count, each, holds, json, not, or, plus, startsWith, there, type Db, type New, type Row, type Where } from "@flawtrail/db";
 import { standIn } from "../../../packages/db/src/dev/stand-in";
+import web from "../../web/package.json" with { type: "json" };
 import { mailServer, textOf } from "./mail-server";
 
 // Who hears about what, and what an email may say, against a real
@@ -236,6 +237,54 @@ describe.skipIf(!hasDb)("deadlines", () => {
     there(await real.Finding.where({ id: f.id }).updateFirst({ status: "resolved" }));
     await db.tidyEmails(client);
     expect(await count(real.Email.where(mine))).toBe(0);
+  });
+});
+
+describe.skipIf(!hasDb)("a security update", () => {
+  const told: Where<"Email"> = (e) => e.kind.eq("security_update");
+  const rows = async () => (await real.Email.where(told).where((e) => startsWith(e.userId, `mail-${RUN}`)).all()).map((e) => e.userId);
+  const out = (to: string, fixedIn = to, from = web.version) => db.queueSecurityUpdate(client, { from, to, fixedIn });
+  beforeEach(async () => {
+    there(await real.Role.where({ id: `mail-${RUN}-role-manager` }).updateFirst({ permissions: [...ROLES.manager, "settings.manage"] }));
+  });
+  afterEach(async () => {
+    await real.Email.where(told).deleteAndCount();
+    there(await real.Role.where({ id: `mail-${RUN}-role-manager` }).updateFirst({ permissions: ROLES.manager }));
+  });
+
+  it("is told once to administrators, and again only for the next one that fixes something", async () => {
+    await out("99.0.1");
+    expect(await rows()).toEqual([id("manager")]);
+    expect(await work("manager")).toMatchObject({ result: { sent: 1 } });
+    const { to, data } = server.received[0]!;
+    expect(to).toEqual([address("manager")]);
+    expect(data).toMatch(/^Subject: A security update is out\r$/m);
+    expect(textOf(data).split("\r\n")).toEqual(expect.arrayContaining([`Reports: You run version ${web.version}. Update to 99.0.1 as soon as you can`, "  https://reports.nordlys.example/"]));
+
+    // Asked again every hour, also when a version came that fixes nothing, and when old rows were tidied up.
+    await real.Email.where(told).updateAndCount({ createdAt: new Date(Date.now() - 40 * DAY) });
+    await db.tidyEmails(client);
+    await out("99.0.1");
+    await out("99.0.2", "99.0.1");
+    expect(await rows()).toHaveLength(1);
+    await out("99.0.3");
+    expect(await rows()).toHaveLength(2);
+  });
+
+  it("isn't told any more once the new version runs, to whoever turned it off, or while email is off", async () => {
+    await out("99.0.1", "99.0.1", "0.0.1");
+    expect(await work("manager")).toMatchObject({ result: { sent: 0 } });
+    there(await real.User.where({ id: id("manager") }).updateFirst({ emailOff: ["security_update"] }));
+    await out("99.0.2");
+    there(await real.User.where({ id: id("manager") }).updateFirst({ emailOff: [] }));
+    org.emailEnabled = false;
+    await out("99.0.3");
+    expect(await rows()).toHaveLength(1);
+    // Nothing was lost: once email is on, the next look tells about it.
+    org.emailEnabled = true;
+    await out("99.0.3");
+    expect(await rows()).toHaveLength(2);
+    expect(server.received).toEqual([]);
   });
 });
 

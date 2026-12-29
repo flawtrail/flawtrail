@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { githubRepository, newerThan, readReleases } from "../server/utils/updates";
 
-const requestOutbound = vi.hoisted(() => vi.fn());
-vi.mock("@flawtrail/db", () => ({ requestOutbound, OutboundError: class extends Error {} }));
+const { requestOutbound, queueSecurityUpdate } = vi.hoisted(() => ({ requestOutbound: vi.fn(), queueSecurityUpdate: vi.fn() }));
+vi.mock("@flawtrail/db", () => ({ db: "db", requestOutbound, queueSecurityUpdate, OutboundError: class extends Error {} }));
 
 const release = (o: Record<string, unknown> = {}) => JSON.stringify({ tag_name: "v1.2.0", draft: false, prerelease: false, published_at: "2026-12-20T10:00:00Z", html_url: "https://evil.example/", body: "", ...o });
 
@@ -93,6 +93,7 @@ describe("asking", () => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
     requestOutbound.mockReset();
+    queueSecurityUpdate.mockReset();
   });
 
   it("asks once for everybody, twice a day, and doesn't say which version runs here", async () => {
@@ -155,6 +156,19 @@ describe("asking", () => {
     settings.updateCheck = true;
     version = "1.1.1";
     expect(await securityUpdate()).toBeNull();
+  });
+  it("tells administrators by email which version fixes something, and which one to update to", async () => {
+    vi.resetModules();
+    const { lookForUpdate } = await import("../server/utils/updates");
+    says(200, `[${release()},${release({ tag_name: "v1.1.1", body: "### Security\n\n- Fixed" })}]`);
+    await lookForUpdate();
+    expect(queueSecurityUpdate.mock.calls).toEqual([["db", { from: "1.1.0", to: "1.2.0", fixedIn: "1.1.1" }]]);
+    version = "1.1.1";
+    await lookForUpdate();
+    settings.updateCheck = false;
+    version = "1.1.0";
+    await lookForUpdate();
+    expect(queueSecurityUpdate).toHaveBeenCalledTimes(1);
   });
   it("asks nobody when it is turned off, or the source isn't on GitHub", async () => {
     settings.updateCheck = false;

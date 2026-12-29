@@ -15,6 +15,7 @@
   "wasDue": "Was due {{date}}",
   "fixed": "Fixed",
   "notFixed": "Not fixed yet",
+  "updateNow": "You run version {{from}}. Update to {{to}} as soon as you can",
   "cleanUp": {
     "willGo": "{{what}} will be deleted on {{date}}",
     "canLock": "You can lock it now to keep a copy",
@@ -89,6 +90,10 @@
       "label": "New reports in the shared inbox",
       "heading_one": "{{count}} new report in the shared inbox",
       "heading_other": "{{count}} new reports in the shared inbox"
+    },
+    "security_update": {
+      "label": "Security updates",
+      "heading": "A security update is out"
     },
     "backup": {
       "label": "Failed or incomplete backups",

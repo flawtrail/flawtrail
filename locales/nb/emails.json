@@ -15,6 +15,7 @@
   "wasDue": "Fristen var {{date}}",
   "fixed": "Rettet",
   "notFixed": "Ikke rettet ennå",
+  "updateNow": "Dere kjører versjon {{from}}. Oppdater til {{to}} så snart dere kan",
   "cleanUp": {
     "willGo": "{{what}} blir slettet {{date}}",
     "canLock": "Du kan låse det nå for å beholde en kopi",
@@ -89,6 +90,10 @@
       "label": "Nye rapporter i den felles innboksen",
       "heading_one": "{{count}} ny rapport i den felles innboksen",
       "heading_other": "{{count}} nye rapporter i den felles innboksen"
+    },
+    "security_update": {
+      "label": "Sikkerhetsoppdateringer",
+      "heading": "En sikkerhetsoppdatering er ute"
     },
     "backup": {
       "label": "Sikkerhetskopier som feiler eller er ufullstendige",

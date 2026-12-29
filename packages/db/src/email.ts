@@ -231,6 +231,15 @@ export async function queueDeadlines(db: Db, now = new Date()): Promise<number> 
   return addAll(db, "Email", rows.filter((r) => !known.has(r.key)), { skip: true });
 }
 
+/** Tells every administrator that a new version fixes a vulnerability in the one that runs: once for each version that does. */
+export async function queueSecurityUpdate(db: Db, update: { from: string; to: string; fixedIn: string }): Promise<number> {
+  const org = await db.OrgSettings.first({ id: "org" });
+  if (!org?.emailEnabled || emailProblem(org)) return 0;
+  const { fixedIn, ...data } = update;
+  const people = (await db.User.where((u) => u.role.some((r) => hasSome(r.permissions, emailNeeds("security_update")))).with(reader).all()).filter((p) => canGetEmail(p, "security_update") && !p.emailOff.includes("security_update"));
+  return addAll(db, "Email", people.map((p) => ({ userId: p.id, kind: "security_update", data, key: `security_update:${fixedIn}:${p.id}` })), { skip: true });
+}
+
 /**
  * One job per person whose first waiting row is old enough. The job keeps its
  * id, so a person never has two and nothing is sent twice at the same time;
@@ -255,7 +264,7 @@ export async function retryEmails(db: Db): Promise<void> {
 /**
  * Closes what a worker was sending when it died: nobody knows whether it arrived,
  * so it isn't sent again. Then drops old rows, except those that remember that a
- * deadline which still counts, or a system to test again, has been told about.
+ * deadline which still counts, a system to test again or a security update has been told about.
  */
 export async function tidyEmails(db: Db): Promise<void> {
   const before = new Date(Date.now() - KEEP_MS);
@@ -267,6 +276,7 @@ export async function tidyEmails(db: Db): Promise<void> {
       AND NOT (e.key IS NOT NULL AND EXISTS (
         SELECT 1 FROM "Finding" f WHERE f.id = e."findingId" AND f."dueAt" IS NOT NULL AND f.status NOT IN ('resolved', 'false_positive')
       ))
+      AND NOT (e.key IS NOT NULL AND e.kind = 'security_update')
       AND NOT (e.key IS NOT NULL AND e.kind = 'test_due' AND EXISTS (SELECT 1 FROM "Engagement" x WHERE x.id = e."engagementId"))`);
   await db.Job.where((j) => and(j.type.eq("email"), j.status.in(["done", "failed"]), j.finishedAt.lt(before))).deleteAndCount();
 }

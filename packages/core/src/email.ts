@@ -89,6 +89,11 @@ export const EMAIL_KINDS = {
     help: "When something is reported that isn't part of an engagement yet.",
     need: "inbox.triage",
   }),
+  security_update: kind({
+    label: "Security updates",
+    help: "When a new version fixes a security vulnerability in the version you run.",
+    need: "settings.manage",
+  }),
   backup: kind({
     label: "Failed or incomplete backups",
     help: "When the last backup failed or some files couldn't be backed up.",

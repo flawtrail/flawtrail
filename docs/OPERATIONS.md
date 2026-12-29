@@ -522,7 +522,9 @@ copy the files with any tool, keep their names, and change the settings.
 ## Update
 
 Administrators see in Settings when a new version is out. When it fixes a security vulnerability in
-the version you run, they see it on their home page too, until you have updated.
+the version you run, they see it on their home page too, until you have updated. With [email](#email) set up,
+each of them also gets one email about it, from your own mail server, and can turn that off under
+Settings → Notifications.
 
 The server asks GitHub twice a day, or again after an hour when it got no answer, and doesn't say which
 version it runs. With several web servers, each asks. Without internet access, or when

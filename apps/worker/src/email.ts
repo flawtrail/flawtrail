@@ -1,6 +1,7 @@
 import { CLEAN_UP_KEYS, askTitle, composeEmail, findingRef, formatDocDate, isEmailKind, isSeverity, type EmailItem, type EmailKind } from "@flawtrail/core";
 import { SOURCE, localeOf, text } from "@flawtrail/i18n";
 import { CheckError, EMAIL_PAUSES, MailError, access, asking, canGetEmail, emailLook, emailProblem, latestBackups, openMail, recordCheck, always, and, type CollectionRowOf, count, db as tables, type Db, or, type Row, type Where } from "@flawtrail/db";
+import web from "../../web/package.json" with { type: "json" };
 import { log } from "./log";
 import type { Pause } from "./queue";
 
@@ -118,8 +119,9 @@ export async function whatWaits(db: Db, person: Person, rows: Row<"Email">[], de
     const { kind } = row;
     let item: EmailItem | null = null;
     if (isEmailKind(kind) && canGetEmail(person, kind) && !person.emailOff.includes(kind)) {
-      const data = row.data as { item?: string; thread?: string; due?: string; link?: string; ask?: string; state?: string; system?: string };
+      const data = row.data as { item?: string; thread?: string; due?: string; link?: string; ask?: string; state?: string; system?: string; from?: string; to?: string };
       if (kind === "inbox") item = await reportItem(db, viewer, data.item, details);
+      else if (kind === "security_update") item = updateItem(data, language);
       else if (kind === "backup") item = await backupItem(db);
       else if (kind === "link_opened") item = await linkItem(db, viewer, data.link);
       else if (kind === "test_asked" || kind === "test_answer") item = await askItem(db, viewer, kind, data);
@@ -158,6 +160,7 @@ function stillWaits(kind: EmailKind, { finding: f, may }: Seen, userId: string, 
     case "comment":
       return may.canComment;
     case "inbox":
+    case "security_update":
     case "backup":
     case "link_opened":
     case "test_asked":
@@ -251,6 +254,11 @@ async function cleanUpItem(db: Db, viewer: access.Viewer, id: string | null, lan
   if (!note) return null;
   const all = "/settings/old-engagements";
   return { kind: "clean_up", place: e.code, note, path: lead ? `/engagements/${e.id}` : `${all}#${e.id}`, allPath: all };
+}
+
+/** Only while the old version still runs. Home says how to update, and what the new one fixes. */
+function updateItem({ from, to }: { from?: string; to?: string }, language: string): EmailItem | null {
+  return from === web.version && to ? { kind: "security_update", place: "", note: text(language, "emails.updateNow", { from, to }), path: "/", allPath: "/" } : null;
 }
 
 /** Only while it is so: the next one may have worked. */
