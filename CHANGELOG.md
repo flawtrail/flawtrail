@@ -4,18 +4,42 @@ What changes for people who use or run Flawtrail. Versions follow
 [semantic versioning](https://semver.org); until 1.0, a new minor version can
 need something from you, and says so here.
 
-## Unreleased
+## 0.1.0-beta.18
 
-- *Accept* on the page of a new finding has a check mark, as in triage. It had the icon for taking something back.
+Long reports are fast, a bug bounty programme brings its own scope, and many small things from everyday work are put
+right, on the phone too.
+
+**Nothing has to be done when you update.** The new scope comes with *Bug bounty* 1.6.0: update it under Settings →
+Plugins. It asks for one more permission, to write the scope of an engagement.
+
+- A long report opens at once: the first pages show while the rest is laid out, and writing makes only the pages again
+  that changed. With fifty pages or more, the page stood still for a moment when it opened and with every pause in writing.
+- The plugin *Bug bounty* brings the scope of a programme into its engagement and keeps it up to date. When a programme
+  takes something out of scope, *To do* and the activity of the engagement say so. Targets that you wrote yourself stay
+  as they are. Other plugins can do the same with `engagements.syncScope`.
 - Checklists can be added to an engagement again. Its two *Add checklist* buttons opened each other's menu, and
   the menus closed before a choice counted.
-- *Deliver report* waits until its checks have answered, and says when one of them failed. Before, a check that failed
-  looked the same as one that had found nothing.
-- A dialog that opens from a side panel lies on top of it. *New API key* had its *Create* button behind the panel.
+- When the server or the connection fails for a moment, every page says what it couldn't load, with *Try again*. Before,
+  many said that there was nothing there, such as *You're up to date* or *Everything is running*, or turned blank.
+- A page that is open stays as it is when it can't be loaded again after a change, and says so. An engagement turned blank.
+  The report does the same when the computer has slept, and its comments say when they couldn't be loaded.
+- *Add evidence* adds a request and response with one tap on a phone or tablet. The button moved away under the finger, so
+  it took two, and the evidence was missing for whoever left after the first.
+- The skill for pentests makes a plan first, says of everything it looked at whether it was found, ruled out or is still
+  open, and tries to prove a finding wrong before it submits it. A new skill does the same with the command `flawtrail`,
+  so that the activity log keeps itself. The guide says how to use them in Codex, Cursor and Gemini CLI.
+- An agent that submits a finding and has logged nothing in the activity log for a day is reminded of it, and the skills
+  for Claude Code say more clearly what belongs there. The guide has a prompt for other agents.
 - The tab *Findings* and the overview of an engagement count a new finding at once. They said that there were none until
   the page was loaded again.
 - The numbers in the menu are right as soon as you record a retest, or send a finding to QA or approve it. Before, they
   changed when you went to another page.
+- The text of a finding template can be read in the dark. It was nearly black on black.
+- Notes, leads and the activity log are equally wide, so nothing jumps when you change between them.
+- *Accept* on the page of a new finding has a check mark, as in triage. It had the icon for taking something back.
+- *Deliver report* waits until its checks have answered, and says when one of them failed. Before, a check that failed
+  looked the same as one that had found nothing.
+- A dialog that opens from a side panel lies on top of it. *New API key* had its *Create* button behind the panel.
 - On a small laptop, the page preview of a report stays when you select a component. What you can set on it is above the
   pages. Before, a panel took their place and stayed there, with *Nothing selected*.
 - On a phone, a system owner and whoever fixes a finding see its status, its due date and *Request a retest* before the
@@ -23,12 +47,9 @@ need something from you, and says so here.
 - After a delivery, the list of versions says how many findings have no system, so that no system owner sees them, and leads
   to them. The message counted them as released to the system owners.
 - The bar with *Save changes* no longer lets the text behind it show through.
-- *Add evidence* adds a request and response with one tap on a phone or tablet. The button moved away under the finger, so
-  it took two, and the evidence was missing for whoever left after the first.
 - On a phone, the findings of a system owner in an engagement have room for their titles. They were one word wide.
 - People who only read, and people who have no systems yet, get texts that fit them: *Findings* instead of *Your findings*,
   and why a list is empty instead of advice that they can't follow.
-- The text of a finding template can be read in the dark. It was nearly black on black.
 - The activity of an engagement and on the home page says *created a finding* for one that was deleted later, instead of
   *created finding the engagement*.
 - *Resolve* is only offered on comments to people who can resolve them. Colleagues who can read an engagement but aren't on
@@ -37,30 +58,15 @@ need something from you, and says so here.
   the button that saves them. The text of a longer message no longer shows below the one in front of it.
 - A very long word in a name no longer runs out of a dialog, a message, a list of checkboxes or the checklists on a phone.
 - When the list of checklists can't be loaded, its menu says so. It said that the library was empty.
-- When the server or the connection fails for a moment, every page says what it couldn't load, with *Try again*. Before,
-  many said that there was nothing there, such as *You're up to date* or *Everything is running*, or turned blank.
-- A page that is open stays as it is when it can't be loaded again after a change, and says so. An engagement turned blank.
-  The report does the same when the computer has slept, and its comments say when they couldn't be loaded.
 - *New engagement* says when it couldn't load the systems, checklists or consultancies to choose from.
 - A link to something that somebody deleted a moment ago says so. It led to a blank page.
 - A finding template that ends with a list no longer says *Unsaved changes* as soon as you open it.
 - The buttons for a first finding in an empty engagement fit on a phone, and so does a system with a very long word in the
   title of an engagement.
-- Notes, leads and the activity log are equally wide, so nothing jumps when you change between them.
-- An agent that submits a finding and has logged nothing in the activity log for a day is reminded of it, and the skills
-  for Claude Code say more clearly what belongs there. The guide has a prompt for other agents.
-- The skill for pentests makes a plan first, says of everything it looked at whether it was found, ruled out or is still
-  open, and tries to prove a finding wrong before it submits it. A new skill does the same with the command `flawtrail`,
-  so that the activity log keeps itself. The guide says how to use them in Codex, Cursor and Gemini CLI.
 - The activity log also sees a password in JSON when its quotes are written as `\"`, and no longer takes `[removed]` for
   a secret.
-- The plugin *Bug bounty* brings the scope of a programme into its engagement and keeps it up to date. When a programme
-  takes something out of scope, *To do* and the activity of the engagement say so. Targets that you wrote yourself stay
-  as they are. Other plugins can do the same with `engagements.syncScope`.
 - A form of a plugin says which choice, number or date is missing. It did nothing when you pressed the button, such as
   *Save* for the programme of an engagement.
-- A long report opens at once: the first pages show while the rest is laid out, and writing makes only the pages again
-  that changed. With fifty pages or more, the page stood still for a moment when it opened and with every pause in writing.
 - A very long word in the title of an engagement wraps on the cover of a report. In most themes it ran out of the page.
 - A tall row in a table no longer loses text in a report when the page ends in the middle of it.
 - When a theme has a page of its own with a section of the report, the contents have its page number. It was empty.
