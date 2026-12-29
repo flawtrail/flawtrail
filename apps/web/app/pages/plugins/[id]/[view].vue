@@ -2,9 +2,9 @@
 // A plugin's screen from the sidebar.
 const route = useRoute();
 const { views, load } = usePlugins();
-await load();
+const known = await load();
 const found = computed(() => views("sidebar").find((v) => v.plugin.id === route.params.id && v.view.id === route.params.view));
-if (!found.value) throw createError({ statusCode: 404, statusMessage: "That screen doesn't exist, or its plugin is turned off." });
+if (!found.value) throw pageError(known ? { statusCode: 404, statusMessage: "That screen doesn't exist, or its plugin is turned off." } : {});
 /** Whose screen it is, unless it is one of Flawtrail's own and says what it is for. */
 const about = computed(() => {
   const { plugin, view } = found.value!;

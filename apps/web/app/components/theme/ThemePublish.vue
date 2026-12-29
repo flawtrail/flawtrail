@@ -11,14 +11,17 @@ const reports = ref<ThemeReports | null>(null);
 const keep = ref<string[]>([]);
 const note = ref("");
 const busy = ref(false);
+const failed = ref(false);
 async function look() {
   reports.value = null;
   keep.value = [];
-  reports.value = await api<ThemeReports>(`/api/themes/${props.id}/reports`).catch(() => null);
+  reports.value = await api<ThemeReports>(`/api/themes/${props.id}/reports`, { quiet: true }).catch(() => null);
+  failed.value = !reports.value;
 }
 watch(open, (v) => {
   if (!v) return;
   note.value = props.suggestion ?? "";
+  failed.value = false;
   void look();
 });
 const SHOWN = 6;
@@ -45,7 +48,8 @@ async function publish() {
 <template>
   <Dialog v-model:open="open" :title="`Publish version ${next}?`" size="md">
     <div class="flex flex-col gap-4 text-sm">
-      <LoadingText v-if="!reports">Finding reports that use this theme…</LoadingText>
+      <LoadFailed v-if="failed" title="Couldn't load the reports that use this theme" :again="look" compact />
+      <LoadingText v-else-if="!reports">Finding reports that use this theme…</LoadingText>
       <template v-else>
         <section v-if="count(reports.change)">
           <h3 aria-live="polite" class="font-semibold text-ink">{{ changing ? `${plural(changing, "draft report")} will switch to version ${next}` : "No draft reports will change" }}</h3>

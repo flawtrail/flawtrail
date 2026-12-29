@@ -23,7 +23,7 @@ interface FieldRow {
 }
 const { can } = useMe();
 const canEdit = computed(() => can("fields.manage"));
-const { data: all, refresh } = await useFetch<FieldRow[]>("/api/fields", { default: () => [] });
+const { data: all, refresh } = mustLoad(await useFetch<FieldRow[]>("/api/fields", { default: () => [] }));
 const { load } = useWorkspace();
 
 const route = useRoute();

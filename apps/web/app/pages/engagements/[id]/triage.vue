@@ -25,11 +25,11 @@ interface Item {
 const { engagement: e, refresh: refreshEngagement } = useEngagement();
 useHead({ title: () => `Triage: ${e.value.code}` });
 
-const { data, refresh, pending } = await useFetch<{ items: Item[] }>(() => `/api/engagements/${e.value.id}/findings`, {
+const { data, error, refresh, pending } = canFail(await useFetch<{ items: Item[] }>(() => `/api/engagements/${e.value.id}/findings`, {
   key: `engagement-triage-${e.value.id}`,
   query: { state: "triage" },
   default: () => ({ items: [] }),
-});
+}));
 const items = computed(() => data.value.items);
 
 // ── Selection: the item in the preview, and the ticked ones for bulk moves ──
@@ -264,7 +264,7 @@ onKeyStroke(true, (ev) => {
           <template v-if="items.length">
             <span class="font-medium text-ink">{{ plural(items.length, "finding") }}</span> from agents and scans. Accept real findings, merge duplicates and dismiss the rest.
           </template>
-          <template v-else>Nothing to triage.</template>
+          <template v-else-if="!error">Nothing to triage.</template>
         </p>
       </template>
       <Button v-if="e.access.canImport" size="sm" variant="secondary" icon="file-input" class="ml-auto" @click="importing = true">Import scan</Button>
@@ -300,6 +300,7 @@ onKeyStroke(true, (ev) => {
       </section>
     </div>
 
+    <LoadFailed v-else-if="error" title="Couldn't load the findings" :again="refresh" class="flex-1" />
     <EmptyState
       v-else
       icon="inbox"

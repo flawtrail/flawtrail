@@ -65,7 +65,7 @@ const themeAsks = computed(() => {
 
 const vendors = ref<{ id: string; name: string }[]>(e.value.vendor ? [e.value.vendor] : []);
 onMounted(async () => {
-  const r = await $fetch<{ id: string; name: string; archived: boolean }[]>("/api/vendors").catch(() => null);
+  const r = await api<{ id: string; name: string; archived: boolean }[]>("/api/vendors", { errorTitle: "Couldn't load the consultancies" }).catch(() => null);
   if (r) vendors.value = r.filter((v) => !v.archived || v.id === e.value.vendor?.id);
 });
 const vendorOptions = computed(() => [{ value: "none", label: "In-house team" }, ...vendors.value.map((v) => ({ value: v.id, label: v.name }))]);

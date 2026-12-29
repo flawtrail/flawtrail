@@ -30,7 +30,7 @@ const starts = computed(() => [
   ...STARTER_EXAMPLES,
 ]);
 const canEdit = computed(() => can("components.manage"));
-const { data: components, refresh } = await useFetch<ComponentRow[]>("/api/components", { default: () => [] });
+const { data: components, refresh } = mustLoad(await useFetch<ComponentRow[]>("/api/components", { default: () => [] }));
 const { load } = useWorkspace();
 
 const builtins = computed(() => BUILTIN_COMPONENTS.map((c) => ({ name: c.name, label: c.label, description: c.description, icon: c.icon, inline: c.inline, category: c.category })));

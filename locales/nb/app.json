@@ -201,6 +201,11 @@
     "broken": {
       "title": "Noe gikk galt",
       "text": "Det oppstod en feil på serveren. Prøv igjen. Kontakt administratoren hvis det fortsetter."
+    },
+    "failed": "Kontakt administratoren hvis det fortsetter.",
+    "stale": {
+      "title": "Kunne ikke oppdatere siden",
+      "text": "Det du ser, kan være utdatert."
     }
   },
   "versions": {

@@ -9,6 +9,7 @@ const query = ref("");
 const results = ref<FoundParty[]>([]);
 const active = ref(0);
 const searching = ref(false);
+const failed = ref(false);
 const listId = useId();
 let timer: ReturnType<typeof setTimeout> | undefined;
 let asked = 0;
@@ -24,10 +25,11 @@ watch(query, (q) => {
   }
   searching.value = true;
   timer = setTimeout(async () => {
-    const found = await findParties(q.trim(), { customer: props.customer, groups: !props.people }).catch(() => []);
+    const found = await findParties(q.trim(), { customer: props.customer, groups: !props.people }).catch(() => null);
     if (mine !== asked) return;
+    failed.value = !found;
     const there = new Set(props.except.map(partyKey));
-    results.value = found.filter((p) => !there.has(partyKey(p))).slice(0, 6);
+    results.value = (found ?? []).filter((p) => !there.has(partyKey(p))).slice(0, 6);
     active.value = 0;
     searching.value = false;
   }, 180);
@@ -64,6 +66,6 @@ function onKey(e: KeyboardEvent) {
         </button>
       </li>
     </ul>
-    <p v-else-if="query.trim().length >= 2 && !searching" class="mt-1 text-xs text-muted">No other matches for “{{ query.trim() }}”.</p>
+    <p v-else-if="query.trim().length >= 2 && !searching" class="mt-1 text-xs text-muted">{{ failed ? "Couldn't search. Try again." : `No other matches for “${query.trim()}”.` }}</p>
   </div>
 </template>

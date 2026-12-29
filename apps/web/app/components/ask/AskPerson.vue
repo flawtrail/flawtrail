@@ -10,13 +10,15 @@ const open = ref(false);
 const query = ref("");
 const found = ref<FoundParty[]>([]);
 const searching = ref(false);
+const failed = ref(false);
 let asked = 0;
 let timer: ReturnType<typeof setTimeout> | undefined;
 async function find() {
   const mine = ++asked;
-  const list = await findParties(query.value.trim(), { customer: props.customer, groups: false }).catch(() => []);
+  const list = await findParties(query.value.trim(), { customer: props.customer, groups: false }).catch(() => null);
   if (mine !== asked) return;
-  found.value = list.slice(0, 20);
+  failed.value = !list;
+  found.value = (list ?? []).slice(0, 20);
   searching.value = false;
 }
 watch(open, (now) => {
@@ -62,7 +64,7 @@ const id = useId();
                 <Icon v-if="p.id === person?.id" name="check" :size="14" class="text-accent" />
               </button>
             </li>
-            <li v-if="!found.length" class="px-2 py-2 text-sm text-muted">{{ searching ? "Loading…" : "No matches." }}</li>
+            <li v-if="!found.length" class="px-2 py-2 text-sm text-muted">{{ searching ? "Loading…" : failed ? "Couldn't search. Try again." : "No matches." }}</li>
           </ul>
         </template>
       </Popover>

@@ -33,6 +33,10 @@ export function useWorkspace() {
     try {
       const headers = import.meta.server ? useRequestHeaders(["cookie"]) : undefined;
       data.value = await $fetch<WorkspaceData>("/api/workspace", { headers });
+    } catch (e) {
+      if (data.value) sayStale(e as { statusCode?: number });
+      // After a change it is only brought up to date. Whoever needs it later asks again.
+      else if (!force) throw pageError(e as { statusCode?: number });
     } finally {
       loading.value = false;
     }

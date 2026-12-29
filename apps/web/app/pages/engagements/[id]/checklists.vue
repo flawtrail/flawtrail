@@ -22,12 +22,12 @@ interface Checklist { id: string; name: string; templateId: string | null; items
 
 const { engagement: e, refresh: refreshEngagement } = useEngagement();
 useHead({ title: () => `Checklists: ${e.value.code}` });
-const { data, refresh } = await useFetch<{ canEdit: boolean; items: Checklist[] }>(() => `/api/engagements/${e.value.id}/checklists`, {
+const { data, error, refresh } = canFail(await useFetch<{ canEdit: boolean; items: Checklist[] }>(() => `/api/engagements/${e.value.id}/checklists`, {
   key: `engagement-checklists-${e.value.id}`,
   default: () => ({ canEdit: false, items: [] }),
   // An item changes in place, and shows that at once.
   deep: true,
-});
+}));
 const canEdit = computed(() => data.value.canEdit);
 
 const STATUSES = [
@@ -189,8 +189,9 @@ onKeyStroke(true, (ev) => {
       </Menu>
     </div>
 
+    <LoadFailed v-if="error" title="Couldn't load the checklists" :again="refresh" />
     <EmptyState
-      v-if="!data.items.length"
+      v-else-if="!data.items.length"
       icon="list-checks"
       title="No checklists yet"
       :description="canEdit ? 'Add a methodology from the library, such as OWASP WSTG, API Top 10 or MASVS, and check off each item as you test. Failed checks can be linked to findings.' : 'The team hasn\'t added a checklist to this engagement.'"

@@ -19,7 +19,7 @@ interface Org {
   reportLinks: boolean;
   reportLinkDays: number;
 }
-const { data, refresh } = await useFetch<Org>("/api/settings");
+const { data, refresh } = mustLoad(await useFetch<Org>("/api/settings"));
 const { languages, options: languageOptions } = await useLanguages();
 
 // The SLA form keeps "no deadline" apart from the number, so switching a

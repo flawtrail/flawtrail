@@ -18,7 +18,7 @@ const customerOptions = computed(() => [{ value: "all", label: "All customers" }
 const only = computed(() => (customer.value === "all" ? undefined : customer.value));
 /** The same choice in a link from here. */
 const also = computed(() => (only.value ? `&customer=${only.value}` : ""));
-const { data, pending, error } = await useFetch("/api/insights", { query: computed(() => ({ range: range.value, customer: only.value })) });
+const { data, pending, error, refresh } = canFail(await useFetch("/api/insights", { query: computed(() => ({ range: range.value, customer: only.value })) }));
 const { data: workspace, load } = useWorkspace();
 onMounted(() => void load().catch(() => null));
 
@@ -85,7 +85,7 @@ const exportItems = computed<MenuEntry[]>(() => [
       </Menu>
     </PageHeader>
 
-    <p v-if="error" class="mb-6 text-sm text-danger">{{ errorMessage(error, "The statistics couldn't be loaded. Reload the page to try again.") }}</p>
+    <LoadFailed v-if="error" title="Couldn't load the statistics" :again="refresh" />
 
     <template v-if="data">
       <!-- Right now: not affected by the period below. -->

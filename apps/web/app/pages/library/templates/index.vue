@@ -29,7 +29,7 @@ interface Listing {
 
 const { can } = useMe();
 const { load, searchTerms } = useWorkspace();
-onMounted(() => load());
+onMounted(() => void load().catch(() => null));
 const canEdit = computed(() => can("library.manage"));
 const route = useRoute();
 const router = useRouter();
@@ -41,10 +41,10 @@ watch([query, severity, archived], () =>
   router.replace({ query: { ...(query.value ? { q: query.value } : {}), ...(severity.value ? { severity: severity.value } : {}), ...(archived.value ? { archived: "1" } : {}) } }),
 );
 
-const { data, refresh, pending } = await useFetch<Listing>("/api/finding-templates", {
+const { data, error, refresh, pending } = canFail(await useFetch<Listing>("/api/finding-templates", {
   query: computed(() => ({ archived: archived.value ? "1" : "0" })),
   default: () => ({ templates: [], categories: [] }),
-});
+}));
 
 // Search runs in the browser: the library is small and it should feel instant.
 const filtered = computed(() => {
@@ -183,6 +183,7 @@ function open(t: TemplateRow) {
         </tr>
       </tbody>
     </table>
+    <LoadFailed v-else-if="error" title="Couldn't load the templates" :again="refresh" />
     <EmptyState
       v-else-if="!pending"
       icon="file-text"

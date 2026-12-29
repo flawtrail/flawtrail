@@ -18,7 +18,7 @@ interface Backups {
   latest: { id: string; status: BackupStatus; path: string; bytes: number; files: number; newFiles: number; missing: number; error: string | null; startedBy: string | null; at: string }[];
   commands: { check: string; restore: string };
 }
-const { data, refresh } = await useFetch<Backups>("/api/settings/backups");
+const { data, refresh } = mustLoad(await useFetch<Backups>("/api/settings/backups"));
 let ticks = 0;
 const { resume } = useIntervalFn(() => void (document.visibilityState === "visible" && (data.value?.busy || ++ticks % 10 === 0) && refresh()), 3000, { immediate: false });
 onMounted(resume);

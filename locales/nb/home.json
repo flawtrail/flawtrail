@@ -297,5 +297,6 @@
     "mine_other": "{{count}} åpne funn på systemene dine",
     "noneOverdue": "ingen over fristen",
     "nothing": "Du er à jour. Ingenting trenger deg akkurat nå."
-  }
+  },
+  "failed": "Kunne ikke laste hjemmesiden"
 }

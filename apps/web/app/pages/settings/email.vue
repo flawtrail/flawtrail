@@ -21,7 +21,7 @@ interface EmailSettings {
   origin: string | null;
   latest: { person: { id: string; name: string }; status: string; error: string | null; at: string; about: number }[];
 }
-const { data, refresh } = await useFetch<EmailSettings>("/api/settings/email");
+const { data, refresh } = mustLoad(await useFetch<EmailSettings>("/api/settings/email"));
 const form = reactive({ host: "", port: "587", security: "starttls" as SmtpSecurity, user: "", password: "", from: "", details: false });
 function reset() {
   if (!data.value) return;

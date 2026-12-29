@@ -201,6 +201,11 @@
     "broken": {
       "title": "Something went wrong",
       "text": "There was an error on the server. Try again. If it keeps happening, contact your administrator."
+    },
+    "failed": "If it keeps happening, contact your administrator.",
+    "stale": {
+      "title": "Couldn't refresh this page",
+      "text": "What you see may be out of date."
     }
   },
   "versions": {

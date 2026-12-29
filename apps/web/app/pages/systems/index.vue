@@ -11,7 +11,7 @@ const router = useRouter();
 const { me, can, isOwner, atCustomer } = useMe();
 const { several: severalCustomers, choices: customerChoices } = useCustomers();
 const { load } = useWorkspace();
-if (severalCustomers.value) onMounted(() => void load());
+if (severalCustomers.value) onMounted(() => void load().catch(() => null));
 
 const show = ref<"all" | "mine">(route.query.mine === "1" || (isOwner.value && !atCustomer.value && route.query.mine !== "0") ? "mine" : "all");
 const archived = ref(route.query.archived === "1");
@@ -28,7 +28,7 @@ watch(search, (v) => {
 const query = computed(() => ({ customer: customer.value === "all" ? undefined : customer.value, mine: show.value === "mine" ? "1" : undefined, archived: archived.value ? "1" : undefined, q: q.value || undefined }));
 const { shown, more, reset, query: shownQuery } = useShown();
 watch(query, reset);
-const { data, pending } = await useFetch("/api/systems", { query: computed(() => ({ ...query.value, take: shown.value })) });
+const { data, error, refresh, pending } = canFail(await useFetch("/api/systems", { query: computed(() => ({ ...query.value, take: shown.value })) }));
 watch([query, shownQuery], ([v]) => void router.replace({ query: { ...shownQuery.value, ...(v.mine ? { mine: "1" } : isOwner.value ? { mine: "0" } : {}), ...(v.customer ? { customer: v.customer } : {}), ...(v.archived ? { archived: "1" } : {}), ...(v.q ? { q: v.q } : {}) } }));
 
 const items = computed(() => data.value?.items ?? []);
@@ -146,6 +146,7 @@ const totalOpen = (s: { risk: { open: Record<string, number> } }) => Object.valu
       </table>
     </div>
     <ListMore v-if="items.length" :here="items.length" :total="data!.total" :pending="pending" @more="more" />
+    <LoadFailed v-else-if="error" title="Couldn't load the systems" :again="refresh" />
     <EmptyState
       v-else-if="!pending"
       icon="server"

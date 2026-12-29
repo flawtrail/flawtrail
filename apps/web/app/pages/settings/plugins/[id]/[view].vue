@@ -1,9 +1,9 @@
 <script setup lang="ts">
 // One of a plugin's own pages in Settings, for whoever manages plugins.
 const route = useRoute();
-const { data: plugin, error } = await useFetch<PluginDetail>(() => `/api/plugins/${route.params.id}`);
+const { data: plugin } = mustLoad(await useFetch<PluginDetail>(() => `/api/plugins/${route.params.id}`));
 const view = computed(() => plugin.value?.screens.find((s) => s.id === route.params.view));
-if (error.value || !view.value) throw createError({ statusCode: error.value?.statusCode ?? 404, statusMessage: error.value?.statusMessage ?? "That page doesn't exist." });
+if (!view.value) throw pageError({ statusCode: 404, statusMessage: "That page doesn't exist." });
 useHead(() => ({ title: view.value?.title }));
 </script>
 

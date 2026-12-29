@@ -29,11 +29,11 @@ type Kind = "all" | Note["kind"];
 const kind = ref<Kind>("all");
 const state = ref<"open" | "done">("open");
 const query = computed(() => (props.leads ? { state: state.value } : { kind: kind.value === "all" ? undefined : kind.value }));
-const { data, refresh, pending } = await useFetch<{ items: Note[]; more: boolean }>(() => `/api/engagements/${e.value.id}/notes`, {
+const { data, error, refresh, pending } = canFail(await useFetch<{ items: Note[]; more: boolean }>(() => `/api/engagements/${e.value.id}/notes`, {
   key: `engagement-${props.leads ? "leads" : "journal"}-${e.value.id}`,
   query,
   default: () => ({ items: [], more: false }),
-});
+}));
 
 // Older entries, a hundred at a time.
 const older = ref<Note[]>([]);
@@ -193,6 +193,7 @@ const NAMES = { note: "Note", agent_log: "Agent log", import: "Import", lead: "L
       </div>
     </div>
 
+    <LoadFailed v-else-if="error" :title="leads ? `Couldn't load the leads` : `Couldn't load the notes`" :again="refresh" compact />
     <EmptyState
       v-else-if="leads || kind === 'lead'"
       icon="lightbulb"

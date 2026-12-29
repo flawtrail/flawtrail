@@ -20,7 +20,7 @@ const name = computed(() => (sorts.value ? "Inbox" : "My reports"));
 useHead({ title: () => name.value });
 
 const state = ref<State>(STATES.find((s) => s === route.query.state) ?? "waiting");
-const { data, refresh, pending } = await useFetch<Inbox>("/api/inbox", { key: "inbox", query: { state }, default: () => ({ items: [], counts: { waiting: 0, accepted: 0, dismissed: 0 }, canSort: false, canReport: false }) });
+const { data, error: failed, refresh, pending } = canFail(await useFetch<Inbox>("/api/inbox", { key: "inbox", query: { state }, default: () => ({ items: [], counts: { waiting: 0, accepted: 0, dismissed: 0 }, canSort: false, canReport: false }) }));
 const items = computed(() => data.value.items);
 const tabs = computed(() => STATES.map((s) => ({ value: s, label: `${s === "waiting" ? "Waiting" : s === "accepted" ? "Accepted" : "Dismissed"} ${data.value.counts[s] || ""}`.trim() })));
 
@@ -248,6 +248,7 @@ const EMPTY = computed(() => ({
         </p>
       </section>
     </div>
+    <LoadFailed v-else-if="failed" title="Couldn't load the findings" :again="refresh" class="flex-1" />
     <EmptyState v-else-if="!pending" icon="inbox" :title="EMPTY.title" :description="EMPTY.description" class="flex-1" />
 
     <Sheet v-model:open="mobilePreview" side="bottom" title="Report">

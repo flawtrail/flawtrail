@@ -21,7 +21,7 @@ interface Group {
 // What an agent's API key can ever do, whatever its role grants.
 const AGENT_CAP = ["agent.submit", "imports.run"];
 
-const { data, refresh } = await useFetch<{ roles: Role[]; groups: Group[] }>("/api/roles", { default: () => ({ roles: [], groups: [] }) });
+const { data, refresh } = mustLoad(await useFetch<{ roles: Role[]; groups: Group[] }>("/api/roles", { default: () => ({ roles: [], groups: [] }) }));
 const route = useRoute();
 const router = useRouter();
 const selectedId = ref<string | null>(typeof route.query.role === "string" ? route.query.role : null);

@@ -11,7 +11,7 @@ useHead({ title: "Customers" });
 
 interface Row { id: string; key: string; name: string; archived: boolean; people: number; systems: number; running: number; engagements: number; lastDelivered: string | null; open: SeverityCounts; overdue: number }
 const archived = ref(false);
-const { data, pending } = await useFetch<{ canManage: boolean; items: Row[] }>("/api/customers", { query: computed(() => ({ archived: archived.value ? "1" : "0" })), default: () => ({ canManage: false, items: [] }) });
+const { data, error, refresh, pending } = canFail(await useFetch<{ canManage: boolean; items: Row[] }>("/api/customers", { query: computed(() => ({ archived: archived.value ? "1" : "0" })), default: () => ({ canManage: false, items: [] }) }));
 
 const search = ref("");
 const items = computed(() => {
@@ -93,6 +93,7 @@ onMounted(() => {
         </tbody>
       </table>
     </template>
+    <LoadFailed v-else-if="error" title="Couldn't load the customers" :again="refresh" />
     <EmptyState
       v-else-if="!pending"
       icon="building-2"

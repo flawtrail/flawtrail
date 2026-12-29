@@ -29,7 +29,7 @@ watch(mode, async (m) => {
   query.value = "";
   active.value = 0;
   error.value = null;
-  await load();
+  if (m === "template") await load().catch(() => (error.value = "Couldn't load the templates. Close this and try again."));
 });
 
 const sevOptions = SEVERITIES.map((s) => ({ value: s, label: SEVERITY_META[s].label }));
@@ -125,7 +125,7 @@ async function create(templateId?: string) {
             <Icon v-if="flat.indexOf(t) === active" name="corner-down-left" :size="13" class="text-faint" />
           </button>
         </template>
-        <p v-if="!flat.length" class="px-2 py-8 text-center text-sm text-muted">
+        <p v-if="!flat.length && !error" class="px-2 py-8 text-center text-sm text-muted">
           {{ ws?.templates.length ? "No template matches. Start a blank finding instead." : "The library has no finding templates yet." }}
         </p>
       </div>

@@ -36,7 +36,7 @@ const { me, isTester } = useMe();
 const { counts: waiting } = useWaiting();
 const { several: severalCustomers, choices: customerChoices } = useCustomers();
 const { load } = useWorkspace();
-if (severalCustomers.value) onMounted(() => void load());
+if (severalCustomers.value) onMounted(() => void load().catch(() => null));
 
 type StatusFilter = "open" | "delivered" | "all" | "asked";
 const one = (v: unknown) => (Array.isArray(v) ? v[0] : v) as string | undefined;
@@ -80,7 +80,7 @@ const params = computed(() => ({
   by: "status",
   take: shown.value,
 }));
-const { data, pending } = await useFetch<{ items: Row[]; total: number; byStatus: Record<string, number>; canCreate: boolean }>("/api/engagements", { key: "engagements-list", query: params, default: () => ({ items: [], total: 0, byStatus: {}, canCreate: false }) });
+const { data, error, refresh, pending } = canFail(await useFetch<{ items: Row[]; total: number; byStatus: Record<string, number>; canCreate: boolean }>("/api/engagements", { key: "engagements-list", query: params, default: () => ({ items: [], total: 0, byStatus: {}, canCreate: false }) }));
 
 const groups = computed(() =>
   ENGAGEMENT_LIST_ORDER.map((s) => ({ status: s, meta: engagementStatusMeta(s), items: data.value.items.filter((e) => e.status === s) })).filter((g) => g.items.length),
@@ -211,6 +211,7 @@ const go = (e: Row) => navigateTo(`/engagements/${e.id}`);
       <ListMore :here="data.items.length" :total="data.total" :pending="pending" @more="more" />
     </div>
 
+    <LoadFailed v-else-if="error" title="Couldn't load the engagements" :again="refresh" />
     <EmptyState
       v-else
       icon="crosshair"

@@ -8,7 +8,7 @@ const route = useRoute();
 const router = useRouter();
 
 const show = ref<"waiting" | "decided">(route.query.show === "decided" ? "decided" : "waiting");
-const { data, refresh } = await useFetch<AskedRow[]>("/api/requests", { query: { decided: computed(() => (show.value === "decided" ? "1" : undefined)) }, default: () => [] });
+const { data, error, refresh } = canFail(await useFetch<AskedRow[]>("/api/requests", { query: { decided: computed(() => (show.value === "decided" ? "1" : undefined)) }, default: () => [] }));
 watch(show, () => void router.replace({ query: show.value === "decided" ? { show: "decided" } : {} }));
 
 const read = (id: string) => void readFirst({ request: id }).then((decided) => (decided ? refresh() : undefined));
@@ -42,6 +42,7 @@ const place = (r: AskedRow) => (r.finding ? { to: `/findings/${r.finding.id}`, t
         <Button v-if="r.state === 'waiting'" variant="secondary" class="max-sm:ml-13" @click="read(r.id)">{{ askedButton(r) }}</Button>
       </li>
     </ul>
+    <LoadFailed v-else-if="error" title="Couldn't load the requests" :again="refresh" />
     <EmptyState v-else :icon="show === 'waiting' ? 'circle-check' : 'hand'" :title="show === 'waiting' ? 'No pending requests' : 'No closed requests'" description="When an agent uses a plugin that needs approval, the request appears here." />
   </PageBody>
 </template>

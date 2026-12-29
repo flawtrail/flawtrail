@@ -22,7 +22,7 @@ interface Saved {
   tabIconId: string | null;
   signInImageId: string | null;
 }
-const { data, refresh } = await useFetch<Saved>("/api/settings");
+const { data, refresh } = mustLoad(await useFetch<Saved>("/api/settings"));
 const { load } = useBrand();
 const { appName } = useRuntimeConfig().public;
 

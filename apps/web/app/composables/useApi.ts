@@ -15,6 +15,9 @@ export function errorMessage(e: unknown, fallback = $t("app.common.wentWrong")):
   return err?.data?.statusMessage || err?.statusMessage || err?.data?.message || fallback;
 }
 
+/** They were signed out in the meantime: to the sign-in page, and back here. */
+export const signInAgain = () => navigateTo(`/login?next=${encodeURIComponent(useRoute().fullPath)}`);
+
 type FetchOpts = NonNullable<Parameters<typeof $fetch>[1]>;
 
 /** $fetch that shows a toast when the request fails (and still throws). */
@@ -25,7 +28,7 @@ export async function api<T = unknown>(url: string, opts: FetchOpts & { quiet?: 
   } catch (e) {
     const status = (e as { statusCode?: number; status?: number }).statusCode ?? (e as { status?: number }).status;
     if (status === 401 && import.meta.client) {
-      await navigateTo(`/login?next=${encodeURIComponent(useRoute().fullPath)}`);
+      await signInAgain();
     } else if (!quiet) {
       toast.error(errorTitle ?? errorMessage(e), errorTitle ? { description: errorMessage(e) } : undefined);
     }

@@ -19,7 +19,7 @@ const busy = ref(false);
 const error = ref("");
 const earlier = ref<Earlier[]>([]);
 
-const load = async () => void (earlier.value = (await api<{ items: Earlier[] }>(`/api/engagements/${props.engagementId}/log/imports`, { quiet: true }).catch(() => ({ items: [] }))).items);
+const load = async () => void (earlier.value = (await api<{ items: Earlier[] }>(`/api/engagements/${props.engagementId}/log/imports`, { errorTitle: "Couldn't load the earlier imports" }).catch(() => ({ items: [] }))).items);
 watch(open, (v) => {
   if (!v) return;
   [name.value, text.value, error.value, clean.value] = ["", "", "", false];

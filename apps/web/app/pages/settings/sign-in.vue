@@ -19,7 +19,7 @@ interface Provider {
   groupsClaim: string;
   callbackUrl: string;
 }
-const { data, refresh } = await useFetch<{ passwordLogin: boolean; passkeyLogin: boolean; passkeysReady: boolean; passkeyPeople: number; twoFactorRequired: boolean; mayRequireSecondStep: boolean; passwordPeople: number; secondStepPeople: number; roles: { key: string; name: string }[]; providers: Provider[] }>("/api/settings/sign-in");
+const { data, refresh } = mustLoad(await useFetch<{ passwordLogin: boolean; passkeyLogin: boolean; passkeysReady: boolean; passkeyPeople: number; twoFactorRequired: boolean; mayRequireSecondStep: boolean; passwordPeople: number; secondStepPeople: number; roles: { key: string; name: string }[]; providers: Provider[] }>("/api/settings/sign-in"));
 const forms = reactive<Record<string, Omit<Provider, "id" | "ready" | "fromEnv" | "secretHint" | "callbackUrl"> & { clientSecret: string }>>({});
 watch(
   data,

@@ -37,7 +37,7 @@ const query = computed(() => {
   }
   return q;
 });
-const { data, pending, error } = await useFetch("/api/activity", { query });
+const { data, pending, error, refresh } = canFail(await useFetch("/api/activity", { query }));
 const timestamp = (s: string) => new Date(s).toLocaleTimeString("en-GB", { timeZone: clock().tz });
 const { data: ws, load } = useWorkspace();
 onMounted(() => void load().catch(() => null));
@@ -192,7 +192,8 @@ function clear() {
       <Button v-if="hasFilters" size="sm" variant="ghost" icon="x" class="justify-self-start" @click="clear">Clear</Button>
     </div>
 
-    <p v-if="error" class="text-sm text-danger">{{ errorMessage(error, "The audit log couldn't be loaded. Check the dates and try again.") }}</p>
+    <p v-if="error?.statusCode === 400" class="text-sm text-danger">{{ errorMessage(error, "The audit log couldn't be loaded. Check the dates and try again.") }}</p>
+    <LoadFailed v-else-if="error" title="Couldn't load the audit log" :again="refresh" />
 
     <div :class="['transition-opacity', pending && 'opacity-60']">
       <section v-for="d in days" :key="d.label" class="mb-6">

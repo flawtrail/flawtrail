@@ -6,7 +6,7 @@ import { EmptyState, Icon } from "@flawtrail/ui";
 
 useHead({ title: "Retests" });
 const { can } = useMe();
-const { data, pending, refresh } = await useFetch("/api/findings", { query: { scope: "retest", sort: "due" } });
+const { data, pending, error, refresh } = canFail(await useFetch("/api/findings", { query: { scope: "retest", sort: "due" } }));
 const items = computed(() => data.value?.items ?? []);
 
 const overdue = computed(() => items.value.filter((i) => i.overdue).length);
@@ -51,6 +51,7 @@ const overdue = computed(() => items.value.filter((i) => i.overdue).length);
       </ul>
     </template>
 
+    <LoadFailed v-else-if="error" title="Couldn't load the retests" :again="refresh" />
     <EmptyState v-else-if="!pending" icon="repeat" title="No retests waiting" description="When an owner requests a retest, the finding appears here with their note." />
   </PageBody>
 </template>

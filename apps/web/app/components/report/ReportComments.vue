@@ -16,6 +16,9 @@ export interface ReportThread {
 
 const props = defineProps<{
   threads: ReportThread[];
+  /** They couldn't be loaded. */
+  failed: boolean;
+  again: () => Promise<unknown>;
   sections: { id: string; title: string }[];
   active: string | null;
   canComment: boolean;
@@ -90,8 +93,9 @@ function menu(t: ReportThread): MenuEntry[] {
       </div>
     </div>
 
+    <LoadFailed v-if="failed" title="Couldn't load the comments" :again="again" compact />
     <EmptyState
-      v-if="!groups.length && !draft"
+      v-else-if="!groups.length && !draft"
       compact
       icon="message-square"
       title="No open comments"

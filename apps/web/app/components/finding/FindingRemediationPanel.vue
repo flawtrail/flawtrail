@@ -14,7 +14,7 @@ const emit = defineEmits<{ changed: [] }>();
 const f = computed(() => props.finding);
 const a = computed(() => props.finding.access);
 const { data: ws, load } = useWorkspace();
-onMounted(() => void load());
+onMounted(() => void load().catch(() => null));
 
 const status = computed(() => f.value.status ?? "open");
 const finished = computed(() => status.value === "resolved" || status.value === "false_positive");

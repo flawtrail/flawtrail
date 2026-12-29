@@ -12,8 +12,17 @@ need something from you, and says so here.
 - *Deliver report* waits until its checks have answered, and says when one of them failed. Before, a check that failed
   looked the same as one that had found nothing.
 - A dialog that opens from a side panel lies on top of it. *New API key* had its *Create* button behind the panel.
-- A very long word in a name no longer runs out of a dialog, a message or the checklists on a phone.
+- A very long word in a name no longer runs out of a dialog, a message, a list of checkboxes or the checklists on a phone.
 - When the list of checklists can't be loaded, its menu says so. It said that the library was empty.
+- When the server or the connection fails for a moment, every page says what it couldn't load, with *Try again*. Before,
+  many said that there was nothing there, such as *You're up to date* or *Everything is running*, or turned blank.
+- A page that is open stays as it is when it can't be loaded again after a change, and says so. An engagement turned blank.
+  The report does the same when the computer has slept, and its comments say when they couldn't be loaded.
+- *New engagement* says when it couldn't load the systems, checklists or consultancies to choose from.
+- A link to something that somebody deleted a moment ago says so. It led to a blank page.
+- A finding template that ends with a list no longer says *Unsaved changes* as soon as you open it.
+- The buttons for a first finding in an empty engagement fit on a phone, and so does a system with a very long word in the
+  title of an engagement.
 - Notes, leads and the activity log are equally wide, so nothing jumps when you change between them.
 - An agent that submits a finding and has logged nothing in the activity log for a day is reminded of it, and the skills
   for Claude Code say more clearly what belongs there. The guide has a prompt for other agents.

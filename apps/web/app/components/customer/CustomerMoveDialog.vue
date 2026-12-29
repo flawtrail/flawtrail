@@ -33,7 +33,8 @@ watch(open, async (o) => {
   engagementIds.value = [];
   plan.value = null;
   error.value = "";
-  const [names] = await Promise.all([props.system ? null : $fetch("/api/filters").catch(() => null), load()]);
+  const [names, all] = await Promise.all([props.system ? null : $fetch("/api/filters").catch(() => null), load().catch(() => null)]);
+  if ((!names && !props.system) || !all) error.value = `Couldn't load the ${props.system ? "customers" : "systems and engagements"}. Close this and try again.`;
   engagements.value = names?.engagements ?? [];
 });
 

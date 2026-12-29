@@ -22,7 +22,7 @@ interface Data {
   total: number;
   comingUp: Row[];
 }
-const { data, refresh } = await useFetch<Data>("/api/settings/old-engagements");
+const { data, refresh } = mustLoad(await useFetch<Data>("/api/settings/old-engagements"));
 const { me } = useMe();
 
 const form = reactive({ on: false, months: 24, what: [] as CleanUp[] });

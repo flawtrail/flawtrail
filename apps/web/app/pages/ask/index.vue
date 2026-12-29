@@ -10,8 +10,7 @@ const router = useRouter();
 const KEYS = ["request", "again", "system", "preview"] as const;
 const asked = () => Object.fromEntries(KEYS.flatMap((k) => (typeof route.query[k] === "string" ? [[k, route.query[k] as string]] : [])));
 const query = ref<Partial<Record<(typeof KEYS)[number], string>>>(asked());
-const { data: form, error } = await useFetch<AskFormData>("/api/test-requests/form", { query, key: "ask-form" });
-if (error.value) throw createError({ statusCode: error.value.statusCode ?? 500, statusMessage: error.value.statusMessage });
+const { data: form } = mustLoad(await useFetch<AskFormData>("/api/test-requests/form", { query, key: "ask-form" }));
 
 // The address follows a draft once there is one, so that the page can be loaded again. The form stays as it is.
 let mine: string | null = null;

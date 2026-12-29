@@ -22,6 +22,12 @@ export const PageBody = {
   parameters: { layout: "fullscreen" },
 };
 
+/** Instead of a list that couldn't be loaded, so that a page never says that there is nothing when it doesn't know. The second is for a panel. */
+export const LoadFailed = show(
+  `<div class="grid gap-8"><LoadFailed title="Couldn't load the findings" :again="later" /><LoadFailed class="max-w-sm" title="Couldn't load the comments" :again="later" compact /></div>`,
+  () => ({ later: () => new Promise((done) => setTimeout(done, 1500)) }),
+);
+
 /** Every page in Settings: one column for all, so that the title never moves. A page says what it is, not how wide. */
 export const AppPage = {
   ...show(

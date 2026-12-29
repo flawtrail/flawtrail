@@ -11,8 +11,7 @@ import { useIntervalFn } from "@vueuse/core";
 const route = useRoute();
 const { can } = useMe();
 const id = computed(() => String(route.params.id));
-const { data, refresh, error } = await useFetch<EngagementDetail>(() => `/api/engagements/${id.value}`, { key: `engagement-${id.value}` });
-if (error.value) throw createError({ statusCode: error.value.statusCode ?? 404, statusMessage: error.value.statusMessage ?? "This engagement doesn't exist or was deleted." });
+const { data, refresh } = mustLoad(await useFetch<EngagementDetail>(() => `/api/engagements/${id.value}`, { key: `engagement-${id.value}` }));
 provide(ENGAGEMENT_KEY, { engagement: data as Ref<EngagementDetail | null>, refresh: async () => void (await refresh()) });
 
 const e = computed(() => data.value!);

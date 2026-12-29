@@ -22,6 +22,7 @@ const open = ref(false);
 const q = ref("");
 const remote = ref<PickerItem[]>([]);
 const loading = ref(false);
+const failed = ref(false);
 const active = ref(0);
 const input = ref<HTMLInputElement | null>(null);
 const listId = useId();
@@ -37,8 +38,10 @@ watch([open, q], ([o]) => {
     const mine = ++seq;
     loading.value = true;
     try {
-      const r = await props.search!(q.value.trim());
-      if (mine === seq) remote.value = r;
+      const r = await props.search!(q.value.trim()).catch(() => null);
+      if (mine !== seq) return;
+      failed.value = !r;
+      remote.value = r ?? [];
     } finally {
       if (mine === seq) loading.value = false;
     }
@@ -115,7 +118,7 @@ function onKey(e: KeyboardEvent) {
           <span v-if="r.hint" class="max-w-[45%] shrink-0 truncate text-xs text-faint">{{ r.hint }}</span>
           <Icon v-if="r.value === value" name="check" :size="14" class="shrink-0 text-accent" />
         </li>
-        <li v-if="!rows.length && !loading" class="px-2 py-3 text-center text-sm text-muted">{{ empty ?? "Nothing matches." }}</li>
+        <li v-if="!rows.length && !loading" class="px-2 py-3 text-center text-sm text-muted">{{ failed ? "Couldn't search. Try again." : (empty ?? "Nothing matches.") }}</li>
       </ul>
     </template>
   </Popover>

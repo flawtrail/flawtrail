@@ -110,14 +110,14 @@ interface ReportResponse {
   pictures: PictureSizes;
   access: { canWrite: boolean; canDeliver: boolean; canManage: boolean; canSendLetter: boolean };
 }
-const [{ data, error, refresh }] = await Promise.all([
+const [found] = await Promise.all([
   useFetch<ReportResponse>(() => `/api/engagements/${id.value}/report`, {
     key: `report-${id.value}`,
     query: { drafts: computed(() => (layout.value.drafts ? "1" : "0")) },
   }),
   workspaceLoaded,
 ]);
-if (error.value) throw createError({ statusCode: error.value.statusCode ?? 500, statusMessage: error.value.statusMessage, fatal: true });
+const { data, refresh } = mustLoad(found);
 
 const access = computed(() => data.value!.access);
 const canWrite = computed(() => access.value.canWrite);
@@ -181,7 +181,7 @@ interface FindingItem {
   todos: number | null;
 }
 async function loadFindings() {
-  const r = await $fetch<{ items: FindingItem[] }>(`/api/engagements/${id.value}/findings`).catch(() => null);
+  const r = await $fetch<{ items: FindingItem[] }>(`/api/engagements/${id.value}/findings`).catch(sayStale);
   if (r) outlineFindings.value = r.items.filter((f) => f.ref && f.state && f.state !== "triage" && f.state !== "dismissed");
 }
 
@@ -253,11 +253,16 @@ const aiFocus = ref(0);
 
 // ── Comments ────────────────────────────────────────────────────────
 const threads = ref<ReportThread[]>([]);
+const threadsState = ref<"loading" | "loaded" | "failed">("loading");
 const canComment = ref(can("comments.write"));
 const activeThread = ref<string | null>(null);
 async function loadThreads() {
-  const r = await $fetch<{ items: ReportThread[]; canComment: boolean }>(`/api/engagements/${id.value}/threads`).catch(() => null);
+  const r = await $fetch<{ items: ReportThread[]; canComment: boolean }>(`/api/engagements/${id.value}/threads`).catch((e) => {
+    if (threadsState.value === "loaded") sayStale(e);
+    else threadsState.value = "failed";
+  });
   if (!r) return;
+  threadsState.value = "loaded";
   threads.value = r.items;
   canComment.value = r.canComment;
 }
@@ -566,8 +571,11 @@ const menu = computed<MenuEntry[]>(() => [
 ]);
 
 // ── Lifecycle ───────────────────────────────────────────────────────
-onMounted(async () => {
+async function loadAi() {
   aiStatus.value = await $fetch<{ enabled: boolean; blockedLabels: string[]; sendsContext: boolean; notice: string }>("/api/ai/status").catch(() => null);
+}
+onMounted(async () => {
+  await loadAi();
   if (layout.value.panel === "assistant" && !aiEnabled.value) layout.value.panel = null;
   void loadThreads();
   void loadFindings();
@@ -581,6 +589,8 @@ useEventListener(
     if (document.visibilityState !== "visible") return;
     void refresh();
     void loadThreads();
+    void loadFindings();
+    if (!aiStatus.value) void loadAi();
   },
 );
 
@@ -858,6 +868,8 @@ const outlineSections = computed(() => sectionInputs.value.map((s) => ({ id: s.i
           <ReportComments
             v-else-if="layout.panel === 'comments'"
             :threads="threads"
+            :failed="threadsState === 'failed'"
+            :again="loadThreads"
             :sections="sections"
             :active="activeThread"
             :can-comment="canComment"
@@ -944,6 +956,8 @@ const outlineSections = computed(() => sectionInputs.value.map((s) => ({ id: s.i
       <ReportComments
         v-else
         :threads="threads"
+        :failed="threadsState === 'failed'"
+        :again="loadThreads"
         :sections="sections"
         :active="activeThread"
         :can-comment="canComment"

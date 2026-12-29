@@ -27,7 +27,7 @@ const tab = computed({ get: () => (route.query.tab === "browse" ? "browse" : "yo
 
 const view = ref<"active" | "archived">("active");
 const showArchived = computed(() => view.value === "archived");
-const { data: themes, refresh, pending } = await useFetch<ThemeRow[]>("/api/themes", { query: computed(() => ({ archived: showArchived.value ? "1" : undefined })), default: () => [] });
+const { data: themes, error, refresh, pending } = canFail(await useFetch<ThemeRow[]>("/api/themes", { query: computed(() => ({ archived: showArchived.value ? "1" : undefined })), default: () => [] }));
 
 // A new theme starts from one that comes with the app, as it is now.
 const { data: market } = await useFetch<ThemeMarket>("/api/themes/market");
@@ -156,6 +156,7 @@ function menu(t: ThemeRow) {
         </Menu>
       </li>
     </ul>
+    <LoadFailed v-else-if="error" title="Couldn't load the themes" :again="refresh" />
     <EmptyState v-else-if="!pending" icon="palette" :title="showArchived ? 'No archived themes' : 'No themes yet'" :description="showArchived ? 'Archived themes are listed here.' : 'Create a theme to brand your reports.'">
       <Button v-if="!showArchived" variant="primary" icon="plus" @click="creating = true">New theme</Button>
     </EmptyState>

@@ -19,7 +19,8 @@ interface Snippet {
 const { can } = useMe();
 const canEdit = computed(() => can("library.manage"));
 const { load } = useWorkspace();
-const [{ data: snippets, refresh }] = await Promise.all([useFetch<Snippet[]>("/api/snippets", { default: () => [] }), load()]);
+const [found] = await Promise.all([useFetch<Snippet[]>("/api/snippets", { default: () => [] }), load()]);
+const { data: snippets, refresh } = mustLoad(found);
 const route = useRoute();
 const router = useRouter();
 const selectedId = ref<string | null>(typeof route.query.s === "string" ? route.query.s : null);

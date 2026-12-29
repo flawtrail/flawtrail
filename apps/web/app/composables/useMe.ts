@@ -36,7 +36,7 @@ export function useMe() {
   const isOwner = computed(() => can("remediation.manage") && !can("findings.write"));
   async function refresh() {
     const headers = import.meta.server ? useRequestHeaders(["cookie"]) : undefined;
-    me.value = await $fetch<Me>("/api/auth/me", { headers }).catch(() => ({ user: null }));
+    me.value = await $fetch<Me>("/api/auth/me", { headers }).catch(() => (me.value?.user ? me.value : { user: null }));
     return me.value;
   }
   /** On to where somebody was going, once they are signed in. The sign-in page is in the language of the browser: when theirs is another, the page is loaded again. */

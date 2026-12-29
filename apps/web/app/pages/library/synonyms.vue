@@ -12,7 +12,7 @@ interface Group {
 }
 const { can } = useMe();
 const canEdit = computed(() => can("library.manage"));
-const { data: groups, refresh } = await useFetch<Group[]>("/api/synonyms", { default: () => [] });
+const { data: groups, refresh } = mustLoad(await useFetch<Group[]>("/api/synonyms", { default: () => [] }));
 const { load } = useWorkspace();
 const reload = () => Promise.all([refresh(), load(true)]);
 

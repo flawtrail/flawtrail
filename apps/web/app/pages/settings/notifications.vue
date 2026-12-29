@@ -7,7 +7,7 @@ import { EmptyState, Notice, Switch } from "@flawtrail/ui";
 useHead({ title: "Notifications" });
 
 const { user, can } = useMe();
-const { data } = await useFetch<{ enabled: boolean; email: string; off: EmailKind[] }>("/api/account/notifications");
+const { data } = mustLoad(await useFetch<{ enabled: boolean; email: string; off: EmailKind[] }>("/api/account/notifications"));
 const kinds = computed(() => emailKindsFor(user.value?.permissions).map((key) => ({ key, ...EMAIL_KINDS[key] })));
 
 async function set(kind: EmailKind, on: boolean) {

@@ -19,12 +19,16 @@ interface Account {
   secondStep: { since: string | null; recoveryCodesLeft: number; offered: boolean; required: boolean };
   sessions: { id: string; method: string; ip: string; device: string; signedInAt: string; lastSeenAt: string; current: boolean }[];
 }
-const [{ data, refresh }, { data: away, refresh: refreshAway }, { data: connected, refresh: refreshConnected }, { data: keys, refresh: refreshKeys }] = await Promise.all([
+const [account, awayList, connections, ownKeys] = await Promise.all([
   useFetch<Account>("/api/account"),
   useFetch<{ items: AwayItem[] }>("/api/away"),
   useFetch("/api/account/connections"),
   useFetch("/api/account/keys"),
 ]);
+const { data, refresh } = mustLoad(account);
+const { data: away, refresh: refreshAway } = mustLoad(awayList);
+const { data: connected, refresh: refreshConnected } = mustLoad(connections);
+const { data: keys, refresh: refreshKeys } = mustLoad(ownKeys);
 const makingKey = ref(false);
 const origin = useAppOrigin();
 const { refresh: refreshMe } = useMe();

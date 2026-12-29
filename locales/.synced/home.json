@@ -297,5 +297,6 @@
     "mine_other": "{{count}} open findings on your systems",
     "noneOverdue": "none overdue",
     "nothing": "You’re up to date. Nothing needs your attention right now."
-  }
+  },
+  "failed": "Couldn't load your home page"
 }

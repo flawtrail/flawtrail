@@ -11,11 +11,14 @@ useHead({ title: $t("settings.menu.agents") });
 type Agent = InternalApi["/api/agents"]["get"][number];
 type Key = Agent["tokens"][number];
 
-const [{ data: agents, refresh }, { data: keys, refresh: refreshKeys }, { data: connected, refresh: refreshConnected }] = await Promise.all([
+const [agentList, keyList, connections] = await Promise.all([
   useFetch("/api/agents", { default: (): Agent[] => [] }),
   useFetch("/api/agents/keys", { default: () => [] }),
   useFetch("/api/agents/connections"),
 ]);
+const { data: agents, refresh } = mustLoad(agentList);
+const { data: keys, refresh: refreshKeys } = mustLoad(keyList);
+const { data: connected, refresh: refreshConnected } = mustLoad(connections);
 // Only for the dialogs, so nobody waits for it to see the page.
 const { data: options, refresh: refreshOptions } = useFetch("/api/agents/options", { lazy: true, server: false });
 const { can } = useMe();

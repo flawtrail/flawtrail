@@ -19,12 +19,13 @@ const { me } = useMe();
 const { data: ws, load: loadWorkspace } = useWorkspace();
 const registry = useComponentRegistry();
 
-const [{ data, refresh, error }, { data: threadData, refresh: refreshThreads }] = await Promise.all([
+const [finding, comments] = await Promise.all([
   useFetch<FindingDetail>(() => `/api/findings/${fid.value}`, { key: `finding-${fid.value}` }),
   useFetch<{ items: FindingThread[]; canComment: boolean; canSeeInternal: boolean }>(() => `/api/findings/${fid.value}/threads`, { key: `finding-threads-${fid.value}` }),
   loadWorkspace(),
 ]);
-if (error.value) throw createError({ statusCode: error.value.statusCode ?? 404, statusMessage: error.value.statusMessage ?? "This finding doesn't exist or was deleted." });
+const { data, refresh } = mustLoad(finding);
+const { data: threadData, refresh: refreshThreads } = mustLoad(comments);
 const f = computed(() => data.value!);
 if (f.value.access.view !== "full") await navigateTo(`/findings/${f.value.id}`, { replace: true });
 else if (f.value.engagement.id !== engagement.value.id) await navigateTo(`/engagements/${f.value.engagement.id}/findings/${f.value.id}`, { replace: true });

@@ -22,12 +22,14 @@ interface Customer {
 }
 interface Engagement { id: string; code: string; title: string; type: string; status: string; startDate: string | null; endDate: string | null; deliveredAt: string | null; locked: boolean; findings: { severity: SeverityCounts; total: number } }
 interface System { id: string; key: string; name: string; kind: string; risk: { open: SeverityCounts; overdue: number } }
-const [{ data, error, refresh }, { data: engagements, refresh: refreshEngagements }, { data: systems, refresh: refreshSystems }] = await Promise.all([
+const [customer, engagementList, systemList] = await Promise.all([
   useFetch<Customer>(() => `/api/customers/${id.value}`, { key: `customer-${id.value}` }),
   useFetch<{ items: Engagement[]; total: number }>("/api/engagements", { key: `customer-engagements-${id.value}`, query: { customer: id, status: "all", by: "status", take: 50 }, default: () => ({ items: [], total: 0 }) }),
   useFetch<{ items: System[]; total: number }>("/api/systems", { key: `customer-systems-${id.value}`, query: { customer: id, take: 50 }, default: () => ({ items: [], total: 0 }) }),
 ]);
-if (error.value) throw createError({ statusCode: error.value.statusCode ?? 404, statusMessage: error.value.statusMessage ?? "That customer doesn't exist." });
+const { data, refresh } = mustLoad(customer);
+const { data: engagements, refresh: refreshEngagements } = mustLoad(engagementList);
+const { data: systems, refresh: refreshSystems } = mustLoad(systemList);
 const c = computed(() => data.value!);
 useHead(() => ({ title: c.value?.name ?? "Customer" }));
 const { me, refresh: refreshMe } = useMe();

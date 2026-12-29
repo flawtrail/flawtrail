@@ -28,7 +28,7 @@ interface Endpoint {
   status: number;
   example: unknown;
 }
-const { data } = await useFetch<{ endpoints: Endpoint[]; scopes: Record<string, string>; needs: Record<Endpoint["needs"], string>; errors: { status: number; meaning: string }[]; tools: { name: string; title: string; description: string }[] }>("/api/api-reference");
+const { data } = mustLoad(await useFetch<{ endpoints: Endpoint[]; scopes: Record<string, string>; needs: Record<Endpoint["needs"], string>; errors: { status: number; meaning: string }[]; tools: { name: string; title: string; description: string }[] }>("/api/api-reference"));
 const origin = useRequestURL().origin;
 
 interface Row {

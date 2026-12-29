@@ -5,8 +5,7 @@ import { Badge, Button, Dialog, ErrorText } from "@flawtrail/ui";
 // security team wants to know, and the days once it is planned.
 const route = useRoute();
 const id = computed(() => String(route.params.id));
-const { data, error, refresh } = await useFetch<AskDetail>(() => `/api/test-requests/${id.value}`, { key: `ask-${id.value}` });
-if (error.value) throw createError({ statusCode: error.value.statusCode ?? 404, statusMessage: error.value.statusMessage });
+const { data, refresh } = mustLoad(await useFetch<AskDetail>(() => `/api/test-requests/${id.value}`, { key: `ask-${id.value}` }));
 const r = computed(() => data.value!);
 useHead({ title: () => r.value.title });
 const { load: loadWaiting } = useWaiting();

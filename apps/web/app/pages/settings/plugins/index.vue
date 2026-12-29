@@ -6,7 +6,7 @@ import { Button, Dialog, EmptyState, Icon, Notice, Segmented, Select, StatusMark
 
 useHead({ title: "Plugins" });
 const route = useRoute();
-const { data, refresh } = await useFetch<PluginList>("/api/plugins");
+const { data, refresh } = mustLoad(await useFetch<PluginList>("/api/plugins"));
 const { load: loadUi } = usePlugins();
 const { refresh: refreshCount } = usePluginUpdates();
 const reload = () => Promise.all([refresh(), refreshCount(), loadUi(true)]);

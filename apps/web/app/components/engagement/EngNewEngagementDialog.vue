@@ -26,9 +26,9 @@ watch(open, async (v) => {
   error.value = null;
   await Promise.all([
     load(),
-    $fetch<Vendor[]>("/api/vendors").then((r) => (vendors.value = r.filter((x) => !x.archived)), () => (vendors.value = [])),
-    $fetch<ChecklistTemplate[]>("/api/checklist-templates").then((r) => (checklists.value = r), () => (checklists.value = [])),
-  ]);
+    $fetch<Vendor[]>("/api/vendors").then((r) => (vendors.value = r.filter((x) => !x.archived))),
+    $fetch<ChecklistTemplate[]>("/api/checklist-templates").then((r) => (checklists.value = r)),
+  ]).catch(() => (error.value = "Couldn't load everything you can choose here. Close this and try again."));
   draft.customer ||= startCustomer.value;
   draft.themeId ||= defaultTheme();
 });

@@ -17,7 +17,7 @@ interface AiSettings {
   configured: boolean;
   labels: { key: string; name: string }[];
 }
-const { data, refresh } = await useFetch<AiSettings>("/api/settings/ai");
+const { data, refresh } = mustLoad(await useFetch<AiSettings>("/api/settings/ai"));
 const form = reactive({ provider: "anthropic" as AiSettings["provider"], model: "", baseUrl: "", apiKey: "", azureDeployment: "", azureApiVersion: "", sendContext: true, blockedLabels: [] as string[], notice: "" });
 function reset() {
   if (!data.value) return;

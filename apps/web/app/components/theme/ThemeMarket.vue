@@ -6,7 +6,7 @@ import { Button, Dialog, EmptyState, ErrorText, LoadingText, Notice, TextField, 
 const emit = defineEmits<{ start: [preset: string]; added: [] }>();
 const appName = useRuntimeConfig().public.appName;
 
-const { data, refresh } = await useFetch<ThemeMarket>("/api/themes/market");
+const { data, error, refresh } = canFail(await useFetch<ThemeMarket>("/api/themes/market"));
 const search = ref("");
 const matches = (...text: string[]) => text.some((t) => t.toLowerCase().includes(search.value.trim().toLowerCase()));
 const found = computed(() => (data.value?.themes ?? []).filter((t) => matches(t.name, t.description, t.publisher)));
@@ -98,7 +98,8 @@ async function lookAgain() {
         <ThemeCard v-for="t in g.themes" :key="t.sha256" :name="t.name" :by="t.builtIn ? `Comes with ${appName}` : t.publisher" :description="t.description" :look="() => lookOf(t.sha256)" :installed="!!t.installed.length" @open="offer = t"><PluginTrust v-if="!t.builtIn" :trust="t.trust" /></ThemeCard>
       </ul>
     </section>
-    <EmptyState v-if="!groups.length" icon="search" title="No themes match" compact />
+    <LoadFailed v-if="error" title="Couldn't load the themes" :again="refresh" compact />
+    <EmptyState v-else-if="!groups.length" icon="search" title="No themes match" compact />
     <p v-if="data && !data.on" class="text-xs text-muted">Themes from other organisations are turned off, because the plugin list is off. Turn it on under Settings → Plugins → Sources.</p>
 
     <Dialog v-model:open="open" :title="offer?.name" size="2xl" body-class="px-0 flex max-lg:flex-col lg:overflow-hidden!">

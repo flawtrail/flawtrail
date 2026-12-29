@@ -63,11 +63,11 @@ watch([states, statuses, severities, systems, sources, withTodos, q], () => {
   router.replace({ query: next });
 });
 
-const { data, pending, refresh } = await useFetch<{ items: Item[]; counts: Record<string, number>; view: string }>(() => `/api/engagements/${e.value.id}/findings`, {
+const { data, error, pending, refresh } = canFail(await useFetch<{ items: Item[]; counts: Record<string, number>; view: string }>(() => `/api/engagements/${e.value.id}/findings`, {
   key: `engagement-findings-${e.value.id}`,
   query: computed(() => ({ q: q.value.trim() || undefined })),
   default: () => ({ items: [], counts: {}, view: "full" }),
-});
+}));
 
 const all = computed(() => data.value.items.filter((f) => f.state !== "triage"));
 const rows = computed(() =>
@@ -312,6 +312,7 @@ watch(rows, () => (active.value = Math.min(active.value, visible.value.length - 
       </p>
     </div>
 
+    <LoadFailed v-else-if="error" title="Couldn't load the findings" :again="refresh" />
     <EmptyState
       v-else-if="filtered"
       icon="list-filter"

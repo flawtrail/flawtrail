@@ -10,7 +10,7 @@ import type { Component } from "vue";
 useHead({ title: $t("app.menu.home") });
 const { me, user } = useMe();
 const { brand } = useBrand();
-const { data: home, refresh } = await useFetch<HomePage>("/api/home");
+const { data: home, error, refresh } = canFail(await useFetch<HomePage>("/api/home"));
 // A plugin that was turned on since they opened Flawtrail.
 const plugins = usePlugins();
 const { fromPlugin } = useWidgets();
@@ -78,10 +78,11 @@ const noted = (note: string) => (home.value = { ...home.value!, widgets: { ...ho
             <Icon name="calendar-days" :size="15" />{{ today }}
           </p>
           <h1 class="mt-2 font-display text-[clamp(1.65rem,2.6vw,2.35rem)] font-extrabold leading-tight tracking-[-0.05em] text-ink">{{ $t(`home.greeting.${partOfDay()}`, { name: firstName }) }}</h1>
-          <p class="mt-2 text-balance text-[0.84375rem] leading-relaxed text-ink-2">{{ summary }}</p>
+          <p v-if="!error" class="mt-2 text-balance text-[0.84375rem] leading-relaxed text-ink-2">{{ summary }}</p>
         </div>
         <Button v-if="home" ref="editButton" class="absolute top-3 right-3 max-sm:min-h-10" icon="sliders-horizontal" :loading="opening" @click="edit">{{ $t("app.common.edit") }}</Button>
       </header>
+      <LoadFailed v-if="error" :title="$t('home.failed')" :again="refresh" />
       <HomeBoard v-if="home" :layout="home.layout" :data="home.widgets" @note="noted" />
     </template>
   </PageBody>

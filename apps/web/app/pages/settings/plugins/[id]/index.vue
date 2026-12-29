@@ -6,8 +6,7 @@ import { Button, Dialog, Icon, Notice, StatusMark, Switch, toast } from "@flawtr
 
 const route = useRoute();
 const id = computed(() => String(route.params.id));
-const { data, error, refresh } = await useFetch<PluginDetail>(() => `/api/plugins/${id.value}`);
-if (error.value) throw createError({ statusCode: error.value.statusCode ?? 404, statusMessage: error.value.statusMessage ?? "That plugin isn't installed." });
+const { data, refresh } = mustLoad(await useFetch<PluginDetail>(() => `/api/plugins/${id.value}`));
 const p = computed(() => data.value!);
 useHead(() => ({ title: `${p.value.name} · Plugins` }));
 const { load: loadUi } = usePlugins();

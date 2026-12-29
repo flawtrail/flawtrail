@@ -28,7 +28,8 @@ export const test = base.extend<{ problems: string[] }>({
       page.on("pageerror", (e) => problems.push(`pageerror: ${e.message}`));
       page.on("console", (m) => {
         const text = m.text();
-        if (m.type() === "error" && !/Failed to load resource|favicon/.test(text)) problems.push(`console: ${text.split("\n")[0]}`);
+        // The last one is Nuxt's own overlay over an error page while developing.
+        if (m.type() === "error" && !/Failed to load resource|favicon|Blocked script execution in 'about:blank'/.test(text)) problems.push(`console: ${text.split("\n")[0]}`);
         if (m.type() === "warning" && text.startsWith("[Vue warn]")) problems.push(`vue: ${text.split("\n").slice(0, 3).join(" | ")}`);
         if (m.type() === "warning" && text.startsWith("[flawtrail]")) problems.push(text);
       });

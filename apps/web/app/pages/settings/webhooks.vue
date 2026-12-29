@@ -7,7 +7,7 @@ import { Badge, Button, Dialog, EmptyState, Field, Icon, Segmented, Sheet, Statu
 
 useHead({ title: "Webhooks" });
 
-const { data: webhooks, refresh } = await useFetch<WebhookItem[]>("/api/webhooks", { default: () => [] });
+const { data: webhooks, refresh } = mustLoad(await useFetch<WebhookItem[]>("/api/webhooks", { default: () => [] }));
 
 const sends = (w: WebhookItem) => (w.events === "all" ? "All events" : w.events.length === 1 ? eventName(w.events[0]!) : plural(w.events.length, "event"));
 

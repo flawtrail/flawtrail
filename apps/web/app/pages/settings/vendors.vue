@@ -22,7 +22,7 @@ interface VendorDetail extends Vendor {
 }
 
 const archived = ref(false);
-const { data: vendors, refresh, pending } = await useFetch<Vendor[]>("/api/vendors", { query: computed(() => ({ archived: archived.value ? "1" : "0" })), default: () => [] });
+const { data: vendors, error, refresh, pending } = canFail(await useFetch<Vendor[]>("/api/vendors", { query: computed(() => ({ archived: archived.value ? "1" : "0" })), default: () => [] }));
 
 const emailError = (e: string) => (e.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e.trim()) ? "That doesn't look like an email address." : null);
 
@@ -117,6 +117,7 @@ const activePeople = computed(() => detail.value?.people.filter((p) => p.isActiv
         </tr>
       </tbody>
     </table>
+    <LoadFailed v-else-if="error" title="Couldn't load the consultancies" :again="refresh" />
     <EmptyState
       v-else-if="!pending"
       icon="handshake"

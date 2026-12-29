@@ -17,14 +17,17 @@ export function usePlugins() {
   const loadedFor = useState<string | null>("plugins-for", () => null);
   const { user } = useMe();
 
-  /** Fetched once for each person; again after an administrator changed something. */
+  /** Fetched once for each person; again after an administrator changed something. Says whether it knows them. */
   async function load(force = false) {
     const id = user.value?.id ?? null;
-    if (!force && loadedFor.value === id) return;
+    if (!force && loadedFor.value === id) return true;
     const headers = import.meta.server ? useRequestHeaders(["cookie"]) : undefined;
-    // The rest of the page works without plugins.
-    plugins.value = id ? await $fetch<PluginUi[]>("/api/plugins/ui", { headers }).catch(() => []) : [];
+    // The rest of the page works without plugins, and the next one asks again.
+    const found = id ? await $fetch<PluginUi[]>("/api/plugins/ui", { headers }).catch(() => null) : [];
+    if (!found) return false;
+    plugins.value = found;
     loadedFor.value = id;
+    return true;
   }
 
   const views = (place: PluginUi["views"][number]["place"], full = true) =>

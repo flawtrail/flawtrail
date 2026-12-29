@@ -9,8 +9,7 @@ import { CRITICALITY_META, OWNER_ROLE_META, SYSTEM_KIND_META, everyMonths, type 
 const route = useRoute();
 const id = computed(() => String(route.params.id));
 const { can, atCustomer } = useMe();
-const { data, error, refresh } = await useFetch(() => `/api/systems/${id.value}`, { key: `system-${id.value}` });
-if (error.value) throw createError({ statusCode: error.value.statusCode ?? 404, statusMessage: error.value.statusMessage ?? "That system doesn't exist, or you don't have access to it." });
+const { data, refresh } = mustLoad(await useFetch(() => `/api/systems/${id.value}`, { key: `system-${id.value}` }));
 const s = computed(() => data.value!);
 useHead(() => ({ title: s.value ? `${s.value.key} ${s.value.name}` : "System" }));
 
@@ -227,7 +226,7 @@ const window_ = (e: { startDate: string | null; endDate: string | null }) => {
               <NuxtLink :to="`/engagements/${e.id}`" class="group block outline-none">
                 <span class="flex flex-wrap items-baseline gap-x-2.5">
                   <RefTag :value="e.code" />
-                  <span class="text-sm font-medium text-ink group-hover:underline group-focus-visible:underline">{{ e.title }}</span>
+                  <span class="min-w-0 text-sm font-medium text-ink [overflow-wrap:anywhere] group-hover:underline group-focus-visible:underline">{{ e.title }}</span>
                 </span>
                 <span class="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
                   <EngagementStatusBadge :status="e.status" size="xs" />

@@ -12,10 +12,12 @@ const canEdit = computed(() => e.value.access.canWrite);
 
 interface Listed { items: AttackPathData[]; section: { id: string; title: string } | null }
 const url = `/api/engagements/${e.value.id}/attack-paths`;
-const [{ data, refresh }, { data: found }] = await Promise.all([
+const [listed, inEngagement] = await Promise.all([
   useFetch<Listed>(url, { key: `attack-paths-${e.value.id}` }),
   useFetch<{ items: (PathFinding & { number: number | null })[] }>(`/api/engagements/${e.value.id}/findings`, { key: `attack-path-findings-${e.value.id}` }),
 ]);
+const { data, refresh } = mustLoad(listed);
+const { data: found } = mustLoad(inEngagement);
 const paths = computed(() => data.value?.items ?? []);
 const reload = () => Promise.all([refresh(), refreshEngagement()]);
 

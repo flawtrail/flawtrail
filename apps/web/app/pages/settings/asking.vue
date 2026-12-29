@@ -7,7 +7,7 @@ import { Button, Menu, Select, Switch, toast, type MenuEntry } from "@flawtrail/
 useHead({ title: "Test requests" });
 
 interface Settings { askOwners: boolean; askCustomers: boolean; askQuestions: AskQuestion[]; retestMonths: number; retestRemindWeeks: number }
-const { data, refresh } = await useFetch<Settings>("/api/settings", { key: "settings-asking" });
+const { data, refresh } = mustLoad(await useFetch<Settings>("/api/settings", { key: "settings-asking" }));
 const s = computed(() => data.value!);
 const { refresh: loadMe } = useMe();
 

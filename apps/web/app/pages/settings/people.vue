@@ -47,7 +47,7 @@ interface RoleOpt {
   everywhere: string[];
 }
 interface People { users: Person[]; roles: RoleOpt[]; vendors: { id: string; name: string }[]; customers: { id: string; name: string }[] }
-const { data, refresh } = await useFetch<People>("/api/users", { default: () => ({ users: [], roles: [], vendors: [], customers: [] }) });
+const { data, refresh } = mustLoad(await useFetch<People>("/api/users", { default: () => ({ users: [], roles: [], vendors: [], customers: [] }) }));
 const { user: me } = useMe();
 const route = useRoute();
 const router = useRouter();

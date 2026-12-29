@@ -25,7 +25,7 @@ const props = defineProps<{
 }>();
 
 const { data: ws, load } = useWorkspace();
-onMounted(() => void load());
+onMounted(() => void load().catch(() => null));
 const systemKey = (id: unknown) => (id === props.now.system?.id ? props.now.system!.key : (ws.value?.systems.find((s) => s.id === id)?.key ?? "")) || String(id ?? "");
 
 const text = (v: unknown): string => (Array.isArray(v) ? v.join(", ") : v && typeof v === "object" ? JSON.stringify(v) : String(v ?? ""));

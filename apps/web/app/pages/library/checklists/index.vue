@@ -18,7 +18,7 @@ interface ChecklistRow {
 const { can } = useMe();
 const canEdit = computed(() => can("library.manage"));
 const archived = ref(false);
-const { data: rows, pending } = await useFetch<ChecklistRow[]>("/api/checklist-templates", { query: computed(() => ({ archived: archived.value ? "1" : "0" })), default: () => [] });
+const { data: rows, error, refresh, pending } = canFail(await useFetch<ChecklistRow[]>("/api/checklist-templates", { query: computed(() => ({ archived: archived.value ? "1" : "0" })), default: () => [] }));
 
 const creating = ref(false);
 const form = reactive({ name: "", description: "" });
@@ -84,6 +84,7 @@ const open = (c: ChecklistRow) => navigateTo(`/library/checklists/${c.id}`);
         </tr>
       </tbody>
     </table>
+    <LoadFailed v-else-if="error" title="Couldn't load the checklists" :again="refresh" />
     <EmptyState
       v-else-if="!pending"
       icon="list-checks"

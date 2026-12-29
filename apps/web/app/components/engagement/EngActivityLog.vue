@@ -36,11 +36,13 @@ const query = computed(() => {
   }
   return q;
 });
-const [{ data, pending, error, refresh }, { data: known, refresh: refreshKnown }] = await Promise.all([
+const [log, all] = await Promise.all([
   // Deep, because an entry changes in place.
   useFetch<Page>(base, { key: `engagement-log-${e.value.id}`, query, deep: true }),
   useFetch<LogKnown>(() => `${base.value}/known`, { key: `engagement-log-known-${e.value.id}` }),
 ]);
+const { data, pending, error, refresh } = canFail(log);
+const { data: known, refresh: refreshKnown } = canFail(all);
 const findings = await useFindingOptions();
 
 const extra = ref<LogItem[]>([]);
@@ -140,7 +142,8 @@ const files = computed(() => [
       <Button v-if="hasFilters" size="sm" variant="ghost" icon="x" class="justify-self-start" @click="clear">Clear</Button>
     </div>
 
-    <p v-if="error" class="text-sm text-danger">{{ errorMessage(error, "Couldn't load the log. Check the filters and try again.") }}</p>
+    <p v-if="error?.statusCode === 400" class="text-sm text-danger">{{ errorMessage(error, "Couldn't load the log. Check the filters and try again.") }}</p>
+    <LoadFailed v-else-if="error" title="Couldn't load the log" :again="refresh" compact />
 
     <div v-if="days.length" :class="['transition-opacity', pending && 'opacity-60']">
       <section v-for="(d, i) in days" :key="d.key" class="mb-5" :aria-label="d.label">

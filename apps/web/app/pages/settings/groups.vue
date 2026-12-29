@@ -5,7 +5,7 @@ import type { GroupItem } from "~/components/settings/GroupEditor.vue";
 // Groups of people that get systems and fixes together: a team of developers, say.
 
 useHead({ title: "Groups" });
-const { data, refresh } = await useFetch("/api/groups", { default: () => ({ customers: [], services: [], items: [] }) });
+const { data, refresh } = mustLoad(await useFetch("/api/groups", { default: () => ({ customers: [], services: [], items: [] }) }));
 const query = ref("");
 const rows = computed(() => {
   const q = query.value.trim().toLowerCase();

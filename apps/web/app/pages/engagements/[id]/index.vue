@@ -13,7 +13,7 @@ const full = computed(() => e.value.access.view === "full");
 const findingHref = (fid: string) => (full.value ? `${base.value}/findings/${fid}` : `/findings/${fid}`);
 
 interface ListFinding { id: string; ref: string | null; title: string; severity: string; status: string | null; dueAt: string | null; overdue: boolean; system: { key: string; name: string } | null }
-const [{ data: activity }, { data: mine }] = await Promise.all([
+const [feed, own] = await Promise.all([
   useFetch<{ items: FeedItem[] }>(() => `/api/engagements/${e.value.id}/activity`, { key: `engagement-activity-${e.value.id}`, default: () => ({ items: [] }) }),
   useFetch<{ items: ListFinding[] }>(() => `/api/engagements/${e.value.id}/findings`, {
     key: `engagement-overview-findings-${e.value.id}`,
@@ -21,6 +21,8 @@ const [{ data: activity }, { data: mine }] = await Promise.all([
     immediate: !full.value,
   }),
 ]);
+const { data: activity } = mustLoad(feed);
+const { data: mine } = mustLoad(own);
 
 // ── Summary (inline edit for the lead) ──
 const editing = ref(false);

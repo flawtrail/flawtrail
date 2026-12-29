@@ -13,15 +13,16 @@ const route = useRoute();
 const id = computed(() => String(route.params.id));
 const { load: loadWorkspace } = useWorkspace();
 
-const [{ data, refresh, error }, { data: threadData, refresh: refreshThreads }] = await Promise.all([
+const [finding, comments] = await Promise.all([
   useFetch<FindingDetail>(() => `/api/findings/${id.value}`, { key: `finding-${id.value}` }),
   useFetch<{ items: FindingThread[]; canComment: boolean }>(() => `/api/findings/${id.value}/threads`, { key: `finding-threads-${id.value}` }),
   loadWorkspace(),
 ]);
 // An old link to something that is locked away leads to what is left of it.
-const away = error.value?.statusCode === 423 ? (error.value.data as { data?: { engagement?: { id: string } } } | undefined)?.data?.engagement : undefined;
+const away = finding.error.value?.statusCode === 423 ? (finding.error.value.data as { data?: { engagement?: { id: string } } } | undefined)?.data?.engagement : undefined;
 if (away) await navigateTo(`/engagements/${away.id}`, { replace: true });
-else if (error.value) throw createError({ statusCode: error.value.statusCode ?? 404, statusMessage: error.value.statusMessage ?? "That finding doesn't exist, or it hasn't been released to you." });
+const { data, refresh } = (away ? canFail : mustLoad)(finding);
+const { data: threadData, refresh: refreshThreads } = (away ? canFail : mustLoad)(comments);
 const f = computed(() => data.value!);
 if (data.value?.access.view === "full") await navigateTo(`/engagements/${f.value.engagement.id}/findings/${f.value.id}`, { replace: true });
 useHead(() => ({ title: `${data.value?.fullRef ?? ""} ${data.value?.title ?? ""}`.trim() }));

@@ -31,7 +31,8 @@ watch(open, async (o) => {
   if (!o) return;
   error.value = "";
   // What was typed is still here after closing it by accident.
-  const [r] = await Promise.all([$fetch<{ items: Engagement[] }>("/api/engagements", { query: { for: "writing" } }).catch(() => ({ items: [] })), load().catch(() => null)]);
+  const [r] = await Promise.all([$fetch<{ items: Engagement[] }>("/api/engagements", { query: { for: "writing" } }).catch(() => null), load().catch(() => null)]);
+  if (!r) return void (error.value = "Couldn't load your engagements. Close this and try again.");
   engagements.value = r.items;
   if (!r.items.some((e) => e.id === engagementId.value)) engagementId.value = "inbox";
 });

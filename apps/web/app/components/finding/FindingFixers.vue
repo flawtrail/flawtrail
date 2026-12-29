@@ -11,7 +11,7 @@ const found = ref<FoundParty[]>([]);
 
 async function search(q: string): Promise<PickerItem[]> {
   const there = new Set(props.fixers.map(partyKey));
-  found.value = (await findParties(q, { customer: props.customer }).catch(() => [])).filter((p) => !there.has(partyKey(p)));
+  found.value = (await findParties(q, { customer: props.customer })).filter((p) => !there.has(partyKey(p)));
   return found.value.map((p) => ({ value: partyKey(p), label: p.name, hint: p.fixes ? p.hint : "Read-only", icon: p.kind === "group" ? "users-round" : "user-round" }));
 }
 function add(key: string | null) {

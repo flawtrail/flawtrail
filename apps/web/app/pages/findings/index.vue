@@ -81,7 +81,7 @@ const filterQuery = computed(() => ({
   q: f.q || undefined,
   sort: f.sort,
 }));
-const { data, pending } = await useFetch("/api/findings", { query: computed(() => ({ ...filterQuery.value, take: shown.value })) });
+const { data, error, refresh, pending } = canFail(await useFetch("/api/findings", { query: computed(() => ({ ...filterQuery.value, take: shown.value })) }));
 
 // Mirror the filters into the URL; defaults stay out of it.
 watch(
@@ -248,11 +248,11 @@ const sevLetter = (s: Severity) => SEVERITY_META[s].label;
             <Icon v-if="f.severity.includes(s)" name="check" :size="13" />
             <span v-else :class="['size-2 rounded-full', SEV_BG[s]]" aria-hidden="true" />
             {{ sevLetter(s) }}
-            <span class="tabular-nums">{{ data?.bySeverity[s] ?? 0 }}</span>
+            <span class="tabular-nums">{{ data?.bySeverity[s] ?? (error ? "–" : 0) }}</span>
           </button>
         </div>
         <Button v-if="filtered" size="sm" variant="ghost" icon="x" @click="clear">Clear</Button>
-        <span class="text-xs text-muted sm:hidden" aria-live="polite">{{ plural(data?.total ?? 0, "finding") }}</span>
+        <span v-if="!error" class="text-xs text-muted sm:hidden" aria-live="polite">{{ plural(data?.total ?? 0, "finding") }}</span>
         <div class="ml-auto flex items-center gap-2 text-xs text-muted">
           <span class="hidden sm:inline">Sort by</span>
           <div class="w-40"><Select v-model="f.sort" :options="sortOptions" aria-label="Sort by" /></div>
@@ -261,7 +261,7 @@ const sevLetter = (s: Severity) => SEVERITY_META[s].label;
     </div>
 
     <p class="mb-2 flex items-center gap-2 text-xs text-muted" aria-live="polite">
-      <span class="hidden tabular-nums sm:inline">{{ plural(data?.total ?? 0, "finding") }}</span>
+      <span v-if="!error" class="hidden tabular-nums sm:inline">{{ plural(data?.total ?? 0, "finding") }}</span>
       <Spinner v-if="pending" :size="13" />
       <span class="ml-auto hidden items-center gap-1 lg:flex"><kbd class="sk-kbd">j</kbd><kbd class="sk-kbd">k</kbd> to move, <kbd class="sk-kbd">Enter</kbd> to open</span>
     </p>
@@ -317,6 +317,7 @@ const sevLetter = (s: Severity) => SEVERITY_META[s].label;
       </table>
     </div>
     <ListMore v-if="items.length" :here="items.length" :total="data!.total" :pending="pending" @more="more" />
+    <LoadFailed v-else-if="error" title="Couldn't load the findings" :again="refresh" />
     <EmptyState
       v-else-if="!pending"
       icon="bug"

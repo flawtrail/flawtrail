@@ -14,11 +14,13 @@ const decided = ref(false);
 
 interface Page { items: AskItem[]; total: number }
 const none = () => ({ items: [], total: 0 });
-const [{ data, refresh, pending }, { data: own, refresh: refreshOwn }] = await Promise.all([
+const [asked, mine] = await Promise.all([
   useFetch<Page>("/api/test-requests", { key: `asks-${props.side}`, query: { side: team ? "team" : "mine", decided: computed(() => (decided.value ? "1" : undefined)) }, default: none }),
   // Whoever plans tests can ask for one too. What they haven't sent yet is only theirs.
   useFetch<Page>("/api/test-requests", { key: "asks-drafts", query: { side: "mine" }, default: none, immediate: team }),
 ]);
+const { data, error, refresh, pending } = canFail(asked);
+const { data: own, refresh: refreshOwn } = canFail(mine);
 const drafts = computed(() => (team && !decided.value ? own.value.items.filter((r) => r.state === "draft") : []));
 const items = computed(() => [...drafts.value, ...data.value.items]);
 const other = computed(() => (decided.value ? "Show open requests" : team ? "Show planned and declined" : "Show closed requests"));
@@ -28,7 +30,17 @@ const sideOf = (r: AskItem) => (r.state === "draft" ? "asker" : props.side);
 const linked = typeof route.query.ask === "string" ? route.query.ask : null;
 const current = ref<string | null>(linked ?? data.value.items[0]?.id ?? null);
 const request = useRequestFetch();
-const { data: detail, refresh: refreshDetail, status } = await useAsyncData(`ask-preview-${props.side}`, async () => (team && current.value ? request<AskDetail>(`/api/test-requests/${current.value}`).catch(() => null) : null), { watch: [current] });
+const { data: detail, refresh: refreshDetail, status } = await useAsyncData(
+  `ask-preview-${props.side}`,
+  async () => {
+    if (!team || !current.value) return null;
+    return request<AskDetail>(`/api/test-requests/${current.value}`).catch((e) => {
+      if (e.statusCode === 404) return null;
+      throw e;
+    });
+  },
+  { watch: [current] },
+);
 const sheet = ref(false);
 const narrow = () => window.matchMedia("(max-width: 1023px)").matches;
 onMounted(() => {
@@ -42,7 +54,7 @@ function open(r: AskItem) {
   if (narrow()) sheet.value = true;
 }
 watch(decided, async () => {
-  await refresh();
+  await asked.refresh();
   current.value = data.value.items[0]?.id ?? null;
 });
 async function changed() {
@@ -83,9 +95,11 @@ const who = (r: AskItem) => [...(r.mine ? [] : [r.askedBy, r.customer?.name]), t
       <div v-if="team" class="sk-card hidden min-h-40 overflow-hidden lg:block">
         <AskPreview v-if="detail" :key="detail.id" :ask="detail" @changed="changed" @planned="planned" />
         <div v-else-if="status === 'pending'" class="grid h-40 place-items-center"><Spinner /></div>
+        <LoadFailed v-else-if="status === 'error'" title="Couldn't load the request" :again="refreshDetail" compact />
         <p v-else class="p-6 text-sm text-muted">Select a request.</p>
       </div>
     </div>
+    <LoadFailed v-else-if="error" title="Couldn't load the test requests" :again="refresh" />
     <EmptyState
       v-else-if="!pending"
       icon="clipboard"

@@ -20,7 +20,7 @@ const model = defineModel<boolean>({ default: false });
     >
       <Checkbox.Indicator><Check :size="12" :stroke-width="3" class="text-accent-ink" /></Checkbox.Indicator>
     </Checkbox.Control>
-    <span v-if="label || help || $slots.default" class="min-w-0">
+    <span v-if="label || help || $slots.default" class="min-w-0 [overflow-wrap:anywhere]">
       <Checkbox.Label class="block text-sm text-ink data-[disabled]:opacity-50"><slot>{{ label }}</slot></Checkbox.Label>
       <span v-if="help" class="block text-xs text-muted">{{ help }}</span>
     </span>

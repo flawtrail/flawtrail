@@ -22,7 +22,7 @@ watch(open, (o) => {
   Object.assign(form, { name: c?.name ?? "", key: c?.key ?? "", contactName: c?.contactName ?? "", contactEmail: c?.contactEmail ?? "", notes: c?.notes ?? "", themeId: c?.theme?.id ?? "none" });
   keyTouched.value = !!c;
   error.value = "";
-  void load();
+  void load().catch(() => null);
 });
 watch(
   () => form.name,

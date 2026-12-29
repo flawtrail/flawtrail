@@ -53,7 +53,7 @@ watch(open, async (o) => {
   keyTouched.value = !!s;
   error.value = "";
   if (customer.value || !anyCustomer.value) return;
-  await load();
+  await load().catch(() => (error.value = "Couldn't load the customers. Close this and try again."));
   customer.value ||= startCustomer.value;
 });
 
