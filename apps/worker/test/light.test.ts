@@ -179,6 +179,31 @@ describe.skipIf(!hasDb)("the light copy of a picture", () => {
     expect([...s3.files.keys()].sort()).toEqual([stays.path, beside(stays.path)].sort());
     expect(await readLight(stays.path)).toEqual(COPY);
   });
+
+  it("is no problem when it is deleted before its copy in the bucket was read back", async () => {
+    const picture = await upload(png());
+    await makeLightCopies(db, copies);
+    const at = { ...places(), before: places().folder };
+    useBucket();
+    const { main: bucket } = places();
+    let deleted: Promise<boolean> | undefined;
+    const main = {
+      ...bucket,
+      write: async (path: string, data: Buffer, check?: (b: Buffer | null) => void) => {
+        if (path !== beside(picture.path)) return bucket.write(path, data, check);
+        await bucket.write(path, data);
+        deleted = removeUnusedEvidence(picture.id);
+        await vi.waitUntil(() => !s3.files.has(path));
+        check?.(null);
+      },
+    };
+    const { problems, missing } = await moveFiles(db, { ...at, main });
+    expect(problems).toEqual([]);
+    expect(missing).not.toContain(picture.path);
+    expect(await deleted).toBe(true);
+    expect([...s3.files.keys()]).toEqual([]);
+    expect(existsSync(join(dir, picture.path)) || existsSync(join(dir, beside(picture.path)))).toBe(false);
+  });
 });
 
 describe.skipIf(!hasDb)("the job that draws them", () => {

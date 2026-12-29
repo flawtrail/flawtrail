@@ -2,6 +2,7 @@ import type { Db } from "../client";
 import { count } from "../query";
 import { removeUnneededFile } from "../storage";
 import { AssetError } from "./error";
+import { holdPath } from "./hold";
 import { isLight, tidyLight } from "./light";
 import { places, type Places } from "./places";
 import { HEAD_BYTES, opened, unseal } from "./seal";
@@ -32,8 +33,15 @@ export async function moveFiles(db: Db, at: Places = places(), onProgress: (done
   let done = 0;
   let failing = 0;
 
+  /** Whoever deletes a file holds the path of its original until it is gone from both places. */
+  async function settled(path: string) {
+    const stem = path.replace(/\w+$/, "");
+    const original = isLight(path) ? [...known].find((p) => p.startsWith(stem)) : path;
+    if (original) await db.transaction((tx) => holdPath(tx, original), { timeout: 60_000 });
+  }
+
   async function one(path: string) {
-    const what = await moveFile(at, path);
+    const what = await moveFile(at, path, () => settled(path));
     if (what === "there") return;
     const recorded = (await count(db.Asset.where({ path }))) > 0;
     if (what === "moved") {
@@ -66,7 +74,7 @@ export async function moveFiles(db: Db, at: Places = places(), onProgress: (done
   return result;
 }
 
-async function moveFile({ main, before }: Places, path: string): Promise<"moved" | "there" | "missing"> {
+async function moveFile({ main, before }: Places, path: string, settled: () => Promise<void>): Promise<"moved" | "there" | "missing"> {
   // The folder first: another run may move it between the two looks.
   const stored = await before?.read(path);
   if (!stored) return (await main.head(path, HEAD_BYTES)) ? "there" : "missing";
@@ -75,9 +83,16 @@ async function moveFile({ main, before }: Places, path: string): Promise<"moved"
   if (!copy || !opened(path, copy)) {
     // Throws when it can't be read, which says why.
     unseal(path, stored);
-    await main.write(path, stored, (written) => {
-      if (!written?.equals(stored)) throw new AssetError(500, "The copy isn't the same as the original.");
-    });
+    try {
+      await main.write(path, stored, (written) => {
+        if (!written?.equals(stored)) throw new AssetError(500, "The copy isn't the same as the original.");
+      });
+    } catch (e) {
+      // Deleted while it was on its way, perhaps, and then there is nothing wrong with the copy.
+      await settled();
+      if (await before!.read(path)) throw e;
+      return "missing";
+    }
   }
   await before!.remove(path);
   return "moved";
