@@ -2,16 +2,16 @@ import { updateChannelOf, type UpdateChannel } from "@flawtrail/core";
 import { OutboundError, requestOutbound } from "@flawtrail/db";
 import { compareVersions } from "@flawtrail/plugin-kit";
 
-// Whether a newer version is out. Asked only while an administrator has
-// Settings open, and at most twice a day. The question goes to GitHub and says
-// nothing about this installation, not even which version runs here.
+// Whether a newer version is out. Asked at most twice a day
+// (plugins/update-check.ts). The question goes to GitHub and says nothing about
+// this installation, not even which version runs here.
 
 export interface Release {
   version: string;
   /** What is new, and how to install it. */
   url: string;
   published: string | null;
-  /** Its notes have a heading about security, or those of a version between it and this one. */
+  /** It fixes a vulnerability: its notes have a heading "Security", or those of a version between it and this one. */
   security: boolean;
   /** Not finished yet: for people who want to help try it. */
   trial: "" | "beta" | "alpha";
@@ -72,7 +72,8 @@ let last: Answer | null = null;
 let asking: { from: string; answer: Promise<Answer> } | null = null;
 
 async function ask(from: string, repository: string): Promise<Answer> {
-  const answer = (releases: Release[], error = "") => ({ from, at: Date.now(), releases, error });
+  // What was known stays known while GitHub can't be reached.
+  const answer = (releases: Release[], error = "") => ({ from, at: Date.now(), releases: error && last?.from === from ? last.releases : releases, error });
   try {
     const r = await requestOutbound(from, {
       method: "GET", headers: { "user-agent": "Flawtrail", accept: "application/vnd.github+json" }, body: null, timeoutMs: 8000, maxBytes: 4 * 1024 * 1024, allowed: "", setting: "",
@@ -87,20 +88,25 @@ async function ask(from: string, repository: string): Promise<Answer> {
   }
 }
 
-/** The newest finished release, or the last twenty with the trials among them. A failure is tried again after an hour, an answer is kept for twelve. */
-async function releasesOf(repository: string, trials: boolean): Promise<Answer> {
-  const from = `https://api.github.com/repos/${repository}/releases${trials ? "?per_page=20" : "/latest"}`;
+const listOf = (repository: string) => `https://api.github.com/repos/${repository}/releases?per_page=50`;
+
+/** The last ones, and not only the newest: a vulnerability may have been fixed in one between it and what runs here. A failure is tried again after an hour, an answer is kept for twelve. */
+async function releasesOf(repository: string): Promise<Answer> {
+  const from = listOf(repository);
   if (last?.from === from && Date.now() - last.at < (last.error ? 1 : 12) * HOUR) return last;
   if (asking?.from !== from) asking = { from, answer: ask(from, repository).finally(() => (asking = null)) };
   return (last = await asking.answer);
 }
 
-export async function updateStatus() {
+async function wanted() {
   const { version, sourceUrl } = useRuntimeConfig().public;
-  const repository = githubRepository(sourceUrl);
   const { updateCheck: enabled, updateChannel } = await orgSettings();
-  const channel = updateChannelOf(updateChannel);
-  const answer = enabled && repository ? await releasesOf(repository, channel !== "stable" || version.includes("-")) : null;
+  return { version, repository: githubRepository(sourceUrl), enabled, channel: updateChannelOf(updateChannel) };
+}
+
+export async function updateStatus() {
+  const { version, repository, enabled, channel } = await wanted();
+  const answer = enabled && repository ? await releasesOf(repository) : null;
   return {
     version,
     /** Whether there is a place to ask. */
@@ -112,4 +118,13 @@ export async function updateStatus() {
     newer: answer && newerThan(version, answer.releases, channel),
   };
 }
+
+/** The version to update to when it fixes a vulnerability in this one, for Home. Only what is known already, so nobody waits for GitHub. */
+export async function securityUpdate(): Promise<{ version: string; url: string } | null> {
+  const { version, repository, enabled, channel } = await wanted();
+  if (!enabled || !repository || last?.from !== listOf(repository)) return null;
+  const newer = newerThan(version, last.releases, channel);
+  return newer?.security ? { version: newer.version, url: newer.url } : null;
+}
+
 export type UpdateStatus = Awaited<ReturnType<typeof updateStatus>>;

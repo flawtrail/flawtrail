@@ -47,7 +47,7 @@
   "yours": {
     "id": "egen",
     "title": "Din egen installasjon",
-    "text": "Kjører du {{site}} selv, kommer ingenting i det til oss. Mens en administrator har innstillingene åpne, spør det GitHub om det finnes en nyere versjon. Det skjer som regel to ganger om dagen. Hver sjette time leser det også listen over plugins fra GitHub, for å se om noen av dem har en nyere versjon. Ingen av delene sier hvem som spør, hvilken versjon du kjører eller hvilke plugins du har, men GitHub ser IP-adressen spørsmålet kommer fra. Du kan slå av begge. Det du selv kobler til, som en KI-tjeneste eller en plugin for Jira, får det du lar den få."
+    "text": "Kjører du {{site}} selv, kommer ingenting i det til oss. To ganger om dagen spør det GitHub om det finnes en nyere versjon, så administratorer får vite om sikkerhetsoppdateringer. Hver sjette time leser det også listen over plugins fra GitHub, for å se om noen av dem har en nyere versjon. Ingen av delene sier hvem som spør, hvilken versjon du kjører eller hvilke plugins du har, men GitHub ser IP-adressen spørsmålet kommer fra. Du kan slå av begge. Det du selv kobler til, som en KI-tjeneste eller en plugin for Jira, får det du lar den få."
   },
   "helpers": {
     "id": "hjelpere",

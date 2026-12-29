@@ -124,22 +124,37 @@ describe("asking", () => {
     vi.advanceTimersByTime(3_600_001);
     expect((await status()).newer).not.toBeNull();
   });
-  it("asks for trials only when somebody wants them or runs one, and anew when that changes", async () => {
-    const asked = () => requestOutbound.mock.calls.map(([url]) => String(url).replace("https://api.github.com/repos/o/n/", ""));
-    says(200, release());
+  it("asks once for all of them, whichever ones somebody wants to hear about", async () => {
+    says(200, `[${release({ tag_name: "v1.3.0-beta.1", prerelease: true })},${release()}]`);
     const status = await fresh();
     expect(await status()).toMatchObject({ channel: "stable", newer: { version: "1.2.0" } });
     settings.updateChannel = "beta";
-    says(200, `[${release({ tag_name: "v1.3.0-beta.1", prerelease: true })},${release()}]`);
     expect(await status()).toMatchObject({ channel: "beta", newer: { version: "1.3.0-beta.1", trial: "beta" } });
-    // Kept, whatever the finer choice is.
-    settings.updateChannel = "alpha";
-    await status();
-    expect(asked()).toEqual(["releases/latest", "releases?per_page=20"]);
     settings.updateChannel = "nonsense";
     version = "1.3.0-beta.0";
     expect(await status()).toMatchObject({ channel: "stable", newer: { version: "1.3.0-beta.1" } });
-    expect(asked()).toHaveLength(2);
+    expect(requestOutbound.mock.calls.map(([url]) => url)).toEqual(["https://api.github.com/repos/o/n/releases?per_page=50"]);
+  });
+  it("tells Home of a security update, also when versions without one followed, and never waits for GitHub", async () => {
+    vi.resetModules();
+    const { securityUpdate, updateStatus } = await import("../server/utils/updates");
+    const fixed = release({ tag_name: "v1.1.1", body: "### Security\n\n- Fixed" });
+    says(200, `[${release()},${fixed}]`);
+    expect(await securityUpdate()).toBeNull();
+    expect(requestOutbound).not.toHaveBeenCalled();
+    await updateStatus();
+    const update = { version: "1.2.0", url: "https://github.com/o/n/releases/tag/v1.2.0" };
+    expect(await securityUpdate()).toEqual(update);
+    // GitHub can't be reached now: what was known still counts.
+    vi.advanceTimersByTime(13 * 3_600_000);
+    says(503);
+    expect((await updateStatus()).error).toContain("503");
+    expect(await securityUpdate()).toEqual(update);
+    settings.updateCheck = false;
+    expect(await securityUpdate()).toBeNull();
+    settings.updateCheck = true;
+    version = "1.1.1";
+    expect(await securityUpdate()).toBeNull();
   });
   it("asks nobody when it is turned off, or the source isn't on GitHub", async () => {
     settings.updateCheck = false;

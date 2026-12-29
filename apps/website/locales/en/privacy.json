@@ -47,7 +47,7 @@
   "yours": {
     "id": "yours",
     "title": "Your own installation",
-    "text": "If you run {{site}} yourself, nothing in it comes to us. While an administrator has the settings open, it asks GitHub whether there is a newer version. Usually that is twice a day. Every six hours it also reads the list of plugins from GitHub, to see whether there are newer versions. Neither says who asks, which version you run or which plugins you have, but GitHub sees the IP address the question comes from. You can turn both off. What you connect to it yourself, such as an AI service or a plugin for Jira, gets what you let it have."
+    "text": "If you run {{site}} yourself, nothing in it comes to us. Twice a day it asks GitHub whether there is a newer version, so administrators hear about security updates. Every six hours it also reads the list of plugins from GitHub, to see whether there are newer versions. Neither says who asks, which version you run or which plugins you have, but GitHub sees the IP address the question comes from. You can turn both off. What you connect to it yourself, such as an AI service or a plugin for Jira, gets what you let it have."
   },
   "helpers": {
     "id": "helpers",

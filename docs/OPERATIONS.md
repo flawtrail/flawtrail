@@ -521,10 +521,12 @@ copy the files with any tool, keep their names, and change the settings.
 
 ## Update
 
-Administrators see in Settings when a new version is out. The server asks GitHub
-twice a day while one of them has Settings open, or again after an hour when it got no
-answer, and doesn't say which version it runs. With several web servers, each asks. Without internet access, or when `NUXT_PUBLIC_SOURCE_URL` points
-somewhere other than GitHub, nobody is asked.
+Administrators see in Settings when a new version is out. When it fixes a security vulnerability in
+the version you run, they see it on their home page too, until you have updated.
+
+The server asks GitHub twice a day, or again after an hour when it got no answer, and doesn't say which
+version it runs. With several web servers, each asks. Without internet access, or when
+`NUXT_PUBLIC_SOURCE_URL` points somewhere other than GitHub, nobody is asked.
 
 Every six hours it also reads the [signed list](PLUGINS.md#the-signed-list) of plugins and report
 themes, from GitHub too, and sends nothing about you. That has a switch of its own under

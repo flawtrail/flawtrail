@@ -31,7 +31,7 @@
   },
   "update": {
     "isOut": "Version {{version}} is out",
-    "security": "It fixes security problems.",
+    "security": "It fixes security vulnerabilities.",
     "trial": "It is a pre-release for testing.",
     "whatsNew": "See what's new",
     "youRun": "You run {{version}}."

@@ -31,6 +31,19 @@ Sign in to an installation of it once, and look at a report. Then publish the dr
 the guides of that version on flawtrail.com.
 `Chart.yaml` stays at 0.0.0 in the repository: only the published chart has a version.
 
+### When it fixes a vulnerability
+
+Give the version a heading `### Security` in `CHANGELOG.md`, and say there what was wrong and who is affected. The heading
+is the signal: every Flawtrail that runs an older version shows its administrators a security update on their home page,
+about twelve hours after you publish the release at the latest. It stays there until they have updated, also when newer versions without
+the heading follow. Don't use the heading for anything else.
+
+Did you find out later that a version fixed one? Add the heading to the notes of that release on GitHub.
+
+Then publish the advisory that goes with it, under *Security → Advisories*.
+
+### Trial versions
+
 A version with something after it, such as `v0.3.0-beta.1`, is marked as a
 trial and doesn't become `latest`.
 

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { isOwnWidget, isPluginWidget, layoutCookie, sameLayout, widgetsIn, type DashboardLayout } from "@flawtrail/core";
-import { Button, Icon } from "@flawtrail/ui";
+import { Button, Icon, Notice } from "@flawtrail/ui";
 import type { Component } from "vue";
 
 // Home: a greeting with what waits for this person, and the widgets they chose,
@@ -10,6 +10,7 @@ import type { Component } from "vue";
 useHead({ title: $t("app.menu.home") });
 const { me, user } = useMe();
 const { brand } = useBrand();
+const { public: config } = useRuntimeConfig();
 const { data: home, error, refresh } = canFail(await useFetch<HomePage>("/api/home"));
 // A plugin that was turned on since they opened Flawtrail.
 const plugins = usePlugins();
@@ -71,6 +72,14 @@ const noted = (note: string) => (home.value = { ...home.value!, widgets: { ...ho
   <PageBody width="xl">
     <component :is="Editor" v-if="editing && home" :home="home" :save="save" @done="done" @cancel="close" />
     <template v-else>
+      <Notice v-if="home?.security" tone="danger" icon="shield-alert" size="md" class="mb-4">
+        <p class="font-semibold">{{ $t("home.security.title", { version: home.security.version }) }}</p>
+        <p>{{ $t("home.security.text", { version: config.version }) }}</p>
+        <p class="mt-1.5 flex flex-wrap gap-x-4 gap-y-1">
+          <a href="https://flawtrail.com/docs/operations#update" target="_blank" rel="noopener noreferrer" class="font-semibold underline underline-offset-2">{{ $t("home.security.how") }}</a>
+          <a :href="home.security.url" target="_blank" rel="noopener noreferrer" class="underline underline-offset-2">{{ $t("settings.update.whatsNew") }}</a>
+        </p>
+      </Notice>
       <header :class="['greeting', brand.accent && 'own-color']">
         <FjordLandscape class="view" />
         <div class="relative [overflow-wrap:anywhere]">

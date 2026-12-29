@@ -31,6 +31,6 @@ export default defineEventHandler(async (event) => {
   const own = readLayout(await keptLayout(event, user), offered);
   const standard = standardLayout(reader);
   const layout = own ?? standard;
-  const [counts, mine, widgets] = await Promise.all([waiting.counts(), waiting.tester ? waiting.engagements() : [], loadWidgets(waiting, widgetsIn(layout).filter(isOwnWidget))]);
-  return { counts, submissions: mine.reduce((n, e) => n + e.findings.triage, 0), layout, standard, offered, widgets };
+  const [counts, mine, widgets, security] = await Promise.all([waiting.counts(), waiting.tester ? waiting.engagements() : [], loadWidgets(waiting, widgetsIn(layout).filter(isOwnWidget)), can(user, "settings.manage") ? securityUpdate() : null]);
+  return { counts, submissions: mine.reduce((n, e) => n + e.findings.triage, 0), layout, standard, offered, widgets, security };
 });

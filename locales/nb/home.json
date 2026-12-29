@@ -298,5 +298,10 @@
     "noneOverdue": "ingen over fristen",
     "nothing": "Du er à jour. Ingenting trenger deg akkurat nå."
   },
-  "failed": "Kunne ikke laste hjemmesiden"
+  "failed": "Kunne ikke laste hjemmesiden",
+  "security": {
+    "title": "Sikkerhetsoppdatering: versjon {{version}}",
+    "text": "Den retter sårbarheter i versjon {{version}}, som dere kjører. Oppdater så snart dere kan.",
+    "how": "Slik oppdaterer dere"
+  }
 }

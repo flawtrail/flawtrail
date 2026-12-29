@@ -31,7 +31,7 @@ const { data: update, refresh: refreshUpdate } = useUpdate();
 const versionText = computed(() => {
   const u = update.value;
   if (!u?.possible || !u.enabled || !u.checkedAt) return "";
-  if (u.newer) return `Version ${u.newer.version} is out${u.newer.published ? `, since ${formatDate(u.newer.published, { day: "numeric", month: "long", year: "numeric" })}` : ""}.${u.newer.security ? " It fixes security problems." : ""}${u.newer.trial ? " It isn't finished yet. Make a backup before you try it." : ""}`;
+  if (u.newer) return `Version ${u.newer.version} is out${u.newer.published ? `, since ${formatDate(u.newer.published, { day: "numeric", month: "long", year: "numeric" })}` : ""}.${u.newer.security ? " It fixes security vulnerabilities." : ""}${u.newer.trial ? " It isn't finished yet. Make a backup before you try it." : ""}`;
   return u.error ? `${u.error} Flawtrail tries again later.` : `You have the latest version. Checked ${timeAgo(u.checkedAt)}.`;
 });
 const saveUpdates = (body: { updateCheck?: boolean; updateChannel?: UpdateChannel }) => void api("/api/settings", { method: "PATCH", body }).catch(() => {}).finally(() => refreshUpdate());
@@ -112,7 +112,7 @@ const dayText = (d: Day) => `${formatDate(d.day, { day: "numeric", month: "short
         <p class="text-sm text-ink-2"><span class="font-semibold text-ink">{{ config.appName }} {{ config.version }}</span><template v-if="versionText"><br>{{ versionText }}</template></p>
         <Button v-if="update?.newer" as="a" :href="update.newer.url" target="_blank" rel="noopener noreferrer" variant="secondary" size="sm" icon="circle-arrow-up">See what's new</Button>
       </div>
-      <Switch v-if="update?.possible" v-model="lookForUpdates" label="Notify administrators about new versions" help="Asks GitHub at most twice a day, and only when an administrator opens Settings. Nothing about this installation is sent." />
+      <Switch v-if="update?.possible" v-model="lookForUpdates" label="Notify administrators about new versions" help="They see it in Settings, and on their home page when it fixes a security vulnerability. Asks GitHub at most twice a day. Nothing about this installation is sent." />
       <fieldset v-if="update?.possible && update.enabled" class="flex flex-col items-start gap-1.5">
         <legend class="sk-label mb-1.5">Release channel</legend>
         <Segmented v-model="channel" aria-label="Release channel" :options="CHANNELS" />

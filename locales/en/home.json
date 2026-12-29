@@ -298,5 +298,10 @@
     "noneOverdue": "none overdue",
     "nothing": "You’re up to date. Nothing needs your attention right now."
   },
-  "failed": "Couldn't load your home page"
+  "failed": "Couldn't load your home page",
+  "security": {
+    "title": "Security update: version {{version}}",
+    "text": "It fixes security vulnerabilities in version {{version}}, which you run. Update as soon as you can.",
+    "how": "How to update"
+  }
 }

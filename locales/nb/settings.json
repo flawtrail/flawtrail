@@ -31,7 +31,7 @@
   },
   "update": {
     "isOut": "Versjon {{version}} er ute",
-    "security": "Den retter sikkerhetsfeil.",
+    "security": "Den retter sårbarheter.",
     "trial": "Det er en forhåndsversjon for utprøving.",
     "whatsNew": "Se hva som er nytt",
     "youRun": "Dere kjører {{version}}."
