@@ -31,7 +31,7 @@ Sign in to an installation of it once, and look at a report. Then publish the dr
 the guides of that version on flawtrail.com.
 `Chart.yaml` stays at 0.0.0 in the repository: only the published chart has a version.
 
-### When it fixes a vulnerability
+## When it fixes a vulnerability
 
 Give the version a heading `### Security` in `CHANGELOG.md`, and say there what was wrong and who is affected. The heading
 is the signal: every Flawtrail that runs an older version shows its administrators a security update on their home page,
@@ -42,7 +42,7 @@ Did you find out later that a version fixed one? Add the heading to the notes of
 
 Then publish the advisory that goes with it, under *Security → Advisories*.
 
-### Trial versions
+## Trial versions
 
 A version with something after it, such as `v0.3.0-beta.1`, is marked as a
 trial and doesn't become `latest`.
@@ -163,3 +163,6 @@ it under *Browse* and *New theme*. A theme can't be taken away again, because pe
 
 Publish a new version. Don't move a tag or replace an image: people have
 installed it, and what they checked has to stay what it was.
+
+GitHub sees to that for the release itself: *Settings → General → Enable release immutability* is on. Once
+a release is published, its files and its tag can't be changed. Its title and notes can.

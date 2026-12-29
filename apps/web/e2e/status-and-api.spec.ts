@@ -25,7 +25,7 @@ test("a new version is shown in Settings, to administrators only", async ({ page
 
   await page.goto("/settings/people");
   const notice = page.getByRole("link", { name: /Version 9.8.7 is out/ }).filter({ visible: true });
-  await expect(notice).toContainText("It fixes security problems.");
+  await expect(notice).toContainText("It fixes security vulnerabilities.");
   await expect(notice).toHaveAttribute("href", answer.newer.url);
   await page.goto("/settings/status");
   await expect(page.getByText(/Version 9.8.7 is out, since 1 December 2026/)).toBeVisible();

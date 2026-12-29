@@ -92,6 +92,8 @@ test("an administrator makes a group and says who is in it", async ({ page }) =>
   await row.click();
   await edit.getByRole("button", { name: "Delete group" }).click();
   await page.getByRole("dialog", { name: "Delete group" }).getByRole("button", { name: "Delete" }).click();
+  // Behind an open dialog no row can be found, deleted or not.
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(row).toHaveCount(0);
 });
 
