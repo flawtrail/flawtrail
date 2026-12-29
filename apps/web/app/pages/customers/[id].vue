@@ -164,7 +164,7 @@ const when = (e: Engagement) => {
             <NuxtLink v-if="c.access.canManagePeople && !c.archived" :to="`/settings/people?new=${c.id}`" class="shrink-0 text-xs text-muted hover:text-ink">Add</NuxtLink>
           </div>
           <ul v-if="c.people.length" class="flex flex-col gap-3">
-            <li v-for="p in c.people" :key="p.id" :class="!p.isActive && 'opacity-55'">
+            <li v-for="p in c.people" :key="p.id" :class="!p.isActive && 'sk-past grayscale'">
               <PersonCard :person="p" class="flex items-start gap-2.5">
                 <Avatar :name="p.name" :size="28" />
                 <span class="min-w-0">

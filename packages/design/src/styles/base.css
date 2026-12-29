@@ -48,4 +48,11 @@
   hr {
     border-color: var(--sk-line);
   }
+  /* With the colours of the system, shadows and rings are gone: a line shows the focus, also where another one did. */
+  @media (forced-colors: active) {
+    :focus-visible {
+      outline: 2px solid Highlight !important;
+      outline-offset: 2px !important;
+    }
+  }
 }

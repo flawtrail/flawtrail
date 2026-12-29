@@ -47,6 +47,7 @@
     "owner": "Eier",
     "ownerHelp": "Den som har ansvar for agenten.",
     "nameHelp": "Hvor du bruker den, for eksempel på en server eller i en pipeline.",
+    "usedIn": "Hvor du bruker den",
     "first": "Standard",
     "permissions": "Tillatelser",
     "read": "Lese",

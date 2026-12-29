@@ -45,6 +45,8 @@
     "close": "Lukk søket",
     "searching": "Søker …",
     "nothing": "Ingen treff på «{{query}}».",
+    "found_one": "{{count}} treff",
+    "found_other": "{{count}} treff",
     "move": "for å flytte",
     "open": "for å åpne",
     "goBack": "for å gå tilbake",

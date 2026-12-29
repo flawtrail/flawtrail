@@ -29,6 +29,7 @@
   --color-faint: var(--sk-faint);
   --color-line: var(--sk-line);
   --color-line-strong: var(--sk-line-strong);
+  --color-edge: var(--sk-edge);
   --color-accent: var(--sk-accent);
   --color-accent-hover: var(--sk-accent-hover);
   --color-accent-soft: var(--sk-accent-soft);
@@ -159,6 +160,14 @@
   .sk-item[data-highlighted],
   .sk-item[aria-selected="true"] {
     background: var(--sk-hover);
+  }
+  /* The one the keys are on. The focus itself stays on the list, or in the field above it. */
+  .sk-item:focus-visible,
+  :focus-visible .sk-item[data-highlighted],
+  .sk-item[data-scope="combobox"][data-highlighted],
+  .sk-item[role="option"][aria-selected="true"]:not([data-scope]) {
+    outline: 2px solid var(--sk-focus);
+    outline-offset: -2px;
   }
   .sk-item[data-disabled] {
     opacity: 0.45;
@@ -302,6 +311,34 @@
   *::before,
   *::after {
     animation-duration: 1ms !important;
+    /* Once: what goes round and round would flicker instead. */
+    animation-iteration-count: 1 !important;
     transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* With the colours of the system, backgrounds are gone: what is chosen, switched on or filled gets a colour of the system instead. */
+@media (forced-colors: active) {
+  :is([data-scope="switch"][data-part="control"], [data-scope="checkbox"][data-part="control"], [data-scope="slider"][data-part="thumb"], .sk-float) {
+    border: 1px solid ButtonText;
+  }
+  [data-scope="switch"][data-part="thumb"],
+  [data-scope="slider"][data-part="track"] {
+    forced-color-adjust: none;
+    background: ButtonText;
+  }
+  :is([data-scope="switch"], [data-scope="checkbox"])[data-part="control"][data-state="checked"],
+  [data-scope="slider"]:is([data-part="range"], [data-part="thumb"]) {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+  [data-scope="switch"][data-part="thumb"][data-state="checked"] {
+    background: HighlightText;
+  }
+  .sk-segmented-item[data-state="checked"],
+  .sk-item:is([data-highlighted], [aria-selected="true"]) {
+    outline: 2px solid Highlight;
+    outline-offset: -3px;
   }
 }

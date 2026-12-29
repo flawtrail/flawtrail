@@ -115,7 +115,7 @@ const dayText = (d: Day) => `${formatDate(d.day, { day: "numeric", month: "short
       <Switch v-if="update?.possible" v-model="lookForUpdates" label="Notify administrators about new versions" help="Asks GitHub at most twice a day, and only when an administrator opens Settings. Nothing about this installation is sent." />
       <fieldset v-if="update?.possible && update.enabled" class="flex flex-col items-start gap-1.5">
         <legend class="sk-label mb-1.5">Release channel</legend>
-        <Segmented v-model="channel" :options="CHANNELS" />
+        <Segmented v-model="channel" aria-label="Release channel" :options="CHANNELS" />
         <p class="sk-help">{{ channelSays }}</p>
       </fieldset>
     </SettingsSection>

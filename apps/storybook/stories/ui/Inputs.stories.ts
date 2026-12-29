@@ -134,10 +134,10 @@ export const Switch = show(
 
 export const Segmented = show(
   `<div class="grid justify-items-start gap-4">
-    <Segmented v-model="align" :options="[{ label: 'Left', value: 'left', icon: 'align-left' }, { label: 'Centre', value: 'center', icon: 'align-center' }]" />
-    <Segmented v-model="align" icon-only :options="[{ label: 'Left', value: 'left', icon: 'align-left' }, { label: 'Centre', value: 'center', icon: 'align-center' }]" />
-    <Segmented v-model="show" size="xs" :options="[{ label: 'Open', value: 'open' }, { label: 'Closed', value: 'closed' }, { label: 'All', value: 'all' }]" />
-    <Segmented v-model="show" full class="w-80" :options="[{ label: 'Open', value: 'open' }, { label: 'Closed', value: 'closed' }, { label: 'All', value: 'all' }]" />
+    <Segmented v-model="align" aria-label="Alignment" :options="[{ label: 'Left', value: 'left', icon: 'align-left' }, { label: 'Centre', value: 'center', icon: 'align-center' }]" />
+    <Segmented v-model="align" aria-label="Alignment" icon-only :options="[{ label: 'Left', value: 'left', icon: 'align-left' }, { label: 'Centre', value: 'center', icon: 'align-center' }]" />
+    <Segmented v-model="show" aria-label="Show" size="xs" :options="[{ label: 'Open', value: 'open' }, { label: 'Closed', value: 'closed' }, { label: 'All', value: 'all' }]" />
+    <Segmented v-model="show" aria-label="Show" full class="w-80" :options="[{ label: 'Open', value: 'open' }, { label: 'Closed', value: 'closed' }, { label: 'All', value: 'all' }]" />
   </div>`,
   () => ({ align: ref("left"), show: ref("open") }),
 );

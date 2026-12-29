@@ -72,7 +72,7 @@ function clear() {
   <Dialog v-model:open="open" size="lg" title="CVSS base score" description="Choose how the vulnerability can be exploited and what it affects. You can still set a different severity.">
     <div class="flex flex-col gap-5">
       <div class="flex flex-wrap items-center gap-4">
-        <Segmented :model-value="version" size="xs" :options="[{ label: 'CVSS 4.0', value: '4.0' }, { label: 'CVSS 3.1', value: '3.1' }]" @update:model-value="(v) => v && setVersion(v as CvssVersion)" />
+        <Segmented :model-value="version" size="xs" aria-label="CVSS version" :options="[{ label: 'CVSS 4.0', value: '4.0' }, { label: 'CVSS 3.1', value: '3.1' }]" @update:model-value="(v) => v && setVersion(v as CvssVersion)" />
         <div class="ml-auto flex items-baseline gap-2" aria-live="polite">
           <template v-if="result">
             <span :class="['font-mono text-2xl font-semibold tabular-nums', SEV_TEXT[result.severity]]">{{ result.score.toFixed(1) }}</span>
@@ -102,7 +102,7 @@ function clear() {
           <code class="min-w-0 flex-1 truncate font-mono text-xs text-ink-2">{{ vector }}</code>
         </div>
         <form class="flex gap-2" @submit.prevent="applyPasted">
-          <TextField v-model="pasted" placeholder="Paste a vector, for example CVSS:3.1/AV:N/AC:L/…" class="flex-1" input-class="font-mono text-xs" :error="pasteError" />
+          <TextField v-model="pasted" aria-label="CVSS vector" placeholder="Paste a vector, for example CVSS:3.1/AV:N/AC:L/…" class="flex-1" input-class="font-mono text-xs" :error="pasteError" />
           <Button type="submit" size="sm" :disabled="!pasted.trim()">Use</Button>
         </form>
       </div>

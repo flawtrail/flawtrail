@@ -38,7 +38,7 @@ const roleOptions = OWNER_ROLES.map((r) => ({ label: OWNER_ROLE_META[r].label, v
           <span v-if="o.title || o.kind === 'group'" class="block truncate text-xs text-muted">{{ o.title || "Group" }}</span>
         </span>
         <span v-if="technicalOnly" class="text-xs text-muted">{{ OWNER_ROLE_META[o.role].label }}</span>
-        <Segmented v-else :model-value="o.role" :options="roleOptions" size="xs" @update:model-value="(v) => v && setRole(o, v)" />
+        <Segmented v-else :model-value="o.role" :aria-label="`Role of ${o.name}`" :options="roleOptions" size="xs" @update:model-value="(v) => v && setRole(o, v)" />
         <Button v-if="!fixed(o)" size="xs" variant="ghost" square icon="x" :aria-label="`Remove ${o.name}`" @click="remove(o)" />
         <span v-else class="size-6 shrink-0" aria-hidden="true" />
       </li>

@@ -99,7 +99,7 @@ const openMine = computed(() => mine.value.items.filter((f) => f.status && !reme
             <Button v-if="e.access.canManage && !editing" variant="ghost" size="xs" icon="pencil-line" @click="edit">Edit</Button>
           </div>
           <div v-if="editing" class="flex flex-col gap-2">
-            <TextArea v-model="summary" :rows="4" autosize autofocus placeholder="What's being tested, why, and anything the team should know." @keydown.meta.enter="save" @keydown.ctrl.enter="save" @keydown.esc="editing = false" />
+            <TextArea v-model="summary" aria-label="Summary" :rows="4" autosize autofocus placeholder="What's being tested, why, and anything the team should know." @keydown.meta.enter="save" @keydown.ctrl.enter="save" @keydown.esc="editing = false" />
             <div class="flex justify-end gap-2">
               <Button variant="ghost" size="sm" @click="editing = false">Cancel</Button>
               <Button variant="primary" size="sm" :loading="saving" @click="save">Save summary</Button>
@@ -150,7 +150,7 @@ const openMine = computed(() => mine.value.items.filter((f) => f.status && !reme
                 <span class="font-semibold tabular-nums text-ink">{{ s.count }}</span>
               </span>
             </div>
-            <table v-if="openMine.length" class="sk-table">
+            <table v-if="openMine.length" aria-label="Open findings" class="sk-table">
               <thead class="sr-only"><tr><th>Severity</th><th>Finding</th><th>Status</th><th>Due date</th></tr></thead>
               <tbody>
                 <tr v-for="f in openMine" :key="f.id" data-href @click="navigateTo(findingHref(f.id))">

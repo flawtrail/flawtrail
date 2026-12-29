@@ -112,9 +112,9 @@ const exportItems = computed<MenuEntry[]>(() => [
 
         <div class="mt-5 grid gap-5 lg:grid-cols-2">
           <div class="sk-card flex flex-col p-4 sm:p-5">
-            <h3 class="sk-card-title mb-1">Open by severity</h3>
+            <h3 id="h-severity" class="sk-card-title mb-1">Open by severity</h3>
             <p class="mb-3 text-xs text-muted">Released findings that are open, in progress or ready for retest.</p>
-            <table class="sk-table h-full max-sm:[&_td]:px-1 max-sm:[&_th]:px-1">
+            <table aria-labelledby="h-severity" class="sk-table h-full max-sm:[&_td]:px-1 max-sm:[&_th]:px-1">
               <thead>
                 <tr>
                   <th class="w-32">Severity</th>
@@ -125,7 +125,7 @@ const exportItems = computed<MenuEntry[]>(() => [
               <tbody>
                 <tr v-for="s in SEVERITIES" :key="s" :data-href="`/findings?severity=${s}&status=open`" @click="navigateTo(`/findings?severity=${s}&status=open`)">
                   <td>
-                    <span class="inline-flex items-center gap-2 text-ink-2"><span class="size-2.5 rounded-[2px]" :style="{ background: SEV_CHART[s] }" aria-hidden="true" />{{ SEVERITY_META[s].label }}</span>
+                    <NuxtLink :to="`/findings?severity=${s}&status=open`" class="inline-flex min-h-6 items-center gap-2 text-ink-2" @click.stop><span class="size-2.5 rounded-[2px]" :style="{ background: SEV_CHART[s] }" aria-hidden="true" />{{ SEVERITY_META[s].label }}</NuxtLink>
                   </td>
                   <td>
                     <span class="flex items-center gap-2">
@@ -155,7 +155,7 @@ const exportItems = computed<MenuEntry[]>(() => [
             <p class="mb-3 text-xs text-muted">The finding reopens when the acceptance expires, unless the owner renews it.</p>
             <ul v-if="data.riskAcceptances.expiringSoon.length" class="border-t border-line">
               <li v-for="f in data.riskAcceptances.expiringSoon" :key="f.id" class="border-b border-line">
-                <NuxtLink :to="`/findings/${f.id}`" class="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-2 py-2 outline-none hover:bg-hover focus-visible:bg-hover sm:-mx-2">
+                <NuxtLink :to="`/findings/${f.id}`" class="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-2 py-2 hover:bg-hover sm:-mx-2">
                   <SeverityBadge :severity="f.severity" variant="square" />
                   <span class="flex min-w-0 items-baseline gap-2.5">
                     <RefTag :value="f.ref" muted class="hidden sm:inline" />
@@ -179,6 +179,7 @@ const exportItems = computed<MenuEntry[]>(() => [
           v-model="range"
           class="max-sm:w-full max-sm:[&_[data-part=item]]:px-1"
           size="xs"
+          aria-label="Period"
           :options="[
             { label: '30 days', value: '30d' },
             { label: '90 days', value: '90d' },
@@ -238,7 +239,7 @@ const exportItems = computed<MenuEntry[]>(() => [
             </details>
           </div>
           <div class="-mx-3 overflow-x-auto @max-[54rem]:hidden">
-            <table class="sk-table min-w-[760px]">
+            <table aria-labelledby="h-sla" class="sk-table min-w-[760px]">
               <thead>
                 <tr>
                   <th class="w-32">Severity</th>

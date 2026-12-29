@@ -40,7 +40,7 @@ export { default as VideoPlayer } from "./components/VideoPlayer.vue";
 export { default as CommandPalette } from "./components/CommandPalette.vue";
 export { default as CodeEditor } from "./components/CodeEditor.vue";
 export type { CodeError } from "./components/CodeEditor.vue";
-export type { ColorGroup, ColorPair, CommandItem, SelectOption, Tone, ButtonVariant, ButtonSize, VideoChapter } from "./types";
+export type { ColorGroup, ColorPair, CommandItem, SelectOption, Tone, ButtonVariant, ButtonSize, VideoChapter, VideoWords } from "./types";
 export type { MenuEntry } from "./components/menu-types";
 export { clearSaveBar, toast, toaster } from "./toast";
 export { rememberColor, usedColors } from "./colors";

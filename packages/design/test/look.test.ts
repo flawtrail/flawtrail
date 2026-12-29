@@ -22,6 +22,7 @@ describe("greys", () => {
         const usual = contrast(COOL_GREYS[mode][text], COOL_GREYS[mode][under]);
         expect(contrast(page[`--sk-${text}`]!, page[`--sk-${under}`]!), `${mode}: ${text} on ${under}`).toBeGreaterThanOrEqual(Math.min(4.5, usual));
       }
+      for (const under of UNDER) expect(contrast(page["--sk-edge"]!, page[`--sk-${under}`]!), `${mode}: the edge of a field on ${under}`).toBeGreaterThanOrEqual(3);
       for (const under of [...UNDER, "accent-soft", "active"]) expect(contrast(page["--sk-accent"]!, page[`--sk-${under}`]!), `${mode}: accent on ${under}`).toBeGreaterThanOrEqual(4.5);
     }
   });
@@ -40,7 +41,7 @@ describe("the menu", () => {
       const { menu } = lookVars(look({ menu: "colour", accent }), mode);
       for (const text of [...TEXTS, "accent"]) for (const under of ["panel", "active", "sunken"]) expect(contrast(menu[`--sk-${text}`]!, menu[`--sk-${under}`]!), `${text} on ${under}`).toBeGreaterThanOrEqual(4.5);
       expect(contrast(menu["--sk-accent-ink"]!, menu["--sk-accent"]!)).toBeGreaterThanOrEqual(4.5);
-      expect(contrast(menu["--sk-focus"]!, menu["--sk-panel"]!)).toBeGreaterThanOrEqual(3);
+      for (const seen of ["focus", "edge"]) expect(contrast(menu[`--sk-${seen}`]!, menu["--sk-panel"]!), seen).toBeGreaterThanOrEqual(3);
     }
   });
 

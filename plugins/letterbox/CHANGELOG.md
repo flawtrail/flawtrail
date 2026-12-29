@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1
+
+A line marks which reports are chosen.
+
 ## 1.0.0
 
 The first version. Reports from your own page arrive in the inbox, and you reply, change the status and

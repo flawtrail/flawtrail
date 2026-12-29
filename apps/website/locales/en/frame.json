@@ -11,7 +11,7 @@
     "menu": "Star us on GitHub",
     "long": "Star us on GitHub",
     "short": "Star us",
-    "label": "Star us on GitHub, {{stars}} so far"
+    "count": ", {{stars}} so far"
   },
   "links": {
     "features": "Features",
@@ -39,7 +39,8 @@
     "vulnerability": "Report a vulnerability",
     "privacy": "Privacy",
     "terms": "Terms",
-    "data": "Data processing"
+    "data": "Data processing",
+    "accessibility": "Accessibility"
   },
   "footer": {
     "product": "Product",

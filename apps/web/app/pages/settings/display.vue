@@ -27,6 +27,7 @@ const choice = <K extends keyof Display>(key: K) => computed({ get: () => displa
 const textSize = choice("textSize");
 const density = choice("density");
 const contrast = choice("contrast");
+const singleKeys = useSingleKeys();
 </script>
 
 <template>
@@ -57,6 +58,10 @@ const contrast = choice("contrast");
         :options="[{ label: 'Light', value: 'light', icon: 'sun' }, { label: 'Dark', value: 'dark', icon: 'moon' }, { label: 'Match device', value: 'system', icon: 'monitor' }]"
         @update:model-value="(m) => m && choose(m)"
       />
+    </SettingsSection>
+
+    <SettingsSection title="Keyboard" description="Applies to this device only.">
+      <Switch v-model="singleKeys" label="Single-key shortcuts" help="Letters such as J and C do something on their own when you aren't writing. Turn this off if you press keys by accident or control your computer by voice." />
     </SettingsSection>
   </AppPage>
 </template>

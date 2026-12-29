@@ -48,6 +48,7 @@
     "myFindings": "My findings",
     "findings": "Findings",
     "openFindings": "Open findings",
+    "openOverdue": "Open findings, some of them overdue",
     "toCheck": "Awaiting review or changes",
     "inbox": "Inbox",
     "toSort": "Reports to triage",
@@ -76,6 +77,7 @@
     "textSize": "Text size and spacing",
     "shortcuts": "Keyboard shortcuts",
     "label": "Main",
+    "skip": "Skip to the page",
     "navigation": "Navigation",
     "hide": "Hide sidebar",
     "close": "Close navigation",
@@ -100,6 +102,8 @@
     "freeAs": "{{name}} runs on Flawtrail, which is free software under the <link>GNU Affero General Public License, version 3</link>. You may use, study, share and change it."
   },
   "shortcuts": {
+    "single": "Single-key shortcuts",
+    "singleAbout": "Letters such as J and C do something on their own when you aren't writing. Turn this off on this device if you press keys by accident or control your computer by voice.",
     "everywhere": "Everywhere",
     "search": "Search and commands",
     "sidebar": "Show or hide the sidebar",
@@ -131,10 +135,12 @@
     "link": "Link (with text selected)",
     "heading": "Heading 1 (2, 3 for others)",
     "comment": "Comment on the selection",
+    "toolbar": "Go to the toolbar",
     "askAi": "Ask AI about the selection",
     "spelling": "Next spelling mistake",
     "undo": "Undo",
     "redo": "Redo",
+    "leaveCode": "Leave a code field",
     "picture": "Marking up a picture",
     "blackOut": "Black out",
     "blur": "Blur",
@@ -147,6 +153,21 @@
     "wholePicture": "Fit to screen",
     "actualSize": "Actual size",
     "title": "Keyboard shortcuts"
+  },
+  "session": {
+    "idle": "Are you still there?",
+    "idleAbout_one": "Nothing has happened for a while. You will be signed out in {{count}} minute.",
+    "idleAbout_other": "Nothing has happened for a while. You will be signed out in {{count}} minutes.",
+    "stay": "Stay signed in",
+    "end": "You have to sign in again soon",
+    "endAbout_one": "You will be signed out in {{count}} minute, because you signed in a long time ago.",
+    "endAbout_other": "You will be signed out in {{count}} minutes, because you signed in a long time ago.",
+    "saved": "Findings and reports are saved while you write. Save or send anything else you are writing before then.",
+    "timeLeft": "Time left:",
+    "ok": "OK",
+    "over": "You have been signed out",
+    "overAbout": "Sign in to go on where you were.",
+    "failed": "Couldn't reach the server. Try again."
   },
   "search": {
     "workspace": "Search workspace"
@@ -212,6 +233,7 @@
     "title": "Version history",
     "number": "Version {{number}}",
     "compared": "Version {{number}} compared with the current text",
+    "show": "Show",
     "changes": "Changes",
     "everything": "Full text",
     "restore": "Restore this version",

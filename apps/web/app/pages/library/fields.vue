@@ -79,10 +79,10 @@ async function move(i: number, dir: -1 | 1) {
       <Button v-if="canEdit" variant="primary" icon="plus" @click="edit(null)">New {{ current.record }} field</Button>
     </PageHeader>
 
-    <Tabs v-model="entity" :tabs="tabs" class="mb-4" list-class="px-0! max-sm:gap-3 max-sm:[&>button]:text-xs" />
+    <Tabs v-model="entity" aria-label="Fields on" :tabs="tabs" class="mb-4" list-class="px-0! max-sm:gap-3 max-sm:[&>button]:text-xs" />
     <p class="mb-4 text-sm text-muted">{{ current.where }}</p>
 
-    <table v-if="fields.length" class="sk-table sk-directory @[36rem]/page:table-fixed">
+    <table v-if="fields.length" aria-label="Custom fields" class="sk-table sk-directory @[36rem]/page:table-fixed">
       <thead>
         <tr>
           <th>Field</th>
@@ -93,10 +93,10 @@ async function move(i: number, dir: -1 | 1) {
         </tr>
       </thead>
       <tbody>
-        <tr v-for="(f, i) in fields" :key="f.id" :data-href="canEdit || undefined" :tabindex="canEdit ? 0 : undefined" class="focus-visible:bg-hover focus-visible:outline-none" @click="edit(f)" @keydown.enter.self="edit(f)">
+        <tr v-for="(f, i) in fields" :key="f.id" :data-href="canEdit || undefined" @click="edit(f)">
           <td class="py-2 @max-[36rem]/page:w-full @max-[36rem]/page:max-w-0">
             <p class="font-medium text-ink [overflow-wrap:anywhere]">
-              {{ f.label }}
+              <button v-if="canEdit" type="button" class="text-left">{{ f.label }}</button><template v-else>{{ f.label }}</template>
               <span v-if="f.required" class="ml-1 text-xs font-normal text-muted">Required</span>
             </p>
             <p v-if="f.help" class="line-clamp-2 text-xs text-muted [overflow-wrap:anywhere]" :title="f.help">{{ f.help }}</p>

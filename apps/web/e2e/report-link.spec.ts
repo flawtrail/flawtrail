@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import type { APIRequestContext, Browser, Page } from "@playwright/test";
 import { db, closeDb, there, contains } from "@flawtrail/db";
+import { expectUsable } from "./accessible";
 import { expect, expectNoHorizontalOverflow, hydrated, test } from "./fixtures";
 import { apiAs, engagementIds } from "./helpers";
 
@@ -86,6 +87,7 @@ test("somebody without an account gets that one PDF, until the link is ended", a
   await outside.getByLabel("Link password").fill("aaaa-bbbb-cccc");
   await outside.getByRole("button", { name: "Download report" }).click();
   await expect(outside.getByText("Wrong password.")).toBeVisible();
+  await expectUsable(outside, "/shared after a mistake");
   await outside.getByLabel("Link password").fill(password!);
   const [file] = await Promise.all([outside.waitForEvent("download", { timeout: 90_000 }), outside.getByRole("button", { name: "Download report" }).click()]);
   expect((await readFile(await file.path())).subarray(0, 5).toString()).toBe("%PDF-");

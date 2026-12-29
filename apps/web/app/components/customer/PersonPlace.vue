@@ -42,6 +42,7 @@ const toggle = (id: string, on: boolean) => set({ worksFor: on ? [...place.value
       <legend class="sk-label mb-1.5">Customer access</legend>
       <Segmented
         :model-value="place.some ? 'some' : 'all'"
+        aria-label="Customer access"
         :options="[
           { label: 'All customers', value: 'all' },
           { label: 'Selected customers', value: 'some' },

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from "vue";
 import { Extension } from "@tiptap/core";
+import { TextSelection } from "@tiptap/pm/state";
 import { Editor, EditorContent, VueNodeViewRenderer } from "@tiptap/vue-3";
 import { Placeholder } from "@tiptap/extensions";
 import { CollaborationCaret } from "@tiptap/extension-collaboration-caret";
@@ -22,6 +23,7 @@ import { Spelling, ignoreKey, refreshSpelling } from "./extensions/spelling";
 import { Todos, refreshTodos } from "./extensions/todos";
 import { componentItems, snippetItems, textBlockItems, todoItem } from "./blocks";
 import { startOfText } from "./selection";
+import { toToolbar } from "./ui/toolbar";
 import FigureView from "./views/FigureView.vue";
 import CalloutView from "./views/CalloutView.vue";
 import PageBreakView from "./views/PageBreakView.vue";
@@ -86,6 +88,7 @@ const Shortcuts = Extension.create({
         env.ai();
         return true;
       },
+      "Alt-F10": () => toToolbar(this.editor),
     };
   },
 });
@@ -145,7 +148,13 @@ function build(): Editor {
         : []),
     ],
     editorProps: {
-      attributes: { class: "sk-prose sk-ed-content", lang: props.lang, "aria-label": props.label ?? "Document body" },
+      attributes: { class: "sk-prose sk-ed-content", lang: props.lang, "aria-label": props.label ?? "Document body", "aria-multiline": "true" },
+      // Without a caret, as beside a table that is made by itself, the browser doesn't scroll here when Tab does.
+      handleDOMEvents: {
+        keyup: (view, event) => {
+          if (event.key === "Tab" && !(view.state.selection instanceof TextSelection)) view.dom.scrollIntoView({ block: "nearest" });
+        },
+      },
     },
   });
   editor.view.dispatch(editor.state.tr.setSelection(startOfText(editor.state.doc)));

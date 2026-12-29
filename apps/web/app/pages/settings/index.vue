@@ -144,7 +144,7 @@ const example = computed(() => {
 
       <SettingsSection title="Time to fix" description="Days to fix a finding after it is released, by severity. Each finding gets a due date when the report is delivered. Changes apply to findings released from now on.">
         <div class="@container">
-          <table class="sk-table @max-sm:table-fixed @max-sm:[&_:is(th,td)]:px-1">
+          <table aria-label="Time to fix" class="sk-table @max-sm:table-fixed @max-sm:[&_:is(th,td)]:px-1">
             <thead>
               <tr>
                 <th class="@max-sm:w-[6.5rem] @sm:w-52">Severity</th>
@@ -159,9 +159,8 @@ const example = computed(() => {
               <tr v-for="s in SEVERITIES" :key="s">
                 <td><SeverityBadge :severity="s" /></td>
                 <td class="py-1.5">
-                  <NumberField v-if="!form.off[s]" v-model="form.days[s]" class="w-full max-w-36 @max-[19rem]:[&_.sk-input>span]:hidden" :min="1" :max="3650" unit="days" :aria-label="`Days to fix ${SEVERITY_META[s].label.toLowerCase()} findings`" />
+                  <NumberField v-if="!form.off[s]" v-model="form.days[s]" class="w-full max-w-36 @max-[19rem]:[&_.sk-input>span]:hidden" :min="1" :max="3650" unit="days" :aria-label="`Days to fix ${SEVERITY_META[s].label.toLowerCase()} findings`" :error="slaErrors[s]" />
                   <span v-else class="text-sm text-muted">No due date</span>
-                  <p v-if="slaErrors[s]" class="text-xs text-danger">{{ slaErrors[s] }}</p>
                 </td>
                 <td class="text-right">
                   <Switch :model-value="!form.off[s]" :aria-label="`Due date for ${SEVERITY_META[s].label.toLowerCase()} findings`" class="inline-flex min-h-11" @update:model-value="(v: boolean) => (form.off[s] = !v)" />
@@ -173,7 +172,7 @@ const example = computed(() => {
         <p v-if="orderWarning" class="flex items-start gap-1.5 text-xs text-warning"><Icon name="triangle-alert" :size="13" class="mt-px shrink-0" />{{ orderWarning }}</p>
         <div class="flex flex-wrap items-center justify-between gap-2">
           <p class="text-xs text-muted">{{ example ?? "High findings have no due date." }}</p>
-          <Button size="xs" variant="ghost" :disabled="isDefault" @click="resetSla">Reset to defaults ({{ SEVERITIES.map((s) => data!.defaultSlaDays[s] ?? "none").join(", ") }})</Button>
+          <Button size="xs" variant="ghost" class="max-w-full" :disabled="isDefault" @click="resetSla">Reset to defaults ({{ SEVERITIES.map((s) => data!.defaultSlaDays[s] ?? "none").join(", ") }})</Button>
         </div>
       </SettingsSection>
 
@@ -182,8 +181,7 @@ const example = computed(() => {
       </SettingsSection>
 
       <SettingsSection title="Risk acceptance" description="A system owner can accept the risk of a finding instead of fixing it, with a reason and an expiry date. When it expires, the finding reopens and the owner has to decide again.">
-        <NumberField v-model="form.riskAcceptanceMaxDays" class="sm:w-1/2" label="Maximum duration" :min="1" :max="1825" unit="days" help="Owners choose an expiry date up to this many days ahead." />
-        <p v-if="riskError" class="-mt-2 text-xs text-danger">{{ riskError }}</p>
+        <NumberField v-model="form.riskAcceptanceMaxDays" class="sm:w-1/2" label="Maximum duration" :min="1" :max="1825" unit="days" help="Owners choose an expiry date up to this many days ahead." :error="riskError" />
       </SettingsSection>
 
       <SettingsSection title="PDF passwords" description="Protects report PDFs that are forwarded or sent to the wrong person. Each engagement has its own password. The team, and everyone who can open the delivered report, can look it up.">
@@ -207,8 +205,7 @@ const example = computed(() => {
       <SettingsSection title="Report links" description="Lets the people who deliver a report share it with somebody who has no account. The link has a password and an expiry date, and gives access to that one PDF only.">
         <Switch v-model="form.reportLinks" label="Allow sharing delivered reports by link" />
         <template v-if="form.reportLinks">
-          <NumberField v-model="form.reportLinkDays" class="sm:w-1/2" label="Maximum link duration" :min="1" :max="REPORT_LINK_DAYS_MAX" unit="days" :help="`${Math.min(REPORT_LINK_DAYS, form.reportLinkDays || REPORT_LINK_DAYS)} days is the default. If you lower the maximum, existing links expire sooner too.`" />
-          <p v-if="linkError" class="-mt-2 text-xs text-danger">{{ linkError }}</p>
+          <NumberField v-model="form.reportLinkDays" class="sm:w-1/2" label="Maximum link duration" :min="1" :max="REPORT_LINK_DAYS_MAX" unit="days" :help="`${Math.min(REPORT_LINK_DAYS, form.reportLinkDays || REPORT_LINK_DAYS)} days is the default. If you lower the maximum, existing links expire sooner too.`" :error="linkError" />
         </template>
         <p v-else-if="data!.reportLinks" class="text-xs text-muted">Existing links stop working at once. If you turn this back on, links that haven't expired work again.</p>
       </SettingsSection>

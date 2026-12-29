@@ -517,6 +517,7 @@ const previewWidth = computed({
   get: () => pagesWidth(layout.value.previewShare, columns.value.room, pagePx.value),
   set: (px) => (layout.value.previewShare = Number((px / columns.value.room).toFixed(4))),
 });
+const resizePreview = (d: -1 | 1) => (previewWidth.value = Math.max(previewLimits.value.min, Math.min(previewLimits.value.max, previewWidth.value + d * 80)));
 useResizeObserver(previewHost, ([entry]) => {
   const w = entry?.contentRect.width;
   if (!w) return;
@@ -579,6 +580,13 @@ const menu = computed<MenuEntry[]>(() => [
   ...(can("reports.word") ? [{ label: "Download as Word", icon: "pencil-line", onSelect: () => downloadLive("docx") }] : []),
   { separator: true },
   { label: "Include findings in QA", icon: "file-clock", checked: layout.value.drafts, onSelect: () => (layout.value.drafts = !layout.value.drafts) },
+  // The same as dragging the edge between them.
+  ...(previewOpen.value && !focusMode.value
+    ? [
+        { label: "Wider page preview", icon: "maximize-2", disabled: previewWidth.value >= previewLimits.value.max, onSelect: () => resizePreview(1) },
+        { label: "Narrower page preview", icon: "minimize-2", disabled: previewWidth.value <= previewLimits.value.min, onSelect: () => resizePreview(-1) },
+      ]
+    : []),
   ...(canWrite.value ? spelling.menuEntries(language.value) : []),
   ...(canDeliver.value ? [{ separator: true } as MenuEntry, { label: engagement.value.reports.length ? "Deliver a new version…" : "Deliver report…", icon: "send", onSelect: () => (deliverOpen.value = true) }] : []),
   ...(canSendLetter.value ? [...(canDeliver.value ? [] : [{ separator: true } as MenuEntry]), { label: "Customer letter…", icon: "mail", onSelect: () => (letterOpen.value = true) }] : []),
@@ -692,7 +700,7 @@ const outlineSections = computed(() => sectionInputs.value.map((s) => ({ id: s.i
       <AvatarStack v-if="peers.length" :people="peers" :size="22" class="ml-2 max-sm:hidden" />
 
       <div class="ml-auto flex shrink-0 items-center gap-1">
-        <button type="button" class="flex h-8 items-center gap-1.5 rounded-md px-2 text-sm font-medium text-ink-2 hover:bg-hover" :aria-pressed="focusMode" :aria-label="focusMode ? 'Exit focus mode' : 'Focus mode'" @click="focusMode = !focusMode">
+        <button type="button" class="flex h-8 items-center gap-1.5 rounded-md px-2 text-sm font-medium text-ink-2 hover:bg-hover" :aria-label="focusMode ? 'Exit focus mode' : 'Focus mode'" @click="focusMode = !focusMode">
           <Icon :name="focusMode ? 'minimize-2' : 'focus'" :size="16" />
           <span :class="!focusMode && 'hidden lg:inline'">{{ focusMode ? "Exit focus" : "Focus" }}</span>
           <span v-if="focusMode" class="hidden lg:inline"><Kbd shortcut="Esc" class="ml-1" /></span>
@@ -706,7 +714,7 @@ const outlineSections = computed(() => sectionInputs.value.map((s) => ({ id: s.i
           </button>
         </Tooltip>
         <Tooltip content="Comments">
-          <button type="button" class="relative grid size-8 place-items-center rounded-md hover:bg-hover hover:text-ink" :class="panelOpen && layout.panel === 'comments' ? 'bg-accent-soft text-accent' : 'text-muted'" aria-label="Comments" :aria-pressed="panelOpen && layout.panel === 'comments'" @click="openPanel('comments')">
+          <button type="button" class="relative grid size-8 place-items-center rounded-md hover:bg-hover hover:text-ink" :class="panelOpen && layout.panel === 'comments' ? 'bg-accent-soft text-accent' : 'text-muted'" :aria-label="openThreadCount ? `Comments, ${openThreadCount} open` : 'Comments'" :aria-pressed="panelOpen && layout.panel === 'comments'" @click="openPanel('comments')">
             <Icon name="message-square" :size="17" />
             <span v-if="openThreadCount" class="absolute right-0.5 top-0.5 min-w-3.5 rounded-full bg-attention px-1 text-[0.59375rem] font-semibold leading-3.5 text-[#2b1d05]">{{ openThreadCount }}</span>
           </button>
@@ -728,7 +736,7 @@ const outlineSections = computed(() => sectionInputs.value.map((s) => ({ id: s.i
         </Tooltip>
 
         <div class="mx-1 hidden h-5 w-px bg-line sm:block" />
-        <ReportDownload class="max-sm:hidden" label="Download the current report" shortcut="Mod+Shift+E" :busy="fileBusy === 'live'" :disabled="!!fileBusy" :password="engagement.pdf.protected" @download="downloadLive" />
+        <ReportDownload class="max-sm:hidden" what="the current report" shortcut="Mod+Shift+E" :busy="fileBusy === 'live'" :disabled="!!fileBusy" :password="engagement.pdf.protected" @download="downloadLive" />
         <!-- In reporting, the engagement header carries the Deliver button. -->
         <Button v-if="canDeliver && engagement.status !== 'reporting'" class="max-sm:hidden" size="sm" variant="secondary" icon="send" @click="deliverOpen = true">
           {{ engagement.reports.length ? "Deliver again" : "Deliver" }}
@@ -756,7 +764,7 @@ const outlineSections = computed(() => sectionInputs.value.map((s) => ({ id: s.i
 
     <div class="flex min-h-0 flex-1">
       <!-- Outline -->
-      <aside v-if="outlineOpen" v-show="!focusMode" class="hidden shrink-0 border-r border-line bg-panel lg:block" :style="{ width: `${layout.outlineWidth}px` }">
+      <div v-if="outlineOpen" v-show="!focusMode" class="hidden shrink-0 border-r border-line bg-panel lg:block" :style="{ width: `${layout.outlineWidth}px` }">
         <ReportOutline
           :sections="outlineSections"
           :active="inView ?? sections[0]?.id ?? null"
@@ -774,7 +782,7 @@ const outlineSections = computed(() => sectionInputs.value.map((s) => ({ id: s.i
           @rename="renameFromOutline"
           @remove="askRemove"
         />
-      </aside>
+      </div>
 
       <!-- The sections -->
       <div ref="canvas" class="sk-canvas sk-scroll relative min-w-0 flex-1 overflow-y-auto" @scroll.passive="onScroll" @click="onCanvasClick">
@@ -871,9 +879,9 @@ const outlineSections = computed(() => sectionInputs.value.map((s) => ({ id: s.i
       </button>
 
       <!-- Right panel -->
-      <aside v-if="panelOpen" v-show="!focusMode" class="hidden shrink-0 flex-col border-l border-line bg-panel lg:flex" :style="{ width: `${layout.panelWidth}px` }">
+      <aside v-if="panelOpen" v-show="!focusMode" aria-label="Report panel" class="hidden shrink-0 flex-col border-l border-line bg-panel lg:flex" :style="{ width: `${layout.panelWidth}px` }">
         <div class="flex shrink-0 items-center border-b border-line">
-          <Tabs class="min-w-0 flex-1" :model-value="layout.panel ?? 'comments'" :tabs="tabs" list-class="border-0" @update:model-value="layout.panel = $event as PanelTab" />
+          <Tabs class="min-w-0 flex-1" :model-value="layout.panel ?? 'comments'" :tabs="tabs" aria-label="Report panel" list-class="border-0" @update:model-value="layout.panel = $event as PanelTab" />
           <button type="button" aria-label="Close report panel" class="sk-icon-button mr-1" @click="layout.panel = null"><Icon name="x" :size="16" /></button>
         </div>
         <div class="sk-scroll min-h-0 flex-1 overflow-y-auto">
@@ -953,7 +961,7 @@ const outlineSections = computed(() => sectionInputs.value.map((s) => ({ id: s.i
     </Sheet>
     <Sheet v-model:open="mobilePanel" side="bottom" label="Report panel">
       <div class="flex items-center border-b border-line">
-        <Tabs class="min-w-0 flex-1" :model-value="layout.panel ?? 'comments'" :tabs="tabs.filter((t) => t.value !== 'inspect')" list-class="border-0" @update:model-value="layout.panel = $event as PanelTab" />
+        <Tabs class="min-w-0 flex-1" :model-value="layout.panel ?? 'comments'" :tabs="tabs.filter((t) => t.value !== 'inspect')" aria-label="Report panel" list-class="border-0" @update:model-value="layout.panel = $event as PanelTab" />
         <button type="button" aria-label="Close report panel" class="sk-icon-button mr-2" @click="mobilePanel = false"><Icon name="x" :size="16" /></button>
       </div>
       <ReportVersions v-if="layout.panel === 'versions'" :engagement-id="id" :busy="fileBusy" :reload-key="versionsKey" :can-deliver="canDeliver" :password="engagement.pdf.protected" :can-share="engagement.access.canShare" :unseen="engagement.findings.unseen" @share="sharing = $event" @download="(f, n) => download(f, { version: n })" @view="(n) => openPrint({ version: n })" @deliver="deliverOpen = true" />

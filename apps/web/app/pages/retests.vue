@@ -28,7 +28,7 @@ const overdue = computed(() => items.value.filter((i) => i.overdue).length);
         <li v-for="i in items" :key="i.id" class="min-w-0">
           <NuxtLink
             :to="`/findings/${i.id}`"
-            class="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-3 px-4 py-4 outline-none hover:bg-hover focus-visible:bg-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40"
+            class="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-3 px-4 py-4 -outline-offset-2 hover:bg-hover"
           >
             <SeverityBadge :severity="i.severity" variant="square" class="mt-0.5" />
             <span class="min-w-0">

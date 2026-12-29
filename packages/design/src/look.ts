@@ -70,19 +70,19 @@ export function displayOf(v: Partial<Record<keyof Display, unknown>> | null | un
 
 const SURFACES = ["bg", "panel", "raised", "sunken", "line", "line-strong"] as const;
 const TEXTS = ["ink", "ink-2", "muted", "faint"] as const;
-type Greys = Record<(typeof SURFACES)[number] | (typeof TEXTS)[number], string>;
+type Greys = Record<(typeof SURFACES)[number] | "edge" | (typeof TEXTS)[number], string>;
 
 /** The usual greys. The same as in styles/tokens.css. */
 export const COOL_GREYS: { light: Greys; dark: Greys } = {
-  light: { bg: "#f6f7fb", panel: "#ffffff", raised: "#ffffff", sunken: "#eef0f6", line: "#e3e5ef", "line-strong": "#c6cada", ink: "#1c2035", "ink-2": "#42485e", muted: "#5a6177", faint: "#646b81" },
-  dark: { bg: "#11121c", panel: "#191b29", raised: "#222535", sunken: "#131522", line: "#2c3043", "line-strong": "#44495f", ink: "#f2f2fb", "ink-2": "#cacde0", muted: "#a2a7bf", faint: "#9297af" },
+  light: { bg: "#f6f7fb", panel: "#ffffff", raised: "#ffffff", sunken: "#eef0f6", line: "#e3e5ef", "line-strong": "#c6cada", edge: "#878a99", ink: "#1c2035", "ink-2": "#42485e", muted: "#5a6177", faint: "#646b81" },
+  dark: { bg: "#11121c", panel: "#191b29", raised: "#222535", sunken: "#131522", line: "#2c3043", "line-strong": "#44495f", edge: "#686e86", ink: "#f2f2fb", "ink-2": "#cacde0", muted: "#a2a7bf", faint: "#9297af" },
 };
-/** What text stands on. */
+/** What text and fields stand on. */
 const UNDER_TEXT = ["bg", "panel", "raised", "sunken"] as const;
 
 const hue = (degrees: number) => (degrees * Math.PI) / 180;
 
-/** The same lightness with another tint; text moves on until it reads as well as it did. */
+/** The same lightness with another tint; text and the edge of a field move on until they stand out as well as they did. */
 function greys(mode: "light" | "dark", tone: Look["tone"], accent: string): Greys {
   const usual = COOL_GREYS[mode];
   if (tone === "cool") return usual;
@@ -94,6 +94,7 @@ function greys(mode: "light" | "dark", tone: Look["tone"], accent: string): Grey
     return [l, Math.min(strength, c * (surface ? (mode === "light" ? 2.4 : 1.5) : 1)), accentHue];
   };
   const out = Object.fromEntries(SURFACES.map((k) => [k, toHex(tint(usual[k], true))])) as Greys;
+  out.edge = toHex(readable(tint(usual.edge, true), mode === "light" ? -0.004 : 0.004, 3, UNDER_TEXT.map((s) => out[s])));
   for (const k of TEXTS) {
     let lch = tint(usual[k], false);
     const reads = () => UNDER_TEXT.every((s) => contrast(toHex(lch), out[s]) >= Math.min(4.5, contrast(usual[k], usual[s])));
@@ -117,7 +118,7 @@ function colouredMenu(accent: string): Vars {
   const ink = text(0.98, 7);
   return {
     "--sk-bg": panel, "--sk-panel": panel, "--sk-raised": active, "--sk-sunken": step(-0.05),
-    "--sk-line": step(0.08), "--sk-line-strong": step(0.18),
+    "--sk-line": step(0.08), "--sk-line-strong": step(0.18), "--sk-edge": toHex(readable([base[0] + 0.18, c, h], 0.01, 3, [panel, active])),
     "--sk-ink": ink, "--sk-ink-2": text(0.92, 5.5), "--sk-muted": text(0.84, 4.5), "--sk-faint": text(0.8, 4.5),
     "--sk-active": active, "--sk-hover": alpha("#ffffff", 0.08), "--sk-focus": ink,
     // What is selected stands out by its light text: the colour itself is the background here.

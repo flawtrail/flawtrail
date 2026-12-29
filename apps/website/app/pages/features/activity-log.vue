@@ -63,7 +63,7 @@ usePage({
       <div class="min-w-0">
         <h2 class="site-h2">Passwords in a command</h2>
         <p class="mt-4 max-w-[54ch] text-body text-ink-2">A command often has a secret in it. {{ SITE.name }} tells you when it sees one, and takes out only that when you say so.</p>
-        <p class="mt-5 rounded-xl border border-line bg-panel px-5 py-4 font-mono text-[0.8125rem] leading-6 text-ink-2"><span class="block whitespace-nowrap">curl -u test:<del class="bg-attention/15 text-ink decoration-attention">Vinter-2026!</del> $API</span><span class="block whitespace-nowrap">curl -u test:<ins class="bg-accent-soft text-accent no-underline">…</ins> $API</span></p>
+        <p class="mt-5 rounded-xl border border-line bg-panel px-5 py-4 font-mono text-[0.8125rem] leading-6 text-ink-2"><span class="block">curl -u test:<del class="bg-attention/15 text-ink decoration-attention">Vinter-2026!</del> $API</span><span class="block">curl -u test:<ins class="bg-accent-soft text-accent no-underline">…</ins> $API</span></p>
       </div>
       <div>
         <h2 class="site-h2">It stays with the team</h2>

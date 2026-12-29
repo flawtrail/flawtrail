@@ -54,18 +54,16 @@ function onKey(e: KeyboardEvent) {
 <template>
   <!-- What it finds pushes down what comes after: it is used at the end of dialogs, which would cut off a list on top. -->
   <div @keydown="onKey">
-    <TextField v-model="query" icon="user-plus" :placeholder="placeholder" :aria-label="label" autocomplete="off" />
+    <TextField v-model="query" icon="user-plus" :placeholder="placeholder" :aria-label="label" :choices="results.length ? { list: listId, active: `${listId}-${active}` } : {}" autocomplete="off" />
     <ul v-if="results.length" :id="listId" class="mt-1 rounded-md border border-line bg-panel p-1" role="listbox" :aria-label="people ? 'People' : 'People and groups'">
-      <li v-for="(p, i) in results" :key="partyKey(p)" role="option" :aria-selected="i === active">
-        <button type="button" tabindex="-1" :class="['sk-item w-full', i === active && 'bg-hover']" @mouseenter="active = i" @click="pick(p)">
-          <PersonAvatar :person="p" :size="20" />
-          <span class="min-w-0 flex-1 text-left">
-            <span class="block truncate text-sm">{{ p.name }}</span>
-            <span v-if="p.hint" class="block truncate text-xs text-muted">{{ p.kind === "group" ? `Group, ${p.hint}` : p.hint }}</span>
-          </span>
-        </button>
+      <li v-for="(p, i) in results" :id="`${listId}-${i}`" :key="partyKey(p)" role="option" :aria-selected="i === active" class="sk-item" @mouseenter="active = i" @click="pick(p)">
+        <PersonAvatar :person="p" :size="20" />
+        <span class="min-w-0 flex-1 text-left">
+          <span class="block truncate text-sm">{{ p.name }}</span>
+          <span v-if="p.hint" class="block truncate text-xs text-muted">{{ p.kind === "group" ? `Group, ${p.hint}` : p.hint }}</span>
+        </span>
       </li>
     </ul>
-    <p v-else-if="query.trim().length >= 2 && !searching" class="mt-1 text-xs text-muted">{{ failed ? "Couldn't search. Try again." : `No other matches for “${query.trim()}”.` }}</p>
+    <p v-else-if="query.trim().length >= 2 && !searching" role="status" class="mt-1 text-xs text-muted">{{ failed ? "Couldn't search. Try again." : `No other matches for “${query.trim()}”.` }}</p>
   </div>
 </template>

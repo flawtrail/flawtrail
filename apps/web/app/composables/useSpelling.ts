@@ -20,6 +20,8 @@ export function useSpelling() {
     const before = saved.value.ignored;
     saved.value = { ...saved.value, ignored: [...before, key].slice(-MAX_IGNORED) };
     toast.info("This word is now ignored in this browser.", {
+      id: "spelling-ignored",
+      duration: Infinity,
       action: { label: "Undo", onClick: () => (saved.value = { ...saved.value, ignored: saved.value.ignored.filter((k) => k !== key) }) },
     });
   }

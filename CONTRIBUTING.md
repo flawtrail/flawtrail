@@ -78,6 +78,9 @@ A few things the tests insist on:
 
 - every request that changes something records it in the audit log;
 - pages show no console errors, in light or dark mode, on a desktop or a phone;
+- everybody can use every page: WCAG 2.2 AA, checked with axe over each page
+  (`apps/web/e2e/accessibility.spec.ts`) and with the keyboard alone (`by-keyboard.spec.ts`).
+  What can be dragged needs another way too;
 - access is decided on the server. Hiding a button is not enough.
 
 Please add a test for what you change. For anything people see, add a screenshot

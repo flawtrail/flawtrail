@@ -158,7 +158,7 @@ const loses = computed(() => {
         <div v-else class="flex flex-col gap-2">
           <span class="sk-label">People</span>
           <ul v-if="members.length" class="divide-y divide-line rounded-md border border-line">
-            <li v-for="m in members" :key="m.id" :class="['flex min-h-11 items-center gap-2.5 px-2.5 py-1.5', !m.active && 'opacity-55']">
+            <li v-for="m in members" :key="m.id" :class="['flex min-h-11 items-center gap-2.5 px-2.5 py-1.5', !m.active && 'sk-past grayscale']">
               <PersonAvatar :person="m" :size="22" />
               <span class="min-w-0 flex-1">
                 <span class="block truncate text-sm text-ink">{{ m.name }}</span>

@@ -62,7 +62,7 @@ onMounted(() => {
           </NuxtLink>
         </li>
       </ul>
-      <table class="sk-table sk-directory hidden @[56rem]/page:table">
+      <table aria-label="Customers" class="sk-table sk-directory hidden @[56rem]/page:table">
         <thead>
           <tr>
             <th class="w-full">Customer</th>
@@ -77,7 +77,7 @@ onMounted(() => {
         <tbody>
           <tr v-for="c in items" :key="c.id" data-href @click="navigateTo(`${at}/${c.id}`)">
             <td class="max-w-0">
-              <NuxtLink :to="`${at}/${c.id}`" class="flex min-w-0 items-baseline gap-2.5 outline-none focus-visible:underline" @click.stop>
+              <NuxtLink :to="`${at}/${c.id}`" class="flex min-w-0 items-baseline gap-2.5" @click.stop>
                 <span class="font-medium text-ink [overflow-wrap:anywhere]">{{ c.name }}</span>
                 <span class="font-mono text-xs text-muted">{{ c.key }}</span>
                 <Tag v-if="c.archived" class="shrink-0">Archived</Tag>

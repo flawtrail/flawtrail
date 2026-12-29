@@ -117,14 +117,14 @@
     padding: 0 0.625rem;
     border-radius: var(--sk-radius-md);
     background: var(--sk-panel);
-    border: 1px solid var(--sk-line);
+    border: 1px solid var(--sk-edge);
     color: var(--sk-ink);
     font-family: inherit;
     font-size: var(--sk-text-sm);
     transition: border-color 120ms, box-shadow 120ms;
   }
   .sk-input:hover {
-    border-color: var(--sk-line-strong);
+    border-color: var(--sk-faint);
   }
   .sk-input:focus,
   .sk-input:focus-within,
@@ -181,7 +181,7 @@
     position: absolute;
     inset: 0;
     z-index: 20;
-    border: 1px solid var(--sk-line);
+    border: 1px solid var(--sk-edge);
     border-radius: inherit;
     pointer-events: none;
   }
@@ -237,6 +237,7 @@
   .sk-segmented-item:is([data-state="checked"], :has(> input:checked)) {
     background: var(--sk-active);
     color: var(--sk-ink);
+    box-shadow: inset 0 -3px 0 var(--sk-accent), -1px 0 0 var(--sk-line), 0 -1px 0 var(--sk-line);
   }
   .sk-segmented-item:is([data-focus-visible], :has(> input:focus-visible)) {
     box-shadow: inset 0 0 0 2px var(--sk-accent), -1px 0 0 var(--sk-line), 0 -1px 0 var(--sk-line);
@@ -366,9 +367,4 @@
     line-height: 1.625;
     color: var(--sk-ink-2);
   }
-}
-
-/* Somebody who asked for more contrast sees where a field is. */
-html[data-contrast="high"] .sk-input:not(:focus, :focus-within, [aria-invalid="true"]) {
-  border-color: var(--sk-line-strong);
 }

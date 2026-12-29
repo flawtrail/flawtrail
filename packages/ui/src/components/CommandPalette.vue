@@ -9,6 +9,9 @@ import Kbd from "./Kbd.vue";
 import Spinner from "./Spinner.vue";
 import type { CommandItem } from "../types";
 
+// What is put on it, such as the language, is for the dialog.
+defineOptions({ inheritAttrs: false });
+
 const props = withDefaults(
   defineProps<{
     commands: CommandItem[];
@@ -16,7 +19,7 @@ const props = withDefaults(
     remote?: CommandItem[];
     remoteLoading?: boolean;
     placeholder?: string;
-    /** What the field is, for screen readers. */
+    /** What the field and the dialog are called, for screen readers. */
     label?: string;
     groupOrder?: string[];
   }>(),
@@ -128,7 +131,7 @@ function onKeydown(e: KeyboardEvent) {
     <Teleport to="body">
       <Dialog.Backdrop class="sk-fade fixed inset-0 z-[90] bg-[var(--sk-scrim)] backdrop-blur-[3px]" />
       <Dialog.Positioner class="fixed inset-0 z-[91] flex items-start justify-center p-3 sm:pt-[14vh]">
-        <Dialog.Content class="sk-float sk-dialog flex max-h-[80dvh] sm:max-h-[min(580px,72vh)] w-full max-w-[620px] flex-col overflow-hidden outline-none" :aria-label="$t('ui.palette.title')">
+        <Dialog.Content class="sk-float sk-dialog flex max-h-[80dvh] sm:max-h-[min(580px,72vh)] w-full max-w-[620px] flex-col overflow-hidden outline-none" :aria-label="label ?? $t('ui.palette.title')" v-bind="$attrs">
           <div class="flex h-14 shrink-0 items-center gap-2.5 border-b border-line px-4">
             <button v-if="page" type="button" class="flex h-9 shrink-0 items-center gap-1 rounded-md bg-active px-2 text-xs font-semibold text-accent" :aria-label="$t('ui.palette.back')" @click="goBack">
               <ChevronLeft :size="16" /><span class="hidden sm:inline">{{ page.title }}</span>
@@ -141,8 +144,9 @@ function onKeydown(e: KeyboardEvent) {
               :aria-label="label ?? $t('ui.palette.label')"
               class="h-full min-w-0 flex-1 bg-transparent text-[1rem] outline-none sm:text-md"
               role="combobox"
-              aria-expanded="true"
-              aria-controls="sk-palette-list"
+              :aria-expanded="!!flat.length"
+              :aria-controls="flat.length ? 'sk-palette-list' : undefined"
+              aria-autocomplete="list"
               :aria-activedescendant="flat[active] ? `sk-cmd-${active}` : undefined"
               @keydown="onKeydown"
             />
@@ -151,13 +155,14 @@ function onKeydown(e: KeyboardEvent) {
               <X :size="17" />
             </Dialog.CloseTrigger>
           </div>
-          <div id="sk-palette-list" ref="list" role="listbox" class="min-h-0 flex-1 overflow-y-auto p-1.5">
-            <div v-if="!flat.length" class="px-3 py-10 text-center text-sm text-muted">
-              <template v-if="remoteLoading">{{ $t("ui.palette.searching") }}</template>
-              <template v-else>{{ $t("ui.palette.nothing", { query }) }}</template>
-            </div>
-            <div v-for="g in grouped" :key="g.label" class="mb-1">
-              <div class="px-2.5 pt-3 pb-1.5 text-2xs font-semibold tracking-wider text-muted uppercase">{{ g.label }}</div>
+          <div role="status" :class="flat.length ? 'sr-only' : 'px-4.5 py-11.5 text-center text-sm text-muted'">
+            <template v-if="flat.length">{{ query.trim() ? $t("ui.palette.found", { count: flat.length }) : "" }}</template>
+            <template v-else-if="remoteLoading">{{ $t("ui.palette.searching") }}</template>
+            <template v-else>{{ $t("ui.palette.nothing", { query }) }}</template>
+          </div>
+          <div v-if="flat.length" id="sk-palette-list" ref="list" role="listbox" :aria-label="page?.title ?? label ?? $t('ui.palette.label')" class="relative min-h-0 flex-1 overflow-y-auto p-1.5">
+            <div v-for="(g, n) in grouped" :key="g.label" role="group" :aria-labelledby="`sk-palette-group-${n}`" class="mb-1">
+              <div :id="`sk-palette-group-${n}`" class="px-2.5 pt-3 pb-1.5 text-2xs font-semibold tracking-wider text-muted uppercase">{{ g.label }}</div>
               <div
                 v-for="{ item, index } in g.items"
                 :id="`sk-cmd-${index}`"
@@ -169,14 +174,15 @@ function onKeydown(e: KeyboardEvent) {
                 @mousemove="active = index"
                 @click="choose(item)"
               >
+                <!-- The parts stand close together: without a comma they would be read as one word. -->
                 <Icon v-if="item.icon" :name="item.icon" :size="16" class="text-muted" />
                 <span class="min-w-0 flex-1 truncate text-sm">
-                  <template v-if="item.within"><span class="text-muted">{{ item.within }}</span><ChevronRight :size="13" class="mx-1 inline text-faint" aria-hidden="true" /></template>
+                  <template v-if="item.within"><span class="text-muted">{{ item.within }}</span><span class="sr-only">, </span><ChevronRight :size="13" class="mx-1 inline text-faint" aria-hidden="true" /></template>
                   <span :class="(item.within || item.detail) && 'font-semibold text-ink'">{{ item.label }}</span>
-                  <span v-if="item.detail" class="ml-2 text-muted">{{ item.detail }}</span>
+                  <span v-if="item.detail" class="ml-2 text-muted"><span class="sr-only">, </span>{{ item.detail }}</span>
                 </span>
-                <span v-if="item.hint" class="max-w-[40%] truncate text-xs text-faint">{{ item.hint }}</span>
-                <Kbd v-if="item.shortcut" :shortcut="item.shortcut" />
+                <span v-if="item.hint" class="max-w-[40%] truncate text-xs text-faint"><span class="sr-only">, </span>{{ item.hint }}</span>
+                <template v-if="item.shortcut"><span class="sr-only">, </span><Kbd :shortcut="item.shortcut" /></template>
                 <ChevronRight v-if="item.children" :size="14" class="text-faint" />
               </div>
             </div>

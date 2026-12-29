@@ -98,7 +98,7 @@ function toggleLabel(key: string, on: boolean) {
 
     <form @submit.prevent="save">
       <SettingsSection title="Provider" description="Use Anthropic, any service with an OpenAI-compatible API (including models you host yourself) or Azure OpenAI in your own tenant.">
-        <Segmented v-model="form.provider" :options="[...PROVIDERS]" full />
+        <Segmented v-model="form.provider" aria-label="Provider" :options="[...PROVIDERS]" full />
         <TextField v-model="form.baseUrl" autocomplete="off" :label="form.provider === 'azure' ? 'Endpoint' : 'Base URL'" :help="baseUrlHint" placeholder="https://" />
         <div v-if="form.provider === 'azure'" class="grid grid-cols-2 gap-4">
           <TextField v-model="form.azureDeployment" label="Deployment" />

@@ -101,23 +101,26 @@ async function create(templateId?: string) {
           autofocus
           class="flex-1"
           aria-label="Search templates"
+          :choices="flat.length ? { list: 'new-finding-templates', active: `new-finding-template-${active}` } : {}"
           @keydown.down.prevent="move(1)"
           @keydown.up.prevent="move(-1)"
           @enter="flat[active] && create(flat[active]!.id)"
         />
         <Select v-if="systems.length" v-model="systemId" :options="systemOptions" class="sm:w-56" aria-label="System" />
       </div>
-      <div class="sk-scroll -mx-1 max-h-[46vh] overflow-y-auto px-1" role="listbox" aria-label="Finding templates">
-        <template v-for="g in groups" :key="g.category">
-          <p class="sticky top-0 z-10 bg-raised px-2 pb-1 pt-3 text-xs font-medium text-muted first:pt-1">{{ g.category }}</p>
+      <div v-if="flat.length" id="new-finding-templates" class="sk-scroll -mx-1 max-h-[46vh] overflow-y-auto px-1" role="listbox" aria-label="Finding templates">
+        <div v-for="g in groups" :key="g.category" role="group" :aria-label="g.category" class="group/part">
+          <p class="sticky top-0 z-10 bg-raised px-2 pb-1 pt-3 text-xs font-medium text-muted group-first/part:pt-1" aria-hidden="true">{{ g.category }}</p>
           <button
             v-for="t in g.items"
+            :id="`new-finding-template-${flat.indexOf(t)}`"
             :key="t.id"
             type="button"
+            tabindex="-1"
             role="option"
             :data-template-index="flat.indexOf(t)"
             :aria-selected="flat.indexOf(t) === active"
-            class="flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left text-sm text-ink hover:bg-hover aria-selected:bg-active"
+            class="flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left text-sm text-ink hover:bg-hover aria-selected:bg-active aria-selected:outline-2 aria-selected:-outline-offset-2 aria-selected:outline-(--sk-focus)"
             :disabled="saving"
             @mousemove="active = flat.indexOf(t)"
             @click="create(t.id)"
@@ -126,11 +129,11 @@ async function create(templateId?: string) {
             <span class="min-w-0 flex-1 truncate">{{ t.title }}</span>
             <Icon v-if="flat.indexOf(t) === active" name="corner-down-left" :size="13" class="text-faint" />
           </button>
-        </template>
-        <p v-if="!flat.length && !error" class="px-2 py-8 text-center text-sm text-muted">
-          {{ ws?.templates.length ? "No template matches. Start a blank finding instead." : "The library has no finding templates yet." }}
-        </p>
+        </div>
       </div>
+      <p v-else-if="!error" role="status" class="px-2 py-8 text-center text-sm text-muted">
+        {{ ws?.templates.length ? "No template matches. Start a blank finding instead." : "The library has no finding templates yet." }}
+      </p>
       <p v-if="error" class="text-sm text-danger" role="alert">{{ error }}</p>
     </div>
     <template v-if="mode === 'blank'" #footer>

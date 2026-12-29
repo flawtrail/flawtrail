@@ -6,6 +6,7 @@ import { join } from "node:path";
 import type { APIRequestContext, Page } from "@playwright/test";
 import { encryptSecret, hashPassword, db, and, count, each, there } from "@flawtrail/db";
 import { newTotpSecret, totpCode, totpStep } from "../server/utils/totp";
+import { expectUsable } from "./accessible";
 import { tokenFor } from "./agent-helpers";
 import { seedAdmin } from "./env";
 import { expect, expectNoHorizontalOverflow, test } from "./fixtures";
@@ -166,6 +167,7 @@ test("connect an app: sign in with a second step, choose, allow, and it works un
   await expect(report).not.toBeChecked();
   await expect(waits).toBeVisible();
   await expect(cannot).toHaveCount(0);
+  await expectUsable(page, "/oauth/authorize");
   await allow.click();
   await page.getByText("You can close this page.").waitFor();
   const answer = await app.answer();

@@ -104,7 +104,7 @@ const menu = computed<MenuEntry[]>(() => [
         </h1>
         <div class="sk-rep-tools">
           <Tooltip v-if="openThreads" :content="plural(openThreads, 'open comment')">
-            <button type="button" class="inline-flex h-6 items-center gap-1 rounded-full bg-[var(--sk-attention-soft)] px-2 text-xs font-semibold tabular-nums text-warning" @click="emit('comments')">
+            <button type="button" class="inline-flex h-6 items-center gap-1 rounded-full bg-[var(--sk-attention-soft)] px-2 text-xs font-semibold tabular-nums text-warning" :aria-label="plural(openThreads, 'open comment')" @click="emit('comments')">
               <Icon name="message-square" :size="12" />{{ openThreads }}
             </button>
           </Tooltip>

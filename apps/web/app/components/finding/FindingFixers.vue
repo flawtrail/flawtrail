@@ -26,7 +26,7 @@ function add(key: string | null) {
   <ul class="flex flex-col">
     <li v-for="p in fixers" :key="partyKey(p)" class="sk-fact-line group/row text-sm">
       <span class="flex min-w-0 flex-1"><PersonCard :person="p" :size="18" /></span>
-      <button v-if="editable" type="button" class="grid h-(--fact-line) w-5 shrink-0 place-items-center rounded text-faint opacity-0 max-lg:w-9 max-lg:opacity-100 pointer-coarse:w-9 pointer-coarse:opacity-100 hover:bg-hover hover:text-ink focus-visible:opacity-100 group-hover/row:opacity-100" :aria-label="`Unassign ${p.name}`" @click="emit('remove', p)">
+      <button v-if="editable" type="button" class="grid h-(--fact-line) w-6 shrink-0 place-items-center rounded text-faint opacity-0 max-lg:w-9 max-lg:opacity-100 pointer-coarse:w-9 pointer-coarse:opacity-100 hover:bg-hover hover:text-ink focus-visible:opacity-100 group-hover/row:opacity-100" :aria-label="`Unassign ${p.name}`" @click="emit('remove', p)">
         <Icon name="x" :size="12" />
       </button>
     </li>

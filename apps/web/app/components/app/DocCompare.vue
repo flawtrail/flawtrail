@@ -13,7 +13,7 @@ defineProps<{ rows: DiffRow[]; all?: boolean }>();
       <div v-else-if="r.kind === 'added'" class="sk-cmp-add">{{ r.block.text || $t("findings.changes.empty") }}</div>
       <div v-else-if="r.kind === 'removed'" class="sk-cmp-del">{{ r.block.text || $t("findings.changes.empty") }}</div>
       <div v-else class="sk-cmp-chg">
-        <span v-for="(p, j) in r.parts" :key="j" :class="p.added ? 'sk-diff-add' : p.removed ? 'sk-diff-del' : ''">{{ p.value }}</span>
+        <component :is="p.added ? 'ins' : p.removed ? 'del' : 'span'" v-for="(p, j) in r.parts" :key="j" :class="p.added ? 'sk-diff-add' : p.removed ? 'sk-diff-del' : ''">{{ p.value }}</component>
       </div>
     </template>
   </div>

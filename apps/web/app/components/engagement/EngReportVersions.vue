@@ -23,7 +23,7 @@ const { busy, download } = useReportFiles(() => props.engagementId);
         <p class="truncate text-xs text-muted" :title="fullDate(r.createdAt)">{{ formatDate(r.createdAt, { day: "numeric", month: "short", year: "numeric" }) }}{{ r.author ? `, by ${r.author}` : "" }}</p>
         <p v-if="r.note" class="mt-0.5 line-clamp-2 text-xs text-muted">{{ r.note }}</p>
       </div>
-      <ReportDownload size="xs" :label="`Download version ${r.versionLabel || r.number}`" :busy="busy === `v${r.number}`" :disabled="!!busy" :password="password" @download="(f) => download(f, { version: r.number })" />
+      <ReportDownload size="xs" :what="`version ${r.versionLabel || r.number}`" :busy="busy === `v${r.number}`" :disabled="!!busy" :password="password" @download="(f) => download(f, { version: r.number })" />
     </li>
   </ul>
   <p v-else class="text-sm text-faint">No report delivered yet.</p>

@@ -45,6 +45,23 @@ export interface VideoChapter {
   text?: string;
 }
 
+/** What is written on a film's controls, for a page in another language. */
+export interface VideoWords {
+  play: string;
+  pause: string;
+  again: string;
+  time: string;
+  /** Between two times: "0:12 of 0:41". */
+  of: string;
+  soundOff: string;
+  soundOn: string;
+  volume: string;
+  full: string;
+  leaveFull: string;
+  broken: string;
+  file: string;
+}
+
 /** Colours that belong together, such as those of a theme. */
 export interface ColorGroup {
   label: string;

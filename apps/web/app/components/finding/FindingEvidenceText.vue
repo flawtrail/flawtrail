@@ -84,7 +84,7 @@ defineExpose({ strip, putBack });
     </div>
     <Button v-else-if="text" variant="ghost" size="xs" square icon="copy" :aria-label="`Copy the ${label.toLowerCase()}`" class="absolute right-1 top-1 z-10 bg-sunken opacity-0 group-hover/code:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100" @click="copy" />
 
-    <div :class="['proof-text sk-scroll', prose && 'proof-prose', used && 'proof-used', folded ? 'max-h-[276px] overflow-y-hidden' : '', quiet && 'pointer-coarse:pt-6']" :style="rows ? { minHeight: `calc(${rows * 1.55}em + 1rem)` } : undefined">
+    <div :class="['proof-text sk-scroll', prose && 'proof-prose', used && 'proof-used', folded ? 'max-h-[276px] overflow-y-hidden' : '', quiet && 'pointer-coarse:pt-6']" :role="editable ? undefined : 'group'" :aria-label="editable ? undefined : label" :tabindex="editable ? undefined : 0" :style="rows ? { minHeight: `calc(${rows * 1.55}em + 1rem)` } : undefined">
       <pre :aria-hidden="editable || undefined"><HttpMessage v-if="http" :text="shown" /><code v-else>{{ shown }}</code></pre>
       <textarea
         v-if="editable"

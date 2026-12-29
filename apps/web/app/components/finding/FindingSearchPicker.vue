@@ -92,24 +92,25 @@ function onKey(e: KeyboardEvent) {
           v-model="q"
           type="text"
           :placeholder="placeholder ?? 'Search'"
+          :aria-label="placeholder ?? 'Search'"
           class="h-9 min-w-0 flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-faint"
           role="combobox"
-          aria-expanded="true"
+          :aria-expanded="!!rows.length"
           aria-autocomplete="list"
-          :aria-controls="listId"
+          :aria-controls="rows.length ? listId : undefined"
           :aria-activedescendant="rows.length ? `${listId}-${active}` : undefined"
           @keydown="onKey"
         />
         <Spinner v-if="loading" :size="13" />
       </div>
-      <ul :id="listId" class="sk-scroll max-h-72 overflow-y-auto p-1" role="listbox" aria-label="Choices">
+      <ul v-if="rows.length" :id="listId" class="sk-scroll max-h-72 overflow-y-auto p-1" role="listbox" aria-label="Choices">
         <li
           v-for="(r, i) in rows"
           :id="`${listId}-${i}`"
           :key="r.value"
           role="option"
           :aria-selected="r.value === value"
-          :class="['flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-sm', i === active ? 'bg-hover text-ink' : 'text-ink-2']"
+          :class="['flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-sm', i === active ? 'bg-hover text-ink outline-2 -outline-offset-2 outline-(--sk-focus)' : 'text-ink-2']"
           @mouseenter="active = i"
           @mousedown.prevent="choose(r)"
         >
@@ -118,8 +119,8 @@ function onKey(e: KeyboardEvent) {
           <span v-if="r.hint" class="max-w-[45%] shrink-0 truncate text-xs text-faint">{{ r.hint }}</span>
           <Icon v-if="r.value === value" name="check" :size="14" class="shrink-0 text-accent" />
         </li>
-        <li v-if="!rows.length && !loading" class="px-2 py-3 text-center text-sm text-muted">{{ failed ? "Couldn't search. Try again." : (empty ?? "Nothing matches.") }}</li>
       </ul>
+      <p v-else-if="!loading" role="status" class="px-3 py-4 text-center text-sm text-muted">{{ failed ? "Couldn't search. Try again." : (empty ?? "Nothing matches.") }}</p>
     </template>
   </Popover>
 </template>

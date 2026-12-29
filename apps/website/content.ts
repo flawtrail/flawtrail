@@ -60,6 +60,8 @@ type Node = string | [string, Record<string, unknown>, ...Node[]];
 export function adapt(node: Node, file: string) {
   if (typeof node === "string") return;
   const [tag, at, ...inside] = node;
+  // The corner of a table with names along two sides. There is nothing in it, so it is no heading.
+  if (tag === "th" && !inside.length) node[0] = "td";
   if (tag === "a" && typeof at.href === "string") at.href = linkFrom(file, at.href);
   if (tag === "img" && typeof at.src === "string" && !/^[a-z]+:/i.test(at.src)) {
     const picture = posix.join(posix.dirname(file), at.src);

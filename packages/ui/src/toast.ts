@@ -13,6 +13,7 @@ export function clearSaveBar() {
   else document.documentElement.style.removeProperty("--sk-toast-bottom");
 }
 
+/** With the only way back in it, a message stays until it is closed: `duration: Infinity`, and an `id` so that the next one takes its place. */
 type Opts = { description?: string; duration?: number; action?: { label: string; onClick: () => void }; id?: string };
 
 function create(type: "success" | "error" | "info" | "loading" | "warning", title: string, opts: Opts = {}) {

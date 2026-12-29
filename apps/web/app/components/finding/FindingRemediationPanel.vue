@@ -161,7 +161,7 @@ async function cancelRetest() {
       <div v-if="a.canRemediate && (status === 'open' || status === 'in_progress')" class="sk-fact">
         <dt class="sr-only">Change status</dt>
         <dd class="col-start-2">
-          <Segmented :model-value="status" size="xs" :options="[{ label: 'Open', value: 'open' }, { label: 'In progress', value: 'in_progress' }]" @update:model-value="(v) => v && setStatus(v)" />
+          <Segmented :model-value="status" size="xs" aria-label="Remediation status" :options="[{ label: 'Open', value: 'open' }, { label: 'In progress', value: 'in_progress' }]" @update:model-value="(v) => v && setStatus(v)" />
         </dd>
       </div>
       <div class="sk-fact">
@@ -189,7 +189,7 @@ async function cancelRetest() {
             type="text"
             placeholder="Ticket key or link"
             aria-label="Ticket"
-            class="-mx-1.5 h-(--fact-row) w-[calc(100%+0.75rem)] rounded-md bg-transparent px-1.5 text-sm text-ink-2 outline-none placeholder:text-muted hover:bg-hover focus:bg-panel focus:ring-1 focus:ring-line-strong"
+            class="-mx-1.5 h-(--fact-row) w-[calc(100%+0.75rem)] rounded-md bg-transparent px-1.5 text-sm text-ink-2 outline-none placeholder:text-muted hover:bg-hover focus:bg-panel focus:ring-1 focus:ring-accent"
             @keydown.enter="($event.target as HTMLInputElement).blur()"
             @blur="saveTicket"
           />
@@ -233,6 +233,7 @@ async function cancelRetest() {
           v-if="last === 'result'"
           v-model="result"
           full
+          aria-label="Result of the retest"
           :options="[
             { label: 'Fixed', value: 'passed', icon: 'shield-check' },
             { label: 'Still open', value: 'failed', icon: 'shield-x' },

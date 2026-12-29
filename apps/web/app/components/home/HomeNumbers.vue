@@ -10,10 +10,12 @@ const numbers = computed(() => [
 </script>
 
 <template>
-  <dl :aria-label="$t('home.numbers.label')" class="sk-card grid grid-cols-2 gap-px overflow-hidden bg-line @[30rem]/widget:grid-cols-4">
-    <NuxtLink v-for="n in numbers" :key="n.label" :to="n.to" class="flex flex-col gap-1 bg-panel p-4 hover:bg-accent-soft focus-visible:bg-accent-soft">
-      <dt class="order-2 text-xs font-medium text-muted">{{ n.label }}</dt>
-      <dd :class="['order-1 font-display text-[1.75rem] font-bold leading-tight tabular-nums', (n.value && n.tone) || 'text-ink']">{{ n.value }}</dd>
-    </NuxtLink>
-  </dl>
+  <ul :aria-label="$t('home.numbers.label')" class="sk-card grid grid-cols-2 gap-px overflow-hidden bg-line @[30rem]/widget:grid-cols-4">
+    <li v-for="n in numbers" :key="n.label" class="grid">
+      <NuxtLink :to="n.to" class="flex flex-col gap-1 bg-panel p-4 hover:bg-accent-soft focus-visible:bg-accent-soft">
+        <span class="order-2 text-xs font-medium text-muted">{{ n.label }}</span>
+        <span :class="['order-1 font-display text-[1.75rem] font-bold leading-tight tabular-nums', (n.value && n.tone) || 'text-ink']">{{ n.value }}</span>
+      </NuxtLink>
+    </li>
+  </ul>
 </template>

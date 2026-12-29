@@ -57,6 +57,7 @@ engines to stay away.
 | The name, the description, the address of the code | `site.ts` |
 | Who makes it, who customers make an agreement with, from when the terms hold, and the address of the demo | `site.ts` |
 | What the terms, the privacy page and the data processing agreement say | `app/pages/{terms,data-processing}.vue`, and `locales/*/privacy.json`. Have a lawyer read a change |
+| What the page about accessibility says | `locales/*/accessibility.json`. It says what was checked and when (the date is in `app/pages/accessibility.vue`), so check before you change it |
 | What the front page, the prices, *About*, the privacy page, the film and the menus say | `locales/en`, and the same in the other languages. After a change in English, `pnpm i18n:sync` says what to look at in them |
 | Which languages there are, and which pages are in them | `app/utils/languages.ts`. [How to add one](../../docs/TRANSLATING.md#the-website) |
 | Which guides there are, in what order, and what they are called | `guides.ts` |
@@ -78,3 +79,13 @@ gives it the texts of that language only.
 AI tools are connected, that every file in `docs/` has a page, and that the name of the
 project is written in one place. The build fails when a link leads nowhere, or a page
 isn't in the sitemap.
+
+The website follows WCAG 2.2 at level AA. `e2e` tests what can be tested of that, in Chrome and on
+the finished website: every page in light and dark, on a computer and on a phone, and what the
+keyboard does. A new page is in it by itself; a new menu or dialog needs a line in
+`e2e/accessibility.spec.ts`. GitHub runs it on every pull request, after the build.
+
+```sh
+pnpm --filter @flawtrail/website build
+pnpm --filter @flawtrail/website test:e2e
+```

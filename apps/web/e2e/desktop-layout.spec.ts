@@ -195,7 +195,7 @@ test("all engagement tabs fit beside navigation and closing report comments rest
   await tabs.getByRole("link", { name: "Report" }).click();
   const preview = page.getByRole("region", { name: "Page preview" });
   await expect(preview).toBeVisible();
-  await page.getByRole("button", { name: "Comments", exact: true }).click();
+  await page.getByRole("button", { name: /^Comments/ }).click();
   await expect(preview).toBeHidden();
   const scores = page.locator(".sk-rep-sheet .sk-c-scale td, .sk-rep-sheet .sk-c-findings td");
   await expect(scores.first()).toBeVisible();

@@ -18,7 +18,7 @@ a { color: var(--sk-accent); }
 code, pre, kbd, textarea.code, input.code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 12px; }
 pre { margin: 0; padding: 10px 12px; overflow: auto; background: var(--sk-sunken); border-radius: 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
 label { display: block; margin-bottom: 4px; font-weight: 500; }
-input:not([type="checkbox"], [type="radio"]), select, textarea { width: 100%; padding: 7px 10px; color: var(--sk-ink); background: var(--sk-panel); border: 1px solid var(--sk-line-strong); border-radius: 6px; font: inherit; }
+input:not([type="checkbox"], [type="radio"]), select, textarea { width: 100%; padding: 7px 10px; color: var(--sk-ink); background: var(--sk-panel); border: 1px solid var(--sk-edge); border-radius: 6px; font: inherit; }
 input[type="color"] { width: 56px; height: 34px; padding: 4px; cursor: pointer; }
 input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
 input[type="color"]::-webkit-color-swatch { border: 1px solid rgb(127 127 150 / 0.35); border-radius: 3px; }

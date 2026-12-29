@@ -98,6 +98,7 @@ const lang = computed(() => f.value.engagement.language);
           <Tabs
             v-model="tab"
             list-class="px-0!"
+            aria-label="About this finding"
             :tabs="[
               { label: 'Discussion', value: 'discussion', count: inOneLine(threads.filter((t) => !t.resolved)).length },
               { label: 'Activity', value: 'activity' },

@@ -5,6 +5,7 @@ import { join, relative, resolve, sep } from "node:path";
 import type { APIRequestContext, Page } from "@playwright/test";
 import { encryptSecret, hashPassword, db, count, or, there } from "@flawtrail/db";
 import { newTotpSecret, totpCode, totpStep } from "../server/utils/totp";
+import { expectUsable } from "./accessible";
 import { seedAdmin } from "./env";
 import { expect, expectNoHorizontalOverflow, test } from "./fixtures";
 import { apiAs } from "./helpers";
@@ -120,6 +121,7 @@ test("turn it on, then sign in with a code and with a recovery code", async ({ p
   await page.context().clearCookies();
   await typePassword(page, p);
   await heading(page, "Enter your code");
+  await expectUsable(page, "/second-step");
   await expect(page).toHaveURL(at("/second-step?next=/settings/account"));
   await expectNoHorizontalOverflow(page);
   await page.goto("/findings");
@@ -138,6 +140,7 @@ test("turn it on, then sign in with a code and with a recovery code", async ({ p
   await typePassword(page, p);
   await page.getByRole("link", { name: "Use a recovery code instead" }).click();
   await heading(page, "Use a recovery code");
+  await expectUsable(page, "/second-step with a recovery code");
   await page.getByLabel("Recovery code").fill(codes[3]!.toUpperCase());
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page).toHaveURL(at("/settings/account"));
@@ -266,6 +269,7 @@ test.describe("asked of everyone", () => {
     await page.getByLabel(/six-digit code/).fill(totpCode(secret, totpStep()));
     await page.getByRole("button", { name: "Turn on and continue" }).click();
     await heading(page, "Save your recovery codes");
+    await expectUsable(page, "the recovery codes");
     await expect(page.getByRole("list", { name: "Recovery codes" }).getByRole("listitem")).toHaveCount(10);
     await expectWhole(page);
     await expectNoHorizontalOverflow(page);
@@ -281,12 +285,15 @@ test.describe("asked of everyone", () => {
     const p = await newPerson({ passwordOnce: true });
     await typePassword(page, p, "/findings");
     await heading(page, "Choose your password");
+    await expectUsable(page, "/new-password");
     expect((await page.request.post("/api/auth/second-step/start", { headers: { origin: baseURL } })).status(), "not yet").toBe(401);
     await page.getByLabel("New password").fill("my-own-password-now");
     await page.getByLabel("Repeat the password").fill("my-own-password-now");
     await page.getByRole("button", { name: "Save and continue" }).click();
     await heading(page, "Set up two-factor authentication");
     await expect(page).toHaveURL(at("/second-step/setup?next=/findings"));
+    await expect(page.getByRole("img", { name: /QR code/ })).toBeVisible();
+    await expectUsable(page, "/second-step/setup");
     expect((await page.request.get("/api/account")).status()).toBe(401);
     await expect(page.getByRole("img", { name: /QR code/ })).toBeVisible();
     await page.getByLabel(/six-digit code/).fill(totpCode(await shownSecret(page), totpStep()));

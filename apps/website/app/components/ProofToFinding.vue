@@ -5,8 +5,9 @@ import { FileCode2, Image, RotateCcw, Sparkles } from "@lucide/vue";
 import { DRAFTED } from "#site/demo/story";
 
 // What the AI assistant does in the app: proof in, finding out. It writes once when it
-// comes into sight, and again when somebody presses the button. The words are on the
-// page all along, so nothing moves and nothing is missing without a script.
+// comes into sight, and again when somebody presses the button. That takes less than five
+// seconds: what moves for longer needs a way to stop it. The words are on the page all
+// along, so nothing moves and nothing is missing without a script.
 const ICON = { http: FileCode2, image: Image };
 
 /** How many steps of the draft can be seen: the facts first, then the text word by word. */
@@ -32,7 +33,7 @@ function write() {
     from ||= now;
     const ms = now - from - 700; // It reads the proof first.
     // The facts come one by one, the words faster than anybody types.
-    seen.value = ms < 0 ? 0 : Math.min(ALL, ms < FACTS * 260 ? Math.floor(ms / 260) + 1 : FACTS + Math.floor((ms - FACTS * 260) / 34));
+    seen.value = ms < 0 ? 0 : Math.min(ALL, ms < FACTS * 260 ? Math.floor(ms / 260) + 1 : FACTS + Math.floor((ms - FACTS * 260) / 25));
     if (seen.value < ALL) next = requestAnimationFrame(go);
   };
   next = requestAnimationFrame(go);
@@ -63,10 +64,10 @@ onBeforeUnmount(() => {
       <ul class="mt-1.5 divide-y divide-line rounded-md border border-line-strong">
         <li v-for="p in DRAFTED.proof" :key="p.label" class="flex items-center gap-2.5 px-3 py-2.5">
           <component :is="ICON[p.kind]" :size="15" class="shrink-0 text-muted" role="img" :aria-label="EVIDENCE_META[p.kind].label" />
-          <span :class="['min-w-0 truncate text-ink', p.kind === 'http' ? 'font-mono text-xs' : 'text-sm']">{{ p.label }}</span>
+          <span :class="['min-w-0 text-ink [overflow-wrap:anywhere]', p.kind === 'http' ? 'font-mono text-xs' : 'text-sm']">{{ p.label }}</span>
         </li>
       </ul>
-      <button type="button" :class="[buttonClass({ variant: 'primary', size: 'md' }), 'mt-4 w-full']" :disabled="writing" @click="write">
+      <button type="button" :class="[buttonClass({ variant: 'primary', size: 'md' }), 'mt-4 w-full']" :aria-disabled="writing" @click="writing || write()">
         <component :is="writing ? Sparkles : RotateCcw" :size="15" aria-hidden="true" />{{ writing ? "Writing" : "Write it again" }}
       </button>
     </div>

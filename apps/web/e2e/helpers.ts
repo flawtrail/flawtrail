@@ -17,11 +17,15 @@ export async function engagementIds(api: APIRequestContext): Promise<Record<stri
   return Object.fromEntries(items.map((e) => [e.code, e.id]));
 }
 
-/**
- * The address of every page in app/pages, so that a new one is in it by itself. Those of one
- * thing get a seeded one, and an engagement the one that is given.
- */
-export async function everyPage(admin: APIRequestContext, engagement: string, leftOut: RegExp): Promise<string[]> {
+/** Every page in app/pages as its address, with [id] for what is one of many. A new one is in it by itself. */
+export const pagesBut = (leftOut: RegExp): string[] =>
+  readdirSync(fileURLToPath(new URL("../app/pages", import.meta.url)), { recursive: true, encoding: "utf8" })
+    .map((file) => file.replaceAll("\\", "/"))
+    .filter((file) => file.endsWith(".vue") && !leftOut.test(file))
+    .map((file) => `/${file}`.replace(/(\/index)?\.vue$/, "") || "/");
+
+/** Puts something seeded in the place of every [id], and the given engagement for an engagement. */
+export async function seededIn(admin: APIRequestContext, engagement: string): Promise<(path: string) => string> {
   const first = async (path: string) => {
     const found = (await (await admin.get(path)).json()) as { id: string }[] | { [list: string]: { id: string }[] };
     return (Array.isArray(found) ? found : (Object.values(found).find((v) => Array.isArray(v) && v[0]?.id) ?? []))[0]?.id;
@@ -33,24 +37,22 @@ export async function everyPage(admin: APIRequestContext, engagement: string, le
     ask: await first("/api/test-requests?side=team"),
     customers: await first("/api/customers"),
     systems: await first("/api/systems"),
-    people: await first("/api/users"),
+    people: await first("/api/people"),
     checklists: await first("/api/checklist-templates"),
     components: await first("/api/components"),
     templates: await first("/api/finding-templates"),
     themes: await first("/api/themes"),
   };
-  return readdirSync(fileURLToPath(new URL("../app/pages", import.meta.url)), { recursive: true, encoding: "utf8" })
-    .map((file) => file.replaceAll("\\", "/"))
-    .filter((file) => file.endsWith(".vue") && !leftOut.test(file))
-    .map((file) => `/${file}`.replace(/(\/index)?\.vue$/, "") || "/")
-    .map((path) =>
-      path.replace(/([\w-]+)\/\[(\w+)\]/g, (_, of: string, name: string) => {
-        const id = one[name] ?? one[of];
-        if (!id) throw new Error(`Nothing seeded for ${path}. Say in everyPage what to open, or leave it out.`);
-        return `${of}/${id}`;
-      }),
-    );
+  return (path) =>
+    path.replace(/([\w-]+)\/\[(\w+)\]/g, (_, of: string, name: string) => {
+      const id = one[name] ?? one[of];
+      if (!id) throw new Error(`Nothing seeded for ${path}. Say in seededIn what to open, or leave it out.`);
+      return `${of}/${id}`;
+    });
 }
+
+/** Both together: the address of every page, with something in it. */
+export const everyPage = async (admin: APIRequestContext, engagement: string, leftOut: RegExp): Promise<string[]> => pagesBut(leftOut).map(await seededIn(admin, engagement));
 
 /** As a link in the app does it: the page is made in the browser. It doesn't wait for the page, which may ask first whether to leave. */
 export const goInApp = (page: Page, to: string) =>

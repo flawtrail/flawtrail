@@ -11,7 +11,7 @@ export function hasOverlay(): boolean {
   return !!document.querySelector('[data-part="content"][data-state="open"]:is([data-scope="dialog"], [data-scope="menu"], [data-scope="popover"])');
 }
 
-/** Whether a page's own shortcuts should leave this key alone. */
+/** Whether a page's own shortcuts should leave this key alone: also when this person has turned them off (useSingleKeys). */
 export function keyTaken(ev: KeyboardEvent): boolean {
-  return ev.defaultPrevented || ev.ctrlKey || ev.metaKey || ev.altKey || isWriting(ev.target) || hasOverlay();
+  return ev.defaultPrevented || ev.ctrlKey || ev.metaKey || ev.altKey || isWriting(ev.target) || hasOverlay() || document.documentElement.dataset.singleKeys === "off";
 }

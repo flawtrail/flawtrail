@@ -4,7 +4,7 @@ import { Maximize, Minimize, Pause, Play, RotateCcw, Volume2, VolumeX } from "@l
 import Slider from "./Slider.vue";
 import Spinner from "./Spinner.vue";
 import Tooltip from "./Tooltip.vue";
-import type { VideoChapter } from "../types";
+import type { VideoChapter, VideoWords } from "../types";
 
 // A film with its controls below the picture, where they cover nothing. The line of
 // the time is cut into the chapters. In full screen, the controls go away while it plays.
@@ -23,8 +23,9 @@ const props = withDefaults(
     chapters?: VideoChapter[];
     /** The colour of the dot on the line, at a time in the film. */
     dot?: (seconds: number) => string;
+    words?: VideoWords;
   }>(),
-  { width: 1920, height: 1080, type: "video/mp4", poster: undefined, chapters: () => [], dot: () => "var(--sk-accent)" },
+  { width: 1920, height: 1080, type: "video/mp4", poster: undefined, chapters: () => [], dot: () => "var(--sk-accent)", words: () => ({ play: "Play", pause: "Pause", again: "Play it again", time: "Time", of: "of", soundOff: "Turn the sound off", soundOn: "Turn the sound on", volume: "Volume", full: "Full screen", leaveFull: "Leave full screen", broken: "This browser can't play the film.", file: "Open the file" }) },
 );
 
 const root = ref<HTMLElement>();
@@ -44,10 +45,13 @@ const full = ref(false);
 const idle = ref(false);
 /** Where on the line the pointer is, in seconds. */
 const pointed = ref<number>();
+/** What is written there covers a bit of the film, so Escape takes it away, wherever the focus is. */
+const sendAway = (e: KeyboardEvent) => e.key === "Escape" && (pointed.value = undefined);
+watch(() => pointed.value !== undefined, (there) => (there ? document.addEventListener("keydown", sendAway) : document.removeEventListener("keydown", sendAway)));
 
 const ended = computed(() => time.value >= length.value - 0.05);
 /** What the button does now. */
-const next = computed(() => (playing.value ? { label: "Pause", icon: Pause } : ended.value ? { label: "Play it again", icon: RotateCcw } : { label: "Play", icon: Play }));
+const next = computed(() => (playing.value ? { label: props.words.pause, icon: Pause } : ended.value ? { label: props.words.again, icon: RotateCcw } : { label: props.words.play, icon: Play }));
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 const chapterAt = (s: number) => props.chapters.findLast((c) => c.at <= s + 0.01);
 const now = computed(() => chapterAt(time.value));
@@ -57,7 +61,7 @@ const pieces = computed(() => {
   return starts.map((from, i) => ({ from, to: starts[i + 1] ?? length.value }));
 });
 const part = (s: number, from: number, to: number) => `${Math.min(1, Math.max(0, (s - from) / (to - from))) * 100}%`;
-const said = computed(() => `${clock(time.value)} of ${clock(length.value)}${now.value ? `, ${now.value.title}` : ""}`);
+const said = computed(() => `${clock(time.value)} ${props.words.of} ${clock(length.value)}${now.value ? `, ${now.value.title}` : ""}`);
 
 function play() {
   if (ended.value) seek(0);
@@ -123,6 +127,7 @@ const fills = () => (full.value = !!root.value && document.fullscreenElement ===
 onMounted(() => document.addEventListener("fullscreenchange", fills));
 onBeforeUnmount(() => {
   document.removeEventListener("fullscreenchange", fills);
+  document.removeEventListener("keydown", sendAway);
   cancelAnimationFrame(frame);
   clearTimeout(rest);
 });
@@ -199,14 +204,14 @@ const control = "grid size-9 shrink-0 cursor-pointer place-items-center rounded-
       <button
         v-if="!failed && !started"
         type="button"
-        :aria-label="`Play: ${label}`"
+        :aria-label="`${words.play}: ${label}`"
         class="absolute left-1/2 top-1/2 grid size-14 -translate-x-1/2 -translate-y-1/2 cursor-pointer place-items-center rounded-full bg-accent text-accent-ink shadow-float outline-none transition-transform hover:scale-105 focus-visible:ring-4 focus-visible:ring-[var(--sk-focus)] motion-reduce:transition-none @2xl:size-20"
         @click="begin"
       >
         <Play class="ml-[7%] size-[42%] fill-current" aria-hidden="true" />
       </button>
       <span v-else-if="waiting && playing && !failed" class="absolute left-1/2 top-1/2 grid size-14 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-panel text-ink shadow-float"><Spinner :size="24" /></span>
-      <p v-if="failed" role="alert" class="absolute inset-x-4 bottom-4 mx-auto w-fit rounded-lg bg-panel px-4 py-2.5 text-sm text-ink shadow-float">This browser can't play the film. <a :href="src" class="font-medium text-accent underline underline-offset-2">Open the file</a></p>
+      <p v-if="failed" role="alert" class="absolute inset-x-4 bottom-4 mx-auto w-fit rounded-lg bg-panel px-4 py-2.5 text-sm text-ink shadow-float">{{ words.broken }} <a :href="src" class="font-medium text-accent underline underline-offset-2">{{ words.file }}</a></p>
     </div>
 
     <div
@@ -226,14 +231,14 @@ const control = "grid size-9 shrink-0 cursor-pointer place-items-center rounded-
           :max="length"
           step="0.01"
           :value="time"
-          aria-label="Time"
+          :aria-label="words.time"
           :aria-valuetext="said"
           class="peer absolute inset-0 h-full w-full cursor-pointer appearance-none opacity-0"
           @input="seek(Number(($event.target as HTMLInputElement).value))"
         />
         <span class="pointer-events-none absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full ring-[3px] ring-panel peer-focus-visible:outline-2 peer-focus-visible:outline-offset-[3px] peer-focus-visible:outline-[var(--sk-focus)]" :style="{ left: part(time, 0, length), backgroundColor: dot(time) }" />
-        <p v-if="pointed !== undefined" class="pointer-events-none absolute bottom-full mb-2 w-max max-w-64 rounded-md bg-[#172026] px-2 py-1 text-xs text-white shadow-float dark:bg-[#2a353b]" :style="{ left: part(pointed, 0, length), transform: `translateX(-${part(pointed, 0, length)})` }" aria-hidden="true">
-          <span class="tabular-nums">{{ clock(pointed) }}</span><template v-if="chapterAt(pointed)">&ensp;{{ chapterAt(pointed)!.title }}</template>
+        <p v-if="pointed !== undefined" class="absolute bottom-full w-max max-w-64 pb-2 text-xs text-white" :style="{ left: part(pointed, 0, length), transform: `translateX(-${part(pointed, 0, length)})` }" aria-hidden="true">
+          <span class="block rounded-md bg-[#172026] px-2 py-1 shadow-float dark:bg-[#2a353b]"><span class="tabular-nums">{{ clock(pointed) }}</span><template v-if="chapterAt(pointed)">&ensp;{{ chapterAt(pointed)!.title }}</template></span>
         </p>
       </div>
 
@@ -242,12 +247,12 @@ const control = "grid size-9 shrink-0 cursor-pointer place-items-center rounded-
       </Tooltip>
       <p class="text-sm tabular-nums text-ink-2 @2xl:order-2"><span class="text-ink">{{ clock(time) }}</span> / {{ clock(length) }}</p>
       <div class="flex items-center gap-1 @2xl:order-4">
-        <Tooltip :content="loudness ? 'Sound off' : 'Sound on'" shortcut="M" placement="top" :disabled="full">
-          <button type="button" :class="control" :aria-label="loudness ? 'Turn the sound off' : 'Turn the sound on'" @click="silence"><component :is="loudness ? Volume2 : VolumeX" :size="18" aria-hidden="true" /></button>
+        <Tooltip :content="loudness ? words.soundOff : words.soundOn" shortcut="M" placement="top" :disabled="full">
+          <button type="button" :class="control" :aria-label="loudness ? words.soundOff : words.soundOn" @click="silence"><component :is="loudness ? Volume2 : VolumeX" :size="18" aria-hidden="true" /></button>
         </Tooltip>
-        <Slider v-model="loudness" :aria-label="['Volume']" class="mr-2 hidden w-20 @2xl:pointer-fine:flex" />
-        <Tooltip :content="full ? 'Leave full screen' : 'Full screen'" shortcut="F" placement="top" :disabled="full">
-          <button type="button" :class="control" :aria-label="full ? 'Leave full screen' : 'Full screen'" @click="wholeScreen"><component :is="full ? Minimize : Maximize" :size="18" aria-hidden="true" /></button>
+        <Slider v-model="loudness" :aria-label="words.volume" :format="(v) => `${Math.round(v * 100)} %`" class="mr-2 hidden w-20 @2xl:pointer-fine:flex" />
+        <Tooltip :content="full ? words.leaveFull : words.full" shortcut="F" placement="top" :disabled="full">
+          <button type="button" :class="control" :aria-label="full ? words.leaveFull : words.full" @click="wholeScreen"><component :is="full ? Minimize : Maximize" :size="18" aria-hidden="true" /></button>
         </Tooltip>
       </div>
 

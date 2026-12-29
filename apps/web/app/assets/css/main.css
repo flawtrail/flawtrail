@@ -30,6 +30,11 @@ body {
   background: var(--sk-bg);
 }
 
+/* What gets the focus isn't left behind the bar with the button that saves. */
+.sk-app-page:has([data-save-bar]) {
+  scroll-padding-bottom: 5rem;
+}
+
 /* Navigation never waits for the outgoing view to animate. */
 @media (prefers-reduced-motion: no-preference) {
   .sk-app-page { animation: sk-arrive 230ms var(--ease-out-quint); }
@@ -90,6 +95,8 @@ body {
     background: var(--sk-active);
   }
   .sk-data-grid .sk-table tbody:last-child tr:last-child td { border-bottom: 0; }
+  /* A row fills its card, which would cut off a line around it. */
+  .sk-card li > a:focus-visible { outline-offset: -2px; }
   /* Keep the column headings in the page scroller on long directories. */
   .sk-directory {
     border-collapse: separate;
@@ -101,7 +108,8 @@ body {
   .sk-directory thead { position: sticky; top: 0; z-index: 1; clip-path: inset(0 round var(--sk-radius-lg) var(--sk-radius-lg) 0 0); }
   .sk-directory tbody:last-child tr:last-child td { border-bottom: 0; }
   .sk-directory tr[data-href] { scroll-margin-top: calc(var(--sk-head-height, 2.5rem) + 4px); }
-  .sk-directory tr[data-href]:focus-visible { box-shadow: inset 3px 0 var(--sk-accent); }
+  /* What gets the focus isn't left behind the headings that stay at the top. */
+  :is(.sk-directory tbody, .sk-below-heading) :is(a, button, input, textarea, [tabindex]) { scroll-margin-top: 3.5rem; }
 }
 
 /* Live print preview in the workspace: real pages, zoomed to fit. */
@@ -159,6 +167,11 @@ body {
 @media (max-width: 420px) {
   .report-toolbar { gap: 0; padding-inline: 4px; }
   .report-toolbar > div { gap: 0; }
+}
+
+/* Over and done with: quieter, and still easy to read. */
+.sk-past :is(.text-ink, .text-ink-2) {
+  color: var(--sk-muted);
 }
 
 /* Word diffs (assistant proposals, version compare). */

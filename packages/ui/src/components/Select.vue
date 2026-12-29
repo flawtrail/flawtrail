@@ -60,7 +60,7 @@ const arr = computed({
       <Select.Label v-if="label || ariaLabel" :class="label ? 'sk-label' : 'sr-only'">{{ label || ariaLabel }}</Select.Label>
       <Select.Control v-if="variant === 'words'" as-child>
         <span>
-          <Select.Trigger class="sk-words">{{ selected?.label ?? placeholder ?? $t("ui.select") }}<ChevronDown class="sk-words-mark" aria-hidden="true" /></Select.Trigger>
+          <Select.Trigger class="sk-words" :aria-describedby="error || help ? helpId : undefined" :aria-invalid="error ? 'true' : undefined">{{ selected?.label ?? placeholder ?? $t("ui.select") }}<ChevronDown class="sk-words-mark" aria-hidden="true" /></Select.Trigger>
         </span>
       </Select.Control>
       <Select.Control v-else>
@@ -81,7 +81,7 @@ const arr = computed({
           <ChevronsUpDown :size="13" class="shrink-0 text-faint" />
         </Select.Trigger>
       </Select.Control>
-      <p v-if="error" :id="helpId" class="sk-error">{{ error }}</p>
+      <p v-if="error" :id="helpId" class="sk-error" role="alert">{{ error }}</p>
       <p v-else-if="help" :id="helpId" class="sk-help">{{ help }}</p>
       <Teleport to="body">
         <Select.Positioner>

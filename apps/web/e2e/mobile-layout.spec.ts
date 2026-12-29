@@ -16,7 +16,7 @@ test("templates have readable titles and keep edits when switching panels", asyn
   const input = page.locator("#tpl-title");
   await input.fill("A local, unsaved change");
   await page.getByText("Classification", { exact: true }).tap();
-  await expect(page.getByRole("radiogroup", { name: "Severity" })).toBeVisible();
+  await expect(page.getByRole("group", { name: "Severity" })).toBeVisible();
   await expectNoHorizontalOverflow(page);
   await page.getByText("Content", { exact: true }).tap();
   await expect(input).toHaveValue("A local, unsaved change");
@@ -71,7 +71,7 @@ test("engagement pages and the report panel fit on a phone", async ({ page, play
       expect(await row.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
     }
   }
-  await page.getByRole("button", { name: "Comments", exact: true }).tap();
+  await page.getByRole("button", { name: /^Comments/ }).tap();
   const close = page.getByRole("button", { name: "Close report panel" });
   await close.tap();
   await expect(close).toBeHidden();

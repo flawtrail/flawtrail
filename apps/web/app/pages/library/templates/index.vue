@@ -129,6 +129,7 @@ function open(t: TemplateRow) {
       <Segmented
         :model-value="archived ? 'archived' : 'active'"
         size="xs"
+        aria-label="Templates to show"
         :options="[
           { label: 'In use', value: 'active' },
           { label: 'Archived', value: 'archived' },
@@ -137,7 +138,7 @@ function open(t: TemplateRow) {
       />
     </div>
 
-    <table v-if="groups.length" class="sk-table sk-directory sm:table-fixed">
+    <table v-if="groups.length" aria-label="Finding templates" class="sk-table sk-directory sm:table-fixed">
       <thead>
         <tr>
           <th class="sm:w-28">Severity</th>
@@ -150,15 +151,15 @@ function open(t: TemplateRow) {
       </thead>
       <tbody v-for="g in groups" :key="g.category">
         <tr class="pointer-events-none">
-          <td colspan="6" class="!h-9 bg-sunken/60">
+          <th scope="rowgroup" colspan="6" class="!h-9 bg-sunken/60">
             <span class="text-xs font-semibold text-ink-2">{{ g.category }}</span>
             <span class="ml-2 text-xs tabular-nums text-faint">{{ g.rows.length }}</span>
-          </td>
+          </th>
         </tr>
-        <tr v-for="t in g.rows" :key="t.id" data-href tabindex="0" class="focus-visible:bg-hover focus-visible:outline-none" @click="open(t)" @keydown.enter="open(t)">
+        <tr v-for="t in g.rows" :key="t.id" data-href @click="open(t)">
           <td class="max-sm:pr-0"><SeverityBadge :severity="t.severity" /></td>
           <td class="py-3 max-sm:max-w-0">
-            <p class="font-medium text-ink [overflow-wrap:anywhere]">{{ t.title }}</p>
+            <p class="font-medium text-ink [overflow-wrap:anywhere]"><NuxtLink :to="`/library/templates/${t.id}`" @click.stop>{{ t.title }}</NuxtLink></p>
             <p v-if="t.tags.length || t.language !== 'en'" class="mt-0.5 flex flex-wrap items-center gap-1">
               <Tag v-if="t.language !== 'en'">{{ languageName(t.language) }}</Tag>
               <Tag v-for="g2 in t.tags.slice(0, 4)" :key="g2" class="[overflow-wrap:anywhere]">{{ g2 }}</Tag>

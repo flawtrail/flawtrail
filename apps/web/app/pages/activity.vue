@@ -192,13 +192,13 @@ function clear() {
       <Button v-if="hasFilters" size="sm" variant="ghost" icon="x" class="justify-self-start" @click="clear">Clear</Button>
     </div>
 
-    <p v-if="error?.statusCode === 400" class="text-sm text-danger">{{ errorMessage(error, "The audit log couldn't be loaded. Check the dates and try again.") }}</p>
+    <p v-if="error?.statusCode === 400" class="text-sm text-danger" role="alert">{{ errorMessage(error, "The audit log couldn't be loaded. Check the dates and try again.") }}</p>
     <LoadFailed v-else-if="error" title="Couldn't load the audit log" :again="refresh" />
 
     <div :class="['transition-opacity', pending && 'opacity-60']">
       <section v-for="d in days" :key="d.label" class="mb-6">
         <h2 class="sticky top-0 z-[1] bg-bg py-3 text-sm font-semibold text-ink-2">{{ d.label }}</h2>
-        <ol class="sk-card divide-y divide-line px-4">
+        <ol class="sk-card sk-below-heading divide-y divide-line px-4">
           <li v-for="e in d.items" :key="e.id" class="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1.5 py-3.5 text-sm [overflow-wrap:anywhere] @2xl/page:grid-cols-[auto_minmax(0,1fr)_minmax(12rem,25%)]">
             <div class="flex items-center gap-3 self-start @2xl/page:self-center">
               <time :datetime="e.createdAt" :title="fullDate(e.createdAt)" class="pt-px text-xs tabular-nums text-muted">{{ timestamp(e.createdAt) }}</time>

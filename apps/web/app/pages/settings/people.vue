@@ -215,7 +215,7 @@ const lastSeen = (u: Person) => u.lastSeenAt ?? u.lastLoginAt;
       <Switch v-if="inactiveCount" v-model="showInactive" :label="`Show deactivated (${inactiveCount})`" />
     </div>
 
-    <table v-if="rows.length" class="sk-table sk-directory table-fixed">
+    <table v-if="rows.length" aria-label="People" class="sk-table sk-directory table-fixed">
       <thead>
         <tr>
           <th>Name</th>
@@ -227,13 +227,13 @@ const lastSeen = (u: Person) => u.lastSeenAt ?? u.lastLoginAt;
         </tr>
       </thead>
       <tbody>
-        <tr v-for="u in rows" :key="u.id" data-href tabindex="0" :class="['focus-visible:bg-hover focus-visible:outline-none', !u.isActive && 'opacity-55']" @click="open(u)" @keydown.enter="open(u)">
+        <tr v-for="u in rows" :key="u.id" data-href :class="!u.isActive && 'sk-past grayscale'" @click="open(u)">
           <td class="py-2">
             <div class="flex min-w-0 items-center gap-3">
               <Avatar :name="u.name" :size="26" />
               <div class="min-w-0">
                 <p class="font-medium text-ink [overflow-wrap:anywhere]">
-                  {{ u.name }}
+                  <button type="button" class="text-left">{{ u.name }}</button>
                   <span v-if="u.id === me?.id" class="text-xs font-normal text-muted">(you)</span>
                 </p>
                 <p class="text-xs text-muted [overflow-wrap:anywhere]">{{ u.email }}</p>

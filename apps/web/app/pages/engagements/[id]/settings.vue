@@ -206,7 +206,7 @@ async function destroy() {
 </script>
 
 <template>
-  <PageBody width="lg">
+  <PageBody width="lg" :reads="!canEdit">
     <p v-if="!canEdit && !e.lock.state" class="mb-6 flex items-center gap-2 rounded-md bg-sunken px-3 py-2 text-sm text-muted">
       <Icon name="lock" :size="14" />Only the engagement lead or a security lead can change these settings.
     </p>

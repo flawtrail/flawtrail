@@ -17,6 +17,7 @@ const CHANGE_NOTHING: Record<string, string> = {
   "api/settings/ai-test.post.ts": "tries the AI provider connection and stores nothing",
   "api/settings/email-test.post.ts": "sends one email to whoever asks and stores nothing",
   "api/auth/passkey/options.post.ts": "hands out a challenge; the sign-in is recorded in verify.post.ts",
+  "api/auth/session.post.ts": "keeps somebody signed in who is still there, as everything else they do does",
   "api/auth/second-step/start.post.ts": "hands out a secret that counts for nothing yet; turning it on is recorded in turn-on.post.ts",
   "api/account/second-step/start.post.ts": "hands out a secret that counts for nothing yet; turning it on is recorded in turn-on.post.ts",
   "api/engagements/[id]/lock/index.post.ts": "makes a passphrase that locks nothing yet; locking with it is recorded in confirm.post.ts",

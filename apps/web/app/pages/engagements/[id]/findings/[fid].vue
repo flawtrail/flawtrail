@@ -477,6 +477,7 @@ const team = computed(() => engagement.value.team);
             <Tabs
               v-model="tab"
               list-class="px-0!"
+              aria-label="About this finding"
               :tabs="[
                 { label: 'Discussion', value: 'discussion', count: openComments },
                 { label: 'Activity', value: 'activity' },
@@ -538,7 +539,7 @@ const team = computed(() => engagement.value.team);
 
     <Dialog :open="!!noteFor" size="md" :title="noteFor?.to === 'dismissed' ? 'Dismiss this finding' : 'Request changes'" :description="noteFor?.to === 'dismissed' ? 'Explain why this isn\'t a finding. Your reason is saved as an internal comment.' : 'Describe what needs to change. Your note is saved as an internal comment.'" @update:open="(v) => !v && (noteFor = null)">
       <form id="sk-transition-note" @submit.prevent="note.trim() && noteFor && move(noteFor.to, note.trim())">
-        <TextArea v-model="note" :rows="4" autofocus :placeholder="noteFor?.to === 'dismissed' ? 'For example: out of scope, the host belongs to the CDN provider.' : 'For example: add the exact request that returns the other customer’s invoice.'" @keydown.meta.enter.prevent="note.trim() && noteFor && move(noteFor.to, note.trim())" @keydown.ctrl.enter.prevent="note.trim() && noteFor && move(noteFor.to, note.trim())" />
+        <TextArea v-model="note" :rows="4" autofocus :aria-label="noteFor?.to === 'dismissed' ? 'Reason' : 'What needs to change'" :placeholder="noteFor?.to === 'dismissed' ? 'For example: out of scope, the host belongs to the CDN provider.' : 'For example: add the exact request that returns the other customer’s invoice.'" @keydown.meta.enter.prevent="note.trim() && noteFor && move(noteFor.to, note.trim())" @keydown.ctrl.enter.prevent="note.trim() && noteFor && move(noteFor.to, note.trim())" />
       </form>
       <template #footer>
         <Button variant="ghost" @click="noteFor = null">Cancel</Button>

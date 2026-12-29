@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { Dialog, Kbd } from "@flawtrail/ui";
+import { Dialog, Kbd, Switch } from "@flawtrail/ui";
 
 const open = useState("shortcuts-open", () => false);
+const singleKeys = useSingleKeys();
 const groups = [
   {
     title: $t("app.shortcuts.everywhere"),
@@ -45,10 +46,12 @@ const groups = [
       ["Mod+K", $t("app.shortcuts.link")],
       ["Mod+Alt+1", $t("app.shortcuts.heading")],
       ["Mod+Alt+M", $t("app.shortcuts.comment")],
+      ["Alt+F10", $t("app.shortcuts.toolbar")],
       ["Mod+J", $t("app.shortcuts.askAi")],
       ["F7", $t("app.shortcuts.spelling")],
       ["Mod+Z", $t("app.shortcuts.undo")],
       ["Mod+Shift+Z", $t("app.shortcuts.redo")],
+      ["Escape then Tab", $t("app.shortcuts.leaveCode")], // stays English: names of keys, as the ones above
     ],
   },
   {
@@ -72,6 +75,7 @@ const groups = [
 
 <template>
   <Dialog v-model:open="open" :title="$t('app.shortcuts.title')" size="xl">
+    <Switch v-model="singleKeys" :label="$t('app.shortcuts.single')" :help="$t('app.shortcuts.singleAbout')" class="mb-6 border-b border-line pb-5" />
     <div class="grid gap-8 sm:grid-cols-3">
       <section v-for="g in groups" :key="g.title">
         <h3 class="mb-2 text-xs font-semibold text-muted">{{ g.title }}</h3>

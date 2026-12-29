@@ -210,7 +210,7 @@ const EMPTY = computed(() => ({
         <p class="mt-0.5 text-sm text-muted max-sm:hidden">{{ sorts ? "Findings reported without an engagement. Accept them into one, or dismiss them." : "Findings you reported without an engagement, and their status." }}</p>
       </div>
       <Button v-if="data.canReport" variant="secondary" icon="plus" @click="creating = true">New finding</Button>
-      <Segmented v-model="state" :options="tabs" class="max-sm:w-full max-sm:[&_[data-part=item]]:flex-1 max-sm:[&_[data-part=item]]:justify-center" />
+      <Segmented v-model="state" aria-label="Reports to show" :options="tabs" class="max-sm:w-full max-sm:[&_[data-part=item]]:flex-1 max-sm:[&_[data-part=item]]:justify-center" />
     </header>
 
     <div v-if="ticks && items.length" class="flex min-h-12 shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-line px-4 py-2">

@@ -60,11 +60,11 @@ const emit = defineEmits<{ close: [] }>();
 
 type Tool = MarkKind | "select";
 const TOOLS: { id: Tool; label: string; key: string; icon: Component; solid?: boolean; hint: string }[] = [
-  { id: "blackout", label: "Black out", key: "B", icon: RectangleHorizontal, solid: true, hint: "Drag over what nobody should see. It is removed from the saved picture, not just covered." },
+  { id: "blackout", label: "Black out", key: "B", icon: RectangleHorizontal, solid: true, hint: "Drag over what nobody should see, or click two corners. It is removed from the saved picture, not just covered." },
   { id: "blur", label: "Blur", key: "L", icon: Droplets, hint: "Use Black out for passwords. A blur still shows roughly which colours were there." },
-  { id: "box", label: "Box", key: "R", icon: Square, hint: "Drag around what matters." },
-  { id: "arrow", label: "Arrow", key: "A", icon: ArrowUpRight, hint: "Drag towards what it should point at." },
-  { id: "crop", label: "Crop", key: "C", icon: Crop, hint: "Drag over the part to keep. The rest isn't in the saved picture." },
+  { id: "box", label: "Box", key: "R", icon: Square, hint: "Drag around what matters, or click two corners." },
+  { id: "arrow", label: "Arrow", key: "A", icon: ArrowUpRight, hint: "Drag towards what it should point at, or click where it starts and where it ends." },
+  { id: "crop", label: "Crop", key: "C", icon: Crop, hint: "Drag over the part to keep, or click two corners. The rest isn't in the saved picture." },
   { id: "select", label: "Select", key: "V", icon: MousePointer2, hint: "Click a mark to move it, change its size or delete it." },
 ];
 const NAMES: Record<MarkKind, string> = { blackout: "Black out", blur: "Blur", box: "Box", arrow: "Arrow", crop: "Crop" };
@@ -157,6 +157,7 @@ function deselect() {
 }
 function choose(t: Tool) {
   tool.value = t;
+  started.value = null;
   deselect();
   said.value = `${TOOLS.find((x) => x.id === t)!.label}. ${hint.value}`;
 }
@@ -260,6 +261,8 @@ type Drag = { start: Point; from: Point; moved: boolean } & (
   | { does: "pan"; left: number; top: number }
 );
 let drag: Drag | null = null;
+/** Where a mark starts that is made with two clicks, for whoever can't drag. */
+const started = shallowRef<Point | null>(null);
 let pinch: { apart: number; scale: number; at: Point } | null = null;
 const fingers = new Map<number, Point>();
 /** Less than this is a click, with the hand not quite still. */
@@ -268,6 +271,7 @@ const STILL = 4;
 const clientOf = (e: PointerEvent): Point => ({ x: e.clientX, y: e.clientY });
 function letGo() {
   drag = null;
+  started.value = null;
   live.value = null;
 }
 
@@ -320,6 +324,7 @@ function onMove(e: PointerEvent) {
   const dy = client.y - drag.start.y;
   if (!drag.moved && Math.hypot(dx, dy) < STILL) return;
   drag.moved = true;
+  started.value = null;
   const at = pointAt(client);
   if (drag.does === "draw") {
     selectedId.value = null;
@@ -339,13 +344,25 @@ function onUp(e: PointerEvent) {
     return;
   }
   if (!drag || !e.isPrimary) return;
-  const { does, moved: far, from } = drag;
+  const held = drag;
+  const { does, moved: far, from } = held;
+  const start = started.value;
   const mark = live.value;
   letGo();
-  if (far && mark) {
-    put(mark);
-    if (does === "draw") said.value = `${NAMES[mark.kind]} added. ${count(marks.value.length)}.`;
-  } else if (!far && does === "draw") selectedId.value = markAt(marks.value, from, 6 / scale.value)?.id ?? null;
+  if (far && mark) add(mark, does === "draw");
+  else if (!far && does === "draw" && start) {
+    const end = inside(from, picture.value!);
+    if (Math.hypot(end.x - start.x, end.y - start.y) * scale.value >= STILL) add({ id: nextId++, kind: held.kind, color: color.value, from: start, to: end });
+  } else if (!far && does === "draw") {
+    selectedId.value = markAt(marks.value, from, 6 / scale.value)?.id ?? null;
+    if (selectedId.value) return;
+    started.value = inside(from, picture.value!);
+    said.value = "Started. Click where it ends.";
+  }
+}
+function add(mark: Mark, isNew = true) {
+  put(mark);
+  if (isNew) said.value = `${NAMES[mark.kind]} added. ${count(marks.value.length)}.`;
 }
 function onCancel(e: PointerEvent) {
   fingers.delete(e.pointerId);
@@ -383,7 +400,7 @@ function onKey(e: KeyboardEvent) {
 
   if (e.key === "Escape") {
     done();
-    if (live.value) letGo();
+    if (live.value || started.value) letGo();
     else if (selected.value) deselect();
     else askToClose();
   } else if (onPicture && selected.value && ARROWS[e.key]) {
@@ -581,6 +598,7 @@ const holds = computed(() => {
                       </template>
                     </svg>
                     <button v-for="(m, i) in marks" :key="m.id" type="button" :data-mark="m.id" :aria-label="label(m, i)" :aria-pressed="m.id === selectedId" class="pointer-events-none absolute outline-none" :style="place(m)" @focus="selectedId = m.id" />
+                    <span v-if="started" class="pointer-events-none absolute -ml-[5px] -mt-[5px] size-2.5 rounded-full border border-white bg-accent shadow-[0_0_0_1px_rgb(0_0_0/0.35)]" :style="{ left: share(started.x, picture.width), top: share(started.y, picture.height) }" />
                     <template v-if="selected">
                       <div v-if="selected.kind !== 'arrow'" class="absolute cursor-move shadow-[0_0_0_1px_#fff,0_0_0_3px_var(--sk-accent)]" :style="place(selected)" />
                       <span v-for="h in holds" :key="h.id" :data-handle="h.id" :class="['absolute grid place-items-center', tool === 'select' ? 'size-6 pointer-coarse:size-10' : 'size-4 pointer-coarse:size-7']" :style="h.style">

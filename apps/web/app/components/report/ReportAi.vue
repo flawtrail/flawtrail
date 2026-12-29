@@ -178,7 +178,8 @@ onBeforeUnmount(() => abort?.abort());
 </script>
 
 <template>
-  <div class="flex flex-col gap-4 px-4 py-4">
+  <div class="relative flex flex-col gap-4 px-4 py-4">
+    <p role="status" class="sr-only">{{ phase === "running" ? "Writing" : phase === "done" ? "The suggestion is ready" : "" }}</p>
     <EmptyState v-if="blockedReason" compact icon="shield" title="The assistant is turned off for this engagement" :description="blockedReason" />
 
     <template v-else-if="phase === 'idle'">
@@ -198,7 +199,7 @@ onBeforeUnmount(() => abort?.abort());
           <template v-else>Select a passage in a section to rewrite it.</template>
         </p>
         <form class="flex flex-col gap-2" @submit.prevent="ask">
-          <TextArea ref="prompt" v-model="instruction" :rows="2" placeholder="Tell the assistant what to do with the selection" @keydown.enter.exact.prevent="ask" />
+          <TextArea ref="prompt" v-model="instruction" :rows="2" aria-label="What the assistant should do" placeholder="Tell the assistant what to do with the selection" @keydown.enter.exact.prevent="ask" />
           <Button v-if="instruction.trim()" size="sm" variant="primary" icon="sparkles" type="submit" :disabled="!selectionText">Ask</Button>
         </form>
       </div>
@@ -229,11 +230,11 @@ onBeforeUnmount(() => abort?.abort());
         <Spinner v-if="phase === 'running'" :size="14" />
       </div>
 
-      <div v-if="phase === 'error'" class="rounded-md border border-danger/30 bg-danger/5 px-3 py-2.5 text-sm text-danger">{{ error }}</div>
+      <div v-if="phase === 'error'" role="alert" class="rounded-md border border-danger/30 bg-danger/5 px-3 py-2.5 text-sm text-danger">{{ error }}</div>
 
       <div v-if="output" class="max-h-[52vh] overflow-y-auto rounded-md border border-line bg-panel px-3 py-2.5 text-sm leading-relaxed text-ink">
         <template v-if="showDiff && parts.length && phase === 'done'">
-          <span v-for="(p, i) in parts" :key="i" :class="p.added ? 'sk-diff-add' : p.removed ? 'sk-diff-del' : ''" class="whitespace-pre-wrap">{{ p.value }}</span>
+          <component :is="p.added ? 'ins' : p.removed ? 'del' : 'span'" v-for="(p, i) in parts" :key="i" :class="p.added ? 'sk-diff-add' : p.removed ? 'sk-diff-del' : ''" class="whitespace-pre-wrap">{{ p.value }}</component>
         </template>
         <EngDocText v-else :doc="shown" />
       </div>

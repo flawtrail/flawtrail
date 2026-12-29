@@ -63,7 +63,7 @@ const same = computed(() => !facts.value.length && !texts.value.some((t) => t.ch
       <div v-for="m in facts" :key="m.label" class="grid grid-cols-[6rem_1fr] gap-3 text-sm">
         <span class="text-muted [overflow-wrap:anywhere]">{{ m.label }}</span>
         <span class="min-w-0 [overflow-wrap:anywhere]">
-          <span v-for="(p, i) in diffWords(m.before, m.after)" :key="i" :class="p.added ? 'sk-diff-add' : p.removed ? 'sk-diff-del' : 'text-ink-2'">{{ p.value }}</span>
+          <component :is="p.added ? 'ins' : p.removed ? 'del' : 'span'" v-for="(p, i) in diffWords(m.before, m.after)" :key="i" :class="p.added ? 'sk-diff-add' : p.removed ? 'sk-diff-del' : 'text-ink-2'">{{ p.value }}</component>
         </span>
       </div>
     </section>

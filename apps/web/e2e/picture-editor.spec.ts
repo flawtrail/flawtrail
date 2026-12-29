@@ -262,6 +262,30 @@ test("works with the keyboard alone", async ({ page, playwright, baseURL }) => {
   }
 });
 
+test("works with clicks alone, for whoever can't drag", async ({ page, playwright, baseURL }) => {
+  const admin = await apiAs(playwright, baseURL!, "admin");
+  const id = await finding(admin, [{ assetId: await upload(admin, await paint(page, 800, 600)) }]);
+  try {
+    const e = await openEditor(page, id);
+    const box = (await e.stage.locator("img").boundingBox())!;
+    const press = (x: number, y: number) => page.mouse.click(box.x + box.width * x, box.y + box.height * y, { delay: 100 });
+    await press(0.25, 0.25);
+    await expect(e.marks).toHaveCount(0);
+    await press(0.5, 0.5);
+    await expect(e.marks).toHaveCount(1);
+    await expect(e.mark(1)).toHaveAttribute("aria-label", /(199|200|201) by (149|150|151) pixels at (199|200|201), (149|150|151)/);
+    // A click on a mark chooses it, and Escape takes a start back.
+    await press(0.8, 0.8);
+    await page.keyboard.press("Escape");
+    await press(0.4, 0.4);
+    await expect(e.marks).toHaveCount(1);
+    await expect(e.mark(1)).toHaveAttribute("aria-pressed", "true");
+  } finally {
+    await admin.delete(`/api/findings/${id}`);
+    await admin.dispose();
+  }
+});
+
 test("works by touch, and two fingers zoom", async ({ page, playwright, baseURL }) => {
   test.skip(!isMobile(page), "a phone");
   const admin = await apiAs(playwright, baseURL!, "admin");

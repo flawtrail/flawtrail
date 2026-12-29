@@ -68,9 +68,9 @@ const METHOD: Record<string, string> = { password: $t("app.common.password"), "p
       <SettingsSection :title="$t('account.profile.title')" :description="$t('account.profile.about')">
         <div class="flex items-start gap-3">
           <Avatar :name="profile.name || '?'" :size="40" class="mt-5" />
-          <div class="grid flex-1 gap-3 sm:grid-cols-2">
-            <TextField v-model="profile.name" :label="$t('app.common.name')" />
-            <TextField v-model="profile.title" :label="$t('account.profile.jobTitle')" />
+          <div class="grid min-w-0 flex-1 gap-3 sm:grid-cols-2">
+            <TextField v-model="profile.name" :label="$t('app.common.name')" autocomplete="name" />
+            <TextField v-model="profile.title" :label="$t('account.profile.jobTitle')" autocomplete="organization-title" />
             <TextField v-model="profile.phone" :label="$t('account.profile.phone')" type="tel" autocomplete="tel" :placeholder="$t('app.common.optional')" />
           </div>
         </div>

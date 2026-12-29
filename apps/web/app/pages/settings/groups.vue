@@ -28,7 +28,7 @@ const kept = (g: GroupItem) => (g.source ? (data.value.services.find((s) => s.id
     </template>
 
     <TextField v-if="data.items.length > 8" v-model="query" size="sm" icon="search" placeholder="Search group or person" aria-label="Search groups" class="mb-3 w-full @[31rem]/page:w-72" />
-    <table v-if="rows.length" class="sk-table sk-directory table-fixed">
+    <table v-if="rows.length" aria-label="Groups" class="sk-table sk-directory table-fixed">
       <thead>
         <tr>
           <th>Group</th>
@@ -38,12 +38,12 @@ const kept = (g: GroupItem) => (g.source ? (data.value.services.find((s) => s.id
         </tr>
       </thead>
       <tbody>
-        <tr v-for="g in rows" :key="g.id" data-href tabindex="0" class="focus-visible:bg-hover focus-visible:outline-none" @click="edit(g)" @keydown.enter="edit(g)">
+        <tr v-for="g in rows" :key="g.id" data-href @click="edit(g)">
           <td class="py-2">
             <div class="flex min-w-0 items-center gap-3">
               <PersonAvatar :person="{ name: g.name, kind: 'group' }" :size="26" />
               <div class="min-w-0">
-                <p class="font-medium text-ink [overflow-wrap:anywhere]">{{ g.name }}</p>
+                <p class="font-medium text-ink [overflow-wrap:anywhere]"><button type="button" class="text-left">{{ g.name }}</button></p>
                 <p v-if="g.customer || g.description" class="line-clamp-2 text-xs text-muted [overflow-wrap:anywhere]">{{ [g.customer?.name, g.description].filter(Boolean).join(": ") }}</p>
               </div>
             </div>

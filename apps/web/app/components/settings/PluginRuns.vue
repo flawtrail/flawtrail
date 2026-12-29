@@ -11,7 +11,7 @@ defineExpose({ refresh });
 
 <template>
   <div>
-    <p v-if="status === 'error'" class="text-sm text-danger">The runs couldn't be loaded.</p>
+    <p v-if="status === 'error'" class="text-sm text-danger" role="alert">The runs couldn't be loaded.</p>
     <p v-else-if="!runs.length" class="text-sm text-muted">{{ status === "success" ? "It hasn't run yet." : "Loading…" }}</p>
     <ul v-else class="divide-y divide-line border-y border-line">
       <li v-for="r in runs" :key="r.id">

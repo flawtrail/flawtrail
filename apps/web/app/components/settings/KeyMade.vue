@@ -57,7 +57,7 @@ const snippet = computed(() => {
     <p class="text-sm text-ink-2 [overflow-wrap:anywhere]">{{ summary }}</p>
     <div>
       <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <Segmented v-if="agent" v-model="way" size="xs" :options="WAYS" />
+        <Segmented v-if="agent" v-model="way" size="xs" :aria-label="$t('settings.keys.usedIn')" :options="WAYS" />
         <p v-else class="sk-label">{{ $t("settings.keys.script") }}</p>
         <Button size="xs" variant="ghost" icon="copy" @click="copyText(snippet, $t(way === 'mcp' ? 'settings.keys.settingsCopied' : 'account.apps.commandCopied'))">{{ $t("app.common.copy") }}</Button>
       </div>

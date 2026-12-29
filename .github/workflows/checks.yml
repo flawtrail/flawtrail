@@ -62,6 +62,8 @@ jobs:
       - run: pnpm test --concurrency=2 --filter='!@flawtrail/plugins' -- --testTimeout=30000
       - name: The website builds, and every link in it leads somewhere
         run: pnpm --filter @flawtrail/website build
+      - name: The website is accessible, as far as a program can tell
+        run: pnpm --filter @flawtrail/website test:e2e
       - name: Known vulnerabilities in dependencies
         run: pnpm audit
 

@@ -7,6 +7,7 @@ import { demoState, type DemoState } from "@flawtrail/db";
 export const DEMO_CAN = [
   "demo/enter.post",
   "auth/logout.post",
+  "auth/session.post",
   "collab.post",
   "spelling.post",
   "attack-paths/[id].delete",

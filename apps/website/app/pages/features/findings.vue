@@ -30,7 +30,7 @@ usePage({
     </section>
     <section class="site-wide pb-20 lg:pb-28">
       <LazyAppPicture hydrate-never name="finding" alt="A critical finding in the app: description, steps and a coloured HTTP request, with severity, CVSS score and affected address at the side" />
-      <FeatureList class="mt-12" :items="WRITING" />
+      <FeatureList first class="mt-12" :items="WRITING" />
     </section>
 
     <section class="site-wide pb-20 lg:pb-28" aria-labelledby="assistant">

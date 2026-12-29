@@ -75,7 +75,7 @@ const setField = (key: string, value: unknown) => emit("patch", { fields: { [key
         <dt>CVSS</dt>
         <dd>
           <button v-if="editable" type="button" class="sk-fact-btn" @click="cvssOpen = true">
-            <CvssBadge v-if="f.cvss" :cvss="f.cvss" :rated="f.severity" />
+            <template v-if="f.cvss"><span class="sr-only">CVSS: </span><CvssBadge :cvss="f.cvss" :rated="f.severity" /></template>
             <span v-else class="text-sm text-muted">Calculate a score</span>
           </button>
           <CvssBadge v-else :cvss="f.cvss" :rated="f.severity" />
@@ -90,7 +90,7 @@ const setField = (key: string, value: unknown) => emit("patch", { fields: { [key
         <dd>
           <FindingSearchPicker v-if="editable" :items="cweItems" :custom="cweCustom" :value="f.cwe" placeholder="Search CWE by number or name" clear-label="No CWE" width="w-96" @select="(v) => emit('patch', { cwe: v ?? '' })">
             <button type="button" class="sk-fact-btn" :title="f.cweName || undefined">
-              <template v-if="f.cwe"><span class="shrink-0 whitespace-nowrap font-mono text-xs text-ink-2">CWE-{{ f.cwe }}</span><span class="max-lg:[overflow-wrap:anywhere] lg:truncate text-sm text-muted">{{ f.cweName }}</span></template>
+              <template v-if="f.cwe"><span class="sr-only">Weakness: </span><span class="shrink-0 whitespace-nowrap font-mono text-xs text-ink-2">CWE-{{ f.cwe }}</span><span class="max-lg:[overflow-wrap:anywhere] lg:truncate text-sm text-muted">{{ f.cweName }}</span></template>
               <span v-else class="text-sm text-muted">Add a CWE</span>
             </button>
           </FindingSearchPicker>
@@ -105,7 +105,7 @@ const setField = (key: string, value: unknown) => emit("patch", { fields: { [key
         <dd>
           <FindingSearchPicker v-if="editable" :items="owaspItems" :value="f.owasp" placeholder="Search the OWASP Top 10" clear-label="No category" width="w-96" @select="(v) => emit('patch', { owasp: v ?? '' })">
             <button type="button" class="sk-fact-btn" :title="f.owasp || undefined">
-              <span v-if="f.owasp" class="max-lg:[overflow-wrap:anywhere] lg:truncate text-sm text-ink-2">{{ f.owaspName || f.owasp }}</span>
+              <span v-if="f.owasp" class="max-lg:[overflow-wrap:anywhere] lg:truncate text-sm text-ink-2"><span class="sr-only">OWASP: </span>{{ f.owaspName || f.owasp }}</span>
               <span v-else class="text-sm text-muted">Add a category</span>
             </button>
           </FindingSearchPicker>
@@ -120,7 +120,7 @@ const setField = (key: string, value: unknown) => emit("patch", { fields: { [key
         <dd>
           <FindingSearchPicker v-if="editable" :items="systemItems" :value="f.system?.id" placeholder="Search systems" clear-label="No system" @select="(v) => emit('patch', { systemId: v })">
             <button type="button" class="sk-fact-btn">
-              <template v-if="f.system"><span class="shrink-0 font-mono text-xs text-muted">{{ f.system.key }}</span><span class="max-lg:[overflow-wrap:anywhere] lg:truncate text-sm text-ink-2">{{ f.system.name }}</span></template>
+              <template v-if="f.system"><span class="sr-only">System: </span><span class="shrink-0 font-mono text-xs text-muted">{{ f.system.key }}</span><span class="max-lg:[overflow-wrap:anywhere] lg:truncate text-sm text-ink-2">{{ f.system.name }}</span></template>
               <span v-else class="text-sm text-muted">Choose a system</span>
             </button>
           </FindingSearchPicker>
@@ -153,7 +153,7 @@ const setField = (key: string, value: unknown) => emit("patch", { fields: { [key
         <dd class="flex items-center">
           <FindingSearchPicker v-if="editable" :items="teamItems" :value="f.assignee?.id" placeholder="Search the team" clear-label="No tester" @select="(v) => emit('patch', { assigneeId: v })">
             <button type="button" class="sk-fact-btn">
-              <PersonName v-if="f.assignee" :person="f.assignee" :size="18" />
+              <template v-if="f.assignee"><span class="sr-only">Tester: </span><PersonName :person="f.assignee" :size="18" /></template>
               <span v-else class="text-sm text-muted">Choose a tester</span>
             </button>
           </FindingSearchPicker>

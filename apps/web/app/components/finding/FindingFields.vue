@@ -37,7 +37,7 @@ const YES_NO = [{ value: "true", label: "Yes" }, { value: "false", label: "No" }
             :value="text(d)"
             :aria-label="d.label"
             placeholder="Not set"
-            class="-mx-1.5 h-(--fact-row) w-[calc(100%+0.75rem)] rounded-md bg-transparent px-1.5 text-sm text-ink-2 outline-none placeholder:text-muted hover:bg-hover focus:bg-panel focus:ring-1 focus:ring-line-strong"
+            class="-mx-1.5 h-(--fact-row) w-[calc(100%+0.75rem)] rounded-md bg-transparent px-1.5 text-sm text-ink-2 outline-none placeholder:text-muted hover:bg-hover focus:bg-panel focus:ring-1 focus:ring-accent"
             @change="typed(d, $event)"
           />
           <p v-if="d.help || (d.required && !has(d))" class="mb-1.5 text-xs text-muted [overflow-wrap:anywhere]">

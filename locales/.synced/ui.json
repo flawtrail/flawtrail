@@ -45,6 +45,8 @@
     "close": "Close search",
     "searching": "Searching…",
     "nothing": "No matches for “{{query}}”.",
+    "found_one": "{{count}} match",
+    "found_other": "{{count}} matches",
     "move": "to move",
     "open": "to open",
     "goBack": "to go back",

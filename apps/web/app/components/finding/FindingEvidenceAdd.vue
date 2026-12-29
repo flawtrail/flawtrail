@@ -97,9 +97,9 @@ async function save() {
 <template>
   <form class="@container flex flex-col gap-3 rounded-md border border-line bg-panel p-3" @submit.prevent="save" @keydown.esc.stop="emit('cancel')">
     <div class="flex flex-wrap items-center gap-2">
-      <Segmented v-model="kind" size="xs" :options="kinds" />
+      <Segmented v-model="kind" size="xs" aria-label="Type of evidence" :options="kinds" />
     </div>
-    <TextField v-model="caption" placeholder="Caption, for example “Merchant A refunds merchant B's payment”" />
+    <TextField v-model="caption" aria-label="Caption" placeholder="Caption, for example “Merchant A refunds merchant B's payment”" />
 
     <template v-if="kind === 'http'">
       <div class="grid gap-3 @2xl:grid-cols-2">

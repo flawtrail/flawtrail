@@ -1,8 +1,22 @@
 {
   "name": "The product film",
-  "about": "One finding in {{seconds}} seconds, from the agent that found it to the fix that was tested.",
+  "about": "One finding in {{seconds}} seconds, from the agent that found it to the fix that was tested. It has music and no speech, and the text says all that it shows.",
   "read": "Read what happens in it",
   "playFrom": "Play from {{chapter}}",
+  "player": {
+    "play": "Play",
+    "pause": "Pause",
+    "again": "Play it again",
+    "time": "Time",
+    "of": "of",
+    "soundOff": "Turn the sound off",
+    "soundOn": "Turn the sound on",
+    "volume": "Volume",
+    "full": "Full screen",
+    "leaveFull": "Leave full screen",
+    "broken": "This browser can't play the film.",
+    "file": "Open the file"
+  },
   "scenes": {
     "pile": {
       "title": "The old way",

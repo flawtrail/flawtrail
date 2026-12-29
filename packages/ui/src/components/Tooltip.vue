@@ -15,8 +15,9 @@ withDefaults(
 </script>
 
 <template>
+  <!-- It stays while it is pointed at, so that a long one can be read enlarged. -->
   <slot v-if="disabled || (!content && !shortcut && !$slots.content)" />
-  <Tooltip.Root v-else :open-delay="openDelay" :close-delay="60" :positioning="{ placement, gutter: 6 }" lazy-mount unmount-on-exit>
+  <Tooltip.Root v-else :open-delay="openDelay" :close-delay="60" :positioning="{ placement, gutter: 6 }" interactive lazy-mount unmount-on-exit>
     <Tooltip.Trigger as-child>
       <slot />
     </Tooltip.Trigger>

@@ -20,7 +20,7 @@ button.link:hover { text-decoration: underline; text-underline-offset: 3px; }
 .switch { display: inline-flex; padding: 3px; background: var(--sk-sunken); border: 1px solid var(--sk-line); border-radius: 8px; }
 .switch button { min-height: 26px; padding: 0 10px; color: var(--sk-muted); background: none; border-color: transparent; }
 .switch button:hover { color: var(--sk-ink); }
-.switch button[aria-pressed="true"] { color: var(--sk-accent); background: var(--sk-raised); border-color: var(--sk-line); }
+.switch button[aria-pressed="true"] { color: var(--sk-accent); background: var(--sk-raised); border-color: var(--sk-line); box-shadow: inset 0 -2px var(--sk-accent); }
 
 /* What waits. */
 li { display: flex; align-items: center; gap: 10px 16px; padding: 13px 16px; border-bottom: 1px solid var(--sk-line); }
@@ -47,7 +47,7 @@ button.link.quiet { color: inherit; font-weight: inherit; font-size: inherit; te
 .toggle { justify-self: center; min-height: 32px; padding: 0 8px; background: none; border: 0; }
 .toggle:hover { background: none; }
 .toggle span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.toggle i { position: relative; flex: none; width: 32px; height: 18px; background: var(--sk-line-strong); border-radius: 9px; transition: background-color 150ms; }
+.toggle i { position: relative; flex: none; width: 32px; height: 18px; background: var(--sk-edge, var(--sk-line-strong)); border-radius: 9px; transition: background-color 150ms; }
 .toggle i::after { position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; background: #fff; border-radius: 50%; box-shadow: 0 1px 2px rgb(0 0 0 / 0.25); transition: transform 150ms; content: ""; }
 .toggle[aria-checked="true"] i { background: var(--sk-accent); }
 .toggle[aria-checked="true"] i::after { transform: translateX(14px); }

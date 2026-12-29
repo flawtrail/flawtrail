@@ -54,7 +54,7 @@ export const Kbd = show(`<p class="text-sm text-muted">Open the palette with <Kb
 
 export const Tabs = show(
   `<div class="max-w-96 rounded-lg border border-line bg-panel">
-    <Tabs v-model="tab" :tabs="[{ label: 'Properties', value: 'props' }, { label: 'Comments', value: 'comments', count: 3 }, { label: 'History', value: 'history', icon: 'history' }]" />
+    <Tabs v-model="tab" aria-label="Engagement" :tabs="[{ label: 'Properties', value: 'props' }, { label: 'Comments', value: 'comments', count: 3 }, { label: 'History', value: 'history', icon: 'history' }]" />
     <p class="p-4 text-sm text-muted">Nobody has commented on this section.</p>
   </div>`,
   () => ({ tab: ref("comments") }),
@@ -62,7 +62,7 @@ export const Tabs = show(
 
 /** Tabs that don't fit scroll sideways, and fade where there are more. */
 export const TabsInNarrowPanel = show(
-  `<div class="w-64 rounded-lg border border-line bg-panel"><Tabs v-model="tab" :tabs="['Overview', 'Findings', 'Scope', 'Checklists', 'Journal', 'Report'].map((label) => ({ label, value: label }))" /></div>`,
+  `<div class="w-64 rounded-lg border border-line bg-panel"><Tabs v-model="tab" aria-label="Engagement" :tabs="['Overview', 'Findings', 'Scope', 'Checklists', 'Journal', 'Report'].map((label) => ({ label, value: label }))" /></div>`,
   () => ({ tab: ref("Scope") }),
 );
 

@@ -183,7 +183,7 @@ onKeyStroke(true, (ev) => {
 <template>
   <PageBody width="lg">
     <div v-if="data.items.length" class="mb-6 flex flex-wrap items-center justify-between gap-3">
-      <Segmented v-model="show" :options="[{ value: 'all', label: 'All checks' }, { value: 'todo', label: 'To do' }, { value: 'failed', label: 'Failed' }]" />
+      <Segmented v-model="show" aria-label="Checks to show" :options="[{ value: 'all', label: 'All checks' }, { value: 'todo', label: 'To do' }, { value: 'failed', label: 'Failed' }]" />
       <Menu v-if="canEdit" :items="addMenu" placement="bottom-end" width="w-80" @update:open="(open) => open && loadTemplates()">
         <Button variant="secondary" icon="list-plus" class="ml-auto">Add checklist</Button>
       </Menu>
@@ -246,7 +246,7 @@ onKeyStroke(true, (ev) => {
               <button
                 type="button"
                 :class="['mt-px md:-ml-1.5 inline-flex h-6 w-[7.875rem] shrink-0 items-center gap-1.5 rounded-md max-md:h-9 max-md:w-auto max-md:bg-sunken px-1.5 text-xs font-medium hover:bg-hover focus-visible:outline-2 focus-visible:outline-accent', statusOf(i.status).tone]"
-                :aria-label="`Status: ${statusOf(i.status).label}. Change`"
+                :aria-label="`Status: ${statusOf(i.status).label}, ${i.ref || i.title}`"
               >
                 <Icon :name="statusOf(i.status).icon" :size="15" />{{ statusOf(i.status).label }}
               </button>
@@ -265,9 +265,9 @@ onKeyStroke(true, (ev) => {
               <p v-if="guidanceOpen.has(i.id)" class="mt-1 max-w-prose whitespace-pre-line rounded-md bg-sunken px-3 py-2 text-sm leading-relaxed text-ink-2 [overflow-wrap:anywhere]">{{ i.guidance }}</p>
 
               <div v-if="noteFor === i.id" :data-note="i.id" class="mt-1.5" @click.stop>
-                <TextField v-model="noteText" placeholder="What you tested, how, and what you saw" @enter="saveNote(i)" @blur="saveNote(i)" @keydown.esc="noteFor = null" />
+                <TextField v-model="noteText" aria-label="Note" placeholder="What you tested, how, and what you saw" @enter="saveNote(i)" @blur="saveNote(i)" @keydown.esc="noteFor = null" />
               </div>
-              <p v-else-if="i.note" class="mt-0.5 cursor-text whitespace-pre-line text-sm text-muted [overflow-wrap:anywhere]" @click.stop="editNote(i)">{{ i.note }}</p>
+              <component :is="canEdit ? 'button' : 'p'" v-else-if="i.note" :type="canEdit ? 'button' : undefined" :class="['mt-0.5 block whitespace-pre-line text-left text-sm text-muted [overflow-wrap:anywhere]', canEdit && 'cursor-text']" @click.stop="editNote(i)">{{ i.note }}</component>
 
               <NuxtLink v-if="i.finding" :to="`/engagements/${e.id}/findings/${i.finding.id}`" class="mt-1 inline-flex max-w-full items-center gap-1.5 rounded-md border border-line bg-panel px-1.5 py-0.5 text-xs hover:bg-hover" @click.stop>
                 <SeverityBadge :severity="i.finding.severity" variant="dot" short />

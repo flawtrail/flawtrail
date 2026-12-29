@@ -23,6 +23,7 @@ const adding = ref(false);
 const draft = ref("");
 const error = ref("");
 const input = ref<HTMLInputElement | null>(null);
+const hint = useId();
 
 function open() {
   adding.value = true;
@@ -91,7 +92,7 @@ const short = (url: string) => url.replace(/^https?:\/\/(www\.)?/, "").replace(/
       <li v-for="v in values" :key="v" class="sk-fact-line group/row">
         <a v-if="variant === 'links'" :href="v" target="_blank" rel="noopener noreferrer" class="min-w-0 flex-1 truncate text-sm sk-link" :title="v">{{ short(v) }}</a>
         <TechText v-else :text="v" class="min-w-0 flex-1 font-mono text-xs leading-[1.125rem] text-ink-2" />
-        <button v-if="editable" type="button" class="grid h-(--fact-line) w-5 shrink-0 place-items-center rounded text-faint opacity-0 max-lg:w-9 max-lg:opacity-100 pointer-coarse:w-9 pointer-coarse:opacity-100 hover:bg-hover hover:text-ink focus-visible:opacity-100 group-hover/row:opacity-100" :aria-label="`Remove ${v}`" @click="remove(v)">
+        <button v-if="editable" type="button" class="grid h-(--fact-line) w-6 shrink-0 place-items-center rounded text-faint opacity-0 max-lg:w-9 max-lg:opacity-100 pointer-coarse:w-9 pointer-coarse:opacity-100 hover:bg-hover hover:text-ink focus-visible:opacity-100 group-hover/row:opacity-100" :aria-label="`Remove ${v}`" @click="remove(v)">
           <Icon name="x" :size="12" />
         </button>
       </li>
@@ -106,6 +107,8 @@ const short = (url: string) => url.replace(/^https?:\/\/(www\.)?/, "").replace(/
         ref="input"
         v-model="draft"
         type="text"
+        :aria-label="placeholder ?? addLabel"
+        :aria-describedby="hint"
         :placeholder="placeholder"
         :class="['sk-input h-7 w-full text-xs', variant === 'lines' && 'font-mono']"
         :aria-invalid="!!error || undefined"
@@ -114,8 +117,8 @@ const short = (url: string) => url.replace(/^https?:\/\/(www\.)?/, "").replace(/
         @paste="onPaste"
         @blur="onBlur"
       />
-      <p v-if="error" class="mt-1 text-xs text-danger">{{ error }}</p>
-      <p v-else class="mt-1 text-2xs text-faint">Enter to add. Paste several lines to add them all.</p>
+      <p v-if="error" :id="hint" class="mt-1 text-xs text-danger" role="alert">{{ error }}</p>
+      <p v-else :id="hint" class="mt-1 text-2xs text-faint">Enter to add. Paste several lines to add them all.</p>
     </div>
   </div>
 </template>

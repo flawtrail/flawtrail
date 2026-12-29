@@ -132,7 +132,7 @@ const useOf = (l: LinkRow) => (l.opened ? `Downloaded ${l.opened === 1 ? "once" 
 
       <section aria-labelledby="links-made">
         <h3 id="links-made" class="mb-1 text-xs font-medium text-muted">Links to this version</h3>
-        <p v-if="failed" class="py-2 text-danger">{{ failed }}</p>
+        <p v-if="failed" class="py-2 text-danger" role="alert">{{ failed }}</p>
         <div v-else-if="!links" class="grid place-items-center py-4"><Spinner :size="16" /></div>
         <p v-else-if="!here.length" class="py-1 text-faint">No links yet.</p>
         <ul v-else class="flex flex-col divide-y divide-line">

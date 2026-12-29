@@ -28,12 +28,12 @@ test("the task filter switches groups and restores the full list", async ({ page
   const tasks = queue.getByRole("listitem");
   const count = await tasks.count();
   await queue.getByRole("button", { name: "All tasks" }).click();
-  await page.getByRole("menuitem", { name: "Review", exact: true }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Review", exact: true }).click();
   await expect(queue.getByRole("button", { name: "Review", exact: true })).toBeVisible();
   expect(await tasks.count()).toBeGreaterThan(0);
   expect(await tasks.count()).toBeLessThan(count);
   await queue.getByRole("button", { name: "Review", exact: true }).click();
-  await page.getByRole("menuitem", { name: "All tasks" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "All tasks" }).click();
   await expect(tasks).toHaveCount(count);
 });
 

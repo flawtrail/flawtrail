@@ -96,7 +96,7 @@ function remove(p: ProofItem) {
   <div class="flex flex-col gap-1.5">
     <label :for="id" class="text-sm font-medium text-ink">{{ label }}</label>
     <div
-      :class="['overflow-hidden rounded-md border transition-colors focus-within:border-accent', dragging ? 'border-accent bg-accent-soft' : 'border-line-strong bg-panel']"
+      :class="['overflow-hidden rounded-md border transition-colors focus-within:border-accent', dragging ? 'border-accent bg-accent-soft' : 'border-edge bg-panel']"
       @dragover.prevent="dragging = true"
       @dragleave="dragging = false"
       @drop.prevent="onDrop"

@@ -13,7 +13,7 @@ const summary = computed(() => props.people.map((p) => `${p.name}${p.role ? ` ($
 
 <template>
   <Tooltip :content="summary" :disabled="!people.length">
-    <span class="inline-flex items-center" :aria-label="summary">
+    <span class="inline-flex items-center" role="img" :aria-label="summary">
       <span v-for="p in shown" :key="p.id" class="-ml-1 first:ml-0 rounded-full ring-2 ring-panel">
         <span v-if="p.kind === 'agent'" class="grid place-items-center rounded-full bg-accent-soft text-accent" :style="{ width: `${size}px`, height: `${size}px` }">
           <Icon name="bot" :size="Math.round(size * 0.62)" />

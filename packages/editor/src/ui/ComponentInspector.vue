@@ -4,7 +4,7 @@ import type { Editor } from "@tiptap/core";
 import type { FieldDefinition } from "@flawtrail/core";
 import { Button, Icon, Tooltip } from "@flawtrail/ui";
 import { useEditorEnv } from "../context";
-import { setNodeAttrs, type SelectedNode } from "../selection";
+import { moveNode, neighbour, setNodeAttrs, type SelectedNode } from "../selection";
 import ComponentPropsForm from "./ComponentPropsForm.vue";
 
 // Properties of the selected component, in the side panel.
@@ -47,6 +47,14 @@ function reset() {
         <p v-if="def?.description" class="mt-0.5 text-xs text-muted">{{ def.description }}</p>
       </div>
       <div class="flex shrink-0 items-center">
+        <template v-if="node.type === 'componentBlock'">
+          <Tooltip content="Move up">
+            <Button variant="ghost" size="xs" square icon="arrow-up" aria-label="Move up" :disabled="!neighbour(editor, node.pos, -1)" @click="moveNode(editor, node.pos, -1)" />
+          </Tooltip>
+          <Tooltip content="Move down">
+            <Button variant="ghost" size="xs" square icon="arrow-down" aria-label="Move down" :disabled="!neighbour(editor, node.pos, 1)" @click="moveNode(editor, node.pos, 1)" />
+          </Tooltip>
+        </template>
         <Tooltip content="Duplicate">
           <Button variant="ghost" size="xs" square icon="copy" aria-label="Duplicate" @click="duplicate" />
         </Tooltip>

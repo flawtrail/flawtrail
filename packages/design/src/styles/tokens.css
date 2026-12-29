@@ -19,6 +19,8 @@
   --sk-faint: #646b81;
   --sk-line: #e3e5ef;
   --sk-line-strong: #c6cada;
+  /* Around what can be filled in or switched: 3:1 to all it stands on. The two above only divide. */
+  --sk-edge: #878a99;
   --sk-accent: #6046d8;
   --sk-accent-hover: #5035c8;
   --sk-accent-soft: #efecff;
@@ -95,6 +97,7 @@
   --sk-faint: #9297af;
   --sk-line: #2c3043;
   --sk-line-strong: #44495f;
+  --sk-edge: #686e86;
   --sk-accent: #b6a7ff;
   --sk-accent-hover: #cabfff;
   --sk-accent-soft: #302b50;
@@ -213,4 +216,5 @@ html[data-contrast="high"]:root :is(.light, .dark) {
   --sk-faint: color-mix(in srgb, var(--sk-ink) 82%, var(--sk-panel));
   --sk-line: color-mix(in srgb, var(--sk-ink) 34%, var(--sk-panel));
   --sk-line-strong: color-mix(in srgb, var(--sk-ink) 62%, var(--sk-panel));
+  --sk-edge: var(--sk-line-strong);
 }

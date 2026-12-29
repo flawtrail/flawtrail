@@ -124,7 +124,7 @@ const passkeyHint = computed(() => {
       </Field>
 
       <form v-if="forms[p.id]" class="flex flex-col gap-4" @submit.prevent="saveProvider(p)">
-        <fieldset :disabled="p.fromEnv" class="grid items-start gap-4 disabled:opacity-70 @lg/fields:grid-cols-2">
+        <fieldset :disabled="p.fromEnv" :aria-label="TITLES[p.id]" class="grid items-start gap-4 disabled:opacity-70 @lg/fields:grid-cols-2">
           <TextField v-if="p.id === 'oidc'" v-model="forms[p.id]!.label" label="Button text" placeholder="Single sign-on" />
           <TextField v-if="p.id === 'microsoft'" v-model="forms[p.id]!.tenant" label="Tenant ID" autocomplete="off" help="The directory (tenant) ID, or your domain." />
           <TextField v-else v-model="forms[p.id]!.issuer" label="Issuer URL" autocomplete="off" placeholder="https://login.example.com" />

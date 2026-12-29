@@ -1,6 +1,7 @@
 {
   "said": "“Something hit our meter API at {{time}}, {{zone}}.”",
   "at": "What time they say it was",
+  "wrong": "That isn't a time. Write it like {{time}}.",
   "zone": "Whose clock that is",
   "zones": {
     "oslo": "Oslo time",

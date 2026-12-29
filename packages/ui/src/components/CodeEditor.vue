@@ -44,9 +44,9 @@ const extra = new Compartment();
 const highlight = HighlightStyle.define([
   { tag: [t.tagName, t.keyword, t.controlKeyword, t.definitionKeyword], color: "var(--sk-accent)" },
   { tag: [t.attributeName, t.propertyName], color: "var(--sk-info)" },
-  { tag: [t.string, t.special(t.string), t.attributeValue], color: "var(--sk-success)" },
+  { tag: [t.string, t.special(t.string), t.attributeValue], color: "var(--sk-code-string)" },
   { tag: [t.number, t.bool, t.null, t.unit, t.color], color: "var(--sk-warning)" },
-  { tag: [t.comment, t.blockComment, t.lineComment], color: "var(--sk-faint)", fontStyle: "italic" },
+  { tag: [t.comment, t.blockComment, t.lineComment], color: "var(--sk-code-quiet)", fontStyle: "italic" },
   { tag: [t.function(t.variableName), t.function(t.propertyName)], color: "var(--sk-ink)", fontWeight: "550" },
   { tag: [t.className, t.labelName, t.typeName], color: "var(--sk-ink)" },
   { tag: [t.angleBracket, t.bracket, t.punctuation, t.separator, t.operator], color: "var(--sk-muted)" },
@@ -122,7 +122,8 @@ onMounted(() => {
         theme,
         editable.of([EditorState.readOnly.of(props.readonly), EditorView.editable.of(!props.readonly)]),
         extra.of(extras()),
-        EditorView.contentAttributes.of({ "aria-label": props.ariaLabel ?? "Code" }),
+        // Also what can only be read is scrolled with the keys.
+        EditorView.contentAttributes.of((v) => ({ "aria-label": props.ariaLabel ?? "Code", tabindex: "0", ...(!v.state.readOnly && { "aria-description": "Tab indents. Press Escape, then Tab, to leave the field." }) })),
         EditorView.updateListener.of((u) => {
           if (u.docChanged) emit("update:modelValue", u.state.doc.toString());
         }),
@@ -188,7 +189,7 @@ defineExpose({
 </script>
 
 <template>
-  <div class="sk-code min-h-0 overflow-auto rounded-sm border border-line bg-sunken focus-within:border-line-strong" :style="{ minHeight }">
+  <div class="sk-code min-h-0 overflow-auto rounded-sm border border-edge bg-sunken focus-within:border-accent" :style="{ minHeight }">
     <div ref="host" class="h-full" />
     <pre v-if="!view" class="m-0 whitespace-pre-wrap px-4 py-2.5 font-mono text-[0.78125rem] leading-[1.65] text-ink-2">{{ modelValue }}</pre>
   </div>

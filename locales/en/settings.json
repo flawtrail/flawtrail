@@ -47,6 +47,7 @@
     "owner": "Owner",
     "ownerHelp": "The person responsible for this agent.",
     "nameHelp": "Where you use it, such as a server or a pipeline.",
+    "usedIn": "Where you use it",
     "first": "Default",
     "permissions": "Permissions",
     "read": "Read",

@@ -99,8 +99,8 @@ function display(v: unknown): string {
         />
       </template>
       <span class="sk-rows-actions">
-        <button type="button" :disabled="i === 0" aria-label="Move up" @click="move(i, -1)"><Icon name="chevron-up" :size="13" /></button>
-        <button type="button" aria-label="Remove row" @click="remove(i)"><Icon name="x" :size="13" /></button>
+        <button type="button" :disabled="i === 0" :aria-label="`Move row ${i + 1} up`" @click="move(i, -1)"><Icon name="chevron-up" :size="13" /></button>
+        <button type="button" :aria-label="`Remove row ${i + 1}`" @click="remove(i)"><Icon name="x" :size="13" /></button>
       </span>
     </div>
     <div class="sk-rows-foot">

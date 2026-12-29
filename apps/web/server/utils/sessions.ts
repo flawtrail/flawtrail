@@ -25,7 +25,7 @@ export interface UnfinishedSignIn {
   /** Next: a code from their second step, a password of their own, or setting up a second step. */
   waitsFor: "code" | "password" | "setup";
 }
-type Ctx = { __skUser?: Promise<SessionUser | null>; __skSession?: { id: string; method: string } | null; __skUnfinished?: UnfinishedSignIn; __skLanguage?: string | null };
+type Ctx = { __skUser?: Promise<SessionUser | null>; __skSession?: { id: string; method: string; lastSeenAt: Date; expiresAt: Date } | null; __skUnfinished?: UnfinishedSignIn; __skLanguage?: string | null };
 
 export function hashSecret(s: string): string {
   return createHash("sha256").update(s).digest("hex");
@@ -85,10 +85,16 @@ type SessionRow = CollectionRowOf<ReturnType<typeof SESSION>>;
 // Whoever came into a demo without a password is out when it no longer is one.
 const counts = (row: SessionRow, idleMs: number, now: number) => (row.method !== "demo" || demoOn()) && row.user.isActive && row.user.kind === "human" && row.expiresAt.getTime() > now && now - row.lastSeenAt.getTime() <= idleMs;
 
-/** Notes that they did something, once a minute at most. */
-function touch(row: SessionRow, now: number) {
-  if (now - row.lastSeenAt.getTime() > TOUCH_MS) db.UserSession.where({ id: row.id }).updateAndCount({ lastSeenAt: new Date(now) }).catch(() => {});
+/** Notes that they did something, once a minute at most, and gives back when that last was. */
+function touch(row: SessionRow, now: number): Date {
+  if (now - row.lastSeenAt.getTime() <= TOUCH_MS) return row.lastSeenAt;
+  const lastSeenAt = new Date(now);
+  db.UserSession.where({ id: row.id }).updateAndCount({ lastSeenAt }).catch(() => {});
+  return lastSeenAt;
 }
+
+/** A page that asks on its own how long the session lasts. That isn't somebody doing something. */
+const onlyAsks = (event: H3Event) => event.method === "GET" && event.path.split("?")[0] === "/api/auth/session";
 
 /** For a connection that stays open and can't bring its cookie again: who that is, as long as the session counts. `active`: they did something since the last time. */
 export async function userOfSession(sessionId: string, active = false): Promise<SessionUser | null> {
@@ -111,8 +117,7 @@ async function resolve(event: H3Event): Promise<SessionUser | null> {
     (event.context as Ctx).__skSession = null;
     return null;
   }
-  touch(row, now);
-  (event.context as Ctx).__skSession = { id: row.id, method: row.method };
+  (event.context as Ctx).__skSession = { id: row.id, method: row.method, lastSeenAt: onlyAsks(event) ? row.lastSeenAt : touch(row, now), expiresAt: row.expiresAt };
   const u = row.user;
   (event.context as Ctx).__skLanguage = u.locale;
   const waitsFor = leftToDo(row, u);
@@ -150,6 +155,21 @@ export function currentSessionId(event: H3Event): string | null {
 /** How this session began: password | password+code | passkey | sso:<provider> */
 export function currentSignInMethod(event: H3Event): string | null {
   return (event.context as Ctx).__skSession?.method ?? null;
+}
+
+/** How long this session still lasts, in milliseconds: when nothing is done, and at most. */
+export function sessionLeft(event: H3Event): { idle: number; all: number } | null {
+  const session = (event.context as Ctx).__skSession;
+  const now = Date.now();
+  return session ? { idle: limits(event).idleMs - (now - session.lastSeenAt.getTime()), all: session.expiresAt.getTime() - now } : null;
+}
+
+/** Notes at once that they are there, also when that was less than a minute ago. */
+export async function staySignedIn(event: H3Event): Promise<void> {
+  const session = (event.context as Ctx).__skSession;
+  if (!session) return;
+  session.lastSeenAt = new Date();
+  await db.UserSession.where({ id: session.id }).updateAndCount({ lastSeenAt: session.lastSeenAt });
 }
 
 export async function endUserSession(event: H3Event): Promise<void> {

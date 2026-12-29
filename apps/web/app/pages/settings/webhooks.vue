@@ -97,7 +97,7 @@ async function confirmed() {
     </template>
 
     <template v-if="webhooks.length">
-      <table class="sk-table sk-directory table-fixed">
+      <table aria-label="Webhooks" class="sk-table sk-directory table-fixed">
         <thead>
           <tr>
             <th>Webhook</th>
@@ -107,9 +107,9 @@ async function confirmed() {
           </tr>
         </thead>
         <tbody>
-          <tr v-for="w in webhooks" :key="w.id" data-href tabindex="0" class="focus-visible:bg-hover focus-visible:outline-none" @click="selectedId = w.id" @keydown.enter.self="selectedId = w.id">
+          <tr v-for="w in webhooks" :key="w.id" data-href @click="selectedId = w.id">
             <td class="py-2">
-              <p class="truncate font-medium text-ink" :title="w.name">{{ w.name }}</p>
+              <p class="truncate font-medium text-ink" :title="w.name"><button type="button" class="focus-visible:-outline-offset-2">{{ w.name }}</button></p>
               <p class="truncate font-mono text-xs text-muted" :title="w.host">{{ w.host }}</p>
               <StatusMark v-if="w.last" :tone="deliveryState(w.last).tone" :label="deliveryState(w.last).label" class="mt-1 @[31rem]/page:hidden" />
             </td>

@@ -56,7 +56,7 @@ test("mistakes are marked, corrected and ignored, and checking can be turned off
 
     // Off: no marks, and the browser's own checker is back. That lasts.
     await page.getByRole("button", { name: "More actions" }).last().click();
-    await page.getByRole("menuitem", { name: "Check spelling" }).click();
+    await page.getByRole("menuitemcheckbox", { name: "Check spelling" }).click();
     await expect(marks).toHaveCount(0);
     await expect(description).toHaveAttribute("spellcheck", "true");
     await page.reload();

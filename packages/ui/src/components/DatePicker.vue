@@ -146,7 +146,7 @@ function typed(s: string) {
   <Field :for="id" :label="label" :help="help" :error="error" class="min-w-0">
     <Popover.Root v-model:open="open" :ids="{ trigger: id }" :positioning="{ placement: 'bottom-start', gutter: 6, overflowPadding: 10, slide: true, overlap: true }" lazy-mount unmount-on-exit>
       <Popover.Trigger
-        type="button" :disabled="disabled" :aria-label="ariaLabel ? ariaLabel + ', ' + shown : undefined"
+        type="button" :disabled="disabled" :aria-label="label || ariaLabel ? (label || ariaLabel) + ', ' + shown : undefined"
         :aria-invalid="error ? 'true' : undefined" :aria-describedby="aboutField(id, error || help)" :title="title || undefined"
         :class="['flex w-full items-center gap-2 text-left disabled:opacity-55', variant === 'quiet' ? 'h-7 rounded-md px-2 text-sm hover:bg-hover' : 'sk-input']"
       >
@@ -161,6 +161,7 @@ function typed(s: string) {
               <div v-if="presetsList.length" class="grid grid-cols-3 gap-1 border-b border-line p-2 sm:flex sm:w-36 sm:flex-col sm:border-r sm:border-b-0 sm:pt-3">
                 <button
                   v-for="p in presetsList" :key="p.label" type="button" :disabled="!selectable(p.start) || !selectable(p.end)"
+                  :aria-pressed="startDay === p.start && endDay === p.end"
                   :class="['rounded-md px-1 py-2 text-xs font-medium sm:px-3 sm:text-left sm:text-sm', startDay === p.start && endDay === p.end ? 'bg-accent-soft text-accent' : 'text-ink-2 hover:bg-hover']"
                   @click="startDay = p.start; endDay = cursor = p.end; months = false; hover = ''"
                 >{{ p.label }}</button>
@@ -179,13 +180,13 @@ function typed(s: string) {
                 </div>
                 <div v-if="months" class="grid h-64 grid-cols-3 gap-2">
                   <button v-for="{ name, key, disabled: unavailable } in monthChoices" :key="name" type="button"
-                    :disabled="unavailable"
+                    :disabled="unavailable" :aria-pressed="key === cursor && !unavailable"
                     :class="['rounded-lg disabled:opacity-30', key === cursor && !unavailable ? 'bg-accent-soft font-semibold text-accent' : 'hover:bg-hover']"
                     @click="cursor = key; months = false"
                   >{{ name }}</button>
                 </div>
-                <div v-else ref="grid" class="grid grid-cols-7 gap-y-0.5 text-center tabular-nums" @mouseleave="hover = ''" @keydown="keyboard">
-                  <span v-for="name in weekdays" :key="name" class="pb-1 text-xs text-muted">{{ name }}</span>
+                <div v-else ref="grid" role="group" :aria-label="month.format(date(cursor))" class="grid grid-cols-7 gap-y-0.5 text-center tabular-nums" @mouseleave="hover = ''" @keydown="keyboard">
+                  <span v-for="name in weekdays" :key="name" aria-hidden="true" class="pb-1 text-xs text-muted">{{ name }}</span>
                   <div v-for="s in days" :key="s" :class="[
                     isTaken(s) ? (isBetween(s) ? 'bg-danger/25' : 'bg-danger-soft') : isBetween(s) && 'bg-accent-soft',
                     s === interval[0] && 'rounded-l-lg', s === interval[1] && 'rounded-r-lg',
@@ -211,14 +212,14 @@ function typed(s: string) {
                 </ul>
                 <div class="mt-3 flex items-end gap-2">
                   <label class="min-w-0 flex-1 text-xs text-muted">{{ $t(range ? 'ui.calendar.startDate' : 'ui.calendar.date') }}
-                    <input v-model="startDay" class="sk-input mt-1 tabular-nums" :placeholder="$t('ui.calendar.format')" maxlength="10" @input="typed(($event.target as HTMLInputElement).value)" @keydown.enter.prevent="!invalid && (!required || startDay) && commit(startDay, endDay)" />
+                    <input v-model="startDay" class="sk-input mt-1 tabular-nums" :placeholder="$t('ui.calendar.format')" :aria-invalid="invalid ? 'true' : undefined" :aria-describedby="aboutField(`${id}-typed`, invalid)" maxlength="10" @input="typed(($event.target as HTMLInputElement).value)" @keydown.enter.prevent="!invalid && (!required || startDay) && commit(startDay, endDay)" />
                   </label>
                   <label v-if="range" class="min-w-0 flex-1 text-xs text-muted">{{ $t("ui.calendar.endDate") }}
-                    <input v-model="endDay" class="sk-input mt-1 tabular-nums" :placeholder="$t('ui.calendar.format')" maxlength="10" @input="typed(($event.target as HTMLInputElement).value)" @keydown.enter.prevent="!invalid && commit(startDay, endDay)" />
+                    <input v-model="endDay" class="sk-input mt-1 tabular-nums" :placeholder="$t('ui.calendar.format')" :aria-invalid="invalid ? 'true' : undefined" :aria-describedby="aboutField(`${id}-typed`, invalid)" maxlength="10" @input="typed(($event.target as HTMLInputElement).value)" @keydown.enter.prevent="!invalid && commit(startDay, endDay)" />
                   </label>
                   <Button v-else size="sm" variant="secondary" :disabled="!selectable(today)" @click="commit(today)">{{ $t("ui.calendar.today") }}</Button>
                 </div>
-                <p v-if="invalid" role="alert" class="mt-2 text-xs text-danger">{{ invalid }}</p>
+                <p v-if="invalid" :id="aboutField(`${id}-typed`, invalid)" role="alert" class="mt-2 text-xs text-danger">{{ invalid }}</p>
               </div>
             </div>
             <footer class="sticky bottom-0 flex items-center gap-2 border-t border-line bg-raised p-3">

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.1
+
+A line marks what is chosen of *Open* and *Closed*, and a switch that is off stands out better from the page.
+
 ## 1.6.0
 
 - **The scope of a programme is in its engagement.** What is in scope and what isn't comes from HackerOne

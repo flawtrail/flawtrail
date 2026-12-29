@@ -32,7 +32,7 @@ const saveQuestion = (q: AskQuestion) => change({ askQuestions: editing.value ? 
 async function remove(q: AskQuestion) {
   const before = questions.value;
   await change({ askQuestions: before.filter((x) => x.id !== q.id) }).then(
-    () => toast.success("Question removed", { description: "Existing answers are kept.", action: { label: "Undo", onClick: () => void set({ askQuestions: before }) } }),
+    () => toast.success("Question removed", { id: "question-removed", duration: Infinity, description: "Existing answers are kept.", action: { label: "Undo", onClick: () => void set({ askQuestions: before }) } }),
     () => undefined,
   );
 }

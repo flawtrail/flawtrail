@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useResizeObserver } from "@vueuse/core";
+import { onKeyStroke, useResizeObserver } from "@vueuse/core";
 
 // Stacked columns over time on one axis. The first series sits on the
 // baseline. Each period is one hover and focus target whose tooltip lists
@@ -68,6 +68,7 @@ function rounded(top: number, base: number) {
 }
 
 const active = ref<number | null>(null);
+onKeyStroke("Escape", () => (active.value = null));
 const tip = computed(() => {
   if (active.value === null) return null;
   const d = props.data[active.value];
@@ -118,7 +119,8 @@ const summary = computed(() => `${props.title}. ${props.data.map(describe).join(
           <text v-if="i % labelEvery === 0" :x="M.left + (i + 0.5) * band" :y="height - 8" text-anchor="middle" class="pointer-events-none fill-[var(--sk-muted)] text-[0.6875rem]" aria-hidden="true">{{ d.label }}</text>
         </g>
       </svg>
-      <div v-if="tip" class="pointer-events-none absolute top-2 z-10 w-[11.25rem] rounded-sm border border-line bg-panel px-2.5 py-2 shadow-[0_8px_24px_-12px_rgb(0_0_0/0.35)]" :style="{ left: `${tip.left}px` }">
+      <!-- It can be pointed at, for those who enlarge the screen to read it. -->
+      <div v-if="tip" class="absolute top-2 z-10 w-[11.25rem] rounded-sm border border-line bg-panel px-2.5 py-2 shadow-[0_8px_24px_-12px_rgb(0_0_0/0.35)]" :style="{ left: `${tip.left}px` }">
         <p class="mb-1 flex items-baseline justify-between gap-2 text-xs whitespace-nowrap text-muted">
           {{ tip.d.full }}<strong class="font-semibold tabular-nums text-ink">{{ tip.total }}</strong>
         </p>
@@ -131,7 +133,7 @@ const summary = computed(() => `${props.title}. ${props.data.map(describe).join(
     </div>
 
     <div v-if="showTable" class="@container overflow-x-auto">
-      <table class="sk-table @max-xl:[&_:is(th,td)]:px-1 @max-xl:[&_td]:text-xs">
+      <table :aria-label="title" class="sk-table @max-xl:[&_:is(th,td)]:px-1 @max-xl:[&_td]:text-xs">
         <thead>
           <tr>
             <th>Period</th>

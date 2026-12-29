@@ -51,6 +51,7 @@ const open = (c: ChecklistRow) => navigateTo(`/library/checklists/${c.id}`);
       <Segmented
         :model-value="archived ? 'archived' : 'active'"
         size="xs"
+        aria-label="Checklists to show"
         :options="[
           { label: 'In use', value: 'active' },
           { label: 'Archived', value: 'archived' },
@@ -59,7 +60,7 @@ const open = (c: ChecklistRow) => navigateTo(`/library/checklists/${c.id}`);
       />
     </div>
 
-    <table v-if="rows.length" class="sk-table sk-directory table-fixed">
+    <table v-if="rows.length" aria-label="Checklists" class="sk-table sk-directory table-fixed">
       <thead>
         <tr>
           <th>Checklist</th>
@@ -70,9 +71,9 @@ const open = (c: ChecklistRow) => navigateTo(`/library/checklists/${c.id}`);
         </tr>
       </thead>
       <tbody>
-        <tr v-for="c in rows" :key="c.id" data-href tabindex="0" class="focus-visible:bg-hover focus-visible:outline-none" @click="open(c)" @keydown.enter="open(c)">
+        <tr v-for="c in rows" :key="c.id" data-href @click="open(c)">
           <td class="py-2">
-            <p class="font-semibold text-ink [overflow-wrap:anywhere]">{{ c.name }}</p>
+            <p class="font-semibold text-ink [overflow-wrap:anywhere]"><NuxtLink :to="`/library/checklists/${c.id}`" @click.stop>{{ c.name }}</NuxtLink></p>
             <p v-if="c.description" class="mt-0.5 text-xs text-muted line-clamp-2 [overflow-wrap:anywhere]" :title="c.description">{{ c.description }}</p>
           </td>
           <td class="hidden @[40rem]/page:table-cell">

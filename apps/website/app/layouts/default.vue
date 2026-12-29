@@ -43,7 +43,7 @@ const FOOTER = computed(() => [
     ],
   },
 ]);
-const LEGAL = computed(() => [to("/privacy", "links.privacy"), to("/terms", "links.terms"), to("/data-processing", "links.data")]);
+const LEGAL = computed(() => [to("/privacy", "links.privacy"), to("/terms", "links.terms"), to("/data-processing", "links.data"), to("/accessibility", "links.accessibility")]);
 const colorMode = useColorMode();
 const flip = () => (colorMode.preference = colorMode.value === "dark" ? "light" : "dark");
 const dot = useLogoDot();
@@ -55,6 +55,17 @@ const large = useTemplateRef("large");
 const route = useRoute();
 const others = computed(() => otherLanguages(route.path));
 watch(() => route.fullPath, () => menu.value?.hidePopover());
+/** The menu covers the page. Whoever goes on with the keyboard after its last link is on the page again, so it closes. */
+const left = (e: FocusEvent) => e.relatedTarget && !menu.value?.contains(e.relatedTarget as Node) && menu.value?.hidePopover();
+/** The link that was followed is gone with its page. The keyboard goes on from where the next one is read. */
+const main = useTemplateRef("main");
+watch(() => route.path, () => {
+  if (document.activeElement !== document.body) return;
+  const start = (route.hash && document.getElementById(decodeURIComponent(route.hash.slice(1)))) || main.value;
+  if (!start) return;
+  start.tabIndex = -1;
+  start.focus({ preventScroll: true });
+}, { flush: "post" });
 /** The page, or the one it is under. */
 const here = (to: string) => route.path === to || route.path.startsWith(`${to}/`);
 </script>
@@ -68,11 +79,11 @@ const here = (to: string) => route.path === to || route.path.startsWith(`${to}/`
           <ProductMark :size="34" :dot="dot" drawn />
           <span class="font-display text-xl font-extrabold tracking-[-0.05em] text-ink">{{ SITE.name }}</span>
         </NuxtLink>
-        <nav :aria-label="t('pages')" class="hidden items-center gap-1 lg:flex">
+        <nav :aria-label="t('pages')" class="hidden flex-wrap items-center gap-x-1 lg:flex">
           <NuxtLink v-for="p in PAGES" :key="p.to" :to="p.to" :class="['whitespace-nowrap rounded-md px-2 py-2 text-sm font-medium hover:bg-hover hover:text-ink', here(p.to) ? 'text-ink underline decoration-accent decoration-2 underline-offset-8' : 'text-ink-2']">{{ p.label }}</NuxtLink>
         </nav>
         <span class="flex-1" />
-        <SearchButton class="h-9 w-40 max-xl:hidden" />
+        <SearchButton class="h-9 min-w-40 shrink-0 max-xl:hidden" />
         <StarButton class="max-lg:hidden" />
         <LanguageMenu />
         <button type="button" class="sk-icon-button xl:hidden" :aria-label="t('search')" @click="search = true"><Search :size="19" aria-hidden="true" /></button>
@@ -82,10 +93,10 @@ const here = (to: string) => route.path === to || route.path.startsWith(`${to}/`
         <button type="button" class="sk-icon-button lg:hidden" :aria-label="t('menu')" popovertarget="menu"><Menu :size="20" aria-hidden="true" /></button>
       </div>
     </header>
-    <div id="menu" ref="menu" popover class="site-menu">
+    <div id="menu" ref="menu" popover role="dialog" :aria-label="t('menu')" class="site-menu" @focusout="left">
       <div class="flex h-14 items-center justify-between sm:h-16">
         <p class="flex items-center gap-1.5 font-display text-xl font-extrabold tracking-[-0.05em] text-ink"><ProductMark :size="34" :dot="dot" />{{ SITE.name }}</p>
-        <button type="button" class="sk-icon-button" :aria-label="t('closeMenu')" popovertarget="menu"><X :size="20" aria-hidden="true" /></button>
+        <button type="button" class="sk-icon-button" :aria-label="t('closeMenu')" popovertarget="menu" autofocus><X :size="20" aria-hidden="true" /></button>
       </div>
       <nav :aria-label="t('pages')" class="flex flex-col divide-y divide-line border-y border-line">
         <NuxtLink v-for="p in PAGES" :key="p.to" :to="p.to" :class="['py-3.5 text-lead font-semibold', here(p.to) ? 'text-accent' : 'text-ink']">{{ p.label }}</NuxtLink>
@@ -94,7 +105,7 @@ const here = (to: string) => route.path === to || route.path.startsWith(`${to}/`
       </nav>
     </div>
 
-    <main id="content" class="flex-1" @click="large?.open($event)"><slot /></main>
+    <main id="content" ref="main" tabindex="-1" class="flex-1 outline-none" @click="large?.open($event)"><slot /></main>
 
     <footer class="border-t border-line bg-panel">
       <div class="site-wide grid gap-10 py-12 sm:grid-cols-[1.6fr_1fr_1fr_1fr]">

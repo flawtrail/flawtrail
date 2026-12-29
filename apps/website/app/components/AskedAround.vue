@@ -18,9 +18,9 @@ const keep = (e: Event) => (e.target as Element).closest("[data-asked]")?.scroll
     <div class="grid items-start gap-x-12 max-lg:border-t max-lg:border-line lg:grid-cols-[minmax(0,9fr)_minmax(0,4fr)] lg:[grid-template-rows:repeat(var(--asked),auto)_1fr]" :style="{ '--asked': ASKED.length }" @change="keep">
       <div v-for="(a, i) in ASKED" :key="a.name" class="group/asked contents">
         <h3 data-asked class="scroll-mt-20 max-lg:border-b max-lg:border-line max-lg:has-checked:border-transparent lg:col-start-2 lg:[grid-row:var(--row)]" :style="{ '--row': i + 1 }">
-          <label class="flex cursor-pointer gap-3.5 rounded-lg py-3 text-ink-2 hover:text-ink has-checked:text-ink has-focus-visible:ring-2 has-focus-visible:ring-accent lg:px-3">
-            <input :id="`${id}-${i}`" type="radio" :name="id" :checked="!i" class="peer sr-only" :aria-describedby="`${id}-${i}-answer`" />
-            <span class="mt-[0.3125rem] size-4 shrink-0 rounded-full border-2 border-line-strong transition-[border-width,border-color] duration-150 peer-checked:border-[5px] peer-checked:border-accent motion-reduce:transition-none" aria-hidden="true" />
+          <label class="relative flex cursor-pointer gap-3.5 rounded-lg py-3 text-ink-2 hover:text-ink has-checked:text-ink has-focus-visible:outline-2 has-focus-visible:outline-accent lg:px-3">
+            <input :id="`${id}-${i}`" type="radio" :name="id" :checked="!i" class="site-over peer" :aria-describedby="`${id}-${i}-answer`" />
+            <span class="mt-[0.3125rem] size-4 shrink-0 rounded-full border-2 border-(--sk-edge) transition-[border-width,border-color] duration-150 peer-checked:border-[5px] peer-checked:border-accent motion-reduce:transition-none" aria-hidden="true" />
             <span>
               <span class="block font-display text-[1.125rem] font-[680] leading-snug tracking-[-0.022em] text-balance">{{ t(`around.asked.${a.name}.ask`) }}</span>
               <span class="mt-0.5 block text-sm font-normal text-muted">{{ t(`around.asked.${a.name}.who`) }}</span>

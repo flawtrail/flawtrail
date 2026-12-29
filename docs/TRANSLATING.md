@@ -110,7 +110,7 @@ has files of its own:
 |---|---|
 | All of them: the menus, the buttons and the error page | `frame.json`, `missing.json` |
 | The front page | `home.json`, `film.json`, `log.json`, `plugins.json`, `themes.json` |
-| Prices, *About* and privacy | `pricing.json`, `about.json`, `privacy.json` |
+| Prices, *About*, privacy and accessibility | `pricing.json`, `about.json`, `privacy.json`, `accessibility.json` |
 
 When those of a page are done, write its address in your language in
 `apps/website/app/utils/languages.ts`. That line is all the code there is to change:
@@ -121,10 +121,10 @@ When those of a page are done, write its address in your language in
 
 The website now has the pages, offers the language on them and tells search engines. It
 isn't built as long as a page on the list lacks a text, and says which. In `frame.json` and
-`missing.json` an empty text is in English. The texts called `id` in `privacy.json` are the
-end of an address: small letters, with `-` instead of a space. The first links in
-`frame.json` stand side by side at the top of every page, so keep them short, and look at
-them in a window that is 1024 pixels wide.
+`missing.json` an empty text is in English. The texts called `id` in `privacy.json` and
+`accessibility.json` are the end of an address: small letters, with `-` instead of a space.
+The first links in `frame.json` stand side by side at the top of every page, so keep them
+short, and look at them in a window that is 1024 pixels wide.
 
 ```sh
 pnpm --filter @flawtrail/website dev     # http://localhost:3200/de

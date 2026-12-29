@@ -13,6 +13,7 @@ const copy = () => copyText(WEBHOOK_EXAMPLES[language.value], "Example copied");
       <Segmented
         v-model="language"
         size="xs"
+        aria-label="Language of the example"
         :options="[
           { label: 'Node', value: 'node' },
           { label: 'Python', value: 'python' },

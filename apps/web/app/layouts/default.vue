@@ -40,6 +40,7 @@ onMounted(() => loadPlugins());
 const { title: appTitle, icon: appIcon } = useBrand();
 const { dark, choose } = useAppearance();
 const shortcuts = useState("shortcuts-open", () => false);
+const singleKeys = useSingleKeys();
 const area = computed(() => {
   const pages: Record<string, string> = {
     engagements: $t("app.menu.engagements"), findings: isOwner.value && !atCustomer.value ? $t("app.menu.myFindings") : $t("app.menu.findings"),
@@ -63,7 +64,7 @@ onMounted(() => window.addEventListener("sk:toggle-sidebar", toggle));
 onBeforeUnmount(() => window.removeEventListener("sk:toggle-sidebar", toggle));
 let gPending = 0;
 onKeyStroke(true, async (e) => {
-  if (isWriting(e.target) || e.ctrlKey || e.metaKey || e.altKey || paletteOpen.value) return;
+  if (!singleKeys.value || isWriting(e.target) || e.ctrlKey || e.metaKey || e.altKey || paletteOpen.value) return;
   if (e.key === "?") shortcuts.value = true;
   else if (e.key === "g") gPending = Date.now();
   else if (Date.now() - gPending < 1200) {
@@ -72,11 +73,23 @@ onKeyStroke(true, async (e) => {
     if (to) await navigateTo(to);
   }
 });
+
+// Where the page itself begins, past the menus.
+const main = ref<HTMLElement | null>(null);
+const toPage = () => (main.value?.querySelector<HTMLElement>(".sk-app-page") ?? main.value)?.focus({ preventScroll: true });
+// What was pressed is often gone with the page it was on. The next Tab goes on from the
+// new page then, and not from the top of the menu.
+const nuxt = useNuxtApp();
+onBeforeUnmount(nuxt.hook("page:finish", () => {
+  if (!nuxt.isHydrating && (!document.activeElement || document.activeElement === document.body)) toPage();
+}));
 </script>
 
 <template>
-  <!-- Clipped, not hidden: a hidden box still scrolls when something inside it gets the focus. -->
-  <div class="flex h-dvh flex-col overflow-clip bg-bg">
+  <!-- Clipped, not hidden: a hidden box still scrolls when something inside it gets the focus. Relative, or
+       what only screen readers get is measured from the window, and makes that scroll. -->
+  <div class="relative flex h-dvh flex-col overflow-clip bg-bg">
+    <a href="#page" class="fixed top-3 left-3 z-[95] rounded-md bg-accent px-4 py-2.5 text-sm font-semibold text-accent-ink shadow-float not-focus:sr-only" @click.prevent="toPage">{{ $t("app.menu.skip") }}</a>
     <DemoBar v-if="me?.demo" />
     <div class="flex min-h-0 flex-1">
       <div
@@ -131,7 +144,7 @@ onKeyStroke(true, async (e) => {
           </Tooltip>
         </header>
         <!-- For screen readers and spell checkers: a page nobody can translate yet is in English. -->
-        <main :lang="route.meta.inEnglish && appLanguage() !== 'en' ? 'en' : undefined" class="relative min-h-0 flex-1 overflow-clip">
+        <main id="page" ref="main" tabindex="-1" :lang="route.meta.inEnglish && appLanguage() !== 'en' ? 'en' : undefined" class="relative min-h-0 flex-1 overflow-clip outline-none">
           <slot />
         </main>
       </div>
@@ -141,6 +154,7 @@ onKeyStroke(true, async (e) => {
     <ShortcutsDialog />
     <AboutDialog />
     <TimeAwayDialog />
+    <SessionEnd v-if="me?.user" />
     <PluginConfirm />
     <RequestDialog />
     <AppPictureEditor />

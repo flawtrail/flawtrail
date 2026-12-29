@@ -68,7 +68,7 @@ const full = (b: Extract<Block, { type: "bars" }>) => b.of ?? Math.max(1, ...b.i
         </li>
       </ul>
       <div v-else-if="b.type === 'table'" class="sk-scroll overflow-x-auto">
-        <table class="w-full text-left text-xs">
+        <table class="w-full text-left text-xs" :aria-label="plugin.name">
           <thead><tr><th v-for="(c, k) in b.columns" :key="k" scope="col" class="border-b border-line py-1 pr-3 font-medium text-muted">{{ c }}</th></tr></thead>
           <tbody>
             <tr v-for="(r, k) in b.rows" :key="k">

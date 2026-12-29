@@ -19,6 +19,7 @@ const view = computed({
     <Segmented
       v-model="view"
       class="mb-5 max-sm:w-full"
+      aria-label="Part of the journal"
       :options="[
         { value: 'notes', label: 'Notes', icon: 'notebook-pen' },
         { value: 'leads', label: 'Leads', icon: 'lightbulb', count: e.counts.openLeads },

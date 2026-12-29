@@ -6,6 +6,15 @@ need something from you, and says so here.
 
 ## Unreleased
 
+- Flawtrail is easier to use with a keyboard, a screen reader, large text or a narrow window. Every page is tested against
+  WCAG 2.2 at level AA, as far as a program can tell, in light and dark, on a computer and on a phone. Nobody has tried it
+  with a real screen reader yet. Does something not work for you? [Tell us](https://github.com/flawtrail/flawtrail/issues).
+- Fields, switches and filters have clearer edges, and the chosen part of a filter has a line under it.
+- What could only be dragged also has a button or a key: pictures in texts, the width of columns, and the width of the preview.
+- Shortcuts of a single letter, such as J for the next in a list, can be turned off in the list of shortcuts and under
+  Settings → Display.
+- You are told before you are signed out: two minutes before, when you haven't done anything for a while, with a button to
+  stay signed in, and five minutes before the longest time that a session can last.
 - New report themes are easy to add. Each card under Settings → Report themes → Browse has an *Add* button, for the themes
   that come with Flawtrail too, and *Your themes* names those that an update brought and you haven't added. Until now, the
   only way was to open the theme and start one of your own from it.

@@ -147,7 +147,7 @@ const chromeParts = ["header", "footer"] as const;
         <Switch v-model="t.typography.numberedHeadings" label="Number headings" help="1, 1.1, 1.1.1 …" />
       </ThemeGroup>
       <ThemeGroup title="Headings">
-        <Segmented v-model="heading" size="xs" full :options="[{ label: 'Level 1', value: 'h1' }, { label: 'Level 2', value: 'h2' }, { label: 'Level 3', value: 'h3' }, { label: 'Level 4', value: 'h4' }]" />
+        <Segmented v-model="heading" size="xs" full aria-label="Heading level" :options="[{ label: 'Level 1', value: 'h1' }, { label: 'Level 2', value: 'h2' }, { label: 'Level 3', value: 'h3' }, { label: 'Level 4', value: 'h4' }]" />
         <div class="grid grid-cols-2 gap-3">
           <NumberField v-model="H.size" label="Size" unit="pt" :min="8" :max="72" :step="0.5" :precision="1" />
           <Select :model-value="String(H.weight)" label="Weight" :options="weights" size="sm" @update:model-value="(v?: string | null) => v && (H.weight = Number(v))" />
@@ -288,7 +288,7 @@ const chromeParts = ["header", "footer"] as const;
     <!-- ── Tables ── -->
     <template v-else-if="section === 'tables'">
       <ThemeGroup title="Style">
-        <Segmented v-model="t.tables.style" size="xs" full :options="[{ label: 'Lines', value: 'lines' }, { label: 'Grid', value: 'grid' }, { label: 'Minimal', value: 'minimal' }, { label: 'Striped', value: 'striped' }]" />
+        <Segmented v-model="t.tables.style" size="xs" full aria-label="Table style" :options="[{ label: 'Lines', value: 'lines' }, { label: 'Grid', value: 'grid' }, { label: 'Minimal', value: 'minimal' }, { label: 'Striped', value: 'striped' }]" />
         <div class="grid grid-cols-2 gap-3">
           <ColorField v-model="t.tables.headerBackground" label="Header row" :swatches="swatches" :against="seenWith(t, 'tables.headerBackground')" />
           <ColorField v-model="t.tables.headerText" label="Header text" :swatches="swatches" :against="seenWith(t, 'tables.headerText')" />
@@ -318,6 +318,7 @@ const chromeParts = ["header", "footer"] as const;
           v-model="t.severity.style"
           size="xs"
           full
+          aria-label="How ratings look"
           :options="[
             { label: 'Tinted', value: 'tinted' },
             { label: 'Solid', value: 'solid' },
@@ -347,7 +348,7 @@ const chromeParts = ["header", "footer"] as const;
     <!-- ── Callouts & figures ── -->
     <template v-else-if="section === 'components'">
       <ThemeGroup title="Callouts">
-        <Segmented v-model="t.components.calloutStyle" size="xs" full :options="[{ label: 'Side bar', value: 'bar' }, { label: 'Tinted', value: 'tinted' }, { label: 'Outline', value: 'outline' }]" />
+        <Segmented v-model="t.components.calloutStyle" size="xs" full aria-label="Callout style" :options="[{ label: 'Side bar', value: 'bar' }, { label: 'Tinted', value: 'tinted' }, { label: 'Outline', value: 'outline' }]" />
         <div class="grid grid-cols-2 gap-3">
           <ColorField v-model="t.components.info" label="Information" :swatches="swatches" />
           <ColorField v-model="t.components.success" label="Positive" :swatches="swatches" />

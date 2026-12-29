@@ -66,7 +66,7 @@ defineExpose({ refresh });
 
 <template>
   <p v-if="state === 'loading'" class="text-sm text-muted" role="status">Loading…</p>
-  <p v-else-if="state === 'error'" class="flex items-center gap-2 text-sm text-danger">The deliveries couldn't be loaded. <Button size="xs" variant="ghost" @click="first">Try again</Button></p>
+  <p v-else-if="state === 'error'" class="flex items-center gap-2 text-sm text-danger" role="alert">The deliveries couldn't be loaded. <Button size="xs" variant="ghost" @click="first">Try again</Button></p>
   <p v-else-if="!items.length" class="text-sm text-muted">Nothing sent yet. Send a test event to check that the receiver responds.</p>
   <template v-else>
     <ul class="divide-y divide-line border-y border-line">

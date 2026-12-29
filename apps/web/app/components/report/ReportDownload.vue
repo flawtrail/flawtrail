@@ -6,8 +6,8 @@ import { Button, Menu, type ButtonSize, type ButtonVariant, type MenuEntry } fro
 defineOptions({ inheritAttrs: false });
 const props = withDefaults(
   defineProps<{
-    /** What the button is for, when there are several on the page. */
-    label?: string;
+    /** Which report the button is for, when there are several on the page. */
+    what?: string;
     size?: ButtonSize;
     variant?: ButtonVariant;
     /** This file is being made. */
@@ -20,7 +20,7 @@ const props = withDefaults(
     /** Keys for the PDF. */
     shortcut?: string;
   }>(),
-  { label: undefined, size: "sm", variant: "ghost", shortcut: undefined },
+  { what: undefined, size: "sm", variant: "ghost", shortcut: undefined },
 );
 const emit = defineEmits<{ download: [format: ReportFormat] }>();
 
@@ -33,8 +33,8 @@ const items = computed<MenuEntry[]>(() => [
 </script>
 
 <template>
-  <Button v-if="!word" :size="size" :variant="variant" icon="file-down" :loading="busy || pdfPending" :disabled="disabled" :aria-label="label" v-bind="$attrs" @click="emit('download', 'pdf')">Download PDF</Button>
+  <Button v-if="!word" :size="size" :variant="variant" icon="file-down" :loading="busy || pdfPending" :disabled="disabled" :aria-label="what && `Download PDF of ${what}`" v-bind="$attrs" @click="emit('download', 'pdf')">Download PDF</Button>
   <Menu v-else :items="items" placement="bottom-end" width="w-64">
-    <Button :size="size" :variant="variant" icon="file-down" icon-right="chevron-down" :loading="busy" :disabled="disabled" :aria-label="label" v-bind="$attrs">Download</Button>
+    <Button :size="size" :variant="variant" icon="file-down" icon-right="chevron-down" :loading="busy" :disabled="disabled" :aria-label="what && `Download ${what}`" v-bind="$attrs">Download</Button>
   </Menu>
 </template>

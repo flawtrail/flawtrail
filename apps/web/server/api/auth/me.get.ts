@@ -17,6 +17,7 @@ export default defineEventHandler(async (event) => {
   ]);
   return {
     user,
+    session: sessionLeft(event),
     /** What Flawtrail is in for them. */
     language: await languageOf(event),
     demo: demoOn(),

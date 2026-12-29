@@ -109,7 +109,7 @@ async function accept() {
         <Select v-model="engagementId" label="Engagement" :options="engagementOptions" :placeholder="engagements ? 'Choose an engagement' : 'Loading'" :disabled="!engagements" />
         <p v-if="can('engagements.manage')" class="sk-help">Not listed? <NuxtLink to="/engagements?new=1" class="sk-link">Create an engagement</NuxtLink> first. The report stays in the inbox.</p>
       </div>
-      <Segmented v-if="items.length === 1" v-model="as" full :options="[{ value: 'new', label: 'As a new finding' }, { value: 'existing', label: 'Add to existing finding' }]" />
+      <Segmented v-if="items.length === 1" v-model="as" full aria-label="Accept it" :options="[{ value: 'new', label: 'As a new finding' }, { value: 'existing', label: 'Add to existing finding' }]" />
       <Select v-if="as === 'new'" v-model="systemId" label="System" :options="systemOptions" :help="systemId === 'none' ? 'Without a system, no owner is asked to fix it. You can choose one later.' : undefined" />
       <template v-else-if="engagement">
         <div v-if="into" class="flex items-center gap-2.5 rounded-md border border-line px-3 py-2 text-sm">

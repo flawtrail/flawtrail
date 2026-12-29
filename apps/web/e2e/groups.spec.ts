@@ -70,7 +70,7 @@ test("an administrator makes a group and says who is in it", async ({ page }) =>
   await sheet.getByLabel("Name").fill(name);
   await sheet.getByLabel("Description").fill("Look after the meters.");
   for (const who of ["Ida Nygaard", "Mikkel Sand"]) {
-    await sheet.getByRole("textbox", { name: "Add a person" }).fill(who.slice(0, 5));
+    await sheet.getByRole("combobox", { name: "Add a person" }).fill(who.slice(0, 5));
     await sheet.getByRole("option", { name: who }).click();
   }
   await expectNoHorizontalOverflow(page);
@@ -138,7 +138,7 @@ test.describe("an owner", () => {
     const owners = page.getByRole("region", { name: "Owners" });
     await owners.getByRole("button", { name: "Add" }).click();
     const dialog = page.getByRole("dialog");
-    await dialog.getByRole("textbox", { name: "Add a technical contact" }).fill("Robin");
+    await dialog.getByRole("combobox", { name: "Add a technical contact" }).fill("Robin");
     await dialog.getByRole("option", { name: alone.name }).click();
     // Who owns it stays as it is.
     await expect(dialog.getByRole("button", { name: "Remove Maria Haugen" })).toHaveCount(0);

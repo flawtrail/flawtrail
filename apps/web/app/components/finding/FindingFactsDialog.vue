@@ -72,7 +72,7 @@ async function save() {
   try {
     await put(change);
     open.value = false;
-    toast.success("Facts updated", { duration: 8000, action: { label: "Undo", onClick: () => void put(before).catch(() => undefined) } });
+    toast.success("Facts updated", { id: "facts-updated", duration: Infinity, action: { label: "Undo", onClick: () => void put(before).catch(() => undefined) } });
   } catch {
     // api() has said what went wrong. What was ticked is still here.
   } finally {

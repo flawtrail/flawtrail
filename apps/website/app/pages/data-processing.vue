@@ -62,12 +62,12 @@ usePage({
     <p>What the software does is on the page about <NuxtLink to="/security">security</NuxtLink>. We may change how we protect it, but not to something weaker.</p>
 
     <h2 id="helpers">Who helps us</h2>
-    <table>
+    <div class="sk-scroll overflow-x-auto" tabindex="0" role="group" aria-label="Who helps us"><table>
       <thead><tr><th scope="col">Who</th><th scope="col">What for</th><th scope="col">Where</th></tr></thead>
       <tbody>
         <tr v-for="h in HELPERS" :key="h.name"><td class="text-ink">{{ h.name }}</td><td>{{ h.does }}</td><td>{{ h.where }}</td></tr>
       </tbody>
-    </table>
+    </table></div>
     <p>You agree to these. They have promised us what we promise you here, and if one of them fails, that is on us. Before we take on another one, you get a mail 30 days ahead. If you have a good reason to say no and we find no other way, you can leave before it starts.</p>
     <p>Your data stays in the EEA. What you connect yourself, such as an AI provider, a mail server or Jira, you have your own agreement with. Without you, nothing goes there.</p>
 

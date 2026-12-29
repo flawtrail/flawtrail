@@ -56,8 +56,8 @@ describe("the texts", () => {
   });
 
   it("end addresses with words that can be in one", () => {
-    for (const [code, { privacy }] of Object.entries(files)) {
-      const ids = [...flatten(privacy ?? {})].filter(([name]) => name.endsWith(".id")).map(([, id]) => id as string);
+    for (const [code, { privacy, accessibility }] of Object.entries(files)) for (const page of [privacy, accessibility]) {
+      const ids = [...flatten(page ?? {})].filter(([name]) => name.endsWith(".id")).map(([, id]) => id as string);
       expect(new Set(ids).size, code).toBe(ids.length);
       for (const id of ids) expect(id, code).toMatch(/^[\p{Ll}\d]+(-[\p{Ll}\d]+)*$/u);
     }
@@ -128,7 +128,7 @@ describe("a third language", () => {
 
   it("has its pages from the same files, each with its own texts only", () => {
     const pages = pagesIn("app/pages", three);
-    expect(pages.map((p) => p.path)).toEqual(["/", "/pricing", "/about", "/privacy", "/no", "/no/priser", "/no/om", "/no/personvern", "/eo", "/eo/prezoj"]);
+    expect(pages.map((p) => p.path)).toEqual(["/", "/pricing", "/about", "/privacy", "/accessibility", "/no", "/no/priser", "/no/om", "/no/personvern", "/no/tilgjengelighet", "/eo", "/eo/prezoj"]);
     const prices = pages.at(-1)!.content;
     expect(prices).toContain('import Page from "app/pages/pricing.vue"');
     expect([...prices.matchAll(/"#locales\/([^"]+)"/g)].map((m) => m[1])).toEqual(["eo/frame", "eo/pricing"]);

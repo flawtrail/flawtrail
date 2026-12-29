@@ -11,7 +11,7 @@ const day = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().s
 const said = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" });
 
 async function chooseDay(page: Page, label: string, iso: string) {
-  await page.getByLabel(label, { exact: true }).click();
+  await page.getByRole("button", { name: `${label}, ` }).click();
   const calendar = page.getByRole("dialog", { name: label });
   await calendar.getByLabel("Date", { exact: true }).fill(iso);
   await calendar.getByRole("button", { name: "Apply" }).click();

@@ -172,14 +172,14 @@ defineExpose({ start });
             <span class="absolute left-[11px] size-[9px] rounded-full border-2 border-line-strong bg-bg" aria-hidden="true" />{{ dayName(s.comment.createdAt) }}
           </p>
           <article class="group/c flex gap-1">
-            <span :class="['relative mt-1 h-fit shrink-0 rounded-full bg-bg ring-4 ring-bg', s.thread.resolved && '*:opacity-70']">
+            <span :class="['relative mt-1 h-fit shrink-0 rounded-full bg-bg ring-4 ring-bg', s.thread.resolved && '*:grayscale']">
               <template v-if="s.comment.from">
                 <Avatar :name="writer(s.comment).name" :size="32" />
                 <span class="absolute -bottom-1 -right-1 grid size-4 place-items-center rounded-full bg-panel text-muted ring-1 ring-line" aria-hidden="true"><Icon name="blocks" :size="10" /></span>
               </template>
               <PersonAvatar v-else :person="s.comment.author" :size="32" />
             </span>
-            <div :class="['mb-3 min-w-0 flex-1 rounded-lg px-2.5 py-2', standsOut(s.thread) && INTERNAL, s.thread.resolved && 'opacity-70']">
+            <div :class="['mb-3 min-w-0 flex-1 rounded-lg px-2.5 py-2', standsOut(s.thread) && INTERNAL, s.thread.resolved && 'sk-past']">
               <div class="flex items-start gap-2">
                 <p class="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-0.5">
                   <span v-if="s.comment.from" class="text-sm font-semibold text-ink [overflow-wrap:anywhere]">{{ writer(s.comment).name }}</span>
@@ -216,7 +216,7 @@ defineExpose({ start });
 
               <template v-if="canComment && s.last">
                 <form v-if="replying === s.thread.id" class="mt-2.5 flex flex-col gap-2" @submit.prevent="sendReply(s.thread)">
-                  <TextArea v-model="reply" :rows="2" autosize autofocus placeholder="Reply" @keydown.meta.enter.prevent="sendReply(s.thread)" @keydown.ctrl.enter.prevent="sendReply(s.thread)" @keydown.esc.stop="replying = null" />
+                  <TextArea v-model="reply" :rows="2" autosize autofocus aria-label="Reply" placeholder="Reply" @keydown.meta.enter.prevent="sendReply(s.thread)" @keydown.ctrl.enter.prevent="sendReply(s.thread)" @keydown.esc.stop="replying = null" />
                   <div class="flex flex-wrap items-center gap-2">
                     <Button size="xs" variant="primary" type="submit" :disabled="!reply.trim()" shortcut="Mod+Enter">Reply</Button>
                     <Button size="xs" variant="ghost" @click="replying = null">Cancel</Button>
@@ -243,11 +243,12 @@ defineExpose({ start });
               <span v-if="draft.field">On {{ fieldLabel(draft.field).toLowerCase() }}<template v-if="draft.quote">: </template></span>
               <span v-if="draft.quote" class="italic">“{{ draft.quote.length > 160 ? `${draft.quote.slice(0, 160)}…` : draft.quote }}”</span>
             </span>
-            <button type="button" class="grid size-4 place-items-center rounded hover:bg-hover hover:text-ink" aria-label="Don't quote" @click="draft = { field: '', quote: '' }"><Icon name="x" :size="12" /></button>
+            <button type="button" class="-m-1 grid size-6 place-items-center rounded hover:bg-hover hover:text-ink" aria-label="Don't quote" @click="draft = { field: '', quote: '' }"><Icon name="x" :size="12" /></button>
           </div>
           <TextArea
             ref="composer"
             v-model="body"
+            aria-label="Comment"
             :rows="2"
             autosize
             :placeholder="ownerView ? 'Ask the testers a question or tell them what you changed' : 'Leave a comment'"
@@ -259,6 +260,7 @@ defineExpose({ start });
               v-if="canSeeInternal && released"
               v-model="visibility"
               size="xs"
+              aria-label="Who can see the comment"
               :options="[
                 { label: 'Internal', value: 'internal', icon: 'lock' },
                 { label: 'Owners and assignees', value: 'shared', icon: 'users', title: 'The system\'s owners, the assignees and the testing team' },

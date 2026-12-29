@@ -245,7 +245,7 @@ async function deliver(force = false) {
         </ul>
         <p class="mt-1.5 pl-6 text-xs">If you deliver now, they are left out. They can go into the next version.</p>
       </div>
-      <p v-if="error" class="flex gap-2 rounded-md bg-danger/5 px-3 py-2 text-danger"><Icon name="circle-alert" :size="15" class="mt-0.5 shrink-0" />{{ error }}</p>
+      <p v-if="error" class="flex gap-2 rounded-md bg-danger/5 px-3 py-2 text-danger" role="alert"><Icon name="circle-alert" :size="15" class="mt-0.5 shrink-0" />{{ error }}</p>
     </div>
     <template #footer>
       <Button variant="ghost" @click="open = false">Cancel</Button>

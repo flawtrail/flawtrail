@@ -59,6 +59,7 @@ const totalOpen = (s: { risk: { open: Record<string, number> } }) => Object.valu
       <Segmented
         v-if="!atCustomer"
         v-model="show"
+        aria-label="Systems to show"
         :options="[
           { label: 'All systems', value: 'all' },
           { label: 'Mine', value: 'mine' },
@@ -97,7 +98,7 @@ const totalOpen = (s: { risk: { open: Record<string, number> } }) => Object.valu
       </li>
     </ul>
     <div v-if="items.length" class="hidden @[69rem]/page:block">
-      <table class="sk-table sk-directory">
+      <table aria-label="Systems" class="sk-table sk-directory">
         <thead>
           <tr>
             <th class="w-full min-w-48">System</th>
@@ -113,7 +114,7 @@ const totalOpen = (s: { risk: { open: Record<string, number> } }) => Object.valu
         <tbody>
           <tr v-for="s in items" :key="s.id" :data-href="`/systems/${s.id}`" @click="navigateTo(`/systems/${s.id}`)">
             <td class="max-w-0">
-              <NuxtLink :to="`/systems/${s.id}`" class="flex min-w-0 items-center gap-2 outline-none focus-visible:underline" @click.stop>
+              <NuxtLink :to="`/systems/${s.id}`" class="flex min-w-0 items-center gap-2" @click.stop>
                 <span class="w-16 shrink-0 font-mono text-[0.75rem] font-medium text-ink-2 [overflow-wrap:anywhere]">{{ s.key }}</span>
                 <span class="min-w-0"><span class="block font-medium text-ink [overflow-wrap:anywhere]">{{ s.name }}</span><span v-if="s.customer" class="block text-xs text-muted [overflow-wrap:anywhere]">{{ s.customer.name }}</span></span>
                 <Tooltip v-if="s.mine" content="You own this system"><Icon name="user-round-check" :size="14" class="shrink-0 text-accent" /></Tooltip>

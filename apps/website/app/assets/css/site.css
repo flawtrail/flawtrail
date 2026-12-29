@@ -48,6 +48,7 @@ body {
     font-family: var(--sk-font-display);
     color: var(--sk-ink);
     text-wrap: balance;
+    overflow-wrap: break-word;
   }
   .site-h1 {
     font-size: clamp(2.375rem, 1.35rem + 4.2vw, 4.25rem);
@@ -74,6 +75,27 @@ body {
     text-underline-offset: 3px;
   }
   .site-link:hover { color: var(--sk-accent-hover); }
+}
+
+/* A radio button that is drawn in another way. It lies over what stands for it, so that the page scrolls to all of that, and a finger that reads the screen finds it. */
+.site-over {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+/* With the colours of the system, a background doesn't say any more what is chosen. */
+@media (forced-colors: active) {
+  .site-choice:has(:checked),
+  [aria-pressed="true"] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
 }
 
 /* The menu on a phone: all of the screen, over everything. */
@@ -246,6 +268,7 @@ body {
   .site-text table { width: 100%; margin-block: 1.125rem; border-collapse: collapse; font-size: 0.9375rem; line-height: 1.55; text-align: left; }
   .site-text th { padding: 0.625rem 1rem 0.625rem 0; border-bottom: 1px solid var(--sk-line-strong); color: var(--sk-muted); font-size: 0.875rem; font-weight: 600; }
   .site-text td { padding: 0.625rem 1rem 0.625rem 0; border-bottom: 1px solid var(--sk-line); vertical-align: top; }
+  .site-text thead td { border-color: var(--sk-line-strong); }
   .site-text th[scope="row"] { min-width: clamp(5rem, 22vw, 9rem); border-color: var(--sk-line); color: var(--sk-ink); font-size: inherit; vertical-align: top; }
   .site-text td:first-child { min-width: 9rem; }
   .site-text img { max-width: 100%; height: auto; border: 1px solid var(--sk-line); border-radius: 0.75rem; }

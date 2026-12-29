@@ -155,6 +155,7 @@ const window_ = (e: { startDate: string | null; endDate: string | null }) => {
             <Segmented
               v-model="show"
               size="xs"
+              aria-label="Findings to show"
               :options="[
                 { label: 'Open', value: 'open' },
                 { label: 'All released', value: 'all' },
@@ -180,7 +181,7 @@ const window_ = (e: { startDate: string | null; endDate: string | null }) => {
                 </NuxtLink>
               </li>
             </ul>
-            <table class="sk-table sk-directory @max-[44rem]:hidden">
+            <table aria-labelledby="h-findings" class="sk-table sk-directory @max-[44rem]:hidden">
               <thead>
                 <tr>
                   <th class="w-10"><span class="sr-only">Severity</span></th>
@@ -194,7 +195,7 @@ const window_ = (e: { startDate: string | null; endDate: string | null }) => {
                 <tr v-for="f in findings" :key="f.id" :data-href="`/findings/${f.id}`" @click="navigateTo(`/findings/${f.id}`)">
                   <td><SeverityBadge :severity="f.severity" variant="square" /></td>
                   <td class="max-w-0">
-                    <NuxtLink :to="`/findings/${f.id}`" class="flex min-w-0 flex-col-reverse items-start gap-1 py-2.5 outline-none focus-visible:underline" @click.stop>
+                    <NuxtLink :to="`/findings/${f.id}`" class="flex min-w-0 flex-col-reverse items-start gap-1 py-2.5" @click.stop>
                       <RefTag :value="f.fullRef ?? f.ref" muted />
                       <span class="font-medium text-ink [overflow-wrap:anywhere]">{{ f.title }}</span>
                     </NuxtLink>
@@ -223,10 +224,10 @@ const window_ = (e: { startDate: string | null; endDate: string | null }) => {
           <ol v-if="s.engagements.length" class="relative ml-1.5 border-l border-line">
             <li v-for="e in s.engagements" :key="e.id" class="relative pb-5 pl-5 last:pb-0">
               <span :class="['absolute -left-[5px] top-1.5 size-[9px] rounded-full ring-4 ring-bg', e.status === 'active' || e.status === 'reporting' ? 'bg-accent' : e.status === 'planned' ? 'border border-line-strong bg-bg' : 'bg-line-strong']" aria-hidden="true" />
-              <NuxtLink :to="`/engagements/${e.id}`" class="group block outline-none">
+              <NuxtLink :to="`/engagements/${e.id}`" class="group block">
                 <span class="flex flex-wrap items-baseline gap-x-2.5">
                   <RefTag :value="e.code" />
-                  <span class="min-w-0 text-sm font-medium text-ink [overflow-wrap:anywhere] group-hover:underline group-focus-visible:underline">{{ e.title }}</span>
+                  <span class="min-w-0 text-sm font-medium text-ink [overflow-wrap:anywhere] group-hover:underline">{{ e.title }}</span>
                 </span>
                 <span class="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
                   <EngagementStatusBadge :status="e.status" size="xs" />

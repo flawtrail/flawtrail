@@ -4,6 +4,8 @@ import { BubbleMenu } from "@tiptap/vue-3/menus";
 import { Icon, Menu, Tooltip } from "@flawtrail/ui";
 import type { MenuEntry } from "@flawtrail/ui";
 import { computed, ref } from "vue";
+import { hasHeader, resizeColumn } from "../selection";
+import { toolbarKeys } from "./toolbar";
 
 // Row/column controls, shown above a table while the cursor is in it.
 
@@ -30,14 +32,17 @@ const c = () => props.editor.chain().focus();
 const rows = computed<MenuEntry[]>(() => [
   { label: "Insert row above", icon: "arrow-up", onSelect: () => c().addRowBefore().run() },
   { label: "Insert row below", icon: "arrow-down", onSelect: () => c().addRowAfter().run() },
-  { label: "Header row", icon: "panel-top", checked: false, onSelect: () => c().toggleHeaderRow().run() },
+  { label: "Header row", icon: "panel-top", checked: hasHeader(props.editor, "row"), onSelect: () => c().toggleHeaderRow().run() },
   { separator: true },
   { label: "Delete row", icon: "trash-2", danger: true, onSelect: () => c().deleteRow().run() },
 ]);
 const cols = computed<MenuEntry[]>(() => [
   { label: "Insert column left", icon: "arrow-left", onSelect: () => c().addColumnBefore().run() },
   { label: "Insert column right", icon: "arrow-right", onSelect: () => c().addColumnAfter().run() },
-  { label: "Header column", icon: "panel-left", onSelect: () => c().toggleHeaderColumn().run() },
+  { label: "Header column", icon: "panel-left", checked: hasHeader(props.editor, "column"), onSelect: () => c().toggleHeaderColumn().run() },
+  { separator: true },
+  { label: "Wider column", icon: "plus", disabled: !resizeColumn(props.editor, 1, true), onSelect: () => void resizeColumn(props.editor, 1) },
+  { label: "Narrower column", icon: "minus", disabled: !resizeColumn(props.editor, -1, true), onSelect: () => void resizeColumn(props.editor, -1) },
   { separator: true },
   { label: "Delete column", icon: "trash-2", danger: true, onSelect: () => c().deleteColumn().run() },
 ]);
@@ -59,7 +64,7 @@ const cells = computed<MenuEntry[]>(() => [
     :get-referenced-virtual-element="tableRect"
     :options="{ placement: 'top-start', offset: 6 }"
   >
-    <div v-if="shown" class="sk-ed-float sk-ed-bubble" @mousedown.prevent>
+    <div v-if="shown" class="sk-ed-float sk-ed-bubble" role="toolbar" aria-label="Table" @mousedown.prevent @keydown="toolbarKeys(editor, $event)">
       <Menu :items="rows" placement="bottom-start">
         <button type="button" class="sk-ed-tb sk-ed-tb-text"><Icon name="rows-3" :size="14" /> Row</button>
       </Menu>

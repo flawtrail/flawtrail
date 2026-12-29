@@ -11,7 +11,7 @@
     "menu": "Gi oss en stjerne på GitHub",
     "long": "Gi oss en stjerne",
     "short": "Gi stjerne",
-    "label": "Gi oss en stjerne på GitHub, {{stars}} så langt"
+    "count": ", {{stars}} så langt"
   },
   "links": {
     "features": "Funksjoner",
@@ -39,7 +39,8 @@
     "vulnerability": "Meld fra om en sårbarhet",
     "privacy": "Personvern",
     "terms": "Vilkår",
-    "data": "Databehandling"
+    "data": "Databehandling",
+    "accessibility": "Tilgjengelighet"
   },
   "footer": {
     "product": "Produktet",

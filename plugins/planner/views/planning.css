@@ -17,7 +17,7 @@ button.small { min-height: 26px; padding: 0 9px; font-size: 12px; }
 .switch { display: inline-flex; padding: 3px; background: var(--sk-sunken); border: 1px solid var(--sk-line); border-radius: 8px; }
 .switch button { min-height: 26px; padding: 0 10px; color: var(--sk-muted); background: none; border-color: transparent; }
 .switch button:hover { color: var(--sk-ink); }
-.switch button[aria-pressed="true"] { color: var(--sk-accent); background: var(--sk-raised); border-color: var(--sk-line); }
+.switch button[aria-pressed="true"] { color: var(--sk-accent); background: var(--sk-raised); border-color: var(--sk-line); box-shadow: inset 0 -2px var(--sk-accent); }
 
 /* Too narrow for one line: what to show goes under it. */
 @media (max-width: 1030px) { .views { order: 1; } }
@@ -84,7 +84,7 @@ button.small { min-height: 26px; padding: 0 9px; font-size: 12px; }
 /* Each differs in more than its colour: empty, full, half full, dashed. */
 .active .days, .key.active { background: var(--sk-accent); border-color: var(--sk-accent); }
 .reporting .days, .key.reporting { background: linear-gradient(to top, var(--sk-info) 50%, var(--sk-panel) 50%); border-color: var(--sk-info); }
-.done .days, .key.done { background: var(--sk-line-strong); border-color: var(--sk-line-strong); }
+.done .days, .key.done { background: var(--sk-edge, var(--sk-line-strong)); border-color: var(--sk-edge, var(--sk-line-strong)); }
 .along .days, .key.along { background: none; border-style: dashed; }
 .bar.done, .bar.along, .away { color: var(--sk-muted); }
 /* Away: slanted lines without an edge, so it never looks like a test. */

@@ -3,6 +3,7 @@ import { computed, ref } from "vue";
 import { NodeViewWrapper, nodeViewProps } from "@tiptap/vue-3";
 import { Icon, Spinner, Tooltip, toast } from "@flawtrail/ui";
 import { useEditorEnv } from "../context";
+import { toolbarKeys } from "../ui/toolbar";
 
 const props = defineProps(nodeViewProps);
 const env = useEditorEnv();
@@ -105,14 +106,14 @@ const WIDTHS = [33, 50, 75, 100];
         <span class="sk-ed-handle" data-side="right" @pointerdown="startResize($event, 'right')" />
         <span v-if="resizing" class="sk-ed-figure-width">{{ attrs.width }} %</span>
       </template>
-      <div v-if="editable && selected && src" class="sk-ed-float sk-ed-figure-bar">
+      <div v-if="editable && selected && src" class="sk-ed-float sk-ed-figure-bar" role="toolbar" aria-label="Image" @keydown="toolbarKeys(editor, $event)">
         <Tooltip v-for="a in ALIGN" :key="a.value" :content="a.label">
           <button type="button" class="sk-ed-tb" :aria-label="a.label" :aria-pressed="attrs.align === a.value" @click="set({ align: a.value })">
             <Icon :name="a.icon" :size="15" />
           </button>
         </Tooltip>
         <span class="sk-ed-tb-sep" />
-        <button v-for="w in WIDTHS" :key="w" type="button" class="sk-ed-tb sk-ed-tb-text" :aria-pressed="attrs.width === w" @click="set({ width: w })">
+        <button v-for="w in WIDTHS" :key="w" type="button" class="sk-ed-tb sk-ed-tb-text" :aria-pressed="attrs.width === w" :aria-label="w === 100 ? 'Full width' : `${w} % of the width`" @click="set({ width: w })">
           {{ w === 100 ? "Full" : `${w} %` }}
         </button>
         <span class="sk-ed-tb-sep" />

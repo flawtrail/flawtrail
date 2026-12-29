@@ -27,9 +27,9 @@ const str = computed({
     <NumberInput.Root v-model="str" :ids="{ input: id }" :min="min" :max="max" :step="step" :disabled="disabled" :format-options="{ maximumFractionDigits: precision ?? 3 }" allow-mouse-wheel class="sk-input flex items-center gap-1 !px-0 pl-2.5">
       <NumberInput.Input :aria-label="ariaLabel" :aria-describedby="aboutField(id, error || help)" :aria-invalid="error ? 'true' : undefined" class="h-full min-w-0 flex-1 bg-transparent pl-2.5 tabular-nums outline-none" />
       <span v-if="unit" class="text-xs text-faint">{{ unit }}</span>
-      <NumberInput.Control class="flex h-full flex-col border-l border-line">
-        <NumberInput.IncrementTrigger class="grid flex-1 place-items-center px-1 text-faint hover:text-ink" :aria-label="$t('ui.increase')"><ChevronUp :size="11" /></NumberInput.IncrementTrigger>
-        <NumberInput.DecrementTrigger class="grid flex-1 place-items-center px-1 text-faint hover:text-ink" :aria-label="$t('ui.decrease')"><ChevronDown :size="11" /></NumberInput.DecrementTrigger>
+      <NumberInput.Control :role="undefined" class="flex h-full flex-col border-l border-line">
+        <NumberInput.IncrementTrigger class="grid w-6 flex-1 place-items-center text-faint hover:text-ink" :aria-label="$t('ui.increase')"><ChevronUp :size="11" /></NumberInput.IncrementTrigger>
+        <NumberInput.DecrementTrigger class="grid w-6 flex-1 place-items-center text-faint hover:text-ink" :aria-label="$t('ui.decrease')"><ChevronDown :size="11" /></NumberInput.DecrementTrigger>
       </NumberInput.Control>
     </NumberInput.Root>
   </Field>

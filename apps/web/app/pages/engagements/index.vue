@@ -138,7 +138,7 @@ const go = (e: Row) => navigateTo(`/engagements/${e.id}`);
     </PageHeader>
 
     <div class="mb-4 flex flex-wrap items-center gap-2">
-      <Segmented v-if="statusOptions.length > 1" v-model="status" :options="statusOptions" />
+      <Segmented v-if="statusOptions.length > 1" v-model="status" aria-label="Engagements to show" :options="statusOptions" />
       <template v-if="status !== 'asked'">
         <Select v-model="type" :options="typeOptions" class="w-40" aria-label="Type of test" />
         <Select v-if="severalCustomers" v-model="customer" :options="customerOptions" class="w-48" aria-label="Customer" />
@@ -149,7 +149,7 @@ const go = (e: Row) => navigateTo(`/engagements/${e.id}`);
 
     <AskList v-if="status === 'asked'" :side="decides ? 'team' : 'asker'" />
     <div v-else-if="groups.length" :class="['transition-opacity', pending && 'opacity-60']">
-      <table class="sk-table sk-directory">
+      <table aria-label="Engagements" class="sk-table sk-directory">
         <thead>
           <tr>
             <th class="w-full">Engagement</th>
@@ -161,12 +161,12 @@ const go = (e: Row) => navigateTo(`/engagements/${e.id}`);
         </thead>
         <tbody v-for="g in groups" :key="g.status">
           <tr class="pointer-events-none">
-            <td colspan="5" class="!h-10 bg-bg">
+            <th scope="rowgroup" colspan="5" class="!h-10 bg-bg">
               <span class="inline-flex items-center gap-2 text-xs font-medium text-ink-2">
                 <EngagementStatusBadge :status="g.status" size="xs" />
                 <span class="tabular-nums text-faint">{{ data.byStatus[g.status] }}</span>
               </span>
-            </td>
+            </th>
           </tr>
           <tr v-for="e in g.items" :key="e.id" data-href @click="go(e)">
             <td class="max-w-0 py-4">

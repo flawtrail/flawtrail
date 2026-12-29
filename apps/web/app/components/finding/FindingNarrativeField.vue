@@ -211,7 +211,7 @@ defineExpose({ editor, openAi, goToTodo });
       </button>
       <span class="flex-1" />
       <Menu v-if="ai && canType" v-model:open="menuOpen" :items="menu" placement="bottom-end" width="w-64">
-        <Button variant="ghost" size="xs" icon="sparkles" class="opacity-70 group-focus-within/field:opacity-100 group-hover/field:opacity-100" :aria-label="`Writing assistant for ${field.label.toLowerCase()}`">AI</Button>
+        <Button variant="ghost" size="xs" icon="sparkles" class="opacity-80 group-focus-within/field:opacity-100 group-hover/field:opacity-100" :aria-label="`Writing assistant for ${field.label.toLowerCase()}`">AI</Button>
       </Menu>
     </div>
 
@@ -241,7 +241,7 @@ defineExpose({ editor, openAi, goToTodo });
     <!-- The assistant's proposal, under the field it is for. -->
     <div v-if="phase !== 'idle'" class="mt-2 rounded-md border border-line bg-sunken/60 px-3 py-2.5">
       <form v-if="phase === 'ask'" class="flex flex-col gap-2" @submit.prevent="ask">
-        <TextArea ref="askBox" v-model="instruction" :rows="2" placeholder="What should the assistant do with the selected text?" @keydown.enter.exact.prevent="ask" @keydown.esc="reset" />
+        <TextArea ref="askBox" v-model="instruction" :rows="2" aria-label="What the assistant should do" placeholder="What should the assistant do with the selected text?" @keydown.enter.exact.prevent="ask" @keydown.esc="reset" />
         <div class="flex items-center gap-2">
           <Button size="xs" variant="primary" icon="sparkles" type="submit" :disabled="!instruction.trim()">Ask</Button>
           <Button size="xs" variant="ghost" @click="reset">Cancel</Button>

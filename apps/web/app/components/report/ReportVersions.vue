@@ -58,7 +58,7 @@ onBeforeUnmount(() => timer && clearTimeout(timer));
 <template>
   <div class="flex flex-col px-3 py-3">
     <div v-if="items === null && !failed" class="grid place-items-center py-10"><Spinner :size="16" /></div>
-    <p v-else-if="failed" class="px-1 py-6 text-sm text-danger">The versions couldn't be loaded. <button type="button" class="underline" @click="load">Try again</button></p>
+    <p v-else-if="failed" class="px-1 py-6 text-sm text-danger" role="alert">The versions couldn't be loaded. <button type="button" class="underline" @click="load">Try again</button></p>
     <template v-else-if="items && !items.length">
       <EmptyState compact icon="history" title="Not delivered yet" description="Delivering saves the report as version 1 with a PDF, and releases the findings that passed QA to the system owners." />
       <Button v-if="canDeliver" size="sm" variant="secondary" icon="send" class="mx-auto" @click="emit('deliver')">Deliver report…</Button>
@@ -83,7 +83,7 @@ onBeforeUnmount(() => timer && clearTimeout(timer));
         <p v-if="v.note" class="mt-2 whitespace-pre-wrap pl-8 text-sm leading-relaxed text-ink-2">{{ v.note }}</p>
         <div class="mt-2.5 flex flex-wrap items-center gap-1.5 pl-8">
           <Button size="xs" variant="secondary" icon="eye" @click="emit('view', v.number)">View</Button>
-          <ReportDownload size="xs" :label="`Download version ${v.versionLabel || v.number}`" :busy="busy === `v${v.number}`" :disabled="!!busy" :pdf-pending="rendering(v)" :password="password" @download="(f) => emit('download', f, v.number)" />
+          <ReportDownload size="xs" :what="`version ${v.versionLabel || v.number}`" :busy="busy === `v${v.number}`" :disabled="!!busy" :pdf-pending="rendering(v)" :password="password" @download="(f) => emit('download', f, v.number)" />
           <Button v-if="canShare && v.kind === 'delivery'" size="xs" variant="ghost" icon="link" :aria-label="`Share by link: version ${v.versionLabel || v.number}`" @click="emit('share', v)">Share by link</Button>
         </div>
       </li>

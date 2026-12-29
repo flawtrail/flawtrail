@@ -3,7 +3,7 @@ import { VIEW_CSS } from "./base-css.ts";
 import { VIEW_RUNTIME } from "./runtime.ts";
 
 /** The colours a screen gets from the page. */
-export const VIEW_COLORS = ["bg", "panel", "raised", "sunken", "hover", "active", "ink", "ink-2", "muted", "faint", "line", "line-strong", "accent", "accent-hover", "accent-soft", "accent-ink", "focus", "success", "success-soft", "warning", "warning-soft", "danger", "danger-soft", "info", "info-soft", ...["critical", "high", "medium", "low", "info"].flatMap((s) => [`sev-${s}`, `sev-${s}-soft`, `sev-${s}-ink`])].map((c) => `--sk-${c}`);
+export const VIEW_COLORS = ["bg", "panel", "raised", "sunken", "hover", "active", "ink", "ink-2", "muted", "faint", "line", "line-strong", "edge", "accent", "accent-hover", "accent-soft", "accent-ink", "focus", "success", "success-soft", "warning", "warning-soft", "danger", "danger-soft", "info", "info-soft", ...["critical", "high", "medium", "low", "info"].flatMap((s) => [`sev-${s}`, `sev-${s}-soft`, `sev-${s}-ink`])].map((c) => `--sk-${c}`);
 
 /**
  * What the browser may do for a screen: run its one script, named by hash,

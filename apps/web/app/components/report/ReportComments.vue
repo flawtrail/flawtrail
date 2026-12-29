@@ -87,7 +87,7 @@ function menu(t: ReportThread): MenuEntry[] {
     <div v-if="draft" :key="draft.quote" class="rounded-lg border border-accent/40 bg-panel p-3 shadow-[0_0_0_3px_var(--sk-accent-soft)]">
       <p class="mb-1.5 text-2xs font-medium uppercase tracking-wide text-faint">{{ draft.section }}</p>
       <p v-if="draft.quote" class="mb-2 line-clamp-3 border-l-2 border-attention pl-2 text-xs text-muted">{{ draft.quote }}</p>
-      <TextArea v-model="newBody" :rows="3" autofocus autosize placeholder="Write a comment for the team" @keydown.ctrl.enter="submit" @keydown.meta.enter="submit" />
+      <TextArea v-model="newBody" :rows="3" autofocus autosize aria-label="Comment" placeholder="Write a comment for the team" @keydown.ctrl.enter="submit" @keydown.meta.enter="submit" />
       <div class="mt-2 flex justify-end gap-2">
         <Button size="xs" variant="ghost" @click="emit('cancelDraft')">Cancel</Button>
         <Button size="xs" variant="primary" shortcut="Mod+Enter" :disabled="!newBody.trim()" @click="submit">Comment</Button>
@@ -113,6 +113,7 @@ function menu(t: ReportThread): MenuEntry[] {
         :class="t.id === active ? 'border-attention shadow-[0_0_0_3px_var(--sk-attention-soft)]' : 'border-line hover:border-line-strong'"
         @click="emit('select', t.id)"
       >
+        <button v-if="t.id !== active" type="button" class="mb-2 text-xs font-medium text-accent not-focus-visible:sr-only" @click.stop="emit('select', t.id)">Open this comment</button>
         <p v-if="t.quote" class="mb-2.5 line-clamp-2 border-l-2 pl-2 text-xs" :class="orphaned.has(t.id) ? 'border-line-strong text-faint line-through' : 'border-attention text-muted'" :title="orphaned.has(t.id) ? 'The commented text was removed' : undefined">
           {{ t.quote }}
         </p>
@@ -130,19 +131,19 @@ function menu(t: ReportThread): MenuEntry[] {
           <p class="mt-1.5 whitespace-pre-wrap pl-7 text-sm leading-relaxed text-ink-2">{{ c.body }}</p>
         </div>
         <div v-if="canComment && t.id === active" class="mt-3 flex items-end gap-2 border-t border-line pt-3" @click.stop>
-          <TextArea v-model="replies[t.id]" :rows="1" autosize placeholder="Reply" class="flex-1" @keydown.ctrl.enter="reply(t.id)" @keydown.meta.enter="reply(t.id)" />
+          <TextArea v-model="replies[t.id]" :rows="1" autosize aria-label="Reply" placeholder="Reply" class="flex-1" @keydown.ctrl.enter="reply(t.id)" @keydown.meta.enter="reply(t.id)" />
           <Button size="xs" variant="secondary" :disabled="!replies[t.id]?.trim()" @click="reply(t.id)">Reply</Button>
           <Button v-if="t.canResolve" size="xs" variant="ghost" icon="check" @click="emit('resolve', t.id, true)">Resolve</Button>
         </div>
       </article>
     </div>
 
-    <button v-if="resolved.length" type="button" class="flex items-center gap-1.5 px-1 text-xs text-muted hover:text-ink" @click="showResolved = !showResolved">
+    <button v-if="resolved.length" type="button" class="flex items-center gap-1.5 px-1 text-xs text-muted hover:text-ink" :aria-expanded="showResolved" @click="showResolved = !showResolved">
       <Icon :name="showResolved ? 'chevron-down' : 'chevron-right'" :size="13" />
       {{ plural(resolved.length, "resolved thread") }}
     </button>
     <template v-if="showResolved">
-      <article v-for="t in resolved" :key="t.id" class="rounded-lg border border-line bg-panel/60 p-3 opacity-75">
+      <article v-for="t in resolved" :key="t.id" class="rounded-lg border border-line bg-panel/60 p-3">
         <p class="mb-1 truncate text-2xs uppercase tracking-wide text-faint">{{ sectionTitle(t.field) }}</p>
         <p v-if="t.quote" class="mb-1.5 line-clamp-1 text-xs text-faint">{{ t.quote }}</p>
         <p class="line-clamp-2 text-sm text-muted">{{ t.comments[0]?.body }}</p>

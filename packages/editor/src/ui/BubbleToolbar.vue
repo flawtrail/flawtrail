@@ -6,6 +6,7 @@ import { BubbleMenu } from "@tiptap/vue-3/menus";
 import { Icon, Menu, Tooltip } from "@flawtrail/ui";
 import type { MenuEntry } from "@flawtrail/ui";
 import { useEditorEnv } from "../context";
+import { toolbarKeys } from "./toolbar";
 
 // The formatting toolbar that follows a text selection.
 
@@ -106,10 +107,10 @@ const marks = computed(() => [
 
 <template>
   <BubbleMenu :editor="editor" :should-show="shouldShow" plugin-key="flawtrailBubble" :options="{ placement: 'top', offset: 8 }">
-    <div v-if="shown" class="sk-ed-float sk-ed-bubble" @mousedown.prevent>
+    <div v-if="shown" class="sk-ed-float sk-ed-bubble" role="toolbar" aria-label="Formatting" @mousedown.prevent @keydown="toolbarKeys(editor, $event)">
       <template v-if="!linkOpen">
         <Menu :items="turnInto" placement="bottom-start" width="13rem">
-          <button type="button" class="sk-ed-tb sk-ed-tb-text">
+          <button type="button" class="sk-ed-tb sk-ed-tb-text" :aria-label="`${blockLabel}, change the type of text`">
             {{ blockLabel }}
             <Icon name="chevron-down" :size="13" />
           </button>
@@ -147,7 +148,7 @@ const marks = computed(() => [
       </template>
       <form v-else class="sk-ed-link-form" @submit.prevent="applyLink">
         <Icon name="link" :size="14" class="text-muted" />
-        <input ref="linkInput" v-model="linkValue" placeholder="Paste or type a link" @keydown.esc.prevent="linkOpen = false" />
+        <input ref="linkInput" v-model="linkValue" aria-label="Link" placeholder="Paste or type a link" @keydown.esc.prevent="linkOpen = false" />
         <button type="submit" class="sk-ed-tb sk-ed-tb-text">Apply</button>
         <button v-if="editor.isActive('link')" type="button" class="sk-ed-tb" aria-label="Remove link" @click="linkValue = ''; applyLink()">
           <Icon name="link-2-off" :size="14" />

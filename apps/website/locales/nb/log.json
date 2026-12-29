@@ -1,6 +1,7 @@
 {
   "said": "«Noe traff måler-API-et vårt klokka {{time}}, {{zone}}.»",
   "at": "Når de sier det var",
+  "wrong": "Det er ikke et klokkeslett. Skriv for eksempel {{time}}.",
   "zone": "Hvilken klokke det er",
   "zones": {
     "oslo": "norsk tid",

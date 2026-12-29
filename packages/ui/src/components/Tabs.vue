@@ -3,7 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, wa
 import { Tabs } from "@ark-ui/vue/tabs";
 import Icon from "./Icon.vue";
 
-const props = defineProps<{ tabs: { label: string; value: T; icon?: string | Component; count?: number }[]; listClass?: string }>();
+const props = defineProps<{ /** What they choose between, for screen readers. */ ariaLabel?: string; tabs: { label: string; value: T; icon?: string | Component; count?: number }[]; listClass?: string }>();
 const model = defineModel<T>();
 
 // The selected tab carries its own underline (CSS, so it is right before
@@ -49,7 +49,7 @@ const fade = computed(() => {
 
 <template>
   <Tabs.Root :model-value="model" class="flex min-h-0 flex-col" @update:model-value="(v) => (model = v as T)">
-    <Tabs.List ref="list" :class="['relative flex shrink-0 items-center gap-4 overflow-x-auto border-b border-line px-3 [scrollbar-width:none]', listClass]" :style="fade" @scroll.passive="measure">
+    <Tabs.List ref="list" :aria-label="ariaLabel" :class="['relative flex shrink-0 items-center gap-4 overflow-x-auto border-b border-line px-3 [scrollbar-width:none]', listClass]" :style="fade" @scroll.passive="measure">
       <Tabs.Trigger
         v-for="t in tabs"
         :key="t.value"

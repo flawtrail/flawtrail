@@ -11,6 +11,7 @@ if (import.meta.server && app.value) {
 </script>
 
 <template>
+  <NuxtRouteAnnouncer />
   <NuxtLoadingIndicator color="var(--sk-accent)" error-color="var(--sk-danger)" :height="2" />
   <NuxtLayout>
     <NuxtPage />

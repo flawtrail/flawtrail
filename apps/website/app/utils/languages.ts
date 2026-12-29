@@ -8,6 +8,7 @@ export const TRANSLATED = {
   pricing: ["pricing"],
   about: ["about"],
   privacy: ["privacy"],
+  accessibility: ["accessibility"],
 } as const;
 export type PageName = keyof typeof TRANSLATED;
 
@@ -21,8 +22,8 @@ export interface Language {
 }
 /** English comes first, and has every page. */
 export const LANGUAGES: readonly [Language & { pages: Record<PageName, string> }, ...Language[]] = [
-  { code: "en", name: "English", pages: { home: "/", pricing: "/pricing", about: "/about", privacy: "/privacy" } },
-  { code: "nb", name: "Norsk", pages: { home: "/no", pricing: "/no/priser", about: "/no/om", privacy: "/no/personvern" } },
+  { code: "en", name: "English", pages: { home: "/", pricing: "/pricing", about: "/about", privacy: "/privacy", accessibility: "/accessibility" } },
+  { code: "nb", name: "Norsk", pages: { home: "/no", pricing: "/no/priser", about: "/no/om", privacy: "/no/personvern", accessibility: "/no/tilgjengelighet" } },
 ];
 
 /** The language of an address: that of the front page it is under. */

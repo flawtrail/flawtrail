@@ -119,7 +119,7 @@ function problemOf(a: Agent, t: Key): string {
       <Switch v-if="inactive" v-model="showInactive" :label="$t('settings.agents.showOff', { count: inactive })" class="ml-auto" />
     </div>
 
-    <table v-if="rows.length" class="sk-table sk-directory table-fixed">
+    <table v-if="rows.length" :aria-label="$t('settings.agents.agents')" class="sk-table sk-directory table-fixed">
       <thead>
         <tr>
           <th>{{ $t("settings.agents.agent") }}</th>
@@ -132,13 +132,13 @@ function problemOf(a: Agent, t: Key): string {
         </tr>
       </thead>
       <tbody>
-        <tr v-for="a in rows" :key="a.id" data-href tabindex="0" :class="['focus-visible:bg-hover focus-visible:outline-none', !a.isActive && 'opacity-55']" @click="selectedId = a.id" @keydown.enter="selectedId = a.id">
+        <tr v-for="a in rows" :key="a.id" data-href :class="!a.isActive && 'sk-past grayscale'" @click="selectedId = a.id">
           <td class="py-2">
             <div class="flex min-w-0 items-center gap-3">
               <PersonAvatar :person="{ name: a.name, kind: 'agent' }" :size="26" />
               <div class="min-w-0">
                 <p class="flex flex-wrap items-center gap-1 font-medium text-ink [overflow-wrap:anywhere]">
-                  {{ a.name }}
+                  <button type="button" class="text-left">{{ a.name }}</button>
                   <Badge v-if="!a.isActive" tone="muted">{{ $t("settings.agents.deactivated") }}</Badge>
                 </p>
                 <p class="line-clamp-2 text-xs text-muted [overflow-wrap:anywhere]" :title="a.description || undefined">{{ a.description || $t("settings.agents.noDescription") }}</p>
@@ -160,7 +160,7 @@ function problemOf(a: Agent, t: Key): string {
           </td>
           <td class="hidden text-right text-xs tabular-nums text-muted @[40rem]/page:table-cell">{{ a.lastActiveAt ? timeAgo(a.lastActiveAt) : $t("settings.agents.never") }}</td>
           <td class="text-right">
-            <Button v-if="a.isActive && !a.connectedApp" size="xs" variant="secondary" icon="key-round" :aria-label="$t('settings.keys.addFor', { agent: a.name })" class="max-w-full" @click.stop="makeKey(a)" @keydown.enter.stop><span class="hidden @[54rem]/page:inline">{{ $t("settings.keys.addKey") }}</span></Button>
+            <Button v-if="a.isActive && !a.connectedApp" size="xs" variant="secondary" icon="key-round" :aria-label="$t('settings.keys.addFor', { agent: a.name })" class="max-w-full" @click.stop="makeKey(a)"><span class="hidden @[54rem]/page:inline">{{ $t("settings.keys.addKey") }}</span></Button>
           </td>
         </tr>
       </tbody>
@@ -213,7 +213,7 @@ function problemOf(a: Agent, t: Key): string {
           </div>
           <ul v-if="selected.tokens.length" class="divide-y divide-line border-y border-line">
             <li v-for="t in selected.tokens" :key="t.id" class="flex items-start gap-3 py-2.5">
-              <div :class="['min-w-0 flex-1 [overflow-wrap:anywhere]', !t.active && 'opacity-60']">
+              <div :class="['min-w-0 flex-1 [overflow-wrap:anywhere]', !t.active && 'sk-past']">
                 <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink">
                   {{ t.name }} <span class="font-mono text-xs text-muted">{{ t.prefix }}…</span>
                   <Badge v-if="t.revokedAt" tone="muted">{{ $t("settings.keys.revoked") }}</Badge>

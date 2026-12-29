@@ -25,6 +25,8 @@ const props = withDefaults(
     required?: boolean;
     maxlength?: number;
     inputClass?: string;
+    /** The arrow keys choose from a list below it: the list's id, or nothing while there is none, and the id of the choice they are on. */
+    choices?: { list?: string; active?: string };
   }>(),
   { type: "text", size: "sm" },
 );
@@ -53,6 +55,11 @@ defineExpose({ focus: () => input.value?.focus(), select: () => input.value?.sel
         :required="required"
         :maxlength="maxlength"
         :aria-label="ariaLabel"
+        :role="choices && 'combobox'"
+        :aria-autocomplete="choices && 'list'"
+        :aria-expanded="choices && !!choices.list"
+        :aria-controls="choices?.list"
+        :aria-activedescendant="choices?.active"
         :aria-describedby="aboutField(id, error || help)"
         :aria-invalid="error ? 'true' : undefined"
         :class="['h-full min-w-0 flex-1 text-ellipsis bg-transparent outline-none', inputClass]"

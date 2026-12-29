@@ -1,8 +1,22 @@
 {
   "name": "Produktfilmen",
-  "about": "Ett funn på {{seconds}} sekunder, fra agenten som fant det til rettingen som ble testet.",
+  "about": "Ett funn på {{seconds}} sekunder, fra agenten som fant det til rettingen som ble testet. Den har musikk og ingen tale, og teksten forteller alt den viser.",
   "read": "Les hva som skjer i den",
   "playFrom": "Spill av fra {{chapter}}",
+  "player": {
+    "play": "Spill av",
+    "pause": "Pause",
+    "again": "Spill av på nytt",
+    "time": "Tid",
+    "of": "av",
+    "soundOff": "Slå av lyden",
+    "soundOn": "Slå på lyden",
+    "volume": "Lydstyrke",
+    "full": "Fullskjerm",
+    "leaveFull": "Avslutt fullskjerm",
+    "broken": "Denne nettleseren kan ikke spille av filmen.",
+    "file": "Åpne filen"
+  },
   "scenes": {
     "pile": {
       "title": "Slik det var før",

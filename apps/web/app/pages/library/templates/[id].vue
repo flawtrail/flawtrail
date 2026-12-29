@@ -206,11 +206,11 @@ const mobilePanel = ref<"content" | "classification">("content");
     <header class="flex min-h-12 shrink-0 items-center gap-2 border-b border-line bg-panel px-3 max-sm:flex-wrap max-sm:gap-y-1 max-sm:py-1.5">
       <LinkButton variant="ghost" size="sm" icon="chevron-left" to="/library/templates">Finding templates</LinkButton>
       <template v-if="canEdit">
-        <span class="hidden text-faint sm:inline">/</span>
-        <span class="hidden min-w-0 truncate text-sm font-medium text-ink sm:block">{{ data!.title }}</span>
+        <span class="hidden text-faint sm:inline" aria-hidden="true">/</span>
+        <h1 class="min-w-0 truncate text-sm font-medium text-ink max-sm:sr-only">{{ data!.title }}</h1>
       </template>
       <Badge v-if="data!.archived" tone="muted">Archived</Badge>
-      <span v-if="canEdit" class="ml-1 flex items-center gap-1.5 text-xs text-muted max-sm:order-last max-sm:ml-3 max-sm:w-full max-sm:pb-1">
+      <span v-if="canEdit" role="status" class="ml-1 flex items-center gap-1.5 text-xs text-muted max-sm:order-last max-sm:ml-3 max-sm:w-full max-sm:pb-1">
         <template v-if="saving"><Spinner :size="11" />Saving</template>
         <template v-else-if="dirty"><span class="size-1.5 rounded-full bg-warning" />Unsaved changes</template>
         <template v-else>Saved {{ timeAgo(data!.updatedAt) }}</template>
@@ -226,7 +226,7 @@ const mobilePanel = ref<"content" | "classification">("content");
     </header>
 
     <div class="border-b border-line bg-panel px-4 py-2 md:hidden">
-      <Segmented v-model="mobilePanel" full :options="[{ value: 'content', label: 'Content' }, { value: 'classification', label: 'Classification' }]" />
+      <Segmented v-model="mobilePanel" full aria-label="Part of the template" :options="[{ value: 'content', label: 'Content' }, { value: 'classification', label: 'Classification' }]" />
     </div>
     <div class="flex min-h-0 flex-1">
       <!-- Narrative -->
@@ -241,9 +241,11 @@ const mobilePanel = ref<"content" | "classification">("content");
             rows="1"
             class="field-sizing-content w-full resize-none bg-transparent text-[1.5rem] font-semibold leading-tight tracking-[-0.015em] text-ink outline-none placeholder:text-faint"
             placeholder="Template title"
+            :aria-invalid="!!titleError"
+            :aria-describedby="titleError ? 'tpl-title-error' : undefined"
             @keydown.enter.prevent
           />
-          <p v-if="titleError" class="mt-1 text-xs text-danger">{{ titleError }}</p>
+          <p v-if="titleError" id="tpl-title-error" class="mt-1 text-xs text-danger" role="alert">{{ titleError }}</p>
           <p class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
             <SeverityBadge :severity="form.severity" :score="cvss?.score ?? null" />
             <span>{{ form.category || "No category" }}</span>
@@ -256,7 +258,7 @@ const mobilePanel = ref<"content" | "classification">("content");
               <h2 class="text-sm font-semibold text-ink">{{ f.label }}</h2>
               <span v-if="narrDirty.includes(f.key)" class="text-2xs text-muted">Edited</span>
             </div>
-            <div :class="['sk-tpl-narr', canEdit && 'rounded-sm border border-line bg-panel px-4 focus-within:border-line-strong']">
+            <div :class="['sk-tpl-narr', canEdit && 'rounded-sm border border-line bg-panel px-4 focus-within:border-accent']">
               <LocalEditor
                 v-if="canEdit"
                 :content="initial[f.key]"
@@ -286,24 +288,21 @@ const mobilePanel = ref<"content" | "classification">("content");
           <div class="sk-fact"><dt>Language</dt><dd class="sk-fact-text text-sm text-ink-2">{{ languageName(data!.language) }}</dd></div>
           <div v-if="data!.references.length" class="sk-fact"><dt>References</dt><dd class="sk-fact-list"><FindingListField :values="data!.references" variant="links" /></dd></div>
         </dl>
-        <fieldset v-else class="flex min-w-0 flex-col gap-5 p-4 sm:px-5 sm:py-6">
+        <fieldset v-else aria-label="Classification" class="flex min-w-0 flex-col gap-5 p-4 sm:px-5 sm:py-6">
           <Field label="Severity">
-            <div class="grid grid-cols-5 gap-1 max-[360px]:grid-cols-3 max-md:[&>button]:min-h-10" role="radiogroup" aria-label="Severity">
-              <button
+            <div class="grid grid-cols-5 gap-1 max-[360px]:grid-cols-3 max-md:[&>label]:min-h-10">
+              <label
                 v-for="s in SEVERITIES"
                 :key="s"
-                type="button"
-                role="radio"
-                :aria-checked="form.severity === s"
                 :title="SEVERITY_META[s].label"
                 :class="[
-                  'flex h-8 items-center justify-center rounded-sm text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--sk-focus)]',
+                  'relative flex h-8 cursor-pointer items-center justify-center rounded-sm text-xs font-semibold transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-1 has-focus-visible:outline-(--sk-focus)',
                   form.severity === s ? SEV_SOLID[s] : 'bg-sunken text-muted hover:text-ink',
                 ]"
-                @click="form.severity = s"
               >
+                <input v-model="form.severity" type="radio" name="severity" :value="s" class="absolute inset-0 cursor-pointer appearance-none opacity-0" />
                 {{ s === "info" ? "Info" : SEVERITY_META[s].label }}
-              </button>
+              </label>
             </div>
           </Field>
 

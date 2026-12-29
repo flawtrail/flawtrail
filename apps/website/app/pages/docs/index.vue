@@ -13,7 +13,7 @@ usePage({
     <section class="site-wide pb-12 pt-12 lg:pb-16 lg:pt-20">
       <h1 class="site-h1">Docs</h1>
       <p class="mt-6 max-w-[56ch] text-lead text-ink-2">New here? Begin with the <NuxtLink to="/docs/first-steps" class="site-link">first steps</NuxtLink>. They take you from an empty installation to a report somebody can act on.</p>
-      <SearchButton class="mt-8 h-12 w-full max-w-xl !text-body" placeholder="Search the guides and plugins" />
+      <SearchButton class="mt-8 min-h-12 w-full max-w-xl !text-body" placeholder="Search the guides and plugins" />
     </section>
 
     <section v-for="g in guideGroups" :key="g.title" class="site-wide">

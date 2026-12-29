@@ -23,7 +23,7 @@ const place = (r: AskedRow) => (r.finding ? { to: `/findings/${r.finding.id}`, t
 <template>
   <PageBody width="lg">
     <PageHeader title="Requests" description="Actions from AI agents that need your approval, because they send data out of Flawtrail or can't be undone.">
-      <Segmented v-model="show" :options="[{ label: 'Pending', value: 'waiting' }, { label: 'Closed', value: 'decided' }]" />
+      <Segmented v-model="show" aria-label="Requests to show" :options="[{ label: 'Pending', value: 'waiting' }, { label: 'Closed', value: 'decided' }]" />
     </PageHeader>
     <ul v-if="data.length" class="sk-card divide-y divide-line overflow-hidden">
       <li v-for="r in data" :key="r.id" class="flex flex-wrap items-start gap-x-4 gap-y-3 px-4 py-4 sm:flex-nowrap sm:px-5">

@@ -204,7 +204,7 @@ const sevLetter = (s: Severity) => SEVERITY_META[s].label;
 
     <div class="mb-4 flex flex-col gap-3">
       <div class="flex flex-wrap items-center gap-2">
-        <Segmented v-model="f.scope" :options="scopeOptions" class="scope" />
+        <Segmented v-model="f.scope" aria-label="Findings to show" :options="scopeOptions" class="scope" />
         <div class="flex min-w-0 grow items-center justify-end gap-2">
           <div class="min-w-0 flex-1 sm:max-w-64">
             <TextField ref="searchField" v-model="search" icon="search" placeholder="Search findings" aria-label="Search findings" />
@@ -240,7 +240,7 @@ const sevLetter = (s: Severity) => SEVERITY_META[s].label;
             type="button"
             :aria-pressed="f.severity.includes(s)"
             :class="[
-              'inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium ring-1 ring-inset transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent/50',
+              'inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium ring-1 ring-inset transition-colors',
               f.severity.includes(s) ? [SEV_SOFT[s], 'ring-current'] : 'bg-panel text-ink-2 ring-line hover:ring-line-strong',
             ]"
             @click="toggleSeverity(s)"
@@ -268,7 +268,7 @@ const sevLetter = (s: Severity) => SEVERITY_META[s].label;
 
     <HomeFindingList v-if="items.length" :items="items" :meta="isOwner ? 'due' : 'status'" class="sk-card lg:hidden" />
     <div v-if="items.length" class="hidden lg:block">
-      <table class="sk-table sk-directory table-fixed">
+      <table :aria-label="heading" class="sk-table sk-directory table-fixed">
         <thead>
           <tr>
             <th class="w-[7.5rem]">Severity</th>

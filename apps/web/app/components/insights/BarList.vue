@@ -29,7 +29,9 @@ const share = (n: number) => (total.value ? Math.round((n / total.value) * 100) 
           :is="i.to ? NuxtLink : 'div'"
           :to="i.to"
           tabindex="0"
-          class="grid items-center gap-3 rounded-xs py-2 outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-accent/40"
+          :role="i.to ? undefined : 'group'"
+          :aria-label="i.to ? undefined : `${i.name}: ${i.count}`"
+          class="grid items-center gap-3 rounded-xs py-2 hover:bg-hover"
           :style="{ gridTemplateColumns: `minmax(0,min(${nameWidth},62%)) 1fr` }"
         >
           <span class="flex min-w-0 items-baseline gap-2 pl-1 text-sm text-ink-2">

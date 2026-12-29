@@ -1,7 +1,10 @@
 import { hasPermission, type Display, type Permission } from "@flawtrail/core";
+import type { SessionLeft } from "~/utils/session-end";
 
 export interface Me {
   user: { id: string; email: string; name: string; title: string; kind: "human" | "agent"; vendorId: string | null; roleKey: string; roleName: string; permissions: string[]; /** They work at a customer. */ outside?: boolean } | null;
+  /** How long they stay signed in, from when this was asked. */
+  session?: SessionLeft | null;
   /** Signed in with a one-time password: they choose their own before anything else. `first`: the first administrator, who also gives a name and address. */
   newPassword?: { email: string; first: boolean };
   /** They gave the right password. Left to do: give a code, or set up the second step their organisation asks for. */

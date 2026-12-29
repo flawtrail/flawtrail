@@ -1,0 +1,35 @@
+{
+  "title": "Tilgjengelighet: hva som virker, og hva som mangler",
+  "description": "Hvilken standard dette nettstedet følger, hvordan vi har sjekket det, hva vi vet mangler, og hvor du skriver når noe ikke virker for deg.",
+  "name": "Tilgjengelighet",
+  "heading": "Tilgjengelighet",
+  "lead": "Alle skal kunne lese dette nettstedet og bruke det som er på det: med mus, finger, tastatur eller skjermleser, med stor tekst eller sterke kontraster. Her er hvor langt vi har kommet.",
+  "subject": "Tilgjengelighet",
+  "follow": {
+    "id": "standarden",
+    "title": "Hva vi følger",
+    "standard": "Vi følger <link>WCAG 2.2</link> på nivå AA. Vi oppfyller det meste og vet om deler som mangler, så nettstedet er delvis i samsvar med den.",
+    "app": "Denne siden handler bare om nettstedet, og ikke om selve {{site}} eller den åpne demoen."
+  },
+  "checked": {
+    "id": "sjekket",
+    "title": "Hvordan vi har sjekket",
+    "machine": "<strong>Et program tester alle sidene</strong> hver gang koden endres, i lyst og mørkt, så brede som på en datamaskin og så smale som på en telefon. Mye av det som kan være galt, ser det ikke.",
+    "hand": "<strong>Vi har også sjekket det programmet ikke kan se</strong> i desember 2026, i Chrome: bare med tastaturet, i et vindu på 320 piksler, med mer luft mellom bokstaver og linjer, uten bevegelse, og med Chromes utgave av fargene for høy kontrast i Windows. Det var skript som trykket på tastene, ikke folk som bruker nettet slik hver dag.",
+    "nobody": "<strong>Ingen utenfor prosjektet har testet det.</strong> Alt dette har vi gjort selv."
+  },
+  "missing": {
+    "id": "mangler",
+    "title": "Hva vi vet mangler",
+    "reader": "<strong>Skjermlesere.</strong> Vi har sjekket hva sidene forteller dem, men vi har ikke hørt på sidene med en ennå.",
+    "film": "<strong>Filmen på forsiden</strong> har ingen stemme som beskriver det den viser. Det gjør en tekst under den.",
+    "wide": "<strong>Brede tabeller og kode</strong> går sidelengs på en telefon, hver for seg. Siden rundt dem gjør det ikke.",
+    "english": "<strong>Norsk</strong> finnes for forsiden, prisene, hvem som lager det, personvern og denne siden. <link>Guidene</link> og alt annet er bare på engelsk."
+  },
+  "tell": {
+    "id": "si-fra",
+    "title": "Når noe ikke virker for deg",
+    "write": "Skriv til <mail>{{mail}}</mail>. Si hvilken side det var, hva du ville gjøre, og hva du bruker, for eksempel en skjermleser eller en bestemt nettleser. Trenger du noe fra nettstedet før det er rettet, så be om det i samme e-post."
+  },
+  "changed": "Sist sjekket {{date}}."
+}

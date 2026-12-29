@@ -54,13 +54,13 @@ onBeforeUnmount(() => (logo.value = "found"));
 
 <template>
   <div>
-    <section class="site-wide grid items-center gap-x-14 gap-y-12 pb-14 pt-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:pb-20 lg:pt-20">
+    <section class="site-wide grid grid-cols-1 items-center gap-x-14 gap-y-12 pb-14 pt-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:pb-20 lg:pt-20">
       <div class="max-lg:order-last">
         <h1 class="site-h1">{{ t("heading") }}</h1>
         <p class="mt-6 max-w-[44ch] text-lead text-ink-2">{{ t("lead") }}</p>
         <div class="mt-8 flex flex-wrap gap-3">
           <GoTo :to="to('/')" variant="primary">{{ t("home") }}</GoTo>
-          <SearchButton class="h-9 w-40 sm:w-52" />
+          <SearchButton class="h-9 min-w-40 sm:min-w-52" />
         </div>
       </div>
       <LostDot ref="lost" :dot="logo" @press="retest" />

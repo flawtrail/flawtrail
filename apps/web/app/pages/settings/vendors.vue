@@ -85,6 +85,7 @@ const activePeople = computed(() => detail.value?.people.filter((p) => p.isActiv
       <Segmented
         :model-value="archived ? 'archived' : 'active'"
         size="xs"
+        aria-label="Consultancies to show"
         :options="[
           { label: 'Current', value: 'active' },
           { label: 'Archived', value: 'archived' },
@@ -93,7 +94,7 @@ const activePeople = computed(() => detail.value?.people.filter((p) => p.isActiv
       />
     </div>
 
-    <table v-if="vendors.length" class="sk-table sk-directory table-fixed">
+    <table v-if="vendors.length" aria-label="Consultancies" class="sk-table sk-directory table-fixed">
       <thead>
         <tr>
           <th>Consultancy</th>
@@ -103,9 +104,9 @@ const activePeople = computed(() => detail.value?.people.filter((p) => p.isActiv
         </tr>
       </thead>
       <tbody>
-        <tr v-for="v in vendors" :key="v.id" data-href tabindex="0" class="focus-visible:bg-hover focus-visible:outline-none" @click="selectedId = v.id" @keydown.enter="selectedId = v.id">
+        <tr v-for="v in vendors" :key="v.id" data-href @click="selectedId = v.id">
           <td class="py-2">
-            <p class="font-medium text-ink [overflow-wrap:anywhere]">{{ v.name }}</p>
+            <p class="font-medium text-ink [overflow-wrap:anywhere]"><button type="button" class="text-left">{{ v.name }}</button></p>
             <p v-if="v.notes" class="line-clamp-2 text-xs text-muted [overflow-wrap:anywhere]" :title="v.notes">{{ v.notes }}</p>
           </td>
           <td class="hidden @[29rem]/page:table-cell">
@@ -163,7 +164,7 @@ const activePeople = computed(() => detail.value?.people.filter((p) => p.isActiv
             <NuxtLink to="/settings/people" class="text-xs text-muted hover:text-ink">Manage under People</NuxtLink>
           </div>
           <ul v-if="detail.people.length" class="divide-y divide-line border-y border-line">
-            <li v-for="p in detail.people" :key="p.id" :class="['flex items-center gap-3 py-2', !p.isActive && 'opacity-55']">
+            <li v-for="p in detail.people" :key="p.id" :class="['flex items-center gap-3 py-2', !p.isActive && 'sk-past grayscale']">
               <Avatar :name="p.name" :size="24" />
               <div class="min-w-0 flex-1">
                 <p class="truncate text-sm text-ink">{{ p.name }}</p>

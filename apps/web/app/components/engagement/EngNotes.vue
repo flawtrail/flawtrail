@@ -146,12 +146,13 @@ const NAMES = { note: "Note", agent_log: "Agent log", import: "Import", lead: "L
 
     <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
       <h2 class="text-sm font-semibold text-ink">{{ leads ? "Leads" : "Notes" }}</h2>
-      <Segmented v-if="leads" v-model="state" size="xs" :options="[{ value: 'open', label: 'Open' }, { value: 'done', label: 'Done' }]" />
+      <Segmented v-if="leads" v-model="state" size="xs" aria-label="Leads to show" :options="[{ value: 'open', label: 'Open' }, { value: 'done', label: 'Done' }]" />
       <Segmented
         v-else
         v-model="kind"
         class="max-sm:w-full max-sm:[&_[data-part=item]]:px-1"
         size="xs"
+        aria-label="Entries to show"
         :options="[
           { value: 'all', label: 'Everything' },
           { value: 'note', label: 'Notes' },
@@ -165,7 +166,7 @@ const NAMES = { note: "Note", agent_log: "Agent log", import: "Import", lead: "L
     <div v-if="days.length" :class="['transition-opacity', pending && 'opacity-60']">
       <section v-for="d in days" :key="d.key" class="mb-6" :aria-label="d.label">
         <h3 class="sticky top-0 z-10 -mx-1 mb-2 bg-bg/95 px-1 py-1 text-xs font-medium text-muted backdrop-blur-sm">{{ d.label }}</h3>
-        <ol class="flex flex-col">
+        <ol class="sk-below-heading flex flex-col">
           <li v-for="n in d.items" :key="n.id" class="group flex gap-3 border-b border-line py-3 last:border-b-0">
             <span v-if="n.kind === 'import'" class="grid size-6 shrink-0 place-items-center rounded-full bg-hover text-muted"><Icon name="file-input" :size="13" /></span>
             <PersonAvatar v-else :person="n.author ?? { name: '?' }" :size="24" />

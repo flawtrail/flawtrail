@@ -48,6 +48,7 @@
     "myFindings": "Funnene mine",
     "findings": "Funn",
     "openFindings": "Åpne funn",
+    "openOverdue": "Åpne funn, noen av dem over fristen",
     "toCheck": "Venter på kvalitetssikring eller endringer",
     "inbox": "Innboks",
     "toSort": "Rapporter til triage",
@@ -76,6 +77,7 @@
     "textSize": "Tekststørrelse og luft",
     "shortcuts": "Hurtigtaster",
     "label": "Hovedmeny",
+    "skip": "Hopp til siden",
     "navigation": "Navigasjon",
     "hide": "Skjul menyen",
     "close": "Lukk menyen",
@@ -100,6 +102,8 @@
     "freeAs": "{{name}} bygger på Flawtrail, som er fri programvare under <link>GNU Affero General Public License, versjon 3</link>. Du kan bruke, studere, dele og endre det."
   },
   "shortcuts": {
+    "single": "Snarveier med én tast",
+    "singleAbout": "Bokstaver som J og C gjør noe alene når du ikke skriver. Slå dette av på denne enheten hvis du trykker taster ved et uhell eller styrer datamaskinen med stemmen.",
     "everywhere": "Overalt",
     "search": "Søk og kommandoer",
     "sidebar": "Vis eller skjul menyen",
@@ -131,10 +135,12 @@
     "link": "Lenke (med merket tekst)",
     "heading": "Overskrift 1 (2 og 3 for de andre)",
     "comment": "Kommenter det som er merket",
+    "toolbar": "Gå til verktøylinjen",
     "askAi": "Spør AI om det som er merket",
     "spelling": "Neste skrivefeil",
     "undo": "Angre",
     "redo": "Gjør om",
+    "leaveCode": "Gå ut av et kodefelt",
     "picture": "Merking i et bilde",
     "blackOut": "Svart ut",
     "blur": "Gjør uskarpt",
@@ -147,6 +153,21 @@
     "wholePicture": "Tilpass til skjermen",
     "actualSize": "Faktisk størrelse",
     "title": "Hurtigtaster"
+  },
+  "session": {
+    "idle": "Er du der fortsatt?",
+    "idleAbout_one": "Det har ikke skjedd noe på en stund. Du blir logget ut om {{count}} minutt.",
+    "idleAbout_other": "Det har ikke skjedd noe på en stund. Du blir logget ut om {{count}} minutter.",
+    "stay": "Forbli innlogget",
+    "end": "Du må snart logge inn på nytt",
+    "endAbout_one": "Du blir logget ut om {{count}} minutt, fordi det er lenge siden du logget inn.",
+    "endAbout_other": "Du blir logget ut om {{count}} minutter, fordi det er lenge siden du logget inn.",
+    "saved": "Funn og rapporter lagres mens du skriver. Lagre eller send alt annet du skriver på, før den tid.",
+    "timeLeft": "Tid igjen:",
+    "ok": "OK",
+    "over": "Du er logget ut",
+    "overAbout": "Logg inn for å fortsette der du var.",
+    "failed": "Fikk ikke kontakt med serveren. Prøv igjen."
   },
   "search": {
     "workspace": "Søk i arbeidsområdet"
@@ -212,6 +233,7 @@
     "title": "Versjonshistorikk",
     "number": "Versjon {{number}}",
     "compared": "Versjon {{number}} sammenlignet med teksten nå",
+    "show": "Vis",
     "changes": "Endringer",
     "everything": "Hele teksten",
     "restore": "Gjenopprett denne versjonen",

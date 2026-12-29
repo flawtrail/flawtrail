@@ -211,7 +211,7 @@ watch(rows, () => (active.value = Math.min(active.value, visible.value.length - 
       <Button v-if="full && (todoCount || withTodos)" size="xs" variant="secondary" icon="list-todo" class="min-h-7 max-sm:min-h-9" :pressed="withTodos" @click="withTodos = !withTodos">{{ $t("findings.todos.filter") }}</Button>
       <TextButton v-if="filtered" class="h-7 px-1.5" @click="clearFilters">Clear</TextButton>
       <div class="ml-auto flex min-w-0 flex-wrap items-center gap-2 max-md:w-full max-md:justify-between">
-        <div class="hidden md:block"><Segmented v-model="grouping" :options="groupingOptions" size="xs" /></div>
+        <div class="hidden md:block"><Segmented v-model="grouping" aria-label="Group findings" :options="groupingOptions" size="xs" /></div>
         <Select v-model="grouping" :options="groupingOptions" class="min-w-0 max-w-40 flex-1 md:hidden" aria-label="Group findings" />
         <Menu v-if="e.access.canWrite" v-model:open="newMenuOpen" :items="newMenu" placement="bottom-end" width="w-72">
           <Button variant="primary" icon="plus" shortcut="C">New finding</Button>
@@ -226,7 +226,7 @@ watch(rows, () => (active.value = Math.min(active.value, visible.value.length - 
     </NuxtLink>
 
     <div v-if="rows.length" :class="['transition-opacity', pending && 'opacity-60']">
-      <table class="sk-table sk-directory">
+      <table aria-label="Findings" class="sk-table sk-directory">
         <thead class="max-sm:sr-only">
           <tr>
             <th class="hidden w-[6.5rem] sm:table-cell">Severity</th>
@@ -243,14 +243,14 @@ watch(rows, () => (active.value = Math.min(active.value, visible.value.length - 
         </thead>
         <tbody v-for="g in groups" :key="g.key">
           <tr v-if="g.label" class="pointer-events-none">
-            <td colspan="10" class="!h-9 bg-sunken/50">
+            <th scope="rowgroup" colspan="10" class="!h-9 bg-sunken/50">
               <span class="inline-flex items-center gap-2 text-xs font-medium text-ink-2">
                 <template v-if="g.tone && g.tone in REMEDIATION_META"><RemediationBadge :status="g.tone" /></template>
                 <FindingStateBadge v-else-if="g.tone" :state="g.tone" size="xs" />
                 <span v-else :class="g.key !== 'none' && 'font-mono text-[0.75rem]'">{{ g.label }}</span>
                 <span class="tabular-nums text-faint">{{ g.items.length }}</span>
               </span>
-            </td>
+            </th>
           </tr>
           <tr
             v-for="f in g.items"
@@ -258,14 +258,14 @@ watch(rows, () => (active.value = Math.min(active.value, visible.value.length - 
             :data-row="f.id"
             data-href
             :data-active="visible[active]?.id === f.id"
-            :class="f.state === 'dismissed' && 'opacity-60'"
+            :class="f.state === 'dismissed' && 'sk-past'"
             @click="navigateTo(href(f))"
           >
             <td class="hidden sm:table-cell"><SeverityBadge :severity="f.severity" /></td>
             <td class="hidden sm:table-cell"><RefTag :value="f.ref" /></td>
             <td class="max-w-0 py-2 max-sm:py-3">
               <div class="flex items-start gap-2">
-                <NuxtLink :to="href(f)" class="min-w-0 font-medium text-ink hover:underline focus-visible:outline-2 focus-visible:outline-accent max-sm:text-sm [overflow-wrap:anywhere]" @focus="active = visible.indexOf(f)" @click.stop>{{ f.title }}</NuxtLink>
+                <NuxtLink :to="href(f)" class="min-w-0 font-medium text-ink hover:underline max-sm:text-sm [overflow-wrap:anywhere]" @focus="active = visible.indexOf(f)" @click.stop>{{ f.title }}</NuxtLink>
                 <TodoBadge v-if="f.todos" :count="f.todos" :to="`${href(f)}?todo=1`" class="mt-0.5" @click.stop />
               </div>
               <div class="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-muted sm:hidden">

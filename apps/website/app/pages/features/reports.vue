@@ -84,7 +84,7 @@ usePage({
     </section>
     <section class="site-wide pb-20 lg:pb-28">
       <LazyAppPicture hydrate-never name="report" alt="The report workspace: a list of sections, the text being written, and the printed page beside it" />
-      <FeatureList class="mt-12" :items="DELIVERED" />
+      <FeatureList first class="mt-12" :items="DELIVERED" />
     </section>
 
     <section class="border-y border-line bg-panel" aria-labelledby="looks">

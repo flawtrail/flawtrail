@@ -19,8 +19,13 @@ watch([time, zone], () => {
   if (askLog(time.value, zone.value)) asked = time.value;
   answer.value = askLog(asked, zone.value)!;
 });
-/** "9.30" and "2:05 pm" are times as well. Anything else goes back to the last one. */
-const written = () => (time.value = readClock(time.value) ?? asked);
+/** "9.30" and "2:05 pm" are times as well. Anything else goes back to the last one, and the page says why. */
+const wrong = ref(false);
+function written() {
+  const read = readClock(time.value);
+  wrong.value = !read;
+  time.value = read ?? asked;
+}
 
 // The day that is drawn, in minutes. What was before or after it stands at its edge.
 const [FIRST, LAST] = [6 * 60, 18 * 60];
@@ -38,23 +43,25 @@ const id = useId();
     <div class="flex flex-wrap items-center gap-x-3 gap-y-3 font-display text-[1.375rem] font-[680] leading-snug tracking-[-0.03em] text-ink sm:text-[1.625rem]">
       <span>{{ before }}</span>
       <span v-for="c in choices" :key="c.name" class="inline-flex items-center">
-        <input v-if="c.name === 'time'" v-model="time" inputmode="numeric" maxlength="8" autocomplete="off" :aria-label="t('at')" @change="written" class="time rounded-lg border border-line-strong bg-panel px-3 py-1 tabular-nums text-ink focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-accent" />
-        <fieldset v-else class="inline-flex rounded-lg border border-line-strong bg-panel p-1 text-[0.9375rem] font-semibold tracking-normal">
+        <input v-if="c.name === 'time'" v-model="time" inputmode="numeric" maxlength="8" autocomplete="off" :aria-label="t('at')" :aria-describedby="`${id}-wrong`" @change="written" class="time rounded-lg border border-(--sk-edge) bg-panel px-3 py-1 tabular-nums text-ink focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-accent" />
+        <fieldset v-else class="inline-flex rounded-lg border border-(--sk-edge) bg-panel p-1 text-[0.9375rem] font-semibold tracking-normal">
           <legend class="sr-only">{{ t("zone") }}</legend>
-          <label v-for="z in ['oslo', 'utc'] as const" :key="z" class="cursor-pointer rounded-md px-3 py-1.5 text-ink-2 hover:text-ink has-checked:bg-accent has-checked:text-accent-ink has-focus-visible:ring-2 has-focus-visible:ring-accent has-focus-visible:ring-offset-2 has-focus-visible:ring-offset-bg">
-            <input v-model="zone" type="radio" :name="id" :value="z" class="sr-only" />{{ t(`zones.${z}`) }}
+          <label v-for="z in ['oslo', 'utc'] as const" :key="z" class="site-choice relative cursor-pointer rounded-md px-3 py-1.5 text-ink-2 hover:text-ink has-checked:bg-accent has-checked:text-accent-ink has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent">
+            <input v-model="zone" type="radio" :name="id" :value="z" class="site-over" />{{ t(`zones.${z}`) }}
           </label>
         </fieldset><span aria-hidden="true">{{ c.after }}</span>
       </span>
     </div>
+    <!-- In the room before the hours, so nothing moves. -->
+    <p :id="`${id}-wrong`" role="status" class="absolute mt-1 text-sm text-danger">{{ wrong ? t("wrong", { time }) : "" }}</p>
 
     <figure class="mt-10 [--label:0rem] sm:[--label:14rem]">
       <div class="relative pt-9">
         <!-- The hours, and the moment they mean. -->
         <div class="absolute inset-y-0 left-(--label) right-0" aria-hidden="true">
-          <span v-for="h in HOURS" :key="h" class="absolute inset-y-0 w-px bg-line" :style="{ left: at(h * 60) }"><span :class="['absolute top-0 font-mono text-xs tabular-nums text-muted', h === 6 ? 'left-0' : h === 18 ? 'right-0' : '-translate-x-1/2']">{{ String(h).padStart(2, "0") }}</span></span>
+          <span v-for="h in HOURS" :key="h" class="absolute inset-y-0 w-px bg-line forced-colors:bg-[GrayText]" :style="{ left: at(h * 60) }"><span :class="['absolute top-0 font-mono text-xs tabular-nums text-muted', h === 6 ? 'left-0' : h === 18 ? 'right-0' : '-translate-x-1/2']">{{ String(h).padStart(2, "0") }}</span></span>
           <span class="absolute bottom-0 top-9 bg-accent/10 transition-[left] duration-300 ease-out motion-reduce:transition-none" :style="{ left: at(answer.minute - MINUTES), width: width(answer.minute - MINUTES, answer.minute + MINUTES) }" />
-          <span class="absolute bottom-0 top-5 z-10 w-0.5 -translate-x-1/2 bg-ink transition-[left] duration-300 ease-out motion-reduce:transition-none" :style="{ left: at(answer.minute) }">
+          <span class="absolute bottom-0 top-5 z-10 w-0.5 -translate-x-1/2 bg-ink forced-colors:bg-[Highlight] transition-[left] duration-300 ease-out motion-reduce:transition-none" :style="{ left: at(answer.minute) }">
             <span :class="['absolute top-0 whitespace-nowrap rounded-md bg-ink px-2 py-0.5 font-mono text-[0.8125rem] font-medium tabular-nums text-bg', seen ? '-translate-x-1/2' : answer.minute < FIRST ? 'left-0' : 'right-0']">{{ answer.here }}</span>
           </span>
         </div>
@@ -65,7 +72,7 @@ const id = useId();
               <span class="sm:hidden">, </span>{{ e.who }}<span class="sr-only">, {{ e.from }} to {{ e.to }}</span>
             </p>
             <div class="relative h-7 max-sm:mt-1.5 max-sm:h-4" aria-hidden="true">
-              <span :class="['absolute inset-y-1 min-w-1.5 rounded-[3px] transition-colors duration-300 max-sm:inset-y-0', found(e) ? (ours ? 'bg-accent' : 'bg-attention') : 'bg-line-strong']" :style="{ left: at(minutesOf(e.from)), width: width(minutesOf(e.from), minutesOf(e.to)) }" />
+              <span :class="['absolute inset-y-1 min-w-1.5 rounded-[3px] transition-colors duration-300 max-sm:inset-y-0', found(e) ? (ours ? 'bg-accent' : 'bg-attention') : 'bg-line-strong', found(e) ? 'forced-colors:bg-[Highlight]' : 'forced-colors:bg-[CanvasText]']" :style="{ left: at(minutesOf(e.from)), width: width(minutesOf(e.from), minutesOf(e.to)) }" />
             </div>
           </li>
         </ol>

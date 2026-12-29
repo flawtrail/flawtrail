@@ -1,5 +1,6 @@
 import { addTexts, hasTexts, localeOf, text, type Names, type TextKey, type Texts, type Values } from "@flawtrail/i18n";
 import english from "#locales/en/frame";
+import type accessibility from "../../locales/en/accessibility.json";
 import type about from "../../locales/en/about.json";
 import type film from "../../locales/en/film.json";
 import type frame from "../../locales/en/frame.json";
@@ -14,6 +15,7 @@ import { COMPANY, SITE } from "#about";
 
 /** The files with the texts of the website, in locales/en. */
 interface Files {
+  accessibility: typeof accessibility;
   about: typeof about;
   film: typeof film;
   frame: typeof frame;

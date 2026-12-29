@@ -50,7 +50,7 @@
   width: 100%;
   margin-right: -100%;
   pointer-events: none;
-  color: color-mix(in srgb, var(--d-muted) 70%, transparent);
+  color: var(--d-muted);
   font-weight: inherit;
 }
 .sk-ed .sk-ed-content :is(p, h1, h2, h3, h4, h5, h6).is-empty {
@@ -78,7 +78,7 @@
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.01em;
-  color: color-mix(in srgb, var(--d-muted) 75%, transparent);
+  color: var(--d-muted);
   white-space: nowrap;
   pointer-events: none;
 }
@@ -255,7 +255,7 @@
   text-align: inherit;
 }
 .sk-ed .sk-ed-caption::placeholder {
-  color: color-mix(in srgb, var(--d-muted) 55%, transparent);
+  color: var(--d-muted);
 }
 /* An empty caption is not numbered while editing either. */
 .sk-ed .sk-figure figcaption[data-empty]::before {
@@ -316,6 +316,7 @@
   background: transparent;
   color: var(--d-muted);
   font: 500 11px/1.3 var(--ed-ui);
+  min-height: 24px;
   opacity: 0;
   cursor: pointer;
 }
@@ -443,6 +444,7 @@
 }
 .sk-ed-tb[aria-pressed="true"] {
   background: var(--sk-accent-soft);
+  box-shadow: inset 0 -2px var(--sk-accent);
   color: var(--sk-accent);
 }
 .sk-ed-tb:disabled {
@@ -545,6 +547,8 @@
   cursor: pointer;
 }
 .sk-ed-suggest-item[aria-selected="true"] {
+  outline: 2px solid var(--sk-focus);
+  outline-offset: -2px;
   background: var(--sk-active);
 }
 .sk-ed-suggest-icon {
@@ -581,7 +585,7 @@
 .sk-rows {
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--sk-line);
+  border: 1px solid var(--sk-edge);
   border-radius: var(--sk-radius-sm, 6px);
   overflow: hidden;
   background: var(--sk-panel);
@@ -617,6 +621,8 @@
   font: 400 12.5px/1 inherit;
 }
 .sk-rows-cell:focus {
+  outline: 2px solid var(--sk-focus);
+  outline-offset: -2px;
   background: var(--sk-accent-soft);
 }
 .sk-rows-actions {
@@ -624,7 +630,7 @@
   align-items: center;
   justify-content: center;
   gap: 1px;
-  opacity: 0.35;
+  opacity: 0.75;
 }
 .sk-rows-row:hover .sk-rows-actions,
 .sk-rows-row:focus-within .sk-rows-actions {
@@ -632,8 +638,8 @@
 }
 .sk-rows-actions button {
   display: grid;
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   place-items: center;
   border: 0;
   border-radius: 4px;

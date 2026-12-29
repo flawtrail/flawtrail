@@ -61,5 +61,6 @@ const texts = computed<CommandItem[]>(() => search(index.value.sections, query.v
 </script>
 
 <template>
-  <LazyCommandPalette v-if="wanted || open" v-model:open="open" :commands="names" :remote="texts" :remote-loading="loading" label="Search" placeholder="Search the website, the guides and the plugins" @query="(q) => (query = q)" />
+  <!-- What it finds is in English, whatever the page is. -->
+  <LazyCommandPalette v-if="wanted || open" v-model:open="open" lang="en" :commands="names" :remote="texts" :remote-loading="loading" label="Search" placeholder="Search the website, the guides and the plugins" @query="(q) => (query = q)" />
 </template>

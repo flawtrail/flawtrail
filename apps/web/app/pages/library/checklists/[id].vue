@@ -211,7 +211,7 @@ const menu = computed(() => [
   },
 ]);
 const cell =
-  "min-h-8 w-full min-w-0 rounded-xs bg-transparent px-2 text-sm text-ink outline-none placeholder:text-faint hover:bg-hover focus:bg-panel focus:ring-1 focus:ring-line-strong";
+  "min-h-8 w-full min-w-0 rounded-xs bg-transparent px-2 text-sm text-ink outline-none placeholder:text-faint hover:bg-hover focus:bg-panel focus:ring-1 focus:ring-accent";
 </script>
 
 <template>
@@ -219,11 +219,11 @@ const cell =
     <header class="flex min-h-12 shrink-0 items-center gap-2 border-b border-line bg-panel px-3 max-sm:flex-wrap max-sm:gap-y-1 max-sm:py-1.5">
       <LinkButton variant="ghost" size="sm" icon="chevron-left" to="/library/checklists">Checklists</LinkButton>
       <template v-if="canEdit">
-        <span class="hidden text-faint sm:inline">/</span>
-        <span class="hidden min-w-0 truncate text-sm font-medium text-ink sm:block">{{ data!.name }}</span>
+        <span class="hidden text-faint sm:inline" aria-hidden="true">/</span>
+        <h1 class="min-w-0 truncate text-sm font-medium text-ink max-sm:sr-only">{{ data!.name }}</h1>
       </template>
       <Badge v-if="data!.archived" tone="muted">Archived</Badge>
-      <span v-if="canEdit" class="ml-1 flex items-center gap-1.5 text-xs text-muted max-sm:order-last max-sm:ml-3 max-sm:w-full max-sm:pb-1">
+      <span v-if="canEdit" role="status" class="ml-1 flex items-center gap-1.5 text-xs text-muted max-sm:order-last max-sm:ml-3 max-sm:w-full max-sm:pb-1">
         <template v-if="saving"><Spinner :size="11" />Saving</template>
         <template v-else-if="dirty"><span class="size-1.5 rounded-full bg-warning" />Unsaved changes</template>
         <template v-else>Saved {{ timeAgo(data!.updatedAt) }}</template>
@@ -286,7 +286,7 @@ const cell =
         </div>
 
         <div ref="table" class="@container">
-          <table v-if="rows.length" class="sk-table table-fixed checklist-rows @[44rem]:[&_th]:sticky @[44rem]:[&_th]:top-0 @[44rem]:[&_th]:z-10">
+          <table v-if="rows.length" aria-label="Items" class="sk-table table-fixed checklist-rows @[44rem]:[&_th]:sticky @[44rem]:[&_th]:top-0 @[44rem]:[&_th]:z-10">
             <thead>
               <tr>
                 <th class="w-28">Ref</th>
@@ -295,7 +295,7 @@ const cell =
                 <th class="w-[7.25rem]"><span class="sr-only">Actions</span></th>
               </tr>
             </thead>
-            <tbody>
+            <tbody class="sk-below-heading">
               <template v-for="r in visible" :key="r.key">
                 <tr :data-row="r.key" class="group scroll-mt-11 hover:bg-hover/50 focus-within:bg-panel">
                   <td class="!px-1 @[44rem]:py-1.5"><span class="mobile-label">Ref</span><input v-model="r.ref" data-col="ref" maxlength="40" :class="[cell, 'font-mono text-xs']" placeholder="WSTG-…" :aria-label="`Reference for ${r.title || 'new item'}`" /></td>
@@ -315,7 +315,7 @@ const cell =
                   </td>
                   <td class="!px-1 text-right whitespace-nowrap">
                     <Tooltip :content="r.guidance ? 'Edit guidance' : 'Add guidance'">
-                      <Button size="xs" variant="ghost" square :icon="r.guidance ? 'message-square-text' : 'message-square-plus'" :aria-label="r.guidance ? 'Edit guidance' : 'Add guidance'" :class="r.guidance ? 'text-accent' : 'opacity-60 group-hover:opacity-100'" @click="toggleGuidance(r)" />
+                      <Button size="xs" variant="ghost" square :icon="r.guidance ? 'message-square-text' : 'message-square-plus'" :aria-label="r.guidance ? 'Edit guidance' : 'Add guidance'" :aria-expanded="expanded.has(r.key)" :class="r.guidance ? 'text-accent' : 'opacity-60 group-hover:opacity-100'" @click="toggleGuidance(r)" />
                     </Tooltip>
                     <Button size="xs" variant="ghost" square icon="arrow-up" aria-label="Move up" class="opacity-60 group-hover:opacity-100" :disabled="rows.indexOf(r) === 0" @click="move(r, -1)" />
                     <Button size="xs" variant="ghost" square icon="arrow-down" aria-label="Move down" class="opacity-60 group-hover:opacity-100" :disabled="rows.indexOf(r) === rows.length - 1" @click="move(r, 1)" />
@@ -330,7 +330,7 @@ const cell =
                       data-col="guidance"
                       rows="2"
                       maxlength="2000"
-                      class="field-sizing-content min-h-14 w-full resize-none rounded-xs bg-sunken px-2 py-1.5 text-xs leading-relaxed text-ink-2 outline-none placeholder:text-faint focus:ring-1 focus:ring-line-strong"
+                      class="field-sizing-content min-h-14 w-full resize-none rounded-xs bg-sunken px-2 py-1.5 text-xs leading-relaxed text-ink-2 outline-none placeholder:text-faint focus:ring-1 focus:ring-accent"
                       placeholder="How to test it, which tools to use and what counts as a pass"
                       aria-label="Guidance"
                     />
@@ -357,11 +357,12 @@ const cell =
     <Dialog v-model:open="importing" title="Paste items" size="lg">
       <div class="flex flex-col gap-4">
         <p class="text-sm text-ink-2">Copy rows from a spreadsheet and paste them here, one item per line. Columns are read in this order: reference, section, test, guidance. A line with one column is just the test; two columns are reference and test.</p>
-        <TextArea v-model="pasted" :rows="10" mono autofocus placeholder="WSTG-ATHN-01&#9;Authentication&#9;Credentials sent over an encrypted channel" />
+        <TextArea v-model="pasted" aria-label="Items" :rows="10" mono autofocus placeholder="WSTG-ATHN-01&#9;Authentication&#9;Credentials sent over an encrypted channel" />
         <div class="flex flex-wrap items-center justify-between gap-3">
           <Segmented
             v-model="importMode"
             size="xs"
+            aria-label="What to do with the pasted items"
             :options="[
               { label: 'Add to the list', value: 'append' },
               { label: 'Replace the list', value: 'replace' },
@@ -371,7 +372,7 @@ const cell =
             {{ parsed.length ? `${plural(parsed.length, "item")} found` : "Nothing to add yet" }}<template v-if="importTotal > MAX_ITEMS">. That makes {{ importTotal }}, over the limit of {{ MAX_ITEMS }}.</template>
           </p>
         </div>
-        <table v-if="parsed.length" class="sk-table">
+        <table v-if="parsed.length" aria-label="Pasted items" class="sk-table">
           <thead>
             <tr>
               <th class="w-28">Ref</th>

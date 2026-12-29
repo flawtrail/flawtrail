@@ -39,7 +39,7 @@ const nav = computed<NavItem[]>(() => {
   return [
     { to: "/", label: $t("app.menu.home"), icon: "house", exact: true },
     { to: "/engagements", label: $t("app.menu.engagements"), icon: "layers" },
-    { to: "/findings", label: isOwner.value && !atCustomer.value ? $t("app.menu.myFindings") : $t("app.menu.findings"), icon: "shield-alert", count: isOwner.value ? c.mine : qa, countLabel: isOwner.value ? $t("app.menu.openFindings") : $t("app.menu.toCheck"), alert: c.overdue > 0 && isOwner.value },
+    { to: "/findings", label: isOwner.value && !atCustomer.value ? $t("app.menu.myFindings") : $t("app.menu.findings"), icon: "shield-alert", count: isOwner.value ? c.mine : qa, countLabel: isOwner.value ? c.overdue ? $t("app.menu.openOverdue") : $t("app.menu.openFindings") : $t("app.menu.toCheck"), alert: c.overdue > 0 && isOwner.value },
     ...(can("inbox.triage") ? [{ to: "/inbox", label: $t("app.menu.inbox"), icon: "inbox", count: c.inbox, countLabel: $t("app.menu.toSort") }] : can("findings.write") ? [{ to: "/inbox", label: $t("app.menu.myReports"), icon: "inbox" }] : []),
     ...(can("retests.perform") ? [{ to: "/retests", label: $t("app.menu.retests"), icon: "repeat", count: c.retests }] : []),
     ...(c.requests || (can("findings.write") && plugins.value.some((p) => p.asks)) ? [{ to: "/requests", label: $t("app.menu.requests"), icon: "hand", count: c.requests, countLabel: $t("app.menu.waitingForYes") }] : []),
@@ -164,12 +164,12 @@ watch(() => route.path, () => loadPluginCounts(60_000));
             v-for="e in recent.slice(0, 5)"
             :key="e.id"
             :to="`/engagements/${e.id}`"
-            :title="`${e.code} · ${e.title}`"
+            :title="`${e.code} · ${e.title} · ${engagementStatusMeta(e.status).label}`"
             class="flex min-h-8 items-center gap-3 rounded-md px-3 text-ink-2 transition-colors hover:bg-hover/60 hover:text-ink max-lg:min-h-11"
             :class="route.path.startsWith(`/engagements/${e.id}`) && 'bg-active text-accent'"
             @click="emit('navigate')"
           >
-            <EngagementStatusBadge :status="e.status" size="xs" class="mx-1 shrink-0 [&>span:last-child]:hidden" />
+            <EngagementStatusBadge :status="e.status" size="xs" class="mx-1 shrink-0 [&>span:last-child]:sr-only" />
             <span class="truncate">{{ e.title }}</span>
           </NuxtLink>
         </div>

@@ -96,7 +96,8 @@ function save() {
               </Menu>
             </div>
             <FindingSearchPicker :items="items" :value="s.findingId" placeholder="Search by title or ID" clear-label="No finding" empty="No findings match." width="w-[min(26rem,calc(100vw-2rem))]" @select="(v) => (s.findingId = v)">
-              <button type="button" class="-ml-1.5 inline-flex min-h-7 max-w-full items-center gap-2 self-start rounded-md px-1.5 text-left text-sm hover:bg-hover pointer-coarse:min-h-10" :aria-label="`Finding for step ${i + 1}: ${byId.get(s.findingId ?? '')?.title ?? 'none'}`">
+              <button type="button" class="-ml-1.5 inline-flex min-h-7 max-w-full items-center gap-2 self-start rounded-md px-1.5 text-left text-sm hover:bg-hover pointer-coarse:min-h-10">
+                <span class="sr-only">{{ `Finding for step ${i + 1}: ` }}</span>
                 <template v-if="byId.get(s.findingId ?? '')">
                   <SeverityBadge :severity="byId.get(s.findingId!)!.severity" variant="square" />
                   <RefTag v-if="byId.get(s.findingId!)!.ref" :value="byId.get(s.findingId!)!.ref" />

@@ -40,7 +40,7 @@ function suggestionFor(editor: Editor, o: SuggestMenuOptions): Omit<SuggestionOp
         onStart: (props: SuggestionProps<InsertItem, InsertItem>) => {
           renderer = new VueRenderer(SuggestionMenu, {
             editor,
-            props: { items: props.items, query: props.query, title: o.title, command: (item: InsertItem) => props.command(item) },
+            props: { field: editor.view.dom, items: props.items, query: props.query, title: o.title, command: (item: InsertItem) => props.command(item) },
           });
           if (renderer.element) unmount = props.mount(renderer.element as HTMLElement, {});
         },

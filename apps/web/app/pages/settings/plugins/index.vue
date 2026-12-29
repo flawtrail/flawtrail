@@ -123,11 +123,11 @@ async function setAll(enabled: boolean) {
       Plugins can't run: {{ data.host.configured ? data.host.problem : "no plugin host is set up (PLUGIN_HOST_URL)." }}
     </Notice>
 
-    <Tabs v-model="tab" list-class="px-0!" :tabs="[{ label: 'Installed', value: 'installed', count: installed.length }, { label: 'Browse', value: 'browse' }, { label: 'Sources', value: 'sources' }]" />
+    <Tabs v-model="tab" list-class="px-0!" aria-label="Plugins" :tabs="[{ label: 'Installed', value: 'installed', count: installed.length }, { label: 'Browse', value: 'browse' }, { label: 'Sources', value: 'sources' }]" />
 
     <section v-if="tab === 'installed'" class="pt-5" aria-label="Installed plugins">
       <p v-if="updates" class="mb-3 text-sm text-muted">{{ plural(updates, "plugin") }} {{ updates === 1 ? "has" : "have" }} a newer version. Nothing is updated until you allow it.</p>
-      <table v-if="installed.length" class="sk-table sk-directory table-fixed">
+      <table v-if="installed.length" aria-label="Installed plugins" class="sk-table sk-directory table-fixed">
         <thead>
           <tr>
             <th>Plugin</th>
@@ -138,12 +138,12 @@ async function setAll(enabled: boolean) {
           </tr>
         </thead>
         <tbody>
-          <tr v-for="p in installed" :key="p.id" data-href tabindex="0" class="focus-visible:bg-hover focus-visible:outline-none" @click="navigateTo(`/settings/plugins/${p.id}`)" @keydown.enter.self="navigateTo(`/settings/plugins/${p.id}`)">
+          <tr v-for="p in installed" :key="p.id" data-href @click="navigateTo(`/settings/plugins/${p.id}`)">
             <td class="py-2.5">
               <div class="flex items-center gap-3">
                 <PluginIcon :plugin="p" :size="36" />
                 <div class="min-w-0">
-                  <p class="truncate font-medium text-ink">{{ p.name }}</p>
+                  <p class="truncate font-medium text-ink"><NuxtLink :to="`/settings/plugins/${p.id}`" class="focus-visible:-outline-offset-2" @click.stop>{{ p.name }}</NuxtLink></p>
                   <p :class="['truncate text-xs', p.repository ? 'text-danger' : 'text-muted']">{{ [p.version, p.repository ? `untrusted, from ${shortAddress(p.repository)}` : p.publisher].filter(Boolean).join(", ") }}</p>
                   <p v-if="p.waiting" class="text-xs text-muted">{{ p.waiting.version }} needs Flawtrail {{ p.waiting.needs }}</p>
                   <div :class="['mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-2', p.update ? '@[46rem]/page:hidden' : '@[31rem]/page:hidden']">

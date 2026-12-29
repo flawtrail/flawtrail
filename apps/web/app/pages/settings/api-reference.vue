@@ -85,7 +85,7 @@ const copy = (text: string) => copyText(text, "Command copied");
 
     <div v-if="data" class="grid gap-8 xl:grid-cols-[11.25rem_minmax(0,1fr)]">
       <nav aria-label="On this page" class="hidden xl:block">
-        <ul class="sticky top-6 -ml-2 flex flex-col gap-0.5 text-sm">
+        <ul class="sk-scroll sticky top-6 -ml-2 flex max-h-[calc(100dvh-7rem)] flex-col gap-0.5 overflow-y-auto text-sm">
           <li><a href="#connect" class="block rounded-xs px-2 py-1 text-ink-2 hover:bg-hover">Connect</a></li>
           <li v-for="e in data.endpoints" :key="e.id"><a :href="`#${e.id}`" class="block rounded-xs px-2 py-1 text-ink-2 hover:bg-hover">{{ e.summary }}</a></li>
           <li><a href="#errors" class="block rounded-xs px-2 py-1 text-ink-2 hover:bg-hover">Errors</a></li>
@@ -127,7 +127,7 @@ const copy = (text: string) => copyText(text, "Command copied");
               <dt class="font-mono text-xs leading-5 text-ink [overflow-wrap:anywhere]">{{ f.name }}<span v-if="f.required" class="ml-1.5 font-sans text-danger">required</span></dt>
               <dd class="min-w-0">
                 <p class="text-xs leading-5 text-muted [overflow-wrap:anywhere]">{{ f.type }}</p>
-                <p v-if="f.text" class="text-ink-2">{{ f.text }}</p>
+                <p v-if="f.text" class="text-ink-2 [overflow-wrap:anywhere]">{{ f.text }}</p>
               </dd>
             </div>
           </dl>

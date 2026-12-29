@@ -194,7 +194,7 @@ onBeforeRouteLeave((to) => {
 </script>
 
 <template>
-  <PageBody width="xl">
+  <PageBody width="xl" :reads="!canEdit">
     <section class="mb-10" aria-labelledby="scope-systems">
       <h2 id="scope-systems" class="text-sm font-semibold text-ink">Systems under test</h2>
       <p class="mb-3 mt-0.5 text-sm text-muted">Findings are linked to these systems. The system owners get them when the report is delivered.</p>
@@ -240,7 +240,7 @@ onBeforeRouteLeave((to) => {
           <p v-if="!section.inScope" class="mb-2 text-xs text-muted">Don't test these, even if they can be reached from the targets above.</p>
 
           <div class="@container">
-            <table v-if="section.all.length" class="sk-table scope-rows">
+            <table v-if="section.all.length" :aria-label="section.title" class="sk-table scope-rows">
               <thead>
                 <tr>
                   <th class="w-40">Type</th>
@@ -300,12 +300,12 @@ onBeforeRouteLeave((to) => {
 
     <Dialog v-model:open="bulkOpen" title="Paste a list of targets" description="One target per line. The type (URL, host, IP range) is detected automatically." size="md">
       <div class="flex flex-col gap-4">
-        <TextArea v-model="bulk.text" :rows="7" mono autofocus placeholder="https://portal.example.com&#10;api.example.com&#10;10.20.0.0/24" />
+        <TextArea v-model="bulk.text" aria-label="Targets" :rows="7" mono autofocus placeholder="https://portal.example.com&#10;api.example.com&#10;10.20.0.0/24" />
         <div class="grid gap-3 sm:grid-cols-2">
           <Select v-model="bulk.kind" label="Type if not detected" :options="kindOptions" />
           <Select v-model="bulk.systemId" label="System" :options="systemOptions" />
         </div>
-        <Segmented v-model="bulk.inScope" :options="[{ value: 'in', label: 'In scope' }, { value: 'out', label: 'Out of scope' }]" />
+        <Segmented v-model="bulk.inScope" aria-label="Add the targets to" :options="[{ value: 'in', label: 'In scope' }, { value: 'out', label: 'Out of scope' }]" />
       </div>
       <template #footer>
         <Button variant="ghost" @click="bulkOpen = false">Cancel</Button>

@@ -131,7 +131,7 @@ function openPrint(n: number) {
           </div>
         </div>
         <div v-if="loading" class="grid place-items-center py-24"><Spinner :size="18" /></div>
-        <p v-else-if="failed" class="px-6 py-16 text-center text-sm text-danger">{{ failed }}</p>
+        <p v-else-if="failed" class="px-6 py-16 text-center text-sm text-danger" role="alert">{{ failed }}</p>
         <div v-else-if="doc && ctx" class="sk-preview-pages pt-6" :style="{ '--sk-preview-scale': scale }">
           <ClientOnly>
             <PagedDocument :doc="doc.content" :ctx="ctx" :debounce="0" live @shown="nearPictures.onPages" @paginated="pages = $event.pages.length" />

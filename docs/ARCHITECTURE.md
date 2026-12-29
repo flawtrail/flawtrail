@@ -776,7 +776,9 @@ What they are for and where the line with core goes is in
 
 ### Auth and permissions
 nuxt-auth-utils sealed cookie + server-side `UserSession` rows (revocable,
-idle and absolute timeouts, role always read from the database). Sign-in:
+idle and absolute timeouts, role always read from the database). The page says so two minutes
+before the idle limit and five before the absolute one (`SessionEnd.vue`). It asks
+`GET /api/auth/session` how long is left, the one request that doesn't count as activity. Sign-in:
 email/password, passkeys, Microsoft Entra ID, generic OIDC. The sign-in form works
 before JavaScript loads (a real `POST`), so credentials never end up in a
 URL. Sign-in is rate limited. Roles are permission sets (built in: admin,
@@ -1096,7 +1098,8 @@ vectors, HTTP evidence.
   is tested with hostile code, and each official plugin in the real sandbox.
 - Playwright end-to-end tests on a desktop and a phone profile. Any console
   error, Vue warning or hydration mismatch fails a test, as does sideways
-  overflow on a phone.
+  overflow on a phone. `accessibility.spec.ts` holds every page, and what opens on it,
+  against WCAG 2.2 AA with axe, and new pages are in it by themselves.
 - Visual checks in light and dark mode, on desktop and phone widths.
 
 Next steps are listed in the README under

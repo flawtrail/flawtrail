@@ -1,0 +1,35 @@
+{
+  "title": "Accessibility: what works, and what doesn't yet",
+  "description": "Which standard this website follows, how we checked it, what we know is missing, and where to write when something doesn't work for you.",
+  "name": "Accessibility",
+  "heading": "Accessibility",
+  "lead": "Everybody should be able to read this website and use what is on it: with a mouse, a finger, a keyboard or a screen reader, with large text or strong contrast. Here is how far we are.",
+  "subject": "Accessibility",
+  "follow": {
+    "id": "standard",
+    "title": "What we follow",
+    "standard": "We follow <link>WCAG 2.2</link> at level AA. We meet most of it and know of parts that are missing, so this website conforms partially.",
+    "app": "This page is about the website only, and not about {{site}} itself or the public demo."
+  },
+  "checked": {
+    "id": "checked",
+    "title": "How we checked",
+    "machine": "<strong>A program tests every page</strong> each time the code changes, in light and dark, as wide as on a computer and as narrow as on a phone. Much of what can be wrong, it can't see.",
+    "hand": "<strong>We also checked what that program can't</strong> in December 2026, in Chrome: with only the keyboard, in a window 320 pixels wide, with more space between letters and lines, without movement, and with Chrome's version of the high contrast colours in Windows. Scripts pressed the keys, not people who use the web this way every day.",
+    "nobody": "<strong>Nobody outside the project has tested it.</strong> All of this is our own work."
+  },
+  "missing": {
+    "id": "missing",
+    "title": "What we know is missing",
+    "reader": "<strong>Screen readers.</strong> We checked what the pages tell them, but we haven't listened to the pages with one yet.",
+    "film": "<strong>The film on the front page</strong> has no voice that describes what it shows. A text below it does.",
+    "wide": "<strong>Wide tables and code</strong> go sideways on a phone, each by itself. The page around them doesn't.",
+    "english": "<strong>Norwegian</strong> is there for the front page, the prices, who makes it, privacy and this page. <link>The guides</link> and everything else are in English only."
+  },
+  "tell": {
+    "id": "tell-us",
+    "title": "When something doesn't work for you",
+    "write": "Write to <mail>{{mail}}</mail>. Say which page it was, what you wanted to do, and what you use, such as a screen reader or a certain browser. If you need something from the website before it is fixed, ask for it in the same mail."
+  },
+  "changed": "Last checked on {{date}}."
+}

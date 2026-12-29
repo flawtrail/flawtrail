@@ -20,7 +20,7 @@ const said = (r: (typeof rows.value)[number]) => (r.days === null ? $t("home.fix
       </li>
       <li v-for="r in rows" :key="r.severity">
         <Tooltip :content="r.fixed ? $t('home.fixes.fixed', { count: r.fixed, days: days(r.days!) }) : $t('home.fixes.noneOfSeverity')" placement="top">
-          <div tabindex="0" class="grid grid-cols-[5rem_minmax(0,1fr)_6.5rem] items-center gap-3 rounded-xs py-1.5 outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-accent/40">
+          <div tabindex="0" role="group" :aria-label="`${sevLabel(r.severity)}: ${said(r)}`" class="grid grid-cols-[5rem_minmax(0,1fr)_6.5rem] items-center gap-3 rounded-xs py-1.5 hover:bg-hover">
             <SeverityBadge :severity="r.severity" variant="dot" />
             <span class="relative h-2.5 rounded-full bg-sunken">
               <span v-if="r.share !== null" :class="['absolute inset-y-0 left-0 min-w-1 rounded-full', r.share > 1 ? 'bg-danger' : 'bg-accent']" :style="{ width: `${(Math.min(r.share, LONGEST) / LONGEST) * 100}%` }" />

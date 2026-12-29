@@ -142,7 +142,7 @@ function menu(s: OutlineSection, i: number): MenuEntry[] {
               <span class="grid size-5 shrink-0 place-items-center text-muted" role="img" :aria-label="$t('findings.changes.waits')"><Icon name="bot" :size="13" /></span>
             </Tooltip>
             <Tooltip v-if="s.openThreads" :content="`${plural(s.openThreads, 'open comment')}`">
-              <span class="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-[var(--sk-attention-soft)] px-1.5 text-2xs font-semibold leading-4 tabular-nums text-warning">
+              <span class="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-[var(--sk-attention-soft)] px-1.5 text-2xs font-semibold leading-4 tabular-nums text-warning" role="img" :aria-label="plural(s.openThreads, 'open comment')">
                 <Icon name="message-square" :size="10" />{{ s.openThreads }}
               </span>
             </Tooltip>

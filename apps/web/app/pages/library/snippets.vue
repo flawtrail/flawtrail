@@ -112,7 +112,7 @@ const confirmDelete = ref(false);
         <Button v-if="canEdit" size="sm" variant="secondary" icon="plus" @click="create">New</Button>
       </div>
       <div class="px-5 pb-3">
-        <TextField v-model="query" size="sm" icon="search" placeholder="Search snippets" />
+        <TextField v-model="query" size="sm" icon="search" aria-label="Search snippets" placeholder="Search snippets" />
       </div>
       <ul class="sk-scroll min-h-0 flex-1 overflow-y-auto px-2 pb-6">
         <li v-for="s in list" :key="s.id">

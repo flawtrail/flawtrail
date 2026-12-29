@@ -84,7 +84,7 @@ usePage({
     <section class="site-wide py-20 lg:py-28" aria-labelledby="parts">
       <h2 id="parts" class="site-h2">What runs, and what it may reach</h2>
       <p class="mt-3 max-w-[62ch] text-body text-ink-2">The parts that read what others wrote are the ones with the least to hold on to.</p>
-      <div class="sk-scroll mt-8 overflow-x-auto" tabindex="0" role="region" aria-labelledby="parts">
+      <div class="sk-scroll mt-8 overflow-x-auto" tabindex="0" role="group" aria-labelledby="parts">
         <table class="w-full min-w-[40rem] border-collapse text-left">
           <thead>
             <tr class="border-b border-line-strong">

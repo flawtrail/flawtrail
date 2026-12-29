@@ -115,7 +115,7 @@ function about(r: Row): string {
         <div v-if="selected != null" class="flex flex-wrap items-center gap-2 border-b border-line px-5 py-2.5">
           <span class="text-sm text-muted">{{ $t("app.versions.compared", { number: selected }) }}</span>
           <span class="ml-auto flex flex-wrap items-center gap-2">
-            <Segmented v-model="mode" size="xs" :options="[{ label: $t('app.versions.changes'), value: 'changes' }, { label: $t('app.versions.everything'), value: 'all' }]" />
+            <Segmented v-model="mode" size="xs" :aria-label="$t('app.versions.show')" :options="[{ label: $t('app.versions.changes'), value: 'changes' }, { label: $t('app.versions.everything'), value: 'all' }]" />
             <Button v-if="canRestore" size="xs" variant="secondary" icon="history" :loading="restoring" @click="restore">{{ $t("app.versions.restore") }}</Button>
             <slot name="actions" />
           </span>

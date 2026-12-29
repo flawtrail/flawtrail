@@ -59,7 +59,7 @@ usePage({
           <p class="max-w-[58ch] text-body text-ink-2">A test from three years ago still says how to get in, and often not all of it was fixed. Lock it away, and everything secret in it becomes one encrypted file. This is all that opens it again:</p>
         </div>
       </div>
-      <p class="mt-10 flex flex-wrap gap-x-[0.9em] gap-y-1 border-y border-line py-8 font-mono text-[1.375rem] font-medium leading-snug tracking-[-0.01em] text-ink sm:text-[2rem] lg:justify-between lg:py-10" aria-label="An example of a passphrase"><span v-for="g in PASSPHRASE" :key="g">{{ g }}</span></p>
+      <p class="mt-10 flex flex-wrap gap-x-[0.9em] gap-y-1 border-y border-line py-8 font-mono text-[1.375rem] font-medium leading-snug tracking-[-0.01em] text-ink sm:text-[2rem] lg:justify-between lg:py-10"><span class="sr-only">An example: </span><span v-for="g in PASSPHRASE" :key="g">{{ g }}</span></p>
       <p class="mt-6 max-w-[68ch] text-body text-ink-2">{{ SITE.name }} shows it once and doesn't keep it. If you lose it, the engagement is gone for good, and neither whoever runs the server nor we can open it.</p>
       <LazyAppPicture hydrate-never name="locked" alt="The page of a locked engagement: who locked it and why, a button to unlock it, what is in the encrypted file, and what can still be read" class="mx-auto mt-14 w-full max-w-4xl" />
       <div class="mt-14 grid gap-x-14 gap-y-10 md:grid-cols-2">

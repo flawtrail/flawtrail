@@ -19,8 +19,9 @@ async function copy() {
 <template>
   <div class="flex items-start rounded-xl border border-line bg-sunken">
     <pre class="min-w-0 flex-1 whitespace-pre-wrap py-3.5 pl-4 font-mono text-[0.8125rem] leading-6 text-ink [overflow-wrap:break-word]"><code><span v-for="(l, i) in lines" :key="i" class="block min-h-6 pl-[4ch] -indent-[4ch]"><template v-for="(part, n) in l" :key="n"><wbr v-if="n">{{ part }}</template></span></code></pre>
-    <button type="button" class="sk-icon-button m-2 shrink-0" :aria-label="copied ? 'Copied' : `Copy: ${label}`" @click="copy">
+    <button type="button" class="sk-icon-button m-2 shrink-0" :aria-label="`Copy: ${label}`" @click="copy">
       <Check v-if="copied" :size="16" class="text-success" aria-hidden="true" /><Copy v-else :size="16" aria-hidden="true" />
     </button>
+    <span role="status" class="sr-only">{{ copied ? "Copied" : "" }}</span>
   </div>
 </template>

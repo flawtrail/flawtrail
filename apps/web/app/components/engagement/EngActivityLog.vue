@@ -142,7 +142,7 @@ const files = computed(() => [
       <Button v-if="hasFilters" size="sm" variant="ghost" icon="x" class="justify-self-start" @click="clear">Clear</Button>
     </div>
 
-    <p v-if="error?.statusCode === 400" class="text-sm text-danger">{{ errorMessage(error, "Couldn't load the log. Check the filters and try again.") }}</p>
+    <p v-if="error?.statusCode === 400" class="text-sm text-danger" role="alert">{{ errorMessage(error, "Couldn't load the log. Check the filters and try again.") }}</p>
     <LoadFailed v-else-if="error" title="Couldn't load the log" :again="refresh" compact />
 
     <div v-if="days.length" :class="['transition-opacity', pending && 'opacity-60']">
@@ -151,7 +151,7 @@ const files = computed(() => [
           <h3 class="text-xs font-medium text-ink-2">{{ d.label }}</h3>
           <span v-if="i === 0" class="text-xs text-faint">Times in {{ myZone().replaceAll("_", " ") }}</span>
         </div>
-        <ol class="divide-y divide-line/60">
+        <ol class="sk-below-heading divide-y divide-line/60">
           <li v-for="x in d.items" :key="x.id">
             <EngLogEntry :entry="x" :engagement-id="e.id" @edit="editing = x" @remove="remove(x)" @end="end(x)" @clean="clean(x)" />
           </li>
