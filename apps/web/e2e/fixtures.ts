@@ -5,6 +5,8 @@ import { test as base, expect, type Locator, type Page } from "@playwright/test"
 // - A test fails on any uncaught page error, console error, Vue warning
 //   (unresolved components, bad props, hydration mismatches) or Flawtrail
 //   warning (unknown icons).
+// - A click holds the button down for a tenth of a second, as a hand does. What
+//   moves or closes in that time makes it miss.
 export const test = base.extend<{ problems: string[] }>({
   page: async ({ page }, use) => {
     const hydrated = () => page.locator("html[data-hydrated]").waitFor({ state: "attached" });
@@ -20,6 +22,7 @@ export const test = base.extend<{ problems: string[] }>({
       await hydrated();
       return r;
     };
+    pressLikeAHand(page);
     await use(page);
   },
   problems: [
@@ -41,6 +44,17 @@ export const test = base.extend<{ problems: string[] }>({
 });
 
 export { expect };
+
+/** For every page: they share what a locator can do. */
+function pressLikeAHand(page: Page) {
+  const locators = Object.getPrototypeOf(page.locator("html")) as Locator & { byHand?: true };
+  if (locators.byHand) return;
+  const click = locators.click;
+  locators.byHand = true;
+  locators.click = function (options) {
+    return click.call(this, { delay: 100, ...options });
+  };
+}
 
 /**
  * Nothing scrolls sideways unless it was built to (wide tables, tab strips
