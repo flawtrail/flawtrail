@@ -135,6 +135,8 @@ jobs:
           END
       - run: pnpm db:seed
       - name: Start Flawtrail
+        # On GitHub, Turborepo keeps what a program says until it ends. A server doesn't.
+        env: { TURBO_LOG_ORDER: stream }
         run: |
           pnpm start > flawtrail.log 2>&1 &
           timeout 300 sh -c 'until curl -fs http://localhost:3000/api/health; do sleep 2; done'

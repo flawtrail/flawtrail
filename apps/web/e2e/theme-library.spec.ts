@@ -21,7 +21,8 @@ const neverAdded = (page: Page, ...ids: string[]) =>
     await route.fulfill({ response, json });
   });
 
-let before: string[] = [];
+/** Null for a test that is skipped: what comes after a test is done then too. */
+let before: string[] | null = null;
 test.beforeAll(async ({ playwright, baseURL }) => {
   admin = await apiAs(playwright, baseURL!, "admin");
 });
@@ -30,7 +31,7 @@ test.beforeEach(async ({}, info) => {
   before = (await themes()).map((t) => t.id);
 });
 test.afterEach(async () => {
-  for (const t of await themes()) if (!before.includes(t.id)) await archive(t.id, true);
+  for (const t of before ? await themes() : []) if (!before!.includes(t.id)) await archive(t.id, true);
 });
 test.afterAll(async () => admin?.dispose());
 
