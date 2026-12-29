@@ -15,7 +15,7 @@ try {
 
 const told = ref<string | null>(null);
 // Links in a report change the end of the address as well.
-const listen = () => (told.value = /^#(dark|light)$/.exec(location.hash)?.[1] ?? told.value);
+const listen = () => (told.value = /^#(dark|light)\b/.exec(location.hash)?.[1] ?? told.value);
 listen();
 
 export const canChoose = computed(() => !told.value);

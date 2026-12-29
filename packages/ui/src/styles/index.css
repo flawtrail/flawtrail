@@ -329,4 +329,12 @@
     outline: 2px solid Highlight;
     outline-offset: -3px;
   }
+  button[aria-pressed="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -3px;
+  }
+  [data-scope="tabs"][data-part="trigger"]::after {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
 }

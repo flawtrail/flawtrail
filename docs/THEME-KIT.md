@@ -41,6 +41,27 @@ last pages that worked.
 
 Only your own computer can open the page. A theme can't run code or load anything from elsewhere.
 
+## Inspect a page
+
+Press **Inspect** at the top, then something on a page. You see which line of the theme wrote it, how large it
+is on paper, and why it is on that page.
+
+- **Layout** has its size in mm and px, margin, border, padding and gap, and how much room there is below it. The sizes are
+  those of the paper, whatever the zoom.
+- **Pagination**, in the same place, says why it moved, was cut or was made smaller, with the numbers: *That needed 160 mm and
+  130.8 mm remained.* The reason is what the paginator decided, not a guess. If the reason was something around it or
+  a part in it, press **Select** to go there. When it runs over several pages, the arrows go from part to part.
+- **Styles** has the CSS rules of the theme that apply to it, and those that lost to another one.
+- **Data** has what the component got: its properties, and the values that the template used there.
+
+Press a name in the row at the top to select what is around it. When a line of the theme made several things, such as in a `v-for`,
+**1 of 5** and its arrows go through them. After you save, the same thing stays selected.
+
+With the keyboard, go to the pages and use the arrow keys: up selects what is around it, down what is in it, left and right what is beside
+it. Esc takes the selection away, and a second time closes the inspector.
+
+Something that Flawtrail draws itself has no line in the theme. The inspector then says which line of yours it comes from.
+
 ## In VS Code
 
 [Flawtrail Report Themes](https://marketplace.visualstudio.com/items?itemName=Flawtrail.flawtrail-themes) is an extension with the kit inside it. It shows the pages beside the code, marks what is wrong on its line, and
@@ -49,6 +70,39 @@ of it. New themes, the PDF, the Word file, `check --visual`
 and the file for Flawtrail are commands, and nobody has to install the kit or Node.js for it.
 
 Search for *Flawtrail* in the Extensions view. [What it does](../packages/vscode/README.md).
+
+## With an agent
+
+`flawtrail-theme mcp my-theme` is an MCP server. With it, an agent sees what you have selected with
+**Inspect**, here or in VS Code. Select a chart, and ask: *Why is this taking up so much space? Make it fit on the page
+before, without making the text smaller.* You don't have to say which file or page it is.
+
+```sh
+# Claude Code
+claude mcp add flawtrail-theme -- npx -y @flawtrail/theme-kit mcp /path/to/my-theme
+
+# Codex
+codex mcp add flawtrail-theme -- npx -y @flawtrail/theme-kit mcp /path/to/my-theme
+```
+
+On Windows, write `cmd /c npx` instead of `npx`. Any other agent that can start an MCP server works too: the command is the part after `--`.
+
+| Tool | What it does |
+| --- | --- |
+| `inspect_selection` | what is selected in the open preview |
+| `inspect_element` | the same for a line, a CSS selector or a text, without a preview |
+| `inspect_page` | what is on a page, and the room that is left |
+| `explain_pagination` | why something is on its page, or why each page starts where it does |
+| `screenshot_page` | a picture of a page, or of one thing on it |
+| `validate_theme` | what is wrong with the theme, as `check` says it |
+| `compare_layout` | what a change did: what moved, grew or came onto another page |
+
+It only reads. The agent changes the files with its own tools, and the preview follows. What it writes are
+pictures, in a temporary folder of its own that goes away when it ends. The server sends nothing over the network, but what a tool answers goes to
+your agent, and so to the company behind it. That is made-up data. When your preview shows a report of your own, the agent gets sizes, lines and reasons
+but not a word of what the report says, unless you start the server with `--report my.json` too.
+
+When two previews of the same theme have something selected, the agent gets both and is told to ask which one you mean.
 
 ## Before you call it done
 

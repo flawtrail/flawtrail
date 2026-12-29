@@ -29,8 +29,22 @@ export interface Answer {
 export const json = (value: unknown, status = 200): Answer => ({ status, type: TYPES[".json"]!, body: JSON.stringify(value) });
 export const file = (type: string, body: Buffer, name?: string): Answer => ({ type, body, name });
 
-/** What is asked for below /api/. Undefined when there is nothing there. An answer can also be written by hand (`live`). */
-export type Handler = (path: string, query: URLSearchParams, live: (start: (send: (event: string) => void) => () => void) => void) => Promise<Answer | undefined>;
+/** What else there is to a request. */
+export interface More {
+  /** Goes on for as long as the page is there, instead of an answer. */
+  live: (start: (send: (event: string) => void) => () => void) => void;
+  /** What a page sent, as JSON. Null when it wasn't that. */
+  sent?: unknown;
+  /** The key that a program of the same user has (src/mcp/previews.ts). */
+  key: string;
+}
+/** What is asked for below /api/. Undefined when there is nothing there. */
+export type Handler = (path: string, query: URLSearchParams, more: More) => Promise<Answer | undefined>;
+
+/** Where a program says its key. No page of another website can send it. */
+export const KEY_HEADER = "x-flawtrail-key";
+/** Of what a page sends. */
+const MOST_SENT = 4 * 1024 * 1024;
 
 export interface Running {
   origin: string;
@@ -48,14 +62,34 @@ export function isOurs(headers: IncomingMessage["headers"], port: number, framed
   return headers.origin === undefined || headers.origin === `http://${host}`;
 }
 
-/** Whether an editor asks for the first page, to show it in one of its own: with the key that only who started the kit has. */
-function isFramed(req: IncomingMessage, url: URL, key: string): boolean {
+/** Whether two keys are the same, in a time that says nothing about them. */
+export function isKey(said: string, key: string): boolean {
   const hash = (s: string) => createHash("sha256").update(s).digest();
-  return req.method === "GET" && url.pathname === "/" && req.headers["sec-fetch-site"] === "cross-site" && req.headers["sec-fetch-dest"] === "iframe" && timingSafeEqual(hash(url.searchParams.get("key") ?? ""), hash(key));
+  return key !== "" && timingSafeEqual(hash(said), hash(key));
 }
 
-/** The pages and what they ask for, on this computer only. Without a port it takes any that is free. With a `key`, an editor that has it may show them. */
-export async function serve(handler: Handler, wanted = 0, key = ""): Promise<Running> {
+/** Whether an editor asks for the first page, to show it in one of its own: with the key that only who started the kit has. */
+function isFramed(req: IncomingMessage, url: URL, key: string): boolean {
+  return req.method === "GET" && url.pathname === "/" && req.headers["sec-fetch-site"] === "cross-site" && req.headers["sec-fetch-dest"] === "iframe" && isKey(url.searchParams.get("key") ?? "", key);
+}
+
+/** The JSON in a request, or null when it isn't that. */
+async function sentIn(req: IncomingMessage): Promise<unknown> {
+  const parts: Buffer[] = [];
+  let size = 0;
+  for await (const part of req as AsyncIterable<Buffer>) {
+    size += part.length;
+    if (size <= MOST_SENT) parts.push(part);
+  }
+  try {
+    return size <= MOST_SENT ? (JSON.parse(Buffer.concat(parts).toString("utf8")) as unknown) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The pages and what they ask for, on this computer only. Without a port it takes any that is free. With a `key`, an editor that has it may show them. Its own pages may send something to the paths in `takes`. */
+export async function serve(handler: Handler, wanted = 0, key = "", takes: readonly string[] = []): Promise<Running> {
   if (!PAGES) throw new Problem("The pages of the kit aren't built. Run: pnpm --filter @flawtrail/theme-kit build");
   const open = new Set<ServerResponse>();
   let port = wanted;
@@ -70,16 +104,20 @@ export async function serve(handler: Handler, wanted = 0, key = ""): Promise<Run
 
   async function answer(req: IncomingMessage, res: ServerResponse) {
     const url = new URL(req.url ?? "/", `http://127.0.0.1:${port}`);
-    const framed = key !== "" && isFramed(req, url, key);
+    const framed = isFramed(req, url, key);
     if (!isOurs(req.headers, port, framed)) return void res.writeHead(403).end();
-    if (req.method !== "GET" && req.method !== "HEAD") return void res.writeHead(405).end();
+    const sends = req.method === "POST" && takes.includes(url.pathname.slice("/api".length));
+    if (!sends && req.method !== "GET" && req.method !== "HEAD") return void res.writeHead(405).end();
+    // A page always says where it is from when it sends something.
+    if (sends && (!req.headers.origin || req.headers["content-type"] !== "application/json")) return void res.writeHead(403).end();
     if (url.pathname.startsWith("/api/")) {
-      const made = await handler(url.pathname.slice("/api".length), url.searchParams, (start) => {
+      const live: More["live"] = (start) => {
         res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" }).write(": here\n\n");
         open.add(res);
         const stop = start((event) => void res.write(`data: ${event}\n\n`));
         res.on("close", () => (open.delete(res), stop()));
-      });
+      };
+      const made = await handler(url.pathname.slice("/api".length), url.searchParams, { live, key: String(req.headers[KEY_HEADER] ?? ""), ...(sends && { sent: await sentIn(req) }) });
       if (made) send(res, made);
       else if (!res.headersSent) send(res, json({ message: "There is nothing here." }, 404));
       return;

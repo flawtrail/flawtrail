@@ -44,12 +44,14 @@ async function start(): Promise<Browser> {
   const executablePath = findChrome();
   // Nothing but this computer can be reached, also when a page finds a way around the rest.
   const args = [...BROWSER_ARGS, "--disable-gpu", "--disable-dev-shm-usage", "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1"];
+  // Over a pipe, so that it goes when the kit does, also when somebody ends that the hard way.
+  const how = { headless: true, executablePath, pipe: true };
   try {
-    return await puppeteer.launch({ headless: true, executablePath, args });
+    return await puppeteer.launch({ ...how, args });
   } catch (e) {
     if (!/sandbox/i.test(String(e))) throw new Problem(`${executablePath} didn't start: ${(e as Error).message.split("\n")[0]}`);
     // As root, and on some Linux systems, Chrome can't shut its pages in. A theme has no code that runs, and nothing it loads.
-    return puppeteer.launch({ headless: true, executablePath, args: [...args, "--no-sandbox"] });
+    return puppeteer.launch({ ...how, args: [...args, "--no-sandbox"] });
   }
 }
 

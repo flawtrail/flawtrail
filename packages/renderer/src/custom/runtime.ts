@@ -6,6 +6,7 @@ import { defineComponent, h, inject, markRaw, provide, type Component, type Inje
 import { resolveProps, textForTheme, themeFilePath } from "@flawtrail/core";
 import { builtinData, severityFigures } from "../components/contract";
 import { findComponent, type Around, type ComponentDef, type DrawProps, type RenderContext } from "../context";
+import { inside, namesRead, step, type Drawn, type Turn } from "../trace";
 import { camelize, type At, type EngineTag, type PAttr, type PBind, type PNode, type Program, type TemplateError } from "./compile";
 import type { Expr } from "./expr";
 import { Budget, evaluate, Scope, TemplateRuntimeError, toText, weigh, type EvalEnv } from "./evaluate";
@@ -40,6 +41,8 @@ type RenderState = {
   theme?: ThemeHost;
   /** What is being rendered now, for error messages. */
   place: { at: At };
+  /** The loops it is in, for the trace. */
+  turns: readonly Turn[];
 };
 
 /** A runtime error that knows which theme template it came from. */
@@ -125,19 +128,22 @@ function renderComponent(node: Extract<PNode, { t: "cmp" }>, scope: Scope, st: R
   if (klass !== undefined) weigh(klass, st.env.budget);
   if (style !== undefined) style = safeStyle(style, st.env.budget);
   const values = resolveProps(def.args, raw);
-  const vnode: VNode = h(def.component, { values, ctx: st.ctx, def, inline: def.inline });
+  const id = traced(node, [node.show], scope, st, { name: def.name, values });
+  const wrapped = (st.theme && !def.inline) || klass !== undefined || style !== undefined;
+  const vnode: VNode = h(def.component, { values, ctx: inside(st.ctx, id), def, inline: def.inline, ...(id && !wrapped && { "data-trace": id }) });
   const hidden = node.show && !evaluate(node.show, scope, st.env);
   // In a theme, block components get the wrapper they have in the report
   // body, so the paginator keeps them whole or splits them the same way.
   if (st.theme && !def.inline) {
     const styles = [style, hidden ? { display: "none" } : null].filter(Boolean);
-    return h("div", { class: ["sk-cmp", klass], style: styles.length ? styles : undefined, "data-name": def.name, "data-flow": def.flow ? "" : undefined }, [vnode]);
+    return h("div", { class: ["sk-cmp", klass], style: styles.length ? styles : undefined, "data-name": def.name, "data-flow": def.flow ? "" : undefined, "data-trace": id }, [vnode]);
   }
   if (klass !== undefined || style !== undefined || hidden) {
     const styles = [style, hidden ? { display: "none" } : null].filter((x) => x !== undefined && x !== null);
     const wrapProps: Record<string, unknown> = {};
     if (klass !== undefined) wrapProps.class = klass;
     if (styles.length) wrapProps.style = styles;
+    if (id) wrapProps["data-trace"] = id;
     return h(def.inline ? "span" : "div", wrapProps, [vnode]);
   }
   return vnode;
@@ -196,30 +202,30 @@ function renderNode(n: PNode, scope: Scope, st: RenderState, out: VNodeChild[]):
       return;
     case "for": {
       const src = evaluate(n.source, scope, st.env);
-      const iter = (value: unknown, key: unknown, index: number) => {
+      const iter = (value: unknown, key: unknown, index: number, of: number) => {
         if (index >= MAX_LOOP_ITERATIONS) throw new TemplateRuntimeError(`v-for exceeded ${MAX_LOOP_ITERATIONS} iterations`);
         budget.step();
         const vars: Record<string, unknown> = { [n.value]: value };
         if (n.key) vars[n.key] = key;
         if (n.index) vars[n.index] = index;
-        renderNode(n.body, scope.child(vars), st, out);
+        renderNode(n.body, scope.child(vars), st.ctx.trace ? { ...st, turns: [...st.turns, { names: Object.entries(vars), n: index, of }] } : st, out);
       };
       if (src === null || src === undefined) return;
       if (typeof src === "number") {
         if (!Number.isInteger(src) || src < 0) throw new TemplateRuntimeError("v-for over a number needs a non-negative integer");
         if (src > MAX_LOOP_ITERATIONS) throw new TemplateRuntimeError(`v-for exceeded ${MAX_LOOP_ITERATIONS} iterations`);
-        for (let i = 0; i < src; i++) iter(i + 1, i, i);
+        for (let i = 0; i < src; i++) iter(i + 1, i, i, src);
         return;
       }
       if (Array.isArray(src)) {
         if (src.length > MAX_LOOP_ITERATIONS) throw new TemplateRuntimeError(`v-for exceeded ${MAX_LOOP_ITERATIONS} iterations`);
-        src.forEach((v, i) => iter(typeof v === "function" ? undefined : v, i, i));
+        src.forEach((v, i) => iter(typeof v === "function" ? undefined : v, i, i, src.length));
         return;
       }
       if (typeof src === "string") {
         const chars = [...src];
         if (chars.length > MAX_LOOP_ITERATIONS) throw new TemplateRuntimeError(`v-for exceeded ${MAX_LOOP_ITERATIONS} iterations`);
-        chars.forEach((c, i) => iter(c, i, i));
+        chars.forEach((c, i) => iter(c, i, i, chars.length));
         return;
       }
       if (typeof src === "object" && Object.getPrototypeOf(src) === Object.prototype) {
@@ -227,7 +233,7 @@ function renderNode(n: PNode, scope: Scope, st: RenderState, out: VNodeChild[]):
         if (keys.length > MAX_LOOP_ITERATIONS) throw new TemplateRuntimeError(`v-for exceeded ${MAX_LOOP_ITERATIONS} iterations`);
         keys.forEach((k, i) => {
           const v = (src as Record<string, unknown>)[k];
-          iter(typeof v === "function" ? undefined : v, k, i);
+          iter(typeof v === "function" ? undefined : v, k, i, keys.length);
         });
         return;
       }
@@ -236,7 +242,10 @@ function renderNode(n: PNode, scope: Scope, st: RenderState, out: VNodeChild[]):
     case "el": {
       budget.node();
       const props = buildProps(n.tag, n.attrs, n.binds, n.show, scope, st);
-      if (st.ctx.trace && theme) props["data-from"] = fromOf(theme, n.at);
+      if (st.ctx.trace && theme) {
+        props["data-from"] = fromOf(theme, n.at);
+        props["data-trace"] = traced(n, [n.show, n.text, ...n.children.map((c) => (c.t === "interp" ? c.e : null))], scope, st);
+      }
       if (n.text) {
         const s = toText(evaluate(n.text, scope, st.env), st.env.budget);
         budget.text(s);
@@ -258,7 +267,8 @@ function renderNode(n: PNode, scope: Scope, st: RenderState, out: VNodeChild[]):
       if (theme.depth + 1 > MAX_PARTIAL_DEPTH) throw new ThemeTemplateError(`templates are nested too deeply (limit ${MAX_PARTIAL_DEPTH}) at <theme-${n.name}>`, theme.file, n.at);
       const { file, program } = theme.template(n.name);
       const props = tagValues(n, scope, st);
-      renderThemeNodes(program, { ...theme.root, props }, { ...st, theme: { ...theme, file, depth: theme.depth + 1 } }, out);
+      const ctx = inside(st.ctx, traced(n, [], scope, st, { name: `theme-${n.name}`, values: props }));
+      renderThemeNodes(program, { ...theme.root, props }, { ...st, ctx, turns: [], theme: { ...theme, file, depth: theme.depth + 1 } }, out);
       return;
     }
     case "engine": {
@@ -268,7 +278,7 @@ function renderNode(n: PNode, scope: Scope, st: RenderState, out: VNodeChild[]):
       if (isPage && theme.zone !== "document") throw new ThemeTemplateError(`<${n.name}> can't be inside another element or page`, theme.file, n.at);
       if (!isPage && theme.zone === "document") throw new ThemeTemplateError(`<${n.name}> is outside a page. Put it inside <report-flow>`, theme.file, n.at);
       const values = tagValues(n, scope, st);
-      if (st.ctx.trace) values["data-from"] = fromOf(theme, n.at);
+      if (st.ctx.trace) Object.assign(values, { "data-from": fromOf(theme, n.at), "data-trace": traced(n, [], scope, st) });
       out.push(
         theme.engine(n.name, values, () => {
           const kids: VNodeChild[] = [];
@@ -283,6 +293,24 @@ function renderNode(n: PNode, scope: Scope, st: RenderState, out: VNodeChild[]):
 
 /** Where an element was written, for who looks at the pages: templates/cover.vue:12. */
 const fromOf = (theme: ThemeHost, at: At) => `${themeFilePath(theme.file)}:${at[0]}`;
+
+/** What this is called in the trace, which then knows what was known here. Undefined when there is none. */
+function traced(n: { at: At; binds: PBind[] }, reads: (Expr | null)[], scope: Scope, st: RenderState, component?: Drawn["component"]): string | undefined {
+  const { trace } = st.ctx;
+  if (!trace || !st.theme) return undefined;
+  const { turns } = st;
+  const id = step(trace, `${st.theme.file}:${n.at.join(".")}${turns.length ? `~${turns.map((t) => t.n).join(".")}` : ""}`);
+  const values = () =>
+    [...namesRead([...n.binds.map((b) => b.e), ...reads])].flatMap(([name, e]): [string, unknown][] => {
+      try {
+        return [[name, evaluate(e, scope, { ...st.env, budget: new Budget() })]];
+      } catch {
+        return [];
+      }
+    });
+  trace.drawn.set(id, { component, turns, values });
+  return id;
+}
 
 function renderThemeNodes(program: Program, root: Record<string, unknown>, st: RenderState, out: VNodeChild[]): void {
   const around = st.place.at;
@@ -302,7 +330,7 @@ function renderThemeNodes(program: Program, root: Record<string, unknown>, st: R
 export function renderThemeProgram(name: string, ctx: RenderContext, env: EvalEnv, host: Omit<ThemeHost, "file" | "depth">, component?: { own: Record<string, unknown>; names: readonly string[] }): VNodeChild[] {
   const { file, program } = host.template(name);
   const out: VNodeChild[] = [];
-  renderThemeNodes(program, { ...host.root, ...component?.own }, { env, ctx, names: component?.names ?? [], place: { at: [1, 1] }, theme: { ...host, file, depth: 0 } }, out);
+  renderThemeNodes(program, { ...host.root, ...component?.own }, { env, ctx, names: component?.names ?? [], place: { at: [1, 1] }, turns: [], theme: { ...host, file, depth: 0 } }, out);
   return out;
 }
 
@@ -336,7 +364,7 @@ export function renderProgram(
 ): VNodeChild[] {
   const env = templateEnv(ctx, budget);
   env.budget.restart();
-  const st: RenderState = { env, ctx, names, place: { at: [1, 1] } };
+  const st: RenderState = { env, ctx, names, place: { at: [1, 1] }, turns: [] };
   const scope = Scope.root(buildTemplateScope(ctx, values));
   const out: VNodeChild[] = [];
   renderNodes(program.nodes, scope, st, out);

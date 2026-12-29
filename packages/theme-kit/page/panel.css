@@ -1,0 +1,48 @@
+/* The inspector in a panel of VS Code, in the colours and letters that somebody has there. */
+@import "tailwindcss";
+@import "@flawtrail/ui/styles.css";
+
+@source "../../ui/src";
+
+html,
+body,
+#app {
+  height: 100%;
+}
+body {
+  --sk-font-sans: var(--vscode-font-family);
+  --sk-font-mono: var(--vscode-editor-font-family);
+  --sk-bg: var(--vscode-panel-background);
+  --sk-panel: var(--vscode-panel-background);
+  --sk-raised: var(--vscode-editorWidget-background);
+  --sk-sunken: var(--vscode-editorWidget-background);
+  --sk-hover: var(--vscode-toolbar-hoverBackground, var(--vscode-list-hoverBackground));
+  --sk-active: var(--vscode-toolbar-activeBackground, var(--vscode-list-hoverBackground));
+  --sk-ink: var(--vscode-foreground);
+  --sk-ink-2: var(--vscode-foreground);
+  --sk-muted: var(--vscode-descriptionForeground);
+  --sk-faint: var(--vscode-descriptionForeground);
+  --sk-line: var(--vscode-contrastBorder, var(--vscode-panel-border));
+  --sk-line-strong: var(--vscode-contrastBorder, var(--vscode-panel-border));
+  --sk-edge: var(--vscode-contrastBorder, var(--vscode-descriptionForeground));
+  --sk-accent: var(--vscode-textLink-foreground);
+  --sk-accent-soft: color-mix(in srgb, var(--vscode-textLink-foreground) 14%, transparent);
+  --sk-focus: var(--vscode-focusBorder);
+  --sk-success: var(--vscode-testing-iconPassed);
+  --sk-warning: var(--vscode-editorWarning-foreground);
+  --sk-danger: var(--vscode-errorForeground);
+  --sk-code-name: var(--vscode-debugTokenExpression-name);
+  --sk-code-string: var(--vscode-debugTokenExpression-string);
+  --sk-code-number: var(--vscode-debugTokenExpression-number);
+  padding: 0;
+  background: var(--sk-bg);
+  color: var(--sk-ink);
+  font-family: var(--sk-font-sans);
+  font-size: 0.875rem;
+}
+/* VS Code gives code in a page of its own a background. */
+code {
+  padding: 0;
+  background: none;
+  color: inherit;
+}

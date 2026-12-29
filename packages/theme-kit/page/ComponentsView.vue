@@ -1,15 +1,19 @@
 <script setup lang="ts">
 import { THEME_COMPONENT_PREFIX, build, composeReport, type DocNode } from "@flawtrail/core";
 import { ComponentPropsForm } from "@flawtrail/editor";
-import { ComponentHost, DocumentBody, DocumentRoot, type ComponentDef } from "@flawtrail/renderer";
+import { ComponentHost, DocumentBody, DocumentRoot, numberParts, type ComponentDef, type RenderContext } from "@flawtrail/renderer";
 import { Icon } from "@flawtrail/ui";
-import { computed, reactive, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, reactive, ref, useTemplateRef, watch } from "vue";
 import type { ReportAnswer } from "./api";
+import type { Inspector } from "./inspector/inspector";
+import { bring, isIn } from "./inspector/measure";
+import OutlineLayer from "./inspector/OutlineLayer.vue";
+import { useSelecting } from "./inspector/selecting";
 import { contextOf } from "./kit";
 
 // Every component a report in this theme can have, each with its properties to try. One
 // that the theme draws its own way stands beside the built-in one.
-const props = defineProps<{ answer: ReportAnswer }>();
+const props = defineProps<{ answer: ReportAnswer; inspector: Inspector }>();
 
 const ctx = computed(() => contextOf(props.answer));
 const drawn = computed(() => new Set(Object.keys(props.answer.report.tokens.code?.components ?? {})));
@@ -42,6 +46,34 @@ const doc = computed<DocNode | null>(() => {
   const whole = composeReport([{ id: "kit", title: d.label, content: build.doc(build.cmp(d.name, set.value)) }], props.answer.report.data);
   return { ...whole, content: whole.content?.slice(1) };
 });
+
+// One of the papers is inspected at a time: they have different themes.
+const sheets = useTemplateRef<HTMLElement[]>("sheets");
+const scroller = useTemplateRef<HTMLElement>("scroller");
+let at = 0;
+const show = (el: HTMLElement) => {
+  for (const around of [el.closest<HTMLElement>(".overflow-x-auto"), scroller.value]) if (around && !isIn(el, around)) bring(el, around);
+};
+function look() {
+  const { inspector } = props;
+  const [sheet, paper] = [sheets.value?.[at], papers.value[at]];
+  if (!sheet || !paper) return inspector.look(null);
+  // On pages the paginator does this. Here an element can have a number from before.
+  for (const el of Array.from(sheet.querySelectorAll("[data-trace]"))) if (/ >\d+$/.test(el.getAttribute("data-trace")!)) el.removeAttribute("data-trace");
+  for (const block of Array.from(sheet.children)) numberParts(block, "component", "component");
+  inspector.look({ sheets: [sheet], trace: null, ctx: paper.ctx, show, current: () => sheet, version: props.answer.version });
+}
+const selecting = useSelecting(props.inspector);
+function select(i: number, e: MouseEvent) {
+  if (props.inspector.inspecting && i !== at) ((at = i), look());
+  selecting.click(e);
+}
+// Not when only an outline changed.
+const changes = new MutationObserver((list) => props.inspector.inspecting && list.some(({ target: t }) => sheets.value?.some((s) => s.contains(t))) && look());
+onMounted(() => changes.observe(scroller.value!, { childList: true, characterData: true, subtree: true }));
+watch(() => props.inspector.inspecting, (on) => on && look());
+watch(papers, () => (at = 0));
+onBeforeUnmount(() => (changes.disconnect(), props.inspector.look(null)));
 </script>
 
 <template>
@@ -59,7 +91,7 @@ const doc = computed<DocNode | null>(() => {
       </section>
     </nav>
 
-    <div class="overflow-y-auto p-4 md:p-6" tabindex="0" role="region" :aria-label="current.label">
+    <div ref="scroller" class="overflow-y-auto p-4 md:p-6" tabindex="0" role="region" data-pages :aria-label="current.label" @keydown="selecting.keydown">
       <header class="mb-4 max-w-3xl">
         <h2 class="text-lg font-semibold">{{ current.label }}</h2>
         <p v-if="current.description" class="mt-0.5 text-sm text-muted">{{ current.description }}</p>
@@ -67,11 +99,12 @@ const doc = computed<DocNode | null>(() => {
       </header>
       <div class="grid items-start gap-6" :class="{ 'xl:grid-cols-[1fr_18rem]': current.args.length }">
         <div class="grid min-w-0 gap-5" :class="isOverride && '2xl:grid-cols-2'">
-          <section v-for="p in papers" :key="p.name" class="min-w-0">
+          <section v-for="(p, i) in papers" :key="p.name" class="min-w-0">
             <h3 v-if="p.name" class="mb-2 text-sm font-semibold">{{ p.name }}</h3>
-            <div class="overflow-x-auto rounded-lg border border-line shadow-sm" tabindex="0" role="group" :aria-label="p.name || 'Preview'">
+            <div class="relative overflow-x-auto rounded-lg border border-line shadow-sm" tabindex="0" role="group" :aria-label="p.name || 'Preview'" :data-inspecting="inspector.inspecting || undefined" @pointermove="selecting.pointermove" @pointerleave="selecting.pointerleave" @click="(e) => select(i, e)">
+              <OutlineLayer v-if="inspector.inspecting" :inspector="inspector" :on="inspector.view" />
               <DocumentRoot :ctx="p.ctx">
-                <div style="padding: 9mm; background: var(--d-bg); overflow-wrap: anywhere">
+                <div ref="sheets" style="padding: 9mm; background: var(--d-bg); overflow-wrap: anywhere">
                   <p v-if="current.inline" class="sk-prose" style="margin: 0"><ComponentHost :name="current.name" :props="set" inline :ctx="p.ctx" /></p>
                   <DocumentBody v-else :doc="doc" :ctx="p.ctx" />
                 </div>

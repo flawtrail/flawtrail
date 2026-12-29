@@ -61,7 +61,7 @@ What nobody can be sure of without looking is listed by itself, and doesn't coun
 };
 
 /** Every size in every language, and a draft and a retest of the usual one. */
-function choicesOf(samples?: string, langs?: string): Choice[] {
+export function choicesOf(samples?: string, langs?: string): Choice[] {
   const list = (said: string | undefined, all: readonly (string | number)[]) => (said ? said.split(",").map((s) => s.trim()).filter(Boolean) : all.map(String));
   const sizes = list(samples, SAMPLE_SIZES);
   const all = list(langs, SAMPLE_LANGS);

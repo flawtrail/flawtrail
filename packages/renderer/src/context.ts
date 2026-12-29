@@ -18,6 +18,7 @@ import {
 } from "@flawtrail/core";
 import type { Budget } from "./custom/evaluate";
 import { drawnIn } from "./texts";
+import { newTrace, type Trace } from "./trace";
 
 /** What a component with a template is drawn in. */
 export interface Around {
@@ -85,8 +86,11 @@ export interface RenderContext {
   todoWords: string[];
   mode: RenderMode;
   format: OutputFormat;
-  /** Every element from a theme's template says where it was written: data-from="templates/cover.vue:12". */
-  trace: boolean;
+  /**
+   * Where everything on the pages comes from (trace.ts). Every element from a theme's template
+   * says where it was written then: data-from="templates/cover.vue:12".
+   */
+  trace: Trace | null;
   /** What a component that this report doesn't have shows in its place. */
   missing: (name: string) => string;
   now: Date;
@@ -147,7 +151,7 @@ export function createRenderContext(input: RenderContextInput): RenderContext {
     todoWords: input.todoWords ?? [],
     mode: input.mode ?? "preview",
     format: input.format ?? "pdf",
-    trace: input.trace ?? false,
+    trace: input.trace ? newTrace() : null,
     missing: input.missing ?? missingWords,
     now: input.now ?? new Date(),
     field: (key) => displayFieldValue(fieldDefs.find((d) => d.key === key), meta.fields?.[key], lang),

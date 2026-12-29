@@ -20,6 +20,7 @@ const out = join(here, "dist/package");
 const read = (path) => JSON.parse(readFileSync(path, "utf8"));
 
 const pagesOnly = process.argv.includes("--pages");
+const plugins = () => [...texts("english"), vue(), tailwindcss()];
 
 if (!pagesOnly) rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
@@ -29,7 +30,7 @@ await buildPages({
   root: join(here, "page"),
   publicDir: false,
   logLevel: "warn",
-  plugins: [...texts("english"), vue(), tailwindcss()],
+  plugins: plugins(),
   build: {
     outDir: join(out, "page"),
     emptyOutDir: true,
@@ -42,6 +43,22 @@ await buildPages({
 });
 cpSync(join(root, "apps/web/public/favicon.svg"), join(out, "page/favicon.svg"));
 if (pagesOnly) process.exit();
+
+// The inspector for a panel of VS Code. It goes into the extension and not into this package.
+await buildPages({
+  configFile: false,
+  root: join(here, "page"),
+  publicDir: false,
+  logLevel: "warn",
+  plugins: plugins(),
+  build: {
+    outDir: join(here, "dist/panel"),
+    emptyOutDir: true,
+    modulePreload: { polyfill: false },
+    chunkSizeWarningLimit: 5000,
+    rollupOptions: { input: join(here, "page/panel.ts"), output: { entryFileNames: "panel.js", assetFileNames: "panel.[ext]" } },
+  },
+});
 
 const { metafile } = await bundle({
   entryPoints: [join(here, "src/cli.ts")],

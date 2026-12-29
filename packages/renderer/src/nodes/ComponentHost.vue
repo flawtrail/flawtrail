@@ -12,7 +12,12 @@ const props = defineProps<{ name: string; props: Record<string, unknown>; inline
 const { names } = inject(AROUND, NOTHING_AROUND);
 const def = computed(() => findComponent(props.ctx, props.name, names));
 const nesting = computed(() => def.value && nestingError(def.value, names));
-const values = computed(() => (def.value ? resolveProps(def.value.args, props.props) : {}));
+const values = computed(() => {
+  const given = def.value ? resolveProps(def.value.args, props.props) : {};
+  const { trace } = props.ctx;
+  trace?.drawn.set(trace.at, { component: { name: props.name, values: given }, turns: [], values: () => [] });
+  return given;
+});
 const error = ref<string | null>(null);
 
 watch([() => props.props, () => props.name], () => (error.value = null), { deep: true });

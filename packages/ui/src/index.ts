@@ -8,6 +8,7 @@ export { default as TextButton } from "./components/TextButton.vue";
 export { default as Tooltip } from "./components/Tooltip.vue";
 export { default as Menu } from "./components/Menu.vue";
 export { default as Popover } from "./components/Popover.vue";
+export { default as PaneDivider } from "./components/PaneDivider.vue";
 export { default as Dialog } from "./components/Dialog.vue";
 export { default as Sheet } from "./components/Sheet.vue";
 export { default as Field } from "./components/Field.vue";

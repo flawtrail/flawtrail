@@ -101,6 +101,27 @@ export class Code {
     await what.click({ delay: 100 });
   }
 
+  /** Presses something on the pages of a preview, in its corner. Playwright would press beside it, since the pages have a zoom. */
+  async pressOnPage(frame: Frame, selector: string, nth = 0): Promise<void> {
+    const at = await frame.locator(`.sk-paged ${selector}`).nth(nth).evaluate((el) => {
+      el.scrollIntoView({ block: "center" });
+      const { left, top } = el.getBoundingClientRect();
+      // VS Code has the older kind of zoom switched on, in which an element counts in its own pixels.
+      let zoom = 1;
+      if (!("currentCSSZoom" in el)) for (let at = el; at; at = at.parentElement) zoom *= Number(at.ownerDocument.defaultView.getComputedStyle(at).zoom);
+      return { left: left * zoom, top: top * zoom };
+    });
+    const box = (await (await frame.frameElement()).boundingBox())!;
+    await this.page.mouse.move(box.x + at.left + 2, box.y + at.top + 2);
+    await this.page.mouse.click(box.x + at.left + 2, box.y + at.top + 2, { delay: 100 });
+  }
+
+  /** The inspector in the panel below the code. */
+  async inspector(): Promise<Frame | undefined> {
+    for (const f of this.page.frames()) if (!f.url().startsWith("http") && (await f.locator("#app > main").count().catch(() => 0))) return f;
+    return undefined;
+  }
+
   /** Chooses from the list at the top of the window. Right after the start it isn't complete. */
   async #choose(key: string, text: string, label: string, folder = ""): Promise<void> {
     const row = this.page.locator(".quick-input-list .monaco-list-row", { hasText: label }).filter({ hasText: folder }).first();

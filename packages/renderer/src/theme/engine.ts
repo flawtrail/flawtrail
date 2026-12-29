@@ -1,13 +1,14 @@
 import { Fragment, defineComponent, h, provide, render, type InjectionKey, type PropType, type VNodeChild } from "vue";
-import { docOutline, type DocNode } from "@flawtrail/core";
+import { docOutline, linesBeforeCss, themeComponents, type DocNode } from "@flawtrail/core";
 import type { RenderContext } from "../context";
-import { sanitizeComponentCss, scopedCss } from "../custom/css";
+import { buildCustomComponentCss, sanitizeComponentCss, scopedCss, withPlaces } from "../custom/css";
 import { MAX_THEME_CSS_BYTES } from "../custom/limits";
 import { InTemplate, ThemeTemplateError, customErrorVNode } from "../custom/runtime";
 import type { PageInfo } from "../layout/paginate";
 import { renderBlocks, renderDocument } from "../nodes/render";
-import { renderCssProgram } from "./css-template";
-import { compiled, hasTemplate, renderTemplate, templateEnvFor, themeErrorText, type RenderInput } from "./program";
+import { hash, inside } from "../trace";
+import { compileCssTemplate, endOfTag, renderCssProgram, type CssProgram } from "./css-template";
+import { THEME_HELPERS, compiled, componentFile, hasTemplate, renderTemplate, templateEnvFor, themeErrorText, type RenderInput } from "./program";
 import { buildThemeScope, findingScope } from "./scope";
 
 // The theme engine: compiles a theme's code package and renders its
@@ -23,8 +24,8 @@ export type BlockPlaces = (range: [from: number, to: number]) => VNodeChild[];
 
 /** Report content inside a theme: numbered and addressable like the built-in body. */
 function reportBlocks(ctx: RenderContext, places?: BlockPlaces): RenderInput["blocks"] {
-  return (doc, budget, range) => {
-    if (!range) return doc ? [h(InTemplate, { budget }, () => renderBlocks(doc, ctx))] : [];
+  return (doc, budget, range, id) => {
+    if (!range) return doc ? [h(InTemplate, { budget }, () => renderBlocks(doc, inside(ctx, id)))] : [];
     if (places) return places(range);
     return renderDocument(doc, { ctx, outline: docOutline(doc, 6), numbered: ctx.tokens.typography.numberedHeadings, idAttr: "data-hid", range });
   };
@@ -75,7 +76,8 @@ export function pageTemplates(ctx: RenderContext, doc: DocNode | null) {
     root ??= buildThemeScope(ctx, doc);
     let nodes: VNodeChild[];
     try {
-      nodes = renderTemplate(name, { ctx, doc, page, blocks: reportBlocks(ctx), root: { ...root, page: { ...page, first: page.index === 0 } } });
+      const here = inside(ctx, `${name}@${page.index + 1}`);
+      nodes = renderTemplate(name, { ctx: here, doc, page, blocks: reportBlocks(here), root: { ...root, page: { ...page, first: page.index === 0 } } });
     } catch (err) {
       if (ctx.mode === "print") throw err;
       nodes = [h("div", { class: `sk-chrome sk-page-${name === "footer" ? "footer" : "header"}` }, [customErrorVNode(themeErrorText(err))])];
@@ -86,12 +88,6 @@ export function pageTemplates(ctx: RenderContext, doc: DocNode | null) {
     render(null, box);
     return out;
   };
-}
-
-function hash(s: string): string {
-  let n = 0x811c9dc5;
-  for (let i = 0; i < s.length; i++) n = Math.imul(n ^ s.charCodeAt(i), 0x01000193);
-  return (n >>> 0).toString(36);
 }
 
 /**
@@ -105,12 +101,28 @@ export function themeCodeCss(ctx: RenderContext): { scope: string; css: string }
   if (!program) return null;
   let css: string;
   try {
-    const input: RenderInput = { ctx, doc: null, root: buildThemeScope(ctx, null) };
-    css = sanitizeComponentCss(renderCssProgram(program, input.root, templateEnvFor(input)), MAX_THEME_CSS_BYTES * 2);
+    css = themeCss(program, ctx);
   } catch (err) {
     if (ctx.mode === "print") throw new ThemeTemplateError((err as Error).message, "styles.css");
     return null;
   }
   const scope = hash(css);
   return { scope, css: scopedCss(`.sk-doc[data-theme-code="${scope}"]`, css) };
+}
+
+const themeCss = (program: CssProgram, ctx: RenderContext, max = MAX_THEME_CSS_BYTES * 2): string => {
+  const input: RenderInput = { ctx, doc: null, root: buildThemeScope(ctx, null) };
+  return sanitizeComponentCss(renderCssProgram(program, input.root, templateEnvFor(input)), max);
+};
+
+/** The two stylesheets of a document once more, the same rules in the same order, each with its place in the theme's files (withPlaces). */
+export function cssWithPlaces(ctx: RenderContext): { theme: string; components: string } {
+  const { code } = ctx.tokens;
+  const styles = code && compileCssTemplate(withPlaces(code.styles, "styles.css", 0, endOfTag), { helpers: THEME_HELPERS.map((h) => h.name), maxBytes: Infinity });
+  const drawn = themeComponents(code);
+  const own = ctx.components.map(({ name, css }) => {
+    const c = css ? drawn.find((d) => d.tag === name && d.css === css) : undefined;
+    return { name, css: c ? withPlaces(c.css, componentFile(c.name), linesBeforeCss(c.template)) : css };
+  });
+  return { theme: styles?.ok ? scopedCss(":root", themeCss(styles.program, ctx, Infinity)) : "", components: buildCustomComponentCss(own) };
 }

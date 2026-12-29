@@ -4,10 +4,14 @@ import { PagedDocument, type PaginateResult } from "@flawtrail/renderer";
 import { Button, Notice, Tooltip } from "@flawtrail/ui";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from "vue";
 import type { ReportAnswer } from "./api";
+import type { Inspector } from "./inspector/inspector";
+import { bring, isIn, rectOf } from "./inspector/measure";
+import OutlineLayer from "./inspector/OutlineLayer.vue";
+import { useSelecting } from "./inspector/selecting";
 import { contextOf } from "./kit";
 
 // The report on real pages. A change in the theme leaves the reader where they are.
-const props = defineProps<{ answer: ReportAnswer }>();
+const props = defineProps<{ answer: ReportAnswer; inspector: Inspector }>();
 
 const ctx = computed(() => contextOf(props.answer));
 const paper = computed(() => {
@@ -17,7 +21,7 @@ const paper = computed(() => {
 
 const scroller = useTemplateRef<HTMLElement>("scroller");
 const room = ref(0);
-const watcher = new ResizeObserver(([e]) => (room.value = e!.contentRect.width));
+const watcher = new ResizeObserver(([e]) => void keepLine(() => (room.value = e!.contentRect.width)));
 onMounted(() => watcher.observe(scroller.value!));
 onBeforeUnmount(() => watcher.disconnect());
 
@@ -41,13 +45,13 @@ function look() {
   if (glance.value || !scroller.value) return;
   const { top, height } = scroller.value.getBoundingClientRect();
   const all = list();
-  const i = all.findIndex((p) => p.getBoundingClientRect().bottom > top + height / 2);
+  const i = all.findIndex((p) => rectOf(p).bottom > top + height / 2);
   page.value = i < 0 ? Math.max(1, all.length) : i + 1;
 }
 let waiting = 0;
 const scrolled = () => {
   cancelAnimationFrame(waiting);
-  waiting = requestAnimationFrame(look);
+  waiting = requestAnimationFrame(() => (look(), (seen = isSeen())));
 };
 
 async function goTo(n: number) {
@@ -55,7 +59,7 @@ async function goTo(n: number) {
   await nextTick();
   const at = list()[Math.min(Math.max(1, n), pages.value) - 1];
   if (!at || !scroller.value) return;
-  scroller.value.scrollTop += at.getBoundingClientRect().top - scroller.value.getBoundingClientRect().top - 12;
+  scroller.value.scrollTop += rectOf(at).top - scroller.value.getBoundingClientRect().top - 12;
   look();
 }
 function typed(e: Event) {
@@ -64,6 +68,20 @@ function typed(e: Event) {
   if (Number.isInteger(n) && n > 0) void goTo(n);
   input.value = String(page.value);
 }
+/** Whether what is selected was in sight before the pages changed. */
+let seen = false;
+const isSeen = () => !glance.value && isIn(props.inspector.element, scroller.value);
+async function show(el: HTMLElement) {
+  if (glance.value || !isIn(el, scroller.value)) {
+    glance.value = false;
+    await nextTick();
+    if (scroller.value) bring(el, scroller.value);
+    look();
+  }
+  seen = true;
+}
+const selecting = useSelecting(props.inspector);
+
 /** Another size of the same page, and not of whatever comes to lie there. */
 async function keepPlace(change: () => void) {
   const n = page.value;
@@ -71,7 +89,27 @@ async function keepPlace(change: () => void) {
   await nextTick();
   if (!glance.value) await goTo(n);
 }
+/** The same line in the middle, when the window or the inspector beside it makes the pages larger or smaller. */
+async function keepLine(change: () => void) {
+  const middle = () => {
+    const { top, height } = scroller.value!.getBoundingClientRect();
+    return top + height / 2;
+  };
+  const at = glance.value ? undefined : list().find((p) => rectOf(p).bottom > middle());
+  const box = at && rectOf(at);
+  const share = box && (middle() - box.top) / (box.bottom - box.top);
+  const was = seen;
+  change();
+  if (!at || share === undefined) return;
+  await nextTick();
+  if (!at.isConnected || !scroller.value) return;
+  const now = rectOf(at);
+  scroller.value.scrollTop += now.top + share * (now.bottom - now.top) - middle();
+  look();
+  if (was && props.inspector.element) void show(props.inspector.element);
+}
 function links(e: MouseEvent) {
+  if (props.inspector.inspecting) return;
   const to = (e.target as Element).closest("a")?.getAttribute("href");
   if (!to) return;
   e.preventDefault();
@@ -85,10 +123,15 @@ function done(r: PaginateResult) {
   failed.value = "";
   const before = page.value;
   pages.value = r.pages.length;
+  const { inspector } = props;
+  const was = seen;
+  inspector.look({ sheets: r.pages, trace: r.trace ?? null, ctx: ctx.value, show: (el) => void show(el), current: () => list()[page.value - 1], version: props.answer.version });
+  if (was && inspector.element) void show(inspector.element);
   // The report can have become shorter.
-  if (before > r.pages.length && !glance.value) void goTo(r.pages.length);
-  else look();
+  else if (before > r.pages.length && !glance.value) void goTo(r.pages.length);
+  look();
 }
+onBeforeUnmount(() => props.inspector.look(null));
 // On paper of another size the same height is another page.
 watch([() => paper.value.width, () => paper.value.height], () => void keepPlace(() => {}));
 </script>
@@ -124,15 +167,19 @@ watch([() => paper.value.width, () => paper.value.height], () => void keepPlace(
       tabindex="0"
       role="region"
       aria-label="The report"
+      data-pages
+      v-on="selecting"
       @scroll.passive="scrolled"
     >
       <div
         :class="glance ? 'kit-glance' : 'kit-pages'"
         :style="{ '--kit-scale': shownScale, '--kit-w': `${GLANCE}px`, '--kit-h': `${(GLANCE * paper.height) / paper.width}px` }"
         class="relative min-w-fit"
+        :data-inspecting="inspector.inspecting || undefined"
         @click="links"
       >
         <div :inert="glance"><PagedDocument :doc="answer.report.content" :ctx="ctx" :debounce="0" live @paginated="done" @error="(e) => (failed = String((e as Error)?.message ?? e))" /></div>
+        <OutlineLayer v-if="inspector.inspecting" :inspector="inspector" :on="inspector.view" :scale="shownScale" />
         <ol v-if="glance" class="kit-glance-buttons">
           <li v-for="n in pages" :key="n"><button type="button" :aria-current="n === page ? 'page' : undefined" @click.stop="goTo(n)"><span><span class="sr-only">Page </span>{{ n }}</span></button></li>
         </ol>

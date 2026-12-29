@@ -28,7 +28,7 @@ const styleOf = (el: Element): CSSStyleDeclaration => {
 };
 
 const pagesOf = (): HTMLElement[] => Array.from(document.querySelectorAll<HTMLElement>(PAGES));
-const nameOf = (el: Element): string => {
+export const tagOf = (el: Element): string => {
   const names = (el.getAttribute("class") ?? "").split(/\s+/).filter(Boolean).slice(0, 2).join(" ");
   return `<${el.tagName.toLowerCase()}${names ? ` class="${names}"` : ""}>`;
 };
@@ -37,7 +37,7 @@ const quote = (text: string): string => {
   const t = text.replace(/\s+/g, " ").trim();
   return `“${t.length > 48 ? `${t.slice(0, 46).trimEnd()}…` : t}”`;
 };
-const at = (page: number, el: Element): Pick<Finding, "page" | "element" | "from"> => ({ page: page + 1, element: nameOf(el), from: fromOf(el) });
+const at = (page: number, el: Element): Pick<Finding, "page" | "element" | "from"> => ({ page: page + 1, element: tagOf(el), from: fromOf(el) });
 
 /** The header, the footer and what is drawn behind every page, built in or the theme's own. */
 const isAround = (el: Element): boolean => !!el.closest('.sk-chrome, .sk-watermark, [data-from^="templates/header."], [data-from^="templates/footer."], [data-from^="templates/background."]');
@@ -129,7 +129,7 @@ function cutText(texts: Text[], page: HTMLElement, i: number): Finding[] {
       if (!worst) continue;
       if (by !== page && endsWithDots(by)) break;
       if (by === page) out.push({ kind: "past-page", ...at(i, t.el), message: `${quote(t.text)} goes ${mm(worst.by)} past the ${worst.side} edge of the page.`, fix: worst.side === "bottom" ? "Show less of it, or use <report-flow>, which goes on on a new page." : "Give it less width or a smaller size, and let it break (overflow-wrap: break-word)." });
-      else out.push({ kind: "cut-off", ...at(i, t.el), message: `${quote(t.text)} is cut off at the ${worst.side} by ${nameOf(by)}.`, fix: "Give that box more room, make the text smaller, or leave out its overflow: hidden." });
+      else out.push({ kind: "cut-off", ...at(i, t.el), message: `${quote(t.text)} is cut off at the ${worst.side} by ${tagOf(by)}.`, fix: "Give that box more room, make the text smaller, or leave out its overflow: hidden." });
       break;
     }
   }
@@ -161,7 +161,7 @@ function pictures(page: HTMLElement, i: number): Finding[] {
       if (by === el) continue;
       const left = area(within(r, box)) / area(r);
       if (left > 0.985) continue;
-      out.push({ kind: by === page ? "past-page" : "cut-off", ...at(i, el), message: `${Math.round((1 - left) * 100)}% of ${what[0]!.toLowerCase()}${what.slice(1)} is cut off${by === page ? " by the edge of the page" : ` by ${nameOf(by)}`}.`, fix: "Make it smaller (max-width: 100%), or give it an empty alt when it is only decoration." });
+      out.push({ kind: by === page ? "past-page" : "cut-off", ...at(i, el), message: `${Math.round((1 - left) * 100)}% of ${what[0]!.toLowerCase()}${what.slice(1)} is cut off${by === page ? " by the edge of the page" : ` by ${tagOf(by)}`}.`, fix: "Make it smaller (max-width: 100%), or give it an empty alt when it is only decoration." });
       break;
     }
   }
@@ -302,7 +302,7 @@ function inkOf(t: Text, page: HTMLElement, i: number): InkedText | null {
   const size = heightOf(t.el);
   const large = size >= 24 || (size >= 18.6 && Number(s.fontWeight) >= 700);
   return {
-    page: i + 1, element: nameOf(t.el), from: fromOf(t.el), text: t.text,
+    page: i + 1, element: tagOf(t.el), from: fromOf(t.el), text: t.text,
     lines: t.lines.map((l) => within(l, boxOf(corner))).filter((l) => area(l) > 0).map((l) => ({ x: l.left - corner.left, y: l.top - corner.top, width: l.right - l.left, height: l.bottom - l.top })),
     colour: [r, g, b, opacity], needs: large ? 3 : 4.5,
   };
@@ -326,7 +326,7 @@ function inspect(before: string[], countCover: boolean): Inspection {
       const s = styleOf(t.el);
       if (!t.el.closest(".sk-watermark")) {
         const style = FONT.map((p) => `${p}:${s.getPropertyValue(p)}`).join(";");
-        const use = fonts.get(style) ?? { family: s.fontFamily.split(",")[0]!.trim().replace(/^["']|["']$/g, ""), style, characters: "", page: i + 1, element: nameOf(t.el), from: fromOf(t.el), set: new Set<string>() };
+        const use = fonts.get(style) ?? { family: s.fontFamily.split(",")[0]!.trim().replace(/^["']|["']$/g, ""), style, characters: "", page: i + 1, element: tagOf(t.el), from: fromOf(t.el), set: new Set<string>() };
         for (const c of t.text) if (c.trim()) use.set.add(c);
         fonts.set(style, use);
       }

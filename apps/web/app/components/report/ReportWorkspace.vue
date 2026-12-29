@@ -4,7 +4,7 @@ import { PagedDocument, breathe, createRenderContext, type RenderContext, type V
 import type { CustomComponentSource } from "@flawtrail/renderer/custom";
 import { reportTexts } from "@flawtrail/renderer/texts";
 import { goToTodo, provideEditorEnv, useSelectedNode } from "@flawtrail/editor";
-import { AvatarStack, Button, Dialog, EmptyState, Icon, Kbd, Menu, Sheet, Spinner, Tabs, Tooltip, toast, type MenuEntry } from "@flawtrail/ui";
+import { AvatarStack, Button, Dialog, EmptyState, Icon, Kbd, Menu, PaneDivider, Sheet, Spinner, Tabs, Tooltip, toast, type MenuEntry } from "@flawtrail/ui";
 import type { Editor } from "@tiptap/core";
 import { onKeyStroke, useElementSize, useEventListener, useMediaQuery, useResizeObserver, useSSRWidth, watchDebounced } from "@vueuse/core";
 import ReportSection from "./ReportSection.vue";
@@ -847,7 +847,7 @@ const outlineSections = computed(() => sectionInputs.value.map((s) => ({ id: s.i
 
       <!-- Live page preview, and the divider that says how much of the room it gets -->
       <div v-if="previewOpen" v-show="!focusMode" class="@container/pages hidden shrink-0 lg:flex" :style="{ width: previewCss }">
-        <ReportDivider v-model="previewWidth" v-bind="previewLimits" :room="columns.room" :controls="previewId" @reset="layout.previewShare = null" />
+        <PaneDivider v-model="previewWidth" label="Resize page preview" v-bind="previewLimits" :room="columns.room" :controls="previewId" @reset="layout.previewShare = null" />
         <div class="flex min-w-0 flex-1 flex-col">
           <section v-if="aboveThePages && activeEditor" class="sk-scroll max-h-1/2 shrink-0 overflow-y-auto border-b border-line bg-panel" aria-label="Block">
             <ReportBlock :editor="activeEditor" :node="inspecting!" :section="titleOf(activeId)" :field-defs="data!.fields" />

@@ -60,6 +60,12 @@ function inTag(text: string, start: number, offset: number): number | { cursor: 
   return offset <= i ? { cursor: undefined } : i;
 }
 
+/** Where the tag ends that begins at `from`. */
+export function openingTag(text: string, from: number): number {
+  const at = inTag(text, from + 1, Infinity);
+  return Math.min(text.length, (typeof at === "number" ? at : from) + 1);
+}
+
 /** The attributes that come after this on the same tag. */
 const namesFrom = (text: string, i: number): string[] => [.../^[^<>]*/.exec(text.slice(i))![0].replace(/"[^"]*"|'[^']*'/g, "").matchAll(/(?<=\s)[^\s=/]+/g)].map((m) => m[0]);
 

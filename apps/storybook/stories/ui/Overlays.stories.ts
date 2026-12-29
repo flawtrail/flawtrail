@@ -28,6 +28,22 @@ export const Popover = show(`
     <template #content><TextField label="Address" placeholder="https://" autofocus /></template>
   </Popover>`);
 
+export const PaneDivider = show(
+  `<div class="grid gap-6 text-sm text-muted">
+    <div class="flex h-48 max-w-xl overflow-hidden rounded-lg border border-line bg-panel">
+      <p class="min-w-0 flex-1 p-3">The report</p>
+      <PaneDivider v-model="width" label="Resize page preview" :min="120" :max="420" :room="576" controls="pages" @reset="width = 220" />
+      <p id="pages" class="shrink-0 p-3" :style="{ width: width + 'px' }">Its pages</p>
+    </div>
+    <div class="flex h-72 max-w-xl flex-col overflow-hidden rounded-lg border border-line bg-panel">
+      <p class="min-h-0 flex-1 p-3">The pages</p>
+      <PaneDivider v-model="height" below label="Resize inspector" :min="80" :max="200" :room="288" controls="inspector" @reset="height = 120" />
+      <p id="inspector" class="shrink-0 p-3" :style="{ height: height + 'px' }">What is selected</p>
+    </div>
+  </div>`,
+  () => ({ width: ref(220), height: ref(120) }),
+);
+
 export const Tooltip = show(`
   <div class="flex items-center gap-3">
     <Tooltip content="Focus mode" shortcut="Mod+Shift+F"><Button icon="maximize-2" square variant="ghost" aria-label="Focus mode" /></Tooltip>

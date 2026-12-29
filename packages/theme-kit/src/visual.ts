@@ -28,11 +28,11 @@ const MOST_CONTRAST = 40;
 
 type Kit = Window & { __FLAWTRAIL_INSPECTOR: Inspector };
 
-/** Lays the theme out with each of these reports, says what is wrong on the pages, and puts pictures of all of them in `folder`. */
-export async function lookAt(make: Maker, shown: Shown, choices: Choice[], folder: string, told: (line: string) => void = () => {}): Promise<VisualResult> {
-  await mkdir(folder, { recursive: true });
+/** Lays the theme out with each of these reports, says what is wrong on the pages, and puts pictures of all of them in `folder` when there is one. */
+export async function lookAt(make: Maker, shown: Shown, choices: Choice[], folder: string | null, told: (line: string) => void = () => {}): Promise<VisualResult> {
+  if (folder) await mkdir(folder, { recursive: true });
   // Only its own: what somebody put beside them stays.
-  for (const old of await readdir(folder)) if (/^(?:\d+-[a-z]{2}|own)(?:-(?:draft|retest))?(?:-\d+)?\.png$/.test(old)) await rm(join(folder, old));
+  for (const old of folder ? await readdir(folder) : []) if (/^(?:\d+-[a-z]{2}|own)(?:-(?:draft|retest))?(?:-\d+)?\.png$/.test(old)) await rm(join(folder!, old));
 
   const all = new Map<string, VisualFinding>();
   const add = (report: string, found: Finding[]) => {
@@ -61,7 +61,7 @@ export async function lookAt(make: Maker, shown: Shown, choices: Choice[], folde
         seen = now;
         add(report, [...loading, ...found]);
         const sheets: string[] = [];
-        for (let from = 1; from <= pages; ) {
+        for (let from = 1; folder && from <= pages; ) {
           const sheet = await contactSheet(page, { from });
           const file = join(folder, `${report}${pages > sheet.to || from > 1 ? `-${sheets.length + 1}` : ""}.png`);
           await writeFile(file, sheet.data);

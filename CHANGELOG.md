@@ -4,6 +4,16 @@ What changes for people who use or run Flawtrail. Versions follow
 [semantic versioning](https://semver.org); until 1.0, a new minor version can
 need something from you, and says so here.
 
+## Unreleased
+
+- When you make a report theme, **Inspect** says where something on a page comes from. Press a chart, a table or a heading in the
+  preview, and you see its line in the theme, its size on paper, the CSS and the data it got, and why it is on that page: what
+  it needed, what was left, and which rule decided. It is in `flawtrail-theme dev` and in the VS Code extension, where the line is marked in
+  the code. [The guide](docs/THEME-KIT.md#inspect-a-page).
+- An agent such as Claude Code or Codex can see what you have selected there, find out why a page breaks where it does, and
+  compare the pages before and after a change. [How to connect it](docs/THEME-KIT.md#with-an-agent).
+- With high contrast switched on in Windows, you see which tab and which button is chosen.
+
 ## 0.1.2
 
 - When a new version fixes a security vulnerability, administrators get an email about it too, if email is set up. Your own

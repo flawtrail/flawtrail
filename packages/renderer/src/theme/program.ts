@@ -21,6 +21,7 @@ import { plain } from "../custom/scope";
 import { highlightCode } from "../highlight";
 import { chromeContext } from "../layout/chrome";
 import type { PageInfo } from "../layout/paginate";
+import { inside } from "../trace";
 import { compileCssTemplate, type CssProgram } from "./css-template";
 import { buildThemeScope, themeSections } from "./scope";
 
@@ -173,8 +174,8 @@ export interface RenderInput {
   doc: DocNode | null;
   root: Record<string, unknown>;
   page?: PageInfo | null;
-  /** Renders report content: the document (with a range of its blocks) or a piece of rich text, which uses the template's budget. */
-  blocks?: (doc: DocNode | null, budget: Budget, range?: [number, number]) => VNodeChild[];
+  /** Renders report content: the document (with a range of its blocks) or a piece of rich text, which uses the template's budget. `id` is the tag's in the trace. */
+  blocks?: (doc: DocNode | null, budget: Budget, range?: [number, number], id?: string) => VNodeChild[];
   budget?: Budget;
 }
 
@@ -218,7 +219,7 @@ function engineTag(input: RenderInput, budget: Budget) {
       case "report-rich": {
         const d = richDoc(p.content);
         if (d) budget.step(docCost(d));
-        return d && blocks ? h(Fragment, blocks(d, budget)) : null;
+        return d && blocks ? h(Fragment, blocks(d, budget, undefined, p["data-trace"] as string | undefined)) : null;
       }
       case "report-code":
         budget.text(str(p.content));
@@ -266,7 +267,7 @@ export function renderThemeComponent(c: ThemeComponent, code: ThemeCode, { value
   const own: Record<string, unknown> = { ...(c.overrides && { component: plain(builtinData(c.name, values, ctx)) }), props };
   // By their bare names too, as in a component of the library.
   for (const [k, v] of Object.entries(props)) if (!owns(root, k) && !owns(own, k)) own[k] = v;
-  const input: RenderInput = { ctx, doc: null, root, budget, blocks: blocks && ((doc) => (doc ? blocks(doc, ctx, budget) : [])) };
+  const input: RenderInput = { ctx, doc: null, root, budget, blocks: blocks && ((doc, _budget, _range, id) => (doc ? blocks(doc, inside(ctx, id), budget) : [])) };
   return renderThemeProgram(
     componentFile(word ? inWord(c.name) : c.name),
     ctx,

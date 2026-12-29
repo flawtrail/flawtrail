@@ -14,10 +14,11 @@ import { forInstalling, writeVsix } from "./vsix.mjs";
 const here = fileURLToPath(new URL(".", import.meta.url));
 const root = join(here, "../..");
 const kit = join(here, "../theme-kit/dist/package");
+const panel = join(here, "../theme-kit/dist/panel");
 const out = join(here, "dist/extension");
 const read = (path) => JSON.parse(readFileSync(path, "utf8"));
 
-if (!existsSync(join(kit, "cli.js"))) throw new Error("The theme kit isn't built. Run: pnpm --filter @flawtrail/theme-kit build");
+if (![join(kit, "cli.js"), join(panel, "panel.js")].every(existsSync)) throw new Error("The theme kit isn't built. Run: pnpm --filter @flawtrail/theme-kit build");
 rmSync(join(here, "dist"), { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 
@@ -42,8 +43,9 @@ writeFileSync(join(out, "readme.md"), onGitHub(readFileSync(join(here, "README.m
 cpSync(join(root, "LICENSE"), join(out, "LICENSE.txt"));
 cpSync(join(root, "brand/social/avatar.png"), join(out, manifest.icon));
 for (const mark of ["mark-light.svg", "mark-dark.svg"]) cpSync(join(root, "brand/logo", mark), join(out, mark));
-for (const file of ["view.svg", "css.language.json", "css.grammar.json", "src/start-kit.mjs"]) cpSync(join(here, file), join(out, file.split("/").at(-1)));
+for (const file of ["view.svg", "inspected.svg", "css.language.json", "css.grammar.json", "src/start-kit.mjs"]) cpSync(join(here, file), join(out, file.split("/").at(-1)));
 cpSync(kit, join(out, "kit"), { recursive: true });
+cpSync(panel, join(out, "panel"), { recursive: true });
 
 // The licences of what is in the program ask to come along. The kit has its own list.
 const packages = new Set();

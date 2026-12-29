@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { unzipSync } from "fflate";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ownOf } from "../src/own";
-import { previewPage, sheetsPage, waitingPage } from "../src/pages";
+import { inspectorPage, previewPage, sheetsPage, waitingPage } from "../src/pages";
 // @ts-expect-error A script of the repository.
 import { onGitHub } from "../../../scripts/on-github.mjs";
 // @ts-expect-error A script of this package.
@@ -22,15 +22,18 @@ const source = JSON.parse(readFileSync(new URL("../package.json", import.meta.ur
 describe("the pages in a panel", () => {
   const rules = (page: string) => /Content-Security-Policy" content="([^"]+)"/.exec(page)![1]!;
   it("let the preview frame the kit's own address, and nothing else", () => {
-    const page = previewPage("Mossgate", "http://127.0.0.1:50123/?key=abc");
+    const page = previewPage("Mossgate", "http://127.0.0.1:50123/?key=abc", "0123456789abcdef0123456789abcdef");
     expect(rules(page)).toMatch(/^default-src 'none'; style-src 'nonce-\w{32}'; frame-src http:\/\/127\.0\.0\.1:50123; script-src 'nonce-\w{32}'$/);
     expect(page).not.toContain("allow-top-navigation");
-    expect(page).not.toMatch(/acquireVsCodeApi|onmessage|"message"/);
+    // One end of a channel goes to the frame and nowhere else, and only the extension is heard here.
+    expect(page.match(/postMessage\([^;]*/g)).toEqual(["postMessage(e.data)", 'postMessage({ say: "hello", session: "0123456789abcdef0123456789abcdef" }, "http://127.0.0.1:50123", [port2])', "postMessage(e.data))"]);
+    expect(page.match(/addEventListener\("message".*/g)).toEqual(['addEventListener("message", (e) => e.origin === origin && port?.postMessage(e.data));']);
   });
   it("take no HTML from a name or an address", () => {
     const evil = '"><script>alert(1)</script>';
-    for (const page of [waitingPage(evil), previewPage(evil, `http://127.0.0.1:1/?key=</script><script>`), sheetsPage(evil, "vscode-resource:", [{ title: evil, src: evil }])]) expect(page.match(/<script/g)?.length ?? 0).toBe(page.includes("<iframe") ? 1 : 0);
+    for (const page of [waitingPage(evil), previewPage(evil, `http://127.0.0.1:1/?key=</script><script>`, "0"), inspectorPage("x", evil, evil), sheetsPage(evil, "vscode-resource:", [{ title: evil, src: evil }])]) expect(page.match(/<script/g)?.length ?? 0).toBe(/<iframe|id="app"/.test(page) ? 1 : 0);
     expect(rules(sheetsPage("x", "https://*.vscode-cdn.net", []))).not.toContain("script-src");
+    expect(rules(inspectorPage("https://*.vscode-cdn.net", "a.js", "a.css"))).toBe("default-src 'none'; script-src https://*.vscode-cdn.net; style-src https://*.vscode-cdn.net");
   });
 });
 

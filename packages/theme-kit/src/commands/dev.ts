@@ -5,7 +5,9 @@ import { BUILTIN_CATALOGUE } from "@flawtrail/core";
 import type { Command } from "../cli";
 import { assetAnswer, choiceFrom, maker, reportAnswer, type Maker } from "../files";
 import { readReportFile, type OwnReport } from "../report-file";
-import { file, json, serve } from "../server";
+import { isOpenPage, type OpenPage, type Preview } from "../inspection";
+import { announce } from "../mcp/previews";
+import { file, isKey, json, serve } from "../server";
 import { Problem, place, say, tell } from "../say";
 import { loadTheme, watchTheme, type Theme, type WorkingTheme } from "../theme";
 import { onePath, text } from "./render";
@@ -85,10 +87,35 @@ follows every change you save. Ends with Ctrl+C.
       if (!shown) throw new Problem("The theme doesn't work yet. Put its problems right first.");
       return { theme: shown, own };
     };
-    const server = await serve(async (what, query, live) => {
+    /** The pages that are open now, with what each has said last. */
+    const pages = new Map<string, { page: OpenPage | null; at: number }>();
+    const agents = randomBytes(16).toString("hex");
+    const server = await serve(async (what, query, { live, sent, key: said }) => {
+      const id = /^[0-9a-f]{32}$/.exec(query.get("page") ?? "")?.[0];
       if (what === "/changes") {
-        live((send) => (listeners.add(send), () => listeners.delete(send)));
+        live((send) => {
+          const mine = { page: null, at: Date.now() };
+          listeners.add(send);
+          if (id) pages.set(id, mine);
+          return () => {
+            listeners.delete(send);
+            // It can have come again before this one was gone.
+            if (id && pages.get(id) === mine) pages.delete(id);
+          };
+        });
         return undefined;
+      }
+      if (what === "/inspector" && sent !== undefined) {
+        const it = id && pages.get(id);
+        if (!it) return json({ message: "This page isn't open." }, 404);
+        it.page = isOpenPage(sent) ? sent : null;
+        if (it.page?.state.because !== "pages") it.at = Date.now();
+        return json({}, it.page ? 200 : 400);
+      }
+      if (what === "/inspector") {
+        if (!isKey(said, agents)) return json({ message: "This needs the key." }, 403);
+        const open = [...pages].slice(-20).map(([id, { page, at }]) => ({ id, page, ago: Math.max(0, Math.round((Date.now() - at) / 1000)) }));
+        return json({ version: shown?.version ?? "", inEditor: !!key, pages: open } satisfies Preview);
       }
       if (what === "/state") return json(stateOf());
       if (what.startsWith("/assets/")) return assetAnswer(works(), what);
@@ -100,7 +127,7 @@ follows every change you save. Ends with Ctrl+C.
         return what === "/pdf" ? file("application/pdf", (await make.pdf(it, choice)).file, name) : file("application/vnd.openxmlformats-officedocument.wordprocessingml.document", await make.word(it, choice), name);
       }
       return undefined;
-    }, port, key);
+    }, port, key, ["/inspector"]);
     const url = `${server.origin}/${key && `?key=${key}`}`;
 
     const stateOf = (): DevState => {
@@ -113,6 +140,7 @@ follows every change you save. Ends with Ctrl+C.
       };
     };
 
+    const leave = await announce(path, server.port, agents).catch((e: Error) => tell(`Agents can't see what you select here: ${e.message}`));
     say(o.json ? JSON.stringify({ url, port: server.port }) : `${latest.name}: ${url}`);
     if (!o.json) tell("It follows every change you save. Ctrl+C ends it.");
     problems();
@@ -122,6 +150,7 @@ follows every change you save. Ends with Ctrl+C.
       process.once("SIGINT", () => done());
       process.once("SIGTERM", () => done());
     });
+    leave?.();
     for (const stop of stops) stop();
     await make?.close();
     await server.close();

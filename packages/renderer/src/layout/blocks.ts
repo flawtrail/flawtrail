@@ -2,6 +2,7 @@ import { h, nextTick, render, type AppContext } from "vue";
 import { docOutline, type DocNode, type OutlineItem } from "@flawtrail/core";
 import type { RenderContext } from "../context";
 import { renderDocument } from "../nodes/render";
+import { hash, inside } from "../trace";
 
 /** One top-level block of a document, as the paginator takes it. */
 function DocumentBlock({ node, heading, ctx }: { node: DocNode; heading?: OutlineItem; ctx: RenderContext }) {
@@ -39,12 +40,14 @@ export class DocumentBlocks {
     let block = this.made.get(key);
     if (!block) this.made.set(key, (block = { box: document.createElement("div"), ctx: null }));
     if (block.ctx !== ctx) {
-      const node = h(DocumentBlock, { node: this.nodes[at]!, heading: this.headings[at], ctx });
+      const id = ctx.trace ? hash(key) : undefined;
+      const node = h(DocumentBlock, { node: this.nodes[at]!, heading: this.headings[at], ctx: inside(ctx, id) });
       node.appContext = this.app;
       render(node, block.box);
       block.ctx = ctx;
       // A component that fails says so in its place, a moment later.
       await nextTick();
+      if (id && !block.box.firstElementChild?.hasAttribute("data-trace")) block.box.firstElementChild?.setAttribute("data-trace", id);
     }
     return block.box.firstElementChild as HTMLElement | null;
   }

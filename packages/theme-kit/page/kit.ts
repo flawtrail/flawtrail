@@ -2,6 +2,7 @@ import { addTexts } from "@flawtrail/i18n";
 import { createRenderContext, reportComponents, type RenderContext } from "@flawtrail/renderer";
 import { onBeforeUnmount, reactive, ref, shallowRef, watch, type Ref } from "vue";
 import type { DevState } from "../src/commands/dev";
+import type { OpenPage } from "../src/inspection";
 import type { Choice } from "../src/report";
 import { get, getReport, type ReportAnswer } from "./api";
 
@@ -22,13 +23,40 @@ export function useKit() {
       lost.value = (e as Error).message;
     }
   };
-  const changes = new EventSource("/api/changes");
+  /** How the server knows this page for as long as it is there. */
+  const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) => n.toString(16).padStart(2, "0")).join("");
+  /** Counts up when the server knows this page from now on. */
+  const joined = ref(0);
+  const changes = new EventSource(`/api/changes?page=${id}`);
   // Also when it was away and is there again: something can have changed in between.
-  changes.onopen = () => void read();
+  changes.onopen = () => (joined.value++, void read());
   changes.onmessage = () => void read();
   changes.onerror = () => (lost.value = "The kit has stopped. Start flawtrail-theme dev again, and this page goes on.");
   onBeforeUnmount(() => changes.close());
-  return { state, lost };
+  return { state, lost, id, joined };
+}
+
+/** Tells the server what is selected here, for an agent that somebody asks about it (`flawtrail-theme mcp`). */
+export function useTelling({ id, joined }: ReturnType<typeof useKit>, now: () => OpenPage): void {
+  let next: string | undefined;
+  let sending = false;
+  watch(
+    [joined, now],
+    async () => {
+      if (!joined.value) return;
+      next = JSON.stringify(now());
+      if (sending) return;
+      sending = true;
+      while (next) {
+        const body = next;
+        next = undefined;
+        // Without an answer the page says itself that the kit has stopped.
+        await fetch(`/api/inspector?page=${id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body }).catch(() => undefined);
+      }
+      sending = false;
+    },
+    { immediate: true },
+  );
 }
 
 /** The report that is asked for, in the theme as it is now. The last one stays until the next is there. */

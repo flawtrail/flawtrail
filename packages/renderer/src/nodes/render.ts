@@ -3,6 +3,7 @@ import { markTodos, type DocNode, type OutlineItem } from "@flawtrail/core";
 import { highlightCode } from "../highlight";
 import type { RenderContext } from "../context";
 import { columnWidths, span } from "./columns";
+import { hash, inside, step } from "../trace";
 import ComponentHost from "./ComponentHost.vue";
 import { safeHref, safeImgSrc } from "./safe";
 
@@ -25,6 +26,14 @@ export interface BlockRenderOptions {
 interface State {
   opts: BlockRenderOptions;
   headingIndex: number;
+  /** How many components there were, for the trace. */
+  components: number;
+}
+
+/** What a component in the text is called in the trace. */
+function traced(n: DocNode, st: State): string | undefined {
+  const { trace } = st.opts.ctx;
+  return trace ? step(trace, `#${++st.components}.${hash(JSON.stringify(n.attrs ?? {}))}`) : undefined;
 }
 
 /** Only these: on the server a style is text, and any other value could bring declarations of its own. */
@@ -95,13 +104,15 @@ function renderInline(nodes: DocNode[] | undefined, st: State): VNodeChild[] {
     } else if (n.type === "hardBreak") {
       out.push(h("br"));
     } else if (n.type === "componentInline") {
+      const id = traced(n, st);
       out.push(
         h(ComponentHost, {
           key: out.length,
           name: String(n.attrs?.name ?? ""),
           props: (n.attrs?.props as Record<string, unknown>) ?? {},
           inline: true,
-          ctx: st.opts.ctx,
+          ctx: inside(st.opts.ctx, id),
+          ...(id && { "data-trace": id }),
         }),
       );
     } else if (n.type === "image") {
@@ -230,14 +241,15 @@ function renderBlock(n: DocNode, st: State, topLevel: boolean, key: number): VNo
     case "componentBlock": {
       const name = String(n.attrs?.name ?? "");
       const flow = st.opts.ctx.components.find((c) => c.name === name)?.flow;
+      const id = traced(n, st);
       return h(
         "div",
-        clean({ key, class: "sk-cmp", "data-name": name, "data-flow": flow ? "" : undefined }),
+        clean({ key, class: "sk-cmp", "data-name": name, "data-flow": flow ? "" : undefined, "data-trace": id }),
         h(ComponentHost, {
           name: String(n.attrs?.name ?? ""),
           props: (n.attrs?.props as Record<string, unknown>) ?? {},
           inline: false,
-          ctx: st.opts.ctx,
+          ctx: inside(st.opts.ctx, id),
         }),
       );
     }
@@ -258,7 +270,7 @@ function renderBlocksInner(nodes: DocNode[] | undefined, st: State): VNodeChild[
  * sit below the component's own labels.
  */
 export function renderBlocks(doc: DocNode | null | undefined, ctx: RenderContext): VNodeChild[] {
-  const st: State = { opts: { ctx, outline: [], numbered: false, idAttr: "id", headingShift: 3 }, headingIndex: 0 };
+  const st: State = { opts: { ctx, outline: [], numbered: false, idAttr: "id", headingShift: 3 }, headingIndex: 0, components: 0 };
   return (doc?.content ?? []).map((n, i) => renderBlock(n, st, false, i));
 }
 
@@ -266,6 +278,6 @@ export function renderBlocks(doc: DocNode | null | undefined, ctx: RenderContext
 export function renderDocument(doc: DocNode | null | undefined, opts: BlockRenderOptions): VNodeChild[] {
   const [from, to] = opts.range ?? [0, Infinity];
   const blocks = (doc?.content ?? []).slice(0, to === Infinity ? undefined : to);
-  const st: State = { opts, headingIndex: blocks.slice(0, from).filter((n) => n.type === "heading").length };
+  const st: State = { opts, headingIndex: blocks.slice(0, from).filter((n) => n.type === "heading").length, components: 0 };
   return blocks.slice(from).map((n, i) => renderBlock(n, st, true, from + i));
 }

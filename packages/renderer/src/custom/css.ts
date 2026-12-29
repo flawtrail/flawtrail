@@ -197,6 +197,42 @@ export function scopedCss(root: string, css: string): string {
   return `@scope (${root}) {\n:scope:scope {\n${css}\n}\n}`;
 }
 
+/**
+ * The same CSS with `--from: "styles.css:12"` in each rule: the file and line it was written on.
+ * What the browser reads has no lines of the theme any more. `before`: the lines of the file
+ * that come before it. `skip` finds the end of what a template works out.
+ */
+export function withPlaces(css: string, file: string, before = 0, skip: (css: string, i: number) => number = () => -1): string {
+  let out = "";
+  let line = before + 1;
+  /** What stands before the next `{`, and where that began. */
+  let prelude = "";
+  let at = line;
+  for (let i = 0; i < css.length; ) {
+    const c = css[i]!;
+    let end = skip(css, i);
+    const worked = end > 0;
+    if (!worked) {
+      if (c === '"' || c === "'") end = stringEnd(css, i).end;
+      else if (c === "/" && css[i + 1] === "*") end = css.indexOf("*/", i + 2) < 0 ? css.length : css.indexOf("*/", i + 2) + 2;
+      else end = i + 1;
+    }
+    const part = css.slice(i, end);
+    out += part;
+    if (c === ";" || c === "}" || (worked && /^\{\{\s*(?:[#/]|else\b)/.test(part))) prelude = "";
+    else if (c === "{" && !worked) {
+      if (prelude && !prelude.startsWith("@")) out += `--from:"${file}:${at}";`;
+      prelude = "";
+    } else if (!isSpace(c) && !part.startsWith("/*")) {
+      if (!prelude) at = line;
+      prelude += part;
+    }
+    line += part.split("\n").length - 1;
+    i = end;
+  }
+  return out;
+}
+
 export type CustomCssSource = { name: string; css?: string | null };
 
 /** The CSS of every component that has some, each limited to its own output. */

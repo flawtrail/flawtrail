@@ -100,6 +100,10 @@ Make the Word file too, with `--format docx`, and look at its cover, header and 
 person can follow along while you work: `flawtrail-theme dev my-theme` shows the pages in a browser and follows every
 change.
 
+Do you have the tools `inspect_selection` and `explain_pagination`? Then `flawtrail-theme mcp` is connected. When
+they say "this chart", ask `inspect_selection` what they have selected in the preview instead of asking them. Never guess why
+something is on its page: `explain_pagination` has the reason and the numbers, and `compare_layout` says what your change did.
+
 ## Give it to them
 
 ```sh

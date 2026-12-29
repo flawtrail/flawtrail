@@ -3,6 +3,7 @@ import { loadTexts } from "@flawtrail/i18n/files";
 import { check } from "./commands/check";
 import { dev } from "./commands/dev";
 import { init } from "./commands/init";
+import { mcp } from "./commands/mcp";
 import { open, pack } from "./commands/pack";
 import { reference } from "./commands/reference";
 import { render } from "./commands/render";
@@ -20,7 +21,7 @@ export interface Command {
   run: (args: string[], options: Options) => Promise<number>;
 }
 
-const COMMANDS: Record<string, Command> = { init, dev, check, render, pack, open, reference };
+const COMMANDS: Record<string, Command> = { init, dev, check, render, mcp, pack, open, reference };
 
 const HELP = `Makes, shows and checks report themes for Flawtrail.
 

@@ -1,5 +1,7 @@
+import { randomBytes } from "node:crypto";
 import { basename } from "node:path";
 import { env, Uri, ViewColumn, window, type WebviewPanel } from "vscode";
+import type { Inspector } from "./inspector";
 import { Stopped, type Kit } from "./kit";
 import { previewPage, waitingPage } from "./pages";
 import type { Reports } from "./reports";
@@ -10,11 +12,13 @@ export class Previews {
   readonly #open = new Map<string, WebviewPanel>();
   readonly #kit: Kit;
   readonly #reports: Reports;
+  readonly #inspector: Inspector;
   readonly #icon: { light: Uri; dark: Uri };
 
-  constructor(kit: Kit, reports: Reports, extension: Uri) {
+  constructor(kit: Kit, reports: Reports, inspector: Inspector, extension: Uri) {
     this.#kit = kit;
     this.#reports = reports;
+    this.#inspector = inspector;
     this.#icon = { light: Uri.joinPath(extension, "mark-light.svg"), dark: Uri.joinPath(extension, "mark-dark.svg") };
   }
 
@@ -35,8 +39,11 @@ export class Previews {
     panel.iconPath = this.#icon;
     panel.webview.html = waitingPage(name);
     const closed = new AbortController();
+    const inspected = this.#inspector.join(theme, name, (r) => void panel.webview.postMessage(r));
+    panel.webview.onDidReceiveMessage((m) => inspected.heard(m));
     panel.onDidDispose(() => {
       this.#open.delete(theme);
+      inspected.leave();
       closed.abort();
     });
     void nameOf(theme).then((title) => title && !closed.signal.aborted && (panel.title = `Preview: ${title}`));
@@ -48,7 +55,7 @@ export class Previews {
       if (closed.signal.aborted) return void (await running.stop());
       // Elsewhere when VS Code works on another computer.
       const url = await env.asExternalUri(Uri.parse(running.url));
-      if (!closed.signal.aborted) panel.webview.html = previewPage(name, url.toString(true));
+      if (!closed.signal.aborted) panel.webview.html = previewPage(name, url.toString(true), randomBytes(16).toString("hex"));
       why = await running.ended;
     } catch (e) {
       if (!(e instanceof Stopped)) why = (e as Error).message;

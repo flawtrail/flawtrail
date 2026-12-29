@@ -42,13 +42,13 @@ describe("the preview", () => {
     await code!.press(button());
     await title("Customer");
     expect(kits(folder)).toHaveLength(1);
-    expect((await page()).url()).toMatch(/#dark$/);
+    expect((await page()).url()).toMatch(/#dark&session=[0-9a-f]{32}$/);
     expect(await code!.page.locator(".editor-group-container.active .tab.active").getAttribute("data-resource-name")).toBe("cover.vue");
 
     change(cover, "{{ doc.title }}", "Kelpie {{ doc.title }}");
     await title("Kelpie");
     code!.set({ "workbench.colorTheme": "Default Light Modern" });
-    await soon(async () => expect((await page()).url()).toMatch(/#light$/));
+    await soon(async () => expect((await page()).url()).toMatch(/#light&session=[0-9a-f]{32}$/));
 
     await code!.press((await page()).getByRole("button", { name: "PDF" }));
     await soon(() => expect(readdirSync(code!.profile).filter((f) => f.endsWith(".pdf"))).toHaveLength(1), 40_000);

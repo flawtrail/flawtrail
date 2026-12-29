@@ -1,4 +1,5 @@
 import type { RenderContext } from "../context";
+import { idOf, numberParts, type Decision, type Fate, type Moved, type PageTrace, type Whole } from "../trace";
 import { chromeBar } from "./chrome";
 import { breathe } from "./steps";
 import { watermarkText } from "./watermark";
@@ -78,7 +79,7 @@ export const BLOCK_PLACE = "data-flawtrail-block";
  */
 export type DocumentPart =
   | { type: "sheet"; kind: "cover" | "page"; el: HTMLElement }
-  | { type: "flow"; kind: "toc" | "body"; blocks: HTMLElement[]; className?: string; style?: string };
+  | { type: "flow"; kind: "toc" | "body"; blocks: HTMLElement[]; className?: string; style?: string; /** What the trace says about it (trace.ts), for the element on each page. */ trace?: Record<string, string> };
 
 /** Read the parts from a rendered source: `data-sheet` and `data-flow-src` mark them. */
 export function documentParts(source: HTMLElement): DocumentPart[] {
@@ -86,7 +87,8 @@ export function documentParts(source: HTMLElement): DocumentPart[] {
     if (el.dataset.sheet) return [{ type: "sheet", kind: el.dataset.sheet === "cover" ? "cover" : "page", el }];
     if (!el.dataset.flowSrc) return [];
     const className = Array.from(el.classList).filter((c) => c !== "sk-prose").join(" ");
-    return [{ type: "flow", kind: el.dataset.flowSrc === "toc" ? "toc" : "body", blocks: Array.from(el.children) as HTMLElement[], className, style: el.getAttribute("style") ?? "" }];
+    const { from, trace } = el.dataset;
+    return [{ type: "flow", kind: el.dataset.flowSrc === "toc" ? "toc" : "body", blocks: Array.from(el.children) as HTMLElement[], className, style: el.getAttribute("style") ?? "", trace: from && trace ? { from, trace } : undefined }];
   });
 }
 
@@ -94,6 +96,8 @@ export interface PaginateResult {
   pages: HTMLElement[];
   /** Heading id → displayed page number. */
   headingPages: Record<string, number>;
+  /** How each page came about, when the context has a trace. */
+  trace?: PageTrace[];
 }
 
 const BLOCK_TAGS = new Set(["P", "UL", "OL", "LI", "DIV", "FIGURE", "TABLE", "PRE", "BLOCKQUOTE", "H1", "H2", "H3", "H4", "H5", "H6", "HR", "ASIDE", "DL", "SECTION"]);
@@ -104,16 +108,15 @@ function isHeading(el: Element): boolean {
   return /^H[1-6]$/.test(el.tagName) || el.classList.contains("sk-toc-title") || el.hasAttribute("data-keep");
 }
 
-function isAtomic(el: Element): boolean {
-  return (
-    isHeading(el) ||
-    el.tagName === "FIGURE" ||
-    el.tagName === "HR" ||
-    el.tagName === "IMG" ||
-    (el.classList.contains("sk-cmp") && !el.hasAttribute("data-flow")) ||
-    el.classList.contains("sk-toc-entry") ||
-    el.hasAttribute("data-atom")
-  );
+/** What makes a block one that is never split, or null. */
+function atomic(el: Element): Whole | null {
+  if (isHeading(el)) return "heading";
+  if (el.tagName === "FIGURE") return "figure";
+  if (el.tagName === "HR") return "rule";
+  if (el.tagName === "IMG") return "picture";
+  if (el.classList.contains("sk-cmp") && !el.hasAttribute("data-flow")) return "component";
+  if (el.classList.contains("sk-toc-entry")) return "entry";
+  return el.hasAttribute("data-atom") ? "marked" : null;
 }
 
 function hasBlockChildren(el: Element): boolean {
@@ -140,6 +143,15 @@ function markSplit(head: HTMLElement, tail: HTMLElement) {
   head.dataset.split = head.dataset.split === "tail" ? "mid" : "head";
   tail.dataset.split = "tail";
   tail.removeAttribute("id");
+}
+
+/** Hears what became of a block, when somebody wants to know. */
+type Said = (fate: Fate) => void;
+
+/** Nothing of a block stays on the page. */
+function stays(said: Said | undefined, whole: Whole, inner?: Moved): null {
+  said?.({ did: "move", whole, along: [], inner });
+  return null;
 }
 
 // --- text -------------------------------------------------------------------
@@ -194,9 +206,9 @@ function charBottom(ix: TextIndex, g: number, range: Range): number {
   return -Infinity;
 }
 
-function splitText(el: HTMLElement, limit: number, boundary: RegExp): HTMLElement | null {
+function splitText(el: HTMLElement, limit: number, boundary: RegExp, said?: Said): HTMLElement | null {
   const ix = indexText(el);
-  if (!ix.length) return null;
+  if (!ix.length) return stays(said, "empty");
   const range = el.ownerDocument.createRange();
   // First character whose line ends below the limit.
   let lo = 0;
@@ -207,10 +219,10 @@ function splitText(el: HTMLElement, limit: number, boundary: RegExp): HTMLElemen
     else lo = mid + 1;
   }
   let pos = lo;
-  if (pos >= ix.length) return null;
+  if (pos >= ix.length) return stays(said, "frame");
   // Back up to a break opportunity so no word is cut.
   while (pos > 0 && !boundary.test(charAt(ix, pos - 1))) pos--;
-  if (pos <= 0) return null;
+  if (pos <= 0) return stays(said, "text");
   const { node, offset } = locate(ix, pos);
   range.setStart(node, offset);
   range.setEnd(el, el.childNodes.length);
@@ -219,6 +231,7 @@ function splitText(el: HTMLElement, limit: number, boundary: RegExp): HTMLElemen
   tail.append(frag);
   trimStart(tail, el.tagName === "PRE");
   markSplit(el, tail);
+  said?.({ did: "split", at: el.tagName === "PRE" ? "lines" : "text" });
   return tail;
 }
 
@@ -231,12 +244,13 @@ function trimStart(el: HTMLElement, keepIndent = false) {
 
 // --- containers ----------------------------------------------------------------
 
-function splitChildren(el: HTMLElement, limit: number): HTMLElement | null {
+function splitChildren(el: HTMLElement, limit: number, said?: Said): HTMLElement | null {
   const kids = Array.from(el.children) as HTMLElement[];
   const lim = innerLimit(el, limit);
   const idx = kids.findIndex((k) => bottomOf(k) > lim + EPS);
-  if (idx < 0) return null;
-  const childTail = splitElement(kids[idx]!, lim);
+  if (idx < 0) return stays(said, "frame");
+  let inner: Moved | undefined;
+  const childTail = splitElement(kids[idx]!, lim, said && ((m) => (inner = m)));
   let moveFrom: number;
   const tail = el.cloneNode(false) as HTMLElement;
   if (childTail) {
@@ -247,7 +261,8 @@ function splitChildren(el: HTMLElement, limit: number): HTMLElement | null {
     // A heading left at the bottom goes with what follows it; if only
     // headings would stay, the whole element moves.
     while (moveFrom > 0 && isHeading(kids[moveFrom - 1]!)) moveFrom--;
-    if (moveFrom === 0) return null;
+    if (inner?.did === "move") inner.along = kids.slice(moveFrom, idx).map(idOf);
+    if (moveFrom === 0) return stays(said, idx ? "headings" : "first", inner);
   }
   for (const k of kids.slice(moveFrom)) tail.append(k);
   if (el.tagName === "OL") {
@@ -256,6 +271,7 @@ function splitChildren(el: HTMLElement, limit: number): HTMLElement | null {
     tail.setAttribute("start", String(start + kept));
   }
   markSplit(el, tail);
+  said?.({ did: "split", at: "blocks", inner });
   return tail;
 }
 
@@ -278,22 +294,26 @@ function splitRow(row: HTMLTableRowElement, limit: number): HTMLTableRowElement 
   return tail;
 }
 
-function splitTable(wrap: HTMLElement, limit: number): HTMLElement | null {
+function splitTable(wrap: HTMLElement, limit: number, said?: Said): HTMLElement | null {
   const table = wrap.querySelector("table");
   const tbody = table?.tBodies[0];
-  if (!table || !tbody) return null;
+  if (!table || !tbody) return stays(said, "table");
   const rows = Array.from(tbody.rows);
   const lim = innerLimit(wrap, limit);
   let idx = rows.findIndex((r) => bottomOf(r) > lim + EPS);
-  if (idx < 0) return null;
+  if (idx < 0) return stays(said, "frame");
   const pageHeight = wrap.closest(".sk-page-body")?.getBoundingClientRect().height ?? Infinity;
   // A finding's facts read as one block, unless that would leave half a page empty.
-  if (wrap.classList.contains("sk-c-finding-meta") && wrap.getBoundingClientRect().height < pageHeight / 2) return null;
+  if (wrap.classList.contains("sk-c-finding-meta") && wrap.getBoundingClientRect().height < pageHeight / 2) return stays(said, "facts");
+  const inner: Moved | undefined = said && { did: "move", whole: "row", along: [], ...overrun(rows[idx]!, lim) };
   const rowTail = rows[idx]!.getBoundingClientRect().height > pageHeight / 2 ? splitRow(rows[idx]!, lim) : null;
   if (!rowTail) {
     // Never leave a lone row behind (or carry a header with no rows), nor send one ahead.
-    if (idx === 0 || (idx === 1 && rows.length > 3)) return null;
-    if (idx === rows.length - 1 && idx > 2) idx--;
+    if (idx === 0 || (idx === 1 && rows.length > 3)) return stays(said, idx ? "row" : "first", inner);
+    if (idx === rows.length - 1 && idx > 2) {
+      idx--;
+      inner?.along.push(idOf(rows[idx]!));
+    }
   }
   const tailWrap = wrap.cloneNode(false) as HTMLElement;
   const tailTable = table.cloneNode(false) as HTMLTableElement;
@@ -307,25 +327,33 @@ function splitTable(wrap: HTMLElement, limit: number): HTMLElement | null {
   if (table.tFoot) tailTable.append(table.tFoot);
   tailWrap.append(tailTable);
   markSplit(wrap, tailWrap);
+  said?.({ did: "split", at: "rows", inner: inner && rowTail ? { ...inner, did: "split", at: "cells", inner: undefined } : inner });
   return tailWrap;
 }
 
-/** Keep the part of el that fits above `limit`; return the rest, or null when nothing fits. */
-function splitElement(el: HTMLElement, limit: number): HTMLElement | null {
+const overrun = (el: Element, limit: number, { top, height } = el.getBoundingClientRect()) => ({ id: idOf(el), needs: height, room: Math.max(limit - top, 0) });
+
+/** Keep the part of el that fits above `limit`; return the rest, or null when nothing fits. `tell` hears why. */
+function splitElement(el: HTMLElement, limit: number, tell?: (m: Moved) => void): HTMLElement | null {
   const rect = el.getBoundingClientRect();
-  if (rect.top >= limit - 4) return null;
-  if (isAtomic(el)) return null;
-  if (el.tagName === "PRE") return splitText(el, innerLimit(el, limit), /\n/);
-  if (el.classList.contains("sk-table-wrap") || el.classList.contains("tableWrapper")) return splitTable(el, limit);
-  if (el.tagName === "TABLE") return null;
-  if (el.tagName === "P" || !hasBlockChildren(el)) return splitText(el, limit, /[\s­‐-—/]/);
-  return splitChildren(el, limit);
+  // Measured before anything moves.
+  const over = tell && overrun(el, limit, rect);
+  const said: Said | undefined = tell && ((fate) => tell({ ...fate, ...over! }));
+  if (rect.top >= limit - 4) return stays(said, "edge");
+  const whole = atomic(el);
+  if (whole) return stays(said, whole);
+  if (el.tagName === "PRE") return splitText(el, innerLimit(el, limit), /\n/, said);
+  if (el.classList.contains("sk-table-wrap") || el.classList.contains("tableWrapper")) return splitTable(el, limit, said);
+  if (el.tagName === "TABLE") return stays(said, "table");
+  if (el.tagName === "P" || !hasBlockChildren(el)) return splitText(el, limit, /[\s­‐-—/]/, said);
+  return splitChildren(el, limit, said);
 }
 
 /** An unsplittable block taller than a whole page: scale it down. */
-function forceFit(el: HTMLElement, available: number) {
+function forceFit(el: HTMLElement, { bottom, height: available }: { bottom: number; height: number }, tell?: (d: Decision) => void) {
   const h = el.getBoundingClientRect().height;
-  if (h <= available + EPS) return;
+  if (h <= available + EPS) return tell?.({ did: "over", ...overrun(el, bottom) });
+  const over = tell && { id: idOf(el), needs: h, room: available };
   if (el.tagName === "FIGURE") {
     const img = el.querySelector("img");
     const cap = el.querySelector("figcaption");
@@ -335,13 +363,13 @@ function forceFit(el: HTMLElement, available: number) {
       img.style.width = "auto";
       img.style.maxWidth = "100%";
       img.style.marginInline = "auto";
-      return;
+      return tell?.({ did: "scale", picture: true, to: el.getBoundingClientRect().height / h, ...over! });
     }
   }
-  if (isAtomic(el)) {
-    const ratio = Math.max(available / h, 0.25);
-    el.style.setProperty("zoom", String(Math.floor(ratio * 1000) / 1000));
-  }
+  if (!atomic(el)) return tell?.({ did: "over", ...over! });
+  const ratio = Math.floor(Math.max(available / h, 0.25) * 1000) / 1000;
+  el.style.setProperty("zoom", String(ratio));
+  tell?.({ did: "scale", picture: false, to: ratio, ...over! });
 }
 
 /** The title of a cover gets no smaller than this, 12 pt: below that it is no larger than the text of a report. */
@@ -419,6 +447,8 @@ interface Page {
   furniture: Node[];
   /** What the furniture was drawn for. */
   drawn: string;
+  /** What was decided on it, for the trace. */
+  decisions: Decision[];
 }
 
 /**
@@ -489,7 +519,7 @@ function makeStaging(root: HTMLElement): HTMLElement {
 
 type Flow = Extract<DocumentPart, { type: "flow" }>;
 
-function newBox(staging: HTMLElement, { kind, className, style }: Flow) {
+function newBox(staging: HTMLElement, { kind, className, style, trace }: Flow) {
   const doc = staging.ownerDocument;
   const page = doc.createElement("div");
   page.className = "sk-page";
@@ -499,6 +529,7 @@ function newBox(staging: HTMLElement, { kind, className, style }: Flow) {
   const flow = doc.createElement("div");
   flow.className = ["sk-prose", kind === "toc" && "sk-toc", className].filter(Boolean).join(" ");
   if (style) flow.setAttribute("style", style);
+  if (trace) Object.assign(flow.dataset, trace);
   body.append(flow);
   page.append(body);
   staging.append(page);
@@ -555,6 +586,8 @@ export async function paginate(input: PaginateInput): Promise<PaginateResult | n
 
   const staging = makeStaging(input.root);
   const all: Page[] = [];
+  /** What began with a page, for the trace. */
+  const begins = new Map<Page, PageKind>();
   const runs = new Map<string, Run[]>();
   const used = new Set<Run>();
   let figures = 0;
@@ -583,6 +616,7 @@ export async function paginate(input: PaginateInput): Promise<PaginateResult | n
     p.drawn = drawn;
     const [behind, after] = furnitureFor(doc, ctx, info, input.furniture);
     const nodes = [...behind, ...after];
+    if (ctx.trace) nodes.forEach((n, i) => numberParts(n as Element, `page@${info.index + 1}.${i}`, `page@${info.index + 1}.${i}`));
     if (nodes.length !== p.furniture.length || nodes.some((n, i) => !n.isEqualNode(p.furniture[i]!))) {
       for (const n of p.furniture) (n as ChildNode).remove();
       p.el.prepend(...behind);
@@ -598,7 +632,7 @@ export async function paginate(input: PaginateInput): Promise<PaginateResult | n
     if (live && !p.drawn) draw(p, { index: all.length - 1, kind: p.kind, number, total: kept!.total });
   };
 
-  const asPage = (el: HTMLElement, kind: PageKind): Page => {
+  const asPage = (el: HTMLElement, kind: PageKind, decisions: Decision[] = []): Page => {
     const p: Page = {
       el,
       kind,
@@ -607,6 +641,7 @@ export async function paginate(input: PaginateInput): Promise<PaginateResult | n
       figures: figuresCount ? el.querySelectorAll(FIGURES).length : 0,
       furniture: [],
       drawn: "",
+      decisions,
     };
     if (live) {
       // A page that isn't drawn while it is out of sight counts for itself. One
@@ -643,11 +678,12 @@ export async function paginate(input: PaginateInput): Promise<PaginateResult | n
   pool.className = "sk-prose";
   pool.style.width = "var(--d-content-w)";
   /** Copies, laid out once at content width so images load and decode before measuring. */
-  const prepare = async (blocks: Block[]) => {
-    for (const b of blocks) {
+  const prepare = async (blocks: Block[], kind: PageKind, from = 0) => {
+    for (const [i, b] of blocks.entries()) {
       if (!b.el || b.copy) continue;
       b.copy = b.el.cloneNode(true) as HTMLElement;
       promoteIds(b.copy);
+      if (ctx.trace) numberParts(b.copy, `${kind}.${from + i}`);
     }
     const imgs = blocks.flatMap((b) => (b.copy ? [...(b.copy.tagName === "IMG" ? [b.copy as HTMLImageElement] : []), ...Array.from(b.copy.querySelectorAll("img"))] : []));
     if (!imgs.length) return;
@@ -667,17 +703,22 @@ export async function paginate(input: PaginateInput): Promise<PaginateResult | n
       runs.set(key, [...(runs.get(key) ?? []), known]);
       return add(known.pages[0]!);
     }
-    await prepare([block]);
+    await prepare([block], kind);
     block.copy!.dataset.kind = kind;
+    const decisions: Decision[] = [];
     // The first page only: a theme's back page has no number either.
     const title = kind === "cover" && !all.length ? block.copy!.querySelector<HTMLElement>('h1, [role="heading"][aria-level="1"]') : null;
     if (title) {
       staging.append(block.copy!);
+      const size = () => (ctx.trace ? px(getComputedStyle(title).fontSize) : 0);
+      const from = size();
       await fitTitle(title);
+      const to = size();
+      if (to !== from) decisions.push({ did: "title", id: idOf(title), from, to });
       block.copy!.remove();
       if (input.dropped?.()) throw DROPPED;
     }
-    const run: Run = { blocks: [block.html], taken: 1, last: false, figures, pages: [asPage(block.copy!, kind)] };
+    const run: Run = { blocks: [block.html], taken: 1, last: false, figures, pages: [asPage(block.copy!, kind, decisions)] };
     keep(key, run);
     add(run.pages[0]!);
   };
@@ -686,7 +727,7 @@ export async function paginate(input: PaginateInput): Promise<PaginateResult | n
     const count = part.blocks.length;
     const block = async (i: number) => (ready[i] ??= await read(part.blocks[i]!));
     const h1NewPage = part.kind === "body" && ctx.tokens.page.h1NewPage;
-    const keyOf = (first: Block) => [part.kind, part.className, part.style, first.html].join(" ");
+    const keyOf = (first: Block) => [part.kind, part.className, part.style, part.trace?.trace, first.html].join(" ");
 
     const known = async (at: number): Promise<Run | undefined> => {
       next: for (const run of kept?.runs.get(keyOf(ready[at]!)) ?? []) {
@@ -706,19 +747,22 @@ export async function paginate(input: PaginateInput): Promise<PaginateResult | n
       let placed: Item[] = [];
       let next = start;
       let box = newBox(staging, part);
+      let decisions: Decision[] = [];
+      const tell = ctx.trace ? (d: Decision) => void decisions.push(d) : undefined;
       const pull = async (): Promise<Item | null> => {
         while (next < count) {
           const b = await block(next++);
           run.blocks.push(b.html);
           if (!b.el) continue;
-          await prepare([b]);
+          await prepare([b], part.kind, next - 1);
           return { el: b.copy!, at: next - 1 };
         }
         return null;
       };
       /** Turns the page. True when the new one starts with a whole block: what comes there has nothing to do with this. */
       const turn = (): boolean => {
-        const page = asPage(box.page, part.kind);
+        const page = asPage(box.page, part.kind, decisions);
+        decisions = [];
         if (!counters) {
           box.page.remove();
           // The numbers of the figures go on.
@@ -747,6 +791,7 @@ export async function paginate(input: PaginateInput): Promise<PaginateResult | n
         const { el } = item;
         const breaks = el.hasAttribute("data-page-break");
         if (placed.length && (breaks || (h1NewPage && el.tagName === "H1" && el.dataset.split !== "tail"))) {
+          tell?.({ did: breaks ? "break" : "h1", id: idOf(el) });
           if (!breaks) queue.unshift(item);
           if (turn()) return run;
           continue;
@@ -756,15 +801,18 @@ export async function paginate(input: PaginateInput): Promise<PaginateResult | n
         placed.push(item);
         const fits = bottomOf(el) <= box.bottom + EPS;
         if (!fits) {
-          const tail = splitElement(el, box.bottom);
+          let fate: Moved | undefined;
+          const tail = splitElement(el, box.bottom, tell && ((m) => (fate = m)));
           if (tail) queue.unshift({ el: tail, at: null });
-          else if (placed.length === 1) forceFit(el, box.height);
+          else if (placed.length === 1) forceFit(el, box, tell);
           else {
             // Headings go along with what follows them.
             do queue.unshift(placed.pop()!);
             while (placed.length > 1 && isHeading(placed.at(-1)!.el));
+            if (fate?.did === "move") fate.along = queue.slice(0, queue.findIndex((i) => i.el === el)).map((i) => idOf(i.el));
             for (const i of queue) i.el.remove();
           }
+          if (fate && (tail || placed[0] !== item)) tell!(fate);
           if (turn()) return run;
         }
         await rest();
@@ -794,11 +842,13 @@ export async function paginate(input: PaginateInput): Promise<PaginateResult | n
     const parts = input.parts.map((part) => ({ part, ready: [] as Block[] }));
     if (!live) {
       for (const { part, ready } of parts) for (const el of part.type === "sheet" ? [part.el] : part.blocks) ready.push(await read(el));
-      for (const { ready } of parts) await prepare(ready);
+      for (const { part, ready } of parts) await prepare(ready, part.kind);
     }
     for (const { part, ready } of parts) {
+      const before = all.length;
       if (part.type === "sheet") await sheet(part.kind, ready[0] ?? (await read(part.el)));
       else await flow(part, ready);
+      if (ctx.trace && all[before]) begins.set(all[before], part.kind);
       await rest();
     }
 
@@ -829,7 +879,7 @@ export async function paginate(input: PaginateInput): Promise<PaginateResult | n
       await rest();
     }
     for (const p of all) if (staging.contains(p.el)) p.el.remove();
-    return { pages: all.map((p) => p.el), headingPages };
+    return { pages: all.map((p) => p.el), headingPages, ...(ctx.trace && { trace: all.map((p): PageTrace => ({ begins: begins.get(p), decisions: p.decisions })) }) };
   } catch (err) {
     if (err === DROPPED) return null;
     throw err;

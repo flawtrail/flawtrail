@@ -335,6 +335,7 @@ import {
   ScanLine,
   LockKeyhole,
   Regex,
+  SquareDashedMousePointer,
 } from "@lucide/vue";
 
 export const ICONS: Record<string, Component> = {
@@ -671,6 +672,7 @@ export const ICONS: Record<string, Component> = {
   "plug": Plug,
   "hand": Hand,
   "blocks": Blocks,
+  "square-dashed-mouse-pointer": SquareDashedMousePointer,
 };
 
 export const ICON_NAMES = Object.keys(ICONS).sort();

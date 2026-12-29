@@ -20,11 +20,11 @@ import {
   themeAssetIds,
   type ThemeCode,
 } from "@flawtrail/core";
-import { BUILTIN_COMPONENTS, ComponentHost, ContinuousDocument, CoverPage, DocumentBody, TocList, checkThemeCode, highlightCode, createRenderContext } from "../src/index";
+import { BUILTIN_COMPONENTS, ComponentHost, ContinuousDocument, CoverPage, DocumentBody, TocList, checkThemeCode, cssWithPlaces, highlightCode, createRenderContext, reportComponents } from "../src/index";
 import { chromeBar } from "../src/layout/chrome";
 import { pageTemplates, renderThemeDocument, themeCodeCss } from "../src/theme/engine";
 import { STARTER_EXAMPLES, buildComponentRegistry } from "../src/custom/index";
-import { codeOf, tokensOf } from "./built-in";
+import { BUILT_IN, codeOf, tokensOf } from "./built-in";
 
 loadTexts();
 
@@ -213,6 +213,35 @@ describe("theme code", () => {
     expect(closes).toEqual([css.css.length - 1]);
     const html = await ssr(() => h(ContinuousDocument, { doc: SAMPLE_DOCUMENT, ctx: context({ code: pack({ styles: '.x > .y::after { content: "a"; }' }) }) }));
     expect(html).toContain('.x > .y::after { content: "a"; }');
+  });
+
+  it("finds the file and line of each rule, in what is otherwise the same CSS", () => {
+    const styles = [
+      "/* { .not-this { } */",
+      ".a, .b[title='{']",
+      "{ color: red;",
+      "  &:hover { color: {{ { a: '}' }.a ? 'blue' : tokens.colors.primary }} }",
+      "}",
+      "{{#each ['x', 'y'] as n}}",
+      ".{{ n }} { --own: 1 }",
+      "@media print { @supports (display: grid) {",
+      "  .in-it { color: red } } }",
+      "{{/each}}",
+    ].join("\r\n");
+    const box = { template: '<div class="box">\n</div>', css: ".box { color: red }\n\n.box p\n{ margin: 0 }" };
+    const code = { ...pack({ styles }), components: { "risk-box": { label: "Risk box", ...box }, "severity-scale": { ...box } } } as unknown as ThemeCode;
+    const tokens = parseThemeTokens({ code });
+    const ctx = createRenderContext({ tokens, meta: SAMPLE_META, report: SAMPLE_REPORT_DATA, components: reportComponents(tokens, []) });
+    const { theme, components } = cssWithPlaces(ctx);
+    const places = (css: string) => [...css.matchAll(/((?:'[^']*'|[^{};'])*)\{\s*--from:"([^"]+)";/g)].map((m) => `${m[1]!.trim()} ${m[2]}`);
+    expect(places(theme)).toEqual([".a, .b[title='{'] styles.css:2", "&:hover styles.css:4", ...["x", "y"].flatMap((n) => [`.${n} styles.css:7`, ".in-it styles.css:9"])]);
+    expect(places(components)).toEqual(["severity-scale", "risk-box"].flatMap((n) => [`.box components/${n}.vue:4`, `.box p components/${n}.vue:6`]));
+    const without = (css: string) => css.replace(/--from:"[^"]+";/g, "").replace(/^@scope \([^)]*\)/, "");
+    expect(without(theme)).toBe(without(themeCodeCss(ctx)!.css));
+    for (const theme of BUILT_IN) {
+      const ctx = createRenderContext({ tokens: parseThemeTokens(theme.tokens), meta: SAMPLE_META, report: SAMPLE_REPORT_DATA, components: BUILTIN_COMPONENTS });
+      expect(without(cssWithPlaces(ctx).theme), theme.id).toBe(without(themeCodeCss(ctx)?.css ?? ""));
+    }
   });
 
   it("prints one section with the numbers it has in the whole report", async () => {

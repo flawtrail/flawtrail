@@ -65,3 +65,12 @@ body,
   background: var(--sk-accent);
   color: var(--sk-accent-ink);
 }
+
+/* A press selects an element now, and not its words. */
+[data-inspecting] .sk-doc {
+  cursor: crosshair;
+  user-select: none;
+}
+[data-inspecting] .sk-doc a {
+  cursor: crosshair;
+}

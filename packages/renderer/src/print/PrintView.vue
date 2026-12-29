@@ -2,8 +2,9 @@
 import { computed, onMounted, ref, shallowRef } from "vue";
 import { pageDimensions } from "@flawtrail/core";
 import { reportComponents } from "../components/registry";
-import { createRenderContext } from "../context";
+import { createRenderContext, type RenderContext } from "../context";
 import type { PrintedReport } from "../docx";
+import type { PaginateResult } from "../layout/paginate";
 import PagedDocument from "../layout/PagedDocument.vue";
 import { picturesIn, printPictures } from "./pictures";
 
@@ -16,6 +17,8 @@ const props = defineProps<{
   /** Each element says which line of the theme it came from (data-from). */
   trace?: boolean;
 }>();
+
+const emit = defineEmits<{ /** With `trace`, how the pages came about too. */ paginated: [result: PaginateResult, ctx: RenderContext] }>();
 
 // Before the pages are laid out: some of them have to be drawn again to fit.
 const pictures = shallowRef<Map<string, string> | null>(null);
@@ -42,7 +45,8 @@ const paper = computed(() => {
 
 const failed = ref("");
 type PrintWindow = Window & { __FLAWTRAIL_READY?: { pages: number }; __FLAWTRAIL_ERROR?: string };
-function onPaginated(r: { pages: HTMLElement[] }) {
+function onPaginated(r: PaginateResult) {
+  emit("paginated", r, ctx.value);
   // Every image (evidence screenshots, logos) must be decoded before the PDF is taken.
   const imgs = Array.from(document.querySelectorAll<HTMLImageElement>(".sk-paged img"));
   void Promise.all(imgs.map((i) => (i.complete ? Promise.resolve() : i.decode().catch(() => undefined)))).then(() => {

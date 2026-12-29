@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { namesBefore, pathAt, resolve } from "../src/cursor";
+import { namesBefore, openingTag, pathAt, resolve } from "../src/cursor";
 import { Template, type Own, type Reference } from "../src/suggest";
 
 const reference: Reference = {
@@ -108,6 +108,15 @@ describe("what something is", () => {
   it("isn't said about anything else", () => {
     for (const text of ["pl|ain", "<p>a |  b</p>", "{{ doc.not|hing }}", "<di|v>", '<p class="a|b">']) expect(about(text), text).toBeUndefined();
   });
+});
+
+it("finds where an opening tag ends, for the line that the inspector marks", () => {
+  const tag = (text: string) => text.slice(0, openingTag(text, 0));
+  expect(tag('<div class="a">text</div>')).toBe('<div class="a">');
+  expect(tag('<p v-if="a > b" :title="`>`"\n  class="c"\n>text</p>')).toBe('<p v-if="a > b" :title="`>`"\n  class="c"\n>');
+  expect(tag("<report-contents />\n<p>")).toBe("<report-contents />");
+  // Still being typed: only where it begins.
+  expect(tag('<div class="a')).toBe("<");
 });
 
 it("reads the path before the cursor", () => {

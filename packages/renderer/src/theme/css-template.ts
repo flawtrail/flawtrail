@@ -55,6 +55,13 @@ function findClose(src: string, i: number): number {
   return -1;
 }
 
+/** The end of what a template works out at `i`, or -1 when that is plain CSS. */
+export function endOfTag(source: string, i: number): number {
+  if (source.startsWith("\\{{", i)) return i + 3;
+  const close = source.startsWith("{{", i) ? findClose(source, i + 2) : -1;
+  return close < 0 ? -1 : close + 2;
+}
+
 type Frame =
   | { kind: "root"; body: CssNode[] }
   | { kind: "if"; node: Extract<CssNode, { t: "if" }>; body: CssNode[]; hasElse: boolean; at: number }

@@ -18,10 +18,12 @@ export type PAttr = { name: string; value: string };
 export type PBind = { name: string; e: Expr };
 /** Where it was written: line and column. */
 export type At = readonly [line: number, column: number];
+/** Where a tag was written, and the line that it ends on. */
+type Place = { at: At; to: number };
 export type PNode =
   | { t: "text"; v: string }
   | { t: "interp"; e: Expr; at: At }
-  | {
+  | ({
       t: "el";
       tag: string;
       attrs: PAttr[];
@@ -29,15 +31,14 @@ export type PNode =
       show: Expr | null;
       text: Expr | null;
       children: PNode[];
-      at: At;
-    }
+    } & Place)
   | { t: "frag"; children: PNode[] }
   | { t: "if"; branches: { test: Expr | null; node: PNode; at: At }[] }
   | { t: "for"; source: Expr; value: string; key: string | null; index: string | null; body: PNode; at: At }
-  | { t: "cmp"; name: string; attrs: PAttr[]; binds: PBind[]; show: Expr | null; at: At }
+  | ({ t: "cmp"; name: string; attrs: PAttr[]; binds: PBind[]; show: Expr | null } & Place)
   // Theme templates only (CompileOptions.theme):
-  | { t: "partial"; name: string; attrs: PAttr[]; binds: PBind[]; at: At }
-  | { t: "engine"; name: EngineTag; attrs: PAttr[]; binds: PBind[]; children: PNode[]; at: At };
+  | ({ t: "partial"; name: string; attrs: PAttr[]; binds: PBind[] } & Place)
+  | ({ t: "engine"; name: EngineTag; attrs: PAttr[]; binds: PBind[]; children: PNode[] } & Place);
 
 /**
  * Tags the theme engine fills in: a page, a run of pages, the report's own
@@ -244,6 +245,7 @@ class Compiler {
       return null;
     }
     const at = place(n);
+    const to: number = n.loc.end.line;
 
     const isTemplate = tag === "template";
     let kind: "el" | "frag" | "cmp" | "partial" | "engine";
@@ -381,12 +383,12 @@ class Compiler {
     } else if (kind === "cmp") {
       if (n.children.length) fail(`Component tags like <${tag}> can't have children`, start);
       this.components.add(kebabName);
-      node = { t: "cmp", name: kebabName, attrs, binds, show, at };
+      node = { t: "cmp", name: kebabName, attrs, binds, show, at, to };
     } else if (kind === "partial") {
       if (n.children.length) fail(`<${tag}> can't have children. Pass data as attributes`, start);
       if (show) fail(`v-show doesn't work on <${tag}>, which has no element of its own. Use v-if`, start);
       for (const a of [...attrs, ...binds]) if (isBlockedKey(camelize(a.name))) fail(`"${a.name}" can't be used as a name here`, start);
-      node = { t: "partial", name: kebabName.slice(6), attrs, binds, at };
+      node = { t: "partial", name: kebabName.slice(6), attrs, binds, at, to };
     } else if (kind === "engine") {
       const name = kebabName as EngineTag;
       const spec = ENGINE_TAGS[name];
@@ -403,7 +405,7 @@ class Compiler {
       if (role !== undefined && !sectionRole(role)) fail(`<${tag}> role is one of ${SECTION_ROLES.join(", ")}`, start);
       if (name === "report-code" && !binds.some((b) => b.name === "content")) fail('<report-code> needs :content="…", such as e.request', start);
       if (name === "report-rich" && !binds.length) fail('<report-rich> needs :content="…", such as finding.description', start);
-      node = { t: "engine", name, attrs, binds, children: this.children(n.children, depth), at };
+      node = { t: "engine", name, attrs, binds, children: this.children(n.children, depth), at, to };
     } else {
       for (const b of binds) {
         if (b.e.k === "lit" && typeof b.e.v === "string" && isUrlAttr(b.name)) {
@@ -412,7 +414,7 @@ class Compiler {
         }
       }
       const children = this.children(n.children, depth);
-      node = { t: "el", tag, attrs, binds, show, text, children, at };
+      node = { t: "el", tag, attrs, binds, show, text, children, at, to };
     }
     if (!ok || !node) return null;
 

@@ -2,7 +2,7 @@
 import { loadTexts } from "@flawtrail/i18n/files";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp, h, nextTick, shallowReactive, type App } from "vue";
-import { BUILTIN_COMPONENTS, PagedDocument, createRenderContext, type PaginateResult } from "../src/index";
+import { PagedDocument, createRenderContext, reportComponents, type Decision, type PaginateResult, type RenderContextInput } from "../src/index";
 import { SAMPLE_META, THEME_CODE_FORMAT, build, parseThemeTokens, type DocNode, type ThemeCode } from "@flawtrail/core";
 
 // Documents on pages, with a layout made up for the test: a page has room for
@@ -78,8 +78,10 @@ const { doc, h: heading, p, cmp } = build;
 const words = (n: number, count = 4) => p(`Paragraph ${n}. ${"word ".repeat(count * 10)}`.slice(0, count * COLUMNS).trim());
 const chapters = (count: number, each = 12): DocNode[] => Array.from({ length: count }, (_, c) => [heading(1, `Chapter ${c + 1}`), ...Array.from({ length: each }, (_, i) => words(c * 100 + i))]).flat();
 
-const context = (mode: "preview" | "print" = "preview", tokens: object = {}, meta: object = {}) =>
-  createRenderContext({ tokens: parseThemeTokens(tokens), meta: { ...SAMPLE_META, ...meta }, components: BUILTIN_COMPONENTS, mode });
+const context = (mode: "preview" | "print" = "preview", tokens: object = {}, more: Partial<RenderContextInput> = {}) => {
+  const theme = parseThemeTokens(tokens);
+  return createRenderContext({ tokens: theme, meta: SAMPLE_META, components: reportComponents(theme, []), mode, ...more });
+};
 
 function open(blocks: DocNode[], opts: { live?: boolean; ctx?: ReturnType<typeof context> } = {}) {
   const props = shallowReactive({ doc: doc(...blocks), ctx: opts.ctx ?? context(), debounce: 0, live: opts.live ?? true });
@@ -245,6 +247,121 @@ describe("a document for the PDF", () => {
     const pages = await open(blocks, { live: false, ctx: context("print") }).settled();
     const text = pages.map((e) => e.textContent).join();
     for (let i = 0; i < tall.length; i++) expect(text.split(`Host ${i}.`), `Host ${i}`).toHaveLength(2);
+  });
+});
+
+describe("the trace", () => {
+  const args = [{ key: "lines", label: "Lines", kind: "number", default: 1 }];
+  // Drawn by the theme: one that is never cut, and one that is.
+  const code = {
+    format: THEME_CODE_FORMAT,
+    templates: { document: '<report-flow><p>Before.</p>\n<report-body /></report-flow>', footer: "<footer><b>{{ page.number }}</b></footer>" },
+    styles: "",
+    settings: { groups: [] },
+    components: { box: { label: "Box", args, template: '<div class="box">\n  <p v-for="n in lines">Line {{ n }}</p>\n</div>' }, list: { label: "List", args, template: '<div data-flow>\n  <h4>Lines</h4>\n  <p v-for="n in lines">Line {{ n }}</p>\n</div>' } },
+  } as unknown as ThemeCode;
+  const box = (lines: number) => cmp("theme-box", { lines });
+  const table = (rows: number, lines = 1): DocNode => {
+    const row = (type: string, text: string): DocNode => ({ type: "tableRow", content: [{ type, content: [p(text)] }] });
+    return { type: "table", content: [row("tableHeader", "Host"), ...Array.from({ length: rows }, (_, i) => row("tableCell", `Row ${i}. ${"x".repeat((lines - 1) * COLUMNS)}`))] };
+  };
+  const plain = (pages: HTMLElement[]) => look(pages).map((html) => html.replace(/ data-(?:from|trace|trace-copy)="[^"]*"/g, ""));
+  const laid = async (blocks: DocNode[], tokens: object = {}, mode: "preview" | "print" = "print") => {
+    const { settled, done, ...rest } = open(blocks, { live: mode === "preview", ctx: context(mode, { code, ...tokens }, { trace: true }) });
+    const pages = await settled();
+    return { ...rest, settled, done, pages, decisions: done[0]!.trace!.map((t) => t.decisions) };
+  };
+  /** What is said about an element, without its id. */
+  const said = ({ id: _, ...d }: Decision) => ({ ...d, ...("along" in d && { along: d.along.length }) });
+  const on = (page: HTMLElement, id: string) => Array.from(page.querySelectorAll<HTMLElement>("[data-trace]")).filter((e) => e.dataset.trace === id);
+
+  it.each(["preview", "print"] as const)("changes nothing on the pages (%s)", async (mode) => {
+    const blocks = [...chapters(2), box(70), table(60), table(4, 9), figure("One"), build.pageBreak(), words(3, 30), table(20), cmp("theme-list", { lines: 90 }), box(20), words(1, 80), heading(2, "Last"), box(12), cmp("severity-scale")];
+    const tokens = { code, page: { h1NewPage: true } };
+    const pages = async (trace: boolean) => {
+      app?.unmount();
+      return open(blocks, { live: mode === "preview", ctx: context(mode, tokens, { trace }) }).settled();
+    };
+    const without = look(await pages(false));
+    expect(without.join()).not.toMatch(/data-(?:from|trace)/);
+    expect(without.length).toBeGreaterThan(8);
+    expect(plain(await pages(true))).toEqual(without);
+  });
+
+  it("says why a block that is never cut went on, with what it needed and what was left", async () => {
+    const { pages, decisions } = await laid([words(1, 30), heading(2, "Figures"), box(20)]);
+    // 1000 for a page: a line before, 30 lines of text and the heading leave 360, and the box has 20 lines of 20.
+    expect(decisions).toEqual([[expect.objectContaining({ did: "move", whole: "component", needs: 400, room: 360 })], []]);
+    const [move] = decisions[0] as [Extract<Decision, { did: "move" }>];
+    expect(on(pages[1]!, move.id)[0]!.matches('.sk-cmp[data-name="theme-box"]')).toBe(true);
+    expect(move.along.map((id) => on(pages[1]!, id)[0]!.textContent)).toEqual(["1.1Figures"]);
+  });
+
+  it("says what a page ended for: the rule for H1, a page break, or a block that fills it", async () => {
+    const { decisions, done } = await laid([heading(1, "One"), words(1), heading(1, "Two"), build.pageBreak(), box(80), words(2)], { page: { h1NewPage: true } });
+    expect(decisions.map((d) => d.map(said))).toEqual([[{ did: "h1" }], [{ did: "h1" }], [{ did: "break" }], [{ did: "scale", needs: 1600, room: 1000, to: 0.625, picture: false }], []]);
+    expect(done[0]!.trace!.map((t) => t.begins)).toEqual(["body", undefined, undefined, undefined, undefined]);
+  });
+
+  it("follows a cut down to the row that didn't fit", async () => {
+    const { pages, decisions } = await laid([words(1, 20), table(60)]);
+    const [split] = decisions[0] as [Extract<Decision, { did: "split" }>];
+    // 580 are left: the head and 28 rows.
+    expect(said(split)).toMatchObject({ did: "split", at: "rows", needs: 1220, room: 580, inner: { did: "move", whole: "row", needs: 20, room: 0, along: [] } });
+    expect(on(pages[1]!, split.inner!.id)[0]!.textContent).toBe("Row 28. ");
+    expect(on(pages[0]!, split.inner!.id)).toHaveLength(0);
+    // Both halves are the same element.
+    expect([pages[0]!, pages[1]!].map((page) => on(page, split.id)[0]!.dataset.split)).toEqual(["head", "tail"]);
+    expect(new Set([pages[0]!, pages[1]!].map((page) => on(page, split.id)[0]!.dataset.traceCopy)).size).toBe(1);
+  });
+
+  it("says when a row went on only to keep another one company, or a table to keep its rows together", async () => {
+    const last = await laid([words(1, 29), table(20)]);
+    expect(last.decisions[0]!.map(said)).toMatchObject([{ did: "split", at: "rows", inner: { whole: "row", along: [expect.any(String)] } }]);
+    expect(last.pages[1]!.querySelectorAll("tbody tr")).toHaveLength(2);
+    app!.unmount();
+    expect((await laid([words(1, 47), table(20)])).decisions[0]!.map(said)).toMatchObject([{ did: "move", whole: "row", along: 0 }]);
+    app!.unmount();
+    expect((await laid([words(1, 48), table(20)])).decisions[0]!.map(said)).toMatchObject([{ did: "move", whole: "first", inner: { whole: "row", needs: 20, room: 0 } }]);
+  });
+
+  it("says that headings went along inside a component, and that text was cut at a line", async () => {
+    const { decisions } = await laid([words(1, 48), cmp("theme-list", { lines: 3 }), words(2, 47)]);
+    // One line fits, which is the heading's.
+    expect(decisions[0]!.map(said)).toMatchObject([{ did: "move", whole: "first", needs: 80, room: 20, inner: { along: [], inner: { whole: "headings", inner: { whole: "edge", along: [expect.any(String)] } } } }]);
+    expect(decisions[1]!.map(said)).toMatchObject([{ did: "split", at: "text", needs: 940, room: 920 }]);
+  });
+
+  it("knows what a theme drew, with the line, the turn of the loop and what was known there", async () => {
+    const ctx = context("print", { code }, { trace: true });
+    const pages = await open([box(2), box(2)], { live: false, ctx }).settled();
+    const lines = Array.from(pages[0]!.querySelectorAll<HTMLElement>(".box p"));
+    expect(lines.map((e) => e.dataset.from)).toEqual(Array(4).fill("components/box.vue:2"));
+    const ids = lines.map((e) => e.dataset.trace!);
+    expect(ids.map((id) => id.split(" ").at(-1))).toEqual([0, 1, 0, 1].map((n) => `components/box.vue:2.3~${n}`));
+    // The same block twice: only the copy tells them apart.
+    expect(ids[0]).toBe(ids[2]);
+    expect(new Set(lines.map((e) => e.closest<HTMLElement>("[data-trace-copy]")!.dataset.traceCopy)).size).toBe(2);
+    const { turns, values } = ctx.trace!.drawn.get(ids[1]!)!;
+    expect(turns).toEqual([{ names: [["n", 2]], n: 1, of: 2 }]);
+    expect(values()).toEqual([["n", 2]]);
+    expect(ctx.trace!.drawn.get(ids[1]!.split(" ").slice(0, -1).join(" "))!.component).toEqual({ name: "theme-box", values: { lines: 2 } });
+    const footer = pages[0]!.querySelector<HTMLElement>("footer b")!;
+    expect(footer.dataset.trace).toBe("footer@1 footer:1.9");
+    expect(ctx.trace!.drawn.get("footer@1 footer:1.9")!.values()).toEqual([["page.number", 1]]);
+  });
+
+  it("stays right on the pages that are kept", async () => {
+    const blocks = [...chapters(3, 6), box(30), box(31), ...chapters(3, 6)];
+    const { settled, write, done, pages } = await laid(blocks, {}, "preview");
+    const kept = [...pages];
+    write(heading(2, "New"), ...blocks);
+    const after = await settled(2);
+    app!.unmount();
+    const whole = open([heading(2, "New"), ...blocks], { ctx: context("preview", { code }, { trace: true }) });
+    await whole.settled();
+    expect(done[1]!.trace).toEqual(whole.done[0]!.trace);
+    expect(after.some((e) => kept.includes(e))).toBe(true);
   });
 });
 

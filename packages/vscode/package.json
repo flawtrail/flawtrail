@@ -52,10 +52,12 @@
       { "command": "flawtrail.openThemeFile", "title": "Open a Theme File as a Folder", "category": "Flawtrail", "icon": "$(folder-opened)" }
     ],
     "viewsContainers": {
-      "activitybar": [{ "id": "flawtrail", "title": "Flawtrail", "icon": "view.svg" }]
+      "activitybar": [{ "id": "flawtrail", "title": "Flawtrail", "icon": "view.svg" }],
+      "panel": [{ "id": "flawtrailInspector", "title": "Flawtrail Inspector", "icon": "view.svg" }]
     },
     "views": {
-      "flawtrail": [{ "id": "flawtrail.themes", "name": "Report Themes", "icon": "view.svg" }]
+      "flawtrail": [{ "id": "flawtrail.themes", "name": "Report Themes", "icon": "view.svg" }],
+      "flawtrailInspector": [{ "type": "webview", "id": "flawtrail.inspector", "name": "Flawtrail Inspector", "icon": "view.svg", "when": "flawtrail.previewing" }]
     },
     "viewsWelcome": [
       { "view": "flawtrail.themes", "when": "workspaceFolderCount == 0", "contents": "Open the folder of a report theme, or make a new one.\n[Open Folder](command:vscode.openFolder)\n[New Theme](command:flawtrail.newTheme)\n[Open a Theme File](command:flawtrail.openThemeFile)\n[How it works](https://flawtrail.com/docs/theme-kit#in-vs-code)" },
@@ -109,6 +111,10 @@
         }
       }
     },
+    "colors": [
+      { "id": "flawtrail.inspectedBackground", "description": "Background of the line that the inspector has selected.", "defaults": { "dark": "#8b7cf02e", "light": "#6046d81f", "highContrast": "#00000000", "highContrastLight": "#00000000" } },
+      { "id": "flawtrail.inspectedBorder", "description": "Border of the line that the inspector has selected.", "defaults": { "dark": "#a598f5", "light": "#6046d8", "highContrast": "contrastActiveBorder", "highContrastLight": "contrastActiveBorder" } }
+    ],
     "languages": [{ "id": "flawtrail-theme-css", "aliases": ["Flawtrail Theme CSS"], "configuration": "./css.language.json" }],
     "grammars": [{ "language": "flawtrail-theme-css", "scopeName": "source.css.flawtrail", "path": "./css.grammar.json", "embeddedLanguages": { "meta.embedded.expression.flawtrail": "javascript" } }]
   },

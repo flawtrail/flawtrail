@@ -596,9 +596,22 @@ app. Its own page answers only this computer (`src/server.ts` checks the Host), 
 nothing but that page. `check --visual` measures in the page (`page/inspect.ts`), and contrast from a
 picture without the text. `build.mjs` makes one npm package without dependencies. See `docs/THEME-KIT.md`.
 
+**Inspect** rests on `packages/renderer/src/trace.ts`. With a trace in the render context, the templates leave the file, line and
+instance on each element (`data-trace`), which survives the paginator's clones, and `paginate.ts` notes every
+decision where it takes it: what was measured, what remained, and which rule won. Without a trace, as in the app and in every
+exported file, nothing of that is there, and tests hold the pages to the same HTML. `page/inspector` in the kit makes one
+model of a selection out of it (`src/inspection.ts`), which the page, the panel in VS Code and the MCP server all show. None of them
+measures a second time or works a reason out of positions.
+
+`flawtrail-theme mcp` answers agents over stdio. To find an open preview, `dev` leaves a small file with its port and a key in a
+folder that only the same user can read (`src/mcp/previews.ts`), and it goes when the preview does, also when it is killed.
+Without a preview it lays the pages out itself. It has no tool that changes a file.
+
 `packages/vscode` is that kit in VS Code. It knows nothing about themes itself: every answer comes from the kit's
 `--json`, run with VS Code's own Node (`src/kit.ts`), so nobody has to install anything else. The kit ends when VS Code
-lets go of it, however that happens (`src/start-kit.mjs`).
+lets go of it, however that happens (`src/start-kit.mjs`). The preview is the kit's page in a sandboxed frame, and the
+inspector's panel is a view of its own. Between them go only the messages that `src/inspection.ts` in the kit describes. Both
+sides check the frame, the origin, the session and the shape of each, and a file is only opened when the kit knows it in that theme.
 
 ### Uploads
 `packages/db/src/storage.ts` is the only way to a file, for the web app and the

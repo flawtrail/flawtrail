@@ -1,18 +1,52 @@
 <script setup lang="ts">
 import { SAMPLE_SIZES } from "@flawtrail/core";
 import { Button, Notice, ProductMark, Segmented, Select, Spinner, Tabs, Tooltip } from "@flawtrail/ui";
-import { computed, ref, watch, watchEffect } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch, watchEffect } from "vue";
 import ComponentsView from "./ComponentsView.vue";
-import { queryOf, startAsked, useKit, useReport } from "./kit";
+import { inEditor, joinEditor } from "./editor";
+import { provideActions } from "./inspector/actions";
+import { createInspector } from "./inspector/inspector";
+import InspectorDock from "./inspector/InspectorDock.vue";
+import { queryOf, startAsked, useKit, useReport, useTelling } from "./kit";
+import { inMm } from "../src/inspection";
 import ProblemList from "./ProblemList.vue";
 import ReportView from "./ReportView.vue";
 import { canChoose, dark, toggleScheme } from "./scheme";
 
-const { state, lost } = useKit();
+const kit = useKit();
+const { state, lost } = kit;
 const asked = startAsked();
 const { answer, failed } = useReport(asked, state);
+const view = ref<"report" | "components">("report");
 
-const view = ref("report");
+const inspector = createInspector();
+provideActions({ ask: inspector.ask });
+joinEditor(inspector);
+useTelling(kit, () => ({ view: view.value, report: { ...asked }, version: inspector.view?.version ?? "", state: inspector.state }));
+const pages = useTemplateRef<HTMLElement>("pages");
+const button = useTemplateRef<{ $el: HTMLElement }>("button");
+function inspect(on: boolean) {
+  inspector.ask({ say: "inspect", on });
+  // Where the arrow keys select, and back.
+  if (on) pages.value?.querySelector<HTMLElement>("[data-pages]")?.focus({ preventScroll: true });
+  else button.value?.$el.focus();
+}
+function escape(e: KeyboardEvent) {
+  // What is open over the page takes it first, and in a field it is about what somebody typed.
+  if (e.key !== "Escape" || e.defaultPrevented || !inspector.inspecting || (e.target as Element).closest?.('input, [aria-expanded="true"], [role="listbox"]')) return;
+  inspector.escape();
+  if (!inspector.inspecting) button.value?.$el.focus();
+}
+onMounted(() => addEventListener("keydown", escape));
+onBeforeUnmount(() => removeEventListener("keydown", escape));
+/** What a screen reader says. */
+const selected = computed(() => {
+  const { selected: it, gone, because } = inspector.state;
+  // Somebody moves through the code, and hears that.
+  if (because === "line") return "";
+  if (!it) return gone ? `${gone} isn't in the report any more` : "";
+  return `${it.name}, ${inMm(it.layout.width)} by ${inMm(it.layout.height)} millimetres${it.page ? `, page ${it.page}` : ""}${it.source ? `, ${it.origin === "theme" ? "" : "near "}${it.source.file} line ${it.source.line}` : ""}`;
+});
 const sizes = computed(() => [
   ...SAMPLE_SIZES.map((n) => ({ label: n ? `${n} findings` : "No findings", value: String(n) })),
   ...(state.value?.own ? [{ label: state.value.own, value: "own" }] : []),
@@ -53,6 +87,7 @@ const problem = computed(() => lost.value || state.value?.error || notMade.value
       </div>
       <Tabs v-model="view" :tabs="[{ label: 'Report', value: 'report' }, { label: 'Components', value: 'components' }]" class="order-last w-full sm:order-none sm:w-auto sm:self-end" aria-label="What to look at" />
       <div class="ml-auto flex items-center gap-1.5">
+        <Button ref="button" :variant="inspector.inspecting ? 'primary' : 'ghost'" icon="square-dashed-mouse-pointer" :pressed="inspector.inspecting" :disabled="!answer" @click="inspect(!inspector.inspecting)">Inspect</Button>
         <Button variant="ghost" icon="download" :loading="making === 'pdf'" :disabled="!answer" @click="make('pdf')">PDF</Button>
         <Button variant="ghost" icon="download" :loading="making === 'docx'" :disabled="!answer" @click="make('docx')">Word</Button>
         <Tooltip v-if="canChoose" :content="dark ? 'Light' : 'Dark'">
@@ -74,12 +109,15 @@ const problem = computed(() => lost.value || state.value?.error || notMade.value
     <Notice v-if="problem" tone="danger" class="m-3" role="alert"><p>{{ problem }}</p></Notice>
     <ProblemList v-if="state" :problems="state.problems" :notes="state.notes" :behind="state.behind" />
 
-    <main class="min-h-0 flex-1">
-      <template v-if="answer">
-        <ReportView v-if="view === 'report'" :answer="answer" />
-        <ComponentsView v-else :answer="answer" />
-      </template>
-      <div v-else-if="!problem && !state?.problems.length" class="grid h-full place-items-center text-muted"><Spinner /></div>
-    </main>
+    <p role="status" class="sr-only">{{ selected }}</p>
+    <InspectorDock :open="inspector.inspecting && !inEditor" :state="inspector.state" class="min-h-0 flex-1">
+      <main ref="pages" class="h-full">
+        <template v-if="answer">
+          <ReportView v-if="view === 'report'" :answer="answer" :inspector="inspector" />
+          <ComponentsView v-else :answer="answer" :inspector="inspector" />
+        </template>
+        <div v-else-if="!problem && !state?.problems.length" class="grid h-full place-items-center text-muted"><Spinner /></div>
+      </main>
+    </InspectorDock>
   </div>
 </template>

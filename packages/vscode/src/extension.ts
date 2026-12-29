@@ -1,6 +1,7 @@
 import { workspace, type ExtensionContext } from "vscode";
 import { Checks } from "./checks";
 import { registerCommands } from "./commands";
+import { Inspector } from "./inspector";
 import { jsonSupport } from "./json";
 import { Kit } from "./kit";
 import { templateSupport } from "./language";
@@ -20,8 +21,9 @@ export async function activate(context: ExtensionContext): Promise<void> {
   const themes = new Themes();
   const reports = new Reports(context.workspaceState);
   const checks = new Checks(kit, themes, reports, context);
-  const previews = new Previews(kit, reports, context.extensionUri);
-  context.subscriptions.push(themes, reports, checks, themesView(themes, reports), reports.onDidChange((theme) => previews.again(theme)), templateSupport(kit, themes), jsonSupport(at("kit/schemas"), themes), registerCommands({ kit, themes, reports, previews, checks, shipped: at("kit/themes") }));
+  const inspector = new Inspector(themes, context.extensionUri);
+  const previews = new Previews(kit, reports, inspector, context.extensionUri);
+  context.subscriptions.push(themes, reports, checks, inspector, themesView(themes, reports), reports.onDidChange((theme) => previews.again(theme)), templateSupport(kit, themes), jsonSupport(at("kit/schemas"), themes), registerCommands({ kit, themes, reports, previews, checks, shipped: at("kit/themes") }));
   await themes.find();
 }
 

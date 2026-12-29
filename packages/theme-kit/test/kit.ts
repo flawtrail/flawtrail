@@ -17,7 +17,7 @@ export function kit(args: string[], cwd = inPackage("")): { code: number | null;
   const r = spawnSync(process.execPath, [...start, ...args], { cwd, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
   return { code: r.status, out: r.stdout, error: r.stderr };
 }
-export const kitRunning = (args: string[]): ChildProcess => spawn(process.execPath, [...start, ...args], { stdio: ["ignore", "pipe", "pipe"] });
+export const kitRunning = (args: string[], input: "ignore" | "pipe" = "ignore"): ChildProcess => spawn(process.execPath, [...start, ...args], { stdio: [input, "pipe", "pipe"] });
 
 /** The page of `dev`, and the program to end. */
 export async function devPage(args: string[]): Promise<{ url: string; running: ChildProcess }> {

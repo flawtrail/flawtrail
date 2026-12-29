@@ -35,6 +35,10 @@ Press the Flawtrail icon in the bar at the side of VS Code. All you can do with 
 
 - **Open Preview**, at the top right of a theme's files, shows a made-up report with 0, 5, 50 or 200 findings, all
   components, and the PDF and Word files.
+- **Inspect**, at the top of the preview, says where something on a page comes from. Press a chart: its line is marked in the
+  code, and **Flawtrail Inspector** below has its size on paper, the CSS rules and data it got, and why it is on that
+  page, with the numbers. **Open source** goes to the line. Or put the cursor on a line of a template, and what it made is marked on
+  the pages.
 - **Report** shows the theme with a report of your own instead: a JSON file that you or an agent wrote. The preview, the PDF,
   the Word file and **Check All Pages** use it. `flawtrail-theme reference report` in the [theme kit](../../docs/THEME-KIT.md) says how to write one.
 - **Problems** are at their file and line, each time you save.
@@ -43,6 +47,8 @@ Press the Flawtrail icon in the bar at the side of VS Code. All you can do with 
 - **Completion**, and an explanation when you point at something: components and their properties, everything a
   report has, helpers, the names your own `v-for` makes, the values in `theme.json` and `settings.json`, and CSS.
 - **Make a PDF** and **Make a Word File**.
+
+![A chart selected in the preview, with its line marked in the code and its size and page break in the panel below](pictures/inspect-dark.png)
 
 ![A mistake in a template, underlined and in the list of problems](pictures/problem-dark.png)
 
@@ -55,6 +61,8 @@ one folder work, at any depth. Folders whose name starts with a dot are left out
 
 - PDF, Word and **Check All Pages** need Chrome, Edge or Chromium. If yours is in an unusual place, set
   **Flawtrail: Chrome Path**. The preview needs none.
+- An agent such as Claude Code or Codex can see what you have selected, so you can ask it to "make this smaller" without saying what
+  *this* is. [How to connect it](../../docs/THEME-KIT.md#with-an-agent).
 - After a click in the preview the keyboard belongs to that page. Click in the code before you press F1 again.
 - A theme can't run code or load anything from elsewhere. Still, in a folder you haven't trusted nothing starts by itself:
   you choose the commands, and problems and completion wait.
