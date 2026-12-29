@@ -285,11 +285,11 @@ export function customerScope(user: Viewer): Where<"Customer"> {
   return wide ? among : (c) => and(among(c), c.engagements.some(teamScope(user)));
 }
 
-/** Prisma filter: report themes. One that is made for a customer can carry their name, and one that was never published is a draft for whoever makes themes. */
+/** Prisma filter: report themes. One that is made for a customer can carry their name, so only who can know of them sees it. One that was never published is a draft for whoever makes themes. */
 export const themeScope = (user: Viewer): Where<"Theme"> => (t) => {
-  const { customers } = user;
   if (user.outside) return nothing();
-  return and(can(user, "themes.manage") ? everything() : t.latestVersionId.isNotNull(), customers ? or(t.customers.none(), t.customers.some((c) => c.id.in([...customers]))) : everything());
+  const makes = can(user, "themes.manage");
+  return and(makes ? everything() : t.latestVersionId.isNotNull(), makes && !user.customers ? everything() : or(t.customers.none(), t.customers.some(customerScope(user))));
 };
 /** The ones a report can be given: a draft that nobody published yet isn't among them. */
 export const themesToChoose = (user: Viewer): Where<"Theme"> => (t) => and(themeScope(user)(t), and(t.archived.eq(false), t.latestVersionId.isNotNull()));

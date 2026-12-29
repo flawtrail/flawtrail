@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { parseThemeTokens, type ThemeOrigin, type ThemeTokens } from "@flawtrail/core";
-import { closeDb, count, printSubject, signToken, sql, themePrintSubject, there } from "@flawtrail/db";
+import { closeDb, count, printSubject, signToken, sql, storeAsset, themePrintSubject, there } from "@flawtrail/db";
 import { writeTheme } from "@flawtrail/plugin-kit/theme";
 import { testDatabase } from "../../worker/test/database";
 
@@ -24,6 +24,8 @@ for (const f of ["insights.ts", "customers.ts", ...(await readdir(UTILS))])
   if (f.endsWith(".ts")) for (const [name, value] of Object.entries(await import(/* @vite-ignore */ join(UTILS, f)))) vi.stubGlobal(name, value);
 const { accountOf, ACCOUNT } = await import("../server/utils/auth");
 const { publishThemeVersion, themeRevision } = await import("../server/utils/themes");
+const { shareTheme } = await import("../server/utils/shared-themes");
+const { filesOfTheme } = await import("../server/utils/theme-drafts");
 
 type Ev = { who: string | null; params: Record<string, string>; body?: unknown; query: Record<string, string>; headers: Record<string, string> };
 vi.stubGlobal("getRouterParam", (e: Ev, name = "id") => e.params[name]);
@@ -158,6 +160,23 @@ describe.skipIf(!hasDb)("themes and files", () => {
       expect(await bring(id, file((t) => (t.colors.primary = "#0a3d2e")))).toMatchObject({ status: 409, said: expect.stringContaining("Restore") });
       expect((await row(id)).draft).toEqual(before.draft);
     });
+  });
+
+  it("has only its own pictures and fonts in it, whatever file its draft names", async () => {
+    const e = await db.Engagement.create({ code: "KP-1", title: "Portal", type: "web_app", status: "active" });
+    const picture = (colour: string) => Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg"><path fill="${colour}" d="M0 0h1v1z"/></svg>`);
+    const logo = await storeAsset(picture("red"), { kind: "logo", userId: "kari" });
+    const pasted = await storeAsset(picture("blue"), { kind: "image", userId: "kari", engagementId: e.id });
+    const evidence = await storeAsset(Buffer.from("GET /accounts/1042 HTTP/1.1"), { kind: "evidence", originalName: "request.txt", userId: "kari" });
+    const id = await theme();
+    const draft = { identity: { logo: { assetId: logo.id }, logoInverse: { assetId: evidence.id } }, cover: { image: { assetId: pasted.id } } };
+    expect((await ask("themes/[id]/index.patch", { id, who: "jonas", body: { draft } })).status).toBe(200);
+
+    const exported = JSON.parse((await ask<string>("themes/[id]/export.get", { id, who: "jonas" })).got) as { assets: { id: string }[] };
+    expect(exported.assets.map((a) => a.id)).toEqual([logo.id]);
+    expect((await filesOfTheme(await row(id))).assets.map((a) => a.id)).toEqual([logo.id]);
+    const { file } = await shareTheme(await row(id), { id: "quiet", name: "Quiet", version: "1.0.0", description: "Few lines.", publisher: "Mossgate", license: "MIT", source: "", fonts: {}, pictures: ["cover.image"] });
+    expect(JSON.stringify(file)).not.toContain(picture("blue").toString("base64"));
   });
 
   describe("the draft as a PDF or Word file", () => {

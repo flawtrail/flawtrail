@@ -144,7 +144,7 @@ export function readLogFile(text: string, zone: string, now: Date): LogFile {
   const [head = [], ...lines] = readCsv(text, LOG_FILE_MAX + 1);
   const file: LogFile = { rows: [], columns: [], ignored: [], problems: [], cut: 0, secrets: 0, more: lines.length > LOG_FILE_MAX, unsure: false };
   const at = new Map<Column, number>();
-  const names = head.map((h) => h.trim().toLowerCase().replace(/[_-]+/g, " ").replace(/\s*\((?:utc|local|iso)\)$/, ""));
+  const names = head.map((h) => h.trim().toLowerCase().replace(/[\s_-]+/g, " ").replace(/ ?\((?:utc|local|iso)\)$/, ""));
   names.forEach((n, i) => {
     let column = COLUMN.get(n);
     // "End time" is all there is of the end, unless another column has the day.

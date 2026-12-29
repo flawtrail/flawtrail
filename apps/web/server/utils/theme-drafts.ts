@@ -9,7 +9,7 @@ import { ThemeFileError, themeFromFiles, themeToFiles } from "@flawtrail/plugin-
 import { checkReadTheme, placeProblem } from "@flawtrail/renderer/theme-files";
 import type { AgentThemeChange } from "./agent-tools";
 import { flawtrailVersion } from "./plugins/version";
-import { librarySame, placeAssets, themeComponents, themeSlug, type ShareDetails } from "./shared-themes";
+import { librarySame, placeAssets, storedThemeAssets, themeComponents, themeSlug, type ShareDetails } from "./shared-themes";
 import { openTheme } from "./theme-sources";
 
 // A theme's draft as the files of the folder it can be kept in, and those files
@@ -69,7 +69,7 @@ export async function filesOfTheme(t: Stored): Promise<{ files: ThemeFiles; asse
   const tokens = parseThemeTokens(t.draft);
   const [shared, origin] = [t.shared as Partial<ShareDetails> | null, t.origin as ThemeOrigin | null];
   const licenses = { ...origin?.fonts, ...shared?.fonts };
-  const rows = new Map((await db.Asset.where((a) => a.id.in(themeAssetIds(tokens))).all()).map((a) => [a.id, a]));
+  const rows = new Map((await storedThemeAssets(tokens)).map((a) => [a.id, a]));
   const assets = [...new Set(themeAssetIds(tokens))].flatMap((id): ThemeAsset[] => {
     const a = rows.get(id);
     if (!a) return [];

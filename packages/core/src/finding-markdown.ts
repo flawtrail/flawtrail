@@ -405,7 +405,7 @@ export function readMarkdown(markdown: string, address: (src: string) => string 
 export function linesOf(text: string): string[] {
   const rows = text.split("\n");
   return rows.flatMap((line, i) => {
-    if (FENCE.test(line) || !line.trim() || /^\s*\|?\s*:?-{2,}/.test(line)) return [];
+    if (FENCE.test(line) || !line.trim() || /^\s*(?:\|\s*)?:?-{2,}/.test(line)) return [];
     if (line.trim().startsWith("|")) return /^\s*\|\s*:?-{2,}/.test(rows[i + 1] ?? "") ? [] : [line.replace(/^\s*\||\|\s*$/g, "").split("|").map((c) => c.trim()).filter(Boolean).join(" ")];
     return [line.replace(/^\s*(?:[-*+•]|\d+[.)])\s+/, "")];
   });

@@ -120,13 +120,16 @@ function webp(b: Buffer): Buffer {
   return Buffer.concat([head, body]);
 }
 
-const svg = (b: Buffer) =>
-  Buffer.from(
-    b
-      .toString("utf8")
-      .replace(/<!--[\s\S]*?-->/g, "")
-      .replace(/<metadata[\s>][\s\S]*?<\/metadata>|<metadata\s*\/>/gi, "")
-      .replace(/<sodipodi:namedview[\s>][\s\S]*?(?:<\/sodipodi:namedview>|\/>)/gi, "")
-      .replace(/\s(?:inkscape|sodipodi):[\w-]+\s*=\s*(?:"[^"]*"|'[^']*')/gi, ""),
-    "utf8",
-  );
+/** Takes these parts out. After the last `end` it doesn't look: a drawing full of starts without an end would take hours. */
+function without(text: string, part: RegExp, end: RegExp): string {
+  let last = 0;
+  for (const m of text.matchAll(end)) last = m.index + m[0].length;
+  return text.slice(0, last).replace(part, "") + text.slice(last);
+}
+
+function svg(b: Buffer): Buffer {
+  let text = without(b.toString("utf8"), /<!--[\s\S]*?-->/g, /-->/g);
+  text = without(text, /<metadata[\s>][\s\S]*?<\/metadata>/gi, /<\/metadata>/gi).replace(/<metadata\s*\/>/gi, "");
+  text = without(text, /<sodipodi:namedview[\s>][\s\S]*?(?:<\/sodipodi:namedview>|\/>)/gi, /<\/sodipodi:namedview>|\/>/gi);
+  return Buffer.from(text.replace(/\s(?:inkscape|sodipodi):[\w-]+\s*=\s*(?:"[^"]*"|'[^']*')/gi, ""), "utf8");
+}

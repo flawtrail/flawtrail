@@ -40,7 +40,7 @@ For somebody who needs the report once and no account, there is
 | Role | What they see | What they do |
 |---|---|---|
 | **Customer contact** | Everything delivered to their company | Assign findings, request retests, accept risk, comment |
-| **System owner** | Findings on the systems they own | The same, for those systems |
+| **System owner** | Findings on the systems they own, and the whole report of an engagement that has one of them | The same, for those systems |
 | **Developer** | Findings they were asked to fix, and those on systems they work on | Work on the fix, request a retest, comment |
 | **Viewer** | Everything delivered to their company | Reads |
 

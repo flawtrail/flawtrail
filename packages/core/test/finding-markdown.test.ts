@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { linesOf } from "../src/finding-markdown";
 import { build, docPlainText, docToMarkdown, pictureFiles, placePictures, readFindings, writeFinding, type DocNode, type FileFinding, type FindingToWrite } from "../src/index";
 import { stopwatch } from "./worked";
 
@@ -289,5 +290,6 @@ it("takes no time over a file made to be slow", () => {
     read(`---\n${`${s}\n`.repeat(50_000 / (s.length + 1))}---\nx`);
     read(`# A\n## Evidence\n${`${s}\n`.repeat(50_000 / (s.length + 1))}`);
   }
+  linesOf(`${" ".repeat(200_000)}a`);
   expect(worked()).toBeLessThan(8000);
 });

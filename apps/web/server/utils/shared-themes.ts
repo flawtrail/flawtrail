@@ -103,10 +103,14 @@ export async function themeComponents(tokens: ThemeTokens): Promise<CustomCompon
   return all.filter((c) => used.has(c.name)).map(asInput);
 }
 
+/** The logos, pictures and fonts of a theme. Its draft can name any file, so what belongs to an engagement or a finding isn't among them. */
+export const storedThemeAssets = (t: ThemeTokens) =>
+  db.Asset.where((a) => and(a.id.in(themeAssetIds(t)), a.kind.in(["logo", "image", "font"]), a.engagementId.isNull())).all();
+
 /** A theme as one file, with every logo, picture and font in it. */
 export async function themeExportOf(t: { name: string; description: string; draft: unknown }): Promise<ThemeExport> {
   const tokens = parseThemeTokens(t.draft);
-  const assets = await db.Asset.where((a) => a.id.in(themeAssetIds(tokens))).all();
+  const assets = await storedThemeAssets(tokens);
   return {
     format: "flawtrail-theme",
     formatVersion: 1,
@@ -400,7 +404,7 @@ export async function shareTheme(t: { id: string; draft: unknown; origin: unknow
   const to = new Map<string, string>();
   const assets: SharedTheme["assets"] = [];
   const drawings: Record<string, string> = {};
-  const stored = new Map((await db.Asset.where((a) => a.id.in(themeAssetIds(ready.tokens))).all()).map((a) => [a.id, a]));
+  const stored = new Map((await storedThemeAssets(ready.tokens)).map((a) => [a.id, a]));
   const demos: string[] = Object.values(DEMO_ASSETS);
   for (const id of themeAssetIds(ready.tokens)) {
     const drawn = demos.includes(id) ? demoAsset(id, ready.tokens) : null;

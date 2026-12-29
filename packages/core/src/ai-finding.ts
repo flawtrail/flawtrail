@@ -84,7 +84,7 @@ export function readProof(raw: string, name = ""): Proof {
 
 /** Something that already ends in "…" was shortened before, by us or by the tester. */
 const cut = (v: string) => (v.endsWith("…") ? v : v.length <= 8 ? "…" : `${v.slice(0, 6)}…`);
-const SECRET_HEADER = /^((?:proxy-)?authorization|x-(?:api|auth|access|amz-security|csrf|xsrf)[\w-]*|api-?key|apikey|[\w-]*(?:token|secret)[\w-]*):([ \t]*)(.+)$/gim;
+const SECRET_HEADER = /^((?:proxy-)?authorization|x-(?:api|auth|access|amz-security|csrf|xsrf)[\w-]*|api-?key|apikey|(?=[\w-]*(?:token|secret))[\w-]+):([ \t]*)(.+)$/gim;
 const COOKIE_HEADER = /^(cookie|set-cookie):([ \t]*)(.+)$/gim;
 const JWT = /\b(eyJ[\w-]{5,})\.[\w-]{5,}\.[\w-]*/g;
 const FIELD = /(["']?(?:password|passwd|pwd|secret|client_secret|access_token|refresh_token|id_token|api_?key|private_key)["']?\s*[:=]\s*)("(?:[^"\\\n]|\\.)*"|'[^'\n]*'|[^\s&"',;}]+)/gi;

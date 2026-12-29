@@ -311,6 +311,17 @@ describe.skipIf(!hasDb)("report themes and agents", () => {
       await expect(setDefault(asked({ params: { id: t.id } }))).rejects.toMatchObject(refused(409, "Publish this theme first"));
     });
 
+    it("that is a customer's is only seen by whoever manages themes or tests for them", async () => {
+      const themeId = await theme("Harbour Bank");
+      await db.Customer.create({ id: "harbour", key: "HARBOUR", name: "Harbour Bank", themeId });
+      const seen = async (id: string) => count(db.Theme.where({ id: themeId }).where(themeScope(await person(id))));
+      expect([await seen("ingrid"), await seen("jonas")]).toEqual([1, 0]);
+      const e = await db.Engagement.create({ code: "PT-1", title: "Online bank", type: "web_app", customerId: "harbour" });
+      await db.EngagementMember.create({ engagementId: e.id, userId: "jonas", role: "tester" });
+      expect(await seen("jonas")).toBe(1);
+      expect(await count(db.Theme.where({ id: house }).where(themeScope(await person("jonas"))))).toBe(1);
+    });
+
     it("can't have the name of another", async () => {
       await expect(make(await withKey(), { name: "house STYLE" })).rejects.toMatchObject({ statusCode: 409, data: { id: house } });
     });

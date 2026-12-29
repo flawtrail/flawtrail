@@ -54,6 +54,12 @@ describe("pictures that leave the organisation", () => {
     expect(withoutMetadata(Buffer.from(svg)).toString()).toBe('<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0h1"/></svg>');
   });
 
+  it("takes no time over a drawing made to be slow", () => {
+    const started = performance.now();
+    for (const part of ["<!--", "<metadata ", "<sodipodi:namedview "]) for (const end of ["", "<metadata/>"]) withoutMetadata(Buffer.from(`<svg>${part.repeat(1024 * 1024 / part.length)}${end}`));
+    expect(performance.now() - started).toBeLessThan(3000);
+  });
+
   it("lose what comes after their end, or in a part nobody knows", () => {
     const chunk = (kind: string, data: Buffer) => Buffer.concat([u32(data.length), text(kind), data, u32(0)]);
     const whole = [Buffer.from("89504e470d0a1a0a", "hex"), chunk("IHDR", Buffer.alloc(13, 1)), chunk("IDAT", Buffer.alloc(40, 7)), chunk("IEND", Buffer.alloc(0))];

@@ -312,7 +312,7 @@ const paragraph = (s: string, steps: Steps) =>
         return line;
       }
       if (/^\s*\[[^\]]+\]:/.test(line)) return line.replace("]:", "\\]:");
-      if (/^[-:|\s]*-[-:|\s]*$/.test(line)) return line.replace("-", "\\-");
+      if (line.includes("-") && /^[-:|\s]*$/.test(line)) return line.replace("-", "\\-");
       return /^\s*(?:#{1,6}(?:\s|$)|>|[-+*](?:\s|$)|(?:\*\s*){3,}$|(?:_\s*){3,}$)/.test(line) || FENCE.test(line) ? line.replace(/\S/, "\\$&") : line;
     })
     .join("\n");

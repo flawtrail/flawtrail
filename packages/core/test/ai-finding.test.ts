@@ -48,7 +48,7 @@ describe("keeping secrets back", () => {
   });
   it("is quick on hostile input", () => {
     const worked = stopwatch();
-    for (const s of ["a-".repeat(32_000), 'password="'.repeat(6000), "eyJ".repeat(20_000), "-----BEGIN PRIVATE KEY-----".repeat(2000)]) maskSecrets(s);
+    for (const s of ["a-".repeat(32_000), 'password="'.repeat(6000), "eyJ".repeat(20_000), "-----BEGIN PRIVATE KEY-----".repeat(2000), "token-".repeat(40_000)]) maskSecrets(s);
     expect(worked()).toBeLessThan(2000);
   });
 });

@@ -177,6 +177,7 @@ describe("content as Markdown", () => {
   it("isn't kept busy by a long text full of signs", () => {
     const worked = stopwatch();
     for (const s of ["*a ", "_a", "a_ ", "`", "a` ", "~~", "\\", "[", "](", "https://", "1. ", "&", "<a", "- : | "]) docToMarkdown(doc(p(s.repeat(100_000 / s.length)), p(...Array.from({ length: 5000 }, () => b(s)))));
+    for (const s of ["-", "- ", "|-", "* ", "_ "]) docToMarkdown(doc(p(`${s.repeat(100_000 / s.length)}a`)));
     expect(worked()).toBeLessThan(2000);
   });
   it("lets the caller place pictures, and copes with nothing", () => {

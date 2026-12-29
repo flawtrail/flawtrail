@@ -16,15 +16,26 @@ AI agents and system owners work on the same findings. [The website](https://fla
 **Good to know before you use it for real work:** few people have used it yet, and no outside firm has tested its security.
 Keep [backups](docs/OPERATIONS.md#back-up), and [tell us](https://github.com/flawtrail/flawtrail/issues/new/choose) what doesn't work.
 
-**Nothing has to be done when you update** from a trial version. New since 0.1.0-beta.19:
+**Nothing has to be done when you update** from a trial version. This is new since 0.1.0-beta.19.
+
+### Security
+
+We went through all of it once more before this version. Found by us, and fixed:
+
+- Whoever designs report themes could get a file out of an engagement they aren't on, by naming it in a theme and
+  exporting that. They had to know its long id. A theme gives out nothing but logos, pictures and fonts now.
+- Consultants and testers who only see their own engagements saw the themes of customers they don't test for, with
+  the customer's name and logo in them.
+- A finding, a log file, a drawing or a report theme that was made to be slow could keep the server busy for seconds or
+  longer, or use up its memory. It took somebody with an account or a key.
+- A picture in a finding could point at an export. The activity log then said that whoever read the finding had
+  downloaded it.
+- `flawtrail-theme` and `flawtrail-plugin` print what is in a theme or plugin without what steers the terminal.
+
+### Also
 
 - A program that sends a large request without its length is told what is missing. It only heard that the request was
   too large. `flawtrail import` 0.2.0 did this with every scan of more than 1 MB: update it to 0.3.0.
-- A report theme that asks for far too much, such as a list doubled again and again, is stopped before it uses up the
-  server's memory. A few such cases weren't counted.
-- A picture in a finding can't point at an export, which noted in the activity log that whoever read the finding had
-  downloaded it.
-- `flawtrail-theme` and `flawtrail-plugin` leave out what a theme or plugin has in its texts to steer the terminal.
 - The cookie for shortcuts of a single letter is only set when you turn them off.
 
 ## 0.1.0-beta.19

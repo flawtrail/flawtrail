@@ -122,6 +122,12 @@ describe("a log from elsewhere", () => {
   const now = new Date("2026-12-20T12:00:00Z");
   const read = (text: string, zone = "Europe/Oslo") => readLogFile(text, zone, now);
 
+  it("takes no time over a first line made to be slow", () => {
+    const started = performance.now();
+    for (const s of ["- ", " _"]) read(`a${s.repeat(50_000)}a`);
+    expect(performance.now() - started).toBeLessThan(1500);
+  });
+
   it("comes in with the names other tools use", () => {
     const f = read(['Start Date,End Date,Source IP,Destination,Tool,User Context,Command,Description,Output,Result,Operator,Odd', '2026-12-04 14:05:10,2026-12-04 14:20:00,10.8.0.4,10.20.3.0/24,nmap,,nmap -sV 10.20.3.0/24,Port scan,"2 hosts, up",Two web servers,Jonas Berg,7'].join("\r\n"));
     expect(f).toMatchObject({ ignored: ["Odd"], problems: [], cut: 0, secrets: 0, more: false, unsure: false });
