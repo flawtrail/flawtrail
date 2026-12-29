@@ -44,7 +44,10 @@ drawing or a size there, and run
 ## Our other repositories
 
 Each has a banner of its own at the top of its README, with something of what is in it in
-front of the same shore. `banners.ts` draws them, light and dark, 1600 × 400:
+front of the same shore. `banners.ts` draws them, light and dark, 1600 × 400. It also draws
+`social.png`, 1280 × 640, which a link to that repository shows elsewhere: upload it on GitHub under
+*Settings → General → Social preview*. This repository and
+`.github` have `link.png` there.
 
 ```sh
 node brand/banners.ts flawtrail-go ../flawtrail-go/.github

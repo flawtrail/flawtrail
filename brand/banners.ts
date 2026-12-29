@@ -1,6 +1,8 @@
-// The banner at the top of the README of each of our other repositories, light and dark:
-// `node brand/banners.ts plugins ../plugins/.github` writes banner-light.png and
-// banner-dark.png to that folder. Needs Chrome, and `pnpm install` for the fonts.
+// The banner at the top of the README of each of our other repositories, light and dark,
+// and the picture a link to it shows elsewhere: `node brand/banners.ts plugins some-folder`
+// writes banner-light.png, banner-dark.png and social.png to that folder. The first two
+// belong in the repository's .github, the third under Settings → General → Social preview.
+// Needs Chrome, and `pnpm install` for the fonts.
 //
 // They belong to the one of this repository (social/github-readme-*.png): the same size,
 // name, colours and shore. In front of the shore stands something of that repository, as it
@@ -21,10 +23,17 @@ const icons = ["jira", "github", "slack", "hackerone", "bounty", "scanners", "at
 /** From dark to light, so that each can be told from the one behind it. */
 const covers = ["mosaic", "stripes", "fathom", "perimeter"];
 
-interface Banner { says: string; shows: () => string; style: string }
+interface Banner {
+  says: string;
+  shows: () => string;
+  style: string;
+  /** The headline of the picture of a link, where it stands alone. */
+  link?: string;
+}
 const BANNERS: Record<string, Banner> = {
   "plugins": {
     says: "Plugins and report themes",
+    link: "Plugins and report themes",
     shows: () => `
       <div class="icons">${icons.map((id) => `<img src="${data("image/svg+xml", here(`../plugins/${id}/icon.svg`))}">`).join("")}</div>
       <div class="covers">${covers.map((id) => `<img src="${data("image/webp", here(`../apps/website/public/pictures/paper-${id}-cover.webp`))}">`).join("")}</div>`,
@@ -36,17 +45,20 @@ const BANNERS: Record<string, Banner> = {
   },
   "flawtrail-go": {
     says: "For Go and the terminal",
+    link: "Go library and CLI",
     shows: () => `<pre class="dark panel"><i>$</i> flawtrail log at 08:47\n<b>We were working then</b></pre>`,
     style: `pre { left: 736px; top: 96px; font-size: 48px; }`,
   },
   "flawtrail-python": {
     says: "For Python",
+    link: "Pentest findings from Python",
     shows: () => `<pre class="panel"><em>with</em> engagement.<u>log</u>(<q>"ffuf"</q>):\n    ...  <i># your own work</i>\nfinding.evidence.<u>add</u>(<q>"shot.png"</q>)</pre>`,
     style: `pre { left: 704px; top: 76px; font-size: 40px; }`,
   },
   // A request becomes a finding, over the path that the logo is made of.
   "flawtrail-burp": {
     says: "For Burp Suite",
+    link: "Burp Suite extension",
     shows: () => `
       <svg class="way" viewBox="0 0 400 200" width="400" height="200"><path d="M20 0v40a72 72 0 0 0 72 72h136"/></svg>
       <pre class="panel"><u>GET</u> /api/orders/7\n<q>200</q> <i>OK</i></pre>
@@ -63,6 +75,7 @@ const BANNERS: Record<string, Banner> = {
   // Two parts of the page, as whoever found something sees them.
   "vdp": {
     says: "Security reports from anyone",
+    link: "Security reports from anyone",
     shows: () => `
       <div class="panel page"><h2>Found a<br>vulnerability?</h2><b>Report it</b></div>
       <div class="panel times"><p>Fixed within</p>${[["critical", "Critical", "7 days"], ["high", "High", "30 days"], ["medium", "Medium", "90 days"]].map(([s, word, time]) => `<div><span style="background:var(--sk-sev-${s}-soft);color:var(--sk-sev-${s}-ink)">${word}</span>${time}</div>`).join("")}</div>`,
@@ -92,13 +105,34 @@ const font = (name: string, file: string) => {
   return `@font-face { font-family: "${name} Variable"; font-weight: 100 900; src: url(${data("font/woff2", from.resolve(`@fontsource-variable/${file}/files/${file}-latin-wght-normal.woff2`))}); }`;
 };
 
-function page({ says, shows, style }: Banner, dark: boolean): string {
+type Look = "light" | "dark" | "social";
+const SIZE = { light: [1600, 400], dark: [1600, 400], social: [1280, 640] } as const;
+
+/** What a banner shows stands below the headline here, instead of beside it. */
+const AS_LINK = `
+    body { width: 1280px; height: 640px; }
+    .shore { mask-image: linear-gradient(to right, transparent 760px, black 1130px); }
+    .name { left: 84px; top: 58px; height: auto; display: block; }
+    .name h1 { gap: 14px; font-size: 62px; }
+    .name p { margin-top: 26px; font: 800 72px/1.1 "Manrope Variable"; letter-spacing: -0.05em; color: var(--sk-ink); }
+    .shows { left: 0; top: 0; transform-origin: 0 0; }`;
+/** As large as there is room for, from the left edge of the headline. */
+function fit() {
+  const all = document.querySelector<HTMLElement>(".shows")!, boxes = [...all.children].map((e) => e.getBoundingClientRect());
+  const left = Math.min(...boxes.map((b) => b.left)), top = Math.min(...boxes.map((b) => b.top));
+  const width = Math.max(...boxes.map((b) => b.right)) - left, height = Math.max(...boxes.map((b) => b.bottom)) - top;
+  const scale = Math.min(1112 / width, 306 / height);
+  all.style.transform = `translate(84px, ${276 + (306 - height * scale) / 2}px) scale(${scale}) translate(${-left}px, ${-top}px)`;
+}
+
+function page(banner: Banner, look: Look): string {
+  const { says, shows, style, link } = banner, dark = look === "dark", social = look === "social";
   return `<!doctype html><html class="${dark ? "dark" : "light"}"><style>
     ${readFileSync(here("../packages/design/src/styles/tokens.css"), "utf8")}
     ${font("Inter", "inter")}${font("Manrope", "manrope")}${font("JetBrains Mono", "jetbrains-mono")}
     * { margin: 0; box-sizing: border-box; }
     body { position: relative; width: 1600px; height: 400px; overflow: hidden; background: ${dark ? "#1c1d38" : "#eeedff"}; color: var(--sk-ink); font-family: "Inter Variable"; }
-    body > * { position: absolute; }
+    body > *, .shows > * { position: absolute; }
     .shore { inset: 0; mask-image: linear-gradient(to right, transparent 650px, black 1000px); }
     .name { left: 96px; top: 0; height: 100%; display: flex; flex-direction: column; justify-content: center; }
     .name h1 { display: flex; align-items: center; gap: 21px; font: 800 104px/1.04 "Manrope Variable"; letter-spacing: -0.045em; }
@@ -110,9 +144,10 @@ function page({ says, shows, style }: Banner, dark: boolean): string {
     pre :is(i, em, u, q) { font-style: normal; text-decoration: none; quotes: none; }
     pre i { color: var(--sk-code-quiet); } pre em { color: var(--sk-code-tag); } pre u { color: var(--sk-code-name); } pre q { color: var(--sk-code-string); }
     ${style}
+    ${social ? AS_LINK : ""}
   </style><body>
-    <img class="shore" src="${data("image/png", here(`social/github-readme-${dark ? "dark" : "light"}.png`))}">
-    <div class="name"><h1>${mark(129)}Flawtrail</h1><p>${says}</p></div>${shows()}
+    <img class="shore" src="${data("image/png", here(social ? "social/link.png" : `social/github-readme-${look}.png`))}">
+    <div class="name"><h1>${mark(social ? 78 : 129)}Flawtrail</h1><p>${(social && link) || says}</p></div><div class="shows">${shows()}</div>
   </body></html>`;
 }
 
@@ -126,11 +161,13 @@ const { chromium } = createRequire(here("../apps/web/package.json"))("@playwrigh
 const browser = await chromium.launch({ channel: "chrome" });
 try {
   mkdirSync(folder, { recursive: true });
-  for (const look of ["light", "dark"]) {
-    const tab = await browser.newPage({ viewport: { width: 1600, height: 400 } });
-    await tab.setContent(page(banner, look === "dark"));
+  for (const look of ["light", "dark", "social"] as const) {
+    const [width, height] = SIZE[look];
+    const tab = await browser.newPage({ viewport: { width, height } });
+    await tab.setContent(page(banner, look));
     await tab.evaluate(() => document.fonts.ready);
-    await tab.screenshot({ path: join(folder, `banner-${look}.png`) });
+    if (look === "social") await tab.evaluate(fit);
+    await tab.screenshot({ path: join(folder, look === "social" ? "social.png" : `banner-${look}.png`) });
   }
 } finally {
   await browser.close();
