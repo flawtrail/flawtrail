@@ -89,8 +89,8 @@ function done(r: PaginateResult) {
   if (before > r.pages.length && !glance.value) void goTo(r.pages.length);
   else look();
 }
-// Another report may be longer: the same page of it, when it has that many.
-watch(paper, () => void keepPlace(() => {}));
+// On paper of another size the same height is another page.
+watch([() => paper.value.width, () => paper.value.height], () => void keepPlace(() => {}));
 </script>
 
 <template>

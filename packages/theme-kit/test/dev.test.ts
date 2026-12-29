@@ -83,3 +83,21 @@ it.skipIf(!hasChrome)("is light or dark as its address says, and has a button fo
   expect([await colours(), !!(await button())]).toEqual(["light", false]);
   await page.close();
 }, 60_000);
+
+it.skipIf(!hasChrome)("leaves the reader at the same line when something is saved", async () => {
+  const page = await (await chrome()).newPage();
+  await page.goto(url);
+  await page.waitForSelector(".sk-paged > .sk-page:nth-child(3)");
+  const place = () => page.$eval('[aria-label="The report"]', (el) => Math.round(el.scrollTop));
+  const colour = () => page.$eval(".sk-paged > .sk-page", (el) => getComputedStyle(el).getPropertyValue("--d-primary").trim());
+  await page.$eval('[aria-label="The report"]', (el) => (el.scrollTop = 230));
+  const before = await colour();
+  expect([await place(), before]).toEqual([230, expect.stringMatching(/^#/)]);
+  change("theme.json", `"primary": "${before}"`, '"primary": "#5a2a3d"');
+  await vi.waitFor(async () => expect(await colour()).toBe("#5a2a3d"), later);
+  // The pages are laid out once more after that.
+  await page.waitForNetworkIdle();
+  await page.evaluate(() => new Promise((done) => setTimeout(done, 500)));
+  expect(await place()).toBe(230);
+  await page.close();
+}, 30_000);
