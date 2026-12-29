@@ -38,7 +38,6 @@ const emit = defineEmits<{
   error: [err: unknown];
 }>();
 
-const rootComp = ref<InstanceType<typeof DocumentRoot> | null>(null);
 const source = ref<HTMLElement | null>(null);
 const host = ref<HTMLElement | null>(null);
 const pageCount = ref(0);
@@ -158,7 +157,7 @@ defineExpose({ refresh: () => schedule(0), pageCount, busy, host });
 </script>
 
 <template>
-  <DocumentRoot ref="rootComp" :ctx="ctx" class="sk-paged-root">
+  <DocumentRoot :ctx="ctx" class="sk-paged-root">
     <!-- Before its source: a drawing's url(#gradient) takes the first of that id, and draws nothing from a hidden one. -->
     <div ref="host" class="sk-paged" />
     <div ref="source" class="sk-source" hidden>

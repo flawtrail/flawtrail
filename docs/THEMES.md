@@ -135,16 +135,6 @@ engagement that gets another theme starts with the newest version of that one.
 Whoever can change the engagement can do this. The versions of a theme, under **⋯ → Versions**,
 say how many engagements stay on each.
 
-### Themes you had before they had versions
-
-Up to 0.1.0-beta.11, the themes that came with Flawtrail didn't say which version they were.
-When you update, Flawtrail recognises the ones it made and notes which version they started from.
-Nothing else changes: no new version, and every report looks as it did. What you changed since
-counts as yours, and stays when you take an update.
-
-It only does this when it is certain. A theme it doesn't recognise is left as it is and gets no
-updates. Start a new theme from the built-in one if you want them.
-
 ## Share a theme
 
 1. Choose **Share this theme** in the theme's menu.

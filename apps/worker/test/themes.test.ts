@@ -1,22 +1,18 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { gunzipSync } from "node:zlib";
 import { Client } from "pg";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { sameValues, type ThemeOrigin } from "@flawtrail/core";
-import { closeDb, count, db, json, sql, there } from "@flawtrail/db";
+import { closeDb, count, db, sql } from "@flawtrail/db";
 import { install } from "../../../packages/db/src/setup/install";
 import { migrate } from "../../../packages/db/src/setup/migrate";
-import { markShippedThemes, shippedThemes } from "../../../packages/db/src/setup/themes";
+import { shippedThemes } from "../../../packages/db/src/setup/themes";
 
-// What an installation has when it is new, and what becomes of one that had its
-// themes before they had versions. Empties tables, so it has its own database.
+// What an installation has when it is new, so it has its own database.
 const testDb = process.env.TEST_DATABASE_URL;
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
-type Tokens = { identity: { companyName: string }; colors: { primary: string }; [key: string]: unknown };
-/** The themes as v0.1.0-beta.11 made them. Those of beta.7 to beta.10 were the same, value for value. */
-const RELEASED: Record<string, { name: string; description: string; tokens: Tokens }> = JSON.parse(gunzipSync(readFileSync(join(import.meta.dirname, "fixtures/themes-beta.11.json.gz"))).toString("utf8"));
+type Tokens = { identity: { companyName: string } };
 const versions: Record<string, Record<string, string>> = JSON.parse(readFileSync(join(import.meta.dirname, "../../../themes/versions.json"), "utf8"));
 
 describe.skipIf(!testDb)("the report themes that come with Flawtrail", () => {
@@ -40,22 +36,8 @@ describe.skipIf(!testDb)("the report themes that come with Flawtrail", () => {
     await closeDb();
     await admin(`DROP DATABASE IF EXISTS "${NAME}" WITH (FORCE)`);
   });
-  beforeEach(async () => {
-    await db.run(sql`TRUNCATE "Theme", "ThemeVersion", "User" CASCADE`);
-  });
 
-  /** A theme the way it was made before: no word about where it is from. */
-  async function old(tokens: object, { name = "Ours", later = [] as object[], archived = false } = {}) {
-    const theme = await db.Theme.create({ name, draft: json(later.at(-1) ?? tokens), archived });
-    for (const [i, t] of [tokens, ...later].entries()) {
-      const v = await db.ThemeVersion.create({ themeId: theme.id, number: i + 1, tokens: json(t), note: i ? "" : "First version" });
-      there(await db.Theme.where({ id: theme.id }).updateFirst({ latestVersionId: v.id }));
-    }
-    return theme.id;
-  }
   const all = () => db.Theme.orderBy((t) => t.id.asc()).include("versions", (t) => t.orderBy((th) => th.number.asc())).all();
-  /** Everything a report can see of the themes. */
-  const visible = async () => (await all()).map(({ origin: _, updatedAt: __, versions: v, ...t }) => ({ ...t, versions: v.map(({ origin: ___, ...x }) => x) }));
 
   it("are in a new installation with where they are from, and without the internet", async () => {
     vi.stubGlobal("fetch", () => Promise.reject(new Error("no internet")));
@@ -78,46 +60,5 @@ describe.skipIf(!testDb)("the report themes that come with Flawtrail", () => {
       expect(t.versions).toHaveLength(1);
       expect(t.versions[0]).toMatchObject({ number: 1, note: "First version", tokens: t.draft, origin: t.origin });
     }
-    // The next start has nothing to say about them.
-    expect(await markShippedThemes(db)).toBe(0);
-  });
-
-  it.each(Object.keys(RELEASED))("are recognised in an installation that has %s from before, changed or not, and nothing in it changes", async (id) => {
-    const { tokens } = RELEASED[id]!;
-    const own = { ...tokens, identity: { ...tokens.identity, companyName: "Nordlys Energi" } };
-    const changed = { ...own, colors: { ...own.colors, primary: "#123456" } };
-    await old(tokens);
-    await old(own, { name: "Renamed", later: [changed] });
-    await old(own, { name: "Put away", archived: true });
-    const before = await visible();
-
-    // Two servers at once, and again at the next start.
-    const [a, b] = await Promise.all([markShippedThemes(db), markShippedThemes(db)]);
-    expect(a + b).toBe(3);
-    const marked = await all();
-    expect(await markShippedThemes(db)).toBe(0);
-    expect(await all()).toEqual(marked);
-
-    expect(await visible()).toEqual(before);
-    for (const t of marked) {
-      const origin = t.origin as unknown as ThemeOrigin;
-      expect(origin).toMatchObject({ source: "bundled", id, version: "1.0.0", sha256: versions[id]!["1.0.0"], trust: "official", todo: [] });
-      // What it began as: anything else was changed here, and an update leaves it alone.
-      expect(origin.base).toEqual(t.versions[0]!.tokens);
-      for (const v of t.versions) expect(v.origin).toEqual(t.origin);
-    }
-  });
-
-  it("are left alone when it isn't certain that they are ours", async () => {
-    const { tokens } = RELEASED.corporate!;
-    await old({ ...tokens, colors: { ...tokens.colors, primary: "#14365e" } }, { name: "Another colour from the start", later: [tokens] });
-    await old({ ...tokens, labels: [] }, { name: "Other labels" });
-    await old({ colors: { primary: "#14365d" } }, { name: "Made by hand" });
-    await db.Theme.create({ name: "Never published", draft: json(tokens) });
-    const mine = { source: "file", id: "ours", sha256: "a".repeat(64) };
-    there(await db.Theme.where({ id: await old(tokens, { name: "Has an origin already" }) }).updateFirst({ origin: mine }));
-    const before = await all();
-    expect(await markShippedThemes(db)).toBe(0);
-    expect(await all()).toEqual(before);
   });
 });

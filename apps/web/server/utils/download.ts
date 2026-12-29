@@ -1,4 +1,5 @@
 import type { H3Event } from "h3";
+import { sayError } from "./say";
 
 /** The header that names a file, whatever is in the name: older programs get it without the letters they can't read. */
 export const contentDisposition = (name: string, how: "attachment" | "inline" = "attachment") =>
@@ -10,5 +11,5 @@ export const contentDisposition = (name: string, how: "attachment" | "inline" = 
  */
 export function askedForByPerson(event: H3Event): void {
   const wanted = getHeader(event, "sec-fetch-dest");
-  if (wanted && wanted !== "document" && wanted !== "empty") throw createError({ statusCode: 403, statusMessage: "This is a file to download. It can't be shown in a page." });
+  if (wanted && wanted !== "document" && wanted !== "empty") throw sayError(403, "onlyToDownload");
 }

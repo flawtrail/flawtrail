@@ -21,7 +21,7 @@ import { plain } from "../custom/scope";
 import { highlightCode } from "../highlight";
 import { chromeContext } from "../layout/chrome";
 import type { PageInfo } from "../layout/paginate";
-import { compileCssTemplate, renderCssProgram, type CssProgram } from "./css-template";
+import { compileCssTemplate, type CssProgram } from "./css-template";
 import { buildThemeScope, themeSections } from "./scope";
 
 // Compiling, interpreting and checking a theme's code. This half needs no

@@ -16,7 +16,6 @@
   },
   "role": "Rollen din tillater ikke dette. Spør en administrator.",
   "token": {
-    "missing": "Send en API-nøkkel som Authorization: Bearer sk_…",
     "unknown": "API-nøkkelen er ukjent, trukket tilbake eller utløpt.",
     "gone": "Den API-nøkkelen finnes ikke.",
     "stopped": "API-nøkkelen virker ikke nå. Kontoen eller eieren er deaktivert, eller kan ikke bruke API-nøkler lenger.",
@@ -168,5 +167,6 @@
     "restoreFirst": "Gjenopprett dette temaet før du oppdaterer det.",
     "otherFile": "Filen er et annet tema enn {{name}}. Legg den til som et nytt tema.",
     "noWord": "Rollen din kan bare laste ned rapporter som PDF."
-  }
+  },
+  "onlyToDownload": "Dette er en fil til nedlasting. Den kan ikke vises på en side."
 }

@@ -2,7 +2,7 @@ import { BUILTIN_CATALOGUE, SEVERITIES, countBySeverity, mix, resolveProps, type
 import type { RenderContext } from "../context";
 import { labelOn } from "../theme-css";
 import { CVSS_RANGES, findingAnchor, fmtScore, severityLabel, statusLabel } from "./report";
-import { num, rows, str } from "./util";
+import { rows, str } from "./util";
 import {
   RISK_COLORS,
   RISK_LEVELS,

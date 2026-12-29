@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The icon of a component in the library. The built-in ones are quieter than what somebody here has made.
-withDefaults(defineProps<{ name: string; quiet?: boolean; size?: "md" | "lg" }>(), { size: "md" });
+defineProps<{ name: string; quiet?: boolean }>();
 
 const TONES: Record<string, string> = {
   briefcase: "bg-info-soft text-info",

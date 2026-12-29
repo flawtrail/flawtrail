@@ -9,12 +9,10 @@ const props = withDefaults(
   defineProps<{
     items: { name: string; count: number; to?: string; code?: string; detail?: string }[];
     unit?: string;
-    units?: string;
     empty?: string;
-    color?: string;
     nameWidth?: string;
   }>(),
-  { unit: "finding", empty: "No data yet.", color: "var(--sk-accent)", nameWidth: "10rem" },
+  { unit: "finding", empty: "No data yet.", nameWidth: "10rem" },
 );
 const max = computed(() => Math.max(1, ...props.items.map((i) => i.count)));
 const total = computed(() => props.items.reduce((s, i) => s + i.count, 0));
@@ -24,7 +22,7 @@ const share = (n: number) => (total.value ? Math.round((n / total.value) * 100) 
 <template>
   <ul v-if="items.some((i) => i.count > 0)" class="-mx-1 flex flex-col gap-0.5">
     <li v-for="i in items" :key="i.name + (i.code ?? '')">
-      <Tooltip :content="i.detail ?? `${plural(i.count, unit, units)}, ${share(i.count)} % of ${total}`" placement="top">
+      <Tooltip :content="i.detail ?? `${plural(i.count, unit)}, ${share(i.count)} % of ${total}`" placement="top">
         <component
           :is="i.to ? NuxtLink : 'div'"
           :to="i.to"
@@ -39,7 +37,7 @@ const share = (n: number) => (total.value ? Math.round((n / total.value) * 100) 
             <span class="truncate">{{ i.name }}</span>
           </span>
           <span class="flex min-w-0 items-center gap-2 pr-1">
-            <span v-if="i.count > 0" class="h-2.5 shrink-0 rounded-full" :style="{ background: color, width: `calc((100% - 2.5rem) * ${i.count / max})`, minWidth: '3px' }" />
+            <span v-if="i.count > 0" class="h-2.5 shrink-0 rounded-full" :style="{ background: 'var(--sk-accent)', width: `calc((100% - 2.5rem) * ${i.count / max})`, minWidth: '3px' }" />
             <span class="text-xs tabular-nums text-ink-2">{{ i.count.toLocaleString("en-GB") }}</span>
           </span>
         </component>

@@ -41,7 +41,6 @@ watch(open, async (o) => {
 const to = computed(() => customerId(target.value));
 const toName = computed(() => (to.value ? (list.value.find((c) => c.id === to.value)?.name ?? "the customer") : ownName.value));
 const targets = computed(() => choices.value.filter((c) => customerId(c.value) !== (props.system?.customerId ?? null)));
-const from = (id: string | null) => (id ? (list.value.find((c) => c.id === id)?.name ?? "") : ownName.value);
 const systems = computed(() => (ws.value?.systems ?? []).filter((s) => s.customerId !== to.value));
 const engagementChoices = computed(() => engagements.value.filter((e) => e.customerId !== to.value).map((e) => ({ id: e.id, key: e.code, name: e.title })));
 const chosen = computed(() => systemIds.value.length + engagementIds.value.length > 0);

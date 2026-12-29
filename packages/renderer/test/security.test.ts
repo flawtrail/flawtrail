@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { createSSRApp, h, type VNodeChild } from "vue";
 import { renderToString } from "vue/server-renderer";
 import { SAMPLE_DOCUMENT, SAMPLE_META, SAMPLE_REPORT_DATA, THEME_CODE_FORMAT, defaultMeta, parseThemeTokens, type DocNode, type ThemeCode } from "@flawtrail/core";
-import { BUILTIN_COMPONENTS, DocumentBody, DocumentRoot, checkThemeCode, createRenderContext, reportComponents, type RenderContext } from "../src/index";
+import { BUILTIN_COMPONENTS, DocumentBody, DocumentRoot, checkThemeCode, createRenderContext, reportComponents } from "../src/index";
 import { compileCustomTemplate, sanitizeComponentCss } from "../src/custom/index";
 import { sanitizeStyle } from "../src/custom/css";
 import { wordFile } from "../src/docx";

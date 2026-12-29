@@ -74,10 +74,10 @@ export type AskState = (typeof ASK_STATES)[number];
 export const OPEN_ASKS: AskState[] = ["waiting", "question"];
 export const isOpenAsk = (state: string): boolean => (OPEN_ASKS as string[]).includes(state);
 
-/** What happened last, for the team: it is new, was changed, or came back with an answer. */
-export const ASK_NEWS = ["asked", "changed", "answered"] as const;
-
-/** Where it stands, as each side reads it. `key`: its name in locales/en/inbox.json. */
+/**
+ * Where it stands, as each side reads it. `news`: what happened last (asked, changed or
+ * answered), for the team. `key`: its name in locales/en/inbox.json.
+ */
 export function askStateMeta(state: string, side: "team" | "asker", news = "asked") {
   switch (state) {
     case "waiting":

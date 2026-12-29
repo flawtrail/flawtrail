@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { ToolField } from "@flawtrail/plugin-kit";
-import { Button, Checkbox, DatePicker, Field, NumberField, Select, TextArea, TextField } from "@flawtrail/ui";
+import { Button, Checkbox, DatePicker, NumberField, Select, TextArea, TextField } from "@flawtrail/ui";
 
 // What a plugin's tool will send, for a person to read and change.
 export type Value = string | number | boolean | string[] | null;

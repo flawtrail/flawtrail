@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { NARRATIVE_FIELDS } from "@flawtrail/core";
-import { Avatar, Button, Dialog, Icon, Menu, Segmented, TextArea, TextButton, Tooltip, type MenuEntry } from "@flawtrail/ui";
+import { Avatar, Button, Dialog, Icon, Menu, Segmented, TextArea, TextButton, type MenuEntry } from "@flawtrail/ui";
 import type { Said } from "~/utils/discussion";
 import type { FindingThread, ThreadComment, ThreadDraft } from "~/utils/finding-types";
 

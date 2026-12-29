@@ -12,9 +12,8 @@ withDefaults(
     items: Finding[];
     /** What the right-hand column shows. */
     meta?: "due" | "updated" | "released" | "risk" | "state" | "status";
-    showSystem?: boolean;
   }>(),
-  { meta: "updated", showSystem: true },
+  { meta: "updated" },
 );
 </script>
 
@@ -30,7 +29,7 @@ withDefaults(
           <span class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted @md:mt-1">
             <SeverityBadge :severity="f.severity" />
             <RefTag v-if="f.fullRef || f.ref" :value="f.fullRef ?? f.ref" muted />
-            <span v-if="showSystem && f.system">{{ f.system.key }}</span>
+            <span v-if="f.system">{{ f.system.key }}</span>
           </span>
         </span>
         <span class="ml-auto flex shrink-0 items-center gap-3">

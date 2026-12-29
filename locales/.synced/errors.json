@@ -16,7 +16,6 @@
   },
   "role": "Your role doesn't allow this. Ask an administrator.",
   "token": {
-    "missing": "Send an API key as Authorization: Bearer sk_…",
     "unknown": "That API key is unknown, revoked or expired.",
     "gone": "That API key doesn't exist.",
     "stopped": "This API key doesn't work now. Its account or its owner was deactivated, or can't use API keys any more.",
@@ -168,5 +167,6 @@
     "restoreFirst": "Restore this theme before you update it.",
     "otherFile": "This file is another theme than {{name}}. Add it as a new theme.",
     "noWord": "Your role can only download reports as PDF."
-  }
+  },
+  "onlyToDownload": "This is a file to download. It can't be shown in a page."
 }

@@ -19,7 +19,6 @@
     "@ark-ui/vue": "^5.40.3",
     "@flawtrail/core": "workspace:*",
     "@flawtrail/design": "workspace:*",
-    "@flawtrail/editor": "workspace:*",
     "@flawtrail/i18n": "workspace:*",
     "@flawtrail/plugin-kit": "workspace:*",
     "@flawtrail/renderer": "workspace:*",

@@ -139,5 +139,3 @@ export function tidyAiOutput(s: string, { titled = false } = {}): string {
   if (/^".*"$/s.test(out) && !out.slice(1, -1).includes('"')) out = out.slice(1, -1);
   return out;
 }
-
-export const AI_PROVIDERS = ["anthropic", "openai", "azure"] as const;

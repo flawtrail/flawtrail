@@ -389,7 +389,6 @@ apps/web/server/api/users/[id]/passkeys.delete.ts
 apps/web/server/api/users/[id]/second-step.delete.ts
 apps/web/server/api/users/index.post.ts
 apps/web/server/api/v1/tools/[name].post.ts
-apps/web/server/api/vendors/[id]/index.delete.ts
 apps/web/server/api/vendors/[id]/index.get.ts
 apps/web/server/api/vendors/[id]/index.patch.ts
 apps/web/server/api/vendors/index.get.ts

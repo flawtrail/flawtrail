@@ -12,9 +12,8 @@ const props = withDefaults(
     data: { label: string; full: string; values: number[] }[];
     series: { name: string; color: string; tableOnly?: boolean }[];
     height?: number;
-    unit?: [string, string];
   }>(),
-  { height: 220, unit: () => ["finding", "findings"] },
+  { height: 220 },
 );
 
 const root = ref<HTMLElement | null>(null);
@@ -153,7 +152,7 @@ const summary = computed(() => `${props.title}. ${props.data.map(describe).join(
         </tbody>
       </table>
       <p class="mt-2 text-xs text-muted @xl:hidden">{{ series.map((s) => s.name[0] + " = " + s.name).join(" · ") }}</p>
-      <p class="mt-2 text-xs text-muted">{{ plural(data.reduce((n, d) => n + d.values.reduce((a, b) => a + b, 0), 0), unit[0], unit[1]) }} in total.</p>
+      <p class="mt-2 text-xs text-muted">{{ plural(data.reduce((n, d) => n + d.values.reduce((a, b) => a + b, 0), 0), "finding") }} in total.</p>
     </div>
   </figure>
 </template>

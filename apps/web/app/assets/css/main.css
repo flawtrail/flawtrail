@@ -95,7 +95,6 @@ body {
   .sk-table tbody tr[data-active="true"] {
     background: var(--sk-active);
   }
-  .sk-data-grid .sk-table tbody:last-child tr:last-child td { border-bottom: 0; }
   /* A row fills its card, which would cut off a line around it. */
   .sk-card li > a:focus-visible { outline-offset: -2px; }
   /* Keep the column headings in the page scroller on long directories. */
@@ -146,10 +145,7 @@ body {
   display: contents;
 }
 
-/* The editor sheet's column. */
-.sk-page-wrap {
-  max-width: 880px;
-}
+/* The editor's sheet, while its text is on the way. */
 .sk-page-skel {
   max-width: 720px;
   padding: 72px 64px;

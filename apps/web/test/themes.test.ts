@@ -144,8 +144,7 @@ it("nothing in the code changes a version that was published", () => {
       .filter((f) => f.endsWith(".ts") && !f.includes("/generated/"))
       .flatMap((f) => [...readFileSync(join(root, f), "utf8").matchAll(/ThemeVersion\b[^;]*?\.(?:update|upsert|delete)\w*\(.*|(?:UPDATE|DELETE FROM) "ThemeVersion".*/g)].map((m) => `${f}: ${m[0]}`)),
   );
-  // Only where it is from may be noted later, for themes from before that was kept.
-  expect(found).toEqual([`packages/db/src/setup/themes.ts: ThemeVersion.where((v) => and(v.themeId.eq(id), v.origin.isNull())).updateAndCount({ origin: json(origin) });`]);
+  expect(found).toEqual([]);
 });
 
 describe.skipIf(!hasDb)("in an organisation", () => {
@@ -156,7 +155,6 @@ describe.skipIf(!hasDb)("in an organisation", () => {
     query: Record<string, string>;
   }
   let uploads: string;
-  let markShippedThemes: (db: Db) => Promise<number>;
   const RUN = randomBytes(4).toString("hex");
   const pid = (s: string) => `themes-${RUN}-${s}`;
   const json = (v: unknown) => v as JsonValue;
@@ -212,7 +210,6 @@ describe.skipIf(!hasDb)("in an organisation", () => {
   beforeAll(async () => {
     uploads = process.env.UPLOADS_DIR = await mkdtemp(join(tmpdir(), "themes-uploads-"));
     vi.stubEnv("PLUGIN_CATALOG_URL", "off");
-    ({ markShippedThemes } = await import("../../../packages/db/src/setup/themes"));
     // As Nuxt has them: known everywhere. In this order, because some read others at once.
     const names = ["admin", "access", "activity", "assets", "auth", "client-ip", "customers", "parties", "insights", "systems", "engagements", "findings", "asking", "leads", "locking", "letter", "report", "report-sections", "required-fields", "shared-themes", "themes", "validate"];
     for (const n of names) for (const [name, value] of Object.entries(await import(/* @vite-ignore */ join(import.meta.dirname, `../server/utils/${n}.ts`)))) vi.stubGlobal(name, value);
@@ -271,17 +268,12 @@ describe.skipIf(!hasDb)("in an organisation", () => {
     expect(await ask("themes/index.post", { body: { name: "X", preset: "no-such-theme" } })).toMatchObject({ status: 404 });
   });
 
-  it("one from before themes had versions is taken along, and an update leaves alone what was changed", async () => {
-    // As every release up to beta.11 made it, with a change of theirs published since.
-    const asMade = { ...parseThemeTokens(first.file.tokens), identity: { ...parseThemeTokens(first.file.tokens).identity, companyName: "Nordlys Energi" } };
+  it("an update leaves alone what was changed", async () => {
+    const { id } = await make();
+    const { draft: asMade } = await theme(id);
     const mine = { ...asMade, colors: { ...asMade.colors, accent: "#123456" } };
-    const { id } = await db.Theme.create({ name: "Ours", draft: json(mine), isDefault: true });
-    for (const [i, tokens] of [asMade, mine].entries()) {
-      const v = await db.ThemeVersion.create({ themeId: id, number: i + 1, tokens: json(tokens) });
-      there(await db.Theme.where({ id }).updateFirst({ latestVersionId: v.id }));
-    }
-    expect((await theme(id)).origin).toBeNull();
-    expect(await markShippedThemes(db)).toBe(1);
+    await ok("themes/[id]/index.patch", { id, body: { draft: mine } });
+    await ok("themes/[id]/publish.post", { id, body: {} });
     expect(await theme(id)).toMatchObject({ origin: { version: "1.0.0" }, update: null, unpublished: false });
 
     runs([second, first]);
@@ -342,7 +334,6 @@ describe.skipIf(!hasDb)("in an organisation", () => {
     await take(id);
     await ok("themes/[id]/update.delete", { id });
     await ok("themes/[id]/duplicate.post", { id });
-    await markShippedThemes(db);
     await check();
     expect(seen.size).toBe(4);
   });

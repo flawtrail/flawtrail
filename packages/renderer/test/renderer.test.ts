@@ -6,8 +6,8 @@ import {
   BUILTIN_COMPONENTS,
   ContinuousDocument,
   createRenderContext,
+  fontFaceCss,
   niceTicks,
-  themeCss,
   themeVars,
 } from "../src/index";
 import { buildComponentRegistry, compileCustomTemplate, sanitizeComponentCss } from "../src/custom/index";
@@ -141,7 +141,7 @@ describe("theme css", () => {
     expect(vars["--d-content-w"]).toBe(`${210 - 24 - 22}mm`);
   });
   it("emits @font-face for uploaded fonts without breaking out of the url", () => {
-    const css = themeCss(parseThemeTokens({ fonts: { custom: [{ family: "Brand Sans", assetId: "a1)x", format: "woff2", weight: "400", style: "normal" }] } }));
+    const css = fontFaceCss(parseThemeTokens({ fonts: { custom: [{ family: "Brand Sans", assetId: "a1)x", format: "woff2", weight: "400", style: "normal" }] } }));
     expect(css).toContain("@font-face");
     expect(css).not.toContain("a1)x");
   });

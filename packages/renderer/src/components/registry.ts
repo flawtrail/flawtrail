@@ -55,10 +55,6 @@ const VUE: Record<string, Component> = {
 
 export const BUILTIN_COMPONENTS: ComponentDef[] = BUILTIN_CATALOGUE.map((d) => ({ ...d, component: markRaw(VUE[d.name]!) }));
 
-export function builtinComponent(name: string): ComponentDef | undefined {
-  return BUILTIN_COMPONENTS.find((c) => c.name === name);
-}
-
 /**
  * Every component a report in this theme can have: the built-in ones, `library`,
  * the organisation's own, and those the theme brings along or draws its own way.

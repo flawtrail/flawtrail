@@ -6,7 +6,7 @@ import { ColorPicker, DatePicker, Icon, Tooltip } from "@flawtrail/ui";
 // Edits a list of rows (chart data, scope rows, timelines …) as a compact
 // grid. Pasting tab-separated text from a spreadsheet fills rows.
 
-const props = defineProps<{ columns: RowColumn[]; label?: string }>();
+const props = defineProps<{ columns: RowColumn[] }>();
 const model = defineModel<Record<string, unknown>[]>({ default: () => [] });
 
 const cols = computed(() => props.columns.length ? props.columns : [{ key: "value", label: "Value", kind: "text" as const }]);

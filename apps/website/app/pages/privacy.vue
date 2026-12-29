@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { COMPANY, SITE } from "#about";
+import { COMPANY } from "#about";
 
 const t = useTexts("privacy");
 const frame = useTexts("frame");

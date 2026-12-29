@@ -2,7 +2,7 @@
 import { Icon, Select } from "@flawtrail/ui";
 
 // Choose several systems: the chosen ones as removable chips, the rest in a list.
-const props = withDefaults(defineProps<{ systems: { id: string; key: string; name: string }[]; label?: string; help?: string; disabled?: boolean; /** What is chosen, when it isn't systems. */ thing?: string }>(), { label: undefined, help: undefined, thing: "system" });
+const props = withDefaults(defineProps<{ systems: { id: string; key: string; name: string }[]; label?: string; help?: string; /** What is chosen, when it isn't systems. */ thing?: string }>(), { label: undefined, help: undefined, thing: "system" });
 const model = defineModel<string[]>({ default: () => [] });
 const chosen = computed(() => model.value.map((id) => props.systems.find((s) => s.id === id)).filter((s): s is { id: string; key: string; name: string } => !!s));
 const options = computed(() => props.systems.filter((s) => !model.value.includes(s.id)).map((s) => ({ value: s.id, label: `${s.key}  ${s.name}` })));
@@ -23,12 +23,11 @@ const remove = (id: string) => (model.value = model.value.filter((x) => x !== id
       <span v-for="s in chosen" :key="s.id" class="inline-flex h-7 items-center gap-1.5 rounded-md border border-line bg-panel pl-2 pr-1 text-sm">
         <span class="font-mono text-[0.75rem] font-medium text-ink-2">{{ s.key }}</span>
         <span class="max-w-48 truncate text-ink">{{ s.name }}</span>
-        <button v-if="!disabled" type="button" class="grid size-5 place-items-center rounded text-muted hover:bg-hover hover:text-ink" :aria-label="`Remove ${s.name}`" @click="remove(s.id)">
+        <button type="button" class="grid size-5 place-items-center rounded text-muted hover:bg-hover hover:text-ink" :aria-label="`Remove ${s.name}`" @click="remove(s.id)">
           <Icon name="x" :size="13" />
         </button>
       </span>
-      <Select v-if="!disabled && options.length" v-model="pick" :options="options" :placeholder="add" :aria-label="add" class="w-52" />
-      <span v-if="disabled && !chosen.length" class="text-sm text-faint">None</span>
+      <Select v-if="options.length" v-model="pick" :options="options" :placeholder="add" :aria-label="add" class="w-52" />
     </div>
     <p v-if="help" class="sk-help">{{ help }}</p>
   </div>

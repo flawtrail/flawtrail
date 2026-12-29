@@ -59,7 +59,7 @@ const props = withDefaults(
   }>(),
   { editable: true, numbered: true, lang: "en", placeholder: "Write, or type / for blocks and {{ for components", trailingNode: true },
 );
-const emit = defineEmits<{ ready: [editor: Editor]; update: [doc: DocNode]; selection: [] }>();
+const emit = defineEmits<{ ready: [editor: Editor]; update: [doc: DocNode] }>();
 
 const env = useEditorEnv();
 const editor = shallowRef<Editor | null>(null);
@@ -169,7 +169,6 @@ function scheduleUpdate(e: Editor) {
 
 const e = build();
 e.on("update", () => scheduleUpdate(e));
-e.on("selectionUpdate", () => emit("selection"));
 e.on("create", () => {
   emit("ready", e);
   emit("update", e.getJSON() as DocNode);

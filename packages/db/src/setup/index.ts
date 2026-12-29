@@ -10,7 +10,6 @@ import { loadEnv, run } from "./cli";
 import { install } from "./install";
 import { migrate } from "./migrate";
 import { boxed } from "./password";
-import { markShippedThemes } from "./themes";
 
 loadEnv();
 
@@ -22,8 +21,6 @@ await run(async () => {
     console.log(`\nThis was a demo and no longer is: visitors can't come in any more. The example data is still there. To sign in, make somebody a password: ${commandLine("admin:password name@example.com --turn-on-passwords")}`);
   }
   const admin = await install(db);
-  const marked = await markShippedThemes(db);
-  if (marked) console.log(`\n${marked === 1 ? "A report theme" : `${marked} report themes`} that came with Flawtrail can get new versions from now on. Nothing in them changed.`);
   // The app says itself what is wrong with its storage. It is no reason to stop here.
   if (await filesToMove().catch(() => false)) console.log(`\nThere are still files in the uploads folder that belong in the bucket. To move them: ${commandLine("files:move")}`);
   if (!admin) return;

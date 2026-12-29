@@ -180,7 +180,7 @@ function finding(outer: Word, values: Values, place: Place): Block[] {
 }
 
 /** Shown where a list of findings or attack paths isn't written out. */
-function outlineOf(w: Word, note: string, items: { ref: string; title: string }[]): Block[] {
+function outlineOf(note: string, items: { ref: string; title: string }[]): Block[] {
   return [words(note, S.empty), ...items.map((i) => paragraph([text(i.ref, { style: S.ref }), text(`  ${i.title}`)], { style: S.small }))];
 }
 
@@ -531,8 +531,8 @@ const BLOCK: Record<string, (w: Word, values: Values, place: Place) => Block[]> 
   "severity-summary": severitySummary,
   "findings-table": findingsTable,
   // composeReport() writes these two out; left alone they only say so.
-  "finding-details": (w, values) => outlineOf(w, w.ctx.t("findingDetailsHere"), findingDetailsView(values, w.ctx)),
-  "attack-paths": (w) => outlineOf(w, w.ctx.t(w.ctx.report.attackPaths.length ? "attackPathsHere" : "noAttackPaths"), w.ctx.report.attackPaths.map((p, i) => ({ ref: String(i + 1), title: p.title }))),
+  "finding-details": (w, values) => outlineOf(w.ctx.t("findingDetailsHere"), findingDetailsView(values, w.ctx)),
+  "attack-paths": (w) => outlineOf(w.ctx.t(w.ctx.report.attackPaths.length ? "attackPathsHere" : "noAttackPaths"), w.ctx.report.attackPaths.map((p, i) => ({ ref: String(i + 1), title: p.title }))),
   finding,
   "attack-path": attackPath,
   "scope-table": scopeTable,

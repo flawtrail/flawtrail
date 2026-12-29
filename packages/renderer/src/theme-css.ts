@@ -147,15 +147,6 @@ export function fontFaceCss(t: ThemeTokens, assetUrl: (id: string) => string = d
     .join("\n");
 }
 
-/** A complete stylesheet for one theme, scoped to `scope`. */
-export function themeCss(t: ThemeTokens, opts: { scope?: string; assetUrl?: (id: string) => string } = {}): string {
-  const scope = opts.scope ?? ".sk-doc";
-  const vars = Object.entries(themeVars(t))
-    .map(([k, v]) => `${k}:${v};`)
-    .join("");
-  return `${fontFaceCss(t, opts.assetUrl)}\n${scope}{${vars}}`;
-}
-
 /** Font families a theme uses, for document.fonts.load() before measuring. */
 export function themeFontLoads(t: ThemeTokens): string[] {
   const own = ownFields(t.code).filter((f) => f.type === "font").map((f) => String(settingValue(f, t.settings)));

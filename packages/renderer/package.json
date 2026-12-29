@@ -17,7 +17,6 @@
     "./theme-files": "./src/theme/files.ts",
     "./theme-reference": "./src/theme/describe.ts",
     "./editor-reference": "./src/theme/editor.ts",
-    "./print-pictures": "./src/print/pictures.ts",
     "./styles.css": "./src/styles/document.css",
     "./lowlight": "./src/lowlight.ts"
   },

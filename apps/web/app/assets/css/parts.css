@@ -1,14 +1,13 @@
 /* Pieces that components of the app are made of. The website uses them too, without the rest of the app. */
 
 @layer components {
-  .sk-card, .sk-data-grid {
+  .sk-card {
     min-width: 0;
     background: var(--sk-panel);
     border: 1px solid var(--sk-line);
     border-radius: var(--sk-radius-2xl);
     box-shadow: 0 1px 2px rgb(21 27 60 / 0.035), 0 3px 10px -6px rgb(21 27 60 / 0.055);
   }
-  .sk-data-grid { overflow: auto; }
   .sk-card-title {
     display: flex;
     align-items: center;

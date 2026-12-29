@@ -13,7 +13,6 @@ export const EMPTY_DOC: DocNode = { type: "doc", content: [{ type: "paragraph" }
 
 /** A report is a draft until it is delivered; delivered versions are final (no draft watermark). */
 export const REPORT_STATUSES = ["draft", "final"] as const;
-export type ReportStatus = (typeof REPORT_STATUSES)[number];
 
 /** The code of a language: "en", "nb", "pt-BR". Which ones there are, the folders in /locales say. */
 export type Language = string;

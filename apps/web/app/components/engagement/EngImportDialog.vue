@@ -34,7 +34,6 @@ const dragging = ref(false);
 const busy = ref(false);
 const error = ref<string | null>(null);
 const result = ref<ImportResult | null>(null);
-const input = ref<HTMLInputElement | null>(null);
 
 watch(open, (v) => {
   if (!v) return;
@@ -102,7 +101,7 @@ async function upload() {
           <span class="text-sm font-medium text-ink">Drop a scan export here, or choose a file</span>
           <span class="text-xs text-muted">{{ formats }}</span>
         </template>
-        <input ref="input" type="file" class="sr-only" :accept="accept" @change="choose(($event.target as HTMLInputElement).files?.[0])" />
+        <input type="file" class="sr-only" :accept="accept" @change="choose(($event.target as HTMLInputElement).files?.[0])" />
       </label>
       <div>
         <Select v-model="tool" label="Scanner" :options="tools" />

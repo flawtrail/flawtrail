@@ -9,7 +9,6 @@
   ],
   "exports": {
     ".": "./src/index.ts",
-    "./schema": "./src/schema/index.ts",
     "./collab": "./src/collab.ts",
     "./styles.css": "./src/editor.css"
   },
@@ -19,7 +18,6 @@
   },
   "dependencies": {
     "@flawtrail/core": "workspace:*",
-    "@flawtrail/i18n": "workspace:*",
     "@flawtrail/renderer": "workspace:*",
     "@flawtrail/ui": "workspace:*",
     "@tiptap/core": "^3.35.3",
@@ -48,7 +46,6 @@
     "vue": "^3.5.0"
   },
   "devDependencies": {
-    "@types/hast": "^3.0.4",
     "@vitejs/plugin-vue": "6.1.2",
     "happy-dom": "^21.0.4",
     "typescript": "^5.9.3",

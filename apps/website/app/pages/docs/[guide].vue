@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import { SITE } from "#about";
-
 const path = `/docs/${String(useRoute().params.guide)}`;
 const all = guideGroups.flatMap((g) => g.links);
 const at = all.findIndex((l) => l.to === path);

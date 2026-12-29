@@ -123,7 +123,6 @@ export const plus = (column: Int, n: number) => raw`${column} + ${n}::int`.retur
 
 /** The columns of type Date hold "2027-03-01". The rest of the code works with dates that begin at midnight UTC. */
 export const dayOf = (date: Date): string => date.toISOString().slice(0, 10);
-export const dateOf = (day: string): Date => new Date(`${day}T00:00:00.000Z`);
 
 // ── Answers ──
 

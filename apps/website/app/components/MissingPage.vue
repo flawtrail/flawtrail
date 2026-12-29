@@ -21,7 +21,6 @@ Content-Type: text/regret
 
 ${t("body")}`;
 
-const search = useSearch();
 const lost = useTemplateRef("lost");
 const logo = useLogoDot();
 const status = ref<"open" | "accepted" | "fixed">("open");

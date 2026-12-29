@@ -233,13 +233,6 @@
     font-weight: 500;
     line-height: 1;
   }
-
-  .sk-skeleton {
-    background: linear-gradient(90deg, var(--sk-sunken), var(--sk-hover), var(--sk-sunken));
-    background-size: 200% 100%;
-    animation: sk-shimmer 1.4s ease-in-out infinite;
-    border-radius: var(--sk-radius-sm);
-  }
 }
 
 @keyframes sk-pop-in {
@@ -298,11 +291,6 @@
 @keyframes sk-slide-up-out {
   to {
     transform: translateY(100%);
-  }
-}
-@keyframes sk-shimmer {
-  to {
-    background-position: -200% 0;
   }
 }
 

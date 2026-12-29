@@ -1,10 +1,10 @@
-export { createRenderContext, findComponent, provideRenderContext, useRenderContext, defaultAssetUrl } from "./context";
+export { createRenderContext, findComponent, defaultAssetUrl } from "./context";
 export type { RenderContext, RenderContextInput, ComponentDef, VersionEntry, RenderMode, OutputFormat } from "./context";
-export { themeVars, themeDataAttrs, themeCss, fontFaceCss, themeFontLoads } from "./theme-css";
+export { themeVars, themeDataAttrs, fontFaceCss, themeFontLoads } from "./theme-css";
 export { renderDocument, renderBlocks } from "./nodes/render";
 export { highlightCode } from "./highlight";
 export { default as ComponentHost } from "./nodes/ComponentHost.vue";
-export { BUILTIN_COMPONENTS, builtinComponent, reportComponents } from "./components/registry";
+export { BUILTIN_COMPONENTS, reportComponents } from "./components/registry";
 export { default as DocumentRoot } from "./layout/DocumentRoot.vue";
 export { default as DocumentBody } from "./layout/DocumentBody";
 export { default as CoverPage } from "./layout/CoverPage.vue";

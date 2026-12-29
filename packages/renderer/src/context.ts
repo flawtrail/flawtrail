@@ -1,4 +1,4 @@
-import { inject, provide, type Component, type InjectionKey, type Ref, type VNode, computed, unref } from "vue";
+import type { Component, VNode } from "vue";
 import {
   classificationName,
   DEFAULT_THEME_TOKENS,
@@ -34,7 +34,7 @@ export interface DrawProps {
 
 /** A renderable component: catalogue metadata + the Vue component. */
 export interface ComponentDef extends ComponentMeta {
-  /** Receives `values` (resolved props); reads the document through useRenderContext(). */
+  /** Receives `values` (resolved props), and the document as `ctx`. */
   component: Component;
   /** What a component with a template shows, as plain nodes. The Word export reads these. */
   draw?: (props: DrawProps) => VNode;
@@ -153,16 +153,4 @@ export function createRenderContext(input: RenderContextInput): RenderContext {
     field: (key) => displayFieldValue(fieldDefs.find((d) => d.key === key), meta.fields?.[key], lang),
     date: (value, style = "long") => formatDocDate(value === undefined ? meta.date || new Date() : value, lang, style),
   };
-}
-
-const KEY: InjectionKey<Ref<RenderContext> | RenderContext> = Symbol("flawtrail-render-context");
-
-export function provideRenderContext(ctx: Ref<RenderContext> | RenderContext) {
-  provide(KEY, ctx);
-}
-
-/** The current render context (reactive). Falls back to defaults outside a provider. */
-export function useRenderContext(): Ref<RenderContext> {
-  const injected = inject(KEY, null);
-  return computed(() => (injected ? unref(injected) : createRenderContext({})));
 }

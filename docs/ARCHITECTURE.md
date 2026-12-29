@@ -439,7 +439,7 @@ is ours: `@flawtrail/ui` wraps Ark in styled components built with Tailwind v4
 and Lucide icons, documented in Storybook.
 
 ### Narrative model
-- Narrative is ProseMirror JSON (Tiptap schema from `@flawtrail/editor/schema`).
+- Narrative is ProseMirror JSON (Tiptap schema from `@flawtrail/editor`).
 - A finding's four narrative fields (description, impact, steps to reproduce,
   recommendation) are four `XmlFragment`s in one Yjs document, so one socket
   serves the whole finding and several editors share one awareness. A report
@@ -575,10 +575,7 @@ The themes that come with Flawtrail are the same kind of file, built from
 same list. `themes/versions.json` holds the SHA-256 of every version, so a version
 can't change. `server/utils/theme-sources.ts` puts the list and the files on board
 together: the newest of both is offered, and without a list the ones on board are.
-A new installation adds them from there (`packages/db/src/setup/themes.ts`). The
-same file marks themes from before they had versions, at every start and under the
-set-up's lock: when a theme's first version has exactly the values a release made it
-with, by their hash, it gets that version as its origin. Anything else is left alone.
+A new installation adds them from there (`packages/db/src/setup/themes.ts`).
 
 What changes on the pages is worked out in the browser (`ThemeCompare.vue`): both
 versions are paginated by the usual paginator, pages are matched by their text, and

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 // The icon a component has in the lists it is chosen from.
 const icon = defineModel<string>({ required: true });
-defineProps<{ disabled?: boolean }>();
 
 const ICONS = ["puzzle", "hash", "gauge", "chart-column", "chart-line", "chart-pie", "table", "list", "users", "user-round", "shield-alert", "target", "flag", "calendar", "clock", "quote", "badge-check", "circle-check", "star", "tag", "briefcase", "building-2", "leaf", "zap", "scale", "trending-up", "map-pin", "mail", "link", "file-text", "layers", "milestone", "activity", "percent", "award"];
 </script>
@@ -15,8 +14,7 @@ const ICONS = ["puzzle", "hash", "gauge", "chart-column", "chart-line", "chart-p
         type="button"
         :aria-label="i"
         :aria-pressed="icon === i"
-        :disabled="disabled"
-        :class="['grid size-8 place-items-center rounded-sm transition-colors', icon === i ? 'bg-active text-ink' : 'text-muted enabled:hover:bg-hover']"
+        :class="['grid size-8 place-items-center rounded-sm transition-colors', icon === i ? 'bg-active text-ink' : 'text-muted hover:bg-hover']"
         @click="icon = i"
       >
         <Icon :name="i" :size="15" />
