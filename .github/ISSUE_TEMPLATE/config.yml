@@ -1,8 +1,6 @@
 blank_issues_enabled: false
+# GitHub adds the line for vulnerabilities itself.
 contact_links:
-  - name: A security vulnerability
-    url: https://github.com/flawtrail/flawtrail/security/advisories/new
-    about: Please report it in private. Only the maintainers see it.
   - name: How do I …?
     url: https://flawtrail.com/docs
     about: The guides, with a search. Is it not in there? Then open a question here.
