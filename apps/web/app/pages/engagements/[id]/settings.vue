@@ -7,7 +7,7 @@ import type { TeamRow } from "~/components/engagement/EngTeamEditor.vue";
 // team and their roles, and deleting it when it was a mistake.
 
 const { engagement: e, refresh } = useEngagement();
-const { me } = useMe();
+const { me, can } = useMe();
 const { data: ws, load } = useWorkspace();
 await load();
 useHead({ title: () => `Settings: ${e.value.code}` });
@@ -65,6 +65,7 @@ const themeAsks = computed(() => {
 
 const vendors = ref<{ id: string; name: string }[]>(e.value.vendor ? [e.value.vendor] : []);
 onMounted(async () => {
+  if (!can("engagements.manage") && !can("users.manage")) return;
   const r = await api<{ id: string; name: string; archived: boolean }[]>("/api/vendors", { errorTitle: "Couldn't load the consultancies" }).catch(() => null);
   if (r) vendors.value = r.filter((v) => !v.archived || v.id === e.value.vendor?.id);
 });
