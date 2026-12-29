@@ -325,6 +325,8 @@ test("administrators let everybody in, see all apps and end one", async ({ page,
   await expectNoHorizontalOverflow(page);
 
   // Turning it off stops it, turning it on again starts it.
+  // In the middle of the screen, where no message about the press before slides over it.
+  await page.getByText(RULE).first().evaluate((label) => label.scrollIntoView({ block: "center" }));
   await page.getByText(RULE).first().click();
   await expect(row).toContainText("Not working");
   expect(await app.status()).toBe(401);
