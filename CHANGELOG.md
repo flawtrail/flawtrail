@@ -4,6 +4,29 @@ What changes for people who use or run Flawtrail. Versions follow
 [semantic versioning](https://semver.org); until 1.0, a new minor version can
 need something from you, and says so here.
 
+## 0.1.0
+
+The first version that isn't a trial. Flawtrail keeps the scope, the findings and the evidence of a pentest, makes the
+report out of them as PDF or Word, and follows each finding until somebody has tested the fix. Pentesters, consultants,
+AI agents and system owners work on the same findings. [The website](https://flawtrail.com/features) shows what it does.
+
+**To install it**, follow the guide for [Docker](docs/OPERATIONS.md) or [Kubernetes](docs/KUBERNETES.md), then take the
+[first steps](docs/FIRST-STEPS.md). To look around first, there is [a demo](https://demo.flawtrail.com).
+
+**Good to know before you use it for real work:** few people have used it yet, and no outside firm has tested its security.
+Keep [backups](docs/OPERATIONS.md#back-up), and [tell us](https://github.com/flawtrail/flawtrail/issues/new/choose) what doesn't work.
+
+**Nothing has to be done when you update** from a trial version. New since 0.1.0-beta.19:
+
+- A program that sends a large request without its length is told what is missing. It only heard that the request was
+  too large. `flawtrail import` 0.2.0 did this with every scan of more than 1 MB: update it to 0.3.0.
+- A report theme that asks for far too much, such as a list doubled again and again, is stopped before it uses up the
+  server's memory. A few such cases weren't counted.
+- A picture in a finding can't point at an export, which noted in the activity log that whoever read the finding had
+  downloaded it.
+- `flawtrail-theme` and `flawtrail-plugin` leave out what a theme or plugin has in its texts to steer the terminal.
+- The cookie for shortcuts of a single letter is only set when you turn them off.
+
 ## 0.1.0-beta.19
 
 - A report theme can draw any built-in component in its own way, such as the severity summary as a ring, and bring components
