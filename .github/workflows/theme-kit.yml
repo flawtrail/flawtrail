@@ -1,0 +1,50 @@
+# The theme kit on a Mac. The other checks try it on Linux and Windows. This one is by
+# itself because GitHub doesn't always have a Mac free, and then a release would wait for
+# one, though the kit isn't part of it.
+name: Theme kit on macOS
+on:
+  push:
+    branches: [main]
+    paths: [packages/theme-kit/**, packages/renderer/**, packages/print/**, .github/workflows/theme-kit.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: theme-kit-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  PUPPETEER_SKIP_DOWNLOAD: 1
+
+jobs:
+  build:
+    name: The theme kit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: corepack enable
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @flawtrail/theme-kit build
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: theme-kit
+          path: |
+            packages/theme-kit/dist/*.tgz
+            packages/theme-kit/test/installed.sh
+          retention-days: 1
+
+  mac:
+    name: It works on macOS
+    needs: build
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: theme-kit }
+      - name: It starts a theme, looks at its pages and makes its files
+        run: bash test/installed.sh
