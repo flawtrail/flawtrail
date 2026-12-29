@@ -10,19 +10,15 @@ comes from the [theme kit](../../docs/THEME-KIT.md) inside it, so there is nothi
 
 ## Get it
 
-You need VS Code 1.104 or newer. It isn't on the Marketplace yet. Make it from the source, with
-[Node.js](https://nodejs.org) 22.18 or newer:
+You need VS Code 1.104 or newer. Search for *Flawtrail* in the Extensions view, or run:
 
 ```sh
-git clone https://github.com/flawtrail/flawtrail && cd flawtrail
-corepack enable && pnpm install
-pnpm --filter @flawtrail/theme-kit build
-pnpm --filter @flawtrail/vscode build
-code --install-extension packages/vscode/dist/flawtrail-themes-0.1.0.vsix
+code --install-extension Flawtrail.flawtrail-themes
 ```
 
-That last file is all there is to it. Somebody you give it to chooses **Install from VSIX** in the menu of the
-Extensions view.
+To make it from the source, run `pnpm install`, `pnpm --filter @flawtrail/theme-kit build` and
+`pnpm --filter @flawtrail/vscode build` in a copy of [the repository](https://github.com/flawtrail/flawtrail).
+The file is then in `packages/vscode/dist`: choose **Install from VSIX** in the menu of the Extensions view.
 
 ## The first theme
 

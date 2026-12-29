@@ -5,7 +5,7 @@
   "private": true,
   "description": "Make report themes for Flawtrail: real pages beside the code, problems on their line, completion, and the PDF and Word file.",
   "license": "AGPL-3.0-only",
-  "publisher": "flawtrail",
+  "publisher": "Flawtrail",
   "homepage": "https://flawtrail.com",
   "repository": {
     "type": "git",

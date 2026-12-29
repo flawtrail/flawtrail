@@ -43,6 +43,20 @@ It doesn't wait for a release. What changes in `apps/website` is on flawtrail.co
 it is on `main`, with the guides of the newest version. A guide that should be there before the next
 release goes out by hand: *Actions → Website → Run workflow* takes everything as it is on `main`.
 
+## Publish the theme kit and the VS Code extension
+
+Neither waits for a release. The kit is [on npm](https://www.npmjs.com/package/@flawtrail/theme-kit), and the
+extension, which has the kit inside it, on the
+[Marketplace](https://marketplace.visualstudio.com/items?itemName=Flawtrail.flawtrail-themes).
+
+1. Raise `version` in `packages/theme-kit/package.json` and `packages/vscode/package.json`, and wait for the checks.
+   *Theme kit on macOS* is a check of its own: GitHub doesn't always have a Mac free.
+2. *Actions → Publish the theme tools → Run workflow*, on `main`. It runs their tests again and publishes the versions
+   that are there.
+
+npm and the Marketplace trust that workflow and nothing else: `publish-theme-tools.yml`, with the environments `npm`
+and `vscode-marketplace`, which only take `main`. So there is no key to keep, and none that can leak.
+
 ## Publish a new version of a plugin
 
 An official plugin doesn't wait for a release. Its new version goes on the signed list in

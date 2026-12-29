@@ -5,8 +5,10 @@ import { unzipSync } from "fflate";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ownOf } from "../src/own";
 import { previewPage, sheetsPage, waitingPage } from "../src/pages";
+// @ts-expect-error A script of the repository.
+import { onGitHub } from "../../../scripts/on-github.mjs";
 // @ts-expect-error A script of this package.
-import { forInstalling, onGitHub, writeVsix } from "../vsix.mjs";
+import { forInstalling, writeVsix } from "../vsix.mjs";
 
 let folder = "";
 beforeAll(() => (folder = mkdtempSync(join(tmpdir(), "flawtrail vscode æøå "))));
@@ -64,7 +66,7 @@ describe("the file that is installed", () => {
     expect(Object.keys(files)).toEqual(names);
     expect(names).toEqual(["extension.vsixmanifest", "extension/kit/page/files/blåbær.woff2", "extension/package.json", "[Content_Types].xml"]);
     const manifest = files["extension.vsixmanifest"]!;
-    expect(manifest).toContain(`<Identity Language="en-US" Id="flawtrail-themes" Version="${source.version}" Publisher="flawtrail" />`);
+    expect(manifest).toContain(`<Identity Language="en-US" Id="flawtrail-themes" Version="${source.version}" Publisher="Flawtrail" />`);
     expect(manifest).toContain("<DisplayName>A &amp; &quot;B&quot;</DisplayName>");
     expect(manifest).toContain('Id="Microsoft.VisualStudio.Code.Engine" Value="^1.104.0"');
     for (const [, path] of manifest.matchAll(/Path="extension\/([^"]+)"/g)) expect(["package.json", "readme.md", "LICENSE.txt", "icon.png"]).toContain(path);

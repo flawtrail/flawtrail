@@ -12,6 +12,7 @@ import vue from "@vitejs/plugin-vue";
 import { build as bundle } from "esbuild";
 import { build as buildPages } from "vite";
 import { licenses, packagesOf } from "../../scripts/licenses.mjs";
+import { onGitHub } from "../../scripts/on-github.mjs";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const root = join(here, "../..");
@@ -66,13 +67,14 @@ for (const language of readdirSync(join(root, "locales"), { withFileTypes: true 
 }
 cpSync(join(root, "themes"), join(out, "themes"), { recursive: true });
 cpSync(join(here, "schemas"), join(out, "schemas"), { recursive: true });
-cpSync(join(root, "docs/THEME-KIT.md"), join(out, "README.md"));
 cpSync(join(root, "LICENSE"), join(out, "LICENSE"));
 
 const { version, description, license } = read(join(here, "package.json"));
+const repository = { type: "git", url: "git+https://github.com/flawtrail/flawtrail.git", directory: "packages/theme-kit" };
+writeFileSync(join(out, "README.md"), onGitHub(readFileSync(join(root, "docs/THEME-KIT.md"), "utf8"), { ...repository, directory: "docs" }));
 writeFileSync(
   join(out, "package.json"),
-  `${JSON.stringify({ name: "@flawtrail/theme-kit", version, private: true, description, license, homepage: "https://flawtrail.com", repository: { type: "git", url: "git+https://github.com/flawtrail/flawtrail.git", directory: "packages/theme-kit" }, type: "module", bin: { "flawtrail-theme": "cli.js" }, engines: { node: ">=22.18" } }, null, 2)}\n`,
+  `${JSON.stringify({ name: "@flawtrail/theme-kit", version, description, keywords: ["pentest", "report", "theme", "pdf", "docx", "flawtrail"], license, homepage: "https://flawtrail.com/docs/theme-kit", repository, bugs: "https://github.com/flawtrail/flawtrail/issues", publishConfig: { access: "public" }, type: "module", bin: { "flawtrail-theme": "cli.js" }, engines: { node: ">=22.18" } }, null, 2)}\n`,
 );
 
 // The licences of what is in the program and in the pages ask to come along.

@@ -7,12 +7,6 @@ import { zipSync } from "fflate";
 /** The package.json that VS Code gets. A name with a scope isn't one for an extension. */
 export const forInstalling = ({ scripts: _, devDependencies: _d, private: _p, type: _t, ...pkg }) => ({ ...pkg, name: "flawtrail-themes", main: "./extension.js" });
 
-/** VS Code shows the README without the repository around it, so links and pictures say where that is. */
-export function onGitHub(readme, { url, directory }) {
-  const base = `${url.replace(/\.git$/, "")}/`;
-  return readme.replace(/(!?)(\[[^\]]*\]\()(?![a-z]+:|#)([^)\s]+)/g, (_all, picture, text, to) => `${picture}${text}${new URL(`${picture ? "raw" : "blob"}/HEAD/${directory}/${to}`, base).href}`);
-}
-
 const xml = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
 export function vsixManifest(pkg) {

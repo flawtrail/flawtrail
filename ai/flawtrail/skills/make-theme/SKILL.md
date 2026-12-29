@@ -13,8 +13,8 @@ templates, components and CSS. You write it as a folder. It can't run code or re
 
 - **In a folder, with `flawtrail-theme`.** It shows the pages, finds mistakes and makes the PDF and
   the Word file on this computer. See if it is there: `flawtrail-theme --help`. If not, ask whether you
-  may set it up, as in https://github.com/flawtrail/flawtrail/blob/main/docs/THEME-KIT.md. The rest of
-  this skill is about that way.
+  may install it: `npm install -g @flawtrail/theme-kit`. It needs Node 22.18 or newer, and Chrome, Edge or
+  Chromium. The rest of this skill is about that way.
 - **In a Flawtrail you are connected to**, when it has the tools `list_themes` and `write_theme`. See
   [Work on a theme that is in Flawtrail](#work-on-a-theme-that-is-in-flawtrail).
 - **With neither**, write the folder, and pack it with [theme-file.mjs](theme-file.mjs), which needs only

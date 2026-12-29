@@ -4,7 +4,7 @@ What changes for people who use or run Flawtrail. Versions follow
 [semantic versioning](https://semver.org); until 1.0, a new minor version can
 need something from you, and says so here.
 
-## Unreleased
+## 0.1.0-beta.19
 
 - A report theme can draw any built-in component in its own way, such as the severity summary as a ring, and bring components
   of its own. Templates have helpers for drawing and can ask what a built-in component works out, and a theme can have
@@ -19,10 +19,10 @@ need something from you, and says so here.
 - You can make a report theme on your own computer, without Flawtrail. `flawtrail-theme` shows it on real pages that follow
   every change you save, with made-up reports of 0 to 200 findings, and makes the PDF and the Word file. It finds text that is
   cut off or hard to read, missing fonts and pictures, empty pages and wrong page numbers, and says in which file and on
-  which line. [How to get it](docs/THEME-KIT.md).
+  which line. `npm install -g @flawtrail/theme-kit` gets it. [The guide](docs/THEME-KIT.md).
 - There is an extension for VS Code that does the same beside the code: the pages follow what you save, problems are on
-  their line, and components, properties and fields are completed as you type. It isn't on the Marketplace yet.
-  [How to get it](packages/vscode/README.md#get-it).
+  their line, and components, properties and fields are completed as you type. It is
+  [Flawtrail Report Themes](https://marketplace.visualstudio.com/items?itemName=Flawtrail.flawtrail-themes) on the Marketplace.
 - The component *Chart* has a gauge: one value on half a ring, from zero to a number you choose. In Word it is a chart whose
   numbers can be changed, like the others.
 - A very long word in the title of a report makes the title on the cover smaller, instead of being cut in the middle. That goes

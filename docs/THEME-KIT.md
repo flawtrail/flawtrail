@@ -10,17 +10,14 @@ network, and an AI agent can use it too. What templates and CSS can do is in
 You need [Node.js](https://nodejs.org) 22.18 or newer, and Chrome, Edge or Chromium. If your browser is in
 an unusual place, set `CHROME_PATH` to the program. The kit never downloads one.
 
-It isn't on npm yet. Make it from the source:
-
 ```sh
-git clone https://github.com/flawtrail/flawtrail && cd flawtrail
-corepack enable && pnpm install
-pnpm --filter @flawtrail/theme-kit build
-npm install -g ./packages/theme-kit/dist/flawtrail-theme-kit-0.1.0.tgz
+npm install -g @flawtrail/theme-kit
 ```
 
-That last file is all there is to it. Give it to somebody else, and they need only the last line, or
-nothing installed at all: `npx ./flawtrail-theme-kit-0.1.0.tgz init my-theme`.
+Or without installing it: `npx @flawtrail/theme-kit init my-theme`. It is one package without dependencies.
+
+To make it from the source, run `pnpm install` and `pnpm --filter @flawtrail/theme-kit build` in a copy of
+[the repository](https://github.com/flawtrail/flawtrail). The file to install is then in `packages/theme-kit/dist`.
 
 ## The first theme
 
@@ -46,11 +43,11 @@ Only your own computer can open the page. A theme can't run code or load anythin
 
 ## In VS Code
 
-There is an extension with the kit inside it. It shows the pages beside the code, marks what is wrong on its line, and
+[Flawtrail Report Themes](https://marketplace.visualstudio.com/items?itemName=Flawtrail.flawtrail-themes) is an extension with the kit inside it. It shows the pages beside the code, marks what is wrong on its line, and
 completes components, their properties and everything a report has. New themes, the PDF, the Word file, `check --visual`
 and the file for Flawtrail are commands, and nobody has to install the kit or Node.js for it.
 
-It isn't on the Marketplace yet. [How to get it](../packages/vscode/README.md#get-it).
+Search for *Flawtrail* in the Extensions view. [What it does](../packages/vscode/README.md).
 
 ## Before you call it done
 

@@ -8,7 +8,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build as bundle } from "esbuild";
 import { licenses } from "../../scripts/licenses.mjs";
-import { forInstalling, onGitHub, writeVsix } from "./vsix.mjs";
+import { onGitHub } from "../../scripts/on-github.mjs";
+import { forInstalling, writeVsix } from "./vsix.mjs";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const root = join(here, "../..");

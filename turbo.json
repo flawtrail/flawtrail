@@ -53,12 +53,12 @@
     },
     "@flawtrail/theme-kit#build": {
       "dependsOn": ["^build"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/themes/**", "$TURBO_ROOT$/locales/**", "$TURBO_ROOT$/docs/THEME-KIT.md", "$TURBO_ROOT$/scripts/licenses.mjs"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/themes/**", "$TURBO_ROOT$/locales/**", "$TURBO_ROOT$/docs/THEME-KIT.md", "$TURBO_ROOT$/scripts/licenses.mjs", "$TURBO_ROOT$/scripts/on-github.mjs"],
       "outputs": ["dist/**"]
     },
     "@flawtrail/vscode#build": {
       "dependsOn": ["^build"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/brand/**", "$TURBO_ROOT$/LICENSE", "$TURBO_ROOT$/scripts/licenses.mjs"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/brand/**", "$TURBO_ROOT$/LICENSE", "$TURBO_ROOT$/scripts/licenses.mjs", "$TURBO_ROOT$/scripts/on-github.mjs"],
       "outputs": ["dist/**"]
     },
     "@flawtrail/web#build": {
