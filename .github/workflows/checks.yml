@@ -49,8 +49,8 @@ jobs:
         if: github.ref_type != 'tag'
         with:
           path: .turbo/cache
-          key: turbo-${{ runner.os }}-${{ github.sha }}
-          restore-keys: turbo-${{ runner.os }}-
+          key: turbo-code-${{ runner.os }}-${{ github.sha }}
+          restore-keys: turbo-code-${{ runner.os }}-
       - name: The language files are in order
         run: pnpm i18n:check
       - run: pnpm typecheck
@@ -59,11 +59,36 @@ jobs:
         run: pnpm db:check
       # Two at a time, as many as the machine has processors, and each test may take
       # longer than the five seconds that are plenty on a desk.
-      - run: pnpm test --concurrency=2 -- --testTimeout=30000
+      - run: pnpm test --concurrency=2 --filter='!@flawtrail/plugins' -- --testTimeout=30000
       - name: The website builds, and every link in it leads somewhere
         run: pnpm --filter @flawtrail/website build
       - name: Known vulnerabilities in dependencies
         run: pnpm audit
+
+  # Each runs its plugin in the real sandbox, which takes a processor to itself. So they
+  # have machines of their own.
+  plugins:
+    name: Plugin tests, ${{ matrix.part }} of 3
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix: { part: [1, 2, 3] }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: corepack enable
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      # As above.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: github.ref_type != 'tag'
+        with:
+          path: .turbo/cache
+          key: turbo-plugins-${{ matrix.part }}-${{ runner.os }}-${{ github.sha }}
+          restore-keys: turbo-plugins-${{ matrix.part }}-${{ runner.os }}-
+      - run: pnpm test --filter=@flawtrail/plugins -- --shard=${{ matrix.part }}/3 --testTimeout=30000
 
   # In the finished app, as people install it: that is twice as fast as the development
   # server, and as steady as the machine allows. Four machines share them.
