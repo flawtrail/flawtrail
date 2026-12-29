@@ -82,8 +82,9 @@ describe("how much a request may send", () => {
         if (!req.rawBody) for await (const part of req) size += (part as Buffer).length;
         res.end(String(size));
       } catch (e) {
-        res.statusCode = (e as { statusCode?: number }).statusCode ?? 500;
-        res.end();
+        const no = e as { statusCode?: number; statusMessage?: string };
+        res.statusCode = no.statusCode ?? 500;
+        res.end(no.statusMessage);
       }
     }).listen(0, "127.0.0.1");
     await new Promise((r) => server.once("listening", r));
@@ -123,6 +124,11 @@ describe("how much a request may send", () => {
     expect((await send("/api/assets", 5_000_000, true)).body).toContain("5000000");
     expect((await send("/api/plugins/hooks/jira/closed/x", 300_000, false)).body).toContain("300000");
     expect((await send("/api/auth/login", 0, false)).status).toBe(200);
+  });
+  it("says what is missing when a large one doesn't say how long it is", async () => {
+    // One byte too many: all of it is on its way before the answer.
+    const r = await send("/api/v1/engagements/x/imports", 1024 * 1024 + 1, false);
+    expect(r).toEqual({ status: 413, body: expect.stringContaining("Content-Length") });
   });
   it("stops one that goes on and on", async () => {
     // The answer, or a closed connection when it was still sending.

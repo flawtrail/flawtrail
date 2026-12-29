@@ -14,7 +14,7 @@ const OPEN: [string, number][] = [
 ];
 const WITH_BODY = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
-const tooLarge = () => createError({ statusCode: 413, statusMessage: "The request is too large." });
+const tooLarge = (statusMessage = "The request is too large.") => createError({ statusCode: 413, statusMessage });
 
 export default defineEventHandler(async (event) => {
   if (!WITH_BODY.has(event.method)) return;
@@ -26,15 +26,15 @@ export default defineEventHandler(async (event) => {
   }
   if (!getHeader(event, "transfer-encoding")) return;
   // One that doesn't say how long it is could go on for ever. Browsers always
-  // say it; some programs that call a plugin don't.
+  // say it; some programs that call a plugin or the API don't.
   const request = event.node.req as IncomingMessage & { rawBody?: Buffer };
-  request.rawBody = await readUpTo(request, Math.min(max, MB)).catch((e) => {
+  request.rawBody = await readUpTo(request, Math.min(max, MB), max > MB ? "Say how long the request is, in a Content-Length header. Without it, it can be 1 MB at most." : undefined).catch((e) => {
     setResponseHeader(event, "connection", "close");
     throw e;
   });
 });
 
-function readUpTo(request: IncomingMessage, max: number): Promise<Buffer> {
+function readUpTo(request: IncomingMessage, max: number, otherwise?: string): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const parts: Buffer[] = [];
     let size = 0;
@@ -42,7 +42,7 @@ function readUpTo(request: IncomingMessage, max: number): Promise<Buffer> {
       size += part.length;
       if (size <= max) return void parts.push(part);
       request.pause();
-      reject(tooLarge());
+      reject(tooLarge(otherwise));
     });
     request.on("end", () => resolve(Buffer.concat(parts)));
     request.on("error", reject);
