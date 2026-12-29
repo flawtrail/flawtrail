@@ -24,8 +24,9 @@ import { NOTHING_LOST } from "../app/utils/missing";
 import { LANGUAGES } from "../app/utils/languages";
 import { filesOf, pictureIn } from "../app/utils/pictures";
 import { search, type Section } from "../app/utils/search";
-import { PLUGIN_IDS, functionOf, linkFrom, sizeOf } from "../content";
+import { PLUGIN_IDS, RELEASED, adapt, functionOf, linkFrom, sizeOf } from "../content";
 import { CHANGELOG, GUIDES, pathOf } from "../guides";
+import { installCommands } from "../app/utils/install";
 import { eveningPicture, eveningSays } from "../app/utils/evening";
 import type { Sponsor, Sponsors } from "../app/utils/sponsors";
 import { addUp, isPerson, readPeople } from "../scripts/contributors";
@@ -69,6 +70,23 @@ describe("the website", () => {
     expect(pageToCopy(file, "/docs/webhooks")).toBe(`# Webhooks\n\nA text.\n\n\`\`\`json\n{"event":"finding.created"}\n\`\`\`\n\n## Limits\n\nMore.\n\nFrom ${SITE.url}/docs/webhooks\n`);
     expect(askAgent("/docs/webhooks", "Webhooks")).toContain(`${SITE.url}/docs/webhooks.md`);
     expect(DOCS_MCP).toBe(`${SITE.url}/mcp`);
+  });
+
+  it("installs a version by its number, because latest is an error while there are only betas", () => {
+    expect(readFileSync(here("../../CHANGELOG.md"), "utf8")).toContain(`## ${RELEASED}`);
+    expect(RELEASED).toMatch(/^\d+\.\d+\.\d+/);
+    const said = Object.values(installCommands("1.2.3-beta.4")).join("\n");
+    expect(said).toContain("/releases/download/v1.2.3-beta.4/compose.yaml");
+    expect(said).toContain("/tools:1.2.3-beta.4 setup:env");
+    expect(said).toContain(`${CHART} \\\n  --version 1.2.3-beta.4 -n pentest`);
+    for (const f of globSync("app/**/*.{vue,ts}", { cwd: here("") })) expect(text(f), f).not.toMatch(/releases\/latest|:latest\b/);
+  });
+
+  it("puts that number in the commands of the guides, where the repository says VERSION", () => {
+    const code = "curl -LO x/vVERSION/compose.yaml\nhelm x --version VERSION # KEEP_VERSION";
+    const pre = ["pre", { code }, ["code", {}, ["span", {}, "tools:VERSION"], " KEEP_VERSION"]] as Parameters<typeof adapt>[0];
+    adapt(pre, "docs/OPERATIONS.md");
+    expect(pre).toEqual(["pre", { code: `curl -LO x/v${RELEASED}/compose.yaml\nhelm x --version ${RELEASED} # KEEP_VERSION` }, ["code", {}, ["span", {}, `tools:${RELEASED}`], " KEEP_VERSION"]]);
   });
 
   it("follows the links in the texts to where they are here, or to the repository", () => {

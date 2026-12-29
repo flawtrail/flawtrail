@@ -12,6 +12,9 @@ import { inRepository } from "./site";
 
 const inRoot = (path: string) => fileURLToPath(new URL(`../../${path}`, import.meta.url));
 
+/** The newest version that is out. A heading of the changelog that isn't a number is still to come. */
+export const RELEASED = /^## (\d+\.\d+\.\d+\S*)/m.exec(readFileSync(inRoot("CHANGELOG.md"), "utf8"))![1]!;
+
 /** The folders with plugins in them. */
 export const PLUGIN_IDS = readdirSync(inRoot("plugins"), { withFileTypes: true }).filter((d) => d.isDirectory() && existsSync(inRoot(`plugins/${d.name}/README.md`))).map((d) => d.name);
 
@@ -57,6 +60,16 @@ function sharper(file: string) {
 /** The text as Nuxt Content keeps it: words, or [tag, attributes, ...what is in it]. */
 type Node = string | [string, Record<string, unknown>, ...Node[]];
 
+const versioned = (text: string) => text.replaceAll(/(?<![A-Z_])VERSION(?![A-Z_])/g, RELEASED);
+function numbered(node: Node) {
+  if (typeof node === "string") return;
+  for (let i = 2; i < node.length; i++) {
+    const n = node[i] as Node;
+    if (typeof n === "string") node[i] = versioned(n);
+    else numbered(n);
+  }
+}
+
 export function adapt(node: Node, file: string) {
   if (typeof node === "string") return;
   const [tag, at, ...inside] = node;
@@ -70,6 +83,9 @@ export function adapt(node: Node, file: string) {
     if (own) Object.assign(at, { src: own.src, width: size.width, height: Math.round((size.width * own.height) / own.width), dots: own.width });
     else Object.assign(at, { src: linkFrom(file, at.src), ...size, dots: size.width });
   }
+  // Commands say VERSION in the repository, where the guides are for more than one. Here they can be copied as they are.
+  if (tag === "pre" && typeof at.code === "string") at.code = versioned(at.code);
+  if (tag === "pre" || tag === "code") numbered(node);
   for (const n of inside) adapt(n, file);
 }
 

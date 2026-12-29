@@ -7,11 +7,11 @@ has the same commands for there.
 
 ## Install
 
-You need Docker and about 4 GB of memory, on Intel or ARM. Download
-`compose.yaml` from the latest release into an empty folder. Its first lines have
-these commands with the right version filled in:
+You need Docker and about 4 GB of memory, on Intel or ARM. In an empty folder, with the
+version from [the releases](https://github.com/flawtrail/flawtrail/releases) in the place of `VERSION`:
 
 ```sh
+curl -LO https://github.com/flawtrail/flawtrail/releases/download/vVERSION/compose.yaml
 docker run --rm -v "${PWD}:/here" ghcr.io/flawtrail/flawtrail/tools:VERSION setup:env    # writes .env with random secrets
 docker compose up -d                           # downloads and starts everything
 docker compose logs tools                      # shows the first administrator's password

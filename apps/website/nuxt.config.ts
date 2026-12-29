@@ -3,7 +3,7 @@ import { existsSync, globSync, readFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { texts } from "@flawtrail/i18n/vite";
 import tailwindcss from "@tailwindcss/vite";
-import { PLUGIN_IDS, SKILLS, finish } from "./content";
+import { PLUGIN_IDS, RELEASED, SKILLS, finish } from "./content";
 import { COMPANY, SITE } from "./site";
 
 // The website: finished pages, for any place that serves files, and a small server
@@ -115,7 +115,7 @@ export default defineNuxtConfig({
       if (loose && write) loose.getContents = async (data) => `// @ts-nocheck\n${await write(data)}`;
     },
   },
-  runtimeConfig: { address: SITE.url, public: { appName: SITE.name, origin: "", version: "", sourceUrl: "", film: { src: film("film.mp4"), poster: film("film.webp") } } },
+  runtimeConfig: { address: SITE.url, public: { appName: SITE.name, origin: "", version: "", sourceUrl: "", released: RELEASED, film: { src: film("film.mp4"), poster: film("film.webp") } } },
   app: {
     head: {
       htmlAttrs: { lang: "en" },

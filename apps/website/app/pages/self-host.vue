@@ -1,22 +1,12 @@
 <script setup lang="ts">
-import { CHART, IMAGES, SITE } from "#about";
+import { SITE } from "#about";
 
+const commands = installCommands(useRuntimeConfig().public.released);
 const DOCKER = [
-  { title: "Get the compose file", text: "Into an empty folder. It names every part and the version of it.", code: `curl -LO ${SITE.repository}/releases/latest/download/compose.yaml`, label: "the command that downloads the compose file" },
-  { title: "Make the secrets", text: "This writes a file named .env with random keys in it. Keep a copy of SECRETS_KEY somewhere safe: files and backups can't be opened without it.", code: `docker run --rm -v "\${PWD}:/here" ${IMAGES}/tools:latest setup:env`, label: "the command that makes the secrets" },
-  { title: "Start it, and sign in", text: "The log has a password for the first sign-in. You choose your own right after, and the one in the log stops working.", code: "docker compose up -d\ndocker compose logs tools", label: "the commands that start it" },
+  { title: "Get the compose file", text: "Into an empty folder. It names every part and the version of it.", code: commands.file, label: "the command that downloads the compose file" },
+  { title: "Make the secrets", text: "This writes a file named .env with random keys in it. Keep a copy of SECRETS_KEY somewhere safe: files and backups can't be opened without it.", code: commands.secrets, label: "the command that makes the secrets" },
+  { title: "Start it, and sign in", text: "The log has a password for the first sign-in. You choose your own right after, and the one in the log stops working.", code: commands.start, label: "the commands that start it" },
 ];
-const HELM = `kubectl create namespace pentest
-
-kubectl -n pentest create secret generic flawtrail \\
-  --from-literal=NUXT_APP_SECRET="$(openssl rand -hex 32)" \\
-  --from-literal=SECRETS_KEY="$(openssl rand -hex 32)" \\
-  --from-literal=BROWSERLESS_TOKEN="$(openssl rand -hex 32)" \\
-  --from-literal=PLUGIN_HOST_TOKEN="$(openssl rand -hex 32)" \\
-  --from-literal=POSTGRES_PASSWORD="$(openssl rand -hex 32)"
-
-helm install flawtrail ${CHART} \\
-  -n pentest --set secrets.existingSecret=flawtrail`;
 const PARTS = [
   { name: "web", does: "The app and its API", reaches: "The database, the files, and what you connect" },
   { name: "worker", does: "PDFs, email, webhooks and backups", reaches: "The database, the files, and what you connect" },
@@ -77,7 +67,7 @@ usePage({
           <p class="mt-3 max-w-[46ch] text-body text-ink-2">Two web servers are one setting. When one fails, people go on writing together on the other. They need PostgreSQL between them, and nothing else.</p>
           <p class="mt-4"><NuxtLink to="/docs/kubernetes" class="site-link text-body">The guide for Kubernetes</NuxtLink></p>
         </div>
-        <CommandBlock :code="HELM" label="the commands that install it on Kubernetes" class="self-start" />
+        <CommandBlock :code="commands.helm" label="the commands that install it on Kubernetes" class="self-start" />
       </div>
     </section>
 
