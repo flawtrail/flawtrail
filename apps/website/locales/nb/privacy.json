@@ -15,7 +15,7 @@
     "title": "Dette nettstedet",
     "browser": "<strong>Nettleseren din husker</strong> om du valgte lyst eller mørkt. Det blir hos deg.",
     "log": "<strong>Serveren fører en logg</strong> over hva noen ba om, når, og fra hvilken IP-adresse. Vi bruker den til å finne feil og stoppe angrep, som er vår berettigede interesse, og den er borte etter 14 dager.",
-    "cloudflare": "<strong>Cloudflare står foran</strong> og sender sidene videre, så de ser også IP-adressen din. Tror de at du er en robot, kan de sette en egen informasjonskapsel en kort stund.",
+    "cloudflare": "<strong>Cloudflare står foran</strong> og sender sidene videre, så de ser også IP-adressen din, og nettleseren din kan si fra til dem når en side ikke ble lastet. Tror de at du er en robot, kan de sette en egen informasjonskapsel en kort stund.",
     "others": "Det er ingen reklame, ingen statistikkverktøy, og ingen skrifter, filmer eller knapper fra andre selskaper på disse sidene."
   },
   "contributors": {
@@ -36,7 +36,7 @@
     "id": "demo",
     "title": "Den åpne demoen",
     "shared": "Demoen er én installasjon som alle deler, med oppdiktede bedrifter i. Du går inn uten navn, passord eller e-postadresse. Det du skriver der, kan alle andre lese, så <strong>ikke skriv noe ekte</strong>. Alt blir slettet hver natt.",
-    "cookie": "Demoen setter én informasjonskapsel, som holder deg logget inn til da. Den lagrer ikke IP-adressen din, men det gjør loggen på serveren, som for dette nettstedet."
+    "cookie": "Én informasjonskapsel holder deg logget inn til da. Andre husker hvordan demoen ser best ut for deg: tidssonen din, bredden på vinduet og det du endrer under Visning. De brukes ikke til noe annet. Demoen lagrer ikke IP-adressen din, men det gjør loggen på serveren, som for dette nettstedet."
   },
   "hosted": {
     "id": "drift",
@@ -47,7 +47,15 @@
   "yours": {
     "id": "egen",
     "title": "Din egen installasjon",
-    "text": "Kjører du {{site}} selv, kommer ingenting i det til oss. Mens en administrator har innstillingene åpne, spør det GitHub om det finnes en nyere versjon. Det skjer som regel to ganger om dagen. Hver sjette time leser det også listen over plugins fra GitHub, for å se om noen av dem har en nyere versjon. Ingen av delene sier hvem som spør, hvilken versjon du kjører eller hvilke plugins du har, men GitHub ser IP-adressen spørsmålet kommer fra. Du kan slå av begge."
+    "text": "Kjører du {{site}} selv, kommer ingenting i det til oss. Mens en administrator har innstillingene åpne, spør det GitHub om det finnes en nyere versjon. Det skjer som regel to ganger om dagen. Hver sjette time leser det også listen over plugins fra GitHub, for å se om noen av dem har en nyere versjon. Ingen av delene sier hvem som spør, hvilken versjon du kjører eller hvilke plugins du har, men GitHub ser IP-adressen spørsmålet kommer fra. Du kan slå av begge. Det du selv kobler til, som en KI-tjeneste eller en plugin for Jira, får det du lar den få."
+  },
+  "helpers": {
+    "id": "hjelpere",
+    "title": "Hvem som behandler det for oss",
+    "gigahost": "<strong>Gigahost</strong> i Norge har datasentrene der serverne til dette nettstedet og demoen står.",
+    "cloudflare": "<strong>Cloudflare</strong> sender videre sidene til begge, og e-posten du sender oss.",
+    "google": "<strong>Google</strong> oppbevarer e-posten vår.",
+    "abroad": "Cloudflare og Google er amerikanske selskaper, og kan behandle det i USA. De er med i EU–US Data Privacy Framework, som EU har godkjent for dette. Skulle den avtalen falle bort, gjelder EUs standardkontrakter i stedet."
   },
   "rights": {
     "id": "rettigheter",

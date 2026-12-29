@@ -15,7 +15,7 @@
     "title": "This website",
     "browser": "<strong>Your browser remembers</strong> whether you chose light or dark. That stays with you.",
     "log": "<strong>The server writes a log</strong> of what was asked for, when, and from which IP address. We use it to find faults and stop attacks, which is our legitimate interest, and it is gone after 14 days.",
-    "cloudflare": "<strong>Cloudflare stands in front</strong> and passes the pages on, so it sees your IP address too. When it thinks that you are a robot, it may set a cookie of its own for a short time.",
+    "cloudflare": "<strong>Cloudflare stands in front</strong> and passes the pages on, so it sees your IP address too, and your browser can tell it when a page didn't load. When it thinks that you are a robot, it may set a cookie of its own for a short time.",
     "others": "There are no advertisements, no analytics, and no fonts, films or buttons from other companies on these pages."
   },
   "contributors": {
@@ -36,7 +36,7 @@
     "id": "demo",
     "title": "The public demo",
     "shared": "The demo is one installation that everybody shares, with made-up companies in it. You come in without a name, a password or an email address. What you write there can be read by everyone else, so <strong>don't write anything real</strong>. All of it is wiped every night.",
-    "cookie": "The demo sets one cookie, which keeps you signed in until then. It doesn't store your IP address, but the log of the server does, as it does for this website."
+    "cookie": "One cookie keeps you signed in until then. Others remember how the demo looks best for you: your time zone, the width of your window and what you change under Display. They are used for nothing else. The demo doesn't store your IP address, but the log of the server does, as it does for this website."
   },
   "hosted": {
     "id": "hosted",
@@ -47,7 +47,15 @@
   "yours": {
     "id": "yours",
     "title": "Your own installation",
-    "text": "If you run {{site}} yourself, nothing in it comes to us. While an administrator has the settings open, it asks GitHub whether there is a newer version. Usually that is twice a day. Every six hours it also reads the list of plugins from GitHub, to see whether there are newer versions. Neither says who asks, which version you run or which plugins you have, but GitHub sees the IP address the question comes from. You can turn both off."
+    "text": "If you run {{site}} yourself, nothing in it comes to us. While an administrator has the settings open, it asks GitHub whether there is a newer version. Usually that is twice a day. Every six hours it also reads the list of plugins from GitHub, to see whether there are newer versions. Neither says who asks, which version you run or which plugins you have, but GitHub sees the IP address the question comes from. You can turn both off. What you connect to it yourself, such as an AI service or a plugin for Jira, gets what you let it have."
+  },
+  "helpers": {
+    "id": "helpers",
+    "title": "Who handles it for us",
+    "gigahost": "<strong>Gigahost</strong> in Norway has the data centres where the servers of this website and the demo stand.",
+    "cloudflare": "<strong>Cloudflare</strong> passes on the pages of both, and the mail you send us.",
+    "google": "<strong>Google</strong> keeps our mail.",
+    "abroad": "Cloudflare and Google are American companies, and can handle it in the USA. They take part in the EU-US Data Privacy Framework, which the EU has approved for that. Should it end, the standard contracts of the EU take its place."
   },
   "rights": {
     "id": "rights",
