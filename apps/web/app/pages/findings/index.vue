@@ -9,7 +9,7 @@ import type { SelectOption } from "@flawtrail/ui";
 
 const route = useRoute();
 const router = useRouter();
-const { me, can, isOwner, atCustomer } = useMe();
+const { me, can, isOwner, isTester, atCustomer } = useMe();
 const heading = isOwner.value && !atCustomer.value ? "My findings" : "Findings";
 useHead({ title: heading });
 
@@ -322,7 +322,7 @@ const sevLetter = (s: Severity) => SEVERITY_META[s].label;
       v-else-if="!pending"
       icon="bug"
       :title="filtered ? 'No findings match these filters' : isOwner ? 'No open findings' : 'No findings yet'"
-      :description="filtered ? 'Change or clear the filters.' : isOwner ? 'When a report for one of your systems is delivered, its findings appear here with a due date.' : 'Findings from testers and agents appear here.'"
+      :description="filtered ? 'Change or clear the filters.' : isOwner ? 'When a report for one of your systems is delivered, its findings appear here with a due date.' : isTester ? 'Findings from testers and agents appear here.' : 'When a report is delivered, the findings that you can see appear here.'"
     >
       <Button v-if="filtered" size="sm" variant="secondary" @click="clear">Clear filters</Button>
     </EmptyState>

@@ -37,6 +37,13 @@ import { toaster } from "../toast";
   transition: translate 400ms, scale 400ms, opacity 400ms, height 400ms;
   transition-timing-function: cubic-bezier(0.21, 1.02, 0.73, 1);
 }
+/* One behind another can be the taller one, so nothing of it may be read until they are apart. */
+.sk-toast > :not([data-ghost]) {
+  transition: opacity 200ms;
+}
+.sk-toast[data-overlap][data-sibling] > :not([data-ghost]) {
+  opacity: 0;
+}
 .sk-toast[data-state="closed"] {
   transition: translate 400ms, scale 400ms, opacity 200ms;
   transition-timing-function: cubic-bezier(0.06, 0.71, 0.55, 1);

@@ -21,6 +21,9 @@ const forOwners = (e: { action: string; metadata: unknown }) => {
   return { to, added, removed };
 };
 
+/** It is about a finding that was deleted since. */
+export const findingGone = (e: { action: string; entityType: string; finding: unknown }) => e.entityType === "finding" && !e.finding && e.action !== "deleted_finding";
+
 export async function feed(where: Where<"ActivityEvent">, { view, user }: { view: "full" | "released"; user: SessionUser }, take = 50) {
   const readable: Where<"ActivityEvent"> = view === "full" ? (a) => a.action.notIn([...QUIET_ACTIONS]) : allOf((a) => a.action.in([...OWNER_VISIBLE_ACTIONS]), await aboutSeen(user));
   const rows = await db.ActivityEvent.where(where)
@@ -47,6 +50,7 @@ export async function feed(where: Where<"ActivityEvent">, { view, user }: { view
       /** The connected app or API key a person did it with. An agent's own name says that already. */
       app: (e.actor?.kind === "human" && e.tokenId && tokens.get(e.tokenId)?.name) || null,
       finding: e.finding ? { id: e.finding.id, ref: e.finding.number ? findingRef(e.finding.number) : null, title: e.finding.title } : null,
+      gone: findingGone(e),
       metadata: view === "full" ? activityMetadata(e.metadata) : forOwners(e),
     }));
 }

@@ -43,7 +43,10 @@ test("a retest is recorded together with its proof", async ({ page, playwright, 
     await expect(dialog.getByText("invoice.png")).toBeVisible();
     await dialog.getByLabel("What still fails").fill("The invoice of another customer still opens.");
     await expectNoHorizontalOverflow(page);
+    // One retest less to do, so the menu asks for its numbers again.
+    const menu = page.waitForResponse((r) => r.url().endsWith("/api/home?counts=1"));
     await dialog.getByRole("button", { name: "Save result" }).click();
+    await menu;
     await expect(dialog).toHaveCount(0);
 
     const f = await finding();

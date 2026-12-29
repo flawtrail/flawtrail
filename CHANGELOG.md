@@ -12,6 +12,22 @@ need something from you, and says so here.
 - *Deliver report* waits until its checks have answered, and says when one of them failed. Before, a check that failed
   looked the same as one that had found nothing.
 - A dialog that opens from a side panel lies on top of it. *New API key* had its *Create* button behind the panel.
+- The tab *Findings* and the overview of an engagement count a new finding at once. They said that there were none until
+  the page was loaded again.
+- The numbers in the menu are right as soon as you record a retest, or send a finding to QA or approve it. Before, they
+  changed when you went to another page.
+- *Add evidence* adds a request and response with one tap on a phone or tablet. The button moved away under the finger, so
+  it took two, and the evidence was missing for whoever left after the first.
+- On a phone, the findings of a system owner in an engagement have room for their titles. They were one word wide.
+- People who only read, and people who have no systems yet, get texts that fit them: *Findings* instead of *Your findings*,
+  and why a list is empty instead of advice that they can't follow.
+- The text of a finding template can be read in the dark. It was nearly black on black.
+- The activity of an engagement and on the home page says *created a finding* for one that was deleted later, instead of
+  *created finding the engagement*.
+- *Resolve* is only offered on comments to people who can resolve them. Colleagues who can read an engagement but aren't on
+  its team were told *You can't resolve this thread*.
+- A message comes up above *Save scope* and *Save changes* at the bottom of a page. *Your scope changes aren't saved* lay on
+  the button that saves them. The text of a longer message no longer shows below the one in front of it.
 - A very long word in a name no longer runs out of a dialog, a message, a list of checkboxes or the checklists on a phone.
 - When the list of checklists can't be loaded, its menu says so. It said that the library was empty.
 - When the server or the connection fails for a moment, every page says what it couldn't load, with *Try again*. Before,
@@ -41,6 +57,7 @@ need something from you, and says so here.
 - A very long word in the title of an engagement wraps on the cover of a report. In most themes it ran out of the page.
 - A tall row in a table no longer loses text in a report when the page ends in the middle of it.
 - When a theme has a page of its own with a section of the report, the contents have its page number. It was empty.
+- *Retests* has room for the title of a finding on a phone. The due date took a third of the card.
 - The activity log shows the whole name of an agent, such as *Shop agent, for Ragna Lie*. It was cut off in a wide window too.
 
 ## 0.1.0-beta.17

@@ -90,6 +90,19 @@ test("what somebody saw goes in as plain text, and is changed in its place", asy
   expect(await empty.text()).toContain("Write the text first.");
 });
 
+test("one press adds the evidence, right after the last letter", async ({ page }) => {
+  await page.goto(`${base}/${finding}`);
+  const region = page.getByRole("region", { name: "Evidence" });
+  await region.getByRole("button", { name: "Add", exact: true }).click();
+  await page.getByRole("menuitem", { name: "HTTP request and response" }).click();
+  await region.getByRole("textbox", { name: "Request" }).fill("GET /refunds/77 HTTP/1.1\nHost: a.example");
+  await region.getByRole("textbox", { name: "Response" }).click();
+  await page.keyboard.insertText("HTTP/1.1 200 OK\nContent-Type: application/json\n\n{}");
+  // The field loses the cursor when the finger is down. If the button moves then, the finger comes up somewhere else.
+  await region.getByRole("button", { name: "Add evidence" }).click({ delay: 100 });
+  await expect.poll(async () => (await evidence()).map((e) => e.request.split("\n")[0])).toEqual(["GET /refunds/77 HTTP/1.1"]);
+});
+
 test("a pasted request loses its cookies and spare headers, and gets them back", async ({ page }) => {
   await admin.post(`/api/findings/${finding}/evidence`, { data: { kind: "http", request: "GET /old HTTP/1.1\nHost: a.example" } });
   await page.goto(`${base}/${finding}`);

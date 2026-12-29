@@ -32,7 +32,7 @@ interface Row {
 useHead({ title: "Engagements" });
 const route = useRoute();
 const router = useRouter();
-const { me, isTester } = useMe();
+const { me, can, isTester, atCustomer } = useMe();
 const { counts: waiting } = useWaiting();
 const { several: severalCustomers, choices: customerChoices } = useCustomers();
 const { load } = useWorkspace();
@@ -132,7 +132,7 @@ const go = (e: Row) => navigateTo(`/engagements/${e.id}`);
 
 <template>
   <PageBody width="xl">
-    <PageHeader title="Engagements" :description="isTester ? 'All tests, from planning to the delivered report.' : 'Delivered tests of your systems.'">
+    <PageHeader title="Engagements" :description="isTester ? 'All tests, from planning to the delivered report.' : can('systems.view_all') && !atCustomer ? 'All delivered tests.' : 'Delivered tests of your systems.'">
       <Button v-if="asks && !data.canCreate" variant="primary" icon="plus" @click="navigateTo('/ask')">Request a test</Button>
       <Button v-if="data.canCreate" variant="primary" icon="plus" @click="creating = true">New engagement</Button>
     </PageHeader>
@@ -216,7 +216,7 @@ const go = (e: Row) => navigateTo(`/engagements/${e.id}`);
       v-else
       icon="crosshair"
       :title="filtered ? 'No engagements match' : status === 'delivered' ? 'No delivered engagements yet' : isTester ? 'No engagements in progress' : 'No delivered reports yet'"
-      :description="filtered ? 'Change your search or clear the filters.' : isTester ? 'Create an engagement to set the scope, team, dates and checklists.' : 'When a report on one of your systems is delivered, you find it here with its findings.'"
+      :description="filtered ? 'Change your search or clear the filters.' : isTester ? 'Create an engagement to set the scope, team, dates and checklists.' : can('systems.view_all') && !atCustomer ? 'When a report is delivered, you find it here with its findings.' : 'When a report on one of your systems is delivered, you find it here with its findings.'"
     >
       <Button v-if="filtered" variant="secondary" @click="type = 'all'; customer = 'all'; mine = false; query = ''">Clear filters</Button>
       <Button v-else-if="data.canCreate" variant="primary" icon="plus" @click="creating = true">New engagement</Button>

@@ -7,6 +7,7 @@ import { apiAs, engagementIds } from "./helpers";
 test("a tester writes a finding and sends it to QA", async ({ page, playwright, baseURL }) => {
   const admin = await apiAs(playwright, baseURL!, "admin");
   const engagementId = (await engagementIds(admin))["PT-26-016"]!;
+  const { total } = ((await (await admin.get(`/api/engagements/${engagementId}`)).json()) as { findings: { total: number } }).findings;
   const title = `Meter readings cached by a shared proxy (e2e ${Date.now()})`;
   let findingId = "";
   try {
@@ -18,6 +19,7 @@ test("a tester writes a finding and sends it to QA", async ({ page, playwright, 
     await dialog.getByRole("button", { name: "Create finding" }).click();
     await expect(page).toHaveURL(/\/findings\/[^/?]+$/);
     findingId = page.url().split("/").pop()!;
+    await expect(page.getByRole("navigation", { name: "Engagement" }).getByRole("link", { name: /^Findings/ })).toHaveText(new RegExp(`${total + 1}$`));
 
     const description = page.locator('.ProseMirror[aria-label="Description"]');
     await description.click();
@@ -46,4 +48,20 @@ test("a tester writes a finding and sends it to QA", async ({ page, playwright, 
     if (findingId) await admin.delete(`/api/findings/${findingId}`);
     await admin.dispose();
   }
+});
+
+test("the activity still reads well when a finding was deleted", async ({ page, playwright, baseURL }) => {
+  const admin = await apiAs(playwright, baseURL!, "admin");
+  const engagementId = (await engagementIds(admin))["PT-26-016"]!;
+  const made = await admin.post(`/api/engagements/${engagementId}/findings`, { data: { title: `Written by mistake ${Date.now()}`, severity: "low" } });
+  const { id } = (await made.json()) as { id: string };
+  await admin.post(`/api/findings/${id}/evidence`, { data: { kind: "note", body: "Nothing." } });
+  await admin.delete(`/api/findings/${id}`);
+  await admin.dispose();
+
+  await page.goto(`/engagements/${engagementId}`);
+  const activity = page.getByRole("region", { name: "Activity" }).getByRole("listitem");
+  await expect(activity.nth(0)).toContainText("deleted a finding");
+  await expect(activity.nth(1)).toContainText("added evidence to a deleted finding");
+  await expect(activity.nth(2)).toContainText("created a finding");
 });

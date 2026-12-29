@@ -166,6 +166,7 @@ export interface FindingThread {
   visibility: "internal" | "shared";
   resolved: boolean;
   resolvedAt: string | null;
+  canResolve: boolean;
   outside: boolean;
   createdAt: string;
   createdBy: { id: string; name: string; kind: string };

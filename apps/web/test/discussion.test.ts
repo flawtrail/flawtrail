@@ -4,7 +4,7 @@ import type { FindingThread } from "../app/utils/finding-types";
 
 const person = (name: string, kind = "human") => ({ id: name, name, kind });
 const thread = (id: string, visibility: "internal" | "shared", said: [time: string, name: string][]): FindingThread => ({
-  id, findingId: "f1", field: "", quote: "", visibility, resolved: false, resolvedAt: null, outside: false, createdAt: "", createdBy: person(said[0]![1]),
+  id, findingId: "f1", field: "", quote: "", visibility, resolved: false, resolvedAt: null, canResolve: true, outside: false, createdAt: "", createdBy: person(said[0]![1]),
   comments: said.map(([time, name], i) => ({ id: `${id}${i + 1}`, body: "Text", author: person(name), from: "", answersId: null, answersInternal: false, createdAt: `2026-12-23T${time}:00.000Z`, editedAt: null, sharedAt: null, mine: false })),
 });
 const line = (...threads: FindingThread[]) => inOneLine(threads).map((s) => [s.comment.id, s.apart ? s.answers!.id : "", s.first ? "first" : "", s.last ? "last" : ""].join(" ").trimEnd());

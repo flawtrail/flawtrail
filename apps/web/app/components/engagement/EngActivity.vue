@@ -15,6 +15,8 @@ export interface FeedItem {
   /** The connected app that a person did it with. */
   app: string | null;
   finding: { id: string; ref: string | null; title: string } | null;
+  /** It was about a finding that has been deleted since. */
+  gone: boolean;
   metadata: Record<string, unknown> | null;
 }
 
@@ -58,7 +60,11 @@ const isCheck = (s: unknown): s is (typeof CHECKS)[number] => (CHECKS as readonl
 /** Nobody, when Flawtrail did it by itself. */
 const by = (i: FeedItem) => i.actor?.name ?? (FROM_OUTSIDE.has(i.action) ? $t("activity.feed.someone") : "");
 /** Making it is said without its name: this is its own page. A deleted finding is nowhere to link to. */
-const told = (i: FeedItem) => (i.action === "created_engagement" ? "activity.feed.created" : i.action === "deleted_finding" ? "activity.feed.deletedFinding" : (`activity.did.${i.action}` as const));
+const told = (i: FeedItem) => {
+  if (i.action === "created_engagement") return "activity.feed.created";
+  if (i.action === "deleted_finding") return "activity.feed.deletedFinding";
+  return i.gone && i.action === "created_finding" ? "activity.feed.createdFinding" : (`activity.did.${i.action}` as const);
+};
 </script>
 
 <template>
@@ -74,7 +80,7 @@ const told = (i: FeedItem) => (i.action === "created_engagement" ? "activity.fee
             <NuxtLink v-if="i.finding" :to="findingHref(i.finding.id)" class="rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-accent">
               <RefTag v-if="i.finding.ref" :value="i.finding.ref" class="mr-1" />{{ i.finding.title }}
             </NuxtLink>
-            <template v-else>{{ $t("activity.feed.theEngagement") }}</template>
+            <template v-else>{{ $t(i.gone ? "activity.feed.goneFinding" : "activity.feed.theEngagement") }}</template>
           </template>
         </TextParts>
         <span v-if="detail(i)" class="text-muted [overflow-wrap:anywhere]">{{ " " }}{{ detail(i) }}</span>

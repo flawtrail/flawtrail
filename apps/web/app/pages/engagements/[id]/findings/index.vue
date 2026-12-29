@@ -32,7 +32,7 @@ interface Item {
   todos: number | null;
 }
 
-const { engagement: e } = useEngagement();
+const { engagement: e, refresh: refreshEngagement } = useEngagement();
 const route = useRoute();
 const router = useRouter();
 const full = computed(() => e.value.access.view === "full");
@@ -335,7 +335,7 @@ watch(rows, () => (active.value = Math.min(active.value, visible.value.length - 
     </EmptyState>
 
     <EngNewFindingDialog v-model:mode="newMode" :engagement-id="e.id" :systems="e.systems" />
-    <LazyEngImportFindingsDialog v-if="e.access.canWrite && (loaded || importOpen)" v-model:open="importOpen" :engagement-id="e.id" :systems="e.systems" :existing="data.items" @imported="refresh()" />
+    <LazyEngImportFindingsDialog v-if="e.access.canWrite && (loaded || importOpen)" v-model:open="importOpen" :engagement-id="e.id" :systems="e.systems" :existing="data.items" @imported="() => { refresh(); refreshEngagement(); }" />
     <LazyEngDraftFindingDialog v-if="aiEnabled && !aiBlocked && e.access.canWrite && (loaded || draftOpen)" v-model:open="draftOpen" :engagement-id="e.id" :systems="e.systems" :lang="e.language" :notice="me?.ai?.notice ?? ''" />
   </PageBody>
 </template>

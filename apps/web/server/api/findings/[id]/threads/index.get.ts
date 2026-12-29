@@ -10,5 +10,5 @@ export default defineEventHandler(async (event) => {
     .include("createdBy", (u) => always(u.select("id", "name", "kind")))
     .include("comments", (c) => c.orderBy((x) => x.createdAt.asc()).include("author", (u) => always(u.select("id", "name", "kind"))))
     .all();
-  return { items: threadRows(rows, a.user.id, { internal: a.canSeeInternal }), canComment: a.canComment, canSeeInternal: a.canSeeInternal };
+  return { items: threadRows(rows, a.user.id, { internal: a.canSeeInternal, resolves: resolvesOnFinding(a) }), canComment: a.canComment, canSeeInternal: a.canSeeInternal };
 });

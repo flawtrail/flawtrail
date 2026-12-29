@@ -14,6 +14,7 @@ import type { ActivityItem, FindingDetail, FindingPatch, FindingThread, ThreadDr
 const route = useRoute();
 const fid = computed(() => String(route.params.fid));
 const { engagement, refresh: refreshEngagement } = useEngagement();
+const { load: loadWaiting } = useWaiting();
 const base = computed(() => `/engagements/${engagement.value.id}`);
 const { me } = useMe();
 const { data: ws, load: loadWorkspace } = useWorkspace();
@@ -279,6 +280,7 @@ async function move(to: string, withNote?: string, checked = false) {
     const r = await api<{ state: string; number: number | null }>(`/api/findings/${f.value.id}/transition`, { method: "POST", quiet: true, body: { to, note: withNote || undefined, seen: Math.max(0, seen.value) } });
     toast.success(f.value.state === "triage" && to === "draft" && r.number ? `Accepted as F-${String(r.number).padStart(2, "0")}.` : (DONE[to] ?? "Done."));
     noteFor.value = null;
+    void loadWaiting();
     await reload(true);
   } catch (e) {
     const from = unreadSince(e);

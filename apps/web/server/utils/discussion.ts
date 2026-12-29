@@ -1,5 +1,6 @@
 import type { H3Event } from "h3";
 import { always, type CollectionRowOf, type Db, each, sql, there } from "@flawtrail/db";
+import type { EngagementAccess, FindingAccess } from "./access";
 import type { SessionUser } from "./auth";
 
 // Comment threads live on a finding (internal or shared with the owners and fixers) or
@@ -12,8 +13,12 @@ export const threadInclude = db.CommentThread.fragment((t) =>
 );
 type ThreadWithComments = CollectionRowOf<ReturnType<typeof threadInclude>>;
 
+/** Who can resolve a thread that somebody else started: on a finding, and in a report. */
+export const resolvesOnFinding = (a: FindingAccess) => a.canEdit || a.canReview || a.engagement.canManage || a.canRemediate;
+export const resolvesInReport = (a: EngagementAccess) => a.canWrite || a.canManage;
+
 /** The threads as their reader may see them. Pass every one of them that this person can read. */
-export function threadRows(threads: ThreadWithComments[], me: string, { internal }: { internal: boolean }) {
+export function threadRows(threads: ThreadWithComments[], me: string, { internal, resolves }: { internal: boolean; resolves: boolean }) {
   const read = new Set(threads.flatMap((t) => t.comments.map((c) => c.id)));
   return threads.map((t) => ({
     id: t.id,
@@ -23,6 +28,7 @@ export function threadRows(threads: ThreadWithComments[], me: string, { internal
     visibility: t.visibility,
     resolved: t.resolved,
     resolvedAt: t.resolvedAt?.toISOString() ?? null,
+    canResolve: resolves || t.createdBy.id === me,
     createdAt: t.createdAt.toISOString(),
     createdBy: t.createdBy,
     /** A plugin brought it here. What is answered in Flawtrail stays there. */
@@ -49,8 +55,7 @@ export interface ThreadAccess {
   thread: { id: string; engagementId: string; findingId: string | null; visibility: string; createdById: string; resolved: boolean };
   finding: { id: string; number: number | null; title: string; systemId: string | null; releasedAt: Date | null } | null;
   canComment: boolean;
-  /** Resolve and delete others' threads. */
-  canModerate: boolean;
+  canResolve: boolean;
 }
 
 /** Everything that comes through here changes something, so it is refused as soon as the engagement is being locked away. */
@@ -64,13 +69,13 @@ export async function requireThread(event: H3Event, id: string, what = "That thr
     if (!a || (t.visibility === "internal" && !a.canSeeInternal)) notFound(what);
     const { lock } = a.engagement.engagement;
     if (lock) deny(lockWords(lock)!);
-    return { user, thread: t, finding: f, canComment: a.canComment, canModerate: a.canEdit || a.canReview || a.engagement.canManage || a.canRemediate };
+    return { user, thread: t, finding: f, canComment: a.canComment, canResolve: resolvesOnFinding(a) || t.createdById === user.id };
   }
   const e = there(await db.Engagement.first({ id: t.engagementId }));
   const a = await engagementAccessFor(user, e);
   if (!a || a.view !== "full") notFound(what);
   if (e.lock) deny(lockWords(e.lock)!);
-  return { user, thread: t, finding: null, canComment: can(user, "comments.write"), canModerate: a.canWrite || a.canManage };
+  return { user, thread: t, finding: null, canComment: can(user, "comments.write"), canResolve: resolvesInReport(a) || t.createdById === user.id };
 }
 
 /**

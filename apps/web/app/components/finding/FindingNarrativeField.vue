@@ -268,8 +268,9 @@ defineExpose({ editor, openAi, goToTodo });
 </template>
 
 <style>
-/* The write-up in the app's own type and colours (the report applies the
-   theme when it prints). The editor and the saved rendering share this. */
+/* The write-up in the app's own type (the report applies the theme when it
+   prints). The editor and the saved rendering share this. Its colours are in
+   main.css. */
 .sk-fnarr .sk-doc {
   --d-font-body: var(--font-sans) !important;
   --d-font-heading: var(--font-sans) !important;
@@ -277,32 +278,11 @@ defineExpose({ editor, openAi, goToTodo });
   --d-size: 0.875rem !important;
   --d-lh: 1.62 !important;
   --d-para: 8px !important;
-  --d-text: var(--sk-ink) !important;
-  --d-heading: var(--sk-ink) !important;
-  --d-muted: var(--sk-muted) !important;
-  --d-bg: transparent !important;
-  --d-surface: var(--sk-sunken) !important;
-  --d-border: var(--sk-line) !important;
-  --d-link: var(--sk-accent) !important;
-  --d-primary: var(--sk-accent) !important;
-  --d-code-tag: var(--sk-code-tag) !important;
-  --d-code-name: var(--sk-code-name) !important;
-  --d-code-string: var(--sk-code-string) !important;
-  --d-code-number: var(--sk-code-number) !important;
-  --d-code-quiet: var(--sk-code-quiet) !important;
-  --d-table-head-bg: var(--sk-sunken) !important;
-  --d-table-head-ink: var(--sk-ink) !important;
-  --d-table-border: var(--sk-line) !important;
-  --d-table-stripe: var(--sk-hover) !important;
   --d-table-size: 0.8125rem !important;
   --d-h1-size: 1rem !important;
   --d-h2-size: 0.9375rem !important;
   --d-h3-size: 0.875rem !important;
   --d-h4-size: 0.875rem !important;
-  --d-h1-color: var(--sk-ink) !important;
-  --d-h2-color: var(--sk-ink) !important;
-  --d-h3-color: var(--sk-ink) !important;
-  --d-h4-color: var(--sk-ink) !important;
   --d-h1-before: 12px !important;
   --d-h2-before: 10px !important;
   --d-h3-before: 8px !important;

@@ -224,6 +224,7 @@ const load = {
           engagement: e.engagement,
           system: e.engagement ? null : e.system,
           finding: e.finding ? { id: e.finding.id, ref: e.finding.number ? findingRef(e.finding.number) : null, title: e.finding.title } : null,
+          gone: findingGone(e),
         }))
     );
   },

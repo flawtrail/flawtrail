@@ -10,6 +10,7 @@ const props = defineProps<{ engagementId: string; systems: { id: string; key: st
 const mode = defineModel<"blank" | "template" | null>("mode", { default: null });
 const open = computed({ get: () => !!mode.value, set: (v) => !v && (mode.value = null) });
 
+const { refresh } = useEngagement();
 const { data: ws, load, searchTerms } = useWorkspace();
 const title = ref("");
 const severity = ref<string>("medium");
@@ -68,6 +69,7 @@ async function create(templateId?: string) {
     // The finding is there, so what goes wrong here is only said.
     if (props.lead) await api(`/api/notes/${props.lead.id}`, { method: "PATCH", body: { findingId: r.id } }).catch(() => {});
     mode.value = null;
+    void refresh();
     toast.success(`Created F-${String(r.number).padStart(2, "0")}`);
     await navigateTo(`/engagements/${props.engagementId}/findings/${r.id}`);
   } catch (e) {

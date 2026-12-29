@@ -14,6 +14,11 @@ const emit = defineEmits<{ changed: [] }>();
 const f = computed(() => props.finding);
 const a = computed(() => props.finding.access);
 const { data: ws, load } = useWorkspace();
+const { load: loadWaiting } = useWaiting();
+function changed() {
+  emit("changed");
+  void loadWaiting();
+}
 onMounted(() => void load().catch(() => null));
 
 const status = computed(() => f.value.status ?? "open");
@@ -27,7 +32,7 @@ async function remediation(body: Record<string, unknown>, done?: string) {
   try {
     await api(`/api/findings/${f.value.id}/remediation`, { method: "POST", body });
     if (done) toast.success(done);
-    emit("changed");
+    changed();
   } finally {
     busy.value = false;
   }
@@ -111,7 +116,7 @@ async function submit() {
       toast.success("Marked as a false positive.");
     }
     dialog.value = null;
-    emit("changed");
+    changed();
   } finally {
     busy.value = false;
   }
@@ -133,13 +138,13 @@ const TITLES = {
 async function withdrawRisk() {
   await api(`/api/findings/${f.value.id}/risk`, { method: "DELETE" });
   toast.success("Risk acceptance withdrawn. The finding is open again.");
-  emit("changed");
+  changed();
 }
 async function cancelRetest() {
   if (!pending.value) return;
   await api(`/api/retests/${pending.value.id}`, { method: "DELETE" });
   toast.success("Retest request cancelled.");
-  emit("changed");
+  changed();
 }
 </script>
 
@@ -219,7 +224,7 @@ async function cancelRetest() {
 
     <div v-if="f.retests.length" class="flex flex-col gap-2 border-t border-line pt-4">
       <h3 class="text-xs font-medium text-muted">Retests</h3>
-      <FindingRetestList :finding-id="f.id" :retests="f.retests" :evidence="retestEvidence" :can-retest="a.canRetest" @changed="emit('changed')" />
+      <FindingRetestList :finding-id="f.id" :retests="f.retests" :evidence="retestEvidence" :can-retest="a.canRetest" @changed="changed()" />
     </div>
 
     <Dialog v-model:open="dialogOpen" :size="dialog === 'result' ? 'lg' : 'md'" :title="dialog ? TITLES[dialog].title : ''" :description="dialog ? TITLES[dialog].description : ''">

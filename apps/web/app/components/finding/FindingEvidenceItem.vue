@@ -17,6 +17,8 @@ const TEXTS = ["caption", "request", "response", "body"] as const;
 type Text = (typeof TEXTS)[number];
 const texts = () => Object.fromEntries(TEXTS.map((t) => [t, props.item[t]])) as Record<Text, string>;
 const text = reactive(texts());
+/** Somebody has written in the caption. Its letters stay large then, as in FindingEvidenceText. */
+const used = ref(false);
 /** What the server has, as far as we know. */
 const stored = texts();
 const saving = ref<Text | null>(null);
@@ -118,7 +120,8 @@ const blocks = computed<{ key: Text; label: string; placeholder: string }[]>(() 
         maxlength="500"
         aria-label="Caption"
         :placeholder="meta.label"
-        class="field-sizing-content -mx-1 min-w-0 flex-1 resize-none rounded-sm bg-transparent px-1 py-1 text-sm font-medium leading-5 text-ink-2 outline-none placeholder:font-normal placeholder:text-faint hover:bg-hover/60 focus:bg-transparent pointer-coarse:focus:text-[16px]"
+        :class="['field-sizing-content -mx-1 min-w-0 flex-1 resize-none rounded-sm bg-transparent px-1 py-1 text-sm font-medium leading-5 text-ink-2 outline-none placeholder:font-normal placeholder:text-faint hover:bg-hover/60 focus:bg-transparent pointer-coarse:focus:text-[16px]', used && 'pointer-coarse:text-[16px]']"
+        @focus="used = true"
         @blur="save('caption')"
         @keydown.enter.prevent="($event.target as HTMLElement).blur()"
         @keydown.esc.stop="undo('caption')"

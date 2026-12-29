@@ -39,6 +39,13 @@ const open = (page: Page, more = -1) =>
     return now();
   }, more);
 
+/** Whether a press in the middle of it lands on it. */
+const free = (what: Locator) =>
+  what.evaluate((e) => {
+    const { left, top, width, height } = e.getBoundingClientRect();
+    return e.contains(document.elementFromPoint(left + width / 2, top + height / 2));
+  });
+
 /** Goes on to another page, and waits until the one before is gone: it stays while the next one loads. */
 async function move(page: Page, to: string, go: () => Promise<unknown>) {
   if (new URL(page.url()).pathname === to) return;
@@ -158,4 +165,19 @@ test("a dialog that opens from a side panel lies on top of it, the second time t
     await expect(made).toBeHidden();
     await expect(panel).toBeVisible();
   }
+});
+
+test("a message doesn't lie on the button that it asks for", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto(`/engagements/${seeded}/scope`);
+  await press(page.getByRole("button", { name: "Add a target" }).last());
+  await page.keyboard.type("harbour.example");
+  await goInApp(page, `/engagements/${seeded}/checklists`);
+  const message = page.getByText("Your scope changes aren't saved");
+  await expect(message).toBeVisible();
+  await open(page);
+  expect(await free(page.getByRole("button", { name: "Save scope" }))).toBe(true);
+  // It is gone with what it is about, not when its time is up.
+  await press(page.getByRole("button", { name: "Discard" }));
+  await expect(message).toBeHidden({ timeout: 2000 });
 });

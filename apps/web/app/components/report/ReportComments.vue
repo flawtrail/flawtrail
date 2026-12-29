@@ -9,6 +9,7 @@ export interface ReportThread {
   field: string | null;
   quote: string;
   resolved: boolean;
+  canResolve: boolean;
   createdAt: string;
   createdBy: { id: string; name: string; kind: string };
   comments: { id: string; body: string; createdAt: string; editedAt: string | null; mine: boolean; author: { id: string; name: string; kind: string } }[];
@@ -75,7 +76,7 @@ function reply(id: string) {
 }
 function menu(t: ReportThread): MenuEntry[] {
   return [
-    { label: t.resolved ? "Reopen" : "Resolve", icon: t.resolved ? "message-square-more" : "circle-check", onSelect: () => emit("resolve", t.id, !t.resolved) },
+    ...(t.canResolve ? [{ label: t.resolved ? "Reopen" : "Resolve", icon: t.resolved ? "message-square-more" : "circle-check", onSelect: () => emit("resolve", t.id, !t.resolved) }] : []),
     ...(t.createdBy.id === props.meId ? [{ label: "Delete thread", icon: "trash-2", danger: true, onSelect: () => emit("remove", t.id) } as MenuEntry] : []),
   ];
 }
@@ -119,7 +120,7 @@ function menu(t: ReportThread): MenuEntry[] {
           <div class="flex items-center gap-2">
             <PersonCard :person="c.author" @click.stop />
             <span class="shrink-0 text-xs text-faint" :title="fullDate(c.createdAt)">{{ timeAgo(c.createdAt) }}</span>
-            <Menu v-if="i === 0 && canComment" :items="menu(t)" placement="bottom-end">
+            <Menu v-if="i === 0 && canComment && t.canResolve" :items="menu(t)" placement="bottom-end">
               <button type="button" class="ml-auto grid size-6 shrink-0 place-items-center rounded text-muted hover:bg-hover" aria-label="Thread actions" @click.stop><Icon name="ellipsis" :size="14" /></button>
             </Menu>
             <button v-else-if="c.mine && i > 0" type="button" class="ml-auto grid size-6 shrink-0 place-items-center rounded text-faint hover:bg-hover hover:text-ink" aria-label="Delete comment" @click.stop="emit('removeComment', c.id)">
@@ -131,7 +132,7 @@ function menu(t: ReportThread): MenuEntry[] {
         <div v-if="canComment && t.id === active" class="mt-3 flex items-end gap-2 border-t border-line pt-3" @click.stop>
           <TextArea v-model="replies[t.id]" :rows="1" autosize placeholder="Reply" class="flex-1" @keydown.ctrl.enter="reply(t.id)" @keydown.meta.enter="reply(t.id)" />
           <Button size="xs" variant="secondary" :disabled="!replies[t.id]?.trim()" @click="reply(t.id)">Reply</Button>
-          <Button size="xs" variant="ghost" icon="check" @click="emit('resolve', t.id, true)">Resolve</Button>
+          <Button v-if="t.canResolve" size="xs" variant="ghost" icon="check" @click="emit('resolve', t.id, true)">Resolve</Button>
         </div>
       </article>
     </div>
@@ -147,7 +148,7 @@ function menu(t: ReportThread): MenuEntry[] {
         <p class="line-clamp-2 text-sm text-muted">{{ t.comments[0]?.body }}</p>
         <div class="mt-2 flex items-center gap-2 text-xs text-faint">
           {{ t.comments[0]?.author.name }}
-          <button v-if="canComment" type="button" class="ml-auto hover:text-ink" @click="emit('resolve', t.id, false)">Reopen</button>
+          <button v-if="canComment && t.canResolve" type="button" class="ml-auto hover:text-ink" @click="emit('resolve', t.id, false)">Reopen</button>
         </div>
       </article>
     </template>

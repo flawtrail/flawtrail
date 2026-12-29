@@ -226,7 +226,7 @@ defineExpose({ start });
                 </form>
                 <p v-else class="mt-1.5 flex gap-4">
                   <TextButton class="pointer-coarse:py-1.5" @click="(replying = s.thread.id), (reply = '')">Reply</TextButton>
-                  <TextButton class="pointer-coarse:py-1.5" @click="setResolved(s.thread, !s.thread.resolved)">{{ s.thread.resolved ? "Reopen" : "Resolve" }}</TextButton>
+                  <TextButton v-if="s.thread.canResolve" class="pointer-coarse:py-1.5" @click="setResolved(s.thread, !s.thread.resolved)">{{ s.thread.resolved ? "Reopen" : "Resolve" }}</TextButton>
                 </p>
               </template>
             </div>

@@ -150,8 +150,8 @@ const totalOpen = (s: { risk: { open: Record<string, number> } }) => Object.valu
     <EmptyState
       v-else-if="!pending"
       icon="server"
-      :title="q ? `No systems match “${q}”` : customer !== 'all' ? 'No systems for this customer' : show === 'mine' ? 'You don\'t own any systems' : archived ? 'No archived systems' : 'No systems yet'"
-      :description="q ? 'Search for the key, a part of the name or a tag.' : show === 'mine' ? 'A security lead can add you as an owner, or an owner can add you as a technical contact.' : 'Add the applications and networks you test, and their owners. Owners can follow the findings on their systems across all engagements.'"
+      :title="q ? `No systems match “${q}”` : customer !== 'all' ? 'No systems for this customer' : show === 'mine' ? 'You don\'t own any systems' : archived ? 'No archived systems' : canManage || can('systems.view_all') ? 'No systems yet' : 'No systems to show'"
+      :description="q ? 'Search for the key, a part of the name or a tag.' : show === 'mine' ? 'A security lead can add you as an owner, or an owner can add you as a technical contact.' : !canManage ? 'You see the systems that you own and those in your engagements. A security lead can add you.' : 'Add the applications and networks you test, and their owners. Owners can follow the findings on their systems across all engagements.'"
     >
       <Button v-if="show === 'mine' && !q" size="sm" variant="secondary" @click="show = 'all'">Show all systems</Button>
       <Button v-else-if="canManage && !q && !archived" size="sm" variant="primary" icon="plus" @click="creating = true">New system</Button>

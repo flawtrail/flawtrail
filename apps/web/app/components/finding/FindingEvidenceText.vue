@@ -28,6 +28,8 @@ const emit = defineEmits<{ done: []; undo: [] }>();
 const LIMIT = 14;
 const field = ref<HTMLTextAreaElement | null>(null);
 const open = ref(false);
+/** Somebody has written in it. */
+const used = ref(false);
 const lines = computed(() => text.value.split("\n").length);
 const folded = computed(() => !!props.fold && !open.value && lines.value > LIMIT);
 /** The last line needs something in it to have a height. */
@@ -82,7 +84,7 @@ defineExpose({ strip, putBack });
     </div>
     <Button v-else-if="text" variant="ghost" size="xs" square icon="copy" :aria-label="`Copy the ${label.toLowerCase()}`" class="absolute right-1 top-1 z-10 bg-sunken opacity-0 group-hover/code:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100" @click="copy" />
 
-    <div :class="['proof-text sk-scroll', prose && 'proof-prose', folded ? 'max-h-[276px] overflow-y-hidden' : '', quiet && 'pointer-coarse:pt-6']" :style="rows ? { minHeight: `calc(${rows * 1.55}em + 1rem)` } : undefined">
+    <div :class="['proof-text sk-scroll', prose && 'proof-prose', used && 'proof-used', folded ? 'max-h-[276px] overflow-y-hidden' : '', quiet && 'pointer-coarse:pt-6']" :style="rows ? { minHeight: `calc(${rows * 1.55}em + 1rem)` } : undefined">
       <pre :aria-hidden="editable || undefined"><HttpMessage v-if="http" :text="shown" /><code v-else>{{ shown }}</code></pre>
       <textarea
         v-if="editable"
@@ -96,7 +98,7 @@ defineExpose({ strip, putBack });
         :spellcheck="!!prose"
         :autocapitalize="prose ? 'sentences' : 'off'"
         autocomplete="off"
-        @focus="open = true"
+        @focus="open = used = true"
         @paste="onPaste"
         @input="onInput"
         @keydown.esc="emit('undo')"
@@ -171,9 +173,10 @@ defineExpose({ strip, putBack });
     overflow-wrap: anywhere;
   }
 }
-/* Phones zoom in on a field with smaller letters. */
+/* Phones zoom in on a field with smaller letters. They stay large, or the button below moves away under the finger. */
 @media (pointer: coarse) {
-  .proof-text:focus-within {
+  .proof-text:focus-within,
+  .proof-used {
     font-size: 16px;
   }
 }

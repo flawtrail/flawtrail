@@ -42,7 +42,7 @@ export { default as CodeEditor } from "./components/CodeEditor.vue";
 export type { CodeError } from "./components/CodeEditor.vue";
 export type { ColorGroup, ColorPair, CommandItem, SelectOption, Tone, ButtonVariant, ButtonSize, VideoChapter } from "./types";
 export type { MenuEntry } from "./components/menu-types";
-export { toast, toaster } from "./toast";
+export { clearSaveBar, toast, toaster } from "./toast";
 export { rememberColor, usedColors } from "./colors";
 export { ICONS, ICON_NAMES, iconComponent } from "./icons";
 export { cx, shortcutKeys, isMac, uid } from "./utils";

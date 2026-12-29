@@ -8,6 +8,9 @@ import type { FeedItem } from "~/components/engagement/EngActivity.vue";
 // them and how its remediation is going.
 
 const { engagement: e, refresh } = useEngagement();
+const { can, atCustomer } = useMe();
+/** Somebody who sees every system, such as management, doesn't own what they read about. */
+const everySystem = computed(() => can("systems.view_all") && !atCustomer.value);
 const base = computed(() => `/engagements/${e.value.id}`);
 const full = computed(() => e.value.access.view === "full");
 const findingHref = (fid: string) => (full.value ? `${base.value}/findings/${fid}` : `/findings/${fid}`);
@@ -85,7 +88,7 @@ const openMine = computed(() => mine.value.items.filter((f) => f.status && !reme
       <div class="flex min-w-0 flex-col gap-10">
         <p v-if="!full && e.deliveredAt" class="flex items-center gap-2 text-sm text-ink-2">
           <Icon name="badge-check" :size="16" class="text-success" />
-          The report was delivered on {{ formatDate(e.deliveredAt, { day: "numeric", month: "long", year: "numeric" }) }}. These are the findings on your systems.
+          The report was delivered on {{ formatDate(e.deliveredAt, { day: "numeric", month: "long", year: "numeric" }) }}.<template v-if="!everySystem"> These are the findings on your systems.</template>
         </p>
 
         <EngAgain v-if="e.again?.due.length" :engagement-id="e.id" :again="e.again" />
@@ -137,7 +140,7 @@ const openMine = computed(() => mine.value.items.filter((f) => f.status && !reme
         <!-- Owners: their findings -->
         <section v-else aria-labelledby="ov-yours">
           <div class="mb-3 flex items-center justify-between gap-3">
-            <h2 id="ov-yours" class="text-sm font-semibold text-ink">Your findings</h2>
+            <h2 id="ov-yours" class="text-sm font-semibold text-ink">{{ everySystem ? "Findings" : "Your findings" }}</h2>
             <NuxtLink v-if="mine.items.length" :to="`${base}/findings`" class="text-xs font-medium text-muted hover:text-ink">All findings</NuxtLink>
           </div>
           <template v-if="mine.items.length">
@@ -152,19 +155,20 @@ const openMine = computed(() => mine.value.items.filter((f) => f.status && !reme
               <tbody>
                 <tr v-for="f in openMine" :key="f.id" data-href @click="navigateTo(findingHref(f.id))">
                   <td class="w-[1%]"><SeverityBadge :severity="f.severity" /></td>
-                  <td class="max-w-0">
-                    <NuxtLink :to="findingHref(f.id)" class="flex min-w-0 items-center gap-2 hover:underline" @click.stop>
+                  <td class="max-w-0 max-sm:py-2">
+                    <NuxtLink :to="findingHref(f.id)" class="flex min-w-0 gap-x-2 hover:underline max-sm:flex-col sm:items-center" @click.stop>
                       <RefTag :value="f.ref" class="shrink-0" /><span class="text-ink [overflow-wrap:anywhere]">{{ f.title }}</span>
                     </NuxtLink>
+                    <DueDate class="sm:hidden" :due-at="f.dueAt" :status="f.status" />
                   </td>
                   <td class="hidden w-[1%] sm:table-cell"><RemediationBadge :status="f.status" /></td>
-                  <td class="w-[1%] text-right"><DueDate :due-at="f.dueAt" :status="f.status" /></td>
+                  <td class="hidden w-[1%] text-right sm:table-cell"><DueDate :due-at="f.dueAt" :status="f.status" /></td>
                 </tr>
               </tbody>
             </table>
-            <p v-else class="text-sm text-muted">All findings on your systems are closed.</p>
+            <p v-else class="text-sm text-muted">{{ everySystem ? "All findings are closed." : "All findings on your systems are closed." }}</p>
           </template>
-          <p v-else class="text-sm text-faint">No findings on your systems in this engagement.</p>
+          <p v-else class="text-sm text-faint">{{ everySystem ? "No findings in this engagement." : "No findings on your systems in this engagement." }}</p>
         </section>
 
         <section aria-labelledby="ov-activity">
@@ -232,7 +236,7 @@ const openMine = computed(() => mine.value.items.filter((f) => f.status && !reme
         <section v-else-if="lead" aria-labelledby="ov-contact">
           <h2 id="ov-contact" class="mb-2 text-sm font-semibold text-ink">Contact</h2>
           <PersonCard :person="lead" />
-          <p class="mt-1 text-xs text-muted">Engagement lead. For questions about a finding, use the discussion on that finding.</p>
+          <p class="mt-1 text-xs text-muted">Engagement lead.<template v-if="can('comments.write')"> For questions about a finding, use the discussion on that finding.</template></p>
         </section>
 
         <section v-if="full" aria-labelledby="ov-scope">

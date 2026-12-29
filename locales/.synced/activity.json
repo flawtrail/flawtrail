@@ -216,6 +216,8 @@
     "someone": "Someone",
     "theEngagement": "the engagement",
     "created": "created the engagement",
+    "createdFinding": "created a finding",
+    "goneFinding": "a deleted finding",
     "deletedFinding": "deleted a finding",
     "deletedFindingIn": "deleted a finding in {{what}}",
     "toStatus": "to {{status}}",

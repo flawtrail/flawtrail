@@ -42,10 +42,11 @@ const overdue = computed(() => items.value.filter((i) => i.overdue).length);
                   Requested {{ timeAgo(i.retestRequest.requestedAt) }}<template v-if="i.retestRequest.requestedBy"> by {{ i.retestRequest.requestedBy.name }}</template>
                 </span>
                 <span v-if="i.ticket" class="font-mono text-[0.71875rem]">{{ i.ticket }}</span>
+                <DueDate class="sm:hidden" :due-at="i.dueAt" :status="i.status" />
               </span>
               <span v-if="i.retestRequest?.note" class="mt-2 block max-w-3xl border-l-2 border-line-strong pl-3 text-sm whitespace-pre-line text-ink-2">{{ i.retestRequest.note }}</span>
             </span>
-            <span class="pl-2"><DueDate :due-at="i.dueAt" :status="i.status" /></span>
+            <span class="pl-2 max-sm:hidden"><DueDate :due-at="i.dueAt" :status="i.status" /></span>
           </NuxtLink>
         </li>
       </ul>

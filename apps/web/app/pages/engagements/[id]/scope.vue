@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { SCOPE_KINDS, SCOPE_KIND_META, type ScopeKind } from "@flawtrail/core";
 import { targetKey } from "@flawtrail/plugin-kit/scope";
-import { Button, Dialog, EmptyState, Icon, Menu, Segmented, Select, TextArea, TextField, type MenuEntry } from "@flawtrail/ui";
+import { Button, Dialog, EmptyState, Icon, Menu, Segmented, Select, TextArea, TextField, clearSaveBar, type MenuEntry } from "@flawtrail/ui";
 
 // What the team may test, and what it must leave alone. The lead edits the
 // list as a table and saves it whole; everyone else reads it. What a plugin
@@ -29,6 +29,11 @@ const chosen = ref<Record<string, string>>({});
 const changed = computed(() => e.value.scope.filter((s) => s.from && chosen.value[s.id] !== undefined && chosen.value[s.id] !== (s.system?.id ?? "none")).map((s) => s.id));
 const edited = computed(() => snapshot(rows.value) !== saved.value);
 const dirty = computed(() => edited.value || !!changed.value.length);
+const UNSAVED = "scope-unsaved";
+watch(dirty, (now) => {
+  clearSaveBar();
+  if (!now) toast.dismiss(UNSAVED);
+}, { flush: "post" });
 function start() {
   rows.value = toRows();
   saved.value = snapshot(rows.value);
@@ -118,7 +123,7 @@ async function save() {
   const blank = rows.value.filter((r) => !r.value.trim());
   if (blank.length) {
     showErrors.value = true;
-    toast.error(blank.length === 1 ? "One target is empty" : `${blank.length} targets are empty`, { description: "Fill them in or remove them, then save." });
+    toast.error(blank.length === 1 ? "One target is empty" : `${blank.length} targets are empty`, { description: `Fill ${blank.length === 1 ? "it in or remove it" : "them in or remove them"}, then save.` });
     return;
   }
   saving.value = true;
@@ -180,6 +185,7 @@ watch(systemIds, async (ids, old) => {
 onBeforeRouteLeave((to) => {
   if (!dirty.value) return true;
   toast.warning("Your scope changes aren't saved", {
+    id: UNSAVED,
     description: "Save your changes, or leave without saving.",
     action: { label: "Leave anyway", onClick: () => (discard(), navigateTo(to.fullPath)) },
   });
@@ -284,7 +290,7 @@ onBeforeRouteLeave((to) => {
     </template>
 
     <!-- Save bar -->
-    <div v-if="canEdit && dirty" class="sticky bottom-4 z-20 mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-raised px-4 py-2.5 shadow-[0_4px_18px_-6px_rgb(16_24_28/0.25)]">
+    <div v-if="canEdit && dirty" data-save-bar class="sticky bottom-4 z-20 mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-raised px-4 py-2.5 shadow-[0_4px_18px_-6px_rgb(16_24_28/0.25)]">
       <p class="text-sm text-ink-2">You have unsaved changes to the scope.</p>
       <div class="flex gap-2">
         <Button variant="ghost" size="sm" @click="discard">Discard</Button>

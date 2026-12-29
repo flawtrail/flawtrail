@@ -9,6 +9,7 @@ import { Button, Checkbox, Dialog, Icon, Select, Spinner, TextArea, TextField } 
 
 const props = defineProps<{ engagementId: string; systems: { id: string; key: string; name: string }[]; lang: string; notice: string }>();
 const open = defineModel<boolean>("open", { default: false });
+const { refresh } = useEngagement();
 
 const step = ref<"compose" | "writing" | "review">("compose");
 const summary = ref("");
@@ -85,6 +86,7 @@ async function create() {
     });
     open.value = false;
     reset();
+    void refresh();
     toast.success(`Created F-${String(r.number).padStart(2, "0")}`);
     await navigateTo(`/engagements/${props.engagementId}/findings/${r.id}`);
   } catch (e) {

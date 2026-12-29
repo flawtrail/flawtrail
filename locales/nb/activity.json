@@ -216,6 +216,8 @@
     "someone": "Noen",
     "theEngagement": "oppdraget",
     "created": "opprettet oppdraget",
+    "createdFinding": "opprettet et funn",
+    "goneFinding": "et slettet funn",
     "deletedFinding": "slettet et funn",
     "deletedFindingIn": "slettet et funn i {{what}}",
     "toStatus": "til «{{status}}»",

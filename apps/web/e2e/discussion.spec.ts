@@ -163,3 +163,33 @@ test("an internal comment can be shared later, and what it answers stays with th
     await Promise.all([admin.dispose(), tester.dispose(), owner.dispose()]);
   }
 });
+
+test.describe("a colleague", () => {
+  test.use({ storageState: storageFor("tester") });
+  test("who only reads can answer, and isn't offered to resolve what others started", async ({ page, playwright, baseURL }) => {
+    const admin = await apiAs(playwright, baseURL!, "admin");
+    const e = await post(admin, "/api/engagements", { title: `Resolving (e2e ${Date.now()})`, type: "web_app" });
+    try {
+      const { sections } = (await (await admin.get(`/api/engagements/${e.id}/report`)).json()) as { sections: { id: string }[] };
+      const f = await post(admin, `/api/engagements/${e.id}/findings`, { title: "Orders of others can be opened", severity: "high", description: doc("x") });
+      const inReport = await post(admin, `/api/engagements/${e.id}/threads`, { field: sections[0]!.id, quote: "", body: "Is this the right order?" });
+      await post(admin, `/api/findings/${f.id}/threads`, { body: "Check the second request again.", visibility: "internal" });
+
+      await page.goto(`/engagements/${e.id}/findings/${f.id}`);
+      await expect(said(page).getByRole("button", { name: "Reply" })).toBeVisible();
+      await expect(said(page).getByRole("button", { name: "Resolve" })).toHaveCount(0);
+      await said(page).getByRole("button", { name: "Reply" }).click();
+      await page.getByPlaceholder("Reply").fill("I did, it still works.");
+      await page.getByPlaceholder("Reply").press("Control+Enter");
+      await expect(said(page)).toHaveCount(2);
+
+      // What the page doesn't offer, the server refuses too.
+      const { items: threads } = (await (await page.request.get(`/api/engagements/${e.id}/threads`)).json()) as { items: { id: string; canResolve: boolean }[] };
+      expect(threads.map((t) => [t.id, t.canResolve])).toEqual([[inReport.id, false]]);
+      expect((await page.request.patch(`/api/threads/${inReport.id}`, { data: { resolved: true }, headers: { origin: baseURL! } })).status()).toBe(403);
+    } finally {
+      await admin.delete(`/api/engagements/${e.id}`);
+      await admin.dispose();
+    }
+  });
+});

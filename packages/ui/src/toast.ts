@@ -1,11 +1,22 @@
 import { createToaster } from "@ark-ui/vue/toast";
 
 // One app-wide toaster. Every mutating action reports through it.
-export const toaster = createToaster({ placement: "bottom-end", overlap: true, gap: 10, max: 4 });
+const EDGE = "1rem";
+export const toaster = createToaster({ placement: "bottom-end", overlap: true, gap: 10, max: 4, offsets: { top: EDGE, left: EDGE, right: EDGE, bottom: `var(--sk-toast-bottom, ${EDGE})` } });
+
+/** Messages are above a bar with the button that saves ([data-save-bar]) when it is where they would be. For when the bar comes or goes. */
+export function clearSaveBar() {
+  if (typeof document === "undefined") return;
+  const bar = document.querySelector("[data-save-bar]")?.getBoundingClientRect();
+  const fromBottom = bar ? innerHeight - bar.top : 0;
+  if (bar && fromBottom > 0 && innerHeight - bar.bottom < 120) document.documentElement.style.setProperty("--sk-toast-bottom", `${Math.round(fromBottom) + 8}px`);
+  else document.documentElement.style.removeProperty("--sk-toast-bottom");
+}
 
 type Opts = { description?: string; duration?: number; action?: { label: string; onClick: () => void }; id?: string };
 
 function create(type: "success" | "error" | "info" | "loading" | "warning", title: string, opts: Opts = {}) {
+  clearSaveBar();
   // Only keys that are set: an explicit `id: undefined` replaces the generated id.
   return toaster.create({
     ...(opts.id ? { id: opts.id } : {}),

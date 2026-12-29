@@ -9,5 +9,5 @@ export default defineEventHandler(async (event) => {
     .include("createdBy", (u) => always(u.select("id", "name", "kind")))
     .include("comments", (c) => c.orderBy((co) => co.createdAt.asc()).include("author", (u) => always(u.select("id", "name", "kind"))))
     .all();
-  return { items: threadRows(rows, a.user.id, { internal: true }), canComment: can(a.user, "comments.write") };
+  return { items: threadRows(rows, a.user.id, { internal: true, resolves: resolvesInReport(a) }), canComment: can(a.user, "comments.write") };
 });

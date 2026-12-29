@@ -34,6 +34,9 @@ test("an owner can open the delivered report but not the testers' workspace", as
   await expect(tabs.getByRole("link", { name: /Report/ })).toBeVisible();
   await expect(tabs.getByRole("link", { name: /Triage/ })).toHaveCount(0);
   await expect(tabs.getByRole("link", { name: /Journal/ })).toHaveCount(0);
+  // On a phone too, the titles of their findings have room.
+  const title = page.getByRole("region", { name: "Your findings" }).getByRole("link", { name: /Invoices of other customers/ });
+  expect((await title.boundingBox())!.width).toBeGreaterThan(180);
   await tabs.getByRole("link", { name: /Report/ }).click();
   await expect(page.getByRole("button", { name: "Download PDF", exact: true })).toBeVisible();
 });
