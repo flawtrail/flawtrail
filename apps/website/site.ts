@@ -26,8 +26,8 @@ export const SITE = {
 export const COMPANY = {
   name: "WebSecured AS",
   number: "926 188 755",
-  /** Its postal address. Shown as soon as it is filled in. */
-  address: "",
+  /** As the register of companies has it. The country comes after it, in the language of the page. */
+  address: "Seilduksgata 28A, 0553 Oslo",
   country: "Norway",
   url: "https://websecured.io",
 };

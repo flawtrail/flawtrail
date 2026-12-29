@@ -122,7 +122,7 @@ const here = (to: string) => route.path === to || route.path.startsWith(`${to}/`
           <NuxtLink v-for="l in group.links" :key="l.label" :to="l.to" class="flex items-center gap-1.5 self-start text-sm text-muted hover:text-ink hover:underline"><BrandLogo v-if="l.to === SITE.repository" name="simple-icons:github" size="14" aria-hidden="true" />{{ l.label }}</NuxtLink>
         </nav>
         <div class="flex flex-wrap items-baseline justify-between gap-x-8 gap-y-3 border-t border-line pt-6 text-sm text-muted sm:col-span-4">
-          <p>{{ COMPANY.name }}, Org.nr. {{ COMPANY.number }} MVA, {{ COMPANY.address || t("country") }}</p>
+          <p>{{ COMPANY.name }}, Org.nr. {{ COMPANY.number }} MVA, {{ COMPANY.address }}, {{ t("country") }}</p>
           <nav :aria-label="t('footer.agreements')" class="flex flex-wrap gap-x-6 gap-y-2">
             <NuxtLink v-for="l in LEGAL" :key="l.to" :to="l.to" class="hover:text-ink hover:underline">{{ l.label }}</NuxtLink>
           </nav>

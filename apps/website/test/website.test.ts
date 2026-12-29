@@ -248,7 +248,7 @@ describe("the website", () => {
 
   it("says who is behind it on every page, and where somebody finds the agreements", () => {
     const frame = text("app/layouts/default.vue");
-    for (const part of ["COMPANY.name", "COMPANY.number", '"/privacy"', '"/terms"', '"/data-processing"', '"/about"']) expect(frame, part).toContain(part);
+    for (const part of ["COMPANY.name", "COMPANY.number", "COMPANY.address", '"/privacy"', '"/terms"', '"/data-processing"', '"/about"']) expect(frame, part).toContain(part);
     expect(COMPANY.number.replaceAll(" ", "")).toMatch(/^\d{9}$/);
     for (const page of ["terms", "data-processing"]) expect(text(`app/pages/${page}.vue`), page).toMatch(/<PlainPage [^>]*\bagreement>/);
     expect(HELPERS.every((h) => /Norway|EEA/.test(h.where))).toBe(true);

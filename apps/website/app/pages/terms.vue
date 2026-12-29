@@ -26,7 +26,7 @@ usePage({
     <p>These are for what you buy from us: hosting, help, and plugins and report templates made to order. {{ SITE.name }} itself is free software under the <a :href="SITE.licence.url">{{ SITE.licence.name }}</a> licence, and you need no agreement with us to use it.</p>
 
     <h2 id="who">Who and what</h2>
-    <p><strong>We</strong> are {{ COMPANY.name }}, Org.nr. {{ COMPANY.number }} MVA, {{ COMPANY.address || COMPANY.country }}. <strong>You</strong> are the company or organisation that orders. We don't sell to consumers.</p>
+    <p><strong>We</strong> are {{ COMPANY.name }}, Org.nr. {{ COMPANY.number }} MVA, {{ COMPANY.address }}, {{ COMPANY.country }}. <strong>You</strong> are the company or organisation that orders. We don't sell to consumers.</p>
     <p>There is an agreement when you have ordered by mail and we have said yes. What we agree on there comes before what is written here.</p>
 
     <h2 id="hosting">What hosting is</h2>

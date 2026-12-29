@@ -21,7 +21,7 @@ usePage({ title: t("title"), description: t("description"), name: t("name") });
     <p>{{ t("lead") }}</p>
 
     <h2 :id="who.id">{{ who.text }}</h2>
-    <p><SiteText :text="t('who.text', { number: COMPANY.number, address: COMPANY.address || frame('country') })"><template #mail="{ text }"><a :href="writeTo(t('subject'))">{{ text }}</a></template></SiteText></p>
+    <p><SiteText :text="t('who.text', { number: COMPANY.number, address: `${COMPANY.address}, ${frame('country')}` })"><template #mail="{ text }"><a :href="writeTo(t('subject'))">{{ text }}</a></template></SiteText></p>
 
     <h2 :id="website.id">{{ website.text }}</h2>
     <ul>
