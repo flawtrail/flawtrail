@@ -91,7 +91,6 @@ const menu = computed<MenuEntry[]>(() => [
   ...(a.value.may.manage ? [{ label: $t("inventory.form.delete"), icon: "trash-2", danger: true, onSelect: () => (deleting.value = true) }] : []),
 ]);
 const asJson = ref(false);
-const more = useTemplateRef<{ $el: HTMLElement }>("more");
 const { save } = useAssetExport();
 async function setState() {
   const away = a.value.state === "active";
@@ -149,7 +148,7 @@ function addNote() {
       <div class="flex items-center gap-2">
         <Button v-if="a.may.edit" size="sm" icon="plus" @click="addNote">{{ $t("inventory.asset.addNote") }}</Button>
         <Button v-if="a.may.edit" size="sm" icon="pencil-line" @click="editing = true">{{ $t("inventory.asset.edit") }}</Button>
-        <Menu :items="menu" placement="bottom-end"><Button ref="more" size="sm" variant="ghost" square icon="ellipsis" :aria-label="$t('inventory.asset.more')" /></Menu>
+        <Menu :items="menu" placement="bottom-end"><Button size="sm" variant="ghost" square icon="ellipsis" :aria-label="$t('inventory.asset.more')" /></Menu>
       </div>
     </header>
 
@@ -204,7 +203,7 @@ function addNote() {
     </Dialog>
     <Sheet v-model:open="details" :title="$t('inventory.asset.details')" width-class="w-[min(94vw,460px)]"><AssetDetails :asset="a" @changed="changed" /></Sheet>
     <!-- The entry of the menu that opened it is gone when it closes. -->
-    <AssetJson v-if="a.may.export" v-model:open="asJson" :asset="a" :final-focus-el="() => more?.$el" />
+    <AssetJson v-if="a.may.export" v-model:open="asJson" :asset="a" />
     <template v-if="a.may.review">
       <AssetMerge v-model:open="merging" :asset="a" :customer="inventory.customer.value ?? 'own'" @merged="merged" />
       <AssetSeparate v-model:open="separating" :asset="a" :customer="inventory.customer.value ?? 'own'" @done="changed" />

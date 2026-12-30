@@ -3,6 +3,7 @@ import { computed, useTemplateRef, watch } from "vue";
 import { Dialog } from "@ark-ui/vue/dialog";
 import { X } from "@lucide/vue";
 import { $t } from "@flawtrail/i18n/say";
+import { useCameFrom } from "../came-from";
 import { useLayer } from "../layers";
 import { clearSaveBar } from "../toast";
 
@@ -20,6 +21,7 @@ const props = withDefaults(
 );
 const open = defineModel<boolean>("open", { default: false });
 const layer = useLayer(open);
+const cameFrom = useCameFrom(open);
 const buttons = useTemplateRef("buttons");
 watch([open, buttons], clearSaveBar, { flush: "post" });
 const widths = { sm: "max-w-sm", md: "max-w-lg", lg: "max-w-2xl", xl: "max-w-4xl", "2xl": "max-w-6xl" } as const;
@@ -28,7 +30,7 @@ const head = computed<{ title?: string; description?: string; width: string }>((
 </script>
 
 <template>
-  <Dialog.Root v-model:open="open" :close-on-interact-outside="!stay" lazy-mount unmount-on-exit>
+  <Dialog.Root v-model:open="open" :final-focus-el="cameFrom" :close-on-interact-outside="!stay" lazy-mount unmount-on-exit>
     <Dialog.Trigger v-if="$slots.trigger" as-child>
       <slot name="trigger" />
     </Dialog.Trigger>

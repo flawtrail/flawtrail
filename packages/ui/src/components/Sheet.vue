@@ -3,6 +3,7 @@ import { computed, useTemplateRef, watch } from "vue";
 import { Dialog } from "@ark-ui/vue/dialog";
 import { X } from "@lucide/vue";
 import { $t } from "@flawtrail/i18n/say";
+import { useCameFrom } from "../came-from";
 import { useLayer } from "../layers";
 import { clearSaveBar } from "../toast";
 
@@ -18,6 +19,7 @@ const props = withDefaults(defineProps<{
 });
 const open = defineModel<boolean>("open", { default: false });
 const layer = useLayer(open);
+const cameFrom = useCameFrom(open);
 // Messages stand above one from below, also when what it shows has arrived and it is higher.
 const body = useTemplateRef<HTMLElement>("body");
 watch([open, body], (_, __, stop) => {
@@ -37,7 +39,7 @@ const placement = computed(() =>
 </script>
 
 <template>
-  <Dialog.Root v-model:open="open" lazy-mount unmount-on-exit>
+  <Dialog.Root v-model:open="open" :final-focus-el="cameFrom" lazy-mount unmount-on-exit>
     <Teleport to="body">
       <Dialog.Backdrop :style="{ zIndex: layer }" class="sk-fade fixed inset-0 bg-[var(--sk-scrim)]" />
       <Dialog.Positioner :style="{ zIndex: layer }" class="fixed inset-0 pointer-events-none">
