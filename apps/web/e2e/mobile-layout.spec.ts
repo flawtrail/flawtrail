@@ -166,3 +166,15 @@ test("targets are text until one is pressed, and the triage sheet says the title
   await expect(sheet.getByRole("link", { name: "Open the finding" })).toBeVisible();
   await expectNoHorizontalOverflow(page);
 });
+
+test("a search shows whole titles, with what they are about below", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Search workspace" }).tap();
+  await page.getByRole("combobox").fill("card holder");
+  const found = page.getByRole("option", { name: /^Card holder name and last four digits/ }).first();
+  await expect(found).toBeVisible();
+  const [title, about] = [found.getByText(/^Card holder name/).last(), found.getByText(/PT-26-014-F03/).last()];
+  expect(await title.evaluate((el) => el.parentElement!.scrollHeight <= el.parentElement!.clientHeight + 1)).toBe(true);
+  expect((await about.boundingBox())!.y).toBeGreaterThan((await title.boundingBox())!.y);
+  await expectNoHorizontalOverflow(page);
+});

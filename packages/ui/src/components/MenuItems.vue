@@ -65,7 +65,7 @@ defineExpose({ onSelect });
                   <Icon v-if="c.icon" :name="c.icon" :size="15" class="text-muted" />
                   <span class="flex-1 truncate">{{ c.label }}</span>
                   <Check v-if="c.checked" :size="14" class="text-accent" />
-                  <Kbd v-if="c.shortcut" :shortcut="c.shortcut" />
+                  <Kbd v-if="c.shortcut" :shortcut="c.shortcut" class="max-sm:hidden pointer-coarse:hidden" />
                 </Menu.Item>
               </template>
             </Menu.Content>
@@ -79,7 +79,7 @@ defineExpose({ onSelect });
           <span v-if="e.description" class="line-clamp-2 text-xs text-muted">{{ e.description }}</span>
         </span>
         <Check v-if="e.checked" :size="14" class="text-accent" />
-        <Kbd v-if="e.shortcut" :shortcut="e.shortcut" />
+        <Kbd v-if="e.shortcut" :shortcut="e.shortcut" class="max-sm:hidden pointer-coarse:hidden" />
       </Menu.Item>
     </template>
   </component>

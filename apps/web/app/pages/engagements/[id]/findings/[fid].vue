@@ -432,7 +432,7 @@ const team = computed(() => engagement.value.team);
         <div class="mx-auto max-w-[50rem] min-[110rem]:max-w-[60rem] px-5 pb-24 pt-6 sm:px-8 lg:px-6 xl:px-10">
           <div class="flex flex-wrap items-center gap-2">
             <Menu v-if="access.canEdit" :items="severities" width="min-w-44">
-              <button type="button" class="-m-1.5 inline-flex items-center gap-0.5 rounded-lg p-1.5 text-muted hover:bg-hover hover:text-ink">
+              <button type="button" class="-my-1.5 -ml-1.5 inline-flex items-center gap-0.5 rounded-lg py-1.5 pr-1 pl-1.5 text-muted hover:bg-hover hover:text-ink">
                 <SeverityBadge :severity="f.severity" variant="solid" :score="f.cvss?.score ?? null" />
                 <Icon name="chevron-down" :size="14" />
                 <span class="sr-only">{{ $t("findings.top.severity") }}</span>

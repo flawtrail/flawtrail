@@ -170,19 +170,22 @@ function onKeydown(e: KeyboardEvent) {
                 role="option"
                 :data-index="index"
                 :aria-selected="index === active"
-                class="sk-item min-h-11 cursor-pointer gap-3 px-3 aria-selected:bg-accent-soft aria-selected:text-accent sm:min-h-10"
+                class="sk-item min-h-11 cursor-pointer gap-3 px-3 max-sm:py-2 aria-selected:bg-accent-soft aria-selected:text-accent sm:min-h-10"
                 @mousemove="active = index"
                 @click="choose(item)"
               >
                 <!-- The parts stand close together: without a comma they would be read as one word. -->
                 <Icon v-if="item.icon" :name="item.icon" :size="16" class="text-muted" />
-                <span class="min-w-0 flex-1 truncate text-sm">
-                  <template v-if="item.within"><span class="text-muted">{{ item.within }}</span><span class="sr-only">, </span><ChevronRight :size="13" class="mx-1 inline text-faint" aria-hidden="true" /></template>
-                  <span :class="(item.within || item.detail) && 'font-semibold text-ink'">{{ item.label }}</span>
-                  <span v-if="item.detail" class="ml-2 text-muted"><span class="sr-only">, </span>{{ item.detail }}</span>
+                <!-- On a phone what it is about stands below, so that the name isn't cut. -->
+                <span class="flex min-w-0 flex-1 max-sm:flex-col sm:items-center sm:gap-3">
+                  <span class="min-w-0 text-sm max-sm:line-clamp-2 sm:flex-1 sm:truncate">
+                    <template v-if="item.within"><span class="text-muted">{{ item.within }}</span><span class="sr-only">, </span><ChevronRight :size="13" class="mx-1 inline text-faint" aria-hidden="true" /></template>
+                    <span :class="(item.within || item.detail) && 'font-semibold text-ink'">{{ item.label }}</span>
+                    <span v-if="item.detail" class="ml-2 text-muted"><span class="sr-only">, </span>{{ item.detail }}</span>
+                  </span>
+                  <span v-if="item.hint" class="truncate text-xs text-faint sm:max-w-[40%]"><span class="sr-only">, </span>{{ item.hint }}</span>
                 </span>
-                <span v-if="item.hint" class="max-w-[40%] truncate text-xs text-faint"><span class="sr-only">, </span>{{ item.hint }}</span>
-                <template v-if="item.shortcut"><span class="sr-only">, </span><Kbd :shortcut="item.shortcut" /></template>
+                <span v-if="item.shortcut" class="max-sm:hidden pointer-coarse:hidden"><span class="sr-only">, </span><Kbd :shortcut="item.shortcut" /></span>
                 <ChevronRight v-if="item.children" :size="14" class="text-faint" />
               </div>
             </div>
