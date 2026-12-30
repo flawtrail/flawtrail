@@ -380,11 +380,11 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("the inventory's settings", () =
     await give([{ type: "ip", value: "10.42.16.1" }], { customerId: orbit });
     const all = await left(aster);
     // Few enough: nothing goes before the customer does.
-    expect(await thinInventoryOf(db, aster, 10_000, all)).toEqual({ gone: 0, left: all, more: false });
+    expect(await thinInventoryOf(db, aster, 10_000, all)).toEqual({ gone: 0, left: all });
     // No time: it says how many there still are.
-    expect(await thinInventoryOf(db, aster, 0, 4)).toEqual({ gone: 0, left: all, more: true });
+    expect(await thinInventoryOf(db, aster, 0, 4)).toEqual({ gone: 0, left: all });
     const r = await thinInventoryOf(db, aster, 10_000, 4);
-    expect(r).toEqual({ gone: all - r.left, left: await left(aster), more: false });
+    expect(r).toEqual({ gone: all - r.left, left: await left(aster) });
     expect(r.left).toBeLessThanOrEqual(4);
     expect(r.left).toBeGreaterThan(0);
     expect(await db.transaction((tx) => deleteInventoryOf(tx, aster))).toBe(r.left);
