@@ -188,8 +188,9 @@ test.describe("as a system owner", () => {
 test("large screenshots stay sharp in the PDF, and wait on the screen until they are near", async ({ page, playwright, baseURL }) => {
   test.skip(isMobile(page), "The pages are the same on a phone");
   const admin = await apiAs(playwright, baseURL!, "admin");
-  const { items: systems } = (await (await admin.get("/api/systems", { params: { q: "Customer portal" } })).json()) as { items: { id: string }[] };
-  const r = await admin.post("/api/engagements", { data: { title: `Screenshots ${Date.now()}`, type: "web_app", systemIds: [systems[0]!.id] } });
+  const { items: systems } = (await (await admin.get("/api/systems", { params: { q: "Customer portal" } })).json()) as { items: { id: string; name: string }[] };
+  const system = systems.find((s) => s.name === "Customer portal")!.id;
+  const r = await admin.post("/api/engagements", { data: { title: `Screenshots ${Date.now()}`, type: "web_app", systemIds: [system] } });
   expect(r.ok(), await r.text()).toBe(true);
   const { id: engagement } = (await r.json()) as { id: string };
   try {
@@ -208,7 +209,7 @@ test("large screenshots stay sharp in the PDF, and wait on the screen until they
     for (let i = 0; i < 6; i++) files.push(await paint(page, 1600, 1000));
     const ids: string[] = [];
     for (const file of files) ids.push(await upload(admin, file));
-    const f = await admin.post(`/api/engagements/${engagement}/findings`, { data: { title: "Many screens", systemId: systems[0]!.id, evidence: ids.map((assetId, i) => ({ kind: "image", assetId, caption: `Screen ${i}` })) } });
+    const f = await admin.post(`/api/engagements/${engagement}/findings`, { data: { title: "Many screens", systemId: system, evidence: ids.map((assetId, i) => ({ kind: "image", assetId, caption: `Screen ${i}` })) } });
     expect(f.ok(), await f.text()).toBe(true);
     const { id: finding } = (await f.json()) as { id: string };
     there(await db.Finding.where({ id: finding }).updateFirst({ state: "ready" }));
