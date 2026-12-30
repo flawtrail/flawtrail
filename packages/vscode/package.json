@@ -1,7 +1,7 @@
 {
   "name": "@flawtrail/vscode",
   "displayName": "Flawtrail Report Themes",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "private": true,
   "description": "Make report themes for Flawtrail: real pages beside the code, problems on their line, completion, and the PDF and Word file.",
   "license": "AGPL-3.0-only",
