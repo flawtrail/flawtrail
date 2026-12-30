@@ -1,6 +1,6 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { asIs, count, db, json, sql, there } from "@flawtrail/db";
-import { addInventoryDefaults, byHand, decide, savePolicy, setState, sourceFor, takeIn, tidyInventory, type Delivery, type Source } from "@flawtrail/db/inventory";
+import { addInventoryDefaults, byHand, decide, leading, savePolicy, setState, settle, sourceFor, takeIn, tidyInventory, type Delivery, type Source } from "@flawtrail/db/inventory";
 import type { AssetReport, SourceKind, SourceRules } from "@flawtrail/core/inventory";
 import { testDatabase } from "./database";
 
@@ -264,6 +264,18 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("the inventory's intake", () => 
     expect(later.counts.review).toBe(1);
     expect(await team()).toEqual([platform!.id]);
     expect((await open())[0]).toMatchObject({ kind: "value", what: "support_team", reason: "person_unknown", suggested: [{ name: "Nobody knows them" }] });
+  });
+
+  it("writes a tag the way it is written already, in whatever order the sources are read", () => {
+    const at = new Date();
+    const facts = [["manual", ["Pci", "Office"], true], ["nmap", ["PCI"], false], ["cmdb", ["pci", "old"], false]].map(([sourceId, value, held]) => ({ sourceId, value, held, field: "tags", observedAt: at })) as Parameters<typeof settle>[1];
+    const tags = (now: string[], said = facts) => settle({ key: "10.42.0.1", name: "", winners: {}, tags: now }, said, leading([]), new Map()).is.tags;
+    for (const said of [facts, facts.toReversed(), [facts[1]!, facts[0]!, facts[2]!]]) {
+      for (const is of ["PCI", "pci", "Pci"]) expect(tags([is], said)).toEqual(["Office", "old", is]);
+      expect(tags([], said)).toEqual(["Office", "old", "PCI"]);
+    }
+    // Nobody writes it so any more.
+    expect(tags(["pCI"])).toEqual(["Office", "old", "PCI"]);
   });
 
   it("ties names to addresses where the domain is known, and asks about one that isn't", async () => {

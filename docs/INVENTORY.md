@@ -425,7 +425,13 @@ it is deleted for good so many days after something was blacked out, and the bla
 ## Findings and engagements
 
 A finding can be linked to the assets it is about, and an engagement can take over what the
-inventory knows about its targets. Neither changes the inventory unless you turn that on, under **Settings → Asset
+inventory knows about its targets.
+
+**A finding on an asset is only shown to people who can open the finding.** For everybody else it isn't there: not in the list
+on the asset, not in a filter, a number, a suggestion or an export, and not for their API keys. A screenshot that was copied
+between the two doesn't say so either.
+
+Neither changes the inventory unless you turn that on, under **Settings → Asset
 inventory → Enrichment**, for findings and engagements each:
 
 | Details go to the inventory | What happens |
@@ -437,8 +443,8 @@ inventory → Enrichment**, for findings and engagements each:
 You choose from which customers, about which types and which details. A finding can only give a hostname, software, a system and tags.
 Its text, evidence and requests never go to the inventory.
 
-Before you turn on *At once*, remember who reads the inventory: people who can't open the engagement
-will see those details.
+Before you let details through, remember who reads the inventory: people who can't open the finding or the
+engagement will see those details, and that they came from *Findings* or *Engagements*.
 
 ## Plugins
 

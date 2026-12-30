@@ -292,8 +292,7 @@
       "redacted": "Something was blacked out in a screenshot",
       "originalDeleted": "The original of a screenshot was deleted",
       "shared": "Screenshot shared outside the team",
-      "unshared": "Screenshot no longer shared outside the team",
-      "sent": "Screenshot copied to a finding"
+      "unshared": "Screenshot no longer shared outside the team"
     },
     "note": {
       "added": "Note added",

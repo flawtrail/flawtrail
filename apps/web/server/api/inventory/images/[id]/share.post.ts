@@ -1,4 +1,3 @@
-import { logChange } from "@flawtrail/db/inventory";
 import { there } from "@flawtrail/db";
 import { z } from "zod";
 import { asEvidence, assertMayShare, requireImage, type Shared } from "../../../../utils/inventory/images";
@@ -24,7 +23,6 @@ export default defineEventHandler(async (event) => {
   if (b.copy !== (image.redactedId ?? "")) throw sayError(409, "inventory.image.changed");
   await assertMayShare(image, asset.customerId, b.checked);
   const file = await asEvidence(image, `${asset.key.replace(/[^\w.-]+/g, "-")}.png`, user.id);
-  const by = await byPerson(user);
   const { finding } = access;
   const evidence = await db.transaction(async (tx) => {
     const { last } = await tx.Evidence.where({ findingId: finding.id }).aggregate((all) => ({ last: all.max("order") }));
@@ -32,8 +30,7 @@ export default defineEventHandler(async (event) => {
     const now = there(await tx.InventoryImage.where({ id: image.id }).select("sharedAs").first());
     await tx.InventoryImage.where({ id: image.id }).updateAndCount({ sharedAs: [...((now.sharedAs ?? []) as Shared[]), { findingId: finding.id, evidenceId: e.id, at: new Date().toISOString(), byId: user.id } satisfies Shared] });
     there(await tx.Finding.where({ id: finding.id }).updateFirst({ lastEditedAt: new Date(), lastEditedById: user.id }));
-    // The number of the finding isn't in it: not everybody who sees the asset may know of that.
-    await logChange(tx, asset, by, "image", "sent", null, null);
+    // The history of the asset says nothing of it: not everybody who sees the asset may know that there is a finding.
     return e;
   });
   await recordActivity(event, { actor: user, action: "added_evidence", entityType: "finding", entityId: finding.id, engagementId: finding.engagementId, findingId: finding.id, systemId: finding.systemId, metadata: { number: finding.number, title: finding.title, kind: "image", internal: b.internal, retest: false } });

@@ -61,7 +61,7 @@ const NAMES_MAX = 4000;
 /** What a search finds it by. */
 const searchText = (names: string[]) => unique(names.map((n) => n.toLowerCase()).filter(Boolean)).join(" ").slice(0, NAMES_MAX);
 
-export function settle(asset: Pick<Row<"InventoryAsset">, "key" | "name" | "winners">, facts: readonly Fact[], leads: ReturnType<typeof leading>, defs: ReadonlyMap<string, AssetField>): { is: Settled; contacts: Map<string, { value: Who[]; sourceId: string | null }> } {
+export function settle(asset: Pick<Row<"InventoryAsset">, "key" | "name" | "winners" | "tags">, facts: readonly Fact[], leads: ReturnType<typeof leading>, defs: ReadonlyMap<string, AssetField>): { is: Settled; contacts: Map<string, { value: Who[]; sourceId: string | null }> } {
   const by = grouped(facts, (f) => f.field);
   // Merging and archiving leave their marks there too.
   const winners: Record<string, Winner> = Object.fromEntries(Object.entries((asset.winners ?? {}) as object as Record<string, Winner>).filter(([k]) => k.startsWith("@")));
@@ -76,7 +76,9 @@ export function settle(asset: Pick<Row<"InventoryAsset">, "key" | "name" | "winn
   const lists = (field: string) => (by.get(field) ?? []).flatMap((f) => (Array.isArray(f.value) ? (f.value as string[]) : []));
   // Every source adds its tags. A person can also take away what a source goes on sending.
   const off = new Set(lists("tagsOff").map((t) => t.toLowerCase()));
-  const tags = new Map(lists("tags").filter((t) => !off.has(t.toLowerCase())).map((t) => [t.toLowerCase(), t] as const).reverse());
+  const said = unique(lists("tags").filter((t) => !off.has(t.toLowerCase()))).sort();
+  // PCI and pci are one tag. The way it is written on the asset stays for as long as somebody writes it so.
+  const tags = new Map([...said.toReversed(), ...asset.tags.filter((t) => said.includes(t))].map((t) => [t.toLowerCase(), t] as const));
 
   const fields: Record<string, unknown> = {};
   const contacts = new Map<string, { value: Who[]; sourceId: string | null }>();
