@@ -1,10 +1,12 @@
 import type { AssetReport, SourceRules } from "@flawtrail/core/inventory";
 import { and } from "@prisma/orm-postgres/orm-client";
 import type { Db } from "../client";
-import { approve, assetFields, byHand, deliver, liveOf, sourceFor, takeIn, targetOf, USUALLY_TAKEN, type Source } from "../inventory";
+import { addImage, approve, assetFields, byHand, deliver, liveOf, setRedacted, sourceFor, takeIn, targetOf, USUALLY_TAKEN, type NewImage, type Source } from "../inventory";
 import { addInventoryDefaults } from "../inventory/policy";
 import { addAll, there } from "../query";
 import { sql } from "../sql";
+import { storeAsset } from "../storage";
+import { ACCOUNT, ACCOUNT_HIDDEN, SIGN_IN, SIGN_IN_BEFORE, STATUS } from "./captures";
 
 // An example of an asset inventory: Aster AS with a large internal network, addresses spread over several cloud
 // providers and a few domains; Orbit AS, whose network uses the same addresses; and Havsund Ferries, that has everything
@@ -176,11 +178,28 @@ export async function addInventoryExamples(db: Db, o: InventoryExamples): Promis
     aws("203.0.113.61", "tickets.havsund.example"), aws("192.0.2.77", "api.havsund.example"), aws("198.51.100.120", "", "eu-west-1"), cloud("203.0.113.44", "www.havsund.example", "cloudflare", "", 13335, "Cloudflare, Inc.", "US"),
     domain("havsund.example", "203.0.113.44"), domain("www.havsund.example", "203.0.113.44"), domain("tickets.havsund.example", "203.0.113.61"), domain("api.havsund.example", "192.0.2.77"), domain("crew.havsund.example", "198.51.100.120"),
   ], { externalId: "nmap-havsund-1", fileName: "havsund.xml" });
+  await addCaptures(db, { aster, adminId: o.adminId, agent, person });
   await addWork(db, { aster, adminId: o.adminId, serviceNow, person });
 
   // As if it had come in when it was seen, and not all at once.
   await db.run(sql`UPDATE "InventoryChange" SET at = "observedAt" WHERE "customerId" = ANY(${[aster, orbit, havsund]}::text[])`);
   return { assets };
+}
+
+/** What it looked like: the sign-in page in the spring and now, a page with an email blacked out, and one behind another port. */
+async function addCaptures(db: Db, { aster, adminId, agent, person }: { aster: string; adminId: string; agent: Source; person: Source }) {
+  const asset = there(await db.InventoryAsset.where({ customerId: aster, key: "10.42.16.24" }).select("id", "customerId").first());
+  const on = async (port: number) => there(await db.InventoryService.where({ assetId: asset.id, port, transport: "tcp" }).select("id").first()).id;
+  const [portal, status] = [await on(443), await on(8443)];
+  const [mine, agents] = [{ byId: adminId, sourceId: person.id }, { byId: null, sourceId: agent.id }];
+  const add = (picture: string, by: typeof mine | typeof agents, minutes: number, more: Omit<NewImage, "file" | "capturedAt">) =>
+    addImage(asset, { file: Buffer.from(picture, "base64"), capturedAt: new Date(Date.now() - minutes * MINUTE), ...more }, by, by.byId);
+  await add(SIGN_IN_BEFORE, agents, SPRING, { name: "sign-in-spring.webp", caption: "Customer portal", url: "https://portal.aster.example/", serviceId: portal });
+  await add(STATUS, mine, 90, { name: "status.webp", caption: "Service status", url: "https://status.aster.internal:8443/", serviceId: status });
+  const account = await add(ACCOUNT, mine, 40, { name: "account.webp", caption: "Account", url: "https://accounts.aster.example/account", serviceId: portal });
+  const hidden = await storeAsset(Buffer.from(ACCOUNT_HIDDEN, "base64"), { kind: "inventory", originalName: "account.webp", userId: adminId });
+  await setRedacted({ id: account.id, redactedId: null }, asset, hidden.id, mine);
+  await add(SIGN_IN, agents, 2, { name: "sign-in.webp", caption: "Customer portal", url: "https://portal.aster.example/", serviceId: portal });
 }
 
 /** What people did with it: findings that are linked, details that an engagement took over, and what waits for an answer. */

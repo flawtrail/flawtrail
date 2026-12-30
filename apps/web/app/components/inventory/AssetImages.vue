@@ -130,8 +130,8 @@ function instead(work: () => void) {
     </EmptyState>
     <template v-else>
       <div class="flex flex-wrap items-center gap-2">
-        <Select v-if="services.length > 2" v-model="service" :aria-label="$t('inventory.ports.service')" :options="services" class="min-w-0 flex-1 sm:w-44 sm:flex-none" />
-        <Select v-if="items.length > 1" v-model="days" :aria-label="$t('inventory.images.date')" :options="periods" class="min-w-0 flex-1 sm:w-44 sm:flex-none" />
+        <Select v-if="services.length > 2" v-model="service" :aria-label="$t('inventory.ports.service')" :options="services" class="min-w-36 flex-1 sm:w-44 sm:flex-none" />
+        <Select v-if="items.length > 1" v-model="days" :aria-label="$t('inventory.images.date')" :options="periods" class="min-w-36 flex-1 sm:w-44 sm:flex-none" />
         <span class="ml-auto flex items-center gap-2">
           <Spinner v-if="sending" :size="14" />
           <Button v-if="shown.length > 1" variant="ghost" icon="columns-2" @click="compare(comparable)">{{ $t("inventory.images.compare") }}</Button>
@@ -141,8 +141,8 @@ function instead(work: () => void) {
       <p v-if="!shown.length" class="py-10 text-center text-sm text-muted">{{ $t("inventory.images.noMatch") }}</p>
       <ul v-else class="mt-4 grid gap-x-5 gap-y-6 @[26rem]/page:grid-cols-2 @[46rem]/page:grid-cols-3">
         <li v-for="i in shown" :key="i.id" class="min-w-0">
-          <button type="button" :class="['relative block aspect-[16/10] w-full overflow-hidden rounded-md border bg-sunken outline-offset-2 transition-colors', current?.id === i.id ? 'border-accent ring-1 ring-accent' : 'border-line hover:border-line-strong']" :aria-label="$t('inventory.images.open', { name: imageName(i) })" @focus="chosen = i.id" @click="view(i.id)">
-            <img :src="assetImageUrl(i, { light: true })" alt="" loading="lazy" class="size-full object-cover object-top" />
+          <button type="button" :class="['relative block aspect-video w-full overflow-hidden rounded-md border bg-sunken outline-offset-2 transition-colors', current?.id === i.id ? 'border-accent ring-1 ring-accent' : 'border-line hover:border-line-strong']" :aria-label="$t('inventory.images.open', { name: imageName(i) })" @focus="chosen = i.id" @click="view(i.id)">
+            <img :src="assetImageUrl(i, { light: true })" alt="" loading="lazy" class="size-full object-cover object-left-top" />
           </button>
           <p class="mt-2 truncate text-sm font-medium text-ink" :title="imageName(i)">{{ imageName(i) }}</p>
           <p class="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-3 text-xs text-muted">

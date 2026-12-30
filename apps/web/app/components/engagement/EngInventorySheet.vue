@@ -61,7 +61,7 @@ const linkable = (f: ScopeKept) => f.field === "system" && props.canChange && f.
 
 <template>
   <Sheet v-model:open="open" :title="$t('inventory.scope.sheet')" width-class="w-[min(96vw,30rem)]">
-    <div class="flex flex-col gap-4 px-4 pb-6 pt-1 sm:px-5">
+    <div class="flex flex-col gap-4 px-5 pb-6 pt-3">
       <p class="font-mono text-sm font-medium text-ink [overflow-wrap:anywhere]">{{ about }}</p>
       <div v-if="news.length > 1 && canChange" class="flex flex-wrap items-center justify-between gap-2 rounded-md bg-info/10 px-3 py-2 text-sm text-ink">
         {{ $t("inventory.scope.newsHere", { count: news.length }) }}<Button variant="secondary" size="xs" :loading="busy === 'all'" @click="useAll">{{ $t("inventory.scope.useAll") }}</Button>
