@@ -102,6 +102,8 @@ export function createInspector(): Inspector {
   const view = shallowRef<View | null>(null);
   /** The theme that the selection was made in. */
   let code: ThemeCode | null | undefined;
+  /** What was selected and isn't in the report any more. It can come back, when somebody takes a change back. */
+  let lost: Inspection | null = null;
 
   const set = (el: HTMLElement | null, because: State["because"], gone: string | null = null) => {
     const on = view.value;
@@ -164,10 +166,11 @@ export function createInspector(): Inspector {
     get state() { return state.value; },
     get view() { return view.value; },
     look(next) {
-      const was = it.selected;
+      const was = it.selected ?? (it.gone === null ? null : lost);
       view.value = next;
       it.hovered = null;
       const el = next && was ? findAgain({ ref: was.ref, code, page: was.page }, next) : null;
+      lost = el ? null : was;
       set(el, "pages", next && was && !el ? was.name : null);
     },
     hover(at) {

@@ -32,6 +32,8 @@ need something from you, and says so here.
   API key fetched evidence or a report.
 - The filters above lists can be searched when they have many choices.
 - A plugin's button in a menu has the plugin's own icon.
+- When you make a report theme and a change removes what you had selected with **Inspect**, the preview keeps saying so after more
+  changes, and selects it again when you take the change back.
 
 **After the update:** administrators, security leads and pentesters see the inventory, and so does a role of your own that opens every
 engagement and writes findings. Consultants, system owners and people at customers don't until you

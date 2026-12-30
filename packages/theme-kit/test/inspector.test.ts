@@ -234,8 +234,12 @@ describe.skipIf(!hasChrome)("after a save", () => {
     write("components/risk-box.vue", '<div class="box">Nothing</div>\n');
     await says(/\.chart isn't in the report any more/);
     expect(await page.$(".kit-outline")).toBeNull();
+    write("components/risk-box.vue", '<div class="box">Nothing more</div>\n');
+    await page.waitForFunction(() => document.querySelector(".sk-paged .box")?.textContent === "Nothing more");
+    await says(/\.chart isn't in the report any more/);
+    // Somebody takes it back.
     write("components/risk-box.vue", BOX);
-    await vi.waitFor(async () => expect(await page.$(".sk-paged .chart")).not.toBeNull(), later);
+    await vi.waitFor(async () => expect(await selected()).toBe(".chart"), later);
     expect(await select(".chart")).toContain("components/risk-box.vue:2:3");
   });
 });
