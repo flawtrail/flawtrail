@@ -404,10 +404,11 @@ test("the scope of a programme is in its engagement, and follows when the progra
     await expect(page.getByText("The plugin Bug bounty keeps 2 targets here up to date.")).toBeVisible();
     await expect(target("blog.kelpie-news.example")).toContainText("No bounty. Run by somebody else.");
     await expect(target("blog.kelpie-news.example").getByRole("textbox")).toHaveCount(0);
-    await expect(page.getByText("Also listed as out of scope. Find out before you test it.")).toBeVisible();
-    await expect(page.getByText("Also listed as in scope.")).toBeVisible();
+    await expect(page.getByText("Also listed as out of scope. Find out before you test it.").filter({ visible: true })).toHaveCount(1);
+    await expect(page.getByText("Also listed as in scope.").filter({ visible: true })).toHaveCount(1);
     await expectNoHorizontalOverflow(page);
     // Saving the team's own rows leaves the others where they are.
+    if (isMobile(page)) await page.getByRole("button", { name: /Not this week/ }).click({ delay: 100 });
     await page.getByRole("textbox", { name: "Notes" }).first().fill("Not before May");
     await page.getByRole("button", { name: "Save" }).click({ delay: 100 });
     await expect(page.getByText("Scope saved")).toBeVisible();
@@ -442,6 +443,7 @@ test("the scope of a programme is in its engagement, and follows when the progra
     await page.frameLocator("iframe").getByRole("switch", { name: /^Keep the scope up to date, / }).click();
     await expect.poll(async () => (await (await admin.get(`/api/engagements/${engagement}`)).json()).scopeFrom).toEqual([]);
     await page.goto(`/engagements/${engagement}/scope`);
+    if (isMobile(page)) await target("pay.kelpie-news.example").getByRole("button", { name: /pay\.kelpie-news\.example/ }).first().click({ delay: 100 });
     await expect(target("pay.kelpie-news.example").getByRole("textbox")).toHaveCount(2);
   } finally {
     await remove(admin, id);
