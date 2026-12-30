@@ -50,6 +50,8 @@ Not reached by this:
 - [Backups from before](OPERATIONS.md#what-is-locked-or-deleted). The dialog says for how long yours are kept.
 - Something a plugin stored for all engagements together, and its own log, which goes after two weeks.
 - A picture that another engagement uses too. It stays there.
+- What the [asset inventory](INVENTORY.md) knows about the customer: assets, their details and their screenshots, also those that it took
+  over from this engagement. Which findings an asset is linked to goes in the file.
 
 ### Numbers afterwards
 

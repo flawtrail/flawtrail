@@ -163,7 +163,7 @@ function addNote() {
       </div>
     </div>
 
-    <Tabs v-model="tab" :tabs="tabs" :aria-label="$t('inventory.asset.tabs.label')" class="mb-5" />
+    <Tabs v-model="tab" :tabs="tabs" :aria-label="$t('inventory.asset.tabs.label')" class="mb-5" list-class="px-0!" />
     <AssetPorts v-if="tab === 'ports'" :asset="a" />
     <AssetNames v-else-if="tab === 'names'" :asset="a" />
     <AssetHosts v-else-if="tab === 'hosts'" :hosts="hosts" />

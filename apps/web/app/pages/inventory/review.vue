@@ -210,8 +210,8 @@ const singleKeys = useSingleKeys();
 
       <EmptyState v-if="!questions.length && !pending" compact icon="search" :title="$t('inventory.review.noMatch')" />
       <template v-else>
-        <div class="sticky top-0 z-10 -mx-1 mb-3 flex min-h-12 flex-wrap items-center gap-x-3 gap-y-2 border-b border-line bg-bg px-1 py-2">
-          <Checkbox v-model="allHere" :some="ticked.size > 0" class="pl-4" :label="ticked.size ? undefined : $t('inventory.review.selectPage')" :aria-label="$t('inventory.review.selectPage')" />
+        <div class="sticky top-0 z-10 mb-3 flex min-h-12 flex-wrap items-center gap-x-3 gap-y-2 border-b border-line bg-bg py-2">
+          <Checkbox v-model="allHere" :some="ticked.size > 0" class="pl-[1.0625rem]" :label="ticked.size ? undefined : $t('inventory.review.selectPage')" :aria-label="$t('inventory.review.selectPage')" />
           <template v-if="ticked.size">
             <span class="text-sm font-medium text-ink tabular-nums">{{ $t("app.filter.chosen", { count: ticked.size }) }}</span>
             <Button size="sm" variant="primary" icon="check" @click="askMany('accept')">{{ $t("inventory.review.acceptMany", { count: ticked.size }) }}</Button>

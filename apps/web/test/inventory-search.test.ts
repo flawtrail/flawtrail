@@ -272,3 +272,22 @@ describe("the filters on the page", () => {
     expect(choose({}, "tag", ["a,b", "!c"])).toEqual({ tag: "a%2Cb,!c" });
   });
 });
+
+describe("a change in words", () => {
+  const said = (kind: string, what: string, before: unknown, after: unknown) => inventory.changeText({ kind, what, label: "", before, after });
+  vi.stubGlobal("formatList", (words: string[]) => words.join(" + "));
+
+  it("names the first ports of something new", () => {
+    expect(said("created", "", null, null)).toBe("inventory.changes.created");
+    expect(said("created", "", null, { name: "10.42.16.24", ports: ["22/tcp", "443/tcp"], more: 0 })).toBe("inventory.changes.createdOpen 22/tcp + 443/tcp");
+    const ten = Array.from({ length: 10 }, (_, i) => `${i + 1}/tcp`);
+    expect(said("created", "", null, { ports: ten, more: 3 })).toBe("inventory.changes.createdOpenMore 1/tcp, 2/tcp, 3/tcp, 4/tcp, 5/tcp 8");
+  });
+  it("leaves out a service's name when only its software is another", () => {
+    const at = (name: string, product = "", version = "") => ({ state: "open", name, product, version });
+    expect(said("service", "443/tcp", at("https", "nginx", "1.26"), at("https", "nginx", "1.28"))).toBe("inventory.changes.serviceChanged 443/tcp nginx 1.26 nginx 1.28");
+    expect(said("service", "443/tcp", at("http", "nginx", "1.26"), at("https", "nginx", "1.28"))).toBe("inventory.changes.serviceChanged 443/tcp HTTP, nginx 1.26 HTTPS, nginx 1.28");
+    // It would leave nothing on one side.
+    expect(said("service", "443/tcp", at("https"), at("https", "nginx", "1.28"))).toBe("inventory.changes.serviceChanged 443/tcp HTTPS HTTPS, nginx 1.28");
+  });
+});

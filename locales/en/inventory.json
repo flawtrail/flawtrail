@@ -241,6 +241,8 @@
     "more": "Show older",
     "seen": "Seen {{when}}",
     "created": "Added to the inventory",
+    "createdOpen": "Added to the inventory. Open: {{ports}}",
+    "createdOpenMore": "Added to the inventory. Open: {{ports}} and {{count}} more",
     "set": "{{what}} is {{after}}",
     "changed": "{{what}} changed from {{before}} to {{after}}",
     "removed": "{{what}} removed, it was {{before}}",

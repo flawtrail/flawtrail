@@ -343,8 +343,8 @@ with nobody's assets, and an administrator chooses whose it may see.
 
 ## Large inventories
 
-It is tested with 500,000 addresses, 1.4 million changes and a scan of all of them in one file. Lists and searches
-answer in well under a second then.
+It is tested with 500,000 addresses, 1.4 million changes and a scan of all of them in one file. Most lists and searches
+answer within a few tenths of a second then, and the slowest in about one.
 
 - **A large file takes minutes.** On the computer we test with, a scan of 65,536 hosts takes about a minute and a half to
   add, and one of 500,000 about ten. More than 2,000 assets go in through the [worker](OPERATIONS.md), so you can leave the page.

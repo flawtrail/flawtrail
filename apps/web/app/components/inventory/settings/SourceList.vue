@@ -17,7 +17,9 @@ const back = () => void router.push({ query: { tab: "sources" } });
 const ORDER = ["manual", "agent", "import", "plugin", "finding", "engagement"];
 const items = computed(() => [...(data.value?.items ?? [])].sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind) || a.name.localeCompare(b.name)));
 /** What comes from people has its name in the language of whoever reads it, and the rest what somebody called it. */
-const nameOf = (s: Source) => (s.kind === "manual" || s.kind === "finding" || s.kind === "engagement" ? $t(`inventory.settings.sources.kind.${s.kind}`) : s.name);
+/** These are one source each, and are called what they are. */
+const isOwn = (kind: Source["kind"]): kind is "manual" | "finding" | "engagement" => ["manual", "finding", "engagement"].includes(kind);
+const nameOf = (s: Source) => (isOwn(s.kind) ? $t(`inventory.settings.sources.kind.${s.kind}`) : s.name);
 /** These have a source as soon as they have given something. Until then the settings are there all the same. */
 const missing = computed(() => (["finding", "engagement"] as const).filter((k) => !items.value.some((s) => s.kind === k)));
 function whose(s: Source): string {
@@ -58,7 +60,7 @@ const nameOfField = (key: string) => { const f = data.value!.fields.find((x) => 
           <td class="py-2.5 pr-3">
             <NuxtLink v-if="to(s)" :to="to(s)!" aria-current-value="false" class="font-medium text-ink [overflow-wrap:anywhere] hover:underline" @click.stop>{{ nameOf(s) }}</NuxtLink>
             <span v-else class="font-medium text-ink [overflow-wrap:anywhere]">{{ nameOf(s) }}</span>
-            <span v-if="s.kind !== 'manual'" class="block text-xs text-muted">{{ $t(`inventory.source.${s.kind}`) }}<template v-if="s.state === 'paused'">, {{ $t("inventory.settings.sources.paused") }}</template></span>
+            <span v-if="!isOwn(s.kind)" class="block text-xs text-muted">{{ $t(`inventory.source.${s.kind}`) }}<template v-if="s.state === 'paused'">, {{ $t("inventory.settings.sources.paused") }}</template></span>
           </td>
           <template v-if="s.kind === 'finding' || s.kind === 'engagement'"><td :colspan="8" class="py-2.5 text-muted">{{ $t("inventory.settings.sources.inEnrichment") }}</td></template>
           <template v-else-if="s.kind === 'manual'"><td :colspan="8" class="py-2.5 text-muted">{{ $t("inventory.settings.sources.byHand") }}</td></template>
@@ -81,7 +83,7 @@ const nameOfField = (key: string) => { const f = data.value!.fields.find((x) => 
         <component :is="to(s) ? NuxtLink : 'div'" v-bind="to(s) ? { to: to(s), ariaCurrentValue: 'false' } : {}" :class="['flex items-center gap-3 py-3', to(s) && 'hover:bg-hover']">
           <span class="min-w-0 flex-1">
             <span class="block text-sm font-medium text-ink [overflow-wrap:anywhere]">{{ nameOf(s) }}</span>
-            <span v-if="s.kind !== 'manual'" class="block text-xs text-muted">{{ $t(`inventory.source.${s.kind}`) }}<template v-if="to(s) && s.kind !== 'finding' && s.kind !== 'engagement'">, {{ whose(s) }}</template><template v-if="s.state === 'paused'">, {{ $t("inventory.settings.sources.paused") }}</template></span>
+            <span v-if="!isOwn(s.kind)" class="block text-xs text-muted">{{ $t(`inventory.source.${s.kind}`) }}<template v-if="to(s)">, {{ whose(s) }}</template><template v-if="s.state === 'paused'">, {{ $t("inventory.settings.sources.paused") }}</template></span>
             <span v-if="s.kind === 'manual'" class="mt-0.5 block text-xs text-muted">{{ $t("inventory.settings.sources.byHand") }}</span>
           </span>
           <Icon v-if="to(s)" name="chevron-right" :size="15" class="shrink-0 text-faint" />

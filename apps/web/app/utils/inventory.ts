@@ -106,13 +106,20 @@ export const factName = (key: string, label = ""): string => {
 };
 const inText = (v: unknown): string => fieldText(v) || $t("inventory.changes.nothing");
 type Seen = { state?: string; name?: string; product?: string; version?: string; software?: string } | null;
-export const serviceText = (s: Seen): string => [s?.name ? serviceName(s.name) : "", s?.product ? softwareOf({ product: s.product, version: s.version ?? "" }) : (s?.software ?? "")].filter(Boolean).join(", ");
+const softwareIn = (s: Seen): string => (s?.product ? softwareOf({ product: s.product, version: s.version ?? "" }) : (s?.software ?? ""));
+export const serviceText = (s: Seen): string => [s?.name ? serviceName(s.name) : "", softwareIn(s)].filter(Boolean).join(", ");
 export const stateText = (s: string | undefined): string => ((["open", "filtered", "closed", "missing"] as const).includes(s as never) ? $t(`inventory.ports.${s as "open"}`) : (s ?? ""));
 
 export function changeText(c: Change): string {
   const what = factName(c.what, c.label);
   switch (c.kind) {
-    case "created": return $t("inventory.changes.created");
+    case "created": {
+      // All that was found together with it is in this one line, with its first ports.
+      const { ports = [], more = 0 } = (c.after ?? {}) as { ports?: string[]; more?: number };
+      const [first, rest] = [ports.slice(0, 5), more + Math.max(0, ports.length - 5)];
+      if (!first.length) return $t("inventory.changes.created");
+      return rest ? $t("inventory.changes.createdOpenMore", { ports: first.join(", "), count: rest }) : $t("inventory.changes.createdOpen", { ports: formatList(first) });
+    }
     case "exposure": {
       if (c.what === "stale") return $t("inventory.settings.changes.stale");
       const [before, after] = [c.before, c.after] as ({ level?: string } | null)[];
@@ -127,7 +134,9 @@ export function changeText(c: Change): string {
       const [before, after] = [c.before as Seen, c.after as Seen];
       if (!before) return serviceText(after) ? $t("inventory.changes.serviceNewIs", { port: c.what, after: serviceText(after) }) : $t("inventory.changes.serviceNew", { port: c.what });
       if (before.state !== after?.state) return $t("inventory.changes.serviceState", { port: c.what, after: stateText(after?.state).toLocaleLowerCase(appLocale()) });
-      return $t("inventory.changes.serviceChanged", { port: c.what, before: serviceText(before) || $t("inventory.changes.nothing"), after: serviceText(after) || $t("inventory.changes.nothing") });
+      // The same service with other software: its name says nothing new.
+      const of = (s: Seen) => serviceText(before.name === after?.name && softwareIn(before) && softwareIn(after) ? { ...s, name: "" } : s) || $t("inventory.changes.nothing");
+      return $t("inventory.changes.serviceChanged", { port: c.what, before: of(before), after: of(after) });
     }
     case "name": return $t("inventory.changes.name", { after: inText(c.after) });
     case "certificate": return $t("inventory.changes.certificate", { what: c.what });

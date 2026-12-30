@@ -35,7 +35,7 @@ const providers = computed(() => {
 const FEW = 8;
 const allDomains = ref(false);
 /** What to press for those that aren't here. */
-const MORE = "flex min-h-8 items-center pr-4 pl-[2.375rem] text-left text-muted hover:text-ink max-md:min-h-11";
+const MORE = "flex min-h-8 items-center pr-4 pl-[2.5625rem] text-left text-muted hover:text-ink max-md:min-h-11";
 const domains = computed(() => (allDomains.value || o.value.domains.length <= FEW + 1 ? o.value.domains : o.value.domains.filter((d, i) => i < FEW || is({ registered: d.domain }))));
 </script>
 

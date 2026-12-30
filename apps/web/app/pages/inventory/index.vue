@@ -234,7 +234,7 @@ const filtered = computed(() => FILTERS.some((k) => q.value[k]));
         </template>
       </EmptyState>
       <template v-else>
-        <Tabs v-model="tab" :tabs="tabs" :aria-label="$t('inventory.list.tabs.label')" class="mb-4" />
+        <Tabs v-model="tab" :tabs="tabs" :aria-label="$t('inventory.list.tabs.label')" class="mb-4" list-class="px-0!" />
 
         <template v-if="listed">
           <InventoryFilters ref="filterBar" v-model:shown="shownColumns" :tab="listed" :query="q" :filters="kinds" :within="filters" :called="list.data.value?.called ?? {}" :columns="all" @change="change" />

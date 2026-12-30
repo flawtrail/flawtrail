@@ -27,20 +27,21 @@ const shown = computed(() => {
   const net = chosen.value.space === props.space ? chosen.value.net : undefined;
   return props.nodes.filter((n, i) => i < FEW || isOpen(n.net) || (net && isIn(net, n.net)));
 });
-const indent = computed(() => `${0.75 + props.depth * 0.875}rem`);
+/** With what opens it, 1.75rem wide, their text begins where that of the other rows does (InventorySideRow). */
+const indent = computed(() => `${0.8125 + props.depth * 0.875}rem`);
 </script>
 
 <template>
   <ul>
     <li v-for="n in shown" :key="n.net" class="relative">
       <!-- The line down from the network they are in. -->
-      <span v-if="depth" class="absolute inset-y-0 w-px bg-line" :style="{ left: `calc(${indent} - 0.125rem)` }" aria-hidden="true" />
+      <span v-if="depth" class="absolute inset-y-0 w-px bg-line" :style="{ left: indent }" aria-hidden="true" />
       <div :class="['relative flex min-h-8 items-center max-md:min-h-11', isChosen(n.net) ? 'bg-active before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-accent' : 'hover:bg-hover/60']" :style="{ paddingLeft: indent }">
-        <button v-if="n.opens" type="button" class="grid size-7 shrink-0 place-items-center rounded-sm text-muted hover:text-ink max-md:size-10" :aria-expanded="isOpen(n.net)" :aria-label="$t(isOpen(n.net) ? 'inventory.side.closeNetwork' : 'inventory.side.openNetwork', { net: n.net })" @click="flip(n.net)">
+        <button v-if="n.opens" type="button" class="grid size-7 shrink-0 place-items-center rounded-sm text-muted hover:text-ink max-md:-ml-3 max-md:size-10" :aria-expanded="isOpen(n.net)" :aria-label="$t(isOpen(n.net) ? 'inventory.side.closeNetwork' : 'inventory.side.openNetwork', { net: n.net })" @click="flip(n.net)">
           <Spinner v-if="busy === n.net" :size="12" />
           <Icon v-else name="chevron-right" :size="14" :class="['transition-transform', isOpen(n.net) && 'rotate-90']" />
         </button>
-        <span v-else class="w-7 shrink-0 max-md:w-10" />
+        <span v-else class="w-7 shrink-0" />
         <NuxtLink :to="to(n.net)" :aria-current="isChosen(n.net) ? 'page' : undefined" :title="[n.net, n.name, $t('inventory.side.known', { count: n.count })].filter(Boolean).join('\n')" class="flex min-w-0 flex-1 items-center gap-2 self-stretch py-1 pr-4 -outline-offset-2">
           <span class="min-w-0 flex-1">
             <span :class="['block truncate font-mono text-[0.78125rem]', isChosen(n.net) ? 'font-medium text-ink' : 'text-ink-2']">{{ n.net }}</span>
@@ -52,7 +53,7 @@ const indent = computed(() => `${0.75 + props.depth * 0.875}rem`);
       <InventoryBranch v-if="isOpen(n.net) && under(n.net).length" :space="space" :nodes="under(n.net)" :depth="depth + 1" />
     </li>
     <li v-if="shown.length < nodes.length" class="relative">
-      <span v-if="depth" class="absolute inset-y-0 w-px bg-line" :style="{ left: `calc(${indent} - 0.125rem)` }" aria-hidden="true" />
+      <span v-if="depth" class="absolute inset-y-0 w-px bg-line" :style="{ left: indent }" aria-hidden="true" />
       <button type="button" class="min-h-8 pr-4 text-left text-muted hover:text-ink max-md:min-h-11" :style="{ paddingLeft: `calc(${indent} + 1.75rem)` }" @click="everything = true">{{ $t("inventory.side.moreSubnets", { count: nodes.length - shown.length }) }}</button>
     </li>
   </ul>

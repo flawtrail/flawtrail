@@ -241,6 +241,8 @@
     "more": "Vis eldre",
     "seen": "Sett {{when}}",
     "created": "Lagt til i oversikten",
+    "createdOpen": "Lagt til i oversikten. Åpne porter: {{ports}}",
+    "createdOpenMore": "Lagt til i oversikten. Åpne porter: {{ports}} og {{count}} til",
     "set": "{{what}} er {{after}}",
     "changed": "{{what}} endret fra {{before}} til {{after}}",
     "removed": "{{what}} fjernet, det var {{before}}",
